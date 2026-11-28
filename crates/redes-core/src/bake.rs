@@ -100,6 +100,10 @@ pub enum ParamSource {
         /// pipe that leaves at an angle does not make another piece.
         #[serde(rename = "recto", default)]
         straight: bool,
+        /// A straight piece that may end a line (an in-line valve): with one pipe, the far port
+        /// is its free flange on the run. The pipe alone fixes the frame, so nothing is guessed.
+        #[serde(rename = "extremo_libre", default)]
+        free_far_end: bool,
     },
     /// A drawing detail fixed by the recipe (cone height, segments…). Never becomes a `Dato`.
     #[serde(rename = "forma")]
@@ -277,10 +281,12 @@ impl Recipe {
                 angle_step_deg,
                 require_dn,
                 straight,
+                free_far_end,
             } => {
                 let wanted = count_by_subtype.get(&node.ty).copied();
                 let step = (!*straight).then_some(*angle_step_deg);
-                ports_param(p, node, wanted, step, *require_dn)
+                let free_end = *straight && *free_far_end;
+                ports_param(p, node, wanted, step, *require_dn, free_end)
                     .map_err(|why| format!("{PORTS_MISSING} ({why})"))
             }
             ParamSource::NominalDiameter { .. } | ParamSource::DrawingBore { .. } => {
@@ -749,6 +755,7 @@ fn ports_param(
     wanted: Option<usize>,
     step_deg: Option<f64>,
     require_dn: bool,
+    free_far_end: bool,
 ) -> Result<Json, String> {
     let Some(wanted) = wanted else {
         return Err(format!(
@@ -757,7 +764,8 @@ fn ports_param(
         ));
     };
     let frame = node_port_frame(p, node)?;
-    if frame.ports.len() != wanted {
+    let ends_a_line = free_far_end && wanted == 2 && frame.ports.len() == 1;
+    if frame.ports.len() != wanted && !ends_a_line {
         return Err(format!(
             "{} tramos conectados; la pieza tiene {wanted} bocas",
             frame.ports.len()
@@ -766,25 +774,42 @@ fn ports_param(
     if require_dn && let Some(port) = frame.ports.iter().find(|q| q.dn_mm.is_none()) {
         return Err(format!("{}: el tramo no trae DN", port.link));
     }
-    Ok(Json::Array(
-        frame
-            .ports
-            .iter()
-            .enumerate()
-            .map(|(i, q)| {
-                let azimuth = match step_deg {
-                    Some(step) => drawn_angle(q.azimuth_deg, step),
-                    None if i == 0 => 180.0,
-                    None => 0.0,
-                };
-                serde_json::json!({
-                    "name": q.name,
-                    "azimuth_deg": azimuth,
-                    "dn_mm": q.dn_mm,
-                })
+    let mut ports: Vec<Json> = frame
+        .ports
+        .iter()
+        .enumerate()
+        .map(|(i, q)| {
+            let azimuth = match step_deg {
+                Some(step) => drawn_angle(q.azimuth_deg, step),
+                None if i == 0 => 180.0,
+                None => 0.0,
+            };
+            serde_json::json!({
+                "name": q.name,
+                "azimuth_deg": azimuth,
+                "dn_mm": q.dn_mm,
             })
-            .collect(),
-    ))
+        })
+        .collect();
+    if ends_a_line {
+        ports.push(free_flange(&frame.ports[0]));
+    }
+    Ok(Json::Array(ports))
+}
+
+/// The far port of a straight piece that ends a line: on the run, without a pipe (so without DN),
+/// and named as the end the flow has on the other side, so a check valve still opens the right way.
+fn free_flange(reference: &Port) -> Json {
+    let kind = if reference.name.starts_with("entrada") {
+        "salida"
+    } else {
+        "entrada"
+    };
+    serde_json::json!({
+        "name": format!("{kind}__2"),
+        "azimuth_deg": 0.0,
+        "dn_mm": null,
+    })
 }
 
 fn drawn_angle(a: f64, step_deg: f64) -> f64 {
@@ -1455,15 +1480,16 @@ mod tests {
 
     #[test]
     fn a_fitting_without_its_pipes_keeps_the_fallback_and_says_why() {
-        let r = recipe("build_valve");
-        let (p, n) = fitting("agua.valvula", "compuerta", &[("TB-1", true, 180.0, 200)]);
-        assert!(r.recipe.applies_to(&n));
-        let missing = r.recipe.params_for_node(&p, &n).unwrap_err();
+        let elbow = recipe("build_elbow");
+        let (p, n) = fitting("comun.accesorio", "codo", &[("TB-1", true, 180.0, 200)]);
+        assert!(elbow.recipe.applies_to(&n));
+        let missing = elbow.recipe.params_for_node(&p, &n).unwrap_err();
         assert_eq!(
             missing,
             vec!["conexiones (1 tramos conectados; la pieza tiene 2 bocas)".to_string()]
         );
 
+        let r = recipe("build_valve");
         let (mut p, n) = fitting(
             "agua.valvula",
             "compuerta",
@@ -1502,6 +1528,34 @@ mod tests {
             .insert("material".into(), Value::Text("hierro_ductil".into()));
         let set = r.recipe.params_for_node(&p, &n).unwrap();
         assert_eq!(set["subtype"], Json::from("mariposa"));
+    }
+
+    #[test]
+    fn a_valve_that_ends_a_line_bakes_with_a_free_far_flange() {
+        let valve = recipe("build_valve");
+        let (p, n) = fitting("agua.valvula", "compuerta", &[("TB-1", true, 90.0, 150)]);
+        let set = valve.recipe.params_for_node(&p, &n).unwrap();
+        assert_eq!(
+            set["ports"],
+            serde_json::json!([
+                { "name": "entrada__1", "azimuth_deg": 180.0, "dn_mm": 150 },
+                { "name": "salida__2", "azimuth_deg": 0.0, "dn_mm": null },
+            ])
+        );
+        let (p, n) = fitting("agua.valvula", "retencion", &[("TB-1", false, 0.0, 150)]);
+        let set = valve.recipe.params_for_node(&p, &n).unwrap();
+        assert_eq!(
+            set["ports"][1]["name"],
+            Json::from("entrada__2"),
+            "flow comes from the free end"
+        );
+
+        // A reducer has no free end: which side gets which DN would be a guess.
+        let reducer = recipe("build_reducer");
+        let (p, mut n) = fitting("comun.accesorio", "reduccion", &[("TB-1", true, 0.0, 200)]);
+        n.attrs.insert("dn_salida".into(), Value::Int(150));
+        let missing = reducer.recipe.params_for_node(&p, &n).unwrap_err();
+        assert!(missing[0].starts_with(PORTS_MISSING), "{missing:?}");
     }
 
     #[test]
@@ -1567,8 +1621,8 @@ mod tests {
         assert!((on_object.base_m - 2497.0).abs() < 1e-9);
     }
 
-    /// The chain demo's in-line valves share one piece, even where the pipe turns at the valve:
-    /// only the valve at the end of a line (one pipe) keeps its fallback piece.
+    /// The chain demo's in-line valves share one piece, even where the pipe turns at the valve;
+    /// the one that ends the line (VL-112, one pipe) gets its own, with a free far flange.
     #[test]
     fn the_chain_demo_valves_bake_to_few_pieces() {
         let p = crate::demo_cadena::cadena();
@@ -1583,9 +1637,12 @@ mod tests {
                 Err(m) => lacking.push((n.code.clone(), m)),
             }
         }
-        assert_eq!(lacking.len(), 1, "{lacking:?}");
-        assert!(lacking[0].1[0].starts_with(PORTS_MISSING), "{lacking:?}");
-        assert_eq!(keys.len(), 1, "eleven valves, one piece");
+        assert!(lacking.is_empty(), "{lacking:?}");
+        assert_eq!(
+            keys.len(),
+            2,
+            "eleven in-line valves and the end of the line"
+        );
         let air = recipe("build_air_valve");
         let vl001 = p.node_by_code("VL-001").unwrap();
         assert!(air.recipe.params_for_node(&p, vl001).is_ok());

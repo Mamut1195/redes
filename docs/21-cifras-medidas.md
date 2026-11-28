@@ -107,6 +107,13 @@ de 9 `build_opts`, vista encuadrada 900×600). Cada columna se midió al integra
 | Búsquedas | 14,9 ms | 8,7 ms | 8,1 ms | — |
 | Escena 50k | 77,5 ms | 49,9 ms | **13,4 ms** | — |
 
+Repetido al cerrar F17-08 (28/11/2026, mismo comando): ingesta 178 ms, escena 6,2 ms, abrir
+102 ms, reimportar 312 ms, búsquedas 7,5 ms, escena 50k 11,9 ms: sin regresión. La fase «malla
+3D» sí creció frente a §4.4: 20k en 108,5 ms (antes ~85) y **34,3 MB, 1 779 bytes por objeto**
+(antes 22,9 MB y 1 188), dentro de los umbrales (1 000 ms, 4 000 bytes). F17-08 no toca la
+escena 3D (la red del banco no tiene biblioteca): el aumento llegó con algún cambio entre F14-05
+y hoy, sin localizar.
+
 F14-04 pedía la escena ≥ 3× más rápida: con el mismo perfil, ×2,7 a 20k y ×3,7 a 50k (×4,3 a 20k
 frente a antes de F14-09). Depuración con dependencias en `opt-level 2`: escena 20k 93 ms.
 
@@ -231,7 +238,10 @@ Binarios release, Windows 11, 28/11/2026 (detalle en docs/familias/F17-09-ejempl
 | TIN | 8 400 vértices, 16 422 triángulos |
 | `redes importar topografia` en un proyecto vacío | 41 ms |
 | `demo/cadena-completa.redes` | 1,7 MB (antes 0,28 MB) |
-| Objetos de la cadena con pieza horneada (22 recetas) | 80 de 81 |
+| Objetos de la cadena con pieza horneada (22 recetas) | 80 de 81; **81 de 81** desde F17-08 (VL-112 con brida libre); 9 de los 90 sin receta |
+| Horneado de la cadena entera, caché vacía (F17-08) | 22 llamadas, 45,9 s (18 con Blender, ~2,2 s cada una; pozo 7,5 s) |
+| Recorrido de capturas F17-08 (30 PNG y 2 SVG) | 11 s; primer frame 20–23 ms en el pintor y 40–78 ms con `--gpu3d` |
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

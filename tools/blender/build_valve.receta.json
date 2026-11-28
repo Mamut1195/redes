@@ -11,7 +11,7 @@
     "ports": {
       "desde": "puertos",
       "por_subtipo": { "compuerta": 2, "mariposa": 2, "retencion": 2 },
-      "paso_angulo_deg": 1.0, "recto": true
+      "paso_angulo_deg": 1.0, "recto": true, "extremo_libre": true
     },
     "flange_od_dn": { "desde": "forma", "valor": 1.5 },
     "flange_od_extra_m": { "desde": "forma", "valor": 0.08, "unidad": "m" },

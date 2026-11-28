@@ -402,6 +402,14 @@ $mutaciones = @(
         Que = "guardar los extras de un solo nodo: la tapa pisa el material del cuerpo (F17-03)"
     },
     @{
+        Nombre = "extremo-libre-en-todo"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'let free_end = \*straight && \*free_far_end;'
+        Reemplazo = 'let free_end = *straight;'
+        Prueba = "a_valve_that_ends_a_line_bakes_with_a_free_far_flange"
+        Que = "dar brida libre a toda pieza recta: una reduccion con un solo tubo adivinaria que lado lleva cada DN (F17-08)"
+    },
+    @{
         Nombre = "ancla-inventada"
         Archivo = "crates/redes-core/src/bake.rs"
         Patron = '\.ok_or_else\(\|\| "el tramo no trae cota de solera en este extremo"\.to_string\(\)\)\?;'

@@ -139,7 +139,7 @@ Lo que falta para un levantamiento real está en §4.1.
 | Hornear piezas paramétricas con Blender sin ventana, en lote y con caché por clave; un dato que falta no se rellena (pieza de respaldo y `W_PARAMETRO_FALTANTE`) | ✅ | `redes biblioteca hornear --receta tools/blender/build_manhole.receta.json [--parametros …] [--sin-blend] [--blender …]` | D15, D16, F17-02 |
 | Recetas disponibles | 🟡 | solo el pozo (`tools/blender/build_manhole.*`), en piloto | F17-03 |
 | Tubería, accesorios, captación, planta de tratamiento | 📋 | — | F17-04…F17-07 |
-| Cadena completa dibujada solo con piezas de Blender; biblioteca horneada en el paquete | 📋 | — | F17-08, F17-10, D17 |
+| Cadena completa dibujada solo con piezas de Blender; biblioteca horneada en el paquete | 🟡 | las 81 piezas con receta de `redes proyecto cadena` se hornean y dibujan (F17-08, recorrido en docs/familias/F17-08); 9 objetos sin receta siguen con la paramétrica; el paquete aún no lleva la biblioteca | F17-10, F20, D17 |
 
 ### 2.9 CLI para agentes
 

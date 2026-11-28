@@ -237,6 +237,9 @@ impl State {
         if rune::extra_args().iter().any(|a| a == "--rayos-x") {
             estado.opts.rayos_x = true;
         }
+        if terrain_hidden_by(rune::extra_args()) {
+            estado.layers.terreno = false;
+        }
         estado.rebuild();
         estado
     }
@@ -581,6 +584,12 @@ impl State {
         rejilla.elegir(at).map(str::to_string)
     }
 }
+/// `--sin-terreno` starts with the terrain layer off: with `--gpu3d` the ground hides the buried
+/// network, and a capture of any scene can show it (F17-08) until F21-09 cuts the excavations.
+fn terrain_hidden_by(args: &[String]) -> bool {
+    args.iter().any(|a| a == "--sin-terreno")
+}
+
 fn load_project() -> (Project, Option<PathBuf>, Option<String>) {
     // 1) Argumento propio: `--abrir <ruta>` (o una ruta `*.redes` suelta).
     let extra = rune::extra_args();
@@ -1805,6 +1814,21 @@ fn camara_pozos(s: &mut State) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_terrain_starts_off_only_when_asked_on_the_command_line() {
+        let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(super::terrain_hidden_by(&args(&[
+            "--snap",
+            "x.png",
+            "--sin-terreno"
+        ])));
+        assert!(!super::terrain_hidden_by(&args(&[
+            "--snap",
+            "x.png",
+            "--rayos-x"
+        ])));
+    }
+
     #[test]
     fn the_scenes_show_the_object_named_on_the_command_line() {
         let p = redes_core::demo_cadena::cadena();

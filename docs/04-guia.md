@@ -60,7 +60,7 @@ Dentro del visor:
 | Acercar / alejar | Rueda del ratón |
 | Encuadrar todo | Botón **Encuadrar** |
 | Ver por dentro | **Foco**, **Corte** y **Explosión** sobre el objeto seleccionado (docs/11) |
-| Ver lo enterrado | Botón **Rayos X** (o `--rayos-x` al arrancar): solera, fuste y escalera translúcidos |
+| Ver lo enterrado | Botón **Rayos X** (o `--rayos-x` al arrancar): solera, fuste y escalera translúcidos; con `--gpu3d`, apagar la capa Terreno (o `--sin-terreno` al arrancar) |
 | Vistas fijas | **Planta**, **Isométrica**, botón *Perfil* en el panel izquierdo |
 | Apagar una capa | Panel izquierdo → **Capas** |
 | Seleccionar un objeto | Clic sobre el pozo o la tubería |
@@ -421,6 +421,10 @@ cargo run -p redes-app --release -- --scene detalle `
 - `--scene unidad` encuadra de cerca una unidad con modelo (sin terreno) y `--scene unidad-corte`
   la corta por su centro (solo sin `--gpu3d`). La unidad es la de `$REDES_OBJETO` (su código, p. ej.
   `SD-001`) o, sin ella, el primer objeto con modelo que no es un pozo (docs/familias/F17-07-planta.md).
+- `--sin-terreno` arranca con la capa Terreno apagada, en cualquier escena: con `--gpu3d` el
+  terreno tapa la red enterrada (tubos a 1,2–1,55 m, válvulas, fustes y cuerpos de las obras) y
+  así se ve entera (recorrido de la cadena, docs/familias/F17-08-recorrido.md). En el pintor, lo
+  enterrado se ve también con `--rayos-x`.
 - Los chips y botones tienen claves estables (`btn-aprobar`, `btn-observar`, `btn-guardar`,
   `btn-planta`, `btn-iso`, `btn-encuadrar`, `btn-anadir-obs`, `btn-cerrar-obs-N`, campo
   `obs-texto`) para que un guion los encuentre.

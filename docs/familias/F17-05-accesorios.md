@@ -65,7 +65,9 @@ altura de eje; reducción concéntrica; solo desvíos en planta (la pendiente de
   `PortFrame::ports[i].link` da qué tubo va a cada ancla.
 - Fuente de parámetro nueva `puertos` (`por_subtipo`: cuántas bocas; otro número es dato que falta,
   no se adivina; `paso_angulo_deg`; `con_dn`: todo tubo trae DN; `recto`: la pieza es recta y la boca
-  lejana se dibuja en la prolongación, así que un tubo que sale torcido no crea otra pieza). Sin la
+  lejana se dibuja en la prolongación, así que un tubo que sale torcido no crea otra pieza;
+  `extremo_libre` (solo con `recto`, F17-08): la pieza puede acabar una línea, y con un solo tubo la
+  boca lejana es una brida libre en la prolongación, sin DN y con el sentido contrario al del tubo). Sin la
   cota o el trazado de un tubo: `conexiones (TB-x: el tramo no trae cota de solera…)`.
 - Fuente nueva `subtipo` y campo `subtipos` del contrato: una receta para compuerta, mariposa y
   retención. `redes_mallas.py` (mallas explícitas comunes) va en `modulos`, el campo de F17-07, y entra en la
@@ -126,8 +128,9 @@ altura de eje; reducción concéntrica; solo desvíos en planta (la pendiente de
 - Vitrina: 9 objetos → 9 piezas (todas distintas a propósito); cada receta en un proceso, 2,3–2,8 s
   (las tres válvulas juntas, 3,8 s); todo en caché, sin Blender, 0,1–0,2 s.
 - `redes proyecto cadena`: 12 compuertas → **1 pieza** para 11 (horneada en 3,6 s); VL-112 está al
-  final de la línea con un solo tubo y queda con la de respaldo (`conexiones (1 tramos conectados; la
-  pieza tiene 2 bocas)`). VL-001 (ventosa): 1 pieza, 3,9 s. VL-002 (purga) no tiene receta.
+  final de la línea con un solo tubo y quedaba con la de respaldo (`conexiones (1 tramos conectados; la
+  pieza tiene 2 bocas)`); desde F17-08 la válvula lleva `extremo_libre` y VL-112 tiene su pieza, con la
+  brida lejana libre. VL-001 (ventosa): 1 pieza, 3,9 s. VL-002 (purga) no tiene receta.
   Sin `recto`, las 11 compuertas daban 4 piezas (el tubo sale a 62° o 162° en algunas).
 - Proyección a 20 000 nodos (sin medir): el número de piezas no crece con los nodos sino con las
   combinaciones de datos. Válvulas: subtipo × DN × material × sentido de los tubos (≈ 3 × 10 × 3 × 3 =
