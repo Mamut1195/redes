@@ -333,11 +333,13 @@ fabricantes); y qué cambia en la receta de Blender.
 | F20-07 | P1 | **Planta de aguas residuales (PTAR)** | rejas, desarenadores, tanques sépticos e Imhoff, UASB, lagunas, filtros, lechos de secado | ídem | 3 |
 | F20-08 | P2 | **Reservorios y bombeo** | tanques apoyados y elevados, estaciones de bombeo, cámaras de válvulas | ídem | 2 |
 | F20-09 | P1 | **Fichas en la skill y en la app** | la skill de ingesta usa las fichas para proponer familia y subtipo (y preguntar si duda); el inspector enlaza la ficha de cada objeto | el agente elige bien el subtipo en los fixtures; botón «Ficha» en el inspector | 1,5 |
+| F20-10 | P1 | **Despiece de cada pieza horneada** (D24) | cada receta escribe `despiece` junto al `.glb` (contrato en el `.receta.json`): componente, cantidad, unidad, material, DN/clase y fuente; pozo (losa, anillos o cuerpo, cono, escalones, marco, tapa), tramo (tubos de longitud comercial, juntas, campanas; según el catálogo D22), accesorios (cuerpo, bridas, pernos, empaques), captación y planta (muros, losas, vertederos, compuertas, pasarelas); lo que falta queda `—` | el `.blend` muestra cada componente como objeto con nombre; un pozo y un tramo de ejemplo dan su lista; sin catálogo, el número de tubos sale `—` y lo dice | 3 |
+| F20-11 | P1 | **`cantidades` con despiece** (D24, D3) | `redes cantidades --grupo despiece` suma los componentes de todo el proyecto por componente, material, DN y clase, con procedencia (receta, catálogo, dato del diseño); CSV para Excel; en la app, el inspector muestra el despiece de la pieza | la cadena de ejemplo da su lista de materiales y cuadra con la suma de piezas; sin precios | 1,5 |
 
 La misma tabla de parámetros se ve en el `.blend` de revisión (propiedades agrupadas en «dato», «se
 adapta al sitio» y «forma») y en el inspector, para que cualquiera sepa qué puede cambiar y qué no.
 
-**Total F20: 29,5 días.** Empieza por F20-00a…d (catálogo del fabricante, D22): el resto de fichas se apoya en él. Cada ficha la aprueba el usuario antes de cambiar la receta.
+**Total F20: 34 días.** Empieza por F20-00a…d (catálogo del fabricante, D22): el resto de fichas se apoya en él. Cada ficha la aprueba el usuario antes de cambiar la receta.
 
 ---
 
