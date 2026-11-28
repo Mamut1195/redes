@@ -1369,31 +1369,8 @@ fn main() {
                     s.rebuild();
                 }) as fn(&mut State),
             ),
-            (
-                "ptap",
-                (|s: &mut State| {
-                    // La planta de tratamiento: mezcla, floculación, sedimentación, filtración y
-                    // desinfección en fila, con las casetas y el lecho de secado.
-                    s.cam.target = [238.0, 158.0, 2516.0];
-                    s.cam.distance = 95.0;
-                    s.cam.azimuth = -62.0;
-                    s.cam.elevation = 26.0;
-                    s.fitted = true;
-                    s.rebuild();
-                }) as fn(&mut State),
-            ),
-            (
-                "ptar",
-                (|s: &mut State| {
-                    // La salida del alcantarillado: reja, desarenador, reactor, sedimentador y laguna.
-                    s.cam.target = [500.0, 74.0, 2499.0];
-                    s.cam.distance = 130.0;
-                    s.cam.azimuth = -70.0;
-                    s.cam.elevation = 22.0;
-                    s.fitted = true;
-                    s.rebuild();
-                }) as fn(&mut State),
-            ),
+            ("ptap", camara_ptap as fn(&mut State)),
+            ("ptar", camara_ptar as fn(&mut State)),
             (
                 "planta",
                 (|s: &mut State| {
@@ -1405,24 +1382,7 @@ fn main() {
                     s.fitted = true;
                 }) as fn(&mut State),
             ),
-            (
-                "detalle",
-                (|s: &mut State| {
-                    // Primer plano del troncal: se ven los pozos como cilindros.
-                    s.cam.target = [320.0, 95.0, 2511.0];
-                    s.cam.distance = 140.0;
-                    s.cam.azimuth = -68.0;
-                    s.cam.elevation = 12.0;
-                    s.fitted = true;
-                    s.sel = s
-                        .project
-                        .nodes
-                        .iter()
-                        .find(|n| !n.deleted)
-                        .map(|n| n.code.clone());
-                    s.rebuild();
-                }) as fn(&mut State),
-            ),
+            ("detalle", camara_detalle as fn(&mut State)),
             (
                 "ciudad",
                 (|s: &mut State| {
@@ -1611,20 +1571,41 @@ fn requested_object(p: &Project, args: &[String]) -> Option<String> {
 
 /// Scene `captacion`: the intake works around the first intake (bocatoma) seen from above.
 fn camara_captacion(s: &mut State) {
-    const REACH_M: f64 = 70.0;
+    frame_works_around(s, "agua.bocatoma", 70.0);
+}
+
+/// Scene `ptap`: the line of units of the water treatment plant, with its sheds and drying bed.
+fn camara_ptap(s: &mut State) {
+    frame_works_around(s, "agua.floculador", 70.0);
+}
+
+/// Scene `ptar`: screen, grit chamber, reactor, clarifier and pond of the wastewater plant.
+fn camara_ptar(s: &mut State) {
+    frame_works_around(s, "saneamiento.reactor", 90.0);
+}
+
+/// Scene `detalle`: the town's distribution blocks and trunk sewer around its first manhole.
+fn camara_detalle(s: &mut State) {
+    s.sel = sample_manhole(&s.project);
+    frame_works_around(s, "saneamiento.pozo", 400.0);
+}
+
+/// Frames the objects within `reach_m` of the first object of `family`, seen from above. The
+/// target comes from the objects, so the scene follows the demo wherever its terrain puts it.
+fn frame_works_around(s: &mut State, family: &str, reach_m: f64) {
     let origin = s.project.origin;
-    let intake = s
+    let centre = s
         .project
         .nodes
         .iter()
-        .find(|n| !n.deleted && n.family == "agua.bocatoma")
+        .find(|n| !n.deleted && n.family == family)
         .map(|n| n.pos);
-    if let Some(intake) = intake {
+    if let Some(centre) = centre {
         let near: Vec<_> = s
             .project
             .nodes
             .iter()
-            .filter(|n| !n.deleted && n.pos.dist(intake) <= REACH_M)
+            .filter(|n| !n.deleted && n.pos.dist(centre) <= reach_m)
             .map(|n| (n.pos, n.z_rim))
             .collect();
         let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);

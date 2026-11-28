@@ -614,3 +614,36 @@ fn survey_tin_of_100k_points() {
     let (ms, tris) = time_import(100_000);
     eprintln!("topografía 100k puntos: {ms:.0} ms, {tris} triángulos");
 }
+
+fn demo_crop() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../demo/topografia/guamote-glo30.topografia.json")
+}
+
+/// F17-09: the Copernicus GLO-30 crop of the chain demo enters as a plain grid in EGM2008, and
+/// the empty project takes the crop's centre as its origin (MAM-1176).
+#[test]
+fn the_copernicus_crop_enters_as_a_grid_and_centres_an_empty_project() {
+    let mut p = Project::new("cadena", "EPSG:32717");
+    let rep = import_survey(&mut p, &demo_crop()).expect("the demo crop imports");
+    assert_eq!(rep.datum_vertical, "egm2008");
+    assert_eq!(rep.nodos_malla, 70 * 120);
+    assert_eq!(rep.puntos, 0);
+    assert_eq!((p.origin.x, p.origin.y), (756_900.0, 9_786_450.0));
+    let t = p.terrain.as_ref().unwrap();
+    // A grid node keeps the DEM height: row 0, column 0 of the crop.
+    let z = t.z_at(P2::new(755_115.0, 9_787_485.0)).unwrap();
+    assert!((z - 3126.37).abs() < 1e-6, "{z}");
+}
+
+#[test]
+fn a_survey_into_a_project_with_a_network_keeps_its_origin() {
+    let mut p = redes_core::demo::project();
+    p.terrain = None;
+    let origin = p.origin;
+    let crop = std::fs::read_to_string(demo_crop()).unwrap();
+    let mut doc: Value = serde_json::from_str(&crop).unwrap();
+    doc["datum_vertical"] = json!("no_declarado");
+    import_json(&mut p, "con-red", &doc).expect("the crop imports next to the network");
+    assert_eq!((p.origin.x, p.origin.y), (origin.x, origin.y));
+}

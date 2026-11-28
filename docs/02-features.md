@@ -48,7 +48,7 @@ Uso paso a paso: [docs/04](04-guia.md).
 | Curvas de nivel | 🟡 | se calculan (`Terrain::contours`), pero **ni se dibujan ni se exportan** | F18-08 |
 | Terreno en el perfil longitudinal | ✅ | `redes perfil … --paso 10` muestrea la rasante entre pozos | F13-02 |
 | Terreno en la salida | 🟡 | solo en glTF (`exportar gltf`, `--sin-terreno` lo quita); no en DXF ni en GeoJSON | F18-08 |
-| Ejemplo sobre topografía real (MDT Copernicus GLO-30) | 📋 | `redes proyecto cadena` | F17-09, D17 |
+| Ejemplo sobre topografía real (MDT Copernicus GLO-30 junto a Guamote, EGM2008, con atribución) | ✅ | `redes proyecto cadena`; el recorte en `demo/topografia/` entra con `importar topografia` | F17-09, D17, [informe](familias/F17-09-ejemplo-real.md) |
 
 Lo que falta para un levantamiento real está en §4.1.
 
@@ -205,7 +205,7 @@ solo guarda `{e, n, z}`. Para un levantamiento de campo falta:
 | Puntos clasificados por código: terreno frente a no terreno (árboles, postes, edificaciones, tapas existentes, cercas) | Todo punto entra al TIN y deforma la superficie |
 | Líneas de quiebre como restricciones (bordes de vía, cunetas, ejes, pie y corona de talud, quebradas) | El TIN no es restringido: redondea los quiebres. Haría falta un Delaunay restringido (CDT) |
 | Polígono de borde y de exclusión (huecos: edificios, lagunas) | El TIN cubre el casco convexo: triángulos largos sobre las concavidades dan cotas falsas que la vista, el perfil y `validar` usan |
-| MDT en rejilla: GeoTIFF y ESRI ASCII (`.asc`) | No hay lector. F17-09 (Copernicus GLO-30) tendrá que convertir la rejilla a puntos fuera de la app |
+| MDT en rejilla: GeoTIFF y ESRI ASCII (`.asc`) | No hay lector: el agente reproyecta la rejilla y la escribe como `malla` de `redes.topografia/1` (ejemplo: el Copernicus GLO-30 de F17-09 en `demo/topografia/`) |
 | Curvas de nivel como entrada (polilíneas con cota en DXF), TIN de Civil 3D (LandXML), nubes LAS/LAZ | No hay lector |
 | CRS y datum | Resuelto en parte por F17-12 (UTM norte y sur, datum vertical con `E_DATUM`); falta reproyectar otros CRS y datums (F21-10) |
 | Más de una superficie (existente y proyectada) y añadir puntos a la existente | Importar reemplaza el terreno entero |

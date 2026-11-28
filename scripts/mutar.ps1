@@ -523,6 +523,23 @@ $mutaciones = @(
         Reemplazo = ''
         Prueba = "pipes_run_into_unbaked_fittings_but_stop_at_chamber_walls"
         Que = "cortar el tubo a 0,75 m del accesorio: hueco entre el tubo y la pieza horneada (F17-05)"
+    },
+    @{
+        Nombre = "origen-sin-centrar"
+        Archivo = "crates/redes-core/src/model.rs"
+        Patron = 'self\.origin = b\.center\(\);'
+        Reemplazo = 'let _ = b.center();'
+        Prueba = "a_plan_into_an_empty_project_centres_its_origin"
+        Destino = "ingesta"
+        Que = "dejar el origen en (0,0) al importar en un proyecto vacio: UTM en f32 (MAM-1176)"
+    },
+    @{
+        Nombre = "conduccion-recta-sobre-el-relieve"
+        Archivo = "crates/redes-core/src/demo_cadena.rs"
+        Patron = 'round_cm\(ground\(p, q\) - MAIN_INVERT_DEPTH_M\)'
+        Reemplazo = 'round_cm(a.z + (b.z - a.z) * s as f64 / steps as f64)'
+        Prueba = "buried_mains_keep_their_cover_along_the_ground"
+        Que = "tender la conduccion del demo en linea recta entre sus extremos: sale del terreno o se hunde (F17-09)"
     }
 )
 

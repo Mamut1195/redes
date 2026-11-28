@@ -636,6 +636,21 @@ impl Project {
         if lo > hi { (0.0, 1.0) } else { (lo, hi) }
     }
 
+    /// Nothing imported yet: no objects and no terrain.
+    pub fn is_empty(&self) -> bool {
+        self.count() == 0 && self.terrain.is_none()
+    }
+
+    /// Puts the local origin at the centre of what the project holds. The render subtracts it in
+    /// f64 before going down to f32; left at (0, 0) after the first import, UTM magnitudes reach
+    /// f32 and break the geometry (docs/15, MAM-1176).
+    pub fn center_origin(&mut self) {
+        let b = self.bbox();
+        if !b.is_empty() {
+            self.origin = b.center();
+        }
+    }
+
     pub fn count(&self) -> usize {
         self.nodes.iter().filter(|n| !n.deleted).count()
             + self.links.iter().filter(|l| !l.deleted).count()

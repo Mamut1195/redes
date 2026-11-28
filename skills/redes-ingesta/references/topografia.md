@@ -193,6 +193,32 @@ La app no lee GeoTIFF ni `.asc`: tú conviertes la rejilla a `malla`.
   una línea de quiebre a menos de una celda, ni si cae fuera del contorno o en un hueco. El
   levantamiento manda donde existe; la malla rellena alrededor.
 
+Ejemplo trabajado: `demo/topografia/guamote-glo30.topografia.json` (el terreno de
+`redes proyecto cadena`, docs/familias/F17-09-ejemplo-real.md). Lo que hizo falta:
+
+- **Sin GDAL**: con Python, `rasterio` (o `rasterio.warp.reproject`) hace lo mismo que `gdalwarp`.
+  Lee solo la ventana que necesitas de la tesela COG pública por HTTP
+  (`/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S02_00_W079_00_DEM/Copernicus_DSM_COG_10_S02_00_W079_00_DEM.tif`;
+  el nombre es la esquina suroeste de la tesela de 1°: `S02…W079` cubre 2°S–1°S y 79°W–78°W) y
+  reproyéctala a una rejilla UTM de 30 m alineada a metros redondos (`from_origin(E0, N1, 30, 30)`):
+  entonces `e_centro_noroeste = E0 + 15` y `n_centro_noroeste = N1 − 15`.
+- **Recorta a la obra**: la red con un margen de unos cientos de metros. 120 × 70 celdas
+  (3,6 × 2,1 km) son 8 400 nodos y ~70 kB; cada nodo es un vértice del TIN.
+- **Redondea al cm** (`3126.37`): los decimales del `float32` no son medida. Una fila de la malla
+  por línea deja el archivo legible y con diferencias pequeñas en git.
+- **NoData**: comprueba que el recorte no lo tiene (Copernicus no declara NoData en la tesela;
+  si el recorte se sale de la tesela, une las vecinas antes). Declara igualmente `sin_dato`.
+- **No inventes quiebres a partir del mismo MDT**: un fondo de quebrada sacado de las celdas más
+  bajas no añade medida (son las mismas cotas) y, por la regla de mezcla, quita los nodos de
+  la malla a menos de una celda a ambos lados: la quebrada queda **más** suave. Quiebres y
+  contorno solo de un levantamiento o de un dibujo que los mida.
+- **Sin contorno**: la malla cubre su rectángulo y el aviso «sin contorno: el TIN cubre el casco
+  convexo» es esperable; el casco de una rejilla completa es su rectángulo.
+- **Atribución**: el MDT viaja con su aviso de licencia. Pon el «produced using Copernicus
+  WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under
+  COPERNICUS by the European Union and ESA; all rights reserved» en `malla.fuente` y en el
+  `LEEME` que acompañe al archivo, con la frase de exención de responsabilidad de la licencia.
+
 ## 4. Clasificación por código
 
 ### 4.1 Tabla de códigos típicos (valores por defecto que el usuario ajusta)

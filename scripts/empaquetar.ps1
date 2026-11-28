@@ -39,6 +39,8 @@ foreach ($b in @("target/release/redes-app.exe", "target/release/redes.exe")) {
 Get-ChildItem "demo/*.redes" -ErrorAction SilentlyContinue | ForEach-Object {
     Copy-Item $_.FullName (Join-Path $destino "demo") -Force
 }
+# The Copernicus crop travels with its licence notice (demo/topografia/LEEME.md).
+Copy-Item "demo/topografia" (Join-Path $destino "demo") -Recurse -Force
 
 Copy-Item "README.md", "LICENSE" -Destination (Join-Path $destino "docs") -Force -ErrorAction SilentlyContinue
 Copy-Item "docs/04-guia.md", "docs/18-backlog.md", "docs/20-familias-captacion-tratamiento.md" -Destination (Join-Path $destino "docs") -Force -ErrorAction SilentlyContinue

@@ -138,8 +138,7 @@ pub(crate) fn check_crs(p: &Project, crs: &str, origen: &str) -> Result<u32, Str
             "E_CRS: {origen} está en EPSG:{epsg}; Redes solo admite UTM WGS 84 en metros: EPSG:326NN (norte) o EPSG:327NN (sur), p. ej. 32717 = 17S. Reproyecte en origen"
         ));
     }
-    let vacio = p.count() == 0 && p.terrain.is_none();
-    if !vacio && epsg_de(&p.crs) != Some(epsg) {
+    if !p.is_empty() && epsg_de(&p.crs) != Some(epsg) {
         return Err(format!(
             "E_CRS: {origen} está en EPSG:{epsg} y el proyecto en {}; Redes no reproyecta",
             p.crs
@@ -562,6 +561,7 @@ pub fn import_plan(p: &mut Project, path: &Path) -> Result<ImportReport, String>
     let plan: Plan = serde_json::from_str(&text).map_err(|e| format!("E_FMT_PARSE: {e}"))?;
     // F12-13: el CRS se comprueba antes de tocar nada.
     let epsg = check_crs(p, &plan.proyecto.crs, "el plan")?;
+    let was_empty = p.is_empty();
     let terreno = plan
         .terreno
         .iter()
@@ -969,6 +969,9 @@ pub fn import_plan(p: &mut Project, path: &Path) -> Result<ImportReport, String>
     if datum.is_declared() {
         p.vertical_datum = datum;
     }
+    if was_empty {
+        p.center_origin();
+    }
     p.commit("importar plan");
     Ok(rep)
 }
@@ -1028,7 +1031,11 @@ pub fn import_dxf(p: &mut Project, path: &Path, _tolerance: f64) -> Result<Impor
         formato: "dxf".into(),
         ..Default::default()
     };
+    let was_empty = p.is_empty();
     importar_de_capa_info(p, &textos, &mut rep)?;
+    if was_empty {
+        p.center_origin();
+    }
     p.fuentes.push(Fuente {
         app: "Redes (DXF)".into(),
         archivo: path

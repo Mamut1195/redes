@@ -1148,14 +1148,18 @@ mod tests {
             assert_eq!(a.dn_mm, Some(200));
         }
         let outlet = &c.anchored[1];
-        // The next manhole is 22 m east and 4 m south.
-        let expected = (-4.0f64).atan2(22.0).to_degrees();
+        let next = p.node_by_code("PZ-303").unwrap();
+        let expected = (next.pos.y - middle.pos.y)
+            .atan2(next.pos.x - middle.pos.x)
+            .to_degrees();
         assert!((outlet.azimuth_deg - expected).abs() < 1e-6, "{outlet:?}");
         let inlet = &c.anchored[0];
-        assert!(
-            (inlet.azimuth_deg - (expected + 180.0)).abs() < 1e-6,
-            "{inlet:?}"
-        );
+        let back = if expected > 0.0 {
+            expected - 180.0
+        } else {
+            expected + 180.0
+        };
+        assert!((inlet.azimuth_deg - back).abs() < 1e-6, "{inlet:?}");
     }
 
     #[test]

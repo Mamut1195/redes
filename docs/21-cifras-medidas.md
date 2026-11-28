@@ -42,7 +42,7 @@ triángulos», «1,1 MB») corresponden a una versión anterior del exportador.
 | Proyecto | Objetos | Arcos | Red (m) | Familias distintas |
 |---|---:|---:|---:|---:|
 | `demo/ciudad-san-bartolo.redes` | 43 | 37 | — | 8 |
-| `demo/cadena-completa.redes` | **90** | **72** | **961,4** | 31 |
+| `demo/cadena-completa.redes` (terreno Copernicus, F17-09) | **90** | **36** | **4 396,9** | 31 |
 | `demo/catalogo-piezas.redes` | 49 | 8 | — | 12 |
 | `demo/plantilla.redes` | 3 | 2 | 50,0 | 2 |
 
@@ -221,6 +221,17 @@ Blender 5.1.0, CLI en release, Windows 11, 28/11/2026 (detalle en docs/17 §12.7
 | Piloto versionado (`tools/blender/piloto/`) | 93 kB, cerrado, 1,7 × 1,7 × 2,6 m |
 | Triángulos del pintor, escena `foco` de la cadena con modelos | 6 134 |
 
+### 4.9 Terreno real del demo (F17-09)
+
+Binarios release, Windows 11, 28/11/2026 (detalle en docs/familias/F17-09-ejemplo-real.md §5).
+
+| Medida | Valor |
+|---|---:|
+| Recorte Copernicus GLO-30 (`demo/topografia/`) | 120 × 70 nodos, 68 kB |
+| TIN | 8 400 vértices, 16 422 triángulos |
+| `redes importar topografia` en un proyecto vacío | 41 ms |
+| `demo/cadena-completa.redes` | 1,7 MB (antes 0,28 MB) |
+| Objetos de la cadena con pieza horneada (22 recetas) | 80 de 81 |
 ## 5. Pruebas
 
 | Suite | Pruebas |

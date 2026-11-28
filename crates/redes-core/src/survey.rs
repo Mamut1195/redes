@@ -95,7 +95,37 @@ pub struct SurveyReport {
 /// Reads, validates and triangulates a `redes.topografia/1` file into the project's terrain.
 pub fn import_survey(p: &mut Project, path: &Path) -> Result<SurveyReport, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
-    let file = parse(&text)?;
+    let was_empty = p.is_empty();
+    let (terrain, report) = survey_terrain(p, &text, path)?;
+    // `survey_terrain` let it through: same CRS as the project, or an empty project that adopts it.
+    p.crs = report.crs.clone();
+    p.fuentes.push(Fuente {
+        app: terrain
+            .survey
+            .as_ref()
+            .map(|s| s.source.clone())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "topografía".into()),
+        archivo: path.display().to_string(),
+        formato: "topografia".into(),
+        importado_en: crate::ingest::today(),
+    });
+    p.terrain = Some(terrain);
+    if was_empty {
+        p.center_origin();
+    }
+    p.commit("importar topografia");
+    Ok(report)
+}
+
+/// The terrain a `redes.topografia/1` text describes, checked against the project it would go
+/// into (CRS, vertical datum). `path` names the file in messages and gives the fallback name.
+pub fn survey_terrain(
+    p: &Project,
+    text: &str,
+    path: &Path,
+) -> Result<(Terrain, SurveyReport), String> {
+    let file = parse(text)?;
     let epsg = check_crs(p, &file.crs, "la topografía")?;
     let grid_origin = file
         .grid
@@ -165,21 +195,7 @@ pub fn import_survey(p: &mut Project, path: &Path) -> Result<SurveyReport, Strin
         triangulos: terrain.tris.len(),
         avisos,
     };
-    // `check_crs` let it through: same CRS as the project, or an empty project that adopts it.
-    p.crs = format!("EPSG:{epsg}");
-    p.fuentes.push(Fuente {
-        app: if file.source.is_empty() {
-            "topografía".into()
-        } else {
-            file.source.clone()
-        },
-        archivo: path.display().to_string(),
-        formato: "topografia".into(),
-        importado_en: crate::ingest::today(),
-    });
-    p.terrain = Some(terrain);
-    p.commit("importar topografia");
-    Ok(report)
+    Ok((terrain, report))
 }
 
 /// Schema first (another version must not be read as this one), then the strict structure.

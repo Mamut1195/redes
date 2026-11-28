@@ -75,6 +75,29 @@ fn un_plan_de_la_skill_entra_completo() {
     assert!((cl.path[0].z - 2498.4).abs() < 1e-9, "los vértices entran");
 }
 
+/// MAM-1176: the first import centres the local origin on what came in, so the render never
+/// takes UTM magnitudes down to f32.
+#[test]
+fn a_plan_into_an_empty_project_centres_its_origin() {
+    let mut p = Project::new("plan", "EPSG:32717");
+    redes_core::ingest::import_plan(&mut p, &fixture("plan.json")).expect("plan");
+    assert_eq!((p.origin.x, p.origin.y), (758_025.0, 9_797_011.0));
+}
+
+#[test]
+fn a_second_import_keeps_the_origin_the_project_already_has() {
+    let mut p = Project::new("plan", "EPSG:32717");
+    p.origin = redes_core::geom::P2::new(758_000.0, 9_797_000.0);
+    let manhole = redes_core::demo::project()
+        .nodes
+        .into_iter()
+        .find(|n| n.family == "saneamiento.pozo")
+        .unwrap();
+    p.add_node(manhole).unwrap();
+    redes_core::ingest::import_plan(&mut p, &fixture("plan.json")).expect("plan");
+    assert_eq!((p.origin.x, p.origin.y), (758_000.0, 9_797_000.0));
+}
+
 // ---------------------------------------------------------------------------------------------
 // SWMM y EPANET (F12-04, F12-05): los planes los escribió un agente con la skill
 // `skills/redes-ingesta` (D5) a partir de los `.inp` de esta carpeta; `swmm.md` §6 y `epanet.md` §6

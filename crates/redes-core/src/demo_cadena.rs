@@ -1,50 +1,94 @@
-//! Demostración de la **cadena completa**: captación en quebrada → conducción → planta de
-//! tratamiento → reservorio → distribución, y el alcantarillado hasta su planta y su descarga.
+//! The **whole chain** demo: intake in a ravine → conveyance → water treatment plant → reservoir
+//! → distribution, and the sewers down to their plant and outfall.
 //!
-//! Es la escena que responde a «¿dónde está el agua desde que se toma hasta que se devuelve?».
-//! Las cotas son coherentes: todo baja por gravedad desde la captación (2530 m) hasta la descarga
-//! (2490 m), y la planta se dispone en el sentido del flujo.
+//! The terrain is real (F17-09): a Copernicus GLO-30 crop next to Guamote (Chimborazo) that
+//! enters through the `redes.topografia/1` contract as an agent following the skill writes it
+//! (`demo/topografia/`, docs/familias/F17-09-ejemplo-real.md). The network is made up: every
+//! level is derived from the TIN under the object, so it is demo data, not a design.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use crate::families::Value;
 use crate::geom::{P2, P3};
-use crate::model::{ElementId, EstadoObjeto, EstadoProyecto, Fuente, Link, Node, Project};
-use crate::terrain::{SurfacePoint, Terrain};
+use crate::model::{Dato, ElementId, EstadoObjeto, EstadoProyecto, Fuente, Link, Node, Project};
+use crate::terrain::{Terrain, VerticalDatum};
 
-const ORIGEN_E: f64 = 760_000.0;
-const ORIGEN_N: f64 = 9_795_000.0;
+/// The Copernicus GLO-30 crop the chain sits on, as an agent writes it with the skill.
+const SURVEY_PATH: &str = "demo/topografia/guamote-glo30.topografia.json";
+const SURVEY: &str = include_str!("../../../demo/topografia/guamote-glo30.topografia.json");
+/// The demo is rebuilt identically every time, so its sources carry the day it was made.
+const DEMO_DATE: &str = "2026-11-28";
 
-/// Cota del terreno: ladera que baja de oeste a este, con la quebrada al norte.
-fn cota(x: f64, y: f64) -> f64 {
-    2532.0 - 0.085 * x + 0.02 * (y - 120.0).abs() - 1.2 * (-((y - 200.0) / 18.0).powi(2)).exp()
+/// Source of the demo numbers that a real project would bring from its design (F17-03).
+pub const DEMO_SOURCE: &str = "demo: dato de ejemplo, no de un diseño";
+
+/// Depth from the top of a structure to its invert when the family declares no floor.
+const DEFAULT_DEPTH_M: f64 = 1.8;
+/// Invert of a buried pressure main under the ground: about 0.9 m of cover over a DN 250.
+const MAIN_INVERT_DEPTH_M: f64 = 1.2;
+/// A buried main gets a vertex at least this often, so it follows the 30 m grid of the DEM.
+const MAIN_VERTEX_SPACING_M: f64 = 15.0;
+
+/// A point in UTM 17S (E, N), metres.
+type Utm = (f64, f64);
+
+fn utm(at: Utm) -> P2 {
+    P2::new(at.0, at.1)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn nodo(
-    p: &mut Project,
-    familia: &str,
-    ty: &str,
-    code: &str,
-    x: f64,
-    y: f64,
-    z: f64,
-    attrs: &[(&str, f64)],
-) -> ElementId {
-    let mut a = BTreeMap::new();
-    for (k, v) in attrs {
-        a.insert((*k).to_string(), Value::Num(*v));
+fn round_cm(z: f64) -> f64 {
+    (z * 100.0).round() / 100.0
+}
+
+/// Ground height of the demo terrain. Every object of the demo lies on the crop.
+fn ground(p: &Project, at: P2) -> f64 {
+    p.terrain
+        .as_ref()
+        .and_then(|t| t.z_at(at))
+        .unwrap_or_else(|| panic!("({}, {}) is off the demo terrain", at.x, at.y))
+}
+
+/// The crop enters like any survey: validated and triangulated by the product (D18).
+fn demo_terrain(p: &Project) -> Terrain {
+    let (terrain, _) = crate::survey::survey_terrain(p, SURVEY, Path::new(SURVEY_PATH))
+        .unwrap_or_else(|e| panic!("{SURVEY_PATH}: {e}"));
+    terrain
+}
+
+/// A structure placed on the ground: its top is `top_above_ground_m` over the terrain at its
+/// plan position and its `levels` are given from that top (negative: below it).
+struct Structure<'a> {
+    family: &'a str,
+    ty: &'a str,
+    code: &'a str,
+    at: Utm,
+    top_above_ground_m: f64,
+    dims: &'a [(&'a str, f64)],
+    levels: &'a [(&'a str, f64)],
+}
+
+fn place(p: &mut Project, s: Structure) -> ElementId {
+    let z_terrain = round_cm(ground(p, utm(s.at)));
+    let top = round_cm(z_terrain + s.top_above_ground_m);
+    let mut attrs: BTreeMap<String, Value> = s
+        .dims
+        .iter()
+        .map(|(k, v)| ((*k).to_string(), Value::Num(*v)))
+        .collect();
+    for (k, below_top) in s.levels {
+        attrs.insert((*k).to_string(), Value::Num(round_cm(top + below_top)));
     }
     p.add_node(Node {
         id: ElementId::new(0, 0),
-        family: familia.into(),
-        ty: ty.into(),
-        code: code.into(),
-        pos: P2::new(ORIGEN_E + x, ORIGEN_N + y),
-        z_terrain: cota(x, y),
-        z_rim: z,
-        z_invert: z - 1.8,
-        attrs: a,
+        family: s.family.into(),
+        ty: s.ty.into(),
+        code: s.code.into(),
+        pos: utm(s.at),
+        z_terrain,
+        z_rim: top,
+        z_invert: round_cm(top - DEFAULT_DEPTH_M),
+        attrs,
         datos: BTreeMap::new(),
         estado: EstadoObjeto::Pendiente,
         observaciones: Vec::new(),
@@ -52,49 +96,119 @@ fn nodo(
         deleted: false,
         sin_dato: Vec::new(),
     })
-    .unwrap_or_else(|e| panic!("{code}: {e}"))
+    .unwrap_or_else(|e| panic!("{}: {e}", s.code))
 }
 
-#[allow(clippy::too_many_arguments)]
-fn tuberia(
-    p: &mut Project,
-    familia: &str,
-    ty: &str,
-    code: &str,
-    desde: (ElementId, [f64; 3]),
-    hasta: (ElementId, [f64; 3]),
+/// Height of the plant's sheds, their roof over the ground.
+const SHED_HEIGHT_M: f64 = 3.0;
+
+/// A building or ground tank stands on the ground, not 1.8 m under its top.
+fn stand_on_ground(p: &mut Project, code: &str) {
+    let n = p
+        .node_by_code_mut(code)
+        .unwrap_or_else(|| panic!("{code}: demo structure"));
+    n.z_invert = n.z_terrain;
+}
+
+/// Where a pipe meets a node: at a level below the node's top, or buried like a main.
+#[derive(Clone, Copy)]
+enum Level {
+    BelowTop(f64),
+    Buried,
+}
+
+#[derive(Clone, Copy)]
+struct End {
+    node: ElementId,
+    level: Level,
+}
+
+fn below_top(node: ElementId, metres: f64) -> End {
+    End {
+        node,
+        level: Level::BelowTop(metres),
+    }
+}
+
+fn buried(node: ElementId) -> End {
+    End {
+        node,
+        level: Level::Buried,
+    }
+}
+
+fn end_point(p: &Project, end: End) -> P3 {
+    let n = p.node(end.node).expect("demo node");
+    let z = match end.level {
+        Level::BelowTop(metres) => n.z_rim + metres,
+        Level::Buried => ground(p, n.pos) - MAIN_INVERT_DEPTH_M,
+    };
+    P3::new(n.pos.x, n.pos.y, round_cm(z))
+}
+
+struct Pipe<'a> {
+    family: &'a str,
+    ty: &'a str,
+    code: &'a str,
     dn: u32,
-    material: &str,
+    material: &'a str,
+}
+
+/// A gravity pipe: a straight grade from one end to the other.
+fn gravity_pipe(p: &mut Project, pipe: Pipe, from: End, to: End) -> ElementId {
+    let (a, b) = (end_point(p, from), end_point(p, to));
+    let middle = P3::new(
+        (a.x + b.x) * 0.5,
+        (a.y + b.y) * 0.5,
+        round_cm((a.z + b.z) * 0.5),
+    );
+    add_pipe(p, pipe, from.node, to.node, vec![a, middle, b])
+}
+
+/// A pressure main: buried under the ground all along its straight run in plan.
+fn buried_main(p: &mut Project, pipe: Pipe, from: End, to: End) -> ElementId {
+    let (a, b) = (end_point(p, from), end_point(p, to));
+    let (start, end) = (a.p2(), b.p2());
+    let steps = (start.dist(end) / MAIN_VERTEX_SPACING_M).ceil().max(1.0) as usize;
+    let mut path = vec![a];
+    for s in 1..steps {
+        let q = start.lerp(end, s as f64 / steps as f64);
+        path.push(P3::new(
+            q.x,
+            q.y,
+            round_cm(ground(p, q) - MAIN_INVERT_DEPTH_M),
+        ));
+    }
+    path.push(b);
+    add_pipe(p, pipe, from.node, to.node, path)
+}
+
+fn add_pipe(
+    p: &mut Project,
+    pipe: Pipe,
+    from: ElementId,
+    to: ElementId,
+    path: Vec<P3>,
 ) -> ElementId {
-    let medio = [
-        (desde.1[0] + hasta.1[0]) * 0.5,
-        (desde.1[1] + hasta.1[1]) * 0.5,
-        (desde.1[2] + hasta.1[2]) * 0.5,
-    ];
     p.add_link(Link {
         id: ElementId::new(0, 0),
-        family: familia.into(),
-        ty: ty.into(),
-        code: code.into(),
-        from: desde.0,
-        to: hasta.0,
-        path: vec![
-            P3::new(desde.1[0], desde.1[1], desde.1[2]),
-            P3::new(medio[0], medio[1], medio[2]),
-            P3::new(hasta.1[0], hasta.1[1], hasta.1[2]),
-        ],
-        d_mm: dn,
+        family: pipe.family.into(),
+        ty: pipe.ty.into(),
+        code: pipe.code.into(),
+        from,
+        to,
+        path,
+        d_mm: pipe.dn,
         attrs: BTreeMap::from([
-            ("diametro_nominal".to_string(), Value::Num(dn as f64)),
-            ("material".to_string(), Value::Text(material.to_string())),
+            ("diametro_nominal".to_string(), Value::Num(pipe.dn as f64)),
+            (
+                "material".to_string(),
+                Value::Text(pipe.material.to_string()),
+            ),
         ]),
         datos: BTreeMap::from([(
             "espesor_pared".to_string(),
-            crate::model::Dato {
-                valor: demo_pipe_wall_m(material, dn),
-                unidad: "m".into(),
-                fuente: DEMO_SOURCE.into(),
-            },
+            demo_datum(demo_pipe_wall_m(pipe.material, pipe.dn), "m"),
         )]),
         estado: EstadoObjeto::Pendiente,
         observaciones: Vec::new(),
@@ -104,11 +218,28 @@ fn tuberia(
         sin_dato: Vec::new(),
         modelo: None,
     })
-    .unwrap_or_else(|e| panic!("{code}: {e}"))
+    .unwrap_or_else(|e| panic!("{}: {e}", pipe.code))
 }
 
-/// Source of the demo numbers that a real project would bring from its design (F17-03).
-pub const DEMO_SOURCE: &str = "demo: dato de ejemplo, no de un diseño";
+fn water<'a>(ty: &'a str, code: &'a str, dn: u32) -> Pipe<'a> {
+    Pipe {
+        family: "agua.tuberia",
+        ty,
+        code,
+        dn,
+        material: "PVC",
+    }
+}
+
+fn sewer<'a>(ty: &'a str, code: &'a str, dn: u32) -> Pipe<'a> {
+    Pipe {
+        family: "saneamiento.tuberia",
+        ty,
+        code,
+        dn,
+        material: "hormigon",
+    }
+}
 
 /// Wall thickness of a demo pipe, so the pipe recipe can bake it (F17-04: a design datum). PVC
 /// near SDR 41 on the DN, concrete about a twelfth of the DN plus 2 cm, to the tenth of a mm.
@@ -128,14 +259,8 @@ fn declare_demo_manhole_wall(p: &mut Project, code: &str) {
     let n = p
         .node_by_code_mut(code)
         .unwrap_or_else(|| panic!("{code}: demo manhole"));
-    n.datos.insert(
-        "espesor_pared".into(),
-        crate::model::Dato {
-            valor: 0.15,
-            unidad: "m".into(),
-            fuente: DEMO_SOURCE.into(),
-        },
-    );
+    n.datos
+        .insert("espesor_pared".into(), demo_datum(0.15, "m"));
     n.attrs
         .insert("material".into(), Value::Text("hormigon".into()));
 }
@@ -155,24 +280,16 @@ fn declare_demo_intake_data(p: &mut Project) {
             .node_by_code_mut(code)
             .unwrap_or_else(|| panic!("{code}: demo intake structure"));
         for (key, value) in *data {
-            n.datos.insert(
-                (*key).into(),
-                crate::model::Dato {
-                    valor: *value,
-                    unidad: "m".into(),
-                    fuente: DEMO_SOURCE.into(),
-                },
-            );
+            n.datos.insert((*key).into(), demo_datum(*value, "m"));
         }
         n.attrs
             .insert("material".into(), Value::Text("hormigon".into()));
     }
 }
 
-/// A demo number a plant recipe needs and the demo did not declare (F17-07): it says it is
-/// demo data, like the manhole wall.
-fn demo_datum(valor: f64, unidad: &str) -> crate::model::Dato {
-    crate::model::Dato {
+/// A demo number a recipe needs and the demo did not declare (F17-07): it says it is demo data.
+fn demo_datum(valor: f64, unidad: &str) -> Dato {
+    Dato {
         valor,
         unidad: unidad.into(),
         fuente: DEMO_SOURCE.into(),
@@ -217,17 +334,16 @@ fn declare_demo_plant_units(p: &mut Project) {
         .insert("tipo_lecho".into(), Value::Text("arena".into()));
     // The contact tank was a 4 m circle the registry has no attribute for; its subtype is a
     // baffled rectangular tank (largo, numero_bafles, altura_util), about the same 50 m3.
-    p.node_by_code_mut("TQ-001")
-        .expect("demo contact tank")
-        .attrs
-        .remove("diametro_interior");
+    let contact = p.node_by_code_mut("TQ-001").expect("demo contact tank");
+    contact.attrs.remove("diametro_interior");
+    let contact_floor = round_cm(contact.z_rim - 2.8);
     declare_demo_plant_unit(
         p,
         "TQ-001",
         "cota_piso",
         0.20,
         &[
-            ("cota_piso", 2513.0, "m"),
+            ("cota_piso", contact_floor, "m"),
             ("largo", 6.0, "m"),
             ("ancho", 3.0, "m"),
             ("altura_util", 2.8, "m"),
@@ -267,721 +383,691 @@ fn declare_demo_valve_material(p: &mut Project, code: &str) {
         .insert("material".into(), Value::Text("hierro_ductil".into()));
 }
 
-/// Proyecto de la cadena completa (≈ 60 objetos).
+/// The whole chain project (about 90 objects) on the real terrain of the crop.
 pub fn cadena() -> Project {
     let mut p = Project::new("Cadena completa · San Bartolo", "EPSG:32717");
-    p.origin = P2::new(ORIGEN_E, ORIGEN_N);
     p.estado = EstadoProyecto::EnRevision;
-    p.fuentes = vec![Fuente {
-        app: "Redes".into(),
-        archivo: "cadena-demo.json".into(),
-        formato: "plan".into(),
-        importado_en: "2026-11-21".into(),
-    }];
+    p.vertical_datum = VerticalDatum::Egm2008;
+    p.terrain = Some(demo_terrain(&p));
+    p.center_origin();
+    p.fuentes = vec![
+        Fuente {
+            app: "Redes".into(),
+            archivo: "cadena-demo.json".into(),
+            formato: "plan".into(),
+            importado_en: DEMO_DATE.into(),
+        },
+        Fuente {
+            app: "Copernicus GLO-30".into(),
+            archivo: SURVEY_PATH.into(),
+            formato: "topografia".into(),
+            importado_en: DEMO_DATE.into(),
+        },
+    ];
 
-    // --- Terreno: ladera con la quebrada al norte ---
-    let mut pts = Vec::new();
-    let mut y = 0.0;
-    while y <= 240.0 {
-        let mut x = 0.0;
-        while x <= 460.0 {
-            pts.push(SurfacePoint::new(ORIGEN_E + x, ORIGEN_N + y, cota(x, y)));
-            x += 10.0;
-        }
-        y += 10.0;
+    intake_and_conveyance(&mut p);
+    water_treatment_plant(&mut p);
+    reservoir_and_distribution(&mut p);
+    sewers_and_wastewater_plant(&mut p);
+    declare_demo_plant_units(&mut p);
+    p
+}
+
+/// Intake in the eastern ravine and conveyance along its south bank down to the plant.
+fn intake_and_conveyance(p: &mut Project) {
+    let intake = place(
+        p,
+        Structure {
+            family: "agua.bocatoma",
+            ty: "barraje_fijo",
+            code: "BC-001",
+            at: (757_945.0, 9_786_510.0),
+            // The weir crest stands its own height over the ravine bed.
+            top_above_ground_m: 1.4,
+            dims: &[
+                ("largo_barraje", 8.0),
+                ("altura_barraje", 1.4),
+                ("ancho_ventana", 1.2),
+            ],
+            levels: &[
+                ("cota_cresta", 0.0),
+                ("cota_umbral", -0.8),
+                ("cota_fondo", -1.8),
+            ],
+        },
+    );
+    place(
+        p,
+        Structure {
+            family: "comun.reja",
+            ty: "gruesos_manual",
+            code: "RJ-001",
+            at: (757_930.0, 9_786_503.0),
+            top_above_ground_m: 0.3,
+            dims: &[
+                ("ancho", 1.2),
+                ("altura", 1.0),
+                ("inclinacion", 70.0),
+                ("abertura", 40.0),
+            ],
+            levels: &[("cota_umbral", -0.4)],
+        },
+    );
+    let desander = place(
+        p,
+        Structure {
+            family: "comun.desarenador",
+            ty: "longitudinal",
+            code: "DZ-001",
+            at: (757_905.0, 9_786_480.0),
+            top_above_ground_m: 0.3,
+            dims: &[
+                ("largo", 9.0),
+                ("ancho", 3.0),
+                ("altura_util", 1.6),
+                ("tirante", 1.0),
+                ("diametro_purga", 200.0),
+                ("tipo_limpieza", 0.0),
+            ],
+            levels: &[("cota_fondo", -1.6), ("cota_agua", -0.6)],
+        },
+    );
+    let load_chamber = place(
+        p,
+        Structure {
+            family: "agua.camara",
+            ty: "carga",
+            code: "CA-001",
+            at: (757_870.0, 9_786_455.0),
+            top_above_ground_m: 0.3,
+            dims: &[
+                ("largo", 3.0),
+                ("ancho", 2.6),
+                ("altura_util", 2.0),
+                ("longitud_vertedero", 1.6),
+            ],
+            levels: &[
+                ("cota_fondo", -2.0),
+                ("cota_tapa", 0.0),
+                ("cota_agua", -0.4),
+                ("cota_cresta", -0.4),
+            ],
+        },
+    );
+    let air_valve = place(
+        p,
+        Structure {
+            family: "agua.valvula",
+            ty: "aire",
+            code: "VL-001",
+            at: (757_700.0, 9_786_420.0),
+            top_above_ground_m: 0.0,
+            dims: &[("diametro_nominal", 100.0)],
+            levels: &[],
+        },
+    );
+    declare_demo_valve_material(p, "VL-001");
+    let purge_valve = place(
+        p,
+        Structure {
+            family: "agua.valvula",
+            ty: "purga",
+            code: "VL-002",
+            at: (757_520.0, 9_786_400.0),
+            top_above_ground_m: 0.0,
+            dims: &[("diametro_nominal", 100.0)],
+            levels: &[],
+        },
+    );
+    let break_chamber = place(
+        p,
+        Structure {
+            family: "agua.camara",
+            ty: "quiebre",
+            code: "CA-002",
+            at: (757_400.0, 9_786_395.0),
+            top_above_ground_m: 0.3,
+            dims: &[
+                ("largo", 3.0),
+                ("ancho", 2.6),
+                ("altura_util", 1.8),
+                ("altura_caida", 1.2),
+            ],
+            levels: &[
+                ("cota_fondo", -1.8),
+                ("cota_tapa", 0.0),
+                ("cota_agua", -0.4),
+            ],
+        },
+    );
+
+    gravity_pipe(
+        p,
+        water("agua_cruda", "TB-001", 200),
+        below_top(intake, -0.8),
+        below_top(desander, -0.6),
+    );
+    gravity_pipe(
+        p,
+        water("agua_cruda", "TB-002", 200),
+        below_top(desander, -0.8),
+        below_top(load_chamber, -0.4),
+    );
+    buried_main(
+        p,
+        water("conduccion", "TB-003", 250),
+        below_top(load_chamber, -0.6),
+        buried(air_valve),
+    );
+    buried_main(
+        p,
+        water("conduccion", "TB-004", 250),
+        buried(air_valve),
+        buried(purge_valve),
+    );
+    buried_main(
+        p,
+        water("conduccion", "TB-005", 250),
+        buried(purge_valve),
+        below_top(break_chamber, -0.4),
+    );
+    declare_demo_intake_data(p);
+}
+
+/// The plant's line of units runs west down the step between the two ravines.
+const PLANT_AXIS_N: f64 = 9_786_365.0;
+
+/// Water treatment plant: its units in a row, downstream to the west.
+fn water_treatment_plant(p: &mut Project) {
+    let flume = place(
+        p,
+        Structure {
+            family: "comun.aforador",
+            ty: "parshall",
+            code: "AF-001",
+            at: (757_110.0, PLANT_AXIS_N),
+            top_above_ground_m: 0.3,
+            dims: &[
+                ("ancho_canal", 1.6),
+                ("ancho_garganta", 0.3),
+                ("longitud_garganta", 0.6),
+            ],
+            levels: &[("cota_umbral", -0.4)],
+        },
+    );
+    let mixer = place(
+        p,
+        Structure {
+            family: "agua.mezcla",
+            ty: "resalto_hidraulico",
+            code: "MZ-001",
+            at: (757_100.0, PLANT_AXIS_N),
+            top_above_ground_m: 0.3,
+            dims: &[
+                ("largo", 3.0),
+                ("ancho", 2.4),
+                ("altura_util", 1.6),
+                ("altura_caida", 0.5),
+                ("longitud_resalto", 2.0),
+            ],
+            levels: &[("cota_fondo", -1.8)],
+        },
+    );
+    let flocculator = place(
+        p,
+        Structure {
+            family: "agua.floculador",
+            ty: "pantallas_horizontales",
+            code: "FL-001",
+            at: (757_082.0, PLANT_AXIS_N),
+            top_above_ground_m: 0.3,
+            dims: &[
+                ("largo", 9.0),
+                ("ancho", 5.0),
+                ("altura_util", 2.8),
+                ("numero_camaras", 3.0),
+                ("numero_pantallas", 6.0),
+                ("separacion_pantallas", 0.8),
+            ],
+            levels: &[("cota_fondo", -2.8)],
+        },
+    );
+    let settler = place(
+        p,
+        Structure {
+            family: "agua.sedimentador",
+            ty: "convencional",
+            code: "SD-001",
+            at: (757_062.0, PLANT_AXIS_N),
+            top_above_ground_m: 0.3,
+            dims: &[
+                ("largo", 11.0),
+                ("ancho", 6.0),
+                ("altura_util", 3.0),
+                ("tirante", 2.4),
+                ("diametro_purga", 200.0),
+            ],
+            levels: &[("cota_fondo", -3.0), ("cota_agua", -0.6)],
+        },
+    );
+    let filter = place(
+        p,
+        Structure {
+            family: "agua.filtro",
+            ty: "rapido_gravedad",
+            code: "FI-001",
+            at: (757_040.0, PLANT_AXIS_N),
+            top_above_ground_m: 0.3,
+            dims: &[
+                ("largo", 8.0),
+                ("ancho", 6.0),
+                ("altura_total", 3.2),
+                ("altura_lecho", 0.9),
+                ("altura_borde_libre", 0.5),
+                ("numero_celdas", 3.0),
+            ],
+            levels: &[("cota_fondo", -3.2)],
+        },
+    );
+    let disinfection = place(
+        p,
+        Structure {
+            family: "agua.desinfeccion",
+            ty: "hipoclorito_sodio",
+            code: "DI-001",
+            at: (757_024.0, PLANT_AXIS_N),
+            top_above_ground_m: 0.3,
+            dims: &[
+                ("diametro_conexion", 200.0),
+                ("capacidad_tanque", 1.2),
+                ("numero_bombas", 2.0),
+            ],
+            levels: &[],
+        },
+    );
+    let contact = place(
+        p,
+        Structure {
+            family: "agua.tanque",
+            ty: "contacto",
+            code: "TQ-001",
+            at: (757_010.0, PLANT_AXIS_N),
+            top_above_ground_m: 0.3,
+            dims: &[("diametro_interior", 4.0), ("volumen_util", 50.0)],
+            levels: &[],
+        },
+    );
+    for (code, ty, at, dims) in [
+        (
+            "CS-001",
+            "dosificacion",
+            (757_082.0, PLANT_AXIS_N + 14.0),
+            [("largo", 5.0), ("ancho", 4.0), ("altura", 3.0)],
+        ),
+        (
+            "CS-002",
+            "laboratorio",
+            (757_052.0, PLANT_AXIS_N + 16.0),
+            [("largo", 6.0), ("ancho", 4.5), ("altura", 3.0)],
+        ),
+    ] {
+        place(
+            p,
+            Structure {
+                family: "comun.caseta",
+                ty,
+                code,
+                at,
+                top_above_ground_m: SHED_HEIGHT_M,
+                dims: &dims,
+                levels: &[("cota_piso", -SHED_HEIGHT_M)],
+            },
+        );
+        stand_on_ground(p, code);
     }
-    p.terrain = Some(Terrain::build("ladera", 32717, pts));
-
-    // --- 1. Captación en la quebrada ---
-    let bocatoma = nodo(
-        &mut p,
-        "agua.bocatoma",
-        "barraje_fijo",
-        "BC-001",
-        20.0,
-        200.0,
-        2530.4,
-        &[
-            ("largo_barraje", 8.0),
-            ("altura_barraje", 1.4),
-            ("cota_cresta", 2530.4),
-            ("cota_umbral", 2529.6),
-            ("cota_fondo", 2528.6),
-            ("ancho_ventana", 1.2),
-        ],
-    );
-    let _reja = nodo(
-        &mut p,
-        "comun.reja",
-        "gruesos_manual",
-        "RJ-001",
-        26.0,
-        198.0,
-        2530.0,
-        &[
-            ("ancho", 1.2),
-            ("altura", 1.0),
-            ("inclinacion", 70.0),
-            ("abertura", 40.0),
-            ("cota_umbral", 2529.6),
-        ],
-    );
-    let desarenador = nodo(
-        &mut p,
-        "comun.desarenador",
-        "longitudinal",
-        "DZ-001",
-        48.0,
-        192.0,
-        2528.8,
-        &[
-            ("largo", 9.0),
-            ("ancho", 3.0),
-            ("altura_util", 1.6),
-            ("tirante", 1.0),
-            ("cota_fondo", 2527.2),
-            ("cota_agua", 2528.2),
-            ("diametro_purga", 200.0),
-            ("tipo_limpieza", 0.0),
-        ],
-    );
-    let camara_carga = nodo(
-        &mut p,
-        "agua.camara",
-        "carga",
-        "CA-001",
-        72.0,
-        186.0,
-        2527.6,
-        &[
-            ("largo", 3.0),
-            ("ancho", 2.6),
-            ("altura_util", 2.0),
-            ("cota_fondo", 2525.6),
-            ("cota_tapa", 2527.6),
-            ("cota_agua", 2527.2),
-            ("longitud_vertedero", 1.6),
-            ("cota_cresta", 2527.2),
-        ],
-    );
-    let camara_quiebre = nodo(
-        &mut p,
-        "agua.camara",
-        "quiebre",
-        "CA-002",
-        150.0,
-        168.0,
-        2519.4,
-        &[
-            ("largo", 3.0),
-            ("ancho", 2.6),
-            ("altura_util", 1.8),
-            ("cota_fondo", 2517.6),
-            ("cota_tapa", 2519.4),
-            ("cota_agua", 2519.0),
-            ("altura_caida", 1.2),
-        ],
-    );
-    let valvula_aire = nodo(
-        &mut p,
-        "agua.valvula",
-        "aire",
-        "VL-001",
-        110.0,
-        178.0,
-        2523.4,
-        &[("diametro_nominal", 100.0)],
-    );
-    declare_demo_valve_material(&mut p, "VL-001");
-    let valvula_purga = nodo(
-        &mut p,
-        "agua.valvula",
-        "purga",
-        "VL-002",
-        130.0,
-        172.0,
-        2521.6,
-        &[("diametro_nominal", 100.0)],
+    place(
+        p,
+        Structure {
+            family: "comun.lecho_secado",
+            ty: "arena_grava",
+            code: "LS-001",
+            at: (757_046.0, PLANT_AXIS_N - 22.0),
+            top_above_ground_m: 0.0,
+            dims: &[
+                ("largo", 12.0),
+                ("ancho", 8.0),
+                ("altura_muro", 1.0),
+                ("numero_celdas", 3.0),
+                ("pendiente_fondo", 0.01),
+                ("espesor_arena", 0.3),
+                ("espesor_grava", 0.25),
+            ],
+            levels: &[("cota_fondo", 0.0)],
+        },
     );
 
-    let _ = tuberia(
-        &mut p,
-        "agua.tuberia",
-        "agua_cruda",
-        "TB-001",
-        (bocatoma, [ORIGEN_E + 26.0, ORIGEN_N + 198.0, 2529.6]),
-        (desarenador, [ORIGEN_E + 48.0, ORIGEN_N + 192.0, 2528.2]),
-        200,
-        "PVC",
+    let break_chamber = p.node_by_code("CA-002").expect("break chamber").id;
+    buried_main(
+        p,
+        water("aduccion", "TB-006", 250),
+        below_top(break_chamber, -0.6),
+        below_top(flume, -0.2),
     );
-    let _ = tuberia(
-        &mut p,
-        "agua.tuberia",
-        "agua_cruda",
-        "TB-002",
-        (desarenador, [ORIGEN_E + 52.0, ORIGEN_N + 192.0, 2528.0]),
-        (camara_carga, [ORIGEN_E + 72.0, ORIGEN_N + 186.0, 2527.2]),
-        200,
-        "PVC",
-    );
-    let _ = tuberia(
-        &mut p,
-        "agua.tuberia",
-        "conduccion",
-        "TB-003",
-        (camara_carga, [ORIGEN_E + 74.0, ORIGEN_N + 185.0, 2527.0]),
-        (valvula_aire, [ORIGEN_E + 110.0, ORIGEN_N + 178.0, 2523.4]),
-        250,
-        "PVC",
-    );
-    let _ = tuberia(
-        &mut p,
-        "agua.tuberia",
-        "conduccion",
-        "TB-004",
-        (valvula_aire, [ORIGEN_E + 111.0, ORIGEN_N + 177.0, 2523.2]),
-        (valvula_purga, [ORIGEN_E + 130.0, ORIGEN_N + 172.0, 2521.6]),
-        250,
-        "PVC",
-    );
-    let _ = tuberia(
-        &mut p,
-        "agua.tuberia",
-        "conduccion",
-        "TB-005",
-        (valvula_purga, [ORIGEN_E + 131.0, ORIGEN_N + 171.0, 2521.4]),
-        (camara_quiebre, [ORIGEN_E + 150.0, ORIGEN_N + 168.0, 2519.0]),
-        250,
-        "PVC",
-    );
-    declare_demo_intake_data(&mut p);
+    for (code, ty, from, to) in [
+        (
+            "TB-007",
+            "aduccion",
+            below_top(flume, -0.2),
+            below_top(mixer, -0.4),
+        ),
+        (
+            "TB-008",
+            "aduccion",
+            below_top(mixer, -0.8),
+            below_top(flocculator, -0.6),
+        ),
+        (
+            "TB-009",
+            "aduccion",
+            below_top(flocculator, -0.8),
+            below_top(settler, -0.6),
+        ),
+        (
+            "TB-010",
+            "aduccion",
+            below_top(settler, -0.8),
+            below_top(filter, -0.6),
+        ),
+        (
+            "TB-011",
+            "conduccion",
+            below_top(filter, -0.7),
+            below_top(disinfection, -0.6),
+        ),
+        (
+            "TB-012",
+            "conduccion",
+            below_top(disinfection, -0.7),
+            below_top(contact, -0.6),
+        ),
+    ] {
+        gravity_pipe(p, water(ty, code, 250), from, to);
+    }
+}
 
-    // --- 2. Planta de tratamiento (PTAP) ---
-    let mezcla = nodo(
-        &mut p,
-        "agua.mezcla",
-        "resalto_hidraulico",
-        "MZ-001",
-        178.0,
-        160.0,
-        2517.4,
-        &[
-            ("largo", 3.0),
-            ("ancho", 2.4),
-            ("altura_util", 1.6),
-            ("cota_fondo", 2515.6),
-            ("altura_caida", 0.5),
-            ("longitud_resalto", 2.0),
-        ],
+/// Columns of the town blocks, east to west, and their rows, south to north.
+const TOWN_COLUMNS_E: [f64; 4] = [756_120.0, 756_000.0, 755_880.0, 755_760.0];
+const TOWN_ROWS_N: [f64; 3] = [9_786_080.0, 9_786_200.0, 9_786_320.0];
+/// Each block's manhole stands this far south of its valve, off the main's line.
+const MANHOLE_OFFSET_S_M: f64 = 8.0;
+
+/// Reservoir above the town and the distribution grid along its streets.
+fn reservoir_and_distribution(p: &mut Project) {
+    let reservoir = place(
+        p,
+        Structure {
+            family: "agua.tanque",
+            ty: "apoyado_cilindrico",
+            code: "TQ-002",
+            at: (756_820.0, 9_786_340.0),
+            top_above_ground_m: 4.0,
+            dims: &[("diametro_interior", 10.0), ("volumen_util", 400.0)],
+            levels: &[("cota_rebose", -0.4)],
+        },
     );
-    let floculador = nodo(
-        &mut p,
-        "agua.floculador",
-        "pantallas_horizontales",
-        "FL-001",
-        196.0,
-        160.0,
-        2517.0,
-        &[
-            ("largo", 9.0),
-            ("ancho", 5.0),
-            ("altura_util", 2.8),
-            ("cota_fondo", 2514.2),
-            ("numero_camaras", 3.0),
-            ("numero_pantallas", 6.0),
-            ("separacion_pantallas", 0.8),
-        ],
-    );
-    let sedimentador = nodo(
-        &mut p,
-        "agua.sedimentador",
-        "convencional",
-        "SD-001",
-        216.0,
-        160.0,
-        2516.6,
-        &[
-            ("largo", 11.0),
-            ("ancho", 6.0),
-            ("altura_util", 3.0),
-            ("tirante", 2.4),
-            ("cota_fondo", 2513.6),
-            ("cota_agua", 2516.0),
-            ("diametro_purga", 200.0),
-        ],
-    );
-    let filtro = nodo(
-        &mut p,
-        "agua.filtro",
-        "rapido_gravedad",
-        "FI-001",
-        238.0,
-        160.0,
-        2516.2,
-        &[
-            ("largo", 8.0),
-            ("ancho", 6.0),
-            ("altura_total", 3.2),
-            ("altura_lecho", 0.9),
-            ("altura_borde_libre", 0.5),
-            ("cota_fondo", 2513.0),
-            ("numero_celdas", 3.0),
-        ],
-    );
-    let desinfeccion = nodo(
-        &mut p,
-        "agua.desinfeccion",
-        "hipoclorito_sodio",
-        "DI-001",
-        254.0,
-        160.0,
-        2516.0,
-        &[
-            ("diametro_conexion", 200.0),
-            ("capacidad_tanque", 1.2),
-            ("numero_bombas", 2.0),
-        ],
-    );
-    let contacto = nodo(
-        &mut p,
-        "agua.tanque",
-        "contacto",
-        "TQ-001",
-        268.0,
-        160.0,
-        2515.8,
-        &[("diametro_interior", 4.0), ("volumen_util", 50.0)],
-    );
-    let caseta_dosif = nodo(
-        &mut p,
-        "comun.caseta",
-        "dosificacion",
-        "CS-001",
-        196.0,
-        174.0,
-        2517.2,
-        &[
-            ("largo", 5.0),
-            ("ancho", 4.0),
-            ("altura", 3.0),
-            ("cota_piso", 2517.2),
-        ],
-    );
-    let laboratorio = nodo(
-        &mut p,
-        "comun.caseta",
-        "laboratorio",
-        "CS-002",
-        226.0,
-        176.0,
-        2516.8,
-        &[
-            ("largo", 6.0),
-            ("ancho", 4.5),
-            ("altura", 3.0),
-            ("cota_piso", 2516.8),
-        ],
-    );
-    let lecho = nodo(
-        &mut p,
-        "comun.lecho_secado",
-        "arena_grava",
-        "LS-001",
-        232.0,
-        138.0,
-        2515.2,
-        &[
-            ("largo", 12.0),
-            ("ancho", 8.0),
-            ("altura_muro", 1.0),
-            ("numero_celdas", 3.0),
-            ("pendiente_fondo", 0.01),
-            ("cota_fondo", 2515.2),
-            ("espesor_arena", 0.3),
-            ("espesor_grava", 0.25),
-        ],
-    );
-    let aforador = nodo(
-        &mut p,
-        "comun.aforador",
-        "parshall",
-        "AF-001",
-        168.0,
-        160.0,
-        2517.6,
-        &[
-            ("ancho_canal", 1.6),
-            ("cota_umbral", 2517.2),
-            ("ancho_garganta", 0.3),
-            ("longitud_garganta", 0.6),
-        ],
+    stand_on_ground(p, "TQ-002");
+    let contact = p.node_by_code("TQ-001").expect("contact tank").id;
+    buried_main(
+        p,
+        water("conduccion", "TB-013", 250),
+        below_top(contact, -0.6),
+        below_top(reservoir, -0.2),
     );
 
-    let _ = tuberia(
-        &mut p,
-        "agua.tuberia",
-        "aduccion",
-        "TB-006",
-        (camara_quiebre, [ORIGEN_E + 151.0, ORIGEN_N + 167.0, 2518.8]),
-        (aforador, [ORIGEN_E + 168.0, ORIGEN_N + 160.0, 2517.4]),
-        250,
-        "PVC",
-    );
-    let _ = tuberia(
-        &mut p,
-        "agua.tuberia",
-        "aduccion",
-        "TB-007",
-        (aforador, [ORIGEN_E + 170.0, ORIGEN_N + 160.0, 2517.4]),
-        (mezcla, [ORIGEN_E + 178.0, ORIGEN_N + 160.0, 2517.0]),
-        250,
-        "PVC",
-    );
-    let _ = tuberia(
-        &mut p,
-        "agua.tuberia",
-        "aduccion",
-        "TB-008",
-        (mezcla, [ORIGEN_E + 180.0, ORIGEN_N + 160.0, 2516.6]),
-        (floculador, [ORIGEN_E + 196.0, ORIGEN_N + 160.0, 2516.4]),
-        250,
-        "PVC",
-    );
-    let _ = tuberia(
-        &mut p,
-        "agua.tuberia",
-        "aduccion",
-        "TB-009",
-        (floculador, [ORIGEN_E + 201.0, ORIGEN_N + 160.0, 2516.2]),
-        (sedimentador, [ORIGEN_E + 216.0, ORIGEN_N + 160.0, 2516.0]),
-        250,
-        "PVC",
-    );
-    let _ = tuberia(
-        &mut p,
-        "agua.tuberia",
-        "aduccion",
-        "TB-010",
-        (sedimentador, [ORIGEN_E + 222.0, ORIGEN_N + 160.0, 2515.8]),
-        (filtro, [ORIGEN_E + 238.0, ORIGEN_N + 160.0, 2515.6]),
-        250,
-        "PVC",
-    );
-    let _ = tuberia(
-        &mut p,
-        "agua.tuberia",
-        "conduccion",
-        "TB-011",
-        (filtro, [ORIGEN_E + 242.0, ORIGEN_N + 160.0, 2515.5]),
-        (desinfeccion, [ORIGEN_E + 254.0, ORIGEN_N + 160.0, 2515.4]),
-        250,
-        "PVC",
-    );
-    let _ = tuberia(
-        &mut p,
-        "agua.tuberia",
-        "conduccion",
-        "TB-012",
-        (desinfeccion, [ORIGEN_E + 256.0, ORIGEN_N + 160.0, 2515.3]),
-        (contacto, [ORIGEN_E + 268.0, ORIGEN_N + 160.0, 2515.2]),
-        250,
-        "PVC",
-    );
-
-    // --- 3. Reservorio y distribución ---
-    let reservorio = nodo(
-        &mut p,
-        "agua.tanque",
-        "apoyado_cilindrico",
-        "TQ-002",
-        292.0,
-        160.0,
-        2515.0,
-        &[
-            ("diametro_interior", 10.0),
-            ("volumen_util", 400.0),
-            ("cota_rebose", 2514.6),
-        ],
-    );
-    let _ = tuberia(
-        &mut p,
-        "agua.tuberia",
-        "conduccion",
-        "TB-013",
-        (contacto, [ORIGEN_E + 272.0, ORIGEN_N + 160.0, 2515.2]),
-        (reservorio, [ORIGEN_E + 292.0, ORIGEN_N + 160.0, 2514.8]),
-        250,
-        "PVC",
-    );
-
-    // Malla de distribución: seis calles de este a oeste con válvulas e hidrantes.
-    let mut prev = (reservorio, [ORIGEN_E + 297.0, ORIGEN_N + 160.0, 2514.4]);
+    // Six streets of blocks walked in a serpentine from the reservoir, a valve at each block.
+    let mut previous = buried(reservoir);
     let mut n = 0;
-    for fila in 0..3 {
-        let y = 120.0 + fila as f64 * 30.0;
-        for col in 0..4 {
+    for (row, &north) in TOWN_ROWS_N.iter().enumerate() {
+        let mut columns = TOWN_COLUMNS_E.to_vec();
+        if row % 2 == 1 {
+            columns.reverse();
+        }
+        for (col, &east) in columns.iter().enumerate() {
             n += 1;
-            let x = 310.0 + col as f64 * 30.0;
-            let z = cota(x, y) + 0.6;
+            let manhole = format!("PZ-2{n:02}");
+            place(
+                p,
+                Structure {
+                    family: "saneamiento.pozo",
+                    ty: "inspeccion",
+                    code: &manhole,
+                    at: (east, north - MANHOLE_OFFSET_S_M),
+                    top_above_ground_m: 0.05,
+                    dims: &[("diametro_interior", 1.2)],
+                    levels: &[],
+                },
+            );
+            declare_demo_manhole_wall(p, &manhole);
+            let valve_code = format!("VL-1{n:02}");
+            let valve = place(
+                p,
+                Structure {
+                    family: "agua.valvula",
+                    ty: "compuerta",
+                    code: &valve_code,
+                    at: (east, north),
+                    top_above_ground_m: 0.0,
+                    dims: &[("diametro_nominal", 150.0)],
+                    levels: &[],
+                },
+            );
+            declare_demo_valve_material(p, &valve_code);
             let ty = if col == 0 {
                 "distribucion_primaria"
             } else {
                 "distribucion_secundaria"
             };
-            let code = format!("PZ-2{:02}", n);
-            let pozo = nodo(
-                &mut p,
-                "saneamiento.pozo",
-                "inspeccion",
-                &code,
-                x,
-                y,
-                cota(x, y) + 0.05,
-                &[("diametro_interior", 1.2)],
+            buried_main(
+                p,
+                water(ty, &format!("TB-1{n:02}"), 150),
+                previous,
+                buried(valve),
             );
-            declare_demo_manhole_wall(&mut p, &code);
-            let _ = pozo;
-            let val = nodo(
-                &mut p,
-                "agua.valvula",
-                "compuerta",
-                &format!("VL-1{:02}", n),
-                x + 8.0,
-                y,
-                z,
-                &[("diametro_nominal", 150.0)],
-            );
-            declare_demo_valve_material(&mut p, &format!("VL-1{:02}", n));
-            let _ = tuberia(
-                &mut p,
-                "agua.tuberia",
-                ty,
-                &format!("TB-1{:02}", n),
-                prev,
-                (val, [ORIGEN_E + x + 8.0, ORIGEN_N + y, z]),
-                150,
-                "PVC",
-            );
-            prev = (val, [ORIGEN_E + x + 8.0, ORIGEN_N + y, z]);
+            previous = buried(valve);
         }
     }
+}
 
-    // --- 4. Alcantarillado hasta la PTAR ---
-    let mut prev_alc: Option<(ElementId, [f64; 3])> = None;
+/// The trunk sewer runs north through the town, between the blocks and the plant's road.
+const TRUNK_E: f64 = 756_200.0;
+const TRUNK_FIRST_N: f64 = 9_786_150.0;
+const TRUNK_SPACING_M: f64 = 110.0;
+/// The wastewater plant's line of units runs west on the terrace above the river.
+const WASTEWATER_AXIS_N: f64 = 9_786_975.0;
+
+/// Town sewers down to the wastewater plant on the river terrace, and its outfall.
+fn sewers_and_wastewater_plant(p: &mut Project) {
+    let mut previous: Option<ElementId> = None;
     for k in 0..6 {
-        let x = 310.0 + k as f64 * 22.0;
-        let y = 100.0 - k as f64 * 4.0;
-        let z = cota(x, y);
         let code = format!("PZ-3{:02}", k + 1);
-        let pozo = nodo(
-            &mut p,
-            "saneamiento.pozo",
-            "inspeccion",
-            &code,
-            x,
-            y,
-            z + 0.05,
-            &[("diametro_interior", 1.2)],
+        let manhole = place(
+            p,
+            Structure {
+                family: "saneamiento.pozo",
+                ty: "inspeccion",
+                code: &code,
+                at: (TRUNK_E, TRUNK_FIRST_N + k as f64 * TRUNK_SPACING_M),
+                top_above_ground_m: 0.05,
+                dims: &[("diametro_interior", 1.2)],
+                levels: &[],
+            },
         );
-        declare_demo_manhole_wall(&mut p, &code);
-        if let Some(prev) = prev_alc {
-            let _ = tuberia(
-                &mut p,
-                "saneamiento.tuberia",
-                "colector_sanitario",
-                &format!("CL-3{:02}", k + 1),
-                prev,
-                (pozo, [ORIGEN_E + x, ORIGEN_N + y, z - 1.5]),
-                200,
-                "hormigon",
+        declare_demo_manhole_wall(p, &code);
+        if let Some(upstream) = previous {
+            gravity_pipe(
+                p,
+                sewer("colector_sanitario", &format!("CL-3{:02}", k + 1), 200),
+                below_top(upstream, -1.55),
+                below_top(manhole, -1.55),
             );
         }
-        prev_alc = Some((pozo, [ORIGEN_E + x, ORIGEN_N + y, z - 1.5]));
+        previous = Some(manhole);
     }
-    let reja_ptar = nodo(
-        &mut p,
-        "comun.reja",
-        "gruesos_mecanica",
-        "RJ-002",
-        452.0,
-        74.0,
-        2501.2,
-        &[
-            ("ancho", 1.6),
-            ("altura", 1.2),
-            ("abertura", 25.0),
-            ("inclinacion", 75.0),
-            ("cota_umbral", 2500.4),
-        ],
+    let screen = place(
+        p,
+        Structure {
+            family: "comun.reja",
+            ty: "gruesos_mecanica",
+            code: "RJ-002",
+            at: (756_330.0, WASTEWATER_AXIS_N),
+            top_above_ground_m: 0.3,
+            dims: &[
+                ("ancho", 1.6),
+                ("altura", 1.2),
+                ("abertura", 25.0),
+                ("inclinacion", 75.0),
+            ],
+            levels: &[("cota_umbral", -0.8)],
+        },
     );
-    let desarenador_ptar = nodo(
-        &mut p,
-        "comun.desarenador",
-        "dos_naves",
-        "DZ-002",
-        464.0,
-        74.0,
-        2501.0,
-        &[
-            ("largo", 10.0),
-            ("ancho", 5.0),
-            ("altura_util", 1.8),
-            ("tirante", 1.2),
-            ("cota_fondo", 2499.2),
-            ("cota_agua", 2500.4),
-            ("diametro_purga", 200.0),
-            ("numero_naves", 2.0),
-            ("numero_compuertas", 2.0),
-        ],
+    let grit = place(
+        p,
+        Structure {
+            family: "comun.desarenador",
+            ty: "dos_naves",
+            code: "DZ-002",
+            at: (756_315.0, WASTEWATER_AXIS_N),
+            top_above_ground_m: 0.3,
+            dims: &[
+                ("largo", 10.0),
+                ("ancho", 5.0),
+                ("altura_util", 1.8),
+                ("tirante", 1.2),
+                ("diametro_purga", 200.0),
+                ("numero_naves", 2.0),
+                ("numero_compuertas", 2.0),
+            ],
+            levels: &[("cota_fondo", -1.8), ("cota_agua", -0.6)],
+        },
     );
-    let reactor = nodo(
-        &mut p,
-        "saneamiento.reactor",
-        "uasb",
-        "RX-001",
-        486.0,
-        74.0,
-        2500.8,
-        &[
-            ("largo", 12.0),
-            ("ancho", 8.0),
-            ("altura_util", 4.5),
-            ("tirante", 4.0),
-            ("cota_fondo", 2496.2),
-            ("cota_agua", 2500.2),
-            ("numero_camaras", 2.0),
-            ("numero_difusores", 6.0),
-        ],
+    let reactor = place(
+        p,
+        Structure {
+            family: "saneamiento.reactor",
+            ty: "uasb",
+            code: "RX-001",
+            at: (756_290.0, WASTEWATER_AXIS_N),
+            top_above_ground_m: 0.3,
+            dims: &[
+                ("largo", 12.0),
+                ("ancho", 8.0),
+                ("altura_util", 4.5),
+                ("tirante", 4.0),
+                ("numero_camaras", 2.0),
+                ("numero_difusores", 6.0),
+            ],
+            levels: &[("cota_fondo", -4.6), ("cota_agua", -0.6)],
+        },
     );
-    let sedimentador_ptar = nodo(
-        &mut p,
-        "saneamiento.sedimentador",
-        "secundario",
-        "SE-001",
-        510.0,
-        74.0,
-        2500.4,
-        &[
-            ("diametro_interior", 9.0),
-            ("tirante", 2.6),
-            ("cota_cresta", 2500.0),
-            ("cota_agua", 2500.0),
-            ("cota_fondo", 2497.4),
-            ("diametro_purga", 200.0),
-        ],
+    let clarifier = place(
+        p,
+        Structure {
+            family: "saneamiento.sedimentador",
+            ty: "secundario",
+            code: "SE-001",
+            at: (756_262.0, WASTEWATER_AXIS_N),
+            top_above_ground_m: 0.3,
+            dims: &[
+                ("diametro_interior", 9.0),
+                ("tirante", 2.6),
+                ("diametro_purga", 200.0),
+            ],
+            levels: &[
+                ("cota_cresta", -0.4),
+                ("cota_agua", -0.4),
+                ("cota_fondo", -3.0),
+            ],
+        },
     );
-    let laguna = nodo(
-        &mut p,
-        "saneamiento.laguna",
-        "maduracion",
-        "LG-001",
-        540.0,
-        74.0,
-        2500.0,
-        &[
-            ("largo", 40.0),
-            ("ancho", 24.0),
-            ("profundidad", 1.6),
-            ("cota_fondo", 2498.2),
-            ("cota_agua", 2499.6),
-            ("talud", 2.5),
-            ("ancho_corona", 3.0),
-            ("numero_celdas", 2.0),
-        ],
+    let pond = place(
+        p,
+        Structure {
+            family: "saneamiento.laguna",
+            ty: "maduracion",
+            code: "LG-001",
+            at: (756_215.0, WASTEWATER_AXIS_N + 10.0),
+            top_above_ground_m: 0.3,
+            dims: &[
+                ("largo", 40.0),
+                ("ancho", 24.0),
+                ("profundidad", 1.6),
+                ("talud", 2.5),
+                ("ancho_corona", 3.0),
+                ("numero_celdas", 2.0),
+            ],
+            levels: &[("cota_fondo", -1.8), ("cota_agua", -0.4)],
+        },
     );
-    let descarga = nodo(
-        &mut p,
-        "comun.cuerpo_receptor",
-        "rio",
-        "CR-001",
-        570.0,
-        74.0,
-        2498.0,
-        &[],
-    );
-
-    let _ = tuberia(
-        &mut p,
-        "saneamiento.tuberia",
-        "colector_sanitario",
-        "CL-307",
-        (
-            prev_alc.map(|x| x.0).unwrap_or(reja_ptar),
-            [ORIGEN_E + 420.0, ORIGEN_N + 76.0, 2500.2],
-        ),
-        (reja_ptar, [ORIGEN_E + 452.0, ORIGEN_N + 74.0, 2500.4]),
-        250,
-        "hormigon",
-    );
-    let _ = tuberia(
-        &mut p,
-        "saneamiento.tuberia",
-        "colector_sanitario",
-        "CL-308",
-        (reja_ptar, [ORIGEN_E + 454.0, ORIGEN_N + 74.0, 2500.4]),
-        (
-            desarenador_ptar,
-            [ORIGEN_E + 464.0, ORIGEN_N + 74.0, 2500.2],
-        ),
-        250,
-        "hormigon",
-    );
-    let _ = tuberia(
-        &mut p,
-        "saneamiento.tuberia",
-        "colector_sanitario",
-        "CL-309",
-        (
-            desarenador_ptar,
-            [ORIGEN_E + 470.0, ORIGEN_N + 74.0, 2500.0],
-        ),
-        (reactor, [ORIGEN_E + 486.0, ORIGEN_N + 74.0, 2500.0]),
-        250,
-        "hormigon",
-    );
-    let _ = tuberia(
-        &mut p,
-        "saneamiento.tuberia",
-        "colector_sanitario",
-        "CL-310",
-        (reactor, [ORIGEN_E + 494.0, ORIGEN_N + 74.0, 2499.8]),
-        (
-            sedimentador_ptar,
-            [ORIGEN_E + 510.0, ORIGEN_N + 74.0, 2499.8],
-        ),
-        250,
-        "hormigon",
-    );
-    let _ = tuberia(
-        &mut p,
-        "saneamiento.tuberia",
-        "emisario",
-        "CL-311",
-        (
-            sedimentador_ptar,
-            [ORIGEN_E + 516.0, ORIGEN_N + 74.0, 2499.6],
-        ),
-        (laguna, [ORIGEN_E + 540.0, ORIGEN_N + 74.0, 2499.4]),
-        300,
-        "hormigon",
-    );
-    let _ = tuberia(
-        &mut p,
-        "saneamiento.tuberia",
-        "emisario",
-        "CL-312",
-        (laguna, [ORIGEN_E + 560.0, ORIGEN_N + 74.0, 2498.6]),
-        (descarga, [ORIGEN_E + 570.0, ORIGEN_N + 74.0, 2498.0]),
-        300,
-        "hormigon",
+    let river = place(
+        p,
+        Structure {
+            family: "comun.cuerpo_receptor",
+            ty: "rio",
+            code: "CR-001",
+            at: (756_020.0, 9_787_060.0),
+            top_above_ground_m: 0.0,
+            dims: &[],
+            levels: &[],
+        },
     );
 
-    let _ = aforador;
-    let _ = caseta_dosif;
-    let _ = laboratorio;
-    let _ = lecho;
-    declare_demo_plant_units(&mut p);
-    p
+    let trunk_end = previous.expect("six trunk manholes");
+    for (code, ty, dn, from, to) in [
+        (
+            "CL-307",
+            "colector_sanitario",
+            250,
+            below_top(trunk_end, -1.55),
+            below_top(screen, -0.8),
+        ),
+        (
+            "CL-308",
+            "colector_sanitario",
+            250,
+            below_top(screen, -0.8),
+            below_top(grit, -0.8),
+        ),
+        (
+            "CL-309",
+            "colector_sanitario",
+            250,
+            below_top(grit, -1.0),
+            below_top(reactor, -0.8),
+        ),
+        (
+            "CL-310",
+            "colector_sanitario",
+            250,
+            below_top(reactor, -1.0),
+            below_top(clarifier, -0.6),
+        ),
+        (
+            "CL-311",
+            "emisario",
+            300,
+            below_top(clarifier, -0.8),
+            below_top(pond, -0.6),
+        ),
+        (
+            "CL-312",
+            "emisario",
+            300,
+            below_top(pond, -1.4),
+            below_top(river, 0.0),
+        ),
+    ] {
+        gravity_pipe(p, sewer(ty, code, dn), from, to);
+    }
 }
 
 #[cfg(test)]
@@ -1019,12 +1105,6 @@ mod tests {
     #[test]
     fn el_agua_baja_de_la_captacion_a_la_descarga() {
         let p = cadena();
-        let alta = p.nodes.iter().map(|n| n.z_terrain).fold(f64::MIN, f64::max);
-        let baja = p.nodes.iter().map(|n| n.z_terrain).fold(f64::MAX, f64::min);
-        assert!(
-            alta - baja > 25.0,
-            "la cadena debe salvar desnivel: {alta} -> {baja}"
-        );
         let captacion = p
             .nodes
             .iter()
@@ -1036,8 +1116,89 @@ mod tests {
             .find(|n| n.family == "comun.cuerpo_receptor")
             .unwrap();
         assert!(
-            captacion.z_terrain > descarga.z_terrain,
-            "captación aguas arriba de la descarga"
+            captacion.z_terrain - descarga.z_terrain > 200.0,
+            "the ravine is well above the river: {} -> {}",
+            captacion.z_terrain,
+            descarga.z_terrain
         );
+    }
+
+    #[test]
+    fn the_chain_sits_on_the_copernicus_crop_in_egm2008() {
+        let p = cadena();
+        let t = p.terrain.as_ref().unwrap();
+        assert_eq!(t.vertical_datum, VerticalDatum::Egm2008);
+        assert_eq!(p.vertical_datum, VerticalDatum::Egm2008);
+        assert_eq!(
+            t.survey.as_ref().unwrap().grid.as_ref().unwrap().nodes_used,
+            8400
+        );
+        assert_eq!((p.origin.x, p.origin.y), (756_900.0, 9_786_450.0));
+    }
+
+    /// F17-09: nothing of the network floats off the terrain or stands away from its ground.
+    #[test]
+    fn every_object_stands_on_the_ground_the_terrain_gives_it() {
+        let p = cadena();
+        let t = p.terrain.as_ref().unwrap();
+        for n in &p.nodes {
+            let z = t
+                .z_at(n.pos)
+                .unwrap_or_else(|| panic!("{} is off the terrain", n.code));
+            assert!(
+                (n.z_terrain - z).abs() <= 0.005 + 1e-9,
+                "{}: {} vs {z}",
+                n.code,
+                n.z_terrain
+            );
+            let top = n.z_rim - n.z_terrain;
+            assert!(
+                (0.0..=4.0 + 1e-9).contains(&top),
+                "{}: top {top} over the ground",
+                n.code
+            );
+        }
+        for l in &p.links {
+            for q in &l.path {
+                assert!(t.z_at(q.p2()).is_some(), "{} leaves the terrain", l.code);
+            }
+        }
+    }
+
+    fn is_gravity(l: &Link) -> bool {
+        l.family == "saneamiento.tuberia" || matches!(l.ty.as_str(), "agua_cruda" | "aduccion")
+    }
+
+    #[test]
+    fn gravity_lines_run_downhill() {
+        let p = cadena();
+        let gravity: Vec<&Link> = p
+            .links
+            .iter()
+            .filter(|l| is_gravity(l) && l.path.len() == 3)
+            .collect();
+        assert!(gravity.len() >= 15, "{}", gravity.len());
+        for l in gravity {
+            let (a, b) = (l.path[0].z, l.path[2].z);
+            assert!(a > b, "{}: {a} -> {b}", l.code);
+        }
+    }
+
+    #[test]
+    fn buried_mains_keep_their_cover_along_the_ground() {
+        let p = cadena();
+        let t = p.terrain.as_ref().unwrap();
+        let mains: Vec<&Link> = p.links.iter().filter(|l| l.path.len() > 3).collect();
+        assert!(mains.len() >= 10, "{}", mains.len());
+        for l in mains {
+            for q in &l.path[1..l.path.len() - 1] {
+                let depth = t.z_at(q.p2()).unwrap() - q.z;
+                assert!(
+                    (depth - MAIN_INVERT_DEPTH_M).abs() < 0.006,
+                    "{}: {depth}",
+                    l.code
+                );
+            }
+        }
     }
 }

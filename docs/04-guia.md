@@ -167,7 +167,9 @@ El plan **declara** su CRS en `proyecto.crs` y la topografía en `crs`; no se su
 Devuelven `E_CRS` sin tocar el proyecto: un plan o una topografía sin CRS o con uno que no es UTM
 WGS 84 (p. ej. 4326 o 3857); uno en otro CRS que el del proyecto (Redes no reproyecta; un
 proyecto vacío adopta el del primer plan o topografía, y se avisa); y coordenadas que parecen
-grados lon/lat (|E| ≤ 180 y |N| ≤ 90).
+grados lon/lat (|E| ≤ 180 y |N| ≤ 90). El primer plan, DXF o topografía que entra en un
+proyecto vacío fija también el **origen local** en el centro de lo importado (MAM-1176): la vista
+resta ese origen en `f64` antes de bajar a `f32`. Las importaciones siguientes no lo mueven.
 
 **Datum vertical (F17-12).** Plan (`proyecto.datum_vertical`) y topografía (`datum_vertical`)
 dicen de qué superficie se miden las cotas: `egm2008`, `egm96`, `elipsoidal` o `no_declarado`.
@@ -183,7 +185,10 @@ contorno y los huecos. `importar topografia` valida (números únicos, coinciden
 referencias, polígonos que se cortan, quiebres que se cruzan: códigos `E_TOPO_*`), triangula con
 Delaunay restringido y guarda número, descripción y clase de cada punto. Fuera del contorno y en
 los huecos no hay cota. El antiguo `importar terreno` ya no existe: leía las tres primeras
-columnas como E, N, Z y un PNEZD entraba con el número de punto como E sin aviso.
+columnas como E, N, Z y un PNEZD entraba con el número de punto como E sin aviso. Un MDT en
+rejilla entra como `malla`; ejemplo real: `demo/topografia/guamote-glo30.topografia.json`
+(Copernicus GLO-30, EGM2008, con su atribución en el `LEEME.md`), el terreno de
+`redes proyecto cadena` (docs/familias/F17-09-ejemplo-real.md).
 
 La app **no adivina** formatos ajenos. Un DXF de Civil 3D, un GeoJSON de un SIG, un `.inp` o un
 Excel los adapta un agente con la skill `skills/redes-ingesta`, que escribe un `redes.plan/1`.
@@ -410,7 +415,9 @@ cargo run -p redes-app --release -- --scene detalle `
 - `--objeto <código>` elige el objeto de las escenas `foco`, `corte`, `explosion` y `pozo-modelo`
   (sin él, el pozo de muestra); así se revisa de cerca cualquier pieza horneada, p. ej.
   `--snap out\dz.png --scene corte --objeto DZ-001`. La escena `captacion` encuadra las obras
-  alrededor de la primera bocatoma.
+  alrededor de la primera bocatoma; `ptap`, `ptar` y `detalle`, igual, las de la primera unidad de
+  floculación, del primer reactor y de los pozos del pueblo (salen de los objetos, no de una cámara
+  fija: siguen al demo sobre el terreno real de F17-09).
 - `--scene unidad` encuadra de cerca una unidad con modelo (sin terreno) y `--scene unidad-corte`
   la corta por su centro (solo sin `--gpu3d`). La unidad es la de `$REDES_OBJETO` (su código, p. ej.
   `SD-001`) o, sin ella, el primer objeto con modelo que no es un pozo (docs/familias/F17-07-planta.md).
