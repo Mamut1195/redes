@@ -360,8 +360,9 @@ siguen leyendo el TIN tal cual.
 | F21-07 | P2 | **Varias superficies** (antes F18-06) | terreno existente y proyectado; añadir puntos sin reemplazar; elegir cuál usan la vista, el perfil y `validar` | proyecto con dos superficies; perfil con ambas líneas | 3 |
 | F21-08 | P2 | **Curvas de nivel como entrada** | la skill convierte polilíneas con cota (DXF de Civil 3D) en puntos y quiebres de `redes.topografia/1`, preguntando el intervalo y lo dudoso | fixture DXF de curvas → TIN sin terrazas falsas | 1,5 |
 | F21-09 | P1 | **Terreno alrededor de las obras** | recorte visual del terreno en zanjas, pozos y estructuras enterradas (excavación de presentación o terreno translúcido local), para que la bocatoma, las cámaras y la planta no queden tapadas por la ladera | capturas de la captación y de la planta con las obras visibles | 2 |
+| F21-10 | P0 | **Sistemas de coordenadas y reproyección** | el proyecto puede estar en cualquier CRS proyectado en metros (UTM WGS 84, SIRGAS 2000/SIRGAS-ECU, MAGNA-SIRGAS y sus orígenes, PSAD56, transversas locales como TMQ) declarado por EPSG o WKT; al importar plan, topografía, DXF o catálogo en otro CRS, la app reproyecta al del proyecto con transformación de datum explícita (parámetros publicados, sin adivinar) y lo anota en `fuentes`; coordenadas en grados entran si se declaran como geográficas; el inspector muestra E/N y latitud/longitud; la skill dice cómo reconocer el CRS de una entrega y preguntarlo si no consta; exportar DXF/GeoJSON/IFC en el CRS del proyecto o en otro pedido | punto de control conocido reproyectado SIRGAS↔WGS 84↔PSAD56 dentro de la tolerancia publicada; entrega en grados → mismo resultado que en UTM; CRS desconocido → `E_CRS` que pide declararlo | 3 |
 
-**Total F21: 18,5 días.** F17-13 y F18-06 pasan a F21-04 y F21-07; las curvas de F18-08 a F21-02.
+**Total F21: 21,5 días.** F17-13 y F18-06 pasan a F21-04 y F21-07; las curvas de F18-08 a F21-02.
 
 ---
 

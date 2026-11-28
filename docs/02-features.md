@@ -33,7 +33,7 @@ Uso paso a paso: [docs/04](04-guia.md).
 | DXF de otra aplicación | ✅ por skill | se rechaza con `E_FMT_NOT_REDES`; un agente lo adapta a plan con la skill | D5 |
 | SWMM `.inp`, EPANET `.inp`, DXF de Civil 3D, GeoJSON/SIG, tablas Excel/CSV | ✅ por skill | skill [`skills/redes-ingesta`](../skills/redes-ingesta/SKILL.md) (referencias por formato, sin scripts) → plan → `importar plan` | D5, [docs/03](03-skill-ingesta.md) |
 | Reimportar una entrega nueva sin perder la revisión (empareja por código) | ✅ | `redes importar reimportar --archivo nuevo.json [--aceptar-bajas] [--tolerancia-pos 0.01]` | D9, F13-06 |
-| Sistema de coordenadas | 🟡 | solo UTM sur WGS 84 (`EPSG:327NN`); otro CRS, coordenadas en grados o CRS distinto del proyecto → `E_CRS`; **no reproyecta** | F12-13 |
+| Sistema de coordenadas | 🟡 | UTM WGS 84 norte y sur (`EPSG:326NN`/`327NN`) y datum vertical declarado (F17-12); otro CRS, coordenadas en grados o CRS distinto del proyecto → `E_CRS`; **no reproyecta** | F21-10 |
 | Reimportar o importar desde la app | 📋 | hoy solo por CLI | F18-02 |
 
 ### 2.2 Topografía
@@ -183,7 +183,7 @@ Lo que falta para un levantamiento real está en §4.1.
 | Valorar cantidades o presupuestar | Emite cantidades con procedencia; los precios son de otra aplicación | D3 |
 | Identificar o firmar al revisor | El journal guarda revisión, comando y fecha; el usuario solo con `REDES_JOURNAL_USUARIO=1` | D2 |
 | Abrir `.redes` de versiones anteriores | No hay nada en producción; se regenera reimportando la entrega. Migraciones al congelar v1 | D10 |
-| Reproyectar coordenadas | Solo UTM sur WGS 84; la entrada llega ya proyectada | F12-13 |
+| Reproyectar coordenadas | Hoy solo UTM WGS 84 y la entrada llega ya proyectada; SIRGAS, PSAD56, MAGNA-SIRGAS, TM locales y grados quedan para F21-10 | F21-10 |
 | Ejecutar Blender desde la app | La app abre sin Blender; hornear es de la CLI | D16 |
 | Producir piezas con un MCP de Blender | Las piezas salen de scripts versionados con `bpy` sin ventana | D15 |
 | Edición colaborativa en tiempo real | Un archivo, un revisor | [docs/01](01-arquitectura.md) |
@@ -207,7 +207,7 @@ solo guarda `{e, n, z}`. Para un levantamiento de campo falta:
 | Polígono de borde y de exclusión (huecos: edificios, lagunas) | El TIN cubre el casco convexo: triángulos largos sobre las concavidades dan cotas falsas que la vista, el perfil y `validar` usan |
 | MDT en rejilla: GeoTIFF y ESRI ASCII (`.asc`) | No hay lector. F17-09 (Copernicus GLO-30) tendrá que convertir la rejilla a puntos fuera de la app |
 | Curvas de nivel como entrada (polilíneas con cota en DXF), TIN de Civil 3D (LandXML), nubes LAS/LAZ | No hay lector |
-| CRS y datum | Solo UTM sur WGS 84 (`327NN`), sin reproyección ni hemisferio norte; sin datum vertical (ortométrico/EGM2008 frente a elipsoidal): Copernicus va en EGM2008 y nada lo anota |
+| CRS y datum | Resuelto en parte por F17-12 (UTM norte y sur, datum vertical con `E_DATUM`); falta reproyectar otros CRS y datums (F21-10) |
 | Más de una superficie (existente y proyectada) y añadir puntos a la existente | Importar reemplaza el terreno entero |
 | Puntos duplicados (misma E, N con distinta Z) e informe de calidad (densidad, triángulos largos, espigas) | No se detectan ni se informan |
 | Curvas de nivel en la vista y en el DXF; terreno en DXF y GeoJSON | Se calculan y no se usan; el terreno solo sale en glTF |
