@@ -751,6 +751,42 @@ fn section(t: &str) -> El {
     text(t).font(type_::SECTION).color(DIM).padding(4.0)
 }
 
+/// The only nodes a catalogue row describes: pipe fittings (D22).
+const FITTING_FAMILY: &str = "comun.accesorio";
+
+/// Which manufacturer's catalogue an object is drawn with and at which level the delivery assigned
+/// it (link, zone or network and material, F20-00e), or why it has none. Nothing while the
+/// project has no catalogue.
+fn catalogue_rows(
+    p: &Project,
+    assigned: Result<&redes_core::catalogue::AssignedCatalogue, String>,
+) -> Vec<El> {
+    if p.catalogos.is_empty() {
+        return Vec::new();
+    }
+    let mut rows = vec![el().h(6.0), section("Catálogo del fabricante")];
+    match assigned {
+        Ok(c) => {
+            rows.push(
+                text(format!("catálogo: {}", c.title()))
+                    .key("catalogo-titulo")
+                    .font(type_::LABEL)
+                    .color(INK)
+                    .wrap(),
+            );
+            rows.push(kv("asignado por", c.asignacion.label()).key("catalogo-nivel"));
+        }
+        Err(why) => rows.push(
+            text(format!("sin catálogo: {why}"))
+                .key("catalogo-nivel")
+                .font(type_::LABEL)
+                .color(WARN)
+                .wrap(),
+        ),
+    }
+    rows
+}
+
 /// Where the baked piece of an object takes its measures (D22, F20-00c): the catalogue row, or
 /// «sin especificación de fabricante», and the source of each value. Nothing for a piece whose
 /// recipe reads no catalogue.
@@ -1076,6 +1112,12 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             right = right.child(kv("cota solera", metros(n.cota_solera(), 3)));
             right = right.child(kv("altura", metros(n.altura_dato(), 2)));
             right = right.child(kv("diámetro", inner_diameter_text(n)));
+            if n.family == FITTING_FAMILY {
+                let assigned = redes_core::catalogue::catalogue_of_node(&s.project, n);
+                for row in catalogue_rows(&s.project, assigned) {
+                    right = right.child(row);
+                }
+            }
             for row in piece_source_rows(s, n.modelo.as_deref()) {
                 right = right.child(row);
             }
@@ -1178,6 +1220,10 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             let cotas = l.cotas_trazado();
             right = right.child(kv("cota inicial", metros(cotas.map(|c| c.0), 3)));
             right = right.child(kv("cota final", metros(cotas.map(|c| c.1), 3)));
+            let assigned = redes_core::catalogue::catalogue_of_link(&s.project, l);
+            for row in catalogue_rows(&s.project, assigned) {
+                right = right.child(row);
+            }
             for row in piece_source_rows(s, l.modelo.as_deref()) {
                 right = right.child(row);
             }

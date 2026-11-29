@@ -44,6 +44,7 @@ Derivado de `crates/redes-core/src/ingest.rs` (`Plan`, `PlanProyecto`, `PlanObje
 | `proyecto.fuente_archivo` | texto | ruta del plan | nombre del archivo de origen, no del plan |
 | `terreno` | `[[E,N,Z], …]` | sin terreno | puntos del TIN sin restricciones, en el CRS y el datum del plan (el TIN queda en ese EPSG y datum). Para un levantamiento con números, descripciones, quiebres o contorno usa `redes.topografia/1` (`topografia.md`) |
 | `objetos` | lista | vacía | `nodo` y `arco`, en cualquier orden (los nodos se crean antes) |
+| `zonas` | lista | sin zonas | grupos con nombre de tramos y accesorios a los que se asigna un catálogo del fabricante (F20-00e). Ver §2.5 |
 
 ### `tipo: "nodo"`
 
@@ -131,6 +132,35 @@ la Z de los vértices.
 
 La CLI **avisa** (no corrige) lo que parece otra unidad: `diametro` de nodo > 20 m, DN o DI de tubo
 < 10 mm, `alto_m`/`ancho_m` > 20 m. Si sale el aviso, revisa la conversión; no lo ignores.
+
+### 2.5 Zonas (catálogo por zona, F20-00e)
+
+No todos los tramos de una red llevan el mismo material ni el mismo fabricante. Si la entrega lo
+dice (un sector en PEAD, un barrio con otro fabricante), declara la zona en el plan y luego asigna
+el catálogo con `redes importar catalogo --red agua --zona "<nombre>"`. Un tramo suelto se asigna
+con `--tramos TB-07,TB-08` (no hace falta zona). La app nunca deduce la zona ni el catálogo: sale
+de la entrega o del ingeniero.
+
+```json
+"zonas": [
+  { "nombre": "Sector PEAD", "codigos": ["TB-07", "TB-08", "AX-03"] },
+  { "nombre": "Barrio Alto", "poligono": [[760100.0, 9795900.0], [760400.0, 9795900.0], [760400.0, 9796200.0]] }
+]
+```
+
+| Campo | Tipo | Regla |
+|---|---|---|
+| `nombre` | texto | **obligatorio** y único en el plan; es el que se pasa a `--zona` |
+| `codigos` | lista de texto | códigos de tramos y accesorios (un solo espacio de códigos, D11). Un código que no existe → aviso, no entra |
+| `poligono` | `[[E,N], …]` | ≥ 3 vértices en el CRS del plan (en grados → `E_CRS`). Entra un tramo con **todo** su trazado dentro y un nodo con su planta dentro: un tramo que cruza el borde no es de la zona |
+
+Una zona declara `codigos` **o** `poligono`, no los dos ni ninguno; sin nombre o repetida →
+`E_ZONA` y no se importa nada. Una zona con el nombre de otra del proyecto la reemplaza (aviso).
+
+Un tramo toma el catálogo **de su tramo** (`--tramos`), si no **el de su zona** (`--zona`) y si
+no **el de su red y material**. En cada nivel el material del tramo (`attrs.material`) debe ser el
+del catálogo; si un tramo está en dos zonas con catálogo del mismo material, la app no elige:
+queda sin catálogo con el motivo. El inspector dice qué catálogo usa cada tramo y por qué nivel.
 
 ### `datos` frente a `attrs`
 

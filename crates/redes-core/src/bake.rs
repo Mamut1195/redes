@@ -6,18 +6,17 @@
 //! missing ones, and names the cached `.glb` after the recipe and the parameters, so the same
 //! inputs never bake twice. Running Blender is the CLI's job (`redes biblioteca hornear`).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use serde_json::Value as Json;
 
 use crate::biblioteca::{self, Entrada};
-use crate::catalogue::{
-    self, Entry, FittingType, Gap, Measure, NO_MANUFACTURER_SPEC, Network, Row,
-};
+use crate::catalogue::{self, Entry, FittingType, Gap, Measure, NO_MANUFACTURER_SPEC, Row};
 use crate::families::Value;
 use crate::model::{COTA_SOLERA, COTA_TAPA, DIAMETRO_NOMINAL, Dato, Link, Node, Project};
+use crate::zone::Member;
 
 pub const RECIPE_SCHEMA: &str = "redes.receta/1";
 pub const RECIPE_SUFFIX: &str = ".receta.json";
@@ -359,14 +358,14 @@ fn scaled(v: Json, k: f64) -> Json {
     }
 }
 
-/// The catalogue row of a link: its network, material, DN and class.
+/// The catalogue row of a link: the catalogue assigned to it (F20-00e), its DN and class.
 fn link_lookup(p: &Project, link: &Link) -> Lookup {
-    let network = Network::parse(system_of(&link.family))
-        .ok_or_else(|| format!("la familia {} no es de agua ni de saneamiento", link.family))?;
+    let network = catalogue::network_of_link(link)?;
     let material = text_attr(link.get("material")).ok_or("el tramo no declara su material")?;
     let dn = link.dn().ok_or("el tramo no declara su DN")?;
     let class = text_attr(link.get("clase_tuberia"));
-    let entry = catalogue::pipe_entry(p, network, material, dn, class)?;
+    let assigned = catalogue::assigned_catalogue(p, network, &Member::of_link(link), material)?;
+    let entry = catalogue::pipe_entry(assigned, dn, class)?;
     match entry.row {
         Row::Pipe(pipe) => Ok(CatalogueRow::of_pipe(&entry, pipe)),
         Row::Fitting(_) => unreachable!("pipe_entry gives pipe rows"),
@@ -377,12 +376,7 @@ fn link_lookup(p: &Project, link: &Link) -> Lookup {
 /// for an elbow the angle it is drawn with (to the recipe's step).
 fn node_lookup(p: &Project, node: &Node, angle_step_deg: Option<f64>) -> Lookup {
     let frame = node_port_frame(p, node)?;
-    let systems: BTreeSet<&str> = p.tramos_de(node.id).map(|l| system_of(&l.family)).collect();
-    let network = match systems.iter().collect::<Vec<_>>().as_slice() {
-        [one] => Network::parse(one),
-        _ => None,
-    }
-    .ok_or("sus tramos no son de una sola red (agua o saneamiento)")?;
+    let network = catalogue::network_of_node(p, node)?;
     let material = text_attr(node.get("material")).ok_or("el accesorio no declara su material")?;
     let dns = frame
         .ports
@@ -394,7 +388,8 @@ fn node_lookup(p: &Project, node: &Node, angle_step_deg: Option<f64>) -> Lookup 
         .then(|| frame.ports.get(1))
         .flatten()
         .map(|q| drawn_angle(q.azimuth_deg, angle_step_deg.unwrap_or(0.0)).abs());
-    let entry = catalogue::fitting_entry(p, network, material, &node.ty, &dns, angle)?;
+    let assigned = catalogue::assigned_catalogue(p, network, &Member::of_node(node), material)?;
+    let entry = catalogue::fitting_entry(assigned, &node.ty, &dns, angle)?;
     match entry.row {
         Row::Fitting(f) => Ok(CatalogueRow::of_fitting(&entry, f, &frame.ports)),
         Row::Pipe(_) => unreachable!("fitting_entry gives fitting rows"),
@@ -2190,11 +2185,14 @@ mod tests {
     const PVC_CATALOGUE: &str = "pvc-plastigama-presion-ec.catalogo.json";
     const HDPE_CATALOGUE: &str = "pead-pavco-ntp-iso-4427.catalogo.json";
 
+    use crate::catalogue::{Assignment, Network};
+
     fn assign(p: &mut Project, network: Network, c: catalogue::Catalogue) {
         p.catalogos
             .retain(|a| !(a.red == network && a.material() == c.material));
         p.catalogos.push(catalogue::AssignedCatalogue {
             red: network,
+            asignacion: Assignment::Red,
             archivo: "catalogo.json".into(),
             catalogo: c,
         });

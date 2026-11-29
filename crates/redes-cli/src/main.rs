@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use clap::{CommandFactory, Parser, Subcommand};
+use redes_core::catalogue::Assignment;
 use redes_core::envelope::{Diagnostic, ENGINE_VERSION, ENVELOPE_SCHEMA, Envelope, Severity};
 use redes_core::export;
 use redes_core::families::{self, caps};
@@ -216,13 +217,21 @@ enum ImportarCmd {
     },
     /// Catálogo del fabricante `redes.catalogo/1` (D22): diámetros, espesores, clases, juntas,
     /// deflexión, radio de curvatura y accesorios por DN. Lo escribe un agente con la skill
-    /// `skills/redes-catalogo`; aquí se valida sin inventar y se asigna a una red.
+    /// `skills/redes-catalogo`; aquí se valida sin inventar y se asigna como dice la entrega:
+    /// a la red y su material, a una zona del plan o a unos tramos. Un tramo toma el catálogo de
+    /// su tramo, si no el de su zona y si no el de su red y material (F20-00e).
     Catalogo {
         #[arg(long)]
         archivo: PathBuf,
-        /// Red que usa el catálogo: `agua` o `saneamiento` (uno por red y material).
+        /// Red que usa el catálogo: `agua` o `saneamiento`.
         #[arg(long)]
         red: String,
+        /// Zona declarada en el plan (`zonas[].nombre`) cuyos tramos y accesorios lo usan.
+        #[arg(long, conflicts_with = "tramos")]
+        zona: Option<String>,
+        /// Códigos de los tramos (y accesorios) que lo usan, separados por comas.
+        #[arg(long, value_delimiter = ',')]
+        tramos: Vec<String>,
     },
     /// Carga una entrega nueva (plan o DXF de Redes) sobre el proyecto sin perder la revisión:
     /// empareja por código, conserva estados y observaciones e informa altas, bajas y cambios.
@@ -1350,7 +1359,7 @@ const CODIGOS: &[(&str, &str, i32)] = &[
     ),
     (
         "E_CATALOGO_FALTA",
-        "catálogo: falta un dato del contrato redes.catalogo/1; el mensaje dice cuál y en qué DN (lo que el fabricante no publica se declara no_publicado)",
+        "catálogo: falta un dato del contrato redes.catalogo/1, o un tubo no publica ni espesor ni diámetro interior; el mensaje dice cuál y en qué DN (lo que el fabricante no publica se declara no_publicado)",
         1,
     ),
     (
@@ -1361,6 +1370,16 @@ const CODIGOS: &[(&str, &str, i32)] = &[
     (
         "E_CATALOGO_DUPLICADO",
         "catálogo: dos filas de tubo con el mismo DN y clase",
+        1,
+    ),
+    (
+        "E_CATALOGO_ASIGNACION",
+        "catálogo: la zona no está declarada en el plan, o un tramo de --tramos no existe, es de otra red o declara otro material",
+        1,
+    ),
+    (
+        "E_ZONA",
+        "plan: zona sin nombre, repetida, sin códigos ni polígono, con los dos o con un polígono de menos de 3 vértices",
         1,
     ),
 ];
@@ -1389,10 +1408,14 @@ fn project_info(p: &Project, path: &Path) -> Envelope {
         })),
         "catalogos": p.catalogos.iter().map(|c| json!({
             "red": c.red.key(), "material": c.material().key(),
+            "asignacion": c.asignacion, "nivel": c.asignacion.label(),
             "fabricante": c.catalogo.manufacturer, "linea": c.catalogo.line,
             "norma": c.catalogo.standard, "documento": c.catalogo.source.document,
             "tubos": c.catalogo.pipes.len(), "accesorios": c.catalogo.fittings.len(),
             "archivo": c.archivo,
+        })).collect::<Vec<_>>(),
+        "zonas": p.zonas.iter().map(|z| json!({
+            "nombre": z.name, "codigos": z.codes.len(), "poligono": !z.polygon.is_empty(),
         })).collect::<Vec<_>>(),
         "datum_vertical_red": p.vertical_datum.key(),
         "bbox": bbox.to_array(),
@@ -1418,7 +1441,19 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
         ImportarCmd::Plan { archivo } => ("importar.plan", ingest::import_plan(p, &archivo)),
         ImportarCmd::Dxf { archivo } => ("importar.dxf", ingest::import_dxf(p, &archivo, 0.0)),
         ImportarCmd::Topografia { archivo } => return import_survey(p, &archivo, dry),
-        ImportarCmd::Catalogo { archivo, red } => return import_catalogue(p, &archivo, &red, dry),
+        ImportarCmd::Catalogo {
+            archivo,
+            red,
+            zona,
+            tramos,
+        } => {
+            let assignment = match (zona, tramos.is_empty()) {
+                (Some(zona), _) => Assignment::Zona { zona },
+                (None, false) => Assignment::Tramos { codigos: tramos },
+                (None, true) => Assignment::Red,
+            };
+            return import_catalogue(p, &archivo, &red, assignment, dry);
+        }
         ImportarCmd::Reimportar(_) => unreachable!("se despacha en `run`"),
     };
     match result {
@@ -1507,7 +1542,13 @@ fn import_survey(p: &mut Project, archivo: &Path, dry: bool) -> Envelope {
 }
 
 /// `p` is already the in-memory copy when `dry` (see `importar`).
-fn import_catalogue(p: &mut Project, archivo: &Path, red: &str, dry: bool) -> Envelope {
+fn import_catalogue(
+    p: &mut Project,
+    archivo: &Path,
+    red: &str,
+    assignment: Assignment,
+    dry: bool,
+) -> Envelope {
     const COMMAND: &str = "importar.catalogo";
     let Some(network) = redes_core::catalogue::Network::parse(red) else {
         return Envelope::fail(
@@ -1522,7 +1563,7 @@ fn import_catalogue(p: &mut Project, archivo: &Path, red: &str, dry: bool) -> En
             ],
         );
     };
-    match redes_core::catalogue::import_catalogue(p, archivo, network) {
+    match redes_core::catalogue::import_catalogue(p, archivo, network, assignment) {
         Ok(rep) => Envelope::ok(COMMAND).with_data(json!({
             "catalogo": rep,
             "dry_run": dry,
@@ -1535,11 +1576,14 @@ fn import_catalogue(p: &mut Project, archivo: &Path, red: &str, dry: bool) -> En
         })),
         Err(e) => {
             let code = e.split(':').next().unwrap_or("E_FMT_PARSE").to_string();
+            let hint = if code == "E_CATALOGO_ASIGNACION" {
+                "La asignación la dice la entrega: `--zona` nombra una zona de `zonas` del plan (impórtelo antes) y `--tramos` códigos de tramos o accesorios de esa red que declaran el material del catálogo. Si no casan, pregunte al ingeniero; no se ajusta."
+            } else {
+                "El catálogo entra solo como `redes.catalogo/1`. Tradúzcalo con la skill `skills/redes-catalogo` desde la ficha técnica del fabricante: el mensaje dice qué campo y qué DN no cuadran. Lo que la ficha no publica se declara `no_publicado`; si falta, pregunte al ingeniero, nunca lo invente."
+            };
             Envelope::fail(
                 COMMAND,
-                vec![Diagnostic::new(&code, Severity::Error, e).hint(
-                    "El catálogo entra solo como `redes.catalogo/1`. Tradúzcalo con la skill `skills/redes-catalogo` desde la ficha técnica del fabricante: el mensaje dice qué campo y qué DN no cuadran. Lo que la ficha no publica se declara `no_publicado`; si falta, pregunte al ingeniero, nunca lo invente.",
-                )],
+                vec![Diagnostic::new(&code, Severity::Error, e).hint(hint)],
             )
         }
     }

@@ -236,7 +236,93 @@ fn the_schema_lists_the_command_and_its_codes() {
         "E_CATALOGO_FALTA",
         "E_CATALOGO_VALOR",
         "E_CATALOGO_DUPLICADO",
+        "E_CATALOGO_ASIGNACION",
+        "E_ZONA",
     ] {
         assert!(text.contains(needle), "{needle} is not in the schema");
     }
+}
+
+/// F20-00e: the delivery assigns a catalogue to a zone of its plan or to some links, and the
+/// assignment the project cannot honour fails with a non-zero exit code.
+#[test]
+fn the_delivery_assigns_catalogues_by_zone_and_by_link() {
+    let d = tempdir("asignacion");
+    let p = new_project(&d);
+    let node = |code: &str, e: f64| {
+        serde_json::json!({ "tipo": "nodo", "codigo": code, "familia": "comun.accesorio",
+            "subtipo": "union", "e": e, "n": 9_796_000.0, "cota": 2500.0 })
+    };
+    let link = |code: &str, from: &str, to: &str, material: &str| {
+        serde_json::json!({ "tipo": "arco", "codigo": code, "familia": "agua.tuberia",
+            "desde": from, "hasta": to, "diametro_mm": 110, "attrs": { "material": material } })
+    };
+    let plan = serde_json::json!({
+        "schema": "redes.plan/1",
+        "proyecto": { "nombre": "t", "crs": "EPSG:32717" },
+        "objetos": [node("U1", 760_000.0), node("U2", 760_100.0), node("U3", 760_200.0),
+                    link("TB-01", "U1", "U2", "PVC"), link("TB-02", "U2", "U3", "PEAD")],
+        "zonas": [{ "nombre": "Alta", "codigos": ["TB-01"] }],
+    });
+    let plan_file = d.join("plan.json");
+    std::fs::write(&plan_file, plan.to_string()).unwrap();
+    let (code, j) = run(
+        &[
+            "-p",
+            &p,
+            "importar",
+            "plan",
+            "--archivo",
+            plan_file.to_str().unwrap(),
+        ],
+        &d,
+    );
+    assert_eq!(code, 0, "{j}");
+
+    let import = |extra: &[&str], file: &str| {
+        let mut args = vec![
+            "-p",
+            p.as_str(),
+            "importar",
+            "catalogo",
+            "--archivo",
+            file,
+            "--red",
+            "agua",
+        ];
+        args.extend_from_slice(extra);
+        run(&args, &d)
+    };
+    let (code, j) = import(&["--zona", "Alta"], &demo(PVC));
+    assert_eq!(code, 0, "{j}");
+    assert_eq!(j["data"]["catalogo"]["asignacion"]["nivel"], "zona");
+    let (code, j) = import(&["--tramos", "TB-02"], &demo(PEAD));
+    assert_eq!(code, 0, "{j}");
+    assert_eq!(
+        j["data"]["catalogo"]["asignacion"]["codigos"],
+        serde_json::json!(["TB-02"])
+    );
+
+    let (code, j) = import(&["--tramos", "TB-01,TB-02"], &demo(PEAD));
+    assert_ne!(code, 0, "{j}");
+    assert_eq!(j["error"]["code"], "E_CATALOGO_ASIGNACION");
+    assert!(
+        j["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("TB-01 declara material «PVC»")
+    );
+    let (code, j) = import(&["--zona", "Baja"], &demo(PVC));
+    assert_ne!(code, 0);
+    assert_eq!(j["error"]["code"], "E_CATALOGO_ASIGNACION");
+
+    let (_, info) = run(&["-p", &p, "proyecto", "info"], &d);
+    let levels: Vec<&str> = info["data"]["catalogos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["nivel"].as_str().unwrap())
+        .collect();
+    assert_eq!(levels, ["zona «Alta»", "tramo"], "{info}");
+    assert_eq!(info["data"]["zonas"][0]["nombre"], "Alta");
 }

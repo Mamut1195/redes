@@ -6,13 +6,15 @@
 //! or filled in: a value the sheet does not publish is declared as such (`no_publicado`) and an
 //! absent field rejects the whole file, naming the field and the DN.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::model::{Fuente, Project};
+use crate::families::Value as Attr;
+use crate::model::{Fuente, Link, Node, Project};
+use crate::zone::Member;
 
 pub const CATALOGUE_SCHEMA: &str = "redes.catalogo/1";
 
@@ -337,10 +339,46 @@ pub struct Catalogue {
     pub fittings: Vec<Fitting>,
 }
 
-/// The catalogue one network of the project uses for one material.
+/// What a catalogue is assigned to, as the delivery says (F20-00e). A link takes the catalogue
+/// of its own assignment, else its zone's, else its network's for its material.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(tag = "nivel", rename_all = "snake_case")]
+pub enum Assignment {
+    Red,
+    Zona {
+        zona: String,
+    },
+    /// Codes of links and of the fittings on them (one code space, D11).
+    Tramos {
+        codigos: Vec<String>,
+    },
+}
+
+impl Assignment {
+    /// How the inspector says where the catalogue of an object comes from.
+    pub fn label(&self) -> String {
+        match self {
+            Assignment::Red => "red y material".into(),
+            Assignment::Zona { zona } => format!("zona «{zona}»"),
+            Assignment::Tramos { .. } => "tramo".into(),
+        }
+    }
+
+    fn names_code(&self, code: &str) -> bool {
+        match self {
+            Assignment::Tramos { codigos } => codigos
+                .iter()
+                .any(|c| c.trim().eq_ignore_ascii_case(code.trim())),
+            _ => false,
+        }
+    }
+}
+
+/// A catalogue of the project with what the delivery assigned it to.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AssignedCatalogue {
     pub red: Network,
+    pub asignacion: Assignment,
     pub archivo: String,
     pub catalogo: Catalogue,
 }
@@ -348,6 +386,11 @@ pub struct AssignedCatalogue {
 impl AssignedCatalogue {
     pub fn material(&self) -> Material {
         self.catalogo.material
+    }
+
+    /// «Fabricante · línea», the name the inspector gives the catalogue.
+    pub fn title(&self) -> String {
+        format!("{} · {}", self.catalogo.manufacturer, self.catalogo.line)
     }
 }
 
@@ -362,37 +405,46 @@ pub struct CatalogueReport {
     pub tubos: usize,
     pub accesorios: usize,
     pub dn: Vec<f64>,
+    pub asignacion: Assignment,
     /// Field → how many rows declare it `no_publicado` or `no_aplica`: shown as `—`, never filled.
     pub sin_dato: BTreeMap<&'static str, usize>,
     pub reemplaza: bool,
     pub avisos: Vec<String>,
 }
 
-/// Reads and validates a `redes.catalogo/1` file and assigns it to `network` in the project,
-/// replacing the catalogue that network had for the same material.
+/// Reads and validates a `redes.catalogo/1` file and assigns it in the project as the delivery
+/// says: to `network` for its material, to a zone of the plan, or to some links (F20-00e). It
+/// replaces the catalogue assigned to the same thing; links named again leave their old one.
 pub fn import_catalogue(
     p: &mut Project,
     path: &Path,
     network: Network,
+    assignment: Assignment,
 ) -> Result<CatalogueReport, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
     let catalogue = parse_catalogue(&text)?;
-    let replaced = p
-        .catalogos
-        .iter()
-        .position(|c| c.red == network && c.material() == catalogue.material);
-    let mut report = report_of(&catalogue, network);
+    check_assignment(p, network, &assignment, catalogue.material)?;
+    let mut report = report_of(&catalogue, network, &assignment);
+    let replaced = p.catalogos.iter().position(|c| {
+        c.red == network && c.material() == catalogue.material && c.asignacion == assignment
+    });
     if let Some(i) = replaced {
         let old = p.catalogos.remove(i);
         report.reemplaza = true;
         report.avisos.push(format!(
-            "reemplaza el catálogo de {} {} que la red de {} usaba ({}, {})",
+            "reemplaza el catálogo de {} {} que la red de {} usaba por {} ({}, {})",
             old.catalogo.material.key(),
             old.catalogo.manufacturer,
             network.key(),
+            old.asignacion.label(),
             old.catalogo.line,
             old.archivo
         ));
+    }
+    if let Assignment::Tramos { codigos } = &assignment {
+        report
+            .avisos
+            .extend(release_codes(&mut p.catalogos, network, codigos));
     }
     p.fuentes.push(Fuente {
         app: catalogue.manufacturer.clone(),
@@ -402,12 +454,111 @@ pub fn import_catalogue(
     });
     p.catalogos.push(AssignedCatalogue {
         red: network,
+        asignacion: assignment,
         archivo: path.display().to_string(),
         catalogo: catalogue,
     });
-    p.catalogos.sort_by_key(|c| (c.red, c.material()));
+    p.catalogos.sort_by(|a, b| {
+        (a.red, &a.asignacion, a.material()).cmp(&(b.red, &b.asignacion, b.material()))
+    });
     p.commit("importar catalogo");
     Ok(report)
+}
+
+/// A link has one catalogue of its own: naming it again takes it from the one it had.
+fn release_codes(
+    catalogues: &mut Vec<AssignedCatalogue>,
+    network: Network,
+    codes: &[String],
+) -> Vec<String> {
+    let mut notices = Vec::new();
+    for c in catalogues.iter_mut().filter(|c| c.red == network) {
+        let Assignment::Tramos { codigos } = &mut c.asignacion else {
+            continue;
+        };
+        let before = codigos.len();
+        codigos.retain(|old| {
+            !codes
+                .iter()
+                .any(|new| new.trim().eq_ignore_ascii_case(old.trim()))
+        });
+        if codigos.len() < before {
+            notices.push(format!(
+                "{} tramo(s) dejan el catálogo {} que tenían asignado",
+                before - codigos.len(),
+                c.catalogo.manufacturer
+            ));
+        }
+    }
+    catalogues
+        .retain(|c| !matches!(&c.asignacion, Assignment::Tramos { codigos } if codigos.is_empty()));
+    notices
+}
+
+/// The zone must be one the plan declared, and every link named must exist in this network and
+/// declare the catalogue's material: an assignment that does not fit is refused, not adjusted.
+fn check_assignment(
+    p: &Project,
+    network: Network,
+    assignment: &Assignment,
+    material: Material,
+) -> Result<(), String> {
+    const CODE: &str = "E_CATALOGO_ASIGNACION";
+    match assignment {
+        Assignment::Red => Ok(()),
+        Assignment::Zona { zona } => {
+            if p.zonas.iter().any(|z| z.name == *zona) {
+                return Ok(());
+            }
+            let declared: Vec<&str> = p.zonas.iter().map(|z| z.name.as_str()).collect();
+            Err(format!(
+                "{CODE}: la zona «{zona}» no está declarada en el plan (zonas: {})",
+                if declared.is_empty() {
+                    "ninguna".to_string()
+                } else {
+                    declared.join(", ")
+                }
+            ))
+        }
+        Assignment::Tramos { codigos } => {
+            if codigos.is_empty() {
+                return Err(format!("{CODE}: `--tramos` sin ningún código"));
+            }
+            let problems: Vec<String> = codigos
+                .iter()
+                .filter_map(|code| code_defect(p, network, code, material))
+                .collect();
+            if problems.is_empty() {
+                Ok(())
+            } else {
+                Err(listed(CODE, "tramo(s) que no se pueden asignar", &problems))
+            }
+        }
+    }
+}
+
+fn code_defect(p: &Project, network: Network, code: &str, material: Material) -> Option<String> {
+    let (declared, object_network) = if let Some(link) = p.link_by_code(code) {
+        (text_attr(link.get("material")), network_of_link(link).ok())
+    } else if let Some(node) = p.node_by_code(code) {
+        (
+            text_attr(node.get("material")),
+            network_of_node(p, node).ok(),
+        )
+    } else {
+        return Some(format!("{code} no existe en el proyecto"));
+    };
+    if object_network != Some(network) {
+        return Some(format!("{code} no es de la red de {}", network.key()));
+    }
+    match declared {
+        None => Some(format!("{code} no declara su material")),
+        Some(m) if material_key(m) != material.key() => Some(format!(
+            "{code} declara material «{m}» y el catálogo es de {}",
+            material.key()
+        )),
+        Some(_) => None,
+    }
 }
 
 /// The catalogue a `redes.catalogo/1` text describes, or the first reason it cannot be used.
@@ -472,6 +623,12 @@ fn missing_fields(raw: &Value) -> Vec<String> {
         let at = format!("tubos[{i}] ({})", pipe_label(pipe));
         let before = out.len();
         absent_keys(pipe, REQUIRED_PIPE, "", &mut out);
+        if publishes_neither_wall_nor_bore(pipe) {
+            out.push(
+                "`espesor_mm` y `diametro_interior_mm` declarados sin dato: la ficha publica al menos uno de los dos"
+                    .into(),
+            );
+        }
         locate(&mut out, before, &at);
     }
     for (i, fitting) in list(raw, "accesorios").iter().enumerate() {
@@ -490,6 +647,19 @@ fn missing_fields(raw: &Value) -> Vec<String> {
         locate(&mut out, before, &at);
     }
     out
+}
+
+/// F20-00e: without the wall nor the bore the pipe cannot be drawn from the sheet at all, so at
+/// least one of them is mandatory; either alone may be a declared gap.
+fn publishes_neither_wall_nor_bore(pipe: &Value) -> bool {
+    let declared_gap = |key: &str| {
+        pipe.get(key).and_then(Value::as_str).is_some_and(|s| {
+            [Gap::NotPublished, Gap::NotApplicable]
+                .iter()
+                .any(|g| g.key() == s)
+        })
+    };
+    declared_gap("espesor_mm") && declared_gap("diametro_interior_mm")
 }
 
 fn absent_keys(obj: &Value, keys: &[&str], prefix: &str, out: &mut Vec<String>) {
@@ -641,7 +811,7 @@ fn listed(code: &str, what: &str, items: &[String]) -> String {
     format!("{code}: {} {what}: {}{tail}", items.len(), shown.join("; "))
 }
 
-fn report_of(c: &Catalogue, network: Network) -> CatalogueReport {
+fn report_of(c: &Catalogue, network: Network, assignment: &Assignment) -> CatalogueReport {
     let mut gaps: BTreeMap<&'static str, usize> = BTreeMap::new();
     for pipe in &c.pipes {
         let declared = [
@@ -685,6 +855,7 @@ fn report_of(c: &Catalogue, network: Network) -> CatalogueReport {
         tubos: c.pipes.len(),
         accesorios: c.fittings.len(),
         dn,
+        asignacion: assignment.clone(),
         sin_dato: gaps,
         reemplaza: false,
         avisos,
@@ -762,23 +933,102 @@ impl Entry<'_> {
     }
 }
 
-/// The catalogue the network uses for this material, or why there is none.
-fn catalogue_for<'a>(
+fn system_of(family: &str) -> &str {
+    family.split('.').next().unwrap_or(family)
+}
+
+fn text_attr(v: Option<&Attr>) -> Option<&str> {
+    match v {
+        Some(Attr::Text(t)) if !t.trim().is_empty() => Some(t.as_str()),
+        _ => None,
+    }
+}
+
+/// The network of a link: its family's category.
+pub fn network_of_link(link: &Link) -> Result<Network, String> {
+    Network::parse(system_of(&link.family))
+        .ok_or_else(|| format!("la familia {} no es de agua ni de saneamiento", link.family))
+}
+
+/// The network of a fitting: the one all its pipes belong to.
+pub fn network_of_node(p: &Project, node: &Node) -> Result<Network, String> {
+    let systems: BTreeSet<&str> = p.tramos_de(node.id).map(|l| system_of(&l.family)).collect();
+    match systems.iter().collect::<Vec<_>>().as_slice() {
+        [one] => Network::parse(one),
+        _ => None,
+    }
+    .ok_or_else(|| "sus tramos no son de una sola red (agua o saneamiento)".into())
+}
+
+/// The catalogue of a link: the one the delivery assigned to it, else to its zone, else to its
+/// network for its material (F20-00e). Never chosen by the app: without one, the reason.
+pub fn catalogue_of_link<'a>(p: &'a Project, link: &Link) -> Result<&'a AssignedCatalogue, String> {
+    let network = network_of_link(link)?;
+    let material = text_attr(link.get("material")).ok_or("el tramo no declara su material")?;
+    assigned_catalogue(p, network, &Member::of_link(link), material)
+}
+
+/// [`catalogue_of_link`] for a fitting, in the network of its pipes.
+pub fn catalogue_of_node<'a>(p: &'a Project, node: &Node) -> Result<&'a AssignedCatalogue, String> {
+    let network = network_of_node(p, node)?;
+    let material = text_attr(node.get("material")).ok_or("el accesorio no declara su material")?;
+    assigned_catalogue(p, network, &Member::of_node(node), material)
+}
+
+/// The catalogue an object of `network` declaring `material` is drawn with: its own assignment
+/// (a material that differs is reported, not overridden), else its zone's, else the network's.
+pub fn assigned_catalogue<'a>(
     p: &'a Project,
     network: Network,
+    member: &Member,
     material: &str,
 ) -> Result<&'a AssignedCatalogue, String> {
     let key = material_key(material);
-    let found = p
-        .catalogos
+    let in_network = || p.catalogos.iter().filter(move |c| c.red == network);
+    if let Some(own) = in_network().find(|c| c.asignacion.names_code(member.code)) {
+        if own.material().key() != key {
+            return Err(format!(
+                "{} declara material «{material}» y la entrega le asigna el catálogo de {} {}: no se corrige",
+                member.code,
+                own.material().key(),
+                own.catalogo.manufacturer
+            ));
+        }
+        return in_millimetres(own);
+    }
+    let zones: Vec<&str> = p
+        .zonas
         .iter()
-        .find(|c| c.red == network && c.material().key() == key);
-    let Some(c) = found else {
-        return Err(format!(
+        .filter(|z| z.contains(member))
+        .map(|z| z.name.as_str())
+        .collect();
+    let zonal: Vec<&AssignedCatalogue> = in_network()
+        .filter(|c| c.material().key() == key)
+        .filter(|c| matches!(&c.asignacion, Assignment::Zona { zona } if zones.contains(&zona.as_str())))
+        .collect();
+    match zonal.as_slice() {
+        [one] => return in_millimetres(one),
+        [] => {}
+        many => {
+            let names: Vec<String> = many.iter().map(|c| c.asignacion.label()).collect();
+            return Err(format!(
+                "{} está en varias zonas con catálogo de {key} ({}): la entrega debe decir cuál",
+                member.code,
+                names.join(", ")
+            ));
+        }
+    }
+    let whole = in_network().find(|c| c.asignacion == Assignment::Red && c.material().key() == key);
+    match whole {
+        Some(c) => in_millimetres(c),
+        None => Err(format!(
             "el proyecto no tiene catálogo de {} para el material «{material}»",
             network.key()
-        ));
-    };
+        )),
+    }
+}
+
+fn in_millimetres(c: &AssignedCatalogue) -> Result<&AssignedCatalogue, String> {
     if c.catalogo.dn_unit != DnUnit::Millimetres {
         return Err(format!(
             "el catálogo de {} da el DN en pulgadas y el objeto en mm: no se convierte",
@@ -788,15 +1038,12 @@ fn catalogue_for<'a>(
     Ok(c)
 }
 
-/// The pipe row of the network's catalogue with the link's material, DN and class (D22).
+/// The pipe row of the link's catalogue with its DN and class (D22).
 pub fn pipe_entry<'a>(
-    p: &'a Project,
-    network: Network,
-    material: &str,
+    catalogue: &'a AssignedCatalogue,
     dn_mm: u32,
     class: Option<&str>,
 ) -> Result<Entry<'a>, String> {
-    let catalogue = catalogue_for(p, network, material)?;
     let Some(class) = class.filter(|c| !c.trim().is_empty()) else {
         return Err("el tramo no declara su clase (clase_tuberia)".into());
     };
@@ -817,17 +1064,14 @@ pub fn pipe_entry<'a>(
         })
 }
 
-/// The fitting row of the network's catalogue of this kind, material and port DNs; an elbow must
-/// also have the angle it is drawn with (D22).
+/// The fitting row of the fitting's catalogue of this kind and port DNs; an elbow must also have
+/// the angle it is drawn with (D22).
 pub fn fitting_entry<'a>(
-    p: &'a Project,
-    network: Network,
-    material: &str,
+    catalogue: &'a AssignedCatalogue,
     kind: &str,
     port_dns: &[u32],
     angle_deg: Option<f64>,
 ) -> Result<Entry<'a>, String> {
-    let catalogue = catalogue_for(p, network, material)?;
     let mut wanted: Vec<f64> = port_dns.iter().map(|d| f64::from(*d)).collect();
     wanted.sort_by(f64::total_cmp);
     let angle_matches = |f: &Fitting| match (f.angle_deg, angle_deg) {

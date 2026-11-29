@@ -21,6 +21,7 @@ use crate::families::Value;
 use crate::geom::{P2, P3};
 use crate::model::{Dato, ElementId, EstadoObjeto, Fuente, Link, Node, Project};
 use crate::terrain::{SurfacePoint, Terrain, VerticalDatum};
+use crate::zone::Zone;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ImportReport {
@@ -47,6 +48,9 @@ pub struct Plan {
     pub terreno: Vec<[f64; 3]>,
     #[serde(default)]
     pub objetos: Vec<PlanObjeto>,
+    /// Named groups of objects a catalogue can be assigned to (F20-00e).
+    #[serde(default)]
+    pub zonas: Vec<Zone>,
 }
 
 /// Única versión del plan que se importa (D10): antes de v1 no hay conversiones.
@@ -301,7 +305,8 @@ pub struct PlanDato {
 // ---------------------------------------------------------------------------------------------
 // Campos del contrato (F12-15). Un campo que no está aquí se rechaza: antes se perdía en silencio.
 
-const CAMPOS_RAIZ: &[&str] = &["schema", "proyecto", "terreno", "objetos"];
+const CAMPOS_RAIZ: &[&str] = &["schema", "proyecto", "terreno", "objetos", "zonas"];
+const ZONE_FIELDS: &[&str] = &["nombre", "codigos", "poligono"];
 const CAMPOS_PROYECTO: &[&str] = &[
     "nombre",
     "crs",
@@ -464,6 +469,17 @@ fn revisar_campos(v: &serde_json::Value) -> Result<(), String> {
             }
         }
     }
+    for (i, z) in raiz
+        .get("zonas")
+        .and_then(J::as_array)
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        if let Some(z) = z.as_object() {
+            revisa(&format!("zonas[{i}]"), z, ZONE_FIELDS);
+        }
+    }
     if malos.is_empty() {
         Ok(())
     } else {
@@ -576,7 +592,12 @@ pub fn import_plan(p: &mut Project, path: &Path) -> Result<ImportReport, String>
             .map(|v| (codigo.as_str(), v[0], v[1]))
             .collect(),
     });
-    reject_lonlat(terreno.chain(objetos), "el plan")?;
+    let zone_vertices = plan
+        .zonas
+        .iter()
+        .flat_map(|z| z.polygon.iter().map(move |v| (z.name.as_str(), v[0], v[1])));
+    reject_lonlat(terreno.chain(objetos).chain(zone_vertices), "el plan")?;
+    check_zones(&plan.zonas)?;
     let datum = plan.proyecto.datum_vertical;
     let mut rep = ImportReport {
         formato: "plan".into(),
@@ -948,6 +969,8 @@ pub fn import_plan(p: &mut Project, path: &Path) -> Result<ImportReport, String>
         }
     }
 
+    store_zones(p, &plan.zonas, &mut rep);
+
     p.fuentes.push(Fuente {
         app: if plan.proyecto.fuente_app.is_empty() {
             "plan".into()
@@ -974,6 +997,49 @@ pub fn import_plan(p: &mut Project, path: &Path) -> Result<ImportReport, String>
     }
     p.commit("importar plan");
     Ok(rep)
+}
+
+/// Zones are checked before anything is imported: a zone that cannot be read is `E_ZONA`.
+fn check_zones(zones: &[Zone]) -> Result<(), String> {
+    let mut problems: Vec<String> = zones.iter().filter_map(Zone::defect).collect();
+    let mut seen = std::collections::BTreeSet::new();
+    for z in zones {
+        if !seen.insert(z.name.trim()) {
+            problems.push(format!("la zona «{}» está declarada dos veces", z.name));
+        }
+    }
+    if problems.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("E_ZONA: {}", problems.join("; ")))
+    }
+}
+
+/// A zone of the plan replaces the project's zone of the same name. A code the project does not
+/// have is reported: the zone keeps it as declared, and it matches nothing.
+fn store_zones(p: &mut Project, zones: &[Zone], rep: &mut ImportReport) {
+    for z in zones {
+        let unknown: Vec<&str> = z
+            .codes
+            .iter()
+            .filter(|c| p.node_by_code(c).is_none() && p.link_by_code(c).is_none())
+            .map(String::as_str)
+            .collect();
+        if !unknown.is_empty() {
+            rep.avisos.push(format!(
+                "zona «{}»: {} no existe(n) en el proyecto",
+                z.name,
+                unknown.join(", ")
+            ));
+        }
+        if let Some(old) = p.zonas.iter_mut().find(|old| old.name == z.name) {
+            *old = z.clone();
+            rep.avisos
+                .push(format!("zona «{}»: reemplaza la del proyecto", z.name));
+        } else {
+            p.zonas.push(z.clone());
+        }
+    }
 }
 
 fn to_datos(m: &BTreeMap<String, PlanDato>) -> BTreeMap<String, Dato> {

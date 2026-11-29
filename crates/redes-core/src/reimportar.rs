@@ -277,6 +277,10 @@ pub fn preparar(
     nuevo.name = entrega.name;
     nuevo.crs = entrega.crs;
     nuevo.fuentes.extend(entrega.fuentes);
+    // Zones are part of the plan delivery; a Redes DXF carries none, so the project keeps its own.
+    if formato == Formato::Plan {
+        nuevo.zonas = entrega.zonas;
+    }
     // Los vectores son otros: el índice del proyecto actual ya no les corresponde (F14-01).
     nuevo.reindexar();
 

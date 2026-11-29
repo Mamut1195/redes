@@ -398,9 +398,13 @@ pub struct Project {
     /// duplicarse dentro de cada `.redes`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub biblioteca: Option<String>,
-    /// Manufacturer catalogues the engineer chose, one per network and material (D22, F20-00a).
+    /// Manufacturer catalogues the engineer chose, each assigned to a network and material, a
+    /// zone or some links (D22, F20-00a, F20-00e).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub catalogos: Vec<crate::catalogue::AssignedCatalogue>,
+    /// Zones the plan declares, to assign a catalogue to them (F20-00e).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub zonas: Vec<crate::zone::Zone>,
     pub nodes: Vec<Node>,
     pub links: Vec<Link>,
     /// Dispositivos de enlace (bomba, válvula, vertedero) que en el origen unían nodos sin un tramo
@@ -454,6 +458,7 @@ impl Project {
             journal: Vec::new(),
             biblioteca: None,
             catalogos: Vec::new(),
+            zonas: Vec::new(),
             extras: Default::default(),
             indice: Default::default(),
         }

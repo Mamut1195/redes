@@ -40,8 +40,11 @@ ni para comprobar que una clase aguanta una presión: Redes solo dibuja.
    out\prueba.redes`, luego `redes -p out\prueba.redes --dry-run importar catalogo --archivo
    x.catalogo.json --red agua`. Corrige según el mensaje (campo y DN) y repite.
 7. **Importa** en el proyecto real con la red que diga el ingeniero (`--red agua` o
-   `--red saneamiento`). El proyecto guarda un catálogo por red y material: uno nuevo de la misma
-   red y material reemplaza al anterior (la CLI lo avisa en `avisos`).
+   `--red saneamiento`) y, si no es para toda la red, con la asignación que diga la entrega
+   (F20-00e): `--zona "<nombre>"` para una zona declarada en el plan (`zonas` de
+   `redes.plan/1`) o `--tramos TB-07,TB-08` para unos tramos y sus accesorios. Un tramo toma el
+   catálogo de su tramo, si no el de su zona y si no el de su red y material. Uno nuevo con la misma
+   red, material y asignación reemplaza al anterior (la CLI lo avisa en `avisos`).
 8. **Entrega el informe** (ver «Informe»).
 
 ## Referencias
@@ -78,6 +81,9 @@ ejemplos de esta skill.
 
 - **Qué ficha y qué edición**, si hay varias (PVC E/C, U/Z, Biax; PEAD PE80 o PE100).
 - **Qué red** usa el catálogo (`agua` o `saneamiento`); el material no lo decide.
+- **Si es para toda la red o para una zona o unos tramos** (un sector en PEAD dentro de una red de
+  PVC, un barrio con otro fabricante). No lo deduzcas del trazado: si la zona no está en el plan,
+  pide que la entrega la declare (`skills/redes-ingesta`, `plan.md` §2.5).
 - **Si la columna «Diámetro nominal» es el exterior** cuando la ficha no lo dice y la norma
   tampoco lo deja claro (fichas.md §3.1).
 - **Deflexión por junta, radio de curvatura, longitud o cota de inserción** cuando la ficha no los
@@ -88,7 +94,7 @@ ejemplos de esta skill.
 
 ## Informe al usuario
 
-- ficha leída (documento, edición, URL) y red asignada;
+- ficha leída (documento, edición, URL), red y asignación (red, zona o tramos);
 - filas copiadas (DN y clases) y accesorios;
 - lo **no publicado** por campo (la CLI lo cuenta en `sin_dato`) y lo que se preguntó;
 - conversiones de unidad hechas (MPa → bar, pulgadas → mm) y la lectura DN = DE si la hubo;

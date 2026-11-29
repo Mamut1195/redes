@@ -5,7 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use redes_core::catalogue::{
-    BendRadius, Gap, Material, Measure, Network, import_catalogue, parse_catalogue,
+    Assignment, BendRadius, Gap, Material, Measure, Network, catalogue_of_link, catalogue_of_node,
+    import_catalogue, parse_catalogue, pipe_entry,
 };
 use redes_core::model::Project;
 use serde_json::{Value, json};
@@ -209,12 +210,12 @@ fn foreign_fields_and_other_versions_are_refused() {
 #[test]
 fn the_project_keeps_one_catalogue_per_network_and_material_with_its_source() {
     let mut p = Project::new("t", "EPSG:32717");
-    let rep = import_catalogue(&mut p, &demo(PVC), Network::Agua).unwrap();
+    let rep = import_catalogue(&mut p, &demo(PVC), Network::Agua, Assignment::Red).unwrap();
     assert!(!rep.reemplaza);
     assert_eq!(rep.tubos, 16);
     assert_eq!(rep.sin_dato["sdr"], 16, "declared gaps are reported");
-    import_catalogue(&mut p, &demo(PEAD), Network::Agua).unwrap();
-    import_catalogue(&mut p, &demo(PVC), Network::Saneamiento).unwrap();
+    import_catalogue(&mut p, &demo(PEAD), Network::Agua, Assignment::Red).unwrap();
+    import_catalogue(&mut p, &demo(PVC), Network::Saneamiento, Assignment::Red).unwrap();
     assert_eq!(p.catalogos.len(), 3);
     assert_eq!(
         p.fuentes.iter().filter(|f| f.formato == "catalogo").count(),
@@ -223,7 +224,13 @@ fn the_project_keeps_one_catalogue_per_network_and_material_with_its_source() {
 
     let mut other = demo_json(PVC);
     other["fabricante"] = json!("Otro fabricante");
-    let rep = import_catalogue(&mut p, &tempfile("otro.json", &other), Network::Agua).unwrap();
+    let rep = import_catalogue(
+        &mut p,
+        &tempfile("otro.json", &other),
+        Network::Agua,
+        Assignment::Red,
+    )
+    .unwrap();
     assert!(rep.reemplaza, "same network and material: replaced");
     assert_eq!(p.catalogos.len(), 3);
     let water_pvc = p
@@ -246,7 +253,294 @@ fn a_rejected_catalogue_leaves_the_project_untouched() {
     let mut v = demo_json(PVC);
     v["tubos"][0].as_object_mut().unwrap().remove("espesor_mm");
     let before = p.revision;
-    assert!(import_catalogue(&mut p, &tempfile("roto.json", &v), Network::Agua).is_err());
+    assert!(
+        import_catalogue(
+            &mut p,
+            &tempfile("roto.json", &v),
+            Network::Agua,
+            Assignment::Red
+        )
+        .is_err()
+    );
     assert!(p.catalogos.is_empty() && p.fuentes.is_empty());
     assert_eq!(p.revision, before);
+}
+
+// ---------------------------------------------------------------------------------------------
+// F20-00e: a catalogue per zone and per link; the wall or the bore is mandatory.
+
+#[test]
+fn a_catalogue_with_neither_wall_nor_bore_fails_saying_what_is_missing() {
+    let mut v = demo_json(PEAD);
+    assert_eq!(v["tubos"][4]["dn"], 110);
+    assert_eq!(v["tubos"][4]["diametro_interior_mm"], "no_publicado");
+    v["tubos"][4]["espesor_mm"] = json!("no_publicado");
+    let err = error_of(&v);
+    assert!(err.starts_with("E_CATALOGO_FALTA:"), "{err}");
+    assert!(err.contains("tubos[4] (DN 110"), "{err}");
+    assert!(
+        err.contains("`espesor_mm` y `diametro_interior_mm` declarados sin dato"),
+        "{err}"
+    );
+
+    let mut only_bore = demo_json(PVC);
+    only_bore["tubos"][0]["espesor_mm"] = json!("no_publicado");
+    assert!(
+        parse_catalogue(&only_bore.to_string()).is_ok(),
+        "the bore alone is enough"
+    );
+}
+
+const E0: f64 = 760_000.0;
+const N0: f64 = 9_796_000.0;
+
+/// Four fittings in a row joined by three water links: TB-01 and TB-03 of PVC, TB-02 of PEAD.
+fn row_of_links(zones: Value) -> Project {
+    let node = |code: &str, i: f64, material: &str| {
+        json!({ "tipo": "nodo", "codigo": code, "familia": "comun.accesorio", "subtipo": "union",
+                "e": E0 + 100.0 * i, "n": N0, "cota": 2500.0,
+                "attrs": { "material": material, "diametro_nominal": 110.0 } })
+    };
+    let link = |code: &str, from: &str, to: &str, material: &str, class: &str| {
+        json!({ "tipo": "arco", "codigo": code, "familia": "agua.tuberia", "desde": from,
+                "hasta": to, "diametro_mm": 110,
+                "attrs": { "material": material, "clase_tuberia": class } })
+    };
+    let plan = json!({
+        "schema": "redes.plan/1",
+        "proyecto": { "nombre": "fila", "crs": "EPSG:32717" },
+        "objetos": [
+            node("U1", 0.0, "PVC"), node("U2", 1.0, "PVC"), node("U3", 2.0, "PEAD"),
+            node("U4", 3.0, "PVC"),
+            link("TB-01", "U1", "U2", "PVC", PVC_CLASS),
+            link("TB-02", "U2", "U3", "PEAD", PEAD_CLASS),
+            link("TB-03", "U3", "U4", "PVC", PVC_CLASS),
+        ],
+        "zonas": zones,
+    });
+    let mut p = Project::new("fila", "EPSG:32717");
+    let path = tempfile(&format!("plan-{}.json", unique()), &plan);
+    let rep = redes_core::ingest::import_plan(&mut p, &path).unwrap();
+    assert!(rep.descartados.is_empty(), "{:?}", rep.descartados);
+    p
+}
+
+fn unique() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+const PVC_CLASS: &str = "S 16 (0,80 MPa)";
+const PEAD_CLASS: &str = "PE 100 SDR 11 (S 5, PN 16)";
+
+/// The PVC demo catalogue under another manufacturer's name.
+fn pvc_by(manufacturer: &str) -> PathBuf {
+    let mut v = demo_json(PVC);
+    v["fabricante"] = json!(manufacturer);
+    tempfile(&format!("pvc-{}.json", unique()), &v)
+}
+
+fn assign(p: &mut Project, file: &Path, assignment: Assignment) {
+    import_catalogue(p, file, Network::Agua, assignment).unwrap();
+}
+
+fn tramos(codes: &[&str]) -> Assignment {
+    Assignment::Tramos {
+        codigos: codes.iter().map(|c| c.to_string()).collect(),
+    }
+}
+
+fn zona(name: &str) -> Assignment {
+    Assignment::Zona { zona: name.into() }
+}
+
+fn first_word(s: &str) -> String {
+    s.split_whitespace().next().unwrap_or_default().to_string()
+}
+
+/// Manufacturer (its first word) and level of the catalogue a link is drawn with.
+fn catalogue_of(p: &Project, code: &str) -> (String, String) {
+    let link = p.link_by_code(code).unwrap();
+    let c = catalogue_of_link(p, link).unwrap();
+    (first_word(&c.catalogo.manufacturer), c.asignacion.label())
+}
+
+#[test]
+fn an_hdpe_link_inside_a_pvc_network_takes_its_hdpe_catalogue() {
+    let mut p = row_of_links(json!([]));
+    assign(&mut p, &demo(PVC), Assignment::Red);
+    let tb02 = p.link_by_code("TB-02").unwrap();
+    assert!(
+        catalogue_of_link(&p, tb02)
+            .unwrap_err()
+            .contains("no tiene catálogo de agua para el material «PEAD»")
+    );
+
+    assign(&mut p, &demo(PEAD), tramos(&["tb-02"]));
+    assert_eq!(catalogue_of(&p, "TB-02"), ("Pavco".into(), "tramo".into()));
+    assert_eq!(
+        catalogue_of(&p, "TB-01"),
+        ("Plastigama".into(), "red y material".into())
+    );
+    let tb02 = p.link_by_code("TB-02").unwrap();
+    let row = pipe_entry(catalogue_of_link(&p, tb02).unwrap(), 110, Some(PEAD_CLASS));
+    assert!(row.unwrap().source_line().starts_with("catálogo Pavco"));
+
+    let mut other = demo_json(PEAD);
+    other["fabricante"] = json!("OtroPEAD");
+    assign(
+        &mut p,
+        &tempfile("otro-pead.json", &other),
+        tramos(&["TB-02"]),
+    );
+    assert_eq!(catalogue_of(&p, "TB-02").0, "OtroPEAD");
+    assert_eq!(
+        p.catalogos.len(),
+        2,
+        "the link left its first catalogue, which assigned nothing else"
+    );
+
+    let mut changed = p.clone();
+    let i = changed
+        .links
+        .iter()
+        .position(|l| l.code == "TB-02")
+        .unwrap();
+    changed.links[i].attrs.insert(
+        "material".into(),
+        redes_core::families::Value::Text("PVC".into()),
+    );
+    let why = catalogue_of_link(&changed, &changed.links[i]).unwrap_err();
+    assert!(
+        why.contains("no se corrige"),
+        "reported, not overridden: {why}"
+    );
+}
+
+#[test]
+fn a_zone_assignment_changes_the_catalogue_of_its_links() {
+    let around_tb01 = [
+        [E0 - 10.0, N0 - 10.0],
+        [E0 + 110.0, N0 - 10.0],
+        [E0 + 110.0, N0 + 10.0],
+        [E0 - 10.0, N0 + 10.0],
+    ];
+    let mut p = row_of_links(json!([
+        { "nombre": "Alta", "codigos": ["TB-03"] },
+        { "nombre": "Sector", "poligono": around_tb01 },
+    ]));
+    assert_eq!(p.zonas.len(), 2);
+    assign(&mut p, &demo(PVC), Assignment::Red);
+    assign(&mut p, &pvc_by("DeAlta"), zona("Alta"));
+    assert_eq!(
+        catalogue_of(&p, "TB-03"),
+        ("DeAlta".into(), "zona «Alta»".into())
+    );
+    assert_eq!(catalogue_of(&p, "TB-01").0, "Plastigama");
+
+    assign(&mut p, &pvc_by("DeSector"), zona("Sector"));
+    assert_eq!(
+        catalogue_of(&p, "TB-01"),
+        ("DeSector".into(), "zona «Sector»".into()),
+        "the polygon holds the whole link"
+    );
+    let tb02 = p.link_by_code("TB-02").unwrap();
+    assert!(
+        catalogue_of_link(&p, tb02).unwrap_err().contains("«PEAD»"),
+        "a zone's PVC catalogue is not given to a PEAD link"
+    );
+}
+
+#[test]
+fn a_link_assignment_beats_its_zone_and_the_zone_beats_the_network() {
+    let mut p = row_of_links(json!([
+        { "nombre": "Alta", "codigos": ["TB-01", "TB-03", "U4"] },
+    ]));
+    assign(&mut p, &pvc_by("Red"), Assignment::Red);
+    assign(&mut p, &pvc_by("Zona"), zona("Alta"));
+    assign(&mut p, &pvc_by("Tramo"), tramos(&["TB-03"]));
+    assert_eq!(catalogue_of(&p, "TB-03"), ("Tramo".into(), "tramo".into()));
+    assert_eq!(
+        catalogue_of(&p, "TB-01"),
+        ("Zona".into(), "zona «Alta»".into())
+    );
+    let u4 = p.node_by_code("U4").unwrap();
+    let fitting = catalogue_of_node(&p, u4).unwrap();
+    assert_eq!(
+        fitting.catalogo.manufacturer, "Zona",
+        "fittings follow the same order"
+    );
+    let u1 = p.node_by_code("U1").unwrap();
+    assert_eq!(
+        catalogue_of_node(&p, u1).unwrap().catalogo.manufacturer,
+        "Red"
+    );
+}
+
+#[test]
+fn a_link_in_two_zones_with_catalogues_is_not_settled_by_the_app() {
+    let mut p = row_of_links(json!([
+        { "nombre": "A", "codigos": ["TB-01"] },
+        { "nombre": "B", "codigos": ["TB-01"] },
+    ]));
+    assign(&mut p, &pvc_by("De A"), zona("A"));
+    assign(&mut p, &pvc_by("De B"), zona("B"));
+    let tb01 = p.link_by_code("TB-01").unwrap();
+    let why = catalogue_of_link(&p, tb01).unwrap_err();
+    assert!(why.contains("varias zonas"), "{why}");
+}
+
+#[test]
+fn an_assignment_that_does_not_fit_the_project_is_refused() {
+    let mut p = row_of_links(json!([{ "nombre": "Alta", "codigos": ["TB-03"] }]));
+    let refused = |p: &mut Project, file: &Path, a: Assignment| {
+        let before = p.revision;
+        let err = import_catalogue(p, file, Network::Agua, a).unwrap_err();
+        assert!(err.starts_with("E_CATALOGO_ASIGNACION:"), "{err}");
+        assert_eq!(p.revision, before, "nothing assigned");
+        err
+    };
+    assert!(refused(&mut p, &demo(PVC), zona("Baja")).contains("zonas: Alta"));
+    assert!(refused(&mut p, &demo(PVC), tramos(&["TB-02"])).contains("declara material «PEAD»"));
+    assert!(refused(&mut p, &demo(PVC), tramos(&["TB-99"])).contains("TB-99 no existe"));
+    let err =
+        import_catalogue(&mut p, &demo(PVC), Network::Saneamiento, tramos(&["TB-01"])).unwrap_err();
+    assert!(err.contains("no es de la red de saneamiento"), "{err}");
+    assert!(p.catalogos.is_empty());
+}
+
+#[test]
+fn the_plan_declares_zones_by_codes_or_polygon_and_never_both() {
+    let plan = |zones: Value| {
+        let v = json!({
+            "schema": "redes.plan/1",
+            "proyecto": { "nombre": "z", "crs": "EPSG:32717" },
+            "objetos": [],
+            "zonas": zones,
+        });
+        let mut p = Project::new("z", "EPSG:32717");
+        let path = tempfile(&format!("zonas-{}.json", unique()), &v);
+        redes_core::ingest::import_plan(&mut p, &path).map(|rep| (p, rep))
+    };
+    let both = plan(
+        json!([{ "nombre": "X", "codigos": ["A"], "poligono": [[E0, N0], [E0 + 1.0, N0], [E0, N0 + 1.0]] }]),
+    );
+    assert!(both.unwrap_err().starts_with("E_ZONA:"));
+    let twice =
+        plan(json!([{ "nombre": "X", "codigos": ["A"] }, { "nombre": "X", "codigos": ["B"] }]));
+    assert!(twice.unwrap_err().contains("dos veces"));
+    let foreign = plan(json!([{ "nombre": "X", "tramos": ["A"] }]));
+    assert!(foreign.unwrap_err().starts_with("E_FMT_CAMPO:"));
+    let degrees =
+        plan(json!([{ "nombre": "X", "poligono": [[-78.6, -1.9], [-78.5, -1.9], [-78.5, -1.8]] }]));
+    assert!(degrees.unwrap_err().starts_with("E_CRS:"));
+
+    let (p, rep) = plan(json!([{ "nombre": "X", "codigos": ["NADA"] }])).unwrap();
+    assert_eq!(p.zonas.len(), 1);
+    assert!(
+        rep.avisos.iter().any(|a| a.contains("NADA no existe")),
+        "{:?}",
+        rep.avisos
+    );
 }

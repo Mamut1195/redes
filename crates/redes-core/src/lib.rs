@@ -50,6 +50,7 @@ pub mod topology;
 pub mod undo;
 pub mod validar;
 pub mod view;
+pub mod zone;
 
 /// Versión del motor (la misma del crate).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

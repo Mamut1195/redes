@@ -209,6 +209,30 @@ publica la ficha: metros o `{"veces_de": 25}`. Ejemplos con valores publicados y
 `demo/catalogos/` (PVC Plastigama E/C, PEAD Pavco Wavin NTP ISO 4427-2). La ficha la traduce un agente con
 la skill `skills/redes-catalogo` (F20-00b).
 
+**Catálogo por zona y por tramo; campos obligatorios (F20-00e).** No todos los tramos de una red
+llevan el mismo material o fabricante, y la asignación la dice la entrega, nunca la app:
+
+```powershell
+redes -p x.redes importar catalogo --archivo pvc.catalogo.json  --red agua                      # red y material
+redes -p x.redes importar catalogo --archivo pvc2.catalogo.json --red agua --zona "Barrio Alto" # zona del plan
+redes -p x.redes importar catalogo --archivo pead.catalogo.json --red agua --tramos TB-07,AX-03 # tramos sueltos
+```
+
+La zona es un grupo con nombre que declara el plan en `zonas` (por `codigos` de tramos y
+accesorios o por un `poligono` en planta: entra lo que tiene todo su trazado dentro;
+`skills/redes-ingesta/references/plan.md` §2.5). Un tramo toma el catálogo **de su tramo**, si no
+**el de su zona** y si no **el de su red y material**; un accesorio, igual. `--zona` con una zona
+que el plan no declara, o `--tramos` con un código que no existe, es de otra red o declara otro
+material, es `E_CATALOGO_ASIGNACION` y no se asigna nada; un tramo con otro material que su
+catálogo de tramo, o en dos zonas con catálogo del mismo material, queda sin catálogo con el
+motivo (no se elige). El inspector (sección «Catálogo del fabricante») dice qué catálogo usa cada
+tramo y accesorio y por qué nivel (`tramo`, `zona «X»` o `red y material`); `proyecto info` lista
+la asignación de cada catálogo y las zonas. Cada fila de tubo publica al menos el **espesor o el
+diámetro interior**: los dos declarados `no_publicado` son `E_CATALOGO_FALTA`. Obligatorios con
+valor: DN, clase, diámetro exterior, juntas y espesor o DI; en un accesorio, tipo, ángulo si es
+codo, y DN y junta de cada boca. Admiten `no_publicado`/`no_aplica` (se ven `—`): longitud, SDR,
+serie S, PN, deflexión de junta, radio de curvatura e inserción.
+
 **Piezas con las medidas del catálogo (F20-00c, D22).** `biblioteca hornear` con las recetas de
 tubería, codo, tee y reducción toma cada medida de la fila del catálogo que le toca al objeto:
 

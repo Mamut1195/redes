@@ -632,11 +632,38 @@ $mutaciones = @(
     @{
         Nombre = "catalogo-sin-reemplazo"
         Archivo = "crates/redes-core/src/catalogue.rs"
-        Patron = '\.position\(\|c\| c\.red == network && c\.material\(\) == catalogue\.material\)'
-        Reemplazo = '.position(|_| false)'
+        Patron = 'c\.red == network && c\.material\(\) == catalogue\.material && c\.asignacion == assignment'
+        Reemplazo = 'false'
         Destino = "catalogo"
         Prueba = "the_project_keeps_one_catalogue_per_network_and_material_with_its_source"
         Que = "acumular dos catalogos para la misma red y material en vez de reemplazar (F20-00a)"
+    },
+    @{
+        Nombre = "catalogo-tramo-ignorado"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = 'in_network\(\)\.find\(\|c\| c\.asignacion\.names_code\(member\.code\)\)'
+        Reemplazo = 'in_network().find(|_| false)'
+        Destino = "catalogo"
+        Prueba = "a_link_assignment_beats_its_zone_and_the_zone_beats_the_network"
+        Que = "pasar por alto el catalogo asignado al tramo: manda la zona o la red (F20-00e)"
+    },
+    @{
+        Nombre = "catalogo-zona-ignorada"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = 'if zones\.contains\(&zona\.as_str\(\)\)'
+        Reemplazo = 'if false'
+        Destino = "catalogo"
+        Prueba = "a_link_assignment_beats_its_zone_and_the_zone_beats_the_network"
+        Que = "pasar por alto el catalogo de la zona: manda el de la red (F20-00e)"
+    },
+    @{
+        Nombre = "catalogo-sin-espesor-ni-di"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = 'if publishes_neither_wall_nor_bore\(pipe\) \{'
+        Reemplazo = 'if false {'
+        Destino = "catalogo"
+        Prueba = "a_catalogue_with_neither_wall_nor_bore_fails_saying_what_is_missing"
+        Que = "aceptar un tubo sin espesor ni diametro interior publicados (F20-00e)"
     },
     @{
         Nombre = "catalogo-sin-leer"

@@ -42,6 +42,15 @@ o `"no_aplica"` (no existe para ese tubo o junta).
 | `radio_curvatura_min` | medida o `{"veces_de": N}` | radio mínimo de curvatura del tubo: metros, o el múltiplo del DE tal como lo publica la ficha |
 | `referencia` | texto | tabla, página y columna de donde sale la fila; conversiones y lecturas hechas |
 
+**Espesor o diámetro interior** (F20-00e): cada fila publica al menos uno de los dos. Uno solo puede ser
+`no_publicado` (el PEAD suele dar DE y espesor, no DI); los dos declarados sin dato son
+`E_CATALOGO_FALTA` («tubos[4] (DN 110, …): `espesor_mm` y `diametro_interior_mm` declarados sin dato»).
+En resumen, son **obligatorios con valor**: `dn`, `clase`, `diametro_exterior_mm`, `juntas` y
+`espesor_mm` o `diametro_interior_mm`; en un accesorio, `tipo`, `angulo_grados` si es codo y `dn` y
+`junta` de cada boca. **Admiten un hueco declarado** (`no_publicado`/`no_aplica`, se muestra `—`):
+`longitud_m`, `sdr`, `serie_s`, `pn_bar`, `deflexion_junta_grados`, `radio_curvatura_min` e
+`insercion_mm`. El radio de curvatura se copia como lo publica la ficha: metros o `{"veces_de": N}`.
+
 Coherencia (si no, `E_CATALOGO_VALOR`): números finitos y positivos; DI < DE; 2·e < DE. Un valor
 fuera de las listas cerradas, o un texto donde va un número (`"aprox. 2"`), también es
 `E_CATALOGO_VALOR`. La CLI **no** comprueba DE − 2e = DI ni SDR = DE/e: las tolerancias son del
@@ -68,11 +77,23 @@ Una reducción lleva sus dos DN en sus bocas (la mayor primero, como la ficha: �
 | `E_CATALOGO_FALTA` | campos ausentes, `null` o vacíos: «tubos[9] (DN 110, S 16 (0,80 MPa)): falta `espesor_mm`» (lista hasta 8 y cuenta el resto) |
 | `E_CATALOGO_VALOR` | valor fuera de lista, texto donde va número, número no positivo, DI ≥ DE, bocas que no son las del tipo |
 | `E_CATALOGO_DUPLICADO` | dos filas de tubo con el mismo DN y clase |
+| `E_CATALOGO_ASIGNACION` | `--zona` que el plan no declara; `--tramos` con un código que no existe, de otra red o con otro material |
 | `E_ARG_INVALID` | `--red` que no es `agua` ni `saneamiento` |
 
 ## 5. Lo que hace la CLI con él
 
 `--dry-run` valida e informa sin escribir. Sin él, el proyecto guarda el catálogo entero en
-`catalogos` (por red y material: uno nuevo de la misma red y material reemplaza al anterior, con
-aviso) y una entrada en `fuentes` (`formato: "catalogo"`). El informe trae `sin_dato`: cuántas
+`catalogos` con su **asignación** (F20-00e), que la dice la entrega y nunca la app:
+
+| Opción | Nivel | Qué tramos lo usan |
+|---|---|---|
+| (ninguna) | `red` | los de la red (`--red`) con el material del catálogo |
+| `--zona "Sector PEAD"` | `zona` | los de esa zona del plan (`zonas` de `redes.plan/1`, por códigos o polígono) con ese material |
+| `--tramos TB-07,AX-03` | `tramos` | esos tramos y accesorios; cada uno debe existir, ser de la red y declarar el material del catálogo |
+
+Un tramo toma el de su tramo, si no el de su zona y si no el de su red y material. Uno nuevo con la
+misma red, material y asignación reemplaza al anterior, con aviso; un tramo nombrado otra vez en
+`--tramos` deja el catálogo que tenía. La asignación de un tramo con otro material, o de un tramo
+en dos zonas con catálogo del mismo material, no se resuelve: el tramo queda sin catálogo con el
+motivo y una entrada en `fuentes` (`formato: "catalogo"`). El informe trae `sin_dato`: cuántas
 filas declaran cada campo como no publicado o no aplicable; la app los muestra como `—`.
