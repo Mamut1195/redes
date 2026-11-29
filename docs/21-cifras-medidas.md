@@ -110,9 +110,8 @@ de 9 `build_opts`, vista encuadrada 900×600). Cada columna se midió al integra
 Repetido al cerrar F17-08 (28/11/2026, mismo comando): ingesta 178 ms, escena 6,2 ms, abrir
 102 ms, reimportar 312 ms, búsquedas 7,5 ms, escena 50k 11,9 ms: sin regresión. La fase «malla
 3D» sí creció frente a §4.4: 20k en 108,5 ms (antes ~85) y **34,3 MB, 1 779 bytes por objeto**
-(antes 22,9 MB y 1 188), dentro de los umbrales (1 000 ms, 4 000 bytes). F17-08 no toca la
-escena 3D (la red del banco no tiene biblioteca): el aumento llegó con algún cambio entre F14-05
-y hoy, sin localizar.
+(antes 22,9 MB y 1 188), dentro de los umbrales (1 000 ms, 4 000 bytes). Localizado y en parte
+corregido en F17-14: §4.4, «Malla 3D del banco tras F17».
 
 F14-04 pedía la escena ≥ 3× más rápida: con el mismo perfil, ×2,7 a 20k y ×3,7 a 50k (×4,3 a 20k
 frente a antes de F14-09). Depuración con dependencias en `opt-level 2`: escena 20k 93 ms.
@@ -162,6 +161,36 @@ El `.glb` de 20k tiene 20 201 nodos y 2 mallas (241 710 triángulos guardados, 1
 
 Banco (`tests/banco.rs`, release, fase «malla 3D»): la escena de 20k tramos se arma en ~85 ms
 (umbral CI 1 000 ms) y pide 22,9 MB, 1 188 bytes por objeto (tope 4 000; antes ~55 kB por pozo).
+#### Malla 3D del banco tras F17 (F17-14)
+
+Misma fase del banco (`cargo test --release -p redes-core --test banco -- --nocapture`), medida en
+cada commit que tocó `redes-core` desde F14-05, con un volcado de la escena (vértices e índices de
+prototipos y lotes, instancias), 28/11/2026:
+
+| Commit | Malla 3D 20k | MB | B/objeto | Vértices de los lotes | Búfer de instancias |
+|---|---:|---:|---:|---:|---:|
+| `80fe8ac` F14-05 | 83,7 ms | 22,9 | 1 188 | — | — |
+| `17fc39f` F17-07 | 84,7 ms | 22,9 | 1 188 | 279 366 | 10,99 MB |
+| `5cfd0fb` F17-04 | 99,7 ms | 32,5 | 1 688 | 483 588 | 13,74 MB |
+| `8a697ef` F17-09 | 103,8 ms | 34,3 | 1 779 | 534 312 | 13,74 MB |
+| F17-14 | 105,6–109,0 ms | **32,7** | **1 700** | ~490 000 (del total) | 13,74 MB |
+
+Índices iguales en todos (723 564: los mismos 241 188 triángulos). Dos causas:
+
+- **F17-04 (justificado).** Los tubos se cortan en la pared del pozo en vez de cruzarlo. Antes los
+  tramos colineales del peine se tocaban en el centro del pozo y compartían el anillo del extremo
+  (mismo punto, misma normal): 1,16 vértices por triángulo. Cortados, no se tocan: 2,0. Son
+  +7,3 MB de vértices. Además la instancia pasó de 32 a 40 bytes para llevar la inclinación del
+  tubo horneado en pendiente (+2,7 MB). El tiempo sube por esos vértices y por buscar el ancla
+  de cada extremo (`drawn_axis`). Es el precio de dibujar bien el tubo; se queda.
+- **F17-09 (corregido).** Con el origen centrado al importar cambiaron los últimos bits de las
+  coordenadas locales, y las dos mitades de cada cara plana del tubo, con la normal calculada por
+  separado, dejaron de coincidir bit a bit: 2,2 vértices por triángulo. `add_indexed` compara ahora
+  las normales a 1/65 536 (prueba `the_halves_of_a_flat_quad_share_vertices`, mutación
+  `normales-bit-a-bit`): 34,3 → 32,7 MB.
+
+Queda un ~43 % sobre §4.4 en memoria y ~25 % en tiempo, lejos de los umbrales del CI (4 000 B por
+objeto, 1 000 ms).
 
 ### 4.5 Deshacer por diferencias (F14-08)
 

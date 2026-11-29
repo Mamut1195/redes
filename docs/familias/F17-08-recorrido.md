@@ -160,3 +160,42 @@ pintor y 40–78 ms con `--gpu3d` (GPU integrada AMD, DX12).
 3. ¿Una escena para la red enterrada vista de cerca (p. ej. `detalle` a menos distancia) o basta
    `--sin-terreno` con las escenas que hay?
 4. ¿Ampliar el encuadre de `captacion` (punto 5 de §4)?
+
+## 7. Ajustes de F17-14 (MAM-1181)
+
+Estado: **hecho, pendiente de que el usuario apruebe las capturas** de `out/f17-14/` (las genera
+`out/f17-14/recorrido.ps1`: los pasos de §3 más `pueblo` y el foco de las piezas de respaldo en los
+dos modos; `-SinHornear` reutiliza la caché).
+
+- **Encuadre con la huella** (`captacion`, `ptap`, `ptar`, `detalle`, `pueblo`): el recuadro
+  suma a cada objeto su radio en planta (el de su modelo horneado o, sin él, el de su pieza) y la
+  distancia es 1,5 × la diagonal (antes 1,3 × la de los centros). La captación ya no corta las obras
+  del borde (punto 5 de §4).
+- **`detalle`** encuadra las manzanas a 130 m del pozo de muestra: la cámara queda a 356 m (antes
+  691 m). **Escena nueva `pueblo`**: el pozo de muestra (PZ-302) de cerca, a 20 m, con sus tubos,
+  campanas y cono (punto 4 de §4 y pregunta 3 de §6).
+- **Iso** (punto 1 de §4): encuadra la red y no el recorte de terreno, pero la cadena mide ~2,4 km
+  y la cámara sigue a 3 km, así que no basta. Con `--gpu3d`, los tubos que en pantalla serían más
+  finos que 2,2 puntos se dibujan como **líneas** encima de la imagen 3D, con el color y el ancho del
+  pintor (`view::distant_link_lines`). Es lo menos invasivo: no toca el shader ni la malla, solo
+  añade a la capa 2D que ya lleva las etiquetas. Contra: esas líneas no las tapa el terreno (se
+  ven como en rayos X). De cerca el tubo vuelve a ser malla y la línea desaparece.
+- **Piezas de respaldo iguales** (punto 3 de §4): el pase 3D y los exportadores tomaban la pieza
+  de `pieza_local`, que no conocía las familias de la cadena (`parts_cadena`) y caía en el cilindro
+  de hierro del final; el pintor usaba `pieza_partes`. Ahora la malla es siempre la unión de las
+  partes de `pieza_partes`: CS-001/002 y RJ-001 se ven como caseta y reja en los dos modos (también
+  en el glTF). VL-002 ya era la misma válvula de purga en los dos; queda a 1,8 m bajo la tapa y
+  junto a la conducción, como la sitúa el demo (no se corrige).
+- **Inspector** (punto 8 de §4): «puntos de terreno 8400» y «de ellos, nodos de malla 8400».
+- **Banco**: causa y cifras en docs/21 §4.4 («Malla 3D del banco tras F17»): 34,3 → 32,7 MB; el
+  resto del aumento sobre F14-05 es el corte de los tubos en la pared del pozo y la instancia con
+  inclinación (F17-04), justificado.
+
+Pruebas: `the_3d_pass_draws_the_same_fallback_pieces_as_the_painter`,
+`distant_pipes_are_lines_and_near_ones_are_not`, `the_halves_of_a_flat_quad_share_vertices` (core) y
+`the_inspector_counts_the_grid_nodes_of_the_terrain` (app); mutaciones `normales-bit-a-bit`,
+`respaldo-distinto`, `lineas-lejanas` y `terreno-sin-malla`.
+
+Lo que sigue viéndose mal: con terreno, en `--gpu3d`, la red enterrada solo se ve por las líneas
+lejanas y de cerca no se ve (F21-09); `detalle` con `--gpu3d` y terreno muestra líneas, no pozos
+(enterrados); el corte sigue sin existir en `--gpu3d`.

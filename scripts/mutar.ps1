@@ -18,6 +18,39 @@ Set-Location $raiz
 
 $mutaciones = @(
     @{
+        Nombre = "normales-bit-a-bit"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = '\(v \* NORMAL_QUANTUM\)\.round\(\) as i32 as u32'
+        Reemplazo = 'v.to_bits()'
+        Prueba = "the_halves_of_a_flat_quad_share_vertices"
+        Que = "comparar las normales bit a bit y no compartir los vertices de un quad plano (F17-14)"
+    },
+    @{
+        Nombre = "respaldo-distinto"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'merge_parts\(pieza_partes\(n, lod\)\)'
+        Reemplazo = 'single_piece(n, lod)'
+        Prueba = "the_3d_pass_draws_the_same_fallback_pieces_as_the_painter"
+        Que = "dar al pase 3D otra pieza de respaldo que al pintor (F17-14)"
+    },
+    @{
+        Nombre = "lineas-lejanas"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'if r_px >= PIPE_LINE_PX && !without_data \{'
+        Reemplazo = 'if true {'
+        Prueba = "distant_pipes_are_lines_and_near_ones_are_not"
+        Que = "no dibujar como linea los tubos lejanos en --gpu3d (F17-14)"
+    },
+    @{
+        Nombre = "terreno-sin-malla"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'survey\.points\.len\(\) \+ grid\.nodes_used'
+        Reemplazo = 'survey.points.len()'
+        Prueba = "the_inspector_counts_the_grid_nodes_of_the_terrain"
+        Paquete = "redes-app"
+        Que = "contar solo los puntos levantados y no los nodos de la malla (F17-14)"
+    },
+    @{
         Nombre = "etiquetas"
         Archivo = "crates/redes-core/src/view.rs"
         Patron = 'if \(r_px > 9\.0 \|\| sel\)'

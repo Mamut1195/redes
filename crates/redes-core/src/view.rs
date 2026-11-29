@@ -1517,6 +1517,67 @@ pub fn etiquetas(
     ordenar_etiquetas(etiquetas, &mut Vec::new())
 }
 
+/// The links the 3D pass would draw thinner than [`PIPE_LINE_PX`], as the painter draws them
+/// from afar: one line per run, in the network colour (grey without data). The 3D pass draws
+/// them over its image: a buried or sub-pixel pipe was invisible in the whole-chain view
+/// (F17-14). They are not hidden by the ground; up close the tube takes over.
+pub fn distant_link_lines(
+    p: &Project,
+    cam: &Camera,
+    layers: Layers,
+    selected: Option<&str>,
+) -> Vec<Prim> {
+    let o = p.origin;
+    let zr = cam.target[2];
+    let k = cam.z_scale;
+    let to_local = |q: &P3| [q.x - o.x, q.y - o.y, (q.z - zr) * k + zr];
+    let pr = cam.proyector();
+    let mut lines = Vec::new();
+    for l in p.links.iter().filter(|l| !l.deleted && l.path.len() >= 2) {
+        let water = l.family.starts_with("agua");
+        if (water && !layers.agua) || (!water && !layers.alcantarillado) {
+            continue;
+        }
+        let sel = selected == Some(l.code.as_str());
+        let without_data = l.dibujo_sin_dato();
+        let colour = if without_data {
+            COLOR_SIN_DATO
+        } else if water {
+            [0.33, 0.63, 0.96]
+        } else {
+            [0.87, 0.60, 0.31]
+        };
+        let d_ext = l.diametro_exterior_m();
+        for w in l.path.windows(2) {
+            let (a, b) = (to_local(&w[0]), to_local(&w[1]));
+            let (da, db) = (pr.depth(a), pr.depth(b));
+            let Some((sa, sb)) = pr.segmento(a, b, da, db) else {
+                continue;
+            };
+            let depth = ((da + db) * 0.5) as f32;
+            let r_px = (d_ext * 0.5 * pr.focal() / depth.max(1.0) as f64) as f32;
+            if r_px >= PIPE_LINE_PX && !without_data {
+                continue;
+            }
+            let width = if sel {
+                4.5
+            } else if without_data {
+                1.4
+            } else {
+                (r_px * 2.0).clamp(1.2, 6.0)
+            };
+            lines.push(Prim::Line {
+                a: sa,
+                b: sb,
+                w: width,
+                color: [colour[0], colour[1], colour[2], 1.0],
+                depth,
+            });
+        }
+    }
+    lines
+}
+
 /// ¿El nodo tiene forma que dibujar con estas capas?
 fn nodo_dibujable(n: &crate::model::Node, layers: Layers) -> bool {
     let Some(def) = family(&n.family) else {
@@ -2059,14 +2120,14 @@ fn pieza_partes(n: &crate::model::Node, lod: u8) -> Vec<crate::parts::Parte> {
     let dn = n.num("diametro_nominal").unwrap_or(200.0) as u32;
     match n.family.as_str() {
         "saneamiento.pozo" | "saneamiento.bombeo" => {
-            let tipo = if n.ty.starts_with("caida") {
+            let tipo = if n.family == "saneamiento.bombeo" || n.ty == "bombeo" {
+                4
+            } else if n.ty.starts_with("caida") {
                 1
             } else if n.ty == "resalto" {
                 2
             } else if n.ty == "ciego" {
                 3
-            } else if n.ty == "bombeo" {
-                4
             } else if n.ty.starts_with("caja") || n.ty == "limpieza" {
                 5
             } else if n.ty == "con_arenero" {
@@ -2100,7 +2161,7 @@ fn pieza_partes(n: &crate::model::Node, lod: u8) -> Vec<crate::parts::Parte> {
             }
         }
         otra => {
-            let malla = pieza_local(n, lod);
+            let malla = single_piece(n, lod);
             if malla.is_empty() {
                 Vec::new()
             } else {
@@ -2122,50 +2183,27 @@ fn pieza_partes(n: &crate::model::Node, lod: u8) -> Vec<crate::parts::Parte> {
     }
 }
 
-/// Construye la malla local de una pieza según su familia y subtipo.
+fn merge_parts(parts: Vec<crate::parts::Parte>) -> crate::parts::Mesh {
+    let mut mesh = crate::parts::Mesh::default();
+    for part in parts {
+        mesh.extend(part.mesh);
+    }
+    mesh
+}
+
+/// Construye la malla local de una pieza según su familia y subtipo: las partes de
+/// [`pieza_partes`] juntas, así el pintor, el pase 3D y los exportadores dibujan la misma pieza.
 ///
 /// El origen local es el centro de la base (x=0, y=0, z=0 en la clave del objeto).
 fn pieza_local(n: &crate::model::Node, lod: u8) -> crate::parts::Mesh {
+    merge_parts(pieza_partes(n, lod))
+}
+
+/// The piece of a family that [`pieza_partes`] does not split into parts.
+fn single_piece(n: &crate::model::Node, lod: u8) -> crate::parts::Mesh {
     use crate::parts as pt;
-    if n.sin_altura() {
-        return simbolo_sin_dato(n);
-    }
     let dn = n.num("diametro_nominal").unwrap_or(200.0) as u32;
     match n.family.as_str() {
-        "saneamiento.pozo" => {
-            let tipo = if n.ty.starts_with("caida") {
-                1
-            } else if n.ty == "resalto" {
-                2
-            } else if n.ty == "ciego" {
-                3
-            } else if n.ty == "bombeo" {
-                4
-            } else if n.ty.starts_with("caja") || n.ty == "limpieza" {
-                5
-            } else if n.ty == "con_arenero" {
-                6
-            } else if n.ty == "disipador" {
-                7
-            } else {
-                0
-            };
-            pt::pozo(pt::PozoParams {
-                diametro: n.drawing_diameter_m() as f32,
-                rim: (n.z_rim - n.z_invert) as f32,
-                invert: 0.0,
-                tipo,
-                lod,
-            })
-        }
-        "agua.valvula" => pt::valvula(dn, &n.ty, lod),
-        "agua.llave" => {
-            if n.ty == "hidrante" {
-                pt::hidrante(dn)
-            } else {
-                pt::valvula(dn, "compuerta", lod)
-            }
-        }
         "comun.accesorio" => {
             let ang = n.num("angulo").unwrap_or(90.0) as f32;
             pt::accesorio(&n.ty, dn, ang, lod)
@@ -2243,13 +2281,7 @@ fn pieza_local(n: &crate::model::Node, lod: u8) -> crate::parts::Mesh {
             ((n.z_rim - n.z_invert) as f32).clamp(0.8, 4.0),
         ),
         "saneamiento.sumidero" => pt::sumidero(),
-        "saneamiento.bombeo" => pt::pozo(pt::PozoParams {
-            diametro: n.drawing_diameter_m().max(1.8) as f32,
-            rim: (n.z_rim - n.z_invert) as f32,
-            invert: 0.0,
-            tipo: 4,
-            lod,
-        }),
+
         _ => pt::cilindro(
             n.drawing_diameter_m() as f32 * 0.5,
             ((n.z_rim - n.z_invert) as f32).max(0.5),
@@ -2268,6 +2300,72 @@ mod tests {
         let mut c = Camera::default();
         c.fit(&p);
         c
+    }
+
+    /// From afar every pipe of the chain is a line over the 3D pass; up close to one pipe, that
+    /// pipe is a tube again and has no line.
+    #[test]
+    fn distant_pipes_are_lines_and_near_ones_are_not() {
+        let p = crate::demo_cadena::cadena();
+        let mut cam = Camera {
+            viewport: [742.0, 714.0],
+            ..Camera::default()
+        };
+        cam.fit(&p);
+        let far = distant_link_lines(&p, &cam, Layers::default(), None);
+        let runs: usize = p
+            .links
+            .iter()
+            .filter(|l| !l.deleted)
+            .map(|l| l.path.len().saturating_sub(1))
+            .sum();
+        assert!(
+            far.len() * 10 >= runs * 9,
+            "{} lines of {runs} runs",
+            far.len()
+        );
+
+        let l = p
+            .links
+            .iter()
+            .find(|l| !l.deleted && !l.dibujo_sin_dato())
+            .unwrap();
+        let mid = l.path[0];
+        cam.target = [mid.x - p.origin.x, mid.y - p.origin.y, mid.z];
+        cam.distance = 3.0;
+        cam.z_scale = 1.0;
+        let near = distant_link_lines(&p, &cam, Layers::default(), None);
+        assert!(near.len() < far.len());
+        assert!(
+            near.iter().all(|prim| match prim {
+                Prim::Line { w, .. } => *w <= 6.0,
+                _ => false,
+            }),
+            "only lines"
+        );
+    }
+
+    /// The 3D pass and the exports take the piece from [`pieza_con_detalle`]; the painter, from
+    /// [`pieza_partes`]. The sheds, screen and other chain units without a recipe were boxes in
+    /// one and iron cylinders in the other (F17-14).
+    #[test]
+    fn the_3d_pass_draws_the_same_fallback_pieces_as_the_painter() {
+        let p = crate::demo_cadena::cadena();
+        for n in p.nodes.iter().filter(|n| !n.deleted) {
+            for lod in [1, 2] {
+                let painter: Vec<_> = pieza_partes(n, lod)
+                    .into_iter()
+                    .flat_map(|part| part.mesh.tris)
+                    .map(|t| t.p)
+                    .collect();
+                let gpu: Vec<_> = pieza_con_detalle(n, lod)
+                    .tris
+                    .into_iter()
+                    .map(|t| t.p)
+                    .collect();
+                assert_eq!(painter, gpu, "{} ({}) at LOD {lod}", n.code, n.family);
+            }
+        }
     }
 
     #[test]

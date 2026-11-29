@@ -275,6 +275,12 @@ impl State {
         // La selección se proyecta con esta cámara y este proyecto: se rehace al primer clic.
         self.rejilla = None;
         if self.gpu3d {
+            let prims = view::distant_link_lines(
+                &self.project,
+                &self.cam,
+                self.layers,
+                self.sel.as_deref(),
+            );
             self.scene = Scene {
                 etiquetas: view::etiquetas(
                     &self.project,
@@ -282,6 +288,8 @@ impl State {
                     self.layers,
                     self.sel.as_deref(),
                 ),
+                line_count: prims.len(),
+                prims,
                 ..Scene::default()
             };
         }
@@ -420,6 +428,39 @@ impl State {
         self.fitted = true;
         self.aviso = Some("Foco: rueda para acercar, Flechas para girar".into());
         self.rebuild();
+    }
+
+    /// Half the plan diagonal of what is drawn for the object: its baked model, else its piece.
+    fn plan_radius(&mut self, code: &str) -> f64 {
+        let Some(n) = self.project.node_by_code(code).cloned() else {
+            return 0.0;
+        };
+        let (lo, hi) = match (&n.modelo, self.bib.clone()) {
+            (Some(id), Some((folder, bib))) => bib
+                .piezas
+                .iter()
+                .find(|x| &x.id == id)
+                .and_then(|piece| self.modelos.malla(&folder, piece))
+                .map(|mesh| {
+                    let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
+                    for v in mesh.iter() {
+                        for k in 0..3 {
+                            lo[k] = lo[k].min(v.pos[k]);
+                            hi[k] = hi[k].max(v.pos[k]);
+                        }
+                    }
+                    (lo, hi)
+                })
+                .unwrap_or_else(|| redes_core::view::pieza_con_detalle(&n, 1).bbox()),
+            _ => redes_core::view::pieza_con_detalle(&n, 1).bbox(),
+        };
+        if lo[0] > hi[0] {
+            return 0.0;
+        }
+        // The farthest corner from the node: a baked model is not centred on it.
+        let far_x = lo[0].abs().max(hi[0].abs());
+        let far_y = lo[1].abs().max(hi[1].abs());
+        far_x.hypot(far_y) as f64
     }
 
     /// Sale de foco/corte/explosión.
@@ -681,6 +722,22 @@ fn inner_diameter_text(n: &redes_core::model::Node) -> String {
     metros(n.inner_diameter_m(), 2)
 }
 
+/// What the project inspector counts of the terrain: every point that entered the TIN, surveyed
+/// or taken from an elevation grid, and how many of them came from the grid. Counting only the
+/// surveyed points said «0» for a TIN built from a grid alone (F17-14).
+fn terrain_counts(t: &redes_core::terrain::Terrain) -> Vec<(&'static str, usize)> {
+    let Some(survey) = &t.survey else {
+        return vec![("puntos de terreno", t.points.len())];
+    };
+    match &survey.grid {
+        Some(grid) => vec![
+            ("puntos de terreno", survey.points.len() + grid.nodes_used),
+            ("de ellos, nodos de malla", grid.nodes_used),
+        ],
+        None => vec![("puntos de terreno", survey.points.len())],
+    }
+}
+
 fn kv(k: &str, v: String) -> El {
     row()
         .w_full()
@@ -695,7 +752,7 @@ fn section(t: &str) -> El {
 }
 
 fn view(s: &State, _cx: &mut Cx<State>) -> El {
-    // --- escena a un solo Shape (con `--gpu3d` la escena no trae primitivas: queda vacío) ---
+    // --- escena a un solo Shape (con `--gpu3d`, solo las líneas de los tubos lejanos) ---
     let mut shape = Shape::new();
     for p in &s.scene.prims {
         match p {
@@ -1116,11 +1173,9 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
                     "datum del terreno",
                     t.vertical_datum.label().to_string(),
                 ));
-                let points = t
-                    .survey
-                    .as_ref()
-                    .map_or(t.points.len(), |sv| sv.points.len());
-                right = right.child(kv("puntos de terreno", points.to_string()));
+                for (label, count) in terrain_counts(t) {
+                    right = right.child(kv(label, count.to_string()));
+                }
             }
             right = right.child(kv("estado", s.project.estado.key().to_string()));
             right = right.child(kv("objetos", s.project.count().to_string()));
@@ -1363,21 +1418,7 @@ fn family_label(key: &str) -> &'static str {
 fn main() {
     let spec = AppSpec {
         scenes: &[
-            (
-                "iso",
-                (|s: &mut State| {
-                    s.cam.azimuth = -55.0;
-                    s.cam.elevation = 32.0;
-                    s.fitted = true;
-                    s.sel = s
-                        .project
-                        .nodes
-                        .iter()
-                        .find(|n| !n.deleted)
-                        .map(|n| n.code.clone());
-                    s.rebuild();
-                }) as fn(&mut State),
-            ),
+            ("iso", camara_iso as fn(&mut State)),
             ("ptap", camara_ptap as fn(&mut State)),
             ("ptar", camara_ptar as fn(&mut State)),
             (
@@ -1392,6 +1433,7 @@ fn main() {
                 }) as fn(&mut State),
             ),
             ("detalle", camara_detalle as fn(&mut State)),
+            ("pueblo", camara_pueblo as fn(&mut State)),
             (
                 "ciudad",
                 (|s: &mut State| {
@@ -1593,48 +1635,130 @@ fn camara_ptar(s: &mut State) {
     frame_works_around(s, "saneamiento.reactor", 90.0);
 }
 
-/// Scene `detalle`: the town's distribution blocks and trunk sewer around its first manhole.
+/// Scene `detalle`: the town blocks next to the sample manhole, close enough that the manholes
+/// and valves read as pieces (at 400 m of reach the camera stood 691 m away, F17-14).
 fn camara_detalle(s: &mut State) {
     s.sel = sample_manhole(&s.project);
-    frame_works_around(s, "saneamiento.pozo", 400.0);
+    frame_around_selection(s, TOWN_DETAIL_REACH_M);
+}
+
+/// Scene `pueblo`: the town network up close, the sample manhole and the pipes that meet there,
+/// as tubes with their bells and not lines.
+fn camara_pueblo(s: &mut State) {
+    s.sel = sample_manhole(&s.project);
+    frame_around_selection(s, TOWN_STREET_REACH_M);
+}
+
+/// Reach of `detalle`: the sample manhole's block and the streets around it (blocks are 120 m).
+const TOWN_DETAIL_REACH_M: f64 = 130.0;
+/// Reach of `pueblo`: the sample manhole alone, so the camera stands at its 20 m minimum.
+const TOWN_STREET_REACH_M: f64 = 12.0;
+
+fn frame_around_selection(s: &mut State, reach_m: f64) {
+    let centre = s
+        .sel
+        .as_deref()
+        .and_then(|code| s.project.node_by_code(code))
+        .map(|n| n.pos);
+    frame_around(s, centre, reach_m);
 }
 
 /// Frames the objects within `reach_m` of the first object of `family`, seen from above. The
 /// target comes from the objects, so the scene follows the demo wherever its terrain puts it.
 fn frame_works_around(s: &mut State, family: &str, reach_m: f64) {
-    let origin = s.project.origin;
     let centre = s
         .project
         .nodes
         .iter()
         .find(|n| !n.deleted && n.family == family)
         .map(|n| n.pos);
+    frame_around(s, centre, reach_m);
+}
+
+/// Some room around the framed objects: the camera looks at them obliquely and the canvas is
+/// wider than tall, so their footprint alone left the corner works cut at the edge.
+const FRAME_MARGIN: f64 = 1.5;
+
+fn frame_around(s: &mut State, centre: Option<redes_core::geom::P2>, reach_m: f64) {
     if let Some(centre) = centre {
         let near: Vec<_> = s
             .project
             .nodes
             .iter()
             .filter(|n| !n.deleted && n.pos.dist(centre) <= reach_m)
-            .map(|n| (n.pos, n.z_rim))
+            .map(|n| (n.code.clone(), n.pos, n.z_rim))
             .collect();
+        let origin = s.project.origin;
         let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
-        for (pos, z) in &near {
-            for (k, v) in [pos.x - origin.x, pos.y - origin.y, *z]
+        for (code, pos, z) in &near {
+            let r = s.plan_radius(code);
+            let (x, y) = (pos.x - origin.x, pos.y - origin.y);
+            for (k, (a, b)) in [(x - r, x + r), (y - r, y + r), (*z, *z)]
                 .into_iter()
                 .enumerate()
             {
-                lo[k] = lo[k].min(v);
-                hi[k] = hi[k].max(v);
+                lo[k] = lo[k].min(a);
+                hi[k] = hi[k].max(b);
             }
         }
         s.cam.target = [0, 1, 2].map(|k| (lo[k] + hi[k]) * 0.5);
-        s.cam.distance = ((hi[0] - lo[0]).hypot(hi[1] - lo[1]) * 1.3).max(20.0);
+        s.cam.distance = ((hi[0] - lo[0]).hypot(hi[1] - lo[1]) * FRAME_MARGIN).max(20.0);
         s.cam.azimuth = -62.0;
         s.cam.elevation = 30.0;
         s.cam.z_scale = 1.0;
     }
     s.fitted = true;
     s.rebuild();
+}
+
+/// Scene `iso`: the whole network from the south-east. It frames the network, not the terrain
+/// crop around it: the crop of the chain is wider than the chain, and the network was a few
+/// pixels across (F17-14).
+fn camara_iso(s: &mut State) {
+    if let Some((target, diagonal)) = network_extent(&s.project) {
+        s.cam.target = target;
+        s.cam.distance = (diagonal * 1.25).max(120.0);
+    }
+    s.cam.azimuth = -55.0;
+    s.cam.elevation = 32.0;
+    s.fitted = true;
+    s.sel = s
+        .project
+        .nodes
+        .iter()
+        .find(|n| !n.deleted)
+        .map(|n| n.code.clone());
+    s.rebuild();
+}
+
+/// Centre (local) and plan diagonal of the nodes and link paths, without terrain or context.
+fn network_extent(p: &Project) -> Option<([f64; 3], f64)> {
+    let nodes = p
+        .nodes
+        .iter()
+        .filter(|n| !n.deleted)
+        .map(|n| [n.pos.x, n.pos.y, n.z_rim]);
+    let paths = p
+        .links
+        .iter()
+        .filter(|l| !l.deleted)
+        .flat_map(|l| l.path.iter().map(|q| [q.x, q.y, q.z]));
+    let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+    for q in nodes.chain(paths) {
+        for k in 0..3 {
+            lo[k] = lo[k].min(q[k]);
+            hi[k] = hi[k].max(q[k]);
+        }
+    }
+    if lo[0] > hi[0] {
+        return None;
+    }
+    let centre = [
+        (lo[0] + hi[0]) * 0.5 - p.origin.x,
+        (lo[1] + hi[1]) * 0.5 - p.origin.y,
+        (lo[2] + hi[2]) * 0.5,
+    ];
+    Some((centre, (hi[0] - lo[0]).hypot(hi[1] - lo[1]).max(60.0)))
 }
 
 /// Manhole the focus, cut and explosion scenes show: the first one drawn with a library model
@@ -1830,6 +1954,22 @@ mod tests {
     }
 
     #[test]
+    fn the_inspector_counts_the_grid_nodes_of_the_terrain() {
+        let p = redes_core::demo_cadena::cadena();
+        let terrain = p.terrain.as_ref().expect("the chain lies on its crop");
+        let grid = terrain.survey.as_ref().and_then(|s| s.grid.as_ref());
+        let nodes = grid.expect("the crop is a grid").nodes_used;
+        assert!(nodes > 0);
+        let counts = super::terrain_counts(terrain);
+        assert_eq!(counts[0].0, "puntos de terreno");
+        assert!(
+            counts[0].1 >= nodes,
+            "{counts:?} with {nodes} grid nodes in the TIN"
+        );
+        assert!(counts.contains(&("de ellos, nodos de malla", nodes)));
+    }
+
+    #[test]
     fn the_scenes_show_the_object_named_on_the_command_line() {
         let p = redes_core::demo_cadena::cadena();
         let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
@@ -1984,8 +2124,12 @@ mod tests {
         assert!(g0 > 0, "la malla inicial se generó");
         assert!(!rt.state.geom.lock().unwrap().scene.is_empty());
         assert!(
-            rt.state.scene.prims.is_empty(),
-            "en 3D no se arma la escena del pintor"
+            rt.state
+                .scene
+                .prims
+                .iter()
+                .all(|p| matches!(p, Prim::Line { .. })),
+            "in 3D the painter scene is not built: only the lines of distant pipes"
         );
         let (az0, vp0) = (rt.state.cam.azimuth, vp(&rt));
 

@@ -51,6 +51,8 @@ const GRID_SIDE: usize = 16;
 const QUANTUM_XY: f32 = 1e4;
 const QUANTUM_Z: f32 = 1e4;
 const QUANTUM_COLOUR: f32 = 4096.0;
+/// Normals closer than 1/65 536 per component are one: far below what the lighting shows.
+const NORMAL_QUANTUM: f32 = 65_536.0;
 
 /// A library model already placed in the project.
 pub struct PlacedModel {
@@ -593,6 +595,11 @@ impl Builder {
     }
 
     /// Appends flat-shaded triangles (position, normal, colour), sharing equal vertices.
+    ///
+    /// Normals match to [`NORMAL_QUANTUM`]: the two halves of a flat quad get their normals
+    /// computed apart and, far from the origin, they differ in the last bits. Compared bit by bit
+    /// they shared nothing, and the pipes of the 20k bench went from 2.0 to 2.2 vertices per
+    /// triangle when the import centred the origin (F17-14, docs/21 §4.4).
     fn add_indexed(
         &mut self,
         tris: impl Iterator<Item = ([[f32; 3]; 3], [f32; 3], [f32; 3])>,
@@ -601,11 +608,13 @@ impl Builder {
         let base = self.vertex_count;
         let mut seen: HashMap<[u32; 9], u32> = HashMap::new();
         for (pos, normal, colour) in tris {
+            let normal_key = normal.map(|v| (v * NORMAL_QUANTUM).round() as i32 as u32);
             for p in pos {
                 let mut key = [0u32; 9];
-                for (k, v) in p.iter().chain(&normal).chain(&colour).enumerate() {
+                for (k, v) in p.iter().chain(&colour).enumerate() {
                     key[k] = v.to_bits();
                 }
+                key[6..].copy_from_slice(&normal_key);
                 let next = self.vertex_count - base;
                 let index = *seen.entry(key).or_insert(next);
                 if index == next {
@@ -1271,6 +1280,25 @@ mod tests {
             max: [-1e6 + 1.0, -1e6 + 1.0, -1e6 + 1.0],
         };
         assert!(outside_frustum(&cam.matriz(1.5, 1.0), &behind));
+    }
+
+    /// The halves of a flat quad whose normals differ in the last bit share the diagonal.
+    #[test]
+    fn the_halves_of_a_flat_quad_share_vertices() {
+        let up = [0.0, 0.0, 1.0];
+        let almost_up = [0.0, f32::from_bits(1), 1.0];
+        let colour = [0.5; 3];
+        let (a, b, c, d) = (
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+        );
+        let mut builder = Builder::default();
+        let quad = builder
+            .add_indexed([([a, b, c], up, colour), ([a, c, d], almost_up, colour)].into_iter());
+        assert_eq!(quad.vertex_count, 4);
+        assert_eq!(quad.index_count, 6);
     }
 
     #[test]

@@ -415,9 +415,14 @@ cargo run -p redes-app --release -- --scene detalle `
 - `--objeto <código>` elige el objeto de las escenas `foco`, `corte`, `explosion` y `pozo-modelo`
   (sin él, el pozo de muestra); así se revisa de cerca cualquier pieza horneada, p. ej.
   `--snap out\dz.png --scene corte --objeto DZ-001`. La escena `captacion` encuadra las obras
-  alrededor de la primera bocatoma; `ptap`, `ptar` y `detalle`, igual, las de la primera unidad de
-  floculación, del primer reactor y de los pozos del pueblo (salen de los objetos, no de una cámara
-  fija: siguen al demo sobre el terreno real de F17-09).
+  alrededor de la primera bocatoma; `ptap` y `ptar`, igual, las de la primera unidad de
+  floculación y del primer reactor, con la huella de cada obra dentro del lienzo; `detalle`, las
+  manzanas a 130 m del pozo de muestra, y `pueblo`, ese pozo de cerca con sus tubos (salen de los
+  objetos, no de una cámara fija: siguen al demo sobre el terreno real de F17-09). `iso` encuadra
+  la red, no el recorte de terreno que la rodea (F17-14).
+- Con `--gpu3d`, un tubo que en pantalla sería más fino que ~2 puntos se dibuja como línea encima
+  de la imagen 3D, como en el pintor: la red se lee de lejos aunque esté enterrada (F17-14). De
+  cerca vuelve a ser tubo.
 - `--scene unidad` encuadra de cerca una unidad con modelo (sin terreno) y `--scene unidad-corte`
   la corta por su centro (solo sin `--gpu3d`). La unidad es la de `$REDES_OBJETO` (su código, p. ej.
   `SD-001`) o, sin ella, el primer objeto con modelo que no es un pozo (docs/familias/F17-07-planta.md).
