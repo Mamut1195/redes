@@ -51,6 +51,13 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 - Cada reimportación añade una entrada a `fuentes` aunque la entrega sea idéntica.
 - La escena `--snap` no permite seleccionar un tramo (no se puede capturar el inspector con un objeto elegido).
 
+Traspaso del 29/11/2026:
+
+- F20-00a, F20-00b y F20-00c hechos y aprobados. Siguen F20-00e (catálogo por zona y tramo, campos obligatorios) y F20-00d (flexible o rígido).
+- Abierto de F20-00c: clases y catálogo para la cadena demo (DN 200/250 frente a un catálogo hasta DN 160), discrepancia entre el dato del tramo y el catálogo (con F20-12), coincidencia exacta de material y clase, válvulas e hidrante en `redes.catalogo/1`; el inspector muestra nombres internos en inglés (`inner_diameter_m`…) que deben ir en español.
+- Rediseño de la app aprobado: prototipo en Rune (`cargo run -p redes-app --example rediseno -- --snap out/rediseno/principal.png --size 1280x800 --scale 2`), tickets F18-13…21. La capa «Estructuras comunes» (9 `comun.*`) se separa de Alcantarillado.
+- Prueba final de la v1: F16-14 (dos proyectos vitrina); falta decidir de dónde sale su diseño.
+
 Pendientes conocidos de F17:
 
 - F17-08 aprobado por el usuario (28/11). Los 9 objetos sin receta (RJ-001, VL-002, AF-001, DI-001, CS-001/002, TQ-002, LG-001, CR-001) pasan a F20-08b; los ajustes de escenas, piezas de respaldo, conteo del terreno en el inspector y la malla 3D del banco, a F17-14: **hecho y aprobado por el usuario (28/11)** de `out/f17-14/` (docs/familias/F17-08 §7): escena `pueblo`, `detalle` a 356 m, iso sobre la red con los tubos lejanos como líneas en `--gpu3d`, una sola pieza de respaldo para el pintor, el pase 3D y el glTF, «puntos de terreno 8400» y banco 34,3 → 32,7 MB con la causa en docs/21 §4.4.

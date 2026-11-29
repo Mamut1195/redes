@@ -417,11 +417,20 @@ F18-07 y F18-12, que pueden adelantarse si bloquean una revisión real.
 | F18-10 | P2 | **Reimportar conserva las anclas de biblioteca** | `importar reimportar` reaplica las anclas de `biblioteca aplicar` a los objetos que siguen | prueba: reimportar no pierde el modelo anclado | 1 |
 | F18-11 | P2 | **Ayuda de la CLI coherente** | `proyecto aprobar --help` dice que bloquea pendientes **y observados**; repasar el resto de ayudas contra el código | prueba que compara la ayuda con los códigos de `esquema` | 0,5 |
 | F18-12 · [MAM-1155](https://linear.app/mamutsystems/issue/MAM-1155) | P0 | ~~**No inventar el diámetro del pozo**~~ **hecho en F17-03**: `Node::inner_diameter_m` (dato o nada) y `Node::drawing_diameter_m` con la constante `FALLBACK_DRAWING_DIAMETER_M` solo para dibujar; el inspector muestra `—` | pozo sin `diametro_interior` → `—` | 0,5 |
+| F18-13 · [MAM-1187](https://linear.app/mamutsystems/issue/MAM-1187) | P1 | **Rediseño: tema, colores y cifras tabulares** | colores y tipografía del prototipo (`look.rs`), tema oscuro y claro, cifras tabulares; capas Agua potable, Alcantarillado y Estructuras comunes (los 9 `comun.*`) | `--snap` en los dos temas aprobado; cotas alineadas | 1 |
+| F18-14 · [MAM-1188](https://linear.app/mamutsystems/issue/MAM-1188) | P1 | **Rediseño: estructura de la pantalla** | barra lateral (marca, búsqueda, revisión, capas) y panel principal enmarcado con ruta red › familia › código y acciones Validar y Exportar | la app real como `out/rediseno/principal.png` | 2 |
+| F18-15 · [MAM-1189](https://linear.app/mamutsystems/issue/MAM-1189) | P1 | **Rediseño: árbol de la red** | `Tree` de rune-kit red › familia › objeto con estado, conteo y avisos; selección sincronizada con la vista (`reveal`, sin cortar la fila de arriba) | selección de ida y vuelta; fluido con 20k tramos | 2 |
+| F18-16 · [MAM-1190](https://linear.app/mamutsystems/issue/MAM-1190) | P1 | **Rediseño: barra de vidrio con teclas** | vidrio esmerilado sobre la vista con teclas con relieve: Planta, Isométrica, Perfil, Foco, Corte, Rayos X, Explosión; la activa encendida | cada tecla cambia vista o modo; captura aprobada | 1 |
+| F18-17 · [MAM-1191](https://linear.app/mamutsystems/issue/MAM-1191) | P1 | **Rediseño: inspector flotante** (con F18-03) | código, familia, estado, Aprobar/Observar conectados, geometría de nodo y tramo, tarjeta del hallazgo, procedencia e historial | nodo y tramo como en `out/rediseno/`; acciones en el journal | 2 |
+| F18-18 · [MAM-1192](https://linear.app/mamutsystems/issue/MAM-1192) | P1 | **Rediseño: perfil fijo abajo** | perfil del colector o conducción de la selección siempre visible (reemplaza `perfil_panel`), selección y hallazgos marcados, clic selecciona; cotas importadas | PZ-302 marcado en PZ-301 → CR-001; clic en CL-307 lo selecciona | 1,5 |
+| F18-19 · [MAM-1193](https://linear.app/mamutsystems/issue/MAM-1193) | P1 | **Rediseño: rune-light sobre el 3D real** | compositor de rune-light unido a `gpu3d::Compositor3d`: 3D primero, interfaz iluminada encima; luz cálida en la selección y fría de ambiente; sombra sin salirse del recorte | captura `--gpu3d` aprobada; +1–3 ms por cuadro máx. con 20k tramos | 3 |
+| F18-20 · [MAM-1194](https://linear.app/mamutsystems/issue/MAM-1194) | P2 | **Rediseño: brillo de selección y hallazgos en el 3D** (tras F18-19) | halo y luz en la selección; hallazgos en ámbar o rojo por gravedad | captura de un hallazgo con `--gpu3d` aprobada | 1 |
+| F18-21 · [MAM-1195](https://linear.app/mamutsystems/issue/MAM-1195) | P1 | **Rediseño: búsqueda con Ctrl K** (absorbe la búsqueda de F18-01) | `Combobox` de rune-kit por código, familia y capa; elegir encuadra y selecciona | «PZ-30» lista los pozos; fluido con 20k tramos | 1,5 |
 
 Fuera de v1, sin ticket: nubes LAS/LAZ, Revit nativo (el IFC de F19-02 lo cubre), servidor MCP, modo lote, autoguardado, atributos
 definidos por el usuario. LandXML y curvas de nivel de Civil 3D entran por la skill de topografía (F17-11).
 
-**Total F18: 17,5 días.**
+**Total F18: 32 días.** F18-13…21 son el rediseño aprobado por el usuario el 29/11: prototipo en `crates/redes-app/examples/rediseno` (Rune con rune-kit y rune-light, datos reales de la cadena), capturas en `out/rediseno/`.
 
 ---
 
