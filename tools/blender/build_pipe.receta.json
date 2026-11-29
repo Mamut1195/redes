@@ -4,30 +4,71 @@
   "otras_familias": ["agua.tuberia"],
   "parametros": {
     "dn_mm": { "desde": "dn", "unidad": "mm" },
-    "inner_diameter_m": { "desde": "diametro_interior_o_dn", "unidad": "m" },
-    "wall_thickness_m": { "desde": "atributo", "clave": "espesor_pared", "unidad": "m" },
+    "outside_diameter_m": {
+      "desde": "catalogo", "campo": "diametro_exterior_mm", "unidad": "m",
+      "sin_catalogo": { "desde": "sin_dato" },
+      "si_no_publica": { "desde": "sin_dato" }
+    },
+    "inner_diameter_m": {
+      "desde": "catalogo", "campo": "diametro_interior_mm", "unidad": "m",
+      "sin_catalogo": { "desde": "diametro_interior_o_dn", "unidad": "m" },
+      "si_no_publica": { "desde": "sin_dato" }
+    },
+    "wall_thickness_m": {
+      "desde": "catalogo", "campo": "espesor_mm", "unidad": "m",
+      "sin_catalogo": { "desde": "atributo", "clave": "espesor_pared", "unidad": "m" },
+      "si_no_publica": { "desde": "atributo", "clave": "espesor_pared", "unidad": "m" }
+    },
     "pipe_material": { "desde": "atributo", "clave": "material" },
     "system": { "desde": "sistema" },
     "segment_length_m": {
-      "desde": "forma",
-      "unidad": "m",
-      "valor": {
-        "pvc": 6.0,
-        "pead": 12.0,
-        "hierro_ductil": 6.0,
-        "fundicion": 6.0,
-        "acero": 12.0,
-        "asbesto_cemento": 5.0,
-        "hormigon": 2.5,
-        "hormigon_armado": 2.5,
-        "gres": 2.0,
-        "otro": 6.0
+      "desde": "catalogo", "campo": "longitud_m", "unidad": "m",
+      "sin_catalogo": {
+        "desde": "forma",
+        "unidad": "m",
+        "valor": {
+          "pvc": 6.0,
+          "pead": 12.0,
+          "hierro_ductil": 6.0,
+          "fundicion": 6.0,
+          "acero": 12.0,
+          "asbesto_cemento": 5.0,
+          "hormigon": 2.5,
+          "hormigon_armado": 2.5,
+          "gres": 2.0,
+          "otro": 6.0
+        }
+      },
+      "si_no_publica": {
+        "desde": "forma",
+        "unidad": "m",
+        "valor": {
+          "pvc": 6.0,
+          "pead": 12.0,
+          "hierro_ductil": 6.0,
+          "fundicion": 6.0,
+          "acero": 12.0,
+          "asbesto_cemento": 5.0,
+          "hormigon": 2.5,
+          "hormigon_armado": 2.5,
+          "gres": 2.0,
+          "otro": 6.0
+        }
       }
     },
     "joint_type": {
-      "desde": "forma",
-      "valor": { "pead": "termofusion", "otro": "campana_espiga" }
+      "desde": "catalogo", "campo": "junta",
+      "valores": ["elastomerica", "cementada", "termofusion"],
+      "sin_catalogo": {
+        "desde": "forma",
+        "valor": { "pead": "termofusion", "otro": "campana_espiga" }
+      },
+      "si_no_publica": {
+        "desde": "forma",
+        "valor": { "pead": "termofusion", "otro": "campana_espiga" }
+      }
     },
+    "specification": { "desde": "especificacion" },
     "socket_depth_ratio": { "desde": "forma", "valor": 0.5 },
     "socket_depth_min_m": { "desde": "forma", "valor": 0.08, "unidad": "m" },
     "socket_clearance_m": { "desde": "forma", "valor": 0.002, "unidad": "m" },

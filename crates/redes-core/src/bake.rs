@@ -6,13 +6,16 @@
 //! missing ones, and names the cached `.glb` after the recipe and the parameters, so the same
 //! inputs never bake twice. Running Blender is the CLI's job (`redes biblioteca hornear`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use serde_json::Value as Json;
 
 use crate::biblioteca::{self, Entrada};
+use crate::catalogue::{
+    self, Entry, FittingType, Gap, Measure, NO_MANUFACTURER_SPEC, Network, Row,
+};
 use crate::families::Value;
 use crate::model::{COTA_SOLERA, COTA_TAPA, DIAMETRO_NOMINAL, Dato, Link, Node, Project};
 
@@ -113,6 +116,296 @@ pub enum ParamSource {
         #[serde(rename = "unidad", default)]
         unit: Option<String>,
     },
+    /// A measure of the manufacturer's catalogue the network uses (D22, F20-00c): the row of the
+    /// object's network, material, DN and class. Without a row, or when the row declares the
+    /// value `no_publicado`/`no_aplica`, the recipe draws with its fallback and says so.
+    #[serde(rename = "catalogo")]
+    Catalogue {
+        #[serde(rename = "campo")]
+        field: CatalogueField,
+        #[serde(rename = "unidad", default)]
+        unit: Option<String>,
+        /// Values the recipe can draw (a joint); another published value is treated as a gap.
+        #[serde(rename = "valores", default)]
+        drawable: Vec<String>,
+        #[serde(rename = "sin_catalogo")]
+        without_entry: Box<ParamSource>,
+        #[serde(rename = "si_no_publica")]
+        when_gap: Box<ParamSource>,
+    },
+    /// No value (`null`): the recipe draws without it, from the values it does have.
+    #[serde(rename = "sin_dato")]
+    NoValue,
+    /// Where every catalogue parameter came from, for the manifest, the `.blend` and the viewer.
+    #[serde(rename = "especificacion")]
+    Specification,
+}
+
+impl ParamSource {
+    /// Whether a set given by hand carries this value: data, not what the recipe fixes or works
+    /// out. A catalogue value is given by hand when its fallback without a catalogue is data.
+    fn is_given_by_hand(&self) -> bool {
+        match self {
+            ParamSource::Shape { .. } | ParamSource::NoValue | ParamSource::Specification => false,
+            ParamSource::Catalogue { without_entry, .. } => without_entry.is_given_by_hand(),
+            _ => true,
+        }
+    }
+}
+
+/// A field of a catalogue row a recipe can read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+pub enum CatalogueField {
+    #[serde(rename = "diametro_exterior_mm")]
+    OutsideDiameter,
+    #[serde(rename = "diametro_interior_mm")]
+    InsideDiameter,
+    #[serde(rename = "espesor_mm")]
+    Wall,
+    #[serde(rename = "longitud_m")]
+    Length,
+    /// The pipe's joint, when the row lists only one.
+    #[serde(rename = "junta")]
+    Joint,
+    #[serde(rename = "angulo_grados")]
+    Angle,
+    /// Insertion depth of each port of a fitting, by port name.
+    #[serde(rename = "insercion_mm")]
+    Insertion,
+}
+
+impl CatalogueField {
+    /// The unit the catalogue writes the field in.
+    fn unit(self) -> Option<&'static str> {
+        match self {
+            CatalogueField::OutsideDiameter
+            | CatalogueField::InsideDiameter
+            | CatalogueField::Wall
+            | CatalogueField::Insertion => Some("mm"),
+            CatalogueField::Length => Some("m"),
+            CatalogueField::Joint | CatalogueField::Angle => None,
+        }
+    }
+
+    /// Factor from the catalogue's unit to the recipe's; `None` if they cannot be converted.
+    fn factor_to(self, unit: Option<&str>) -> Option<f64> {
+        match (self.unit(), unit) {
+            (Some("mm"), Some("m")) => Some(1e-3),
+            (published, wanted) if published == wanted => Some(1.0),
+            _ => None,
+        }
+    }
+}
+
+/// Key of a [`ParamSource::Specification`] value that holds the source line of the whole piece.
+pub const SPEC_SOURCE_KEY: &str = "fuente";
+/// Manifest extra with the source line of a piece; `…<param>` has the source of each value.
+pub const SPEC_EXTRA: &str = "horneado.especificacion";
+/// Per-value source of a value the catalogue row gives.
+pub const FROM_CATALOGUE: &str = "catálogo";
+
+/// What one catalogue field of the matched row gives: a value in the catalogue's unit, or why not.
+#[derive(Clone, Debug, PartialEq)]
+enum Published {
+    Value(Json),
+    Gap(String),
+}
+
+/// The catalogue row an object matches, as the recipe reads it, or why it matches none.
+type Lookup = Result<CatalogueRow, String>;
+
+#[derive(Clone, Debug, PartialEq)]
+struct CatalogueRow {
+    source_line: String,
+    values: BTreeMap<CatalogueField, Published>,
+}
+
+impl CatalogueRow {
+    fn of_pipe(entry: &Entry, pipe: &catalogue::Pipe) -> CatalogueRow {
+        let measure = |m: Measure| match m {
+            Measure::Value(v) => Published::Value(Json::from(v)),
+            Measure::Gap(g) => Published::Gap(g.key().to_string()),
+        };
+        let joint = match pipe.joints.as_slice() {
+            [one] => Published::Value(Json::from(one.key())),
+            many => Published::Gap(format!(
+                "varias juntas ({})",
+                many.iter().map(|j| j.key()).collect::<Vec<_>>().join(", ")
+            )),
+        };
+        let not_a_pipe_field = Published::Gap(Gap::NotApplicable.key().to_string());
+        CatalogueRow {
+            source_line: entry.source_line(),
+            values: BTreeMap::from([
+                (
+                    CatalogueField::OutsideDiameter,
+                    Published::Value(Json::from(pipe.outside_diameter_mm)),
+                ),
+                (
+                    CatalogueField::InsideDiameter,
+                    measure(pipe.inside_diameter_mm),
+                ),
+                (CatalogueField::Wall, measure(pipe.wall_mm)),
+                (CatalogueField::Length, measure(pipe.length_m)),
+                (CatalogueField::Joint, joint),
+                (CatalogueField::Angle, not_a_pipe_field.clone()),
+                (CatalogueField::Insertion, not_a_pipe_field),
+            ]),
+        }
+    }
+
+    /// A fitting row; `ports` are the fitting's ports in its frame, matched to the row's by DN.
+    fn of_fitting(entry: &Entry, fitting: &catalogue::Fitting, ports: &[Port]) -> CatalogueRow {
+        let mut unused: Vec<&catalogue::Port> = fitting.ports.iter().collect();
+        let mut insertion = serde_json::Map::new();
+        let mut gap = None;
+        for q in ports {
+            let at = unused
+                .iter()
+                .position(|r| q.dn_mm.is_some_and(|d| r.dn == f64::from(d)));
+            match at.map(|i| unused.remove(i).insertion_mm) {
+                Some(Measure::Value(v)) => {
+                    insertion.insert(q.name.clone(), Json::from(v));
+                }
+                Some(Measure::Gap(g)) => gap = gap.or(Some(g.key().to_string())),
+                None => gap = gap.or(Some(Gap::NotApplicable.key().to_string())),
+            }
+        }
+        let not_a_fitting_field = Published::Gap(Gap::NotApplicable.key().to_string());
+        let mut values = BTreeMap::from([
+            (
+                CatalogueField::Insertion,
+                match gap {
+                    Some(g) => Published::Gap(g),
+                    None => Published::Value(Json::Object(insertion)),
+                },
+            ),
+            (
+                CatalogueField::Angle,
+                fitting.angle_deg.map_or(not_a_fitting_field.clone(), |a| {
+                    Published::Value(Json::from(a))
+                }),
+            ),
+        ]);
+        for field in [
+            CatalogueField::OutsideDiameter,
+            CatalogueField::InsideDiameter,
+            CatalogueField::Wall,
+            CatalogueField::Length,
+            CatalogueField::Joint,
+        ] {
+            values.insert(field, not_a_fitting_field.clone());
+        }
+        CatalogueRow {
+            source_line: entry.source_line(),
+            values,
+        }
+    }
+
+    /// The field in the recipe's unit, or the gap that sends the recipe to its fallback.
+    fn read(&self, field: CatalogueField, unit: Option<&str>, drawable: &[String]) -> Published {
+        let published = self
+            .values
+            .get(&field)
+            .cloned()
+            .unwrap_or_else(|| Published::Gap(Gap::NotApplicable.key().to_string()));
+        let Published::Value(v) = published else {
+            return published;
+        };
+        if let Some(text) = v.as_str()
+            && !drawable.is_empty()
+            && !drawable.iter().any(|d| d == text)
+        {
+            return Published::Gap(format!(
+                "{} «{text}» que la receta no dibuja",
+                field_label(field)
+            ));
+        }
+        match field.factor_to(unit) {
+            Some(k) => Published::Value(scaled(v, k)),
+            None => Published::Gap(format!(
+                "{} en {} y la receta lo pide en {}",
+                field_label(field),
+                field.unit().unwrap_or("—"),
+                unit.unwrap_or("—")
+            )),
+        }
+    }
+}
+
+fn field_label(field: CatalogueField) -> &'static str {
+    match field {
+        CatalogueField::OutsideDiameter => "diametro_exterior_mm",
+        CatalogueField::InsideDiameter => "diametro_interior_mm",
+        CatalogueField::Wall => "espesor_mm",
+        CatalogueField::Length => "longitud_m",
+        CatalogueField::Joint => "junta",
+        CatalogueField::Angle => "angulo_grados",
+        CatalogueField::Insertion => "insercion_mm",
+    }
+}
+
+/// A number (or each number of an object) times `k`, rounded to the micrometre so 4.9 mm is
+/// 0.0049 m and float noise never changes the key.
+fn scaled(v: Json, k: f64) -> Json {
+    match v {
+        Json::Number(n) if k != 1.0 => n
+            .as_f64()
+            .map_or(Json::Number(n), |x| Json::from(round_to(x * k, 1e6))),
+        Json::Object(map) => {
+            Json::Object(map.into_iter().map(|(n, x)| (n, scaled(x, k))).collect())
+        }
+        other => other,
+    }
+}
+
+/// The catalogue row of a link: its network, material, DN and class.
+fn link_lookup(p: &Project, link: &Link) -> Lookup {
+    let network = Network::parse(system_of(&link.family))
+        .ok_or_else(|| format!("la familia {} no es de agua ni de saneamiento", link.family))?;
+    let material = text_attr(link.get("material")).ok_or("el tramo no declara su material")?;
+    let dn = link.dn().ok_or("el tramo no declara su DN")?;
+    let class = text_attr(link.get("clase_tuberia"));
+    let entry = catalogue::pipe_entry(p, network, material, dn, class)?;
+    match entry.row {
+        Row::Pipe(pipe) => Ok(CatalogueRow::of_pipe(&entry, pipe)),
+        Row::Fitting(_) => unreachable!("pipe_entry gives pipe rows"),
+    }
+}
+
+/// The catalogue row of a fitting: the network of its pipes, its material, kind and port DNs, and
+/// for an elbow the angle it is drawn with (to the recipe's step).
+fn node_lookup(p: &Project, node: &Node, angle_step_deg: Option<f64>) -> Lookup {
+    let frame = node_port_frame(p, node)?;
+    let systems: BTreeSet<&str> = p.tramos_de(node.id).map(|l| system_of(&l.family)).collect();
+    let network = match systems.iter().collect::<Vec<_>>().as_slice() {
+        [one] => Network::parse(one),
+        _ => None,
+    }
+    .ok_or("sus tramos no son de una sola red (agua o saneamiento)")?;
+    let material = text_attr(node.get("material")).ok_or("el accesorio no declara su material")?;
+    let dns = frame
+        .ports
+        .iter()
+        .map(|q| q.dn_mm)
+        .collect::<Option<Vec<u32>>>()
+        .ok_or("algún tramo del accesorio no declara su DN")?;
+    let angle = (node.ty == FittingType::Codo.key())
+        .then(|| frame.ports.get(1))
+        .flatten()
+        .map(|q| drawn_angle(q.azimuth_deg, angle_step_deg.unwrap_or(0.0)).abs());
+    let entry = catalogue::fitting_entry(p, network, material, &node.ty, &dns, angle)?;
+    match entry.row {
+        Row::Fitting(f) => Ok(CatalogueRow::of_fitting(&entry, f, &frame.ports)),
+        Row::Pipe(_) => unreachable!("fitting_entry gives fitting rows"),
+    }
+}
+
+fn text_attr(v: Option<&Value>) -> Option<&str> {
+    match v {
+        Some(Value::Text(t)) if !t.trim().is_empty() => Some(t.as_str()),
+        _ => None,
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -262,7 +555,8 @@ impl Recipe {
 
     /// Parameters of an object, or the project data it lacks (D16: nothing is filled in).
     pub fn params_for_node(&self, p: &Project, node: &Node) -> Result<ParamSet, Vec<String>> {
-        self.resolve(|source| match source {
+        let lookup = self.reads_catalogue().then(|| self.node_lookup(p, node));
+        self.resolve(lookup.as_ref(), |source| match source {
             ParamSource::Attribute { key, unit } => attribute(
                 node.falta(key),
                 node.get(key),
@@ -293,13 +587,17 @@ impl Recipe {
                 Err(DIAMETRO_NOMINAL.to_string())
             }
             ParamSource::System => Ok(Json::from(system_of(&node.family))),
-            ParamSource::Shape { .. } => unreachable!("shape values come from the recipe"),
+            ParamSource::Shape { .. }
+            | ParamSource::Catalogue { .. }
+            | ParamSource::NoValue
+            | ParamSource::Specification => unreachable!("resolved by the recipe"),
         })
     }
 
     /// Parameters of a link, or the data it lacks (D16: nothing is filled in).
-    pub fn params_for_link(&self, link: &Link) -> Result<ParamSet, Vec<String>> {
-        self.resolve(|source| match source {
+    pub fn params_for_link(&self, p: &Project, link: &Link) -> Result<ParamSet, Vec<String>> {
+        let lookup = self.reads_catalogue().then(|| link_lookup(p, link));
+        self.resolve(lookup.as_ref(), |source| match source {
             ParamSource::Attribute { key, unit } => attribute(
                 link.falta(key),
                 link.get(key),
@@ -318,8 +616,58 @@ impl Recipe {
             ParamSource::Connections => Ok(Connections::default().to_json()),
             ParamSource::Subtype => Ok(Json::from(link.ty.clone())),
             ParamSource::Ports { .. } => Err(PORTS_MISSING.to_string()),
-            ParamSource::Shape { .. } => unreachable!("shape values come from the recipe"),
+            ParamSource::Shape { .. }
+            | ParamSource::Catalogue { .. }
+            | ParamSource::NoValue
+            | ParamSource::Specification => unreachable!("resolved by the recipe"),
         })
+    }
+
+    /// Whether the recipe reads the manufacturer's catalogue (D22).
+    pub fn reads_catalogue(&self) -> bool {
+        self.params.values().any(|s| {
+            matches!(
+                s,
+                ParamSource::Catalogue { .. } | ParamSource::Specification
+            )
+        })
+    }
+
+    /// The source line of the catalogue row a link is drawn with, or why it has none (then it
+    /// is drawn «sin especificación de fabricante»). `None` if the recipe reads no catalogue.
+    pub fn catalogue_source_for_link(
+        &self,
+        p: &Project,
+        link: &Link,
+    ) -> Option<Result<String, String>> {
+        self.reads_catalogue()
+            .then(|| link_lookup(p, link).map(|row| row.source_line))
+    }
+
+    /// [`Recipe::catalogue_source_for_link`] for an object (a fitting).
+    pub fn catalogue_source_for_node(
+        &self,
+        p: &Project,
+        node: &Node,
+    ) -> Option<Result<String, String>> {
+        self.reads_catalogue()
+            .then(|| self.node_lookup(p, node).map(|row| row.source_line))
+    }
+
+    /// The source line a resolved set carries in its `especificacion` parameter.
+    pub fn source_line<'a>(&self, set: &'a ParamSet) -> Option<&'a str> {
+        self.params
+            .iter()
+            .filter(|(_, s)| matches!(s, ParamSource::Specification))
+            .find_map(|(name, _)| set.get(name)?.get(SPEC_SOURCE_KEY)?.as_str())
+    }
+
+    fn node_lookup(&self, p: &Project, node: &Node) -> Lookup {
+        let step = self.params.values().find_map(|s| match s {
+            ParamSource::Ports { angle_step_deg, .. } => Some(*angle_step_deg),
+            _ => None,
+        });
+        node_lookup(p, node, step)
     }
 
     /// Whether the recipe draws anchors for the pipes, so a missing one is worth reporting.
@@ -333,15 +681,15 @@ impl Recipe {
     pub fn params_from_given(&self, given: &ParamSet) -> Result<ParamSet, Vec<String>> {
         let mut unknown: Vec<String> = given
             .keys()
-            .filter(|k| {
-                self.params
-                    .get(*k)
-                    .is_none_or(|s| matches!(s, ParamSource::Shape { .. }))
-            })
+            .filter(|k| self.params.get(*k).is_none_or(|s| !s.is_given_by_hand()))
             .map(|k| format!("{k} (no es un parámetro de dato de la receta)"))
             .collect();
-        let resolved =
-            self.resolve_named(|name, _| given.get(name).cloned().ok_or_else(|| name.to_string()));
+        // A set given by hand has no catalogue row: it is drawn «sin especificación de
+        // fabricante», with the data given standing in for the object's.
+        let by_hand: Lookup = Err("parámetros dados a mano".into());
+        let resolved = self.resolve_named(Some(&by_hand), |name, _| {
+            given.get(name).cloned().ok_or_else(|| name.to_string())
+        });
         match resolved {
             Ok(set) if unknown.is_empty() => Ok(set),
             Ok(_) => Err(unknown),
@@ -354,21 +702,63 @@ impl Recipe {
 
     fn resolve(
         &self,
+        lookup: Option<&Lookup>,
         mut data: impl FnMut(&ParamSource) -> Result<Json, String>,
     ) -> Result<ParamSet, Vec<String>> {
-        self.resolve_named(|_, source| data(source))
+        self.resolve_named(lookup, |_, source| data(source))
     }
 
+    /// Every parameter, or the data the object lacks. `lookup` is the object's catalogue row (or
+    /// why it has none); without one (`None`, parameters by hand) catalogue values are data.
     fn resolve_named(
         &self,
+        lookup: Option<&Lookup>,
         mut data: impl FnMut(&str, &ParamSource) -> Result<Json, String>,
     ) -> Result<ParamSet, Vec<String>> {
         let mut set = ParamSet::new();
         let mut missing = Vec::new();
+        let mut sources: BTreeMap<String, String> = BTreeMap::new();
         for (name, source) in &self.params {
-            let value = match source {
-                ParamSource::Shape { value, .. } => Ok(value.clone()),
-                other => data(name, other),
+            let value = match (source, lookup) {
+                (ParamSource::Specification, _) => continue,
+                (
+                    ParamSource::Catalogue {
+                        field,
+                        unit,
+                        drawable,
+                        without_entry,
+                        when_gap,
+                    },
+                    Some(lookup),
+                ) => {
+                    let (value, source) = catalogue_value(
+                        lookup,
+                        *field,
+                        unit.as_deref(),
+                        drawable,
+                        without_entry,
+                        when_gap,
+                        |fallback| fixed_value(fallback).unwrap_or_else(|| data(name, fallback)),
+                    );
+                    sources.insert(name.clone(), source);
+                    value
+                }
+                (other, _) => fixed_value(other).unwrap_or_else(|| data(name, other)),
+            };
+            match value {
+                Ok(v) => {
+                    set.insert(name.clone(), v);
+                }
+                Err(lacking) => missing.push(lacking),
+            }
+        }
+        for (name, source) in &self.params {
+            if !matches!(source, ParamSource::Specification) {
+                continue;
+            }
+            let value = match lookup {
+                Some(lookup) => Ok(specification(lookup, &sources)),
+                None => data(name, source),
             };
             match value {
                 Ok(v) => {
@@ -395,38 +785,140 @@ impl Recipe {
                 continue;
             };
             for (name, source) in &self.params {
-                let (declared, expected) = match source {
-                    ParamSource::Attribute { key, unit }
-                    | ParamSource::AttributeMinusInvert { key, unit } => match def.attr(key) {
-                        Some(a) => (unit.as_deref().unwrap_or(""), a.unit.symbol()),
-                        None => {
-                            out.push(format!(
-                                "{name}: la familia {family} no tiene el atributo {key}"
-                            ));
-                            continue;
-                        }
-                    },
-                    ParamSource::RimMinusInvert { unit } | ParamSource::DrawingBore { unit } => {
-                        (unit.as_deref().unwrap_or(""), "m")
-                    }
-                    ParamSource::NominalDiameter { unit } => (unit.as_deref().unwrap_or(""), "mm"),
-                    ParamSource::Connections
-                    | ParamSource::System
-                    | ParamSource::Subtype
-                    | ParamSource::Ports { .. }
-                    | ParamSource::Shape { .. } => {
-                        continue;
-                    }
-                };
-                if declared != expected {
-                    out.push(format!(
-                        "{name}: unidad «{declared}», la familia {family} usa «{expected}»"
-                    ));
-                }
+                unit_mismatch(def, family, name, source, &mut out);
             }
         }
         out
     }
+}
+
+fn unit_mismatch(
+    def: &crate::families::FamilyDef,
+    family: &str,
+    name: &str,
+    source: &ParamSource,
+    out: &mut Vec<String>,
+) {
+    let (declared, expected) = match source {
+        ParamSource::Attribute { key, unit } | ParamSource::AttributeMinusInvert { key, unit } => {
+            match def.attr(key) {
+                Some(a) => (unit.as_deref().unwrap_or(""), a.unit.symbol()),
+                None => {
+                    out.push(format!(
+                        "{name}: la familia {family} no tiene el atributo {key}"
+                    ));
+                    return;
+                }
+            }
+        }
+        ParamSource::RimMinusInvert { unit } | ParamSource::DrawingBore { unit } => {
+            (unit.as_deref().unwrap_or(""), "m")
+        }
+        ParamSource::NominalDiameter { unit } => (unit.as_deref().unwrap_or(""), "mm"),
+        ParamSource::Catalogue {
+            field,
+            unit,
+            without_entry,
+            when_gap,
+            ..
+        } => {
+            if field.factor_to(unit.as_deref()).is_none() {
+                out.push(format!(
+                    "{name}: unidad «{}», el catálogo da {} en «{}»",
+                    unit.as_deref().unwrap_or(""),
+                    field_label(*field),
+                    field.unit().unwrap_or("")
+                ));
+            }
+            unit_mismatch(def, family, name, without_entry, out);
+            unit_mismatch(def, family, name, when_gap, out);
+            return;
+        }
+        ParamSource::Connections
+        | ParamSource::System
+        | ParamSource::Subtype
+        | ParamSource::Ports { .. }
+        | ParamSource::Shape { .. }
+        | ParamSource::NoValue
+        | ParamSource::Specification => return,
+    };
+    if declared != expected {
+        out.push(format!(
+            "{name}: unidad «{declared}», la familia {family} usa «{expected}»"
+        ));
+    }
+}
+
+/// The value of a source the recipe itself fixes, whatever the object.
+fn fixed_value(source: &ParamSource) -> Option<Result<Json, String>> {
+    match source {
+        ParamSource::Shape { value, .. } => Some(Ok(value.clone())),
+        ParamSource::NoValue => Some(Ok(Json::Null)),
+        _ => None,
+    }
+}
+
+/// A catalogue parameter and where it came from: the row's value, or the recipe's fallback when
+/// there is no row or the row declares a gap. Both are said, never mixed silently (D22).
+fn catalogue_value(
+    lookup: &Lookup,
+    field: CatalogueField,
+    unit: Option<&str>,
+    drawable: &[String],
+    without_entry: &ParamSource,
+    when_gap: &ParamSource,
+    mut fallback: impl FnMut(&ParamSource) -> Result<Json, String>,
+) -> (Result<Json, String>, String) {
+    match lookup {
+        Ok(row) => match row.read(field, unit, drawable) {
+            Published::Value(v) => (Ok(v), FROM_CATALOGUE.to_string()),
+            Published::Gap(why) => (
+                fallback(when_gap),
+                format!("{why} en el catálogo: {}", fallback_label(when_gap)),
+            ),
+        },
+        Err(_) => (fallback(without_entry), fallback_label(without_entry)),
+    }
+}
+
+/// A fallback without value is shown `—` and the recipe draws without it; any other draws a
+/// generic proportion of the recipe or a datum of the object. Neither is the manufacturer's.
+fn fallback_label(source: &ParamSource) -> String {
+    match source {
+        ParamSource::NoValue => format!("{} · {NO_MANUFACTURER_SPEC}", crate::model::SIN_DATO),
+        _ => NO_MANUFACTURER_SPEC.to_string(),
+    }
+}
+
+/// The `especificacion` parameter: the source line of the piece and the source of each
+/// catalogue value. The reason an object has no row stays out: it is not part of the piece.
+fn specification(lookup: &Lookup, sources: &BTreeMap<String, String>) -> Json {
+    let line = match lookup {
+        Ok(row) => row.source_line.clone(),
+        Err(_) => NO_MANUFACTURER_SPEC.to_string(),
+    };
+    let mut out = serde_json::Map::new();
+    out.insert(SPEC_SOURCE_KEY.to_string(), Json::from(line));
+    for (name, source) in sources {
+        out.insert(name.clone(), Json::from(source.clone()));
+    }
+    Json::Object(out)
+}
+
+/// The source of a baked piece as its manifest entry keeps it: the line and, by parameter, where
+/// each catalogue value came from. `None` for a piece whose recipe reads no catalogue.
+pub fn piece_source(piece: &Entrada) -> Option<(String, Vec<(String, String)>)> {
+    let line = piece.extras.get(SPEC_EXTRA)?.clone();
+    let prefix = format!("{SPEC_EXTRA}.");
+    let values = piece
+        .extras
+        .iter()
+        .filter_map(|(k, v)| {
+            k.strip_prefix(&prefix)
+                .map(|name| (name.to_string(), v.clone()))
+        })
+        .collect();
+    Some((line, values))
 }
 
 /// An attribute of the object or, if it has none, a `Dato` with that key in the recipe's unit:
@@ -938,6 +1430,7 @@ pub fn baked_entry(
     if let Some(mode) = loaded.recipe.placement.extra_value() {
         extras.insert(PLACEMENT_EXTRA.to_string(), mode.to_string());
     }
+    extras.extend(specification_extras(&loaded.recipe, params));
     let baked_subtype = loaded
         .recipe
         .params
@@ -970,6 +1463,29 @@ pub fn baked_entry(
         licencia: Some("MIT".into()),
         autor: Some(format!("receta:{}", loaded.name)),
     })
+}
+
+/// The `especificacion` parameter as manifest extras: [`SPEC_EXTRA`] with the piece's source
+/// line and `SPEC_EXTRA.<param>` with each value's, so the viewer reads them without JSON.
+fn specification_extras(recipe: &Recipe, params: &ParamSet) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let specs = recipe
+        .params
+        .iter()
+        .filter(|(_, s)| matches!(s, ParamSource::Specification))
+        .filter_map(|(name, _)| params.get(name)?.as_object());
+    for spec in specs {
+        for (k, v) in spec {
+            let text = v.as_str().map_or_else(|| v.to_string(), str::to_string);
+            let key = if k == SPEC_SOURCE_KEY {
+                SPEC_EXTRA.to_string()
+            } else {
+                format!("{SPEC_EXTRA}.{k}")
+            };
+            out.insert(key, text);
+        }
+    }
+    out
 }
 
 /// The piece's DN when the recipe draws it from the object's `diametro_nominal` (a manhole has
@@ -1215,7 +1731,10 @@ mod tests {
         let p = crate::demo_cadena::cadena();
         let sewer = p.link_by_code("CL-303").unwrap();
         assert!(r.recipe.applies_to_link(sewer));
-        let set = r.recipe.params_for_link(sewer).expect("complete demo pipe");
+        let set = r
+            .recipe
+            .params_for_link(&p, sewer)
+            .expect("complete demo pipe");
         assert_eq!(set["dn_mm"], Json::from(200));
         assert_eq!(set["inner_diameter_m"], Json::from(0.2));
         assert_eq!(set["pipe_material"], Json::from("hormigon"));
@@ -1226,7 +1745,7 @@ mod tests {
         );
         let water = p.link_by_code("TB-003").unwrap();
         assert!(r.recipe.applies_to_link(water), "otras_familias");
-        let water_set = r.recipe.params_for_link(water).unwrap();
+        let water_set = r.recipe.params_for_link(&p, water).unwrap();
         assert_eq!(water_set["system"], Json::from("agua"));
         assert_ne!(r.key(&set), r.key(&water_set));
         assert!(!r.recipe.applies_to(p.node_by_code("PZ-302").unwrap()));
@@ -1239,7 +1758,7 @@ mod tests {
         let mut l = p.link_by_code("CL-303").unwrap().clone();
         l.attrs
             .insert("diametro_interior".into(), Value::Num(196.4));
-        let set = r.recipe.params_for_link(&l).unwrap();
+        let set = r.recipe.params_for_link(&p, &l).unwrap();
         assert_eq!(
             set["inner_diameter_m"],
             Json::from(0.1964),
@@ -1251,7 +1770,7 @@ mod tests {
         l.d_mm = 0;
         l.attrs.remove("diametro_interior");
         assert_eq!(
-            r.recipe.params_for_link(&l).unwrap_err(),
+            r.recipe.params_for_link(&p, &l).unwrap_err(),
             vec![DIAMETRO_NOMINAL.to_string(), "espesor_pared".to_string()]
         );
     }
@@ -1262,7 +1781,7 @@ mod tests {
         let p = crate::demo_cadena::cadena();
         let set = r
             .recipe
-            .params_for_link(p.link_by_code("CL-303").unwrap())
+            .params_for_link(&p, p.link_by_code("CL-303").unwrap())
             .unwrap();
         let glb = crate::gltf::glb_desde_vertices(&BTreeMap::from([(
             "modelo".to_string(),
@@ -1659,6 +2178,350 @@ mod tests {
             edited.key(&set),
             "redes_mallas.py is in the key"
         );
+    }
+
+    fn demo_catalogue(file: &str) -> catalogue::Catalogue {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../demo/catalogos")
+            .join(file);
+        catalogue::parse_catalogue(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    const PVC_CATALOGUE: &str = "pvc-plastigama-presion-ec.catalogo.json";
+    const HDPE_CATALOGUE: &str = "pead-pavco-ntp-iso-4427.catalogo.json";
+
+    fn assign(p: &mut Project, network: Network, c: catalogue::Catalogue) {
+        p.catalogos
+            .retain(|a| !(a.red == network && a.material() == c.material));
+        p.catalogos.push(catalogue::AssignedCatalogue {
+            red: network,
+            archivo: "catalogo.json".into(),
+            catalogo: c,
+        });
+    }
+
+    /// The chain demo's water pipe TB-003 as `material` DN `dn` of class `class`.
+    fn water_pipe(p: &Project, material: &str, dn: u32, class: Option<&str>) -> Link {
+        let mut l = p.link_by_code("TB-003").unwrap().clone();
+        l.d_mm = dn;
+        l.attrs
+            .insert("diametro_nominal".into(), Value::Num(f64::from(dn)));
+        l.attrs
+            .insert("material".into(), Value::Text(material.into()));
+        match class {
+            Some(c) => l
+                .attrs
+                .insert("clase_tuberia".into(), Value::Text(c.into())),
+            None => l.attrs.remove("clase_tuberia"),
+        };
+        l
+    }
+
+    const PVC_CLASS: &str = "S 16 (0,80 MPa)";
+
+    #[test]
+    fn two_catalogues_give_the_same_pipe_two_pieces_with_their_measures() {
+        let r = pipe_recipe();
+        let mut p = crate::demo_cadena::cadena();
+        assign(&mut p, Network::Agua, demo_catalogue(PVC_CATALOGUE));
+        let l = water_pipe(&p, "PVC", 110, Some(PVC_CLASS));
+        let first = r.recipe.params_for_link(&p, &l).unwrap();
+        assert_eq!(first["outside_diameter_m"], Json::from(0.11));
+        assert_eq!(first["inner_diameter_m"], Json::from(0.1032));
+        assert_eq!(first["wall_thickness_m"], Json::from(0.0034));
+        assert_eq!(first["segment_length_m"], Json::from(6.0));
+        assert_eq!(first["joint_type"], Json::from("cementada"));
+        let spec = &first["specification"];
+        let line = spec[SPEC_SOURCE_KEY].as_str().unwrap();
+        assert!(line.starts_with("catálogo Plastigama"), "{line}");
+        assert!(line.contains("Rev.: 2021-11-07"), "the edition: {line}");
+        assert!(line.contains("pág. 2"), "the row's table and page: {line}");
+        for name in [
+            "outside_diameter_m",
+            "inner_diameter_m",
+            "wall_thickness_m",
+            "segment_length_m",
+            "joint_type",
+        ] {
+            assert_eq!(spec[name], Json::from(FROM_CATALOGUE), "{name}");
+        }
+
+        let mut other = demo_catalogue(PVC_CATALOGUE);
+        other.manufacturer = "Otro fabricante".into();
+        let row = other
+            .pipes
+            .iter_mut()
+            .find(|q| q.dn == 110.0 && q.class == PVC_CLASS)
+            .unwrap();
+        row.inside_diameter_mm = Measure::Value(102.4);
+        row.wall_mm = Measure::Value(3.8);
+        assign(&mut p, Network::Agua, other);
+        let second = r.recipe.params_for_link(&p, &l).unwrap();
+        assert_eq!(second["inner_diameter_m"], Json::from(0.1024));
+        assert_eq!(second["wall_thickness_m"], Json::from(0.0038));
+        assert!(
+            second["specification"][SPEC_SOURCE_KEY]
+                .as_str()
+                .unwrap()
+                .starts_with("catálogo Otro fabricante")
+        );
+        assert_ne!(
+            r.key(&first),
+            r.key(&second),
+            "another catalogue, another piece"
+        );
+    }
+
+    #[test]
+    fn without_a_catalogue_the_pipe_is_drawn_and_labelled_without_manufacturer_spec() {
+        let r = pipe_recipe();
+        let p = crate::demo_cadena::cadena();
+        let l = water_pipe(&p, "PVC", 110, Some(PVC_CLASS));
+        let set = r.recipe.params_for_link(&p, &l).unwrap();
+        assert_eq!(set["outside_diameter_m"], Json::Null);
+        assert_eq!(
+            set["inner_diameter_m"],
+            Json::from(0.11),
+            "the DN, as in F17-04"
+        );
+        assert_eq!(
+            set["wall_thickness_m"],
+            Json::from(l.datos["espesor_pared"].valor)
+        );
+        assert!(set["segment_length_m"].is_object(), "the shape table");
+        let spec = &set["specification"];
+        assert_eq!(spec[SPEC_SOURCE_KEY], Json::from(NO_MANUFACTURER_SPEC));
+        assert_eq!(spec["wall_thickness_m"], Json::from(NO_MANUFACTURER_SPEC));
+        assert_eq!(
+            spec["outside_diameter_m"],
+            Json::from(format!("— · {NO_MANUFACTURER_SPEC}"))
+        );
+        assert_eq!(r.recipe.source_line(&set), Some(NO_MANUFACTURER_SPEC));
+        let why = r.recipe.catalogue_source_for_link(&p, &l).unwrap();
+        assert!(why.unwrap_err().contains("no tiene catálogo de agua"));
+
+        let entry = baked_entry(&r, &r.key(&set), &set, &tiny_glb()).unwrap();
+        assert_eq!(entry.extras[SPEC_EXTRA], NO_MANUFACTURER_SPEC);
+        let (line, values) = piece_source(&entry).unwrap();
+        assert_eq!(line, NO_MANUFACTURER_SPEC);
+        assert!(
+            values
+                .iter()
+                .any(|(k, v)| k == "wall_thickness_m" && v == NO_MANUFACTURER_SPEC),
+            "{values:?}"
+        );
+    }
+
+    #[test]
+    fn a_pipe_matches_its_network_material_dn_and_class_or_says_why_not() {
+        let r = pipe_recipe();
+        let mut p = crate::demo_cadena::cadena();
+        assign(&mut p, Network::Agua, demo_catalogue(PVC_CATALOGUE));
+        let why = |l: &Link| {
+            r.recipe
+                .catalogue_source_for_link(&p, l)
+                .unwrap()
+                .unwrap_err()
+        };
+        assert!(why(&water_pipe(&p, "PVC", 110, None)).contains("clase"));
+        assert!(why(&water_pipe(&p, "PVC", 110, Some("S 99"))).contains("clase «S 99»"));
+        assert!(why(&water_pipe(&p, "PVC", 200, Some(PVC_CLASS))).contains("DN 200"));
+        assert!(why(&water_pipe(&p, "PEAD", 110, Some(PVC_CLASS))).contains("«PEAD»"));
+        let mut sewer = water_pipe(&p, "PVC", 110, Some(PVC_CLASS));
+        sewer.family = "saneamiento.tuberia".into();
+        assert!(
+            why(&sewer).contains("saneamiento"),
+            "one catalogue per network"
+        );
+        let matched = water_pipe(&p, "pvc", 110, Some(" s 16 (0,80 mpa) "));
+        assert!(
+            r.recipe
+                .catalogue_source_for_link(&p, &matched)
+                .unwrap()
+                .is_ok(),
+            "material and class are compared as written, without case or edge spaces"
+        );
+    }
+
+    /// D22, F20-00c: a value the row declares `no_publicado` is not invented. A bore the outside
+    /// diameter and the wall already give stays `—`; the laying length and a joint the row does
+    /// not settle fall back to the recipe's shape tables, each one labelled.
+    #[test]
+    fn a_declared_gap_falls_back_value_by_value_and_says_so() {
+        let r = pipe_recipe();
+        let mut p = crate::demo_cadena::cadena();
+        assign(&mut p, Network::Agua, demo_catalogue(HDPE_CATALOGUE));
+        let l = water_pipe(&p, "PEAD", 110, Some("PE 100 SDR 11 (S 5, PN 16)"));
+        let set = r.recipe.params_for_link(&p, &l).unwrap();
+        assert_eq!(set["outside_diameter_m"], Json::from(0.11));
+        assert_eq!(set["wall_thickness_m"], Json::from(0.01));
+        assert_eq!(
+            set["inner_diameter_m"],
+            Json::Null,
+            "not derived from OD and wall"
+        );
+        assert!(set["segment_length_m"].is_object(), "the shape table");
+        assert!(set["joint_type"].is_object(), "the shape table");
+        let spec = &set["specification"];
+        assert!(
+            spec[SPEC_SOURCE_KEY]
+                .as_str()
+                .unwrap()
+                .starts_with("catálogo")
+        );
+        assert_eq!(spec["outside_diameter_m"], Json::from(FROM_CATALOGUE));
+        assert_eq!(
+            spec["inner_diameter_m"],
+            Json::from(format!(
+                "no_publicado en el catálogo: — · {NO_MANUFACTURER_SPEC}"
+            ))
+        );
+        assert_eq!(
+            spec["segment_length_m"],
+            Json::from(format!(
+                "no_publicado en el catálogo: {NO_MANUFACTURER_SPEC}"
+            ))
+        );
+        let joint = spec["joint_type"].as_str().unwrap();
+        assert!(
+            joint.starts_with("varias juntas (termofusion, electrofusion"),
+            "{joint}"
+        );
+        assert!(joint.ends_with(NO_MANUFACTURER_SPEC), "{joint}");
+    }
+
+    #[test]
+    fn a_joint_the_recipe_cannot_draw_is_a_gap_not_a_guess() {
+        let r = pipe_recipe();
+        let mut p = crate::demo_cadena::cadena();
+        let mut c = demo_catalogue(PVC_CATALOGUE);
+        for row in &mut c.pipes {
+            row.joints = vec![catalogue::Joint::Flange];
+        }
+        assign(&mut p, Network::Agua, c);
+        let set = r
+            .recipe
+            .params_for_link(&p, &water_pipe(&p, "PVC", 110, Some(PVC_CLASS)))
+            .unwrap();
+        assert!(set["joint_type"].is_object(), "the shape table");
+        assert!(
+            set["specification"]["joint_type"]
+                .as_str()
+                .unwrap()
+                .starts_with("junta «brida» que la receta no dibuja"),
+            "{}",
+            set["specification"]
+        );
+    }
+
+    #[test]
+    fn an_elbow_takes_its_angle_and_ports_from_the_catalogue_elbow_of_its_pipes() {
+        let r = recipe("build_elbow");
+        let (mut p, n) = fitting(
+            "comun.accesorio",
+            "codo",
+            &[("TB-1", true, 180.0, 110), ("TB-2", false, 44.7, 110)],
+        );
+        let alone = r.recipe.params_for_node(&p, &n).unwrap();
+        assert_eq!(
+            alone["specification"][SPEC_SOURCE_KEY],
+            Json::from(NO_MANUFACTURER_SPEC)
+        );
+        assert_eq!(alone["angle_deg"], Json::Null);
+
+        assign(&mut p, Network::Agua, demo_catalogue(PVC_CATALOGUE));
+        let set = r.recipe.params_for_node(&p, &n).unwrap();
+        assert_eq!(set["angle_deg"], Json::from(45.0));
+        let line = set["specification"][SPEC_SOURCE_KEY].as_str().unwrap();
+        assert!(line.contains("«Codo E/C 45°»"), "{line}");
+        assert_eq!(set["insertion_m"], Json::Null, "no_publicado: not invented");
+        assert!(
+            set["specification"]["insertion_m"]
+                .as_str()
+                .unwrap()
+                .starts_with("no_publicado en el catálogo"),
+        );
+        assert_ne!(r.key(&alone), r.key(&set));
+
+        // A 30° bend has no catalogue elbow: drawn generic, and said so.
+        let (mut p, n) = fitting(
+            "comun.accesorio",
+            "codo",
+            &[("TB-1", true, 180.0, 110), ("TB-2", false, 30.0, 110)],
+        );
+        assign(&mut p, Network::Agua, demo_catalogue(PVC_CATALOGUE));
+        let why = r.recipe.catalogue_source_for_node(&p, &n).unwrap();
+        assert!(why.unwrap_err().contains("codo de 30°"));
+    }
+
+    #[test]
+    fn a_published_insertion_reaches_every_port_by_name() {
+        let r = recipe("build_tee");
+        let (mut p, mut n) = fitting(
+            "comun.accesorio",
+            "tee",
+            &[
+                ("TB-0", false, 90.0, 63),
+                ("TB-5", true, 180.0, 110),
+                ("TB-6", false, 0.0, 110),
+            ],
+        );
+        n.attrs.insert("dn_ramal".into(), Value::Int(63));
+        let mut c = demo_catalogue(PVC_CATALOGUE);
+        c.fittings.push(catalogue::Fitting {
+            kind: FittingType::Tee,
+            angle_deg: None,
+            ports: [110.0, 110.0, 63.0]
+                .map(|dn| catalogue::Port {
+                    dn,
+                    junta: catalogue::Joint::SolventCement,
+                    insertion_mm: Measure::Value(if dn == 63.0 { 38.0 } else { 61.0 }),
+                })
+                .to_vec(),
+            reference: "pág. 9, tee reducida".into(),
+        });
+        assign(&mut p, Network::Agua, c);
+        let set = r.recipe.params_for_node(&p, &n).unwrap();
+        assert_eq!(
+            set["insertion_m"],
+            serde_json::json!({ "entrada__1": 0.061, "salida__2": 0.061, "salida__3": 0.038 })
+        );
+        assert_eq!(
+            set["specification"]["insertion_m"],
+            Json::from(FROM_CATALOGUE)
+        );
+    }
+
+    #[test]
+    fn a_hand_given_set_is_drawn_without_manufacturer_spec() {
+        let r = pipe_recipe();
+        let given = ParamSet::from([
+            ("dn_mm".to_string(), Json::from(200)),
+            ("inner_diameter_m".to_string(), Json::from(0.2)),
+            ("wall_thickness_m".to_string(), Json::from(0.0049)),
+            ("pipe_material".to_string(), Json::from("PVC")),
+            ("system".to_string(), Json::from("saneamiento")),
+        ]);
+        let set = r.recipe.params_from_given(&given).unwrap();
+        assert_eq!(r.recipe.source_line(&set), Some(NO_MANUFACTURER_SPEC));
+        let mut claims_a_catalogue = given.clone();
+        claims_a_catalogue.insert("outside_diameter_m".into(), Json::from(0.21));
+        assert!(r.recipe.params_from_given(&claims_a_catalogue).is_err());
+    }
+
+    fn tiny_glb() -> Vec<u8> {
+        crate::gltf::glb_desde_vertices(&BTreeMap::from([(
+            "modelo".to_string(),
+            [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+                .map(|pos| crate::gltf::Vertice {
+                    pos,
+                    normal: [0.0, 0.0, 1.0],
+                    color: [0.5, 0.5, 0.5],
+                })
+                .into_iter()
+                .collect(),
+        )]))
+        .unwrap()
     }
 
     #[test]

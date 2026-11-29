@@ -30,13 +30,38 @@ def validate(p):
     check_positive(p, ["dn_mm", "body_od_dn", "socket_od_dn", "socket_length_dn",
                        "bend_radius_dn", "max_arm_dn", "segments", "steps_per_quarter"])
     check_ports(p["ports"], 2)
+    check_catalogue(p)
+
+
+def check_catalogue(p):
+    if p["angle_deg"] is not None and not 0 < p["angle_deg"] <= 180:
+        raise SystemExit("angle_deg must be in (0, 180] or null")
+    given = p["insertion_m"]
+    if given is not None and sorted(given) != sorted(q["name"] for q in p["ports"]):
+        raise SystemExit("insertion_m must give every port by name, or be null")
+    if not isinstance(p["specification"].get("fuente"), str):
+        raise SystemExit("specification must say where the measures come from (fuente)")
+
+
+def socket_length(p, port, dn):
+    """Insertion depth the catalogue gives this port, else the recipe's proportion of the DN."""
+    given = p["insertion_m"]
+    return given[port["name"]] if given is not None else p["socket_length_dn"] * dn
+
+
+def bend_angle_deg(p):
+    """The catalogue elbow's angle, turned the way the pipes go; without a row, the drawn one."""
+    drawn = p["ports"][1]["azimuth_deg"]
+    if p["angle_deg"] is None:
+        return drawn
+    return math.copysign(p["angle_deg"], drawn)
 
 
 def layout(p):
-    """Bend angle, bend radius and arm length, from the ports and the shape values."""
+    """Bend angle, bend radius and arm lengths, from the ports, the catalogue and the shape."""
     dn = p["dn_mm"] / 1000.0
-    turn = math.radians(p["ports"][1]["azimuth_deg"])
-    socket = p["socket_length_dn"] * dn
+    turn = math.radians(bend_angle_deg(p))
+    sockets = [socket_length(p, port, dn) for port in p["ports"]]
     radius = p["bend_radius_dn"] * dn
     half = abs(turn) / 2
     tangent = radius * math.tan(half)
@@ -45,7 +70,7 @@ def layout(p):
     if tangent > p["max_arm_dn"] * dn:
         tangent = p["max_arm_dn"] * dn
         radius = tangent / math.tan(half)
-    return {"dn": dn, "turn": turn, "radius": radius, "tangent": tangent, "socket": socket}
+    return {"dn": dn, "turn": turn, "radius": radius, "tangent": tangent, "sockets": sockets}
 
 
 def build(p):
@@ -54,32 +79,33 @@ def build(p):
     axis_z = dn / 2
     body_r = p["body_od_dn"] * dn / 2
     socket_r = p["socket_od_dn"] * dn / 2
-    reach = g["tangent"] + g["socket"]
-    start = (-reach, 0.0, axis_z)
+    s_in, s_out = g["sockets"]
+    reaches = [g["tangent"] + s_in, g["tangent"] + s_out]
+    start = (-reaches[0], 0.0, axis_z)
     if abs(math.degrees(g["turn"])) >= STRAIGHT_BELOW_DEG:
-        legs = [("straight", g["socket"]), ("bend", g["turn"], g["radius"]),
-                ("straight", g["socket"])]
+        legs = [("straight", s_in), ("bend", g["turn"], g["radius"]), ("straight", s_out)]
     else:
-        legs = [("straight", 2 * reach)]
+        legs = [("straight", sum(reaches))]
     (body, _, _) = bent_tube(start, (1.0, 0.0, 0.0), UP, body_r, legs, seg,
                              p["steps_per_quarter"])
 
-    outlet = plan_direction(p["ports"][1]["azimuth_deg"])
+    outlet = plan_direction(bend_angle_deg(p))
     inlet = (-1.0, 0.0, 0.0)
     ends = [(inlet, (1.0, 0.0, 0.0)), (outlet, scale(outlet, -1.0))]
     sockets = []
-    for direction, inward in ends:
+    for (direction, inward), reach, length in zip(ends, reaches, g["sockets"]):
         mouth = (direction[0] * reach, direction[1] * reach, axis_z)
-        sockets.append(cylinder(mouth, inward, UP, g["socket"], socket_r, seg))
+        sockets.append(cylinder(mouth, inward, UP, length, socket_r, seg))
 
     piece = Piece(FAMILY, SUBTYPE, f"DN{p['dn_mm']:g}", {
         "redes_dn_mm": p["dn_mm"],
         "redes_angulo_deg": round(math.degrees(g["turn"]), 6),
+        "redes_fuente": p["specification"]["fuente"],
     })
     piece.part("cuerpo", [body], p["material"])
     piece.part("embocaduras", sockets, p["material"])
     piece.invert_anchor()
-    for i, (port, (direction, _)) in enumerate(zip(p["ports"], ends), start=1):
+    for i, (port, (direction, _), reach) in enumerate(zip(p["ports"], ends, reaches), start=1):
         location = (direction[0] * reach, direction[1] * reach, axis_z)
         piece.port_anchor(port, location, i)
 

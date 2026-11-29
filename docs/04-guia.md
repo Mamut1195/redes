@@ -207,7 +207,33 @@ por **red y material** (otro de la misma red y material lo reemplaza, con aviso)
 `fuentes`; `proyecto info` lo lista en `catalogos`. El radio de curvatura se guarda como lo
 publica la ficha: metros o `{"veces_de": 25}`. Ejemplos con valores publicados y su página en
 `demo/catalogos/` (PVC Plastigama E/C, PEAD Pavco Wavin NTP ISO 4427-2). La ficha la traduce un agente con
-la skill `skills/redes-catalogo` (F20-00b). Las recetas aún no lo leen (F20-00c).
+la skill `skills/redes-catalogo` (F20-00b).
+
+**Piezas con las medidas del catálogo (F20-00c, D22).** `biblioteca hornear` con las recetas de
+tubería, codo, tee y reducción toma cada medida de la fila del catálogo que le toca al objeto:
+
+- **Tubo**: la fila de su red (familia `agua.*` o `saneamiento.*`), su `material` (escrito como
+  quiera: «PVC», «Hierro dúctil» = `pvc`, `hierro_ductil`; no se supone nada más), su DN y su
+  `clase_tuberia` (igual a la `clase` del catálogo, sin distinguir mayúsculas). Da diámetro
+  exterior, interior, espesor, longitud de tubo y la junta si la fila lista una sola.
+- **Accesorio**: la red de sus tramos, su `material`, su tipo (`codo`, `tee`, `reduccion`), los DN
+  de sus bocas y, en un codo, el ángulo con que está dibujado (al paso de la receta). Da el ángulo
+  y la cota de inserción de cada boca.
+
+Sin catálogo, o sin fila que cuadre, la pieza se dibuja como en F17-04/F17-05 (diámetro interior o DN
+y espesor del tramo, tablas de forma de la receta) y se rotula **«sin especificación de fabricante»**. Lo que la
+fila declara `no_publicado`/`no_aplica` no se inventa: el valor queda `—` si la pieza se dibuja
+sin él (el interior de un PEAD con exterior y espesor), o la receta usa su tabla de forma para
+**ese valor** (longitud, junta, inserción) y lo rotula. Una junta que la receta no dibuja
+(electrofusión, brida, mecánica, roscada) o una fila con varias juntas cuenta igual. La fuente se
+ve en tres sitios: la salida de `hornear` (`especificacion.de_catalogo` y la lista
+`sin_especificacion` con el motivo de cada objeto; con `--parametros`, `fuente` por juego, que a
+mano siempre es «sin especificación de fabricante»), el manifiesto (`horneado.especificacion` y
+`horneado.especificacion.<parámetro>`) junto con el `.blend` de revisión (propiedad
+`redes_specification` de la escena y `redes_fuente` de cada parte), y el inspector de la app
+(sección «Pieza horneada»: línea de fuente con catálogo, documento, edición y tabla/página, y la
+fuente de cada valor, en ámbar lo genérico). Como la fuente es parámetro, el mismo tubo con dos
+catálogos da dos piezas, cada una con sus medidas.
 
 La app **no adivina** formatos ajenos. Un DXF de Civil 3D, un GeoJSON de un SIG, un `.inp` o un
 Excel los adapta un agente con la skill `skills/redes-ingesta`, que escribe un `redes.plan/1`.

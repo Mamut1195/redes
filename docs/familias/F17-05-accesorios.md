@@ -179,3 +179,13 @@ Escenas nuevas de la app: `codo-modelo`, `tee-modelo`, `reduccion-modelo`, `valv
    marco de puertos movería los extremos de los tubos a anclas sin girar. Hornear no lo usa.
 8. Resuelto al integrar con F17-04: el tubo acaba en la boca del puerto y ya no asoma por la esquina del
    codo (`codo-modelo.png`).
+
+## F20-00c: medidas del catálogo del fabricante (D22)
+
+Codo, tee y reducción buscan en el catálogo de la red de sus tramos la fila de su `material`, tipo
+y DN de las bocas (el codo, también su ángulo al paso de la receta). Con fila, el codo se dibuja
+con el ángulo del catálogo y cada boca con su `insercion_mm`; la inserción `no_publicado` deja
+`insertion_m` en `null` y la boca usa la proporción `socket_length_dn` de la receta, rotulada.
+Sin fila (un giro de 30° sin codo de 30° en el catálogo, otra red, otro material), la pieza es la
+de esta ficha, rotulada «sin especificación de fabricante». Las válvulas y el hidrante no leen
+catálogo todavía. Ver docs/04 §5.2 y D22.

@@ -12,6 +12,7 @@ use std::time::Instant;
 
 use redes_core::bake::{self, LoadedRecipe, ParamSet};
 use redes_core::biblioteca::Biblioteca;
+use redes_core::catalogue::NO_MANUFACTURER_SPEC;
 use redes_core::envelope::{Diagnostic, Envelope, Severity};
 use redes_core::model::Project;
 use serde_json::json;
@@ -164,8 +165,9 @@ pub fn from_given_params(args: &HornearArgs, dry: bool) -> Envelope {
     Envelope::ok(CMD).with_data(json!({
         "receta": loaded.name,
         "carpeta": library.display().to_string(),
-        "juegos": keyed.iter().map(|(key, _)| json!({
+        "juegos": keyed.iter().map(|(key, set)| json!({
             "clave": key,
+            "fuente": loaded.recipe.source_line(set),
             "archivo": absolute(&bake::cached_glb(&library, key)).display().to_string(),
             "blend": (!args.sin_blend)
                 .then(|| absolute(&bake::cached_blend(&library, key)).display().to_string()),
@@ -212,6 +214,7 @@ pub fn from_project(
             target: Target::Node,
             code: n.code.clone(),
             outcome,
+            source: loaded.recipe.catalogue_source_for_node(p, n),
         });
     }
     // A pipe recipe bakes one segment per DN, wall and material, not one per link (F17-04).
@@ -219,7 +222,8 @@ pub fn from_project(
         objects.push(Baked {
             target: Target::Link,
             code: l.code.clone(),
-            outcome: loaded.recipe.params_for_link(l).map(&mut keyed),
+            outcome: loaded.recipe.params_for_link(p, l).map(&mut keyed),
+            source: loaded.recipe.catalogue_source_for_link(p, l),
         });
     }
 
@@ -283,6 +287,7 @@ pub fn from_project(
                 "tramo": u.link,
                 "motivo": u.reason,
             })).collect::<Vec<_>>(),
+            "especificacion": specification_report(&objects),
             "horneado": report.to_json(dry),
             "guardado": !dry,
         }))
@@ -301,6 +306,33 @@ struct Baked {
     target: Target,
     code: String,
     outcome: Result<String, Vec<String>>,
+    /// The catalogue row it is drawn with, or why it has none (D22); `None` if the recipe reads
+    /// no catalogue.
+    source: Option<Result<String, String>>,
+}
+
+/// How many pieces take their measures from the catalogue, and which are drawn «sin
+/// especificación de fabricante» and why, said in the output of every bake (D22).
+fn specification_report(objects: &[Baked]) -> serde_json::Value {
+    let with_source: Vec<(&Baked, &Result<String, String>)> = objects
+        .iter()
+        .filter(|b| b.outcome.is_ok())
+        .filter_map(|b| b.source.as_ref().map(|s| (b, s)))
+        .collect();
+    if with_source.is_empty() {
+        return serde_json::Value::Null;
+    }
+    json!({
+        "de_catalogo": with_source.iter().filter(|(_, s)| s.is_ok()).count(),
+        "sin_especificacion": with_source
+            .iter()
+            .filter_map(|(b, s)| s.as_ref().err().map(|why| json!({
+                "codigo": b.code,
+                "rotulo": NO_MANUFACTURER_SPEC,
+                "motivo": why,
+            })))
+            .collect::<Vec<_>>(),
+    })
 }
 
 fn record_pieces(

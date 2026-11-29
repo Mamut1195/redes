@@ -134,6 +134,20 @@ pub enum Joint {
     Threaded,
 }
 
+impl Joint {
+    pub fn key(self) -> &'static str {
+        match self {
+            Joint::Elastomeric => "elastomerica",
+            Joint::SolventCement => "cementada",
+            Joint::ButtFusion => "termofusion",
+            Joint::Electrofusion => "electrofusion",
+            Joint::Flange => "brida",
+            Joint::Mechanical => "mecanica",
+            Joint::Threaded => "roscada",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FittingType {
@@ -184,6 +198,15 @@ pub enum Gap {
     /// It does not exist for this pipe or joint (e.g. joint deflection of a fused joint).
     #[serde(rename = "no_aplica")]
     NotApplicable,
+}
+
+impl Gap {
+    pub fn key(self) -> &'static str {
+        match self {
+            Gap::NotPublished => "no_publicado",
+            Gap::NotApplicable => "no_aplica",
+        }
+    }
 }
 
 /// A measure as the data sheet gives it: a number in the unit of the field name, or a gap.
@@ -675,3 +698,166 @@ fn fmt_num(v: f64) -> String {
         v.to_string()
     }
 }
+
+/// How a piece drawn without a catalogue entry is labelled, wherever its source is shown (D22).
+pub const NO_MANUFACTURER_SPEC: &str = "sin especificación de fabricante";
+
+/// The key a material written by hand stands for: «PVC» and «Hierro dúctil» are `pvc` and
+/// `hierro_ductil`. Nothing else is assumed: «PE» or «HDPE» are not `pead`.
+pub fn material_key(text: &str) -> String {
+    let plain: String = text
+        .trim()
+        .to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'á' | 'à' | 'ä' => 'a',
+            'é' | 'è' | 'ë' => 'e',
+            'í' | 'ì' | 'ï' => 'i',
+            'ó' | 'ò' | 'ö' => 'o',
+            'ú' | 'ù' | 'ü' => 'u',
+            'ñ' => 'n',
+            '-' => ' ',
+            other => other,
+        })
+        .collect();
+    plain.split_whitespace().collect::<Vec<_>>().join("_")
+}
+
+fn same_class(a: &str, b: &str) -> bool {
+    a.trim().to_lowercase() == b.trim().to_lowercase()
+}
+
+/// One row of the project's catalogue that an object of the network matches, with its catalogue.
+#[derive(Clone, Copy, Debug)]
+pub struct Entry<'a> {
+    pub catalogue: &'a AssignedCatalogue,
+    pub row: Row<'a>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Row<'a> {
+    Pipe(&'a Pipe),
+    Fitting(&'a Fitting),
+}
+
+impl Entry<'_> {
+    pub fn reference(&self) -> &str {
+        match self.row {
+            Row::Pipe(p) => &p.reference,
+            Row::Fitting(f) => &f.reference,
+        }
+    }
+
+    /// The source line of every value taken from this row: catalogue, document and table/page.
+    pub fn source_line(&self) -> String {
+        let c = &self.catalogue.catalogo;
+        format!(
+            "catálogo {} · {}; {} ({}); {}",
+            c.manufacturer,
+            c.line,
+            c.source.document,
+            c.source.edition,
+            self.reference()
+        )
+    }
+}
+
+/// The catalogue the network uses for this material, or why there is none.
+fn catalogue_for<'a>(
+    p: &'a Project,
+    network: Network,
+    material: &str,
+) -> Result<&'a AssignedCatalogue, String> {
+    let key = material_key(material);
+    let found = p
+        .catalogos
+        .iter()
+        .find(|c| c.red == network && c.material().key() == key);
+    let Some(c) = found else {
+        return Err(format!(
+            "el proyecto no tiene catálogo de {} para el material «{material}»",
+            network.key()
+        ));
+    };
+    if c.catalogo.dn_unit != DnUnit::Millimetres {
+        return Err(format!(
+            "el catálogo de {} da el DN en pulgadas y el objeto en mm: no se convierte",
+            c.catalogo.manufacturer
+        ));
+    }
+    Ok(c)
+}
+
+/// The pipe row of the network's catalogue with the link's material, DN and class (D22).
+pub fn pipe_entry<'a>(
+    p: &'a Project,
+    network: Network,
+    material: &str,
+    dn_mm: u32,
+    class: Option<&str>,
+) -> Result<Entry<'a>, String> {
+    let catalogue = catalogue_for(p, network, material)?;
+    let Some(class) = class.filter(|c| !c.trim().is_empty()) else {
+        return Err("el tramo no declara su clase (clase_tuberia)".into());
+    };
+    catalogue
+        .catalogo
+        .pipes
+        .iter()
+        .find(|row| row.dn == f64::from(dn_mm) && same_class(&row.class, class))
+        .map(|row| Entry {
+            catalogue,
+            row: Row::Pipe(row),
+        })
+        .ok_or_else(|| {
+            format!(
+                "el catálogo de {} no tiene DN {dn_mm} clase «{class}»",
+                catalogue.catalogo.manufacturer
+            )
+        })
+}
+
+/// The fitting row of the network's catalogue of this kind, material and port DNs; an elbow must
+/// also have the angle it is drawn with (D22).
+pub fn fitting_entry<'a>(
+    p: &'a Project,
+    network: Network,
+    material: &str,
+    kind: &str,
+    port_dns: &[u32],
+    angle_deg: Option<f64>,
+) -> Result<Entry<'a>, String> {
+    let catalogue = catalogue_for(p, network, material)?;
+    let mut wanted: Vec<f64> = port_dns.iter().map(|d| f64::from(*d)).collect();
+    wanted.sort_by(f64::total_cmp);
+    let angle_matches = |f: &Fitting| match (f.angle_deg, angle_deg) {
+        (Some(a), Some(b)) => (a - b).abs() < ANGLE_TOLERANCE_DEG,
+        (_, None) => true,
+        (None, Some(_)) => false,
+    };
+    catalogue
+        .catalogo
+        .fittings
+        .iter()
+        .find(|f| {
+            let mut dns: Vec<f64> = f.ports.iter().map(|q| q.dn).collect();
+            dns.sort_by(f64::total_cmp);
+            f.kind.key() == kind && dns == wanted && angle_matches(f)
+        })
+        .map(|row| Entry {
+            catalogue,
+            row: Row::Fitting(row),
+        })
+        .ok_or_else(|| {
+            let dns: Vec<String> = port_dns.iter().map(u32::to_string).collect();
+            let angle = angle_deg.map_or(String::new(), |a| format!(" de {}°", fmt_num(a)));
+            format!(
+                "el catálogo de {} no tiene {kind}{angle} DN {}",
+                catalogue.catalogo.manufacturer,
+                dns.join("×")
+            )
+        })
+}
+
+/// An elbow drawn at 45.0° is the catalogue's 45° elbow; the drawn angle is already stepped.
+const ANGLE_TOLERANCE_DEG: f64 = 0.5;

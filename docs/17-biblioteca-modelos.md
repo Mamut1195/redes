@@ -369,6 +369,18 @@ número de piezas distintas pesa en redes reales (§11.5); hoy no hace falta.
   - `"desde": "forma"`: un detalle de dibujo fijado por la receta (altura del cono, diámetro de la
     boca, espesor y material de la tapa, segmentos). Es parte de la receta versionada, entra en la
     clave y en el manifiesto (`horneado.*`), y **nunca** se convierte en `Dato` ni alimenta cantidades.
+  - `"desde": "catalogo"` (F20-00c, D22): un campo de la fila del catálogo del fabricante que le toca
+    al objeto (`campo`: `diametro_exterior_mm`, `diametro_interior_mm`, `espesor_mm`, `longitud_m`,
+    `junta`, `angulo_grados`, `insercion_mm`; `unidad` de la receta, mm → m se convierte; `valores`
+    opcional: lo que la receta sabe dibujar). Lleva dos respaldos obligatorios, que son fuentes como
+    las demás: `sin_catalogo` (sin fila) y `si_no_publica` (la fila lo declara `no_publicado`,
+    `no_aplica`, varias juntas o una que no está en `valores`). `"desde": "sin_dato"` es `null`: la
+    receta dibuja sin ese valor. `"desde": "especificacion"` junta la fuente de la pieza (`fuente`:
+    «catálogo fabricante · línea; documento (edición); referencia» o «sin especificación de
+    fabricante») y la de cada valor de catálogo; entra en la clave, en el `.blend` y en el manifiesto
+    (`horneado.especificacion`, `horneado.especificacion.<parámetro>`), y el inspector la muestra.
+    Con `--parametros` a mano no hay fila: los valores de catálogo cuyo `sin_catalogo` es dato se
+    dan a mano y la pieza sale «sin especificación de fabricante».
   Una prueba comprueba que las unidades de la receta coinciden con las del registro de familias.
 - **Núcleo** (`redes_core::bake`): resuelve los parámetros de un objeto, calcula la clave y arma la
   entrada del manifiesto. No ejecuta Blender.

@@ -751,6 +751,38 @@ fn section(t: &str) -> El {
     text(t).font(type_::SECTION).color(DIM).padding(4.0)
 }
 
+/// Where the baked piece of an object takes its measures (D22, F20-00c): the catalogue row, or
+/// «sin especificación de fabricante», and the source of each value. Nothing for a piece whose
+/// recipe reads no catalogue.
+fn piece_source_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
+    let piece = modelo.and_then(|id| {
+        let (_, bib) = s.bib.as_ref()?;
+        bib.piezas.iter().find(|x| x.id == id)
+    });
+    let Some((line, values)) = piece.and_then(redes_core::bake::piece_source) else {
+        return Vec::new();
+    };
+    let generic = |label: &str| label.contains(redes_core::catalogue::NO_MANUFACTURER_SPEC);
+    let mut rows = vec![
+        el().h(6.0),
+        section("Pieza horneada"),
+        text(format!("fuente: {line}"))
+            .key("pieza-fuente")
+            .font(type_::LABEL)
+            .color(if generic(&line) { WARN } else { INK })
+            .wrap(),
+    ];
+    for (param, label) in values {
+        rows.push(
+            text(format!("{param}: {label}"))
+                .font(type_::LABEL)
+                .color(if generic(&label) { WARN } else { DIM })
+                .wrap(),
+        );
+    }
+    rows
+}
+
 fn view(s: &State, _cx: &mut Cx<State>) -> El {
     // --- escena a un solo Shape (con `--gpu3d`, solo las líneas de los tubos lejanos) ---
     let mut shape = Shape::new();
@@ -1044,6 +1076,9 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             right = right.child(kv("cota solera", metros(n.cota_solera(), 3)));
             right = right.child(kv("altura", metros(n.altura_dato(), 2)));
             right = right.child(kv("diámetro", inner_diameter_text(n)));
+            for row in piece_source_rows(s, n.modelo.as_deref()) {
+                right = right.child(row);
+            }
             // Modelos de la biblioteca para esta familia: se eligen aquí, sin tocar la CLI.
             if let Some((_, bib)) = s.bib.clone() {
                 let candidatos: Vec<String> = bib
@@ -1143,6 +1178,9 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             let cotas = l.cotas_trazado();
             right = right.child(kv("cota inicial", metros(cotas.map(|c| c.0), 3)));
             right = right.child(kv("cota final", metros(cotas.map(|c| c.1), 3)));
+            for row in piece_source_rows(s, l.modelo.as_deref()) {
+                right = right.child(row);
+            }
             if !l.datos.is_empty() {
                 right = right.child(el().h(6.0));
                 right = right.child(section("Datos importados (no calculados)"));
@@ -1597,6 +1635,7 @@ fn main() {
             ("unidad", unit_close_up as fn(&mut State)),
             ("unidad-corte", unit_cut as fn(&mut State)),
             ("tubo", escena_tubo as fn(&mut State)),
+            ("fuente", source_scene as fn(&mut State)),
             ("tubo-corte", escena_tubo_corte as fn(&mut State)),
             ("validar", validacion::escena as fn(&mut State)),
         ],
@@ -1613,6 +1652,30 @@ fn main() {
 /// review any baked structure), else the sample manhole.
 fn scene_object(p: &Project) -> Option<String> {
     requested_object(p, rune::extra_args()).or_else(|| sample_manhole(p))
+}
+
+/// Scene `fuente`: the node or link named with `--objeto`, selected and framed with what lies
+/// within 10 m, so the inspector shows where its baked piece takes its measures (F20-00c).
+fn source_scene(s: &mut State) {
+    let code = rune::extra_args()
+        .iter()
+        .skip_while(|a| *a != "--objeto")
+        .nth(1)
+        .cloned();
+    let centre = code.as_deref().and_then(|c| {
+        let p = &s.project;
+        p.node_by_code(c).map(|n| n.pos).or_else(|| {
+            let l = p.link_by_code(c)?;
+            let (a, b) = (l.path.first()?.p2(), l.path.last()?.p2());
+            Some(redes_core::geom::P2::new(
+                (a.x + b.x) / 2.0,
+                (a.y + b.y) / 2.0,
+            ))
+        })
+    });
+    s.sel = code;
+    s.layers.terreno = false;
+    frame_around(s, centre, 10.0);
 }
 
 fn requested_object(p: &Project, args: &[String]) -> Option<String> {

@@ -10,6 +10,11 @@ A link is never baked whole: networks reach 20 000 links of any length. One segm
 DN, wall, material and system, and the viewer lays it along the link (full segments plus a cut
 one at the end, made by stretching the barrel, which is prismatic along the axis).
 
+Measures come from the catalogue row of the link's network, material, DN and class (D22,
+F20-00c): outside diameter, bore or wall, laying length and joint. Without a row, or where the
+row declares a value not published, the recipe draws the link's bore and wall and its own shape
+tables, and `specification` says so value by value («sin especificación de fabricante»).
+
 Frame of the piece: X along the pipe axis, Z up, metres. The origin is the spigot end on the
 axis; the next segment's spigot end sits at x = laying length, inside this segment's socket.
 The empties "entrada" (x = 0) and "salida" (x = laying length) mark both ends of the axis.
@@ -18,7 +23,8 @@ Parts (each a closed solid of revolution with explicit vertices and faces):
 - "cuerpo": barrel from the spigot end (with its chamfer) to where the bell starts. The viewer
   stretches only this part to draw the cut segment at the end of a link.
 - "campana": bell (taper and socket, with the gasket groove) or, for butt-fused pipes, the weld bead.
-- "junta": rubber ring in the socket groove (only in bell and spigot joints).
+- "junta": rubber ring in the socket groove (only in rubber-ring joints; a cemented socket has
+  neither groove nor ring).
 """
 
 import math
@@ -35,7 +41,9 @@ PIECE = "tuberia"
 START_ANCHOR = "entrada"
 END_ANCHOR = "salida"
 SYSTEMS = {"agua", "saneamiento"}
-JOINT_TYPES = {"campana_espiga", "termofusion"}
+JOINT_TYPES = {"campana_espiga", "elastomerica", "cementada", "termofusion"}
+# Joints whose socket holds a rubber ring; a cemented socket has none.
+RING_JOINTS = {"campana_espiga", "elastomerica"}
 OTHER_MATERIAL = "otro"
 
 # Display colours (forma): the viewer reads baseColorFactor. Plastic pipes keep the colour the
@@ -61,7 +69,6 @@ MATERIAL_COLOURS = {
 NEUTRAL_GREY = (0.6, 0.6, 0.6)
 
 POSITIVE = [
-    "inner_diameter_m",
     "wall_thickness_m",
     "socket_depth_ratio",
     "socket_depth_min_m",
@@ -80,9 +87,12 @@ def material_key(name):
     return "_".join(plain.lower().replace("-", " ").split())
 
 
-def by_material(table, material):
+def by_material(value, material):
+    """A catalogue value as it is, or the recipe's shape table looked up by material."""
+    if not isinstance(value, dict):
+        return value
     key = material_key(material)
-    return table[key] if key in table else table[OTHER_MATERIAL]
+    return value[key] if key in value else value[OTHER_MATERIAL]
 
 
 def validate(p):
@@ -93,9 +103,16 @@ def validate(p):
         sys.exit("dn_mm must be a positive integer")
     if p["system"] not in SYSTEMS:
         sys.exit(f"system must be one of {sorted(SYSTEMS)}")
+    for name in ("outside_diameter_m", "inner_diameter_m"):
+        if p[name] is not None and not p[name] > 0:
+            sys.exit(f"{name} must be positive or null")
+    if p["outside_diameter_m"] is None and p["inner_diameter_m"] is None:
+        sys.exit("outside_diameter_m or inner_diameter_m is needed to draw the section")
     for table in ("segment_length_m", "joint_type"):
-        if OTHER_MATERIAL not in p[table]:
+        if isinstance(p[table], dict) and OTHER_MATERIAL not in p[table]:
             sys.exit(f"{table} needs an entry for {OTHER_MATERIAL!r}")
+    if not isinstance(p["specification"].get("fuente"), str):
+        sys.exit("specification must say where the measures come from (fuente)")
     if by_material(p["joint_type"], p["pipe_material"]) not in JOINT_TYPES:
         sys.exit(f"joint_type must be one of {sorted(JOINT_TYPES)}")
     start, end = p["gasket_span"]
@@ -104,15 +121,26 @@ def validate(p):
     if p["segments"] < 8:
         sys.exit("segments must be at least 8")
     g = layout(p)
+    if not 0 < g["ri"] < g["ro"]:
+        sys.exit("the bore does not fit in the outside diameter")
     if g["barrel_end"] <= g["chamfer"]:
         sys.exit("segment_length_m is too short for the bell of this pipe")
 
 
+def section_radii(p):
+    """Outside and bore radii from the measures there are: the catalogue gives the outside
+    diameter (and the bore or the wall); without it, the bore and wall of the link (D22)."""
+    outside, bore, wall = p["outside_diameter_m"], p["inner_diameter_m"], p["wall_thickness_m"]
+    if outside is not None:
+        ro = outside / 2
+        return ro, (bore / 2 if bore is not None else ro - wall)
+    return bore / 2 + wall, bore / 2
+
+
 def layout(p):
     """Radii and stations along X every part shares, derived from the parameters only."""
-    ri = p["inner_diameter_m"] / 2
-    t = p["wall_thickness_m"]
-    ro = ri + t
+    ro, ri = section_radii(p)
+    t = ro - ri
     length = by_material(p["segment_length_m"], p["pipe_material"])
     joint = by_material(p["joint_type"], p["pipe_material"])
     socket = max(p["socket_depth_min_m"], p["socket_depth_ratio"] * 2 * ro)
@@ -128,6 +156,7 @@ def layout(p):
         "length": length,
         "joint": joint,
         "fused": fused,
+        "ring": joint in RING_JOINTS,
         "socket": socket,
         "rs": rs,
         "rb": rb,
@@ -163,6 +192,9 @@ def bell_outline(p, g):
     mouth = floor + g["socket"]
     start, end = p["gasket_span"]
     groove0, groove1 = floor + start * g["socket"], floor + end * g["socket"]
+    if not g["ring"]:
+        return [(g["ri"], x0), (g["ro"], x0), (g["rb"], floor), (g["rb"], mouth),
+                (g["rs"], mouth), (g["rs"], floor), (g["ri"], floor)]
     return [
         (g["ri"], x0),
         (g["ro"], x0),
@@ -253,10 +285,12 @@ def tag(obj, p, g, part, mat_name):
     obj["redes_parte"] = part
     obj["redes_material"] = mat_name
     obj["redes_dn_mm"] = p["dn_mm"]
-    obj["redes_diametro_interior_m"] = p["inner_diameter_m"]
-    obj["redes_espesor_m"] = p["wall_thickness_m"]
+    obj["redes_diametro_exterior_m"] = round(2 * g["ro"], 6)
+    obj["redes_diametro_interior_m"] = round(2 * g["ri"], 6)
+    obj["redes_espesor_m"] = round(g["t"], 6)
     obj["redes_largo_tendido_m"] = g["length"]
     obj["redes_junta"] = g["joint"]
+    obj["redes_fuente"] = p["specification"]["fuente"]
 
 
 def build(p):
@@ -269,6 +303,7 @@ def build(p):
         parts.append(("campana", bead_outline(g), pipe_mat, p["pipe_material"]))
     else:
         parts.append(("campana", bell_outline(p, g), pipe_mat, p["pipe_material"]))
+    if g["ring"]:
         ring = material(p["gasket_material"],
                         MATERIAL_COLOURS.get(p["gasket_material"], NEUTRAL_GREY))
         parts.append(("junta", gasket_outline(p, g), ring, p["gasket_material"]))

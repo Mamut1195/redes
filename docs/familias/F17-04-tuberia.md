@@ -149,3 +149,14 @@ Cifras de 20k: `cargo test --release -p redes-core --test tubo_horneado -- --ign
 - Codos, tes y reducciones en los quiebres (F17-05): hoy el tramo sobre un quiebre sigue su cuerda.
 - La limpieza de la caché (piezas que ya no usa nadie) sigue abierta (docs/17 §11.6).
 - Exportar el glTF con los tubos horneados (hoy exporta el paramétrico, ya recortado en los pozos).
+
+## F20-00c: medidas del catálogo del fabricante (D22)
+
+Con un catálogo `redes.catalogo/1` asignado a la red y material del tramo (y la fila de su DN y
+`clase_tuberia`), la receta toma de la fila diámetro exterior, interior, espesor, longitud de tubo
+y junta (si lista una sola: `elastomerica` con anillo, `cementada` sin ranura ni anillo,
+`termofusion` con cordón). El exterior manda: el interior sale de la fila o, si la fila no lo
+publica, del exterior menos el espesor, y queda `—` como dato. Lo de esta ficha (interior o DN más
+`espesor_pared` del tramo, longitud y junta por material) queda como respaldo rotulado «sin
+especificación de fabricante», valor por valor, en el parámetro `specification`. Ver docs/04
+§5.2 y D22.

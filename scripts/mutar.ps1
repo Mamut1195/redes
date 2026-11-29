@@ -637,6 +637,38 @@ $mutaciones = @(
         Destino = "catalogo"
         Prueba = "the_project_keeps_one_catalogue_per_network_and_material_with_its_source"
         Que = "acumular dos catalogos para la misma red y material en vez de reemplazar (F20-00a)"
+    },
+    @{
+        Nombre = "catalogo-sin-leer"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'Published::Value\(v\) => \(Ok\(v\), FROM_CATALOGUE\.to_string\(\)\),'
+        Reemplazo = 'Published::Value(_) => (fallback(when_gap), FROM_CATALOGUE.to_string()),'
+        Prueba = "two_catalogues_give_the_same_pipe_two_pieces_with_their_measures"
+        Que = "dibujar con el respaldo y rotularlo como dato del catalogo (F20-00c)"
+    },
+    @{
+        Nombre = "fila-sin-clase"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = '\.find\(\|row\| row\.dn == f64::from\(dn_mm\) && same_class\(&row\.class, class\)\)'
+        Reemplazo = '.find(|row| row.dn == f64::from(dn_mm))'
+        Prueba = "a_pipe_matches_its_network_material_dn_and_class_or_says_why_not"
+        Que = "tomar la primera fila del DN sin mirar la clase: medidas de otra clase (F20-00c)"
+    },
+    @{
+        Nombre = "rotulo-perdido"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'Err\(_\) => NO_MANUFACTURER_SPEC\.to_string\(\),'
+        Reemplazo = 'Err(why) => why.clone(),'
+        Prueba = "without_a_catalogue_the_pipe_is_drawn_and_labelled_without_manufacturer_spec"
+        Que = "no rotular sin especificacion de fabricante la pieza sin fila del catalogo (F20-00c)"
+    },
+    @{
+        Nombre = "hueco-sin-rotulo"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'format!\("\{why\} en el cat\S+logo: \{\}", fallback_label\(when_gap\)\),'
+        Reemplazo = 'FROM_CATALOGUE.to_string(),'
+        Prueba = "a_declared_gap_falls_back_value_by_value_and_says_so"
+        Que = "presentar como dato del catalogo el valor no_publicado que dibuja la receta (F20-00c)"
     }
 )
 

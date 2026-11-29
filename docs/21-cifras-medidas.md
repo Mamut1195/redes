@@ -306,7 +306,8 @@ recién horneada (`ptap --gpu3d`, 0,9 s) y de la demo del paquete: todo con sali
 | Validar del CLI (`tests/validar.rs`) | **4** |
 | Acta del CLI (`tests/acta.rs`) | **2** |
 | Reimportar del CLI (`tests/reimportar.rs`) | **2** |
-| Hornear del CLI (`tests/hornear.rs`; las dos de Blender se saltan sin Blender) | **5** |
+| Hornear del CLI (`tests/hornear.rs`; las dos de Blender se saltan sin Blender; F20-00c añade la salida `especificacion`) | **6** |
+| Recetas que leen el catálogo (`redes-core/src/bake.rs`, F20-00c: dos catálogos, sin catálogo, fila por clase, huecos declarados, junta no dibujable, codo, inserción por boca, juego a mano) | **8** |
 | Catálogo del fabricante (`redes-core/tests/catalogo.rs`, F20-00a) | **11** |
 | Catálogo del CLI (`redes-cli/tests/catalogo.rs`, F20-00a y los ejemplos de la skill de F20-00b) | **5** |
 | Doctest | **1** |

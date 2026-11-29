@@ -329,6 +329,82 @@ fn a_pipe_without_wall_thickness_is_reported_and_keeps_the_fallback() {
     assert!(warned, "{v}");
 }
 
+/// D22, F20-00c: the bake says which pipes take their measures from the catalogue the network
+/// uses and which are drawn «sin especificación de fabricante», and why.
+#[test]
+fn the_bake_says_which_pipes_follow_the_catalogue_and_labels_the_rest() {
+    let dir = tempdir("tubos-catalogo");
+    let project = chain_project(&dir);
+    let mut p = redes_core::project_io::load(&project).unwrap();
+    let link = p.links.iter_mut().find(|l| l.code == "TB-003").unwrap();
+    link.d_mm = 110;
+    for (k, v) in [
+        ("diametro_nominal", redes_core::families::Value::Num(110.0)),
+        (
+            "clase_tuberia",
+            redes_core::families::Value::Text("S 16 (0,80 MPa)".into()),
+        ),
+    ] {
+        link.attrs.insert(k.into(), v);
+    }
+    redes_core::project_io::save(&p, &project).unwrap();
+    let catalogue = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../demo/catalogos/pvc-plastigama-presion-ec.catalogo.json");
+    let (code, v) = run(
+        &[
+            "-p",
+            project.to_str().unwrap(),
+            "importar",
+            "catalogo",
+            "--archivo",
+            catalogue.to_str().unwrap(),
+            "--red",
+            "agua",
+        ],
+        &dir,
+    );
+    assert_eq!(code, 0, "{v}");
+
+    let recipe = pipe_recipe_path();
+    let (code, v) = run(
+        &[
+            "--dry-run",
+            "-p",
+            project.to_str().unwrap(),
+            "biblioteca",
+            "hornear",
+            "--receta",
+            recipe.to_str().unwrap(),
+            "--blender",
+            NO_BLENDER,
+        ],
+        &dir,
+    );
+    assert_eq!(code, 0, "{v}");
+    let spec = &v["data"]["especificacion"];
+    assert_eq!(spec["de_catalogo"], 1, "TB-003 alone has its row: {spec}");
+    let labelled = spec["sin_especificacion"].as_array().unwrap();
+    assert_eq!(
+        labelled.len() + 1,
+        v["data"]["con_pieza"].as_u64().unwrap() as usize,
+        "{spec}"
+    );
+    assert!(
+        labelled
+            .iter()
+            .all(|o| o["rotulo"] == "sin especificación de fabricante")
+    );
+    let reason = |code: &str| {
+        labelled
+            .iter()
+            .find(|o| o["codigo"] == code)
+            .map(|o| o["motivo"].as_str().unwrap().to_string())
+            .unwrap_or_else(|| panic!("{code} not labelled: {spec}"))
+    };
+    assert!(reason("CL-303").contains("no tiene catálogo de saneamiento"));
+    assert!(reason("TB-004").contains("clase"), "{}", reason("TB-004"));
+}
+
 fn installed_blender() -> Option<PathBuf> {
     let candidates = std::env::var_os("REDES_BLENDER")
         .map(PathBuf::from)

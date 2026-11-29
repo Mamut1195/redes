@@ -28,6 +28,17 @@ def validate(p):
     check_positive(p, ["dn_mm", "outlet_dn_mm", "body_od_dn", "socket_od_dn",
                        "socket_length_dn", "cone_length_per_step", "segments"])
     check_ports(p["ports"], 2)
+    given = p["insertion_m"]
+    if given is not None and sorted(given) != sorted(q["name"] for q in p["ports"]):
+        raise SystemExit("insertion_m must give every port by name, or be null")
+    if not isinstance(p["specification"].get("fuente"), str):
+        raise SystemExit("specification must say where the measures come from (fuente)")
+
+
+def socket_length(p, port, dn):
+    """Insertion depth the catalogue gives this port, else the recipe's proportion of the DN."""
+    given = p["insertion_m"]
+    return given[port["name"]] if given is not None else p["socket_length_dn"] * dn
 
 
 def end_diameters(p):
@@ -44,7 +55,7 @@ def build(p):
     d0, d1 = end_diameters(p)
     seg = p["segments"]
     axis_z = d0 / 2
-    s0, s1 = p["socket_length_dn"] * d0, p["socket_length_dn"] * d1
+    s0, s1 = socket_length(p, p["ports"][0], d0), socket_length(p, p["ports"][1], d1)
     cone = p["cone_length_per_step"] * abs(d0 - d1) + 0.5 * min(d0, d1)
     total = s0 + cone + s1
     x0 = -total / 2
@@ -57,6 +68,7 @@ def build(p):
     piece = Piece(FAMILY, SUBTYPE, f"DN{d0 * 1000:g}x{d1 * 1000:g}", {
         "redes_dn_entrada_mm": round(d0 * 1000, 3),
         "redes_dn_salida_mm": round(d1 * 1000, 3),
+        "redes_fuente": p["specification"]["fuente"],
     })
     piece.part("cuerpo", [body], p["material"])
     piece.invert_anchor()
