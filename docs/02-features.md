@@ -40,9 +40,9 @@ Uso paso a paso: [docs/04](04-guia.md).
 
 | Función | Estado | Cómo se usa | Referencia |
 |---|---|---|---|
-| Puntos de terreno de un CSV/TXT | 🟡 | `redes importar terreno --archivo t.csv [--epsg 32717]`. Lee **las tres primeras columnas como E, N, Z**; separa por `,` `;` tabulador o espacio; salta líneas vacías, las que empiezan por `#` y una cabecera solo en la primera línea; descarta NaN e infinitos línea a línea; exige ≥ 3 puntos. Las demás columnas se ignoran | `ingest::import_terreno` |
+| Topografía de levantamiento `redes.topografia/1`: puntos con número, descripción y clase, quiebres, contorno, huecos y MDT en rejilla (`malla`) | ✅ | `redes -p x.redes importar topografia --archivo t.topografia.json`; el levantamiento (PNEZD, DXF, LandXML, GeoTIFF) lo traduce un agente con la skill ([referencia](../skills/redes-ingesta/references/topografia.md)); `importar terreno` ya no existe | D18, F17-11, F17-12 |
 | Terreno dentro del plan (`"terreno": [[E,N,Z], …]`) | ✅ | en el plan | [skill plan](../skills/redes-ingesta/references/plan.md) |
-| TIN por Delaunay **sin restricciones** sobre la planta de los puntos | 🟡 | automático al importar (`delaunator`); descarta triángulos degenerados | `terrain::Terrain::build` |
+| TIN restringido por los quiebres, recortado por contorno y huecos; solo entran los puntos de clase terreno | ✅ | automático al importar (`spade`); UTM norte y sur y datum vertical (`E_DATUM`) | `terrain::Terrain::triangulate`, F17-11, F17-12 |
 | Cota y pendiente interpoladas en el TIN, solo dentro del casco convexo (fuera: sin cota, nunca extrapola) | ✅ | lo usan la vista, el perfil y `validar` | `Terrain::z_at`, `slope_at` |
 | Terreno aligerado para dibujar (un punto por celda) | ✅ | automático en la app | `Terrain::thinned` |
 | Curvas de nivel | 🟡 | se calculan (`Terrain::contours`), pero **ni se dibujan ni se exportan** | F18-08 |
@@ -136,10 +136,10 @@ Lo que falta para un levantamiento real está en §4.1.
 | Medir un `.glb` (volumen, área, materiales) | ✅ | `redes biblioteca cantidades --glb x.glb` | F7 |
 | Listar y aplicar a una familia (escribe `modelo` y datos con fuente `modelo:<id>`, sin pisar otra fuente) | ✅ | `biblioteca lista`, `biblioteca aplicar --modelo … --familia …`; en la app, «Modelos de la biblioteca» en el inspector | F6-06, F7-01 |
 | Anclas de conexión (la tubería nace en el puerto del modelo) | ✅ | automático al aplicar | F6-08 |
-| Hornear piezas paramétricas con Blender sin ventana, en lote y con caché por clave; un dato que falta no se rellena (pieza de respaldo y `W_PARAMETRO_FALTANTE`) | ✅ | `redes biblioteca hornear --receta tools/blender/build_manhole.receta.json [--parametros …] [--sin-blend] [--blender …]` | D15, D16, F17-02 |
-| Recetas disponibles | 🟡 | solo el pozo (`tools/blender/build_manhole.*`), en piloto | F17-03 |
-| Tubería, accesorios, captación, planta de tratamiento | 📋 | — | F17-04…F17-07 |
-| Cadena completa dibujada solo con piezas de Blender; biblioteca horneada en el paquete | 🟡 | las 81 piezas con receta de `redes proyecto cadena` se hornean y dibujan (F17-08, recorrido en docs/familias/F17-08); 9 objetos sin receta siguen con la paramétrica; el paquete aún no lleva la biblioteca | F17-10, F20, D17 |
+| Hornear piezas paramétricas con Blender sin ventana, en lote y con caché por clave; un dato que falta no se rellena (pieza de respaldo y `W_PARAMETRO_FALTANTE`) | ✅ | `redes biblioteca hornear --receta build_manhole [--recetas <carpeta>] [--parametros …] [--sin-blend] [--blender …]`: la receta se da por ruta o por nombre, y sin el repo se busca en `tools/blender/` junto a `redes.exe` | D15, D16, D23, F17-02, F17-10 |
+| Recetas disponibles | ✅ | **22** en `tools/blender/`: pozo, tubería, codo, tee, reducción, válvula (compuerta, mariposa, retención), ventosa, hidrante, bocatoma, desarenador, cámaras de carga y de quiebre y 10 unidades de PTAP y PTAR; cada una con su piloto versionado en `tools/blender/piloto/` (una prueba sin Blender exige que cada `.glb` versionado lleve la clave de su receta) | F17-03…F17-07, F17-10 |
+| Tubería, accesorios, captación, planta de tratamiento | ✅ | ver la fila anterior; subtipos sin receta siguen con la pieza de respaldo | F17-04…F17-07, F20 |
+| Cadena completa dibujada solo con piezas de Blender; biblioteca horneada en el paquete | 🟡 | las 81 piezas con receta de `redes proyecto cadena` se hornean y dibujan (F17-08); el paquete lleva la cadena ya horneada (`demo/biblioteca/`), las recetas, los pilotos y las skills, y abre sin Blender; `hornear` copia del paquete las piezas de la misma clave. 9 objetos sin receta siguen con la paramétrica | F17-10, F20, D17 |
 
 ### 2.9 CLI para agentes
 
@@ -194,9 +194,10 @@ Decisiones abiertas: A1 (vertedero), A2 (pozo profundo), A3 (repo público) en [
 
 ### 4.1 Topografía para un levantamiento real (F17-11, F17-12, F17-13, F18-06, F18-08)
 
-Hoy `importar terreno` toma las tres primeras columnas como E, N, Z y arma un Delaunay sin
-restricciones (`ingest.rs` `import_terreno`, `terrain.rs` `Terrain::build`). `SurfacePoint`
-solo guarda `{e, n, z}`. Para un levantamiento de campo falta:
+Desde F17-11 la topografía entra como `redes.topografia/1` (`importar topografia`, D18): puntos
+con número, descripción y clase, quiebres como restricciones de un TIN de `spade`, contorno,
+huecos y rejilla. La tabla siguiente es el diagnóstico de antes de F17-11; lo resuelto lo dice
+la columna de la derecha o docs/familias/F17-11. Para un levantamiento de campo faltaba:
 
 | Falta | Qué pasa hoy |
 |---|---|
@@ -245,10 +246,11 @@ volúmenes ni diseño.
 
 ### 4.4 Piezas, arquitectura y release
 
-- F17: pozo piloto (F17-03), tubería (F17-04), accesorios (F17-05), captación (F17-06), planta
-  (F17-07), cadena solo con piezas de Blender (F17-08), topografía real (F17-09), biblioteca horneada
-  en el paquete (F17-10), topografía de levantamiento (F17-11), CRS y datum vertical (F17-12), calidad
-  del terreno (F17-13).
+- F17: hechos el pozo piloto (F17-03), la tubería (F17-04), los accesorios (F17-05), la captación
+  (F17-06), la planta (F17-07), la cadena con piezas de Blender (F17-08), la topografía real
+  (F17-09), la biblioteca horneada en el paquete (F17-10), la topografía de levantamiento (F17-11),
+  CRS y datum vertical (F17-12) y los ajustes del recorrido (F17-14); falta la calidad del terreno
+  (F17-13). Recetas de los 9 objetos sin pieza: F20-08b.
 - F18: buscar y filtrar (F18-01), acciones de revisión en la app (F18-02), inspector completo (F18-03),
   corte orientable y exageración (F18-04), teclado y `--snap` con selección (F18-05), varias superficies
   (F18-06), `validar` contra el terreno (F18-07), salidas que faltan (F18-08), DXF en un CAD real
@@ -291,9 +293,10 @@ De [docs/21](21-cifras-medidas.md), que manda sobre cualquier cifra:
 | Cadena completa (`redes proyecto cadena`) | 90 objetos, 72 tramos, 961,4 m |
 | 20k tramos, release: ingesta / escena / abrir / reimportar | 182 ms / 7,0 ms / 115 ms / 349 ms |
 | 50k tramos: escena | 13,4 ms |
-| Pase 3D, 20k tramos: GPU / primer frame / RAM pico | 22,9 MB / 135 ms / 319 MB |
+| Pase 3D, 20k tramos: GPU / primer frame / RAM pico | 32,7 MB (F17-14; 22,9 en F14-05) / 135 ms / 319 MB |
 | glTF de 20k tramos | 26,2 MB en 3,6 s |
 | Cambio de cámara en 3D (ciudad) | 0,008 ms, sin regenerar la malla |
 | Deshacer, 20 pasos con 20k tramos | 14,9 kB (antes 270 MB) |
 | Horneado: 100 pozos en un proceso / todo en caché | 7,2 s / 86 ms sin Blender |
-| Pruebas / mutaciones | 299 / 41 |
+| Paquete portable (F17-10) | zip de 12,5 MB (34,7 MB descomprimido; cadena horneada: 30 piezas, 1,3 MB) |
+| Pruebas / mutaciones | 419 / 69 |

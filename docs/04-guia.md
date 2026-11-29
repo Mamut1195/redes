@@ -532,6 +532,22 @@ redes biblioteca hornear --receta tools\blender\build_manhole.receta.json --para
   con su fuente (así lo declara `redes proyecto cadena`, con fuente de demostración).
 - Junto a cada `<clave>.glb` queda `<clave>.blend` para revisar la pieza en Blender (parámetros en
   la escena y entradas de Geometry Nodes editables); `--sin-blend` no lo guarda.
+- **Sin el repo** (paquete portable, D23, F17-10): `--receta` acepta la ruta o solo el nombre
+  (`--receta build_manhole`). Si la ruta no existe, se busca ese archivo en `--recetas <carpeta>`
+  (o `$REDES_RECETAS`) y en `tools\blender\` junto a `redes.exe`; así la misma orden de una skill,
+  `--receta tools\blender\build_manhole.receta.json`, funciona desde cualquier carpeta.
+- El paquete trae la cadena ya horneada (`demo\biblioteca\horneado\`). Antes de llamar a Blender,
+  `hornear` copia de ahí a la caché del proyecto las piezas con la misma clave: `redes proyecto
+  cadena` seguido de las 22 recetas no necesita Blender.
+
+### 5.8 Paquete portable (F11, F17-10)
+
+`powershell -File scripts\empaquetar.ps1` (`-SinCompilar` para no recompilar) deja en
+`out\paquete\redes-<versión>-windows-x64\` y en su `.zip`: `redes-app.exe`, `redes.exe`, las demos
+(la cadena ya horneada con las 22 recetas y su `demo\biblioteca.json`), `tools\blender\` (recetas,
+módulos compartidos y pilotos), `skills\` (con sus referencias), la guía y la licencia. La cadena
+se hornea al empaquetar con el `redes.exe` del paquete; la caché se guarda en `out\paquete\cache`
+y Blender solo corre la primera vez o si cambia una receta. Sin `.blend` (es para quien hornea).
 
 ---
 

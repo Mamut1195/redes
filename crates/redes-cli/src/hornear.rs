@@ -43,9 +43,15 @@ pub const CODIGOS: &[(&str, &str, i32)] = &[
 
 #[derive(clap::Args)]
 pub struct HornearArgs {
-    /// Contrato de la receta (`tools/blender/X.receta.json`, junto a su guion `X.py`).
+    /// Contrato de la receta (`tools/blender/X.receta.json`, junto a su guion `X.py`), o solo su
+    /// nombre (`build_manhole`). Si la ruta no existe, se busca por nombre en `--recetas` y en
+    /// `tools/blender/` junto al ejecutable (paquete portable, D23).
     #[arg(long)]
     pub receta: PathBuf,
+    /// Carpeta con las recetas, sus guiones y los módulos compartidos (por defecto, la del
+    /// paquete: `tools/blender/` junto a `redes.exe`).
+    #[arg(long, env = "REDES_RECETAS")]
+    pub recetas: Option<PathBuf>,
     /// Juegos de parámetros de dato a mano (JSON: un objeto o una lista). Sin él se hornean los
     /// objetos del proyecto de la familia de la receta.
     #[arg(long)]
@@ -75,13 +81,53 @@ fn from_core_error(e: &str) -> Envelope {
     fail(
         code,
         e,
-        "La receta es `tools/blender/X.receta.json` y su guion `X.py`, junto a `redes_bake.py`.",
+        "La receta es `X.receta.json` con su guion `X.py` y `redes_bake.py` al lado: dé su ruta, su nombre con `--recetas <carpeta>` o use las de `tools/blender/` junto a `redes.exe`.",
     )
+}
+
+const RECIPE_SUFFIX: &str = ".receta.json";
+/// Where the portable package keeps the recipes, next to `redes.exe` (D23).
+const PACKAGED_RECIPES: &str = "tools/blender";
+/// Where the package keeps the baked demo library (the chain demo's cache, F17-10).
+const PACKAGED_CACHE: &str = "demo/biblioteca/horneado";
+
+/// The recipe contract to load: the given path if it exists, else the file of that name in
+/// `--recetas` or in the package next to the executable. Without the repo, an agent following a
+/// skill still writes `tools/blender/X.receta.json` or just `X` (F17-10).
+fn recipe_contract(args: &HornearArgs) -> PathBuf {
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf));
+    find_recipe(
+        &args.receta,
+        args.recetas.as_deref(),
+        exe_dir.map(|d| d.join(PACKAGED_RECIPES)).as_deref(),
+    )
+}
+
+fn find_recipe(given: &Path, recipes: Option<&Path>, packaged: Option<&Path>) -> PathBuf {
+    if given.is_file() {
+        return given.to_path_buf();
+    }
+    let Some(name) = given.file_name().and_then(|n| n.to_str()) else {
+        return given.to_path_buf();
+    };
+    let file = if name.ends_with(RECIPE_SUFFIX) {
+        name.to_string()
+    } else {
+        format!("{name}{RECIPE_SUFFIX}")
+    };
+    [recipes, packaged]
+        .into_iter()
+        .flatten()
+        .map(|dir| dir.join(&file))
+        .find(|candidate| candidate.is_file())
+        .unwrap_or_else(|| given.to_path_buf())
 }
 
 /// Bakes hand-given parameter sets; does not need a project.
 pub fn from_given_params(args: &HornearArgs, dry: bool) -> Envelope {
-    let loaded = match LoadedRecipe::load(&args.receta) {
+    let loaded = match LoadedRecipe::load(&recipe_contract(args)) {
         Ok(l) => l,
         Err(e) => return from_core_error(&e),
     };
@@ -136,7 +182,7 @@ pub fn from_project(
     args: &HornearArgs,
     dry: bool,
 ) -> Envelope {
-    let loaded = match LoadedRecipe::load(&args.receta) {
+    let loaded = match LoadedRecipe::load(&recipe_contract(args)) {
         Ok(l) => l,
         Err(e) => return from_core_error(&e),
     };
@@ -372,9 +418,21 @@ fn bake_missing(
         outputs.push(("blend", "blend"));
     }
     let cached = |key: &str, ext: &str| library.join(bake::CACHE_DIR).join(format!("{key}.{ext}"));
+    if !dry {
+        copy_packaged_pieces(sets.keys(), &library.join(bake::CACHE_DIR))
+            .map_err(permission_failure)?;
+    }
+    let packaged = packaged_cache();
+    let available = |key: &str, ext: &str| {
+        cached(key, ext).is_file()
+            || (ext == "glb"
+                && packaged
+                    .as_ref()
+                    .is_some_and(|dir| dir.join(format!("{key}.glb")).is_file()))
+    };
     let missing: Vec<&String> = sets
         .keys()
-        .filter(|k| outputs.iter().any(|(ext, _)| !cached(k, ext).is_file()))
+        .filter(|k| outputs.iter().any(|(ext, _)| !available(k, ext)))
         .collect();
     let mut report = BakeReport {
         from_cache: sets.len() - missing.len(),
@@ -456,6 +514,37 @@ fn bake_missing(
         }
     }
     Ok(report)
+}
+
+/// The cache of the baked demo library the portable package ships next to `redes.exe` (D17).
+fn packaged_cache() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    Some(exe.parent()?.join(PACKAGED_CACHE))
+}
+
+/// Copies into the project's cache the pieces the package already has baked, so the same key
+/// needs no Blender (D17: without Blender the network still gets its baked pieces).
+fn copy_packaged_pieces<'a>(
+    keys: impl Iterator<Item = &'a String>,
+    cache: &Path,
+) -> std::io::Result<()> {
+    let Some(packaged) = packaged_cache().filter(|dir| dir.is_dir()) else {
+        return Ok(());
+    };
+    if std::path::absolute(&packaged)? == std::path::absolute(cache)? {
+        return Ok(());
+    }
+    for key in keys {
+        let (from, to) = (
+            packaged.join(format!("{key}.glb")),
+            cache.join(format!("{key}.glb")),
+        );
+        if from.is_file() && !to.is_file() {
+            std::fs::create_dir_all(cache)?;
+            std::fs::copy(&from, &to)?;
+        }
+    }
+    Ok(())
 }
 
 fn permission_failure(e: std::io::Error) -> Box<Envelope> {

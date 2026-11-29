@@ -18,6 +18,26 @@ Set-Location $raiz
 
 $mutaciones = @(
     @{
+        Nombre = "recetas-sin-buscar"
+        Archivo = "crates/redes-cli/src/hornear.rs"
+        Patron = '\.find\(\|candidate\| candidate\.is_file\(\)\)'
+        Reemplazo = '.find(|_| false)'
+        Prueba = "a_recipe_is_found_by_name_in_the_recipes_folder"
+        Paquete = "redes-cli"
+        Destino = "hornear_paquete"
+        Que = "no buscar la receta por nombre en --recetas ni junto al ejecutable (F17-10)"
+    },
+    @{
+        Nombre = "paquete-sin-copiar"
+        Archivo = "crates/redes-cli/src/hornear.rs"
+        Patron = 'if from\.is_file\(\) && !to\.is_file\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "the_packaged_binary_finds_its_recipes_and_bakes_from_the_cache_without_blender"
+        Paquete = "redes-cli"
+        Destino = "hornear_paquete"
+        Que = "no copiar al proyecto las piezas horneadas del paquete (F17-10)"
+    },
+    @{
         Nombre = "normales-bit-a-bit"
         Archivo = "crates/redes-core/src/scene3d.rs"
         Patron = '\(v \* NORMAL_QUANTUM\)\.round\(\) as i32 as u32'

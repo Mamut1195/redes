@@ -271,6 +271,19 @@ Binarios release, Windows 11, 28/11/2026 (detalle en docs/familias/F17-09-ejempl
 | Horneado de la cadena entera, caché vacía (F17-08) | 22 llamadas, 45,9 s (18 con Blender, ~2,2 s cada una; pozo 7,5 s) |
 | Recorrido de capturas F17-08 (30 PNG y 2 SVG) | 11 s; primer frame 20–23 ms en el pintor y 40–78 ms con `--gpu3d` |
 
+### 4.10 Paquete portable con la cadena horneada (F17-10)
+
+`powershell -File scripts/empaquetar.ps1`, release, 28/11/2026: **zip de 12,5 MB** (13 134 808
+bytes), 34,7 MB descomprimido. La cadena horneada son **30 piezas, 1,3 MB** de `.glb` (sin `.blend`);
+recetas, módulos y pilotos (91 archivos) y la skill con sus 7 referencias. Con la caché vacía, el
+paquete entero (compilación incremental + horneado con Blender 5.1) tardó 4,2 min.
+
+Prueba de humo con el `redes.exe` del paquete desde `%TEMP%`, fuera del repo, con
+`REDES_BLENDER` apuntando a un archivo que no existe: `proyecto cadena` (33 ms), `importar
+topografia` del recorte del paquete (38 ms), las 22 recetas con `--receta tools/blender/X.receta.json`
+(29–261 ms cada una, **todas de la caché del paquete, 0 horneadas**: 81 de 81 objetos con pieza),
+`validar`, `exportar dxf` y `cantidades --csv` (20 ms cada una) y `redes-app --snap` de la cadena
+recién horneada (`ptap --gpu3d`, 0,9 s) y de la demo del paquete: todo con salida 0.
 ## 5. Pruebas
 
 | Suite | Pruebas |

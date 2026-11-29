@@ -1,4 +1,5 @@
-# Empaqueta Redes para Windows: binarios, demos, documentos y licencia en un zip portable.
+# Empaqueta Redes para Windows: binarios, demos (la cadena ya horneada), recetas de Blender con sus
+# pilotos, skills, documentos y licencia en un zip portable.
 #
 #   powershell -File scripts/empaquetar.ps1              # compila en release y empaqueta
 #   powershell -File scripts/empaquetar.ps1 -SinCompilar # usa lo que haya en target/release
@@ -41,6 +42,40 @@ Get-ChildItem "demo/*.redes" -ErrorAction SilentlyContinue | ForEach-Object {
 }
 # The Copernicus crop travels with its licence notice (demo/topografia/LEEME.md).
 Copy-Item "demo/topografia" (Join-Path $destino "demo") -Recurse -Force
+
+# Recipes, their shared modules and the versioned pilots (D17, D23): `redes biblioteca hornear`
+# finds them next to the executable.
+$recetas = Join-Path $destino "tools/blender"
+New-Item -ItemType Directory -Force $recetas | Out-Null
+Get-ChildItem "tools/blender" -File | Where-Object { $_.Extension -in ".py", ".json" } |
+    ForEach-Object { Copy-Item $_.FullName $recetas -Force }
+Copy-Item "tools/blender/piloto" $recetas -Recurse -Force
+
+# The skills with their references: an agent follows them with the packaged `redes`.
+Copy-Item "skills" $destino -Recurse -Force
+
+# The chain demo baked with every recipe, so it opens with the Blender pieces without Blender.
+# The bake cache outlives the package in out/paquete/cache: Blender only runs for what changed.
+# No `.blend`: the review file is for whoever bakes, not for the viewer (D17), and would weigh
+# more than the whole library.
+$cadena = Join-Path $destino "demo/cadena-completa.redes"
+$cacheDemo = Join-Path $destino "demo/biblioteca/horneado"
+$cacheGuardada = Join-Path $raiz "out/paquete/cache"
+New-Item -ItemType Directory -Force $cacheDemo | Out-Null
+if (Test-Path $cacheGuardada) { Copy-Item (Join-Path $cacheGuardada "*.glb") $cacheDemo -Force -ErrorAction SilentlyContinue }
+$redes = Join-Path $destino "redes.exe"
+& $redes --quiet proyecto cadena --salida $cadena
+$nombres = @("build_manhole") + ((Get-ChildItem "tools/blender/build_*.receta.json").Name -replace '\.receta\.json$', '' |
+    Where-Object { $_ -ne "build_manhole" -and $_ -ne "build_pipe" }) + @("build_pipe")
+foreach ($n in $nombres) {
+    & $redes --quiet -p $cadena biblioteca hornear --receta "$n" --sin-blend
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host ("No se pudo hornear " + $n + " para la demo (hace falta Blender 5.1 la primera vez).") -ForegroundColor Red
+        exit 1
+    }
+}
+New-Item -ItemType Directory -Force $cacheGuardada | Out-Null
+Copy-Item (Join-Path $cacheDemo "*.glb") $cacheGuardada -Force
 
 Copy-Item "README.md", "LICENSE" -Destination (Join-Path $destino "docs") -Force -ErrorAction SilentlyContinue
 Copy-Item "docs/04-guia.md", "docs/18-backlog.md", "docs/20-familias-captacion-tratamiento.md" -Destination (Join-Path $destino "docs") -Force -ErrorAction SilentlyContinue
