@@ -1,0 +1,192 @@
+{
+  "schema": "redes.catalogo/1",
+  "fabricante": "Pavco Wavin Perú (Mexichem Perú S.A.)",
+  "linea": "Tubos de polietileno de alta densidad (HDPE - PEAD) para abastecimiento de agua",
+  "norma": "NTP ISO 4427-2",
+  "material": "pead",
+  "unidad_dn": "mm",
+  "fuente": {
+    "documento": "Pavco Wavin, Ficha técnica «Tubos de polietileno de alta densidad (HDPE - PEAD) para abastecimiento de agua», 2 págs.",
+    "edicion": "Edición Septiembre 2025-PERÚ",
+    "url": "https://mediahub.wavin.com/m/45ac2163a1f06861/original/Ficha_Tecnica_de_Polietileno_Pavco_Wavin.pdf"
+  },
+  "tubos": [
+    {
+      "dn": 63,
+      "clase": "PE 100 SDR 11 (S 5, PN 16)",
+      "diametro_exterior_mm": 63,
+      "diametro_interior_mm": "no_publicado",
+      "espesor_mm": 5.8,
+      "sdr": 11,
+      "serie_s": 5,
+      "pn_bar": 16,
+      "longitud_m": "no_publicado",
+      "juntas": [
+        "termofusion",
+        "electrofusion",
+        "brida",
+        "mecanica"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": {
+        "veces_de": 25
+      },
+      "referencia": "Ficha técnica «Tubos de polietileno de alta densidad (HDPE - PEAD) para abastecimiento de agua», pág. 1, tabla «NTP ISO 4427-2», fila del diámetro externo, columna PE 100 del SDR (e mín.: espesor mínimo); radio: pág. 2, tabla «Radio de curvatura Vs temperatura», a 20 °C (25 veces el DN, que en PE es el diámetro externo); juntas: pág. 2, «Sistemas de Empalme» (termofusión, electrofusión, brida-stub end, mecánico)"
+    },
+    {
+      "dn": 63,
+      "clase": "PE 100 SDR 17 (S 8, PN 10)",
+      "diametro_exterior_mm": 63,
+      "diametro_interior_mm": "no_publicado",
+      "espesor_mm": 3.8,
+      "sdr": 17,
+      "serie_s": 8,
+      "pn_bar": 10,
+      "longitud_m": "no_publicado",
+      "juntas": [
+        "termofusion",
+        "electrofusion",
+        "brida",
+        "mecanica"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": {
+        "veces_de": 27
+      },
+      "referencia": "Ficha técnica «Tubos de polietileno de alta densidad (HDPE - PEAD) para abastecimiento de agua», pág. 1, tabla «NTP ISO 4427-2», fila del diámetro externo, columna PE 100 del SDR (e mín.: espesor mínimo); radio: pág. 2, tabla «Radio de curvatura Vs temperatura», a 20 °C (27 veces el DN, que en PE es el diámetro externo); juntas: pág. 2, «Sistemas de Empalme» (termofusión, electrofusión, brida-stub end, mecánico)"
+    },
+    {
+      "dn": 90,
+      "clase": "PE 100 SDR 11 (S 5, PN 16)",
+      "diametro_exterior_mm": 90,
+      "diametro_interior_mm": "no_publicado",
+      "espesor_mm": 8.2,
+      "sdr": 11,
+      "serie_s": 5,
+      "pn_bar": 16,
+      "longitud_m": "no_publicado",
+      "juntas": [
+        "termofusion",
+        "electrofusion",
+        "brida",
+        "mecanica"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": {
+        "veces_de": 25
+      },
+      "referencia": "Ficha técnica «Tubos de polietileno de alta densidad (HDPE - PEAD) para abastecimiento de agua», pág. 1, tabla «NTP ISO 4427-2», fila del diámetro externo, columna PE 100 del SDR (e mín.: espesor mínimo); radio: pág. 2, tabla «Radio de curvatura Vs temperatura», a 20 °C (25 veces el DN, que en PE es el diámetro externo); juntas: pág. 2, «Sistemas de Empalme» (termofusión, electrofusión, brida-stub end, mecánico)"
+    },
+    {
+      "dn": 90,
+      "clase": "PE 100 SDR 17 (S 8, PN 10)",
+      "diametro_exterior_mm": 90,
+      "diametro_interior_mm": "no_publicado",
+      "espesor_mm": 5.4,
+      "sdr": 17,
+      "serie_s": 8,
+      "pn_bar": 10,
+      "longitud_m": "no_publicado",
+      "juntas": [
+        "termofusion",
+        "electrofusion",
+        "brida",
+        "mecanica"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": {
+        "veces_de": 27
+      },
+      "referencia": "Ficha técnica «Tubos de polietileno de alta densidad (HDPE - PEAD) para abastecimiento de agua», pág. 1, tabla «NTP ISO 4427-2», fila del diámetro externo, columna PE 100 del SDR (e mín.: espesor mínimo); radio: pág. 2, tabla «Radio de curvatura Vs temperatura», a 20 °C (27 veces el DN, que en PE es el diámetro externo); juntas: pág. 2, «Sistemas de Empalme» (termofusión, electrofusión, brida-stub end, mecánico)"
+    },
+    {
+      "dn": 110,
+      "clase": "PE 100 SDR 11 (S 5, PN 16)",
+      "diametro_exterior_mm": 110,
+      "diametro_interior_mm": "no_publicado",
+      "espesor_mm": 10.0,
+      "sdr": 11,
+      "serie_s": 5,
+      "pn_bar": 16,
+      "longitud_m": "no_publicado",
+      "juntas": [
+        "termofusion",
+        "electrofusion",
+        "brida",
+        "mecanica"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": {
+        "veces_de": 25
+      },
+      "referencia": "Ficha técnica «Tubos de polietileno de alta densidad (HDPE - PEAD) para abastecimiento de agua», pág. 1, tabla «NTP ISO 4427-2», fila del diámetro externo, columna PE 100 del SDR (e mín.: espesor mínimo); radio: pág. 2, tabla «Radio de curvatura Vs temperatura», a 20 °C (25 veces el DN, que en PE es el diámetro externo); juntas: pág. 2, «Sistemas de Empalme» (termofusión, electrofusión, brida-stub end, mecánico)"
+    },
+    {
+      "dn": 110,
+      "clase": "PE 100 SDR 17 (S 8, PN 10)",
+      "diametro_exterior_mm": 110,
+      "diametro_interior_mm": "no_publicado",
+      "espesor_mm": 6.6,
+      "sdr": 17,
+      "serie_s": 8,
+      "pn_bar": 10,
+      "longitud_m": "no_publicado",
+      "juntas": [
+        "termofusion",
+        "electrofusion",
+        "brida",
+        "mecanica"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": {
+        "veces_de": 27
+      },
+      "referencia": "Ficha técnica «Tubos de polietileno de alta densidad (HDPE - PEAD) para abastecimiento de agua», pág. 1, tabla «NTP ISO 4427-2», fila del diámetro externo, columna PE 100 del SDR (e mín.: espesor mínimo); radio: pág. 2, tabla «Radio de curvatura Vs temperatura», a 20 °C (27 veces el DN, que en PE es el diámetro externo); juntas: pág. 2, «Sistemas de Empalme» (termofusión, electrofusión, brida-stub end, mecánico)"
+    },
+    {
+      "dn": 160,
+      "clase": "PE 100 SDR 11 (S 5, PN 16)",
+      "diametro_exterior_mm": 160,
+      "diametro_interior_mm": "no_publicado",
+      "espesor_mm": 14.6,
+      "sdr": 11,
+      "serie_s": 5,
+      "pn_bar": 16,
+      "longitud_m": "no_publicado",
+      "juntas": [
+        "termofusion",
+        "electrofusion",
+        "brida",
+        "mecanica"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": {
+        "veces_de": 25
+      },
+      "referencia": "Ficha técnica «Tubos de polietileno de alta densidad (HDPE - PEAD) para abastecimiento de agua», pág. 1, tabla «NTP ISO 4427-2», fila del diámetro externo, columna PE 100 del SDR (e mín.: espesor mínimo); radio: pág. 2, tabla «Radio de curvatura Vs temperatura», a 20 °C (25 veces el DN, que en PE es el diámetro externo); juntas: pág. 2, «Sistemas de Empalme» (termofusión, electrofusión, brida-stub end, mecánico)"
+    },
+    {
+      "dn": 160,
+      "clase": "PE 100 SDR 17 (S 8, PN 10)",
+      "diametro_exterior_mm": 160,
+      "diametro_interior_mm": "no_publicado",
+      "espesor_mm": 9.5,
+      "sdr": 17,
+      "serie_s": 8,
+      "pn_bar": 10,
+      "longitud_m": "no_publicado",
+      "juntas": [
+        "termofusion",
+        "electrofusion",
+        "brida",
+        "mecanica"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": {
+        "veces_de": 27
+      },
+      "referencia": "Ficha técnica «Tubos de polietileno de alta densidad (HDPE - PEAD) para abastecimiento de agua», pág. 1, tabla «NTP ISO 4427-2», fila del diámetro externo, columna PE 100 del SDR (e mín.: espesor mínimo); radio: pág. 2, tabla «Radio de curvatura Vs temperatura», a 20 °C (27 veces el DN, que en PE es el diámetro externo); juntas: pág. 2, «Sistemas de Empalme» (termofusión, electrofusión, brida-stub end, mecánico)"
+    }
+  ],
+  "accesorios": []
+}

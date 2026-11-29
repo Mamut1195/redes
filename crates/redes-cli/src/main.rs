@@ -214,6 +214,16 @@ enum ImportarCmd {
         #[arg(long)]
         archivo: PathBuf,
     },
+    /// Catálogo del fabricante `redes.catalogo/1` (D22): diámetros, espesores, clases, juntas,
+    /// deflexión, radio de curvatura y accesorios por DN. Lo escribe un agente con la skill
+    /// `skills/redes-catalogo`; aquí se valida sin inventar y se asigna a una red.
+    Catalogo {
+        #[arg(long)]
+        archivo: PathBuf,
+        /// Red que usa el catálogo: `agua` o `saneamiento` (uno por red y material).
+        #[arg(long)]
+        red: String,
+    },
     /// Carga una entrega nueva (plan o DXF de Redes) sobre el proyecto sin perder la revisión:
     /// empareja por código, conserva estados y observaciones e informa altas, bajas y cambios.
     Reimportar(reimportar::ReimportarArgs),
@@ -1039,6 +1049,7 @@ fn mutates(id: &str) -> bool {
         "importar.plan"
             | "importar.dxf"
             | "importar.topografia"
+            | "importar.catalogo"
             | "importar.reimportar"
             | "proyecto.aprobar"
     ) || observaciones::muta(id)
@@ -1083,6 +1094,7 @@ fn command_id(c: &Cmd) -> &'static str {
             ImportarCmd::Plan { .. } => "importar.plan",
             ImportarCmd::Dxf { .. } => "importar.dxf",
             ImportarCmd::Topografia { .. } => "importar.topografia",
+            ImportarCmd::Catalogo { .. } => "importar.catalogo",
             ImportarCmd::Reimportar(_) => reimportar::CMD,
         },
         Cmd::Objeto { cmd } => match cmd {
@@ -1206,7 +1218,7 @@ fn esquema(filtro: Option<&str>) -> Envelope {
         "total_familias": families::families().len(),
         "comandos": comandos,
         "formatos": {
-            "entrada": ["redes.plan/1", "dxf (exportado por Redes, capa REDES_INFO)", "csv(E,N,Z)"],
+            "entrada": ["redes.plan/1", "redes.topografia/1", "redes.catalogo/1", "dxf (exportado por Redes, capa REDES_INFO)", "csv(E,N,Z)"],
             "salida": [
                 "dxf",
                 "geojson",
@@ -1336,6 +1348,21 @@ const CODIGOS: &[(&str, &str, i32)] = &[
         "topografía: menos de 3 puntos entran al TIN, o no queda ningún triángulo",
         7,
     ),
+    (
+        "E_CATALOGO_FALTA",
+        "catálogo: falta un dato del contrato redes.catalogo/1; el mensaje dice cuál y en qué DN (lo que el fabricante no publica se declara no_publicado)",
+        1,
+    ),
+    (
+        "E_CATALOGO_VALOR",
+        "catálogo: valor fuera de la lista del contrato o incoherente (no positivo, interior mayor que el exterior, bocas que no son las del accesorio)",
+        1,
+    ),
+    (
+        "E_CATALOGO_DUPLICADO",
+        "catálogo: dos filas de tubo con el mismo DN y clase",
+        1,
+    ),
 ];
 
 fn project_info(p: &Project, path: &Path) -> Envelope {
@@ -1360,6 +1387,13 @@ fn project_info(p: &Project, path: &Path) -> Envelope {
             "contorno": t.boundary.is_some(),
             "huecos": t.holes.len(),
         })),
+        "catalogos": p.catalogos.iter().map(|c| json!({
+            "red": c.red.key(), "material": c.material().key(),
+            "fabricante": c.catalogo.manufacturer, "linea": c.catalogo.line,
+            "norma": c.catalogo.standard, "documento": c.catalogo.source.document,
+            "tubos": c.catalogo.pipes.len(), "accesorios": c.catalogo.fittings.len(),
+            "archivo": c.archivo,
+        })).collect::<Vec<_>>(),
         "datum_vertical_red": p.vertical_datum.key(),
         "bbox": bbox.to_array(),
         "cota_min": round(z0, 3),
@@ -1384,6 +1418,7 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
         ImportarCmd::Plan { archivo } => ("importar.plan", ingest::import_plan(p, &archivo)),
         ImportarCmd::Dxf { archivo } => ("importar.dxf", ingest::import_dxf(p, &archivo, 0.0)),
         ImportarCmd::Topografia { archivo } => return import_survey(p, &archivo, dry),
+        ImportarCmd::Catalogo { archivo, red } => return import_catalogue(p, &archivo, &red, dry),
         ImportarCmd::Reimportar(_) => unreachable!("se despacha en `run`"),
     };
     match result {
@@ -1466,6 +1501,45 @@ fn import_survey(p: &mut Project, archivo: &Path, dry: bool) -> Envelope {
             Envelope::fail(
                 COMMAND,
                 vec![Diagnostic::new(&code, Severity::Error, e).hint(pista)],
+            )
+        }
+    }
+}
+
+/// `p` is already the in-memory copy when `dry` (see `importar`).
+fn import_catalogue(p: &mut Project, archivo: &Path, red: &str, dry: bool) -> Envelope {
+    const COMMAND: &str = "importar.catalogo";
+    let Some(network) = redes_core::catalogue::Network::parse(red) else {
+        return Envelope::fail(
+            COMMAND,
+            vec![
+                Diagnostic::new(
+                    "E_ARG_INVALID",
+                    Severity::Error,
+                    format!("--red `{red}`: se espera `agua` o `saneamiento`"),
+                )
+                .hint("El ingeniero dice qué red usa el catálogo; no se adivina por el material."),
+            ],
+        );
+    };
+    match redes_core::catalogue::import_catalogue(p, archivo, network) {
+        Ok(rep) => Envelope::ok(COMMAND).with_data(json!({
+            "catalogo": rep,
+            "dry_run": dry,
+            "guardado": !dry,
+            "siguiente": if dry {
+                "sin --dry-run para importar"
+            } else {
+                "redes proyecto info"
+            }
+        })),
+        Err(e) => {
+            let code = e.split(':').next().unwrap_or("E_FMT_PARSE").to_string();
+            Envelope::fail(
+                COMMAND,
+                vec![Diagnostic::new(&code, Severity::Error, e).hint(
+                    "El catálogo entra solo como `redes.catalogo/1`. Tradúzcalo con la skill `skills/redes-catalogo` desde la ficha técnica del fabricante: el mensaje dice qué campo y qué DN no cuadran. Lo que la ficha no publica se declara `no_publicado`; si falta, pregunte al ingeniero, nunca lo invente.",
+                )],
             )
         }
     }

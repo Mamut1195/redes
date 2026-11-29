@@ -18,6 +18,7 @@ pub mod acta;
 pub mod bake;
 pub mod biblioteca;
 pub mod cantidades;
+pub mod catalogue;
 pub mod city;
 pub mod demo;
 pub mod demo_cadena;

@@ -1,0 +1,573 @@
+{
+  "schema": "redes.catalogo/1",
+  "fabricante": "Plastigama Wavin (Orbia), Ecuador",
+  "linea": "Presión Espigo Campana (E/C): tubería de PVC a presión con junta por cementado solvente",
+  "norma": "NTE INEN 1373",
+  "material": "pvc",
+  "unidad_dn": "mm",
+  "fuente": {
+    "documento": "Plastigama Wavin, Ficha técnica «Presión Espigo Campana (E/C)», 2 págs.",
+    "edicion": "Rev.: 2021-11-07",
+    "url": "https://mediahub.wavin.com/m/ae8fd19c04227a29/original/Ficha-Tecnica-Presion-Espigo-Campana.pdf"
+  },
+  "tubos": [
+    {
+      "dn": 63,
+      "clase": "S 20 (0,63 MPa)",
+      "diametro_exterior_mm": 63,
+      "diametro_interior_mm": 59.8,
+      "espesor_mm": 1.6,
+      "sdr": "no_publicado",
+      "serie_s": 20,
+      "pn_bar": 6.3,
+      "longitud_m": 6,
+      "juntas": [
+        "cementada"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": "no_publicado",
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+    },
+    {
+      "dn": 63,
+      "clase": "S 16 (0,80 MPa)",
+      "diametro_exterior_mm": 63,
+      "diametro_interior_mm": 59,
+      "espesor_mm": 2,
+      "sdr": "no_publicado",
+      "serie_s": 16,
+      "pn_bar": 8,
+      "longitud_m": 6,
+      "juntas": [
+        "cementada"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": "no_publicado",
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+    },
+    {
+      "dn": 63,
+      "clase": "S 12,5 (1,00 MPa)",
+      "diametro_exterior_mm": 63,
+      "diametro_interior_mm": 58,
+      "espesor_mm": 2.5,
+      "sdr": "no_publicado",
+      "serie_s": 12.5,
+      "pn_bar": 10,
+      "longitud_m": 6,
+      "juntas": [
+        "cementada"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": "no_publicado",
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+    },
+    {
+      "dn": 63,
+      "clase": "S 10 (1,25 MPa)",
+      "diametro_exterior_mm": 63,
+      "diametro_interior_mm": 57,
+      "espesor_mm": 3,
+      "sdr": "no_publicado",
+      "serie_s": 10,
+      "pn_bar": 12.5,
+      "longitud_m": 6,
+      "juntas": [
+        "cementada"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": "no_publicado",
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+    },
+    {
+      "dn": 90,
+      "clase": "S 20 (0,63 MPa)",
+      "diametro_exterior_mm": 90,
+      "diametro_interior_mm": 85.6,
+      "espesor_mm": 2.2,
+      "sdr": "no_publicado",
+      "serie_s": 20,
+      "pn_bar": 6.3,
+      "longitud_m": 6,
+      "juntas": [
+        "cementada"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": "no_publicado",
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+    },
+    {
+      "dn": 90,
+      "clase": "S 16 (0,80 MPa)",
+      "diametro_exterior_mm": 90,
+      "diametro_interior_mm": 84.4,
+      "espesor_mm": 2.8,
+      "sdr": "no_publicado",
+      "serie_s": 16,
+      "pn_bar": 8,
+      "longitud_m": 6,
+      "juntas": [
+        "cementada"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": "no_publicado",
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+    },
+    {
+      "dn": 90,
+      "clase": "S 12,5 (1,00 MPa)",
+      "diametro_exterior_mm": 90,
+      "diametro_interior_mm": 83,
+      "espesor_mm": 3.5,
+      "sdr": "no_publicado",
+      "serie_s": 12.5,
+      "pn_bar": 10,
+      "longitud_m": 6,
+      "juntas": [
+        "cementada"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": "no_publicado",
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+    },
+    {
+      "dn": 90,
+      "clase": "S 10 (1,25 MPa)",
+      "diametro_exterior_mm": 90,
+      "diametro_interior_mm": 81.4,
+      "espesor_mm": 4.3,
+      "sdr": "no_publicado",
+      "serie_s": 10,
+      "pn_bar": 12.5,
+      "longitud_m": 6,
+      "juntas": [
+        "cementada"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": "no_publicado",
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+    },
+    {
+      "dn": 110,
+      "clase": "S 20 (0,63 MPa)",
+      "diametro_exterior_mm": 110,
+      "diametro_interior_mm": 104.6,
+      "espesor_mm": 2.7,
+      "sdr": "no_publicado",
+      "serie_s": 20,
+      "pn_bar": 6.3,
+      "longitud_m": 6,
+      "juntas": [
+        "cementada"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": "no_publicado",
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+    },
+    {
+      "dn": 110,
+      "clase": "S 16 (0,80 MPa)",
+      "diametro_exterior_mm": 110,
+      "diametro_interior_mm": 103.2,
+      "espesor_mm": 3.4,
+      "sdr": "no_publicado",
+      "serie_s": 16,
+      "pn_bar": 8,
+      "longitud_m": 6,
+      "juntas": [
+        "cementada"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": "no_publicado",
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+    },
+    {
+      "dn": 110,
+      "clase": "S 12,5 (1,00 MPa)",
+      "diametro_exterior_mm": 110,
+      "diametro_interior_mm": 101.6,
+      "espesor_mm": 4.2,
+      "sdr": "no_publicado",
+      "serie_s": 12.5,
+      "pn_bar": 10,
+      "longitud_m": 6,
+      "juntas": [
+        "cementada"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": "no_publicado",
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+    },
+    {
+      "dn": 110,
+      "clase": "S 10 (1,25 MPa)",
+      "diametro_exterior_mm": 110,
+      "diametro_interior_mm": 99.4,
+      "espesor_mm": 5.3,
+      "sdr": "no_publicado",
+      "serie_s": 10,
+      "pn_bar": 12.5,
+      "longitud_m": 6,
+      "juntas": [
+        "cementada"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": "no_publicado",
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+    },
+    {
+      "dn": 160,
+      "clase": "S 20 (0,63 MPa)",
+      "diametro_exterior_mm": 160,
+      "diametro_interior_mm": 152,
+      "espesor_mm": 4,
+      "sdr": "no_publicado",
+      "serie_s": 20,
+      "pn_bar": 6.3,
+      "longitud_m": 6,
+      "juntas": [
+        "cementada"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": "no_publicado",
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+    },
+    {
+      "dn": 160,
+      "clase": "S 16 (0,80 MPa)",
+      "diametro_exterior_mm": 160,
+      "diametro_interior_mm": 150.2,
+      "espesor_mm": 4.9,
+      "sdr": "no_publicado",
+      "serie_s": 16,
+      "pn_bar": 8,
+      "longitud_m": 6,
+      "juntas": [
+        "cementada"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": "no_publicado",
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+    },
+    {
+      "dn": 160,
+      "clase": "S 12,5 (1,00 MPa)",
+      "diametro_exterior_mm": 160,
+      "diametro_interior_mm": 147.6,
+      "espesor_mm": 6.2,
+      "sdr": "no_publicado",
+      "serie_s": 12.5,
+      "pn_bar": 10,
+      "longitud_m": 6,
+      "juntas": [
+        "cementada"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": "no_publicado",
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+    },
+    {
+      "dn": 160,
+      "clase": "S 10 (1,25 MPa)",
+      "diametro_exterior_mm": 160,
+      "diametro_interior_mm": 144.6,
+      "espesor_mm": 7.7,
+      "sdr": "no_publicado",
+      "serie_s": 10,
+      "pn_bar": 12.5,
+      "longitud_m": 6,
+      "juntas": [
+        "cementada"
+      ],
+      "deflexion_junta_grados": "no_publicado",
+      "radio_curvatura_min": "no_publicado",
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+    }
+  ],
+  "accesorios": [
+    {
+      "tipo": "codo",
+      "angulo_grados": 45,
+      "bocas": [
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 63
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 63
+        }
+      ],
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 45°»"
+    },
+    {
+      "tipo": "codo",
+      "angulo_grados": 90,
+      "bocas": [
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 63
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 63
+        }
+      ],
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 90°»"
+    },
+    {
+      "tipo": "tee",
+      "bocas": [
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 63
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 63
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 63
+        }
+      ],
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Tee E/C»"
+    },
+    {
+      "tipo": "union",
+      "bocas": [
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 63
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 63
+        }
+      ],
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Unión CC E/C»"
+    },
+    {
+      "tipo": "codo",
+      "angulo_grados": 45,
+      "bocas": [
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 90
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 90
+        }
+      ],
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 45°»"
+    },
+    {
+      "tipo": "codo",
+      "angulo_grados": 90,
+      "bocas": [
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 90
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 90
+        }
+      ],
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 90°»"
+    },
+    {
+      "tipo": "tee",
+      "bocas": [
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 90
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 90
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 90
+        }
+      ],
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Tee E/C»"
+    },
+    {
+      "tipo": "union",
+      "bocas": [
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 90
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 90
+        }
+      ],
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Unión CC E/C»"
+    },
+    {
+      "tipo": "codo",
+      "angulo_grados": 45,
+      "bocas": [
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 110
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 110
+        }
+      ],
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 45°»"
+    },
+    {
+      "tipo": "codo",
+      "angulo_grados": 90,
+      "bocas": [
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 110
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 110
+        }
+      ],
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 90°»"
+    },
+    {
+      "tipo": "tee",
+      "bocas": [
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 110
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 110
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 110
+        }
+      ],
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Tee E/C»"
+    },
+    {
+      "tipo": "union",
+      "bocas": [
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 110
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 110
+        }
+      ],
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Unión CC E/C»"
+    },
+    {
+      "tipo": "codo",
+      "angulo_grados": 45,
+      "bocas": [
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 160
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 160
+        }
+      ],
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 45°»"
+    },
+    {
+      "tipo": "codo",
+      "angulo_grados": 90,
+      "bocas": [
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 160
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 160
+        }
+      ],
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 90°»"
+    },
+    {
+      "tipo": "tee",
+      "bocas": [
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 160
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 160
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 160
+        }
+      ],
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Tee E/C»"
+    },
+    {
+      "tipo": "union",
+      "bocas": [
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 160
+        },
+        {
+          "insercion_mm": "no_publicado",
+          "junta": "cementada",
+          "dn": 160
+        }
+      ],
+      "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Unión CC E/C»"
+    }
+  ]
+}

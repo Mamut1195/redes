@@ -34,6 +34,7 @@ Uso paso a paso: [docs/04](04-guia.md).
 | SWMM `.inp`, EPANET `.inp`, DXF de Civil 3D, GeoJSON/SIG, tablas Excel/CSV | ✅ por skill | skill [`skills/redes-ingesta`](../skills/redes-ingesta/SKILL.md) (referencias por formato, sin scripts) → plan → `importar plan` | D5, [docs/03](03-skill-ingesta.md) |
 | Reimportar una entrega nueva sin perder la revisión (empareja por código) | ✅ | `redes importar reimportar --archivo nuevo.json [--aceptar-bajas] [--tolerancia-pos 0.01]` | D9, F13-06 |
 | Sistema de coordenadas | 🟡 | UTM WGS 84 norte y sur (`EPSG:326NN`/`327NN`) y datum vertical declarado (F17-12); otro CRS, coordenadas en grados o CRS distinto del proyecto → `E_CRS`; **no reproyecta** | F21-10 |
+| Catálogo del fabricante `redes.catalogo/1` por red y material (DE, DI, espesor, SDR, serie, PN, longitud, juntas, deflexión, radio de curvatura, accesorios con bocas e inserción), validado sin inventar: falta → `E_CATALOGO_FALTA` con campo y DN; lo no publicado se declara `no_publicado` | ✅ | `redes importar catalogo --archivo x.catalogo.json --red agua\|saneamiento [--dry-run]`; ejemplos en `demo/catalogos/`; las recetas aún no lo leen (F20-00c) | D22, F20-00a |
 | Reimportar o importar desde la app | 📋 | hoy solo por CLI | F18-02 |
 
 ### 2.2 Topografía

@@ -159,6 +159,9 @@ redes importar dxf --archivo plano-devuelto.dxf
 
 # Topografía de levantamiento redes.topografia/1 (la escribe la skill, D18)
 redes importar topografia --archivo topografia.json
+
+# Catálogo del fabricante redes.catalogo/1 para una red (D22)
+redes importar catalogo --archivo pvc.catalogo.json --red agua
 ```
 
 **Sistema de coordenadas (F12-13, F17-12).** Redes trabaja en UTM WGS 84, en metros, del
@@ -189,6 +192,22 @@ columnas como E, N, Z y un PNEZD entraba con el número de punto como E sin avis
 rejilla entra como `malla`; ejemplo real: `demo/topografia/guamote-glo30.topografia.json`
 (Copernicus GLO-30, EGM2008, con su atribución en el `LEEME.md`), el terreno de
 `redes proyecto cadena` (docs/familias/F17-09-ejemplo-real.md).
+
+**Catálogo del fabricante (F20-00a, D22).** Las medidas de tubos y accesorios (diámetros
+exterior e interior, espesor, SDR, serie S, PN, longitud de tubo, juntas, deflexión admisible por
+junta, radio mínimo de curvatura; codos con su ángulo, tees, uniones con sus bocas y cotas de
+inserción) son dato del fabricante que elige el ingeniero. Un agente copia la ficha técnica a
+`redes.catalogo/1` y `importar catalogo --red agua|saneamiento` la valida **sin inventar**: un
+campo ausente es `E_CATALOGO_FALTA` y el mensaje dice cuál y en qué fila («tubos[9] (DN 110, S 16
+(0,80 MPa)): falta `espesor_mm`»); lo que la ficha no publica se declara `no_publicado` (o
+`no_aplica`) y se informa en `sin_dato`; números incoherentes (no positivos, interior que no cabe
+en el exterior, un tee sin tres bocas) o fuera de las listas cerradas son `E_CATALOGO_VALOR`, y
+dos filas con el mismo DN y clase, `E_CATALOGO_DUPLICADO`. El proyecto guarda el catálogo entero
+por **red y material** (otro de la misma red y material lo reemplaza, con aviso) y lo anota en
+`fuentes`; `proyecto info` lo lista en `catalogos`. El radio de curvatura se guarda como lo
+publica la ficha: metros o `{"veces_de": 25}`. Ejemplos con valores publicados y su página en
+`demo/catalogos/` (PVC Plastigama E/C, PEAD Pavco Wavin NTP ISO 4427-2). Las recetas aún no lo
+leen (F20-00c).
 
 La app **no adivina** formatos ajenos. Un DXF de Civil 3D, un GeoJSON de un SIG, un `.inp` o un
 Excel los adapta un agente con la skill `skills/redes-ingesta`, que escribe un `redes.plan/1`.

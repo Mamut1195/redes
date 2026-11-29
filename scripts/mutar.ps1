@@ -601,6 +601,42 @@ $mutaciones = @(
         Reemplazo = 'round_cm(a.z + (b.z - a.z) * s as f64 / steps as f64)'
         Prueba = "buried_mains_keep_their_cover_along_the_ground"
         Que = "tender la conduccion del demo en linea recta entre sus extremos: sale del terreno o se hunde (F17-09)"
+    },
+    @{
+        Nombre = "catalogo-sin-faltantes"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = 'if !missing\.is_empty\(\) \{'
+        Reemplazo = 'if false {'
+        Destino = "catalogo"
+        Prueba = "every_missing_pipe_field_is_named_with_its_dn"
+        Que = "aceptar un catalogo incompleto sin decir que campo ni que DN falta (F20-00a)"
+    },
+    @{
+        Nombre = "catalogo-interior-mayor"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = '&& id >= od'
+        Reemplazo = '&& false'
+        Destino = "catalogo"
+        Prueba = "incoherent_numbers_are_rejected_not_corrected"
+        Que = "aceptar un tubo cuyo diametro interior no cabe en el exterior (F20-00a)"
+    },
+    @{
+        Nombre = "catalogo-duplicado"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = 'if let Some\(dup\) = duplicated_row\(&catalogue\) \{'
+        Reemplazo = 'if let Some(dup) = None::<&Pipe> {'
+        Destino = "catalogo"
+        Prueba = "a_repeated_dn_and_class_is_a_duplicate"
+        Que = "aceptar dos filas con el mismo DN y clase: el dibujo elegiria una en silencio (F20-00a)"
+    },
+    @{
+        Nombre = "catalogo-sin-reemplazo"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = '\.position\(\|c\| c\.red == network && c\.material\(\) == catalogue\.material\)'
+        Reemplazo = '.position(|_| false)'
+        Destino = "catalogo"
+        Prueba = "the_project_keeps_one_catalogue_per_network_and_material_with_its_source"
+        Que = "acumular dos catalogos para la misma red y material en vez de reemplazar (F20-00a)"
     }
 )
 
