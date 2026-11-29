@@ -345,7 +345,7 @@ fabricantes); y qué cambia en la receta de Blender.
 La misma tabla de parámetros se ve en el `.blend` de revisión (propiedades agrupadas en «dato», «se
 adapta al sitio» y «forma») y en el inspector, para que cualquiera sepa qué puede cambiar y qué no.
 
-**Total F20: 44 días.** Empieza por F20-00a…d (catálogo del fabricante, D22): el resto de fichas se apoya en él. Cada ficha la aprueba el usuario antes de cambiar la receta.
+**Total F20: 45,5 días.** Empieza por F20-00a…d (catálogo del fabricante, D22): el resto de fichas se apoya en él. Cada ficha la aprueba el usuario antes de cambiar la receta.
 
 ---
 
