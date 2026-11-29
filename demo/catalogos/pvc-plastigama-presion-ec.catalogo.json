@@ -4,6 +4,7 @@
   "linea": "Presión Espigo Campana (E/C): tubería de PVC a presión con junta por cementado solvente",
   "norma": "NTE INEN 1373",
   "material": "pvc",
+  "trazado": "rigido",
   "unidad_dn": "mm",
   "fuente": {
     "documento": "Plastigama Wavin, Ficha técnica «Presión Espigo Campana (E/C)», 2 págs.",

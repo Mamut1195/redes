@@ -1,0 +1,272 @@
+//! Flexible or rigid routing (D22, F20-00d): `validar` reports a change of direction the
+//! link's catalogue does not cover, and says why it cannot judge one instead of guessing.
+
+use std::path::{Path, PathBuf};
+
+use redes_core::catalogue::{Assignment, Network, import_catalogue};
+use redes_core::model::Project;
+use redes_core::validar::{Hallazgo, Severidad, validar};
+use serde_json::{Value, json};
+
+const E0: f64 = 760_000.0;
+const N0: f64 = 9_796_000.0;
+const PVC_CLASS: &str = "S 16 (0,80 MPa)";
+const PEAD_CLASS: &str = "PE 100 SDR 11 (S 5, PN 16)";
+const RULE: &str = "cambio_direccion";
+
+fn demo(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../demo/catalogos")
+        .join(name)
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("redes-trazado-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir.join(name)
+}
+
+fn project(objects: Vec<Value>, name: &str) -> Project {
+    let plan = json!({
+        "schema": "redes.plan/1",
+        "proyecto": { "nombre": name, "crs": "EPSG:32717" },
+        "objetos": objects,
+    });
+    let path = scratch(&format!("{name}.plan.json"));
+    std::fs::write(&path, plan.to_string()).unwrap();
+    let mut p = Project::new(name, "EPSG:32717");
+    let rep = redes_core::ingest::import_plan(&mut p, &path).unwrap();
+    assert!(rep.descartados.is_empty(), "{:?}", rep.descartados);
+    p
+}
+
+fn fitting(code: &str, subtype: &str, e: f64, n: f64, material: &str) -> Value {
+    json!({ "tipo": "nodo", "codigo": code, "familia": "comun.accesorio", "subtipo": subtype,
+            "e": e, "n": n, "cota": 2500.0,
+            "attrs": { "material": material, "diametro_nominal": 110.0 } })
+}
+
+fn pipe(code: &str, from: &str, to: &str, material: &str, class: &str, path: &[[f64; 2]]) -> Value {
+    json!({ "tipo": "arco", "codigo": code, "familia": "agua.tuberia", "desde": from,
+            "hasta": to, "diametro_mm": 110, "cota_solera_inicio": 2500.0,
+            "cota_solera_fin": 2500.0, "vertices": path,
+            "attrs": { "material": material, "clase_tuberia": class } })
+}
+
+/// A quarter circle of `radius` drawn as a polyline of 15° chords, from (E0, N0) turning left.
+fn quarter_circle(radius: f64) -> Vec<[f64; 2]> {
+    (0..=6)
+        .map(|k| {
+            let a = (k as f64 * 15.0).to_radians();
+            [E0 + radius * a.sin(), N0 + radius * (1.0 - a.cos())]
+        })
+        .collect()
+}
+
+fn findings(p: &Project) -> Vec<Hallazgo> {
+    let only = [RULE];
+    validar(p, &Default::default(), Some(&only)).hallazgos
+}
+
+fn assign(p: &mut Project, file: &Path) {
+    import_catalogue(p, file, Network::Agua, Assignment::Red).unwrap();
+}
+
+/// The PVC demo catalogue with a joint deflection declared for the fixture (the real sheet does
+/// not publish one).
+fn pvc_with_deflection(degrees: f64) -> PathBuf {
+    let mut v: Value = serde_json::from_str(
+        &std::fs::read_to_string(demo("pvc-plastigama-presion-ec.catalogo.json")).unwrap(),
+    )
+    .unwrap();
+    for row in v["tubos"].as_array_mut().unwrap() {
+        row["deflexion_junta_grados"] = json!(degrees);
+    }
+    let path = scratch(&format!("pvc-deflexion-{degrees}.catalogo.json"));
+    std::fs::write(&path, v.to_string()).unwrap();
+    path
+}
+
+fn pead_curve(radius: f64) -> Project {
+    let path = quarter_circle(radius);
+    let [e1, n1] = *path.last().unwrap();
+    let mut p = project(
+        vec![
+            fitting("U1", "union", E0, N0, "PEAD"),
+            fitting("U2", "union", e1, n1, "PEAD"),
+            pipe("TB-01", "U1", "U2", "PEAD", PEAD_CLASS, &path),
+        ],
+        &format!("pead-{radius}"),
+    );
+    assign(&mut p, &demo("pead-pavco-ntp-iso-4427.catalogo.json"));
+    p
+}
+
+#[test]
+fn a_flexible_pipe_bends_without_elbows_within_its_radius() {
+    // PEAD DN 110 SDR 11: 25 times the outside diameter of 110 mm = 2.75 m.
+    assert!(
+        findings(&pead_curve(5.0)).is_empty(),
+        "{:?}",
+        findings(&pead_curve(5.0))
+    );
+    let tight = findings(&pead_curve(2.0));
+    assert_eq!(tight.len(), 1, "one finding for the curve: {tight:?}");
+    assert!(
+        tight[0].mensaje.contains("peor de 5 vértices"),
+        "{}",
+        tight[0].mensaje
+    );
+    for h in &tight {
+        assert_eq!(h.severidad, Severidad::Aviso, "{h:?}");
+        assert_eq!(h.objetos, ["TB-01"]);
+        assert!((h.medido.unwrap() - 2.0).abs() < 1e-6, "{h:?}");
+        assert!((h.umbral.unwrap() - 2.75).abs() < 1e-9, "{h:?}");
+        assert_eq!(h.unidad, "m");
+        assert!(h.mensaje.contains("25 veces"), "{}", h.mensaje);
+        assert!(h.ubicacion.is_some());
+    }
+}
+
+/// Two PVC links meeting at a fitting at `turn_deg` to the left.
+fn pvc_turn(subtype: &str, turn_deg: f64, catalogue: &Path) -> Project {
+    let a = turn_deg.to_radians();
+    let end = [E0 + 10.0 + 10.0 * a.cos(), N0 + 10.0 * a.sin()];
+    let mut p = project(
+        vec![
+            fitting("U1", "union", E0, N0, "PVC"),
+            fitting("AX-01", subtype, E0 + 10.0, N0, "PVC"),
+            fitting("U2", "union", end[0], end[1], "PVC"),
+            pipe(
+                "TB-01",
+                "U1",
+                "AX-01",
+                "PVC",
+                PVC_CLASS,
+                &[[E0, N0], [E0 + 10.0, N0]],
+            ),
+            pipe(
+                "TB-02",
+                "AX-01",
+                "U2",
+                "PVC",
+                PVC_CLASS,
+                &[[E0 + 10.0, N0], end],
+            ),
+        ],
+        &format!("pvc-{subtype}-{turn_deg}"),
+    );
+    assign(&mut p, catalogue);
+    p
+}
+
+#[test]
+fn a_rigid_pipe_turning_more_than_its_joint_without_an_elbow_is_reported() {
+    let found = findings(&pvc_turn("union", 30.0, &pvc_with_deflection(2.0)));
+    assert_eq!(found.len(), 1, "{found:?}");
+    let h = &found[0];
+    assert_eq!(h.objetos, ["AX-01", "TB-01", "TB-02"]);
+    assert!((h.medido.unwrap() - 30.0).abs() < 1e-6);
+    assert_eq!(h.umbral, Some(2.0));
+    assert_eq!(h.unidad, "°");
+    assert_eq!(h.ubicacion, Some([E0 + 10.0, N0]));
+    assert!(h.mensaje.contains("rígido"), "{}", h.mensaje);
+
+    assert!(
+        findings(&pvc_turn("union", 1.5, &pvc_with_deflection(2.0))).is_empty(),
+        "within the joint deflection"
+    );
+}
+
+#[test]
+fn a_rigid_turn_inside_a_link_is_judged_like_one_at_a_fitting() {
+    let mut p = project(
+        vec![
+            fitting("U1", "union", E0, N0, "PVC"),
+            fitting("U2", "union", E0 + 20.0, N0 + 5.773502691896258, "PVC"),
+            pipe(
+                "TB-01",
+                "U1",
+                "U2",
+                "PVC",
+                PVC_CLASS,
+                &[
+                    [E0, N0],
+                    [E0 + 10.0, N0],
+                    [E0 + 20.0, N0 + 5.773502691896258],
+                ],
+            ),
+        ],
+        "pvc-vertice",
+    );
+    assign(&mut p, &pvc_with_deflection(2.0));
+    let found = findings(&p);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].objetos, ["TB-01"]);
+    assert!((found[0].medido.unwrap() - 30.0).abs() < 1e-6);
+}
+
+#[test]
+fn a_catalogue_elbow_at_the_drawn_angle_covers_the_turn() {
+    let pvc = pvc_with_deflection(2.0);
+    assert!(findings(&pvc_turn("codo", 45.0, &pvc)).is_empty());
+    assert!(
+        findings(&pvc_turn("codo", 44.7, &pvc)).is_empty(),
+        "drawn to whole degrees"
+    );
+    let thirty = findings(&pvc_turn("codo", 30.0, &pvc));
+    assert_eq!(
+        thirty.len(),
+        1,
+        "the catalogue has no 30° elbow: {thirty:?}"
+    );
+    assert!(
+        thirty[0].mensaje.contains("no tiene codo de 30°"),
+        "{}",
+        thirty[0].mensaje
+    );
+}
+
+#[test]
+fn without_the_catalogue_value_or_the_catalogue_the_turn_is_not_evaluable() {
+    let unpublished = findings(&pvc_turn(
+        "union",
+        30.0,
+        &demo("pvc-plastigama-presion-ec.catalogo.json"),
+    ));
+    assert_eq!(unpublished.len(), 1, "{unpublished:?}");
+    assert_eq!(unpublished[0].severidad, Severidad::NoEvaluable);
+    assert!(
+        unpublished[0]
+            .falta
+            .as_deref()
+            .unwrap()
+            .contains("deflexión de junta no publicada"),
+        "{:?}",
+        unpublished[0]
+    );
+
+    let mut bare = pvc_turn("union", 30.0, &pvc_with_deflection(2.0));
+    bare.catalogos.clear();
+    let found = findings(&bare);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].severidad, Severidad::NoEvaluable);
+    assert!(found[0].falta.as_deref().unwrap().contains("sin catálogo"));
+}
+
+#[test]
+fn every_catalogue_declares_whether_its_system_is_flexible_or_rigid() {
+    let text = std::fs::read_to_string(demo("pead-pavco-ntp-iso-4427.catalogo.json")).unwrap();
+    let pead = redes_core::catalogue::parse_catalogue(&text).unwrap();
+    assert_eq!(pead.routing, redes_core::catalogue::Routing::Flexible);
+    let mut v: Value = serde_json::from_str(&text).unwrap();
+    v.as_object_mut().unwrap().remove("trazado");
+    let err = redes_core::catalogue::parse_catalogue(&v.to_string()).unwrap_err();
+    assert!(
+        err.starts_with("E_CATALOGO_FALTA") && err.contains("`trazado`"),
+        "{err}"
+    );
+    v["trazado"] = json!("semirrigido");
+    let err = redes_core::catalogue::parse_catalogue(&v.to_string()).unwrap_err();
+    assert!(err.starts_with("E_CATALOGO_VALOR"), "{err}");
+}

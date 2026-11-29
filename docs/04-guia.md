@@ -252,6 +252,27 @@ inserción: no publicada por el fabricante» (sin `—` delante) y, si la receta
 tabla, «longitud de tubo: 6 m · sin especificación de fabricante (no publicada por el
 fabricante)»; los dos en ámbar.
 
+**Trazado flexible o rígido (F20-00d, D22).** Cada catálogo declara `trazado`: `flexible` (PEAD:
+el tubo se curva con su `radio_curvatura_min` y no lleva codos) o `rigido` (PVC, hierro dúctil,
+hormigón: gira con un codo del catálogo o con la deflexión de la junta). Lo dice la ficha o el
+ingeniero, nunca el material. `redes validar` (regla `cambio_direccion`) revisa cada cambio de
+dirección en planta (más de 0,5°) de los vértices de un tramo y de los accesorios (`comun.accesorio`)
+con dos tramos, con el catálogo de cada tramo:
+
+- **Flexible**: el radio dibujado es el del arco que pasa por el vértice y por los puntos a la
+  distancia del tramo más corto en los dos lados (exacto para una curva dibujada como polilínea de
+  cuerdas iguales); menor que el radio mínimo (metros, o `veces_de` × diámetro exterior de la fila)
+  → hallazgo en m.
+- **Rígido**: un codo del catálogo con el ángulo dibujado (a grados enteros, como lo hornea la
+  receta, F20-00c) cubre el giro en un accesorio `codo`; si no, el giro debe caber en la
+  `deflexion_junta_grados` de la fila (`no_aplica`: la junta no admite deflexión, 0°) → hallazgo en
+  grados que dice si faltó el codo.
+- Sin catálogo, sin fila (DN y clase), o con el valor necesario `no_publicado`: `no_evaluable` con
+  el motivo; nunca se supone un radio ni una deflexión.
+
+Solo informa (D6): no añade codos ni cambia el trazado. El cambio de pendiente (vertical) no se
+evalúa todavía, ni los giros en válvulas, pozos u otras estructuras.
+
 **Piezas con las medidas del catálogo (F20-00c, D22).** `biblioteca hornear` con las recetas de
 tubería, codo, tee y reducción toma cada medida de la fila del catálogo que le toca al objeto:
 
@@ -461,6 +482,7 @@ con un campo que no existe (`E_FMT_CAMPO`) o con un umbral sin sentido (`E_FMT_P
 | `tramo_huerfano` | tramo con un extremo inexistente o borrado (grave) | — |
 | `nodo_aislado` | nodo de red sin tramos ni enlaces | — |
 | `longitud` | longitud declarada (`attrs.longitud` o `datos.longitud`) contra la medida en planta o 3D (la más próxima) | máx(0,5 m; 1 %) |
+| `cambio_direccion` | cambio de dirección en planta (vértice de un tramo o accesorio con dos tramos) que el catálogo del tramo (tramo → zona → red) no cubre: en un sistema `flexible`, radio dibujado < radio mínimo de curvatura; en uno `rigido`, giro > deflexión de junta sin codo del catálogo a ese ángulo (F20-00d) | el del catálogo |
 | `zona_catalogo_doble` | tramo o accesorio en dos zonas que tienen catálogo del mismo material de su red (F20-00f) | — |
 | `zona_borde` | tramo que cruza el borde de una zona de polígono con parte del trazado dentro; ubicación en el cruce (F20-00f) | — |
 

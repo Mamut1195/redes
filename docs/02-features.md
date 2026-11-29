@@ -114,7 +114,7 @@ Lo que falta para un levantamiento real está en §4.1.
 
 | Función | Estado | Cómo se usa | Referencia |
 |---|---|---|---|
-| 12 reglas sobre los datos importados: `contrapendiente`, `pendiente`, `salto_pozo`, `recubrimiento`, `profundidad_pozo`, `separacion`, `dn_aguas_abajo`, `tramo_huerfano`, `nodo_aislado`, `longitud`, `zona_catalogo_doble`, `zona_borde` (F20-00f) | ✅ | `redes validar [--solo pendiente,recubrimiento] [--reglas r.json] [--guardar]`; es un informe (`ok:true` con hallazgos) | D6, F13-01 |
+| 13 reglas sobre los datos importados: `contrapendiente`, `pendiente`, `salto_pozo`, `recubrimiento`, `profundidad_pozo`, `separacion`, `dn_aguas_abajo`, `tramo_huerfano`, `nodo_aislado`, `longitud`, `cambio_direccion` (F20-00d), `zona_catalogo_doble`, `zona_borde` (F20-00f) | ✅ | `redes validar [--solo pendiente,recubrimiento] [--reglas r.json] [--guardar]`; es un informe (`ok:true` con hallazgos) | D6, F13-01 |
 | Umbrales del usuario; los de fábrica son referencia, no norma; falta un dato → `no_evaluable` | ✅ | `--reglas`, `Project::reglas_validacion` | D6 |
 | Panel Validación con navegación a cada hallazgo | ✅ | botón Validar en el panel izquierdo; escena `--scene validar` | F13-01 |
 | Tapa o rasante declaradas frente al TIN; objetos fuera del terreno | 📋 | no hay regla | F18-07 |

@@ -1,0 +1,292 @@
+//! Flexible or rigid routing (D22, F20-00d): whether the manufacturer's catalogue covers each
+//! change of direction the delivery drew. A flexible system (`trazado: flexible`, e.g. PEAD)
+//! bends with the catalogue's minimum bending radius and needs no elbow; a rigid one
+//! (`trazado: rigido`, e.g. PVC) turns only with a catalogue elbow at a fitting or within the
+//! deflection its joint admits. This only reads: `validar` reports what is not covered (D6).
+
+use crate::catalogue::{
+    BendRadius, FittingType, Gap, Measure, Routing, Row, catalogue_of_link, catalogue_of_node,
+    fitting_entry, pipe_entry,
+};
+use crate::families::Value;
+use crate::geom::P2;
+use crate::model::{Link, Node, Project};
+
+/// Below this the pipe runs straight: a drawing kink, not a change of direction. It is the
+/// tolerance the catalogue uses to match a drawn elbow angle (F20-00c).
+const STRAIGHT_DEG: f64 = 0.5;
+
+/// The family of the fittings a pipe passes through.
+const FITTING_FAMILY: &str = "comun.accesorio";
+
+/// A change of direction of the drawn pipes: inside a link's path, or at a fitting joining two.
+#[derive(Clone, Debug)]
+pub struct Turn<'a> {
+    pub at: P2,
+    /// Deflection in plan view (degrees, 0 = straight on).
+    pub angle_deg: f64,
+    /// Radius of the arc through the vertex and the points at the shorter leg's length on both
+    /// legs (m): exactly the radius of a curve drawn as a polyline of equal chords.
+    pub drawn_radius_m: f64,
+    pub links: Vec<&'a Link>,
+    pub fitting: Option<&'a Node>,
+}
+
+impl Turn<'_> {
+    /// Codes of what turns: the fitting first, if any, then the links.
+    pub fn codes(&self) -> Vec<String> {
+        self.fitting
+            .map(|n| n.code.clone())
+            .into_iter()
+            .chain(self.links.iter().map(|l| l.code.clone()))
+            .collect()
+    }
+}
+
+/// What the catalogue says about a turn.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Verdict {
+    Covered,
+    /// Not covered: the measured value, the catalogue's limit, their unit and why.
+    Uncovered {
+        measured: f64,
+        limit: f64,
+        unit: &'static str,
+        why: String,
+    },
+    /// A value the rule needs is missing: the reason, never a guess.
+    NotEvaluable(String),
+}
+
+/// Every change of direction of the project's live pipes.
+pub fn turns(p: &Project) -> Vec<Turn<'_>> {
+    let mut out = Vec::new();
+    for link in p.links.iter().filter(|l| !l.deleted) {
+        let plan = plan_points(link);
+        for w in plan.windows(3) {
+            if let Some(turn) = turn_at(w[1], w[0], w[2], vec![link], None) {
+                out.push(turn);
+            }
+        }
+    }
+    for node in p
+        .nodes
+        .iter()
+        .filter(|n| !n.deleted && n.family == FITTING_FAMILY)
+    {
+        let links: Vec<&Link> = p.tramos_de(node.id).collect();
+        let [a, b] = links.as_slice() else { continue };
+        let (Some(from_a), Some(from_b)) = (neighbour(a, node), neighbour(b, node)) else {
+            continue;
+        };
+        if let Some(turn) = turn_at(node.pos, from_a, from_b, vec![*a, *b], Some(node)) {
+            out.push(turn);
+        }
+    }
+    out
+}
+
+/// The path in plan view without repeated points (a zero-length leg has no direction).
+fn plan_points(link: &Link) -> Vec<P2> {
+    let mut out: Vec<P2> = Vec::new();
+    for q in link.path.iter().map(|q| q.p2()) {
+        if out.last().is_none_or(|last| last.dist(q) > 1e-6) {
+            out.push(q);
+        }
+    }
+    out
+}
+
+/// The first point of the link's path away from the node, on the node's side.
+fn neighbour(link: &Link, node: &Node) -> Option<P2> {
+    let plan = plan_points(link);
+    let mut along: Box<dyn Iterator<Item = &P2>> = if link.from == node.id {
+        Box::new(plan.iter())
+    } else {
+        Box::new(plan.iter().rev())
+    };
+    along.find(|q| q.dist(node.pos) > 1e-6).copied()
+}
+
+/// The turn at `vertex` between the legs to `before` and `after`, if the pipe does not run
+/// straight on.
+fn turn_at<'a>(
+    vertex: P2,
+    before: P2,
+    after: P2,
+    links: Vec<&'a Link>,
+    fitting: Option<&'a Node>,
+) -> Option<Turn<'a>> {
+    let (inx, iny) = (vertex.x - before.x, vertex.y - before.y);
+    let (outx, outy) = (after.x - vertex.x, after.y - vertex.y);
+    let angle_deg = (inx * outy - iny * outx)
+        .atan2(inx * outx + iny * outy)
+        .to_degrees()
+        .abs();
+    if angle_deg <= STRAIGHT_DEG {
+        return None;
+    }
+    let shorter_leg = vertex.dist(before).min(vertex.dist(after));
+    let drawn_radius_m = shorter_leg / (2.0 * (angle_deg.to_radians() * 0.5).sin());
+    Some(Turn {
+        at: vertex,
+        angle_deg,
+        drawn_radius_m,
+        links,
+        fitting,
+    })
+}
+
+/// Whether the catalogue covers the turn: a catalogue elbow of the fitting at the drawn angle,
+/// else every pipe in the turn by its own row (flexible: radius; rigid: joint deflection).
+pub fn judge(p: &Project, turn: &Turn) -> Verdict {
+    let elbow = turn.fitting.map(|n| elbow_covers(p, n, turn.angle_deg));
+    if let Some(Ok(())) = elbow {
+        return Verdict::Covered;
+    }
+    let mut not_evaluable = Vec::new();
+    for link in &turn.links {
+        match pipe_allows(p, link, turn) {
+            Ok(Verdict::Uncovered {
+                measured,
+                limit,
+                unit,
+                mut why,
+            }) => {
+                if let Some(Err(no_elbow)) = &elbow {
+                    why.push_str(&format!("; {no_elbow}"));
+                }
+                return Verdict::Uncovered {
+                    measured,
+                    limit,
+                    unit,
+                    why,
+                };
+            }
+            Ok(_) => {}
+            Err(reason) => not_evaluable.push(format!("{}: {reason}", link.code)),
+        }
+    }
+    if not_evaluable.is_empty() {
+        return Verdict::Covered;
+    }
+    if let Some(Err(no_elbow)) = elbow {
+        not_evaluable.push(no_elbow);
+    }
+    Verdict::NotEvaluable(not_evaluable.join("; "))
+}
+
+/// The elbow recipe draws the angle to whole degrees (`paso_angulo_deg` 1 in
+/// `build_elbow.receta.json`); the catalogue row is matched as the baked piece is (F20-00c).
+fn elbow_covers(p: &Project, node: &Node, angle_deg: f64) -> Result<(), String> {
+    if node.ty != FittingType::Codo.key() {
+        return Err(format!("{} no es un codo", node.code));
+    }
+    let assigned = catalogue_of_node(p, node).map_err(|why| format!("{}: {why}", node.code))?;
+    let dns = p
+        .tramos_de(node.id)
+        .map(Link::dn)
+        .collect::<Option<Vec<u32>>>()
+        .ok_or_else(|| format!("{}: algún tramo no declara su DN", node.code))?;
+    fitting_entry(
+        assigned,
+        FittingType::Codo.key(),
+        &dns,
+        Some(angle_deg.round()),
+    )
+    .map(|_| ())
+}
+
+/// One pipe's own limit for the turn: `Ok(Covered | Uncovered)` or why it cannot be said.
+fn pipe_allows(p: &Project, link: &Link, turn: &Turn) -> Result<Verdict, String> {
+    let assigned = catalogue_of_link(p, link).map_err(|why| format!("sin catálogo ({why})"))?;
+    let dn = link.dn().ok_or("el tramo no declara su DN")?;
+    let class = match link.get("clase_tuberia") {
+        Some(Value::Text(t)) => Some(t.as_str()),
+        _ => None,
+    };
+    let entry = pipe_entry(assigned, dn, class)?;
+    let Row::Pipe(row) = entry.row else {
+        unreachable!("pipe_entry gives pipe rows")
+    };
+    let catalogue = &assigned.catalogo;
+    let system = format!(
+        "{} {} ({})",
+        catalogue.material.key(),
+        catalogue.routing.label(),
+        catalogue.manufacturer
+    );
+    Ok(match catalogue.routing {
+        Routing::Flexible => {
+            let (radius, published) = min_bend_radius(row.min_bend_radius, row.outside_diameter_mm)
+                .map_err(|gap| {
+                    format!(
+                        "radio mínimo de curvatura {} en el catálogo",
+                        gap_text(gap, false)
+                    )
+                })?;
+            if turn.drawn_radius_m + 1e-9 >= radius {
+                Verdict::Covered
+            } else {
+                Verdict::Uncovered {
+                    measured: turn.drawn_radius_m,
+                    limit: radius,
+                    unit: "m",
+                    why: format!(
+                        "{system}: radio dibujado {:.2} m < radio mínimo de curvatura {:.2} m ({published})",
+                        turn.drawn_radius_m, radius
+                    ),
+                }
+            }
+        }
+        Routing::Rigid => {
+            let deflection = joint_deflection(row.joint_deflection_deg).map_err(|gap| {
+                format!("deflexión de junta {} en el catálogo", gap_text(gap, true))
+            })?;
+            if turn.angle_deg <= deflection + 1e-9 {
+                Verdict::Covered
+            } else {
+                Verdict::Uncovered {
+                    measured: turn.angle_deg,
+                    limit: deflection,
+                    unit: "°",
+                    why: format!(
+                        "{system}: giro de {:.1}° sin codo del catálogo y la junta admite {deflection}°",
+                        turn.angle_deg
+                    ),
+                }
+            }
+        }
+    })
+}
+
+/// The radius in metres and how the sheet publishes it.
+fn min_bend_radius(r: BendRadius, outside_mm: f64) -> Result<(f64, String), Gap> {
+    match r {
+        BendRadius::Metres(m) => Ok((m, format!("{m} m publicados"))),
+        BendRadius::TimesOutsideDiameter { times_od } => Ok((
+            times_od * outside_mm / 1000.0,
+            format!("{times_od} veces el diámetro exterior de {outside_mm} mm"),
+        )),
+        BendRadius::Gap(g) => Err(g),
+    }
+}
+
+/// A joint the sheet says has no deflection (`no_aplica`, a fused or cemented joint) admits none;
+/// one whose deflection is not published cannot be judged.
+fn joint_deflection(d: Measure) -> Result<f64, Gap> {
+    match d {
+        Measure::Value(v) => Ok(v),
+        Measure::Gap(Gap::NotApplicable) => Ok(0.0),
+        Measure::Gap(g) => Err(g),
+    }
+}
+
+/// The gap in words that agree with the value named: «deflexión … no publicada».
+fn gap_text(g: Gap, feminine: bool) -> &'static str {
+    match (g, feminine) {
+        (Gap::NotPublished, true) => "no publicada",
+        (Gap::NotPublished, false) => "no publicado",
+        (Gap::NotApplicable, _) => "no aplica",
+    }
+}

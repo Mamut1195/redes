@@ -14,6 +14,7 @@ o un texto vacío es `E_CATALOGO_FALTA`, y el mensaje dice cuál y en qué fila.
 | `linea` | texto | nombre de la línea o producto de la ficha |
 | `norma` | texto | la norma que **la ficha** cita (`"NTE INEN 1373"`, `"NTP ISO 4427-2"`, `"AWWA C900"`) |
 | `material` | lista cerrada | `pvc`, `pead`, `hierro_ductil`, `hormigon`, `prfv`, `acero`, `polipropileno` |
+| `trazado` | lista cerrada | `flexible` (el tubo se curva con `radio_curvatura_min`, sin codos: PEAD) o `rigido` (gira con un codo del catálogo o con `deflexion_junta_grados`: PVC, hierro dúctil, hormigón). Lo dice la ficha o el ingeniero, no se deduce del material (D22, F20-00d) |
 | `unidad_dn` | lista cerrada | unidad de los `dn`: `mm` o `pulgadas` (las medidas siempre en mm o m) |
 | `fuente.documento` | texto | título del documento y número de páginas |
 | `fuente.edicion` | texto | edición, revisión o fecha que imprime la ficha (`"Rev.: 2021-11-07"`) |
@@ -38,7 +39,7 @@ o `"no_aplica"` (no existe para ese tubo o junta).
 | `pn_bar` | medida | presión nominal en bar (1 MPa = 10 bar exactos) |
 | `longitud_m` | medida | longitud de fabricación del tubo en m |
 | `juntas` | lista cerrada, ≥ 1 | `elastomerica` (espiga-campana con anillo de caucho), `cementada` (cemento solvente), `termofusion`, `electrofusion`, `brida`, `mecanica`, `roscada` |
-| `deflexion_junta_grados` | medida | deflexión admisible por junta, en grados, 0 ≤ d < 90 |
+| `deflexion_junta_grados` | medida | deflexión admisible por junta, en grados, 0 ≤ d < 90 (`no_aplica`: la junta no deflecta, y `validar` lo lee como 0°) |
 | `radio_curvatura_min` | medida o `{"veces_de": N}` | radio mínimo de curvatura del tubo: metros, o el múltiplo del DE tal como lo publica la ficha |
 | `referencia` | texto | tabla, página y columna de donde sale la fila; conversiones y lecturas hechas |
 

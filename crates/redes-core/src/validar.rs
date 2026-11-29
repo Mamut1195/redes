@@ -18,6 +18,7 @@ use crate::catalogue::{Assignment, Material, Network, network_of_link, network_o
 use crate::families::{Category, caps, family};
 use crate::geom::{P2, closest_on_segment};
 use crate::model::{COTA_SOLERA, COTA_VERTICES, Link, Node, Project};
+use crate::routing::Verdict;
 use crate::topology::{Topology, es_a_presion};
 use crate::zone::Member;
 
@@ -169,6 +170,10 @@ pub const REGLAS: &[(&str, &str)] = &[
         "longitud declarada distinta de la medida (en planta y 3D)",
     ),
     (
+        "cambio_direccion",
+        "cambio de dirección que el catálogo del tramo no cubre: radio de curvatura (flexible), codo o deflexión de junta (rígido)",
+    ),
+    (
         "zona_catalogo_doble",
         "objeto en dos zonas que tienen catálogo del mismo material: la entrega debe decir cuál",
     ),
@@ -284,6 +289,9 @@ pub fn validar(p: &Project, reglas: &ReglasValidacion, solo: Option<&[&str]>) ->
     }
     if activa("longitud") {
         longitud(p, reglas, &mut cx);
+    }
+    if activa("cambio_direccion") {
+        change_of_direction(p, &mut cx);
     }
     if activa("zona_catalogo_doble") {
         zone_catalogue_overlap(p, &mut cx);
@@ -1269,5 +1277,66 @@ fn zone_edge(p: &Project, cx: &mut Cx) {
                 },
             );
         }
+    }
+}
+
+// --- trazado flexible o rígido (F20-00d): informa, no corrige (D6) -------------------------------
+
+/// A change of direction the link's catalogue (tramo → zona → red) does not cover. Without the
+/// catalogue or the value the rule needs, the turn is not evaluable and says why. A curve drawn
+/// with many vertices is one finding per link, at its worst vertex.
+fn change_of_direction(p: &Project, cx: &mut Cx) {
+    const R: &str = "cambio_direccion";
+    let mut uncovered: BTreeMap<Vec<String>, (usize, Hallazgo)> = BTreeMap::new();
+    for turn in crate::routing::turns(p) {
+        let objects = turn.codes();
+        match crate::routing::judge(p, &turn) {
+            Verdict::Covered => cx.cumple(R),
+            Verdict::NotEvaluable(why) => cx.no_evaluable(R, objects, &why, Some(turn.at)),
+            Verdict::Uncovered {
+                measured,
+                limit,
+                unit,
+                why,
+            } => {
+                let message = format!(
+                    "{}: cambio de dirección de {:.1}° que el catálogo no cubre; {why}",
+                    objects.join(" / "),
+                    turn.angle_deg
+                );
+                let finding = hallazgo(
+                    R,
+                    Severidad::Aviso,
+                    objects.clone(),
+                    measured,
+                    limit,
+                    unit,
+                    message,
+                    Some(turn.at),
+                );
+                let entry = uncovered.entry(objects).or_insert((0, finding.clone()));
+                entry.0 += 1;
+                if worse(&finding, &entry.1) {
+                    entry.1 = finding;
+                }
+            }
+        }
+    }
+    for (_, (vertices, mut finding)) in uncovered {
+        if vertices > 1 {
+            finding.mensaje.push_str(&format!(
+                " (peor de {vertices} vértices del tramo que no cubre)"
+            ));
+        }
+        cx.incumple(R, finding);
+    }
+}
+
+/// The tighter of two findings of one link: the smaller radius, or the larger turn.
+fn worse(a: &Hallazgo, b: &Hallazgo) -> bool {
+    match (a.medido, b.medido) {
+        (Some(x), Some(y)) if a.unidad == "m" => x < y,
+        (Some(x), Some(y)) => x > y,
+        _ => false,
     }
 }

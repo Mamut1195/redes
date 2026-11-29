@@ -42,6 +42,7 @@ pub mod pipe_layout;
 pub mod project_io;
 pub mod reimportar;
 pub mod revision;
+pub mod routing;
 pub mod scene3d;
 pub mod seleccion;
 pub mod survey;

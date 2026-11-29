@@ -26,6 +26,7 @@ const REQUIRED_TOP: &[&str] = &[
     "linea",
     "norma",
     "material",
+    "trazado",
     "unidad_dn",
     "fuente",
     "tubos",
@@ -103,6 +104,35 @@ impl Material {
             Material::Grp => "prfv",
             Material::Steel => "acero",
             Material::Polypropylene => "polipropileno",
+        }
+    }
+}
+
+/// How a system of this line changes direction (D22, F20-00d), as the sheet or the engineer says:
+/// a flexible pipe (PEAD) bends with its minimum bending radius and needs no elbow; a rigid one
+/// (PVC, ductile iron, concrete) turns with a catalogue fitting or within its joint deflection.
+/// Declared, never deduced from the material.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Routing {
+    #[serde(rename = "flexible")]
+    Flexible,
+    #[serde(rename = "rigido")]
+    Rigid,
+}
+
+impl Routing {
+    pub fn key(self) -> &'static str {
+        match self {
+            Routing::Flexible => "flexible",
+            Routing::Rigid => "rigido",
+        }
+    }
+
+    /// How a message names the system: «flexible», «rígido».
+    pub fn label(self) -> &'static str {
+        match self {
+            Routing::Flexible => "flexible",
+            Routing::Rigid => "rígido",
         }
     }
 }
@@ -329,6 +359,8 @@ pub struct Catalogue {
     #[serde(rename = "norma")]
     pub standard: String,
     pub material: Material,
+    #[serde(rename = "trazado")]
+    pub routing: Routing,
     #[serde(rename = "unidad_dn")]
     pub dn_unit: DnUnit,
     #[serde(rename = "fuente")]
@@ -401,6 +433,7 @@ pub struct CatalogueReport {
     pub linea: String,
     pub norma: String,
     pub material: &'static str,
+    pub trazado: &'static str,
     pub red: &'static str,
     pub tubos: usize,
     pub accesorios: usize,
@@ -851,6 +884,7 @@ fn report_of(c: &Catalogue, network: Network, assignment: &Assignment) -> Catalo
         linea: c.line.clone(),
         norma: c.standard.clone(),
         material: c.material.key(),
+        trazado: c.routing.key(),
         red: network.key(),
         tubos: c.pipes.len(),
         accesorios: c.fittings.len(),

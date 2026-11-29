@@ -759,6 +759,42 @@ $mutaciones = @(
         Prueba = "a_value_the_manufacturer_does_not_publish_says_so_once"
         Paquete = "redes-app"
         Que = "mostrar el valor no publicado como guion con el rotulo generico (F20-00f)"
+    },
+    @{
+        Nombre = "flexible-sin-radio"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'if turn\.drawn_radius_m \+ 1e-9 >= radius \{'
+        Reemplazo = 'if radius.is_finite() {'
+        Destino = "trazado"
+        Prueba = "a_flexible_pipe_bends_without_elbows_within_its_radius"
+        Que = "dar por buena una curva de PEAD mas cerrada que su radio minimo (F20-00d)"
+    },
+    @{
+        Nombre = "rigido-sin-deflexion"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'if turn\.angle_deg <= deflection \+ 1e-9 \{'
+        Reemplazo = 'if deflection.is_finite() {'
+        Destino = "trazado"
+        Prueba = "a_rigid_pipe_turning_more_than_its_joint_without_an_elbow_is_reported"
+        Que = "dar por bueno un giro de PVC mayor que la deflexion de su junta y sin codo (F20-00d)"
+    },
+    @{
+        Nombre = "codo-ignorado"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'if let Some\(Ok\(\(\)\)\) = elbow \{'
+        Reemplazo = 'if let Some(Ok(())) = elbow.as_ref().filter(|_| false) {'
+        Destino = "trazado"
+        Prueba = "a_catalogue_elbow_at_the_drawn_angle_covers_the_turn"
+        Que = "no contar el codo del catalogo que cubre el giro (F20-00d)"
+    },
+    @{
+        Nombre = "deflexion-supuesta"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'Measure::Gap\(g\) => Err\(g\),'
+        Reemplazo = 'Measure::Gap(_) => Ok(0.0),'
+        Destino = "trazado"
+        Prueba = "without_the_catalogue_value_or_the_catalogue_the_turn_is_not_evaluable"
+        Que = "suponer 0 grados cuando la deflexion de junta no esta publicada (F20-00d)"
     }
 )
 

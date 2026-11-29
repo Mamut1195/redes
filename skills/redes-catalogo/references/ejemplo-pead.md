@@ -39,6 +39,7 @@ Cabecera y filas usadas (PE 100):
 | `juntas` | `["termofusion", "electrofusion", "brida", "mecanica"]` | «Sistemas de Empalme» (brida-stub end → `brida`) |
 | `deflexion_junta_grados` | `"no_publicado"` | con cuatro sistemas, la fusión no tendría deflexión (`no_aplica`) pero la junta mecánica sí y no se publica; la fila declara la falta |
 | `radio_curvatura_min` | `{"veces_de": 25}` (SDR 11), `{"veces_de": 27}` (SDR 17) | columna 20 °C, tal cual: no se multiplica por el DE |
+| `trazado` | `"flexible"` | la ficha publica el radio de curvatura del tubo: se curva sin codos (D22, F20-00d) |
 | `accesorios` | `[]` | la ficha no tiene; vacío declarado |
 | asteriscos | se copian las filas | la nota de la misma ficha dice que (*) es el sello Sedapal: no cambia la medida |
 
@@ -55,6 +56,7 @@ deflexión pasa a `"no_aplica"` y `juntas` a `["termofusion"]`).
   "linea": "Tubos de polietileno de alta densidad (HDPE - PEAD) para abastecimiento de agua",
   "norma": "NTP ISO 4427-2",
   "material": "pead",
+  "trazado": "flexible",
   "unidad_dn": "mm",
   "fuente": {
     "documento": "Pavco Wavin, Ficha técnica «Tubos de polietileno de alta densidad (HDPE - PEAD) para abastecimiento de agua», 2 págs.",

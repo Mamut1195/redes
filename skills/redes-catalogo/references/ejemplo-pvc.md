@@ -41,6 +41,7 @@ filas (riego, bajo pedido); si el ingeniero las quiere, entran con la nota en `c
 | `juntas` | `["cementada"]` | «juntas por cementado solvente» |
 | `deflexion_junta_grados` | `"no_publicado"` | «permiten deflexiones» no es un valor |
 | `radio_curvatura_min` | `"no_publicado"` | no aparece |
+| `trazado` | `"rigido"` | PVC espiga-campana cementado: cambia de dirección con los codos de la ficha o con la deflexión de la junta, no curvándose (D22, F20-00d) |
 | `insercion_mm` | `"no_publicado"` | la página 1 no acota los accesorios |
 | codo `angulo_grados` | 45, 90 | del nombre del accesorio |
 
@@ -56,6 +57,7 @@ lleva solo los E/C.
   "linea": "Presión Espigo Campana (E/C): tubería de PVC a presión con junta por cementado solvente",
   "norma": "NTE INEN 1373",
   "material": "pvc",
+  "trazado": "rigido",
   "unidad_dn": "mm",
   "fuente": {
     "documento": "Plastigama Wavin, Ficha técnica «Presión Espigo Campana (E/C)», 2 págs.",

@@ -86,6 +86,15 @@ como desplazamiento por tubo; si viene en cm por tubo, pregunta antes de convert
 termofundida o electrofundida no tiene deflexión: `"no_aplica"`. Una cementada: si la ficha no da
 un valor, `"no_publicado"` (frases como «permiten deflexiones» no son un valor).
 
+### 3.6 bis Trazado flexible o rígido
+
+`trazado` (obligatorio) dice cómo cambia de dirección la línea: `"flexible"` si el tubo se curva
+con su radio mínimo y no necesita codos (PEAD, que publica el radio de curvatura); `"rigido"` si
+solo gira con los accesorios de la ficha o con la deflexión de la junta (PVC, hierro dúctil,
+hormigón, PRFV). Sale de la ficha (un radio de curvatura publicado, «se curva en obra») o del
+ingeniero; si la ficha no lo deja claro, **pregunta**: no lo deduzcas del material. `redes
+validar` lo usa en `cambio_direccion` (F20-00d).
+
 ### 3.7 Filas con llamadas
 
 Asteriscos y notas («*Tubería baja presión, bajo pedido», «(*) Sello de calidad») cambian el
