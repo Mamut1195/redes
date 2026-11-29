@@ -77,7 +77,7 @@ Una reducción lleva sus dos DN en sus bocas (la mayor primero, como la ficha: �
 | `E_CATALOGO_FALTA` | campos ausentes, `null` o vacíos: «tubos[9] (DN 110, S 16 (0,80 MPa)): falta `espesor_mm`» (lista hasta 8 y cuenta el resto) |
 | `E_CATALOGO_VALOR` | valor fuera de lista, texto donde va número, número no positivo, DI ≥ DE, bocas que no son las del tipo |
 | `E_CATALOGO_DUPLICADO` | dos filas de tubo con el mismo DN y clase |
-| `E_CATALOGO_ASIGNACION` | `--zona` que el plan no declara; `--tramos` con un código que no existe, de otra red o con otro material |
+| `E_CATALOGO_ASIGNACION` | `--zona` que el plan no declara; `--tramos` (o el `catalogo` de un objeto del plan) con un código que no existe, de otra red o con otro material |
 | `E_ARG_INVALID` | `--red` que no es `agua` ni `saneamiento` |
 
 ## 5. Lo que hace la CLI con él
@@ -95,5 +95,12 @@ Un tramo toma el de su tramo, si no el de su zona y si no el de su red y materia
 misma red, material y asignación reemplaza al anterior, con aviso; un tramo nombrado otra vez en
 `--tramos` deja el catálogo que tenía. La asignación de un tramo con otro material, o de un tramo
 en dos zonas con catálogo del mismo material, no se resuelve: el tramo queda sin catálogo con el
-motivo y una entrada en `fuentes` (`formato: "catalogo"`). El informe trae `sin_dato`: cuántas
-filas declaran cada campo como no publicado o no aplicable; la app los muestra como `—`.
+motivo y una entrada en `fuentes` (`formato: "catalogo"`); `redes validar` lo informa como
+`zona_catalogo_doble`. El informe trae `sin_dato`: cuántas filas declaran cada campo como no
+publicado o no aplicable; la app los muestra como `—` en las tablas y, en la pieza horneada del
+inspector, como «no publicado por el fabricante» (F20-00f).
+
+La misma asignación puede venir **en el plan** (F20-00f): una zona con `catalogos: [{"archivo":
+"x.catalogo.json", "red": "agua"}]` equivale a `--zona`, y un tramo o accesorio con `catalogo:
+"x.catalogo.json"` a `--tramos` (los que nombran el mismo archivo en la misma red, juntos). Las
+rutas son relativas al plan; un catálogo que no vale hace fallar el plan entero con su código.

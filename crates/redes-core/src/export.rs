@@ -313,6 +313,9 @@ pub fn export_dxf_filtered(
             &format!("REDES|1|E|{disp}|{desde}|{hasta}"),
         );
     }
+    for zone in &p.zonas {
+        d.info(zone_anchor(p, zone), &zone_line(zone));
+    }
     let n = nodos.len() + arcos.len();
 
     let mut s = String::with_capacity(d.ent.len() + 16 * 1024);
@@ -672,6 +675,28 @@ fn info_tramo(d: &mut Dibujo, link: &Link) {
     );
     d.info(q, &carga);
     info_attrs_datos(d, q, &link.code, &link.attrs, &link.datos);
+}
+
+/// Prefix of a zone in `REDES_INFO` (F20-00f); the zone follows as its plan JSON, so a name or a
+/// coordinate comes back exactly as it left.
+pub const ZONE_INFO_PREFIX: &str = "REDES|1|Z|";
+
+fn zone_line(zone: &crate::zone::Zone) -> String {
+    let json = serde_json::to_string(zone).unwrap_or_default();
+    format!("{ZONE_INFO_PREFIX}{json}")
+}
+
+/// Where the zone's text sits: its first vertex, or its first object that exists.
+fn zone_anchor(p: &Project, zone: &crate::zone::Zone) -> [f64; 3] {
+    if let Some(v) = zone.polygon.first() {
+        return [v[0], v[1], 0.0];
+    }
+    let at = zone.codes.iter().find_map(|c| {
+        p.node_by_code(c)
+            .map(|n| n.pos)
+            .or_else(|| p.link_by_code(c)?.path.first().map(|q| q.p2()))
+    });
+    at.map_or([0.0; 3], |q| [q.x, q.y, 0.0])
 }
 
 /// `ATTRS|código|k=v;…` y `DATOS|código|k=valor=unidad=fuente;…` (formato que lee el importador).

@@ -326,3 +326,68 @@ fn the_delivery_assigns_catalogues_by_zone_and_by_link() {
     assert_eq!(levels, ["zona «Alta»", "tramo"], "{info}");
     assert_eq!(info["data"]["zonas"][0]["nombre"], "Alta");
 }
+
+/// F20-00f: the plan names the catalogue of a zone and of a link, relative to itself; importing
+/// it assigns them as the CLI would, and a catalogue it cannot use fails the plan with its own
+/// code and leaves the project as it was.
+#[test]
+fn the_plan_names_its_catalogues_and_fails_whole_if_one_cannot_be_used() {
+    let d = tempdir("plan-catalogos");
+    let p = new_project(&d);
+    std::fs::create_dir_all(d.join("cat")).unwrap();
+    for name in [PVC, PEAD] {
+        std::fs::copy(demo(name), d.join("cat").join(name)).unwrap();
+    }
+    let plan = |zone_catalogue: &str| {
+        let node = |code: &str, e: f64| {
+            serde_json::json!({ "tipo": "nodo", "codigo": code, "familia": "comun.accesorio",
+                "subtipo": "union", "e": e, "n": 9_796_000.0, "cota": 2500.0 })
+        };
+        serde_json::json!({
+            "schema": "redes.plan/1",
+            "proyecto": { "nombre": "t", "crs": "EPSG:32717" },
+            "objetos": [node("U1", 760_000.0), node("U2", 760_100.0), node("U3", 760_200.0),
+                { "tipo": "arco", "codigo": "TB-01", "familia": "agua.tuberia", "desde": "U1",
+                  "hasta": "U2", "diametro_mm": 110, "attrs": { "material": "PVC" } },
+                { "tipo": "arco", "codigo": "TB-02", "familia": "agua.tuberia", "desde": "U2",
+                  "hasta": "U3", "diametro_mm": 110, "attrs": { "material": "PEAD" },
+                  "catalogo": format!("cat/{PEAD}") }],
+            "zonas": [{ "nombre": "Alta", "codigos": ["TB-01"],
+                        "catalogos": [{ "archivo": zone_catalogue, "red": "agua" }] }],
+        })
+        .to_string()
+    };
+    let import = |text: String| {
+        let file = d.join("plan.json");
+        std::fs::write(&file, text).unwrap();
+        run(
+            &[
+                "-p",
+                &p,
+                "importar",
+                "plan",
+                "--archivo",
+                file.to_str().unwrap(),
+            ],
+            &d,
+        )
+    };
+
+    let (code, j) = import(plan("cat/falta.catalogo.json"));
+    assert_ne!(code, 0, "{j}");
+    assert_eq!(j["error"]["code"], "E_IO_NOT_FOUND", "{j}");
+    let (_, info) = run(&["-p", &p, "proyecto", "info"], &d);
+    assert_eq!(info["data"]["objetos"], 0, "nothing imported: {info}");
+
+    let (code, j) = import(plan(&format!("cat/{PVC}")));
+    assert_eq!(code, 0, "{j}");
+    assert_eq!(j["data"]["catalogos"], 2, "{j}");
+    let (_, info) = run(&["-p", &p, "proyecto", "info"], &d);
+    let levels: Vec<&str> = info["data"]["catalogos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["nivel"].as_str().unwrap())
+        .collect();
+    assert_eq!(levels, ["zona «Alta»", "tramo"], "{info}");
+}

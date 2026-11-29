@@ -1374,7 +1374,7 @@ const CODIGOS: &[(&str, &str, i32)] = &[
     ),
     (
         "E_CATALOGO_ASIGNACION",
-        "catálogo: la zona no está declarada en el plan, o un tramo de --tramos no existe, es de otra red o declara otro material",
+        "catálogo: la zona no está declarada en el plan, o un tramo o accesorio de --tramos (o que nombra su catálogo en el plan) no existe, es de otra red o declara otro material",
         1,
     ),
     (
@@ -1462,6 +1462,7 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
             "nodos": rep.nodos,
             "arcos": rep.arcos,
             "puntos_terreno": rep.puntos_terreno,
+            "catalogos": rep.catalogos,
             "descartados": rep.descartados.len(),
             "detalle_descartes": rep.descartados,
             "avisos": rep.avisos.len(),

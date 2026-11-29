@@ -233,6 +233,25 @@ valor: DN, clase, diámetro exterior, juntas y espesor o DI; en un accesorio, ti
 codo, y DN y junta de cada boca. Admiten `no_publicado`/`no_aplica` (se ven `—`): longitud, SDR,
 serie S, PN, deflexión de junta, radio de curvatura e inserción.
 
+**Zonas completas (F20-00f).** El plan también puede **nombrar el catálogo**: cada zona con
+`catalogos` (`[{"archivo": "cat/pvc.catalogo.json", "red": "agua"}]`, ruta relativa al plan; la
+red se dice, no se adivina por el material) y cada tramo o accesorio con `catalogo` (ruta relativa;
+su red es la de su familia o la de sus tramos). `importar plan` importa y asigna esos catálogos con
+**las mismas reglas y errores** que `importar catalogo --zona X` y `--tramos A,B` (los objetos que
+nombran el mismo archivo en la misma red comparten una asignación, como `--tramos A,B`); el
+proyecto queda igual que importando el plan y luego la CLI. Un catálogo que falta o no vale hace
+fallar **todo** el plan con su propio código (`E_IO_NOT_FOUND`, `E_CATALOGO_*`, `E_FMT_*`) y no se
+importa nada. La salida dice cuántos `catalogos` asignó. Las zonas viajan en el DXF propio (capa
+`REDES_INFO`, líneas `REDES|1|Z|{zona en JSON}`) y vuelven idénticas al reimportarlo. `validar`
+informa, sin corregir (D6): `zona_catalogo_doble`, un tramo o accesorio en dos zonas con catálogo
+del mismo material de su red (queda sin catálogo de zona hasta que la entrega diga cuál), y
+`zona_borde`, un tramo que cruza el borde de una zona de polígono con parte del trazado dentro (no
+es de la zona: la pertenencia sigue siendo «todo el trazado dentro»), con el punto del cruce para
+ir a él. En el inspector, un valor que la fila declara sin publicar se lee «profundidad de
+inserción: no publicada por el fabricante» (sin `—` delante) y, si la receta lo dibujó con su
+tabla, «longitud de tubo: 6 m · sin especificación de fabricante (no publicada por el
+fabricante)»; los dos en ámbar.
+
 **Piezas con las medidas del catálogo (F20-00c, D22).** `biblioteca hornear` con las recetas de
 tubería, codo, tee y reducción toma cada medida de la fila del catálogo que le toca al objeto:
 
@@ -442,6 +461,8 @@ con un campo que no existe (`E_FMT_CAMPO`) o con un umbral sin sentido (`E_FMT_P
 | `tramo_huerfano` | tramo con un extremo inexistente o borrado (grave) | — |
 | `nodo_aislado` | nodo de red sin tramos ni enlaces | — |
 | `longitud` | longitud declarada (`attrs.longitud` o `datos.longitud`) contra la medida en planta o 3D (la más próxima) | máx(0,5 m; 1 %) |
+| `zona_catalogo_doble` | tramo o accesorio en dos zonas que tienen catálogo del mismo material de su red (F20-00f) | — |
+| `zona_borde` | tramo que cruza el borde de una zona de polígono con parte del trazado dentro; ubicación en el cruce (F20-00f) | — |
 
 **Los umbrales por defecto son una referencia típica, no una norma: ajústelos a la suya.** El
 archivo de `--reglas` usa las claves de `data.umbrales` de la respuesta (p. ej.

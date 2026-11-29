@@ -14,10 +14,12 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::{Deserialize, Serialize};
 
+use crate::catalogue::{Assignment, Material, Network, network_of_link, network_of_node};
 use crate::families::{Category, caps, family};
 use crate::geom::{P2, closest_on_segment};
 use crate::model::{COTA_SOLERA, COTA_VERTICES, Link, Node, Project};
 use crate::topology::{Topology, es_a_presion};
+use crate::zone::Member;
 
 /// Rango admitido `[min, max]`.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -166,6 +168,14 @@ pub const REGLAS: &[(&str, &str)] = &[
         "longitud",
         "longitud declarada distinta de la medida (en planta y 3D)",
     ),
+    (
+        "zona_catalogo_doble",
+        "objeto en dos zonas que tienen catálogo del mismo material: la entrega debe decir cuál",
+    ),
+    (
+        "zona_borde",
+        "tramo que cruza el borde de una zona de polígono (parte del trazado dentro): no es de la zona",
+    ),
 ];
 
 /// Comprueba una lista de reglas (`--solo`): devuelve la primera desconocida.
@@ -274,6 +284,12 @@ pub fn validar(p: &Project, reglas: &ReglasValidacion, solo: Option<&[&str]>) ->
     }
     if activa("longitud") {
         longitud(p, reglas, &mut cx);
+    }
+    if activa("zona_catalogo_doble") {
+        zone_catalogue_overlap(p, &mut cx);
+    }
+    if activa("zona_borde") {
+        zone_edge(p, &mut cx);
     }
 
     let orden = |r: &str| REGLAS.iter().position(|(k, _)| *k == r).unwrap_or(99);
@@ -1150,6 +1166,108 @@ fn longitud(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
             );
         } else {
             cx.cumple(R);
+        }
+    }
+}
+
+// --- zonas (F20-00f): informan, no reparten ni corrigen (D6) -----------------------------------
+
+/// An object in two or more zones that each have a catalogue of one material in its network: the
+/// app does not choose between them, so the object is left without a zone catalogue.
+fn zone_catalogue_overlap(p: &Project, cx: &mut Cx) {
+    const R: &str = "zona_catalogo_doble";
+    let zone_catalogues: Vec<(&str, Network, Material)> = p
+        .catalogos
+        .iter()
+        .filter_map(|c| match &c.asignacion {
+            Assignment::Zona { zona } => Some((zona.as_str(), c.red, c.material())),
+            _ => None,
+        })
+        .collect();
+    if zone_catalogues.is_empty() {
+        return;
+    }
+    let links = p
+        .links
+        .iter()
+        .filter(|l| !l.deleted)
+        .map(|l| (Member::of_link(l), network_of_link(l).ok(), punto_medio(l)));
+    let nodes = p
+        .nodes
+        .iter()
+        .filter(|n| !n.deleted)
+        .map(|n| (Member::of_node(n), network_of_node(p, n).ok(), Some(n.pos)));
+    for (member, network, at) in links.chain(nodes) {
+        let Some(network) = network else { continue };
+        let mut by_material: BTreeMap<Material, Vec<&str>> = BTreeMap::new();
+        for (zone, _, material) in zone_catalogues.iter().filter(|(zone, red, _)| {
+            *red == network
+                && p.zonas
+                    .iter()
+                    .any(|z| z.name == *zone && z.contains(&member))
+        }) {
+            by_material.entry(*material).or_default().push(*zone);
+        }
+        let overlaps: Vec<_> = by_material.iter().filter(|(_, z)| z.len() > 1).collect();
+        if overlaps.is_empty() {
+            cx.cumple(R);
+            continue;
+        }
+        for (material, zones) in overlaps {
+            let names: Vec<String> = zones.iter().map(|z| format!("«{z}»")).collect();
+            cx.incumple(
+                R,
+                Hallazgo {
+                    regla: R.into(),
+                    severidad: Severidad::Aviso,
+                    objetos: vec![member.code.to_string()],
+                    medido: None,
+                    umbral: None,
+                    unidad: String::new(),
+                    mensaje: format!(
+                        "{}: está en las zonas {}, que tienen catálogo de {} de la red de {}; queda sin catálogo de zona hasta que la entrega diga cuál",
+                        member.code,
+                        names.join(" y "),
+                        material.key(),
+                        network.key()
+                    ),
+                    falta: None,
+                    ubicacion: at.map(|q| [q.x, q.y]),
+                },
+            );
+        }
+    }
+}
+
+/// A link that crosses the edge of a polygon zone: it is not in the zone, since membership asks
+/// for the whole path inside, and the delivery may not have meant that.
+fn zone_edge(p: &Project, cx: &mut Cx) {
+    const R: &str = "zona_borde";
+    let polygons: Vec<_> = p.zonas.iter().filter(|z| !z.polygon.is_empty()).collect();
+    for l in p.links.iter().filter(|l| !l.deleted) {
+        let member = Member::of_link(l);
+        for zone in &polygons {
+            let Some(at) = zone.edge_crossing(&member) else {
+                cx.cumple(R);
+                continue;
+            };
+            cx.incumple(
+                R,
+                Hallazgo {
+                    regla: R.into(),
+                    severidad: Severidad::Aviso,
+                    objetos: vec![l.code.clone()],
+                    medido: None,
+                    umbral: None,
+                    unidad: String::new(),
+                    mensaje: format!(
+                        "{}: cruza el borde de la zona «{}» con parte del trazado dentro; no es de la zona (solo lo es un tramo con todo el trazado dentro)",
+                        l.code, zone.name
+                    ),
+                    falta: None,
+                    ubicacion: Some([at.x, at.y]),
+                },
+            );
         }
     }
 }

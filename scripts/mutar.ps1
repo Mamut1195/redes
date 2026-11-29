@@ -669,7 +669,7 @@ $mutaciones = @(
         Nombre = "inspector-en-ingles"
         Archivo = "crates/redes-app/src/piece_labels.rs"
         Patron = 'match label_of\(param\) \{'
-        Reemplazo = 'match None::<(&str, Shown)> {'
+        Reemplazo = 'match None::<(&str, Gender, Shown)> {'
         Prueba = "no_english_parameter_name_leaks_into_the_inspector"
         Paquete = "redes-app"
         Que = "mostrar en el inspector los nombres internos en ingles de la receta (F20-00e)"
@@ -705,6 +705,60 @@ $mutaciones = @(
         Reemplazo = 'FROM_CATALOGUE.to_string(),'
         Prueba = "a_declared_gap_falls_back_value_by_value_and_says_so"
         Que = "presentar como dato del catalogo el valor no_publicado que dibuja la receta (F20-00c)"
+    },
+    @{
+        Nombre = "plan-sin-catalogos"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'assign_plan_catalogues\(p, &plan, plan_dir, &mut rep\)\?;'
+        Reemplazo = 'let _ = plan_dir;'
+        Destino = "catalogo"
+        Prueba = "a_plan_naming_catalogues_gives_the_project_the_cli_would"
+        Que = "no importar los catalogos que nombra el plan (F20-00f)"
+    },
+    @{
+        Nombre = "plan-a-medias"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'let rep = import_plan_into\(&mut work, path\)\?;'
+        Reemplazo = 'let rep = import_plan_into(p, path)?;'
+        Destino = "catalogo"
+        Prueba = "a_catalogue_the_plan_cannot_use_fails_the_plan_and_imports_nothing"
+        Que = "dejar el plan importado a medias cuando falla un catalogo (F20-00f)"
+    },
+    @{
+        Nombre = "zonas-fuera-del-dxf"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = 'd\.info\(zone_anchor\(p, zone\), &zone_line\(zone\)\);'
+        Reemplazo = 'let _ = zone;'
+        Destino = "catalogo"
+        Prueba = "zones_travel_in_the_dxf_and_come_back_the_same"
+        Que = "no escribir las zonas en REDES_INFO (F20-00f)"
+    },
+    @{
+        Nombre = "zona-doble-callada"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = '\.filter\(\|\(_, z\)\| z\.len\(\) > 1\)'
+        Reemplazo = '.filter(|(_, z)| z.len() > 2)'
+        Destino = "catalogo"
+        Prueba = "validar_reports_a_link_in_two_zones_with_catalogues_of_one_material"
+        Que = "no informar un tramo en dos zonas con catalogo del mismo material (F20-00f)"
+    },
+    @{
+        Nombre = "zona-borde-callado"
+        Archivo = "crates/redes-core/src/zone.rs"
+        Patron = '\(some_inside && some_outside\)'
+        Reemplazo = '(some_inside && !some_outside)'
+        Destino = "catalogo"
+        Prueba = "validar_reports_a_link_that_crosses_the_edge_of_a_polygon_zone"
+        Que = "no informar un tramo que cruza el borde de una zona de poligono (F20-00f)"
+    },
+    @{
+        Nombre = "no-publicado-con-guion"
+        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Patron = 'if shows_nothing \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_value_the_manufacturer_does_not_publish_says_so_once"
+        Paquete = "redes-app"
+        Que = "mostrar el valor no publicado como guion con el rotulo generico (F20-00f)"
     }
 )
 

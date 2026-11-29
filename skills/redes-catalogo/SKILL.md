@@ -44,7 +44,11 @@ ni para comprobar que una clase aguanta una presión: Redes solo dibuja.
    (F20-00e): `--zona "<nombre>"` para una zona declarada en el plan (`zonas` de
    `redes.plan/1`) o `--tramos TB-07,TB-08` para unos tramos y sus accesorios. Un tramo toma el
    catálogo de su tramo, si no el de su zona y si no el de su red y material. Uno nuevo con la misma
-   red, material y asignación reemplaza al anterior (la CLI lo avisa en `avisos`).
+   red, material y asignación reemplaza al anterior (la CLI lo avisa en `avisos`). Si el plan de
+   la entrega lo traduces tú también, puedes **nombrar el catálogo en el plan** en vez de la CLI
+   (F20-00f): `catalogos: [{"archivo", "red"}]` en la zona o `catalogo` en el tramo o accesorio,
+   con la ruta relativa al plan (`skills/redes-ingesta/references/plan.md` §2.5). Da el mismo
+   proyecto y los mismos errores; si el catálogo no vale, no entra nada del plan.
 8. **Entrega el informe** (ver «Informe»).
 
 ## Referencias

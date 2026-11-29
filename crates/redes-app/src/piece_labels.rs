@@ -4,6 +4,7 @@
 
 use redes_core::bake::{EXTRAS_PREFIX, piece_source};
 use redes_core::biblioteca::Entrada;
+use redes_core::catalogue::NO_MANUFACTURER_SPEC;
 use redes_core::model::SIN_DATO;
 use serde_json::Value as Json;
 
@@ -15,39 +16,83 @@ enum Shown {
     Text,
 }
 
-/// The Spanish label and display unit of each catalogue parameter of the recipes.
-fn label_of(param: &str) -> Option<(&'static str, Shown)> {
+/// The grammatical gender of a label, so that «no publicado» agrees with it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Gender {
+    Masculine,
+    Feminine,
+}
+
+/// The Spanish label, its gender and the display unit of each catalogue parameter of the recipes.
+fn label_of(param: &str) -> Option<(&'static str, Gender, Shown)> {
+    use Gender::{Feminine, Masculine};
     Some(match param {
-        "outside_diameter_m" => ("diámetro exterior", Shown::Millimetres),
-        "inner_diameter_m" => ("diámetro interior", Shown::Millimetres),
-        "wall_thickness_m" => ("espesor de pared", Shown::Millimetres),
-        "segment_length_m" => ("longitud de tubo", Shown::Metres),
-        "joint_type" => ("tipo de junta", Shown::Text),
-        "angle_deg" => ("ángulo", Shown::Degrees),
-        "insertion_m" => ("profundidad de inserción", Shown::Millimetres),
+        "outside_diameter_m" => ("diámetro exterior", Masculine, Shown::Millimetres),
+        "inner_diameter_m" => ("diámetro interior", Masculine, Shown::Millimetres),
+        "wall_thickness_m" => ("espesor de pared", Masculine, Shown::Millimetres),
+        "segment_length_m" => ("longitud de tubo", Feminine, Shown::Metres),
+        "joint_type" => ("tipo de junta", Masculine, Shown::Text),
+        "angle_deg" => ("ángulo", Masculine, Shown::Degrees),
+        "insertion_m" => ("profundidad de inserción", Feminine, Shown::Millimetres),
         _ => return None,
     })
 }
 
+/// One catalogue value of the piece as the inspector shows it; `generic` when it is not the
+/// manufacturer's (shown in amber).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PieceLine {
+    pub text: String,
+    pub generic: bool,
+}
+
 /// The source line of the piece and one line per catalogue value, or `None` for a piece whose
 /// recipe reads no catalogue.
-pub fn piece_lines(piece: &Entrada) -> Option<(String, Vec<String>)> {
+pub fn piece_lines(piece: &Entrada) -> Option<(String, Vec<PieceLine>)> {
     let (line, sources) = piece_source(piece)?;
     let lines = sources
         .iter()
         .map(|(param, source)| {
             let raw = piece.extras.get(&format!("{EXTRAS_PREFIX}{param}"));
-            match label_of(param) {
-                Some((label, shown)) => {
+            let generic = source.contains(NO_MANUFACTURER_SPEC) || source.contains(GAP_SEPARATOR);
+            let text = match label_of(param) {
+                Some((label, gender, shown)) => {
                     let value = value_text(raw.map(String::as_str), shown);
-                    format!("{label}: {value} · {}", source_text(source, &value))
+                    format!("{label}: {}", value_with_source(&value, source, gender))
                 }
                 // A parameter without a label shows its name: the test of every recipe catches it.
                 None => format!("{param}: {}", source_text(source, "")),
-            }
+            };
+            PieceLine { text, generic }
         })
         .collect();
     Some((source_text(&line, ""), lines))
+}
+
+/// How the recipe writes a value the catalogue row declares as a gap: «why en el catálogo: fallback».
+const GAP_SEPARATOR: &str = " en el catálogo: ";
+
+/// A gap reads as what the manufacturer said, once: «no publicada por el fabricante», without a
+/// `—` before it nor «sin especificación de fabricante» after it (F20-00f). A value the recipe
+/// drew without the catalogue keeps that label, with the reason.
+fn value_with_source(value: &str, source: &str, gender: Gender) -> String {
+    let Some((why, _fallback)) = source.split_once(GAP_SEPARATOR) else {
+        return format!("{value} · {}", source_text(source, value));
+    };
+    let reason = match why {
+        "no_publicado" if gender == Gender::Feminine => {
+            "no publicada por el fabricante".to_string()
+        }
+        "no_publicado" => "no publicado por el fabricante".to_string(),
+        "no_aplica" => "no aplica".to_string(),
+        other => format!("{other} en el catálogo"),
+    };
+    let shows_nothing = value.split(", ").all(|part| part.ends_with(SIN_DATO));
+    if shows_nothing {
+        reason
+    } else {
+        format!("{value} · {NO_MANUFACTURER_SPEC} ({reason})")
+    }
 }
 
 /// The manifest keeps numbers and objects as JSON text and words as bare text.
@@ -174,7 +219,7 @@ mod tests {
             .collect();
         let (_, lines) = piece_lines(&piece(&borrowed)).unwrap();
         assert_eq!(lines.len(), names.len());
-        for line in &lines {
+        for line in lines.iter().map(|l| &l.text) {
             for name in &names {
                 assert!(!line.contains(name.as_str()), "«{name}» in «{line}»");
             }
@@ -204,13 +249,23 @@ mod tests {
         ]))
         .unwrap();
         assert_eq!(line, "catálogo Plastigama");
+        let generic: Vec<&str> = lines
+            .iter()
+            .filter(|l| l.generic)
+            .map(|l| l.text.as_str())
+            .collect();
+        assert_eq!(
+            generic,
+            ["diámetro exterior: no publicado por el fabricante"]
+        );
+        let lines: Vec<String> = lines.into_iter().map(|l| l.text).collect();
         for expected in [
             "diámetro interior: 103.2 mm · catálogo",
             "longitud de tubo: 6 m · catálogo",
             "ángulo: 45° · catálogo",
             "tipo de junta: campana espiga · catálogo",
             "profundidad de inserción: a 63 mm, b 63 mm · catálogo",
-            "diámetro exterior: — · no publicado en el catálogo: — · sin especificación de fabricante",
+            "diámetro exterior: no publicado por el fabricante",
         ] {
             assert!(lines.iter().any(|l| l == expected), "{expected}: {lines:?}");
         }
@@ -225,7 +280,51 @@ mod tests {
         .unwrap();
         assert_eq!(
             lines,
-            ["diámetro exterior: — · sin especificación de fabricante"]
+            [PieceLine {
+                text: "diámetro exterior: — · sin especificación de fabricante".into(),
+                generic: true
+            }]
         );
+    }
+
+    /// F20-00f: a gap reads «no publicada por el fabricante» in the gender of its label, without
+    /// a `—` nor the generic label stacked on it; a value the recipe drew keeps the label once.
+    #[test]
+    fn a_value_the_manufacturer_does_not_publish_says_so_once() {
+        let (_, lines) = piece_lines(&piece(&[
+            (SPEC_EXTRA, "catálogo Plastigama"),
+            (
+                "horneado.especificacion.insertion_m",
+                "no_publicado en el catálogo: — · sin especificación de fabricante",
+            ),
+            ("horneado.insertion_m", "{\"a\":null,\"b\":null}"),
+            (
+                "horneado.especificacion.segment_length_m",
+                "no_publicado en el catálogo: sin especificación de fabricante",
+            ),
+            ("horneado.segment_length_m", "6.0"),
+            (
+                "horneado.especificacion.joint_type",
+                "no_aplica en el catálogo: — · sin especificación de fabricante",
+            ),
+        ]))
+        .unwrap();
+        let texts: Vec<&str> = lines.iter().map(|l| l.text.as_str()).collect();
+        assert!(
+            texts.contains(&"profundidad de inserción: no publicada por el fabricante"),
+            "{texts:?}"
+        );
+        assert!(
+            texts.contains(
+                &"longitud de tubo: 6 m · sin especificación de fabricante (no publicada por el fabricante)"
+            ),
+            "{texts:?}"
+        );
+        assert!(texts.contains(&"tipo de junta: no aplica"), "{texts:?}");
+        for line in &lines {
+            assert!(line.generic, "amber: {}", line.text);
+            assert!(line.text.matches(NO_MANUFACTURER_SPEC).count() <= 1);
+            assert!(!line.text.contains(SIN_DATO), "{}", line.text);
+        }
     }
 }

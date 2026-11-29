@@ -804,9 +804,9 @@ fn piece_source_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
     let mut rows = vec![el().h(6.0), section("Pieza horneada")];
     for value in values {
         rows.push(
-            text(value.clone())
+            text(value.text)
                 .font(type_::LABEL)
-                .color(if generic(&value) { WARN } else { DIM })
+                .color(if value.generic { WARN } else { DIM })
                 .wrap(),
         );
     }

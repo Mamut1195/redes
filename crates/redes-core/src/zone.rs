@@ -59,6 +59,56 @@ impl Zone {
         !member.plan.is_empty() && member.plan.iter().all(|q| self.polygon_contains(*q))
     }
 
+    /// Where a link first crosses the edge of a polygon zone with part of its path inside, or
+    /// `None`. Such a link is not in the zone (membership is the whole path, F20-00f): `validar`
+    /// reports it so the delivery says what was meant.
+    pub fn edge_crossing(&self, member: &Member) -> Option<P2> {
+        if !self.codes.is_empty() || self.polygon.len() < MIN_POLYGON_VERTICES {
+            return None;
+        }
+        let mut crossing = None;
+        let mut some_inside = false;
+        let mut some_outside = false;
+        for w in member.plan.windows(2) {
+            let mut cuts: Vec<f64> = vec![0.0, 1.0];
+            for (t, at) in self.edge_cuts(w[0], w[1]) {
+                cuts.push(t);
+                crossing.get_or_insert(at);
+            }
+            cuts.sort_by(f64::total_cmp);
+            // Every piece between two cuts lies wholly on one side: its middle says which.
+            for pair in cuts.windows(2).filter(|c| c[1] - c[0] > 1e-9) {
+                if self.polygon_contains(w[0].lerp(w[1], (pair[0] + pair[1]) * 0.5)) {
+                    some_inside = true;
+                } else {
+                    some_outside = true;
+                }
+            }
+        }
+        (some_inside && some_outside).then_some(crossing).flatten()
+    }
+
+    /// Parameters along `a → b` where it meets an edge of the ring, with the point.
+    fn edge_cuts(&self, a: P2, b: P2) -> Vec<(f64, P2)> {
+        let ring = &self.polygon;
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let mut out = Vec::new();
+        for (i, c) in ring.iter().enumerate() {
+            let d = ring[(i + 1) % ring.len()];
+            let (ex, ey) = (d[0] - c[0], d[1] - c[1]);
+            let den = dx * ey - dy * ex;
+            if den.abs() < 1e-12 {
+                continue;
+            }
+            let t = ((c[0] - a.x) * ey - (c[1] - a.y) * ex) / den;
+            let u = ((c[0] - a.x) * dy - (c[1] - a.y) * dx) / den;
+            if (0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u) {
+                out.push((t, a.lerp(b, t)));
+            }
+        }
+        out
+    }
+
     /// Even-odd rule over the declared ring.
     fn polygon_contains(&self, q: P2) -> bool {
         let ring = &self.polygon;
@@ -132,6 +182,25 @@ mod tests {
             "a link across the edge is not in the zone"
         );
         assert!(!z.contains(&member("C", &[(-1.0, 5.0)])));
+    }
+
+    #[test]
+    fn only_a_link_partly_inside_crosses_the_edge() {
+        let z = square();
+        let across = z.edge_crossing(&member("B", &[(5.0, 5.0), (15.0, 5.0)]));
+        assert_eq!(across, Some(P2::new(10.0, 5.0)));
+        let through = member("T", &[(-5.0, 5.0), (15.0, 5.0)]);
+        assert!(z.edge_crossing(&through).is_some(), "in and out again");
+        assert!(
+            z.edge_crossing(&member("A", &[(1.0, 1.0), (9.0, 9.0)]))
+                .is_none()
+        );
+        assert!(
+            z.edge_crossing(&member("C", &[(-5.0, 5.0), (-1.0, 5.0)]))
+                .is_none()
+        );
+        let along = member("D", &[(-5.0, 0.0), (-1.0, 0.0), (-1.0, 5.0)]);
+        assert!(z.edge_crossing(&along).is_none(), "outside, never in");
     }
 
     #[test]

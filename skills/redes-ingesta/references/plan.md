@@ -44,7 +44,7 @@ Derivado de `crates/redes-core/src/ingest.rs` (`Plan`, `PlanProyecto`, `PlanObje
 | `proyecto.fuente_archivo` | texto | ruta del plan | nombre del archivo de origen, no del plan |
 | `terreno` | `[[E,N,Z], …]` | sin terreno | puntos del TIN sin restricciones, en el CRS y el datum del plan (el TIN queda en ese EPSG y datum). Para un levantamiento con números, descripciones, quiebres o contorno usa `redes.topografia/1` (`topografia.md`) |
 | `objetos` | lista | vacía | `nodo` y `arco`, en cualquier orden (los nodos se crean antes) |
-| `zonas` | lista | sin zonas | grupos con nombre de tramos y accesorios a los que se asigna un catálogo del fabricante (F20-00e). Ver §2.5 |
+| `zonas` | lista | sin zonas | grupos con nombre de tramos y accesorios a los que se asigna un catálogo del fabricante, que el plan puede nombrar (F20-00e, F20-00f). Ver §2.5 |
 
 ### `tipo: "nodo"`
 
@@ -62,6 +62,7 @@ Derivado de `crates/redes-core/src/ingest.rs` (`Plan`, `PlanProyecto`, `PlanObje
 | `desde`, `hasta` | texto | enlace | **solo dispositivos de enlace** (bomba, válvula, vertedero): `codigo` de los nodos que une en el origen. Ver §2.1 |
 | `attrs` | objeto | atributos | claves del registro de la familia; valores número, texto o booleano |
 | `datos` | objeto | `Dato` | `{ "valor": número, "unidad": "m", "fuente": "App (archivo)" }` |
+| `catalogo` | texto | asignación | archivo `redes.catalogo/1` de **este accesorio**, ruta relativa al plan (F20-00f). Ver §2.5 |
 
 ### `tipo: "arco"`
 
@@ -78,6 +79,7 @@ Derivado de `crates/redes-core/src/ingest.rs` (`Plan`, `PlanProyecto`, `PlanObje
 | `vertices` | `[[E,N,Z], …]` o `[[E,N], …]` | trazado | ≥ 2 puntos, del inicio al fin. Con Z: Z = **solera** en cada vértice. **Sin Z**: ver §2.2. Mezclar los dos → descarte. Con < 2 el trazado va recto de `cota_solera_*` (o la solera del pozo) |
 | `attrs` | objeto | atributos | `espesor_pared` (m), `cota_clave`, `cota_clave_fin`, `material`… (el DI va mejor en `diametro_interior_mm`) |
 | `datos` | objeto | `Dato` | igual que en nodos |
+| `catalogo` | texto | asignación | archivo `redes.catalogo/1` de **este tramo**, ruta relativa al plan (F20-00f). Ver §2.5 |
 
 ### 2.1 Dispositivos de enlace (bombas, válvulas, vertederos)
 
@@ -133,20 +135,35 @@ la Z de los vértices.
 La CLI **avisa** (no corrige) lo que parece otra unidad: `diametro` de nodo > 20 m, DN o DI de tubo
 < 10 mm, `alto_m`/`ancho_m` > 20 m. Si sale el aviso, revisa la conversión; no lo ignores.
 
-### 2.5 Zonas (catálogo por zona, F20-00e)
+### 2.5 Zonas y catálogo nombrado en el plan (F20-00e, F20-00f)
 
 No todos los tramos de una red llevan el mismo material ni el mismo fabricante. Si la entrega lo
-dice (un sector en PEAD, un barrio con otro fabricante), declara la zona en el plan y luego asigna
-el catálogo con `redes importar catalogo --red agua --zona "<nombre>"`. Un tramo suelto se asigna
-con `--tramos TB-07,TB-08` (no hace falta zona). La app nunca deduce la zona ni el catálogo: sale
-de la entrega o del ingeniero.
+dice (un sector en PEAD, un barrio con otro fabricante), declara la zona en el plan y **nombra su
+catálogo** en `catalogos` (o asígnalo luego con `redes importar catalogo --red agua --zona
+"<nombre>"`: da el mismo proyecto). Un tramo o accesorio suelto nombra el suyo con `catalogo` (o
+`--tramos TB-07,AX-03` después; no hace falta zona). La app nunca deduce la zona ni el catálogo:
+sale de la entrega o del ingeniero. Las rutas son **relativas al archivo del plan**.
 
 ```json
 "zonas": [
-  { "nombre": "Sector PEAD", "codigos": ["TB-07", "TB-08", "AX-03"] },
+  { "nombre": "Sector PEAD", "codigos": ["TB-07", "TB-08", "AX-03"],
+    "catalogos": [{ "archivo": "catalogos/pead.catalogo.json", "red": "agua" }] },
   { "nombre": "Barrio Alto", "poligono": [[760100.0, 9795900.0], [760400.0, 9795900.0], [760400.0, 9796200.0]] }
+],
+"objetos": [
+  { "tipo": "arco", "codigo": "TB-09", "familia": "agua.tuberia", "desde": "N8", "hasta": "N9",
+    "diametro_mm": 110, "attrs": { "material": "PVC" }, "catalogo": "catalogos/pvc2.catalogo.json" }
 ]
 ```
+
+`catalogos` de una zona: lista de `{ "archivo", "red" }` (`red`: `agua` o `saneamiento`; se dice,
+no se adivina por el material; una zona puede tener uno por red y material). El `catalogo` de un
+tramo o accesorio toma la red de su familia o de sus tramos. Importar el plan importa y asigna
+esos catálogos con **las mismas reglas y errores** que `importar catalogo --zona/--tramos`: los
+objetos que nombran el mismo archivo en la misma red comparten asignación, como `--tramos A,B`.
+Un archivo que falta o no valida, o un tramo con otro material que su catálogo, hace fallar
+**todo** el plan con el código del catálogo (`E_IO_NOT_FOUND`, `E_CATALOGO_*`, `E_FMT_*`) y no se
+importa nada: corrígelo en la traducción o pregunta, no quites el catálogo para que pase.
 
 | Campo | Tipo | Regla |
 |---|---|---|
@@ -161,6 +178,9 @@ Un tramo toma el catálogo **de su tramo** (`--tramos`), si no **el de su zona**
 no **el de su red y material**. En cada nivel el material del tramo (`attrs.material`) debe ser el
 del catálogo; si un tramo está en dos zonas con catálogo del mismo material, la app no elige:
 queda sin catálogo con el motivo. El inspector dice qué catálogo usa cada tramo y por qué nivel.
+`redes validar` lo informa (`zona_catalogo_doble`), y también un tramo que cruza el borde de una
+zona de polígono (`zona_borde`): si no era lo que quería la entrega, ajusta el polígono o declara
+la zona por `codigos`. Las zonas viajan en el DXF propio y vuelven iguales.
 
 ### `datos` frente a `attrs`
 

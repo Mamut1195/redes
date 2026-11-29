@@ -510,6 +510,208 @@ fn an_assignment_that_does_not_fit_the_project_is_refused() {
     assert!(p.catalogos.is_empty());
 }
 
+/// The row-of-links plan with the given zones and extra object fields, written beside a copy of
+/// the demo catalogues so that the plan can name them by a relative path.
+fn plan_naming_catalogues(zones: Value, named: &[(&str, &str)]) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "redes-plan-catalogo-{}-{}",
+        std::process::id(),
+        unique()
+    ));
+    std::fs::create_dir_all(dir.join("cat")).unwrap();
+    for name in [PVC, PEAD] {
+        std::fs::copy(demo(name), dir.join("cat").join(name)).unwrap();
+    }
+    let mut objects = Vec::new();
+    for (i, (code, material)) in [("U1", "PVC"), ("U2", "PVC"), ("U3", "PEAD"), ("U4", "PVC")]
+        .iter()
+        .enumerate()
+    {
+        objects.push(
+            json!({ "tipo": "nodo", "codigo": code, "familia": "comun.accesorio",
+            "subtipo": "union", "e": E0 + 100.0 * i as f64, "n": N0, "cota": 2500.0,
+            "attrs": { "material": material, "diametro_nominal": 110.0 } }),
+        );
+    }
+    for (code, from, to, material, class) in [
+        ("TB-01", "U1", "U2", "PVC", PVC_CLASS),
+        ("TB-02", "U2", "U3", "PEAD", PEAD_CLASS),
+        ("TB-03", "U3", "U4", "PVC", PVC_CLASS),
+    ] {
+        objects.push(
+            json!({ "tipo": "arco", "codigo": code, "familia": "agua.tuberia",
+            "desde": from, "hasta": to, "diametro_mm": 110,
+            "attrs": { "material": material, "clase_tuberia": class } }),
+        );
+    }
+    for (code, file) in named {
+        let o = objects.iter_mut().find(|o| o["codigo"] == *code).unwrap();
+        o["catalogo"] = json!(file);
+    }
+    let plan = json!({
+        "schema": "redes.plan/1",
+        "proyecto": { "nombre": "fila", "crs": "EPSG:32717" },
+        "objetos": objects,
+        "zonas": zones,
+    });
+    let path = dir.join("plan.json");
+    std::fs::write(&path, plan.to_string()).unwrap();
+    path
+}
+
+#[test]
+fn a_plan_naming_catalogues_gives_the_project_the_cli_would() {
+    let pvc = format!("cat/{PVC}");
+    let pead = format!("cat/{PEAD}");
+    let zones = json!([
+        { "nombre": "Alta", "codigos": ["TB-01", "TB-03"],
+          "catalogos": [{ "archivo": pvc, "red": "agua" }] },
+    ]);
+    let plan = plan_naming_catalogues(zones.clone(), &[("TB-02", &pead), ("U3", &pead)]);
+    let mut by_plan = Project::new("fila", "EPSG:32717");
+    let rep = redes_core::ingest::import_plan(&mut by_plan, &plan).unwrap();
+    assert_eq!(rep.catalogos, 2, "{:?}", rep.avisos);
+
+    let bare = zones
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|z| json!({ "nombre": z["nombre"], "codigos": z["codigos"] }))
+        .collect::<Vec<_>>();
+    let plain = plan_naming_catalogues(json!(bare), &[]);
+    // The codes go in the order the plan lists its objects (U3, a node, before TB-02).
+    let mut by_cli = Project::new("fila", "EPSG:32717");
+    redes_core::ingest::import_plan(&mut by_cli, &plain).unwrap();
+    let dir = plan.parent().unwrap();
+    import_catalogue(&mut by_cli, &dir.join(&pvc), Network::Agua, zona("Alta")).unwrap();
+    import_catalogue(
+        &mut by_cli,
+        &dir.join(&pead),
+        Network::Agua,
+        tramos(&["U3", "TB-02"]),
+    )
+    .unwrap();
+
+    assert_eq!(by_plan.catalogos, by_cli.catalogos);
+    assert_eq!(by_plan.zonas, by_cli.zonas);
+    assert_eq!(
+        catalogue_of(&by_plan, "TB-02"),
+        ("Pavco".into(), "tramo".into())
+    );
+    assert_eq!(
+        catalogue_of(&by_plan, "TB-01"),
+        ("Plastigama".into(), "zona «Alta»".into())
+    );
+}
+
+#[test]
+fn a_catalogue_the_plan_cannot_use_fails_the_plan_and_imports_nothing() {
+    let cases = [
+        (
+            json!([{ "nombre": "Alta", "codigos": ["TB-01"],
+                     "catalogos": [{ "archivo": "cat/no-existe.json", "red": "agua" }] }]),
+            Vec::new(),
+            "E_IO_NOT_FOUND",
+        ),
+        (
+            json!([]),
+            vec![("TB-02", format!("cat/{PVC}"))],
+            "E_CATALOGO_ASIGNACION",
+        ),
+        (
+            json!([{ "nombre": "Alta", "codigos": ["TB-01"],
+                     "catalogos": [{ "archivo": "plan.json", "red": "agua" }] }]),
+            Vec::new(),
+            "E_FMT_UNSUPPORTED",
+        ),
+    ];
+    for (zones, named, code) in cases {
+        let named: Vec<(&str, &str)> = named.iter().map(|(c, f)| (*c, f.as_str())).collect();
+        let plan = plan_naming_catalogues(zones, &named);
+        let mut p = Project::new("fila", "EPSG:32717");
+        let before = serde_json::to_value(&p).unwrap();
+        let err = redes_core::ingest::import_plan(&mut p, &plan).unwrap_err();
+        assert!(err.starts_with(code), "{code}: {err}");
+        assert_eq!(
+            serde_json::to_value(&p).unwrap(),
+            before,
+            "nothing imported: {err}"
+        );
+    }
+}
+
+#[test]
+fn zones_travel_in_the_dxf_and_come_back_the_same() {
+    let around_tb01 = [
+        [E0 - 10.0, N0 - 10.0],
+        [E0 + 110.0, N0 - 10.0],
+        [E0 + 110.0, N0 + 10.5],
+        [E0 - 10.0, N0 + 10.0],
+    ];
+    let p = row_of_links(json!([
+        { "nombre": "Alta | «norte»", "codigos": ["TB-03", "U4"] },
+        { "nombre": "Sector", "poligono": around_tb01 },
+    ]));
+    let dxf = std::env::temp_dir().join(format!(
+        "redes-zonas-{}-{}.dxf",
+        std::process::id(),
+        unique()
+    ));
+    redes_core::export::export_dxf(&p, &dxf).unwrap();
+    let mut back = Project::new("vuelta", "EPSG:32717");
+    let rep = redes_core::ingest::import_dxf(&mut back, &dxf, 0.0).unwrap();
+    assert!(rep.descartados.is_empty(), "{:?}", rep.descartados);
+    assert_eq!(back.zonas, p.zonas);
+}
+
+fn findings(p: &Project, rule: &str) -> Vec<redes_core::validar::Hallazgo> {
+    let only = [rule];
+    redes_core::validar::validar(p, &Default::default(), Some(&only)).hallazgos
+}
+
+#[test]
+fn validar_reports_a_link_in_two_zones_with_catalogues_of_one_material() {
+    let mut p = row_of_links(json!([
+        { "nombre": "A", "codigos": ["TB-01", "TB-03"] },
+        { "nombre": "B", "codigos": ["TB-01"] },
+    ]));
+    assign(&mut p, &pvc_by("De A"), zona("A"));
+    assert!(findings(&p, "zona_catalogo_doble").is_empty());
+    assign(&mut p, &pvc_by("De B"), zona("B"));
+    let found = findings(&p, "zona_catalogo_doble");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].objetos, ["TB-01"]);
+    assert!(
+        found[0].mensaje.contains("«A» y «B»"),
+        "{}",
+        found[0].mensaje
+    );
+    let [e, n] = found[0].ubicacion.expect("navigable");
+    assert!((e - (E0 + 50.0)).abs() < 1e-6 && (n - N0).abs() < 1e-6);
+}
+
+#[test]
+fn validar_reports_a_link_that_crosses_the_edge_of_a_polygon_zone() {
+    let up_to_middle_of_tb02 = [
+        [E0 - 10.0, N0 - 10.0],
+        [E0 + 150.0, N0 - 10.0],
+        [E0 + 150.0, N0 + 10.0],
+        [E0 - 10.0, N0 + 10.0],
+    ];
+    let p = row_of_links(json!([{ "nombre": "Sector", "poligono": up_to_middle_of_tb02 }]));
+    let found = findings(&p, "zona_borde");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].objetos, ["TB-02"]);
+    assert_eq!(found[0].ubicacion, Some([E0 + 150.0, N0]));
+    assert!(found[0].mensaje.contains("«Sector»"));
+    let tb02 = p.link_by_code("TB-02").unwrap();
+    let member = redes_core::zone::Member::of_link(tb02);
+    assert!(
+        !p.zonas[0].contains(&member),
+        "membership is still the whole path"
+    );
+}
+
 #[test]
 fn the_plan_declares_zones_by_codes_or_polygon_and_never_both() {
     let plan = |zones: Value| {

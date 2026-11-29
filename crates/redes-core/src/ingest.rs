@@ -17,6 +17,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::catalogue::{Assignment, Network};
 use crate::families::Value;
 use crate::geom::{P2, P3};
 use crate::model::{Dato, ElementId, EstadoObjeto, Fuente, Link, Node, Project};
@@ -34,6 +35,9 @@ pub struct ImportReport {
     /// Objetos que entraron con algún dato ausente (F12-03): se muestran con `—`, no se rellenan.
     #[serde(default)]
     pub avisos: Vec<String>,
+    /// Catalogues the plan named and that were assigned (F20-00f).
+    #[serde(default)]
+    pub catalogos: usize,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -50,7 +54,28 @@ pub struct Plan {
     pub objetos: Vec<PlanObjeto>,
     /// Named groups of objects a catalogue can be assigned to (F20-00e).
     #[serde(default)]
-    pub zonas: Vec<Zone>,
+    pub zonas: Vec<PlanZone>,
+}
+
+/// A zone of the plan with the catalogues the delivery assigns to it (F20-00f). Only the zone
+/// is kept in the project; the catalogues enter as if by `importar catalogo --zona`.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PlanZone {
+    #[serde(flatten)]
+    pub zone: Zone,
+    #[serde(rename = "catalogos", default, skip_serializing_if = "Vec::is_empty")]
+    pub catalogues: Vec<PlanZoneCatalogue>,
+}
+
+/// A catalogue file named by a zone: the network is said, never guessed from the material.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlanZoneCatalogue {
+    /// Path of the `redes.catalogo/1` file, relative to the plan file.
+    #[serde(rename = "archivo")]
+    pub file: String,
+    #[serde(rename = "red")]
+    pub network: Network,
 }
 
 /// Única versión del plan que se importa (D10): antes de v1 no hay conversiones.
@@ -254,6 +279,9 @@ pub enum PlanObjeto {
         attrs: BTreeMap<String, Value>,
         #[serde(default)]
         datos: BTreeMap<String, PlanDato>,
+        /// Catalogue file of this object, relative to the plan (F20-00f): as `--tramos`.
+        #[serde(default)]
+        catalogo: Option<String>,
     },
     Arco {
         #[serde(default)]
@@ -290,7 +318,26 @@ pub enum PlanObjeto {
         attrs: BTreeMap<String, Value>,
         #[serde(default)]
         datos: BTreeMap<String, PlanDato>,
+        /// Catalogue file of this object, relative to the plan (F20-00f): as `--tramos`.
+        #[serde(default)]
+        catalogo: Option<String>,
     },
+}
+
+impl PlanObjeto {
+    /// Code and catalogue file of an object that names one.
+    fn named_catalogue(&self) -> Option<(&str, &str)> {
+        let (PlanObjeto::Nodo {
+            codigo, catalogo, ..
+        }
+        | PlanObjeto::Arco {
+            codigo, catalogo, ..
+        }) = self;
+        catalogo
+            .as_deref()
+            .filter(|f| !f.trim().is_empty())
+            .map(|f| (codigo.as_str(), f))
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -306,7 +353,8 @@ pub struct PlanDato {
 // Campos del contrato (F12-15). Un campo que no está aquí se rechaza: antes se perdía en silencio.
 
 const CAMPOS_RAIZ: &[&str] = &["schema", "proyecto", "terreno", "objetos", "zonas"];
-const ZONE_FIELDS: &[&str] = &["nombre", "codigos", "poligono"];
+const ZONE_FIELDS: &[&str] = &["nombre", "codigos", "poligono", "catalogos"];
+const ZONE_CATALOGUE_FIELDS: &[&str] = &["archivo", "red"];
 const CAMPOS_PROYECTO: &[&str] = &[
     "nombre",
     "crs",
@@ -330,6 +378,7 @@ const CAMPOS_NODO: &[&str] = &[
     "hasta",
     "attrs",
     "datos",
+    "catalogo",
 ];
 const CAMPOS_ARCO: &[&str] = &[
     "tipo",
@@ -348,6 +397,7 @@ const CAMPOS_ARCO: &[&str] = &[
     "vertices",
     "attrs",
     "datos",
+    "catalogo",
 ];
 const CAMPOS_DATO: &[&str] = &["valor", "unidad", "fuente"];
 
@@ -476,8 +526,22 @@ fn revisar_campos(v: &serde_json::Value) -> Result<(), String> {
         .flatten()
         .enumerate()
     {
-        if let Some(z) = z.as_object() {
-            revisa(&format!("zonas[{i}]"), z, ZONE_FIELDS);
+        let Some(z) = z.as_object() else { continue };
+        revisa(&format!("zonas[{i}]"), z, ZONE_FIELDS);
+        for (k, c) in z
+            .get("catalogos")
+            .and_then(J::as_array)
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            if let Some(c) = c.as_object() {
+                revisa(
+                    &format!("zonas[{i}].catalogos[{k}]"),
+                    c,
+                    ZONE_CATALOGUE_FIELDS,
+                );
+            }
         }
     }
     if malos.is_empty() {
@@ -568,7 +632,17 @@ fn interpolar_z(planta: &[P2], z0: f64, z1: f64) -> Vec<P3> {
 ///
 /// Para validar sin escribir (`--dry-run`), se llama sobre una copia del proyecto: el informe es
 /// el mismo que el de la importación real.
+///
+/// All or nothing: a catalogue the plan names that cannot be imported or assigned fails the whole
+/// plan with the catalogue's own error, and the project stays as it was (F20-00f).
 pub fn import_plan(p: &mut Project, path: &Path) -> Result<ImportReport, String> {
+    let mut work = p.clone();
+    let rep = import_plan_into(&mut work, path)?;
+    *p = work;
+    Ok(rep)
+}
+
+fn import_plan_into(p: &mut Project, path: &Path) -> Result<ImportReport, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
     let crudo: serde_json::Value =
         serde_json::from_str(&text).map_err(|e| format!("E_FMT_PARSE: {e}"))?;
@@ -595,9 +669,11 @@ pub fn import_plan(p: &mut Project, path: &Path) -> Result<ImportReport, String>
     let zone_vertices = plan
         .zonas
         .iter()
+        .map(|z| &z.zone)
         .flat_map(|z| z.polygon.iter().map(move |v| (z.name.as_str(), v[0], v[1])));
     reject_lonlat(terreno.chain(objetos).chain(zone_vertices), "el plan")?;
-    check_zones(&plan.zonas)?;
+    let zones: Vec<Zone> = plan.zonas.iter().map(|z| z.zone.clone()).collect();
+    check_zones(&zones)?;
     let datum = plan.proyecto.datum_vertical;
     let mut rep = ImportReport {
         formato: "plan".into(),
@@ -672,6 +748,7 @@ pub fn import_plan(p: &mut Project, path: &Path) -> Result<ImportReport, String>
             hasta,
             attrs,
             datos,
+            ..
         } = o
         {
             // F12-03: nada se rellena. La cota de terreno puede salir del TIN que trae el mismo
@@ -820,6 +897,7 @@ pub fn import_plan(p: &mut Project, path: &Path) -> Result<ImportReport, String>
             vertices,
             attrs,
             datos,
+            ..
         } = o
         {
             let (Some(&from), Some(&to)) = (codes.get(desde), codes.get(hasta)) else {
@@ -969,7 +1047,7 @@ pub fn import_plan(p: &mut Project, path: &Path) -> Result<ImportReport, String>
         }
     }
 
-    store_zones(p, &plan.zonas, &mut rep);
+    store_zones(p, &zones, &mut rep);
 
     p.fuentes.push(Fuente {
         app: if plan.proyecto.fuente_app.is_empty() {
@@ -996,7 +1074,74 @@ pub fn import_plan(p: &mut Project, path: &Path) -> Result<ImportReport, String>
         p.center_origin();
     }
     p.commit("importar plan");
+    let plan_dir = path.parent().unwrap_or(Path::new(""));
+    assign_plan_catalogues(p, &plan, plan_dir, &mut rep)?;
     Ok(rep)
+}
+
+/// The catalogues the plan names, imported and assigned exactly as `importar catalogo --zona` and
+/// `--tramos` would (F20-00f): same checks, same errors. Objects naming one file in one network
+/// share one assignment, as `--tramos A,B` does.
+fn assign_plan_catalogues(
+    p: &mut Project,
+    plan: &Plan,
+    plan_dir: &Path,
+    rep: &mut ImportReport,
+) -> Result<(), String> {
+    let mut assignments: Vec<(String, Network, Assignment)> = Vec::new();
+    for z in &plan.zonas {
+        for c in &z.catalogues {
+            let zone = Assignment::Zona {
+                zona: z.zone.name.clone(),
+            };
+            assignments.push((c.file.clone(), c.network, zone));
+        }
+    }
+    for (code, file) in plan.objetos.iter().filter_map(PlanObjeto::named_catalogue) {
+        let network = object_network(p, code).map_err(|why| {
+            format!("E_CATALOGO_ASIGNACION: {code} nombra el catálogo «{file}» y {why}")
+        })?;
+        let shared = assignments.iter_mut().find_map(|(f, n, a)| match a {
+            Assignment::Tramos { codigos } if f == file && *n == network => Some(codigos),
+            _ => None,
+        });
+        match shared {
+            Some(codes) => codes.push(code.to_string()),
+            None => assignments.push((
+                file.to_string(),
+                network,
+                Assignment::Tramos {
+                    codigos: vec![code.to_string()],
+                },
+            )),
+        }
+    }
+    for (file, network, assignment) in assignments {
+        let at = assignment.label();
+        let report =
+            crate::catalogue::import_catalogue(p, &plan_dir.join(&file), network, assignment)
+                .map_err(|e| format!("{e} (catálogo «{file}» que el plan nombra para {at})"))?;
+        rep.catalogos += 1;
+        rep.avisos.push(format!(
+            "catálogo «{file}» ({} · {}) asignado a {at} de la red de {}",
+            report.fabricante,
+            report.linea,
+            network.key()
+        ));
+        rep.avisos.extend(report.avisos);
+    }
+    Ok(())
+}
+
+/// The network of an object of the project, by its code: a link's family, a fitting's pipes.
+fn object_network(p: &Project, code: &str) -> Result<Network, String> {
+    if let Some(link) = p.link_by_code(code) {
+        crate::catalogue::network_of_link(link)
+    } else if let Some(node) = p.node_by_code(code) {
+        crate::catalogue::network_of_node(p, node)
+    } else {
+        Err("no se importó".into())
+    }
 }
 
 /// Zones are checked before anything is imported: a zone that cannot be read is `E_ZONA`.
@@ -1366,6 +1511,9 @@ fn importar_de_capa_info(
         }
     }
 
+    let zones = zones_of_info(textos, rep);
+    store_zones(p, &zones, rep);
+
     if nodos_creados == 0 && arcos_creados == 0 {
         return Err(
             "E_FMT_NOT_REDES: la capa REDES_INFO no trae ningún objeto legible (REDES|1|N/L)"
@@ -1375,6 +1523,28 @@ fn importar_de_capa_info(
     rep.nodos = nodos_creados;
     rep.arcos = arcos_creados;
     Ok(())
+}
+
+/// The zones `REDES_INFO` carries (F20-00f). One that cannot be read, or would not be accepted
+/// from a plan, is left out with the reason.
+fn zones_of_info(texts: &[String], rep: &mut ImportReport) -> Vec<Zone> {
+    let mut zones: Vec<Zone> = Vec::new();
+    for json in texts
+        .iter()
+        .filter_map(|t| t.strip_prefix(crate::export::ZONE_INFO_PREFIX))
+    {
+        match serde_json::from_str::<Zone>(json) {
+            Ok(z) => match z.defect() {
+                Some(why) => rep.descartados.push(format!("zona: {why}")),
+                None if zones.iter().any(|old| old.name == z.name) => rep
+                    .descartados
+                    .push(format!("la zona «{}» está dos veces", z.name)),
+                None => zones.push(z),
+            },
+            Err(e) => rep.descartados.push(format!("zona ilegible: {e}")),
+        }
+    }
+    zones
 }
 
 /// Interpreta el texto de un atributo exportado: número, entero, booleano o texto.
