@@ -9,6 +9,7 @@ mod gpu3d;
 mod modelos;
 mod observaciones;
 mod perfil_panel;
+mod piece_labels;
 mod validacion;
 
 use std::sync::{Arc, Mutex};
@@ -795,27 +796,27 @@ fn piece_source_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
         let (_, bib) = s.bib.as_ref()?;
         bib.piezas.iter().find(|x| x.id == id)
     });
-    let Some((line, values)) = piece.and_then(redes_core::bake::piece_source) else {
+    let Some((line, values)) = piece.and_then(piece_labels::piece_lines) else {
         return Vec::new();
     };
     let generic = |label: &str| label.contains(redes_core::catalogue::NO_MANUFACTURER_SPEC);
-    let mut rows = vec![
-        el().h(6.0),
-        section("Pieza horneada"),
+    // The values go first: the catalogue's source line is long and would push them out of view.
+    let mut rows = vec![el().h(6.0), section("Pieza horneada")];
+    for value in values {
+        rows.push(
+            text(value.clone())
+                .font(type_::LABEL)
+                .color(if generic(&value) { WARN } else { DIM })
+                .wrap(),
+        );
+    }
+    rows.push(
         text(format!("fuente: {line}"))
             .key("pieza-fuente")
             .font(type_::LABEL)
             .color(if generic(&line) { WARN } else { INK })
             .wrap(),
-    ];
-    for (param, label) in values {
-        rows.push(
-            text(format!("{param}: {label}"))
-                .font(type_::LABEL)
-                .color(if generic(&label) { WARN } else { DIM })
-                .wrap(),
-        );
-    }
+    );
     rows
 }
 

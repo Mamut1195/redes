@@ -666,6 +666,15 @@ $mutaciones = @(
         Que = "aceptar un tubo sin espesor ni diametro interior publicados (F20-00e)"
     },
     @{
+        Nombre = "inspector-en-ingles"
+        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Patron = 'match label_of\(param\) \{'
+        Reemplazo = 'match None::<(&str, Shown)> {'
+        Prueba = "no_english_parameter_name_leaks_into_the_inspector"
+        Paquete = "redes-app"
+        Que = "mostrar en el inspector los nombres internos en ingles de la receta (F20-00e)"
+    },
+    @{
         Nombre = "catalogo-sin-leer"
         Archivo = "crates/redes-core/src/bake.rs"
         Patron = 'Published::Value\(v\) => \(Ok\(v\), FROM_CATALOGUE\.to_string\(\)\),'

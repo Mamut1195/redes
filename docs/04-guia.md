@@ -255,8 +255,10 @@ ve en tres sitios: la salida de `hornear` (`especificacion.de_catalogo` y la lis
 mano siempre es «sin especificación de fabricante»), el manifiesto (`horneado.especificacion` y
 `horneado.especificacion.<parámetro>`) junto con el `.blend` de revisión (propiedad
 `redes_specification` de la escena y `redes_fuente` de cada parte), y el inspector de la app
-(sección «Pieza horneada»: línea de fuente con catálogo, documento, edición y tabla/página, y la
-fuente de cada valor, en ámbar lo genérico). Como la fuente es parámetro, el mismo tubo con dos
+(sección «Pieza horneada»: cada valor en español con su unidad y su fuente detrás —«diámetro
+interior: 103.2 mm · catálogo», «longitud de tubo: 6 m · …», «ángulo: 45° · …», «profundidad de
+inserción: a 63 mm, b 63 mm · …»—, en ámbar lo genérico, y al final la línea de fuente con
+catálogo, documento, edición y tabla/página; los nombres internos de la receta no se muestran, F20-00e). Como la fuente es parámetro, el mismo tubo con dos
 catálogos da dos piezas, cada una con sus medidas.
 
 La app **no adivina** formatos ajenos. Un DXF de Civil 3D, un GeoJSON de un SIG, un `.inp` o un
