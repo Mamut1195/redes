@@ -147,6 +147,63 @@ fn an_incomplete_catalogue_fails_naming_field_and_dn() {
     assert_eq!(std::fs::read_to_string(&p).unwrap(), before);
 }
 
+/// The `redes.catalogo/1` blocks of the worked examples in `skills/redes-catalogo` (F20-00b).
+fn skill_examples() -> Vec<(String, String)> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills/redes-catalogo/references");
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(&dir).expect("the skill has references") {
+        let path = entry.unwrap().path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        for block in text.split("```json").skip(1) {
+            let json = block.split("```").next().unwrap();
+            if json.contains("redes.catalogo/1") {
+                let name = path.file_name().unwrap().to_string_lossy().to_string();
+                out.push((name, json.to_string()));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn following_the_skill_gives_catalogues_the_cli_accepts() {
+    let d = tempdir("skill");
+    let p = new_project(&d);
+    let examples = skill_examples();
+    let mut materials = Vec::new();
+    for (i, (from, json)) in examples.iter().enumerate() {
+        let file = d.join(format!("ejemplo-{i}.catalogo.json"));
+        std::fs::write(&file, json).unwrap();
+        let (code, j) = run(
+            &[
+                "-p",
+                &p,
+                "--dry-run",
+                "importar",
+                "catalogo",
+                "--archivo",
+                file.to_str().unwrap(),
+                "--red",
+                "agua",
+            ],
+            &d,
+        );
+        assert_eq!(code, 0, "{from}: {j}");
+        materials.push(
+            j["data"]["catalogo"]["material"]
+                .as_str()
+                .unwrap()
+                .to_string(),
+        );
+    }
+    materials.sort();
+    assert_eq!(
+        materials,
+        ["pead", "pvc"],
+        "one worked example per material"
+    );
+}
+
 #[test]
 fn an_unknown_network_is_an_argument_error() {
     let d = tempdir("red");

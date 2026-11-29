@@ -206,8 +206,8 @@ dos filas con el mismo DN y clase, `E_CATALOGO_DUPLICADO`. El proyecto guarda el
 por **red y material** (otro de la misma red y material lo reemplaza, con aviso) y lo anota en
 `fuentes`; `proyecto info` lo lista en `catalogos`. El radio de curvatura se guarda como lo
 publica la ficha: metros o `{"veces_de": 25}`. Ejemplos con valores publicados y su página en
-`demo/catalogos/` (PVC Plastigama E/C, PEAD Pavco Wavin NTP ISO 4427-2). Las recetas aún no lo
-leen (F20-00c).
+`demo/catalogos/` (PVC Plastigama E/C, PEAD Pavco Wavin NTP ISO 4427-2). La ficha la traduce un agente con
+la skill `skills/redes-catalogo` (F20-00b). Las recetas aún no lo leen (F20-00c).
 
 La app **no adivina** formatos ajenos. Un DXF de Civil 3D, un GeoJSON de un SIG, un `.inp` o un
 Excel los adapta un agente con la skill `skills/redes-ingesta`, que escribe un `redes.plan/1`.
@@ -606,6 +606,7 @@ referencia por formato en `skills/redes-ingesta/references/`:
 | Excel / CSV / informes de Civil 3D | skill → `importar plan` | `tablas.md` |
 | SIG (GeoJSON, Shapefile) | skill → `importar plan` | `geojson-sig.md` |
 | Topografía (PNEZD/PENZD/NEZ, DXF, LandXML, MDT) | skill → `importar topografia` | `topografia.md` |
+| Ficha técnica o catálogo del fabricante (PDF, tabla, web) | skill `skills/redes-catalogo` → `importar catalogo` | `contrato.md`, `fichas.md` |
 
 Contrato del plan: `references/plan.md`. Procedimiento y reglas: `skills/redes-ingesta/SKILL.md`.
 

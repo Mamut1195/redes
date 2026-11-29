@@ -1,0 +1,78 @@
+# Contrato `redes.catalogo/1`
+
+Un archivo JSON por ficha técnica (fabricante + línea + material + edición). Lo valida
+`redes importar catalogo --archivo X --red agua|saneamiento` (`crates/redes-core/src/catalogue.rs`).
+**Todos los campos son obligatorios** salvo los marcados como opcionales. Un campo ausente, `null`
+o un texto vacío es `E_CATALOGO_FALTA`, y el mensaje dice cuál y en qué fila.
+
+## 1. Cabecera
+
+| Campo | Tipo | Qué es |
+|---|---|---|
+| `schema` | `"redes.catalogo/1"` | otra versión → `E_FMT_VERSION`; otro contrato → `E_FMT_UNSUPPORTED` |
+| `fabricante` | texto | como lo escribe la ficha (p. ej. `"Plastigama Wavin (Orbia), Ecuador"`) |
+| `linea` | texto | nombre de la línea o producto de la ficha |
+| `norma` | texto | la norma que **la ficha** cita (`"NTE INEN 1373"`, `"NTP ISO 4427-2"`, `"AWWA C900"`) |
+| `material` | lista cerrada | `pvc`, `pead`, `hierro_ductil`, `hormigon`, `prfv`, `acero`, `polipropileno` |
+| `unidad_dn` | lista cerrada | unidad de los `dn`: `mm` o `pulgadas` (las medidas siempre en mm o m) |
+| `fuente.documento` | texto | título del documento y número de páginas |
+| `fuente.edicion` | texto | edición, revisión o fecha que imprime la ficha (`"Rev.: 2021-11-07"`) |
+| `fuente.url` | texto, opcional | de dónde se bajó |
+| `tubos` | lista | una fila por DN y clase (§2); dos filas con el mismo DN y clase → `E_CATALOGO_DUPLICADO` |
+| `accesorios` | lista | los accesorios de la ficha (§3); `[]` si la ficha no tiene ninguno (declarado, no omitido) |
+
+## 2. Tubos (una fila por DN y clase)
+
+Una **medida** es un número en la unidad del nombre del campo, `"no_publicado"` (la ficha no lo da)
+o `"no_aplica"` (no existe para ese tubo o junta).
+
+| Campo | Tipo | Qué es |
+|---|---|---|
+| `dn` | número | diámetro nominal en `unidad_dn` |
+| `clase` | texto | la clase como la nombra la ficha (`"S 10 (1,25 MPa)"`, `"PE 100 SDR 11 (S 5, PN 16)"`) |
+| `diametro_exterior_mm` | número | DE en mm; obligatorio y numérico (sin él no hay tubo que dibujar) |
+| `diametro_interior_mm` | medida | DI en mm, solo si la ficha lo publica |
+| `espesor_mm` | medida | espesor de pared en mm (si la ficha da mínimo y medio, el mínimo, y dilo en `referencia`) |
+| `sdr` | medida | relación DE/e **publicada**; no la calcules |
+| `serie_s` | medida | serie S publicada (ISO 4065); no la calcules |
+| `pn_bar` | medida | presión nominal en bar (1 MPa = 10 bar exactos) |
+| `longitud_m` | medida | longitud de fabricación del tubo en m |
+| `juntas` | lista cerrada, ≥ 1 | `elastomerica` (espiga-campana con anillo de caucho), `cementada` (cemento solvente), `termofusion`, `electrofusion`, `brida`, `mecanica`, `roscada` |
+| `deflexion_junta_grados` | medida | deflexión admisible por junta, en grados, 0 ≤ d < 90 |
+| `radio_curvatura_min` | medida o `{"veces_de": N}` | radio mínimo de curvatura del tubo: metros, o el múltiplo del DE tal como lo publica la ficha |
+| `referencia` | texto | tabla, página y columna de donde sale la fila; conversiones y lecturas hechas |
+
+Coherencia (si no, `E_CATALOGO_VALOR`): números finitos y positivos; DI < DE; 2·e < DE. Un valor
+fuera de las listas cerradas, o un texto donde va un número (`"aprox. 2"`), también es
+`E_CATALOGO_VALOR`. La CLI **no** comprueba DE − 2e = DI ni SDR = DE/e: las tolerancias son del
+fabricante y la app no corrige.
+
+## 3. Accesorios
+
+| Campo | Tipo | Qué es |
+|---|---|---|
+| `tipo` | lista cerrada | `codo` (2 bocas), `tee` (3), `yee` (3), `cruz` (4), `reduccion` (2), `union` (2), `tapon` (1), `adaptador` (2) |
+| `angulo_grados` | número | obligatorio en un `codo` (0 < a ≤ 180); opcional en los demás |
+| `bocas` | lista | exactamente las del tipo; cada una con `dn` (número), `junta` (lista cerrada de §2) e `insercion_mm` (medida: cota de inserción o profundidad de campana) |
+| `referencia` | texto | página y nombre del accesorio en la ficha |
+
+Una reducción lleva sus dos DN en sus bocas (la mayor primero, como la ficha: «110 a 63»).
+
+## 4. Errores
+
+| Código | Cuándo |
+|---|---|
+| `E_FMT_PARSE` | JSON ilegible |
+| `E_FMT_VERSION` / `E_FMT_UNSUPPORTED` | otro `schema` |
+| `E_FMT_CAMPO` | un campo que no es del contrato (peso, ovalidad, código de producto) |
+| `E_CATALOGO_FALTA` | campos ausentes, `null` o vacíos: «tubos[9] (DN 110, S 16 (0,80 MPa)): falta `espesor_mm`» (lista hasta 8 y cuenta el resto) |
+| `E_CATALOGO_VALOR` | valor fuera de lista, texto donde va número, número no positivo, DI ≥ DE, bocas que no son las del tipo |
+| `E_CATALOGO_DUPLICADO` | dos filas de tubo con el mismo DN y clase |
+| `E_ARG_INVALID` | `--red` que no es `agua` ni `saneamiento` |
+
+## 5. Lo que hace la CLI con él
+
+`--dry-run` valida e informa sin escribir. Sin él, el proyecto guarda el catálogo entero en
+`catalogos` (por red y material: uno nuevo de la misma red y material reemplaza al anterior, con
+aviso) y una entrada en `fuentes` (`formato: "catalogo"`). El informe trae `sin_dato`: cuántas
+filas declaran cada campo como no publicado o no aplicable; la app los muestra como `—`.

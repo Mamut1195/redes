@@ -135,3 +135,21 @@ Una clave nunca se copia como solera; solera = clave − DI solo con el DI decla
 
 Si un proyecto no se puede representar sin calcular algo, es que el origen no traía el dato y
 hay que volver a la aplicación que lo produce.
+
+## 7. Skill hermana: el catálogo del fabricante (F20-00b, D22)
+
+Las medidas de tubos, juntas y accesorios no vienen del plan sino de la ficha técnica del
+fabricante que elige el ingeniero. Las traduce un agente con `skills/redes-catalogo` (mismas reglas
+que esta skill: sin scripts ni adaptadores, nada inventado, se pregunta lo que falta) a
+`redes.catalogo/1`, que `redes importar catalogo --red agua|saneamiento` valida.
+
+| Archivo | Contenido |
+|---|---|
+| `SKILL.md` | cuándo usarla, flujo (ficha → lectura → trampas → preguntar → catálogo → `--dry-run` → importar → informe), reglas duras, qué preguntar |
+| `references/contrato.md` | campos de `redes.catalogo/1`, listas cerradas, `no_publicado`/`no_aplica`, errores `E_CATALOGO_*` |
+| `references/fichas.md` | dónde está cada dato en una ficha (PDF, imagen, web, Excel); trampas: DN frente a DE, serie S, SDR y PN, MPa/bar/psi, pulgadas, espesor mínimo, radio como múltiplo del DE, deflexión por junta, filas con asterisco |
+| `references/ejemplo-pvc.md` | ficha Plastigama E/C (NTE INEN 1373) leída paso a paso, con un extracto que la CLI acepta |
+| `references/ejemplo-pead.md` | ficha Pavco Wavin PEAD (NTP ISO 4427-2) leída paso a paso, con un extracto que la CLI acepta |
+
+Prueba: `cargo test -p redes-cli --test catalogo` importa con el binario los dos catálogos de
+`demo/catalogos/` y cada bloque JSON `redes.catalogo/1` de los ejemplos de la skill.
