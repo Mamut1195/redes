@@ -22,6 +22,9 @@ use crate::routing::Verdict;
 use crate::topology::{Topology, es_a_presion};
 use crate::zone::Member;
 
+mod integrity;
+pub use integrity::FREE_END;
+
 /// Rango admitido `[min, max]`.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Rango {
@@ -56,6 +59,10 @@ pub struct ReglasValidacion {
     pub longitud_tolerancia_m: f64,
     /// Tolerancia relativa entre longitud declarada y medida (tanto por uno).
     pub longitud_tolerancia_rel: f64,
+    /// Distance under which two drawn points are the same one (m): a pipe end at its piece, two
+    /// copies of one object, a crossing at a node (F20-12). It depends on how the delivery was
+    /// drawn, so there is no reference value: without it those rules are not evaluable.
+    pub tolerancia_posicion_m: Option<f64>,
 }
 
 impl Default for ReglasValidacion {
@@ -81,6 +88,7 @@ impl Default for ReglasValidacion {
             separacion_vertical_min_m: 0.30,
             longitud_tolerancia_m: 0.5,
             longitud_tolerancia_rel: 0.01,
+            tolerancia_posicion_m: None,
         }
     }
 }
@@ -103,6 +111,10 @@ impl ReglasValidacion {
             ("separacion_vertical_min_m", self.separacion_vertical_min_m),
             ("longitud_tolerancia_m", self.longitud_tolerancia_m),
             ("longitud_tolerancia_rel", self.longitud_tolerancia_rel),
+            (
+                "tolerancia_posicion_m",
+                self.tolerancia_posicion_m.unwrap_or(0.0),
+            ),
         ];
         for (k, v) in escalares {
             if !v.is_finite() || v < 0.0 {
@@ -171,7 +183,7 @@ pub const REGLAS: &[(&str, &str)] = &[
     ),
     (
         "cambio_direccion",
-        "cambio de dirección que el catálogo del tramo no cubre: radio de curvatura (flexible), codo o deflexión de junta (rígido)",
+        "cambio de dirección en planta o de pendiente que el catálogo del tramo no cubre: radio de curvatura (flexible), codo o deflexión de junta (rígido); en vértices, accesorios y válvulas",
     ),
     (
         "zona_catalogo_doble",
@@ -180,6 +192,30 @@ pub const REGLAS: &[(&str, &str)] = &[
     (
         "zona_borde",
         "tramo que cruza el borde de una zona de polígono (parte del trazado dentro): no es de la zona",
+    ),
+    (
+        "extremo_suelto",
+        "extremo de tramo que no llega a su nodo (planta declarada del nodo + tolerancia)",
+    ),
+    (
+        "puerto_libre",
+        "válvula, accesorio o hidrante con menos tramos que bocas, sin `extremo_libre` en el plan",
+    ),
+    (
+        "union_incompatible",
+        "tramo y boca de pieza con distinto DN, material o clase sin reducción ni adaptador",
+    ),
+    (
+        "duplicado",
+        "dos objetos con el mismo código, o de la misma familia en el mismo sitio",
+    ),
+    (
+        "piezas_solapadas",
+        "pieza montada dentro de otra (planta declarada) sin un tramo que las una",
+    ),
+    (
+        "cruce_sin_nodo",
+        "dos tramos de la misma red que se cruzan en planta sin nodo común",
     ),
 ];
 
@@ -308,6 +344,7 @@ pub fn validar(p: &Project, reglas: &ReglasValidacion, solo: Option<&[&str]>) ->
     if activa("zona_borde") {
         zone_edge(p, &mut cx);
     }
+    integrity_rules(p, reglas, &activa, &mut cx);
 
     let orden = |r: &str| REGLAS.iter().position(|(k, _)| *k == r).unwrap_or(99);
     cx.hallazgos.sort_by(|a, b| {
@@ -331,6 +368,41 @@ pub fn validar(p: &Project, reglas: &ReglasValidacion, solo: Option<&[&str]>) ->
     Informe {
         hallazgos: cx.hallazgos,
         resumen,
+    }
+}
+
+/// A rule that compares drawn positions within the project's tolerance.
+type PositionRule = fn(&Project, f64, &mut Cx);
+
+/// The network integrity rules (F20-12); the ones that compare drawn positions need the
+/// project's tolerance.
+fn integrity_rules(
+    p: &Project,
+    reglas: &ReglasValidacion,
+    active: &dyn Fn(&str) -> bool,
+    cx: &mut Cx,
+) {
+    let tolerance = reglas.tolerancia_posicion_m;
+    let by_tolerance: [(&'static str, PositionRule); 3] = [
+        ("extremo_suelto", integrity::loose_ends),
+        ("piezas_solapadas", integrity::overlapping_pieces),
+        ("cruce_sin_nodo", integrity::crossings),
+    ];
+    for (rule, check) in by_tolerance {
+        match (active(rule), tolerance) {
+            (false, _) => {}
+            (true, Some(t)) => check(p, t, cx),
+            (true, None) => integrity::tolerance_missing(cx, rule),
+        }
+    }
+    if active("puerto_libre") {
+        integrity::free_ports(p, cx);
+    }
+    if active("union_incompatible") {
+        integrity::joint_mismatch(p, cx);
+    }
+    if active("duplicado") {
+        integrity::duplicates(p, tolerance, cx);
     }
 }
 
@@ -360,6 +432,21 @@ impl Cx {
         c.evaluated += 1;
         c.failed += 1;
         self.hallazgos.push(h);
+    }
+    /// The whole rule cannot run: one finding for it, with no object.
+    fn rule_not_evaluable(&mut self, regla: &'static str, falta: &str) {
+        self.cuentas.entry(regla).or_default().not_evaluable += 1;
+        self.hallazgos.push(Hallazgo {
+            regla: regla.into(),
+            severidad: Severidad::NoEvaluable,
+            objetos: Vec::new(),
+            medido: None,
+            umbral: None,
+            unidad: String::new(),
+            mensaje: format!("{regla}: no evaluable en todo el proyecto (falta {falta})"),
+            falta: Some(falta.into()),
+            ubicacion: None,
+        });
     }
     /// The rule holds, with a notice the reviewer should read.
     fn inform(&mut self, regla: &'static str, h: Hallazgo) {
@@ -1348,9 +1435,10 @@ fn change_of_direction(p: &Project, cx: &mut Cx) {
                 why,
             } => {
                 let message = format!(
-                    "{}: cambio de dirección de {:.1}° que el catálogo no cubre; {why}",
+                    "{}: cambio de dirección de {:.1}°{} que el catálogo no cubre; {why}",
                     objects.join(" / "),
-                    turn.angle_deg
+                    turn.angle_deg,
+                    turn.parts_text()
                 );
                 let finding = hallazgo(
                     R,

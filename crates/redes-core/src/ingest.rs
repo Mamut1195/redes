@@ -282,6 +282,10 @@ pub enum PlanObjeto {
         /// Catalogue file of this object, relative to the plan (F20-00f): as `--tramos`.
         #[serde(default)]
         catalogo: Option<String>,
+        /// The piece ends a line on purpose (F20-12): its free ports are meant, so `validar`
+        /// does not report them. Kept as the attribute `extremo_libre`.
+        #[serde(default)]
+        extremo_libre: bool,
     },
     Arco {
         #[serde(default)]
@@ -379,6 +383,7 @@ const CAMPOS_NODO: &[&str] = &[
     "attrs",
     "datos",
     "catalogo",
+    "extremo_libre",
 ];
 const CAMPOS_ARCO: &[&str] = &[
     "tipo",
@@ -748,6 +753,7 @@ fn import_plan_into(p: &mut Project, path: &Path) -> Result<ImportReport, String
             hasta,
             attrs,
             datos,
+            extremo_libre,
             ..
         } = o
         {
@@ -795,6 +801,9 @@ fn import_plan_into(p: &mut Project, path: &Path) -> Result<ImportReport, String
                 ));
             }
             let mut a = attrs.clone();
+            if *extremo_libre {
+                a.insert(crate::validar::FREE_END.to_string(), Value::Bool(true));
+            }
             if let Some(d) = diametro {
                 aviso_diametro_nodo(&mut rep, codigo, "diametro", *d);
                 a.insert("diametro_interior".to_string(), Value::Num(*d));

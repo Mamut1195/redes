@@ -511,7 +511,20 @@ fn una_red_correcta_no_tiene_incumplimientos() {
         let largo = l.length_2d();
         l.attrs.insert("longitud".into(), Value::Num(largo));
     }
-    let i = validar(&p, &ReglasValidacion::default(), None);
+    // A hydrant's port is compared with its pipe by DN (F20-12): a complete network declares it.
+    let dn = f64::from(p.link_by_code("TB-1").unwrap().d_mm);
+    for code in ["HI-1", "HI-2"] {
+        p.node_by_code_mut(code)
+            .unwrap()
+            .attrs
+            .insert("diametro_nominal".into(), Value::Num(dn));
+    }
+    // The position tolerance has no reference value: a complete project declares it (F20-12).
+    let rules = ReglasValidacion {
+        tolerancia_posicion_m: Some(0.01),
+        ..Default::default()
+    };
+    let i = validar(&p, &rules, None);
     assert_eq!(i.resumen.len(), redes_core::validar::REGLAS.len());
     assert_eq!(i.incumplen(), 0, "{:#?}", i.hallazgos);
     assert_eq!(i.no_evaluables(), 0, "{:#?}", i.hallazgos);

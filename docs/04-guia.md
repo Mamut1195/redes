@@ -275,8 +275,19 @@ con dos tramos, con el catálogo de cada tramo:
 - Sin catálogo, sin fila (DN y clase), o con el valor necesario `no_publicado`: `no_evaluable` con
   el motivo; nunca se supone un radio ni una deflexión.
 
-Solo informa (D6): no añade codos ni cambia el trazado. El cambio de pendiente (vertical) no se
-evalúa todavía, ni los giros en válvulas, pozos u otras estructuras.
+Solo informa (D6): no añade codos ni cambia el trazado.
+
+**Curvas verticales y giros en piezas (F20-12).** Si las cotas del tramo son dato (no
+interpoladas para dibujar), el giro se mide en el espacio: un cambio de pendiente es un cambio de
+dirección más y se juzga con las mismas reglas del catálogo; el mensaje separa «en planta X°,
+vertical Y°». Además de los accesorios, se juzga el giro de los dos tubos de una **pieza recta con
+bocas** (válvulas de compuerta, mariposa, retención y aire: su receta dibuja un cuerpo recto,
+`recto` en `build_valve`/`build_air_valve`), que no gira nada. **No** se juzga el giro dentro de
+una estructura cuya receta toma `conexiones` (pozo de inspección, cámaras, bocatoma,
+desarenadores, unidades de planta): la receta dibuja una boca por tubo en cualquier azimut y el
+giro ocurre dentro de la obra. La tabla está en `crates/redes-core/src/pieces.rs` y una prueba la
+mantiene igual a las recetas. Un nodo que ninguna receta describe (p. ej. un pozo de caída, una
+arqueta) no se juzga: queda como decisión abierta (A4 de docs/22).
 
 **Piezas con las medidas del catálogo (F20-00c, D22).** `biblioteca hornear` con las recetas de
 tubería, codo, tee y reducción toma cada medida de la fila del catálogo que le toca al objeto:
@@ -490,10 +501,20 @@ con un campo que no existe (`E_FMT_CAMPO`) o con un umbral sin sentido (`E_FMT_P
 | `cambio_direccion` | cambio de dirección en planta (vértice de un tramo o accesorio con dos tramos) que el catálogo del tramo (tramo → zona → red) no cubre: en un sistema `flexible`, radio dibujado < radio mínimo de curvatura; en uno `rigido`, giro > deflexión de junta sin codo del catálogo a ese ángulo (F20-00d). Un giro que no casa con un codo del catálogo se acepta si la diferencia con el codo de ángulo más próximo cabe en la deflexión de junta de sus tramos: sale como `informativo`, no como incumplimiento (47° con codo de 45° y 2° de junta) | el del catálogo |
 | `zona_catalogo_doble` | tramo o accesorio en dos zonas que tienen catálogo del mismo material de su red (F20-00f) | — |
 | `zona_borde` | tramo que cruza el borde de una zona de polígono con parte del trazado dentro; ubicación en el cruce (F20-00f) | — |
+| `extremo_suelto` | extremo de un tramo que no llega a su nodo: más lejos que la planta declarada del nodo (mitad del diámetro, o de la diagonal de largo × ancho) más la tolerancia; ubicación en el extremo (F20-12) | `tolerancia_posicion_m` |
+| `puerto_libre` | válvula, accesorio o hidrante con menos tramos que bocas (las de su receta o su tipo de accesorio), salvo `extremo_libre` en el plan (F20-12) | — |
+| `union_incompatible` | tramo con otro DN (o, en un accesorio, otro material o clase) que la boca a la que llega, sin reducción ni adaptador. De una válvula solo se compara el DN: su `material` es el del cuerpo; la de aire va sobre la tubería y su DN es el de su salida (F20-12) | — |
+| `duplicado` | dos objetos con el mismo código, o dos de la misma familia a menos de la tolerancia (tramos: todos sus vértices) (F20-12) | `tolerancia_posicion_m` |
+| `piezas_solapadas` | pieza dentro de otra (solape de sus plantas declaradas, mitad del diámetro o del lado menor, mayor que la tolerancia) sin un tramo que las una (F20-12) | `tolerancia_posicion_m` |
+| `cruce_sin_nodo` | dos tramos de la misma red que se cruzan en planta lejos de un nodo que compartan; da las soleras si son dato (F20-12) | `tolerancia_posicion_m` |
 
 **Los umbrales por defecto son una referencia típica, no una norma: ajústelos a la suya.** El
 archivo de `--reglas` usa las claves de `data.umbrales` de la respuesta (p. ej.
-`{"profundidad_max_pozo_m": 6.0, "pendiente_sanitario": {"min": 0.004, "max": 0.12}}`); con
+`{"profundidad_max_pozo_m": 6.0, "pendiente_sanitario": {"min": 0.004, "max": 0.12}}`).
+`tolerancia_posicion_m` (F20-12) no tiene valor de referencia: depende de cómo se dibujó la
+entrega, así que sin ella `extremo_suelto`, `duplicado` (por posición), `piezas_solapadas` y
+`cruce_sin_nodo` dan **un** `no_evaluable` cada una para todo el proyecto (sin objeto) en lugar de
+suponerla; con
 `--guardar` se guardan en el campo `reglas_validacion` del proyecto (los `.redes` anteriores, sin
 él, abren con los de referencia).
 

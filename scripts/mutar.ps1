@@ -840,6 +840,114 @@ $mutaciones = @(
         Prueba = "a_small_finding_is_framed_up_close_and_a_long_one_from_afar"
         Paquete = "redes-app"
         Que = "llevar la camara siempre a 40 m del hallazgo (seguimiento F20-00d)"
+    },
+    @{
+        Nombre = "extremo-suelto-callado"
+        Archivo = "crates/redes-core/src/validar/integrity.rs"
+        Patron = 'if gap > tolerance \{'
+        Reemplazo = 'if gap > f64::INFINITY {'
+        Destino = "integridad"
+        Prueba = "a_pipe_end_away_from_its_node_is_a_loose_end"
+        Que = "no informar el extremo de un tramo que no llega a su nodo (F20-12)"
+    },
+    @{
+        Nombre = "puerto-libre-callado"
+        Archivo = "crates/redes-core/src/validar/integrity.rs"
+        Patron = 'if joined >= count \|\| declares_free_end\(n\) \{'
+        Reemplazo = 'if true {'
+        Destino = "integridad"
+        Prueba = "a_free_port_is_reported_unless_the_plan_declares_a_free_end"
+        Que = "no informar una boca libre en una valvula o accesorio (F20-12)"
+    },
+    @{
+        Nombre = "extremo-libre-ignorado"
+        Archivo = "crates/redes-core/src/validar/integrity.rs"
+        Patron = '\|\| declares_free_end\(n\) \{'
+        Reemplazo = '|| false {'
+        Destino = "integridad"
+        Prueba = "a_free_port_is_reported_unless_the_plan_declares_a_free_end"
+        Que = "informar la boca libre que el plan declara extremo_libre (F20-12)"
+    },
+    @{
+        Nombre = "union-dn-callada"
+        Archivo = "crates/redes-core/src/validar/integrity.rs"
+        Patron = 'if !port_dns\.iter\(\)\.any\(\|d\| \(d - f64::from\(dn\)\)\.abs\(\) < 0\.5\) \{'
+        Reemplazo = 'if false {'
+        Destino = "integridad"
+        Prueba = "a_pipe_reaching_a_port_of_another_dn_or_material_without_a_reducer_is_reported"
+        Que = "no informar un tubo de otro DN en la boca de un accesorio (F20-12)"
+    },
+    @{
+        Nombre = "union-cuerpo-de-valvula"
+        Archivo = "crates/redes-core/src/validar/integrity.rs"
+        Patron = 'let material_not_compared = fitting\.is_none\(\) \|\|'
+        Reemplazo = 'let material_not_compared = false &&'
+        Destino = "integridad"
+        Prueba = "a_valve_body_of_another_material_and_an_air_valve_on_a_wider_main_are_not_mismatches"
+        Que = "comparar el material del cuerpo de una valvula con el del tubo (F20-12)"
+    },
+    @{
+        Nombre = "duplicado-codigo-callado"
+        Archivo = "crates/redes-core/src/validar/integrity.rs"
+        Patron = 'if places\.len\(\) > 1 \{'
+        Reemplazo = 'if places.len() > 99 {'
+        Destino = "integridad"
+        Prueba = "two_objects_with_one_code_or_one_family_at_one_place_are_duplicates"
+        Que = "no informar dos objetos con el mismo codigo (F20-12)"
+    },
+    @{
+        Nombre = "solape-callado"
+        Archivo = "crates/redes-core/src/validar/integrity.rs"
+        Patron = 'if overlap <= tolerance \|\| same_object \|\| joined\(p, a, b\) \{'
+        Reemplazo = 'if true {'
+        Destino = "integridad"
+        Prueba = "a_piece_inside_another_that_no_pipe_joins_is_reported"
+        Que = "no informar una pieza montada dentro de otra (F20-12)"
+    },
+    @{
+        Nombre = "cruce-callado"
+        Archivo = "crates/redes-core/src/validar/integrity.rs"
+        Patron = 'if meet_at_a_node\(p, a, b, at, tolerance\) \{'
+        Reemplazo = 'if true {'
+        Destino = "integridad"
+        Prueba = "two_pipes_of_one_network_crossing_without_a_node_are_reported"
+        Que = "no informar dos tubos de la misma red que se cruzan sin nodo (F20-12)"
+    },
+    @{
+        Nombre = "pendiente-sin-giro"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'let \(angle_deg, vertical_deg, legs\) = if heights \{'
+        Reemplazo = 'let (angle_deg, vertical_deg, legs) = if false {'
+        Destino = "integridad"
+        Prueba = "a_change_of_slope_is_judged_like_a_turn_in_plan"
+        Que = "no medir el cambio de pendiente: curva vertical sin juzgar (F20-12)"
+    },
+    @{
+        Nombre = "giro-en-valvula-ignorado"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = ' \|\| matches!\(piece\(n\), Some\(Piece::Ports \{ straight: true, \.\. \}\)\)'
+        Reemplazo = ''
+        Destino = "integridad"
+        Prueba = "a_turn_at_a_valve_is_judged_and_one_inside_a_manhole_is_not"
+        Que = "no juzgar el giro de los tubos en una valvula (F20-12)"
+    },
+    @{
+        Nombre = "tolerancia-supuesta"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = '\(true, None\) => integrity::tolerance_missing\(cx, rule\),'
+        Reemplazo = '(true, None) => check(p, 0.0, cx),'
+        Destino = "integridad"
+        Prueba = "without_the_project_tolerance_the_rules_that_need_it_say_so_once"
+        Que = "suponer tolerancia 0 cuando el proyecto no la da (F20-12)"
+    },
+    @{
+        Nombre = "piezas-sin-recetas"
+        Archivo = "crates/redes-core/src/pieces.rs"
+        Patron = '\("saneamiento\.pozo", "inspeccion"\),'
+        Reemplazo = ''
+        Destino = "integridad"
+        Prueba = "the_piece_table_says_what_the_recipes_say"
+        Que = "olvidar en la tabla de piezas una que su receta deja girar (F20-12)"
     }
 )
 

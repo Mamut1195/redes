@@ -3,14 +3,17 @@
 //! bends with the catalogue's minimum bending radius and needs no elbow; a rigid one
 //! (`trazado: rigido`, e.g. PVC) turns only with a catalogue elbow at a fitting or within the
 //! deflection its joint admits. This only reads: `validar` reports what is not covered (D6).
+//! Since F20-12 a turn is measured in space when the heights are data, so a change of slope (a
+//! vertical bend) is judged like a turn in plan, and a straight piece (a valve) turns nothing.
 
 use crate::catalogue::{
     BendRadius, FittingType, Gap, Measure, Pipe, Routing, Row, catalogue_of_link,
     catalogue_of_node, fitting_entry, pipe_entry,
 };
 use crate::families::Value;
-use crate::geom::P2;
-use crate::model::{Link, Node, Project};
+use crate::geom::{P2, P3};
+use crate::model::{COTA_SOLERA, COTA_VERTICES, Link, Node, Project};
+use crate::pieces::{FITTING_FAMILY, Piece, piece};
 
 /// Below this the pipe runs straight: a drawing kink, not a change of direction. It is the
 /// tolerance the catalogue uses to match a drawn elbow angle (F20-00c).
@@ -19,19 +22,22 @@ const STRAIGHT_DEG: f64 = 0.5;
 /// Rounding of an angle measured on UTM coordinates (~1e-9°): 47° drawn is 47° plus noise.
 const ROUNDING_DEG: f64 = 1e-6;
 
-/// The family of the fittings a pipe passes through.
-const FITTING_FAMILY: &str = "comun.accesorio";
-
-/// A change of direction of the drawn pipes: inside a link's path, or at a fitting joining two.
+/// A change of direction of the drawn pipes: inside a link's path, or at a piece joining two.
 #[derive(Clone, Debug)]
 pub struct Turn<'a> {
     pub at: P2,
-    /// Deflection in plan view (degrees, 0 = straight on).
+    /// Deflection between the two legs (degrees, 0 = straight on): in space when the heights of
+    /// both legs are data, else in plan view.
     pub angle_deg: f64,
+    /// Deflection in plan view (degrees).
+    pub plan_deg: f64,
+    /// Change of slope (degrees), when the heights of both legs are data (F20-12).
+    pub vertical_deg: Option<f64>,
     /// Radius of the arc through the vertex and the points at the shorter leg's length on both
     /// legs (m): exactly the radius of a curve drawn as a polyline of equal chords.
     pub drawn_radius_m: f64,
     pub links: Vec<&'a Link>,
+    /// The fitting or straight piece (valve, union) the pipes turn at, if any.
     pub fitting: Option<&'a Node>,
 }
 
@@ -43,6 +49,16 @@ impl Turn<'_> {
             .into_iter()
             .chain(self.links.iter().map(|l| l.code.clone()))
             .collect()
+    }
+
+    /// The plan and vertical parts of a turn that has both, for the message.
+    pub fn parts_text(&self) -> String {
+        match self.vertical_deg {
+            Some(v) if v > STRAIGHT_DEG => {
+                format!(" (en planta {:.1}°, vertical {v:.1}°)", self.plan_deg)
+            }
+            _ => String::new(),
+        }
     }
 }
 
@@ -68,83 +84,144 @@ pub enum Verdict {
     NotEvaluable(String),
 }
 
-/// Every change of direction of the project's live pipes.
+/// One leg of a turn: the point at the vertex and the next point away from it.
+#[derive(Clone, Copy)]
+struct Leg {
+    vertex: P3,
+    away: P3,
+}
+
+/// Every change of direction of the project's live pipes: at the vertices of a link and at a
+/// fitting or straight piece with two pipes. A structure where pipes meet at any azimuth
+/// (manhole, chamber, plant unit) turns them by design and is not judged ([`crate::pieces`]).
 pub fn turns(p: &Project) -> Vec<Turn<'_>> {
     let mut out = Vec::new();
     for link in p.links.iter().filter(|l| !l.deleted) {
-        let plan = plan_points(link);
-        for w in plan.windows(3) {
-            if let Some(turn) = turn_at(w[1], w[0], w[2], vec![link], None) {
+        let path = distinct_points(link);
+        let heights = heights_are_data(link);
+        for w in path.windows(3) {
+            let (into, out_of) = (
+                Leg {
+                    vertex: w[1],
+                    away: w[0],
+                },
+                Leg {
+                    vertex: w[1],
+                    away: w[2],
+                },
+            );
+            if let Some(turn) = turn_at(into, out_of, heights, vec![link], None) {
                 out.push(turn);
             }
         }
     }
-    for node in p
-        .nodes
-        .iter()
-        .filter(|n| !n.deleted && n.family == FITTING_FAMILY)
-    {
+    for node in p.nodes.iter().filter(|n| !n.deleted && is_judged_piece(n)) {
         let links: Vec<&Link> = p.tramos_de(node.id).collect();
         let [a, b] = links.as_slice() else { continue };
-        let (Some(from_a), Some(from_b)) = (neighbour(a, node), neighbour(b, node)) else {
+        let (Some(leg_a), Some(leg_b)) = (leg_at(a, node), leg_at(b, node)) else {
             continue;
         };
-        if let Some(turn) = turn_at(node.pos, from_a, from_b, vec![*a, *b], Some(node)) {
+        let heights = heights_are_data(a) && heights_are_data(b);
+        if let Some(turn) = turn_at(leg_a, leg_b, heights, vec![*a, *b], Some(node)) {
             out.push(turn);
         }
     }
     out
 }
 
-/// The path in plan view without repeated points (a zero-length leg has no direction).
-fn plan_points(link: &Link) -> Vec<P2> {
-    let mut out: Vec<P2> = Vec::new();
-    for q in link.path.iter().map(|q| q.p2()) {
-        if out.last().is_none_or(|last| last.dist(q) > 1e-6) {
-            out.push(q);
+/// A fitting, or a straight piece with ports (a valve): the pipes may only turn at it as the
+/// catalogue allows.
+fn is_judged_piece(n: &Node) -> bool {
+    n.family == FITTING_FAMILY || matches!(piece(n), Some(Piece::Ports { straight: true, .. }))
+}
+
+/// Heights of the path are the delivery's, not interpolated for drawing (F12-03, F12-15).
+fn heights_are_data(link: &Link) -> bool {
+    !link.falta(COTA_SOLERA) && !link.falta(COTA_VERTICES)
+}
+
+/// The path without points repeated in plan (a leg without plan length has no direction).
+fn distinct_points(link: &Link) -> Vec<P3> {
+    let mut out: Vec<P3> = Vec::new();
+    for q in &link.path {
+        if out.last().is_none_or(|last| last.p2().dist(q.p2()) > 1e-6) {
+            out.push(*q);
         }
     }
     out
 }
 
-/// The first point of the link's path away from the node, on the node's side.
-fn neighbour(link: &Link, node: &Node) -> Option<P2> {
-    let plan = plan_points(link);
-    let mut along: Box<dyn Iterator<Item = &P2>> = if link.from == node.id {
-        Box::new(plan.iter())
+/// The link's leg at the node: its end there and the first point away from it.
+fn leg_at(link: &Link, node: &Node) -> Option<Leg> {
+    let path = distinct_points(link);
+    let ordered: Vec<P3> = if link.from == node.id {
+        path
     } else {
-        Box::new(plan.iter().rev())
+        path.into_iter().rev().collect()
     };
-    along.find(|q| q.dist(node.pos) > 1e-6).copied()
+    let vertex = *ordered.first()?;
+    let away = *ordered.iter().find(|q| q.p2().dist(node.pos) > 1e-6)?;
+    Some(Leg { vertex, away })
 }
 
-/// The turn at `vertex` between the legs to `before` and `after`, if the pipe does not run
-/// straight on.
+/// The turn between a leg coming in (from `into.away` to its vertex) and one going out, if the
+/// pipe does not run straight on.
 fn turn_at<'a>(
-    vertex: P2,
-    before: P2,
-    after: P2,
+    into: Leg,
+    out_of: Leg,
+    heights: bool,
     links: Vec<&'a Link>,
     fitting: Option<&'a Node>,
 ) -> Option<Turn<'a>> {
-    let (inx, iny) = (vertex.x - before.x, vertex.y - before.y);
-    let (outx, outy) = (after.x - vertex.x, after.y - vertex.y);
-    let angle_deg = (inx * outy - iny * outx)
-        .atan2(inx * outx + iny * outy)
-        .to_degrees()
-        .abs();
+    let a = [
+        into.vertex.x - into.away.x,
+        into.vertex.y - into.away.y,
+        into.vertex.z - into.away.z,
+    ];
+    let b = [
+        out_of.away.x - out_of.vertex.x,
+        out_of.away.y - out_of.vertex.y,
+        out_of.away.z - out_of.vertex.z,
+    ];
+    let plan_deg = angle_between([a[0], a[1], 0.0], [b[0], b[1], 0.0]);
+    let (angle_deg, vertical_deg, legs) = if heights {
+        let slope = |v: [f64; 3]| v[2].atan2(v[0].hypot(v[1])).to_degrees();
+        (
+            angle_between(a, b),
+            Some((slope(b) - slope(a)).abs()),
+            (norm(a), norm(b)),
+        )
+    } else {
+        (plan_deg, None, (a[0].hypot(a[1]), b[0].hypot(b[1])))
+    };
     if angle_deg <= STRAIGHT_DEG {
         return None;
     }
-    let shorter_leg = vertex.dist(before).min(vertex.dist(after));
+    let shorter_leg = legs.0.min(legs.1);
     let drawn_radius_m = shorter_leg / (2.0 * (angle_deg.to_radians() * 0.5).sin());
     Some(Turn {
-        at: vertex,
+        at: into.vertex.p2(),
         angle_deg,
+        plan_deg,
+        vertical_deg,
         drawn_radius_m,
         links,
         fitting,
     })
+}
+
+fn norm(v: [f64; 3]) -> f64 {
+    (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
+}
+
+fn angle_between(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let cross = [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ];
+    norm(cross).atan2(dot).to_degrees()
 }
 
 /// Whether the catalogue covers the turn: a catalogue elbow of the fitting at the drawn angle,

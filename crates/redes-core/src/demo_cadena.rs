@@ -876,6 +876,16 @@ fn reservoir_and_distribution(p: &mut Project) {
             previous = buried(valve);
         }
     }
+    declare_end_of_line(p, &format!("VL-1{n:02}"));
+}
+
+/// The last valve of the serpentine closes the line on purpose (F17-08): its free flange is
+/// declared, as a plan would, so `validar` does not report it as a free port (F20-12).
+fn declare_end_of_line(p: &mut Project, code: &str) {
+    p.node_by_code_mut(code)
+        .unwrap_or_else(|| panic!("{code}: demo valve"))
+        .attrs
+        .insert(crate::validar::FREE_END.into(), Value::Bool(true));
 }
 
 /// The trunk sewer runs north through the town, between the blocks and the plant's road.

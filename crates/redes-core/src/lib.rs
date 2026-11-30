@@ -38,6 +38,7 @@ pub mod model;
 pub mod parts;
 pub mod parts_cadena;
 pub mod perfil;
+pub mod pieces;
 pub mod pipe_layout;
 pub mod project_io;
 pub mod reimportar;

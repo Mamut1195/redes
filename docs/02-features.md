@@ -114,9 +114,9 @@ Lo que falta para un levantamiento real está en §4.1.
 
 | Función | Estado | Cómo se usa | Referencia |
 |---|---|---|---|
-| 13 reglas sobre los datos importados: `contrapendiente`, `pendiente`, `salto_pozo`, `recubrimiento`, `profundidad_pozo`, `separacion`, `dn_aguas_abajo`, `tramo_huerfano`, `nodo_aislado`, `longitud`, `cambio_direccion` (F20-00d), `zona_catalogo_doble`, `zona_borde` (F20-00f) | ✅ | `redes validar [--solo pendiente,recubrimiento] [--reglas r.json] [--guardar]`; es un informe (`ok:true` con hallazgos) | D6, F13-01 |
+| 19 reglas sobre los datos importados: `contrapendiente`, `pendiente`, `salto_pozo`, `recubrimiento`, `profundidad_pozo`, `separacion`, `dn_aguas_abajo`, `tramo_huerfano`, `nodo_aislado`, `longitud`, `cambio_direccion` (F20-00d; curvas verticales y válvulas, F20-12), `zona_catalogo_doble`, `zona_borde` (F20-00f), `extremo_suelto`, `puerto_libre`, `union_incompatible`, `duplicado`, `piezas_solapadas`, `cruce_sin_nodo` (F20-12); severidad `informativo` para lo que se cumple de un modo que conviene saber | ✅ | `redes validar [--solo pendiente,recubrimiento] [--reglas r.json] [--guardar]`; es un informe (`ok:true` con hallazgos) | D6, F13-01 |
 | Umbrales del usuario; los de fábrica son referencia, no norma; falta un dato → `no_evaluable` | ✅ | `--reglas`, `Project::reglas_validacion` | D6 |
-| Panel Validación con navegación a cada hallazgo | ✅ | botón Validar en el panel izquierdo; escena `--scene validar` | F13-01 |
+| Panel Validación con navegación a cada hallazgo | ✅ | botón Validar en el panel izquierdo; los sin dato agrupados por regla; cámara al tamaño del hallazgo; escena `--scene validar [--objeto X]` | F13-01, F20-00d |
 | Tapa o rasante declaradas frente al TIN; objetos fuera del terreno | 📋 | no hay regla | F18-07 |
 
 ### 2.7 Salida

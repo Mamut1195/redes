@@ -2,6 +2,7 @@
 //! link's catalogue does not cover, and says why it cannot judge one instead of guessing.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use redes_core::catalogue::{Assignment, Network, import_catalogue};
 use redes_core::model::Project;
@@ -23,7 +24,9 @@ fn demo(name: &str) -> PathBuf {
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("redes-trazado-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    dir.join(name)
+    // Tests run in parallel and several write the same catalogue: each call gets its own file.
+    static CALLS: AtomicUsize = AtomicUsize::new(0);
+    dir.join(format!("{}-{name}", CALLS.fetch_add(1, Ordering::Relaxed)))
 }
 
 fn project(objects: Vec<Value>, name: &str) -> Project {

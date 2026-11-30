@@ -63,6 +63,7 @@ Derivado de `crates/redes-core/src/ingest.rs` (`Plan`, `PlanProyecto`, `PlanObje
 | `attrs` | objeto | atributos | claves del registro de la familia; valores número, texto o booleano |
 | `datos` | objeto | `Dato` | `{ "valor": número, "unidad": "m", "fuente": "App (archivo)" }` |
 | `catalogo` | texto | asignación | archivo `redes.catalogo/1` de **este accesorio**, ruta relativa al plan (F20-00f). Ver §2.5 |
+| `extremo_libre` | `true` | `attrs.extremo_libre` | la pieza (válvula, accesorio, hidrante) **acaba una línea a propósito**: sus bocas sin tubo son del diseño y `redes validar` no las informa como `puerto_libre` (F20-12). Solo si el origen lo dice (tapón, válvula de fin de línea dibujada así); nunca para callar un hallazgo |
 
 ### `tipo: "arco"`
 

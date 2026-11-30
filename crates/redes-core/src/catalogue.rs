@@ -207,8 +207,13 @@ impl FittingType {
         }
     }
 
+    /// The kind a subtype names (`codo`, `tee`…), if it is one.
+    pub fn parse(key: &str) -> Option<FittingType> {
+        serde_json::from_value(serde_json::Value::String(key.to_string())).ok()
+    }
+
     /// How many ports the fitting has by its very kind; a tee with two is a typo, not a datum.
-    fn port_count(self) -> usize {
+    pub fn port_count(self) -> usize {
         match self {
             FittingType::Tapon => 1,
             FittingType::Codo
