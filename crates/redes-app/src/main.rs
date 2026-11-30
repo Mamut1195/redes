@@ -1684,7 +1684,17 @@ fn main() {
             ("tubo", escena_tubo as fn(&mut State)),
             ("fuente", source_scene as fn(&mut State)),
             ("tubo-corte", escena_tubo_corte as fn(&mut State)),
-            ("validar", validacion::escena as fn(&mut State)),
+            (
+                "validar",
+                (|s: &mut State| {
+                    let code = rune::extra_args()
+                        .iter()
+                        .skip_while(|a| *a != "--objeto")
+                        .nth(1)
+                        .cloned();
+                    validacion::escena(s, code.as_deref());
+                }) as fn(&mut State),
+            ),
         ],
         ..AppSpec::new("Redes — visor 3D", (1280.0, 800.0), State::new, view)
     };

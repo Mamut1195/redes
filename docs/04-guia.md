@@ -267,6 +267,11 @@ con dos tramos, con el catálogo de cada tramo:
   receta, F20-00c) cubre el giro en un accesorio `codo`; si no, el giro debe caber en la
   `deflexion_junta_grados` de la fila (`no_aplica`: la junta no admite deflexión, 0°) → hallazgo en
   grados que dice si faltó el codo.
+- **Codo y junta** (decisión del usuario, 29/11): en un codo sin fila a su ángulo se toma el codo
+  del catálogo de sus DN con el ángulo más próximo; si la diferencia cabe en la mayor deflexión de
+  junta de sus tramos (47° con un codo de 45° y 2° de junta), el giro está cubierto y sale un
+  hallazgo `informativo` que lo dice (no es incumplimiento); si no cabe, hallazgo en grados con la
+  diferencia; con la deflexión `no_publicado`, `no_evaluable` con la diferencia que quedó sin juzgar.
 - Sin catálogo, sin fila (DN y clase), o con el valor necesario `no_publicado`: `no_evaluable` con
   el motivo; nunca se supone un radio ni una deflexión.
 
@@ -482,7 +487,7 @@ con un campo que no existe (`E_FMT_CAMPO`) o con un umbral sin sentido (`E_FMT_P
 | `tramo_huerfano` | tramo con un extremo inexistente o borrado (grave) | — |
 | `nodo_aislado` | nodo de red sin tramos ni enlaces | — |
 | `longitud` | longitud declarada (`attrs.longitud` o `datos.longitud`) contra la medida en planta o 3D (la más próxima) | máx(0,5 m; 1 %) |
-| `cambio_direccion` | cambio de dirección en planta (vértice de un tramo o accesorio con dos tramos) que el catálogo del tramo (tramo → zona → red) no cubre: en un sistema `flexible`, radio dibujado < radio mínimo de curvatura; en uno `rigido`, giro > deflexión de junta sin codo del catálogo a ese ángulo (F20-00d) | el del catálogo |
+| `cambio_direccion` | cambio de dirección en planta (vértice de un tramo o accesorio con dos tramos) que el catálogo del tramo (tramo → zona → red) no cubre: en un sistema `flexible`, radio dibujado < radio mínimo de curvatura; en uno `rigido`, giro > deflexión de junta sin codo del catálogo a ese ángulo (F20-00d). Un giro que no casa con un codo del catálogo se acepta si la diferencia con el codo de ángulo más próximo cabe en la deflexión de junta de sus tramos: sale como `informativo`, no como incumplimiento (47° con codo de 45° y 2° de junta) | el del catálogo |
 | `zona_catalogo_doble` | tramo o accesorio en dos zonas que tienen catálogo del mismo material de su red (F20-00f) | — |
 | `zona_borde` | tramo que cruza el borde de una zona de polígono con parte del trazado dentro; ubicación en el cruce (F20-00f) | — |
 
@@ -498,14 +503,16 @@ TIN)`). El DN no se usa como diámetro interior ni se pone un espesor típico. �
 **cota segura**: si aun sin contar lo que falta la regla ya se incumple (el recubrimiento sobre la
 solera ya es menor que el mínimo), el incumplimiento es cierto y el mensaje dice qué no se contó.
 
-Cada hallazgo trae `regla`, `severidad` (`grave`, `aviso`, `no_evaluable`), `objetos` (códigos; el
-primero es el principal), `medido`, `umbral`, `unidad`, `mensaje` y `ubicacion` `[E, N]`; `resumen`
-da por regla los `evaluados`, `incumplen` y `no_evaluables`. La separación busca los pares cercanos
+Cada hallazgo trae `regla`, `severidad` (`grave`, `aviso`, `informativo`, `no_evaluable`), `objetos`
+(códigos; el primero es el principal), `medido`, `umbral`, `unidad`, `mensaje` y `ubicacion` `[E, N]`;
+`resumen` da por regla los `evaluados`, `incumplen`, `no_evaluables` e `informativos`. Un hallazgo
+`informativo` no es un incumplimiento: la regla se cumple, pero de un modo que conviene saber. La separación busca los pares cercanos
 con una rejilla (no compara todos los tramos entre sí).
 
 En la app, el panel izquierdo tiene **Validación → Validar**: muestra el recuento y la lista de
-hallazgos (✕ grave, ▲ aviso, ? sin dato); un clic selecciona el objeto y lleva la cámara a la
-ubicación. La lista es la de la última pulsación: tras editar, vuelva a validar. Captura:
+hallazgos (✕ grave, ▲ aviso, i informativo, ? sin dato; los sin dato, agrupados por regla); un clic
+selecciona el objeto y lleva la cámara a la ubicación, más cerca cuanto más pequeño es lo implicado.
+`--scene validar --objeto TB-01` captura el primer incumplimiento de ese objeto. La lista es la de la última pulsación: tras editar, vuelva a validar. Captura:
 `cargo run -p redes-app -- --snap docs\img\validacion.png --scene validar`.
 
 ![Panel Validación sobre la demo La Esperanza](img/validacion.png)

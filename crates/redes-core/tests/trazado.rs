@@ -227,6 +227,78 @@ fn a_catalogue_elbow_at_the_drawn_angle_covers_the_turn() {
     );
 }
 
+/// The PVC demo catalogue with its joint deflection declared as a gap.
+fn pvc_with_deflection_gap(gap: &str) -> PathBuf {
+    let mut v: Value = serde_json::from_str(
+        &std::fs::read_to_string(demo("pvc-plastigama-presion-ec.catalogo.json")).unwrap(),
+    )
+    .unwrap();
+    for row in v["tubos"].as_array_mut().unwrap() {
+        row["deflexion_junta_grados"] = json!(gap);
+    }
+    let path = scratch(&format!("pvc-deflexion-{gap}.catalogo.json"));
+    std::fs::write(&path, v.to_string()).unwrap();
+    path
+}
+
+#[test]
+fn an_elbow_plus_the_joint_deflection_covering_the_turn_is_an_informative_notice() {
+    // User's decision (29/11): 47° with the 45° elbow and 2° of joint deflection is accepted.
+    let found = findings(&pvc_turn("codo", 47.0, &pvc_with_deflection(2.0)));
+    assert_eq!(found.len(), 1, "{found:?}");
+    let h = &found[0];
+    assert_eq!(h.severidad, Severidad::Informativo, "{h:?}");
+    assert_eq!(h.objetos, ["AX-01", "TB-01", "TB-02"]);
+    assert!((h.medido.unwrap() - 2.0).abs() < 1e-6, "{h:?}");
+    assert_eq!(h.umbral, Some(2.0));
+    assert!(h.mensaje.contains("codo de 45°"), "{}", h.mensaje);
+    assert!(h.mensaje.contains("no es incumplimiento"), "{}", h.mensaje);
+    let only = [RULE];
+    let report = validar(
+        &pvc_turn("codo", 47.0, &pvc_with_deflection(2.0)),
+        &Default::default(),
+        Some(&only),
+    );
+    assert_eq!(report.incumplen(), 0, "{:?}", report.resumen);
+    assert_eq!(report.informativos(), 1, "{:?}", report.resumen);
+}
+
+#[test]
+fn a_difference_from_the_elbow_larger_than_the_joint_deflection_is_reported() {
+    let found = findings(&pvc_turn("codo", 50.0, &pvc_with_deflection(2.0)));
+    assert_eq!(found.len(), 1, "{found:?}");
+    let h = &found[0];
+    assert_eq!(h.severidad, Severidad::Aviso, "{h:?}");
+    assert!((h.medido.unwrap() - 5.0).abs() < 1e-6, "{h:?}");
+    assert_eq!(h.umbral, Some(2.0));
+    assert!(h.mensaje.contains("codo de 45°"), "{}", h.mensaje);
+
+    // `no_aplica`: the joint does not deflect, so even 1° off the elbow is not covered.
+    let rigid_joint = findings(&pvc_turn(
+        "codo",
+        46.0,
+        &pvc_with_deflection_gap("no_aplica"),
+    ));
+    assert_eq!(rigid_joint.len(), 1, "{rigid_joint:?}");
+    assert_eq!(rigid_joint[0].severidad, Severidad::Aviso);
+    assert_eq!(rigid_joint[0].umbral, Some(0.0));
+
+    // `no_publicado`: the leftover cannot be judged, and says why.
+    let unpublished = findings(&pvc_turn(
+        "codo",
+        47.0,
+        &pvc_with_deflection_gap("no_publicado"),
+    ));
+    assert_eq!(unpublished.len(), 1, "{unpublished:?}");
+    assert_eq!(unpublished[0].severidad, Severidad::NoEvaluable);
+    let why = unpublished[0].falta.as_deref().unwrap();
+    assert!(
+        why.contains("2.0° que separan el giro del codo de 45°")
+            && why.contains("deflexión de junta no publicada"),
+        "{why}"
+    );
+}
+
 #[test]
 fn without_the_catalogue_value_or_the_catalogue_the_turn_is_not_evaluable() {
     let unpublished = findings(&pvc_turn(

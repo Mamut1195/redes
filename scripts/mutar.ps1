@@ -795,6 +795,51 @@ $mutaciones = @(
         Destino = "trazado"
         Prueba = "without_the_catalogue_value_or_the_catalogue_the_turn_is_not_evaluable"
         Que = "suponer 0 grados cuando la deflexion de junta no esta publicada (F20-00d)"
+    },
+    @{
+        Nombre = "codo-mas-junta-ignorado"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = '\.and_then\(\|n\| nearest_elbow_deg\(p, n, turn\.angle_deg\)\)'
+        Reemplazo = '.and_then(|_| None::<f64>)'
+        Destino = "trazado"
+        Prueba = "an_elbow_plus_the_joint_deflection_covering_the_turn_is_an_informative_notice"
+        Que = "no combinar el codo del catalogo con la deflexion de la junta (seguimiento F20-00d)"
+    },
+    @{
+        Nombre = "codo-mas-junta-sin-limite"
+        Archivo = "crates/redes-core/src/routing.rs"
+        Patron = 'if leftover_deg <= deflection_deg \+ ROUNDING_DEG =>'
+        Reemplazo = 'if deflection_deg.is_finite() =>'
+        Destino = "trazado"
+        Prueba = "a_difference_from_the_elbow_larger_than_the_joint_deflection_is_reported"
+        Que = "aceptar cualquier diferencia con el codo aunque supere la deflexion (seguimiento F20-00d)"
+    },
+    @{
+        Nombre = "informativo-como-incumplimiento"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'c\.informative \+= 1;'
+        Reemplazo = 'c.failed += 1;'
+        Destino = "trazado"
+        Prueba = "an_elbow_plus_the_joint_deflection_covering_the_turn_is_an_informative_notice"
+        Que = "contar el aviso informativo como incumplimiento (seguimiento F20-00d)"
+    },
+    @{
+        Nombre = "sin-dato-sin-agrupar"
+        Archivo = "crates/redes-app/src/validacion.rs"
+        Patron = 'if h\.severidad != Severidad::NoEvaluable \{'
+        Reemplazo = 'if true {'
+        Prueba = "findings_without_data_are_gathered_by_rule_after_the_failures"
+        Paquete = "redes-app"
+        Que = "listar cada hallazgo sin dato y tapar los incumplimientos (seguimiento F20-00d)"
+    },
+    @{
+        Nombre = "encuadre-fijo"
+        Archivo = "crates/redes-app/src/validacion.rs"
+        Patron = '\(extent \* 3\.0\)\.clamp\(MIN_FRAMING_M, MAX_FRAMING_M\)'
+        Reemplazo = 'MAX_FRAMING_M'
+        Prueba = "a_small_finding_is_framed_up_close_and_a_long_one_from_afar"
+        Paquete = "redes-app"
+        Que = "llevar la camara siempre a 40 m del hallazgo (seguimiento F20-00d)"
     }
 )
 

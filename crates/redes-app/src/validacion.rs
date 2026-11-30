@@ -60,7 +60,7 @@ impl State {
             .or(pos);
         if let Some(en) = en {
             self.cam.target = [en.x - p.origin.x, en.y - p.origin.y, z];
-            self.cam.distance = 40.0;
+            self.cam.distance = framing_distance(p, &h.objetos);
             self.cam.elevation = 35.0;
             self.fitted = true;
         }
@@ -70,16 +70,46 @@ impl State {
     }
 }
 
-/// Escena `--scene validar`: valida y va al primer incumplimiento (para capturas `--snap`).
-pub fn escena(s: &mut State) {
+/// Camera distance that shows the finding's objects whole: a tight curve of a few metres is seen
+/// up close, a long link from afar.
+fn framing_distance(p: &redes_core::model::Project, codes: &[String]) -> f64 {
+    let points = codes.iter().flat_map(|c| {
+        let node = p.node_by_code(c).map(|n| n.pos);
+        let path = p
+            .link_by_code(c)
+            .map(|l| l.path.iter().map(|q| q.p2()).collect::<Vec<_>>())
+            .unwrap_or_default();
+        node.into_iter().chain(path)
+    });
+    let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+    for q in points {
+        lo = [lo[0].min(q.x), lo[1].min(q.y)];
+        hi = [hi[0].max(q.x), hi[1].max(q.y)];
+    }
+    let extent = (hi[0] - lo[0]).max(hi[1] - lo[1]);
+    if extent.is_finite() {
+        (extent * 3.0).clamp(MIN_FRAMING_M, MAX_FRAMING_M)
+    } else {
+        MAX_FRAMING_M
+    }
+}
+
+const MIN_FRAMING_M: f64 = 8.0;
+const MAX_FRAMING_M: f64 = 40.0;
+
+/// Escena `--scene validar`: valida y va al primer incumplimiento, o al de `--objeto` si lo hay
+/// (para capturas `--snap`).
+pub fn escena(s: &mut State, objeto: Option<&str>) {
     s.cam.azimuth = -55.0;
     s.cam.elevation = 32.0;
     s.fitted = true;
     s.validar();
     let primero = s.validacion.informe.as_ref().and_then(|inf| {
-        inf.hallazgos
-            .iter()
-            .position(|h| h.severidad != Severidad::NoEvaluable)
+        let is_failure = |h: &validar::Hallazgo| {
+            matches!(h.severidad, Severidad::Grave | Severidad::Aviso)
+                && objeto.is_none_or(|o| h.objetos.iter().any(|c| c == o))
+        };
+        inf.hallazgos.iter().position(is_failure)
     });
     match primero {
         Some(i) => s.ir_a_hallazgo(i),
@@ -91,6 +121,7 @@ fn glifo(s: Severidad) -> (&'static str, rune::Color) {
     match s {
         Severidad::Grave => ("✕", ERR),
         Severidad::Aviso => ("▲", WARN),
+        Severidad::Informativo => ("i", OK),
         Severidad::NoEvaluable => ("?", DIM),
     }
 }
@@ -126,9 +157,28 @@ pub fn seccion(s: &State) -> El {
             .child(text(format!("{ne}")).font(type_::TITLE).color(DIM))
             .child(text("sin dato").font(type_::LABEL).color(DIM)),
     );
-    for (i, h) in inf.hallazgos.iter().enumerate().take(MAX_LISTA) {
+    let notices = inf.informativos();
+    if notices > 0 {
+        c = c.child(
+            row()
+                .gap(6.0)
+                .child(text(format!("{notices}")).font(type_::TITLE).color(OK))
+                .child(text("informativos").font(type_::LABEL).color(DIM)),
+        );
+    }
+    let rows = listed_findings(inf);
+    for &(i, gathered) in rows.iter().take(MAX_LISTA) {
+        let h = &inf.hallazgos[i];
         let (g, color) = glifo(h.severidad);
         let elegido = h.objetos.first() == s.sel.as_ref();
+        let message = if gathered > 1 {
+            format!(
+                "{}: {gathered} sin dato; el primero, {}",
+                h.regla, h.mensaje
+            )
+        } else {
+            h.mensaje.clone()
+        };
         c = c.child(
             row()
                 .key(format!("hallazgo-{i}"))
@@ -144,7 +194,7 @@ pub fn seccion(s: &State) -> El {
                 .cursor(rune::Cursor::Pointer)
                 .child(text(g).font(type_::LABEL).color(color))
                 .child(
-                    text(h.mensaje.clone())
+                    text(message)
                         .font(type_::LABEL)
                         .color(if elegido { INK } else { DIM })
                         .wrap()
@@ -155,17 +205,36 @@ pub fn seccion(s: &State) -> El {
                 .on_press(move |s: &mut State| s.ir_a_hallazgo(i)),
         );
     }
-    if inf.hallazgos.len() > MAX_LISTA {
+    if rows.len() > MAX_LISTA {
         c = c.child(
             text(format!(
                 "… y {} más: `redes validar`",
-                inf.hallazgos.len() - MAX_LISTA
+                rows.len() - MAX_LISTA
             ))
             .font(type_::LABEL)
             .color(DIM),
         );
     }
     c.child(el().h(4.0))
+}
+
+/// The rows of the list: each finding that is a failure or a notice on its own, and the ones
+/// without data gathered by rule, so a missing datum repeated on every pipe does not bury the
+/// failures. Each row is `(index of its first finding, how many it gathers)`.
+fn listed_findings(inf: &Informe) -> Vec<(usize, usize)> {
+    let mut rows: Vec<(usize, usize)> = Vec::new();
+    let mut by_rule: Vec<(&str, usize, usize)> = Vec::new();
+    for (i, h) in inf.hallazgos.iter().enumerate() {
+        if h.severidad != Severidad::NoEvaluable {
+            rows.push((i, 1));
+        } else if let Some(group) = by_rule.iter_mut().find(|(r, _, _)| *r == h.regla) {
+            group.2 += 1;
+        } else {
+            by_rule.push((h.regla.as_str(), i, 1));
+        }
+    }
+    rows.extend(by_rule.into_iter().map(|(_, i, n)| (i, n)));
+    rows
 }
 
 #[cfg(test)]
@@ -213,5 +282,55 @@ mod tests {
         let o = rt.state.project.origin;
         assert!((rt.state.cam.target[0] - (destino[0] - o.x)).abs() < 1e-6);
         assert!((rt.state.cam.target[1] - (destino[1] - o.y)).abs() < 1e-6);
+    }
+
+    fn finding(rule: &str, severity: Severidad, code: &str) -> validar::Hallazgo {
+        validar::Hallazgo {
+            regla: rule.into(),
+            severidad: severity,
+            objetos: vec![code.into()],
+            medido: None,
+            umbral: None,
+            unidad: String::new(),
+            mensaje: format!("{code}: {rule}"),
+            falta: None,
+            ubicacion: None,
+        }
+    }
+
+    #[test]
+    fn findings_without_data_are_gathered_by_rule_after_the_failures() {
+        let inf = Informe {
+            hallazgos: vec![
+                finding("cambio_direccion", Severidad::Aviso, "TB-01"),
+                finding("cambio_direccion", Severidad::Informativo, "AX-01"),
+                finding("longitud", Severidad::NoEvaluable, "TB-01"),
+                finding("recubrimiento", Severidad::NoEvaluable, "TB-01"),
+                finding("longitud", Severidad::NoEvaluable, "TB-02"),
+                finding("longitud", Severidad::NoEvaluable, "TB-03"),
+            ],
+            resumen: Vec::new(),
+        };
+        assert_eq!(listed_findings(&inf), [(0, 1), (1, 1), (2, 3), (3, 1)]);
+    }
+
+    #[test]
+    fn a_small_finding_is_framed_up_close_and_a_long_one_from_afar() {
+        let st = State::new();
+        let p = &st.project;
+        let node = p.nodes.iter().find(|n| !n.deleted).unwrap();
+        assert_eq!(
+            framing_distance(p, std::slice::from_ref(&node.code)),
+            MIN_FRAMING_M
+        );
+        let long = p
+            .links
+            .iter()
+            .find(|l| l.length_2d() > MAX_FRAMING_M)
+            .expect("the demo has a long link");
+        assert_eq!(
+            framing_distance(p, std::slice::from_ref(&long.code)),
+            MAX_FRAMING_M
+        );
     }
 }

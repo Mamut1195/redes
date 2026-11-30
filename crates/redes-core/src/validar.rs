@@ -190,12 +190,15 @@ pub fn regla_desconocida<'a>(solo: &[&'a str]) -> Option<&'a str> {
         .find(|s| !REGLAS.iter().any(|(k, _)| k == s))
 }
 
-/// Gravedad del hallazgo. `NoEvaluable` no es un incumplimiento: falta un dato.
+/// Gravedad del hallazgo. `NoEvaluable` no es un incumplimiento: falta un dato. `Informativo`
+/// tampoco: la regla se cumple, pero de un modo que el revisor debe conocer (p. ej. un giro que
+/// cubren un codo del catálogo y la deflexión de la junta, decisión del usuario del 29/11).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Severidad {
     Grave,
     Aviso,
+    Informativo,
     NoEvaluable,
 }
 
@@ -204,6 +207,7 @@ impl Severidad {
         match self {
             Severidad::Grave => "grave",
             Severidad::Aviso => "aviso",
+            Severidad::Informativo => "informativo",
             Severidad::NoEvaluable => "no_evaluable",
         }
     }
@@ -238,6 +242,8 @@ pub struct ResumenRegla {
     pub evaluados: usize,
     pub incumplen: usize,
     pub no_evaluables: usize,
+    /// Cumplen, con un aviso informativo (no es incumplimiento).
+    pub informativos: usize,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -252,6 +258,9 @@ impl Informe {
     }
     pub fn no_evaluables(&self) -> usize {
         self.resumen.iter().map(|r| r.no_evaluables).sum()
+    }
+    pub fn informativos(&self) -> usize {
+        self.resumen.iter().map(|r| r.informativos).sum()
     }
 }
 
@@ -308,14 +317,14 @@ pub fn validar(p: &Project, reglas: &ReglasValidacion, solo: Option<&[&str]>) ->
         .iter()
         .filter(|(k, _)| activa(k))
         .map(|(k, d)| {
-            let (evaluados, incumplen, no_evaluables) =
-                cx.cuentas.get(k).copied().unwrap_or_default();
+            let c = cx.cuentas.get(k).copied().unwrap_or_default();
             ResumenRegla {
                 regla: k.to_string(),
                 descripcion: d.to_string(),
-                evaluados,
-                incumplen,
-                no_evaluables,
+                evaluados: c.evaluated,
+                incumplen: c.failed,
+                no_evaluables: c.not_evaluable,
+                informativos: c.informative,
             }
         })
         .collect();
@@ -328,20 +337,35 @@ pub fn validar(p: &Project, reglas: &ReglasValidacion, solo: Option<&[&str]>) ->
 // ---------------------------------------------------------------------------------------------
 // Acumulador
 
+#[derive(Clone, Copy, Default)]
+struct Counts {
+    evaluated: usize,
+    failed: usize,
+    not_evaluable: usize,
+    informative: usize,
+}
+
 #[derive(Default)]
 struct Cx {
     hallazgos: Vec<Hallazgo>,
-    cuentas: BTreeMap<&'static str, (usize, usize, usize)>,
+    cuentas: BTreeMap<&'static str, Counts>,
 }
 
 impl Cx {
     fn cumple(&mut self, regla: &'static str) {
-        self.cuentas.entry(regla).or_default().0 += 1;
+        self.cuentas.entry(regla).or_default().evaluated += 1;
     }
     fn incumple(&mut self, regla: &'static str, h: Hallazgo) {
         let c = self.cuentas.entry(regla).or_default();
-        c.0 += 1;
-        c.1 += 1;
+        c.evaluated += 1;
+        c.failed += 1;
+        self.hallazgos.push(h);
+    }
+    /// The rule holds, with a notice the reviewer should read.
+    fn inform(&mut self, regla: &'static str, h: Hallazgo) {
+        let c = self.cuentas.entry(regla).or_default();
+        c.evaluated += 1;
+        c.informative += 1;
         self.hallazgos.push(h);
     }
     fn no_evaluable(
@@ -351,7 +375,7 @@ impl Cx {
         falta: &str,
         ubicacion: Option<P2>,
     ) {
-        self.cuentas.entry(regla).or_default().2 += 1;
+        self.cuentas.entry(regla).or_default().not_evaluable += 1;
         self.hallazgos.push(Hallazgo {
             regla: regla.into(),
             severidad: Severidad::NoEvaluable,
@@ -1293,6 +1317,30 @@ fn change_of_direction(p: &Project, cx: &mut Cx) {
         match crate::routing::judge(p, &turn) {
             Verdict::Covered => cx.cumple(R),
             Verdict::NotEvaluable(why) => cx.no_evaluable(R, objects, &why, Some(turn.at)),
+            Verdict::CoveredByElbowAndJoint {
+                elbow_deg,
+                leftover_deg,
+                deflection_deg,
+            } => {
+                let message = format!(
+                    "{}: giro de {:.1}° con el codo de {elbow_deg}° del catálogo; la diferencia de {leftover_deg:.1}° cabe en la deflexión de junta de {deflection_deg}° (informativo, no es incumplimiento)",
+                    objects.join(" / "),
+                    turn.angle_deg
+                );
+                cx.inform(
+                    R,
+                    hallazgo(
+                        R,
+                        Severidad::Informativo,
+                        objects,
+                        leftover_deg,
+                        deflection_deg,
+                        "°",
+                        message,
+                        Some(turn.at),
+                    ),
+                );
+            }
             Verdict::Uncovered {
                 measured,
                 limit,

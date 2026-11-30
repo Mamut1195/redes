@@ -5,8 +5,8 @@
 //! deflection its joint admits. This only reads: `validar` reports what is not covered (D6).
 
 use crate::catalogue::{
-    BendRadius, FittingType, Gap, Measure, Routing, Row, catalogue_of_link, catalogue_of_node,
-    fitting_entry, pipe_entry,
+    BendRadius, FittingType, Gap, Measure, Pipe, Routing, Row, catalogue_of_link,
+    catalogue_of_node, fitting_entry, pipe_entry,
 };
 use crate::families::Value;
 use crate::geom::P2;
@@ -15,6 +15,9 @@ use crate::model::{Link, Node, Project};
 /// Below this the pipe runs straight: a drawing kink, not a change of direction. It is the
 /// tolerance the catalogue uses to match a drawn elbow angle (F20-00c).
 const STRAIGHT_DEG: f64 = 0.5;
+
+/// Rounding of an angle measured on UTM coordinates (~1e-9°): 47° drawn is 47° plus noise.
+const ROUNDING_DEG: f64 = 1e-6;
 
 /// The family of the fittings a pipe passes through.
 const FITTING_FAMILY: &str = "comun.accesorio";
@@ -47,6 +50,13 @@ impl Turn<'_> {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Verdict {
     Covered,
+    /// A catalogue elbow whose angle differs from the drawn one by no more than a joint's
+    /// deflection (user's decision, 29/11): accepted, and said, but not a failure.
+    CoveredByElbowAndJoint {
+        elbow_deg: f64,
+        leftover_deg: f64,
+        deflection_deg: f64,
+    },
     /// Not covered: the measured value, the catalogue's limit, their unit and why.
     Uncovered {
         measured: f64,
@@ -138,12 +148,44 @@ fn turn_at<'a>(
 }
 
 /// Whether the catalogue covers the turn: a catalogue elbow of the fitting at the drawn angle,
-/// else every pipe in the turn by its own row (flexible: radius; rigid: joint deflection).
+/// else every pipe in the turn by its own row (flexible: radius; rigid: joint deflection), else
+/// the nearest catalogue elbow with the rest taken by a joint.
 pub fn judge(p: &Project, turn: &Turn) -> Verdict {
     let elbow = turn.fitting.map(|n| elbow_covers(p, n, turn.angle_deg));
     if let Some(Ok(())) = elbow {
         return Verdict::Covered;
     }
+    let no_elbow = match &elbow {
+        Some(Err(why)) => Some(why.clone()),
+        _ => None,
+    };
+    let by_pipes = judge_by_pipes(p, turn, elbow);
+    if by_pipes == Verdict::Covered {
+        return by_pipes;
+    }
+    match turn
+        .fitting
+        .and_then(|n| nearest_elbow_deg(p, n, turn.angle_deg))
+    {
+        Some(elbow_deg) => match elbow_with_joint(p, turn, elbow_deg) {
+            Verdict::Uncovered {
+                measured,
+                limit,
+                unit,
+                why,
+            } => Verdict::Uncovered {
+                measured,
+                limit,
+                unit,
+                why: no_elbow.map_or(why.clone(), |no| format!("{no}; {why}")),
+            },
+            other => other,
+        },
+        None => by_pipes,
+    }
+}
+
+fn judge_by_pipes(p: &Project, turn: &Turn, elbow: Option<Result<(), String>>) -> Verdict {
     let mut not_evaluable = Vec::new();
     for link in &turn.links {
         match pipe_allows(p, link, turn) {
@@ -197,8 +239,82 @@ fn elbow_covers(p: &Project, node: &Node, angle_deg: f64) -> Result<(), String> 
     .map(|_| ())
 }
 
-/// One pipe's own limit for the turn: `Ok(Covered | Uncovered)` or why it cannot be said.
-fn pipe_allows(p: &Project, link: &Link, turn: &Turn) -> Result<Verdict, String> {
+/// The angle of the catalogue elbow of the fitting's DNs closest to the drawn angle.
+fn nearest_elbow_deg(p: &Project, node: &Node, angle_deg: f64) -> Option<f64> {
+    if node.ty != FittingType::Codo.key() {
+        return None;
+    }
+    let assigned = catalogue_of_node(p, node).ok()?;
+    let mut wanted = p
+        .tramos_de(node.id)
+        .map(|l| l.dn().map(f64::from))
+        .collect::<Option<Vec<f64>>>()?;
+    wanted.sort_by(f64::total_cmp);
+    assigned
+        .catalogo
+        .fittings
+        .iter()
+        .filter(|f| f.kind == FittingType::Codo)
+        .filter(|f| {
+            let mut dns: Vec<f64> = f.ports.iter().map(|q| q.dn).collect();
+            dns.sort_by(f64::total_cmp);
+            dns == wanted
+        })
+        .filter_map(|f| f.angle_deg)
+        .min_by(|a, b| (a - angle_deg).abs().total_cmp(&(b - angle_deg).abs()))
+}
+
+/// The drawn angle against the nearest catalogue elbow: the difference is taken by one joint, so
+/// it is covered when it fits in the largest deflection the turn's pipes publish.
+fn elbow_with_joint(p: &Project, turn: &Turn, elbow_deg: f64) -> Verdict {
+    let leftover_deg = (turn.angle_deg - elbow_deg).abs();
+    let mut largest: Option<f64> = None;
+    let mut unpublished = Vec::new();
+    for link in &turn.links {
+        match pipe_row(p, link).and_then(|(_, row)| {
+            joint_deflection(row.joint_deflection_deg)
+                .map_err(|gap| format!("deflexión de junta {} en el catálogo", gap_text(gap, true)))
+        }) {
+            Ok(d) => largest = Some(largest.map_or(d, |l: f64| l.max(d))),
+            Err(why) => unpublished.push(format!("{}: {why}", link.code)),
+        }
+    }
+    let elbow_text = format!("codo de {}° del catálogo", fmt_deg(elbow_deg));
+    match largest {
+        Some(deflection_deg) if leftover_deg <= deflection_deg + ROUNDING_DEG => {
+            Verdict::CoveredByElbowAndJoint {
+                elbow_deg,
+                leftover_deg,
+                deflection_deg,
+            }
+        }
+        _ if !unpublished.is_empty() => Verdict::NotEvaluable(format!(
+            "deflexión de junta para los {leftover_deg:.1}° que separan el giro del {elbow_text} ({})",
+            unpublished.join("; ")
+        )),
+        Some(deflection_deg) => Verdict::Uncovered {
+            measured: leftover_deg,
+            limit: deflection_deg,
+            unit: "°",
+            why: format!(
+                "con el {elbow_text} quedan {leftover_deg:.1}° y la junta admite {}°",
+                fmt_deg(deflection_deg)
+            ),
+        },
+        None => Verdict::NotEvaluable(format!("{elbow_text}: el giro no tiene tramos")),
+    }
+}
+
+fn fmt_deg(v: f64) -> String {
+    let s = format!("{v:.1}");
+    s.strip_suffix(".0").map(str::to_string).unwrap_or(s)
+}
+
+/// The link's catalogue and its pipe row (DN and class), or why there is none.
+fn pipe_row<'a>(
+    p: &'a Project,
+    link: &Link,
+) -> Result<(&'a crate::catalogue::AssignedCatalogue, &'a Pipe), String> {
     let assigned = catalogue_of_link(p, link).map_err(|why| format!("sin catálogo ({why})"))?;
     let dn = link.dn().ok_or("el tramo no declara su DN")?;
     let class = match link.get("clase_tuberia") {
@@ -209,6 +325,12 @@ fn pipe_allows(p: &Project, link: &Link, turn: &Turn) -> Result<Verdict, String>
     let Row::Pipe(row) = entry.row else {
         unreachable!("pipe_entry gives pipe rows")
     };
+    Ok((assigned, row))
+}
+
+/// One pipe's own limit for the turn: `Ok(Covered | Uncovered)` or why it cannot be said.
+fn pipe_allows(p: &Project, link: &Link, turn: &Turn) -> Result<Verdict, String> {
+    let (assigned, row) = pipe_row(p, link)?;
     let catalogue = &assigned.catalogo;
     let system = format!(
         "{} {} ({})",

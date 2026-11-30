@@ -87,6 +87,7 @@ pub fn ejecutar(p: &mut Project, path: &Path, args: &ValidarArgs, dry: bool) -> 
             "incumplen": informe.incumplen(),
             "graves": graves,
             "no_evaluables": informe.no_evaluables(),
+            "informativos": informe.informativos(),
         },
         "resumen": informe.resumen,
         "hallazgos": informe.hallazgos,
