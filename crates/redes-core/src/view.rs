@@ -268,6 +268,33 @@ impl Proyector {
         self.viewport
     }
 
+    /// A triangle cut by the near plane, projected and expanded against seams, with its mean
+    /// depth. A terrain triangle is tens of metres wide: dropped whole when one corner fell
+    /// behind the camera, it left the ground empty in every close view (F20-14).
+    fn project_in_front(&self, tri: [[f64; 3]; 3]) -> Option<(Vec<[f32; 2]>, f32)> {
+        const NEAR: f64 = 0.06;
+        let depths = tri.map(|q| self.depth(q));
+        let mut kept: Vec<([f32; 2], f64)> = Vec::with_capacity(4);
+        for i in 0..3 {
+            let j = (i + 1) % 3;
+            let (di, dj) = (depths[i], depths[j]);
+            if di >= NEAR {
+                kept.push(self.proyectar(tri[i])?);
+            }
+            if (di >= NEAR) != (dj >= NEAR) {
+                let crossing = lerp3(tri[i], tri[j], (NEAR - di) / (dj - di));
+                kept.push(self.proyectar(crossing)?);
+            }
+        }
+        let depth = (kept.iter().map(|k| k.1).sum::<f64>() / kept.len().max(1) as f64) as f32;
+        let pts = match kept[..] {
+            [a, b, c] => expand([a.0, b.0, c.0], 0.6).to_vec(),
+            [a, b, c, d] => expand([a.0, b.0, c.0, d.0], 0.6).to_vec(),
+            _ => return None,
+        };
+        Some((pts, depth))
+    }
+
     /// Proyecta un segmento recortándolo contra el plano cercano.
     pub fn project_segment(&self, a: [f64; 3], b: [f64; 3]) -> Option<([f32; 2], [f32; 2])> {
         self.segmento(a, b, self.depth(a), self.depth(b))
@@ -543,17 +570,13 @@ fn construir(
                 n = [-n[0], -n[1], -n[2]];
             }
             let shade = (0.42 + 0.58 * dot(n, light).max(0.0)) as f32;
-            let (Some((sa, da)), Some((sb, db)), Some((sc, dc))) =
-                (pr.proyectar(pa), pr.proyectar(pb), pr.proyectar(pc))
-            else {
+            let Some((pts, depth)) = pr.project_in_front([pa, pb, pc]) else {
                 continue;
             };
-            let pts = expand([sa, sb, sc], 0.6);
             if !pantalla.ve(&pts) {
                 descartadas += 1;
                 continue;
             }
-            let depth = (da + db + dc) as f32 / 3.0;
             let fog = fog(depth, cam.distance as f32);
             // Color por cota (verde valle ? ocre altura) con sombreado por normal.
             let t01 = (((a.z + b.z + c.z) / 3.0 - zmin) / zspan).clamp(0.0, 1.0) as f32;
@@ -1467,12 +1490,15 @@ fn draw_baked_pipe(
             // Lit in the world frame (a pipe going north is lit unlike one going east), from
             // edges relative to the first corner: f32 at a 2500 m elevation would blur the normal.
             let edge = |k: usize| [0, 1, 2].map(|i| (placed[k][i] - placed[0][i]) as f32);
+            // The selection shades the tint, not a flat fill: a flat one turned the pipe into a
+            // ribbon in the approval captures of F20-14.
+            let [r, g, b] = if sel { SELECTED_PIPE } else { tri[0].color };
             shading.tris.clear();
             shading.tri(
                 [0.0; 3],
                 edge(1),
                 edge(2),
-                crate::parts::Material::new(tri[0].color[0], tri[0].color[1], tri[0].color[2]),
+                crate::parts::Material::new(r, g, b),
             );
             let lit = shading.tris[0].color;
             let verts = placed.map(exaggerate);
@@ -1481,7 +1507,7 @@ fn draw_baked_pipe(
                 None => (Trozos::uno(verts), None),
             };
             push_cut_edge(arista, cx, out);
-            push_pipe_pieces(&trozos, [lit[0], lit[1], lit[2]], sel, cx, out);
+            push_pipe_pieces(&trozos, [lit[0], lit[1], lit[2]], false, cx, out);
         }
     }
 }
@@ -2354,6 +2380,153 @@ mod tests {
             }),
             "only lines"
         );
+    }
+
+    /// Close to the ground, the terrain triangle under the camera reaches behind it: it is cut at
+    /// the near plane and still covers the middle of the view, not left out as an empty band.
+    #[test]
+    fn close_to_the_ground_the_terrain_still_covers_the_view() {
+        let p = crate::demo_cadena::cadena();
+        let t = p.terrain.as_ref().unwrap();
+        let at = p.links.iter().find(|l| !l.deleted).unwrap().path[0];
+        let ground = t.z_at(crate::geom::P2::new(at.x, at.y)).unwrap();
+        let mut cam = Camera {
+            viewport: [900.0, 600.0],
+            ..Camera::default()
+        };
+        cam.target = [at.x - p.origin.x, at.y - p.origin.y, ground];
+        cam.distance = 2.5;
+        cam.elevation = 35.0;
+        cam.z_scale = 1.0;
+        let only_terrain = Layers {
+            terreno: true,
+            alcantarillado: false,
+            agua: false,
+            nodos: false,
+            edificios: false,
+        };
+        let scene = build(&p, &cam, only_terrain, None);
+        let centre = [450.0f32, 300.0];
+        let covers = |pts: &[[f32; 2]]| {
+            let side = |a: [f32; 2], b: [f32; 2]| {
+                (b[0] - a[0]) * (centre[1] - a[1]) - (b[1] - a[1]) * (centre[0] - a[0])
+            };
+            let sides: Vec<f32> = (0..pts.len())
+                .map(|i| side(pts[i], pts[(i + 1) % pts.len()]))
+                .collect();
+            sides.iter().all(|s| *s >= 0.0) || sides.iter().all(|s| *s <= 0.0)
+        };
+        assert!(
+            scene.prims.iter().any(|prim| match prim {
+                Prim::Poly { pts, .. } => covers(pts),
+                _ => false,
+            }),
+            "no terrain under the middle of the view"
+        );
+    }
+
+    /// A selected baked pipe keeps its shading in the selection tint: its faces are not one flat
+    /// colour (fog aside), so it reads as a round pipe and not as a ribbon (F20-14).
+    #[test]
+    fn a_selected_baked_pipe_is_shaded_not_flat() {
+        use crate::gltf::Vertice;
+        use crate::pipe_layout::{PipePieces, PipeSegment};
+        let p = crate::demo_cadena::cadena();
+        let link = p
+            .links
+            .iter()
+            .find(|l| !l.deleted && !l.dibujo_sin_dato() && l.family.starts_with("agua"))
+            .unwrap();
+        let (length, radius, sides) = (2.0f32, 0.06f32, 8);
+        let ring = |k: usize| {
+            let a = std::f32::consts::TAU * k as f32 / sides as f32;
+            [radius * a.cos(), radius * a.sin()]
+        };
+        let grey = |pos: [f32; 3]| Vertice {
+            pos,
+            normal: [0.0, 0.0, 1.0],
+            color: [0.5, 0.5, 0.5],
+        };
+        let barrel: Vec<Vertice> = (0..sides)
+            .flat_map(|k| {
+                let (a, b) = (ring(k), ring(k + 1));
+                [
+                    [0.0, a[0], a[1]],
+                    [length, a[0], a[1]],
+                    [length, b[0], b[1]],
+                    [0.0, a[0], a[1]],
+                    [length, b[0], b[1]],
+                    [0.0, b[0], b[1]],
+                ]
+            })
+            .map(grey)
+            .collect();
+        let barrel = std::sync::Arc::new(barrel);
+        let seg = std::sync::Arc::new(PipeSegment {
+            full: barrel.clone(),
+            barrel,
+            laying_length_m: length as f64,
+            barrel_end_m: length as f64,
+            radius_m: radius as f64,
+            span_m: (0.0, length as f64),
+        });
+        let pipes = PipePieces {
+            by_link: [(link.id, seg)].into(),
+            ..Default::default()
+        };
+        let (a, b) = (link.path[0], link.path[1]);
+        let mut cam = Camera {
+            viewport: [900.0, 600.0],
+            ..Camera::default()
+        };
+        cam.target = [
+            (a.x + b.x) * 0.5 - p.origin.x,
+            (a.y + b.y) * 0.5 - p.origin.y,
+            (a.z + b.z) * 0.5,
+        ];
+        cam.distance = 3.0;
+        cam.elevation = 30.0;
+        cam.z_scale = 1.0;
+        let layers = Layers {
+            terreno: false,
+            alcantarillado: false,
+            nodos: false,
+            edificios: false,
+            ..Layers::default()
+        };
+        let scene = build_with_library(
+            &p,
+            None,
+            &cam,
+            layers,
+            Some(&link.code),
+            &Opciones::default(),
+            &ModelPieces::new(),
+            &pipes,
+        );
+        let flat_fill = |depth: f32| {
+            let f = fog(depth, cam.distance as f32);
+            [
+                SELECTED_PIPE[0] * f + 0.050 * (1.0 - f),
+                SELECTED_PIPE[1] * f + 0.055 * (1.0 - f),
+            ]
+        };
+        let selected: Vec<_> = scene
+            .prims
+            .iter()
+            .filter_map(|prim| match prim {
+                Prim::Poly { fill, depth, .. } if fill[1] > fill[0] + 0.2 && fill[1] > fill[2] => {
+                    Some((fill, *depth))
+                }
+                _ => None,
+            })
+            .collect();
+        assert!(selected.len() > 8, "{} selected faces", selected.len());
+        let shaded = selected.iter().any(|(fill, depth)| {
+            let flat = flat_fill(*depth);
+            (fill[0] - flat[0]).abs() > 0.05 || (fill[1] - flat[1]).abs() > 0.05
+        });
+        assert!(shaded, "every face of the selected pipe is one flat colour");
     }
 
     /// The 3D pass and the exports take the piece from [`pieza_con_detalle`]; the painter, from
