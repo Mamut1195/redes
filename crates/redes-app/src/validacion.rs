@@ -2,7 +2,10 @@
 //! del proyecto (o los de referencia) y lista los hallazgos; un clic en uno selecciona el objeto
 //! y lleva la cámara a su ubicación. Es lo mismo que `redes validar` en la CLI.
 
-use redes_core::validar::{self, Informe, Severidad};
+use redes_core::geom::{P2, P3, closest_on_segment};
+use redes_core::model::Project;
+use redes_core::validar::{self, Hallazgo, Informe, Severidad};
+use redes_core::view::Camera;
 use rune::tok::type_;
 use rune::{El, col, el, row, text};
 
@@ -11,10 +14,20 @@ use crate::{DIM, ERR, INK, OK, State, WARN, button};
 /// Cuántos hallazgos se listan como mucho (el resto se ve con la CLI).
 const MAX_LISTA: usize = 60;
 
+/// The chosen finding as the view marks it: where, and what the report says of it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Marker {
+    pub at: P3,
+    pub message: String,
+}
+
 /// Resultado de la última validación.
 #[derive(Default)]
 pub struct Panel {
     pub informe: Option<Informe>,
+    /// Where the chosen finding is, in UTM with its height: the view rings it, so a reviewer sees
+    /// the spot the message speaks of even when it lies under the ground or inside a piece.
+    pub marker: Option<Marker>,
 }
 
 impl State {
@@ -28,6 +41,7 @@ impl State {
             informe.no_evaluables()
         ));
         self.validacion.informe = Some(informe);
+        self.validacion.marker = None;
     }
 
     /// Selecciona el objeto principal del hallazgo `i` y centra la cámara en su ubicación.
@@ -45,30 +59,139 @@ impl State {
             return;
         };
         let p = &self.project;
-        // Cota de referencia para la cámara: la del objeto (geometría, no un dato del informe).
-        let (pos, z) = if let Some(n) = p.node_by_code(&code) {
-            (Some(n.pos), n.z_rim)
-        } else if let Some(l) = p.link_by_code(&code) {
-            let z = l.path.iter().map(|q| q.z).sum::<f64>() / l.path.len().max(1) as f64;
-            (l.path.first().map(|q| q.p2()), z)
-        } else {
-            (None, self.cam.target[2])
-        };
-        let en = h
-            .ubicacion
-            .map(|u| redes_core::geom::P2::new(u[0], u[1]))
-            .or(pos);
-        if let Some(en) = en {
-            self.cam.target = [en.x - p.origin.x, en.y - p.origin.y, z];
+        let at = finding_point(p, &h);
+        if let Some(at) = at {
+            self.cam.target = [at.x - p.origin.x, at.y - p.origin.y, at.z];
             self.cam.distance = framing_distance(p, &h.objetos);
             self.cam.elevation = 35.0;
             self.fitted = true;
         }
+        self.validacion.marker = at.map(|at| Marker {
+            at,
+            message: h.mensaje.clone(),
+        });
         self.sel = Some(code);
         self.opts.foco = None;
         self.rebuild();
     }
 }
+
+/// Where a finding is, with a height to draw it at: its location (or its first object's place)
+/// at the height of the object there. The height is drawing geometry, not a datum of the report.
+fn finding_point(p: &Project, h: &Hallazgo) -> Option<P3> {
+    let located = h.ubicacion.map(|u| P2::new(u[0], u[1]));
+    let height_near = |at: P2| {
+        h.objetos.iter().find_map(|c| {
+            if let Some(n) = p.node_by_code(c) {
+                return Some(node_height(p, n));
+            }
+            let l = p.link_by_code(c)?;
+            l.path
+                .windows(2)
+                .map(|w| {
+                    let (q, t) = closest_on_segment(at, w[0].p2(), w[1].p2());
+                    (q.dist(at), w[0].z + (w[1].z - w[0].z) * t)
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .map(|(_, z)| z)
+        })
+    };
+    let first_place = h.objetos.first().and_then(|c| {
+        p.node_by_code(c)
+            .map(|n| n.pos)
+            .or_else(|| p.link_by_code(c)?.path.first().map(|q| q.p2()))
+    });
+    let at = located.or(first_place)?;
+    Some(P3::new(at.x, at.y, height_near(at)?))
+}
+
+/// Where a node's piece is: at the end of the pipe nearest to it (a valve or a fitting sits on
+/// its pipes, below the cover height the plan gives), else at its invert.
+fn node_height(p: &Project, n: &redes_core::model::Node) -> f64 {
+    p.tramos_de(n.id)
+        .flat_map(|l| [l.path.first(), l.path.last()])
+        .flatten()
+        .min_by(|a, b| a.p2().dist(n.pos).total_cmp(&b.p2().dist(n.pos)))
+        .map_or(n.z_invert, |q| q.z)
+}
+/// Screen point of a place in UTM, with the same vertical exaggeration the scene uses.
+fn on_screen(p: &Project, cam: &Camera, at: P3) -> Option<[f32; 2]> {
+    let zr = cam.target[2];
+    cam.project([
+        at.x - p.origin.x,
+        at.y - p.origin.y,
+        (at.z - zr) * cam.z_scale + zr,
+    ])
+}
+
+/// Diameter of the ring around the chosen finding, in points: wide enough to read around a
+/// piece seen up close, small enough not to hide its neighbours.
+pub const MARKER_PX: f32 = 46.0;
+
+/// The ring and the tag around the chosen finding, laid over the view (CPU painter and 3D pass
+/// alike), so it shows through the ground and through the piece it points at.
+pub fn marker(s: &State) -> Vec<El> {
+    let Some(marker) = s.validacion.marker.as_ref() else {
+        return Vec::new();
+    };
+    let Some([x, y]) = on_screen(&s.project, &s.cam, marker.at) else {
+        return Vec::new();
+    };
+    let inside = |v: f32, size: f32| (0.0..=size).contains(&v);
+    if !inside(x, s.viewport[0]) || !inside(y, s.viewport[1]) {
+        return Vec::new();
+    }
+    let ring = |key: &'static str, size: f32, width: f32, colour: rune::Color| {
+        el().key(key)
+            .absolute(x - size * 0.5, y - size * 0.5)
+            .size(size, size)
+            .radius(size * 0.5)
+            .border(width, colour)
+    };
+    // A dark ring under the magenta one keeps it legible over light ground and pale pieces.
+    let outline = ring("marca-hallazgo-borde", MARKER_PX + 4.0, 5.0, DARK);
+    let mark = ring("marca-hallazgo", MARKER_PX, 3.0, MARKER_COLOR);
+    let left_of_ring = x + MARKER_PX * 0.5 + 6.0 + TAG_W > s.viewport[0];
+    let tag_x = if left_of_ring {
+        x - MARKER_PX * 0.5 - 6.0 - TAG_W
+    } else {
+        x + MARKER_PX * 0.5 + 6.0
+    };
+    let tag = el()
+        .key("marca-hallazgo-texto")
+        .absolute(tag_x.max(4.0), y + MARKER_PX * 0.5)
+        .w(TAG_W)
+        .padding(5.0)
+        .radius(4.0)
+        .fill(DARK)
+        .border(1.0, MARKER_COLOR)
+        .child(
+            text(format!("▲ {}", marker.message))
+                .font(type_::LABEL)
+                .color(INK)
+                .w(TAG_W - 10.0)
+                .wrap()
+                .max_lines(5),
+        );
+    vec![outline, mark, tag]
+}
+
+/// The tag with the finding's message stays narrow so it hides little of the view.
+const TAG_W: f32 = 290.0;
+
+const DARK: rune::Color = rune::Color {
+    r: 0.04,
+    g: 0.045,
+    b: 0.055,
+    a: 0.86,
+};
+/// Magenta: no piece, pipe, terrain or network colour of the view uses it.
+const MARKER_COLOR: rune::Color = rune::Color {
+    r: 1.0,
+    g: 0.16,
+    b: 0.78,
+    a: 1.0,
+};
 
 /// Camera distance that shows the finding's objects whole: a tight curve of a few metres is seen
 /// up close, a long link from afar.
@@ -97,24 +220,105 @@ fn framing_distance(p: &redes_core::model::Project, codes: &[String]) -> f64 {
 const MIN_FRAMING_M: f64 = 8.0;
 const MAX_FRAMING_M: f64 = 40.0;
 
-/// Escena `--scene validar`: valida y va al primer incumplimiento, o al de `--objeto` si lo hay
-/// (para capturas `--snap`).
-pub fn escena(s: &mut State, objeto: Option<&str>) {
+/// Where a `--scene validar` capture looks at its finding from.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum ShotView {
+    /// From the south-east and above, as the list's click does.
+    #[default]
+    Oblique,
+    /// From above: overlaps, crossings and bends in plan.
+    Plan,
+    /// From the side of the pipe, level with it: a change of slope.
+    Profile,
+}
+
+/// The finding a `--scene validar` capture shows and how: `--objeto <código>` and `--regla
+/// <regla>` choose it (the first failure that matches both), `--vista oblicua|planta|perfil` the
+/// camera, `--distancia <m>` how far it stands.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Shot {
+    pub object: Option<String>,
+    pub rule: Option<String>,
+    pub view: ShotView,
+    pub distance_m: Option<f64>,
+}
+
+impl Shot {
+    pub fn from_args(args: &[String]) -> Shot {
+        let value = |flag: &str| {
+            args.iter()
+                .skip_while(|a| *a != flag)
+                .nth(1)
+                .filter(|v| !v.starts_with("--"))
+                .cloned()
+        };
+        let view = match value("--vista").as_deref() {
+            Some("planta") => ShotView::Plan,
+            Some("perfil") => ShotView::Profile,
+            _ => ShotView::Oblique,
+        };
+        Shot {
+            object: value("--objeto"),
+            rule: value("--regla"),
+            view,
+            distance_m: value("--distancia")
+                .and_then(|d| d.parse::<f64>().ok())
+                .filter(|d| d.is_finite() && *d > 0.0),
+        }
+    }
+
+    fn shows(&self, h: &Hallazgo) -> bool {
+        matches!(h.severidad, Severidad::Grave | Severidad::Aviso)
+            && self
+                .object
+                .as_deref()
+                .is_none_or(|o| h.objetos.iter().any(|c| c == o))
+            && self.rule.as_deref().is_none_or(|r| h.regla == r)
+    }
+}
+
+/// Escena `--scene validar`: valida y va al primer incumplimiento que pide [`Shot`], a escala
+/// real (sin exageración vertical), con el anillo sobre el hallazgo (para capturas `--snap`).
+pub fn escena(s: &mut State, shot: &Shot) {
     s.cam.azimuth = -55.0;
     s.cam.elevation = 32.0;
+    s.cam.z_scale = 1.0;
     s.fitted = true;
     s.validar();
-    let primero = s.validacion.informe.as_ref().and_then(|inf| {
-        let is_failure = |h: &validar::Hallazgo| {
-            matches!(h.severidad, Severidad::Grave | Severidad::Aviso)
-                && objeto.is_none_or(|o| h.objetos.iter().any(|c| c == o))
-        };
-        inf.hallazgos.iter().position(is_failure)
-    });
-    match primero {
-        Some(i) => s.ir_a_hallazgo(i),
-        None => s.rebuild(),
+    let chosen = s
+        .validacion
+        .informe
+        .as_ref()
+        .and_then(|inf| inf.hallazgos.iter().position(|h| shot.shows(h)));
+    let Some(i) = chosen else {
+        s.rebuild();
+        return;
+    };
+    s.ir_a_hallazgo(i);
+    let (azimuth, elevation) = match shot.view {
+        ShotView::Oblique => (s.cam.azimuth, s.cam.elevation),
+        ShotView::Plan => (-90.0, 88.0),
+        ShotView::Profile => (side_azimuth(s, i).unwrap_or(-90.0), 6.0),
+    };
+    s.cam.azimuth = azimuth;
+    s.cam.elevation = elevation;
+    if let Some(d) = shot.distance_m {
+        s.cam.distance = d;
     }
+    s.rebuild();
+}
+
+/// Azimuth (degrees) of a camera beside the finding's pipe, square to it where the finding is.
+fn side_azimuth(s: &State, finding: usize) -> Option<f32> {
+    let h = s.validacion.informe.as_ref()?.hallazgos.get(finding)?;
+    let at = s.validacion.marker.as_ref()?.at.p2();
+    let l = h.objetos.iter().find_map(|c| s.project.link_by_code(c))?;
+    let w = l.path.windows(2).min_by(|a, b| {
+        let d = |w: &[P3]| closest_on_segment(at, w[0].p2(), w[1].p2()).0.dist(at);
+        d(a).total_cmp(&d(b))
+    })?;
+    let along = (w[1].y - w[0].y).atan2(w[1].x - w[0].x).to_degrees();
+    Some((along - 90.0) as f32)
 }
 
 fn glifo(s: Severidad) -> (&'static str, rune::Color) {
@@ -282,6 +486,115 @@ mod tests {
         let o = rt.state.project.origin;
         assert!((rt.state.cam.target[0] - (destino[0] - o.x)).abs() < 1e-6);
         assert!((rt.state.cam.target[1] - (destino[1] - o.y)).abs() < 1e-6);
+        let marker = rt
+            .state
+            .validacion
+            .marker
+            .clone()
+            .expect("the finding is ringed");
+        assert_eq!([marker.at.x, marker.at.y], destino);
+        assert_eq!(marker.message, inf.hallazgos[0].mensaje);
+        rt.frame(1.0 / 60.0);
+        let (x, y) = rt.find("marca-hallazgo").expect("ring laid over the view");
+        let (vx, vy) = rt.find("viewport").expect("viewport");
+        assert!(
+            (x - vx).abs() < 2.0 && (y - vy).abs() < 2.0,
+            "the camera looks at the finding, so its ring sits at the centre of the view: ring ({x}, {y}), view ({vx}, {vy})"
+        );
+    }
+
+    fn args(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn a_capture_chooses_its_finding_view_and_distance_on_the_command_line() {
+        let shot = Shot::from_args(&args(&[
+            "--snap",
+            "x.png",
+            "--regla",
+            "cruce_sin_nodo",
+            "--vista",
+            "planta",
+            "--distancia",
+            "30",
+        ]));
+        assert_eq!(
+            shot,
+            Shot {
+                object: None,
+                rule: Some("cruce_sin_nodo".into()),
+                view: ShotView::Plan,
+                distance_m: Some(30.0),
+            }
+        );
+        let side = Shot::from_args(&args(&["--vista", "perfil", "--distancia", "-4"]));
+        assert_eq!(side.view, ShotView::Profile);
+        assert_eq!(side.distance_m, None, "a distance must be positive");
+        assert_eq!(Shot::from_args(&args(&["--regla"])), Shot::default());
+    }
+
+    #[test]
+    fn a_capture_shows_the_first_failure_of_the_rule_it_names() {
+        let shot = Shot {
+            rule: Some("duplicado".into()),
+            ..Shot::default()
+        };
+        assert!(!shot.shows(&finding("cruce_sin_nodo", Severidad::Aviso, "TB-01")));
+        assert!(!shot.shows(&finding("duplicado", Severidad::NoEvaluable, "TB-01")));
+        assert!(shot.shows(&finding("duplicado", Severidad::Aviso, "TB-01")));
+    }
+
+    #[test]
+    fn the_ring_sits_at_the_height_of_the_pipe_where_the_finding_is() {
+        let st = State::new();
+        let p = &st.project;
+        let l = p
+            .links
+            .iter()
+            .find(|l| !l.deleted && l.path.len() >= 2 && (l.path[0].z - l.path[1].z).abs() > 0.1)
+            .expect("the demo has a sloping link");
+        let (a, b) = (l.path[0], l.path[1]);
+        let mid = a.p2().lerp(b.p2(), 0.5);
+        let mut h = finding("cruce_sin_nodo", Severidad::Aviso, &l.code);
+        h.ubicacion = Some([mid.x, mid.y]);
+        let at = finding_point(p, &h).expect("located");
+        assert!((at.z - (a.z + b.z) * 0.5).abs() < 1e-6, "{at:?}");
+    }
+
+    #[test]
+    fn the_ring_of_a_piece_sits_on_its_pipes_not_at_its_cover() {
+        let st = State::new();
+        let p = &st.project;
+        let n = p
+            .nodes
+            .iter()
+            .filter(|n| !n.deleted)
+            .find_map(|n| {
+                let l = p.tramos_de(n.id).next()?;
+                let end = [l.path[0], l.path[l.path.len() - 1]]
+                    .into_iter()
+                    .min_by(|a, b| a.p2().dist(n.pos).total_cmp(&b.p2().dist(n.pos)))?;
+                ((end.z - n.z_rim).abs() > 0.1).then_some(n)
+            })
+            .expect("a node whose pipes arrive below its cover");
+        let at =
+            finding_point(p, &finding("puerto_libre", Severidad::Aviso, &n.code)).expect("located");
+        assert!(
+            (at.z - n.z_rim).abs() > 0.1,
+            "{at:?} at the cover of {}",
+            n.code
+        );
+        let ends: Vec<f64> = p
+            .tramos_de(n.id)
+            .flat_map(|l| [l.path[0].z, l.path[l.path.len() - 1].z])
+            .collect();
+        assert!(
+            ends.contains(&at.z),
+            "{} not a pipe end of {}: {ends:?}",
+            at.z,
+            n.code
+        );
     }
 
     fn finding(rule: &str, severity: Severidad, code: &str) -> validar::Hallazgo {

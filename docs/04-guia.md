@@ -532,8 +532,13 @@ con una rejilla (no compara todos los tramos entre sí).
 
 En la app, el panel izquierdo tiene **Validación → Validar**: muestra el recuento y la lista de
 hallazgos (✕ grave, ▲ aviso, i informativo, ? sin dato; los sin dato, agrupados por regla); un clic
-selecciona el objeto y lleva la cámara a la ubicación, más cerca cuanto más pequeño es lo implicado.
-`--scene validar --objeto TB-01` captura el primer incumplimiento de ese objeto. La lista es la de la última pulsación: tras editar, vuelva a validar. Captura:
+selecciona el objeto y lleva la cámara a la ubicación, más cerca cuanto más pequeño es lo implicado,
+y rodea el punto del hallazgo con un **anillo magenta** a la altura del objeto (sobre la vista, con
+y sin `--gpu3d`: se ve aunque el tubo esté enterrado o dentro de otra pieza; F20-12).
+`--scene validar` captura el primer incumplimiento, a escala real (sin exageración vertical), y lo
+eligen `--objeto TB-01` y `--regla cruce_sin_nodo`; `--vista planta|perfil` (por defecto oblicua)
+pone la cámara encima o al costado del tubo y `--distancia 25` la aleja o acerca (m). Con
+`--rayos-x` se ve lo enterrado con el pintor. La lista es la de la última pulsación: tras editar, vuelva a validar. Captura:
 `cargo run -p redes-app -- --snap docs\img\validacion.png --scene validar`.
 
 ![Panel Validación sobre la demo La Esperanza](img/validacion.png)

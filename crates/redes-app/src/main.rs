@@ -959,7 +959,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             }
         })
         .child(stage)
-        .child(capa);
+        .child(capa.children(validacion::marker(s)));
 
     // --- panel izquierdo ---
     let (pend, ok, obs) = s.project.revision_counts();
@@ -1687,12 +1687,7 @@ fn main() {
             (
                 "validar",
                 (|s: &mut State| {
-                    let code = rune::extra_args()
-                        .iter()
-                        .skip_while(|a| *a != "--objeto")
-                        .nth(1)
-                        .cloned();
-                    validacion::escena(s, code.as_deref());
+                    validacion::escena(s, &validacion::Shot::from_args(rune::extra_args()))
                 }) as fn(&mut State),
             ),
         ],
