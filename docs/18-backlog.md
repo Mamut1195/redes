@@ -502,10 +502,24 @@ F16-01, F16-02 ≈ **27 días** (≈ 5,5 semanas a una persona).
 ## Definición de terminado (para todos los tickets)
 
 1. Prueba automática que falla sin el cambio.
-2. `cargo test --workspace` y `cargo build --release` en verde.
-3. Documento actualizado (`docs/`), no solo el código.
-4. Si toca la interfaz: captura headless con `--snap` en el ticket.
-5. Si toca datos: antes de v1 (D10), si cambia el esquema se sube `SCHEMA_VERSION` y se regeneran
+2. Mientras se trabaja, `cargo test -p <crate tocado>`. Al cerrar el ticket, `cargo test --workspace`
+   y `cargo build --release` en verde.
+3. Mutaciones del código tocado con `scripts/mutar.ps1 -Solo <etiqueta>`. La pasada completa (≈1 h)
+   se hace una vez por bloque de tickets, antes de subir (decisión del usuario, 30/11).
+4. Documento actualizado (`docs/`), no solo el código.
+5. Si toca la interfaz: captura headless con `--snap` según la plantilla de capturas (abajo).
+
+**Plantilla de capturas (aprobada el 30/11).** Las capturas para aprobar se sacan sobre una copia de
+la cadena demo (`redes proyecto cadena`) con terreno y piezas horneadas; los defectos se ponen con la
+entrega (`redes.plan/1`) y se anotan en un `LEEME.md` junto a las capturas (modelo:
+`out/f20-12/LEEME.md`). Vistas fijas con `--scene validar --objeto X`:
+- **planta** (`--vista planta`, 10–20 m) para lo que se juzga en planta: solapes, cruces, extremos, duplicados;
+- **perfil** (`--vista perfil`, 10–15 m) para cotas y curvas verticales;
+- **oblicua de cerca** (`--azimut`, `--elevacion`, 1–5 m) para piezas y uniones.
+
+Con Rayos X si la pieza está enterrada. Lo que una captura muestre mal se apunta como ticket y no se
+arregla en la misma ronda.
+6. Si toca datos: antes de v1 (D10), si cambia el esquema se sube `SCHEMA_VERSION` y se regeneran
    los `.redes` de `demo/`; desde v1, migración y fixture de la versión anterior.
 
 ## Riesgos que cambian la lista

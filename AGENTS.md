@@ -22,5 +22,7 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
 - Antes de leer código, usa **Codegraph** (`codegraph explore|callers|impact <símbolo> .`; si falta el
   índice, `codegraph init .`). Para diagramas y acoplamiento, **Archify** (salidas en `out/auditoria/`).
 - Un ticket está terminado cuando tiene una prueba que falla sin el cambio, `cargo test --workspace`,
-  clippy, fmt, el build release y `scripts/mutar.ps1` en verde, y los docs actualizados en el mismo commit.
+  clippy, fmt, el build release y las mutaciones del código tocado (`scripts/mutar.ps1 -Solo`) en verde,
+  y los docs actualizados en el mismo commit. La pasada completa de `mutar.ps1` se hace por bloque de
+  tickets, antes de subir. Capturas: plantilla de docs/18 §Definición de terminado.
 - Nunca `cargo fmt --all` ni editar `vendor/rune`.

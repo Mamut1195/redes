@@ -28,7 +28,7 @@
 - Clippy: `cargo clippy -p redes-core -p redes-cli -p redes-app --all-targets -- -D clippy::correctness`
 - Pruebas: `cargo test --workspace`
 - Release: `cargo build --release -p redes-app -p redes-cli`
-- Mutación: `powershell -NoProfile -File scripts/mutar.ps1`. Debe salir con 0: si sobrevive una mutación, la suite está floja.
+- Mutación: `powershell -NoProfile -File scripts/mutar.ps1` (≈1 h). Debe salir con 0: si sobrevive una mutación, la suite está floja. En cada ticket solo las del código tocado (`-Solo <etiqueta>`); la pasada completa, una vez al cerrar un bloque de tickets, antes de subir.
 - Paquete portable: `powershell -File scripts/empaquetar.ps1` (`-SinCompilar` para no recompilar).
 - Proyecto demo: `cargo run -p redes-cli -- proyecto demo --salida out\la-esperanza.redes` (también `ciudad`, `catalogo`, `cadena`).
 - Abrir la app: `$env:REDES_PROJECT = "out\x.redes"; cargo run -p redes-app --release` (añade `--gpu3d` para el pase con profundidad).
@@ -41,9 +41,10 @@
 - Commits en español, en una línea y descriptivos, con el código de fase entre paréntesis cuando aplique (`Proxy de malla por rejilla (F6-05)`). Los de cierre de sesión empiezan con `Traspaso:`.
 - Definición de terminado (docs/18):
   - una prueba que falle sin el cambio;
-  - test y build release en verde;
+  - mientras se trabaja, `cargo test -p <crate tocado>`; al cerrar el ticket, `cargo test --workspace` y build release en verde;
+  - mutaciones del código tocado con `mutar.ps1 -Solo` (la completa, por bloque);
   - doc actualizado en el mismo commit;
-  - captura `--snap` si toca la UI.
+  - captura `--snap` si toca la UI, con la plantilla de capturas de docs/18; lo que la captura muestre mal se apunta como ticket, no se arregla en la misma ronda.
 - Decisiones en `docs/22-decisiones.md` (D# decididas, A# abiertas): se editan en el mismo commit que el código.
 - Orden de fases y frentes transversales (ordenar código, rendimiento, Codegraph/Archify, guía de agentes, flujos deterministas, inventario de features): `docs/18-backlog.md` §Orden de fases vigente. Revísalo al cerrar cada ticket. `AGENTS.md` resume esta guía para otros agentes: mantenlos coherentes.
 - Estado y traspaso en `docs/23-estado-y-pendientes.md`; backlog por fase en `docs/18-backlog.md`; cifras vigentes en `docs/21-cifras-medidas.md`. Actualízalos al cerrar trabajo.
