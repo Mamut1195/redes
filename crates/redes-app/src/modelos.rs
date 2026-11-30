@@ -308,7 +308,7 @@ pub fn tuberias(p: &Project, carpeta: &Path, bib: &Biblioteca, cache: &mut Cache
             continue;
         };
         if let Some(segment) = cache.segment(carpeta, pieza) {
-            out.by_link.insert(l.id, segment);
+            out.insert(p, l, segment);
         }
     }
     out

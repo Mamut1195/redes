@@ -1991,7 +1991,8 @@ fn last_joint_ring(s: &mut State) -> Option<([f64; 3], f64)> {
         .filter(|l| !l.deleted && l.to == manhole.id)
         .find_map(|l| pipes.by_link.get(&l.id).map(|seg| (l, seg)))?;
     let axis = redes_core::pipe_layout::drawn_axis_local(p, link, &pipes.node_anchors);
-    let last_whole = redes_core::pipe_layout::lay_segments(&axis, seg)
+    let last_whole = pipes
+        .lay(link.id, &axis, seg)
         .into_iter()
         .rev()
         .find(|piece| piece.kind == redes_core::pipe_layout::PieceKind::Full)?;

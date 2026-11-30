@@ -106,6 +106,11 @@ pub enum ParamSource {
         /// is its free flange on the run. The pipe alone fixes the frame, so nothing is guessed.
         #[serde(rename = "extremo_libre", default)]
         free_far_end: bool,
+        /// A three-port piece whose two pipes make a straight run (a tee short of its branch
+        /// pipe): the branch is drawn as an open outlet at this azimuth of the frame. The plan
+        /// does not say which side it faces, so the contract fixes it as a drawing convention.
+        #[serde(rename = "ramal_libre_deg", default)]
+        free_branch_deg: Option<f64>,
     },
     /// A drawing detail fixed by the recipe (cone height, segments…). Never becomes a `Dato`.
     #[serde(rename = "forma")]
@@ -571,12 +576,21 @@ impl Recipe {
                 require_dn,
                 straight,
                 free_far_end,
+                free_branch_deg,
             } => {
                 let wanted = count_by_subtype.get(&node.ty).copied();
                 let step = (!*straight).then_some(*angle_step_deg);
                 let free_end = *straight && *free_far_end;
-                ports_param(p, node, wanted, step, *require_dn, free_end)
-                    .map_err(|why| format!("{PORTS_MISSING} ({why})"))
+                ports_param(
+                    p,
+                    node,
+                    wanted,
+                    step,
+                    *require_dn,
+                    free_end,
+                    *free_branch_deg,
+                )
+                .map_err(|why| format!("{PORTS_MISSING} ({why})"))
             }
             ParamSource::NominalDiameter { .. } | ParamSource::DrawingBore { .. } => {
                 Err(DIAMETRO_NOMINAL.to_string())
@@ -1243,6 +1257,7 @@ fn ports_param(
     step_deg: Option<f64>,
     require_dn: bool,
     free_far_end: bool,
+    free_branch_deg: Option<f64>,
 ) -> Result<Json, String> {
     let Some(wanted) = wanted else {
         return Err(format!(
@@ -1252,7 +1267,8 @@ fn ports_param(
     };
     let frame = node_port_frame(p, node)?;
     let ends_a_line = free_far_end && wanted == 2 && frame.ports.len() == 1;
-    if frame.ports.len() != wanted && !ends_a_line {
+    let open_branch = free_branch_deg.filter(|_| wanted == 3 && runs_straight(&frame, step_deg));
+    if frame.ports.len() != wanted && !ends_a_line && open_branch.is_none() {
         return Err(format!(
             "{} tramos conectados; la pieza tiene {wanted} bocas",
             frame.ports.len()
@@ -1281,7 +1297,29 @@ fn ports_param(
     if ends_a_line {
         ports.push(free_flange(&frame.ports[0]));
     }
+    if let Some(azimuth) = open_branch {
+        ports.push(open_outlet(azimuth));
+    }
     Ok(Json::Array(ports))
+}
+
+/// Two pipes on one straight run, drawn to the recipe's step: only then is the missing port the
+/// branch, not one end of the run.
+fn runs_straight(frame: &PortFrame, step_deg: Option<f64>) -> bool {
+    let [_, far] = frame.ports.as_slice() else {
+        return false;
+    };
+    drawn_angle(far.azimuth_deg, step_deg.unwrap_or(0.0)) == 0.0
+}
+
+/// The branch of a tee without a pipe: an open outlet, with no pipe and so no DN.
+fn open_outlet(azimuth_deg: f64) -> Json {
+    serde_json::json!({
+        "name": "libre__3",
+        "azimuth_deg": azimuth_deg,
+        "dn_mm": null,
+        "free": true,
+    })
 }
 
 /// The far port of a straight piece that ends a line: on the run, without a pipe (so without DN),
@@ -1990,6 +2028,36 @@ mod tests {
             .collect();
         assert_eq!(names, ["entrada__1", "salida__2", "salida__3"]);
         assert_eq!(set["ports"][2]["dn_mm"], Json::from(100));
+    }
+
+    #[test]
+    fn a_tee_short_of_its_branch_pipe_bakes_with_an_open_outlet() {
+        let r = recipe("build_tee");
+        let (p, mut n) = fitting(
+            "comun.accesorio",
+            "tee",
+            &[("TB-1", true, 180.0, 110), ("TB-2", false, 0.3, 110)],
+        );
+        n.attrs.insert("dn_ramal".into(), Value::Int(110));
+        let set = r.recipe.params_for_node(&p, &n).unwrap();
+        assert_eq!(
+            set["ports"],
+            serde_json::json!([
+                { "name": "entrada__1", "azimuth_deg": 180.0, "dn_mm": 110 },
+                { "name": "salida__2", "azimuth_deg": 0.0, "dn_mm": 110 },
+                { "name": "libre__3", "azimuth_deg": 90.0, "dn_mm": null, "free": true },
+            ])
+        );
+
+        // Two pipes at a right angle: the missing port may be either end of the run.
+        let (p, mut n) = fitting(
+            "comun.accesorio",
+            "tee",
+            &[("TB-1", true, 180.0, 110), ("TB-2", false, 90.0, 110)],
+        );
+        n.attrs.insert("dn_ramal".into(), Value::Int(110));
+        let missing = r.recipe.params_for_node(&p, &n).unwrap_err();
+        assert!(missing[0].starts_with(PORTS_MISSING), "{missing:?}");
     }
 
     #[test]

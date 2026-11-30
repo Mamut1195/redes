@@ -131,6 +131,41 @@ fn a_flexible_pipe_bends_without_elbows_within_its_radius() {
     }
 }
 
+/// F20-14: the catalogue's `trazado` decides how the baked pipe is laid; without a catalogue
+/// nothing says the pipe bends, so it keeps the straight segments of a rigid one.
+#[test]
+fn only_a_flexible_catalogue_lays_the_baked_pipe_along_its_drawn_path() {
+    use redes_core::pipe_layout::{PipePieces, bends_with_path};
+    let flexible = pead_curve(5.0);
+    let tb = flexible.link_by_code("TB-01").unwrap();
+    assert!(bends_with_path(&flexible, tb));
+    let rigid = pvc_turn("union", 30.0, &pvc_with_deflection(2.0));
+    assert!(!bends_with_path(
+        &rigid,
+        rigid.link_by_code("TB-01").unwrap()
+    ));
+    let mut bare = flexible.clone();
+    bare.catalogos.clear();
+    assert!(!bends_with_path(&bare, bare.link_by_code("TB-01").unwrap()));
+
+    let axis: Vec<[f64; 3]> = tb.path.iter().map(|q| [q.x - E0, q.y - N0, q.z]).collect();
+    let segment = std::sync::Arc::new(redes_core::pipe_layout::PipeSegment {
+        full: Default::default(),
+        barrel: Default::default(),
+        laying_length_m: 12.0,
+        barrel_end_m: 11.9,
+        radius_m: 0.06,
+        span_m: (0.0, 12.1),
+    });
+    let mut pipes = PipePieces::default();
+    pipes.insert(&flexible, tb, segment.clone());
+    let along = pipes.lay(tb.id, &axis, &segment);
+    assert_eq!(along.len(), 6, "one barrel per 15° chord of the curve");
+    let mut chords = PipePieces::default();
+    chords.insert(&bare, tb, segment.clone());
+    assert_eq!(chords.lay(tb.id, &axis, &segment).len(), 1, "one chord");
+}
+
 /// Two PVC links meeting at a fitting at `turn_deg` to the left.
 fn pvc_turn(subtype: &str, turn_deg: f64, catalogue: &Path) -> Project {
     let a = turn_deg.to_radians();

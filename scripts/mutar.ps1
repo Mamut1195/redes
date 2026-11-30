@@ -532,8 +532,8 @@ $mutaciones = @(
     @{
         Nombre = "tubo-campana-en-el-pozo"
         Archivo = "crates/redes-core/src/pipe_layout.rs"
-        Patron = 'out\.push\(if k \+ 1 == count \{'
-        Reemplazo = 'out.push(if false {'
+        Patron = 'Some\(if last \{ piece\.as_barrel\(seg\) \}'
+        Reemplazo = 'Some(if false { piece.as_barrel(seg) }'
         Prueba = "whole_segments_then_one_cut_barrel"
         Que = "terminar el tramo con una campana entera dentro del pozo en vez del corte (F17-04)"
     },
@@ -948,6 +948,42 @@ $mutaciones = @(
         Destino = "integridad"
         Prueba = "the_piece_table_says_what_the_recipes_say"
         Que = "olvidar en la tabla de piezas una que su receta deja girar (F20-12)"
+    },
+    @{
+        Nombre = "flexible-por-cuerdas"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = 'if self\.along_path\.contains\(&link\) \{'
+        Reemplazo = 'if false {'
+        Destino = "trazado"
+        Prueba = "only_a_flexible_catalogue_lays_the_baked_pipe_along_its_drawn_path"
+        Que = "tender el tubo flexible por cuerdas: corta la curva y el escalon (F20-14)"
+    },
+    @{
+        Nombre = "te-sin-boca-abierta"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'if let Some\(azimuth\) = open_branch \{'
+        Reemplazo = 'if let Some(azimuth) = None::<f64> {'
+        Prueba = "a_tee_short_of_its_branch_pipe_bakes_with_an_open_outlet"
+        Paquete = "redes-core"
+        Que = "hornear la te sin la boca del ramal que no tiene tubo (F20-14)"
+    },
+    @{
+        Nombre = "hallazgo-elegido-al-fondo"
+        Archivo = "crates/redes-app/src/validacion.rs"
+        Patron = 'rows\.insert\(0, own\);'
+        Reemplazo = 'rows.push(own);'
+        Prueba = "the_chosen_finding_heads_the_list"
+        Paquete = "redes-app"
+        Que = "dejar el hallazgo elegido al fondo de la lista y no arriba (F20-12)"
+    },
+    @{
+        Nombre = "tubo-detras-de-la-camara"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = 'if depth_start < near && depth_end < near \{'
+        Reemplazo = 'if depth_start < near || depth_end < near {'
+        Prueba = "a_piece_running_past_the_camera_is_cut_where_the_view_starts"
+        Paquete = "redes-core"
+        Que = "descartar entero el tubo comercial que pasa junto a la camara (F20-14)"
     }
 )
 

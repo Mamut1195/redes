@@ -28,6 +28,12 @@ pub struct Panel {
     /// Where the chosen finding is, in UTM with its height: the view rings it, so a reviewer sees
     /// the spot the message speaks of even when it lies under the ground or inside a piece.
     pub marker: Option<Marker>,
+    /// The finding the reviewer went to: the list shows it first, so the panel speaks of the
+    /// spot the view rings instead of the first failures of the report.
+    pub chosen: Option<usize>,
+    /// The tag goes over the ring instead of under it: in a profile the defect (a dip) often lies
+    /// under its first vertex, where the tag would hide it.
+    pub tag_above: bool,
 }
 
 impl State {
@@ -42,6 +48,7 @@ impl State {
         ));
         self.validacion.informe = Some(informe);
         self.validacion.marker = None;
+        self.validacion.chosen = None;
     }
 
     /// Selecciona el objeto principal del hallazgo `i` y centra la cámara en su ubicación.
@@ -70,6 +77,7 @@ impl State {
             at,
             message: h.mensaje.clone(),
         });
+        self.validacion.chosen = Some(i);
         self.sel = Some(code);
         self.opts.foco = None;
         self.rebuild();
@@ -157,9 +165,14 @@ pub fn marker(s: &State) -> Vec<El> {
     } else {
         x + MARKER_PX * 0.5 + 6.0
     };
+    let tag_y = if s.validacion.tag_above {
+        y - MARKER_PX * 0.5 - tag_height(&marker.message)
+    } else {
+        y + MARKER_PX * 0.5
+    };
     let tag = el()
         .key("marca-hallazgo-texto")
-        .absolute(tag_x.max(4.0), y + MARKER_PX * 0.5)
+        .absolute(tag_x.max(4.0), tag_y.max(4.0))
         .w(TAG_W)
         .padding(5.0)
         .radius(4.0)
@@ -171,13 +184,24 @@ pub fn marker(s: &State) -> Vec<El> {
                 .color(INK)
                 .w(TAG_W - 10.0)
                 .wrap()
-                .max_lines(5),
+                .max_lines(TAG_MAX_LINES),
         );
     vec![outline, mark, tag]
 }
 
 /// The tag with the finding's message stays narrow so it hides little of the view.
 const TAG_W: f32 = 290.0;
+const TAG_MAX_LINES: usize = 5;
+/// About how many characters of the label font fit on one line of the tag, and how tall a line
+/// is: enough to lay the tag over the ring without measuring the text first.
+const TAG_CHARS_PER_LINE: usize = 40;
+const TAG_LINE_H: f32 = 15.5;
+
+fn tag_height(message: &str) -> f32 {
+    let chars = message.chars().count() + 2;
+    let lines = chars.div_ceil(TAG_CHARS_PER_LINE).clamp(1, TAG_MAX_LINES);
+    lines as f32 * TAG_LINE_H + 10.0
+}
 
 const DARK: rune::Color = rune::Color {
     r: 0.04,
@@ -241,6 +265,13 @@ pub struct Shot {
     pub rule: Option<String>,
     pub view: ShotView,
     pub distance_m: Option<f64>,
+    /// `--azimut <grados>`: where the camera stands around the finding, over the view's own,
+    /// so the side of a piece that shows the defect faces the reviewer.
+    pub azimuth_deg: Option<f32>,
+    /// `--elevacion <grados>`: how high the camera looks from, over the view's own.
+    pub elevation_deg: Option<f32>,
+    /// `--rotulo arriba`: the finding's text over the ring, not under it.
+    pub tag_above: bool,
 }
 
 impl Shot {
@@ -251,6 +282,13 @@ impl Shot {
                 .nth(1)
                 .filter(|v| !v.starts_with("--"))
                 .cloned()
+        };
+        let degrees = |flag: &str| {
+            args.iter()
+                .skip_while(|a| *a != flag)
+                .nth(1)
+                .and_then(|v| v.parse::<f32>().ok())
+                .filter(|v| v.is_finite())
         };
         let view = match value("--vista").as_deref() {
             Some("planta") => ShotView::Plan,
@@ -264,6 +302,9 @@ impl Shot {
             distance_m: value("--distancia")
                 .and_then(|d| d.parse::<f64>().ok())
                 .filter(|d| d.is_finite() && *d > 0.0),
+            azimuth_deg: degrees("--azimut").filter(|a| (-360.0..=360.0).contains(a)),
+            elevation_deg: degrees("--elevacion").filter(|e| (-89.0..=89.0).contains(e)),
+            tag_above: value("--rotulo").as_deref() == Some("arriba"),
         }
     }
 
@@ -300,8 +341,9 @@ pub fn escena(s: &mut State, shot: &Shot) {
         ShotView::Plan => (-90.0, 88.0),
         ShotView::Profile => (side_azimuth(s, i).unwrap_or(-90.0), 6.0),
     };
-    s.cam.azimuth = azimuth;
-    s.cam.elevation = elevation;
+    s.validacion.tag_above = shot.tag_above;
+    s.cam.azimuth = shot.azimuth_deg.unwrap_or(azimuth);
+    s.cam.elevation = shot.elevation_deg.unwrap_or(elevation);
     if let Some(d) = shot.distance_m {
         s.cam.distance = d;
     }
@@ -370,11 +412,12 @@ pub fn seccion(s: &State) -> El {
                 .child(text("informativos").font(type_::LABEL).color(DIM)),
         );
     }
-    let rows = listed_findings(inf);
+    let chosen = s.validacion.chosen;
+    let rows = chosen_first(listed_findings(inf), chosen);
     for &(i, gathered) in rows.iter().take(MAX_LISTA) {
         let h = &inf.hallazgos[i];
         let (g, color) = glifo(h.severidad);
-        let elegido = h.objetos.first() == s.sel.as_ref();
+        let elegido = chosen.map_or(h.objetos.first() == s.sel.as_ref(), |c| c == i);
         let message = if gathered > 1 {
             format!(
                 "{}: {gathered} sin dato; el primero, {}",
@@ -438,6 +481,20 @@ fn listed_findings(inf: &Informe) -> Vec<(usize, usize)> {
         }
     }
     rows.extend(by_rule.into_iter().map(|(_, i, n)| (i, n)));
+    rows
+}
+
+/// The rows with the chosen finding on top, on its own even if the list gathers it with others
+/// of its rule: the left panel is short and the chosen one must be seen without scrolling.
+fn chosen_first(mut rows: Vec<(usize, usize)>, chosen: Option<usize>) -> Vec<(usize, usize)> {
+    let Some(i) = chosen else {
+        return rows;
+    };
+    let own = match rows.iter().position(|&(first, _)| first == i) {
+        Some(at) => rows.remove(at),
+        None => (i, 1),
+    };
+    rows.insert(0, own);
     rows
 }
 
@@ -526,7 +583,27 @@ mod tests {
                 rule: Some("cruce_sin_nodo".into()),
                 view: ShotView::Plan,
                 distance_m: Some(30.0),
+                azimuth_deg: None,
+                elevation_deg: None,
+                tag_above: false,
             }
+        );
+        let turned = Shot::from_args(&args(&[
+            "--azimut",
+            "-120",
+            "--elevacion",
+            "40",
+            "--rotulo",
+            "arriba",
+        ]));
+        assert_eq!(
+            (turned.azimuth_deg, turned.elevation_deg, turned.tag_above),
+            (Some(-120.0), Some(40.0), true)
+        );
+        let level = Shot::from_args(&args(&["--elevacion", "95"]));
+        assert_eq!(
+            level.elevation_deg, None,
+            "the camera cannot look past the zenith"
         );
         let side = Shot::from_args(&args(&["--vista", "perfil", "--distancia", "-4"]));
         assert_eq!(side.view, ShotView::Profile);
@@ -625,6 +702,82 @@ mod tests {
             resumen: Vec::new(),
         };
         assert_eq!(listed_findings(&inf), [(0, 1), (1, 1), (2, 3), (3, 1)]);
+    }
+
+    #[test]
+    fn the_chosen_finding_heads_the_list() {
+        let rows = vec![(0, 1), (1, 1), (2, 3), (3, 1)];
+        assert_eq!(chosen_first(rows.clone(), None), rows);
+        assert_eq!(
+            chosen_first(rows.clone(), Some(3)),
+            [(3, 1), (0, 1), (1, 1), (2, 3)]
+        );
+        assert_eq!(
+            chosen_first(rows, Some(4)),
+            [(4, 1), (0, 1), (1, 1), (2, 3), (3, 1)],
+            "one gathered with its rule is shown on its own"
+        );
+    }
+
+    /// The demo with a failure on every manhole, gone to its last failure and drawn once.
+    fn at_last_failure(tag_above: bool) -> (Runtime<State>, usize) {
+        let mut st = State::new();
+        let mut p = (*st.project).clone();
+        p.reglas_validacion = Some(redes_core::validar::ReglasValidacion {
+            profundidad_max_pozo_m: 0.1,
+            ..Default::default()
+        });
+        st.project = std::sync::Arc::new(p);
+        st.validar();
+        let inf = st.validacion.informe.clone().expect("report");
+        let last = (0..inf.hallazgos.len())
+            .rev()
+            .find(|&i| {
+                inf.hallazgos[i].severidad != Severidad::NoEvaluable
+                    && !inf.hallazgos[i].objetos.is_empty()
+            })
+            .expect("a failure");
+        assert!(last > 0, "the demo fails more than once");
+        st.ir_a_hallazgo(last);
+        st.validacion.tag_above = tag_above;
+        let mut rt = Runtime::new(
+            st,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        rt.frame(0.0);
+        (rt, last)
+    }
+
+    #[test]
+    fn going_to_a_finding_puts_it_first_in_the_panel() {
+        let (rt, last) = at_last_failure(false);
+        let (_, chosen_y) = rt
+            .find(&format!("hallazgo-{last}"))
+            .expect("the chosen finding is listed");
+        let (_, first_y) = rt.find("hallazgo-0").expect("the first finding is listed");
+        assert!(
+            chosen_y < first_y,
+            "chosen at {chosen_y}, first of the report at {first_y}"
+        );
+    }
+
+    #[test]
+    fn the_tag_goes_over_the_ring_when_asked() {
+        let tag_y = |above: bool| {
+            let (rt, _) = at_last_failure(above);
+            let (_, ring) = rt.find("marca-hallazgo").expect("ring");
+            let (_, tag) = rt.find("marca-hallazgo-texto").expect("tag");
+            (ring, tag)
+        };
+        let (ring, under) = tag_y(false);
+        assert!(under > ring, "the tag goes under the ring by default");
+        let (ring, over) = tag_y(true);
+        assert!(over < ring, "--rotulo arriba lays it over the ring");
     }
 
     #[test]

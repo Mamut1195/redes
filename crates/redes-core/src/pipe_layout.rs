@@ -10,7 +10,7 @@
 //! for this link (`entrada__<code>`/`salida__<code>`, docs/17 section F17-03), else at the edge of
 //! the fallback piece.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::geom::P3;
@@ -135,6 +135,35 @@ pub type NodeAnchors = HashMap<ElementId, BTreeMap<String, [f32; 3]>>;
 pub struct PipePieces {
     pub by_link: HashMap<ElementId, Arc<PipeSegment>>,
     pub node_anchors: NodeAnchors,
+    /// Links of a flexible system, laid along their drawn path instead of by chords.
+    pub along_path: HashSet<ElementId>,
+}
+
+impl PipePieces {
+    /// The segment of a link and how its catalogue says it is laid (D22).
+    pub fn insert(&mut self, p: &Project, link: &Link, segment: Arc<PipeSegment>) {
+        if bends_with_path(p, link) {
+            self.along_path.insert(link.id);
+        }
+        self.by_link.insert(link.id, segment);
+    }
+
+    /// The segments of a link along its drawn axis, as its system is laid.
+    pub fn lay(&self, link: ElementId, axis: &[[f64; 3]], seg: &PipeSegment) -> Vec<LaidPiece> {
+        if self.along_path.contains(&link) {
+            lay_segments_along_path(axis, seg)
+        } else {
+            lay_segments(axis, seg)
+        }
+    }
+}
+
+/// Whether the catalogue assigned to a link is of a flexible system (`trazado: flexible`, D22):
+/// the pipe bends with its drawn path. Without a catalogue nothing says so, and it is laid
+/// in straight segments like a rigid pipe.
+pub fn bends_with_path(p: &Project, link: &Link) -> bool {
+    crate::catalogue::catalogue_of_link(p, link)
+        .is_ok_and(|a| a.catalogo.routing == crate::catalogue::Routing::Flexible)
 }
 
 /// How a laid piece is drawn.
@@ -195,6 +224,37 @@ impl LaidPiece {
         ]
     }
 
+    /// The part of the piece at least `near` in front of the camera, drawn as the barrel alone, or
+    /// `None` if none of it is. `depth_start` and `depth_end` are the depths of its two ends: the
+    /// painter drops a triangle with a corner behind the camera, so a commercial segment that runs
+    /// past the camera would vanish whole instead of being cut where the view starts.
+    pub fn in_front(
+        &self,
+        depth_start: f64,
+        depth_end: f64,
+        near: f64,
+        seg: &PipeSegment,
+    ) -> Option<LaidPiece> {
+        if depth_start >= near && depth_end >= near {
+            return Some(*self);
+        }
+        if depth_start < near && depth_end < near {
+            return None;
+        }
+        let cut = (near - depth_start) / (depth_end - depth_start);
+        let (from, to) = if depth_start < near {
+            (cut, 1.0)
+        } else {
+            (0.0, cut)
+        };
+        let piece = LaidPiece {
+            start: [0, 1, 2].map(|k| self.start[k] + self.direction[k] * self.length_m * from),
+            length_m: self.length_m * (to - from),
+            ..*self
+        };
+        Some(piece.as_barrel(seg))
+    }
+
     /// The same span drawn as the barrel alone.
     pub fn as_barrel(&self, seg: &PipeSegment) -> LaidPiece {
         LaidPiece {
@@ -206,40 +266,106 @@ impl LaidPiece {
 }
 
 /// Segments along an axis (local coordinates): whole ones every laying length and the last one
-/// cut at the end. A segment over a bend of the path follows its chord.
+/// cut at the end. A segment over a bend of the path follows its chord: a rigid pipe turns only
+/// at its joints.
 pub fn lay_segments(axis: &[[f64; 3]], seg: &PipeSegment) -> Vec<LaidPiece> {
     let walk = Walk::new(axis);
-    let total = walk.length();
-    let step = seg.laying_length_m;
-    if total < MIN_PIECE_M || step <= 0.0 {
-        return Vec::new();
-    }
-    let count = ((total / step) - 1e-9).ceil().max(1.0) as usize;
-    let mut out = Vec::with_capacity(count);
-    for k in 0..count {
-        let s0 = k as f64 * step;
-        let s1 = (s0 + step).min(total);
-        let (a, b) = (walk.at(s0), walk.at(s1));
-        let chord = [0, 1, 2].map(|i| b[i] - a[i]);
-        let length_m = (chord[0] * chord[0] + chord[1] * chord[1] + chord[2] * chord[2]).sqrt();
-        if length_m < MIN_PIECE_M {
+    commercial_spans(&walk, seg)
+        .filter_map(|(s0, s1, last)| {
+            let piece = straight_piece(walk.at(s0), walk.at(s1), (0.0, 0.0), seg)?;
+            // The link ends at a node wall with a plain cut end, never with a bell.
+            Some(if last { piece.as_barrel(seg) } else { piece })
+        })
+        .collect()
+}
+
+/// [`lay_segments`] for a flexible pipe (D22, F20-14): a segment over a bend of the path bends
+/// with it, drawn as one barrel per run of the path, so the pipe follows the drawn alignment in
+/// plan and in profile instead of cutting across. The weld bead of such a segment is not drawn.
+pub fn lay_segments_along_path(axis: &[[f64; 3]], seg: &PipeSegment) -> Vec<LaidPiece> {
+    let walk = Walk::new(axis);
+    let mut out = Vec::new();
+    for (s0, s1, last) in commercial_spans(&walk, seg) {
+        let bends: Vec<usize> = (1..axis.len().saturating_sub(1))
+            .filter(|&i| {
+                walk.cumulative[i] > s0 + MIN_PIECE_M && walk.cumulative[i] < s1 - MIN_PIECE_M
+            })
+            .collect();
+        if bends.is_empty() {
+            let piece = straight_piece(walk.at(s0), walk.at(s1), (0.0, 0.0), seg);
+            out.extend(piece.map(|p| if last { p.as_barrel(seg) } else { p }));
             continue;
         }
-        let piece = LaidPiece {
-            start: a,
-            direction: chord.map(|c| c / length_m),
-            length_m,
-            scale_x: length_m / step,
-            kind: PieceKind::Full,
-        };
-        // The link ends at a node wall with a plain cut end, never with a bell.
-        out.push(if k + 1 == count {
-            piece.as_barrel(seg)
-        } else {
-            piece
-        });
+        let cuts: Vec<(f64, Option<usize>)> = std::iter::once((s0, None))
+            .chain(bends.iter().map(|&i| (walk.cumulative[i], Some(i))))
+            .chain(std::iter::once((s1, None)))
+            .collect();
+        for w in cuts.windows(2) {
+            let overlap = |vertex: Option<usize>| {
+                vertex.map_or(0.0, |i| corner_overlap(axis, i, seg.radius_m))
+            };
+            let reach = (overlap(w[0].1), overlap(w[1].1));
+            let piece = straight_piece(walk.at(w[0].0), walk.at(w[1].0), reach, seg);
+            out.extend(piece.map(|p| p.as_barrel(seg)));
+        }
     }
     out
+}
+
+/// `(start, end, is the last)` of each commercial segment along the walk, in arc length.
+fn commercial_spans<'w>(
+    walk: &'w Walk,
+    seg: &PipeSegment,
+) -> impl Iterator<Item = (f64, f64, bool)> + 'w {
+    let total = walk.length();
+    let step = seg.laying_length_m;
+    let count = if total < MIN_PIECE_M || step <= 0.0 {
+        0
+    } else {
+        ((total / step) - 1e-9).ceil().max(1.0) as usize
+    };
+    (0..count).map(move |k| {
+        let s0 = k as f64 * step;
+        (s0, (s0 + step).min(total), k + 1 == count)
+    })
+}
+
+/// A whole segment from `a` to `b`, reaching `reach.0` behind `a` and `reach.1` past `b` along
+/// its own axis; `None` for a sliver.
+fn straight_piece(
+    a: [f64; 3],
+    b: [f64; 3],
+    reach: (f64, f64),
+    seg: &PipeSegment,
+) -> Option<LaidPiece> {
+    let chord = [0, 1, 2].map(|i| b[i] - a[i]);
+    let span = (chord[0] * chord[0] + chord[1] * chord[1] + chord[2] * chord[2]).sqrt();
+    if span < MIN_PIECE_M {
+        return None;
+    }
+    let direction = chord.map(|c| c / span);
+    let length_m = span + reach.0 + reach.1;
+    Some(LaidPiece {
+        start: [0, 1, 2].map(|i| a[i] - direction[i] * reach.0),
+        direction,
+        length_m,
+        scale_x: length_m / seg.laying_length_m,
+        kind: PieceKind::Full,
+    })
+}
+
+/// How far two straight barrels meeting at vertex `i` run past it so the outside of the corner
+/// shows no notch: the radius times the tangent of half the turn (a quarter turn at most).
+fn corner_overlap(axis: &[[f64; 3]], i: usize, radius_m: f64) -> f64 {
+    let unit = |from: [f64; 3], to: [f64; 3]| {
+        let d = [0, 1, 2].map(|k| to[k] - from[k]);
+        let n = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt().max(1e-12);
+        d.map(|c| c / n)
+    };
+    let (u, v) = (unit(axis[i - 1], axis[i]), unit(axis[i], axis[i + 1]));
+    let cos = (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]).clamp(-1.0, 1.0);
+    let tan_half = ((1.0 - cos) / (1.0 + cos).max(1e-12)).sqrt();
+    radius_m * tan_half.min(1.0)
 }
 
 /// Consecutive pieces on one straight run, drawn as one stretched barrel each: the plain pipe a
@@ -473,6 +599,88 @@ mod tests {
         assert!((runs[0].length_m - 12.0).abs() < 1e-9);
         assert!(runs.iter().all(|r| r.kind == PieceKind::Barrel));
         assert!((runs[0].scale_x - 12.0 / 5.8).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_piece_running_past_the_camera_is_cut_where_the_view_starts() {
+        let seg = segment(6.0, 5.8);
+        let piece = lay_segments(&[[0.0, 0.0, 0.0], [20.0, 0.0, 0.0]], &seg)[0];
+        assert_eq!(piece.in_front(3.0, 9.0, 0.5, &seg), Some(piece));
+        // Depth -1 at the start and 5 at the end: the view starts a quarter of the way along.
+        let cut = piece
+            .in_front(-1.0, 5.0, 0.5, &seg)
+            .expect("partly in view");
+        assert!((cut.start[0] - 1.5).abs() < 1e-12, "{cut:?}");
+        assert!((cut.end()[0] - 6.0).abs() < 1e-12, "{cut:?}");
+        assert_eq!(
+            cut.kind,
+            PieceKind::Barrel,
+            "the bell is cut off or left whole"
+        );
+        let tail = piece.in_front(5.0, -1.0, 0.5, &seg).unwrap();
+        assert!((tail.start[0]).abs() < 1e-12 && (tail.end()[0] - 4.5).abs() < 1e-12);
+        assert_eq!(piece.in_front(-2.0, 0.2, 0.5, &seg), None);
+    }
+
+    /// Distance from a point to the nearest run of a polyline.
+    fn off_path(q: [f64; 3], path: &[[f64; 3]]) -> f64 {
+        path.windows(2)
+            .map(|w| {
+                let d = [0, 1, 2].map(|k| w[1][k] - w[0][k]);
+                let len2 = d.iter().map(|c| c * c).sum::<f64>();
+                let t =
+                    ((0..3).map(|k| (q[k] - w[0][k]) * d[k]).sum::<f64>() / len2).clamp(0.0, 1.0);
+                (0..3)
+                    .map(|k| (q[k] - (w[0][k] + d[k] * t)).powi(2))
+                    .sum::<f64>()
+                    .sqrt()
+            })
+            .fold(f64::INFINITY, f64::min)
+    }
+
+    #[test]
+    fn a_flexible_pipe_bends_with_its_path_in_plan_and_in_profile() {
+        let seg = segment(12.0, 11.9);
+        // A quarter turn in plan at 3 m, then a 0.9 m drop in profile at 5 m.
+        let axis = [
+            [0.0, 0.0, 0.0],
+            [3.0, 0.0, 0.0],
+            [3.0, 2.0, 0.0],
+            [3.0, 3.0, -0.9],
+            [3.0, 8.0, -0.9],
+        ];
+        let chords = lay_segments(&axis, &seg);
+        let worst = |pieces: &[LaidPiece]| {
+            pieces
+                .iter()
+                .flat_map(|p| {
+                    (0..=10).map(move |k| {
+                        let t = p.length_m * k as f64 / 10.0;
+                        [0, 1, 2].map(|i| p.start[i] + p.direction[i] * t)
+                    })
+                })
+                .map(|q| off_path(q, &axis))
+                .fold(0.0, f64::max)
+        };
+        assert!(worst(&chords) > 1.0, "a rigid pipe cuts across the bends");
+        let bent = lay_segments_along_path(&axis, &seg);
+        assert_eq!(bent.len(), 4, "one barrel per run of the path: {bent:?}");
+        assert!(bent.iter().all(|p| p.kind == PieceKind::Barrel));
+        let corner = seg.radius_m; // tan(45°) for the quarter turn
+        assert!(
+            worst(&bent) <= corner + 1e-9,
+            "only the overlap at a corner leaves the path: {}",
+            worst(&bent)
+        );
+        assert!((bent[0].end()[0] - (3.0 + corner)).abs() < 1e-9);
+        assert!((bent[1].start[1] + corner).abs() < 1e-9);
+
+        let straight = [[0.0, 0.0, 0.0], [20.0, 0.0, 0.0]];
+        assert_eq!(
+            lay_segments_along_path(&straight, &seg),
+            lay_segments(&straight, &seg),
+            "a straight run is laid the same, bells and all"
+        );
     }
 
     #[test]

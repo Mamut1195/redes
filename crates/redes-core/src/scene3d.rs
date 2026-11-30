@@ -550,7 +550,7 @@ impl Builder {
                 continue;
             }
             let axis = crate::pipe_layout::drawn_axis_local(p, l, &pipes.node_anchors);
-            let pieces = crate::pipe_layout::lay_segments(&axis, seg);
+            let pieces = pipes.lay(l.id, &axis, seg);
             if pieces.is_empty() {
                 continue;
             }
@@ -1169,6 +1169,7 @@ mod tests {
         let pipes = PipePieces {
             by_link: [(link.id, seg.clone())].into(),
             node_anchors: Default::default(),
+            along_path: Default::default(),
         };
         let build = |pipes: &PipePieces| {
             Scene::build_with_pipes(

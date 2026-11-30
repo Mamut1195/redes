@@ -1227,7 +1227,12 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
         && let Some(seg) = cx.pipes.by_link.get(&l.id)
         && seen_as_tube(traza, d_ext, cx)
     {
-        draw_baked_pipe(seg, traza, d_ext, sel, [lr, lg, lb], cx, out);
+        let local: Vec<[f64; 3]> = traza
+            .iter()
+            .map(|q| [q.x - cx.p.origin.x, q.y - cx.p.origin.y, q.z])
+            .collect();
+        let pieces = cx.pipes.lay(l.id, &local, seg);
+        draw_baked_pipe(seg, &pieces, d_ext, sel, [lr, lg, lb], cx, out);
         return;
     }
 
@@ -1330,6 +1335,9 @@ const SELECTED_PIPE: [f32; 3] = [0.36, 0.95, 0.56];
 const PIPE_LINE_PX: f32 = 2.2;
 /// From this on-screen radius (points) a baked pipe shows its bells; below, its plain barrel.
 const PIPE_BELLS_PX: f32 = 6.0;
+/// A laid pipe piece is cut this far in front of the camera (plus its radius): every corner of
+/// its triangles must project.
+const NEAR_PIECE_M: f64 = 0.06;
 
 /// The pieces of a cut pipe triangle, projected, fogged and tinted if selected.
 fn push_pipe_pieces(trozos: &Trozos, color: [f32; 3], sel: bool, cx: &Contexto, out: &mut Salida) {
@@ -1401,19 +1409,17 @@ fn pipe_px(d_ext: f64, depth: f32, cx: &Contexto) -> f32 {
 /// plain barrel a little farther and a line from afar, segment by segment.
 fn draw_baked_pipe(
     seg: &crate::pipe_layout::PipeSegment,
-    axis: &[P3],
+    pieces: &[crate::pipe_layout::LaidPiece],
     d_ext: f64,
     sel: bool,
     line_colour: [f32; 3],
     cx: &Contexto,
     out: &mut Salida,
 ) {
-    use crate::pipe_layout::{PieceKind, lay_segments};
-    let o = cx.p.origin;
-    let local: Vec<[f64; 3]> = axis.iter().map(|q| [q.x - o.x, q.y - o.y, q.z]).collect();
+    use crate::pipe_layout::PieceKind;
     let exaggerate = |q: [f64; 3]| [q[0], q[1], (q[2] - cx.zr) * cx.k + cx.zr];
     let mut shading = crate::parts::Mesh::default();
-    for piece in lay_segments(&local, seg) {
+    for piece in pieces {
         let (a, b) = (exaggerate(piece.start), exaggerate(piece.end()));
         let (da, db) = (cx.pr.depth(a), cx.pr.depth(b));
         let Some((sa, sb)) = cx.pr.segmento(a, b, da, db) else {
@@ -1447,6 +1453,11 @@ fn draw_baked_pipe(
             out.descartadas += 1;
             continue;
         }
+        let near = NEAR_PIECE_M + radio;
+        let Some(piece) = piece.in_front(da, db, near, seg) else {
+            out.descartadas += 1;
+            continue;
+        };
         let (piece, mesh) = match (piece.kind, r_px >= PIPE_BELLS_PX) {
             (PieceKind::Full, true) => (piece, &seg.full),
             _ => (piece.as_barrel(seg), &seg.barrel),

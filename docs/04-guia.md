@@ -274,6 +274,10 @@ con dos tramos, con el catálogo de cada tramo:
   diferencia; con la deflexión `no_publicado`, `no_evaluable` con la diferencia que quedó sin juzgar.
 - Sin catálogo, sin fila (DN y clase), o con el valor necesario `no_publicado`: `no_evaluable` con
   el motivo; nunca se supone un radio ni una deflexión.
+- **En 3D** (F20-14): el tubo horneado de un tramo de catálogo `flexible` sigue su trazado dibujado,
+  curva en planta y escalón en perfil, con el radio que trae el diseño (nunca el del catálogo); el
+  rígido, o un tramo sin catálogo, se tiende en tubos rectos de longitud comercial por la cuerda.
+  Los tubos comerciales que curvan se dibujan sin la soldadura a tope.
 
 Solo informa (D6): no añade codos ni cambia el trazado.
 
@@ -537,7 +541,7 @@ y rodea el punto del hallazgo con un **anillo magenta** a la altura del objeto (
 y sin `--gpu3d`: se ve aunque el tubo esté enterrado o dentro de otra pieza; F20-12).
 `--scene validar` captura el primer incumplimiento, a escala real (sin exageración vertical), y lo
 eligen `--objeto TB-01` y `--regla cruce_sin_nodo`; `--vista planta|perfil` (por defecto oblicua)
-pone la cámara encima o al costado del tubo y `--distancia 25` la aleja o acerca (m). Con
+pone la cámara encima o al costado del tubo y `--distancia 25` la aleja o acerca (m); `--azimut` y `--elevacion` (grados) giran la cámara alrededor del hallazgo y `--rotulo arriba` pone el texto sobre el anillo. El hallazgo elegido (en la captura o con un clic) encabeza la lista del panel, resaltado. Con
 `--rayos-x` se ve lo enterrado con el pintor. La lista es la de la última pulsación: tras editar, vuelva a validar. Captura:
 `cargo run -p redes-app -- --snap docs\img\validacion.png --scene validar`.
 

@@ -183,6 +183,7 @@ fn figures_of_20k_links_drawn_with_baked_segments() {
     let pipes = PipePieces {
         by_link: p.links.iter().map(|l| (l.id, seg.clone())).collect(),
         node_anchors: Default::default(),
+        along_path: Default::default(),
     };
     let laid: usize = p
         .links
