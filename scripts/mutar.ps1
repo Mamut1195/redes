@@ -89,8 +89,8 @@ $mutaciones = @(
     @{
         Nombre = "terreno-plano"
         Archivo = "crates/redes-core/src/view.rs"
-        Patron = 'let depth = \(da \+ db \+ dc\) as f32 / 3\.0;'
-        Reemplazo = 'let depth = 0.0f32; let _ = (da, db, dc);'
+        Patron = 'let depth = \(kept\.iter\(\)\.map\(\|k\| k\.1\)\.sum::<f64>\(\) / kept\.len\(\)\.max\(1\) as f64\) as f32;'
+        Reemplazo = 'let depth = 0.0f32;'
         Prueba = "el_terreno_queda_ordenado_de_lejos_a_cerca"
         Que = "dejar el terreno sin orden de profundidad"
     },
