@@ -2,9 +2,14 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.mezcla` | `resalto_hidraulico` | `tools/blender/build_plant_mixer.receta.json` | borrador, pendiente del consejo (F20-06) |
-| `comun.aforador` | `parshall` (como mezclador) | `tools/blender/build_parshall_flume.receta.json` | ídem; la ficha del aforador como medidor es otra (sin escribir) |
+| `agua.mezcla` | `resalto_hidraulico` | `tools/blender/build_plant_mixer.receta.json` | borrador, aprobado por el consejo como borrador (01/12) |
+| `comun.aforador` | `parshall`, función **mezcla** | `tools/blender/build_parshall_flume.receta.json` | ídem; sigue siendo `comun.aforador` (sin familia duplicada); ficha del aforador: [comun.aforador](comun.aforador.md) |
 | `agua.mezcla` | `vertedero_lateral`, `mecanica`, `mezclador_estatico`, `inyeccion` | sin receta (P3) | ídem |
+
+> **Consejo del 01/12 sobre F20-06 (pendiente de ratificar):** RAS 2010 Título C, edición anterior;
+> Res. 0330/2017 no leída. Ninguna cifra de esta ficha se presenta como norma colombiana vigente.
+> Estado: borrador, aprobado por el consejo como borrador (01/12); no pasa a definitiva hasta citar
+> OPS/CEPIS y al menos Perú (OS.020) o Ecuador (INEN).
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. La app no dimensiona
@@ -41,8 +46,10 @@ mezclador estático) o mecánica [R1 C.3.3, p. 79]; [R2 §9.2.4.2, p. 35].
   Parshall, vertedero rectangular o canal con cambio de pendiente, y vertedero triangular
   «preferiblemente para Q < 30 lit/seg»); en la copia OCR leída no se puede asignar con certeza cada
   rango a su estructura [R2 §9.2.4.2 B, p. 35]. En el registro la Parshall es
-  `comun.aforador` · `parshall`; si es el mezclador de la planta, el plan lo dice en la cadena (no hay
-  objeto `agua.mezcla` aparte).
+  `comun.aforador` · `parshall` y su **función** en la planta es **mezcla** (consejo del 01/12, Q1): no
+  hay familia duplicada ni objeto `agua.mezcla` aparte; si es el mezclador, el plan lo dice en la
+  cadena. El registro aún no tiene un atributo de función (aforo o mezcla) que el inspector o el
+  despiece puedan mostrar: ticket propuesto en [comun.aforador](comun.aforador.md) P1.
 - **Vertederos:** el RAS los admite solo en complejidad baja y media [R1 C.C.2 1 c, p. 219].
 - **Cerca de la dosificación:** las unidades de mezcla rápida van preferiblemente cerca del cuarto de
   dosificación [R1 C.C.2, p. 218].
@@ -68,7 +75,7 @@ mezclador estático) o mecánica [R1 C.3.3, p. 79]; [R2 §9.2.4.2, p. 35].
 | Relación altura del agua / ancho de la canaleta (Ha/w) | el RAS dice 0,4 a 0,8 | — | [R1 C.C.2 1 a, p. 220] |
 | Difusor de tubo perforado | orificios de ≤ 3 mm cada ≤ 0,10 m, chorro de ≈ 3 m/s perpendicular al flujo | — | [R1 C.C.2 2, p. 220]; [R2 §9.2.4.2 B 2, p. 35] |
 | Mezclador mecánico | al menos dos unidades; pantallas transversales contra vórtices; entrada por abajo y salida por arriba | — | [R1 C.C.2 2, pp. 219–221] |
-| Dimensiones de la canaleta Parshall | tabla normalizada por ancho de garganta que elige el diseño (el registro lo declara así desde F20-08b) | — | sin fuente leída en esta ronda |
+| Dimensiones de la canaleta Parshall | **sin dato**: no se leyó la tabla normalizada en ninguna fuente; el diseño declara su fila (el registro lo pide así desde F20-08b) | — | sin fuente leída |
 
 **El diseñador lo declara; la app no lo usa:** número de Froude (1,7–2,5 o 4,5–9,0 según el RAS;
 4,5–9 según INAA), gradiente medio (1000–2000 s⁻¹ en el resalto; 500–2000 s⁻¹ en el mecánico),

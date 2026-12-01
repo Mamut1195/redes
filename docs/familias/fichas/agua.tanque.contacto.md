@@ -2,7 +2,12 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.tanque` | `contacto` | `tools/blender/build_plant_contact_tank.receta.json` | borrador, pendiente del consejo (F20-06) |
+| `agua.tanque` | `contacto` | `tools/blender/build_plant_contact_tank.receta.json` | borrador, aprobado por el consejo como borrador (01/12) |
+
+> **Consejo del 01/12 sobre F20-06 (pendiente de ratificar):** RAS 2010 Título C, edición anterior;
+> Res. 0330/2017 no leída. Ninguna cifra de esta ficha se presenta como norma colombiana vigente.
+> Estado: borrador, aprobado por el consejo como borrador (01/12); no pasa a definitiva hasta citar
+> OPS/CEPIS y al menos Perú (OS.020) o Ecuador (INEN).
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. La app no calcula el

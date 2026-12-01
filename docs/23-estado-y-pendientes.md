@@ -53,6 +53,20 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **Decisiones del consejo sobre F20-06 aplicadas (01/12, pendientes de ratificar; D20).** Q1: la
+  Parshall mezcladora sigue en `comun.aforador`; la función «mezcla» la dicen `agua.mezcla` y la
+  ficha mínima nueva `comun.aforador`, y su tabla de dimensiones es «sin dato» (no hay atributo de
+  función que el inspector o el despiece puedan mostrar: ticket). Q2: `gravel_material` y
+  `sand_material` del lecho de secado citan RAS 2000 E.4.10.7.3 y OS.090 5.9.6.5 (piloto del lecho
+  rehorneado). Q3: las siete fichas dicen «RAS 2010 Título C, edición anterior; Res. 0330/2017 no
+  leída». Q4: «borrador, aprobado por el consejo como borrador (01/12)» hasta citar OPS/CEPIS y
+  OS.020 o INEN. Floculador: asbesto-cemento como cita heredada, láminas como «cita de producto en
+  una norma», Alabama y lechos porosos sin subtipo. Sedimentador: alta tasa es lo que se construye y
+  no tiene receta. Filtro: drenajes del rápido y del lento separados; corte de sección como ticket.
+  `in_front_range` con prueba unitaria exacta. **Mutaciones:** F20-06 añadió 3 (el «8» eran los
+  casos de su prueba); se añaden 6, todas detectadas con `-Solo`: `floculador-paso-sin-diseno`,
+  `filtro-grava-sin-diseno`, `registro-sin-paso-pantalla`, `registro-sin-espesor-grava`,
+  `lecho-secado-capas-por-subtipo`, `tramo-delante-al-reves`.
 - **F20-07 hecho (01/12), pendiente del consejo.** Fichas en borrador `comun.reja`,
   `saneamiento.sedimentador` (séptico, séptico con filtro anaerobio, Imhoff, secundario),
   `saneamiento.reactor` (UASB; el filtro percolador no está en el registro), `saneamiento.laguna`, §10

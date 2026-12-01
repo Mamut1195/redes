@@ -1313,6 +1313,60 @@ $mutaciones = @(
         Que = "mostrar el largo de la tolva con su nombre interno (F20-06)"
     },
     @{
+        Nombre = "floculador-paso-sin-diseno"
+        Archivo = "tools/blender/build_plant_flocculator.receta.json"
+        Patron = '"baffle_gap_m": \{ "desde": "atributo_opcional", "clave": "paso_pantalla", "unidad": "m", "si_falta": (\{[^}]*\}) \}'
+        Reemplazo = '"baffle_gap_m": $1'
+        Prueba = "the_water_plant_shapes_without_a_source_are_amber_and_unknown_materials_have_no_value"
+        Paquete = "redes-core"
+        Que = "ignorar el paso_pantalla que declara el diseno y dibujar siempre la forma (consejo 01/12, F20-06)"
+    },
+    @{
+        Nombre = "filtro-grava-sin-diseno"
+        Archivo = "tools/blender/build_plant_filter.receta.json"
+        Patron = '"gravel_depth_m": \{ "desde": "atributo_opcional", "clave": "espesor_grava", "unidad": "m", "si_falta": (\{[^}]*\}) \}'
+        Reemplazo = '"gravel_depth_m": $1'
+        Prueba = "the_water_plant_shapes_without_a_source_are_amber_and_unknown_materials_have_no_value"
+        Paquete = "redes-core"
+        Que = "ignorar el espesor_grava que declara el diseno y dibujar siempre la forma (consejo 01/12, F20-06)"
+    },
+    @{
+        Nombre = "registro-sin-paso-pantalla"
+        Archivo = "crates/redes-core/src/families_extra.rs"
+        Patron = '"paso_pantalla",'
+        Reemplazo = '"paso",'
+        Prueba = "the_water_plant_shapes_without_a_source_are_amber_and_unknown_materials_have_no_value"
+        Paquete = "redes-core"
+        Que = "quitar paso_pantalla del registro del floculador (consejo 01/12, F20-06)"
+    },
+    @{
+        Nombre = "registro-sin-espesor-grava"
+        Archivo = "crates/redes-core/src/families_extra.rs"
+        Patron = '"espesor_grava",'
+        Reemplazo = '"grava",'
+        Prueba = "the_water_plant_shapes_without_a_source_are_amber_and_unknown_materials_have_no_value"
+        Paquete = "redes-core"
+        Que = "quitar espesor_grava del registro del filtro (consejo 01/12, F20-06)"
+    },
+    @{
+        Nombre = "lecho-secado-capas-por-subtipo"
+        Archivo = "tools/blender/build_plant_drying_bed.receta.json"
+        Patron = ', y RNE OS\.090 \(Per[^)]*\)'
+        Reemplazo = ''
+        Prueba = "the_water_plant_shapes_without_a_source_are_amber_and_unknown_materials_have_no_value"
+        Paquete = "redes-core"
+        Que = "citar las capas del lecho de secado sin la OS.090 (consejo 01/12, F20-06)"
+    },
+    @{
+        Nombre = "tramo-delante-al-reves"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'Some\(if a_in_front \{ \(0\.0, t\) \} else \{ \(t, 1\.0\) \}\)'
+        Reemplazo = 'Some(if a_in_front { (t, 1.0) } else { (0.0, t) })'
+        Prueba = "the_in_front_range_keeps_exactly_the_stretch_beyond_the_near_plane"
+        Paquete = "redes-core"
+        Que = "quedarse con el trozo del tubo detras de la camara (consejo 01/12, F20-06, TB-401)"
+    },
+    @{
         Nombre = "forma-sin-procedencia"
         Archivo = "crates/redes-core/src/bake.rs"
         Patron = '_ => return Some\("forma sin sin_fuente, fuente ni dibujo"\.into\(\)\),'

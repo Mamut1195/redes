@@ -2,9 +2,14 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.floculador` | `pantallas_horizontales` | `tools/blender/build_plant_flocculator.receta.json` | borrador, pendiente del consejo (F20-06) |
+| `agua.floculador` | `pantallas_horizontales` | `tools/blender/build_plant_flocculator.receta.json` | borrador, aprobado por el consejo como borrador (01/12) |
 | `agua.floculador` | `pantallas_verticales`, `helicoidal`, `mecanico` | sin receta (P3) | ídem |
 | `agua.floculador` | `aletas` | sin receta | sin fuente leída en esta ronda |
+
+> **Consejo del 01/12 sobre F20-06 (pendiente de ratificar):** RAS 2010 Título C, edición anterior;
+> Res. 0330/2017 no leída. Ninguna cifra de esta ficha se presenta como norma colombiana vigente.
+> Estado: borrador, aprobado por el consejo como borrador (01/12); no pasa a definitiva hasta citar
+> OPS/CEPIS y al menos Perú (OS.020) o Ecuador (INEN).
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. La app no dimensiona
@@ -44,8 +49,8 @@ pp. 223–224]; INAA los llama «floculadores de tabiques» [R2 §9.2.4.3 B.1, p
   canal entre los dos no debe bajar de 1,0 m/s [R1 C.3.4.3, p. 81].
 - **No es esta familia:** el floculador integrado en un sedimentador de flujo vertical (el RAS no
   acepta floculadores separados en ese sedimentador) [R1 C.S.2, p. 236] es parte de
-  `agua.sedimentador`; los floculadores Alabama y de lechos porosos que describen las dos normas no
-  tienen subtipo en el registro (P4).
+  `agua.sedimentador`. **Los floculadores Alabama y de lechos porosos** que describen las dos normas
+  **no tienen subtipo** en el registro (P4): el agente pregunta y no los fuerza a otro subtipo.
 - **Cómo lo distingue el agente de ingesta:** «floculador de pantallas», «de tabiques», «de flujo
   horizontal / vertical», «Alabama», «mecánico». Si la entrega solo dice «floculador», el agente
   **pregunta** el tipo; no lo deduce de la forma de la planta.
@@ -55,19 +60,19 @@ pp. 223–224]; INAA los llama «floculadores de tabiques» [R2 §9.2.4.3 B.1, p
 | Parte (componente del despiece, D24) | Material habitual | Variantes | Fuente |
 |---|---|---|---|
 | Losa de fondo y muros (`losa_fondo`, `muros`) | tanque de hormigón | — | [R1 C.F.1 a, p. 223] |
-| Pantallas (`pantallas`) | el RAS dice «pantallas de concreto u otro material adecuado»; INAA, tabiques removibles de madera, plástico o asbesto-cemento, o cualquier otro material de bajo costo y sin riesgo de contaminación | madera machihembrada tratada con impermeabilizante; asbesto-cemento solo si el agua no es ácida ni agresiva; láminas planas u onduladas | [R1 C.F.1 a, p. 223]; [R2 §9.2.4.3 B.1.a, p. 36] |
-| Pantallas del flujo vertical | madera machihembrada de 1,5 a 2,0" de espesor o asbesto-cemento | abertura en la base de cada pantalla para el drenaje | [R2 §9.2.4.3 B.1.b, p. 36]; [R1 C.F.1 b, p. 224] |
+| Pantallas (`pantallas`) | el RAS dice «pantallas de concreto u otro material adecuado»; INAA, tabiques removibles de madera, plástico o asbesto-cemento, o cualquier otro material de bajo costo y sin riesgo de contaminación | madera machihembrada tratada con impermeabilizante; láminas planas u onduladas. **Asbesto-cemento: cita heredada de INAA, no práctica actual** (consejo del 01/12) | [R1 C.F.1 a, p. 223]; [R2 §9.2.4.3 B.1.a, p. 36] |
+| Pantallas del flujo vertical | madera machihembrada de 1,5 a 2,0" de espesor; INAA cita también asbesto-cemento (cita heredada, no práctica actual) | abertura en la base de cada pantalla para el drenaje | [R2 §9.2.4.3 B.1.b, p. 36]; [R1 C.F.1 b, p. 224] |
 | Desagüe de lodos | uno por cámara (helicoidal); múltiple de fondo (Alabama) | — | [R1 C.F.1 c–d, p. 224] |
 
-Las láminas de asbesto-cemento que cita INAA miden 1,22 × 2,44 m (planas) y 0,85 × 2,44 m
-(onduladas, 0,825 m útiles) [R2 §9.2.4.3 B.1.a, p. 36]: es una cita de producto de una norma, no de
-un catálogo leído.
+INAA da también las medidas de unas láminas de asbesto-cemento: es una **cita de producto en una
+norma**, no un catálogo leído, y la ficha no la reproduce como medida [R2 §9.2.4.3 B.1.a, p. 36]. El
+asbesto-cemento es una cita heredada de INAA, no práctica actual (consejo del 01/12).
 
 ## 4. Rangos habituales
 
 | Medida | Según la fuente | Depende de | Fuente |
 |---|---|---|---|
-| Profundidad del agua (horizontal) | el RAS dice 1,0 a 2,0 m; INAA, 1,50 a 2,00 m, o 1,00 m con tabiques de asbesto-cemento de 1,20 m | material de las pantallas | [R1 C.F.1 a 2, p. 225]; [R2 §9.2.4.3 B.1.a, p. 36] |
+| Profundidad del agua (horizontal) | el RAS dice 1,0 a 2,0 m; INAA, 1,50 a 2,00 m (y una variante con tabiques de asbesto-cemento, cita heredada) | material de las pantallas | [R1 C.F.1 a 2, p. 225]; [R2 §9.2.4.3 B.1.a, p. 36] |
 | Paso libre en el extremo de la pantalla | las dos normas dicen 1,5 veces la separación entre pantallas | separación del diseño | [R1 C.F.1 a 3, p. 225]; [R2 §9.2.4.3 B.1.a, p. 36] |
 | Cruce de las pantallas | como mínimo 1/3 del ancho de la unidad | — | [R1 C.F.1 a 3, p. 225]; [R2 §9.2.4.3 B.1.a, p. 36] |
 | Profundidad del tanque (vertical) | el RAS dice 3,0 a 4,0 m; INAA, 4,00 a 5,00 m con tabiques de madera machihembrada | material de las pantallas | [R1 C.F.1 b 2, p. 225]; [R2 §9.2.4.3 B.1.b, p. 36] |
@@ -86,8 +91,8 @@ del cálculo del diseñador.
 
 - Tanque de hormigón con las pantallas colocadas para que el agua vaya y vuelva; si los canales son
   estrechos, las pantallas deben ser removibles para limpiarlos [R1 C.F.1, pp. 223–224].
-- Con madera, machihembrada y tratada; con asbesto-cemento, solo en aguas no ácidas [R2 §9.2.4.3
-  B.1.a, p. 36].
+- Con madera, machihembrada y tratada [R2 §9.2.4.3 B.1.a, p. 36]. INAA admite asbesto-cemento en
+  aguas no ácidas: cita heredada, no práctica actual (consejo del 01/12).
 - En el de flujo vertical, una abertura en la base de cada pantalla para drenar y no acumular lodo
   [R1 C.F.1 b, p. 224].
 - Desagüe por cámara para extraer lodos [R1 C.F.1 c–d, p. 224].
@@ -124,7 +129,7 @@ Las formas sin fuente llevan `sin_fuente: true` y el inspector las muestra en á
 
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
-| P1 | El material de las pantallas cambia de una planta a otra (hormigón, madera, plástico, asbesto-cemento) | [R1]; [R2] | atributo opcional `material_pantallas`; mientras, `—` |
+| P1 | El material de las pantallas cambia de una planta a otra (hormigón, madera, plástico; asbesto-cemento solo como cita heredada) | [R1]; [R2] | atributo opcional `material_pantallas`; mientras, `—` |
 | P2 | El paso en el extremo depende de la separación (regla de 1,5 ×) | [R1]; [R2] | **hecho en F20-06**: el diseño lo declara con `paso_pantalla`; sin él, forma en ámbar |
 | P3 | Flujo vertical, helicoidal y mecánico sin receta | [R1 C.F.1] | recetas con pantallas que dejan paso arriba y abajo (abertura de fondo del 5 %), cámaras helicoidales y agitador |
 | P4 | Alabama y lechos porosos no son subtipos del registro | [R1 C.F.1]; [R2 §9.2.4.3] | subtipos nuevos (decisión del usuario; hoy el agente pregunta) |

@@ -2973,6 +2973,16 @@ mod tests {
             cited_source(&recipe("build_plant_sedimentator").recipe.params["diffuser_offset_m"])
                 .is_some_and(|c| c.contains("C.S.1"))
         );
+        // Council of 01/12 on F20-06 (Q2): the drying-bed layers cite the sources that name
+        // them, not the subtype's name.
+        let drying_bed = recipe("build_plant_drying_bed");
+        for layer in ["gravel_material", "sand_material"] {
+            let cited = cited_source(&drying_bed.recipe.params[layer]).unwrap_or_default();
+            assert!(
+                cited.contains("E.4.10.7.3") && cited.contains("OS.090"),
+                "{layer}: {cited}"
+            );
+        }
     }
 
     /// Council of 01/12 on F20-04 (Q2): the valve box and the 6" guide pipe are drawn with AyA's

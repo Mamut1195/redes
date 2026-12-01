@@ -2,8 +2,13 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `comun.lecho_secado` | `arena_grava` | `tools/blender/build_plant_drying_bed.receta.json` | borrador, pendiente del consejo (F20-06); completada con las fuentes de aguas residuales en F20-07, pendiente del consejo |
+| `comun.lecho_secado` | `arena_grava` | `tools/blender/build_plant_drying_bed.receta.json` | completa desde F20-07 (geometría con RAS 2000 Título E E.4.10.7 y OS.090 5.9.6); borrador, aprobado por el consejo como borrador (01/12) |
 | `comun.lecho_secado` | demás subtipos | sin receta | ídem |
+
+> **Consejo del 01/12 sobre F20-06 (pendiente de ratificar):** RAS 2010 Título C, edición anterior;
+> Res. 0330/2017 no leída. Ninguna cifra de esta ficha se presenta como norma colombiana vigente.
+> Estado: borrador, aprobado por el consejo como borrador (01/12); no pasa a definitiva hasta citar
+> OPS/CEPIS y al menos Perú (OS.020) o Ecuador (INEN).
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. La app no calcula
@@ -37,7 +42,7 @@ la centrifugación [R1 C.ML.2, pp. 314–315].
 | Parte (componente del despiece, D24) | Material habitual | Variantes | Fuente |
 |---|---|---|---|
 | Losa y muros (`losa_fondo`, `muros`) | sin material en las fuentes leídas | — | — |
-| Grava y arena (`grava`, `arena`) | las nombra el subtipo `arena_grava` que declara el diseño | — | dato del diseño |
+| Grava y arena (`grava`, `arena`) | el RAS 2000 dice lecho de arena sobre grava; la OS.090 da una capa de grava y otra de arena (con su granulometría). El nombre del subtipo `arena_grava` **no** es la fuente (consejo del 01/12) | capa de ladrillos (OS.090) | [R2 E.4.10.7.3, p. E.114]; [R3 5.9.6.5, pp. 64–65] |
 | Drenes (`drenes`) | sin material en las fuentes leídas | — | — |
 
 ## 4. Rangos habituales
@@ -79,7 +84,8 @@ el acuífero [R2 E.4.10.7.3, p. E.114].
 | Parámetro de la receta | `desde` hoy | Clase | Valor de la receta | ¿Cae en lo que se construye? | Fuente |
 |---|---|---|---|---|---|
 | `length_m`, `width_m`, `wall_height_m`, `cell_count`, `sand_depth_m`, `gravel_depth_m`, `drain_dn_mm`, `wall_thickness_m`, `body_material`, `connections` | atributo, conexiones | dato del diseño | — | — | — |
-| `gravel_material`, `sand_material` | forma con `fuente` (consejo del 01/12 sobre F20-05) | dato del diseño (los nombra el subtipo) | grava, arena | sí: es el subtipo declarado | [R2 E.4.10.7.3, p. E.114] |
+| `gravel_material`, `sand_material` | forma con `fuente` (RAS 2000 E.4.10.7.3 y OS.090 5.9.6.5; consejo del 01/12 sobre F20-06) | forma de catálogo | grava, arena | sí: las dos fuentes nombran las dos capas | [R2 E.4.10.7.3, p. E.114]; [R3 5.9.6.5, pp. 64–65] |
+| `sand_depth_m`, `gravel_depth_m` en la cadena demo (LS-001) | atributo | dato del diseño | arena 0,30 m, grava 0,25 m | arena: sí (RAS 300–460 mm); grava: sí con el RAS (200–460 mm), no con la OS.090 (0,20 m). La ficha no elige | [R2 E.4.10.7.3]; [R3 5.9.6.5] |
 | `drain_material` | `sin_dato` (F20-06; antes PVC) | forma de catálogo | `—` | sin fuente | — |
 | `floor_thickness_m` | forma | adaptable al sitio | 0,20 m | sin fuente | — |
 | `segments` | `dibujo` | resolución de la malla | 16 | — | — |

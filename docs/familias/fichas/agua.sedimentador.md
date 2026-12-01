@@ -2,9 +2,14 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.sedimentador` | `convencional` (flujo horizontal) | `tools/blender/build_plant_sedimentator.receta.json` | borrador, pendiente del consejo (F20-06) |
+| `agua.sedimentador` | `convencional` (flujo horizontal) | `tools/blender/build_plant_sedimentator.receta.json` | borrador, aprobado por el consejo como borrador (01/12) |
 | `agua.sedimentador` | `alta_tasa_placas`, `lamela_tubular` | sin receta (P4) | ídem |
 | `agua.sedimentador` | `manto_lodos`, `decantador_contacto` | sin receta | ídem |
+
+> **Consejo del 01/12 sobre F20-06 (pendiente de ratificar):** RAS 2010 Título C, edición anterior;
+> Res. 0330/2017 no leída. Ninguna cifra de esta ficha se presenta como norma colombiana vigente.
+> Estado: borrador, aprobado por el consejo como borrador (01/12); no pasa a definitiva hasta citar
+> OPS/CEPIS y al menos Perú (OS.020) o Ecuador (INEN).
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. La app no dimensiona
@@ -37,7 +42,9 @@ p. 82]. INAA lo llama decantación o sedimentación floculenta [R2 §9.2.4.4, p.
 - **Plantas pequeñas y medianas:** en los niveles de complejidad bajo y medio el RAS acepta el de flujo
   horizontal o el de alta tasa y **no acepta** el de manto de lodos [R1 C.3.5.1, p. 83]. El RAS dice
   también que el de flujo horizontal «ha entrado en desuso debido al gran espacio que ocupa» [R1 C.S.1,
-  p. 232].
+  p. 232]. **Lo que se construye hoy en plantas pequeñas y medianas es el sedimentador de alta tasa,
+  de placas o de tubos** (`alta_tasa_placas`, `lamela_tubular`); **aún no tienen receta** (P4) y sin
+  ella el objeto queda sin pieza horneada (consejo del 01/12).
 - **Número de unidades:** las dos normas piden al menos dos [R1 C.3.5.1 a, p. 83]; [R2 §9.2.4.4 5,
   p. 40]; el RAS pide tres en complejidad media alta y alta [R1 C.S.1 16, p. 234].
 - **No es esta familia:** el desarenador (`comun.desarenador`), el clarificador de aguas residuales
@@ -53,7 +60,7 @@ p. 82]. INAA lo llama decantación o sedimentación floculenta [R2 §9.2.4.4, p.
 | Losa, tolva y muros (`losa_fondo`, `tolva`, `muros`) | tanque de hormigón (ninguna fuente leída fija el material) | tolvas continuas o separadas por orificio | [R1 C.S.5 5, p. 244]; [R2 §9.2.4.4 4, pp. 39–40] |
 | Pantalla difusora (`pantalla_difusora`) | pantalla perforada o tabique difusor (sin material en las fuentes) | — | [R1 C.S.1 1, p. 233]; [R2 §9.2.4.4 2 B, p. 38] |
 | Canaletas o vertederos de salida (`canaletas`) | el RAS dice «No deben emplearse canaletas lisas, todas deben ser dentadas o con orificio» | tubos perforados sumergidos | [R1 C.3.5.1 b, p. 83] |
-| Placas (alta tasa) | asbesto-cemento o plástico (RAS); asbesto-cemento, madera o plástico (INAA) | placa angosta (≈ 1,20 × 2,40 m) o profunda (1,2–1,5 × 2,4–3,2 m) | [R1 C.S.3, pp. 238–239]; [R2 §9.2.4.4 3, p. 39] |
+| Placas (alta tasa) | plástico (RAS); madera o plástico (INAA); las dos normas citan también asbesto-cemento, cita heredada y no práctica actual | placa angosta o profunda; las medidas que dan las normas son **cita de producto en una norma**, no catálogo leído | [R1 C.S.3, pp. 238–239]; [R2 §9.2.4.4 3, p. 39] |
 | Purga de lodos (`purga`) | sin material en las fuentes leídas | múltiple perforado, sifones | [R1 C.S.5, pp. 244–245]; [R2 §9.2.4.4 4, p. 40] |
 | Acceso | escaleras permanentes o escalones interiores y barandas en las zonas de paso | — | [R1 C.3.5.1 c, p. 83] |
 
@@ -124,7 +131,7 @@ almacenamiento de 60 días de lodo [R1 C.S.1, C.S.3, C.S.5, pp. 233–245]; [R2 
 | P1 | Materiales de pantalla, canaletas y purga no constan | — | atributos opcionales del diseño o catálogo del fabricante (D22); mientras, `—` |
 | P2 | Canaletas dentadas o con orificios, nunca lisas | [R1 C.3.5.1 b] | dibujar dientes en V o una fila de orificios |
 | P3 | Pendiente del fondo hacia la entrada (limpieza manual) | [R1 C.S.1 11]; [R2 §9.2.4.4 D] | atributo opcional `pendiente_fondo`; la tolva actual queda como alternativa |
-| P4 | `alta_tasa_placas` y `lamela_tubular` sin receta (son lo que se construye hoy en plantas pequeñas y medianas) | [R1 C.S.3]; [R2 §9.2.4.4 3] | receta con placas inclinadas (`angulo_placas`, `separacion_placas`, `numero_placas`), canal de entrada bajo las placas y tolvas con múltiple |
+| P4 | `alta_tasa_placas` y `lamela_tubular` sin receta (son lo que se construye hoy en plantas pequeñas y medianas; ticket del consejo del 01/12) | [R1 C.S.3]; [R2 §9.2.4.4 3] | receta con placas inclinadas (`angulo_placas`, `separacion_placas`, `numero_placas`), canal de entrada bajo las placas y tolvas con múltiple |
 | P5 | Escaleras o escalones de acceso y barandas | [R1 C.3.5.1 c] | dibujarlos (forma de catálogo) |
 
 ## 9. Fuentes citadas

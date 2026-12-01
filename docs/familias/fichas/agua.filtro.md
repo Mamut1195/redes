@@ -2,9 +2,14 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.filtro` | `rapido_gravedad` | `tools/blender/build_plant_filter.receta.json` | borrador, pendiente del consejo (F20-06) |
+| `agua.filtro` | `rapido_gravedad` | `tools/blender/build_plant_filter.receta.json` | borrador, aprobado por el consejo como borrador (01/12) |
 | `agua.filtro` | `lento_arena` | sin receta (P4) | ídem |
 | `agua.filtro` | `rapido_presion`, `carbon_activado`, `membrana_uf` | sin receta | ídem; sin fuente de producto |
+
+> **Consejo del 01/12 sobre F20-06 (pendiente de ratificar):** RAS 2010 Título C, edición anterior;
+> Res. 0330/2017 no leída. Ninguna cifra de esta ficha se presenta como norma colombiana vigente.
+> Estado: borrador, aprobado por el consejo como borrador (01/12); no pasa a definitiva hasta citar
+> OPS/CEPIS y al menos Perú (OS.020) o Ecuador (INEN).
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. La app no dimensiona
@@ -55,10 +60,16 @@ lavado sobre el lecho y su galería de tuberías [R1 C.Fi.1, pp. 250–256]; [R2
 |---|---|---|---|
 | Losa y muros (`losa_fondo`, `muros`) | caja de hormigón simple o reforzado (lento, INAA) | rectangular o circular (lento) | [R2 §9.3.3 h, p. 34] |
 | Lecho (`lecho`) | arena de sílice o antracita, solas o juntas; también arena de alta densidad, granate, ilmenita o CAG; arena y antracita según NTC 2572 | lecho mixto: antracita sobre arena | [R1 C.Fi.1 a–d, pp. 251–252] |
-| Grava de soporte (`grava`) | el RAS dice «El lecho de soporte que sustenta la arena debe ser de grava», según el sistema de drenaje; puede reemplazarse por placas porosas | sin grava cuando se lava con aire | [R1 C.Fi.1 e, p. 253; lavado iii, p. 254] |
-| Falso fondo o drenaje (`falso_fondo`) | tubería perforada; bloques de arcilla; bloques o canaletas de acero o plástico; boquillas; prefabricados de hormigón; placas porosas (RAS); fondos Leopold y Wheeler, tuberías perforadas y vigas prefabricadas (INAA) | según el lavado | [R1 tabla C.Fi.1.4, p. 256]; [R2 B.3, p. 42] |
+| **Filtro rápido:** grava de soporte (`grava`) | el RAS dice «El lecho de soporte que sustenta la arena debe ser de grava», según el sistema de drenaje; puede reemplazarse por placas porosas | sin grava cuando se lava con aire | [R1 C.Fi.1 e, p. 253; lavado iii, p. 254] |
+| **Filtro rápido:** falso fondo o drenaje (`falso_fondo`) | tubería perforada; bloques de arcilla; bloques o canaletas de acero o plástico; boquillas; prefabricados de hormigón; placas porosas (RAS); fondos Leopold y Wheeler, tuberías perforadas y vigas prefabricadas (INAA) | según el lavado | [R1 tabla C.Fi.1.4, p. 256]; [R2 B.3, p. 42] |
 | Canaletas de lavado (`canaletas`) | sin material en las fuentes leídas; INAA da su pendiente (≈ 1 %) y su separación | — | [R2 B.4, pp. 42–43] |
-| Drenaje del filtro lento | ladrillos tendidos de canto, tubos de PVC perforados en espina de pescado, o bloques de hormigón poroso | — | [R2 §9.3.3 f, p. 34]; [R1 C.Fi.2 k, p. 262] |
+| **Filtro lento** (sin receta): drenaje | ladrillos tendidos de canto, tubos de PVC perforados en espina de pescado, o bloques de hormigón poroso | — | [R2 §9.3.3 f, p. 34]; [R1 C.Fi.2 k, p. 262] |
+
+Los drenajes **no se mezclan** (consejo del 01/12): el rápido usa falso fondo con boquillas,
+bloques, viguetas, placas porosas o tubería perforada bajo grava de soporte por subcapas, porque se
+lava a contracorriente; el lento usa ladrillos de canto, tubos perforados en espina o bloques porosos
+bajo una grava fina de tres capas, y no se lava a contracorriente. Las filas «Filtro lento» de §4 no
+valen para la receta del rápido.
 
 ## 4. Rangos habituales
 
@@ -131,6 +142,7 @@ C.Fi.2, pp. 253–262]; [R2 §9.3.3–9.3.4, pp. 34–46].
 | P4 | `lento_arena` sin receta (frecuente en plantas pequeñas) | [R1 C.Fi.2]; [R2 §9.3.3] | receta de caja con arena, grava en tres capas, drenes en espina y vertederos de entrada y salida |
 | P5 | Filtros gruesos de la FiME sin subtipo | [R1 C.Fi.3] | subtipos `grueso_dinamico` y `grueso_ascendente` (decisión del usuario) |
 | P6 | Materiales del falso fondo y las canaletas | [R1 tabla C.Fi.1.4] | atributo del diseño o catálogo; mientras, `—` |
+| P7 | Las capas del filtro (lecho, grava, falso fondo, cámara) no se leen en una captura: el muro las tapa | consejo del 01/12 | corte de sección del filtro (plano de corte de la vista o pieza seccionada) para la captura de aprobación |
 
 ## 9. Fuentes citadas
 

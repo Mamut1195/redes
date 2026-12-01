@@ -2485,6 +2485,16 @@ mod tests {
         assert!(tube_faces > 0, "the pipe vanished up close");
     }
 
+    /// Council of 01/12 on F20-06: the exact stretch kept in front of the near plane, for both
+    /// mixed orientations and the two whole cases.
+    #[test]
+    fn the_in_front_range_keeps_exactly_the_stretch_beyond_the_near_plane() {
+        assert_eq!(in_front_range(9.0, -1.0, 1.0), Some((0.0, 0.8)));
+        assert_eq!(in_front_range(-1.0, 9.0, 1.0), Some((0.2, 1.0)));
+        assert_eq!(in_front_range(2.0, 5.0, 1.0), Some((0.0, 1.0)));
+        assert_eq!(in_front_range(0.5, -3.0, 1.0), None);
+    }
+
     /// A selected baked pipe keeps its shading in the selection tint: its faces are not one flat
     /// colour (fog aside), so it reads as a round pipe and not as a ribbon (F20-14).
     #[test]
