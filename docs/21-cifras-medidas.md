@@ -308,6 +308,14 @@ Cambiar `CARGO_INCREMENTAL` invalida también las dependencias de `vendor/rune` 
 compiladas con la misma bandera que el workspace): la primera compilación tras el cambio paga Rune
 entero. Después, el incremental baja el ciclo de pruebas de un crate a decenas de segundos, a cambio
 de un `target/` mucho más grande.
+
+### 4.13 Pasada completa de mutación (01/12/2026)
+
+`powershell -NoProfile -File scripts/mutar.ps1` sobre main `4d52d87`: **196 mutaciones en 37,8 min,
+0 supervivientes**. Tres salieron «no aplicable» porque F20 había movido su código; se renovaron sus
+patrones (`tee-referencia-en-el-ramal`, `inspector-forma-sin-ambar`, `camara-boca-sin-diseno`) y las
+tres salen «Detectada» con `-Solo`.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

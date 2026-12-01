@@ -564,8 +564,8 @@ $mutaciones = @(
     @{
         Nombre = "tee-referencia-en-el-ramal"
         Archivo = "crates/redes-core/src/bake.rs"
-        Patron = 'Some\(\(_, i, _\)\) => i,'
-        Reemplazo = 'Some((_, _, j)) => j,'
+        Patron = 'Some\(\(i, _\)\) => i,'
+        Reemplazo = 'Some((_, j)) => j,'
         Prueba = "the_reference_of_a_tee_is_on_its_run_whatever_the_codes"
         Que = "empezar el marco de una tee por la salida en vez de por la entrada del tramo recto (F17-05)"
     },
@@ -1132,7 +1132,7 @@ $mutaciones = @(
     @{
         Nombre = "inspector-forma-sin-ambar"
         Archivo = "crates/redes-app/src/piece_labels.rs"
-        Patron = 'generic: origin != ORIGIN_DESIGN,'
+        Patron = 'generic: !origin_is_sourced\(&origin\),'
         Reemplazo = 'generic: false,'
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
         Paquete = "redes-app"
@@ -1195,7 +1195,7 @@ $mutaciones = @(
     @{
         Nombre = "camara-boca-sin-diseno"
         Archivo = "tools/blender/build_intake_break_chamber.receta.json"
-        Patron = '"opening_size_mm": \{ "desde": "atributo_opcional", "clave": "diametro_tapa", "unidad": "mm", "si_falta": \{ "desde": "forma", "valor": 600, "unidad": "mm" \} \}'
+        Patron = '"opening_size_mm": \{ "desde": "atributo_opcional", "clave": "diametro_tapa", "unidad": "mm", "si_falta": \{ "desde": "forma", "valor": 600, "unidad": "mm", "sin_fuente": true \} \}'
         Reemplazo = '"opening_size_mm": { "desde": "forma", "valor": 600, "unidad": "mm" }'
         Prueba = "a_chamber_opening_is_the_design_cover_size_or_the_sourced_shape"
         Paquete = "redes-core"
