@@ -1896,8 +1896,8 @@ mod tests {
             .extras
             .insert(ORIGINS_EXTRA.into(), set["origins"].to_string());
         let origins = piece_origins(&piece);
-        // 8 optional attributes and 11 shapes without a source (council of 30/11).
-        assert_eq!(origins.len(), 19, "{origins:?}");
+        // 9 optional attributes and 12 shapes without a source (council of 30/11, F20-03).
+        assert_eq!(origins.len(), 21, "{origins:?}");
         assert!(origins.contains(&("cone_type".to_string(), ORIGIN_RECIPE_UNSOURCED.to_string())));
         piece.extras.insert(ORIGINS_EXTRA.into(), "[]".into());
         assert!(piece_origins(&piece).is_empty());
@@ -2606,6 +2606,35 @@ mod tests {
 
     const PVC_CLASS: &str = "S 16 (0,80 MPa)";
 
+    /// F20-03: the pipe recipe draws every joint of the catalogue that couples or flanges plain
+    /// ends, so the row's joint reaches the piece instead of the recipe's shape table.
+    #[test]
+    fn a_coupled_or_flanged_joint_of_the_catalogue_reaches_the_pipe() {
+        use crate::catalogue::Joint;
+        let r = pipe_recipe();
+        let mut p = crate::demo_cadena::cadena();
+        let l = water_pipe(&p, "PVC", 110, Some(PVC_CLASS));
+        for (joint, drawn) in [
+            (Joint::Electrofusion, "electrofusion"),
+            (Joint::Mechanical, "mecanica"),
+            (Joint::Flange, "brida"),
+        ] {
+            let mut c = demo_catalogue(PVC_CATALOGUE);
+            c.pipes
+                .iter_mut()
+                .find(|q| q.dn == 110.0 && q.class == PVC_CLASS)
+                .unwrap()
+                .joints = vec![joint];
+            assign(&mut p, Network::Agua, c);
+            let set = r.recipe.params_for_link(&p, &l).unwrap();
+            assert_eq!(set["joint_type"], Json::from(drawn));
+            assert_eq!(
+                set["specification"]["joint_type"],
+                Json::from(FROM_CATALOGUE)
+            );
+        }
+    }
+
     #[test]
     fn two_catalogues_give_the_same_pipe_two_pieces_with_their_measures() {
         let r = pipe_recipe();
@@ -2783,7 +2812,7 @@ mod tests {
         let mut p = crate::demo_cadena::cadena();
         let mut c = demo_catalogue(PVC_CATALOGUE);
         for row in &mut c.pipes {
-            row.joints = vec![catalogue::Joint::Flange];
+            row.joints = vec![catalogue::Joint::Threaded];
         }
         assign(&mut p, Network::Agua, c);
         let set = r
@@ -2795,7 +2824,7 @@ mod tests {
             set["specification"]["joint_type"]
                 .as_str()
                 .unwrap()
-                .starts_with("junta «brida» que la receta no dibuja"),
+                .starts_with("junta «roscada» que la receta no dibuja"),
             "{}",
             set["specification"]
         );

@@ -519,6 +519,7 @@ completo y la pieza sustituye a la de `parts.rs` en el visor, con y sin `--gpu3d
 | `connections` | `conexiones`: los tramos que llegan al pozo | dato (ver §12.3) |
 | `construction_system`, `cone_type`, `cover_diameter_mm`, `cover_class`, `step_material` | `atributo_opcional` (`sistema_constructivo`, `tipo_cono`, `diametro_tapa`, `tipo_tapa`, `material_escalones`) | del diseño; sin él, sin dato del sistema (cuerpo de una pieza), cono excéntrico (sin fuente), paso libre de 600 mm, sin clase y escalones sin material (`—`, consejo del 30/11) |
 | `precast_base_height_m`, `channel_depth_ratio`, `bench_slope` | `atributo_opcional` (`altura_base`, `relacion_canal`, `pendiente_banqueta`) | del diseño; sin él, la base toma lo que dejan los anillos enteros (sin fuente), cañuela hasta 3/4 del DN de la salida y banqueta al 5 % (ESSMAR) |
+| `connection_seal`, `seal_thickness_m` | `atributo_opcional` (`junta_conexion`) y forma sin fuente | junta tubo–pozo: solo si el diseño la declara, un collar de 0,02 m alrededor del DN en todo el espesor de la pared, contado en el despiece (F20-03) |
 | `origins` | `origenes` | de dónde salió cada atributo opcional y qué formas no tienen fuente |
 | `base_thickness_m`, `base_projection_m` | forma | losa de 0,20 m, Ø = DI + 0,60 m |
 | `cone_min_depth_m`, `cast_cone_height_m`, `precast_cone_height_m` | forma | cono solo si el pozo mide más de 1,45 m; 0,80 m vaciado en sitio, 1,20 m prefabricado |

@@ -13,6 +13,8 @@
     "cone_type": { "desde": "atributo_opcional", "clave": "tipo_cono", "si_falta": { "desde": "forma", "valor": "excentrico", "sin_fuente": true } },
     "cover_diameter_mm": { "desde": "atributo_opcional", "clave": "diametro_tapa", "unidad": "mm", "si_falta": { "desde": "forma", "valor": 600, "unidad": "mm" } },
     "cover_class": { "desde": "atributo_opcional", "clave": "tipo_tapa", "si_falta": { "desde": "sin_dato" } },
+    "connection_seal": { "desde": "atributo_opcional", "clave": "junta_conexion", "si_falta": { "desde": "sin_dato" } },
+    "seal_thickness_m": { "desde": "forma", "valor": 0.02, "unidad": "m", "sin_fuente": true },
     "step_material": { "desde": "atributo_opcional", "clave": "material_escalones", "si_falta": { "desde": "sin_dato" } },
     "precast_base_height_m": { "desde": "atributo_opcional", "clave": "altura_base", "unidad": "m", "si_falta": { "desde": "forma", "valor": "resto_de_anillos_enteros", "sin_fuente": true } },
     "channel_depth_ratio": { "desde": "atributo_opcional", "clave": "relacion_canal", "si_falta": { "desde": "forma", "valor": 0.75 } },
@@ -52,6 +54,7 @@
     "losa_superior": { "medida": "volumen", "descripcion": "losa superior (de reparto alrededor de la boca, o cierre del pozo sin cono)", "fuente": ["diseño", "receta"] },
     "banqueta": { "medida": "volumen", "descripcion": "banqueta con cañuelas", "fuente": ["diseño", "receta"], "opcional": true },
     "escalones": { "medida": "piezas", "descripcion": "escalones de acceso", "fuente": ["diseño", "receta"], "opcional": true },
+    "junta_conexion": { "medida": "piezas", "descripcion": "junta tubo–pozo (una por tubo)", "fuente": ["diseño"], "opcional": true },
     "marco": { "medida": "piezas", "descripcion": "marco de la tapa", "fuente": ["diseño", "receta"] },
     "tapa": { "medida": "piezas", "descripcion": "tapa", "fuente": ["diseño", "receta"] }
   }

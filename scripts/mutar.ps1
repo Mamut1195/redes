@@ -1155,6 +1155,24 @@ $mutaciones = @(
         Prueba = "an_unsourced_shape_reads_amber_in_metres"
         Paquete = "redes-app"
         Que = "mostrar una forma sin fuente en metros como numero suelto (consejo 30/11, F20-02)"
+    },
+    @{
+        Nombre = "tubo-sin-manguito-ni-brida"
+        Archivo = "tools/blender/build_pipe.receta.json"
+        Patron = '"termofusion", "electrofusion", "mecanica", "brida"\]'
+        Reemplazo = '"termofusion"]'
+        Prueba = "a_coupled_or_flanged_joint_of_the_catalogue_reaches_the_pipe"
+        Paquete = "redes-core"
+        Que = "no dibujar la junta de electrofusion, mecanica o brida que da el catalogo (F20-03)"
+    },
+    @{
+        Nombre = "inspector-junta-pozo-sin-nombre"
+        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Patron = '"connection_seal" => "junta tubo[^"]*pozo",'
+        Reemplazo = ''
+        Prueba = "adaptable_measures_say_whether_the_design_gave_them"
+        Paquete = "redes-app"
+        Que = "mostrar la junta tubo-pozo con su nombre interno en el inspector (F20-03)"
     }
 )
 

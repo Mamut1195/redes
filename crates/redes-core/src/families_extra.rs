@@ -328,6 +328,15 @@ const ATTRS: &[(&str, &[AttrSpec])] = &[
                 false,
                 "mat",
             ),
+            // F20-03: the pipe-to-manhole joint; without it nothing is drawn nor counted.
+            (
+                "junta_conexion",
+                "Junta tubo–pozo",
+                "none",
+                "text",
+                false,
+                "mat",
+            ),
             // F20-02, council Q1 and Q2: without them the recipe draws its shape, in amber.
             (
                 "altura_base",

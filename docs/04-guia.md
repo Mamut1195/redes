@@ -663,7 +663,11 @@ o sin el dato, y el inspector lo dice en «Pieza horneada» («tipo de cono: exc
 receta», en ámbar; «sistema constructivo: sin dato del diseño»). En el pozo son
 `sistema_constructivo`, `tipo_cono`, `diametro_tapa` (paso libre de la boca), `tipo_tapa`,
 `material_escalones` (sin él, `—`: es dato del producto), `altura_base` (base prefabricada),
-`relacion_canal` y `pendiente_banqueta`. Una `forma` que ninguna fuente respalda lleva
+`relacion_canal`, `pendiente_banqueta` y `junta_conexion` (la junta tubo–pozo que usa el proyecto,
+p. ej. `anillo_epdm`: con ella se dibuja un collar por tubo y el despiece cuenta `junta_conexion`;
+sin ella no se dibuja nada, F20-03). La tubería dibuja la junta que da su catálogo: campana con o
+sin anillo, cordón de termofusión, manguito (`electrofusion`, `mecanica`) o dos bridas (`brida`);
+`roscada` queda como hueco con su motivo. Una `forma` que ninguna fuente respalda lleva
 `"sin_fuente": true` en la receta y sale en ámbar como «forma de la receta, sin fuente» (consejo del
 30/11, pendiente de ratificar). `hornear` resuelve los parámetros de cada
 objeto, busca su `.glb` en la caché y solo llama a Blender, en **un** proceso, para los que faltan.

@@ -1,0 +1,116 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_manhole",
+  "componentes": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo",
+      "cantidad": 0.5075,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "cuerpo",
+      "descripcion": "cuerpo del pozo de una pieza (fuste)",
+      "cantidad": 0.8881,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "cono",
+      "descripcion": "cono de reducción",
+      "cantidad": 0.3966,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "anillos",
+      "descripcion": "anillos prefabricados",
+      "cantidad": null,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": null,
+      "motivo": "el diseño no declara el sistema constructivo (sistema_constructivo): se dibuja el cuerpo de una pieza y se cuenta su volumen"
+    },
+    {
+      "componente": "losa_superior",
+      "descripcion": "losa superior (de reparto alrededor de la boca, o cierre del pozo sin cono)",
+      "cantidad": 0.4319,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "banqueta",
+      "descripcion": "banqueta con cañuelas",
+      "cantidad": 0.1851,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "escalones",
+      "descripcion": "escalones de acceso",
+      "cantidad": 7,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "junta_conexion",
+      "descripcion": "junta tubo–pozo (una por tubo)",
+      "cantidad": 3,
+      "unidad": "u",
+      "material": "anillo_epdm",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "marco",
+      "descripcion": "marco de la tapa",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "fundicion",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "tapa",
+      "descripcion": "tapa",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "fundicion",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    }
+  ]
+}

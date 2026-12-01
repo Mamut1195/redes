@@ -26,6 +26,12 @@ Parts (each a closed solid of revolution with explicit vertices and faces):
 - "cordon": the weld bead of a butt-fused pipe, which has no bell.
 - "junta": rubber ring in the socket groove (only in rubber-ring joints; a cemented socket has
   neither groove nor ring).
+- "manguito": the coupler over a plain-ended joint: electrofusion sleeve or mechanical coupling
+  (F20-03). Its material is the pipe's for electrofusion; a mechanical coupling's is a product
+  fact the catalogue does not carry yet, so it stays without one.
+- "bridas": a flanged pipe's two flanges, one at each end; bolts and flange gasket are not drawn.
+The joint shapes have no source yet (docs/familias/fichas/tuberia.juntas.md): the contract marks
+them `sin_fuente` and the viewer shows them amber.
 Each part is one row of the segment's breakdown (D24); the viewer and `cantidades` multiply the
 segment by the pipes of each link.
 """
@@ -44,7 +50,13 @@ PIECE = "tuberia"
 START_ANCHOR = "entrada"
 END_ANCHOR = "salida"
 SYSTEMS = {"agua", "saneamiento"}
-JOINT_TYPES = {"campana_espiga", "elastomerica", "cementada", "termofusion"}
+JOINT_TYPES = {"campana_espiga", "elastomerica", "cementada", "termofusion", "electrofusion",
+               "mecanica", "brida"}
+# Plain-ended pipes joined by a coupler slid over both ends.
+COUPLED_JOINTS = {"electrofusion", "mecanica"}
+FLANGED_JOINT = "brida"
+# Display name of a part whose material is a product fact the catalogue does not give (D22).
+NO_MATERIAL = "sin_dato"
 # Joints whose socket holds a rubber ring; a cemented socket has none.
 RING_JOINTS = {"campana_espiga", "elastomerica"}
 OTHER_MATERIAL = "otro"
@@ -81,6 +93,10 @@ POSITIVE = [
     "spigot_chamfer_ratio",
     "bead_width_ratio",
     "bead_height_ratio",
+    "coupler_length_ratio",
+    "coupler_wall_ratio",
+    "flange_diameter_ratio",
+    "flange_thickness_ratio",
 ]
 
 
@@ -152,6 +168,15 @@ def layout(p):
     taper = p["bell_taper_ratio"] * (rb - ro)
     bead = p["bead_width_ratio"] * t
     fused = joint == "termofusion"
+    coupled = joint in COUPLED_JOINTS
+    flanged = joint == FLANGED_JOINT
+    plain = fused or coupled or flanged
+    if fused:
+        barrel_end = length - bead
+    elif plain:
+        barrel_end = length
+    else:
+        barrel_end = length - taper
     return {
         "ri": ri,
         "t": t,
@@ -159,6 +184,13 @@ def layout(p):
         "length": length,
         "joint": joint,
         "fused": fused,
+        "coupled": coupled,
+        "flanged": flanged,
+        # Half the coupler sits on each pipe end around the laying length.
+        "coupler_half": 0.5 * p["coupler_length_ratio"] * 2 * ro,
+        "coupler_ro": ro + p["socket_clearance_m"] + p["coupler_wall_ratio"] * t,
+        "flange_ro": p["flange_diameter_ratio"] * ro,
+        "flange_t": p["flange_thickness_ratio"] * t,
         "ring": joint in RING_JOINTS,
         "socket": socket,
         "rs": rs,
@@ -168,10 +200,11 @@ def layout(p):
         "taper": taper,
         "bead": bead,
         "bead_height": p["bead_height_ratio"] * t,
-        # A butt-fused pipe is plain to its end; a socketed one stops where the taper starts.
-        "barrel_end": length - bead if fused else length - taper,
-        # Fused ends are planed square; a spigot is chamfered to enter the ring.
-        "chamfer": 0.0 if fused else p["spigot_chamfer_ratio"] * t,
+        # A butt-fused pipe stops under its bead, a coupled or flanged one runs to its end and a
+        # socketed one stops where the taper starts.
+        "barrel_end": barrel_end,
+        # Plain ends are cut square; a spigot is chamfered to enter the ring.
+        "chamfer": 0.0 if plain else p["spigot_chamfer_ratio"] * t,
     }
 
 
@@ -220,6 +253,20 @@ def bead_outline(g):
             (g["ro"] + g["bead_height"], x1), (g["ri"], x1)]
 
 
+def coupler_outline(g):
+    """Coupler slid over the joint: half over the end of this pipe, half over the next one."""
+    x0, x1 = g["length"] - g["coupler_half"], g["length"] + g["coupler_half"]
+    r0 = g["ro"] + (g["coupler_ro"] - g["ro"]) / 3
+    return [(r0, x0), (g["coupler_ro"], x0), (g["coupler_ro"], x1), (r0, x1)]
+
+
+def flange_outlines(g):
+    """The two flanges of a flanged pipe, each a ring on the barrel at one end."""
+    ft, ro, rf = g["flange_t"], g["ro"], g["flange_ro"]
+    return [[(ro, x0), (rf, x0), (rf, x0 + ft), (ro, x0 + ft)]
+            for x0 in (0.0, g["length"] - ft)]
+
+
 def gasket_outline(p, g):
     start, end = p["gasket_span"]
     floor = g["length"]
@@ -266,8 +313,12 @@ def material(name, rgb):
     return mat
 
 
-def mesh_object(part, outline, segments, mat):
-    verts, faces = revolve(outline, segments)
+def mesh_object(part, outlines, segments, mat):
+    verts, faces = [], []
+    for outline in outlines:
+        v, f = revolve(outline, segments)
+        faces += [[len(verts) + i for i in face] for face in f]
+        verts += v
     mesh = bpy.data.meshes.new(part)
     mesh.from_pydata(verts, [], faces)
     mesh.validate()
@@ -283,10 +334,11 @@ def anchor(name, x, props):
     return empty
 
 
-def tag(obj, p, g, part, mat_name):
+def tag(obj, p, g, part, mat_name, pieces):
     obj["redes_pieza"] = PIECE
     obj["redes_parte"] = part
-    obj["redes_material"] = mat_name
+    if mat_name:
+        obj["redes_material"] = mat_name
     obj["redes_dn_mm"] = p["dn_mm"]
     obj["redes_diametro_exterior_m"] = round(2 * g["ro"], 6)
     obj["redes_diametro_interior_m"] = round(2 * g["ri"], 6)
@@ -294,8 +346,8 @@ def tag(obj, p, g, part, mat_name):
     obj["redes_largo_tendido_m"] = g["length"]
     obj["redes_junta"] = g["joint"]
     obj["redes_fuente"] = p["specification"]["fuente"]
-    # One baked segment is one pipe, bell or joint: the run multiplies them (D24).
-    obj["redes_piezas"] = 1
+    # One baked segment is one pipe, bell or joint (two flanges): the run multiplies them (D24).
+    obj["redes_piezas"] = pieces
 
 
 def build(p):
@@ -303,22 +355,30 @@ def build(p):
     seg = p["segments"]
     pipe_mat = material(material_key(p["pipe_material"]),
                         colour(p["system"], p["pipe_material"]))
-    parts = [("cuerpo", barrel_outline(g), pipe_mat, p["pipe_material"])]
+    parts = [("cuerpo", [barrel_outline(g)], pipe_mat, p["pipe_material"], 1)]
     if g["fused"]:
-        parts.append(("cordon", bead_outline(g), pipe_mat, p["pipe_material"]))
+        parts.append(("cordon", [bead_outline(g)], pipe_mat, p["pipe_material"], 1))
+    elif g["coupled"]:
+        if g["joint"] == "electrofusion":
+            parts.append(("manguito", [coupler_outline(g)], pipe_mat, p["pipe_material"], 1))
+        else:
+            parts.append(("manguito", [coupler_outline(g)],
+                          material(NO_MATERIAL, NEUTRAL_GREY), None, 1))
+    elif g["flanged"]:
+        parts.append(("bridas", flange_outlines(g), pipe_mat, p["pipe_material"], 2))
     else:
-        parts.append(("campana", bell_outline(p, g), pipe_mat, p["pipe_material"]))
+        parts.append(("campana", [bell_outline(p, g)], pipe_mat, p["pipe_material"], 1))
     if g["ring"]:
         ring = material(p["gasket_material"],
                         MATERIAL_COLOURS.get(p["gasket_material"], NEUTRAL_GREY))
-        parts.append(("junta", gasket_outline(p, g), ring, p["gasket_material"]))
+        parts.append(("junta", [gasket_outline(p, g)], ring, p["gasket_material"], 1))
 
     root = bpy.data.objects.new(f"{PIECE}__DN{p['dn_mm']}", None)
     scene = bpy.context.scene
     scene.collection.objects.link(root)
-    for part, outline, mat, mat_name in parts:
-        obj = mesh_object(part, outline, seg, mat)
-        tag(obj, p, g, part, mat_name)
+    for part, outlines, mat, mat_name, pieces in parts:
+        obj = mesh_object(part, outlines, seg, mat)
+        tag(obj, p, g, part, mat_name, pieces)
         obj.parent = root
         scene.collection.objects.link(obj)
     for name, x in [(START_ANCHOR, 0.0), (END_ANCHOR, g["length"])]:

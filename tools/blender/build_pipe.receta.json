@@ -58,7 +58,7 @@
     },
     "joint_type": {
       "desde": "catalogo", "campo": "junta",
-      "valores": ["elastomerica", "cementada", "termofusion"],
+      "valores": ["elastomerica", "cementada", "termofusion", "electrofusion", "mecanica", "brida"],
       "sin_catalogo": {
         "desde": "forma",
         "valor": { "pead": "termofusion", "otro": "campana_espiga" }
@@ -69,22 +69,29 @@
       }
     },
     "specification": { "desde": "especificacion" },
-    "socket_depth_ratio": { "desde": "forma", "valor": 0.5 },
-    "socket_depth_min_m": { "desde": "forma", "valor": 0.08, "unidad": "m" },
-    "socket_clearance_m": { "desde": "forma", "valor": 0.002, "unidad": "m" },
-    "bell_wall_ratio": { "desde": "forma", "valor": 1.0 },
-    "bell_taper_ratio": { "desde": "forma", "valor": 3.0 },
-    "spigot_chamfer_ratio": { "desde": "forma", "valor": 1.5 },
-    "gasket_span": { "desde": "forma", "valor": [0.55, 0.8] },
+    "socket_depth_ratio": { "desde": "forma", "valor": 0.5, "sin_fuente": true },
+    "socket_depth_min_m": { "desde": "forma", "valor": 0.08, "unidad": "m", "sin_fuente": true },
+    "socket_clearance_m": { "desde": "forma", "valor": 0.002, "unidad": "m", "sin_fuente": true },
+    "bell_wall_ratio": { "desde": "forma", "valor": 1.0, "sin_fuente": true },
+    "bell_taper_ratio": { "desde": "forma", "valor": 3.0, "sin_fuente": true },
+    "spigot_chamfer_ratio": { "desde": "forma", "valor": 1.5, "sin_fuente": true },
+    "gasket_span": { "desde": "forma", "valor": [0.55, 0.8], "sin_fuente": true },
     "gasket_material": { "desde": "forma", "valor": "caucho" },
-    "bead_width_ratio": { "desde": "forma", "valor": 1.5 },
-    "bead_height_ratio": { "desde": "forma", "valor": 0.6 },
+    "bead_width_ratio": { "desde": "forma", "valor": 1.5, "sin_fuente": true },
+    "bead_height_ratio": { "desde": "forma", "valor": 0.6, "sin_fuente": true },
+    "coupler_length_ratio": { "desde": "forma", "valor": 1.5, "sin_fuente": true },
+    "coupler_wall_ratio": { "desde": "forma", "valor": 1.5, "sin_fuente": true },
+    "flange_diameter_ratio": { "desde": "forma", "valor": 1.6, "sin_fuente": true },
+    "flange_thickness_ratio": { "desde": "forma", "valor": 2.0, "sin_fuente": true },
+    "origins": { "desde": "origenes" },
     "segments": { "desde": "forma", "valor": 24 }
   },
   "despiece": {
     "cuerpo": { "medida": "piezas", "descripcion": "tubo de longitud comercial", "fuente": ["diseño", { "especificacion": "segment_length_m" }] },
     "campana": { "medida": "piezas", "descripcion": "campana del tubo (de fábrica, va con el tubo)", "fuente": [{ "especificacion": "joint_type" }], "opcional": true },
     "cordon": { "medida": "piezas", "descripcion": "soldadura por termofusión", "fuente": [{ "especificacion": "joint_type" }], "opcional": true },
-    "junta": { "medida": "piezas", "descripcion": "anillo de caucho de la junta", "fuente": [{ "especificacion": "joint_type" }], "opcional": true }
+    "junta": { "medida": "piezas", "descripcion": "anillo de caucho de la junta", "fuente": [{ "especificacion": "joint_type" }], "opcional": true },
+    "manguito": { "medida": "piezas", "descripcion": "manguito de la junta (electrofusión o unión mecánica)", "fuente": [{ "especificacion": "joint_type" }], "opcional": true },
+    "bridas": { "medida": "piezas", "descripcion": "bridas del tubo (pernos y empaque no se dibujan)", "fuente": [{ "especificacion": "joint_type" }], "opcional": true }
   }
 }

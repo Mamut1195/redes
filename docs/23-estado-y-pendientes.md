@@ -53,6 +53,15 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **F20-03 hecho (30/11), pendiente del consejo.** Fichas en borrador `tuberia.materiales`,
+  `tuberia.juntas` y `tuberia.union-pozo` (fuentes y pendientes en cada §9). Receta del tubo: juntas
+  `electrofusion`/`mecanica` (parte `manguito`) y `brida` (parte `bridas`, 2 por tubo); todas las
+  formas de la junta con `sin_fuente` y parámetro `origenes`. Pozo: atributo opcional
+  `junta_conexion` → collar por tubo y componente `junta_conexion` del despiece. Capturas en
+  `out/f20-03/` (`LEEME.md`). Abiertos (tickets propuestos): campos de catálogo para campana,
+  manguito y brida (P4, P5 de `tuberia.juntas`), longitud útil frente a total, PEAD en rollo, la
+  forma «resto → campana con anillo» en PVC cementado, `conexiones_pozo` en el catálogo, y que el
+  tramo cortado de un tubo con bridas no reubica la brida del extremo.
 - **Consejo del 30/11 sobre F20-02 (pendiente de ratificar por el usuario).** Las cinco fichas de
   alcantarillado quedan «aprobadas por el consejo»; decisiones Q1–Q11 en D20. Registro: 311
   subtipos (fuera `saneamiento.pozo` · `inspeccion_rectangular`, `camara.compensacion`,
