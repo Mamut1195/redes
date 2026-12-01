@@ -1,0 +1,222 @@
+# Pozo de inspección circular (`saneamiento.pozo` · `inspeccion`)
+
+| Familia | Subtipo | Receta | Estado |
+|---|---|---|---|
+| `saneamiento.pozo` | `inspeccion` | `tools/blender/build_manhole.receta.json` | borrador (F20-01), pendiente de aprobación del usuario |
+
+> Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
+> son valores por defecto ni reglas, y la app no corrige el diseño con ellos. Método: [LEEME](LEEME.md).
+> Fuentes leídas el 30/11/2026; referencias [R#] en §9.
+
+## 1. Qué es
+
+Estructura vertical, normalmente cilíndrica, que une tramos de alcantarillado y da acceso desde la
+superficie para inspeccionarlos y limpiarlos [R1, «Cámara o pozo de inspección», glosario]. En el
+fondo lleva una **cañuela** (media caña) que orienta el flujo [R1 art. 154.6] y, a los lados, la
+banqueta donde se para el operario [R3 p. 55].
+
+Nombres: pozo o cámara de inspección (Colombia, Ecuador), pozo de visita (México), buzón (Perú),
+pozo de registro (España).
+
+## 2. Cuándo se usa y cuándo no
+
+**Se usa** (Colombia, [R1 art. 154.1]): al inicio de la red; en los cambios de dirección; en los
+cambios de diámetro, material y pendiente; en la confluencia de más de dos tuberías; y a una
+distancia máxima de 120 m en tramos con aportes y 300 m en interceptores y emisarios sin aportes. La
+especificación de ESSMAR repite los casos y deja la distancia a la empresa [R2 §5.3].
+
+México recomienda separaciones según el diámetro del tramo [R3 p. 71]:
+
+| Diámetro del tramo | Separación máxima recomendada |
+|---|---|
+| 20 a 61 cm | 125 m |
+| > 61 y ≤ 122 cm | 150 m |
+| > 122 y ≤ 305 cm | 175 m |
+
+(ampliables hasta un 10 % por los cruces de calles; el Reglamento de Construcciones del D. F. da
+otras: 125–135 m, 175–190 m y 250–275 m [R3 p. 71, tabla 3.3]).
+
+**Número de tubos y ángulos:** como máximo cuatro tubos, y el ángulo entre la entrada dominante y la
+salida no menor de 90° [R2 §5.2]; en México, como máximo tres tubos que descargan y uno de salida
+[R3 p. 71]; en Colombia, evitar deflexiones entre entrada y salida mayores de 90° y entradas
+opuestas entre sí [R1 art. 154.2].
+
+**No es este subtipo:**
+
+| Situación | Fuente | Clave del registro |
+|---|---|---|
+| Desnivel entre la batea de entrada y la de salida mayor de 0,75 m | [R1 art. 155.1] | `saneamiento.pozo` · `caida_exterior`, `caida_interior` o `caida_escalonada` |
+| Tubos de más de 900 mm o profundidad mayor de 7,0 m (rasante a batea más baja): diseño hidráulico y estructural propio | [R1 art. 154.3] | `inspeccion_rectangular`, o familia de cámara según la entrega |
+| Estructura sin ingreso de personas, solo para equipos (Ø interno mínimo 0,6 m) | [R1 art. 154.3] | `saneamiento.caja` · `inspeccion` |
+| Inicio de tramo con boca de inspección y limpieza (Ø ≥ 200 mm) | [R1 art. 154.4] | `saneamiento.pozo` · `limpieza` |
+| Velocidad de entrada > 5 m/s: disipación de energía | [R1 art. 154.8] | `saneamiento.pozo` · `disipador` |
+
+**Pistas para el agente de ingesta:** nodo de SWMM o de Civil 3D con tapa y solera, cilíndrico, sin
+dato de caída o con desnivel entre bateas de 0,75 m o menos → `inspeccion`. Si la entrega da un
+desnivel mayor y no dice el tipo de caída, el agente **pregunta** (no elige entre exterior, interior
+o escalonada). Si es rectangular (largo y ancho), es `inspeccion_rectangular`. El agente no calcula
+el desnivel para decidir: usa las cotas que trae la entrega y, si faltan, pregunta.
+
+## 3. Partes y materiales reales
+
+| Parte (componente del despiece, D24) | Material habitual | Variantes | Fuente |
+|---|---|---|---|
+| Plantilla de asiento | material base compactado al 95 % Proctor, ≥ 10 cm; de hormigón armado en terreno blando | — | [R3 p. 55] |
+| Losa de fondo (solera) | hormigón armado impermeabilizado f'c 28 MPa | prefabricada como «base» con arranque del fuste | [R2 §5.4.1]; [R4] |
+| Cañuela y banqueta | hormigón 24,5 MPa esmaltado con cemento; o mortero | en pozos de PEAD vienen moldeadas de fábrica | [R2 §5.4.2]; [R3 pp. 51, 55] |
+| Cuerpo (fuste) | hormigón armado vaciado en sitio, o anillos prefabricados de hormigón | PEAD, poliéster reforzado con fibra de vidrio, concreto polimérico | [R2 §5.4.3]; [R3 p. 50]; [R4] |
+| Cono de reducción | hormigón armado; concéntrico o excéntrico (asimétrico) | sin cono en pozos someros: losa superior plana | [R2 §5.4.5]; [R3 p. 49]; [R4] |
+| Módulo o anillo de ajuste | hormigón prefabricado, 10 cm | — | [R4] |
+| Losa superior o de reparto alrededor de la boca | hormigón armado 28 MPa, 0,20 m | hormigón en masa 150 × 150 × 20 cm | [R2 §5.4.6]; [R4] |
+| Escalones (peldaños, pates) | varilla corrugada n.º 5 con pintura epóxica | polipropileno en U; acero o fundición plastificados | [R2 §5.4.4]; [R4]; [R3 p. 55] |
+| Marco (aro, brocal) | fundición dúctil, fundido en la losa superior | — | [R2 §5.4.6]; [R4]; [R3 p. 49] |
+| Tapa | fundición dúctil o polipropileno de alto impacto; para tráfico pesado | fundición, concreto, polietileno, con respiraderos | [R2 §5.4.7]; [R3 p. 55]; [R4] |
+| Junta tubo–pozo | sello hermético; junta de caucho EPDM (EN 681-1) | manga de empotramiento de poliuretano; unión de campana con anillo elastomérico | [R2 §5.4.3]; [R4]; [R3 pp. 50, 54] |
+| Banda de estanqueidad en juntas frías | banda termoplástica de PVC | — | [R2 §5.4.1] |
+| Junta entre anillos prefabricados | junta de estanquidad | — | [R5 p. 46] |
+| Revestimiento interior | pintura epóxica resistente a aguas residuales | — | [R2 §5.4.3] |
+
+## 4. Rangos habituales
+
+**Diámetro interior según el mayor tubo conectado:**
+
+| Mayor tubo conectado | Ø interior | Fuente |
+|---|---|---|
+| 200 a 500 mm | 1,20 m | Colombia [R1 art. 154.3, tabla 19]; [R2 §5.4, tabla 1] |
+| > 500 hasta 750 mm | 1,50 m | [R1 tabla 19] |
+| > 750 hasta 900 mm | 1,80 m | [R1 tabla 19] |
+| hasta 0,76 m (entronques hasta 0,45 m) | 1,00 m («pozo común») | México [R3 p. 55] |
+| > 0,76 hasta 1,07 m / hasta 1,22 m / > 1,50 m | 1,50 / 1,80 / 2,00 m («pozo especial») | [R3 p. 55, tabla 2.30] |
+| — | 1,20 m (pozo prefabricado de hormigón armado, ejemplo) | España [R4] |
+
+Las dos regiones no coinciden para un mismo tubo (1,20 m en Colombia y 1,00 m en México para tubos de
+hasta 500 mm): la ficha no elige, el diámetro es **dato del diseño**.
+
+**Otras medidas:**
+
+| Medida | Según la fuente | Fuente |
+|---|---|---|
+| Profundidad | hasta 7,0 m sin diseño especial (rasante a batea) | [R1 art. 154.3] |
+| Profundidad (ítems de pago) | de 1,00 a 9,00 m | [R2 §12] |
+| Tolerancias de obra | ± 5 mm en dimensiones; verticalidad 2 % | [R2 §9] |
+| Losa de fondo: espesor | ≥ 0,20 m; 0,25 m en el ejemplo prefabricado | [R2 §5.4.1]; [R4] |
+| Losa de fondo: Ø exterior | 1,80 m para Ø interior 1,20 m (2,10 / 2,40 / 2,60 / 2,80 m para 1,50 / 1,80 / 2,00 / 2,20 m) | [R2 tabla 2] |
+| Pared del fuste | 16 cm en la base prefabricada del ejemplo | [R4] |
+| Cañuela | semicircular, 3/4 del diámetro del tubo al que entrega; banqueta con pendiente del 5 % hacia ella | [R2 §5.4.2] |
+| Cañuela (Colombia) | ancho según la sección mínima que lleva el caudal de diseño, o sección en U que confina el tubo | [R1 art. 154.6] |
+| Cono | se construye si el pozo mide más de 1,45 m; concéntrico, 0,20 m de espesor, altura ≥ 0,80 m | [R2 §5.4.5] |
+| Cono prefabricado (ejemplo) | asimétrico, de Ø 120 a 60 cm, 1,20 m de alto | [R4] |
+| Anillo prefabricado (ejemplo) | 1,00 m de alto | [R4] |
+| Losa superior | 0,20 m; Ø 1,50 m con cono, Ø exterior del fuste sin cono | [R2 §5.4.6] |
+| Boca (paso libre de la tapa) | 600 mm | [R4]; 600 mm en pozo tangencial [R3 p. 56, tabla 2.32] |
+| Marco | Ø exterior 850 mm | [R4] |
+| Tapa: clase de carga | D-400 (EN 124) en calzada; «tráfico pesado» | [R4]; [R2 §5.4.7] |
+| Escalones | cada 0,25 m, el primero a 0,25 m sobre la cañuela, hasta la tapa | [R2 §5.4.4] |
+| Escalón (pate) | polipropileno en U de 330 × 160 mm | [R4] |
+| Prueba de estanqueidad | descenso de la columna de agua ≤ 2 % | [R2 §8] |
+
+## 5. Cómo se construye
+
+**Vaciado en sitio** [R2 §7]: replanteo; corte del pavimento; excavación con entibado y control de
+aguas; armado y vaciado de la losa de fondo con banda de PVC en la junta fría; armado y vaciado de
+muros, cono y losa superior (28 MPa, con formaleta); peldaños; cañuelas esmaltadas; acabado y pintura
+epóxica interior; prueba de estanqueidad antes de recibir [R2 §8]. El marco queda fundido en la losa
+superior, que se apoya sobre un anillo de 2,00 m de material compactado o subbase [R2 §5.4.6–5.4.7].
+La tapa abre hacia aguas arriba [R2 §5.4.7].
+
+**Prefabricado** [R4; R3 pp. 50–51]: solera de hormigón armado; base prefabricada con las
+perforaciones y juntas EPDM para los colectores; anillos y cono asimétrico apilados con junta de
+estanquidad [R5 p. 46]; módulo de ajuste; losa de hormigón alrededor de la boca; marco y tapa; pates;
+pruebas de servicio. En hormigón, las perforaciones para los tubos se hacen en fábrica [R3 p. 50]; en
+PEAD la base viene sellada con el cuerpo y las medias cañas moldeadas [R3 p. 51]. Normas de producto:
+EN 1917 y su complemento UNE 127917 en España [R5]; NMX-C-413-ONNCCE en México [R3 p. 50].
+
+**Unión con el tubo:** sistema que absorba los movimientos diferenciales entre tubo y estructura,
+según el material y el fabricante [R1 art. 154.5]; estructura impermeabilizada por dentro y por fuera
+[R1 art. 154.10].
+
+## 6. Qué datos debe traer el diseño
+
+| Dato | Atributo del registro | Obligatorio para dibujar | Si falta |
+|---|---|---|---|
+| Diámetro interior | `diametro_interior` | sí | `—`; queda la pieza de respaldo (F18-12) |
+| Cota de tapa y cota de solera | `cota_tapa`, `cota_solera` | sí (dan `depth_m`) | sin profundidad no se hornea |
+| Espesor de pared | `espesor_pared` | sí | `—`; la receta no lo supone |
+| Material del cuerpo | `material` | sí | `—` |
+| Tubos que llegan, con su cota de batea y DN | `conexiones` (tramos del plan) | para las anclas y la cañuela | `sin_ancla` y `W_SIN_ANCLA` |
+| Número de entradas y salidas | `numero_entradas`, `numero_salidas` | no | `—` |
+| Cota de terreno | `cota_terreno` | no | — |
+| Sistema constructivo (vaciado en sitio o prefabricado) | **no existe** (propuesto en docs/20 §5: `sistema_constructivo`) | no | — |
+| Tapa: diámetro y clase de carga | **no existen** (propuestos en docs/20 §5: `diametro_tapa`, `tipo_tapa`) | no | — |
+
+## 7. Medidas de la receta: clase y origen
+
+| Parámetro de la receta | `desde` hoy | Clase | Valor de la receta | ¿Cae en lo que se construye? | Fuente |
+|---|---|---|---|---|---|
+| `inner_diameter_m` | atributo `diametro_interior` | dato del diseño | — | — | [R1 tabla 19]; [R3 p. 55] |
+| `depth_m` | `tapa_menos_solera` | dato del diseño | — | — | [R1 art. 154.3] |
+| `wall_thickness_m` | atributo `espesor_pared` | dato del diseño | — | — | [R4] (16 cm) |
+| `body_material` | atributo `material` | dato del diseño | — | — | [R2]; [R3 p. 50] |
+| `connections` | `conexiones` | dato del diseño | — | — | — |
+| `base_thickness_m` | forma | adaptable al sitio | 0,20 m | sí (≥ 0,20 m; 0,25 m en el ejemplo) | [R2 §5.4.1]; [R4] |
+| `base_overhang_m` | forma | adaptable al sitio | 0,10 m (Ø losa 1,70 m con DI 1,20 y pared 0,15) | no del todo: Ø losa 1,80 m para DI 1,20 | [R2 tabla 2] |
+| `cone_type` | forma | adaptable al sitio | excéntrico | sí (concéntrico o excéntrico) | [R3 p. 49]; [R2 §5.4.5]; [R4] |
+| `cone_height_m` | forma | forma de catálogo | 0,60 m | no: ≥ 0,80 m [R2]; 1,20 m en el prefabricado [R4] | [R2 §5.4.5]; [R4] |
+| `min_barrel_height_m` | forma | forma de catálogo | 0,30 m | sin fuente | — |
+| Regla «sin cono si no cabe» | forma | adaptable al sitio | losa plana cuando el cono no cabe sobre el fuste mínimo | parecida: sin cono si el pozo mide ≤ 1,45 m | [R2 §5.4.5] |
+| `opening_diameter_m` | forma | forma de catálogo | 0,60 m | sí (600 mm de paso) | [R4] |
+| `frame_height_m` | forma | forma de catálogo | 0,10 m | sin fuente | — |
+| `frame_width_m` | forma | forma de catálogo | 0,08 m (Ø exterior 0,76 m) | no del todo: Ø exterior 850 mm en el ejemplo | [R4] |
+| `frame_seat_m` | forma | forma de catálogo | 0,03 m | sin fuente | — |
+| `cover_thickness_m` | forma | forma de catálogo | 0,05 m | sin fuente | — |
+| `cover_clearance_m` | forma | forma de catálogo | 0,005 m | sin fuente | — |
+| `cover_material` | forma | adaptable al sitio | fundición | sí (fundición dúctil, polipropileno, concreto, polietileno) | [R2 §5.4.7]; [R3 p. 55]; [R4] |
+| `step_first_height_m` | forma | forma de catálogo | 0,40 m | no: 0,25 m sobre la cañuela | [R2 §5.4.4] |
+| `step_spacing_m` | forma | forma de catálogo | 0,30 m | no: 0,25 m | [R2 §5.4.4] |
+| `step_top_clearance_m` | forma | forma de catálogo | 0,25 m | sin fuente («hasta la tapa» [R2]) | [R2 §5.4.4] |
+| `step_width_m` | forma | forma de catálogo | 0,30 m | cerca: pate de 330 mm | [R4] |
+| `step_projection_m` | forma | forma de catálogo | 0,15 m | cerca: pate de 160 mm | [R4] |
+| `step_embed_m` | forma | forma de catálogo | 0,05 m | sin fuente | — |
+| `step_bar_m` | forma | forma de catálogo | 25 mm | cerca: varilla n.º 5 (5/8", ≈ 16 mm) | [R2 §5.4.4] |
+| `step_material` | forma | adaptable al sitio | polipropileno | sí (PP, acero con epoxi, fundición plastificada) | [R4]; [R2 §5.4.4]; [R3 p. 55] |
+| Banqueta: ancho del canal | regla de la receta | forma de catálogo | = DN de la salida | sí en Colombia (según caudal o U) [R1 art. 154.6] | [R1]; [R2 §5.4.2] |
+| Banqueta: alto | regla de la receta | forma de catálogo | DN/2, fondo plano | no: cañuela semicircular de 3/4 D | [R2 §5.4.2] |
+| `segments` | forma | forma de catálogo | 48 | (dibujo, no obra) | — |
+
+## 8. Qué cambia en la receta (tickets propuestos)
+
+Nada de esto se arregla en F20-01: son propuestas para F20-02 (alcantarillado) y F20-10 (despiece),
+tras la aprobación de esta ficha.
+
+| # | Diferencia con la obra real | Fuente | Propuesta |
+|---|---|---|---|
+| P1 | El cuerpo es un sólido único (losa + fuste + cono); el prefabricado son base, anillos de 1,00 m y cono apilados con junta | [R4]; [R5 p. 46]; [R3 p. 49] | atributo `sistema_constructivo` (docs/20 §5) y, si es prefabricado, anillos y juntas como objetos con nombre y componentes del despiece |
+| P2 | No hay módulo o anillos de ajuste entre cono y marco | [R4] | parte `ajuste` (forma de catálogo) |
+| P3 | No hay losa superior o de reparto alrededor de la boca | [R2 §5.4.6]; [R4] | parte `losa_superior` (adaptable al sitio: 0,20 m; Ø 1,50 m o 150 × 150 cm) |
+| P4 | Los tubos no tienen junta ni manguito en la pared (EPDM, manga de poliuretano) | [R4]; [R3 p. 54]; [R1 art. 154.5] | componente `junta_conexion` por tubo, del catálogo del fabricante (D22) si lo publica |
+| P5 | Cañuela de fondo plano y alto DN/2, solo para la salida; las entradas no tienen canal | [R2 §5.4.2]; [R3 p. 55] | sección semicircular; canal por cada entrada hasta la salida; banqueta con pendiente hacia la cañuela |
+| P6 | Cono de 0,60 m, por debajo de las fuentes (≥ 0,80 m; 1,20 m) | [R2 §5.4.5]; [R4] | revisar la forma con el usuario |
+| P7 | Escalones a 0,40 m + cada 0,30 m; las fuentes dan 0,25 / 0,25 m | [R2 §5.4.4] | revisar la forma; el paso real lo da el pate del fabricante |
+| P8 | La tapa no tiene clase de carga ni diámetro propios | [R4]; [R2 §5.4.7] | atributos `diametro_tapa` y `tipo_tapa` (docs/20 §5), o `comun.tapa` con `clase_carga` |
+| P9 | Losa de fondo: Ø exterior 1,70 m frente a 1,80 m de la especificación para DI 1,20 m | [R2 tabla 2] | revisar `base_overhang_m` |
+| P10 | No se dibujan banda de PVC en la junta fría, revestimiento epóxico ni plantilla de asiento | [R2 §5.4.1, §5.4.3]; [R3 p. 55] | solo despiece (F20-10), sin geometría; la plantilla queda fuera (es asiento, cerca del movimiento de tierras, D4): **pregunta abierta** |
+
+## 9. Fuentes citadas
+
+| Ref. | Documento | Entidad, país | Edición o fecha | Partes leídas | URL |
+|---|---|---|---|---|---|
+| R1 | Resolución 0330 de 2017, Reglamento Técnico del Sector de Agua Potable y Saneamiento Básico (RAS) | Ministerio de Vivienda, Ciudad y Territorio, Colombia | 08/06/2017, texto compilado con las modificaciones (art. 154 corregido por el art. 9 de la Res. 908 de 2021) | arts. 154 (tabla 19) y 155 (tabla 20); glosario | https://normas.cra.gov.co/gestor/docs/resolucion_minviviendact_0330_2017.htm |
+| R2 | ETC-ALC-03-5 Pozos de inspección vaciados en sitio | ESSMAR E.S.P. (Santa Marta), Colombia | 30/05/2023, revisión 0 | §§ 1–12, tablas 1 y 2 (pp. 1–12) | https://essmar.gov.co/sites/default/files/2025-08/ETC-ALC-03-5%20%5BPozos%20de%20inspecci%C3%B3n%20vaciados%20en%20sitio%5D.pdf |
+| R3 | Manual de Agua Potable, Alcantarillado y Saneamiento (MAPAS): Alcantarillado sanitario | CONAGUA, México | diciembre de 2009 (hay edición 2015, libro 20, no leída) | pp. 49–56 (§2.2.2, tablas 2.30–2.32, fig. 2.31–2.42) y p. 71 (§3.1.6.1, tabla 3.3); páginas impresas | https://agua.org.mx/wp-content/uploads/2019/09/SGAPDS-29.pdf |
+| R4 | IUS055 Pozo de registro prefabricado de hormigón armado | Generador de precios de la construcción, CYPE Ingenieros, España | página web sin fecha (consultada 30/11/2026) | descripción, justificación, pliego y normas (UNE-EN 1917, UNE-EN 124, UNE-EN 681-1) | https://generadordeprecios.info/espacios_urbanos/Instalaciones/Urbanas/Redes_de_saneamiento/IUS055_Pozo_de_registro_prefabricado_de_ho.html |
+| R5 | López Vidal, A. y Rodríguez Soalleiro, J. «Evolución reglamentaria de los pozos de hormigón para saneamiento» | Tecnoaqua n.º 15 / Andece, España | septiembre–octubre de 2015 | pp. 46–51 | https://www.andece.org/images/BIBLIOTECA/pozos_registro_tecnoaqua.pdf |
+
+**Fuentes pendientes** (buscadas, no se pudieron abrir o no se encontró el original):
+
+- Perú, RNE **OS.070** Redes de aguas residuales (§4.8 Cámaras de inspección / buzones): la copia de
+  la Municipalidad de San Miguel no respondió; la guía de OTASS en gob.pe dio 403.
+- Ecuador, **CPE INEN 5 Parte 9-1** (1992) y normas de EMAAP-Q: solo se hallaron tesis que las citan.
+- **Manual de fabricante** de pozo prefabricado (hormigón NMX-C-413 o EN 1917, o PEAD): los catálogos
+  encontrados piden registro. R4 describe un producto tipo, no el catálogo de un fabricante.
+- **EN 124** (clases de tapa) y **EN 13101** (pates) en su texto original: de pago; se citan solo a
+  través de R2 y R4.
