@@ -1193,6 +1193,26 @@ $mutaciones = @(
         Que = "dar por con fuente la longitud de tubo PEAD de la receta (consejo 30/11, F20-03)"
     },
     @{
+        Nombre = "camara-boca-sin-diseno"
+        Archivo = "tools/blender/build_intake_break_chamber.receta.json"
+        Patron = '"opening_size_mm": \{ "desde": "atributo_opcional", "clave": "diametro_tapa", "unidad": "mm", "si_falta": \{ "desde": "forma", "valor": 600, "unidad": "mm" \} \}'
+        Reemplazo = '"opening_size_mm": { "desde": "forma", "valor": 600, "unidad": "mm" }'
+        Prueba = "a_chamber_opening_is_the_design_cover_size_or_the_sourced_shape"
+        Paquete = "redes-core"
+        Destino = "captacion_horneada"
+        Que = "ignorar el diametro_tapa que declara el diseno de la camara rompe presion (F20-05)"
+    },
+    @{
+        Nombre = "desarenador-purga-pvc"
+        Archivo = "tools/blender/build_intake_desander.receta.json"
+        Patron = '"purge_material": \{ "desde": "sin_dato" \}'
+        Reemplazo = '"purge_material": { "desde": "forma", "valor": "pvc" }'
+        Prueba = "every_intake_shape_without_a_source_is_amber_and_product_materials_have_no_value"
+        Paquete = "redes-core"
+        Destino = "captacion_horneada"
+        Que = "inventar el material de la purga del desarenador (F20-05)"
+    },
+    @{
         Nombre = "caja-valvula-sin-profundidad"
         Archivo = "crates/redes-core/src/bake.rs"
         Patron = '\.and_then\(\|_\| rim_minus_invert\(node\)\)'

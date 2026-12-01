@@ -29,7 +29,7 @@
       "descripcion": "tubo de purga",
       "cantidad": 1,
       "unidad": "u",
-      "material": "pvc",
+      "material": null,
       "dn_mm": 200,
       "clase": null,
       "fuente": "diseño",

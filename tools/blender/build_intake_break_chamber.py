@@ -1,4 +1,4 @@
-"""Bake a load chamber (cÃƒÂ¡mara de carga) to .glb with Blender running headless.
+"""Bake a break-pressure chamber (cámara rompe presión) to .glb with Blender running headless.
 
 Usage:
     blender -b --factory-startup --python-exit-code 1 --python tools/blender/build_intake_break_chamber.py -- params.json
@@ -36,19 +36,19 @@ WATER = "agua"
 MATERIAL_COLOURS = {
     "hormigon": (0.66, 0.63, 0.57),
     "hormigon_armado": (0.62, 0.60, 0.55),
-    "fundicion": (0.24, 0.25, 0.28),
     "acero": (0.55, 0.57, 0.60),
-    "polipropileno": (0.86, 0.47, 0.13),
     WATER: (0.30, 0.55, 0.80),
 }
 NEUTRAL_GREY = (0.6, 0.6, 0.6)
+# Display name of a part whose material is a product fact the design does not give (D22).
+NO_MATERIAL = "sin_dato"
 
 POSITIVE = [
     "length_m",
     "width_m",
     "wall_thickness_m",
     "slab_thickness_m",
-    "opening_size_m",
+    "opening_size_mm",
     "cover_thickness_m",
     "cover_clearance_m",
     "water_sheet_m",
@@ -72,9 +72,9 @@ def validate(p):
         sys.exit("the chamber needs room between its floor and its roof slab")
     if not p["bottom_rise_m"] < p["water_rise_m"] <= ceiling:
         sys.exit("the water level must be between the floor and the roof")
-    if p["opening_margin_m"] + p["opening_size_m"] >= p["length_m"] / 2:
+    if p["opening_margin_m"] + opening_size(p) >= p["length_m"] / 2:
         sys.exit("the opening must fit in the upstream half of the roof")
-    if p["opening_size_m"] >= p["width_m"]:
+    if opening_size(p) >= p["width_m"]:
         sys.exit("the opening must fit in the width of the roof")
     if p["cover_thickness_m"] >= p["slab_thickness_m"]:
         sys.exit("cover_thickness_m must be smaller than slab_thickness_m")
@@ -82,6 +82,11 @@ def validate(p):
         for key in ("name", "azimuth_deg", "invert_rise_m"):
             if key not in c:
                 sys.exit(f"connection without {key}: {c}")
+
+
+def opening_size(p):
+    """Side of the square access opening, in metres (the design gives `diametro_tapa` in mm)."""
+    return p["opening_size_mm"] / 1000.0
 
 
 def layout(p):
@@ -102,7 +107,7 @@ def layout(p):
         "floor": z(p["bottom_rise_m"]),
         "ceiling": z(p["top_rise_m"] - p["slab_thickness_m"]),
         "top": z(p["top_rise_m"]),
-        "opening": (x0, x0 + p["opening_size_m"], p["opening_size_m"] / 2),
+        "opening": (x0, x0 + opening_size(p), opening_size(p) / 2),
     }
 
 
@@ -264,7 +269,8 @@ def tag(obj, p, part, mat_name):
     obj["redes_familia"] = FAMILY
     obj["redes_subtipo"] = SUBTYPE
     obj["redes_parte"] = part
-    obj["redes_material"] = mat_name
+    if mat_name:
+        obj["redes_material"] = mat_name
     obj["redes_largo_m"] = p["length_m"]
     obj["redes_ancho_m"] = p["width_m"]
     obj["redes_espesor_m"] = p["wall_thickness_m"]
@@ -292,7 +298,7 @@ def build(p):
     materials = {}
     for part, shells, mat_name in parts:
         if mat_name not in materials:
-            materials[mat_name] = material(mat_name)
+            materials[mat_name] = material(mat_name or NO_MATERIAL)
         obj = mesh_object(part, shells, materials[mat_name])
         tag(obj, p, part, mat_name)
         if part in pieces:

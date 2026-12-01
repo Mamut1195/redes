@@ -12,11 +12,12 @@
     "wall_thickness_m": { "desde": "atributo", "clave": "espesor_muro", "unidad": "m" },
     "body_material": { "desde": "atributo", "clave": "material" },
     "connections": { "desde": "conexiones" },
-    "slab_thickness_m": { "desde": "forma", "valor": 0.25, "unidad": "m" },
+    "slab_thickness_m": { "desde": "forma", "valor": 0.25, "unidad": "m", "sin_fuente": true },
     "water_sheet_m": { "desde": "forma", "valor": 0.02, "unidad": "m" },
-    "purge_stub_m": { "desde": "forma", "valor": 0.6, "unidad": "m" },
-    "purge_material": { "desde": "forma", "valor": "pvc" },
-    "segments": { "desde": "forma", "valor": 24 }
+    "purge_stub_m": { "desde": "forma", "valor": 0.6, "unidad": "m", "sin_fuente": true },
+    "purge_material": { "desde": "sin_dato" },
+    "segments": { "desde": "forma", "valor": 24 },
+    "origins": { "desde": "origenes" }
   },
   "despiece": {
     "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"]},

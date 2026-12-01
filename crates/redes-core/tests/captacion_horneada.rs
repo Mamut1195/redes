@@ -29,7 +29,7 @@ const DESANDER: Pilot = Pilot {
     recipe: "build_intake_desander",
     fixture: "desander",
     parts: &["losa_fondo", "muros", "purga", "agua"],
-    materials: &["agua", "hormigon", "pvc"],
+    materials: &["agua", "hormigon", "sin_dato"],
 };
 const LOAD_CHAMBER: Pilot = Pilot {
     recipe: "build_intake_load_chamber",
@@ -43,7 +43,7 @@ const LOAD_CHAMBER: Pilot = Pilot {
         "agua",
         "escalones",
     ],
-    materials: &["agua", "fundicion", "hormigon", "polipropileno"],
+    materials: &["agua", "hormigon", "sin_dato"],
 };
 const BREAK_CHAMBER: Pilot = Pilot {
     recipe: "build_intake_break_chamber",
@@ -56,7 +56,7 @@ const BREAK_CHAMBER: Pilot = Pilot {
         "agua",
         "escalones",
     ],
-    materials: &["agua", "fundicion", "hormigon", "polipropileno"],
+    materials: &["agua", "hormigon", "sin_dato"],
 };
 const PILOTS: [&Pilot; 4] = [&WEIR, &DESANDER, &LOAD_CHAMBER, &BREAK_CHAMBER];
 /// The pilots whose pipes cross a rectangular wall around the origin.
@@ -257,6 +257,58 @@ fn the_intake_outlet_leaves_from_the_intake_box_on_its_own_bank() {
         (pipe["invert_rise_m"].as_f64().unwrap() - sill).abs() < 1e-9,
         "the pilot pipe leaves at the sill"
     );
+}
+
+/// F20-05 (docs/familias/fichas/agua.bocatoma.md, comun.desarenador.md, agua.camara.md): no source
+/// read gives a measure of the intake shapes, so all are amber; the water sheet and the mesh
+/// resolution only draw. The cover, step and purge materials are product facts: no value.
+#[test]
+fn every_intake_shape_without_a_source_is_amber_and_product_materials_have_no_value() {
+    use redes_core::bake::ParamSource;
+    let drawing_only = ["water_sheet_m", "segments"];
+    for pilot in PILOTS {
+        let r = recipe(pilot);
+        for (param, source) in &r.recipe.params {
+            match source {
+                ParamSource::Shape { unsourced, .. } => assert_eq!(
+                    *unsourced,
+                    !drawing_only.contains(&param.as_str()),
+                    "{}: {param}",
+                    pilot.recipe
+                ),
+                ParamSource::NoValue => {
+                    assert!(param.ends_with("_material"), "{}: {param}", pilot.recipe)
+                }
+                _ => {}
+            }
+        }
+        for product in ["cover_material", "step_material", "purge_material"] {
+            if let Some(source) = r.recipe.params.get(product) {
+                assert_eq!(*source, ParamSource::NoValue, "{}: {product}", pilot.recipe);
+            }
+        }
+    }
+}
+
+/// F20-05: the access opening of a chamber is the design's `diametro_tapa` (paso libre) when it
+/// gives it; without it, the 0,60 m that the Peruvian and Colombian sources give (not amber).
+#[test]
+fn a_chamber_opening_is_the_design_cover_size_or_the_sourced_shape() {
+    use redes_core::bake::{ORIGIN_DESIGN, ORIGIN_RECIPE};
+    use redes_core::families::Value;
+    let p = redes_core::demo_cadena::cadena();
+    for (pilot, code) in [(&LOAD_CHAMBER, "CA-001"), (&BREAK_CHAMBER, "CA-002")] {
+        let r = recipe(pilot);
+        let mut n = p.node_by_code(code).unwrap().clone();
+        n.attrs.remove("diametro_tapa");
+        let set = r.recipe.params_for_node(&p, &n).unwrap();
+        assert_eq!(set["opening_size_mm"], serde_json::json!(600));
+        assert_eq!(set["origins"]["opening_size_mm"], ORIGIN_RECIPE);
+        n.attrs.insert("diametro_tapa".into(), Value::Num(800.0));
+        let set = r.recipe.params_for_node(&p, &n).unwrap();
+        assert_eq!(set["opening_size_mm"], serde_json::json!(800.0));
+        assert_eq!(set["origins"]["opening_size_mm"], ORIGIN_DESIGN);
+    }
 }
 
 #[test]

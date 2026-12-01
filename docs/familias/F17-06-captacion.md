@@ -29,6 +29,12 @@ su propio objeto (`comun.reja`) y sigue con su pieza de respaldo.
 
 ## 2. Qué es dato y qué es forma (para aprobar)
 
+> **F20-05 (01/12):** las fichas [agua.bocatoma](fichas/agua.bocatoma.md),
+> [comun.desarenador](fichas/comun.desarenador.md) y [agua.camara](fichas/agua.camara.md) clasifican
+> estas formas: ninguna tiene fuente leída y van en ámbar, salvo la boca de acceso de 0,60 m de las
+> cámaras, que ahora es el atributo opcional `diametro_tapa` (600 mm con fuente si falta). La tapa,
+> los escalones y la purga ya no tienen material de receta (`sin_dato`).
+
 Dato = viene del diseño con su fuente; si falta, la obra no se hornea y se ve la de respaldo.
 Forma = detalle de dibujo fijado en la receta; entra en la clave y en `horneado.*`, nunca es `Dato`
 ni alimenta cantidades.

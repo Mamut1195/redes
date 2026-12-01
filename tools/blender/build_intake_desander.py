@@ -41,6 +41,8 @@ MATERIAL_COLOURS = {
     WATER: (0.30, 0.55, 0.80),
 }
 NEUTRAL_GREY = (0.6, 0.6, 0.6)
+# Display name of a part whose material is a product fact the design does not give (D22).
+NO_MATERIAL = "sin_dato"
 
 POSITIVE = [
     "length_m",
@@ -227,7 +229,8 @@ def tag(obj, p, part, mat_name):
     obj["redes_familia"] = FAMILY
     obj["redes_subtipo"] = SUBTYPE
     obj["redes_parte"] = part
-    obj["redes_material"] = mat_name
+    if mat_name:
+        obj["redes_material"] = mat_name
     obj["redes_largo_m"] = p["length_m"]
     obj["redes_ancho_m"] = p["width_m"]
     obj["redes_altura_util_m"] = p["wall_height_m"]
@@ -250,7 +253,7 @@ def build(p):
     materials = {}
     for part, shells, mat_name in parts:
         if mat_name not in materials:
-            materials[mat_name] = material(mat_name)
+            materials[mat_name] = material(mat_name or NO_MATERIAL)
         obj = mesh_object(part, shells, materials[mat_name])
         tag(obj, p, part, mat_name)
         if part == "purga":

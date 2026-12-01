@@ -66,6 +66,14 @@ Traspaso del 29/11/2026:
   collarín, válvulas de control e hidrante de arqueta, válvula de aislamiento de la ventosa, ramal de
   purga desde la batea, brida del hidrante sobre la rasante y receta de cámara de válvulas
   (`agua.arqueta`, tipos EMCALI).
+- **F20-05 hecho (01/12), pendiente del consejo.** Fichas en borrador `agua.bocatoma`,
+  `agua.captacion`, `comun.desarenador`, `agua.camara`, `comun.cruce` y `agua.dado_anclaje` (fuentes y
+  pendientes en cada §9; la RM 192-2018 de bocatoma y captación se leyó por resumen automático y hay
+  que comprobarla). Recetas: todas las formas de `build_intake_weir`, `build_intake_desander` y las dos
+  cámaras van en ámbar (parámetro `origenes`); tapa, escalones y purga con material `sin_dato`; la boca
+  de acceso de la cámara sale de `diametro_tapa` (atributo opcional; sin él, 600 mm con fuente). Sin
+  receta: captación de manantial, galería, pase aéreo y dado de anclaje (tickets propuestos en cada
+  §8). Pilotos de captación rehorneados. Capturas en `out/f20-05/` (`LEEME.md`).
 - **Consejo del 30/11 sobre F20-03 (pendiente de ratificar por el usuario).** Las tres fichas de
   tuberías quedan «aprobadas por el consejo»; decisiones Q1–Q6 en D20. La junta tubo–pozo ya no se
   dibuja: `junta_conexion` se cuenta en el despiece (función nueva `counted_without_shape` de
