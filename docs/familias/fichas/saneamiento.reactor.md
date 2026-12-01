@@ -2,9 +2,9 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.reactor` | `uasb` (RAFA, reactor anaerobio de flujo ascendente) | `tools/blender/build_plant_uasb.receta.json` | borrador, pendiente del consejo (F20-07) |
+| `saneamiento.reactor` | `uasb` (RAFA, reactor anaerobio de flujo ascendente) | `tools/blender/build_plant_uasb.receta.json` | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-07) |
 | `saneamiento.reactor` | `lodos_activos`, `aireacion_extendida`, `sbr`, `mbbr` | sin receta | sin fuente leída en esta ronda |
-| — | filtro percolador | **no está en el registro** (ticket P1) | ídem (§1–§4 solamente) |
+| — | filtro percolador | **no está en el registro** (ticket P1; cuando tenga receta será la familia `saneamiento.filtro_percolador`) | borrador, aprobado por el consejo (01/12), pendiente de ratificar (§1–§4 solamente) |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. La app no calcula
@@ -15,6 +15,11 @@
 > geometría) y Perú (RNE OS.090). **Faltan** Ecuador (CPE INEN 5), México (MAPAS de reactores
 > anaerobios y de filtros percoladores: no localizados) y **cualquier fabricante** de separadores
 > trifásicos, canaletas o medio plástico de filtro.
+>
+> **RAS 2000 Título E (consejo, 01/12, pendiente de ratificar):** se cita rotulado «derogado», junto
+> a los documentos vigentes, la Resolución 0330 de 2017 y el Título E de 2021 (no leídos para esta
+> ficha). Sus cifras de geometría son **referencia histórica**, no norma colombiana vigente; el Título
+> E de 2021 no se cita nunca para geometría.
 
 ## 1. Qué es
 
@@ -33,7 +38,9 @@
   `saneamiento.sedimentador` · `septico_con_filtro`.
 - **Cómo lo distingue el agente de ingesta:** «UASB», «RAFA», «reactor anaerobio de flujo
   ascendente», campanas de gas en el corte → `uasb`. «Filtro percolador», «biofiltro», brazos
-  giratorios → hoy no tiene familia (P1): pregunta al usuario.
+  giratorios → hoy no tiene familia (P1): pregunta al usuario. Mientras no tenga receta, el filtro
+  percolador sigue como ticket dentro de esta ficha; cuando la tenga será su propia familia,
+  `saneamiento.filtro_percolador`, no un subtipo de `saneamiento.reactor` (consejo, 01/12).
 
 ## 3. Partes y materiales reales
 
@@ -108,8 +115,8 @@ con material `—`.
 
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
-| P1 | El filtro percolador no está en el registro | [R1 E.4.6.3]; [R2 5.5.4] | subtipo `filtro_percolador` (en `saneamiento.reactor` o familia propia: lo decide el usuario) y receta con lecho, falso fondo, drenes, pozos de ventilación y brazos |
-| P2 | El separador no tiene la geometría de las normas (colector de 1,5–2 m, traslape de deflectores, ranura) | [R1 E.4.7.7.3]; [R2 5.6.3.4] | atributos opcionales `inclinacion_separador`, `traslape_separador` y `altura_colector`; deflectores bajo la ranura |
+| P1 | El filtro percolador no está en el registro | [R1 E.4.6.3]; [R2 5.5.4] | familia propia `saneamiento.filtro_percolador` cuando tenga receta (consejo, 01/12), con lecho, falso fondo, drenes, pozos de ventilación y brazos; hasta entonces sigue como ticket en esta ficha (4.º en el orden de recetas que faltan, docs/18 F20-07b) |
+| P2 | El separador no tiene la geometría de las normas (colector de 1,5–2 m, traslape de deflectores, ranura). **Discrepancia visible:** el RAS da un colector de gas de 1,5–2 m de alto y la receta dibuja campanas de ≈ 1 m (`hood_height_m`, en ámbar); no se corrige, se deja a la vista | [R1 E.4.7.7.3]; [R2 5.6.3.4] | atributos opcionales `inclinacion_separador`, `traslape_separador` y `altura_colector`; deflectores bajo la ranura |
 | P3 | El reactor va cubierto y la receta lo dibuja abierto | [R1 E.4.7.7.3] | losa o cubierta con salida de gas (`diametro_salida_gas`) |
 | P4 | Material de separadores, canaletas y entradas | — | dato del producto |
 

@@ -18,7 +18,10 @@
 > **Fuentes:** el RAS Título C (Colombia), que trata el manejo de lodos de la PTAP pero no da la
 > geometría del lecho; desde F20-07, la geometría sale de las normas de aguas residuales: RAS 2000
 > Título E (Colombia, derogado), RNE OS.090 (Perú) y la guía OPS/CEPIS de Lima, que repite la OS.090.
-> **Faltan** Ecuador, México y cualquier fuente de producto.
+> **Faltan** Ecuador, México y cualquier fuente de producto. Consejo del 01/12 sobre F20-07 (pendiente
+> de ratificar): el RAS 2000 Título E va junto a los documentos vigentes (Resolución 0330 de 2017 y
+> Título E de 2021, no leídos), su geometría es **referencia histórica** y el Título E de 2021 no se
+> cita nunca para geometría.
 
 ## 1. Qué es
 

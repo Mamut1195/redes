@@ -3,7 +3,7 @@
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
 | `comun.desarenador` | `longitudinal` (flujo horizontal) | `tools/blender/build_intake_desander.receta.json` | aprobada por el consejo (01/12), pendiente de ratificar (F20-05) |
-| `comun.desarenador` | `dos_naves` | `tools/blender/build_plant_grit_chamber.receta.json` (la de PTAR, F17-07; §10) | borrador, pendiente del consejo (F20-07) |
+| `comun.desarenador` | `dos_naves` | `tools/blender/build_plant_grit_chamber.receta.json` (la de PTAR, F17-07; §10) | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-07) |
 | `comun.desarenador` | `vortex`, `aireado`, `prefabricado` | sin receta | sin fuente leída en esta ronda (son de aguas residuales o de producto) |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
@@ -152,7 +152,10 @@ Vh ≤ 0,25 m/s, retención ≥ 20 min, carga superficial ≤ 1000 m³/m²/día,
 
 > Fuentes de esta sección: [R6] RAS 2000 Título E (Colombia, derogado por la Resolución 0330 de 2017
 > y el Título E de 2021), [R7] RNE OS.090 (Perú, copia regional sin fecha) y [R8] CONAGUA MAPAS libro
-> 26 (México, 2015). Leídas el 01/12/2026.
+> 26 (México, 2015). Leídas el 01/12/2026. Consejo del 01/12 (pendiente de ratificar): el RAS 2000
+> Título E va rotulado «derogado», junto a los documentos vigentes (Resolución 0330 de 2017 y Título E
+> de 2021, no leídos); su geometría es **referencia histórica** y el Título E de 2021 no se cita nunca
+> para geometría.
 
 **Qué cambia.** En la PTAR el desarenador va tras las rejas y antes del medidor; la OS.090 pide al
 menos 2 unidades de operación alterna con compuertas, y un Parshall o Palmer-Bowlus después de cribas

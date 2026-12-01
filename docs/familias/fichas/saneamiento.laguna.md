@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.laguna` | `facultativa` | `tools/blender/build_pond.receta.json` | borrador, pendiente del consejo (F20-07) |
+| `saneamiento.laguna` | `facultativa` | `tools/blender/build_pond.receta.json` | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-07) |
 | `saneamiento.laguna` | `anaerobia` | ídem (en la receta desde F20-07) | ídem |
 | `saneamiento.laguna` | `maduracion` | ídem | ídem |
 | `saneamiento.laguna` | `aerobia`, `lodos` | ídem | sin fuente propia leída (solo §2) |
@@ -16,6 +16,11 @@
 > **Fuentes:** regionales de Colombia (RAS 2000 Título E, derogado), Perú (RNE OS.090; guía OPS/CEPIS
 > de Lima) y México (CONAGUA MAPAS libro 47, de operación). **Faltan** Ecuador (CPE INEN 5), el MAPAS
 > de diseño de lagunas (no localizado) y **cualquier fabricante** de geomembranas.
+>
+> **RAS 2000 Título E (consejo, 01/12, pendiente de ratificar):** se cita rotulado «derogado», junto
+> a los documentos vigentes, la Resolución 0330 de 2017 y el Título E de 2021 (no leídos para esta
+> ficha). Sus cifras de geometría son **referencia histórica**, no norma colombiana vigente; el Título
+> E de 2021 no se cita nunca para geometría.
 
 ## 1. Qué es
 
@@ -81,7 +86,8 @@ b–e, pp. 40–42]. El movimiento de tierras queda fuera de la app (D4).
 | Parámetro de la receta | `desde` hoy | Clase | Valor de la receta | ¿Cae en lo que se construye? | Fuente |
 |---|---|---|---|---|---|
 | `length_m`, `width_m`, `depth_m`, `slope`, `crest_width_m`, `cell_count`, `water_rise_m`, `connections`, `subtype` | atributo, menos solera, conexiones, subtipo | dato del diseño | — | — | — |
-| `bed_thickness_m` | `dibujo` (F20-07; antes forma sin fuente) | (dibujo) | 0,30 m: banda de terreno bajo el fondo para que el corte se lea macizo; no es obra | — | — |
+| `bed_thickness_m` | `dibujo` (F20-07; antes forma sin fuente) | (dibujo) | 0,30 m: banda de terreno bajo el fondo para que el corte se lea macizo; no es obra y **no alimenta ninguna fila del despiece** (prueba `the_wastewater_units_have_no_invented_material_and_cite_the_inlet_height`) | — | — |
+| talud exterior | no hay parámetro: la receta usa `slope` (el interior) | — | igual al talud interior | **discrepancia**: la OS.090 da exteriores de 1:2 a 1:3 e interiores de 1:1,5 a 1:2 (V:H); la receta los dibuja iguales (P1) | [R2 5.5.2.6 e] |
 | `water_sheet_m` | `dibujo` | (dibujo) | 0,02 m: lámina de agua | — | — |
 
 **Despiece** (D24): `bordos` y `agua` no se cuentan (movimiento de tierras y agua, D4);
@@ -91,7 +97,7 @@ b–e, pp. 40–42]. El movimiento de tierras queda fuera de la app (D4).
 
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
-| P1 | El talud exterior se dibuja igual al interior | [R2 5.5.2.6 e] | atributo opcional `talud_exterior` |
+| P1 | El talud exterior se dibuja igual al interior (consejo, 01/12: P1) | [R2 5.5.2.6 e] | atributo opcional `talud_exterior`; sin él, el exterior sigue igual al interior y el inspector lo dice |
 | P2 | Entrada y salida no se dibujan | [R1 E.4.8.5.7] | dibujar el tubo de llegada sobre el dique y el vertedero de salida cuando el diseño los declare |
 | P3 | Pantalla de natas en las primarias | [R2 5.5.2.6 b] | componente opcional |
 | P4 | `aireada` sin receta | [R1 tabla E.4.34] | la misma receta con aireadores (`numero_aireadores`) |

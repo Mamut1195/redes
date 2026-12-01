@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.sedimentador` | `septico` (tanque séptico) | **sin receta** (ticket P1) | borrador, pendiente del consejo (F20-07) |
+| `saneamiento.sedimentador` | `septico` (tanque séptico) | **sin receta** (ticket P1) | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-07) |
 | `saneamiento.sedimentador` | `septico_con_filtro` (séptico con filtro anaerobio de flujo ascendente, FAFA) | **sin receta** (ticket P2) | ídem |
 | `saneamiento.sedimentador` | `imhoff` (tanque Imhoff) | **sin receta** (ticket P1) | ídem |
 | `saneamiento.sedimentador` | `secundario` | `tools/blender/build_plant_clarifier.receta.json` | ídem (solo §7: no se leyó fuente de su geometría) |
@@ -19,6 +19,12 @@
 > (Perú, tanques sépticos: gob.pe respondió 418), así que las cifras del séptico de la guía OPS/CEPIS
 > van como «citado por» esa guía. **Faltan** Ecuador (CPE INEN 5), México (MAPAS de tanques sépticos
 > e Imhoff) y **cualquier fabricante** de sépticos prefabricados (PEAD, PRFV).
+>
+> **RAS 2000 Título E (consejo, 01/12, pendiente de ratificar):** se cita rotulado «derogado», junto
+> a los documentos vigentes, la Resolución 0330 de 2017 y el Título E de 2021 (no leídos para esta
+> ficha). Sus cifras de geometría son **referencia histórica**, no norma colombiana vigente; el Título
+> E de 2021 no se cita nunca para geometría. **La IS.020 no se leyó**: ninguna cifra del séptico es de
+> la norma peruana de tanques sépticos.
 
 ## 1. Qué es
 
@@ -62,7 +68,7 @@
 | Medida | Según la fuente | Fuente |
 |---|---|---|
 | Profundidad útil | el RAS la da por volumen útil: 1,2–2,2 m (hasta 6 m³), 1,5–2,5 m (6–10 m³), 1,8–2,8 m (más de 10 m³) | [R1 E.3.4.3.3, tabla E.3.3, p. E.31] |
-| Medidas mínimas | el RAS dice diámetro de 1,10 m, largo interno de 0,80 m y relación 2:1 a 4:1 (el texto escribe «ancho/largo»; casi seguro es largo/ancho) | [R1 E.3.4.3.3, p. E.31] |
+| Medidas mínimas | el RAS dice diámetro de 1,10 m, largo interno de 0,80 m y relación 2:1 a 4:1 (el texto escribe «ancho/largo»; que sea largo/ancho está **sin verificar**: la ficha no corrige la fuente) | [R1 E.3.4.3.3, p. E.31] |
 | Compartimentos | el RAS dice 2 en serie (rectangular) o 3 (cilíndrico); la guía OPS/CEPIS, hasta 4, cada uno de al menos 0,60 m de largo, con tabiques si pasa de 5 m³ | [R1 E.3.4.3.4, p. E.31]; [R3 cap. II §7, p. 10] |
 | Reparto entre compartimentos | la guía OPS/CEPIS dice que, con ancho W, el primero mide 2W y el segundo W; el primero lleva el 50–60 % del volumen de sedimentación | [R3 cap. II §6–7, pp. 9–10] |
 | Ancho y profundidad neta | la guía OPS/CEPIS dice ancho ≥ 0,60 m y profundidad neta ≥ 0,75 m; largo/ancho ≥ 2:1 y profundidad no mayor que el largo | [R3 cap. II §6, p. 9] |
@@ -127,6 +133,13 @@ leyó un procedimiento de obra.
 **Despiece** (D24): `losa_fondo`, `muros`, `columna` (volumen); `canaleta`, `campana`, `puente`,
 `purga` en piezas, con material `—`.
 
+**Salida del secundario (consejo, 01/12, pendiente de ratificar):** la canaleta perimetral con su
+vertedero de salida se acepta como forma de la receta, en ámbar mientras no tenga fuente. El consejo
+señala que la OS.090 pide una canaleta Parshall después de la unidad; lo leído es que pide un Parshall
+o Palmer-Bowlus tras cribas y desarenadores ([comun.desarenador](comun.desarenador.md) §10, OS.090
+5.3.3.1), y que valga para el secundario está **sin verificar**. La app **no dibuja** esa Parshall:
+si el diseño la trae, es otro objeto (`comun.aforador`). Ticket P5.
+
 ## 8. Qué cambia en la receta (tickets propuestos)
 
 | # | Diferencia | Fuente | Propuesta |
@@ -135,6 +148,11 @@ leyó un procedimiento de obra.
 | P2 | `septico_con_filtro` sin receta | [R1 E.4.7.9] | el séptico de P1 más el filtro con `altura_filtro` y el medio hasta el 85 % |
 | P3 | El secundario no tiene fuente de su geometría (rasquetas, campana, canaleta) | — | buscar RAS 2000 E.4.5 y OS.090 5.5.3.2 en la próxima ronda |
 | P4 | Material de canaletas, campana, puente y purga | — | dato del producto: campo de catálogo o atributo opcional |
+| P5 | La salida del secundario es siempre la canaleta con vertedero de la receta; la OS.090 pediría una Parshall después (sin verificar para esta unidad) | [R2] (sin verificar) | salida **opcional** que declara el diseño (vertedero, canaleta, Parshall aparte); nunca una Parshall por defecto (consejo, 01/12) |
+
+Orden de las recetas que faltan (consejo, 01/12; docs/18 F20-07b): 1) séptico, 2) séptico con filtro
+anaerobio (FAFA), 3) Imhoff, 4) filtro percolador (familia propia, ver
+[saneamiento.reactor](saneamiento.reactor.md)).
 
 ## 9. Fuentes citadas
 

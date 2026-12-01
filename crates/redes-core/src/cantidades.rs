@@ -22,7 +22,9 @@ pub struct Fila {
     pub cantidad_3d: Option<f64>,
 }
 
-/// Densidades por defecto (t/m³) para pasar volumen a peso cuando el material es conocido.
+/// Densidad de referencia (t/m³) by material: turns a volume into an estimated weight only when
+/// the design names the material, never a value filled in for it. `hormigon_armado` stays although
+/// no recipe uses that material any more (council of 01/12 on F20-05): a design may declare it.
 pub const DENSIDADES: &[(&str, f64)] = &[
     ("hormigon", 2.4),
     ("hormigon_armado", 2.5),

@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `comun.reja` | `gruesos_manual` | `tools/blender/build_plant_screen.receta.json` | borrador, pendiente del consejo (F20-07) |
+| `comun.reja` | `gruesos_manual` | `tools/blender/build_plant_screen.receta.json` | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-07) |
 | `comun.reja` | `gruesos_mecanica` | ídem | ídem |
 | `comun.reja` | `finos` | sin receta | ídem (solo §1–§4) |
 | `comun.reja` | `criba_estatica`, `tamiz_rotativo` | sin receta | sin fuente de diseño leída (son de producto) |
@@ -17,6 +17,11 @@
 > regional sin fecha leída) y México (CONAGUA MAPAS, libro 26). **Faltan** Ecuador (CPE INEN 5) y la
 > Resolución 0330 en su texto, y **cualquier fabricante** de rejas o rastrillos mecánicos: las
 > medidas de producto (carcasa del rastrillo, plataforma) no tienen fuente.
+>
+> **RAS 2000 Título E (consejo, 01/12, pendiente de ratificar):** se cita rotulado «derogado», junto
+> a los documentos vigentes, la Resolución 0330 de 2017 y el Título E de 2021 (no leídos para esta
+> ficha). Sus cifras de geometría son **referencia histórica**, no norma colombiana vigente; el Título
+> E de 2021 no se cita nunca para geometría.
 
 ## 1. Qué es
 
@@ -97,13 +102,17 @@ plataforma lleva barandas y drena el material cribado hacia el canal [R2 5.3.1.3
 **Despiece** (D24): `losa_fondo`, `muros` (volumen); `barras`, `rastrillo` (solo `gruesos_mecanica`)
 y `plataforma` en piezas, con material `—`.
 
+**En ámbar, sin fuente (consejo, 01/12):** el canal de 3,0 m (`channel_length_m`) y el ancho de barra
+de 0,05 m (`bar_depth_m` cuando el diseño no da `profundidad_barra`). Ninguna fuente leída da esos
+valores; que 0,05 m caiga en los 30–75 mm de la OS.090 no lo convierte en dato citado.
+
 ## 8. Qué cambia en la receta (tickets propuestos)
 
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
 | P1 | La reja manual no dibuja la placa perforada de escurrido ni las barandas de la plataforma | [R2 5.3.1.3]; [R4 §1.1.2] | barandas y placa como partes de la plataforma, con medidas del diseño |
 | P2 | Las guías «U» y el apoyo «L» no se dibujan | [R2 5.3.1.5 h] | perfiles de apoyo si el diseño los declara |
-| P3 | Canal de bypass y compuertas (OS.090) | [R2 5.3.1.4] | se dibujan como objetos aparte (`comun.compuerta`); revisar que la cadena demo los traiga |
+| P3 | Compuerta, canal de bypass y ataguías (tablones de cierre) de la reja (OS.090 pide bypass en los arreglos de 1 y 3 canales) | [R2 5.3.1.4] | solo si el diseño los declara: compuertas como objetos aparte (`comun.compuerta`), bypass como otro canal, ataguías como componente opcional del canal; revisar que la cadena demo los traiga |
 | P4 | `finos` sin receta | — | variante de la misma receta |
 | P5 | Material del canal y de las barras | — | atributo opcional `material` en `comun.reja` |
 

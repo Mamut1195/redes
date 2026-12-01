@@ -1459,6 +1459,24 @@ $mutaciones = @(
         Paquete = "redes-core"
         Destino = "integridad"
         Que = "olvidar en la tabla de piezas la laguna anaerobia que dibuja su receta (F20-07)"
+    },
+    @{
+        Nombre = "ptar-alimentacion-sin-cita"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'let origin = cited_source\(when_missing\)\.map_or\('
+        Reemplazo = 'let origin = None::<&str>.map_or('
+        Prueba = "the_wastewater_units_have_no_invented_material_and_cite_the_inlet_height"
+        Paquete = "redes-core"
+        Que = "no citar el RAS y la OS.090 cuando el diseno no da altura_alimentacion (consejo 01/12, F20-07)"
+    },
+    @{
+        Nombre = "ptar-barra-sin-ambar"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = '\} => \(Ok\(value\.clone\(\)\), ORIGIN_RECIPE_UNSOURCED\.to_string\(\)\),'
+        Reemplazo = '} => (Ok(value.clone()), ORIGIN_RECIPE.to_string()),'
+        Prueba = "the_wastewater_units_have_no_invented_material_and_cite_the_inlet_height"
+        Paquete = "redes-core"
+        Que = "no marcar en ambar la profundidad_barra que el diseno no da (consejo 01/12, F20-07)"
     }
 )
 

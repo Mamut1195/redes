@@ -2888,6 +2888,18 @@ mod tests {
                 "{name}: {param}"
             );
             assert_eq!(is_unsourced_shape(when_missing), !cited, "{name}: {param}");
+            let origin_without_attribute = origin_when_design_lacks(name, param, key);
+            assert_eq!(
+                origin_without_attribute.starts_with(ORIGIN_RECIPE_CITED)
+                    && origin_without_attribute.contains("E.4.7.7.4"),
+                cited,
+                "{name}: {origin_without_attribute}"
+            );
+            assert_eq!(
+                origin_without_attribute == ORIGIN_RECIPE_UNSOURCED,
+                !cited,
+                "{name}: {origin_without_attribute}"
+            );
         }
         let pond = recipe("build_pond");
         assert!(pond.recipe.subtypes.iter().any(|s| s == "anaerobia"));
@@ -2895,6 +2907,28 @@ mod tests {
             pond.recipe.params["bed_thickness_m"],
             ParamSource::Shape { drawing: true, .. }
         ));
+        // Council of 01/12 on F20-07: the ground band under the pond only draws, so no row of the
+        // pond's breakdown has a quantity it could feed.
+        assert!(pond.recipe.breakdown.values().all(|c| matches!(
+            c.measure,
+            crate::breakdown::Measure::Missing | crate::breakdown::Measure::NotCounted
+        )));
+    }
+
+    /// The origin the inspector shows for `param` of the recipe `name` when the object lacks the
+    /// optional attribute `key` and has every other datum.
+    fn origin_when_design_lacks(name: &str, param: &str, key: &str) -> String {
+        let set = recipe(name)
+            .recipe
+            .resolve(None, |source| match source {
+                ParamSource::Attribute { key: read, .. } if read == key => Err(read.clone()),
+                _ => Ok(Json::from(1.0)),
+            })
+            .unwrap();
+        set["origins"][param]
+            .as_str()
+            .unwrap_or_default()
+            .to_string()
     }
 
     /// F20-06: in the drinking-water plant recipes every shape no read source gives is amber, the
