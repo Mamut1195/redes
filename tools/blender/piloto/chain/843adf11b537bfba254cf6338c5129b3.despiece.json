@@ -1,0 +1,116 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_tank",
+  "componentes": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo",
+      "cantidad": 21.6128,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "muro",
+      "descripcion": "muro cilíndrico",
+      "cantidad": 30.5421,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "cubierta",
+      "descripcion": "losa de cubierta",
+      "cantidad": 17.2902,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "escalera",
+      "descripcion": "escalera exterior",
+      "cantidad": null,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": null,
+      "motivo": "el diseño no declara la escalera (material_escalera)"
+    },
+    {
+      "componente": "brocal",
+      "descripcion": "brocal de la tapa de acceso",
+      "cantidad": null,
+      "unidad": "m3",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": null,
+      "motivo": "el diseño no declara la tapa de acceso (lado_tapa_acceso)"
+    },
+    {
+      "componente": "tapa_acceso",
+      "descripcion": "tapa de acceso",
+      "cantidad": null,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": null,
+      "motivo": "el diseño no declara la tapa de acceso (lado_tapa_acceso)"
+    },
+    {
+      "componente": "ventilacion",
+      "descripcion": "tubo de ventilación",
+      "cantidad": null,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": null,
+      "motivo": "el diseño no declara la ventilación (dn_ventilacion)"
+    },
+    {
+      "componente": "rebose",
+      "descripcion": "tubo de rebose",
+      "cantidad": null,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": null,
+      "motivo": "el diseño no declara el rebose (dn_rebose)"
+    },
+    {
+      "componente": "desague",
+      "descripcion": "tubo de desagüe o limpia",
+      "cantidad": null,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": null,
+      "motivo": "el diseño no declara el desagüe (dn_desague)"
+    },
+    {
+      "componente": "indicador_nivel",
+      "descripcion": "indicador de nivel (se cuenta, no se dibuja)",
+      "cantidad": null,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": null,
+      "motivo": "el diseño no declara el indicador de nivel (indicador_nivel)"
+    }
+  ]
+}

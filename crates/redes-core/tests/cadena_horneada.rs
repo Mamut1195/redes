@@ -53,6 +53,22 @@ const PILOTS: &[(&str, &str, &[&str], &[&str])] = &[
         &["losa_fondo", "muro", "cubierta"],
         &["TQ-002"],
     ),
+    (
+        "build_tank_accesorios",
+        "build_tank",
+        &[
+            "losa_fondo",
+            "muro",
+            "cubierta",
+            "escalera",
+            "brocal",
+            "tapa_acceso",
+            "ventilacion",
+            "rebose",
+            "desague",
+        ],
+        &[],
+    ),
     ("build_pond", "build_pond", &["bordos", "agua"], &["LG-001"]),
     (
         "build_outfall",
@@ -398,4 +414,47 @@ fn the_purge_valve_sits_on_its_main_with_its_own_dn() {
     let p = cadena();
     let valve = p.node_by_code("VL-002").unwrap();
     assert!(redes_core::pieces::sits_on_a_main(valve));
+}
+
+/// F20-08: a tank draws and counts its ladder, hatch, vent, overflow and drain, and counts its
+/// level indicator, only when the design declares them; otherwise each is `—` naming the datum.
+#[test]
+fn tank_accessories_appear_only_when_the_design_declares_them() {
+    const ACCESSORIES: [(&str, &str); 7] = [
+        ("escalera", "material_escalera"),
+        ("brocal", "lado_tapa_acceso"),
+        ("tapa_acceso", "lado_tapa_acceso"),
+        ("ventilacion", "dn_ventilacion"),
+        ("rebose", "dn_rebose"),
+        ("desague", "dn_desague"),
+        ("indicador_nivel", "indicador_nivel"),
+    ];
+    let Pilot { rows, .. } = pilot("build_tank", "build_tank");
+    for (name, key) in ACCESSORIES {
+        let r = row(&rows, name);
+        assert_eq!(r.quantity, None, "{name}");
+        assert!(
+            r.reason.as_deref().is_some_and(|m| m.contains(key)),
+            "{name}: {r:?}"
+        );
+    }
+
+    let Pilot { set, rows, .. } = pilot("build_tank_accesorios", "build_tank");
+    for (name, _) in ACCESSORIES {
+        let r = row(&rows, name);
+        assert!(r.quantity.is_some_and(|q| q > 0.0), "{name}: {r:?}");
+        assert_eq!(r.reason, None, "{name}");
+    }
+    assert_eq!(row(&rows, "indicador_nivel").quantity, Some(1.0));
+    assert_eq!(
+        row(&rows, "ventilacion").dn_mm,
+        Some(num(&set, "vent_dn_mm") as u32)
+    );
+    assert_eq!(
+        row(&rows, "escalera").material.as_deref(),
+        set["ladder_material"].as_str()
+    );
+    for unsourced in ["tapa_acceso", "ventilacion", "rebose", "desague"] {
+        assert_eq!(row(&rows, unsourced).material, None, "{unsourced}");
+    }
 }

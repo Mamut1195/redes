@@ -1367,6 +1367,35 @@ $mutaciones = @(
         Que = "quedarse con el trozo del tubo detras de la camara (consejo 01/12, F20-06, TB-401)"
     },
     @{
+        Nombre = "registro-tanque-sin-dn-rebose"
+        Archivo = "crates/redes-core/src/families_extra.rs"
+        Patron = '"dn_rebose",'
+        Reemplazo = '"dn_reb",'
+        Prueba = "every_new_recipe_agrees_with_the_registry"
+        Paquete = "redes-core"
+        Destino = "cadena_horneada"
+        Que = "quitar del registro del tanque el DN del rebose que lee su receta (F20-08)"
+    },
+    @{
+        Nombre = "tanque-rebose-sin-motivo"
+        Archivo = "tools/blender/build_tank.receta.json"
+        Patron = 'no declara el rebose \(dn_rebose\)'
+        Reemplazo = 'no trae el dato'
+        Prueba = "tank_accessories_appear_only_when_the_design_declares_them"
+        Paquete = "redes-core"
+        Destino = "cadena_horneada"
+        Que = "callar que el rebose falta porque el diseno no declara dn_rebose (F20-08)"
+    },
+    @{
+        Nombre = "inspector-ventilacion-sin-nombre"
+        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Patron = '"vent_dn_mm" => "[^"]*",'
+        Reemplazo = ''
+        Prueba = "adaptable_measures_say_whether_the_design_gave_them"
+        Paquete = "redes-app"
+        Que = "mostrar el DN de la ventilacion del tanque con su nombre interno (F20-08)"
+    },
+    @{
         Nombre = "forma-sin-procedencia"
         Archivo = "crates/redes-core/src/bake.rs"
         Patron = '_ => return Some\("forma sin sin_fuente, fuente ni dibujo"\.into\(\)\),'

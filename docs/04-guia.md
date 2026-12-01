@@ -685,7 +685,11 @@ hidrante con `diametro_boca_bomba` dibuja su primera boca, hacia la calle, con e
 de potabilización (F20-06) el floculador lee el paso libre en el extremo de sus pantallas de
 `paso_pantalla` y el filtro la grava de soporte de `espesor_grava`; sin ellos dibujan su forma en
 ámbar. Los materiales que ninguna fuente da (pantallas, canaletas, falso fondo, purgas, bombas
-dosificadoras, drenes) quedan `—` en el despiece y se dibujan en gris. Desde el consejo del 01/12
+dosificadoras, drenes) quedan `—` en el despiece y se dibujan en gris. El tanque apoyado cilíndrico
+(F20-08) dibuja y cuenta sus accesorios solo si el diseño los declara: `material_escalera`
+(escalera exterior), `lado_tapa_acceso` (brocal y tapa), `dn_ventilacion`, `dn_rebose` (a la
+`cota_rebose`, que la receta lee siempre), `dn_desague` e `indicador_nivel` (se cuenta, no se
+dibuja); sin ellos cada fila del despiece sale `—` con el atributo que falta. Desde el consejo del 01/12
 sobre F20-05: toda forma de receta dice su fuente o va en ámbar; los valores salen con los decimales
 que hagan falta (una holgura de 0,005 m ya no se lee «0.01 m»); una fila del despiece sin material
 dice «material —»; las cámaras de conducción solo tienen escalones si el diseño declara

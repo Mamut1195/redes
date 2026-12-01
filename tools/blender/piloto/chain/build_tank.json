@@ -3,6 +3,7 @@
   "connections": [{"azimuth_deg":7.495858,"dn_mm":250,"invert_rise_m":3.8,"name":"entrada__TB-013"},{"azimuth_deg":-159.623565,"dn_mm":150,"invert_rise_m":-1.2,"name":"salida__TB-101"}],
   "height_m": 4.0,
   "inner_diameter_m": 10.0,
+  "overflow_rise_m": 3.6,
   "roof_thickness_m": 0.2,
   "wall_thickness_m": 0.25
 }

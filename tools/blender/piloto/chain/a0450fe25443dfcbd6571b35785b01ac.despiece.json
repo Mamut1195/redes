@@ -1,0 +1,116 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_tank",
+  "componentes": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo",
+      "cantidad": 21.6128,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "muro",
+      "descripcion": "muro cilíndrico",
+      "cantidad": 30.5421,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "cubierta",
+      "descripcion": "losa de cubierta",
+      "cantidad": 17.2902,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "escalera",
+      "descripcion": "escalera exterior",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "acero_inoxidable",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "brocal",
+      "descripcion": "brocal de la tapa de acceso",
+      "cantidad": 0.014,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "tapa_acceso",
+      "descripcion": "tapa de acceso",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "ventilacion",
+      "descripcion": "tubo de ventilación",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": 100,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "rebose",
+      "descripcion": "tubo de rebose",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": 250,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "desague",
+      "descripcion": "tubo de desagüe o limpia",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": 150,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "indicador_nivel",
+      "descripcion": "indicador de nivel (se cuenta, no se dibuja)",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    }
+  ]
+}

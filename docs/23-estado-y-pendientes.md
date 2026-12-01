@@ -53,6 +53,20 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **F20-08 hecho (01/12), pendiente del consejo.** Fichas en borrador `agua.tanque` (apoyados y
+  elevado), `agua.tanque.accesorios`, `agua.bombeo`, `saneamiento.bombeo` y `agua.caseta-valvulas`
+  con OS.030 (copia de terceros, sin verificar), RAS 2010 Título B (edición anterior; Res. 0330 no
+  leída), OPS/CEPIS 04.108, 05.160 y 05.161 (copias SSWM), MAPAS tanques 2007, Rotoplas, Eternit y
+  Flygt (aguas residuales, gráficas no leídas). No se pudieron leer: OS.040, CPE INEN 5, MAPAS de
+  bombeo, el anexo de la RM 192, Amanco/Pavco y guías de Grundfos/KSB. Registro: `material_escalera`,
+  `lado_tapa_acceso`, `dn_ventilacion`, `dn_rebose`, `dn_desague`, `indicador_nivel` en
+  `agua.tanque`. `build_tank` lee además `cota_rebose` (obligatorio en el registro) y dibuja cada
+  accesorio solo si se declara; sin él, `—` con el atributo que falta. Peldaños (0,30 m, 19 mm),
+  brocal (0,05 m) y ventilación (0,30 m) citan su fuente. Pilotos `build_tank.json` (rehorneado) y
+  `build_tank_accesorios.json` (nuevo). Mutaciones nuevas: `registro-tanque-sin-dn-rebose`,
+  `tanque-rebose-sin-motivo`, `inspector-ventilacion-sin-nombre`. Capturas en `out/f20-08/`. Sin
+  receta de tanque rectangular, elevado, estación de bombeo ni caseta: la cadena demo no tiene
+  ninguno (tickets en cada §8).
 - **Decisiones del consejo sobre F20-06 aplicadas (01/12, pendientes de ratificar; D20).** Q1: la
   Parshall mezcladora sigue en `comun.aforador`; la función «mezcla» la dicen `agua.mezcla` y la
   ficha mínima nueva `comun.aforador`, y su tabla de dimensiones es «sin dato» (no hay atributo de

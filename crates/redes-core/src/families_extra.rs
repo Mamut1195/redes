@@ -1174,6 +1174,61 @@ const BAKED_STRUCTURE_DATA: &[(&str, &[AttrSpec])] = &[
             "geo",
         )],
     ),
+    // F20-08: a tank's accessories are drawn and counted only when the design declares them; the
+    // app never adds a ladder, hatch, vent, overflow, drain or level indicator on its own.
+    (
+        "agua.tanque",
+        &[
+            (
+                "material_escalera",
+                "Material de la escalera exterior",
+                "none",
+                "text",
+                false,
+                "mat",
+            ),
+            (
+                "lado_tapa_acceso",
+                "Lado libre de la tapa de acceso",
+                "mm",
+                "num",
+                false,
+                "geo",
+            ),
+            (
+                "dn_ventilacion",
+                "DN del tubo de ventilación",
+                "mm",
+                "num",
+                false,
+                "geo",
+            ),
+            (
+                "dn_rebose",
+                "DN del tubo de rebose",
+                "mm",
+                "num",
+                false,
+                "hid",
+            ),
+            (
+                "dn_desague",
+                "DN del desagüe o limpia",
+                "mm",
+                "num",
+                false,
+                "hid",
+            ),
+            (
+                "indicador_nivel",
+                "Indicador de nivel (tipo)",
+                "none",
+                "text",
+                false,
+                "ope",
+            ),
+        ],
+    ),
 ];
 
 const WALL_THICKNESS: AttrSpec = (
