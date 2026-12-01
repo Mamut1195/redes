@@ -416,6 +416,44 @@ fn the_purge_valve_sits_on_its_main_with_its_own_dn() {
     assert!(redes_core::pieces::sits_on_a_main(valve));
 }
 
+/// Council of 01/12 on F20-08 (Q2): the tank bakes only with the overflow level the registry
+/// requires; without it the object keeps its fallback piece and the bake names `cota_rebose`.
+#[test]
+fn a_tank_without_its_overflow_level_is_not_baked_and_names_the_key() {
+    let mut p = cadena();
+    let r = recipe("build_tank");
+    let n = p.node_by_code_mut("TQ-002").unwrap();
+    n.attrs.remove("cota_rebose");
+    n.datos.remove("cota_rebose");
+    let n = p.node_by_code("TQ-002").unwrap();
+    assert_eq!(
+        r.recipe.params_for_node(&p, n).unwrap_err(),
+        vec!["cota_rebose".to_string()]
+    );
+
+    let dir = repo().join("tools/blender/piloto/chain");
+    let mut given: ParamSet =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("build_tank.json")).unwrap())
+            .unwrap();
+    given.remove("overflow_rise_m");
+    assert_eq!(
+        r.recipe.params_from_given(&given).unwrap_err(),
+        vec!["overflow_rise_m".to_string()]
+    );
+}
+
+/// Council of 01/12 on F20-08: where the accessories go around the tank is a drawing placement,
+/// not a measure of the work, so it is never listed as an amber shape.
+#[test]
+fn the_tank_accessories_placement_is_a_drawing_choice_not_an_amber_shape() {
+    let Pilot { set, .. } = pilot("build_tank_accesorios", "build_tank");
+    let origins = set["origins"].as_object().unwrap();
+    for placement in ["accessory_azimuth_deg", "drain_offset_deg"] {
+        assert!(!origins.contains_key(placement), "{placement}: {origins:?}");
+    }
+    assert!(origins.contains_key("ladder_width_m"), "{origins:?}");
+}
+
 /// F20-08: a tank draws and counts its ladder, hatch, vent, overflow and drain, and counts its
 /// level indicator, only when the design declares them; otherwise each is `—` naming the datum.
 #[test]

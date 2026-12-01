@@ -2,7 +2,7 @@
 
 | Clave del registro (`agua.tanque`) | Componente del despiece | Receta | Estado |
 |---|---|---|---|
-| `material_escalera` | `escalera` | `tools/blender/build_tank.receta.json` | borrador, pendiente del consejo (F20-08) |
+| `material_escalera` | `escalera` | `tools/blender/build_tank.receta.json` | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-08) |
 | `lado_tapa_acceso` | `brocal`, `tapa_acceso` | ídem | ídem |
 | `dn_ventilacion` | `ventilacion` | ídem | ídem |
 | `dn_rebose` (y `cota_rebose`) | `rebose` | ídem | ídem |
@@ -13,6 +13,11 @@
 > son valores por defecto ni reglas. **Un accesorio solo se dibuja y se cuenta si el diseño lo
 > declara**; sin su atributo el despiece lo lista `—` con el motivo y la app no lo añade. Método:
 > [LEEME](LEEME.md). Referencias [R#] en §9 (las de [agua.tanque](agua.tanque.md)).
+>
+> **Consejo del 01/12 sobre F20-08 (pendiente de ratificar):** la posición de los accesorios
+> alrededor del tanque (`accessory_azimuth_deg`, `drain_offset_deg`) es colocación del dibujo
+> (`dibujo`), no medida de la obra; la cifra de tapa de OPS/CEPIS se cita literal como dudosa y la
+> receta no la usa (Q4); la caseta de válvulas es su propio nodo (Q1, ver [agua.tanque](agua.tanque.md)).
 >
 > **Fuentes:** las de [agua.tanque](agua.tanque.md): OS.030 (copia de terceros, sin verificar), RAS
 > 2010 Título B (edición anterior; Res. 0330/2017 no leída), OPS/CEPIS (apoyados 2004, elevados
@@ -67,7 +72,7 @@ instante» [R1 §5.2].
 
 | Medida | Según la fuente | Fuente |
 |---|---|---|
-| Tapa de acceso | el RAS dice dimensión mínima de 0,6 m (o la que permita entrar los equipos); OPS/CEPIS, abertura de 0,60 m como mínimo (la otra cifra se lee «0,0» en la copia leída); Rotoplas, tapa de 60 cm en sus cisternas | [R2 B.9.7.4, p. 407]; [R4 §4.7.3, p. 25]; [R6 p. 2] |
+| Tapa de acceso | el RAS dice dimensión mínima de 0,6 m (o la que permita entrar los equipos); OPS/CEPIS, en la copia leída, «0,60 x 0,0 m» (**transcripción dudosa, sin confirmar**: la segunda cifra no se lee; consejo del 01/12, Q4); Rotoplas, tapa de 60 cm en sus cisternas. La receta no usa ninguna de estas cifras: el lado de la tapa sale de `lado_tapa_acceso` del diseño y, sin él, no hay tapa | [R2 B.9.7.4, p. 407]; [R4 §4.7.3, p. 25]; [R6 p. 2] |
 | Borde de la tapa sobre la cubierta | el RAS dice un mínimo de 0,05 m; OPS/CEPIS, bordes por lo menos 5 cm más altos | [R2 B.9.7.4, p. 407]; [R4 §4.7.3, p. 25] |
 | Ubicación de la tapa | junto a un muro, de preferencia en la vertical de la tubería de ingreso (OPS/CEPIS); encima de los equipos y cerca de las paredes (RAS) | [R4 §4.7.3]; [R2 B.9.7.4] |
 | Peldaños | OPS/CEPIS: de 3/4" cada 0,30 m; MAPAS: sección ≥ 19 mm cada 300 mm, jaula de radio 380 mm con aros ≥ 63,5 × 9,5 mm cada ≤ 500 mm y verticales ≥ 50,8 × 6,3 mm | [R3 §3.1 g, p. 29]; [R5 §4.7, p. 241] |
@@ -114,7 +119,7 @@ vaciado (< 8 h según OS.030 y RAS; ≤ 2 h según OPS/CEPIS elevados; 2 a 4 h s
 | `ladder_width_m`, `ladder_standoff_m`, `ladder_rail_m`, `ladder_above_roof_m` | forma | forma de catálogo | 0,45 / 0,20 / 0,05 / 1,0 m | sin fuente (ámbar) | — |
 | `hatch_curb_wall_m`, `hatch_cover_m`, `hatch_margin_m` | forma | adaptable al sitio | 0,10 / 0,05 / 0,30 m | sin fuente (ámbar) | — |
 | `vent_reach_m` | forma | forma de catálogo | 0,30 m | sin fuente (ámbar) | — |
-| `accessory_azimuth_deg`, `drain_offset_deg` | forma | adaptable al sitio | 90° / 20° | sin fuente (ámbar): el diseño no da la posición en planta | — |
+| `accessory_azimuth_deg`, `drain_offset_deg` | forma con `dibujo` (consejo del 01/12) | colocación del dibujo, no medida de la obra | 90° / 20° | no aplica: solo dicen dónde se dibujan la escalera, la tapa, el rebose (al lado opuesto) y el desagüe alrededor del tanque; no cambian ninguna medida ni el despiece, y el inspector no los lista | — |
 
 **Despiece** (D24): `escalera`, `tapa_acceso`, `ventilacion`, `rebose`, `desague`,
 `indicador_nivel` (piezas; los tubos con su DN y material `—`); `brocal` (volumen). Cada uno es `—`
@@ -128,7 +133,8 @@ con su motivo si el diseño no lo declara.
 | P2 | Jaula de la escalera marinera (elevados) | [R5 §4.7]; [R4 §4.7.4] | dibujarla en la receta del elevado (F20-08, P2 de [agua.tanque](agua.tanque.md)) |
 | P3 | El rebose es un tramo horizontal a la cota de rebose; MAPAS lo pone vertical con trampa | [R5 I.5.1] | forma del rebose como atributo (`vertical`/`horizontal`) |
 | P4 | La cubierta no se perfora bajo la tapa | — | abertura en la losa cuando haya tapa |
-| P5 | Posición en planta de los accesorios (ámbar) | — | azimut de los accesorios como dato del diseño |
+| P5 | Posición en planta de los accesorios (colocación de dibujo, `dibujo`) | — | azimut de los accesorios como dato del diseño |
+| P7 | La cifra «0,60 x 0,0 m» de OPS/CEPIS [R4 §4.7.3] es una transcripción dudosa | [R4 §4.7.3, p. 25] | cotejarla con otra copia de la guía (ticket en docs/18); la receta no la usa |
 | P6 | Cámara de rebose y válvulas de entrada, salida y desagüe | [R2 B.9.6.3]; [R1 §5.2] | en [agua.caseta-valvulas](agua.caseta-valvulas.md) |
 
 ## 9. Fuentes citadas

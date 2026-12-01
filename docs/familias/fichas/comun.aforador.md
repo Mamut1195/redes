@@ -5,6 +5,11 @@
 | `comun.aforador` | `parshall`, función **aforo** o **mezcla** | `tools/blender/build_parshall_flume.receta.json` | borrador, aprobado por el consejo como borrador (01/12); ficha mínima escrita para dejar la función de mezcla (Q1 del consejo sobre F20-06) |
 | `comun.aforador` | demás subtipos | según el registro | sin ficha |
 
+> **Consejo del 01/12 sobre F20-08 (Q3, pendiente de ratificar):** la función de la canaleta es el
+> atributo opcional de diseño `funcion` (`aforo` o `mezcla`). Sin él el inspector muestra
+> «función —»; la función nunca se deduce de la posición de la unidad en la cadena ni crea un valor
+> por defecto en la receta, que no la lee.
+
 > **Consejo del 01/12 sobre F20-06 (pendiente de ratificar):** RAS 2010 Título C, edición anterior;
 > Res. 0330/2017 no leída. Ninguna cifra de esta ficha se presenta como norma colombiana vigente.
 > Estado: borrador, aprobado por el consejo como borrador (01/12); no pasa a definitiva hasta citar
@@ -36,7 +41,7 @@ p. 219], e INAA la prefiere porque además mide el caudal de entrada [R2 §9.2.4
   `parshall`; no hay familia ni objeto `agua.mezcla` duplicado. La ficha de la mezcla la cubre en
   [agua.mezcla](agua.mezcla.md) §2.
 - **Cómo lo distingue el agente de ingesta:** «Parshall», «canaleta de aforo», «medidor de caudal»;
-  si además se dosifica el coagulante en su garganta, la función es mezcla. Si no se sabe, pregunta.
+  si además se dosifica el coagulante en su garganta, la función es mezcla y la declara con `funcion: mezcla`; si la entrega no lo dice, no la declara (el inspector muestra «función —») o pregunta.
 
 ## 3. Partes y materiales reales
 
@@ -67,7 +72,7 @@ sin que trabaje ahogada [R1 C.C.2 1 a, p. 219].
 |---|---|---|---|
 | Fila de la tabla | `ancho_garganta`, `longitud_garganta`, `ancho_entrada`, `ancho_salida`, `longitud_convergente`, `longitud_divergente`, `altura_muro`, `depresion_garganta`, `desnivel_salida` | sí | sin pieza; la app no la deduce de la garganta |
 | Espesor de muros y material | `espesor_pared`, `material` | sí | sin pieza |
-| Función (aforo o mezcla) | no hay atributo (P1) | no | el plan lo dice en la cadena |
+| Función (aforo o mezcla) | `funcion` (`aforo` o `mezcla`, opcional; consejo del 01/12 sobre F20-08, Q3) | no | el inspector muestra «función —»; la app nunca la deduce de la posición de la unidad en la cadena y ninguna receta la lee |
 
 ## 7. Medidas de la receta: clase y origen
 
@@ -83,7 +88,7 @@ motivo.
 
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
-| P1 | El inspector y el despiece no dicen si la canaleta mide o mezcla | consejo del 01/12 (Q1) | atributo opcional de función (`aforo`/`mezcla`) en el registro y fila en el inspector |
+| P1 | El inspector y el despiece no dicen si la canaleta mide o mezcla | consejo del 01/12 (Q1) | **hecho** (consejo del 01/12 sobre F20-08, Q3): atributo opcional `funcion` en el registro y fila «función» en el inspector (`—` si el diseño no la declara); el despiece no cambia |
 | P2 | La tabla normalizada no tiene fuente leída | — | leer ISO 9826 o un manual regional y citarla en la ficha (la receta sigue leyendo la fila del diseño) |
 
 ## 9. Fuentes citadas

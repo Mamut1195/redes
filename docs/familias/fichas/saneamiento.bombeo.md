@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.bombeo` | `camara_humeda` | sin receta (P1 de [agua.bombeo](agua.bombeo.md)) | borrador, pendiente del consejo (F20-08) |
+| `saneamiento.bombeo` | `camara_humeda` | sin receta (P1 de [agua.bombeo](agua.bombeo.md)) | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-08) |
 | `saneamiento.bombeo` | `camara_humeda_y_seca` | sin receta | ídem |
 | `saneamiento.bombeo` | `paquete_compacto` | sin receta | ídem; sin fuente de producto |
 | `saneamiento.bombeo` | `pozo_eyeccion`, `estacion_impulsion` | sin receta | ídem; sin fuente leída |

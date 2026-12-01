@@ -724,6 +724,15 @@ fn inner_diameter_text(n: &redes_core::model::Node) -> String {
     metros(n.inner_diameter_m(), 2)
 }
 
+/// Whether a flume measures or mixes, as the design declares it, or `—` (council of 01/12 on
+/// F20-08, Q3): never inferred from where the unit sits. `None` for any other family.
+fn flume_function_text(n: &redes_core::model::Node) -> Option<String> {
+    (n.family == "comun.aforador").then(|| match n.get("funcion") {
+        Some(families::Value::Text(f)) if !f.trim().is_empty() => f.clone(),
+        _ => redes_core::model::SIN_DATO.to_string(),
+    })
+}
+
 /// What the project inspector counts of the terrain: every point that entered the TIN, surveyed
 /// or taken from an elevation grid, and how many of them came from the grid. Counting only the
 /// surveyed points said «0» for a TIN built from a grid alone (F17-14).
@@ -1127,6 +1136,9 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             right = right.child(kv("subtipo", n.ty.clone()));
             right = right.child(kv("estado", n.estado.key().to_string()));
             right = right.children(sheet_link::rows(&n.family, &n.ty));
+            if let Some(function) = flume_function_text(n) {
+                right = right.child(kv("función", function).key("aforador-funcion"));
+            }
             {
                 let code_a = n.code.clone();
                 let code_o = n.code.clone();
@@ -2169,6 +2181,31 @@ mod tests {
             n.drawing_diameter_m() > 0.0,
             "the fallback piece still has a size"
         );
+    }
+
+    #[test]
+    fn a_flume_shows_the_function_the_design_declares_or_a_dash() {
+        let mut p = redes_core::demo_cadena::cadena();
+        let flume = p.node_by_code_mut("AF-001").unwrap();
+        flume.attrs.remove("funcion");
+        assert_eq!(
+            super::flume_function_text(flume).as_deref(),
+            Some(redes_core::model::SIN_DATO)
+        );
+        flume.attrs.insert(
+            "funcion".into(),
+            redes_core::families::Value::Text("mezcla".into()),
+        );
+        assert_eq!(super::flume_function_text(flume).as_deref(), Some("mezcla"));
+        let tank = p.node_by_code("TQ-002").unwrap();
+        assert_eq!(super::flume_function_text(tank), None);
+
+        let declared = family("comun.aforador").unwrap().attr("funcion").unwrap();
+        assert!(!declared.required && declared.default.is_none());
+        assert!(matches!(
+            declared.ty,
+            families::AttrType::Enum(options) if options == ["aforo", "mezcla"]
+        ));
     }
 
     use super::*;

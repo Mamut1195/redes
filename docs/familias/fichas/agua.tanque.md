@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.tanque` | `apoyado_cilindrico` | `tools/blender/build_tank.receta.json` | borrador, pendiente del consejo (F20-08) |
+| `agua.tanque` | `apoyado_cilindrico` | `tools/blender/build_tank.receta.json` | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-08) |
 | `agua.tanque` | `apoyado_rectangular` | sin receta (P1) | ídem |
 | `agua.tanque` | `elevado` | sin receta (P2) | ídem |
 | `agua.tanque` | `enterrado`, `semienterrado`, `cisterna`, `crudo` | sin receta | fuera de F20-08; las fuentes los nombran (§1) |
@@ -11,6 +11,14 @@
 Los accesorios (escalera, tapa, ventilación, rebose, desagüe, indicador de nivel) están en
 [agua.tanque.accesorios](agua.tanque.accesorios.md); las casetas de válvulas, en
 [agua.caseta-valvulas](agua.caseta-valvulas.md).
+
+> **Consejo del 01/12 sobre F20-08 (pendiente de ratificar):** (Q1) la caseta o cámara de
+> válvulas del tanque es **su propio nodo** del plan (`agua.arqueta` · `valvula` o `agua.camara`),
+> unido al tanque por sus tramos; no es un componente del tanque y esta ficha solo la referencia;
+> (Q2) el tanque no se hornea sin `cota_rebose`, que el registro pide: sin ella el objeto se queda
+> con la pieza de respaldo y `redes biblioteca hornear` avisa `W_PARAMETRO_FALTANTE` nombrando
+> `cota_rebose` (con parámetros a mano, `E_PARAMETRO_FALTANTE` con `overflow_rise_m`); **el
+> elevado no tiene receta** (P2): se dibuja con la pieza de respaldo y no se hornea.
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. **La app no dimensiona
@@ -65,7 +73,7 @@ estructura de soporte» [R2 B.9.3.1, pp. 386–387].
 | Ídem, polietileno (producto) | tanques y cisternas de polietileno de catálogo | Rotoplas: cisternas de 1 200 a 10 000 L; Eternit: tanques de 350 a 2 500 L | [R6 p. 2]; [R7 p. 1] |
 | Torre del elevado | fuste cilíndrico o troncocónico, o columnas arriostradas | tanque Intze | [R4 §4.5.2, pp. 14, 18] |
 | Cubierta | el RAS dice «impermeable, continua y opaca», con pendiente no inferior al 2 % | capa reflectiva | [R2 B.9.7.3, p. 406] |
-| Caseta de válvulas | parte del reservorio en la guía de OPS/CEPIS | ver [agua.caseta-valvulas](agua.caseta-valvulas.md) | [R3 cap. III, pp. 27–33] |
+| Caseta de válvulas | parte del reservorio en la guía de OPS/CEPIS; en el plan es otro nodo (`agua.arqueta` · `valvula` o `agua.camara`) unido al tanque, no un componente de su despiece (consejo del 01/12, Q1) | ver [agua.caseta-valvulas](agua.caseta-valvulas.md) | [R3 cap. III, pp. 27–33] |
 
 ## 4. Rangos habituales
 
@@ -101,7 +109,8 @@ de diseño, coeficientes de variación y tiempo de vaciado [R1 §4]; [R2 B.9.4.1
 | Diámetro interior | `diametro_interior` | sí (cilíndrico) | sin pieza |
 | Cota de tapa y de solera (altura) | cotas del objeto | sí | sin pieza |
 | Espesor de muro y de cubierta, material | `espesor_pared`, `espesor_losa`, `material` | sí | sin pieza |
-| Cota de rebose | `cota_rebose` (obligatorio en el registro) | sí desde F20-08 | sin pieza |
+| Cota de rebose | `cota_rebose` (obligatorio en el registro) | sí desde F20-08 | sin pieza; el horneado avisa `W_PARAMETRO_FALTANTE` con `cota_rebose` (consejo del 01/12, Q2) |
+| Caseta o cámara de válvulas | otro nodo del plan (`agua.arqueta` · `valvula`, `agua.camara`) unido al tanque | no | la ficha del tanque no la dibuja ni la cuenta (Q1) |
 | Largo y ancho (rectangular) | `largo`, `ancho` | sí, cuando haya receta (P1) | — |
 | Torre (elevado) | `altura_fuste`, `diametro_fuste` | sí, cuando haya receta (P2) | — |
 | Accesorios | ver [agua.tanque.accesorios](agua.tanque.accesorios.md) | no | `—` con su motivo |
@@ -127,7 +136,7 @@ de diseño, coeficientes de variación y tiempo de vaciado [R1 §4]; [R2 B.9.4.1
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
 | P1 | `apoyado_rectangular` sin receta | [R3]; [R2 B.9.3.2] | receta rectangular con `largo`, `ancho` (y muros divisorios si hay dos compartimentos) |
-| P2 | `elevado` sin receta; no hay elevado en la cadena demo | [R4 §4.4–4.5]; [R5 §4.7] | receta de cuba sobre fuste o columnas (`altura_fuste`, `diametro_fuste`) con escalera marinera con jaula |
+| P2 | `elevado` **sin receta**: hoy se dibuja con la pieza de respaldo y no se hornea; no hay elevado en la cadena demo | [R4 §4.4–4.5]; [R5 §4.7] | receta de cuba sobre fuste o columnas (`altura_fuste`, `diametro_fuste`) con escalera marinera con jaula |
 | P3 | Dos compartimentos o by-pass no se dibujan | [R2 B.9.3.6]; [R1 §3.6] | muro divisorio y by-pass cuando el diseño los declare |
 | P4 | Pendiente de cubierta y de fondo planas en la receta | [R2 B.9.7.3, B.9.6.5] | pendiente como atributo opcional |
 | P5 | Tanques de polietileno de catálogo | [R6]; [R7] | forma de catálogo (D22) en vez de receta de hormigón |

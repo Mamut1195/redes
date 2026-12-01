@@ -2,13 +2,17 @@
 
 | Clave del registro | Qué cubre | Receta | Estado |
 |---|---|---|---|
-| `agua.arqueta` · `valvula` | caja o caseta de las válvulas de entrada, salida, desagüe y by-pass de un tanque, y del múltiple de impulsión de un bombeo | sin receta | borrador, pendiente del consejo (F20-08) |
-| `agua.tanque` | la caseta forma parte del reservorio en la guía de OPS/CEPIS; el registro no la separa | sin receta | ídem |
+| `agua.arqueta` · `valvula` | caja o caseta de las válvulas de entrada, salida, desagüe y by-pass de un tanque, y del múltiple de impulsión de un bombeo | sin receta | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-08) |
+| `agua.tanque` | la caseta forma parte del reservorio en la guía de OPS/CEPIS; en el plan es su propio nodo unido al tanque, no un componente (consejo del 01/12, Q1) | sin receta | ídem |
 | `saneamiento.bombeo` · `estacion_impulsion` | estación con cámara de válvulas | sin receta | ídem |
 
 Las cajas de válvulas de la red (cubre válvulas y cámaras de la conducción) están en
 [agua.arqueta](agua.arqueta.md); esta ficha solo añade las del tanque y del bombeo.
 
+> **Consejo del 01/12 sobre F20-08 (Q1, pendiente de ratificar):** la caseta o cámara de válvulas
+> de un tanque es **su propio nodo** del plan, `agua.arqueta` · `valvula` o `agua.camara`, unido al
+> tanque por sus tramos; no es un componente del tanque, que solo la referencia en su ficha.
+>
 > Orientación, no verificación (D20, D4). Método: [LEEME](LEEME.md). Referencias [R#] en §9 (las de
 > [agua.tanque](agua.tanque.md) y [agua.bombeo](agua.bombeo.md)).
 >
@@ -34,8 +38,9 @@ salida, limpia y by-pass [R3 cap. III, pp. 27–33]. MAPAS aloja la fontanería 
 - **Bombeo:** retención y compuerta a la salida de cada bomba [R2b §3.10.2, p. 38]; ver
   [agua.bombeo](agua.bombeo.md).
 - **Cómo lo distingue el agente de ingesta:** «caseta de válvulas», «cámara de válvulas», «caja de
-  válvulas del reservorio», «trinchera». Hoy se declara como `agua.arqueta` · `valvula` unida al
-  tanque; si la entrega la dibuja dentro del tanque, **pregunta** (P1).
+  válvulas del reservorio», «trinchera». Se declara como su propio nodo, `agua.arqueta` · `valvula`
+  o `agua.camara`, unido al tanque (consejo del 01/12, Q1); si la entrega la dibuja dentro del
+  tanque, la declara igual como nodo aparte y, si duda de cuál, **pregunta**.
 
 ## 3. Partes y materiales reales
 
@@ -73,7 +78,7 @@ Sin receta (`agua.arqueta` no se hornea); la cadena demo no tiene caseta de vál
 
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
-| P1 | La caseta del reservorio no tiene subtipo propio | [R3]; [R1 §3.5] | subtipo `caseta_tanque` de `agua.arqueta` o componente del tanque (decisión del usuario) |
+| P1 | La caseta del reservorio no tiene subtipo propio | [R3]; [R1 §3.5] | resuelto por el consejo (01/12, Q1): nodo propio `agua.arqueta` · `valvula` o `agua.camara`, nunca componente del tanque; queda abierto si hace falta un subtipo `caseta_tanque` |
 | P2 | Sin receta de caja de válvulas | [R2 B.9.7.9] | receta de caja con losa de 0,15 m y tapa de 70 mm citadas, y las válvulas del diseño dentro |
 
 ## 9. Fuentes citadas

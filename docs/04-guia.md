@@ -712,7 +712,12 @@ dosificadoras, drenes) quedan `—` en el despiece y se dibujan en gris. El tanq
 (F20-08) dibuja y cuenta sus accesorios solo si el diseño los declara: `material_escalera`
 (escalera exterior), `lado_tapa_acceso` (brocal y tapa), `dn_ventilacion`, `dn_rebose` (a la
 `cota_rebose`, que la receta lee siempre), `dn_desague` e `indicador_nivel` (se cuenta, no se
-dibuja); sin ellos cada fila del despiece sale `—` con el atributo que falta. Desde el consejo del 01/12
+dibuja); sin ellos cada fila del despiece sale `—` con el atributo que falta. Sin `cota_rebose` el tanque
+no se hornea y el aviso la nombra; la posición de los accesorios alrededor del tanque es colocación
+del dibujo, no medida, y no sale en ámbar; la caseta de válvulas del tanque es otro nodo
+(`agua.arqueta` · `valvula` o `agua.camara`) unido a él; la Parshall muestra «función» en el
+inspector con el atributo opcional `funcion` (`aforo`/`mezcla`), o «función —» si el diseño no la
+declara (consejo del 01/12 sobre F20-08, pendiente de ratificar). Desde el consejo del 01/12
 sobre F20-05: toda forma de receta dice su fuente o va en ámbar; los valores salen con los decimales
 que hagan falta (una holgura de 0,005 m ya no se lee «0.01 m»); una fila del despiece sin material
 dice «material —»; las cámaras de conducción solo tienen escalones si el diseño declara

@@ -70,6 +70,19 @@ fn tipo(k: &str) -> AttrType {
 
 /// Atributos nuevos por familia (§5.1). `enum:` se resuelve a `AttrType::Enum` con sus opciones.
 const ATTRS: &[(&str, &[AttrSpec])] = &[
+    // Council of 01/12 on F20-08 (Q3): whether a Parshall measures or mixes is the design's to
+    // say; it is never inferred from where the unit sits, and no recipe reads it.
+    (
+        "comun.aforador",
+        &[(
+            "funcion",
+            "Función",
+            "none",
+            "enum:aforo|mezcla",
+            false,
+            "ope",
+        )],
+    ),
     // F20-07: measures the design can declare; without them the recipe draws its shape and says so.
     (
         "comun.reja",

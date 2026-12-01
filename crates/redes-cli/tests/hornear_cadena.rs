@@ -36,6 +36,49 @@ fn tools() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/blender")
 }
 
+/// Council of 01/12 on F20-08 (Q2): a tank without `cota_rebose` is not baked; the envelope
+/// says which key it lacks and keeps the fallback piece, without Blender and without a panic.
+#[test]
+fn a_tank_without_overflow_level_warns_with_the_key_it_lacks() {
+    let dir = std::env::temp_dir().join(format!("redes-tanque-rebose-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut p = redes_core::demo_cadena::cadena();
+    let tank = p.node_by_code_mut("TQ-002").unwrap();
+    tank.attrs.remove("cota_rebose");
+    tank.datos.remove("cota_rebose");
+    let project = dir.join("cadena.redes");
+    redes_core::project_io::save(&p, &project).unwrap();
+
+    let out = Command::new(env!("CARGO_BIN_EXE_redes"))
+        .arg("--dry-run")
+        .arg("-p")
+        .arg(&project)
+        .args(["biblioteca", "hornear", "--receta"])
+        .arg(tools().join("build_tank.receta.json"))
+        .env_remove("REDES_BLENDER")
+        .output()
+        .expect("runs the binary");
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).expect("an envelope");
+    assert!(out.status.success(), "{v}");
+    assert_eq!(v["ok"], true);
+    let lacking = &v["data"]["sin_hornear"][0];
+    assert_eq!(lacking["codigo"], "TQ-002", "{v}");
+    assert_eq!(lacking["faltan"], serde_json::json!(["cota_rebose"]), "{v}");
+    let warning = v["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["code"] == "W_PARAMETRO_FALTANTE")
+        .unwrap_or_else(|| panic!("{v}"));
+    assert!(
+        warning["message"]
+            .as_str()
+            .is_some_and(|m| m.contains("TQ-002") && m.contains("cota_rebose")),
+        "{warning}"
+    );
+}
+
 #[test]
 fn blender_rebakes_every_chain_pilot_byte_for_byte() {
     let Some(blender) = installed_blender() else {

@@ -48,8 +48,9 @@ mezclador estático) o mecánica [R1 C.3.3, p. 79]; [R2 §9.2.4.2, p. 35].
   rango a su estructura [R2 §9.2.4.2 B, p. 35]. En el registro la Parshall es
   `comun.aforador` · `parshall` y su **función** en la planta es **mezcla** (consejo del 01/12, Q1): no
   hay familia duplicada ni objeto `agua.mezcla` aparte; si es el mezclador, el plan lo dice en la
-  cadena. El registro aún no tiene un atributo de función (aforo o mezcla) que el inspector o el
-  despiece puedan mostrar: ticket propuesto en [comun.aforador](comun.aforador.md) P1.
+  cadena con el atributo opcional `funcion: mezcla` (consejo del 01/12 sobre F20-08, Q3). Sin él el
+  inspector muestra «función —»: la función nunca se deduce de la posición de la unidad y la receta
+  `build_parshall_flume` no la lee, así que no crea ningún valor por defecto.
 - **Vertederos:** el RAS los admite solo en complejidad baja y media [R1 C.C.2 1 c, p. 219].
 - **Cerca de la dosificación:** las unidades de mezcla rápida van preferiblemente cerca del cuarto de
   dosificación [R1 C.C.2, p. 218].

@@ -1514,6 +1514,35 @@ $mutaciones = @(
         Prueba = "the_inspector_says_sin_ficha_when_no_sheet_covers_the_object"
         Paquete = "redes-app"
         Que = "callar en el inspector que el objeto no tiene ficha (F20-09)"
+    },
+    @{
+        Nombre = "tanque-colocacion-ambar"
+        Archivo = "tools/blender/build_tank.receta.json"
+        Patron = '"accessory_azimuth_deg": \{ "desde": "forma", "valor": 90\.0, "unidad": "deg", "dibujo": true \}'
+        Reemplazo = '"accessory_azimuth_deg": { "desde": "forma", "valor": 90.0, "unidad": "deg", "sin_fuente": true }'
+        Prueba = "the_tank_accessories_placement_is_a_drawing_choice_not_an_amber_shape"
+        Paquete = "redes-core"
+        Destino = "cadena_horneada"
+        Que = "volver a dar la posicion de los accesorios del tanque como medida en ambar (consejo 01/12, F20-08)"
+    },
+    @{
+        Nombre = "tanque-rebose-sin-clave"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = '\.ok_or_else\(\|\| key\.to_string\(\)\)\?;'
+        Reemplazo = '.ok_or_else(String::new)?;'
+        Prueba = "a_tank_without_its_overflow_level_is_not_baked_and_names_the_key"
+        Paquete = "redes-core"
+        Destino = "cadena_horneada"
+        Que = "no nombrar cota_rebose cuando el tanque no la trae (consejo 01/12, F20-08, Q2)"
+    },
+    @{
+        Nombre = "aforador-funcion-deducida"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = '_ => redes_core::model::SIN_DATO\.to_string\(\),'
+        Reemplazo = '_ => "mezcla".to_string(),'
+        Prueba = "a_flume_shows_the_function_the_design_declares_or_a_dash"
+        Paquete = "redes-app"
+        Que = "dar a la Parshall una funcion que el diseno no declara (consejo 01/12, F20-08, Q3)"
     }
 )
 
