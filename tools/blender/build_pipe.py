@@ -24,8 +24,10 @@ Parts (each a closed solid of revolution with explicit vertices and faces):
   stretches only this part to draw the cut segment at the end of a link.
 - "campana": bell (taper and socket, with the gasket groove).
 - "cordon": the weld bead of a butt-fused pipe, which has no bell.
-- "junta": rubber ring in the socket groove (only in rubber-ring joints; a cemented socket has
-  neither groove nor ring).
+- "junta": the ring in the socket groove, only in a joint the catalogue declares elastomeric: a
+  cemented socket has neither groove nor ring, and a socket whose joint nobody declared is drawn
+  without one (council of 30/11 on F20-03). Its material is a product fact the catalogue does not
+  carry yet, so it stays without one.
 - "manguito": the coupler over a plain-ended joint: electrofusion sleeve or mechanical coupling
   (F20-03). Its material is the pipe's for electrofusion; a mechanical coupling's is a product
   fact the catalogue does not carry yet, so it stays without one.
@@ -57,8 +59,9 @@ COUPLED_JOINTS = {"electrofusion", "mecanica"}
 FLANGED_JOINT = "brida"
 # Display name of a part whose material is a product fact the catalogue does not give (D22).
 NO_MATERIAL = "sin_dato"
-# Joints whose socket holds a rubber ring; a cemented socket has none.
-RING_JOINTS = {"campana_espiga", "elastomerica"}
+# Joints whose socket holds a ring. "campana_espiga" is the shape's socket whose joint nobody
+# declared: it may be cemented (PVC E/C), so it gets no ring.
+RING_JOINTS = {"elastomerica"}
 OTHER_MATERIAL = "otro"
 
 # Display colours (forma): the viewer reads baseColorFactor. Plastic pipes keep the colour the
@@ -73,13 +76,11 @@ COLOURS = {
 }
 MATERIAL_COLOURS = {
     "hormigon": (0.66, 0.63, 0.57),
-    "hormigon_armado": (0.62, 0.60, 0.55),
     "gres": (0.62, 0.36, 0.22),
     "hierro_ductil": (0.24, 0.25, 0.28),
     "fundicion": (0.24, 0.25, 0.28),
     "acero": (0.55, 0.57, 0.60),
     "asbesto_cemento": (0.72, 0.72, 0.70),
-    "caucho": (0.10, 0.10, 0.11),
 }
 NEUTRAL_GREY = (0.6, 0.6, 0.6)
 
@@ -369,9 +370,9 @@ def build(p):
     else:
         parts.append(("campana", [bell_outline(p, g)], pipe_mat, p["pipe_material"], 1))
     if g["ring"]:
-        ring = material(p["gasket_material"],
-                        MATERIAL_COLOURS.get(p["gasket_material"], NEUTRAL_GREY))
-        parts.append(("junta", [gasket_outline(p, g)], ring, p["gasket_material"], 1))
+        ring_name = p["gasket_material"]
+        ring = material(ring_name or NO_MATERIAL, MATERIAL_COLOURS.get(ring_name, NEUTRAL_GREY))
+        parts.append(("junta", [gasket_outline(p, g)], ring, ring_name, 1))
 
     root = bpy.data.objects.new(f"{PIECE}__DN{p['dn_mm']}", None)
     scene = bpy.context.scene

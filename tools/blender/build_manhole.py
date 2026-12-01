@@ -27,7 +27,7 @@ import sys
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from redes_bake import run, undeclared_by_design  # noqa: E402
+from redes_bake import counted_without_shape, run, undeclared_by_design  # noqa: E402
 
 FAMILY = "saneamiento.pozo"
 SUBTYPE = "inspeccion"
@@ -100,8 +100,6 @@ def validate(p):
         sys.exit("cover_diameter_mm leaves no room inside inner_diameter_m")
     if p["connection_seal"] is not None and not isinstance(p["connection_seal"], str):
         sys.exit("connection_seal must be the joint the design declares, or null")
-    if p["seal_thickness_m"] <= 0:
-        sys.exit("seal_thickness_m must be positive")
     if p["frame_seat_m"] >= opening:
         sys.exit("frame_seat_m must be smaller than the opening radius")
     if p["cover_thickness_m"] >= p["frame_height_m"]:
@@ -580,37 +578,13 @@ def connection_anchors(p, g):
     return out
 
 
-def radial_collar(g, c, thickness, segments):
-    """A collar around one pipe through the barrel wall: a tube along the pipe's azimuth from the
-    inner to the outer face, hugging the pipe (its DN, the only size the plan gives)."""
-    a = math.radians(c["azimuth_deg"])
-    u, v = (math.cos(a), math.sin(a), 0.0), (-math.sin(a), math.cos(a), 0.0)
-    r_in = c["dn_mm"] / 2000.0
-    r_out = r_in + thickness
-    zc = g["invert"] + c["invert_rise_m"] + r_in
-    verts = []
-    outline = [(r_in, g["ri"]), (r_out, g["ri"]), (r_out, g["ri"] + g["t"]), (r_in, g["ri"] + g["t"])]
-    for r, s in outline:
-        for k in range(segments):
-            angle = 2 * math.pi * k / segments
-            cy, cz = r * math.cos(angle), r * math.sin(angle)
-            verts.append((s * u[0] + cy * v[0], s * u[1] + cy * v[1], zc + cz))
-    faces = []
-    for i in range(len(outline)):
-        b0, b1 = i * segments, ((i + 1) % len(outline)) * segments
-        for k in range(segments):
-            n = (k + 1) % segments
-            faces.append([b0 + k, b1 + k, b1 + n, b0 + n])
-    return verts, faces
-
-
-def connection_collars(p, g):
-    """The pipe-to-manhole joint the design declares (F20-03): one collar per pipe with a DN.
-    Without the datum nothing is drawn nor counted: the joint is never guessed."""
+def declared_connection_seals(p):
+    """How many pipe-to-manhole joints the design declares: one per pipe with a DN, and none
+    without the datum, since the joint is never guessed. They are counted, not drawn: no
+    catalogue gives their shape yet (council of 30/11 on F20-03)."""
     if not p["connection_seal"]:
-        return []
-    return [radial_collar(g, c, p["seal_thickness_m"], p["segments"] // 2)
-            for c in sorted(p["connections"], key=lambda c: c["name"]) if c.get("dn_mm")]
+        return 0
+    return sum(1 for c in p["connections"] if c.get("dn_mm"))
 
 
 def counted(obj, pieces):
@@ -675,11 +649,9 @@ def build(p):
         step_count = len(rung_heights(p, g))
         parts.append(("escalones", counted(mesh_object("escalones", rungs, step_mat), step_count),
                       p["step_material"]))
-    collars = connection_collars(p, g)
-    if collars:
-        seal = material(p["connection_seal"])
-        parts.append(("junta_conexion", counted(mesh_object("junta_conexion", collars, seal),
-                                                len(collars)), p["connection_seal"]))
+    seals = declared_connection_seals(p)
+    if seals:
+        counted_without_shape("junta_conexion", seals, p["connection_seal"])
     bench = bench_shell(p, g)
     if bench:
         parts.append(("banqueta", mesh_object("banqueta", [bench], body_mat), p["body_material"]))
@@ -692,8 +664,8 @@ def build(p):
     turn = opening_turn(p)
     for part, obj, mat_name in parts:
         tag(obj, p, part, mat_name)
-        # The bench, the collars and the anchors are already laid along the pipes' azimuths.
-        if part not in ("banqueta", "junta_conexion"):
+        # The bench and the anchors are already laid along the pipes' azimuths.
+        if part != "banqueta":
             obj.rotation_euler = (0.0, 0.0, turn)
         obj.parent = root
         scene.collection.objects.link(obj)

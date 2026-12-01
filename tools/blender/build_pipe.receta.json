@@ -34,10 +34,12 @@
           "acero": 12.0,
           "asbesto_cemento": 5.0,
           "hormigon": 2.5,
-          "hormigon_armado": 2.5,
+          "prfv": 6.0,
           "gres": 2.0,
           "otro": 6.0
-        }
+        },
+        "tabla_por": "material",
+        "sin_fuente_en": ["pead", "fundicion", "asbesto_cemento", "gres", "otro"]
       },
       "si_no_publica": {
         "desde": "forma",
@@ -50,10 +52,12 @@
           "acero": 12.0,
           "asbesto_cemento": 5.0,
           "hormigon": 2.5,
-          "hormigon_armado": 2.5,
+          "prfv": 6.0,
           "gres": 2.0,
           "otro": 6.0
-        }
+        },
+        "tabla_por": "material",
+        "sin_fuente_en": ["pead", "fundicion", "asbesto_cemento", "gres", "otro"]
       }
     },
     "joint_type": {
@@ -76,7 +80,7 @@
     "bell_taper_ratio": { "desde": "forma", "valor": 3.0, "sin_fuente": true },
     "spigot_chamfer_ratio": { "desde": "forma", "valor": 1.5, "sin_fuente": true },
     "gasket_span": { "desde": "forma", "valor": [0.55, 0.8], "sin_fuente": true },
-    "gasket_material": { "desde": "forma", "valor": "caucho" },
+    "gasket_material": { "desde": "sin_dato" },
     "bead_width_ratio": { "desde": "forma", "valor": 1.5, "sin_fuente": true },
     "bead_height_ratio": { "desde": "forma", "valor": 0.6, "sin_fuente": true },
     "coupler_length_ratio": { "desde": "forma", "valor": 1.5, "sin_fuente": true },
@@ -90,7 +94,7 @@
     "cuerpo": { "medida": "piezas", "descripcion": "tubo de longitud comercial", "fuente": ["diseño", { "especificacion": "segment_length_m" }] },
     "campana": { "medida": "piezas", "descripcion": "campana del tubo (de fábrica, va con el tubo)", "fuente": [{ "especificacion": "joint_type" }], "opcional": true },
     "cordon": { "medida": "piezas", "descripcion": "soldadura por termofusión", "fuente": [{ "especificacion": "joint_type" }], "opcional": true },
-    "junta": { "medida": "piezas", "descripcion": "anillo de caucho de la junta", "fuente": [{ "especificacion": "joint_type" }], "opcional": true },
+    "junta": { "medida": "piezas", "descripcion": "anillo de la junta elastomérica", "fuente": [{ "especificacion": "joint_type" }], "opcional": true },
     "manguito": { "medida": "piezas", "descripcion": "manguito de la junta (electrofusión o unión mecánica)", "fuente": [{ "especificacion": "joint_type" }], "opcional": true },
     "bridas": { "medida": "piezas", "descripcion": "bridas del tubo (pernos y empaque no se dibujan)", "fuente": [{ "especificacion": "joint_type" }], "opcional": true }
   }

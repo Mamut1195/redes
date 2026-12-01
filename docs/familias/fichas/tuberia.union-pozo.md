@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| la conexión entre `saneamiento.tuberia` y `saneamiento.pozo` (no es una familia del registro; es el punto P4 de la ficha del pozo) | todos los subtipos de pozo (`inspeccion`, caídas, `inspeccion_rectangular`) y de cámara | `build_manhole.receta.json` (F20-03): parte `junta_conexion` solo si el diseño declara `junta_conexion` en el pozo | borrador, pendiente del consejo (F20-03) |
+| la conexión entre `saneamiento.tuberia` y `saneamiento.pozo` (no es una familia del registro; es el punto P4 de la ficha del pozo) | todos los subtipos de pozo (`inspeccion`, caídas, `inspeccion_rectangular`) y de cámara | `build_manhole.receta.json` (F20-03): componente `junta_conexion` del despiece, contado y no dibujado, solo si el diseño declara `junta_conexion` en el pozo | aprobada por el consejo (30/11), pendiente de ratificar (F20-03) |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. Las medidas de la junta
@@ -92,16 +92,17 @@ diámetro exterior) ni del collar.
 
 ## 7. Medidas de la receta: clase y origen
 
-Desde F20-03 la receta del pozo (`build_manhole.receta.json`) dibuja la junta **solo si el diseño
-la declara** con el atributo opcional `junta_conexion` del pozo (texto: el tipo de junta que usa el
-proyecto, p. ej. `anillo_epdm`). Sin el dato no se dibuja ni se cuenta nada: la junta nunca se
-supone. Con él, un collar por tubo con DN atraviesa la pared alrededor del tubo y el despiece cuenta
-`junta_conexion` en piezas, con el tipo declarado como material.
+La receta del pozo (`build_manhole.receta.json`) cuenta la junta **solo si el diseño la declara**
+con el atributo opcional `junta_conexion` del pozo (texto: el tipo de junta que usa el proyecto, p.
+ej. `anillo_epdm`). Sin el dato no se cuenta nada: la junta nunca se supone. Con él, el despiece
+cuenta `junta_conexion` en piezas, una por tubo con DN, con el tipo declarado como material.
+Decisión del consejo (30/11, Q1): la junta **no se dibuja** (se quitó el collar de F20-03 y su
+espesor `seal_thickness_m`, sin fuente) hasta que un catálogo dé su forma (P1); el despiece la cuenta
+con `counted_without_shape` del guion común `redes_bake.py`.
 
 | Parámetro de la receta | `desde` | Clase | Valor de la receta | ¿Cae en lo que se construye? | Fuente |
 |---|---|---|---|---|---|
-| `connection_seal` | atributo opcional `junta_conexion` | adaptable al sitio | sin dato: no se dibuja ni se cuenta | sí: el tipo lo decide el proyecto | [R5 pp. 39–41]; [P-R4] |
-| `seal_thickness_m` | forma | forma de catálogo | 0,02 m de espesor alrededor del DN, todo el espesor de la pared: **forma, sin fuente** (ámbar en el inspector) | sin fuente: ningún fabricante regional publica la medida | — |
+| `connection_seal` | atributo opcional `junta_conexion` | adaptable al sitio | sin dato: no se cuenta | sí: el tipo lo decide el proyecto | [R5 pp. 39–41]; [P-R4] |
 
 Lo que la receta aún no distingue (propuestas de §8):
 
@@ -117,8 +118,8 @@ Lo que la receta aún no distingue (propuestas de §8):
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
 | P1 | No hay catálogo de juntas de pozo; el único producto leído con medidas es europeo (Trelleborg 910) y no define sus cotas | [R21] | sección `conexiones_pozo` en `redes.catalogo/1` (fabricante, DN o DE de tubo, espesor de pared admitido, longitud y Ø exterior de la junta o manguito), solo con lo que publique el fabricante |
-| P2 | El tipo de conexión (hidrosello en muro, manguito, junta de perforación, campana de cámara, clip) lo decide el proyecto | [R5 pp. 39–41]; [R22]; [P-R4] | **hecho en F20-03** como atributo opcional del pozo `junta_conexion` (uno para todos sus tubos); queda abierto si debe ser por tubo |
-| P3 | Sin medidas, la junta no puede tener geometría con fuente | — | F20-03 dibuja un collar con forma **sin fuente** (en ámbar) cuando el diseño declara la junta, para verla en la revisión; **pregunta al consejo**: ¿se queda la geometría rotulada o se deja solo el despiece hasta que haya catálogo (P1)? |
+| P2 | El tipo de conexión (hidrosello en muro, manguito, junta de perforación, campana de cámara, clip) lo decide el proyecto | [R5 pp. 39–41]; [R22]; [P-R4] | **hecho en F20-03** como atributo opcional del pozo `junta_conexion` (uno para todos sus tubos). Consejo 30/11 (Q2): se queda por pozo; **ticket propuesto:** declararla por tubo |
+| P3 | Sin medidas, la junta no puede tener geometría con fuente | — | **decidido (consejo 30/11, Q1):** solo despiece, sin geometría, hasta que haya catálogo (P1) |
 | P4 | Cierra el P4 de la ficha del pozo | [saneamiento.pozo.inspeccion](saneamiento.pozo.inspeccion.md) §8 | hecho: el P4 de la ficha del pozo enlaza aquí |
 
 ## 9. Fuentes citadas
@@ -145,4 +146,5 @@ Lo que la receta aún no distingue (propuestas de §8):
 - **Ficha en PDF de Trelleborg 910** (2019 ES y 2024 EN): 404; se leyó la página web.
 - **Normas regionales** sobre la conexión (NTE INEN, OS.070, EMAAP-Q): las leídas en la ficha del
   pozo no detallan la junta tubo–pozo; no se buscó más.
-- **ASTM C923** (conectores elastoméricos tubo–pozo, EE. UU.): no buscada en esta ronda.
+- **ASTM C923** (conectores elastoméricos resilientes entre estructuras de hormigón y tubos, EE.
+  UU.): fuente pendiente por decisión del consejo (30/11); de pago, no leída.

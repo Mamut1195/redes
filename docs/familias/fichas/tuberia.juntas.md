@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.tuberia` y `saneamiento.tuberia` (la junta es parte del tubo; no es una familia del registro: la declara la fila del catálogo en `juntas`, D22) | valores de `Joint` en `crates/redes-core/src/catalogue.rs`: `elastomerica`, `cementada`, `termofusion`, `electrofusion`, `brida`, `mecanica`, `roscada` | `tools/blender/build_pipe.receta.json` (dibuja campana con anillo, campana cementada y cordón de termofusión) | borrador, pendiente del consejo (F20-03) |
+| `agua.tuberia` y `saneamiento.tuberia` (la junta es parte del tubo; no es una familia del registro: la declara la fila del catálogo en `juntas`, D22) | valores de `Joint` en `crates/redes-core/src/catalogue.rs`: `elastomerica`, `cementada`, `termofusion`, `electrofusion`, `brida`, `mecanica`, `roscada` | `tools/blender/build_pipe.receta.json` (dibuja campana con anillo solo en la junta elastomérica declarada, campana sin anillo, cordón de termofusión, manguito y bridas) | aprobada por el consejo (30/11), pendiente de ratificar (F20-03) |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. Las medidas de una
@@ -87,9 +87,13 @@ Cada cifra es de un catálogo concreto; la ficha no la generaliza.
 
 **Bridas**
 
+Decisión del consejo (30/11, Q4): la tabla de R13 es una **tabla de distribuidor**, solo orientación;
+nunca se presenta como la norma. ISO 7005-2 y EN 1092-2 siguen pendientes (§9).
+
 | Medida | Según la fuente | Fuente |
 |---|---|---|
-| Bridas PN 16, DN 100 / 150 / 200 / 300 / 600 (fundición): A (Ø exterior), B (Ø de taladros), C (Ø de agujero), n.º y métrica de tornillos | A 220 / 285 / 340 / 460 / 840 mm; B 180 / 240 / 295 / 410 / 770; C 19 / 23 / 23 / 28 / 37; 8×M16 / 8×M20 / 12×M20 / 12×M24 / 20×M33 | [R13 p. 34] |
+| Bridas PN 16, DN 100 / 150 / 200 / 300 / 600 (fundición): A (Ø exterior), B (Ø de taladros), C (Ø de agujero), n.º y métrica de tornillos — **tabla de distribuidor** | A 220 / 285 / 340 / 460 / 840 mm; B 180 / 240 / 295 / 410 / 770; C 19 / 23 / 23 / 28 / 37; 8×M16 / 8×M20 / 12×M20 / 12×M24 / 20×M33 | [R13 p. 34] |
+| **Discrepancia** en el agujero de DN 100 PN 16 | R13 dice 19 mm; una ficha de producto que cita EN 1092-1 PN 16 (brida plana de acero para tubo de 114,3 mm) dice 18 mm, con Ø 220 mm, 8 agujeros y círculo de 180 mm. La ficha no elige: EN 1092-1 es para bridas de acero y R13 es fundición (EN 1092-2), que no se ha leído | [R13 p. 34]; [R23] |
 | Ídem, grosor | dos columnas (F y O) cuyo encabezado el texto extraído no distingue: DN 100 → 19 y 23 mm; DN 600 → 36 y 55 mm | [R13 p. 34] |
 | Norma de bridas citada | ISO 7005:2011 y EN 1092:2018; número de agujeros, métrica y dimensiones por DN y PN | [R14 p. 17] |
 
@@ -113,7 +117,8 @@ Cada cifra es de un catálogo concreto; la ficha no la generaliza.
 
 | Dato | Atributo del registro | Obligatorio para dibujar | Si falta |
 |---|---|---|---|
-| Junta | ninguno: `juntas` de la fila del catálogo (D22) | no | forma de la receta (`pead` → termofusión, resto → campana-espiga) y el inspector lo dice |
+| Junta | ninguno: `juntas` de la fila del catálogo (D22) | no | forma de la receta (`pead` → termofusión, resto → campana-espiga **sin anillo**, porque puede ser cementada) y el inspector lo dice |
+| Material del anillo | no hay atributo ni campo de catálogo | no | `sin_dato`: el despiece lo muestra `—` (consejo 30/11) |
 | Catálogo elegido | `redes.catalogo/1` | no | «sin especificación de fabricante» |
 | Clase de presión de las bridas (PN) | no hay atributo; `pn_bar` del catálogo | no | `—` |
 
@@ -127,7 +132,7 @@ Fórmulas de `build_pipe.py`: profundidad de campana = máx(`socket_depth_min_m`
 
 | Parámetro de la receta | `desde` hoy | Clase | Valor de la receta | ¿Cae en lo que se construye? | Fuente |
 |---|---|---|---|---|---|
-| `joint_type` | catálogo `junta`; si no, forma | forma de catálogo | `pead` → `termofusion`; resto → `campana_espiga` | PEAD: sí, una de cuatro; PRFV/Novaloc: no (llevan manguito); PVC E/C: sí pero es **cementada**, sin anillo | [R9 p. 4]; [R17 p. 17]; [R5 p. 6]; [R1 p. 2] |
+| `joint_type` | catálogo `junta`; si no, forma | forma de catálogo | `pead` → `termofusion`; resto → `campana_espiga`, que desde el consejo del 30/11 se dibuja **sin anillo** (solo `elastomerica` lleva anillo) | PEAD: sí, una de cuatro; PRFV/Novaloc: no (llevan manguito); PVC E/C: sí, y ya no se le dibuja un anillo que no tiene | [R9 p. 4]; [R17 p. 17]; [R5 p. 6]; [R1 p. 2] |
 | Valores que dibuja la receta | — | — | `campana_espiga`, `elastomerica`, `cementada`, `termofusion` y, desde F20-03, `electrofusion`, `mecanica` (manguito) y `brida` (dos bridas); `roscada` sigue sin dibujarse (hueco con su motivo) | sí: son las juntas que el catálogo admite | `catalogue.rs` |
 | `socket_depth_ratio` | forma | forma de catálogo | 0,5 × DE | sin fuente (ningún catálogo leído publica la profundidad de campana de forma legible) | — |
 | `socket_depth_min_m` | forma | forma de catálogo | 0,08 m | sin fuente | — |
@@ -136,7 +141,7 @@ Fórmulas de `build_pipe.py`: profundidad de campana = máx(`socket_depth_min_m`
 | `bell_taper_ratio` | forma | forma de catálogo | 3,0 | sin fuente | — |
 | `spigot_chamfer_ratio` | forma | forma de catálogo | 1,5 × espesor | sin fuente (C-900 muestra «ángulo del chaflán» sin cifra [R3 p. 5]) | [R3 p. 5] |
 | `gasket_span` | forma | forma de catálogo | 0,55–0,80 de la campana | sin fuente | — |
-| `gasket_material` | forma | forma de catálogo | caucho | sí (SBR, caucho natural, EPDM) | [R4 p. 3]; [R5 p. 6]; [R12 p. 6] |
+| `gasket_material` | `sin_dato` (consejo 30/11) | forma de catálogo | sin dato: el anillo sale en el despiece con material `—` | el material es dato del producto (SBR, caucho natural, EPDM según la línea), no de la receta | [R4 p. 3]; [R5 p. 6]; [R12 p. 6] |
 | `bead_width_ratio` | forma | forma de catálogo | 1,5 × espesor | sin fuente | — |
 | `bead_height_ratio` | forma | forma de catálogo | 0,6 × espesor | sin fuente | — |
 | `coupler_length_ratio` | forma (F20-03) | forma de catálogo | manguito de 1,5 × DE de largo, centrado en la junta | sin fuente; los manguitos de electrofusión leídos no son proporcionales al DE (L = 117 mm en d63 y 162 mm en d110) | [R19 p. 7] |
@@ -147,9 +152,11 @@ Fórmulas de `build_pipe.py`: profundidad de campana = máx(`socket_depth_min_m`
 Decidido en F20-03 con la regla del consejo (30/11): todas las formas de la junta llevan
 `sin_fuente: true` en la receta y el inspector las muestra en ámbar («forma de la receta, sin
 fuente»). Sus medidas solo pueden salir del catálogo del fabricante (D22): los campos de P4 y P5
-quedan propuestos.
+quedan propuestos. El consejo del 30/11 (Q6) confirma que la geometría de junta sin fuente se sigue
+dibujando, en ámbar.
 
-**Despiece** (D24): `campana` (va con el tubo), `cordon` (termofusión), `junta` (anillo) y, desde
+**Despiece** (D24): `campana` (va con el tubo), `cordon` (termofusión), `junta` (anillo, solo en la
+junta elastomérica declarada, con material `—`) y, desde
 F20-03, `manguito` (electrofusión: del material del tubo; unión mecánica: material `—`, es dato del
 producto) y `bridas` (2 por tubo). Pernos, empaque de brida y contrabrida no se dibujan ni se cuentan.
 
@@ -159,7 +166,7 @@ producto) y `bridas` (2 por tubo). Pernos, empaque de brida y contrabrida no se 
 |---|---|---|---|
 | P1 | El catálogo admite `electrofusion`, `brida`, `mecanica`, `roscada`; la receta solo dibuja campana y cordón | `catalogue.rs`; [R19]; [R20]; [R13 p. 34] | **hecho en F20-03** para `manguito` y `bridas`, con forma sin fuente en ámbar; quedan pernos, contrabrida, `roscada` y las medidas del catálogo (P4, P5) |
 | P2 | PVC corrugado: el anillo va en el valle del espigo y la campana es perfilada; la receta pone la ranura en la campana | [R6 p. 2]; [R5 p. 39] | variante de la junta elastomérica para pared estructural |
-| P3 | La forma de junta «resto → campana_espiga» dibuja anillo también donde la línea es cementada (PVC E/C) | [R1 p. 2] | la forma no debe suponer anillo: sin catálogo, `campana_espiga` sin anillo, o `sin_dato` |
+| P3 | La forma de junta «resto → campana_espiga» dibuja anillo también donde la línea es cementada (PVC E/C) | [R1 p. 2] | **hecho (consejo 30/11):** sin catálogo, `campana_espiga` se dibuja sin anillo; solo `elastomerica` lleva anillo |
 | P4 | Ninguna medida de la campana tiene fuente | — | campos de catálogo `profundidad_campana_mm` (inserción), `diametro_exterior_campana_mm` y `longitud_campana_mm`; el skill `redes-catalogo` los lee cuando el fabricante los publica; sin ellos, la forma se rotula «sin fuente» |
 | P5 | Manguitos y bridas tienen medidas publicadas | [R4 p. 3]; [R5 p. 10]; [R19 p. 7]; [R13 p. 34] | campos `longitud_manguito_mm`, `diametro_exterior_manguito_mm`; `brida_diametro_exterior_mm`, `brida_espesor_mm`, `brida_pernos` (número y métrica), `brida_diametro_taladros_mm` |
 | P6 | El cordón de termofusión no tiene medida publicada | — | dejar la forma rotulada «sin fuente» o no dibujarlo (solo despiece) |
@@ -190,11 +197,13 @@ partes leídas salvo lo que se indica).
 | R17 | Flowtite: características técnicas | Flowtite Technology / Amiantit | archivo «1901» | pp. 17–18 | https://www.flowtite.com/wp-content/uploads/1901_Flowtite_TechCharacteristics_ES.pdf |
 | R19 | ElectroFusion Fittings, Product List and Technical Catalogue (EN/ES) | Plasson (distribuidor NKI Neede, Países Bajos) | 2015 | pp. 1–2, 7–8 | https://repository.officiele-overheidspublicaties.nl/externebijlagen/exb-2016-29254/currentItem |
 | R20 | PE100 Fittings (catálogo multilingüe) | Cepex, España | sin fecha | pp. 4, 8–12 | https://gestor-doc-s3.s3.eu-west-1.amazonaws.com/documents/genuxSku/Cepex%20PE100-3765.pdf |
+| R23 | Ficha de producto «brida plana para soldar, EN 1092-1 PN 16», tubo de 114,3 mm | Ahlsell (distribuidor), Suecia | página web, consultada el 01/12/2026 | Ø exterior, agujeros, círculo, espesor | https://www.ahlsell.se/en/products/heating-and-sanitation/steel-pipes-and-parts/steel-pipe-sections/weld-flanges-flat/1427210v-9f727bd6 |
 
 **Fuentes pendientes:**
 
 - **ISO 7005-2, EN 1092-2, AWWA C110/C111/C115** (bridas y junta mecánica de hierro dúctil): de pago;
-  la tabla de bridas es la de un distribuidor (R13), que no cita la norma en la página.
+  la tabla de bridas es la de un distribuidor (R13), que no cita la norma en la página. Siguen
+  pendientes por decisión del consejo (30/11, Q4); EN 1092-1 tampoco se leyó (se cita por R23).
 - **Saint-Gobain PAM** (fichas de junta Standard con la cota P de enchufe): 403 en pamline.com.
 - **EN 681-1**: de pago; se cita a través de R4.
 - Profundidad de campana de PVC (NTE INEN 1373/2059, NTC 382/3722, NTP ISO 1452/4435): las normas

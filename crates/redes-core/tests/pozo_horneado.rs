@@ -386,38 +386,22 @@ fn a_precast_pilot_is_a_base_rings_cone_and_adjusting_ring() {
     assert!(biblioteca::cantidades_glb(&glb).unwrap().cerrada());
 }
 
-/// F20-03: the pipe-to-manhole joint is drawn and counted only when the design declares it: one
-/// collar per pipe, through the wall around the pipe, with the declared joint as its material.
+/// Council of 30/11 on F20-03: the pipe-to-manhole joint is counted only when the design declares
+/// it, one per pipe with the declared joint as its material, and never drawn: no source gives
+/// its shape.
 #[test]
-fn a_declared_pipe_to_manhole_joint_is_one_collar_per_pipe() {
-    assert!(!parts_of(&pilot(UNDECLARED).1).contains("junta_conexion"));
+fn a_declared_pipe_to_manhole_joint_is_counted_once_per_pipe_and_not_drawn() {
     assert!(
         breakdown_of(UNDECLARED)
             .iter()
             .all(|r| r.name != "junta_conexion"),
         "without the datum the joint is not counted"
     );
-    let (set, glb) = pilot(WITH_SEAL);
-    assert!(parts_of(&glb).contains("junta_conexion"));
-    let measured = biblioteca::cantidades_glb(&glb).unwrap();
-    assert!(
-        measured.cerrada(),
-        "{} open edges",
-        measured.aristas_abiertas
-    );
+    let (_, glb) = pilot(WITH_SEAL);
+    assert!(!parts_of(&glb).contains("junta_conexion"));
+    assert!(biblioteca::cantidades_glb(&glb).unwrap().cerrada());
     let seal = row(&breakdown_of(WITH_SEAL), "junta_conexion").clone();
     assert_eq!(seal.quantity, Some(3.0));
+    assert_eq!(seal.unit, "u");
     assert_eq!(seal.material.as_deref(), Some("anillo_epdm"));
-    // Each collar runs through the wall, from the inner to the outer face.
-    let (min, max) = part_bounds(&glb, "junta_conexion");
-    let outer = f(&set, "inner_diameter_m") / 2.0 + f(&set, "wall_thickness_m");
-    let reach = max[0]
-        .abs()
-        .max(min[0].abs())
-        .max(max[1].abs())
-        .max(min[1].abs());
-    assert!(
-        reach > 0.9 * outer && reach < outer + 0.15,
-        "{min:?} {max:?}"
-    );
 }

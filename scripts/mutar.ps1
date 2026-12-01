@@ -1175,6 +1175,24 @@ $mutaciones = @(
         Que = "mostrar la junta tubo-pozo con su nombre interno en el inspector (F20-03)"
     },
     @{
+        Nombre = "pozo-junta-supuesta"
+        Archivo = "tools/blender/build_manhole.receta.json"
+        Patron = '"clave": "junta_conexion", "si_falta": \{ "desde": "sin_dato" \}'
+        Reemplazo = '"clave": "junta_conexion", "si_falta": { "desde": "forma", "valor": "anillo" }'
+        Prueba = "an_optional_attribute_uses_the_design_or_says_it_is_the_recipe_shape"
+        Paquete = "redes-core"
+        Que = "contar una junta tubo-pozo que el diseno no declara (consejo 30/11, F20-03)"
+    },
+    @{
+        Nombre = "tubo-largo-pead-con-fuente"
+        Archivo = "tools/blender/build_pipe.receta.json"
+        Patron = '"sin_fuente_en": \["pead", '
+        Reemplazo = '"sin_fuente_en": ['
+        Prueba = "only_the_unsourced_lengths_of_the_shape_table_are_amber"
+        Paquete = "redes-core"
+        Que = "dar por con fuente la longitud de tubo PEAD de la receta (consejo 30/11, F20-03)"
+    },
+    @{
         Nombre = "caja-valvula-sin-profundidad"
         Archivo = "crates/redes-core/src/bake.rs"
         Patron = '\.and_then\(\|_\| rim_minus_invert\(node\)\)'

@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.tuberia` y `saneamiento.tuberia` (una ficha para las dos: el tubo es el mismo; cambia el sistema y la norma de producto) | todos (`colector_sanitario`, `impulsion`, `conduccion_forzada`…): el material no depende del subtipo | `tools/blender/build_pipe.receta.json` | borrador, pendiente del consejo (F20-03) |
+| `agua.tuberia` y `saneamiento.tuberia` (una ficha para las dos: el tubo es el mismo; cambia el sistema y la norma de producto) | todos (`colector_sanitario`, `impulsion`, `conduccion_forzada`…): el material no depende del subtipo | `tools/blender/build_pipe.receta.json` | aprobada por el consejo (30/11), pendiente de ratificar (F20-03) |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. Las medidas de un tubo
@@ -23,7 +23,7 @@ pequeños) y la red se arma tubo a tubo.
 | `pvc` alcantarillado | pared compacta (NTP ISO 4435) [R4]; pared estructural corrugada exterior y lisa interior (NTC 3722-3, NTE INEN 2059, ASTM F949) [R5] [R6] [R8]; perfil cerrado helicoidal (NTC 5070) [R5] | «Novafort», «Novaloc», «Corruval», «tubería estructurada» |
 | `pead` presión | PE 100, serie SDR (ISO 4427, NTE INEN 1744, NMX-E-018) [R9] [R10] | «polietileno», «HDPE», «PEAD» |
 | `pead` alcantarillado corrugado | sin fuente leída en esta ronda (ver Fuentes pendientes) | «PEAD corrugado», «doble pared» |
-| `hormigon` (simple o armado) | tubo armado de campana con junta de anillo, ASTM C76M [R11] | «tubo de concreto», «tubo de hormigón», «TCR» |
+| `hormigon` (simple o armado) | tubo armado de campana con junta de anillo, ASTM C76M [R11]. Decisión del consejo (30/11, Q5): el material es `hormigon`; «armado» es la **clase** del tubo (clases I–V al estilo ASTM C76, en `clase_tuberia`), no otro material | «tubo de concreto», «tubo de hormigón», «TCR» |
 | `hierro_ductil` | junta automática de enchufe, mecánica o con bridas (EN 545, ISO 2531) [R12] [R13] [R14] | «hierro dúctil», «fundición dúctil», «HD» |
 | `acero` | AWWA C200, uniones soldadas, con bridas o con campana y empaque [R15] [R16] | «acero», «HA» (EMCALI) |
 | `prfv` | poliéster reforzado con fibra de vidrio, manguito de PRFV con anillos (AWWA C950, ISO 10639, EN 1796) [R17] [R18] | «PRFV», «GRP», «fibra de vidrio» |
@@ -145,19 +145,23 @@ Nombres del registro (`agua.tuberia` y `saneamiento.tuberia`).
 | `wall_thickness_m` | catálogo `espesor_mm`; si no, atributo `espesor_pared` | forma de catálogo / dato del diseño | — | — | [R1]; [R11 p. 2] |
 | `pipe_material`, `system` | atributo `material`, sistema | dato del diseño | — | — | — |
 | `segment_length_m` · `pvc` | catálogo `longitud_m`; si no, forma | forma de catálogo | 6,0 m | **sí**: 6 m en Ecuador, Colombia, Centroamérica y México; Perú 6,0 m total / ≈ 5,7 m útil; C-900 6,10 m | [R1 p. 2]; [R2 p. 5]; [R4 p. 2]; [R5 p. 6]; [R6 p. 1]; [R7 p. 6]; [R8]; [R3 p. 5] |
-| `segment_length_m` · `pead` | ídem | forma de catálogo | 12,0 m | **sí, uno de dos**: barras de 6 o 12 m (≥ DN 125 / 2"); rollos de 50–200 m en DN pequeños | [R9 p. 1]; [R10 p. 1] |
+| `segment_length_m` · `pead` | ídem; `sin_fuente_en` (consejo 30/11) | forma de catálogo | 12,0 m, **forma sin fuente** (ámbar) | no es una cifra única: barras de 6 o 12 m (≥ DN 125 / 2") y rollos de 50–200 m en DN pequeños (ticket propuesto P2) | [R9 p. 1]; [R10 p. 1] |
 | `segment_length_m` · `hierro_ductil` | ídem | forma de catálogo | 6,0 m | **sí** | [R12 p. 11]; [R13 p. 4] |
-| `segment_length_m` · `fundicion` | ídem | forma de catálogo | 6,0 m | sin fuente (fundición gris no se buscó) | — |
+| `segment_length_m` · `fundicion` | ídem; `sin_fuente_en` | forma de catálogo | 6,0 m, **forma sin fuente** (ámbar) | sin fuente (fundición gris no se buscó) | — |
 | `segment_length_m` · `acero` | ídem | forma de catálogo | 12,0 m | **sí, uno de tres**: 6, 9 y 12 m (EMCALI) | [R15 p. 9] |
-| `segment_length_m` · `hormigon`, `hormigon_armado` | ídem | forma de catálogo | 2,5 m | **cerca, no igual**: 2,44 m útil con campana (ASTM C76M, un fabricante) | [R11 p. 2] |
-| `segment_length_m` · `asbesto_cemento` | ídem | forma de catálogo | 5,0 m | sin fuente | — |
-| `segment_length_m` · `gres` | ídem | forma de catálogo | 2,0 m | sin fuente | — |
-| `segment_length_m` · `otro` | ídem | forma de catálogo | 6,0 m | sin fuente (no es material) | — |
-| `segment_length_m` · `prfv` | — (no está en la tabla: cae en `otro`, 6 m) | forma de catálogo | 6,0 m (vía `otro`) | **sí, uno de varios**: 6 o 12 m (hasta 18); 3 m en Amiblu | [R17 p. 17]; [R18 pp. 7–8] |
+| `segment_length_m` · `hormigon` | ídem | forma de catálogo | 2,5 m | **cerca, no igual**: 2,44 m útil con campana (ASTM C76M, un fabricante). `hormigon_armado` se quitó de la tabla (consejo 30/11, Q5) | [R11 p. 2] |
+| `segment_length_m` · `prfv` | ídem (en la tabla desde el consejo del 30/11) | forma de catálogo | 6,0 m | **sí, uno de varios**: 6 o 12 m (hasta 18); < DN 300 solo 6 m; 3 m en Amiblu | [R17 p. 17]; [R18 pp. 7–8] |
+| `segment_length_m` · `asbesto_cemento` | ídem; `sin_fuente_en` | forma de catálogo | 5,0 m, **forma sin fuente** (ámbar) | sin fuente | — |
+| `segment_length_m` · `gres` | ídem; `sin_fuente_en` | forma de catálogo | 2,0 m, **forma sin fuente** (ámbar) | sin fuente | — |
+| `segment_length_m` · `otro` | ídem; `sin_fuente_en` | forma de catálogo | 6,0 m, **forma sin fuente** (ámbar) | sin fuente (no es material) | — |
 | `joint_type` | catálogo `junta`; si no, forma (`pead` → termofusión, resto → campana-espiga) | forma de catálogo | ver [tuberia.juntas](tuberia.juntas.md) | PEAD: sí (también electrofusión y mecánica); PRFV y Novaloc: no (manguito, no campana); hierro dúctil: sí | [R9 p. 4]; [R17 p. 17]; [R5 p. 6]; [R12 p. 7] |
 | `specification` | especificación | (rótulo) | qué salió del catálogo y qué no | — | D22 |
 | `socket_*`, `bell_*`, `spigot_*`, `gasket_*`, `bead_*` | forma | forma de catálogo | ver [tuberia.juntas](tuberia.juntas.md) §7 | — | — |
 | `segments` | forma | (dibujo) | 24 | — | — |
+
+La tabla de longitudes es una `forma` por material (`tabla_por: material`); `sin_fuente_en` lista las
+claves sin fuente y solo los tubos que caen en ellas se muestran en ámbar («forma de la receta, sin
+fuente»), sin catálogo o cuando el catálogo no publica la longitud.
 
 **Despiece** (D24): `cuerpo` (tubos), `campana`, `cordon`, `junta`; detalle en
 [tuberia.juntas](tuberia.juntas.md).
@@ -167,11 +171,11 @@ Nombres del registro (`agua.tuberia` y `saneamiento.tuberia`).
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
 | P1 | Los catálogos dan dos longitudes distintas: **total** (con campana) y **útil** (la que avanza la red). La receta tiene un solo `longitud_m` y no dice cuál es | [R4 p. 2]; [R11 p. 2]; [R1 p. 2] | campo de catálogo `longitud_util_m` (y `longitud_total_m` si se publica); la receta avanza con la útil; el skill `redes-catalogo` dice cuál leyó |
-| P2 | PEAD: la forma de 12 m es una de dos barras (6 o 12 m) y los DN pequeños vienen en rollo (sin juntas cada 12 m) | [R9 p. 1]; [R10 p. 1] | revisar la forma con el usuario; valor `rollo` (sin juntas intermedias) en `longitud_m` del catálogo |
+| P2 | PEAD: la forma de 12 m es una de dos barras (6 o 12 m) y los DN pequeños vienen en rollo (sin juntas cada 12 m) | [R9 p. 1]; [R10 p. 1] | la forma ya va en ámbar (consejo 30/11); **ticket propuesto:** valor `rollo` (sin juntas intermedias) en `longitud_m` del catálogo |
 | P3 | Hormigón: forma 2,5 m frente a 2,44 m útil del único catálogo leído | [R11 p. 2] | revisar la forma; preferir el catálogo |
-| P4 | `prfv` no está en la tabla de la forma: cae en `otro` (6 m), que coincide con un valor publicado por casualidad | [R17 p. 17] | añadir `prfv` a la forma con su fuente, o dejar `sin_dato` |
-| P5 | `asbesto_cemento`, `gres`, `fundicion`, `otro` sin fuente | — | marcar «sin fuente» en la receta o quitarlas de la forma (el tubo sale con `segment_length_m` sin dato y el inspector lo dice) |
-| P6 | La receta distingue `hormigon` y `hormigon_armado`; el catálogo (`Material`) solo tiene `hormigon` | `crates/redes-core/src/catalogue.rs` | decidir si el catálogo distingue armado/simple o si es la `clase` de la fila |
+| P4 | `prfv` no está en la tabla de la forma: cae en `otro` (6 m) | [R17 p. 17] | **hecho (consejo 30/11):** `prfv` en la tabla con 6 m y su fuente |
+| P5 | `asbesto_cemento`, `gres`, `fundicion`, `otro` sin fuente | — | **hecho:** en `sin_fuente_en`, se ven en ámbar |
+| P6 | La receta distinguía `hormigon` y `hormigon_armado`; el catálogo (`Material`) solo tiene `hormigon` | `crates/redes-core/src/catalogue.rs` | **decidido (consejo 30/11, Q5):** el material es `hormigon` y «armado» es la clase; `hormigon_armado` se quitó de la receta del tubo, sin migración |
 | P7 | PVC de pared estructural (Novafort) se une con anillo en el valle del corrugado y campana perfilada, distinta de la de pared compacta | [R6 p. 2]; [R5 p. 5] | ver [tuberia.juntas](tuberia.juntas.md) P2 |
 
 ## 9. Fuentes citadas

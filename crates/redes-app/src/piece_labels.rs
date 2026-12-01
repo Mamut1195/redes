@@ -95,7 +95,7 @@ fn adaptable_label(param: &str) -> Option<&'static str> {
         "step_embed_m" => "empotramiento del escalón",
         "step_bar_m" => "grosor de la barra del escalón",
         "connection_seal" => "junta tubo–pozo",
-        "seal_thickness_m" => "espesor de la junta tubo–pozo",
+        "segment_length_m" => "longitud de tubo",
         "socket_depth_ratio" => "profundidad de la campana / diámetro exterior",
         "socket_depth_min_m" => "profundidad mínima de la campana",
         "socket_clearance_m" => "holgura de la campana",

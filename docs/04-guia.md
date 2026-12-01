@@ -664,9 +664,10 @@ receta», en ámbar; «sistema constructivo: sin dato del diseño»). En el pozo
 `sistema_constructivo`, `tipo_cono`, `diametro_tapa` (paso libre de la boca), `tipo_tapa`,
 `material_escalones` (sin él, `—`: es dato del producto), `altura_base` (base prefabricada),
 `relacion_canal`, `pendiente_banqueta` y `junta_conexion` (la junta tubo–pozo que usa el proyecto,
-p. ej. `anillo_epdm`: con ella se dibuja un collar por tubo y el despiece cuenta `junta_conexion`;
-sin ella no se dibuja nada, F20-03). La tubería dibuja la junta que da su catálogo: campana con o
-sin anillo, cordón de termofusión, manguito (`electrofusion`, `mecanica`) o dos bridas (`brida`);
+p. ej. `anillo_epdm`: con ella el despiece cuenta una `junta_conexion` por tubo, que no se dibuja
+porque ningún catálogo da su forma; sin ella no se cuenta nada, consejo del 30/11 sobre F20-03). La
+tubería dibuja la junta que da su catálogo: campana con anillo (solo `elastomerica`; el material del
+anillo es `—`) o sin él (cementada, o sin junta declarada), cordón de termofusión, manguito (`electrofusion`, `mecanica`) o dos bridas (`brida`);
 `roscada` queda como hueco con su motivo. Una `forma` que ninguna fuente respalda lleva
 `"sin_fuente": true` en la receta y sale en ámbar como «forma de la receta, sin fuente» (consejo del
 30/11, pendiente de ratificar); desde F20-04 también las de codo, tee, reducción, válvulas, ventosa,
@@ -758,7 +759,7 @@ Qué trae cada receta:
   supone. En los tres, `escalones`, `marco` y `tapa` en unidades; `marco` y `tapa` llevan la clase de
   `tipo_tapa` si el diseño la trae. La cama de apoyo no se dibuja ni se cuenta (D4).
 - **Tubería** (`build_pipe`): un tramo comercial es `cuerpo` (el tubo), `campana` o `cordon`
-  (termofusión) y `junta` (anillo de caucho), 1 u cada uno. En el proyecto se multiplica por los
+  (termofusión) y `junta` (anillo de la junta elastomérica, material `—`), 1 u cada uno. En el proyecto se multiplica por los
   tubos del tramo: ⌈longitud del tramo (3D si sus cotas son dato) / longitud de tubo del
   catálogo⌉. **Sin la longitud del catálogo el número de tubos es `—`** y lo dice.
 - **Accesorios**: codo, tee y reducción, `cuerpo` 1 u y `empaques` `—`; válvula, `cuerpo`,

@@ -66,6 +66,14 @@ Traspaso del 29/11/2026:
   collarín, válvulas de control e hidrante de arqueta, válvula de aislamiento de la ventosa, ramal de
   purga desde la batea, brida del hidrante sobre la rasante y receta de cámara de válvulas
   (`agua.arqueta`, tipos EMCALI).
+- **Consejo del 30/11 sobre F20-03 (pendiente de ratificar por el usuario).** Las tres fichas de
+  tuberías quedan «aprobadas por el consejo»; decisiones Q1–Q6 en D20. La junta tubo–pozo ya no se
+  dibuja: `junta_conexion` se cuenta en el despiece (función nueva `counted_without_shape` de
+  `redes_bake.py`) y sale `seal_thickness_m`. Tubo: el anillo solo en la junta `elastomerica` y con
+  material `sin_dato`; la campana sin junta declarada no lleva anillo; tabla de longitudes con `prfv`,
+  sin `hormigon_armado`, y claves sin fuente (`pead`, `fundicion`, `asbesto_cemento`, `gres`, `otro`)
+  en ámbar con `tabla_por`/`sin_fuente_en`. Todos los pilotos rehorneados (cambió el guion común).
+  Tickets propuestos: `junta_conexion` por tubo, valor `rollo` para PEAD en el catálogo.
 - **F20-03 hecho (30/11), pendiente del consejo.** Fichas en borrador `tuberia.materiales`,
   `tuberia.juntas` y `tuberia.union-pozo` (fuentes y pendientes en cada §9). Receta del tubo: juntas
   `electrofusion`/`mecanica` (parte `manguito`) y `brida` (parte `bridas`, 2 por tubo); todas las

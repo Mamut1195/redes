@@ -150,6 +150,14 @@ pub enum ParamSource {
         /// [`ParamSource::Origins`] as [`ORIGIN_RECIPE_UNSOURCED`], so the viewer shows it amber.
         #[serde(rename = "sin_fuente", default)]
         unsourced: bool,
+        /// The value is a table by this attribute of the object (the pipe's material), as the
+        /// recipe looks it up: the object's key, or [`SHAPE_TABLE_OTHER`] when the table lacks it.
+        #[serde(rename = "tabla_por", default)]
+        table_by: Option<String>,
+        /// Keys of that table no source gives (council of 30/11 on F20-03): only the objects that
+        /// fall on one are listed as [`ORIGIN_RECIPE_UNSOURCED`].
+        #[serde(rename = "sin_fuente_en", default)]
+        unsourced_keys: Vec<String>,
     },
     /// A measure of the manufacturer's catalogue the network uses (D22, F20-00c): the row of the
     /// object's network, material, DN and class. Without a row, or when the row declares the
@@ -200,6 +208,8 @@ pub const ORIGIN_NONE: &str = "sin dato del diseño";
 /// Origin of a shape of the recipe that no source gives (`sin_fuente`), alone or standing in for
 /// an optional attribute the design leaves out.
 pub const ORIGIN_RECIPE_UNSOURCED: &str = "forma de la receta, sin fuente";
+/// Key a shape table by attribute falls back to when it lacks the object's (`build_pipe.py`).
+pub const SHAPE_TABLE_OTHER: &str = "otro";
 /// Manifest extra with the origins of a piece's optional attributes (JSON object by parameter).
 pub const ORIGINS_EXTRA: &str = "horneado.origenes";
 
@@ -848,11 +858,19 @@ impl Recipe {
                         when_gap,
                         |fallback| fixed_value(fallback).unwrap_or_else(|| data(name, fallback)),
                     );
+                    let fallback = match lookup {
+                        Err(_) => Some(&**without_entry),
+                        Ok(_) if source != FROM_CATALOGUE => Some(&**when_gap),
+                        Ok(_) => None,
+                    };
+                    if fallback.is_some_and(|f| self.falls_on_unsourced_key(f, &mut data)) {
+                        origins.insert(name.clone(), Json::from(ORIGIN_RECIPE_UNSOURCED));
+                    }
                     sources.insert(name.clone(), source);
                     value
                 }
                 (other, _) => {
-                    if is_unsourced_shape(other) {
+                    if is_unsourced_shape(other) || self.falls_on_unsourced_key(other, &mut data) {
                         origins.insert(name.clone(), Json::from(ORIGIN_RECIPE_UNSOURCED));
                     }
                     fixed_value(other).unwrap_or_else(|| data(name, other))
@@ -891,6 +909,40 @@ impl Recipe {
         } else {
             Err(missing)
         }
+    }
+
+    /// Whether a shape table by an attribute falls, for this object, on a key no source gives. The
+    /// attribute is read through the parameter that carries it, so a set given by hand works too.
+    fn falls_on_unsourced_key(
+        &self,
+        source: &ParamSource,
+        data: &mut impl FnMut(&str, &ParamSource) -> Result<Json, String>,
+    ) -> bool {
+        let ParamSource::Shape {
+            value: Json::Object(table),
+            table_by: Some(by),
+            unsourced_keys,
+            ..
+        } = source
+        else {
+            return false;
+        };
+        let carrier = self
+            .params
+            .iter()
+            .find(|(_, s)| matches!(s, ParamSource::Attribute { key, .. } if key == by));
+        let Some(given) = carrier
+            .and_then(|(name, s)| data(name, s).ok())
+            .and_then(|v| v.as_str().map(crate::catalogue::material_key))
+        else {
+            return false;
+        };
+        let key = if table.contains_key(&given) {
+            given.as_str()
+        } else {
+            SHAPE_TABLE_OTHER
+        };
+        unsourced_keys.iter().any(|k| k == key)
     }
 
     /// Recipe units that disagree with the family registry (`unidad` vs the attribute's unit).
@@ -995,6 +1047,7 @@ fn optional_attribute_problems(params: &BTreeMap<String, ParamSource>) -> Vec<St
             s,
             ParamSource::OptionalAttribute { .. } | ParamSource::RimMinusInvertIfDeclared { .. }
         ) || is_unsourced_shape(s)
+            || has_unsourced_keys(s)
     });
     let origins = params
         .values()
@@ -1031,6 +1084,19 @@ fn is_unsourced_shape(source: &ParamSource) -> bool {
             ..
         }
     )
+}
+
+/// A shape table with keys no source gives, alone or as a catalogue fallback.
+fn has_unsourced_keys(source: &ParamSource) -> bool {
+    match source {
+        ParamSource::Shape { unsourced_keys, .. } => !unsourced_keys.is_empty(),
+        ParamSource::Catalogue {
+            without_entry,
+            when_gap,
+            ..
+        } => has_unsourced_keys(without_entry) || has_unsourced_keys(when_gap),
+        _ => false,
+    }
 }
 
 /// The origins of a baked piece's optional attributes, by parameter, as its manifest keeps them.
@@ -1816,6 +1882,8 @@ mod tests {
         assert_eq!(set["cover_class"], Json::Null);
         // Council of 30/11: the step material is a product fact (D22), never the recipe's.
         assert_eq!(set["step_material"], Json::Null);
+        // Council of 30/11 on F20-03: no declared pipe-to-manhole joint, no breakdown row.
+        assert_eq!(set["connection_seal"], Json::Null);
         assert_eq!(set["channel_depth_ratio"], Json::from(0.75));
         assert_eq!(set["bench_slope"], Json::from(0.05));
         let origins = &set["origins"];
@@ -1825,6 +1893,7 @@ mod tests {
             ("cover_diameter_mm", ORIGIN_RECIPE),
             ("cover_class", ORIGIN_NONE),
             ("step_material", ORIGIN_NONE),
+            ("connection_seal", ORIGIN_NONE),
             ("precast_base_height_m", ORIGIN_RECIPE_UNSOURCED),
             ("channel_depth_ratio", ORIGIN_RECIPE),
             ("bench_slope", ORIGIN_RECIPE),
@@ -1877,6 +1946,8 @@ mod tests {
             value: Json::from(1),
             unit: None,
             unsourced: false,
+            table_by: None,
+            unsourced_keys: Vec::new(),
         };
         let optional = |when_missing: ParamSource| ParamSource::OptionalAttribute {
             key: "k".into(),
@@ -1905,6 +1976,8 @@ mod tests {
             value: Json::from(1),
             unit: None,
             unsourced: true,
+            table_by: None,
+            unsourced_keys: Vec::new(),
         };
         let unsourced_silent = BTreeMap::from([("s".to_string(), unsourced.clone())]);
         assert_eq!(optional_attribute_problems(&unsourced_silent).len(), 1);
@@ -1934,8 +2007,9 @@ mod tests {
             .extras
             .insert(ORIGINS_EXTRA.into(), set["origins"].to_string());
         let origins = piece_origins(&piece);
-        // 9 optional attributes and 12 shapes without a source (council of 30/11, F20-03).
-        assert_eq!(origins.len(), 21, "{origins:?}");
+        // 9 optional attributes and 11 shapes without a source (councils of 30/11 on F20-02 and
+        // F20-03: the pipe-to-manhole joint is counted, not drawn, so it has no shape).
+        assert_eq!(origins.len(), 20, "{origins:?}");
         assert!(origins.contains(&("cone_type".to_string(), ORIGIN_RECIPE_UNSOURCED.to_string())));
         piece.extras.insert(ORIGINS_EXTRA.into(), "[]".into());
         assert!(piece_origins(&piece).is_empty());
@@ -2849,6 +2923,27 @@ mod tests {
                 .any(|(k, v)| k == "wall_thickness_m" && v == NO_MANUFACTURER_SPEC),
             "{values:?}"
         );
+    }
+
+    /// Council of 30/11 on F20-03: the shape's PEAD length (bars of 6 or 12 m, small DNs in coils)
+    /// has no source, so a PEAD pipe drawn with it is amber; PVC (6 m) and PRFV (6 m) have one.
+    #[test]
+    fn only_the_unsourced_lengths_of_the_shape_table_are_amber() {
+        let r = pipe_recipe();
+        let mut p = crate::demo_cadena::cadena();
+        let length_origin = |p: &Project, l: &Link| {
+            let set = r.recipe.params_for_link(p, l).unwrap();
+            set["origins"].get("segment_length_m").cloned()
+        };
+        let amber = Some(Json::from(ORIGIN_RECIPE_UNSOURCED));
+        assert_eq!(length_origin(&p, &water_pipe(&p, "PEAD", 110, None)), amber);
+        assert_eq!(length_origin(&p, &water_pipe(&p, "Gres", 200, None)), amber);
+        assert_eq!(length_origin(&p, &water_pipe(&p, "PVC", 110, None)), None);
+        assert_eq!(length_origin(&p, &water_pipe(&p, "PRFV", 300, None)), None);
+        // The catalogue that does not publish the length falls back on the same table.
+        assign(&mut p, Network::Agua, demo_catalogue(HDPE_CATALOGUE));
+        let gap = water_pipe(&p, "PEAD", 110, Some("PE 100 SDR 11 (S 5, PN 16)"));
+        assert_eq!(length_origin(&p, &gap), amber);
     }
 
     #[test]

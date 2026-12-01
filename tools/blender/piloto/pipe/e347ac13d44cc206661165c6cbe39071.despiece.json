@@ -23,17 +23,6 @@
       "clase": null,
       "fuente": "receta (sin especificación de fabricante)",
       "motivo": null
-    },
-    {
-      "componente": "junta",
-      "descripcion": "anillo de caucho de la junta",
-      "cantidad": 1,
-      "unidad": "u",
-      "material": "caucho",
-      "dn_mm": 200,
-      "clase": null,
-      "fuente": "receta (sin especificación de fabricante)",
-      "motivo": null
     }
   ]
 }

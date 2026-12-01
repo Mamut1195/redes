@@ -11,7 +11,8 @@ filled in (D16), so the CLI reports it and the viewer keeps the fallback piece.
 Next to every `.glb` the driver writes `<name>.despiece.json`, the breakdown of the piece (D24,
 F20-10): one row per component the contract `despiece` of the recipe declares, measured from the
 objects the recipe tagged with that `redes_parte`. A drawn part the contract does not declare, or
-a declared one the recipe did not draw, stops the bake.
+a declared one the recipe did not draw, stops the bake. A component the design declares and no
+source gives a shape for is counted without a part (`counted_without_shape`).
 """
 
 import json
@@ -31,9 +32,20 @@ FROM_CATALOGUE = "catálogo"
 _undeclared = set()
 
 
+# Components of the current set the design declares and the breakdown counts, with no part drawn
+# because no source gives their shape (council of 30/11 on F20-03): name -> (pieces, material).
+_counted_without_shape = {}
+
+
 def undeclared_by_design(name):
     """Called by a recipe's build: the design leaves this optional component undecided."""
     _undeclared.add(name)
+
+
+def counted_without_shape(name, pieces, material_name):
+    """Called by a recipe's build: the design declares `pieces` of this component, counted in the
+    breakdown and not drawn."""
+    _counted_without_shape[name] = (pieces, material_name)
 
 
 def recipe_contract(script_path):
@@ -92,6 +104,7 @@ def run(script_path, validate, build):
         # one-set process, which keeps batch output byte-identical to single bakes.
         bpy.ops.wm.read_factory_settings(use_empty=True)
         _undeclared.clear()
+        _counted_without_shape.clear()
         build(job)
         breakdown = piece_breakdown(job, contract, script_path)
         export_glb(job["output"])
@@ -127,6 +140,11 @@ def piece_breakdown(p, contract, script_path):
         objects = parts.get(name, [])
         if objects and name in _undeclared:
             sys.exit(f"{name} is drawn and also undeclared by the design")
+        if name in _counted_without_shape:
+            if objects or measure != "piezas":
+                sys.exit(f"{name} is counted without shape: it must count pieces and not be drawn")
+            rows.append(shapeless_row(name, item, p, contract))
+            continue
         if not objects:
             if name in _undeclared:
                 if not (item.get("opcional") and item.get("motivo")):
@@ -200,6 +218,21 @@ def mesh_volume(mesh):
             b, c = verts[ids[i]].co, verts[ids[i + 1]].co
             total += a.dot(b.cross(c))
     return total / 6.0
+
+
+def shapeless_row(name, item, p, contract):
+    pieces, material_name = _counted_without_shape[name]
+    return {
+        "componente": name,
+        "descripcion": item["descripcion"],
+        "cantidad": pieces,
+        "unidad": MEASURED_UNITS["piezas"],
+        "material": material_name,
+        "dn_mm": None,
+        "clase": None,
+        "fuente": source_text(item["fuente"], p, contract),
+        "motivo": None,
+    }
 
 
 def missing_row(name, item, p, unit):

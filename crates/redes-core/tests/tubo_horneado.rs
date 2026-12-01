@@ -51,17 +51,16 @@ fn laying_length(set: &ParamSet) -> f64 {
     set["segment_length_m"]["pvc"].as_f64().unwrap()
 }
 
+/// The pilot has no catalogue, so nobody declared its joint: the socket is drawn without a ring,
+/// since a PVC socket may be cemented (council of 30/11 on F20-03, tuberia.juntas P3).
 #[test]
-fn the_pilot_is_a_closed_barrel_bell_and_ring_with_their_materials() {
+fn the_pilot_is_a_closed_barrel_and_bell_without_an_undeclared_ring() {
     let (set, glb) = pilot();
     let parts: BTreeSet<String> = biblioteca::triangles_by_part(&glb)
         .unwrap()
         .into_keys()
         .collect();
-    assert_eq!(
-        parts,
-        BTreeSet::from(["cuerpo".into(), "campana".into(), "junta".into()])
-    );
+    assert_eq!(parts, BTreeSet::from(["cuerpo".into(), "campana".into()]));
     let measured = biblioteca::cantidades_glb(&glb).unwrap();
     assert!(
         measured.cerrada(),
@@ -69,7 +68,7 @@ fn the_pilot_is_a_closed_barrel_bell_and_ring_with_their_materials() {
         measured.aristas_abiertas
     );
     let materials: BTreeSet<&str> = measured.por_material.keys().map(String::as_str).collect();
-    assert_eq!(materials, BTreeSet::from(["caucho", "pvc"]));
+    assert_eq!(materials, BTreeSet::from(["pvc"]));
     for (material, volume) in &measured.por_material {
         assert!(*volume > 0.0, "{material}: {volume} m3, outward faces");
     }
@@ -78,7 +77,6 @@ fn the_pilot_is_a_closed_barrel_bell_and_ring_with_their_materials() {
         model.extras["nodo.tuberia__cuerpo.redes_material"],
         set["pipe_material"].as_str().unwrap()
     );
-    assert_eq!(model.extras["nodo.tuberia__junta.redes_material"], "caucho");
 }
 
 #[test]
@@ -109,9 +107,6 @@ fn the_barrel_has_the_declared_bore_and_wall_and_the_bell_is_wider() {
         bell_out > ro + 0.004,
         "the bell {bell_out} stands out of the barrel {ro}"
     );
-    // The ring grips the spigot of the next segment.
-    let (ring_in, _) = radii("junta");
-    assert!((ring_in - ro).abs() < 1e-4, "ring {ring_in} vs spigot {ro}");
 }
 
 #[test]

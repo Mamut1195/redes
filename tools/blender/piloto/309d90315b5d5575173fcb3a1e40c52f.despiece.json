@@ -81,7 +81,7 @@
     },
     {
       "componente": "junta_conexion",
-      "descripcion": "junta tubo–pozo (una por tubo)",
+      "descripcion": "junta tubo–pozo (una por tubo, se cuenta y no se dibuja)",
       "cantidad": 3,
       "unidad": "u",
       "material": "anillo_epdm",

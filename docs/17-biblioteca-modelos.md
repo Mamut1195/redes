@@ -394,7 +394,13 @@ número de piezas distintas pesa en redes reales (§11.5); hoy no hace falta.
     es del diseño, en ámbar). A mano (`--parametros`) se pueden omitir. Una `forma` puede llevar
     `"sin_fuente": true` (consejo del 30/11 sobre F20-02, pendiente de ratificar): ninguna fuente
     respalda el valor, entra en `origenes` como «forma de la receta, sin fuente» y el inspector la
-    muestra en ámbar; una receta con alguna también necesita su parámetro `origenes`.
+    muestra en ámbar; una receta con alguna también necesita su parámetro `origenes`. Una `forma`
+    en tabla (la longitud de tubo por material) dice con `"tabla_por": "<atributo>"` cómo la busca
+    la receta (la clave del objeto o `otro`) y con `"sin_fuente_en": [claves]` qué claves no tienen
+    fuente: solo los objetos que caen en ellas van a `origenes` en ámbar (consejo del 30/11 sobre
+    F20-03). Un componente que el diseño declara y cuya forma ninguna fuente da se cuenta sin
+    dibujarse: la receta llama a `counted_without_shape(componente, piezas, material)` del guion
+    común y el despiece lo lista en unidades (la junta tubo–pozo).
   Una prueba comprueba que las unidades de la receta coinciden con las del registro de familias.
 - **Núcleo** (`redes_core::bake`): resuelve los parámetros de un objeto, calcula la clave y arma la
   entrada del manifiesto. No ejecuta Blender.
@@ -523,7 +529,7 @@ completo y la pieza sustituye a la de `parts.rs` en el visor, con y sin `--gpu3d
 | `connections` | `conexiones`: los tramos que llegan al pozo | dato (ver §12.3) |
 | `construction_system`, `cone_type`, `cover_diameter_mm`, `cover_class`, `step_material` | `atributo_opcional` (`sistema_constructivo`, `tipo_cono`, `diametro_tapa`, `tipo_tapa`, `material_escalones`) | del diseño; sin él, sin dato del sistema (cuerpo de una pieza), cono excéntrico (sin fuente), paso libre de 600 mm, sin clase y escalones sin material (`—`, consejo del 30/11) |
 | `precast_base_height_m`, `channel_depth_ratio`, `bench_slope` | `atributo_opcional` (`altura_base`, `relacion_canal`, `pendiente_banqueta`) | del diseño; sin él, la base toma lo que dejan los anillos enteros (sin fuente), cañuela hasta 3/4 del DN de la salida y banqueta al 5 % (ESSMAR) |
-| `connection_seal`, `seal_thickness_m` | `atributo_opcional` (`junta_conexion`) y forma sin fuente | junta tubo–pozo: solo si el diseño la declara, un collar de 0,02 m alrededor del DN en todo el espesor de la pared, contado en el despiece (F20-03) |
+| `connection_seal` | `atributo_opcional` (`junta_conexion`) | junta tubo–pozo: solo si el diseño la declara, una por tubo con DN, contada en el despiece y no dibujada (`counted_without_shape` de `redes_bake.py`; consejo del 30/11 sobre F20-03) |
 | `origins` | `origenes` | de dónde salió cada atributo opcional y qué formas no tienen fuente |
 | `base_thickness_m`, `base_projection_m` | forma | losa de 0,20 m, Ø = DI + 0,60 m |
 | `cone_min_depth_m`, `cast_cone_height_m`, `precast_cone_height_m` | forma | cono solo si el pozo mide más de 1,45 m; 0,80 m vaciado en sitio, 1,20 m prefabricado |
