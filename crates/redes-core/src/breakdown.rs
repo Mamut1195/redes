@@ -1,20 +1,29 @@
-//! Breakdown (despiece) of every baked piece (D24, F20-10).
+//! Breakdown (despiece) of every baked piece and the bill of materials of a project (D24, F20-10,
+//! F20-11).
 //!
 //! A recipe declares in its contract (`despiece` of `X.receta.json`) the components of its piece:
 //! measured by the volume of their objects, counted by pieces, or known to be missing and why. The
-//! Blender driver writes the rows next to the `.glb`; here they are checked against the contract
-//! and kept in the manifest. Nothing is priced (D3) and nothing is filled in: a component whose
-//! quantity no datum gives stays `—` with its reason.
+//! Blender driver writes the rows next to the `.glb`; here they are checked against the contract,
+//! kept in the manifest and added up for the whole project. Nothing is priced (D3) and nothing is
+//! filled in: a component whose quantity no datum gives stays `—` with its reason.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::bake::ParamSource;
+use crate::bake::{EXTRAS_PREFIX, FROM_CATALOGUE, ParamSource, SPEC_EXTRA};
+use crate::biblioteca::{Biblioteca, Entrada};
+use crate::families::Value;
+use crate::model::{Link, Project, SIN_DATO};
 
 pub const BREAKDOWN_SCHEMA: &str = "redes.despiece/1";
 /// Name of the breakdown file next to `<key>.glb`.
 pub const BREAKDOWN_SUFFIX: &str = ".despiece.json";
+/// Recipe parameter with the laying length of a pipe segment.
+pub const SEGMENT_LENGTH_PARAM: &str = "segment_length_m";
+/// Link attribute with the pipe class, the design datum the bill groups by.
+pub const PIPE_CLASS_ATTR: &str = "clase_tuberia";
+
 /// How the contract says a component is quantified.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum Measure {
@@ -225,6 +234,234 @@ pub fn breakdown_problems(rows: &[Component], contract: &Contract) -> Vec<String
     out
 }
 
+/// The rows of one object of the project: its piece's breakdown, and for a pipe run the segment
+/// times the pipes of the link.
+pub fn node_rows(piece: &Entrada) -> Vec<Component> {
+    piece.despiece.clone()
+}
+
+/// The breakdown of a pipe run: each row of its segment times the pipes the link takes, with the
+/// link's class (a design datum the shared segment does not carry). Without the catalogue's pipe
+/// length the count is not known and every row is `—` with the reason.
+pub fn link_rows(link: &Link, piece: &Entrada) -> Vec<Component> {
+    let count = pipes_in_run(link, piece);
+    let class = text_attr(link.get(PIPE_CLASS_ATTR));
+    piece
+        .despiece
+        .iter()
+        .map(|row| {
+            let mut out = row.clone();
+            if out.class.is_none() {
+                out.class = class.clone();
+            }
+            match &count {
+                Ok(n) => out.quantity = row.quantity.map(|q| q * f64::from(*n)),
+                Err(why) => {
+                    out.quantity = None;
+                    out.reason = Some(why.clone());
+                }
+            }
+            out
+        })
+        .collect()
+}
+
+/// How many commercial pipes a link takes: its length (along the slope when its elevations are
+/// data) over the catalogue's pipe length, rounded up. Without the catalogue's length, why not.
+pub fn pipes_in_run(link: &Link, piece: &Entrada) -> Result<u32, String> {
+    let source = piece
+        .extras
+        .get(&format!("{SPEC_EXTRA}.{SEGMENT_LENGTH_PARAM}"))
+        .map(String::as_str);
+    if source != Some(FROM_CATALOGUE) {
+        return Err(
+            "sin longitud de tubo del catálogo del fabricante: el número de tubos no consta"
+                .to_string(),
+        );
+    }
+    let laying = piece
+        .extras
+        .get(&format!("{EXTRAS_PREFIX}{SEGMENT_LENGTH_PARAM}"))
+        .and_then(|v| v.parse::<f64>().ok())
+        .filter(|v| v.is_finite() && *v > 0.0)
+        .ok_or("la pieza no declara su longitud de tubo")?;
+    let length = if link.cotas_trazado().is_some() {
+        link.length_3d()
+    } else {
+        link.length_2d()
+    };
+    // A run that is a whole number of pipes long is not one pipe more by float noise.
+    let pipes = (length / laying - 1e-9).ceil().max(1.0);
+    Ok(pipes as u32)
+}
+
+fn text_attr(v: Option<&Value>) -> Option<String> {
+    match v {
+        Some(Value::Text(t)) if !t.trim().is_empty() => Some(t.clone()),
+        _ => None,
+    }
+}
+
+/// The breakdown of one object of the project, or why it has none.
+pub fn object_breakdown(
+    p: &Project,
+    bib: Option<&Biblioteca>,
+    code: &str,
+) -> Option<Result<Vec<Component>, String>> {
+    if let Some(n) = p.nodes.iter().find(|n| !n.deleted && n.code == code) {
+        return Some(piece_of(bib, n.modelo.as_deref()).map(node_rows));
+    }
+    let l = p.links.iter().find(|l| !l.deleted && l.code == code)?;
+    Some(piece_of(bib, l.modelo.as_deref()).map(|piece| link_rows(l, piece)))
+}
+
+fn piece_of<'a>(bib: Option<&'a Biblioteca>, modelo: Option<&str>) -> Result<&'a Entrada, String> {
+    let id = modelo.ok_or("sin pieza horneada: se dibuja la pieza de respaldo")?;
+    let piece = bib
+        .and_then(|b| b.piezas.iter().find(|x| x.id == id))
+        .ok_or_else(|| format!("la pieza {id} no está en la biblioteca del proyecto"))?;
+    if piece.despiece.is_empty() {
+        return Err(format!("la pieza {id} no trae despiece: hornéela de nuevo"));
+    }
+    Ok(piece)
+}
+
+/// One line of the bill: a component of one material, DN and class, summed over the objects.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BillRow {
+    pub name: String,
+    pub description: String,
+    pub material: Option<String>,
+    pub dn_mm: Option<u32>,
+    pub class: Option<String>,
+    pub unit: String,
+    /// `None`: the objects of this line do not give the quantity (see `reasons`).
+    pub quantity: Option<f64>,
+    pub objects: usize,
+    pub sources: BTreeSet<String>,
+    pub reasons: BTreeSet<String>,
+}
+
+/// The bill of materials of a project and the objects left out of it, with why.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Bill {
+    pub rows: Vec<BillRow>,
+    /// Code and rows of every object with a breakdown, so a reader can check the sums.
+    pub objects: Vec<(String, Vec<Component>)>,
+    pub without_breakdown: Vec<(String, String)>,
+}
+
+/// Component, description, material, DN, class, unit and whether the quantity is known: two
+/// recipes may name different things alike (the barrel of a pipe and of a manhole are `cuerpo`).
+type BillKey = (
+    String,
+    String,
+    Option<String>,
+    Option<u32>,
+    Option<String>,
+    String,
+    bool,
+);
+
+/// Adds up the breakdown of every object of the project by component, material, DN and class.
+/// Known and unknown quantities never mix: a line is a sum of numbers or a `—` with its reasons.
+pub fn project_bill(p: &Project, bib: Option<&Biblioteca>) -> Bill {
+    let mut bill = Bill::default();
+    let codes = p
+        .nodes
+        .iter()
+        .filter(|n| !n.deleted)
+        .map(|n| n.code.clone())
+        .chain(
+            p.links
+                .iter()
+                .filter(|l| !l.deleted)
+                .map(|l| l.code.clone()),
+        );
+    for code in codes {
+        match object_breakdown(p, bib, &code) {
+            Some(Ok(rows)) => bill.objects.push((code, rows)),
+            Some(Err(why)) => bill.without_breakdown.push((code, why)),
+            None => {}
+        }
+    }
+    let mut lines: BTreeMap<BillKey, BillRow> = BTreeMap::new();
+    for (_, rows) in &bill.objects {
+        for row in rows {
+            let key = (
+                row.name.clone(),
+                row.description.clone(),
+                row.material.clone(),
+                row.dn_mm,
+                row.class.clone(),
+                row.unit.clone(),
+                row.quantity.is_some(),
+            );
+            let line = lines.entry(key).or_insert_with(|| BillRow {
+                name: row.name.clone(),
+                description: row.description.clone(),
+                material: row.material.clone(),
+                dn_mm: row.dn_mm,
+                class: row.class.clone(),
+                unit: row.unit.clone(),
+                quantity: row.quantity.map(|_| 0.0),
+                objects: 0,
+                sources: BTreeSet::new(),
+                reasons: BTreeSet::new(),
+            });
+            line.objects += 1;
+            if let (Some(total), Some(q)) = (line.quantity.as_mut(), row.quantity) {
+                *total += q;
+            }
+            line.sources.extend(row.source.clone());
+            line.reasons.extend(row.reason.clone());
+        }
+    }
+    bill.rows = lines.into_values().collect();
+    bill
+}
+
+/// CSV for Excel (with BOM, `;` separated): one line per bill line, `—` for a quantity no datum
+/// gives. No prices (D3).
+pub fn bill_csv(bill: &Bill) -> String {
+    let mut s = String::from(
+        "\u{feff}componente;descripcion;material;dn_mm;clase;unidad;cantidad;objetos;fuente;motivo\n",
+    );
+    let cell = |v: Option<&str>| v.unwrap_or(SIN_DATO).replace(';', ",");
+    for r in &bill.rows {
+        s.push_str(&format!(
+            "{};{};{};{};{};{};{};{};{};{}\n",
+            r.name,
+            cell(Some(&r.description)),
+            cell(r.material.as_deref()),
+            r.dn_mm.map_or(SIN_DATO.to_string(), |d| d.to_string()),
+            cell(r.class.as_deref()),
+            r.unit,
+            quantity_text(r.quantity),
+            r.objects,
+            joined(&r.sources),
+            joined(&r.reasons),
+        ));
+    }
+    s
+}
+
+/// A quantity as the bill shows it: whole pieces without decimals, volumes to the litre.
+pub fn quantity_text(q: Option<f64>) -> String {
+    match q {
+        None => SIN_DATO.to_string(),
+        Some(v) if (v - v.round()).abs() < 1e-9 => format!("{}", v.round() as i64),
+        Some(v) => format!("{v:.3}"),
+    }
+}
+
+fn joined(set: &BTreeSet<String>) -> String {
+    set.iter()
+        .map(|s| s.replace(';', ","))
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -399,5 +636,233 @@ mod tests {
             contract_problems(&Contract::new(), &params),
             vec!["despiece sin componentes"]
         );
+    }
+
+    fn pipe_piece(length_source: &str, length: &str) -> Entrada {
+        let mut piece: Entrada = serde_json::from_value(serde_json::json!({
+            "id": "saneamiento.tuberia-abc", "familia": "saneamiento.tuberia", "archivo": "x.glb",
+            "escala": 1.0, "triangulos": 1, "dimensiones_m": [6.0, 0.2, 0.2], "bytes": 1,
+        }))
+        .unwrap();
+        piece.extras.insert(
+            format!("{SPEC_EXTRA}.{SEGMENT_LENGTH_PARAM}"),
+            length_source.into(),
+        );
+        piece.extras.insert(
+            format!("{EXTRAS_PREFIX}{SEGMENT_LENGTH_PARAM}"),
+            length.into(),
+        );
+        piece.despiece = vec![
+            row("cuerpo", Some(1.0), "u"),
+            Component {
+                material: Some("caucho".into()),
+                ..row("junta", Some(1.0), "u")
+            },
+        ];
+        piece
+    }
+
+    fn straight_link(length: f64) -> Link {
+        let p = crate::demo_cadena::cadena();
+        let mut l = p.links.iter().find(|l| !l.deleted).unwrap().clone();
+        let start = l.path[0];
+        let mut end = start;
+        end.x += length;
+        end.z = start.z;
+        l.path = vec![start, end];
+        l.attrs
+            .insert(PIPE_CLASS_ATTR.into(), Value::Text("PN10".into()));
+        l
+    }
+
+    #[test]
+    fn a_run_takes_its_length_over_the_catalogue_pipe_length_rounded_up() {
+        let piece = pipe_piece(FROM_CATALOGUE, "6.0");
+        assert_eq!(pipes_in_run(&straight_link(30.0), &piece), Ok(5));
+        assert_eq!(pipes_in_run(&straight_link(30.5), &piece), Ok(6));
+        assert_eq!(pipes_in_run(&straight_link(2.0), &piece), Ok(1));
+        let rows = link_rows(&straight_link(30.5), &piece);
+        assert_eq!(
+            rows.iter().map(|r| r.quantity).collect::<Vec<_>>(),
+            vec![Some(6.0), Some(6.0)]
+        );
+        assert!(rows.iter().all(|r| r.class.as_deref() == Some("PN10")));
+    }
+
+    #[test]
+    fn without_the_catalogue_pipe_length_the_count_is_unknown_and_says_why() {
+        let piece = pipe_piece("sin especificación de fabricante", r#"{"pvc":6.0}"#);
+        let why = pipes_in_run(&straight_link(30.0), &piece).unwrap_err();
+        assert!(why.contains("el número de tubos no consta"), "{why}");
+        let rows = link_rows(&straight_link(30.0), &piece);
+        assert!(
+            rows.iter()
+                .all(|r| r.quantity.is_none() && r.reason.as_deref() == Some(why.as_str()))
+        );
+        let unreadable = pipe_piece(FROM_CATALOGUE, "0");
+        assert!(pipes_in_run(&straight_link(30.0), &unreadable).is_err());
+    }
+
+    fn manhole_piece() -> Entrada {
+        let mut piece = pipe_piece(FROM_CATALOGUE, "6.0");
+        piece.id = "saneamiento.pozo.inspeccion-abc".into();
+        piece.familia = "saneamiento.pozo".into();
+        piece.despiece = vec![
+            row("losa_fondo", Some(0.25), "m3"),
+            row("tapa", Some(1.0), "u"),
+            row("anillos", None, "u"),
+            // Named like the pipe barrel, in the same material and unit: only the description tells them apart.
+            Component {
+                description: "cuerpo del pozo".into(),
+                ..row("cuerpo", Some(1.0), "u")
+            },
+        ];
+        piece
+    }
+
+    #[test]
+    fn the_bill_of_the_chain_is_the_sum_of_its_pieces() {
+        let mut p = crate::demo_cadena::cadena();
+        let manhole = manhole_piece();
+        let pipe = pipe_piece(FROM_CATALOGUE, "6.0");
+        let nodes: Vec<usize> = (0..p.nodes.len())
+            .filter(|&i| !p.nodes[i].deleted)
+            .take(3)
+            .collect();
+        for &i in &nodes {
+            p.nodes[i].modelo = Some(manhole.id.clone());
+        }
+        let links: Vec<usize> = (0..p.links.len())
+            .filter(|&i| !p.links[i].deleted)
+            .take(4)
+            .collect();
+        for &i in &links {
+            p.links[i].modelo = Some(pipe.id.clone());
+        }
+        // One more run of the same pipe drawn without the catalogue: its count is unknown.
+        let mut generic = pipe_piece("sin especificación de fabricante", "{}");
+        generic.id = "saneamiento.tuberia-generica".into();
+        let unknown_run = (0..p.links.len())
+            .filter(|&i| !p.links[i].deleted)
+            .nth(4)
+            .unwrap();
+        p.links[unknown_run].modelo = Some(generic.id.clone());
+        let bib = Biblioteca {
+            schema: "redes.biblioteca/1".into(),
+            piezas: vec![manhole, pipe.clone(), generic],
+        };
+        let bill = project_bill(&p, Some(&bib));
+
+        assert_eq!(bill.objects.len(), nodes.len() + links.len() + 1);
+        let live = p.nodes.iter().filter(|n| !n.deleted).count()
+            + p.links.iter().filter(|l| !l.deleted).count();
+        assert_eq!(bill.objects.len() + bill.without_breakdown.len(), live);
+        assert!(
+            bill.without_breakdown
+                .iter()
+                .all(|(_, why)| why.contains("sin pieza horneada"))
+        );
+
+        let slab = bill.rows.iter().find(|r| r.name == "losa_fondo").unwrap();
+        assert!((slab.quantity.unwrap() - 0.75).abs() < 1e-9);
+        assert_eq!(slab.objects, 3);
+        let rings = bill.rows.iter().find(|r| r.name == "anillos").unwrap();
+        assert_eq!((rings.quantity, rings.objects), (None, 3));
+        assert_eq!(rings.reasons, BTreeSet::from(["no consta".to_string()]));
+        let barrel_lines: Vec<&BillRow> = bill
+            .rows
+            .iter()
+            .filter(|r| r.name == "cuerpo" && r.description == "cuerpo")
+            .collect();
+        assert_eq!(
+            barrel_lines.len(),
+            2,
+            "a known and an unknown count never share a line"
+        );
+        assert!(
+            barrel_lines
+                .iter()
+                .any(|r| r.quantity.is_none() && r.objects == 1)
+        );
+
+        // Every line adds up the rows of its objects; nothing is lost or counted twice.
+        let mut listed = 0;
+        for line in &bill.rows {
+            let rows: Vec<&Component> = bill
+                .objects
+                .iter()
+                .flat_map(|(_, rows)| rows)
+                .filter(|r| {
+                    r.name == line.name
+                        && r.description == line.description
+                        && r.material == line.material
+                        && r.dn_mm == line.dn_mm
+                        && r.class == line.class
+                        && r.quantity.is_some() == line.quantity.is_some()
+                })
+                .collect();
+            assert_eq!(rows.len(), line.objects, "{}", line.name);
+            listed += rows.len();
+            if let Some(q) = line.quantity {
+                let summed: f64 = rows.iter().filter_map(|r| r.quantity).sum();
+                assert!((q - summed).abs() < 1e-9, "{}: {q} vs {summed}", line.name);
+            }
+        }
+        let rows_of_objects: usize = bill.objects.iter().map(|(_, rows)| rows.len()).sum();
+        assert_eq!(listed, rows_of_objects);
+        let pipes: f64 = links
+            .iter()
+            .map(|&i| f64::from(pipes_in_run(&p.links[i], &pipe).unwrap()))
+            .sum();
+        let barrels: f64 = bill
+            .rows
+            .iter()
+            .filter(|r| r.name == "cuerpo" && r.description == "cuerpo")
+            .filter_map(|r| r.quantity)
+            .sum();
+        assert!((barrels - pipes).abs() < 1e-9, "{barrels} vs {pipes}");
+
+        let csv = bill_csv(&bill);
+        assert!(csv.starts_with('\u{feff}'));
+        assert!(
+            csv.lines()
+                .next()
+                .unwrap()
+                .ends_with("objetos;fuente;motivo")
+        );
+        assert!(
+            csv.lines()
+                .any(|l| l.starts_with("anillos;") && l.contains(";u;—;3;")),
+            "{csv}"
+        );
+        assert!(!csv.to_lowercase().contains("precio"));
+    }
+
+    #[test]
+    fn a_piece_without_breakdown_or_missing_from_the_library_is_said() {
+        let mut p = crate::demo_cadena::cadena();
+        let code = p.nodes[0].code.clone();
+        p.nodes[0].modelo = Some("no-existe".into());
+        let why = object_breakdown(&p, None, &code).unwrap().unwrap_err();
+        assert!(why.contains("no está en la biblioteca"), "{why}");
+        let mut bare = manhole_piece();
+        bare.id = "no-existe".into();
+        bare.despiece.clear();
+        let bib = Biblioteca {
+            schema: "redes.biblioteca/1".into(),
+            piezas: vec![bare],
+        };
+        let why = object_breakdown(&p, Some(&bib), &code)
+            .unwrap()
+            .unwrap_err();
+        assert!(why.contains("no trae despiece"), "{why}");
+        assert!(object_breakdown(&p, Some(&bib), "NO-EXISTE").is_none());
+    }
+
+    #[test]
+    fn quantities_read_whole_pieces_without_decimals() {
+        assert_eq!(quantity_text(Some(17.0)), "17");
+        assert_eq!(quantity_text(Some(0.4523)), "0.452");
+        assert_eq!(quantity_text(None), SIN_DATO);
     }
 }

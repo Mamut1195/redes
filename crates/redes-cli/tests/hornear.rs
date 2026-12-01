@@ -244,6 +244,38 @@ fn cached_pieces_need_no_blender_and_missing_data_keeps_the_fallback() {
         5,
         "the breakdown reaches the manifest (D24)"
     );
+
+    // The bill of materials adds up the two manholes and says why PZ-3 has none (F20-11).
+    let csv = dir.join("materiales.csv");
+    let (code, v) = run(
+        &[
+            "-p",
+            project.to_str().unwrap(),
+            "cantidades",
+            "--grupo",
+            "despiece",
+            "--csv",
+            csv.to_str().unwrap(),
+        ],
+        &dir,
+    );
+    assert_eq!(code, 0, "{v}");
+    let lines = v["data"]["despiece"].as_array().unwrap();
+    let line = |name: &str| lines.iter().find(|l| l["componente"] == name).unwrap();
+    assert_eq!(line("losa_fondo")["cantidad"], 0.9, "{v}");
+    assert_eq!(line("losa_fondo")["objetos"], 2);
+    assert_eq!(line("tapa")["cantidad"], 2.0);
+    assert!(line("anillos")["cantidad"].is_null());
+    assert_eq!(line("anillos")["motivos"][0], "no consta");
+    assert_eq!(v["data"]["objetos"].as_array().unwrap().len(), 2);
+    assert_eq!(v["data"]["sin_despiece"][0]["codigo"], "PZ-3", "{v}");
+    let text = std::fs::read_to_string(&csv).unwrap();
+    assert!(text.starts_with('\u{feff}'));
+    assert!(
+        text.contains("losa_fondo;losa_fondo;hormigon;—;—;m3;0.900;2;receta;"),
+        "{text}"
+    );
+    assert!(!text.to_lowercase().contains("precio"));
 }
 
 #[test]

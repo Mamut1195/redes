@@ -1,9 +1,11 @@
 //! The «Pieza horneada» lines of the inspector in Spanish (D13, F20-00e): each catalogue value of
 //! a baked piece with its label, its value in mm, m or degrees, and where it came from. The
-//! recipe parameters keep their internal English names; only what is shown is translated.
+//! recipe parameters keep their internal English names; only what is shown is translated. The
+//! «Despiece» lines read the breakdown of the piece the same way (D24).
 
 use redes_core::bake::{EXTRAS_PREFIX, piece_source};
 use redes_core::biblioteca::Entrada;
+use redes_core::breakdown::{Component, quantity_text};
 use redes_core::catalogue::NO_MANUFACTURER_SPEC;
 use redes_core::model::SIN_DATO;
 use serde_json::Value as Json;
@@ -67,6 +69,26 @@ pub fn piece_lines(piece: &Entrada) -> Option<(String, Vec<PieceLine>)> {
         })
         .collect();
     Some((source_text(&line, ""), lines))
+}
+
+/// One line of the «Despiece» section: «tubo de longitud comercial: 17 u · PVC · DN 200 · fuente»,
+/// or the description with `—` and why (D24).
+pub fn breakdown_line(row: &Component) -> String {
+    let Some(q) = row.quantity else {
+        let why = row.reason.as_deref().unwrap_or(SIN_DATO);
+        return format!("{}: {SIN_DATO} {} ({why})", row.description, row.unit);
+    };
+    let mut parts = vec![format!(
+        "{}: {} {}",
+        row.description,
+        quantity_text(Some(q)),
+        row.unit.replace("m3", "m³")
+    )];
+    parts.extend(row.material.iter().map(|m| m.replace('_', " ")));
+    parts.extend(row.dn_mm.map(|d| format!("DN {d}")));
+    parts.extend(row.class.clone());
+    parts.extend(row.source.clone());
+    parts.join(" · ")
 }
 
 /// How the recipe writes a value the catalogue row declares as a gap: «why en el catálogo: fallback».
@@ -327,5 +349,38 @@ mod tests {
             assert!(line.text.matches(NO_MANUFACTURER_SPEC).count() <= 1);
             assert!(!line.text.contains(SIN_DATO), "{}", line.text);
         }
+    }
+
+    fn component(quantity: Option<f64>, reason: Option<&str>) -> Component {
+        Component {
+            name: "cuerpo".into(),
+            description: "tubo de longitud comercial".into(),
+            quantity,
+            unit: "u".into(),
+            material: Some("PVC".into()),
+            dn_mm: Some(200),
+            class: Some("PN10".into()),
+            source: Some("catálogo (Plastigama, tabla 3)".into()),
+            reason: reason.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn a_breakdown_line_reads_quantity_material_dn_class_and_source() {
+        assert_eq!(
+            breakdown_line(&component(Some(17.0), None)),
+            "tubo de longitud comercial: 17 u · PVC · DN 200 · PN10 · catálogo (Plastigama, tabla 3)"
+        );
+        let missing = breakdown_line(&component(None, Some("sin catálogo")));
+        assert_eq!(missing, "tubo de longitud comercial: — u (sin catálogo)");
+        let mut slab = component(Some(0.4523), None);
+        slab.unit = "m3".into();
+        slab.material = Some("hormigon_armado".into());
+        assert!(
+            breakdown_line(&slab)
+                .starts_with("tubo de longitud comercial: 0.452 m³ · hormigon armado"),
+            "{}",
+            breakdown_line(&slab)
+        );
     }
 }

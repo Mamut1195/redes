@@ -53,6 +53,17 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **F20-10 y F20-11 hechos (30/11), pendientes de que el usuario apruebe `out/f20-10/` (3 capturas y
+  `LEEME.md`) y la lista de materiales `out/f20-11/lista-materiales.csv`.** Cada receta escribe
+  `<clave>.despiece.json` según el contrato `despiece` de su `.receta.json` (docs/04 §5.7); el pozo
+  es ahora losa de fondo, fuste y cono como objetos separados; `redes cantidades --grupo despiece`
+  suma el proyecto y el inspector muestra el despiece de la pieza. La cadena no tiene catálogo con
+  sus DN (el de PVC llega a DN 160), así que sus tubos salen `—`; en la copia de las capturas la
+  entrega pasa TB-106 a DN 160 S 12,5 (21 tubos). Pendientes vistos en las capturas: dientes de sierra
+  en la unión fuste–cono del pozo (caras coincidentes entre sólidos), el tinte verde de la selección
+  tapa los materiales, la línea de fuente del catálogo es larga en el despiece, el inspector no se
+  desplaza en `--snap`. Pilotos de `tools/blender/piloto/` rehorneados con su despiece.
+
 - **Siguiente sesión (orden aceptado por el usuario, 29/11):** F20-10 y F20-11 (despiece y lista de materiales, que pide la prueba final) → F20-08b (los 9 objetos de la cadena sin pieza) → fichas F20-01…09. Antes, el usuario aprueba `out/f20-00d/` y `out/f20-12/` y responde A4 y el valor de `tolerancia_posicion_m`.
 - F20-00a, F20-00b, F20-00c, F20-00e y F20-00f hechos y aprobados por el usuario.
 - F20-00d hecho (trazado flexible o rígido), pendiente de que el usuario apruebe out/f20-00d/. Seguimiento hecho (29/11): un giro que no casa con un codo del catálogo se acepta si la diferencia con el codo más próximo cabe en la deflexión de junta, con un hallazgo `informativo` (no es incumplimiento); `no_aplica` = 0° y `no_publicado` deja la diferencia `no_evaluable` con motivo. La lista de la app agrupa los `no_evaluable` por regla y la cámara encuadra el hallazgo a su tamaño; captura en `out/f20-00d/cambio-direccion.png` (rehecha el 30/11) y `.redes` de `out/f20-00e/` y `out/f20-00f/` regenerados (los catálogos ya llevan `trazado`). Abierto: la vista 3D no curva el tubo flexible (F20-14); el cambio de pendiente y los giros en válvulas o pozos pasan a F20-12.

@@ -820,6 +820,27 @@ fn piece_source_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
     rows
 }
 
+/// The breakdown of the selected object's baked piece (D24, F20-11): one line per component with
+/// its quantity, material, DN and source; a `—` in amber with its reason. Nothing without a piece.
+fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
+    let bib = s.bib.as_ref().map(|(_, b)| b.as_ref());
+    let Some(Ok(rows)) = redes_core::breakdown::object_breakdown(&s.project, bib, code) else {
+        return Vec::new();
+    };
+    let mut out = vec![el().h(6.0), section("Despiece")];
+    for row in rows {
+        let missing = row.quantity.is_none();
+        out.push(
+            text(piece_labels::breakdown_line(&row))
+                .key(format!("despiece-{}", row.name))
+                .font(type_::LABEL)
+                .color(if missing { WARN } else { DIM })
+                .wrap(),
+        );
+    }
+    out
+}
+
 fn view(s: &State, _cx: &mut Cx<State>) -> El {
     // --- escena a un solo Shape (con `--gpu3d`, solo las líneas de los tubos lejanos) ---
     let mut shape = Shape::new();
@@ -1113,6 +1134,11 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             right = right.child(kv("cota solera", metros(n.cota_solera(), 3)));
             right = right.child(kv("altura", metros(n.altura_dato(), 2)));
             right = right.child(kv("diámetro", inner_diameter_text(n)));
+            // The breakdown goes first: the catalogue's source lines are long and would push it
+            // out of view.
+            for row in breakdown_rows(s, &n.code) {
+                right = right.child(row);
+            }
             if n.family == FITTING_FAMILY {
                 let assigned = redes_core::catalogue::catalogue_of_node(&s.project, n);
                 for row in catalogue_rows(&s.project, assigned) {
@@ -1221,6 +1247,9 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             let cotas = l.cotas_trazado();
             right = right.child(kv("cota inicial", metros(cotas.map(|c| c.0), 3)));
             right = right.child(kv("cota final", metros(cotas.map(|c| c.1), 3)));
+            for row in breakdown_rows(s, &l.code) {
+                right = right.child(row);
+            }
             let assigned = redes_core::catalogue::catalogue_of_link(&s.project, l);
             for row in catalogue_rows(&s.project, assigned) {
                 right = right.child(row);

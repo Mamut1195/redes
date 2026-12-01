@@ -1011,6 +1011,60 @@ $mutaciones = @(
         Prueba = "a_contract_without_reason_or_source_is_refused"
         Paquete = "redes-core"
         Que = "aceptar un componente sin_dato sin decir por que (F20-10)"
+    },
+    @{
+        Nombre = "tubos-truncados"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = '\(length / laying - 1e-9\)\.ceil\(\)'
+        Reemplazo = '(length / laying).floor()'
+        Prueba = "a_run_takes_its_length_over_the_catalogue_pipe_length_rounded_up"
+        Paquete = "redes-core"
+        Que = "contar los tubos de un tramo por defecto y no por exceso (F20-11)"
+    },
+    @{
+        Nombre = "tubos-sin-catalogo"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'if source != Some\(FROM_CATALOGUE\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "without_the_catalogue_pipe_length_the_count_is_unknown_and_says_why"
+        Paquete = "redes-core"
+        Que = "contar tubos con la longitud generica de la receta, sin catalogo (F20-11)"
+    },
+    @{
+        Nombre = "lista-mezcla-desconocidos"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'row\.quantity\.is_some\(\),\r?\n\s*\);'
+        Reemplazo = 'true,);'
+        Prueba = "the_bill_of_the_chain_is_the_sum_of_its_pieces"
+        Paquete = "redes-core"
+        Que = "sumar en una misma linea cantidades conocidas y desconocidas (F20-11)"
+    },
+    @{
+        Nombre = "lista-sin-descripcion"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'row\.name\.clone\(\),(\r?\n\s*)row\.description\.clone\(\),'
+        Reemplazo = 'row.name.clone(),$1String::new(),'
+        Prueba = "the_bill_of_the_chain_is_the_sum_of_its_pieces"
+        Paquete = "redes-core"
+        Que = "sumar en una linea dos componentes de igual nombre y distinta descripcion (F20-11)"
+    },
+    @{
+        Nombre = "lista-sin-clase-del-tramo"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'if out\.class\.is_none\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_run_takes_its_length_over_the_catalogue_pipe_length_rounded_up"
+        Paquete = "redes-core"
+        Que = "no agrupar los tubos por la clase del tramo (F20-11)"
+    },
+    @{
+        Nombre = "despiece-inspector-decimales"
+        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Patron = 'quantity_text\(Some\(q\)\),'
+        Reemplazo = 'q,'
+        Prueba = "a_breakdown_line_reads_quantity_material_dn_class_and_source"
+        Paquete = "redes-app"
+        Que = "mostrar en el inspector 17.0 u en vez de 17 u (F20-11)"
     }
 )
 

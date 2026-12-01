@@ -127,6 +127,7 @@ Lo que falta para un levantamiento real está en §4.1.
 | GeoJSON con atributos y datos como propiedades | ✅ | `redes exportar geojson --salida x.geojson` (sin `--solo-aprobados`) | F8-05 |
 | glTF binario `.glb` (piezas iguales comparten malla; > 4 GB → `E_IO_TOO_LARGE`) | ✅ | `redes exportar gltf --salida x.glb [--sin-terreno]` | F14-05, [docs/16](16-fase-4-5-gltf-y-3d.md) |
 | Cantidades con procedencia: objetos, longitudes por DN y material, volúmenes, áreas, pesos, discrepancias declarado/medido | ✅ | `redes cantidades [--grupo …] [--csv c.csv] [--tolerancia 10]` | D3, F7 |
+| Despiece de cada pieza horneada (componente, cantidad, unidad, material, DN, clase y fuente; lo que no consta, `—` con su motivo) y lista de materiales del proyecto sumada por componente, material, DN y clase, sin precios; tubos de un tramo = ⌈longitud / longitud de tubo del catálogo⌉ (sin catálogo, `—`) | 🟡 | `<clave>.despiece.json` junto a cada `.glb` (contrato `despiece` del `.receta.json`), `redes cantidades --grupo despiece [--csv m.csv]`, sección «Despiece» del inspector; a la espera de aprobar capturas | D24, F20-10, F20-11 |
 | Perfil longitudinal SVG y JSON | ✅ | `redes perfil --desde P1 --hasta P9 --salida p.svg` o `--tramos T1,T2` | F13-02 |
 | Exportar desde la app | 📋 | no hay botón: todo sale por CLI | F18-02 |
 

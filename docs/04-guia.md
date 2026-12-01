@@ -730,6 +730,18 @@ Qué trae cada receta:
   `banquetas`, lechos (`grava`, `arena`, `lecho`, `falso_fondo`) en m³, y `compuertas`,
   `canaletas`, `pantallas`, `barras`, `separadores`, `purga`, `puente` en unidades.
 
+```powershell
+redes -p x.redes cantidades --grupo despiece --csv materiales.csv
+```
+
+suma el despiece de todos los objetos por componente, material, DN y clase (la clase del tramo es
+su `clase_tuberia`). Cada línea dice cuántos objetos suma, sus fuentes y, si la cantidad es `—`,
+por qué; una cantidad conocida y una desconocida nunca se mezclan en la misma línea. La salida
+trae también `objetos` (las filas de cada objeto, para comprobar las sumas) y `sin_despiece` (los
+objetos sin pieza horneada o con una pieza sin despiece, con el motivo). El CSV (BOM, `;`) abre en
+Excel. **Sin precios** (D3). En la app, el inspector del objeto elegido muestra su «Despiece»; en
+un tramo, ya multiplicado por sus tubos.
+
 ### 5.8 Paquete portable (F11, F17-10)
 
 `powershell -File scripts\empaquetar.ps1` (`-SinCompilar` para no recompilar) deja en

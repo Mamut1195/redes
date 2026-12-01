@@ -284,6 +284,30 @@ topografia` del recorte del paquete (38 ms), las 22 recetas con `--receta tools/
 (29–261 ms cada una, **todas de la caché del paquete, 0 horneadas**: 81 de 81 objetos con pieza),
 `validar`, `exportar dxf` y `cantidades --csv` (20 ms cada una) y `redes-app --snap` de la cadena
 recién horneada (`ptap --gpu3d`, 0,9 s) y de la demo del paquete: todo con salida 0.
+
+### 4.11 Despiece y lista de materiales de la cadena (F20-10, F20-11)
+
+30/11/2026, `redes` release, Blender 5.1: `redes proyecto cadena` + catálogo de PVC + las 22 recetas
+con caché vacía (pozo y tubo con `.blend`): **44 s** en total. `cantidades --grupo despiece` de la
+cadena: **75 líneas** de 81 objetos con despiece (9 sin pieza horneada); el CSV, 75 filas.
+
+### 4.12 Coste de compilar (F20-10, 30/11/2026)
+
+Worktree nuevo, `CARGO_BUILD_JOBS=2`, Windows, RAM pico de `rustc`+`cargo`+enlazador muestreada cada
+segundo:
+
+| Orden | `CARGO_INCREMENTAL` | Tiempo | RAM pico | `target/` después |
+|---|---|---|---|---|
+| `cargo test --workspace --no-run`, desde cero | 0 | 109 min | 3,2 GB | 2,2 GB |
+| `cargo test -p redes-core --no-run`, tras cambiar `redes-core` | 1 | 76 s (la primera, con todo el crate) / 12–22 s después | 1,5 GB | 3,3 GB |
+| `cargo test -p redes-app`, tras cambiar la app | 1 | 13 min la primera (recompila Rune y las dependencias del `vendor` con otras banderas) / 35 s después | — | — |
+| `cargo clippy` de los tres crates | 1 | 7,4 min | — | — |
+| `cargo build --release -p redes-app -p redes-cli` | 0 | 12 min (desde cero) / 5 min (tras cambiar `redes-core`) | 3,8 GB | 12,8 GB (debug incremental + clippy + release) |
+
+Cambiar `CARGO_INCREMENTAL` invalida también las dependencias de `vendor/rune` (son rutas locales,
+compiladas con la misma bandera que el workspace): la primera compilación tras el cambio paga Rune
+entero. Después, el incremental baja el ciclo de pruebas de un crate a decenas de segundos, a cambio
+de un `target/` mucho más grande.
 ## 5. Pruebas
 
 | Suite | Pruebas |

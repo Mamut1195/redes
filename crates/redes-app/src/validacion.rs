@@ -332,6 +332,11 @@ pub fn escena(s: &mut State, shot: &Shot) {
         .as_ref()
         .and_then(|inf| inf.hallazgos.iter().position(|h| shot.shows(h)));
     let Some(i) = chosen else {
+        // An object without findings is still shown where it is, so the capture template works
+        // for any piece (its inspector, its breakdown), not only for defects.
+        if let Some(code) = shot.object.as_deref() {
+            frame_object(s, code, shot);
+        }
         s.rebuild();
         return;
     };
@@ -348,6 +353,31 @@ pub fn escena(s: &mut State, shot: &Shot) {
         s.cam.distance = d;
     }
     s.rebuild();
+}
+
+/// Selects the object named by the capture and points the camera at it: a node at the height its
+/// pipes reach it, a link at the middle vertex of its path. The view and distance are the shot's.
+fn frame_object(s: &mut State, code: &str, shot: &Shot) {
+    let p = &s.project;
+    let at = match (p.node_by_code(code), p.link_by_code(code)) {
+        (Some(n), _) => P3::new(n.pos.x, n.pos.y, node_height(p, n)),
+        (None, Some(l)) if !l.path.is_empty() => l.path[l.path.len() / 2],
+        _ => return,
+    };
+    s.cam.target = [at.x - p.origin.x, at.y - p.origin.y, at.z];
+    s.cam.distance = shot
+        .distance_m
+        .unwrap_or_else(|| framing_distance(p, &[code.to_string()]));
+    let (azimuth, elevation) = match shot.view {
+        ShotView::Plan => (-90.0, 88.0),
+        ShotView::Profile => (-90.0, 6.0),
+        ShotView::Oblique => (s.cam.azimuth, s.cam.elevation),
+    };
+    s.cam.azimuth = shot.azimuth_deg.unwrap_or(azimuth);
+    s.cam.elevation = shot.elevation_deg.unwrap_or(elevation);
+    s.sel = Some(code.to_string());
+    s.opts.foco = None;
+    s.fitted = true;
 }
 
 /// Azimuth (degrees) of a camera beside the finding's pipe, square to it where the finding is.
@@ -609,6 +639,35 @@ mod tests {
         assert_eq!(side.view, ShotView::Profile);
         assert_eq!(side.distance_m, None, "a distance must be positive");
         assert_eq!(Shot::from_args(&args(&["--regla"])), Shot::default());
+    }
+
+    #[test]
+    fn a_capture_of_an_object_without_findings_still_frames_and_selects_it() {
+        let mut st = State::new();
+        let n = st
+            .project
+            .nodes
+            .iter()
+            .find(|n| !n.deleted)
+            .unwrap()
+            .clone();
+        let shot = Shot {
+            object: Some(n.code.clone()),
+            distance_m: Some(3.0),
+            azimuth_deg: Some(40.0),
+            elevation_deg: Some(25.0),
+            ..Shot::default()
+        };
+        frame_object(&mut st, &n.code, &shot);
+        assert_eq!(st.sel.as_deref(), Some(n.code.as_str()));
+        assert_eq!(st.cam.distance, 3.0);
+        assert_eq!((st.cam.azimuth, st.cam.elevation), (40.0, 25.0));
+        let o = st.project.origin;
+        assert!((st.cam.target[0] - (n.pos.x - o.x)).abs() < 1e-9);
+        assert!((st.cam.target[1] - (n.pos.y - o.y)).abs() < 1e-9);
+        let before = st.cam.target;
+        frame_object(&mut st, "NO-EXISTE", &shot);
+        assert_eq!(st.cam.target, before, "an unknown code moves nothing");
     }
 
     #[test]

@@ -94,7 +94,8 @@ enum Cmd {
     ///
     /// No valora: emite cantidades. La hoja de precios es de otra aplicación.
     Cantidades {
-        /// `familia`, `longitud`, `volumen`, `area`, `peso` o `todo`.
+        /// `familia`, `longitud`, `volumen`, `area`, `peso`, `todo` o `despiece` (lista de
+        /// materiales: los componentes de las piezas horneadas sumados, D24).
         #[arg(long, default_value = "todo")]
         grupo: String,
         /// Escribe el listado en CSV (Excel lo abre con acentos).
@@ -513,6 +514,19 @@ fn run(cli: Cli, t0: Instant) -> i32 {
 
     let destructive = false;
     let mut env = match cli.cmd {
+        Cmd::Cantidades { grupo, csv, .. } if grupo == "despiece" => {
+            let bib = project_library(&p, &path);
+            let mut env = bill_envelope(&p, &path, bib.as_ref()).within(elapsed(t0));
+            if let Some(destino) = csv {
+                let bill = redes_core::breakdown::project_bill(&p, bib.as_ref());
+                let texto = redes_core::breakdown::bill_csv(&bill);
+                if !dry && let Err(e) = std::fs::write(&destino, texto) {
+                    return emit(io_error("cantidades", &e.to_string()), pretty, quiet);
+                }
+                env = env.with_artifact("csv", &destino.display().to_string());
+            }
+            env
+        }
         Cmd::Cantidades {
             grupo,
             csv,
@@ -533,13 +547,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 filas.extend(redes_core::cantidades::pesos(&p));
             }
             // La biblioteca del proyecto permite comparar lo declarado con lo medido.
-            let bib = p.biblioteca.as_ref().and_then(|ruta| {
-                let base = path
-                    .parent()
-                    .map(|d| d.join(ruta))
-                    .unwrap_or_else(|| PathBuf::from(ruta));
-                redes_core::biblioteca::Biblioteca::cargar(&base).ok()
-            });
+            let bib = project_library(&p, &path);
             let discrepancias = redes_core::cantidades::discrepancias(&p, bib.as_ref(), tolerancia);
             let totales: Vec<_> = redes_core::cantidades::totales(&filas)
                 .into_iter()
@@ -885,6 +893,68 @@ fn biblioteca_importar(
         )]);
     }
     env
+}
+
+/// The project's library manifest, if it declares one that can be read.
+fn project_library(
+    p: &redes_core::model::Project,
+    path: &Path,
+) -> Option<redes_core::biblioteca::Biblioteca> {
+    let ruta = p.biblioteca.as_ref()?;
+    let base = path
+        .parent()
+        .map(|d| d.join(ruta))
+        .unwrap_or_else(|| PathBuf::from(ruta));
+    redes_core::biblioteca::Biblioteca::cargar(&base).ok()
+}
+
+/// `cantidades --grupo despiece`: the bill of materials of the baked pieces (D24, F20-11), the
+/// rows of each object so the sums can be checked, and the objects left out with why. No prices.
+fn bill_envelope(
+    p: &redes_core::model::Project,
+    path: &Path,
+    bib: Option<&redes_core::biblioteca::Biblioteca>,
+) -> Envelope {
+    let bill = redes_core::breakdown::project_bill(p, bib);
+    let row = |c: &redes_core::breakdown::Component| {
+        json!({
+            "componente": c.name,
+            "descripcion": c.description,
+            "cantidad": c.quantity.map(|q| round(q, 4)),
+            "unidad": c.unit,
+            "material": c.material,
+            "dn_mm": c.dn_mm,
+            "clase": c.class,
+            "fuente": c.source,
+            "motivo": c.reason,
+        })
+    };
+    Envelope::ok("cantidades")
+        .with_project(p, &path.display().to_string())
+        .with_data(json!({
+            "grupo": "despiece",
+            "despiece": bill.rows.iter().map(|r| json!({
+                "componente": r.name,
+                "descripcion": r.description,
+                "material": r.material,
+                "dn_mm": r.dn_mm,
+                "clase": r.class,
+                "unidad": r.unit,
+                "cantidad": r.quantity.map(|q| round(q, 4)),
+                "objetos": r.objects,
+                "fuentes": r.sources,
+                "motivos": r.reasons,
+            })).collect::<Vec<_>>(),
+            "objetos": bill.objects.iter().map(|(code, rows)| json!({
+                "codigo": code,
+                "filas": rows.iter().map(row).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>(),
+            "sin_despiece": bill.without_breakdown.iter().map(|(code, why)| json!({
+                "codigo": code,
+                "motivo": why,
+            })).collect::<Vec<_>>(),
+            "precios": "fuera de alcance: la app emite cantidades, no valoraciones",
+        }))
 }
 
 fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
