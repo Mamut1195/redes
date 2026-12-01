@@ -15,6 +15,7 @@
 //! ```
 
 pub mod acta;
+pub mod atomic_file;
 pub mod bake;
 pub mod biblioteca;
 pub mod breakdown;

@@ -713,14 +713,32 @@ proyecto:
   el ramal a un lado o al otro, entrando o saliendo, son la misma pieza girada en Z. El ángulo sigue
   en la clave y una pieza nunca se dobla para encajar;
 - válvulas y reducciones (piezas rectas) siguen con el marco por flujo (`entrada__1`, `salida__2`):
-  la retención dibuja su flecha y la reducción su entrada con él;
+  la retención dibuja su flecha y la reducción su entrada con él. Por eso una pieza recta montada
+  con el flujo al revés puede dar una segunda clave de la misma pieza (consejo, Q2, aceptado);
 - el material y los números del diseño se escriben como cualquier proyecto: «PVC» es `pvc` y DN 110
   es `110.0`.
 
-**Dónde vive.** `%LOCALAPPDATA%\redes` en Windows (`$XDG_DATA_HOME/redes` o `~/.local/share/redes`
-en otros), o la carpeta de `$REDES_BIBLIOTECA` / `--compartida`; con la misma forma que la
+**Dónde vive.** Solo en la carpeta que se indique con `$REDES_BIBLIOTECA` o `--compartida`: no hay
+carpeta por defecto mientras el consejo de F20-13 no se ratifique (Q1; antes era
+`%LOCALAPPDATA%\redes`). Sin ninguna de las dos, `hornear` usa solo la caché del proyecto
+(`"compartida": null`) y `--catalogo` sale con `E_BIBLIOTECA_COMPARTIDA`. Tiene la misma forma que la
 biblioteca de un proyecto: `biblioteca.json` y `biblioteca/horneado/<clave>.glb` con su
-`.despiece.json` (y el `.blend` si se horneó con él). `--sin-compartida` la apaga.
+`.despiece.json` (y el `.blend` si se horneó con él). `--sin-compartida` la apaga aunque
+`$REDES_BIBLIOTECA` la indique.
+
+**Manifiesto atómico y con cerrojo (consejo, B1/B3).** Varios proyectos pueden publicar a la vez en
+la misma compartida. Cada uno mide sus piezas, toma `biblioteca.json.lock` (creado con
+`create_new`: quien lo crea lo tiene; los demás reintentan cada 20 ms hasta 10 s y luego salen con
+`E_IO_BLOQUEADO`, que nombra el `.lock` para borrarlo si ningún `redes` está horneando), **relee**
+el manifiesto bajo el cerrojo, fusiona sus entradas, lo escribe en un temporal de la misma carpeta y
+lo renombra encima (`atomic_file::write_atomic`), y suelta el cerrojo. Un lector sin cerrojo ve el
+manifiesto viejo o el nuevo, nunca medio. El manifiesto de cada proyecto (`Biblioteca::guardar`) se
+escribe igual. Un `biblioteca.json` compartido truncado o dañado nunca rompe un proyecto: `hornear`
+avisa `W_BIBLIOTECA_COMPARTIDA`, deja la compartida de lado en esa pasada, hornea con la biblioteca
+del proyecto y no sobrescribe el archivo dañado; `--catalogo`, que escribe en ella, sale con
+`E_BIBLIOTECA_COMPARTIDA`. Si publicar en la compartida falla (cerrojo, permisos), también es un
+aviso: el proyecto ya tiene su copia. La app no lee la compartida: abrir un proyecto no depende de
+ella.
 
 **Cómo se usa.** `redes biblioteca hornear` con proyecto: para cada pieza compartida que el proyecto
 no tiene, la copia de la biblioteca compartida a la caché del proyecto (aunque falte el `.blend`) y
@@ -730,12 +748,17 @@ copia: se abre solo, en otra máquina, sin la carpeta del usuario, y la app no c
 escribe aparte y se renombra, como la caché de D16.
 
 ```powershell
+$env:REDES_BIBLIOTECA = "D:\redes-compartida"
 # El juego de un catálogo, sin proyecto: codos, tees y reducciones con receta, y las válvulas de
 # cada DN de sus tubos en el material que se dé (el catálogo de tubos no dice de qué son)
 redes biblioteca hornear --catalogo demo\catalogos\pvc-plastigama-presion-ec.catalogo.json --recetas tools\blender --material-valvulas hierro_ductil
 # Qué hay en la biblioteca compartida
 redes biblioteca lista --compartida
 ```
+
+`--red` es `agua` por defecto (consejo, Q3): solo cambia la red de los tubos de prueba, no la pieza.
+Si el catálogo declara su `red` (campo opcional de `redes.catalogo/1`, declarado y nunca deducido) y
+no es la de `--red`, sale `E_CATALOGO_RED`; `redes importar catalogo` hace la misma comprobación.
 
 La salida de `--catalogo` da, por receta, cada pieza con su clave, las filas que no se pudieron
 resolver con su motivo y, en `sin_receta`, los tipos del catálogo que ninguna receta dibuja (la
@@ -747,7 +770,10 @@ unión, hoy). El catálogo de PVC del demo da 8 codos (45° y 90° en DN 63, 90,
 regla y gira la pieza a sus tubos; `piece_anchors` renombra cada boca por el tubo que llega
 (`boca__<tramo>`), así el tubo nace en la boca de su puerto aunque la pieza se haya enmarcado desde
 el otro extremo. El inspector dice «biblioteca compartida (catálogo, DN y ángulo; sin datos del
-sitio) · clave …» o «biblioteca del proyecto · clave …».
+sitio) · clave …» o «biblioteca del proyecto · clave …». Una compartida sin fila de catálogo (su
+`especificacion` es «sin especificación de fabricante», o una válvula, que no lee catálogo) dice
+«biblioteca compartida (sin catálogo: material, DN y ángulo; …)» (consejo, B2); `biblioteca lista`
+da la misma línea en `origen` de cada pieza.
 
 **Despiece.** Viaja con la pieza: la compartida guarda el `.despiece.json` junto al `.glb` y el
 manifiesto del proyecto lo lee igual (D24, F20-10).
@@ -758,7 +784,12 @@ filas como un proyecto. La aceptación (`crates/redes-cli/tests/biblioteca_compa
 proyectos distintos (otro sitio, 2 400 m más arriba, otros códigos, el codo girado al otro lado y el
 material y el DN escritos de otra forma) toman el mismo `.glb` de la compartida sin Blender; con
 Blender instalado, el primero lo hornea y el segundo lo toma, byte a byte igual al piloto. El piloto
-de la tee se rehorneó con sus bocas neutras. Las cachés anteriores no se migran (D10).
+de la tee se rehorneó con sus bocas neutras. Las cachés anteriores no se migran (D10). Tras el
+consejo: ocho hilos publicando a la vez conservan todas sus piezas
+(`concurrent_publishers_keep_each_others_pieces`), un lector nunca ve medio archivo
+(`a_reader_never_sees_half_a_file`), un manifiesto truncado avisa y no rompe el horneado, sin
+`$REDES_BIBLIOTECA` ni `--compartida` no se usa ninguna ni se escribe en la carpeta del usuario, otro
+catálogo da otra clave al mismo codo y un catálogo que declara otra red sale con `E_CATALOGO_RED`.
 ## 15. F20-15: piezas propias del usuario con despiece
 
 Una pieza que **no tiene receta** (la que el usuario ya modeló o la que un agente modela por él) entra

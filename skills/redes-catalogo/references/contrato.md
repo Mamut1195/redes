@@ -19,6 +19,7 @@ o un texto vacío es `E_CATALOGO_FALTA`, y el mensaje dice cuál y en qué fila.
 | `fuente.documento` | texto | título del documento y número de páginas |
 | `fuente.edicion` | texto | edición, revisión o fecha que imprime la ficha (`"Rev.: 2021-11-07"`) |
 | `fuente.url` | texto, opcional | de dónde se bajó |
+| `red` | `agua` o `saneamiento`, opcional | solo si la ficha o el ingeniero dicen para qué red es la línea; no se deduce de la presión ni del material. Si está y no coincide con `--red` de `importar catalogo` o de `biblioteca hornear --catalogo`, sale `E_CATALOGO_RED` (consejo de F20-13, Q3) |
 | `tubos` | lista | una fila por DN y clase (§2); dos filas con el mismo DN y clase → `E_CATALOGO_DUPLICADO` |
 | `accesorios` | lista | los accesorios de la ficha (§3); `[]` si la ficha no tiene ninguno (declarado, no omitido) |
 
@@ -78,6 +79,7 @@ Una reducción lleva sus dos DN en sus bocas (la mayor primero, como la ficha: �
 | `E_CATALOGO_FALTA` | campos ausentes, `null` o vacíos: «tubos[9] (DN 110, S 16 (0,80 MPa)): falta `espesor_mm`» (lista hasta 8 y cuenta el resto) |
 | `E_CATALOGO_VALOR` | valor fuera de lista, texto donde va número, número no positivo, DI ≥ DE, bocas que no son las del tipo |
 | `E_CATALOGO_DUPLICADO` | dos filas de tubo con el mismo DN y clase |
+| `E_CATALOGO_RED` | el catálogo declara `red` y `--red` pide otra |
 | `E_CATALOGO_ASIGNACION` | `--zona` que el plan no declara; `--tramos` (o el `catalogo` de un objeto del plan) con un código que no existe, de otra red o con otro material |
 | `E_ARG_INVALID` | `--red` que no es `agua` ni `saneamiento` |
 

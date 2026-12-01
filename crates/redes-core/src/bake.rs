@@ -1963,18 +1963,29 @@ pub fn piece_anchors(p: &Project, node: &Node, piece: &Entrada) -> BTreeMap<Stri
 }
 
 /// Where a baked piece comes from, as the inspector says it (F20-13): the shared library or the
-/// project's own, with the start of its key. `None` for a piece no recipe baked.
+/// project's own, with the start of its key. `None` for a piece no recipe baked. A shared piece
+/// drawn without a catalogue row says «sin catálogo» (consejo de F20-13, B2).
 pub fn piece_library_line(piece: &Entrada) -> Option<String> {
     let key = piece.extras.get(&format!("{EXTRAS_PREFIX}clave"))?;
-    let library = if piece.extras.get(SHARED_EXTRA).map(String::as_str) == Some(SHARED_VALUE) {
-        "compartida (catálogo, DN y ángulo; sin datos del sitio)"
-    } else {
-        "del proyecto"
+    let shared = piece.extras.get(SHARED_EXTRA).map(String::as_str) == Some(SHARED_VALUE);
+    let library = match (shared, drawn_from_catalogue(piece)) {
+        (true, true) => "compartida (catálogo, DN y ángulo; sin datos del sitio)",
+        (true, false) => "compartida (sin catálogo: material, DN y ángulo; sin datos del sitio)",
+        (false, _) => "del proyecto",
     };
     Some(format!(
         "biblioteca {library} · clave {}",
         &key[..key.len().min(12)]
     ))
+}
+
+/// Whether a baked piece took its measures from a catalogue row: a valve reads none, and a piece
+/// whose `especificacion` is the fallback has none.
+fn drawn_from_catalogue(piece: &Entrada) -> bool {
+    piece
+        .extras
+        .get(SPEC_EXTRA)
+        .is_some_and(|line| line != NO_MANUFACTURER_SPEC)
 }
 
 /// Cache key of a bake: the driver, the recipe script and the canonical parameters.
@@ -3456,11 +3467,40 @@ mod tests {
         piece
             .extras
             .insert(SHARED_EXTRA.into(), SHARED_VALUE.into());
+        piece.extras.insert(
+            SPEC_EXTRA.into(),
+            "catálogo Plastigama · Presión E/C; ficha (2021); pág. 2".into(),
+        );
         assert!(
             piece_library_line(&piece)
                 .unwrap()
-                .starts_with("biblioteca compartida")
+                .starts_with("biblioteca compartida (catálogo,")
         );
+    }
+
+    /// Consejo de F20-13 (B2): a shared piece drawn without a catalogue row does not say
+    /// «catálogo».
+    #[test]
+    fn a_shared_piece_without_a_catalogue_row_says_so() {
+        let mut piece = baked_elbow(PortFrameRule::HandFree);
+        piece.extras.insert(
+            format!("{EXTRAS_PREFIX}clave"),
+            "239c4c5b8ab8a1b92c4c59c57cd10821".into(),
+        );
+        piece
+            .extras
+            .insert(SHARED_EXTRA.into(), SHARED_VALUE.into());
+        for spec in [None, Some(NO_MANUFACTURER_SPEC)] {
+            match spec {
+                Some(line) => piece.extras.insert(SPEC_EXTRA.into(), line.into()),
+                None => piece.extras.remove(SPEC_EXTRA),
+            };
+            let line = piece_library_line(&piece).unwrap();
+            assert!(
+                line.starts_with("biblioteca compartida (sin catálogo"),
+                "{spec:?}: {line}"
+            );
+        }
     }
 
     /// F20-13: «PVC» or «pvc», 200 or 200.0, a tee whose branch comes in or goes out to either

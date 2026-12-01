@@ -26,8 +26,18 @@ pub const CMD: &str = "biblioteca.hornear";
 pub const CODIGOS: &[(&str, &str, i32)] = &[
     (
         "E_BIBLIOTECA_COMPARTIDA",
-        "--catalogo hornea en la biblioteca compartida y se pidió --sin-compartida, o no hay carpeta de usuario",
+        "--catalogo hornea en la biblioteca compartida y no se indicó ninguna (--compartida o $REDES_BIBLIOTECA), se pidió --sin-compartida o su biblioteca.json no se puede leer",
         1,
+    ),
+    (
+        "E_IO_BLOQUEADO",
+        "--catalogo: otro redes tiene bloqueado el biblioteca.json de la biblioteca compartida más de 10 s (el mensaje nombra el .lock)",
+        7,
+    ),
+    (
+        "W_BIBLIOTECA_COMPARTIDA",
+        "la biblioteca compartida no se pudo leer o actualizar (manifiesto dañado o bloqueado): se dejó de lado y el proyecto se horneó con su propia biblioteca",
+        0,
     ),
     (
         "E_CATALOGO_INVALIDO",
@@ -73,19 +83,22 @@ pub struct HornearArgs {
     /// compartida, cada codo, tee y reducción del catálogo que tiene receta (F20-13).
     #[arg(long, conflicts_with = "parametros")]
     pub catalogo: Option<PathBuf>,
-    /// Red de los tubos de prueba de `--catalogo` (`agua` o `saneamiento`); la pieza no cambia.
+    /// Red de los tubos de prueba de `--catalogo` (`agua` o `saneamiento`); por defecto, `agua`.
+    /// La pieza no cambia. Si el catálogo declara su `red` y no es esta, sale `E_CATALOGO_RED`.
     #[arg(long, default_value = "agua", requires = "catalogo")]
     pub red: String,
     /// Material de las válvulas de compuerta, mariposa y retención que `--catalogo` hornea en cada
     /// DN de sus tubos: el catálogo de tubos no dice de qué son las válvulas. Sin él, no hay válvulas.
     #[arg(long, requires = "catalogo")]
     pub material_valvulas: Option<String>,
-    /// Biblioteca compartida entre proyectos (F20-13): por defecto `%LOCALAPPDATA%\redes`. Las
-    /// piezas en línea que no dependen del sitio se buscan ahí antes de llamar a Blender y se dejan
-    /// ahí al hornearlas; el proyecto guarda su copia igual.
+    /// Biblioteca compartida entre proyectos (F20-13): solo se usa si se indica aquí o con
+    /// `$REDES_BIBLIOTECA`; no hay carpeta por defecto. Las piezas en línea que no dependen del
+    /// sitio se buscan ahí antes de llamar a Blender y se dejan ahí al hornearlas; el proyecto
+    /// guarda su copia igual.
     #[arg(long, env = SHARED_LIBRARY_ENV)]
     pub compartida: Option<PathBuf>,
-    /// No usar la biblioteca compartida: solo la caché del proyecto.
+    /// No usar la biblioteca compartida aunque `$REDES_BIBLIOTECA` la indique: solo la caché del
+    /// proyecto.
     #[arg(long)]
     pub sin_compartida: bool,
     /// Carpeta con las recetas, sus guiones y los módulos compartidos (por defecto, la del
@@ -150,8 +163,8 @@ fn packaged_recipes() -> Option<PathBuf> {
     Some(exe.parent()?.join(PACKAGED_RECIPES))
 }
 
-/// The shared library this bake uses (F20-13): the one given, else the user's; none with
-/// `--sin-compartida`.
+/// The shared library this bake uses (F20-13): only the one given by `--compartida` or
+/// `$REDES_BIBLIOTECA` (consejo, Q1); none with `--sin-compartida`.
 fn shared_root(args: &HornearArgs) -> Option<PathBuf> {
     if args.sin_compartida {
         return None;
@@ -159,7 +172,31 @@ fn shared_root(args: &HornearArgs) -> Option<PathBuf> {
     args.compartida
         .clone()
         .filter(|d| !d.as_os_str().is_empty())
-        .or_else(shared_library::user_library_root)
+}
+
+/// The shared library a project's bake uses, left aside with a warning when its manifest cannot
+/// be read: a damaged shared library never breaks a project (consejo de F20-13, B3).
+fn readable_shared_root(args: &HornearArgs, warnings: &mut Vec<Diagnostic>) -> Option<PathBuf> {
+    let root = shared_root(args)?;
+    match shared_library::unreadable_manifest(&root) {
+        None => Some(root),
+        Some(why) => {
+            warnings.push(shared_library_warning(&root, &why));
+            None
+        }
+    }
+}
+
+fn shared_library_warning(root: &Path, why: &str) -> Diagnostic {
+    Diagnostic::new(
+        "W_BIBLIOTECA_COMPARTIDA",
+        Severity::Warning,
+        format!(
+            "biblioteca compartida {}: {why}; se deja de lado en este horneado y el proyecto usa su propia biblioteca",
+            root.display()
+        ),
+    )
+    .hint("Revise o borre su biblioteca.json; las piezas del proyecto no dependen de ella.")
 }
 
 /// Where a bake of a project finds and leaves its shared pieces.
@@ -307,7 +344,8 @@ pub fn from_project(
         });
     }
 
-    let shared_root = shared_root(args);
+    let mut shared_warnings = Vec::new();
+    let shared_root = readable_shared_root(args, &mut shared_warnings);
     let shared = SharedUse {
         root: shared_root.as_deref(),
         keys: distinct
@@ -336,9 +374,9 @@ pub fn from_project(
     }
     if !dry
         && let Some(root) = shared.root
-        && let Err(env) = publish_shared(root, &library, &loaded, &distinct, &shared.keys)
+        && let Err(why) = publish_shared(root, &library, &loaded, &distinct, &shared.keys)
     {
-        return *env;
+        shared_warnings.push(shared_library_warning(root, &why));
     }
 
     let mut warnings: Vec<Diagnostic> = lacking
@@ -366,6 +404,7 @@ pub fn from_project(
             format!("{code}{link}: {}; la pieza no lleva ancla ahí", u.reason),
         )
     }));
+    warnings.extend(shared_warnings);
     Envelope::ok(CMD)
         .with_data(json!({
             "receta": loaded.name,
@@ -730,14 +769,14 @@ fn publish_shared(
     loaded: &LoadedRecipe,
     sets: &BTreeMap<String, ParamSet>,
     shared_keys: &BTreeSet<String>,
-) -> Result<(), Box<Envelope>> {
+) -> Result<(), String> {
     if shared_keys.is_empty() {
         return Ok(());
     }
     let shared_cache = root.join(bake::CACHE_DIR);
     for key in shared_keys {
         copy_piece(&library.join(bake::CACHE_DIR), &shared_cache, key)
-            .map_err(permission_failure)?;
+            .map_err(|e| format!("E_IO_PERMISSION: {}: {e}", shared_cache.display()))?;
     }
     let shared_sets: BTreeMap<String, ParamSet> = sets
         .iter()
@@ -747,24 +786,27 @@ fn publish_shared(
     record_in_manifest(root, loaded, &shared_sets)
 }
 
-/// Adds the cached pieces of these sets to the manifest of a library folder.
+/// Adds the cached pieces of these sets to the manifest of a shared library folder, under its
+/// lock: the entries are measured first, then merged into the manifest as it is now on disk.
 fn record_in_manifest(
     folder: &Path,
     loaded: &LoadedRecipe,
     sets: &BTreeMap<String, ParamSet>,
-) -> Result<(), Box<Envelope>> {
-    let io = |e: String| Box::new(from_core_error(&e));
-    let manifest_path = folder.join("biblioteca.json");
-    let mut manifest = Biblioteca::cargar(&manifest_path).map_err(io)?;
+) -> Result<(), String> {
+    let mut entries = Vec::with_capacity(sets.len());
     for (key, set) in sets {
         let read = |path: PathBuf| {
-            std::fs::read(&path).map_err(|e| io(format!("E_IO_NOT_FOUND: {}: {e}", path.display())))
+            std::fs::read(&path).map_err(|e| format!("E_IO_NOT_FOUND: {}: {e}", path.display()))
         };
         let glb = read(bake::cached_glb(folder, key))?;
         let breakdown = read(bake::cached_breakdown(folder, key))?;
-        manifest.insertar(bake::baked_entry(loaded, key, set, &glb, &breakdown).map_err(io)?);
+        entries.push(bake::baked_entry(loaded, key, set, &glb, &breakdown)?);
     }
-    manifest.guardar(&manifest_path).map_err(io)
+    Biblioteca::update_under_lock(&folder.join("biblioteca.json"), |manifest| {
+        for entry in entries {
+            manifest.insertar(entry);
+        }
+    })
 }
 
 /// `redes biblioteca hornear --catalogo X`: the whole set of a manufacturer's catalogue, baked
@@ -775,12 +817,26 @@ pub fn from_catalogue(args: &HornearArgs, dry: bool) -> Envelope {
     let Some(root) = shared_root(args) else {
         return fail(
             "E_BIBLIOTECA_COMPARTIDA",
-            "--catalogo hornea en la biblioteca compartida y no hay ninguna (--sin-compartida o sin carpeta de usuario)",
-            "Quite --sin-compartida o indique la carpeta con --compartida / $REDES_BIBLIOTECA.",
+            "--catalogo hornea en la biblioteca compartida y no se indicó ninguna (o se pidió --sin-compartida)",
+            "Indique la carpeta con --compartida o $REDES_BIBLIOTECA, sin --sin-compartida.",
         );
     };
+    if let Some(why) = shared_library::unreadable_manifest(&root) {
+        return fail(
+            "E_BIBLIOTECA_COMPARTIDA",
+            format!("biblioteca compartida {}: {why}", root.display()),
+            "Revise o borre su biblioteca.json: no se sobrescribe un manifiesto que no se puede leer.",
+        );
+    }
     let assigned = match read_catalogue(args) {
         Ok(a) => a,
+        Err(e) if e.starts_with("E_CATALOGO_RED") => {
+            return fail(
+                "E_CATALOGO_RED",
+                e,
+                "--red es agua por defecto: indique la red que declara el catálogo, o pregunte al ingeniero si el catálogo no es para esa red.",
+            );
+        }
         Err(e) => {
             return fail(
                 "E_CATALOGO_INVALIDO",
@@ -818,8 +874,8 @@ pub fn from_catalogue(args: &HornearArgs, dry: bool) -> Envelope {
             Ok(r) => r,
             Err(env) => return *env,
         };
-        if !dry && let Err(env) = record_in_manifest(&root, loaded, &distinct) {
-            return *env;
+        if !dry && let Err(e) = record_in_manifest(&root, loaded, &distinct) {
+            return from_core_error(&e);
         }
         per_recipe.push(json!({
             "receta": loaded.name,
@@ -860,6 +916,7 @@ fn read_catalogue(args: &HornearArgs) -> Result<AssignedCatalogue, String> {
         .ok_or_else(|| format!("--red {}: se espera agua o saneamiento", args.red))?;
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let catalogo = catalogue::parse_catalogue(text.trim_start_matches('\u{feff}'))?;
+    catalogue::check_declared_network(&catalogo, red)?;
     Ok(AssignedCatalogue {
         red,
         asignacion: Assignment::Red,

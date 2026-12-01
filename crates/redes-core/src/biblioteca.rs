@@ -1540,9 +1540,23 @@ impl Biblioteca {
         Ok(b)
     }
 
+    /// Saves atomically: a reader finds the old manifest or the new one, never half of one.
     pub fn guardar(&self, ruta: &std::path::Path) -> Result<(), String> {
         let texto = serde_json::to_string_pretty(self).map_err(|e| format!("E_FMT_PARSE: {e}"))?;
-        std::fs::write(ruta, texto).map_err(|e| format!("E_IO_PERMISSION: {e}"))
+        crate::atomic_file::write_atomic(ruta, texto.as_bytes())
+            .map_err(|e| format!("E_IO_PERMISSION: {e}"))
+    }
+
+    /// Applies `change` to the manifest at `path` under its lock file: re-read, merged and saved
+    /// atomically, so concurrent publishers of a shared library keep each other's pieces (F20-13).
+    pub fn update_under_lock(
+        path: &std::path::Path,
+        change: impl FnOnce(&mut Biblioteca),
+    ) -> Result<(), String> {
+        let _lock = crate::atomic_file::FileLock::acquire(path, crate::atomic_file::LOCK_TIMEOUT)?;
+        let mut manifest = Biblioteca::cargar(path)?;
+        change(&mut manifest);
+        manifest.guardar(path)
     }
 
     /// Inserta o reemplaza por `id`.
@@ -1685,6 +1699,60 @@ mod tests {
         });
         assert!(b.buscar("agua.valvula", "compuerta", Some(200)).is_some());
         assert!(b.buscar("agua.valvula", "mariposa", Some(200)).is_none());
+    }
+
+    fn piece(id: &str) -> Entrada {
+        Entrada {
+            id: id.into(),
+            familia: "comun.accesorio".into(),
+            subtipo: Some("codo".into()),
+            dn_mm: Some(110),
+            archivo: format!("biblioteca/horneado/{id}.glb"),
+            escala: 1.0,
+            triangulos: 10,
+            dimensiones_m: [0.1, 0.1, 0.1],
+            bytes: 100,
+            volumen_m3: None,
+            area_m2: None,
+            cerrada: None,
+            extras: Default::default(),
+            anclas: Default::default(),
+            despiece: Vec::new(),
+            sin_despiece: None,
+            licencia: None,
+            autor: None,
+        }
+    }
+
+    /// F20-13 (consejo, B1/B3): projects publishing to the shared library at once keep each
+    /// other's pieces, and nobody ever reads half a manifest.
+    #[test]
+    fn concurrent_publishers_keep_each_others_pieces() {
+        let dir = std::env::temp_dir().join(format!(
+            "redes-manifiesto-concurrente-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("biblioteca.json");
+        const PUBLISHERS: usize = 8;
+        const PIECES_EACH: usize = 15;
+        std::thread::scope(|s| {
+            for t in 0..PUBLISHERS {
+                let path = &path;
+                s.spawn(move || {
+                    for i in 0..PIECES_EACH {
+                        Biblioteca::update_under_lock(path, |m| {
+                            m.insertar(piece(&format!("p{t}-{i}")))
+                        })
+                        .unwrap();
+                    }
+                });
+            }
+        });
+        let manifest = Biblioteca::cargar(&path).unwrap();
+        assert_eq!(manifest.piezas.len(), PUBLISHERS * PIECES_EACH);
+        assert!(!crate::atomic_file::FileLock::path_for(&path).exists());
     }
 
     #[test]

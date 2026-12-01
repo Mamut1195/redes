@@ -12,7 +12,7 @@ Documento de traspaso: qué está hecho, qué falta y por dónde seguir. Las cif
 | Modelos | importación, validación, medidas, caché, dibujo en el pase 3D, política de pesados, foco sobre el modelo, **selector en el inspector** y **anclas de conexión** (se leen del `.glb` y la tubería nace en el puerto, no en el centro) |
 | Cantidades | `redes cantidades`: unidades, longitudes por DN/material, volúmenes, pesos, discrepancias y CSV |
 | CAD | ida y vuelta DXF sin pérdida (46 familias y 7 arcos vuelven idénticos), **bloques con atributos** por familia y GeoJSON con atributos |
-| Calidad | **598 pruebas** en 41 binarios de prueba (con Blender instalado; las de Blender se saltan sin él), arnés de **183 mutaciones** (las que tiene `scripts/mutar.ps1`, 01/12, con las 6 de F20-15), CI en GitHub |
+| Calidad | **608 pruebas** en 41 binarios de prueba (con Blender instalado; las de Blender se saltan sin él), arnés de **189 mutaciones** (las que tiene `scripts/mutar.ps1`, 01/12, con las 6 de F20-15 y las 6 del consejo de F20-13), CI en GitHub |
 | Formato (F15-01, D10) | solo se abre la versión vigente: `redes.project/4` (otra versión → `E_PROJ_SCHEMA`, con pista para regenerar desde la entrega) y `redes.plan/1` (otra → `E_FMT_VERSION`); sin migraciones antes de v1; demos de `demo/` regeneradas a `/4` (F17-11) |
 | Revisor (F13) | `redes validar` geométrico con panel Validación (F13-01, D6), `redes perfil` con botón Perfil en el inspector (F13-02), observaciones con historial (`objeto observar/observaciones/cerrar-observacion`, panel en el inspector, `redes.project/3`, F13-03, D7; sin conversión de `.redes` anteriores), `redes proyecto diff` (F13-05, compara estado y cada observación por id), `redes acta` en CSV (Excel, BOM y «;») o HTML imprimible (F13-04, sin autor si no se registró, D2), `redes importar reimportar` (F13-06, D9: empareja por código, conserva estados y observaciones, reinicia a pendiente el aprobado cuyo diseño cambió y exige `--aceptar-bajas` para dar de baja objetos con revisión) |
 | Índices (F14-01) | `Project` indexa por id, por código y nodo → tramos (`indice.rs`, no se serializa; se rehace al abrir y al reimportar); 50k tramos: ingesta 91 s → 485 ms, escena 4,0 s → 49 ms, reimportar 167 s → 912 ms (`docs/21` §4.1). Un código dado de baja se puede reutilizar: la unicidad de códigos al abrir solo cuenta objetos vivos (los ids, todos). **D11**: nodos y tramos vivos comparten un único espacio de códigos; `add_node`/`add_link` rechazan el choque (`E_STATE_DUPLICATE_NAME`) y la ingesta lo descarta con aviso. La app busca por código con el índice (`node_by_code_mut`) |
@@ -66,11 +66,26 @@ Traspaso del 29/11/2026:
   600 mm del pozo dice «fila de pozo tangencial, aplicada por analogía» (pilotos del pozo con clave
   nueva); `biblioteca aplicar` devuelve `conexiones_ancladas` y la CLI compila sin avisos; tickets
   F20-09b, F20-09c y F20-09d.
-- **F20-13 hecho (01/12), pendiente del consejo.** Biblioteca compartida de piezas comerciales
+- **Decisiones del consejo sobre F20-13 aplicadas (01/12, pendientes de ratificar; D17).** B1/B3:
+  `redes_core::atomic_file` (`write_atomic`: temporal en la misma carpeta y renombrado;
+  `FileLock`: `<archivo>.lock` con `create_new`, reintento cada 20 ms hasta 10 s, `E_IO_BLOQUEADO`)
+  y `Biblioteca::update_under_lock` (cerrojo, relectura, fusión y escritura atómica);
+  `Biblioteca::guardar` es atómico también para el manifiesto de cada proyecto. Un manifiesto
+  compartido ilegible da `W_BIBLIOTECA_COMPARTIDA`, se deja de lado y no se sobrescribe; publicar en
+  la compartida ya no hace fallar el horneado del proyecto. Q1: sin carpeta por defecto (fuera
+  `user_library_root` y `%LOCALAPPDATA%\redes`); solo `$REDES_BIBLIOTECA` o `--compartida`;
+  `--sin-compartida` se queda. B2: «sin catálogo» en el inspector y en `lista` (`origen`). Q2: una
+  línea en docs/17. Q3: `--red agua` por defecto en `--help`, campo opcional `red` en
+  `redes.catalogo/1` y `E_CATALOGO_RED` en `hornear --catalogo` e `importar catalogo`. Prueba nueva
+  de que otro catálogo da otra clave al mismo codo. Tickets F20-13b (codos y tees en la cadena),
+  F20-13c (limpieza de la compartida) y F20-13d (qué catálogo manda). Mutaciones nuevas:
+  `compartida-sin-cerrojo`, `compartida-sin-releer`, `compartida-escritura-directa`,
+  `compartida-manifiesto-roto`, `compartida-sin-catalogo`, `compartida-red-del-catalogo`.
+- **F20-13 hecho (01/12), aprobado por el consejo (01/12), pendiente de ratificar.** Biblioteca compartida de piezas comerciales
   (precisión de D17, docs/17 §14): `Recipe::is_shared` (pieza `colocacion: puertos` que no lee el
   sitio), `PortFrameRule::HandFree` (codo y tee con bocas `boca__N` y referencia que gira a la
   izquierda: izquierda y derecha son una pieza; el ángulo sigue en la clave), material y DN escritos
-  igual; `hornear` busca y deja esas piezas en `%LOCALAPPDATA%\redes` y las copia a la caché del
+  igual; `hornear` busca y deja esas piezas en la compartida indicada (antes `%LOCALAPPDATA%\redes`) y las copia a la caché del
   proyecto (`de_compartida`); `--catalogo` hornea el juego de un catálogo (8 codos y 4 tees del PVC
   demo en 2,6 s) y `lista --compartida` lo lista; `anclas_de_glb` lee las anclas `boca`;
   `piece_anchors` y `model_placement` usan el marco anotado en `horneado.marco`. Piloto de la tee

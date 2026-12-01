@@ -745,14 +745,20 @@ redes biblioteca hornear --receta tools\blender\build_manhole.receta.json --para
   borrar `biblioteca/horneado/` obliga a rehornear. La pieza horneada **sustituye** a la de respaldo,
   con y sin `--gpu3d`, apoyada en la cota de solera menos la losa (docs/17 §12.4).
 - **Biblioteca compartida (F20-13).** Codos, tees, reducciones y válvulas en línea que no leen nada
-  del sitio (una válvula sin caja) son la misma pieza en cualquier proyecto: `hornear` las busca
-  primero en `%LOCALAPPDATA%\redes` (o `$REDES_BIBLIOTECA` / `--compartida`), las copia a la caché
-  del proyecto sin Blender (`horneado.de_compartida`) y deja ahí las que hornea. `--sin-compartida`
-  la apaga. Un codo de 45° a la izquierda y otro a la derecha son una pieza girada; uno de 45° y
-  otro de 90°, dos. El juego de un catálogo se hornea sin proyecto con
-  `redes biblioteca hornear --catalogo <archivo> --recetas tools\blender [--material-valvulas <m>]`
-  y se lista con `redes biblioteca lista --compartida`. El inspector dice «biblioteca compartida ·
-  clave …» o «biblioteca del proyecto · clave …» (docs/17 §14).
+  del sitio (una válvula sin caja) son la misma pieza en cualquier proyecto. La compartida solo se
+  usa si se indica su carpeta con `$REDES_BIBLIOTECA` o `--compartida` (no hay carpeta por defecto
+  hasta que se ratifique el consejo de F20-13): entonces `hornear` las busca primero ahí, las copia a
+  la caché del proyecto sin Blender (`horneado.de_compartida`) y deja ahí las que hornea.
+  `--sin-compartida` la apaga aunque `$REDES_BIBLIOTECA` esté puesta. Un codo de 45° a la izquierda
+  y otro a la derecha son una pieza girada; uno de 45° y otro de 90°, dos. El juego de un catálogo
+  se hornea sin proyecto con
+  `redes biblioteca hornear --catalogo <archivo> --compartida <carpeta> --recetas tools\blender [--red agua|saneamiento] [--material-valvulas <m>]`
+  (`--red` es `agua` por defecto; si el catálogo declara otra `red`, `E_CATALOGO_RED`) y se lista
+  con `redes biblioteca lista --compartida`, que da en `origen` la misma línea que el inspector:
+  «biblioteca compartida (catálogo, …) · clave …», «biblioteca compartida (sin catálogo: …) · clave
+  …» si se dibujó sin fila de catálogo, o «biblioteca del proyecto · clave …». El manifiesto
+  compartido se actualiza con cerrojo y se escribe por temporal y renombrado; si está dañado,
+  `hornear` avisa `W_BIBLIOTECA_COMPARTIDA` y sigue con la biblioteca del proyecto (docs/17 §14).
 - El pozo lleva un ancla por tubo (`entrada__<tramo>`, `salida__<tramo>`) a la cota de solera del
   tramo en el pozo. Un tramo sin esa cota no tiene ancla: sale en `sin_ancla` (`codigo`, `tramo`,
   `motivo`) y avisa `W_SIN_ANCLA`; el pozo se hornea igual. Con `--parametros`, cada juego trae

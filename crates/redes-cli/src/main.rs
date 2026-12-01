@@ -320,7 +320,8 @@ enum BibliotecaCmd {
     Lista {
         #[arg(long)]
         carpeta: Option<PathBuf>,
-        /// La biblioteca compartida (F20-13): `$REDES_BIBLIOTECA` o `%LOCALAPPDATA%\redes`.
+        /// La biblioteca compartida (F20-13): la que indica `$REDES_BIBLIOTECA` (no hay carpeta
+        /// por defecto).
         #[arg(long, conflicts_with = "carpeta")]
         compartida: bool,
     },
@@ -1087,16 +1088,13 @@ fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
             carpeta,
             compartida,
         } => {
-            let shared = std::env::var_os(redes_core::shared_library::SHARED_LIBRARY_ENV)
-                .filter(|d| !d.is_empty())
-                .map(PathBuf::from)
-                .or_else(redes_core::shared_library::user_library_root);
+            let shared = redes_core::shared_library::library_root_from_env();
             let dir = match (compartida, shared) {
                 (true, Some(dir)) => dir,
                 (true, None) => {
                     return io_error(
                         "biblioteca.lista",
-                        "E_IO_NOT_FOUND: no hay carpeta de usuario para la biblioteca compartida; indíquela con $REDES_BIBLIOTECA",
+                        "E_IO_NOT_FOUND: no se indicó ninguna biblioteca compartida (no hay carpeta por defecto); indíquela con $REDES_BIBLIOTECA",
                     );
                 }
                 (false, _) => carpeta.clone().unwrap_or_else(|| PathBuf::from(".")),
@@ -1113,7 +1111,7 @@ fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
                         "carpeta": dir.display().to_string(),
                         "compartida": compartida,
                         "manifiesto": ruta.display().to_string(),
-                        "piezas": b.piezas,
+                        "piezas": b.piezas.iter().map(listed_piece).collect::<Vec<_>>(),
                         "sin_licencia": sin_licencia,
                         "aviso_licencias": if sin_licencia > 0 {
                             format!("{sin_licencia} piezas no declaran licencia: anótela al importar con --licencia")
@@ -1128,6 +1126,16 @@ fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
         BibliotecaCmd::Revisar { glb, familia } => biblioteca_revisar(glb, familia.as_deref()),
         BibliotecaCmd::Cantidades { glb, densidad } => biblioteca_cantidades(glb, *densidad),
     }
+}
+
+/// A manifest entry as `lista` gives it, with the same origin line the inspector shows (F20-13):
+/// which library and whether it was drawn from a catalogue row.
+fn listed_piece(piece: &redes_core::biblioteca::Entrada) -> serde_json::Value {
+    let mut value = serde_json::to_value(piece).expect("a manifest entry serialises");
+    if let Some(line) = redes_core::bake::piece_library_line(piece) {
+        value["origen"] = json!(line);
+    }
+    value
 }
 
 /// Mide un `.glb`: cantidades y datos maestros declarados.
@@ -1578,6 +1586,11 @@ const CODIGOS: &[(&str, &str, i32)] = &[
     (
         "E_CATALOGO_DUPLICADO",
         "catálogo: dos filas de tubo con el mismo DN y clase",
+        1,
+    ),
+    (
+        "E_CATALOGO_RED",
+        "catálogo: declara \"red\" y --red pide otra (importar catalogo, biblioteca hornear --catalogo; --red es agua por defecto en hornear)",
         1,
     ),
     (

@@ -374,6 +374,21 @@ pub struct Catalogue {
     pub pipes: Vec<Pipe>,
     #[serde(rename = "accesorios")]
     pub fittings: Vec<Fitting>,
+    /// The network the sheet says the line is for, when it says so; declared, never deduced.
+    #[serde(rename = "red", default, skip_serializing_if = "Option::is_none")]
+    pub network: Option<Network>,
+}
+
+/// A catalogue that declares its network serves only that one (consejo de F20-13, Q3).
+pub fn check_declared_network(catalogue: &Catalogue, network: Network) -> Result<(), String> {
+    match catalogue.network {
+        Some(declared) if declared != network => Err(format!(
+            "E_CATALOGO_RED: el catálogo declara \"red\": \"{}\" y se pidió --red {}",
+            declared.key(),
+            network.key()
+        )),
+        _ => Ok(()),
+    }
 }
 
 /// What a catalogue is assigned to, as the delivery says (F20-00e). A link takes the catalogue
@@ -461,6 +476,7 @@ pub fn import_catalogue(
 ) -> Result<CatalogueReport, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
     let catalogue = parse_catalogue(&text)?;
+    check_declared_network(&catalogue, network)?;
     check_assignment(p, network, &assignment, catalogue.material)?;
     let mut report = report_of(&catalogue, network, &assignment);
     let replaced = p.catalogos.iter().position(|c| {

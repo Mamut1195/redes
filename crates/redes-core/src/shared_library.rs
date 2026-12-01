@@ -18,18 +18,24 @@ use crate::families::Value;
 use crate::geom::{P2, P3};
 use crate::model::{ElementId, EstadoObjeto, Link, Node, Project};
 
-/// Environment variable that names the shared library folder.
+/// Environment variable that names the shared library folder. There is no default folder: the
+/// library is used only when this or `--compartida` names one (consejo de F20-13, Q1, until it is
+/// ratified). Its manifest is `biblioteca.json` and its pieces live in `biblioteca/horneado/`,
+/// the same layout as a project's library.
 pub const SHARED_LIBRARY_ENV: &str = "REDES_BIBLIOTECA";
 
-/// The shared library of this user when none is declared: `%LOCALAPPDATA%\redes` on Windows,
-/// `$XDG_DATA_HOME/redes` or `~/.local/share/redes` elsewhere. Its manifest is `biblioteca.json`
-/// and its pieces live in `biblioteca/horneado/`, the same layout as a project's library.
-pub fn user_library_root() -> Option<PathBuf> {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .or_else(|| std::env::var_os("XDG_DATA_HOME"))
+/// The shared library folder `$REDES_BIBLIOTECA` names, if any.
+pub fn library_root_from_env() -> Option<PathBuf> {
+    std::env::var_os(SHARED_LIBRARY_ENV)
+        .filter(|d| !d.is_empty())
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))?;
-    Some(base.join("redes"))
+}
+
+/// Why the manifest of a shared library cannot be read, if it cannot. A missing one is an empty
+/// library; a truncated or corrupt one makes the caller leave the library aside for that run, so
+/// it never breaks a project (consejo de F20-13, B3).
+pub fn unreadable_manifest(root: &std::path::Path) -> Option<String> {
+    crate::biblioteca::Biblioteca::cargar(&root.join("biblioteca.json")).err()
 }
 
 /// One piece of a catalogue's set: what it is, and its parameters or why it cannot be baked.
@@ -414,5 +420,35 @@ mod tests {
             elbow.recipe.source_line(&from_project),
             elbow.recipe.source_line(&from_catalogue)
         );
+    }
+
+    /// The same elbow row of another catalogue is another shared piece: the catalogue is in the
+    /// key (consejo de F20-13).
+    #[test]
+    fn another_catalogue_gives_its_elbow_another_key() {
+        let elbow = recipe("build_elbow");
+        let key_of = |catalogue: &AssignedCatalogue| {
+            let set = catalogue_sets(&elbow, catalogue)
+                .into_iter()
+                .find(|s| s.label == "codo DN 110×110 a 90°")
+                .unwrap()
+                .params
+                .unwrap();
+            elbow.key(&set)
+        };
+        let mut other = pvc();
+        other.catalogo.manufacturer = "Otro fabricante".into();
+        assert_ne!(key_of(&pvc()), key_of(&other));
+    }
+
+    #[test]
+    fn a_corrupt_manifest_is_unreadable_and_a_missing_one_is_empty() {
+        let dir =
+            std::env::temp_dir().join(format!("redes-compartida-rota-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(unreadable_manifest(&dir), None);
+        std::fs::write(dir.join("biblioteca.json"), "{\"schema\": \"redes.bibliot").unwrap();
+        assert!(unreadable_manifest(&dir).is_some());
     }
 }

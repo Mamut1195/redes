@@ -34,13 +34,23 @@ fn tempdir(name: &str) -> PathBuf {
 }
 
 fn run(args: &[&str], dir: &Path, shared: &Path) -> (i32, serde_json::Value) {
-    let out = Command::new(env!("CARGO_BIN_EXE_redes"))
+    run_with(args, dir, |c| {
+        c.env(SHARED_LIBRARY_ENV, shared);
+    })
+}
+
+fn run_with(
+    args: &[&str],
+    dir: &Path,
+    environment: impl FnOnce(&mut Command),
+) -> (i32, serde_json::Value) {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_redes"));
+    command
         .args(args)
         .current_dir(dir)
-        .env_remove("REDES_BLENDER")
-        .env(SHARED_LIBRARY_ENV, shared)
-        .output()
-        .expect("runs the binary");
+        .env_remove("REDES_BLENDER");
+    environment(&mut command);
+    let out = command.output().expect("runs the binary");
     let stdout = String::from_utf8_lossy(&out.stdout).to_string();
     let v: serde_json::Value = serde_json::from_str(&stdout)
         .unwrap_or_else(|e| panic!("not an envelope ({e}): {stdout:?}"));
@@ -326,6 +336,153 @@ fn a_catalogue_lists_its_set_and_the_shared_library_lists_its_pieces() {
         Some(shared.to_str().unwrap()),
         "{v}"
     );
+}
+
+/// Leaves the versioned shared pilot of `key` in the cache of a library folder.
+fn pilot_into(folder: &Path, key: &str) {
+    let pilot = repo().join(format!("tools/blender/piloto/compartida/{key}.glb"));
+    let glb = bake::cached_glb(folder, key);
+    std::fs::create_dir_all(glb.parent().unwrap()).unwrap();
+    std::fs::copy(&pilot, &glb).unwrap();
+    std::fs::copy(
+        pilot.with_extension("despiece.json"),
+        bake::cached_breakdown(folder, key),
+    )
+    .unwrap();
+}
+
+/// Consejo de F20-13 (B3): a truncated shared manifest gives a warning and is left aside; the
+/// project bakes with its own library and the damaged file is not overwritten.
+#[test]
+fn a_truncated_shared_manifest_warns_and_does_not_break_the_bake() {
+    let dir = tempdir("manifiesto-truncado");
+    let shared = dir.join("compartida");
+    let [a, _] = two_projects(&dir);
+    let key = elbow_key(&a);
+    pilot_into(a.parent().unwrap(), &key);
+    pilot_into(&shared, &key);
+    let truncated = "{\n  \"schema\": \"redes.biblioteca/1\",\n  \"piezas\": [\n    {\"id\": \"cod";
+    std::fs::write(shared.join("biblioteca.json"), truncated).unwrap();
+
+    let v = hornear(&a, NO_BLENDER, &dir, &shared);
+    assert!(
+        v["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w["code"] == "W_BIBLIOTECA_COMPARTIDA"),
+        "{v}"
+    );
+    assert_eq!(v["data"]["compartida"], serde_json::Value::Null, "{v}");
+    assert_eq!(v["data"]["horneado"]["de_compartida"], 0, "{v}");
+    assert_eq!(
+        std::fs::read_to_string(shared.join("biblioteca.json")).unwrap(),
+        truncated,
+        "a manifest that cannot be read is not overwritten"
+    );
+    let p = redes_core::project_io::load(&a).unwrap();
+    assert!(p.node_by_code("CD-1").unwrap().modelo.is_some());
+}
+
+/// Consejo de F20-13 (Q1): without `$REDES_BIBLIOTECA` or `--compartida` no shared library is
+/// used, and nothing is written in the user's local data folder.
+#[test]
+fn without_a_named_shared_library_none_is_used() {
+    let dir = tempdir("sin-compartida");
+    let local_data = dir.join("datos-locales");
+    let [a, _] = two_projects(&dir);
+    let key = elbow_key(&a);
+    pilot_into(a.parent().unwrap(), &key);
+    let recipe = elbow_recipe();
+    let (code, v) = run_with(
+        &[
+            "-p",
+            a.to_str().unwrap(),
+            "biblioteca",
+            "hornear",
+            "--receta",
+            recipe.to_str().unwrap(),
+            "--blender",
+            NO_BLENDER,
+            "--sin-blend",
+        ],
+        &dir,
+        |c| {
+            c.env_remove(SHARED_LIBRARY_ENV)
+                .env("LOCALAPPDATA", &local_data)
+                .env("XDG_DATA_HOME", &local_data);
+        },
+    );
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["data"]["compartida"], serde_json::Value::Null, "{v}");
+    assert!(!local_data.exists(), "no default shared library");
+
+    let (code, v) = run_with(&["biblioteca", "lista", "--compartida"], &dir, |c| {
+        c.env_remove(SHARED_LIBRARY_ENV)
+            .env("LOCALAPPDATA", &local_data);
+    });
+    assert_ne!(code, 0, "{v}");
+    assert_eq!(v["error"]["code"], "E_IO_NOT_FOUND", "{v}");
+
+    let catalogue = repo().join("demo/catalogos").join(PVC_CATALOGUE);
+    let (code, v) = run_with(
+        &[
+            "--dry-run",
+            "biblioteca",
+            "hornear",
+            "--catalogo",
+            catalogue.to_str().unwrap(),
+        ],
+        &dir,
+        |c| {
+            c.env_remove(SHARED_LIBRARY_ENV)
+                .env("LOCALAPPDATA", &local_data);
+        },
+    );
+    assert_ne!(code, 0, "{v}");
+    assert_eq!(v["error"]["code"], "E_BIBLIOTECA_COMPARTIDA", "{v}");
+}
+
+/// Consejo de F20-13 (Q3): `--red` is `agua` unless given, and a catalogue that declares another
+/// network is refused rather than baked for the wrong one.
+#[test]
+fn a_catalogue_declaring_another_network_is_refused() {
+    let dir = tempdir("red-del-catalogo");
+    let shared = dir.join("compartida");
+    let text = std::fs::read_to_string(repo().join("demo/catalogos").join(PVC_CATALOGUE)).unwrap();
+    let mut raw: serde_json::Value =
+        serde_json::from_str(text.trim_start_matches('\u{feff}')).unwrap();
+    raw["red"] = "saneamiento".into();
+    let sewer = dir.join("saneamiento.catalogo.json");
+    std::fs::write(&sewer, raw.to_string()).unwrap();
+    let recipes = repo().join("tools/blender");
+    let bake = |extra: &[&str]| {
+        let mut args = vec![
+            "--dry-run",
+            "biblioteca",
+            "hornear",
+            "--catalogo",
+            sewer.to_str().unwrap(),
+            "--recetas",
+            recipes.to_str().unwrap(),
+            "--blender",
+            NO_BLENDER,
+        ];
+        args.extend_from_slice(extra);
+        run(&args, &dir, &shared)
+    };
+    let (code, v) = bake(&[]);
+    assert_ne!(code, 0, "{v}");
+    assert_eq!(v["error"]["code"], "E_CATALOGO_RED", "{v}");
+    assert!(
+        v["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("saneamiento"),
+        "{v}"
+    );
+    let (code, v) = bake(&["--red", "saneamiento"]);
+    assert_eq!(code, 0, "{v}");
 }
 
 fn installed_blender() -> Option<PathBuf> {

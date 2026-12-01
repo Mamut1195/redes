@@ -1633,6 +1633,62 @@ $mutaciones = @(
         Paquete = "redes-cli"
         Destino = "pieza_propia"
         Que = "no guardar en el manifiesto el despiece valido de una pieza propia (F20-15)"
+    },
+    @{
+        Nombre = "compartida-sin-cerrojo"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'let _lock = crate::atomic_file::FileLock::acquire\(path, crate::atomic_file::LOCK_TIMEOUT\)\?;'
+        Reemplazo = 'let _lock = ();'
+        Prueba = "concurrent_publishers_keep_each_others_pieces"
+        Paquete = "redes-core"
+        Que = "actualizar el manifiesto compartido sin cerrojo: dos proyectos se pisan las piezas (consejo de F20-13, B1)"
+    },
+    @{
+        Nombre = "compartida-sin-releer"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'let mut manifest = Biblioteca::cargar\(path\)\?;\r?\n        change\(&mut manifest\);'
+        Reemplazo = "let mut manifest = Biblioteca::default();`n        change(&mut manifest);"
+        Prueba = "concurrent_publishers_keep_each_others_pieces"
+        Paquete = "redes-core"
+        Que = "no releer el manifiesto bajo el cerrojo antes de fusionar (consejo de F20-13, B1)"
+    },
+    @{
+        Nombre = "compartida-escritura-directa"
+        Archivo = "crates/redes-core/src/atomic_file.rs"
+        Patron = 'write_synced\(&staged, bytes\)\.and_then\(\|\(\)\| fs::rename\(&staged, path\)\)'
+        Reemplazo = 'write_synced(path, bytes)'
+        Prueba = "a_reader_never_sees_half_a_file"
+        Paquete = "redes-core"
+        Que = "escribir el manifiesto en su sitio y no por temporal y renombrado: un lector ve medio archivo (consejo de F20-13, B1)"
+    },
+    @{
+        Nombre = "compartida-manifiesto-roto"
+        Archivo = "crates/redes-cli/src/hornear.rs"
+        Patron = 'match shared_library::unreadable_manifest\(&root\) \{'
+        Reemplazo = 'match None::<String> {'
+        Prueba = "a_truncated_shared_manifest_warns_and_does_not_break_the_bake"
+        Paquete = "redes-cli"
+        Destino = "biblioteca_compartida"
+        Que = "usar una biblioteca compartida con el manifiesto truncado (consejo de F20-13, B3)"
+    },
+    @{
+        Nombre = "compartida-sin-catalogo"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = '\.is_some_and\(\|line\| line != NO_MANUFACTURER_SPEC\)'
+        Reemplazo = '.is_some()'
+        Prueba = "a_shared_piece_without_a_catalogue_row_says_so"
+        Paquete = "redes-core"
+        Que = "decir catalogo de una pieza compartida dibujada sin fila de catalogo (consejo de F20-13, B2)"
+    },
+    @{
+        Nombre = "compartida-red-del-catalogo"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = 'Some\(declared\) if declared != network =>'
+        Reemplazo = 'Some(declared) if false && declared != network =>'
+        Prueba = "a_catalogue_declaring_another_network_is_refused"
+        Paquete = "redes-cli"
+        Destino = "biblioteca_compartida"
+        Que = "hornear --catalogo para otra red que la que declara el catalogo (consejo de F20-13, Q3)"
     }
 )
 
