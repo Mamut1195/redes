@@ -428,6 +428,7 @@ mod tests {
                 anclas: Default::default(),
                 extras: Default::default(),
                 despiece: Vec::new(),
+                sin_despiece: None,
                 licencia: None,
                 autor: None,
             }],

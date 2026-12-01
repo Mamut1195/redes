@@ -841,6 +841,22 @@ objetos sin pieza horneada o con una pieza sin despiece, con el motivo). El CSV 
 Excel. **Sin precios** (D3). En la app, el inspector del objeto elegido muestra su «Despiece»; en
 un tramo, ya multiplicado por sus tubos.
 
+**Piezas propias del usuario (F20-15).** Una pieza que no tiene receta se modela en Blender con la
+skill `skills/redes-modelado` y se importa con su despiece al lado:
+
+```powershell
+redes biblioteca importar --glb modelo\valvula.glb --familia agua.valvula --subtipo compuerta --carpeta . --licencia MIT --autor "Estudio X"
+redes -p x.redes biblioteca aplicar --modelo valvula --familia agua.valvula --subtipo compuerta
+redes -p x.redes cantidades --grupo despiece
+```
+
+`importar` busca `modelo\valvula.despiece.json` (`redes.despiece/1`) y lo comprueba contra los
+objetos del `.glb`: componentes con objeto, objetos declarados, volúmenes dentro de máx(0,5 %;
+0,0001 m³), piezas exactas, unidades en metros y fuente en cada fila. `data.despiece.estado` dice
+`valido`, `ausente` o `invalido` y cada problema sale como aviso `W_DESPIECE_*` (`ok` sigue en
+`true`). Sin despiece válido la pieza se dibuja, pero sale en `sin_despiece` con el motivo y no se
+cuenta; el inspector dice «sin despiece: motivo» en ámbar.
+
 ### 5.8 Paquete portable (F11, F17-10)
 
 `powershell -File scripts\empaquetar.ps1` (`-SinCompilar` para no recompilar) deja en
@@ -889,6 +905,7 @@ referencia por formato en `skills/redes-ingesta/references/`:
 | SIG (GeoJSON, Shapefile) | skill → `importar plan` | `geojson-sig.md` |
 | Topografía (PNEZD/PENZD/NEZ, DXF, LandXML, MDT) | skill → `importar topografia` | `topografia.md` |
 | Ficha técnica o catálogo del fabricante (PDF, tabla, web) | skill `skills/redes-catalogo` → `importar catalogo` | `contrato.md`, `fichas.md` |
+| Pieza propia modelada en Blender (`.glb`) | skill `skills/redes-modelado` → `biblioteca importar` con `<pieza>.despiece.json` | `modelado.md`, `despiece.md` |
 
 Contrato del plan: `references/plan.md`. Procedimiento y reglas: `skills/redes-ingesta/SKILL.md`.
 

@@ -142,6 +142,7 @@ Lo que falta para un levantamiento real está en §4.1.
 |---|---|---|---|
 | Revisar un `.glb` (mallas, triángulos, medidas, avisos) | ✅ | `redes biblioteca revisar --glb x.glb` | [docs/17](17-biblioteca-modelos.md) |
 | Importar y normalizar (base en 0, centrado, escala) con licencia y autor | ✅ | `redes biblioteca importar --glb x.glb --familia … [--licencia --autor]` | F11-05 |
+| Pieza propia del usuario con despiece: `biblioteca importar` comprueba `<pieza>.despiece.json` contra los objetos del `.glb` (componentes, objetos, volumen con tolerancia, piezas, fuente); sin despiece válido se dibuja y sale en `sin_despiece` con su motivo; skill `skills/redes-modelado` | ✅ | `W_DESPIECE_*`, `data.despiece.estado`; inspector «sin despiece: motivo» | F20-15 |
 | Medir un `.glb` (volumen, área, materiales) | ✅ | `redes biblioteca cantidades --glb x.glb` | F7 |
 | Listar y aplicar a una familia (escribe `modelo` y datos con fuente `modelo:<id>`, sin pisar otra fuente) | ✅ | `biblioteca lista`, `biblioteca aplicar --modelo … --familia …`; en la app, «Modelos de la biblioteca» en el inspector | F6-06, F7-01 |
 | Anclas de conexión (la tubería nace en el puerto del modelo) | ✅ | automático al aplicar | F6-08 |

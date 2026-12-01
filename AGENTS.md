@@ -17,6 +17,10 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
   `blender -b --factory-startup --python-exit-code 1 --python tools/blender/<script>.py -- <params.json>`.
   En un proyecto: `redes biblioteca hornear --receta tools/blender/X.receta.json` (pozo piloto versionado en `tools/blender/piloto/`: rehornéalo si tocas la receta; lote, caché por clave;
   un dato que falta no se rellena, D16).
+- Skills guiadas, sin guiones (D5): `skills/redes-ingesta` (entregas → `redes.plan/1`),
+  `skills/redes-catalogo` (fichas del fabricante → `redes.catalogo/1`, D22) y `skills/redes-modelado`
+  (pieza propia del usuario en Blender con su `<pieza>.despiece.json`, que `redes biblioteca importar`
+  comprueba; F20-15). Se mejoran sus referencias, no se les añaden adaptadores.
 - Orden de fases y frentes transversales: `docs/18-backlog.md` §Orden de fases vigente. Estado y
   traspaso: `docs/23-estado-y-pendientes.md`. Decisiones: `docs/22-decisiones.md`.
 - Antes de leer código, usa **Codegraph** (`codegraph explore|callers|impact <símbolo> .`; si falta el

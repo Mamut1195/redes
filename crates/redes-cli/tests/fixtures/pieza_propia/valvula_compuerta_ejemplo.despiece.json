@@ -1,0 +1,68 @@
+{
+  "schema": "redes.despiece/1",
+  "pieza": "valvula_compuerta_ejemplo",
+  "unidades": "m",
+  "componentes": [
+    {
+      "componente": "cuerpo",
+      "descripcion": "cuerpo de la válvula",
+      "cantidad": 0.0062,
+      "unidad": "m3",
+      "material": "hierro_ductil",
+      "dn_mm": 100,
+      "clase": null,
+      "fuente": "diseño de ejemplo de la prueba F20-15 (no es un producto real)",
+      "motivo": null
+    },
+    {
+      "componente": "bridas",
+      "descripcion": "bridas de conexión",
+      "cantidad": 2,
+      "unidad": "u",
+      "material": "hierro_ductil",
+      "dn_mm": 100,
+      "clase": null,
+      "fuente": "diseño de ejemplo de la prueba F20-15 (no es un producto real)",
+      "motivo": null
+    },
+    {
+      "componente": "vastago",
+      "descripcion": "vástago",
+      "cantidad": 0.0001,
+      "unidad": "m3",
+      "material": "acero",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño de ejemplo de la prueba F20-15 (no es un producto real)",
+      "motivo": null
+    },
+    {
+      "componente": "volante",
+      "descripcion": "volante de maniobra",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "acero",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño de ejemplo de la prueba F20-15 (no es un producto real)",
+      "motivo": null
+    },
+    {
+      "componente": "pernos",
+      "descripcion": "pernos de las bridas",
+      "cantidad": null,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": null,
+      "motivo": "el diseño de ejemplo no da el número de pernos"
+    }
+  ],
+  "no_se_cuenta": [
+    {
+      "componente": "agua",
+      "motivo": "el agua del paso se dibuja para leer la sección; no es material"
+    }
+  ]
+}

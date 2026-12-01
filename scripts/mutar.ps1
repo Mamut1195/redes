@@ -1581,6 +1581,58 @@ $mutaciones = @(
         Paquete = "redes-cli"
         Destino = "biblioteca_compartida"
         Que = "no tomar de la biblioteca compartida el codo que otro proyecto ya horneo (F20-13)"
+    },
+    @{
+        Nombre = "pieza-propia-sin-tolerancia"
+        Archivo = "crates/redes-core/src/user_piece.rs"
+        Patron = '\(declared - measured\)\.abs\(\) <= \(VOLUME_TOLERANCE_REL \* measured\.abs\(\)\)\.max\(VOLUME_TOLERANCE_M3\)'
+        Reemplazo = 'true'
+        Prueba = "a_volume_is_checked_within_the_stated_tolerance"
+        Que = "aceptar cualquier volumen declarado de una pieza propia (F20-15)"
+    },
+    @{
+        Nombre = "pieza-propia-objeto-sin-declarar"
+        Archivo = "crates/redes-core/src/user_piece.rs"
+        Patron = 'Some\(part\) if !rows\.iter\(\)\.any\(\|r\| r\.name == part\) && !not_counted\.contains\(part\) => \{'
+        Reemplazo = 'Some(part) if part.is_empty() => {'
+        Prueba = "an_object_no_component_declares_is_undeclared"
+        Que = "dejar pasar un objeto dibujado que el despiece no declara (F20-15)"
+    },
+    @{
+        Nombre = "pieza-propia-componente-sin-objeto"
+        Archivo = "crates/redes-core/src/user_piece.rs"
+        Patron = '\.filter\(\|name\| !drawn\.contains\(name\)\)'
+        Reemplazo = '.filter(|_| false)'
+        Prueba = "a_component_with_no_object_is_reported"
+        Que = "dejar pasar un componente declarado que no tiene objeto (F20-15)"
+    },
+    @{
+        Nombre = "pieza-propia-malla-abierta"
+        Archivo = "crates/redes-core/src/user_piece.rs"
+        Patron = 'if unit == VOLUME_UNIT && !o\.closed\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "an_open_mesh_has_no_volume_to_count"
+        Que = "contar el volumen de una malla abierta (F20-15)"
+    },
+    @{
+        Nombre = "pieza-propia-sin-motivo"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = '\.sin_despiece\s*\.clone\(\)'
+        Reemplazo = '.sin_despiece.clone().filter(|_| false)'
+        Prueba = "a_piece_without_breakdown_is_drawn_but_not_counted"
+        Paquete = "redes-cli"
+        Destino = "pieza_propia"
+        Que = "dar el motivo generico de las recetas a una pieza propia sin despiece (F20-15)"
+    },
+    @{
+        Nombre = "pieza-propia-despiece-perdido"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'despiece: user_breakdown\.rows\.clone\(\),'
+        Reemplazo = 'despiece: Vec::new(),'
+        Prueba = "a_piece_modelled_with_the_skill_enters_with_its_breakdown_and_adds_up"
+        Paquete = "redes-cli"
+        Destino = "pieza_propia"
+        Que = "no guardar en el manifiesto el despiece valido de una pieza propia (F20-15)"
     }
 )
 

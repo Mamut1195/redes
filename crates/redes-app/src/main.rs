@@ -849,8 +849,6 @@ fn adaptable_rows(lines: Vec<piece_labels::PieceLine>) -> Vec<El> {
     rows
 }
 
-/// The breakdown of the selected object's baked piece (D24, F20-11): one line per component with
-/// its quantity, material, DN and source; a `—` in amber with its reason. Nothing without a piece.
 /// Where the baked piece of an object comes from (F20-13): the shared library or the project's
 /// own, with the start of its key.
 fn library_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
@@ -872,12 +870,30 @@ fn library_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
         .unwrap_or_default()
 }
 
+/// The breakdown of the selected object's piece (D24, F20-11): one line per component with its
+/// quantity, material, DN and source; a `—` in amber with its reason. A piece without breakdown
+/// (a user's own piece that failed its check, F20-15) says «sin despiece» and why, in amber.
+/// Nothing for an object drawn without a library piece.
 fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
     let bib = s.bib.as_ref().map(|(_, b)| b.as_ref());
-    let Some(Ok(rows)) = redes_core::breakdown::object_breakdown(&s.project, bib, code) else {
-        return Vec::new();
-    };
     let mut out = vec![el().h(6.0), section("Despiece")];
+    let rows = match redes_core::breakdown::object_breakdown(&s.project, bib, code) {
+        Some(Ok(rows)) => rows,
+        Some(Err(reason)) => {
+            let Some(line) = piece_labels::missing_breakdown_line(&s.project, code, &reason) else {
+                return Vec::new();
+            };
+            out.push(
+                text(line)
+                    .key("despiece-sin")
+                    .font(type_::LABEL)
+                    .color(WARN)
+                    .wrap(),
+            );
+            return out;
+        }
+        _ => return Vec::new(),
+    };
     for row in rows {
         let missing = row.quantity.is_none();
         out.push(

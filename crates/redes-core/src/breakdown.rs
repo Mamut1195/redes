@@ -324,7 +324,10 @@ fn piece_of<'a>(bib: Option<&'a Biblioteca>, modelo: Option<&str>) -> Result<&'a
         .and_then(|b| b.piezas.iter().find(|x| x.id == id))
         .ok_or_else(|| format!("la pieza {id} no está en la biblioteca del proyecto"))?;
     if piece.despiece.is_empty() {
-        return Err(format!("la pieza {id} no trae despiece: hornéela de nuevo"));
+        return Err(piece
+            .sin_despiece
+            .clone()
+            .unwrap_or_else(|| format!("la pieza {id} no trae despiece: hornéela de nuevo")));
     }
     Ok(piece)
 }

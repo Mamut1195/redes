@@ -2113,6 +2113,7 @@ pub fn baked_entry(
         anclas: biblioteca::anclas_de_glb(glb).unwrap_or_default(),
         extras,
         despiece,
+        sin_despiece: None,
         // The recipes live in this MIT repository.
         licencia: Some("MIT".into()),
         autor: Some(format!("receta:{}", loaded.name)),
@@ -3340,6 +3341,7 @@ mod tests {
             anclas: BTreeMap::from([(biblioteca::ANCLA_SOLERA.to_string(), [0.0f32, 0.0, 0.0])]),
             extras: BTreeMap::new(),
             despiece: Vec::new(),
+            sin_despiece: None,
             licencia: None,
             autor: None,
         };
@@ -3387,6 +3389,7 @@ mod tests {
             ]),
             extras,
             despiece: Vec::new(),
+            sin_despiece: None,
             licencia: None,
             autor: None,
         }

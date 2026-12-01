@@ -155,3 +155,21 @@ que esta skill: sin scripts ni adaptadores, nada inventado, se pregunta lo que f
 
 Prueba: `cargo test -p redes-cli --test catalogo` importa con el binario los dos catálogos de
 `demo/catalogos/` y cada bloque JSON `redes.catalogo/1` de los ejemplos de la skill.
+
+## 8. Skill hermana: piezas propias del usuario (F20-15, D24)
+
+Una pieza que ninguna receta dibuja (la que el usuario ya modeló o la que un agente modela por él
+en Blender) entra con `redes biblioteca importar` y su `<pieza>.despiece.json`. La skill
+`skills/redes-modelado` (sin scripts, mismas reglas: nada inventado, cada medida con su fuente,
+se pregunta lo que falta) enseña a modelarla para que su despiece cuente.
+
+| Archivo | Contenido |
+|---|---|
+| `SKILL.md` | cuándo usarla, flujo (medidas con fuente → componentes → modelar → medir y escribir el despiece → exportar → importar → aplicar y contar → informe), reglas duras, qué preguntar |
+| `references/modelado.md` | metros y Z arriba, un objeto por componente con `redes_parte` y `redes_material`, mallas cerradas, anclas `entrada`/`salida`/`solera`, exportación con propiedades personalizadas, medir en Blender |
+| `references/despiece.md` | el archivo `redes.despiece/1` de una pieza propia, qué comprueba `importar`, avisos `W_DESPIECE_*` y tolerancia de volumen |
+| `references/ejemplo-valvula.md` | la válvula de compuerta de ejemplo de `crates/redes-cli/tests/fixtures/pieza_propia/` paso a paso |
+
+Prueba: `cargo test -p redes-cli --test pieza_propia` importa la pieza de ejemplo con el binario y
+comprueba que suma en `cantidades --grupo despiece` y que una sin despiece, con un componente sin
+declarar o con otro volumen queda en `sin_despiece`.

@@ -252,6 +252,159 @@ pub fn cantidades_glb(bytes: &[u8]) -> Result<Cantidades, String> {
     Ok(c)
 }
 
+/// One mesh node of a `.glb`, as a user's piece declares it (F20-15): its `redes_parte`, its
+/// material and pieces, and what its mesh measures in the world frame.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MeshObject {
+    pub name: String,
+    pub part: Option<String>,
+    /// `redes_material`, else the name of the glTF material of its first primitive.
+    pub material: Option<String>,
+    /// `redes_piezas`, else 1.
+    pub pieces: f64,
+    pub volume_m3: f64,
+    pub open_edges: usize,
+}
+
+impl MeshObject {
+    pub fn closed(&self) -> bool {
+        self.open_edges == 0
+    }
+}
+
+/// Every mesh node of a `.glb` with its declared properties and measures, before normalising
+/// (the normalised `.glb` is one mesh without names nor extras).
+pub fn mesh_objects(bytes: &[u8]) -> Result<Vec<MeshObject>, String> {
+    let (doc, bin) = abrir_glb(bytes)?;
+    let materials: Vec<String> = doc
+        .get("materials")
+        .and_then(|m| m.as_array())
+        .map(|a| {
+            a.iter()
+                .enumerate()
+                .map(|(i, m)| {
+                    m.get("name")
+                        .and_then(|n| n.as_str())
+                        .map(str::to_string)
+                        .unwrap_or_else(|| format!("material_{i}"))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let node_count = doc
+        .get("nodes")
+        .and_then(|n| n.as_array())
+        .map_or(0, |a| a.len());
+    let roots: Vec<usize> = match doc
+        .get("scenes")
+        .and_then(|s| s.as_array())
+        .and_then(|s| s.first())
+        .and_then(|s| s.get("nodes"))
+    {
+        Some(Value::Array(a)) => a
+            .iter()
+            .filter_map(|v| v.as_u64())
+            .map(|v| v as usize)
+            .collect(),
+        _ => (0..node_count).collect(),
+    };
+    let mut pending: Vec<(usize, [f64; 16])> =
+        roots.into_iter().map(|i| (i, identidad())).collect();
+    let mut out = Vec::new();
+    let mut visited = 0;
+    while let Some((index, parent)) = pending.pop() {
+        visited += 1;
+        if visited > 10_000 {
+            break;
+        }
+        let Some(node) = doc.get("nodes").and_then(|n| n.get(index)) else {
+            continue;
+        };
+        let world = multiplicar(parent, matriz_del_nodo(node));
+        if let Some(mesh) = node
+            .get("mesh")
+            .and_then(|m| m.as_u64())
+            .and_then(|m| doc.get("meshes")?.get(m as usize))
+        {
+            out.push(measure_mesh_node(
+                &doc, bin, node, index, mesh, &world, &materials,
+            ));
+        }
+        if let Some(children) = node.get("children").and_then(|c| c.as_array()) {
+            for c in children.iter().filter_map(|v| v.as_u64()) {
+                pending.push((c as usize, world));
+            }
+        }
+    }
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(out)
+}
+
+fn measure_mesh_node(
+    doc: &Value,
+    bin: &[u8],
+    node: &Value,
+    index: usize,
+    mesh: &Value,
+    world: &[f64; 16],
+    materials: &[String],
+) -> MeshObject {
+    let extra = |key: &str| node.get("extras").and_then(|e| e.get(key));
+    let text = |key: &str| extra(key).and_then(|v| v.as_str()).map(str::to_string);
+    let primitives = mesh
+        .get("primitives")
+        .and_then(|p| p.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let gltf_material = primitives
+        .first()
+        .and_then(|p| p.get("material"))
+        .and_then(|m| m.as_u64())
+        .and_then(|m| materials.get(m as usize).cloned());
+    let mut volume = 0.0;
+    let mut edges: std::collections::HashMap<(i64, i64, i64, i64, i64, i64), u32> =
+        std::collections::HashMap::new();
+    for prim in &primitives {
+        let Some(pos) = prim
+            .get("attributes")
+            .and_then(|a| a.get("POSITION"))
+            .and_then(|v| v.as_u64())
+            .and_then(|i| leer_vec3(doc, bin, i as usize))
+        else {
+            continue;
+        };
+        let points: Vec<[f64; 3]> = pos.iter().map(|q| transformar(world, *q)).collect();
+        let indices = prim
+            .get("indices")
+            .and_then(|v| v.as_u64())
+            .and_then(|i| leer_escalares(doc, bin, i as usize))
+            .unwrap_or_else(|| (0..points.len() as u32).collect());
+        for tri in indices.chunks_exact(3) {
+            let [a, b, c] = [tri[0], tri[1], tri[2]].map(|i| i as usize);
+            if a >= points.len() || b >= points.len() || c >= points.len() {
+                continue;
+            }
+            let (p, q, r) = (points[a], points[b], points[c]);
+            volume += (p[0] * (q[1] * r[2] - q[2] * r[1]) - p[1] * (q[0] * r[2] - q[2] * r[0])
+                + p[2] * (q[0] * r[1] - q[1] * r[0]))
+                / 6.0;
+            for (u, v) in [(a, b), (b, c), (c, a)] {
+                *edges.entry(arista(points[u], points[v])).or_insert(0) += 1;
+            }
+        }
+    }
+    MeshObject {
+        name: nombre_o_indice(node, index),
+        part: text("redes_parte"),
+        material: text("redes_material").or(gltf_material),
+        pieces: extra("redes_piezas")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(1.0),
+        volume_m3: volume.abs(),
+        open_edges: edges.values().filter(|n| **n == 1).count(),
+    }
+}
+
 fn arista(p: [f64; 3], q: [f64; 3]) -> (i64, i64, i64, i64, i64, i64) {
     let k = 10_000.0;
     let a = (
@@ -1346,6 +1499,9 @@ pub struct Entrada {
     /// Breakdown of a baked piece (D24): what its recipe wrote next to the `.glb`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub despiece: Vec<crate::breakdown::Component>,
+    /// Why a user's own piece entered without breakdown (F20-15): the bill names it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sin_despiece: Option<String>,
     #[serde(default)]
     pub licencia: Option<String>,
     #[serde(default)]
@@ -1523,6 +1679,7 @@ mod tests {
             extras: Default::default(),
             anclas: Default::default(),
             despiece: Vec::new(),
+            sin_despiece: None,
             licencia: None,
             autor: None,
         });
@@ -1738,6 +1895,7 @@ mod tests_aplicar {
                 anclas: Default::default(),
                 extras: Default::default(),
                 despiece: Vec::new(),
+                sin_despiece: None,
                 licencia: None,
                 autor: None,
             }],

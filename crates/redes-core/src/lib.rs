@@ -53,6 +53,7 @@ pub mod survey;
 pub mod terrain;
 pub mod topology;
 pub mod undo;
+pub mod user_piece;
 pub mod validar;
 pub mod view;
 pub mod zone;

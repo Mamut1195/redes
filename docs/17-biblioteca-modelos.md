@@ -759,3 +759,49 @@ proyectos distintos (otro sitio, 2 400 m más arriba, otros códigos, el codo gi
 material y el DN escritos de otra forma) toman el mismo `.glb` de la compartida sin Blender; con
 Blender instalado, el primero lo hornea y el segundo lo toma, byte a byte igual al piloto. El piloto
 de la tee se rehorneó con sus bocas neutras. Las cachés anteriores no se migran (D10).
+## 15. F20-15: piezas propias del usuario con despiece
+
+Una pieza que **no tiene receta** (la que el usuario ya modeló o la que un agente modela por él) entra
+con `redes biblioteca importar` y, si trae su despiece, cuenta en la lista de materiales igual que una
+horneada (D14, D24). La skill guiada `skills/redes-modelado` (D5, sin guiones) enseña a modelarla:
+metros y Z arriba, un objeto con nombre por componente con `redes_parte` y `redes_material` en sus
+propiedades personalizadas, anclas `entrada`, `salida` y `solera`, medidas solo del diseño, del
+catálogo (D22) o de la ficha (D20) con su fuente, y `<pieza>.despiece.json` junto al `.glb`.
+
+**El archivo.** `redes.despiece/1`, con las mismas filas que escribe `redes_bake.py` (componente,
+descripción, cantidad, unidad, material, DN, clase, fuente, motivo) y, en lugar de `receta`, lo que
+en una receta dice su contrato: `pieza`, `unidades: "m"` y `no_se_cuenta` (las partes dibujadas que no
+son material, cada una con su motivo). La medida de cada fila es la del contrato de las recetas:
+`m3` con cantidad es `volumen`, `u` con cantidad es `piezas`, sin cantidad es `sin_dato` (con motivo).
+Un campo fuera del contrato lo invalida.
+
+**Qué comprueba `importar`** (`redes_core::user_piece`), sobre el `.glb` de origen antes de
+normalizarlo (`biblioteca::mesh_objects`: cada nodo con malla, su `redes_parte`, su material, sus
+`redes_piezas`, su volumen en el marco del mundo y sus aristas sueltas):
+
+| Comprobación | Aviso |
+|---|---|
+| no hay `<pieza>.despiece.json` junto al `.glb` | `W_DESPIECE_AUSENTE` |
+| esquema, `unidades: "m"`, `pieza`, campos del contrato; fila medida sin fuente o sin material, `sin_dato` o `no_se_cuenta` sin motivo, unidad que no es `m3` ni `u`, cantidad negativa; `--escala` distinto de 1 | `W_DESPIECE_INVALIDO` |
+| un objeto con malla sin `redes_parte`, o con uno que no es componente ni `no_se_cuenta` | `W_DESPIECE_NO_DECLARADO` |
+| un componente medido o `no_se_cuenta` sin ningún objeto | `W_DESPIECE_SIN_OBJETO` |
+| volumen (por componente y material) fuera de tolerancia, malla abierta en un componente de volumen, número de piezas distinto | `W_DESPIECE_CANTIDAD` |
+
+**Tolerancia del volumen** (D24): `|declarado − medido| ≤ máx(0,5 % del medido; 0,0001 m³)`.
+0,0001 m³ es el redondeo a 4 decimales de las filas; el 0,5 % cubre medir en Blender en doble
+precisión frente al `.glb` en simple. Las piezas se comparan exactas.
+
+**Resultado.** Los avisos no cambian `ok` (la pieza se importó y se dibuja). `data.despiece` dice
+`estado` (`valido`, `ausente`, `invalido`), `componentes`, `archivo` y `motivo`. Con despiece válido,
+el manifiesto guarda sus filas en `despiece` y `cantidades --grupo despiece` las cuenta en cada objeto
+que use la pieza; si no, guarda el motivo en `sin_despiece` y el objeto sale en `sin_despiece` con
+ese motivo (nunca se cuenta a medias). El inspector muestra «Despiece» con sus filas, o «sin
+despiece: <motivo>» en ámbar.
+
+**Prueba de aceptación.** `crates/redes-cli/tests/fixtures/pieza_propia/` versiona una válvula de compuerta de
+ejemplo (medidas inventadas para la prueba, citadas como tales) modelada como dice la skill:
+`modelar_valvula_ejemplo.py` es solo el guion de la fixture, no una receta. `crates/redes-cli/tests/
+pieza_propia.rs` la importa con el binario real, la aplica a la válvula del proyecto demo y comprueba
+que sus filas suman en `cantidades --grupo despiece`; sin despiece, con un componente sin declarar,
+con un volumen un 10 % mayor, con un componente sin objeto o con una fila sin fuente, la válvula sale
+en `sin_despiece` con el motivo del aviso.

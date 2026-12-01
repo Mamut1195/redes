@@ -327,6 +327,29 @@ pub fn breakdown_line(row: &Component) -> String {
     parts.join(" · ")
 }
 
+/// What the inspector says of an object whose library piece has no breakdown, with why (a user's
+/// own piece that failed its check, F20-15). Nothing for an object drawn without a library piece.
+pub fn missing_breakdown_line(
+    p: &redes_core::model::Project,
+    code: &str,
+    reason: &str,
+) -> Option<String> {
+    let node_piece = p
+        .nodes
+        .iter()
+        .filter(|n| !n.deleted && n.code == code)
+        .map(|n| n.modelo.is_some());
+    let link_piece = p
+        .links
+        .iter()
+        .filter(|l| !l.deleted && l.code == code)
+        .map(|l| l.modelo.is_some());
+    let mut has_piece = node_piece.chain(link_piece);
+    has_piece
+        .any(|has| has)
+        .then(|| format!("sin despiece: {reason}"))
+}
+
 /// How the recipe writes a value the catalogue row declares as a gap: «why en el catálogo: fallback».
 const GAP_SEPARATOR: &str = " en el catálogo: ";
 
@@ -445,6 +468,7 @@ mod tests {
             anclas: Default::default(),
             extras: Default::default(),
             despiece: Vec::new(),
+            sin_despiece: None,
             licencia: None,
             autor: None,
         };
@@ -452,6 +476,22 @@ mod tests {
             e.extras.insert(k.to_string(), v.to_string());
         }
         e
+    }
+
+    /// A user's piece without breakdown says so with its reason; an object without a library
+    /// piece says nothing (F20-15).
+    #[test]
+    fn a_piece_without_breakdown_says_why_and_an_object_without_piece_says_nothing() {
+        let mut p = redes_core::demo::project();
+        let with_piece = p.nodes[0].code.clone();
+        let without = p.nodes[1].code.clone();
+        p.nodes[0].modelo = Some("valvula".into());
+        p.nodes[1].modelo = None;
+        assert_eq!(
+            missing_breakdown_line(&p, &with_piece, "no hay x.despiece.json").as_deref(),
+            Some("sin despiece: no hay x.despiece.json")
+        );
+        assert_eq!(missing_breakdown_line(&p, &without, "sin pieza"), None);
     }
 
     /// Every catalogue parameter of every recipe, as the manifest keeps it, is shown in Spanish:

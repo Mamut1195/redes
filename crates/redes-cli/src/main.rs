@@ -833,6 +833,7 @@ fn biblioteca_importar(
         Ok(v) => v,
         Err(e) => return io_error("biblioteca.importar", &format!("E_GLB_INVALIDO: {e}")),
     };
+    let user_breakdown = check_user_breakdown(glb, &bytes, escala);
 
     let dir = carpeta
         .map(|c| c.to_path_buf())
@@ -880,7 +881,8 @@ fn biblioteca_importar(
         cerrada: medidas.as_ref().map(|c| c.cerrada()),
         extras,
         anclas,
-        despiece: Vec::new(),
+        despiece: user_breakdown.rows.clone(),
+        sin_despiece: user_breakdown.reason.clone(),
         licencia: licencia.map(|s| s.to_string()),
         autor: autor.map(|s| s.to_string()),
     };
@@ -907,19 +909,83 @@ fn biblioteca_importar(
             "area_m2": entrada.area_m2,
             "cerrada": entrada.cerrada,
             "extras": entrada.extras,
+            "despiece": {
+                "estado": user_breakdown.state,
+                "componentes": entrada.despiece.len(),
+                "archivo": user_breakdown.file.display().to_string(),
+                "motivo": user_breakdown.reason,
+            },
         }))
         .with_artifact("glb", &archivo.display().to_string());
+    let mut diagnostics = user_breakdown.warnings;
     if info.triangulos > 60_000 {
-        env = env.with_diagnostics(vec![Diagnostic::new(
+        diagnostics.push(Diagnostic::new(
             "W_GLB_PESADO",
             Severity::Warning,
             format!(
                 "{} triángulos: el visor 2D irá lento; conviene usar --gpu3d",
                 info.triangulos
             ),
-        )]);
+        ));
+    }
+    if !diagnostics.is_empty() {
+        env = env.with_diagnostics(diagnostics);
     }
     env
+}
+
+/// What `biblioteca importar` found of a user's piece breakdown (F20-15).
+struct UserBreakdownCheck {
+    /// `valido`, `ausente` or `invalido`.
+    state: &'static str,
+    rows: Vec<redes_core::breakdown::Component>,
+    file: PathBuf,
+    reason: Option<String>,
+    warnings: Vec<Diagnostic>,
+}
+
+/// Checks `<piece>.despiece.json` next to the `.glb` against the objects of the `.glb` as modelled.
+fn check_user_breakdown(glb: &Path, bytes: &[u8], scale: f64) -> UserBreakdownCheck {
+    use redes_core::user_piece::{self, Problem};
+    let stem = glb.file_stem().and_then(|s| s.to_str()).unwrap_or("pieza");
+    let file_name = format!("{stem}{}", redes_core::breakdown::BREAKDOWN_SUFFIX);
+    let file = glb.with_file_name(&file_name);
+    let warning = |code: &str, text: String| {
+        Diagnostic::new(code, Severity::Warning, text)
+            .hint("Vea skills/redes-modelado/references/despiece.md: la pieza se dibuja, pero no se cuenta.")
+    };
+    let Ok(text) = std::fs::read(&file) else {
+        let reason = user_piece::missing_breakdown_reason(&file_name);
+        return UserBreakdownCheck {
+            state: "ausente",
+            rows: Vec::new(),
+            file,
+            warnings: vec![warning("W_DESPIECE_AUSENTE", reason.clone())],
+            reason: Some(reason),
+        };
+    };
+    let checked = redes_core::biblioteca::mesh_objects(bytes)
+        .map_err(|e| vec![Problem::Invalid(format!("el .glb no se puede medir: {e}"))])
+        .and_then(|objects| user_piece::check_user_breakdown(&text, &objects, scale));
+    match checked {
+        Ok(rows) => UserBreakdownCheck {
+            state: "valido",
+            rows,
+            file,
+            reason: None,
+            warnings: Vec::new(),
+        },
+        Err(problems) => UserBreakdownCheck {
+            state: "invalido",
+            rows: Vec::new(),
+            file,
+            reason: Some(user_piece::invalid_breakdown_reason(&problems)),
+            warnings: problems
+                .iter()
+                .map(|p| warning(p.code(), p.text().to_string()))
+                .collect(),
+        },
+    }
 }
 
 /// The project's library manifest, if it declares one that can be read.
@@ -1429,6 +1495,31 @@ const CODIGOS: &[(&str, &str, i32)] = &[
         7,
     ),
     ("E_IO_NOT_FOUND", "archivo inexistente", 7),
+    (
+        "W_DESPIECE_AUSENTE",
+        "biblioteca importar: la pieza propia no trae <pieza>.despiece.json junto al .glb; se dibuja y sale en sin_despiece",
+        0,
+    ),
+    (
+        "W_DESPIECE_INVALIDO",
+        "biblioteca importar: el despiece de la pieza propia no cumple redes.despiece/1 (esquema, unidades en m, fuente, material o motivo, --escala distinta de 1); no se cuenta",
+        0,
+    ),
+    (
+        "W_DESPIECE_NO_DECLARADO",
+        "biblioteca importar: un objeto con malla del .glb sin redes_parte o con un componente que el despiece no declara; no se cuenta",
+        0,
+    ),
+    (
+        "W_DESPIECE_SIN_OBJETO",
+        "biblioteca importar: un componente del despiece sin ningún objeto con ese redes_parte en el .glb; no se cuenta",
+        0,
+    ),
+    (
+        "W_DESPIECE_CANTIDAD",
+        "biblioteca importar: un volumen fuera de tolerancia (máx(0,5 %; 0,0001 m³)), una malla abierta o un número de piezas distinto del modelo; no se cuenta",
+        0,
+    ),
     (
         "E_IO_TOO_LARGE",
         "el .glb pasaría de 4 GB, el máximo del formato: exporte sin terreno o por partes",
