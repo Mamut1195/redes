@@ -1,10 +1,9 @@
 {
   "schema": "redes.receta/1",
   "familia": "saneamiento.laguna",
-  "subtipos": ["facultativa", "aerobia", "maduracion", "lodos"],
+  "subtipos": ["facultativa", "anaerobia", "aerobia", "maduracion", "lodos"],
   "modulos": ["plant_units.py"],
   "parametros": {
-    "origins": { "desde": "origenes" },
     "subtype": { "desde": "subtipo" },
     "length_m": { "desde": "atributo", "clave": "largo", "unidad": "m" },
     "width_m": { "desde": "atributo", "clave": "ancho", "unidad": "m" },
@@ -14,7 +13,7 @@
     "cell_count": { "desde": "atributo", "clave": "numero_celdas" },
     "water_rise_m": { "desde": "menos_solera", "clave": "cota_agua", "unidad": "m" },
     "connections": { "desde": "conexiones" },
-    "bed_thickness_m": { "desde": "forma", "valor": 0.3, "unidad": "m", "sin_fuente": true },
+    "bed_thickness_m": { "desde": "forma", "valor": 0.3, "unidad": "m", "dibujo": true },
     "water_sheet_m": { "desde": "forma", "valor": 0.02, "unidad": "m", "dibujo": true }
   },
   "despiece": {

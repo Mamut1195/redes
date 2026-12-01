@@ -1,8 +1,8 @@
-# Lecho de secado de lodos (`comun.lecho_secado`, en la PTAP)
+# Lecho de secado de lodos (`comun.lecho_secado`, en la PTAP y la PTAR)
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `comun.lecho_secado` | `arena_grava` | `tools/blender/build_plant_drying_bed.receta.json` | borrador, pendiente del consejo (F20-06); se completa con las fuentes de aguas residuales en F20-07 |
+| `comun.lecho_secado` | `arena_grava` | `tools/blender/build_plant_drying_bed.receta.json` | borrador, pendiente del consejo (F20-06); completada con las fuentes de aguas residuales en F20-07, pendiente del consejo |
 | `comun.lecho_secado` | demás subtipos | sin receta | ídem |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
@@ -10,10 +10,10 @@
 > volúmenes de lodo ni áreas (D4). Método: [LEEME](LEEME.md). Fuentes leídas el 01/12/2026;
 > referencias [R#] en §9 (las de [agua.floculador](agua.floculador.md)).
 >
-> **Fuentes:** solo el RAS Título C (Colombia), que trata el manejo de lodos de la PTAP pero **no da la
-> geometría del lecho** (capas, drenes, muros). **Faltan Perú, Ecuador, México**, el manual OPS/CEPIS
-> y las normas de aguas residuales (F20-07), donde el lecho de secado es más común. Sin fuente de
-> producto.
+> **Fuentes:** el RAS Título C (Colombia), que trata el manejo de lodos de la PTAP pero no da la
+> geometría del lecho; desde F20-07, la geometría sale de las normas de aguas residuales: RAS 2000
+> Título E (Colombia, derogado), RNE OS.090 (Perú) y la guía OPS/CEPIS de Lima, que repite la OS.090.
+> **Faltan** Ecuador, México y cualquier fuente de producto.
 
 ## 1. Qué es
 
@@ -45,14 +45,23 @@ la centrifugación [R1 C.ML.2, pp. 314–315].
 | Medida | Según la fuente | Fuente |
 |---|---|---|
 | Concentración de sólidos del lodo seco en camas de secado | el RAS dice 15–30 % (lodos de coagulación) y 50–70 % (lodos de cal) | [R1 tabla C.4.1, pp. 103–104] |
-| Capas, espesores, drenes, número de celdas | sin fuente leída en esta ronda | — |
+| Muros | el RAS dice borde libre de 0,5–0,9 m sobre la arena | [R2 E.4.10.7.2, p. E.113] |
+| Grava | el RAS dice 200–460 mm de espesor y grano de 3–25 mm; la OS.090, capa de 0,20 m de 1,6–51 mm | [R2 E.4.10.7.3, p. E.114]; [R3 5.9.6.5, pp. 64–65] |
+| Arena | el RAS dice 300–460 mm, tamaño efectivo 0,3–0,75 mm y coeficiente de uniformidad 3,5–4,0; la OS.090, tamaño efectivo 0,3–1,3 mm y coeficiente 2–5 | [R2 E.4.10.7.3, p. E.114]; [R3 5.9.6.5, pp. 64–65] |
+| Drenes | el RAS dice ≥ 100 mm con pendiente ≥ 1 %, separados 2,5–6 m, con ≥ 150 mm de grava encima; la OS.090, drenes de 100 mm | [R2 E.4.10.7.3, p. E.114]; [R3 5.9.6.5, p. 65] |
+| Capa de ladrillos (OS.090) | drenaje de 0,3 m con ladrillos de 15 cm y juntas de 2–3 cm rellenas de arena | [R3 5.9.6.5, p. 65] |
+| Profundidad útil y ancho | la OS.090 dice profundidad útil total de 50–60 cm y ancho de 3–6 m (más de 10 m en instalaciones grandes) | [R3 5.9.6.5, p. 64] |
+| Lodo aplicado | la OS.090 dice 20–40 cm | [R3 5.9.6.3, p. 64] |
+| `pavimentado` | la OS.090 dice pendiente del 1,5 %, 5–15 m de ancho y 20–45 m de largo | [R3 5.9.6.5, p. 65] |
 
 **El diseñador lo declara; la app no lo usa:** producción y concentración de lodos, área de secado,
 ciclos de uso [R1 C.4, pp. 101–105].
 
 ## 5. Cómo se construye
 
-Sin fuente leída en esta ronda (F20-07).
+De mampostería, concreto o tierra; cada lecho lleva una tubería de descarga con válvula y una loseta
+de impacto donde cae el lodo [R3 5.9.6.5, pp. 64–65]; fondo sellado con membrana si hay riesgo para
+el acuífero [R2 E.4.10.7.3, p. E.114].
 
 ## 6. Qué datos debe traer el diseño
 
@@ -70,10 +79,10 @@ Sin fuente leída en esta ronda (F20-07).
 | Parámetro de la receta | `desde` hoy | Clase | Valor de la receta | ¿Cae en lo que se construye? | Fuente |
 |---|---|---|---|---|---|
 | `length_m`, `width_m`, `wall_height_m`, `cell_count`, `sand_depth_m`, `gravel_depth_m`, `drain_dn_mm`, `wall_thickness_m`, `body_material`, `connections` | atributo, conexiones | dato del diseño | — | — | — |
-| `gravel_material`, `sand_material` | forma | dato del diseño (los nombra el subtipo) | grava, arena | sí: es el subtipo declarado | subtipo `arena_grava` |
+| `gravel_material`, `sand_material` | forma con `fuente` (consejo del 01/12 sobre F20-05) | dato del diseño (los nombra el subtipo) | grava, arena | sí: es el subtipo declarado | [R2 E.4.10.7.3, p. E.114] |
 | `drain_material` | `sin_dato` (F20-06; antes PVC) | forma de catálogo | `—` | sin fuente | — |
 | `floor_thickness_m` | forma | adaptable al sitio | 0,20 m | sin fuente | — |
-| `segments` | forma | resolución de la malla | 16 | — | — |
+| `segments` | `dibujo` | resolución de la malla | 16 | — | — |
 
 **Despiece** (D24): `losa_fondo`, `muros`, `grava`, `arena` (volumen); `drenes` (piezas, material
 `—`).
@@ -82,8 +91,9 @@ Sin fuente leída en esta ronda (F20-07).
 
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
-| P1 | La pendiente declarada del fondo no se dibuja (losa plana) | — | dibujarla cuando haya fuente (F20-07) |
-| P2 | Geometría del lecho sin fuente | — | completar con las normas de aguas residuales en F20-07 |
+| P1 | La pendiente de los drenes (≥ 1 %) no se dibuja (losa y drenes planos) | [R2 E.4.10.7.3] | pendiente de los drenes como atributo opcional |
+| P2 | Faltan la tubería de descarga con válvula y la loseta de impacto | [R3 5.9.6.5] | componentes opcionales con DN del diseño |
+| P3 | La capa de ladrillos de la OS.090 no se dibuja | [R3 5.9.6.5] | capa opcional si el diseño la declara |
 
 ## 9. Fuentes citadas
 
@@ -91,5 +101,9 @@ Sin fuente leída en esta ronda (F20-07).
 |---|---|---|---|---|---|
 | R1 | Reglamento Técnico del Sector de Agua Potable y Saneamiento Básico, Título C «Sistemas de potabilización» | Ministerio de Vivienda, Ciudad y Territorio, Colombia | 2010 (PDF de diciembre de 2013) | C.4 (pp. 101–105) y ficha C.ML.2 (pp. 314–315) | https://www.minvivienda.gov.co/sites/default/files/documentos/titulo-c-dic-4-2013.pdf |
 
-**Fuentes pendientes:** las de [agua.floculador](agua.floculador.md) §9 y las de aguas residuales
-(F20-07).
+| R2 | RAS 2000, Título E «Tratamiento de aguas residuales» | Ministerio de Desarrollo Económico, Colombia (hoy MinVivienda) | 2000 (derogado por la Resolución 0330 de 2017 y el Título E de 2021) | E.4.10.7 (pp. E.113–E.114) | https://minvivienda.gov.co/sites/default/files/documentos/010710_ras_titulo_e_.pdf |
+| R3 | Norma OS.090 «Plantas de tratamiento de aguas residuales» (RNE) | Ministerio de Vivienda, Perú; copia de la Gerencia Regional de Salud de Arequipa | sin fecha en la copia (**sin verificar**) | 5.9.6 (pp. 64–65) | https://www.saludarequipa.gob.pe/desa/archivos/Normas_Legales/saneamiento/OS.090.pdf |
+
+La guía OPS/CEPIS/05.163 (cap. III §4.5–4.6, pp. 19–20) repite los valores de la OS.090.
+
+**Fuentes pendientes:** las de [agua.floculador](agua.floculador.md) §9; MAPAS y CPE INEN 5.

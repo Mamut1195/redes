@@ -22,11 +22,11 @@
     "launder_width_m": { "desde": "forma", "valor": 0.4, "unidad": "m", "sin_fuente": true },
     "launder_depth_m": { "desde": "forma", "valor": 0.4, "unidad": "m", "sin_fuente": true },
     "launder_plate_m": { "desde": "forma", "valor": 0.08, "unidad": "m", "sin_fuente": true },
-    "launder_material": { "desde": "forma", "valor": "fibra_vidrio", "sin_fuente": true },
+    "launder_material": { "desde": "sin_dato" },
     "bridge_width_m": { "desde": "forma", "valor": 0.9, "unidad": "m", "sin_fuente": true },
     "bridge_depth_m": { "desde": "forma", "valor": 0.3, "unidad": "m", "sin_fuente": true },
-    "metal_material": { "desde": "forma", "valor": "acero", "sin_fuente": true },
-    "drain_material": { "desde": "forma", "valor": "pvc", "sin_fuente": true },
+    "metal_material": { "desde": "sin_dato" },
+    "drain_material": { "desde": "sin_dato" },
     "segments": { "desde": "forma", "valor": 48, "dibujo": true }
   },
   "despiece": {

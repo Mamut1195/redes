@@ -3,7 +3,7 @@
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
 | `comun.desarenador` | `longitudinal` (flujo horizontal) | `tools/blender/build_intake_desander.receta.json` | aprobada por el consejo (01/12), pendiente de ratificar (F20-05) |
-| `comun.desarenador` | `dos_naves` | sin receta (ticket P4) | ídem |
+| `comun.desarenador` | `dos_naves` | `tools/blender/build_plant_grit_chamber.receta.json` (la de PTAR, F17-07; §10) | borrador, pendiente del consejo (F20-07) |
 | `comun.desarenador` | `vortex`, `aireado`, `prefabricado` | sin receta | sin fuente leída en esta ronda (son de aguas residuales o de producto) |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
@@ -43,7 +43,7 @@ sumergida, vertedero y canal de recolección a la salida [R5 pp. 68–69].
   van aquí. **Consejo del 01/12:** el conflicto (cubierto o descubierto) lo resuelve el diseñador; la
   app dibuja lo que el diseño declare y no elige.
 - **Cómo lo distingue el agente de ingesta:** «desarenador» en la tabla de estructuras; si trae dos
-  naves o dos compuertas de entrada, `dos_naves`; si es de una planta de aguas residuales, no es esta
+  naves o dos compuertas de entrada, `dos_naves` (en una PTAR, ver §10); si es de una planta de aguas residuales, no es esta
   familia. Si no se sabe, pregunta.
 
 ## 3. Partes y materiales reales
@@ -127,7 +127,7 @@ Vh ≤ 0,25 m/s, retención ≥ 20 min, carga superficial ≤ 1000 m³/m²/día,
 | P1 | **Primer ticket (consejo del 01/12).** La receta dibuja fondo plano; la obra tiene tolva con pendiente (≥ 10 % o 5–8 % según la fuente) | [R1 p. 8]; [R3 pp. 86–87]; [R4 art. 55] | tolva con la pendiente como dato del diseño (atributo nuevo `pendiente_fondo`) |
 | P2 | Falta la transición de entrada (≤ 12° 30´) | [R1 p. 10] | dibujarla con `longitud_transicion` y el ancho del canal de llegada |
 | P3 | Falta el vertedero de salida y el rebose | [R1 p. 8]; [R3 p. 86] | dibujarlos con `cota_vertederos` |
-| P4 | `dos_naves` sin receta (dos naves, dos compuertas, by-pass) | [R1 p. 9]; [R2 p. 92] | variante de la receta con `numero_naves` y `numero_compuertas` |
+| P4 | `dos_naves` de captación sin receta propia (dos naves, dos compuertas, by-pass) | [R1 p. 9]; [R2 p. 92] | la receta de PTAR (`build_plant_grit_chamber`, §10) ya dibuja naves y compuertas; falta la transición y el by-pass |
 | P5 | El material de la purga es dato del producto | — | atributo `material_purga` o campo de catálogo |
 | P6 | El espesor de la losa de fondo no tiene fuente ni atributo | — | atributo opcional `espesor_losa` en `comun.desarenador` |
 
@@ -143,7 +143,51 @@ Vh ≤ 0,25 m/s, retención ≥ 20 min, carga superficial ≤ 1000 m³/m²/día,
 
 **Fuentes pendientes:**
 
-- Desarenador **aireado** y **vortex** (aguas residuales): OS.090 (Perú) y RAS Título E, no leídos.
+- Desarenador **aireado** y **vortex** (aguas residuales): solo las medidas del RAS 2000 Título E en §10; el **vortex** es de producto y no tiene fuente.
 - **CPE INEN 5 Parte 9-1/9-2**, **OS.010**, **MAPAS**, **SANBASUR**: sin copia abierta.
 - Agüero, «Agua potable para poblaciones rurales» (SER, 1997): 403.
 - Fabricantes de desarenadores prefabricados, compuertas y válvulas de purga: no buscados con éxito.
+
+## 10. En la planta de aguas residuales (F20-07)
+
+> Fuentes de esta sección: [R6] RAS 2000 Título E (Colombia, derogado por la Resolución 0330 de 2017
+> y el Título E de 2021), [R7] RNE OS.090 (Perú, copia regional sin fecha) y [R8] CONAGUA MAPAS libro
+> 26 (México, 2015). Leídas el 01/12/2026.
+
+**Qué cambia.** En la PTAR el desarenador va tras las rejas y antes del medidor; la OS.090 pide al
+menos 2 unidades de operación alterna con compuertas, y un Parshall o Palmer-Bowlus después de cribas
+y desarenadores, sin vertederos [R7 5.3.2.4–6, 5.3.3.1, pp. 26–27]; el RAS recomienda al menos 2
+unidades, cada una para el caudal de diseño [R6 E.4.4.4.4, p. E.52].
+
+| Medida | Según la fuente | Fuente |
+|---|---|---|
+| Flujo horizontal | el RAS dice profundidad de 2–5 m, largo:ancho de 2,5:1 a 5:1 y ancho:profundidad de 1:1 a 5:1 | [R6 tabla E.4.7, p. E.52] |
+| Largo | la OS.090 dice al menos 25 veces la altura del agua, más un 25 % de la longitud teórica a la entrada y otro a la salida | [R7 5.3.2.3, p. 26] |
+| Sección y arena | el ejemplo de MAPAS (2 cámaras con Parshall): profundidad de 1,0–1,5 veces el ancho y almacenamiento de arena de 15–30 cm | [R8 §1.3, p. 22] |
+| Aireado | el RAS dice largo de 8–20 m y ancho de 2,5–7 m | [R6 tabla E.4.7, p. E.52] |
+| Limpieza | el RAS dice manual por debajo de 50 L/s y mecánica por encima de 150 L/s; la unidad se aísla cuando la arena ocupa 2/3 del volumen | [R6 E.4.4.4.7–8, p. E.53] |
+
+**El diseñador lo declara; la app no lo usa:** velocidad (RAS 0,2–0,4 m/s; OS.090 0,3 m/s ± 20 %),
+partícula de diseño (0,20 mm), carga superficial, tiempo de retención [R6 E.4.4.4.3, p. E.52];
+[R7 5.3.2.3, p. 26].
+
+**`build_plant_grit_chamber`** (`dos_naves`):
+
+| Parámetro de la receta | `desde` hoy | Clase | Valor de la receta | ¿Cae en lo que se construye? | Fuente |
+|---|---|---|---|---|---|
+| `length_m`, `width_m`, `height_m`, `water_depth_m`, `channel_count`, `gate_count`, `drain_dn_mm`, `wall_thickness_m`, `body_material`, `connections` | atributo, conexiones | dato del diseño | — | — | — |
+| `gutter_width_m`, `bench_rise_m` | forma | adaptable al sitio | canaleta de arenas de 0,40 m y banquetas de 0,30 m, **sin fuente** (ámbar) | MAPAS da 15–30 cm de almacenamiento de arena, pero en un ejemplo, no como medida | [R8 §1.3, p. 22] |
+| `floor_thickness_m`, `weir_offset_m`, `weir_thickness_m`, `gate_offset_m`, `gate_plate_m`, `stem_diameter_m`, `stem_height_m` | forma | adaptable al sitio o del fabricante | **sin fuente** (ámbar) | sin fuente; la OS.090 no acepta vertederos tras el desarenador (pide Parshall) y la receta dibuja vertederos de salida | [R7 5.3.3.1, p. 27] |
+| `gate_material`, `drain_material` | `sin_dato` (F20-07; antes acero y PVC) | forma de catálogo | `—` | ninguna fuente leída da el material | — |
+| `segments` | `dibujo` | resolución de la malla | 16 | — | — |
+
+| # | Diferencia | Fuente | Propuesta |
+|---|---|---|---|
+| P7 | La receta dibuja vertederos de salida; la OS.090 pide Parshall o Palmer-Bowlus tras el desarenador | [R7 5.3.3.1] | el control de salida como objeto aparte (`comun.aforador`); el vertedero solo si el diseño lo declara |
+| P8 | Desarenador aireado sin receta | [R6 tabla E.4.7] | variante con difusores (`numero_sopladores`) |
+
+| Ref. | Documento | Entidad, país | Edición o fecha | Partes leídas | URL |
+|---|---|---|---|---|---|
+| R6 | RAS 2000, Título E «Tratamiento de aguas residuales» | Ministerio de Desarrollo Económico, Colombia (hoy MinVivienda) | 2000 (derogado) | E.4.4.4 (pp. E.52–E.53) | https://minvivienda.gov.co/sites/default/files/documentos/010710_ras_titulo_e_.pdf |
+| R7 | Norma OS.090 «Plantas de tratamiento de aguas residuales» (RNE) | Ministerio de Vivienda, Perú; copia de la Gerencia Regional de Salud de Arequipa | sin fecha en la copia (**sin verificar**) | 5.3.2–5.3.3 (pp. 26–27) | https://www.saludarequipa.gob.pe/desa/archivos/Normas_Legales/saneamiento/OS.090.pdf |
+| R8 | MAPAS, libro 26: pretratamiento y tratamiento primario | CONAGUA, México | 2015 | §1.3 (p. 22) | https://sswm.info/sites/default/files/reference_attachments/CONAGUA%202015.%20Manual%20%20Pretratamiento%20y%20Tratamiento%20primario..pdf |

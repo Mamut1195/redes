@@ -2826,6 +2826,77 @@ mod tests {
         assert_eq!(set["origins"]["box_depth_m"], Json::from(ORIGIN_NONE));
     }
 
+    /// F20-07 (fichas comun.reja, saneamiento.reactor, saneamiento.sedimentador,
+    /// saneamiento.laguna): no read source gives the materials of the wastewater units, so they
+    /// are `sin_dato`; the bar depth and the inlet height are the design's when it declares them,
+    /// and the inlet height falls back on the 0,20 m that RAS and OS.090 give; the anaerobic pond
+    /// is drawn by the pond recipe, and its ground band only draws.
+    #[test]
+    fn the_wastewater_units_have_no_invented_material_and_cite_the_inlet_height() {
+        let cases: [(&str, &[&str]); 4] = [
+            ("build_plant_screen", &["channel_material", "bar_material"]),
+            (
+                "build_plant_grit_chamber",
+                &["gate_material", "drain_material"],
+            ),
+            (
+                "build_plant_uasb",
+                &["hood_material", "launder_material", "inlet_material"],
+            ),
+            (
+                "build_plant_clarifier",
+                &["launder_material", "metal_material", "drain_material"],
+            ),
+        ];
+        for (name, without_value) in cases {
+            let r = recipe(name);
+            for param in without_value {
+                assert_eq!(
+                    r.recipe.params[*param],
+                    ParamSource::NoValue,
+                    "{name}: {param}"
+                );
+            }
+            assert_eq!(r.recipe.unit_mismatches(), Vec::<String>::new(), "{name}");
+        }
+        for (name, param, key, cited) in [
+            (
+                "build_plant_screen",
+                "bar_depth_m",
+                "profundidad_barra",
+                false,
+            ),
+            (
+                "build_plant_uasb",
+                "inlet_clearance_m",
+                "altura_alimentacion",
+                true,
+            ),
+        ] {
+            let ParamSource::OptionalAttribute {
+                key: read,
+                when_missing,
+                ..
+            } = &recipe(name).recipe.params[param]
+            else {
+                panic!("{name}: {param} is not an optional attribute");
+            };
+            assert_eq!(read, key);
+            assert_eq!(
+                cited_source(when_missing).is_some(),
+                cited,
+                "{name}: {param}"
+            );
+            assert_eq!(is_unsourced_shape(when_missing), !cited, "{name}: {param}");
+        }
+        let pond = recipe("build_pond");
+        assert!(pond.recipe.subtypes.iter().any(|s| s == "anaerobia"));
+        assert!(matches!(
+            pond.recipe.params["bed_thickness_m"],
+            ParamSource::Shape { drawing: true, .. }
+        ));
+    }
+
     /// F20-06: in the drinking-water plant recipes every shape no read source gives is amber, the
     /// materials no source gives are `sin_dato`, and the end gap of the flocculator baffles and
     /// the filter gravel are the design's when it declares them.

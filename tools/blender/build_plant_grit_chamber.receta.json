@@ -22,10 +22,10 @@
     "weir_thickness_m": { "desde": "forma", "valor": 0.15, "unidad": "m", "sin_fuente": true },
     "gate_offset_m": { "desde": "forma", "valor": 0.3, "unidad": "m", "sin_fuente": true },
     "gate_plate_m": { "desde": "forma", "valor": 0.03, "unidad": "m", "sin_fuente": true },
-    "gate_material": { "desde": "forma", "valor": "acero", "sin_fuente": true },
+    "gate_material": { "desde": "sin_dato" },
     "stem_diameter_m": { "desde": "forma", "valor": 0.05, "unidad": "m", "sin_fuente": true },
     "stem_height_m": { "desde": "forma", "valor": 0.8, "unidad": "m", "sin_fuente": true },
-    "drain_material": { "desde": "forma", "valor": "pvc", "sin_fuente": true },
+    "drain_material": { "desde": "sin_dato" },
     "segments": { "desde": "forma", "valor": 16, "dibujo": true }
   },
   "despiece": {

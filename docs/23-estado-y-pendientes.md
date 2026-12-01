@@ -53,6 +53,18 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **F20-07 hecho (01/12), pendiente del consejo.** Fichas en borrador `comun.reja`,
+  `saneamiento.sedimentador` (séptico, séptico con filtro anaerobio, Imhoff, secundario),
+  `saneamiento.reactor` (UASB; el filtro percolador no está en el registro), `saneamiento.laguna`, §10
+  de `comun.desarenador` (en la PTAR) y `comun.lecho_secado` completada, con RAS 2000 Título E
+  (derogado), RNE OS.090 (copia regional sin fecha), la guía OPS/CEPIS/05.163 y CONAGUA MAPAS 26 y 47.
+  Recetas: materiales sin fuente `sin_dato` en reja, desarenador de dos naves, UASB y secundario;
+  atributos opcionales `profundidad_barra` (`comun.reja`, ámbar si falta) y `altura_alimentacion`
+  (`saneamiento.reactor`, 0,20 m citado del RAS y la OS.090 si falta); `anaerobia` en la receta de
+  laguna; la banda de terreno bajo la laguna es `dibujo`. Pilotos de planta y de la cadena
+  rehorneados. Capturas en `out/f20-07/` (`LEEME.md`). Sin receta: séptico, Imhoff, filtro
+  anaerobio y filtro percolador (tickets en cada §8). Faltan IS.020, Resolución 0330, Ecuador y
+  toda fuente de producto.
 - **Decisiones del consejo sobre F20-05 aplicadas (01/12, pendientes de ratificar; D20).** Q1: sin
   `hormigon_armado` en los guiones de estructuras (pozo, captación, planta). Q2: tubo de hormigón de
   2,44 m con la ficha Concretec citada. Q3: escalones de cámara solo con `material_escalones`

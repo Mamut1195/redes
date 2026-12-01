@@ -174,7 +174,8 @@ fn every_pilot_is_one_closed_solid_per_part_with_its_materials() {
             .get("body_material")
             .or_else(|| set.get("channel_material"))
             .and_then(Json::as_str)
-            .unwrap();
+            // F20-07: the screen channel has no material a source gives; it is drawn `sin_dato`.
+            .unwrap_or("sin_dato");
         assert!(
             measured.por_material.contains_key(body),
             "{name}: {:?}",

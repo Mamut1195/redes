@@ -690,7 +690,10 @@ sobre F20-05: toda forma de receta dice su fuente o va en ámbar; los valores sa
 que hagan falta (una holgura de 0,005 m ya no se lee «0.01 m»); una fila del despiece sin material
 dice «material —»; las cámaras de conducción solo tienen escalones si el diseño declara
 `material_escalones`, y su boca de 600 mm sin `diametro_tapa` va en ámbar; el tubo de hormigón mide
-2,44 m (ASTM C76M, ficha Concretec).
+2,44 m (ASTM C76M, ficha Concretec). En la PTAR (F20-07) la reja lee el ancho de sus barras de
+`profundidad_barra` y el UASB la altura de sus bajantes de `altura_alimentacion` (sin ella, 0,20 m
+con la fuente del RAS y la OS.090); los materiales de canal y barras, compuertas, purgas,
+separadores, canaletas y bajantes quedan `—`; la receta de laguna dibuja también la `anaerobia`.
 `hornear` resuelve los parámetros de cada
 objeto, busca su `.glb` en la caché y solo llama a Blender, en **un** proceso, para los que faltan.
 

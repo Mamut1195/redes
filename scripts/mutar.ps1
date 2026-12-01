@@ -1357,6 +1357,25 @@ $mutaciones = @(
         Paquete = "redes-core"
         Destino = "captacion_horneada"
         Que = "dibujar escalones en la camara sin material_escalones declarado (consejo 01/12, F20-05)"
+    },
+    @{
+        Nombre = "uasb-material-inventado"
+        Archivo = "tools/blender/build_plant_uasb.receta.json"
+        Patron = '"hood_material": \{ "desde": "sin_dato" \}'
+        Reemplazo = '"hood_material": { "desde": "forma", "valor": "fibra_vidrio", "sin_fuente": true }'
+        Prueba = "the_wastewater_units_have_no_invented_material_and_cite_the_inlet_height"
+        Paquete = "redes-core"
+        Que = "volver a dar fibra de vidrio a los separadores del UASB sin fuente (F20-07)"
+    },
+    @{
+        Nombre = "laguna-anaerobia-sin-pieza"
+        Archivo = "crates/redes-core/src/pieces.rs"
+        Patron = '    \("saneamiento\.laguna", "anaerobia"\),'
+        Reemplazo = ''
+        Prueba = "the_piece_table_says_what_the_recipes_say"
+        Paquete = "redes-core"
+        Destino = "integridad"
+        Que = "olvidar en la tabla de piezas la laguna anaerobia que dibuja su receta (F20-07)"
     }
 )
 

@@ -70,6 +70,29 @@ fn tipo(k: &str) -> AttrType {
 
 /// Atributos nuevos por familia (§5.1). `enum:` se resuelve a `AttrType::Enum` con sus opciones.
 const ATTRS: &[(&str, &[AttrSpec])] = &[
+    // F20-07: measures the design can declare; without them the recipe draws its shape and says so.
+    (
+        "comun.reja",
+        &[(
+            "profundidad_barra",
+            "Ancho de la barra en el sentido del flujo",
+            "m",
+            "num",
+            false,
+            "geo",
+        )],
+    ),
+    (
+        "saneamiento.reactor",
+        &[(
+            "altura_alimentacion",
+            "Salida de la alimentación sobre el fondo",
+            "m",
+            "num",
+            false,
+            "hid",
+        )],
+    ),
     // Council of 01/12 on F20-05 (Q3): no chamber source mentions steps; without their material
     // the chamber has none, drawn or counted.
     (

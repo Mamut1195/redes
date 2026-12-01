@@ -1,4 +1,5 @@
-"""Bake a stabilisation pond (saneamiento.laguna: facultativa, aerobia, maduracion, lodos) to .glb.
+"""Bake a stabilisation pond (saneamiento.laguna: facultativa, anaerobia, aerobia, maduracion,
+lodos) to .glb.
 
 Usage:
     blender -b --factory-startup --python-exit-code 1 --python tools/blender/build_pond.py -- params.json
@@ -24,7 +25,7 @@ import plant_units as pu  # noqa: E402
 from redes_bake import run  # noqa: E402
 
 FAMILY = "saneamiento.laguna"
-SUBTYPES = {"facultativa", "aerobia", "maduracion", "lodos"}
+SUBTYPES = {"facultativa", "anaerobia", "aerobia", "maduracion", "lodos"}
 # Display colours of what the pond draws that is not a building material.
 COLOURS = {"tierra": (0.45, 0.36, 0.26), "agua": (0.20, 0.38, 0.52)}
 

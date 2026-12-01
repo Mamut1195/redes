@@ -53,6 +53,7 @@ const ANY_TURN: &[(&str, &str)] = &[
     ("comun.reja", "gruesos_mecanica"),
     ("saneamiento.descarga", "emisario_muro"),
     ("saneamiento.laguna", "aerobia"),
+    ("saneamiento.laguna", "anaerobia"),
     ("saneamiento.laguna", "facultativa"),
     ("saneamiento.laguna", "lodos"),
     ("saneamiento.laguna", "maduracion"),
