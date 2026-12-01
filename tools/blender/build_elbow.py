@@ -102,7 +102,7 @@ def build(p):
         "redes_angulo_deg": round(math.degrees(g["turn"]), 6),
         "redes_fuente": p["specification"]["fuente"],
     })
-    piece.part("cuerpo", [body], p["material"])
+    piece.part("cuerpo", [body], p["material"], 1)
     piece.part("embocaduras", sockets, p["material"])
     piece.invert_anchor()
     for i, (port, (direction, _), reach) in enumerate(zip(p["ports"], ends, reaches), start=1):

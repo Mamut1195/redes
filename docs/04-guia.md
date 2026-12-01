@@ -691,6 +691,45 @@ redes biblioteca hornear --receta tools\blender\build_manhole.receta.json --para
   `hornear` copia de ahí a la caché del proyecto las piezas con la misma clave: `redes proyecto
   cadena` seguido de las 22 recetas no necesita Blender.
 
+#### Despiece de cada pieza y lista de materiales (F20-10, F20-11, D24)
+
+Junto a cada `<clave>.glb` la receta escribe `<clave>.despiece.json` (`redes.despiece/1`): una
+fila por componente con `componente`, `descripcion`, `cantidad`, `unidad`, `material`, `dn_mm`,
+`clase`, `fuente` y `motivo`. El contrato está en el `.receta.json`, bajo `despiece`, y dice cómo
+se cuenta cada componente:
+
+| `medida` | Cantidad | Ejemplo |
+|---|---|---|
+| `volumen` | m³ de los objetos de esa parte (lo dibujado) | losa de fondo, cuerpo, cono, muros, grava |
+| `piezas` | unidades que la receta declara en el objeto (`redes_piezas`) | tapa, marco, escalones, bridas, compuertas |
+| `sin_dato` | `—` con su `motivo` (y `unidad`, y `dn_de` si se sabe el DN) | pernos y empaques de brida sin catálogo de bridas |
+| `no_se_cuenta` | no sale en la lista (con su `motivo`) | lámina de agua, embocaduras que van con el accesorio |
+
+`fuente` es una lista de `diseño` (datos del proyecto), `receta` (forma fijada por la receta) o
+`{"especificacion": "<parámetro>"}` (sale la línea de fuente de la fila del catálogo, o «receta (…)»
+con lo que la receta usó en su lugar). En el `.blend` cada componente es un objeto con su nombre. Una parte dibujada que el
+contrato no declara, o un componente obligatorio que la receta no dibujó, detienen el horneado;
+un despiece que no cumple su contrato da `E_DESPIECE_INVALIDO` al guardarlo en el manifiesto
+(`biblioteca.json`, campo `despiece` de cada pieza).
+
+Qué trae cada receta:
+
+- **Pozo** (`build_manhole`): `losa_fondo`, `cuerpo`, `cono` (o `losa_superior` en un pozo poco
+  profundo), `banqueta` en m³; `escalones`, `marco` y `tapa` en unidades; `anillos` `—` (el diseño
+  no dice si el cuerpo va en anillos prefabricados).
+- **Tubería** (`build_pipe`): un tramo comercial es `cuerpo` (el tubo), `campana` o `cordon`
+  (termofusión) y `junta` (anillo de caucho), 1 u cada uno. En el proyecto se multiplica por los
+  tubos del tramo: ⌈longitud del tramo (3D si sus cotas son dato) / longitud de tubo del
+  catálogo⌉. **Sin la longitud del catálogo el número de tubos es `—`** y lo dice.
+- **Accesorios**: codo, tee y reducción, `cuerpo` 1 u y `empaques` `—`; válvula, `cuerpo`,
+  `bridas` (2) y `accionamiento`, con `pernos` y `empaques` `—`; ventosa, `collarin` y `cuerpo`;
+  hidrante, `zapata_y_tubo`, `columna`, `tapas` (una por boca) y `cuadradillo`.
+- **Captación**: `losa_fondo`, `muros`, `losa_superior`, `vertedero` o `azud`, `toma`, `purga`,
+  `tapa` y `escalones`.
+- **Planta**: `losa_fondo`, `muros` (perimetrales y divisorios), `tolva`, `vertederos`,
+  `banquetas`, lechos (`grava`, `arena`, `lecho`, `falso_fondo`) en m³, y `compuertas`,
+  `canaletas`, `pantallas`, `barras`, `separadores`, `purga`, `puente` en unidades.
+
 ### 5.8 Paquete portable (F11, F17-10)
 
 `powershell -File scripts\empaquetar.ps1` (`-SinCompilar` para no recompilar) deja en

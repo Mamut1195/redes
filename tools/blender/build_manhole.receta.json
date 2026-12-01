@@ -29,5 +29,16 @@
     "step_bar_m": { "desde": "forma", "valor": 0.025, "unidad": "m" },
     "step_material": { "desde": "forma", "valor": "polipropileno" },
     "segments": { "desde": "forma", "valor": 48 }
+  },
+  "despiece": {
+    "losa_fondo": { "medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"] },
+    "cuerpo": { "medida": "volumen", "descripcion": "cuerpo del pozo (fuste)", "fuente": ["diseño", "receta"] },
+    "cono": { "medida": "volumen", "descripcion": "cono de reducción", "fuente": ["diseño", "receta"], "opcional": true },
+    "losa_superior": { "medida": "volumen", "descripcion": "losa superior (pozo poco profundo, sin cono)", "fuente": ["diseño", "receta"], "opcional": true },
+    "banqueta": { "medida": "volumen", "descripcion": "banqueta y media caña", "fuente": ["diseño", "receta"], "opcional": true },
+    "escalones": { "medida": "piezas", "descripcion": "escalones de acceso", "fuente": ["diseño", "receta"], "opcional": true },
+    "marco": { "medida": "piezas", "descripcion": "marco de la tapa", "fuente": ["receta"] },
+    "tapa": { "medida": "piezas", "descripcion": "tapa", "fuente": ["receta"] },
+    "anillos": { "medida": "sin_dato", "unidad": "u", "descripcion": "anillos prefabricados", "motivo": "el diseño no declara si el cuerpo va en anillos prefabricados ni su altura: se cuenta el volumen del cuerpo" }
   }
 }

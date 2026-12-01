@@ -21,5 +21,10 @@
     "wall_upstream_m": { "desde": "forma", "valor": 1.5, "unidad": "m" },
     "window_offset_m": { "desde": "forma", "valor": 1.0, "unidad": "m" },
     "intake_box_length_m": { "desde": "forma", "valor": 1.5, "unidad": "m" }
+  },
+  "despiece": {
+    "azud": {"medida": "volumen", "descripcion": "azud (barraje) con su zampeado", "fuente": ["diseño", "receta"]},
+    "muros": {"medida": "volumen", "descripcion": "muros de encauzamiento", "fuente": ["diseño", "receta"]},
+    "toma": {"medida": "volumen", "descripcion": "caja de toma tras la ventana", "fuente": ["diseño", "receta"]}
   }
 }

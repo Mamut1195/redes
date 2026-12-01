@@ -20,5 +20,9 @@
     "socket_length_dn": { "desde": "forma", "valor": 0.6 },
     "cone_length_per_step": { "desde": "forma", "valor": 1.5 },
     "segments": { "desde": "forma", "valor": 24 }
+  },
+  "despiece": {
+    "cuerpo": {"medida": "piezas", "descripcion": "reducción", "fuente": ["diseño"]},
+    "empaques": {"medida": "sin_dato", "unidad": "u", "descripcion": "anillos o empaques de las bocas", "dn_de": "dn_mm", "motivo": "la receta no lee la junta de cada boca: el número de empaques no consta"}
   }
 }

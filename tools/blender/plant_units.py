@@ -316,8 +316,9 @@ class Unit:
             self.materials[name] = mat
         return self.materials[name]
 
-    def part(self, name, shells, material_name):
-        """One closed mesh per part, with its own material and extras."""
+    def part(self, name, shells, material_name, pieces=None):
+        """One closed mesh per part, with its own material and extras; `pieces` is how many
+        units it stands for in the breakdown (D24), for the parts counted by the piece."""
         if not shells:
             return
         verts, faces = merge(shells)
@@ -332,6 +333,8 @@ class Unit:
         obj["redes_material"] = material_name
         for key, value in self.tags.items():
             obj[key] = value
+        if pieces is not None:
+            obj["redes_piezas"] = pieces
         self.parts.append(obj)
 
     def connections(self, connections, exit_at):

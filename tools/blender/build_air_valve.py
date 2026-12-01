@@ -57,8 +57,8 @@ def build(p):
         "redes_dn_mm": p["dn_mm"],
         "redes_dn_tuberia_mm": p["ports"][0]["dn_mm"],
     })
-    piece.part("collarin", [saddle], p["saddle_material"])
-    piece.part("cuerpo", [riser, flange, body, cowl], p["material"])
+    piece.part("collarin", [saddle], p["saddle_material"], 1)
+    piece.part("cuerpo", [riser, flange, body, cowl], p["material"], 1)
     piece.invert_anchor()
     for i, (port, x) in enumerate(zip(p["ports"], (-saddle_len / 2, saddle_len / 2)), start=1):
         piece.port_anchor(port, (x, 0.0, axis_z), i)

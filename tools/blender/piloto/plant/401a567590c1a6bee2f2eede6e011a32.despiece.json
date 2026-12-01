@@ -1,0 +1,72 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_plant_grit_chamber",
+  "componentes": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo",
+      "cantidad": 14.4375,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "muros",
+      "descripcion": "muros perimetrales y divisorios",
+      "cantidad": 18.45,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "vertederos",
+      "descripcion": "vertederos de control",
+      "cantidad": 0.855,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "banquetas",
+      "descripcion": "banquetas del canal",
+      "cantidad": 5.5251,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "compuertas",
+      "descripcion": "compuertas de canal",
+      "cantidad": 2,
+      "unidad": "u",
+      "material": "acero",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "purga",
+      "descripcion": "tubos de purga",
+      "cantidad": 2,
+      "unidad": "u",
+      "material": "pvc",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    }
+  ]
+}

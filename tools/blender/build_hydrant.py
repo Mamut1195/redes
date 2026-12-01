@@ -84,9 +84,10 @@ def build(p):
         "redes_altura_sobre_rasante_m": p["height_m"],
         "redes_profundidad_m": p["bury_depth_m"],
     })
-    piece.part("zapata_y_tubo", [buried], p["buried_material"])
-    piece.part("columna", [flange, column] + stubs, p["paint_material"])
-    piece.part("tapas_y_cuadradillo", caps + [nut], p["fittings_material"])
+    piece.part("zapata_y_tubo", [buried], p["buried_material"], 1)
+    piece.part("columna", [flange, column] + stubs, p["paint_material"], 1)
+    piece.part("tapas", caps, p["fittings_material"], len(caps))
+    piece.part("cuadradillo", [nut], p["fittings_material"], 1)
     piece.invert_anchor()
     piece.port_anchor(p["ports"][0], start, 1)
 

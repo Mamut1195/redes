@@ -22,5 +22,11 @@
     "paint_material": { "desde": "forma", "valor": "pintura_roja" },
     "fittings_material": { "desde": "forma", "valor": "laton" },
     "segments": { "desde": "forma", "valor": 32 }
+  },
+  "despiece": {
+    "zapata_y_tubo": {"medida": "piezas", "descripcion": "codo de pie (zapata) y tubo enterrado", "fuente": ["diseño", "receta"]},
+    "columna": {"medida": "piezas", "descripcion": "columna con sus bocas", "fuente": ["diseño", "receta"]},
+    "tapas": {"medida": "piezas", "descripcion": "tapas de las bocas", "fuente": ["diseño"]},
+    "cuadradillo": {"medida": "piezas", "descripcion": "cuadradillo de maniobra", "fuente": ["receta"]}
   }
 }

@@ -523,8 +523,9 @@ Todos los espesores son entradas. La forma va en el contrato versionado y entra 
 
 - Marco: Z arriba, metros, origen en el centro de la **cara inferior de la losa**. La solera (fondo del
   canal, cara superior de la losa) queda en `z = base_thickness_m` y la tapa en `z = base_thickness_m + depth_m`.
-- **Cuerpo** (`cuerpo`): losa, fuste y cono en un solo sólido de anillos apilados con vértices y caras
-  explícitos (`loft`). Excéntrico: la boca se desplaza hacia −X y esa pared sube vertical hasta el marco
+- **Losa de fondo, cuerpo y cono** (`losa_fondo`, `cuerpo`, `cono` o `losa_superior`): tres sólidos
+  de anillos apilados con vértices y caras explícitos (`loft`) que se tocan sin solaparse, un objeto
+  por componente del despiece (D24, F20-10; antes eran un solo sólido `cuerpo`). Excéntrico: la boca se desplaza hacia −X y esa pared sube vertical hasta el marco
   (como la paramétrica). Si el pozo es tan somero que el cono no cabe sobre el fuste mínimo, el cono
   cede altura; si le queda menos que el espesor de pared, se cierra con una **losa superior plana** del
   espesor de pared. Es una regla de forma (para aprobar).

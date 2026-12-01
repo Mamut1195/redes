@@ -46,14 +46,16 @@ fn pilot_manhole() -> (PathBuf, String) {
     )
 }
 
-/// Puts the versioned pilot `.glb` in the cache folder `cache`.
+/// Puts the versioned pilot `.glb` and its breakdown in the cache folder `cache`.
 fn cache_the_pilot(cache: &Path, key: &str) {
     std::fs::create_dir_all(cache).unwrap();
-    std::fs::copy(
-        repo().join(format!("tools/blender/piloto/{key}.glb")),
-        cache.join(format!("{key}.glb")),
-    )
-    .expect("the pilot .glb is versioned");
+    for ext in ["glb", "despiece.json"] {
+        std::fs::copy(
+            repo().join(format!("tools/blender/piloto/{key}.{ext}")),
+            cache.join(format!("{key}.{ext}")),
+        )
+        .expect("the pilot is versioned with its breakdown");
+    }
 }
 
 /// A library folder whose cache already holds the pilot manhole, and the pilot's parameters.
@@ -134,6 +136,13 @@ fn the_packaged_binary_finds_its_recipes_and_bakes_from_the_cache_without_blende
     assert!(
         library.join(CACHE_DIR).join(format!("{key}.glb")).is_file(),
         "the packaged piece is copied into the project's cache"
+    );
+    assert!(
+        library
+            .join(CACHE_DIR)
+            .join(format!("{key}.despiece.json"))
+            .is_file(),
+        "and so is its breakdown (D24)"
     );
 
     let (code, v) = run(

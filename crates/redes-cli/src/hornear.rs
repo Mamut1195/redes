@@ -40,6 +40,11 @@ pub const CODIGOS: &[(&str, &str, i32)] = &[
         "Blender salió con error o no escribió todas las piezas; la caché queda como estaba",
         1,
     ),
+    (
+        "E_DESPIECE_INVALIDO",
+        "el despiece que escribió la receta no cumple su contrato (componente sin declarar, otra unidad o cantidad imposible)",
+        1,
+    ),
 ];
 
 #[derive(clap::Args)]
@@ -87,6 +92,8 @@ fn from_core_error(e: &str) -> Envelope {
 }
 
 const RECIPE_SUFFIX: &str = ".receta.json";
+/// Extension of the breakdown next to `<key>.glb` (`<key>.despiece.json`, D24).
+const BREAKDOWN_EXT: &str = "despiece.json";
 /// Where the portable package keeps the recipes, next to `redes.exe` (D23).
 const PACKAGED_RECIPES: &str = "tools/blender";
 /// Where the package keeps the baked demo library (the chain demo's cache, F17-10).
@@ -376,9 +383,12 @@ fn record_pieces(
     let manifest_path = library.join("biblioteca.json");
     let mut manifest = Biblioteca::cargar(&manifest_path).map_err(io)?;
     for (key, set) in distinct {
-        let glb = std::fs::read(bake::cached_glb(library, key))
-            .map_err(|e| io(format!("E_IO_NOT_FOUND: {e}")))?;
-        manifest.insertar(bake::baked_entry(loaded, key, set, &glb).map_err(io)?);
+        let read = |path: PathBuf| {
+            std::fs::read(&path).map_err(|e| io(format!("E_IO_NOT_FOUND: {}: {e}", path.display())))
+        };
+        let glb = read(bake::cached_glb(library, key))?;
+        let breakdown = read(bake::cached_breakdown(library, key))?;
+        manifest.insertar(bake::baked_entry(loaded, key, set, &glb, &breakdown).map_err(io)?);
     }
     let in_use: BTreeSet<&str> = p
         .nodes
@@ -444,10 +454,12 @@ fn bake_missing(
     args: &HornearArgs,
     dry: bool,
 ) -> Result<BakeReport, Box<Envelope>> {
-    // The `.glb` is what the viewer draws; the `.blend` is the same bake opened for review.
-    let mut outputs = vec![("glb", "output")];
+    // The `.glb` is what the viewer draws, the breakdown is what `cantidades` sums (D24), and the
+    // `.blend` is the same bake opened for review. The breakdown has no job key: the recipe
+    // writes it next to the `.glb`.
+    let mut outputs = vec![("glb", Some("output")), (BREAKDOWN_EXT, None)];
     if !args.sin_blend {
-        outputs.push(("blend", "blend"));
+        outputs.push(("blend", Some("blend")));
     }
     let cached = |key: &str, ext: &str| library.join(bake::CACHE_DIR).join(format!("{key}.{ext}"));
     if !dry {
@@ -457,10 +469,10 @@ fn bake_missing(
     let packaged = packaged_cache();
     let available = |key: &str, ext: &str| {
         cached(key, ext).is_file()
-            || (ext == "glb"
+            || (ext != "blend"
                 && packaged
                     .as_ref()
-                    .is_some_and(|dir| dir.join(format!("{key}.glb")).is_file()))
+                    .is_some_and(|dir| dir.join(format!("{key}.{ext}")).is_file()))
     };
     let missing: Vec<&String> = sets
         .keys()
@@ -494,7 +506,9 @@ fn bake_missing(
         .map(|key| {
             let mut job = serde_json::to_value(&sets[*key]).expect("params serialise");
             for (ext, job_key) in &outputs {
-                job[*job_key] = json!(absolute(&staged(key, ext)).display().to_string());
+                if let Some(job_key) = job_key {
+                    job[*job_key] = json!(absolute(&staged(key, ext)).display().to_string());
+                }
             }
             job
         })
@@ -567,13 +581,15 @@ fn copy_packaged_pieces<'a>(
         return Ok(());
     }
     for key in keys {
-        let (from, to) = (
-            packaged.join(format!("{key}.glb")),
-            cache.join(format!("{key}.glb")),
-        );
-        if from.is_file() && !to.is_file() {
-            std::fs::create_dir_all(cache)?;
-            std::fs::copy(&from, &to)?;
+        for ext in ["glb", BREAKDOWN_EXT] {
+            let (from, to) = (
+                packaged.join(format!("{key}.{ext}")),
+                cache.join(format!("{key}.{ext}")),
+            );
+            if from.is_file() && !to.is_file() {
+                std::fs::create_dir_all(cache)?;
+                std::fs::copy(&from, &to)?;
+            }
         }
     }
     Ok(())

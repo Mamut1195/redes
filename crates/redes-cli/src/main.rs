@@ -845,6 +845,7 @@ fn biblioteca_importar(
         cerrada: medidas.as_ref().map(|c| c.cerrada()),
         extras,
         anclas,
+        despiece: Vec::new(),
         licencia: licencia.map(|s| s.to_string()),
         autor: autor.map(|s| s.to_string()),
     };

@@ -28,19 +28,34 @@ const WEIR: Pilot = Pilot {
 const DESANDER: Pilot = Pilot {
     recipe: "build_intake_desander",
     fixture: "desander",
-    parts: &["cuerpo", "purga", "agua"],
+    parts: &["losa_fondo", "muros", "purga", "agua"],
     materials: &["agua", "hormigon", "pvc"],
 };
 const LOAD_CHAMBER: Pilot = Pilot {
     recipe: "build_intake_load_chamber",
     fixture: "load_chamber",
-    parts: &["cuerpo", "vertedero", "tapa", "agua", "escalones"],
+    parts: &[
+        "losa_fondo",
+        "muros",
+        "losa_superior",
+        "vertedero",
+        "tapa",
+        "agua",
+        "escalones",
+    ],
     materials: &["agua", "fundicion", "hormigon", "polipropileno"],
 };
 const BREAK_CHAMBER: Pilot = Pilot {
     recipe: "build_intake_break_chamber",
     fixture: "break_chamber",
-    parts: &["cuerpo", "tapa", "agua", "escalones"],
+    parts: &[
+        "losa_fondo",
+        "muros",
+        "losa_superior",
+        "tapa",
+        "agua",
+        "escalones",
+    ],
     materials: &["agua", "fundicion", "hormigon", "polipropileno"],
 };
 const PILOTS: [&Pilot; 4] = [&WEIR, &DESANDER, &LOAD_CHAMBER, &BREAK_CHAMBER];

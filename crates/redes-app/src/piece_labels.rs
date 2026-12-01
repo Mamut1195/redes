@@ -184,6 +184,7 @@ mod tests {
             cerrada: None,
             anclas: Default::default(),
             extras: Default::default(),
+            despiece: Vec::new(),
             licencia: None,
             autor: None,
         };

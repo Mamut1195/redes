@@ -81,12 +81,12 @@ def build(p):
     th = p["weir_thickness_m"] / 2
     crest = ft + p["water_depth_m"]
 
-    body = [pu.box(-hx - t, hx + t, -hy - t, hy + t, 0.0, ft)]
-    body += pu.rect_walls(p["length_m"], p["width_m"], t, ft, top)
-    body += [pu.box(-hx, hx, y - t / 2, y + t / 2, ft, top)
-             for y in pu.divider_centres(-hy, hy, count, t)]
-    body += [pu.box(weir_x - th, weir_x + th, y0, y1, ft, crest) for y0, y1 in channels]
-    body += benches(p, channels, -hx, weir_x - th)
+    floor = [pu.box(-hx - t, hx + t, -hy - t, hy + t, 0.0, ft)]
+    walls = pu.rect_walls(p["length_m"], p["width_m"], t, ft, top)
+    walls += [pu.box(-hx, hx, y - t / 2, y + t / 2, ft, top)
+              for y in pu.divider_centres(-hy, hy, count, t)]
+    weirs = [pu.box(weir_x - th, weir_x + th, y0, y1, ft, crest) for y0, y1 in channels]
+    gate_shells = gates(p, channels, hx, top)
     radius = p["drain_dn_mm"] / 2000.0
     drains = [
         pu.cylinder((-hx + p["gate_offset_m"], (y0 + y1) / 2, ft + radius),
@@ -99,9 +99,13 @@ def build(p):
         "redes_altura_m": p["height_m"],
         "redes_espesor_m": t,
     })
-    unit.part("cuerpo", body, p["body_material"])
-    unit.part("compuertas", gates(p, channels, hx, top), p["gate_material"])
-    unit.part("purga", drains, p["drain_material"])
+    unit.part("losa_fondo", floor, p["body_material"])
+    unit.part("muros", walls, p["body_material"])
+    unit.part("vertederos", weirs, p["body_material"])
+    unit.part("banquetas", benches(p, channels, -hx, weir_x - th), p["body_material"])
+    # Each gate is a plate and its stem.
+    unit.part("compuertas", gate_shells, p["gate_material"], len(gate_shells) // 2)
+    unit.part("purga", drains, p["drain_material"], len(drains))
     unit.connections(p["connections"], lambda a: pu.rect_exit(a, hx + t, hy + t))
     unit.link(
         "Baked by tools/blender/build_plant_grit_chamber.py (docs/familias/F17-07-planta.md).\n"

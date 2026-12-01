@@ -47,10 +47,11 @@ def build(p):
     top = ft + p["height_m"]
     water = ft + p["water_depth_m"]
     seg = p["segments"]
-    body = pu.loft([
-        (0.0, 0.0), (ro, 0.0), (ro, top), (ri, top), (ri, ft + p["floor_rise_m"]),
+    floor = pu.loft([
+        (0.0, 0.0), (ro, 0.0), (ro, ft), (ri, ft), (ri, ft + p["floor_rise_m"]),
         (p["sump_diameter_m"] / 2, ft), (0.0, ft),
     ], seg)
+    wall = pu.loft([(ri, ft), (ro, ft), (ro, top), (ri, top)], seg)
     lw, lt = p["launder_width_m"], p["launder_plate_m"]
     inner_lip = ri - lw
     launder = pu.loft([
@@ -75,11 +76,13 @@ def build(p):
         "redes_altura_m": p["height_m"],
         "redes_espesor_m": t,
     })
-    unit.part("cuerpo", [body, column], p["body_material"])
-    unit.part("canaleta", [launder], p["launder_material"])
-    unit.part("campana", [feed_well], p["metal_material"])
-    unit.part("puente", [bridge], p["metal_material"])
-    unit.part("purga", [drain], p["drain_material"])
+    unit.part("losa_fondo", [floor], p["body_material"])
+    unit.part("muros", [wall], p["body_material"])
+    unit.part("columna", [column], p["body_material"])
+    unit.part("canaleta", [launder], p["launder_material"], 1)
+    unit.part("campana", [feed_well], p["metal_material"], 1)
+    unit.part("puente", [bridge], p["metal_material"], 1)
+    unit.part("purga", [drain], p["drain_material"], 1)
     unit.connections(p["connections"], lambda a: pu.circle_exit(a, ro))
     unit.link(
         "Baked by tools/blender/build_plant_clarifier.py (docs/familias/F17-07-planta.md).\n"

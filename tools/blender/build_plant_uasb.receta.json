@@ -29,5 +29,12 @@
     "inlet_wall_offset_m": { "desde": "forma", "valor": 0.6, "unidad": "m" },
     "inlet_material": { "desde": "forma", "valor": "pvc" },
     "segments": { "desde": "forma", "valor": 16 }
+  },
+  "despiece": {
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño"]},
+    "muros": {"medida": "volumen", "descripcion": "muros perimetrales y divisorios", "fuente": ["diseño"]},
+    "separadores": {"medida": "piezas", "descripcion": "separadores trifásicos (campanas)", "fuente": ["diseño"]},
+    "canaletas": {"medida": "piezas", "descripcion": "canaletas de recolección", "fuente": ["diseño", "receta"]},
+    "entradas": {"medida": "piezas", "descripcion": "tubos de entrada", "fuente": ["diseño"]}
   }
 }

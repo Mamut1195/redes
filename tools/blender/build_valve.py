@@ -142,8 +142,9 @@ def build(p):
         body, operator = check(p, dn, axis_z, length, flow_sign(p["ports"]))
 
     piece = Piece(FAMILY, p["subtype"], f"DN{p['dn_mm']:g}", {"redes_dn_mm": p["dn_mm"]})
-    piece.part("cuerpo", body + flanges(p, dn, length, axis_z), p["material"])
-    piece.part("accionamiento", operator, p["operator_material"])
+    piece.part("cuerpo", body, p["material"], 1)
+    piece.part("bridas", flanges(p, dn, length, axis_z), p["material"], 2)
+    piece.part("accionamiento", operator, p["operator_material"], 1)
     piece.invert_anchor()
     for i, (port, x) in enumerate(zip(p["ports"], (-length / 2, length / 2)), start=1):
         piece.port_anchor(port, (x, 0.0, axis_z), i)

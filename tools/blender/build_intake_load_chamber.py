@@ -136,17 +136,29 @@ def merge(shells):
     return verts, faces
 
 
-def body_shells(p, g):
-    """Floor slab, four walls and the roof slab around the access opening."""
+def floor_slab_shells(p, g):
     t, hx, hy = g["t"], g["hx"], g["hy"]
-    floor, ceiling, top = g["floor"], g["ceiling"], g["top"]
-    ox0, ox1, oh = g["opening"]
+    return [box(-hx - t, hx + t, -hy - t, hy + t, 0.0, g["floor"])]
+
+
+def wall_shells(p, g):
+    """Four walls on the floor slab, up to the underside of the roof slab."""
+    t, hx, hy = g["t"], g["hx"], g["hy"]
+    floor, ceiling = g["floor"], g["ceiling"]
     return [
-        box(-hx - t, hx + t, -hy - t, hy + t, 0.0, floor),
         box(-hx - t, hx + t, hy, hy + t, floor, ceiling),
         box(-hx - t, hx + t, -hy - t, -hy, floor, ceiling),
         box(hx, hx + t, -hy, hy, floor, ceiling),
         box(-hx - t, -hx, -hy, hy, floor, ceiling),
+    ]
+
+
+def roof_slab_shells(p, g):
+    """The roof slab around the access opening."""
+    t, hx, hy = g["t"], g["hx"], g["hy"]
+    ceiling, top = g["ceiling"], g["top"]
+    ox0, ox1, oh = g["opening"]
+    return [
         box(-hx - t, ox0, -hy - t, hy + t, ceiling, top),
         box(ox1, hx + t, -hy - t, hy + t, ceiling, top),
         box(ox0, ox1, -hy - t, -oh, ceiling, top),
@@ -279,7 +291,9 @@ def tag(obj, p, part, mat_name):
 def build(p):
     g = layout(p)
     parts = [
-        ("cuerpo", body_shells(p, g), p["body_material"]),
+        ("losa_fondo", floor_slab_shells(p, g), p["body_material"]),
+        ("muros", wall_shells(p, g), p["body_material"]),
+        ("losa_superior", roof_slab_shells(p, g), p["body_material"]),
         ("vertedero", weir_shells(p, g), p["body_material"]),
         ("tapa", [cover_shell(p, g)], p["cover_material"]),
         ("agua", [water_shell(p, g)], WATER),
@@ -292,12 +306,16 @@ def build(p):
     )
     scene = bpy.context.scene
     scene.collection.objects.link(root)
+    # The parts the breakdown counts by pieces (D24); the others by their volume.
+    pieces = {"tapa": 1, "escalones": len(rung_heights(p, g))}
     materials = {}
     for part, shells, mat_name in parts:
         if mat_name not in materials:
             materials[mat_name] = material(mat_name)
         obj = mesh_object(part, shells, materials[mat_name])
         tag(obj, p, part, mat_name)
+        if part in pieces:
+            obj["redes_piezas"] = pieces[part]
         obj.parent = root
         scene.collection.objects.link(obj)
     invert = anchor(INVERT_ANCHOR, (0.0, 0.0, g["z"](0.0)), {"redes_parte": "solera"})

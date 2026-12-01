@@ -1342,6 +1342,9 @@ pub struct Entrada {
     /// Datos maestros declarados en Blender (`extras` de glTF).
     #[serde(default)]
     pub extras: std::collections::BTreeMap<String, String>,
+    /// Breakdown of a baked piece (D24): what its recipe wrote next to the `.glb`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub despiece: Vec<crate::breakdown::Component>,
     #[serde(default)]
     pub licencia: Option<String>,
     #[serde(default)]
@@ -1518,6 +1521,7 @@ mod tests {
             cerrada: Some(true),
             extras: Default::default(),
             anclas: Default::default(),
+            despiece: Vec::new(),
             licencia: None,
             autor: None,
         });
@@ -1732,6 +1736,7 @@ mod tests_aplicar {
                 cerrada: Some(true),
                 anclas: Default::default(),
                 extras: Default::default(),
+                despiece: Vec::new(),
                 licencia: None,
                 autor: None,
             }],

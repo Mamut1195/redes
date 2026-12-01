@@ -39,9 +39,9 @@ def build(p):
     t, ft = p["wall_thickness_m"], p["floor_thickness_m"]
     top = ft + p["wall_height_m"]
     spans = pu.bays(-hx, hx, cells, t)
-    body = [pu.box(-hx - t, hx + t, -hy - t, hy + t, 0.0, ft)]
-    body += pu.rect_walls(p["length_m"], p["width_m"], t, ft, top)
-    body += pu.cross_walls(pu.divider_centres(-hx, hx, cells, t), t, p["width_m"], ft, top)
+    floor = [pu.box(-hx - t, hx + t, -hy - t, hy + t, 0.0, ft)]
+    walls = pu.rect_walls(p["length_m"], p["width_m"], t, ft, top)
+    walls += pu.cross_walls(pu.divider_centres(-hx, hx, cells, t), t, p["width_m"], ft, top)
     sand = ft + p["gravel_depth_m"]
     radius = p["drain_dn_mm"] / 2000.0
     drains = [
@@ -55,12 +55,13 @@ def build(p):
         "redes_altura_m": p["wall_height_m"],
         "redes_espesor_m": t,
     })
-    unit.part("cuerpo", body, p["body_material"])
+    unit.part("losa_fondo", floor, p["body_material"])
+    unit.part("muros", walls, p["body_material"])
     unit.part("grava", [pu.box(x0, x1, -hy, hy, ft, sand) for x0, x1 in spans],
               p["gravel_material"])
     unit.part("arena", [pu.box(x0, x1, -hy, hy, sand, sand + p["sand_depth_m"])
                         for x0, x1 in spans], p["sand_material"])
-    unit.part("drenes", drains, p["drain_material"])
+    unit.part("drenes", drains, p["drain_material"], len(drains))
     unit.connections(p["connections"], lambda a: pu.rect_exit(a, hx + t, hy + t))
     unit.link(
         "Baked by tools/blender/build_plant_drying_bed.py (docs/familias/F17-07-planta.md).\n"

@@ -30,5 +30,13 @@
     "launder_material": { "desde": "forma", "valor": "fibra_vidrio" },
     "drain_material": { "desde": "forma", "valor": "pvc" },
     "segments": { "desde": "forma", "valor": 24 }
+  },
+  "despiece": {
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño"]},
+    "tolva": {"medida": "volumen", "descripcion": "tolva de lodos", "fuente": ["diseño"]},
+    "muros": {"medida": "volumen", "descripcion": "muros", "fuente": ["diseño"]},
+    "pantalla_difusora": {"medida": "piezas", "descripcion": "pantalla difusora", "fuente": ["diseño"]},
+    "canaletas": {"medida": "piezas", "descripcion": "canaletas de recolección", "fuente": ["diseño"]},
+    "purga": {"medida": "piezas", "descripcion": "tubo de purga de lodos", "fuente": ["diseño"]}
   }
 }

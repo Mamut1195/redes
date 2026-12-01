@@ -41,8 +41,8 @@ def build(p):
     drop = pu.prism_xz(
         [(-hx, ft), (toe, ft), (toe - p["drop_run_m"], crest), (-hx, crest)], -hy, hy
     )
-    body = [pu.box(-hx - t, hx + t, -hy - t, hy + t, 0.0, ft)]
-    body += pu.rect_walls(p["length_m"], p["width_m"], t, ft, top)
+    floor = [pu.box(-hx - t, hx + t, -hy - t, hy + t, 0.0, ft)]
+    walls = pu.rect_walls(p["length_m"], p["width_m"], t, ft, top)
 
     unit = pu.Unit(FAMILY, SUBTYPE, ft, {
         "redes_largo_m": p["length_m"],
@@ -50,7 +50,8 @@ def build(p):
         "redes_altura_m": p["height_m"],
         "redes_espesor_m": t,
     })
-    unit.part("cuerpo", body, p["body_material"])
+    unit.part("losa_fondo", floor, p["body_material"])
+    unit.part("muros", walls, p["body_material"])
     unit.part("caida", [drop], p["body_material"])
     unit.connections(p["connections"], lambda a: pu.rect_exit(a, hx + t, hy + t))
     unit.link(

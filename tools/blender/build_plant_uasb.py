@@ -61,9 +61,9 @@ def build(p):
     inlets = pu.require_count(p, "inlet_count")
     chambers = pu.bays(-hx, hx, count, t)
 
-    body = [pu.box(-hx - t, hx + t, -hy - t, hy + t, 0.0, ft)]
-    body += pu.rect_walls(p["length_m"], p["width_m"], t, ft, top)
-    body += pu.cross_walls(pu.divider_centres(-hx, hx, count, t), t, p["width_m"], ft, top)
+    floor = [pu.box(-hx - t, hx + t, -hy - t, hy + t, 0.0, ft)]
+    walls = pu.rect_walls(p["length_m"], p["width_m"], t, ft, top)
+    walls += pu.cross_walls(pu.divider_centres(-hx, hx, count, t), t, p["width_m"], ft, top)
 
     zt = water - p["hood_top_below_water_m"]
     zb = zt - p["hood_height_m"]
@@ -91,10 +91,11 @@ def build(p):
         "redes_altura_m": p["height_m"],
         "redes_espesor_m": t,
     })
-    unit.part("cuerpo", body, p["body_material"])
-    unit.part("separadores", hoods, p["hood_material"])
-    unit.part("canaletas", launders, p["launder_material"])
-    unit.part("entradas", pipes, p["inlet_material"])
+    unit.part("losa_fondo", floor, p["body_material"])
+    unit.part("muros", walls, p["body_material"])
+    unit.part("separadores", hoods, p["hood_material"], count * hoods_each)
+    unit.part("canaletas", launders, p["launder_material"], count * (hoods_each - 1))
+    unit.part("entradas", pipes, p["inlet_material"], len(pipes))
     unit.connections(p["connections"], lambda a: pu.rect_exit(a, hx + t, hy + t))
     unit.link(
         "Baked by tools/blender/build_plant_uasb.py (docs/familias/F17-07-planta.md).\n"

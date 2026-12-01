@@ -26,5 +26,13 @@
     "stem_height_m": { "desde": "forma", "valor": 0.8, "unidad": "m" },
     "drain_material": { "desde": "forma", "valor": "pvc" },
     "segments": { "desde": "forma", "valor": 16 }
+  },
+  "despiece": {
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño"]},
+    "muros": {"medida": "volumen", "descripcion": "muros perimetrales y divisorios", "fuente": ["diseño"]},
+    "vertederos": {"medida": "volumen", "descripcion": "vertederos de control", "fuente": ["diseño"]},
+    "banquetas": {"medida": "volumen", "descripcion": "banquetas del canal", "fuente": ["diseño", "receta"]},
+    "compuertas": {"medida": "piezas", "descripcion": "compuertas de canal", "fuente": ["diseño"]},
+    "purga": {"medida": "piezas", "descripcion": "tubos de purga", "fuente": ["diseño"]}
   }
 }

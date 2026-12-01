@@ -65,11 +65,12 @@ def build(p):
     hx, hy = p["channel_length_m"] / 2, p["width_m"] / 2
     t, ft = p["wall_thickness_m"], p["floor_thickness_m"]
     top = ft + p["screen_height_m"]
-    channel = [
-        pu.box(-hx, hx, -hy - t, hy + t, 0.0, ft),
+    floor = [pu.box(-hx, hx, -hy - t, hy + t, 0.0, ft)]
+    walls = [
         pu.box(-hx, hx, -hy - t, -hy, ft, top),
         pu.box(-hx, hx, hy, hy + t, ft, top),
     ]
+    bar_shells = bars(p, ft)
     head = run_of(p) / 2
     housing = pu.box(head - p["housing_depth_m"] / 2, head + p["housing_depth_m"] / 2,
                      -hy - t, hy + t, top, top + p["housing_height_m"])
@@ -78,9 +79,10 @@ def build(p):
         "redes_altura_m": p["screen_height_m"],
         "redes_espesor_m": t,
     })
-    unit.part("canal", channel, p["channel_material"])
-    unit.part("barras", bars(p, ft), p["bar_material"])
-    unit.part("rastrillo", [housing], p["bar_material"])
+    unit.part("losa_fondo", floor, p["channel_material"])
+    unit.part("muros", walls, p["channel_material"])
+    unit.part("barras", bar_shells, p["bar_material"], len(bar_shells))
+    unit.part("rastrillo", [housing], p["bar_material"], 1)
     unit.connections(p["connections"], lambda a: pu.rect_exit(a, hx, hy + t))
     unit.link(
         "Baked by tools/blender/build_plant_screen.py (docs/familias/F17-07-planta.md).\n"

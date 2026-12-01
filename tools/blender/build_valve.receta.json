@@ -43,5 +43,12 @@
       }
     },
     "segments": { "desde": "forma", "valor": 32 }
+  },
+  "despiece": {
+    "cuerpo": {"medida": "piezas", "descripcion": "cuerpo de la válvula", "fuente": ["diseño"]},
+    "bridas": {"medida": "piezas", "descripcion": "bridas de la válvula", "fuente": ["diseño", "receta"]},
+    "accionamiento": {"medida": "piezas", "descripcion": "volante o actuador", "fuente": ["receta"]},
+    "pernos": {"medida": "sin_dato", "unidad": "u", "descripcion": "pernos de las bridas", "dn_de": "dn_mm", "motivo": "el número y el diámetro de los pernos son del catálogo de bridas, que el proyecto no trae"},
+    "empaques": {"medida": "sin_dato", "unidad": "u", "descripcion": "empaques de las bridas", "dn_de": "dn_mm", "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"}
   }
 }

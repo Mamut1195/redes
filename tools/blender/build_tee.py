@@ -111,7 +111,7 @@ def build(p):
         "redes_dn_ramal_mm": p["branch_dn_mm"],
         "redes_fuente": p["specification"]["fuente"],
     })
-    piece.part("cuerpo", body, p["material"])
+    piece.part("cuerpo", body, p["material"], 1)
     piece.part("embocaduras", sockets, p["material"])
     piece.invert_anchor()
     for i, port in enumerate(p["ports"], start=1):

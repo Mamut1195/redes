@@ -14,5 +14,10 @@
     "connections": { "desde": "conexiones" },
     "floor_thickness_m": { "desde": "forma", "valor": 0.25, "unidad": "m" },
     "drop_run_m": { "desde": "forma", "valor": 0.4, "unidad": "m" }
+  },
+  "despiece": {
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño"]},
+    "muros": {"medida": "volumen", "descripcion": "muros", "fuente": ["diseño"]},
+    "caida": {"medida": "volumen", "descripcion": "rampa de caída", "fuente": ["diseño"]}
   }
 }

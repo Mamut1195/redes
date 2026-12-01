@@ -91,8 +91,8 @@ def build(p):
     t, ft = p["wall_thickness_m"], p["floor_thickness_m"]
     top = ft + p["height_m"]
     block, outer, hopper_x = hopper(p, hx, hy)
-    body = pu.slab_around(-hx - t, hx + t, -hy - t, hy + t, 0.0, ft, outer)
-    body += [block] + pu.rect_walls(p["length_m"], p["width_m"], t, ft, top)
+    floor = pu.slab_around(-hx - t, hx + t, -hy - t, hy + t, 0.0, ft, outer)
+    walls = pu.rect_walls(p["length_m"], p["width_m"], t, ft, top)
     radius = p["drain_dn_mm"] / 2000.0
     drain_z = ft - p["hopper_depth_m"] + radius
     drain = pu.cylinder((hopper_x, 0.0, drain_z), (-hx - t - pu.STUB_PAST_WALL_M, 0.0, drain_z), radius,
@@ -104,10 +104,12 @@ def build(p):
         "redes_altura_m": p["height_m"],
         "redes_espesor_m": t,
     })
-    unit.part("cuerpo", body, p["body_material"])
-    unit.part("pantalla_difusora", diffuser(p, hx, hy), p["diffuser_material"])
-    unit.part("canaletas", launders(p, hx, hy), p["launder_material"])
-    unit.part("purga", [drain], p["drain_material"])
+    unit.part("losa_fondo", floor, p["body_material"])
+    unit.part("tolva", [block], p["body_material"])
+    unit.part("muros", walls, p["body_material"])
+    unit.part("pantalla_difusora", diffuser(p, hx, hy), p["diffuser_material"], 1)
+    unit.part("canaletas", launders(p, hx, hy), p["launder_material"], p["launder_count"])
+    unit.part("purga", [drain], p["drain_material"], 1)
     unit.connections(p["connections"], lambda a: pu.rect_exit(a, hx + t, hy + t))
     unit.link(
         "Baked by tools/blender/build_plant_sedimentator.py (docs/familias/F17-07-planta.md).\n"

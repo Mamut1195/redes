@@ -22,9 +22,12 @@ The empties "entrada" (x = 0) and "salida" (x = laying length) mark both ends of
 Parts (each a closed solid of revolution with explicit vertices and faces):
 - "cuerpo": barrel from the spigot end (with its chamfer) to where the bell starts. The viewer
   stretches only this part to draw the cut segment at the end of a link.
-- "campana": bell (taper and socket, with the gasket groove) or, for butt-fused pipes, the weld bead.
+- "campana": bell (taper and socket, with the gasket groove).
+- "cordon": the weld bead of a butt-fused pipe, which has no bell.
 - "junta": rubber ring in the socket groove (only in rubber-ring joints; a cemented socket has
   neither groove nor ring).
+Each part is one row of the segment's breakdown (D24); the viewer and `cantidades` multiply the
+segment by the pipes of each link.
 """
 
 import math
@@ -291,6 +294,8 @@ def tag(obj, p, g, part, mat_name):
     obj["redes_largo_tendido_m"] = g["length"]
     obj["redes_junta"] = g["joint"]
     obj["redes_fuente"] = p["specification"]["fuente"]
+    # One baked segment is one pipe, bell or joint: the run multiplies them (D24).
+    obj["redes_piezas"] = 1
 
 
 def build(p):
@@ -300,7 +305,7 @@ def build(p):
                         colour(p["system"], p["pipe_material"]))
     parts = [("cuerpo", barrel_outline(g), pipe_mat, p["pipe_material"])]
     if g["fused"]:
-        parts.append(("campana", bead_outline(g), pipe_mat, p["pipe_material"]))
+        parts.append(("cordon", bead_outline(g), pipe_mat, p["pipe_material"]))
     else:
         parts.append(("campana", bell_outline(p, g), pipe_mat, p["pipe_material"]))
     if g["ring"]:

@@ -22,5 +22,11 @@
     "body_od_dn": { "desde": "forma", "valor": 1.6 },
     "body_height_dn": { "desde": "forma", "valor": 2.2 },
     "segments": { "desde": "forma", "valor": 32 }
+  },
+  "despiece": {
+    "collarin": {"medida": "piezas", "descripcion": "collarín de derivación", "fuente": ["diseño", "receta"]},
+    "cuerpo": {"medida": "piezas", "descripcion": "ventosa (cuerpo y brida)", "fuente": ["diseño"]},
+    "pernos": {"medida": "sin_dato", "unidad": "u", "descripcion": "pernos de la brida", "dn_de": "dn_mm", "motivo": "el número y el diámetro de los pernos son del catálogo de bridas, que el proyecto no trae"},
+    "empaques": {"medida": "sin_dato", "unidad": "u", "descripcion": "empaque de la brida", "dn_de": "dn_mm", "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"}
   }
 }

@@ -429,6 +429,9 @@ pub struct Recipe {
     /// geometry as much as the script does, so they are part of the cache key.
     #[serde(rename = "modulos", default)]
     pub modules: Vec<String>,
+    /// The components of the piece and how each is quantified (D24); every recipe declares it.
+    #[serde(rename = "despiece")]
+    pub breakdown: crate::breakdown::Contract,
 }
 
 /// How the viewer turns and lifts a baked piece onto its object.
@@ -494,6 +497,13 @@ impl LoadedRecipe {
             return Err(format!(
                 "E_RECETA_INVALIDA: esquema {} (se espera {RECIPE_SCHEMA})",
                 recipe.schema
+            ));
+        }
+        let problems = crate::breakdown::contract_problems(&recipe.breakdown, &recipe.params);
+        if !problems.is_empty() {
+            return Err(format!(
+                "E_RECETA_INVALIDA: despiece: {}",
+                problems.join("; ")
             ));
         }
         let dir = contract.parent().unwrap_or(Path::new("."));
@@ -1422,6 +1432,13 @@ pub fn cached_glb(library_dir: &Path, key: &str) -> PathBuf {
     library_dir.join(CACHE_DIR).join(format!("{key}.glb"))
 }
 
+/// Breakdown the recipe wrote next to a cached piece (D24).
+pub fn cached_breakdown(library_dir: &Path, key: &str) -> PathBuf {
+    library_dir
+        .join(CACHE_DIR)
+        .join(format!("{key}{}", crate::breakdown::BREAKDOWN_SUFFIX))
+}
+
 /// Review scene saved next to a cached piece. Not deterministic (Blender stores timestamps),
 /// so it never takes part in the key or in byte comparisons.
 pub fn cached_blend(library_dir: &Path, key: &str) -> PathBuf {
@@ -1449,13 +1466,16 @@ pub fn bake_extras(recipe_name: &str, key: &str, params: &ParamSet) -> BTreeMap<
     out
 }
 
-/// Manifest entry of a baked piece, measured from its `.glb` like an imported one.
+/// Manifest entry of a baked piece, measured from its `.glb` like an imported one, with the
+/// breakdown the recipe wrote next to it, checked against the recipe's contract (D24).
 pub fn baked_entry(
     loaded: &LoadedRecipe,
     key: &str,
     params: &ParamSet,
     glb: &[u8],
+    breakdown: &[u8],
 ) -> Result<Entrada, String> {
+    let despiece = crate::breakdown::read_piece_breakdown(breakdown, &loaded.recipe.breakdown)?;
     let model = biblioteca::leer_glb(glb).map_err(|e| format!("E_GLB_INVALIDO: {e}"))?;
     let measured = biblioteca::cantidades_glb(glb).ok();
     let mut extras = model.extras;
@@ -1492,6 +1512,7 @@ pub fn baked_entry(
         cerrada: measured.as_ref().map(|c| c.cerrada()),
         anclas: biblioteca::anclas_de_glb(glb).unwrap_or_default(),
         extras,
+        despiece,
         // The recipes live in this MIT repository.
         licencia: Some("MIT".into()),
         autor: Some(format!("receta:{}", loaded.name)),
@@ -1828,7 +1849,7 @@ mod tests {
                 .collect(),
         )]))
         .unwrap();
-        let entry = baked_entry(&r, &r.key(&set), &set, &glb).unwrap();
+        let entry = baked_entry(&r, &r.key(&set), &set, &glb, &pipe_breakdown()).unwrap();
         assert_eq!(entry.dn_mm, Some(200));
         assert_eq!(entry.familia, "saneamiento.tuberia");
     }
@@ -2181,6 +2202,7 @@ mod tests {
             cerrada: None,
             anclas: BTreeMap::from([(biblioteca::ANCLA_SOLERA.to_string(), [0.0f32, 0.0, 0.0])]),
             extras: BTreeMap::new(),
+            despiece: Vec::new(),
             licencia: None,
             autor: None,
         };
@@ -2366,7 +2388,7 @@ mod tests {
         let why = r.recipe.catalogue_source_for_link(&p, &l).unwrap();
         assert!(why.unwrap_err().contains("no tiene catálogo de agua"));
 
-        let entry = baked_entry(&r, &r.key(&set), &set, &tiny_glb()).unwrap();
+        let entry = baked_entry(&r, &r.key(&set), &set, &tiny_glb(), &pipe_breakdown()).unwrap();
         assert_eq!(entry.extras[SPEC_EXTRA], NO_MANUFACTURER_SPEC);
         let (line, values) = piece_source(&entry).unwrap();
         assert_eq!(line, NO_MANUFACTURER_SPEC);
@@ -2573,6 +2595,23 @@ mod tests {
         let mut claims_a_catalogue = given.clone();
         claims_a_catalogue.insert("outside_diameter_m".into(), Json::from(0.21));
         assert!(r.recipe.params_from_given(&claims_a_catalogue).is_err());
+    }
+
+    /// The breakdown `build_pipe.py` writes for one PVC segment with a rubber ring.
+    fn pipe_breakdown() -> Vec<u8> {
+        let row = |name: &str, material: &str| {
+            serde_json::json!({
+                "componente": name, "descripcion": name, "cantidad": 1, "unidad": "u",
+                "material": material, "dn_mm": 200, "clase": null,
+                "fuente": "receta (sin especificación de fabricante)", "motivo": null,
+            })
+        };
+        serde_json::to_vec(&serde_json::json!({
+            "schema": crate::breakdown::BREAKDOWN_SCHEMA,
+            "receta": "build_pipe",
+            "componentes": [row("cuerpo", "PVC"), row("campana", "PVC"), row("junta", "caucho")],
+        }))
+        .unwrap()
     }
 
     fn tiny_glb() -> Vec<u8> {

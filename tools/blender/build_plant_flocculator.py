@@ -69,16 +69,17 @@ def build(p):
         shell = pu.box(x - thickness / 2, x + thickness / 2, y0, y1, ft, top)
         (concrete if kind == "divider" else plates).append(shell)
 
-    body = [pu.box(-hx - t, hx + t, -hy - t, hy + t, 0.0, ft)]
-    body += pu.rect_walls(p["length_m"], p["width_m"], t, ft, top) + concrete
+    floor = [pu.box(-hx - t, hx + t, -hy - t, hy + t, 0.0, ft)]
+    walls = pu.rect_walls(p["length_m"], p["width_m"], t, ft, top) + concrete
     unit = pu.Unit(FAMILY, SUBTYPE, ft, {
         "redes_largo_m": p["length_m"],
         "redes_ancho_m": p["width_m"],
         "redes_altura_m": p["height_m"],
         "redes_espesor_m": t,
     })
-    unit.part("cuerpo", body, p["body_material"])
-    unit.part("pantallas", plates, p["baffle_material"])
+    unit.part("losa_fondo", floor, p["body_material"])
+    unit.part("muros", walls, p["body_material"])
+    unit.part("pantallas", plates, p["baffle_material"], len(plates))
     unit.connections(p["connections"], lambda a: pu.rect_exit(a, hx + t, hy + t))
     unit.link(
         "Baked by tools/blender/build_plant_flocculator.py (docs/familias/F17-07-planta.md).\n"

@@ -80,5 +80,11 @@
     "bead_width_ratio": { "desde": "forma", "valor": 1.5 },
     "bead_height_ratio": { "desde": "forma", "valor": 0.6 },
     "segments": { "desde": "forma", "valor": 24 }
+  },
+  "despiece": {
+    "cuerpo": { "medida": "piezas", "descripcion": "tubo de longitud comercial", "fuente": ["diseño", { "especificacion": "segment_length_m" }] },
+    "campana": { "medida": "piezas", "descripcion": "campana del tubo (de fábrica, va con el tubo)", "fuente": [{ "especificacion": "joint_type" }], "opcional": true },
+    "cordon": { "medida": "piezas", "descripcion": "soldadura por termofusión", "fuente": [{ "especificacion": "joint_type" }], "opcional": true },
+    "junta": { "medida": "piezas", "descripcion": "anillo de caucho de la junta", "fuente": [{ "especificacion": "joint_type" }], "opcional": true }
   }
 }

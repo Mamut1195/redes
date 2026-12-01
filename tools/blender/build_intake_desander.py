@@ -128,12 +128,17 @@ def merge(shells):
     return verts, faces
 
 
-def basin_shells(p, g):
-    """Floor slab under the whole footprint and four walls standing on it."""
+def floor_slab_shells(p, g):
+    """Floor slab under the whole footprint."""
+    t, hx, hy = g["t"], g["hx"], g["hy"]
+    return [box(-hx - t, hx + t, -hy - t, hy + t, 0.0, g["z"](g["bottom"]))]
+
+
+def wall_shells(p, g):
+    """Four walls standing on the floor slab."""
     z, t, hx, hy = g["z"], g["t"], g["hx"], g["hy"]
     floor, top = z(g["bottom"]), z(g["bottom"] + p["wall_height_m"])
     return [
-        box(-hx - t, hx + t, -hy - t, hy + t, 0.0, floor),
         box(-hx - t, hx + t, hy, hy + t, floor, top),
         box(-hx - t, hx + t, -hy - t, -hy, floor, top),
         box(hx, hx + t, -hy, hy, floor, top),
@@ -232,7 +237,8 @@ def tag(obj, p, part, mat_name):
 def build(p):
     g = layout(p)
     parts = [
-        ("cuerpo", basin_shells(p, g), p["body_material"]),
+        ("losa_fondo", floor_slab_shells(p, g), p["body_material"]),
+        ("muros", wall_shells(p, g), p["body_material"]),
         ("purga", [purge_shell(p, g)], p["purge_material"]),
         ("agua", [water_shell(p, g)], WATER),
     ]
@@ -247,6 +253,9 @@ def build(p):
             materials[mat_name] = material(mat_name)
         obj = mesh_object(part, shells, materials[mat_name])
         tag(obj, p, part, mat_name)
+        if part == "purga":
+            obj["redes_piezas"] = 1
+            obj["redes_dn_mm"] = p["purge_dn_mm"]
         obj.parent = root
         scene.collection.objects.link(obj)
     invert = anchor(INVERT_ANCHOR, (0.0, 0.0, g["z"](0.0)), {"redes_parte": "solera"})

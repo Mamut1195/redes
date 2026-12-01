@@ -19,5 +19,12 @@
     "sand_material": { "desde": "forma", "valor": "arena" },
     "drain_material": { "desde": "forma", "valor": "pvc" },
     "segments": { "desde": "forma", "valor": 16 }
+  },
+  "despiece": {
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño"]},
+    "muros": {"medida": "volumen", "descripcion": "muros perimetrales y divisorios", "fuente": ["diseño"]},
+    "grava": {"medida": "volumen", "descripcion": "capa de grava", "fuente": ["diseño"]},
+    "arena": {"medida": "volumen", "descripcion": "capa de arena", "fuente": ["diseño"]},
+    "drenes": {"medida": "piezas", "descripcion": "tubos de drenaje (uno por celda)", "fuente": ["diseño"]}
   }
 }

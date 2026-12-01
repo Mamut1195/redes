@@ -984,6 +984,33 @@ $mutaciones = @(
         Prueba = "a_piece_running_past_the_camera_is_cut_where_the_view_starts"
         Paquete = "redes-core"
         Que = "descartar entero el tubo comercial que pasa junto a la camara (F20-14)"
+    },
+    @{
+        Nombre = "despiece-unidad-libre"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'if row\.unit != unit \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_breakdown_that_breaks_its_contract_says_where"
+        Paquete = "redes-core"
+        Que = "aceptar un despiece con otra unidad que la del contrato (F20-10)"
+    },
+    @{
+        Nombre = "despiece-sin-obligatorios"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'let required = !item\.optional && item\.measure != Measure::NotCounted;'
+        Reemplazo = 'let required = false;'
+        Prueba = "a_breakdown_that_breaks_its_contract_says_where"
+        Paquete = "redes-core"
+        Que = "aceptar un despiece al que le falta un componente obligatorio (F20-10)"
+    },
+    @{
+        Nombre = "despiece-sin-motivo"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'if !measured && item\.reason\.as_deref\(\)\.is_none_or\(\|r\| r\.trim\(\)\.is_empty\(\)\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_contract_without_reason_or_source_is_refused"
+        Paquete = "redes-core"
+        Que = "aceptar un componente sin_dato sin decir por que (F20-10)"
     }
 )
 

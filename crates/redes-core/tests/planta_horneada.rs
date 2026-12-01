@@ -16,42 +16,89 @@ use serde_json::Value as Json;
 
 /// Recipe, the parts it draws and whether its plan is round.
 const RECIPES: &[(&str, &[&str], bool)] = &[
-    ("build_plant_mixer", &["cuerpo", "caida"], false),
-    ("build_plant_flocculator", &["cuerpo", "pantallas"], false),
+    (
+        "build_plant_mixer",
+        &["losa_fondo", "muros", "caida"],
+        false,
+    ),
+    (
+        "build_plant_flocculator",
+        &["losa_fondo", "muros", "pantallas"],
+        false,
+    ),
     (
         "build_plant_sedimentator",
-        &["cuerpo", "pantalla_difusora", "canaletas", "purga"],
+        &[
+            "losa_fondo",
+            "tolva",
+            "muros",
+            "pantalla_difusora",
+            "canaletas",
+            "purga",
+        ],
         false,
     ),
     (
         "build_plant_filter",
-        &["cuerpo", "falso_fondo", "grava", "lecho", "canaletas"],
+        &[
+            "losa_fondo",
+            "muros",
+            "falso_fondo",
+            "grava",
+            "lecho",
+            "canaletas",
+        ],
         false,
     ),
-    ("build_plant_contact_tank", &["cuerpo", "bafles"], false),
+    (
+        "build_plant_contact_tank",
+        &["losa_fondo", "muros", "bafles"],
+        false,
+    ),
     (
         "build_plant_drying_bed",
-        &["cuerpo", "grava", "arena", "drenes"],
+        &["losa_fondo", "muros", "grava", "arena", "drenes"],
         false,
     ),
     (
         "build_plant_screen",
-        &["canal", "barras", "rastrillo"],
+        &["losa_fondo", "muros", "barras", "rastrillo"],
         false,
     ),
     (
         "build_plant_grit_chamber",
-        &["cuerpo", "compuertas", "purga"],
+        &[
+            "losa_fondo",
+            "muros",
+            "vertederos",
+            "banquetas",
+            "compuertas",
+            "purga",
+        ],
         false,
     ),
     (
         "build_plant_uasb",
-        &["cuerpo", "separadores", "canaletas", "entradas"],
+        &[
+            "losa_fondo",
+            "muros",
+            "separadores",
+            "canaletas",
+            "entradas",
+        ],
         false,
     ),
     (
         "build_plant_clarifier",
-        &["cuerpo", "canaleta", "campana", "puente", "purga"],
+        &[
+            "losa_fondo",
+            "muros",
+            "columna",
+            "canaleta",
+            "campana",
+            "puente",
+            "purga",
+        ],
         true,
     ),
 ];

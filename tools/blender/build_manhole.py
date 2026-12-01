@@ -11,8 +11,9 @@ invert (top of the slab, bottom of the channel) is at z = base_thickness_m and t
 z = base_thickness_m + depth_m. The empty "solera" marks the invert, so the viewer can sit the
 piece on the invert elevation of the object (docs/17, section F17-03).
 
-Body, cone, frame, rungs and bench are explicit vertex and face lists; the cover is a Geometry
-Nodes modifier driven by group inputs, editable in the review .blend.
+Base slab, barrel, cone (or flat top slab), frame, rungs and bench are explicit vertex and face
+lists, one object per component of the breakdown (D24); the cover is a Geometry Nodes modifier
+driven by group inputs, editable in the review .blend.
 """
 
 import math
@@ -118,29 +119,33 @@ def layout(p):
     }
 
 
-def body_rings(p, g):
-    """Closed (radius, z, centre x) outline of base slab, barrel and cone (or flat top slab)."""
-    ri, rt, t = g["ri"], g["rt"], g["t"]
-    rs = ri + t + p["base_overhang_m"]
-    ox = g["opening_x"]
-    outline = [(0.0, 0.0, 0.0), (rs, 0.0, 0.0), (rs, g["invert"], 0.0)]
-    if rs > ri + t:
-        outline.append((ri + t, g["invert"], 0.0))
+# Each component of the breakdown (D24) is its own closed outline of (radius, z, centre x) rings:
+# the base slab, the barrel and the cone or flat top slab touch but never overlap.
+
+
+def base_slab_rings(p, g):
+    rs = g["ri"] + g["t"] + p["base_overhang_m"]
+    return [(0.0, 0.0, 0.0), (rs, 0.0, 0.0), (rs, g["invert"], 0.0), (0.0, g["invert"], 0.0)]
+
+
+def barrel_rings(g):
+    ri, t = g["ri"], g["t"]
+    return [
+        (ri, g["invert"], 0.0),
+        (ri + t, g["invert"], 0.0),
+        (ri + t, g["cone_start"], 0.0),
+        (ri, g["cone_start"], 0.0),
+    ]
+
+
+def top_rings(g):
+    """The eccentric or concentric cone or, in a shallow manhole, the flat top slab."""
+    ri, rt, t, ox = g["ri"], g["rt"], g["t"], g["opening_x"]
+    start, top = g["cone_start"], g["cone_top"]
     if g["flat_top"]:
-        outline += [
-            (ri + t, g["cone_top"], 0.0),
-            (rt, g["cone_top"], ox),
-            (rt, g["cone_start"], ox),
-            (ri, g["cone_start"], 0.0),
-        ]
-    else:
-        outline += [
-            (ri + t, g["cone_start"], 0.0),
-            (rt + t, g["cone_top"], ox),
-            (rt, g["cone_top"], ox),
-            (ri, g["cone_start"], 0.0),
-        ]
-    return outline + [(ri, g["invert"], 0.0), (0.0, g["invert"], 0.0)]
+        return [(ri, start, 0.0), (ri + t, start, 0.0), (ri + t, top, 0.0), (rt, top, ox),
+                (rt, start, ox)]
+    return [(ri, start, 0.0), (ri + t, start, 0.0), (rt + t, top, ox), (rt, top, ox)]
 
 
 def frame_rings(p, g):
@@ -419,6 +424,12 @@ def connection_anchors(p, g):
     return out
 
 
+def counted(obj, pieces):
+    """How many units the object stands for in the breakdown (the rungs drawn as one mesh)."""
+    obj["redes_piezas"] = pieces
+    return obj
+
+
 def tag(obj, p, part, mat_name):
     obj["redes_familia"] = FAMILY
     obj["redes_subtipo"] = SUBTYPE
@@ -435,16 +446,23 @@ def build(p):
     cover_mat = material(p["cover_material"])
     step_mat = material(p["step_material"])
     seg = p["segments"]
+    top_part = "losa_superior" if g["flat_top"] else "cono"
     parts = [
-        ("cuerpo", mesh_object("cuerpo", [loft(body_rings(p, g), seg)], body_mat),
+        ("losa_fondo", mesh_object("losa_fondo", [loft(base_slab_rings(p, g), seg)], body_mat),
          p["body_material"]),
-        ("marco", mesh_object("marco", [loft(frame_rings(p, g), seg)], cover_mat),
+        ("cuerpo", mesh_object("cuerpo", [loft(barrel_rings(g), seg)], body_mat),
+         p["body_material"]),
+        (top_part, mesh_object(top_part, [loft(top_rings(g), seg)], body_mat),
+         p["body_material"]),
+        ("marco", counted(mesh_object("marco", [loft(frame_rings(p, g), seg)], cover_mat), 1),
          p["cover_material"]),
-        ("tapa", cover_object(p, g, cover_mat), p["cover_material"]),
+        ("tapa", counted(cover_object(p, g, cover_mat), 1), p["cover_material"]),
     ]
     rungs = rung_shells(p, g)
     if rungs:
-        parts.append(("escalones", mesh_object("escalones", rungs, step_mat), p["step_material"]))
+        step_count = len(rung_heights(p, g))
+        parts.append(("escalones", counted(mesh_object("escalones", rungs, step_mat), step_count),
+                      p["step_material"]))
     bench = bench_shells(p, g)
     if bench:
         parts.append(("banqueta", mesh_object("banqueta", bench, body_mat), p["body_material"]))

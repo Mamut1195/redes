@@ -26,5 +26,13 @@
     "step_embed_m": { "desde": "forma", "valor": 0.05, "unidad": "m" },
     "step_bar_m": { "desde": "forma", "valor": 0.025, "unidad": "m" },
     "step_material": { "desde": "forma", "valor": "polipropileno" }
+  },
+  "despiece": {
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"]},
+    "muros": {"medida": "volumen", "descripcion": "muros", "fuente": ["diseño", "receta"]},
+    "losa_superior": {"medida": "volumen", "descripcion": "losa superior con su abertura de acceso", "fuente": ["diseño", "receta"]},
+    "tapa": {"medida": "piezas", "descripcion": "tapa de acceso", "fuente": ["receta"]},
+    "escalones": {"medida": "piezas", "descripcion": "escalones de acceso", "fuente": ["diseño", "receta"], "opcional": true},
+    "agua": {"medida": "no_se_cuenta", "descripcion": "lámina de agua", "motivo": "se dibuja para revisar el nivel: no es material"}
   }
 }

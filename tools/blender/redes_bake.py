@@ -7,6 +7,11 @@ also has `blend`, the scene is saved there for review in Blender (with the param
 
 There are no default values on purpose: a missing parameter stops the bake instead of being
 filled in (D16), so the CLI reports it and the viewer keeps the fallback piece.
+
+Next to every `.glb` the driver writes `<name>.despiece.json`, the breakdown of the piece (D24,
+F20-10): one row per component the contract `despiece` of the recipe declares, measured from the
+objects the recipe tagged with that `redes_parte`. A drawn part the contract does not declare, or
+a declared one the recipe did not draw, stops the bake.
 """
 
 import json
@@ -16,12 +21,20 @@ import sys
 import bpy
 
 OUTPUT_KEYS = {"output", "blend"}
+BREAKDOWN_SCHEMA = "redes.despiece/1"
+BREAKDOWN_SUFFIX = ".despiece.json"
+MEASURED_UNITS = {"volumen": "m3", "piezas": "u"}
+FROM_CATALOGUE = "catálogo"
 
 
-def recipe_param_names(script_path):
+def recipe_contract(script_path):
     recipe = os.path.splitext(script_path)[0] + ".receta.json"
     with open(recipe, encoding="utf-8") as f:
-        return set(json.load(f)["parametros"])
+        return json.load(f)
+
+
+def recipe_param_names(contract):
+    return set(contract["parametros"])
 
 
 def read_jobs(argv):
@@ -58,7 +71,8 @@ def export_glb(path):
 
 
 def run(script_path, validate, build):
-    names = recipe_param_names(script_path)
+    contract = recipe_contract(script_path)
+    names = recipe_param_names(contract)
     jobs = read_jobs(sys.argv)
     # Every set is checked before the first bake, so a bad set never leaves half a batch behind.
     for job in jobs:
@@ -69,9 +83,142 @@ def run(script_path, validate, build):
         # one-set process, which keeps batch output byte-identical to single bakes.
         bpy.ops.wm.read_factory_settings(use_empty=True)
         build(job)
+        breakdown = piece_breakdown(job, contract, script_path)
         export_glb(job["output"])
+        write_breakdown(job["output"], breakdown)
         if "blend" in job:
             save_review_blend(job, script_path)
+
+
+def breakdown_path(glb_path):
+    return os.path.splitext(glb_path)[0] + BREAKDOWN_SUFFIX
+
+
+def write_breakdown(glb_path, breakdown):
+    with open(breakdown_path(glb_path), "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(breakdown, indent=2, ensure_ascii=False) + "\n")
+
+
+def piece_breakdown(p, contract, script_path):
+    """The rows of the piece's breakdown, in the order the contract declares its components."""
+    items = contract["despiece"]
+    parts = drawn_parts()
+    undeclared = sorted(set(parts) - set(items))
+    if undeclared:
+        sys.exit(f"parts drawn but not declared in despiece: {undeclared}")
+    rows = []
+    for name, item in items.items():
+        measure = item["medida"]
+        if measure == "no_se_cuenta":
+            continue
+        if measure == "sin_dato":
+            rows.append(missing_row(name, item, p))
+            continue
+        objects = parts.get(name, [])
+        if not objects:
+            if item.get("opcional"):
+                continue
+            sys.exit(f"despiece declares {name} but the recipe drew no part with that name")
+        source = source_text(item["fuente"], p, contract)
+        for (material_name, dn, pipe_class), group in grouped(objects):
+            rows.append({
+                "componente": name,
+                "descripcion": item["descripcion"],
+                "cantidad": quantity(measure, group, name),
+                "unidad": MEASURED_UNITS[measure],
+                "material": material_name,
+                "dn_mm": dn,
+                "clase": pipe_class,
+                "fuente": source,
+                "motivo": None,
+            })
+    return {
+        "schema": BREAKDOWN_SCHEMA,
+        "receta": os.path.splitext(os.path.basename(script_path))[0],
+        "componentes": rows,
+    }
+
+
+def drawn_parts():
+    """Mesh objects by `redes_parte`, sorted by object name; empties are anchors, not parts."""
+    parts = {}
+    for obj in sorted(bpy.data.objects, key=lambda o: o.name):
+        if obj.type == "MESH" and "redes_parte" in obj:
+            parts.setdefault(obj["redes_parte"], []).append(obj)
+    return parts
+
+
+def grouped(objects):
+    groups = {}
+    for obj in objects:
+        key = (obj.get("redes_material"), plain(obj.get("redes_dn_mm")), obj.get("redes_clase"))
+        groups.setdefault(key, []).append(obj)
+    return sorted(groups.items(), key=lambda kv: json.dumps(kv[0]))
+
+
+def plain(value):
+    """A whole number as an int, so the JSON reads 200 and not 200.0."""
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    return value
+
+
+def quantity(measure, objects, name):
+    if measure == "volumen":
+        return round(sum(abs(mesh_volume(o.data)) for o in objects), 4)
+    counts = [o.get("redes_piezas") for o in objects]
+    if any(c is None for c in counts):
+        sys.exit(f"{name} counts pieces but an object has no redes_piezas")
+    return sum(int(c) for c in counts)
+
+
+def mesh_volume(mesh):
+    """Signed volume of a closed mesh from its faces, fanned into triangles."""
+    total = 0.0
+    verts = mesh.vertices
+    for poly in mesh.polygons:
+        ids = list(poly.vertices)
+        a = verts[ids[0]].co
+        for i in range(1, len(ids) - 1):
+            b, c = verts[ids[i]].co, verts[ids[i + 1]].co
+            total += a.dot(b.cross(c))
+    return total / 6.0
+
+
+def missing_row(name, item, p):
+    """A component the piece has but whose quantity no datum gives: shown `—`, with why."""
+    dn_param = item.get("dn_de")
+    return {
+        "componente": name,
+        "descripcion": item["descripcion"],
+        "cantidad": None,
+        "unidad": item["unidad"],
+        "material": None,
+        "dn_mm": plain(p[dn_param]) if dn_param else None,
+        "clase": None,
+        "fuente": None,
+        "motivo": item["motivo"],
+    }
+
+
+def source_text(sources, p, contract):
+    """Where the quantity comes from: the design, the recipe's shape, or a catalogue value."""
+    spec_name = next(
+        (n for n, s in contract["parametros"].items() if s["desde"] == "especificacion"), None
+    )
+    words = []
+    for source in sources:
+        if isinstance(source, str):
+            words.append(source)
+            continue
+        spec = p[spec_name]
+        given = spec[source["especificacion"]]
+        if given == FROM_CATALOGUE:
+            # The row's source line already reads «catálogo <manufacturer> · <line>; <sheet>».
+            words.append(spec["fuente"])
+        else:
+            words.append(f"receta ({given})")
+    return " + ".join(words)
 
 
 def save_review_blend(job, script_path):

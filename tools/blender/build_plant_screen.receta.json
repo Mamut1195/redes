@@ -18,5 +18,11 @@
     "bar_material": { "desde": "forma", "valor": "acero" },
     "housing_depth_m": { "desde": "forma", "valor": 0.6, "unidad": "m" },
     "housing_height_m": { "desde": "forma", "valor": 0.5, "unidad": "m" }
+  },
+  "despiece": {
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa del canal", "fuente": ["diseño"]},
+    "muros": {"medida": "volumen", "descripcion": "muros del canal", "fuente": ["diseño"]},
+    "barras": {"medida": "piezas", "descripcion": "barras de la reja", "fuente": ["diseño"]},
+    "rastrillo": {"medida": "piezas", "descripcion": "rastrillo y su carcasa", "fuente": ["diseño", "receta"]}
   }
 }

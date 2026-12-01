@@ -73,6 +73,19 @@ fn every_versioned_piece_matches_the_key_of_its_recipe() {
             );
         }
     }
+    // Each versioned piece carries the breakdown its recipe wrote (D24); the package ships both.
+    let without_breakdown: Vec<_> = pieces
+        .iter()
+        .filter(|glb| {
+            !glb.with_extension("")
+                .with_extension("despiece.json")
+                .is_file()
+        })
+        .collect();
+    assert!(
+        without_breakdown.is_empty(),
+        "versioned pieces without their .despiece.json: {without_breakdown:?}"
+    );
     assert!(
         orphans.is_empty(),
         "no recipe bakes these versioned pieces any more (rebake the pilot and delete the old \

@@ -50,15 +50,16 @@ def build(p):
     hx, hy = p["length_m"] / 2, p["width_m"] / 2
     t, ft = p["wall_thickness_m"], p["floor_thickness_m"]
     top = ft + p["height_m"]
-    body = [pu.box(-hx - t, hx + t, -hy - t, hy + t, 0.0, ft)]
-    body += pu.rect_walls(p["length_m"], p["width_m"], t, ft, top)
+    floor = [pu.box(-hx - t, hx + t, -hy - t, hy + t, 0.0, ft)]
+    walls = pu.rect_walls(p["length_m"], p["width_m"], t, ft, top)
     unit = pu.Unit(FAMILY, SUBTYPE, ft, {
         "redes_largo_m": p["length_m"],
         "redes_ancho_m": p["width_m"],
         "redes_altura_m": p["height_m"],
         "redes_espesor_m": t,
     })
-    unit.part("cuerpo", body, p["body_material"])
+    unit.part("losa_fondo", floor, p["body_material"])
+    unit.part("muros", walls, p["body_material"])
     unit.part("bafles", baffles(p, hx, hy, ft, top), p["body_material"])
     unit.connections(p["connections"], lambda a: pu.rect_exit(a, hx + t, hy + t))
     unit.link(

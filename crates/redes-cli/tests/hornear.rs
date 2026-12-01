@@ -117,6 +117,29 @@ fn cube_glb() -> Vec<u8> {
 }
 
 /// Keys the project's complete manholes should bake to.
+/// A breakdown that follows the manhole contract: what `build_manhole.py` writes (D24).
+fn manhole_breakdown() -> String {
+    let row = |name: &str, quantity: serde_json::Value, unit: &str| {
+        serde_json::json!({
+            "componente": name, "descripcion": name, "cantidad": quantity, "unidad": unit,
+            "material": "hormigon", "dn_mm": null, "clase": null, "fuente": "receta",
+            "motivo": if quantity.is_null() { serde_json::json!("no consta") } else { serde_json::Value::Null },
+        })
+    };
+    serde_json::json!({
+        "schema": "redes.despiece/1",
+        "receta": "build_manhole",
+        "componentes": [
+            row("losa_fondo", serde_json::json!(0.45), "m3"),
+            row("cuerpo", serde_json::json!(1.08), "m3"),
+            row("marco", serde_json::json!(1), "u"),
+            row("tapa", serde_json::json!(1), "u"),
+            row("anillos", serde_json::Value::Null, "u"),
+        ],
+    })
+    .to_string()
+}
+
 fn expected_keys(project: &Path) -> Vec<String> {
     let loaded = LoadedRecipe::load(&recipe_path()).unwrap();
     let p = redes_core::project_io::load(project).unwrap();
@@ -163,6 +186,7 @@ fn cached_pieces_need_no_blender_and_missing_data_keeps_the_fallback() {
     let cached = bake::cached_glb(&dir, &keys[0]);
     std::fs::create_dir_all(cached.parent().unwrap()).unwrap();
     std::fs::write(&cached, cube_glb()).unwrap();
+    std::fs::write(bake::cached_breakdown(&dir, &keys[0]), manhole_breakdown()).unwrap();
 
     let recipe = recipe_path();
     let (code, v) = run(
@@ -215,6 +239,49 @@ fn cached_pieces_need_no_blender_and_missing_data_keeps_the_fallback() {
     assert_eq!(entry.extras["horneado.clave"], keys[0]);
     assert_eq!(entry.extras["horneado.wall_thickness_m"], "0.15");
     assert_eq!(entry.archivo, bake::cached_glb_relative(&keys[0]));
+    assert_eq!(
+        entry.despiece.len(),
+        5,
+        "the breakdown reaches the manifest (D24)"
+    );
+}
+
+#[test]
+fn a_breakdown_that_breaks_its_contract_is_refused() {
+    let dir = tempdir("despiece");
+    let project = project_with_manholes(&dir);
+    let keys = expected_keys(&project);
+    let cached = bake::cached_glb(&dir, &keys[0]);
+    std::fs::create_dir_all(cached.parent().unwrap()).unwrap();
+    std::fs::write(&cached, cube_glb()).unwrap();
+    let wrong_unit = manhole_breakdown().replacen("\"m3\"", "\"u\"", 1);
+    std::fs::write(bake::cached_breakdown(&dir, &keys[0]), wrong_unit).unwrap();
+    let before = std::fs::read(&project).unwrap();
+    let recipe = recipe_path();
+    let (code, v) = run(
+        &[
+            "-p",
+            project.to_str().unwrap(),
+            "biblioteca",
+            "hornear",
+            "--receta",
+            recipe.to_str().unwrap(),
+            "--blender",
+            NO_BLENDER,
+            "--sin-blend",
+        ],
+        &dir,
+    );
+    assert_ne!(code, 0);
+    assert_eq!(v["error"]["code"], "E_DESPIECE_INVALIDO", "{v}");
+    assert!(
+        v["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("losa_fondo"),
+        "{v}"
+    );
+    assert_eq!(std::fs::read(&project).unwrap(), before);
 }
 
 #[test]

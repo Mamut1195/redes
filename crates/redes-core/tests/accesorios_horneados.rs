@@ -15,11 +15,15 @@ use redes_core::model::Project;
 const PILOTS: [(&str, &str, &[&str]); 4] = [
     ("codo", "build_elbow", &["cuerpo", "embocaduras"]),
     ("tee", "build_tee", &["cuerpo", "embocaduras"]),
-    ("compuerta", "build_valve", &["cuerpo", "accionamiento"]),
+    (
+        "compuerta",
+        "build_valve",
+        &["cuerpo", "bridas", "accionamiento"],
+    ),
     (
         "hidrante",
         "build_hydrant",
-        &["zapata_y_tubo", "columna", "tapas_y_cuadradillo"],
+        &["zapata_y_tubo", "columna", "tapas", "cuadradillo"],
     ),
 ];
 
@@ -139,7 +143,11 @@ fn every_port_has_its_anchor_on_its_axis_pointing_to_its_pipe() {
 fn a_pilot_enters_the_manifest_placed_by_its_ports() {
     for (kind, recipe_name, _) in PILOTS {
         let (loaded, set, key, glb) = pilot(kind, recipe_name);
-        let entry = bake::baked_entry(&loaded, &key, &set, &glb).unwrap();
+        let entry = bake::baked_entry(&loaded, &key, &set, &glb, &breakdown_of(&key)).unwrap();
+        assert!(
+            !entry.despiece.is_empty(),
+            "{kind}: the breakdown reaches the manifest"
+        );
         assert!(
             entry.extras[bake::PLACEMENT_EXTRA].starts_with("puertos"),
             "{kind}: {:?}",
@@ -153,8 +161,24 @@ fn a_pilot_enters_the_manifest_placed_by_its_ports() {
         assert!(entry.subtipo.is_some(), "{kind}: one subtype per piece");
     }
     let (loaded, set, key, glb) = pilot("compuerta", "build_valve");
-    let entry = bake::baked_entry(&loaded, &key, &set, &glb).unwrap();
+    let entry = bake::baked_entry(&loaded, &key, &set, &glb, &breakdown_of(&key)).unwrap();
     assert_eq!(entry.subtipo.as_deref(), Some("compuerta"));
+    // The valve counts its two flanges and says why its bolts and gaskets have no number (D24).
+    let row = |name: &str| entry.despiece.iter().find(|r| r.name == name).unwrap();
+    assert_eq!(row("bridas").quantity, Some(2.0));
+    assert_eq!(row("cuerpo").quantity, Some(1.0));
+    assert_eq!(row("pernos").quantity, None);
+    assert_eq!(
+        row("pernos").dn_mm,
+        set["dn_mm"].as_f64().map(|d| d.round() as u32)
+    );
+    assert!(
+        row("empaques")
+            .reason
+            .as_deref()
+            .unwrap()
+            .contains("catálogo")
+    );
     assert!(entry.id.starts_with("agua.valvula-"), "{}", entry.id);
 }
 
@@ -204,4 +228,10 @@ fn every_fitting_of_the_showcase_bakes() {
         baked += 1;
     }
     assert_eq!(baked, 9, "4 fittings, 4 valves and the hydrant");
+}
+
+/// The breakdown versioned next to a pilot `.glb` (D24).
+fn breakdown_of(key: &str) -> Vec<u8> {
+    let path = repo().join(format!("tools/blender/piloto/fittings/{key}.despiece.json"));
+    std::fs::read(&path).unwrap_or_else(|_| panic!("no {}: rebake the pilot", path.display()))
 }

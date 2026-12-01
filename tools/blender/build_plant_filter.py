@@ -62,9 +62,9 @@ def build(p):
     cells = pu.bays(-hx, hx, p["cell_count"], t)
     dividers = pu.divider_centres(-hx, hx, p["cell_count"], t)
 
-    body = [pu.box(-hx - t, hx + t, -hy - t, hy + t, 0.0, ft)]
-    body += pu.rect_walls(p["length_m"], p["width_m"], t, ft, top)
-    body += pu.cross_walls(dividers, t, p["width_m"], ft, top)
+    floor = [pu.box(-hx - t, hx + t, -hy - t, hy + t, 0.0, ft)]
+    walls = pu.rect_walls(p["length_m"], p["width_m"], t, ft, top)
+    walls += pu.cross_walls(dividers, t, p["width_m"], ft, top)
 
     false_floor = ft + p["plenum_height_m"]
     gravel = false_floor + p["false_floor_thickness_m"]
@@ -77,12 +77,13 @@ def build(p):
         "redes_altura_m": p["height_m"],
         "redes_espesor_m": t,
     })
-    unit.part("cuerpo", body, p["body_material"])
+    unit.part("losa_fondo", floor, p["body_material"])
+    unit.part("muros", walls, p["body_material"])
     unit.part("falso_fondo", layer(cells, hy, false_floor, gravel), p["false_floor_material"])
     unit.part("grava", layer(cells, hy, gravel, bed), p["gravel_material"])
     unit.part("lecho", layer(cells, hy, bed, bed_top), p["bed_material"])
     unit.part("canaletas", troughs(p, cells, hy, bed_top + p["trough_crest_above_bed_m"]),
-              p["trough_material"])
+              p["trough_material"], p["cell_count"] * p["troughs_per_cell"])
     unit.connections(p["connections"], lambda a: pu.rect_exit(a, hx + t, hy + t))
     unit.link(
         "Baked by tools/blender/build_plant_filter.py (docs/familias/F17-07-planta.md).\n"

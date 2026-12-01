@@ -124,6 +124,11 @@ fn cached_pilots_need_no_blender_and_carry_their_placement() {
         let cached = bake::cached_glb(&dir, &key);
         std::fs::create_dir_all(cached.parent().unwrap()).unwrap();
         std::fs::write(&cached, bytes).unwrap();
+        std::fs::copy(
+            pilot.with_extension("despiece.json"),
+            bake::cached_breakdown(&dir, &key),
+        )
+        .expect("the pilot is versioned with its breakdown");
         let (code, v) = hornear(&project, recipe, NO_BLENDER, &dir);
         assert_eq!(code, 0, "{v}");
         assert_eq!(v["data"]["horneado"]["de_cache"], 1, "{v}");

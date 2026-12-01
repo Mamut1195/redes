@@ -70,7 +70,7 @@ def build(p):
         "redes_dn_salida_mm": round(d1 * 1000, 3),
         "redes_fuente": p["specification"]["fuente"],
     })
-    piece.part("cuerpo", [body], p["material"])
+    piece.part("cuerpo", [body], p["material"], 1)
     piece.invert_anchor()
     for i, (port, x) in enumerate(zip(p["ports"], (x0, -x0)), start=1):
         piece.port_anchor(port, (x, 0.0, axis_z), i)

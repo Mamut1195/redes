@@ -182,7 +182,8 @@ class Piece:
         self.root = bpy.data.objects.new(f"{self.prefix}__{root_suffix}", None)
         self.scene.collection.objects.link(self.root)
 
-    def part(self, name, shells, material_name):
+    def part(self, name, shells, material_name, pieces=None):
+        """One mesh per component; `pieces` is how many units it stands for in the breakdown."""
         if not shells:
             return
         verts, faces = merge(shells)
@@ -197,6 +198,8 @@ class Piece:
         obj["redes_material"] = material_name
         for key, value in self.tags.items():
             obj[key] = value
+        if pieces is not None:
+            obj["redes_piezas"] = pieces
         self.link(obj)
 
     def anchor(self, name, location, props):

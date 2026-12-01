@@ -1,0 +1,83 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_plant_clarifier",
+  "componentes": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo con su pendiente al pozo de lodos",
+      "cantidad": 41.2003,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "muros",
+      "descripcion": "muro perimetral",
+      "cantidad": 26.2201,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "columna",
+      "descripcion": "columna central",
+      "cantidad": 0.6461,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "canaleta",
+      "descripcion": "canaleta perimetral de recolección",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "fibra_vidrio",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "campana",
+      "descripcion": "campana de alimentación",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "acero",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "puente",
+      "descripcion": "puente (pasarela)",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "acero",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "purga",
+      "descripcion": "tubo de purga de lodos",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "pvc",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    }
+  ]
+}

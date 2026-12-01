@@ -27,5 +27,14 @@
     "metal_material": { "desde": "forma", "valor": "acero" },
     "drain_material": { "desde": "forma", "valor": "pvc" },
     "segments": { "desde": "forma", "valor": 48 }
+  },
+  "despiece": {
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo con su pendiente al pozo de lodos", "fuente": ["diseño", "receta"]},
+    "muros": {"medida": "volumen", "descripcion": "muro perimetral", "fuente": ["diseño"]},
+    "columna": {"medida": "volumen", "descripcion": "columna central", "fuente": ["diseño", "receta"]},
+    "canaleta": {"medida": "piezas", "descripcion": "canaleta perimetral de recolección", "fuente": ["diseño"]},
+    "campana": {"medida": "piezas", "descripcion": "campana de alimentación", "fuente": ["diseño"]},
+    "puente": {"medida": "piezas", "descripcion": "puente (pasarela)", "fuente": ["diseño"]},
+    "purga": {"medida": "piezas", "descripcion": "tubo de purga de lodos", "fuente": ["diseño"]}
   }
 }

@@ -25,5 +25,13 @@
     "trough_crest_above_bed_m": { "desde": "forma", "valor": 0.6, "unidad": "m" },
     "trough_plate_m": { "desde": "forma", "valor": 0.06, "unidad": "m" },
     "trough_material": { "desde": "forma", "valor": "fibra_vidrio" }
+  },
+  "despiece": {
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño"]},
+    "muros": {"medida": "volumen", "descripcion": "muros perimetrales y divisorios", "fuente": ["diseño"]},
+    "falso_fondo": {"medida": "volumen", "descripcion": "falso fondo", "fuente": ["diseño"]},
+    "grava": {"medida": "volumen", "descripcion": "capa de grava de soporte", "fuente": ["diseño"]},
+    "lecho": {"medida": "volumen", "descripcion": "lecho filtrante", "fuente": ["diseño"]},
+    "canaletas": {"medida": "piezas", "descripcion": "canaletas de lavado", "fuente": ["diseño"]}
   }
 }

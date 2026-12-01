@@ -62,7 +62,8 @@ $cadena = Join-Path $destino "demo/cadena-completa.redes"
 $cacheDemo = Join-Path $destino "demo/biblioteca/horneado"
 $cacheGuardada = Join-Path $raiz "out/paquete/cache"
 New-Item -ItemType Directory -Force $cacheDemo | Out-Null
-if (Test-Path $cacheGuardada) { Copy-Item (Join-Path $cacheGuardada "*.glb") $cacheDemo -Force -ErrorAction SilentlyContinue }
+# Each piece goes with the breakdown its recipe wrote (D24): `cantidades --grupo despiece` reads it.
+if (Test-Path $cacheGuardada) { Copy-Item (Join-Path $cacheGuardada "*.glb"), (Join-Path $cacheGuardada "*.despiece.json") $cacheDemo -Force -ErrorAction SilentlyContinue }
 $redes = Join-Path $destino "redes.exe"
 & $redes --quiet proyecto cadena --salida $cadena
 $nombres = @("build_manhole") + ((Get-ChildItem "tools/blender/build_*.receta.json").Name -replace '\.receta\.json$', '' |
@@ -75,7 +76,7 @@ foreach ($n in $nombres) {
     }
 }
 New-Item -ItemType Directory -Force $cacheGuardada | Out-Null
-Copy-Item (Join-Path $cacheDemo "*.glb") $cacheGuardada -Force
+Copy-Item (Join-Path $cacheDemo "*.glb"), (Join-Path $cacheDemo "*.despiece.json") $cacheGuardada -Force
 
 Copy-Item "README.md", "LICENSE" -Destination (Join-Path $destino "docs") -Force -ErrorAction SilentlyContinue
 Copy-Item "docs/04-guia.md", "docs/18-backlog.md", "docs/20-familias-captacion-tratamiento.md" -Destination (Join-Path $destino "docs") -Force -ErrorAction SilentlyContinue
