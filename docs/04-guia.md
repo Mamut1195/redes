@@ -681,7 +681,11 @@ AyA), el dado de operación y el tubo guía de 6" de PVC (EMCALI) no van en ámb
 fuente y «Pieza horneada» la muestra («forma de la receta, según …»); la pared del tubo guía sí. Una
 retención con `caja_valvula` no dibuja caja (va en cámara) y el despiece dice «caja declarada; la
 retención va en cámara, no se dibuja» (consejo del 01/12, pendiente de ratificar). El
-hidrante con `diametro_boca_bomba` dibuja su primera boca, hacia la calle, con ese DN.
+hidrante con `diametro_boca_bomba` dibuja su primera boca, hacia la calle, con ese DN. En la planta
+de potabilización (F20-06) el floculador lee el paso libre en el extremo de sus pantallas de
+`paso_pantalla` y el filtro la grava de soporte de `espesor_grava`; sin ellos dibujan su forma en
+ámbar. Los materiales que ninguna fuente da (pantallas, canaletas, falso fondo, purgas, bombas
+dosificadoras, drenes) quedan `—` en el despiece y se dibujan en gris.
 `hornear` resuelve los parámetros de cada
 objeto, busca su `.glb` en la caché y solo llama a Blender, en **un** proceso, para los que faltan.
 

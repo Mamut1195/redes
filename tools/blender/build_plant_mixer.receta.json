@@ -12,8 +12,9 @@
     "wall_thickness_m": { "desde": "atributo", "clave": "espesor_pared", "unidad": "m" },
     "body_material": { "desde": "atributo", "clave": "material" },
     "connections": { "desde": "conexiones" },
-    "floor_thickness_m": { "desde": "forma", "valor": 0.25, "unidad": "m" },
-    "drop_run_m": { "desde": "forma", "valor": 0.4, "unidad": "m" }
+    "origins": { "desde": "origenes" },
+    "floor_thickness_m": { "desde": "forma", "valor": 0.25, "unidad": "m", "sin_fuente": true },
+    "drop_run_m": { "desde": "forma", "valor": 0.4, "unidad": "m", "sin_fuente": true }
   },
   "despiece": {
     "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño"]},

@@ -5,9 +5,11 @@ Usage:
 
 Data (from the project): interior length, width and wall height, number of chambers, number of
 baffles (for the whole unit, shared out between the chambers from the first one) and their
-spacing, wall thickness and material. Shape (fixed by the contract, for approval): floor slab,
-baffle thickness and material, and the end opening each baffle and chamber wall leaves, on
-alternate sides so the water snakes through. Frame and anchors: see plant_units.py.
+spacing, wall thickness and material, and the end opening each baffle and chamber wall leaves on
+alternate sides so the water snakes through (paso_pantalla, F20-06: the recipe's shape when the
+design leaves it out). Shape (fixed by the contract, for approval): floor slab and baffle
+thickness; the baffle material is the design's, not the recipe's. Frame and anchors: see
+plant_units.py.
 """
 
 import os

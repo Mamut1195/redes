@@ -51,7 +51,7 @@
       "descripcion": "tubos de drenaje (uno por celda)",
       "cantidad": 3,
       "unidad": "u",
-      "material": "pvc",
+      "material": null,
       "dn_mm": null,
       "clase": null,
       "fuente": "diseño",

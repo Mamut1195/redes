@@ -29,7 +29,7 @@
       "descripcion": "pantallas (tabiques) del floculador",
       "cantidad": 6,
       "unidad": "u",
-      "material": "polietileno",
+      "material": null,
       "dn_mm": null,
       "clase": null,
       "fuente": "diseño",

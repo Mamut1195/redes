@@ -1114,6 +1114,30 @@ const BAKED_STRUCTURE_DATA: &[(&str, &[AttrSpec])] = &[
             ("material", "Material", "none", "text", false, "mat"),
         ],
     ),
+    // F20-06: RAS Título C and INAA tie both to the design (the end gap to the baffle spacing,
+    // the gravel to the underdrain), so the design may declare them instead of the recipe shape.
+    (
+        "agua.floculador",
+        &[(
+            "paso_pantalla",
+            "Paso libre en el extremo de la pantalla",
+            "m",
+            "num",
+            false,
+            "geo",
+        )],
+    ),
+    (
+        "agua.filtro",
+        &[(
+            "espesor_grava",
+            "Espesor de la grava de soporte",
+            "m",
+            "num",
+            false,
+            "geo",
+        )],
+    ),
 ];
 
 const WALL_THICKNESS: AttrSpec = (

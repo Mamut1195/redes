@@ -1284,6 +1284,33 @@ $mutaciones = @(
         Paquete = "redes-core"
         Destino = "accesorios_horneados"
         Que = "callar la caja declarada de una retencion (consejo 01/12, F20-04)"
+    },
+    @{
+        Nombre = "floculador-material-inventado"
+        Archivo = "tools/blender/build_plant_flocculator.receta.json"
+        Patron = '"baffle_material": \{ "desde": "sin_dato" \}'
+        Reemplazo = '"baffle_material": { "desde": "forma", "valor": "polietileno" }'
+        Prueba = "the_water_plant_shapes_without_a_source_are_amber_and_unknown_materials_have_no_value"
+        Paquete = "redes-core"
+        Que = "inventar el material de las pantallas del floculador (F20-06)"
+    },
+    @{
+        Nombre = "filtro-forma-sin-ambar"
+        Archivo = "tools/blender/build_plant_filter.receta.json"
+        Patron = '"trough_crest_above_bed_m": \{ "desde": "forma", "valor": 0\.6, "unidad": "m", "sin_fuente": true \}'
+        Reemplazo = '"trough_crest_above_bed_m": { "desde": "forma", "valor": 0.6, "unidad": "m" }'
+        Prueba = "the_water_plant_shapes_without_a_source_are_amber_and_unknown_materials_have_no_value"
+        Paquete = "redes-core"
+        Que = "dejar sin ambar el borde de las canaletas de lavado, que ninguna fuente da (F20-06)"
+    },
+    @{
+        Nombre = "inspector-tolva-sin-nombre"
+        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Patron = '"hopper_length_m" => "[^"]*",'
+        Reemplazo = ''
+        Prueba = "adaptable_measures_say_whether_the_design_gave_them"
+        Paquete = "redes-app"
+        Que = "mostrar el largo de la tolva con su nombre interno (F20-06)"
     }
 )
 

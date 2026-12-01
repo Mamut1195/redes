@@ -14,10 +14,11 @@
     "wall_thickness_m": { "desde": "atributo", "clave": "espesor_pared", "unidad": "m" },
     "body_material": { "desde": "atributo", "clave": "material" },
     "connections": { "desde": "conexiones" },
-    "floor_thickness_m": { "desde": "forma", "valor": 0.2, "unidad": "m" },
+    "origins": { "desde": "origenes" },
+    "floor_thickness_m": { "desde": "forma", "valor": 0.2, "unidad": "m", "sin_fuente": true },
     "gravel_material": { "desde": "forma", "valor": "grava" },
     "sand_material": { "desde": "forma", "valor": "arena" },
-    "drain_material": { "desde": "forma", "valor": "pvc" },
+    "drain_material": { "desde": "sin_dato" },
     "segments": { "desde": "forma", "valor": 16 }
   },
   "despiece": {

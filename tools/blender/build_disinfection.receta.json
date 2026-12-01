@@ -13,11 +13,12 @@
     "tank_material": { "desde": "atributo", "clave": "material_tanque" },
     "pump_count": { "desde": "atributo", "clave": "numero_bombas" },
     "connections": { "desde": "conexiones" },
-    "pump_length_m": { "desde": "forma", "valor": 0.4, "unidad": "m" },
-    "pump_width_m": { "desde": "forma", "valor": 0.3, "unidad": "m" },
-    "pump_height_m": { "desde": "forma", "valor": 0.35, "unidad": "m" },
-    "pump_material": { "desde": "forma", "valor": "pvc" },
-    "clearance_m": { "desde": "forma", "valor": 0.2, "unidad": "m" },
+    "origins": { "desde": "origenes" },
+    "pump_length_m": { "desde": "forma", "valor": 0.4, "unidad": "m", "sin_fuente": true },
+    "pump_width_m": { "desde": "forma", "valor": 0.3, "unidad": "m", "sin_fuente": true },
+    "pump_height_m": { "desde": "forma", "valor": 0.35, "unidad": "m", "sin_fuente": true },
+    "pump_material": { "desde": "sin_dato" },
+    "clearance_m": { "desde": "forma", "valor": 0.2, "unidad": "m", "sin_fuente": true },
     "segments": { "desde": "forma", "valor": 32 }
   },
   "despiece": {

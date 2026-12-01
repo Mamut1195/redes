@@ -5,7 +5,8 @@ Usage:
 
 Data (from the project): interior length, width and total height, number of cells, bed depth and
 bed type (its material), wall thickness and material. Shape (fixed by the contract, for approval):
-floor slab, underdrain plenum and false floor, gravel support layer, wash-water troughs. The
+floor slab, underdrain plenum and false floor, wash-water troughs, and the gravel support layer
+unless the design declares it (espesor_grava, F20-06). The
 layers are separate solids with their own materials, so a vertical cut shows them. Frame and
 anchors: see plant_units.py.
 """

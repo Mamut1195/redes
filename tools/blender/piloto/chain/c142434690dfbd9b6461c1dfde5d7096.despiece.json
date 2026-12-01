@@ -29,7 +29,7 @@
       "descripcion": "bombas dosificadoras (forma genérica, sin ficha del fabricante)",
       "cantidad": 2,
       "unidad": "u",
-      "material": "pvc",
+      "material": null,
       "dn_mm": null,
       "clase": null,
       "fuente": "diseño + receta",

@@ -2672,6 +2672,84 @@ mod tests {
         assert_eq!(set["origins"]["box_depth_m"], Json::from(ORIGIN_NONE));
     }
 
+    /// F20-06: in the drinking-water plant recipes every shape no read source gives is amber, the
+    /// materials no source gives are `sin_dato`, and the end gap of the flocculator baffles and
+    /// the filter gravel are the design's when it declares them.
+    #[test]
+    fn the_water_plant_shapes_without_a_source_are_amber_and_unknown_materials_have_no_value() {
+        let cases: [(&str, &[&str], &[&str]); 8] = [
+            ("build_plant_mixer", &[], &[]),
+            ("build_parshall_flume", &[], &[]),
+            ("build_plant_flocculator", &[], &["baffle_material"]),
+            (
+                "build_plant_sedimentator",
+                &["diffuser_offset_m"],
+                &["diffuser_material", "launder_material", "drain_material"],
+            ),
+            (
+                "build_plant_filter",
+                &["gravel_material"],
+                &["false_floor_material", "trough_material"],
+            ),
+            ("build_plant_contact_tank", &[], &[]),
+            ("build_disinfection", &[], &["pump_material"]),
+            (
+                "build_plant_drying_bed",
+                &["gravel_material", "sand_material"],
+                &["drain_material"],
+            ),
+        ];
+        let mesh_resolution = ["segments"];
+        for (name, sourced, without_value) in cases {
+            let r = recipe(name);
+            for (param, source) in &r.recipe.params {
+                match source {
+                    ParamSource::Shape { unsourced, .. } => {
+                        let amber = !sourced.contains(&param.as_str())
+                            && !mesh_resolution.contains(&param.as_str());
+                        assert_eq!(*unsourced, amber, "{name}: {param}");
+                    }
+                    ParamSource::NoValue => {
+                        assert!(without_value.contains(&param.as_str()), "{name}: {param}")
+                    }
+                    _ => {}
+                }
+            }
+            for param in without_value {
+                assert_eq!(
+                    r.recipe.params[*param],
+                    ParamSource::NoValue,
+                    "{name}: {param}"
+                );
+            }
+            assert!(
+                optional_attribute_problems(&r.recipe.params).is_empty(),
+                "{name}"
+            );
+        }
+        for (name, param, key) in [
+            ("build_plant_flocculator", "baffle_gap_m", "paso_pantalla"),
+            ("build_plant_filter", "gravel_depth_m", "espesor_grava"),
+        ] {
+            let r = recipe(name);
+            let ParamSource::OptionalAttribute {
+                key: read,
+                when_missing,
+                ..
+            } = &r.recipe.params[param]
+            else {
+                panic!("{name}: {param} is not an optional attribute");
+            };
+            assert_eq!(read, key);
+            assert!(is_unsourced_shape(when_missing), "{name}: {param}");
+            assert_eq!(r.recipe.unit_mismatches(), Vec::<String>::new(), "{name}");
+        }
+        assert!(
+            cited_source(&recipe("build_plant_sedimentator").recipe.params["diffuser_offset_m"])
+                .is_some_and(|c| c.contains("C.S.1"))
+        );
+    }
+
     /// Council of 01/12 on F20-04 (Q2): the valve box and the 6" guide pipe are drawn with AyA's
     /// minimums and EMCALI's guide pipe, cited in the recipe and named in the origins; the guide
     /// pipe wall stays amber.

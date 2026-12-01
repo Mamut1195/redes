@@ -53,6 +53,19 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **F20-06 hecho (01/12), pendiente del consejo.** Fichas en borrador `agua.mezcla` (con la Parshall
+  como mezclador), `agua.floculador`, `agua.sedimentador`, `agua.filtro`, `agua.desinfeccion`,
+  `agua.tanque.contacto` y `comun.lecho_secado`, con el RAS Título C 2010 (Colombia) y las normas de
+  INAA (Nicaragua, copia OCR). No se pudieron leer: RNE OS.020 (Perú), CPE INEN 5 Parte 9-1 (Ecuador),
+  MAPAS libro 24 (México, descarga rechazada), el manual OPS/CEPIS de 2004 (403) ni la Resolución
+  0330 de 2017 (descarga incompleta); ninguna fuente de producto. Registro: `paso_pantalla`
+  (`agua.floculador`) y `espesor_grava` (`agua.filtro`). Recetas de planta: formas sin fuente en
+  ámbar, materiales sin fuente `sin_dato` (`plant_units.py` dibuja gris un material sin dato y no lo
+  cuenta), pantalla difusora (RAS C.S.1) y grava de soporte (RAS C.Fi.1) con `fuente`. Pilotos de
+  planta y de la cadena con `plant_units.py` rehorneados. Capturas en `out/f20-06/`. Abiertos
+  (tickets en cada §8): recetas de sedimentador de placas y filtro lento, canaletas dentadas,
+  `cota_canaleta_lavado`, material de pantallas, floculador vertical y Alabama, geometría del tanque
+  de contacto y del lecho de secado sin fuente.
 - **Decisiones del consejo sobre F20-04 aplicadas (01/12, pendientes de ratificar; D20).** Las
   cuatro fichas pasan a «aprobada por el consejo (01/12), pendiente de ratificar», con la nota de que
   Ecuador y Perú no están cubiertos. `redes.receta/1`: una `forma` puede citar su `fuente` (origen

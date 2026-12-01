@@ -404,7 +404,9 @@ número de piezas distintas pesa en redes reales (§11.5); hoy no hace falta.
     <documento>» y el inspector la cita sin ámbar; `sin_fuente` y `fuente` a la vez son un error del
     contrato. Un componente opcional que el diseño declara y la receta no dibuja por norma (la caja
     de una retención, que va en cámara) se marca con `undeclared_by_design` y el despiece lo lista
-    `—` con el `motivo` del contrato. Un componente que el diseño declara y cuya forma ninguna fuente da se cuenta sin
+    `—` con el `motivo` del contrato. Un material `sin_dato` de una receta de planta (F20-06) lo
+    dibuja `plant_units.py` en gris con el nombre `sin_dato` y sin `redes_material`, así que el
+    despiece lo deja `—`. Un componente que el diseño declara y cuya forma ninguna fuente da se cuenta sin
     dibujarse: la receta llama a `counted_without_shape(componente, piezas, material)` del guion
     común y el despiece lo lista en unidades (la junta tubo–pozo).
   Una prueba comprueba que las unidades de la receta coinciden con las del registro de familias.

@@ -190,10 +190,17 @@ fn the_filter_layers_stack_in_order_with_their_own_materials() {
     for material in [
         set["bed_material"].as_str().unwrap(),
         set["gravel_material"].as_str().unwrap(),
-        set["false_floor_material"].as_str().unwrap(),
     ] {
         assert!(measured.por_material.contains_key(material), "{material}");
     }
+    // F20-06: no source gives the false floor or trough material; it stays `—`, never invented.
+    assert!(set["false_floor_material"].is_null());
+    assert!(set["trough_material"].is_null());
+    assert!(
+        !measured.por_material.contains_key("polietileno"),
+        "{:?}",
+        measured.por_material.keys()
+    );
     let model = biblioteca::leer_glb(&glb).unwrap();
     let height = num(&set, "floor_thickness_m") + num(&set, "height_m");
     assert!(

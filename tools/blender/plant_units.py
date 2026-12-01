@@ -35,6 +35,7 @@ MATERIAL_COLOURS = {
     "grava": (0.50, 0.43, 0.38),
 }
 NEUTRAL_GREY = (0.6, 0.6, 0.6)
+NO_MATERIAL = "sin_dato"
 
 # Drain stubs end this far outside the wall, so a view shows where they leave the unit.
 STUB_PAST_WALL_M = 0.5
@@ -306,6 +307,9 @@ class Unit:
         self.anchors = []
 
     def material(self, name):
+        """The Blender material of a material name; a material the design does not give
+        (`sin_dato`, F20-06) is drawn grey under that name and left out of the breakdown."""
+        name = name or NO_MATERIAL
         if name not in self.materials:
             mat = bpy.data.materials.new(name)
             colour = MATERIAL_COLOURS.get(name, NEUTRAL_GREY)
@@ -330,7 +334,8 @@ class Unit:
         obj["redes_familia"] = self.family
         obj["redes_subtipo"] = self.subtype
         obj["redes_parte"] = name
-        obj["redes_material"] = material_name
+        if material_name:
+            obj["redes_material"] = material_name
         for key, value in self.tags.items():
             obj[key] = value
         if pieces is not None:
