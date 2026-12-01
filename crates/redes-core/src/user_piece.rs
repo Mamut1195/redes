@@ -18,8 +18,10 @@ use crate::breakdown::{BREAKDOWN_SCHEMA, Component};
 pub const PIECE_UNITS: &str = "m";
 /// A volume row matches its objects within this fraction of the measured volume…
 pub const VOLUME_TOLERANCE_REL: f64 = 0.005;
-/// …or within this many m³, the 4-decimal rounding of the rows, whichever is larger.
-pub const VOLUME_TOLERANCE_M3: f64 = 0.0001;
+/// …or within 1 cm³, whichever is larger. The rows are written to 6 decimals (council of 01/12 on
+/// F20-15, Q1): a floor of 0.0001 m³ was as large as the stem of the example valve and hid a wrong
+/// declaration of it.
+pub const VOLUME_TOLERANCE_M3: f64 = 1e-6;
 
 const VOLUME_UNIT: &str = "m3";
 const PIECES_UNIT: &str = "u";
@@ -302,14 +304,22 @@ fn quantity_mismatches(objects: &[MeshObject], rows: &[Component]) -> Vec<Proble
             };
             if unit == VOLUME_UNIT && !o.closed() {
                 out.push(Problem::Quantity(format!(
-                    "objeto «{}» de «{part}»: malla abierta ({} aristas sueltas), su volumen no se puede medir",
+                    "objeto «{}» de «{part}»: malla abierta o no múltiple ({} aristas que no comparten exactamente dos caras), su volumen no se puede medir",
                     o.name, o.open_edges
+                )));
+            }
+            if unit == PIECES_UNIT
+                && let Some(n) = o.pieces.filter(|n| *n < 1.0 || n.fract() != 0.0)
+            {
+                out.push(Problem::Quantity(format!(
+                    "objeto «{}» de «{part}»: redes_piezas {n} no es un número entero de piezas",
+                    o.name
                 )));
             }
             let amount = if unit == VOLUME_UNIT {
                 o.volume_m3
             } else {
-                o.pieces
+                o.counted_pieces()
             };
             let key = (part.to_string(), o.material.clone().unwrap_or_default());
             *measured.entry(key).or_insert(0.0) += amount;
@@ -360,7 +370,7 @@ fn mismatch_text(
         return format!("{what}: declara {declared} piezas y el modelo tiene {measured}");
     }
     format!(
-        "{what}: declara {declared:.4} m³ y el modelo mide {measured:.4} m³ (tolerancia: {} % o {VOLUME_TOLERANCE_M3} m³)",
+        "{what}: declara {declared:.6} m³ y el modelo mide {measured:.6} m³ (tolerancia: {} % o {VOLUME_TOLERANCE_M3} m³)",
         VOLUME_TOLERANCE_REL * 100.0
     )
 }
@@ -374,7 +384,7 @@ mod tests {
             name: name.into(),
             part: part.map(str::to_string),
             material: Some(material.into()),
-            pieces: 1.0,
+            pieces: None,
             volume_m3: volume,
             open_edges: 0,
         }
@@ -501,8 +511,64 @@ mod tests {
             ["W_DESPIECE_CANTIDAD"]
         );
         let mut objects = valve();
-        objects[2].pieces = 2.0;
+        objects[2].pieces = Some(2.0);
         assert!(check_user_breakdown(&file(rows), &objects, 1.0).is_ok());
+    }
+
+    /// Council of 01/12 on F20-15, Q2: an object without `redes_piezas` is one piece in a row
+    /// counted in `u`, and its volume (not a piece) in a row counted in `m3`.
+    #[test]
+    fn an_object_without_declared_pieces_is_one_piece_only_in_a_pieces_row() {
+        let objects = valve();
+        assert!(objects.iter().all(|o| o.pieces.is_none()));
+        assert_eq!(objects[1].counted_pieces(), 1.0);
+        assert!(check_user_breakdown(&file(valid_rows()), &objects, 1.0).is_ok());
+        let body_in_pieces =
+            serde_json::json!([row("cuerpo", 1.into(), "u"), row("bridas", 2.into(), "u")]);
+        assert!(check_user_breakdown(&file(body_in_pieces), &objects, 1.0).is_ok());
+        let body_as_a_piece_in_m3 =
+            serde_json::json!([row("cuerpo", 1.into(), "m3"), row("bridas", 2.into(), "u")]);
+        assert_eq!(
+            codes(check_user_breakdown(
+                &file(body_as_a_piece_in_m3),
+                &objects,
+                1.0
+            )),
+            ["W_DESPIECE_CANTIDAD"]
+        );
+        let mut half = valve();
+        half[1].pieces = Some(0.5);
+        half[2].pieces = Some(1.5);
+        assert_eq!(
+            codes(check_user_breakdown(&file(valid_rows()), &half, 1.0)),
+            ["W_DESPIECE_CANTIDAD"; 2]
+        );
+    }
+
+    /// Council of 01/12 on F20-15, Q1: the floor is 1 cm³, so a small part declared wrong by
+    /// more than that is caught even where 0.5 % of it is less.
+    #[test]
+    fn a_small_part_declared_wrong_is_caught_by_the_floor() {
+        let mut objects = valve();
+        objects.push(object(
+            "vastago",
+            Some("vastago"),
+            "hierro_ductil",
+            0.000077,
+        ));
+        let with_stem = |declared: f64| {
+            let rows = serde_json::json!([
+                row("cuerpo", 0.0062.into(), "m3"),
+                row("bridas", 2.into(), "u"),
+                row("vastago", declared.into(), "m3")
+            ]);
+            check_user_breakdown(&file(rows), &objects, 1.0)
+        };
+        assert!(with_stem(0.000077).is_ok());
+        assert!(with_stem(0.0000775).is_ok(), "within 1 cm³");
+        assert_eq!(codes(with_stem(0.0001)), ["W_DESPIECE_CANTIDAD"]);
+        assert!(quantity_matches("m3", 0.0000079, 0.000007));
+        assert!(!quantity_matches("m3", 0.0000081, 0.000007));
     }
 
     #[test]

@@ -54,6 +54,7 @@ fn project_with_piece(name: &str, breakdown: Option<&serde_json::Value>) -> Path
     dir
 }
 
+/// Imports the piece and checks the contract: exit 0 and `ok:true` whatever its breakdown says.
 fn import(dir: &Path) -> serde_json::Value {
     let glb = format!("modelo/{PIECE}.glb");
     let (code, env) = run(
@@ -255,6 +256,44 @@ fn a_breakdown_without_source_is_invalid() {
     let mut b = fixture_breakdown();
     b["componentes"][0]["fuente"] = serde_json::Value::Null;
     assert_reported_and_not_counted("sin-fuente", Some(&b), "W_DESPIECE_INVALIDO");
+}
+
+/// Contract (council of 01/12 on F20-15): a `W_DESPIECE_*` is a warning, so the envelope stays
+/// `ok:true` and the binary exits 0.
+#[test]
+fn a_breakdown_warning_keeps_ok_true_and_exit_zero() {
+    let mut b = fixture_breakdown();
+    b["unidades"] = "mm".into();
+    let dir = project_with_piece("contrato", Some(&b));
+    let env = import(&dir);
+    let warnings: Vec<&serde_json::Value> = env["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| {
+            d["code"]
+                .as_str()
+                .is_some_and(|c| c.starts_with("W_DESPIECE"))
+        })
+        .collect();
+    assert!(!warnings.is_empty(), "{env}");
+    assert!(warnings.iter().all(|d| d["severity"] == "warning"), "{env}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The stem of the example valve is 76 cm³: a declaration of 0.0001 m³, which the old floor of
+/// 0.0001 m³ let through, is now reported (council of 01/12 on F20-15, Q1).
+#[test]
+fn a_small_part_declared_with_four_decimals_is_not_counted() {
+    let mut b = fixture_breakdown();
+    let stem = b["componentes"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|r| r["componente"] == "vastago")
+        .unwrap();
+    stem["cantidad"] = 0.0001.into();
+    assert_reported_and_not_counted("vastago", Some(&b), "W_DESPIECE_CANTIDAD");
 }
 
 #[test]

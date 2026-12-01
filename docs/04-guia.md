@@ -858,7 +858,7 @@ redes -p x.redes cantidades --grupo despiece
 
 `importar` busca `modelo\valvula.despiece.json` (`redes.despiece/1`) y lo comprueba contra los
 objetos del `.glb`: componentes con objeto, objetos declarados, volúmenes dentro de máx(0,5 %;
-0,0001 m³), piezas exactas, unidades en metros y fuente en cada fila. `data.despiece.estado` dice
+1 cm³), mallas cerradas y múltiples, piezas exactas, unidades en metros y fuente en cada fila. `data.despiece.estado` dice
 `valido`, `ausente` o `invalido` y cada problema sale como aviso `W_DESPIECE_*` (`ok` sigue en
 `true`). Sin despiece válido la pieza se dibuja, pero sale en `sin_despiece` con el motivo y no se
 cuenta; el inspector dice «sin despiece: motivo» en ámbar.

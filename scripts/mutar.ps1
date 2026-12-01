@@ -1591,6 +1591,63 @@ $mutaciones = @(
         Que = "aceptar cualquier volumen declarado de una pieza propia (F20-15)"
     },
     @{
+        Nombre = "pieza-propia-piso-grande"
+        Archivo = "crates/redes-core/src/user_piece.rs"
+        Patron = 'pub const VOLUME_TOLERANCE_M3: f64 = 1e-6;'
+        Reemplazo = 'pub const VOLUME_TOLERANCE_M3: f64 = 0.0001;'
+        Prueba = "a_small_part_declared_wrong_is_caught_by_the_floor"
+        Que = "volver al piso de 0,0001 m3, que oculta un vastago mal declarado (consejo de F20-15, Q1)"
+    },
+    @{
+        Nombre = "pieza-propia-sin-piso"
+        Archivo = "crates/redes-core/src/user_piece.rs"
+        Patron = '\.max\(VOLUME_TOLERANCE_M3\)'
+        Reemplazo = '.max(0.0)'
+        Prueba = "a_small_part_declared_wrong_is_caught_by_the_floor"
+        Que = "quitar el piso de 1 cm3 y exigir solo el 0,5 % (consejo de F20-15, Q1)"
+    },
+    @{
+        Nombre = "pieza-propia-piezas-fraccionarias"
+        Archivo = "crates/redes-core/src/user_piece.rs"
+        Patron = '\.filter\(\|n\| \*n < 1\.0 \|\| n\.fract\(\) != 0\.0\)'
+        Reemplazo = '.filter(|_| false)'
+        Prueba = "an_object_without_declared_pieces_is_one_piece_only_in_a_pieces_row"
+        Que = "aceptar redes_piezas que no es un entero de piezas (consejo de F20-15, Q2)"
+    },
+    @{
+        Nombre = "malla-solo-aristas-sueltas"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'uses\.values\(\)\.filter\(\|n\| \*\*n != 2\)\.count\(\)'
+        Reemplazo = 'uses.values().filter(|n| **n == 1).count()'
+        Prueba = "an_edge_used_by_more_than_two_faces_is_not_closed"
+        Que = "contar solo las aristas sueltas y no las de tres o mas caras (consejo de F20-15)"
+    },
+    @{
+        Nombre = "malla-soldadura-por-redondeo"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'for dx in -1\.\.=1 \{'
+        Reemplazo = 'for dx in 0..=0 {'
+        Prueba = "copies_of_a_vertex_across_a_rounding_boundary_are_welded"
+        Que = "soldar solo dentro de la misma celda: dos copias de un vertice a ambos lados del limite quedan separadas (consejo de F20-15)"
+    },
+    @{
+        Nombre = "despiece-cifras-pequenas"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'Some\(v\) if v\.abs\(\) >= 0\.1 =>'
+        Reemplazo = 'Some(v) if true =>'
+        Prueba = "a_small_nonzero_volume_never_reads_as_zero"
+        Que = "mostrar un volumen pequeno como 0.000 (consejo de F20-15)"
+    },
+    @{
+        Nombre = "horneado-temporal-sin-pid"
+        Archivo = "crates/redes-cli/src/hornear.rs"
+        Patron = 'cache\.join\(format!\("\{key\}\.tmp\.\{\}\.\{ext\}", std::process::id\(\)\)\)'
+        Reemplazo = 'cache.join(format!("{key}.tmp.{ext}"))'
+        Prueba = "two_bakes_stage_the_same_piece_under_different_names"
+        Paquete = "redes-cli"
+        Que = "nombrar igual el temporal de Blender en dos horneados a la vez (consejo de F20-15)"
+    },
+    @{
         Nombre = "pieza-propia-objeto-sin-declarar"
         Archivo = "crates/redes-core/src/user_piece.rs"
         Patron = 'Some\(part\) if !rows\.iter\(\)\.any\(\|r\| r\.name == part\) && !not_counted\.contains\(part\) => \{'

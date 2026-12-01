@@ -12,7 +12,7 @@ Documento de traspaso: qué está hecho, qué falta y por dónde seguir. Las cif
 | Modelos | importación, validación, medidas, caché, dibujo en el pase 3D, política de pesados, foco sobre el modelo, **selector en el inspector** y **anclas de conexión** (se leen del `.glb` y la tubería nace en el puerto, no en el centro) |
 | Cantidades | `redes cantidades`: unidades, longitudes por DN/material, volúmenes, pesos, discrepancias y CSV |
 | CAD | ida y vuelta DXF sin pérdida (46 familias y 7 arcos vuelven idénticos), **bloques con atributos** por familia y GeoJSON con atributos |
-| Calidad | **608 pruebas** en 41 binarios de prueba (con Blender instalado; las de Blender se saltan sin él), arnés de **189 mutaciones** (las que tiene `scripts/mutar.ps1`, 01/12, con las 6 de F20-15 y las 6 del consejo de F20-13), CI en GitHub |
+| Calidad | **618 pruebas** en 41 binarios de prueba (con Blender instalado; las de Blender se saltan sin él), arnés de **196 mutaciones** (las que tiene `scripts/mutar.ps1`, 01/12, con las 6 de F20-15, las 6 del consejo de F20-13 y las 7 del consejo de F20-15), CI en GitHub |
 | Formato (F15-01, D10) | solo se abre la versión vigente: `redes.project/4` (otra versión → `E_PROJ_SCHEMA`, con pista para regenerar desde la entrega) y `redes.plan/1` (otra → `E_FMT_VERSION`); sin migraciones antes de v1; demos de `demo/` regeneradas a `/4` (F17-11) |
 | Revisor (F13) | `redes validar` geométrico con panel Validación (F13-01, D6), `redes perfil` con botón Perfil en el inspector (F13-02), observaciones con historial (`objeto observar/observaciones/cerrar-observacion`, panel en el inspector, `redes.project/3`, F13-03, D7; sin conversión de `.redes` anteriores), `redes proyecto diff` (F13-05, compara estado y cada observación por id), `redes acta` en CSV (Excel, BOM y «;») o HTML imprimible (F13-04, sin autor si no se registró, D2), `redes importar reimportar` (F13-06, D9: empareja por código, conserva estados y observaciones, reinicia a pendiente el aprobado cuyo diseño cambió y exige `--aceptar-bajas` para dar de baja objetos con revisión) |
 | Índices (F14-01) | `Project` indexa por id, por código y nodo → tramos (`indice.rs`, no se serializa; se rehace al abrir y al reimportar); 50k tramos: ingesta 91 s → 485 ms, escena 4,0 s → 49 ms, reimportar 167 s → 912 ms (`docs/21` §4.1). Un código dado de baja se puede reutilizar: la unicidad de códigos al abrir solo cuenta objetos vivos (los ids, todos). **D11**: nodos y tramos vivos comparten un único espacio de códigos; `add_node`/`add_link` rechazan el choque (`E_STATE_DUPLICATE_NAME`) y la ingesta lo descarta con aviso. La app busca por código con el índice (`node_by_code_mut`) |
@@ -53,15 +53,21 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
-- **F20-15 hecho (01/12), pendiente del consejo.** Piezas propias del usuario con despiece (D24,
+- **F20-15 hecho, aprobado por el consejo (01/12), pendiente de ratificar.** Piezas propias del usuario con despiece (D24,
   docs/17 §15): skill `skills/redes-modelado` (sin scripts: `modelado.md`, `despiece.md`,
   `ejemplo-valvula.md`); `redes biblioteca importar` comprueba `<pieza>.despiece.json` contra los
   objetos del `.glb` (`redes_core::user_piece`, `biblioteca::mesh_objects`), tolerancia de volumen
-  máx(0,5 %; 0,0001 m³), avisos `W_DESPIECE_*` en `redes esquema`; sin despiece válido la pieza se
+  máx(0,5 %; 1 cm³) con filas a 6 decimales, avisos `W_DESPIECE_*` en `redes esquema`; sin despiece válido la pieza se
   dibuja y queda en `sin_despiece` con su motivo (`Entrada::sin_despiece`) y el inspector dice
   «sin despiece: motivo»; fixture `crates/redes-cli/tests/fixtures/pieza_propia/` (guion de Blender solo de
   prueba) y aceptación `crates/redes-cli/tests/pieza_propia.rs`; capturas en `out/f20-15/`.
   Límite conocido: `biblioteca aplicar` no gira la pieza propia según sus tubos.
+  Consejo (D24, pendiente de ratificar): piso de 1 cm³ (el de 0,0001 m³ ocultaba el vástago; la
+  fixture declaraba mal el cuerpo y el vástago y se corrigió), `redes_piezas` obligatorio si un objeto
+  es más de una pieza, `sin_dato` sin objeto con `—` y motivo, vértices soldados por distancia y
+  aristas con ≠ 2 caras como malla abierta o no múltiple, sólidos solapados como límite escrito en la
+  skill, cifras pequeñas con tres cifras significativas (inspector y CSV) y a 6 decimales en
+  `cantidades`, temporal de Blender `<clave>.tmp.<pid>.<ext>`; capturas rehechas de cerca en `out/f20-15/`.
 - **Consejo de F20-09 aplicado (01/12, pendiente de ratificar)**: decisiones Q1–Q5 en D20; la boca de
   600 mm del pozo dice «fila de pozo tangencial, aplicada por analogía» (pilotos del pozo con clave
   nueva); `biblioteca aplicar` devuelve `conexiones_ancladas` y la CLI compila sin avisos; tickets

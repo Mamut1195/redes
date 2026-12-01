@@ -45,7 +45,7 @@ Cada componente del despiece es **uno o varios objetos de malla** de Blender:
 | Propiedad personalizada `redes_parte` (texto) | el nombre del componente en el despiece: `cuerpo`, `bridas` | la CLI agrupa los objetos por ella |
 | Propiedad personalizada `redes_material` (texto) | el material en minúsculas y sin tildes: `hierro_ductil`, `acero`, `hormigon`, `pvc` | debe ser igual al `material` de la fila |
 | Material de Blender | uno por objeto, con el mismo nombre que `redes_material` y su color base | el color en el visor |
-| `redes_piezas` (entero, opcional) | cuántas piezas representa el objeto, si no es una | componentes contados por `piezas` |
+| `redes_piezas` (entero ≥ 1) | cuántas piezas representa el objeto; **obligatorio si representa más de una** (sin él cuenta 1) | componentes contados por `piezas` |
 | `redes_dn_mm`, `redes_clase` (opcionales) | DN y clase del componente, si el diseño los da | para leerlos en el `.blend` |
 
 Las propiedades personalizadas se ponen en `Object Properties → Custom Properties` (del **objeto**,
@@ -57,6 +57,13 @@ no de la malla). Son las mismas que usan las recetas (`tools/blender/redes_bake.
 - **Mallas cerradas** en todo componente que se mide por volumen: sin agujeros, sin caras sueltas,
   normales hacia fuera. Un sólido abierto no tiene volumen y la CLI lo rechaza. Compruébalo con
   `3D-Print Toolbox → Checks → Non Manifold` o con `redes biblioteca cantidades --glb` (`cerrada`).
+  La CLI suelda los vértices a menos de 0,1 mm y rechaza toda arista que no compartan exactamente
+  dos caras (suelta, o de tres o más caras: dos cajas que se tocan por una arista son un solo objeto
+  no múltiple; sepáralas en dos objetos).
+- **Sin sólidos solapados**: la CLI no detecta un objeto metido dentro de otro y su volumen se
+  contaría dos veces. Modela cada material sin solaparse con los demás (el disco de la compuerta en
+  el hueco del cuerpo, no dentro de un cuerpo macizo) y pon en `no_se_cuenta` lo que se dibuja dentro
+  solo para leer la sección (el agua).
 - Nada de modificadores sin aplicar: se exporta con `Apply Modifiers`, pero mide después de
   aplicarlos.
 - Lo que no es material (agua, envolventes, ejes de referencia) también lleva `redes_parte`, y ese
@@ -120,6 +127,6 @@ def volumen(obj):
     return v
 ```
 
-`calc_volume` solo lee: no fusiona ni reordena la malla. Redondea a 4 decimales (0,0001 m³) al
+`calc_volume` solo lee: no fusiona ni reordena la malla. Redondea a 6 decimales (1 cm³) al
 escribir la fila. Si el número que mides y el que mide la CLI no cuadran, casi siempre es una malla
 abierta, una escala sin aplicar o un objeto con el `redes_parte` equivocado.

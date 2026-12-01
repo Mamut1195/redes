@@ -1002,6 +1002,10 @@ fn project_library(
     redes_core::biblioteca::Biblioteca::cargar(&base).ok()
 }
 
+/// Decimals of a bill quantity: a user's piece writes its volumes to 6 (1 cm³), so a small part is
+/// not rounded to zero (council of 01/12 on F20-15).
+const BILL_DECIMALS: i32 = 6;
+
 /// `cantidades --grupo despiece`: the bill of materials of the baked pieces (D24, F20-11), the
 /// rows of each object so the sums can be checked, and the objects left out with why. No prices.
 fn bill_envelope(
@@ -1014,7 +1018,7 @@ fn bill_envelope(
         json!({
             "componente": c.name,
             "descripcion": c.description,
-            "cantidad": c.quantity.map(|q| round(q, 4)),
+            "cantidad": c.quantity.map(|q| round(q, BILL_DECIMALS)),
             "unidad": c.unit,
             "material": c.material,
             "dn_mm": c.dn_mm,
@@ -1034,7 +1038,7 @@ fn bill_envelope(
                 "dn_mm": r.dn_mm,
                 "clase": r.class,
                 "unidad": r.unit,
-                "cantidad": r.quantity.map(|q| round(q, 4)),
+                "cantidad": r.quantity.map(|q| round(q, BILL_DECIMALS)),
                 "objetos": r.objects,
                 "fuentes": r.sources,
                 "motivos": r.reasons,

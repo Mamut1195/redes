@@ -59,8 +59,8 @@ no se pierde en silencio.
 
 | Medida (como en las recetas) | `cantidad` | `unidad` | `material` | `fuente` | `motivo` | Objetos en el `.glb` |
 |---|---|---|---|---|---|---|
-| `volumen` | m³ medidos, 4 decimales | `m3` | obligatorio | obligatoria | `null` | al menos uno, con malla cerrada |
-| `piezas` | número de piezas | `u` | obligatorio | obligatoria | `null` | al menos uno; cada objeto cuenta 1 o su `redes_piezas` |
+| `volumen` | m³ medidos, 6 decimales | `m3` | obligatorio | obligatoria | `null` | al menos uno, con malla cerrada |
+| `piezas` | número de piezas | `u` | obligatorio | obligatoria | `null` | al menos uno; cada objeto cuenta 1 o su `redes_piezas` (entero ≥ 1) |
 | `sin_dato` | `null` | la que tendría (`m3` o `u`) | opcional | opcional | obligatorio | puede no tener |
 | `no_se_cuenta` | no es una fila: va en `no_se_cuenta` | — | — | — | obligatorio | al menos uno |
 
@@ -92,7 +92,11 @@ normalizarlo** (con sus objetos, nombres, materiales y propiedades) y comprueba:
    - en `volumen`, el volumen de los objetos de ese componente y material (mallas cerradas) frente a
      la `cantidad` declarada, con la **tolerancia** de §5;
    - en `piezas`, el número de objetos (o la suma de sus `redes_piezas`) frente a la `cantidad`,
-     exacto.
+     exacto. Un objeto sin `redes_piezas` cuenta **1**, y solo en una fila en `u`: **un objeto que
+     representa más de una pieza (los seis pernos de una brida en una malla) debe declarar
+     `redes_piezas`**, o la fila no cuadra;
+   - una fila `sin_dato` (`cantidad: null` con su `motivo`) puede no tener objeto dibujado: no es una
+     omisión, el inspector la muestra con `—` y su motivo.
 
 Si todo cuadra, la pieza entra en `biblioteca.json` **con su despiece** y `cantidades --grupo
 despiece` la cuenta en cada objeto que la use. Si no hay despiece o no vale, la pieza **entra igual
@@ -117,7 +121,7 @@ y un aviso por problema, con su código:
 | `W_DESPIECE_INVALIDO` | el archivo no cumple el contrato (esquema, unidades, campo de más, fila sin fuente, motivo o material, escala ≠ 1) | corregir el campo que dice el mensaje |
 | `W_DESPIECE_NO_DECLARADO` | un objeto de malla sin `redes_parte`, o con un `redes_parte` que no está en el despiece | declararlo (componente o `no_se_cuenta`) o quitarlo del modelo |
 | `W_DESPIECE_SIN_OBJETO` | un componente declarado sin ningún objeto con ese `redes_parte` | dibujarlo, corregir el nombre o pasarlo a `sin_dato` |
-| `W_DESPIECE_CANTIDAD` | un volumen fuera de tolerancia, una malla abierta o un número de piezas distinto | volver a medir en Blender (`modelado.md` §6) o cerrar la malla |
+| `W_DESPIECE_CANTIDAD` | un volumen fuera de tolerancia, una malla abierta o no múltiple (una arista que no comparten exactamente dos caras), un número de piezas distinto o un `redes_piezas` que no es entero ≥ 1 | volver a medir en Blender (`modelado.md` §6) o cerrar la malla |
 
 Todos son avisos: `ok` sigue en `true` y el código de salida en 0. `redes esquema` los lista en
 `codigos_error`.
@@ -127,10 +131,12 @@ Todos son avisos: `ok` sigue en `true` y el código de salida en 0. `redes esque
 Una fila de volumen cuadra si
 
 ```
-|declarado − medido| ≤ máx(0,5 % del medido; 0,0001 m³)
+|declarado − medido| ≤ máx(0,5 % del medido; 0,000001 m³)
 ```
 
-0,0001 m³ es el redondeo a 4 decimales de las filas (el mismo de las recetas) y el 0,5 % cubre la
+Las filas de volumen se escriben con **6 decimales** y el piso es 1 cm³ (0,000001 m³): uno de
+0,0001 m³ era tan grande como un vástago entero y escondía una declaración errónea (consejo del
+01/12). El 0,5 % cubre la
 diferencia entre medir en Blender en doble precisión y medir el `.glb`, que guarda los vértices en
 simple precisión. No da margen para «redondear» un volumen a ojo: una pieza de 0,0123 m³ admite
-±0,0001 m³. La tolerancia está anotada en D24 (`docs/22-decisiones.md`) y en docs/17 §15.
+±0,00006 m³ y un vástago de 0,000076 m³ admite ±0,000001 m³. La tolerancia está anotada en D24 (`docs/22-decisiones.md`) y en docs/17 §15.

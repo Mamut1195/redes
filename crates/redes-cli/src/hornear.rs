@@ -646,7 +646,7 @@ fn bake_missing(
     let cache = library.join(bake::CACHE_DIR);
     std::fs::create_dir_all(&cache).map_err(permission_failure)?;
 
-    let staged = |key: &str, ext: &str| cache.join(format!("{key}.tmp.{ext}"));
+    let staged = |key: &str, ext: &str| staged_path(&cache, key, ext);
     let jobs: Vec<serde_json::Value> = missing
         .iter()
         .map(|key| {
@@ -706,6 +706,12 @@ fn bake_missing(
         }
     }
     Ok(report)
+}
+
+/// Where Blender writes a piece before it is renamed into the cache. The process id keeps two
+/// bakes into the same shared folder from writing the same file (council of 01/12 on F20-15).
+fn staged_path(cache: &Path, key: &str, ext: &str) -> PathBuf {
+    cache.join(format!("{key}.tmp.{}.{ext}", std::process::id()))
 }
 
 /// The cache of the baked demo library the portable package ships next to `redes.exe` (D17).
@@ -1014,4 +1020,19 @@ fn on_path() -> Option<PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH")?)
         .map(|dir| dir.join(exe))
         .find(|p| p.is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_bakes_stage_the_same_piece_under_different_names() {
+        let cache = Path::new("cache");
+        let staged = staged_path(cache, "abc", "glb");
+        let name = staged.file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(name, format!("abc.tmp.{}.glb", std::process::id()));
+        assert_ne!(staged, cache.join("abc.tmp.glb"));
+        assert_eq!(staged.extension().unwrap(), "glb");
+    }
 }

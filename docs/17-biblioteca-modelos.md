@@ -425,7 +425,7 @@ número de piezas distintas pesa en redes reales (§11.5); hoy no hace falta.
   en `f64` es `1,6300000000001091` y daba otra clave y otros bytes que un `1,63` escrito a mano.
 - **Caché** en la carpeta de la biblioteca del proyecto: `biblioteca/horneado/<clave>.glb`, junto a
   `biblioteca.json`. Viaja con el proyecto: otro equipo sin Blender ve las mismas piezas. Cada pieza
-  se escribe aparte (`<clave>.tmp.glb`) y se renombra al terminar Blender: la caché nunca tiene
+  se escribe aparte (`<clave>.tmp.<pid>.glb`, con el id del proceso para que dos horneados a la vez en la misma carpeta compartida no se pisen) y se renombra al terminar Blender: la caché nunca tiene
   archivos a medias; si Blender falla, se borran todas las del lote.
 - **Lote**: todas las piezas que faltan van a **un** proceso de Blender (`{"jobs": [...]}`); el
   conductor valida todos los juegos antes de hornear el primero y vacía la escena entre pieza y pieza
@@ -808,7 +808,7 @@ Un campo fuera del contrato lo invalida.
 
 **Qué comprueba `importar`** (`redes_core::user_piece`), sobre el `.glb` de origen antes de
 normalizarlo (`biblioteca::mesh_objects`: cada nodo con malla, su `redes_parte`, su material, sus
-`redes_piezas`, su volumen en el marco del mundo y sus aristas sueltas):
+`redes_piezas`, su volumen en el marco del mundo y sus aristas que no comparten exactamente dos caras):
 
 | Comprobación | Aviso |
 |---|---|
@@ -816,11 +816,28 @@ normalizarlo (`biblioteca::mesh_objects`: cada nodo con malla, su `redes_parte`,
 | esquema, `unidades: "m"`, `pieza`, campos del contrato; fila medida sin fuente o sin material, `sin_dato` o `no_se_cuenta` sin motivo, unidad que no es `m3` ni `u`, cantidad negativa; `--escala` distinto de 1 | `W_DESPIECE_INVALIDO` |
 | un objeto con malla sin `redes_parte`, o con uno que no es componente ni `no_se_cuenta` | `W_DESPIECE_NO_DECLARADO` |
 | un componente medido o `no_se_cuenta` sin ningún objeto | `W_DESPIECE_SIN_OBJETO` |
-| volumen (por componente y material) fuera de tolerancia, malla abierta en un componente de volumen, número de piezas distinto | `W_DESPIECE_CANTIDAD` |
+| volumen (por componente y material) fuera de tolerancia, malla abierta o no múltiple en un componente de volumen, número de piezas distinto, `redes_piezas` que no es un entero ≥ 1 | `W_DESPIECE_CANTIDAD` |
 
-**Tolerancia del volumen** (D24): `|declarado − medido| ≤ máx(0,5 % del medido; 0,0001 m³)`.
-0,0001 m³ es el redondeo a 4 decimales de las filas; el 0,5 % cubre medir en Blender en doble
-precisión frente al `.glb` en simple. Las piezas se comparan exactas.
+**Tolerancia del volumen** (D24, consejo del 01/12): `|declarado − medido| ≤ máx(0,5 % del medido;
+1 cm³ = 0,000001 m³)`. Las filas de volumen se escriben con 6 decimales. El piso anterior, 0,0001 m³,
+era tan grande como el vástago entero de la válvula de ejemplo y ocultaba una declaración errónea
+(la fixture declaraba 0,0001 m³ para un vástago de 0,000076 m³ y 0,0062 m³ para un cuerpo de
+0,00616 m³). El 0,5 % cubre medir en Blender en doble precisión frente al `.glb` en simple. Las
+piezas se comparan exactas: un objeto sin `redes_piezas` cuenta 1 solo en una fila en `u` (en una
+fila en `m3` cuenta su volumen); el que representa más de una pieza debe declararlo.
+
+**Malla cerrada.** Antes de contar aristas, los vértices a menos de 0,1 mm se sueldan por distancia
+(no por una clave de redondeo, que separaba dos copias de un vértice a ambos lados del límite y daba
+una malla «abierta» falsa). Una arista usada por un número de caras distinto de 2 (suelta, o
+compartida por tres o más) hace la malla abierta o no múltiple y su volumen no se cuenta.
+
+**Límite: sólidos solapados.** `importar` no detecta un objeto dentro de otro (el volumen se contaría
+dos veces). Una caja envolvente daría falsos avisos en piezas huecas (el disco de una válvula dentro
+de su cuerpo), así que no se comprueba; la skill pide modelar los sólidos sin solaparse y poner lo
+que va dentro (el agua) en `no_se_cuenta`.
+
+**Cifras pequeñas.** El inspector y el CSV muestran un volumen menor de 0,1 m³ con tres cifras
+significativas (`0.000076 m³`, no `0.000 m³`) y `cantidades --grupo despiece` redondea a 6 decimales.
 
 **Resultado.** Los avisos no cambian `ok` (la pieza se importó y se dibuja). `data.despiece` dice
 `estado` (`valido`, `ausente`, `invalido`), `componentes`, `archivo` y `motivo`. Con despiece válido,
@@ -834,5 +851,5 @@ ejemplo (medidas inventadas para la prueba, citadas como tales) modelada como di
 `modelar_valvula_ejemplo.py` es solo el guion de la fixture, no una receta. `crates/redes-cli/tests/
 pieza_propia.rs` la importa con el binario real, la aplica a la válvula del proyecto demo y comprueba
 que sus filas suman en `cantidades --grupo despiece`; sin despiece, con un componente sin declarar,
-con un volumen un 10 % mayor, con un componente sin objeto o con una fila sin fuente, la válvula sale
+con un volumen un 10 % mayor, con el vástago declarado a 4 decimales (0,0001 m³), con un componente sin objeto o con una fila sin fuente, la válvula sale
 en `sin_despiece` con el motivo del aviso.

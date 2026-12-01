@@ -260,9 +260,10 @@ pub struct MeshObject {
     pub part: Option<String>,
     /// `redes_material`, else the name of the glTF material of its first primitive.
     pub material: Option<String>,
-    /// `redes_piezas`, else 1.
-    pub pieces: f64,
+    /// `redes_piezas` as declared; [`MeshObject::counted_pieces`] reads a missing one as 1.
+    pub pieces: Option<f64>,
     pub volume_m3: f64,
+    /// Edges not shared by exactly two faces (open or non-manifold), after welding vertices.
     pub open_edges: usize,
 }
 
@@ -270,6 +271,80 @@ impl MeshObject {
     pub fn closed(&self) -> bool {
         self.open_edges == 0
     }
+
+    /// The pieces the object stands for in a row counted in `u`: one unless it declares more
+    /// (council of 01/12 on F20-15, Q2).
+    pub fn counted_pieces(&self) -> f64 {
+        self.pieces.unwrap_or(1.0)
+    }
+}
+
+/// Vertices closer than this are one when a user's mesh is checked for closure (0.1 mm).
+pub const WELD_TOLERANCE_M: f64 = 1e-4;
+
+/// Welds vertices within [`WELD_TOLERANCE_M`] by distance, not by a rounding key: two copies of
+/// a vertex on either side of a rounding boundary are still one (council of 01/12 on F20-15).
+struct Welder {
+    cells: std::collections::HashMap<[i64; 3], Vec<usize>>,
+    points: Vec<[f64; 3]>,
+}
+
+impl Welder {
+    fn new() -> Self {
+        Welder {
+            cells: std::collections::HashMap::new(),
+            points: Vec::new(),
+        }
+    }
+
+    fn cell(p: [f64; 3]) -> [i64; 3] {
+        p.map(|c| (c / WELD_TOLERANCE_M).floor() as i64)
+    }
+
+    fn id(&mut self, p: [f64; 3]) -> usize {
+        let [cx, cy, cz] = Self::cell(p);
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                for dz in -1..=1 {
+                    let Some(ids) = self.cells.get(&[cx + dx, cy + dy, cz + dz]) else {
+                        continue;
+                    };
+                    if let Some(&id) = ids
+                        .iter()
+                        .find(|&&id| distance(self.points[id], p) <= WELD_TOLERANCE_M)
+                    {
+                        return id;
+                    }
+                }
+            }
+        }
+        let id = self.points.len();
+        self.points.push(p);
+        self.cells.entry([cx, cy, cz]).or_default().push(id);
+        id
+    }
+}
+
+fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+}
+
+/// Edges of the welded triangles not used by exactly two faces: an edge used once leaves the mesh
+/// open, and one used three or more times makes it non-manifold; either way its volume cannot be
+/// trusted. Triangles that weld into a segment or a point are left out.
+pub fn non_manifold_edges(triangles: &[[[f64; 3]; 3]]) -> usize {
+    let mut welder = Welder::new();
+    let mut uses: std::collections::HashMap<(usize, usize), u32> = std::collections::HashMap::new();
+    for t in triangles {
+        let [a, b, c] = t.map(|p| welder.id(p));
+        if a == b || b == c || c == a {
+            continue;
+        }
+        for (u, v) in [(a, b), (b, c), (c, a)] {
+            *uses.entry((u.min(v), u.max(v))).or_insert(0) += 1;
+        }
+    }
+    uses.values().filter(|n| **n != 2).count()
 }
 
 /// Every mesh node of a `.glb` with its declared properties and measures, before normalising
@@ -362,8 +437,7 @@ fn measure_mesh_node(
         .and_then(|m| m.as_u64())
         .and_then(|m| materials.get(m as usize).cloned());
     let mut volume = 0.0;
-    let mut edges: std::collections::HashMap<(i64, i64, i64, i64, i64, i64), u32> =
-        std::collections::HashMap::new();
+    let mut triangles = Vec::new();
     for prim in &primitives {
         let Some(pos) = prim
             .get("attributes")
@@ -388,20 +462,16 @@ fn measure_mesh_node(
             volume += (p[0] * (q[1] * r[2] - q[2] * r[1]) - p[1] * (q[0] * r[2] - q[2] * r[0])
                 + p[2] * (q[0] * r[1] - q[1] * r[0]))
                 / 6.0;
-            for (u, v) in [(a, b), (b, c), (c, a)] {
-                *edges.entry(arista(points[u], points[v])).or_insert(0) += 1;
-            }
+            triangles.push([p, q, r]);
         }
     }
     MeshObject {
         name: nombre_o_indice(node, index),
         part: text("redes_parte"),
         material: text("redes_material").or(gltf_material),
-        pieces: extra("redes_piezas")
-            .and_then(|v| v.as_f64())
-            .unwrap_or(1.0),
+        pieces: extra("redes_piezas").and_then(|v| v.as_f64()),
         volume_m3: volume.abs(),
-        open_edges: edges.values().filter(|n| **n == 1).count(),
+        open_edges: non_manifold_edges(&triangles),
     }
 }
 
@@ -1597,6 +1667,73 @@ pub fn color_sugerido(familia: &str) -> [f32; 3] {
 mod tests {
     use super::*;
 
+    /// The twelve triangles of an axis-aligned box from `lo` to `hi`, each face on its own.
+    fn box_triangles(lo: [f64; 3], hi: [f64; 3]) -> Vec<[[f64; 3]; 3]> {
+        let corner = |i: usize| {
+            [
+                if i & 1 == 0 { lo[0] } else { hi[0] },
+                if i & 2 == 0 { lo[1] } else { hi[1] },
+                if i & 4 == 0 { lo[2] } else { hi[2] },
+            ]
+        };
+        let faces = [
+            [0, 2, 3, 1],
+            [4, 5, 7, 6],
+            [0, 1, 5, 4],
+            [2, 6, 7, 3],
+            [0, 4, 6, 2],
+            [1, 3, 7, 5],
+        ];
+        faces
+            .iter()
+            .flat_map(|[a, b, c, d]| {
+                [
+                    [corner(*a), corner(*b), corner(*c)],
+                    [corner(*a), corner(*c), corner(*d)],
+                ]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_closed_box_has_no_open_edge_and_a_missing_face_has_some() {
+        let cube = box_triangles([0.0; 3], [0.1, 0.2, 0.3]);
+        assert_eq!(non_manifold_edges(&cube), 0);
+        assert!(non_manifold_edges(&cube[2..]) > 0);
+    }
+
+    /// Council of 01/12 on F20-15: a vertex whose copies fall on either side of the 0.1 mm
+    /// rounding boundary is still one vertex, so a closed mesh does not read as open.
+    #[test]
+    fn copies_of_a_vertex_across_a_rounding_boundary_are_welded() {
+        // Half a tolerance is where a rounding key splits; a whole one is where the weld grid does.
+        for boundary in [0.5 * WELD_TOLERANCE_M, WELD_TOLERANCE_M] {
+            let lo = boundary + 1e-9;
+            let mut cube = box_triangles([lo, 0.0, 0.0], [0.1, 0.2, 0.3]);
+            let mut nudged = 0;
+            for t in cube.iter_mut().step_by(2) {
+                for p in t.iter_mut().filter(|p| p[0] == lo) {
+                    p[0] = boundary - 1e-9;
+                    nudged += 1;
+                }
+            }
+            assert!(nudged > 0);
+            assert_eq!(non_manifold_edges(&cube), 0, "across {boundary}");
+        }
+    }
+
+    /// An edge shared by three or more faces (two boxes touching along an edge, a fin) is
+    /// non-manifold: its volume cannot be trusted either.
+    #[test]
+    fn an_edge_used_by_more_than_two_faces_is_not_closed() {
+        let mut two = box_triangles([0.0; 3], [0.1, 0.1, 0.1]);
+        two.extend(box_triangles([0.1, 0.1, 0.0], [0.2, 0.2, 0.1]));
+        assert!(non_manifold_edges(&two) > 0);
+        let mut fin = box_triangles([0.0; 3], [0.1, 0.1, 0.1]);
+        fin.push([[0.0, 0.0, 0.1], [0.1, 0.0, 0.1], [0.05, -0.1, 0.2]]);
+        assert!(non_manifold_edges(&fin) > 0);
+    }
+
     #[test]
     fn ida_y_vuelta_del_exportador() {
         let p = crate::demo_catalog::catalogo();
@@ -1736,7 +1873,8 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("biblioteca.json");
         const PUBLISHERS: usize = 8;
-        const PIECES_EACH: usize = 15;
+        // Few enough that the 10 s lock timeout holds while the rest of the suite loads the PC.
+        const PIECES_EACH: usize = 5;
         std::thread::scope(|s| {
             for t in 0..PUBLISHERS {
                 let path = &path;

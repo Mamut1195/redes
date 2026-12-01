@@ -22,9 +22,9 @@ solo el guion que genera la fixture, no una receta: así queda reproducible byte
 
 | Componente (`redes_parte`) | Objetos | Material | Medida | Cantidad |
 |---|---|---|---|---|
-| `cuerpo` | `cuerpo` | `hierro_ductil` | volumen | 0,0062 m³ |
+| `cuerpo` | `cuerpo` | `hierro_ductil` | volumen | 0,00616 m³ |
 | `bridas` | `brida_entrada`, `brida_salida` | `hierro_ductil` | piezas | 2 u |
-| `vastago` | `vastago` | `acero` | volumen | 0,0001 m³ |
+| `vastago` | `vastago` | `acero` | volumen | 0,000076 m³ |
 | `volante` | `volante` | `acero` | piezas | 1 u |
 | `pernos` | — (no se dibujan) | — | `sin_dato` | — («el diseño de ejemplo no da el número de pernos») |
 | `agua` | `agua` | `agua` | `no_se_cuenta` | («el agua del paso se dibuja para leer la sección; no es material») |
@@ -42,7 +42,7 @@ interior del paso (eje a 0,11 m menos el radio interior, 0,05 m).
   "pieza": "valvula_compuerta_ejemplo",
   "unidades": "m",
   "componentes": [
-    { "componente": "cuerpo", "descripcion": "cuerpo de la válvula", "cantidad": 0.0062, "unidad": "m3",
+    { "componente": "cuerpo", "descripcion": "cuerpo de la válvula", "cantidad": 0.00616, "unidad": "m3",
       "material": "hierro_ductil", "dn_mm": 100, "clase": null,
       "fuente": "diseño de ejemplo de la prueba F20-15 (no es un producto real)", "motivo": null },
     { "componente": "bridas", "descripcion": "bridas de conexión", "cantidad": 2, "unidad": "u",
@@ -69,7 +69,7 @@ redes -p p.redes cantidades --grupo despiece
 ```
 
 En `cantidades` la válvula sale en `objetos` con sus cinco filas (los pernos como `—` con su motivo)
-y el cuerpo de hierro dúctil suma 0,0062 m³ por válvula; el agua no aparece.
+y el cuerpo de hierro dúctil suma 0,00616 m³ por válvula; el agua no aparece.
 
 ## 5. Lo que pasa si algo falla
 
@@ -77,7 +77,7 @@ y el cuerpo de hierro dúctil suma 0,0062 m³ por válvula; el agua no aparece.
 |---|---|---|
 | sin `.despiece.json` | `W_DESPIECE_AUSENTE` | la válvula se dibuja y sale en `sin_despiece` |
 | quitar la fila `volante` | `W_DESPIECE_NO_DECLARADO` («objeto «volante» de componente «volante» no declarado») | ídem |
-| cuerpo declarado un 10 % mayor | `W_DESPIECE_CANTIDAD` (0,0068 frente a 0,0062 m³) | ídem |
+| cuerpo declarado un 10 % mayor | `W_DESPIECE_CANTIDAD` (0,006776 frente a 0,00616 m³) | ídem |
 | una fila `tapa` que no se dibujó | `W_DESPIECE_SIN_OBJETO` | ídem |
 | una fila medida sin `fuente` | `W_DESPIECE_INVALIDO` | ídem |
 

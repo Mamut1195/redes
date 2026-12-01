@@ -821,6 +821,29 @@ mod tests {
         );
     }
 
+    /// Council of 01/12 on F20-15: in the example valve, the bolts (a `sin_dato` row with no
+    /// drawn object) read `—` with their reason, and the small stem keeps its digits.
+    #[test]
+    fn a_user_piece_shows_its_missing_row_with_its_reason_and_small_parts_unrounded() {
+        let dir =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../redes-cli/tests/fixtures/pieza_propia");
+        let glb = std::fs::read(dir.join("valvula_compuerta_ejemplo.glb")).unwrap();
+        let file = std::fs::read(dir.join("valvula_compuerta_ejemplo.despiece.json")).unwrap();
+        let objects = redes_core::biblioteca::mesh_objects(&glb).unwrap();
+        assert!(objects.iter().all(|o| o.part.as_deref() != Some("pernos")));
+        let rows = redes_core::user_piece::check_user_breakdown(&file, &objects, 1.0).unwrap();
+        let lines: Vec<String> = rows.iter().map(breakdown_line).collect();
+        assert!(
+            lines.contains(
+                &"pernos de las bridas: — u (el diseño de ejemplo no da el número de pernos)"
+                    .into()
+            ),
+            "{lines:?}"
+        );
+        let stem = lines.iter().find(|l| l.starts_with("vástago")).unwrap();
+        assert!(stem.starts_with("vástago: 0.000076 m³ · acero"), "{stem}");
+    }
+
     /// Council of 01/12 on F20-05: a recipe value keeps its decimals in the inspector.
     #[test]
     fn small_recipe_values_are_not_rounded_into_others() {

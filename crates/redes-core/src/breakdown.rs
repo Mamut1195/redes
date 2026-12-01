@@ -452,12 +452,19 @@ pub fn bill_csv(bill: &Bill) -> String {
     s
 }
 
-/// A quantity as the bill shows it: whole pieces without decimals, volumes to the litre.
+/// A quantity as the bill shows it: whole pieces without decimals, volumes to the litre, and a
+/// part smaller than that with three significant digits, so a nonzero volume never reads «0.000»
+/// (council of 01/12 on F20-15).
 pub fn quantity_text(q: Option<f64>) -> String {
     match q {
         None => SIN_DATO.to_string(),
         Some(v) if (v - v.round()).abs() < 1e-9 => format!("{}", v.round() as i64),
-        Some(v) => format!("{v:.3}"),
+        Some(v) if v.abs() >= 0.1 => format!("{v:.3}"),
+        Some(v) => {
+            let decimals = (2 - v.abs().log10().floor() as i32).clamp(3, 12) as usize;
+            let text = format!("{v:.decimals$}");
+            text.trim_end_matches('0').to_string()
+        }
     }
 }
 
@@ -914,5 +921,16 @@ mod tests {
         assert_eq!(quantity_text(Some(17.0)), "17");
         assert_eq!(quantity_text(Some(0.4523)), "0.452");
         assert_eq!(quantity_text(None), SIN_DATO);
+    }
+
+    /// Council of 01/12 on F20-15: the stem of the example valve (76 cm³) read «0.000 m³».
+    #[test]
+    fn a_small_nonzero_volume_never_reads_as_zero() {
+        assert_eq!(quantity_text(Some(0.000076)), "0.000076");
+        assert_eq!(quantity_text(Some(0.00616)), "0.00616");
+        assert_eq!(quantity_text(Some(0.0001234567)), "0.000123");
+        assert_eq!(quantity_text(Some(0.0744)), "0.0744");
+        assert_eq!(quantity_text(Some(0.4523)), "0.452");
+        assert_eq!(quantity_text(Some(2.5)), "2.500");
     }
 }

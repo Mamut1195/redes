@@ -133,7 +133,7 @@ def objects_of(part):
 
 
 def volume_row(part, description, material_name):
-    return row(part, description, round(sum(volume(o) for o in objects_of(part)), 4),
+    return row(part, description, round(sum(volume(o) for o in objects_of(part)), 6),
                "m3", material_name)
 
 

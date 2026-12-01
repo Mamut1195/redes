@@ -6,7 +6,7 @@
     {
       "componente": "cuerpo",
       "descripcion": "cuerpo de la válvula",
-      "cantidad": 0.0062,
+      "cantidad": 0.00616,
       "unidad": "m3",
       "material": "hierro_ductil",
       "dn_mm": 100,
@@ -28,7 +28,7 @@
     {
       "componente": "vastago",
       "descripcion": "vástago",
-      "cantidad": 0.0001,
+      "cantidad": 7.6e-05,
       "unidad": "m3",
       "material": "acero",
       "dn_mm": null,

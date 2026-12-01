@@ -75,9 +75,11 @@ guion de Blender que lo genera, solo como fixture de prueba) y la prueba
 2. **Todo lo dibujado está declarado.** Cada objeto con malla lleva `redes_parte`, y cada
    `redes_parte` es un componente del despiece o está en `no_se_cuenta`. Un objeto sin declarar deja
    la pieza sin despiece.
-3. **Las cantidades se miden, no se estiman.** El volumen de una fila es el de sus mallas cerradas;
-   las piezas, el número de objetos (o `redes_piezas`). La CLI vuelve a medir el `.glb` y rechaza lo
-   que no cuadra dentro de la tolerancia.
+3. **Las cantidades se miden, no se estiman.** El volumen de una fila es el de sus mallas cerradas,
+   escrito con 6 decimales; las piezas, el número de objetos. Un objeto sin `redes_piezas` cuenta 1 en
+   una fila en `u`: **un objeto que representa más de una pieza debe declarar `redes_piezas`**. La CLI
+   vuelve a medir el `.glb` y rechaza lo que no cuadra dentro de la tolerancia (máx(0,5 %; 1 cm³)).
+   No detecta sólidos solapados: modela cada material sin meterlo dentro de otro.
 4. **Metros, escala 1.** El despiece está en m³ de la pieza tal como se exporta: no se importa con
    `--escala` distinto de 1.
 5. **No calcules ni verifiques.** Ni pesos, ni presiones, ni normativa. El despiece no lleva precios
@@ -102,4 +104,5 @@ guion de Blender que lo genera, solo como fixture de prueba) y la prueba
 - lo preguntado y lo que quedó sin fuente;
 - resultado de `biblioteca importar` (`despiece.estado` y avisos) y de `cantidades --grupo
   despiece` (las filas de la pieza);
-- límites: la app no gira una pieza propia según el tubo (se modela con el paso según X).
+- límites: la app no gira una pieza propia según el tubo (se modela con el paso según X) ni detecta
+  sólidos solapados (un objeto dentro de otro contaría su volumen dos veces).
