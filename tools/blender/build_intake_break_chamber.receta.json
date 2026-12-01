@@ -12,12 +12,12 @@
     "slab_thickness_m": { "desde": "atributo", "clave": "espesor_losa", "unidad": "m" },
     "body_material": { "desde": "atributo", "clave": "material" },
     "connections": { "desde": "conexiones" },
-    "opening_size_mm": { "desde": "atributo_opcional", "clave": "diametro_tapa", "unidad": "mm", "si_falta": { "desde": "forma", "valor": 600, "unidad": "mm" } },
+    "opening_size_mm": { "desde": "atributo_opcional", "clave": "diametro_tapa", "unidad": "mm", "si_falta": { "desde": "forma", "valor": 600, "unidad": "mm", "sin_fuente": true } },
     "opening_margin_m": { "desde": "forma", "valor": 0.1, "unidad": "m", "sin_fuente": true },
     "cover_thickness_m": { "desde": "forma", "valor": 0.05, "unidad": "m", "sin_fuente": true },
     "cover_clearance_m": { "desde": "forma", "valor": 0.005, "unidad": "m", "sin_fuente": true },
     "cover_material": { "desde": "sin_dato" },
-    "water_sheet_m": { "desde": "forma", "valor": 0.02, "unidad": "m" },
+    "water_sheet_m": { "desde": "forma", "valor": 0.02, "unidad": "m", "dibujo": true },
     "step_first_height_m": { "desde": "forma", "valor": 0.4, "unidad": "m", "sin_fuente": true },
     "step_spacing_m": { "desde": "forma", "valor": 0.3, "unidad": "m", "sin_fuente": true },
     "step_top_clearance_m": { "desde": "forma", "valor": 0.25, "unidad": "m", "sin_fuente": true },
@@ -25,7 +25,7 @@
     "step_projection_m": { "desde": "forma", "valor": 0.15, "unidad": "m", "sin_fuente": true },
     "step_embed_m": { "desde": "forma", "valor": 0.05, "unidad": "m", "sin_fuente": true },
     "step_bar_m": { "desde": "forma", "valor": 0.025, "unidad": "m", "sin_fuente": true },
-    "step_material": { "desde": "sin_dato" },
+    "step_material": { "desde": "atributo_opcional", "clave": "material_escalones", "si_falta": { "desde": "sin_dato" } },
     "origins": { "desde": "origenes" }
   },
   "despiece": {

@@ -22,7 +22,6 @@ FLOOR_ANCHOR = "solera"
 # data (docs/17, section 5). Distinct colours let a vertical cut tell the layers apart.
 MATERIAL_COLOURS = {
     "hormigon": (0.66, 0.63, 0.57),
-    "hormigon_armado": (0.62, 0.60, 0.55),
     "acero": (0.42, 0.45, 0.52),
     "acero_inoxidable": (0.74, 0.76, 0.79),
     "polietileno": (0.16, 0.42, 0.74),

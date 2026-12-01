@@ -17,13 +17,13 @@
     "pipe_od_dn": { "desde": "forma", "valor": 1.2, "sin_fuente": true },
     "column_od_dn": { "desde": "forma", "valor": 1.8, "sin_fuente": true },
     "flange_thickness_m": { "desde": "forma", "valor": 0.03, "unidad": "m", "sin_fuente": true },
-    "outlet_dn_mm": { "desde": "forma", "valor": 65, "unidad": "mm" },
+    "outlet_dn_mm": { "desde": "forma", "valor": 65, "unidad": "mm", "fuente": "EMCALI NDI-SE-DA-013 (Colombia, V5.0), §6.4.3: bocas de 2½ pulgadas" },
     "outlet_length_m": { "desde": "forma", "valor": 0.1, "unidad": "m", "sin_fuente": true },
     "outlet_height_ratio": { "desde": "forma", "valor": 0.62, "sin_fuente": true },
-    "buried_material": { "desde": "forma", "valor": "fundicion" },
-    "paint_material": { "desde": "forma", "valor": "pintura_roja" },
+    "buried_material": { "desde": "forma", "valor": "fundicion", "fuente": "AVK 27/JA-100, hidrante de columna seca (web, 2026): cuerpo de fundición dúctil" },
+    "paint_material": { "desde": "forma", "valor": "pintura_roja", "fuente": "EMCALI NDI-SE-DA-013 (Colombia, V5.0), §6.4.3.6: rojo hasta 32 L/s" },
     "fittings_material": { "desde": "forma", "valor": "laton", "sin_fuente": true },
-    "segments": { "desde": "forma", "valor": 32 }
+    "segments": { "desde": "forma", "valor": 32, "dibujo": true }
   },
   "despiece": {
     "zapata_y_tubo": {"medida": "piezas", "descripcion": "codo de pie (zapata) y tubo enterrado", "fuente": ["diseño", "receta"]},

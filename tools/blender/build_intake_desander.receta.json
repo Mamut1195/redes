@@ -13,10 +13,10 @@
     "body_material": { "desde": "atributo", "clave": "material" },
     "connections": { "desde": "conexiones" },
     "slab_thickness_m": { "desde": "forma", "valor": 0.25, "unidad": "m", "sin_fuente": true },
-    "water_sheet_m": { "desde": "forma", "valor": 0.02, "unidad": "m" },
+    "water_sheet_m": { "desde": "forma", "valor": 0.02, "unidad": "m", "dibujo": true },
     "purge_stub_m": { "desde": "forma", "valor": 0.6, "unidad": "m", "sin_fuente": true },
     "purge_material": { "desde": "sin_dato" },
-    "segments": { "desde": "forma", "valor": 24 },
+    "segments": { "desde": "forma", "valor": 24, "dibujo": true },
     "origins": { "desde": "origenes" }
   },
   "despiece": {

@@ -45,7 +45,6 @@ NO_MATERIAL = "sin_dato"
 # data (docs/17, section 5). An unknown material keeps a neutral grey instead of failing.
 MATERIAL_COLOURS = {
     "hormigon": (0.66, 0.63, 0.57),
-    "hormigon_armado": (0.62, 0.60, 0.55),
     "fundicion": (0.24, 0.25, 0.28),
     "hierro": (0.42, 0.45, 0.52),
     "polipropileno": (0.86, 0.47, 0.13),

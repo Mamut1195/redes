@@ -1,6 +1,6 @@
 {
   "schema": "redes.despiece/1",
-  "receta": "build_intake_break_chamber",
+  "receta": "build_intake_load_chamber",
   "componentes": [
     {
       "componente": "losa_fondo",
@@ -16,7 +16,7 @@
     {
       "componente": "muros",
       "descripcion": "muros",
-      "cantidad": 3.84,
+      "cantidad": 4.32,
       "unidad": "m3",
       "material": "hormigon",
       "dn_mm": null,
@@ -28,6 +28,17 @@
       "componente": "losa_superior",
       "descripcion": "losa superior con su abertura de acceso",
       "cantidad": 1.968,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "vertedero",
+      "descripcion": "muro vertedero",
+      "cantidad": 0.654,
       "unidad": "m3",
       "material": "hormigon",
       "dn_mm": null,
@@ -51,7 +62,7 @@
       "descripcion": "escalones de acceso",
       "cantidad": 4,
       "unidad": "u",
-      "material": null,
+      "material": "acero_inoxidable",
       "dn_mm": null,
       "clase": null,
       "fuente": "diseño + receta",

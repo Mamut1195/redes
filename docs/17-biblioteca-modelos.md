@@ -402,7 +402,13 @@ número de piezas distintas pesa en redes reales (§11.5); hoy no hace falta.
     F20-03). Una `forma` con fuente puede citarla con `"fuente": "<documento, artículo o página>"`
     (consejo del 01/12 sobre F20-04): entra en `origenes` como «forma de la receta, según
     <documento>» y el inspector la cita sin ámbar; `sin_fuente` y `fuente` a la vez son un error del
-    contrato. Un componente opcional que el diseño declara y la receta no dibuja por norma (la caja
+    contrato. Desde el consejo del 01/12 sobre F20-05 **toda** `forma` dice de dónde sale, o la
+    receta no carga (`E_RECETA_INVALIDA`): `fuente`, `sin_fuente` o `"dibujo": true` (resolución de la
+    malla, lámina de agua: no es obra y no entra en `origenes`); una tabla por atributo lo dice clave a
+    clave con `sin_fuente_en` y `"fuente_en": {clave: documento}` (la longitud de tubo de PVC, hierro
+    dúctil, acero, PRFV y hormigón), y el objeto que cae en una clave citada va a `origenes` como
+    «forma de la receta, según <documento>». El respaldo `si_falta` de un atributo opcional sigue la
+    misma regla. Un componente opcional que el diseño declara y la receta no dibuja por norma (la caja
     de una retención, que va en cámara) se marca con `undeclared_by_design` y el despiece lo lista
     `—` con el `motivo` del contrato. Un material `sin_dato` de una receta de planta (F20-06) lo
     dibuja `plant_units.py` en gris con el nombre `sin_dato` y sin `redes_material`, así que el

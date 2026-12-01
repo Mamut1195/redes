@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.camara` | `quiebre` (cámara rompe presión, CRP) | `tools/blender/build_intake_break_chamber.receta.json` | borrador, pendiente del consejo (F20-05) |
+| `agua.camara` | `quiebre` (cámara rompe presión, CRP) | `tools/blender/build_intake_break_chamber.receta.json` | aprobada por el consejo (01/12), pendiente de ratificar (F20-05) |
 | `agua.camara` | `carga` (cámara o tanque de carga) | `tools/blender/build_intake_load_chamber.receta.json` | ídem |
 | `agua.camara` | `reunion` (cámara de reunión de caudales) | sin receta (ticket P6) | ídem |
 | `agua.camara` | `reparto` (cámara distribuidora de caudales) | sin receta | ídem (solo §1–§4) |
@@ -16,7 +16,8 @@
 > **Fuentes:** regionales de Perú (RM 192-2018-VIVIENDA, guías OPS/CEPIS de Lima) y Colombia (RAS
 > Título B, Resolución 0330 de 2017). **Faltan** Ecuador (CPE INEN 5 Parte 9-1/9-2), México (MAPAS) y
 > **cualquier fabricante** de tapas sanitarias, válvulas flotadoras o escalones para cámaras: la única
-> medida de producto es la de un proyecto peruano publicado en una web técnica [R8], que no es norma.
+> medida de producto es la de un proyecto peruano publicado en una web técnica [R8, proyecto], que no es norma: donde se
+> cita, [R8, proyecto] es un proyecto, no una norma (consejo del 01/12).
 
 ## 1. Qué es
 
@@ -54,10 +55,10 @@ válvula flotadora); en Colombia, «cámara de quiebre».
 
 | Parte (componente del despiece, D24) | Material habitual | Variantes | Fuente |
 |---|---|---|---|
-| Losa de fondo, muros, losa superior (`losa_fondo`, `muros`, `losa_superior`) | concreto armado f'c = 210 kg/cm² (cámaras de válvulas, RM 192); f'c = 280 kg/cm² en un proyecto peruano; mampostería o concreto reforzado (RAS, cajas de válvulas) | — | [R1 pp. 86–87]; [R8]; [R4 p. 294] |
-| Tapa sanitaria (`tapa`) | Perú: tapa metálica «e=1/8” de 0.60 x 0.60» (proyecto) y «tapa sanitaria metálica» (RM 192); Colombia: concreto reforzado de al menos 70 mm o metálica con aprobación, «tapas metálicas en hierro gris» | cierre «estanco y removible» | [R8]; [R1 pp. 79–83]; [R4 pp. 294, 408] |
+| Losa de fondo, muros, losa superior (`losa_fondo`, `muros`, `losa_superior`) | concreto armado f'c = 210 kg/cm² (cámaras de válvulas, RM 192); f'c = 280 kg/cm² en un proyecto peruano; mampostería o concreto reforzado (RAS, cajas de válvulas) | — | [R1 pp. 86–87]; [R8, proyecto]; [R4 p. 294] |
+| Tapa sanitaria (`tapa`) | Perú: tapa metálica «e=1/8” de 0.60 x 0.60» (proyecto) y «tapa sanitaria metálica» (RM 192); Colombia: concreto reforzado de al menos 70 mm o metálica con aprobación, «tapas metálicas en hierro gris» | cierre «estanco y removible» | [R8, proyecto]; [R1 pp. 79–83]; [R4 pp. 294, 408] |
 | Canastilla de salida | sin material declarado en lo leído | diámetro 2D, longitud de 3D a 6D | [R1 §2.9.3, p. 83] |
-| Rebose y limpia | PVC de 2" en un proyecto; terminan en un dado de concreto de 0,30 × 0,20 × 0,20 m (cámara de reunión) | — | [R8]; [R1 p. 80] |
+| Rebose y limpia | PVC de 2" en un proyecto; terminan en un dado de concreto de 0,30 × 0,20 × 0,20 m (cámara de reunión) | — | [R8, proyecto]; [R1 p. 80] |
 | Muro vertedero (`vertedero`, solo `carga`) | sin fuente que lo detalle | — | [R4 p. 149] (solo dice que hay vertedero) |
 | Válvula flotadora (CRP-7) | sin material leído | — | [R3 §4.4.5, p. 12] |
 | Escalones (`escalones`) | ninguna fuente de cámara de conducción los menciona; el RAS pide «escaleras de aluminio o acero inoxidable» en tanques | — | [R4 pp. 407–408] |
@@ -76,8 +77,8 @@ válvula flotadora); en Colombia, «cámara de quiebre».
 | Cámara distribuidora | sección mínima 0,55 × 0,65 m por cámara húmeda; tapa 0,6 × 0,6 m | — | [R1 pp. 80–81] |
 | Cámara de válvulas de aire y purga | interior 0,60 × 0,60 × 0,70 m | — | [R1 §2.9.5–2.9.6, pp. 86–87] |
 | Caja de válvulas (Colombia) | fondo de concreto de 0,15 m como mínimo; más de 0,2 m entre fondo y válvula | — | [R4 §7.7.3.11, p. 294] |
-| Boca de acceso | Perú: tapas de 0,6 × 0,6 m; Colombia (tanques): tapa hermética de al menos 0,6 m que sobresale al menos 0,05 m de la cubierta | — | [R1 pp. 79–81]; [R8]; [R4 §9.7.4, p. 407] |
-| Espesor de la tapa | Perú (proyecto): plancha de 1/8" (≈ 3,2 mm); Colombia: concreto ≥ 70 mm o metálica. La ficha no elige | material de la tapa | [R8]; [R4 p. 294] |
+| Boca de acceso | Perú: tapas de 0,6 × 0,6 m; Colombia (tanques): tapa hermética de al menos 0,6 m que sobresale al menos 0,05 m de la cubierta | — | [R1 pp. 79–81]; [R8, proyecto]; [R4 §9.7.4, p. 407] |
+| Espesor de la tapa | Perú (proyecto): plancha de 1/8" (≈ 3,2 mm); Colombia: concreto ≥ 70 mm o metálica. La ficha no elige | material de la tapa | [R8, proyecto]; [R4 p. 294] |
 | Tubo rompe carga | 2 tubos; estructura de 1,60 × 0,25 m y 1,2 m de alto, 0,70 m sobre el terreno | — | [R1 pp. 83–84] |
 
 **El diseñador lo declara; la app no lo usa:** la carga H = 1,56·V²/2g, el rebose por Hazen-Williams
@@ -100,7 +101,7 @@ con C = 150 [R1 pp. 82–83] y el caudal del vertedero de la cámara de carga [R
 | Cresta y longitud del vertedero (`carga`) | `cota_cresta`, `longitud_vertedero` | sí (`carga`) | ídem |
 | Espesores de muro y losa | `espesor_muro`, `espesor_losa` | sí | ídem |
 | Material del cuerpo | `material` | sí | ídem |
-| Paso libre de la boca de acceso | `diametro_tapa` (mm) | no | forma de la receta, 600 mm (con fuente, §7) |
+| Paso libre de la boca de acceso | `diametro_tapa` (mm) | no | forma de la receta, 600 mm sin fuente (ámbar, §7) |
 | Número de tapas | `numero_tapas` | no | la receta dibuja una |
 | Material y espesor de la tapa | **no existe** | no | material `sin_dato`; espesor forma sin fuente (ticket P2) |
 | Llegadas de la cámara de reunión | `numero_llegadas` | — | sin receta |
@@ -118,31 +119,34 @@ Las dos recetas comparten casi todos los parámetros; `carga` añade la cresta y
 | `wall_thickness_m`, `slab_thickness_m` | `espesor_muro`, `espesor_losa` | dato del diseño | — | — | — |
 | `body_material` | `material` | dato del diseño | — | — | — |
 | `connections` | conexiones | dato del diseño | — | — | — |
-| `opening_size_mm` | atributo opcional `diametro_tapa` (F20-05) | adaptable al sitio | sin el dato, 600 mm (forma **con fuente**, no ámbar) | **sí**: tapas de 0,6 × 0,6 m (Perú) y boca de al menos 0,6 m (Colombia) | [R1 pp. 79–81]; [R8]; [R4 p. 407] |
+| `opening_size_mm` | atributo opcional `diametro_tapa` (F20-05) | adaptable al sitio | sin el dato, 600 mm, **sin fuente** (ámbar, consejo del 01/12): las fuentes dan 0,6 m como **mínimo** y para tanques, no como la boca de esta cámara | tapas de 0,6 × 0,6 m (Perú) y boca de al menos 0,6 m (Colombia, tanques) | [R1 pp. 79–81]; [R8, proyecto]; [R4 p. 407] |
 | `opening_margin_m` | forma | forma de catálogo | 0,10 m del muro de aguas arriba, **sin fuente** (ámbar) | sin fuente | — |
-| `cover_thickness_m` | forma | forma de catálogo | 0,05 m, **sin fuente** (ámbar) | no: 1/8" de plancha (Perú, proyecto) o ≥ 70 mm de concreto (Colombia) | [R8]; [R4 p. 294] |
+| `cover_thickness_m` | forma | forma de catálogo | 0,05 m, **sin fuente** (ámbar) | no: 1/8" de plancha (Perú, proyecto) o ≥ 70 mm de concreto (Colombia) | [R8, proyecto]; [R4 p. 294] |
 | `cover_clearance_m` | forma | forma de catálogo | 0,005 m, **sin fuente** (ámbar) | sin fuente | — |
-| `cover_material` | `sin_dato` (F20-05; antes forma «fundicion») | forma de catálogo | sin dato: la tapa sale con material `—` | las fuentes dan plancha de acero, hierro gris o concreto: es dato del producto | [R8]; [R4 pp. 294, 408] |
+| `cover_material` | `sin_dato` (F20-05; antes forma «fundicion») | forma de catálogo | sin dato: la tapa sale con material `—` | las fuentes dan plancha de acero, hierro gris o concreto: es dato del producto | [R8, proyecto]; [R4 pp. 294, 408] |
 | `weir_wall_thickness_m` (`carga`) | forma | forma de catálogo | 0,15 m, **sin fuente** (ámbar) | sin fuente; el único 0,15 m leído es el muro entre cámara húmeda y seca de una captación de manantial | [R6 §4.1d, p. 21] |
-| `step_first_height_m`, `step_spacing_m`, `step_top_clearance_m`, `step_width_m`, `step_projection_m`, `step_embed_m`, `step_bar_m` | forma | forma de catálogo | los del pozo (0,40; 0,30; 0,25; 0,30; 0,15; 0,05; 0,025 m), **sin fuente** (ámbar) | sin fuente: ninguna fuente de cámara de conducción menciona escalones; con 0,10 + H + 0,40 m de alto la CRP rural no los necesita (inferencia, no dato) | — |
-| `step_material` | `sin_dato` (F20-05; antes forma «polipropileno») | forma de catálogo | sin dato: `—` | el RAS habla de escaleras de aluminio o acero inoxidable en tanques, no de cámaras | [R4 pp. 407–408] |
+| `step_first_height_m`, `step_spacing_m`, `step_top_clearance_m`, `step_width_m`, `step_projection_m`, `step_embed_m`, `step_bar_m` | forma | forma de catálogo | los del pozo (0,40; 0,30; 0,25; 0,30; 0,15; 0,05; 0,025 m), **sin fuente** (ámbar), solo si el diseño declara `material_escalones` | sin fuente: ninguna fuente de cámara de conducción menciona escalones; con 0,10 + H + 0,40 m de alto la CRP rural no los necesita (inferencia, no dato) | — |
+| `step_material` | atributo opcional `material_escalones` (consejo del 01/12, Q3); sin él, `sin_dato` | dato del diseño | sin el dato **no hay escalones**: ni se dibujan ni hay fila en el despiece | el RAS habla de escaleras de aluminio o acero inoxidable en tanques, no de cámaras | [R4 pp. 407–408] |
 | `water_sheet_m` | forma | (dibujo) | 0,02 m: grosor de la lámina de agua que se dibuja para ver el nivel; no es obra | — | — |
 | `origins` | orígenes (F20-05) | (rótulo) | qué medida es del diseño y cuál forma sin fuente | — | D20 |
 
 **Despiece** (D24): `losa_fondo`, `muros`, `losa_superior` y `vertedero` (`carga`) en m³; `tapa` y
-`escalones` en unidades (la tapa con material `—`); `agua` no se cuenta.
+`escalones` en unidades solo si el diseño declara `material_escalones` (la tapa con material `—`, que el
+inspector muestra «material —»); `agua` no se cuenta.
 
 ## 8. Qué cambia en la receta (tickets propuestos)
 
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
 | P1 | La CRP real lleva canastilla de salida, rebose y limpia; la receta no los dibuja | [R1 §2.9.3, pp. 82–83] | componentes `canastilla` y `rebose` con su DN como dato del diseño (atributo nuevo) |
-| P2 | Material y espesor de la tapa varían por país (plancha de 1/8", hierro gris, concreto de 70 mm) | [R8]; [R4 p. 294] | atributos opcionales `material_tapa` y `espesor_tapa` en `agua.camara` |
-| P3 | Los escalones no tienen fuente en cámaras de conducción | — | dibujarlos solo si el diseño los declara (atributo `escalones`), como el material de los del pozo |
+| P2 | Material y espesor de la tapa varían por país (plancha de 1/8", hierro gris, concreto de 70 mm) | [R8, proyecto]; [R4 p. 294] | atributos opcionales `material_tapa` y `espesor_tapa` en `agua.camara` |
+| P3 | Los escalones no tienen fuente en cámaras de conducción | — | **hecho (consejo del 01/12, Q3):** se dibujan y cuentan solo con `material_escalones` declarado |
 | P4 | La CRP-7 de distribución lleva válvula flotadora | [R3 §4.4.5, p. 12] | componente `valvula_flotadora` si el diseño la declara |
 | P5 | La RM 192 separa cámara húmeda y cámara seca de válvulas (reunión, captación) | [R1 pp. 79–80] | subdivisión con muro interior como dato del diseño |
 | P6 | `reunion` y `reparto` no tienen receta | [R1 pp. 79–81] | receta de cámara húmeda + seca reutilizando la de quiebre |
 | P7 | El tubo rompe carga no está en el registro | [R1 pp. 83–84] | subtipo nuevo de `agua.camara` (lo decide el usuario) |
+| P8 | La cámara rompe presión (`quiebre`) con válvula flotadora no la dibuja (consejo del 01/12) | [R3 §4.4.5, p. 12] | componente `valvula_flotadora` con su DN si el diseño la declara; material dato del producto |
+| P9 | Rebose y limpia (desagüe) de la cámara rompe presión (consejo del 01/12) | [R1 §2.9.3, pp. 82–83]; [R8, proyecto] | componentes `rebose` y `limpia` con su DN como dato del diseño; sin dato, no se dibujan |
 
 ## 9. Fuentes citadas
 
@@ -154,7 +158,7 @@ Las dos recetas comparten casi todos los parámetros; `carga` añade la cresta y
 | R4 | RAS Título B, Sistemas de acueducto (2.ª ed.) | MinVivienda, Colombia | archivo de 2014 | p. 149, p. 201, pp. 293–294, pp. 407–408 | https://www.minvivienda.gov.co/sites/default/files/documentos/titulob-030714.pdf |
 | R5 | Resolución 0330 de 2017, art. 56 (modificado por la Res. 799 de 2021) | MinVivienda, Colombia | 2017 | art. 56 | https://normas.cra.gov.co/Gestor/Docs/resolucion_minviviendact_0330_2017.htm |
 | R6 | Guía para el diseño y construcción de captación de manantiales (OPS/CEPIS/04.107), R. Agüero | OPS/CEPIS, Lima | 2004 | pp. 20–22 | https://sswm.info/sites/default/files/reference_attachments/AGUERO%202004.%20Gu%C3%ADa%20dise%C3%B1o%20y%20construcci%C3%B3n%20de%20captaci%C3%B3n%20de%20manantiales.pdf |
-| R8 | «Cámaras rompe presión para conducciones» (memoria de un proyecto no identificado) | CivilGeeks, Perú | 05/03/2018 | artículo completo; es un proyecto, no una norma | https://civilgeeks.com/2018/03/05/camaras-rompe-presion-conducciones/ |
+| R8 | «Cámaras rompe presión para conducciones» (memoria de un proyecto no identificado; **proyecto, no norma**) | CivilGeeks, Perú | 05/03/2018 | artículo completo; es un proyecto, no una norma | https://civilgeeks.com/2018/03/05/camaras-rompe-presion-conducciones/ |
 
 **Fuentes pendientes:**
 

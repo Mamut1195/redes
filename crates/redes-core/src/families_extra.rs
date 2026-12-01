@@ -70,6 +70,19 @@ fn tipo(k: &str) -> AttrType {
 
 /// Atributos nuevos por familia (§5.1). `enum:` se resuelve a `AttrType::Enum` con sus opciones.
 const ATTRS: &[(&str, &[AttrSpec])] = &[
+    // Council of 01/12 on F20-05 (Q3): no chamber source mentions steps; without their material
+    // the chamber has none, drawn or counted.
+    (
+        "agua.camara",
+        &[(
+            "material_escalones",
+            "Material de los escalones",
+            "none",
+            "text",
+            false,
+            "mat",
+        )],
+    ),
     // F20-04: the pumper outlet of the hydrant the design chose; without it every outlet is a
     // hose outlet of the recipe.
     (

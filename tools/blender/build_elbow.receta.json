@@ -25,8 +25,8 @@
     "socket_length_dn": { "desde": "forma", "valor": 0.6, "sin_fuente": true },
     "bend_radius_dn": { "desde": "forma", "valor": 1.0, "sin_fuente": true },
     "max_arm_dn": { "desde": "forma", "valor": 3.0, "sin_fuente": true },
-    "segments": { "desde": "forma", "valor": 24 },
-    "steps_per_quarter": { "desde": "forma", "valor": 8 }
+    "segments": { "desde": "forma", "valor": 24, "dibujo": true },
+    "steps_per_quarter": { "desde": "forma", "valor": 8, "dibujo": true }
   },
   "despiece": {
     "cuerpo": {"medida": "piezas", "descripcion": "codo", "fuente": ["diseño", {"especificacion": "angle_deg"}]},

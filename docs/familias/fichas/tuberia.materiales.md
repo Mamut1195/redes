@@ -149,7 +149,7 @@ Nombres del registro (`agua.tuberia` y `saneamiento.tuberia`).
 | `segment_length_m` · `hierro_ductil` | ídem | forma de catálogo | 6,0 m | **sí** | [R12 p. 11]; [R13 p. 4] |
 | `segment_length_m` · `fundicion` | ídem; `sin_fuente_en` | forma de catálogo | 6,0 m, **forma sin fuente** (ámbar) | sin fuente (fundición gris no se buscó) | — |
 | `segment_length_m` · `acero` | ídem | forma de catálogo | 12,0 m | **sí, uno de tres**: 6, 9 y 12 m (EMCALI) | [R15 p. 9] |
-| `segment_length_m` · `hormigon` | ídem | forma de catálogo | 2,5 m | **cerca, no igual**: 2,44 m útil con campana (ASTM C76M, un fabricante). `hormigon_armado` se quitó de la tabla (consejo 30/11, Q5) | [R11 p. 2] |
+| `segment_length_m` · `hormigon` | ídem; `fuente_en` (consejo 01/12, Q2) | forma de catálogo | 2,44 m con su fuente | **sí**: 2,44 m útil con campana (ASTM C76M, un fabricante). `hormigon_armado` se quitó de la tabla (consejo 30/11, Q5) | [R11 p. 2] |
 | `segment_length_m` · `prfv` | ídem (en la tabla desde el consejo del 30/11) | forma de catálogo | 6,0 m | **sí, uno de varios**: 6 o 12 m (hasta 18); < DN 300 solo 6 m; 3 m en Amiblu | [R17 p. 17]; [R18 pp. 7–8] |
 | `segment_length_m` · `asbesto_cemento` | ídem; `sin_fuente_en` | forma de catálogo | 5,0 m, **forma sin fuente** (ámbar) | sin fuente | — |
 | `segment_length_m` · `gres` | ídem; `sin_fuente_en` | forma de catálogo | 2,0 m, **forma sin fuente** (ámbar) | sin fuente | — |
@@ -161,7 +161,10 @@ Nombres del registro (`agua.tuberia` y `saneamiento.tuberia`).
 
 La tabla de longitudes es una `forma` por material (`tabla_por: material`); `sin_fuente_en` lista las
 claves sin fuente y solo los tubos que caen en ellas se muestran en ámbar («forma de la receta, sin
-fuente»), sin catálogo o cuando el catálogo no publica la longitud.
+fuente»), sin catálogo o cuando el catálogo no publica la longitud. Desde el consejo del 01/12 (F20-05)
+cada clave con fuente la cita con `fuente_en` (PVC [R1 p. 2], hierro dúctil [R13 p. 4], acero [R15 p. 9],
+hormigón [R11 p. 2], PRFV [R17 p. 17]) y el inspector la muestra («forma de la receta, según …»); una
+clave sin ninguna de las dos no carga.
 
 **Despiece** (D24): `cuerpo` (tubos), `campana`, `cordon`, `junta`; detalle en
 [tuberia.juntas](tuberia.juntas.md).
@@ -172,7 +175,7 @@ fuente»), sin catálogo o cuando el catálogo no publica la longitud.
 |---|---|---|---|
 | P1 | Los catálogos dan dos longitudes distintas: **total** (con campana) y **útil** (la que avanza la red). La receta tiene un solo `longitud_m` y no dice cuál es | [R4 p. 2]; [R11 p. 2]; [R1 p. 2] | campo de catálogo `longitud_util_m` (y `longitud_total_m` si se publica); la receta avanza con la útil; el skill `redes-catalogo` dice cuál leyó |
 | P2 | PEAD: la forma de 12 m es una de dos barras (6 o 12 m) y los DN pequeños vienen en rollo (sin juntas cada 12 m) | [R9 p. 1]; [R10 p. 1] | la forma ya va en ámbar (consejo 30/11); **ticket propuesto:** valor `rollo` (sin juntas intermedias) en `longitud_m` del catálogo |
-| P3 | Hormigón: forma 2,5 m frente a 2,44 m útil del único catálogo leído | [R11 p. 2] | revisar la forma; preferir el catálogo |
+| P3 | Hormigón: forma 2,5 m frente a 2,44 m útil del único catálogo leído | [R11 p. 2] | **hecho (consejo 01/12, Q2):** 2,44 m con `fuente_en` de la ficha Concretec; preferir el catálogo del proyecto |
 | P4 | `prfv` no está en la tabla de la forma: cae en `otro` (6 m) | [R17 p. 17] | **hecho (consejo 30/11):** `prfv` en la tabla con 6 m y su fuente |
 | P5 | `asbesto_cemento`, `gres`, `fundicion`, `otro` sin fuente | — | **hecho:** en `sin_fuente_en`, se ven en ámbar |
 | P6 | La receta distinguía `hormigon` y `hormigon_armado`; el catálogo (`Material`) solo tiene `hormigon` | `crates/redes-core/src/catalogue.rs` | **decidido (consejo 30/11, Q5):** el material es `hormigon` y «armado» es la clase; `hormigon_armado` se quitó de la receta del tubo, sin migración |

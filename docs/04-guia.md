@@ -685,7 +685,12 @@ hidrante con `diametro_boca_bomba` dibuja su primera boca, hacia la calle, con e
 de potabilización (F20-06) el floculador lee el paso libre en el extremo de sus pantallas de
 `paso_pantalla` y el filtro la grava de soporte de `espesor_grava`; sin ellos dibujan su forma en
 ámbar. Los materiales que ninguna fuente da (pantallas, canaletas, falso fondo, purgas, bombas
-dosificadoras, drenes) quedan `—` en el despiece y se dibujan en gris.
+dosificadoras, drenes) quedan `—` en el despiece y se dibujan en gris. Desde el consejo del 01/12
+sobre F20-05: toda forma de receta dice su fuente o va en ámbar; los valores salen con los decimales
+que hagan falta (una holgura de 0,005 m ya no se lee «0.01 m»); una fila del despiece sin material
+dice «material —»; las cámaras de conducción solo tienen escalones si el diseño declara
+`material_escalones`, y su boca de 600 mm sin `diametro_tapa` va en ámbar; el tubo de hormigón mide
+2,44 m (ASTM C76M, ficha Concretec).
 `hornear` resuelve los parámetros de cada
 objeto, busca su `.glb` en la caché y solo llama a Blender, en **un** proceso, para los que faltan.
 

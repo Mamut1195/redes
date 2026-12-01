@@ -43,19 +43,14 @@ const LOAD_CHAMBER: Pilot = Pilot {
         "agua",
         "escalones",
     ],
-    materials: &["agua", "hormigon", "sin_dato"],
+    // Its design declares the step material (council of 01/12 on F20-05, Q3).
+    materials: &["acero_inoxidable", "agua", "hormigon", "sin_dato"],
 };
 const BREAK_CHAMBER: Pilot = Pilot {
     recipe: "build_intake_break_chamber",
     fixture: "break_chamber",
-    parts: &[
-        "losa_fondo",
-        "muros",
-        "losa_superior",
-        "tapa",
-        "agua",
-        "escalones",
-    ],
+    parts: &["losa_fondo", "muros", "losa_superior", "tapa", "agua"],
+    // Without the step material the chamber has no steps (council of 01/12 on F20-05, Q3).
     materials: &["agua", "hormigon", "sin_dato"],
 };
 const PILOTS: [&Pilot; 4] = [&WEIR, &DESANDER, &LOAD_CHAMBER, &BREAK_CHAMBER];
@@ -282,19 +277,31 @@ fn every_intake_shape_without_a_source_is_amber_and_product_materials_have_no_va
                 _ => {}
             }
         }
-        for product in ["cover_material", "step_material", "purge_material"] {
+        for product in ["cover_material", "purge_material"] {
             if let Some(source) = r.recipe.params.get(product) {
                 assert_eq!(*source, ParamSource::NoValue, "{}: {product}", pilot.recipe);
             }
+        }
+        // Council of 01/12 on F20-05 (Q3): steps only with the material the design declares.
+        if let Some(source) = r.recipe.params.get("step_material") {
+            let ParamSource::OptionalAttribute {
+                key, when_missing, ..
+            } = source
+            else {
+                panic!("{}: step_material is not optional", pilot.recipe);
+            };
+            assert_eq!(key, "material_escalones");
+            assert_eq!(**when_missing, ParamSource::NoValue);
         }
     }
 }
 
 /// F20-05: the access opening of a chamber is the design's `diametro_tapa` (paso libre) when it
-/// gives it; without it, the 0,60 m that the Peruvian and Colombian sources give (not amber).
+/// gives it; without it, 0,60 m in amber: the sources give it as a minimum, for tanks, not as the
+/// size of this chamber's opening (council of 01/12 on F20-05).
 #[test]
 fn a_chamber_opening_is_the_design_cover_size_or_the_sourced_shape() {
-    use redes_core::bake::{ORIGIN_DESIGN, ORIGIN_RECIPE};
+    use redes_core::bake::{ORIGIN_DESIGN, ORIGIN_RECIPE_UNSOURCED};
     use redes_core::families::Value;
     let p = redes_core::demo_cadena::cadena();
     for (pilot, code) in [(&LOAD_CHAMBER, "CA-001"), (&BREAK_CHAMBER, "CA-002")] {
@@ -303,7 +310,7 @@ fn a_chamber_opening_is_the_design_cover_size_or_the_sourced_shape() {
         n.attrs.remove("diametro_tapa");
         let set = r.recipe.params_for_node(&p, &n).unwrap();
         assert_eq!(set["opening_size_mm"], serde_json::json!(600));
-        assert_eq!(set["origins"]["opening_size_mm"], ORIGIN_RECIPE);
+        assert_eq!(set["origins"]["opening_size_mm"], ORIGIN_RECIPE_UNSOURCED);
         n.attrs.insert("diametro_tapa".into(), Value::Num(800.0));
         let set = r.recipe.params_for_node(&p, &n).unwrap();
         assert_eq!(set["opening_size_mm"], serde_json::json!(800.0));

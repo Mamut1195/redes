@@ -28,7 +28,7 @@
     "flange_od_dn": { "desde": "forma", "valor": 1.5, "sin_fuente": true },
     "flange_od_extra_m": { "desde": "forma", "valor": 0.08, "unidad": "m", "sin_fuente": true },
     "flange_thickness_m": { "desde": "forma", "valor": 0.025, "unidad": "m", "sin_fuente": true },
-    "operator_material": { "desde": "forma", "valor": "acero" },
+    "operator_material": { "desde": "forma", "valor": "acero", "fuente": "AVK 06/52-010, válvula de compuerta PN10/16 (web, 2026): vástago de acero inoxidable" },
     "gate": {
       "desde": "forma",
       "sin_fuente": true,
@@ -57,7 +57,7 @@
         "hinge_diameter_m": 0.04, "arrow_m": 0.12
       }
     },
-    "segments": { "desde": "forma", "valor": 32 }
+    "segments": { "desde": "forma", "valor": 32, "dibujo": true }
   },
   "despiece": {
     "cuerpo": {"medida": "piezas", "descripcion": "cuerpo de la válvula", "fuente": ["diseño"]},

@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.captacion` | `manantial_ladera`, `manantial_fondo` | **sin receta** (ticket P1) | borrador, pendiente del consejo (F20-05) |
+| `agua.captacion` | `manantial_ladera`, `manantial_fondo` | **sin receta** (ticket P1) | aprobada por el consejo (01/12), pendiente de ratificar (F20-05) |
 | `agua.captacion` | `galeria_filtrante` | sin receta | ídem |
 | `agua.captacion` | `pozo_somero`, `pozo_profundo` | sin receta | ídem |
 | `agua.captacion` | `toma_directa`, `toma_flotante` | sin receta | ídem |
@@ -25,7 +25,7 @@
 | `manantial_ladera` | agua subterránea que aflora en horizontal por gravedad, concentrada o difusa; se capta con protección del afloramiento (losa que lo sella), cámara húmeda (canastilla y cono de rebose) y cámara seca (válvula de control) | [R1 pp. 4, 6, 10, 20] |
 | `manantial_fondo` | agua que aflora en ascenso por la presión de un acuífero confinado; cámara sin fondo sobre el afloramiento, con cámara húmeda y cámara seca | [R1 p. 4; §4.2, pp. 22–23] |
 | `galeria_filtrante` | dren perforado en zanja con forro filtrante y sello impermeable, con cámaras de inspección | [R3 §5, pp. 11–16] |
-| `pozo_somero` / `pozo_profundo` | la RM 192 los separa en 30 m de profundidad | [R2* §2.8, pp. 71–72] |
+| `pozo_somero` / `pozo_profundo` | la RM 192 los separaría en 30 m de profundidad: cifra **sin verificar** (leída por resumen automático; el 01/12 no se pudo abrir el anexo oficial) | [R2* §2.8, pp. 71–72] |
 | `toma_directa` | toma en el río, sin barraje con canal (la RM 192 la trata dentro del barraje fijo) | [R2* §2.1–2.2] |
 | `toma_flotante` | la RM 192 la llama «balsa flotante»: plataforma que sostiene la bomba sobre el lago o el río | [R2* §2.3, pp. 53–55] |
 | `pozo_radial` | sin fuente leída; el «caisson» de la RM 192 es otra cosa y no se asimila | — |
@@ -105,7 +105,7 @@ No hay receta de captación. Las captaciones se ven con la pieza de respaldo del
 
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
-| P1 | No hay receta del manantial | [R1 pp. 10–23] | receta `build_spring_box`: cámara húmeda y seca con muro de 0,15 m, aleros, losa de sellado y canastilla, con sus medidas como dato del diseño |
+| P1 | No hay receta del manantial (primera de las recetas que faltan, consejo del 01/12, Q4) | [R1 pp. 10–23] | receta `build_spring_box`: cámara húmeda y seca con muro de 0,15 m, aleros, losa de sellado y canastilla, con sus medidas como dato del diseño |
 | P2 | El registro no tiene espesor de muro ni material en `agua.captacion` | — | atributos `espesor_muro` y `material` |
 | P3 | Receta de la galería filtrante | [R3 §5] | dren, forro y cámaras de inspección |
 | P4 | Las cifras de la RM 192 se leyeron por resumen automático | [R2*] | comprobarlas en el PDF oficial |

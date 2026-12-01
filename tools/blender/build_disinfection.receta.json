@@ -19,7 +19,7 @@
     "pump_height_m": { "desde": "forma", "valor": 0.35, "unidad": "m", "sin_fuente": true },
     "pump_material": { "desde": "sin_dato" },
     "clearance_m": { "desde": "forma", "valor": 0.2, "unidad": "m", "sin_fuente": true },
-    "segments": { "desde": "forma", "valor": 32 }
+    "segments": { "desde": "forma", "valor": 32, "dibujo": true }
   },
   "despiece": {
     "losa": {"medida": "volumen", "descripcion": "losa de apoyo", "fuente": ["diseño"]},

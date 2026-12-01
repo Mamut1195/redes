@@ -53,6 +53,19 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **Decisiones del consejo sobre F20-05 aplicadas (01/12, pendientes de ratificar; D20).** Q1: sin
+  `hormigon_armado` en los guiones de estructuras (pozo, captación, planta). Q2: tubo de hormigón de
+  2,44 m con la ficha Concretec citada. Q3: escalones de cámara solo con `material_escalones`
+  (atributo nuevo de `agua.camara`); el piloto de quiebre ya no los tiene y el de carga los declara.
+  Q4: recetas que faltan, por orden: manantial, pase aéreo, dado de anclaje, galería. Contrato de
+  receta: toda `forma` lleva `fuente`, `sin_fuente` o `dibujo` (tablas: `fuente_en`/`sin_fuente_en`)
+  o la receta no carga; se citaron las formas del pozo (ESSMAR, CYPE, MAPAS), hidrante, ventosa,
+  purga y válvula, y las de PTAR y tanque quedaron en ámbar. Inspector: decimales suficientes y
+  «material —». Fichas de F20-05 «aprobadas por el consejo (01/12), pendientes de ratificar», salvo
+  `agua.bocatoma` («pendiente de verificar RM 192»: no se pudo abrir el anexo oficial y las cifras
+  [R2*] quedan sin verificar). **Todos los pilotos rehorneados.** Tickets propuestos: clase opcional
+  «armado» / f'c en estructuras; válvula flotadora, rebose y limpia de la CRP (P8, P9 de
+  `agua.camara`).
 - **F20-06 hecho (01/12), pendiente del consejo.** Fichas en borrador `agua.mezcla` (con la Parshall
   como mezclador), `agua.floculador`, `agua.sedimentador`, `agua.filtro`, `agua.desinfeccion`,
   `agua.tanque.contacto` y `comun.lecho_secado`, con el RAS Título C 2010 (Colombia) y las normas de

@@ -162,6 +162,14 @@ pub enum ParamSource {
         /// fall on one are listed as [`ORIGIN_RECIPE_UNSOURCED`].
         #[serde(rename = "sin_fuente_en", default)]
         unsourced_keys: Vec<String>,
+        /// The document that gives each key of that table (council of 01/12 on F20-05): an
+        /// object that falls on one is listed with [`ORIGIN_RECIPE_CITED`] and that document.
+        #[serde(rename = "fuente_en", default)]
+        cited_keys: BTreeMap<String, String>,
+        /// A drawing resolution (segments around a circle, the water sheet), not a measure of
+        /// the work: it needs no source and is never listed in [`ParamSource::Origins`].
+        #[serde(rename = "dibujo", default)]
+        drawing: bool,
     },
     /// A measure of the manufacturer's catalogue the network uses (D22, F20-00c): the row of the
     /// object's network, material, DN and class. Without a row, or when the row declares the
@@ -841,7 +849,7 @@ impl Recipe {
                         unit: unit.clone(),
                     };
                     let (value, origin) = match data(name, &given) {
-                        Ok(v) => (Ok(v), ORIGIN_DESIGN),
+                        Ok(v) => (Ok(v), ORIGIN_DESIGN.to_string()),
                         Err(_) => site_fallback(key, when_missing),
                     };
                     origins.insert(name.clone(), Json::from(origin));
@@ -879,20 +887,15 @@ impl Recipe {
                         Ok(_) if source != FROM_CATALOGUE => Some(&**when_gap),
                         Ok(_) => None,
                     };
-                    if fallback.is_some_and(|f| self.falls_on_unsourced_key(f, &mut data)) {
-                        origins.insert(name.clone(), Json::from(ORIGIN_RECIPE_UNSOURCED));
+                    if let Some(origin) = fallback.and_then(|f| self.shape_origin(f, &mut data)) {
+                        origins.insert(name.clone(), Json::from(origin));
                     }
                     sources.insert(name.clone(), source);
                     value
                 }
                 (other, _) => {
-                    if is_unsourced_shape(other) || self.falls_on_unsourced_key(other, &mut data) {
-                        origins.insert(name.clone(), Json::from(ORIGIN_RECIPE_UNSOURCED));
-                    } else if let Some(cited) = cited_source(other) {
-                        origins.insert(
-                            name.clone(),
-                            Json::from(format!("{ORIGIN_RECIPE_CITED}{cited}")),
-                        );
+                    if let Some(origin) = self.shape_origin(other, &mut data) {
+                        origins.insert(name.clone(), Json::from(origin));
                     }
                     fixed_value(other).unwrap_or_else(|| data(name, other))
                 }
@@ -932,38 +935,64 @@ impl Recipe {
         }
     }
 
-    /// Whether a shape table by an attribute falls, for this object, on a key no source gives. The
-    /// attribute is read through the parameter that carries it, so a set given by hand works too.
-    fn falls_on_unsourced_key(
+    /// What the inspector says of a shape for this object: without a source (amber), or the
+    /// document that gives it, for the whole shape or for the key of its table the object falls on.
+    fn shape_origin(
         &self,
         source: &ParamSource,
         data: &mut impl FnMut(&str, &ParamSource) -> Result<Json, String>,
-    ) -> bool {
+    ) -> Option<String> {
+        if is_unsourced_shape(source) {
+            return Some(ORIGIN_RECIPE_UNSOURCED.to_string());
+        }
+        if let Some(cited) = cited_source(source) {
+            return Some(format!("{ORIGIN_RECIPE_CITED}{cited}"));
+        }
         let ParamSource::Shape {
-            value: Json::Object(table),
-            table_by: Some(by),
             unsourced_keys,
+            cited_keys,
             ..
         } = source
         else {
-            return false;
+            return None;
+        };
+        let key = self.table_key_of_object(source, data)?;
+        if unsourced_keys.contains(&key) {
+            return Some(ORIGIN_RECIPE_UNSOURCED.to_string());
+        }
+        cited_keys
+            .get(&key)
+            .map(|cited| format!("{ORIGIN_RECIPE_CITED}{cited}"))
+    }
+
+    /// The key of a shape table by an attribute this object falls on: its own, or
+    /// [`SHAPE_TABLE_OTHER`] when the table lacks it. The attribute is read through the parameter
+    /// that carries it, so a set given by hand works too.
+    fn table_key_of_object(
+        &self,
+        source: &ParamSource,
+        data: &mut impl FnMut(&str, &ParamSource) -> Result<Json, String>,
+    ) -> Option<String> {
+        let ParamSource::Shape {
+            value: Json::Object(table),
+            table_by: Some(by),
+            ..
+        } = source
+        else {
+            return None;
         };
         let carrier = self
             .params
             .iter()
             .find(|(_, s)| matches!(s, ParamSource::Attribute { key, .. } if key == by));
-        let Some(given) = carrier
+        let given = carrier
             .and_then(|(name, s)| data(name, s).ok())
-            .and_then(|v| v.as_str().map(crate::catalogue::material_key))
-        else {
-            return false;
-        };
-        let key = if table.contains_key(&given) {
-            given.as_str()
+            .and_then(|v| v.as_str().map(crate::catalogue::material_key))?;
+        Some(if table.contains_key(&given) {
+            given
         } else {
-            SHAPE_TABLE_OTHER
-        };
-        unsourced_keys.iter().any(|k| k == key)
+            SHAPE_TABLE_OTHER.to_string()
+        })
     }
 
     /// Recipe units that disagree with the family registry (`unidad` vs the attribute's unit).
@@ -1068,14 +1097,12 @@ fn optional_attribute_problems(params: &BTreeMap<String, ParamSource>) -> Vec<St
             s,
             ParamSource::OptionalAttribute { .. } | ParamSource::RimMinusInvertIfDeclared { .. }
         ) || is_unsourced_shape(s)
-            || has_unsourced_keys(s)
+            || has_table_provenance(s)
             || cited_source(s).is_some()
     });
     for (name, source) in params {
-        if is_unsourced_shape(source) && cited_source(source).is_some() {
-            out.push(format!(
-                "{name}: una forma no puede ser sin_fuente y tener fuente"
-            ));
+        for shape in shapes_of(source) {
+            out.extend(shape_provenance_problem(shape).map(|p| format!("{name}: {p}")));
         }
     }
     let origins = params
@@ -1092,17 +1119,85 @@ fn optional_attribute_problems(params: &BTreeMap<String, ParamSource>) -> Vec<St
 
 /// What stands in for an optional attribute the design leaves out, and its origin. A fallback
 /// that is not a shape nor `sin_dato` would be another datum: it is reported as the missing key.
-fn site_fallback(key: &str, when_missing: &ParamSource) -> (Result<Json, String>, &'static str) {
+fn site_fallback(key: &str, when_missing: &ParamSource) -> (Result<Json, String>, String) {
     match when_missing {
         ParamSource::Shape {
             value,
             unsourced: true,
             ..
-        } => (Ok(value.clone()), ORIGIN_RECIPE_UNSOURCED),
-        ParamSource::Shape { value, .. } => (Ok(value.clone()), ORIGIN_RECIPE),
-        ParamSource::NoValue => (Ok(Json::Null), ORIGIN_NONE),
-        _ => (Err(key.to_string()), ORIGIN_NONE),
+        } => (Ok(value.clone()), ORIGIN_RECIPE_UNSOURCED.to_string()),
+        ParamSource::Shape { value, .. } => {
+            let origin = cited_source(when_missing).map_or(ORIGIN_RECIPE.to_string(), |c| {
+                format!("{ORIGIN_RECIPE_CITED}{c}")
+            });
+            (Ok(value.clone()), origin)
+        }
+        ParamSource::NoValue => (Ok(Json::Null), ORIGIN_NONE.to_string()),
+        _ => (Err(key.to_string()), ORIGIN_NONE.to_string()),
     }
+}
+
+/// The shapes a parameter may draw with: its own, or the fallback of an optional attribute or of
+/// a catalogue value.
+fn shapes_of(source: &ParamSource) -> Vec<&ParamSource> {
+    match source {
+        ParamSource::Shape { .. } => vec![source],
+        ParamSource::OptionalAttribute { when_missing, .. } => shapes_of(when_missing),
+        ParamSource::Catalogue {
+            without_entry,
+            when_gap,
+            ..
+        } => [shapes_of(without_entry), shapes_of(when_gap)].concat(),
+        _ => Vec::new(),
+    }
+}
+
+/// Council of 01/12 on F20-05: every shape says where it comes from, so a value is never shown
+/// plain without a document. It is a drawing resolution (`dibujo`), has no source (`sin_fuente`)
+/// or cites one (`fuente`); a table by attribute may instead say it of each key.
+fn shape_provenance_problem(shape: &ParamSource) -> Option<String> {
+    let ParamSource::Shape {
+        value,
+        unsourced,
+        table_by,
+        unsourced_keys,
+        cited_keys,
+        drawing,
+        ..
+    } = shape
+    else {
+        return None;
+    };
+    let whole = [*unsourced, cited_source(shape).is_some(), *drawing]
+        .iter()
+        .filter(|f| **f)
+        .count();
+    if whole > 1 {
+        return Some("una forma lleva solo una de sin_fuente, fuente o dibujo".into());
+    }
+    let by_key = !unsourced_keys.is_empty() || !cited_keys.is_empty();
+    if by_key && table_by.is_none() {
+        return Some("sin_fuente_en y fuente_en solo valen en una tabla_por".into());
+    }
+    if whole == 1 {
+        return by_key
+            .then(|| "una forma entera con fuente no lleva fuente_en ni sin_fuente_en".into());
+    }
+    let keys: Vec<&String> = match (value, table_by) {
+        (Json::Object(table), Some(_)) => table.keys().collect(),
+        _ => return Some("forma sin sin_fuente, fuente ni dibujo".into()),
+    };
+    let unsaid: Vec<&str> = keys
+        .into_iter()
+        .filter(|k| unsourced_keys.contains(k) == cited_keys.contains_key(*k))
+        .map(String::as_str)
+        .collect();
+    (!unsaid.is_empty()).then(|| {
+        format!(
+            "claves de la tabla sin sin_fuente_en ni fuente_en (o con las dos): {}",
+            unsaid.join(", ")
+        )
+    })
 }
 
 fn is_unsourced_shape(source: &ParamSource) -> bool {
@@ -1124,15 +1219,19 @@ fn cited_source(source: &ParamSource) -> Option<&str> {
     }
 }
 
-/// A shape table with keys no source gives, alone or as a catalogue fallback.
-fn has_unsourced_keys(source: &ParamSource) -> bool {
+/// A shape table that says the source of its keys, alone or as a catalogue fallback.
+fn has_table_provenance(source: &ParamSource) -> bool {
     match source {
-        ParamSource::Shape { unsourced_keys, .. } => !unsourced_keys.is_empty(),
+        ParamSource::Shape {
+            unsourced_keys,
+            cited_keys,
+            ..
+        } => !unsourced_keys.is_empty() || !cited_keys.is_empty(),
         ParamSource::Catalogue {
             without_entry,
             when_gap,
             ..
-        } => has_unsourced_keys(without_entry) || has_unsourced_keys(when_gap),
+        } => has_table_provenance(without_entry) || has_table_provenance(when_gap),
         _ => false,
     }
 }
@@ -1928,22 +2027,27 @@ mod tests {
         for (param, origin) in [
             ("construction_system", ORIGIN_NONE),
             ("cone_type", ORIGIN_RECIPE_UNSOURCED),
-            ("cover_diameter_mm", ORIGIN_RECIPE),
             ("cover_class", ORIGIN_NONE),
             ("step_material", ORIGIN_NONE),
             ("connection_seal", ORIGIN_NONE),
             ("precast_base_height_m", ORIGIN_RECIPE_UNSOURCED),
-            ("channel_depth_ratio", ORIGIN_RECIPE),
-            ("bench_slope", ORIGIN_RECIPE),
+            ("channel_depth_ratio", ORIGIN_RECIPE_UNSOURCED),
+            ("bench_slope", ORIGIN_RECIPE_UNSOURCED),
             ("top_slab_projection_m", ORIGIN_RECIPE_UNSOURCED),
             ("frame_seat_m", ORIGIN_RECIPE_UNSOURCED),
         ] {
             assert_eq!(origins[param], Json::from(origin), "{param}");
         }
-        assert!(
-            origins.get("step_spacing_m").is_none(),
-            "a shape with its source is not listed: {origins}"
-        );
+        // Council of 01/12 on F20-05: a shape with its source cites it, as a whole shape or as the
+        // fallback of an optional attribute.
+        for param in ["step_spacing_m", "cover_diameter_mm"] {
+            assert!(
+                origins[param]
+                    .as_str()
+                    .is_some_and(|o| o.starts_with(ORIGIN_RECIPE_CITED)),
+                "{param}: {origins}"
+            );
+        }
 
         n.attrs.insert(
             "sistema_constructivo".into(),
@@ -1984,9 +2088,11 @@ mod tests {
             value: Json::from(1),
             unit: None,
             unsourced: false,
-            cited: None,
+            cited: Some("documento".into()),
             table_by: None,
             unsourced_keys: Vec::new(),
+            cited_keys: BTreeMap::new(),
+            drawing: false,
         };
         let optional = |when_missing: ParamSource| ParamSource::OptionalAttribute {
             key: "k".into(),
@@ -2018,6 +2124,8 @@ mod tests {
             cited: None,
             table_by: None,
             unsourced_keys: Vec::new(),
+            cited_keys: BTreeMap::new(),
+            drawing: false,
         };
         let unsourced_silent = BTreeMap::from([("s".to_string(), unsourced.clone())]);
         assert_eq!(optional_attribute_problems(&unsourced_silent).len(), 1);
@@ -2029,7 +2137,52 @@ mod tests {
         assert!(optional_attribute_problems(&BTreeMap::new()).is_empty());
         assert_eq!(
             site_fallback("k", &ParamSource::System),
-            (Err("k".to_string()), ORIGIN_NONE)
+            (Err("k".to_string()), ORIGIN_NONE.to_string())
+        );
+    }
+
+    /// Council of 01/12 on F20-05: a shape is a drawing resolution, has no source or cites one,
+    /// and a table by attribute may say it of each key; a bare shape does not load.
+    #[test]
+    fn every_shape_says_where_it_comes_from() {
+        let shape = |json: Json| -> ParamSource { serde_json::from_value(json).unwrap() };
+        let problem = |s: ParamSource| shape_provenance_problem(&s);
+        assert!(problem(shape(serde_json::json!({"desde": "forma", "valor": 1}))).is_some());
+        for fine in [
+            serde_json::json!({"desde": "forma", "valor": 1, "dibujo": true}),
+            serde_json::json!({"desde": "forma", "valor": 1, "sin_fuente": true}),
+            serde_json::json!({"desde": "forma", "valor": 1, "fuente": "doc"}),
+            serde_json::json!({"desde": "forma", "valor": {"a": 1, "otro": 2}, "tabla_por": "material",
+                "sin_fuente_en": ["otro"], "fuente_en": {"a": "doc"}}),
+        ] {
+            assert_eq!(problem(shape(fine.clone())), None, "{fine}");
+        }
+        for wrong in [
+            serde_json::json!({"desde": "forma", "valor": 1, "dibujo": true, "fuente": "doc"}),
+            serde_json::json!({"desde": "forma", "valor": {"a": 1, "otro": 2}, "tabla_por": "material",
+                "sin_fuente_en": ["otro"]}),
+            serde_json::json!({"desde": "forma", "valor": {"a": 1, "otro": 2}, "tabla_por": "material",
+                "sin_fuente_en": ["a", "otro"], "fuente_en": {"a": "doc"}}),
+            serde_json::json!({"desde": "forma", "valor": 1, "fuente_en": {"a": "doc"}}),
+        ] {
+            assert!(problem(shape(wrong.clone())).is_some(), "{wrong}");
+        }
+        let bare_fallback = BTreeMap::from([
+            (
+                "a".to_string(),
+                shape(
+                    serde_json::json!({"desde": "atributo_opcional", "clave": "k",
+                    "si_falta": {"desde": "forma", "valor": 600}}),
+                ),
+            ),
+            ("o".to_string(), ParamSource::Origins),
+        ]);
+        assert_eq!(optional_attribute_problems(&bare_fallback).len(), 1);
+        let cited_fallback =
+            shape(serde_json::json!({"desde": "forma", "valor": 600, "fuente": "doc"}));
+        assert_eq!(
+            site_fallback("k", &cited_fallback).1,
+            format!("{ORIGIN_RECIPE_CITED}doc")
         );
     }
 
@@ -2047,9 +2200,10 @@ mod tests {
             .extras
             .insert(ORIGINS_EXTRA.into(), set["origins"].to_string());
         let origins = piece_origins(&piece);
-        // 9 optional attributes and 11 shapes without a source (councils of 30/11 on F20-02 and
-        // F20-03: the pipe-to-manhole joint is counted, not drawn, so it has no shape).
-        assert_eq!(origins.len(), 20, "{origins:?}");
+        // 9 optional attributes, 11 shapes without a source (councils of 30/11 on F20-02 and
+        // F20-03: the pipe-to-manhole joint is counted, not drawn, so it has no shape) and 11
+        // shapes that cite their document (council of 01/12 on F20-05).
+        assert_eq!(origins.len(), 31, "{origins:?}");
         assert!(origins.contains(&("cone_type".to_string(), ORIGIN_RECIPE_UNSOURCED.to_string())));
         piece.extras.insert(ORIGINS_EXTRA.into(), "[]".into());
         assert!(piece_origins(&piece).is_empty());
@@ -3088,7 +3242,8 @@ mod tests {
     }
 
     /// Council of 30/11 on F20-03: the shape's PEAD length (bars of 6 or 12 m, small DNs in coils)
-    /// has no source, so a PEAD pipe drawn with it is amber; PVC (6 m) and PRFV (6 m) have one.
+    /// has no source, so a PEAD pipe drawn with it is amber; PVC (6 m), PRFV (6 m) and concrete
+    /// (2.44 m, ASTM C76M) cite theirs (council of 01/12 on F20-05).
     #[test]
     fn only_the_unsourced_lengths_of_the_shape_table_are_amber() {
         let r = pipe_recipe();
@@ -3100,8 +3255,26 @@ mod tests {
         let amber = Some(Json::from(ORIGIN_RECIPE_UNSOURCED));
         assert_eq!(length_origin(&p, &water_pipe(&p, "PEAD", 110, None)), amber);
         assert_eq!(length_origin(&p, &water_pipe(&p, "Gres", 200, None)), amber);
-        assert_eq!(length_origin(&p, &water_pipe(&p, "PVC", 110, None)), None);
-        assert_eq!(length_origin(&p, &water_pipe(&p, "PRFV", 300, None)), None);
+        // Council of 01/12 on F20-05: the other lengths cite the catalogue that gives them.
+        for (material, dn, cited) in [
+            ("PVC", 110, "Plastigama"),
+            ("PRFV", 300, "Flowtite"),
+            ("Hormigón", 600, "ASTM C76M"),
+        ] {
+            let origin = length_origin(&p, &water_pipe(&p, material, dn, None));
+            let origin = origin.and_then(|o| o.as_str().map(str::to_string));
+            assert!(
+                origin
+                    .as_deref()
+                    .is_some_and(|o| { o.starts_with(ORIGIN_RECIPE_CITED) && o.contains(cited) }),
+                "{material}: {origin:?}"
+            );
+        }
+        let concrete = r
+            .recipe
+            .params_for_link(&p, &water_pipe(&p, "Hormigón", 600, None))
+            .unwrap();
+        assert_eq!(concrete["segment_length_m"]["hormigon"], Json::from(2.44));
         // The catalogue that does not publish the length falls back on the same table.
         assign(&mut p, Network::Agua, demo_catalogue(HDPE_CATALOGUE));
         let gap = water_pipe(&p, "PEAD", 110, Some("PE 100 SDR 11 (S 5, PN 16)"));

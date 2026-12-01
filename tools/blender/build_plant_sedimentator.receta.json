@@ -30,7 +30,7 @@
     "launder_plate_m": { "desde": "forma", "valor": 0.06, "unidad": "m", "sin_fuente": true },
     "launder_material": { "desde": "sin_dato" },
     "drain_material": { "desde": "sin_dato" },
-    "segments": { "desde": "forma", "valor": 24 }
+    "segments": { "desde": "forma", "valor": 24, "dibujo": true }
   },
   "despiece": {
     "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño"]},

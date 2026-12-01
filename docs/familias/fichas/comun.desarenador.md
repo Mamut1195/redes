@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `comun.desarenador` | `longitudinal` (flujo horizontal) | `tools/blender/build_intake_desander.receta.json` | borrador, pendiente del consejo (F20-05) |
+| `comun.desarenador` | `longitudinal` (flujo horizontal) | `tools/blender/build_intake_desander.receta.json` | aprobada por el consejo (01/12), pendiente de ratificar (F20-05) |
 | `comun.desarenador` | `dos_naves` | sin receta (ticket P4) | ídem |
 | `comun.desarenador` | `vortex`, `aireado`, `prefabricado` | sin receta | sin fuente leída en esta ronda (son de aguas residuales o de producto) |
 
@@ -40,7 +40,8 @@ sumergida, vertedero y canal de recolección a la salida [R5 pp. 68–69].
   [R3 §4.6, p. 83]; la Resolución 0330 exige «sistema de paso directo» [R4 art. 55]. La ficha no elige.
 - **Cubierta:** la cartilla colombiana dice que la zona de salida «debe estar cubierta con una tapa»
   [R5 p. 69]; la Resolución 0330 dice «sin placa de cubierta», con cerramiento [R4 art. 55]. Las dos
-  van aquí.
+  van aquí. **Consejo del 01/12:** el conflicto (cubierto o descubierto) lo resuelve el diseñador; la
+  app dibuja lo que el diseño declare y no elige.
 - **Cómo lo distingue el agente de ingesta:** «desarenador» en la tabla de estructuras; si trae dos
   naves o dos compuertas de entrada, `dos_naves`; si es de una planta de aguas residuales, no es esta
   familia. Si no se sabe, pregunta.
@@ -123,7 +124,7 @@ Vh ≤ 0,25 m/s, retención ≥ 20 min, carga superficial ≤ 1000 m³/m²/día,
 
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
-| P1 | La receta dibuja fondo plano; la obra tiene tolva con pendiente (≥ 10 % o 5–8 % según la fuente) | [R1 p. 8]; [R3 pp. 86–87]; [R4 art. 55] | tolva con la pendiente como dato del diseño (atributo nuevo `pendiente_fondo`) |
+| P1 | **Primer ticket (consejo del 01/12).** La receta dibuja fondo plano; la obra tiene tolva con pendiente (≥ 10 % o 5–8 % según la fuente) | [R1 p. 8]; [R3 pp. 86–87]; [R4 art. 55] | tolva con la pendiente como dato del diseño (atributo nuevo `pendiente_fondo`) |
 | P2 | Falta la transición de entrada (≤ 12° 30´) | [R1 p. 10] | dibujarla con `longitud_transicion` y el ancho del canal de llegada |
 | P3 | Falta el vertedero de salida y el rebose | [R1 p. 8]; [R3 p. 86] | dibujarlos con `cota_vertederos` |
 | P4 | `dos_naves` sin receta (dos naves, dos compuertas, by-pass) | [R1 p. 9]; [R2 p. 92] | variante de la receta con `numero_naves` y `numero_compuertas` |

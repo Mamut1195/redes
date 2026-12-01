@@ -22,7 +22,7 @@
     "body_od_dn": { "desde": "forma", "valor": 1.2, "sin_fuente": true },
     "socket_od_dn": { "desde": "forma", "valor": 1.45, "sin_fuente": true },
     "socket_length_dn": { "desde": "forma", "valor": 0.6, "sin_fuente": true },
-    "segments": { "desde": "forma", "valor": 24 }
+    "segments": { "desde": "forma", "valor": 24, "dibujo": true }
   },
   "despiece": {
     "cuerpo": {"medida": "piezas", "descripcion": "tee", "fuente": ["diseño"]},

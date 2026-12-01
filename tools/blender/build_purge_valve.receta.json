@@ -17,7 +17,7 @@
     "branch_azimuth_deg": { "desde": "forma", "valor": 90.0, "unidad": "°", "sin_fuente": true },
     "tee_od_main": { "desde": "forma", "valor": 1.25, "sin_fuente": true },
     "tee_length_dn": { "desde": "forma", "valor": 1.6, "sin_fuente": true },
-    "tee_material": { "desde": "forma", "valor": "hierro_ductil" },
+    "tee_material": { "desde": "forma", "valor": "hierro_ductil", "fuente": "EMCALI NCO-SE-DA-006 (Colombia, V2.0), §6.1.4: te de hierro dúctil" },
     "branch_m": { "desde": "forma", "valor": 0.1, "unidad": "m", "sin_fuente": true },
     "flange_od_dn": { "desde": "forma", "valor": 1.8, "sin_fuente": true },
     "flange_thickness_m": { "desde": "forma", "valor": 0.025, "unidad": "m", "sin_fuente": true },
@@ -26,9 +26,9 @@
     "bonnet_height_dn": { "desde": "forma", "valor": 2.0, "sin_fuente": true },
     "stem_height_m": { "desde": "forma", "valor": 0.3, "unidad": "m", "sin_fuente": true },
     "stem_diameter_m": { "desde": "forma", "valor": 0.03, "unidad": "m", "sin_fuente": true },
-    "nut_m": { "desde": "forma", "valor": 0.05, "unidad": "m" },
-    "operator_material": { "desde": "forma", "valor": "acero" },
-    "segments": { "desde": "forma", "valor": 32 }
+    "nut_m": { "desde": "forma", "valor": 0.05, "unidad": "m", "fuente": "AyA, Norma técnica de abastecimiento (Costa Rica, 2017), anexo 4 p. 109: dado de operación" },
+    "operator_material": { "desde": "forma", "valor": "acero", "fuente": "AVK 06/52-010, válvula de compuerta PN10/16 (web, 2026): vástago de acero inoxidable" },
+    "segments": { "desde": "forma", "valor": 32, "dibujo": true }
   },
   "despiece": {
     "te": {"medida": "piezas", "descripcion": "te de derivación al pie de la línea", "fuente": ["diseño", "receta"]},

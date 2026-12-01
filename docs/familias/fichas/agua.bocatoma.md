@@ -2,9 +2,9 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.bocatoma` | `barraje_fijo` (azud con ventana de captación lateral) | `tools/blender/build_intake_weir.receta.json` | borrador, pendiente del consejo (F20-05) |
+| `agua.bocatoma` | `barraje_fijo` (azud con ventana de captación lateral) | `tools/blender/build_intake_weir.receta.json` | pendiente de verificar RM 192 (F20-05) |
 | `agua.bocatoma` | `bocatoma_lateral` | sin receta | ídem |
-| `agua.bocatoma` | `toma_tirolesa` (toma de rejilla, de fondo) | sin receta (ticket P4) | ídem |
+| `agua.bocatoma` | `toma_tirolesa` (toma de rejilla, de fondo) | sin receta (ticket P4) | pendiente de verificar RM 192 |
 | `agua.bocatoma` | `toma_sumergida` | sin receta | ídem |
 | `agua.bocatoma` | `barraje_movil`, `bocatoma_frontal` | sin receta | sin fuente de diseño leída en esta ronda (solo operación del barraje móvil) |
 
@@ -16,7 +16,10 @@
 > **Fuentes:** regionales de Colombia (RAS Título B) y Perú (RM 192-2018, guía OPS/CEPIS de
 > operación). **Las cifras de la RM 192 marcadas [R2*] se leyeron a través del resumen automático de
 > la copia en SlideShare, no del texto literal**: hay que comprobarlas en el PDF oficial antes de
-> aprobar. **Faltan** Ecuador (CPE INEN 5), México (MAPAS), el manual de obras hidráulicas de la ANA
+> aprobar. **Consejo del 01/12:** el 01/12 se buscó el PDF oficial (gob.pe, FAOLEX) y solo se encontró
+> la resolución de dos páginas, sin el anexo; las cifras [R2*] quedan **sin verificar** y ninguna entra
+> en la receta. Dos parecen mal leídas: «muros ≥ 1,0 m de largo y ≥ 0,30 m de alto» parece el tamaño de
+> la piedra del enrocado, y «rejilla fina de 3–5 mm a 70–80°» parece la malla de un tamiz. **Faltan** Ecuador (CPE INEN 5), México (MAPAS), el manual de obras hidráulicas de la ANA
 > (Perú) y **cualquier fabricante** de rejillas o compuertas. **Ninguna fuente leída da** el umbral de
 > la ventana sobre el lecho en una bocatoma con barraje, el talud aguas abajo, el dentellón, el borde
 > libre de los muros ni el desfase de la ventana.
@@ -55,9 +58,9 @@ rejilla y presa de derivación [R1 §4.3.1, pp. 62–63].
 | Parte (componente del despiece, D24) | Material habitual | Variantes | Fuente |
 |---|---|---|---|
 | Azud o barraje con colchón disipador (`azud`) | concreto; la RM 192 limita la velocidad por resistencia del concreto (140 kg/cm² → 2,0 m/s … 315 → 5,0 m/s) y la mampostería a 3–5 m/s | perfil Creager; bloques amortiguadores | [R2* pp. 38–42] |
-| Muros de encauzamiento (`muros`) | enrocado con concreto ciclópeo, longitud ≥ 1,0 m y altura ≥ 0,30 m | — | [R2* p. 37] |
+| Muros de encauzamiento (`muros`) | enrocado con concreto ciclópeo; las cifras «≥ 1,0 m de largo, ≥ 0,30 m de alto» quedan **sin verificar** (parecen el tamaño de la piedra del enrocado, no del muro) | — | [R2* p. 37] |
 | Ventana y caja de toma (`toma`) | concreto | boca de toma sumergida con compuerta | [R2* pp. 37, 42–43] |
-| Rejas de la ventana | al menos 2 rejas separadas ≥ 0,8 m con canal de limpieza entre ellas; gruesa de 7,5–15 cm o mediana de 2–4 cm, y fina de 3–5 mm inclinada 70–80° (Perú); barrotes a 20–25 mm (Colombia, toma lateral) | — | [R2* p. 37]; [R1 §4.5.1, p. 72] |
+| Rejas de la ventana | al menos 2 rejas separadas ≥ 0,8 m con canal de limpieza entre ellas; gruesa de 7,5–15 cm o mediana de 2–4 cm (Perú, **sin verificar**); la «fina de 3–5 mm inclinada 70–80°» queda **sin verificar** (parece la malla de un tamiz, no una reja); barrotes a 20–25 mm (Colombia, toma lateral) | — | [R2* p. 37]; [R1 §4.5.1, p. 72] |
 | Rejilla de la tirolesa | hierro fundido, perfiles o barras paralelas a la corriente, secciones removibles, sin mallas | — | [R1 §4.5.4, pp. 74–76] |
 | Compuertas | fierro galvanizado (RM 192) | — | [R2* p. 49] |
 | Canal de limpia o desarenador | concreto; área = 1/10 del área obstruida por el aliviadero (RM 192) | — | [R2* p. 40] |
@@ -127,7 +130,7 @@ colchón (Merriam), carga sobre la ventana (C = 0,6, hv 0,10–0,30 m), velocida
 | P2 | Falta el canal de limpia o desarenador junto a la ventana | [R2* p. 40]; [R3 §1, p. 4] | dibujarlo con `ancho_canal_limpia` y `longitud_canal_limpia` |
 | P3 | Faltan las rejas de la ventana | [R2* p. 37]; [R1 §4.5.1, p. 72] | componente `reja` con `abertura_reja` e `inclinacion_reja`, material dato del producto |
 | P4 | `toma_tirolesa` sin receta | [R1 §4.5.4, pp. 74–76] | receta: muro transversal, rejilla, canal de captación y cámara, con los atributos de reja |
-| P5 | La RM 192 se leyó por resumen automático | [R2*] | comprobar sus cifras en el PDF oficial antes de aprobar |
+| P5 | La RM 192 se leyó por resumen automático | [R2*] | comprobar sus cifras en el PDF oficial antes de aprobar; el 01/12 no se pudo abrir el anexo: la ficha sigue «pendiente de verificar RM 192» y ninguna cifra [R2*] entra en la receta |
 
 ## 9. Fuentes citadas
 

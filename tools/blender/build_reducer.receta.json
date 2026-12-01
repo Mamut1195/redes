@@ -20,7 +20,7 @@
     "socket_od_dn": { "desde": "forma", "valor": 1.45, "sin_fuente": true },
     "socket_length_dn": { "desde": "forma", "valor": 0.6, "sin_fuente": true },
     "cone_length_per_step": { "desde": "forma", "valor": 1.5, "sin_fuente": true },
-    "segments": { "desde": "forma", "valor": 24 }
+    "segments": { "desde": "forma", "valor": 24, "dibujo": true }
   },
   "despiece": {
     "cuerpo": {"medida": "piezas", "descripcion": "reducción", "fuente": ["diseño"]},

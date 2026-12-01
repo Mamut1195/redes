@@ -1105,7 +1105,7 @@ $mutaciones = @(
     @{
         Nombre = "atributo-opcional-sin-diseno"
         Archivo = "crates/redes-core/src/bake.rs"
-        Patron = 'Ok\(v\) => \(Ok\(v\), ORIGIN_DESIGN\),'
+        Patron = 'Ok\(v\) => \(Ok\(v\), ORIGIN_DESIGN\.to_string\(\)\),'
         Reemplazo = 'Ok(_) => site_fallback(key, when_missing),'
         Prueba = "an_optional_attribute_uses_the_design_or_says_it_is_the_recipe_shape"
         Paquete = "redes-core"
@@ -1141,7 +1141,7 @@ $mutaciones = @(
     @{
         Nombre = "forma-sin-fuente-callada"
         Archivo = "crates/redes-core/src/bake.rs"
-        Patron = 'if is_unsourced_shape\(other\) \{'
+        Patron = 'if is_unsourced_shape\(source\) \{'
         Reemplazo = 'if false {'
         Prueba = "an_optional_attribute_uses_the_design_or_says_it_is_the_recipe_shape"
         Paquete = "redes-core"
@@ -1260,8 +1260,8 @@ $mutaciones = @(
     @{
         Nombre = "forma-sin-citar"
         Archivo = "crates/redes-core/src/bake.rs"
-        Patron = '\} else if let Some\(cited\) = cited_source\(other\) \{'
-        Reemplazo = '} else if let Some(cited) = None::<&str> {'
+        Patron = 'if let Some\(cited\) = cited_source\(source\) \{'
+        Reemplazo = 'if let Some(cited) = None::<&str> {'
         Prueba = "the_valve_box_shapes_cite_their_source_and_the_wall_stays_amber"
         Paquete = "redes-core"
         Que = "no citar la fuente de las formas de la caja de valvula (consejo 01/12, F20-04)"
@@ -1311,6 +1311,52 @@ $mutaciones = @(
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
         Paquete = "redes-app"
         Que = "mostrar el largo de la tolva con su nombre interno (F20-06)"
+    },
+    @{
+        Nombre = "forma-sin-procedencia"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = '_ => return Some\("forma sin sin_fuente, fuente ni dibujo"\.into\(\)\),'
+        Reemplazo = '_ => return None,'
+        Prueba = "every_shape_says_where_it_comes_from"
+        Paquete = "redes-core"
+        Que = "aceptar una forma de receta que no dice de donde sale (consejo 01/12, F20-05)"
+    },
+    @{
+        Nombre = "tabla-clave-sin-cita"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'if unsourced_keys\.contains\(&key\) \{'
+        Reemplazo = 'if true {'
+        Prueba = "only_the_unsourced_lengths_of_the_shape_table_are_amber"
+        Paquete = "redes-core"
+        Que = "dejar en ambar la longitud de tubo que cita su ficha (consejo 01/12, F20-05)"
+    },
+    @{
+        Nombre = "inspector-redondea"
+        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Patron = 'Shown::Metres => format!\("\{\} m", trimmed\(v, 6\)\),'
+        Reemplazo = 'Shown::Metres => format!("{} m", trimmed(v, 2)),'
+        Prueba = "small_recipe_values_are_not_rounded_into_others"
+        Paquete = "redes-app"
+        Que = "leer 0,005 m como 0.01 m en el inspector (consejo 01/12, F20-05)"
+    },
+    @{
+        Nombre = "despiece-sin-material-callado"
+        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Patron = 'None => format!\("material \{SIN_DATO\}"\),'
+        Reemplazo = 'None => String::new(),'
+        Prueba = "a_breakdown_line_without_material_says_it_has_none"
+        Paquete = "redes-app"
+        Que = "callar el material que falta en una fila del despiece (consejo 01/12, F20-05)"
+    },
+    @{
+        Nombre = "camara-escalones-siempre"
+        Archivo = "tools/blender/build_intake_break_chamber.py"
+        Patron = 'rungs = rung_shells\(p, g\) if p\["step_material"\] else \[\]'
+        Reemplazo = 'rungs = rung_shells(p, g)'
+        Prueba = "every_intake_pilot_is_one_closed_solid_per_part_with_its_material"
+        Paquete = "redes-core"
+        Destino = "captacion_horneada"
+        Que = "dibujar escalones en la camara sin material_escalones declarado (consejo 01/12, F20-05)"
     }
 )
 

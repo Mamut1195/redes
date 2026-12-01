@@ -33,7 +33,6 @@ INVERT_ANCHOR = "solera"
 # data (docs/17, section 5). An unknown material keeps a neutral grey instead of failing.
 MATERIAL_COLOURS = {
     "hormigon": (0.66, 0.63, 0.57),
-    "hormigon_armado": (0.62, 0.60, 0.55),
     "mamposteria": (0.58, 0.52, 0.45),
 }
 NEUTRAL_GREY = (0.6, 0.6, 0.6)

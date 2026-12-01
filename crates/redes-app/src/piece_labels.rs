@@ -198,6 +198,61 @@ fn adaptable_label(param: &str) -> Option<&'static str> {
         "pump_width_m" => "ancho de la bomba dosificadora (genérica)",
         "pump_height_m" => "alto de la bomba dosificadora (genérica)",
         "clearance_m" => "separación entre tanque y bombas",
+        "joint_type" => "tipo de junta",
+        "base_thickness_m" => "espesor de la losa de base",
+        "base_projection_m" => "vuelo de la losa de base",
+        "cone_min_depth_m" => "profundidad mínima con cono",
+        "cast_cone_height_m" => "altura del cono vaciado en sitio",
+        "precast_cone_height_m" => "altura del cono prefabricado",
+        "precast_ring_height_m" => "altura del anillo prefabricado",
+        "adjusting_ring_height_m" => "altura del anillo de ajuste",
+        "top_slab_thickness_m" => "espesor de la losa superior",
+        "cover_material" => "material de la tapa",
+        "outlet_dn_mm" => "diámetro de las bocas",
+        "buried_material" => "material del cuerpo enterrado",
+        "paint_material" => "color de la pintura",
+        "saddle_material" => "material del collarín",
+        "tee_material" => "material de la te",
+        "nut_m" => "dado de operación",
+        "operator_material" => "material del vástago",
+        "bar_depth_m" => "fondo de las barras",
+        "bar_material" => "material de las barras",
+        "channel_length_m" => "largo del canal de la reja",
+        "channel_material" => "material del canal",
+        "housing_depth_m" => "fondo de la carcasa del rastrillo",
+        "housing_height_m" => "alto de la carcasa del rastrillo",
+        "platform_depth_m" => "ancho de la plataforma de escurrido",
+        "platform_thickness_m" => "espesor de la plataforma de escurrido",
+        "bed_thickness_m" => "espesor del revestimiento del fondo",
+        "bench_rise_m" => "altura de la banqueta lateral",
+        "gutter_width_m" => "ancho de la canaleta de arenas",
+        "weir_offset_m" => "vertedero desde el extremo",
+        "weir_thickness_m" => "espesor del vertedero",
+        "gate_offset_m" => "compuerta desde el extremo",
+        "gate_plate_m" => "espesor de la hoja de la compuerta",
+        "gate_material" => "material de la compuerta",
+        "drain_material" => "material del dren",
+        "floor_rise_m" => "pendiente del fondo hacia el pozo central",
+        "sump_diameter_m" => "diámetro del pozo de lodos",
+        "feed_well_diameter_m" => "diámetro de la campana de alimentación",
+        "feed_well_depth_m" => "fondo de la campana de alimentación",
+        "feed_well_plate_m" => "espesor de la campana de alimentación",
+        "column_diameter_m" => "diámetro de la columna central",
+        "bridge_width_m" => "ancho del puente",
+        "bridge_depth_m" => "canto del puente",
+        "metal_material" => "material del puente y la campana",
+        "launder_material" => "material de las canaletas",
+        "hoods_per_chamber" => "campanas de gas por cámara",
+        "hood_width_m" => "ancho de la campana de gas",
+        "hood_height_m" => "alto de la campana de gas",
+        "hood_plate_m" => "espesor de la campana de gas",
+        "hood_top_below_water_m" => "cumbrera de la campana bajo el agua",
+        "hood_material" => "material de las campanas de gas",
+        "inlet_dn_mm" => "diámetro de los tubos de alimentación",
+        "inlet_clearance_m" => "salida de la alimentación sobre el fondo",
+        "inlet_wall_offset_m" => "tubos de alimentación desde el muro",
+        "inlet_material" => "material de los tubos de alimentación",
+        "sand_material" => "material de la capa de arena",
         _ => return None,
     })
 }
@@ -250,7 +305,11 @@ pub fn breakdown_line(row: &Component) -> String {
         quantity_text(Some(q)),
         row.unit.replace("m3", "m³")
     )];
-    parts.extend(row.material.iter().map(|m| m.replace('_', " ")));
+    // A drawn part whose material the design does not give (D22) says so, not nothing.
+    parts.push(match &row.material {
+        Some(m) => m.replace('_', " "),
+        None => format!("material {SIN_DATO}"),
+    });
     parts.extend(row.dn_mm.map(|d| format!("DN {d}")));
     parts.extend(row.class.clone());
     parts.extend(row.source.clone());
@@ -308,12 +367,14 @@ fn value_text(raw: Option<&str>, shown: Shown) -> String {
     }
 }
 
+/// Enough decimals that a recipe value is never shown as another (council of 01/12 on F20-05:
+/// a 0.005 m clearance read «0.01 m»); the trailing zeros go.
 fn number(v: f64, shown: Shown) -> String {
     match shown {
-        Shown::Millimetres => format!("{} mm", trimmed(v * 1000.0, 1)),
-        Shown::Metres => format!("{} m", trimmed(v, 2)),
-        Shown::Degrees => format!("{}°", trimmed(v, 1)),
-        Shown::Text => trimmed(v, 3),
+        Shown::Millimetres => format!("{} mm", trimmed(v * 1000.0, 3)),
+        Shown::Metres => format!("{} m", trimmed(v, 6)),
+        Shown::Degrees => format!("{}°", trimmed(v, 3)),
+        Shown::Text => trimmed(v, 6),
     }
 }
 
@@ -684,12 +745,39 @@ mod tests {
         assert_eq!(missing, "tubo de longitud comercial: — u (sin catálogo)");
         let mut slab = component(Some(0.4523), None);
         slab.unit = "m3".into();
-        slab.material = Some("hormigon_armado".into());
+        slab.material = Some("acero_inoxidable".into());
         assert!(
             breakdown_line(&slab)
-                .starts_with("tubo de longitud comercial: 0.452 m³ · hormigon armado"),
+                .starts_with("tubo de longitud comercial: 0.452 m³ · acero inoxidable"),
             "{}",
             breakdown_line(&slab)
         );
+    }
+
+    /// Council of 01/12 on F20-05: a part drawn without a material reads «material —», so the
+    /// missing datum is seen and not mistaken for a line that has none.
+    #[test]
+    fn a_breakdown_line_without_material_says_it_has_none() {
+        let mut cover = component(Some(1.0), None);
+        cover.description = "tapa de acceso".into();
+        cover.material = None;
+        cover.dn_mm = None;
+        cover.class = None;
+        cover.source = Some("diseño + receta".into());
+        assert_eq!(
+            breakdown_line(&cover),
+            "tapa de acceso: 1 u · material — · diseño + receta"
+        );
+    }
+
+    /// Council of 01/12 on F20-05: a recipe value keeps its decimals in the inspector.
+    #[test]
+    fn small_recipe_values_are_not_rounded_into_others() {
+        assert_eq!(number(0.005, Shown::Metres), "0.005 m");
+        assert_eq!(number(0.0025, Shown::Metres), "0.0025 m");
+        assert_eq!(number(2.44, Shown::Metres), "2.44 m");
+        assert_eq!(number(0.00025, Shown::Millimetres), "0.25 mm");
+        assert_eq!(number(0.1032, Shown::Millimetres), "103.2 mm");
+        assert_eq!(number(22.5, Shown::Degrees), "22.5°");
     }
 }

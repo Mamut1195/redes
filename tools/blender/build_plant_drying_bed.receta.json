@@ -16,10 +16,10 @@
     "connections": { "desde": "conexiones" },
     "origins": { "desde": "origenes" },
     "floor_thickness_m": { "desde": "forma", "valor": 0.2, "unidad": "m", "sin_fuente": true },
-    "gravel_material": { "desde": "forma", "valor": "grava" },
-    "sand_material": { "desde": "forma", "valor": "arena" },
+    "gravel_material": { "desde": "forma", "valor": "grava", "fuente": "RAS 2000 Título E (Colombia), E.4.10.7.3, p. E.114: lecho de arena sobre grava" },
+    "sand_material": { "desde": "forma", "valor": "arena", "fuente": "RAS 2000 Título E (Colombia), E.4.10.7.3, p. E.114: lecho de arena sobre grava" },
     "drain_material": { "desde": "sin_dato" },
-    "segments": { "desde": "forma", "valor": 16 }
+    "segments": { "desde": "forma", "valor": 16, "dibujo": true }
   },
   "despiece": {
     "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño"]},

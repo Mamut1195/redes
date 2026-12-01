@@ -16,13 +16,13 @@
     },
     "saddle_od_main": { "desde": "forma", "valor": 1.25, "sin_fuente": true },
     "saddle_length_dn": { "desde": "forma", "valor": 1.6, "sin_fuente": true },
-    "saddle_material": { "desde": "forma", "valor": "hierro_ductil" },
+    "saddle_material": { "desde": "forma", "valor": "hierro_ductil", "fuente": "Sertubi, Catálogo de abastecimiento (España), p. 10: collarín de fundición dúctil" },
     "riser_m": { "desde": "forma", "valor": 0.08, "unidad": "m", "sin_fuente": true },
     "flange_od_dn": { "desde": "forma", "valor": 1.8, "sin_fuente": true },
     "flange_thickness_m": { "desde": "forma", "valor": 0.025, "unidad": "m", "sin_fuente": true },
     "body_od_dn": { "desde": "forma", "valor": 1.6, "sin_fuente": true },
     "body_height_dn": { "desde": "forma", "valor": 2.2, "sin_fuente": true },
-    "segments": { "desde": "forma", "valor": 32 }
+    "segments": { "desde": "forma", "valor": 32, "dibujo": true }
   },
   "despiece": {
     "collarin": {"medida": "piezas", "descripcion": "collarín de derivación", "fuente": ["diseño", "receta"]},

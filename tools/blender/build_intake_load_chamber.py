@@ -13,7 +13,8 @@ the viewer sits the piece on the invert elevation of the object.
 
 Parts, all explicit vertex and face lists: floor, walls and roof with the access opening
 (cuerpo), the weir wall across the chamber with its crest over the declared weir length
-(vertedero), the cover (tapa), the rungs under the opening (escalones) and the water surface
+(vertedero), the cover (tapa), the rungs under the opening (escalones, only with
+material_escalones declared) and the water surface
 (agua).
 """
 
@@ -35,7 +36,6 @@ WATER = "agua"
 # data (docs/17, section 5). An unknown material keeps a neutral grey instead of failing.
 MATERIAL_COLOURS = {
     "hormigon": (0.66, 0.63, 0.57),
-    "hormigon_armado": (0.62, 0.60, 0.55),
     "acero": (0.55, 0.57, 0.60),
     WATER: (0.30, 0.55, 0.80),
 }
@@ -304,7 +304,9 @@ def build(p):
         ("tapa", [cover_shell(p, g)], p["cover_material"]),
         ("agua", [water_shell(p, g)], WATER),
     ]
-    rungs = rung_shells(p, g)
+    # Council of 01/12 on F20-05 (Q3): no chamber source mentions steps, so they are drawn and
+    # counted only when the design declares their material.
+    rungs = rung_shells(p, g) if p["step_material"] else []
     if rungs:
         parts.append(("escalones", rungs, p["step_material"]))
     root = bpy.data.objects.new(

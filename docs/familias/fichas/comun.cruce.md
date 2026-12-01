@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `comun.cruce` | `aereo` (pase aéreo, cruce aéreo o en suspensión, paso elevado) | **sin receta** (ticket P1) | borrador, pendiente del consejo (F20-05) |
+| `comun.cruce` | `aereo` (pase aéreo, cruce aéreo o en suspensión, paso elevado) | **sin receta** (ticket P1) | aprobada por el consejo (01/12), pendiente de ratificar (F20-05) |
 | `comun.cruce` | `quebrada`, `rio` | sin receta | ídem (solo §1–§2) |
 | `comun.cruce` | `via`, `ferrocarril`, `otra_red`, `electrica`, `telecom`, `gas`, `subfluvial`, `hinca` | sin receta | fuera de F20-05; solo la separación entre redes tiene fuente (§4) |
 

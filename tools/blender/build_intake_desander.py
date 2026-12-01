@@ -35,7 +35,6 @@ WATER = "agua"
 # data (docs/17, section 5). An unknown material keeps a neutral grey instead of failing.
 MATERIAL_COLOURS = {
     "hormigon": (0.66, 0.63, 0.57),
-    "hormigon_armado": (0.62, 0.60, 0.55),
     "pvc": (0.80, 0.82, 0.86),
     "acero": (0.55, 0.57, 0.60),
     WATER: (0.30, 0.55, 0.80),
