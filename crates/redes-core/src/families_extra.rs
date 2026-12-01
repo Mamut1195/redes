@@ -851,6 +851,202 @@ const PLANT_UNITS_WITH_WALLS: &[&str] = &[
     "comun.lecho_secado",
     "saneamiento.reactor",
     "saneamiento.sedimentador",
+    "comun.aforador",
+    "comun.caseta",
+];
+
+/// Design data the recipes of F20-08b draw with and the registry did not declare. A Parshall's
+/// sizes are the row of the standard table the design chose (declared, never worked out from the
+/// throat); a disinfection unit's slab and solution tank are design data, not sized from its
+/// capacity; an outfall headwall is drawn only with its own sizes.
+const BAKED_STRUCTURE_DATA: &[(&str, &[AttrSpec])] = &[
+    (
+        "comun.aforador",
+        &[
+            (
+                "ancho_entrada",
+                "Ancho de entrada (D)",
+                "m",
+                "num",
+                false,
+                "geo",
+            ),
+            (
+                "ancho_salida",
+                "Ancho de salida (C)",
+                "m",
+                "num",
+                false,
+                "geo",
+            ),
+            (
+                "longitud_convergente",
+                "Longitud de la sección convergente (B)",
+                "m",
+                "num",
+                false,
+                "geo",
+            ),
+            (
+                "longitud_divergente",
+                "Longitud de la sección divergente (G)",
+                "m",
+                "num",
+                false,
+                "geo",
+            ),
+            (
+                "altura_muro",
+                "Altura de muros (E)",
+                "m",
+                "num",
+                false,
+                "geo",
+            ),
+            (
+                "depresion_garganta",
+                "Depresión de la garganta bajo la cresta (N)",
+                "m",
+                "num",
+                false,
+                "geo",
+            ),
+            (
+                "desnivel_salida",
+                "Desnivel de la salida bajo la cresta (K)",
+                "m",
+                "num",
+                false,
+                "geo",
+            ),
+            ("material", "Material", "none", "text", false, "mat"),
+        ],
+    ),
+    (
+        "agua.desinfeccion",
+        &[
+            ("largo", "Largo de la losa", "m", "num", false, "geo"),
+            ("ancho", "Ancho de la losa", "m", "num", false, "geo"),
+            (
+                "espesor_losa",
+                "Espesor de la losa",
+                "m",
+                "num",
+                false,
+                "geo",
+            ),
+            (
+                "diametro_tanque",
+                "Diámetro del tanque de solución",
+                "m",
+                "num",
+                false,
+                "geo",
+            ),
+            (
+                "altura_tanque",
+                "Altura del tanque de solución",
+                "m",
+                "num",
+                false,
+                "geo",
+            ),
+            (
+                "material",
+                "Material de la losa",
+                "none",
+                "text",
+                false,
+                "mat",
+            ),
+            (
+                "material_tanque",
+                "Material del tanque de solución",
+                "none",
+                "text",
+                false,
+                "mat",
+            ),
+        ],
+    ),
+    (
+        "comun.caseta",
+        &[(
+            "espesor_losa",
+            "Espesor de la cubierta",
+            "m",
+            "num",
+            false,
+            "geo",
+        )],
+    ),
+    (
+        "agua.tanque",
+        &[
+            (
+                "diametro_interior",
+                "Diámetro interior",
+                "m",
+                "num",
+                false,
+                "geo",
+            ),
+            (
+                "espesor_losa",
+                "Espesor de la cubierta",
+                "m",
+                "num",
+                false,
+                "geo",
+            ),
+        ],
+    ),
+    (
+        "comun.cuerpo_receptor",
+        &[
+            (
+                "ancho_cabezal",
+                "Ancho del cabezal de descarga",
+                "m",
+                "num",
+                false,
+                "geo",
+            ),
+            (
+                "altura_cabezal",
+                "Altura del cabezal de descarga",
+                "m",
+                "num",
+                false,
+                "geo",
+            ),
+            (
+                "espesor_cabezal",
+                "Espesor del cabezal de descarga",
+                "m",
+                "num",
+                false,
+                "geo",
+            ),
+            (
+                "longitud_zampeado",
+                "Longitud del zampeado",
+                "m",
+                "num",
+                false,
+                "geo",
+            ),
+            (
+                "espesor_zampeado",
+                "Espesor del zampeado",
+                "m",
+                "num",
+                false,
+                "geo",
+            ),
+            ("material", "Material", "none", "text", false, "mat"),
+        ],
+    ),
 ];
 
 const WALL_THICKNESS: AttrSpec = (
@@ -870,7 +1066,12 @@ pub fn aplicar(catalogo: &mut Vec<FamilyDef>) {
         .collect();
     for f in catalogo.iter_mut() {
         // Atributos nuevos (y los que piden los subtipos nuevos).
-        for lista in [ATTRS, ATTRS_DE_SUBTIPO, walls.as_slice()] {
+        for lista in [
+            ATTRS,
+            ATTRS_DE_SUBTIPO,
+            walls.as_slice(),
+            BAKED_STRUCTURE_DATA,
+        ] {
             for (familia, specs) in lista {
                 if *familia != f.key {
                     continue;

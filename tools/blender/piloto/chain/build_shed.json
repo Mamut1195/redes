@@ -1,0 +1,9 @@
+{
+  "body_material": "hormigon",
+  "height_m": 3.0,
+  "length_m": 5.0,
+  "roof_thickness_m": 0.15,
+  "subtype": "dosificacion",
+  "wall_thickness_m": 0.15,
+  "width_m": 4.0
+}

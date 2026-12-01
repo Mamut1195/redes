@@ -365,6 +365,7 @@ fn declare_demo_plant_units(p: &mut Project) {
         &[("espesor_barra", 10.0, "mm")],
     );
     declare_demo_plant_unit(p, "DZ-002", "cota_fondo", 0.25, &[]);
+    declare_demo_chain_structures(p);
     declare_demo_plant_unit(p, "RX-001", "cota_fondo", 0.30, &[]);
     declare_demo_plant_unit(
         p,
@@ -373,6 +374,108 @@ fn declare_demo_plant_units(p: &mut Project) {
         0.30,
         &[("altura_util", 3.0, "m")],
     );
+}
+
+/// Source of the demo Parshall sizes: one row of the standard table, declared, never worked out.
+pub const PARSHALL_TABLE_SOURCE: &str =
+    "demo: fila W = 1 pie (0,305 m) de la tabla normalizada de la Parshall, no de un diseño";
+
+/// The row W = 1 ft of the standard Parshall table, in metres: D, C, B, G, E, N and K.
+const DEMO_PARSHALL_ROW: &[(&str, f64)] = &[
+    ("ancho_entrada", 0.845),
+    ("ancho_salida", 0.61),
+    ("longitud_convergente", 1.343),
+    ("longitud_divergente", 0.915),
+    ("altura_muro", 0.915),
+    ("depresion_garganta", 0.229),
+    ("desnivel_salida", 0.076),
+];
+
+/// The design data the recipes of the chain's last nine objects draw with (F20-08b): sizes,
+/// thicknesses and materials a real design would bring, each a `Dato` that says it is demo data.
+fn declare_demo_chain_structures(p: &mut Project) {
+    declare_demo_plant_unit(
+        p,
+        "RJ-001",
+        "cota_umbral",
+        0.20,
+        &[("espesor_barra", 10.0, "mm")],
+    );
+    declare_demo_valve_material(p, "VL-002");
+
+    declare_demo_plant_unit(p, "AF-001", "cota_umbral", 0.15, &[]);
+    let flume = p.node_by_code_mut("AF-001").expect("demo flume");
+    for (key, value) in DEMO_PARSHALL_ROW {
+        flume.datos.insert(
+            (*key).into(),
+            Dato {
+                valor: *value,
+                unidad: "m".into(),
+                fuente: PARSHALL_TABLE_SOURCE.into(),
+            },
+        );
+    }
+
+    declare_demo_data(
+        p,
+        "DI-001",
+        &[
+            ("largo", 3.0, "m"),
+            ("ancho", 2.0, "m"),
+            ("espesor_losa", 0.15, "m"),
+            ("diametro_tanque", 1.1, "m"),
+            ("altura_tanque", 1.4, "m"),
+        ],
+        &[("material", "hormigon"), ("material_tanque", "polietileno")],
+    );
+    stand_on_ground(p, "DI-001");
+
+    for code in ["CS-001", "CS-002"] {
+        declare_demo_data(
+            p,
+            code,
+            &[("espesor_pared", 0.15, "m"), ("espesor_losa", 0.15, "m")],
+            &[("material", "hormigon")],
+        );
+    }
+    declare_demo_data(
+        p,
+        "TQ-002",
+        &[("espesor_pared", 0.25, "m"), ("espesor_losa", 0.20, "m")],
+        &[("material", "hormigon")],
+    );
+    declare_demo_data(
+        p,
+        "CR-001",
+        &[
+            ("ancho_cabezal", 1.6, "m"),
+            ("altura_cabezal", 1.2, "m"),
+            ("espesor_cabezal", 0.25, "m"),
+            ("longitud_zampeado", 1.5, "m"),
+            ("espesor_zampeado", 0.2, "m"),
+        ],
+        &[("material", "hormigon")],
+    );
+    // The outfall's invert is the end of the emissary, on the ground of the bank.
+    stand_on_ground(p, "CR-001");
+}
+
+/// Demo numbers (each a `Dato` that says it is demo data) and text attributes of one object.
+fn declare_demo_data(
+    p: &mut Project,
+    code: &str,
+    numbers: &[(&str, f64, &str)],
+    texts: &[(&str, &str)],
+) {
+    let n = p
+        .node_by_code_mut(code)
+        .unwrap_or_else(|| panic!("{code}: demo structure"));
+    for (key, valor, unidad) in numbers {
+        n.datos.insert((*key).into(), demo_datum(*valor, unidad));
+    }
+    for (key, value) in texts {
+        n.attrs.insert((*key).into(), Value::Text((*value).into()));
+    }
 }
 
 /// Body material of a demo valve, so the valve recipes can bake it (F17-05: it is design data).
@@ -589,10 +692,11 @@ fn water_treatment_plant(p: &mut Project) {
             top_above_ground_m: 0.3,
             dims: &[
                 ("ancho_canal", 1.6),
-                ("ancho_garganta", 0.3),
-                ("longitud_garganta", 0.6),
+                ("ancho_garganta", 0.305),
+                ("longitud_garganta", 0.61),
             ],
-            levels: &[("cota_umbral", -0.4)],
+            // The crest sits the table's wall height (E) under the top of the flume.
+            levels: &[("cota_umbral", -0.92)],
         },
     );
     let mixer = place(

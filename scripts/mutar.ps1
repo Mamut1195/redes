@@ -1065,6 +1065,42 @@ $mutaciones = @(
         Prueba = "a_breakdown_line_reads_quantity_material_dn_class_and_source"
         Paquete = "redes-app"
         Que = "mostrar en el inspector 17.0 u en vez de 17 u (F20-11)"
+    },
+    @{
+        Nombre = "cadena-sin-datos"
+        Archivo = "crates/redes-core/src/demo_cadena.rs"
+        Patron = '    declare_demo_chain_structures\(p\);'
+        Reemplazo = ''
+        Prueba = "every_object_of_the_chain_demo_has_a_recipe_with_its_data"
+        Destino = "cadena_horneada"
+        Que = "dejar sin datos de ejemplo los nueve objetos de la cadena que faltaban (F20-08b)"
+    },
+    @{
+        Nombre = "parshall-sin-k"
+        Archivo = "crates/redes-core/src/families_extra.rs"
+        Patron = '"desnivel_salida",'
+        Reemplazo = '"desnivel_de_salida",'
+        Prueba = "every_new_recipe_agrees_with_the_registry"
+        Destino = "cadena_horneada"
+        Que = "no declarar en el registro el K de la tabla de la Parshall que pide la receta (F20-08b)"
+    },
+    @{
+        Nombre = "purga-fuera-de-la-tuberia"
+        Archivo = "crates/redes-core/src/pieces.rs"
+        Patron = 'VALVES_ON_A_MAIN: &\[&str\] = &\["aire", "purga"\]'
+        Reemplazo = 'VALVES_ON_A_MAIN: &[&str] = &["aire"]'
+        Prueba = "the_purge_valve_sits_on_its_main_with_its_own_dn"
+        Destino = "cadena_horneada"
+        Que = "tomar la purga como una valvula del DN de la linea y no montada en ella (F20-08b)"
+    },
+    @{
+        Nombre = "purga-sin-pieza"
+        Archivo = "crates/redes-core/src/pieces.rs"
+        Patron = '"retencion", "aire", "purga"\]'
+        Reemplazo = '"retencion", "aire"]'
+        Prueba = "the_piece_table_says_what_the_recipes_say"
+        Destino = "integridad"
+        Que = "olvidar en la tabla de piezas la purga que dibuja su receta (F20-08b)"
     }
 )
 

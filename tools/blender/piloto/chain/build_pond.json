@@ -1,0 +1,11 @@
+{
+  "cell_count": 2.0,
+  "connections": [{"azimuth_deg":-12.011478,"dn_mm":300,"invert_rise_m":1.2,"name":"entrada__CL-311"},{"azimuth_deg":158.962489,"dn_mm":300,"invert_rise_m":0.4,"name":"salida__CL-312"}],
+  "crest_width_m": 3.0,
+  "depth_m": 1.6,
+  "length_m": 40.0,
+  "slope": 2.5,
+  "subtype": "maduracion",
+  "water_rise_m": 1.4,
+  "width_m": 24.0
+}

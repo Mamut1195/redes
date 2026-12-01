@@ -1,0 +1,401 @@
+//! The last nine objects of the chain demo with their own recipe (F20-08b), without Blender.
+//!
+//! `tools/blender/piloto/chain/` versions one bake per new recipe: its data parameters (the demo
+//! object's) and the `.glb` and `.despiece.json` named after the key. If a recipe, its module or
+//! the driver changes, the name no longer matches and the test asks for a rebake. The rest checks
+//! what the viewer and a reviewer rely on, and that no size is ever filled in: a design without
+//! one keeps the fallback piece and says which datum it lacks.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use redes_core::bake::{LoadedRecipe, ParamSet};
+use redes_core::biblioteca::{self, ANCLA_SOLERA};
+use redes_core::breakdown::{self, Component};
+use redes_core::demo_cadena::{DEMO_SOURCE, PARSHALL_TABLE_SOURCE, cadena};
+use serde_json::Value as Json;
+
+/// Pilot parameter file, its recipe, the parts the piece draws and the demo objects it bakes.
+const PILOTS: &[(&str, &str, &[&str], &[&str])] = &[
+    (
+        "build_plant_screen_manual",
+        "build_plant_screen",
+        &["losa_fondo", "muros", "barras", "plataforma"],
+        &["RJ-001"],
+    ),
+    (
+        "build_purge_valve",
+        "build_purge_valve",
+        &["te", "cuerpo", "accionamiento"],
+        &["VL-002"],
+    ),
+    (
+        "build_parshall_flume",
+        "build_parshall_flume",
+        &["losa_fondo", "muros"],
+        &["AF-001"],
+    ),
+    (
+        "build_disinfection",
+        "build_disinfection",
+        &["losa", "tanque", "bombas"],
+        &["DI-001"],
+    ),
+    (
+        "build_shed",
+        "build_shed",
+        &["muros", "cubierta"],
+        &["CS-001", "CS-002"],
+    ),
+    (
+        "build_tank",
+        "build_tank",
+        &["losa_fondo", "muro", "cubierta"],
+        &["TQ-002"],
+    ),
+    ("build_pond", "build_pond", &["bordos", "agua"], &["LG-001"]),
+    (
+        "build_outfall",
+        "build_outfall",
+        &["cabezal", "zampeado"],
+        &["CR-001"],
+    ),
+];
+
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn recipe(name: &str) -> LoadedRecipe {
+    LoadedRecipe::load(&repo().join(format!("tools/blender/{name}.receta.json")))
+        .unwrap_or_else(|e| panic!("{name}: {e}"))
+}
+
+fn all_recipes() -> Vec<LoadedRecipe> {
+    let dir = repo().join("tools/blender");
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.to_string_lossy().ends_with(".receta.json"))
+        .collect();
+    paths.sort();
+    paths
+        .iter()
+        .map(|p| LoadedRecipe::load(p).unwrap_or_else(|e| panic!("{}: {e}", p.display())))
+        .collect()
+}
+
+struct Pilot {
+    set: ParamSet,
+    glb: Vec<u8>,
+    rows: Vec<Component>,
+}
+
+fn pilot(file: &str, recipe_name: &str) -> Pilot {
+    let loaded = recipe(recipe_name);
+    let dir = repo().join("tools/blender/piloto/chain");
+    let text = std::fs::read_to_string(dir.join(format!("{file}.json"))).unwrap();
+    let given: ParamSet = serde_json::from_str(&text).unwrap();
+    let set = loaded
+        .recipe
+        .params_from_given(&given)
+        .unwrap_or_else(|m| panic!("{file}: the pilot lacks {m:?}"));
+    let key = loaded.key(&set);
+    let read = |ext: &str| {
+        std::fs::read(dir.join(format!("{key}.{ext}"))).unwrap_or_else(|_| {
+            panic!(
+                "no tools/blender/piloto/chain/{key}.{ext}: {recipe_name} or its module changed, \
+                 rebake the pilot with\nredes biblioteca hornear --receta \
+                 tools/blender/{recipe_name}.receta.json --parametros \
+                 tools/blender/piloto/chain/{file}.json --carpeta <tmp> --sin-blend\n\
+                 and copy <tmp>/biblioteca/horneado/{key}.glb and {key}.despiece.json there"
+            )
+        })
+    };
+    let glb = read("glb");
+    let rows = breakdown::read_piece_breakdown(&read("despiece.json"), &loaded.recipe.breakdown)
+        .unwrap_or_else(|e| panic!("{file}: {e}"));
+    Pilot { set, glb, rows }
+}
+
+fn gltf_json(glb: &[u8]) -> Json {
+    let len = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+    serde_json::from_slice(&glb[20..20 + len]).unwrap()
+}
+
+fn num(set: &ParamSet, key: &str) -> f64 {
+    set[key]
+        .as_f64()
+        .unwrap_or_else(|| panic!("{key}: {:?}", set[key]))
+}
+
+fn row<'a>(rows: &'a [Component], name: &str) -> &'a Component {
+    rows.iter()
+        .find(|r| r.name == name)
+        .unwrap_or_else(|| panic!("no {name} in {rows:?}"))
+}
+
+/// The acceptance of F20-08b: every object of the chain (90 of 90) has a recipe that draws it
+/// and the data it asks for, so nothing is left with the fallback piece.
+#[test]
+fn every_object_of_the_chain_demo_has_a_recipe_with_its_data() {
+    let p = cadena();
+    let recipes = all_recipes();
+    let mut drawn = 0;
+    let mut left_out = Vec::new();
+    for n in p.nodes.iter().filter(|n| !n.deleted) {
+        let applying: Vec<_> = recipes.iter().filter(|r| r.recipe.applies_to(n)).collect();
+        match applying.as_slice() {
+            [] => left_out.push(format!("{}: no recipe", n.code)),
+            [r] => match r.recipe.params_for_node(&p, n) {
+                Ok(_) => drawn += 1,
+                Err(m) => left_out.push(format!("{}: {} lacks {m:?}", n.code, r.name)),
+            },
+            many => left_out.push(format!("{}: {} recipes", n.code, many.len())),
+        }
+    }
+    for l in p.links.iter().filter(|l| !l.deleted) {
+        match recipes.iter().find(|r| r.recipe.applies_to_link(l)) {
+            Some(r) => match r.recipe.params_for_link(&p, l) {
+                Ok(_) => drawn += 1,
+                Err(m) => left_out.push(format!("{}: {} lacks {m:?}", l.code, r.name)),
+            },
+            None => left_out.push(format!("{}: no recipe", l.code)),
+        }
+    }
+    assert!(left_out.is_empty(), "{left_out:?}");
+    assert_eq!(drawn, 90);
+}
+
+#[test]
+fn every_pilot_draws_its_parts_as_closed_solids_with_their_breakdown() {
+    for (file, recipe_name, parts, _) in PILOTS {
+        let Pilot { glb, rows, .. } = pilot(file, recipe_name);
+        let doc = gltf_json(&glb);
+        let found: BTreeSet<&str> = doc["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|n| n.get("mesh").is_some())
+            .map(|n| n["extras"]["redes_parte"].as_str().unwrap())
+            .collect();
+        assert_eq!(found, parts.iter().copied().collect(), "{file}");
+        let measured = biblioteca::cantidades_glb(&glb).unwrap();
+        assert!(
+            measured.cerrada(),
+            "{file}: {} open edges",
+            measured.aristas_abiertas
+        );
+        for (material, volume) in &measured.por_material {
+            assert!(*volume > 0.0, "{file} {material}: {volume} m3");
+        }
+        for r in &rows {
+            match r.quantity {
+                Some(q) => assert!(q > 0.0, "{file}: {r:?}"),
+                None => assert!(r.reason.is_some(), "{file}: a `—` says why: {r:?}"),
+            }
+        }
+        // The breakdown measures the drawn concrete: same volume as the .glb.
+        let concrete: f64 = rows
+            .iter()
+            .filter(|r| r.unit == "m3" && r.material.as_deref() == Some("hormigon"))
+            .filter_map(|r| r.quantity)
+            .sum();
+        if let Some(drawn) = measured.por_material.get("hormigon") {
+            assert!(
+                (concrete - drawn).abs() < 1e-3,
+                "{file}: breakdown {concrete} m3 vs .glb {drawn} m3"
+            );
+        }
+    }
+}
+
+#[test]
+fn every_pilot_has_its_floor_anchor_and_one_anchor_per_pipe() {
+    for (file, recipe_name, _, _) in PILOTS {
+        let Pilot { set, glb, .. } = pilot(file, recipe_name);
+        let anchors = biblioteca::anclas_de_glb(&glb).unwrap();
+        assert!(anchors.contains_key(ANCLA_SOLERA), "{file}: {anchors:?}");
+        let pipes = set
+            .get("connections")
+            .or_else(|| set.get("ports"))
+            .and_then(Json::as_array)
+            .cloned()
+            .unwrap_or_default();
+        assert_eq!(anchors.len(), pipes.len() + 1, "{file}: {anchors:?}");
+        for c in &pipes {
+            let name = c["name"].as_str().unwrap();
+            assert!(anchors.contains_key(name), "{file}: no anchor {name}");
+        }
+    }
+}
+
+#[test]
+fn every_new_recipe_agrees_with_the_registry() {
+    let names: BTreeSet<&str> = PILOTS.iter().map(|(_, r, _, _)| *r).collect();
+    for name in names {
+        assert_eq!(
+            recipe(name).recipe.unit_mismatches(),
+            Vec::<String>::new(),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn every_demo_object_of_a_new_recipe_has_its_data_as_demo_data() {
+    let p = cadena();
+    for (file, recipe_name, _, codes) in PILOTS {
+        let r = recipe(recipe_name);
+        for code in *codes {
+            let n = p.node_by_code(code).unwrap();
+            assert!(r.recipe.applies_to(n), "{file}: {code}");
+            r.recipe
+                .params_for_node(&p, n)
+                .unwrap_or_else(|m| panic!("{code}: missing {m:?}"));
+            for (key, d) in &n.datos {
+                assert!(
+                    d.fuente == DEMO_SOURCE || d.fuente == PARSHALL_TABLE_SOURCE,
+                    "{code}.{key}: {}",
+                    d.fuente
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_parshall_takes_its_table_row_as_declared_and_never_works_it_out() {
+    let mut p = cadena();
+    let r = recipe("build_parshall_flume");
+    let flume = p.node_by_code("AF-001").unwrap();
+    assert_eq!(
+        flume.datos["longitud_convergente"].fuente,
+        PARSHALL_TABLE_SOURCE
+    );
+    assert_eq!(flume.num("cota_umbral"), Some(flume.z_invert));
+    p.node_by_code_mut("AF-001")
+        .unwrap()
+        .datos
+        .remove("desnivel_salida");
+    let flume = p.node_by_code("AF-001").unwrap();
+    assert_eq!(
+        r.recipe.params_for_node(&p, flume).unwrap_err(),
+        vec!["desnivel_salida".to_string()]
+    );
+
+    let Pilot { set, glb, .. } = pilot("build_parshall_flume", "build_parshall_flume");
+    let model = biblioteca::leer_glb(&glb).unwrap();
+    let crest = num(&set, "floor_thickness_m");
+    let walls = crest + num(&set, "wall_height_m");
+    assert!(
+        (model.bbox.max[2] as f64 - walls).abs() < 1e-4,
+        "{:?} {:?}",
+        model.bbox.min,
+        model.bbox.max
+    );
+    // The slab under the throat dips the table's N below the crest.
+    let dip = -num(&set, "throat_drop_m");
+    assert!(
+        (model.bbox.min[2] as f64 - dip).abs() < 1e-4,
+        "{:?} {:?}",
+        model.bbox.min,
+        model.bbox.max
+    );
+    let anchors = biblioteca::anclas_de_glb(&glb).unwrap();
+    assert!((anchors[ANCLA_SOLERA][2] as f64 - crest).abs() < 1e-5);
+}
+
+#[test]
+fn the_disinfection_unit_is_never_sized_from_its_capacity() {
+    let mut p = cadena();
+    let r = recipe("build_disinfection");
+    let n = p.node_by_code_mut("DI-001").unwrap();
+    n.datos.remove("diametro_tanque");
+    n.datos.remove("altura_tanque");
+    assert!(n.num("capacidad_tanque").is_some(), "the capacity stays");
+    let n = p.node_by_code("DI-001").unwrap();
+    assert_eq!(
+        r.recipe.params_for_node(&p, n).unwrap_err(),
+        vec!["altura_tanque".to_string(), "diametro_tanque".to_string()]
+    );
+
+    let Pilot { set, rows, .. } = pilot("build_disinfection", "build_disinfection");
+    let pumps = row(&rows, "bombas");
+    assert_eq!(pumps.quantity, Some(num(&set, "pump_count")));
+    assert!(pumps.description.contains("sin ficha del fabricante"));
+    assert_eq!(row(&rows, "tanque").quantity, Some(1.0));
+    assert_eq!(row(&rows, "linea_dosificacion").quantity, None);
+}
+
+#[test]
+fn the_buildings_tank_pond_and_outfall_stand_to_their_declared_heights() {
+    let Pilot { set, glb, rows } = pilot("build_shed", "build_shed");
+    let model = biblioteca::leer_glb(&glb).unwrap();
+    assert!((model.bbox.max[2] as f64 - num(&set, "height_m")).abs() < 1e-4);
+    assert!(
+        model.bbox.min[2].abs() < 1e-5,
+        "the walls stand on the floor"
+    );
+    assert_eq!(row(&rows, "vanos").quantity, None);
+    assert_eq!(row(&rows, "contrapiso").quantity, None);
+
+    let Pilot { set, glb, .. } = pilot("build_tank", "build_tank");
+    let model = biblioteca::leer_glb(&glb).unwrap();
+    let top = num(&set, "floor_thickness_m") + num(&set, "height_m");
+    assert!((model.bbox.max[2] as f64 - top).abs() < 1e-4);
+    let outer = num(&set, "inner_diameter_m") / 2.0 + num(&set, "wall_thickness_m");
+    assert!(
+        (model.bbox.max[0] as f64 - outer).abs() < 1e-3,
+        "{:?} {:?}",
+        model.bbox.min,
+        model.bbox.max
+    );
+
+    let Pilot { set, glb, rows } = pilot("build_pond", "build_pond");
+    let model = biblioteca::leer_glb(&glb).unwrap();
+    let crest = num(&set, "bed_thickness_m") + num(&set, "depth_m");
+    assert!((model.bbox.max[2] as f64 - crest).abs() < 1e-4);
+    let half = num(&set, "length_m") / 2.0 + num(&set, "crest_width_m");
+    assert!(
+        (model.bbox.max[0] as f64 - half).abs() < 1e-4,
+        "{:?} {:?}",
+        model.bbox.min,
+        model.bbox.max
+    );
+    assert!(
+        rows.iter().all(|r| r.quantity.is_none()),
+        "the embankment is earthwork (D4) and the lining is not declared: {rows:?}"
+    );
+
+    let Pilot { set, glb, .. } = pilot("build_outfall", "build_outfall");
+    let anchors = biblioteca::anclas_de_glb(&glb).unwrap();
+    let pipe = &set["connections"][0];
+    let a = anchors[pipe["name"].as_str().unwrap()];
+    let back = num(&set, "headwall_thickness_m");
+    assert!(
+        ((a[0] as f64).hypot(a[1] as f64) - back).abs() < 1e-4,
+        "{a:?}"
+    );
+    let toward = pipe["azimuth_deg"].as_f64().unwrap().to_radians();
+    assert!(
+        (a[0] as f64 * toward.cos() + a[1] as f64 * toward.sin()) > 0.0,
+        "the wall faces the pipe: {a:?}"
+    );
+}
+
+#[test]
+fn the_purge_valve_sits_on_its_main_with_its_own_dn() {
+    let Pilot { set, glb, rows } = pilot("build_purge_valve", "build_purge_valve");
+    let main = set["ports"][0]["dn_mm"].as_f64().unwrap();
+    let anchors = biblioteca::anclas_de_glb(&glb).unwrap();
+    for port in set["ports"].as_array().unwrap() {
+        let a = anchors[port["name"].as_str().unwrap()];
+        assert!((a[2] as f64 - main / 2000.0).abs() < 1e-5, "{a:?}");
+    }
+    assert_eq!(row(&rows, "cuerpo").dn_mm, Some(num(&set, "dn_mm") as u32));
+    assert_eq!(row(&rows, "tuberia_desague").quantity, None);
+    let p = cadena();
+    let valve = p.node_by_code("VL-002").unwrap();
+    assert!(redes_core::pieces::sits_on_a_main(valve));
+}

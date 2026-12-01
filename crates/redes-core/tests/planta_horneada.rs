@@ -281,23 +281,24 @@ fn every_demo_treatment_unit_has_the_data_to_bake_on_its_floor() {
     for (name, _, _) in RECIPES {
         let r = recipe(name);
         let units: Vec<_> = p.nodes.iter().filter(|n| r.recipe.applies_to(n)).collect();
-        assert_eq!(units.len(), 1, "{name}: one unit of the demo");
-        let n = units[0];
-        r.recipe
-            .params_for_node(&p, n)
-            .unwrap_or_else(|m| panic!("{}: missing {m:?}", n.code));
-        assert_eq!(
-            n.datos["espesor_pared"].fuente,
-            redes_core::demo_cadena::DEMO_SOURCE,
-            "{}: the thickness says it is demo data",
-            n.code
-        );
-        let floor = n
-            .num("cota_fondo")
-            .or(n.num("cota_umbral"))
-            .or(n.datos.get("cota_piso").map(|d| d.valor))
-            .unwrap();
-        assert_eq!(n.z_invert, floor, "{}: the piece sits on the floor", n.code);
+        assert!(!units.is_empty(), "{name}: a unit of the demo");
+        for n in units {
+            r.recipe
+                .params_for_node(&p, n)
+                .unwrap_or_else(|m| panic!("{}: missing {m:?}", n.code));
+            assert_eq!(
+                n.datos["espesor_pared"].fuente,
+                redes_core::demo_cadena::DEMO_SOURCE,
+                "{}: the thickness says it is demo data",
+                n.code
+            );
+            let floor = n
+                .num("cota_fondo")
+                .or(n.num("cota_umbral"))
+                .or(n.datos.get("cota_piso").map(|d| d.valor))
+                .unwrap();
+            assert_eq!(n.z_invert, floor, "{}: the piece sits on the floor", n.code);
+        }
     }
 }
 

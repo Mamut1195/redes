@@ -1,0 +1,50 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_tank",
+  "componentes": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo",
+      "cantidad": 21.6128,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "muro",
+      "descripcion": "muro cilíndrico",
+      "cantidad": 30.5421,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "cubierta",
+      "descripcion": "losa de cubierta",
+      "cantidad": 17.2902,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "accesorios",
+      "descripcion": "escalera, tapa de inspección, ventilación y rebose",
+      "cantidad": null,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": null,
+      "motivo": "el diseño no trae los accesorios del tanque"
+    }
+  ]
+}

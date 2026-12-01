@@ -1,0 +1,14 @@
+{
+  "body_material": "hormigon",
+  "connections": [{"azimuth_deg":5.906141,"dn_mm":250,"invert_rise_m":0.72,"name":"entrada__TB-006"},{"azimuth_deg":180.0,"dn_mm":250,"invert_rise_m":0.72,"name":"salida__TB-007"}],
+  "converging_length_m": 1.343,
+  "diverging_length_m": 0.915,
+  "inlet_width_m": 0.845,
+  "outlet_drop_m": 0.076,
+  "outlet_width_m": 0.61,
+  "throat_drop_m": 0.229,
+  "throat_length_m": 0.61,
+  "throat_width_m": 0.305,
+  "wall_height_m": 0.915,
+  "wall_thickness_m": 0.15
+}

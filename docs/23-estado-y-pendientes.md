@@ -64,6 +64,16 @@ Traspaso del 29/11/2026:
   tapa los materiales, la línea de fuente del catálogo es larga en el despiece, el inspector no se
   desplaza en `--snap`. Pilotos de `tools/blender/piloto/` rehorneados con su despiece.
 
+- **F20-08b hecho (30/11), pendiente de que el usuario apruebe `out/f20-08b/` (capturas y
+  `LEEME.md`).** La cadena queda **90 de 90** con pieza horneada y `cantidades --grupo despiece` sin
+  objetos en `sin_despiece` ([informe](familias/F20-08b-cadena.md)): reja manual con la receta de la
+  mecánica; recetas nuevas de purga, Parshall (fila de la tabla declarada por el diseño, nunca
+  calculada), desinfección (losa y tanque como dato, nunca desde la capacidad), casetas, reservorio
+  apoyado, laguna (bordos sin contar, D4) y cabezal de descarga; atributos nuevos en el registro,
+  datos de ejemplo en el demo y `demo/cadena-completa.redes` regenerado; pilotos en
+  `tools/blender/piloto/chain/`. Abierto: la Parshall y la descarga se niegan sin su único tubo de
+  llegada y hacen fallar el lote de su receta; la purga sale siempre al lado +Y del marco.
+
 - **Siguiente sesión (orden aceptado por el usuario, 29/11):** F20-10 y F20-11 (despiece y lista de materiales, que pide la prueba final) → F20-08b (los 9 objetos de la cadena sin pieza) → fichas F20-01…09. Antes, el usuario aprueba `out/f20-00d/` y `out/f20-12/` y responde A4 y el valor de `tolerancia_posicion_m`.
 - F20-00a, F20-00b, F20-00c, F20-00e y F20-00f hechos y aprobados por el usuario.
 - F20-00d hecho (trazado flexible o rígido), pendiente de que el usuario apruebe out/f20-00d/. Seguimiento hecho (29/11): un giro que no casa con un codo del catálogo se acepta si la diferencia con el codo más próximo cabe en la deflexión de junta, con un hallazgo `informativo` (no es incumplimiento); `no_aplica` = 0° y `no_publicado` deja la diferencia `no_evaluable` con motivo. La lista de la app agrupa los `no_evaluable` por regla y la cámara encuadra el hallazgo a su tamaño; captura en `out/f20-00d/cambio-direccion.png` (rehecha el 30/11) y `.redes` de `out/f20-00e/` y `out/f20-00f/` regenerados (los catálogos ya llevan `trazado`). Abierto: la vista 3D no curva el tubo flexible (F20-14); el cambio de pendiente y los giros en válvulas o pozos pasan a F20-12.
@@ -80,7 +90,7 @@ Pendientes conocidos de F17:
 - F17-08 aprobado por el usuario (28/11). Los 9 objetos sin receta (RJ-001, VL-002, AF-001, DI-001, CS-001/002, TQ-002, LG-001, CR-001) pasan a F20-08b; los ajustes de escenas, piezas de respaldo, conteo del terreno en el inspector y la malla 3D del banco, a F17-14: **hecho y aprobado por el usuario (28/11)** de `out/f17-14/` (docs/familias/F17-08 §7): escena `pueblo`, `detalle` a 356 m, iso sobre la red con los tubos lejanos como líneas en `--gpu3d`, una sola pieza de respaldo para el pintor, el pase 3D y el glTF, «puntos de terreno 8400» y banco 34,3 → 32,7 MB con la causa en docs/21 §4.4.
 - El usuario aprueba las capturas de `out/f17-04…07/`, `out/f17-08/` y `out/f17-09/` y las particiones dato/forma de cada informe de `docs/familias/`.
 - `biblioteca aplicar` (`anclar_conexiones`) ignora el giro de la pieza.
-- Válvulas de EPANET como enlace (sin nodo) no se hornean; subtipos sin receta (5 bocatomas, 4 desarenadores, 6 cámaras, Parshall, desinfección, reservorio, laguna, edificios) siguen con la pieza de respaldo (F20).
+- Válvulas de EPANET como enlace (sin nodo) no se hornean; subtipos sin receta (5 bocatomas, 4 desarenadores, 6 cámaras, otros aforadores, otras desinfecciones y tanques, lagunas aireada y anaerobia) siguen con la pieza de respaldo (F20).
 - Discrepancias de la demo sin corregir: BC-001 `altura_barraje` 1,4 frente a cresta − fondo 1,8; CA-002 `altura_caida` frente al tubo que llega.
 - El pase 3D no corta (el corte solo sin `--gpu3d`) y el pintor ordena mal a veces caras grandes de las unidades de planta.
 - Hornear todas las recetas de un proyecto en una llamada; limpieza de la caché.

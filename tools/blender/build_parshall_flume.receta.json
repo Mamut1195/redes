@@ -1,0 +1,27 @@
+{
+  "schema": "redes.receta/1",
+  "familia": "comun.aforador",
+  "subtipo": "parshall",
+  "modulos": ["plant_units.py"],
+  "parametros": {
+    "throat_width_m": { "desde": "atributo", "clave": "ancho_garganta", "unidad": "m" },
+    "throat_length_m": { "desde": "atributo", "clave": "longitud_garganta", "unidad": "m" },
+    "inlet_width_m": { "desde": "atributo", "clave": "ancho_entrada", "unidad": "m" },
+    "outlet_width_m": { "desde": "atributo", "clave": "ancho_salida", "unidad": "m" },
+    "converging_length_m": { "desde": "atributo", "clave": "longitud_convergente", "unidad": "m" },
+    "diverging_length_m": { "desde": "atributo", "clave": "longitud_divergente", "unidad": "m" },
+    "wall_height_m": { "desde": "atributo", "clave": "altura_muro", "unidad": "m" },
+    "throat_drop_m": { "desde": "atributo", "clave": "depresion_garganta", "unidad": "m" },
+    "outlet_drop_m": { "desde": "atributo", "clave": "desnivel_salida", "unidad": "m" },
+    "wall_thickness_m": { "desde": "atributo", "clave": "espesor_pared", "unidad": "m" },
+    "body_material": { "desde": "atributo", "clave": "material" },
+    "connections": { "desde": "conexiones" },
+    "floor_thickness_m": { "desde": "forma", "valor": 0.25, "unidad": "m" }
+  },
+  "despiece": {
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo (convergente, garganta y divergente)", "fuente": ["diseño", "receta"]},
+    "muros": {"medida": "volumen", "descripcion": "muros de la canaleta", "fuente": ["diseño"]},
+    "canal_llegada": {"medida": "sin_dato", "unidad": "m3", "descripcion": "canal de llegada y transición al ancho D", "motivo": "el diseño no da la longitud del canal de llegada ni de su transición"},
+    "limnimetro": {"medida": "sin_dato", "unidad": "u", "descripcion": "regla limnimétrica o pozo de medición a 2/3 A", "motivo": "el diseño no declara la regla ni el pozo, ni la longitud A del muro convergente"}
+  }
+}

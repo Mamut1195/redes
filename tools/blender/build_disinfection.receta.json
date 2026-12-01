@@ -1,0 +1,29 @@
+{
+  "schema": "redes.receta/1",
+  "familia": "agua.desinfeccion",
+  "subtipo": "hipoclorito_sodio",
+  "modulos": ["plant_units.py"],
+  "parametros": {
+    "length_m": { "desde": "atributo", "clave": "largo", "unidad": "m" },
+    "width_m": { "desde": "atributo", "clave": "ancho", "unidad": "m" },
+    "slab_thickness_m": { "desde": "atributo", "clave": "espesor_losa", "unidad": "m" },
+    "slab_material": { "desde": "atributo", "clave": "material" },
+    "tank_diameter_m": { "desde": "atributo", "clave": "diametro_tanque", "unidad": "m" },
+    "tank_height_m": { "desde": "atributo", "clave": "altura_tanque", "unidad": "m" },
+    "tank_material": { "desde": "atributo", "clave": "material_tanque" },
+    "pump_count": { "desde": "atributo", "clave": "numero_bombas" },
+    "connections": { "desde": "conexiones" },
+    "pump_length_m": { "desde": "forma", "valor": 0.4, "unidad": "m" },
+    "pump_width_m": { "desde": "forma", "valor": 0.3, "unidad": "m" },
+    "pump_height_m": { "desde": "forma", "valor": 0.35, "unidad": "m" },
+    "pump_material": { "desde": "forma", "valor": "pvc" },
+    "clearance_m": { "desde": "forma", "valor": 0.2, "unidad": "m" },
+    "segments": { "desde": "forma", "valor": 32 }
+  },
+  "despiece": {
+    "losa": {"medida": "volumen", "descripcion": "losa de apoyo", "fuente": ["diseño"]},
+    "tanque": {"medida": "piezas", "descripcion": "tanque de solución", "fuente": ["diseño"]},
+    "bombas": {"medida": "piezas", "descripcion": "bombas dosificadoras (forma genérica, sin ficha del fabricante)", "fuente": ["diseño", "receta"]},
+    "linea_dosificacion": {"medida": "sin_dato", "unidad": "m", "descripcion": "línea de dosificación al punto de inyección", "motivo": "el diseño no da el trazado ni el diámetro de la línea de dosificación"}
+  }
+}

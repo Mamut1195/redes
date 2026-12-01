@@ -4,6 +4,7 @@
   "inclination_deg": 75.0,
   "opening_mm": 25.0,
   "screen_height_m": 1.2,
+  "subtype": "gruesos_mecanica",
   "wall_thickness_m": 0.2,
   "width_m": 1.6
 }

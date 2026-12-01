@@ -1,0 +1,10 @@
+{
+  "apron_length_m": 1.5,
+  "apron_thickness_m": 0.2,
+  "body_material": "hormigon",
+  "connections": [{"azimuth_deg":-21.037511,"dn_mm":300,"invert_rise_m":0.0,"name":"entrada__CL-312"}],
+  "headwall_height_m": 1.2,
+  "headwall_thickness_m": 0.25,
+  "headwall_width_m": 1.6,
+  "subtype": "rio"
+}

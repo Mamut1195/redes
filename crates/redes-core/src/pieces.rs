@@ -26,9 +26,12 @@ pub enum Piece {
     AnyTurn,
 }
 
-/// In-line valves whose recipe (`build_valve`, `build_air_valve`) draws a straight body with two
-/// ports.
-const STRAIGHT_VALVES: &[&str] = &["compuerta", "mariposa", "retencion", "aire"];
+/// In-line valves whose recipe (`build_valve`, `build_air_valve`, `build_purge_valve`) draws a
+/// straight body with two ports.
+const STRAIGHT_VALVES: &[&str] = &["compuerta", "mariposa", "retencion", "aire", "purga"];
+
+/// Valves mounted on the main through a saddle or a tee: their ports take the main's DN.
+const VALVES_ON_A_MAIN: &[&str] = &["aire", "purga"];
 
 /// Structures whose recipe takes `conexiones`: `(family, subtype)`.
 const ANY_TURN: &[(&str, &str)] = &[
@@ -39,11 +42,21 @@ const ANY_TURN: &[(&str, &str)] = &[
     ("agua.floculador", "pantallas_horizontales"),
     ("agua.mezcla", "resalto_hidraulico"),
     ("agua.sedimentador", "convencional"),
+    ("agua.desinfeccion", "hipoclorito_sodio"),
+    ("agua.tanque", "apoyado_cilindrico"),
     ("agua.tanque", "contacto"),
+    ("comun.aforador", "parshall"),
+    ("comun.cuerpo_receptor", "quebrada"),
+    ("comun.cuerpo_receptor", "rio"),
     ("comun.desarenador", "dos_naves"),
     ("comun.desarenador", "longitudinal"),
     ("comun.lecho_secado", "arena_grava"),
+    ("comun.reja", "gruesos_manual"),
     ("comun.reja", "gruesos_mecanica"),
+    ("saneamiento.laguna", "aerobia"),
+    ("saneamiento.laguna", "facultativa"),
+    ("saneamiento.laguna", "lodos"),
+    ("saneamiento.laguna", "maduracion"),
     ("saneamiento.pozo", "inspeccion"),
     ("saneamiento.reactor", "uasb"),
     ("saneamiento.sedimentador", "secundario"),
@@ -78,10 +91,10 @@ pub fn piece_of(family: &str, subtype: &str) -> Option<Piece> {
     }
 }
 
-/// A piece mounted on top of a main through a saddle (`build_air_valve`: its ports take the
-/// main's DN, `saddle_od_main`): its own DN is its outlet's, not the line's.
+/// A piece mounted on a main through a saddle or a tee (`build_air_valve`, `build_purge_valve`:
+/// their ports take the main's DN): its own DN is its outlet's, not the line's.
 pub fn sits_on_a_main(node: &Node) -> bool {
-    node.family == "agua.valvula" && node.ty == "aire"
+    node.family == "agua.valvula" && VALVES_ON_A_MAIN.contains(&node.ty.as_str())
 }
 
 /// [`piece_of`] for a node.

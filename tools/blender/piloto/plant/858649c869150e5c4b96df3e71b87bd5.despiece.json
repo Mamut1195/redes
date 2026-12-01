@@ -37,7 +37,7 @@
     },
     {
       "componente": "rastrillo",
-      "descripcion": "rastrillo y su carcasa",
+      "descripcion": "rastrillo mecánico y su carcasa (reja mecánica)",
       "cantidad": 1,
       "unidad": "u",
       "material": "acero",

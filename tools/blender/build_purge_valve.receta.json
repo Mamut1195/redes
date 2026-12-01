@@ -1,0 +1,40 @@
+{
+  "schema": "redes.receta/1",
+  "familia": "agua.valvula",
+  "subtipo": "purga",
+  "modulos": ["redes_mallas.py"],
+  "colocacion": "puertos",
+  "parametros": {
+    "dn_mm": { "desde": "atributo", "clave": "diametro_nominal", "unidad": "mm" },
+    "material": { "desde": "atributo", "clave": "material" },
+    "ports": {
+      "desde": "puertos",
+      "por_subtipo": { "purga": 2 },
+      "paso_angulo_deg": 1.0, "recto": true,
+      "con_dn": true
+    },
+    "branch_azimuth_deg": { "desde": "forma", "valor": 90.0, "unidad": "°" },
+    "tee_od_main": { "desde": "forma", "valor": 1.25 },
+    "tee_length_dn": { "desde": "forma", "valor": 1.6 },
+    "tee_material": { "desde": "forma", "valor": "hierro_ductil" },
+    "branch_m": { "desde": "forma", "valor": 0.1, "unidad": "m" },
+    "flange_od_dn": { "desde": "forma", "valor": 1.8 },
+    "flange_thickness_m": { "desde": "forma", "valor": 0.025, "unidad": "m" },
+    "body_length_dn": { "desde": "forma", "valor": 1.8 },
+    "body_od_dn": { "desde": "forma", "valor": 1.5 },
+    "bonnet_height_dn": { "desde": "forma", "valor": 2.0 },
+    "stem_height_m": { "desde": "forma", "valor": 0.3, "unidad": "m" },
+    "stem_diameter_m": { "desde": "forma", "valor": 0.03, "unidad": "m" },
+    "nut_m": { "desde": "forma", "valor": 0.05, "unidad": "m" },
+    "operator_material": { "desde": "forma", "valor": "acero" },
+    "segments": { "desde": "forma", "valor": 32 }
+  },
+  "despiece": {
+    "te": {"medida": "piezas", "descripcion": "te de derivación al pie de la línea", "fuente": ["diseño", "receta"]},
+    "cuerpo": {"medida": "piezas", "descripcion": "válvula de compuerta de purga (cuerpo y bridas)", "fuente": ["diseño"]},
+    "accionamiento": {"medida": "piezas", "descripcion": "vástago y dado de maniobra", "fuente": ["receta"]},
+    "pernos": {"medida": "sin_dato", "unidad": "u", "descripcion": "pernos de las bridas", "dn_de": "dn_mm", "motivo": "el número y el diámetro de los pernos son del catálogo de bridas, que el proyecto no trae"},
+    "empaques": {"medida": "sin_dato", "unidad": "u", "descripcion": "empaques de las bridas", "dn_de": "dn_mm", "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"},
+    "tuberia_desague": {"medida": "sin_dato", "unidad": "m", "descripcion": "tubería de desagüe y su cámara", "dn_de": "dn_mm", "motivo": "el diseño no trae la tubería de desagüe ni la cámara de la purga"}
+  }
+}

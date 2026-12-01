@@ -124219,15 +124219,27 @@
       },
       "z_terrain": 3224.31,
       "z_rim": 3224.61,
-      "z_invert": 3222.81,
+      "z_invert": 3224.21,
       "attrs": {
         "abertura": 40.0,
         "altura": 1.0,
         "ancho": 1.2,
         "cota_umbral": 3224.21,
-        "inclinacion": 70.0
+        "inclinacion": 70.0,
+        "material": "hormigon"
       },
-      "datos": {},
+      "datos": {
+        "espesor_barra": {
+          "valor": 10.0,
+          "unidad": "mm",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        },
+        "espesor_pared": {
+          "valor": 0.2,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        }
+      },
       "estado": "pendiente",
       "deleted": false
     },
@@ -124347,7 +124359,8 @@
       "z_rim": 3163.32,
       "z_invert": 3161.52,
       "attrs": {
-        "diametro_nominal": 100.0
+        "diametro_nominal": 100.0,
+        "material": "hierro_ductil"
       },
       "datos": {},
       "estado": "pendiente",
@@ -124407,14 +124420,56 @@
       },
       "z_terrain": 3100.87,
       "z_rim": 3101.17,
-      "z_invert": 3099.37,
+      "z_invert": 3100.25,
       "attrs": {
         "ancho_canal": 1.6,
-        "ancho_garganta": 0.3,
-        "cota_umbral": 3100.77,
-        "longitud_garganta": 0.6
+        "ancho_garganta": 0.305,
+        "cota_umbral": 3100.25,
+        "longitud_garganta": 0.61,
+        "material": "hormigon"
       },
-      "datos": {},
+      "datos": {
+        "altura_muro": {
+          "valor": 0.915,
+          "unidad": "m",
+          "fuente": "demo: fila W = 1 pie (0,305 m) de la tabla normalizada de la Parshall, no de un diseño"
+        },
+        "ancho_entrada": {
+          "valor": 0.845,
+          "unidad": "m",
+          "fuente": "demo: fila W = 1 pie (0,305 m) de la tabla normalizada de la Parshall, no de un diseño"
+        },
+        "ancho_salida": {
+          "valor": 0.61,
+          "unidad": "m",
+          "fuente": "demo: fila W = 1 pie (0,305 m) de la tabla normalizada de la Parshall, no de un diseño"
+        },
+        "depresion_garganta": {
+          "valor": 0.229,
+          "unidad": "m",
+          "fuente": "demo: fila W = 1 pie (0,305 m) de la tabla normalizada de la Parshall, no de un diseño"
+        },
+        "desnivel_salida": {
+          "valor": 0.076,
+          "unidad": "m",
+          "fuente": "demo: fila W = 1 pie (0,305 m) de la tabla normalizada de la Parshall, no de un diseño"
+        },
+        "espesor_pared": {
+          "valor": 0.15,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        },
+        "longitud_convergente": {
+          "valor": 1.343,
+          "unidad": "m",
+          "fuente": "demo: fila W = 1 pie (0,305 m) de la tabla normalizada de la Parshall, no de un diseño"
+        },
+        "longitud_divergente": {
+          "valor": 0.915,
+          "unidad": "m",
+          "fuente": "demo: fila W = 1 pie (0,305 m) de la tabla normalizada de la Parshall, no de un diseño"
+        }
+      },
       "estado": "pendiente",
       "deleted": false
     },
@@ -124572,13 +124627,41 @@
       },
       "z_terrain": 3089.12,
       "z_rim": 3089.42,
-      "z_invert": 3087.62,
+      "z_invert": 3089.12,
       "attrs": {
         "capacidad_tanque": 1.2,
         "diametro_conexion": 200.0,
+        "material": "hormigon",
+        "material_tanque": "polietileno",
         "numero_bombas": 2.0
       },
-      "datos": {},
+      "datos": {
+        "altura_tanque": {
+          "valor": 1.4,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        },
+        "ancho": {
+          "valor": 2.0,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        },
+        "diametro_tanque": {
+          "valor": 1.1,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        },
+        "espesor_losa": {
+          "valor": 0.15,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        },
+        "largo": {
+          "valor": 3.0,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        }
+      },
       "estado": "pendiente",
       "deleted": false
     },
@@ -124655,9 +124738,21 @@
         "altura": 3.0,
         "ancho": 4.0,
         "cota_piso": 3097.16,
-        "largo": 5.0
+        "largo": 5.0,
+        "material": "hormigon"
       },
-      "datos": {},
+      "datos": {
+        "espesor_losa": {
+          "valor": 0.15,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        },
+        "espesor_pared": {
+          "valor": 0.15,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        }
+      },
       "estado": "pendiente",
       "deleted": false
     },
@@ -124680,9 +124775,21 @@
         "altura": 3.0,
         "ancho": 4.5,
         "cota_piso": 3091.25,
-        "largo": 6.0
+        "largo": 6.0,
+        "material": "hormigon"
       },
-      "datos": {},
+      "datos": {
+        "espesor_losa": {
+          "valor": 0.15,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        },
+        "espesor_pared": {
+          "valor": 0.15,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        }
+      },
       "estado": "pendiente",
       "deleted": false
     },
@@ -124745,9 +124852,21 @@
       "attrs": {
         "cota_rebose": 3085.61,
         "diametro_interior": 10.0,
+        "material": "hormigon",
         "volumen_util": 400.0
       },
-      "datos": {},
+      "datos": {
+        "espesor_losa": {
+          "valor": 0.2,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        },
+        "espesor_pared": {
+          "valor": 0.25,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        }
+      },
       "estado": "pendiente",
       "deleted": false
     },
@@ -125369,6 +125488,7 @@
       "z_invert": 3022.71,
       "attrs": {
         "diametro_nominal": 150.0,
+        "extremo_libre": true,
         "material": "hierro_ductil"
       },
       "datos": {},
@@ -125742,9 +125862,37 @@
       },
       "z_terrain": 2990.23,
       "z_rim": 2990.23,
-      "z_invert": 2988.43,
-      "attrs": {},
-      "datos": {},
+      "z_invert": 2990.23,
+      "attrs": {
+        "material": "hormigon"
+      },
+      "datos": {
+        "altura_cabezal": {
+          "valor": 1.2,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        },
+        "ancho_cabezal": {
+          "valor": 1.6,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        },
+        "espesor_cabezal": {
+          "valor": 0.25,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        },
+        "espesor_zampeado": {
+          "valor": 0.2,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        },
+        "longitud_zampeado": {
+          "valor": 1.5,
+          "unidad": "m",
+          "fuente": "demo: dato de ejemplo, no de un diseño"
+        }
+      },
       "estado": "pendiente",
       "deleted": false
     }

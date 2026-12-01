@@ -1,0 +1,22 @@
+{
+  "schema": "redes.receta/1",
+  "familia": "comun.cuerpo_receptor",
+  "subtipos": ["rio", "quebrada"],
+  "modulos": ["plant_units.py"],
+  "parametros": {
+    "subtype": { "desde": "subtipo" },
+    "headwall_width_m": { "desde": "atributo", "clave": "ancho_cabezal", "unidad": "m" },
+    "headwall_height_m": { "desde": "atributo", "clave": "altura_cabezal", "unidad": "m" },
+    "headwall_thickness_m": { "desde": "atributo", "clave": "espesor_cabezal", "unidad": "m" },
+    "apron_length_m": { "desde": "atributo", "clave": "longitud_zampeado", "unidad": "m" },
+    "apron_thickness_m": { "desde": "atributo", "clave": "espesor_zampeado", "unidad": "m" },
+    "body_material": { "desde": "atributo", "clave": "material" },
+    "connections": { "desde": "conexiones" }
+  },
+  "despiece": {
+    "cabezal": {"medida": "volumen", "descripcion": "muro de cabeza con la boca del tubo", "fuente": ["diseño"]},
+    "zampeado": {"medida": "volumen", "descripcion": "zampeado (losa de salida)", "fuente": ["diseño"]},
+    "aleros": {"medida": "sin_dato", "unidad": "m3", "descripcion": "aleros", "motivo": "el diseño no da los aleros"},
+    "proteccion_cauce": {"medida": "sin_dato", "unidad": "m3", "descripcion": "protección del cauce (enrocado)", "motivo": "el diseño no da la protección del cauce"}
+  }
+}

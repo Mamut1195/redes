@@ -681,6 +681,21 @@ redes biblioteca hornear --receta tools\blender\build_manhole.receta.json --para
   `connections` (una lista, vacía si no hay tubos) junto a los demás parámetros de dato.
 - El espesor de pared puede venir como atributo `espesor_pared` o como `Dato` `espesor_pared` en `m`
   con su fuente (así lo declara `redes proyecto cadena`, con fuente de demostración).
+- Qué pide cada receta de estructura de la cadena (F20-08b, [informe](familias/F20-08b-cadena.md)):
+  la **Parshall** (`build_parshall_flume`) dibuja la fila de la tabla normalizada que declara el
+  diseño (`ancho_garganta` W, `longitud_garganta` F, `ancho_entrada` D, `ancho_salida` C,
+  `longitud_convergente` B, `longitud_divergente` G, `altura_muro` E, `depresion_garganta` N,
+  `desnivel_salida` K): la app no la calcula ni la elige, y corre a lo largo de su único tubo de
+  llegada. La **desinfección** (`build_disinfection`) pide la losa (`largo`, `ancho`,
+  `espesor_losa`) y el tanque (`diametro_tanque`, `altura_tanque`, `material_tanque`): no se
+  dimensiona con `capacidad_tanque`. La **caseta** (`build_shed`), el **reservorio** apoyado
+  (`build_tank`: `diametro_interior`, alto = tapa − solera, `espesor_losa`), la **laguna**
+  (`build_pond`: largo y ancho en el borde interior de la corona, profundidad del fondo a la corona)
+  y la **descarga** al río (`build_outfall`: `ancho_cabezal`, `altura_cabezal`, `espesor_cabezal`,
+  `longitud_zampeado`, `espesor_zampeado`) dibujan solo esas medidas; puertas, accesorios del
+  tanque, revestimiento de la laguna o aleros quedan `—` en el despiece. La **purga**
+  (`build_purge_valve`) se monta en la línea como la ventosa y la **reja manual** es la receta de la
+  mecánica con plataforma de escurrido.
 - Junto a cada `<clave>.glb` queda `<clave>.blend` para revisar la pieza en Blender (parámetros en
   la escena y entradas de Geometry Nodes editables); `--sin-blend` no lo guarda.
 - **Sin el repo** (paquete portable, D23, F17-10): `--receta` acepta la ruta o solo el nombre
@@ -689,7 +704,7 @@ redes biblioteca hornear --receta tools\blender\build_manhole.receta.json --para
   `--receta tools\blender\build_manhole.receta.json`, funciona desde cualquier carpeta.
 - El paquete trae la cadena ya horneada (`demo\biblioteca\horneado\`). Antes de llamar a Blender,
   `hornear` copia de ahí a la caché del proyecto las piezas con la misma clave: `redes proyecto
-  cadena` seguido de las 22 recetas no necesita Blender.
+  cadena` seguido de las 29 recetas no necesita Blender.
 
 #### Despiece de cada pieza y lista de materiales (F20-10, F20-11, D24)
 
@@ -746,7 +761,7 @@ un tramo, ya multiplicado por sus tubos.
 
 `powershell -File scripts\empaquetar.ps1` (`-SinCompilar` para no recompilar) deja en
 `out\paquete\redes-<versión>-windows-x64\` y en su `.zip`: `redes-app.exe`, `redes.exe`, las demos
-(la cadena ya horneada con las 22 recetas y su `demo\biblioteca.json`), `tools\blender\` (recetas,
+(la cadena ya horneada con las 29 recetas y su `demo\biblioteca.json`), `tools\blender\` (recetas,
 módulos compartidos y pilotos), `skills\` (con sus referencias), la guía y la licencia. La cadena
 se hornea al empaquetar con el `redes.exe` del paquete; la caché se guarda en `out\paquete\cache`
 y Blender solo corre la primera vez o si cambia una receta. Sin `.blend` (es para quien hornea).

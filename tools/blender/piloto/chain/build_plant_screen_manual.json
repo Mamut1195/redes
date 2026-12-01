@@ -1,0 +1,10 @@
+{
+  "bar_thickness_mm": 10.0,
+  "connections": [],
+  "inclination_deg": 70.0,
+  "opening_mm": 40.0,
+  "screen_height_m": 1.0,
+  "subtype": "gruesos_manual",
+  "wall_thickness_m": 0.2,
+  "width_m": 1.2
+}
