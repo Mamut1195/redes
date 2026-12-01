@@ -471,7 +471,6 @@ fn run(cli: Cli, t0: Instant) -> i32 {
             | ProyectoCmd::Catalogo { salida } => {
                 let nombre = match &cmd {
                     ProyectoCmd::Plantilla { .. } => "proyecto.plantilla",
-                    ProyectoCmd::Plantilla { .. } => "proyecto.plantilla",
                     ProyectoCmd::Cadena { .. } => "proyecto.cadena",
                     ProyectoCmd::Ciudad { .. } => "proyecto.ciudad",
                     ProyectoCmd::CatalogoTotal { .. } => "proyecto.catalogo_total",
@@ -650,7 +649,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                     );
                     // Si el modelo declara anclas, los arcos entran por el puerto y no por el
                     // centro del pozo (F6-08).
-                    let mut movidos = 0usize;
+                    let mut anchored = 0usize;
                     if let Some(pieza) = bib.piezas.iter().find(|x| x.id == modelo) {
                         let codigos: Vec<String> = p
                             .nodes
@@ -660,7 +659,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                             .map(|n| n.code.clone())
                             .collect();
                         for code in codigos {
-                            movidos += redes_core::biblioteca::anclar_conexiones(
+                            anchored += redes_core::biblioteca::anclar_conexiones(
                                 &mut p,
                                 &code,
                                 &pieza.anclas,
@@ -681,6 +680,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                             "volumen_m3": round(a.volumen_m3, 4),
                             "area_m2": round(a.area_m2, 3),
                             "peso_t": round(a.peso_t, 3),
+                            "conexiones_ancladas": anchored,
                             "guardado": !dry,
                         }))
                         .with_artifact("proyecto", &path.display().to_string())

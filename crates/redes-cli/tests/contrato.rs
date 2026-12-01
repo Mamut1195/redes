@@ -885,3 +885,55 @@ fn los_proyectos_de_demo_abren() {
         "se esperaban los 4 .redes de demo; hubo {vistos}"
     );
 }
+
+/// `biblioteca aplicar` says how many pipe ends now enter the piece through one of its anchors
+/// (council of 01/12 on F20-09, Q5: the count was computed and never reported).
+#[test]
+fn biblioteca_aplicar_reporta_las_conexiones_ancladas() {
+    let d = tempdir("aplicar-anclas");
+    let proyecto = d.join("p.redes");
+    let proyecto = proyecto.to_str().unwrap();
+    assert_eq!(
+        corre(&["proyecto", "demo", "--salida", proyecto], &d).codigo,
+        0
+    );
+    let pozo = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tools/blender/piloto/37056d44cdd368ace53e6914e24ced02.glb");
+    let importar = corre(
+        &[
+            "biblioteca",
+            "importar",
+            "--glb",
+            pozo.to_str().unwrap(),
+            "--familia",
+            "saneamiento.pozo",
+            "--nombre",
+            "pozo_piloto",
+            "--carpeta",
+            d.to_str().unwrap(),
+        ],
+        &d,
+    );
+    assert_eq!(importar.codigo, 0, "{}", importar.stdout);
+    let id = sobre(&importar)["data"]["id"].as_str().unwrap().to_string();
+    let aplicar = corre(
+        &[
+            "-p",
+            proyecto,
+            "biblioteca",
+            "aplicar",
+            "--modelo",
+            &id,
+            "--familia",
+            "saneamiento.pozo",
+        ],
+        &d,
+    );
+    let j = sobre(&aplicar);
+    assert_eq!(aplicar.codigo, 0, "{j}");
+    let ancladas = j["data"]["conexiones_ancladas"]
+        .as_u64()
+        .unwrap_or_else(|| panic!("conexiones_ancladas: {j}"));
+    assert!(ancladas > 0, "{j}");
+    let _ = std::fs::remove_dir_all(&d);
+}

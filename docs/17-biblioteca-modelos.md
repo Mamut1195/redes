@@ -608,6 +608,8 @@ Todos los espesores son entradas. La forma va en el contrato versionado y entra 
   anclas, antes una), en el marco de la malla y aplicando las transformaciones de los padres (antes
   restaba el centro en planta a la altura). `importar` las normaliza igual que los vértices
   (`anclas_normalizadas`). `anclar_conexiones` usa primero el ancla con el código del tramo.
+  `biblioteca aplicar` devuelve en `conexiones_ancladas` cuántos extremos de tramo pasan a entrar por un ancla
+  (consejo del 01/12 sobre F20-09, Q5: se contaba y no se decía).
 
 ### 12.4 Colocación en el visor
 
