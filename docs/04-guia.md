@@ -669,7 +669,14 @@ sin ella no se dibuja nada, F20-03). La tubería dibuja la junta que da su catá
 sin anillo, cordón de termofusión, manguito (`electrofusion`, `mecanica`) o dos bridas (`brida`);
 `roscada` queda como hueco con su motivo. Una `forma` que ninguna fuente respalda lleva
 `"sin_fuente": true` en la receta y sale en ámbar como «forma de la receta, sin fuente» (consejo del
-30/11, pendiente de ratificar). `hornear` resuelve los parámetros de cada
+30/11, pendiente de ratificar); desde F20-04 también las de codo, tee, reducción, válvulas, ventosa,
+purga e hidrante. Una válvula de compuerta o mariposa con `caja_valvula` (el material de su caja,
+p. ej. `hierro_fundido`) y cota de tapa se hornea enterrada: dado de maniobra en vez de volante,
+tubo guía de PVC de 6" y cubre válvulas al ras de la tapa, y el despiece cuenta `caja_valvula` y
+`tubo_guia`; la profundidad sale de `tapa_menos_solera_si` (cota de tapa menos solera, leída solo
+si el objeto declara la caja, para que las válvulas sin caja sigan siendo una sola pieza). El
+hidrante con `diametro_boca_bomba` dibuja su primera boca, hacia la calle, con ese DN.
+`hornear` resuelve los parámetros de cada
 objeto, busca su `.glb` en la caché y solo llama a Blender, en **un** proceso, para los que faltan.
 
 ```powershell

@@ -109,6 +109,42 @@ fn adaptable_label(param: &str) -> Option<&'static str> {
         "coupler_wall_ratio" => "pared del manguito / pared del tubo",
         "flange_diameter_ratio" => "diámetro de la brida / diámetro exterior",
         "flange_thickness_ratio" => "espesor de la brida / pared del tubo",
+        "valve_box" => "caja de la válvula",
+        "box_depth_m" => "profundidad de la caja (tapa − solera)",
+        "box_lid_clearance_m" => "holgura de la tapa de la caja",
+        "guide_pipe_wall_m" => "pared del tubo guía",
+        "flange_od_dn" => "diámetro de la brida / DN",
+        "flange_od_extra_m" => "sobremedida del diámetro de la brida",
+        "flange_thickness_m" => "espesor de la brida",
+        "gate" => "proporciones de la válvula de compuerta",
+        "butterfly" => "proporciones de la válvula de mariposa",
+        "check" => "proporciones de la válvula de retención",
+        "saddle_od_main" => "diámetro del collarín / DN de la tubería",
+        "saddle_length_dn" => "largo del collarín / DN",
+        "riser_m" => "altura del niple bajo la ventosa",
+        "body_od_dn" => "diámetro del cuerpo / DN",
+        "body_height_dn" => "altura del cuerpo / DN",
+        "body_length_dn" => "largo del cuerpo / DN",
+        "branch_azimuth_deg" => "dirección del ramal de purga (°)",
+        "tee_od_main" => "diámetro de la te / DN de la tubería",
+        "tee_length_dn" => "largo de la te / DN",
+        "branch_m" => "largo del ramal",
+        "bonnet_height_dn" => "altura del bonete / DN",
+        "stem_height_m" => "altura del vástago",
+        "stem_diameter_m" => "diámetro del vástago",
+        "pumper_outlet_dn_mm" => "diámetro de la boca de bomba",
+        "inlet_length_dn" => "largo de la entrada / DN",
+        "shoe_radius_dn" => "radio del codo de pie / DN",
+        "pipe_od_dn" => "diámetro del tubo enterrado / DN",
+        "column_od_dn" => "diámetro de la columna / DN",
+        "outlet_length_m" => "largo de las bocas",
+        "outlet_height_ratio" => "altura de las bocas / altura de la columna",
+        "fittings_material" => "material de bocas, tapas y cuadradillo",
+        "socket_od_dn" => "diámetro de la embocadura / DN",
+        "socket_length_dn" => "largo de la embocadura / DN",
+        "bend_radius_dn" => "radio de curvatura / DN",
+        "max_arm_dn" => "brazo máximo del codo / DN",
+        "cone_length_per_step" => "largo del cono por escalón de DN",
         _ => return None,
     })
 }
@@ -439,6 +475,7 @@ mod tests {
                 if matches!(
                     source,
                     ParamSource::OptionalAttribute { .. }
+                        | ParamSource::RimMinusInvertIfDeclared { .. }
                         | ParamSource::Shape {
                             unsourced: true,
                             ..
@@ -450,6 +487,16 @@ mod tests {
         }
         assert!(names.contains(&"construction_system".to_string()));
         assert!(names.contains(&"frame_seat_m".to_string()));
+        // F20-04: the valve box and the unsourced shapes of the fittings, valves and hydrant.
+        for name in [
+            "box_depth_m",
+            "valve_box",
+            "gate",
+            "pumper_outlet_dn_mm",
+            "socket_od_dn",
+        ] {
+            assert!(names.contains(&name.to_string()), "{name} is not adaptable");
+        }
         for name in &names {
             assert!(adaptable_label(name).is_some(), "no label for {name}");
         }

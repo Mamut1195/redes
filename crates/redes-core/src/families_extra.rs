@@ -70,6 +70,19 @@ fn tipo(k: &str) -> AttrType {
 
 /// Atributos nuevos por familia (§5.1). `enum:` se resuelve a `AttrType::Enum` con sus opciones.
 const ATTRS: &[(&str, &[AttrSpec])] = &[
+    // F20-04: the pumper outlet of the hydrant the design chose; without it every outlet is a
+    // hose outlet of the recipe.
+    (
+        "agua.hidrante",
+        &[(
+            "diametro_boca_bomba",
+            "Diámetro de la boca de bomba",
+            "mm",
+            "num",
+            false,
+            "gen",
+        )],
+    ),
     (
         "agua.captacion",
         &[
@@ -202,6 +215,16 @@ const ATTRS: &[(&str, &[AttrSpec])] = &[
     (
         "agua.valvula",
         &[
+            // F20-04: the valve box over a buried valve, named by its material; without it nothing
+            // is drawn nor counted (a chamber is its own object, agua.arqueta · valvula).
+            (
+                "caja_valvula",
+                "Caja de válvula (cubre válvulas)",
+                "none",
+                "text",
+                false,
+                "mat",
+            ),
             (
                 "tipo_accionamiento",
                 "Accionamiento",

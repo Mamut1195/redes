@@ -66,6 +66,17 @@ pub enum ParamSource {
         #[serde(rename = "unidad", default)]
         unit: Option<String>,
     },
+    /// Rim minus invert of an object that declares the attribute `clave` (a valve box, F20-04):
+    /// only what the design asks to draw down to the ground needs the depth, so an object without
+    /// it stays the same piece at any depth. Without the attribute or the rim the value is `null`
+    /// and [`ParamSource::Origins`] says the design left it out.
+    #[serde(rename = "tapa_menos_solera_si")]
+    RimMinusInvertIfDeclared {
+        #[serde(rename = "clave")]
+        key: String,
+        #[serde(rename = "unidad", default)]
+        unit: Option<String>,
+    },
     /// An elevation attribute minus the object's invert, both from the source: structures draw
     /// their levels (crest, sill, bottom, water) in the frame the viewer places at the invert, and
     /// the same structure at another elevation is the same piece
@@ -614,6 +625,11 @@ impl Recipe {
             )
             .ok_or_else(|| key.clone()),
             ParamSource::RimMinusInvert { .. } => rim_minus_invert(node),
+            ParamSource::RimMinusInvertIfDeclared { key, .. } => {
+                attribute(node.falta(key), node.get(key), node.datos.get(key), None)
+                    .ok_or_else(|| key.clone())
+                    .and_then(|_| rim_minus_invert(node))
+            }
             ParamSource::AttributeMinusInvert { key, unit } => {
                 attribute_minus_invert(node, key, unit.as_deref())
             }
@@ -671,7 +687,9 @@ impl Recipe {
                 .ok_or_else(|| DIAMETRO_NOMINAL.to_string()),
             ParamSource::DrawingBore { .. } => drawing_bore(link),
             ParamSource::System => Ok(Json::from(system_of(&link.family))),
-            ParamSource::RimMinusInvert { .. } => Err(COTA_TAPA.to_string()),
+            ParamSource::RimMinusInvert { .. } | ParamSource::RimMinusInvertIfDeclared { .. } => {
+                Err(COTA_TAPA.to_string())
+            }
             ParamSource::AttributeMinusInvert { .. } => Err(COTA_SOLERA.to_string()),
             ParamSource::Connections => Ok(Connections::default().to_json()),
             ParamSource::Subtype => Ok(Json::from(link.ty.clone())),
@@ -803,6 +821,14 @@ impl Recipe {
                     origins.insert(name.clone(), Json::from(origin));
                     value
                 }
+                (ParamSource::RimMinusInvertIfDeclared { .. }, _) => {
+                    let (value, origin) = match data(name, source) {
+                        Ok(depth) => (depth, ORIGIN_DESIGN),
+                        Err(_) => (Json::Null, ORIGIN_NONE),
+                    };
+                    origins.insert(name.clone(), Json::from(origin));
+                    Ok(value)
+                }
                 (
                     ParamSource::Catalogue {
                         field,
@@ -905,6 +931,15 @@ fn unit_mismatch(
         ParamSource::RimMinusInvert { unit } | ParamSource::DrawingBore { unit } => {
             (unit.as_deref().unwrap_or(""), "m")
         }
+        ParamSource::RimMinusInvertIfDeclared { key, unit } => {
+            if def.attr(key).is_none() {
+                out.push(format!(
+                    "{name}: la familia {family} no tiene el atributo {key}"
+                ));
+                return;
+            }
+            (unit.as_deref().unwrap_or(""), "m")
+        }
         ParamSource::NominalDiameter { unit } => (unit.as_deref().unwrap_or(""), "mm"),
         ParamSource::Catalogue {
             field,
@@ -955,9 +990,12 @@ fn optional_attribute_problems(params: &BTreeMap<String, ParamSource>) -> Vec<St
             out.push(format!("{name}: si_falta debe ser forma o sin_dato"));
         }
     }
-    let optional = params
-        .values()
-        .any(|s| matches!(s, ParamSource::OptionalAttribute { .. }) || is_unsourced_shape(s));
+    let optional = params.values().any(|s| {
+        matches!(
+            s,
+            ParamSource::OptionalAttribute { .. } | ParamSource::RimMinusInvertIfDeclared { .. }
+        ) || is_unsourced_shape(s)
+    });
     let origins = params
         .values()
         .filter(|s| matches!(s, ParamSource::Origins))
@@ -2278,6 +2316,52 @@ mod tests {
         }
     }
 
+    /// F20-04 (council of 30/11): a shape of the fitting, valve and hydrant recipes is amber
+    /// unless its ficha cites a source for it (docs/familias/fichas/comun.accesorio.md,
+    /// agua.valvula.md, agua.hidrante.md); segments only set how smooth the mesh is.
+    #[test]
+    fn every_shape_of_the_fittings_without_a_source_is_amber() {
+        let sourced: &[(&str, &[&str])] = &[
+            ("build_elbow", &[]),
+            ("build_tee", &[]),
+            ("build_reducer", &[]),
+            (
+                "build_valve",
+                &[
+                    "box_barrel_height_m",
+                    "box_barrel_od_m",
+                    "box_barrel_id_m",
+                    "box_lid_thickness_m",
+                    "guide_pipe_od_m",
+                    "guide_pipe_material",
+                    "operating_nut_m",
+                    "operator_material",
+                ],
+            ),
+            ("build_air_valve", &["saddle_material"]),
+            (
+                "build_purge_valve",
+                &["tee_material", "nut_m", "operator_material"],
+            ),
+            (
+                "build_hydrant",
+                &["outlet_dn_mm", "buried_material", "paint_material"],
+            ),
+        ];
+        let mesh_resolution = ["segments", "steps_per_quarter"];
+        for (name, with_source) in sourced {
+            let r = recipe(name);
+            for (param, source) in &r.recipe.params {
+                let ParamSource::Shape { unsourced, .. } = source else {
+                    continue;
+                };
+                let amber = !with_source.contains(&param.as_str())
+                    && !mesh_resolution.contains(&param.as_str());
+                assert_eq!(*unsourced, amber, "{name}: {param}");
+            }
+        }
+    }
+
     #[test]
     fn an_elbow_turns_with_its_pipes_and_equal_elbows_share_one_piece() {
         let r = recipe("build_elbow");
@@ -2430,6 +2514,45 @@ mod tests {
             .insert("material".into(), Value::Text("hierro_ductil".into()));
         let set = r.recipe.params_for_node(&p, &n).unwrap();
         assert_eq!(set["subtype"], Json::from("mariposa"));
+    }
+
+    /// F20-04: the box depth is read only for a valve whose design declares its box, so buried
+    /// valves without one stay one piece at any depth; the inspector says where each came from.
+    #[test]
+    fn a_valve_box_reads_the_depth_only_when_the_design_declares_it() {
+        let r = recipe("build_valve");
+        let pipes = [("TB-1", true, 180.0, 150), ("TB-2", false, 0.0, 150)];
+        let (p, shallow) = fitting("agua.valvula", "compuerta", &pipes);
+        let (_, mut deep) = fitting("agua.valvula", "compuerta", &pipes);
+        deep.z_rim += 0.7;
+        let a = r.recipe.params_for_node(&p, &shallow).unwrap();
+        let b = r.recipe.params_for_node(&p, &deep).unwrap();
+        assert_eq!(a["box_depth_m"], Json::Null);
+        assert_eq!(
+            r.key(&a),
+            r.key(&b),
+            "without a box the depth is not in the piece"
+        );
+        assert_eq!(a["origins"]["valve_box"], Json::from(ORIGIN_NONE));
+        assert_eq!(a["origins"]["box_depth_m"], Json::from(ORIGIN_NONE));
+
+        let mut boxed = shallow.clone();
+        boxed
+            .attrs
+            .insert("caja_valvula".into(), Value::Text("hierro_fundido".into()));
+        let set = r.recipe.params_for_node(&p, &boxed).unwrap();
+        assert_eq!(set["valve_box"], Json::from("hierro_fundido"));
+        assert_eq!(set["box_depth_m"], Json::from(1.2));
+        assert_eq!(set["origins"]["box_depth_m"], Json::from(ORIGIN_DESIGN));
+
+        boxed.sin_dato.push(COTA_TAPA.into());
+        let set = r.recipe.params_for_node(&p, &boxed).unwrap();
+        assert_eq!(
+            set["box_depth_m"],
+            Json::Null,
+            "a box without a rim is not drawn"
+        );
+        assert_eq!(set["origins"]["box_depth_m"], Json::from(ORIGIN_NONE));
     }
 
     #[test]

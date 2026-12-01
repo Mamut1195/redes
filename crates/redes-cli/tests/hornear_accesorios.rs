@@ -17,10 +17,11 @@ const RECIPES: [&str; 6] = [
     "build_air_valve",
     "build_hydrant",
 ];
-const PILOTS: [(&str, &str); 4] = [
+const PILOTS: [(&str, &str); 5] = [
     ("codo", "build_elbow"),
     ("tee", "build_tee"),
     ("compuerta", "build_valve"),
+    ("compuerta_caja", "build_valve"),
     ("hidrante", "build_hydrant"),
 ];
 

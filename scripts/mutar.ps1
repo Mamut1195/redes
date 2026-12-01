@@ -1173,6 +1173,33 @@ $mutaciones = @(
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
         Paquete = "redes-app"
         Que = "mostrar la junta tubo-pozo con su nombre interno en el inspector (F20-03)"
+    },
+    @{
+        Nombre = "caja-valvula-sin-profundidad"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = '\.and_then\(\|_\| rim_minus_invert\(node\)\)'
+        Reemplazo = '.map(|_| Json::Null)'
+        Prueba = "a_valve_box_reads_the_depth_only_when_the_design_declares_it"
+        Paquete = "redes-core"
+        Que = "no leer la profundidad de la caja aunque el diseno la declare (F20-04)"
+    },
+    @{
+        Nombre = "codo-forma-sin-ambar"
+        Archivo = "tools/blender/build_elbow.receta.json"
+        Patron = '"bend_radius_dn": \{ "desde": "forma", "valor": 1\.0, "sin_fuente": true \}'
+        Reemplazo = '"bend_radius_dn": { "desde": "forma", "valor": 1.0 }'
+        Prueba = "every_shape_of_the_fittings_without_a_source_is_amber"
+        Paquete = "redes-core"
+        Que = "dejar sin ambar una forma del codo que ninguna fuente respalda (F20-04)"
+    },
+    @{
+        Nombre = "inspector-boca-bomba-sin-nombre"
+        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Patron = '"pumper_outlet_dn_mm" => "[^"]*",'
+        Reemplazo = ''
+        Prueba = "adaptable_measures_say_whether_the_design_gave_them"
+        Paquete = "redes-app"
+        Que = "mostrar la boca de bomba del hidrante con su nombre interno (F20-04)"
     }
 )
 

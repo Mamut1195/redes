@@ -8,7 +8,7 @@
       "cantidad": 1,
       "unidad": "u",
       "material": "hierro_ductil",
-      "dn_mm": 200,
+      "dn_mm": 150,
       "clase": null,
       "fuente": "diseño",
       "motivo": null
@@ -19,20 +19,42 @@
       "cantidad": 2,
       "unidad": "u",
       "material": "hierro_ductil",
-      "dn_mm": 200,
+      "dn_mm": 150,
       "clase": null,
       "fuente": "diseño + receta",
       "motivo": null
     },
     {
       "componente": "accionamiento",
-      "descripcion": "volante o actuador",
+      "descripcion": "volante o actuador; con caja, dado de maniobra",
       "cantidad": 1,
       "unidad": "u",
       "material": "acero",
-      "dn_mm": 200,
+      "dn_mm": 150,
       "clase": null,
       "fuente": "receta",
+      "motivo": null
+    },
+    {
+      "componente": "caja_valvula",
+      "descripcion": "caja de válvula (cubre válvulas y tapa)",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "hierro_fundido",
+      "dn_mm": 150,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "tubo_guia",
+      "descripcion": "tubo guía de la caja hasta la válvula",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "pvc",
+      "dn_mm": 150,
+      "clase": null,
+      "fuente": "diseño + receta",
       "motivo": null
     },
     {
@@ -41,7 +63,7 @@
       "cantidad": null,
       "unidad": "u",
       "material": null,
-      "dn_mm": 200,
+      "dn_mm": 150,
       "clase": null,
       "fuente": null,
       "motivo": "el número y el diámetro de los pernos son del catálogo de bridas, que el proyecto no trae"
@@ -52,7 +74,7 @@
       "cantidad": null,
       "unidad": "u",
       "material": null,
-      "dn_mm": 200,
+      "dn_mm": 150,
       "clase": null,
       "fuente": null,
       "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"

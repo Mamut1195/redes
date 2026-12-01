@@ -34,16 +34,25 @@ def validate(p):
                        "shoe_radius_dn", "pipe_od_dn", "column_od_dn", "flange_thickness_m",
                        "outlet_dn_mm", "outlet_length_m", "outlet_height_ratio", "segments"])
     check_ports(p["ports"], 1)
+    if p["pumper_outlet_dn_mm"] is not None and not p["pumper_outlet_dn_mm"] > 0:
+        raise SystemExit("pumper_outlet_dn_mm must be positive")
+
+
+def outlet_dn_mm(p, k):
+    """The first outlet, facing +X (to the street), is the pumper outlet the design declares."""
+    if k == 0 and p["pumper_outlet_dn_mm"] is not None:
+        return p["pumper_outlet_dn_mm"]
+    return p["outlet_dn_mm"]
 
 
 def outlets(p, column_r, ground):
     """Horizontal outlets with their caps, evenly round the column from +X."""
     seg = p["segments"]
     z = ground + p["outlet_height_ratio"] * p["height_m"]
-    r = p["outlet_dn_mm"] / 1000.0 * 0.65
     stubs, caps = [], []
     count = int(p["outlets"])
     for k in range(count):
+        r = outlet_dn_mm(p, k) / 1000.0 * 0.65
         d = plan_direction(360.0 * k / count)
         start = (d[0] * column_r * 0.9, d[1] * column_r * 0.9, z)
         stubs.append(cylinder(start, d, UP, p["outlet_length_m"], r, seg))

@@ -12,13 +12,24 @@ use redes_core::biblioteca::{self, ANCLA_SOLERA};
 use redes_core::model::Project;
 
 /// Pilot parameter set, its recipe and the parts the piece must have.
-const PILOTS: [(&str, &str, &[&str]); 4] = [
+const PILOTS: [(&str, &str, &[&str]); 5] = [
     ("codo", "build_elbow", &["cuerpo", "embocaduras"]),
     ("tee", "build_tee", &["cuerpo", "embocaduras"]),
     (
         "compuerta",
         "build_valve",
         &["cuerpo", "bridas", "accionamiento"],
+    ),
+    (
+        "compuerta_caja",
+        "build_valve",
+        &[
+            "cuerpo",
+            "bridas",
+            "accionamiento",
+            "caja_valvula",
+            "tubo_guia",
+        ],
     ),
     (
         "hidrante",
@@ -180,6 +191,71 @@ fn a_pilot_enters_the_manifest_placed_by_its_ports() {
             .contains("catálogo")
     );
     assert!(entry.id.starts_with("agua.valvula-"), "{}", entry.id);
+}
+
+/// Bounds of one part's mesh in the piece frame (Z up); the glTF is Y up.
+fn part_bounds(glb: &[u8], object: &str) -> ([f64; 3], [f64; 3]) {
+    let doc = gltf_json(glb);
+    let node = doc["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["name"].as_str().is_some_and(|s| s.ends_with(object)))
+        .unwrap_or_else(|| panic!("no object {object}"));
+    let mesh = &doc["meshes"][node["mesh"].as_u64().unwrap() as usize];
+    let accessor = mesh["primitives"][0]["attributes"]["POSITION"]
+        .as_u64()
+        .unwrap() as usize;
+    let read = |key: &str| {
+        let v = &doc["accessors"][accessor][key];
+        let f = |i: usize| v[i].as_f64().unwrap();
+        [f(0), -f(2), f(1)]
+    };
+    let (a, b) = (read("min"), read("max"));
+    ([a[0], a[1].min(b[1]), a[2]], [b[0], a[1].max(b[1]), b[2]])
+}
+
+/// F20-04: a gate valve whose design declares its box is worked from the ground: the box lid is
+/// flush with the ground (rim minus invert) and the guide pipe runs from the bonnet up to the box;
+/// the declared box material is the box's, and the breakdown counts the box and the pipe.
+#[test]
+fn a_declared_valve_box_reaches_the_ground_over_its_guide_pipe() {
+    let (loaded, set, key, glb) = pilot("compuerta_caja", "build_valve");
+    let ground = set["box_depth_m"].as_f64().unwrap();
+    let (box_min, box_max) = part_bounds(&glb, "__caja_valvula");
+    assert!((box_max[2] - ground).abs() < 1e-4, "box top {box_max:?}");
+    assert!(
+        (ground - box_min[2] - set["box_barrel_height_m"].as_f64().unwrap()).abs() < 1e-4,
+        "the barrel stands its height under the ground: {box_min:?}"
+    );
+    let (pipe_min, pipe_max) = part_bounds(&glb, "__tubo_guia");
+    assert!((pipe_max[2] - box_min[2]).abs() < 1e-4, "{pipe_max:?}");
+    let (_, operator_max) = part_bounds(&glb, "__accionamiento");
+    assert!(
+        pipe_min[2] < operator_max[2] && operator_max[2] < ground,
+        "the operating nut stands inside the guide pipe, under the ground"
+    );
+    let entry = bake::baked_entry(&loaded, &key, &set, &glb, &breakdown_of(&key)).unwrap();
+    let row = |name: &str| entry.despiece.iter().find(|r| r.name == name).unwrap();
+    assert_eq!(row("caja_valvula").quantity, Some(1.0));
+    assert_eq!(
+        row("caja_valvula").material.as_deref(),
+        Some("hierro_fundido")
+    );
+    assert_eq!(row("tubo_guia").material.as_deref(), Some("pvc"));
+    let (_, plain_set, plain_key, _) = pilot("compuerta", "build_valve");
+    let plain = bake::baked_entry(
+        &loaded,
+        &plain_key,
+        &plain_set,
+        &pilot("compuerta", "build_valve").3,
+        &breakdown_of(&plain_key),
+    )
+    .unwrap();
+    assert!(
+        plain.despiece.iter().all(|r| r.name != "caja_valvula"),
+        "without the datum no box is counted"
+    );
 }
 
 #[test]

@@ -5,6 +5,7 @@
   "modulos": ["redes_mallas.py"],
   "colocacion": "puertos",
   "parametros": {
+    "origins": { "desde": "origenes" },
     "dn_mm": { "desde": "atributo", "clave": "diametro_nominal", "unidad": "mm" },
     "branch_dn_mm": { "desde": "atributo", "clave": "dn_ramal" },
     "material": { "desde": "atributo", "clave": "material" },
@@ -18,9 +19,9 @@
       "si_no_publica": { "desde": "sin_dato" }
     },
     "specification": { "desde": "especificacion" },
-    "body_od_dn": { "desde": "forma", "valor": 1.2 },
-    "socket_od_dn": { "desde": "forma", "valor": 1.45 },
-    "socket_length_dn": { "desde": "forma", "valor": 0.6 },
+    "body_od_dn": { "desde": "forma", "valor": 1.2, "sin_fuente": true },
+    "socket_od_dn": { "desde": "forma", "valor": 1.45, "sin_fuente": true },
+    "socket_length_dn": { "desde": "forma", "valor": 0.6, "sin_fuente": true },
     "segments": { "desde": "forma", "valor": 24 }
   },
   "despiece": {

@@ -13,12 +13,25 @@
       "por_subtipo": { "compuerta": 2, "mariposa": 2, "retencion": 2 },
       "paso_angulo_deg": 1.0, "recto": true, "extremo_libre": true
     },
-    "flange_od_dn": { "desde": "forma", "valor": 1.5 },
-    "flange_od_extra_m": { "desde": "forma", "valor": 0.08, "unidad": "m" },
-    "flange_thickness_m": { "desde": "forma", "valor": 0.025, "unidad": "m" },
+    "origins": { "desde": "origenes" },
+    "valve_box": { "desde": "atributo_opcional", "clave": "caja_valvula", "si_falta": { "desde": "sin_dato" } },
+    "box_depth_m": { "desde": "tapa_menos_solera_si", "clave": "caja_valvula", "unidad": "m" },
+    "box_barrel_height_m": { "desde": "forma", "valor": 0.3, "unidad": "m" },
+    "box_barrel_od_m": { "desde": "forma", "valor": 0.2, "unidad": "m" },
+    "box_barrel_id_m": { "desde": "forma", "valor": 0.19, "unidad": "m" },
+    "box_lid_thickness_m": { "desde": "forma", "valor": 0.02, "unidad": "m" },
+    "box_lid_clearance_m": { "desde": "forma", "valor": 0.0025, "unidad": "m", "sin_fuente": true },
+    "guide_pipe_od_m": { "desde": "forma", "valor": 0.1524, "unidad": "m" },
+    "guide_pipe_wall_m": { "desde": "forma", "valor": 0.005, "unidad": "m", "sin_fuente": true },
+    "guide_pipe_material": { "desde": "forma", "valor": "pvc" },
+    "operating_nut_m": { "desde": "forma", "valor": 0.05, "unidad": "m" },
+    "flange_od_dn": { "desde": "forma", "valor": 1.5, "sin_fuente": true },
+    "flange_od_extra_m": { "desde": "forma", "valor": 0.08, "unidad": "m", "sin_fuente": true },
+    "flange_thickness_m": { "desde": "forma", "valor": 0.025, "unidad": "m", "sin_fuente": true },
     "operator_material": { "desde": "forma", "valor": "acero" },
     "gate": {
       "desde": "forma",
+      "sin_fuente": true,
       "valor": {
         "length_base_m": 0.1, "length_per_dn": 0.9, "body_od_dn": 1.35,
         "bonnet_height_dn": 1.3, "bonnet_width_dn": 1.1,
@@ -28,6 +41,7 @@
     },
     "butterfly": {
       "desde": "forma",
+      "sin_fuente": true,
       "valor": {
         "length_base_m": 0.05, "length_per_dn": 0.25, "body_od_dn": 1.45,
         "neck_height_m": 0.08, "neck_diameter_m": 0.07, "gearbox_m": 0.16,
@@ -36,6 +50,7 @@
     },
     "check": {
       "desde": "forma",
+      "sin_fuente": true,
       "valor": {
         "length_base_m": 0.15, "length_per_dn": 1.4, "body_od_dn": 1.35,
         "cover_offset_ratio": 0.12, "cover_height_dn": 0.25, "cover_diameter_dn": 1.0,
@@ -47,7 +62,9 @@
   "despiece": {
     "cuerpo": {"medida": "piezas", "descripcion": "cuerpo de la válvula", "fuente": ["diseño"]},
     "bridas": {"medida": "piezas", "descripcion": "bridas de la válvula", "fuente": ["diseño", "receta"]},
-    "accionamiento": {"medida": "piezas", "descripcion": "volante o actuador", "fuente": ["receta"]},
+    "accionamiento": {"medida": "piezas", "descripcion": "volante o actuador; con caja, dado de maniobra", "fuente": ["receta"]},
+    "caja_valvula": {"medida": "piezas", "descripcion": "caja de válvula (cubre válvulas y tapa)", "fuente": ["diseño"], "opcional": true},
+    "tubo_guia": {"medida": "piezas", "descripcion": "tubo guía de la caja hasta la válvula", "fuente": ["diseño", "receta"], "opcional": true},
     "pernos": {"medida": "sin_dato", "unidad": "u", "descripcion": "pernos de las bridas", "dn_de": "dn_mm", "motivo": "el número y el diámetro de los pernos son del catálogo de bridas, que el proyecto no trae"},
     "empaques": {"medida": "sin_dato", "unidad": "u", "descripcion": "empaques de las bridas", "dn_de": "dn_mm", "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"}
   }

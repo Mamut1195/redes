@@ -53,6 +53,19 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **F20-04 hecho (01/12), pendiente del consejo.** Fichas en borrador `comun.accesorio`,
+  `agua.valvula`, `agua.hidrante` y `agua.arqueta` (cajas y cámaras de válvulas); fuentes y
+  pendientes en cada §9 (faltan normas de Ecuador y Perú, AWWA C504/C509/C515 e ISO 7259, y cotas de
+  accesorios de cualquier fabricante). Registro: `caja_valvula` (`agua.valvula`) y
+  `diametro_boca_bomba` (`agua.hidrante`). `redes.receta/1`: fuente `tapa_menos_solera_si`. Receta de
+  válvula: con caja, dado de maniobra, tubo guía y cubre válvulas, componentes `caja_valvula` y
+  `tubo_guia`; hidrante con boca de bomba; formas sin fuente en ámbar en las siete recetas de
+  accesorios. Pilotos rehorneados y piloto nuevo `fittings/compuerta_caja.json`. Capturas en
+  `out/f20-04/` (`LEEME.md`). Abiertos (tickets propuestos en cada §8): campos de catálogo de
+  válvula y accesorio (cara a cara, brida, altura, longitud y radio), recetas de curva, cruz, tapón,
+  collarín, válvulas de control e hidrante de arqueta, válvula de aislamiento de la ventosa, ramal de
+  purga desde la batea, brida del hidrante sobre la rasante y receta de cámara de válvulas
+  (`agua.arqueta`, tipos EMCALI).
 - **F20-03 hecho (30/11), pendiente del consejo.** Fichas en borrador `tuberia.materiales`,
   `tuberia.juntas` y `tuberia.union-pozo` (fuentes y pendientes en cada §9). Receta del tubo: juntas
   `electrofusion`/`mecanica` (parte `manguito`) y `brida` (parte `bridas`, 2 por tubo); todas las

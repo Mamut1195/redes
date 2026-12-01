@@ -366,6 +366,10 @@ número de piezas distintas pesa en redes reales (§11.5); hoy no hace falta.
   dónde sale cada parámetro:
   - `"desde": "atributo"`: un atributo del objeto (`diametro_interior`, `espesor_pared`, `material`);
   - `"desde": "tapa_menos_solera"`: cota de tapa menos cota de solera, las dos del origen;
+  - `"desde": "tapa_menos_solera_si"` con `clave` (F20-04): lo mismo, pero solo para un objeto que
+    declara el atributo `clave` (la caja de una válvula, `caja_valvula`); sin él o sin cota de tapa
+    es `null` y `origenes` dice «sin dato del diseño». Así una válvula enterrada sin caja sigue
+    siendo la misma pieza a cualquier profundidad;
   - `"desde": "forma"`: un detalle de dibujo fijado por la receta (altura del cono, diámetro de la
     boca, espesor y material de la tapa, segmentos). Es parte de la receta versionada, entra en la
     clave y en el manifiesto (`horneado.*`), y **nunca** se convierte en `Dato` ni alimenta cantidades.
@@ -530,6 +534,11 @@ completo y la pieza sustituye a la de `parts.rs` en el visor, con y sin `--gpu3d
 | `step_first_height_m`, `step_spacing_m`, `step_top_clearance_m` | forma (la última sin fuente) | primer escalón a 0,25 m sobre la solera, cada 0,25 m, hasta 0,25 m bajo el cono |
 | `step_width_m`, `step_projection_m`, `step_embed_m`, `step_bar_m` | forma, sin fuente | escalón en U de 0,30 m, a 0,15 m de la pared, empotrado 0,05 m, barra de 25 mm |
 | `segments` | forma | 48 |
+
+Las recetas de accesorios, válvulas e hidrante tienen su tabla de parámetros, con clase y fuente, en
+las fichas de F20-04: [`comun.accesorio`](familias/fichas/comun.accesorio.md),
+[`agua.valvula`](familias/fichas/agua.valvula.md), [`agua.hidrante`](familias/fichas/agua.hidrante.md)
+y [`agua.arqueta`](familias/fichas/agua.arqueta.md) §7.
 
 Desde F20-02 las medidas salen de la ficha aprobada
 [`saneamiento.pozo.inspeccion.md`](familias/fichas/saneamiento.pozo.inspeccion.md) §7, con su
