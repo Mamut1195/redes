@@ -36,32 +36,38 @@ metía un PNEZD mal sin avisar) ya no existe; todo levantamiento entra como `red
    usar y tirar que **solo lea**. El mapeo lo decides tú con la referencia.
 3. **Consulta el registro** de familias: `redes esquema --familia <clave> --pretty`. Usa solo
    familias, subtipos y atributos que existan.
-4. **Pregunta lo ambiguo antes de escribir** (ver «Preguntar»). Agrupa las preguntas en un solo
+4. **Elige familia y subtipo con la ficha** (`references/fichas-familia.md`): `redes ficha <familia>`
+   da la ruta de su ficha; lee «Cuándo se usa y cuándo no» y «Cómo lo distingue el agente de
+   ingesta». Si las pistas del origen no deciden entre dos subtipos, **pregunta**; no elijas por
+   la ficha. Lee también «Qué datos debe traer el diseño» para saber qué atributos opcionales
+   buscar en el origen: tráelos si están, nunca los inventes.
+5. **Pregunta lo ambiguo antes de escribir** (ver «Preguntar»). Agrupa las preguntas en un solo
    mensaje con tu propuesta para cada una.
-5. **Escribe el plan** (`plan.json`) y, a la vez, la lista de ausentes y descartes.
-6. **Valida** en un proyecto de prueba nuevo (`redes proyecto nuevo --nombre prueba --salida
+6. **Escribe el plan** (`plan.json`) y, a la vez, la lista de ausentes y descartes.
+7. **Valida** en un proyecto de prueba nuevo (`redes proyecto nuevo --nombre prueba --salida
    out\prueba.redes`): primero `redes -p out\prueba.redes --dry-run importar plan --archivo
    plan.json` y luego sin `--dry-run`. El `--dry-run` valida e importa en una copia en memoria
    y da el mismo informe que la importación real, sin escribir (`plan.md` §6).
-7. **Corrige según los diagnósticos** (`detalle_descartes`, `detalle_avisos`,
+8. **Corrige según los diagnósticos** (`detalle_descartes`, `detalle_avisos`,
    `E_FMT_CAMPO` con el campo válido sugerido, `E_FMT_PARSE`) y repite
    hasta que lo único descartado sea lo que tú decidiste descartar.
-8. **Importa** en el proyecto real del usuario (proyecto nuevo o sin esos códigos: los repetidos se
+9. **Importa** en el proyecto real del usuario (proyecto nuevo o sin esos códigos: los repetidos se
    descartan). Si es **otra entrega** de un proyecto que ya se está revisando, no uses `importar
    plan`: usa `redes -p <proyecto> --dry-run importar reimportar --archivo plan.json`, muestra al
    usuario el informe (`resumen`, `reiniciados`, `bajas`) y luego sin `--dry-run`. Conserva estados
    y observaciones por código, así que **mantén los códigos del origen** entre entregas. Si falla con
    `E_STATE_BAJAS_CON_REVISION`, pregunta al usuario antes de repetir con `--aceptar-bajas`.
-9. **Revisa:** `redes -p <proyecto> objeto lista` (cuenta nodos y arcos frente al origen) y
+10. **Revisa:** `redes -p <proyecto> objeto lista` (cuenta nodos y arcos frente al origen) y
    `redes -p <proyecto> vista --salida out\vista.svg` (míralo: saltos de cota, nodos sueltos,
    tramos que cruzan la ciudad = CRS o unidades mal).
-10. **Entrega el informe** al usuario (ver «Informe»).
+11. **Entrega el informe** al usuario (ver «Informe»).
 
 ## Referencias
 
 | Origen | Lee |
 |---|---|
 | Contrato, cotas (solera, clave, rasante, tapa, recubrimiento), validación | `references/plan.md` |
+| **Fichas de familia**: elegir familia y subtipo, cuándo preguntar, atributos opcionales del diseño (`redes ficha`) | `references/fichas-familia.md` |
 | **Topografía**: PNEZD/PENZD/NEZ, DXF de puntos y polilíneas 3D, LandXML (CgPoints, superficies), MDT; tabla de códigos; contrato `redes.topografia/1` | `references/topografia.md` |
 | EPA SWMM 5 `.inp` | `references/swmm.md` |
 | EPANET 2.2 `.inp` | `references/epanet.md` |
@@ -95,6 +101,9 @@ sus `.plan.json`.
 7. **No pierdas objetos en silencio.** Cada objeto del origen acaba en el plan o en la lista de
    descartes con su motivo. Cuenta: objetos del origen = plan + descartados.
 8. **Solo campos del contrato.** El importador ignora campos desconocidos sin avisar.
+9. **La ficha orienta, no rellena.** Ni el subtipo ni un atributo salen de la ficha: el subtipo
+   sale de una pista del origen o de la respuesta del usuario, y un atributo opcional que el
+   origen no trae se queda fuera del plan aunque la ficha dé su rango.
 
 ## Preguntar (no adivinar)
 
@@ -105,6 +114,9 @@ sus `.plan.json`.
 - **Sistema**: pluvial, sanitario o combinado, si el archivo no lo deja claro.
 - **Subtipo por defecto** de cada grupo: tipo de tubería en EPANET (conducción, distribución,
   impulsión), de tanque (apoyado, elevado…), de descarga, de válvula sin equivalente.
+- **Subtipo dudoso según la ficha**: cuando las pistas del origen caben en dos subtipos de la
+  ficha («Cómo lo distingue el agente de ingesta»), con tu propuesta y la pista que la apoya
+  (`references/fichas-familia.md` §2).
 - **Qué es** un `RESERVOIR`, una `JUNCTION` de SWMM sin profundidad, una capa `CAMARA`, un
   `[EMITTERS]`.
 - **Unidades dudosas**: diámetro `8` (¿pulgadas?), pendiente `1,5` (¿%?), `CT` (¿terreno o tapa?).
@@ -117,6 +129,8 @@ Al terminar, en un mensaje corto:
 
 - origen, CRS y unidades leídas; supuestos confirmados por el usuario;
 - conteo: objetos del origen, nodos y arcos importados, descartados;
+- familia y subtipo de cada grupo con la pista que lo decidió y la ficha consultada; atributos
+  opcionales traídos y los que la ficha pide y el origen no trae;
 - **descartados** con motivo (del plan y de la CLI);
 - **ausentes**: qué dato falta en qué objetos (p. ej. «terreno ausente en J3, MH3, PJ1»). Hasta
   que el importador deje de rellenar huecos, advierte que el visor puede mostrar un valor

@@ -5,6 +5,7 @@
 
 mod acta;
 mod diff;
+mod ficha;
 mod hornear;
 mod observaciones;
 mod perfil;
@@ -66,6 +67,17 @@ enum Cmd {
     },
     /// Alias de `esquema`.
     Capacidades,
+    /// Ficha de referencia (D20) de una familia y subtipo: ruta y estado de revisión.
+    Ficha {
+        /// Clave de la familia del registro (p. ej. saneamiento.pozo).
+        familia: String,
+        /// Subtipo del registro (p. ej. inspeccion); sin él, la ficha de toda la familia.
+        subtipo: Option<String>,
+        /// Carpeta de las fichas; por defecto docs/familias/fichas junto al ejecutable o en la
+        /// carpeta actual y sus padres.
+        #[arg(long)]
+        fichas: Option<PathBuf>,
+    },
     Proyecto {
         #[command(subcommand)]
         cmd: ProyectoCmd,
@@ -398,6 +410,14 @@ fn run(cli: Cli, t0: Instant) -> i32 {
             );
         }
         Cmd::Capacidades => return emit(esquema(None).within(elapsed(t0)), pretty, quiet),
+        Cmd::Ficha {
+            familia,
+            subtipo,
+            fichas,
+        } => {
+            let env = ficha::ejecutar(familia, subtipo.as_deref(), fichas.as_deref());
+            return emit(env.within(elapsed(t0)), pretty, quiet);
+        }
         Cmd::Proyecto { cmd } => match cmd {
             ProyectoCmd::Diff {
                 a,
@@ -1158,6 +1178,7 @@ fn command_id(c: &Cmd) -> &'static str {
     match c {
         Cmd::Esquema { .. } => "esquema",
         Cmd::Capacidades => "capacidades",
+        Cmd::Ficha { .. } => ficha::CMD,
         Cmd::Proyecto { cmd } => match cmd {
             ProyectoCmd::Nuevo { .. } => "proyecto.nuevo",
             ProyectoCmd::Demo { .. } => "proyecto.demo",

@@ -1477,6 +1477,43 @@ $mutaciones = @(
         Prueba = "the_wastewater_units_have_no_invented_material_and_cite_the_inlet_height"
         Paquete = "redes-core"
         Que = "no marcar en ambar la profundidad_barra que el diseno no da (consejo 01/12, F20-07)"
+    },
+    @{
+        Nombre = "ficha-sin-familia-entera"
+        Archivo = "crates/redes-core/src/family_sheet.rs"
+        Patron = '\.or_else\(\|\| covering\(WHOLE_FAMILY\)\)'
+        Reemplazo = '.or(None)'
+        Prueba = "a_known_subtype_resolves_with_the_status_of_its_header"
+        Paquete = "redes-core"
+        Que = "no abrir la ficha de toda la familia para un subtipo sin ficha propia (F20-09)"
+    },
+    @{
+        Nombre = "ficha-idem-sin-heredar"
+        Archivo = "crates/redes-core/src/family_sheet.rs"
+        Patron = 'if last\.starts_with\("[^"]*dem"\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "the_header_status_follows_idem_and_reads_the_review"
+        Paquete = "redes-core"
+        Que = "leer el estado de una fila 'idem' como texto y no como el de la fila de arriba (F20-09)"
+    },
+    @{
+        Nombre = "ficha-subtipo-inexistente"
+        Archivo = "crates/redes-cli/src/ficha.rs"
+        Patron = '&& def\.ty\(s\)\.is_none\(\)'
+        Reemplazo = '&& false'
+        Prueba = "an_unknown_family_or_subtype_fails_as_an_argument"
+        Paquete = "redes-cli"
+        Destino = "ficha"
+        Que = "aceptar en redes ficha un subtipo que el registro no tiene (F20-09)"
+    },
+    @{
+        Nombre = "inspector-ficha-callada"
+        Archivo = "crates/redes-app/src/sheet_link.rs"
+        Patron = 'Ok\(None\) => SheetLine::Missing\(NO_SHEET\.to_string\(\)\),'
+        Reemplazo = 'Ok(None) => SheetLine::Missing(String::new()),'
+        Prueba = "the_inspector_says_sin_ficha_when_no_sheet_covers_the_object"
+        Paquete = "redes-app"
+        Que = "callar en el inspector que el objeto no tiene ficha (F20-09)"
     }
 )
 

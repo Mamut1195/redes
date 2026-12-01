@@ -10,6 +10,7 @@ mod modelos;
 mod observaciones;
 mod perfil_panel;
 mod piece_labels;
+mod sheet_link;
 mod validacion;
 
 use std::sync::{Arc, Mutex};
@@ -1125,6 +1126,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             right = right.child(kv("familia", family_label(&n.family).to_string()));
             right = right.child(kv("subtipo", n.ty.clone()));
             right = right.child(kv("estado", n.estado.key().to_string()));
+            right = right.children(sheet_link::rows(&n.family, &n.ty));
             {
                 let code_a = n.code.clone();
                 let code_o = n.code.clone();
@@ -1226,6 +1228,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             right = right.child(kv("familia", family_label(&l.family).to_string()));
             right = right.child(kv("subtipo", l.ty.clone()));
             right = right.child(kv("estado", l.estado.key().to_string()));
+            right = right.children(sheet_link::rows(&l.family, &l.ty));
             {
                 let code_a = l.code.clone();
                 let code_o = l.code.clone();

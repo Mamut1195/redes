@@ -1,0 +1,337 @@
+//! Which family sheet (ficha, D20) covers a family and subtype of the registry, and how far its
+//! review got (F20-09). The sheets live in `docs/familias/fichas/`: `indice.json` there says which
+//! file covers which keys, because one sheet may cover a whole family, a few subtypes or one; the
+//! status is read from the header table of the sheet itself, so it never drifts from the sheet.
+
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+
+/// Where the sheets live, relative to the repository or to the portable package.
+pub const SHEETS_DIR: &str = "docs/familias/fichas";
+pub const INDEX_FILE: &str = "indice.json";
+pub const INDEX_SCHEMA: &str = "redes.fichas/1";
+/// Subtype key of an index entry that covers the subtypes with no sheet of their own.
+pub const WHOLE_FAMILY: &str = "*";
+/// What the viewer and the CLI say for a family and subtype no sheet covers.
+pub const NO_SHEET: &str = "sin ficha";
+
+#[derive(Debug, Deserialize)]
+pub struct SheetIndex {
+    pub schema: String,
+    #[serde(rename = "fichas")]
+    pub sheets: Vec<IndexEntry>,
+    /// Sheets on a topic across families (`tuberia.juntas.md`): no object opens them.
+    #[serde(rename = "temas", default)]
+    pub topics: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct IndexEntry {
+    #[serde(rename = "archivo")]
+    pub file: String,
+    #[serde(rename = "familia")]
+    pub family: String,
+    #[serde(rename = "subtipos")]
+    pub subtypes: Vec<String>,
+}
+
+/// How far the review of a sheet got (docs/familias/fichas/LEEME.md §3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SheetStatus {
+    Draft,
+    CouncilApproved,
+    UserApproved,
+}
+
+impl SheetStatus {
+    pub fn label(self) -> &'static str {
+        match self {
+            SheetStatus::Draft => "borrador",
+            SheetStatus::CouncilApproved => "aprobada por el consejo",
+            SheetStatus::UserApproved => "aprobada por el usuario",
+        }
+    }
+
+    /// The status a header cell states. A sheet the council approved as a draft is approved by
+    /// the council; one still «pendiente del consejo» is a draft.
+    pub fn from_header(cell: &str) -> SheetStatus {
+        let cell = cell.to_lowercase();
+        if cell.contains("aprobada por el usuario") || cell.contains("aprobado por el usuario") {
+            SheetStatus::UserApproved
+        } else if cell.contains("por el consejo") && !cell.contains("pendiente del consejo") {
+            SheetStatus::CouncilApproved
+        } else {
+            SheetStatus::Draft
+        }
+    }
+}
+
+/// The sheet that covers an object.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sheet {
+    pub path: PathBuf,
+    pub file: String,
+    pub status: SheetStatus,
+    /// The status cell of the header row of that subtype, as the sheet writes it.
+    pub status_text: String,
+}
+
+impl SheetIndex {
+    pub fn load(dir: &Path) -> Result<SheetIndex, String> {
+        let path = dir.join(INDEX_FILE);
+        let text = std::fs::read_to_string(&path)
+            .map_err(|e| format!("E_IO_NOT_FOUND: {}: {e}", path.display()))?;
+        let index: SheetIndex = serde_json::from_str(&text)
+            .map_err(|e| format!("E_FMT_PARSE: {}: {e}", path.display()))?;
+        if index.schema != INDEX_SCHEMA {
+            return Err(format!(
+                "E_FMT_VERSION: {}: esquema {} (se espera {INDEX_SCHEMA})",
+                path.display(),
+                index.schema
+            ));
+        }
+        Ok(index)
+    }
+
+    /// The file of the sheet of this subtype: the one that names it, else the one that covers
+    /// its whole family.
+    pub fn file_for(&self, family: &str, subtype: &str) -> Option<&str> {
+        let of_family = || self.sheets.iter().filter(|e| e.family == family);
+        let covering = |key: &str| of_family().find(|e| e.subtypes.iter().any(|s| s == key));
+        covering(subtype)
+            .or_else(|| covering(WHOLE_FAMILY))
+            .map(|e| e.file.as_str())
+    }
+
+    /// The sheets of a family, each with the subtypes it covers.
+    pub fn of_family<'a>(&'a self, family: &'a str) -> impl Iterator<Item = &'a IndexEntry> {
+        self.sheets.iter().filter(move |e| e.family == family)
+    }
+}
+
+/// The sheet that covers this family and subtype in `dir`, or `None` («sin ficha»).
+pub fn find_sheet(dir: &Path, family: &str, subtype: &str) -> Result<Option<Sheet>, String> {
+    let index = SheetIndex::load(dir)?;
+    let Some(file) = index.file_for(family, subtype) else {
+        return Ok(None);
+    };
+    let path = dir.join(file);
+    let text = std::fs::read_to_string(&path)
+        .map_err(|e| format!("E_IO_NOT_FOUND: {}: {e}", path.display()))?;
+    let status_text = header_status(&text, family, subtype).unwrap_or_default();
+    Ok(Some(Sheet {
+        status: SheetStatus::from_header(&status_text),
+        file: file.to_string(),
+        path,
+        status_text,
+    }))
+}
+
+/// The first folder of sheets found in any of `starts` or their parents: the repository when run
+/// from it, the portable package next to the executable (D23).
+pub fn sheets_dir_from(starts: &[PathBuf]) -> Option<PathBuf> {
+    starts
+        .iter()
+        .flat_map(|start| start.ancestors())
+        .map(|dir| dir.join(SHEETS_DIR))
+        .find(|dir| dir.join(INDEX_FILE).is_file())
+}
+
+/// The status cell of the header row of this family and subtype; a row whose status reads
+/// «ídem» takes the one above. Without a row naming the subtype, the first row of the family.
+pub fn header_status(sheet: &str, family: &str, subtype: &str) -> Option<String> {
+    let rows = header_rows(sheet);
+    let family_cell = format!("`{family}`");
+    let subtype_cell = format!("`{subtype}`");
+    let of_family = || rows.iter().filter(|r| r.0.contains(&family_cell));
+    of_family()
+        .find(|r| r.1.contains(&subtype_cell))
+        .or_else(|| of_family().next())
+        .map(|r| r.2.clone())
+}
+
+/// (first cell, second cell, status) of each row of the table that opens the sheet, with every
+/// «ídem» replaced by the status it repeats.
+fn header_rows(sheet: &str) -> Vec<(String, String, String)> {
+    let table = sheet
+        .lines()
+        .skip(1)
+        .take_while(|l| !l.starts_with("## "))
+        .skip_while(|l| !l.starts_with('|'))
+        .take_while(|l| l.starts_with('|'))
+        .filter(|l| !l.starts_with("|---"))
+        .skip(1);
+    let mut rows = Vec::new();
+    let mut previous = String::new();
+    for line in table {
+        let cells: Vec<&str> = line
+            .trim()
+            .trim_matches('|')
+            .split('|')
+            .map(str::trim)
+            .collect();
+        let (Some(first), Some(second), Some(last)) = (cells.first(), cells.get(1), cells.last())
+        else {
+            continue;
+        };
+        let status = if last.starts_with("ídem") {
+            previous.clone()
+        } else {
+            last.to_string()
+        };
+        previous = status.clone();
+        rows.push((first.to_string(), second.to_string(), status));
+    }
+    rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::families;
+
+    fn repo_sheets() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(SHEETS_DIR)
+    }
+
+    fn sheet_files() -> Vec<String> {
+        let mut files: Vec<String> = std::fs::read_dir(repo_sheets())
+            .unwrap()
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .filter(|f| f.ends_with(".md") && f != "LEEME.md" && f != "_plantilla.md")
+            .collect();
+        files.sort();
+        files
+    }
+
+    #[test]
+    fn the_index_names_registry_keys_and_every_sheet_of_the_folder() {
+        let index = SheetIndex::load(&repo_sheets()).unwrap();
+        let mut covered = std::collections::BTreeSet::new();
+        for e in &index.sheets {
+            let def = families::family(&e.family)
+                .unwrap_or_else(|| panic!("{}: family {} not in the registry", e.file, e.family));
+            for s in &e.subtypes {
+                assert!(
+                    s == WHOLE_FAMILY || def.ty(s).is_some(),
+                    "{}: subtype {}.{s} not in the registry",
+                    e.file,
+                    e.family
+                );
+                assert!(
+                    covered.insert((e.family.clone(), s.clone())),
+                    "{}.{s} covered twice",
+                    e.family
+                );
+            }
+            assert!(repo_sheets().join(&e.file).is_file(), "{}", e.file);
+        }
+        for file in sheet_files() {
+            assert!(
+                index.sheets.iter().any(|e| e.file == file) || index.topics.contains(&file),
+                "{file} is not in {INDEX_FILE}"
+            );
+        }
+    }
+
+    /// A sheet named after a registry family (`agua.filtro.md`) or family and subtype
+    /// (`saneamiento.pozo.inspeccion.md`) is what the lookup opens for it.
+    #[test]
+    fn every_sheet_named_after_a_registry_key_is_found_for_it() {
+        let index = SheetIndex::load(&repo_sheets()).unwrap();
+        let mut named = 0;
+        for file in sheet_files() {
+            let stem = file.trim_end_matches(".md");
+            if let Some(def) = families::family(stem) {
+                assert!(
+                    def.types
+                        .iter()
+                        .any(|t| index.file_for(stem, t.key) == Some(file.as_str())),
+                    "{file}"
+                );
+                named += 1;
+                continue;
+            }
+            let Some((family, subtype)) = stem.rsplit_once('.') else {
+                continue;
+            };
+            if families::family(family).is_some_and(|d| d.ty(subtype).is_some()) {
+                assert_eq!(index.file_for(family, subtype), Some(file.as_str()));
+                named += 1;
+            }
+        }
+        assert!(named >= 30, "{named} sheets named after registry keys");
+    }
+
+    #[test]
+    fn a_known_subtype_resolves_with_the_status_of_its_header() {
+        let dir = repo_sheets();
+        let manhole = find_sheet(&dir, "saneamiento.pozo", "inspeccion")
+            .unwrap()
+            .unwrap();
+        assert_eq!(manhole.file, "saneamiento.pozo.inspeccion.md");
+        assert_eq!(manhole.status, SheetStatus::UserApproved);
+        assert!(manhole.path.is_file());
+        let contact = find_sheet(&dir, "agua.tanque", "contacto")
+            .unwrap()
+            .unwrap();
+        assert_eq!(contact.file, "agua.tanque.contacto.md");
+        let tank = find_sheet(&dir, "agua.tanque", "elevado").unwrap().unwrap();
+        assert_eq!(tank.file, "agua.tanque.md");
+        let reactor = find_sheet(&dir, "saneamiento.reactor", "uasb")
+            .unwrap()
+            .unwrap();
+        assert_eq!(reactor.status, SheetStatus::CouncilApproved);
+    }
+
+    #[test]
+    fn an_unknown_family_or_subtype_has_no_sheet() {
+        let dir = repo_sheets();
+        assert_eq!(find_sheet(&dir, "agua.medidor", "velocidad").unwrap(), None);
+        assert_eq!(
+            find_sheet(&dir, "comun.aforador", "no_existe").unwrap(),
+            None
+        );
+        assert_eq!(find_sheet(&dir, "no.existe", "x").unwrap(), None);
+    }
+
+    #[test]
+    fn the_header_status_follows_idem_and_reads_the_review() {
+        let sheet = "# X\n\n| Familia | Subtipo | Receta | Estado |\n|---|---|---|---|\n\
+            | `f.a` | `uno` | r | borrador, pendiente del consejo (F20-07) |\n\
+            | `f.a` | `dos`, `tres` | sin receta | ídem; sin fuente |\n\
+            | `f.a` | `cuatro` | sin receta | aprobada por el consejo (01/12), pendiente de ratificar |\n\
+            \n## 1. Qué es\n| `f.a` | `cinco` | x | aprobada por el usuario |\n";
+        let status = |s: &str| header_status(sheet, "f.a", s).unwrap();
+        assert_eq!(status("tres"), "borrador, pendiente del consejo (F20-07)");
+        assert_eq!(SheetStatus::from_header(&status("dos")), SheetStatus::Draft);
+        assert_eq!(
+            SheetStatus::from_header(&status("cuatro")),
+            SheetStatus::CouncilApproved
+        );
+        assert_eq!(
+            status("cinco"),
+            status("uno"),
+            "only the opening table counts"
+        );
+        assert_eq!(
+            SheetStatus::from_header("borrador, aprobado por el consejo como borrador (01/12)"),
+            SheetStatus::CouncilApproved
+        );
+        assert_eq!(
+            SheetStatus::from_header("aprobada por el usuario el 30/11/2026 (F20-01)"),
+            SheetStatus::UserApproved
+        );
+        assert_eq!(header_status(sheet, "otra.familia", "uno"), None);
+    }
+
+    #[test]
+    fn the_sheets_folder_is_found_from_any_folder_below_the_repository() {
+        let deep = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let found = sheets_dir_from(&[PathBuf::from("Z:/no/such/place"), deep]).unwrap();
+        assert!(found.join(INDEX_FILE).is_file());
+    }
+}

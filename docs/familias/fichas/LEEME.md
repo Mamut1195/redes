@@ -55,7 +55,14 @@ obra real necesita y el registro no tiene se apunta como ticket propuesto, no se
 **Skill de ingesta** (`skills/redes-ingesta`, D5). El agente usa «Cuándo se usa y cuándo no» para
 elegir familia y subtipo al traducir una entrega, y «Qué datos debe traer el diseño» para saber qué
 buscar en el origen y qué preguntar. Si la entrega no permite decidir el subtipo, el agente pregunta;
-la ficha no le autoriza a suponer (lo cablea F20-09).
+la ficha no le autoriza a suponer (F20-09: `skills/redes-ingesta/references/fichas.md`).
+
+**Índice y estado** (F20-09). [`indice.json`](indice.json) dice qué archivo cubre cada familia y
+subtipo del registro (`"*"` = los subtipos sin ficha propia) y cuáles son fichas de tema. Al añadir
+o partir una ficha se actualiza el índice; una prueba de `redes-core` (`family_sheet`) falla si una
+ficha de la carpeta no está en él o si nombra una clave que el registro no tiene. El estado no va en
+el índice: el inspector («Ficha») y `redes ficha <familia> [subtipo]` lo leen de la columna
+«Estado» de la tabla de cabecera, en la fila del subtipo (una fila «ídem» toma la de arriba).
 
 **Receta de Blender** (`tools/blender/<receta>.receta.json`, D14, D16, D22). La tabla de medidas de
 la ficha tiene una fila por parámetro de la receta y por componente del despiece (D24), con su clase:

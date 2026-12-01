@@ -106,7 +106,8 @@ Una clave nunca se copia como solera; solera = clave − DI solo con el DI decla
 
 | Archivo | Contenido |
 |---|---|
-| `SKILL.md` | cuándo usarla, flujo (identificar → leer referencia → plan → `--dry-run` → corregir → importar → informe), reglas duras, qué preguntar |
+| `SKILL.md` | cuándo usarla, flujo (identificar → leer referencia → registro → **ficha de la familia** → plan → `--dry-run` → corregir → importar → informe), reglas duras, qué preguntar |
+| `references/fichas-familia.md` | (F20-09) cómo usar las fichas de `docs/familias/fichas/` (`redes ficha <familia> [subtipo]`) para proponer familia y subtipo con «Cuándo se usa y cuándo no»; preguntar cuando las pistas del origen caben en dos subtipos; atributos opcionales que lista «Qué datos debe traer el diseño», traídos del origen si están y nunca inventados |
 | `references/plan.md` | contrato `redes.plan/1` derivado de `ingest.rs`, trampas del contrato, cotas, cómo consultar el registro (`redes esquema --familia`) y validar |
 | `references/swmm.md` | SWMM 5: secciones, columnas, `FLOW_UNITS`, `LINK_OFFSETS`, `XSECTIONS`, mapeo, ejemplos y trampas |
 | `references/epanet.md` | EPANET 2.2: secciones, `Units`, `Headloss`, `TANKS`, `RESERVOIRS`, válvulas, mapeo, ejemplos y trampas |
@@ -125,6 +126,7 @@ Una clave nunca se copia como solera; solera = clave − DI solo con el DI decla
 | `redes vista --salida x.svg` | Lo que entró se ve (una imagen que un agente puede mirar) |
 | `cargo test -p redes-core --test topografia` | El PNEZD de ejemplo con quebrada y vía (`topografia_quebrada.pnezd.txt`) traducido según la skill entra; ningún triángulo cruza la quebrada; sin cota en la muesca del contorno ni en la casa; cada regla del contrato da su `E_TOPO_*`; CRS norte; `E_DATUM` |
 | `cargo test -p redes-cli --test topografia` | Lo mismo con el binario: `importar topografia`, `--dry-run`, `E_DATUM` con código 1, `importar terreno` ya no existe |
+| `cargo test -p redes-core --lib family_sheet` y `cargo test -p redes-cli --test ficha` | (F20-09) el índice de fichas solo nombra claves del registro y cubre toda ficha de la carpeta; una ficha con nombre de familia o de familia y subtipo es la que se abre para ella; `redes ficha` da ruta y estado, «sin ficha» si ninguna la cubre y `E_ARG_INVALID`/`E_IO_NOT_FOUND` con código ≠ 0 |
 
 ## 6. Lo que la skill **no** hará nunca
 

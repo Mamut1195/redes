@@ -80,6 +80,11 @@ Copy-Item (Join-Path $cacheDemo "*.glb"), (Join-Path $cacheDemo "*.despiece.json
 
 Copy-Item "README.md", "LICENSE" -Destination (Join-Path $destino "docs") -Force -ErrorAction SilentlyContinue
 Copy-Item "docs/04-guia.md", "docs/18-backlog.md", "docs/20-familias-captacion-tratamiento.md" -Destination (Join-Path $destino "docs") -Force -ErrorAction SilentlyContinue
+# The family sheets with their index (F20-09): the inspector's «Ficha» button and `redes ficha`
+# look for docs/familias/fichas next to the executable.
+$fichas = Join-Path $destino "docs/familias/fichas"
+New-Item -ItemType Directory -Force $fichas | Out-Null
+Copy-Item "docs/familias/fichas/*" $fichas -Force
 
 $ciudad = @'
 @echo off

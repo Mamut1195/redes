@@ -95,6 +95,13 @@ objeto con observación. El terreno se colorea por cota y se sombrea por pendien
 vertical por defecto es 2× (un relieve de 8 m en 600 m no se leería de otro modo); con ciudad es
 2,6×.
 
+**Ficha** (F20-09): bajo el estado del objeto elegido, el inspector dice qué ficha de referencia
+(D20) cubre su familia y subtipo y en qué estado está (`saneamiento.pozo.inspeccion.md · aprobada
+por el usuario`); el botón **Ficha** la abre con el programa que el sistema tenga para `.md`. Si
+ninguna la cubre dice «sin ficha». Las fichas se buscan en `docs/familias/fichas/` junto al
+ejecutable (el paquete las trae) o en la carpeta actual y sus padres; sin ventana (`--snap`) la
+línea muestra el archivo igual. La ficha orienta: la app no corrige nada con ella.
+
 **City context:** cuando el proyecto trae `entorno` (calles y manzanas), la capa **Edificios**
 permite apagarlo para ver las redes bajo la ciudad. Los pozos se dibujan como rombos de tamaño
 fijo para que sigan visibles en planta general.
@@ -135,6 +142,22 @@ respuesta es un sobre JSON.
 ```
 
 Regla dura: **`ok:false` ⇔ código de salida ≠ 0**.
+
+**Ficha de una familia** (F20-09), sin proyecto:
+
+```powershell
+redes ficha saneamiento.pozo inspeccion --pretty   # ruta y estado de la ficha
+redes ficha saneamiento.reactor                    # la ficha de toda la familia
+redes ficha agua.tanque contacto --fichas C:\otra\carpeta\fichas
+```
+
+`data.ficha` trae `archivo`, `ruta`, `estado` (`borrador`, `aprobada por el consejo` o `aprobada
+por el usuario`, leído de la cabecera de la ficha) y `estado_cabecera` (la celda tal cual);
+`data.estado` es `sin ficha` y `data.ficha` es `null` si ninguna cubre ese subtipo (con `ok:true`).
+`data.fichas_de_la_familia` lista cada ficha de la familia y sus subtipos. Familia o subtipo que
+no están en el registro: `E_ARG_INVALID` (código 2); sin la carpeta o sin su `indice.json`:
+`E_IO_NOT_FOUND`. La carpeta se busca junto al ejecutable y en la carpeta actual y sus padres
+(`docs/familias/fichas/`), o se da con `--fichas`.
 
 ### 5.1 Proyecto
 
@@ -809,7 +832,7 @@ un tramo, ya multiplicado por sus tubos.
 `powershell -File scripts\empaquetar.ps1` (`-SinCompilar` para no recompilar) deja en
 `out\paquete\redes-<versión>-windows-x64\` y en su `.zip`: `redes-app.exe`, `redes.exe`, las demos
 (la cadena ya horneada con las 29 recetas y su `demo\biblioteca.json`), `tools\blender\` (recetas,
-módulos compartidos y pilotos), `skills\` (con sus referencias), la guía y la licencia. La cadena
+módulos compartidos y pilotos), `skills\` (con sus referencias), las fichas de familia con su índice (`docs\familias\fichas\`, F20-09: el botón **Ficha** y `redes ficha` las buscan ahí), la guía y la licencia. La cadena
 se hornea al empaquetar con el `redes.exe` del paquete; la caché se guarda en `out\paquete\cache`
 y Blender solo corre la primera vez o si cambia una receta. Sin `.blend` (es para quien hornea).
 

@@ -12,7 +12,7 @@ Documento de traspaso: qué está hecho, qué falta y por dónde seguir. Las cif
 | Modelos | importación, validación, medidas, caché, dibujo en el pase 3D, política de pesados, foco sobre el modelo, **selector en el inspector** y **anclas de conexión** (se leen del `.glb` y la tubería nace en el puerto, no en el centro) |
 | Cantidades | `redes cantidades`: unidades, longitudes por DN/material, volúmenes, pesos, discrepancias y CSV |
 | CAD | ida y vuelta DXF sin pérdida (46 familias y 7 arcos vuelven idénticos), **bloques con atributos** por familia y GeoJSON con atributos |
-| Calidad | **457 pruebas** en 32 binarios de prueba (con Blender instalado; las de Blender se saltan sin él), arnés de **166 mutaciones** (las que tiene `scripts/mutar.ps1`, 01/12), CI en GitHub |
+| Calidad | **457 pruebas** en 32 binarios de prueba (con Blender instalado; las de Blender se saltan sin él), arnés de **170 mutaciones** (las que tiene `scripts/mutar.ps1`, 01/12), CI en GitHub |
 | Formato (F15-01, D10) | solo se abre la versión vigente: `redes.project/4` (otra versión → `E_PROJ_SCHEMA`, con pista para regenerar desde la entrega) y `redes.plan/1` (otra → `E_FMT_VERSION`); sin migraciones antes de v1; demos de `demo/` regeneradas a `/4` (F17-11) |
 | Revisor (F13) | `redes validar` geométrico con panel Validación (F13-01, D6), `redes perfil` con botón Perfil en el inspector (F13-02), observaciones con historial (`objeto observar/observaciones/cerrar-observacion`, panel en el inspector, `redes.project/3`, F13-03, D7; sin conversión de `.redes` anteriores), `redes proyecto diff` (F13-05, compara estado y cada observación por id), `redes acta` en CSV (Excel, BOM y «;») o HTML imprimible (F13-04, sin autor si no se registró, D2), `redes importar reimportar` (F13-06, D9: empareja por código, conserva estados y observaciones, reinicia a pendiente el aprobado cuyo diseño cambió y exige `--aceptar-bajas` para dar de baja objetos con revisión) |
 | Índices (F14-01) | `Project` indexa por id, por código y nodo → tramos (`indice.rs`, no se serializa; se rehace al abrir y al reimportar); 50k tramos: ingesta 91 s → 485 ms, escena 4,0 s → 49 ms, reimportar 167 s → 912 ms (`docs/21` §4.1). Un código dado de baja se puede reutilizar: la unicidad de códigos al abrir solo cuenta objetos vivos (los ids, todos). **D11**: nodos y tramos vivos comparten un único espacio de códigos; `add_node`/`add_link` rechazan el choque (`E_STATE_DUPLICATE_NAME`) y la ingesta lo descarta con aviso. La app busca por código con el índice (`node_by_code_mut`) |
@@ -81,6 +81,17 @@ Traspaso del 29/11/2026:
   casos de su prueba); se añaden 6, todas detectadas con `-Solo`: `floculador-paso-sin-diseno`,
   `filtro-grava-sin-diseno`, `registro-sin-paso-pantalla`, `registro-sin-espesor-grava`,
   `lecho-secado-capas-por-subtipo`, `tramo-delante-al-reves`.
+- **F20-09 hecho (01/12), pendiente del consejo.** Las fichas se buscan por familia y subtipo con
+  `docs/familias/fichas/indice.json` (`redes_core::family_sheet`; una prueba exige que el índice
+  solo nombre claves del registro y cubra toda ficha de la carpeta) y su estado se lee de la
+  cabecera de la ficha. El inspector muestra «Ficha» (archivo y estado, botón que la abre con el
+  programa del sistema) o «sin ficha»; `redes ficha <familia> [subtipo]` da ruta y estado en el
+  sobre. La skill de ingesta tiene `references/fichas-familia.md` y un paso nuevo en su flujo:
+  elegir subtipo con «Cuándo se usa y cuándo no», preguntar si duda, traer atributos opcionales
+  sin inventarlos. `empaquetar.ps1` copia las fichas. Mutaciones nuevas (170 en total):
+  `ficha-sin-familia-entera`, `ficha-idem-sin-heredar`, `ficha-subtipo-inexistente`,
+  `inspector-ficha-callada`. Captura en `out/f20-09/`. Sin prueba con fixtures de que «el agente
+  elige bien el subtipo» (la skill es texto, D5): ticket propuesto.
 - **Decisiones del consejo sobre F20-07 aplicadas (01/12, pendientes de ratificar; D20).** Q1: el
   RAS 2000 Título E va «derogado», junto a la Res. 0330/2017 y el Título E de 2021, con su geometría
   como referencia histórica (el Título E de 2021 nunca para geometría). Q2: el filtro percolador
@@ -283,7 +294,7 @@ Pendientes conocidos de F14 (fase cerrada; no bloquean F17):
 
 ```powershell
 cargo test --workspace                       # 402 pruebas
-powershell -File scripts/mutar.ps1           # 166 mutaciones (~1 h); por ticket, -Solo <nombre>
+powershell -File scripts/mutar.ps1           # 170 mutaciones (~1 h); por ticket, -Solo <nombre>
 powershell -File scripts/empaquetar.ps1      # zip portable
 gh run list --limit 3                        # CI
 ```
