@@ -11,7 +11,7 @@
     "origins": { "desde": "origenes" },
     "construction_system": { "desde": "atributo_opcional", "clave": "sistema_constructivo", "si_falta": { "desde": "sin_dato" } },
     "cone_type": { "desde": "atributo_opcional", "clave": "tipo_cono", "si_falta": { "desde": "forma", "valor": "excentrico", "sin_fuente": true } },
-    "cover_diameter_mm": { "desde": "atributo_opcional", "clave": "diametro_tapa", "unidad": "mm", "si_falta": { "desde": "forma", "valor": 600, "unidad": "mm", "fuente": "CONAGUA, MAPAS Alcantarillado sanitario (México, 2009), p. 56, tabla 2.32: paso libre de 600 mm" } },
+    "cover_diameter_mm": { "desde": "atributo_opcional", "clave": "diametro_tapa", "unidad": "mm", "si_falta": { "desde": "forma", "valor": 600, "unidad": "mm", "fuente": "CONAGUA, MAPAS Alcantarillado sanitario (México, 2009), p. 56, tabla 2.32 (fila de pozo tangencial, aplicada por analogía): paso libre de 600 mm" } },
     "cover_class": { "desde": "atributo_opcional", "clave": "tipo_tapa", "si_falta": { "desde": "sin_dato" } },
     "connection_seal": { "desde": "atributo_opcional", "clave": "junta_conexion", "si_falta": { "desde": "sin_dato" } },
     "step_material": { "desde": "atributo_opcional", "clave": "material_escalones", "si_falta": { "desde": "sin_dato" } },

@@ -405,3 +405,31 @@ fn a_declared_pipe_to_manhole_joint_is_counted_once_per_pipe_and_not_drawn() {
     assert_eq!(seal.unit, "u");
     assert_eq!(seal.material.as_deref(), Some("anillo_epdm"));
 }
+
+/// Council of 01/12 on F20-09 (Q4): the MAPAS table 2.32 row for the 600 mm opening is the one of
+/// a tangential manhole, so the recipe and the ficha say it is applied by analogy.
+#[test]
+fn the_cover_opening_source_says_it_is_the_tangential_row_applied_by_analogy() {
+    const ANALOGY: &str = "fila de pozo tangencial, aplicada por analogía";
+    let contract: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(repo().join("tools/blender/build_manhole.receta.json")).unwrap(),
+    )
+    .unwrap();
+    let source = contract["parametros"]["cover_diameter_mm"]["si_falta"]["fuente"]
+        .as_str()
+        .expect("the 600 mm opening is cited");
+    assert!(
+        source.contains("tabla 2.32") && source.contains(ANALOGY),
+        "{source}"
+    );
+    let ficha =
+        std::fs::read_to_string(repo().join("docs/familias/fichas/saneamiento.pozo.inspeccion.md"))
+            .unwrap();
+    for line in ficha
+        .lines()
+        .filter(|l| l.contains("tabla 2.32]") || l.contains("tabla 2.32:"))
+    {
+        assert!(line.contains(ANALOGY), "{line}");
+    }
+    assert!(ficha.contains(ANALOGY));
+}

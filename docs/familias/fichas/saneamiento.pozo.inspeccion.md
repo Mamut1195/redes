@@ -108,7 +108,7 @@ hasta 500 mm): la ficha no elige, el diámetro es **dato del diseño**.
 | Cono prefabricado (ejemplo) | asimétrico, de Ø 120 a 60 cm, 1,20 m de alto | [R4] |
 | Anillo prefabricado (ejemplo) | 1,00 m de alto | [R4] |
 | Losa superior | 0,20 m; Ø 1,50 m con cono, Ø exterior del fuste sin cono | [R2 §5.4.6] |
-| Boca (paso libre de la tapa) | 600 mm | [R4]; 600 mm en pozo tangencial [R3 p. 56, tabla 2.32] |
+| Boca (paso libre de la tapa) | 600 mm | [R4]; 600 mm en pozo tangencial [R3 p. 56, tabla 2.32: fila de pozo tangencial, aplicada por analogía; consejo de F20-09, Q4] |
 | Marco | Ø exterior 850 mm | [R4] |
 | Tapa: clase de carga | D-400 (EN 124) en calzada; «tráfico pesado» | [R4]; [R2 §5.4.7] |
 | Escalones | cada 0,25 m, el primero a 0,25 m sobre la cañuela, hasta la tapa | [R2 §5.4.4] |
@@ -188,7 +188,7 @@ de fondo DI + 0,60 m, cono, anillos, cañuela y banqueta de ESSMAR) la conservan
 | `connections` | `conexiones` | dato del diseño | — | — | — |
 | `construction_system` | atributo opcional `sistema_constructivo` | adaptable al sitio | sin dato: cuerpo de una pieza | sí (vaciado en sitio o prefabricado) | [R2 §7]; [R4] |
 | `cone_type` | atributo opcional `tipo_cono` | adaptable al sitio | excéntrico: **forma, sin fuente** (las fuentes dan los dos tipos; ninguna elige el excéntrico) | sí (concéntrico o excéntrico) | [R3 p. 49]; [R2 §5.4.5]; [R4] |
-| `cover_diameter_mm` | atributo opcional `diametro_tapa` | adaptable al sitio | 600 mm de **paso libre** (consejo, Q3); el Ø exterior del marco es otro dato del catálogo | sí: 600 mm de paso libre | [R4]; [R3 p. 56, tabla 2.32] |
+| `cover_diameter_mm` | atributo opcional `diametro_tapa` | adaptable al sitio | 600 mm de **paso libre** (consejo, Q3); el Ø exterior del marco es otro dato del catálogo | sí: 600 mm de paso libre | [R4]; [R3 p. 56, tabla 2.32: fila de pozo tangencial, aplicada por analogía] |
 | `cover_class` | atributo opcional `tipo_tapa` | adaptable al sitio | sin dato (el despiece no pone clase) | — (D-400 en calzada en el ejemplo) | [R4]; [R2 §5.4.7] |
 | `step_material` | atributo opcional `material_escalones` | dato del producto (D22) | sin dato: `—` en el despiece (consejo) | — (PP, acero con epoxi, fundición plastificada según las fuentes) | [R4]; [R2 §5.4.4]; [R3 p. 55] |
 | `precast_base_height_m` | atributo opcional `altura_base` | adaptable al sitio | **forma, sin fuente**: lo que dejan los anillos enteros (entre 1 y 2 alturas de anillo) | sin fuente (el ejemplo no da la altura de la base) | — |
