@@ -1,0 +1,50 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_parshall_flume",
+  "componentes": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo (convergente, garganta y divergente)",
+      "cantidad": 0.5593,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "muros",
+      "descripcion": "muros de la canaleta",
+      "cantidad": 0.8501,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "canal_llegada",
+      "descripcion": "canal de llegada y transición al ancho D",
+      "cantidad": null,
+      "unidad": "m3",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": null,
+      "motivo": "el diseño no da la longitud del canal de llegada ni de su transición"
+    },
+    {
+      "componente": "limnimetro",
+      "descripcion": "regla limnimétrica o pozo de medición a 2/3 A",
+      "cantidad": null,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": null,
+      "motivo": "el diseño no declara la regla ni el pozo, ni la longitud A del muro convergente"
+    }
+  ]
+}

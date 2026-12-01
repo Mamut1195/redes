@@ -1,0 +1,39 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_intake_desander",
+  "componentes": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo",
+      "cantidad": 8.3125,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "muros",
+      "descripcion": "muros",
+      "cantidad": 10.0,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "purga",
+      "descripcion": "tubo de purga",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "pvc",
+      "dn_mm": 200,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    }
+  ]
+}

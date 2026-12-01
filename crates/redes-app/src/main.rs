@@ -796,13 +796,14 @@ fn piece_source_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
         let (_, bib) = s.bib.as_ref()?;
         bib.piezas.iter().find(|x| x.id == id)
     });
+    let adaptable = piece.map(piece_labels::adaptable_lines).unwrap_or_default();
     let Some((line, values)) = piece.and_then(piece_labels::piece_lines) else {
-        return Vec::new();
+        return adaptable_rows(adaptable);
     };
     let generic = |label: &str| label.contains(redes_core::catalogue::NO_MANUFACTURER_SPEC);
     // The values go first: the catalogue's source line is long and would push them out of view.
     let mut rows = vec![el().h(6.0), section("Pieza horneada")];
-    for value in values {
+    for value in values.into_iter().chain(adaptable) {
         rows.push(
             text(value.text)
                 .font(type_::LABEL)
@@ -817,6 +818,24 @@ fn piece_source_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
             .color(if generic(&line) { WARN } else { INK })
             .wrap(),
     );
+    rows
+}
+
+/// The measures adaptable to the site of a piece that reads no catalogue (D20, F20-02): what the
+/// design gave and, in amber, what the recipe drew with its own shape.
+fn adaptable_rows(lines: Vec<piece_labels::PieceLine>) -> Vec<El> {
+    if lines.is_empty() {
+        return Vec::new();
+    }
+    let mut rows = vec![el().h(6.0), section("Pieza horneada")];
+    for line in lines {
+        rows.push(
+            text(line.text)
+                .font(type_::LABEL)
+                .color(if line.generic { WARN } else { DIM })
+                .wrap(),
+        );
+    }
     rows
 }
 

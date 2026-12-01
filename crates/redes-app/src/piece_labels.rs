@@ -3,7 +3,7 @@
 //! recipe parameters keep their internal English names; only what is shown is translated. The
 //! «Despiece» lines read the breakdown of the piece the same way (D24).
 
-use redes_core::bake::{EXTRAS_PREFIX, piece_source};
+use redes_core::bake::{EXTRAS_PREFIX, ORIGIN_DESIGN, piece_origins, piece_source};
 use redes_core::biblioteca::Entrada;
 use redes_core::breakdown::{Component, quantity_text};
 use redes_core::catalogue::NO_MANUFACTURER_SPEC;
@@ -69,6 +69,51 @@ pub fn piece_lines(piece: &Entrada) -> Option<(String, Vec<PieceLine>)> {
         })
         .collect();
     Some((source_text(&line, ""), lines))
+}
+
+/// The Spanish label of each measure adaptable to the site (D20, F20-02).
+fn adaptable_label(param: &str) -> Option<&'static str> {
+    Some(match param {
+        "construction_system" => "sistema constructivo",
+        "cone_type" => "tipo de cono",
+        "cover_diameter_mm" => "diámetro de tapa",
+        "cover_class" => "clase de tapa",
+        "step_material" => "material de los escalones",
+        _ => return None,
+    })
+}
+
+/// One line per measure adaptable to the site: its value and whether the design gave it or the
+/// recipe drew its own shape (amber), as D20 asks the inspector to say.
+pub fn adaptable_lines(piece: &Entrada) -> Vec<PieceLine> {
+    piece_origins(piece)
+        .into_iter()
+        .map(|(param, origin)| {
+            let label = adaptable_label(&param).unwrap_or(param.as_str());
+            let raw = piece.extras.get(&format!("{EXTRAS_PREFIX}{param}"));
+            let shown = if param.ends_with("_mm") {
+                Shown::Millimetres
+            } else {
+                Shown::Text
+            };
+            // The manifest keeps a value in mm as it is: scale it to the metres `number` expects.
+            let value = match (raw.map(String::as_str), shown) {
+                (Some(text), Shown::Millimetres) => text
+                    .parse::<f64>()
+                    .map_or(SIN_DATO.to_string(), |mm| number(mm / 1000.0, shown)),
+                (raw, _) => value_text(raw, Shown::Text),
+            };
+            let text = if value == SIN_DATO {
+                format!("{label}: {origin}")
+            } else {
+                format!("{label}: {value} · {origin}")
+            };
+            PieceLine {
+                text,
+                generic: origin != ORIGIN_DESIGN,
+            }
+        })
+        .collect()
 }
 
 /// One line of the «Despiece» section: «tubo de longitud comercial: 17 u · PVC · DN 200 · fuente»,
@@ -349,6 +394,55 @@ mod tests {
             assert!(line.text.matches(NO_MANUFACTURER_SPEC).count() <= 1);
             assert!(!line.text.contains(SIN_DATO), "{}", line.text);
         }
+    }
+
+    /// F20-02 (D20): each adaptable measure says whether the design gave it or the recipe drew
+    /// its shape, in Spanish; every optional attribute of every recipe has a label.
+    #[test]
+    fn adaptable_measures_say_whether_the_design_gave_them() {
+        use redes_core::bake::{ORIGIN_NONE, ORIGIN_RECIPE, ORIGINS_EXTRA};
+        let mut names = Vec::new();
+        for r in recipes() {
+            for (name, source) in &r.recipe.params {
+                if matches!(source, ParamSource::OptionalAttribute { .. }) {
+                    names.push(name.clone());
+                }
+            }
+        }
+        assert!(names.contains(&"construction_system".to_string()));
+        for name in &names {
+            assert!(adaptable_label(name).is_some(), "no label for {name}");
+        }
+        let origins = serde_json::json!({
+            "cone_type": ORIGIN_DESIGN,
+            "construction_system": ORIGIN_NONE,
+            "cover_diameter_mm": ORIGIN_RECIPE,
+        })
+        .to_string();
+        let lines = adaptable_lines(&piece(&[
+            (ORIGINS_EXTRA, origins.as_str()),
+            ("horneado.cone_type", "concentrico"),
+            ("horneado.construction_system", "null"),
+            ("horneado.cover_diameter_mm", "600"),
+        ]));
+        assert_eq!(
+            lines,
+            [
+                PieceLine {
+                    text: "tipo de cono: concentrico · diseño".into(),
+                    generic: false
+                },
+                PieceLine {
+                    text: "sistema constructivo: sin dato del diseño".into(),
+                    generic: true
+                },
+                PieceLine {
+                    text: "diámetro de tapa: 600 mm · forma de la receta".into(),
+                    generic: true
+                },
+            ]
+        );
+        assert!(adaptable_lines(&piece(&[])).is_empty());
     }
 
     fn component(quantity: Option<f64>, reason: Option<&str>) -> Component {

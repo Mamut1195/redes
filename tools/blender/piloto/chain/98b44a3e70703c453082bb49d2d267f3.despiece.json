@@ -1,0 +1,50 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_shed",
+  "componentes": [
+    {
+      "componente": "muros",
+      "descripcion": "muros",
+      "cantidad": 7.9515,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "cubierta",
+      "descripcion": "losa de cubierta",
+      "cantidad": 3.4185,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "contrapiso",
+      "descripcion": "contrapiso",
+      "cantidad": null,
+      "unidad": "m3",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": null,
+      "motivo": "el diseño no da el espesor del contrapiso"
+    },
+    {
+      "componente": "vanos",
+      "descripcion": "puertas y ventanas",
+      "cantidad": null,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": null,
+      "motivo": "el diseño no da puertas ni ventanas"
+    }
+  ]
+}

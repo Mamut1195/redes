@@ -119,11 +119,13 @@ fn cube_glb() -> Vec<u8> {
 /// Keys the project's complete manholes should bake to.
 /// A breakdown that follows the manhole contract: what `build_manhole.py` writes (D24).
 fn manhole_breakdown() -> String {
+    let loaded = LoadedRecipe::load(&recipe_path()).unwrap();
+    let rings_reason = loaded.recipe.breakdown["anillos"].reason.clone();
     let row = |name: &str, quantity: serde_json::Value, unit: &str| {
         serde_json::json!({
             "componente": name, "descripcion": name, "cantidad": quantity, "unidad": unit,
             "material": "hormigon", "dn_mm": null, "clase": null, "fuente": "receta",
-            "motivo": if quantity.is_null() { serde_json::json!("no consta") } else { serde_json::Value::Null },
+            "motivo": if quantity.is_null() { serde_json::json!(rings_reason) } else { serde_json::Value::Null },
         })
     };
     serde_json::json!({
@@ -132,6 +134,7 @@ fn manhole_breakdown() -> String {
         "componentes": [
             row("losa_fondo", serde_json::json!(0.45), "m3"),
             row("cuerpo", serde_json::json!(1.08), "m3"),
+            row("losa_superior", serde_json::json!(0.28), "m3"),
             row("marco", serde_json::json!(1), "u"),
             row("tapa", serde_json::json!(1), "u"),
             row("anillos", serde_json::Value::Null, "u"),
@@ -241,8 +244,17 @@ fn cached_pieces_need_no_blender_and_missing_data_keeps_the_fallback() {
     assert_eq!(entry.archivo, bake::cached_glb_relative(&keys[0]));
     assert_eq!(
         entry.despiece.len(),
-        5,
+        6,
         "the breakdown reaches the manifest (D24)"
+    );
+    // F20-02: the manhole's adaptable measures say they are the recipe's shape (D20).
+    let origins = redes_core::bake::piece_origins(entry);
+    assert!(
+        origins.contains(&(
+            "cone_type".to_string(),
+            redes_core::bake::ORIGIN_RECIPE.to_string()
+        )),
+        "{origins:?}"
     );
 
     // The bill of materials adds up the two manholes and says why PZ-3 has none (F20-11).
@@ -266,7 +278,13 @@ fn cached_pieces_need_no_blender_and_missing_data_keeps_the_fallback() {
     assert_eq!(line("losa_fondo")["objetos"], 2);
     assert_eq!(line("tapa")["cantidad"], 2.0);
     assert!(line("anillos")["cantidad"].is_null());
-    assert_eq!(line("anillos")["motivos"][0], "no consta");
+    assert!(
+        line("anillos")["motivos"][0]
+            .as_str()
+            .unwrap()
+            .contains("sistema_constructivo"),
+        "{v}"
+    );
     assert_eq!(v["data"]["objetos"].as_array().unwrap().len(), 2);
     assert_eq!(v["data"]["sin_despiece"][0]["codigo"], "PZ-3", "{v}");
     let text = std::fs::read_to_string(&csv).unwrap();

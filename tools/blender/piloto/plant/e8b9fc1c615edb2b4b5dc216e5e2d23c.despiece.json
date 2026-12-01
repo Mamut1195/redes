@@ -1,0 +1,61 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_plant_uasb",
+  "componentes": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo",
+      "cantidad": 32.508,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "muros",
+      "descripcion": "muros perimetrales y divisorios",
+      "cantidad": 66.42,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "separadores",
+      "descripcion": "separadores trifásicos (campanas)",
+      "cantidad": 4,
+      "unidad": "u",
+      "material": "fibra_vidrio",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "canaletas",
+      "descripcion": "canaletas de recolección",
+      "cantidad": 2,
+      "unidad": "u",
+      "material": "acero_inoxidable",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "entradas",
+      "descripcion": "tubos de entrada",
+      "cantidad": 6,
+      "unidad": "u",
+      "material": "pvc",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    }
+  ]
+}

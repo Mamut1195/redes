@@ -1101,6 +1101,42 @@ $mutaciones = @(
         Prueba = "the_piece_table_says_what_the_recipes_say"
         Destino = "integridad"
         Que = "olvidar en la tabla de piezas la purga que dibuja su receta (F20-08b)"
+    },
+    @{
+        Nombre = "atributo-opcional-sin-diseno"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'Ok\(v\) => \(Ok\(v\), ORIGIN_DESIGN\),'
+        Reemplazo = 'Ok(_) => site_fallback(key, when_missing),'
+        Prueba = "an_optional_attribute_uses_the_design_or_says_it_is_the_recipe_shape"
+        Paquete = "redes-core"
+        Que = "dibujar siempre la forma de la receta aunque el diseno traiga la medida adaptable (F20-02)"
+    },
+    @{
+        Nombre = "origenes-sin-control"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'if optional != \(origins == 1\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "an_optional_attribute_falls_back_only_to_a_shape_and_reports_its_origin"
+        Paquete = "redes-core"
+        Que = "aceptar una receta con atributo opcional que no dice de donde salio cada valor (F20-02)"
+    },
+    @{
+        Nombre = "despiece-opcional-otro-motivo"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = ' && item\.reason == row\.reason'
+        Reemplazo = ''
+        Prueba = "an_optional_counted_component_may_be_missing_only_with_the_contract_reason"
+        Paquete = "redes-core"
+        Que = "aceptar anillos sin cantidad con un motivo que no es el del contrato (F20-02)"
+    },
+    @{
+        Nombre = "inspector-forma-sin-ambar"
+        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Patron = 'generic: origin != ORIGIN_DESIGN,'
+        Reemplazo = 'generic: false,'
+        Prueba = "adaptable_measures_say_whether_the_design_gave_them"
+        Paquete = "redes-app"
+        Que = "mostrar la forma de la receta como si fuera dato del diseno (F20-02)"
     }
 )
 

@@ -44,6 +44,22 @@ pub enum ParamSource {
         #[serde(rename = "unidad", default)]
         unit: Option<String>,
     },
+    /// A measure the designer adapts to the site (D20): the object's attribute when the design
+    /// gives it; without it, the recipe's shape or no value, and [`ParamSource::Origins`] says so.
+    #[serde(rename = "atributo_opcional")]
+    OptionalAttribute {
+        #[serde(rename = "clave")]
+        key: String,
+        #[serde(rename = "unidad", default)]
+        unit: Option<String>,
+        /// `forma` or `sin_dato`: never another datum of the object.
+        #[serde(rename = "si_falta")]
+        when_missing: Box<ParamSource>,
+    },
+    /// Where each [`ParamSource::OptionalAttribute`] of the set came from, by parameter:
+    /// [`ORIGIN_DESIGN`], [`ORIGIN_RECIPE`] or [`ORIGIN_NONE`], for the manifest and the viewer.
+    #[serde(rename = "origenes")]
+    Origins,
     /// Rim elevation minus invert elevation; both must come from the source.
     #[serde(rename = "tapa_menos_solera")]
     RimMinusInvert {
@@ -150,12 +166,24 @@ impl ParamSource {
     /// out. A catalogue value is given by hand when its fallback without a catalogue is data.
     fn is_given_by_hand(&self) -> bool {
         match self {
-            ParamSource::Shape { .. } | ParamSource::NoValue | ParamSource::Specification => false,
+            ParamSource::Shape { .. }
+            | ParamSource::NoValue
+            | ParamSource::Specification
+            | ParamSource::Origins => false,
             ParamSource::Catalogue { without_entry, .. } => without_entry.is_given_by_hand(),
             _ => true,
         }
     }
 }
+
+/// Origin of an optional attribute the design gives.
+pub const ORIGIN_DESIGN: &str = "diseño";
+/// Origin of an optional attribute the design leaves out and the recipe's shape stands in for.
+pub const ORIGIN_RECIPE: &str = "forma de la receta";
+/// Origin of an optional attribute the design leaves out and the recipe draws without.
+pub const ORIGIN_NONE: &str = "sin dato del diseño";
+/// Manifest extra with the origins of a piece's optional attributes (JSON object by parameter).
+pub const ORIGINS_EXTRA: &str = "horneado.origenes";
 
 /// A field of a catalogue row a recipe can read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
@@ -506,6 +534,10 @@ impl LoadedRecipe {
                 problems.join("; ")
             ));
         }
+        let problems = optional_attribute_problems(&recipe.params);
+        if !problems.is_empty() {
+            return Err(format!("E_RECETA_INVALIDA: {}", problems.join("; ")));
+        }
         let dir = contract.parent().unwrap_or(Path::new("."));
         let script = dir.join(format!("{name}.py"));
         let read = |path: &Path| {
@@ -607,6 +639,8 @@ impl Recipe {
             }
             ParamSource::System => Ok(Json::from(system_of(&node.family))),
             ParamSource::Shape { .. }
+            | ParamSource::OptionalAttribute { .. }
+            | ParamSource::Origins
             | ParamSource::Catalogue { .. }
             | ParamSource::NoValue
             | ParamSource::Specification => unreachable!("resolved by the recipe"),
@@ -636,6 +670,8 @@ impl Recipe {
             ParamSource::Subtype => Ok(Json::from(link.ty.clone())),
             ParamSource::Ports { .. } => Err(PORTS_MISSING.to_string()),
             ParamSource::Shape { .. }
+            | ParamSource::OptionalAttribute { .. }
+            | ParamSource::Origins
             | ParamSource::Catalogue { .. }
             | ParamSource::NoValue
             | ParamSource::Specification => unreachable!("resolved by the recipe"),
@@ -737,9 +773,29 @@ impl Recipe {
         let mut set = ParamSet::new();
         let mut missing = Vec::new();
         let mut sources: BTreeMap<String, String> = BTreeMap::new();
+        let mut origins = serde_json::Map::new();
         for (name, source) in &self.params {
             let value = match (source, lookup) {
-                (ParamSource::Specification, _) => continue,
+                (ParamSource::Specification | ParamSource::Origins, _) => continue,
+                (
+                    ParamSource::OptionalAttribute {
+                        key,
+                        unit,
+                        when_missing,
+                    },
+                    _,
+                ) => {
+                    let given = ParamSource::Attribute {
+                        key: key.clone(),
+                        unit: unit.clone(),
+                    };
+                    let (value, origin) = match data(name, &given) {
+                        Ok(v) => (Ok(v), ORIGIN_DESIGN),
+                        Err(_) => site_fallback(key, when_missing),
+                    };
+                    origins.insert(name.clone(), Json::from(origin));
+                    value
+                }
                 (
                     ParamSource::Catalogue {
                         field,
@@ -772,6 +828,10 @@ impl Recipe {
             }
         }
         for (name, source) in &self.params {
+            if matches!(source, ParamSource::Origins) {
+                set.insert(name.clone(), Json::Object(origins.clone()));
+                continue;
+            }
             if !matches!(source, ParamSource::Specification) {
                 continue;
             }
@@ -819,17 +879,17 @@ fn unit_mismatch(
     out: &mut Vec<String>,
 ) {
     let (declared, expected) = match source {
-        ParamSource::Attribute { key, unit } | ParamSource::AttributeMinusInvert { key, unit } => {
-            match def.attr(key) {
-                Some(a) => (unit.as_deref().unwrap_or(""), a.unit.symbol()),
-                None => {
-                    out.push(format!(
-                        "{name}: la familia {family} no tiene el atributo {key}"
-                    ));
-                    return;
-                }
+        ParamSource::Attribute { key, unit }
+        | ParamSource::AttributeMinusInvert { key, unit }
+        | ParamSource::OptionalAttribute { key, unit, .. } => match def.attr(key) {
+            Some(a) => (unit.as_deref().unwrap_or(""), a.unit.symbol()),
+            None => {
+                out.push(format!(
+                    "{name}: la familia {family} no tiene el atributo {key}"
+                ));
+                return;
             }
-        }
+        },
         ParamSource::RimMinusInvert { unit } | ParamSource::DrawingBore { unit } => {
             (unit.as_deref().unwrap_or(""), "m")
         }
@@ -859,13 +919,66 @@ fn unit_mismatch(
         | ParamSource::Ports { .. }
         | ParamSource::Shape { .. }
         | ParamSource::NoValue
-        | ParamSource::Specification => return,
+        | ParamSource::Specification
+        | ParamSource::Origins => return,
     };
     if declared != expected {
         out.push(format!(
             "{name}: unidad «{declared}», la familia {family} usa «{expected}»"
         ));
     }
+}
+
+/// An optional attribute falls back only to a shape or to no value, and its origin must reach the
+/// viewer: a recipe with one needs exactly one `origenes` parameter.
+fn optional_attribute_problems(params: &BTreeMap<String, ParamSource>) -> Vec<String> {
+    let mut out = Vec::new();
+    for (name, source) in params {
+        if let ParamSource::OptionalAttribute { when_missing, .. } = source
+            && !matches!(
+                **when_missing,
+                ParamSource::Shape { .. } | ParamSource::NoValue
+            )
+        {
+            out.push(format!("{name}: si_falta debe ser forma o sin_dato"));
+        }
+    }
+    let optional = params
+        .values()
+        .any(|s| matches!(s, ParamSource::OptionalAttribute { .. }));
+    let origins = params
+        .values()
+        .filter(|s| matches!(s, ParamSource::Origins))
+        .count();
+    if optional != (origins == 1) {
+        out.push(format!(
+            "{origins} parámetros origenes; se espera uno si hay atributo_opcional y ninguno si no"
+        ));
+    }
+    out
+}
+
+/// What stands in for an optional attribute the design leaves out, and its origin. A fallback
+/// that is not a shape nor `sin_dato` would be another datum: it is reported as the missing key.
+fn site_fallback(key: &str, when_missing: &ParamSource) -> (Result<Json, String>, &'static str) {
+    match when_missing {
+        ParamSource::Shape { value, .. } => (Ok(value.clone()), ORIGIN_RECIPE),
+        ParamSource::NoValue => (Ok(Json::Null), ORIGIN_NONE),
+        _ => (Err(key.to_string()), ORIGIN_NONE),
+    }
+}
+
+/// The origins of a baked piece's optional attributes, by parameter, as its manifest keeps them.
+pub fn piece_origins(piece: &Entrada) -> Vec<(String, String)> {
+    let Some(text) = piece.extras.get(ORIGINS_EXTRA) else {
+        return Vec::new();
+    };
+    let Ok(Json::Object(map)) = serde_json::from_str::<Json>(text) else {
+        return Vec::new();
+    };
+    map.into_iter()
+        .filter_map(|(k, v)| Some((k, v.as_str()?.to_string())))
+        .collect()
 }
 
 /// The value of a source the recipe itself fixes, whatever the object.
@@ -1484,6 +1597,15 @@ pub fn baked_entry(
         extras.insert(PLACEMENT_EXTRA.to_string(), mode.to_string());
     }
     extras.extend(specification_extras(&loaded.recipe, params));
+    if let Some(origins) = loaded
+        .recipe
+        .params
+        .iter()
+        .find(|(_, s)| matches!(s, ParamSource::Origins))
+        .and_then(|(name, _)| params.get(name))
+    {
+        extras.insert(ORIGINS_EXTRA.to_string(), origins.to_string());
+    }
     let baked_subtype = loaded
         .recipe
         .params
@@ -1607,6 +1729,118 @@ mod tests {
         assert_eq!(set.len(), r.recipe.params.len());
     }
 
+    /// F20-02 (D20): a measure adaptable to the site comes from the design when it gives it and,
+    /// without it, from the recipe's shape or no value; the set says which, for the viewer.
+    #[test]
+    fn an_optional_attribute_uses_the_design_or_says_it_is_the_recipe_shape() {
+        let r = repo_recipe();
+        let mut n = manhole();
+        for key in [
+            "sistema_constructivo",
+            "tipo_cono",
+            "diametro_tapa",
+            "tipo_tapa",
+            "material_escalones",
+        ] {
+            n.attrs.remove(key);
+        }
+        let set = r.recipe.params_for_node(&demo(), &n).unwrap();
+        assert_eq!(set["construction_system"], Json::Null);
+        assert_eq!(set["cone_type"], Json::from("excentrico"));
+        assert_eq!(set["cover_diameter_mm"], Json::from(600));
+        assert_eq!(set["cover_class"], Json::Null);
+        assert_eq!(
+            set["origins"],
+            serde_json::json!({
+                "construction_system": ORIGIN_NONE,
+                "cone_type": ORIGIN_RECIPE,
+                "cover_diameter_mm": ORIGIN_RECIPE,
+                "cover_class": ORIGIN_NONE,
+                "step_material": ORIGIN_RECIPE,
+            })
+        );
+
+        n.attrs.insert(
+            "sistema_constructivo".into(),
+            Value::Text("prefabricado".into()),
+        );
+        n.attrs
+            .insert("tipo_cono".into(), Value::Text("concentrico".into()));
+        n.attrs.insert("diametro_tapa".into(), Value::Num(700.0));
+        let given = r.recipe.params_for_node(&demo(), &n).unwrap();
+        assert_eq!(given["construction_system"], Json::from("prefabricado"));
+        assert_eq!(given["cone_type"], Json::from("concentrico"));
+        assert_eq!(given["cover_diameter_mm"], Json::from(700.0));
+        assert_eq!(given["origins"]["cone_type"], Json::from(ORIGIN_DESIGN));
+        assert_eq!(given["origins"]["cover_class"], Json::from(ORIGIN_NONE));
+        assert_ne!(r.key(&set), r.key(&given));
+
+        // A datum the design declares missing is not taken from the attribute either.
+        n.sin_dato.push("tipo_cono".into());
+        let declared_missing = r.recipe.params_for_node(&demo(), &n).unwrap();
+        assert_eq!(declared_missing["cone_type"], Json::from("excentrico"));
+        assert_eq!(
+            declared_missing["origins"]["cone_type"],
+            Json::from(ORIGIN_RECIPE)
+        );
+    }
+
+    #[test]
+    fn an_optional_attribute_falls_back_only_to_a_shape_and_reports_its_origin() {
+        let shape = ParamSource::Shape {
+            value: Json::from(1),
+            unit: None,
+        };
+        let optional = |when_missing: ParamSource| ParamSource::OptionalAttribute {
+            key: "k".into(),
+            unit: None,
+            when_missing: Box::new(when_missing),
+        };
+        let fine = BTreeMap::from([
+            ("a".to_string(), optional(shape.clone())),
+            ("b".to_string(), optional(ParamSource::NoValue)),
+            ("o".to_string(), ParamSource::Origins),
+        ]);
+        assert!(optional_attribute_problems(&fine).is_empty());
+        let datum = BTreeMap::from([
+            ("a".to_string(), optional(ParamSource::System)),
+            ("o".to_string(), ParamSource::Origins),
+        ]);
+        assert_eq!(
+            optional_attribute_problems(&datum),
+            vec!["a: si_falta debe ser forma o sin_dato"]
+        );
+        let silent = BTreeMap::from([("a".to_string(), optional(shape.clone()))]);
+        assert_eq!(optional_attribute_problems(&silent).len(), 1);
+        let stray = BTreeMap::from([("o".to_string(), ParamSource::Origins)]);
+        assert_eq!(optional_attribute_problems(&stray).len(), 1);
+        assert!(optional_attribute_problems(&BTreeMap::new()).is_empty());
+        assert_eq!(
+            site_fallback("k", &ParamSource::System),
+            (Err("k".to_string()), ORIGIN_NONE)
+        );
+    }
+
+    #[test]
+    fn a_baked_manhole_keeps_the_origins_of_its_adaptable_measures() {
+        let r = repo_recipe();
+        let set = r.recipe.params_for_node(&demo(), &manhole()).unwrap();
+        let mut piece: Entrada = serde_json::from_value(serde_json::json!({
+            "id": "x", "familia": "saneamiento.pozo", "archivo": "x.glb",
+            "escala": 1.0, "triangulos": 1, "dimensiones_m": [1.0, 1.0, 1.0], "bytes": 1,
+        }))
+        .unwrap();
+        assert!(piece_origins(&piece).is_empty());
+        piece
+            .extras
+            .insert(ORIGINS_EXTRA.into(), set["origins"].to_string());
+        let origins = piece_origins(&piece);
+        assert_eq!(origins.len(), 5, "{origins:?}");
+        assert!(origins.contains(&("cone_type".to_string(), ORIGIN_RECIPE.to_string())));
+        piece.extras.insert(ORIGINS_EXTRA.into(), "[]".into());
+        assert!(piece_origins(&piece).is_empty());
+    }
+
     #[test]
     fn a_derived_depth_carries_no_float_noise() {
         let r = repo_recipe();
@@ -1674,7 +1908,10 @@ mod tests {
         let full = r.recipe.params_for_node(&demo(), &manhole()).unwrap();
         let data: ParamSet = full
             .iter()
-            .filter(|(k, _)| !matches!(r.recipe.params[*k], ParamSource::Shape { .. }))
+            .filter(|(k, _)| {
+                r.recipe.params[*k].is_given_by_hand()
+                    && !matches!(r.recipe.params[*k], ParamSource::OptionalAttribute { .. })
+            })
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
         assert_eq!(r.recipe.params_from_given(&data).unwrap(), full);

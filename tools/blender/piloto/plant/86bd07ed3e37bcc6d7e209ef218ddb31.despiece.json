@@ -1,0 +1,61 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_plant_drying_bed",
+  "componentes": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo",
+      "cantidad": 20.832,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "muros",
+      "descripcion": "muros perimetrales y divisorios",
+      "cantidad": 11.36,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "grava",
+      "descripcion": "capa de grava",
+      "cantidad": 23.2,
+      "unidad": "m3",
+      "material": "grava",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "arena",
+      "descripcion": "capa de arena",
+      "cantidad": 27.84,
+      "unidad": "m3",
+      "material": "arena",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "drenes",
+      "descripcion": "tubos de drenaje (uno por celda)",
+      "cantidad": 3,
+      "unidad": "u",
+      "material": "pvc",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    }
+  ]
+}

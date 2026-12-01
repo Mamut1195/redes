@@ -1,9 +1,11 @@
-//! Contract of the pilot baked manhole (F17-03), without Blender.
+//! Contract of the pilot baked manholes (F17-03, F20-02), without Blender.
 //!
-//! `tools/blender/piloto/` versions one bake of the manhole recipe: its data parameters
-//! (`piloto.json`) and the `.glb` named after the key the current recipe gives them. If the recipe
-//! or its driver changes, the name no longer matches and this test asks for a rebake (docs/17
-//! section F17-03); the rest checks the structure the viewer relies on.
+//! `tools/blender/piloto/` versions two bakes of the manhole recipe: one whose design does not
+//! declare its construction system (`piloto.json`) and a precast one (`piloto_prefabricado.json`),
+//! each with the `.glb` named after the key the current recipe gives them. If the recipe or its
+//! driver changes, the name no longer matches and this test asks for a rebake (docs/17 section
+//! F17-03); the rest checks the structure the viewer relies on and the measures of the approved
+//! ficha (docs/familias/fichas/saneamiento.pozo.inspeccion.md).
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -12,16 +14,23 @@ use redes_core::bake::{LoadedRecipe, ParamSet};
 use redes_core::biblioteca::{self, ANCLA_SOLERA};
 use redes_core::breakdown::{self, Component};
 
+const UNDECLARED: &str = "piloto.json";
+const PRECAST: &str = "piloto_prefabricado.json";
+
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn pilot() -> (ParamSet, Vec<u8>) {
-    let loaded = LoadedRecipe::load(&repo().join("tools/blender/build_manhole.receta.json"))
-        .expect("the manhole recipe loads");
+fn recipe() -> LoadedRecipe {
+    LoadedRecipe::load(&repo().join("tools/blender/build_manhole.receta.json"))
+        .expect("the manhole recipe loads")
+}
+
+fn pilot(file: &str) -> (ParamSet, Vec<u8>) {
+    let loaded = recipe();
     let dir = repo().join("tools/blender/piloto");
     let given: ParamSet =
-        serde_json::from_str(&std::fs::read_to_string(dir.join("piloto.json")).unwrap()).unwrap();
+        serde_json::from_str(&std::fs::read_to_string(dir.join(file)).unwrap()).unwrap();
     let set = loaded
         .recipe
         .params_from_given(&given)
@@ -31,7 +40,7 @@ fn pilot() -> (ParamSet, Vec<u8>) {
         panic!(
             "no tools/blender/piloto/{key}.glb: the recipe changed, rebake the pilot with\n\
              redes biblioteca hornear --receta tools/blender/build_manhole.receta.json \
-             --parametros tools/blender/piloto/piloto.json --carpeta <tmp> --sin-blend\n\
+             --parametros tools/blender/piloto/{file} --carpeta <tmp> --sin-blend\n\
              and copy <tmp>/biblioteca/horneado/{key}.glb and {key}.despiece.json there"
         )
     });
@@ -43,21 +52,69 @@ fn gltf_json(glb: &[u8]) -> serde_json::Value {
     serde_json::from_slice(&glb[20..20 + len]).unwrap()
 }
 
-#[test]
-fn the_pilot_is_one_closed_solid_per_part_with_its_own_material() {
-    let (set, glb) = pilot();
-    let doc = gltf_json(&glb);
-    let parts: BTreeSet<String> = doc["nodes"]
+fn parts_of(glb: &[u8]) -> BTreeSet<String> {
+    gltf_json(glb)["nodes"]
         .as_array()
         .unwrap()
         .iter()
         .filter(|n| n.get("mesh").is_some())
         .map(|n| n["extras"]["redes_parte"].as_str().unwrap().to_string())
-        .collect();
+        .collect()
+}
+
+/// Bounds of one part's mesh in the piece frame (Z up), from its POSITION accessor. The glTF is
+/// Y up, so its Y is the height; the part is turned only about the vertical axis.
+fn part_bounds(glb: &[u8], object: &str) -> ([f64; 3], [f64; 3]) {
+    let doc = gltf_json(glb);
+    let node = doc["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["name"] == format!("saneamiento_pozo__inspeccion__{object}"))
+        .unwrap_or_else(|| panic!("no object {object}"));
+    let mesh = &doc["meshes"][node["mesh"].as_u64().unwrap() as usize];
+    let accessor = mesh["primitives"][0]["attributes"]["POSITION"]
+        .as_u64()
+        .unwrap() as usize;
+    let read = |key: &str| {
+        let v = &doc["accessors"][accessor][key];
+        let f = |i: usize| v[i].as_f64().unwrap();
+        // glTF (x, y, z) is the piece's (x, z, -y).
+        [f(0), -f(2), f(1)]
+    };
+    let (a, b) = (read("min"), read("max"));
+    ([a[0], a[1].min(b[1]), a[2]], [b[0], a[1].max(b[1]), b[2]])
+}
+
+fn breakdown_of(file: &str) -> Vec<Component> {
+    let loaded = recipe();
+    let (set, _) = pilot(file);
+    let key = loaded.key(&set);
+    let path = repo().join(format!("tools/blender/piloto/{key}.despiece.json"));
+    let bytes =
+        std::fs::read(&path).unwrap_or_else(|_| panic!("no {}: rebake the pilot", path.display()));
+    breakdown::read_piece_breakdown(&bytes, &loaded.recipe.breakdown)
+        .expect("the breakdown follows its contract")
+}
+
+fn row<'a>(rows: &'a [Component], name: &str) -> &'a Component {
+    rows.iter()
+        .find(|r| r.name == name)
+        .unwrap_or_else(|| panic!("no {name} in {rows:?}"))
+}
+
+fn f(set: &ParamSet, name: &str) -> f64 {
+    set[name].as_f64().unwrap()
+}
+
+#[test]
+fn the_pilot_is_one_closed_solid_per_part_with_its_own_material() {
+    let (set, glb) = pilot(UNDECLARED);
     let expected: BTreeSet<String> = [
         "losa_fondo",
         "cuerpo",
         "cono",
+        "losa_superior",
         "marco",
         "tapa",
         "escalones",
@@ -66,7 +123,7 @@ fn the_pilot_is_one_closed_solid_per_part_with_its_own_material() {
     .iter()
     .map(|s| s.to_string())
     .collect();
-    assert_eq!(parts, expected);
+    assert_eq!(parts_of(&glb), expected);
 
     let measured = biblioteca::cantidades_glb(&glb).unwrap();
     assert!(
@@ -93,28 +150,29 @@ fn the_pilot_is_one_closed_solid_per_part_with_its_own_material() {
 
 #[test]
 fn the_pilot_sits_on_its_slab_and_reaches_the_rim() {
-    let (set, glb) = pilot();
-    let model = biblioteca::leer_glb(&glb).unwrap();
-    let slab = set["base_thickness_m"].as_f64().unwrap();
-    let depth = set["depth_m"].as_f64().unwrap();
-    assert!(model.bbox.min[2].abs() < 1e-5, "base at z = 0");
-    assert!(
-        (model.bbox.max[2] - (slab + depth)).abs() < 1e-4,
-        "top {} = slab + depth",
-        model.bbox.max[2]
-    );
-    let anchors = biblioteca::anclas_de_glb(&glb).unwrap();
-    let invert = anchors[ANCLA_SOLERA];
-    assert!((invert[2] as f64 - slab).abs() < 1e-5, "{invert:?}");
+    for file in [UNDECLARED, PRECAST] {
+        let (set, glb) = pilot(file);
+        let model = biblioteca::leer_glb(&glb).unwrap();
+        let slab = f(&set, "base_thickness_m");
+        let depth = f(&set, "depth_m");
+        assert!(model.bbox.min[2].abs() < 1e-5, "{file}: base at z = 0");
+        assert!(
+            (model.bbox.max[2] - (slab + depth)).abs() < 1e-4,
+            "{file}: top {} = slab + depth",
+            model.bbox.max[2]
+        );
+        let anchors = biblioteca::anclas_de_glb(&glb).unwrap();
+        let invert = anchors[ANCLA_SOLERA];
+        assert!((invert[2] as f64 - slab).abs() < 1e-5, "{invert:?}");
+    }
 }
 
 #[test]
 fn the_pilot_has_one_anchor_per_pipe_at_its_invert() {
-    let (set, glb) = pilot();
+    let (set, glb) = pilot(UNDECLARED);
     let anchors = biblioteca::anclas_de_glb(&glb).unwrap();
-    let slab = set["base_thickness_m"].as_f64().unwrap();
-    let outer =
-        set["inner_diameter_m"].as_f64().unwrap() / 2.0 + set["wall_thickness_m"].as_f64().unwrap();
+    let slab = f(&set, "base_thickness_m");
+    let outer = f(&set, "inner_diameter_m") / 2.0 + f(&set, "wall_thickness_m");
     let pipes = set["connections"].as_array().unwrap();
     assert!(pipes.len() >= 2);
     for c in pipes {
@@ -135,51 +193,60 @@ fn the_pilot_has_one_anchor_per_pipe_at_its_invert() {
     assert_eq!(anchors.len(), pipes.len() + 1, "pipes plus the invert");
 }
 
-/// The breakdown versioned next to the pilot `.glb` (D24, F20-10), checked against the contract.
-fn pilot_breakdown() -> Vec<Component> {
-    let loaded = LoadedRecipe::load(&repo().join("tools/blender/build_manhole.receta.json"))
-        .expect("the manhole recipe loads");
-    let (set, _) = pilot();
-    let key = loaded.key(&set);
-    let path = repo().join(format!("tools/blender/piloto/{key}.despiece.json"));
-    let bytes =
-        std::fs::read(&path).unwrap_or_else(|_| panic!("no {}: rebake the pilot", path.display()));
-    breakdown::read_piece_breakdown(&bytes, &loaded.recipe.breakdown)
-        .expect("the breakdown follows its contract")
+/// Rungs from step_first_height_m over the bench top (3/4 of the outlet DN over its invert) every
+/// step_spacing_m up to step_top_clearance_m under the cone top, which sits under the top slab
+/// (and the adjusting ring if precast).
+fn expected_rungs(set: &ParamSet, adjusting: f64) -> f64 {
+    let outlet = set["connections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"].as_str().unwrap().starts_with("salida"))
+        .unwrap();
+    let bench = outlet["invert_rise_m"].as_f64().unwrap()
+        + f(set, "channel_depth_ratio") * outlet["dn_mm"].as_f64().unwrap() / 1000.0;
+    let first = bench + f(set, "step_first_height_m");
+    let spacing = f(set, "step_spacing_m");
+    let cone_top = f(set, "depth_m") - f(set, "top_slab_thickness_m") - adjusting;
+    let top = cone_top - f(set, "step_top_clearance_m");
+    ((top - first) / spacing + 1e-9).floor() + 1.0
 }
 
 #[test]
-fn the_pilot_breakdown_lists_slab_barrel_cone_rungs_frame_and_cover() {
-    let rows = pilot_breakdown();
-    let by_name = |name: &str| {
-        rows.iter()
-            .find(|r| r.name == name)
-            .unwrap_or_else(|| panic!("no {name} in {rows:?}"))
-    };
-    for concrete in ["losa_fondo", "cuerpo", "cono", "banqueta"] {
-        let row = by_name(concrete);
+fn the_pilot_breakdown_lists_slab_barrel_cone_top_slab_rungs_frame_and_cover() {
+    let rows = breakdown_of(UNDECLARED);
+    for concrete in ["losa_fondo", "cuerpo", "cono", "losa_superior", "banqueta"] {
+        let row = row(&rows, concrete);
         assert_eq!(row.unit, "m3");
         assert!(row.quantity.unwrap() > 0.0, "{row:?}");
         assert_eq!(row.material.as_deref(), Some("hormigon"));
     }
-    let (set, glb) = pilot();
-    // Rungs from 0.40 m over the invert every 0.30 m up to 0.25 m under the cone top.
-    let first = set["step_first_height_m"].as_f64().unwrap();
-    let spacing = set["step_spacing_m"].as_f64().unwrap();
-    let cone_top = set["depth_m"].as_f64().unwrap() - set["frame_height_m"].as_f64().unwrap();
-    let top = cone_top - set["step_top_clearance_m"].as_f64().unwrap();
-    let rungs = ((top - first) / spacing + 1e-9).floor() + 1.0;
-    assert_eq!(by_name("escalones").quantity, Some(rungs));
-    assert_eq!(by_name("escalones").unit, "u");
-    assert_eq!(by_name("marco").quantity, Some(1.0));
-    assert_eq!(by_name("tapa").quantity, Some(1.0));
-    let rings = by_name("anillos");
-    assert_eq!(rings.quantity, None);
-    assert!(rings.reason.as_deref().unwrap().contains("no declara"));
-    assert!(
-        rows.iter().all(|r| r.name != "losa_superior"),
-        "a deep pilot has a cone"
+    let (set, glb) = pilot(UNDECLARED);
+    assert_eq!(
+        row(&rows, "escalones").quantity,
+        Some(expected_rungs(&set, 0.0))
     );
+    assert_eq!(row(&rows, "escalones").unit, "u");
+    assert_eq!(row(&rows, "marco").quantity, Some(1.0));
+    assert_eq!(row(&rows, "tapa").quantity, Some(1.0));
+    assert_eq!(
+        row(&rows, "tapa").class,
+        None,
+        "no cover class: nothing invented"
+    );
+    // The design does not declare the system: one body, and the rings `—` with why.
+    let rings = row(&rows, "anillos");
+    assert_eq!(rings.quantity, None);
+    assert!(
+        rings
+            .reason
+            .as_deref()
+            .unwrap()
+            .contains("sistema_constructivo")
+    );
+    for precast in ["base_prefabricada", "cono_prefabricado", "ajuste"] {
+        assert!(rows.iter().all(|r| r.name != precast), "{precast}");
+    }
 
     // The concrete of the breakdown is the concrete the .glb measures, part by part.
     let concrete: f64 = rows
@@ -192,4 +259,100 @@ fn the_pilot_breakdown_lists_slab_barrel_cone_rungs_frame_and_cover() {
         (concrete - measured).abs() < 1e-3,
         "breakdown {concrete} m3 vs .glb {measured} m3"
     );
+}
+
+/// P9 of the ficha: the bottom slab is the inner diameter plus 0.60 m (ESSMAR table 2).
+#[test]
+fn the_bottom_slab_is_the_inner_diameter_plus_its_projection() {
+    let (set, glb) = pilot(UNDECLARED);
+    let (min, max) = part_bounds(&glb, "losa_fondo");
+    let width = f(&set, "inner_diameter_m") + 2.0 * f(&set, "base_projection_m");
+    assert!((width - 1.8).abs() < 1e-9, "the pilot is the ESSMAR case");
+    for k in 0..2 {
+        assert!((max[k] - min[k] - width).abs() < 1e-3, "{min:?} {max:?}");
+    }
+}
+
+/// P5: the bench stands 3/4 of the outlet DN over its invert, sloping up from the channels, and
+/// the outlet channel reaches down to the invert.
+#[test]
+fn the_bench_stands_three_quarters_of_the_outlet_and_its_channel_reaches_the_invert() {
+    let (set, glb) = pilot(UNDECLARED);
+    let invert = f(&set, "base_thickness_m");
+    let outlet = set["connections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"].as_str().unwrap().starts_with("salida"))
+        .unwrap();
+    let dn = outlet["dn_mm"].as_f64().unwrap() / 1000.0;
+    let bench = invert + f(&set, "channel_depth_ratio") * dn;
+    let rise = f(&set, "bench_slope") * f(&set, "inner_diameter_m") / 2.0;
+    let (min, max) = part_bounds(&glb, "banqueta");
+    assert!((min[2] - invert).abs() < 1e-4, "bottom {}", min[2]);
+    assert!(
+        max[2] > bench + 1e-3 && max[2] <= bench + rise + 1e-4,
+        "top {} vs bench {bench} + slope up to {rise}",
+        max[2]
+    );
+}
+
+#[test]
+fn a_precast_pilot_is_a_base_rings_cone_and_adjusting_ring() {
+    let (set, glb) = pilot(PRECAST);
+    assert_eq!(set["construction_system"], "prefabricado");
+    let parts = parts_of(&glb);
+    for part in [
+        "losa_fondo",
+        "base_prefabricada",
+        "anillos",
+        "cono_prefabricado",
+        "ajuste",
+        "losa_superior",
+        "banqueta",
+        "escalones",
+        "marco",
+        "tapa",
+    ] {
+        assert!(parts.contains(part), "{part} in {parts:?}");
+    }
+    assert!(
+        !parts.contains("cuerpo") && !parts.contains("cono"),
+        "{parts:?}"
+    );
+
+    let rows = breakdown_of(PRECAST);
+    let invert = f(&set, "base_thickness_m");
+    let ring = f(&set, "precast_ring_height_m");
+    let barrel = f(&set, "depth_m")
+        - f(&set, "top_slab_thickness_m")
+        - f(&set, "adjusting_ring_height_m")
+        - f(&set, "precast_cone_height_m");
+    let rings = (barrel / ring + 1e-9).floor() - 1.0;
+    assert_eq!(row(&rows, "anillos").quantity, Some(rings));
+    assert!(rings >= 2.0, "the pilot shows more than one ring");
+    for one in ["base_prefabricada", "cono_prefabricado", "ajuste"] {
+        assert_eq!(row(&rows, one).quantity, Some(1.0), "{one}");
+        assert_eq!(row(&rows, one).unit, "u");
+    }
+    // The base takes what whole rings leave: between one and two ring heights.
+    let (min, max) = part_bounds(&glb, "base_prefabricada");
+    let base = max[2] - min[2];
+    assert!((min[2] - invert).abs() < 1e-4);
+    assert!((ring - 1e-6..2.0 * ring).contains(&base), "base {base}");
+    assert!((base + rings * ring - barrel).abs() < 1e-4);
+    assert_eq!(
+        row(&rows, "escalones").quantity,
+        Some(expected_rungs(&set, f(&set, "adjusting_ring_height_m")))
+    );
+    // The cover class the design gives reaches the breakdown.
+    assert_eq!(
+        row(&rows, "tapa").class.as_deref(),
+        Some("vehicular_pesada")
+    );
+    assert_eq!(
+        row(&rows, "marco").class.as_deref(),
+        Some("vehicular_pesada")
+    );
+    assert!(biblioteca::cantidades_glb(&glb).unwrap().cerrada());
 }

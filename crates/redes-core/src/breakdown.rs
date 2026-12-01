@@ -221,6 +221,9 @@ pub fn breakdown_problems(rows: &[Component], contract: &Contract) -> Vec<String
                 out.push(format!("{}: sin_dato con cantidad {q}", row.name));
             }
             (Measure::Missing, None) => {}
+            // An optional component the recipe could not draw because the design does not say
+            // whether the piece has it (precast rings): `—` with the contract's reason.
+            (_, None) if item.optional && row.reason.is_some() && item.reason == row.reason => {}
             (_, Some(q)) if q.is_finite() && q >= 0.0 => {}
             (_, q) => out.push(format!("{}: cantidad {q:?}", row.name)),
         }
@@ -581,6 +584,50 @@ mod tests {
             row("anillos", None, "u"),
         ];
         assert_eq!(breakdown_problems(&impossible, &contract).len(), 2);
+    }
+
+    /// F20-02: precast rings are counted when the design says the manhole is precast, and are `—`
+    /// with the contract's reason when it does not say; a reason of its own is not accepted.
+    #[test]
+    fn an_optional_counted_component_may_be_missing_only_with_the_contract_reason() {
+        let mut contract = manhole_contract();
+        contract.insert(
+            "anillos".into(),
+            item(
+                serde_json::json!({"medida": "piezas", "descripcion": "anillos",
+                "fuente": ["receta"], "opcional": true, "motivo": "no consta"}),
+            ),
+        );
+        let counted = [
+            row("losa_fondo", Some(0.45), "m3"),
+            row("tapa", Some(1.0), "u"),
+            row("anillos", Some(2.0), "u"),
+        ];
+        assert!(breakdown_problems(&counted, &contract).is_empty());
+        let undeclared = [
+            row("losa_fondo", Some(0.45), "m3"),
+            row("tapa", Some(1.0), "u"),
+            row("anillos", None, "u"),
+        ];
+        assert!(breakdown_problems(&undeclared, &contract).is_empty());
+        let other_reason = [
+            row("losa_fondo", Some(0.45), "m3"),
+            row("tapa", Some(1.0), "u"),
+            Component {
+                reason: Some("otra".into()),
+                ..row("anillos", None, "u")
+            },
+        ];
+        assert_eq!(
+            breakdown_problems(&other_reason, &contract),
+            vec!["anillos: cantidad None"]
+        );
+        let mut required = contract.clone();
+        required.get_mut("anillos").unwrap().optional = false;
+        assert_eq!(
+            breakdown_problems(&undeclared, &required),
+            vec!["anillos: cantidad None"]
+        );
     }
 
     #[test]

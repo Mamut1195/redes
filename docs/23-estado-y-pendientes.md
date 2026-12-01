@@ -53,6 +53,18 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **F20-02 hecho (30/11), pendiente de aprobación del usuario.** Parte A: fichas de alcantarillado en
+  borrador en `docs/familias/fichas/` (`saneamiento.pozo.caida`, `.camara`, `.sumidero`,
+  `.acometida`, `.descarga`), con OS.070 (Perú), CPE INEN 5 9-1 y EMAAP-Q (Ecuador) leídos por
+  fin; sus «qué cambia en la receta» son propuestas. Parte B: la receta del pozo de inspección sigue
+  la ficha aprobada (P1–P3, P5–P9): fuente `atributo_opcional` + `origenes` en `redes.receta/1`
+  (`sistema_constructivo`, `tipo_cono`, `diametro_tapa`, `tipo_tapa`, `material_escalones`; sin el
+  dato, forma de la receta y el inspector lo dice), cuerpo prefabricado en base, anillos, cono y
+  ajuste; losa superior; cañuelas semicirculares por tubo y banqueta al 5 %; escalones 0,25/0,25 m;
+  losa de fondo DI + 0,60 m. `redes_bake.py` cambió (componente opcional «sin dato del diseño»), así
+  que todos los pilotos se rehornearon. Capturas en `out/f20-02/` (`LEEME.md`). Abiertos: P4 (junta
+  tubo–pozo, a F20-03), juntas entre anillos, P10; la banqueta es un campo de alturas facetado y pesa ≈ 160 kB del `.glb` (ticket: malla alineada con cada cañuela); la app no tiene corte por línea de comandos (las vistas interiores salieron de Blender).
+
 - **F20-10 y F20-11 hechos (30/11), pendientes de que el usuario apruebe `out/f20-10/` (3 capturas y
   `LEEME.md`) y la lista de materiales `out/f20-11/lista-materiales.csv`.** Cada receta escribe
   `<clave>.despiece.json` según el contrato `despiece` de su `.receta.json` (docs/04 §5.7); el pozo

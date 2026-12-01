@@ -1,7 +1,7 @@
 //! Huecos del registro (docs/20 §4 y §5), aplicados sobre el catálogo base.
 //!
 //! Se mantiene aquí, como dato, lo que el registro original no tenía: 17 subtipos que faltaban en
-//! familias existentes y 62 atributos nuevos. Las 13 claves retiradas (docs/20 §4.2) ya no están en
+//! familias existentes y 64 atributos nuevos. Las 13 claves retiradas (docs/20 §4.2) ya no están en
 //! el catálogo base y no tienen alias. El motor no cambia: `build()` construye el catálogo y luego
 //! llama a [`aplicar`].
 
@@ -307,6 +307,23 @@ const ATTRS: &[(&str, &[AttrSpec])] = &[
                 "Sistema constructivo",
                 "none",
                 "enum:fundido|prefabricado",
+                false,
+                "mat",
+            ),
+            // F20-02: adaptable to the site (D20); without them the recipe draws its shape.
+            (
+                "tipo_cono",
+                "Tipo de cono",
+                "none",
+                "enum:excentrico|concentrico",
+                false,
+                "est",
+            ),
+            (
+                "material_escalones",
+                "Material de los escalones",
+                "none",
+                "text",
                 false,
                 "mat",
             ),

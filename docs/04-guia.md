@@ -657,7 +657,11 @@ El DXF es el que se abre en AutoCAD/Civil 3D/BricsCAD para el **detallado y el D
 
 Cada familia dibujada con Blender es una receta en `tools/blender/`: el guion `X.py` y su contrato
 `X.receta.json`, que dice de dónde sale cada parámetro (`atributo` del objeto, `tapa_menos_solera`
-o `forma`, un detalle de dibujo fijado por la receta). `hornear` resuelve los parámetros de cada
+o `forma`, un detalle de dibujo fijado por la receta). Una medida adaptable al sitio es un
+`atributo_opcional` (F20-02, D20): si el diseño la trae se usa; si no, la receta dibuja con su forma
+o sin el dato, y el inspector lo dice en «Pieza horneada» («tipo de cono: excentrico · forma de la
+receta», en ámbar; «sistema constructivo: sin dato del diseño»). En el pozo son
+`sistema_constructivo`, `tipo_cono`, `diametro_tapa`, `tipo_tapa` y `material_escalones`. `hornear` resuelve los parámetros de cada
 objeto, busca su `.glb` en la caché y solo llama a Blender, en **un** proceso, para los que faltan.
 
 ```powershell
@@ -729,9 +733,13 @@ un despiece que no cumple su contrato da `E_DESPIECE_INVALIDO` al guardarlo en e
 
 Qué trae cada receta:
 
-- **Pozo** (`build_manhole`): `losa_fondo`, `cuerpo`, `cono` (o `losa_superior` en un pozo poco
-  profundo), `banqueta` en m³; `escalones`, `marco` y `tapa` en unidades; `anillos` `—` (el diseño
-  no dice si el cuerpo va en anillos prefabricados).
+- **Pozo** (`build_manhole`, F20-02): sigue el sistema constructivo que declara el diseño
+  (`sistema_constructivo`). Vaciado en sitio (`fundido`): `losa_fondo`, `cuerpo`, `cono` (si el pozo
+  mide más de 1,45 m), `losa_superior` y `banqueta` en m³. Prefabricado: `losa_fondo`, `losa_superior`
+  y `banqueta` en m³, y `base_prefabricada`, `anillos` (de 1,00 m), `cono_prefabricado` y `ajuste` en
+  unidades. Sin el dato, el cuerpo de una pieza en m³ y `anillos` `—` con el motivo: el sistema no se
+  supone. En los tres, `escalones`, `marco` y `tapa` en unidades; `marco` y `tapa` llevan la clase de
+  `tipo_tapa` si el diseño la trae. La cama de apoyo no se dibuja ni se cuenta (D4).
 - **Tubería** (`build_pipe`): un tramo comercial es `cuerpo` (el tubo), `campana` o `cordon`
   (termofusión) y `junta` (anillo de caucho), 1 u cada uno. En el proyecto se multiplica por los
   tubos del tramo: ⌈longitud del tramo (3D si sus cotas son dato) / longitud de tubo del

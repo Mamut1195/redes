@@ -26,6 +26,15 @@ BREAKDOWN_SUFFIX = ".despiece.json"
 MEASURED_UNITS = {"volumen": "m3", "piezas": "u"}
 FROM_CATALOGUE = "catálogo"
 
+# Optional components of the current set that the recipe could not draw because the design does
+# not say whether the piece has them: each gets a `—` row with the contract's reason.
+_undeclared = set()
+
+
+def undeclared_by_design(name):
+    """Called by a recipe's build: the design leaves this optional component undecided."""
+    _undeclared.add(name)
+
 
 def recipe_contract(script_path):
     recipe = os.path.splitext(script_path)[0] + ".receta.json"
@@ -82,6 +91,7 @@ def run(script_path, validate, build):
         # Each set starts from an empty scene: datablock names stay the same as in a
         # one-set process, which keeps batch output byte-identical to single bakes.
         bpy.ops.wm.read_factory_settings(use_empty=True)
+        _undeclared.clear()
         build(job)
         breakdown = piece_breakdown(job, contract, script_path)
         export_glb(job["output"])
@@ -112,10 +122,17 @@ def piece_breakdown(p, contract, script_path):
         if measure == "no_se_cuenta":
             continue
         if measure == "sin_dato":
-            rows.append(missing_row(name, item, p))
+            rows.append(missing_row(name, item, p, item["unidad"]))
             continue
         objects = parts.get(name, [])
+        if objects and name in _undeclared:
+            sys.exit(f"{name} is drawn and also undeclared by the design")
         if not objects:
+            if name in _undeclared:
+                if not (item.get("opcional") and item.get("motivo")):
+                    sys.exit(f"{name} is undeclared by the design but not optional with a motivo")
+                rows.append(missing_row(name, item, p, MEASURED_UNITS[measure]))
+                continue
             if item.get("opcional"):
                 continue
             sys.exit(f"despiece declares {name} but the recipe drew no part with that name")
@@ -185,14 +202,14 @@ def mesh_volume(mesh):
     return total / 6.0
 
 
-def missing_row(name, item, p):
+def missing_row(name, item, p, unit):
     """A component the piece has but whose quantity no datum gives: shown `—`, with why."""
     dn_param = item.get("dn_de")
     return {
         "componente": name,
         "descripcion": item["descripcion"],
         "cantidad": None,
-        "unidad": item["unidad"],
+        "unidad": unit,
         "material": None,
         "dn_mm": plain(p[dn_param]) if dn_param else None,
         "clase": None,

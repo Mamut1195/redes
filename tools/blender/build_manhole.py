@@ -4,16 +4,20 @@ Usage:
     blender -b --factory-startup --python-exit-code 1 --python tools/blender/build_manhole.py -- params.json
 
 params.json is one parameter set or {"jobs": [...]}; the names are listed in
-build_manhole.receta.json (docs/17, sections F17-02 and F17-03).
+build_manhole.receta.json (docs/17, sections F17-02 and F17-03). The measures and their sources
+are in docs/familias/fichas/saneamiento.pozo.inspeccion.md.
 
 Frame of the piece: Z up, metres, origin at the centre of the underside of the base slab. The
-invert (top of the slab, bottom of the channel) is at z = base_thickness_m and the rim at
+invert (top of the slab, bottom of the outlet channel) is at z = base_thickness_m and the rim at
 z = base_thickness_m + depth_m. The empty "solera" marks the invert, so the viewer can sit the
 piece on the invert elevation of the object (docs/17, section F17-03).
 
-Base slab, barrel, cone (or flat top slab), frame, rungs and bench are explicit vertex and face
-lists, one object per component of the breakdown (D24); the cover is a Geometry Nodes modifier
-driven by group inputs, editable in the review .blend.
+The body follows the construction system the design declares (D20, F20-02): cast in place, one
+barrel and one cone; precast, a base, rings, a cone and an adjusting ring, each its own component
+of the breakdown (D24). Without the datum the body is drawn in one piece, as cast in place, and
+the rings are listed `—` with why: the system is never guessed. Every part is an explicit vertex
+and face list; the cover is a Geometry Nodes modifier driven by group inputs, editable in the
+review .blend. The bedding under the slab is not drawn (D4).
 """
 
 import math
@@ -23,12 +27,15 @@ import sys
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from redes_bake import run  # noqa: E402
+from redes_bake import run, undeclared_by_design  # noqa: E402
 
 FAMILY = "saneamiento.pozo"
 SUBTYPE = "inspeccion"
 INVERT_ANCHOR = "solera"
 CONE_TYPES = {"excentrico", "concentrico"}
+CAST_IN_PLACE = "fundido"
+PRECAST = "prefabricado"
+CONSTRUCTION_SYSTEMS = {None, CAST_IN_PLACE, PRECAST}
 
 # Display colour of each named material: the viewer reads baseColorFactor, the names stay the
 # data (docs/17, section 5). An unknown material keeps a neutral grey instead of failing.
@@ -46,14 +53,21 @@ POSITIVE = [
     "inner_diameter_m",
     "depth_m",
     "wall_thickness_m",
+    "cover_diameter_mm",
     "base_thickness_m",
-    "cone_height_m",
-    "opening_diameter_m",
+    "cone_min_depth_m",
+    "cast_cone_height_m",
+    "precast_cone_height_m",
+    "precast_ring_height_m",
+    "adjusting_ring_height_m",
+    "top_slab_thickness_m",
+    "top_slab_diameter_m",
     "frame_height_m",
     "frame_width_m",
     "frame_seat_m",
     "cover_thickness_m",
     "cover_clearance_m",
+    "channel_depth_ratio",
     "step_spacing_m",
     "step_width_m",
     "step_projection_m",
@@ -65,54 +79,76 @@ def validate(p):
     for name in POSITIVE:
         if not p[name] > 0:
             sys.exit(f"{name} must be positive")
-    for name in ["base_overhang_m", "min_barrel_height_m", "step_first_height_m",
+    for name in ["base_projection_m", "bench_slope", "step_first_height_m",
                  "step_top_clearance_m", "step_embed_m"]:
         if p[name] < 0:
             sys.exit(f"{name} cannot be negative")
+    if p["construction_system"] not in CONSTRUCTION_SYSTEMS:
+        sys.exit(f"construction_system must be one of {sorted(s for s in CONSTRUCTION_SYSTEMS if s)}")
     if p["cone_type"] not in CONE_TYPES:
         sys.exit(f"cone_type must be one of {sorted(CONE_TYPES)}")
-    if p["opening_diameter_m"] >= p["inner_diameter_m"]:
-        sys.exit("opening_diameter_m must be smaller than inner_diameter_m")
-    if p["frame_seat_m"] >= p["opening_diameter_m"] / 2:
+    if p["channel_depth_ratio"] > 1:
+        sys.exit("channel_depth_ratio cannot exceed 1")
+    opening = cover_radius(p) + p["cover_clearance_m"]
+    if 2 * opening >= p["inner_diameter_m"]:
+        sys.exit("cover_diameter_mm leaves no room inside inner_diameter_m")
+    if p["frame_seat_m"] >= opening:
         sys.exit("frame_seat_m must be smaller than the opening radius")
+    if p["top_slab_diameter_m"] / 2 <= opening + p["frame_width_m"]:
+        sys.exit("top_slab_diameter_m must be wider than the frame")
     if p["cover_thickness_m"] >= p["frame_height_m"]:
         sys.exit("cover_thickness_m must be smaller than frame_height_m")
-    if p["depth_m"] <= p["frame_height_m"] + p["wall_thickness_m"] + 0.1:
-        sys.exit("depth_m is too small for the frame and a top slab")
+    if p["frame_height_m"] >= p["top_slab_thickness_m"]:
+        sys.exit("frame_height_m must be smaller than top_slab_thickness_m")
+    if p["depth_m"] <= p["top_slab_thickness_m"] + 0.1:
+        sys.exit("depth_m is too small for the top slab")
     for c in p["connections"]:
         for key in ("name", "azimuth_deg", "invert_rise_m"):
             if key not in c:
                 sys.exit(f"connection without {key}: {c}")
 
 
+def cover_radius(p):
+    return p["cover_diameter_mm"] / 2000.0
+
+
 def layout(p):
     """Elevations and radii every part shares, derived from the parameters only."""
     ri = p["inner_diameter_m"] / 2
-    rt = p["opening_diameter_m"] / 2
     t = p["wall_thickness_m"]
+    rt = cover_radius(p) + p["cover_clearance_m"]
     invert = p["base_thickness_m"]
     rim = invert + p["depth_m"]
-    cone_top = rim - p["frame_height_m"]
-    room = cone_top - invert - p["min_barrel_height_m"]
-    cone_height = min(p["cone_height_m"], room)
-    # A shallow manhole has no room for a cone: a flat top slab as thick as the wall closes it.
-    flat_top = cone_height < t
+    slab_bottom = rim - p["top_slab_thickness_m"]
+    precast = p["construction_system"] == PRECAST
+    adjusting = p["adjusting_ring_height_m"] if precast else 0.0
+    cone_height = p["precast_cone_height_m"] if precast else p["cast_cone_height_m"]
+    cone_top = slab_bottom - adjusting
+    cone_start = cone_top - cone_height
+    # A cone is built only in a manhole deeper than cone_min_depth_m (ESSMAR §5.4.5) and when it
+    # fits over the invert; otherwise the top slab closes the barrel.
+    has_cone = p["depth_m"] > p["cone_min_depth_m"] and cone_start > invert
     eccentric = p["cone_type"] == "excentrico"
-    if flat_top:
-        cone_height = t
-        # Kept off the barrel wall so the slab underside never pinches to a zero-width edge.
-        offset = max(0.0, ri - rt - t) if eccentric else 0.0
-    else:
+    if has_cone:
         offset = ri - rt if eccentric else 0.0
+        barrel_top = cone_start
+    else:
+        # Kept off the barrel wall so the rim of the hole never meets the inner face.
+        offset = max(0.0, ri - rt - t) if eccentric else 0.0
+        barrel_top = slab_bottom
+        cone_top = slab_bottom
     return {
         "ri": ri,
         "rt": rt,
         "t": t,
         "invert": invert,
         "rim": rim,
+        "slab_bottom": slab_bottom,
         "cone_top": cone_top,
-        "cone_start": cone_top - cone_height,
-        "flat_top": flat_top,
+        "cone_start": cone_start if has_cone else slab_bottom,
+        "barrel_top": barrel_top,
+        "has_cone": has_cone,
+        "precast": precast,
         # The opening sits towards -X, where the wall stays vertical and the rungs go; build()
         # then turns these parts so that side faces the outlet (opening_turn).
         "opening_x": -offset,
@@ -120,32 +156,56 @@ def layout(p):
 
 
 # Each component of the breakdown (D24) is its own closed outline of (radius, z, centre x) rings:
-# the base slab, the barrel and the cone or flat top slab touch but never overlap.
+# the parts touch but never overlap.
+
+
+def tube_rings(r_in, r_out, z0, z1, cx=0.0):
+    return [(r_in, z0, cx), (r_out, z0, cx), (r_out, z1, cx), (r_in, z1, cx)]
 
 
 def base_slab_rings(p, g):
-    rs = g["ri"] + g["t"] + p["base_overhang_m"]
+    """Bottom slab, as wide as the inner diameter plus base_projection_m on each side."""
+    rs = g["ri"] + p["base_projection_m"]
+    rs = max(rs, g["ri"] + g["t"])
     return [(0.0, 0.0, 0.0), (rs, 0.0, 0.0), (rs, g["invert"], 0.0), (0.0, g["invert"], 0.0)]
 
 
-def barrel_rings(g):
-    ri, t = g["ri"], g["t"]
-    return [
-        (ri, g["invert"], 0.0),
-        (ri + t, g["invert"], 0.0),
-        (ri + t, g["cone_start"], 0.0),
-        (ri, g["cone_start"], 0.0),
-    ]
+def precast_stack(p, g):
+    """Heights of the precast base and rings from the invert to the barrel top.
+
+    Rings are precast_ring_height_m tall; the base takes what whole rings leave, between one and
+    two ring heights (a drawing rule of the recipe: the design gives no base height).
+    """
+    height = g["barrel_top"] - g["invert"]
+    ring = p["precast_ring_height_m"]
+    count = max(0, math.floor(height / ring + 1e-9) - 1)
+    return height - count * ring, [ring] * count
 
 
-def top_rings(g):
-    """The eccentric or concentric cone or, in a shallow manhole, the flat top slab."""
+def cone_rings(g):
     ri, rt, t, ox = g["ri"], g["rt"], g["t"], g["opening_x"]
-    start, top = g["cone_start"], g["cone_top"]
-    if g["flat_top"]:
-        return [(ri, start, 0.0), (ri + t, start, 0.0), (ri + t, top, 0.0), (rt, top, ox),
-                (rt, start, ox)]
-    return [(ri, start, 0.0), (ri + t, start, 0.0), (rt + t, top, ox), (rt, top, ox)]
+    return [(ri, g["cone_start"], 0.0), (ri + t, g["cone_start"], 0.0),
+            (rt + t, g["cone_top"], ox), (rt, g["cone_top"], ox)]
+
+
+def top_slab_rings(p, g):
+    """Top slab with the frame set into it: a ring around the opening over a cone, or a disc
+    that closes the barrel of a shallow manhole."""
+    rt, ox = g["rt"], g["opening_x"]
+    collar = rt + p["frame_width_m"]
+    frame_bottom = g["rim"] - p["frame_height_m"]
+    if g["has_cone"]:
+        outer, outer_x = p["top_slab_diameter_m"] / 2, ox
+    else:
+        outer, outer_x = g["ri"] + g["t"], 0.0
+    return [
+        (rt, g["slab_bottom"], ox),
+        (outer, g["slab_bottom"], outer_x),
+        (outer, g["rim"], outer_x),
+        (collar, g["rim"], ox),
+        (collar, frame_bottom, ox),
+        (rt, frame_bottom, ox),
+    ]
 
 
 def frame_rings(p, g):
@@ -153,10 +213,11 @@ def frame_rings(p, g):
     rt, ox = g["rt"], g["opening_x"]
     seat = rt - p["frame_seat_m"]
     outer = rt + p["frame_width_m"]
+    bottom = g["rim"] - p["frame_height_m"]
     seat_top = g["rim"] - p["cover_thickness_m"]
     return [
-        (seat, g["cone_top"], ox),
-        (outer, g["cone_top"], ox),
+        (seat, bottom, ox),
+        (outer, bottom, ox),
         (outer, g["rim"], ox),
         (rt, g["rim"], ox),
         (rt, seat_top, ox),
@@ -207,17 +268,6 @@ def box(x0, x1, y0, y1, z0, z1):
     return verts, faces
 
 
-def prism(polygon, z0, z1):
-    """Closed prism of a convex counter-clockwise polygon in plan."""
-    n = len(polygon)
-    verts = [(x, y, z0) for x, y in polygon] + [(x, y, z1) for x, y in polygon]
-    faces = [list(reversed(range(n))), list(range(n, 2 * n))]
-    for i in range(n):
-        j = (i + 1) % n
-        faces.append([i, j, n + j, n + i])
-    return verts, faces
-
-
 def merge(shells):
     verts, faces = [], []
     for v, f in shells:
@@ -229,15 +279,27 @@ def merge(shells):
 
 def inner_wall_x(g, z):
     """X of the inner wall on the -X side at height z: where the rungs are anchored."""
-    if g["flat_top"] or z <= g["cone_start"]:
+    if not g["has_cone"] or z <= g["cone_start"]:
         return -g["ri"]
     s = (z - g["cone_start"]) / (g["cone_top"] - g["cone_start"])
     radius = g["ri"] + (g["rt"] - g["ri"]) * s
     return g["opening_x"] * s - radius
 
 
+def bench_top(p, g):
+    """Top of the bench at the channel edge: channel_depth_ratio times the outlet DN over the
+    outlet invert, or the invert when there is no outlet DN (and so no bench)."""
+    out = next((c for c in outlets(p) if c.get("dn_mm")), None)
+    if out is None or out["dn_mm"] / 1000.0 >= 2 * g["ri"]:
+        return None
+    return g["invert"] + out["invert_rise_m"] + p["channel_depth_ratio"] * out["dn_mm"] / 1000.0
+
+
 def rung_heights(p, g):
-    z = g["invert"] + p["step_first_height_m"]
+    """From step_first_height_m over the channel (the bench top, ESSMAR §5.4.4) every
+    step_spacing_m up to step_top_clearance_m under the cone top."""
+    floor = bench_top(p, g)
+    z = (g["invert"] if floor is None else floor) + p["step_first_height_m"]
     top = g["cone_top"] - p["step_top_clearance_m"]
     heights = []
     while z <= top + 1e-9:
@@ -260,10 +322,9 @@ def rung_shells(p, g):
     return shells
 
 
-def outlet(p):
-    """First outlet with a known DN: it sets the direction and width of the channel."""
-    outlets = [c for c in p["connections"] if c["name"].startswith("salida") and c.get("dn_mm")]
-    return outlets[0] if outlets else None
+def outlets(p):
+    return sorted((c for c in p["connections"] if c["name"].startswith("salida")),
+                  key=lambda c: c["name"])
 
 
 def opening_turn(p):
@@ -272,42 +333,119 @@ def opening_turn(p):
     The body, frame, cover and rungs are built with the opening towards -X; turning them puts
     the vertical wall and the rungs over the outlet. Without an outlet they stay at -X.
     """
-    outlets = sorted((c for c in p["connections"] if c["name"].startswith("salida")),
-                     key=lambda c: c["name"])
-    if not outlets:
+    out = outlets(p)
+    if not out:
         return 0.0
-    return math.radians(outlets[0]["azimuth_deg"]) - math.pi
+    return math.radians(out[0]["azimuth_deg"]) - math.pi
 
 
-def bench_shells(p, g):
-    """Bench on the slab, split by a straight channel along the outlet.
+def channels(p, g):
+    """One channel per pipe with a DN: (start xy, end xy, start z, end z, radius).
 
-    The channel is as wide as the outlet DN and the bench rises half of it (a half-pipe
-    height); without an outlet DN there is no channel to draw, so there is no bench.
+    The outlet channel runs from the centre to the wall at the outlet invert; each inlet channel
+    runs from its pipe at the wall down to the centre, where it meets the outlet.
     """
-    out = outlet(p)
-    if out is None:
-        return []
-    width = out["dn_mm"] / 1000.0
+    with_dn = [c for c in outlets(p) if c.get("dn_mm")]
+    if not with_dn:
+        return [], None
+    out = with_dn[0]
     ri = g["ri"]
-    if width >= 2 * ri:
-        return []
-    half = width / 2
-    a = math.radians(out["azimuth_deg"])
-    along, across = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
-    start = math.asin(half / ri)
-    count = max(4, p["segments"] // 2)
-    shells = []
-    for side in (1.0, -1.0):
-        polygon = []
-        for k in range(count + 1):
-            theta = start + (math.pi - 2 * start) * k / count
-            u, v = ri * math.cos(theta), side * ri * math.sin(theta)
-            polygon.append((u * along[0] + v * across[0], u * along[1] + v * across[1]))
-        if side < 0:
-            polygon.reverse()
-        shells.append(prism(polygon, g["invert"], g["invert"] + half))
-    return shells
+    out_z = g["invert"] + out["invert_rise_m"]
+    found = []
+    for c in sorted(p["connections"], key=lambda c: c["name"]):
+        if not c.get("dn_mm"):
+            continue
+        a = math.radians(c["azimuth_deg"])
+        wall = (ri * math.cos(a), ri * math.sin(a))
+        z = g["invert"] + c["invert_rise_m"]
+        if c is out:
+            found.append(((0.0, 0.0), wall, out_z, z, c["dn_mm"] / 2000.0))
+        else:
+            found.append((wall, (0.0, 0.0), z, out_z, c["dn_mm"] / 2000.0))
+    return found, out
+
+
+def distance_along(point, start, end):
+    """Distance from a point to a segment in plan and where along it (0..1) the closest is."""
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    length2 = dx * dx + dy * dy
+    s = 0.0
+    if length2 > 0:
+        s = ((point[0] - start[0]) * dx + (point[1] - start[1]) * dy) / length2
+        s = min(1.0, max(0.0, s))
+    cx, cy = start[0] + s * dx, start[1] + s * dy
+    return math.hypot(point[0] - cx, point[1] - cy), s
+
+
+# The channel sides rise to the bench over this width instead of in a vertical step: a height
+# field sampled on a polar grid turns a step into saw teeth (first F20-02 render).
+CHANNEL_SIDE_WIDTH_M = 0.03
+
+
+def floor_height(p, g, chans, top, point):
+    """Top of the bench at a point: the bench sloping up from the nearest channel edge, cut by
+    every semicircular channel whose bottom passes below it (ESSMAR §5.4.2)."""
+    nearest_edge = math.inf
+    groove = math.inf
+    for start, end, z0, z1, radius in chans:
+        d, s = distance_along(point, start, end)
+        nearest_edge = min(nearest_edge, d - radius - CHANNEL_SIDE_WIDTH_M)
+        axis = z0 + (z1 - z0) * s + radius
+        if d < radius:
+            groove = min(groove, axis - math.sqrt(radius * radius - d * d))
+        elif d < radius + CHANNEL_SIDE_WIDTH_M:
+            rise = (d - radius) / CHANNEL_SIDE_WIDTH_M
+            groove = min(groove, axis + (top - axis) * rise)
+    bench = top + p["bench_slope"] * max(0.0, nearest_edge)
+    return max(g["invert"], min(bench, groove))
+
+
+def bench_shell(p, g):
+    """Bench with its channels as one closed solid: a height field over the inner disc.
+
+    The bench stands channel_depth_ratio times the outlet DN over the outlet invert, so each
+    channel is a half pipe whose sides rise to that height (3/4 D in ESSMAR §5.4.2) over
+    CHANNEL_SIDE_WIDTH_M. The floor is sampled on a polar grid, finer around than outwards.
+    Without an outlet DN there is no channel to draw, so there is no bench.
+    """
+    top = bench_top(p, g)
+    if top is None:
+        return None
+    chans, _ = channels(p, g)
+    ri = g["ri"]
+    around = 2 * p["segments"]
+    # Channels run along radii, so the floor needs fine steps around and coarser ones outwards.
+    rings = max(8, round(ri / 0.04))
+    verts = [(0.0, 0.0, floor_height(p, g, chans, top, (0.0, 0.0)))]
+    ring_ids = []
+    for i in range(1, rings + 1):
+        r = ri * i / rings
+        ids = []
+        for k in range(around):
+            a = 2 * math.pi * k / around
+            x, y = r * math.cos(a), r * math.sin(a)
+            ids.append(len(verts))
+            verts.append((x, y, floor_height(p, g, chans, top, (x, y))))
+        ring_ids.append(ids)
+    bottom_centre = len(verts)
+    verts.append((0.0, 0.0, g["invert"]))
+    bottom = []
+    for k in range(around):
+        a = 2 * math.pi * k / around
+        bottom.append(len(verts))
+        verts.append((ri * math.cos(a), ri * math.sin(a), g["invert"]))
+    faces = []
+    for k in range(around):
+        n = (k + 1) % around
+        faces.append([0, ring_ids[0][k], ring_ids[0][n]])
+        for inner, outer in zip(ring_ids, ring_ids[1:]):
+            faces.append([inner[k], outer[k], outer[n]])
+            faces.append([inner[k], outer[n], inner[n]])
+        top = ring_ids[-1]
+        faces.append([bottom[k], bottom[n], top[n]])
+        faces.append([bottom[k], top[n], top[k]])
+        faces.append([bottom_centre, bottom[n], bottom[k]])
+    return verts, faces
 
 
 def material(name):
@@ -381,7 +519,7 @@ def cover_object(p, g, mat):
     tree = cover_node_tree(mat)
     modifier.node_group = tree
     inputs = {
-        "Radius": g["rt"] - p["cover_clearance_m"],
+        "Radius": cover_radius(p),
         "Thickness": p["cover_thickness_m"],
         "Elevation": g["rim"],
         "Offset X": g["opening_x"],
@@ -430,14 +568,44 @@ def counted(obj, pieces):
     return obj
 
 
-def tag(obj, p, part, mat_name):
-    obj["redes_familia"] = FAMILY
-    obj["redes_subtipo"] = SUBTYPE
-    obj["redes_parte"] = part
-    obj["redes_material"] = mat_name
-    obj["redes_diametro_interior_m"] = p["inner_diameter_m"]
-    obj["redes_altura_m"] = p["depth_m"]
-    obj["redes_espesor_m"] = p["wall_thickness_m"]
+def classed(obj, cover_class):
+    """The cover's load class goes to the breakdown when the design gives it."""
+    if cover_class:
+        obj["redes_clase"] = cover_class
+    return obj
+
+
+def body_parts(p, g, mat):
+    """(part, object) of the body: the system the design declares, or one piece without it."""
+    seg = p["segments"]
+    ri, t, invert = g["ri"], g["t"], g["invert"]
+    parts = [("losa_fondo", mesh_object("losa_fondo", [loft(base_slab_rings(p, g), seg)], mat))]
+    if g["precast"]:
+        base, rings = precast_stack(p, g)
+        parts.append(("base_prefabricada", counted(mesh_object(
+            "base_prefabricada", [loft(tube_rings(ri, ri + t, invert, invert + base), seg)], mat),
+            1)))
+        z = invert + base
+        for i, height in enumerate(rings, start=1):
+            parts.append(("anillos", counted(mesh_object(
+                f"anillo_{i}", [loft(tube_rings(ri, ri + t, z, z + height), seg)], mat), 1)))
+            z += height
+        if g["has_cone"]:
+            parts.append(("cono_prefabricado", counted(
+                mesh_object("cono_prefabricado", [loft(cone_rings(g), seg)], mat), 1)))
+            rt, ox = g["rt"], g["opening_x"]
+            parts.append(("ajuste", counted(mesh_object("ajuste", [loft(
+                tube_rings(rt, rt + t, g["cone_top"], g["slab_bottom"], ox), seg)], mat), 1)))
+    else:
+        if p["construction_system"] is None:
+            undeclared_by_design("anillos")
+        parts.append(("cuerpo", mesh_object(
+            "cuerpo", [loft(tube_rings(ri, ri + t, invert, g["barrel_top"]), seg)], mat)))
+        if g["has_cone"]:
+            parts.append(("cono", mesh_object("cono", [loft(cone_rings(g), seg)], mat)))
+    parts.append(("losa_superior", mesh_object(
+        "losa_superior", [loft(top_slab_rings(p, g), seg)], mat)))
+    return parts
 
 
 def build(p):
@@ -446,26 +614,19 @@ def build(p):
     cover_mat = material(p["cover_material"])
     step_mat = material(p["step_material"])
     seg = p["segments"]
-    top_part = "losa_superior" if g["flat_top"] else "cono"
-    parts = [
-        ("losa_fondo", mesh_object("losa_fondo", [loft(base_slab_rings(p, g), seg)], body_mat),
-         p["body_material"]),
-        ("cuerpo", mesh_object("cuerpo", [loft(barrel_rings(g), seg)], body_mat),
-         p["body_material"]),
-        (top_part, mesh_object(top_part, [loft(top_rings(g), seg)], body_mat),
-         p["body_material"]),
-        ("marco", counted(mesh_object("marco", [loft(frame_rings(p, g), seg)], cover_mat), 1),
-         p["cover_material"]),
-        ("tapa", counted(cover_object(p, g, cover_mat), 1), p["cover_material"]),
-    ]
+    parts = [(part, obj, p["body_material"]) for part, obj in body_parts(p, g, body_mat)]
+    frame = mesh_object("marco", [loft(frame_rings(p, g), seg)], cover_mat)
+    parts.append(("marco", classed(counted(frame, 1), p["cover_class"]), p["cover_material"]))
+    cover = classed(counted(cover_object(p, g, cover_mat), 1), p["cover_class"])
+    parts.append(("tapa", cover, p["cover_material"]))
     rungs = rung_shells(p, g)
     if rungs:
         step_count = len(rung_heights(p, g))
         parts.append(("escalones", counted(mesh_object("escalones", rungs, step_mat), step_count),
                       p["step_material"]))
-    bench = bench_shells(p, g)
+    bench = bench_shell(p, g)
     if bench:
-        parts.append(("banqueta", mesh_object("banqueta", bench, body_mat), p["body_material"]))
+        parts.append(("banqueta", mesh_object("banqueta", [bench], body_mat), p["body_material"]))
 
     root = bpy.data.objects.new(
         f"{FAMILY.replace('.', '_')}__{SUBTYPE}__DI{round(p['inner_diameter_m'] * 1000)}", None
@@ -484,6 +645,16 @@ def build(p):
     for empty in [invert] + connection_anchors(p, g):
         empty.parent = root
         scene.collection.objects.link(empty)
+
+
+def tag(obj, p, part, mat_name):
+    obj["redes_familia"] = FAMILY
+    obj["redes_subtipo"] = SUBTYPE
+    obj["redes_parte"] = part
+    obj["redes_material"] = mat_name
+    obj["redes_diametro_interior_m"] = p["inner_diameter_m"]
+    obj["redes_altura_m"] = p["depth_m"]
+    obj["redes_espesor_m"] = p["wall_thickness_m"]
 
 
 run(__file__, validate, build)
