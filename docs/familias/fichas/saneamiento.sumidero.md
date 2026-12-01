@@ -2,14 +2,17 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.sumidero` | `calzada` (boca de lobo) | sin receta | borrador (F20-02), pendiente de aprobación del usuario |
-| `saneamiento.sumidero` | `rejilla` | sin receta | borrador (F20-02), pendiente de aprobación del usuario |
-| `saneamiento.sumidero` | `cuneta` | sin receta | borrador (F20-02), pendiente de aprobación del usuario |
-| `saneamiento.sumidero` | `combinado` | sin receta | borrador (F20-02), pendiente de aprobación del usuario |
-| `saneamiento.sumidero` | `acera` | sin receta | borrador (F20-02), pendiente de aprobación del usuario |
-| `saneamiento.sumidero` | `patio` | sin receta | borrador (F20-02), pendiente de aprobación del usuario |
-| `saneamiento.sumidero` | `boca_tormenta` | sin receta | borrador (F20-02), pendiente de aprobación del usuario |
-| `saneamiento.sumidero` | `tipo_ranura` | sin receta | borrador (F20-02), pendiente de aprobación del usuario |
+| `saneamiento.sumidero` | `calzada` (boca de lobo) | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.sumidero` | `rejilla` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.sumidero` | `cuneta` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.sumidero` | `combinado` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.sumidero` | `acera` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.sumidero` | `patio` (sin fuente) | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.sumidero` | `boca_tormenta` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.sumidero` | `tipo_ranura` (sin fuente) | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+
+**Fuente de producto:** la única es [R4], un producto tipo de la base de precios de CYPE (España), no
+el catálogo de un fabricante; no hay fuente de producto regional (ver «Fuentes pendientes»).
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. Método: [LEEME](LEEME.md).
@@ -33,8 +36,21 @@ Tipos según la entrada [R1 §5.3.21, pp. 101–107]:
 | Vertical (en bordillo) | abertura en la pared del bordillo; menos tapona y molesta menos al tránsito | `boca_tormenta`, `acera` |
 | Combinado | abertura en el bordillo y reja en la cuneta; la abertura vertical evita que la basura tape la reja | `combinado` |
 
-`patio` (sumidero de un predio) y `tipo_ranura` (canal de ranura continua) no aparecen en las fuentes
-leídas: sin fuente.
+Una fila por subtipo del registro:
+
+| Subtipo | Tipo de la fuente | Fuente |
+|---|---|---|
+| `calzada` (boca de lobo) | horizontal en solera de cuneta, o transversal si la entrega lo llama así | [R1 pp. 101–107] |
+| `rejilla` | horizontal transversal | [R1 pp. 101–107] |
+| `cuneta` | horizontal en solera de cuneta | [R1 pp. 101–107] |
+| `combinado` | combinado | [R1 pp. 101–107] |
+| `acera` | vertical (en bordillo) | [R1 pp. 101–107] |
+| `boca_tormenta` | vertical (en bordillo) | [R1 pp. 101–107] |
+| `patio` | sumidero de un predio: **sin fuente** | — |
+| `tipo_ranura` | canal de ranura continua: **sin fuente** | — |
+
+`patio` y `tipo_ranura` no aparecen en las fuentes leídas. Decidido por el consejo (30/11), pendiente
+de ratificar por el usuario: se mantienen en el registro, marcados «(sin fuente)» en su etiqueta.
 
 Nombres: sumidero (Colombia, Ecuador), boca de tormenta, boca de lobo, imbornal (España), coladera
 pluvial (México).
@@ -50,10 +66,11 @@ pluvial (México).
   combinados, por el riesgo de que se tape la reja en la solera [R1 p. 102]. Rejas transversales sin
   depresión en calzadas de mucho tránsito o pendiente fuerte; con depresión en calzadas de poco
   tránsito y poca pendiente [R1 p. 103].
-- **Olores:** todo sumidero lleva clapeta, cierre hidráulico u otra estructura que impida la salida de
-  gases [R1 p. 101]; en sistemas combinados, válvula de clapeta contra el reflujo y cierre hidráulico
-  [R1 §6.2, p. 139]; en Colombia, los conectados a pozos de alcantarillado combinado [R3 art. 156.4].
-- **El tipo y las dimensiones los justifica quien diseña** [R2 §5.2.4.8].
+- **Olores:** según [R1 p. 101], todo sumidero lleva clapeta, cierre hidráulico u otra estructura que
+  impida la salida de gases; en sistemas combinados, válvula de clapeta contra el reflujo y cierre
+  hidráulico [R1 §6.2, p. 139]; en Colombia, [R3 art. 156.4] lo pide en los conectados a pozos de
+  alcantarillado combinado.
+- **El tipo y las dimensiones los justifica quien diseña**, según [R2 §5.2.4.8].
 
 **No es este subtipo:**
 
@@ -91,13 +108,12 @@ si no, el agente **pregunta**. El agente no decide el tipo por la pendiente de l
 | Pendiente de la cuneta | ≥ 4 % recomendada; transversal de la calle ≥ 1 % | [R2 §5.2.4.3] |
 | Sumidero combinado de un módulo (esquema) | rejilla de largo L; cotas 0,150 / 0,700 / 0,150 m (1,000 m en total) en planta; transiciones de 1,000 m a cada lado; pendiente de fondo de la cámara ≥ 5 % | [R1 esquema 5.3.21.4, p. 108] (cotas leídas en la figura) |
 | Sumidero de calzada (esquema) | sin cotas legibles en la copia leída | [R1 esquema 5.3.21.2, p. 105] |
-| Obstrucción a suponer en el cálculo | P ≥ 25 % (transversal sin depresión); ≥ 50 % (solera de cuneta con depresión) | [R1 pp. 104, 106] |
-| Factor de reducción de capacidad | punto bajo: bordillo 0,8; solera 0,5; combinado 0,65. Pendiente continua: bordillo 0,8; solera 0,6; combinado 1,1 × solera | [R1 tabla 5.3.21.1, p. 102] |
-| Ancho de inundación admisible | 2,00 m (vía < 6 m) a 4,00 m (vía ≥ 9 m) | [R3 art. 156.2, tabla 21] |
 | Imbornal prefabricado (ejemplo de producto) | interior 50 × 30 × 60 cm; solera de 10 cm; rejilla C-250 | [R4] |
 
-Las cifras de obstrucción, reducción e inundación son de cálculo hidráulico: la app no las usa (D4);
-se ponen para que el revisor sepa de dónde salen las dimensiones de la entrega.
+**Datos de cálculo: el diseñador los declara; la app no los usa** (D4). Las fuentes dan cifras de
+cálculo hidráulico que explican de dónde salen las dimensiones de la entrega, pero no son medidas de
+la pieza: obstrucción a suponer en el cálculo [R1 pp. 104, 106], factores de reducción de capacidad
+[R1 tabla 5.3.21.1, p. 102] y ancho de inundación admisible [R3 art. 156.2, tabla 21].
 
 ## 5. Cómo se construye
 
@@ -128,6 +144,17 @@ cierre hidráulico.
 No hay receta de Blender. Se dibuja con la pieza de respaldo `crates/redes-core/src/parts.rs`, función
 `sumidero` (llamada desde `single_piece` en `view.rs`), igual para los ocho subtipos:
 
+| Subtipo | Lo que la obra real tiene y no se dibuja |
+|---|---|
+| `calzada`, `cuneta` | reja en la solera de la cuneta, depresión y transiciones |
+| `rejilla` | reja transversal a lo ancho de la calzada y canal de recolección |
+| `combinado` | abertura en el bordillo además de la reja |
+| `acera`, `boca_tormenta` | abertura en el bordillo (`altura_boca`) en vez de reja horizontal |
+| `patio` (sin fuente) | — |
+| `tipo_ranura` (sin fuente) | ranura (`longitud_ranura`, `ancho_ranura`) |
+
+Parámetros del respaldo, comunes a los ocho:
+
 | Parámetro del respaldo | Origen hoy | Clase | Valor | ¿Cae en lo que se construye? | Fuente |
 |---|---|---|---|---|---|
 | Caja (cámara) | fija | dato del diseño (`largo_util`, `ancho`, profundidad) | 0,75 × 0,55 × 0,90 m | sin fuente; no usa los atributos (el ejemplo de producto mide 0,50 × 0,30 × 0,60 m interior) | [R4] |
@@ -146,7 +173,7 @@ No hay receta de Blender. Se dibuja con la pieza de respaldo `crates/redes-core/
 | P3 | La rejilla no tiene clase de carga | [R4] | atributo `clase_carga` (EN 124) o `comun.tapa` con clase; la rejilla del fabricante como forma de catálogo (D22) |
 | P4 | No se dibuja clapeta ni cierre hidráulico, que las normas piden contra olores | [R1 pp. 101, 139]; [R3 art. 156.4] | atributo `cierre` (clapeta / hidráulico / ninguno) y componente del despiece |
 | P5 | La cámara no tiene fondo inclinado hacia la salida | [R1 esquema 5.3.21.4] | pendiente de fondo como forma del detalle tipo (5 % en Quito), no como valor de la app |
-| P6 | `patio` y `tipo_ranura` sin fuente leída | — | **pregunta abierta**: ¿se mantienen? |
+| P6 | `patio` y `tipo_ranura` sin fuente leída | — | cerrado: decidido por el consejo (30/11), pendiente de ratificar por el usuario. Se mantienen, con «(sin fuente)» en la etiqueta del registro; se buscará fuente |
 | P7 | La depresión de la cuneta y sus transiciones no se dibujan | [R1 pp. 103–108] | parte del pavimento, fuera de la pieza (D4: no es movimiento de tierras, pero tampoco es la pieza): **pregunta abierta** |
 
 ## 9. Fuentes citadas

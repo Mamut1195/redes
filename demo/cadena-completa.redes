@@ -125853,9 +125853,9 @@
         "slot": 84,
         "generation": 1
       },
-      "family": "comun.cuerpo_receptor",
-      "ty": "rio",
-      "code": "CR-001",
+      "family": "saneamiento.descarga",
+      "ty": "emisario_muro",
+      "code": "DS-001",
       "pos": {
         "x": 756020.0,
         "y": 9787060.0
@@ -125864,10 +125864,14 @@
       "z_rim": 2990.23,
       "z_invert": 2990.23,
       "attrs": {
-        "material": "hormigon"
+        "cota_entrega": 2990.23,
+        "cuerpo_receptor": "río",
+        "diametro": 300.0,
+        "material": "hormigon",
+        "tipo_descarga": "emisario"
       },
       "datos": {
-        "altura_cabezal": {
+        "altura_muro": {
           "valor": 1.2,
           "unidad": "m",
           "fuente": "demo: dato de ejemplo, no de un diseño"

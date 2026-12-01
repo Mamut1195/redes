@@ -1137,6 +1137,24 @@ $mutaciones = @(
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
         Paquete = "redes-app"
         Que = "mostrar la forma de la receta como si fuera dato del diseno (F20-02)"
+    },
+    @{
+        Nombre = "forma-sin-fuente-callada"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'if is_unsourced_shape\(other\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "an_optional_attribute_uses_the_design_or_says_it_is_the_recipe_shape"
+        Paquete = "redes-core"
+        Que = "no decir que una forma de la receta no tiene fuente (consejo 30/11, F20-02)"
+    },
+    @{
+        Nombre = "inspector-forma-sin-metros"
+        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Patron = '\} else if param\.ends_with\("_m"\) \{'
+        Reemplazo = '} else if false {'
+        Prueba = "an_unsourced_shape_reads_amber_in_metres"
+        Paquete = "redes-app"
+        Que = "mostrar una forma sin fuente en metros como numero suelto (consejo 30/11, F20-02)"
     }
 )
 

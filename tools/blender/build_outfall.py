@@ -1,5 +1,6 @@
-"""Bake the outfall headwall where a sewer reaches its receiving water (comun.cuerpo_receptor:
-rio, quebrada) to .glb.
+"""Bake the outfall headwall where a sewer reaches its receiving water (saneamiento.descarga:
+emisario_muro) to .glb. The headwall is sewer works; the river itself is comun.cuerpo_receptor
+and has no recipe (council of 30/11, Q5).
 
 Usage:
     blender -b --factory-startup --python-exit-code 1 --python tools/blender/build_outfall.py -- params.json
@@ -22,8 +23,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import plant_units as pu  # noqa: E402
 from redes_bake import run  # noqa: E402
 
-FAMILY = "comun.cuerpo_receptor"
-SUBTYPES = {"rio", "quebrada"}
+FAMILY = "saneamiento.descarga"
+SUBTYPES = {"emisario_muro"}
 INLET_PREFIX = "entrada__"
 
 

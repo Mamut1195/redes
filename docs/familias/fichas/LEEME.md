@@ -8,6 +8,14 @@ diseño (D6).
 - Una ficha por familia y subtipo: `docs/familias/fichas/<familia>.<subtipo>.md`
   (p. ej. `saneamiento.pozo.inspeccion.md`). Si dos subtipos solo cambian en un detalle, una ficha
   puede cubrir los dos y decirlo en la cabecera.
+- Una ficha por familia, `docs/familias/fichas/<familia>.md` (p. ej. `saneamiento.camara.md`), cuando
+  sus subtipos comparten casi todo: la tabla de estado de la cabecera y las tablas de §1 y §7 llevan
+  una fila por subtipo. Si los subtipos forman grupos muy distintos, la ficha se parte en secciones
+  con un título por grupo (p. ej. `saneamiento.descarga.md`: emisario, alivio, disipador, otros).
+- Una ficha de tema, `docs/familias/fichas/tuberia.<tema>.md` (p. ej. `tuberia.materiales.md`,
+  `tuberia.juntas.md`, `tuberia.union-pozo.md`), para lo que cruza varias familias. Su cabecera lista
+  las claves del registro (familia y, si aplica, subtipo o atributo) que cubre.
+- Decidido por el consejo (30/11), pendiente de ratificar por el usuario: las dos últimas formas.
 - Se escribe copiando [`_plantilla.md`](_plantilla.md). Ejemplo hecho:
   [`saneamiento.pozo.inspeccion.md`](saneamiento.pozo.inspeccion.md).
 

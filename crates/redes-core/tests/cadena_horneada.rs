@@ -58,7 +58,7 @@ const PILOTS: &[(&str, &str, &[&str], &[&str])] = &[
         "build_outfall",
         "build_outfall",
         &["cabezal", "zampeado"],
-        &["CR-001"],
+        &["DS-001"],
     ),
 ];
 

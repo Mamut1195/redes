@@ -36,6 +36,10 @@ CONE_TYPES = {"excentrico", "concentrico"}
 CAST_IN_PLACE = "fundido"
 PRECAST = "prefabricado"
 CONSTRUCTION_SYSTEMS = {None, CAST_IN_PLACE, PRECAST}
+# The recipe's shape for a precast base the design does not size: whatever whole rings leave.
+BASE_FROM_WHOLE_RINGS = "resto_de_anillos_enteros"
+# Display name of a part whose material the design does not give (D22: it is a product fact).
+NO_MATERIAL = "sin_dato"
 
 # Display colour of each named material: the viewer reads baseColorFactor, the names stay the
 # data (docs/17, section 5). An unknown material keeps a neutral grey instead of failing.
@@ -61,7 +65,6 @@ POSITIVE = [
     "precast_ring_height_m",
     "adjusting_ring_height_m",
     "top_slab_thickness_m",
-    "top_slab_diameter_m",
     "frame_height_m",
     "frame_width_m",
     "frame_seat_m",
@@ -80,7 +83,7 @@ def validate(p):
         if not p[name] > 0:
             sys.exit(f"{name} must be positive")
     for name in ["base_projection_m", "bench_slope", "step_first_height_m",
-                 "step_top_clearance_m", "step_embed_m"]:
+                 "step_top_clearance_m", "step_embed_m", "top_slab_projection_m"]:
         if p[name] < 0:
             sys.exit(f"{name} cannot be negative")
     if p["construction_system"] not in CONSTRUCTION_SYSTEMS:
@@ -89,13 +92,14 @@ def validate(p):
         sys.exit(f"cone_type must be one of {sorted(CONE_TYPES)}")
     if p["channel_depth_ratio"] > 1:
         sys.exit("channel_depth_ratio cannot exceed 1")
+    base = p["precast_base_height_m"]
+    if base != BASE_FROM_WHOLE_RINGS and not (isinstance(base, (int, float)) and base > 0):
+        sys.exit(f"precast_base_height_m must be positive or {BASE_FROM_WHOLE_RINGS}")
     opening = cover_radius(p) + p["cover_clearance_m"]
     if 2 * opening >= p["inner_diameter_m"]:
         sys.exit("cover_diameter_mm leaves no room inside inner_diameter_m")
     if p["frame_seat_m"] >= opening:
         sys.exit("frame_seat_m must be smaller than the opening radius")
-    if p["top_slab_diameter_m"] / 2 <= opening + p["frame_width_m"]:
-        sys.exit("top_slab_diameter_m must be wider than the frame")
     if p["cover_thickness_m"] >= p["frame_height_m"]:
         sys.exit("cover_thickness_m must be smaller than frame_height_m")
     if p["frame_height_m"] >= p["top_slab_thickness_m"]:
@@ -173,13 +177,22 @@ def base_slab_rings(p, g):
 def precast_stack(p, g):
     """Heights of the precast base and rings from the invert to the barrel top.
 
-    Rings are precast_ring_height_m tall; the base takes what whole rings leave, between one and
-    two ring heights (a drawing rule of the recipe: the design gives no base height).
+    Rings are precast_ring_height_m tall. The base is the design's altura_base; without it, the
+    recipe's unsourced shape: the base takes what whole rings leave, between one and two ring
+    heights. A design base that leaves a gap no whole ring fills is refused, never stretched.
     """
     height = g["barrel_top"] - g["invert"]
     ring = p["precast_ring_height_m"]
-    count = max(0, math.floor(height / ring + 1e-9) - 1)
-    return height - count * ring, [ring] * count
+    base = p["precast_base_height_m"]
+    if base == BASE_FROM_WHOLE_RINGS:
+        count = max(0, math.floor(height / ring + 1e-9) - 1)
+        return height - count * ring, [ring] * count
+    rest = height - base
+    count = max(0, math.floor(rest / ring + 1e-9))
+    if rest < -1e-9 or abs(rest - count * ring) > 1e-6:
+        sys.exit(f"precast_base_height_m {base} leaves {rest - count * ring:.3f} m that no whole "
+                 f"ring of {ring} m fills")
+    return base, [ring] * count
 
 
 def cone_rings(g):
@@ -194,10 +207,11 @@ def top_slab_rings(p, g):
     rt, ox = g["rt"], g["opening_x"]
     collar = rt + p["frame_width_m"]
     frame_bottom = g["rim"] - p["frame_height_m"]
+    # Never narrower than the body (council of 30/11): over a cone it overhangs the barrel by
+    # top_slab_projection_m; without a cone it closes the barrel flush.
+    outer, outer_x = g["ri"] + g["t"], 0.0
     if g["has_cone"]:
-        outer, outer_x = p["top_slab_diameter_m"] / 2, ox
-    else:
-        outer, outer_x = g["ri"] + g["t"], 0.0
+        outer += p["top_slab_projection_m"]
     return [
         (rt, g["slab_bottom"], ox),
         (outer, g["slab_bottom"], outer_x),
@@ -612,7 +626,7 @@ def build(p):
     g = layout(p)
     body_mat = material(p["body_material"])
     cover_mat = material(p["cover_material"])
-    step_mat = material(p["step_material"])
+    step_mat = material(p["step_material"] or NO_MATERIAL)
     seg = p["segments"]
     parts = [(part, obj, p["body_material"]) for part, obj in body_parts(p, g, body_mat)]
     frame = mesh_object("marco", [loft(frame_rings(p, g), seg)], cover_mat)
@@ -651,7 +665,8 @@ def tag(obj, p, part, mat_name):
     obj["redes_familia"] = FAMILY
     obj["redes_subtipo"] = SUBTYPE
     obj["redes_parte"] = part
-    obj["redes_material"] = mat_name
+    if mat_name:
+        obj["redes_material"] = mat_name
     obj["redes_diametro_interior_m"] = p["inner_diameter_m"]
     obj["redes_altura_m"] = p["depth_m"]
     obj["redes_espesor_m"] = p["wall_thickness_m"]

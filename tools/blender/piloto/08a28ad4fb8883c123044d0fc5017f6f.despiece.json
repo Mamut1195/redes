@@ -14,21 +14,10 @@
       "motivo": null
     },
     {
-      "componente": "cuerpo",
-      "descripcion": "cuerpo del pozo de una pieza (fuste)",
-      "cantidad": 0.8881,
-      "unidad": "m3",
-      "material": "hormigon",
-      "dn_mm": null,
-      "clase": null,
-      "fuente": "diseño + receta",
-      "motivo": null
-    },
-    {
-      "componente": "cono",
-      "descripcion": "cono de reducción",
-      "cantidad": 0.3966,
-      "unidad": "m3",
+      "componente": "base_prefabricada",
+      "descripcion": "base prefabricada con arranque del fuste",
+      "cantidad": 1,
+      "unidad": "u",
       "material": "hormigon",
       "dn_mm": null,
       "clase": null,
@@ -38,18 +27,40 @@
     {
       "componente": "anillos",
       "descripcion": "anillos prefabricados",
-      "cantidad": null,
+      "cantidad": 2,
       "unidad": "u",
-      "material": null,
+      "material": "hormigon",
       "dn_mm": null,
       "clase": null,
-      "fuente": null,
-      "motivo": "el diseño no declara el sistema constructivo (sistema_constructivo): se dibuja el cuerpo de una pieza y se cuenta su volumen"
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "cono_prefabricado",
+      "descripcion": "cono prefabricado",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "ajuste",
+      "descripcion": "módulo de ajuste prefabricado",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "receta",
+      "motivo": null
     },
     {
       "componente": "losa_superior",
       "descripcion": "losa superior (de reparto alrededor de la boca, o cierre del pozo sin cono)",
-      "cantidad": 0.2768,
+      "cantidad": 0.4319,
       "unidad": "m3",
       "material": "hormigon",
       "dn_mm": null,
@@ -71,9 +82,9 @@
     {
       "componente": "escalones",
       "descripcion": "escalones de acceso",
-      "cantidad": 7,
+      "cantidad": 15,
       "unidad": "u",
-      "material": "polipropileno",
+      "material": null,
       "dn_mm": null,
       "clase": null,
       "fuente": "diseño + receta",
@@ -86,7 +97,7 @@
       "unidad": "u",
       "material": "fundicion",
       "dn_mm": null,
-      "clase": null,
+      "clase": "vehicular_pesada",
       "fuente": "diseño + receta",
       "motivo": null
     },
@@ -97,7 +108,7 @@
       "unidad": "u",
       "material": "fundicion",
       "dn_mm": null,
-      "clase": null,
+      "clase": "vehicular_pesada",
       "fuente": "diseño + receta",
       "motivo": null
     }

@@ -252,7 +252,7 @@ fn cached_pieces_need_no_blender_and_missing_data_keeps_the_fallback() {
     assert!(
         origins.contains(&(
             "cone_type".to_string(),
-            redes_core::bake::ORIGIN_RECIPE.to_string()
+            redes_core::bake::ORIGIN_RECIPE_UNSOURCED.to_string()
         )),
         "{origins:?}"
     );

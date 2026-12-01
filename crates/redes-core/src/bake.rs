@@ -135,6 +135,10 @@ pub enum ParamSource {
         value: Json,
         #[serde(rename = "unidad", default)]
         unit: Option<String>,
+        /// No source gives this value (council of 30/11 on F20-02): the set lists it in
+        /// [`ParamSource::Origins`] as [`ORIGIN_RECIPE_UNSOURCED`], so the viewer shows it amber.
+        #[serde(rename = "sin_fuente", default)]
+        unsourced: bool,
     },
     /// A measure of the manufacturer's catalogue the network uses (D22, F20-00c): the row of the
     /// object's network, material, DN and class. Without a row, or when the row declares the
@@ -182,6 +186,9 @@ pub const ORIGIN_DESIGN: &str = "diseño";
 pub const ORIGIN_RECIPE: &str = "forma de la receta";
 /// Origin of an optional attribute the design leaves out and the recipe draws without.
 pub const ORIGIN_NONE: &str = "sin dato del diseño";
+/// Origin of a shape of the recipe that no source gives (`sin_fuente`), alone or standing in for
+/// an optional attribute the design leaves out.
+pub const ORIGIN_RECIPE_UNSOURCED: &str = "forma de la receta, sin fuente";
 /// Manifest extra with the origins of a piece's optional attributes (JSON object by parameter).
 pub const ORIGINS_EXTRA: &str = "horneado.origenes";
 
@@ -818,7 +825,12 @@ impl Recipe {
                     sources.insert(name.clone(), source);
                     value
                 }
-                (other, _) => fixed_value(other).unwrap_or_else(|| data(name, other)),
+                (other, _) => {
+                    if is_unsourced_shape(other) {
+                        origins.insert(name.clone(), Json::from(ORIGIN_RECIPE_UNSOURCED));
+                    }
+                    fixed_value(other).unwrap_or_else(|| data(name, other))
+                }
             };
             match value {
                 Ok(v) => {
@@ -945,14 +957,14 @@ fn optional_attribute_problems(params: &BTreeMap<String, ParamSource>) -> Vec<St
     }
     let optional = params
         .values()
-        .any(|s| matches!(s, ParamSource::OptionalAttribute { .. }));
+        .any(|s| matches!(s, ParamSource::OptionalAttribute { .. }) || is_unsourced_shape(s));
     let origins = params
         .values()
         .filter(|s| matches!(s, ParamSource::Origins))
         .count();
     if optional != (origins == 1) {
         out.push(format!(
-            "{origins} parámetros origenes; se espera uno si hay atributo_opcional y ninguno si no"
+            "{origins} parámetros origenes; se espera uno si hay atributo_opcional o forma sin_fuente y ninguno si no"
         ));
     }
     out
@@ -962,10 +974,25 @@ fn optional_attribute_problems(params: &BTreeMap<String, ParamSource>) -> Vec<St
 /// that is not a shape nor `sin_dato` would be another datum: it is reported as the missing key.
 fn site_fallback(key: &str, when_missing: &ParamSource) -> (Result<Json, String>, &'static str) {
     match when_missing {
+        ParamSource::Shape {
+            value,
+            unsourced: true,
+            ..
+        } => (Ok(value.clone()), ORIGIN_RECIPE_UNSOURCED),
         ParamSource::Shape { value, .. } => (Ok(value.clone()), ORIGIN_RECIPE),
         ParamSource::NoValue => (Ok(Json::Null), ORIGIN_NONE),
         _ => (Err(key.to_string()), ORIGIN_NONE),
     }
+}
+
+fn is_unsourced_shape(source: &ParamSource) -> bool {
+    matches!(
+        source,
+        ParamSource::Shape {
+            unsourced: true,
+            ..
+        }
+    )
 }
 
 /// The origins of a baked piece's optional attributes, by parameter, as its manifest keeps them.
@@ -1749,15 +1776,28 @@ mod tests {
         assert_eq!(set["cone_type"], Json::from("excentrico"));
         assert_eq!(set["cover_diameter_mm"], Json::from(600));
         assert_eq!(set["cover_class"], Json::Null);
-        assert_eq!(
-            set["origins"],
-            serde_json::json!({
-                "construction_system": ORIGIN_NONE,
-                "cone_type": ORIGIN_RECIPE,
-                "cover_diameter_mm": ORIGIN_RECIPE,
-                "cover_class": ORIGIN_NONE,
-                "step_material": ORIGIN_RECIPE,
-            })
+        // Council of 30/11: the step material is a product fact (D22), never the recipe's.
+        assert_eq!(set["step_material"], Json::Null);
+        assert_eq!(set["channel_depth_ratio"], Json::from(0.75));
+        assert_eq!(set["bench_slope"], Json::from(0.05));
+        let origins = &set["origins"];
+        for (param, origin) in [
+            ("construction_system", ORIGIN_NONE),
+            ("cone_type", ORIGIN_RECIPE_UNSOURCED),
+            ("cover_diameter_mm", ORIGIN_RECIPE),
+            ("cover_class", ORIGIN_NONE),
+            ("step_material", ORIGIN_NONE),
+            ("precast_base_height_m", ORIGIN_RECIPE_UNSOURCED),
+            ("channel_depth_ratio", ORIGIN_RECIPE),
+            ("bench_slope", ORIGIN_RECIPE),
+            ("top_slab_projection_m", ORIGIN_RECIPE_UNSOURCED),
+            ("frame_seat_m", ORIGIN_RECIPE_UNSOURCED),
+        ] {
+            assert_eq!(origins[param], Json::from(origin), "{param}");
+        }
+        assert!(
+            origins.get("step_spacing_m").is_none(),
+            "a shape with its source is not listed: {origins}"
         );
 
         n.attrs.insert(
@@ -1767,10 +1807,18 @@ mod tests {
         n.attrs
             .insert("tipo_cono".into(), Value::Text("concentrico".into()));
         n.attrs.insert("diametro_tapa".into(), Value::Num(700.0));
+        n.attrs.insert("altura_base".into(), Value::Num(1.2));
+        n.attrs.insert("relacion_canal".into(), Value::Num(0.5));
+        n.attrs
+            .insert("pendiente_banqueta".into(), Value::Num(0.04));
         let given = r.recipe.params_for_node(&demo(), &n).unwrap();
         assert_eq!(given["construction_system"], Json::from("prefabricado"));
         assert_eq!(given["cone_type"], Json::from("concentrico"));
         assert_eq!(given["cover_diameter_mm"], Json::from(700.0));
+        assert_eq!(given["precast_base_height_m"], Json::from(1.2));
+        assert_eq!(given["channel_depth_ratio"], Json::from(0.5));
+        assert_eq!(given["bench_slope"], Json::from(0.04));
+        assert_eq!(given["origins"]["bench_slope"], Json::from(ORIGIN_DESIGN));
         assert_eq!(given["origins"]["cone_type"], Json::from(ORIGIN_DESIGN));
         assert_eq!(given["origins"]["cover_class"], Json::from(ORIGIN_NONE));
         assert_ne!(r.key(&set), r.key(&given));
@@ -1781,7 +1829,7 @@ mod tests {
         assert_eq!(declared_missing["cone_type"], Json::from("excentrico"));
         assert_eq!(
             declared_missing["origins"]["cone_type"],
-            Json::from(ORIGIN_RECIPE)
+            Json::from(ORIGIN_RECIPE_UNSOURCED)
         );
     }
 
@@ -1790,6 +1838,7 @@ mod tests {
         let shape = ParamSource::Shape {
             value: Json::from(1),
             unit: None,
+            unsourced: false,
         };
         let optional = |when_missing: ParamSource| ParamSource::OptionalAttribute {
             key: "k".into(),
@@ -1814,6 +1863,18 @@ mod tests {
         assert_eq!(optional_attribute_problems(&silent).len(), 1);
         let stray = BTreeMap::from([("o".to_string(), ParamSource::Origins)]);
         assert_eq!(optional_attribute_problems(&stray).len(), 1);
+        let unsourced = ParamSource::Shape {
+            value: Json::from(1),
+            unit: None,
+            unsourced: true,
+        };
+        let unsourced_silent = BTreeMap::from([("s".to_string(), unsourced.clone())]);
+        assert_eq!(optional_attribute_problems(&unsourced_silent).len(), 1);
+        let unsourced_said = BTreeMap::from([
+            ("s".to_string(), unsourced),
+            ("o".to_string(), ParamSource::Origins),
+        ]);
+        assert!(optional_attribute_problems(&unsourced_said).is_empty());
         assert!(optional_attribute_problems(&BTreeMap::new()).is_empty());
         assert_eq!(
             site_fallback("k", &ParamSource::System),
@@ -1835,8 +1896,9 @@ mod tests {
             .extras
             .insert(ORIGINS_EXTRA.into(), set["origins"].to_string());
         let origins = piece_origins(&piece);
-        assert_eq!(origins.len(), 5, "{origins:?}");
-        assert!(origins.contains(&("cone_type".to_string(), ORIGIN_RECIPE.to_string())));
+        // 8 optional attributes and 11 shapes without a source (council of 30/11).
+        assert_eq!(origins.len(), 19, "{origins:?}");
+        assert!(origins.contains(&("cone_type".to_string(), ORIGIN_RECIPE_UNSOURCED.to_string())));
         piece.extras.insert(ORIGINS_EXTRA.into(), "[]".into());
         assert!(piece_origins(&piece).is_empty());
     }

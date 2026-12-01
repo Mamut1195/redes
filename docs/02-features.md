@@ -59,7 +59,7 @@ Lo que falta para un levantamiento real está en §4.1.
 
 | Función | Estado | Cómo se usa | Referencia |
 |---|---|---|---|
-| Registro de **46 familias / 315 subtipos** (15 de saneamiento, 19 de agua, 12 comunes), 854 entradas de atributo | ✅ | `redes esquema` (`data.familias`, `total_familias`) | [docs/20](20-familias-captacion-tratamiento.md), [docs/21](21-cifras-medidas.md) §1 |
+| Registro de **46 familias / 311 subtipos** (15 de saneamiento, 19 de agua, 12 comunes), 890 entradas de atributo | ✅ | `redes esquema` (`data.familias`, `total_familias`) | [docs/20](20-familias-captacion-tratamiento.md), [docs/21](21-cifras-medidas.md) §1 |
 | Todo número es `Dato{valor, unidad, fuente}` con procedencia | ✅ | inspector «Datos importados (no calculados)» | D4, [docs/01](01-arquitectura.md) §1 |
 | Cotas separadas: terreno, tapa, solera (y clave) del nodo; soleras de inicio y fin del tramo | ✅ | en el plan | F12-01, F12-02 |
 | Un único espacio de códigos para nodos y tramos vivos | ✅ | `E_STATE_DUPLICATE_NAME`; la ingesta descarta el repetido y lo informa | D11 |
@@ -294,7 +294,7 @@ De [docs/21](21-cifras-medidas.md), que manda sobre cualquier cifra:
 
 | Medida | Valor |
 |---|---:|
-| Familias / subtipos | 46 / 315 |
+| Familias / subtipos | 46 / 311 |
 | Cadena completa (`redes proyecto cadena`) | 90 objetos, 72 tramos, 961,4 m |
 | 20k tramos, release: ingesta / escena / abrir / reimportar | 182 ms / 7,0 ms / 115 ms / 349 ms |
 | 50k tramos: escena | 13,4 ms |

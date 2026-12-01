@@ -661,7 +661,11 @@ o `forma`, un detalle de dibujo fijado por la receta). Una medida adaptable al s
 `atributo_opcional` (F20-02, D20): si el diseño la trae se usa; si no, la receta dibuja con su forma
 o sin el dato, y el inspector lo dice en «Pieza horneada» («tipo de cono: excentrico · forma de la
 receta», en ámbar; «sistema constructivo: sin dato del diseño»). En el pozo son
-`sistema_constructivo`, `tipo_cono`, `diametro_tapa`, `tipo_tapa` y `material_escalones`. `hornear` resuelve los parámetros de cada
+`sistema_constructivo`, `tipo_cono`, `diametro_tapa` (paso libre de la boca), `tipo_tapa`,
+`material_escalones` (sin él, `—`: es dato del producto), `altura_base` (base prefabricada),
+`relacion_canal` y `pendiente_banqueta`. Una `forma` que ninguna fuente respalda lleva
+`"sin_fuente": true` en la receta y sale en ámbar como «forma de la receta, sin fuente» (consejo del
+30/11, pendiente de ratificar). `hornear` resuelve los parámetros de cada
 objeto, busca su `.glb` en la caché y solo llama a Blender, en **un** proceso, para los que faltan.
 
 ```powershell
@@ -695,7 +699,9 @@ redes biblioteca hornear --receta tools\blender\build_manhole.receta.json --para
   dimensiona con `capacidad_tanque`. La **caseta** (`build_shed`), el **reservorio** apoyado
   (`build_tank`: `diametro_interior`, alto = tapa − solera, `espesor_losa`), la **laguna**
   (`build_pond`: largo y ancho en el borde interior de la corona, profundidad del fondo a la corona)
-  y la **descarga** al río (`build_outfall`: `ancho_cabezal`, `altura_cabezal`, `espesor_cabezal`,
+  y el **cabezal de descarga** al río (`saneamiento.descarga` · `emisario_muro`, DS-001 en la
+  cadena; el río, `comun.cuerpo_receptor`, no tiene receta) (`build_outfall`: `ancho_cabezal`,
+  `altura_muro`, `espesor_cabezal`,
   `longitud_zampeado`, `espesor_zampeado`) dibujan solo esas medidas; puertas, accesorios del
   tanque, revestimiento de la laguna o aleros quedan `—` en el despiece. La **purga**
   (`build_purge_valve`) se monta en la línea como la ventosa y la **reja manual** es la receta de la

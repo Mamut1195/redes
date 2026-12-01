@@ -71,14 +71,29 @@ pub fn piece_lines(piece: &Entrada) -> Option<(String, Vec<PieceLine>)> {
     Some((source_text(&line, ""), lines))
 }
 
-/// The Spanish label of each measure adaptable to the site (D20, F20-02).
+/// The Spanish label of each measure adaptable to the site (D20, F20-02) and of each shape of the
+/// recipe that no source gives (council of 30/11).
 fn adaptable_label(param: &str) -> Option<&'static str> {
     Some(match param {
         "construction_system" => "sistema constructivo",
         "cone_type" => "tipo de cono",
-        "cover_diameter_mm" => "diámetro de tapa",
+        "cover_diameter_mm" => "diámetro de tapa (paso libre)",
         "cover_class" => "clase de tapa",
         "step_material" => "material de los escalones",
+        "precast_base_height_m" => "altura de la base prefabricada",
+        "channel_depth_ratio" => "altura de la cañuela / DN de salida",
+        "bench_slope" => "pendiente de la banqueta",
+        "top_slab_projection_m" => "vuelo de la losa superior sobre el cuerpo",
+        "frame_height_m" => "altura del marco",
+        "frame_width_m" => "ancho del marco",
+        "frame_seat_m" => "asiento de la tapa en el marco",
+        "cover_thickness_m" => "espesor de la tapa",
+        "cover_clearance_m" => "holgura de la tapa",
+        "step_top_clearance_m" => "último escalón bajo el cono",
+        "step_width_m" => "ancho del escalón",
+        "step_projection_m" => "vuelo del escalón",
+        "step_embed_m" => "empotramiento del escalón",
+        "step_bar_m" => "grosor de la barra del escalón",
         _ => return None,
     })
 }
@@ -93,6 +108,8 @@ pub fn adaptable_lines(piece: &Entrada) -> Vec<PieceLine> {
             let raw = piece.extras.get(&format!("{EXTRAS_PREFIX}{param}"));
             let shown = if param.ends_with("_mm") {
                 Shown::Millimetres
+            } else if param.ends_with("_m") {
+                Shown::Metres
             } else {
                 Shown::Text
             };
@@ -101,7 +118,7 @@ pub fn adaptable_lines(piece: &Entrada) -> Vec<PieceLine> {
                 (Some(text), Shown::Millimetres) => text
                     .parse::<f64>()
                     .map_or(SIN_DATO.to_string(), |mm| number(mm / 1000.0, shown)),
-                (raw, _) => value_text(raw, Shown::Text),
+                (raw, shown) => value_text(raw, shown),
             };
             let text = if value == SIN_DATO {
                 format!("{label}: {origin}")
@@ -404,12 +421,20 @@ mod tests {
         let mut names = Vec::new();
         for r in recipes() {
             for (name, source) in &r.recipe.params {
-                if matches!(source, ParamSource::OptionalAttribute { .. }) {
+                if matches!(
+                    source,
+                    ParamSource::OptionalAttribute { .. }
+                        | ParamSource::Shape {
+                            unsourced: true,
+                            ..
+                        }
+                ) {
                     names.push(name.clone());
                 }
             }
         }
         assert!(names.contains(&"construction_system".to_string()));
+        assert!(names.contains(&"frame_seat_m".to_string()));
         for name in &names {
             assert!(adaptable_label(name).is_some(), "no label for {name}");
         }
@@ -437,12 +462,45 @@ mod tests {
                     generic: true
                 },
                 PieceLine {
-                    text: "diámetro de tapa: 600 mm · forma de la receta".into(),
+                    text: "diámetro de tapa (paso libre): 600 mm · forma de la receta".into(),
                     generic: true
                 },
             ]
         );
         assert!(adaptable_lines(&piece(&[])).is_empty());
+    }
+
+    /// Council of 30/11 on F20-02: a shape of the recipe without a source reads amber, in metres,
+    /// and says it has no source.
+    #[test]
+    fn an_unsourced_shape_reads_amber_in_metres() {
+        use redes_core::bake::{ORIGIN_RECIPE_UNSOURCED, ORIGINS_EXTRA};
+        let origins = serde_json::json!({
+            "frame_seat_m": ORIGIN_RECIPE_UNSOURCED,
+            "precast_base_height_m": ORIGIN_RECIPE_UNSOURCED,
+        })
+        .to_string();
+        let lines = adaptable_lines(&piece(&[
+            (ORIGINS_EXTRA, origins.as_str()),
+            ("horneado.frame_seat_m", "0.03"),
+            ("horneado.precast_base_height_m", "resto_de_anillos_enteros"),
+        ]));
+        assert_eq!(
+            lines,
+            [
+                PieceLine {
+                    text: "asiento de la tapa en el marco: 0.03 m · forma de la receta, sin fuente"
+                        .into(),
+                    generic: true
+                },
+                PieceLine {
+                    text: "altura de la base prefabricada: resto de anillos enteros · forma de la \
+                           receta, sin fuente"
+                        .into(),
+                    generic: true
+                },
+            ]
+        );
     }
 
     fn component(quantity: Option<f64>, reason: Option<&str>) -> Component {

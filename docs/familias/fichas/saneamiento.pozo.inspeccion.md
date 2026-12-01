@@ -46,7 +46,7 @@ opuestas entre sí [R1 art. 154.2].
 | Situación | Fuente | Clave del registro |
 |---|---|---|
 | Desnivel entre la batea de entrada y la de salida mayor de 0,75 m | [R1 art. 155.1] | `saneamiento.pozo` · `caida_exterior`, `caida_interior` o `caida_escalonada` |
-| Tubos de más de 900 mm o profundidad mayor de 7,0 m (rasante a batea más baja): diseño hidráulico y estructural propio | [R1 art. 154.3] | `inspeccion_rectangular`, o familia de cámara según la entrega |
+| Tubos de más de 900 mm o profundidad mayor de 7,0 m (rasante a batea más baja): diseño hidráulico y estructural propio | [R1 art. 154.3] | `saneamiento.camara` · `inspeccion_rectangular` (solo existe allí: decidido por el consejo (30/11), pendiente de ratificar por el usuario) |
 | Estructura sin ingreso de personas, solo para equipos (Ø interno mínimo 0,6 m) | [R1 art. 154.3] | `saneamiento.caja` · `inspeccion` |
 | Inicio de tramo con boca de inspección y limpieza (Ø ≥ 200 mm) | [R1 art. 154.4] | `saneamiento.pozo` · `limpieza` |
 | Velocidad de entrada > 5 m/s: disipación de energía | [R1 art. 154.8] | `saneamiento.pozo` · `disipador` |
@@ -54,7 +54,7 @@ opuestas entre sí [R1 art. 154.2].
 **Pistas para el agente de ingesta:** nodo de SWMM o de Civil 3D con tapa y solera, cilíndrico, sin
 dato de caída o con desnivel entre bateas de 0,75 m o menos → `inspeccion`. Si la entrega da un
 desnivel mayor y no dice el tipo de caída, el agente **pregunta** (no elige entre exterior, interior
-o escalonada). Si es rectangular (largo y ancho), es `inspeccion_rectangular`. El agente no calcula
+o escalonada). Si es rectangular (largo y ancho), es `saneamiento.camara` · `inspeccion_rectangular`. El agente no calcula
 el desnivel para decidir: usa las cotas que trae la entrega y, si faltan, pregunta.
 
 ## 3. Partes y materiales reales
@@ -122,8 +122,10 @@ hasta 500 mm): la ficha no elige, el diámetro es **dato del diseño**.
 | Cono prefabricado PEAD (Colombia, fabricante) | cámara de 1000 mm: concéntrico 0,710 m, excéntrico 0,905 m | [R9 p. 9] |
 
 Las fuentes de F20-02 (R6–R9) discrepan con las de la receta en dos puntos: la cañuela de Quito
-mide ½ D y la de ESSMAR 3/4 D; la banqueta de INEN va al 4 % y la de ESSMAR al 5 %. La ficha no elige;
-la receta sigue con ESSMAR (§7) y los dos valores son `forma` que el usuario puede revisar.
+mide ½ D y la de ESSMAR 3/4 D; la banqueta de INEN va al 4 % y la de ESSMAR al 5 %. La ficha no elige.
+Decidido por el consejo (30/11), pendiente de ratificar por el usuario (Q2): la receta dibuja ESSMAR
+(¾ D, 5 %) como `forma` en ámbar, y el diseño puede dar los suyos con `relacion_canal` y
+`pendiente_banqueta` (§6, §7); no hay elección por región.
 
 ## 5. Cómo se construye
 
@@ -158,9 +160,12 @@ según el material y el fabricante [R1 art. 154.5]; estructura impermeabilizada 
 | Cota de terreno | `cota_terreno` | no | — |
 | Sistema constructivo: vaciado en sitio o prefabricado (adaptable al sitio) | `sistema_constructivo` (`fundido` / `prefabricado`) | no | cuerpo de una pieza; los anillos salen `—` en el despiece con el motivo y el inspector dice «sin dato del diseño». Nunca se supone el sistema |
 | Tipo de cono (adaptable al sitio) | `tipo_cono` (`excentrico` / `concentrico`, F20-02) | no | forma de la receta (excéntrico); el inspector lo dice |
-| Tapa: diámetro (adaptable al sitio) | `diametro_tapa` (mm) | no | forma de la receta (600 mm); el inspector lo dice |
+| Tapa: paso libre (adaptable al sitio) | `diametro_tapa` (mm): **el paso libre** de la boca, no el Ø exterior del marco, que es un dato aparte del catálogo (consejo, Q3) | no | forma de la receta (600 mm); el inspector lo dice |
 | Tapa: clase de carga (adaptable al sitio) | `tipo_tapa` (`peatonal` / `vehicular_ligera` / `vehicular_pesada`) | no | sin clase en el despiece; el inspector dice «sin dato del diseño» |
-| Material de los escalones (adaptable al sitio) | `material_escalones` (F20-02) | no | forma de la receta (polipropileno); el inspector lo dice |
+| Material de los escalones (dato del producto, D22) | `material_escalones` (F20-02) | no | `sin_dato`: `—` en el despiece y «sin dato del diseño» en el inspector; la receta ya no supone polipropileno (consejo) |
+| Altura de la base prefabricada (adaptable al sitio) | `altura_base` (m) (consejo, Q1) | no | forma de la receta «sin fuente»: lo que dejan los anillos enteros; el inspector lo dice en ámbar. Si la altura del diseño deja un hueco que ningún anillo entero llena, no se hornea (no se estira nada) |
+| Altura de la cañuela sobre la batea, en DN de la salida (adaptable al sitio) | `relacion_canal` (consejo, Q2) | no | forma de la receta: 0,75 (ESSMAR), en ámbar |
+| Pendiente de la banqueta, m/m (adaptable al sitio) | `pendiente_banqueta` (consejo, Q2) | no | forma de la receta: 0,05 (ESSMAR), en ámbar |
 
 ## 7. Medidas de la receta: clase y origen
 
@@ -168,6 +173,11 @@ Tabla al día con la receta de F20-02. Una medida **adaptable al sitio** es un `
 si el diseño trae el atributo, la receta lo usa; si no, dibuja con su `forma` (o sin el dato) y el
 inspector lo dice en «Pieza horneada» (D20). Una `forma` no es un valor por defecto del diseño: es
 el dibujo declarado de la receta, con su fuente o «sin fuente».
+
+Decidido por el consejo (30/11), pendiente de ratificar por el usuario: toda medida sin fuente se
+marca «forma, sin fuente» en esta tabla y `sin_fuente: true` en la receta; el inspector la muestra
+en ámbar como «forma de la receta, sin fuente». Las que tienen fuente (escalones cada 0,25 m, losa
+de fondo DI + 0,60 m, cono, anillos, cañuela y banqueta de ESSMAR) la conservan.
 
 | Parámetro de la receta | `desde` | Clase | Valor de la receta | ¿Cae en lo que se construye? | Fuente |
 |---|---|---|---|---|---|
@@ -177,10 +187,13 @@ el dibujo declarado de la receta, con su fuente o «sin fuente».
 | `body_material` | atributo `material` | dato del diseño | — | — | [R2]; [R3 p. 50] |
 | `connections` | `conexiones` | dato del diseño | — | — | — |
 | `construction_system` | atributo opcional `sistema_constructivo` | adaptable al sitio | sin dato: cuerpo de una pieza | sí (vaciado en sitio o prefabricado) | [R2 §7]; [R4] |
-| `cone_type` | atributo opcional `tipo_cono` | adaptable al sitio | excéntrico | sí (concéntrico o excéntrico) | [R3 p. 49]; [R2 §5.4.5]; [R4] |
-| `cover_diameter_mm` | atributo opcional `diametro_tapa` | adaptable al sitio | 600 mm (diámetro de la tapa; el marco deja la holgura) | cerca: 600 mm es el paso libre del ejemplo | [R4]; [R3 p. 56, tabla 2.32] |
+| `cone_type` | atributo opcional `tipo_cono` | adaptable al sitio | excéntrico: **forma, sin fuente** (las fuentes dan los dos tipos; ninguna elige el excéntrico) | sí (concéntrico o excéntrico) | [R3 p. 49]; [R2 §5.4.5]; [R4] |
+| `cover_diameter_mm` | atributo opcional `diametro_tapa` | adaptable al sitio | 600 mm de **paso libre** (consejo, Q3); el Ø exterior del marco es otro dato del catálogo | sí: 600 mm de paso libre | [R4]; [R3 p. 56, tabla 2.32] |
 | `cover_class` | atributo opcional `tipo_tapa` | adaptable al sitio | sin dato (el despiece no pone clase) | — (D-400 en calzada en el ejemplo) | [R4]; [R2 §5.4.7] |
-| `step_material` | atributo opcional `material_escalones` | adaptable al sitio | polipropileno | sí (PP, acero con epoxi, fundición plastificada) | [R4]; [R2 §5.4.4]; [R3 p. 55] |
+| `step_material` | atributo opcional `material_escalones` | dato del producto (D22) | sin dato: `—` en el despiece (consejo) | — (PP, acero con epoxi, fundición plastificada según las fuentes) | [R4]; [R2 §5.4.4]; [R3 p. 55] |
+| `precast_base_height_m` | atributo opcional `altura_base` | adaptable al sitio | **forma, sin fuente**: lo que dejan los anillos enteros (entre 1 y 2 alturas de anillo) | sin fuente (el ejemplo no da la altura de la base) | — |
+| `channel_depth_ratio` | atributo opcional `relacion_canal` | adaptable al sitio | 0,75: cañuela semicircular con paredes hasta 3/4 del DN de la salida | sí; ½ D en Quito [R7] | [R2 §5.4.2] |
+| `bench_slope` | atributo opcional `pendiente_banqueta` | adaptable al sitio | 5 % desde el borde de la cañuela | sí; 4 % en INEN [R8] | [R2 §5.4.2] |
 | `origins` | `origenes` | (rótulo) | de dónde salió cada atributo opcional | — | D20 |
 | `base_thickness_m` | forma | adaptable al sitio | 0,20 m | sí (≥ 0,20 m; 0,25 m en el ejemplo) | [R2 §5.4.1]; [R4] |
 | `base_projection_m` | forma | adaptable al sitio | 0,30 m por lado desde la cara interior (Ø losa = DI + 0,60 m) | sí: 1,80 / 2,10 / 2,40 / 2,60 / 2,80 m para DI 1,20 / 1,50 / 1,80 / 2,00 / 2,20 m | [R2 tabla 2] |
@@ -188,25 +201,22 @@ el dibujo declarado de la receta, con su fuente o «sin fuente».
 | `cast_cone_height_m` | forma | forma de catálogo | 0,80 m (vaciado en sitio y sin dato del sistema) | sí (altura ≥ 0,80 m) | [R2 §5.4.5] |
 | `precast_cone_height_m` | forma | forma de catálogo | 1,20 m | sí (cono prefabricado del ejemplo) | [R4] |
 | `precast_ring_height_m` | forma | forma de catálogo | 1,00 m | sí (anillo del ejemplo) | [R4] |
-| Regla de la base prefabricada | regla de la receta | forma de catálogo | la base toma lo que dejan los anillos enteros: entre 1 y 2 alturas de anillo | sin fuente (el ejemplo no da la altura de la base) | — |
 | `adjusting_ring_height_m` | forma | forma de catálogo | 0,10 m, solo en prefabricado | sí (módulo de ajuste) | [R4] |
 | `top_slab_thickness_m` | forma | adaptable al sitio | 0,20 m | sí | [R2 §5.4.6]; [R4] |
-| `top_slab_diameter_m` | forma | adaptable al sitio | Ø 1,50 m con cono; sin cono, el Ø exterior del fuste | sí en Colombia; el ejemplo de España es cuadrado de 150 × 150 cm | [R2 §5.4.6]; [R4] |
-| `frame_height_m` | forma | forma de catálogo | 0,10 m, empotrado en la losa superior | sin fuente (marco fundido en la losa [R2 §5.4.6]) | — |
-| `frame_width_m` | forma | forma de catálogo | 0,08 m | no del todo: Ø exterior 850 mm en el ejemplo | [R4] |
-| `frame_seat_m` | forma | forma de catálogo | 0,03 m | sin fuente | — |
-| `cover_thickness_m` | forma | forma de catálogo | 0,05 m | sin fuente | — |
-| `cover_clearance_m` | forma | forma de catálogo | 0,005 m | sin fuente | — |
+| `top_slab_projection_m` | forma | adaptable al sitio | **forma, sin fuente**: con cono, la losa vuela 0,15 m sobre la cara exterior del fuste y se centra en él (Ø = DI + 2 × espesor + 0,30 m; nunca menor que el cuerpo, consejo); sin cono, cierra el fuste a ras | ESSMAR da Ø 1,50 m con cono, que para DI 1,20 m y pared 0,15 m quedaría a ras del cuerpo; el ejemplo de España es cuadrado de 150 × 150 cm | [R2 §5.4.6]; [R4] |
+| `frame_height_m` | forma | forma de catálogo | 0,10 m, empotrado en la losa superior: **forma, sin fuente** | sin fuente (marco fundido en la losa [R2 §5.4.6]) | — |
+| `frame_width_m` | forma | forma de catálogo | 0,08 m: **forma, sin fuente** | no: Ø exterior 850 mm en el ejemplo (es dato del catálogo, Q3) | [R4] |
+| `frame_seat_m` | forma | forma de catálogo | 0,03 m: **forma, sin fuente** | sin fuente | — |
+| `cover_thickness_m` | forma | forma de catálogo | 0,05 m: **forma, sin fuente** | sin fuente | — |
+| `cover_clearance_m` | forma | forma de catálogo | 0,005 m: **forma, sin fuente** | sin fuente | — |
 | `cover_material` | forma | adaptable al sitio | fundición | sí (fundición dúctil, polipropileno, concreto, polietileno) | [R2 §5.4.7]; [R3 p. 55]; [R4] |
-| `channel_depth_ratio` | forma | forma de catálogo | 0,75: cañuela semicircular con paredes hasta 3/4 del DN de la salida | sí | [R2 §5.4.2] |
-| `bench_slope` | forma | forma de catálogo | 5 % desde el borde de la cañuela | sí | [R2 §5.4.2] |
 | `step_first_height_m` | forma | forma de catálogo | 0,25 m sobre la banqueta (borde de la cañuela); sin banqueta, sobre la solera | sí (0,25 m sobre la cañuela) | [R2 §5.4.4] |
 | `step_spacing_m` | forma | forma de catálogo | 0,25 m | sí | [R2 §5.4.4] |
-| `step_top_clearance_m` | forma | forma de catálogo | 0,25 m bajo el arranque del cono superior | sin fuente («hasta la tapa» [R2]) | [R2 §5.4.4] |
-| `step_width_m` | forma | forma de catálogo | 0,30 m | cerca: pate de 330 mm | [R4] |
-| `step_projection_m` | forma | forma de catálogo | 0,15 m | cerca: pate de 160 mm | [R4] |
-| `step_embed_m` | forma | forma de catálogo | 0,05 m | sin fuente | — |
-| `step_bar_m` | forma | forma de catálogo | 25 mm | cerca: varilla n.º 5 (5/8", ≈ 16 mm) | [R2 §5.4.4] |
+| `step_top_clearance_m` | forma | forma de catálogo | 0,25 m bajo el arranque del cono superior: **forma, sin fuente** | sin fuente («hasta la tapa» [R2]) | [R2 §5.4.4] |
+| `step_width_m` | forma | forma de catálogo | 0,30 m: **forma, sin fuente** | cerca: pate de 330 mm | [R4] |
+| `step_projection_m` | forma | forma de catálogo | 0,15 m: **forma, sin fuente** | cerca: pate de 160 mm | [R4] |
+| `step_embed_m` | forma | forma de catálogo | 0,05 m: **forma, sin fuente** | sin fuente | — |
+| `step_bar_m` | forma | forma de catálogo | 25 mm: **forma, sin fuente** | cerca: varilla n.º 5 (5/8", ≈ 16 mm) | [R2 §5.4.4] |
 | `segments` | forma | forma de catálogo | 48 (96 alrededor en la banqueta) | (dibujo, no obra) | — |
 
 **Componentes del despiece** (`despiece` del contrato, D24):
@@ -217,11 +227,11 @@ el dibujo declarado de la receta, con su fuente o «sin fuente».
 | `cuerpo` | volumen | vaciado en sitio o sin dato del sistema |
 | `cono` | volumen | vaciado en sitio o sin dato, si el pozo lleva cono |
 | `base_prefabricada` | piezas | prefabricado |
-| `anillos` | piezas | prefabricado; sin dato del sistema, `—` con el motivo |
+| `anillos` | piezas | prefabricado; sin dato del sistema, `—` con el motivo (`cantidades --grupo despiece` conserva el `—` y el motivo) |
 | `cono_prefabricado`, `ajuste` | piezas | prefabricado con cono |
 | `losa_superior` | volumen | siempre (de reparto con cono; cierre del fuste sin cono) |
 | `banqueta` | volumen | si hay salida con DN |
-| `escalones` | piezas | si caben |
+| `escalones` | piezas | si caben; sin `material_escalones`, material `—` |
 | `marco`, `tapa` | piezas | siempre, con la clase de `tipo_tapa` si el diseño la trae |
 
 La cama de apoyo bajo la losa de fondo no se dibuja ni entra en el despiece (D20, D4).
@@ -236,7 +246,7 @@ P10 siguen abiertos.
 | P1 | El cuerpo es un sólido único (losa + fuste + cono); el prefabricado son base, anillos de 1,00 m y cono apilados con junta | [R4]; [R5 p. 46]; [R3 p. 49] | atributo `sistema_constructivo` (docs/20 §5) y, si es prefabricado, anillos y juntas como objetos con nombre y componentes del despiece | hecho en F20-02 (base, anillos y cono prefabricados); **las juntas entre anillos no se dibujan ni se cuentan** (sin medida de fuente) |
 | P2 | No hay módulo o anillos de ajuste entre cono y marco | [R4] | parte `ajuste` (forma de catálogo) | hecho en F20-02 (prefabricado) |
 | P3 | No hay losa superior o de reparto alrededor de la boca | [R2 §5.4.6]; [R4] | parte `losa_superior` (adaptable al sitio: 0,20 m; Ø 1,50 m o 150 × 150 cm) | hecho en F20-02 (circular, Ø 1,50 m) |
-| P4 | Los tubos no tienen junta ni manguito en la pared (EPDM, manga de poliuretano) | [R4]; [R3 p. 54]; [R1 art. 154.5] | componente `junta_conexion` por tubo, del catálogo del fabricante (D22) si lo publica | abierto: no hay catálogo de juntas de pozo; pasa a F20-03 (juntas por material) |
+| P4 | Los tubos no tienen junta ni manguito en la pared (EPDM, manga de poliuretano) | [R4]; [R3 p. 54]; [R1 art. 154.5] | componente `junta_conexion` por tubo, del catálogo del fabricante (D22) si lo publica | pasa a F20-03 (junta tubo–pozo) |
 | P5 | Cañuela de fondo plano y alto DN/2, solo para la salida; las entradas no tienen canal | [R2 §5.4.2]; [R3 p. 55] | sección semicircular; canal por cada entrada hasta la salida; banqueta con pendiente hacia la cañuela | hecho en F20-02 |
 | P6 | Cono de 0,60 m, por debajo de las fuentes (≥ 0,80 m; 1,20 m) | [R2 §5.4.5]; [R4] | revisar la forma con el usuario | hecho en F20-02: 0,80 m vaciado en sitio, 1,20 m prefabricado; sin cono si el pozo mide ≤ 1,45 m |
 | P7 | Escalones a 0,40 m + cada 0,30 m; las fuentes dan 0,25 / 0,25 m | [R2 §5.4.4] | revisar la forma; el paso real lo da el pate del fabricante | hecho en F20-02 (0,25 / 0,25 m) |

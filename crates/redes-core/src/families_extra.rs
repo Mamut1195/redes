@@ -286,9 +286,10 @@ const ATTRS: &[(&str, &[AttrSpec])] = &[
     (
         "saneamiento.pozo",
         &[
+            // F20-02, council Q3: the clear opening; the frame's outer diameter is a catalogue value.
             (
                 "diametro_tapa",
-                "Diámetro de tapa",
+                "Diámetro de tapa (paso libre)",
                 "mm",
                 "num",
                 true,
@@ -326,6 +327,31 @@ const ATTRS: &[(&str, &[AttrSpec])] = &[
                 "text",
                 false,
                 "mat",
+            ),
+            // F20-02, council Q1 and Q2: without them the recipe draws its shape, in amber.
+            (
+                "altura_base",
+                "Altura de la base prefabricada",
+                "m",
+                "num",
+                false,
+                "est",
+            ),
+            (
+                "relacion_canal",
+                "Altura de la cañuela / DN de salida",
+                "none",
+                "num",
+                false,
+                "est",
+            ),
+            (
+                "pendiente_banqueta",
+                "Pendiente de la banqueta (m/m)",
+                "none",
+                "num",
+                false,
+                "est",
             ),
             ("cota_rasante", "Cota de rasante", "m", "num", false, "geo"),
         ],
@@ -1019,19 +1045,11 @@ const BAKED_STRUCTURE_DATA: &[(&str, &[AttrSpec])] = &[
         ],
     ),
     (
-        "comun.cuerpo_receptor",
+        "saneamiento.descarga",
         &[
             (
                 "ancho_cabezal",
                 "Ancho del cabezal de descarga",
-                "m",
-                "num",
-                false,
-                "geo",
-            ),
-            (
-                "altura_cabezal",
-                "Altura del cabezal de descarga",
                 "m",
                 "num",
                 false,

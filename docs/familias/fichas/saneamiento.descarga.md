@@ -2,23 +2,34 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.descarga` | `emisario_muro`, `emisario_talud`, `emisario_subacuatico` | sin receta (ver §7: `build_outfall` es de otra familia) | borrador (F20-02), pendiente de aprobación del usuario |
-| `saneamiento.descarga` | `alivio_lateral`, `alivio_camara`, `rebose_tanque`, `vertedero_cresta`, `cso_reja` | sin receta | borrador (F20-02), pendiente de aprobación del usuario |
-| `saneamiento.descarga` | `disipador_salto`, `disipador_tanque`, `disipador_enrocado` | sin receta | borrador (F20-02), pendiente de aprobación del usuario |
-| `saneamiento.descarga` | `pozo_infiltracion`, `descarga_emergencia` | sin receta | borrador (F20-02), pendiente de aprobación del usuario |
+| `saneamiento.descarga` | `emisario_muro` | `tools/blender/build_outfall.receta.json` | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.descarga` | `emisario_talud` (sin fuente), `emisario_subacuatico` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.descarga` | `alivio_lateral`, `alivio_camara`, `vertedero_cresta`, `cso_reja` (sin fuente) | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.descarga` | `disipador_salto`, `disipador_tanque`, `disipador_enrocado` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.descarga` | `descarga_emergencia` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+
+**Fuente de producto:** las únicas son [R4] y [R5], de Althon (Reino Unido; cabezales según BS EN
+15258); no hay fuente de producto regional (ver «Fuentes pendientes»).
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. Método: [LEEME](LEEME.md).
-> Fuentes leídas el 30/11/2026; referencias [R#] en §9. Una ficha para los catorce subtipos, agrupados
-> en cuatro filas (entrega, alivio, disipación, otros) como en el campo `tipo_descarga`. Es la ficha
-> más delgada de la serie: casi todo en estas obras es diseño hidráulico particular (D4), y las normas
-> dan tipos y pocas medidas.
+> Fuentes leídas el 30/11/2026; referencias [R#] en §9. Una ficha para los once subtipos, partida en
+> cuatro grupos con su propio título (A emisario, B alivio, C disipador, D otros), como en el campo
+> `tipo_descarga`; lo común va en §0 y las fuentes en §9. Es la ficha más delgada de la serie: casi
+> todo en estas obras es diseño hidráulico particular (D4), y las normas dan tipos y pocas medidas.
+>
+> Decidido por el consejo (30/11), pendiente de ratificar por el usuario: el cabezal de descarga es
+> obra de alcantarillado y vive en `saneamiento.descarga` · `emisario_muro`, con la receta
+> `build_outfall`; `comun.cuerpo_receptor` es solo el cuerpo de agua que recibe y no tiene receta. Se
+> quitaron `pozo_infiltracion` (es saneamiento en sitio) y `rebose_tanque` (duplica la familia de
+> tanques). `emisario_talud` y `cso_reja` se mantienen, marcados «(sin fuente)» en la etiqueta del
+> registro.
 
-## 1. Qué es
+## 0. Común a los cuatro grupos
 
-Estructura en el extremo de un colector o emisario que entrega el agua al cuerpo receptor sin
-erosionar el cauce [R3 §1.8, «Descarga»], o que desvía (alivia) el exceso de un sistema combinado, o
-que disipa la energía de un salto.
+**Qué es.** Estructura en el extremo de un colector o emisario que entrega el agua al cuerpo receptor
+sin erosionar el cauce [R3 §1.8, «Descarga»], o que desvía (alivia) el exceso de un sistema
+combinado, o que disipa la energía de un salto.
 
 | Grupo (`tipo_descarga`) | Qué es | Fuente |
 |---|---|---|
@@ -27,57 +38,69 @@ que disipa la energía de un salto.
 | `alivio` | estructura de rebose que desvía el excedente de aguas combinadas que no entra al interceptor | [R2 octava parte, §5.5.6]; [R3 §6.3.1, pp. 145–150]; [R1 art. 157] |
 | `disipador` | estructura que baja la energía cinética del agua hasta valores que no dañen lo de aguas abajo | [R3 §5.3.22, p. 109] |
 
-| Subtipo | Tipo de la fuente | Fuente |
-|---|---|---|
-| `emisario_muro` | muro de cabeza (cabezal) con la boca del tubo, alas y solera de salida | [R4 pp. 3–5] (producto) |
-| `emisario_talud` | sin fuente leída con ese nombre (entrega sobre un talud con canaleta) | — |
-| `emisario_subacuatico` | descarga subacuática o submarina con difusor | [R2 novena parte, §6–7] |
-| `alivio_lateral` | vertedero lateral, paralelo al flujo en un lado de la alcantarilla | [R3 p. 146]; [R2 §5.5.6.2] |
-| `alivio_camara` | cámara de alivio con orificio, vertedero transversal o vertedero de salto | [R3 pp. 147–150]; [R1 art. 157.3–157.4] |
-| `vertedero_cresta` | vertedero transversal (pequeña presa perpendicular al flujo) | [R3 p. 147] |
-| `rebose_tanque` | sin fuente leída en alcantarillado | — |
-| `cso_reja` | alivio con reja | sin fuente leída propia; RAS pide rejillas antes de sifones ≤ 760 mm [R1 art. 158.7] |
-| `disipador_salto` | cuenco disipador con resalto hidráulico (tipos 1 a 3 del USBR) | [R3 pp. 113–118] |
-| `disipador_tanque` | disipador de pantalla (caja con pantalla colgante) o cuenco con dados | [R3 pp. 115, 123–125] |
-| `disipador_enrocado` | dados disipadores en la rampa, o protección contra la erosión a la salida del cuenco | [R3 pp. 113, 131–134] |
-| `pozo_infiltracion` | sin fuente leída para esta familia | — |
-| `descarga_emergencia` | sin fuente leída propia; una impulsión que descarga a un cuerpo de agua pide sumergencia mínima de 0,20 m | [R1 art. 163] |
-
-## 2. Cuándo se usa y cuándo no
-
-- **Toda red que descarga** a canales, cuerpos de agua o a cielo abierto lleva estructura de descarga
-  y de disipación [R1 art. 159]. Toda tubería de drenaje que descarga a un curso abierto debería llevar
-  un cabezal que proteja y ubique el tubo y reduzca la erosión [R4 p. 3].
-- **Ecuador:** no se acepta descarga cruda de un sistema sanitario o combinado a un cuerpo receptor
-  [R2 novena parte, §4.3]; la descarga subacuática se usa en ríos grandes para diluir de inmediato
-  [R2 §6.1].
-- **Alivios:** en sistemas combinados, en época seca todo el caudal pasa al interceptor y en lluvia se
-  desvía solo el exceso [R2 octava parte, §5.5.6.2]; los más usuales son vertedero lateral,
-  transversal, orificio, vertedero de salto y sifón aliviadero, con factor de seguridad contra el
-  taponamiento [R3 §6.3.1, p. 145]. El vertedero transversal, el de salto y el sifón se emplean sobre
-  todo en conductos pequeños [R3 pp. 147, 150].
-- **Disipadores:** donde las velocidades superan las admisibles por las pendientes fuertes [R3 p. 109].
-  Cuenco tipo 1 para números de Froude de 2,5 a 4,5; tipo 2 (con dados) para Froude > 4,5 y
-  velocidades < 18 m/s; tipo 3 para más de 18 m/s [R3 pp. 113–117]. Pantalla para Froude ≤ 9
-  [R3 p. 123]. Dados disipadores en caídas pequeñas y medianas, frecuentes en descargas a cauces
-  abiertos [R3 pp. 131, 135].
-
-**No es este subtipo:**
+**No es esta familia:**
 
 | Situación | Fuente | Clave del registro |
 |---|---|---|
-| El río, la quebrada o el mar como objeto, con el cabezal de la receta `build_outfall` | — | `comun.cuerpo_receptor` (ver P1) |
+| El río, la quebrada o el mar como objeto (sin cabezal ni receta) | — | `comun.cuerpo_receptor` |
 | Caída dentro de un pozo | [R1 art. 155] | `saneamiento.pozo` · `caida_*` |
 | Disipador dentro de un pozo (velocidad de entrada > 5 m/s) | [R1 art. 154.8] | `saneamiento.pozo` · `disipador` |
 | Cámara de descarga de una impulsión dentro de la red | [R1 art. 163] | sin subtipo (preguntar) |
+| Pozo de infiltración o de absorción (saneamiento en sitio) | — | ninguno en esta familia (se quitó `pozo_infiltracion`): el agente **pregunta** |
+| Rebose de un tanque | — | la familia de tanques, no esta |
 
 **Pistas para el agente de ingesta:** nodo final de la red (SWMM *Outfall*, Civil 3D *Structure* de
 tipo *headwall*), nodo con vertedero en un combinado (SWMM *Divider* o *Weir*), o nota «descarga»,
 «cabezal», «aliviadero», «CSO», «difusor», «disipador». El agente no elige el tipo de disipador ni de
 alivio: usa el de la entrega y, si no viene, **pregunta**. `tipo_descarga` (requerido) se toma del
-grupo del subtipo; si no cuadra, discrepancia.
+grupo del subtipo; si no cuadra, discrepancia. Un cabezal (*headwall*) es `emisario_muro`; el río al
+que entrega, si la entrega lo trae, es un `comun.cuerpo_receptor` aparte.
 
-## 3. Partes y materiales reales
+**Datos comunes que trae el diseño:**
+
+| Dato | Atributo del registro | Obligatorio para dibujar | Si falta |
+|---|---|---|---|
+| Grupo | `tipo_descarga` (emisario, alivio, rebose, disipador) | sí (requerido) | `—`; discrepancia si no cuadra con el subtipo |
+| Cota de entrega | `cota_entrega` | sí (requerido) | sin cota no se coloca |
+| Cuerpo receptor | `cuerpo_receptor` (texto) | no | `—` |
+| Válvula | `tipo_valvula` | no | `—` |
+
+**Partes comunes (válvulas):**
+
+| Parte (componente del despiece, D24) | Material habitual | Variantes | Fuente |
+|---|---|---|---|
+| Válvula de clapeta o antirretorno | clapeta; válvula de pico de pato 100 % elastómero | compuerta (penstock) | [R4 pp. 3, 18–19]; [R5] |
+| Válvula de pico de pato (producto) | Ø 100 a 2550 mm | — | [R5] |
+
+**Datos de cálculo: el diseñador los declara; la app no los usa** (D4). Las fuentes dan criterios de
+diseño hidráulico que explican de dónde salen las dimensiones de la entrega, pero no son medidas de la
+pieza: factor de dilución del alivio [R1 art. 157.1]; velocidades de la descarga subacuática
+[R2 novena parte, §6.2]; elección del cuenco disipador por número de Froude y velocidad (tipos 1 a 3
+del USBR) [R3 pp. 113–117] y de la pantalla por Froude [R3 p. 123]; dimensionamiento de los dados
+disipadores (alto respecto del tirante crítico, ancho, separación y filas, espesor, alto de los muros,
+umbral de control) [R3 pp. 133–134]; y tubo de entrada del disipador de pantalla (largo horizontal y
+velocidad a tubo lleno) [R3 p. 124].
+
+## A. Emisario (`emisario_muro`, `emisario_talud`, `emisario_subacuatico`)
+
+### A1. Qué es
+
+| Subtipo | Tipo de la fuente | Fuente |
+|---|---|---|
+| `emisario_muro` | muro de cabeza (cabezal) con la boca del tubo, alas y solera de salida (zampeado) | [R4 pp. 3–5] (producto) |
+| `emisario_talud` | **sin fuente** leída con ese nombre (entrega sobre un talud con canaleta) | — |
+| `emisario_subacuatico` | descarga subacuática o submarina con difusor | [R2 novena parte, §6–7] |
+
+### A2. Cuándo se usa y cuándo no
+
+- **Toda red que descarga** a canales, cuerpos de agua o a cielo abierto lleva, según [R1 art. 159],
+  estructura de descarga y de disipación. Según [R4 p. 3], toda tubería de drenaje que descarga a un
+  curso abierto lleva un cabezal que proteja y ubique el tubo y reduzca la erosión.
+- **Ecuador:** según [R2 novena parte, §4.3], no se acepta descarga cruda de un sistema sanitario o
+  combinado a un cuerpo receptor; la descarga subacuática se usa en ríos grandes para diluir de
+  inmediato [R2 §6.1].
+
+### A3. Partes y materiales reales
 
 | Parte (componente del despiece, D24) | Material habitual | Variantes | Fuente |
 |---|---|---|---|
@@ -85,79 +108,200 @@ grupo del subtipo; si no cuadra, discrepancia.
 | Alas (muros de ala) | concreto | rectas, horizontales o achaflanadas | [R4 web]; [R3 p. 134] |
 | Solera o vertedero de salida (zampeado) | concreto | — | [R4 web] |
 | Protección contra la erosión a la salida | — | enrocado | [R3 p. 113]; [R1 art. 159] |
-| Válvula de clapeta o antirretorno | clapeta; válvula de pico de pato 100 % elastómero | compuerta (penstock) | [R4 pp. 3, 18–19]; [R5] |
 | Rejilla de protección | acero galvanizado o inoxidable (cerrada, inclinada o acodada) | — | [R4 p. 20] |
 | Barandas, escaleras | — | — | [R4 pp. 18–19] |
-| Vertedero de placa (alivio de salto) | placa de acero ajustable | — | [R3 p. 150] |
-| Dados disipadores | concreto | — | [R3 pp. 131–134] |
-| Pantalla colgante (disipador de pantalla) | concreto | — | [R3 p. 123] |
 | Difusor (subacuático) | — | ramificado en aguas con marea | [R2 novena parte, §6.3] |
-| Tapa de inspección y escalera (cámara de alivio) | escalera anticorrosiva permanente o móvil | — | [R1 art. 157.3] |
 
-## 4. Rangos habituales
+### A4. Rangos habituales
 
 | Medida | Según la fuente | Fuente |
 |---|---|---|
-| Cámara de alivio circular: Ø interior | ≥ 1,20 m | [R1 art. 157.4] |
-| Cámara de alivio rectangular: entre muros opuestos | ≥ 1,20 m; entre muros internos ≥ 0,30 m | [R1 art. 157.4] |
-| Acceso a la cámara de alivio | ≥ 0,60 m de diámetro o de lado | [R1 art. 157.3] |
-| Factor de dilución del alivio | ≥ 5 a 1 (caudal de lluvia sobre caudal medio de aguas residuales) | [R1 art. 157.1] (cálculo, D4) |
-| Descarga subacuática: velocidad | 0,6 a 0,9 m/s a caudal medio; ≤ 3 m/s a caudal máximo horario | [R2 novena parte, §6.2] (cálculo, D4) |
-| Aberturas del difusor | Ø 75 a 250 mm, alternadas a ambos lados, separadas «entre 2,5 mm [sic] y 4,5 m» | [R2 §6.4] |
-| Sumergencia de una impulsión que descarga a un cuerpo de agua | ≥ 0,20 m | [R1 art. 163] |
-| Dados disipadores: alto del dado | ≈ 0,9 × tirante crítico | [R3 p. 133] |
-| Dados disipadores: ancho y separación | iguales, entre hb y 1,5 hb; filas a menos de 2 hb y no más de 1,80 m; mínimo cuatro filas | [R3 pp. 133–134] |
-| Dados disipadores: espesor arriba | > 20 cm y ≤ 25 cm | [R3 p. 134] |
-| Dados disipadores: muros | alto ≈ 3 × alto del dado | [R3 p. 134] |
-| Umbral de control | ranura de 15 cm; radio ≤ 2,7 m, frecuente 1,80 m | [R3 p. 133] |
-| Disipador de pantalla: tubo de entrada | horizontal al final en ≥ 3 diámetros; diámetro para 3,6 m/s a tubo lleno | [R3 p. 124] |
 | Cabezal prefabricado H3C (producto) | tubo ≤ 300 mm ID; muro trasero de 800 mm; ≈ 540 kg | [R4 p. 4] |
 | Cabezal prefabricado H6C (producto) | tubo ≤ 600 mm ID; muro trasero de 1,10 / 1,55 / 2,05 m; ≈ 1150 / 1400 / 1650 kg | [R4 p. 5] |
 | Boca del tubo sobre el vertedero (producto) | 100 a 150 mm sobre el vertedero de salida, de serie | [R4 web] |
-| Válvula de pico de pato (producto) | Ø 100 a 2550 mm | [R5] |
+| Aberturas del difusor | Ø 75 a 250 mm, alternadas a ambos lados | [R2 §6.4] |
 
-## 5. Cómo se construye
+### A5. Cómo se construye
 
 Sin fuente leída con los pasos de obra de un cabezal vaciado en sitio. El prefabricado se coloca de
 una pieza con puntos de izaje en las alas; en unidades altas se anclan al terreno con ángulos de
 acero galvanizado de 50 × 50 mm hincados a los lados del tubo y unidos al muro con varillas roscadas
 de hasta 3000 mm; luego se rellena [R4 p. 20]. Clapetas, compuertas y rejillas pueden venir montadas
 de fábrica; el tamaño del marco de la clapeta limita el diámetro del tubo [R4 p. 3]. La válvula de pico
-de pato se monta sobre el tubo con abrazadera, con brida o con placa de acero al cabezal [R5]. Los
-difusores marinos no deben quedar al aire con la marea [R2 novena parte, §7.3.1]. Los dados
-disipadores se construyen con la cara de aguas arriba normal al piso de la rápida; muros de ala al
-final y, si el cauce se degrada, tablestaca bajo la solera [R3 p. 134].
+de pato se monta sobre el tubo con abrazadera, con brida o con placa de acero al cabezal [R5]. Según
+[R2 novena parte, §7.3.1], los difusores marinos no quedan al aire con la marea.
 
-## 6. Qué datos debe traer el diseño
+### A6. Qué datos debe traer el diseño
 
 | Dato | Atributo del registro | Obligatorio para dibujar | Si falta |
 |---|---|---|---|
-| Grupo | `tipo_descarga` (emisario, alivio, rebose, disipador) | sí (requerido) | `—`; discrepancia si no cuadra con el subtipo |
-| Cota de entrega | `cota_entrega` | sí (requerido) | sin cota no se coloca |
-| Diámetro del tubo que llega | `diametro` (mm) | sí (`emisario_muro`, `pozo_infiltracion`, `descarga_emergencia`) | `—`; hoy el respaldo usa `diametro_nominal` o 200 mm (ver P2) |
-| Cuerpo receptor | `cuerpo_receptor` | no | `—` |
-| Alto del muro | `altura_muro` | sí (`emisario_muro`) | `—` |
+| Diámetro del tubo que llega | `diametro` (mm) y la conexión del tramo | sí (`emisario_muro`) | `—` |
+| Alto del cabezal (muro) | `altura_muro` | sí (`emisario_muro`) | `—` |
+| Ancho y espesor del cabezal | `ancho_cabezal`, `espesor_cabezal` | sí para el cabezal | `—`; la receta no inventa |
+| Largo y espesor del zampeado | `longitud_zampeado`, `espesor_zampeado` | sí para el zampeado | `—` |
+| Material del cuerpo | `material` | no | `—` |
+| Alas y protección del cauce | **no existen** | no | `sin_dato` en el despiece (ticket P5) |
 | Canaleta y talud | `longitud_canaleta`, `talud` | sí (`emisario_talud`) | `—` |
 | Tramo subacuático y orificios | `longitud_subacuatica`, `numero_orificios`, `diametro_orificio` | sí (`emisario_subacuatico`) | `—` |
+
+### A7. Medidas de la receta: clase y origen
+
+`emisario_muro` se hornea con `tools/blender/build_outfall.receta.json` (decidido por el consejo
+(30/11), pendiente de ratificar por el usuario; antes la receta era de `comun.cuerpo_receptor`). En
+la cadena de demostración el cabezal es el objeto DS-001. `emisario_talud` y `emisario_subacuatico`
+no tienen receta y se dibujan con la pieza de respaldo (ver D7).
+
+| Parámetro de la receta | `desde` hoy | Clase | Valor de la receta | ¿Cae en lo que se construye? | Fuente |
+|---|---|---|---|---|---|
+| `subtype` | `subtipo` | dato del diseño | — | — | — |
+| `headwall_width_m` | `atributo` `ancho_cabezal` | dato del diseño | — | sin fuente de rango | — |
+| `headwall_height_m` | `atributo` `altura_muro` | dato del diseño | — | muro trasero 0,8–2,05 m en el producto | [R4 pp. 4–5] |
+| `headwall_thickness_m` | `atributo` `espesor_cabezal` | dato del diseño | — | sin fuente de rango | — |
+| `apron_length_m` | `atributo` `longitud_zampeado` | dato del diseño | — | sin fuente de rango | [R4 web] (existe el vertedero de salida) |
+| `apron_thickness_m` | `atributo` `espesor_zampeado` | dato del diseño | — | sin fuente de rango | — |
+| `body_material` | `atributo` `material` | dato del diseño | — | concreto [R4] | [R4 pp. 3–5] |
+| `connections` | `conexiones` (tubo que llega) | dato del diseño | — | — | — |
+| Despiece `cabezal`, `zampeado` | volumen | dato del diseño | — | — | [R4] |
+| Despiece `aleros`, `proteccion_cauce` | `sin_dato` | adaptable al sitio | — | hay alas y enrocado en las fuentes; sin atributo | [R4]; [R3 pp. 113, 134]; [R1 art. 159] |
+
+### A8. Qué cambia en la receta (tickets propuestos)
+
+| # | Diferencia con la obra real | Fuente | Propuesta |
+|---|---|---|---|
+| P1 | El cabezal estaba en dos familias: `saneamiento.descarga` (respaldo fijo) y `comun.cuerpo_receptor` (receta `build_outfall`) | — | cerrado: decidido por el consejo (30/11), pendiente de ratificar por el usuario. El cabezal es `saneamiento.descarga` · `emisario_muro` con `build_outfall`; `comun.cuerpo_receptor` sin receta |
+| P5 | Alas y protección del cauce (enrocado) quedan como `sin_dato` | [R1 art. 159]; [R3 p. 113]; [R4] | atributos para las alas; `disipador_enrocado` como pieza propia (C8) |
+| P8 | `emisario_subacuatico` no dibuja el tramo ni el difusor | [R2 novena parte, §6] | receta con el tramo y los orificios desde sus atributos |
+
+## B. Alivio (`alivio_lateral`, `alivio_camara`, `vertedero_cresta`, `cso_reja`)
+
+### B1. Qué es
+
+| Subtipo | Tipo de la fuente | Fuente |
+|---|---|---|
+| `alivio_lateral` | vertedero lateral, paralelo al flujo en un lado de la alcantarilla | [R3 p. 146]; [R2 §5.5.6.2] |
+| `alivio_camara` | cámara de alivio con orificio, vertedero transversal o vertedero de salto | [R3 pp. 147–150]; [R1 art. 157.3–157.4] |
+| `vertedero_cresta` | vertedero transversal (pequeña presa perpendicular al flujo) | [R3 p. 147] |
+| `cso_reja` | alivio con reja: **sin fuente** propia leída; RAS pide rejillas antes de sifones ≤ 760 mm | [R1 art. 158.7] |
+
+### B2. Cuándo se usa y cuándo no
+
+En sistemas combinados, en época seca todo el caudal pasa al interceptor y en lluvia se desvía solo
+el exceso [R2 octava parte, §5.5.6.2]. Según [R3 §6.3.1, p. 145], los más usuales son vertedero
+lateral, transversal, orificio, vertedero de salto y sifón aliviadero. El vertedero transversal, el de
+salto y el sifón se emplean sobre todo en conductos pequeños [R3 pp. 147, 150].
+
+### B3. Partes y materiales reales
+
+| Parte (componente del despiece, D24) | Material habitual | Variantes | Fuente |
+|---|---|---|---|
+| Vertedero de placa (alivio de salto) | placa de acero ajustable | — | [R3 p. 150] |
+| Tapa de inspección y escalera (cámara de alivio) | escalera anticorrosiva permanente o móvil | — | [R1 art. 157.3] |
+
+### B4. Rangos habituales
+
+| Medida | Según la fuente | Fuente |
+|---|---|---|
+| Cámara de alivio circular: Ø interior | ≥ 1,20 m | [R1 art. 157.4] |
+| Cámara de alivio rectangular: entre muros opuestos | ≥ 1,20 m; entre muros internos ≥ 0,30 m | [R1 art. 157.4] |
+| Acceso a la cámara de alivio | ≥ 0,60 m de diámetro o de lado | [R1 art. 157.3] |
+
+### B5. Cómo se construye
+
+Sin fuente leída con pasos de obra propios.
+
+### B6. Qué datos debe traer el diseño
+
+| Dato | Atributo del registro | Obligatorio para dibujar | Si falta |
+|---|---|---|---|
 | Vertedero | `longitud_vertedero`, `cota_cresta`, `tipo_cresta`, `altura_cresta` | sí (alivios y vertedero) | `—` |
 | Control y salida del alivio | `tipo_control`, `diametro_salida` | sí (`alivio_camara`) | `—` |
-| Rebose | `tipo_rebose` | sí (`rebose_tanque`) | `—` |
+| Reja | `longitud_reja`, `abertura_reja`, `numero_barras` | sí (`cso_reja`) | `—` |
+
+### B7. Medidas de la receta
+
+Sin receta: pieza de respaldo (ver D7). Tickets: los comunes de D8.
+
+## C. Disipador (`disipador_salto`, `disipador_tanque`, `disipador_enrocado`)
+
+### C1. Qué es
+
+| Subtipo | Tipo de la fuente | Fuente |
+|---|---|---|
+| `disipador_salto` | cuenco disipador con resalto hidráulico (tipos 1 a 3 del USBR) | [R3 pp. 113–118] |
+| `disipador_tanque` | disipador de pantalla (caja con pantalla colgante) o cuenco con dados | [R3 pp. 115, 123–125] |
+| `disipador_enrocado` | dados disipadores en la rampa, o protección contra la erosión a la salida del cuenco | [R3 pp. 113, 131–134] |
+
+### C2. Cuándo se usa y cuándo no
+
+Donde las velocidades superan las admisibles por las pendientes fuertes [R3 p. 109]. Dados
+disipadores en caídas pequeñas y medianas, frecuentes en descargas a cauces abiertos
+[R3 pp. 131, 135]. El tipo de cuenco y su dimensionamiento son cálculo hidráulico (nota de §0).
+
+### C3. Partes y materiales reales
+
+| Parte (componente del despiece, D24) | Material habitual | Variantes | Fuente |
+|---|---|---|---|
+| Dados disipadores | concreto | — | [R3 pp. 131–134] |
+| Pantalla colgante (disipador de pantalla) | concreto | — | [R3 p. 123] |
+| Protección contra la erosión a la salida | — | enrocado | [R3 p. 113] |
+
+### C4. Rangos habituales
+
+Sin medidas de la pieza que no sean de cálculo: lo que dan las fuentes está en la nota de §0.
+
+### C5. Cómo se construye
+
+Según [R3 p. 134], los dados disipadores se construyen con la cara de aguas arriba normal al piso de
+la rápida, con muros de ala al final y, si el cauce se degrada, tablestaca bajo la solera.
+
+### C6. Qué datos debe traer el diseño
+
+| Dato | Atributo del registro | Obligatorio para dibujar | Si falta |
+|---|---|---|---|
 | Poza y salto | `altura_caida`, `largo_poza`, `ancho_poza` | sí (`disipador_salto`) | `—` |
 | Tanque y dados | `largo_tanque`, `ancho_tanque`, `numero_dados` | sí (`disipador_tanque`) | `—` |
 | Enrocado | `largo_enrocado`, `ancho_enrocado`, `espesor_enrocado` | sí (`disipador_enrocado`) | `—` |
-| Pozo de infiltración | `diametro`, `profundidad`, `area_infiltracion` | sí | `—` |
-| Válvula | `tipo_valvula` | no | `—` |
-| Reja | `longitud_reja`, `abertura_reja`, `numero_barras` | sí (`cso_reja`) | `—` |
-| Alas, espesor del cabezal, largo y espesor de la solera | **no existen** en esta familia (sí en `comun.cuerpo_receptor`) | sí para el cabezal | — (ticket P1) |
 
-## 7. Medidas de la receta: clase y origen
+### C7. Medidas de la receta
 
-No hay receta de Blender para esta familia. La receta `build_outfall` existe, pero es de
-`comun.cuerpo_receptor` (subtipos `rio` y `quebrada`) y dibuja el cabezal y el zampeado con los
-atributos `ancho_cabezal`, `altura_cabezal`, `espesor_cabezal`, `longitud_zampeado` y
-`espesor_zampeado`; deja aleros y protección del cauce como `sin_dato`. Esta familia se dibuja con la
-pieza de respaldo `crates/redes-core/src/parts.rs`, función `descarga` (llamada desde `single_piece`
-en `view.rs` con `diametro_nominal`, mínimo 250 mm), igual para los catorce subtipos:
+Sin receta: pieza de respaldo (ver D7).
+
+### C8. Tickets propuestos
+
+| # | Diferencia con la obra real | Fuente | Propuesta |
+|---|---|---|---|
+| P7 | Caída vórtice, pozo de bandejas y escalones tipo Chanson no tienen subtipo | [R3 pp. 110–112, 125–130] | ver los tickets P5 y P6 de la ficha de pozos de caída ([saneamiento.pozo.caida.md](saneamiento.pozo.caida.md)) |
+
+## D. Otros (`descarga_emergencia`)
+
+### D1. Qué es
+
+| Subtipo | Tipo de la fuente | Fuente |
+|---|---|---|
+| `descarga_emergencia` | sin fuente leída propia; una impulsión que descarga a un cuerpo de agua lleva sumergencia mínima de 0,20 m según la fuente | [R1 art. 163] |
+
+### D2, D3, D5. Cuándo se usa, partes y cómo se construye
+
+Sin fuente leída propia; las válvulas están en §0.
+
+### D4. Rangos habituales
+
+| Medida | Según la fuente | Fuente |
+|---|---|---|
+| Sumergencia de una impulsión que descarga a un cuerpo de agua | ≥ 0,20 m | [R1 art. 163] |
+
+### D6. Qué datos debe traer el diseño
+
+| Dato | Atributo del registro | Obligatorio para dibujar | Si falta |
+|---|---|---|---|
+| Diámetro del tubo que llega | `diametro` (mm) | sí | `—`; hoy el respaldo usa `diametro_nominal` o 200 mm (ver P2) |
+| Válvula | `tipo_valvula` | sí | `—` |
+
+### D7. Pieza de respaldo (todos los subtipos sin receta, grupos A a D)
+
+Los subtipos sin receta se dibujan con la pieza de respaldo `crates/redes-core/src/parts.rs`, función
+`descarga` (llamada desde `single_piece` en `view.rs` con `diametro_nominal`, mínimo 250 mm), igual
+para todos:
 
 | Parámetro del respaldo | Origen hoy | Clase | Valor | ¿Cae en lo que se construye? | Fuente |
 |---|---|---|---|---|---|
@@ -167,17 +311,15 @@ en `view.rs` con `diametro_nominal`, mínimo 250 mm), igual para los catorce sub
 | Losa de fondo («disipador») | 1,6 × ancho × 1,6 m × 0,25 m | dato del diseño | — | sin fuente; no usa `largo_poza`, `largo_enrocado`, etc. | — |
 | Vertedero, cámara de alivio, dados, pantalla, difusor, reja, válvula | no se dibujan | dato del diseño / forma de catálogo | — | — | [R1 art. 157]; [R2 §6]; [R3 pp. 113–150] |
 
-## 8. Qué cambia en la receta (tickets propuestos)
+### D8. Tickets propuestos (comunes)
 
 | # | Diferencia con la obra real | Fuente | Propuesta |
 |---|---|---|---|
-| P1 | El cabezal está en dos familias: `saneamiento.descarga` (respaldo fijo) y `comun.cuerpo_receptor` (receta `build_outfall` con atributos) | — | **pregunta abierta**: ¿el cabezal es del nodo de descarga (y `build_outfall` pasa a esta familia, `emisario_muro`) o del cuerpo receptor? |
 | P2 | El respaldo usa `diametro_nominal` (que esta familia no declara) en vez de `diametro` | — | leer `diametro`; si falta, `sin_dato` |
-| P3 | Los catorce subtipos se dibujan igual | [R3 §5.3.22, §6.3.1]; [R2 §6] | recetas por grupo: cabezal con alas (emisario), cámara con vertedero u orificio (alivio), cuenco o rampa con dados o pantalla (disipador), con los atributos que ya existen |
+| P3 | Los subtipos sin receta se dibujan igual | [R3 §5.3.22, §6.3.1]; [R2 §6] | recetas por grupo: cámara con vertedero u orificio (alivio), cuenco o rampa con dados o pantalla (disipador), con los atributos que ya existen |
 | P4 | No se dibujan clapeta, compuerta, rejilla ni válvula de pico de pato | [R4 pp. 3, 18–20]; [R5] | componentes opcionales con forma de catálogo del fabricante (D22), activados por `tipo_valvula` |
-| P5 | La protección del cauce (enrocado) queda fuera del dibujo | [R1 art. 159]; [R3 p. 113] | `disipador_enrocado` como pieza propia; en los demás, componente `sin_dato` como hace `build_outfall` |
-| P6 | `emisario_talud`, `rebose_tanque`, `cso_reja` y `pozo_infiltracion` sin fuente leída | — | **pregunta abierta**: ¿se mantienen? `pozo_infiltracion` parece de saneamiento en sitio (RAS art. 178), no de descarga |
-| P7 | Caída vórtice, pozo de bandejas y escalones tipo Chanson no tienen subtipo | [R3 pp. 110–112, 125–130] | **pregunta abierta** (también en la ficha de pozos de caída) |
+| P6 | `emisario_talud` y `cso_reja` sin fuente leída | — | cerrado: decidido por el consejo (30/11), pendiente de ratificar por el usuario. Se mantienen con «(sin fuente)» en la etiqueta; `pozo_infiltracion` y `rebose_tanque` se quitaron |
+| P9 | El enum `tipo_descarga` conserva `rebose` aunque se quitó `rebose_tanque` | — | revisar si `rebose` sigue teniendo subtipo; si no, quitarlo del enum |
 
 ## 9. Fuentes citadas
 
@@ -199,4 +341,5 @@ en `view.rs` con `diametro_nominal`, mínimo 250 mm), igual para los catorce sub
   15258).
 - USBR, *Design of Small Canal Structures* (1978), al que remite EMAAP-Q para cuencos y dados: no se
   leyó.
-- RAS art. 178 (pozos de absorción) no se leyó para `pozo_infiltracion`.
+- Separación entre aberturas del difusor en [R2 §6.4]: la copia leída da un intervalo imposible
+  (errata de la copia o de la transcripción); se quitó hasta releer el original.

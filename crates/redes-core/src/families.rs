@@ -814,11 +814,6 @@ fn build() -> Vec<FamilyDef> {
                     &["diametro_interior", "numero_entradas", "numero_salidas"],
                 ),
                 subtype(
-                    "inspeccion_rectangular",
-                    "Cámara de inspección rectangular",
-                    &["largo_interior", "ancho_interior", "numero_entradas"],
-                ),
-                subtype(
                     "con_arenero",
                     "Pozo con arenero (sedimentador)",
                     &["profundidad_arenero", "diametro_arenero"],
@@ -1421,14 +1416,6 @@ fn build() -> Vec<FamilyDef> {
                     Group::General,
                 ),
                 attr(
-                    "tipo_rebose",
-                    "Tipo rebose",
-                    Unit::None,
-                    AttrType::Text,
-                    false,
-                    Group::General,
-                ),
-                attr(
                     "altura_cresta",
                     "Altura cresta",
                     Unit::M,
@@ -1509,22 +1496,6 @@ fn build() -> Vec<FamilyDef> {
                     Group::General,
                 ),
                 attr(
-                    "profundidad",
-                    "Profundidad",
-                    Unit::M,
-                    AttrType::Num,
-                    false,
-                    Group::General,
-                ),
-                attr(
-                    "area_infiltracion",
-                    "Area infiltracion",
-                    Unit::M2,
-                    AttrType::Num,
-                    false,
-                    Group::General,
-                ),
-                attr(
                     "tipo_valvula",
                     "Tipo valvula",
                     Unit::None,
@@ -1565,7 +1536,7 @@ fn build() -> Vec<FamilyDef> {
                 ),
                 subtype(
                     "emisario_talud",
-                    "Emisario en talud",
+                    "Emisario en talud (sin fuente)",
                     &["cota_entrega", "longitud_canaleta", "talud"],
                 ),
                 subtype(
@@ -1588,11 +1559,6 @@ fn build() -> Vec<FamilyDef> {
                     &["cota_cresta", "tipo_control", "diametro_salida"],
                 ),
                 subtype(
-                    "rebose_tanque",
-                    "Rebose de tanque",
-                    &["cota_cresta", "longitud_vertedero", "tipo_rebose"],
-                ),
-                subtype(
                     "vertedero_cresta",
                     "Vertedero de cresta",
                     &["longitud_vertedero", "tipo_cresta", "altura_cresta"],
@@ -1613,18 +1579,13 @@ fn build() -> Vec<FamilyDef> {
                     &["largo_enrocado", "ancho_enrocado", "espesor_enrocado"],
                 ),
                 subtype(
-                    "pozo_infiltracion",
-                    "Pozo de infiltración",
-                    &["diametro", "profundidad", "area_infiltracion"],
-                ),
-                subtype(
                     "descarga_emergencia",
                     "Descarga de emergencia",
                     &["diametro", "cota_entrega", "tipo_valvula"],
                 ),
                 subtype(
                     "cso_reja",
-                    "Aliviadero con reja (CSO)",
+                    "Aliviadero con reja (CSO) (sin fuente)",
                     &["longitud_reja", "abertura_reja", "numero_barras"],
                 ),
             ],
@@ -2328,22 +2289,6 @@ fn build() -> Vec<FamilyDef> {
                     Group::General,
                 ),
                 attr(
-                    "caja",
-                    "Caja",
-                    Unit::None,
-                    AttrType::Num,
-                    false,
-                    Group::General,
-                ),
-                attr(
-                    "trampa_grasa",
-                    "Trampa grasa",
-                    Unit::None,
-                    AttrType::Num,
-                    false,
-                    Group::General,
-                ),
-                attr(
                     "numero_usuarios",
                     "Numero usuarios",
                     Unit::None,
@@ -2364,28 +2309,20 @@ fn build() -> Vec<FamilyDef> {
                 subtype(
                     "domiciliaria",
                     "Acometida domiciliaria",
-                    &["diametro_nominal", "pendiente", "caja"],
+                    &["diametro_nominal", "pendiente"],
                 ),
                 subtype(
                     "pluvial",
                     "Acometida pluvial",
                     &["diametro_nominal", "pendiente"],
                 ),
-                subtype(
-                    "industrial",
-                    "Acometida industrial",
-                    &["diametro_nominal", "trampa_grasa"],
-                ),
+                subtype("industrial", "Acometida industrial", &["diametro_nominal"]),
                 subtype(
                     "colectiva",
                     "Acometida colectiva",
                     &["diametro_nominal", "numero_usuarios", "numero_entradas"],
                 ),
-                subtype(
-                    "comercial",
-                    "Acometida comercial",
-                    &["diametro_nominal", "trampa_grasa"],
-                ),
+                subtype("comercial", "Acometida comercial", &["diametro_nominal"]),
             ],
         },
         FamilyDef {
@@ -2589,11 +2526,6 @@ fn build() -> Vec<FamilyDef> {
                     "Cámara seca de bombeo",
                     &["largo", "ancho", "numero_bombas"],
                 ),
-                subtype(
-                    "compensacion",
-                    "Cámara de compensación",
-                    &["volumen_util", "altura_util"],
-                ),
             ],
         },
         FamilyDef {
@@ -2719,7 +2651,7 @@ fn build() -> Vec<FamilyDef> {
                 subtype("acera", "Sumidero de acera", &["largo_util", "ancho"]),
                 subtype(
                     "patio",
-                    "Sumidero de patio",
+                    "Sumidero de patio (sin fuente)",
                     &["largo_util", "ancho", "diametro_conexion"],
                 ),
                 subtype(
@@ -2729,7 +2661,7 @@ fn build() -> Vec<FamilyDef> {
                 ),
                 subtype(
                     "tipo_ranura",
-                    "Sumidero de ranura",
+                    "Sumidero de ranura (sin fuente)",
                     &["longitud_ranura", "ancho_ranura"],
                 ),
             ],

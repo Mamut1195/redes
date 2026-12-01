@@ -7,7 +7,7 @@ Documento de traspaso: qué está hecho, qué falta y por dónde seguir. Las cif
 
 | Bloque | Estado |
 |---|---|
-| Registro | **46 familias / 315 subtipos**, incluidas las 17 de la cadena de agua cruda |
+| Registro | **46 familias / 311 subtipos**, incluidas las 17 de la cadena de agua cruda |
 | Cadena completa | `redes proyecto cadena`: 90 objetos (54 nodos, 36 tramos) sobre **terreno real** (F17-09): recorte Copernicus GLO-30 junto a Guamote en EGM2008 (`demo/topografia/`, con atribución), de la bocatoma en la quebrada (3 227 m) a la descarga en el río Guamote (2 990 m); cotas derivadas del TIN, datos de demo |
 | Modelos | importación, validación, medidas, caché, dibujo en el pase 3D, política de pesados, foco sobre el modelo, **selector en el inspector** y **anclas de conexión** (se leen del `.glb` y la tubería nace en el puerto, no en el centro) |
 | Cantidades | `redes cantidades`: unidades, longitudes por DN/material, volúmenes, pesos, discrepancias y CSV |
@@ -52,6 +52,18 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 - La escena `--snap` no permite seleccionar un tramo (no se puede capturar el inspector con un objeto elegido).
 
 Traspaso del 29/11/2026:
+
+- **Consejo del 30/11 sobre F20-02 (pendiente de ratificar por el usuario).** Las cinco fichas de
+  alcantarillado quedan «aprobadas por el consejo»; decisiones Q1–Q11 en D20. Registro: 311
+  subtipos (fuera `saneamiento.pozo` · `inspeccion_rectangular`, `camara.compensacion`,
+  `descarga.pozo_infiltracion` y `descarga.rebose_tanque`); acometida sin `caja` ni `trampa_grasa`;
+  `patio`, `tipo_ranura`, `emisario_talud` y `cso_reja` rotulados «(sin fuente)». `build_outfall`
+  dibuja `saneamiento.descarga` · `emisario_muro` (DS-001 en la cadena; `comun.cuerpo_receptor` sin
+  receta). Pozo: `sin_fuente` en `redes.receta/1` (ámbar «forma de la receta, sin fuente»),
+  `material_escalones` sin dato → `—`, losa superior = Ø exterior del fuste + 2 × 0,15 m (sin fuente),
+  atributos opcionales `altura_base`, `relacion_canal`, `pendiente_banqueta`. Tickets propuestos:
+  el río como objeto propio de la cadena (sin receta), `cover_material` también como dato del
+  producto, enum `tipo_descarga` con `rebose` sin subtipo.
 
 - **F20-02 hecho (30/11), pendiente de aprobación del usuario.** Parte A: fichas de alcantarillado en
   borrador en `docs/familias/fichas/` (`saneamiento.pozo.caida`, `.camara`, `.sumidero`,

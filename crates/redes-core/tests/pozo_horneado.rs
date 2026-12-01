@@ -134,8 +134,12 @@ fn the_pilot_is_one_closed_solid_per_part_with_its_own_material() {
     let materials: BTreeSet<&str> = measured.por_material.keys().map(String::as_str).collect();
     assert_eq!(
         materials,
-        BTreeSet::from(["fundicion", "hormigon", "polipropileno"])
+        BTreeSet::from(["fundicion", "hormigon", "sin_dato"])
     );
+    // Council of 30/11: the step material is a product fact (D22); without the design's it is
+    // not the recipe's polypropylene but `—` in the breakdown.
+    assert_eq!(set["step_material"], serde_json::Value::Null);
+    assert_eq!(row(&breakdown_of(UNDECLARED), "escalones").material, None);
     for (material, volume) in &measured.por_material {
         assert!(*volume > 0.0, "{material}: {volume} m3, outward faces");
     }
@@ -270,6 +274,30 @@ fn the_bottom_slab_is_the_inner_diameter_plus_its_projection() {
     assert!((width - 1.8).abs() < 1e-9, "the pilot is the ESSMAR case");
     for k in 0..2 {
         assert!((max[k] - min[k] - width).abs() < 1e-3, "{min:?} {max:?}");
+    }
+}
+
+/// Council of 30/11: over a cone the top slab is never narrower than the body; it overhangs its
+/// outer face by the recipe's unsourced projection, centred on the barrel.
+#[test]
+fn the_top_slab_over_a_cone_overhangs_the_body() {
+    for file in [UNDECLARED, PRECAST] {
+        let (set, glb) = pilot(file);
+        let (min, max) = part_bounds(&glb, "losa_superior");
+        let width = f(&set, "inner_diameter_m")
+            + 2.0 * (f(&set, "wall_thickness_m") + f(&set, "top_slab_projection_m"));
+        // The slab is a 48-sided polygon turned towards the outlet: its bounds fall up to
+        // 1 - cos(180°/48) short of the circle.
+        for k in 0..2 {
+            assert!(
+                (max[k] - min[k] - width).abs() < 0.01,
+                "{file}: {min:?} {max:?}"
+            );
+            assert!(
+                (max[k] + min[k]).abs() < 1e-3,
+                "{file}: centred {min:?} {max:?}"
+            );
+        }
     }
 }
 

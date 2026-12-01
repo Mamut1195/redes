@@ -79,7 +79,7 @@ crates/
 |---|---|---|
 | `geom` | P2/P3, distancias, áreas, bbox, índice de segmentos | — |
 | `terrain` | Nube de puntos → TIN (Delaunay), cota interpolada, curvas, aligerado para dibujo | `geom` |
-| `families` | Registro de las 46 familias (315 subtipos): atributos, unidades, subtipos, capacidades | — |
+| `families` | Registro de las 46 familias (311 subtipos): atributos, unidades, subtipos, capacidades | — |
 | `model` | `Project`, `Node`, `Link`, `Dato`, estados de revisión, identidad | `geom`, `families` |
 | `indice` | Índices de `Project` por id, por código y nodo → tramos (no se guardan) | `model` |
 | `topology` | Grafo derivado: incidencia, grados, componentes, sentido de flujo | `model` |
@@ -109,7 +109,7 @@ CLI y el exportador la leen del mismo esquema. No hay `match` por familia en el 
 
 ### 4.2 Las familias
 
-El registro tiene **46 familias y 315 subtipos** (docs/23, prueba
+El registro tiene **46 familias y 311 subtipos** (docs/23, prueba
 `capacidades_publica_el_registro_completo`). La tabla muestra las 17 familias de partida; las 29
 restantes (cadena de agua cruda, plantas por unidad, comunes) y el detalle de cada una están en
 docs/20 y en `redes esquema`.

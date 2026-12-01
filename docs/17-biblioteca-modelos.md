@@ -387,7 +387,10 @@ número de piezas distintas pesa en redes reales (§11.5); hoy no hace falta.
     receta que tiene alguno lleva un parámetro `"desde": "origenes"` que dice, por parámetro, si
     salió del «diseño», de la «forma de la receta» o quedó «sin dato del diseño»; entra en la clave,
     en el manifiesto (`horneado.origenes`) y el inspector lo muestra en «Pieza horneada» (lo que no
-    es del diseño, en ámbar). A mano (`--parametros`) se pueden omitir.
+    es del diseño, en ámbar). A mano (`--parametros`) se pueden omitir. Una `forma` puede llevar
+    `"sin_fuente": true` (consejo del 30/11 sobre F20-02, pendiente de ratificar): ninguna fuente
+    respalda el valor, entra en `origenes` como «forma de la receta, sin fuente» y el inspector la
+    muestra en ámbar; una receta con alguna también necesita su parámetro `origenes`.
   Una prueba comprueba que las unidades de la receta coinciden con las del registro de familias.
 - **Núcleo** (`redes_core::bake`): resuelve los parámetros de un objeto, calcula la clave y arma la
   entrada del manifiesto. No ejecuta Blender.
@@ -514,17 +517,17 @@ completo y la pieza sustituye a la de `parts.rs` en el visor, con y sin `--gpu3d
 | `wall_thickness_m` | atributo `espesor_pared` (o un `Dato` `espesor_pared` en m, con su fuente) | dato |
 | `body_material` | atributo `material` | dato |
 | `connections` | `conexiones`: los tramos que llegan al pozo | dato (ver §12.3) |
-| `construction_system`, `cone_type`, `cover_diameter_mm`, `cover_class`, `step_material` | `atributo_opcional` (`sistema_constructivo`, `tipo_cono`, `diametro_tapa`, `tipo_tapa`, `material_escalones`) | del diseño; sin él, sin dato del sistema (cuerpo de una pieza), cono excéntrico, tapa de 600 mm, sin clase y escalones de polipropileno (F20-02) |
-| `origins` | `origenes` | de dónde salió cada atributo opcional |
+| `construction_system`, `cone_type`, `cover_diameter_mm`, `cover_class`, `step_material` | `atributo_opcional` (`sistema_constructivo`, `tipo_cono`, `diametro_tapa`, `tipo_tapa`, `material_escalones`) | del diseño; sin él, sin dato del sistema (cuerpo de una pieza), cono excéntrico (sin fuente), paso libre de 600 mm, sin clase y escalones sin material (`—`, consejo del 30/11) |
+| `precast_base_height_m`, `channel_depth_ratio`, `bench_slope` | `atributo_opcional` (`altura_base`, `relacion_canal`, `pendiente_banqueta`) | del diseño; sin él, la base toma lo que dejan los anillos enteros (sin fuente), cañuela hasta 3/4 del DN de la salida y banqueta al 5 % (ESSMAR) |
+| `origins` | `origenes` | de dónde salió cada atributo opcional y qué formas no tienen fuente |
 | `base_thickness_m`, `base_projection_m` | forma | losa de 0,20 m, Ø = DI + 0,60 m |
 | `cone_min_depth_m`, `cast_cone_height_m`, `precast_cone_height_m` | forma | cono solo si el pozo mide más de 1,45 m; 0,80 m vaciado en sitio, 1,20 m prefabricado |
 | `precast_ring_height_m`, `adjusting_ring_height_m` | forma | anillos de 1,00 m y módulo de ajuste de 0,10 m (prefabricado) |
-| `top_slab_thickness_m`, `top_slab_diameter_m` | forma | losa superior de 0,20 m y Ø 1,50 m alrededor de la boca |
-| `frame_height_m`, `frame_width_m`, `frame_seat_m` | forma | marco de 0,10 × 0,08 m con asiento de 0,03 m, empotrado en la losa superior |
-| `cover_thickness_m`, `cover_clearance_m`, `cover_material` | forma | tapa de fundición de 0,05 m, holgura 5 mm |
-| `channel_depth_ratio`, `bench_slope` | forma | cañuela semicircular hasta 3/4 del DN de la salida; banqueta al 5 % |
-| `step_first_height_m`, `step_spacing_m`, `step_top_clearance_m` | forma | primer escalón a 0,25 m sobre la solera, cada 0,25 m, hasta 0,25 m bajo el cono |
-| `step_width_m`, `step_projection_m`, `step_embed_m`, `step_bar_m` | forma | escalón en U de 0,30 m, a 0,15 m de la pared, empotrado 0,05 m, barra de 25 mm |
+| `top_slab_thickness_m`, `top_slab_projection_m` | forma | losa superior de 0,20 m; con cono vuela 0,15 m (sin fuente) sobre la cara exterior del fuste, centrada en él: nunca menor que el cuerpo |
+| `frame_height_m`, `frame_width_m`, `frame_seat_m` | forma, sin fuente | marco de 0,10 × 0,08 m con asiento de 0,03 m, empotrado en la losa superior |
+| `cover_thickness_m`, `cover_clearance_m`, `cover_material` | forma (las dos primeras sin fuente) | tapa de fundición de 0,05 m, holgura 5 mm |
+| `step_first_height_m`, `step_spacing_m`, `step_top_clearance_m` | forma (la última sin fuente) | primer escalón a 0,25 m sobre la solera, cada 0,25 m, hasta 0,25 m bajo el cono |
+| `step_width_m`, `step_projection_m`, `step_embed_m`, `step_bar_m` | forma, sin fuente | escalón en U de 0,30 m, a 0,15 m de la pared, empotrado 0,05 m, barra de 25 mm |
 | `segments` | forma | 48 |
 
 Desde F20-02 las medidas salen de la ficha aprobada

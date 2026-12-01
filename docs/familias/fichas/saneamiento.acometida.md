@@ -2,17 +2,22 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.acometida` | `domiciliaria` | sin receta | borrador (F20-02), pendiente de aprobación del usuario |
-| `saneamiento.acometida` | `comercial` | sin receta | borrador (F20-02), pendiente de aprobación del usuario |
-| `saneamiento.acometida` | `industrial` | sin receta | borrador (F20-02), pendiente de aprobación del usuario |
-| `saneamiento.acometida` | `colectiva` | sin receta | borrador (F20-02), pendiente de aprobación del usuario |
-| `saneamiento.acometida` | `pluvial` | sin receta | borrador (F20-02), pendiente de aprobación del usuario |
+| `saneamiento.acometida` | `domiciliaria` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.acometida` | `comercial` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.acometida` | `industrial` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.acometida` | `colectiva` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.acometida` | `pluvial` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. Método: [LEEME](LEEME.md).
 > Fuentes leídas el 30/11/2026; referencias [R#] en §9. Una ficha para los cinco subtipos: todos son el
-> mismo tubo del predio al colector; cambian el usuario, el diámetro y si llevan trampa de grasa. La
-> mayor parte de las fuentes habla de la domiciliaria.
+> mismo tubo del predio al colector; cambian el usuario y el diámetro. La mayor parte de las fuentes
+> habla de la domiciliaria.
+>
+> Decidido por el consejo (30/11), pendiente de ratificar por el usuario: la caja de inicio es un nodo
+> `saneamiento.caja` (p. ej. subtipo `revision`) enlazado a la acometida, y la trampa de grasa es su
+> propio objeto `saneamiento.trampa_grasa`. La acometida ya no lleva los atributos numéricos `caja` ni
+> `trampa_grasa`, y sus subtipos `domiciliaria`, `industrial` y `comercial` ya no los piden.
 
 ## 1. Qué es
 
@@ -48,7 +53,7 @@ descarga domiciliaria o albañal (México).
 
 | Situación | Fuente | Clave del registro |
 |---|---|---|
-| La caja domiciliaria o de revisión del predio | [R2 §5.2.3.11]; [R1 §4.8] | `saneamiento.caja` · `revision` (o el atributo `caja` de la acometida; ver P1) |
+| La caja domiciliaria o de revisión del predio | [R2 §5.2.3.11]; [R1 §4.8] | `saneamiento.caja` · `revision`, como nodo enlazado a la acometida (P1) |
 | La silla o la yee sobre el colector como objeto | [R3 art. 144.5]; [R5] | `comun.accesorio` · `silla` (ver P2) |
 | El ramal colector en la vereda o acera que recoge varias conexiones | [R1 §3, §4.7]; [R2 §5.2.1.8] | `saneamiento.tuberia` · `ramal` |
 | Trampa de grasa del predio | — | `saneamiento.trampa_grasa` |
@@ -56,9 +61,10 @@ descarga domiciliaria o albañal (México).
 
 **Pistas para el agente de ingesta:** tramo corto (pocos metros) entre un predio y un colector o ramal,
 DN 100–160 mm, nota «conexión», «acometida», «CD», «albañal», «lateral». `industrial` o `comercial` si
-la entrega dice el uso o trae trampa de grasa; `colectiva` si sirve a varios usuarios; `pluvial` si
-lleva solo agua lluvia. Si la entrega no lo dice, el agente **pregunta** el uso; no lo deduce del
-diámetro.
+la entrega dice el uso o trae trampa de grasa (que va como objeto `saneamiento.trampa_grasa`);
+`colectiva` si sirve a varios usuarios; `pluvial` si lleva solo agua lluvia. Si la entrega no lo dice, el agente **pregunta** el uso; no lo deduce del
+diámetro. Si la entrega trae la caja del predio, el agente crea el nodo `saneamiento.caja` y enlaza
+la acometida a él; no la cuenta como atributo.
 
 ## 3. Partes y materiales reales
 
@@ -80,7 +86,7 @@ diámetro.
 | Ecuador (código nacional) | 0,10 m sanitario; 0,15 m pluvial | 1 % | [R2 §5.2.1.7] |
 | Quito (EMAAP-Q) | 0,15 m (mayores si se justifica) | 2 % | [R4 §4.2.19] |
 | Colombia | 140 mm interno real | 2 % | [R3 art. 144.1–144.2] |
-| México (hoja de producto, citando MAPAS 2019) | 160 mm recomendado; 110 mm en casos aislados | 0,01 m/m (160 mm); 0,02 m/m (110 mm) | [R5 pp. 1–2] |
+| México (MAPAS 2019 citado por [R5]) | 160 mm recomendado; 110 mm en casos aislados | 0,01 m/m (160 mm); 0,02 m/m (110 mm) | [R5 pp. 1–2] |
 
 **Empalme con el colector:**
 
@@ -89,7 +95,7 @@ diámetro.
 | Por dónde entra | por la parte media superior del colector; como mínimo las claves al mismo nivel (Colombia) | [R3 art. 144.3] |
 | Por dónde entra | descarga en caída libre sobre la clave (Perú) | [R1 §5.2] |
 | Ángulo | ramal a 45° que desemboca en la parte superior del colector en el sentido del flujo (Quito) | [R4 §4.2.19] |
-| Ángulo | 45° respecto del eje vertical del colector y 45° en planta respecto de su eje (México, producto) | [R5 p. 2, ilustración 1] |
+| Ángulo | 45° respecto del eje vertical del colector y 45° en planta respecto de su eje (México; MAPAS 2019 citado por [R5]) | [R5 p. 2, ilustración 1] |
 | Silla para colector de 200 / 250 / 315 mm con albañal de 160 mm; 200 × 110 mm | medidas de catálogo | [R5 pp. 6–7] |
 
 **Ubicación y profundidad:**
@@ -111,8 +117,8 @@ diámetro.
 **Con silleta** (la más común; también para agregar conexiones en redes en operación) [R5 p. 6]:
 perforar el colector, limpiar y cementar la silleta, poner el codo de 45° espiga–campana y unir el
 albañal; juntas con lubricante en las campanas con anillo. **En obra nueva**, yee de tres campanas con
-codo de 45°, o tee-yee de tres campanas que ya trae la derivación [R5 p. 7]. La unión entre albañal y
-colector debe ser hermética [R5 p. 2]. Cuando la conexión no puede pasar 0,15 m bajo el agua potable,
+codo de 45°, o tee-yee de tres campanas que ya trae la derivación [R5 p. 7]. Según [R5 p. 2], la unión entre
+albañal y colector es hermética. Cuando la conexión no puede pasar 0,15 m bajo el agua potable,
 se envuelve en concreto [R4 §4.2.19]. Las cajas plásticas piden suelo de 16 t/m² de capacidad o la
 estructura de anillo y tapa de concreto del detalle del fabricante [R6 p. 15].
 
@@ -125,8 +131,8 @@ estructura de anillo y tapa de concreto del detalle del fabricante [R6 p. 15].
 | Diámetro nominal | `diametro_nominal` | sí | `—`; nunca el mínimo de la norma |
 | Material | `material` | sí | `—` |
 | Pendiente | `pendiente` | no (sale de las cotas si vienen) | se muestra la de las cotas; si no hay cotas, `—` |
-| Caja de inicio | `caja` (número) | no | `—` (ver P1) |
-| Trampa de grasa | `trampa_grasa` (número) | no | `—` |
+| Caja de inicio | nodo `saneamiento.caja` (p. ej. `revision`) enlazado a la acometida; no es atributo | no | sin nodo, no hay caja en la vista |
+| Trampa de grasa | objeto `saneamiento.trampa_grasa`; no es atributo | no | sin objeto, no hay trampa |
 | Usuarios y entradas (colectiva) | `numero_usuarios`, `numero_entradas` | no | `—` |
 | Predio | `usuario` | no | `—` |
 | Accesorio de empalme (silla tee, silla yee, yee, tee-yee, caja de empalme) | **no existe** | no | — (ticket P2) |
@@ -144,7 +150,7 @@ receta `build_pipe` es solo de `saneamiento.tuberia`.
 | Diámetro del tubo | `diametro_nominal` | dato del diseño | — | — | [R1 §5.4]; [R2 §5.2.1.7]; [R3 art. 144.1]; [R4 §4.2.19] |
 | Trazado y pendiente | geometría y cotas del tramo | dato del diseño | — | — | — |
 | Material | `material` | dato del diseño | — | — | [R4]; [R5] |
-| Caja de inicio | no se dibuja | dato del diseño | — | — | [R2 §5.2.3.11]; [R3 art. 144.4] |
+| Caja de inicio | no es parte de la acometida: se dibuja como su nodo `saneamiento.caja` | dato del diseño | — | — | [R2 §5.2.3.11]; [R3 art. 144.4] |
 | Silla o yee y codo de 45° | no se dibujan | forma de catálogo | — | — | [R5] |
 | Envoltura de concreto | no se dibuja | adaptable al sitio | — | — | [R4 §4.2.19] |
 
@@ -152,11 +158,11 @@ receta `build_pipe` es solo de `saneamiento.tuberia`.
 
 | # | Diferencia con la obra real | Fuente | Propuesta |
 |---|---|---|---|
-| P1 | La caja de inicio es un número (`caja`) en la acometida y también una familia (`saneamiento.caja` · `revision`) | [R2 §5.2.3.11]; [R3 art. 144.4] | **pregunta abierta**: ¿la caja va como nodo `saneamiento.caja` enlazado a la acometida, o como componente de la acometida? |
+| P1 | La caja de inicio era un número (`caja`) en la acometida y también una familia (`saneamiento.caja` · `revision`) | [R2 §5.2.3.11]; [R3 art. 144.4] | cerrado: decidido por el consejo (30/11), pendiente de ratificar por el usuario. La caja es un nodo `saneamiento.caja` enlazado a la acometida; el atributo `caja` se quitó |
 | P2 | El accesorio de empalme y su ángulo no existen | [R3 art. 144.5]; [R4 §4.2.19]; [R5] | atributos `accesorio_empalme` (silla_tee, silla_yee, yee, tee_yee, caja_empalme) y `angulo_entrada`; el accesorio como pieza de catálogo del fabricante (D22), sobre el colector |
 | P3 | El enum `tipo_acometida` incluye `agua_potable` en una familia de saneamiento | — | quitar `agua_potable` del enum o confirmar que es a propósito |
 | P4 | No hay dibujo de la entrada al colector (por la clave, a 45°) | [R1 §5.2]; [R3 art. 144.3]; [R4]; [R5] | receta pequeña de silla + codo en el extremo del colector, con la forma del catálogo elegido |
-| P5 | `caja` y `trampa_grasa` son números sin unidad ni significado claro | — | pasarlos a booleanos o enlaces a los objetos `saneamiento.caja` y `saneamiento.trampa_grasa` |
+| P5 | `caja` y `trampa_grasa` eran números sin unidad ni significado claro | — | cerrado: decidido por el consejo (30/11), pendiente de ratificar por el usuario. Atributos quitados; la caja y la trampa son objetos de sus familias |
 
 ## 9. Fuentes citadas
 

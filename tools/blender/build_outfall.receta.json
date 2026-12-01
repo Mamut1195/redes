@@ -1,12 +1,12 @@
 {
   "schema": "redes.receta/1",
-  "familia": "comun.cuerpo_receptor",
-  "subtipos": ["rio", "quebrada"],
+  "familia": "saneamiento.descarga",
+  "subtipos": ["emisario_muro"],
   "modulos": ["plant_units.py"],
   "parametros": {
     "subtype": { "desde": "subtipo" },
     "headwall_width_m": { "desde": "atributo", "clave": "ancho_cabezal", "unidad": "m" },
-    "headwall_height_m": { "desde": "atributo", "clave": "altura_cabezal", "unidad": "m" },
+    "headwall_height_m": { "desde": "atributo", "clave": "altura_muro", "unidad": "m" },
     "headwall_thickness_m": { "desde": "atributo", "clave": "espesor_cabezal", "unidad": "m" },
     "apron_length_m": { "desde": "atributo", "clave": "longitud_zampeado", "unidad": "m" },
     "apron_thickness_m": { "desde": "atributo", "clave": "espesor_zampeado", "unidad": "m" },

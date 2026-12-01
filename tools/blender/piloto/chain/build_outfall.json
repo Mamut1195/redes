@@ -6,5 +6,5 @@
   "headwall_height_m": 1.2,
   "headwall_thickness_m": 0.25,
   "headwall_width_m": 1.6,
-  "subtype": "rio"
+  "subtype": "emisario_muro"
 }

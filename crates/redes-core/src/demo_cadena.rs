@@ -446,18 +446,22 @@ fn declare_demo_chain_structures(p: &mut Project) {
     );
     declare_demo_data(
         p,
-        "CR-001",
+        "DS-001",
         &[
             ("ancho_cabezal", 1.6, "m"),
-            ("altura_cabezal", 1.2, "m"),
+            ("altura_muro", 1.2, "m"),
             ("espesor_cabezal", 0.25, "m"),
             ("longitud_zampeado", 1.5, "m"),
             ("espesor_zampeado", 0.2, "m"),
         ],
-        &[("material", "hormigon")],
+        &[
+            ("material", "hormigon"),
+            ("tipo_descarga", "emisario"),
+            ("cuerpo_receptor", "río"),
+        ],
     );
     // The outfall's invert is the end of the emissary, on the ground of the bank.
-    stand_on_ground(p, "CR-001");
+    stand_on_ground(p, "DS-001");
 }
 
 /// Demo numbers (each a `Dato` that says it is demo data) and text attributes of one object.
@@ -1122,16 +1126,18 @@ fn sewers_and_wastewater_plant(p: &mut Project) {
             levels: &[("cota_fondo", -1.8), ("cota_agua", -0.4)],
         },
     );
-    let river = place(
+    // The headwall on the river bank is sewer works (council of 30/11, Q5); the river is not an
+    // object of the chain.
+    let outfall = place(
         p,
         Structure {
-            family: "comun.cuerpo_receptor",
-            ty: "rio",
-            code: "CR-001",
+            family: "saneamiento.descarga",
+            ty: "emisario_muro",
+            code: "DS-001",
             at: (756_020.0, 9_787_060.0),
             top_above_ground_m: 0.0,
-            dims: &[],
-            levels: &[],
+            dims: &[("diametro", 300.0)],
+            levels: &[("cota_entrega", 0.0)],
         },
     );
 
@@ -1177,7 +1183,7 @@ fn sewers_and_wastewater_plant(p: &mut Project) {
             "emisario",
             300,
             below_top(pond, -1.4),
-            below_top(river, 0.0),
+            below_top(outfall, 0.0),
         ),
     ] {
         gravity_pipe(p, sewer(ty, code, dn), from, to);
@@ -1227,7 +1233,7 @@ mod tests {
         let descarga = p
             .nodes
             .iter()
-            .find(|n| n.family == "comun.cuerpo_receptor")
+            .find(|n| n.family == "saneamiento.descarga")
             .unwrap();
         assert!(
             captacion.z_terrain - descarga.z_terrain > 200.0,

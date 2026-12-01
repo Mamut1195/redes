@@ -84,7 +84,8 @@ fn capacidades_publica_el_registro_completo() {
         .iter()
         .map(|f| f["subtipos"].as_array().map(|s| s.len()).unwrap_or(0))
         .sum();
-    assert_eq!(subtipos, 315, "y 315 subtipos");
+    // The council of 30/11 removed four subtypes without a source (F20-02).
+    assert_eq!(subtipos, 311, "y 311 subtipos");
 }
 
 #[test]
