@@ -686,3 +686,74 @@ con una salida con DN) y las capturas.
 ## 13. Familias de F17-04…F17-07, F20-08b y topografía
 
 Los informes de cada familia horneada están en `docs/familias/`: tubería ([F17-04](familias/F17-04-tuberia.md)), accesorios ([F17-05](familias/F17-05-accesorios.md)), captación ([F17-06](familias/F17-06-captacion.md)), planta ([F17-07](familias/F17-07-planta.md)), los nueve objetos de la cadena que faltaban ([F20-08b](familias/F20-08b-cadena.md): reja manual, purga, Parshall, desinfección, casetas, reservorio, laguna y descarga; pilotos en `tools/blender/piloto/chain/`) y topografía ([F17-11](familias/F17-11-topografia.md)). Cada uno trae la partición dato/forma, los pilotos versionados en `tools/blender/piloto/`, las cifras y las decisiones pendientes.
+
+## 14. F20-13: biblioteca compartida de piezas comerciales
+
+Hasta F20-13 cada proyecto horneaba sus propios codos, tees y válvulas en `biblioteca/horneado/`
+aunque fueran idénticos a los de otro proyecto. Ahora una **pieza en línea que no lee nada de su
+sitio** se guarda también en una biblioteca del usuario y otro proyecto la toma sin Blender
+(D17, precisión de F20-13).
+
+**Qué pieza se comparte.** `Recipe::is_shared`: receta con `colocacion: puertos` y ningún
+parámetro del sitio con valor (`tapa_menos_solera`, `tapa_menos_solera_si`, `menos_solera`,
+`conexiones`). Codos, tees, reducciones y válvulas (compuerta, mariposa, retención, aire, purga)
+sí; una válvula con `caja_valvula` (lee su profundidad), los pozos, las estructuras y la tubería, no.
+
+**Clave sin conexiones.** La clave de D16 no cambia de forma (BLAKE3 de `redes_bake.py`, guion,
+módulos y parámetros); lo que cambia es que los parámetros de una pieza en línea ya no traen nada del
+proyecto:
+
+- los puertos van en el marco de la pieza, con el ángulo dibujado al paso de la receta y el DN de
+  cada boca (F17-05); nunca la cota, la posición ni los códigos;
+- un codo o una tee (piezas dobladas, `PortFrameRule::HandFree`) nombra sus bocas por su lugar
+  (`boca__1`, `boca__2`…) y toma como referencia el extremo del recorrido desde el que las demás
+  bocas quedan más a la izquierda: un codo de 45° a la izquierda y otro a la derecha, o una tee con
+  el ramal a un lado o al otro, entrando o saliendo, son la misma pieza girada en Z. El ángulo sigue
+  en la clave y una pieza nunca se dobla para encajar;
+- válvulas y reducciones (piezas rectas) siguen con el marco por flujo (`entrada__1`, `salida__2`):
+  la retención dibuja su flecha y la reducción su entrada con él;
+- el material y los números del diseño se escriben como cualquier proyecto: «PVC» es `pvc` y DN 110
+  es `110.0`.
+
+**Dónde vive.** `%LOCALAPPDATA%\redes` en Windows (`$XDG_DATA_HOME/redes` o `~/.local/share/redes`
+en otros), o la carpeta de `$REDES_BIBLIOTECA` / `--compartida`; con la misma forma que la
+biblioteca de un proyecto: `biblioteca.json` y `biblioteca/horneado/<clave>.glb` con su
+`.despiece.json` (y el `.blend` si se horneó con él). `--sin-compartida` la apaga.
+
+**Cómo se usa.** `redes biblioteca hornear` con proyecto: para cada pieza compartida que el proyecto
+no tiene, la copia de la biblioteca compartida a la caché del proyecto (aunque falte el `.blend`) y
+la cuenta en `horneado.de_compartida`; solo hornea con Blender lo que no está en ninguna; al
+terminar deja en la compartida lo nuevo y lo anota en su manifiesto. El proyecto sigue guardando su
+copia: se abre solo, en otra máquina, sin la carpeta del usuario, y la app no cambió. Cada archivo se
+escribe aparte y se renombra, como la caché de D16.
+
+```powershell
+# El juego de un catálogo, sin proyecto: codos, tees y reducciones con receta, y las válvulas de
+# cada DN de sus tubos en el material que se dé (el catálogo de tubos no dice de qué son)
+redes biblioteca hornear --catalogo demo\catalogos\pvc-plastigama-presion-ec.catalogo.json --recetas tools\blender --material-valvulas hierro_ductil
+# Qué hay en la biblioteca compartida
+redes biblioteca lista --compartida
+```
+
+La salida de `--catalogo` da, por receta, cada pieza con su clave, las filas que no se pudieron
+resolver con su motivo y, en `sin_receta`, los tipos del catálogo que ninguna receta dibuja (la
+unión, hoy). El catálogo de PVC del demo da 8 codos (45° y 90° en DN 63, 90, 110 y 160) y 4 tees:
+2,6 s de Blender para los 8 codos.
+
+**Colocación.** El manifiesto anota `horneado.marco: bocas_sin_mano` en una pieza doblada y
+`horneado.biblioteca: compartida` en una compartida. `model_placement` arma el marco con la misma
+regla y gira la pieza a sus tubos; `piece_anchors` renombra cada boca por el tubo que llega
+(`boca__<tramo>`), así el tubo nace en la boca de su puerto aunque la pieza se haya enmarcado desde
+el otro extremo. El inspector dice «biblioteca compartida (catálogo, DN y ángulo; sin datos del
+sitio) · clave …» o «biblioteca del proyecto · clave …».
+
+**Despiece.** Viaja con la pieza: la compartida guarda el `.despiece.json` junto al `.glb` y el
+manifiesto del proyecto lo lee igual (D24, F20-10).
+
+**Pilotos y pruebas.** `tools/blender/piloto/compartida/` versiona el codo DN 110 de 90° del
+catálogo de PVC del demo; `plastigama.json` nombra el catálogo y la prueba de pilotos resuelve sus
+filas como un proyecto. La aceptación (`crates/redes-cli/tests/biblioteca_compartida.rs`): dos
+proyectos distintos (otro sitio, 2 400 m más arriba, otros códigos, el codo girado al otro lado y el
+material y el DN escritos de otra forma) toman el mismo `.glb` de la compartida sin Blender; con
+Blender instalado, el primero lo hornea y el segundo lo toma, byte a byte igual al piloto. El piloto
+de la tee se rehorneó con sus bocas neutras. Las cachés anteriores no se migran (D10).

@@ -30,6 +30,8 @@ fn run(args: &[&str], dir: &Path) -> (i32, serde_json::Value) {
         .args(args)
         .current_dir(dir)
         .env_remove("REDES_BLENDER")
+        // F20-13: a test never reads or fills the shared library of the user.
+        .env("REDES_BIBLIOTECA", dir.join("compartida"))
         .output()
         .expect("runs the binary");
     let stdout = String::from_utf8_lossy(&out.stdout).to_string();

@@ -1153,8 +1153,8 @@ fn normal_de_f32(tri: [[f32; 3]; 3]) -> [f32; 3] {
 /// Points declared as *empties* in the `.glb`, by node name, in the mesh frame (Z up, the same
 /// frame [`triangulos_de_glb`] returns, with every parent transform applied).
 ///
-/// A node without mesh counts when its name contains `entrada`, `salida`, `cielo`, `rebose`,
-/// `desague` or `solera` (case-insensitive). The key is the whole name, so a manhole with three
+/// A node without mesh counts when its name contains `entrada`, `salida`, `boca` (a port of a bent
+/// piece, F20-13), `cielo`, `rebose`, `desague` or `solera` (case-insensitive). The key is the whole name, so a manhole with three
 /// inlets keeps three anchors (`entrada__TR-1`, `entrada__TR-2`…).
 pub fn anclas_de_glb(bytes: &[u8]) -> Result<std::collections::BTreeMap<String, [f32; 3]>, String> {
     let (doc, _) = abrir_glb(bytes)?;
@@ -1165,6 +1165,7 @@ pub fn anclas_de_glb(bytes: &[u8]) -> Result<std::collections::BTreeMap<String, 
 const NOMBRES_ANCLA: &[&str] = &[
     "entrada",
     "salida",
+    crate::bake::NEUTRAL_PORT,
     "cielo",
     "rebose",
     "desague",

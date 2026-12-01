@@ -7,6 +7,8 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use redes_core::bake::{LoadedRecipe, ParamSet};
+use redes_core::catalogue::{self, AssignedCatalogue, Assignment, Network};
+use redes_core::shared_library;
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -41,9 +43,16 @@ fn keys_in(dir: &Path, recipes: &[LoadedRecipe]) -> BTreeSet<String> {
         if params.extension().and_then(|e| e.to_str()) != Some("json") {
             continue;
         }
-        let Ok(given) =
-            serde_json::from_str::<ParamSet>(&std::fs::read_to_string(&params).unwrap())
-        else {
+        let text = std::fs::read_to_string(&params).unwrap();
+        if let Some(catalogue) = shared_pilot_catalogue(&text) {
+            for r in recipes {
+                for set in shared_library::catalogue_sets(r, &catalogue) {
+                    keys.extend(set.params.ok().map(|s| r.key(&s)));
+                }
+            }
+            continue;
+        }
+        let Ok(given) = serde_json::from_str::<ParamSet>(&text) else {
             continue;
         };
         for r in recipes {
@@ -53,6 +62,24 @@ fn keys_in(dir: &Path, recipes: &[LoadedRecipe]) -> BTreeSet<String> {
         }
     }
     keys
+}
+
+/// A pilot of the shared library (F20-13) names a catalogue of the repo instead of its data: its
+/// pieces are the catalogue's rows, resolved like a project's.
+fn shared_pilot_catalogue(text: &str) -> Option<AssignedCatalogue> {
+    #[derive(serde::Deserialize)]
+    struct SharedPilot {
+        catalogo: String,
+        red: String,
+    }
+    let pilot: SharedPilot = serde_json::from_str(text).ok()?;
+    let catalogue_text = std::fs::read_to_string(repo().join(&pilot.catalogo)).unwrap();
+    Some(AssignedCatalogue {
+        red: Network::parse(&pilot.red).unwrap(),
+        asignacion: Assignment::Red,
+        archivo: pilot.catalogo,
+        catalogo: catalogue::parse_catalogue(&catalogue_text).unwrap(),
+    })
 }
 
 #[test]

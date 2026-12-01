@@ -316,10 +316,13 @@ enum BibliotecaCmd {
     /// Un objeto sin todos los datos de la receta no se hornea ni se rellena: sigue con la pieza
     /// de respaldo y se avisa (D16).
     Hornear(hornear::HornearArgs),
-    /// Lista las piezas de la biblioteca del proyecto.
+    /// Lista las piezas de la biblioteca del proyecto, o de la compartida entre proyectos.
     Lista {
         #[arg(long)]
         carpeta: Option<PathBuf>,
+        /// La biblioteca compartida (F20-13): `$REDES_BIBLIOTECA` o `%LOCALAPPDATA%\redes`.
+        #[arg(long, conflicts_with = "carpeta")]
+        compartida: bool,
     },
     /// Asigna un modelo de la biblioteca a los objetos de una familia y les pasa sus medidas.
     ///
@@ -384,13 +387,17 @@ fn run(cli: Cli, t0: Instant) -> i32 {
     if let Cmd::Biblioteca {
         cmd: BibliotecaCmd::Hornear(args),
     } = &cli.cmd
-        && args.parametros.is_some()
     {
-        return emit(
-            hornear::from_given_params(args, dry).within(elapsed(t0)),
-            pretty,
-            quiet,
-        );
+        let without_project = if args.catalogo.is_some() {
+            Some(hornear::from_catalogue(args, dry))
+        } else if args.parametros.is_some() {
+            Some(hornear::from_given_params(args, dry))
+        } else {
+            None
+        };
+        if let Some(env) = without_project {
+            return emit(env.within(elapsed(t0)), pretty, quiet);
+        }
     }
     if let Cmd::Biblioteca { cmd } = &cli.cmd
         && !matches!(
@@ -1010,8 +1017,24 @@ fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
                 "biblioteca aplicar necesita un proyecto: use -p <archivo.redes>",
             )],
         ),
-        BibliotecaCmd::Lista { carpeta } => {
-            let dir = carpeta.clone().unwrap_or_else(|| PathBuf::from("."));
+        BibliotecaCmd::Lista {
+            carpeta,
+            compartida,
+        } => {
+            let shared = std::env::var_os(redes_core::shared_library::SHARED_LIBRARY_ENV)
+                .filter(|d| !d.is_empty())
+                .map(PathBuf::from)
+                .or_else(redes_core::shared_library::user_library_root);
+            let dir = match (compartida, shared) {
+                (true, Some(dir)) => dir,
+                (true, None) => {
+                    return io_error(
+                        "biblioteca.lista",
+                        "E_IO_NOT_FOUND: no hay carpeta de usuario para la biblioteca compartida; indíquela con $REDES_BIBLIOTECA",
+                    );
+                }
+                (false, _) => carpeta.clone().unwrap_or_else(|| PathBuf::from(".")),
+            };
             let ruta = dir.join("biblioteca.json");
             match redes_core::biblioteca::Biblioteca::cargar(&ruta) {
                 Ok(b) => {
@@ -1021,6 +1044,8 @@ fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
                         .filter(|x| x.licencia.as_deref().unwrap_or("").trim().is_empty())
                         .count();
                     Envelope::ok("biblioteca.lista").with_data(json!({
+                        "carpeta": dir.display().to_string(),
+                        "compartida": compartida,
                         "manifiesto": ruta.display().to_string(),
                         "piezas": b.piezas,
                         "sin_licencia": sin_licencia,

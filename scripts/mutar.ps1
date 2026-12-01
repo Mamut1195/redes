@@ -1543,6 +1543,44 @@ $mutaciones = @(
         Prueba = "a_flume_shows_the_function_the_design_declares_or_a_dash"
         Paquete = "redes-app"
         Que = "dar a la Parshall una funcion que el diseno no declara (consejo 01/12, F20-08, Q3)"
+    },
+    @{
+        Nombre = "compartida-con-mano"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'std::cmp::Ordering::Greater => i,'
+        Reemplazo = 'std::cmp::Ordering::Greater => j,'
+        Prueba = "a_left_and_a_right_elbow_are_one_piece_turned"
+        Paquete = "redes-core"
+        Que = "dar a un codo a la derecha otra pieza que al de la izquierda (F20-13)"
+    },
+    @{
+        Nombre = "compartida-material-escrito"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'Json::String\(text\) if key == "material" =>'
+        Reemplazo = 'Json::String(text) if key == "material_no" =>'
+        Prueba = "a_piece_on_a_line_is_the_same_however_a_project_writes_it"
+        Paquete = "redes-core"
+        Que = "dar otra clave al codo que un proyecto escribe PVC y otro pvc (F20-13)"
+    },
+    @{
+        Nombre = "compartida-sin-ancla-boca"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = '    crate::bake::NEUTRAL_PORT,\r?\n'
+        Reemplazo = ''
+        Prueba = "every_port_has_its_anchor_on_its_axis_pointing_to_its_pipe"
+        Paquete = "redes-core"
+        Destino = "accesorios_horneados"
+        Que = "perder las anclas boca__N de codos y tees: el tubo no nace en su boca (F20-13)"
+    },
+    @{
+        Nombre = "compartida-sin-copiar"
+        Archivo = "crates/redes-cli/src/hornear.rs"
+        Patron = '\.filter\(\|k\| !in_project\(k\) && shared\.has\(k\)\)'
+        Reemplazo = '.filter(|_| false)'
+        Prueba = "two_projects_draw_the_same_shared_elbow_without_blender"
+        Paquete = "redes-cli"
+        Destino = "biblioteca_compartida"
+        Que = "no tomar de la biblioteca compartida el codo que otro proyecto ya horneo (F20-13)"
     }
 )
 

@@ -744,6 +744,15 @@ redes biblioteca hornear --receta tools\blender\build_manhole.receta.json --para
 - La clave de la caché cambia si cambia la receta, el conductor `redes_bake.py` o un parámetro;
   borrar `biblioteca/horneado/` obliga a rehornear. La pieza horneada **sustituye** a la de respaldo,
   con y sin `--gpu3d`, apoyada en la cota de solera menos la losa (docs/17 §12.4).
+- **Biblioteca compartida (F20-13).** Codos, tees, reducciones y válvulas en línea que no leen nada
+  del sitio (una válvula sin caja) son la misma pieza en cualquier proyecto: `hornear` las busca
+  primero en `%LOCALAPPDATA%\redes` (o `$REDES_BIBLIOTECA` / `--compartida`), las copia a la caché
+  del proyecto sin Blender (`horneado.de_compartida`) y deja ahí las que hornea. `--sin-compartida`
+  la apaga. Un codo de 45° a la izquierda y otro a la derecha son una pieza girada; uno de 45° y
+  otro de 90°, dos. El juego de un catálogo se hornea sin proyecto con
+  `redes biblioteca hornear --catalogo <archivo> --recetas tools\blender [--material-valvulas <m>]`
+  y se lista con `redes biblioteca lista --compartida`. El inspector dice «biblioteca compartida ·
+  clave …» o «biblioteca del proyecto · clave …» (docs/17 §14).
 - El pozo lleva un ancla por tubo (`entrada__<tramo>`, `salida__<tramo>`) a la cota de solera del
   tramo en el pozo. Un tramo sin esa cota no tiene ancla: sale en `sin_ancla` (`codigo`, `tramo`,
   `motivo`) y avisa `W_SIN_ANCLA`; el pozo se hornea igual. Con `--parametros`, cada juego trae

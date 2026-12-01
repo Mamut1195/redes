@@ -57,6 +57,7 @@ fn a_tank_without_overflow_level_warns_with_the_key_it_lacks() {
         .args(["biblioteca", "hornear", "--receta"])
         .arg(tools().join("build_tank.receta.json"))
         .env_remove("REDES_BLENDER")
+        .env("REDES_BIBLIOTECA", dir.join("compartida"))
         .output()
         .expect("runs the binary");
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).expect("an envelope");
@@ -99,6 +100,7 @@ fn blender_rebakes_every_chain_pilot_byte_for_byte() {
             .args(["--sin-blend", "--carpeta"])
             .arg(&dir)
             .env_remove("REDES_BLENDER")
+            .env("REDES_BIBLIOTECA", dir.join("compartida"))
             .output()
             .expect("runs the binary");
         let v: serde_json::Value = serde_json::from_slice(&out.stdout).expect("an envelope");

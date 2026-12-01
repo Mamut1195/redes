@@ -48,6 +48,7 @@ pub mod revision;
 pub mod routing;
 pub mod scene3d;
 pub mod seleccion;
+pub mod shared_library;
 pub mod survey;
 pub mod terrain;
 pub mod topology;

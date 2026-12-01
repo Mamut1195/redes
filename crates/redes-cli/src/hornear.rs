@@ -4,22 +4,36 @@
 //! Every parameter set is looked up in the cache first; only the missing ones go to Blender,
 //! all of them in one process. Without Blender the cache still serves what it has, and the
 //! viewer keeps drawing the fallback piece of `parts.rs` for the rest.
+//!
+//! A piece on a line that reads nothing of its site is also looked up in, and left in, the
+//! shared library of the user (F20-13): two projects with the same catalogue elbow bake it once.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
 
-use redes_core::bake::{self, LoadedRecipe, ParamSet};
+use redes_core::bake::{self, LoadedRecipe, ParamSet, Placement};
 use redes_core::biblioteca::Biblioteca;
-use redes_core::catalogue::NO_MANUFACTURER_SPEC;
+use redes_core::catalogue::{self, AssignedCatalogue, Assignment, NO_MANUFACTURER_SPEC, Network};
 use redes_core::envelope::{Diagnostic, Envelope, Severity};
 use redes_core::model::Project;
+use redes_core::shared_library::{self, CatalogueSet, SHARED_LIBRARY_ENV};
 use serde_json::json;
 
 pub const CMD: &str = "biblioteca.hornear";
 
 pub const CODIGOS: &[(&str, &str, i32)] = &[
+    (
+        "E_BIBLIOTECA_COMPARTIDA",
+        "--catalogo hornea en la biblioteca compartida y se pidió --sin-compartida, o no hay carpeta de usuario",
+        1,
+    ),
+    (
+        "E_CATALOGO_INVALIDO",
+        "el archivo de --catalogo no es un redes.catalogo/1 válido, o --red no es agua ni saneamiento",
+        1,
+    ),
     (
         "E_RECETA_INVALIDA",
         "la receta no es redes.receta/1, no se llama X.receta.json o le falta su guion X.py",
@@ -51,9 +65,29 @@ pub const CODIGOS: &[(&str, &str, i32)] = &[
 pub struct HornearArgs {
     /// Contrato de la receta (`tools/blender/X.receta.json`, junto a su guion `X.py`), o solo su
     /// nombre (`build_manhole`). Si la ruta no existe, se busca por nombre en `--recetas` y en
-    /// `tools/blender/` junto al ejecutable (paquete portable, D23).
+    /// `tools/blender/` junto al ejecutable (paquete portable, D23). Con `--catalogo` es opcional:
+    /// sin ella se hornean todas las recetas de piezas en línea.
+    #[arg(long, required_unless_present = "catalogo")]
+    pub receta: Option<PathBuf>,
+    /// Catálogo del fabricante (`redes.catalogo/1`): hornea sin proyecto, en la biblioteca
+    /// compartida, cada codo, tee y reducción del catálogo que tiene receta (F20-13).
+    #[arg(long, conflicts_with = "parametros")]
+    pub catalogo: Option<PathBuf>,
+    /// Red de los tubos de prueba de `--catalogo` (`agua` o `saneamiento`); la pieza no cambia.
+    #[arg(long, default_value = "agua", requires = "catalogo")]
+    pub red: String,
+    /// Material de las válvulas de compuerta, mariposa y retención que `--catalogo` hornea en cada
+    /// DN de sus tubos: el catálogo de tubos no dice de qué son las válvulas. Sin él, no hay válvulas.
+    #[arg(long, requires = "catalogo")]
+    pub material_valvulas: Option<String>,
+    /// Biblioteca compartida entre proyectos (F20-13): por defecto `%LOCALAPPDATA%\redes`. Las
+    /// piezas en línea que no dependen del sitio se buscan ahí antes de llamar a Blender y se dejan
+    /// ahí al hornearlas; el proyecto guarda su copia igual.
+    #[arg(long, env = SHARED_LIBRARY_ENV)]
+    pub compartida: Option<PathBuf>,
+    /// No usar la biblioteca compartida: solo la caché del proyecto.
     #[arg(long)]
-    pub receta: PathBuf,
+    pub sin_compartida: bool,
     /// Carpeta con las recetas, sus guiones y los módulos compartidos (por defecto, la del
     /// paquete: `tools/blender/` junto a `redes.exe`).
     #[arg(long, env = "REDES_RECETAS")]
@@ -103,14 +137,53 @@ const PACKAGED_CACHE: &str = "demo/biblioteca/horneado";
 /// `--recetas` or in the package next to the executable. Without the repo, an agent following a
 /// skill still writes `tools/blender/X.receta.json` or just `X` (F17-10).
 fn recipe_contract(args: &HornearArgs) -> PathBuf {
-    let exe_dir = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(Path::to_path_buf));
+    let given = args.receta.as_deref().unwrap_or(Path::new(""));
     find_recipe(
-        &args.receta,
+        given,
         args.recetas.as_deref(),
-        exe_dir.map(|d| d.join(PACKAGED_RECIPES)).as_deref(),
+        packaged_recipes().as_deref(),
     )
+}
+
+fn packaged_recipes() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    Some(exe.parent()?.join(PACKAGED_RECIPES))
+}
+
+/// The shared library this bake uses (F20-13): the one given, else the user's; none with
+/// `--sin-compartida`.
+fn shared_root(args: &HornearArgs) -> Option<PathBuf> {
+    if args.sin_compartida {
+        return None;
+    }
+    args.compartida
+        .clone()
+        .filter(|d| !d.as_os_str().is_empty())
+        .or_else(shared_library::user_library_root)
+}
+
+/// Where a bake of a project finds and leaves its shared pieces.
+struct SharedUse<'a> {
+    root: Option<&'a Path>,
+    keys: BTreeSet<String>,
+}
+
+impl SharedUse<'_> {
+    fn none() -> SharedUse<'static> {
+        SharedUse {
+            root: None,
+            keys: BTreeSet::new(),
+        }
+    }
+
+    /// Whether the shared library has this piece with its breakdown.
+    fn has(&self, key: &str) -> bool {
+        self.root.is_some_and(|root| {
+            self.keys.contains(key)
+                && bake::cached_glb(root, key).is_file()
+                && bake::cached_breakdown(root, key).is_file()
+        })
+    }
 }
 
 fn find_recipe(given: &Path, recipes: Option<&Path>, packaged: Option<&Path>) -> PathBuf {
@@ -165,7 +238,7 @@ pub fn from_given_params(args: &HornearArgs, dry: bool) -> Envelope {
     }
     let library = args.carpeta.clone().unwrap_or_else(|| PathBuf::from("."));
     let distinct: BTreeMap<String, ParamSet> = keyed.iter().cloned().collect();
-    let report = match bake_missing(&loaded, &library, &distinct, args, dry) {
+    let report = match bake_missing(&loaded, &library, &distinct, args, dry, &SharedUse::none()) {
         Ok(r) => r,
         Err(env) => return *env,
     };
@@ -234,7 +307,16 @@ pub fn from_project(
         });
     }
 
-    let report = match bake_missing(&loaded, &library, &distinct, args, dry) {
+    let shared_root = shared_root(args);
+    let shared = SharedUse {
+        root: shared_root.as_deref(),
+        keys: distinct
+            .iter()
+            .filter(|(_, set)| loaded.recipe.is_shared(set))
+            .map(|(key, _)| key.clone())
+            .collect(),
+    };
+    let report = match bake_missing(&loaded, &library, &distinct, args, dry, &shared) {
         Ok(r) => r,
         Err(env) => return *env,
     };
@@ -249,6 +331,12 @@ pub fn from_project(
         .collect();
 
     if !dry && let Err(env) = record_pieces(p, project_path, &library, &loaded, &objects, &distinct)
+    {
+        return *env;
+    }
+    if !dry
+        && let Some(root) = shared.root
+        && let Err(env) = publish_shared(root, &library, &loaded, &distinct, &shared.keys)
     {
         return *env;
     }
@@ -282,6 +370,8 @@ pub fn from_project(
         .with_data(json!({
             "receta": loaded.name,
             "carpeta": library.display().to_string(),
+            "compartida": shared.root.map(|r| r.display().to_string()),
+            "piezas_compartidas": shared.keys.len(),
             "objetos": objects.len(),
             "con_pieza": objects.len() - lacking.len(),
             "piezas_distintas": distinct.len(),
@@ -428,6 +518,8 @@ fn read_given_sets(path: &Path) -> Result<Vec<ParamSet>, String> {
 
 struct BakeReport {
     from_cache: usize,
+    /// Of those, the pieces the project took from the shared library (F20-13).
+    from_shared: usize,
     baked: usize,
     blender: Option<PathBuf>,
     blender_seconds: f64,
@@ -438,6 +530,7 @@ impl BakeReport {
         let baked_label = if dry { "por_hornear" } else { "horneadas" };
         let mut out = json!({
             "de_cache": self.from_cache,
+            "de_compartida": self.from_shared,
             "blender": self.blender.as_ref().map(|b| b.display().to_string()),
             "segundos_blender": (self.blender_seconds * 1000.0).round() / 1000.0,
         });
@@ -446,13 +539,15 @@ impl BakeReport {
     }
 }
 
-/// Bakes, in one Blender process, the sets whose `.glb` is not cached yet.
+/// Bakes, in one Blender process, the sets whose `.glb` is not cached yet. A piece the shared
+/// library has is copied into the project's cache instead, with or without its `.blend`.
 fn bake_missing(
     loaded: &LoadedRecipe,
     library: &Path,
     sets: &BTreeMap<String, ParamSet>,
     args: &HornearArgs,
     dry: bool,
+    shared: &SharedUse,
 ) -> Result<BakeReport, Box<Envelope>> {
     // The `.glb` is what the viewer draws, the breakdown is what `cantidades` sums (D24), and the
     // `.blend` is the same bake opened for review. The breakdown has no job key: the recipe
@@ -474,12 +569,24 @@ fn bake_missing(
                     .as_ref()
                     .is_some_and(|dir| dir.join(format!("{key}.{ext}")).is_file()))
     };
+    let in_project = |key: &str| outputs.iter().all(|(ext, _)| available(key, ext));
+    let from_shared: Vec<&String> = sets
+        .keys()
+        .filter(|k| !in_project(k) && shared.has(k))
+        .collect();
+    if !dry && let Some(root) = shared.root {
+        let cache = library.join(bake::CACHE_DIR);
+        for key in &from_shared {
+            copy_piece(&root.join(bake::CACHE_DIR), &cache, key).map_err(permission_failure)?;
+        }
+    }
     let missing: Vec<&String> = sets
         .keys()
-        .filter(|k| outputs.iter().any(|(ext, _)| !available(k, ext)))
+        .filter(|k| !in_project(k) && !from_shared.contains(k))
         .collect();
     let mut report = BakeReport {
         from_cache: sets.len() - missing.len(),
+        from_shared: from_shared.len(),
         baked: missing.len(),
         blender: None,
         blender_seconds: 0.0,
@@ -593,6 +700,215 @@ fn copy_packaged_pieces<'a>(
         }
     }
     Ok(())
+}
+
+/// Copies a cached piece (`.glb`, breakdown and, if there, `.blend`) from one cache folder to
+/// another that lacks it. Each file is written aside and renamed in, so a cache only ever holds
+/// complete files, even with two projects baking at once.
+fn copy_piece(from: &Path, to: &Path, key: &str) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for ext in ["glb", BREAKDOWN_EXT, "blend"] {
+        let (source, target) = (
+            from.join(format!("{key}.{ext}")),
+            to.join(format!("{key}.{ext}")),
+        );
+        if !source.is_file() || target.is_file() {
+            continue;
+        }
+        let staged = to.join(format!("{key}.{}.{ext}", std::process::id()));
+        std::fs::copy(&source, &staged)?;
+        std::fs::rename(&staged, &target)?;
+    }
+    Ok(())
+}
+
+/// Leaves the shared pieces of a project's bake in the shared library and lists them in its
+/// manifest, so the next project needs no Blender for them (F20-13).
+fn publish_shared(
+    root: &Path,
+    library: &Path,
+    loaded: &LoadedRecipe,
+    sets: &BTreeMap<String, ParamSet>,
+    shared_keys: &BTreeSet<String>,
+) -> Result<(), Box<Envelope>> {
+    if shared_keys.is_empty() {
+        return Ok(());
+    }
+    let shared_cache = root.join(bake::CACHE_DIR);
+    for key in shared_keys {
+        copy_piece(&library.join(bake::CACHE_DIR), &shared_cache, key)
+            .map_err(permission_failure)?;
+    }
+    let shared_sets: BTreeMap<String, ParamSet> = sets
+        .iter()
+        .filter(|(key, _)| shared_keys.contains(*key))
+        .map(|(k, s)| (k.clone(), s.clone()))
+        .collect();
+    record_in_manifest(root, loaded, &shared_sets)
+}
+
+/// Adds the cached pieces of these sets to the manifest of a library folder.
+fn record_in_manifest(
+    folder: &Path,
+    loaded: &LoadedRecipe,
+    sets: &BTreeMap<String, ParamSet>,
+) -> Result<(), Box<Envelope>> {
+    let io = |e: String| Box::new(from_core_error(&e));
+    let manifest_path = folder.join("biblioteca.json");
+    let mut manifest = Biblioteca::cargar(&manifest_path).map_err(io)?;
+    for (key, set) in sets {
+        let read = |path: PathBuf| {
+            std::fs::read(&path).map_err(|e| io(format!("E_IO_NOT_FOUND: {}: {e}", path.display())))
+        };
+        let glb = read(bake::cached_glb(folder, key))?;
+        let breakdown = read(bake::cached_breakdown(folder, key))?;
+        manifest.insertar(bake::baked_entry(loaded, key, set, &glb, &breakdown).map_err(io)?);
+    }
+    manifest.guardar(&manifest_path).map_err(io)
+}
+
+/// `redes biblioteca hornear --catalogo X`: the whole set of a manufacturer's catalogue, baked
+/// without a project into the shared library (F20-13). Each recipe of a piece on a line gives its
+/// rows (elbows, tees, reducers) and, with `--material-valvulas`, the valves of every DN of the
+/// catalogue's pipes; rows of a kind no recipe draws are listed, not guessed.
+pub fn from_catalogue(args: &HornearArgs, dry: bool) -> Envelope {
+    let Some(root) = shared_root(args) else {
+        return fail(
+            "E_BIBLIOTECA_COMPARTIDA",
+            "--catalogo hornea en la biblioteca compartida y no hay ninguna (--sin-compartida o sin carpeta de usuario)",
+            "Quite --sin-compartida o indique la carpeta con --compartida / $REDES_BIBLIOTECA.",
+        );
+    };
+    let assigned = match read_catalogue(args) {
+        Ok(a) => a,
+        Err(e) => {
+            return fail(
+                "E_CATALOGO_INVALIDO",
+                e,
+                "Un archivo redes.catalogo/1 (ver la skill redes-catalogo) y --red agua o saneamiento.",
+            );
+        }
+    };
+    let recipes = match line_recipes(args) {
+        Ok(r) => r,
+        Err(e) => return from_core_error(&e),
+    };
+    let mut per_recipe = Vec::new();
+    let mut drawn_kinds: BTreeSet<String> = BTreeSet::new();
+    for loaded in &recipes {
+        let sets = catalogue_sets_of(loaded, &assigned, args.material_valvulas.as_deref());
+        if sets.is_empty() {
+            continue;
+        }
+        drawn_kinds.extend(loaded.recipe.subtype.clone());
+        let mut distinct: BTreeMap<String, ParamSet> = BTreeMap::new();
+        let mut pieces = Vec::new();
+        let mut left_out = Vec::new();
+        for CatalogueSet { label, params } in sets {
+            match params {
+                Ok(set) => {
+                    let key = loaded.key(&set);
+                    pieces.push(json!({ "pieza": label, "clave": key }));
+                    distinct.insert(key, set);
+                }
+                Err(why) => left_out.push(json!({ "pieza": label, "motivo": why })),
+            }
+        }
+        let report = match bake_missing(loaded, &root, &distinct, args, dry, &SharedUse::none()) {
+            Ok(r) => r,
+            Err(env) => return *env,
+        };
+        if !dry && let Err(env) = record_in_manifest(&root, loaded, &distinct) {
+            return *env;
+        }
+        per_recipe.push(json!({
+            "receta": loaded.name,
+            "piezas": distinct.len(),
+            "lista": pieces,
+            "omitidas": left_out,
+            "horneado": report.to_json(dry),
+        }));
+    }
+    let mut without_recipe: BTreeMap<&str, usize> = BTreeMap::new();
+    for row in &assigned.catalogo.fittings {
+        if !drawn_kinds.contains(row.kind.key()) {
+            *without_recipe.entry(row.kind.key()).or_default() += 1;
+        }
+    }
+    Envelope::ok(CMD).with_data(json!({
+        "catalogo": assigned.title(),
+        "compartida": root.display().to_string(),
+        "recetas": per_recipe,
+        "sin_receta": without_recipe
+            .iter()
+            .map(|(kind, rows)| json!({ "tipo": kind, "filas": rows }))
+            .collect::<Vec<_>>(),
+        "valvulas": match &args.material_valvulas {
+            Some(m) => json!({ "material": m }),
+            None => json!({
+                "material": null,
+                "motivo": "sin --material-valvulas: el catálogo de tubos no dice de qué son las válvulas",
+            }),
+        },
+        "guardado": !dry,
+    }))
+}
+
+fn read_catalogue(args: &HornearArgs) -> Result<AssignedCatalogue, String> {
+    let path = args.catalogo.as_ref().expect("catalogue mode");
+    let red = Network::parse(&args.red)
+        .ok_or_else(|| format!("--red {}: se espera agua o saneamiento", args.red))?;
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let catalogo = catalogue::parse_catalogue(text.trim_start_matches('\u{feff}'))?;
+    Ok(AssignedCatalogue {
+        red,
+        asignacion: Assignment::Red,
+        archivo: path.display().to_string(),
+        catalogo,
+    })
+}
+
+/// The recipe given, or every recipe of a piece on a line in the recipes folder.
+fn line_recipes(args: &HornearArgs) -> Result<Vec<LoadedRecipe>, String> {
+    if args.receta.is_some() {
+        return LoadedRecipe::load(&recipe_contract(args)).map(|r| vec![r]);
+    }
+    let dir = args
+        .recetas
+        .clone()
+        .or_else(packaged_recipes)
+        .filter(|d| d.is_dir())
+        .ok_or("no se encontraron las recetas: indique --recetas tools/blender o --receta")?;
+    let mut contracts: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .map_err(|e| format!("E_IO_NOT_FOUND: {}: {e}", dir.display()))?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.to_string_lossy().ends_with(RECIPE_SUFFIX))
+        .collect();
+    contracts.sort();
+    let mut out = Vec::new();
+    for contract in contracts {
+        let loaded = LoadedRecipe::load(&contract)?;
+        if loaded.recipe.placement == Placement::Ports {
+            out.push(loaded);
+        }
+    }
+    Ok(out)
+}
+
+fn catalogue_sets_of(
+    loaded: &LoadedRecipe,
+    assigned: &AssignedCatalogue,
+    valve_material: Option<&str>,
+) -> Vec<CatalogueSet> {
+    if loaded.recipe.reads_catalogue() {
+        return shared_library::catalogue_sets(loaded, assigned);
+    }
+    match valve_material {
+        Some(material) if !loaded.recipe.subtypes.is_empty() => {
+            shared_library::valve_sets(loaded, assigned, material)
+        }
+        _ => Vec::new(),
+    }
 }
 
 fn permission_failure(e: std::io::Error) -> Box<Envelope> {

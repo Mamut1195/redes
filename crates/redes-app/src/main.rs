@@ -851,6 +851,27 @@ fn adaptable_rows(lines: Vec<piece_labels::PieceLine>) -> Vec<El> {
 
 /// The breakdown of the selected object's baked piece (D24, F20-11): one line per component with
 /// its quantity, material, DN and source; a `—` in amber with its reason. Nothing without a piece.
+/// Where the baked piece of an object comes from (F20-13): the shared library or the project's
+/// own, with the start of its key.
+fn library_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
+    let piece = modelo.and_then(|id| {
+        let (_, bib) = s.bib.as_ref()?;
+        bib.piezas.iter().find(|x| x.id == id)
+    });
+    piece
+        .and_then(redes_core::bake::piece_library_line)
+        .map(|line| {
+            vec![
+                text(line)
+                    .key("pieza-biblioteca")
+                    .font(type_::LABEL)
+                    .color(DIM)
+                    .wrap(),
+            ]
+        })
+        .unwrap_or_default()
+}
+
 fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
     let bib = s.bib.as_ref().map(|(_, b)| b.as_ref());
     let Some(Ok(rows)) = redes_core::breakdown::object_breakdown(&s.project, bib, code) else {
@@ -1172,6 +1193,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             for row in breakdown_rows(s, &n.code) {
                 right = right.child(row);
             }
+            right = right.children(library_rows(s, n.modelo.as_deref()));
             if n.family == FITTING_FAMILY {
                 let assigned = redes_core::catalogue::catalogue_of_node(&s.project, n);
                 for row in catalogue_rows(&s.project, assigned) {

@@ -12,7 +12,7 @@ Documento de traspaso: qué está hecho, qué falta y por dónde seguir. Las cif
 | Modelos | importación, validación, medidas, caché, dibujo en el pase 3D, política de pesados, foco sobre el modelo, **selector en el inspector** y **anclas de conexión** (se leen del `.glb` y la tubería nace en el puerto, no en el centro) |
 | Cantidades | `redes cantidades`: unidades, longitudes por DN/material, volúmenes, pesos, discrepancias y CSV |
 | CAD | ida y vuelta DXF sin pérdida (46 familias y 7 arcos vuelven idénticos), **bloques con atributos** por familia y GeoJSON con atributos |
-| Calidad | **457 pruebas** en 32 binarios de prueba (con Blender instalado; las de Blender se saltan sin él), arnés de **173 mutaciones** (las que tiene `scripts/mutar.ps1`, 01/12), CI en GitHub |
+| Calidad | **457 pruebas** en 32 binarios de prueba (con Blender instalado; las de Blender se saltan sin él), arnés de **177 mutaciones** (las que tiene `scripts/mutar.ps1`, 01/12), CI en GitHub |
 | Formato (F15-01, D10) | solo se abre la versión vigente: `redes.project/4` (otra versión → `E_PROJ_SCHEMA`, con pista para regenerar desde la entrega) y `redes.plan/1` (otra → `E_FMT_VERSION`); sin migraciones antes de v1; demos de `demo/` regeneradas a `/4` (F17-11) |
 | Revisor (F13) | `redes validar` geométrico con panel Validación (F13-01, D6), `redes perfil` con botón Perfil en el inspector (F13-02), observaciones con historial (`objeto observar/observaciones/cerrar-observacion`, panel en el inspector, `redes.project/3`, F13-03, D7; sin conversión de `.redes` anteriores), `redes proyecto diff` (F13-05, compara estado y cada observación por id), `redes acta` en CSV (Excel, BOM y «;») o HTML imprimible (F13-04, sin autor si no se registró, D2), `redes importar reimportar` (F13-06, D9: empareja por código, conserva estados y observaciones, reinicia a pendiente el aprobado cuyo diseño cambió y exige `--aceptar-bajas` para dar de baja objetos con revisión) |
 | Índices (F14-01) | `Project` indexa por id, por código y nodo → tramos (`indice.rs`, no se serializa; se rehace al abrir y al reimportar); 50k tramos: ingesta 91 s → 485 ms, escena 4,0 s → 49 ms, reimportar 167 s → 912 ms (`docs/21` §4.1). Un código dado de baja se puede reutilizar: la unicidad de códigos al abrir solo cuenta objetos vivos (los ids, todos). **D11**: nodos y tramos vivos comparten un único espacio de códigos; `add_node`/`add_link` rechazan el choque (`E_STATE_DUPLICATE_NAME`) y la ingesta lo descarta con aviso. La app busca por código con el índice (`node_by_code_mut`) |
@@ -53,6 +53,17 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **F20-13 hecho (01/12), pendiente del consejo.** Biblioteca compartida de piezas comerciales
+  (precisión de D17, docs/17 §14): `Recipe::is_shared` (pieza `colocacion: puertos` que no lee el
+  sitio), `PortFrameRule::HandFree` (codo y tee con bocas `boca__N` y referencia que gira a la
+  izquierda: izquierda y derecha son una pieza; el ángulo sigue en la clave), material y DN escritos
+  igual; `hornear` busca y deja esas piezas en `%LOCALAPPDATA%\redes` y las copia a la caché del
+  proyecto (`de_compartida`); `--catalogo` hornea el juego de un catálogo (8 codos y 4 tees del PVC
+  demo en 2,6 s) y `lista --compartida` lo lista; `anclas_de_glb` lee las anclas `boca`;
+  `piece_anchors` y `model_placement` usan el marco anotado en `horneado.marco`. Piloto de la tee
+  rehorneado y piloto compartido del codo DN 110 de 90° del catálogo PVC. Las pruebas de la CLI usan
+  una compartida temporal y el paquete hornea su demo con `--sin-compartida`. Mutaciones nuevas: `compartida-con-mano`, `compartida-material-escrito`, `compartida-sin-ancla-boca`, `compartida-sin-copiar`. Capturas en
+  `out/f20-13/`.
 - **Decisiones del consejo sobre F20-08 aplicadas (01/12, pendientes de ratificar; D20).** Q1: la
   caseta o cámara de válvulas del tanque es su propio nodo (`agua.arqueta` · `valvula` o
   `agua.camara`) y la ficha del tanque solo la referencia. Q2: sin `cota_rebose` el tanque no se

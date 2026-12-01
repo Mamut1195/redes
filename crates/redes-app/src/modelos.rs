@@ -296,7 +296,10 @@ pub fn tuberias(p: &Project, carpeta: &Path, bib: &Biblioteca, cache: &mut Cache
     let mut out = PipePieces::default();
     for m in modelados(p, carpeta, bib, cache) {
         if !m.pieza.anclas.is_empty() {
-            out.node_anchors.insert(m.nodo.id, m.pieza.anclas.clone());
+            out.node_anchors.insert(
+                m.nodo.id,
+                redes_core::bake::piece_anchors(p, m.nodo, m.pieza),
+            );
         }
     }
     for l in p.links.iter().filter(|l| !l.deleted) {

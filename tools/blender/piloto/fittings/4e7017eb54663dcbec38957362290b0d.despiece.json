@@ -7,7 +7,7 @@
       "descripcion": "tee",
       "cantidad": 1,
       "unidad": "u",
-      "material": "PVC",
+      "material": "pvc",
       "dn_mm": 200,
       "clase": null,
       "fuente": "diseño",

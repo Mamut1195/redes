@@ -1,0 +1,28 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_elbow",
+  "componentes": [
+    {
+      "componente": "cuerpo",
+      "descripcion": "codo",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "pvc",
+      "dn_mm": 110,
+      "clase": null,
+      "fuente": "diseño + catálogo Plastigama Wavin (Orbia), Ecuador · Presión Espigo Campana (E/C): tubería de PVC a presión con junta por cementado solvente; Plastigama Wavin, Ficha técnica «Presión Espigo Campana (E/C)», 2 págs. (Rev.: 2021-11-07); Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 90°»",
+      "motivo": null
+    },
+    {
+      "componente": "empaques",
+      "descripcion": "anillos o empaques de las bocas",
+      "cantidad": null,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": 110,
+      "clase": null,
+      "fuente": null,
+      "motivo": "la receta no lee la junta de cada boca: el número de empaques no consta"
+    }
+  ]
+}

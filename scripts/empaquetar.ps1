@@ -69,7 +69,8 @@ $redes = Join-Path $destino "redes.exe"
 $nombres = @("build_manhole") + ((Get-ChildItem "tools/blender/build_*.receta.json").Name -replace '\.receta\.json$', '' |
     Where-Object { $_ -ne "build_manhole" -and $_ -ne "build_pipe" }) + @("build_pipe")
 foreach ($n in $nombres) {
-    & $redes --quiet -p $cadena biblioteca hornear --receta "$n" --sin-blend
+    # The package bakes its own demo: it neither reads nor fills the shared library of the user (F20-13).
+    & $redes --quiet -p $cadena biblioteca hornear --receta "$n" --sin-blend --sin-compartida
     if ($LASTEXITCODE -ne 0) {
         Write-Host ("No se pudo hornear " + $n + " para la demo (hace falta Blender 5.1 la primera vez).") -ForegroundColor Red
         exit 1

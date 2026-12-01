@@ -209,6 +209,18 @@ impl ParamSource {
             _ => true,
         }
     }
+
+    /// Whether the value depends on where the object is: its depth, a level of its own or the
+    /// pipes that reach it with their elevations.
+    fn reads_the_site(&self) -> bool {
+        matches!(
+            self,
+            ParamSource::RimMinusInvert { .. }
+                | ParamSource::RimMinusInvertIfDeclared { .. }
+                | ParamSource::AttributeMinusInvert { .. }
+                | ParamSource::Connections
+        )
+    }
 }
 
 /// Origin of an optional attribute the design gives.
@@ -459,8 +471,13 @@ fn link_lookup(p: &Project, link: &Link) -> Lookup {
 
 /// The catalogue row of a fitting: the network of its pipes, its material, kind and port DNs, and
 /// for an elbow the angle it is drawn with (to the recipe's step).
-fn node_lookup(p: &Project, node: &Node, angle_step_deg: Option<f64>) -> Lookup {
-    let frame = node_port_frame(p, node)?;
+fn node_lookup(
+    p: &Project,
+    node: &Node,
+    angle_step_deg: Option<f64>,
+    rule: PortFrameRule,
+) -> Lookup {
+    let frame = port_frame(p, node, rule)?;
     let network = catalogue::network_of_node(p, node)?;
     let material = text_attr(node.get("material")).ok_or("el accesorio no declara su material")?;
     let dns = frame
@@ -541,6 +558,49 @@ impl Placement {
 
 /// Manifest extra that tells the viewer how to place a piece (absent: [`Placement::Object`]).
 pub const PLACEMENT_EXTRA: &str = "horneado.colocacion";
+
+/// Manifest extra with how the port frame of a piece on a line was chosen (F20-13), so the viewer
+/// turns it the same way: [`FRAME_HAND_FREE`], or absent for a frame by flow.
+pub const FRAME_EXTRA: &str = "horneado.marco";
+pub const FRAME_HAND_FREE: &str = "bocas_sin_mano";
+/// Manifest extra of a piece that does not depend on its site and lives in the shared library
+/// too (F20-13): [`SHARED_VALUE`].
+pub const SHARED_EXTRA: &str = "horneado.biblioteca";
+pub const SHARED_VALUE: &str = "compartida";
+/// Name of a port of a bent piece: its place in the frame, not the way the water runs.
+pub const NEUTRAL_PORT: &str = "boca";
+
+/// How the ports of a piece are named and which one is the reference.
+///
+/// By flow, the reference is the inlet of the run and the ports say whether the water comes in or
+/// goes out (`entrada__1`, `salida__2`): a check valve or a reducer needs it. A bent piece on a line
+/// (an elbow, a tee) is a catalogue piece that looks the same whichever way the water runs
+/// (F20-13): its ports are named by their place (`boca__1`…) and the reference is the end of the
+/// run that turns it to the left, so a left and a right 45° elbow are one piece turned. The angle
+/// is never changed: a 45° and a 90° elbow stay two pieces.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PortFrameRule {
+    #[default]
+    ByFlow,
+    HandFree,
+}
+
+impl PortFrameRule {
+    fn extra_value(self) -> Option<&'static str> {
+        match self {
+            PortFrameRule::HandFree => Some(FRAME_HAND_FREE),
+            PortFrameRule::ByFlow => None,
+        }
+    }
+
+    /// The rule a manifest entry records; a piece without it was framed by flow.
+    pub fn of_piece(piece: &Entrada) -> PortFrameRule {
+        match piece.extras.get(FRAME_EXTRA).map(String::as_str) {
+            Some(FRAME_HAND_FREE) => PortFrameRule::HandFree,
+            _ => PortFrameRule::ByFlow,
+        }
+    }
+}
 
 /// One set of recipe parameters, by recipe name. Sorted, so its JSON is canonical.
 pub type ParamSet = BTreeMap<String, Json>;
@@ -650,6 +710,8 @@ impl Recipe {
     /// Parameters of an object, or the project data it lacks (D16: nothing is filled in).
     pub fn params_for_node(&self, p: &Project, node: &Node) -> Result<ParamSet, Vec<String>> {
         let lookup = self.reads_catalogue().then(|| self.node_lookup(p, node));
+        let rule = self.port_frame_rule();
+        let on_a_line = self.placement == Placement::Ports;
         self.resolve(lookup.as_ref(), |source| match source {
             ParamSource::Attribute { key, unit } => attribute(
                 node.falta(key),
@@ -657,6 +719,13 @@ impl Recipe {
                 node.datos.get(key),
                 unit.as_deref(),
             )
+            .map(|v| {
+                if on_a_line {
+                    as_written_by_any_project(key, v)
+                } else {
+                    v
+                }
+            })
             .ok_or_else(|| key.clone()),
             ParamSource::RimMinusInvert { .. } => rim_minus_invert(node),
             ParamSource::RimMinusInvertIfDeclared { key, .. } => {
@@ -683,11 +752,14 @@ impl Recipe {
                 ports_param(
                     p,
                     node,
-                    wanted,
-                    step,
-                    *require_dn,
-                    free_end,
-                    *free_branch_deg,
+                    PortsWanted {
+                        count: wanted,
+                        step_deg: step,
+                        require_dn: *require_dn,
+                        free_far_end: free_end,
+                        free_branch_deg: *free_branch_deg,
+                    },
+                    rule,
                 )
                 .map_err(|why| format!("{PORTS_MISSING} ({why})"))
             }
@@ -781,7 +853,35 @@ impl Recipe {
             ParamSource::Ports { angle_step_deg, .. } => Some(*angle_step_deg),
             _ => None,
         });
-        node_lookup(p, node, step)
+        node_lookup(p, node, step, self.port_frame_rule())
+    }
+
+    /// How this recipe names and frames the ports of its pieces (F20-13).
+    pub fn port_frame_rule(&self) -> PortFrameRule {
+        let bent = self.params.values().any(|s| {
+            matches!(
+                s,
+                ParamSource::Ports {
+                    straight: false,
+                    ..
+                }
+            )
+        });
+        if self.placement == Placement::Ports && bent {
+            PortFrameRule::HandFree
+        } else {
+            PortFrameRule::ByFlow
+        }
+    }
+
+    /// Whether a set of this recipe is the same piece in any project (F20-13): a piece on a line
+    /// that reads nothing of its site (no depth, level or pipe of its own). A valve with a box
+    /// reads its depth, so it stays in its project.
+    pub fn is_shared(&self, set: &ParamSet) -> bool {
+        self.placement == Placement::Ports
+            && self.params.iter().all(|(name, source)| {
+                !source.reads_the_site() || set.get(name).is_none_or(Json::is_null)
+            })
     }
 
     /// Whether the recipe draws anchors for the pipes, so a missing one is worth reporting.
@@ -1347,6 +1447,19 @@ fn attribute(
     }
 }
 
+/// An attribute of a piece on a line as any project would write it (F20-13): «PVC» and «pvc» are
+/// the material `pvc`, and a DN of 110 is 110.0 whether the plan wrote it whole or not, so two
+/// projects with the same catalogue piece give it the same key.
+fn as_written_by_any_project(key: &str, value: Json) -> Json {
+    match value {
+        Json::String(text) if key == "material" => {
+            Json::from(crate::catalogue::material_key(&text))
+        }
+        Json::Number(n) if !n.is_f64() => Json::from(n.as_f64().unwrap_or_default()),
+        other => other,
+    }
+}
+
 fn drawing_bore(link: &Link) -> Result<Json, String> {
     let declared = link
         .num("diametro_interior")
@@ -1552,6 +1665,12 @@ struct PipeEnd<'a> {
 /// The ports of a fitting from the pipes that reach it, or why they cannot be placed. Nothing
 /// is guessed: each pipe needs its drawn direction and its invert at the fitting.
 pub fn node_port_frame(p: &Project, node: &Node) -> Result<PortFrame, String> {
+    port_frame(p, node, PortFrameRule::default())
+}
+
+/// [`node_port_frame`] as a recipe or a baked piece frames it (F20-13): with neutral port names
+/// and, for a bent piece, the reference that turns it to the left.
+pub fn port_frame(p: &Project, node: &Node, rule: PortFrameRule) -> Result<PortFrame, String> {
     let mut links: Vec<&Link> = p.tramos_de(node.id).collect();
     if links.is_empty() {
         return Err("sin tramos conectados".into());
@@ -1561,7 +1680,18 @@ pub fn node_port_frame(p: &Project, node: &Node) -> Result<PortFrame, String> {
         .into_iter()
         .map(|l| pipe_end(l, node).map_err(|why| format!("{}: {why}", l.code)))
         .collect::<Result<Vec<_>, _>>()?;
-    let reference = &ends[reference_end(&ends)];
+    let by_flow = reference_end(&ends);
+    let hand_free = rule == PortFrameRule::HandFree;
+    let reference = if hand_free {
+        hand_free_reference(&ends, by_flow)
+    } else {
+        by_flow
+    };
+    Ok(frame_from(&ends, reference, hand_free))
+}
+
+fn frame_from(ends: &[PipeEnd], reference: usize, neutral_names: bool) -> PortFrame {
+    let reference = &ends[reference];
     let rotation = normalise_degrees(reference.azimuth_deg - 180.0);
     let mut others: Vec<(f64, &PipeEnd)> = ends
         .iter()
@@ -1573,26 +1703,39 @@ pub fn node_port_frame(p: &Project, node: &Node) -> Result<PortFrame, String> {
     let ports = ordered
         .enumerate()
         .map(|(i, (azimuth_deg, e))| Port {
-            name: format!(
-                "{}__{}",
-                if e.incoming { "entrada" } else { "salida" },
-                i + 1
-            ),
+            name: port_name(neutral_names, e.incoming, i + 1),
             link: e.link.code.clone(),
             azimuth_deg,
             dn_mm: e.link.dn(),
         })
         .collect();
-    Ok(PortFrame {
+    PortFrame {
         rotation_deg: rotation,
         reference_invert_m: reference.invert_m,
         ports,
-    })
+    }
+}
+
+fn port_name(neutral: bool, incoming: bool, place: usize) -> String {
+    let kind = match (neutral, incoming) {
+        (true, _) => NEUTRAL_PORT,
+        (false, true) => "entrada",
+        (false, false) => "salida",
+    };
+    format!("{kind}__{place}")
 }
 
 /// The port the frame starts from: one of the straightest pair of pipes (the run of a tee), the
 /// incoming one if only one of the pair comes in, else the first by code.
 fn reference_end(ends: &[PipeEnd]) -> usize {
+    match straightest_pair(ends) {
+        Some((i, j)) if !ends[i].incoming && ends[j].incoming => j,
+        Some((i, _)) => i,
+        None => 0,
+    }
+}
+
+fn straightest_pair(ends: &[PipeEnd]) -> Option<(usize, usize)> {
     let mut best: Option<(f64, usize, usize)> = None;
     for i in 0..ends.len() {
         for j in i + 1..ends.len() {
@@ -1602,10 +1745,29 @@ fn reference_end(ends: &[PipeEnd]) -> usize {
             }
         }
     }
-    match best {
-        Some((_, i, j)) if !ends[i].incoming && ends[j].incoming => j,
-        Some((_, i, _)) => i,
-        None => 0,
+    best.map(|(_, i, j)| (i, j))
+}
+
+/// Of the two ends of the run, the one from which the other ports lie furthest to the left
+/// (counter-clockwise): a right turn seen from its other end is a left turn, so both hands of a
+/// bend are one piece turned about Z. The DN of each port takes part, so a port of another DN keeps
+/// its side. Equal both ways (a straight run), the reference by flow stays.
+fn hand_free_reference(ends: &[PipeEnd], by_flow: usize) -> usize {
+    let Some((i, j)) = straightest_pair(ends) else {
+        return by_flow;
+    };
+    let layout = |reference: usize| -> Vec<(i64, u32)> {
+        frame_from(ends, reference, true)
+            .ports
+            .iter()
+            .skip(1)
+            .map(|q| ((q.azimuth_deg * 1e6).round() as i64, q.dn_mm.unwrap_or(0)))
+            .collect()
+    };
+    match layout(i).cmp(&layout(j)) {
+        std::cmp::Ordering::Greater => i,
+        std::cmp::Ordering::Less => j,
+        std::cmp::Ordering::Equal => by_flow,
     }
 }
 
@@ -1640,32 +1802,43 @@ fn pipe_end<'a>(l: &'a Link, node: &Node) -> Result<PipeEnd<'a>, String> {
     })
 }
 
-/// The `puertos` parameter: the ports of the frame with their angles drawn to the recipe's step.
-fn ports_param(
-    p: &Project,
-    node: &Node,
-    wanted: Option<usize>,
+/// What a recipe's `puertos` parameter asks of the pipes of a piece.
+struct PortsWanted {
+    /// How many ports the object's subtype has; `None` when the recipe does not say.
+    count: Option<usize>,
     step_deg: Option<f64>,
     require_dn: bool,
     free_far_end: bool,
     free_branch_deg: Option<f64>,
+}
+
+/// The `puertos` parameter: the ports of the frame with their angles drawn to the recipe's step.
+fn ports_param(
+    p: &Project,
+    node: &Node,
+    wanted: PortsWanted,
+    rule: PortFrameRule,
 ) -> Result<Json, String> {
-    let Some(wanted) = wanted else {
+    let Some(count) = wanted.count else {
         return Err(format!(
             "la receta no dice cuántas bocas tiene «{}»",
             node.ty
         ));
     };
-    let frame = node_port_frame(p, node)?;
-    let ends_a_line = free_far_end && wanted == 2 && frame.ports.len() == 1;
-    let open_branch = free_branch_deg.filter(|_| wanted == 3 && runs_straight(&frame, step_deg));
-    if frame.ports.len() != wanted && !ends_a_line && open_branch.is_none() {
+    let frame = port_frame(p, node, rule)?;
+    let ends_a_line = wanted.free_far_end && count == 2 && frame.ports.len() == 1;
+    let open_branch = wanted
+        .free_branch_deg
+        .filter(|_| count == 3 && runs_straight(&frame, wanted.step_deg));
+    if frame.ports.len() != count && !ends_a_line && open_branch.is_none() {
         return Err(format!(
-            "{} tramos conectados; la pieza tiene {wanted} bocas",
+            "{} tramos conectados; la pieza tiene {count} bocas",
             frame.ports.len()
         ));
     }
-    if require_dn && let Some(port) = frame.ports.iter().find(|q| q.dn_mm.is_none()) {
+    if wanted.require_dn
+        && let Some(port) = frame.ports.iter().find(|q| q.dn_mm.is_none())
+    {
         return Err(format!("{}: el tramo no trae DN", port.link));
     }
     let mut ports: Vec<Json> = frame
@@ -1673,7 +1846,7 @@ fn ports_param(
         .iter()
         .enumerate()
         .map(|(i, q)| {
-            let azimuth = match step_deg {
+            let azimuth = match wanted.step_deg {
                 Some(step) => drawn_angle(q.azimuth_deg, step),
                 None if i == 0 => 180.0,
                 None => 0.0,
@@ -1716,13 +1889,9 @@ fn open_outlet(azimuth_deg: f64) -> Json {
 /// The far port of a straight piece that ends a line: on the run, without a pipe (so without DN),
 /// and named as the end the flow has on the other side, so a check valve still opens the right way.
 fn free_flange(reference: &Port) -> Json {
-    let kind = if reference.name.starts_with("entrada") {
-        "salida"
-    } else {
-        "entrada"
-    };
+    let name = port_name(false, !reference.name.starts_with("entrada"), 2);
     serde_json::json!({
-        "name": format!("{kind}__2"),
+        "name": name,
         "azimuth_deg": 0.0,
         "dn_mm": null,
     })
@@ -1744,8 +1913,8 @@ pub struct ModelPlacement {
     pub base_m: f64,
 }
 
-/// Placement of a piece on an object. A piece baked in its ports' frame turns with the pipes;
-/// if the pipes no longer give a frame, it is placed like any other piece.
+/// Placement of a piece on an object. A piece baked in its ports' frame turns with the pipes,
+/// framed the way it was baked; if the pipes no longer give a frame, it is placed like any other.
 pub fn model_placement(p: &Project, node: &Node, piece: &Entrada) -> ModelPlacement {
     let by_object = ModelPlacement {
         rotation_deg: node.num("giro").filter(|g| g.is_finite()).unwrap_or(0.0),
@@ -1756,7 +1925,7 @@ pub fn model_placement(p: &Project, node: &Node, piece: &Entrada) -> ModelPlacem
     if !on_pipe && mode != Placement::PortsOnObject.extra_value() {
         return by_object;
     }
-    let Ok(frame) = node_port_frame(p, node) else {
+    let Ok(frame) = port_frame(p, node, PortFrameRule::of_piece(piece)) else {
         return by_object;
     };
     let invert_anchor = piece
@@ -1771,6 +1940,41 @@ pub fn model_placement(p: &Project, node: &Node, piece: &Entrada) -> ModelPlacem
             by_object.base_m
         },
     }
+}
+
+/// The anchors of a piece on an object, its port anchors named after the pipe each one meets
+/// (`boca__<tramo>`), so the pipe is drawn from the mouth of its port however the piece was
+/// framed (F20-13). A piece without ports keeps its anchors as baked.
+pub fn piece_anchors(p: &Project, node: &Node, piece: &Entrada) -> BTreeMap<String, [f32; 3]> {
+    let rule = PortFrameRule::of_piece(piece);
+    if rule != PortFrameRule::HandFree {
+        return piece.anclas.clone();
+    }
+    let Ok(frame) = port_frame(p, node, rule) else {
+        return piece.anclas.clone();
+    };
+    let mut anchors = piece.anclas.clone();
+    for q in &frame.ports {
+        if let Some(at) = anchors.remove(&q.name) {
+            anchors.insert(format!("{NEUTRAL_PORT}__{}", q.link), at);
+        }
+    }
+    anchors
+}
+
+/// Where a baked piece comes from, as the inspector says it (F20-13): the shared library or the
+/// project's own, with the start of its key. `None` for a piece no recipe baked.
+pub fn piece_library_line(piece: &Entrada) -> Option<String> {
+    let key = piece.extras.get(&format!("{EXTRAS_PREFIX}clave"))?;
+    let library = if piece.extras.get(SHARED_EXTRA).map(String::as_str) == Some(SHARED_VALUE) {
+        "compartida (catálogo, DN y ángulo; sin datos del sitio)"
+    } else {
+        "del proyecto"
+    };
+    Some(format!(
+        "biblioteca {library} · clave {}",
+        &key[..key.len().min(12)]
+    ))
 }
 
 /// Cache key of a bake: the driver, the recipe script and the canonical parameters.
@@ -1863,6 +2067,12 @@ pub fn baked_entry(
     extras.extend(bake_extras(&loaded.name, key, params));
     if let Some(mode) = loaded.recipe.placement.extra_value() {
         extras.insert(PLACEMENT_EXTRA.to_string(), mode.to_string());
+    }
+    if let Some(frame) = loaded.recipe.port_frame_rule().extra_value() {
+        extras.insert(FRAME_EXTRA.to_string(), frame.to_string());
+    }
+    if loaded.recipe.is_shared(params) {
+        extras.insert(SHARED_EXTRA.to_string(), SHARED_VALUE.to_string());
     }
     extras.extend(specification_extras(&loaded.recipe, params));
     if let Some(origins) = loaded
@@ -2651,7 +2861,7 @@ mod tests {
             "codes and heading are not in the piece"
         );
         assert_eq!(r.key(&a), r.key(&b));
-        assert_eq!(a["ports"][0]["name"], "entrada__1");
+        assert_eq!(a["ports"][0]["name"], "boca__1");
         assert_eq!(a["ports"][1]["azimuth_deg"], Json::from(90.0));
 
         let f1 = node_port_frame(&p1, &east).unwrap();
@@ -2698,7 +2908,7 @@ mod tests {
             .iter()
             .map(|q| q["name"].as_str().unwrap())
             .collect();
-        assert_eq!(names, ["entrada__1", "salida__2", "salida__3"]);
+        assert_eq!(names, ["boca__1", "boca__2", "boca__3"]);
         assert_eq!(set["ports"][2]["dn_mm"], Json::from(100));
     }
 
@@ -2715,8 +2925,8 @@ mod tests {
         assert_eq!(
             set["ports"],
             serde_json::json!([
-                { "name": "entrada__1", "azimuth_deg": 180.0, "dn_mm": 110 },
-                { "name": "salida__2", "azimuth_deg": 0.0, "dn_mm": 110 },
+                { "name": "boca__1", "azimuth_deg": 180.0, "dn_mm": 110 },
+                { "name": "boca__2", "azimuth_deg": 0.0, "dn_mm": 110 },
                 { "name": "libre__3", "azimuth_deg": 90.0, "dn_mm": null, "free": true },
             ])
         );
@@ -3152,6 +3362,182 @@ mod tests {
         assert!((on_object.base_m - 2497.0).abs() < 1e-9);
     }
 
+    fn baked_elbow(rule: PortFrameRule) -> Entrada {
+        let mut extras = BTreeMap::from([(PLACEMENT_EXTRA.to_string(), "puertos".to_string())]);
+        if let Some(frame) = rule.extra_value() {
+            extras.insert(FRAME_EXTRA.into(), frame.into());
+        }
+        Entrada {
+            id: "comun.accesorio.codo-x".into(),
+            familia: "comun.accesorio".into(),
+            subtipo: Some("codo".into()),
+            dn_mm: Some(200),
+            archivo: String::new(),
+            escala: 1.0,
+            triangulos: 0,
+            dimensiones_m: [0.0; 3],
+            bytes: 0,
+            volumen_m3: None,
+            area_m2: None,
+            cerrada: None,
+            anclas: BTreeMap::from([
+                (biblioteca::ANCLA_SOLERA.to_string(), [0.0f32, 0.0, 0.0]),
+                ("boca__1".to_string(), [-0.3f32, 0.0, 0.1]),
+                ("boca__2".to_string(), [0.0f32, 0.3, 0.1]),
+            ]),
+            extras,
+            despiece: Vec::new(),
+            licencia: None,
+            autor: None,
+        }
+    }
+
+    /// F20-13: a left and a right elbow of the same angle are one piece; the right one is the
+    /// left one turned, framed from its other end, and each port meets its own pipe.
+    #[test]
+    fn a_left_and_a_right_elbow_are_one_piece_turned() {
+        let r = recipe("build_elbow");
+        assert_eq!(r.recipe.port_frame_rule(), PortFrameRule::HandFree);
+        let (p_left, left) = fitting(
+            "comun.accesorio",
+            "codo",
+            &[("TB-1", true, 180.0, 200), ("TB-2", false, 90.0, 200)],
+        );
+        let (p_right, right) = fitting(
+            "comun.accesorio",
+            "codo",
+            &[("TB-1", true, 180.0, 200), ("TB-2", false, -90.0, 200)],
+        );
+        let a = r.recipe.params_for_node(&p_left, &left).unwrap();
+        let b = r.recipe.params_for_node(&p_right, &right).unwrap();
+        assert_eq!(a["ports"], b["ports"]);
+        assert_eq!(r.key(&a), r.key(&b), "the hand is not in the piece");
+        assert_eq!(b["ports"][1]["azimuth_deg"], Json::from(90.0));
+
+        let (p_45, at_45) = fitting(
+            "comun.accesorio",
+            "codo",
+            &[("TB-1", true, 180.0, 200), ("TB-2", false, -45.0, 200)],
+        );
+        let c = r.recipe.params_for_node(&p_45, &at_45).unwrap();
+        assert_ne!(r.key(&a), r.key(&c), "the angle is: a piece is never bent");
+
+        let piece = baked_elbow(PortFrameRule::HandFree);
+        let turned = model_placement(&p_right, &right, &piece);
+        assert!((turned.rotation_deg - 90.0).abs() < 1e-9, "{turned:?}");
+        let by_flow = model_placement(&p_right, &right, &baked_elbow(PortFrameRule::ByFlow));
+        assert!(by_flow.rotation_deg.abs() < 1e-9, "{by_flow:?}");
+        let anchors = piece_anchors(&p_right, &right, &piece);
+        assert_eq!(
+            anchors["boca__TB-2"],
+            [-0.3, 0.0, 0.1],
+            "the reference port"
+        );
+        assert_eq!(anchors["boca__TB-1"], [0.0, 0.3, 0.1]);
+        assert!(!anchors.contains_key("boca__1"));
+    }
+
+    /// F20-13: the inspector says whether a piece comes from the shared library or the project's.
+    #[test]
+    fn a_piece_says_which_library_it_comes_from() {
+        let mut piece = baked_elbow(PortFrameRule::HandFree);
+        assert_eq!(piece_library_line(&piece), None, "not baked by a recipe");
+        piece.extras.insert(
+            format!("{EXTRAS_PREFIX}clave"),
+            "239c4c5b8ab8a1b92c4c59c57cd10821".into(),
+        );
+        assert_eq!(
+            piece_library_line(&piece).unwrap(),
+            "biblioteca del proyecto · clave 239c4c5b8ab8"
+        );
+        piece
+            .extras
+            .insert(SHARED_EXTRA.into(), SHARED_VALUE.into());
+        assert!(
+            piece_library_line(&piece)
+                .unwrap()
+                .starts_with("biblioteca compartida")
+        );
+    }
+
+    /// F20-13: «PVC» or «pvc», 200 or 200.0, a tee whose branch comes in or goes out to either
+    /// side: the same catalogue piece in any project.
+    #[test]
+    fn a_piece_on_a_line_is_the_same_however_a_project_writes_it() {
+        let r = recipe("build_tee");
+        let (p1, mut n1) = fitting(
+            "comun.accesorio",
+            "tee",
+            &[
+                ("TB-1", true, 180.0, 200),
+                ("TB-2", false, 0.0, 200),
+                ("TB-3", false, 90.0, 100),
+            ],
+        );
+        n1.attrs.insert("dn_ramal".into(), Value::Int(100));
+        let (p2, mut n2) = fitting(
+            "comun.accesorio",
+            "tee",
+            &[
+                ("CL-7", false, 0.0, 200),
+                ("CL-8", true, -90.0, 100),
+                ("CL-9", true, 180.0, 200),
+            ],
+        );
+        n2.attrs
+            .insert("diametro_nominal".into(), Value::Num(200.0));
+        n2.attrs
+            .insert("material".into(), Value::Text("pvc".into()));
+        n2.attrs.insert("dn_ramal".into(), Value::Num(100.0));
+        let a = r.recipe.params_for_node(&p1, &n1).unwrap();
+        let b = r.recipe.params_for_node(&p2, &n2).unwrap();
+        assert_eq!(a["material"], Json::from("pvc"));
+        assert_eq!(a["dn_mm"], Json::from(200.0));
+        assert_eq!(a, b);
+        assert_eq!(r.key(&a), r.key(&b));
+    }
+
+    /// F20-13: only a piece on a line that reads nothing of its site goes to the shared library;
+    /// a valve with its box reads its depth and a manhole its pipes, so they stay in the project.
+    #[test]
+    fn only_pieces_that_read_nothing_of_their_site_are_shared() {
+        let elbow = recipe("build_elbow");
+        let (p, n) = fitting(
+            "comun.accesorio",
+            "codo",
+            &[("TB-1", true, 180.0, 200), ("TB-2", false, 90.0, 200)],
+        );
+        assert!(
+            elbow
+                .recipe
+                .is_shared(&elbow.recipe.params_for_node(&p, &n).unwrap())
+        );
+
+        let valve = recipe("build_valve");
+        let (p, mut n) = fitting(
+            "agua.valvula",
+            "compuerta",
+            &[("TB-1", true, 180.0, 150), ("TB-2", false, 0.0, 150)],
+        );
+        assert!(
+            valve
+                .recipe
+                .is_shared(&valve.recipe.params_for_node(&p, &n).unwrap())
+        );
+        n.attrs
+            .insert("caja_valvula".into(), Value::Text("hierro_fundido".into()));
+        let boxed = valve.recipe.params_for_node(&p, &n).unwrap();
+        assert!(!boxed["box_depth_m"].is_null());
+        assert!(!valve.recipe.is_shared(&boxed), "the box reads the depth");
+
+        let manhole = repo_recipe();
+        let set = manhole
+            .recipe
+            .params_for_node(&demo(), &self::manhole())
+            .unwrap();
+        assert!(!manhole.recipe.is_shared(&set));
+    }
+
     /// The chain demo's in-line valves share one piece, even where the pipe turns at the valve;
     /// the one that ends the line (VL-112, one pipe) gets its own, with a free far flange.
     #[test]
@@ -3568,7 +3954,7 @@ mod tests {
         let set = r.recipe.params_for_node(&p, &n).unwrap();
         assert_eq!(
             set["insertion_m"],
-            serde_json::json!({ "entrada__1": 0.061, "salida__2": 0.061, "salida__3": 0.038 })
+            serde_json::json!({ "boca__1": 0.061, "boca__2": 0.061, "boca__3": 0.038 })
         );
         assert_eq!(
             set["specification"]["insertion_m"],

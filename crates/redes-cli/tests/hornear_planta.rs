@@ -58,6 +58,7 @@ fn blender_rebakes_every_plant_pilot_byte_for_byte() {
             .args(["--sin-blend", "--carpeta"])
             .arg(&dir)
             .env_remove("REDES_BLENDER")
+            .env("REDES_BIBLIOTECA", dir.join("compartida"))
             .output()
             .expect("runs the binary");
         let v: serde_json::Value = serde_json::from_slice(&out.stdout).expect("an envelope");
