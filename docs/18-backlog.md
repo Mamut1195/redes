@@ -367,20 +367,32 @@ calidad del resultado depende de cuántos puntos traiga el levantamiento: la app
 pero **no inventa cota** (D4): todo suavizado es solo de presentación y `z_at`, el perfil y `validar`
 siguen leyendo el TIN tal cual.
 
+**Primero fluido, después bonito (decisión del usuario, 01/12).** La app es para usuarios con GPU muy
+distintas, así que tiene que funcionar con la que haya y adaptar el detalle a lo que la máquina
+aguanta. Con terrenos y superficies grandes y la red completa de agua potable y alcantarillado
+cargada, tiene que ir fluida. Si la PC no tiene GPU (solo CPU o adaptador por software), funciona igual,
+pero la app avisa al abrir que las redes y terrenos grandes irán lentos. Orden: F21-00 → F21-06 →
+F21-11 → F21-10 → F21-01 → F21-09 → F21-02 → F21-04 → F21-03 → F21-07 → F21-05 → F21-08.
+Metas en la máquina de referencia (AMD integrada, búfer máximo de 256 MB) con un terreno de 5 M
+puntos y la red completa: ≥ 30 fps al orbitar (ideal 60), apertura < 10 s la primera vez y < 3 s
+después, RAM < 2 GB.
+
 | ID | P | Ticket | Alcance | Aceptación | Días |
 |---|---|---|---|---|---|
+| F21-00 | P0 | **Medir primero: banco de terreno grande** | generador determinista de terrenos de 1 M, 5 M y 20 M puntos (con quiebres y picos) más la red de 20k tramos; banco que mide apertura, fps al orbitar, RAM y memoria de GPU en la vista CPU y en `--gpu3d`; anota el adaptador (nombre, backend, límites) | cifras de partida en docs/21 y presupuestos en `tests/rendimiento.rs` que fallan si algo empeora | 1,5 |
+| F21-11 | P0 | **La GPU que tenga el usuario** | la vista GPU pasa a ser la principal y elige el adaptador que haya (DX12, Vulkan, GL; integrada o dedicada); lee sus límites (búfer, texturas) y fija un nivel de detalle inicial; ajusta el detalle en marcha para sostener los fps (LOD adaptativo); sin GPU real (solo CPU o WARP) avisa al abrir «sin tarjeta gráfica: los terrenos y redes grandes irán lentos» y baja el detalle; el pintor CPU queda para capturas y máquinas sin DX12 | pruebas con límites reducidos y con adaptador por software (WARP) que abren el proyecto grande, muestran el aviso y no fallan; cifras por nivel en docs/21 | 2,5 |
 | F21-01 | P1 | **Sombreado del terreno** | normales por vértice respetando las líneas de quiebre (arista viva en cunetas y taludes), luz rasante tipo *hillshade*, rampa hipsométrica configurable; en la vista CPU y en `--gpu3d` | capturas de la quebrada y de la cadena aprobadas por el usuario | 2 |
 | F21-02 | P1 | **Curvas de nivel en la vista** | maestras e intermedias con intervalo elegible y etiquetas de cota; respetan quiebres y contorno (antes parte de F18-08) | captura en planta con curvas legibles | 1,5 |
 | F21-03 | P1 | **Ortofoto sobre el terreno** | imagen georreferenciada (GeoTIFF RGB o JPG + world file) proyectada sobre el TIN; la traduce el agente con la skill si viene en otro formato | captura con ortofoto alineada a la red | 2 |
 | F21-04 | P1 | **Calidad y densidad del levantamiento** (absorbe F17-13) | informe al importar: duplicados, triángulos largos, espigas, densidad por zona; en la vista, capa que marca las zonas con pocos puntos (triángulos más largos que un umbral del usuario) sin rellenarlas | fixture escaso → zonas marcadas y aviso con coordenadas | 2 |
 | F21-05 | P2 | **Suavizado solo de presentación** | subdivisión de la malla mostrada para levantamientos escasos, que no toca `z_at` ni las salidas; se activa y se rotula como «vista suavizada» | prueba: `z_at` y el perfil no cambian con el suavizado activo | 1,5 |
-| F21-06 | P2 | **Nubes y rejillas grandes** | LAS/LAZ (clase 2, suelo) y rejillas de millones de celdas con niveles de detalle por teselas; aligerado que conserva quiebres y picos | 5 M puntos abren en tiempo aceptable (cifra en docs/21) | 3 |
+| F21-06 | P0 | **Terreno por teselas con niveles de detalle** (sube de P2; incluye nubes y rejillas) | el terreno se parte en teselas con niveles de detalle que conservan quiebres, picos y contorno; recorte por cámara; cada tesela se sube una vez a la GPU y se reparte en búferes que caben en el límite del adaptador; el terreno preparado se guarda junto al proyecto para no recalcular al reabrir; abre LAS/LAZ (clase 2, suelo) y rejillas de millones de celdas; `z_at`, el perfil y `validar` siguen leyendo la superficie completa (D21) | 5 M puntos con la red de 20k cumplen las metas de F21 en la máquina de referencia (cifras en docs/21); prueba de que `z_at` no cambia con el nivel de detalle | 4 |
 | F21-07 | P2 | **Varias superficies** (antes F18-06) | terreno existente y proyectado; añadir puntos sin reemplazar; elegir cuál usan la vista, el perfil y `validar` | proyecto con dos superficies; perfil con ambas líneas | 3 |
 | F21-08 | P2 | **Curvas de nivel como entrada** | la skill convierte polilíneas con cota (DXF de Civil 3D) en puntos y quiebres de `redes.topografia/1`, preguntando el intervalo y lo dudoso | fixture DXF de curvas → TIN sin terrazas falsas | 1,5 |
 | F21-09 | P1 | **Terreno alrededor de las obras** | recorte visual del terreno en zanjas, pozos y estructuras enterradas (excavación de presentación o terreno translúcido local), para que la bocatoma, las cámaras y la planta no queden tapadas por la ladera | capturas de la captación y de la planta con las obras visibles | 2 |
 | F21-10 | P0 | **Sistemas de coordenadas y reproyección** | el proyecto puede estar en cualquier CRS proyectado en metros (UTM WGS 84, SIRGAS 2000/SIRGAS-ECU, MAGNA-SIRGAS y sus orígenes, PSAD56, transversas locales como TMQ) declarado por EPSG o WKT; al importar plan, topografía, DXF o catálogo en otro CRS, la app reproyecta al del proyecto con transformación de datum explícita (parámetros publicados, sin adivinar) y lo anota en `fuentes`; coordenadas en grados entran si se declaran como geográficas; el inspector muestra E/N y latitud/longitud; la skill dice cómo reconocer el CRS de una entrega y preguntarlo si no consta; exportar DXF/GeoJSON/IFC en el CRS del proyecto o en otro pedido | punto de control conocido reproyectado SIRGAS↔WGS 84↔PSAD56 dentro de la tolerancia publicada; entrega en grados → mismo resultado que en UTM; CRS desconocido → `E_CRS` que pide declararlo | 3 |
 
-**Total F21: 21,5 días.** F17-13 y F18-06 pasan a F21-04 y F21-07; las curvas de F18-08 a F21-02.
+**Total F21: 26,5 días** (21,5 + F21-00, F21-11 y F21-06 ampliado). F17-13 y F18-06 pasan a F21-04 y F21-07; las curvas de F18-08 a F21-02.
 
 ---
 
