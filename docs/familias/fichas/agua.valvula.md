@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.valvula` | `compuerta`, `mariposa`, `retencion` | `tools/blender/build_valve.receta.json` | borrador, pendiente del consejo (F20-04) |
+| `agua.valvula` | `compuerta`, `mariposa`, `retencion` | `tools/blender/build_valve.receta.json` | aprobada por el consejo (01/12), pendiente de ratificar |
 | `agua.valvula` | `aire` | `tools/blender/build_air_valve.receta.json` | ídem |
 | `agua.valvula` | `purga` | `tools/blender/build_purge_valve.receta.json` | ídem |
 | `agua.valvula` | `reduccion_presion`, `sostenedora`, `reguladora_caudal`, `alivio`, `flotador`, `pie`, `altitud`, `guillotina`, `pinch` | sin receta | ídem |
@@ -16,6 +16,10 @@
 > EN) y de Sertubi (España); el único fabricante regional leído es Apolo (Colombia, ventosas). Las
 > normas regionales leídas son de Colombia (EMCALI) y Costa Rica (AyA); **faltan Ecuador y Perú**
 > (§9, «Fuentes pendientes»).
+>
+> **Cobertura regional (consejo, 01/12):** la ficha se aprueba como borrador; **Ecuador y Perú aún no
+> están cubiertos**, y v1 no puede decir que cubre la región hasta reunir esas fuentes (ticket propuesto
+> P8).
 
 ## 1. Qué es
 
@@ -40,13 +44,15 @@ retención [R1 §6.4.1.6]; ventosa o válvula de aire [R1 §6.4.1.3]; purga o de
 
 ## 2. Cuándo se usa y cuándo no
 
-- **Corte (`compuerta`, `mariposa`):** EMCALI pide que el tramo aislado en un circuito no pase de
+- **Corte (`compuerta`, `mariposa`)** — *pauta de diseño que la app no aplica ni comprueba (D4,
+  D6); se cita para que el revisor la conozca:* EMCALI pide que el tramo aislado en un circuito no pase de
   600 m en DN ≤ 250 mm y da una tabla de distancias para DN mayores (400 m en 300 mm; 600 m en
   350–450; 800 m en 500–600; 1000 m en 700–800; 1500 m en 900–1000); en un empalme de diámetros la
   válvula va en el menor; todo ramal de una principal de 12" o más lleva válvula a ≤ 3 m del arranque
   [R1 §6.4.1.1, tabla 4]. AyA (Costa Rica) pide válvulas de corte cada 1000 m como máximo en
   conducción, cada 500 m en distribución y en todas las tuberías de una intersección [R4 anexo 4
-  p. 106].
+  p. 106]. Ni la separación de 600 m (EMCALI) o de 500/1000 m (AyA) ni la regla de la válvula a
+  ≤ 3 m del arranque del ramal se aplican en `validar`.
 - **Compuerta o mariposa:** EMCALI usa compuerta solo hasta 12" y menos de 60 m.c.a.; la mariposa
   para todos los diámetros, con cierre lento [R1 pp. 37–38]. Si la entrega no dice cuál, el agente
   **pregunta**.
@@ -82,7 +88,9 @@ retención [R1 §6.4.1.6]; ventosa o válvula de aire [R1 §6.4.1.3]; purga o de
 
 ## 4. Rangos habituales
 
-Cada cifra es de un producto o de una empresa concreta; la ficha no la generaliza.
+Cada cifra es de un producto o de una empresa concreta; la ficha no la generaliza. **Las longitudes
+cara a cara de AVK siguen EN 558 y no valen para una compuerta AWWA C509/C515** (la norma que citan
+EMCALI y AyA): esa serie tiene sus propias longitudes, que no se leyeron (AWWA es de pago).
 
 **Longitud cara a cara y brida (AVK, EN 558 serie 14 en compuerta y mariposa, serie 48 en retención)**
 
@@ -154,13 +162,13 @@ Lo que la obra necesita y el registro no tiene se apunta como ticket (§8), no s
 | Parámetro de la receta | `desde` hoy | Clase | Valor de la receta | ¿Cae en lo que se construye? | Fuente |
 |---|---|---|---|---|---|
 | `dn_mm`, `material`, `subtype`, `ports` | atributo, subtipo, puertos | dato del diseño | — | — | — |
-| `valve_box` | atributo opcional `caja_valvula` (F20-04) | dato del diseño | sin dato → sin caja | sí: cubre válvulas de hierro | [R4 anexo 4 p. 108] |
-| `box_depth_m` | `tapa_menos_solera_si` `caja_valvula` (F20-04) | dato del diseño | solo si hay caja | — | — |
+| `valve_box` | atributo opcional `caja_valvula` (F20-04) | dato del diseño | sin dato → sin caja; en la retención, fila del despiece «caja declarada; la retención va en cámara, no se dibuja» | sí: cubre válvulas de hierro | [R4 anexo 4 p. 108] |
+| `box_depth_m` | `tapa_menos_solera_si` `caja_valvula` (F20-04) | dato del diseño | solo si hay caja; el inspector dice «tapa − solera (dato del diseño)» | — | — |
 | `box_barrel_height_m` | forma | forma de catálogo | 0,30 m | sí (mínimo AyA) | [R4 anexo 4 p. 109] |
 | `box_barrel_od_m`, `box_barrel_id_m` | forma | forma de catálogo | 0,20 / 0,19 m (recto) | sí (mínimos AyA) | [R4 anexo 4 p. 109] |
 | `box_lid_thickness_m` | forma | forma de catálogo | 0,02 m | sí (mínimo AyA) | [R4 anexo 4 p. 109] |
 | `box_lid_clearance_m` | forma | forma de catálogo | 2,5 mm | sin fuente (AyA da tapa ≥ 135 mm y saliente ≤ 10 mm, no la holgura) | — |
-| `guide_pipe_od_m`, `guide_pipe_material` | forma | forma de catálogo | 6" nominal (152,4 mm), PVC | sí, el tamaño nominal; el exterior real es del catálogo del tubo | [R2 §6.2.1] |
+| `guide_pipe_od_m`, `guide_pipe_material` | forma | forma de catálogo | 6" nominal (152,4 mm), PVC | sí, el tamaño nominal y el PVC, con `fuente` en la receta; **el diámetro exterior real sale del catálogo del tubo**, no de la ficha | [R2 §6.2.1] |
 | `guide_pipe_wall_m` | forma | forma de catálogo | 5 mm | sin fuente | — |
 | `operating_nut_m` | forma | forma de catálogo | 0,05 m | sí | [R4 anexo 4 p. 109] |
 | `operator_material` | forma | forma de catálogo | acero | sí (vástago de acero inoxidable) | [R8]; [R4 p. 186] |
@@ -184,6 +192,11 @@ ramal a la batea de la principal [R1 §6.4.2]; `tee_od_main`, `tee_length_dn`, `
 
 Decidido en F20-04 con la regla del consejo (30/11): toda forma sin fuente lleva `sin_fuente: true` y
 el inspector la muestra en ámbar; lo prueba `every_shape_of_the_fittings_without_a_source_is_amber`.
+**Consejo del 01/12 (Q2):** las formas con fuente de la caja (barril, diámetros y tapa mínimos de AyA,
+dado de operación de AyA, tubo guía de 6" y su PVC de EMCALI) llevan `fuente` en la receta y el
+inspector la cita sin ámbar («forma de la receta, según …»); la pared del tubo guía sigue en ámbar. Lo
+prueba `the_valve_box_shapes_cite_their_source_and_the_wall_stays_amber`. **Q1:** la profundidad de la
+caja sigue siendo `tapa_menos_solera_si`, sin atributo `profundidad_caja`.
 
 **Despiece** (D24): `cuerpo`, `bridas` (2), `accionamiento`; desde F20-04, `caja_valvula` y `tubo_guia`
 solo si el diseño declara `caja_valvula` y la válvula tiene cota de tapa; `pernos` y `empaques` siguen
@@ -200,6 +213,8 @@ solo si el diseño declara `caja_valvula` y la válvula tiene cota de tapa; `per
 | P5 | Reductora, sostenedora, reguladora, alivio, flotador, altitud sin receta | [R1]; [R4 anexo 4] | receta de válvula de control (cuerpo globo con piloto) cuando haya ficha de producto leída |
 | P6 | El cubre válvulas tiene anillo de apoyo de 30 mm en la base y asiento de tapa | [R4 anexo 4 p. 109] | dibujarlos cuando el catálogo de la caja dé la altura del anillo y del asiento |
 | P7 | La retención en un pozo de bombeo de aguas residuales lleva indicador de posición | [R4 p. 184] | fuera de agua potable: ficha de F20-08 (bombeo) |
+| P8 | Ecuador y Perú no están cubiertos | — | reunir CPE INEN 5 parte 9-1, normas EPMAPS y RNE OS.050/SEDAPAL antes de que v1 diga que cubre la región (consejo, 01/12) |
+| P9 | Si la solera del diseño es el eje de la válvula y no la solera del tubo, la profundidad de la caja sale ≈ DN/2 corta o larga | — | que el plan diga qué cota trae la válvula, o que `validar` informe la diferencia con la solera de sus tubos (consejo, 01/12, Q1) |
 
 ## 9. Fuentes citadas
 

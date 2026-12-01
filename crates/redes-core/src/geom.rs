@@ -42,6 +42,13 @@ impl P3 {
     pub fn p2(self) -> P2 {
         P2::new(self.x, self.y)
     }
+    pub fn lerp(self, o: P3, t: f64) -> P3 {
+        P3::new(
+            self.x + (o.x - self.x) * t,
+            self.y + (o.y - self.y) * t,
+            self.z + (o.z - self.z) * t,
+        )
+    }
 }
 
 /// Punto más cercano de un segmento, con su parámetro `t` en `0..=1`.

@@ -1238,6 +1238,52 @@ $mutaciones = @(
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
         Paquete = "redes-app"
         Que = "mostrar la boca de bomba del hidrante con su nombre interno (F20-04)"
+    },
+    @{
+        Nombre = "tubo-cercano-descartado"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'let \(wa, wb\) = \(wa\.lerp\(wb, t0\), wa\.lerp\(wb, t1\)\);'
+        Reemplazo = 'let _ = (t0, t1);'
+        Prueba = "a_pipe_that_reaches_behind_the_camera_is_still_a_tube_in_front_of_it"
+        Paquete = "redes-core"
+        Que = "teselar entero el tubo que pasa detras de la camara y perderlo de cerca (F20-04, TB-401)"
+    },
+    @{
+        Nombre = "caja-valvula-origen-generico"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'Ok\(depth\) => \(depth, ORIGIN_RIM_MINUS_INVERT\),'
+        Reemplazo = 'Ok(depth) => (depth, ORIGIN_DESIGN),'
+        Prueba = "a_valve_box_reads_the_depth_only_when_the_design_declares_it"
+        Paquete = "redes-core"
+        Que = "no decir que la profundidad de la caja es tapa - solera (consejo 01/12, F20-04)"
+    },
+    @{
+        Nombre = "forma-sin-citar"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = '\} else if let Some\(cited\) = cited_source\(other\) \{'
+        Reemplazo = '} else if let Some(cited) = None::<&str> {'
+        Prueba = "the_valve_box_shapes_cite_their_source_and_the_wall_stays_amber"
+        Paquete = "redes-core"
+        Que = "no citar la fuente de las formas de la caja de valvula (consejo 01/12, F20-04)"
+    },
+    @{
+        Nombre = "inspector-cita-en-ambar"
+        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Patron = 'generic: !origin_is_sourced\(&origin\),'
+        Reemplazo = 'generic: true,'
+        Prueba = "the_valve_box_depth_and_its_cited_shapes_are_not_amber"
+        Paquete = "redes-app"
+        Que = "mostrar en ambar la profundidad tapa - solera y las formas con fuente (consejo 01/12, F20-04)"
+    },
+    @{
+        Nombre = "retencion-caja-callada"
+        Archivo = "tools/blender/build_valve.py"
+        Patron = '        undeclared_by_design\("caja_valvula"\)'
+        Reemplazo = '        pass'
+        Prueba = "a_check_valve_with_a_declared_box_says_it_goes_in_a_chamber"
+        Paquete = "redes-core"
+        Destino = "accesorios_horneados"
+        Que = "callar la caja declarada de una retencion (consejo 01/12, F20-04)"
     }
 )
 

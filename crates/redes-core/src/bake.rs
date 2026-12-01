@@ -150,6 +150,10 @@ pub enum ParamSource {
         /// [`ParamSource::Origins`] as [`ORIGIN_RECIPE_UNSOURCED`], so the viewer shows it amber.
         #[serde(rename = "sin_fuente", default)]
         unsourced: bool,
+        /// The document that gives this value (council of 01/12 on F20-04): the set lists it in
+        /// [`ParamSource::Origins`] with [`ORIGIN_RECIPE_CITED`], so the viewer cites it.
+        #[serde(rename = "fuente", default)]
+        cited: Option<String>,
         /// The value is a table by this attribute of the object (the pipe's material), as the
         /// recipe looks it up: the object's key, or [`SHAPE_TABLE_OTHER`] when the table lacks it.
         #[serde(rename = "tabla_por", default)]
@@ -208,6 +212,18 @@ pub const ORIGIN_NONE: &str = "sin dato del diseño";
 /// Origin of a shape of the recipe that no source gives (`sin_fuente`), alone or standing in for
 /// an optional attribute the design leaves out.
 pub const ORIGIN_RECIPE_UNSOURCED: &str = "forma de la receta, sin fuente";
+/// Origin of a depth the design gives as rim minus invert (council of 01/12 on F20-04, Q1).
+pub const ORIGIN_RIM_MINUS_INVERT: &str = "tapa − solera (dato del diseño)";
+/// Start of the origin of a shape of the recipe with its cited source: «… <document>».
+pub const ORIGIN_RECIPE_CITED: &str = "forma de la receta, según ";
+
+/// Whether an origin is a datum of the design or a shape a cited document gives: shown plain,
+/// not amber.
+pub fn origin_is_sourced(origin: &str) -> bool {
+    origin == ORIGIN_DESIGN
+        || origin == ORIGIN_RIM_MINUS_INVERT
+        || origin.starts_with(ORIGIN_RECIPE_CITED)
+}
 /// Key a shape table by attribute falls back to when it lacks the object's (`build_pipe.py`).
 pub const SHAPE_TABLE_OTHER: &str = "otro";
 /// Manifest extra with the origins of a piece's optional attributes (JSON object by parameter).
@@ -833,7 +849,7 @@ impl Recipe {
                 }
                 (ParamSource::RimMinusInvertIfDeclared { .. }, _) => {
                     let (value, origin) = match data(name, source) {
-                        Ok(depth) => (depth, ORIGIN_DESIGN),
+                        Ok(depth) => (depth, ORIGIN_RIM_MINUS_INVERT),
                         Err(_) => (Json::Null, ORIGIN_NONE),
                     };
                     origins.insert(name.clone(), Json::from(origin));
@@ -872,6 +888,11 @@ impl Recipe {
                 (other, _) => {
                     if is_unsourced_shape(other) || self.falls_on_unsourced_key(other, &mut data) {
                         origins.insert(name.clone(), Json::from(ORIGIN_RECIPE_UNSOURCED));
+                    } else if let Some(cited) = cited_source(other) {
+                        origins.insert(
+                            name.clone(),
+                            Json::from(format!("{ORIGIN_RECIPE_CITED}{cited}")),
+                        );
                     }
                     fixed_value(other).unwrap_or_else(|| data(name, other))
                 }
@@ -1048,7 +1069,15 @@ fn optional_attribute_problems(params: &BTreeMap<String, ParamSource>) -> Vec<St
             ParamSource::OptionalAttribute { .. } | ParamSource::RimMinusInvertIfDeclared { .. }
         ) || is_unsourced_shape(s)
             || has_unsourced_keys(s)
+            || cited_source(s).is_some()
     });
+    for (name, source) in params {
+        if is_unsourced_shape(source) && cited_source(source).is_some() {
+            out.push(format!(
+                "{name}: una forma no puede ser sin_fuente y tener fuente"
+            ));
+        }
+    }
     let origins = params
         .values()
         .filter(|s| matches!(s, ParamSource::Origins))
@@ -1084,6 +1113,15 @@ fn is_unsourced_shape(source: &ParamSource) -> bool {
             ..
         }
     )
+}
+
+fn cited_source(source: &ParamSource) -> Option<&str> {
+    match source {
+        ParamSource::Shape {
+            cited: Some(cited), ..
+        } if !cited.trim().is_empty() => Some(cited),
+        _ => None,
+    }
 }
 
 /// A shape table with keys no source gives, alone or as a catalogue fallback.
@@ -1946,6 +1984,7 @@ mod tests {
             value: Json::from(1),
             unit: None,
             unsourced: false,
+            cited: None,
             table_by: None,
             unsourced_keys: Vec::new(),
         };
@@ -1976,6 +2015,7 @@ mod tests {
             value: Json::from(1),
             unit: None,
             unsourced: true,
+            cited: None,
             table_by: None,
             unsourced_keys: Vec::new(),
         };
@@ -2617,7 +2657,10 @@ mod tests {
         let set = r.recipe.params_for_node(&p, &boxed).unwrap();
         assert_eq!(set["valve_box"], Json::from("hierro_fundido"));
         assert_eq!(set["box_depth_m"], Json::from(1.2));
-        assert_eq!(set["origins"]["box_depth_m"], Json::from(ORIGIN_DESIGN));
+        assert_eq!(
+            set["origins"]["box_depth_m"],
+            Json::from(ORIGIN_RIM_MINUS_INVERT)
+        );
 
         boxed.sin_dato.push(COTA_TAPA.into());
         let set = r.recipe.params_for_node(&p, &boxed).unwrap();
@@ -2627,6 +2670,47 @@ mod tests {
             "a box without a rim is not drawn"
         );
         assert_eq!(set["origins"]["box_depth_m"], Json::from(ORIGIN_NONE));
+    }
+
+    /// Council of 01/12 on F20-04 (Q2): the valve box and the 6" guide pipe are drawn with AyA's
+    /// minimums and EMCALI's guide pipe, cited in the recipe and named in the origins; the guide
+    /// pipe wall stays amber.
+    #[test]
+    fn the_valve_box_shapes_cite_their_source_and_the_wall_stays_amber() {
+        let r = recipe("build_valve");
+        let pipes = [("TB-1", true, 180.0, 150), ("TB-2", false, 0.0, 150)];
+        let (p, n) = fitting("agua.valvula", "compuerta", &pipes);
+        let set = r.recipe.params_for_node(&p, &n).unwrap();
+        let origin = |k: &str| set["origins"][k].as_str().unwrap_or_default().to_string();
+        for (param, cited) in [
+            ("box_barrel_height_m", "AyA"),
+            ("box_barrel_od_m", "AyA"),
+            ("box_barrel_id_m", "AyA"),
+            ("box_lid_thickness_m", "AyA"),
+            ("operating_nut_m", "AyA"),
+            ("guide_pipe_od_m", "EMCALI"),
+            ("guide_pipe_material", "EMCALI"),
+        ] {
+            let o = origin(param);
+            assert!(o.starts_with(ORIGIN_RECIPE_CITED), "{param}: {o}");
+            assert!(o.contains(cited), "{param}: {o}");
+            assert!(origin_is_sourced(&o), "{param}");
+        }
+        assert_eq!(origin("guide_pipe_wall_m"), ORIGIN_RECIPE_UNSOURCED);
+        assert!(!origin_is_sourced(ORIGIN_RECIPE_UNSOURCED));
+        assert!(origin_is_sourced(ORIGIN_RIM_MINUS_INVERT));
+
+        let both = BTreeMap::from([
+            (
+                "s".to_string(),
+                serde_json::from_value::<ParamSource>(serde_json::json!({
+                    "desde": "forma", "valor": 1, "sin_fuente": true, "fuente": "X"
+                }))
+                .unwrap(),
+            ),
+            ("o".to_string(), ParamSource::Origins),
+        ]);
+        assert_eq!(optional_attribute_problems(&both).len(), 1);
     }
 
     #[test]

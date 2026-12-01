@@ -368,8 +368,9 @@ número de piezas distintas pesa en redes reales (§11.5); hoy no hace falta.
   - `"desde": "tapa_menos_solera"`: cota de tapa menos cota de solera, las dos del origen;
   - `"desde": "tapa_menos_solera_si"` con `clave` (F20-04): lo mismo, pero solo para un objeto que
     declara el atributo `clave` (la caja de una válvula, `caja_valvula`); sin él o sin cota de tapa
-    es `null` y `origenes` dice «sin dato del diseño». Así una válvula enterrada sin caja sigue
-    siendo la misma pieza a cualquier profundidad;
+    es `null` y `origenes` dice «sin dato del diseño»; con ella, «tapa − solera (dato del diseño)»
+    (consejo del 01/12). Así una válvula enterrada sin caja sigue siendo la misma pieza a cualquier
+    profundidad;
   - `"desde": "forma"`: un detalle de dibujo fijado por la receta (altura del cono, diámetro de la
     boca, espesor y material de la tapa, segmentos). Es parte de la receta versionada, entra en la
     clave y en el manifiesto (`horneado.*`), y **nunca** se convierte en `Dato` ni alimenta cantidades.
@@ -398,7 +399,12 @@ número de piezas distintas pesa en redes reales (§11.5); hoy no hace falta.
     en tabla (la longitud de tubo por material) dice con `"tabla_por": "<atributo>"` cómo la busca
     la receta (la clave del objeto o `otro`) y con `"sin_fuente_en": [claves]` qué claves no tienen
     fuente: solo los objetos que caen en ellas van a `origenes` en ámbar (consejo del 30/11 sobre
-    F20-03). Un componente que el diseño declara y cuya forma ninguna fuente da se cuenta sin
+    F20-03). Una `forma` con fuente puede citarla con `"fuente": "<documento, artículo o página>"`
+    (consejo del 01/12 sobre F20-04): entra en `origenes` como «forma de la receta, según
+    <documento>» y el inspector la cita sin ámbar; `sin_fuente` y `fuente` a la vez son un error del
+    contrato. Un componente opcional que el diseño declara y la receta no dibuja por norma (la caja
+    de una retención, que va en cámara) se marca con `undeclared_by_design` y el despiece lo lista
+    `—` con el `motivo` del contrato. Un componente que el diseño declara y cuya forma ninguna fuente da se cuenta sin
     dibujarse: la receta llama a `counted_without_shape(componente, piezas, material)` del guion
     común y el despiece lo lista en unidades (la junta tubo–pozo).
   Una prueba comprueba que las unidades de la receta coinciden con las del registro de familias.

@@ -3,7 +3,7 @@
 //! recipe parameters keep their internal English names; only what is shown is translated. The
 //! «Despiece» lines read the breakdown of the piece the same way (D24).
 
-use redes_core::bake::{EXTRAS_PREFIX, ORIGIN_DESIGN, piece_origins, piece_source};
+use redes_core::bake::{EXTRAS_PREFIX, origin_is_sourced, piece_origins, piece_source};
 use redes_core::biblioteca::Entrada;
 use redes_core::breakdown::{Component, quantity_text};
 use redes_core::catalogue::NO_MANUFACTURER_SPEC;
@@ -126,7 +126,14 @@ fn adaptable_label(param: &str) -> Option<&'static str> {
         "flange_diameter_ratio" => "diámetro de la brida / diámetro exterior",
         "flange_thickness_ratio" => "espesor de la brida / pared del tubo",
         "valve_box" => "caja de la válvula",
-        "box_depth_m" => "profundidad de la caja (tapa − solera)",
+        "box_depth_m" => "profundidad de la caja",
+        "box_barrel_height_m" => "altura del cubre válvulas",
+        "box_barrel_od_m" => "diámetro exterior del cubre válvulas",
+        "box_barrel_id_m" => "diámetro interior del cubre válvulas",
+        "box_lid_thickness_m" => "espesor de la tapa de la caja",
+        "guide_pipe_od_m" => "diámetro nominal del tubo guía",
+        "guide_pipe_material" => "material del tubo guía",
+        "operating_nut_m" => "dado de operación",
         "box_lid_clearance_m" => "holgura de la tapa de la caja",
         "guide_pipe_wall_m" => "pared del tubo guía",
         "flange_od_dn" => "diámetro de la brida / DN",
@@ -194,7 +201,7 @@ pub fn adaptable_lines(piece: &Entrada) -> Vec<PieceLine> {
             };
             PieceLine {
                 text,
-                generic: origin != ORIGIN_DESIGN,
+                generic: !origin_is_sourced(&origin),
             }
         })
         .collect()
@@ -484,7 +491,7 @@ mod tests {
     /// its shape, in Spanish; every optional attribute of every recipe has a label.
     #[test]
     fn adaptable_measures_say_whether_the_design_gave_them() {
-        use redes_core::bake::{ORIGIN_NONE, ORIGIN_RECIPE, ORIGINS_EXTRA};
+        use redes_core::bake::{ORIGIN_DESIGN, ORIGIN_NONE, ORIGIN_RECIPE, ORIGINS_EXTRA};
         let mut names = Vec::new();
         for r in recipes() {
             for (name, source) in &r.recipe.params {
@@ -496,6 +503,7 @@ mod tests {
                             unsourced: true,
                             ..
                         }
+                        | ParamSource::Shape { cited: Some(_), .. }
                 ) {
                     names.push(name.clone());
                 }
@@ -510,6 +518,8 @@ mod tests {
             "gate",
             "pumper_outlet_dn_mm",
             "socket_od_dn",
+            "guide_pipe_material",
+            "box_barrel_height_m",
         ] {
             assert!(names.contains(&name.to_string()), "{name} is not adaptable");
         }
@@ -575,6 +585,45 @@ mod tests {
                     text: "altura de la base prefabricada: resto de anillos enteros · forma de la \
                            receta, sin fuente"
                         .into(),
+                    generic: true
+                },
+            ]
+        );
+    }
+
+    /// Council of 01/12 on F20-04: the box depth reads «tapa − solera (dato del diseño)» and the
+    /// box shapes cite their document, both plain; the guide pipe wall stays amber.
+    #[test]
+    fn the_valve_box_depth_and_its_cited_shapes_are_not_amber() {
+        use redes_core::bake::{
+            ORIGIN_RECIPE_CITED, ORIGIN_RECIPE_UNSOURCED, ORIGIN_RIM_MINUS_INVERT, ORIGINS_EXTRA,
+        };
+        let cited = format!("{ORIGIN_RECIPE_CITED}EMCALI NCO-SE-DA-006 §6.2.1");
+        let origins = serde_json::json!({
+            "box_depth_m": ORIGIN_RIM_MINUS_INVERT,
+            "guide_pipe_material": cited,
+            "guide_pipe_wall_m": ORIGIN_RECIPE_UNSOURCED,
+        })
+        .to_string();
+        let lines = adaptable_lines(&piece(&[
+            (ORIGINS_EXTRA, origins.as_str()),
+            ("horneado.box_depth_m", "1.8"),
+            ("horneado.guide_pipe_material", "pvc"),
+            ("horneado.guide_pipe_wall_m", "0.03"),
+        ]));
+        assert_eq!(
+            lines,
+            [
+                PieceLine {
+                    text: "profundidad de la caja: 1.8 m · tapa − solera (dato del diseño)".into(),
+                    generic: false
+                },
+                PieceLine {
+                    text: format!("material del tubo guía: pvc · {cited}"),
+                    generic: false
+                },
+                PieceLine {
+                    text: "pared del tubo guía: 0.03 m · forma de la receta, sin fuente".into(),
                     generic: true
                 },
             ]

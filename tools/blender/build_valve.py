@@ -14,14 +14,15 @@ says which way.
 A gate or butterfly valve whose design declares its box (caja_valvula) and its depth (rim minus
 invert) is buried: it is worked with a key on an operating nut instead of a handwheel, through a
 guide pipe up to the box at the ground (docs/familias/fichas/agua.valvula.md). A check valve
-lives in a chamber, its own object, so it never draws a box.
+lives in a chamber, its own object, so it never draws a box; a box its design declares anyway
+gets a breakdown row that says so (council of 01/12, Q3).
 """
 
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from redes_bake import run  # noqa: E402
+from redes_bake import run, undeclared_by_design  # noqa: E402
 from redes_mallas import (  # noqa: E402
     Piece, box, check_ports, check_positive, cylinder, lathe, prism,
 )
@@ -203,6 +204,8 @@ def build(p):
         body, operator = check(p, dn, axis_z, length, flow_sign(p["ports"]))
     if buried:
         box_shells, guide = valve_box(p, operator_base_z)
+    elif p["subtype"] not in BOXED_SUBTYPES and p["valve_box"] is not None:
+        undeclared_by_design("caja_valvula")
 
     piece = Piece(FAMILY, p["subtype"], f"DN{p['dn_mm']:g}", {"redes_dn_mm": p["dn_mm"]})
     piece.part("cuerpo", body, p["material"], 1)

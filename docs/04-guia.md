@@ -675,7 +675,12 @@ purga e hidrante. Una válvula de compuerta o mariposa con `caja_valvula` (el ma
 p. ej. `hierro_fundido`) y cota de tapa se hornea enterrada: dado de maniobra en vez de volante,
 tubo guía de PVC de 6" y cubre válvulas al ras de la tapa, y el despiece cuenta `caja_valvula` y
 `tubo_guia`; la profundidad sale de `tapa_menos_solera_si` (cota de tapa menos solera, leída solo
-si el objeto declara la caja, para que las válvulas sin caja sigan siendo una sola pieza). El
+si el objeto declara la caja, para que las válvulas sin caja sigan siendo una sola pieza; el
+inspector la rotula «tapa − solera (dato del diseño)»). Las medidas del cubre válvulas (mínimos de
+AyA), el dado de operación y el tubo guía de 6" de PVC (EMCALI) no van en ámbar: la receta cita su
+fuente y «Pieza horneada» la muestra («forma de la receta, según …»); la pared del tubo guía sí. Una
+retención con `caja_valvula` no dibuja caja (va en cámara) y el despiece dice «caja declarada; la
+retención va en cámara, no se dibuja» (consejo del 01/12, pendiente de ratificar). El
 hidrante con `diametro_boca_bomba` dibuja su primera boca, hacia la calle, con ese DN.
 `hornear` resuelve los parámetros de cada
 objeto, busca su `.glb` en la caché y solo llama a Blender, en **un** proceso, para los que faltan.

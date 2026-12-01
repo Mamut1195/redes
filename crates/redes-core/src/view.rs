@@ -1310,6 +1310,14 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
             out.descartadas += 1;
             continue;
         }
+        // A run that reaches behind the camera is meshed only in front of it: its long triangles
+        // would otherwise lose a corner and be dropped whole, and the pipe vanished in close views
+        // (F20-04, TB-401). Depth is linear along the run, exaggerated or not.
+        let Some((t0, t1)) = in_front_range(da, db, NEAR_PIECE_M + radio) else {
+            out.descartadas += 1;
+            continue;
+        };
+        let (wa, wb) = (wa.lerp(wb, t0), wa.lerp(wb, t1));
 
         // De cerca, tubo con juntas.
         let lod = if r_px > 6.0 { 2 } else { 1 };
@@ -1348,6 +1356,19 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
                 cx,
                 out,
             );
+        }
+    }
+}
+
+/// The stretch of a run from depth `da` to `db` that lies at least `near` in front of the camera,
+/// as parameters on the run; `None` when all of it is closer or behind.
+fn in_front_range(da: f64, db: f64, near: f64) -> Option<(f64, f64)> {
+    match (da >= near, db >= near) {
+        (true, true) => Some((0.0, 1.0)),
+        (false, false) => None,
+        (a_in_front, _) => {
+            let t = (near - da) / (db - da);
+            Some(if a_in_front { (0.0, t) } else { (t, 1.0) })
         }
     }
 }
@@ -2423,6 +2444,45 @@ mod tests {
             }),
             "no terrain under the middle of the view"
         );
+    }
+
+    /// F20-04 (TB-401): up close to one end of a parametric pipe whose other end is behind the
+    /// camera, the pipe is still drawn as a tube in front of it, not dropped whole.
+    #[test]
+    fn a_pipe_that_reaches_behind_the_camera_is_still_a_tube_in_front_of_it() {
+        let p = crate::demo_cadena::cadena();
+        let (a, b) = p
+            .links
+            .iter()
+            .filter(|l| !l.deleted && !l.dibujo_sin_dato() && l.family.starts_with("agua"))
+            .flat_map(|l| l.path.windows(2).map(|w| (w[0], w[1])))
+            .find(|(a, b)| ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt() > 10.0)
+            .expect("a long water run");
+        let toward_b = (b.y - a.y).atan2(b.x - a.x).to_degrees();
+        let cam = Camera {
+            viewport: [900.0, 600.0],
+            target: [a.x - p.origin.x, a.y - p.origin.y, a.z],
+            distance: 3.0,
+            elevation: 20.0,
+            azimuth: toward_b as f32,
+            z_scale: 1.0,
+            ..Camera::default()
+        };
+        assert!(cam.depth([b.x - p.origin.x, b.y - p.origin.y, b.z]) < 0.0);
+        let only_water = Layers {
+            terreno: false,
+            alcantarillado: false,
+            agua: true,
+            nodos: false,
+            edificios: false,
+        };
+        let scene = build(&p, &cam, only_water, None);
+        let tube_faces = scene
+            .prims
+            .iter()
+            .filter(|prim| matches!(prim, Prim::Poly { .. }))
+            .count();
+        assert!(tube_faces > 0, "the pipe vanished up close");
     }
 
     /// A selected baked pipe keeps its shading in the selection tint: its faces are not one flat

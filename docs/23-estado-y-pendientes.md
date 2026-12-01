@@ -53,6 +53,20 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **Decisiones del consejo sobre F20-04 aplicadas (01/12, pendientes de ratificar; D20).** Las
+  cuatro fichas pasan a «aprobada por el consejo (01/12), pendiente de ratificar», con la nota de que
+  Ecuador y Perú no están cubiertos. `redes.receta/1`: una `forma` puede citar su `fuente` (origen
+  «forma de la receta, según …», sin ámbar); la caja de válvula cita AyA y el tubo guía EMCALI, la
+  pared del tubo guía sigue en ámbar; la profundidad dice «tapa − solera (dato del diseño)»; la
+  retención con `caja_valvula` lo dice en el despiece. Correcciones de fichas: EN 558 ≠ AWWA C509,
+  pautas de separación que la app no aplica, Pavco solo gamas, PVC y fundición por separado, boca de
+  bomba del diseño, colores de EMCALI, caja y cámara sin doble cuenta, NCO-SE-DA-008 pendiente.
+  **TB-401/TB-402:** la reimportación no los perdía (el horneado avisaba `W_PARAMETRO_FALTANTE` por
+  `espesor_pared` y se dibujaban paramétricos); el visor descartaba de cerca el tubo paramétrico con
+  un extremo detrás de la cámara. Corregido en `view.rs` (`in_front_range`); captura rehecha en
+  `out/f20-04/codo-AX-401.png`. Tickets propuestos: profundidad de caja ≈ DN/2 si la solera es el eje
+  de la válvula; reunir fuentes de Ecuador y Perú antes de v1; el codo se ve partido en dos
+  embocaduras y los tubos no entran centrados.
 - **F20-04 hecho (01/12), pendiente del consejo.** Fichas en borrador `comun.accesorio`,
   `agua.valvula`, `agua.hidrante` y `agua.arqueta` (cajas y cámaras de válvulas); fuentes y
   pendientes en cada §9 (faltan normas de Ecuador y Perú, AWWA C504/C509/C515 e ISO 7259, y cotas de

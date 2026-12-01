@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.valvula` (atributo `caja_valvula`, F20-04) | cubre válvulas sobre una compuerta o mariposa enterrada | `tools/blender/build_valve.receta.json` (componentes `caja_valvula` y `tubo_guia`) | borrador, pendiente del consejo (F20-04) |
+| `agua.valvula` (atributo `caja_valvula`, F20-04) | cubre válvulas sobre una compuerta o mariposa enterrada | `tools/blender/build_valve.receta.json` (componentes `caja_valvula` y `tubo_guia`) | aprobada por el consejo (01/12), pendiente de ratificar |
 | `agua.arqueta` | `valvula`, `purga`, `aire`, `hidrante` | sin receta | ídem |
 | `agua.arqueta` | `medidor`, `derivacion`, `muestreo` | sin receta; fuera de F20-04 (acometidas y medición) | sin ficha |
 
@@ -13,7 +13,8 @@
 >
 > **Fuentes:** regionales, EMCALI (Colombia) y AyA (Costa Rica); **faltan Ecuador y Perú** y
 > **cualquier fabricante de cubre válvulas o tapas** (la única medida de producto es el mínimo que
-> exige AyA).
+> exige AyA). **Ecuador y Perú aún no están cubiertos** (consejo, 01/12): la ficha se aprueba como
+> borrador y v1 no dirá que cubre la región hasta reunirlos ([agua.valvula](agua.valvula.md) P8).
 
 ## 1. Qué es
 
@@ -41,6 +42,14 @@ Dos soluciones distintas alojan una válvula enterrada:
   por gravedad [R1 §6.4.2].
 - **No es esta familia:** el pozo de alcantarillado (`saneamiento.pozo`), la cámara de captación o
   rompe presión (`agua.camara`).
+- **Caja y cámara a la vez (consejo, 01/12):** si el diseño declara un `agua.arqueta` y la válvula
+  que aloja trae además `caja_valvula`, son dos productos distintos y cada uno se cuenta una sola vez:
+  el cubre válvulas y su tubo guía en el despiece de la válvula (`caja_valvula`, `tubo_guia`), y la
+  cámara (muros, losa, tapa de 90 cm o prefabricada) en el de `agua.arqueta`, que nunca cuenta un
+  cubre válvulas. Hoy `agua.arqueta` no tiene receta ni despiece, así que no hay doble cuenta posible;
+  la receta de cámara (P3) no podrá añadir un componente de cubre válvulas. Una válvula dentro de una
+  cámara normalmente no lleva cubre válvulas: que `validar` informe la doble declaración (D6) espera
+  al enlace cámara–válvula (P4).
 - **Cómo lo distingue el agente de ingesta:** si el plano dibuja un recinto con medidas, es
   `agua.arqueta`; si solo trae la válvula con su caja (nota «cubre válvulas», «caja de válvula», tapa
   de 20–30 cm), es `caja_valvula`. Si no lo dice, el agente **pregunta**.
@@ -112,12 +121,12 @@ calcula estructuras (D4).
 | Parámetro de la receta | `desde` hoy | Clase | Valor | ¿Cae en lo que se construye? | Fuente |
 |---|---|---|---|---|---|
 | `valve_box` | atributo opcional `caja_valvula` | dato del diseño | sin dato → sin caja | sí | [R4 anexo 4 p. 108] |
-| `box_depth_m` | `tapa_menos_solera_si` `caja_valvula` | dato del diseño | solo si hay caja | — | — |
-| `box_barrel_height_m` | forma | forma de catálogo | 0,30 m | sí (mínimo) | [R4 anexo 4 p. 109] |
+| `box_depth_m` | `tapa_menos_solera_si` `caja_valvula` | dato del diseño | solo si hay caja; el inspector dice «tapa − solera (dato del diseño)» | — | — |
+| `box_barrel_height_m` | forma con `fuente` | forma de catálogo | 0,30 m | sí (mínimo); sin ámbar | [R4 anexo 4 p. 109] |
 | `box_barrel_od_m`, `box_barrel_id_m` | forma | forma de catálogo | 0,20 / 0,19 m (recto) | sí (mínimos) | [R4 anexo 4 p. 109] |
 | `box_lid_thickness_m` | forma | forma de catálogo | 0,02 m | sí (mínimo) | [R4 anexo 4 p. 109] |
 | `box_lid_clearance_m` | forma | forma de catálogo | 2,5 mm | sin fuente | — |
-| `guide_pipe_od_m`, `guide_pipe_material` | forma | forma de catálogo | 6" (152,4 mm), PVC | sí (nominal) | [R2 §6.2.1] |
+| `guide_pipe_od_m`, `guide_pipe_material` | forma con `fuente` | forma de catálogo | 6" (152,4 mm), PVC | sí (nominal); el exterior real sale del catálogo del tubo | [R2 §6.2.1] |
 | `guide_pipe_wall_m` | forma | forma de catálogo | 5 mm | sin fuente | — |
 
 La receta dibuja el barril recto (el cónico de AyA tendría tapa de 135 mm sobre una boca de 125 mm, y
@@ -141,6 +150,7 @@ el texto no dice cómo asienta); el anillo de soporte y el asiento de la tapa no
 | R4 | Norma técnica para diseño y construcción de sistemas de abastecimiento de agua potable, de saneamiento y pluvial | AyA, Costa Rica | La Gaceta 22/09/2017 y 24/02/2021 | anexo 4 pp. 105–109 (impresas) | https://faolex.fao.org/docs/pdf/cos208343.pdf |
 | R17 | NDC-SE-AA-019 Criterios de diseño estructural | EMCALI, Colombia | V1.0, 29/09/2011 | pp. 7–10 | https://www.emcali.com.co/documents/107516/125102/NDC-SE-AA-019.pdf |
 
-**Fuentes pendientes:** EMCALI NCO-SE-DA-008 «Cajas para válvulas y accesorios» (no encontrada) y los
+**Fuentes pendientes:** **EMCALI NCO-SE-DA-008 «Cajas para válvulas y accesorios» es la fuente clave que
+falta** (no encontrada; daría las cajas de EMCALI con medidas) y los
 anexos 9–14 de NDI-SE-DA-013 (planos sin texto legible); normas de Ecuador y Perú; fichas de
 fabricantes de cubre válvulas y tapas (EN 124, clases de carga).

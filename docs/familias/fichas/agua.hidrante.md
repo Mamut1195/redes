@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.hidrante` | `columna` | `tools/blender/build_hydrant.receta.json` | borrador, pendiente del consejo (F20-04) |
+| `agua.hidrante` | `columna` | `tools/blender/build_hydrant.receta.json` | aprobada por el consejo (01/12), pendiente de ratificar |
 | `agua.hidrante` | `arqueta`, `boca_riego`, `tipo_tapon` | sin receta | ídem |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
@@ -12,7 +12,9 @@
 >
 > **Fuentes de producto no regionales:** AVK (Dinamarca; hidrante de columna AWWA C502 y de arqueta
 > EN 1074-6), Mueller (EE. UU.) y Sertubi (España). Ningún fabricante regional leído publica su
-> hidrante. Normas regionales: EMCALI (Colombia) y AyA (Costa Rica); **faltan Ecuador y Perú**.
+> hidrante. Normas regionales: EMCALI (Colombia) y AyA (Costa Rica); **faltan Ecuador y Perú**: la ficha
+> se aprueba como borrador y v1 no dirá que cubre la región hasta reunirlos (consejo, 01/12;
+> [agua.valvula](agua.valvula.md) P8).
 
 ## 1. Qué es
 
@@ -52,7 +54,7 @@ arqueta** queda bajo una tapa en el suelo [R14]. Una válvula «ramal de hidrant
 | Parte (componente del despiece, D24) | Material habitual | Variantes | Fuente |
 |---|---|---|---|
 | Codo de pie (zapata) y tubo enterrado (`zapata_y_tubo`) | hierro dúctil (AVK); base de 6" con tubo de PE 100 (AVK 27/00-002) | extensiones de 152,4 / 304,8 / 457,2 mm (AVK) | [R12]; [R13] |
-| Columna (`columna`) | hierro dúctil, con la parte superior pintada según el caudal: rojo hasta 32 L/s, amarillo 32–63 L/s, verde más de 63 L/s (EMCALI) | barril seco o húmedo | [R12]; [R1 §6.4.3.6] |
+| Columna (`columna`) | hierro dúctil, con la parte superior pintada según el caudal: rojo hasta 32 L/s, amarillo 32–63 L/s, verde más de 63 L/s — **código propio de EMCALI**, no regional |  barril seco o húmedo | [R12]; [R1 §6.4.3.6] |
 | Bocas y tapas (`tapas`) | boquillas de bronce y tapas de fundición gris con cadena (AVK) | rosca NST | [R12] |
 | Tuerca de operación (`cuadradillo`) | hierro dúctil (AVK) | — | [R12] |
 | Válvula ramal de hidrante | compuerta con cubre válvulas, a 1,0–1,5 m del hidrante | — | [R2 §6.1.2]; [R4 anexo 4 pp. 108–109] |
@@ -65,7 +67,7 @@ arqueta** queda bajo una tapa en el suelo [R14]. Una válvula «ramal de hidrant
 | Bocas | tres: dos de 2½" y una de 4½" (EMCALI); dos de 2,5" NST y una de 4" NST (AVK 27/JA-100) | [R1 §6.4.3]; [R2 §6.1]; [R12] |
 | Base | 4" o 6" (EMCALI); DN 150 (AVK) | [R2 §6.1]; [R12] |
 | Brida entre torre y extensión, sobre la rasante del andén | 0,15 a 0,20 m | [R2 §6.1.2] |
-| Hidrante de columna AVK 27/JA-100: H5 / H3 (cotas del dibujo, sin definir en el texto) | de 914,4 / 1749 a 2133,6 / 2969 mm; H3 − H5 ≈ 835 mm (834,6 a 835,4) en todas las filas | [R12] |
+| Hidrante de columna AVK 27/JA-100: H5 / H3 (cotas del dibujo, sin definir en el texto; **no se usan** en la receta) | de 914,4 / 1749 a 2133,6 / 2969 mm; H3 − H5 ≈ 835 mm (834,6 a 835,4) en todas las filas | [R12] |
 | Presión | trabajo ≥ 980 kPa (100 m.c.a.), prueba 1960 kPa (EMCALI); 250 psi (AVK, Mueller Modern Centurion), 350 psi (Mueller Super Centurion) | [R1 §6.4.3.5]; [R12]; [R16 p. 7] |
 | Caudal | ≥ 10 L/s por hidrante; ≥ 20 L/s en zonas de más de 200 hab/ha, ≥ 5 L/s en el resto (EMCALI) | [R1 §6.4.3, §6.4.3.4] |
 | Presión mínima en el hidrante | 10 m.c.a. residencial; 20 m.c.a. comercial, industrial o multifamiliar (EMCALI) | [R1 §6.4.3.5] |
@@ -99,7 +101,7 @@ arqueta** queda bajo una tapa en el suelo [R14]. Una válvula «ramal de hidrant
 | Parámetro de la receta | `desde` hoy | Clase | Valor de la receta | ¿Cae en lo que se construye? | Fuente |
 |---|---|---|---|---|---|
 | `dn_mm`, `outlets`, `height_m`, `bury_depth_m`, `ports` | atributo, tapa − solera, puertos | dato del diseño | — | — | — |
-| `pumper_outlet_dn_mm` | atributo opcional `diametro_boca_bomba` (F20-04) | dato del diseño | sin dato → como las demás | sí: 4½" (EMCALI) o 4" (AVK) | [R1 §6.4.3]; [R12] |
+| `pumper_outlet_dn_mm` | atributo opcional `diametro_boca_bomba` (F20-04) | dato del diseño | sin dato → como las demás | la receta **no sigue a ninguna**: dibuja el DN que declara el diseño. EMCALI pide 4½" (≈ 114 mm) [R1 §6.4.3]; AVK la hace de 4" NST [R12]; la captura de F20-04 usó 100 mm, es decir la de AVK | [R1 §6.4.3]; [R12] |
 | `outlet_dn_mm` | forma | forma de catálogo | 65 mm | sí: boca de 2½" | [R1 §6.4.3]; [R12] |
 | `inlet_length_dn` | forma | forma de catálogo | 1,5 × DN | sin fuente | — |
 | `shoe_radius_dn` | forma | forma de catálogo | 1,0 × DN | sin fuente | — |
@@ -109,7 +111,7 @@ arqueta** queda bajo una tapa en el suelo [R14]. Una válvula «ramal de hidrant
 | `outlet_length_m` | forma | forma de catálogo | 0,10 m | sin fuente | — |
 | `outlet_height_ratio` | forma | forma de catálogo | 0,62 de la altura | sin fuente | — |
 | `buried_material` | forma | forma de catálogo | fundición | sí (hierro dúctil) | [R12] |
-| `paint_material` | forma | forma de catálogo | pintura roja | sí, el rojo de hasta 32 L/s (EMCALI); el color según el caudal sería dato del diseño (P3) | [R1 §6.4.3.6] |
+| `paint_material` | forma | forma de catálogo | pintura roja | sí, el rojo de hasta 32 L/s; el código de colores por caudal es **solo de EMCALI**, y sería dato del diseño (P3) | [R1 §6.4.3.6] |
 | `fittings_material` | forma | forma de catálogo | latón | sin fuente (AVK: boquillas de bronce, tapas de fundición gris) | [R12] |
 | `segments` | forma | resolución de la malla | 32 | — | — |
 

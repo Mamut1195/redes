@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `comun.accesorio` | `codo` | `tools/blender/build_elbow.receta.json` | borrador, pendiente del consejo (F20-04) |
+| `comun.accesorio` | `codo` | `tools/blender/build_elbow.receta.json` | aprobada por el consejo (01/12), pendiente de ratificar |
 | `comun.accesorio` | `tee` | `tools/blender/build_tee.receta.json` | ídem |
 | `comun.accesorio` | `reduccion` | `tools/blender/build_reducer.receta.json` | ídem |
 | `comun.accesorio` | `curva`, `cruz`, `ampliacion`, `union`, `tapon`, `brida`, `collarin`, `silla` | sin receta | ídem |
@@ -15,8 +15,12 @@
 >
 > **Fuentes de producto:** regional, Pavco Wavin (Perú y Colombia), que publica gamas pero **ninguna
 > cota de accesorio legible**; no regional, Sertubi (España), también sin cotas. Normas regionales:
-> EMCALI (Colombia) y AyA (Costa Rica); **faltan Ecuador y Perú**. Las juntas de las bocas están en
-> [tuberia.juntas](tuberia.juntas.md).
+> EMCALI (Colombia) y AyA (Costa Rica); **faltan Ecuador y Perú**: la ficha se aprueba como borrador y
+> v1 no dirá que cubre la región hasta reunirlos (consejo, 01/12; [agua.valvula](agua.valvula.md) P8).
+> Las juntas de las bocas están en [tuberia.juntas](tuberia.juntas.md).
+>
+> **Pavco Wavin publica solo gamas** (qué ángulos y qué DN fabrica), **sin ninguna cota** de la pieza:
+> de Pavco no sale ninguna medida de la receta.
 
 ## 1. Qué es
 
@@ -59,6 +63,11 @@ collares, abrazaderas y uniones [R2 §6.3.1].
 
 ## 3. Partes y materiales reales
 
+Dos productos distintos según el material, que no se mezclan: los **accesorios de PVC** (curvas,
+uniones y reducciones termoformadas; tees y tapones inyectados; junta de campana con anillo) y los
+**accesorios de hierro dúctil** (con enchufes de junta mecánica o con bridas PN16). La receta dibuja una
+sola forma genérica para los dos (en ámbar); cada material tendrá sus cotas del catálogo (P1).
+
 | Parte (componente del despiece, D24) | Material habitual | Variantes | Fuente |
 |---|---|---|---|
 | Cuerpo (`cuerpo`) | PVC-U: curvas, uniones y reducciones termoformadas; tees de cuerpo inyectado con niples soldados; tapones inyectados con niple (Pavco Perú) | hierro dúctil con epoxi (Sertubi); acero inoxidable 304 en tee partida (EMCALI) | [R5 p. 2]; [R7 p. 6]; [R2 §6.3.2] |
@@ -70,11 +79,13 @@ collares, abrazaderas y uniones [R2 §6.3.1].
 
 | Medida | Según la fuente | Fuente |
 |---|---|---|
-| Curvas PVC-U (Pavco Perú) | 90°, 45°, 22°, 30°; DN 63, 75, 90, 110, 140, 160, 200, 250, 315 | [R5 p. 2] |
+| **PVC (termoformado e inyectado)** | | |
+| Curvas PVC-U (Pavco Perú) | 90°, 45°, 22°, 30°; DN 63, 75, 90, 110, 140, 160, 200, 250, 315 (gama, sin cotas) | [R5 p. 2] |
 | Tees PVC-U (Pavco Perú) | DN 63 a 315; tees reducidas de 75 × 63 a 315 × 250 | [R5 p. 2] |
 | Reducciones PVC-U (Pavco Perú) | de 75 × 63 a 315 × 250 | [R5 p. 2] |
 | Tapones PVC-U (Pavco Perú) | DN 63 a 315 | [R5 p. 2] |
 | Codos 90° y 45°, tees, tees reducidas y tapones de PVC presión, soldados o roscados (Pavco Colombia) | ½" a 4" (21 a 114 mm), sin cotas | [R6 p. 6] |
+| **Hierro dúctil (enchufe o brida)** | | |
 | Codos de hierro dúctil (Sertubi) | 90°, 45°, 22°, 11° con dos enchufes DN 60–600; con bridas DN 40–600; codo 90° con zapata | [R7 p. 6] |
 | Tees y reducciones de hierro dúctil (Sertubi) | tee con dos enchufes y derivación brida PN16 de 60-40 a 350-200; tee de tres bridas DN 40–300; cono de reducción con bridas DN 80–400 | [R7 p. 6] |
 | Tee partida (EMCALI) | acero inoxidable 304; 200 psi hasta 20 × 8; salidas de 10" a 18" a 150 psi; Ø interior de salida ≥ DN + ⅜" | [R2 §6.3.2] |

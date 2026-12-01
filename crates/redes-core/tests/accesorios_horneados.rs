@@ -12,7 +12,7 @@ use redes_core::biblioteca::{self, ANCLA_SOLERA};
 use redes_core::model::Project;
 
 /// Pilot parameter set, its recipe and the parts the piece must have.
-const PILOTS: [(&str, &str, &[&str]); 5] = [
+const PILOTS: [(&str, &str, &[&str]); 6] = [
     ("codo", "build_elbow", &["cuerpo", "embocaduras"]),
     ("tee", "build_tee", &["cuerpo", "embocaduras"]),
     (
@@ -30,6 +30,11 @@ const PILOTS: [(&str, &str, &[&str]); 5] = [
             "caja_valvula",
             "tubo_guia",
         ],
+    ),
+    (
+        "retencion_caja",
+        "build_valve",
+        &["cuerpo", "bridas", "accionamiento"],
     ),
     (
         "hidrante",
@@ -255,6 +260,38 @@ fn a_declared_valve_box_reaches_the_ground_over_its_guide_pipe() {
     assert!(
         plain.despiece.iter().all(|r| r.name != "caja_valvula"),
         "without the datum no box is counted"
+    );
+}
+
+/// Council of 01/12 on F20-04 (Q3): a check valve goes in a chamber and draws no box even when its
+/// design declares one, but the breakdown says so instead of keeping quiet.
+#[test]
+fn a_check_valve_with_a_declared_box_says_it_goes_in_a_chamber() {
+    let (loaded, set, key, glb) = pilot("retencion_caja", "build_valve");
+    assert_eq!(set["valve_box"], "hierro_fundido");
+    let doc = gltf_json(&glb);
+    let names: Vec<&str> = doc["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|n| n["name"].as_str())
+        .collect();
+    assert!(
+        names
+            .iter()
+            .all(|n| !n.ends_with("__caja_valvula") && !n.ends_with("__tubo_guia")),
+        "{names:?}"
+    );
+    let entry = bake::baked_entry(&loaded, &key, &set, &glb, &breakdown_of(&key)).unwrap();
+    let row = entry
+        .despiece
+        .iter()
+        .find(|r| r.name == "caja_valvula")
+        .expect("the declared box has a row");
+    assert_eq!(row.quantity, None);
+    assert_eq!(
+        row.reason.as_deref(),
+        Some("caja declarada; la retención va en cámara, no se dibuja")
     );
 }
 
