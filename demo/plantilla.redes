@@ -1,5 +1,5 @@
 {
-  "schema": "redes.project/5",
+  "schema": "redes.project/6",
   "id": "prj_5eb4ede1",
   "name": "Proyecto nuevo",
   "crs": "EPSG:32717",
@@ -13,7 +13,6 @@
   "fuentes": [],
   "terrain": {
     "name": "plataforma",
-    "epsg": 32717,
     "version": 1,
     "datum_vertical": "no_declarado",
     "bbox": {
@@ -196,7 +195,7 @@
     {
       "revision": 1,
       "command": "proyecto.plantilla",
-      "cuando": "2026-12-02T01:10:18Z"
+      "cuando": "2026-12-02T04:44:16Z"
     }
   ]
 }

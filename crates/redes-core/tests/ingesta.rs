@@ -26,7 +26,7 @@ fn dxf_rechazado(nombre: &str, contenido: &str) -> String {
     std::fs::write(&ruta, contenido).unwrap();
     let mut p = Project::new("dxf", "EPSG:32717");
     let revision = p.revision;
-    let err = redes_core::ingest::import_dxf(&mut p, &ruta, 0.5).expect_err("debe rechazarse");
+    let err = redes_core::ingest::import_dxf(&mut p, &ruta).expect_err("debe rechazarse");
     let _ = std::fs::remove_file(&ruta);
     assert_eq!(p.count(), 0, "{nombre}: no entra nada");
     assert!(p.fuentes.is_empty(), "{nombre}: no anota fuente");
@@ -245,7 +245,10 @@ fn plan_en_memoria(
     nombre: &str,
     plan: serde_json::Value,
 ) -> (Project, redes_core::ingest::ImportReport) {
-    let ruta = std::env::temp_dir().join(format!("redes-{nombre}-{}.json", std::process::id()));
+    // Several parallel tests build the same plan by name: each file is its own.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let ruta = std::env::temp_dir().join(format!("redes-{nombre}-{}-{n}.json", std::process::id()));
     std::fs::write(&ruta, plan.to_string()).unwrap();
     let mut p = Project::new(nombre, "EPSG:32717");
     let rep = redes_core::ingest::import_plan(&mut p, &ruta).expect("importa");
@@ -438,8 +441,8 @@ fn un_tramo_entre_pozos_sin_solera_no_tiene_cotas_de_dato() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Sistema de coordenadas (F12-13): el plan declara su CRS, se compara con el proyecto y nunca se
-// reproyecta en silencio.
+// Coordinate system (F12-13, F21-10): the plan declares its CRS and is reprojected to the
+// project's with a published datum shift, never a guessed one.
 
 fn plan_crs(crs: Option<&str>, e: f64, n: f64) -> serde_json::Value {
     let mut proyecto = serde_json::json!({ "nombre": "crs" });
@@ -458,7 +461,13 @@ fn plan_crs(crs: Option<&str>, e: f64, n: f64) -> serde_json::Value {
 
 /// Importa el plan en `p`; si falla, comprueba que no tocó nada.
 fn importa_en(p: &mut Project, nombre: &str, plan: serde_json::Value) -> Result<(), String> {
-    let ruta = std::env::temp_dir().join(format!("redes-crs-{nombre}-{}.json", std::process::id()));
+    // Tests run in parallel and several build the same base project: each file is its own.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let ruta = std::env::temp_dir().join(format!(
+        "redes-crs-{nombre}-{}-{n}.json",
+        std::process::id()
+    ));
     std::fs::write(&ruta, plan.to_string()).unwrap();
     let (antes, revision, crs) = (p.count(), p.revision, p.crs.clone());
     let r = redes_core::ingest::import_plan(p, &ruta).map(|_| ());
@@ -494,7 +503,11 @@ fn un_plan_en_18s_entra_en_un_proyecto_vacio_y_lo_fija() {
     )
     .expect("18S");
     assert_eq!(p.crs, "EPSG:32718");
-    assert_eq!(p.terrain.as_ref().unwrap().epsg, 32718, "antes: 32717 fijo");
+    assert_eq!(
+        p.node_by_code("P1").unwrap().pos.x,
+        280_001.0,
+        "adopted, not moved"
+    );
 }
 
 /// F17-12: the northern hemisphere (326NN) is UTM WGS 84 too; before only 327NN entered.
@@ -508,30 +521,102 @@ fn un_plan_en_18n_entra_en_un_proyecto_vacio_y_lo_fija() {
     )
     .expect("18N");
     assert_eq!(p.crs, "EPSG:32618");
-    assert_eq!(p.terrain.as_ref().unwrap().epsg, 32618);
+}
+
+/// F21-10: a plan in PSAD56 / UTM 17S enters a WGS 84 / UTM 17S project through the IGM Ecuador
+/// parameters it names (EPSG:3990); the value is PROJ 9.8.1's for the same transformation.
+fn plan_psad56(transformation: Option<&str>) -> serde_json::Value {
+    let mut plan = plan_crs(Some("EPSG:24877"), 721_999.0, 9_679_999.0);
+    plan["objetos"][0]["codigo"] = serde_json::json!("P2");
+    plan["terreno"] = serde_json::json!([]);
+    if let Some(t) = transformation {
+        plan["proyecto"]["transformacion"] = serde_json::json!(t);
+    }
+    plan
 }
 
 #[test]
-fn un_plan_en_otro_crs_que_el_proyecto_da_e_crs() {
+fn un_plan_en_psad56_se_reproyecta_con_la_transformacion_que_nombra() {
     let mut p = proyecto_17s_con_objetos();
-    let err = importa_en(
-        &mut p,
-        "mezcla",
-        plan_crs(Some("EPSG:32718"), 280_000.0, 8_660_000.0),
-    )
-    .unwrap_err();
-    assert!(err.starts_with("E_CRS:"), "{err}");
-    assert!(err.contains("no reproyecta"), "{err}");
+    importa_en(&mut p, "psad56", plan_psad56(Some("EPSG:3990"))).expect("psad56");
+    assert_eq!(p.crs, "EPSG:32717", "the project keeps its CRS");
+    let at = p.node_by_code("P2").unwrap().pos;
+    assert!(
+        (at.x - 721_748.580_2).abs() < 0.001 && (at.y - 9_679_634.982_0).abs() < 0.001,
+        "{at:?}"
+    );
+    assert_eq!(
+        p.node_by_code("P2").unwrap().z_invert,
+        2498.0,
+        "heights untouched"
+    );
+    let fuente = p.fuentes.last().unwrap();
+    assert_eq!(fuente.crs.as_deref(), Some("EPSG:24877"));
+    let record = fuente.reprojection.as_deref().unwrap();
+    assert!(
+        record.contains("EPSG:3990") && record.contains("IGM Ecuador") && record.contains("5 m"),
+        "{record}"
+    );
 }
 
 #[test]
-fn un_plan_sin_crs_o_con_crs_no_utm_wgs84_da_e_crs() {
+fn un_plan_en_psad56_sin_transformacion_se_detiene_y_pregunta() {
+    let mut p = proyecto_17s_con_objetos();
+    let err = importa_en(&mut p, "psad56-sin", plan_psad56(None)).unwrap_err();
+    assert!(
+        err.starts_with("E_CRS:") && err.contains("EPSG:3990"),
+        "{err}"
+    );
+}
+
+#[test]
+fn un_plan_en_grados_declarados_cae_donde_el_mismo_en_utm() {
+    let mut in_degrees = proyecto_17s_con_objetos();
+    let mut plan = plan_crs(Some("EPSG:4326"), -78.5, -0.2);
+    plan["terreno"] = serde_json::json!([]);
+    plan["objetos"][0]["codigo"] = serde_json::json!("P2");
+    plan["objetos"][0]["e"] = serde_json::json!(-78.5);
+    plan["objetos"][0]["n"] = serde_json::json!(-0.2);
+    importa_en(&mut in_degrees, "grados-4326", plan).expect("degrees");
+    let at = in_degrees.node_by_code("P2").unwrap().pos;
+    assert!(
+        (at.x - 778_274.630_7).abs() < 0.001 && (at.y - 9_977_872.787_8).abs() < 0.001,
+        "{at:?}"
+    );
+}
+
+#[test]
+fn un_plan_sin_crs_usa_el_de_la_orden_y_uno_distinto_de_la_orden_da_e_crs() {
+    let ruta = std::env::temp_dir().join(format!("redes-crs-orden-{}.json", std::process::id()));
+    std::fs::write(&ruta, plan_crs(None, 760_000.0, 9_796_000.0).to_string()).unwrap();
+    let given = redes_core::ingest::SourceCrs {
+        crs: Some("EPSG:32717".into()),
+        ..Default::default()
+    };
+    let mut p = Project::new("orden", "EPSG:32717");
+    redes_core::ingest::import_plan_from(&mut p, &ruta, &given).expect("--crs");
+    std::fs::write(
+        &ruta,
+        plan_crs(Some("EPSG:32718"), 760_000.0, 9_796_000.0).to_string(),
+    )
+    .unwrap();
+    let mut q = Project::new("orden", "EPSG:32717");
+    let err = redes_core::ingest::import_plan_from(&mut q, &ruta, &given).unwrap_err();
+    let _ = std::fs::remove_file(&ruta);
+    assert!(
+        err.starts_with("E_CRS:") && err.contains("la orden pide «EPSG:32717»"),
+        "{err}"
+    );
+}
+
+#[test]
+fn un_plan_sin_crs_o_con_crs_fuera_de_la_tabla_da_e_crs() {
     for (nombre, crs) in [
         ("sin", None),
         ("vacio", Some("")),
         ("ups-norte", Some("EPSG:32661")),
         ("web-mercator", Some("EPSG:3857")),
-        ("wgs84", Some("EPSG:4326")),
+        ("wgs84-en-metros", Some("EPSG:4326")),
         ("basura", Some("UTM17")),
     ] {
         let mut p = Project::new(nombre, "EPSG:32717");
@@ -798,7 +883,7 @@ fn un_tramo_sin_soleras_vuelve_del_dxf_sin_soleras() {
     let ruta = std::env::temp_dir().join(format!("redes-vuelta-sol-{}.dxf", std::process::id()));
     redes_core::export::export_dxf(&p, &ruta).unwrap();
     let mut d = Project::new("vuelta", "EPSG:32717");
-    redes_core::ingest::import_dxf(&mut d, &ruta, 0.5).unwrap();
+    redes_core::ingest::import_dxf(&mut d, &ruta).unwrap();
     let _ = std::fs::remove_file(&ruta);
     let c1 = tramo(&d, "C1");
     assert_eq!(c1.cotas_trazado(), None, "antes volvía con las Z de dibujo");
@@ -828,7 +913,7 @@ fn la_caida_y_los_enlaces_vuelven_del_dxf() {
     let ruta = std::env::temp_dir().join(format!("redes-vuelta-caida-{}.dxf", std::process::id()));
     redes_core::export::export_dxf(&p, &ruta).unwrap();
     let mut d = Project::new("vuelta", "EPSG:32717");
-    redes_core::ingest::import_dxf(&mut d, &ruta, 0.5).unwrap();
+    redes_core::ingest::import_dxf(&mut d, &ruta).unwrap();
     let _ = std::fs::remove_file(&ruta);
     let (a, b) = (tramo(&p, "C1"), tramo(&d, "C1"));
     assert_eq!(b.cota_solera_inicio, a.cota_solera_inicio);
@@ -932,4 +1017,108 @@ fn a_retired_key_is_discarded_not_translated() {
         rep.descartados,
         ["nodo CP-1: subtipo 'toma_rio' no existe en agua.captacion"]
     );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Export in another CRS and its way back (F21-10).
+
+fn red_17s() -> Project {
+    plan_en_memoria(
+        "crs-salida",
+        plan_con(
+            serde_json::json!([
+                { "tipo": "nodo", "codigo": "P1", "familia": "saneamiento.pozo", "e": 722000.0, "n": 9680000.0, "cota": 2500.0, "cota_terreno": 2503.0 },
+                { "tipo": "nodo", "codigo": "P2", "familia": "saneamiento.pozo", "e": 722050.0, "n": 9680000.0, "cota": 2499.0, "cota_terreno": 2502.0 },
+                { "tipo": "arco", "codigo": "C1", "familia": "saneamiento.tuberia", "desde": "P1", "hasta": "P2", "diametro_mm": 300 }
+            ]),
+            serde_json::json!([]),
+        ),
+    )
+    .0
+}
+
+#[test]
+fn el_dxf_en_psad56_vuelve_al_mismo_sitio_y_declara_su_crs() {
+    let p = red_17s();
+    let to = redes_core::crs::export_reprojection(&p.crs, "EPSG:24877", Some("EPSG:3990"), true)
+        .unwrap();
+    let ruta = std::env::temp_dir().join(format!("redes-crs-psad-{}.dxf", std::process::id()));
+    redes_core::export::export_dxf_in(&p, &ruta, false, Some(&to)).unwrap();
+    let texto = std::fs::read_to_string(&ruta).unwrap();
+    assert!(texto.contains("REDES|1|CRS|EPSG:24877"));
+    let given = redes_core::ingest::SourceCrs {
+        transformation: Some("EPSG:3990".into()),
+        ..Default::default()
+    };
+    let (mut d, _) = plan_en_memoria(
+        "crs-destino",
+        plan_con(
+            serde_json::json!([
+                { "tipo": "nodo", "codigo": "P9", "familia": "saneamiento.pozo", "e": 722100.0, "n": 9680000.0, "cota": 2498.0 }
+            ]),
+            serde_json::json!([]),
+        ),
+    );
+    let rep = redes_core::ingest::import_dxf_from(&mut d, &ruta, &given).unwrap();
+    let _ = std::fs::remove_file(&ruta);
+    assert!(rep.reproyeccion.unwrap().contains("EPSG:3990"));
+    let (a, b) = (
+        p.node_by_code("P1").unwrap().pos,
+        d.node_by_code("P1").unwrap().pos,
+    );
+    assert!(
+        (a.x - b.x).abs() < 0.001 && (a.y - b.y).abs() < 0.001,
+        "{a:?} {b:?}"
+    );
+    let geographic = redes_core::crs::export_reprojection(&p.crs, "EPSG:4326", None, true);
+    assert!(
+        geographic.unwrap_err().contains("geográfico"),
+        "a DXF stays in metres"
+    );
+}
+
+#[test]
+fn un_dxf_sin_crs_pide_crs_y_entra_con_la_orden() {
+    let p = red_17s();
+    let ruta = std::env::temp_dir().join(format!("redes-crs-sin-{}.dxf", std::process::id()));
+    redes_core::export::export_dxf(&p, &ruta).unwrap();
+    let sin: String = std::fs::read_to_string(&ruta)
+        .unwrap()
+        .replace("REDES|1|CRS|EPSG:32717", "REDES|1|NOTA|sin crs");
+    std::fs::write(&ruta, sin).unwrap();
+    let mut d = Project::new("vuelta", "EPSG:32717");
+    let err = redes_core::ingest::import_dxf(&mut d, &ruta).unwrap_err();
+    assert!(err.starts_with("E_CRS:"), "{err}");
+    let given = redes_core::ingest::SourceCrs {
+        crs: Some("EPSG:32717".into()),
+        ..Default::default()
+    };
+    redes_core::ingest::import_dxf_from(&mut d, &ruta, &given).expect("--crs");
+    let _ = std::fs::remove_file(&ruta);
+    assert_eq!(d.count(), p.count());
+}
+
+#[test]
+fn el_geojson_en_grados_lleva_lon_lat_y_longitudes_en_metros() {
+    let p = red_17s();
+    let to = redes_core::crs::export_reprojection(&p.crs, "EPSG:4326", None, false).unwrap();
+    let ruta = std::env::temp_dir().join(format!("redes-crs-{}.geojson", std::process::id()));
+    redes_core::export::export_geojson_in(&p, &ruta, Some(&to)).unwrap();
+    let fc: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&ruta).unwrap()).unwrap();
+    let _ = std::fs::remove_file(&ruta);
+    assert_eq!(fc["crs"]["properties"]["name"], "EPSG:4326");
+    let punto = &fc["features"][0]["geometry"]["coordinates"];
+    let (lon, lat) = (punto[0].as_f64().unwrap(), punto[1].as_f64().unwrap());
+    assert!(
+        (-80.0..-78.0).contains(&lon) && (-3.0..-2.0).contains(&lat),
+        "{punto}"
+    );
+    let tramo = fc["features"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["properties"]["codigo"] == "C1")
+        .unwrap();
+    assert!((tramo["properties"]["longitud_m"].as_f64().unwrap() - 50.0).abs() < 1e-9);
 }

@@ -190,7 +190,14 @@ fn las_bajas_con_revision_no_se_pierden_en_silencio() {
     assert!(p.link_by_code("CL-2").is_some());
 
     // El informe en seco las trae completas.
-    let prep = preparar(&p, &ruta, Formato::Plan, &Opciones::default()).unwrap();
+    let prep = preparar(
+        &p,
+        &ruta,
+        Formato::Plan,
+        &Opciones::default(),
+        &redes_core::ingest::SourceCrs::default(),
+    )
+    .unwrap();
     let bajas: Vec<&str> = prep
         .informe
         .bajas

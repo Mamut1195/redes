@@ -199,7 +199,7 @@ como mucho produce un diagnóstico de estructura.
 
 | Aspecto | Decisión | Motivo |
 |---|---|---|
-| CRS | UTM del proyecto (`EPSG:32717`/`32718`, hemisferio sur) | Ecuador continental es 17S/18S; 32617 es 17**N** y desplazaría el proyecto 10 000 km |
+| CRS | Un CRS proyectado en metros (UTM, SIRGAS, MAGNA-SIRGAS, PSAD56, transversa local), declarado; las entregas se reproyectan a él al importar (`redes_core::crs`, D25) | El proyecto vive en un solo CRS; la transformación de datum es la publicada por EPSG o la que nombra la entrega, nunca supuesta |
 | Almacenamiento | `f64` en coordenadas absolutas + `origin` local | a 760 000 m, `f32` resuelve ~6 cm: el modelo temblaría |
 | Render | resta del origen en `f64`, luego `f32` | precisión sub-centimétrica en pantalla |
 | Longitudes | metros | |

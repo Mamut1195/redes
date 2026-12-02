@@ -5,8 +5,7 @@ use crate::terrain::{SurfacePoint, TinInput, VerticalDatum};
 /// The bench site with small tiles: several levels from a few thousand points.
 fn bench() -> (Terrain, TerrainPyramid, TerrainShading) {
     let survey = demo_terrain::bench_survey(30_000, BENCH_SEED);
-    let t =
-        Terrain::triangulate("banco", 32717, VerticalDatum::Egm2008, survey.tin_input()).unwrap();
+    let t = Terrain::triangulate("banco", VerticalDatum::Egm2008, survey.tin_input()).unwrap();
     let pyramid = TerrainPyramid::build_with_leaf_size(&t, 2_048);
     let shading = TerrainShading::build(&t);
     (t, pyramid, shading)
@@ -81,7 +80,7 @@ fn a_far_from_origin_terrain_keeps_its_millimetres() {
             points.push(SurfacePoint::new(e, n, 2_480.0 + (i + j) as f64 * 0.01));
         }
     }
-    let t = Terrain::build("lejos", 32717, points);
+    let t = Terrain::build("lejos", points);
     let p = TerrainPyramid::build_with_leaf_size(&t, 512);
     let s = TerrainShading::build(&t);
     let origin = P2::new(712_300.0, 9_812_300.0);
@@ -123,7 +122,6 @@ fn a_breakline_keeps_a_sharp_edge_in_the_normals() {
     let bottom: Vec<[u32; 2]> = (0..20).map(|j| [j * 21 + 10, (j + 1) * 21 + 10]).collect();
     let with_line = Terrain::triangulate(
         "quebrada",
-        32717,
         VerticalDatum::Egm2008,
         TinInput {
             points: points.clone(),
@@ -132,7 +130,7 @@ fn a_breakline_keeps_a_sharp_edge_in_the_normals() {
         },
     )
     .unwrap();
-    let without = Terrain::build("quebrada", 32717, points);
+    let without = Terrain::build("quebrada", points);
     let vertex = 10 * 21 + 10;
     let west = vertex - 1;
     let east = vertex + 1;

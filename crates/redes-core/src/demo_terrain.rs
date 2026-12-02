@@ -458,7 +458,6 @@ mod tests {
         let s = bench_survey(30_000, BENCH_SEED);
         let t = crate::terrain::Terrain::triangulate(
             "banco",
-            32717,
             crate::terrain::VerticalDatum::Egm2008,
             s.tin_input(),
         )

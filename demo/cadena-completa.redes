@@ -1,5 +1,5 @@
 {
-  "schema": "redes.project/5",
+  "schema": "redes.project/6",
   "id": "prj_5b6987da",
   "name": "Cadena completa · San Bartolo",
   "crs": "EPSG:32717",
@@ -26,7 +26,6 @@
   ],
   "terrain": {
     "name": "guamote-glo30",
-    "epsg": 32717,
     "version": 1,
     "datum_vertical": "egm2008",
     "bbox": {

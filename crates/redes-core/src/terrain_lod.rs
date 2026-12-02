@@ -880,8 +880,7 @@ mod tests {
             .filter(|(_, k)| **k == PointKind::Peak)
             .map(|(i, _)| i as u32)
             .collect();
-        let t = Terrain::triangulate("banco", 32717, VerticalDatum::Egm2008, survey.tin_input())
-            .unwrap();
+        let t = Terrain::triangulate("banco", VerticalDatum::Egm2008, survey.tin_input()).unwrap();
         let pyramid = TerrainPyramid::build_with_leaf_size(&t, 2_048);
         (t, pyramid, peaks)
     }
@@ -982,7 +981,7 @@ mod tests {
         points.push(SurfacePoint::new(301.3, 302.1, 160.0));
         points.push(SurfacePoint::new(151.7, 452.4, 60.0));
         let (summit, sink) = (points.len() as u32 - 2, points.len() as u32 - 1);
-        let t = Terrain::build("cima", 32717, points);
+        let t = Terrain::build("cima", points);
         let p = TerrainPyramid::build_with_leaf_size(&t, 1_024);
         assert!(p.layout.depth >= 3);
         for level in 0..=p.layout.depth {
@@ -1122,7 +1121,7 @@ mod tests {
 
     #[test]
     fn a_terrain_without_triangles_has_an_empty_pyramid() {
-        let t = Terrain::build("nada", 32717, vec![SurfacePoint::new(0.0, 0.0, 1.0)]);
+        let t = Terrain::build("nada", vec![SurfacePoint::new(0.0, 0.0, 1.0)]);
         let p = TerrainPyramid::build(&t);
         assert!(p.root.is_none());
         assert!(p.select_within_budget(1_000).is_empty());

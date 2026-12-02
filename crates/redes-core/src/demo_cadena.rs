@@ -503,12 +503,14 @@ pub fn cadena() -> Project {
             archivo: "cadena-demo.json".into(),
             formato: "plan".into(),
             importado_en: DEMO_DATE.into(),
+            ..Default::default()
         },
         Fuente {
             app: "Copernicus GLO-30".into(),
             archivo: SURVEY_PATH.into(),
             formato: "topografia".into(),
             importado_en: DEMO_DATE.into(),
+            ..Default::default()
         },
     ];
 

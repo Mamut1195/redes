@@ -27,6 +27,8 @@ pub struct ReimportarArgs {
     /// Movimiento en planta que no cuenta como cambio de diseño (m).
     #[arg(long, default_value_t = 0.01)]
     pub tolerancia_pos: f64,
+    #[command(flatten)]
+    pub crs: crate::SourceCrsArgs,
 }
 
 /// Códigos de error propios, para `redes esquema`.
@@ -67,15 +69,16 @@ pub fn ejecutar(p: &mut Project, a: &ReimportarArgs, dry: bool) -> Envelope {
         tolerancia_pos: a.tolerancia_pos,
         ..Opciones::default()
     };
-    let prep = match preparar(p, &a.archivo, formato, &op) {
+    let prep = match preparar(p, &a.archivo, formato, &op, &a.crs.source()) {
         Ok(x) => x,
         Err(e) => {
             let code = e.split(':').next().unwrap_or("E_FMT_PARSE").to_string();
-            return falla(
-                &code,
-                e,
-                "La entrega entra como `redes.plan/1` (skill `skills/redes-ingesta`) o como el DXF que exportó Redes; mismo CRS que el proyecto.",
-            );
+            let hint = if code == "E_CRS" {
+                crate::CRS_HINT
+            } else {
+                "La entrega entra como `redes.plan/1` (skill `skills/redes-ingesta`) o como el DXF que exportó Redes."
+            };
+            return falla(&code, e, hint);
         }
     };
     if let Some(e) = prep.informe.bloqueo(a.aceptar_bajas) {

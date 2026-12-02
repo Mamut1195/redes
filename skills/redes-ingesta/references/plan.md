@@ -38,11 +38,12 @@ Derivado de `crates/redes-core/src/ingest.rs` (`Plan`, `PlanProyecto`, `PlanObje
 |---|---|---|---|
 | `schema` | texto | `redes.plan/1` | exactamente `redes.plan/1` (D10); otra versión de `redes.plan/*` → `E_FMT_VERSION`; algo que no es un plan → `E_FMT_UNSUPPORTED`; si falta, se toma `/1` |
 | `proyecto.nombre` | texto | **obligatorio** (puede ser `""`) | si no está vacío, renombra el proyecto |
-| `proyecto.crs` | texto | **obligatorio** (vacío → `E_CRS`) | **Pregúntalo** si el origen no lo declara. UTM WGS 84: `EPSG:327NN` (sur; Ecuador continental `32717` = 17S o `32718` = 18S) o `EPSG:326NN` (norte; Colombia `32618`). Confundir hemisferios (`32617` frente a `32717`) desplaza 10 000 km: compruébalo con la magnitud del norte |
+| `proyecto.crs` | texto | **obligatorio** (vacío y sin `--crs` → `E_CRS`) | **Pregúntalo** si el origen no lo declara (`crs.md`). Código EPSG de la tabla (WGS 84/UTM `327NN`/`326NN`, SIRGAS 2000 `31977`…, MAGNA-SIRGAS `3116`…, PSAD56 `24877`…), cadena PROJ o WKT. Redes reproyecta al CRS del proyecto. Confundir hemisferios (`32617` frente a `32717`) desplaza 10 000 km: compruébalo con la magnitud del norte |
+| `proyecto.transformacion` | texto | solo desde PSAD56 | transformación publicada que eligió el usuario: `EPSG:3990` (IGM Ecuador, 5 m), `EPSG:1206`… (`crs.md` §3). Sin ella, PSAD56 → `E_CRS`; donde no hace falta, también |
 | `proyecto.datum_vertical` | texto | `no_declarado` | datum de las cotas: `egm2008`, `egm96`, `elipsoidal` o `no_declarado`. Si el proyecto ya tiene un terreno en otro datum declarado → `E_DATUM` (la app no convierte). Pregúntalo; no lo supongas (`topografia.md` §5) |
 | `proyecto.fuente_app` | texto | `"plan"` | app y versión de origen (`"EPANET 2.2"`) |
 | `proyecto.fuente_archivo` | texto | ruta del plan | nombre del archivo de origen, no del plan |
-| `terreno` | `[[E,N,Z], …]` | sin terreno | puntos del TIN sin restricciones, en el CRS y el datum del plan (el TIN queda en ese EPSG y datum). Para un levantamiento con números, descripciones, quiebres o contorno usa `redes.topografia/1` (`topografia.md`) |
+| `terreno` | `[[E,N,Z], …]` | sin terreno | puntos del TIN sin restricciones, en el CRS y el datum del plan (se reproyectan en planta al CRS del proyecto; la Z no cambia). Para un levantamiento con números, descripciones, quiebres o contorno usa `redes.topografia/1` (`topografia.md`) |
 | `objetos` | lista | vacía | `nodo` y `arco`, en cualquier orden (los nodos se crean antes) |
 | `zonas` | lista | sin zonas | grupos con nombre de tramos y accesorios a los que se asigna un catálogo del fabricante, que el plan puede nombrar (F20-00e, F20-00f). Ver §2.5 |
 
@@ -53,7 +54,7 @@ Derivado de `crates/redes-core/src/ingest.rs` (`Plan`, `PlanProyecto`, `PlanObje
 | `codigo` | texto | código | el del origen, tal cual. Vacío → el registro pone uno correlativo. **Único entre nodos y tramos** (D11): un tramo no puede llevar el código de un nodo ni al revés; si el origen los repite (p. ej. SWMM permite un nodo y un conducto `C1`), desambígualo y anótalo |
 | `familia` | texto | familia | **obligatorio**; clave de `redes esquema` |
 | `subtipo` | texto | subtipo | si falta, el primero del registro: **no lo dejes vacío**, pregunta |
-| `e`, `n` | número | planta | **obligatorios**, en metros del CRS. Sin planta no hay nodo: se lista |
+| `e`, `n` | número | planta | **obligatorios**, en las unidades del CRS declarado: metros, o grados decimales con un CRS geográfico (`e` = longitud, `n` = latitud). Sin planta no hay nodo: se lista |
 | `cota` | número | `z_invert` | **solera**: fondo interior del pozo o cota de fondo de la estructura (m) |
 | `cota_terreno` | número | `z_terrain` | rasante/terreno en el punto (m). Sin él y con `terreno` en el plan, se toma del TIN (con aviso) |
 | `cota_tapa` | número | `z_rim` | tapa del pozo (m). Si falta queda ausente: **no** se copia el terreno |
@@ -170,7 +171,7 @@ importa nada: corrígelo en la traducción o pregunta, no quites el catálogo pa
 |---|---|---|
 | `nombre` | texto | **obligatorio** y único en el plan; es el que se pasa a `--zona` |
 | `codigos` | lista de texto | códigos de tramos y accesorios (un solo espacio de códigos, D11). Un código que no existe → aviso, no entra |
-| `poligono` | `[[E,N], …]` | ≥ 3 vértices en el CRS del plan (en grados → `E_CRS`). Entra un tramo con **todo** su trazado dentro y un nodo con su planta dentro: un tramo que cruza el borde no es de la zona |
+| `poligono` | `[[E,N], …]` | ≥ 3 vértices en el CRS del plan (grados con un CRS proyectado → `E_CRS`). Entra un tramo con **todo** su trazado dentro y un nodo con su planta dentro: un tramo que cruza el borde no es de la zona |
 
 Una zona declara `codigos` **o** `poligono`, no los dos ni ninguno; sin nombre o repetida →
 `E_ZONA` y no se importa nada. Una zona con el nombre de otra del proyecto la reemplaza (aviso).

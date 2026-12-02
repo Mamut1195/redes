@@ -2,7 +2,8 @@
 
 ## 1. Sistema de coordenadas: lo primero
 
-Redes trabaja en metros proyectados (UTM). **No conviertas lon/lat a mano.**
+Redes reproyecta al CRS del proyecto al importar (F21-10, `crs.md`). **No conviertas nada a
+mano**: copia las coordenadas tal cual y declara su CRS.
 
 | Formato | Dónde está el CRS |
 |---|---|
@@ -10,11 +11,13 @@ Redes trabaja en metros proyectados (UTM). **No conviertas lon/lat a mano.**
 | Shapefile | `.prj` (WKT): busca `PROJCS["WGS_1984_UTM_Zone_17S"` o `GEOGCS` sin `PROJCS` (= grados) |
 | GeoPackage | tabla `gpkg_spatial_ref_sys` |
 
-- Si todas las X están en [−180, 180] y las Y en [−90, 90], son **grados**: rechaza y pide
-  reproyectar, por ejemplo `ogr2ogr -t_srs EPSG:32717 red_utm.geojson red.geojson`, o en QGIS
-  *Exportar → Guardar objetos como…* con SRC EPSG:32717.
+- Si todas las X están en [−180, 180] y las Y en [−90, 90], son **grados**: declara el
+  geográfico que dice el archivo (`EPSG:4326` en un GeoJSON RFC 7946) con `e` = longitud y
+  `n` = latitud; Redes los proyecta.
 - Ecuador continental: 17S (`EPSG:32717`) o 18S (`EPSG:32718`); `PSAD56` (`EPSG:24877`) en
-  catastros viejos: confirma con el usuario y pide reproyectar a WGS84 UTM.
+  catastros viejos: confirma con el usuario el CRS **y la transformación** (`EPSG:3990` del IGM
+  u otra, `crs.md` §3) y escríbelos en `proyecto.crs` y `proyecto.transformacion`.
+- El `.prj` de un Shapefile puede ir tal cual en `proyecto.crs` (WKT 1).
 - El CRS va a `proyecto.crs` del plan.
 
 ## 2. Leer el archivo

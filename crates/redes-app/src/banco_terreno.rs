@@ -190,7 +190,7 @@ fn triangulate(o: &Options) -> Result<Value, String> {
     let input = survey.tin_input();
     drop(survey);
     let t0 = Instant::now();
-    let terrain = Terrain::triangulate("banco", 32717, VerticalDatum::Egm2008, input)
+    let terrain = Terrain::triangulate("banco", VerticalDatum::Egm2008, input)
         .map_err(|c| format!("{} quiebres se cruzan", c.edges.len()))?;
     let tin_ms = ms(t0);
     let (z_us, z_hits) = time_z_at(&terrain);
@@ -248,7 +248,6 @@ fn assemble(o: &Options) -> Result<Value, String> {
     let t0 = Instant::now();
     let mut terrain = Terrain::triangulate(
         &format!("banco-{}", survey.points.len()),
-        32717,
         VerticalDatum::Egm2008,
         survey.tin_input(),
     )
@@ -317,7 +316,7 @@ fn open_project(o: &Options) -> Result<(Project, Option<String>), String> {
     let mut p = Project::new("Banco terreno", SITE_CRS);
     redes_core::ingest::import_plan(&mut p, &o.network_path())?;
     let input = demo_terrain::bench_survey(o.points, BENCH_SEED).tin_input();
-    let terrain = Terrain::triangulate("banco", 32717, VerticalDatum::Egm2008, input)
+    let terrain = Terrain::triangulate("banco", VerticalDatum::Egm2008, input)
         .map_err(|c| format!("{} quiebres se cruzan", c.edges.len()))?;
     p.terrain = Some(terrain);
     Ok((p, Some(refused)))

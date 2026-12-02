@@ -67,6 +67,7 @@ metía un PNEZD mal sin avisar) ya no existe; todo levantamiento entra como `red
 | Origen | Lee |
 |---|---|
 | Contrato, cotas (solera, clave, rasante, tapa, recubrimiento), validación | `references/plan.md` |
+| **Sistemas de coordenadas**: reconocer el CRS y el datum, tabla EPSG, PSAD56 y su transformación, TMQ, cuándo preguntar | `references/crs.md` |
 | **Fichas de familia**: elegir familia y subtipo, cuándo preguntar, atributos opcionales del diseño (`redes ficha`) | `references/fichas-familia.md` |
 | **Topografía**: PNEZD/PENZD/NEZ, DXF de puntos y polilíneas 3D, LandXML (CgPoints, superficies), MDT; tabla de códigos; contrato `redes.topografia/1` | `references/topografia.md` |
 | EPA SWMM 5 `.inp` | `references/swmm.md` |
@@ -89,7 +90,8 @@ sus `.plan.json`.
    sin decirlo en la `fuente`.
 3. **Todo a SI**: m, mm (diámetros de tubo), L/s, m.c.a., kW. Lee la unidad del origen
    (`FLOW_UNITS`, `Units`, `$INSUNITS`, fila de unidades de la hoja); si no la declara, pregunta.
-   Las coordenadas no se convierten: se exige el CRS correcto.
+   Las coordenadas no se convierten: se copian tal cual y se declara su CRS; Redes reproyecta
+   (`references/crs.md`).
 4. **Solera ≠ clave.** solera = clave − DI solo con DI declarado; nunca al revés
    (`plan.md` §4).
 5. **Pregunta en vez de adivinar** (ver abajo). Si el usuario no sabe, elige la opción más
@@ -107,8 +109,10 @@ sus `.plan.json`.
 
 ## Preguntar (no adivinar)
 
-- **CRS** si el origen no lo declara (Ecuador: `EPSG:32717` 17S o `EPSG:32718` 18S; hemisferio
-  norte `EPSG:326NN`, p. ej. Colombia `32618`).
+- **CRS y datum horizontal** si el origen no los declara (`references/crs.md` §4 dice cómo
+  reconocerlos: `.prj`, carátula, magnitudes). PSAD56 exige además la **transformación**
+  publicada que use el proyecto (`EPSG:3990` del IGM Ecuador u otra, §3). TMQ y otras
+  transversas locales: pide su definición oficial.
 - **Datum vertical** de las cotas (`egm2008`, `egm96`, `elipsoidal` o `no_declarado`) si el
   origen no lo dice; nunca lo supongas (`references/topografia.md` §5).
 - **Sistema**: pluvial, sanitario o combinado, si el archivo no lo deja claro.

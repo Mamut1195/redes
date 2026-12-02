@@ -108,7 +108,7 @@ pub fn validar_finito(p: &Project) -> Result<(), String> {
 ///   of the terrain and of the network (F17-11, F17-12).
 /// - 5: the terrain's points, triangles, constraints and survey move to the binary
 ///   `redes.terreno/1` file beside the `.redes`, which cites it under `terrain.datos` (F21-06).
-pub const SCHEMA_VERSION: u32 = 5;
+pub const SCHEMA_VERSION: u32 = 6;
 
 /// Solo el campo `schema`: se mira cuando el proyecto no se pudo leer, para que un archivo de
 /// otra versión dé `E_PROJ_SCHEMA` y no un `E_FMT_PARSE` confuso sobre un campo que cambió.
@@ -479,7 +479,7 @@ mod tests {
             SurfacePoint::new(758002.0, 9797002.0, 2502.0),
             SurfacePoint::new(758010.0, 9797010.0, 2505.0),
         ];
-        p.terrain = Some(Terrain::build("nan", 32717, pts));
+        p.terrain = Some(Terrain::build("nan", pts));
         assert_eq!(p.terrain.as_ref().map(|t| t.points.len()).unwrap_or(0), 3);
         assert!(crate::project_io::validar_finito(&p).is_ok());
     }

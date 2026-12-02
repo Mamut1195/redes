@@ -19,7 +19,7 @@ plan, lee `plan.md`.
 | `Pressure` | `PSI`, `KPA`, `METERS`… | unidad en que se **informan** presiones; si no es la por defecto, confirma la de las consignas de válvula con el usuario |
 
 `[BACKDROP] UNITS` (`FEET`, `METERS`, `DEGREES`, `NONE`) es la unidad del mapa, independiente de
-`Units`. `DEGREES` → lon/lat: pide reproyectar.
+`Units`. `DEGREES` → lon/lat: pregunta el datum y declara el CRS geográfico (`crs.md`).
 
 ## 3. Secciones
 

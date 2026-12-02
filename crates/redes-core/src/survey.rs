@@ -11,7 +11,9 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::geom::P2;
-use crate::ingest::{check_crs, check_vertical_datum, reject_lonlat};
+use crate::ingest::{
+    IncomingCrs, SourceCrs, check_coordinates, check_vertical_datum, incoming_crs,
+};
 use crate::model::{Fuente, Project};
 use crate::terrain::{
     ClipRing, GridUse, PointClass, RingTest, SurfacePoint, Survey, SurveyChain, SurveyPoint,
@@ -37,7 +39,11 @@ pub struct SurveyFile {
     pub schema: String,
     #[serde(rename = "nombre")]
     pub name: String,
+    #[serde(default)]
     pub crs: String,
+    /// The datum shift to use where EPSG publishes several (PSAD56), e.g. `EPSG:3990` (F21-10).
+    #[serde(rename = "transformacion", default)]
+    pub transformation: String,
     #[serde(rename = "datum_vertical")]
     pub vertical_datum: VerticalDatum,
     #[serde(rename = "fuente", default)]
@@ -91,6 +97,9 @@ pub struct SurveyReport {
     pub nodos_malla: usize,
     pub vertices_tin: usize,
     pub triangulos: usize,
+    /// The reprojection applied to the survey (F21-10); absent when it came in the project's CRS.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reproyeccion: Option<String>,
     pub avisos: Vec<String>,
 }
 
@@ -100,6 +109,15 @@ pub struct SurveyReport {
 /// The file is parsed as it streams in, straight into the contract's types: no JSON tree of a
 /// survey of millions of points is ever held (that tree took 4.8 GB at 5 M points).
 pub fn import_survey(p: &mut Project, path: &Path) -> Result<SurveyReport, String> {
+    import_survey_from(p, path, &SourceCrs::default())
+}
+
+/// [`import_survey`] with the command line's `--crs` and `--transformacion`.
+pub fn import_survey_from(
+    p: &mut Project,
+    path: &Path,
+    given: &SourceCrs,
+) -> Result<SurveyReport, String> {
     let file = std::fs::File::open(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
     let parsed = serde_json::from_reader(std::io::BufReader::with_capacity(1 << 20, file));
     let survey = checked(parsed, || {
@@ -107,10 +125,9 @@ pub fn import_survey(p: &mut Project, path: &Path) -> Result<SurveyReport, Strin
         declared_schema(serde_json::from_reader(std::io::BufReader::new(file)))
     })?;
     let was_empty = p.is_empty();
-    let (terrain, report) = terrain_from(p, survey, path)?;
+    let (terrain, report, incoming) = terrain_from(p, survey, path, given)?;
     terrain.ensure_pyramid();
-    // `terrain_from` let it through: same CRS as the project, or an empty project that adopts it.
-    p.crs = report.crs.clone();
+    p.crs = incoming.project_crs.clone();
     p.fuentes.push(Fuente {
         app: terrain
             .survey
@@ -121,6 +138,8 @@ pub fn import_survey(p: &mut Project, path: &Path) -> Result<SurveyReport, Strin
         archivo: path.display().to_string(),
         formato: "topografia".into(),
         importado_en: crate::ingest::today(),
+        crs: Some(incoming.reprojection.source.id.clone()),
+        reprojection: incoming.record(),
     });
     p.terrain = Some(terrain);
     if was_empty {
@@ -140,26 +159,40 @@ pub fn survey_terrain(
     let survey = checked(serde_json::from_str(text), || {
         declared_schema(serde_json::from_str(text))
     })?;
-    terrain_from(p, survey, path)
+    terrain_from(p, survey, path, &SourceCrs::default()).map(|(t, r, _)| (t, r))
 }
 
 fn terrain_from(
     p: &Project,
-    file: SurveyFile,
+    mut file: SurveyFile,
     path: &Path,
-) -> Result<(Terrain, SurveyReport), String> {
-    let epsg = check_crs(p, &file.crs, "la topografía")?;
+    given: &SourceCrs,
+) -> Result<(Terrain, SurveyReport, IncomingCrs), String> {
+    const ORIGIN: &str = "la topografía";
+    let incoming = incoming_crs(p, &file.crs, &file.transformation, given, ORIGIN)?;
     let grid_origin = file
         .grid
         .as_ref()
         .map(|g| ("malla", g.northwest_center_e, g.northwest_center_n));
-    reject_lonlat(
+    check_coordinates(
+        &incoming.reprojection.source,
         file.points
             .iter()
             .map(|q| (q.number.as_str(), q.e, q.n))
             .chain(grid_origin),
-        "la topografía",
+        ORIGIN,
     )?;
+    if !incoming.reprojection.is_identity() {
+        if file.grid.is_some() {
+            return Err(format!(
+                "E_CRS: la malla de elevación viene en {} y el proyecto está en {}: una rejilla reproyectada deja de ser regular; recórtela y remuestréela en el CRS del proyecto en origen",
+                incoming.reprojection.source.id, incoming.project_crs
+            ));
+        }
+        for q in &mut file.points {
+            (q.e, q.n) = incoming.apply(q.e, q.n);
+        }
+    }
     let mut avisos = Vec::new();
     avisos.extend(check_vertical_datum(
         p.vertical_datum,
@@ -174,12 +207,7 @@ fn terrain_from(
             plan.input.points.len()
         ));
     }
-    if crate::ingest::epsg_de(&p.crs) != Some(epsg) {
-        avisos.push(format!(
-            "el proyecto estaba vacío y adopta el CRS de la topografía: EPSG:{epsg} (antes {})",
-            p.crs
-        ));
-    }
+    avisos.extend(incoming.adopted.clone());
 
     let name = if file.name.is_empty() {
         path.file_stem()
@@ -198,7 +226,7 @@ fn terrain_from(
         edge_origin,
         grid_use,
     } = plan;
-    let mut terrain = Terrain::triangulate(&name, epsg, file.vertical_datum, input)
+    let mut terrain = Terrain::triangulate(&name, file.vertical_datum, input)
         .map_err(|c| crossing_error(&c.edges, &vertex_number, &edge_origin))?;
     if terrain.tris.is_empty() {
         return Err(
@@ -208,7 +236,8 @@ fn terrain_from(
     }
     let report = SurveyReport {
         nombre: name,
-        crs: format!("EPSG:{epsg}"),
+        crs: incoming.project_crs.clone(),
+        reproyeccion: incoming.record(),
         datum_vertical: file.vertical_datum.key(),
         puntos: file.points.len(),
         por_clase,
@@ -228,7 +257,7 @@ fn terrain_from(
         holes: file.holes,
         grid: grid_use,
     });
-    Ok((terrain, report))
+    Ok((terrain, report, incoming))
 }
 
 /// Only the `schema` of a file that did not read as the contract: another version must say so,

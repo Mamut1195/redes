@@ -22,7 +22,7 @@ fn bench_project(points: usize, links: usize, dir: &std::path::Path) -> Project 
     redes_core::ingest::import_plan(&mut p, &plan).expect("imports the network");
     let input = demo_terrain::bench_survey(points, BENCH_SEED).tin_input();
     p.terrain = Some(
-        Terrain::triangulate("banco", 32717, VerticalDatum::Egm2008, input)
+        Terrain::triangulate("banco", VerticalDatum::Egm2008, input)
             .expect("the bench breaklines do not cross"),
     );
     p

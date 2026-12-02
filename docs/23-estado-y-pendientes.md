@@ -13,7 +13,7 @@ Documento de traspaso: qué está hecho, qué falta y por dónde seguir. Las cif
 | Cantidades | `redes cantidades`: unidades, longitudes por DN/material, volúmenes, pesos, discrepancias y CSV |
 | CAD | ida y vuelta DXF sin pérdida (46 familias y 7 arcos vuelven idénticos), **bloques con atributos** por familia y GeoJSON con atributos |
 | Calidad | **618 pruebas** en 41 binarios de prueba (con Blender instalado; las de Blender se saltan sin él), arnés de **219 mutaciones** (las que tiene `scripts/mutar.ps1`, 01/12, con las 9 de F21-06 B, las 6 de F21-11 y `terreno-rejilla-gruesa` de F21-00, las 6 de F20-15, las 6 del consejo de F20-13 y las 7 del consejo de F20-15; pasada completa el 01/12: 196 en 37,8 min, 0 supervivientes, con 3 patrones renovados tras F20, `docs/21` §4.13), CI en GitHub |
-| Formato (F15-01, D10, F21-06) | solo se abre la versión vigente: `redes.project/5`, con el terreno en `<nombre>.<hash>.redes-terreno` junto al `.redes` (`redes.terreno/1`, F21-06) (otra versión → `E_PROJ_SCHEMA`, con pista para regenerar desde la entrega) y `redes.plan/1` (otra → `E_FMT_VERSION`); sin migraciones antes de v1; demos de `demo/` regeneradas a `/5` con su archivo de terreno (F21-06) |
+| Formato (F15-01, D10, F21-06, F21-10) | solo se abre la versión vigente: `redes.project/6` (sin `terrain.epsg`; `fuentes[]` con `crs` y `reproyeccion`), con el terreno en `<nombre>.<hash>.redes-terreno` junto al `.redes` (`redes.terreno/1`, F21-06) (otra versión → `E_PROJ_SCHEMA`, con pista para regenerar desde la entrega) y `redes.plan/1` (otra → `E_FMT_VERSION`); sin migraciones antes de v1; demos de `demo/` regeneradas a `/6` con su archivo de terreno (F21-06, F21-10) |
 | Revisor (F13) | `redes validar` geométrico con panel Validación (F13-01, D6), `redes perfil` con botón Perfil en el inspector (F13-02), observaciones con historial (`objeto observar/observaciones/cerrar-observacion`, panel en el inspector, `redes.project/3`, F13-03, D7; sin conversión de `.redes` anteriores), `redes proyecto diff` (F13-05, compara estado y cada observación por id), `redes acta` en CSV (Excel, BOM y «;») o HTML imprimible (F13-04, sin autor si no se registró, D2), `redes importar reimportar` (F13-06, D9: empareja por código, conserva estados y observaciones, reinicia a pendiente el aprobado cuyo diseño cambió y exige `--aceptar-bajas` para dar de baja objetos con revisión) |
 | Índices (F14-01) | `Project` indexa por id, por código y nodo → tramos (`indice.rs`, no se serializa; se rehace al abrir y al reimportar); 50k tramos: ingesta 91 s → 485 ms, escena 4,0 s → 49 ms, reimportar 167 s → 912 ms (`docs/21` §4.1). Un código dado de baja se puede reutilizar: la unicidad de códigos al abrir solo cuenta objetos vivos (los ids, todos). **D11**: nodos y tramos vivos comparten un único espacio de códigos; `add_node`/`add_link` rechazan el choque (`E_STATE_DUPLICATE_NAME`) y la ingesta lo descarta con aviso. La app busca por código con el índice (`node_by_code_mut`) |
 | Pase 3D (F14-02, F14-03) | La cámara no regenera la malla (`ClaveMalla`, exageración vertical en la matriz, `rebuild()` sin `build_opts` en `--gpu3d`) y el búfer no se copia por frame (`Arc<[u8]>`, `Geometria::tomar`). Ciudad: cambio de cámara 6,03 ms → 0,008 ms; 30 → 0 regeneraciones en 30 cambios; 3,6 MB → 0 copiados por frame (`docs/21` §4.2). La escena `--snap pozos` vuelve a mostrar el pozo (miraba a un punto fijo de un demo anterior; lienzo vacío con y sin `--gpu3d`) |
@@ -53,6 +53,18 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **F21-10 hecho (01/12, sistemas de coordenadas y reproyección; pendiente del consejo, D25).**
+  `redes_core::crs` (Rust propio, sin PROJ): tabla EPSG de la región, cadenas PROJ y WKT 1,
+  transversa de Mercator de Krüger, Helmert y las nulas SIRGAS/MAGNA de EPSG. `importar
+  plan|topografia|dxf` y `reimportar` aceptan `--crs` y `--transformacion`, reproyectan una vez al
+  CRS del proyecto y anotan `crs` y `reproyeccion` en `fuentes`; PSAD56 exige transformación
+  (EPSG:3990 del IGM Ecuador u otra) y sin ella da `E_CRS`. `exportar dxf|geojson --crs`; el DXF
+  lleva su CRS en `REDES_INFO`. El inspector muestra latitud y longitud. `Terrain.epsg` sale:
+  `redes.project/6`, demos regeneradas. Skill: `references/crs.md`. Capturas en `out/f21-10/`.
+  **Falta:** parámetros oficiales de TMQ (hoy cadena PROJ que da el usuario), SIRGAS-ECU sin
+  código EPSG, puntos de control publicados por IGM/IGAC (las pruebas de datum comparan con PROJ
+  9.8.1 y los ejemplos de EPSG GN 7-2 y del Ordnance Survey), `proyecto nuevo` sin `--crs` sigue
+  dando EPSG:32717 por omisión (ticket propuesto).
 - **F21-11 hecho (01/12, la GPU que tenga el usuario; pendiente del consejo).** La vista GPU es la
   de siempre (sin `--gpu3d`); `--cpu` o `REDES_GPU3D=0` fuerzan el pintor, que también dibuja
   corte, explosión y rayos X y toma el relevo si a los 20 s no hay adaptador. La app pide a Rune la

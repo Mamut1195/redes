@@ -55,7 +55,7 @@ fn terreno() -> Terrain {
         }
         y += 12.0;
     }
-    Terrain::build("levantamiento-cerro-san-bartolo", 32717, pts)
+    Terrain::build("levantamiento-cerro-san-bartolo", pts)
 }
 
 /// Genera la ciudad completa.
@@ -69,12 +69,14 @@ pub fn ciudad() -> Project {
             archivo: "levantamiento-cerro-san-bartolo.dxf".into(),
             formato: "dxf".into(),
             importado_en: "2026-11-18".into(),
+            ..Default::default()
         },
         Fuente {
             app: "SWMM".into(),
             archivo: "alcantarillado-san-bartolo.inp".into(),
             formato: "swmm".into(),
             importado_en: "2026-11-18".into(),
+            ..Default::default()
         },
     ];
 

@@ -424,19 +424,50 @@ fn a_survey_in_the_northern_hemisphere_enters() {
     let mut p = Project::new("norte", "EPSG:32717");
     import_json(&mut p, "norte", &doc).expect("326NN is UTM WGS 84");
     assert_eq!(p.crs, "EPSG:32618");
-    assert_eq!(p.terrain.as_ref().unwrap().epsg, 32618);
 }
 
+/// F21-10: a PSAD56 survey is reprojected point by point with the transformation it names; the
+/// heights stay as surveyed.
 #[test]
-fn a_survey_in_another_zone_or_in_degrees_is_e_crs() {
+fn a_survey_in_psad56_is_reprojected_with_its_named_transformation_and_stops_without_one() {
     let mut p = Project::new("zona", "EPSG:32717");
     import_json(&mut p, "base", &square(vec![])).unwrap();
     p.commit("base");
     let mut doc = square(vec![]);
-    doc["crs"] = json!("EPSG:32718");
-    let err = import_json(&mut p, "zona", &doc).unwrap_err();
-    assert!(err.starts_with("E_CRS:"), "{err}");
+    doc["crs"] = json!("EPSG:24877");
+    let err = import_json(&mut p, "sin-transformacion", &doc).unwrap_err();
+    assert!(
+        err.starts_with("E_CRS:") && err.contains("EPSG:3990"),
+        "{err}"
+    );
+    doc["transformacion"] = json!("EPSG:3990");
+    import_json(&mut p, "psad56", &doc).expect("reprojected");
+    let survey = p.terrain.as_ref().unwrap().survey.as_ref().unwrap();
+    let first = &survey.points[0];
+    assert!(
+        (first.e - 760_000.0).abs() > 200.0,
+        "moved by the datum shift: {}",
+        first.e
+    );
+    assert_eq!(first.z, 2500.0);
+    let fuente = p.fuentes.last().unwrap();
+    assert!(
+        fuente
+            .reprojection
+            .as_deref()
+            .unwrap()
+            .contains("EPSG:3990")
+    );
+    let mut gridded = square(vec![]);
+    gridded["crs"] = json!("EPSG:24877");
+    gridded["transformacion"] = json!("EPSG:3990");
+    gridded["malla"] = grid(2, 2, vec![2400.0; 4]);
+    let err = import_json(&mut p, "malla-psad56", &gridded).unwrap_err();
+    assert!(err.contains("rejilla reproyectada"), "{err}");
+}
 
+#[test]
+fn a_survey_in_degrees_under_a_projected_crs_is_e_crs() {
     let doc = json!({
         "schema": "redes.topografia/1", "nombre": "g", "crs": "EPSG:32717",
         "datum_vertical": "no_declarado",

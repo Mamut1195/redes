@@ -18,6 +18,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::catalogue::{Assignment, Network};
+use crate::crs::{Crs, Reprojection};
 use crate::families::Value;
 use crate::geom::{P2, P3};
 use crate::model::{Dato, ElementId, EstadoObjeto, Fuente, Link, Node, Project};
@@ -38,6 +39,10 @@ pub struct ImportReport {
     /// Catalogues the plan named and that were assigned (F20-00f).
     #[serde(default)]
     pub catalogos: usize,
+    /// The reprojection applied to the delivery, with its datum shift (F21-10); `None` when it
+    /// came in the project's CRS.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reproyeccion: Option<String>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -109,10 +114,13 @@ fn comprobar_version_plan(crudo: &serde_json::Value) -> Result<(), String> {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PlanProyecto {
     pub nombre: String,
-    /// CRS declarado (`EPSG:326NN` o `EPSG:327NN`, UTM WGS 84). Obligatorio en la práctica:
-    /// vacío → `E_CRS` (F12-13). Antes se suponía EPSG:32717 en silencio.
+    /// Declared CRS (EPSG code, PROJ string or WKT, F21-10). Empty and without `--crs` → `E_CRS`
+    /// (F12-13): it used to default to EPSG:32717 silently.
     #[serde(default)]
     pub crs: String,
+    /// The datum transformation to use, when EPSG publishes several (PSAD56): `EPSG:3990`…
+    #[serde(rename = "transformacion", default)]
+    pub transformation: String,
     /// Vertical datum of the heights (F17-12). Absent means undeclared, never a guess.
     #[serde(default)]
     pub datum_vertical: VerticalDatum,
@@ -123,65 +131,197 @@ pub struct PlanProyecto {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Sistema de coordenadas (F12-13): se declara, se comprueba y no se reproyecta nunca.
+// Coordinate reference system (F12-13, F21-10): declared, never guessed, reprojected once here.
 
-/// Código EPSG de un CRS escrito como `EPSG:32717` (o solo `32717`).
-pub fn epsg_de(crs: &str) -> Option<u32> {
-    let t = crs.trim();
-    let num = t
-        .get(..5)
-        .filter(|p| p.eq_ignore_ascii_case("EPSG:"))
-        .map(|_| &t[5..])
-        .unwrap_or(t);
-    num.trim().parse().ok()
+/// What the command line says about a delivery's CRS, for a file that does not declare it
+/// (`--crs`, `--transformacion`).
+#[derive(Clone, Debug, Default)]
+pub struct SourceCrs {
+    pub crs: Option<String>,
+    pub transformation: Option<String>,
+    /// The delivery goes into a scratch project standing for one that has content (a reimport):
+    /// it is reprojected to that project's CRS, never adopted.
+    pub keep_project_crs: bool,
 }
 
-/// WGS 84 / UTM, north (`EPSG:32601`…`32660`) or south (`32701`…`32760`) hemisphere (F17-12).
-/// Redes works in UTM metres and never reprojects.
-pub fn is_wgs84_utm(epsg: u32) -> bool {
-    (32601..=32660).contains(&epsg) || (32701..=32760).contains(&epsg)
+/// How a delivery reaches the project: the reprojection to apply to its coordinates, the CRS the
+/// project ends up in, and the warning when an empty project adopts the delivery's CRS.
+#[derive(Clone, Debug)]
+pub struct IncomingCrs {
+    pub reprojection: Reprojection,
+    pub project_crs: String,
+    pub adopted: Option<String>,
 }
 
-/// ¿Parecen grados (lon/lat) y no metros UTM? Un UTM tiene E de cientos de miles y N de millones.
-fn parece_lonlat(e: f64, n: f64) -> bool {
-    e.abs() <= 180.0 && n.abs() <= 90.0
+impl IncomingCrs {
+    pub fn apply(&self, e: f64, n: f64) -> (f64, f64) {
+        self.reprojection.apply(e, n)
+    }
+
+    /// What `fuentes` and the report record: empty when nothing was reprojected.
+    pub fn record(&self) -> Option<String> {
+        (!self.reprojection.is_identity()).then(|| self.reprojection.description.clone())
+    }
 }
 
-/// Comprueba el CRS de lo que entra contra el del proyecto. Devuelve el EPSG a usar.
+/// One declaration from the file or the command line; both and different is an error, not a
+/// choice.
+fn one_declaration(
+    in_file: &str,
+    given: Option<&str>,
+    what: &str,
+    origen: &str,
+) -> Result<Option<String>, String> {
+    let in_file = Some(in_file.trim()).filter(|s| !s.is_empty());
+    let given = given.map(str::trim).filter(|s| !s.is_empty());
+    match (in_file, given) {
+        (Some(f), Some(g)) if f != g => Err(format!(
+            "E_CRS: {origen} declara {what} «{f}» y la orden pide «{g}»; quite una de las dos"
+        )),
+        (f, g) => Ok(f.or(g).map(str::to_string)),
+    }
+}
+
+/// Reads the delivery's CRS against the project's and builds the reprojection (F21-10).
 ///
-/// - CRS ausente, ilegible o que no es UTM WGS 84 (norte o sur) → `E_CRS`.
-/// - Distinto del proyecto → `E_CRS` (no se reproyecta), salvo que el proyecto esté vacío: entonces
-///   adopta el del plan, porque no hay nada que desalinear.
-/// - Un terreno ya cargado con otro EPSG → `E_CRS`.
-pub(crate) fn check_crs(p: &Project, crs: &str, origen: &str) -> Result<u32, String> {
-    if crs.trim().is_empty() {
-        return Err(format!(
-            "E_CRS: {origen} no declara su sistema de coordenadas (p. ej. \"EPSG:32717\")"
-        ));
-    }
-    let Some(epsg) = epsg_de(crs) else {
-        return Err(format!("E_CRS: {origen}: CRS ilegible «{crs}»"));
+/// - No CRS in the file nor `--crs` → `E_CRS`.
+/// - An empty project adopts a projected delivery's CRS (there is nothing to misalign); with a
+///   geographic delivery it keeps its own, since a project works in metres.
+/// - Otherwise the delivery is reprojected to the project's CRS, with the datum shift EPSG
+///   publishes, or the one the delivery names where there are several (PSAD56).
+pub fn incoming_crs(
+    p: &Project,
+    crs_in_file: &str,
+    transformation_in_file: &str,
+    given: &SourceCrs,
+    origen: &str,
+) -> Result<IncomingCrs, String> {
+    let declared = one_declaration(crs_in_file, given.crs.as_deref(), "el CRS", origen)?
+        .ok_or_else(|| {
+            format!(
+                "E_CRS: {origen} no declara su sistema de coordenadas: dígalo en el archivo o con --crs (p. ej. EPSG:32717, EPSG:24877)"
+            )
+        })?;
+    let transformation = one_declaration(
+        transformation_in_file,
+        given.transformation.as_deref(),
+        "la transformación",
+        origen,
+    )?;
+    let source = Crs::parse(&declared).map_err(|e| with_origin(e, origen))?;
+    let adopts = p.is_empty() && !given.keep_project_crs && !source.is_geographic();
+    let target = if adopts {
+        source.clone()
+    } else {
+        Crs::parse_projected(&p.crs)
+            .map_err(|e| with_origin(e, &format!("el proyecto ({})", p.crs)))?
     };
-    if !is_wgs84_utm(epsg) {
-        return Err(format!(
-            "E_CRS: {origen} está en EPSG:{epsg}; Redes solo admite UTM WGS 84 en metros: EPSG:326NN (norte) o EPSG:327NN (sur), p. ej. 32717 = 17S. Reproyecte en origen"
-        ));
+    let reprojection = Reprojection::new(&source, &target, transformation.as_deref())
+        .map_err(|e| with_origin(e, origen))?;
+    let adopted = (adopts && Crs::parse(&p.crs).ok().as_ref() != Some(&source)).then(|| {
+        format!(
+            "el proyecto estaba vacío y adopta el CRS de {origen}: {} (antes {})",
+            source.id, p.crs
+        )
+    });
+    Ok(IncomingCrs {
+        project_crs: target.id.clone(),
+        reprojection,
+        adopted,
+    })
+}
+
+fn with_origin(e: String, origen: &str) -> String {
+    match e.strip_prefix("E_CRS: ") {
+        Some(rest) => format!("E_CRS: {origen}: {rest}"),
+        None => e,
     }
-    if !p.is_empty() && epsg_de(&p.crs) != Some(epsg) {
-        return Err(format!(
-            "E_CRS: {origen} está en EPSG:{epsg} y el proyecto en {}; Redes no reproyecta",
-            p.crs
-        ));
+}
+
+/// Coordinates that do not fit the declared CRS: degrees under a projected CRS (a GeoJSON in
+/// lon/lat passed off as UTM would land thousands of kilometres away) or metres under a
+/// geographic one.
+pub(crate) fn check_coordinates<'a>(
+    source: &Crs,
+    points: impl Iterator<Item = (&'a str, f64, f64)>,
+    origen: &str,
+) -> Result<(), String> {
+    let degrees = |e: f64, n: f64| e.abs() <= 180.0 && n.abs() <= 90.0;
+    let geographic = source.is_geographic();
+    let bad: Vec<String> = points
+        .filter(|(_, e, n)| degrees(*e, *n) != geographic)
+        .map(|(what, e, n)| format!("{what} ({e}, {n})"))
+        .take(3)
+        .collect();
+    if bad.is_empty() {
+        return Ok(());
     }
-    if let Some(t) = &p.terrain
-        && t.epsg != epsg
-    {
-        return Err(format!(
-            "E_CRS: el terreno del proyecto está en EPSG:{} y {origen} en EPSG:{epsg}",
-            t.epsg
-        ));
+    Err(if geographic {
+        format!(
+            "E_CRS: {origen} declara {} (grados: e = longitud, n = latitud) y trae coordenadas fuera de ±180/±90: {}",
+            source.id,
+            bad.join(", ")
+        )
+    } else {
+        format!(
+            "E_CRS: {origen} trae coordenadas que parecen grados lon/lat, no metros de {}: {}. Si son grados, declare el CRS geográfico (EPSG:4326, 4674, 4686, 4248…)",
+            source.id,
+            bad.join(", ")
+        )
+    })
+}
+
+/// Every plan coordinate, named for the messages.
+fn plan_coordinates(plan: &Plan) -> impl Iterator<Item = (&str, f64, f64)> {
+    let terrain = plan
+        .terreno
+        .iter()
+        .map(|v| ("punto de terreno", v[0], v[1]));
+    let objects = plan.objetos.iter().flat_map(|o| match o {
+        PlanObjeto::Nodo { codigo, e, n, .. } => vec![(codigo.as_str(), *e, *n)],
+        PlanObjeto::Arco {
+            codigo, vertices, ..
+        } => vertices
+            .iter()
+            .filter(|v| v.len() >= 2)
+            .map(|v| (codigo.as_str(), v[0], v[1]))
+            .collect(),
+    });
+    let zone_vertices = plan
+        .zonas
+        .iter()
+        .map(|z| &z.zone)
+        .flat_map(|z| z.polygon.iter().map(move |v| (z.name.as_str(), v[0], v[1])));
+    terrain.chain(objects).chain(zone_vertices)
+}
+
+/// Moves every plan coordinate to the project's CRS; heights are not touched.
+fn reproject_plan(plan: &mut Plan, incoming: &IncomingCrs) {
+    if incoming.reprojection.is_identity() {
+        return;
     }
-    Ok(epsg)
+    let move_xy = |x: &mut f64, y: &mut f64| (*x, *y) = incoming.apply(*x, *y);
+    for v in &mut plan.terreno {
+        let [x, y, _] = v;
+        move_xy(x, y);
+    }
+    for o in &mut plan.objetos {
+        match o {
+            PlanObjeto::Nodo { e, n, .. } => move_xy(e, n),
+            PlanObjeto::Arco { vertices, .. } => {
+                for v in vertices.iter_mut().filter(|v| v.len() >= 2) {
+                    let (head, tail) = v.split_at_mut(1);
+                    move_xy(&mut head[0], &mut tail[0]);
+                }
+            }
+        }
+    }
+    for z in &mut plan.zonas {
+        for v in &mut z.zone.polygon {
+            let [x, y] = v;
+            move_xy(x, y);
+        }
+    }
 }
 
 /// Compares the vertical datum of what comes in with the project's network heights and its
@@ -218,26 +358,6 @@ pub(crate) fn check_vertical_datum(
         )),
         _ => None,
     })
-}
-
-/// Rechaza coordenadas en grados: un GeoJSON o un Excel en lon/lat que llega como si fuera UTM
-/// quedaría a miles de kilómetros (o todo en un punto).
-pub(crate) fn reject_lonlat<'a>(
-    puntos: impl Iterator<Item = (&'a str, f64, f64)>,
-    origen: &str,
-) -> Result<(), String> {
-    let malos: Vec<String> = puntos
-        .filter(|(_, e, n)| parece_lonlat(*e, *n))
-        .map(|(que, e, n)| format!("{que} ({e}, {n})"))
-        .take(3)
-        .collect();
-    if malos.is_empty() {
-        return Ok(());
-    }
-    Err(format!(
-        "E_CRS: {origen} trae coordenadas que parecen grados lon/lat, no metros UTM: {}. Proyéctelas a UTM en origen; Redes no reproyecta",
-        malos.join(", ")
-    ))
 }
 
 /// Un objeto del plan. Los nombres de campo son el contrato: uno desconocido se rechaza con
@@ -362,6 +482,7 @@ const ZONE_CATALOGUE_FIELDS: &[&str] = &["archivo", "red"];
 const CAMPOS_PROYECTO: &[&str] = &[
     "nombre",
     "crs",
+    "transformacion",
     "datum_vertical",
     "fuente_app",
     "fuente_archivo",
@@ -641,42 +762,47 @@ fn interpolar_z(planta: &[P2], z0: f64, z1: f64) -> Vec<P3> {
 /// All or nothing: a catalogue the plan names that cannot be imported or assigned fails the whole
 /// plan with the catalogue's own error, and the project stays as it was (F20-00f).
 pub fn import_plan(p: &mut Project, path: &Path) -> Result<ImportReport, String> {
+    import_plan_from(p, path, &SourceCrs::default())
+}
+
+/// [`import_plan`] with the command line's `--crs` and `--transformacion`.
+pub fn import_plan_from(
+    p: &mut Project,
+    path: &Path,
+    given: &SourceCrs,
+) -> Result<ImportReport, String> {
     let mut work = p.clone();
-    let rep = import_plan_into(&mut work, path)?;
+    let rep = import_plan_into(&mut work, path, given)?;
     *p = work;
     Ok(rep)
 }
 
-fn import_plan_into(p: &mut Project, path: &Path) -> Result<ImportReport, String> {
+fn import_plan_into(
+    p: &mut Project,
+    path: &Path,
+    given: &SourceCrs,
+) -> Result<ImportReport, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
     let crudo: serde_json::Value =
         serde_json::from_str(&text).map_err(|e| format!("E_FMT_PARSE: {e}"))?;
     comprobar_version_plan(&crudo)?;
     revisar_campos(&crudo)?;
-    let plan: Plan = serde_json::from_str(&text).map_err(|e| format!("E_FMT_PARSE: {e}"))?;
-    // F12-13: el CRS se comprueba antes de tocar nada.
-    let epsg = check_crs(p, &plan.proyecto.crs, "el plan")?;
+    let mut plan: Plan = serde_json::from_str(&text).map_err(|e| format!("E_FMT_PARSE: {e}"))?;
+    // F12-13: the CRS is checked before anything is touched.
+    let incoming = incoming_crs(
+        p,
+        &plan.proyecto.crs,
+        &plan.proyecto.transformation,
+        given,
+        "el plan",
+    )?;
+    check_coordinates(
+        &incoming.reprojection.source,
+        plan_coordinates(&plan),
+        "el plan",
+    )?;
+    reproject_plan(&mut plan, &incoming);
     let was_empty = p.is_empty();
-    let terreno = plan
-        .terreno
-        .iter()
-        .map(|v| ("punto de terreno", v[0], v[1]));
-    let objetos = plan.objetos.iter().flat_map(|o| match o {
-        PlanObjeto::Nodo { codigo, e, n, .. } => vec![(codigo.as_str(), *e, *n)],
-        PlanObjeto::Arco {
-            codigo, vertices, ..
-        } => vertices
-            .iter()
-            .filter(|v| v.len() >= 2)
-            .map(|v| (codigo.as_str(), v[0], v[1]))
-            .collect(),
-    });
-    let zone_vertices = plan
-        .zonas
-        .iter()
-        .map(|z| &z.zone)
-        .flat_map(|z| z.polygon.iter().map(move |v| (z.name.as_str(), v[0], v[1])));
-    reject_lonlat(terreno.chain(objetos).chain(zone_vertices), "el plan")?;
     let zones: Vec<Zone> = plan.zonas.iter().map(|z| z.zone.clone()).collect();
     check_zones(&zones)?;
     let datum = plan.proyecto.datum_vertical;
@@ -696,12 +822,8 @@ fn import_plan_into(p: &mut Project, path: &Path) -> Result<ImportReport, String
         datum,
         "el plan",
     )?);
-    if epsg_de(&p.crs) != Some(epsg) {
-        rep.avisos.push(format!(
-            "el proyecto estaba vacío y adopta el CRS del plan: EPSG:{epsg} (antes {})",
-            p.crs
-        ));
-    }
+    rep.avisos.extend(incoming.adopted.clone());
+    rep.reproyeccion = incoming.record();
     // Fuente de los `datos` que salen de un campo del plan (cota_eje, alto_m…).
     let fuente_plan = {
         let app = if plan.proyecto.fuente_app.is_empty() {
@@ -728,7 +850,7 @@ fn import_plan_into(p: &mut Project, path: &Path) -> Result<ImportReport, String
             .map(|v| SurfacePoint::new(v[0], v[1], v[2]))
             .collect::<Vec<_>>();
         rep.puntos_terreno = pts.len();
-        let mut tin = Terrain::build(&plan.proyecto.nombre, epsg, pts);
+        let mut tin = Terrain::build(&plan.proyecto.nombre, pts);
         tin.vertical_datum = datum;
         p.terrain = Some(tin);
     }
@@ -1071,11 +1193,13 @@ fn import_plan_into(p: &mut Project, path: &Path) -> Result<ImportReport, String
         },
         formato: "plan".into(),
         importado_en: today(),
+        crs: Some(incoming.reprojection.source.id.clone()),
+        reprojection: incoming.record(),
     });
     if !plan.proyecto.nombre.is_empty() {
         p.name = plan.proyecto.nombre.clone();
     }
-    p.crs = format!("EPSG:{epsg}");
+    p.crs = incoming.project_crs.clone();
     if datum.is_declared() {
         p.vertical_datum = datum;
     }
@@ -1232,9 +1356,17 @@ fn default_subtype(family: &str) -> String {
 /// la skill `skills/redes-ingesta`, que escribe un `redes.plan/1` (D5). Antes se adivinaba la
 /// familia por el nombre de la capa; esa heurística se retiró (F12-09).
 ///
-/// `_tolerance` ya no se usa (era la del enganche de extremos de la heurística); se conserva para
-/// no romper a quien llama.
-pub fn import_dxf(p: &mut Project, path: &Path, _tolerance: f64) -> Result<ImportReport, String> {
+/// The CRS comes from the `REDES|1|CRS|` line Redes writes (F21-10) or from `--crs`.
+pub fn import_dxf(p: &mut Project, path: &Path) -> Result<ImportReport, String> {
+    import_dxf_from(p, path, &SourceCrs::default())
+}
+
+/// [`import_dxf`] with the command line's `--crs` and `--transformacion`.
+pub fn import_dxf_from(
+    p: &mut Project,
+    path: &Path,
+    given: &SourceCrs,
+) -> Result<ImportReport, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
     let pairs = dxf_pairs(&text);
     if pairs.is_empty() || !pairs.iter().any(|(c, v)| c == "0" && v == "EOF") {
@@ -1247,12 +1379,24 @@ pub fn import_dxf(p: &mut Project, path: &Path, _tolerance: f64) -> Result<Impor
                 .into(),
         );
     }
+    // A layer with nothing to import is not a Redes drawing, whatever its CRS says.
+    if !textos.iter().any(|t| is_readable_object(t)) {
+        return Err(NO_OBJECTS_IN_INFO.into());
+    }
+    let crs_in_file = textos
+        .iter()
+        .find_map(|t| t.strip_prefix(crate::export::CRS_INFO_PREFIX))
+        .unwrap_or("");
+    let incoming = incoming_crs(p, crs_in_file, "", given, "el DXF")?;
     let mut rep = ImportReport {
         formato: "dxf".into(),
+        reproyeccion: incoming.record(),
         ..Default::default()
     };
+    rep.avisos.extend(incoming.adopted.clone());
     let was_empty = p.is_empty();
-    importar_de_capa_info(p, &textos, &mut rep)?;
+    importar_de_capa_info(p, &textos, &incoming, &mut rep)?;
+    p.crs = incoming.project_crs.clone();
     if was_empty {
         p.center_origin();
     }
@@ -1264,6 +1408,8 @@ pub fn import_dxf(p: &mut Project, path: &Path, _tolerance: f64) -> Result<Impor
             .unwrap_or_default(),
         formato: "dxf".into(),
         importado_en: today(),
+        crs: Some(incoming.reprojection.source.id.clone()),
+        reprojection: incoming.record(),
     });
     p.commit("importar dxf");
     Ok(rep)
@@ -1298,12 +1444,34 @@ fn textos_redes_info(pairs: &[(String, String)]) -> Vec<String> {
     textos
 }
 
+/// A `REDES|1|N` line with its fields and a legible plan position, or a `REDES|1|L` line with its
+/// fields: what [`importar_de_capa_info`] can turn into an object.
+fn is_readable_object(text: &str) -> bool {
+    let Some(rest) = text.strip_prefix("REDES|1|") else {
+        return false;
+    };
+    let fields: Vec<&str> = rest.split('|').collect();
+    match fields.first() {
+        Some(&"N") => {
+            fields.len() >= 10
+                && fields[5].parse::<f64>().is_ok()
+                && fields[6].parse::<f64>().is_ok()
+        }
+        Some(&"L") => fields.len() >= 7,
+        _ => false,
+    }
+}
+
+const NO_OBJECTS_IN_INFO: &str =
+    "E_FMT_NOT_REDES: la capa REDES_INFO no trae ningún objeto legible (REDES|1|N/L)";
+
 /// Reconstruye el proyecto desde los textos de `REDES_INFO`.
 ///
 /// Si la capa no trae ni un objeto legible devuelve `E_FMT_NOT_REDES` sin tocar el proyecto.
 fn importar_de_capa_info(
     p: &mut Project,
     textos: &[String],
+    incoming: &IncomingCrs,
     rep: &mut ImportReport,
 ) -> Result<(), String> {
     let mut attrs: std::collections::BTreeMap<String, std::collections::BTreeMap<String, Value>> =
@@ -1366,6 +1534,7 @@ fn importar_de_capa_info(
         let x = campos[5].parse::<f64>().ok();
         let y = campos[6].parse::<f64>().ok();
         let (Some(x), Some(y)) = (x, y) else { continue };
+        let (x, y) = incoming.apply(x, y);
         // Una cota vacía o ilegible queda ausente (F12-03): ni 0 ni «tapa − 1».
         let cota = |s: &str| s.trim().parse::<f64>().ok().filter(|v| v.is_finite());
         let (zr, zs, zt) = (cota(campos[7]), cota(campos[8]), cota(campos[9]));
@@ -1430,7 +1599,10 @@ fn importar_de_capa_info(
             .split(';')
             .filter_map(|v| {
                 let c: Vec<f64> = v.split(',').filter_map(|n| n.parse().ok()).collect();
-                (c.len() == 3).then(|| P3::new(c[0], c[1], c[2]))
+                (c.len() == 3).then(|| {
+                    let (x, y) = incoming.apply(c[0], c[1]);
+                    P3::new(x, y, c[2])
+                })
             })
             .collect();
         if trazado.len() < 2 {
@@ -1520,14 +1692,15 @@ fn importar_de_capa_info(
         }
     }
 
-    let zones = zones_of_info(textos, rep);
+    let mut zones = zones_of_info(textos, rep);
+    for v in zones.iter_mut().flat_map(|z| z.polygon.iter_mut()) {
+        let (x, y) = incoming.apply(v[0], v[1]);
+        *v = [x, y];
+    }
     store_zones(p, &zones, rep);
 
     if nodos_creados == 0 && arcos_creados == 0 {
-        return Err(
-            "E_FMT_NOT_REDES: la capa REDES_INFO no trae ningún objeto legible (REDES|1|N/L)"
-                .into(),
-        );
+        return Err(NO_OBJECTS_IN_INFO.into());
     }
     rep.nodos = nodos_creados;
     rep.arcos = arcos_creados;
@@ -1694,7 +1867,8 @@ mod tests {
     fn la_vuelta_del_dxf_no_rellena_cotas_ni_dn() {
         let texto = |s: &str| format!("0\nTEXT\n8\nREDES_INFO\n10\n0\n20\n0\n30\n0\n1\n{s}\n");
         let dxf = format!(
-            "0\nSECTION\n2\nENTITIES\n{}{}{}{}0\nENDSEC\n0\nEOF\n",
+            "0\nSECTION\n2\nENTITIES\n{}{}{}{}{}0\nENDSEC\n0\nEOF\n",
+            texto("REDES|1|CRS|EPSG:32717"),
             texto("REDES|1|N|saneamiento.pozo|inspeccion|PZ-001|pendiente|0|0||98.0|"),
             texto("REDES|1|N|saneamiento.pozo|inspeccion|PZ-002|pendiente|10|0|||100.0"),
             texto("REDES|1|N|saneamiento.pozo|inspeccion|PZ-003|pendiente|50|50|||"),
@@ -1705,7 +1879,7 @@ mod tests {
         let ruta = std::env::temp_dir().join(format!("redes-vuelta-{}.dxf", std::process::id()));
         std::fs::write(&ruta, dxf).unwrap();
         let mut p = Project::new("x", "EPSG:32717");
-        let rep = import_dxf(&mut p, &ruta, 0.0).expect("importa");
+        let rep = import_dxf(&mut p, &ruta).expect("importa");
         let _ = std::fs::remove_file(&ruta);
         let pz = p.node_by_code("PZ-001").unwrap();
         assert_eq!(pz.cota_solera(), Some(98.0));

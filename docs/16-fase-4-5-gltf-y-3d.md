@@ -136,7 +136,7 @@ con capturas headless (`--gpu3d --snap`) de `ciudad`, `vitrina`, `pozos` y `piez
 
 ## Terreno grande: archivo propio y teselas con niveles de detalle (F21-06, parte A)
 
-**Archivo del terreno.** El `.redes` (`redes.project/5`) ya no lleva los puntos: guarda del terreno
+**Archivo del terreno.** El `.redes` (`redes.project/6`) ya no lleva los puntos: guarda del terreno
 el nombre, el datum, la caja, el contorno y los huecos, y en `terrain.datos` cita su archivo
 binario (`formato`, `archivo`, `blake3`, `puntos`, `triangulos`). Junto al `.redes` quedan:
 

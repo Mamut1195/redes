@@ -659,7 +659,7 @@ fn zones_travel_in_the_dxf_and_come_back_the_same() {
     ));
     redes_core::export::export_dxf(&p, &dxf).unwrap();
     let mut back = Project::new("vuelta", "EPSG:32717");
-    let rep = redes_core::ingest::import_dxf(&mut back, &dxf, 0.0).unwrap();
+    let rep = redes_core::ingest::import_dxf(&mut back, &dxf).unwrap();
     assert!(rep.descartados.is_empty(), "{:?}", rep.descartados);
     assert_eq!(back.zonas, p.zonas);
 }

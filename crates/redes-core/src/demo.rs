@@ -32,12 +32,14 @@ pub fn project() -> Project {
             archivo: "levantamiento-la-esperanza.dxf".into(),
             formato: "dxf".into(),
             importado_en: "2026-11-18".into(),
+            ..Default::default()
         },
         Fuente {
             app: "SWMM".into(),
             archivo: "red-alcantarillado.inp".into(),
             formato: "swmm".into(),
             importado_en: "2026-11-18".into(),
+            ..Default::default()
         },
     ];
 
@@ -54,7 +56,7 @@ pub fn project() -> Project {
             pts.push(SurfacePoint::new(e, n, z));
         }
     }
-    p.terrain = Some(Terrain::build("levantamiento-la-esperanza", 32717, pts));
+    p.terrain = Some(Terrain::build("levantamiento-la-esperanza", pts));
 
     // --- alcantarillado: troncal de 8 pozos ---
     let mut trunk = Vec::new();
@@ -475,7 +477,7 @@ pub fn plantilla() -> Project {
         }
         y += 5.0;
     }
-    p.terrain = Some(crate::terrain::Terrain::build("plataforma", 32717, pts));
+    p.terrain = Some(crate::terrain::Terrain::build("plataforma", pts));
 
     let mut ids = Vec::new();
     for (i, (x, y)) in [(20.0, 30.0), (45.0, 30.0), (70.0, 30.0)]

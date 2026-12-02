@@ -208,18 +208,44 @@ enum ProyectoCmd {
     Aprobar,
 }
 
+/// The delivery's CRS when the file does not declare it (F21-10).
+#[derive(clap::Args, Clone, Default)]
+pub struct SourceCrsArgs {
+    /// CRS de la entrega si el archivo no lo declara: código EPSG (EPSG:24877), cadena PROJ o
+    /// WKT. Si lo declara y es otro, error: no se elige uno en silencio.
+    #[arg(long)]
+    pub crs: Option<String>,
+    /// Transformación de datum publicada (EPSG:3990…), obligatoria desde o hacia PSAD56.
+    #[arg(long)]
+    pub transformacion: Option<String>,
+}
+
+impl SourceCrsArgs {
+    pub fn source(&self) -> ingest::SourceCrs {
+        ingest::SourceCrs {
+            crs: self.crs.clone(),
+            transformation: self.transformacion.clone(),
+            keep_project_crs: false,
+        }
+    }
+}
+
 #[derive(Subcommand)]
 enum ImportarCmd {
     /// Plan JSON (`redes.plan/1`), el contrato que produce la skill de ingesta.
     Plan {
         #[arg(long)]
         archivo: PathBuf,
+        #[command(flatten)]
+        crs: SourceCrsArgs,
     },
     /// DXF exportado por Redes (capa `REDES_INFO`). Un DXF de otra aplicación se adapta con la
     /// skill `skills/redes-ingesta` y entra como plan.
     Dxf {
         #[arg(long)]
         archivo: PathBuf,
+        #[command(flatten)]
+        crs: SourceCrsArgs,
     },
     /// Topografía `redes.topografia/1` (D18): puntos clasificados, líneas de quiebre, contorno,
     /// huecos y malla de elevación. La escribe un agente con la skill `skills/redes-ingesta`
@@ -227,6 +253,8 @@ enum ImportarCmd {
     Topografia {
         #[arg(long)]
         archivo: PathBuf,
+        #[command(flatten)]
+        crs: SourceCrsArgs,
     },
     /// Catálogo del fabricante `redes.catalogo/1` (D22): diámetros, espesores, clases, juntas,
     /// deflexión, radio de curvatura y accesorios por DN. Lo escribe un agente con la skill
@@ -348,20 +376,36 @@ enum BibliotecaCmd {
     },
 }
 
+/// The CRS an export is written in, when it is not the project's (F21-10).
+#[derive(clap::Args, Clone, Default)]
+struct TargetCrsArgs {
+    /// CRS de la salida: código EPSG, cadena PROJ o WKT; por defecto, el del proyecto.
+    #[arg(long)]
+    crs: Option<String>,
+    /// Transformación de datum publicada (EPSG:3990…), obligatoria hacia o desde PSAD56.
+    #[arg(long, requires = "crs")]
+    transformacion: Option<String>,
+}
+
 #[derive(Subcommand)]
 enum ExportarCmd {
-    /// DXF con una capa por familia (para el detallado en CAD).
+    /// DXF con una capa por familia (para el detallado en CAD). Con --crs, en otro CRS proyectado.
     Dxf {
         #[arg(long)]
         salida: PathBuf,
         /// Entrega solo los objetos aprobados.
         #[arg(long)]
         solo_aprobados: bool,
+        #[command(flatten)]
+        crs: TargetCrsArgs,
     },
-    /// GeoJSON con los datos importados como propiedades.
+    /// GeoJSON con los datos importados como propiedades. Admite un CRS geográfico (--crs
+    /// EPSG:4326: longitud y latitud en grados); las longitudes siguen en metros del proyecto.
     Geojson {
         #[arg(long)]
         salida: PathBuf,
+        #[command(flatten)]
+        crs: TargetCrsArgs,
     },
     /// glTF binario (.glb) para verlo en Blender, three.js o cualquier visor estándar.
     Gltf {
@@ -449,7 +493,14 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 crs,
                 salida,
             } => {
-                let mut p = Project::new(nombre, crs);
+                let crs = match redes_core::crs::Crs::parse_projected(crs) {
+                    Ok(c) => c.id,
+                    Err(e) => {
+                        let env = crs_failure("proyecto.nuevo", e);
+                        return emit(env.within(elapsed(t0)), pretty, quiet);
+                    }
+                };
+                let mut p = Project::new(nombre, &crs);
                 p.commit("proyecto.nuevo");
                 let path = salida
                     .clone()
@@ -1433,6 +1484,13 @@ fn esquema(filtro: Option<&str>) -> Envelope {
                 "html (acta)"
             ]
         },
+        "crs": {
+            "admitidos": redes_core::crs::SUPPORTED,
+            "transformaciones": redes_core::crs::TRANSFORMATIONS.iter().map(|t| json!({
+                "codigo": format!("EPSG:{}", t.code), "nombre": t.name,
+                "autoridad": t.authority, "exactitud_m": t.accuracy_m, "area": t.area,
+            })).collect::<Vec<_>>(),
+        },
         "codigos_error": CODIGOS
             .iter()
             .chain(observaciones::CODIGOS)
@@ -1457,7 +1515,7 @@ const CODIGOS: &[(&str, &str, i32)] = &[
     ("E_PROJ_NOT_FOUND", "no hay proyecto resoluble", 4),
     (
         "E_PROJ_SCHEMA",
-        "el .redes no es de la versión vigente (redes.project/5): antes de v1 no se convierte; se regenera reimportando la entrega",
+        "el .redes no es de la versión vigente (redes.project/6): antes de v1 no se convierte; se regenera reimportando la entrega",
         4,
     ),
     ("E_STATE_NOT_FOUND", "el objeto no existe", 4),
@@ -1539,7 +1597,7 @@ const CODIGOS: &[(&str, &str, i32)] = &[
     ),
     (
         "E_CRS",
-        "CRS ausente, no admitido (solo UTM WGS 84: EPSG:326NN norte o 327NN sur), distinto del proyecto o coordenadas en grados",
+        "CRS ausente, ilegible o fuera de la tabla (EPSG de WGS 84/UTM, SIRGAS 2000 y 1995, MAGNA-SIRGAS y 2018, PSAD56; o cadena PROJ o WKT 1 con datum que llegue a WGS 84), proyecto o DXF en grados, coordenadas que no casan con el CRS declarado, PSAD56 sin la transformación publicada (`transformacion`, --transformacion), una transformación que no hace falta o no está en la tabla, o declarado distinto en el archivo y en --crs",
         1,
     ),
     (
@@ -1651,8 +1709,10 @@ fn project_info(p: &Project, path: &Path) -> Envelope {
         "bbox": bbox.to_array(),
         "cota_min": round(z0, 3),
         "cota_max": round(z1, 3),
+        "crs_nombre": redes_core::crs::Crs::parse(&p.crs).ok().map(|c| c.name),
         "fuentes": p.fuentes.iter().map(|f| json!({
-            "app": f.app, "archivo": f.archivo, "formato": f.formato, "importado_en": f.importado_en
+            "app": f.app, "archivo": f.archivo, "formato": f.formato, "importado_en": f.importado_en,
+            "crs": f.crs, "reproyeccion": f.reprojection,
         })).collect::<Vec<_>>(),
     }))
 }
@@ -1668,9 +1728,17 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
         p
     };
     let (command, result) = match cmd {
-        ImportarCmd::Plan { archivo } => ("importar.plan", ingest::import_plan(p, &archivo)),
-        ImportarCmd::Dxf { archivo } => ("importar.dxf", ingest::import_dxf(p, &archivo, 0.0)),
-        ImportarCmd::Topografia { archivo } => return import_survey(p, &archivo, dry),
+        ImportarCmd::Plan { archivo, crs } => (
+            "importar.plan",
+            ingest::import_plan_from(p, &archivo, &crs.source()),
+        ),
+        ImportarCmd::Dxf { archivo, crs } => (
+            "importar.dxf",
+            ingest::import_dxf_from(p, &archivo, &crs.source()),
+        ),
+        ImportarCmd::Topografia { archivo, crs } => {
+            return import_survey(p, &archivo, &crs.source(), dry);
+        }
         ImportarCmd::Catalogo {
             archivo,
             red,
@@ -1693,6 +1761,8 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
             "arcos": rep.arcos,
             "puntos_terreno": rep.puntos_terreno,
             "catalogos": rep.catalogos,
+            "crs": p.crs,
+            "reproyeccion": rep.reproyeccion,
             "descartados": rep.descartados.len(),
             "detalle_descartes": rep.descartados,
             "avisos": rep.avisos.len(),
@@ -1732,10 +1802,15 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
     }
 }
 
-const CRS_HINT: &str = "Declare el CRS real (en el plan, `proyecto.crs`; en la topografía, `crs`): UTM WGS 84 en metros, EPSG:327NN (sur, p. ej. 32717 = 17S) o EPSG:326NN (norte, p. ej. 32618 = 18N), el mismo del proyecto. Redes no reproyecta: hágalo en origen o cree un proyecto con `--crs`.";
+pub const CRS_HINT: &str = "Declare el CRS de la entrega (en el plan `proyecto.crs`, en la topografía `crs`, o con --crs): un código EPSG de la tabla (`redes esquema`, docs/04), una cadena PROJ o un WKT; Redes reproyecta al CRS del proyecto. Desde o hacia PSAD56 diga también la transformación publicada (`transformacion` o --transformacion, p. ej. EPSG:3990 del IGM Ecuador). Si la entrega no dice su CRS o su datum, pregunte a quien la hizo: nunca se supone.";
 const DATUM_HINT: &str = "Declare el mismo datum vertical (`datum_vertical`: egm2008, egm96, elipsoidal o no_declarado) en el plan y en la topografía. Redes no convierte cotas entre datums: conviértalas en origen (p. ej. con el modelo de geoide) y vuelva a escribir el archivo.";
 
-fn import_survey(p: &mut Project, archivo: &Path, dry: bool) -> Envelope {
+fn import_survey(
+    p: &mut Project,
+    archivo: &Path,
+    given: &ingest::SourceCrs,
+    dry: bool,
+) -> Envelope {
     const COMMAND: &str = "importar.topografia";
     let mut copia;
     let p: &mut Project = if dry {
@@ -1744,7 +1819,7 @@ fn import_survey(p: &mut Project, archivo: &Path, dry: bool) -> Envelope {
     } else {
         p
     };
-    match redes_core::survey::import_survey(p, archivo) {
+    match redes_core::survey::import_survey_from(p, archivo, given) {
         Ok(rep) => Envelope::ok(COMMAND).with_data(json!({
             "topografia": rep,
             "dry_run": dry,
@@ -1865,25 +1940,63 @@ fn objeto(p: &mut Project, cmd: ObjetoCmd, dry: bool) -> Envelope {
     }
 }
 
+/// The reprojection an export asks for with `--crs`; `None` keeps the project's CRS.
+fn export_target(
+    p: &Project,
+    args: &TargetCrsArgs,
+    projected_only: bool,
+) -> Result<Option<redes_core::crs::Reprojection>, String> {
+    let Some(asked) = &args.crs else {
+        return Ok(None);
+    };
+    redes_core::crs::export_reprojection(
+        &p.crs,
+        asked,
+        args.transformacion.as_deref(),
+        projected_only,
+    )
+    .map(Some)
+}
+
+fn crs_failure(command: &str, message: String) -> Envelope {
+    Envelope::fail(
+        command,
+        vec![Diagnostic::new("E_CRS", Severity::Error, message).hint(CRS_HINT)],
+    )
+}
+
 fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
     match cmd {
         ExportarCmd::Dxf {
             salida,
             solo_aprobados,
+            crs,
         } => {
+            let to = match export_target(p, &crs, true) {
+                Ok(to) => to,
+                Err(e) => return crs_failure("exportar.dxf", e),
+            };
+            let out_crs = to.as_ref().map_or(p.crs.clone(), |r| r.target.id.clone());
+            let reprojection = to
+                .as_ref()
+                .and_then(|r| (!r.is_identity()).then(|| r.description.clone()));
             if dry {
                 return Envelope::ok("exportar.dxf").with_data(json!({
                     "dry_run": true,
                     "salida": salida.display().to_string(),
                     "solo_aprobados": solo_aprobados,
+                    "crs": out_crs,
+                    "reproyeccion": reprojection,
                 }));
             }
-            match export::export_dxf_filtered(p, &salida, solo_aprobados) {
+            match export::export_dxf_in(p, &salida, solo_aprobados, to.as_ref()) {
                 Ok(n) => Envelope::ok("exportar.dxf")
                     .with_data(json!({
                         "salida": salida.display().to_string(),
                         "entidades": n,
                         "capas": "una por familia",
+                        "crs": out_crs,
+                        "reproyeccion": reprojection,
                         "solo_aprobados": solo_aprobados,
                         "omitidos": if solo_aprobados {
                             let (pend, _, obs) = redes_core::export::revision_summary(p);
@@ -1926,16 +2039,31 @@ fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
                 Err(e) => io_error("exportar.gltf", &e.to_string()),
             }
         }
-        ExportarCmd::Geojson { salida } => {
+        ExportarCmd::Geojson { salida, crs } => {
+            let to = match export_target(p, &crs, false) {
+                Ok(to) => to,
+                Err(e) => return crs_failure("exportar.geojson", e),
+            };
+            let out_crs = to.as_ref().map_or(p.crs.clone(), |r| r.target.id.clone());
+            let reprojection = to
+                .as_ref()
+                .and_then(|r| (!r.is_identity()).then(|| r.description.clone()));
             if dry {
                 return Envelope::ok("exportar.geojson").with_data(json!({
                     "dry_run": true,
                     "salida": salida.display().to_string(),
+                    "crs": out_crs,
+                    "reproyeccion": reprojection,
                 }));
             }
-            match export::export_geojson(p, &salida) {
+            match export::export_geojson_in(p, &salida, to.as_ref()) {
                 Ok(n) => Envelope::ok("exportar.geojson")
-                    .with_data(json!({ "salida": salida.display().to_string(), "features": n }))
+                    .with_data(json!({
+                        "salida": salida.display().to_string(),
+                        "features": n,
+                        "crs": out_crs,
+                        "reproyeccion": reprojection,
+                    }))
                     .with_artifact("geojson", &salida.display().to_string()),
                 Err(e) => io_error("exportar.geojson", &e),
             }

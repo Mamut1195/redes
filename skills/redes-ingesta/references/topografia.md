@@ -40,7 +40,8 @@ lo dudoso se pregunta.**
 |---|---|---|
 | `schema` | texto | **obligatorio**, exactamente `redes.topografia/1`; otra versión → `E_FMT_VERSION`, otro esquema o ausente → `E_FMT_UNSUPPORTED` |
 | `nombre` | texto | **obligatorio** (puede ser `""`: toma el nombre del archivo) |
-| `crs` | texto | **obligatorio**: `EPSG:327NN` (UTM sur) o `EPSG:326NN` (UTM norte), WGS 84, metros. El mismo del proyecto. Redes no reproyecta (§5) |
+| `crs` | texto | **obligatorio** (o `--crs`): código EPSG de la tabla, cadena PROJ o WKT (`crs.md`). Redes reproyecta los puntos al CRS del proyecto (§5) |
+| `transformacion` | texto | solo desde PSAD56: la transformación publicada que eligió el usuario (`EPSG:3990`…, `crs.md` §3) |
 | `datum_vertical` | texto | **obligatorio**: `egm2008`, `egm96`, `elipsoidal` o `no_declarado` (§5). Nunca lo supongas |
 | `fuente` | texto | instrumento o programa y archivo de origen |
 | `puntos[]` | lista | todos los puntos del levantamiento, **también los excluidos** |
@@ -66,7 +67,7 @@ Un campo que no está en la tabla → `E_FMT_CAMPO`. Una clase o un datum fuera 
 | `E_TOPO_GEOMETRIA` | línea de quiebre con < 2 puntos o con un punto repetido seguido; polígono con < 3 puntos distintos o que se corta a sí mismo; hueco fuera del contorno; dos líneas de quiebre (o una y el contorno) que se cruzan fuera de un punto común |
 | `E_TOPO_MALLA` | `filas × columnas ≠` número de valores, `celda_m` no positiva, malla demasiado grande |
 | `E_TOPO_VACIA` | menos de 3 puntos entran al TIN, o no queda ningún triángulo |
-| `E_CRS` | CRS ausente, no UTM WGS 84, distinto del proyecto, o coordenadas en grados |
+| `E_CRS` | CRS ausente o fuera de la tabla, coordenadas que no casan con él (grados con un CRS proyectado), PSAD56 sin `transformacion`, o una `malla` en otro CRS que el del proyecto |
 | `E_DATUM` | `datum_vertical` declarado distinto del de la red (plan) del proyecto |
 
 Avisos (no fallan): sin contorno (el TIN cubre el casco convexo y en las concavidades no hay
@@ -275,12 +276,13 @@ descarte.
   casas van seguidas con el mismo código, sepáralas por número de cadena o pregunta. Un hueco
   debe quedar dentro del contorno.
 
-## 5. CRS y datum vertical (F17-12)
+## 5. CRS y datum vertical (F17-12, F21-10)
 
-- **CRS**: `EPSG:327NN` (UTM sur, Ecuador 17S `32717` / 18S `32718`, Perú 17S–19S) o
-  `EPSG:326NN` (UTM norte, Colombia 18N `32618`, Venezuela 19N–20N). Todo WGS 84 en metros.
-  PSAD56 (`248NN`) o SIRGAS-Ecuador (`EPSG:31977`…) **no** entran: reproyecta en origen
-  (`ogr2ogr`, QGIS) y dilo. Un CRS distinto del proyecto → `E_CRS`.
+- **CRS**: el del levantamiento tal cual, declarado como dice `crs.md` (WGS 84/UTM, SIRGAS,
+  MAGNA-SIRGAS, PSAD56 con su `transformacion`, o una transversa local en cadena PROJ). Redes
+  reproyecta los puntos al CRS del proyecto y lo anota en `fuentes`; las cotas no cambian. Una
+  `malla` debe venir ya en el CRS del proyecto (una rejilla reproyectada deja de ser regular).
+  Si el CRS o el datum horizontal no constan, **pregunta**: no los supongas.
 - **Datum vertical**: de qué superficie se miden las cotas.
   - `egm2008`: ortométrico con el geoide EGM2008 (Copernicus, la mayoría de GNSS con geoide
     moderno).

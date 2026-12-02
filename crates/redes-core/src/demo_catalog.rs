@@ -26,6 +26,7 @@ pub fn catalogo() -> Project {
         archivo: "catalogo.json".into(),
         formato: "plan".into(),
         importado_en: "2026-11-18".into(),
+        ..Default::default()
     }];
 
     // Terreno: plataforma de 120 × 50 m con una pendiente suave.
@@ -39,7 +40,7 @@ pub fn catalogo() -> Project {
         }
         y += 4.0;
     }
-    p.terrain = Some(Terrain::build("plataforma-catalogo", 32717, pts));
+    p.terrain = Some(Terrain::build("plataforma-catalogo", pts));
 
     // Hilera de pozos con sus tuberías (fila de arriba, y = 36).
     let mut pozos = Vec::new();
@@ -437,6 +438,7 @@ pub fn catalogo_completo() -> Project {
         archivo: "catalogo-completo.json".into(),
         formato: "plan".into(),
         importado_en: "2026-11-21".into(),
+        ..Default::default()
     }];
 
     // Plataforma plana del tamaño de la rejilla.
@@ -452,7 +454,7 @@ pub fn catalogo_completo() -> Project {
             ));
         }
     }
-    p.terrain = Some(Terrain::build("catalogo-completo", 32717, pts));
+    p.terrain = Some(Terrain::build("catalogo-completo", pts));
 
     let mut previo: Option<(ElementId, P3)> = None;
     for (i, f) in familias.iter().enumerate() {

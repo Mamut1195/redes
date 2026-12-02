@@ -216,13 +216,47 @@ redes importar topografia --archivo topografia.json
 redes importar catalogo --archivo pvc.catalogo.json --red agua
 ```
 
-**Sistema de coordenadas (F12-13, F17-12).** Redes trabaja en UTM WGS 84, en metros, del
-hemisferio sur (`EPSG:327NN`; 17S = 32717, 18S = 32718) o del norte (`EPSG:326NN`; 18N = 32618).
-El plan **declara** su CRS en `proyecto.crs` y la topografía en `crs`; no se supone ninguno.
-Devuelven `E_CRS` sin tocar el proyecto: un plan o una topografía sin CRS o con uno que no es UTM
-WGS 84 (p. ej. 4326 o 3857); uno en otro CRS que el del proyecto (Redes no reproyecta; un
-proyecto vacío adopta el del primer plan o topografía, y se avisa); y coordenadas que parecen
-grados lon/lat (|E| ≤ 180 y |N| ≤ 90). El primer plan, DXF o topografía que entra en un
+**Sistema de coordenadas (F12-13, F17-12, F21-10, D25).** El proyecto está en un CRS proyectado
+en metros: un código EPSG de la tabla, una cadena PROJ o un WKT 1. La tabla (`redes esquema` →
+`crs.admitidos`):
+
+| Datum | Geográfico | Proyectados |
+|---|---|---|
+| WGS 84 | 4326 | UTM norte 32601–32660, sur 32701–32760 |
+| SIRGAS 2000 | 4674 | UTM 31965–31976 (11N–22N), 31977–31985 (17S–25S) |
+| SIRGAS 1995 | 4170 | 31992 (UTM 17S) |
+| MAGNA-SIRGAS | 4686 | 3114–3118 (orígenes Oeste Oeste, Oeste, Bogotá, Este Central, Este) |
+| MAGNA-SIRGAS 2018 | 20046 | 9377 (Origen-Nacional), 11114–11118 (los cinco orígenes) |
+| PSAD56 | 4248 | UTM 24817–24821 (17N–21N), 24877–24882 (17S–22S) |
+
+Otro código da `E_CRS` con esa lista. Lo que no tiene código (TMQ y otras transversas locales)
+entra como cadena PROJ (`+proj=tmerc … +datum=WGS84` o `+ellps=… +towgs84=…`) con los
+parámetros oficiales que da el usuario. `proyecto nuevo --crs` exige un CRS proyectado.
+
+El plan **declara** su CRS en `proyecto.crs`, la topografía en `crs`, el DXF de Redes lo lleva en
+`REDES_INFO` (`REDES|1|CRS|`); si el archivo no lo dice, `--crs` en `importar plan|topografia|dxf`
+(y `reimportar`). Redes **reproyecta una vez al importar** al CRS del proyecto y guarda en
+`fuentes` el CRS de la entrega y la transformación usada (`proyecto info`, `reproyeccion` en el
+sobre); las cotas no cambian. Los datums SIRGAS y MAGNA pasan a WGS 84 por las transformaciones
+nulas de EPSG (1 m). **PSAD56 exige la transformación** (`proyecto.transformacion`,
+`transformacion` o `--transformacion`): EPSG:3990 o 3971 (IGM Ecuador, 7 parámetros, 5 m),
+1206 (DMA Ecuador, 7 m), 1208 (Perú, 16 m), 1205 (Colombia, 26 m) o 1201 (media, 42 m). Sin ella,
+`E_CRS` con las opciones: Redes no elige. Coordenadas en grados entran si se declaran con un CRS
+geográfico (`e` = longitud, `n` = latitud). Devuelven `E_CRS` sin tocar el proyecto: CRS ausente,
+ilegible o fuera de la tabla; grados bajo un CRS proyectado (|E| ≤ 180 y |N| ≤ 90) o metros bajo
+uno geográfico; PSAD56 sin transformación o una transformación que sobra; `crs` del archivo y
+`--crs` distintos; la `malla` de una topografía en otro CRS que el del proyecto. Un proyecto vacío
+adopta el CRS proyectado de la primera entrega (se avisa); uno con contenido nunca lo cambia.
+
+```powershell
+redes -p norte.redes importar plan --archivo catastro-psad56.json --crs EPSG:24877 --transformacion EPSG:3990
+redes -p norte.redes exportar geojson --salida red-wgs84.geojson --crs EPSG:4326
+redes -p norte.redes exportar dxf --salida red-psad56.dxf --crs EPSG:24877 --transformacion EPSG:3990
+```
+
+`exportar dxf` admite solo CRS proyectados; `exportar geojson` también geográficos (las
+longitudes y los datos siguen en metros del proyecto). El inspector de un nodo muestra E, N y su
+latitud y longitud en el datum del proyecto. El primer plan, DXF o topografía que entra en un
 proyecto vacío fija también el **origen local** en el centro de lo importado (MAM-1176): la vista
 resta ese origen en `f64` antes de bajar a `f32`. Las importaciones siguientes no lo mueven.
 
@@ -995,7 +1029,7 @@ descarta con su motivo. Sin planta no hay 3D.
 
 | Síntoma | Causa | Solución |
 |---|---|---|
-| «E_CRS» al importar | El plan o la topografía no declara CRS, no es UTM WGS 84 (`326NN`/`327NN`), no coincide con el proyecto o trae grados lon/lat | Declarar el UTM real (`EPSG:32717` 17S, `EPSG:32618` 18N…) y coordenadas en metros; reproyectar en origen |
+| «E_CRS» al importar | La entrega no declara CRS, el código no está en la tabla, las coordenadas no casan con el CRS (grados con uno proyectado), PSAD56 sin transformación o `crs` y `--crs` distintos | Declarar el CRS real (`proyecto.crs` o `--crs`) y, desde PSAD56, la transformación publicada (`--transformacion EPSG:3990`…); si no consta, preguntar a quien hizo la entrega |
 | «E_DATUM» al importar | Plan y topografía declaran datums verticales distintos | Convertir en origen y declarar el mismo `datum_vertical` |
 | «E_TOPO_…» al importar topografía | Número repetido, misma planta con otra cota, referencia a un punto que no existe, polígono que se corta, quiebres que se cruzan | El mensaje cita los puntos: corregir la traducción o preguntar al usuario |
 | El terreno rellena una quebrada o cubre un patio | Faltan líneas de quiebre o contorno en la topografía | Revisar la clasificación por códigos (`topografia.md` §4) |
@@ -1024,7 +1058,7 @@ descarta con su motivo. Sin planta no hay 3D.
 | **Cota de solera (invert)** | Fondo interior de la tubería o del pozo |
 | **Cota de clave** | Punto más alto del interior de la tubería (clave = solera + DI). No es la solera |
 | **Cota de tapa** | Boca del pozo / rasante |
-| **CRS** | Sistema de referencia de coordenadas (aquí UTM) |
+| **CRS** | Sistema de referencia de coordenadas (UTM, origen MAGNA-SIRGAS, transversa local…) |
 | **TIN** | Malla triangular del terreno |
 | **Dato** | Número que vino de otra app, con unidad y fuente; nunca se recalcula |
 

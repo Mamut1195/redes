@@ -26,8 +26,8 @@ plan, lee `plan.md` (contrato y cotas).
 | `IGNORE_RAINFALL` | `YES` · `NO` | con `YES`, las subcuencas no indican red pluvial |
 
 Las **coordenadas no dependen de `FLOW_UNITS`**: son unidades de mapa. `[MAP] Units` dice
-`Meters`, `Feet`, `Degrees` o `None`. `Degrees` → lon/lat: pide reproyectar (ver
-`geojson-sig.md` §1). `Feet` con coordenadas UTM: pregunta (suele ser una etiqueta mal puesta).
+`Meters`, `Feet`, `Degrees` o `None`. `Degrees` → lon/lat: pregunta el datum y declara el CRS
+geográfico (`crs.md`). `Feet` con coordenadas UTM: pregunta (suele ser una etiqueta mal puesta).
 
 ## 3. Secciones de nodos
 

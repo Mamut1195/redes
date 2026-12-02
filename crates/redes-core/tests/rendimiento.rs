@@ -149,7 +149,7 @@ fn measure_terrain(points: usize) -> TerrainFigures {
 
     let input = demo_terrain::bench_survey(points, BENCH_SEED).tin_input();
     let t0 = Instant::now();
-    let terrain = Terrain::triangulate("banco", 32717, VerticalDatum::Egm2008, input)
+    let terrain = Terrain::triangulate("banco", VerticalDatum::Egm2008, input)
         .expect("the bench breaklines do not cross");
     let tin_ms = ms(t0);
 

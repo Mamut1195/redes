@@ -1,5 +1,5 @@
 {
-  "schema": "redes.project/5",
+  "schema": "redes.project/6",
   "id": "prj_8961c4a1",
   "name": "Catálogo de piezas",
   "crs": "EPSG:32717",
@@ -20,7 +20,6 @@
   ],
   "terrain": {
     "name": "plataforma-catalogo",
-    "epsg": 32717,
     "version": 1,
     "datum_vertical": "no_declarado",
     "bbox": {
@@ -1352,7 +1351,7 @@
     {
       "revision": 1,
       "command": "demo catalogo",
-      "cuando": "2026-12-02T01:10:18Z"
+      "cuando": "2026-12-02T04:44:16Z"
     }
   ]
 }

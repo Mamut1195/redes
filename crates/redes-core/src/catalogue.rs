@@ -505,6 +505,7 @@ pub fn import_catalogue(
         archivo: path.display().to_string(),
         formato: "catalogo".into(),
         importado_en: crate::ingest::today(),
+        ..Default::default()
     });
     p.catalogos.push(AssignedCatalogue {
         red: network,

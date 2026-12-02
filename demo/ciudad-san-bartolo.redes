@@ -1,5 +1,5 @@
 {
-  "schema": "redes.project/5",
+  "schema": "redes.project/6",
   "id": "prj_07647c3b",
   "name": "Ciudad Cerro San Bartolo",
   "crs": "EPSG:32717",
@@ -26,7 +26,6 @@
   ],
   "terrain": {
     "name": "levantamiento-cerro-san-bartolo",
-    "epsg": 32717,
     "version": 1,
     "datum_vertical": "no_declarado",
     "bbox": {
@@ -7426,7 +7425,7 @@
     {
       "revision": 1,
       "command": "demo ciudad",
-      "cuando": "2026-12-02T01:10:18Z"
+      "cuando": "2026-12-02T04:44:16Z"
     }
   ]
 }

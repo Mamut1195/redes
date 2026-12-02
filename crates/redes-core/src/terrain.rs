@@ -191,7 +191,6 @@ pub struct ConstraintConflict {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Terrain {
     pub name: String,
-    pub epsg: u32,
     /// Sube con cada edición de la superficie; los resultados que dependen de ella lo citan.
     pub version: u32,
     #[serde(rename = "datum_vertical")]
@@ -341,12 +340,12 @@ impl TriGrid {
 
 impl Terrain {
     /// Unconstrained Delaunay TIN over the plan of the points, clipped to their convex hull.
-    pub fn build(name: &str, epsg: u32, points: Vec<SurfacePoint>) -> Terrain {
+    pub fn build(name: &str, points: Vec<SurfacePoint>) -> Terrain {
         let input = TinInput {
             points,
             ..Default::default()
         };
-        Terrain::triangulate(name, epsg, VerticalDatum::Undeclared, input)
+        Terrain::triangulate(name, VerticalDatum::Undeclared, input)
             .expect("without constraints there is nothing to conflict")
     }
 
@@ -354,7 +353,6 @@ impl Terrain {
     /// the boundary or inside a hole are removed.
     pub fn triangulate(
         name: &str,
-        epsg: u32,
         vertical_datum: VerticalDatum,
         input: TinInput,
     ) -> Result<Terrain, ConstraintConflict> {
@@ -371,7 +369,6 @@ impl Terrain {
         let index = IndexSlot::built(TriGrid::build(&points, &tris, bbox));
         Ok(Terrain {
             name: name.to_string(),
-            epsg,
             version: 1,
             vertical_datum,
             points,
@@ -401,7 +398,6 @@ impl Terrain {
         let index = IndexSlot::built(TriGrid::build(&points, &tris, bbox));
         Terrain {
             name: like.name.clone(),
-            epsg: like.epsg,
             version: like.version,
             vertical_datum: like.vertical_datum,
             points,
@@ -639,7 +635,7 @@ impl Terrain {
             boundary: self.boundary.clone(),
             holes: self.holes.clone(),
         };
-        Terrain::triangulate(&self.name, self.epsg, self.vertical_datum, input)
+        Terrain::triangulate(&self.name, self.vertical_datum, input)
             .unwrap_or_else(|_| self.clone())
     }
 }
@@ -889,7 +885,7 @@ mod tests {
                 pts.push(SurfacePoint::new(x, y, 100.0 + x / 10.0));
             }
         }
-        Terrain::build("plano", 32717, pts)
+        Terrain::build("plano", pts)
     }
 
     #[test]
@@ -965,12 +961,12 @@ mod tests {
     #[test]
     fn no_triangle_crosses_the_ravine_breakline() {
         let (input, thalweg) = ravine();
-        let unconstrained = Terrain::build("sin", 32717, input.points.clone());
+        let unconstrained = Terrain::build("sin", input.points.clone());
         assert!(
             crossings(&unconstrained, &thalweg) > 0,
             "the fixture must be one that plain Delaunay gets wrong"
         );
-        let t = Terrain::triangulate("quebrada", 32717, VerticalDatum::Egm2008, input).unwrap();
+        let t = Terrain::triangulate("quebrada", VerticalDatum::Egm2008, input).unwrap();
         assert_eq!(crossings(&t, &thalweg), 0);
         // Midway between two thalweg shots the height is the thalweg's, not the banks'.
         let z = t.z_at(P2::new(50.0, 12.0)).unwrap();
@@ -980,7 +976,7 @@ mod tests {
     #[test]
     fn the_display_copy_keeps_the_ravine() {
         let (input, thalweg) = ravine();
-        let t = Terrain::triangulate("quebrada", 32717, VerticalDatum::Egm2008, input).unwrap();
+        let t = Terrain::triangulate("quebrada", VerticalDatum::Egm2008, input).unwrap();
         let thin = t.thinned(30.0);
         assert!(thin.points.len() < t.points.len(), "it does thin");
         assert_eq!(crossings(&thin, &thalweg), 0);
@@ -999,7 +995,7 @@ mod tests {
             constraints: vec![[0, 1], [2, 3]],
             ..Default::default()
         };
-        let err = Terrain::triangulate("x", 32717, VerticalDatum::Undeclared, input).unwrap_err();
+        let err = Terrain::triangulate("x", VerticalDatum::Undeclared, input).unwrap_err();
         assert_eq!(err.edges.len(), 1);
     }
 
@@ -1040,7 +1036,7 @@ mod tests {
             on_tin: true,
         };
         let notch = P2::new(80.0, 80.0);
-        let hull = Terrain::build("casco", 32717, points.clone());
+        let hull = Terrain::build("casco", points.clone());
         assert!(hull.z_at(notch).is_some(), "the hull covers the notch");
         let input = TinInput {
             points,
@@ -1048,7 +1044,7 @@ mod tests {
             boundary: Some(boundary),
             holes: Vec::new(),
         };
-        let t = Terrain::triangulate("ele", 32717, VerticalDatum::Undeclared, input).unwrap();
+        let t = Terrain::triangulate("ele", VerticalDatum::Undeclared, input).unwrap();
         assert!(t.z_at(notch).is_none());
         assert!(t.z_at(P2::new(52.0, 80.0)).is_none());
         assert!((t.z_at(P2::new(25.0, 80.0)).unwrap() - 102.5).abs() < 1e-9);
@@ -1082,7 +1078,7 @@ mod tests {
             holes: vec![hole],
             ..Default::default()
         };
-        let t = Terrain::triangulate("hueco", 32717, VerticalDatum::Undeclared, input).unwrap();
+        let t = Terrain::triangulate("hueco", VerticalDatum::Undeclared, input).unwrap();
         for p in [
             P2::new(33.0, 33.0),
             P2::new(45.0, 45.0),
@@ -1161,7 +1157,7 @@ mod tests {
     fn bench_terrain(points: usize) -> Terrain {
         let input =
             crate::demo_terrain::bench_survey(points, crate::demo_terrain::BENCH_SEED).tin_input();
-        Terrain::triangulate("banco", 32717, VerticalDatum::Egm2008, input).unwrap()
+        Terrain::triangulate("banco", VerticalDatum::Egm2008, input).unwrap()
     }
 
     /// Deterministic plan positions over `bbox` and a margin around it.
@@ -1207,8 +1203,8 @@ mod tests {
         let (ravine, _) = ravine();
         let fixtures = [
             plane(),
-            Terrain::triangulate("quebrada", 32717, VerticalDatum::Egm2008, ravine).unwrap(),
-            Terrain::build("rejilla", 32717, square_grid()),
+            Terrain::triangulate("quebrada", VerticalDatum::Egm2008, ravine).unwrap(),
+            Terrain::build("rejilla", square_grid()),
             bench_terrain(30_000),
         ];
         for (seed, t) in fixtures.iter().enumerate() {
@@ -1255,7 +1251,7 @@ mod tests {
                 ]
             })
             .collect();
-        let t = Terrain::build("tira", 32717, pts);
+        let t = Terrain::build("tira", pts);
         let grid = t.height_index();
         assert!(grid.nx * grid.ny <= GRID_SIDE_MAX as usize + 1);
         assert!(t.z_at(P2::new(1000.0, 0.01)).is_some());

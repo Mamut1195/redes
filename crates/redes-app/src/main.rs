@@ -1038,6 +1038,18 @@ fn adaptable_rows(lines: Vec<piece_labels::PieceLine>) -> Vec<El> {
 
 /// Where the baked piece of an object comes from (F20-13): the shared library or the project's
 /// own, with the start of its key.
+/// Latitude and longitude on the project's own datum (F21-10); nothing when its CRS cannot be
+/// read, never a guess.
+fn latitude_longitude_rows(p: &Project, at: redes_core::geom::P2) -> Vec<El> {
+    let Some((lat, lon, datum)) = redes_core::crs::latitude_longitude(&p.crs, at.x, at.y) else {
+        return Vec::new();
+    };
+    vec![
+        kv(&format!("latitud ({datum})"), format!("{lat:.7}°")),
+        kv(&format!("longitud ({datum})"), format!("{lon:.7}°")),
+    ]
+}
+
 fn library_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
     let piece = modelo.and_then(|id| {
         let (_, bib) = s.bib.as_ref()?;
@@ -1388,6 +1400,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             right = right.child(section("Geometría"));
             right = right.child(kv("E", format!("{:.3}", n.pos.x)));
             right = right.child(kv("N", format!("{:.3}", n.pos.y)));
+            right = right.children(latitude_longitude_rows(&s.project, n.pos));
             right = right.child(kv("cota terreno", metros(n.cota_terreno(), 3)));
             right = right.child(kv("cota tapa", metros(n.cota_tapa(), 3)));
             right = right.child(kv("cota solera", metros(n.cota_solera(), 3)));

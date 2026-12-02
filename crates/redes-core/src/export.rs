@@ -259,6 +259,20 @@ impl Dibujo {
     }
 }
 
+/// [`export_dxf_filtered`] in another projected CRS (F21-10): the network is moved first, so the
+/// drawing, its labels and `REDES_INFO` are all in the CRS asked for.
+pub fn export_dxf_in(
+    p: &Project,
+    path: &Path,
+    solo_aprobados: bool,
+    to: Option<&crate::crs::Reprojection>,
+) -> Result<usize, String> {
+    match to {
+        Some(r) => export_dxf_filtered(&crate::crs::reproject_network(p, r), path, solo_aprobados),
+        None => export_dxf_filtered(p, path, solo_aprobados),
+    }
+}
+
 /// Igual que [export_dxf], pero puede entregar solo lo aprobado (--solo-aprobados).
 pub fn export_dxf_filtered(
     p: &Project,
@@ -316,6 +330,16 @@ pub fn export_dxf_filtered(
     for zone in &p.zonas {
         d.info(zone_anchor(p, zone), &zone_line(zone));
     }
+    let crs_anchor = nodos
+        .first()
+        .map(|n| [n.pos.x, n.pos.y, n.z_invert])
+        .or_else(|| {
+            arcos
+                .first()
+                .map(|l| [l.path[0].x, l.path[0].y, l.path[0].z])
+        })
+        .unwrap_or([0.0; 3]);
+    d.info(crs_anchor, &format!("{CRS_INFO_PREFIX}{}", p.crs));
     let n = nodos.len() + arcos.len();
 
     let mut s = String::with_capacity(d.ent.len() + 16 * 1024);
@@ -677,6 +701,10 @@ fn info_tramo(d: &mut Dibujo, link: &Link) {
     info_attrs_datos(d, q, &link.code, &link.attrs, &link.datos);
 }
 
+/// Prefix of the drawing's CRS in `REDES_INFO` (F21-10): `importar dxf` reads it back, so the
+/// round trip never has to be told the CRS.
+pub const CRS_INFO_PREFIX: &str = "REDES|1|CRS|";
+
 /// Prefix of a zone in `REDES_INFO` (F20-00f); the zone follows as its plan JSON, so a name or a
 /// coordinate comes back exactly as it left.
 pub const ZONE_INFO_PREFIX: &str = "REDES|1|Z|";
@@ -787,6 +815,17 @@ fn valor_a_texto(v: &crate::families::Value) -> String {
 
 /// Exporta a GeoJSON (puntos y líneas con sus datos importados).
 pub fn export_geojson(p: &Project, path: &Path) -> Result<usize, String> {
+    export_geojson_in(p, path, None)
+}
+
+/// [`export_geojson`] in another CRS (F21-10). Only the coordinates move: lengths and every other
+/// property stay those of the project, so a file in degrees still says metres.
+pub fn export_geojson_in(
+    p: &Project,
+    path: &Path,
+    to: Option<&crate::crs::Reprojection>,
+) -> Result<usize, String> {
+    let xy = |x: f64, y: f64| to.map_or((x, y), |r| r.apply(x, y));
     let mut features = Vec::new();
     for n in p.nodes.iter().filter(|x| !x.deleted) {
         let mut props = serde_json::json!({
@@ -807,12 +846,14 @@ pub fn export_geojson(p: &Project, path: &Path) -> Result<usize, String> {
         // La cota del nodo es su solera (fondo interior), no la clave (F12-01). Va después de
         // los atributos para que el valor tipado no se pise con su copia en texto.
         props["cota_solera"] = serde_json::json!(cota_solera(n));
+        let (x, y) = xy(n.pos.x, n.pos.y);
+        let coordinates = match cota_solera(n) {
+            Some(z) => vec![x, y, z],
+            None => vec![x, y],
+        };
         features.push(serde_json::json!({
             "type": "Feature",
-            "geometry": { "type": "Point", "coordinates": match cota_solera(n) {
-                Some(z) => vec![n.pos.x, n.pos.y, z],
-                None => vec![n.pos.x, n.pos.y],
-            } },
+            "geometry": { "type": "Point", "coordinates": coordinates },
             "properties": props,
         }));
     }
@@ -843,15 +884,28 @@ pub fn export_geojson(p: &Project, path: &Path) -> Result<usize, String> {
         if let Some(z) = l.cota_solera_fin {
             props["cota_solera_fin"] = serde_json::json!(z);
         }
+        let with_heights = l.cotas_trazado().is_some();
+        let coordinates: Vec<Vec<f64>> = l
+            .path
+            .iter()
+            .map(|q| {
+                let (x, y) = xy(q.x, q.y);
+                if with_heights {
+                    vec![x, y, q.z]
+                } else {
+                    vec![x, y]
+                }
+            })
+            .collect();
         features.push(serde_json::json!({
             "type": "Feature",
-            "geometry": { "type": "LineString", "coordinates": l.path.iter().map(|q| if l.cotas_trazado().is_some() { vec![q.x, q.y, q.z] } else { vec![q.x, q.y] }).collect::<Vec<_>>() },
+            "geometry": { "type": "LineString", "coordinates": coordinates },
             "properties": props,
         }));
     }
     let fc = serde_json::json!({
         "type": "FeatureCollection",
-        "crs": { "type": "name", "properties": { "name": p.crs } },
+        "crs": { "type": "name", "properties": { "name": to.map_or(p.crs.as_str(), |r| r.target.id.as_str()) } },
         "features": features,
     });
     if let Some(dir) = path.parent()
@@ -896,7 +950,7 @@ mod tests {
         assert!(exportados > 0);
 
         let mut destino = crate::model::Project::new("vuelta", "EPSG:32717");
-        crate::ingest::import_dxf(&mut destino, &ruta, 0.5).expect("importa");
+        crate::ingest::import_dxf(&mut destino, &ruta).expect("importa");
 
         assert_eq!(
             destino.nodes.len(),
@@ -1397,7 +1451,7 @@ mod tests {
         let ruta = std::env::temp_dir().join(format!("redes-faltas-{}.dxf", std::process::id()));
         export_dxf(&p, &ruta).unwrap();
         let mut d = crate::model::Project::new("vuelta", "EPSG:32717");
-        crate::ingest::import_dxf(&mut d, &ruta, 0.5).unwrap();
+        crate::ingest::import_dxf(&mut d, &ruta).unwrap();
         let _ = std::fs::remove_file(&ruta);
         let n = d.nodes.iter().find(|x| x.code == cn).unwrap();
         assert_eq!(n.cota_terreno(), None);
@@ -1423,7 +1477,7 @@ mod tests {
         let ruta = std::env::temp_dir().join(format!("redes-datos-{}.dxf", std::process::id()));
         export_dxf(&original, &ruta).unwrap();
         let mut destino = crate::model::Project::new("vuelta", "EPSG:32717");
-        crate::ingest::import_dxf(&mut destino, &ruta, 0.5).unwrap();
+        crate::ingest::import_dxf(&mut destino, &ruta).unwrap();
         let _ = std::fs::remove_file(&ruta);
         for n in original.nodes.iter().filter(|n| !n.deleted) {
             let otro = destino.nodes.iter().find(|x| x.code == n.code).unwrap();

@@ -1938,6 +1938,99 @@ $mutaciones = @(
         Prueba = "without_an_adapter_the_painter_draws"
         Paquete = "redes-app"
         Que = "seguir esperando la GPU sin pasar al pintor cuando no aparece adaptador (F21-11)"
+    },
+    @{
+        Nombre = "helmert-marco-como-vector"
+        Archivo = "crates/redes-core/src/crs.rs"
+        Patron = 'RotationConvention::CoordinateFrame => -arcsec,'
+        Reemplazo = 'RotationConvention::CoordinateFrame => arcsec,'
+        Prueba = "psad56_to_wgs84_with_the_igm_ecuador_parameters_matches_proj"
+        Que = "girar con el convenio de vector de posicion los parametros de marco de coordenadas (F21-10)"
+    },
+    @{
+        Nombre = "kruger-un-termino"
+        Archivo = "crates/redes-core/src/crs.rs"
+        Patron = 'for \(j, a\) in self\.alpha\.iter\(\)\.enumerate\(\) \{'
+        Reemplazo = 'for (j, a) in self.alpha.iter().enumerate().take(1) {'
+        Prueba = "transverse_mercator_matches_the_ordnance_survey_worked_example_to_the_millimetre"
+        Que = "cortar la serie de Kruger al primer termino (F21-10)"
+    },
+    @{
+        Nombre = "latitud-de-origen-cero"
+        Archivo = "crates/redes-core/src/crs.rs"
+        Patron = 't\.xi0 = t\.xi_eta\(chi0, 0\.0\)\.0;'
+        Reemplazo = 't.xi0 = 0.0;'
+        Prueba = "utm_and_the_magna_origins_match_proj"
+        Que = "ignorar la latitud de origen de los origenes MAGNA-SIRGAS (F21-10)"
+    },
+    @{
+        Nombre = "psad56-supuesto"
+        Archivo = "crates/redes-core/src/crs.rs"
+        Patron = 'declared\.ok_or_else\(\|\| \{'
+        Reemplazo = 'declared.or(Some(TRANSFORMATIONS[0])).ok_or_else(|| {'
+        Prueba = "psad56_without_a_declared_transformation_stops_and_names_the_options"
+        Que = "suponer la transformacion del IGM cuando PSAD56 no la declara (F21-10)"
+    },
+    @{
+        Nombre = "helmert-inversa-directa"
+        Archivo = "crates/redes-core/src/crs.rs"
+        Patron = 'if !reverse \{\r?\n\s+return std::array::from_fn'
+        Reemplazo = 'if true { return std::array::from_fn'
+        Prueba = "psad56_to_wgs84_with_the_igm_ecuador_parameters_matches_proj"
+        Que = "aplicar la transformacion directa en el sentido inverso (F21-10)"
+    },
+    @{
+        Nombre = "inspector-lat-lon-cruzadas"
+        Archivo = "crates/redes-core/src/crs.rs"
+        Patron = 'let \(lon, lat\) = crs\.to_geographic\(e, n\);'
+        Reemplazo = 'let (lat, lon) = crs.to_geographic(e, n);'
+        Prueba = "the_inspector_gets_latitude_and_longitude_on_the_project_datum"
+        Que = "cruzar latitud y longitud en el inspector (F21-10)"
+    },
+    @{
+        Nombre = "plan-sin-reproyectar"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'if incoming\.reprojection\.is_identity\(\) \{\r?\n\s+return;'
+        Reemplazo = 'if true { return;'
+        Prueba = "un_plan_en_psad56_se_reproyecta_con_la_transformacion_que_nombra"
+        Destino = "ingesta"
+        Que = "importar el plan sin reproyectar sus coordenadas (F21-10)"
+    },
+    @{
+        Nombre = "proyecto-adopta-siempre"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'let adopts = p\.is_empty\(\) && !given\.keep_project_crs && !source\.is_geographic\(\);'
+        Reemplazo = 'let adopts = !source.is_geographic();'
+        Prueba = "un_plan_en_psad56_se_reproyecta_con_la_transformacion_que_nombra"
+        Destino = "ingesta"
+        Que = "que un proyecto con red adopte el CRS de la entrega en vez de reproyectarla (F21-10)"
+    },
+    @{
+        Nombre = "grados-sin-comprobar"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = '\.filter\(\|\(_, e, n\)\| degrees\(\*e, \*n\) != geographic\)'
+        Reemplazo = '.filter(|_| false)'
+        Prueba = "un_plan_en_grados_da_e_crs_legible"
+        Destino = "ingesta"
+        Que = "aceptar grados bajo un CRS proyectado (F21-10)"
+    },
+    @{
+        Nombre = "geojson-sin-reproyectar"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = 'let xy = \|x: f64, y: f64\| to\.map_or\(\(x, y\), \|r\| r\.apply\(x, y\)\);'
+        Reemplazo = 'let xy = |x: f64, y: f64| (x, y);'
+        Prueba = "el_geojson_en_grados_lleva_lon_lat_y_longitudes_en_metros"
+        Destino = "ingesta"
+        Que = "exportar el GeoJSON con --crs sin mover las coordenadas (F21-10)"
+    },
+    @{
+        Nombre = "dxf-sin-crs"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = 'd\.info\(crs_anchor, &format!\("\{CRS_INFO_PREFIX\}\{\}", p\.crs\)\);'
+        Reemplazo = 'let _ = crs_anchor;'
+        Prueba = "el_dxf_en_psad56_vuelve_al_mismo_sitio_y_declara_su_crs"
+        Destino = "ingesta"
+        Que = "no escribir el CRS en REDES_INFO del DXF (F21-10)"
     }
 )
 

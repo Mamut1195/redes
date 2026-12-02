@@ -22,6 +22,7 @@ pub mod breakdown;
 pub mod cantidades;
 pub mod catalogue;
 pub mod city;
+pub mod crs;
 pub mod demo;
 pub mod demo_cadena;
 pub mod demo_catalog;

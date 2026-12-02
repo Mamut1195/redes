@@ -16,7 +16,7 @@ Redes no diseña: recibe. Cada aplicación exporta a su manera:
 | SWMM | `.inp` con topología, soleras, desfases, secciones y planta (`[COORDINATES]`, `[VERTICES]`) | Terreno cuando `MaxDepth = 0`; forma constructiva de pozos y descargas; sistema si no hay `[DWF]` ni subcuencas |
 | EPANET | `.inp` con topología, cotas de nudo, diámetros y planta (`[COORDINATES]`, `[VERTICES]`) | Terreno (la cota del nudo es hidráulica); qué es cada `RESERVOIR`; si un tanque es apoyado o elevado; si una tubería es conducción o distribución |
 | Excel | Cuadros de tramos y pozos con cotas | Planta (a veces); qué columna es clave y cuál solera |
-| SIG | GeoJSON/Shapefile con planta y atributos | CRS proyectado (a menudo viene en lon/lat); cotas fiables |
+| SIG | GeoJSON/Shapefile con planta y atributos | Cotas fiables; a menudo viene en lon/lat (se declara geográfico y Redes lo proyecta, F21-10) |
 
 ## 2. La decisión: una skill guiada, no adaptadores (D5)
 
@@ -66,7 +66,8 @@ validación de la CLI.
 | No pierde objetos en silencio | Informe con `nodos`, `arcos`, `detalle_descartes` (motivo de cada uno, también las claves retiradas) |
 | No duplica | Código repetido → descarte con motivo |
 | No acepta modelos rotos | Extremo inexistente → descarte; mismo nodo en ambos extremos → `E_TOPO_SELF_LOOP` |
-| Deja rastro | `fuentes[]` con app, archivo, formato y fecha |
+| Deja rastro | `fuentes[]` con app, archivo, formato, fecha, CRS de la entrega y la reproyección hecha (D25) |
+| No supone el CRS | La entrega declara su CRS (`proyecto.crs` o `--crs`); Redes la reproyecta al del proyecto con la transformación de datum que publica EPSG y, desde PSAD56, solo con la que nombra la entrega (`transformacion`). Lo que no consta da `E_CRS` (F21-10) |
 
 Contrato sólido (F12-15):
 
@@ -108,6 +109,7 @@ Una clave nunca se copia como solera; solera = clave − DI solo con el DI decla
 |---|---|
 | `SKILL.md` | cuándo usarla, flujo (identificar → leer referencia → registro → **ficha de la familia** → plan → `--dry-run` → corregir → importar → informe), reglas duras, qué preguntar |
 | `references/fichas-familia.md` | (F20-09) cómo usar las fichas de `docs/familias/fichas/` (`redes ficha <familia> [subtipo]`) para proponer familia y subtipo con «Cuándo se usa y cuándo no»; preguntar cuando las pistas del origen caben en dos subtipos; atributos opcionales que lista «Qué datos debe traer el diseño», traídos del origen si están y nunca inventados |
+| `references/crs.md` | (F21-10, D25) cómo reconocer el CRS y el datum de una entrega (`.prj`, carátula, magnitudes) y preguntarlos si no constan; tabla EPSG de Redes; PSAD56 y su transformación publicada; TMQ y transversas locales como cadena PROJ; qué devuelve `importar` |
 | `references/plan.md` | contrato `redes.plan/1` derivado de `ingest.rs`, trampas del contrato, cotas, cómo consultar el registro (`redes esquema --familia`) y validar |
 | `references/swmm.md` | SWMM 5: secciones, columnas, `FLOW_UNITS`, `LINK_OFFSETS`, `XSECTIONS`, mapeo, ejemplos y trampas |
 | `references/epanet.md` | EPANET 2.2: secciones, `Units`, `Headloss`, `TANKS`, `RESERVOIRS`, válvulas, mapeo, ejemplos y trampas |
@@ -125,6 +127,8 @@ Una clave nunca se copia como solera; solera = clave − DI solo con el DI decla
 | `redes importar plan` en un proyecto de prueba | Los descartes del plan concreto |
 | `redes vista --salida x.svg` | Lo que entró se ve (una imagen que un agente puede mirar) |
 | `cargo test -p redes-core --test topografia` | El PNEZD de ejemplo con quebrada y vía (`topografia_quebrada.pnezd.txt`) traducido según la skill entra; ningún triángulo cruza la quebrada; sin cota en la muesca del contorno ni en la casa; cada regla del contrato da su `E_TOPO_*`; CRS norte; `E_DATUM` |
+| `cargo test -p redes-core --lib crs::` | (F21-10) transversa de Mercator contra el ejemplo del Ordnance Survey (1 mm), geocéntricas y Helmert contra los de EPSG GN 7-2, ida y vuelta < 0,1 mm, orígenes MAGNA, PSAD56 → WGS 84 con EPSG:3990 y 1206, grados = UTM y TMQ contra PROJ 9.8.1 |
+| `cargo test -p redes-core --test ingesta` y `cargo test -p redes-cli --test crs` | (F21-10) un plan en PSAD56 entra reproyectado con la transformación que nombra y se detiene sin ella; en grados cae donde el mismo en UTM; DXF y GeoJSON con `--crs` y la vuelta del DXF al mismo punto; `E_CRS` con código 1 |
 | `cargo test -p redes-cli --test topografia` | Lo mismo con el binario: `importar topografia`, `--dry-run`, `E_DATUM` con código 1, `importar terreno` ya no existe |
 | `cargo test -p redes-core --lib family_sheet` y `cargo test -p redes-cli --test ficha` | (F20-09) el índice de fichas solo nombra claves del registro y cubre toda ficha de la carpeta; una ficha con nombre de familia o de familia y subtipo es la que se abre para ella; `redes ficha` da ruta y estado, «sin ficha» si ninguna la cubre y `E_ARG_INVALID`/`E_IO_NOT_FOUND` con código ≠ 0 |
 

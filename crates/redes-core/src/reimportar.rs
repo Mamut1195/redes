@@ -171,22 +171,22 @@ pub fn preparar(
     archivo: &Path,
     formato: Formato,
     tolerancias: &diff::Opciones,
+    given: &ingest::SourceCrs,
 ) -> Result<Preparado, String> {
     // La entrega entra en un proyecto vacío con el CRS y el terreno del actual: el terreno da la
-    // cota de terreno que el plan no declara, igual que en la primera importación.
+    // cota de terreno que el plan no declara, igual que en la primera importación. A project with
+    // content keeps its CRS: the delivery is reprojected to it (F21-10).
     let mut entrega = Project::new(&p.name, &p.crs);
     entrega.terrain = p.terrain.clone();
     entrega.vertical_datum = p.vertical_datum;
-    let importacion = match formato {
-        Formato::Plan => ingest::import_plan(&mut entrega, archivo)?,
-        Formato::Dxf => ingest::import_dxf(&mut entrega, archivo, 0.0)?,
+    let given = ingest::SourceCrs {
+        keep_project_crs: !p.is_empty(),
+        ..given.clone()
     };
-    if p.count() > 0 && ingest::epsg_de(&entrega.crs) != ingest::epsg_de(&p.crs) {
-        return Err(format!(
-            "E_CRS: la entrega está en {} y el proyecto en {}; Redes no reproyecta",
-            entrega.crs, p.crs
-        ));
-    }
+    let importacion = match formato {
+        Formato::Plan => ingest::import_plan_from(&mut entrega, archivo, &given)?,
+        Formato::Dxf => ingest::import_dxf_from(&mut entrega, archivo, &given)?,
+    };
     conservar_biblioteca(p, &mut entrega);
 
     let op = diff::Opciones {
@@ -323,7 +323,13 @@ pub fn reimportar(
     tolerancias: &diff::Opciones,
     aceptar_bajas: bool,
 ) -> Result<Informe, String> {
-    let prep = preparar(p, archivo, formato, tolerancias)?;
+    let prep = preparar(
+        p,
+        archivo,
+        formato,
+        tolerancias,
+        &ingest::SourceCrs::default(),
+    )?;
     if let Some(e) = prep.informe.bloqueo(aceptar_bajas) {
         return Err(e);
     }

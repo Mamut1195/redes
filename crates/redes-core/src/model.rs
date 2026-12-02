@@ -95,12 +95,22 @@ pub struct Dato {
 }
 
 /// De dónde salió el proyecto.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Fuente {
     pub app: String,
     pub archivo: String,
     pub formato: String,
     pub importado_en: String,
+    /// The CRS the delivery declared (F21-10); `None` for what has no coordinates (a catalogue).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crs: Option<String>,
+    /// The reprojection and datum shift applied at import, with its EPSG codes and accuracy.
+    #[serde(
+        rename = "reproyeccion",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub reprojection: Option<String>,
 }
 
 /// Un nodo del grafo (pozo, cámara, tanque, descarga, captación, válvula, hidrante).
