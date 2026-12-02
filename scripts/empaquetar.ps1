@@ -91,7 +91,7 @@ Copy-Item "docs/familias/fichas/*" $fichas -Force
 $ciudad = @'
 @echo off
 cd /d "%~dp0"
-start "" redes-app.exe --abrir "demo\ciudad-san-bartolo.redes" --gpu3d
+start "" redes-app.exe --abrir "demo\ciudad-san-bartolo.redes"
 '@
 Set-Content -Path (Join-Path $destino "Abrir ciudad.bat") -Value $ciudad -Encoding ascii
 

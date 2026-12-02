@@ -12,7 +12,7 @@ Documento de traspaso: qué está hecho, qué falta y por dónde seguir. Las cif
 | Modelos | importación, validación, medidas, caché, dibujo en el pase 3D, política de pesados, foco sobre el modelo, **selector en el inspector** y **anclas de conexión** (se leen del `.glb` y la tubería nace en el puerto, no en el centro) |
 | Cantidades | `redes cantidades`: unidades, longitudes por DN/material, volúmenes, pesos, discrepancias y CSV |
 | CAD | ida y vuelta DXF sin pérdida (46 familias y 7 arcos vuelven idénticos), **bloques con atributos** por familia y GeoJSON con atributos |
-| Calidad | **618 pruebas** en 41 binarios de prueba (con Blender instalado; las de Blender se saltan sin él), arnés de **197 mutaciones** (las que tiene `scripts/mutar.ps1`, 01/12, con `terreno-rejilla-gruesa` de F21-00, las 6 de F20-15, las 6 del consejo de F20-13 y las 7 del consejo de F20-15; pasada completa el 01/12: 196 en 37,8 min, 0 supervivientes, con 3 patrones renovados tras F20, `docs/21` §4.13), CI en GitHub |
+| Calidad | **618 pruebas** en 41 binarios de prueba (con Blender instalado; las de Blender se saltan sin él), arnés de **219 mutaciones** (las que tiene `scripts/mutar.ps1`, 01/12, con las 9 de F21-06 B, las 6 de F21-11 y `terreno-rejilla-gruesa` de F21-00, las 6 de F20-15, las 6 del consejo de F20-13 y las 7 del consejo de F20-15; pasada completa el 01/12: 196 en 37,8 min, 0 supervivientes, con 3 patrones renovados tras F20, `docs/21` §4.13), CI en GitHub |
 | Formato (F15-01, D10, F21-06) | solo se abre la versión vigente: `redes.project/5`, con el terreno en `<nombre>.<hash>.redes-terreno` junto al `.redes` (`redes.terreno/1`, F21-06) (otra versión → `E_PROJ_SCHEMA`, con pista para regenerar desde la entrega) y `redes.plan/1` (otra → `E_FMT_VERSION`); sin migraciones antes de v1; demos de `demo/` regeneradas a `/5` con su archivo de terreno (F21-06) |
 | Revisor (F13) | `redes validar` geométrico con panel Validación (F13-01, D6), `redes perfil` con botón Perfil en el inspector (F13-02), observaciones con historial (`objeto observar/observaciones/cerrar-observacion`, panel en el inspector, `redes.project/3`, F13-03, D7; sin conversión de `.redes` anteriores), `redes proyecto diff` (F13-05, compara estado y cada observación por id), `redes acta` en CSV (Excel, BOM y «;») o HTML imprimible (F13-04, sin autor si no se registró, D2), `redes importar reimportar` (F13-06, D9: empareja por código, conserva estados y observaciones, reinicia a pendiente el aprobado cuyo diseño cambió y exige `--aceptar-bajas` para dar de baja objetos con revisión) |
 | Índices (F14-01) | `Project` indexa por id, por código y nodo → tramos (`indice.rs`, no se serializa; se rehace al abrir y al reimportar); 50k tramos: ingesta 91 s → 485 ms, escena 4,0 s → 49 ms, reimportar 167 s → 912 ms (`docs/21` §4.1). Un código dado de baja se puede reutilizar: la unicidad de códigos al abrir solo cuenta objetos vivos (los ids, todos). **D11**: nodos y tramos vivos comparten un único espacio de códigos; `add_node`/`add_link` rechazan el choque (`E_STATE_DUPLICATE_NAME`) y la ingesta lo descarta con aviso. La app busca por código con el índice (`node_by_code_mut`) |
@@ -53,6 +53,17 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **F21-11 hecho (01/12, la GPU que tenga el usuario; pendiente del consejo).** La vista GPU es la
+  de siempre (sin `--gpu3d`); `--cpu` o `REDES_GPU3D=0` fuerzan el pintor, que también dibuja
+  corte, explosión y rayos X y toma el relevo si a los 20 s no hay adaptador. La app pide a Rune la
+  tarjeta de alto rendimiento (`WGPU_POWER_PREF=high` si el usuario no eligió); Rune solo abre DX12
+  en Windows, así que Vulkan/GL quedan en F21-11b (cambio en Rune). Panel **Rendimiento**: adaptador
+  (nombre, clase, backend, búfer y textura) y detalle del terreno automático/bajo/medio/alto
+  (`REDES_DETALLE`). El detalle empieza por la clase (sin tarjeta 200 000 triángulos, integrada
+  1 M, dedicada 2 M, menos con búferes pequeños) y sigue los fps con histéresis (`detail.rs`). Sin
+  tarjeta (WARP) aviso no bloqueante al abrir. Cifras en docs/21 §4.17, capturas en
+  `out/f21-11/`. **Falta:** F21-11b (Vulkan/GL, upstream en Rune), F21-11c (LOD de la red según
+  los fps), F21-06d (LAS/LAZ y rejillas grandes).
 - **F21-06 parte B hecha (01/12, teselas en `--gpu3d`; pendiente del consejo).** El pase 3D ya no
   arma el TIN entero: dibuja las teselas que elige la cámara, cada una en búferes propios dentro
   del `max_buffer_size`, con caché LRU de GPU (128 MB con el tope de Rune), subidas repartidas
@@ -62,8 +73,8 @@ Traspaso del 29/11/2026:
   primer frame 3D a los 4,1 s del arranque (abrir 2,75 s). Cifras en docs/21 §4.16. Escena nueva
   `--scene terreno-cerca` para mirar el corte de teselas de cerca. Decisiones del orquestador en
   D21 (bordes a resolución completa, `.redes-teselas` aparte, tope de 50 M, ticket F21-06c).
-  **Falta:** F21-06c (importar 20 M en 6 GB), LAS/LAZ y rejillas grandes, F21-11 (adaptador, aviso
-  sin GPU, LOD adaptativo a los fps). Las capturas de `out\f21-06` muestran un bandeado suave en
+  **Falta:** F21-06c (importar 20 M en 6 GB), LAS/LAZ y rejillas grandes (F21-06d); F21-11 ya
+  hecho (arriba). Las capturas de `out\f21-06` muestran un bandeado suave en
   laderas lisas vistas de lejos (normales en 8 bits o la densidad desigual del banco): a revisar
   en F21-01.
 - **F21-06 parte A hecha (01/12, datos del terreno grande; pendiente del consejo).** El terreno

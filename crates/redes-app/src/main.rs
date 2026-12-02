@@ -6,7 +6,9 @@
 //! `cargo run -p redes-app` · `-- --snap vista.png --scene iso` · `-- --tree arbol.json`
 
 mod banco_terreno;
+mod detail;
 mod gpu3d;
+mod gpu_choice;
 mod modelos;
 mod observaciones;
 mod perfil_panel;
@@ -131,8 +133,14 @@ struct State {
     historial: redes_core::undo::History,
     /// Aviso breve en la barra de estado.
     aviso: Option<String>,
-    /// Pase 3D con profundidad activo (fase 5).
+    /// The GPU view is on: the default (F21-11), off with `--cpu` or without an adapter.
     gpu3d: bool,
+    /// Which adapter draws, or why the painter does.
+    adapter: gpu_choice::AdapterStatus,
+    /// Terrain detail of the GPU view: the user's setting and the automatic controller.
+    detail: detail::Detail,
+    /// The user closed the no-graphics-card warning.
+    no_gpu_warning_closed: bool,
     /// Geometría compartida con el compositor GPU.
     geom: Arc<Mutex<gpu3d::Geometry>>,
     /// De qué se generó la malla del pase 3D: si no cambia, la cámara no la regenera (F14-02).
@@ -213,6 +221,13 @@ impl State {
         cam.z_scale = if project.entorno.is_some() { 2.6 } else { 2.0 };
         // La escena se arma en el `rebuild` del final, ya con el modo de dibujo decidido.
         let scene = Scene::default();
+        // Unit tests have no compositor: they draw with the painter.
+        let gpu_wanted = !cfg!(test) && gpu3d::wanted();
+        let detail = detail::Detail::with_setting(detail::DetailSetting::from_env());
+        let geometry = gpu3d::Geometry {
+            detail: detail.current(),
+            ..Default::default()
+        };
         let mut estado = State {
             project: Arc::new(project),
             cam,
@@ -229,9 +244,16 @@ impl State {
             drag_last: [0.0, 0.0],
             opts: Opciones::default(),
             historial: Default::default(),
-            gpu3d: gpu3d::activo(),
+            gpu3d: gpu_wanted,
+            adapter: if gpu_wanted {
+                gpu_choice::AdapterStatus::Waiting
+            } else {
+                gpu_choice::AdapterStatus::NotWanted
+            },
+            detail,
+            no_gpu_warning_closed: false,
             aviso: error_carga,
-            geom: Arc::new(Mutex::new(gpu3d::Geometry::default())),
+            geom: Arc::new(Mutex::new(geometry)),
             clave_malla: None,
             // Estimación para el primer frame (el layout aún no ha corrido): 1280×800 con los
             // paneles de 214 y 292 pt. `on_layout` la sustituye por el rectángulo real.
@@ -254,6 +276,7 @@ impl State {
             estado.layers.terreno = false;
         }
         build_pyramid_in_background(&estado.project, estado.path.clone());
+        prepare_terrain_in_background(&estado.project, gpu_wanted);
         estado.rebuild();
         estado
     }
@@ -300,7 +323,8 @@ impl State {
         self.cam.viewport = self.viewport;
         // La selección se proyecta con esta cámara y este proyecto: se rehace al primer clic.
         self.rejilla = None;
-        if self.gpu3d {
+        let on_gpu = self.draws_on_gpu();
+        if on_gpu {
             let prims = view::distant_link_lines(
                 &self.project,
                 &self.cam,
@@ -333,7 +357,7 @@ impl State {
         self.aviso_modelos = biblioteca_rota
             .then(|| "El proyecto declara una biblioteca que no se pudo abrir".to_string());
 
-        if !self.gpu3d {
+        if !on_gpu {
             let (modelos, simplificados) = self.piezas_pintor();
             let tuberias = self.tuberias();
             self.scene = view::build_with_library(
@@ -348,13 +372,13 @@ impl State {
             );
             if simplificados > 0 {
                 self.aviso_modelos = Some(format!(
-                    "{simplificados} objetos tienen un modelo de más de {} triángulos: sin el pase 3D se ven simplificados. Arranque con --gpu3d para verlos enteros.",
+                    "{simplificados} objetos tienen un modelo de más de {} triángulos: sin la vista GPU se ven simplificados.",
                     modelos::TRIANGULOS_PINTOR
                 ));
             }
         }
 
-        if self.gpu3d {
+        if on_gpu {
             let clave = ClaveMalla::de(self);
             let instancias = if self.clave_malla != Some(clave) {
                 let instancias = match &self.bib {
@@ -385,6 +409,78 @@ impl State {
                 self.scene.tri_count = g.plan.triangles as usize + g.terrain_triangles();
             }
         }
+    }
+
+    /// The 3D pass draws: the GPU view is on and no mode only the painter draws (cut, explosion,
+    /// X-ray) is active.
+    fn draws_on_gpu(&self) -> bool {
+        self.gpu3d && !needs_painter(&self.opts)
+    }
+
+    /// A frame of the compositor: the first one makes the adapter known (true then); the next
+    /// ones feed the automatic detail with their time.
+    fn on_gpu_frame(&mut self, device: &wgpu::Device, dt_s: f64) -> bool {
+        if !matches!(self.adapter, gpu_choice::AdapterStatus::Found(_)) {
+            self.adapter_found(gpu_choice::AdapterSummary::of(device));
+            return true;
+        }
+        self.detail_frame(dt_s);
+        false
+    }
+
+    /// One drawn frame of `dt_s` seconds for the automatic detail.
+    fn detail_frame(&mut self, dt_s: f64) {
+        if self.draws_on_gpu()
+            && let Some(d) = self.detail.observe(dt_s * 1000.0)
+        {
+            self.set_terrain_detail(d);
+        }
+    }
+
+    /// The detail starts where the adapter's class and limits say; an adapter that comes after
+    /// the painter took over gives the GPU view back.
+    fn adapter_found(&mut self, adapter: gpu_choice::AdapterSummary) {
+        self.detail
+            .start_for(adapter.class, adapter.max_buffer_size);
+        self.adapter = gpu_choice::AdapterStatus::Found(adapter);
+        self.gpu3d = true;
+        self.set_terrain_detail(self.detail.current());
+        self.rebuild();
+    }
+
+    /// No adapter after [`gpu_choice::NO_ADAPTER_AFTER_S`]: the painter draws. True when it
+    /// switched.
+    fn check_adapter(&mut self, seconds: f64) -> bool {
+        use gpu_choice::AdapterStatus;
+        if self.adapter != AdapterStatus::Waiting {
+            return false;
+        }
+        self.adapter = AdapterStatus::Waiting.after(seconds);
+        if self.adapter != AdapterStatus::Missing {
+            return false;
+        }
+        self.gpu3d = false;
+        self.rebuild();
+        true
+    }
+
+    fn set_terrain_detail(&mut self, detail: detail::TerrainDetail) {
+        if let Ok(mut g) = self.geom.lock() {
+            g.set_detail(detail);
+        }
+    }
+
+    fn choose_detail(&mut self, setting: detail::DetailSetting) {
+        self.detail.choose(setting);
+        self.set_terrain_detail(self.detail.current());
+        self.rebuild();
+    }
+
+    /// The warning on screen: no graphics card, until the user closes it.
+    fn no_gpu_warning(&self) -> Option<&'static str> {
+        self.adapter
+            .no_gpu_warning()
+            .filter(|_| !self.no_gpu_warning_closed)
     }
 
     /// Replaces the project with an edited copy and records the difference for undo.
@@ -658,6 +754,11 @@ fn terrain_hidden_by(args: &[String]) -> bool {
     args.iter().any(|a| a == "--sin-terreno")
 }
 
+/// Modes the 3D pass does not draw: while one is on, the painter draws (F21-11).
+fn needs_painter(opts: &Opciones) -> bool {
+    opts.corte_x.is_some() || opts.explosion > 0.0 || opts.rayos_x
+}
+
 fn load_project() -> (Project, Option<PathBuf>, Option<String>) {
     // 1) Argumento propio: `--abrir <ruta>` (o una ruta `*.redes` suelta).
     let extra = rune::extra_args();
@@ -719,6 +820,29 @@ fn build_pyramid_in_background(project: &Arc<Project>, path: Option<PathBuf>) {
             let _ = redes_core::project_io::store_pyramid_cache(&path, &project);
         }
     });
+}
+
+/// While the window opens, two threads build what an opened terrain lacks: the `z_at` index
+/// (1.5 s at 5 M points) and, for the GPU view, the tiles' shading normals (0.7 s), so neither
+/// waits in the first 3D frame or in the first height query (F21-11).
+fn prepare_terrain_in_background(project: &Arc<Project>, for_the_gpu: bool) {
+    if project.terrain.is_none() {
+        return;
+    }
+    let for_heights = Arc::clone(project);
+    std::thread::spawn(move || {
+        if let Some(t) = &for_heights.terrain {
+            t.prepare_height_index();
+        }
+    });
+    if for_the_gpu {
+        let for_shading = Arc::clone(project);
+        std::thread::spawn(move || {
+            if let Some(t) = &for_shading.terrain {
+                t.shading();
+            }
+        });
+    }
 }
 
 /// Abre el primer candidato que funcione.
@@ -1092,7 +1216,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
         .grow(1.0)
         .min_h(0.0)
         .clip_rounded(8.0)
-        .fill(if s.gpu3d {
+        .fill(if s.draws_on_gpu() {
             // Transparente: deja ver el pase 3D que se dibuja debajo de la interfaz.
             Color {
                 r: 0.0,
@@ -1109,7 +1233,8 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             }
         })
         .child(stage)
-        .child(capa.children(validacion::marker(s)));
+        .child(capa.children(validacion::marker(s)))
+        .children(s.no_gpu_warning().map(no_gpu_banner));
 
     // --- panel izquierdo ---
     let (pend, ok, obs) = s.project.revision_counts();
@@ -1214,6 +1339,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
         }));
     }
     left = left.child(el().h(10.0)).child(validacion::seccion(s));
+    left = left.child(el().h(10.0)).child(performance_section(s));
 
     // --- panel derecho: inspector ---
     let mut right = col()
@@ -1604,7 +1730,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
         .h_full()
         // Con el pase 3D, el fondo lo pone el compositor: si el contenedor pintara, taparía el
         // modelo antes de que se dibujara la interfaz.
-        .fill(if s.gpu3d {
+        .fill(if s.draws_on_gpu() {
             Color {
                 r: 0.0,
                 g: 0.0,
@@ -1628,6 +1754,66 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
         )
         .children(s.perfil.as_ref().map(perfil_panel::panel))
         .child(status)
+}
+
+/// Non-blocking warning across the top of the canvas: the view stays usable under it.
+fn no_gpu_banner(message: &'static str) -> El {
+    row()
+        .key("aviso-sin-gpu")
+        .pin(Some(10.0), Some(10.0), Some(10.0), None)
+        .padding(8.0)
+        .gap(10.0)
+        .items_center()
+        .radius(6.0)
+        .fill(Color {
+            r: 0.20,
+            g: 0.15,
+            b: 0.05,
+            a: 0.94,
+        })
+        .border(1.0, WARN)
+        .child(
+            el().grow(1.0)
+                .child(text(message).font(type_::LABEL).color(WARN)),
+        )
+        .child(
+            button("Entendido")
+                .key("btn-cerrar-aviso-gpu")
+                .on_press(|s: &mut State| s.no_gpu_warning_closed = true),
+        )
+}
+
+/// «Rendimiento»: the adapter that draws and the terrain detail, with the manual override.
+fn performance_section(s: &State) -> El {
+    let mut section = col()
+        .gap(4.0)
+        .child(text("Rendimiento").font(type_::TITLE).color(INK))
+        .child(
+            text(s.adapter.line())
+                .key("rendimiento-gpu")
+                .font(type_::LABEL)
+                .color(DIM)
+                .wrap(),
+        );
+    if !s.gpu3d {
+        return section;
+    }
+    section = section.child(
+        text(format!("Detalle {}", s.detail.describe()))
+            .key("rendimiento-detalle")
+            .font(type_::LABEL)
+            .color(DIM)
+            .wrap(),
+    );
+    let mut chips = row().gap(3.0);
+    for setting in detail::DetailSetting::ALL {
+        chips = chips.child(
+            chip(setting.label(), s.detail.setting() == setting)
+                .key(setting.key())
+                .on_press(move |s: &mut State| s.choose_detail(setting)),
+        );
+    }
+    section.child(chips)
 }
 
 /// Cuenta objetos por red (para la leyenda).
@@ -1665,10 +1851,13 @@ fn family_label(key: &str) -> &'static str {
 // Arranque
 
 fn main() {
+    gpu_choice::prefer_strongest_adapter();
     if let Some(code) = banco_terreno::run_if_requested() {
         std::process::exit(code);
     }
     let spec = AppSpec {
+        setup: Some(wake_when_no_adapter_came),
+        poll: Some(|s: &mut State, seconds: f64, _tx: &mut Tx| s.check_adapter(seconds)),
         scenes: &[
             ("iso", camara_iso as fn(&mut State)),
             ("ptap", camara_ptap as fn(&mut State)),
@@ -1861,11 +2050,25 @@ fn main() {
         ],
         ..AppSpec::new("Redes — visor 3D", (1280.0, 800.0), State::new, view)
     };
-    if gpu3d::activo() {
+    if gpu3d::wanted() {
         rune::run_with(spec, gpu3d::Compositor3d::new());
     } else {
         rune::run(spec);
     }
+}
+
+/// An idle window draws no frames: once the wait for an adapter is over, a frame is asked for so
+/// `check_adapter` can hand the view to the painter. A capture has its GPU on the first frame.
+fn wake_when_no_adapter_came(s: &mut State, wake: rune::Waker) {
+    if s.adapter != gpu_choice::AdapterStatus::Waiting || rune::is_headless() {
+        return;
+    }
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs_f64(
+            gpu_choice::NO_ADAPTER_AFTER_S + 0.5,
+        ));
+        wake();
+    });
 }
 
 /// Close oblique view of the middle of the terrain, 400 m away: the tiles near the camera at full
@@ -2676,5 +2879,139 @@ mod tests {
         );
         rt.frame(0.0);
         assert!(rt.find("btn-observar").is_none());
+    }
+
+    /// A window tall enough that the «Rendimiento» section is on screen without scrolling.
+    fn runtime(st: State) -> Runtime<State> {
+        let mut rt = Runtime::new(
+            st,
+            view,
+            (1280.0, 1100.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        rt.frame(0.0);
+        rt
+    }
+
+    fn press(rt: &mut Runtime<State>, key: &str) {
+        let (x, y) = rt.find(key).unwrap_or_else(|| panic!("{key} mounted"));
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        rt.frame(1.0 / 60.0);
+    }
+
+    /// The GPU view waiting for Rune's device, as a window opens (F21-11).
+    fn waiting_for_the_gpu() -> State {
+        let mut st = State::new();
+        st.gpu3d = true;
+        st.adapter = gpu_choice::AdapterStatus::Waiting;
+        st.rebuild();
+        st
+    }
+
+    /// F21-11: an adapter that runs on the CPU (WARP) opens the project with the warning, on the
+    /// low detail, and the user can close the warning and raise the detail.
+    #[test]
+    fn a_software_adapter_warns_and_starts_low() {
+        let mut st = waiting_for_the_gpu();
+        st.adapter_found(gpu_choice::fake_adapter(wgpu::DeviceType::Cpu));
+        assert_eq!(st.no_gpu_warning(), Some(gpu_choice::NO_GPU_WARNING));
+        assert_eq!(st.geom.lock().unwrap().detail.triangle_budget, 200_000);
+        assert!(st.draws_on_gpu(), "it still draws with the GPU view");
+        let mut rt = runtime(st);
+        assert!(
+            rt.find("aviso-sin-gpu").is_some(),
+            "the warning is on screen"
+        );
+        assert!(rt.find("rendimiento-gpu").is_some());
+        press(&mut rt, "btn-cerrar-aviso-gpu");
+        assert!(rt.find("aviso-sin-gpu").is_none(), "closed");
+        press(&mut rt, "btn-detalle-alto");
+        let raised = rt.state.geom.lock().unwrap().detail;
+        assert_eq!(raised, detail::LEVELS[6], "the user raises the detail");
+    }
+
+    #[test]
+    fn a_graphics_card_opens_without_the_warning() {
+        let mut st = waiting_for_the_gpu();
+        st.adapter_found(gpu_choice::fake_adapter(wgpu::DeviceType::IntegratedGpu));
+        assert_eq!(st.no_gpu_warning(), None);
+        assert_eq!(
+            st.geom.lock().unwrap().detail,
+            detail::LEVELS[detail::F21_06_LEVEL]
+        );
+        let rt = runtime(st);
+        assert!(rt.find("aviso-sin-gpu").is_none());
+    }
+
+    /// Without an adapter the painter takes over, with the warning: the network is drawn.
+    #[test]
+    fn without_an_adapter_the_painter_draws() {
+        let mut st = waiting_for_the_gpu();
+        assert!(
+            st.scene
+                .prims
+                .iter()
+                .all(|p| matches!(p, Prim::Line { .. })),
+            "waiting: the painter scene is not built"
+        );
+        assert!(!st.check_adapter(1.0), "still waiting");
+        assert!(st.check_adapter(gpu_choice::NO_ADAPTER_AFTER_S + 1.0));
+        assert!(!st.draws_on_gpu());
+        assert!(
+            st.scene
+                .prims
+                .iter()
+                .any(|p| matches!(p, Prim::Poly { .. })),
+            "the painter draws the network"
+        );
+        assert_eq!(st.no_gpu_warning(), Some(gpu_choice::NO_GPU_WARNING));
+        assert!(!st.check_adapter(100.0), "only once");
+        let rt = runtime(st);
+        assert!(rt.find("aviso-sin-gpu").is_some());
+    }
+
+    /// Cut, explosion and X-ray are the painter's: with one on, the painter draws even in the GPU
+    /// view, and the GPU view comes back when it is off.
+    #[test]
+    fn painter_only_modes_draw_with_the_painter() {
+        let mut st = waiting_for_the_gpu();
+        st.adapter_found(gpu_choice::fake_adapter(wgpu::DeviceType::DiscreteGpu));
+        assert!(st.draws_on_gpu());
+        st.alternar_rayos_x();
+        assert!(!st.draws_on_gpu());
+        assert!(
+            st.scene
+                .prims
+                .iter()
+                .any(|p| matches!(p, Prim::Poly { .. })),
+            "the painter draws the X-ray"
+        );
+        st.alternar_rayos_x();
+        assert!(st.draws_on_gpu());
+    }
+
+    /// The automatic detail follows the frames the compositor reports; a manual one does not.
+    #[test]
+    fn slow_frames_lower_the_automatic_detail_only() {
+        let mut st = waiting_for_the_gpu();
+        st.adapter_found(gpu_choice::fake_adapter(wgpu::DeviceType::IntegratedGpu));
+        let start = st.geom.lock().unwrap().detail;
+        for _ in 0..40 {
+            st.detail_frame(0.050);
+        }
+        let lowered = st.geom.lock().unwrap().detail;
+        assert!(lowered.triangle_budget < start.triangle_budget);
+        st.choose_detail(detail::DetailSetting::Medium);
+        for _ in 0..200 {
+            st.detail_frame(0.050);
+        }
+        assert_eq!(
+            st.geom.lock().unwrap().detail,
+            detail::LEVELS[detail::F21_06_LEVEL]
+        );
     }
 }

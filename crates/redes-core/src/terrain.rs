@@ -219,10 +219,31 @@ pub struct Terrain {
     )]
     pub stored: Option<crate::terrain_file::TerrainDataRef>,
     #[serde(skip)]
-    index: TriGrid,
+    index: IndexSlot,
     #[serde(skip)]
     lod: LodSlot,
+    #[serde(skip)]
+    shading: ShadingSlot,
 }
+
+/// The index `z_at` searches, shared by clones like the pyramid. A terrain read from disk builds it
+/// on its first query, or ahead of it with [`Terrain::prepare_height_index`] (F21-11: the app
+/// builds it on a thread while the window opens; 1.5 s at 5 M points).
+#[derive(Clone, Debug, Default)]
+struct IndexSlot(std::sync::Arc<std::sync::OnceLock<TriGrid>>);
+
+impl IndexSlot {
+    fn built(grid: TriGrid) -> IndexSlot {
+        let slot = IndexSlot::default();
+        let _ = slot.0.set(grid);
+        slot
+    }
+}
+
+/// The shading normals of the GPU tiles (`terrain_tiles::TerrainShading`), built once and shared
+/// by clones: derived from points and triangles a clone does not change.
+#[derive(Clone, Debug, Default)]
+struct ShadingSlot(std::sync::Arc<std::sync::OnceLock<crate::terrain_tiles::TerrainShading>>);
 
 /// The level-of-detail pyramid of a terrain, filled once (in the background in the app). Clones
 /// of a terrain share it: it is derived from points and triangles that a clone does not change.
@@ -347,7 +368,7 @@ impl Terrain {
         for p in &points {
             bbox.add(p.p2());
         }
-        let index = TriGrid::build(&points, &tris, bbox);
+        let index = IndexSlot::built(TriGrid::build(&points, &tris, bbox));
         Ok(Terrain {
             name: name.to_string(),
             epsg,
@@ -363,6 +384,7 @@ impl Terrain {
             stored: None,
             index,
             lod: LodSlot::default(),
+            shading: ShadingSlot::default(),
         })
     }
 
@@ -376,7 +398,7 @@ impl Terrain {
         for p in &points {
             bbox.add(p.p2());
         }
-        let index = TriGrid::build(&points, &tris, bbox);
+        let index = IndexSlot::built(TriGrid::build(&points, &tris, bbox));
         Terrain {
             name: like.name.clone(),
             epsg: like.epsg,
@@ -392,6 +414,7 @@ impl Terrain {
             stored: None,
             index,
             lod: LodSlot::default(),
+            shading: ShadingSlot::default(),
         }
     }
 
@@ -426,7 +449,27 @@ impl Terrain {
             bbox.add(p.p2());
         }
         self.bbox = bbox;
-        self.index = TriGrid::build(&self.points, &self.tris, self.bbox);
+        self.index = IndexSlot::default();
+        self.shading = ShadingSlot::default();
+    }
+
+    fn height_index(&self) -> &TriGrid {
+        self.index
+            .0
+            .get_or_init(|| TriGrid::build(&self.points, &self.tris, self.bbox))
+    }
+
+    /// Builds the `z_at` index now (off the UI thread in the app), so no query waits for it.
+    pub fn prepare_height_index(&self) {
+        self.height_index();
+    }
+
+    /// The shading normals of the GPU tiles, built now if they are not there yet; a second caller
+    /// waits for the first.
+    pub fn shading(&self) -> &crate::terrain_tiles::TerrainShading {
+        self.shading
+            .0
+            .get_or_init(|| crate::terrain_tiles::TerrainShading::build(self))
     }
 
     /// Height in plan, interpolated on the full TIN (never on a level of detail, D21). `None`
@@ -437,7 +480,7 @@ impl Terrain {
             return None;
         }
         let mut best: Option<(f64, f64)> = None;
-        for &t in self.index.candidates(p) {
+        for &t in self.height_index().candidates(p) {
             let tri = self.tris[t as usize];
             let (a, b, c) = (
                 self.points[tri[0] as usize],
@@ -1188,7 +1231,10 @@ mod tests {
         for points in [60_000, 240_000] {
             let t = bench_terrain(points);
             let queries = random_points(t.bbox, 5_000, 3);
-            let tested: usize = queries.iter().map(|p| t.index.candidates(*p).len()).sum();
+            let tested: usize = queries
+                .iter()
+                .map(|p| t.height_index().candidates(*p).len())
+                .sum();
             let mean = tested as f64 / queries.len() as f64;
             assert!(
                 mean < 12.0,
@@ -1210,7 +1256,30 @@ mod tests {
             })
             .collect();
         let t = Terrain::build("tira", 32717, pts);
-        assert!(t.index.nx * t.index.ny <= GRID_SIDE_MAX as usize + 1);
+        let grid = t.height_index();
+        assert!(grid.nx * grid.ny <= GRID_SIDE_MAX as usize + 1);
         assert!(t.z_at(P2::new(1000.0, 0.01)).is_some());
+    }
+
+    /// F21-11: a terrain read from disk builds its `z_at` index on the first query or ahead of it
+    /// (the app, on a thread), with the same heights bit for bit; clones share it and the shading.
+    #[test]
+    fn the_height_index_is_built_once_and_shared_by_clones() {
+        let mut t = bench_terrain(20_000);
+        let probes = random_points(t.bbox, 500, 7);
+        let heights = |t: &Terrain| -> Vec<Option<u64>> {
+            probes
+                .iter()
+                .map(|p| t.z_at(*p).map(f64::to_bits))
+                .collect()
+        };
+        let before = heights(&t);
+        t.reindexar();
+        assert!(t.index.0.get().is_none(), "not built while opening");
+        let copy = t.clone();
+        copy.prepare_height_index();
+        assert!(t.index.0.get().is_some(), "the clone built it for both");
+        assert_eq!(heights(&t), before);
+        assert!(std::ptr::eq(copy.shading(), t.shading()));
     }
 }

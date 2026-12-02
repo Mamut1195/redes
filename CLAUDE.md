@@ -15,7 +15,7 @@
 - `crates/redes-core`: motor headless, SIN UI y SIN cálculo de ingeniería.
   - `model` (objetos, `Dato`), `families`/`families_extra`/`parts`/`parts_cadena` (registro de familias y subtipos + geometría paramétrica), `topology`, `terrain` (TIN), `geom`, `view` (vista, pintor, corte, etiquetas), `ingest` (plan/DXF propio/terreno; GeoJSON solo se exporta), `export` (DXF, GeoJSON), `gltf`, `biblioteca` (modelos .glb), `cantidades`, `project_io` (`*.redes`), `envelope`, `city`, `demo*` (proyectos de demostración).
 - `crates/redes-cli`: binario `redes`. `src/main.rs` concentra todos los comandos (clap); `src/svg.rs` genera la vista SVG.
-- `crates/redes-app`: visor Rune. `main.rs` (ventana, inspector, revisión), `gpu3d.rs` (pase 3D con profundidad, `--gpu3d`), `modelos.rs` (caché de mallas, proxy).
+- `crates/redes-app`: visor Rune. `main.rs` (ventana, inspector, revisión), `gpu3d.rs` (pase 3D con profundidad, la vista por omisión; `gpu_choice.rs` y `detail.rs`: adaptador, aviso sin GPU y detalle adaptativo, F21-11), `modelos.rs` (caché de mallas, proxy).
 - `skills/redes-ingesta/`: skill guiada (D5): `SKILL.md` + `references/` por formato (plan, SWMM, EPANET, DXF Civil 3D, SIG, tablas). Sin scripts: NO añadas adaptadores por programa ni en Python ni en Rust; mejora las referencias y el contrato del plan.
 - `skills/redes-catalogo/`: skill guiada (D22) para leer fichas técnicas del fabricante y escribir `redes.catalogo/1` (`redes importar catalogo`). Sin scripts, igual que la de ingesta.
 - `skills/redes-modelado/`: skill guiada (F20-15, D24) para modelar en Blender una pieza propia del usuario: un objeto con `redes_parte` y material por componente, anclas, medidas con fuente y `<pieza>.despiece.json` junto al `.glb`, que `redes biblioteca importar` comprueba (`W_DESPIECE_*`). Sin scripts; el guion de `crates/redes-cli/tests/fixtures/pieza_propia/` es solo la fixture de su prueba.
@@ -32,10 +32,10 @@
 - Mutación: `powershell -NoProfile -File scripts/mutar.ps1` (≈1 h). Debe salir con 0: si sobrevive una mutación, la suite está floja. En cada ticket solo las del código tocado (`-Solo <etiqueta>`); la pasada completa, una vez al cerrar un bloque de tickets, antes de subir.
 - Paquete portable: `powershell -File scripts/empaquetar.ps1` (`-SinCompilar` para no recompilar).
 - Proyecto demo: `cargo run -p redes-cli -- proyecto demo --salida out\la-esperanza.redes` (también `ciudad`, `catalogo`, `cadena`).
-- Abrir la app: `$env:REDES_PROJECT = "out\x.redes"; cargo run -p redes-app --release` (añade `--gpu3d` para el pase con profundidad).
+- Abrir la app: `$env:REDES_PROJECT = "out\x.redes"; cargo run -p redes-app --release` (vista GPU por omisión; `--cpu` fuerza el pintor).
 - Verificar la UI sin ventana: `cargo run -p redes-app -- --snap out\vista.png --scene iso`; `--tree out\arbol.json`.
 - CLI: `redes esquema` lista los comandos y los códigos de error. Opciones globales: `-p/--project`, `--pretty`, `--dry-run`, `--quiet`.
-- Variables de entorno: `REDES_PROJECT`, `REDES_GPU3D` (=1 equivale a `--gpu3d`), `REDES_INFO`, `REDES_JOURNAL_USUARIO`, `REDES_BLENDER`.
+- Variables de entorno: `REDES_PROJECT`, `REDES_GPU3D` (=0 equivale a `--cpu`), `REDES_DETALLE` (automatico/bajo/medio/alto), `REDES_INFO`, `REDES_JOURNAL_USUARIO`, `REDES_BLENDER`.
 
 ## Convenciones
 - Comandos de la CLI, mensajes y docs en español. Los identificadores en español que ya existen se migran a inglés poco a poco (ver «Idioma del código»).

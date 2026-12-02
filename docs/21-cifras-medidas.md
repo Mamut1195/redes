@@ -491,6 +491,55 @@ terreno + esas teselas). Mutaciones nuevas: `teselas-lru-sin-presupuesto`,
 `seleccion-gpu-sin-exageracion`, `teselas-origen-en-f32`, `teselas-sin-trocear`,
 `respaldo-solapado` y `normales-sin-quiebres`.
 
+### 4.17 Terreno grande después de F21-11 (la GPU que haya, detalle adaptativo)
+
+Mismo banco, máquina y terrenos que §4.14–4.16, el 01/12/2026, release
+(`WGPU_ADAPTER_NAME=AMD redes-app --banco-terreno todo --tamanos 1,5 --salida out\f21-11 --tambien
+nvidia`; WARP a 5 M con `--banco-terreno gpu --puntos 5000000 --adaptador fallback --frames 60`).
+La etapa `gpu` arranca ahora con el detalle de la clase del adaptador y lo ajusta con los tiempos de
+la órbita (`detail.rs`, docs/16 §F21-11); los frames del banco no esperan al vsync. Niveles: 0 =
+100 000 triángulos / 4 px, 1 = 200 000 / 3 px, 4 = 1 M / 1,5 px (el corte fijo de F21-06), 5 =
+1,5 M / 1,25 px, 6 = 2 M / 1 px.
+
+| Medida | AMD integrada (referencia) | NVIDIA RTX 3060 | WARP (sin GPU) |
+|---|---:|---:|---:|
+| Clase / nivel inicial → final (cambios) | integrada / 4 → 5 (1) | dedicada / 6 → 6 (0) | sin tarjeta / 1 → 0 (1) |
+| 1 M: frame mediana / p95 | **2,9 / 4,0 ms (345 fps)** | 1,7 / 1,9 ms (588 fps) | 98,5 / 103,7 ms (10 fps) |
+| 1 M: triángulos de terreno (máx.) / total | 424 000 / 908 000 | 424 000 / 908 000 | 154 000 / 637 000 |
+| 1 M: primer frame (etapa `gpu`) / RAM | 1,11 s / 571 MB | 1,12 s / 551 MB | 3,5 s / 536 MB |
+| 5 M: frame mediana / p95 | **3,2 / 4,1 ms (313 fps)** | 1,7 / 2,0 ms (588 fps) | 99,7 / 105,3 ms (10 fps) |
+| 5 M: triángulos de terreno (máx.) / total | 543 000 / 1 027 000 | 543 000 / 1 027 000 | 195 000 / 679 000 |
+| 5 M: primer frame (etapa `gpu`) / RAM | 2,67 s / 1,31 GB | 2,47 s / 1,29 GB | 5,3 s / 1,25 GB |
+
+Con el detalle fijo a mano en la AMD a 1 M (30 frames): bajo 154 000 triángulos de terreno (3,1 ms),
+medio 336 000 (2,9 ms), alto 424 000 (4,0 ms): la tolerancia en píxeles limita antes que el tope.
+
+| Medida | antes (§4.16) → después |
+|---|---:|
+| App real `--snap` con la vista GPU, 5 M, AMD (proceso entero, RAM) | 4,1 s (1,45 GB) → **2,3 s (1,48 GB)**; tres pasadas: 2,94 / 2,32 / 2,30 s |
+| App real `--snap` con la vista GPU, 1 M, AMD | 1,3 s (0,60 GB) → **0,97 s (0,60 GB)** |
+| Primer frame de Rune en esa captura (5 M) | 890–955 ms → **427–443 ms** |
+| App real `--snap` con el pintor (`--cpu`), 5 M / 1 M | 3,3 s / 1,0 s → **1,75 s / 0,69 s** |
+| Abrir el proyecto (etapa `abrir`), 5 M / 1 M | 2,75 s / 0,55 s → **1,36 s / 0,34 s** |
+| `z_at` por consulta (índice ya armado), 5 M / 1 M | 0,7 / 0,6 µs (igual) |
+| WARP, 1 M: app real con el aviso (`--at 0.5`, 31 frames) | — → 7,6 s, sin fallos |
+
+**Por qué bajó el primer frame** (medido con trazas temporales en la captura de 5 M antes del
+cambio: abrir 3,03 s, de ellos 1,31 s leer el terreno y **1,52 s armar el índice de `z_at`**; y en
+el primer frame **0,73 s de normales** del TIN completo): el índice de `z_at` de un terreno leído
+de disco se arma ahora en su primera consulta o antes, en un hilo que la app lanza al abrir, y las
+normales de las teselas (`Terrain::shading`, compartidas por los clones) en otro; las teselas del
+primer frame de una captura se arman en todos los núcleos. Meta de F21-11 (< 3,5 s a 5 M en la
+AMD): **sí**. Metas de F21 a 5 M con la red en la AMD: ≥ 30 fps (313), RAM < 2 GB (1,31–1,48 GB),
+apertura < 3 s (1,36 s): **sí**.
+
+**Sin GPU (WARP)** el terreno baja al nivel 0 y aun así va a 10 fps: el frame lo marca la red
+(483 000 triángulos de los 637 000 a 1 M), que no baja con los fps (ticket F21-11c).
+
+Presupuestos de `tests/rendimiento.rs`: sin cambios (miden `redes-core`: TIN, `z_at` con el índice
+armado al triangular, perfil, pirámide; F21-11 no los mueve). Las cifras de la app dependen de la
+máquina y se rehacen con el banco.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

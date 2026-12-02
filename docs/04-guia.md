@@ -60,13 +60,42 @@ Dentro del visor:
 | Acercar / alejar | Rueda del ratón |
 | Encuadrar todo | Botón **Encuadrar** |
 | Ver por dentro | **Foco**, **Corte** y **Explosión** sobre el objeto seleccionado (docs/11) |
-| Ver lo enterrado | Botón **Rayos X** (o `--rayos-x` al arrancar): solera, fuste y escalera translúcidos; con `--gpu3d`, apagar la capa Terreno (o `--sin-terreno` al arrancar) |
+| Ver lo enterrado | Botón **Rayos X** (o `--rayos-x` al arrancar): solera, fuste y escalera translúcidos (lo dibuja el pintor); en la vista GPU, apagar la capa Terreno (o `--sin-terreno` al arrancar) |
+| Detalle del terreno | Panel izquierdo → **Rendimiento**: automático, bajo, medio o alto (`REDES_DETALLE`) |
 | Vistas fijas | **Planta**, **Isométrica**, botón *Perfil* en el panel izquierdo |
 | Apagar una capa | Panel izquierdo → **Capas** |
 | Seleccionar un objeto | Clic sobre el pozo o la tubería |
 | Leer su ficha | Panel derecho (**Inspector**) |
 | Aprobar / observar | Botones del inspector cuando hay algo seleccionado |
 | Guardar la revisión | Botón **Guardar** (aparece `Guardar *` si hay cambios) |
+
+### Vista GPU, pintor y tarjeta gráfica (F21-11)
+
+La app dibuja con la **vista GPU** (pase 3D con profundidad) en cualquier tarjeta: dedicada,
+integrada o ninguna. Antes había que pedirla con `--gpu3d`; ahora es la de siempre y `--gpu3d` o
+`REDES_GPU3D=1` no cambian nada.
+
+- **Forzar el pintor por CPU:** `--cpu` o `REDES_GPU3D=0`. El pintor sigue para las capturas que
+  lo piden, para los modos que solo él dibuja (**Corte**, **Explosión** y **Rayos X**: mientras
+  uno está activo dibuja el pintor y al salir vuelve la vista GPU) y para un equipo donde no
+  aparece ningún adaptador (a los 20 s de abrir la ventana sin GPU, la app pasa al pintor).
+- **Qué tarjeta usa:** la más potente (dedicada, si no la integrada): la app pide a Rune alto
+  rendimiento (`WGPU_POWER_PREF=high`). Para elegir otra, `WGPU_ADAPTER_NAME=<parte del nombre>`
+  (p. ej. `AMD`, `NVIDIA` o `Microsoft Basic Render` para el adaptador por software) o
+  `WGPU_POWER_PREF=low`. Solo hay DX12 (Rune lo fija en Windows); sin tarjeta, DX12 trae WARP, su
+  adaptador por software.
+- **Panel Rendimiento** (izquierda, abajo): nombre del adaptador, clase (dedicada, integrada o
+  «sin tarjeta gráfica»), backend y límites (búfer y textura mayores), y el detalle del terreno
+  con sus botones **automático / bajo / medio / alto** (también `REDES_DETALLE=automatico|bajo|medio|alto`).
+  Bajo dibuja hasta 200 000 triángulos de terreno (3 px de error en pantalla), medio 1 M (1,5 px,
+  el corte fijo de F21-06) y alto 2 M (1 px). En automático empieza según la tarjeta (sin tarjeta
+  200 000, integrada 1 M, dedicada 2 M, menos si sus búferes son pequeños) y se ajusta a los fps:
+  baja si los frames tardan más de 22 ms (8 seguidos) y sube si sostiene 60 fps (90 seguidos), sin
+  volver durante unos 30 s al nivel que fue lento. El detalle solo cambia lo que se dibuja: la
+  cota, el perfil y `validar` leen siempre el TIN completo (D21).
+- **Sin tarjeta gráfica** (WARP u otro adaptador por software, o ninguno): al abrir aparece arriba
+  del lienzo «Este equipo no tiene tarjeta gráfica: los terrenos y redes grandes irán lentos.», que
+  no bloquea nada y se cierra con **Entendido**. La app arranca en detalle bajo y se puede subir.
 
 ---
 
@@ -221,7 +250,7 @@ del `.redes`: van en `<nombre>.<hash>.redes-terreno`, a su lado, y la pirámide 
 la vista en `<nombre>.<hash>.redes-teselas` (docs/16). **Para copiar o mandar un proyecto, copie
 también esos archivos**; sin el del terreno el proyecto no abre (`E_TIN_INVALIDO: falta el archivo
 del terreno`). `importar topografia` lee el archivo en streaming y construye la pirámide; acepta
-hasta 50 millones de puntos de TIN (más: `E_TOPO_GRANDE`). Con `--gpu3d` el terreno se dibuja por
+hasta 50 millones de puntos de TIN (más: `E_TOPO_GRANDE`). En la vista GPU el terreno se dibuja por
 teselas que elige la cámara (más detalle cerca, menos lejos); al acercarse o girar, las teselas
 nuevas llegan en unos pocos frames y mientras tanto se ve una versión más gruesa del mismo
 sitio. Mientras la pirámide de un terreno grande se construye (la primera apertura sin
@@ -572,7 +601,7 @@ En la app, el panel izquierdo tiene **Validación → Validar**: muestra el recu
 hallazgos (✕ grave, ▲ aviso, i informativo, ? sin dato; los sin dato, agrupados por regla); un clic
 selecciona el objeto y lleva la cámara a la ubicación, más cerca cuanto más pequeño es lo implicado,
 y rodea el punto del hallazgo con un **anillo magenta** a la altura del objeto (sobre la vista, con
-y sin `--gpu3d`: se ve aunque el tubo esté enterrado o dentro de otra pieza; F20-12).
+y en la vista GPU: se ve aunque el tubo esté enterrado o dentro de otra pieza; F20-12).
 `--scene validar` captura el primer incumplimiento, a escala real (sin exageración vertical), y lo
 eligen `--objeto TB-01` y `--regla cruce_sin_nodo`; `--vista planta|perfil` (por defecto oblicua)
 pone la cámara encima o al costado del tubo y `--distancia 25` la aleja o acerca (m); `--azimut` y `--elevacion` (grados) giran la cámara alrededor del hallazgo y `--rotulo arriba` pone el texto sobre el anillo. El hallazgo elegido (en la captura o con un clic) encabeza la lista del panel, resaltado. Con
@@ -605,15 +634,15 @@ cargo run -p redes-app --release -- --scene detalle `
   manzanas a 130 m del pozo de muestra, y `pueblo`, ese pozo de cerca con sus tubos (salen de los
   objetos, no de una cámara fija: siguen al demo sobre el terreno real de F17-09). `iso` encuadra
   la red, no el recorte de terreno que la rodea (F17-14).
-- Con `--gpu3d`, un tubo que en pantalla sería más fino que ~2 puntos se dibuja como línea encima
+- En la vista GPU, un tubo que en pantalla sería más fino que ~2 puntos se dibuja como línea encima
   de la imagen 3D, como en el pintor: la red se lee de lejos aunque esté enterrada (F17-14). De
   cerca vuelve a ser tubo.
-- `--scene terreno-cerca` mira el centro del terreno a 400 m, oblicua: con `--gpu3d` se ven juntas
+- `--scene terreno-cerca` mira el centro del terreno a 400 m, oblicua: en la vista GPU se ven juntas
   las teselas cercanas a resolución completa y las lejanas más gruesas (F21-06).
 - `--scene unidad` encuadra de cerca una unidad con modelo (sin terreno) y `--scene unidad-corte`
-  la corta por su centro (solo sin `--gpu3d`). La unidad es la de `$REDES_OBJETO` (su código, p. ej.
+  la corta por su centro (la dibuja el pintor, F21-11). La unidad es la de `$REDES_OBJETO` (su código, p. ej.
   `SD-001`) o, sin ella, el primer objeto con modelo que no es un pozo (docs/familias/F17-07-planta.md).
-- `--sin-terreno` arranca con la capa Terreno apagada, en cualquier escena: con `--gpu3d` el
+- `--sin-terreno` arranca con la capa Terreno apagada, en cualquier escena: en la vista GPU el
   terreno tapa la red enterrada (tubos a 1,2–1,55 m, válvulas, fustes y cuerpos de las obras) y
   así se ve entera (recorrido de la cadena, docs/familias/F17-08-recorrido.md). En el pintor, lo
   enterrado se ve también con `--rayos-x`.
@@ -645,7 +674,12 @@ tras F21-06 parte A, §4.15 (`--salida out\f21-06`). Desde la parte B la etapa `
 terreno por teselas como la ventana: el primer frame con todas las teselas elegidas (como una
 captura) y la órbita subiéndolas de a pocas; anota los triángulos de terreno, las teselas en la
 GPU (`teselas_gpu_mb`, su presupuesto y el búfer mayor) y cuántos frames dibujaron alguna tesela
-de respaldo mientras llegaba la suya (`frames_con_teselas_en_camino`); §4.16.
+de respaldo mientras llegaba la suya (`frames_con_teselas_en_camino`); §4.16. Desde F21-11 la
+etapa `gpu` usa el detalle de la app: empieza por la clase del adaptador y lo ajusta con los
+tiempos de la órbita (`detalle_nivel_inicial`, `_final`, `_minimo`, `detalle_cambios`, y la línea
+`rendimiento`); `REDES_DETALLE` lo fija. Las capturas de la app ya no llevan `--gpu3d` (la del
+pintor lleva `--cpu`) y `--adaptador` también elige el adaptador de la app
+(`WGPU_ADAPTER_NAME`); §4.17.
 
 ### 5.5 Ver sin abrir la app
 
@@ -780,7 +814,7 @@ redes biblioteca hornear --receta tools\blender\build_manhole.receta.json --para
   con `faltan`, avisa `W_PARAMETRO_FALTANTE` y se sigue viendo la pieza de respaldo.
 - La clave de la caché cambia si cambia la receta, el conductor `redes_bake.py` o un parámetro;
   borrar `biblioteca/horneado/` obliga a rehornear. La pieza horneada **sustituye** a la de respaldo,
-  con y sin `--gpu3d`, apoyada en la cota de solera menos la losa (docs/17 §12.4).
+  en la vista GPU y en el pintor, apoyada en la cota de solera menos la losa (docs/17 §12.4).
 - **Biblioteca compartida (F20-13).** Codos, tees, reducciones y válvulas en línea que no leen nada
   del sitio (una válvula sin caja) son la misma pieza en cualquier proyecto. La compartida solo se
   usa si se indica su carpeta con `$REDES_BIBLIOTECA` o `--compartida` (no hay carpeta por defecto

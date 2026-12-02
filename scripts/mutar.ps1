@@ -1884,6 +1884,60 @@ $mutaciones = @(
         Reemplazo = 'match None::<&Crease> {'
         Prueba = "a_breakline_keeps_a_sharp_edge_in_the_normals"
         Que = "suavizar las normales a traves de las lineas de quiebre (F21-06 B)"
+    },
+    @{
+        Nombre = "clase-cpu-como-integrada"
+        Archivo = "crates/redes-app/src/detail.rs"
+        Patron = 'wgpu::DeviceType::Cpu => DeviceClass::Software,'
+        Reemplazo = 'wgpu::DeviceType::Cpu => DeviceClass::Integrated,'
+        Prueba = "the_device_type_gives_the_class"
+        Paquete = "redes-app"
+        Que = "tomar el adaptador por software (WARP) por una tarjeta integrada (F21-11)"
+    },
+    @{
+        Nombre = "detalle-sin-limites"
+        Archivo = "crates/redes-app/src/detail.rs"
+        Patron = 'class\.class_level\(\)\.min\(fits\)'
+        Reemplazo = 'class.class_level()'
+        Prueba = "reduced_limits_lower_the_start"
+        Paquete = "redes-app"
+        Que = "empezar en el detalle de la clase aunque los bueferes del dispositivo sean pequenos (F21-11)"
+    },
+    @{
+        Nombre = "detalle-sin-histeresis"
+        Archivo = "crates/redes-app/src/detail.rs"
+        Patron = 'next < LEVELS\.len\(\) && self\.ceiling\.is_none_or\(\|\(too_slow, _\)\| next < too_slow\)'
+        Reemplazo = 'next < LEVELS.len()'
+        Prueba = "a_level_too_slow_is_not_retried_at_once"
+        Paquete = "redes-app"
+        Que = "volver enseguida al nivel de detalle que fue lento (F21-11)"
+    },
+    @{
+        Nombre = "detalle-salta-con-un-frame"
+        Archivo = "crates/redes-app/src/detail.rs"
+        Patron = 'const SLOW_STREAK: u32 = 8;'
+        Reemplazo = 'const SLOW_STREAK: u32 = 1;'
+        Prueba = "the_detail_does_not_flicker"
+        Paquete = "redes-app"
+        Que = "bajar el detalle con un solo frame lento (F21-11)"
+    },
+    @{
+        Nombre = "warp-sin-aviso"
+        Archivo = "crates/redes-app/src/gpu_choice.rs"
+        Patron = 'AdapterStatus::Found\(a\) if a\.class == DeviceClass::Software =>'
+        Reemplazo = 'AdapterStatus::Found(a) if false && a.class == DeviceClass::Software =>'
+        Prueba = "a_software_adapter_warns_and_starts_low"
+        Paquete = "redes-app"
+        Que = "no avisar al abrir con un adaptador por software (F21-11)"
+    },
+    @{
+        Nombre = "sin-adaptador-sin-pintor"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'if self\.adapter != AdapterStatus::Missing \{'
+        Reemplazo = 'if true {'
+        Prueba = "without_an_adapter_the_painter_draws"
+        Paquete = "redes-app"
+        Que = "seguir esperando la GPU sin pasar al pintor cuando no aparece adaptador (F21-11)"
     }
 )
 

@@ -9,8 +9,9 @@
 //!    ([`redes_core::scene3d`]);
 //! 2. la interfaz de Rune encima, reabriendo el pase con `LoadOp::Load`.
 //!
-//! El canvas se pinta transparente para que el pase 3D se vea a través de él. Sin GPU o con
-//! `--sin-gpu3d` la app usa el renderer 2D de siempre.
+//! El canvas se pinta transparente para que el pase 3D se vea a través de él. Es la vista por
+//! omisión (F21-11); con `--cpu`, sin adaptador o en los modos que solo dibuja el pintor (corte,
+//! explosión, rayos X) la app usa el renderer 2D de siempre.
 
 use std::sync::Arc;
 
@@ -21,6 +22,7 @@ use redes_core::terrain_tiles::{self, TILE_VERTEX_BYTES};
 use rune::compose::{Compositor, Frame};
 use rune::render::EffectSite;
 
+use crate::detail::TerrainDetail;
 use crate::terrain_gpu::{self, Streaming, TerrainTiles};
 
 /// The instance transform is the one in `scene3d::Instance::apply`. Normals go through the
@@ -117,6 +119,8 @@ pub struct Geometry {
     /// The camera's view of the terrain pyramid.
     pub lod_view: Option<LodView>,
     pub z_scale: f32,
+    /// How much terrain the pass draws: set from the adapter and the frame time (F21-11).
+    pub detail: TerrainDetail,
 }
 
 impl Default for Geometry {
@@ -131,6 +135,7 @@ impl Default for Geometry {
             terrain: None,
             lod_view: None,
             z_scale: 1.0,
+            detail: crate::detail::LEVELS[crate::detail::F21_06_LEVEL],
         }
     }
 }
@@ -155,8 +160,16 @@ impl Geometry {
         self.lod_view = self
             .terrain
             .as_ref()
-            .map(|p| terrain_tiles::lod_view(cam, p.origin, terrain_tiles::TERRAIN_TOLERANCE_PX));
+            .map(|p| terrain_tiles::lod_view(cam, p.origin, self.detail.tolerance_px));
         self.replan();
+    }
+
+    /// Another terrain detail: the next selection uses its budget and tolerance.
+    pub fn set_detail(&mut self, detail: TerrainDetail) {
+        self.detail = detail;
+        if let Some(view) = &mut self.lod_view {
+            view.tolerance_px = detail.tolerance_px;
+        }
     }
 
     /// The terrain drawn as tiles: the project's, when its layer is on. Call before
@@ -173,7 +186,9 @@ impl Geometry {
             .and_then(|p| p.terrain.as_ref())
             .and_then(|t| t.pyramid());
         match (pyramid, &self.lod_view) {
-            (Some(pyramid), Some(view)) => terrain_gpu::select(pyramid, view),
+            (Some(pyramid), Some(view)) => {
+                terrain_gpu::select(pyramid, view, self.detail.triangle_budget)
+            }
             _ => Vec::new(),
         }
     }
@@ -244,6 +259,7 @@ impl Geometry {
             terrain: self.terrain.clone(),
             lod_view: self.lod_view.clone(),
             z_scale: self.z_scale,
+            terrain_budget: self.detail.triangle_budget,
         }
     }
 }
@@ -258,6 +274,7 @@ pub struct Snapshot {
     pub terrain: Option<Arc<Project>>,
     pub lod_view: Option<LodView>,
     pub z_scale: f32,
+    pub terrain_budget: usize,
 }
 
 struct SceneBuffers {
@@ -291,6 +308,7 @@ pub struct Compositor3d {
     waiting_for_pyramid: bool,
     /// Lowest height, 1 / height span and vertical exaggeration for the terrain shader.
     terrain_uniform: [f32; 4],
+    adapter_just_found: bool,
 }
 
 /// Bytes of the shared uniform: matrix, light and the terrain's height ramp.
@@ -358,6 +376,7 @@ impl Compositor3d {
             streaming,
             waiting_for_pyramid: false,
             terrain_uniform: [0.0, 1.0, 1.0, 0.0],
+            adapter_just_found: false,
         }
     }
 
@@ -378,6 +397,7 @@ impl Compositor3d {
         terrain: Option<&Arc<Project>>,
         view: Option<&LodView>,
         z_scale: f32,
+        triangle_budget: usize,
     ) {
         let key = terrain.and_then(|p| terrain_gpu::terrain_key(p));
         self.waiting_for_pyramid = terrain.is_some() && key.is_none();
@@ -395,7 +415,7 @@ impl Compositor3d {
         let Some(pyramid) = project.terrain.as_ref().and_then(|t| t.pyramid()) else {
             return;
         };
-        let selected = terrain_gpu::select(pyramid, view);
+        let selected = terrain_gpu::select(pyramid, view, triangle_budget);
         tiles.prepare(device, queue, &selected, self.streaming);
         self.terrain_uniform = [tiles.z_min, 1.0 / tiles.z_span, z_scale, 0.0];
     }
@@ -625,6 +645,11 @@ impl Compositor3d {
 impl Compositor<crate::State> for Compositor3d {
     fn render(&mut self, f: &mut Frame<'_, crate::State>) {
         let (device, queue, size, format) = (f.device, f.queue, f.size, f.format);
+        self.adapter_just_found = f.rt.state.on_gpu_frame(device, f.dt);
+        if !f.rt.state.draws_on_gpu() {
+            f.draw_ui();
+            return;
+        }
         Self::apply_device_budget(f);
         // La geometría la mantiene el estado de la app; el compositor solo la consume: el `Arc`
         // de la escena viene solo si hay una generación nueva que subir (F14-03).
@@ -649,6 +674,7 @@ impl Compositor<crate::State> for Compositor3d {
             snap.terrain.as_ref(),
             snap.lod_view.as_ref(),
             snap.z_scale,
+            snap.terrain_budget,
         );
         if self.resources.is_none() {
             f.draw_ui();
@@ -708,9 +734,12 @@ impl Compositor<crate::State> for Compositor3d {
         true
     }
 
-    /// Frames keep coming while terrain tiles stream in or the pyramid is being built.
+    /// Frames keep coming while terrain tiles stream in or the pyramid is being built, and once
+    /// more after the adapter is known so the view shows it (and its warning).
     fn animating(&self) -> bool {
-        self.waiting_for_pyramid || self.tiles.as_ref().is_some_and(TerrainTiles::busy)
+        self.adapter_just_found
+            || self.waiting_for_pyramid
+            || self.tiles.as_ref().is_some_and(TerrainTiles::busy)
     }
 }
 
@@ -803,14 +832,12 @@ fn bytemap(v: &[f32]) -> &[u8] {
     unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, std::mem::size_of_val(v)) }
 }
 
-/// ¿La app pidió el pase 3D? (`--gpu3d` o `REDES_GPU3D=1`)
-pub fn activo() -> bool {
-    let args = rune::extra_args();
-    let por_flag = args.iter().any(|a| a == "--gpu3d");
-    let por_entorno = std::env::var("REDES_GPU3D")
-        .map(|v| v == "1")
-        .unwrap_or(false);
-    por_flag || por_entorno
+/// Whether this run draws with the 3D pass: by default, unless `--cpu` or `REDES_GPU3D=0`.
+pub fn wanted() -> bool {
+    crate::gpu_choice::gpu_view_wanted(
+        rune::extra_args(),
+        std::env::var("REDES_GPU3D").ok().as_deref(),
+    )
 }
 
 #[cfg(test)]

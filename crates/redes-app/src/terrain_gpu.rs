@@ -7,19 +7,17 @@
 //! ancestor; the pinned root is always there. Nothing here builds the whole terrain mesh.
 
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender};
-use std::sync::{Arc, OnceLock};
 
 use redes_core::model::Project;
 use redes_core::terrain_lod::{LodView, SelectedTile, TerrainPyramid};
-use redes_core::terrain_tiles::{
-    self, TERRAIN_TRIANGLE_BUDGET, TerrainShading, TileChunk, TileResidency, UPLOAD_CAP,
-};
+use redes_core::terrain_tiles::{self, TileChunk, TileResidency, UPLOAD_CAP};
 
 /// Builds the selection the 3D pass draws for `view`: the camera's cut of the pyramid within the
-/// triangle budget.
-pub fn select(pyramid: &TerrainPyramid, view: &LodView) -> Vec<SelectedTile> {
-    pyramid.select_tiles(view, TERRAIN_TRIANGLE_BUDGET)
+/// triangle budget of the current detail (F21-11).
+pub fn select(pyramid: &TerrainPyramid, view: &LodView, budget: usize) -> Vec<SelectedTile> {
+    pyramid.select_tiles(view, budget)
 }
 
 /// How tiles reach the GPU: a few per frame from the worker (the window), or every missing one
@@ -42,12 +40,10 @@ struct GpuChunk {
 
 type Built = (u32, Vec<TileChunk>);
 
-/// What the worker needs: the project (the terrain is inside) and the shading shared with the
-/// frame, built once by whichever needs it first.
+/// What the worker needs: the project (the terrain, with its shading normals, is inside).
 #[derive(Clone)]
 struct Source {
     project: Arc<Project>,
-    shading: Arc<OnceLock<TerrainShading>>,
     max_buffer: u64,
 }
 
@@ -55,15 +51,38 @@ impl Source {
     fn build(&self, node: u32) -> Option<Vec<TileChunk>> {
         let t = self.project.terrain.as_ref()?;
         let pyramid = t.pyramid()?;
-        let shading = self.shading.get_or_init(|| TerrainShading::build(t));
         Some(terrain_tiles::tile_chunks(
             t,
             pyramid,
-            shading,
+            t.shading(),
             node,
             self.project.origin,
             self.max_buffer,
         ))
+    }
+
+    /// Every tile of `nodes` built on all cores, in the order given: the first frame of a capture
+    /// waits for all of them (F21-11, first 3D frame).
+    fn build_all(&self, nodes: &[u32]) -> Vec<Built> {
+        let workers = std::thread::available_parallelism()
+            .map_or(1, |n| n.get())
+            .min(nodes.len().max(1));
+        let per_worker = nodes.len().div_ceil(workers).max(1);
+        std::thread::scope(|scope| {
+            let jobs: Vec<_> = nodes
+                .chunks(per_worker)
+                .map(|part| {
+                    scope.spawn(move || {
+                        part.iter()
+                            .filter_map(|&n| self.build(n).map(|c| (n, c)))
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+            jobs.into_iter()
+                .flat_map(|job| job.join().unwrap_or_default())
+                .collect()
+        })
     }
 }
 
@@ -133,7 +152,6 @@ impl TerrainTiles {
         let parents = terrain_tiles::parents(pyramid);
         let source = Source {
             project,
-            shading: Arc::new(OnceLock::new()),
             max_buffer,
         };
         let (request, delivered) = spawn_worker(source.clone());
@@ -195,10 +213,8 @@ impl TerrainTiles {
             .collect();
         match streaming {
             Streaming::Immediate => {
-                for node in missing {
-                    if let Some(chunks) = self.source.build(node) {
-                        self.upload(device, queue, node, chunks, frame);
-                    }
+                for (node, chunks) in self.source.build_all(&missing) {
+                    self.upload(device, queue, node, chunks, frame);
                 }
             }
             Streaming::Spread => {

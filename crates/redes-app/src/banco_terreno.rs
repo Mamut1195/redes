@@ -419,6 +419,13 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     let scene_ms = ms(t0);
     let mut cam = app_camera(&p);
     cam.viewport = [TARGET_SIZE.0 as f32, TARGET_SIZE.1 as f32];
+    // The app's detail (F21-11): it starts where the adapter's class says and follows the orbit's
+    // frame times, unless `REDES_DETALLE` fixes it.
+    let adapter = crate::gpu_choice::AdapterSummary::of(&gpu.device);
+    let mut detail = crate::detail::Detail::with_setting(crate::detail::DetailSetting::from_env());
+    detail.start_for(adapter.class, adapter.max_buffer_size);
+    let first_level = detail.level();
+    geom.set_detail(detail.current());
     geom.set_terrain(&p, true);
     geom.set_camera(&cam);
     let scene = Arc::clone(&geom.scene);
@@ -450,13 +457,21 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     let mut terrain_triangles = 0u64;
     let mut tiles_gpu = 0u64;
     let mut stand_in_frames = 0usize;
+    let mut level_changes = 0usize;
+    let mut lowest_level = detail.level();
     for _ in 0..o.frames {
         cam.orbit(360.0 / o.frames as f32, 0.0);
         let t0 = Instant::now();
         geom.set_camera(&cam);
         plan_ms.push(ms(t0));
         gpu.frame(&mut compositor, &geom)?;
-        frames.push(ms(t0));
+        let frame_ms = ms(t0);
+        frames.push(frame_ms);
+        if let Some(d) = detail.observe(frame_ms) {
+            geom.set_detail(d);
+            level_changes += 1;
+        }
+        lowest_level = lowest_level.min(detail.level());
         let tiles = compositor.terrain_tiles();
         let terrain = tiles.map_or(0, |t| t.drawn_triangles());
         terrain_triangles = terrain_triangles.max(terrain);
@@ -471,6 +486,13 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     Ok(json!({
         "etapa": "gpu",
         "adaptador": gpu.describe(),
+        "rendimiento": adapter.line(),
+        "detalle": detail.setting().label(),
+        "detalle_nivel_inicial": first_level,
+        "detalle_triangulos_inicial": crate::detail::LEVELS[first_level].triangle_budget,
+        "detalle_nivel_final": detail.level(),
+        "detalle_nivel_minimo": lowest_level,
+        "detalle_cambios": level_changes,
         "abrir_ms": open_ms,
         "no_abre": open_error,
         "piramide_en_cache": pyramid_cached,
@@ -532,6 +554,8 @@ fn app_camera(p: &Project) -> Camera {
 /// Mean microseconds per `z_at` over the deterministic query set, and how many had a height.
 fn time_z_at(t: &Terrain) -> (f64, usize) {
     let queries = demo_terrain::query_points(Z_QUERIES, BENCH_SEED);
+    // An opened terrain builds its index on the first query (the app, on a thread: F21-11).
+    t.prepare_height_index();
     let t0 = Instant::now();
     let hits = queries.iter().filter(|q| t.z_at(**q).is_some()).count();
     (t0.elapsed().as_secs_f64() * 1e6 / Z_QUERIES as f64, hits)
@@ -654,6 +678,7 @@ impl Gpu {
             geom.terrain.as_ref(),
             geom.lod_view.as_ref(),
             geom.z_scale,
+            geom.detail.triangle_budget,
         );
         let mut encoder = self
             .device
@@ -936,8 +961,18 @@ fn app_snapshot(o: &Options, points: usize, gpu3d: bool) -> Outcome {
         .arg("iso")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    if gpu3d {
-        cmd.arg("--gpu3d");
+    // The GPU view is the default (F21-11); the painter is asked for.
+    if !gpu3d {
+        cmd.arg("--cpu");
+    }
+    // `--adaptador` names the adapter Rune takes in the app too (`fallback`: WARP).
+    if let Some(name) = o.adapter.as_deref() {
+        let name = if name == "fallback" {
+            "Microsoft Basic Render"
+        } else {
+            name
+        };
+        cmd.env("WGPU_ADAPTER_NAME", name);
     }
     let mut outcome = run_watched(cmd, o.time_cap, o.memory_cap_mb);
     let killed = outcome

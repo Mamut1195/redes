@@ -245,6 +245,53 @@ que no depende de la GPU, y `redes-app/src/terrain_gpu.rs`, los búferes):
   `a_breakline_keeps_a_sharp_edge_in_the_normals`, `the_tile_cache_is_sized_from_the_device` y, en
   la app, `the_terrain_goes_as_selected_tiles_not_in_the_scene`. Cifras en docs/21 §4.16.
 
+### F21-11: la vista GPU por omisión, en la GPU que haya
+
+- **Vista principal.** El pase 3D ya no se pide con `--gpu3d`: la app arranca con él
+  (`gpu3d::wanted`, `gpu_choice::gpu_view_wanted`). El pintor queda para `--cpu`/`REDES_GPU3D=0`,
+  para los modos que solo él dibuja (corte, explosión y rayos X: `needs_painter`; mientras uno está
+  activo `State::draws_on_gpu` es falso, el lienzo deja de ser transparente y el compositor solo
+  dibuja la interfaz) y para un equipo donde Rune no llega a dar dispositivo: la ventana espera
+  20 s (`NO_ADAPTER_AFTER_S`; un hilo la despierta) y pasa al pintor con el aviso. Las pruebas
+  unitarias de la app no tienen compositor y siguen en el pintor.
+- **Adaptador.** Rune crea el instance y el dispositivo: en Windows solo DX12 (`Gpu::wgpu_instance`,
+  con WARP como adaptador por software del mismo instance) y elige por `WGPU_ADAPTER_NAME`,
+  `WGPU_POWER_PREF` o la GPU de la pantalla; si un adaptador no da dispositivo prueba los demás.
+  La app no edita Rune: antes de arrancar fija `WGPU_POWER_PREF=high` (si el usuario no eligió) para
+  que DXGI dé la dedicada y, si no, la integrada. Elegir Vulkan o GL no es posible sin cambiar Rune
+  (ticket F21-11b). El compositor lee el adaptador del dispositivo (`Device::adapter_info` y
+  `limits`) en su primer frame: `gpu_choice::AdapterSummary` (nombre, clase, backend, búfer y
+  textura mayores) va al panel **Rendimiento** y al banco (`rendimiento`).
+- **Clase y detalle inicial** (`detail.rs`). `DeviceClass::of`: `Cpu` → sin tarjeta gráfica;
+  `DiscreteGpu` → dedicada; integrada, virtual u otra → integrada. Escalera de siete niveles, de
+  100 000 triángulos y 4 px a 2 M y 1 px; el nivel 4 (1 M, 1,5 px) es el corte fijo de F21-06. Sin
+  tarjeta empieza en 200 000 (3 px), la integrada en 1 M y la dedicada en 2 M, bajando si una
+  selección no cabe en la cuarta parte de la caché de teselas de ese dispositivo
+  (`starting_level`, 16 B por triángulo).
+- **Detalle adaptativo.** `DetailController` recibe el `dt` de cada frame del compositor: 8 frames
+  seguidos de más de 22 ms bajan un nivel; 90 seguidos de 17,5 ms o menos (60 fps con vsync) suben
+  uno; entre los dos umbrales no cuenta nada (banda de histéresis); tras un cambio no cuenta 30
+  frames (llegan las teselas nuevas) y el nivel que fue lento queda vedado 1 800 frames (~30 s).
+  Un hueco de más de 1 s es la ventana volviendo de reposo, no un frame. Solo cambian el presupuesto
+  y la tolerancia en píxeles de `select_tiles`: `z_at` y el perfil no (D21). A mano: automático,
+  bajo (nivel 1), medio (4) o alto (6), en el panel o con `REDES_DETALLE`. La red (F14-05) sigue con
+  su LOD por tamaño en pantalla: ajustarlo a los fps queda como ticket (F21-11c).
+- **Primer frame 3D.** A 5 M, abrir gastaba 1,5 s en el índice de `z_at` y el primer frame 0,7 s
+  en las normales del TIN completo. Ahora un terreno leído de disco arma el índice en su primera
+  consulta (`Terrain::prepare_height_index` lo adelanta) y las normales viven en el terreno
+  (`Terrain::shading`, compartidas por los clones como la pirámide); la app lanza las dos en hilos
+  al abrir (`prepare_terrain_in_background`), y una captura arma sus teselas en todos los núcleos
+  (`Source::build_all`). Las cotas no cambian (prueba
+  `the_height_index_is_built_once_and_shared_by_clones`). Captura de 5 M: 4,1 s → 2,3 s.
+- **Pruebas:** en `detail.rs` (clase, presupuesto por clase, límites reducidos, convergencia,
+  histéresis, sin parpadeo, huecos), en `gpu_choice.rs` (vista por omisión, `--cpu`, aviso, espera
+  del adaptador, línea de Rendimiento) y en la app (`a_software_adapter_warns_and_starts_low`,
+  `a_graphics_card_opens_without_the_warning`, `without_an_adapter_the_painter_draws`,
+  `painter_only_modes_draw_with_the_painter`, `slow_frames_lower_the_automatic_detail_only`).
+  Mutaciones `clase-cpu-como-integrada`, `detalle-sin-limites`, `detalle-sin-histeresis`,
+  `detalle-salta-con-un-frame`, `warp-sin-aviso` y `sin-adaptador-sin-pintor`. Cifras en docs/21
+  §4.17.
+
 ## Estado final de las cinco fases
 
 | Fase | Estado |

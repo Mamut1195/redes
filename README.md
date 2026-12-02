@@ -77,7 +77,7 @@ están corregidos**; el detalle y lo que queda abierto está en
 .\target\release\redes.exe -p out\ciudad.redes exportar gltf --salida out\ciudad.glb
 
 # Visor con búfer de profundidad (más rápido en escenas grandes y en corte)
-.\target\release\redes-app.exe --gpu3d --abrir out\ciudad.redes
+.\target\release\redes-app.exe --abrir out\ciudad.redes
 ```
 
 | Escena | 2D (pintor) p95 | 3D (`--gpu3d`) p95 |
@@ -220,7 +220,7 @@ En la app: `--scene ptap` y `--scene ptar` enfocan la planta y la salida del alc
 ## Estado
 
 Release 0.1.0 publicada. Registro de 46 familias y 315 subtipos; importa el plan
-(`redes.plan/1`) y el DXF propio, dibuja en 3D (con pase de profundidad `--gpu3d`), valida la
+(`redes.plan/1`) y el DXF propio, dibuja en 3D (con pase de profundidad en la GPU que haya; `--cpu` para el pintor), valida la
 geometría, revisa y aprueba objeto a objeto, saca perfil, acta y cantidades, y exporta DXF
 (ida y vuelta sin pérdida), GeoJSON y glTF. Qué está hecho y qué falta, con las cifras:
 [docs/23](docs/23-estado-y-pendientes.md) y [docs/21](docs/21-cifras-medidas.md). Rune está en
