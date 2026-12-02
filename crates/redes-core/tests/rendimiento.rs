@@ -60,9 +60,10 @@ fn la_ciudad_y_el_corte_caben_en_el_presupuesto() {
     );
 }
 
-/// Terrain bench budgets (F21-00), ~3× what was measured on 01/12/2026 (docs/21 §4.14; GPU bytes,
-/// being deterministic, +10 %): a slower
-/// TIN, `z_at`, profile, display copy or painter scene fails here before it reaches a user.
+/// Terrain bench budgets, ~3× what was measured after F21-06 part A on 01/12/2026 (docs/21
+/// §4.15; GPU bytes, being deterministic, +10 %): a slower TIN, `z_at`, profile, pyramid or painter
+/// scene fails here before it reaches a user. `display_ms` is building the pyramid plus cutting the
+/// painter's copy from it.
 struct TerrainBudget {
     tin_ms: f64,
     z_at_us: f64,
@@ -73,33 +74,35 @@ struct TerrainBudget {
     gpu_mb: f64,
 }
 
-/// Measured: TIN 900 ms, `z_at` 35 µs, profile 36 ms, display copy 38 ms, painter 13 ms, 262 MB.
+/// Measured: TIN 1.1 s, `z_at` 0.7 µs (36 before F21-06), profile 1.5 ms (37), pyramid and copy
+/// 218 ms, painter 14 ms, 262 MB.
 const TERRAIN_1M_RELEASE: TerrainBudget = TerrainBudget {
-    tin_ms: 3_000.0,
-    z_at_us: 110.0,
-    profile_ms: 150.0,
-    display_ms: 150.0,
-    painter_ms: 60.0,
+    tin_ms: 3_500.0,
+    z_at_us: 3.0,
+    profile_ms: 10.0,
+    display_ms: 700.0,
+    painter_ms: 45.0,
     gpu_mb: 290.0,
 };
 
-/// Measured: TIN 9.5 s, `z_at` 146 µs, profile 334 ms, display copy 560 ms, painter 71 ms.
+/// Measured: TIN 13 s, `z_at` 1.7 µs, profile 4.7 ms, pyramid and copy 3.1 s, painter 83 ms.
 const TERRAIN_1M_DEBUG: TerrainBudget = TerrainBudget {
-    tin_ms: 30_000.0,
-    z_at_us: 450.0,
-    profile_ms: 1_000.0,
-    display_ms: 1_700.0,
+    tin_ms: 40_000.0,
+    z_at_us: 6.0,
+    profile_ms: 20.0,
+    display_ms: 9_500.0,
     painter_ms: 250.0,
     gpu_mb: 290.0,
 };
 
-/// Measured: TIN 5.6 s, `z_at` 190 µs, profile 240 ms, display copy 150 ms, 1 177 MB.
+/// Measured: TIN 6.6 s, `z_at` 0.7 µs (190 before), profile 1.9 ms (240), pyramid and copy
+/// 781 ms, painter 13 ms, 1 177 MB (the 3D pass still uploads the whole TIN: F21-06 part B).
 const TERRAIN_5M_RELEASE: TerrainBudget = TerrainBudget {
     tin_ms: 17_000.0,
-    z_at_us: 600.0,
-    profile_ms: 800.0,
-    display_ms: 500.0,
-    painter_ms: 60.0,
+    z_at_us: 3.0,
+    profile_ms: 10.0,
+    display_ms: 2_500.0,
+    painter_ms: 45.0,
     gpu_mb: 1_300.0,
 };
 
@@ -142,9 +145,9 @@ fn measure_terrain(points: usize) -> TerrainFigures {
     let z_at_us = t0.elapsed().as_secs_f64() * 1e6 / queries.len() as f64;
     assert_eq!(hits, queries.len(), "every query falls on the site");
 
+    // The painter's copy (F21-06): build the pyramid and cut it at the app's 30 000 triangles.
     let t0 = Instant::now();
-    let diag = (terrain.bbox.width().powi(2) + terrain.bbox.height().powi(2)).sqrt();
-    let display = terrain.thinned((diag / 46.0).max(2.0));
+    let display = terrain.ensure_pyramid().display_terrain(&terrain, 30_000);
     let display_ms = ms(t0);
 
     p.terrain = Some(terrain);
@@ -198,7 +201,12 @@ fn over_budget(f: &TerrainFigures, b: &TerrainBudget) -> Vec<String> {
         ("TIN", f.tin_ms, b.tin_ms, "ms"),
         ("z_at", f.z_at_us, b.z_at_us, "µs"),
         ("perfil", f.profile_ms, b.profile_ms, "ms"),
-        ("aligerado", f.display_ms, b.display_ms, "ms"),
+        (
+            "pirámide y copia del pintor",
+            f.display_ms,
+            b.display_ms,
+            "ms",
+        ),
         ("pintor", f.painter_ms, b.painter_ms, "ms"),
         ("GPU pedida", f.gpu_mb, b.gpu_mb, "MB"),
     ]

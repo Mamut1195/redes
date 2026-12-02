@@ -13,7 +13,7 @@ Documento de traspaso: qué está hecho, qué falta y por dónde seguir. Las cif
 | Cantidades | `redes cantidades`: unidades, longitudes por DN/material, volúmenes, pesos, discrepancias y CSV |
 | CAD | ida y vuelta DXF sin pérdida (46 familias y 7 arcos vuelven idénticos), **bloques con atributos** por familia y GeoJSON con atributos |
 | Calidad | **618 pruebas** en 41 binarios de prueba (con Blender instalado; las de Blender se saltan sin él), arnés de **197 mutaciones** (las que tiene `scripts/mutar.ps1`, 01/12, con `terreno-rejilla-gruesa` de F21-00, las 6 de F20-15, las 6 del consejo de F20-13 y las 7 del consejo de F20-15; pasada completa el 01/12: 196 en 37,8 min, 0 supervivientes, con 3 patrones renovados tras F20, `docs/21` §4.13), CI en GitHub |
-| Formato (F15-01, D10) | solo se abre la versión vigente: `redes.project/4` (otra versión → `E_PROJ_SCHEMA`, con pista para regenerar desde la entrega) y `redes.plan/1` (otra → `E_FMT_VERSION`); sin migraciones antes de v1; demos de `demo/` regeneradas a `/4` (F17-11) |
+| Formato (F15-01, D10, F21-06) | solo se abre la versión vigente: `redes.project/5`, con el terreno en `<nombre>.<hash>.redes-terreno` junto al `.redes` (`redes.terreno/1`, F21-06) (otra versión → `E_PROJ_SCHEMA`, con pista para regenerar desde la entrega) y `redes.plan/1` (otra → `E_FMT_VERSION`); sin migraciones antes de v1; demos de `demo/` regeneradas a `/5` con su archivo de terreno (F21-06) |
 | Revisor (F13) | `redes validar` geométrico con panel Validación (F13-01, D6), `redes perfil` con botón Perfil en el inspector (F13-02), observaciones con historial (`objeto observar/observaciones/cerrar-observacion`, panel en el inspector, `redes.project/3`, F13-03, D7; sin conversión de `.redes` anteriores), `redes proyecto diff` (F13-05, compara estado y cada observación por id), `redes acta` en CSV (Excel, BOM y «;») o HTML imprimible (F13-04, sin autor si no se registró, D2), `redes importar reimportar` (F13-06, D9: empareja por código, conserva estados y observaciones, reinicia a pendiente el aprobado cuyo diseño cambió y exige `--aceptar-bajas` para dar de baja objetos con revisión) |
 | Índices (F14-01) | `Project` indexa por id, por código y nodo → tramos (`indice.rs`, no se serializa; se rehace al abrir y al reimportar); 50k tramos: ingesta 91 s → 485 ms, escena 4,0 s → 49 ms, reimportar 167 s → 912 ms (`docs/21` §4.1). Un código dado de baja se puede reutilizar: la unicidad de códigos al abrir solo cuenta objetos vivos (los ids, todos). **D11**: nodos y tramos vivos comparten un único espacio de códigos; `add_node`/`add_link` rechazan el choque (`E_STATE_DUPLICATE_NAME`) y la ingesta lo descarta con aviso. La app busca por código con el índice (`node_by_code_mut`) |
 | Pase 3D (F14-02, F14-03) | La cámara no regenera la malla (`ClaveMalla`, exageración vertical en la matriz, `rebuild()` sin `build_opts` en `--gpu3d`) y el búfer no se copia por frame (`Arc<[u8]>`, `Geometria::tomar`). Ciudad: cambio de cámara 6,03 ms → 0,008 ms; 30 → 0 regeneraciones en 30 cambios; 3,6 MB → 0 copiados por frame (`docs/21` §4.2). La escena `--snap pozos` vuelve a mostrar el pozo (miraba a un punto fijo de un demo anterior; lienzo vacío con y sin `--gpu3d`) |
@@ -53,6 +53,19 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **F21-06 parte A hecha (01/12, datos del terreno grande; pendiente del consejo).** El terreno
+  sale del `.redes` a `<nombre>.<hash>.redes-terreno` (`redes.terreno/1`, binario con hash BLAKE3;
+  `redes.project/5`, demos regenerados) y la pirámide de teselas a `.redes-teselas` (caché). Topes:
+  50 M puntos de TIN y < 2 triángulos por punto (antes 4 M triángulos); `E_TOPO_GRANDE` al
+  importar. Topografía en streaming. `z_at` con rejilla que crece con el TIN (36 → 0,6 µs a 1 M,
+  806 → 0,8 µs a 20 M, mismas cotas bit a bit). Pirámide (`redes_core::terrain_lod`): hojas de
+  ~32k triángulos, árbol cuaternario simplificado que conserva quiebres, cimas y borde, caja y
+  error por tesela, `select_tiles(vista, presupuesto)`; se construye al importar o en segundo
+  plano en la app; el pintor dibuja su corte (30k triángulos). 5 M ya se importa, guarda y abre
+  (2,8 s, 1,1 GB). Cifras en docs/21 §4.15. **Falta:** parte B (dibujar las teselas en `--gpu3d`:
+  hoy sube el TIN entero y a 5 M pasa de 6 GB), 20 M no cabe al importar (levantamiento con dos
+  `String` por punto y spade a 4,9 GB; ticket propuesto), LAS/LAZ y rejillas grandes. **Al copiar
+  un proyecto hay que copiar sus `.redes-terreno` y `.redes-teselas`.**
 - **F21-00 hecho (01/12, MAM-1205): cifras de partida del terreno grande** (docs/21 §4.14). Banco
   `redes-app --banco-terreno todo` sobre `redes_core::demo_terrain` (1 M, 5 M y 20 M puntos con
   quebrada, corte de vía y picos, más la red de 20k). Lo que encontró, sin arreglar: a 1 M la

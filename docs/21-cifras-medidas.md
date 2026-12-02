@@ -399,6 +399,56 @@ para otro tamaño): `cargo test --release -p redes-core --test rendimiento -- --
 Mutación `terreno-rejilla-gruesa` (rejilla de 4 × 4 en `TriIndex`). Las cifras de GPU, apertura y
 RAM no tienen presupuesto en el CI (dependen de la máquina): se rehacen con el banco de la app.
 
+### 4.15 Terreno grande después de F21-06 parte A
+
+Mismo banco, misma máquina y mismos terrenos que §4.14, el 01/12/2026, release
+(`redes-app --banco-terreno todo --tamanos 1,5,20 --salida out\f21-06`). Cambió el lado de los
+datos (docs/16 §Terreno grande): archivo binario del terreno junto al `.redes`, topes nuevos,
+topografía en streaming, rejilla de `z_at` que crece con el TIN y pirámide de teselas que el
+pintor ya usa. El pase `--gpu3d` todavía sube el TIN entero (parte B), así que sus cifras no
+cambian.
+
+| Medida | 1 M antes → después | 5 M antes → después | 20 M antes → después |
+|---|---:|---:|---:|
+| `redes importar topografia` (incluye triangular y la pirámide) / RAM pico | 2,7 s (1,0 GB) → **2,2 s (0,42 GB)** | 18,1 s (4,8 GB) → **12,9 s (2,4 GB)** | no termina (> 6 GB) → **no termina (> 6 GB en 20 s)** |
+| Guardar / tamaño del `.redes` + terreno + teselas | 1,4 s / 412 MB → **0,8–1,2 s** / 23 + 83 + 18 MB¹ | 7,4 s / 1 995 MB → **2,7 s** / 23 + 418 + 86 MB | — |
+| Guardar sin cambios en el terreno | 1,4 s → **0,4 s** (no se reescribe) | — | — |
+| Abrir, 1.ª / 2.ª vez (RAM) | 1,17 / 1,17 s (628 MB) → **0,55 / 0,55 s (264 MB)** | **no abría** → **2,81 / 2,75 s (1,1 GB)** | sin archivo → sin archivo² |
+| Pirámide: construir / teselas / niveles | — → **0,21 s** / 99 / 5 | — → **0,78 s** / 436 / 6 | — → **2,95 s** / 1 696 / 7 |
+| Pirámide al abrir | — → **de su caché** | — → **de su caché** | — |
+| Copia del pintor | 39 ms (23 684 tr.) → **2,6 ms** (30 056 tr., corte de la pirámide) | 149 ms → **3,0 ms** (32 068 tr.) | 571 ms → **3,3 ms** (32 068 tr.) |
+| Pintor: frame al orbitar, mediana / p95 | 14,4 / 15,5 ms → 14,0 / 14,7 ms (72 fps) | — → 15,3 / 17,5 ms (66 fps) | 15,5 / 16,6 → 15,7 / 19,2 ms (64 fps)² |
+| Pintor: primer frame (abrir + copia + escena) | 1,22 s → **0,57 s** | no abría → **2,8 s** | — |
+| App real `--snap` con el pintor (proceso entero) | 1,6 s → **1,0 s** (483 MB) | no abría → **3,3 s** (1,3 GB) | — |
+| `z_at` por consulta (100 000 al azar) | 36 µs → **0,6 µs** | 190 µs → **0,7 µs** | 806 µs → **0,8 µs** |
+| Perfil de una fila (199 tramos, cada 1 m) | 37 ms → **1,3 ms** | 240 ms → **1,6 ms** | 1,79 s → **2,9 ms**² |
+| `--gpu3d`: escena / GPU pedida / RAM pico | 1,07 s / 262 MB / 1,2 GB (igual) | 7,0 s / 1 177 MB / 5,6 GB (igual) | no termina (> 6 GB, igual) |
+| `--gpu3d` app real | 3,3 s (1,5 GB) | **no termina: > 6 GB** (parte B) | — |
+
+¹ En la pasada completa el primer guardado de 1 M marcó 6,0 s (primer archivo nuevo en el disco;
+dos repeticiones dieron 1,2 y 0,8 s). ² 20 M no se importa: el banco arma el mismo proyecto en
+memoria (triangular 32,7 s y 4,9 GB, la mitad en spade), así que «abrir» son 35 s de triangular.
+
+**Metas de F21 con 5 M y la red (docs/18):** apertura < 10 s la primera vez y < 3 s después: sí
+(2,8 s con la pirámide de su caché; la primera vez tras importar es la misma). RAM < 2 GB: sí con el
+pintor (1,1 GB al abrir, 1,3 GB la app); con `--gpu3d` no (> 6 GB, parte B). ≥ 30 fps al orbitar:
+el pintor va a 66 fps; el pase 3D depende de la parte B.
+
+**20 M no cabe en 6 GB al importar.** Lo que pesa: el levantamiento como `SurveyPoint` (dos
+`String` por punto: ~2 GB a 20 M) más la triangulación de spade (~4,9 GB de pico). Queda para un
+ticket (ver docs/23): número y descripción del punto sin `String` propia por punto y triangular
+por bloques.
+
+**Cuellos de botella que quedan** (entrada de la parte B y de F21-11): el pase 3D sigue armando el
+TIN entero con normales planas (5,6 GB a 5 M y > 6 GB en la app); a 1 M la escena se sigue
+recortando en el tope de 256 MB; sin GPU real (WARP) 1 M va a 6,5 fps.
+
+Presupuestos nuevos en `tests/rendimiento.rs` (~3× lo medido): `z_at` 3 µs (antes 110), perfil
+10 ms (antes 150), pirámide y copia del pintor 700 ms a 1 M y 2,5 s a 5 M. Mutaciones de F21-06:
+`terreno-rejilla-gruesa` (renovada), `teselas-sin-quiebres`, `teselas-borde-simplificado`,
+`teselas-sin-picos`, `seleccion-sin-presupuesto`, `seleccion-sin-tronco`, `terreno-ajeno`,
+`cuenta-sin-tope` y `compartida-escritura-directa` (patrón renovado).
+
 ## 5. Pruebas
 
 | Suite | Pruebas |
@@ -410,6 +460,7 @@ RAM no tienen presupuesto en el CI (dependen de la máquina): se rehacen con el 
 | Ingesta con fixtures (`tests/ingesta.rs`) | **33** |
 | Cotas de tramo (`tests/cotas_tramo.rs`) | **3** |
 | Presupuesto de frame y terreno de 1 M (`tests/rendimiento.rs`, + 1 de 5 M ignorado, F21-00) | **3** |
+| Terreno en disco y niveles de detalle (`tests/terreno_archivo.rs`, F21-06) | **2** |
 | Índices del proyecto (`tests/indices.rs`) | **3** |
 | Banco 20k (`tests/banco.rs`, + 1 de 50k ignorado) | **1** |
 | Escena y selección (`tests/escena.rs`, + 1 banco ignorado) | **2** |
