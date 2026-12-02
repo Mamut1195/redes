@@ -1,13 +1,40 @@
 # 02 — Funciones: qué hace Redes, qué no y qué falta
 
-> Inventario vigente, comprobado contra el código y la CLI el **2026-11-28** (rama `main` en
-> `4b12edb`, `redes esquema`, `--help` de cada comando, `crates/redes-app/src/*.rs`,
-> `ingest.rs` y `terrain.rs`). Es lo primero que lee un usuario o un colaborador nuevo. Si el
+> Inventario vigente, comprobado contra el código el **2026-12-02** (rama `main` en `f4f244d` más
+> el CRS obligatorio de F21-10): `redes esquema` (comandos, opciones y códigos, que salen del
+> propio código), `--help` de cada orden, `crates/redes-app/src/*.rs` (botones, paneles, escenas y
+> opciones de arranque) y docs/04. Es lo primero que lee un usuario o un colaborador nuevo. Si el
 > código y este documento discrepan, manda el código: se corrige aquí en el mismo commit.
-> Sustituye al plan de funcionalidades del 2026-11-20 (IDs ING/MOD/VIS…, plan de releases v0.x).
 
-Leyenda: ✅ listo · 🟡 parcial (funciona, con límites que se dicen) · 📋 planeado (ticket en
-[docs/18](18-backlog.md) o «sin ticket»).
+**Estado** de cada función (columna «Estado»):
+
+- **usuario**: hecha y aprobada por el usuario.
+- **consejo**: hecha y aprobada por el consejo de revisores; pendiente de que el usuario la ratifique.
+- **hecho**: hecha y probada; pendiente del consejo o de aprobar sus capturas (lo dice la fila).
+- **parcial**: funciona, con los límites que dice la fila.
+- **ticket**: no existe todavía; el ticket está en [docs/18](18-backlog.md).
+
+Las funciones de fases cerradas antes de que se registrara la aprobación (F6–F14) figuran como
+**hecho**. Las decisiones D# están en [docs/22](22-decisiones.md).
+
+## Mapa de features
+
+| Área | Qué cubre | Sección |
+|---|---|---|
+| Entrada | plan `redes.plan/1`, DXF propio, reimportar, catálogo del fabricante, zonas, `trazado` | [§2](#2-entrada) |
+| Revisión en 3D | vista GPU por omisión, pintor, detalle adaptativo, aviso sin GPU, capas, cámaras, foco, corte, explosión, rayos X, perfil, estados y observaciones, deshacer, capturas | [§3](#3-revisión-en-3d-app) |
+| Inspector | geometría, latitud y longitud, ficha con su botón, despiece, catálogo, pieza horneada, biblioteca, datos y atributos | [§4](#4-inspector) |
+| Validar | 19 reglas geométricas y de integridad, umbrales del usuario, panel Validación | [§5](#5-validar) |
+| Cantidades y despiece | `cantidades`, despiece de cada pieza, lista de materiales sin precios | [§6](#6-cantidades-y-despiece) |
+| Biblioteca y recetas | 29 recetas de Blender, horneado en lote con caché, biblioteca compartida, piezas propias con despiece, fichas | [§7](#7-biblioteca-recetas-y-fichas) |
+| Terreno | topografía `redes.topografia/1`, TIN restringido, archivo de terreno, teselas y LOD | [§8](#8-terreno) |
+| Coordenadas | CRS del proyecto obligatorio, reproyección al importar y exportar, PSAD56, datum vertical, latitud y longitud | [§9](#9-coordenadas) |
+| Salida | DXF, GeoJSON, glTF, perfil, vista SVG, acta, comparar entregas | [§10](#10-salida) |
+| CLI para agentes | sobre JSON, `esquema`, las 38 órdenes con sus opciones, variables de entorno | [§11](#11-cli-para-agentes) |
+| Skills | `redes-ingesta`, `redes-catalogo`, `redes-modelado` | [§12](#12-skills) |
+| Proyecto y paquete | formato `.redes`, demos, paquete portable, rendimiento | [§13](#13-proyecto-paquete-y-rendimiento) |
+| Lo que NO hace | los límites duros | [§14](#14-lo-que-no-hace-por-decisión) |
+| Lo que falta | tickets abiertos por área | [§15](#15-lo-que-falta) |
 
 ## 1. Qué es y para quién
 
@@ -18,295 +45,301 @@ lo recorre en 3D, deja observaciones, lo aprueba y lo devuelve al CAD en DXF. Ha
 - `redes-app`: el visor de escritorio (Rune, Windows 10/11 x64, DX12).
 - `redes`: la CLI, con salida JSON `redes.envelope/1`, pensada para agentes.
 
-No calcula, no verifica normativa y no edita el diseño (§3). Arquitectura: [docs/01](01-arquitectura.md).
-Uso paso a paso: [docs/04](04-guia.md).
+Todo funciona con la app compilada y la CLI, sin el repo (D23). No calcula, no verifica normativa
+y no edita el diseño (§14). Arquitectura: [docs/01](01-arquitectura.md). Uso paso a paso:
+[docs/04](04-guia.md).
 
-## 2. Lo que hace hoy
+## 2. Entrada
 
-### 2.1 Ingesta
+### 2.1 Entregas de la red
+
+| Función | Estado | Cómo se usa | Límites | Referencia |
+|---|---|---|---|---|
+| Plan JSON `redes.plan/1`: nodos, tramos con vértices y cotas, terreno, zonas, catálogos nombrados, `datos` con fuente, `extremo_libre` | hecho | `redes importar plan --archivo plan.json [--crs X] [--transformacion EPSG:N] [--dry-run]` | contrato estricto: campo desconocido → `E_FMT_CAMPO` con sugerencia, otra versión → `E_FMT_VERSION`; nada se rellena (lo ausente es `—`); un código repetido se descarta con aviso (D11) | D5, D11, F12-03, F12-15, [skill plan](../skills/redes-ingesta/references/plan.md) |
+| DXF exportado por Redes (capa `REDES_INFO`), ida y vuelta sin pérdida: familia, subtipo, código, atributos, datos, zonas (`REDES\|1\|Z`) y CRS (`REDES\|1\|CRS\|`) | hecho | `redes importar dxf --archivo x.dxf [--crs X]` | un DXF de otra aplicación → `E_FMT_NOT_REDES`: lo adapta un agente con la skill | D1, F8-01, F20-00f, F21-10 |
+| SWMM `.inp`, EPANET `.inp`, DXF de Civil 3D, GeoJSON/SIG, tablas Excel/CSV | hecho (por skill) | la skill [`redes-ingesta`](../skills/redes-ingesta/SKILL.md) escribe el plan → `importar plan` | sin adaptadores en el código (D5) | D5, [docs/03](03-skill-ingesta.md) |
+| Reimportar una entrega nueva sin perder la revisión: empareja por código, conserva estados y observaciones, reinicia a pendiente el aprobado cuyo diseño cambió | hecho | `redes importar reimportar --archivo nuevo.json [--formato plan\|dxf] [--aceptar-bajas] [--tolerancia-pos 0.01] [--crs X] [--transformacion EPSG:N]` | dar de baja objetos con revisión exige `--aceptar-bajas` (`E_STATE_BAJAS_CON_REVISION`); no reaplica las anclas de `biblioteca aplicar` (F18-10); cada reimportación añade una fuente | D9, F13-06 |
+| Importar o reimportar desde la app | ticket | hoy solo por CLI | — | F18-02 |
+
+### 2.2 Catálogo del fabricante, zonas y trazado
+
+| Función | Estado | Cómo se usa | Límites | Referencia |
+|---|---|---|---|---|
+| Catálogo `redes.catalogo/1` por red y material: `fabricante`, `linea`, `norma`, `material` (PVC, PEAD, hierro dúctil, hormigón, PRFV, acero, polipropileno), `trazado`, `unidad_dn` (mm o pulgadas), `fuente` (documento, edición, URL), `red` opcional; por tubo: DN, clase, diámetro exterior e interior, espesor, SDR, serie S, PN, longitud, juntas (elastomérica, cementada, termofusión, electrofusión, brida, mecánica, roscada) con su inserción, deflexión de junta y radio de curvatura mínimo (en m o en veces el DE); accesorios por tipo, ángulo y bocas con referencia | usuario (F20-00c/e), hecho (F20-00a/b) | `redes importar catalogo --archivo x.catalogo.json --red agua\|saneamiento [--zona Z] [--tramos A,B] [--dry-run]`; ejemplos reales en `demo/catalogos/` (PVC Plastigama, PEAD Pavco Wavin) | se valida sin inventar: falta un dato → `E_CATALOGO_FALTA` con campo y DN; lo que el fabricante no publica se declara `no_publicado`/`no_aplica`; espesor o diámetro interior obligatorio por fila; `E_CATALOGO_VALOR`, `E_CATALOGO_DUPLICADO`, `E_CATALOGO_RED` | D22, F20-00a, F20-00b, F20-13 |
+| Asignación del catálogo **tramo → zona → red y material**, como la dice la entrega | usuario | `--tramos`, `--zona`, o `catalogo` del objeto y `catalogos` de la zona en el plan (todo o nada) | la app no elige catálogo; tramo de otra red o material, o zona no declarada → `E_CATALOGO_ASIGNACION` | F20-00e, F20-00f |
+| Zonas del plan: grupo con nombre, por `codigos` o por `poligono` en planta | usuario (F20-00e), hecho (F20-00f) | `zonas` en `redes.plan/1`; viajan en el DXF propio | solo agrupan para asignar catálogo; la app no traza zonas; `E_ZONA` si están mal formadas; `validar` avisa `zona_catalogo_doble` y `zona_borde` | F20-00e, F20-00f |
+| `trazado` flexible o rígido (obligatorio en el catálogo): el flexible (PEAD) se curva con su radio mínimo y no pide codo; el rígido (PVC) solo gira con un codo del catálogo o dentro de la deflexión de su junta | usuario | lo lee `validar` (`cambio_direccion`) y la vista 3D curva el tubo flexible | solo informa lo que el catálogo no cubre (D6); no rediseña el trazado | D22, F20-00d, F20-14 |
+| Piezas de tubo, codo, tee y reducción con las medidas de la fila del catálogo (red, material, DN, clase; ángulo y bocas en el accesorio), cada valor con su fuente | usuario | `redes biblioteca hornear` (`especificacion` en la salida y en el manifiesto) | sin fila, la pieza genérica rotulada «sin especificación de fabricante»; lo `no_publicado` queda `—` o usa la forma de la receta, rotulado | D22, F20-00c |
+
+## 3. Revisión en 3D (app)
+
+| Función | Estado | Cómo se usa | Límites | Referencia |
+|---|---|---|---|---|
+| **Vista GPU por omisión** (pase 3D con profundidad, instancias, 3 LOD por radio en pantalla y recorte por tronco) en la tarjeta que haya; pide la de alto rendimiento | hecho (pendiente del consejo) | se abre así; `WGPU_ADAPTER_NAME` o `WGPU_POWER_PREF=low` eligen otra; `--gpu3d` y `REDES_GPU3D=1` ya no cambian nada | solo DX12 (Vulkan/GL descartados por el usuario, F21-11b) | F14-05, F21-11, D21, [docs/16](16-fase-4-5-gltf-y-3d.md) |
+| Pintor por CPU | hecho | `--cpu` o `REDES_GPU3D=0`; dibuja Corte, Explosión y Rayos X mientras están activos y toma el relevo si a los 20 s no hay adaptador | dibuja un corte de 30 000 triángulos del terreno | F21-11 |
+| **Detalle adaptativo** del terreno: empieza por la clase de tarjeta (sin tarjeta 200 000 triángulos, integrada 1 M, dedicada 2 M; menos con búferes pequeños) y sigue los fps con histéresis | hecho (pendiente del consejo) | panel **Rendimiento** (adaptador, clase, backend, límites) con **automático / bajo / medio / alto**; `REDES_DETALLE` | el detalle solo cambia lo que se dibuja: cota, perfil y `validar` leen el TIN completo (D21); la red no sigue los fps (F21-11c) | F21-11, D21 |
+| **Aviso sin tarjeta gráfica** (WARP u otro adaptador por software): banda no bloqueante sobre el lienzo, arranca en detalle bajo | hecho (pendiente del consejo) | botón **Entendido** la cierra | — | F21-11 |
+| Cámara orbital | hecho | botón izquierdo gira, derecho o central desplaza, rueda acerca | sin teclado (F18-05) | — |
+| Cámaras fijas | hecho | barra: **Encuadrar**, **Planta**, **Isométrica**; panel «Cámaras»: Planta, Isométrica, Perfil (vista lateral rasante) | — | — |
+| Capas | parcial | chips **Terreno**, **Alcantarillado**, **Agua potable**, **Edificios** | la capa `nodos` del núcleo no tiene chip (F18-01) | [docs/11](11-modos-inspeccion.md) |
+| Leyenda por forma y color con conteos (red y estado de revisión) | hecho | panel izquierdo | — | — |
+| Selección por clic con rejilla espacial | hecho | clic sin arrastrar | sin buscar por código ni filtrar (F18-01, F18-21) | F14-07 |
+| Foco sobre el objeto (encuadra la caja del modelo si lo tiene) | hecho | **Foco**; **Salir** vuelve a la vista general | — | F6-07, [docs/11](11-modos-inspeccion.md) |
+| Corte vertical con poché | parcial | **Corte**; Shift + rueda lo desplaza | un plano perpendicular al eje E local por el nodo elegido; no corta a lo largo de un tramo (F18-04) | F10-02 |
+| Rayos X (lo enterrado translúcido) | hecho | **Rayos X** o `--rayos-x`; en la vista GPU, apagar Terreno o `--sin-terreno` | — | F10-04 |
+| Explosión de la pieza enfocada | hecho | **Explosión**; Shift + rueda la abre | — | [docs/11](11-modos-inspeccion.md) |
+| Curva del tubo flexible en 3D | usuario | automática con `trazado: flexible` | el tubo elegido aún no se tiñe de verde (ticket de F20-14) | F20-14 |
+| Modelos `.glb` de biblioteca en su nodo **en lugar de** la pieza paramétrica, apoyados en su ancla | hecho | automático; el pintor dibuja la malla entera hasta 20 000 triángulos y un proxy por encima (con aviso) | — | F6-01…05, F17-03 |
+| Perfil longitudinal en panel | hecho | botón **Perfil** del inspector de un tramo; **Cerrar perfil** | — | F13-02 |
+| Estados pendiente / aprobado / observado (observado ⇔ alguna observación abierta) | hecho | panel «Revisión» con conteos; **Aprobar** y **Observar** en el inspector | — | D7 |
+| Observaciones con historial: añadir, cerrar, listar | hecho | inspector: **Añadir observación**, **Cerrar** | — | D7, F13-03 |
+| Reabrir, aprobar el proyecto, acta, exportar | ticket | solo por CLI (§11) | — | F18-02 |
+| Deshacer y rehacer 20 pasos (revisión y modelo asignado) | hecho | **Deshacer**, **Rehacer** | — | F14-08 |
+| Guardar atómico (temporal + renombrar) | hecho | **Guardar** (`Guardar *` con cambios) | sigue en el hilo de UI (F15-09) | F15-09 |
+| Etiquetas de código con carriles anti-solape (hasta 28) | hecho | automáticas | — | F10-03 |
+| Exageración vertical | parcial | fija: ×2,0, ×2,6 con contexto urbano, ×1 en foco | sin control en la UI (F18-04) | F18-04 |
+| Abrir proyecto | parcial | `redes-app --abrir x.redes` (o `-p`, `--project`, una ruta `.redes` suelta, `REDES_PROJECT`) | sin diálogo; sin nada abre el demo; si lo pedido falla abre un proyecto vacío **sin CRS** («—») y lo dice | D25 |
+| Capturas y árbol sin ventana | hecho | `--snap out.png --scene <escena>`, `--tree arbol.json`, `--size`, `--scale` (Rune); 19 escenas: `iso`, `planta`, `perfil`, `detalle`, `terreno-cerca`, `ciudad`, `calle`, `catalogo`, `vitrina`, `pozos`, `pieza`, `foco`, `corte`, `explosion`, `ptap`, `ptar`, `unidad`, `unidad-corte` (objeto en `REDES_OBJETO` o `--objeto`), `validar` (`--objeto`, `--regla`, `--vista planta\|perfil`, `--distancia`, `--azimut`, `--elevacion`, `--rotulo arriba`) | no se puede elegir un tramo en la escena (F18-05) | [docs/00](00-investigacion-rune.md) |
+| Banco de terreno grande | hecho | `redes-app --banco-terreno todo [--puntos …] [--frames 120] [--limite-s 120] [--limite-ram-gb 6] [--adaptador …] [--tambien nvidia]` | herramienta de medida, no de uso | F21-00, [docs/21](21-cifras-medidas.md) §4.14 |
+| Solo lectura: no hay controles para editar el diseño | hecho | prueba `el_inspector_no_edita_parametros_del_diseno` | — | D12 |
+
+## 4. Inspector
+
+Panel derecho de la app; lo mismo sale por la CLI en `proyecto info`, `objeto lista`, `ficha` y
+`cantidades`.
+
+| Función | Estado | Qué muestra | Límites | Referencia |
+|---|---|---|---|---|
+| Cabecera del objeto | hecho | código, familia, subtipo, estado; **Aprobar**, **Observar** y sus observaciones | — | D7 |
+| **Ficha** de referencia | consejo | archivo y estado de la ficha que cubre familia y subtipo, con botón **Ficha** que la abre con el programa del sistema; si no hay, «sin ficha» | la ficha orienta, no corrige nada | D20, F20-09 |
+| Geometría del nodo | hecho | E, N, **latitud y longitud** en el datum del proyecto (7 decimales), cotas de terreno, tapa y solera, altura, diámetro interior (`—` sin él) | — | F21-10, F17-03 |
+| Geometría del tramo | parcial | DN, longitud **en planta**, cotas inicial y final, botón **Perfil** | sin longitud 3D ni atributos (F18-03) | D12, F18-03 |
+| Función del aforador | consejo | fila «función» (`aforo`/`mezcla`) de `comun.aforador`; `—` sin ella | nunca se deduce | D20 (F20-08 Q3) |
+| **Despiece** de la pieza | usuario | una línea por componente con cantidad, material, DN y fuente; `—` en ámbar con su motivo; pieza propia sin despiece válido: «sin despiece: motivo» | — | D24, F20-10, F20-15 |
+| Biblioteca de la pieza | consejo | si viene de la biblioteca compartida o de la del proyecto, con el inicio de su clave | — | F20-13 |
+| **Catálogo del fabricante** | usuario | catálogo del tramo o del accesorio y el nivel que lo asignó (tramo, zona, red y material) o «sin catálogo: motivo» | solo si el proyecto tiene catálogos | F20-00e, F20-13 |
+| Pieza horneada | usuario / consejo | valores de la pieza con su fuente; los genéricos o de forma de la receta en ámbar; «sin especificación de fabricante» | — | D20, D22, F20-00c, F20-02…08 |
+| Modelos de la biblioteca para la familia | hecho | chips para asignar un modelo (escribe `modelo` y datos con fuente `modelo:<id>`) | es la única escritura además de la revisión (D12) | F6-06 |
+| Datos importados (no calculados) | hecho | cada `Dato` con valor, unidad y fuente | — | D4 |
+| Atributos | parcial | los del registro, `—` si faltan | solo los 10 primeros (F18-03) | F18-03 |
+| Sin selección: proyecto | hecho | nombre, CRS (`—` si no hay), datum de la red y del terreno, puntos de terreno (y nodos de malla), estado, objetos, procedencia (`fuentes`) | — | F17-12, F21-10 |
+
+## 5. Validar
+
+| Función | Estado | Cómo se usa | Límites | Referencia |
+|---|---|---|---|---|
+| **19 reglas** sobre los datos importados. Geometría: `contrapendiente`, `pendiente`, `salto_pozo`, `recubrimiento`, `profundidad_pozo`, `separacion`, `dn_aguas_abajo`, `tramo_huerfano`, `nodo_aislado`, `longitud`. Catálogo y zonas: `cambio_direccion` (radio de curvatura, codo o deflexión de junta, también en curvas verticales y válvulas), `zona_catalogo_doble`, `zona_borde`. **Integridad** de la red: `extremo_suelto`, `puerto_libre`, `union_incompatible`, `duplicado`, `piezas_solapadas`, `cruce_sin_nodo` | usuario (F20-00d, F20-12), hecho (F13-01) | `redes validar [--solo pendiente,recubrimiento] [--reglas r.json] [--guardar]`; es un informe (`ok:true` con hallazgos); severidad `informativo` para lo que se cumple de un modo que conviene saber | no es hidráulica ni norma (D6) | D6, F13-01, F20-00d, F20-00f, F20-12 |
+| Umbrales del usuario (`tolerancia_posicion_m`, recubrimientos, separaciones…); los de fábrica son referencia, no norma; falta un dato → `no_evaluable` con el motivo | hecho | `--reglas`, `--guardar` (los deja en `Project::reglas_validacion`) | — | D6 |
+| Panel **Validación** con navegación a cada hallazgo | usuario | botón **Validar** en el panel izquierdo: incumplen, sin dato (agrupados por regla) e informativos; cámara al tamaño del hallazgo y anillo magenta | — | F13-01, F20-12 |
+| Tapa o rasante declaradas frente al TIN; objetos fuera del terreno | ticket | no hay regla | — | F18-07 |
+
+## 6. Cantidades y despiece
+
+| Función | Estado | Cómo se usa | Límites | Referencia |
+|---|---|---|---|---|
+| Cantidades con procedencia: objetos por familia, longitudes por DN y material (planta y 3D), volúmenes, áreas, pesos, discrepancias declarado/medido | hecho | `redes cantidades [--grupo familia\|longitud\|volumen\|area\|peso\|todo] [--csv c.csv] [--tolerancia 10]` | no valora (D3); pesos con densidades de referencia rotuladas | D3, F7 |
+| **Despiece** de cada pieza horneada: componente, cantidad, unidad, material, DN, clase y fuente; lo que no consta, `—` con su motivo | usuario | `<clave>.despiece.json` junto a cada `.glb` (contrato `despiece` del `.receta.json`, `E_DESPIECE_INVALIDO` si la receta lo rompe); sección «Despiece» del inspector | — | D24, F20-10 |
+| **Lista de materiales** del proyecto sumada por componente, descripción, material, DN y clase, sin precios; tubos de un tramo = ⌈longitud / longitud de tubo del catálogo⌉ (sin catálogo, `—`) | usuario | `redes cantidades --grupo despiece [--csv m.csv]`; volúmenes pequeños con tres cifras significativas en el CSV y 6 decimales en el sobre | sin precios (D3) | D24, F20-11 |
+| Medir un `.glb` suelto (volumen, área, materiales, datos de Blender) | hecho | `redes biblioteca cantidades --glb x.glb [--densidad 2400]` | — | F7 |
+
+## 7. Biblioteca, recetas y fichas
+
+| Función | Estado | Cómo se usa | Límites | Referencia |
+|---|---|---|---|---|
+| **29 recetas** de Blender en `tools/blender/` (`X.py` + `X.receta.json`): pozo, tubería, codo, tee, reducción, válvulas (compuerta, mariposa, retención, con caja si el diseño la declara), ventosa, purga, hidrante, bocatoma, desarenador, cámaras de carga y de quiebre, unidades de PTAP y PTAR, reja, Parshall, desinfección, casetas, tanque con sus accesorios, laguna, descarga; cada una con su piloto versionado en `tools/blender/piloto/` | usuario (F17, F20-08b), consejo (formas y citas de F20-02…08) | ver la fila siguiente | toda `forma` cita `fuente`, `sin_fuente` (ámbar) o `dibujo`, o la receta no carga; subtipos sin receta siguen con la pieza paramétrica de respaldo | D14, D15, D20, F17-03…08, F20-02…08b |
+| Hornear sin ventana, en lote y con caché por clave | usuario | `redes biblioteca hornear --receta build_manhole [--recetas <carpeta>] [--parametros p.json] [--carpeta …] [--blender …] [--sin-blend]`; sin el repo busca las recetas junto a `redes.exe` (`REDES_RECETAS`); Blender por `--blender`, `REDES_BLENDER`, instalación o PATH | un dato que falta no se rellena: pieza de respaldo y `W_PARAMETRO_FALTANTE` (`E_PARAMETRO_FALTANTE` con `--parametros`); `E_RECETA_INVALIDA`, `E_BLENDER_NO_ENCONTRADO`, `E_HORNEADO_FALLIDO` | D15, D16, D23, F17-02, F17-10 |
+| Medidas adaptables al sitio: si el diseño las trae, la receta las usa; si no, dibuja su forma y el inspector dice «forma de la receta» o «sin dato del diseño» | consejo | `atributo_opcional` y `origenes` en `redes.receta/1` | — | D20, F20-02 |
+| **Biblioteca compartida** entre proyectos para piezas comerciales que no dependen del sitio (codos, tees, reducciones, válvulas en línea): se busca ahí antes de llamar a Blender y se copia a la caché del proyecto | consejo | `--compartida <carpeta>` o `REDES_BIBLIOTECA`; `--sin-compartida`; `hornear --catalogo x.catalogo.json [--red agua] [--material-valvulas M]` hornea el juego de un catálogo sin proyecto; `biblioteca lista --compartida` | sin carpeta por defecto; cerrojo `biblioteca.json.lock` (`E_IO_BLOQUEADO` tras 10 s), escritura atómica; manifiesto dañado → `W_BIBLIOTECA_COMPARTIDA` y se sigue con la del proyecto; `E_BIBLIOTECA_COMPARTIDA`, `E_CATALOGO_INVALIDO` | D17, F20-13 |
+| Revisar e importar un `.glb` propio (normaliza base, centro y escala; licencia y autor) | hecho | `redes biblioteca revisar --glb x.glb [--familia F]`; `redes biblioteca importar --glb x.glb --familia F [--subtipo --dn --escala --carpeta --nombre --licencia --autor]` | — | F11-05, [docs/17](17-biblioteca-modelos.md) |
+| **Pieza propia del usuario con despiece**: `importar` comprueba `<pieza>.despiece.json` contra los objetos del `.glb` (componentes con objeto `redes_parte`, objetos declarados, volumen con tolerancia máx(0,5 %; 1 cm³), malla cerrada, piezas exactas, unidades y fuente) | consejo | skill `redes-modelado`; avisos `W_DESPIECE_AUSENTE`, `_INVALIDO`, `_NO_DECLARADO`, `_SIN_OBJETO`, `_CANTIDAD`; `data.despiece.estado` | sin despiece válido se dibuja y sale en `sin_despiece` con su motivo; `aplicar` no la gira según sus tubos; sólidos solapados quedan fuera (límite de la skill) | D14, D24, F20-15 |
+| Listar y aplicar un modelo a una familia (escribe `modelo` y datos con fuente `modelo:<id>` sin pisar otra fuente); anclas de conexión: la tubería nace en el puerto del modelo | hecho | `redes biblioteca lista [--carpeta]`, `redes biblioteca aplicar --modelo M --familia F [--subtipo --carpeta --densidad]` (devuelve `conexiones_ancladas`); en la app, «Modelos de la biblioteca» | — | F6-06, F6-08, F7-01 |
+| **Fichas** de referencia por familia y subtipo (D20) en `docs/familias/fichas/` con su `indice.json` y estado leído de la cabecera (borrador, aprobada por el consejo, aprobada por el usuario) | consejo | `redes ficha <familia> [subtipo] [--fichas <carpeta>]`; botón **Ficha** del inspector; el paquete las trae | familia o subtipo fuera del registro → `E_ARG_INVALID`; sin carpeta o índice → `E_IO_NOT_FOUND`; sin ficha → `ok:true` y `estado: sin ficha` | D20, F20-01, F20-09 |
+| Registro de **46 familias / 311 subtipos** (15 de saneamiento, 19 de agua, 12 comunes) | hecho | `redes esquema` (`data.familias`) y `redes esquema --familia X` | catálogo de familias aún en código (F15-03) | [docs/20](20-familias-captacion-tratamiento.md) |
+
+## 8. Terreno
+
+| Función | Estado | Cómo se usa | Límites | Referencia |
+|---|---|---|---|---|
+| Topografía `redes.topografia/1`: puntos con número, descripción y clase, líneas de quiebre, contorno, huecos y MDT en rejilla (`malla`), con `crs` y `datum_vertical` | usuario | `redes importar topografia --archivo t.topografia.json [--crs X] [--transformacion EPSG:N]`; el levantamiento (PNEZD, DXF, LandXML, GeoTIFF) lo traduce un agente con la skill ([referencia](../skills/redes-ingesta/references/topografia.md)) | `E_TOPO_PUNTO`, `_COINCIDENTES`, `_REFERENCIA`, `_GEOMETRIA`, `_MALLA`, `_VACIA`; más de 50 M puntos → `E_TOPO_GRANDE`; 20 M aún no caben en 6 GB (F21-06c); sin LAS/LAZ (F21-06d) | D18, F17-11, F21-06 |
+| Terreno dentro del plan (`"terreno": [[E,N,Z], …]`) | hecho | en el plan | — | [skill plan](../skills/redes-ingesta/references/plan.md) |
+| TIN restringido por los quiebres, recortado por contorno y huecos; solo entran los puntos de clase terreno | usuario | automático al importar (`spade`) | — | F17-11 |
+| Cota y pendiente interpoladas en el TIN completo, solo dentro del casco (fuera: sin cota, nunca extrapola); índice que crece con el TIN | hecho | lo usan la vista, el perfil y `validar` | — | `Terrain::z_at`, F21-06 |
+| Archivo de terreno aparte: `<nombre>.<hash>.redes-terreno` (`redes.terreno/1`, binario con hash BLAKE3) y caché de teselas `.redes-teselas` junto al `.redes` | hecho (pendiente del consejo) | automático; **al copiar un proyecto se copian también esos archivos** | — | F21-06 |
+| **Teselas y niveles de detalle**: pirámide de teselas (~32 000 triángulos por hoja) que conserva quiebres, cimas y borde; la vista GPU dibuja solo las que elige la cámara con caché LRU en la GPU y subidas repartidas; el pintor dibuja un corte de 30 000 triángulos | hecho (pendiente del consejo) | automático; la pirámide se construye al importar o en segundo plano al abrir; detalle en el panel Rendimiento (§3) | 5 M puntos abren en ~2,8 s con 1,1 GB | F21-06, D21, [docs/16](16-fase-4-5-gltf-y-3d.md) |
+| Terreno en el perfil longitudinal | hecho | `redes perfil … --paso 10` | — | F13-02 |
+| Ejemplo sobre topografía real (MDT Copernicus GLO-30 junto a Guamote, EGM2008, con atribución) | hecho (capturas por aprobar) | `redes proyecto cadena`; el recorte en `demo/topografia/` | — | F17-09, D17 |
+| Curvas de nivel en la vista | ticket | se calculan (`Terrain::contours`) pero no se dibujan ni exportan | — | F21-02 |
+| Sombreado, ortofoto, calidad del levantamiento, suavizado, varias superficies, curvas como entrada, terreno alrededor de las obras | ticket | — | — | F21-01, F21-03, F21-04, F21-05, F21-07, F21-08, F21-09 |
+
+## 9. Coordenadas
+
+| Función | Estado | Cómo se usa | Límites | Referencia |
+|---|---|---|---|---|
+| **CRS del proyecto obligatorio**: proyectado y en metros; nunca se supone | usuario (02/12) | `redes proyecto nuevo --nombre X --crs EPSG:32717 --salida x.redes`; sin `--crs` (o vacío) → `E_CRS` y no se escribe nada; un CRS en grados → `E_CRS` | sin EPSG:32717 por omisión en ningún sitio; las demos declaran el suyo | D25 |
+| CRS admitidos: tabla EPSG embebida (WGS 84 y UTM; SIRGAS 2000 y UTM 11N–25S; SIRGAS 1995 y UTM 17S; MAGNA-SIRGAS y sus orígenes; MAGNA-SIRGAS 2018, Origen-Nacional y sus orígenes; PSAD56 y UTM 17N–21N, 17S–22S), cadena PROJ (`tmerc`, `utm`, `longlat`) o WKT 1 | hecho (pendiente del consejo) | `redes esquema` → `crs.admitidos` y `crs.transformaciones` | otro código → `E_CRS` con la lista; PROJ/WKT sin `towgs84` y datum desconocido → `E_CRS` | D25, F21-10 |
+| **Reproyección** una vez al importar al CRS del proyecto, con transformación de datum publicada; cada `fuentes[]` lleva `crs` y `reproyeccion` (códigos, autoridad, exactitud) | hecho (pendiente del consejo) | `--crs` y `--transformacion` en `importar plan\|topografia\|dxf` y `reimportar`; el archivo puede declarar su `crs` | `crs` del archivo y `--crs` distintos → `E_CRS`; la `malla` de una topografía debe venir en el CRS del proyecto; las cotas no cambian | D25, F21-10 |
+| PSAD56 exige la transformación (EPSG:3990 o 3971 IGM Ecuador, 1206 DMA, 1208 Perú, 1205 Colombia, 1201 media) | hecho (pendiente del consejo) | `transformacion` en el archivo o `--transformacion` | sin ella, `E_CRS` con las opciones | D25 |
+| SIRGAS y MAGNA → WGS 84 por las transformaciones nulas de EPSG (1 m; SIRGAS 1995, 2 m) | hecho (pendiente del consejo) | automático | **SIRGAS-ECU** no tiene código EPSG: la skill pregunta antes de usar 31977 (decisión del usuario) | D25 |
+| **TMQ** (Transversa de Mercator de Quito) | usuario (02/12) | solo como definición PROJ o WKT **completa que da el usuario** | parámetros sin verificar contra EMAAP-Q o IGM (F21-10b) | D25, F21-10b |
+| Coordenadas en grados | hecho (pendiente del consejo) | entran si la entrega las declara geográficas; un proyecto vacío adopta el CRS proyectado de la primera entrega | grados bajo un CRS proyectado → `E_CRS` | D25 |
+| Exportar en otro CRS | hecho (pendiente del consejo) | `exportar dxf --crs X` (solo proyectado) y `exportar geojson --crs X` (también EPSG:4326) | — | D25 |
+| **Latitud y longitud en el inspector**, en el datum del proyecto | hecho (pendiente del consejo) | inspector de un nodo | nada si el CRS no se puede leer | F21-10 |
+| Datum vertical declarado (`datum_vertical`: egm2008, egm96, elipsoidal, no_declarado) en plan y topografía | usuario | se guarda y se muestra; mezclar datums → `E_DATUM` | Redes no convierte cotas entre datums | F17-12 |
+| Puntos de control publicados por IGM/IGAC en las pruebas | ticket | hoy se compara con PROJ 9.8.1 y los ejemplos de EPSG GN 7-2 y del Ordnance Survey | — | F21-10 |
+
+## 10. Salida
+
+| Función | Estado | Cómo se usa | Límites | Referencia |
+|---|---|---|---|---|
+| DXF: capa por familia con color, metros, bloques con atributos, polilíneas 3D, capa `OBSERVACIONES` y capa `REDES_INFO` (apagada) para la vuelta, con zonas y CRS | parcial | `redes exportar dxf --salida x.dxf [--solo-aprobados] [--crs X] [--transformacion EPSG:N]` | sin abrir aún en AutoCAD/BricsCAD (F18-09); sin terreno, curvas ni DXF por red (F18-08) | D1, F8-01, F8-02, F12-08, F21-10 |
+| GeoJSON con atributos y datos como propiedades | hecho | `redes exportar geojson --salida x.geojson [--crs X]` | sin `--solo-aprobados` ni terreno (F18-08) | F8-05, F21-10 |
+| glTF binario `.glb` (piezas iguales comparten malla) | hecho | `redes exportar gltf --salida x.glb [--sin-terreno]` | > 4 GB → `E_IO_TOO_LARGE` | F14-05, [docs/16](16-fase-4-5-gltf-y-3d.md) |
+| Perfil longitudinal SVG y JSON: rasante, solera, clave, pozos, DN y pendiente | hecho | `redes perfil --desde P1 --hasta P9 [--salida p.svg] [--exageracion 10] [--paso 10]` o `--tramos T1,T2` | `E_TOPO_NO_CONSECUTIVO`, `E_TOPO_SIN_RUTA` | F13-02 |
+| Vista SVG sin GPU para agentes | hecho | `redes vista --salida v.svg [--azimut -55 --elevacion 32 --distancia 0 --ancho 1200 --alto 760]` | sin capas, corte ni foco | — |
+| Acta de revisión CSV (Excel, BOM y «;») o HTML imprimible | hecho | `redes acta [--salida acta.html] [--formato csv\|html]` | sin autor salvo `REDES_JOURNAL_USUARIO=1` (D2); sin botón en la app (F18-02) | F13-04, D2 |
+| Comparar dos entregas por código (diseño y revisión) | hecho | `redes proyecto diff --a a.redes --b b.redes [--solo diseno\|revision] [--tolerancia-pos m] [--salida d.csv]` | CRS distintos → `E_STATE_CRS_DISTINTO` | F13-05 |
+| Cantidades y lista de materiales en CSV | usuario | §6 | — | F7, F20-11 |
+| Escena de Blender del proyecto, IFC 4.3, planta y perfiles en DXF | ticket | — | — | F19-01…05 |
+
+## 11. CLI para agentes
 
 | Función | Estado | Cómo se usa | Referencia |
 |---|---|---|---|
-| Plan JSON `redes.plan/1` (nodos, arcos, terreno, `datos` con fuente) | ✅ | `redes importar plan --archivo plan.json [--dry-run]` | D5, F12-15, [skill plan](../skills/redes-ingesta/references/plan.md) |
-| Contrato estricto del plan: campo desconocido → `E_FMT_CAMPO` con sugerencia; otra versión → `E_FMT_VERSION`; nada se rellena (lo ausente se ve como `—`) | ✅ | igual; `--dry-run` valida sin escribir | F12-03, F12-15, D10 |
-| DXF exportado por Redes (capa `REDES_INFO`), ida y vuelta sin pérdida | ✅ | `redes importar dxf --archivo x.dxf` | D1, F8-01 |
-| DXF de otra aplicación | ✅ por skill | se rechaza con `E_FMT_NOT_REDES`; un agente lo adapta a plan con la skill | D5 |
-| SWMM `.inp`, EPANET `.inp`, DXF de Civil 3D, GeoJSON/SIG, tablas Excel/CSV | ✅ por skill | skill [`skills/redes-ingesta`](../skills/redes-ingesta/SKILL.md) (referencias por formato, sin scripts) → plan → `importar plan` | D5, [docs/03](03-skill-ingesta.md) |
-| Reimportar una entrega nueva sin perder la revisión (empareja por código) | ✅ | `redes importar reimportar --archivo nuevo.json [--aceptar-bajas] [--tolerancia-pos 0.01]` | D9, F13-06 |
-| Sistema de coordenadas | 🟡 | UTM WGS 84 norte y sur (`EPSG:326NN`/`327NN`) y datum vertical declarado (F17-12); otro CRS, coordenadas en grados o CRS distinto del proyecto → `E_CRS`; **no reproyecta** | F21-10 |
-| Catálogo del fabricante `redes.catalogo/1` por red y material (DE, DI, espesor, SDR, serie, PN, longitud, juntas, deflexión, radio de curvatura, accesorios con bocas e inserción), validado sin inventar: falta → `E_CATALOGO_FALTA` con campo y DN; lo no publicado se declara `no_publicado` | ✅ | `redes importar catalogo --archivo x.catalogo.json --red agua\|saneamiento [--dry-run]`; ejemplos en `demo/catalogos/`; la ficha la traduce un agente con la skill [`skills/redes-catalogo`](../skills/redes-catalogo/SKILL.md) (F20-00b) | D22, F20-00a, F20-00b |
-| Catálogo asignado por tramo, por zona del plan (códigos o polígono) o por red y material, en ese orden; la asignación la dice la entrega; el inspector muestra qué catálogo usa cada tramo y por qué nivel; cada tubo publica espesor o diámetro interior | ✅ | `redes importar catalogo --red agua --zona "X"` o `--tramos TB-07,AX-03`; `zonas` en `redes.plan/1`; `E_CATALOGO_ASIGNACION`, `E_ZONA` | F20-00e |
-| Piezas de tubería, codo, tee y reducción con las medidas de la fila del catálogo (red, material, DN, clase; ángulo y bocas en el accesorio), cada valor con su fuente; sin fila, la pieza genérica rotulada «sin especificación de fabricante»; lo `no_publicado` queda `—` o usa la forma de la receta para ese valor, rotulado | ✅ | `redes biblioteca hornear` (`especificacion` en la salida), manifiesto `horneado.especificacion*`, `.blend` de revisión e inspector «Pieza horneada» | D22, F20-00c |
-| Reimportar o importar desde la app | 📋 | hoy solo por CLI | F18-02 |
+| Sobre único `redes.envelope/1` con sus claves siempre presentes; `ok:false` ⇔ salida ≠ 0 | hecho | toda la CLI; pruebas de contrato con el binario real | `envelope.rs`, F9-01 |
+| Introspección: **38 órdenes** (con el alias `capacidades`), **53 códigos** (47 `E_*` y 6 avisos `W_*`) con su código de salida, familias, formatos de entrada y salida, CRS admitidos y transformaciones | hecho | `redes esquema [--familia X]` | — |
+| Opciones globales | hecho | `-p/--project` (o `REDES_PROJECT`, o el primer `*.redes` de la carpeta y sus padres), `--pretty`, `--dry-run` (valida y reporta sin escribir), `--quiet`, `--version` | — |
+| Errores tipados (hoy códigos dentro de `String`); fachada `redes_core::api`; `--pretty` automático en terminal | ticket | — | F15-06, F15-13, F15-14, F16-12 |
 
-### 2.2 Topografía
+Las 38 órdenes (opciones obligatorias en **negrita**):
 
-| Función | Estado | Cómo se usa | Referencia |
-|---|---|---|---|
-| Topografía de levantamiento `redes.topografia/1`: puntos con número, descripción y clase, quiebres, contorno, huecos y MDT en rejilla (`malla`) | ✅ | `redes -p x.redes importar topografia --archivo t.topografia.json`; el levantamiento (PNEZD, DXF, LandXML, GeoTIFF) lo traduce un agente con la skill ([referencia](../skills/redes-ingesta/references/topografia.md)); `importar terreno` ya no existe | D18, F17-11, F17-12 |
-| Terreno dentro del plan (`"terreno": [[E,N,Z], …]`) | ✅ | en el plan | [skill plan](../skills/redes-ingesta/references/plan.md) |
-| TIN restringido por los quiebres, recortado por contorno y huecos; solo entran los puntos de clase terreno | ✅ | automático al importar (`spade`); UTM norte y sur y datum vertical (`E_DATUM`) | `terrain::Terrain::triangulate`, F17-11, F17-12 |
-| Cota y pendiente interpoladas en el TIN, solo dentro del casco convexo (fuera: sin cota, nunca extrapola) | ✅ | lo usan la vista, el perfil y `validar` | `Terrain::z_at`, `slope_at` |
-| Terreno aligerado para dibujar (un punto por celda) | ✅ | automático en la app | `Terrain::thinned` |
-| Curvas de nivel | 🟡 | se calculan (`Terrain::contours`), pero **ni se dibujan ni se exportan** | F18-08 |
-| Terreno en el perfil longitudinal | ✅ | `redes perfil … --paso 10` muestrea la rasante entre pozos | F13-02 |
-| Terreno en la salida | 🟡 | solo en glTF (`exportar gltf`, `--sin-terreno` lo quita); no en DXF ni en GeoJSON | F18-08 |
-| Ejemplo sobre topografía real (MDT Copernicus GLO-30 junto a Guamote, EGM2008, con atribución) | ✅ | `redes proyecto cadena`; el recorte en `demo/topografia/` entra con `importar topografia` | F17-09, D17, [informe](familias/F17-09-ejemplo-real.md) |
+| Orden | Para qué | Opciones |
+|---|---|---|
+| `esquema`, `capacidades` | introspección | `--familia` |
+| `ficha <familia> [subtipo]` | ficha de referencia y su estado (sin proyecto) | `--fichas` |
+| `proyecto nuevo` | proyecto vacío | **`--nombre`**, **`--crs`** (obligatorio por D25; sin él `E_CRS`), `--salida` |
+| `proyecto demo\|ciudad\|plantilla\|cadena\|catalogo\|catalogo-total` | proyectos de demostración (§13) | `--salida` |
+| `proyecto info` | resumen, fuentes con CRS y reproyección | — |
+| `proyecto diff` | comparar entregas | **`--a`**, **`--b`**, `--tolerancia-pos`, `--solo`, `--salida` |
+| `proyecto aprobar` | cerrar la revisión | sin pendientes (`E_STATE_PENDING`) ni observados (`E_STATE_OBSERVED`) |
+| `importar plan` | plan `redes.plan/1` | **`--archivo`**, `--crs`, `--transformacion` |
+| `importar dxf` | DXF de Redes | **`--archivo`**, `--crs`, `--transformacion` |
+| `importar topografia` | `redes.topografia/1` | **`--archivo`**, `--crs`, `--transformacion` |
+| `importar catalogo` | `redes.catalogo/1` | **`--archivo`**, **`--red`**, `--zona`, `--tramos` |
+| `importar reimportar` | entrega nueva sin perder la revisión | **`--archivo`**, `--formato`, `--aceptar-bajas`, `--tolerancia-pos`, `--crs`, `--transformacion` |
+| `objeto lista` | objetos y su estado | `--familia`, `--estado` |
+| `objeto aprobar` | aprobar | **`--codigo`**, `--cerrar-todas "texto"` (con observaciones abiertas, `E_STATE_OBS_ABIERTAS` si no) |
+| `objeto observar` | añadir observación | **`--codigo`**, `--texto`, `--ubicacion E,N,Z` |
+| `objeto cerrar-observacion` | cerrar una observación | **`--codigo`**, **`--id`**, `--texto` |
+| `objeto observaciones` | historial | **`--codigo`** |
+| `objeto reabrir` | volver a pendiente | **`--codigo`** |
+| `exportar dxf` | DXF | **`--salida`**, `--solo-aprobados`, `--crs`, `--transformacion` |
+| `exportar geojson` | GeoJSON | **`--salida`**, `--crs`, `--transformacion` |
+| `exportar gltf` | `.glb` | **`--salida`**, `--sin-terreno` |
+| `biblioteca revisar` | revisar un `.glb` | **`--glb`**, `--familia` |
+| `biblioteca importar` | importar un `.glb` (y su despiece) | **`--glb`**, **`--familia`**, `--subtipo`, `--dn`, `--escala`, `--carpeta`, `--nombre`, `--licencia`, `--autor` |
+| `biblioteca cantidades` | medir un `.glb` | **`--glb`**, `--densidad` |
+| `biblioteca hornear` | hornear con Blender | `--receta`, `--catalogo`, `--red`, `--material-valvulas`, `--compartida`, `--sin-compartida`, `--recetas`, `--parametros`, `--carpeta`, `--blender`, `--sin-blend` |
+| `biblioteca lista` | piezas del proyecto o de la compartida | `--carpeta`, `--compartida` |
+| `biblioteca aplicar` | asignar un modelo a una familia | **`--modelo`**, **`--familia`**, `--subtipo`, `--carpeta`, `--densidad` |
+| `cantidades` | cantidades y lista de materiales | `--grupo`, `--csv`, `--tolerancia` |
+| `perfil` | perfil longitudinal | `--desde`, `--hasta`, `--tramos`, `--salida`, `--exageracion`, `--paso` |
+| `acta` | acta de revisión | `--salida`, `--formato` |
+| `vista` | vista SVG | `--salida`, `--azimut`, `--elevacion`, `--distancia`, `--ancho`, `--alto` |
+| `validar` | validación geométrica | `--solo`, `--reglas`, `--guardar` |
 
-Lo que falta para un levantamiento real está en §4.1.
+Variables de entorno: `REDES_PROJECT` (proyecto de la CLI y de la app), `REDES_GPU3D` (`0` =
+`--cpu`), `REDES_DETALLE` (automatico/bajo/medio/alto), `REDES_JOURNAL_USUARIO` (`1` anota el
+usuario del sistema, D2), `REDES_BLENDER` (Blender para hornear), `REDES_RECETAS` (carpeta de
+recetas), `REDES_BIBLIOTECA` (biblioteca compartida), `REDES_OBJETO` (objeto de las escenas
+`unidad` de `--snap`). De Rune/wgpu: `WGPU_ADAPTER_NAME`, `WGPU_POWER_PREF`.
 
-### 2.3 Modelo y familias
+## 12. Skills
 
-| Función | Estado | Cómo se usa | Referencia |
-|---|---|---|---|
-| Registro de **46 familias / 311 subtipos** (15 de saneamiento, 19 de agua, 12 comunes), 890 entradas de atributo | ✅ | `redes esquema` (`data.familias`, `total_familias`) | [docs/20](20-familias-captacion-tratamiento.md), [docs/21](21-cifras-medidas.md) §1 |
-| Todo número es `Dato{valor, unidad, fuente}` con procedencia | ✅ | inspector «Datos importados (no calculados)» | D4, [docs/01](01-arquitectura.md) §1 |
-| Cotas separadas: terreno, tapa, solera (y clave) del nodo; soleras de inicio y fin del tramo | ✅ | en el plan | F12-01, F12-02 |
-| Un único espacio de códigos para nodos y tramos vivos | ✅ | `E_STATE_DUPLICATE_NAME`; la ingesta descarta el repetido y lo informa | D11 |
-| Topología para navegar y contar, con el sentido de flujo declarado (la contrapendiente es aviso, no se invierte) | ✅ | `perfil`, `validar` | F12-06 |
-| Geometría paramétrica de respaldo para cada familia (`parts.rs`, `parts_cadena.rs`) | ✅ | se dibuja cuando el objeto no tiene modelo | D14 |
-| Catálogo de familias como datos (no código) | 📋 | — | F15-03 |
+Guiadas y sin guiones (D5): un agente las sigue, escribe un archivo del contrato y la CLI lo valida.
 
-### 2.4 Vista 3D (app)
+| Skill | Qué hace | Referencias | Estado | Referencia |
+|---|---|---|---|---|
+| [`redes-ingesta`](../skills/redes-ingesta/SKILL.md) | traduce una entrega (SWMM, EPANET, DXF de Civil 3D, SIG, tablas) a `redes.plan/1` y un levantamiento a `redes.topografia/1`; elige subtipo con la ficha; reconoce el CRS y **pregunta** lo que no conste (TMQ, SIRGAS-ECU) | `plan.md`, `swmm.md`, `epanet.md`, `dxf-civil3d.md`, `geojson-sig.md`, `tablas.md`, `topografia.md`, `crs.md`, `fichas-familia.md` | hecho | D5, D18, D25, [docs/03](03-skill-ingesta.md) |
+| [`redes-catalogo`](../skills/redes-catalogo/SKILL.md) | lee fichas técnicas del fabricante (PDF, tablas, web) y escribe `redes.catalogo/1`; qué preguntar (DN/DE, S/SDR/PN, pulgadas) | `contrato.md`, `fichas.md`, `ejemplo-pvc.md`, `ejemplo-pead.md` (la CLI valida sus bloques JSON en una prueba) | hecho | D22, F20-00b |
+| [`redes-modelado`](../skills/redes-modelado/SKILL.md) | modela en Blender una pieza propia: un objeto con `redes_parte` y material por componente, anclas, metros y Z arriba, medidas con fuente y `<pieza>.despiece.json` | `modelado.md`, `despiece.md`, `ejemplo-valvula.md` | consejo | D14, D24, F20-15 |
 
-| Función | Estado | Cómo se usa | Referencia |
-|---|---|---|---|
-| Cámara orbital | ✅ | botón izquierdo gira, derecho o central desplaza, rueda acerca | — |
-| Botones de cámara | ✅ | barra: Encuadrar, Planta, Isométrica; panel «Cámaras»: Planta, Isométrica, Perfil (vista lateral rasante, no el perfil longitudinal) | — |
-| Dos motores de dibujo: pintor 2D (por defecto) y pase 3D con profundidad, instancias, 3 LOD y recorte | ✅ | `redes-app --gpu3d` (o `REDES_GPU3D=1`) | F14-02…05, [docs/16](16-fase-4-5-gltf-y-3d.md) |
-| Capas | 🟡 | chips Terreno, Alcantarillado, Agua potable, Edificios. La capa `nodos` existe en el núcleo (`view::Layers::nodos`) pero **no tiene chip** | [docs/11](11-modos-inspeccion.md) |
-| Selección por clic con rejilla espacial | ✅ | clic sin arrastrar | F14-07 |
-| Inspector de nodo | 🟡 | familia, subtipo, estado, E/N, cotas, altura, datos con fuente y atributos; **solo los 10 primeros atributos**; sin `diametro_interior` muestra `—` (F17-03, MAM-1155) | D12 |
-| Inspector de tramo | 🟡 | DN, longitud **en planta**, cotas inicial y final, datos; sin atributos | D12 |
-| Inspector sin selección: proyecto, CRS, estado, objetos, procedencia (`fuentes`) | ✅ | — | — |
-| Solo lectura: no hay controles para editar el diseño | ✅ | prueba `el_inspector_no_edita_parametros_del_diseno` | D12 |
-| Etiquetas de código con carriles anti-solape (hasta 28 en pantalla) | ✅ | automáticas | F10-03 |
-| Foco sobre el objeto (encuadra la caja del modelo si lo tiene) | ✅ | botón Foco; Salir vuelve a la vista general | F6-07, [docs/11](11-modos-inspeccion.md) |
-| Corte vertical con poché | 🟡 | botón Corte; Shift + rueda lo desplaza. Un solo plano, perpendicular al eje E local, por el nodo seleccionado; no corta a lo largo de un tramo | F10-02 |
-| Rayos X (lo enterrado translúcido) | ✅ | botón Rayos X o `--rayos-x` | F10-04 |
-| Explosión de la pieza enfocada | ✅ | botón Explosión; Shift + rueda la abre | [docs/11](11-modos-inspeccion.md) |
-| Perfil longitudinal en panel | ✅ | botón Perfil en el inspector de un tramo | F13-02 |
-| Leyenda por forma y color con conteos | ✅ | panel izquierdo | — |
-| Modelos `.glb` de biblioteca en su nodo, **en lugar de** la pieza paramétrica | ✅ | con y sin `--gpu3d`; sin él, la malla entera hasta 20 000 triángulos y el proxy por encima (con aviso); una pieza con ancla `solera` se apoya en la solera del objeto menos su losa (docs/17 §12.4) | F6-01…05, F17-03 |
-| Exageración vertical | 🟡 | fija (×2,0; ×2,6 con contexto urbano; ×1 en foco); sin control en la UI | F18-04 |
-| Abrir proyecto | 🟡 | `redes-app --abrir x.redes` (o `-p`, una ruta `.redes` suelta, `REDES_PROJECT`); sin diálogo de abrir. Sin nada, abre el demo; si lo pedido falla, abre vacío y lo dice | — |
-| Capturas y árbol sin ventana | ✅ | `--snap out.png --scene <escena>`, `--tree arbol.json`, `--size`, `--scale` (Rune). 16 escenas: `iso`, `planta`, `perfil`, `detalle`, `ciudad`, `calle`, `catalogo`, `vitrina`, `pozos`, `pieza`, `foco`, `corte`, `explosion`, `ptap`, `ptar`, `validar` | [docs/00](00-investigacion-rune.md) |
-| Vista SVG sin GPU para agentes | ✅ | `redes vista --salida v.svg [--azimut --elevacion --distancia --ancho --alto]`; sin capas, corte ni foco | — |
-| Buscar por código, filtrar por estado o familia | 📋 | no existen en la app (la CLI sí filtra: §2.5) | §4.2 |
+## 13. Proyecto, paquete y rendimiento
 
-### 2.5 Revisión
+| Función | Estado | Cómo se usa | Límites | Referencia |
+|---|---|---|---|---|
+| Archivo `*.redes` JSON `redes.project/6` con el terreno en `.redes-terreno`; solo se abre la versión vigente | hecho | `redes proyecto nuevo --crs X`, `proyecto info` | otra versión → `E_PROJ_SCHEMA` con pista para regenerar; sin migraciones antes de v1 | D10, F15-01, F21-06, F21-10 |
+| Proyectos de demostración, cada uno con su CRS declarado (EPSG:32717) | hecho | `redes proyecto demo\|ciudad\|plantilla\|cadena\|catalogo\|catalogo-total --salida …`; `demo/` trae la cadena, la ciudad, la plantilla y el catálogo de piezas | datos de demostración | F11-04, F17-08 |
+| Cadena completa dibujada solo con piezas de Blender, con despiece; biblioteca horneada en el paquete | usuario (F17-08, F20-08b) | `redes proyecto cadena` (90 objetos); el paquete abre sin Blender | — | F17-08, F17-10, F20-08b |
+| Paquete portable (zip con binarios, demos, recetas, pilotos, fichas, skills y lanzadores) | hecho | `powershell -File scripts/empaquetar.ps1` | instalador MSI/winget firmado: F16-06 | F11-03, F17-10 |
+| Journal con revisión, comando y fecha UTC; sin identidad salvo `REDES_JOURNAL_USUARIO=1` | hecho | automático | — | D2 |
+| Índices por id, código y nodo → tramos; red de 20k tramos fluida con banco y umbrales en el CI | hecho | `cargo test --release -p redes-core --test banco -- --include-ignored` | — | F14-01…10 |
+| Guardar fuera del hilo de UI | ticket | — | — | F15-09 |
 
-| Función | Estado | Cómo se usa | Referencia |
-|---|---|---|---|
-| Estados pendiente / aprobado / observado (observado ⇔ alguna observación abierta) | ✅ | panel «Revisión» con conteos | D7 |
-| Aprobar y observar un objeto | ✅ | inspector (Aprobar, Observar) o `redes objeto aprobar/observar --codigo X` | D7, F12-07 |
-| Observaciones con historial: añadir, cerrar, listar | ✅ | inspector (Añadir observación, Cerrar) o `objeto observar`, `objeto cerrar-observacion`, `objeto observaciones` | D7, F13-03 |
-| Reabrir un aprobado | 🟡 | solo CLI: `objeto reabrir` | D7 |
-| Listar por estado o familia | ✅ | `redes objeto lista [--estado pendiente] [--familia saneamiento.pozo]` | — |
-| Aprobar el proyecto (exige 0 pendientes y 0 observados) | 🟡 | solo CLI: `redes proyecto aprobar` (`E_STATE_PENDING`, `E_STATE_OBSERVED`) | F12-07 |
-| Deshacer y rehacer 20 pasos (revisión y modelo asignado) | ✅ | botones Deshacer, Rehacer | F14-08 |
-| Guardar atómico (temporal + renombrar) | ✅ | botón Guardar (el `*` indica cambios) | F15-09 (sigue en el hilo de UI) |
-| Comparar dos entregas por código (diseño y revisión) | ✅ | `redes proyecto diff --a a.redes --b b.redes [--solo diseno\|revision] [--salida d.csv]` | F13-05 |
-| Acta de revisión CSV (Excel) o HTML imprimible | 🟡 | solo CLI: `redes acta --salida acta.html` | F13-04, D2 |
-| Journal con revisión, comando y fecha UTC; sin identidad salvo `REDES_JOURNAL_USUARIO=1` | ✅ | automático | D2 |
-
-### 2.6 Validación geométrica
-
-| Función | Estado | Cómo se usa | Referencia |
-|---|---|---|---|
-| 19 reglas sobre los datos importados: `contrapendiente`, `pendiente`, `salto_pozo`, `recubrimiento`, `profundidad_pozo`, `separacion`, `dn_aguas_abajo`, `tramo_huerfano`, `nodo_aislado`, `longitud`, `cambio_direccion` (F20-00d; curvas verticales y válvulas, F20-12), `zona_catalogo_doble`, `zona_borde` (F20-00f), `extremo_suelto`, `puerto_libre`, `union_incompatible`, `duplicado`, `piezas_solapadas`, `cruce_sin_nodo` (F20-12); severidad `informativo` para lo que se cumple de un modo que conviene saber | ✅ | `redes validar [--solo pendiente,recubrimiento] [--reglas r.json] [--guardar]`; es un informe (`ok:true` con hallazgos) | D6, F13-01 |
-| Umbrales del usuario; los de fábrica son referencia, no norma; falta un dato → `no_evaluable` | ✅ | `--reglas`, `Project::reglas_validacion` | D6 |
-| Panel Validación con navegación a cada hallazgo | ✅ | botón Validar en el panel izquierdo; los sin dato agrupados por regla; cámara al tamaño del hallazgo; anillo magenta sobre el hallazgo elegido, que encabeza la lista; escena `--scene validar [--objeto X] [--regla R] [--vista planta\|perfil] [--distancia m] [--azimut g] [--elevacion g] [--rotulo arriba]` | F13-01, F20-00d, F20-12 |
-| Tapa o rasante declaradas frente al TIN; objetos fuera del terreno | 📋 | no hay regla | F18-07 |
-
-### 2.7 Salida
-
-| Función | Estado | Cómo se usa | Referencia |
-|---|---|---|---|
-| DXF: capa por familia con color, metros, bloques con atributos, polilíneas 3D, capa `OBSERVACIONES`, capa `REDES_INFO` (apagada) para la vuelta | 🟡 | `redes exportar dxf --salida x.dxf [--solo-aprobados]`. Sin abrir aún en AutoCAD/BricsCAD reales | D1, F8-01, F8-02, F12-08 |
-| GeoJSON con atributos y datos como propiedades | ✅ | `redes exportar geojson --salida x.geojson` (sin `--solo-aprobados`) | F8-05 |
-| glTF binario `.glb` (piezas iguales comparten malla; > 4 GB → `E_IO_TOO_LARGE`) | ✅ | `redes exportar gltf --salida x.glb [--sin-terreno]` | F14-05, [docs/16](16-fase-4-5-gltf-y-3d.md) |
-| Cantidades con procedencia: objetos, longitudes por DN y material, volúmenes, áreas, pesos, discrepancias declarado/medido | ✅ | `redes cantidades [--grupo …] [--csv c.csv] [--tolerancia 10]` | D3, F7 |
-| Despiece de cada pieza horneada (componente, cantidad, unidad, material, DN, clase y fuente; lo que no consta, `—` con su motivo) y lista de materiales del proyecto sumada por componente, material, DN y clase, sin precios; tubos de un tramo = ⌈longitud / longitud de tubo del catálogo⌉ (sin catálogo, `—`) | 🟡 | `<clave>.despiece.json` junto a cada `.glb` (contrato `despiece` del `.receta.json`), `redes cantidades --grupo despiece [--csv m.csv]`, sección «Despiece» del inspector; a la espera de aprobar capturas | D24, F20-10, F20-11 |
-| Medidas adaptables al sitio como atributos opcionales del registro: si el diseño las trae, la receta las usa; si no, dibuja su forma y el inspector dice «forma de la receta» o «sin dato del diseño». Pozo de inspección según su ficha aprobada: vaciado en sitio o prefabricado (base, anillos, cono y ajuste), losa superior, cañuelas por tubo | 🟡 | `atributo_opcional` y `origenes` en `redes.receta/1`, manifiesto `horneado.origenes`, «Pieza horneada» del inspector; a la espera de aprobar las capturas `out/f20-02/` | D20, F20-02 |
-| Accesorios, válvulas, hidrantes y cajas de válvula según sus fichas en borrador (F20-04): caja de válvula (cubre válvulas al ras, tubo guía y dado de maniobra) solo si el diseño declara `caja_valvula` y la válvula trae cota de tapa; boca de bomba del hidrante con `diametro_boca_bomba`; las formas sin fuente de codo, tee, reducción, válvulas, ventosa, purga e hidrante en ámbar | 🟡 | `tapa_menos_solera_si` en `redes.receta/1`; fichas `comun.accesorio`, `agua.valvula`, `agua.hidrante`, `agua.arqueta`; capturas en `out/f20-04/`, pendientes del consejo | D20, D22, F20-04 |
-| Unidades de la PTAP según sus fichas en borrador (F20-06): mezcla de resalto y Parshall, floculador de pantallas, sedimentador convencional, filtro rápido, tanque de contacto, desinfección con hipoclorito y lecho de secado con sus formas sin fuente en ámbar y los materiales que ninguna fuente da como `—`; el diseño puede declarar el paso de las pantallas (`paso_pantalla`) y la grava del filtro (`espesor_grava`); una forma con fuente la cita en el inspector (consejo del 01/12) | 🟡 | fichas `agua.mezcla`, `agua.floculador`, `agua.sedimentador`, `agua.filtro`, `agua.desinfeccion`, `agua.tanque.contacto`, `comun.lecho_secado`; capturas en `out/f20-06/`, pendientes del consejo | D20, D4, F20-06 |
-| Unidades de la PTAR según sus fichas en borrador (F20-07): reja, desarenador de dos naves, UASB, sedimentador secundario, lagunas (también la anaerobia) y lecho de secado, con los materiales que ninguna fuente da como `—`; el diseño puede declarar el ancho de las barras (`profundidad_barra`) y la salida de la alimentación del UASB (`altura_alimentacion`, 0,20 m con su fuente si falta); toda forma de receta dice su fuente, va en ámbar o es solo dibujo (consejo del 01/12) | 🟡 | fichas `comun.reja`, `saneamiento.sedimentador`, `saneamiento.reactor`, `saneamiento.laguna`, `comun.desarenador` §10, `comun.lecho_secado`; capturas en `out/f20-07/`, pendientes del consejo; sin receta de séptico, Imhoff ni filtro percolador | D20, D4, F20-07 |
-| Accesorios del tanque apoyado según sus fichas en borrador (F20-08): escalera exterior, tapa de acceso con brocal, ventilación en U invertida, rebose y desagüe se dibujan y cuentan, y el indicador de nivel se cuenta, solo si el diseño los declara; sin ellos el despiece dice `—` y qué atributo falta; peldaños, brocal y ventilación con su fuente (OPS/CEPIS, MAPAS, RAS) | 🟡 | fichas `agua.tanque`, `agua.tanque.accesorios`, `agua.bombeo`, `saneamiento.bombeo`, `agua.caseta-valvulas`; capturas en `out/f20-08/`, pendientes del consejo; sin receta de tanque rectangular, elevado ni estación de bombeo | D20, D4, F20-08 |
-| Perfil longitudinal SVG y JSON | ✅ | `redes perfil --desde P1 --hasta P9 --salida p.svg` o `--tramos T1,T2` | F13-02 |
-| Exportar desde la app | 📋 | no hay botón: todo sale por CLI | F18-02 |
-
-### 2.8 Biblioteca de piezas
-
-| Función | Estado | Cómo se usa | Referencia |
-|---|---|---|---|
-| Revisar un `.glb` (mallas, triángulos, medidas, avisos) | ✅ | `redes biblioteca revisar --glb x.glb` | [docs/17](17-biblioteca-modelos.md) |
-| Importar y normalizar (base en 0, centrado, escala) con licencia y autor | ✅ | `redes biblioteca importar --glb x.glb --familia … [--licencia --autor]` | F11-05 |
-| Pieza propia del usuario con despiece: `biblioteca importar` comprueba `<pieza>.despiece.json` contra los objetos del `.glb` (componentes, objetos, volumen con tolerancia, piezas, fuente); sin despiece válido se dibuja y sale en `sin_despiece` con su motivo; skill `skills/redes-modelado` | ✅ | `W_DESPIECE_*`, `data.despiece.estado`; inspector «sin despiece: motivo» | F20-15 |
-| Medir un `.glb` (volumen, área, materiales) | ✅ | `redes biblioteca cantidades --glb x.glb` | F7 |
-| Listar y aplicar a una familia (escribe `modelo` y datos con fuente `modelo:<id>`, sin pisar otra fuente) | ✅ | `biblioteca lista`, `biblioteca aplicar --modelo … --familia …`; en la app, «Modelos de la biblioteca» en el inspector | F6-06, F7-01 |
-| Anclas de conexión (la tubería nace en el puerto del modelo) | ✅ | automático al aplicar | F6-08 |
-| Hornear piezas paramétricas con Blender sin ventana, en lote y con caché por clave; un dato que falta no se rellena (pieza de respaldo y `W_PARAMETRO_FALTANTE`) | ✅ | `redes biblioteca hornear --receta build_manhole [--recetas <carpeta>] [--parametros …] [--sin-blend] [--blender …]`: la receta se da por ruta o por nombre, y sin el repo se busca en `tools/blender/` junto a `redes.exe` | D15, D16, D23, F17-02, F17-10 |
-| Recetas disponibles | ✅ | **22** en `tools/blender/`: pozo, tubería, codo, tee, reducción, válvula (compuerta, mariposa, retención), ventosa, hidrante, bocatoma, desarenador, cámaras de carga y de quiebre y 10 unidades de PTAP y PTAR; cada una con su piloto versionado en `tools/blender/piloto/` (una prueba sin Blender exige que cada `.glb` versionado lleve la clave de su receta) | F17-03…F17-07, F17-10 |
-| Tubería, accesorios, captación, planta de tratamiento | ✅ | ver la fila anterior; subtipos sin receta siguen con la pieza de respaldo | F17-04…F17-07, F20 |
-| Cadena completa dibujada solo con piezas de Blender; biblioteca horneada en el paquete | 🟡 | los 90 objetos de `redes proyecto cadena` se hornean y dibujan con las 29 recetas (F17-08; F20-08b: reja manual, purga, Parshall con su fila de la tabla declarada, desinfección, casetas, reservorio, laguna y descarga), cada uno con su despiece; el paquete lleva la cadena ya horneada (`demo/biblioteca/`), las recetas, los pilotos y las skills, y abre sin Blender; `hornear` copia del paquete las piezas de la misma clave; a la espera de aprobar las capturas de F20-08b | F17-10, F20-08b, D17, D24 |
-
-### 2.9 CLI para agentes
-
-| Función | Estado | Cómo se usa | Referencia |
-|---|---|---|---|
-| Sobre único `redes.envelope/1` con 14 claves siempre presentes; `ok:false` ⇔ salida ≠ 0 | ✅ | toda la CLI; pruebas de contrato con el binario real | `envelope.rs`, F9-01 |
-| Introspección: 36 comandos (con el alias `capacidades`), 29 códigos `E_*` con su código de salida, familias, formatos | ✅ | `redes esquema` | — |
-| Opciones globales `-p/--project` (o `REDES_PROJECT`, o búsqueda ascendente), `--pretty`, `--dry-run`, `--quiet` | ✅ | todas las órdenes | — |
-| Errores tipados (hoy códigos dentro de `String`) | 📋 | — | F15-06 |
-| Fachada única `redes_core::api` y canal `Comando → aplicar → Evento` | 📋 | — | F15-13, F15-14 |
-| `--pretty` automático en terminal | 📋 | — | F16-12 |
-
-### 2.10 Proyecto y persistencia
-
-| Función | Estado | Cómo se usa | Referencia |
-|---|---|---|---|
-| Archivo `*.redes` JSON `redes.project/3`; solo se abre la versión vigente (`E_PROJ_SCHEMA`), sin migraciones hasta v1 | ✅ | `redes proyecto nuevo --salida x.redes`, `proyecto info` | D10, F15-01 |
-| Proyectos de demostración | ✅ | `redes proyecto demo\|ciudad\|plantilla\|cadena\|catalogo\|catalogo-total --salida …` | F11-04 |
-| Paquete portable (zip con binarios, demos, docs y lanzadores) | ✅ | `powershell -File scripts/empaquetar.ps1` | F11-03 |
-| Guardar fuera del hilo de UI | 📋 | — | F15-09 |
-| Instalador MSI/winget firmado | 📋 | — | F16-06 |
-
-### 2.11 Rendimiento
-
-| Función | Estado | Cómo se usa | Referencia |
-|---|---|---|---|
-| Índices por id, código y nodo → tramos | ✅ | automático | F14-01 |
-| Red de 20k tramos fluida (escena, apertura, reimportación) con banco y umbrales en el CI | ✅ | `cargo test --release -p redes-core --test banco -- --include-ignored` | F14-04…F14-10 |
-| Cifras | ✅ | §5 | [docs/21](21-cifras-medidas.md) |
-
-## 3. Lo que NO hace, por decisión
+## 14. Lo que NO hace, por decisión
 
 | No hace | Por qué | Decisión |
 |---|---|---|
-| Cálculo hidráulico, hidrológico, de caudales, presiones ni movimiento de tierras | Dos motores dan dos verdades; el número lo firma quien lo calculó en su aplicación. Todo número entra como `Dato` con fuente | D4, [docs/01](01-arquitectura.md) §1 |
-| Verificar normativa o «cumplimiento» | `validar` marca discrepancias geométricas con umbrales del usuario; no es una norma | D6 |
-| Editar el diseño (DN, cotas, trazado, parámetros) | Se corrige en la aplicación de origen y se reimporta; la app solo escribe revisión y el modelo 3D asignado | D12, D9 |
-| Inventar o rellenar datos | Lo ausente se muestra `—`; lo que no cuadra es discrepancia, no corrección | D4, F12-03, D16 |
-| Leer o escribir DWG | DXF basta para la ida y vuelta; DWG exige licencia ODA | D1 |
-| Adaptadores por programa (SWMM, EPANET, Civil 3D, SIG, Excel) en el código | Los adapta un agente con la skill guiada, que escribe el plan; la CLI lo valida | D5 |
-| Valorar cantidades o presupuestar | Emite cantidades con procedencia; los precios son de otra aplicación | D3 |
-| Identificar o firmar al revisor | El journal guarda revisión, comando y fecha; el usuario solo con `REDES_JOURNAL_USUARIO=1` | D2 |
-| Abrir `.redes` de versiones anteriores | No hay nada en producción; se regenera reimportando la entrega. Migraciones al congelar v1 | D10 |
-| Reproyectar coordenadas | Hoy solo UTM WGS 84 y la entrada llega ya proyectada; SIRGAS, PSAD56, MAGNA-SIRGAS, TM locales y grados quedan para F21-10 | F21-10 |
-| Ejecutar Blender desde la app | La app abre sin Blender; hornear es de la CLI | D16 |
-| Producir piezas con un MCP de Blender | Las piezas salen de scripts versionados con `bpy` sin ventana | D15 |
-| Edición colaborativa en tiempo real | Un archivo, un revisor | [docs/01](01-arquitectura.md) |
+| Cálculo hidráulico, hidrológico, de caudales, presiones ni movimiento de tierras | dos motores dan dos verdades; el número lo firma quien lo calculó en su aplicación. Todo número entra como `Dato` con fuente | D4, [docs/01](01-arquitectura.md) §1 |
+| Verificar normativa o «cumplimiento» | `validar` marca discrepancias con umbrales del usuario; las fichas orientan, no corrigen | D6, D20 |
+| Editar o diseñar la red (DN, cotas, trazado, parámetros, zonas, catálogo de cada tramo) | se corrige en la aplicación de origen y se reimporta; la app solo escribe revisión y el modelo 3D asignado | D12, D9, D22 |
+| Inventar, suponer o rellenar datos | lo ausente es `—`; lo que no cuadra es discrepancia, no corrección; una receta sin dato da la pieza de respaldo | D4, D16, F12-03 |
+| Suponer el CRS o el datum | sin `--crs` no hay proyecto; PSAD56 sin transformación publicada no entra; las cotas no se convierten entre datums | D25, F17-12 |
+| Leer o escribir DWG | DXF basta; DWG exige licencia ODA | D1 |
+| Adaptadores por programa (SWMM, EPANET, Civil 3D, SIG, Excel) en el código | los adapta un agente con la skill | D5 |
+| Valorar cantidades o presupuestar | emite cantidades y lista de materiales sin precios | D3 |
+| Identificar o firmar al revisor | el journal guarda revisión, comando y fecha | D2 |
+| Abrir `.redes` de versiones anteriores | nada en producción; se regenera reimportando | D10 |
+| Ejecutar Blender desde la app o producir piezas con un MCP | hornear es de la CLI, con scripts versionados | D15, D16 |
+| Servidor MCP | versión de pago; no se construye ahora | D23 |
+| Edición colaborativa en tiempo real | un archivo, un revisor | [docs/01](01-arquitectura.md) |
 
-Decisiones abiertas: A1 (vertedero), A2 (pozo profundo), A3 (repo público) en [docs/22](22-decisiones.md).
+Decisiones abiertas: A1 (vertedero), A2 (pozo profundo), A3 (repo público), A4 (piezas que admiten
+giro) en [docs/22](22-decisiones.md).
 
-## 4. Lo que falta
+## 15. Lo que falta
 
-### 4.1 Topografía para un levantamiento real (F17-11, F17-12, F17-13, F18-06, F18-08)
+| Área | Falta | Ticket |
+|---|---|---|
+| Revisión en 3D | buscar por código, filtrar por estado y familia, chip `nodos`, búsqueda con Ctrl K | F18-01, F18-21 |
+| Revisión en 3D | botones de acta, reimportar, exportar, reabrir y aprobar el proyecto | F18-02 |
+| Revisión en 3D | corte orientable y control de exageración vertical; teclado y `--snap` con selección | F18-04, F18-05 |
+| Revisión en 3D | rediseño de la pantalla (tema, árbol de la red, barra, inspector flotante, perfil fijo, brillo de selección) | F18-13…F18-20 |
+| Revisión en 3D | LOD de la red según los fps | F21-11c |
+| Inspector | todos los atributos, atributos y longitud 3D del tramo | F18-03 |
+| Validar | tapa o rasante frente al TIN, objetos fuera del terreno | F18-07 |
+| Salida | `--solo-aprobados` en GeoJSON, DXF por red, terreno y curvas en DXF/GeoJSON; DXF abierto en un CAD real | F18-08, F18-09 |
+| Entrada | reimportar conserva las anclas de biblioteca | F18-10 |
+| Biblioteca | codos y tees en la cadena demo, limpieza de la compartida, qué catálogo manda | F20-13b, F20-13c, F20-13d |
+| Biblioteca | recetas de PTAR que faltan (séptico, FAFA, Imhoff, filtro percolador) | F20-07b |
+| Terreno | importar 20 M puntos en 6 GB, LAS/LAZ y rejillas grandes | F21-06c, F21-06d |
+| Terreno | sombreado, curvas de nivel, ortofoto, calidad, suavizado, varias superficies, curvas como entrada, terreno alrededor de las obras | F21-01…F21-09 |
+| Coordenadas | verificar TMQ contra EMAAP-Q o IGM | F21-10b |
+| CLI | ayuda coherente (`proyecto aprobar --help` no dice que también exige 0 observados) | F18-11 |
+| Arquitectura | agregado `Project`, catálogo de familias como datos, errores tipados, fachada `api`, sin `panic` | F15 |
+| Release | fixtures reales, cobertura, CI de publicación, instalador, CHANGELOG, licencias | F16 |
+| Salidas BIM | escena de Blender, IFC 4.3, planta y perfiles en DXF | F19 |
 
-Desde F17-11 la topografía entra como `redes.topografia/1` (`importar topografia`, D18): puntos
-con número, descripción y clase, quiebres como restricciones de un TIN de `spade`, contorno,
-huecos y rejilla. La tabla siguiente es el diagnóstico de antes de F17-11; lo resuelto lo dice
-la columna de la derecha o docs/familias/F17-11. Para un levantamiento de campo faltaba:
+## 16. Contradicciones encontradas al verificar
 
-| Falta | Qué pasa hoy |
-|---|---|
-| Formatos de columnas PNEZD, PENZD, NEZ, ENZ con número de punto y descripción; orden elegible o leído de la cabecera | Un PNEZD **se lee mal sin aviso**: el número de punto entra como E, el norte como N y el este como Z. `rechazar_lonlat` no lo detecta porque N > 90. Un NEZ cambia E por N en silencio |
-| Número y descripción (código) del punto en el modelo | Se descartan: no se guardan, no se muestran, no salen |
-| Puntos clasificados por código: terreno frente a no terreno (árboles, postes, edificaciones, tapas existentes, cercas) | Todo punto entra al TIN y deforma la superficie |
-| Líneas de quiebre como restricciones (bordes de vía, cunetas, ejes, pie y corona de talud, quebradas) | El TIN no es restringido: redondea los quiebres. Haría falta un Delaunay restringido (CDT) |
-| Polígono de borde y de exclusión (huecos: edificios, lagunas) | El TIN cubre el casco convexo: triángulos largos sobre las concavidades dan cotas falsas que la vista, el perfil y `validar` usan |
-| MDT en rejilla: GeoTIFF y ESRI ASCII (`.asc`) | No hay lector: el agente reproyecta la rejilla y la escribe como `malla` de `redes.topografia/1` (ejemplo: el Copernicus GLO-30 de F17-09 en `demo/topografia/`) |
-| Curvas de nivel como entrada (polilíneas con cota en DXF), TIN de Civil 3D (LandXML), nubes LAS/LAZ | No hay lector |
-| CRS y datum | Resuelto en parte por F17-12 (UTM norte y sur, datum vertical con `E_DATUM`); falta reproyectar otros CRS y datums (F21-10) |
-| Más de una superficie (existente y proyectada) y añadir puntos a la existente | Importar reemplaza el terreno entero |
-| Puntos duplicados (misma E, N con distinta Z) e informe de calidad (densidad, triángulos largos, espigas) | No se detectan ni se informan |
-| Curvas de nivel en la vista y en el DXF; terreno en DXF y GeoJSON | Se calculan y no se usan; el terreno solo sale en glTF |
-| Aligerado que respete quiebres y picos | `thinned` guarda el primer punto de cada celda: puede perder picos en la vista |
-| Referencia de topografía en la skill de ingesta | No hay `references/topografia.md`; el plan solo admite `terreno: [[E,N,Z]]` |
-
-Con D5, el mapeo de columnas (PNEZD, NEZ, descripciones) puede ir por la skill, pero el plan
-necesita campos nuevos (código del punto, quiebres, bordes) y el núcleo un TIN restringido. El
-TIN es geometría del levantamiento, no cálculo de ingeniería: no cruza D4 mientras no derive
-volúmenes ni diseño.
-
-### 4.2 App
-
-| Falta | Ticket |
-|---|---|
-| Buscar un objeto por código | F18-01 |
-| Filtrar por estado de revisión y por familia | F18-01 |
-| Chip de la capa `nodos` (existe en `view::Layers`, no en la app) | F18-01 |
-| Botones de acta, reimportar, exportar, reabrir y aprobar el proyecto | F18-02 |
-| Todos los atributos en el inspector de nodo (hoy 10) y atributos en el de tramo | F18-03 |
-| Longitud 3D en el inspector de tramo (hoy en planta; `cantidades` ya da la 3D) | F18-03 |
-| Corte a lo largo de un tramo u orientable | F18-04 |
-| Control de exageración vertical | F18-04 |
-| Seleccionar un objeto en una escena `--snap` (capturar el inspector) | F18-05 |
-| Guardar fuera del hilo de UI | F15-09 |
-
-### 4.3 Validación y salida
-
-| Falta | Ticket |
-|---|---|
-| Regla de tapa o rasante declaradas frente al TIN, y de objetos fuera del terreno | F18-07 |
-| `--solo-aprobados` en GeoJSON; DXF por red (agua o alcantarillado) | F18-08 |
-| Abrir un DXF exportado en AutoCAD/BricsCAD y dejar constancia | F18-09 |
-| Reimportar reaplica las anclas de `biblioteca aplicar` | F18-10 |
-
-### 4.4 Piezas, arquitectura y release
-
-- F17: hechos el pozo piloto (F17-03), la tubería (F17-04), los accesorios (F17-05), la captación
-  (F17-06), la planta (F17-07), la cadena con piezas de Blender (F17-08), la topografía real
-  (F17-09), la biblioteca horneada en el paquete (F17-10), la topografía de levantamiento (F17-11),
-  CRS y datum vertical (F17-12) y los ajustes del recorrido (F17-14); falta la calidad del terreno
-  (F17-13). Recetas de los 9 objetos sin pieza: F20-08b.
-- F18: buscar y filtrar (F18-01), acciones de revisión en la app (F18-02), inspector completo (F18-03),
-  corte orientable y exageración (F18-04), teclado y `--snap` con selección (F18-05), varias superficies
-  (F18-06), `validar` contra el terreno (F18-07), salidas que faltan (F18-08), DXF en un CAD real
-  (F18-09), reimportar con anclas (F18-10), ayuda de la CLI (F18-11), diámetro inventado (F18-12).
-- F15: agregado `Project` encapsulado (F15-02), catálogo como datos (F15-03), sin `match` por familia
-  (F15-04), funciones gigantes (F15-05), errores tipados (F15-06), demos tras `feature` (F15-07),
-  núcleo sin E/S (F15-08), sin `panic` (F15-10), fachada `api` y canal de comandos (F15-13…15).
-- F16: fixtures reales (F16-03), cobertura (F16-04), CI de publicación (F16-05), instalador
-  (F16-06), icono (F16-07), CHANGELOG (F16-08), licencias (F16-09), mensajes para personas
-  (F16-10), avisos de compilación (F16-11), `--pretty` automático (F16-12).
-- F19 (D19): escena de Blender del proyecto (F19-01), IFC 4.3 para Bonsai (F19-02), IFC preparado para 4D
-  (F19-03), planta 2D en DXF (F19-04), perfiles longitudinales en DXF (F19-05).
-- Fuera de v1, sin ticket: Revit nativo (lo cubre el IFC), servidor MCP (versión de pago, D23; no se construye ahora), modo lote, autoguardado, atributos definidos por
-  el usuario.
-
-### 4.5 Decisiones pendientes que cambian funciones
-
-A1 y A2 ([docs/22](22-decisiones.md)); sumideros de la topología (`is_sink`); identidad de la
-revisión (F11-02, hoy cerrada por D2).
-
-### 4.6 Contradicciones encontradas al verificar
-
-- ~~(F18-12, MAM-1155) El inspector mostraba «diámetro 1,20 m» sin `diametro_interior`~~: corregido en
-  F17-03 (`Node::inner_diameter_m`; el 1,20 m queda como constante de dibujo de la pieza de respaldo).
 - (F18-05) El aviso del foco dice «Flechas para girar», pero la app no atiende el teclado.
-- (F17-12) `skills/redes-ingesta/references/plan.md` dice que el TIN del plan «se etiqueta siempre como
-  32717»; el código usa el EPSG del plan.
-- (corregido en d8fb19b) `CLAUDE.md` citaba la variable `REDES_GPU`; la app lee `REDES_GPU3D=1` (`gpu3d::activo`). También
-  lista GeoJSON entre lo que importa `ingest`, que desde D5 no lo lee.
-- (F18-11) `redes proyecto aprobar --help` dice que exige «que no queden objetos pendientes»; también exige
-  que no queden observados (`E_STATE_OBSERVED`).
+- (F18-11) `redes proyecto aprobar --help` dice que exige «que no queden objetos pendientes»;
+  también exige que no queden observados (`E_STATE_OBSERVED`).
+- (corregido el 02/12) El esquema describía `W_DESPIECE_CANTIDAD` con un piso de 0,0001 m³; el
+  código usa 1 cm³ desde el consejo de F20-15.
+- (corregido el 02/12) `CLAUDE.md` contaba `REDES_INFO` entre las variables de entorno: es la capa
+  del DXF. Faltaban `REDES_BIBLIOTECA`, `REDES_RECETAS` y `REDES_OBJETO`.
 
-## 5. Cifras clave
+## 17. Cifras clave
 
 De [docs/21](21-cifras-medidas.md), que manda sobre cualquier cifra:
 
 | Medida | Valor |
 |---|---:|
 | Familias / subtipos | 46 / 311 |
-| Cadena completa (`redes proyecto cadena`) | 90 objetos, 72 tramos, 961,4 m |
+| Recetas de Blender | 29 |
+| Órdenes de la CLI / códigos | 38 / 53 |
+| Cadena completa (`redes proyecto cadena`) | 90 objetos |
 | 20k tramos, release: ingesta / escena / abrir / reimportar | 182 ms / 7,0 ms / 115 ms / 349 ms |
-| 50k tramos: escena | 13,4 ms |
-| Pase 3D, 20k tramos: GPU / primer frame / RAM pico | 32,7 MB (F17-14; 22,9 en F14-05) / 135 ms / 319 MB |
-| glTF de 20k tramos | 26,2 MB en 3,6 s |
-| Cambio de cámara en 3D (ciudad) | 0,008 ms, sin regenerar la malla |
-| Deshacer, 20 pasos con 20k tramos | 14,9 kB (antes 270 MB) |
+| Terreno de 5 M puntos con la red: fps en la AMD integrada / NVIDIA / WARP | 333 / 594 / 9 |
 | Horneado: 100 pozos en un proceso / todo en caché | 7,2 s / 86 ms sin Blender |
-| Paquete portable (F17-10) | zip de 12,5 MB (34,7 MB descomprimido; cadena horneada: 30 piezas, 1,3 MB) |
-| Pruebas / mutaciones | 419 / 69 |
+| Mutaciones en `scripts/mutar.ps1` | 231 |

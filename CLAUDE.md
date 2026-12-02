@@ -2,7 +2,7 @@
 
 ## Qué es
 - App de escritorio Rust + Rune (`redes-app`) y CLI `redes` (sobre JSON `redes.envelope/1`, pensada para agentes) para **ver, revisar y aprobar en 3D** redes ya diseñadas en otras apps (Civil 3D, EPANET, SWMM, Excel, SIG) y devolverlas al CAD en DXF.
-- Entrada: `redes.plan/1` (lo escribe un agente con la skill `skills/redes-ingesta`, D5), el DXF propio de ida y vuelta (capa `REDES_INFO`) y terreno. Salida: DXF, GeoJSON, glTF, CSV de cantidades.
+- Entrada: `redes.plan/1` (lo escribe un agente con la skill `skills/redes-ingesta`, D5), el DXF propio de ida y vuelta (capa `REDES_INFO`), la topografía `redes.topografia/1` (D18) y el catálogo del fabricante `redes.catalogo/1` (D22), en cualquier CRS proyectado que se declare (se reproyecta al del proyecto, que nunca se supone: D25). Salida: DXF, GeoJSON, glTF, CSV de cantidades y lista de materiales (D24). Inventario de funciones por área: `docs/02-features.md` (mapa al inicio).
 - Windows 10/11 x64 con DX12. Idioma del producto, del código y de los docs: español.
 
 ## Límites duros (no los cruces ni "ayudando")
@@ -35,7 +35,7 @@
 - Abrir la app: `$env:REDES_PROJECT = "out\x.redes"; cargo run -p redes-app --release` (vista GPU por omisión; `--cpu` fuerza el pintor).
 - Verificar la UI sin ventana: `cargo run -p redes-app -- --snap out\vista.png --scene iso`; `--tree out\arbol.json`.
 - CLI: `redes esquema` lista los comandos y los códigos de error. Opciones globales: `-p/--project`, `--pretty`, `--dry-run`, `--quiet`.
-- Variables de entorno: `REDES_PROJECT`, `REDES_GPU3D` (=0 equivale a `--cpu`), `REDES_DETALLE` (automatico/bajo/medio/alto), `REDES_INFO`, `REDES_JOURNAL_USUARIO`, `REDES_BLENDER`.
+- Variables de entorno: `REDES_PROJECT`, `REDES_GPU3D` (=0 equivale a `--cpu`), `REDES_DETALLE` (automatico/bajo/medio/alto), `REDES_JOURNAL_USUARIO`, `REDES_BLENDER`, `REDES_RECETAS`, `REDES_BIBLIOTECA` (biblioteca compartida, F20-13), `REDES_OBJETO` (escenas `unidad` de `--snap`). `REDES_INFO` no es una variable: es la capa de datos del DXF.
 
 ## Convenciones
 - Comandos de la CLI, mensajes y docs en español. Los identificadores en español que ya existen se migran a inglés poco a poco (ver «Idioma del código»).

@@ -53,6 +53,11 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **Inventario de features al día (02/12).** `docs/02-features.md` rehecho contra `redes esquema` (38
+  órdenes, 53 códigos) y la app: mapa por área (entrada, revisión en 3D, inspector, validar,
+  cantidades y despiece, biblioteca y recetas, terreno, coordenadas, salida, CLI, skills) con estado,
+  límites, tickets y D#. Fuera lo que ya no era cierto (pintor por omisión, «no reproyecta», 22
+  recetas, `redes.project/3`, 16 escenas); `CLAUDE.md` sin `REDES_INFO` como variable.
 - **F21-10 hecho (01/12, sistemas de coordenadas y reproyección; pendiente del consejo, D25).**
   `redes_core::crs` (Rust propio, sin PROJ): tabla EPSG de la región, cadenas PROJ y WKT 1,
   transversa de Mercator de Krüger, Helmert y las nulas SIRGAS/MAGNA de EPSG. `importar

@@ -1588,7 +1588,7 @@ const CODIGOS: &[(&str, &str, i32)] = &[
     ),
     (
         "W_DESPIECE_CANTIDAD",
-        "biblioteca importar: un volumen fuera de tolerancia (máx(0,5 %; 0,0001 m³)), una malla abierta o un número de piezas distinto del modelo; no se cuenta",
+        "biblioteca importar: un volumen fuera de tolerancia (máx(0,5 %; 1 cm³)), una malla abierta o un número de piezas distinto del modelo; no se cuenta",
         0,
     ),
     (
