@@ -118,6 +118,8 @@ fn un_proyecto_nuevo_se_crea_y_se_puede_leer() {
             "nuevo",
             "--nombre",
             "Prueba",
+            "--crs",
+            "EPSG:32717",
             "--salida",
             ruta.to_str().unwrap(),
         ],
@@ -174,6 +176,8 @@ fn un_archivo_ilegible_da_e_io_not_found_y_codigo_7() {
             "nuevo",
             "--nombre",
             "x",
+            "--crs",
+            "EPSG:32717",
             "--salida",
             ruta.to_str().unwrap(),
             "--quiet",
@@ -290,6 +294,8 @@ fn el_dxf_sale_y_vuelve_por_el_cli() {
             "nuevo",
             "--nombre",
             "vuelta",
+            "--crs",
+            "EPSG:32717",
             "--salida",
             vuelta.to_str().unwrap(),
             "--quiet",
@@ -387,7 +393,15 @@ fn importar_plan_en_seco_da_el_informe_completo_sin_escribir() {
     let r = ruta.to_str().unwrap();
     corre(
         &[
-            "proyecto", "nuevo", "--nombre", "x", "--salida", r, "--quiet",
+            "proyecto",
+            "nuevo",
+            "--nombre",
+            "x",
+            "--crs",
+            "EPSG:32717",
+            "--salida",
+            r,
+            "--quiet",
         ],
         &d,
     );
@@ -637,7 +651,15 @@ fn un_dxf_ajeno_da_e_fmt_not_redes_sin_tocar_el_proyecto() {
     let r = ruta.to_str().unwrap();
     corre(
         &[
-            "proyecto", "nuevo", "--nombre", "x", "--salida", r, "--quiet",
+            "proyecto",
+            "nuevo",
+            "--nombre",
+            "x",
+            "--crs",
+            "EPSG:32717",
+            "--salida",
+            r,
+            "--quiet",
         ],
         &d,
     );
@@ -832,7 +854,16 @@ fn solo_abre_la_version_vigente_del_proyecto_y_del_plan() {
     // Plan /2 sobre un proyecto vigente: no se importa nada y el proyecto no se toca.
     let ok = d.join("ok.redes");
     let o = ok.to_str().unwrap();
-    let nuevo = ["proyecto", "nuevo", "--nombre", "x", "--salida", o];
+    let nuevo = [
+        "proyecto",
+        "nuevo",
+        "--nombre",
+        "x",
+        "--crs",
+        "EPSG:32717",
+        "--salida",
+        o,
+    ];
     assert_eq!(corre(&nuevo, &d).codigo, 0);
     let antes = std::fs::read_to_string(&ok).unwrap();
     let plan = d.join("plan.json");

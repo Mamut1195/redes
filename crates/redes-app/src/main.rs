@@ -298,8 +298,9 @@ impl State {
     /// escritura fallida dejaba la ventana diciendo «guardado» y un lector podía ver 0 bytes.
     fn save(&mut self) {
         let Some(path) = self.path.clone() else {
-            self.aviso =
-                Some("Este proyecto no tiene archivo: usa `redes proyecto nuevo --salida`".into());
+            self.aviso = Some(
+                "Este proyecto no tiene archivo: usa `redes proyecto nuevo --crs --salida`".into(),
+            );
             return;
         };
         match redes_core::project_io::save(&self.project, &path) {
@@ -860,7 +861,7 @@ fn cargar_de(candidatos: Vec<PathBuf>) -> (Project, Option<PathBuf>, Option<Stri
         }
     }
     if pidieron_algo {
-        let vacio = Project::new("Sin proyecto", "EPSG:32717");
+        let vacio = Project::new("Sin proyecto", "");
         return (vacio, None, ultimo);
     }
     (redes_core::demo::project(), None, None)
@@ -1036,8 +1037,11 @@ fn adaptable_rows(lines: Vec<piece_labels::PieceLine>) -> Vec<El> {
     rows
 }
 
-/// Where the baked piece of an object comes from (F20-13): the shared library or the project's
-/// own, with the start of its key.
+/// The placeholder shown when a project could not be opened has no CRS: it is never assumed (D25).
+fn crs_label(p: &Project) -> &str {
+    if p.crs.is_empty() { "—" } else { &p.crs }
+}
+
 /// Latitude and longitude on the project's own datum (F21-10); nothing when its CRS cannot be
 /// read, never a guess.
 fn latitude_longitude_rows(p: &Project, at: redes_core::geom::P2) -> Vec<El> {
@@ -1050,6 +1054,8 @@ fn latitude_longitude_rows(p: &Project, at: redes_core::geom::P2) -> Vec<El> {
     ]
 }
 
+/// Where the baked piece of an object comes from (F20-13): the shared library or the project's
+/// own, with the start of its key.
 fn library_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
     let piece = modelo.and_then(|id| {
         let (_, bib) = s.bib.as_ref()?;
@@ -1551,7 +1557,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             right = right.child(el().h(10.0));
             right = right.child(section("Proyecto"));
             right = right.child(kv("nombre", s.project.name.clone()));
-            right = right.child(kv("CRS", s.project.crs.clone()));
+            right = right.child(kv("CRS", crs_label(&s.project).to_string()));
             right = right.child(kv(
                 "datum de la red",
                 s.project.vertical_datum.label().to_string(),
@@ -1585,9 +1591,13 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
         .child(text("Redes").font(type_::TITLE).color(INK))
         .child(text(s.project.name.clone()).font(type_::LABEL).color(DIM))
         .child(
-            text(format!("· {} · {}", s.project.crs, s.project.estado.key()))
-                .font(type_::LABEL)
-                .color(DIM),
+            text(format!(
+                "· {} · {}",
+                crs_label(&s.project),
+                s.project.estado.key()
+            ))
+            .font(type_::LABEL)
+            .color(DIM),
         )
         .child(el().grow(1.0))
         .child(

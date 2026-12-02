@@ -44,8 +44,8 @@ metía un PNEZD mal sin avisar) ya no existe; todo levantamiento entra como `red
 5. **Pregunta lo ambiguo antes de escribir** (ver «Preguntar»). Agrupa las preguntas en un solo
    mensaje con tu propuesta para cada una.
 6. **Escribe el plan** (`plan.json`) y, a la vez, la lista de ausentes y descartes.
-7. **Valida** en un proyecto de prueba nuevo (`redes proyecto nuevo --nombre prueba --salida
-   out\prueba.redes`): primero `redes -p out\prueba.redes --dry-run importar plan --archivo
+7. **Valida** en un proyecto de prueba nuevo (`redes proyecto nuevo --nombre prueba --crs <CRS del plan>
+   --salida out\prueba.redes`; `--crs` es obligatorio, `references/crs.md`): primero `redes -p out\prueba.redes --dry-run importar plan --archivo
    plan.json` y luego sin `--dry-run`. El `--dry-run` valida e importa en una copia en memoria
    y da el mismo informe que la importación real, sin escribir (`plan.md` §6).
 8. **Corrige según los diagnósticos** (`detalle_descartes`, `detalle_avisos`,

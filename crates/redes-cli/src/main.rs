@@ -147,8 +147,9 @@ enum ProyectoCmd {
     Nuevo {
         #[arg(long)]
         nombre: String,
-        #[arg(long, default_value = "EPSG:32717")]
-        crs: String,
+        /// Obligatorio: CRS proyectado en metros (código EPSG, cadena PROJ o WKT). Nunca se supone.
+        #[arg(long)]
+        crs: Option<String>,
         #[arg(long)]
         salida: Option<PathBuf>,
     },
@@ -493,10 +494,10 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 crs,
                 salida,
             } => {
-                let crs = match redes_core::crs::Crs::parse_projected(crs) {
-                    Ok(c) => c.id,
+                let crs = match declared_project_crs(crs.as_deref()) {
+                    Ok(c) => c,
                     Err(e) => {
-                        let env = crs_failure("proyecto.nuevo", e);
+                        let env = new_project_crs_failure(e);
                         return emit(env.within(elapsed(t0)), pretty, quiet);
                     }
                 };
@@ -1956,6 +1957,25 @@ fn export_target(
         projected_only,
     )
     .map(Some)
+}
+
+const NEW_PROJECT_CRS_HINT: &str = "Diga el CRS del proyecto con --crs: un código EPSG de la tabla (p. ej. EPSG:32717 para WGS 84 / UTM 17S, EPSG:31977 para SIRGAS 2000 / UTM 17S, EPSG:24877 para PSAD56 / UTM 17S), una cadena PROJ o un WKT. Si no lo sabe, pregunte a quien hizo el diseño. SIRGAS-ECU no tiene código EPSG: confirme con quien lo entregó antes de usar EPSG:31977. TMQ (Quito) solo entra como cadena PROJ o WKT completa que dé el usuario. Lista completa: `redes esquema` (crs.admitidos).";
+
+/// The project's CRS is never assumed (D25): without `--crs` there is no project.
+fn declared_project_crs(flag: Option<&str>) -> Result<String, String> {
+    let Some(flag) = flag.filter(|f| !f.trim().is_empty()) else {
+        return Err(
+            "E_CRS: proyecto nuevo necesita --crs: Redes no supone el sistema de coordenadas del proyecto".into(),
+        );
+    };
+    redes_core::crs::Crs::parse_projected(flag).map(|c| c.id)
+}
+
+fn new_project_crs_failure(message: String) -> Envelope {
+    Envelope::fail(
+        "proyecto.nuevo",
+        vec![Diagnostic::new("E_CRS", Severity::Error, message).hint(NEW_PROJECT_CRS_HINT)],
+    )
 }
 
 fn crs_failure(command: &str, message: String) -> Envelope {

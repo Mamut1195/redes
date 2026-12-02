@@ -40,7 +40,16 @@ fn project_and_psad56_plan(d: &Path) -> (String, String) {
     )
     .unwrap();
     let (code, _) = run(
-        &["proyecto", "nuevo", "--nombre", "x", "--salida", &project],
+        &[
+            "proyecto",
+            "nuevo",
+            "--nombre",
+            "x",
+            "--crs",
+            "EPSG:32717",
+            "--salida",
+            &project,
+        ],
         d,
     );
     assert_eq!(code, 0);
@@ -223,6 +232,31 @@ fn exports_take_crs_and_a_dxf_refuses_degrees() {
             .unwrap()
             .contains("REDES|1|CRS|EPSG:24877")
     );
+}
+
+#[test]
+fn a_new_project_without_crs_is_e_crs_and_writes_nothing() {
+    let d = tempdir("sin-crs");
+    let out = d.join("s.redes");
+    for args in [
+        vec!["proyecto", "nuevo", "--nombre", "s"],
+        vec!["proyecto", "nuevo", "--nombre", "s", "--crs", " "],
+    ] {
+        let mut args = args;
+        args.extend(["--salida", out.to_str().unwrap()]);
+        let (code, j) = run(&args, &d);
+        assert_eq!(code, 1, "{j}");
+        assert_eq!(j["ok"], false);
+        let diagnostic = &j["diagnostics"][0];
+        assert_eq!(diagnostic["code"], "E_CRS", "{j}");
+        assert!(diagnostic["message"].as_str().unwrap().contains("--crs"));
+        let hint = diagnostic["hint"].as_str().unwrap();
+        assert!(
+            hint.contains("EPSG:31977") && hint.contains("TMQ") && hint.contains("redes esquema"),
+            "{hint}"
+        );
+        assert!(!out.exists(), "no project is written without a CRS");
+    }
 }
 
 #[test]

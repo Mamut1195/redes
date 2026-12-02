@@ -230,8 +230,11 @@ en metros: un código EPSG de la tabla, una cadena PROJ o un WKT 1. La tabla (`r
 | PSAD56 | 4248 | UTM 24817–24821 (17N–21N), 24877–24882 (17S–22S) |
 
 Otro código da `E_CRS` con esa lista. Lo que no tiene código (TMQ y otras transversas locales)
-entra como cadena PROJ (`+proj=tmerc … +datum=WGS84` o `+ellps=… +towgs84=…`) con los
-parámetros oficiales que da el usuario. `proyecto nuevo --crs` exige un CRS proyectado.
+entra como cadena PROJ (`+proj=tmerc … +datum=WGS84` o `+ellps=… +towgs84=…`) o WKT, con la
+definición completa que da el usuario (D25: sus parámetros aún no están verificados contra EMAAP-Q
+o el IGM). `proyecto nuevo` **exige** `--crs` con un CRS proyectado: sin él da `E_CRS` y no escribe
+nada; Redes nunca supone EPSG:32717 ni otro. SIRGAS-ECU no tiene código EPSG: se confirma con
+quien hizo la entrega antes de declararlo como 31977.
 
 El plan **declara** su CRS en `proyecto.crs`, la topografía en `crs`, el DXF de Redes lo lleva en
 `REDES_INFO` (`REDES|1|CRS|`); si el archivo no lo dice, `--crs` en `importar plan|topografia|dxf`

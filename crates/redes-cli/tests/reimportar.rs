@@ -87,7 +87,16 @@ fn reimportar_conserva_la_revision_y_reinicia_lo_que_cambio() {
 
     assert_eq!(
         corre(
-            &["proyecto", "nuevo", "--nombre", "R", "--salida", "p.redes"],
+            &[
+                "proyecto",
+                "nuevo",
+                "--nombre",
+                "R",
+                "--crs",
+                "EPSG:32717",
+                "--salida",
+                "p.redes"
+            ],
             &dir
         )
         .0,

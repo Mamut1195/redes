@@ -36,8 +36,8 @@ ni para comprobar que una clase aguanta una presión: Redes solo dibuja.
    existe para ese tubo o junta, `"no_aplica"`. Copia los números tal cual; las únicas operaciones
    permitidas son cambios de unidad exactos (1 MPa = 10 bar; 1 pulgada = 25,4 mm) y las dices en la
    `referencia`.
-6. **Valida** en un proyecto de prueba: `redes proyecto nuevo --nombre prueba --salida
-   out\prueba.redes`, luego `redes -p out\prueba.redes --dry-run importar catalogo --archivo
+6. **Valida** en un proyecto de prueba: `redes proyecto nuevo --nombre prueba --crs <CRS del proyecto>
+   --salida out\prueba.redes`, luego `redes -p out\prueba.redes --dry-run importar catalogo --archivo
    x.catalogo.json --red agua`. Corrige según el mensaje (campo y DN) y repite.
 7. **Importa** en el proyecto real con la red que diga el ingeniero (`--red agua` o
    `--red saneamiento`) y, si no es para toda la red, con la asignación que diga la entrega

@@ -33,7 +33,19 @@ fn proyecto(d: &Path) -> String {
     let r = ruta.to_str().unwrap().to_string();
     let plan = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../redes-core/tests/fixtures/validar.plan.json");
-    let (c, _) = corre(&["proyecto", "nuevo", "--nombre", "v", "--salida", &r], d);
+    let (c, _) = corre(
+        &[
+            "proyecto",
+            "nuevo",
+            "--nombre",
+            "v",
+            "--crs",
+            "EPSG:32717",
+            "--salida",
+            &r,
+        ],
+        d,
+    );
     assert_eq!(c, 0);
     let (c, j) = corre(
         &[

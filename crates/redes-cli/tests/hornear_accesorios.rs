@@ -65,7 +65,20 @@ fn showcase(dir: &Path) -> PathBuf {
     let project = dir.join("vitrina.redes");
     let p = project.to_str().unwrap();
     assert_eq!(
-        run(&["proyecto", "nuevo", "--nombre", "V", "--salida", p], dir).0,
+        run(
+            &[
+                "proyecto",
+                "nuevo",
+                "--nombre",
+                "V",
+                "--crs",
+                "EPSG:32717",
+                "--salida",
+                p
+            ],
+            dir
+        )
+        .0,
         0
     );
     let plan = blender_dir().join("piloto/fittings/vitrina.plan.json");

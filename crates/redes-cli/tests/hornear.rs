@@ -69,7 +69,20 @@ fn project_with_manholes(dir: &Path) -> PathBuf {
     let project = dir.join("h.redes");
     let p = project.to_str().unwrap();
     assert_eq!(
-        run(&["proyecto", "nuevo", "--nombre", "H", "--salida", p], dir).0,
+        run(
+            &[
+                "proyecto",
+                "nuevo",
+                "--nombre",
+                "H",
+                "--crs",
+                "EPSG:32717",
+                "--salida",
+                p
+            ],
+            dir
+        )
+        .0,
         0
     );
     let (code, v) = run(

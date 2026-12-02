@@ -37,7 +37,8 @@ Si el archivo lo declara y `--crs` dice otro, `E_CRS`: no se elige uno en silenc
 Los datums SIRGAS y MAGNA llegan a WGS 84 por las transformaciones nulas de EPSG (exactitud 1 m;
 SIRGAS 1995, 2 m): no hay que declarar nada. **SIRGAS-ECU** (el marco del IGM Ecuador) no tiene
 código EPSG propio: si la entrega dice «SIRGAS-ECU UTM 17S», confirma con el usuario si se declara
-como SIRGAS 2000 (`31977`) y anótalo en el informe.
+como SIRGAS 2000 (`31977`) **antes** de declararlo y anótalo en el informe (decisión del usuario,
+D25). Lo mismo vale para el CRS del proyecto: `redes proyecto nuevo` exige `--crs` y nunca supone uno.
 
 ## 3. PSAD56 exige transformación
 
@@ -86,8 +87,10 @@ como cadena PROJ, por ejemplo:
 +proj=tmerc +lat_0=0 +lon_0=-78.5 +k=1.0004584 +x_0=500000 +y_0=10000000 +datum=WGS84 +units=m
 ```
 
-Esos números son los que se citan habitualmente para TMQ sobre WGS 84; **confírmalos** con el
-documento del usuario antes de usarlos y anota de dónde salen. Una variante sobre PSAD56 lleva
+Esos números son los que se citan habitualmente para TMQ sobre WGS 84, pero **no están verificados**
+contra una fuente oficial (EMAAP-Q o IGM; ticket F21-10b). Decisión del usuario (D25, 02/12): TMQ
+entra **solo** como cadena PROJ o WKT **completa que da el usuario**; no la escribas tú con estos
+números. Pídela, cópiala tal cual y anota en el informe de qué documento sale. Una variante sobre PSAD56 lleva
 `+ellps=intl +towgs84=…` con los parámetros publicados, nunca supuestos.
 
 ## 6. Qué devuelve Redes

@@ -440,12 +440,6 @@ pub struct Project {
     pub(crate) indice: crate::indice::Indice,
 }
 
-impl Default for Project {
-    fn default() -> Self {
-        Project::new("Proyecto sin título", "EPSG:32717")
-    }
-}
-
 impl Project {
     pub fn new(name: &str, crs: &str) -> Project {
         Project {

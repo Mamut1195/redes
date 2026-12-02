@@ -2031,6 +2031,16 @@ $mutaciones = @(
         Prueba = "el_dxf_en_psad56_vuelve_al_mismo_sitio_y_declara_su_crs"
         Destino = "ingesta"
         Que = "no escribir el CRS en REDES_INFO del DXF (F21-10)"
+    },
+    @{
+        Nombre = "proyecto-nuevo-supone-crs"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'let Some\(flag\) = flag\.filter\(\|f\| !f\.trim\(\)\.is_empty\(\)\) else \{'
+        Reemplazo = 'let Some(flag) = flag.filter(|f| !f.trim().is_empty()).or(Some("EPSG:32717")) else {'
+        Prueba = "a_new_project_without_crs_is_e_crs_and_writes_nothing"
+        Paquete = "redes-cli"
+        Destino = "crs"
+        Que = "suponer EPSG:32717 cuando proyecto nuevo no trae --crs (F21-10, D25)"
     }
 )
 
