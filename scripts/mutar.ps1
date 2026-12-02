@@ -220,6 +220,17 @@ $mutaciones = @(
         Que = "buscar nodos por id recorriendo el proyecto: escena cuadratica (F14-10)"
     },
     @{
+        # Regresión de rendimiento: `z_at` sigue acertando, pero con una rejilla de 4×4 cada
+        # consulta mira ~144 veces más triángulos. Solo el presupuesto del terreno de 1M lo ve.
+        Nombre = "terreno-rejilla-gruesa"
+        Archivo = "crates/redes-core/src/terrain.rs"
+        Patron = '/ 48\.0\)\.max\(1\.0\)'
+        Reemplazo = '/ 4.0).max(1.0)'
+        Destino = "rendimiento"
+        Prueba = "el_terreno_de_1m_cabe_en_el_presupuesto"
+        Que = "indexar el TIN con una rejilla gruesa: z_at y el perfil lentos (F21-00)"
+    },
+    @{
         Nombre = "gpu3d-camara-regenera"
         Archivo = "crates/redes-app/src/main.rs"
         Patron = 'if self\.clave_malla != Some\(clave\) \{'

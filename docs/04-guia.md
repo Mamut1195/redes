@@ -610,6 +610,24 @@ cargo run -p redes-app --release -- --scene detalle `
 
 Resultado: [demo.mp4](img/demo.mp4) y su vista previa [demo.gif](img/demo.gif).
 
+#### Banco de terreno grande (F21-00)
+
+Mide cuánto aguanta la app con terrenos de 1 M, 5 M y 20 M puntos (quebrada, corte de vía, picos y
+densidad desigual, generados sin azar) bajo la red de 20k tramos. No es un comando del producto:
+es una opción de prueba del binario de la app, que lanza cada etapa en su propio proceso con un
+tope de 120 s y 6 GB, y apunta «no termina» en vez de colgar la máquina.
+
+```powershell
+cargo build --release -p redes-app
+target\release\redes-app.exe --banco-terreno todo --tamanos 1,5,20 --salida out\f21-00
+# Opciones: --frames 120, --limite-s 120, --limite-ram-gb 6, --tambien nvidia (otro adaptador)
+```
+
+Deja `out\f21-00\resultados.json`, los terrenos y proyectos generados (cientos de MB a GB; no se
+versionan) y las capturas. Una sola etapa: `--banco-terreno abrir|gpu|tin|importar --puntos N`;
+`--adaptador fallback` usa el adaptador por software (WARP). Cifras y cuellos de botella en
+docs/21 §4.14.
+
 ### 5.5 Ver sin abrir la app
 
 ```powershell

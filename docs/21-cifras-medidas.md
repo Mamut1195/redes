@@ -316,6 +316,89 @@ de un `target/` mucho más grande.
 patrones (`tee-referencia-en-el-ramal`, `inspector-forma-sin-ambar`, `camara-boca-sin-diseno`) y las
 tres salen «Detectada» con `-Solo`.
 
+### 4.14 Terreno grande: cifras de partida (F21-00)
+
+Medido antes de optimizar nada, el 01/12/2026, binarios release, en la máquina de referencia
+(Ryzen 9 5900HX, 32 GB, Windows 11). Terreno sintético determinista
+(`redes_core::demo_terrain`, semilla 21): ladera de 6,1 × 4,1 km con una quebrada (eje y dos
+bordes), un corte de vía (dos pies y dos coronas), cinco picos en cono, contorno, zonas densas
+(×4) y escasas (¼); siete líneas de quiebre. Encima, la red en peine de 20k tramos de F14 (mismos
+códigos y posiciones que `tests/comun`, con la cota de tapa sobre este terreno y la solera 2 m
+debajo). Comando: `redes-app --banco-terreno todo --tamanos 1,5,20` (docs/04 §5.4); cada etapa
+en su propio proceso, con tope de 120 s y 6 GB. Órbita: 120 frames alrededor del encuadre.
+
+**Adaptadores** (wgpu 30; solo hay backend DX12 compilado: ni Vulkan ni GL aparecen):
+
+| Adaptador | Backend | Tipo | `max_buffer_size` | `max_texture_dimension_2d` | `max_storage_buffer_binding_size` |
+|---|---|---|---:|---:|---:|
+| AMD Radeon(TM) Graphics (driver 30.0.13002.19003) — la de referencia | DX12 | integrada | 2 048 MB | 16 384 | 2 048 MB |
+| NVIDIA GeForce RTX 3060 Laptop | DX12 | dedicada | 2 048 MB | 16 384 | 2 048 MB |
+| Microsoft Basic Render Driver (WARP) | DX12 | CPU (software) | 2 048 MB | 16 384 | 2 048 MB |
+
+Los **256 MB** de búfer máximo de la app no son de la AMD: son el `Limits::default()` de wgpu que
+pide Rune al crear el dispositivo (`render.rs`, `device_on`, que solo copia del adaptador las
+resoluciones y alineaciones). El adaptador ofrece 2 GB.
+
+| Medida | 1 M puntos | 5 M puntos | 20 M puntos |
+|---|---:|---:|---:|
+| Puntos / triángulos del TIN | 998 925 / 1 997 034 | 4 995 911 / 9 991 006 | 19 986 620 / 39 972 424 |
+| Generar / JSON `redes.topografia/1` | 0,15 s / 96 MB | 0,74 s / 485 MB | 2,9 s / 1 953 MB |
+| TIN en memoria (`Terrain::triangulate`) | **0,91 s** | **5,6 s** | **28,0 s** (4,9 GB) |
+| `redes importar topografia` (RAM pico) | 2,7 s (1,0 GB) | 18,1 s (4,8 GB) | **no termina: > 6 GB en 5 s** |
+| Guardar el `.redes` / tamaño | 1,4 s / 412 MB | 7,4 s / 1 995 MB | no termina (> 6 GB) |
+| Abrir el `.redes`, 1.ª y 2.ª vez | 1,17 s / 1,17 s (628 MB) | **no abre**: `E_TIN_INVALIDO` tras 5,2 s y 3,5 GB | sin archivo |
+| Copia aligerada del pintor (`thinned`) | 39 ms → 23 684 triángulos | 149 ms → 23 684 | 571 ms → 23 684 |
+| Pintor: primer frame (abrir + aligerar + escena) | 1,22 s | — (no abre) | — |
+| Pintor: escena por frame al orbitar, mediana / p95 | 14,4 / 15,5 ms (69 fps) | 15,3 / 18,6 ms (65 fps)¹ | 15,5 / 16,6 ms (65 fps)¹ |
+| `--gpu3d`: armar la escena 3D | 1,07 s | 7,0 s¹ | **no termina: > 6 GB** |
+| `--gpu3d`: GPU pedida / subida | 262 / 256 MB, **recortada** (8 de 272 mallas sin dibujar) | 1 177 / 249 MB, **recortada** (202 de 272) | — |
+| `--gpu3d`: ¿cabe en el tope? dispositivo 256 MB / adaptador 2 GB | no / sí | no / sí | — |
+| `--gpu3d`: primer frame (abrir + escena + subir + dibujar) | 2,87 s | — (no abre) | — |
+| `--gpu3d` AMD: frame al orbitar, mediana / p95 | **14,2 / 15,1 ms (70 fps)**, 2,4 M triángulos | 12,5 / 13,1 ms (80 fps)¹² | — |
+| `--gpu3d` NVIDIA: frame al orbitar, mediana / p95 | 4,5 / 5,1 ms (222 fps) | 4,4 / 8,2 ms (228 fps)¹² | — |
+| `--gpu3d` WARP (sin GPU): frame, mediana / p95 | **146,5 / 155,7 ms (6,8 fps)**; primer dibujo 25,8 s | — | — |
+| RAM pico, pase 3D | 1,24 GB (app real: 1,51 GB) | 4,94 GB¹ | > 6 GB |
+| App real `--snap` (proceso entero), pintor / `--gpu3d` | 1,6 s / 3,9 s (primer frame de Rune 49 ms / 1 163 ms) | proyecto vacío: no abre | — |
+| `z_at` por consulta (100 000 al azar) | **36 µs** | **190 µs** | **806 µs** |
+| Perfil de una fila (199 tramos, muestreo cada 1 m) | 37 ms | 240 ms¹ | 1,79 s¹ |
+
+¹ La app no abre ese tamaño: el banco arma el mismo proyecto en memoria (red + TIN, sin el registro
+del levantamiento) para medir lo que vendría después. ² Rápido porque **no dibuja la mayor parte
+del terreno**: el resto no cabe en el tope.
+
+**Cuellos de botella observados** (entrada para F21-06 y F21-11; no se corrige nada aquí):
+
+1. **El terreno va entero y sin índice compartido al pase 3D.** `gltf::static_triangles_around`
+   emite cada triángulo con su normal plana (`Triangulo`, 64 B en RAM) y `scene3d` lo mete en los
+   lotes fijos: ~120 B de GPU por triángulo de terreno ((262 − 33 de la red) MB / 2 M). Armarlo
+   cuesta ~0,5 µs por triángulo (1,07 s a 1 M, 7,0 s a 5 M) y la RAM intermedia es la que revienta
+   a 20 M. Ya a 1 M la escena no cabe en 256 MB y se recorta en silencio (solo la barra de estado).
+2. **El tope de 256 MB lo pone Rune**, no la GPU: el adaptador ofrece 2 GB en los tres casos.
+3. **`z_at` es lineal en el tamaño.** `TriIndex` usa una rejilla fija de 48 × 48 celdas: a 1 M son
+   ~870 triángulos por celda, a 20 M ~17 000, y `candidates()` clona el `Vec` de la celda en cada
+   consulta. El perfil, `validar` y el dibujo de calles heredan ese coste (perfil de 199 tramos:
+   37 ms → 1,8 s).
+4. **Importar y abrir no escalan.** `survey::parse` lee el archivo entero a `serde_json::Value`
+   (1 GB de RAM a 1 M, 4,8 GB a 5 M, > 6 GB a 20 M); el `.redes` guarda cada punto dos veces (TIN y
+   registro del levantamiento, con número y descripción) en JSON con sangría (412 MB a 1 M), y
+   `project_io::load` lee el texto y lo analiza dos veces (cabecera y proyecto): 1,17 s a 1 M.
+5. **Lo que se importa no siempre se abre.** `redes importar topografia` acepta 5 M puntos y
+   escribe un `.redes` de 2 GB que `project_io::validar_tin` rechaza al abrir (más de 4 M
+   triángulos): la app arranca con un proyecto vacío.
+6. **El pintor va fluido porque dibuja poco terreno**: la copia aligerada tiene siempre ~23 700
+   triángulos (celda = diagonal/46), así que el frame lo marca la red (64 000 primitivas, ~14 ms);
+   aligerar es lineal (39 ms → 571 ms) y se paga al abrir.
+7. **Sin GPU real (WARP), 1 M puntos van a 6,8 fps** y el primer dibujo tarda 26 s; el pase 3D en
+   la AMD dibuja 2,4 M triángulos a 70 fps y en la NVIDIA a 222: el frame en sí no es el problema,
+   sí la cantidad que se sube.
+
+Presupuestos (`crates/redes-core/tests/rendimiento.rs`): el CI corre el terreno de 1 M
+(`el_terreno_de_1m_cabe_en_el_presupuesto`, ~30 s en depuración) con ~3× lo medido (la GPU pedida,
+determinista, +10 %); 5 M va en `terreno_grande` (ignorada, release, `REDES_BANCO_TERRENO_PUNTOS`
+para otro tamaño): `cargo test --release -p redes-core --test rendimiento -- --ignored --nocapture`.
+Mutación `terreno-rejilla-gruesa` (rejilla de 4 × 4 en `TriIndex`). Las cifras de GPU, apertura y
+RAM no tienen presupuesto en el CI (dependen de la máquina): se rehacen con el banco de la app.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |
@@ -326,7 +409,7 @@ tres salen «Detectada» con `-Solo`.
 | Reimportar (`redes-core/tests/reimportar.rs`) | **8** |
 | Ingesta con fixtures (`tests/ingesta.rs`) | **33** |
 | Cotas de tramo (`tests/cotas_tramo.rs`) | **3** |
-| Presupuesto de frame (`tests/rendimiento.rs`) | **2** |
+| Presupuesto de frame y terreno de 1 M (`tests/rendimiento.rs`, + 1 de 5 M ignorado, F21-00) | **3** |
 | Índices del proyecto (`tests/indices.rs`) | **3** |
 | Banco 20k (`tests/banco.rs`, + 1 de 50k ignorado) | **1** |
 | Escena y selección (`tests/escena.rs`, + 1 banco ignorado) | **2** |

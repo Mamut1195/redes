@@ -5,6 +5,7 @@
 //!
 //! `cargo run -p redes-app` · `-- --snap vista.png --scene iso` · `-- --tree arbol.json`
 
+mod banco_terreno;
 mod gpu3d;
 mod modelos;
 mod observaciones;
@@ -1602,6 +1603,9 @@ fn family_label(key: &str) -> &'static str {
 // Arranque
 
 fn main() {
+    if let Some(code) = banco_terreno::run_if_requested() {
+        std::process::exit(code);
+    }
     let spec = AppSpec {
         scenes: &[
             ("iso", camara_iso as fn(&mut State)),

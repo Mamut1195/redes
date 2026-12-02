@@ -60,6 +60,196 @@ fn la_ciudad_y_el_corte_caben_en_el_presupuesto() {
     );
 }
 
+/// Terrain bench budgets (F21-00), ~3× what was measured on 01/12/2026 (docs/21 §4.14; GPU bytes,
+/// being deterministic, +10 %): a slower
+/// TIN, `z_at`, profile, display copy or painter scene fails here before it reaches a user.
+struct TerrainBudget {
+    tin_ms: f64,
+    z_at_us: f64,
+    profile_ms: f64,
+    display_ms: f64,
+    painter_ms: f64,
+    /// GPU bytes the 3D scene asks for, in MB: deterministic, so the margin is small.
+    gpu_mb: f64,
+}
+
+/// Measured: TIN 900 ms, `z_at` 35 µs, profile 36 ms, display copy 38 ms, painter 13 ms, 262 MB.
+const TERRAIN_1M_RELEASE: TerrainBudget = TerrainBudget {
+    tin_ms: 3_000.0,
+    z_at_us: 110.0,
+    profile_ms: 150.0,
+    display_ms: 150.0,
+    painter_ms: 60.0,
+    gpu_mb: 290.0,
+};
+
+/// Measured: TIN 9.5 s, `z_at` 146 µs, profile 334 ms, display copy 560 ms, painter 71 ms.
+const TERRAIN_1M_DEBUG: TerrainBudget = TerrainBudget {
+    tin_ms: 30_000.0,
+    z_at_us: 450.0,
+    profile_ms: 1_000.0,
+    display_ms: 1_700.0,
+    painter_ms: 250.0,
+    gpu_mb: 290.0,
+};
+
+/// Measured: TIN 5.6 s, `z_at` 190 µs, profile 240 ms, display copy 150 ms, 1 177 MB.
+const TERRAIN_5M_RELEASE: TerrainBudget = TerrainBudget {
+    tin_ms: 17_000.0,
+    z_at_us: 600.0,
+    profile_ms: 800.0,
+    display_ms: 500.0,
+    painter_ms: 60.0,
+    gpu_mb: 1_300.0,
+};
+
+/// Measures of the terrain bench for a survey of `points` points with the 20k-link network.
+#[derive(Debug)]
+struct TerrainFigures {
+    tin_ms: f64,
+    z_at_us: f64,
+    profile_ms: f64,
+    display_ms: f64,
+    painter_ms: f64,
+    gpu_mb: f64,
+}
+
+fn measure_terrain(points: usize) -> TerrainFigures {
+    use redes_core::demo_terrain::{self, BENCH_SEED};
+    use redes_core::terrain::{Terrain, VerticalDatum};
+
+    let plan = std::env::temp_dir().join(format!(
+        "redes-banco-terreno-red-{points}-{}.json",
+        std::process::id()
+    ));
+    std::fs::write(&plan, demo_terrain::bench_network_plan(20_000)).unwrap();
+    let mut p = Project::new("Banco terreno", demo_terrain::SITE_CRS);
+    redes_core::ingest::import_plan(&mut p, &plan).expect("imports the network");
+    let _ = std::fs::remove_file(&plan);
+
+    let input = demo_terrain::bench_survey(points, BENCH_SEED).tin_input();
+    let t0 = Instant::now();
+    let terrain = Terrain::triangulate("banco", 32717, VerticalDatum::Egm2008, input)
+        .expect("the bench breaklines do not cross");
+    let tin_ms = ms(t0);
+
+    let queries = demo_terrain::query_points(20_000, BENCH_SEED);
+    let t0 = Instant::now();
+    let hits = queries
+        .iter()
+        .filter(|q| terrain.z_at(**q).is_some())
+        .count();
+    let z_at_us = t0.elapsed().as_secs_f64() * 1e6 / queries.len() as f64;
+    assert_eq!(hits, queries.len(), "every query falls on the site");
+
+    let t0 = Instant::now();
+    let diag = (terrain.bbox.width().powi(2) + terrain.bbox.height().powi(2)).sqrt();
+    let display = terrain.thinned((diag / 46.0).max(2.0));
+    let display_ms = ms(t0);
+
+    p.terrain = Some(terrain);
+    let t0 = Instant::now();
+    redes_core::perfil::desde_tramos(&p, &demo_terrain::row_link_codes(50), 1.0)
+        .expect("one row of the comb is a profile");
+    let profile_ms = ms(t0);
+
+    let mut cam = Camera {
+        viewport: [742.0, 714.0],
+        z_scale: 2.0,
+        ..Camera::default()
+    };
+    cam.fit(&p);
+    let mut painter = Vec::new();
+    for _ in 0..5 {
+        cam.orbit(72.0, 0.0);
+        let t0 = Instant::now();
+        let scene = build_opts(
+            &p,
+            Some(&display),
+            &cam,
+            Layers::default(),
+            None,
+            &Opciones::default(),
+        );
+        std::hint::black_box(&scene);
+        painter.push(ms(t0));
+    }
+    painter.sort_by(f64::total_cmp);
+
+    let scene = redes_core::scene3d::Scene::build(
+        &p,
+        Layers::default(),
+        &[],
+        &mut redes_core::mallas::CachePiezas::default(),
+        redes_core::scene3d::GPU_BUDGET,
+    );
+    TerrainFigures {
+        tin_ms,
+        z_at_us,
+        profile_ms,
+        display_ms,
+        painter_ms: painter[painter.len() / 2],
+        gpu_mb: scene.requested_bytes as f64 / (1024.0 * 1024.0),
+    }
+}
+
+fn over_budget(f: &TerrainFigures, b: &TerrainBudget) -> Vec<String> {
+    [
+        ("TIN", f.tin_ms, b.tin_ms, "ms"),
+        ("z_at", f.z_at_us, b.z_at_us, "µs"),
+        ("perfil", f.profile_ms, b.profile_ms, "ms"),
+        ("aligerado", f.display_ms, b.display_ms, "ms"),
+        ("pintor", f.painter_ms, b.painter_ms, "ms"),
+        ("GPU pedida", f.gpu_mb, b.gpu_mb, "MB"),
+    ]
+    .iter()
+    .filter(|(_, value, max, _)| value > max)
+    .map(|(what, value, max, unit)| {
+        format!("{what} {value:.1} {unit} (presupuesto {max:.0} {unit})")
+    })
+    .collect()
+}
+
+fn ms(t0: Instant) -> f64 {
+    t0.elapsed().as_secs_f64() * 1000.0
+}
+
+/// 1 M survey points with breaklines, peaks and uneven density under the 20k-link network: the
+/// size CI runs (F21-00). The 5 M and 20 M figures come from `terreno_grande` and the app bench.
+#[test]
+fn el_terreno_de_1m_cabe_en_el_presupuesto() {
+    let f = measure_terrain(1_000_000);
+    let (profile, budget) = if cfg!(debug_assertions) {
+        ("depuración", &TERRAIN_1M_DEBUG)
+    } else {
+        ("release", &TERRAIN_1M_RELEASE)
+    };
+    println!("terreno 1M ({profile}): {f:.1?}");
+    let over = over_budget(&f, budget);
+    assert!(
+        over.is_empty(),
+        "terreno 1M ({profile}): {}",
+        over.join("; ")
+    );
+}
+
+/// 5 M points (or `REDES_BANCO_TERRENO_PUNTOS`), release only: about 3 GB of RAM and a minute.
+/// `cargo test --release -p redes-core --test rendimiento -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn terreno_grande() {
+    let points = std::env::var("REDES_BANCO_TERRENO_PUNTOS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(5_000_000);
+    let f = measure_terrain(points);
+    println!("terreno {points} puntos: {f:.1?}");
+    if points == 5_000_000 && !cfg!(debug_assertions) {
+        let over = over_budget(&f, &TERRAIN_5M_RELEASE);
+        assert!(over.is_empty(), "terreno 5M: {}", over.join("; "));
+    }
+}
+
 #[test]
 fn el_catalogo_completo_se_construye_rapido() {
     let p = redes_core::demo_catalog::catalogo_completo();

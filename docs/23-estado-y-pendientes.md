@@ -12,7 +12,7 @@ Documento de traspaso: qué está hecho, qué falta y por dónde seguir. Las cif
 | Modelos | importación, validación, medidas, caché, dibujo en el pase 3D, política de pesados, foco sobre el modelo, **selector en el inspector** y **anclas de conexión** (se leen del `.glb` y la tubería nace en el puerto, no en el centro) |
 | Cantidades | `redes cantidades`: unidades, longitudes por DN/material, volúmenes, pesos, discrepancias y CSV |
 | CAD | ida y vuelta DXF sin pérdida (46 familias y 7 arcos vuelven idénticos), **bloques con atributos** por familia y GeoJSON con atributos |
-| Calidad | **618 pruebas** en 41 binarios de prueba (con Blender instalado; las de Blender se saltan sin él), arnés de **196 mutaciones** (las que tiene `scripts/mutar.ps1`, 01/12, con las 6 de F20-15, las 6 del consejo de F20-13 y las 7 del consejo de F20-15; pasada completa el 01/12: 196 en 37,8 min, 0 supervivientes, con 3 patrones renovados tras F20, `docs/21` §4.13), CI en GitHub |
+| Calidad | **618 pruebas** en 41 binarios de prueba (con Blender instalado; las de Blender se saltan sin él), arnés de **197 mutaciones** (las que tiene `scripts/mutar.ps1`, 01/12, con `terreno-rejilla-gruesa` de F21-00, las 6 de F20-15, las 6 del consejo de F20-13 y las 7 del consejo de F20-15; pasada completa el 01/12: 196 en 37,8 min, 0 supervivientes, con 3 patrones renovados tras F20, `docs/21` §4.13), CI en GitHub |
 | Formato (F15-01, D10) | solo se abre la versión vigente: `redes.project/4` (otra versión → `E_PROJ_SCHEMA`, con pista para regenerar desde la entrega) y `redes.plan/1` (otra → `E_FMT_VERSION`); sin migraciones antes de v1; demos de `demo/` regeneradas a `/4` (F17-11) |
 | Revisor (F13) | `redes validar` geométrico con panel Validación (F13-01, D6), `redes perfil` con botón Perfil en el inspector (F13-02), observaciones con historial (`objeto observar/observaciones/cerrar-observacion`, panel en el inspector, `redes.project/3`, F13-03, D7; sin conversión de `.redes` anteriores), `redes proyecto diff` (F13-05, compara estado y cada observación por id), `redes acta` en CSV (Excel, BOM y «;») o HTML imprimible (F13-04, sin autor si no se registró, D2), `redes importar reimportar` (F13-06, D9: empareja por código, conserva estados y observaciones, reinicia a pendiente el aprobado cuyo diseño cambió y exige `--aceptar-bajas` para dar de baja objetos con revisión) |
 | Índices (F14-01) | `Project` indexa por id, por código y nodo → tramos (`indice.rs`, no se serializa; se rehace al abrir y al reimportar); 50k tramos: ingesta 91 s → 485 ms, escena 4,0 s → 49 ms, reimportar 167 s → 912 ms (`docs/21` §4.1). Un código dado de baja se puede reutilizar: la unicidad de códigos al abrir solo cuenta objetos vivos (los ids, todos). **D11**: nodos y tramos vivos comparten un único espacio de códigos; `add_node`/`add_link` rechazan el choque (`E_STATE_DUPLICATE_NAME`) y la ingesta lo descarta con aviso. La app busca por código con el índice (`node_by_code_mut`) |
@@ -53,6 +53,15 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **F21-00 hecho (01/12, MAM-1205): cifras de partida del terreno grande** (docs/21 §4.14). Banco
+  `redes-app --banco-terreno todo` sobre `redes_core::demo_terrain` (1 M, 5 M y 20 M puntos con
+  quebrada, corte de vía y picos, más la red de 20k). Lo que encontró, sin arreglar: a 1 M la
+  escena 3D pide 262 MB y se recorta (tope de 256 MB que pide Rune; la AMD ofrece 2 GB); 5 M se
+  importa pero no abre (`E_TIN_INVALIDO`, más de 4 M triángulos); 20 M no se importa (> 6 GB por el
+  `serde_json::Value`) y su escena 3D tampoco cabe en RAM; `z_at` crece lineal (36 → 806 µs) por la
+  rejilla fija de 48 × 48; sin GPU (WARP) 1 M va a 6,8 fps. Presupuestos del terreno de 1 M en el
+  CI (`tests/rendimiento.rs`) y mutación `terreno-rejilla-gruesa`. Sigue F21-06 (teselas y LOD) y
+  F21-11 (la GPU que haya).
 - **F20-15 hecho, aprobado por el consejo (01/12), pendiente de ratificar.** Piezas propias del usuario con despiece (D24,
   docs/17 §15): skill `skills/redes-modelado` (sin scripts: `modelado.md`, `despiece.md`,
   `ejemplo-valvula.md`); `redes biblioteca importar` comprueba `<pieza>.despiece.json` contra los

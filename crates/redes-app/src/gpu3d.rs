@@ -245,7 +245,12 @@ impl Compositor3d {
         }
     }
 
-    fn ensure(&mut self, device: &wgpu::Device, size: (u32, u32), format: wgpu::TextureFormat) {
+    pub(crate) fn ensure(
+        &mut self,
+        device: &wgpu::Device,
+        size: (u32, u32),
+        format: wgpu::TextureFormat,
+    ) {
         let stale = match &self.resources {
             None => true,
             Some(r) => r.size != size || r.format != format,
@@ -354,7 +359,12 @@ impl Compositor3d {
         self.uploaded_generation = 0;
     }
 
-    fn upload_scene(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene) {
+    pub(crate) fn upload_scene(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        scene: &Scene,
+    ) {
         let Some(r) = self.resources.as_mut() else {
             return;
         };
@@ -393,7 +403,7 @@ impl Compositor3d {
         });
     }
 
-    fn upload_plan(&mut self, queue: &wgpu::Queue, plan: &Arc<DrawPlan>) {
+    pub(crate) fn upload_plan(&mut self, queue: &wgpu::Queue, plan: &Arc<DrawPlan>) {
         let Some(b) = self.resources.as_mut().and_then(|r| r.scene.as_mut()) else {
             return;
         };
@@ -442,10 +452,10 @@ impl Compositor<crate::State> for Compositor3d {
             self.uploaded_generation = snap.generation;
         }
         self.upload_plan(queue, &snap.plan);
-        let Some(r) = &self.resources else {
+        if self.resources.is_none() {
             f.draw_ui();
             return;
-        };
+        }
 
         // El pase se limita al rectángulo del lienzo (en píxeles de dispositivo), no a la ventana:
         // si no, el modelo se estira y se dibuja debajo de los paneles.
@@ -463,16 +473,70 @@ impl Compositor<crate::State> for Compositor3d {
         );
         let vw = vw.min(size.0.saturating_sub(vx)).max(1);
         let vh = vh.min(size.1.saturating_sub(vy)).max(1);
+        self.draw_scene(
+            queue,
+            f.encoder,
+            f.target,
+            [vx, vy, vw, vh],
+            &snap.view_proj,
+            &snap.plan,
+        );
+
+        // La interfaz se dibuja encima, reabriendo el pase sin limpiar el color.
+        let count = f.rt.instances.len() as u32;
+        f.ui.prepare(device, queue, &mut f.rt.text.atlas, &f.rt.instances, size);
+        let mut hook = |_p: &mut wgpu::RenderPass<'_>, _s: &EffectSite<'_>| {};
+        f.ui.encode_layers_with(f.encoder, &mut hook);
+        let mut pase_ui = f.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("redes-ui"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: f.target,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        f.ui.draw_range_with(&mut pase_ui, format, 0..count, &mut hook);
+    }
+
+    fn draws_own(&self) -> bool {
+        true
+    }
+}
+
+impl Compositor3d {
+    /// The depth pass over `viewport` (x, y, width, height in device pixels) of `target`. Shared
+    /// by the window and the headless terrain bench (F21-00), so the bench times this very pass.
+    pub(crate) fn draw_scene(
+        &self,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::TextureView,
+        viewport: [u32; 4],
+        view_proj: &[f32; 16],
+        plan: &DrawPlan,
+    ) {
+        let Some(r) = &self.resources else {
+            return;
+        };
+        let [vx, vy, vw, vh] = viewport;
         let mut uniform = [0f32; 20];
-        uniform[..16].copy_from_slice(&snap.view_proj);
+        uniform[..16].copy_from_slice(view_proj);
         uniform[16..19].copy_from_slice(&[0.45, 0.52, 0.72]);
         uniform[19] = 1.0;
         queue.write_buffer(&r.uniform, 0, bytemap(&uniform));
 
-        let mut pass = f.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("redes-3d"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: f.target,
+                view: target,
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
@@ -504,36 +568,8 @@ impl Compositor<crate::State> for Compositor3d {
             pass.set_bind_group(0, &r.bind, &[]);
             pass.set_vertex_buffer(0, b.vertices.slice(..));
             pass.set_index_buffer(b.indices.slice(..), wgpu::IndexFormat::Uint32);
-            draw_plan(&mut pass, b, &snap.plan);
+            draw_plan(&mut pass, b, plan);
         }
-        drop(pass);
-
-        // La interfaz se dibuja encima, reabriendo el pase sin limpiar el color.
-        let count = f.rt.instances.len() as u32;
-        f.ui.prepare(device, queue, &mut f.rt.text.atlas, &f.rt.instances, size);
-        let mut hook = |_p: &mut wgpu::RenderPass<'_>, _s: &EffectSite<'_>| {};
-        f.ui.encode_layers_with(f.encoder, &mut hook);
-        let mut pase_ui = f.encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("redes-ui"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: f.target,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Load,
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: None,
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        f.ui.draw_range_with(&mut pase_ui, format, 0..count, &mut hook);
-    }
-
-    fn draws_own(&self) -> bool {
-        true
     }
 }
 
