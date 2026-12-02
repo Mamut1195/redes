@@ -1,43 +1,45 @@
 //! Lectura y escritura del archivo de proyecto.
 //!
-//! v0.1 usa **JSON canónico** en un único archivo `*.redes`:
-//! - legible y diffeable (un proyecto es texto, se revisa en un PR),
-//! - inspeccionable por un agente sin herramientas,
-//! - sin dependencias C.
-//!
-//! SQLite entra cuando el tamaño lo exija (>50 MB o guardado incremental). El `schema` está
-//! versionado; antes de v1 solo se abre la versión vigente (D10) y las migraciones empiezan al
-//! congelar el formato.
+//! The `*.redes` is canonical JSON (readable, diffable, inspectable by an agent without tools)
+//! with everything but the bulk of the terrain: its points, triangles and survey go to the
+//! binary `redes.terreno/1` file beside it, which the `.redes` cites by name and hash, plus the
+//! cached level-of-detail pyramid (`terrain_file`, F21-06). The `schema` is versioned; before v1
+//! only the current version opens (D10).
 
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::model::Project;
 
 pub const EXT: &str = "redes";
 
-/// Guarda de forma atómica: escribe un temporal y lo renombra.
+/// Guarda de forma atómica: el archivo del terreno primero (con su hash en el nombre) y luego el
+/// `.redes` por temporal y renombrado. Un corte a mitad deja el par viejo o el nuevo.
 ///
 /// No hay autoguardado: solo se llama cuando el usuario pulsa Guardar o desde la CLI.
 pub fn save(p: &Project, path: &Path) -> Result<(), String> {
     // Blindaje: `serde_json` escribe `null` para NaN/infinito y el archivo deja de poder abrirse.
     // Se rechaza antes de tocar el disco.
     validar_finito(p)?;
-    if let Some(dir) = path.parent()
-        && !dir.as_os_str().is_empty()
-    {
-        std::fs::create_dir_all(dir).map_err(|e| format!("E_IO_PERMISSION: {e}"))?;
-    }
-    let json = serde_json::to_string_pretty(p).map_err(|e| format!("E_FMT_PARSE: {e}"))?;
-    let tmp = path.with_extension("redes.tmp");
-    {
-        let mut f = std::fs::File::create(&tmp).map_err(|e| format!("E_IO_PERMISSION: {e}"))?;
-        f.write_all(json.as_bytes())
-            .map_err(|e| format!("E_IO_PERMISSION: {e}"))?;
-        f.sync_all().map_err(|e| format!("E_IO_PERMISSION: {e}"))?;
-    }
-    std::fs::rename(&tmp, path).map_err(|e| format!("E_IO_PERMISSION: {e}"))?;
+    let stored = match &p.terrain {
+        Some(t) => Some(crate::terrain_file::store(path, t)?),
+        None => None,
+    };
+    let json = crate::terrain_file::citing(stored.clone(), || serde_json::to_string_pretty(p))
+        .map_err(|e| format!("E_FMT_PARSE: {e}"))?;
+    crate::atomic_file::write_atomic(path, json.as_bytes())
+        .map_err(|e| format!("E_IO_PERMISSION: {e}"))?;
+    crate::terrain_file::remove_stale(path, stored.as_ref());
     Ok(())
+}
+
+/// Writes the pyramid cache of an opened project's terrain, once the app has built it in the
+/// background: the next opening reads it instead of building it again.
+pub fn store_pyramid_cache(path: &Path, p: &Project) -> Result<(), String> {
+    let Some(t) = &p.terrain else { return Ok(()) };
+    match (&t.stored, t.pyramid()) {
+        (Some(stored), Some(pyramid)) => crate::terrain_file::store_pyramid(path, stored, pyramid),
+        _ => Ok(()),
+    }
 }
 
 /// Comprueba que no haya NaN ni infinitos en cotas, posiciones ni números de atributos/datos.
@@ -86,7 +88,7 @@ pub fn validar_finito(p: &Project) -> Result<(), String> {
         }
     }
     if let Some(t) = &p.terrain {
-        for q in t.points.iter().take(1_000_000) {
+        for q in &t.points {
             fin(q.e, "E del terreno", &t.name)?;
             fin(q.n, "N del terreno", &t.name)?;
             fin(q.z, "cota del terreno", &t.name)?;
@@ -104,37 +106,46 @@ pub fn validar_finito(p: &Project) -> Result<(), String> {
 /// - 3: `observaciones` con historial (F13-03).
 /// - 4: survey topography with its points, breaklines, boundary and holes, and the vertical datum
 ///   of the terrain and of the network (F17-11, F17-12).
-pub const SCHEMA_VERSION: u32 = 4;
+/// - 5: the terrain's points, triangles, constraints and survey move to the binary
+///   `redes.terreno/1` file beside the `.redes`, which cites it under `terrain.datos` (F21-06).
+pub const SCHEMA_VERSION: u32 = 5;
 
-/// Solo el campo `schema`: se mira antes de deserializar el resto, para que un archivo de otra
-/// versión dé `E_PROJ_SCHEMA` y no un `E_FMT_PARSE` confuso sobre un campo que cambió.
+/// Solo el campo `schema`: se mira cuando el proyecto no se pudo leer, para que un archivo de
+/// otra versión dé `E_PROJ_SCHEMA` y no un `E_FMT_PARSE` confuso sobre un campo que cambió.
 #[derive(serde::Deserialize)]
 struct Cabecera {
     #[serde(default)]
     schema: Option<serde_json::Value>,
 }
 
+fn schema_of(text: &str) -> String {
+    match serde_json::from_str::<Cabecera>(text).map(|c| c.schema) {
+        Ok(Some(serde_json::Value::String(s))) => s,
+        Ok(Some(otro)) => otro.to_string(),
+        _ => String::new(),
+    }
+}
+
 /// Carga un proyecto y lo valida antes de devolverlo.
 ///
 /// Un archivo de disco no es de fiar: puede venir de otra versión, de una edición manual o
 /// de un proceso interrumpido. Aquí se rechaza lo irrecuperable con un código estable en vez de
-/// reventar más adelante (revisión adversarial D-03, D-04, D-07, D-08).
+/// reventar más adelante (revisión adversarial D-03, D-04, D-07, D-08). The text is parsed once;
+/// only when it does not read as a project is its `schema` looked at for a better error.
 pub fn load(path: &Path) -> Result<Project, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
-    let cabecera: Cabecera =
-        serde_json::from_str(&text).map_err(|e| format!("E_FMT_PARSE: {e}"))?;
-    let schema = match cabecera.schema {
-        Some(serde_json::Value::String(s)) => s,
-        Some(otro) => otro.to_string(),
-        None => String::new(),
+    let mut p: Project = match serde_json::from_str(&text) {
+        Ok(p) => p,
+        Err(e) => {
+            validar_esquema(&schema_of(&text))?;
+            return Err(format!("E_FMT_PARSE: {e}"));
+        }
     };
-    validar_esquema(&schema)?;
-    let mut p: Project = serde_json::from_str(&text).map_err(|e| format!("E_FMT_PARSE: {e}"))?;
-    validar_tin(&p)?;
+    drop(text);
+    validar_esquema(&p.schema)?;
     validar_identidad(&mut p)?;
-    // El índice espacial del TIN no se serializa: se reconstruye al abrir.
     if let Some(t) = p.terrain.as_mut() {
-        t.reindexar();
+        crate::terrain_file::load_into(path, t)?;
     }
     // Tampoco los de búsqueda del proyecto (F14-01).
     p.reindexar();
@@ -156,34 +167,6 @@ pub fn validar_esquema(schema: &str) -> Result<(), String> {
     Err(format!(
         "E_PROJ_SCHEMA: el archivo {trae} y esta app solo abre `{vigente}`. Antes de v1 no se convierten versiones: regenere el .redes reimportando la entrega (`redes importar plan --archivo plan.json` o `redes importar dxf --archivo entrega.dxf` sobre un proyecto nuevo de `redes proyecto nuevo`)"
     ))
-}
-
-/// Comprueba que la triangulación del terreno no tenga índices fuera de rango.
-fn validar_tin(p: &Project) -> Result<(), String> {
-    let Some(t) = &p.terrain else { return Ok(()) };
-    if t.points.is_empty() {
-        return Err("E_TIN_INVALIDO: el terreno no tiene puntos".into());
-    }
-    if t.tris.len() > 4_000_000 {
-        return Err(format!(
-            "E_TIN_INVALIDO: {} triángulos, demasiados",
-            t.tris.len()
-        ));
-    }
-    let n = t.points.len();
-    for (i, tri) in t.tris.iter().enumerate() {
-        for k in tri {
-            if (*k as usize) >= n {
-                return Err(format!(
-                    "E_TIN_INVALIDO: el triángulo {i} referencia el vértice {k} y solo hay {n}"
-                ));
-            }
-        }
-        if tri[0] == tri[1] || tri[1] == tri[2] || tri[0] == tri[2] {
-            return Err(format!("E_TIN_INVALIDO: el triángulo {i} repite vértice"));
-        }
-    }
-    Ok(())
 }
 
 /// Repara `next_slot` y rechaza identificadores o códigos duplicados.
@@ -269,11 +252,26 @@ mod tests {
         let _ = std::fs::remove_file(&ruta);
     }
 
+    fn ruta_temporal(nombre: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("redes-{nombre}-{}.redes", std::process::id()))
+    }
+
     fn escribir_temporal(nombre: &str, valor: &serde_json::Value) -> std::path::PathBuf {
-        let ruta =
-            std::env::temp_dir().join(format!("redes-{nombre}-{}.redes", std::process::id()));
-        std::fs::write(&ruta, serde_json::to_string(valor).unwrap()).unwrap();
+        let ruta = ruta_temporal(nombre);
+        escribir(&ruta, valor);
         ruta
+    }
+
+    fn escribir(ruta: &std::path::Path, valor: &serde_json::Value) {
+        std::fs::write(ruta, serde_json::to_string(valor).unwrap()).unwrap();
+    }
+
+    /// `p` saved (with its terrain file beside it) and its `.redes` read back as JSON to edit.
+    fn en_disco(nombre: &str, p: Project) -> (std::path::PathBuf, serde_json::Value) {
+        let ruta = ruta_temporal(nombre);
+        save(&p, &ruta).unwrap();
+        let v = serde_json::from_str(&std::fs::read_to_string(&ruta).unwrap()).unwrap();
+        (ruta, v)
     }
 
     /// El modelo asignado y la ruta de la biblioteca sobreviven a guardar y abrir.
@@ -303,14 +301,14 @@ mod tests {
 
     /// Carga el catálogo con otro `schema` y devuelve el error.
     fn error_con_esquema(nombre: &str, schema: Option<serde_json::Value>) -> String {
-        let mut v = serde_json::to_value(crate::demo_catalog::catalogo()).unwrap();
+        let (ruta, mut v) = en_disco(nombre, crate::demo_catalog::catalogo());
         match schema {
             Some(s) => v["schema"] = s,
             None => {
                 v.as_object_mut().unwrap().remove("schema");
             }
         }
-        let ruta = escribir_temporal(nombre, &v);
+        escribir(&ruta, &v);
         let err = crate::project_io::load(&ruta).unwrap_err();
         let _ = std::fs::remove_file(&ruta);
         err
@@ -324,7 +322,10 @@ mod tests {
             err.contains("redes.project/99"),
             "dice qué versión trae: {err}"
         );
-        assert!(err.contains("redes.project/4"), "dice cuál entiende: {err}");
+        assert!(
+            err.contains(&format!("redes.project/{SCHEMA_VERSION}")),
+            "dice cuál entiende: {err}"
+        );
     }
 
     /// D10: antes de v1 no hay migraciones; un `/2` no abre y el mensaje dice cómo regenerarlo.
@@ -359,9 +360,9 @@ mod tests {
 
     #[test]
     fn conserva_los_campos_desconocidos() {
-        let mut v = serde_json::to_value(crate::demo_catalog::catalogo()).unwrap();
+        let (ruta, mut v) = en_disco("extra", crate::demo_catalog::catalogo());
         v["cota_rasante_municipal"] = serde_json::json!(2500.75);
-        let ruta = escribir_temporal("extra", &v);
+        escribir(&ruta, &v);
         let p = crate::project_io::load(&ruta).expect("carga");
         crate::project_io::save(&p, &ruta).expect("guarda");
         let texto = std::fs::read_to_string(&ruta).unwrap();
@@ -372,11 +373,13 @@ mod tests {
         let _ = std::fs::remove_file(&ruta);
     }
 
+    /// The terrain file's hash is right but a triangle cites a vertex that is not there.
     #[test]
     fn rechaza_un_tin_con_indice_fuera_de_rango() {
-        let mut v = serde_json::to_value(crate::demo_city::ciudad()).unwrap();
-        v["terrain"]["tris"] = serde_json::json!([[0, 1, 999999]]);
-        let ruta = escribir_temporal("tin", &v);
+        let mut p = crate::demo_city::ciudad();
+        p.terrain.as_mut().unwrap().tris[0][2] = 999_999;
+        let ruta = ruta_temporal("tin");
+        save(&p, &ruta).unwrap();
         let err = crate::project_io::load(&ruta).unwrap_err();
         assert!(err.starts_with("E_TIN_INVALIDO"), "{err}");
         let _ = std::fs::remove_file(&ruta);
@@ -384,10 +387,10 @@ mod tests {
 
     #[test]
     fn rechaza_codigos_duplicados() {
-        let mut v = serde_json::to_value(crate::demo_catalog::catalogo()).unwrap();
+        let (ruta, mut v) = en_disco("codigos", crate::demo_catalog::catalogo());
         let primero = v["nodes"][0]["code"].clone();
         v["nodes"][1]["code"] = primero;
-        let ruta = escribir_temporal("codigos", &v);
+        escribir(&ruta, &v);
         let err = crate::project_io::load(&ruta).unwrap_err();
         assert!(err.starts_with("E_STATE_DUPLICATE_NAME"), "{err}");
         let _ = std::fs::remove_file(&ruta);
@@ -420,11 +423,11 @@ mod tests {
     /// Los ids sí son únicos entre todos los objetos, también los borrados.
     #[test]
     fn rechaza_un_id_repetido_aunque_este_borrado() {
-        let mut v = serde_json::to_value(crate::demo_catalog::catalogo()).unwrap();
+        let (ruta, mut v) = en_disco("id-borrado", crate::demo_catalog::catalogo());
         let id = v["nodes"][0]["id"].clone();
         v["nodes"][1]["id"] = id;
         v["nodes"][1]["deleted"] = serde_json::json!(true);
-        let ruta = escribir_temporal("id-borrado", &v);
+        escribir(&ruta, &v);
         let err = crate::project_io::load(&ruta).unwrap_err();
         assert!(err.starts_with("E_STATE_DUPLICATE_ID"), "{err}");
         let _ = std::fs::remove_file(&ruta);
@@ -432,9 +435,9 @@ mod tests {
 
     #[test]
     fn repara_next_slot_al_cargar() {
-        let mut v = serde_json::to_value(crate::demo_catalog::catalogo()).unwrap();
+        let (ruta, mut v) = en_disco("slot", crate::demo_catalog::catalogo());
         v["next_slot"] = serde_json::json!(0);
-        let ruta = escribir_temporal("slot", &v);
+        escribir(&ruta, &v);
         let mut p = crate::project_io::load(&ruta).expect("carga");
         // Todos los objetos tienen id; el siguiente debe ser distinto de cualquiera.
         let n = crate::model::Node {

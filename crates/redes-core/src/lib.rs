@@ -53,6 +53,8 @@ pub mod seleccion;
 pub mod shared_library;
 pub mod survey;
 pub mod terrain;
+pub mod terrain_file;
+pub mod terrain_lod;
 pub mod topology;
 pub mod undo;
 pub mod user_piece;

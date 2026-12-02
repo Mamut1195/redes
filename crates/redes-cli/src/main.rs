@@ -1457,7 +1457,7 @@ const CODIGOS: &[(&str, &str, i32)] = &[
     ("E_PROJ_NOT_FOUND", "no hay proyecto resoluble", 4),
     (
         "E_PROJ_SCHEMA",
-        "el .redes no es de la versión vigente (redes.project/4): antes de v1 no se convierte; se regenera reimportando la entrega",
+        "el .redes no es de la versión vigente (redes.project/5): antes de v1 no se convierte; se regenera reimportando la entrega",
         4,
     ),
     ("E_STATE_NOT_FOUND", "el objeto no existe", 4),
@@ -1570,6 +1570,11 @@ const CODIGOS: &[(&str, &str, i32)] = &[
     (
         "E_TOPO_MALLA",
         "topografía: malla de elevación incoherente (filas × columnas ≠ valores, celda no positiva) o demasiado grande",
+        7,
+    ),
+    (
+        "E_TOPO_GRANDE",
+        "topografía: más puntos de los que entran al TIN (50 millones); se parte por zonas o se aligera en origen",
         7,
     ),
     (

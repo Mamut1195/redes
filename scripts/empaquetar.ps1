@@ -37,7 +37,8 @@ foreach ($b in @("target/release/redes-app.exe", "target/release/redes.exe")) {
     }
 }
 
-Get-ChildItem "demo/*.redes" -ErrorAction SilentlyContinue | ForEach-Object {
+# Each demo with its terrain file and pyramid cache (F21-06): a .redes without them does not open.
+Get-ChildItem "demo/*" -Include "*.redes", "*.redes-terreno", "*.redes-teselas" -ErrorAction SilentlyContinue | ForEach-Object {
     Copy-Item $_.FullName (Join-Path $destino "demo") -Force
 }
 # The Copernicus crop travels with its licence notice (demo/topografia/LEEME.md).

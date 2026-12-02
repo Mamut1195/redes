@@ -195,6 +195,12 @@ fn triangulate(o: &Options) -> Result<Value, String> {
     let tin_ms = ms(t0);
     let (z_us, z_hits) = time_z_at(&terrain);
     let t0 = Instant::now();
+    let pyramid = terrain.ensure_pyramid();
+    let pyramid_ms = ms(t0);
+    let root = pyramid
+        .root()
+        .map_or(0, |r| pyramid.nodes()[r as usize].triangle_count);
+    let t0 = Instant::now();
     let display = display_copy(&terrain);
     let display_ms = ms(t0);
     Ok(json!({
@@ -204,6 +210,10 @@ fn triangulate(o: &Options) -> Result<Value, String> {
         "tin_ms": tin_ms,
         "z_at_us": z_us,
         "z_at_con_cota": z_hits,
+        "piramide_ms": pyramid_ms,
+        "piramide_teselas": pyramid.nodes().len(),
+        "piramide_niveles": u32::from(pyramid.layout.depth) + 1,
+        "piramide_raiz_triangulos": root,
         "aligerado_ms": display_ms,
         "aligerado_triangulos": display.tris.len(),
     }))
@@ -318,6 +328,7 @@ fn open_painter(o: &Options) -> Result<Value, String> {
     let start = Instant::now();
     let (p, open_error) = open_project(o)?;
     let open_ms = ms(start);
+    let pyramid_cached = p.terrain.as_ref().is_some_and(|t| t.pyramid().is_some());
     let t0 = Instant::now();
     let display = p.terrain.as_ref().map(display_copy);
     let display_ms = ms(t0);
@@ -363,6 +374,7 @@ fn open_painter(o: &Options) -> Result<Value, String> {
         "etapa": "abrir",
         "abrir_ms": open_ms,
         "no_abre": open_error,
+        "piramide_en_cache": pyramid_cached,
         "aligerado_ms": display_ms,
         "primer_frame_ms": first_frame_ms,
         "escena_primer_frame_ms": first_build_ms,
@@ -466,10 +478,11 @@ fn list_adapters() -> Result<Value, String> {
     }))
 }
 
-/// The painter's display copy, with the app's cell rule (`State::new`).
+/// The painter's display copy once the pyramid is there (`State::new` builds it in the
+/// background when it was not cached; here it is built in place and counted).
 fn display_copy(t: &Terrain) -> Terrain {
-    let diag = (t.bbox.width().powi(2) + t.bbox.height().powi(2)).sqrt();
-    t.thinned((diag / 46.0).max(2.0))
+    t.ensure_pyramid();
+    crate::painter_terrain(t)
 }
 
 fn app_camera(p: &Project) -> Camera {

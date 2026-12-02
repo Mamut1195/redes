@@ -216,6 +216,13 @@ rejilla entra como `malla`; ejemplo real: `demo/topografia/guamote-glo30.topogra
 (Copernicus GLO-30, EGM2008, con su atribución en el `LEEME.md`), el terreno de
 `redes proyecto cadena` (docs/familias/F17-09-ejemplo-real.md).
 
+**Terreno junto al proyecto (F21-06).** Los puntos, triángulos y el levantamiento no van dentro
+del `.redes`: van en `<nombre>.<hash>.redes-terreno`, a su lado, y la pirámide de teselas que usa
+la vista en `<nombre>.<hash>.redes-teselas` (docs/16). **Para copiar o mandar un proyecto, copie
+también esos archivos**; sin el del terreno el proyecto no abre (`E_TIN_INVALIDO: falta el archivo
+del terreno`). `importar topografia` lee el archivo en streaming y construye la pirámide; acepta
+hasta 50 millones de puntos de TIN (más: `E_TOPO_GRANDE`).
+
 **Catálogo del fabricante (F20-00a, D22).** Las medidas de tubos y accesorios (diámetros
 exterior e interior, espesor, SDR, serie S, PN, longitud de tubo, juntas, deflexión admisible por
 junta, radio mínimo de curvatura; codos con su ángulo, tees, uniones con sus bocas y cotas de
@@ -625,8 +632,10 @@ target\release\redes-app.exe --banco-terreno todo --tamanos 1,5,20 --salida out\
 
 Deja `out\f21-00\resultados.json`, los terrenos y proyectos generados (cientos de MB a GB; no se
 versionan) y las capturas. Una sola etapa: `--banco-terreno abrir|gpu|tin|importar --puntos N`;
-`--adaptador fallback` usa el adaptador por software (WARP). Cifras y cuellos de botella en
-docs/21 §4.14.
+`--adaptador fallback` usa el adaptador por software (WARP). La etapa `tin` mide también la
+pirámide de teselas (`piramide_ms`, teselas, niveles y triángulos de la raíz) y `abrir` dice si la
+pirámide vino de su caché (`piramide_en_cache`). Cifras y cuellos de botella en docs/21 §4.14 y,
+tras F21-06 parte A, §4.15 (`--salida out\f21-06`).
 
 ### 5.5 Ver sin abrir la app
 

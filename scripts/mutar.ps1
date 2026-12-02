@@ -220,15 +220,70 @@ $mutaciones = @(
         Que = "buscar nodos por id recorriendo el proyecto: escena cuadratica (F14-10)"
     },
     @{
-        # Regresión de rendimiento: `z_at` sigue acertando, pero con una rejilla de 4×4 cada
-        # consulta mira ~144 veces más triángulos. Solo el presupuesto del terreno de 1M lo ve.
+        # Regresión de rendimiento: `z_at` sigue acertando, pero cada celda junta miles de
+        # triángulos y cada consulta los prueba todos (la rejilla fija de F21-00 era así).
         Nombre = "terreno-rejilla-gruesa"
         Archivo = "crates/redes-core/src/terrain.rs"
-        Patron = '/ 48\.0\)\.max\(1\.0\)'
-        Reemplazo = '/ 4.0).max(1.0)'
-        Destino = "rendimiento"
-        Prueba = "el_terreno_de_1m_cabe_en_el_presupuesto"
-        Que = "indexar el TIN con una rejilla gruesa: z_at y el perfil lentos (F21-00)"
+        Patron = 'const TRIANGLES_PER_CELL: f64 = 2\.0;'
+        Reemplazo = 'const TRIANGLES_PER_CELL: f64 = 20_000.0;'
+        Prueba = "a_height_query_tests_a_handful_of_triangles_whatever_the_size"
+        Que = "indexar el TIN con celdas de miles de triangulos: z_at lineal en el tamano (F21-06)"
+    },
+    @{
+        Nombre = "teselas-sin-quiebres"
+        Archivo = "crates/redes-core/src/terrain_lod.rs"
+        Patron = '\.chain\(&region\.constraints\)\r?\n(\s+)\.map\(\|&\[a, b\]\| Some'
+        Reemplazo = '.map(|&[a, b]| Some'
+        Prueba = "every_level_keeps_every_breakline_edge"
+        Que = "retriangular las teselas sin fijar las lineas de quiebre: la quebrada se rellena de lejos (F21-06)"
+    },
+    @{
+        Nombre = "teselas-borde-simplificado"
+        Archivo = "crates/redes-core/src/terrain_lod.rs"
+        Patron = 'if j - i == 1 \{'
+        Reemplazo = 'if j - i >= 1 {'
+        Prueba = "every_level_and_a_mixed_cut_join_without_cracks"
+        Que = "tomar por borde de la tesela madre las aristas que comparten sus hijas: grietas y huecos (F21-06)"
+    },
+    @{
+        Nombre = "teselas-sin-picos"
+        Archivo = "crates/redes-core/src/terrain_lod.rs"
+        Patron = 'if p\.z > z\(\*high\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_late_summit_and_sink_survive_every_level"
+        Que = "quedarse solo con el punto mas bajo de cada celda: las cimas desaparecen de lejos (F21-06)"
+    },
+    @{
+        Nombre = "seleccion-sin-presupuesto"
+        Archivo = "crates/redes-core/src/terrain_lod.rs"
+        Patron = 'if total - node\.triangle_count \+ refined > budget \{'
+        Reemplazo = 'if false {'
+        Prueba = "the_selection_respects_the_budget_and_the_frustum"
+        Que = "refinar las teselas sin mirar el presupuesto de triangulos (F21-06)"
+    },
+    @{
+        Nombre = "seleccion-sin-tronco"
+        Archivo = "crates/redes-core/src/terrain_lod.rs"
+        Patron = '\.filter\(\|c\| visible\(&self\.nodes\[\*c as usize\]\)\)'
+        Reemplazo = ''
+        Prueba = "the_selection_respects_the_budget_and_the_frustum"
+        Que = "elegir teselas fuera del tronco de vision (F21-06)"
+    },
+    @{
+        Nombre = "terreno-ajeno"
+        Archivo = "crates/redes-core/src/terrain_file.rs"
+        Patron = 'if r\.declared_hash != key \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_damaged_missing_or_foreign_terrain_file_does_not_open"
+        Que = "abrir el archivo de terreno de otro proyecto sin mirar su hash (F21-06)"
+    },
+    @{
+        Nombre = "cuenta-sin-tope"
+        Archivo = "crates/redes-core/src/terrain_file.rs"
+        Patron = 'if n > cap as u64 \|\| n\.saturating_mul\(item_bytes\) > self\.left \{'
+        Reemplazo = 'if n > cap as u64 {'
+        Prueba = "a_count_larger_than_the_file_is_rejected_before_allocating"
+        Que = "reservar memoria para la cuenta que dice el archivo aunque no quepa en el (F21-06)"
     },
     @{
         Nombre = "gpu3d-camara-regenera"
@@ -1723,8 +1778,8 @@ $mutaciones = @(
     @{
         Nombre = "compartida-escritura-directa"
         Archivo = "crates/redes-core/src/atomic_file.rs"
-        Patron = 'write_synced\(&staged, bytes\)\.and_then\(\|\(\)\| fs::rename\(&staged, path\)\)'
-        Reemplazo = 'write_synced(path, bytes)'
+        Patron = 'write_synced\(&staged, write\)\.and_then\(\|\(\)\| fs::rename\(&staged, path\)\)'
+        Reemplazo = 'write_synced(path, write)'
         Prueba = "a_reader_never_sees_half_a_file"
         Paquete = "redes-core"
         Que = "escribir el manifiesto en su sitio y no por temporal y renombrado: un lector ve medio archivo (consejo de F20-13, B1)"

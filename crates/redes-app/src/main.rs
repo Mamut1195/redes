@@ -110,6 +110,8 @@ struct State {
     scene: Scene,
     /// Terreno aligerado para dibujar (el TIN completo se reserva a consultas).
     display: Option<Terrain>,
+    /// `display` is a cut of the pyramid (not the thinned stand-in used while it is built).
+    display_from_pyramid: bool,
     layers: Layers,
     sel: Option<String>,
     cursor: [f32; 2],
@@ -196,10 +198,16 @@ impl State {
         // sale con el aspecto de la ventana y el modelo estirado.
         cam.viewport = [742.0, 714.0];
         cam.fit(&project);
-        let display = project.terrain.as_ref().map(|t| {
-            let diag = (t.bbox.width().powi(2) + t.bbox.height().powi(2)).sqrt();
-            t.thinned((diag / 46.0).max(2.0))
-        });
+        if let Some(t) = &project.terrain
+            && t.tris.len() <= TERRAIN_BUILT_IN_PLACE
+        {
+            t.ensure_pyramid();
+        }
+        let display = project.terrain.as_ref().map(painter_terrain);
+        let display_from_pyramid = project
+            .terrain
+            .as_ref()
+            .is_some_and(|t| t.pyramid().is_some());
         // La ciudad en ladera se lee mejor con algo más de exageración vertical.
         cam.z_scale = if project.entorno.is_some() { 2.6 } else { 2.0 };
         // La escena se arma en el `rebuild` del final, ya con el modo de dibujo decidido.
@@ -209,6 +217,7 @@ impl State {
             cam,
             scene,
             display,
+            display_from_pyramid,
             layers: Layers::default(),
             sel: None,
             cursor: [0.0, 0.0],
@@ -243,8 +252,20 @@ impl State {
         if terrain_hidden_by(rune::extra_args()) {
             estado.layers.terreno = false;
         }
+        build_pyramid_in_background(&estado.project, estado.path.clone());
         estado.rebuild();
         estado
+    }
+
+    /// The pyramid built in the background is ready: the painter swaps its thinned copy for it.
+    fn take_ready_pyramid(&mut self) {
+        let Some(t) = &self.project.terrain else {
+            return;
+        };
+        if !self.display_from_pyramid && t.pyramid().is_some() {
+            self.display = Some(painter_terrain(t));
+            self.display_from_pyramid = true;
+        }
     }
 
     /// Guarda de forma atómica (temporal + rename) y solo marca limpio si se escribió.
@@ -274,6 +295,7 @@ impl State {
     /// `--gpu3d` la escena del pintor no se dibuja: solo se recalculan las etiquetas y la matriz,
     /// y la malla se regenera únicamente si cambió lo que la define (F14-02).
     fn rebuild(&mut self) {
+        self.take_ready_pyramid();
         self.cam.viewport = self.viewport;
         // La selección se proyecta con esta cámara y este proyecto: se rehace al primer clic.
         self.rejilla = None;
@@ -657,6 +679,44 @@ fn load_project() -> (Project, Option<PathBuf>, Option<String>) {
         candidatos.push(PathBuf::from(env));
     }
     cargar_de(candidatos)
+}
+
+/// Terrains up to this many triangles get their pyramid built while opening (a few hundred
+/// milliseconds at most), so the first frame and every `--snap` draw the same cut.
+const TERRAIN_BUILT_IN_PLACE: usize = 400_000;
+/// Triangles of terrain the painter draws (F21-06; the thinned copy drew about 23 700).
+const PAINTER_TERRAIN_TRIANGLES: usize = 30_000;
+
+/// What the painter draws of the terrain: a cut of the pyramid within its budget (breaklines,
+/// peaks and boundary kept, D21), or the thinned copy while a large pyramid is being built.
+fn painter_terrain(t: &Terrain) -> Terrain {
+    match t.pyramid() {
+        Some(pyramid) => pyramid.display_terrain(t, PAINTER_TERRAIN_TRIANGLES),
+        None => {
+            let diag = (t.bbox.width().powi(2) + t.bbox.height().powi(2)).sqrt();
+            t.thinned((diag / 46.0).max(2.0))
+        }
+    }
+}
+
+/// Builds a large terrain's pyramid off the UI thread and caches it beside the project, so the
+/// next opening reads it. The painter picks it up at its next rebuild (`take_ready_pyramid`).
+fn build_pyramid_in_background(project: &Arc<Project>, path: Option<PathBuf>) {
+    let needs_one = project
+        .terrain
+        .as_ref()
+        .is_some_and(|t| t.pyramid().is_none());
+    if !needs_one {
+        return;
+    }
+    let project = Arc::clone(project);
+    std::thread::spawn(move || {
+        let Some(t) = &project.terrain else { return };
+        t.ensure_pyramid();
+        if let Some(path) = path {
+            let _ = redes_core::project_io::store_pyramid_cache(&path, &project);
+        }
+    });
 }
 
 /// Abre el primer candidato que funcione.

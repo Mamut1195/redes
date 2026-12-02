@@ -134,6 +134,73 @@ construcción** (adiós a los artefactos del pintor).
 Pruebas: las de la fase 1‑3 más `el_proyecto_guardado_conserva_el_entorno`; el pase 3D se verificó
 con capturas headless (`--gpu3d --snap`) de `ciudad`, `vitrina`, `pozos` y `pieza`.
 
+## Terreno grande: archivo propio y teselas con niveles de detalle (F21-06, parte A)
+
+**Archivo del terreno.** El `.redes` (`redes.project/5`) ya no lleva los puntos: guarda del terreno
+el nombre, el datum, la caja, el contorno y los huecos, y en `terrain.datos` cita su archivo
+binario (`formato`, `archivo`, `blake3`, `puntos`, `triangulos`). Junto al `.redes` quedan:
+
+| Archivo | Formato | Contenido |
+|---|---|---|
+| `<nombre>.<hash16>.redes-terreno` | `redes.terreno/1` | puntos (E, N, Z en `f64`), triángulos y aristas de quiebre (`u32`), y el levantamiento: números, clase, descripciones en tabla y, en JSON compacto, quiebres, contorno, huecos y malla |
+| `<nombre>.<hash16>.redes-teselas` | `redes.teselas/1` | la pirámide de niveles de detalle de ese terreno (caché: si falta o no cuadra, se vuelve a construir) |
+
+Cabecera de ambos: firma (`REDESTIN` / `REDESLOD`), versión, largo del cuerpo y su hash BLAKE3;
+todo en little-endian. El nombre lleva el hash, así que guardar escribe el archivo nuevo al lado
+del viejo (por temporal y renombrado, `atomic_file::write_atomic_streamed`) y luego el `.redes`
+cambia de uno a otro con su propio renombrado: un corte deja el par viejo o el nuevo, nunca un
+`.redes` que cite un terreno a medio escribir. Si el terreno no cambió no se reescribe. Los
+archivos del mismo nombre que el `.redes` ya no cita se borran después. Al abrir se comprueban la
+firma, la versión, el largo, el hash (contra la cabecera y contra el `.redes`), cada cuenta contra
+los bytes que quedan antes de reservar memoria, los índices, que ningún triángulo repita vértice y
+que los puntos sean finitos; cualquier fallo es `E_TIN_INVALIDO` con el motivo (falta el archivo,
+dañado, truncado, de otro proyecto). **Para copiar un proyecto hay que copiar también sus
+`.redes-terreno` y `.redes-teselas`.**
+
+**Topes.** Hasta 50 M puntos de TIN (`MAX_TIN_POINTS`; triangularlos pide ~6 GB, lo que da la
+máquina de referencia) y menos de 2 triángulos por punto (una triangulación plana de `n` puntos
+tiene menos de `2n`; tope absoluto 100 M). Sustituye al tope de 4 M triángulos que dejaba importar
+5 M puntos y luego no abrirlos. `importar topografia` rechaza antes de triangular un levantamiento
+que pase el tope (`E_TOPO_GRANDE`). La topografía se lee en streaming, directamente a los tipos del
+contrato, sin el árbol JSON intermedio.
+
+**Índice de `z_at`.** Rejilla uniforme que crece con el TIN (unos 2 triángulos por celda, como
+mucho 16 384 celdas por lado), en filas comprimidas: cada consulta presta la lista de su celda, sin
+copiarla. Da exactamente las mismas cotas que la rejilla fija de 48 × 48 (prueba
+`z_at_answers_exactly_what_the_fixed_grid_answered`, bit a bit, con vértices y puntos medios de
+aristas donde decide el desempate) y prueba unos 8 triángulos por consulta a cualquier tamaño.
+
+**Pirámide de teselas** (`redes_core::terrain_lod`, solo presentación, D21):
+
+- La planta se parte en una rejilla de teselas hoja de unos 32 768 triángulos (cada triángulo va a
+  la tesela de su centroide). Una hoja dibuja sus triángulos tal cual.
+- Cada nivel de un árbol cuaternario junta 2 × 2 teselas del de abajo con una malla simplificada:
+  el punto más alto y el más bajo de cada celda de una rejilla que dobla su lado por nivel,
+  retriangulados con Delaunay restringido y recortados a la región de sus hojas (se cruza una
+  arista del borde y se pasa de fuera a dentro).
+- Nunca se quitan los vértices ni las aristas de quiebre (también contorno y huecos) ni el borde
+  de la tesela, que se queda a resolución completa: cualquier corte del árbol, aunque mezcle
+  niveles, encaja con sus vecinas sin grietas. Las cimas y los fondos sobreviven como extremos de
+  su celda.
+- Cada tesela lleva su caja 3D y su error geométrico en metros (la mayor diferencia vertical en
+  los vértices quitados, sumada a la de sus hijas).
+- Cada malla es indexada con vértices compartidos: `vertices` son índices a los puntos del TIN
+  (quien dibuja resta el origen en `f64` y luego baja a `f32`) e `indices`, tres por triángulo.
+  Una tesela pesa pocos MB en GPU, muy por debajo de los 256 MB por búfer.
+- Selección: `TerrainPyramid::select_tiles(&LodView { eye, pixels_per_radian, tolerance_px,
+  frustum }, presupuesto) -> Vec<SelectedTile { node, level }>` refina primero donde el error en
+  pantalla es mayor, sin pasar del presupuesto de triángulos, y deja fuera lo que no está en el
+  tronco de visión; `select_within_budget(presupuesto)` es el corte sin cámara; `tile_mesh(t,
+  nodo)` da la malla y `display_terrain(t, presupuesto)` el terreno armado con el corte.
+- Se construye al importar la topografía (en la CLI) y se guarda en `.redes-teselas`; al abrir se
+  lee de ahí. Si no está, la app la construye en un hilo aparte (los terrenos de hasta 400 000
+  triángulos, al abrir, para que `--snap` sea determinista) y la deja en su archivo.
+- El pintor dibuja el corte de la pirámide con 30 000 triángulos en vez de la copia aligerada de
+  ~23 700, que perdía cimas (`thinned` queda solo mientras se construye la pirámide). El pase
+  `--gpu3d` sigue dibujando el TIN entero: dibujar las teselas en la GPU es la parte B de F21-06.
+- `z_at`, el perfil y `validar` leen siempre el TIN completo (prueba
+  `levels_of_detail_do_not_change_heights_profile_or_validation`).
+
 ## Estado final de las cinco fases
 
 | Fase | Estado |

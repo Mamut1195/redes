@@ -17,6 +17,7 @@ use crate::terrain::{
     ClipRing, GridUse, PointClass, RingTest, SurfacePoint, Survey, SurveyChain, SurveyPoint,
     Terrain, TinInput, VerticalDatum, segments_cross,
 };
+use crate::terrain_file::MAX_TIN_POINTS;
 
 pub const SURVEY_SCHEMA: &str = "redes.topografia/1";
 
@@ -24,7 +25,8 @@ pub const SURVEY_SCHEMA: &str = "redes.topografia/1";
 const SAME_PLACE_M: f64 = 0.001;
 /// Two heights closer than this are the same height.
 const SAME_HEIGHT_M: f64 = 0.001;
-/// Grid nodes accepted at most: beyond this the TIN would pass the project's triangle cap.
+/// Grid nodes accepted at most: a DEM covers far more than a project needs, so a grid this big is
+/// one that was not cropped to the site.
 const GRID_NODES_MAX: usize = 1_500_000;
 /// Examples listed in an error message; the count says how many there are in all.
 const EXAMPLES: usize = 8;
@@ -92,12 +94,22 @@ pub struct SurveyReport {
     pub avisos: Vec<String>,
 }
 
-/// Reads, validates and triangulates a `redes.topografia/1` file into the project's terrain.
+/// Reads, validates and triangulates a `redes.topografia/1` file into the project's terrain, and
+/// builds its level-of-detail pyramid so the first opening does not have to (F21-06).
+///
+/// The file is parsed as it streams in, straight into the contract's types: no JSON tree of a
+/// survey of millions of points is ever held (that tree took 4.8 GB at 5 M points).
 pub fn import_survey(p: &mut Project, path: &Path) -> Result<SurveyReport, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
+    let file = std::fs::File::open(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
+    let parsed = serde_json::from_reader(std::io::BufReader::with_capacity(1 << 20, file));
+    let survey = checked(parsed, || {
+        let file = std::fs::File::open(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
+        declared_schema(serde_json::from_reader(std::io::BufReader::new(file)))
+    })?;
     let was_empty = p.is_empty();
-    let (terrain, report) = survey_terrain(p, &text, path)?;
-    // `survey_terrain` let it through: same CRS as the project, or an empty project that adopts it.
+    let (terrain, report) = terrain_from(p, survey, path)?;
+    terrain.ensure_pyramid();
+    // `terrain_from` let it through: same CRS as the project, or an empty project that adopts it.
     p.crs = report.crs.clone();
     p.fuentes.push(Fuente {
         app: terrain
@@ -125,7 +137,17 @@ pub fn survey_terrain(
     text: &str,
     path: &Path,
 ) -> Result<(Terrain, SurveyReport), String> {
-    let file = parse(text)?;
+    let survey = checked(serde_json::from_str(text), || {
+        declared_schema(serde_json::from_str(text))
+    })?;
+    terrain_from(p, survey, path)
+}
+
+fn terrain_from(
+    p: &Project,
+    file: SurveyFile,
+    path: &Path,
+) -> Result<(Terrain, SurveyReport), String> {
     let epsg = check_crs(p, &file.crs, "la topografía")?;
     let grid_origin = file
         .grid
@@ -146,6 +168,12 @@ pub fn survey_terrain(
         "la topografía",
     )?);
     let plan = plan_tin(&file, &mut avisos)?;
+    if plan.input.points.len() > MAX_TIN_POINTS {
+        return Err(format!(
+            "E_TOPO_GRANDE: {} puntos entrarían al TIN y el máximo es {MAX_TIN_POINTS}; parta el levantamiento por zonas o aligérelo en origen",
+            plan.input.points.len()
+        ));
+    }
     if crate::ingest::epsg_de(&p.crs) != Some(epsg) {
         avisos.push(format!(
             "el proyecto estaba vacío y adopta el CRS de la topografía: EPSG:{epsg} (antes {})",
@@ -160,26 +188,23 @@ pub fn survey_terrain(
     } else {
         file.name.clone()
     };
-    let mut terrain = Terrain::triangulate(&name, epsg, file.vertical_datum, plan.input.clone())
-        .map_err(|c| crossing_error(&c.edges, &plan))?;
+    let mut por_clase = HashMap::new();
+    for q in &file.points {
+        *por_clase.entry(q.class.key()).or_insert(0) += 1;
+    }
+    let TinPlan {
+        input,
+        vertex_number,
+        edge_origin,
+        grid_use,
+    } = plan;
+    let mut terrain = Terrain::triangulate(&name, epsg, file.vertical_datum, input)
+        .map_err(|c| crossing_error(&c.edges, &vertex_number, &edge_origin))?;
     if terrain.tris.is_empty() {
         return Err(
             "E_TOPO_VACIA: no queda ningún triángulo: los puntos son colineales o el contorno no encierra ninguno"
                 .into(),
         );
-    }
-    terrain.survey = Some(Survey {
-        source: file.source.clone(),
-        points: file.points.clone(),
-        breaklines: file.breaklines.clone(),
-        boundary: file.boundary.clone(),
-        holes: file.holes.clone(),
-        grid: plan.grid_use.clone(),
-    });
-
-    let mut por_clase = HashMap::new();
-    for q in &file.points {
-        *por_clase.entry(q.class.key()).or_insert(0) += 1;
     }
     let report = SurveyReport {
         nombre: name,
@@ -190,19 +215,51 @@ pub fn survey_terrain(
         quiebres: file.breaklines.len(),
         contorno: !file.boundary.is_empty(),
         huecos: file.holes.len(),
-        nodos_malla: plan.grid_use.as_ref().map_or(0, |g| g.nodes_used),
+        nodos_malla: grid_use.as_ref().map_or(0, |g| g.nodes_used),
         vertices_tin: terrain.points.len(),
         triangulos: terrain.tris.len(),
         avisos,
     };
+    terrain.survey = Some(Survey {
+        source: file.source,
+        points: file.points,
+        breaklines: file.breaklines,
+        boundary: file.boundary,
+        holes: file.holes,
+        grid: grid_use,
+    });
     Ok((terrain, report))
 }
 
+/// Only the `schema` of a file that did not read as the contract: another version must say so,
+/// not fail on a field that changed.
+#[derive(Deserialize)]
+struct DeclaredSchema {
+    #[serde(default)]
+    schema: Option<serde_json::Value>,
+}
+
+/// `Err` when the file is not even a JSON object (a PNEZD text, a truncated file).
+fn declared_schema(
+    parsed: Result<DeclaredSchema, serde_json::Error>,
+) -> Result<Option<String>, String> {
+    let declared = parsed.map_err(|e| format!("E_FMT_PARSE: {e}"))?;
+    Ok(declared.schema.map(|v| match v {
+        serde_json::Value::String(s) => s,
+        other => other.to_string(),
+    }))
+}
+
 /// Schema first (another version must not be read as this one), then the strict structure.
-fn parse(text: &str) -> Result<SurveyFile, String> {
-    let raw: serde_json::Value =
-        serde_json::from_str(text).map_err(|e| format!("E_FMT_PARSE: {e}"))?;
-    match raw.get("schema").and_then(serde_json::Value::as_str) {
+fn checked(
+    parsed: Result<SurveyFile, serde_json::Error>,
+    schema_of_unreadable: impl FnOnce() -> Result<Option<String>, String>,
+) -> Result<SurveyFile, String> {
+    let (schema, structure_error) = match parsed {
+        Ok(file) => (Some(file.schema.clone()), Ok(file)),
+        Err(e) => (schema_of_unreadable()?, Err(e)),
+    };
+    match schema.as_deref() {
         Some(SURVEY_SCHEMA) => {}
         Some(s) if s.starts_with("redes.topografia/") => {
             return Err(format!(
@@ -220,7 +277,7 @@ fn parse(text: &str) -> Result<SurveyFile, String> {
             ));
         }
     }
-    serde_json::from_value(raw).map_err(|e| {
+    structure_error.map_err(|e| {
         let msg = e.to_string();
         if msg.contains("unknown field") {
             format!("E_FMT_CAMPO: campo que no es del contrato {SURVEY_SCHEMA}: {msg}")
@@ -690,17 +747,20 @@ fn grid_nodes(
     Ok(nodes)
 }
 
-fn crossing_error(edges: &[[u32; 2]], plan: &TinPlan) -> String {
+fn crossing_error(
+    edges: &[[u32; 2]],
+    vertex_number: &[Option<String>],
+    edge_origin: &HashMap<[u32; 2], String>,
+) -> String {
     let name = |v: u32| {
-        plan.vertex_number[v as usize]
+        vertex_number[v as usize]
             .clone()
             .unwrap_or_else(|| format!("nodo de malla {v}"))
     };
     let described: Vec<String> = edges
         .iter()
         .map(|&[a, b]| {
-            let origin = plan
-                .edge_origin
+            let origin = edge_origin
                 .get(&edge_key(a, b))
                 .cloned()
                 .unwrap_or_else(|| "una restricción".into());

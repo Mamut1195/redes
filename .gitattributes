@@ -16,3 +16,5 @@
 *.glb   binary
 *.dxf   text
 *.inp   text
+*.redes-terreno binary
+*.redes-teselas binary

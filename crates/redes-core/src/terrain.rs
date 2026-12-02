@@ -7,7 +7,7 @@
 //!   triangle crosses them (D18, F17-11).
 //! - Points are projected (E, N) with height `z` in metres, in `vertical_datum`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use crate::geom::{Bbox, P2};
 use serde::{Deserialize, Serialize};
@@ -24,10 +24,10 @@ impl SurfacePoint {
     pub fn new(e: f64, n: f64, z: f64) -> Self {
         SurfacePoint { e, n, z }
     }
-    fn p2(&self) -> P2 {
+    pub(crate) fn p2(&self) -> P2 {
         P2::new(self.e, self.n)
     }
-    fn is_finite(&self) -> bool {
+    pub(crate) fn is_finite(&self) -> bool {
         self.e.is_finite() && self.n.is_finite() && self.z.is_finite()
     }
 }
@@ -184,6 +184,10 @@ pub struct ConstraintConflict {
 }
 
 /// Malla triangular irregular. `tris[i]` son índices a `points`.
+///
+/// In the `.redes` only the description travels (name, datum, bbox, clipping rings and `datos`,
+/// the reference to the terrain file): the points, triangles, constraints and survey live in the
+/// binary `redes.terreno/1` file next to it (`terrain_file`, F21-06).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Terrain {
     pub name: String,
@@ -192,63 +196,125 @@ pub struct Terrain {
     pub version: u32,
     #[serde(rename = "datum_vertical")]
     pub vertical_datum: VerticalDatum,
+    #[serde(skip)]
     pub points: Vec<SurfacePoint>,
+    #[serde(skip)]
     pub tris: Vec<[u32; 3]>,
     pub bbox: Bbox,
-    /// Constraint edges between TIN vertices: kept so the display copy (`thinned`) honours them.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// Constraint edges between TIN vertices: kept so the display copies honour them.
+    #[serde(skip)]
     pub constraints: Vec<[u32; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub boundary: Option<ClipRing>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub holes: Vec<ClipRing>,
-    #[serde(
-        rename = "levantamiento",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub survey: Option<Survey>,
     #[serde(skip)]
-    index: TriIndex,
+    pub survey: Option<Survey>,
+    /// The terrain file it was read from. On save the `.redes` cites the file just written instead
+    /// (`terrain_file::citing`), so the JSON never names a file that is not there.
+    #[serde(
+        rename = "datos",
+        default,
+        serialize_with = "crate::terrain_file::serialize_citation"
+    )]
+    pub stored: Option<crate::terrain_file::TerrainDataRef>,
+    #[serde(skip)]
+    index: TriGrid,
+    #[serde(skip)]
+    lod: LodSlot,
 }
 
+/// The level-of-detail pyramid of a terrain, filled once (in the background in the app). Clones
+/// of a terrain share it: it is derived from points and triangles that a clone does not change.
 #[derive(Clone, Debug, Default)]
-struct TriIndex {
+struct LodSlot(std::sync::Arc<std::sync::OnceLock<crate::terrain_lod::TerrainPyramid>>);
+
+/// Average triangles per cell of [`TriGrid`]: the grid grows with the TIN so `z_at` tests about
+/// the same few triangles at 1 M points as at 20 M (F21-06; the fixed 48 × 48 grid was linear).
+const TRIANGLES_PER_CELL: f64 = 2.0;
+/// Cells along the longer side at most: a long thin strip of a survey must not make a huge grid.
+const GRID_SIDE_MAX: f64 = 16_384.0;
+
+/// Triangles by grid cell, in compressed rows: cell `c` holds `tris[starts[c]..starts[c + 1]]`,
+/// in ascending triangle order, every triangle whose bounding box touches the cell.
+#[derive(Clone, Debug, Default)]
+struct TriGrid {
+    origin: P2,
     cell: f64,
-    cells: HashMap<(i32, i32), Vec<u32>>,
+    nx: usize,
+    ny: usize,
+    starts: Vec<u32>,
+    tris: Vec<u32>,
 }
 
-impl TriIndex {
-    fn build(terrain_points: &[SurfacePoint], tris: &[[u32; 3]], bbox: Bbox) -> TriIndex {
-        let cell = ((bbox.width().max(bbox.height())) / 48.0).max(1.0);
-        let mut idx = TriIndex {
-            cell,
-            cells: Default::default(),
-        };
-        for (t, tri) in tris.iter().enumerate() {
-            let mut bb = Bbox::default();
-            for &i in tri {
-                bb.add(terrain_points[i as usize].p2());
-            }
-            let x0 = (bb.xmin / cell).floor() as i32;
-            let x1 = (bb.xmax / cell).floor() as i32;
-            let y0 = (bb.ymin / cell).floor() as i32;
-            let y1 = (bb.ymax / cell).floor() as i32;
-            for cx in x0..=x1 {
-                for cy in y0..=y1 {
-                    idx.cells.entry((cx, cy)).or_default().push(t as u32);
-                }
-            }
+impl TriGrid {
+    fn build(points: &[SurfacePoint], tris: &[[u32; 3]], bbox: Bbox) -> TriGrid {
+        if tris.is_empty() || bbox.is_empty() {
+            return TriGrid::default();
         }
-        idx
+        let (w, h) = (bbox.width(), bbox.height());
+        let cells_wanted = (tris.len() as f64 / TRIANGLES_PER_CELL).max(1.0);
+        let mut cell = ((w * h) / cells_wanted)
+            .sqrt()
+            .max(w.max(h) / GRID_SIDE_MAX);
+        if !(cell.is_finite() && cell > 0.0) {
+            cell = 1.0;
+        }
+        let mut grid = TriGrid {
+            origin: P2::new(bbox.xmin, bbox.ymin),
+            cell,
+            nx: ((w / cell).floor() as usize + 1).min(GRID_SIDE_MAX as usize + 1),
+            ny: ((h / cell).floor() as usize + 1).min(GRID_SIDE_MAX as usize + 1),
+            ..TriGrid::default()
+        };
+        let mut starts = vec![0u32; grid.nx * grid.ny + 1];
+        for tri in tris {
+            grid.cells_of(points, tri).for_each(|c| starts[c] += 1);
+        }
+        let mut total = 0u32;
+        for c in starts.iter_mut() {
+            let n = *c;
+            *c = total;
+            total += n;
+        }
+        let mut next = starts.clone();
+        let mut by_cell = vec![0u32; total as usize];
+        for (t, tri) in tris.iter().enumerate() {
+            grid.cells_of(points, tri).for_each(|c| {
+                by_cell[next[c] as usize] = t as u32;
+                next[c] += 1;
+            });
+        }
+        grid.starts = starts;
+        grid.tris = by_cell;
+        grid
     }
 
-    fn candidates(&self, p: P2) -> Vec<u32> {
-        let k = (
-            (p.x / self.cell).floor() as i32,
-            (p.y / self.cell).floor() as i32,
-        );
-        self.cells.get(&k).cloned().unwrap_or_default()
+    fn column(&self, x: f64) -> usize {
+        (((x - self.origin.x) / self.cell).floor().max(0.0) as usize).min(self.nx - 1)
+    }
+
+    fn row(&self, y: f64) -> usize {
+        (((y - self.origin.y) / self.cell).floor().max(0.0) as usize).min(self.ny - 1)
+    }
+
+    fn cells_of(&self, points: &[SurfacePoint], tri: &[u32; 3]) -> impl Iterator<Item = usize> {
+        let mut bb = Bbox::default();
+        for &i in tri {
+            bb.add(points[i as usize].p2());
+        }
+        let (x0, x1) = (self.column(bb.xmin), self.column(bb.xmax));
+        let (y0, y1) = (self.row(bb.ymin), self.row(bb.ymax));
+        let nx = self.nx;
+        (y0..=y1).flat_map(move |cy| (x0..=x1).map(move |cx| cy * nx + cx))
+    }
+
+    fn candidates(&self, p: P2) -> &[u32] {
+        if self.nx == 0 {
+            return &[];
+        }
+        let c = self.row(p.y) * self.nx + self.column(p.x);
+        &self.tris[self.starts[c] as usize..self.starts[c + 1] as usize]
     }
 }
 
@@ -281,7 +347,7 @@ impl Terrain {
         for p in &points {
             bbox.add(p.p2());
         }
-        let index = TriIndex::build(&points, &tris, bbox);
+        let index = TriGrid::build(&points, &tris, bbox);
         Ok(Terrain {
             name: name.to_string(),
             epsg,
@@ -294,29 +360,84 @@ impl Terrain {
             boundary: input.boundary,
             holes: input.holes,
             survey: None,
+            stored: None,
             index,
+            lod: LodSlot::default(),
         })
+    }
+
+    /// A terrain over a ready mesh (a display copy cut from the pyramid): no triangulation.
+    pub(crate) fn from_mesh(
+        like: &Terrain,
+        points: Vec<SurfacePoint>,
+        tris: Vec<[u32; 3]>,
+    ) -> Terrain {
+        let mut bbox = Bbox::default();
+        for p in &points {
+            bbox.add(p.p2());
+        }
+        let index = TriGrid::build(&points, &tris, bbox);
+        Terrain {
+            name: like.name.clone(),
+            epsg: like.epsg,
+            version: like.version,
+            vertical_datum: like.vertical_datum,
+            points,
+            tris,
+            bbox,
+            constraints: Vec::new(),
+            boundary: like.boundary.clone(),
+            holes: like.holes.clone(),
+            survey: None,
+            stored: None,
+            index,
+            lod: LodSlot::default(),
+        }
+    }
+
+    /// The level-of-detail pyramid, if it is built or was read from its cache. Never blocks.
+    pub fn pyramid(&self) -> Option<&crate::terrain_lod::TerrainPyramid> {
+        self.lod.0.get()
+    }
+
+    /// The pyramid, built now if it is not there yet. Slow for a large survey: the app calls it
+    /// off the UI thread; a second caller waits for the first instead of building it twice.
+    pub fn ensure_pyramid(&self) -> &crate::terrain_lod::TerrainPyramid {
+        self.lod
+            .0
+            .get_or_init(|| crate::terrain_lod::TerrainPyramid::build(self))
+    }
+
+    /// Attaches a pyramid read from its cache. `false` if one is already there or it was built
+    /// for another surface (different vertex or triangle count).
+    pub fn attach_pyramid(&self, pyramid: crate::terrain_lod::TerrainPyramid) -> bool {
+        pyramid.fits(self) && self.lod.0.set(pyramid).is_ok()
     }
 
     pub fn is_empty(&self) -> bool {
         self.tris.is_empty()
     }
 
-    /// Cota interpolada en planta. `None` fuera del TIN.
-    /// Reconstruye el índice espacial (se pierde al serializar: `#[serde(skip)]`).
-    ///
-    /// Sin esto, un proyecto cargado de disco tiene el TIN pero `z_at` devuelve `None`
-    /// para cualquier punto: los edificios y las calles no se dibujan.
+    /// Rebuilds the bounding box from the points and the spatial index (neither is stored): a
+    /// terrain read from disk has its TIN, but without this `z_at` answers `None` everywhere.
     pub fn reindexar(&mut self) {
-        self.index = TriIndex::build(&self.points, &self.tris, self.bbox);
+        let mut bbox = Bbox::default();
+        for p in &self.points {
+            bbox.add(p.p2());
+        }
+        self.bbox = bbox;
+        self.index = TriGrid::build(&self.points, &self.tris, self.bbox);
     }
 
+    /// Height in plan, interpolated on the full TIN (never on a level of detail, D21). `None`
+    /// outside the TIN. Where triangles touch, the one that holds `p` deepest wins; on a tie the
+    /// lower triangle index.
     pub fn z_at(&self, p: P2) -> Option<f64> {
         if !self.bbox.contains(p) {
             return None;
         }
         let mut best: Option<(f64, f64)> = None;
-        for t in self.index.candidates(p) {
+        for &t in self.index.candidates(p) {
             let tri = self.tris[t as usize];
             let (a, b, c) = (
                 self.points[tri[0] as usize],
@@ -700,7 +821,7 @@ fn tri_area(points: &[SurfacePoint], tri: [u32; 3]) -> f64 {
     ((b.e - a.e) * (c.n - a.n) - (c.e - a.e) * (b.n - a.n)).abs() * 0.5
 }
 
-fn barycentric(p: P2, a: P2, b: P2, c: P2) -> Option<(f64, f64, f64)> {
+pub(crate) fn barycentric(p: P2, a: P2, b: P2, c: P2) -> Option<(f64, f64, f64)> {
     let den = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
     if den.abs() < 1e-12 {
         return None;
@@ -941,5 +1062,155 @@ mod tests {
             assert_eq!(json, format!("\"{}\"", d.key()));
             assert_eq!(serde_json::from_str::<VerticalDatum>(&json).unwrap(), d);
         }
+    }
+
+    /// The index `z_at` used up to F21-00: a fixed 48 × 48 grid of cells keyed by absolute
+    /// coordinates, every triangle in each cell its bounding box touches, in ascending order.
+    struct LegacyIndex {
+        cell: f64,
+        cells: std::collections::HashMap<(i32, i32), Vec<u32>>,
+    }
+
+    impl LegacyIndex {
+        fn build(t: &Terrain) -> LegacyIndex {
+            let cell = ((t.bbox.width().max(t.bbox.height())) / 48.0).max(1.0);
+            let mut cells: std::collections::HashMap<(i32, i32), Vec<u32>> = Default::default();
+            for (k, tri) in t.tris.iter().enumerate() {
+                let mut bb = Bbox::default();
+                for &i in tri {
+                    bb.add(t.points[i as usize].p2());
+                }
+                for cx in (bb.xmin / cell).floor() as i32..=(bb.xmax / cell).floor() as i32 {
+                    for cy in (bb.ymin / cell).floor() as i32..=(bb.ymax / cell).floor() as i32 {
+                        cells.entry((cx, cy)).or_default().push(k as u32);
+                    }
+                }
+            }
+            LegacyIndex { cell, cells }
+        }
+
+        fn z_at(&self, t: &Terrain, p: P2) -> Option<f64> {
+            if !t.bbox.contains(p) {
+                return None;
+            }
+            let key = (
+                (p.x / self.cell).floor() as i32,
+                (p.y / self.cell).floor() as i32,
+            );
+            let mut best: Option<(f64, f64)> = None;
+            for &k in self.cells.get(&key).map_or(&[][..], |v| v.as_slice()) {
+                let [a, b, c] = t.tris[k as usize].map(|i| t.points[i as usize]);
+                if let Some((w0, w1, w2)) = barycentric(p, a.p2(), b.p2(), c.p2())
+                    && w0 >= -1e-9
+                    && w1 >= -1e-9
+                    && w2 >= -1e-9
+                {
+                    let depth = w0.min(w1).min(w2);
+                    if best.is_none_or(|(bd, _)| depth > bd) {
+                        best = Some((depth, w0 * a.z + w1 * b.z + w2 * c.z));
+                    }
+                }
+            }
+            best.map(|(_, z)| z)
+        }
+    }
+
+    fn bench_terrain(points: usize) -> Terrain {
+        let input =
+            crate::demo_terrain::bench_survey(points, crate::demo_terrain::BENCH_SEED).tin_input();
+        Terrain::triangulate("banco", 32717, VerticalDatum::Egm2008, input).unwrap()
+    }
+
+    /// Deterministic plan positions over `bbox` and a margin around it.
+    fn random_points(bbox: Bbox, count: usize, seed: u64) -> Vec<P2> {
+        let mut state = seed;
+        let mut unit = move || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let (mx, my) = (bbox.width() * 0.05 + 1.0, bbox.height() * 0.05 + 1.0);
+        (0..count)
+            .map(|_| {
+                P2::new(
+                    bbox.xmin - mx + unit() * (bbox.width() + 2.0 * mx),
+                    bbox.ymin - my + unit() * (bbox.height() + 2.0 * my),
+                )
+            })
+            .collect()
+    }
+
+    /// Random points, every vertex and every edge midpoint (where triangles tie).
+    fn probes(t: &Terrain, seed: u64) -> Vec<P2> {
+        let mut out = random_points(t.bbox, 20_000, seed);
+        out.extend(t.points.iter().map(|q| q.p2()));
+        out.extend(t.tris.iter().flat_map(|tri| {
+            (0..3).map(move |k| {
+                let (a, b) = (
+                    t.points[tri[k] as usize],
+                    t.points[tri[(k + 1) % 3] as usize],
+                );
+                P2::new((a.e + b.e) / 2.0, (a.n + b.n) / 2.0)
+            })
+        }));
+        out
+    }
+
+    /// F21-06: the adaptive grid gives exactly the heights the fixed grid gave, bit for bit,
+    /// including on vertices and shared edges where the tie-break decides.
+    #[test]
+    fn z_at_answers_exactly_what_the_fixed_grid_answered() {
+        let (ravine, _) = ravine();
+        let fixtures = [
+            plane(),
+            Terrain::triangulate("quebrada", 32717, VerticalDatum::Egm2008, ravine).unwrap(),
+            Terrain::build("rejilla", 32717, square_grid()),
+            bench_terrain(30_000),
+        ];
+        for (seed, t) in fixtures.iter().enumerate() {
+            let legacy = LegacyIndex::build(t);
+            for p in probes(t, seed as u64 + 7) {
+                assert_eq!(
+                    t.z_at(p).map(f64::to_bits),
+                    legacy.z_at(t, p).map(f64::to_bits),
+                    "{} at {p:?}",
+                    t.name
+                );
+            }
+        }
+    }
+
+    /// The grid grows with the TIN: a query tests a handful of triangles at any size (the 48 × 48
+    /// grid tested ~870 at 1 M points and ~17 000 at 20 M).
+    #[test]
+    fn a_height_query_tests_a_handful_of_triangles_whatever_the_size() {
+        for points in [60_000, 240_000] {
+            let t = bench_terrain(points);
+            let queries = random_points(t.bbox, 5_000, 3);
+            let tested: usize = queries.iter().map(|p| t.index.candidates(*p).len()).sum();
+            let mean = tested as f64 / queries.len() as f64;
+            assert!(
+                mean < 12.0,
+                "{points} points: {mean:.1} triangles per query"
+            );
+        }
+    }
+
+    /// A strip a few centimetres wide does not make a grid of millions of cells.
+    #[test]
+    fn a_thin_strip_keeps_a_small_grid() {
+        let pts = (0..200)
+            .flat_map(|i| {
+                let x = i as f64 * 500.0;
+                [
+                    SurfacePoint::new(x, 0.0, 1.0),
+                    SurfacePoint::new(x + 250.0, 0.05, 1.0),
+                ]
+            })
+            .collect();
+        let t = Terrain::build("tira", 32717, pts);
+        assert!(t.index.nx * t.index.ny <= GRID_SIDE_MAX as usize + 1);
+        assert!(t.z_at(P2::new(1000.0, 0.01)).is_some());
     }
 }
