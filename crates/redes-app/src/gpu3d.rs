@@ -14,9 +14,14 @@
 
 use std::sync::Arc;
 
+use redes_core::model::Project;
 use redes_core::scene3d::{self, DrawPlan, INSTANCE_BYTES, Scene, VERTEX_BYTES};
+use redes_core::terrain_lod::{LodView, SelectedTile};
+use redes_core::terrain_tiles::{self, TILE_VERTEX_BYTES};
 use rune::compose::{Compositor, Frame};
 use rune::render::EffectSite;
+
+use crate::terrain_gpu::{self, Streaming, TerrainTiles};
 
 /// The instance transform is the one in `scene3d::Instance::apply`. Normals go through the
 /// inverse scale, so a stretched shaft is lit like the unstretched one.
@@ -24,6 +29,8 @@ const SHADER: &str = r#"
 struct U {
     vp: mat4x4<f32>,
     light: vec4<f32>,
+    // Terrain: lowest height, 1 / height span, vertical exaggeration.
+    terrain: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> u: U;
 
@@ -61,6 +68,26 @@ fn vs(i: In) -> Out {
     return o;
 }
 
+struct TerrainIn {
+    @location(0) pos: vec3<f32>,
+    @location(1) nrm: vec4<f32>,
+};
+
+// The exaggeration stretches heights in the matrix, so the normal tilts by its inverse. The
+// hypsometric ramp is the one the painter uses.
+@vertex
+fn vs_terrain(i: TerrainIn) -> Out {
+    var o: Out;
+    o.clip = u.vp * vec4<f32>(i.pos, 1.0);
+    let k = max(u.terrain.z, 0.001);
+    let n = normalize(vec3<f32>(i.nrm.x, i.nrm.y, i.nrm.z / k));
+    let l = max(dot(n, normalize(u.light.xyz)), 0.0);
+    let h = clamp((i.pos.z - u.terrain.x) * u.terrain.y, 0.0, 1.0);
+    let base = vec3<f32>(0.26 + 0.34 * h, 0.40 + 0.16 * h, 0.26 + 0.06 * h);
+    o.col = base * (0.42 + 0.78 * l);
+    return o;
+}
+
 @fragment
 fn fs(i: Out) -> @location(0) vec4<f32> {
     return vec4<f32>(i.col, 1.0);
@@ -84,6 +111,12 @@ pub struct Geometry {
     pub generation: u64,
     /// Tope de bytes de GPU de la escena; el compositor lo baja al límite del dispositivo.
     pub budget: u64,
+    /// Project whose terrain the pass draws as tiles (F21-06 part B), with the terrain layer on.
+    /// The scene never carries the terrain: at 5 M points its full mesh took 5.6 GB.
+    pub terrain: Option<Arc<Project>>,
+    /// The camera's view of the terrain pyramid.
+    pub lod_view: Option<LodView>,
+    pub z_scale: f32,
 }
 
 impl Default for Geometry {
@@ -95,6 +128,9 @@ impl Default for Geometry {
             px_per_metre: 1.0,
             generation: 0,
             budget: scene3d::GPU_BUDGET,
+            terrain: None,
+            lod_view: None,
+            z_scale: 1.0,
         }
     }
 }
@@ -115,7 +151,43 @@ impl Geometry {
         };
         self.view_proj = cam.matriz(aspect, cam.z_scale as f32);
         self.px_per_metre = scene3d::px_per_metre(cam);
+        self.z_scale = cam.z_scale as f32;
+        self.lod_view = self
+            .terrain
+            .as_ref()
+            .map(|p| terrain_tiles::lod_view(cam, p.origin, terrain_tiles::TERRAIN_TOLERANCE_PX));
         self.replan();
+    }
+
+    /// The terrain drawn as tiles: the project's, when its layer is on. Call before
+    /// `set_camera`.
+    pub fn set_terrain(&mut self, project: &Arc<Project>, visible: bool) {
+        self.terrain = (visible && project.terrain.is_some()).then(|| Arc::clone(project));
+    }
+
+    /// The tiles the camera selects, once the pyramid is there.
+    pub fn terrain_selection(&self) -> Vec<SelectedTile> {
+        let pyramid = self
+            .terrain
+            .as_ref()
+            .and_then(|p| p.terrain.as_ref())
+            .and_then(|t| t.pyramid());
+        match (pyramid, &self.lod_view) {
+            (Some(pyramid), Some(view)) => terrain_gpu::select(pyramid, view),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Triangles of terrain the camera selects (the status bar adds them to the scene's).
+    pub fn terrain_triangles(&self) -> usize {
+        let selected = self.terrain_selection();
+        self.terrain
+            .as_ref()
+            .and_then(|p| p.terrain.as_ref())
+            .and_then(|t| t.pyramid())
+            .map_or(0, |pyramid| {
+                terrain_tiles::selected_triangles(pyramid, &selected)
+            })
     }
 
     /// Regenera la escena (solo cuando algo la cambia), con los modelos de la biblioteca.
@@ -136,9 +208,13 @@ impl Geometry {
                 replaces: Some(m.nodo),
             })
             .collect();
+        let without_terrain = redes_core::view::Layers {
+            terreno: false,
+            ..layers
+        };
         self.scene = Arc::new(Scene::build_with_pipes(
             p,
-            layers,
+            without_terrain,
             &placed,
             pipes,
             pieces,
@@ -165,6 +241,9 @@ impl Geometry {
             plan: Arc::clone(&self.plan),
             view_proj: self.view_proj,
             generation: self.generation,
+            terrain: self.terrain.clone(),
+            lod_view: self.lod_view.clone(),
+            z_scale: self.z_scale,
         }
     }
 }
@@ -176,6 +255,9 @@ pub struct Snapshot {
     pub plan: Arc<DrawPlan>,
     pub view_proj: [f32; 16],
     pub generation: u64,
+    pub terrain: Option<Arc<Project>>,
+    pub lod_view: Option<LodView>,
+    pub z_scale: f32,
 }
 
 struct SceneBuffers {
@@ -189,6 +271,7 @@ struct SceneBuffers {
 
 struct Resources {
     pipeline: wgpu::RenderPipeline,
+    terrain_pipeline: wgpu::RenderPipeline,
     bind: wgpu::BindGroup,
     depth: wgpu::Texture,
     depth_view: wgpu::TextureView,
@@ -202,7 +285,16 @@ struct Resources {
 pub struct Compositor3d {
     uploaded_generation: u64,
     resources: Option<Resources>,
+    tiles: Option<TerrainTiles>,
+    streaming: Streaming,
+    /// The project has a terrain to draw but its pyramid is still being built.
+    waiting_for_pyramid: bool,
+    /// Lowest height, 1 / height span and vertical exaggeration for the terrain shader.
+    terrain_uniform: [f32; 4],
 }
+
+/// Bytes of the shared uniform: matrix, light and the terrain's height ramp.
+const UNIFORM_BYTES: u64 = 96;
 
 /// Tope de la escena para un dispositivo cuyo `max_buffer_size` es `limit`.
 ///
@@ -237,12 +329,75 @@ fn vertex_layouts() -> [wgpu::VertexBufferLayout<'static>; 2] {
     ]
 }
 
+fn terrain_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
+    const TERRAIN: [wgpu::VertexAttribute; 2] =
+        wgpu::vertex_attr_array![0 => Float32x3, 1 => Snorm8x4];
+    wgpu::VertexBufferLayout {
+        array_stride: TILE_VERTEX_BYTES as u64,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &TERRAIN,
+    }
+}
+
 impl Compositor3d {
+    /// A `--snap` capture is one frame: its terrain tiles are built before it, not streamed.
     pub fn new() -> Compositor3d {
+        let snapshot = std::env::args().any(|a| a == "--snap");
+        Compositor3d::with_streaming(if snapshot {
+            Streaming::Immediate
+        } else {
+            Streaming::Spread
+        })
+    }
+
+    pub fn with_streaming(streaming: Streaming) -> Compositor3d {
         Compositor3d {
             uploaded_generation: 0,
             resources: None,
+            tiles: None,
+            streaming,
+            waiting_for_pyramid: false,
+            terrain_uniform: [0.0, 1.0, 1.0, 0.0],
         }
+    }
+
+    pub fn set_streaming(&mut self, streaming: Streaming) {
+        self.streaming = streaming;
+    }
+
+    /// The terrain tiles on the GPU, if any (the bench reads its figures).
+    pub(crate) fn terrain_tiles(&self) -> Option<&TerrainTiles> {
+        self.tiles.as_ref()
+    }
+
+    /// Brings the camera's terrain tiles towards the GPU and chooses what this frame draws.
+    pub(crate) fn prepare_terrain(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        terrain: Option<&Arc<Project>>,
+        view: Option<&LodView>,
+        z_scale: f32,
+    ) {
+        let key = terrain.and_then(|p| terrain_gpu::terrain_key(p));
+        self.waiting_for_pyramid = terrain.is_some() && key.is_none();
+        let (Some(project), Some(key), Some(view)) = (terrain, key, view) else {
+            self.tiles = None;
+            return;
+        };
+        if self.tiles.as_ref().is_none_or(|t| t.key() != key) {
+            self.tiles = TerrainTiles::new(Arc::clone(project), device.limits().max_buffer_size);
+        }
+        let Some(tiles) = self.tiles.as_mut() else {
+            return;
+        };
+        tiles.follow(project);
+        let Some(pyramid) = project.terrain.as_ref().and_then(|t| t.pyramid()) else {
+            return;
+        };
+        let selected = terrain_gpu::select(pyramid, view);
+        tiles.prepare(device, queue, &selected, self.streaming);
+        self.terrain_uniform = [tiles.z_min, 1.0 / tiles.z_span, z_scale, 0.0];
     }
 
     pub(crate) fn ensure(
@@ -316,9 +471,44 @@ impl Compositor3d {
             multiview_mask: None,
             cache: None,
         });
+        let terrain_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("redes-3d-terreno"),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_terrain"),
+                compilation_options: Default::default(),
+                buffers: &[Some(terrain_vertex_layout())],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: Some(wgpu::BlendState::REPLACE),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: wgpu::TextureFormat::Depth32Float,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Less),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: Default::default(),
+            multiview_mask: None,
+            cache: None,
+        });
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("redes-3d-uniforme"),
-            size: 80,
+            size: UNIFORM_BYTES,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -347,6 +537,7 @@ impl Compositor3d {
         let depth_view = depth.create_view(&Default::default());
         self.resources = Some(Resources {
             pipeline,
+            terrain_pipeline,
             bind,
             depth,
             depth_view,
@@ -452,6 +643,13 @@ impl Compositor<crate::State> for Compositor3d {
             self.uploaded_generation = snap.generation;
         }
         self.upload_plan(queue, &snap.plan);
+        self.prepare_terrain(
+            device,
+            queue,
+            snap.terrain.as_ref(),
+            snap.lod_view.as_ref(),
+            snap.z_scale,
+        );
         if self.resources.is_none() {
             f.draw_ui();
             return;
@@ -509,6 +707,11 @@ impl Compositor<crate::State> for Compositor3d {
     fn draws_own(&self) -> bool {
         true
     }
+
+    /// Frames keep coming while terrain tiles stream in or the pyramid is being built.
+    fn animating(&self) -> bool {
+        self.waiting_for_pyramid || self.tiles.as_ref().is_some_and(TerrainTiles::busy)
+    }
 }
 
 impl Compositor3d {
@@ -527,10 +730,11 @@ impl Compositor3d {
             return;
         };
         let [vx, vy, vw, vh] = viewport;
-        let mut uniform = [0f32; 20];
+        let mut uniform = [0f32; UNIFORM_BYTES as usize / 4];
         uniform[..16].copy_from_slice(view_proj);
         uniform[16..19].copy_from_slice(&[0.45, 0.52, 0.72]);
         uniform[19] = 1.0;
+        uniform[20..24].copy_from_slice(&self.terrain_uniform);
         queue.write_buffer(&r.uniform, 0, bytemap(&uniform));
 
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -563,6 +767,11 @@ impl Compositor3d {
         });
         pass.set_viewport(vx as f32, vy as f32, vw as f32, vh as f32, 0.0, 1.0);
         pass.set_scissor_rect(vx, vy, vw, vh);
+        if let Some(tiles) = &self.tiles {
+            pass.set_pipeline(&r.terrain_pipeline);
+            pass.set_bind_group(0, &r.bind, &[]);
+            tiles.draw(&mut pass);
+        }
         if let Some(b) = &r.scene {
             pass.set_pipeline(&r.pipeline);
             pass.set_bind_group(0, &r.bind, &[]);
@@ -663,6 +872,49 @@ mod tests {
             let end = (d.mesh.first_index + d.mesh.index_count) as usize * 4;
             assert!(end <= all.scene.indices.len());
         }
+    }
+
+    /// F21-06 part B: the scene never carries the terrain (its whole mesh took 5.6 GB at 5 M
+    /// points); the terrain goes as the tiles the camera selects, and only with its layer on.
+    #[test]
+    fn the_terrain_goes_as_selected_tiles_not_in_the_scene() {
+        let p = std::sync::Arc::new(redes_core::demo_city::ciudad());
+        let t = p.terrain.as_ref().expect("the city has a terrain");
+        t.ensure_pyramid();
+        let mut cam = redes_core::view::Camera {
+            viewport: [900.0, 600.0],
+            ..Default::default()
+        };
+        cam.fit(&p);
+        let mut with = Geometry::default();
+        with.load(&p, Layers::default());
+        with.set_terrain(&p, true);
+        with.set_camera(&cam);
+        let mut without = Geometry::default();
+        without.load(
+            &p,
+            Layers {
+                terreno: false,
+                ..Default::default()
+            },
+        );
+        without.set_terrain(&p, false);
+        without.set_camera(&cam);
+        assert_eq!(
+            with.scene.indices.len(),
+            without.scene.indices.len(),
+            "no terrain triangles in the scene"
+        );
+        let selected = with.terrain_selection();
+        assert!(!selected.is_empty(), "the camera selects terrain tiles");
+        assert!(with.terrain_triangles() > 0);
+        assert!(with.terrain_triangles() <= redes_core::terrain_tiles::TERRAIN_TRIANGLE_BUDGET);
+        assert!(
+            without.terrain_selection().is_empty(),
+            "layer off: no tiles"
+        );
+        let snap = with.take(0);
+        assert!(snap.terrain.is_some() && snap.lod_view.is_some());
     }
 
     /// Rebuilding without changes in the pieces generates none (F14-06).

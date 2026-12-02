@@ -108,7 +108,7 @@ construcción** (adiós a los artefactos del pintor).
     radio en pantalla: ≥ 14 pt completo, ≥ 3 pt simple, el resto caja. El umbral de 14 pt es el
     mismo que usa el pintor.
   - **Recorte por tronco de visión:** cada objeto lleva su caja. La geometría fija (tuberías,
-    calles, manzanas y terreno) va en lotes indexados en una rejilla de 16 × 16, cada uno con su
+    calles y manzanas; el terreno va por teselas desde F21-06 parte B) va en lotes indexados en una rejilla de 16 × 16, cada uno con su
     caja.
   - **Plan por cámara.** `scene3d::plan` recorta, elige el LOD y agrupa las instancias por
     prototipo. Lo calcula `Geometry::set_camera`: mover la cámara solo rehace el plan y el búfer de
@@ -196,10 +196,54 @@ aristas donde decide el desempate) y prueba unos 8 triángulos por consulta a cu
   lee de ahí. Si no está, la app la construye en un hilo aparte (los terrenos de hasta 400 000
   triángulos, al abrir, para que `--snap` sea determinista) y la deja en su archivo.
 - El pintor dibuja el corte de la pirámide con 30 000 triángulos en vez de la copia aligerada de
-  ~23 700, que perdía cimas (`thinned` queda solo mientras se construye la pirámide). El pase
-  `--gpu3d` sigue dibujando el TIN entero: dibujar las teselas en la GPU es la parte B de F21-06.
+  ~23 700, que perdía cimas (`thinned` queda solo mientras se construye la pirámide).
 - `z_at`, el perfil y `validar` leen siempre el TIN completo (prueba
   `levels_of_detail_do_not_change_heights_profile_or_validation`).
+
+### Parte B: las teselas en la GPU (`--gpu3d`)
+
+La escena 3D (`scene3d::Scene`) ya **no lleva el terreno**: a 5 M puntos su malla entera pedía
+5,6 GB de RAM y 1,2 GB de GPU. El terreno va aparte, por teselas (`redes_core::terrain_tiles`, lo
+que no depende de la GPU, y `redes-app/src/terrain_gpu.rs`, los búferes):
+
+- **Selección por frame.** `Geometry::set_camera` arma el `LodView` de la cámara
+  (`terrain_tiles::lod_view`: cinco planos del tronco, el de detrás y los cuatro laterales, llevados
+  de la exageración vertical a la cota real y de local a absoluto; píxeles por radián multiplicados
+  por la exageración, porque el error de una tesela es vertical) y el compositor elige
+  `select_tiles(vista, 1 000 000 triángulos)` con 1,5 px de tolerancia.
+- **Búferes por tesela.** Cada tesela en su nivel es una malla indexada con vértices compartidos de
+  16 bytes (posición `f32` con el origen restado en `f64`, normal en 4 × snorm8) e índices `u32`:
+  unos 21 bytes por triángulo. `tile_chunks` la parte en trozos si algún búfer pasaría del
+  `max_buffer_size` del dispositivo (prueba `no_tile_buffer_passes_a_small_device_limit`, con un
+  límite de 4 KB). Una tesela de 32 768 triángulos pesa ~0,7 MB.
+- **Caché LRU.** Cada tesela se sube una vez, la primera vez que se elige. `TileResidency` lleva los
+  bytes y el último frame en que se dibujó cada una; para admitir otra desaloja las menos
+  recientes, nunca una que dibuja el frame actual ni la raíz (fijada: es el respaldo de último
+  recurso). Presupuesto `tile_cache_budget`: la mitad del `max_buffer_size` del dispositivo, entre
+  64 y 256 MB (wgpu no informa la memoria de vídeo; con los 256 MB que pide Rune son 128 MB, unas
+  seis veces la selección más grande).
+- **Subidas repartidas.** Un hilo aparte arma las teselas (normales y bytes) y el compositor sube
+  como mucho 6 por frame o 12 MB (`UPLOAD_CAP`; una tesela mayor va sola), con 12 pedidas en
+  vuelo. Mientras una tesela no llega se dibuja su antecesora residente más cercana, que tapa a
+  sus descendientes (`tiles_to_draw`, sin solapes). El compositor pide frames (`animating`) hasta
+  que todo lo elegido está en la GPU. Una captura `--snap` es un solo frame: ahí las teselas se
+  arman y suben todas antes de dibujar (`Streaming::Immediate`).
+- **Normales.** `TerrainShading` calcula una normal por vértice sobre el TIN completo (media
+  ponderada por área), partida en las líneas de quiebre: un vértice de quiebre tiene una normal por
+  cuña entre sus aristas de quiebre, así la quebrada y el corte conservan la arista viva. Al salir
+  del TIN completo y no de cada tesela, un vértice compartido sombrea igual en todas las teselas y
+  niveles: sin costuras (prueba `a_shared_vertex_has_the_same_normal_in_every_tile`). El sombreado
+  es lambertiano con la rampa hipsométrica del pintor y la normal corregida por la exageración; el
+  *hillshade* completo es F21-01.
+- **La red encima**, en el mismo pase con profundidad: primero el terreno y luego la escena. Apagar
+  la capa Terreno (o `--sin-terreno`) lo quita, como antes, para ver lo enterrado.
+- **Pruebas:** `the_camera_view_sees_what_is_in_front_and_not_behind`,
+  `the_camera_selection_stays_within_budget_and_view`,
+  `the_lru_keeps_its_budget_and_what_this_frame_draws`, `the_upload_cap_spreads_the_tiles_over_frames`,
+  `a_missing_tile_is_drawn_by_its_nearest_resident_ancestor_without_overlap`,
+  `a_far_from_origin_terrain_keeps_its_millimetres` (sitio a 9 800 km del ecuador, < 0,1 mm),
+  `a_breakline_keeps_a_sharp_edge_in_the_normals`, `the_tile_cache_is_sized_from_the_device` y, en
+  la app, `the_terrain_goes_as_selected_tiles_not_in_the_scene`. Cifras en docs/21 §4.16.
 
 ## Estado final de las cinco fases
 

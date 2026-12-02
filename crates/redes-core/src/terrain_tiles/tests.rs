@@ -1,0 +1,356 @@
+use super::*;
+use crate::demo_terrain::{self, BENCH_SEED};
+use crate::terrain::{SurfacePoint, TinInput, VerticalDatum};
+
+/// The bench site with small tiles: several levels from a few thousand points.
+fn bench() -> (Terrain, TerrainPyramid, TerrainShading) {
+    let survey = demo_terrain::bench_survey(30_000, BENCH_SEED);
+    let t =
+        Terrain::triangulate("banco", 32717, VerticalDatum::Egm2008, survey.tin_input()).unwrap();
+    let pyramid = TerrainPyramid::build_with_leaf_size(&t, 2_048);
+    let shading = TerrainShading::build(&t);
+    (t, pyramid, shading)
+}
+
+fn read_f32(b: &[u8], at: usize) -> f32 {
+    f32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]])
+}
+
+/// Every vertex of the chunks: position bits and normal.
+fn decoded(chunks: &[TileChunk]) -> Vec<([u32; 3], [i8; 3])> {
+    chunks
+        .iter()
+        .flat_map(|c| c.vertices.chunks_exact(TILE_VERTEX_BYTES))
+        .map(|v| {
+            let pos = [0, 1, 2].map(|k| read_f32(v, k * 4).to_bits());
+            let normal = [0, 1, 2].map(|k| v[12 + k] as i8);
+            (pos, normal)
+        })
+        .collect()
+}
+
+fn triangles(chunks: &[TileChunk]) -> usize {
+    chunks.iter().map(|c| c.index_count() as usize / 3).sum()
+}
+
+#[test]
+fn no_tile_buffer_passes_a_small_device_limit() {
+    let (t, p, s) = bench();
+    let origin = P2::new(t.bbox.xmin, t.bbox.ymin);
+    let root = p.root().unwrap();
+    let limit = 4_096;
+    for node in [root, 0, p.nodes().len() as u32 / 2] {
+        let want = p.nodes()[node as usize].triangle_count;
+        let whole = tile_chunks(&t, &p, &s, node, origin, u64::MAX);
+        assert_eq!(whole.len(), 1, "a tile fits one buffer of a normal device");
+        assert_eq!(triangles(&whole), want);
+        let small = tile_chunks(&t, &p, &s, node, origin, limit);
+        assert!(small.len() > 1, "node {node} is split");
+        for c in &small {
+            assert!(
+                c.vertices.len() as u64 <= limit,
+                "vertices {}",
+                c.vertices.len()
+            );
+            assert!(
+                c.indices.len() as u64 <= limit,
+                "indices {}",
+                c.indices.len()
+            );
+            let n = (c.vertices.len() / TILE_VERTEX_BYTES) as u32;
+            assert!(
+                c.indices
+                    .chunks_exact(4)
+                    .all(|i| u32::from_le_bytes([i[0], i[1], i[2], i[3]]) < n),
+                "an index points outside its own chunk"
+            );
+        }
+        assert_eq!(triangles(&small), want, "no triangle lost in the split");
+    }
+}
+
+/// docs/15: the origin is subtracted in f64 and only then cast. A site 9 800 km north keeps its
+/// millimetres; subtracting in f32 would move vertices by up to half a metre.
+#[test]
+fn a_far_from_origin_terrain_keeps_its_millimetres() {
+    let (e0, n0) = (712_345.678, 9_812_345.678);
+    let mut points = Vec::new();
+    for j in 0..40 {
+        for i in 0..40 {
+            let (e, n) = (e0 + i as f64 * 1.0037, n0 + j as f64 * 0.9973);
+            points.push(SurfacePoint::new(e, n, 2_480.0 + (i + j) as f64 * 0.01));
+        }
+    }
+    let t = Terrain::build("lejos", 32717, points);
+    let p = TerrainPyramid::build_with_leaf_size(&t, 512);
+    let s = TerrainShading::build(&t);
+    let origin = P2::new(712_300.0, 9_812_300.0);
+    let mut checked = 0;
+    for node in 0..p.nodes().len() as u32 {
+        let mesh = p.tile_mesh(&t, node);
+        let chunks = tile_chunks(&t, &p, &s, node, origin, u64::MAX);
+        let got = decoded(&chunks);
+        for v in &mesh.vertices {
+            let q = t.points[*v as usize];
+            let want = [q.e - origin.x, q.n - origin.y];
+            let best = got
+                .iter()
+                .map(|(pos, _)| {
+                    let x = f32::from_bits(pos[0]) as f64 - want[0];
+                    let y = f32::from_bits(pos[1]) as f64 - want[1];
+                    x.hypot(y)
+                })
+                .fold(f64::INFINITY, f64::min);
+            assert!(best < 1e-4, "vertex {v} moved {best} m");
+            checked += 1;
+        }
+    }
+    assert!(checked > 1_000);
+}
+
+/// A V gully with a breakline along its bottom: the bottom vertices keep one normal per side
+/// (a sharp edge); without the breakline they get one averaged normal (a soft one).
+#[test]
+fn a_breakline_keeps_a_sharp_edge_in_the_normals() {
+    let points: Vec<SurfacePoint> = (0..21)
+        .flat_map(|j| {
+            (0..21).map(move |i| {
+                let x = i as f64 * 5.0;
+                SurfacePoint::new(x, j as f64 * 5.0, 100.0 + (x - 50.0).abs() * 0.5)
+            })
+        })
+        .collect();
+    let bottom: Vec<[u32; 2]> = (0..20).map(|j| [j * 21 + 10, (j + 1) * 21 + 10]).collect();
+    let with_line = Terrain::triangulate(
+        "quebrada",
+        32717,
+        VerticalDatum::Egm2008,
+        TinInput {
+            points: points.clone(),
+            constraints: bottom,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let without = Terrain::build("quebrada", 32717, points);
+    let vertex = 10 * 21 + 10;
+    let west = vertex - 1;
+    let east = vertex + 1;
+    let north = vertex + 21;
+
+    let sharp = TerrainShading::build(&with_line);
+    let (w, _) = sharp.normal_at(&with_line, vertex, west, north);
+    let (e, _) = sharp.normal_at(&with_line, vertex, north, east);
+    assert!(w[0] > 40, "the west slope faces east: {w:?}");
+    assert!(e[0] < -40, "the east slope faces west: {e:?}");
+
+    let soft = TerrainShading::build(&without);
+    let (n, wedge) = soft.normal_at(&without, vertex, west, north);
+    assert_eq!(wedge, SMOOTH);
+    assert!(
+        n[0].abs() < w[0] / 2,
+        "averaged across the bottom: {n:?} vs {w:?}"
+    );
+}
+
+/// A vertex shared by two tiles (any levels) shades the same in both: no seams at the borders.
+#[test]
+fn a_shared_vertex_has_the_same_normal_in_every_tile() {
+    let (t, p, s) = bench();
+    let origin = P2::new(t.bbox.xmin, t.bbox.ymin);
+    let mut normals: HashMap<[u32; 3], HashSet<[i8; 3]>> = HashMap::new();
+    for node in 0..p.nodes().len() as u32 {
+        for (pos, normal) in decoded(&tile_chunks(&t, &p, &s, node, origin, u64::MAX)) {
+            normals.entry(pos).or_default().insert(normal);
+        }
+    }
+    let crease_positions: HashSet<[u32; 3]> = s
+        .creases
+        .keys()
+        .map(|&v| {
+            let q = t.points[v as usize];
+            [
+                ((q.e - origin.x) as f32).to_bits(),
+                ((q.n - origin.y) as f32).to_bits(),
+                (q.z as f32).to_bits(),
+            ]
+        })
+        .collect();
+    let mismatched = normals
+        .iter()
+        .filter(|(pos, set)| set.len() > 1 && !crease_positions.contains(*pos))
+        .count();
+    assert_eq!(mismatched, 0, "vertices with two normals across tiles");
+}
+
+fn view_camera() -> Camera {
+    Camera {
+        target: [100.0, 50.0, 2_000.0],
+        azimuth: 30.0,
+        elevation: 25.0,
+        distance: 400.0,
+        viewport: [900.0, 600.0],
+        z_scale: 2.6,
+        ..Camera::default()
+    }
+}
+
+fn inside(view: &LodView, p: [f64; 3]) -> bool {
+    view.frustum
+        .iter()
+        .all(|[a, b, c, d]| a * p[0] + b * p[1] + c * p[2] + d >= 0.0)
+}
+
+#[test]
+fn the_camera_view_sees_what_is_in_front_and_not_behind() {
+    let origin = P2::new(500_000.0, 9_800_000.0);
+    let cam = view_camera();
+    let view = lod_view(&cam, origin, 1.5);
+    let target = [500_100.0, 9_800_050.0, 2_000.0];
+    assert!(inside(&view, target), "the target is in view");
+    let eye = view.eye;
+    let behind = [
+        2.0 * eye[0] - target[0],
+        2.0 * eye[1] - target[1],
+        2.0 * eye[2] - target[2],
+    ];
+    assert!(!inside(&view, behind), "behind the camera is out");
+    let aside = [
+        target[0] - 2_000.0 * 30f64.to_radians().sin(),
+        target[1] + 2_000.0 * 30f64.to_radians().cos(),
+        2_000.0,
+    ];
+    assert!(!inside(&view, aside), "far to the side is out");
+    let local_eye = cam.eye();
+    assert!((eye[0] - (local_eye[0] + origin.x)).abs() < 1e-6);
+    assert!(
+        (eye[2] - (2_000.0 + (local_eye[2] - 2_000.0) / 2.6)).abs() < 1e-6,
+        "the eye at real height"
+    );
+    let flat = lod_view(
+        &Camera {
+            z_scale: 1.0,
+            ..cam
+        },
+        origin,
+        1.5,
+    );
+    assert!(
+        (view.pixels_per_radian / flat.pixels_per_radian - 2.6).abs() < 1e-9,
+        "the vertical error grows with the exaggeration"
+    );
+}
+
+/// The real camera over the bench pyramid: a close view leaves tiles out and stays within the
+/// triangle budget.
+#[test]
+fn the_camera_selection_stays_within_budget_and_view() {
+    let (t, p, _) = bench();
+    let origin = P2::new(t.bbox.xmin, t.bbox.ymin);
+    let root = &p.nodes()[p.root().unwrap() as usize];
+    let cam = Camera {
+        target: [200.0, 200.0, root.bounds.min[2]],
+        distance: 300.0,
+        viewport: [900.0, 600.0],
+        z_scale: 2.0,
+        ..Camera::default()
+    };
+    let view = lod_view(&cam, origin, 1.0);
+    let everything = p.select_tiles(
+        &LodView {
+            frustum: Vec::new(),
+            ..view.clone()
+        },
+        usize::MAX,
+    );
+    let seen = p.select_tiles(&view, usize::MAX);
+    assert!(
+        selected_triangles(&p, &seen) < selected_triangles(&p, &everything),
+        "the frustum leaves tiles out"
+    );
+    let budget = root.triangle_count * 2;
+    assert!(selected_triangles(&p, &p.select_tiles(&view, budget)) <= budget);
+}
+
+#[test]
+fn the_lru_keeps_its_budget_and_what_this_frame_draws() {
+    let mut r = TileResidency::new(100);
+    r.pin(0);
+    assert_eq!(r.admit(0, 30, 1), Some(vec![]));
+    assert_eq!(r.admit(1, 30, 1), Some(vec![]));
+    assert_eq!(r.admit(2, 30, 2), Some(vec![]));
+    assert_eq!(r.used(), 90);
+    r.touch(1, 3);
+    // Tile 2 was drawn at frame 2, tile 1 at 3: the least recent goes first; the root stays.
+    assert_eq!(r.admit(3, 30, 4), Some(vec![2]));
+    assert!(r.used() <= r.budget());
+    assert!(r.contains(0) && r.contains(1) && r.contains(3));
+    // Everything but the root drawn this frame: no room, nothing changes.
+    r.touch(1, 5);
+    r.touch(3, 5);
+    assert_eq!(r.admit(4, 30, 5), None);
+    assert_eq!(r.used(), 90);
+    assert!(!r.contains(4));
+    // Too big for the budget at all.
+    assert_eq!(r.admit(5, 101, 6), None);
+    // A later frame frees the old ones, least recent first, as many as needed.
+    assert_eq!(r.admit(6, 70, 6), Some(vec![1, 3]));
+    assert_eq!(r.used(), 100);
+    for frame in 7..40 {
+        r.admit(frame as u32 + 100, 10 + frame % 25, frame);
+        assert!(r.used() <= r.budget(), "frame {frame}: {} bytes", r.used());
+        assert!(r.contains(0), "the pinned root is never evicted");
+    }
+}
+
+#[test]
+fn the_upload_cap_spreads_the_tiles_over_frames() {
+    let five = 5 * MB;
+    assert_eq!(uploads_this_frame(&[five; 10], UPLOAD_CAP), 2);
+    assert_eq!(uploads_this_frame(&[MB; 10], UPLOAD_CAP), UPLOAD_CAP.tiles);
+    assert_eq!(
+        uploads_this_frame(&[40 * MB, MB], UPLOAD_CAP),
+        1,
+        "a large tile still goes, alone"
+    );
+    assert_eq!(uploads_this_frame(&[], UPLOAD_CAP), 0);
+}
+
+#[test]
+fn a_missing_tile_is_drawn_by_its_nearest_resident_ancestor_without_overlap() {
+    // 0 is the root; 1 and 2 its children; 3 and 4 children of 1.
+    let parents = vec![None, Some(0), Some(0), Some(1), Some(1)];
+    let sel = |nodes: &[u32]| -> Vec<SelectedTile> {
+        nodes
+            .iter()
+            .map(|&node| SelectedTile { node, level: 0 })
+            .collect()
+    };
+    let resident = |set: &'static [u32]| move |n: u32| set.contains(&n);
+    assert_eq!(
+        tiles_to_draw(&sel(&[3, 4, 2]), resident(&[0, 3, 4, 2]), &parents),
+        vec![2, 3, 4]
+    );
+    assert_eq!(
+        tiles_to_draw(&sel(&[3, 4, 2]), resident(&[0, 1, 3, 2]), &parents),
+        vec![1, 2],
+        "4 is missing: its parent 1 stands in and hides 3"
+    );
+    assert_eq!(
+        tiles_to_draw(&sel(&[3, 4, 2]), resident(&[0]), &parents),
+        vec![0]
+    );
+    assert!(tiles_to_draw(&sel(&[3]), resident(&[]), &parents).is_empty());
+}
+
+#[test]
+fn the_tile_cache_is_sized_from_the_device() {
+    assert_eq!(tile_cache_budget(256 * MB), 128 * MB);
+    assert_eq!(tile_cache_budget(16 * MB), 64 * MB);
+    assert_eq!(tile_cache_budget(u64::MAX), 256 * MB);
+    let selection_bytes = TERRAIN_TRIANGLE_BUDGET as u64 * 24;
+    assert!(
+        selection_bytes * 2 <= tile_cache_budget(0),
+        "the largest selection fits twice in the smallest cache"
+    );
+}

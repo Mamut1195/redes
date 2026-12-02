@@ -1,0 +1,328 @@
+//! The terrain of the 3D pass as GPU tiles (F21-06 part B).
+//!
+//! Each frame the camera selects a cut of the terrain's pyramid; every tile of that cut is built
+//! once on a worker thread (vertices, shading normals, buffers within the device limit),
+//! uploaded a few per frame and kept in an LRU under a GPU budget sized from the device
+//! (`redes_core::terrain_tiles`). A tile still on its way is drawn by its nearest resident
+//! ancestor; the pinned root is always there. Nothing here builds the whole terrain mesh.
+
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::mpsc::{Receiver, Sender};
+use std::sync::{Arc, OnceLock};
+
+use redes_core::model::Project;
+use redes_core::terrain_lod::{LodView, SelectedTile, TerrainPyramid};
+use redes_core::terrain_tiles::{
+    self, TERRAIN_TRIANGLE_BUDGET, TerrainShading, TileChunk, TileResidency, UPLOAD_CAP,
+};
+
+/// Builds the selection the 3D pass draws for `view`: the camera's cut of the pyramid within the
+/// triangle budget.
+pub fn select(pyramid: &TerrainPyramid, view: &LodView) -> Vec<SelectedTile> {
+    pyramid.select_tiles(view, TERRAIN_TRIANGLE_BUDGET)
+}
+
+/// How tiles reach the GPU: a few per frame from the worker (the window), or every missing one
+/// built in place before the frame (a `--snap` capture and the bench's first frame).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Streaming {
+    Spread,
+    Immediate,
+}
+
+/// Requests in flight to the worker: enough to keep it busy, few enough that a camera move does
+/// not leave a long queue of tiles nobody wants any more.
+const MAX_IN_FLIGHT: usize = 12;
+
+struct GpuChunk {
+    vertices: wgpu::Buffer,
+    indices: wgpu::Buffer,
+    index_count: u32,
+}
+
+type Built = (u32, Vec<TileChunk>);
+
+/// What the worker needs: the project (the terrain is inside) and the shading shared with the
+/// frame, built once by whichever needs it first.
+#[derive(Clone)]
+struct Source {
+    project: Arc<Project>,
+    shading: Arc<OnceLock<TerrainShading>>,
+    max_buffer: u64,
+}
+
+impl Source {
+    fn build(&self, node: u32) -> Option<Vec<TileChunk>> {
+        let t = self.project.terrain.as_ref()?;
+        let pyramid = t.pyramid()?;
+        let shading = self.shading.get_or_init(|| TerrainShading::build(t));
+        Some(terrain_tiles::tile_chunks(
+            t,
+            pyramid,
+            shading,
+            node,
+            self.project.origin,
+            self.max_buffer,
+        ))
+    }
+}
+
+fn spawn_worker(source: Source) -> (Sender<u32>, Receiver<Built>) {
+    let (request, requests) = std::sync::mpsc::channel::<u32>();
+    let (deliver, delivered) = std::sync::mpsc::channel::<Built>();
+    std::thread::spawn(move || {
+        for node in requests {
+            let Some(chunks) = source.build(node) else {
+                continue;
+            };
+            if deliver.send((node, chunks)).is_err() {
+                break;
+            }
+        }
+    });
+    (request, delivered)
+}
+
+/// The tiles of one terrain on one device.
+pub struct TerrainTiles {
+    /// Identity of the terrain: its pyramid, shared by every clone of the project.
+    key: usize,
+    source: Source,
+    parents: Vec<Option<u32>>,
+    root: Option<u32>,
+    residency: TileResidency,
+    buffers: HashMap<u32, Vec<GpuChunk>>,
+    request: Sender<u32>,
+    delivered: Receiver<Built>,
+    in_flight: HashSet<u32>,
+    ready: VecDeque<Built>,
+    frame: u64,
+    /// Tiles drawn by the last frame and their triangles.
+    drawn: Vec<u32>,
+    drawn_triangles: u64,
+    /// The last frame drew a stand-in or left a selected tile out: more frames are needed.
+    incomplete: bool,
+    pub z_min: f32,
+    pub z_span: f32,
+}
+
+/// The identity of a project's terrain for the tile cache, once its pyramid is there.
+pub fn terrain_key(project: &Project) -> Option<usize> {
+    let pyramid = project.terrain.as_ref()?.pyramid()?;
+    Some(pyramid as *const TerrainPyramid as usize)
+}
+
+impl TerrainTiles {
+    /// Tiles for the terrain of `project` (which has its pyramid) on a device whose buffers may
+    /// take `max_buffer` bytes.
+    pub fn new(project: Arc<Project>, max_buffer: u64) -> Option<TerrainTiles> {
+        let key = terrain_key(&project)?;
+        let t = project.terrain.as_ref()?;
+        let pyramid = t.pyramid()?;
+        let root = pyramid.root();
+        let (z_min, z_max) = root
+            .map(|r| {
+                let b = pyramid.nodes()[r as usize].bounds;
+                (b.min[2], b.max[2])
+            })
+            .unwrap_or((0.0, 1.0));
+        let mut residency = TileResidency::new(terrain_tiles::tile_cache_budget(max_buffer));
+        if let Some(r) = root {
+            residency.pin(r);
+        }
+        let parents = terrain_tiles::parents(pyramid);
+        let source = Source {
+            project,
+            shading: Arc::new(OnceLock::new()),
+            max_buffer,
+        };
+        let (request, delivered) = spawn_worker(source.clone());
+        Some(TerrainTiles {
+            key,
+            source,
+            parents,
+            root,
+            residency,
+            buffers: HashMap::new(),
+            request,
+            delivered,
+            in_flight: HashSet::new(),
+            ready: VecDeque::new(),
+            frame: 0,
+            drawn: Vec::new(),
+            drawn_triangles: 0,
+            incomplete: false,
+            z_min: z_min as f32,
+            z_span: (z_max - z_min).max(1e-3) as f32,
+        })
+    }
+
+    pub fn key(&self) -> usize {
+        self.key
+    }
+
+    /// A clone of the project (an edit) shares the terrain: the worker moves to it so the old
+    /// project is not kept alive; the tiles stay.
+    pub fn follow(&mut self, project: &Arc<Project>) {
+        if Arc::ptr_eq(&self.source.project, project) {
+            return;
+        }
+        self.source.project = Arc::clone(project);
+        let (request, delivered) = spawn_worker(self.source.clone());
+        self.request = request;
+        self.delivered = delivered;
+        self.in_flight.clear();
+    }
+
+    /// Brings the selected tiles towards the GPU and decides what this frame draws.
+    pub fn prepare(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        selected: &[SelectedTile],
+        streaming: Streaming,
+    ) {
+        self.frame += 1;
+        let frame = self.frame;
+        for s in selected {
+            self.residency.touch(s.node, frame);
+        }
+        let missing: Vec<u32> = self
+            .root
+            .into_iter()
+            .chain(selected.iter().map(|s| s.node))
+            .filter(|n| !self.residency.contains(*n))
+            .collect();
+        match streaming {
+            Streaming::Immediate => {
+                for node in missing {
+                    if let Some(chunks) = self.source.build(node) {
+                        self.upload(device, queue, node, chunks, frame);
+                    }
+                }
+            }
+            Streaming::Spread => {
+                self.ready.extend(self.delivered.try_iter());
+                for node in missing {
+                    if self.in_flight.len() >= MAX_IN_FLIGHT {
+                        break;
+                    }
+                    let waiting = self.ready.iter().any(|(n, _)| *n == node);
+                    if !waiting && self.in_flight.insert(node) && self.request.send(node).is_err() {
+                        self.in_flight.remove(&node);
+                    }
+                }
+                let sizes: Vec<u64> = self
+                    .ready
+                    .iter()
+                    .map(|(_, c)| terrain_tiles::chunks_bytes(c))
+                    .collect();
+                for _ in 0..terrain_tiles::uploads_this_frame(&sizes, UPLOAD_CAP) {
+                    let Some((node, chunks)) = self.ready.pop_front() else {
+                        break;
+                    };
+                    self.in_flight.remove(&node);
+                    self.upload(device, queue, node, chunks, frame);
+                }
+            }
+        }
+        let resident = |n: u32| self.buffers.contains_key(&n);
+        self.drawn = terrain_tiles::tiles_to_draw(selected, resident, &self.parents);
+        let selected_set: HashSet<u32> = selected.iter().map(|s| s.node).collect();
+        self.incomplete = self.drawn.len() != selected.len()
+            || self.drawn.iter().any(|n| !selected_set.contains(n));
+        self.drawn_triangles = self
+            .drawn
+            .iter()
+            .flat_map(|n| &self.buffers[n])
+            .map(|c| u64::from(c.index_count / 3))
+            .sum();
+    }
+
+    fn upload(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        node: u32,
+        chunks: Vec<TileChunk>,
+        frame: u64,
+    ) {
+        let bytes = terrain_tiles::chunks_bytes(&chunks);
+        let Some(evicted) = self.residency.admit(node, bytes, frame) else {
+            return;
+        };
+        for n in evicted {
+            self.buffers.remove(&n);
+        }
+        let buffer = |label: &str, data: &[u8], usage: wgpu::BufferUsages| {
+            let b = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size: (data.len() as u64).max(4),
+                usage: usage | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            queue.write_buffer(&b, 0, data);
+            b
+        };
+        let gpu = chunks
+            .iter()
+            .map(|c| GpuChunk {
+                vertices: buffer(
+                    "redes-terreno-vertices",
+                    &c.vertices,
+                    wgpu::BufferUsages::VERTEX,
+                ),
+                indices: buffer(
+                    "redes-terreno-indices",
+                    &c.indices,
+                    wgpu::BufferUsages::INDEX,
+                ),
+                index_count: c.index_count(),
+            })
+            .collect();
+        self.buffers.insert(node, gpu);
+    }
+
+    /// Draws the tiles `prepare` chose, with the terrain pipeline already set.
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        for n in &self.drawn {
+            for c in &self.buffers[n] {
+                pass.set_vertex_buffer(0, c.vertices.slice(..));
+                pass.set_index_buffer(c.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..c.index_count, 0, 0..1);
+            }
+        }
+    }
+
+    /// More frames are needed: tiles on their way or a stand-in drawn.
+    pub fn busy(&self) -> bool {
+        self.incomplete || !self.in_flight.is_empty() || !self.ready.is_empty()
+    }
+
+    pub fn drawn_triangles(&self) -> u64 {
+        self.drawn_triangles
+    }
+
+    pub fn drawn_tiles(&self) -> usize {
+        self.drawn.len()
+    }
+
+    /// GPU bytes of the resident tiles (never above the budget).
+    pub fn resident_bytes(&self) -> u64 {
+        self.residency.used()
+    }
+
+    pub fn budget_bytes(&self) -> u64 {
+        self.residency.budget()
+    }
+
+    /// Bytes of the largest buffer created.
+    pub fn largest_buffer(&self) -> u64 {
+        self.buffers
+            .values()
+            .flatten()
+            .map(|c| c.vertices.size().max(c.indices.size()))
+            .max()
+            .unwrap_or(0)
+    }
+}

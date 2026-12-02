@@ -1812,6 +1812,78 @@ $mutaciones = @(
         Paquete = "redes-cli"
         Destino = "biblioteca_compartida"
         Que = "hornear --catalogo para otra red que la que declara el catalogo (consejo de F20-13, Q3)"
+    },
+    @{
+        Nombre = "teselas-lru-sin-presupuesto"
+        Archivo = "crates/redes-core/src/terrain_tiles.rs"
+        Patron = 'if self\.used - freeable \+ bytes > self\.budget \{'
+        Reemplazo = 'if false {'
+        Prueba = "the_lru_keeps_its_budget_and_what_this_frame_draws"
+        Que = "admitir una tesela aunque no quepa en el presupuesto de GPU (F21-06 B)"
+    },
+    @{
+        Nombre = "teselas-lru-desaloja-lo-dibujado"
+        Archivo = "crates/redes-core/src/terrain_tiles.rs"
+        Patron = 'r\.last_frame < frame && '
+        Reemplazo = ''
+        Prueba = "the_lru_keeps_its_budget_and_what_this_frame_draws"
+        Que = "desalojar teselas que dibuja el frame actual (F21-06 B)"
+    },
+    @{
+        Nombre = "subidas-sin-tope"
+        Archivo = "crates/redes-core/src/terrain_tiles.rs"
+        Patron = 'count >= cap\.tiles \|\| '
+        Reemplazo = ''
+        Prueba = "the_upload_cap_spreads_the_tiles_over_frames"
+        Que = "subir todas las teselas listas en un frame, sin tope (F21-06 B)"
+    },
+    @{
+        Nombre = "seleccion-gpu-sin-origen"
+        Archivo = "crates/redes-core/src/terrain_tiles.rs"
+        Patron = ' - a \* origin\.x - b \* origin\.y'
+        Reemplazo = ''
+        Prueba = "the_camera_view_sees_what_is_in_front_and_not_behind"
+        Que = "dejar los planos del tronco de vision en coordenadas locales (F21-06 B)"
+    },
+    @{
+        Nombre = "seleccion-gpu-sin-exageracion"
+        Archivo = "crates/redes-core/src/terrain_tiles.rs"
+        Patron = '\(2\.0 \* tan_y\) \* k,'
+        Reemplazo = '(2.0 * tan_y),'
+        Prueba = "the_camera_view_sees_what_is_in_front_and_not_behind"
+        Que = "no agrandar el error en pantalla con la exageracion vertical (F21-06 B)"
+    },
+    @{
+        Nombre = "teselas-origen-en-f32"
+        Archivo = "crates/redes-core/src/terrain_tiles.rs"
+        Patron = '\[\(p\.e - origin\.x\) as f32, \(p\.n - origin\.y\) as f32,'
+        Reemplazo = '[p.e as f32 - origin.x as f32, p.n as f32 - origin.y as f32,'
+        Prueba = "a_far_from_origin_terrain_keeps_its_millimetres"
+        Que = "restar el origen UTM en f32 en vez de f64 (docs/15, F21-06 B)"
+    },
+    @{
+        Nombre = "teselas-sin-trocear"
+        Archivo = "crates/redes-core/src/terrain_tiles.rs"
+        Patron = 'if !current\.has_room_for_a_triangle\(limit\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "no_tile_buffer_passes_a_small_device_limit"
+        Que = "no partir una tesela que pasa el max_buffer_size del dispositivo (F21-06 B)"
+    },
+    @{
+        Nombre = "respaldo-solapado"
+        Archivo = "crates/redes-core/src/terrain_tiles.rs"
+        Patron = '\.filter\(\|&n\| !covered\(n\)\)'
+        Reemplazo = '.filter(|_| true)'
+        Prueba = "a_missing_tile_is_drawn_by_its_nearest_resident_ancestor_without_overlap"
+        Que = "dibujar la antecesora de respaldo encima de sus descendientes (F21-06 B)"
+    },
+    @{
+        Nombre = "normales-sin-quiebres"
+        Archivo = "crates/redes-core/src/terrain_tiles.rs"
+        Patron = 'match self\.creases\.get\(&v\) \{'
+        Reemplazo = 'match None::<&Crease> {'
+        Prueba = "a_breakline_keeps_a_sharp_edge_in_the_normals"
+        Que = "suavizar las normales a traves de las lineas de quiebre (F21-06 B)"
     }
 )
 

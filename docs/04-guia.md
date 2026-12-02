@@ -221,7 +221,11 @@ del `.redes`: van en `<nombre>.<hash>.redes-terreno`, a su lado, y la pirámide 
 la vista en `<nombre>.<hash>.redes-teselas` (docs/16). **Para copiar o mandar un proyecto, copie
 también esos archivos**; sin el del terreno el proyecto no abre (`E_TIN_INVALIDO: falta el archivo
 del terreno`). `importar topografia` lee el archivo en streaming y construye la pirámide; acepta
-hasta 50 millones de puntos de TIN (más: `E_TOPO_GRANDE`).
+hasta 50 millones de puntos de TIN (más: `E_TOPO_GRANDE`). Con `--gpu3d` el terreno se dibuja por
+teselas que elige la cámara (más detalle cerca, menos lejos); al acercarse o girar, las teselas
+nuevas llegan en unos pocos frames y mientras tanto se ve una versión más gruesa del mismo
+sitio. Mientras la pirámide de un terreno grande se construye (la primera apertura sin
+`.redes-teselas`) el pase 3D muestra la red sin terreno.
 
 **Catálogo del fabricante (F20-00a, D22).** Las medidas de tubos y accesorios (diámetros
 exterior e interior, espesor, SDR, serie S, PN, longitud de tubo, juntas, deflexión admisible por
@@ -604,6 +608,8 @@ cargo run -p redes-app --release -- --scene detalle `
 - Con `--gpu3d`, un tubo que en pantalla sería más fino que ~2 puntos se dibuja como línea encima
   de la imagen 3D, como en el pintor: la red se lee de lejos aunque esté enterrada (F17-14). De
   cerca vuelve a ser tubo.
+- `--scene terreno-cerca` mira el centro del terreno a 400 m, oblicua: con `--gpu3d` se ven juntas
+  las teselas cercanas a resolución completa y las lejanas más gruesas (F21-06).
 - `--scene unidad` encuadra de cerca una unidad con modelo (sin terreno) y `--scene unidad-corte`
   la corta por su centro (solo sin `--gpu3d`). La unidad es la de `$REDES_OBJETO` (su código, p. ej.
   `SD-001`) o, sin ella, el primer objeto con modelo que no es un pozo (docs/familias/F17-07-planta.md).
@@ -635,7 +641,11 @@ versionan) y las capturas. Una sola etapa: `--banco-terreno abrir|gpu|tin|import
 `--adaptador fallback` usa el adaptador por software (WARP). La etapa `tin` mide también la
 pirámide de teselas (`piramide_ms`, teselas, niveles y triángulos de la raíz) y `abrir` dice si la
 pirámide vino de su caché (`piramide_en_cache`). Cifras y cuellos de botella en docs/21 §4.14 y,
-tras F21-06 parte A, §4.15 (`--salida out\f21-06`).
+tras F21-06 parte A, §4.15 (`--salida out\f21-06`). Desde la parte B la etapa `gpu` dibuja el
+terreno por teselas como la ventana: el primer frame con todas las teselas elegidas (como una
+captura) y la órbita subiéndolas de a pocas; anota los triángulos de terreno, las teselas en la
+GPU (`teselas_gpu_mb`, su presupuesto y el búfer mayor) y cuántos frames dibujaron alguna tesela
+de respaldo mientras llegaba la suya (`frames_con_teselas_en_camino`); §4.16.
 
 ### 5.5 Ver sin abrir la app
 

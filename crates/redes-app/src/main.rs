@@ -12,6 +12,7 @@ mod observaciones;
 mod perfil_panel;
 mod piece_labels;
 mod sheet_link;
+mod terrain_gpu;
 mod validacion;
 
 use std::sync::{Arc, Mutex};
@@ -378,9 +379,10 @@ impl State {
                     self.clave_malla = Some(clave);
                     self.aviso_gpu = g.scene.warning.clone();
                 }
+                g.set_terrain(&self.project, self.layers.terreno);
                 g.set_camera(&self.cam);
                 // La barra de estado cuenta los triángulos que dibuja la GPU con esta cámara.
-                self.scene.tri_count = g.plan.triangles as usize;
+                self.scene.tri_count = g.plan.triangles as usize + g.terrain_triangles();
             }
         }
     }
@@ -1683,6 +1685,7 @@ fn main() {
                 }) as fn(&mut State),
             ),
             ("detalle", camara_detalle as fn(&mut State)),
+            ("terreno-cerca", camera_close_to_terrain as fn(&mut State)),
             ("pueblo", camara_pueblo as fn(&mut State)),
             (
                 "ciudad",
@@ -1863,6 +1866,25 @@ fn main() {
     } else {
         rune::run(spec);
     }
+}
+
+/// Close oblique view of the middle of the terrain, 400 m away: the tiles near the camera at full
+/// resolution and the far ones coarser, to check the level-of-detail cut for cracks (F21-06 B).
+fn camera_close_to_terrain(s: &mut State) {
+    if let Some(t) = &s.project.terrain {
+        let centre = t.bbox.center();
+        let z = t.z_at(centre).unwrap_or_else(|| t.z_range().0);
+        s.cam.target = [
+            centre.x - s.project.origin.x,
+            centre.y - s.project.origin.y,
+            z,
+        ];
+        s.cam.distance = 400.0;
+        s.cam.azimuth = -55.0;
+        s.cam.elevation = 22.0;
+    }
+    s.fitted = true;
+    s.rebuild();
 }
 
 /// Object the focus, cut and explosion scenes show: the one named with `--objeto <código>` (to
