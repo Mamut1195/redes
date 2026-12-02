@@ -392,6 +392,14 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     let start = Instant::now();
     let (p, open_error) = open_project(o)?;
     let open_ms = ms(start);
+    // The app builds a missing pyramid in the background; here it is built in place and timed.
+    let t0 = Instant::now();
+    let pyramid_cached = p.terrain.as_ref().is_some_and(|t| t.pyramid().is_some());
+    if let Some(t) = &p.terrain {
+        t.ensure_pyramid();
+    }
+    let pyramid_ms = ms(t0);
+    let p = Arc::new(p);
     let t0 = Instant::now();
     let gpu = Gpu::new(o.adapter.as_deref())?;
     let init_ms = ms(t0);
@@ -411,13 +419,17 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     let scene_ms = ms(t0);
     let mut cam = app_camera(&p);
     cam.viewport = [TARGET_SIZE.0 as f32, TARGET_SIZE.1 as f32];
+    geom.set_terrain(&p, true);
     geom.set_camera(&cam);
     let scene = Arc::clone(&geom.scene);
     let largest_buffer = (scene.vertices.len() as u64)
         .max(scene.indices.len() as u64)
         .max(scene.instance_buffer_bytes() as u64);
 
-    let mut compositor = crate::gpu3d::Compositor3d::new();
+    // The first frame is a capture's: every selected tile before it is drawn. Then the window's
+    // streaming, a few tiles per frame while the camera orbits.
+    let mut compositor =
+        crate::gpu3d::Compositor3d::with_streaming(crate::terrain_gpu::Streaming::Immediate);
     let t0 = Instant::now();
     compositor.ensure(&gpu.device, TARGET_SIZE, gpu.format);
     compositor.upload_scene(&gpu.device, &gpu.queue, &scene);
@@ -427,10 +439,17 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     gpu.frame(&mut compositor, &geom)?;
     let first_render_ms = ms(t0);
     let first_frame_ms = ms(start);
+    let first_terrain_triangles = compositor
+        .terrain_tiles()
+        .map_or(0, |t| t.drawn_triangles());
+    compositor.set_streaming(crate::terrain_gpu::Streaming::Spread);
 
     let mut frames = Vec::with_capacity(o.frames);
     let mut plan_ms = Vec::with_capacity(o.frames);
     let mut triangles = 0u64;
+    let mut terrain_triangles = 0u64;
+    let mut tiles_gpu = 0u64;
+    let mut stand_in_frames = 0usize;
     for _ in 0..o.frames {
         cam.orbit(360.0 / o.frames as f32, 0.0);
         let t0 = Instant::now();
@@ -438,28 +457,43 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         plan_ms.push(ms(t0));
         gpu.frame(&mut compositor, &geom)?;
         frames.push(ms(t0));
-        triangles = triangles.max(geom.plan.triangles);
+        let tiles = compositor.terrain_tiles();
+        let terrain = tiles.map_or(0, |t| t.drawn_triangles());
+        terrain_triangles = terrain_triangles.max(terrain);
+        triangles = triangles.max(geom.plan.triangles + terrain);
+        tiles_gpu = tiles_gpu.max(tiles.map_or(0, |t| t.resident_bytes()));
+        stand_in_frames += usize::from(tiles.is_some_and(|t| t.busy()));
     }
     let (median, p95) = median_p95(frames);
     let (plan_median, _) = median_p95(plan_ms);
     let limits = gpu.adapter.limits();
+    let tiles = compositor.terrain_tiles();
     Ok(json!({
         "etapa": "gpu",
         "adaptador": gpu.describe(),
         "abrir_ms": open_ms,
         "no_abre": open_error,
+        "piramide_en_cache": pyramid_cached,
+        "piramide_ms": pyramid_ms,
         "iniciar_gpu_ms": init_ms,
         "escena_ms": scene_ms,
         "subir_ms": upload_ms,
         "primer_render_ms": first_render_ms,
         "primer_frame_ms": first_frame_ms,
+        "terreno_primer_frame_triangulos": first_terrain_triangles,
         "frame_mediana_ms": median,
         "frame_p95_ms": p95,
         "fps_mediana": 1000.0 / median,
         "plan_mediana_ms": plan_median,
         "triangulos_max": triangles,
+        "terreno_triangulos_max": terrain_triangles,
+        "frames_con_teselas_en_camino": stand_in_frames,
+        "teselas_dibujadas_ultimo_frame": tiles.map_or(0, |t| t.drawn_tiles()),
+        "teselas_gpu_mb": mb(tiles_gpu),
+        "teselas_presupuesto_mb": mb(tiles.map_or(0, |t| t.budget_bytes())),
+        "teselas_bufer_mayor_mb": mb(tiles.map_or(0, |t| t.largest_buffer())),
         "gpu_pedida_mb": mb(scene.requested_bytes),
-        "gpu_subida_mb": mb(scene.gpu_bytes()),
+        "gpu_subida_mb": mb(scene.gpu_bytes() + tiles_gpu),
         "bufer_mayor_mb": mb(largest_buffer),
         "tope_dispositivo_mb": mb(gpu.device.limits().max_buffer_size),
         "tope_adaptador_mb": mb(limits.max_buffer_size),
@@ -614,6 +648,13 @@ impl Gpu {
         geom: &crate::gpu3d::Geometry,
     ) -> Result<(), String> {
         compositor.upload_plan(&self.queue, &geom.plan);
+        compositor.prepare_terrain(
+            &self.device,
+            &self.queue,
+            geom.terrain.as_ref(),
+            geom.lod_view.as_ref(),
+            geom.z_scale,
+        );
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {

@@ -449,6 +449,48 @@ Presupuestos nuevos en `tests/rendimiento.rs` (~3× lo medido): `z_at` 3 µs (an
 `teselas-sin-picos`, `seleccion-sin-presupuesto`, `seleccion-sin-tronco`, `terreno-ajeno`,
 `cuenta-sin-tope` y `compartida-escritura-directa` (patrón renovado).
 
+### 4.16 Terreno grande después de F21-06 parte B
+
+Mismo banco, máquina y terrenos que §4.14–4.15, el 01/12/2026, release
+(`redes-app --banco-terreno todo --tamanos 1,5 --salida out\f21-06 --tambien nvidia`; WARP a 5 M
+con `--banco-terreno gpu --puntos 5000000 --adaptador fallback --frames 60`). El pase `--gpu3d`
+ya no arma el TIN entero: dibuja las teselas que elige la cámara (docs/16 §Parte B). El primer
+frame sube todas las teselas elegidas antes de dibujar (como una captura); la órbita las sube de
+a pocas. Órbita de 120 frames a 1280 × 800.
+
+| Medida | 1 M antes → después | 5 M antes → después |
+|---|---:|---:|
+| Escena 3D (sin terreno) | 1,07 s → **0,12 s** | 7,0 s → **0,12 s** |
+| GPU pedida / subida | 262 / 256 MB recortada → **45 MB** (escena 33,5 + teselas 11,3) | 1 177 / 249 MB recortada → **47 MB** (teselas 13,5) |
+| Búfer mayor de una tesela / presupuesto de la caché | — → 0,40 MB / 128 MB | — → 0,46 MB / 128 MB |
+| Triángulos dibujados, máximo (terreno) | 2,4 M → **0,82 M** (0,34 M) | recortado → **1,03 M** (0,54 M) |
+| Primer frame `--gpu3d` (abrir + escena + teselas + dibujar) | 2,87 s → **1,38 s** | no abría → **4,13 s** (abrir 2,74 s, primer dibujo 0,75 s) |
+| AMD integrada: frame al orbitar, mediana / p95 | 14,2 / 15,1 ms (70 fps) → **2,7 / 3,8 ms (373 fps)** | 12,5 / 13,1 ms¹ → **3,0 / 4,0 ms (333 fps)** |
+| NVIDIA RTX 3060: mediana / p95 | 4,5 / 5,1 ms (222 fps) → **1,6 / 1,9 ms (611 fps)** | 4,4 / 8,2 ms¹ → **1,7 / 1,9 ms (594 fps)** |
+| WARP (sin GPU): mediana / p95 | 146,5 / 155,7 ms (6,8 fps) → **104,9 / 108,9 ms (9,5 fps)** | — → **110,3 / 115,1 ms (9,1 fps)** |
+| WARP: primer frame | 25,8 s → **4,0 s** | — → **7,7 s** |
+| Frames de la órbita con alguna tesela de respaldo (AMD) | — → 14 de 120 | — → 8 de 120 |
+| RAM pico, etapa `gpu` | 1,24 GB → **0,60 GB** | 5,6 GB → **1,49 GB** |
+| App real `--gpu3d --snap` (proceso entero, RAM) | 3,3 s (1,5 GB) → **1,3 s (0,60 GB)** | no termina (> 6 GB) → **4,1 s (1,45 GB)** |
+
+¹ Antes, rápido porque no dibujaba la mayor parte del terreno (no cabía en el tope).
+
+20 M no se midió: sigue sin importarse en 6 GB (parte A, §4.15); queda para F21-06c.
+
+**Metas de F21 con 5 M y la red (docs/18), en la AMD integrada:** ≥ 30 fps al orbitar: **sí**, 333
+fps de mediana y 249 en el p95. RAM < 2 GB: **sí**, 1,45–1,49 GB. Apertura < 10 s la primera vez y
+< 3 s después: abrir el proyecto (datos y pirámide de su caché) tarda 2,75 s las dos veces; el
+primer frame 3D llega a los 4,1 s del arranque del proceso (abrir 2,75 s + GPU, escena y 543 000
+triángulos de teselas). Sin GPU real (WARP) 5 M va a 9 fps: lo atiende F21-11 (aviso y menos
+detalle).
+
+Presupuestos (`tests/rendimiento.rs`, ~3× lo medido; la GPU, determinista, +10 %): las teselas de
+la cámara encuadrada (normales del TIN completo y búferes) y los MB de GPU del pase 3D (escena sin
+terreno + esas teselas). Mutaciones nuevas: `teselas-lru-sin-presupuesto`,
+`teselas-lru-desaloja-lo-dibujado`, `subidas-sin-tope`, `seleccion-gpu-sin-origen`,
+`seleccion-gpu-sin-exageracion`, `teselas-origen-en-f32`, `teselas-sin-trocear`,
+`respaldo-solapado` y `normales-sin-quiebres`.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

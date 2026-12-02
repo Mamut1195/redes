@@ -53,6 +53,19 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **F21-06 parte B hecha (01/12, teselas en `--gpu3d`; pendiente del consejo).** El pase 3D ya no
+  arma el TIN entero: dibuja las teselas que elige la cámara, cada una en búferes propios dentro
+  del `max_buffer_size`, con caché LRU de GPU (128 MB con el tope de Rune), subidas repartidas
+  desde un hilo (6 por frame o 12 MB) y la antecesora como respaldo; normales por vértice partidas
+  en los quiebres (`redes_core::terrain_tiles`, `redes-app/src/terrain_gpu.rs`, docs/16). Con 5 M
+  y la red: 333 fps en la AMD integrada, 594 en la NVIDIA, 9 en WARP; RAM 1,45 GB (antes > 6 GB);
+  primer frame 3D a los 4,1 s del arranque (abrir 2,75 s). Cifras en docs/21 §4.16. Escena nueva
+  `--scene terreno-cerca` para mirar el corte de teselas de cerca. Decisiones del orquestador en
+  D21 (bordes a resolución completa, `.redes-teselas` aparte, tope de 50 M, ticket F21-06c).
+  **Falta:** F21-06c (importar 20 M en 6 GB), LAS/LAZ y rejillas grandes, F21-11 (adaptador, aviso
+  sin GPU, LOD adaptativo a los fps). Las capturas de `out\f21-06` muestran un bandeado suave en
+  laderas lisas vistas de lejos (normales en 8 bits o la densidad desigual del banco): a revisar
+  en F21-01.
 - **F21-06 parte A hecha (01/12, datos del terreno grande; pendiente del consejo).** El terreno
   sale del `.redes` a `<nombre>.<hash>.redes-terreno` (`redes.terreno/1`, binario con hash BLAKE3;
   `redes.project/5`, demos regenerados) y la pirámide de teselas a `.redes-teselas` (caché). Topes:

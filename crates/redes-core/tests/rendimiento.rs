@@ -60,29 +60,42 @@ fn la_ciudad_y_el_corte_caben_en_el_presupuesto() {
     );
 }
 
+/// F21-06 part B, measured in release: the selected tiles of the fitted camera (normals of the
+/// whole TIN and their buffers) 148 ms at 1 M and 686 ms at 5 M; GPU of the 3D pass 38.3 and
+/// 41.4 MB (before: 262 and 1 177 MB with the whole TIN in the scene).
+const TILES_1M_RELEASE_MS: f64 = 450.0;
+const TILES_1M_DEBUG_MS: f64 = 6_000.0;
+const TILES_5M_RELEASE_MS: f64 = 2_100.0;
+const GPU_1M_MB: f64 = 42.0;
+const GPU_5M_MB: f64 = 46.0;
+
 /// Terrain bench budgets, ~3× what was measured after F21-06 part A on 01/12/2026 (docs/21
 /// §4.15; GPU bytes, being deterministic, +10 %): a slower TIN, `z_at`, profile, pyramid or painter
 /// scene fails here before it reaches a user. `display_ms` is building the pyramid plus cutting the
-/// painter's copy from it.
+/// painter's copy from it. The tile and GPU budgets come from F21-06 part B (docs/21 §4.16).
 struct TerrainBudget {
     tin_ms: f64,
     z_at_us: f64,
     profile_ms: f64,
     display_ms: f64,
     painter_ms: f64,
-    /// GPU bytes the 3D scene asks for, in MB: deterministic, so the margin is small.
+    /// Shading normals plus the GPU buffers of the tiles the fitted camera selects.
+    tiles_ms: f64,
+    /// GPU bytes of the 3D pass (scene without terrain plus the selected terrain tiles), in MB:
+    /// deterministic, so the margin is small.
     gpu_mb: f64,
 }
 
 /// Measured: TIN 1.1 s, `z_at` 0.7 µs (36 before F21-06), profile 1.5 ms (37), pyramid and copy
-/// 218 ms, painter 14 ms, 262 MB.
+/// 218 ms, painter 14 ms.
 const TERRAIN_1M_RELEASE: TerrainBudget = TerrainBudget {
     tin_ms: 3_500.0,
     z_at_us: 3.0,
     profile_ms: 10.0,
     display_ms: 700.0,
     painter_ms: 45.0,
-    gpu_mb: 290.0,
+    tiles_ms: TILES_1M_RELEASE_MS,
+    gpu_mb: GPU_1M_MB,
 };
 
 /// Measured: TIN 13 s, `z_at` 1.7 µs, profile 4.7 ms, pyramid and copy 3.1 s, painter 83 ms.
@@ -92,18 +105,20 @@ const TERRAIN_1M_DEBUG: TerrainBudget = TerrainBudget {
     profile_ms: 20.0,
     display_ms: 9_500.0,
     painter_ms: 250.0,
-    gpu_mb: 290.0,
+    tiles_ms: TILES_1M_DEBUG_MS,
+    gpu_mb: GPU_1M_MB,
 };
 
 /// Measured: TIN 6.6 s, `z_at` 0.7 µs (190 before), profile 1.9 ms (240), pyramid and copy
-/// 781 ms, painter 13 ms, 1 177 MB (the 3D pass still uploads the whole TIN: F21-06 part B).
+/// 781 ms, painter 13 ms.
 const TERRAIN_5M_RELEASE: TerrainBudget = TerrainBudget {
     tin_ms: 17_000.0,
     z_at_us: 3.0,
     profile_ms: 10.0,
     display_ms: 2_500.0,
     painter_ms: 45.0,
-    gpu_mb: 1_300.0,
+    tiles_ms: TILES_5M_RELEASE_MS,
+    gpu_mb: GPU_5M_MB,
 };
 
 /// Measures of the terrain bench for a survey of `points` points with the 20k-link network.
@@ -114,12 +129,14 @@ struct TerrainFigures {
     profile_ms: f64,
     display_ms: f64,
     painter_ms: f64,
+    tiles_ms: f64,
     gpu_mb: f64,
 }
 
 fn measure_terrain(points: usize) -> TerrainFigures {
     use redes_core::demo_terrain::{self, BENCH_SEED};
     use redes_core::terrain::{Terrain, VerticalDatum};
+    use redes_core::terrain_tiles;
 
     let plan = std::env::temp_dir().join(format!(
         "redes-banco-terreno-red-{points}-{}.json",
@@ -179,20 +196,41 @@ fn measure_terrain(points: usize) -> TerrainFigures {
     }
     painter.sort_by(f64::total_cmp);
 
+    // The 3D pass (F21-06 part B): the scene without the terrain, plus the terrain tiles the
+    // fitted camera selects, built (normals and buffers) as the app's worker builds them.
     let scene = redes_core::scene3d::Scene::build(
         &p,
-        Layers::default(),
+        Layers {
+            terreno: false,
+            ..Layers::default()
+        },
         &[],
         &mut redes_core::mallas::CachePiezas::default(),
         redes_core::scene3d::GPU_BUDGET,
     );
+    let t = p.terrain.as_ref().expect("the bench has a terrain");
+    let pyramid = t.ensure_pyramid();
+    let t0 = Instant::now();
+    let shading = terrain_tiles::TerrainShading::build(t);
+    let view = terrain_tiles::lod_view(&cam, p.origin, terrain_tiles::TERRAIN_TOLERANCE_PX);
+    let selected = pyramid.select_tiles(&view, terrain_tiles::TERRAIN_TRIANGLE_BUDGET);
+    let tile_bytes: u64 = selected
+        .iter()
+        .map(|s| {
+            let chunks =
+                terrain_tiles::tile_chunks(t, pyramid, &shading, s.node, p.origin, 256 << 20);
+            terrain_tiles::chunks_bytes(&chunks)
+        })
+        .sum();
+    let tiles_ms = ms(t0);
     TerrainFigures {
         tin_ms,
         z_at_us,
         profile_ms,
         display_ms,
         painter_ms: painter[painter.len() / 2],
-        gpu_mb: scene.requested_bytes as f64 / (1024.0 * 1024.0),
+        tiles_ms,
+        gpu_mb: (scene.requested_bytes + tile_bytes) as f64 / (1024.0 * 1024.0),
     }
 }
 
@@ -208,6 +246,7 @@ fn over_budget(f: &TerrainFigures, b: &TerrainBudget) -> Vec<String> {
             "ms",
         ),
         ("pintor", f.painter_ms, b.painter_ms, "ms"),
+        ("teselas de GPU", f.tiles_ms, b.tiles_ms, "ms"),
         ("GPU pedida", f.gpu_mb, b.gpu_mb, "MB"),
     ]
     .iter()
