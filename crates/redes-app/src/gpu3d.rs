@@ -18,6 +18,7 @@ use std::sync::Arc;
 use redes_core::model::Project;
 use redes_core::scene3d::{self, DrawPlan, INSTANCE_BYTES, Scene, VERTEX_BYTES};
 use redes_core::terrain_lod::{LodView, SelectedTile};
+use redes_core::terrain_look::{GPU_UNIFORM_FLOATS, TerrainLook};
 use redes_core::terrain_tiles::{self, TILE_VERTEX_BYTES};
 use rune::compose::{Compositor, Frame};
 use rune::render::EffectSite;
@@ -28,11 +29,19 @@ use crate::terrain_gpu::{self, Streaming, TerrainTiles};
 /// The instance transform is the one in `scene3d::Instance::apply`. Normals go through the
 /// inverse scale, so a stretched shaft is lit like the unstretched one.
 const SHADER: &str = r#"
+// The terrain's look is `TerrainLook::gpu_uniform` (redes-core): the light towards the sun and
+// whether it shades; the ramp's lowest height, 1 / its span, opacity; the ambient and sun weights
+// and the unshaded brightness; the single colour; the ramp's stops (colour, position).
 struct U {
     vp: mat4x4<f32>,
     light: vec4<f32>,
-    // Terrain: lowest height, 1 / height span, vertical exaggeration.
+    // Terrain: z = vertical exaggeration.
     terrain: vec4<f32>,
+    t_light: vec4<f32>,
+    t_ramp: vec4<f32>,
+    t_weights: vec4<f32>,
+    t_single: vec4<f32>,
+    t_stops: array<vec4<f32>, 6>,
 };
 @group(0) @binding(0) var<uniform> u: U;
 
@@ -72,22 +81,64 @@ fn vs(i: In) -> Out {
 
 struct TerrainIn {
     @location(0) pos: vec3<f32>,
-    @location(1) nrm: vec4<f32>,
+    @location(1) nrm: vec2<f32>,
 };
 
-// The exaggeration stretches heights in the matrix, so the normal tilts by its inverse. The
-// hypsometric ramp is the one the painter uses.
+struct TerrainOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) normal: vec3<f32>,
+    @location(1) base: vec3<f32>,
+};
+
+// The octahedral normal of `terrain_tiles::encode_normal`.
+fn oct_decode(e: vec2<f32>) -> vec3<f32> {
+    var n = vec3<f32>(e.x, e.y, 1.0 - abs(e.x) - abs(e.y));
+    let t = max(-n.z, 0.0);
+    n.x = n.x + select(t, -t, n.x >= 0.0);
+    n.y = n.y + select(t, -t, n.y >= 0.0);
+    return normalize(n);
+}
+
+// The exaggeration stretches heights in the matrix, so the normal tilts by its inverse. The light
+// goes per pixel: lit per vertex, a smooth slope showed the steps between vertices. The ramp is
+// linear between stops, so per vertex is enough.
 @vertex
-fn vs_terrain(i: TerrainIn) -> Out {
-    var o: Out;
+fn vs_terrain(i: TerrainIn) -> TerrainOut {
+    var o: TerrainOut;
     o.clip = u.vp * vec4<f32>(i.pos, 1.0);
     let k = max(u.terrain.z, 0.001);
-    let n = normalize(vec3<f32>(i.nrm.x, i.nrm.y, i.nrm.z / k));
-    let l = max(dot(n, normalize(u.light.xyz)), 0.0);
-    let h = clamp((i.pos.z - u.terrain.x) * u.terrain.y, 0.0, 1.0);
-    let base = vec3<f32>(0.26 + 0.34 * h, 0.40 + 0.16 * h, 0.26 + 0.06 * h);
-    o.col = base * (0.42 + 0.78 * l);
+    let n = oct_decode(i.nrm);
+    o.normal = vec3<f32>(n.x, n.y, n.z / k);
+    let t = clamp((i.pos.z - u.t_ramp.x) * u.t_ramp.y, 0.0, 1.0);
+    o.base = mix(u.t_single.xyz, ramp_colour(t), u.t_ramp.z);
     return o;
+}
+
+fn ramp_colour(t: f32) -> vec3<f32> {
+    var c = u.t_stops[0].xyz;
+    for (var i = 1; i < 6; i = i + 1) {
+        let a = u.t_stops[i - 1];
+        let b = u.t_stops[i];
+        if (t > a.w) {
+            c = mix(a.xyz, b.xyz, clamp((t - a.w) / max(b.w - a.w, 1e-6), 0.0, 1.0));
+        }
+    }
+    return c;
+}
+
+// Half a grey level of noise fixed to the pixel: an 8-bit target shows a slow gradient as steps.
+fn dither(p: vec2<f32>) -> f32 {
+    return (fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+}
+
+@fragment
+fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
+    let n = normalize(i.normal);
+    let base = i.base;
+    let hs = max(dot(n, u.t_light.xyz), 0.0);
+    let lit = u.t_weights.x * (0.7 + 0.3 * clamp(n.z, 0.0, 1.0)) + u.t_weights.y * hs;
+    let b = select(u.t_weights.z, lit, u.t_light.w > 0.5);
+    return vec4<f32>(min(base * b, vec3<f32>(1.0)) + vec3<f32>(dither(i.clip.xy)), 1.0);
 }
 
 @fragment
@@ -121,6 +172,8 @@ pub struct Geometry {
     pub z_scale: f32,
     /// How much terrain the pass draws: set from the adapter and the frame time (F21-11).
     pub detail: TerrainDetail,
+    /// How the terrain looks: light and ramp (F21-01).
+    pub terrain_look: TerrainLook,
 }
 
 impl Default for Geometry {
@@ -136,6 +189,7 @@ impl Default for Geometry {
             lod_view: None,
             z_scale: 1.0,
             detail: crate::detail::LEVELS[crate::detail::F21_06_LEVEL],
+            terrain_look: TerrainLook::default(),
         }
     }
 }
@@ -260,6 +314,7 @@ impl Geometry {
             lod_view: self.lod_view.clone(),
             z_scale: self.z_scale,
             terrain_budget: self.detail.triangle_budget,
+            terrain_look: self.terrain_look,
         }
     }
 }
@@ -275,6 +330,7 @@ pub struct Snapshot {
     pub lod_view: Option<LodView>,
     pub z_scale: f32,
     pub terrain_budget: usize,
+    pub terrain_look: TerrainLook,
 }
 
 struct SceneBuffers {
@@ -306,13 +362,13 @@ pub struct Compositor3d {
     streaming: Streaming,
     /// The project has a terrain to draw but its pyramid is still being built.
     waiting_for_pyramid: bool,
-    /// Lowest height, 1 / height span and vertical exaggeration for the terrain shader.
-    terrain_uniform: [f32; 4],
+    /// The terrain's vertical exaggeration and look, as the shader reads them.
+    terrain_uniform: [f32; 4 + GPU_UNIFORM_FLOATS],
     adapter_just_found: bool,
 }
 
-/// Bytes of the shared uniform: matrix, light and the terrain's height ramp.
-const UNIFORM_BYTES: u64 = 96;
+/// Bytes of the shared uniform: matrix, light, exaggeration and the terrain's look.
+const UNIFORM_BYTES: u64 = 96 + 4 * GPU_UNIFORM_FLOATS as u64;
 
 /// Tope de la escena para un dispositivo cuyo `max_buffer_size` es `limit`.
 ///
@@ -347,9 +403,21 @@ fn vertex_layouts() -> [wgpu::VertexBufferLayout<'static>; 2] {
     ]
 }
 
+/// The terrain's part of the uniform: the exaggeration, then the look over the terrain's heights.
+fn terrain_uniform(
+    z_scale: f32,
+    look: &TerrainLook,
+    heights: (f64, f64),
+) -> [f32; 4 + GPU_UNIFORM_FLOATS] {
+    let mut u = [0f32; 4 + GPU_UNIFORM_FLOATS];
+    u[2] = z_scale;
+    u[4..].copy_from_slice(&look.gpu_uniform(heights));
+    u
+}
+
 fn terrain_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     const TERRAIN: [wgpu::VertexAttribute; 2] =
-        wgpu::vertex_attr_array![0 => Float32x3, 1 => Snorm8x4];
+        wgpu::vertex_attr_array![0 => Float32x3, 1 => Snorm16x2];
     wgpu::VertexBufferLayout {
         array_stride: TILE_VERTEX_BYTES as u64,
         step_mode: wgpu::VertexStepMode::Vertex,
@@ -375,7 +443,7 @@ impl Compositor3d {
             tiles: None,
             streaming,
             waiting_for_pyramid: false,
-            terrain_uniform: [0.0, 1.0, 1.0, 0.0],
+            terrain_uniform: [0.0; 4 + GPU_UNIFORM_FLOATS],
             adapter_just_found: false,
         }
     }
@@ -398,6 +466,7 @@ impl Compositor3d {
         view: Option<&LodView>,
         z_scale: f32,
         triangle_budget: usize,
+        look: &TerrainLook,
     ) {
         let key = terrain.and_then(|p| terrain_gpu::terrain_key(p));
         self.waiting_for_pyramid = terrain.is_some() && key.is_none();
@@ -417,7 +486,14 @@ impl Compositor3d {
         };
         let selected = terrain_gpu::select(pyramid, view, triangle_budget);
         tiles.prepare(device, queue, &selected, self.streaming);
-        self.terrain_uniform = [tiles.z_min, 1.0 / tiles.z_span, z_scale, 0.0];
+        self.terrain_uniform = terrain_uniform(
+            z_scale,
+            look,
+            (
+                f64::from(tiles.z_min),
+                f64::from(tiles.z_min + tiles.z_span),
+            ),
+        );
     }
 
     pub(crate) fn ensure(
@@ -441,7 +517,7 @@ impl Compositor3d {
             label: Some("redes-3d-bgl"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
@@ -502,7 +578,7 @@ impl Compositor3d {
             },
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
-                entry_point: Some("fs"),
+                entry_point: Some("fs_terrain"),
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState {
                     format,
@@ -675,6 +751,7 @@ impl Compositor<crate::State> for Compositor3d {
             snap.lod_view.as_ref(),
             snap.z_scale,
             snap.terrain_budget,
+            &snap.terrain_look,
         );
         if self.resources.is_none() {
             f.draw_ui();
@@ -763,7 +840,7 @@ impl Compositor3d {
         uniform[..16].copy_from_slice(view_proj);
         uniform[16..19].copy_from_slice(&[0.45, 0.52, 0.72]);
         uniform[19] = 1.0;
-        uniform[20..24].copy_from_slice(&self.terrain_uniform);
+        uniform[20..].copy_from_slice(&self.terrain_uniform);
         queue.write_buffer(&r.uniform, 0, bytemap(&uniform));
 
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -1032,5 +1109,180 @@ mod tests {
         for i in 0..3 {
             assert!((a[i] - b[i]).abs() < 1e-4, "axis {i}: {} vs {}", a[i], b[i]);
         }
+    }
+
+    /// A four-sided hill 200 m across, its terrain pyramid built.
+    fn hill() -> std::sync::Arc<redes_core::model::Project> {
+        let mut p = redes_core::model::Project::new("colina", "EPSG:32717");
+        let points = (0..41)
+            .flat_map(|j| {
+                (0..41).map(move |i| {
+                    let (x, y) = (i as f64 * 5.0, j as f64 * 5.0);
+                    let d = (x - 100.0).abs().max((y - 100.0).abs());
+                    redes_core::terrain::SurfacePoint::new(x, y, 140.0 - d * 0.4)
+                })
+            })
+            .collect();
+        let t = redes_core::terrain::Terrain::build("colina", points);
+        t.ensure_pyramid();
+        p.terrain = Some(t);
+        std::sync::Arc::new(p)
+    }
+
+    const SIDE: u32 = 256;
+
+    /// The hill seen in plan by the 3D pass on the software adapter (WARP), as luminance per pixel
+    /// row by row; `None` without an adapter.
+    fn render_hill(look: redes_core::terrain_look::TerrainLook) -> Option<Vec<f32>> {
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        descriptor.backends = wgpu::Backends::all();
+        descriptor.backend_options.dx12.shader_compiler = wgpu::Dx12Compiler::Fxc;
+        let instance = wgpu::Instance::new(descriptor);
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            force_fallback_adapter: true,
+            ..Default::default()
+        }))
+        .ok()?;
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("prueba-sombreado"),
+            required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
+            ..Default::default()
+        }))
+        .ok()?;
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("prueba-sombreado"),
+            size: wgpu::Extent3d {
+                width: SIDE,
+                height: SIDE,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&Default::default());
+        let p = hill();
+        let mut geom = Geometry {
+            terrain_look: look,
+            ..Default::default()
+        };
+        let cam = redes_core::view::Camera {
+            target: [100.0, 100.0, 120.0],
+            azimuth: -90.0,
+            elevation: 89.0,
+            distance: 420.0,
+            viewport: [SIDE as f32, SIDE as f32],
+            z_scale: 1.0,
+            ..Default::default()
+        };
+        geom.set_terrain(&p, true);
+        geom.set_camera(&cam);
+        let mut c = super::Compositor3d::with_streaming(crate::terrain_gpu::Streaming::Immediate);
+        c.ensure(&device, (SIDE, SIDE), format);
+        c.prepare_terrain(
+            &device,
+            &queue,
+            geom.terrain.as_ref(),
+            geom.lod_view.as_ref(),
+            geom.z_scale,
+            geom.detail.triangle_budget,
+            &geom.terrain_look,
+        );
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("prueba-sombreado-lectura"),
+            size: u64::from(SIDE * SIDE * 4),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = device.create_command_encoder(&Default::default());
+        c.draw_scene(
+            &queue,
+            &mut encoder,
+            &view,
+            [0, 0, SIDE, SIDE],
+            &geom.view_proj,
+            &geom.plan,
+        );
+        encoder.copy_texture_to_buffer(
+            texture.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(SIDE * 4),
+                    rows_per_image: Some(SIDE),
+                },
+            },
+            wgpu::Extent3d {
+                width: SIDE,
+                height: SIDE,
+                depth_or_array_layers: 1,
+            },
+        );
+        queue.submit([encoder.finish()]);
+        let slice = buffer.slice(..);
+        slice.map_async(wgpu::MapMode::Read, |_| {});
+        device.poll(wgpu::PollType::wait_indefinitely()).ok()?;
+        let data = slice.get_mapped_range().ok()?;
+        Some(
+            data.chunks_exact(4)
+                .map(|px| {
+                    (0.2126 * f32::from(px[0])
+                        + 0.7152 * f32::from(px[1])
+                        + 0.0722 * f32::from(px[2]))
+                        / 255.0
+                })
+                .collect(),
+        )
+    }
+
+    /// Mean luminance of a square of pixels around (`x`, `y`) and its spread (max − min).
+    fn patch(lum: &[f32], x: u32, y: u32) -> (f32, f32) {
+        let values: Vec<f32> = (y - 6..y + 6)
+            .flat_map(|j| (x - 6..x + 6).map(move |i| lum[(j * SIDE + i) as usize]))
+            .collect();
+        let mean = values.iter().sum::<f32>() / values.len() as f32;
+        let max = values.iter().cloned().fold(f32::MIN, f32::max);
+        let min = values.iter().cloned().fold(f32::MAX, f32::min);
+        (mean, max - min)
+    }
+
+    /// F21-01: the GPU pass shades the hill by the light (north-west face bright, south-east
+    /// dark, as the painter does) and a smooth face is even: no bands across it. With shading off
+    /// and no ramp the faces are one colour.
+    #[test]
+    fn the_gpu_pass_shades_the_terrain_by_the_light() {
+        use redes_core::terrain_look::{Ramp, TerrainLook};
+        let Some(lit) = render_hill(TerrainLook {
+            ramp: Ramp::None,
+            ..TerrainLook::default()
+        }) else {
+            eprintln!("sin adaptador por software: prueba omitida");
+            return;
+        };
+        let q = SIDE / 4;
+        let north = patch(&lit, 2 * q, q);
+        let west = patch(&lit, q, 2 * q);
+        let south = patch(&lit, 2 * q, 3 * q);
+        let east = patch(&lit, 3 * q, 2 * q);
+        assert!(
+            north.0.min(west.0) > south.0.max(east.0) + 0.04,
+            "N {north:?} W {west:?} S {south:?} E {east:?}"
+        );
+        for face in [north, west, south, east] {
+            assert!(face.1 < 0.03, "a plane face is even: {face:?}");
+        }
+        let flat = render_hill(TerrainLook {
+            shading: false,
+            ramp: Ramp::None,
+            ..TerrainLook::default()
+        })
+        .expect("the adapter was there a moment ago");
+        let (n, s) = (patch(&flat, 2 * q, q), patch(&flat, 2 * q, 3 * q));
+        assert!((n.0 - s.0).abs() < 0.01, "one colour: {n:?} {s:?}");
     }
 }

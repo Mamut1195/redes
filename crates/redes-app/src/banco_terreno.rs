@@ -678,6 +678,7 @@ impl Gpu {
             geom.lod_view.as_ref(),
             geom.z_scale,
             geom.detail.triangle_budget,
+            &geom.terrain_look,
         );
         let mut encoder = self
             .device

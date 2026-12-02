@@ -540,6 +540,31 @@ Presupuestos de `tests/rendimiento.rs`: sin cambios (miden `redes-core`: TIN, `z
 armado al triangular, perfil, pirámide; F21-11 no los mueve). Las cifras de la app dependen de la
 máquina y se rehacen con el banco.
 
+### 4.18 Sombreado del terreno (F21-01)
+
+Mismo banco y terrenos, el 02/12/2026, release, **con el portátil a batería** (las cifras absolutas
+salen ~2× más lentas que en §4.17, medidas enchufado; el banco completo `--banco-terreno todo` dio
+7,5 ms a 5 M en la AMD y 3,9 ms en la NVIDIA). Para separar el sombreado del estado de energía se
+compiló también `855b76e` (antes de F21-01) y se alternaron los dos binarios en la misma sesión
+(`--banco-terreno gpu`, 120 frames; WARP 60):
+
+| Frame, mediana / p95 (ms) | antes (`855b76e`) | F21-01 |
+|---|---:|---:|
+| AMD integrada, 1 M (dos pasadas) | 5,25 / 7,5 · 5,37 / 7,0 | 5,79 / 8,4 · 5,10 / 7,8 |
+| AMD integrada, 5 M | 5,88 / 7,8 · 6,24 / 8,4 | 6,14 / 15,8 · 5,85 / 9,0 |
+| NVIDIA RTX 3060, 1 M | 2,94 / 3,8 · 2,99 / 4,0 | 2,90 / 3,8 · 3,57 / 7,6 |
+| NVIDIA RTX 3060, 5 M | 3,85 / 5,3 · 4,34 / 7,7 | 3,47 / 4,4 · 3,68 / 4,4 |
+| WARP, 5 M | 127,6 / 155 · 152,7 / 223 | 137,8 / 205 · 139,2 / 180 |
+| WARP, 1 M | 131,7 / 169 | 133,2 / 162 |
+
+El sombreado no se nota en el frame: la diferencia queda dentro del ruido entre pasadas del mismo
+binario. A 5 M en la AMD (referencia) van ~170 fps a batería: la meta de ≥ 30 fps se cumple con
+holgura. El vértice sigue en 16 bytes (normal octaédrica 2 × snorm16 en lugar de 4 × snorm8), así
+que memoria de GPU y subidas no cambian (5 M: 13,5 MB de teselas, 47 MB subidos, igual que §4.17);
+`TerrainShading` pasa de 3 a 4 bytes por vértice (+5 MB a 5 M). El uniforme crece de 96 a 256 bytes.
+La rampa va por vértice y la luz por píxel (normalizar, un producto escalar y el *dither*).
+Presupuestos de `tests/rendimiento.rs`: sin cambios (no miden la GPU).
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

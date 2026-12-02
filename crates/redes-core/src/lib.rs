@@ -56,6 +56,7 @@ pub mod survey;
 pub mod terrain;
 pub mod terrain_file;
 pub mod terrain_lod;
+pub mod terrain_look;
 pub mod terrain_tiles;
 pub mod topology;
 pub mod undo;

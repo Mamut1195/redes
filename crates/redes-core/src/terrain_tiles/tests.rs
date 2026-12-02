@@ -16,13 +16,13 @@ fn read_f32(b: &[u8], at: usize) -> f32 {
 }
 
 /// Every vertex of the chunks: position bits and normal.
-fn decoded(chunks: &[TileChunk]) -> Vec<([u32; 3], [i8; 3])> {
+fn decoded(chunks: &[TileChunk]) -> Vec<([u32; 3], PackedNormal)> {
     chunks
         .iter()
         .flat_map(|c| c.vertices.chunks_exact(TILE_VERTEX_BYTES))
         .map(|v| {
             let pos = [0, 1, 2].map(|k| read_f32(v, k * 4).to_bits());
-            let normal = [0, 1, 2].map(|k| v[12 + k] as i8);
+            let normal = [12, 14].map(|at| i16::from_le_bytes([v[at], v[at + 1]]));
             (pos, normal)
         })
         .collect()
@@ -137,16 +137,17 @@ fn a_breakline_keeps_a_sharp_edge_in_the_normals() {
     let north = vertex + 21;
 
     let sharp = TerrainShading::build(&with_line);
-    let (w, _) = sharp.normal_at(&with_line, vertex, west, north);
-    let (e, _) = sharp.normal_at(&with_line, vertex, north, east);
-    assert!(w[0] > 40, "the west slope faces east: {w:?}");
-    assert!(e[0] < -40, "the east slope faces west: {e:?}");
+    let w = decode_normal(sharp.normal_at(&with_line, vertex, west, north).0);
+    let e = decode_normal(sharp.normal_at(&with_line, vertex, north, east).0);
+    assert!(w[0] > 0.3, "the west slope faces east: {w:?}");
+    assert!(e[0] < -0.3, "the east slope faces west: {e:?}");
 
     let soft = TerrainShading::build(&without);
     let (n, wedge) = soft.normal_at(&without, vertex, west, north);
+    let n = decode_normal(n);
     assert_eq!(wedge, SMOOTH);
     assert!(
-        n[0].abs() < w[0] / 2,
+        n[0].abs() < w[0] / 2.0,
         "averaged across the bottom: {n:?} vs {w:?}"
     );
 }
@@ -156,7 +157,7 @@ fn a_breakline_keeps_a_sharp_edge_in_the_normals() {
 fn a_shared_vertex_has_the_same_normal_in_every_tile() {
     let (t, p, s) = bench();
     let origin = P2::new(t.bbox.xmin, t.bbox.ymin);
-    let mut normals: HashMap<[u32; 3], HashSet<[i8; 3]>> = HashMap::new();
+    let mut normals: HashMap<[u32; 3], HashSet<PackedNormal>> = HashMap::new();
     for node in 0..p.nodes().len() as u32 {
         for (pos, normal) in decoded(&tile_chunks(&t, &p, &s, node, origin, u64::MAX)) {
             normals.entry(pos).or_default().insert(normal);
@@ -351,4 +352,66 @@ fn the_tile_cache_is_sized_from_the_device() {
         selection_bytes * 2 <= tile_cache_budget(0),
         "the largest selection fits twice in the smallest cache"
     );
+}
+
+fn angle_deg(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    d.clamp(-1.0, 1.0).acos().to_degrees()
+}
+
+fn unit(n: [f64; 3]) -> [f64; 3] {
+    let l = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    n.map(|v| v / l)
+}
+
+/// F21-01: the octahedral snorm16 normal comes back within a hundredth of a degree over the whole
+/// sphere (the three snorm8 of F21-06 B were off by up to ~0.5°).
+#[test]
+fn a_packed_normal_keeps_a_hundredth_of_a_degree() {
+    let mut worst: f64 = 0.0;
+    for i in 0..60 {
+        for j in 0..120 {
+            let polar = std::f64::consts::PI * (i as f64 + 0.5) / 60.0;
+            let az = 2.0 * std::f64::consts::PI * j as f64 / 120.0;
+            let n = [polar.sin() * az.cos(), polar.sin() * az.sin(), polar.cos()];
+            worst = worst.max(angle_deg(n, decode_normal(encode_normal(n))));
+        }
+    }
+    for n in [
+        [0.0, 0.0, 1.0],
+        [0.0, 0.0, -1.0],
+        [1.0, 0.0, 0.0],
+        [0.0, -1.0, 0.0],
+    ] {
+        worst = worst.max(angle_deg(n, decode_normal(encode_normal(n))));
+    }
+    assert!(worst < 0.01, "worst error {worst}°");
+    assert_eq!(decode_normal(encode_normal([0.0; 3])), [0.0, 0.0, 1.0]);
+    assert_eq!(
+        decode_normal(encode_normal([f64::NAN, 0.0, 1.0])),
+        [0.0, 0.0, 1.0]
+    );
+}
+
+/// The banding F21-06 B saw on smooth slopes: a slope whose grade changes slowly, lit at the
+/// conventional 45° and exaggerated ×3 as the views do. With three snorm8 the brightness moved in
+/// steps of more than one grey level (bands); packed now it stays within a quarter of one.
+#[test]
+fn a_smooth_slope_shades_without_bands() {
+    let look = crate::terrain_look::TerrainLook::default();
+    let k = 3.0;
+    let lit = |n: [f64; 3]| look.brightness(unit([n[0], n[1], n[2] / k]));
+    let snorm8 = |n: [f64; 3]| unit(n).map(|v| (v * 127.0).round() / 127.0);
+    let (mut packed_worst, mut snorm8_worst): (f64, f64) = (0.0, 0.0);
+    for i in 0..2_000 {
+        let grade = 0.0001 * i as f64;
+        let az: f64 = 0.7;
+        let n = unit([-grade * az.cos(), -grade * az.sin(), 1.0]);
+        let exact = lit(n);
+        packed_worst = packed_worst.max((lit(decode_normal(encode_normal(n))) - exact).abs());
+        snorm8_worst = snorm8_worst.max((lit(snorm8(n)) - exact).abs());
+    }
+    let grey = 1.0 / 255.0;
+    assert!(snorm8_worst > grey, "snorm8 error {snorm8_worst}");
+    assert!(packed_worst < grey / 4.0, "packed error {packed_worst}");
 }

@@ -13,7 +13,8 @@ use crate::terrain::Terrain;
 use crate::terrain_lod::{LodView, SelectedTile, TerrainPyramid};
 use crate::view::Camera;
 
-/// Bytes per terrain vertex: position (3 x f32, origin subtracted in f64) and normal (4 x snorm8).
+/// Bytes per terrain vertex: position (3 x f32, origin subtracted in f64) and normal, octahedral
+/// in 2 x snorm16 ([`encode_normal`]).
 pub const TILE_VERTEX_BYTES: usize = 16;
 const INDEX_BYTES: usize = 4;
 /// Triangles of terrain a frame may draw. About 21 bytes per triangle on the GPU, so the whole
@@ -46,7 +47,7 @@ const SMOOTH: u16 = u16::MAX;
 /// shows it: no seams at the tile borders.
 #[derive(Clone, Debug, Default)]
 pub struct TerrainShading {
-    smooth: Vec<[i8; 3]>,
+    smooth: Vec<PackedNormal>,
     creases: HashMap<u32, Crease>,
 }
 
@@ -55,7 +56,7 @@ pub struct TerrainShading {
 #[derive(Clone, Debug)]
 struct Crease {
     from: Vec<f64>,
-    normals: Vec<[i8; 3]>,
+    normals: Vec<PackedNormal>,
 }
 
 impl TerrainShading {
@@ -103,7 +104,7 @@ impl TerrainShading {
         let creases = directions
             .into_iter()
             .map(|(v, dirs)| {
-                let normals = wedge_sums[&v].iter().map(|s| pack_normal(*s)).collect();
+                let normals = wedge_sums[&v].iter().map(|s| encode_normal(*s)).collect();
                 (
                     v,
                     Crease {
@@ -116,7 +117,7 @@ impl TerrainShading {
         TerrainShading {
             smooth: smooth
                 .into_iter()
-                .map(|s| pack_normal(s.map(f64::from)))
+                .map(|s| encode_normal(s.map(f64::from)))
                 .collect(),
             creases,
         }
@@ -124,7 +125,7 @@ impl TerrainShading {
 
     /// The normal of vertex `v` in a triangle whose other corners are `a` and `b`, and which of
     /// its wedges that is ([`SMOOTH`] off the breaklines).
-    fn normal_at(&self, t: &Terrain, v: u32, a: u32, b: u32) -> ([i8; 3], u16) {
+    fn normal_at(&self, t: &Terrain, v: u32, a: u32, b: u32) -> (PackedNormal, u16) {
         match self.creases.get(&v) {
             None => (self.smooth[v as usize], SMOOTH),
             Some(crease) => {
@@ -136,11 +137,11 @@ impl TerrainShading {
 
     /// Bytes this shading keeps in memory.
     pub fn memory_bytes(&self) -> usize {
-        self.smooth.len() * 3
+        self.smooth.len() * 4
             + self
                 .creases
                 .values()
-                .map(|c| 64 + c.from.len() * 11)
+                .map(|c| 64 + c.from.len() * 12)
                 .sum::<usize>()
     }
 }
@@ -185,12 +186,36 @@ fn face_normal(t: &Terrain, tri: [u32; 3]) -> [f64; 3] {
     if n[2] < 0.0 { n.map(|v| -v) } else { n }
 }
 
-fn pack_normal(n: [f64; 3]) -> [i8; 3] {
-    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+/// A unit normal in 4 bytes: octahedral, two snorm16 (F21-01). The three snorm8 used before
+/// moved the normal in steps of ~0.45°, and the vertical exaggeration multiplied them: a smooth
+/// slope lit at a grazing angle showed bands one or two grey levels apart. This keeps the vertex at
+/// 16 bytes with steps of ~0.005°.
+pub type PackedNormal = [i16; 2];
+
+/// Packs a normal (any length; a degenerate one becomes vertical) octahedrally in two snorm16.
+pub fn encode_normal(n: [f64; 3]) -> PackedNormal {
+    let len = n[0].abs() + n[1].abs() + n[2].abs();
     if len < 1e-12 || !len.is_finite() {
-        return [0, 0, 127];
+        return [0, 0];
     }
-    n.map(|v| (v / len * 127.0).round().clamp(-127.0, 127.0) as i8)
+    let (x, y, z) = (n[0] / len, n[1] / len, n[2] / len);
+    let (x, y) = if z >= 0.0 {
+        (x, y)
+    } else {
+        ((1.0 - y.abs()) * x.signum(), (1.0 - x.abs()) * y.signum())
+    };
+    [x, y].map(|v| (v * 32767.0).round().clamp(-32767.0, 32767.0) as i16)
+}
+
+/// The unit normal of [`encode_normal`], as the shader decodes it.
+pub fn decode_normal(e: PackedNormal) -> [f64; 3] {
+    let (x, y) = (f64::from(e[0]) / 32767.0, f64::from(e[1]) / 32767.0);
+    let z = 1.0 - x.abs() - y.abs();
+    let t = (-z).max(0.0);
+    let x = if x >= 0.0 { x - t } else { x + t };
+    let y = if y >= 0.0 { y - t } else { y + t };
+    let len = (x * x + y * y + z * z).sqrt().max(1e-12);
+    [x / len, y / len, z / len]
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -272,16 +297,15 @@ pub fn tile_chunks(
     chunks
 }
 
-fn vertex_bytes(t: &Terrain, v: u32, origin: P2, normal: [i8; 3]) -> [u8; TILE_VERTEX_BYTES] {
+fn vertex_bytes(t: &Terrain, v: u32, origin: P2, normal: PackedNormal) -> [u8; TILE_VERTEX_BYTES] {
     let p = t.points[v as usize];
     let local = [(p.e - origin.x) as f32, (p.n - origin.y) as f32, p.z as f32];
     let mut out = [0u8; TILE_VERTEX_BYTES];
     for (k, c) in local.iter().enumerate() {
         out[k * 4..k * 4 + 4].copy_from_slice(&c.to_le_bytes());
     }
-    for k in 0..3 {
-        out[12 + k] = normal[k] as u8;
-    }
+    out[12..14].copy_from_slice(&normal[0].to_le_bytes());
+    out[14..16].copy_from_slice(&normal[1].to_le_bytes());
     out
 }
 

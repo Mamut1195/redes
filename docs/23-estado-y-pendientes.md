@@ -12,7 +12,7 @@ Documento de traspaso: qué está hecho, qué falta y por dónde seguir. Las cif
 | Modelos | importación, validación, medidas, caché, dibujo en el pase 3D, política de pesados, foco sobre el modelo, **selector en el inspector** y **anclas de conexión** (se leen del `.glb` y la tubería nace en el puerto, no en el centro) |
 | Cantidades | `redes cantidades`: unidades, longitudes por DN/material, volúmenes, pesos, discrepancias y CSV |
 | CAD | ida y vuelta DXF sin pérdida (46 familias y 7 arcos vuelven idénticos), **bloques con atributos** por familia y GeoJSON con atributos |
-| Calidad | **618 pruebas** en 41 binarios de prueba (con Blender instalado; las de Blender se saltan sin él), arnés de **231 mutaciones** (las que tiene `scripts/mutar.ps1`, 02/12, con las 11 de F21-10 y `proyecto-nuevo-supone-crs` del CRS obligatorio, las 9 de F21-06 B, las 6 de F21-11 y `terreno-rejilla-gruesa` de F21-00, las 6 de F20-15, las 6 del consejo de F20-13 y las 7 del consejo de F20-15; pasada completa el 01/12: 196 en 37,8 min, 0 supervivientes, con 3 patrones renovados tras F20, `docs/21` §4.13), CI en GitHub |
+| Calidad | **618 pruebas** en 41 binarios de prueba (con Blender instalado; las de Blender se saltan sin él), arnés de **239 mutaciones** (las que tiene `scripts/mutar.ps1`, 02/12, con las 8 de F21-01, las 11 de F21-10 y `proyecto-nuevo-supone-crs` del CRS obligatorio, las 9 de F21-06 B, las 6 de F21-11 y `terreno-rejilla-gruesa` de F21-00, las 6 de F20-15, las 6 del consejo de F20-13 y las 7 del consejo de F20-15; pasada completa el 01/12: 196 en 37,8 min, 0 supervivientes, con 3 patrones renovados tras F20, `docs/21` §4.13), CI en GitHub |
 | Formato (F15-01, D10, F21-06, F21-10) | solo se abre la versión vigente: `redes.project/6` (sin `terrain.epsg`; `fuentes[]` con `crs` y `reproyeccion`), con el terreno en `<nombre>.<hash>.redes-terreno` junto al `.redes` (`redes.terreno/1`, F21-06) (otra versión → `E_PROJ_SCHEMA`, con pista para regenerar desde la entrega) y `redes.plan/1` (otra → `E_FMT_VERSION`); sin migraciones antes de v1; demos de `demo/` regeneradas a `/6` con su archivo de terreno (F21-06, F21-10) |
 | Revisor (F13) | `redes validar` geométrico con panel Validación (F13-01, D6), `redes perfil` con botón Perfil en el inspector (F13-02), observaciones con historial (`objeto observar/observaciones/cerrar-observacion`, panel en el inspector, `redes.project/3`, F13-03, D7; sin conversión de `.redes` anteriores), `redes proyecto diff` (F13-05, compara estado y cada observación por id), `redes acta` en CSV (Excel, BOM y «;») o HTML imprimible (F13-04, sin autor si no se registró, D2), `redes importar reimportar` (F13-06, D9: empareja por código, conserva estados y observaciones, reinicia a pendiente el aprobado cuyo diseño cambió y exige `--aceptar-bajas` para dar de baja objetos con revisión) |
 | Índices (F14-01) | `Project` indexa por id, por código y nodo → tramos (`indice.rs`, no se serializa; se rehace al abrir y al reimportar); 50k tramos: ingesta 91 s → 485 ms, escena 4,0 s → 49 ms, reimportar 167 s → 912 ms (`docs/21` §4.1). Un código dado de baja se puede reutilizar: la unicidad de códigos al abrir solo cuenta objetos vivos (los ids, todos). **D11**: nodos y tramos vivos comparten un único espacio de códigos; `add_node`/`add_link` rechazan el choque (`E_STATE_DUPLICATE_NAME`) y la ingesta lo descarta con aviso. La app busca por código con el índice (`node_by_code_mut`) |
@@ -58,6 +58,17 @@ Traspaso del 29/11/2026:
   cantidades y despiece, biblioteca y recetas, terreno, coordenadas, salida, CLI, skills) con estado,
   límites, tickets y D#. Fuera lo que ya no era cierto (pintor por omisión, «no reproyecta», 22
   recetas, `redes.project/3`, 16 escenas); `CLAUDE.md` sin `REDES_INFO` como variable.
+- **F21-01 hecho (02/12, sombreado del terreno; pendiente de aprobar capturas por el usuario).**
+  *Hillshade* por píxel (luz 315°/45° por omisión, configurable) con luz ambiente y rampa
+  hipsométrica (color único, hipsométrica, verde-ocre, grises; cotas del terreno o del usuario;
+  opacidad; leyenda en la vista), igual en la vista GPU y en el pintor (`redes_core::terrain_look`).
+  Sección **Terreno** del panel izquierdo; se guarda en el `.redes` (`vista_terreno`, opcional, sin
+  subir `redes.project/6`); `--sombreado`, `--luz`, `--rampa`, `--rampa-cotas`, `--rampa-opacidad`
+  para capturas. El bandeado de `out\f21-06`/`out\f21-11`: las franjas fuertes eran los 101
+  colectores del peine del banco dibujados como líneas lejanas; el bandeado fino real venía de las
+  normales en 3 × snorm8 multiplicadas por la exageración → normal octaédrica 2 × snorm16, luz por
+  píxel y *dither*. Sin coste medible en el frame (docs/21 §4.18). Capturas y tickets propuestos
+  (tono GPU ≠ pintor, líneas lejanas de una red densa, escena `quebrada`) en `out\f21-01\LEEME.md`.
 - **F21-10 hecho (01/12, sistemas de coordenadas y reproyección; pendiente del consejo, D25).**
   `redes_core::crs` (Rust propio, sin PROJ): tabla EPSG de la región, cadenas PROJ y WKT 1,
   transversa de Mercator de Krüger, Helmert y las nulas SIRGAS/MAGNA de EPSG. `importar

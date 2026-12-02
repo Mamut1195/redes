@@ -426,6 +426,14 @@ pub struct Project {
     /// ([`crate::validar::ReglasValidacion::default`]). Ausente en los `.redes` anteriores.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reglas_validacion: Option<crate::validar::ReglasValidacion>,
+    /// How the views draw the terrain (F21-01): shading, light and ramp. `None`: the defaults.
+    /// Presentation only: it changes no height (D21).
+    #[serde(
+        rename = "vista_terreno",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub terrain_look: Option<crate::terrain_look::TerrainLook>,
     pub(crate) next_slot: u32,
     #[serde(default)]
     pub journal: Vec<JournalEntry>,
@@ -458,6 +466,7 @@ impl Project {
             links: Vec::new(),
             enlaces: Vec::new(),
             reglas_validacion: None,
+            terrain_look: None,
             next_slot: 1,
             journal: Vec::new(),
             biblioteca: None,
@@ -466,6 +475,11 @@ impl Project {
             extras: Default::default(),
             indice: Default::default(),
         }
+    }
+
+    /// The terrain's look the views use: the project's, within range, or the defaults.
+    pub fn effective_terrain_look(&self) -> crate::terrain_look::TerrainLook {
+        self.terrain_look.unwrap_or_default().sanitised()
     }
 
     fn alloc(&mut self) -> ElementId {

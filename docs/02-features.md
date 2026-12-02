@@ -169,7 +169,9 @@ Panel derecho de la app; lo mismo sale por la CLI en `proyecto info`, `objeto li
 | Terreno en el perfil longitudinal | hecho | `redes perfil … --paso 10` | — | F13-02 |
 | Ejemplo sobre topografía real (MDT Copernicus GLO-30 junto a Guamote, EGM2008, con atribución) | hecho (capturas por aprobar) | `redes proyecto cadena`; el recorte en `demo/topografia/` | — | F17-09, D17 |
 | Curvas de nivel en la vista | ticket | se calculan (`Terrain::contours`) pero no se dibujan ni exportan | — | F21-02 |
-| Sombreado, ortofoto, calidad del levantamiento, suavizado, varias superficies, curvas como entrada, terreno alrededor de las obras | ticket | — | — | F21-01, F21-03, F21-04, F21-05, F21-07, F21-08, F21-09 |
+| **Sombreado del terreno**: luz rasante tipo *hillshade* por píxel (azimut y altura, por omisión 315° y 45°) con luz ambiente; normales por vértice partidas en los quiebres (arista viva en quebradas, cunetas y taludes), octaédricas de 16 bits (sin el bandeado de 8 bits) | hecho (capturas por aprobar) | panel **Terreno**: **Sombreado**, **Luz, azimut**, **Luz, altura**; `--sombreado si\|no`, `--luz <az>,<alt>` | el pintor sombrea por triángulo (normal de la cara); solo presentación (D21) | F21-01, D21, [docs/16](16-fase-4-5-gltf-y-3d.md) |
+| **Rampa hipsométrica** con leyenda (cota ↔ color): color único, hipsométrica (por omisión), verde-ocre, grises; ajustada a las cotas del terreno o a mínima y máxima del usuario; opacidad | hecho (capturas por aprobar) | panel **Terreno**: rampa, **Mínima**, **Máxima**, **Cotas del terreno**, **Opacidad**; se guarda en el `.redes` (`vista_terreno`); `--rampa`, `--rampa-cotas <mín>,<máx>`, `--rampa-opacidad` | colores apagados para no tapar la red; sin rampas propias del usuario | F21-01, D21 |
+| Ortofoto, calidad del levantamiento, suavizado, varias superficies, curvas como entrada, terreno alrededor de las obras | ticket | — | — | F21-03, F21-04, F21-05, F21-07, F21-08, F21-09 |
 
 ## 9. Coordenadas
 
@@ -312,7 +314,7 @@ giro) en [docs/22](22-decisiones.md).
 | Biblioteca | codos y tees en la cadena demo, limpieza de la compartida, qué catálogo manda | F20-13b, F20-13c, F20-13d |
 | Biblioteca | recetas de PTAR que faltan (séptico, FAFA, Imhoff, filtro percolador) | F20-07b |
 | Terreno | importar 20 M puntos en 6 GB, LAS/LAZ y rejillas grandes | F21-06c, F21-06d |
-| Terreno | sombreado, curvas de nivel, ortofoto, calidad, suavizado, varias superficies, curvas como entrada, terreno alrededor de las obras | F21-01…F21-09 |
+| Terreno | curvas de nivel, ortofoto, calidad, suavizado, varias superficies, curvas como entrada, terreno alrededor de las obras | F21-02…F21-09 |
 | Coordenadas | verificar TMQ contra EMAAP-Q o IGM | F21-10b |
 | CLI | ayuda coherente (`proyecto aprobar --help` no dice que también exige 0 observados) | F18-11 |
 | Arquitectura | agregado `Project`, catálogo de familias como datos, errores tipados, fachada `api`, sin `panic` | F15 |
@@ -342,4 +344,4 @@ De [docs/21](21-cifras-medidas.md), que manda sobre cualquier cifra:
 | 20k tramos, release: ingesta / escena / abrir / reimportar | 182 ms / 7,0 ms / 115 ms / 349 ms |
 | Terreno de 5 M puntos con la red: fps en la AMD integrada / NVIDIA / WARP | 333 / 594 / 9 |
 | Horneado: 100 pozos en un proceso / todo en caché | 7,2 s / 86 ms sin Blender |
-| Mutaciones en `scripts/mutar.ps1` | 231 |
+| Mutaciones en `scripts/mutar.ps1` | 239 |

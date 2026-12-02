@@ -2041,6 +2041,72 @@ $mutaciones = @(
         Paquete = "redes-cli"
         Destino = "crs"
         Que = "suponer EPSG:32717 cuando proyecto nuevo no trae --crs (F21-10, D25)"
+    },
+    @{
+        Nombre = "normales-en-8-bits"
+        Archivo = "crates/redes-core/src/terrain_tiles.rs"
+        Patron = '\(v \* 32767\.0\)\.round\(\)'
+        Reemplazo = '((v * 127.0).round() * 258.0)'
+        Prueba = "a_packed_normal_keeps_a_hundredth_of_a_degree"
+        Que = "volver a la precision de 8 bits de las normales, la del bandeado (F21-01)"
+    },
+    @{
+        Nombre = "luz-sin-azimut"
+        Archivo = "crates/redes-core/src/terrain_look.rs"
+        Patron = '\[az\.sin\(\) \* alt\.cos\(\), az\.cos\(\) \* alt\.cos\(\), alt\.sin\(\)\]'
+        Reemplazo = '[az.cos() * alt.cos(), az.sin() * alt.cos(), alt.sin()]'
+        Prueba = "the_light_comes_from_the_north_west_at_45_degrees"
+        Que = "medir el azimut de la luz desde el este y no desde el norte (F21-01)"
+    },
+    @{
+        Nombre = "sombreado-siempre"
+        Archivo = "crates/redes-core/src/terrain_look.rs"
+        Patron = 'if !self\.shading \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_slope_facing_the_light_is_brighter_than_one_facing_away"
+        Que = "sombrear el terreno aunque el usuario apague el sombreado (F21-01)"
+    },
+    @{
+        Nombre = "rampa-sin-tope"
+        Archivo = "crates/redes-core/src/terrain_look.rs"
+        Patron = '\(\(z - lo\) / \(hi - lo\)\)\.clamp\(0\.0, 1\.0\)'
+        Reemplazo = '(z - lo) / (hi - lo)'
+        Prueba = "the_user_sets_the_ramp_ends"
+        Que = "no recortar la rampa fuera de la cota minima y maxima (F21-01)"
+    },
+    @{
+        Nombre = "rampa-ignora-cotas-del-usuario"
+        Archivo = "crates/redes-core/src/terrain_look.rs"
+        Patron = 'let lo = self\.ramp_min\.unwrap_or\(terrain_range\.0\);'
+        Reemplazo = 'let lo = terrain_range.0;'
+        Prueba = "the_user_sets_the_ramp_ends"
+        Que = "ignorar la cota minima que fija el usuario para la rampa (F21-01)"
+    },
+    @{
+        Nombre = "uniforme-terreno-desordenado"
+        Archivo = "crates/redes-core/src/terrain_look.rs"
+        Patron = '\[AMBIENT as f32, DIRECT as f32, UNSHADED as f32, 0\.0\]'
+        Reemplazo = '[DIRECT as f32, AMBIENT as f32, UNSHADED as f32, 0.0]'
+        Prueba = "the_gpu_uniform_gives_the_painters_colour"
+        Que = "dar a la GPU otra luz que al pintor (F21-01)"
+    },
+    @{
+        Nombre = "aspecto-terreno-sin-guardar"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'if self\.terrain_look_changed && '
+        Reemplazo = 'if false && '
+        Prueba = "a_changed_terrain_look_is_saved_with_the_project"
+        Paquete = "redes-app"
+        Que = "no guardar en el proyecto el aspecto del terreno que cambio el usuario (F21-01)"
+    },
+    @{
+        Nombre = "terreno-gpu-sin-luz"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'let b = select\(u\.t_weights\.z, lit, u\.t_light\.w > 0\.5\);'
+        Reemplazo = 'let b = u.t_weights.z;'
+        Prueba = "the_gpu_pass_shades_the_terrain_by_the_light"
+        Paquete = "redes-app"
+        Que = "no sombrear el terreno en el pase GPU (F21-01)"
     }
 )
 

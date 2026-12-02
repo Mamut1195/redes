@@ -392,6 +392,8 @@ pub struct Opciones {
     pub foco: Option<crate::model::ElementId>,
     /// Rayos X: lo enterrado (solera, fuste, escalera) se dibuja translúcido.
     pub rayos_x: bool,
+    /// The terrain's look for this view (F21-01); `None`: the project's.
+    pub terrain_look: Option<crate::terrain_look::TerrainLook>,
 }
 
 /// Etiqueta en pantalla que la app dibuja como texto.
@@ -550,9 +552,11 @@ fn construir(
     if layers.terreno
         && let Some(t) = terrain
     {
-        let light = normalize([-0.45, -0.6, 0.66]);
-        let (zmin, zmax) = t.z_range();
-        let zspan = (zmax - zmin).max(1e-6);
+        let look = opts
+            .terrain_look
+            .map(crate::terrain_look::TerrainLook::sanitised)
+            .unwrap_or_else(|| p.effective_terrain_look());
+        let range = crate::terrain_look::terrain_height_range(p.terrain.as_ref().unwrap_or(t));
         for tri in &t.tris {
             let a = t.points[tri[0] as usize];
             let b = t.points[tri[1] as usize];
@@ -569,7 +573,6 @@ fn construir(
                 // hacia arriba en vez de descartar la cara.
                 n = [-n[0], -n[1], -n[2]];
             }
-            let shade = (0.42 + 0.58 * dot(n, light).max(0.0)) as f32;
             let Some((pts, depth)) = pr.project_in_front([pa, pb, pc]) else {
                 continue;
             };
@@ -578,17 +581,15 @@ fn construir(
                 continue;
             }
             let fog = fog(depth, cam.distance as f32);
-            // Color por cota (verde valle ? ocre altura) con sombreado por normal.
-            let t01 = (((a.z + b.z + c.z) / 3.0 - zmin) / zspan).clamp(0.0, 1.0) as f32;
-            let base = [0.26 + 0.34 * t01, 0.40 + 0.16 * t01, 0.26 + 0.06 * t01];
+            let colour = look.colour(n, (a.z + b.z + c.z) / 3.0, range);
             prims.push(Prim::Poly {
                 pts: pts.to_vec(),
                 // Opaco: la niebla se mezcla contra el fondo en el color, no con alfa.
                 // Con alfa, los triangulos solapados dejarian costuras brillantes.
                 fill: [
-                    base[0] * shade * fog + 0.050 * (1.0 - fog),
-                    base[1] * shade * fog + 0.055 * (1.0 - fog),
-                    base[2] * shade * fog + 0.066 * (1.0 - fog),
+                    colour[0] * fog + 0.050 * (1.0 - fog),
+                    colour[1] * fog + 0.055 * (1.0 - fog),
+                    colour[2] * fog + 0.066 * (1.0 - fog),
                     1.0,
                 ],
                 depth,
@@ -2446,6 +2447,92 @@ mod tests {
         );
     }
 
+    /// Mean luminance of the terrain triangles in each quadrant of the screen, and of them all.
+    fn quadrant_luminance(scene: &Scene, centre: [f32; 2]) -> ([f32; 4], Vec<f32>) {
+        let mut sums = [0f32; 4];
+        let mut counts = [0f32; 4];
+        let mut all = Vec::new();
+        for prim in &scene.prims {
+            let Prim::Poly { pts, fill, .. } = prim else {
+                continue;
+            };
+            let c = pts
+                .iter()
+                .fold([0.0, 0.0], |s, p| [s[0] + p[0], s[1] + p[1]]);
+            let c = [c[0] / pts.len() as f32, c[1] / pts.len() as f32];
+            let q = usize::from(c[0] > centre[0]) + 2 * usize::from(c[1] > centre[1]);
+            let lum = 0.2126 * fill[0] + 0.7152 * fill[1] + 0.0722 * fill[2];
+            sums[q] += lum;
+            counts[q] += 1.0;
+            all.push(lum);
+        }
+        ([0, 1, 2, 3].map(|q| sums[q] / counts[q].max(1.0)), all)
+    }
+
+    /// F21-01: the painter lights the ground from the north-west at 45°: on a four-sided hill
+    /// seen in plan the NW quarter is the brightest and the SE one the darkest; with shading off
+    /// and no ramp every triangle has one colour.
+    #[test]
+    fn the_painter_shades_the_terrain_by_the_light() {
+        use crate::terrain_look::{Ramp, TerrainLook};
+        let mut p = Project::new("colina", "EPSG:32717");
+        let points = (0..41)
+            .flat_map(|j| {
+                (0..41).map(move |i| {
+                    let (x, y) = (i as f64 * 5.0, j as f64 * 5.0);
+                    let d = (x - 100.0).abs().max((y - 100.0).abs());
+                    crate::terrain::SurfacePoint::new(x, y, 140.0 - d * 0.4)
+                })
+            })
+            .collect();
+        p.terrain = Some(crate::terrain::Terrain::build("colina", points));
+        let cam = Camera {
+            target: [100.0, 100.0, 120.0],
+            azimuth: -90.0,
+            elevation: 89.0,
+            distance: 500.0,
+            viewport: [800.0, 800.0],
+            z_scale: 1.0,
+            ..Camera::default()
+        };
+        let only_terrain = Layers {
+            terreno: true,
+            alcantarillado: false,
+            agua: false,
+            nodos: false,
+            edificios: false,
+        };
+        let scene = build(&p, &cam, only_terrain, None);
+        let ([nw, ne, sw, se], all) = quadrant_luminance(&scene, [400.0, 400.0]);
+        assert!(all.len() > 1_000, "{} triangles", all.len());
+        assert!(
+            nw > ne && nw > sw && ne > se && sw > se,
+            "{nw} {ne} {sw} {se}"
+        );
+        assert!(nw - se > 0.04, "the light reads: {nw} vs {se}");
+
+        let flat = Opciones {
+            terrain_look: Some(TerrainLook {
+                shading: false,
+                ramp: Ramp::None,
+                ..TerrainLook::default()
+            }),
+            ..Opciones::default()
+        };
+        let unshaded = build_opts(&p, p.terrain.as_ref(), &cam, only_terrain, None, &flat);
+        let spread = |lum: &[f32]| {
+            lum.iter().cloned().fold(f32::MIN, f32::max)
+                - lum.iter().cloned().fold(f32::MAX, f32::min)
+        };
+        let (_, flat_lum) = quadrant_luminance(&unshaded, [400.0, 400.0]);
+        assert!(
+            spread(&flat_lum) < spread(&all) / 4.0,
+            "only the fog changes the colour without shading or ramp: {} vs {}",
+            spread(&flat_lum),
+            spread(&all)
+        );
+    }
+
     /// F20-04 (TB-401): up close to one end of a parametric pipe whose other end is behind the
     /// camera, the pipe is still drawn as a tube in front of it, not dropped whole.
     #[test]
@@ -2909,8 +2996,7 @@ mod tests {
             &Opciones {
                 foco: Some(id),
                 explosion: 1.0,
-                corte_x: None,
-                rayos_x: false,
+                ..Opciones::default()
             },
         );
         // El mismo número de triángulos, pero desplazados: la escena cambia.

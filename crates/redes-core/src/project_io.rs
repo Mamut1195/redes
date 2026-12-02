@@ -502,4 +502,36 @@ mod tests {
         assert_eq!(q.schema, format!("redes.project/{SCHEMA_VERSION}"));
         let _ = std::fs::remove_file(&path);
     }
+
+    /// F21-01: the terrain's look is saved with the project and comes back as it was; a project
+    /// without it says nothing and opens with the defaults.
+    #[test]
+    fn the_terrain_look_is_saved_with_the_project() {
+        use crate::terrain_look::{Ramp, TerrainLook};
+        let dir = std::env::temp_dir().join("redes_io_look_test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("p.redes");
+        let mut p = Project::new("vista", "EPSG:32717");
+        save(&p, &path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            !text.contains("vista_terreno"),
+            "nothing written by default"
+        );
+        assert_eq!(load(&path).unwrap().terrain_look, None);
+        let look = TerrainLook {
+            shading: false,
+            light_azimuth_deg: 270.0,
+            light_altitude_deg: 30.0,
+            ramp: Ramp::GreenOchre,
+            ramp_min: Some(2_450.0),
+            ramp_max: Some(2_550.0),
+            ramp_opacity: 0.6,
+        };
+        p.terrain_look = Some(look);
+        save(&p, &path).unwrap();
+        assert_eq!(load(&path).unwrap().terrain_look, Some(look));
+        assert_eq!(load(&path).unwrap().effective_terrain_look(), look);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -62,6 +62,7 @@ Dentro del visor:
 | Ver por dentro | **Foco**, **Corte** y **Explosión** sobre el objeto seleccionado (docs/11) |
 | Ver lo enterrado | Botón **Rayos X** (o `--rayos-x` al arrancar): solera, fuste y escalera translúcidos (lo dibuja el pintor); en la vista GPU, apagar la capa Terreno (o `--sin-terreno` al arrancar) |
 | Detalle del terreno | Panel izquierdo → **Rendimiento**: automático, bajo, medio o alto (`REDES_DETALLE`) |
+| Aspecto del terreno | Panel izquierdo → **Terreno**: sombreado, luz (azimut y altura), rampa por cota, cotas mínima y máxima, opacidad (ver abajo) |
 | Vistas fijas | **Planta**, **Isométrica**, botón *Perfil* en el panel izquierdo |
 | Apagar una capa | Panel izquierdo → **Capas** |
 | Seleccionar un objeto | Clic sobre el pozo o la tubería |
@@ -96,6 +97,29 @@ integrada o ninguna. Antes había que pedirla con `--gpu3d`; ahora es la de siem
 - **Sin tarjeta gráfica** (WARP u otro adaptador por software, o ninguno): al abrir aparece arriba
   del lienzo «Este equipo no tiene tarjeta gráfica: los terrenos y redes grandes irán lentos.», que
   no bloquea nada y se cierra con **Entendido**. La app arranca en detalle bajo y se puede subir.
+
+### Aspecto del terreno (F21-01)
+
+El terreno se dibuja con **sombreado** (luz rasante, como el *hillshade* de un mapa) y una
+**rampa de color por cota**. Es solo presentación: no cambia ninguna cota, ni el perfil, ni
+`validar` (D21). Sección **Terreno** del panel izquierdo:
+
+- **Sombreado**: encendido o apagado (apagado, el relieve solo se lee por la rampa).
+- **Luz, azimut** (de 15° en 15°, desde el norte en sentido horario) y **Luz, altura** (de 5° en 5°,
+  entre 5° y 90°). Por omisión 315° y 45°: luz del noroeste, la convención cartográfica.
+- **Rampa por cota**: **Color único** (sin rampa), **Hipsométrica** (por omisión: verdes en el
+  valle, ocres en ladera, pardos y casi blanco en las cumbres), **Verde-ocre** y **Grises**. Los
+  colores son apagados para que la red (naranja, azul y la selección en verde) siga leyéndose.
+- **Mínima** y **Máxima**: la rampa se ajusta sola a la cota más baja y más alta del terreno
+  («·auto»); con − y + se fijan otras (paso redondo de ~1/20 del desnivel). Debajo de la mínima
+  todo toma el primer color y encima de la máxima el último. **Cotas del terreno** vuelve al ajuste
+  automático.
+- **Opacidad** de la rampa sobre el color único, de 10 % en 10 %.
+
+Con rampa, abajo a la izquierda de la vista aparece la **leyenda** (cota ↔ color). Los ajustes se
+guardan en el `.redes` (campo `vista_terreno`) al **Guardar**. Para capturas y demos, sin tocar el
+proyecto: `--sombreado si|no`, `--luz 315,45`, `--rampa sin|hipsometrica|verde-ocre|grises`,
+`--rampa-cotas 2400,2600` y `--rampa-opacidad 0.7`.
 
 ---
 

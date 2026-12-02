@@ -212,7 +212,8 @@ que no depende de la GPU, y `redes-app/src/terrain_gpu.rs`, los búferes):
   por la exageración, porque el error de una tesela es vertical) y el compositor elige
   `select_tiles(vista, 1 000 000 triángulos)` con 1,5 px de tolerancia.
 - **Búferes por tesela.** Cada tesela en su nivel es una malla indexada con vértices compartidos de
-  16 bytes (posición `f32` con el origen restado en `f64`, normal en 4 × snorm8) e índices `u32`:
+  16 bytes (posición `f32` con el origen restado en `f64`, normal octaédrica en 2 × snorm16 desde
+  F21-01; antes 4 × snorm8) e índices `u32`:
   unos 21 bytes por triángulo. `tile_chunks` la parte en trozos si algún búfer pasaría del
   `max_buffer_size` del dispositivo (prueba `no_tile_buffer_passes_a_small_device_limit`, con un
   límite de 4 KB). Una tesela de 32 768 triángulos pesa ~0,7 MB.
@@ -233,8 +234,7 @@ que no depende de la GPU, y `redes-app/src/terrain_gpu.rs`, los búferes):
   cuña entre sus aristas de quiebre, así la quebrada y el corte conservan la arista viva. Al salir
   del TIN completo y no de cada tesela, un vértice compartido sombrea igual en todas las teselas y
   niveles: sin costuras (prueba `a_shared_vertex_has_the_same_normal_in_every_tile`). El sombreado
-  es lambertiano con la rampa hipsométrica del pintor y la normal corregida por la exageración; el
-  *hillshade* completo es F21-01.
+  es el de F21-01 (abajo), con la normal corregida por la exageración.
 - **La red encima**, en el mismo pase con profundidad: primero el terreno y luego la escena. Apagar
   la capa Terreno (o `--sin-terreno`) lo quita, como antes, para ver lo enterrado.
 - **Pruebas:** `the_camera_view_sees_what_is_in_front_and_not_behind`,
@@ -291,6 +291,46 @@ que no depende de la GPU, y `redes-app/src/terrain_gpu.rs`, los búferes):
   Mutaciones `clase-cpu-como-integrada`, `detalle-sin-limites`, `detalle-sin-histeresis`,
   `detalle-salta-con-un-frame`, `warp-sin-aviso` y `sin-adaptador-sin-pintor`. Cifras en docs/21
   §4.17.
+
+### F21-01: sombreado del terreno (*hillshade* y rampa hipsométrica)
+
+Solo presentación (D21, D4): `z_at`, el perfil y `validar` no cambian. Todo el aspecto sale de
+`redes_core::terrain_look::TerrainLook`, que usan igual el pase GPU y el pintor.
+
+- **Bandeado de F21-06 B: causa y arreglo.** Las normales iban en 3 × snorm8: pasos de 1/127
+  (~0,45°). La exageración vertical (×2 a ×3 en la app) divide la componente vertical y multiplica
+  esos pasos, y con luz rasante cada paso es un salto de uno o dos niveles de gris: en una ladera
+  lisa vista de lejos salen franjas paralelas a las curvas de igual pendiente. Además la luz se
+  calculaba por vértice y se interpolaba. Arreglo: normal **octaédrica en 2 × snorm16**
+  (`terrain_tiles::encode_normal`/`decode_normal`; el vértice sigue en 16 bytes, error < 0,01°),
+  luz **por píxel** (`fs_terrain`) y medio nivel de gris de *dither* fijo al píxel, porque un
+  destino de 8 bits muestra en escalones un degradado lento. Pruebas
+  `a_packed_normal_keeps_a_hundredth_of_a_degree` y `a_smooth_slope_shades_without_bands` (con
+  snorm8 el error pasa de un nivel de gris; ahora queda en menos de un cuarto).
+- ***Hillshade*.** Luz desde azimut y altura (por omisión NO, 315°, a 45°, la convención
+  cartográfica); brillo = ambiente 0,45 × (0,7 + 0,3·n_z) + sol 0,75 × max(0, n·l): el suelo llano
+  queda en ≈ 1 y una ladera de espaldas no baja de ~0,3. Sin sombreado, brillo plano 0,95. La
+  normal es la del espacio exagerado que ve el usuario. La GPU usa las normales por vértice
+  partidas en los quiebres (arista viva en quebradas, cunetas y taludes); el pintor, la normal de
+  cada triángulo.
+- **Rampa hipsométrica.** `sin` (color único), `hipsometrica` (por omisión), `verde-ocre` (la de
+  antes) y `grises`, con 2 a 5 paradas lineales. Ajustada a la cota mínima y máxima del terreno (de
+  la raíz de la pirámide, sin recorrer los puntos) o a las que fije el usuario; fuera de ellas
+  toma el primer o el último color. La opacidad mezcla la rampa con el color único. Colores
+  apagados a propósito: ninguno queda a menos de 0,2 (RGB) del naranja del alcantarillado, el azul
+  del agua ni el verde de la selección, con luz o en sombra (prueba `no_ramp_hides_the_network`).
+- **GPU.** El uniforme crece de 96 a 256 bytes (`TerrainLook::gpu_uniform`: luz, rampa, pesos,
+  color único y 6 paradas) y lo leen el vértice y el fragmento. La prueba
+  `the_gpu_uniform_gives_the_painters_colour` repite en Rust los pasos del WGSL y los compara con el
+  color del pintor; `the_gpu_pass_shades_the_terrain_by_the_light` dibuja una colina con WARP y mide
+  la luminancia de sus cuatro caras (NO claras, SE oscuras, cada cara pareja; sin sombreado ni
+  rampa, un solo color). En el pintor, `the_painter_shades_the_terrain_by_the_light`.
+- **Ajustes y persistencia.** Sección **Terreno** del panel izquierdo; se guardan en el `.redes`
+  como `vista_terreno` (campo opcional: sin él, los valores por omisión; no cambia
+  `redes.project/6`). Para capturas: `--sombreado si|no`, `--luz <azimut>,<altura>`,
+  `--rampa <nombre>`, `--rampa-cotas <mín>,<máx>`, `--rampa-opacidad <0..1>`; no se guardan salvo
+  que el usuario cambie luego el aspecto en la app. Con rampa se ve la leyenda (cota ↔ color) abajo
+  a la izquierda de la vista.
 
 ## Estado final de las cinco fases
 

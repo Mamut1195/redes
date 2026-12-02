@@ -23,6 +23,7 @@ use redes_core::families::{self, family};
 use redes_core::model::{EstadoObjeto, Project};
 use redes_core::seleccion::RejillaSeleccion;
 use redes_core::terrain::Terrain;
+use redes_core::terrain_look::{Ramp, TerrainLook, terrain_height_range};
 use redes_core::view::{self, Camera, Layers, Opciones, Prim, Scene};
 use rune::tok::type_;
 use rune::{
@@ -167,6 +168,12 @@ struct State {
     obs_texto: rune::TextEdit,
     /// Rejilla de selección de la cámara actual (F14-07); `None` tras cada `rebuild`.
     rejilla: Option<RejillaSeleccion>,
+    /// How the terrain looks (F21-01): the project's, or the command line's for a capture.
+    terrain_look: TerrainLook,
+    /// The user changed the look: it goes into the project on save.
+    terrain_look_changed: bool,
+    /// Lowest and highest point of the terrain, for the ramp and its legend.
+    terrain_heights: Option<(f64, f64)>,
 }
 
 /// Lo que define la malla del pase 3D. La cámara, la selección y los modos de detalle no entran:
@@ -267,7 +274,13 @@ impl State {
             validacion: Default::default(),
             obs_texto: rune::TextEdit::new(""),
             rejilla: None,
+            terrain_look: TerrainLook::default(),
+            terrain_look_changed: false,
+            terrain_heights: None,
         };
+        estado.terrain_heights = estado.project.terrain.as_ref().map(terrain_height_range);
+        estado.terrain_look =
+            look_from_args(estado.project.effective_terrain_look(), rune::extra_args());
         // Modo rayos X por línea de comandos (útil para capturas y para los agentes).
         if rune::extra_args().iter().any(|a| a == "--rayos-x") {
             estado.opts.rayos_x = true;
@@ -303,6 +316,9 @@ impl State {
             );
             return;
         };
+        if self.terrain_look_changed && self.project.terrain_look != Some(self.terrain_look) {
+            Arc::make_mut(&mut self.project).terrain_look = Some(self.terrain_look);
+        }
         match redes_core::project_io::save(&self.project, &path) {
             Ok(()) => {
                 self.dirty = false;
@@ -361,13 +377,17 @@ impl State {
         if !on_gpu {
             let (modelos, simplificados) = self.piezas_pintor();
             let tuberias = self.tuberias();
+            let opts = Opciones {
+                terrain_look: Some(self.terrain_look),
+                ..self.opts
+            };
             self.scene = view::build_with_library(
                 &self.project,
                 self.display.as_ref(),
                 &self.cam,
                 self.layers,
                 self.sel.as_deref(),
-                &self.opts,
+                &opts,
                 &modelos,
                 &tuberias,
             );
@@ -405,6 +425,7 @@ impl State {
                     self.aviso_gpu = g.scene.warning.clone();
                 }
                 g.set_terrain(&self.project, self.layers.terreno);
+                g.terrain_look = self.terrain_look;
                 g.set_camera(&self.cam);
                 // La barra de estado cuenta los triángulos que dibuja la GPU con esta cámara.
                 self.scene.tri_count = g.plan.triangles as usize + g.terrain_triangles();
@@ -729,6 +750,16 @@ impl State {
     fn after_history_step(&mut self, notice: &str) {
         self.dirty = true;
         self.aviso = Some(notice.into());
+        self.rebuild();
+    }
+
+    /// Changes the terrain's look; the project keeps it on the next save (F21-01).
+    fn change_terrain_look(&mut self, change: impl FnOnce(&mut TerrainLook, (f64, f64))) {
+        let heights = self.terrain_heights.unwrap_or((0.0, 1.0));
+        change(&mut self.terrain_look, heights);
+        self.terrain_look = self.terrain_look.sanitised();
+        self.terrain_look_changed = true;
+        self.dirty = true;
         self.rebuild();
     }
 
@@ -1252,6 +1283,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
         })
         .child(stage)
         .child(capa.children(validacion::marker(s)))
+        .children(terrain_legend(s))
         .children(s.no_gpu_warning().map(no_gpu_banner));
 
     // --- panel izquierdo ---
@@ -1357,6 +1389,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
         }));
     }
     left = left.child(el().h(10.0)).child(validacion::seccion(s));
+    left = left.child(el().h(10.0)).child(terrain_section(s));
     left = left.child(el().h(10.0)).child(performance_section(s));
 
     // --- panel derecho: inspector ---
@@ -1804,6 +1837,233 @@ fn no_gpu_banner(message: &'static str) -> El {
                 .key("btn-cerrar-aviso-gpu")
                 .on_press(|s: &mut State| s.no_gpu_warning_closed = true),
         )
+}
+
+/// The terrain look of a capture or a session: the project's, changed by `--sombreado si|no`,
+/// `--luz <azimut>,<altura>`, `--rampa <nombre>`, `--rampa-cotas <mín>,<máx>` and
+/// `--rampa-opacidad <0..1>`. Not saved unless the user then changes the look in the app.
+fn look_from_args(base: TerrainLook, args: &[String]) -> TerrainLook {
+    let value = |flag: &str| {
+        args.iter()
+            .position(|a| a == flag)
+            .and_then(|i| args.get(i + 1))
+            .map(String::as_str)
+    };
+    let pair = |flag: &str| {
+        let (a, b) = value(flag)?.split_once(',')?;
+        Some((a.trim().parse::<f64>().ok()?, b.trim().parse::<f64>().ok()?))
+    };
+    let mut look = base;
+    match value("--sombreado") {
+        Some("si" | "sí") => look.shading = true,
+        Some("no") => look.shading = false,
+        Some(other) => eprintln!("--sombreado {other}: se espera si o no"),
+        None => {}
+    }
+    if let Some((az, alt)) = pair("--luz") {
+        look.light_azimuth_deg = az;
+        look.light_altitude_deg = alt;
+    }
+    if let Some(name) = value("--rampa") {
+        match Ramp::from_name(name) {
+            Some(r) => look.ramp = r,
+            None => eprintln!(
+                "--rampa {name}: se espera {}",
+                Ramp::ALL.map(Ramp::name).join(", ")
+            ),
+        }
+    }
+    if let Some((lo, hi)) = pair("--rampa-cotas") {
+        look.ramp_min = Some(lo);
+        look.ramp_max = Some(hi);
+    }
+    if let Some(o) = value("--rampa-opacidad").and_then(|v| v.parse().ok()) {
+        look.ramp_opacity = o;
+    }
+    look.sanitised()
+}
+
+/// A round step for the ramp's heights: about a twentieth of the terrain's span.
+fn ramp_step_m(heights: (f64, f64)) -> f64 {
+    let raw = ((heights.1 - heights.0) / 20.0).max(0.01);
+    let power = 10f64.powf(raw.log10().floor());
+    [1.0, 2.0, 5.0, 10.0]
+        .into_iter()
+        .map(|m| m * power)
+        .find(|s| *s >= raw)
+        .unwrap_or(10.0 * power)
+}
+
+fn small_button(label: &str, key: &str) -> El {
+    el().padding(2.0)
+        .w(22.0)
+        .radius(4.0)
+        .fill(PANEL_HI)
+        .border(1.0, LINE)
+        .cursor(rune::Cursor::Pointer)
+        .items_center()
+        .key(key)
+        .child(text(label).font(type_::LABEL).color(INK))
+}
+
+/// A setting with «−» and «+»: `step` is called with -1 or +1.
+fn stepper(label: &str, value: String, key: &'static str, step: fn(&mut State, f64)) -> El {
+    row()
+        .w_full()
+        .justify_between()
+        .items_center()
+        .gap(4.0)
+        .child(text(label).font(type_::LABEL).color(DIM))
+        .child(
+            row()
+                .gap(3.0)
+                .items_center()
+                .child(
+                    small_button("−", &format!("{key}-menos"))
+                        .on_press(move |s: &mut State| step(s, -1.0)),
+                )
+                .child(
+                    text(value)
+                        .key(format!("{key}-valor"))
+                        .font(type_::MONO_CAPTION)
+                        .color(INK),
+                )
+                .child(
+                    small_button("+", &format!("{key}-mas"))
+                        .on_press(move |s: &mut State| step(s, 1.0)),
+                ),
+        )
+}
+
+/// «Terreno»: shading, the light and the hypsometric ramp (F21-01). Presentation only (D21).
+fn terrain_section(s: &State) -> El {
+    let look = s.terrain_look;
+    let heights = s.terrain_heights.unwrap_or((0.0, 1.0));
+    let (lo, hi) = look.ramp_range(heights);
+    let mut ramps = col().gap(3.0);
+    for pair in Ramp::ALL.chunks(2) {
+        let mut line = row().gap(3.0);
+        for &ramp in pair {
+            line = line.child(
+                chip(ramp.label(), look.ramp == ramp)
+                    .key(format!("rampa-{}", ramp.name()))
+                    .on_press(move |s: &mut State| s.change_terrain_look(|l, _| l.ramp = ramp)),
+            );
+        }
+        ramps = ramps.child(line);
+    }
+    let height_text =
+        |v: f64, own: Option<f64>| format!("{v:.1} m{}", if own.is_some() { "" } else { " ·auto" });
+    let mut section = col()
+        .gap(4.0)
+        .child(text("Terreno").font(type_::TITLE).color(INK))
+        .child(
+            chip("Sombreado", look.shading)
+                .key("btn-sombreado")
+                .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.shading = !l.shading)),
+        )
+        .child(stepper(
+            "Luz, azimut",
+            format!("{:.0}°", look.light_azimuth_deg),
+            "luz-azimut",
+            |s, d| s.change_terrain_look(|l, _| l.light_azimuth_deg += 15.0 * d),
+        ))
+        .child(stepper(
+            "Luz, altura",
+            format!("{:.0}°", look.light_altitude_deg),
+            "luz-altura",
+            |s, d| s.change_terrain_look(|l, _| l.light_altitude_deg += 5.0 * d),
+        ))
+        .child(text("Rampa por cota").font(type_::LABEL).color(DIM))
+        .child(ramps);
+    if look.ramp != Ramp::None {
+        section = section
+            .child(stepper(
+                "Mínima",
+                height_text(lo, look.ramp_min),
+                "rampa-min",
+                |s, d| {
+                    s.change_terrain_look(|l, h| {
+                        let (lo, hi) = l.ramp_range(h);
+                        let step = ramp_step_m(h);
+                        l.ramp_min = Some((lo + step * d).min(hi - step));
+                    })
+                },
+            ))
+            .child(stepper(
+                "Máxima",
+                height_text(hi, look.ramp_max),
+                "rampa-max",
+                |s, d| {
+                    s.change_terrain_look(|l, h| {
+                        let (lo, hi) = l.ramp_range(h);
+                        let step = ramp_step_m(h);
+                        l.ramp_max = Some((hi + step * d).max(lo + step));
+                    })
+                },
+            ))
+            .child(stepper(
+                "Opacidad",
+                format!("{:.0} %", look.ramp_opacity * 100.0),
+                "rampa-opacidad",
+                |s, d| s.change_terrain_look(|l, _| l.ramp_opacity += 0.1 * d),
+            ));
+        if look.ramp_min.is_some() || look.ramp_max.is_some() {
+            section = section.child(button("Cotas del terreno").key("rampa-auto").on_press(
+                |s: &mut State| {
+                    s.change_terrain_look(|l, _| {
+                        l.ramp_min = None;
+                        l.ramp_max = None;
+                    })
+                },
+            ));
+        }
+    }
+    section
+}
+
+/// The ramp's legend over the view, bottom left: heights from the top down with their colour.
+/// Only while the terrain shows with a ramp.
+fn terrain_legend(s: &State) -> Option<El> {
+    if !s.layers.terreno {
+        return None;
+    }
+    let legend = s.terrain_look.legend(s.terrain_heights?, 5);
+    if legend.is_empty() {
+        return None;
+    }
+    let mut panel = col()
+        .key("leyenda-rampa")
+        .pin(Some(10.0), None, None, Some(10.0))
+        .padding(6.0)
+        .gap(2.0)
+        .radius(6.0)
+        .fill(Color {
+            r: 0.04,
+            g: 0.045,
+            b: 0.055,
+            a: 0.82,
+        })
+        .child(text("Cota del terreno").font(type_::LABEL).color(DIM));
+    for (z, c) in legend {
+        panel = panel.child(
+            row()
+                .gap(6.0)
+                .items_center()
+                .child(el().w(18.0).h(12.0).radius(2.0).fill(Color {
+                    r: c[0],
+                    g: c[1],
+                    b: c[2],
+                    a: 1.0,
+                }))
+                .child(
+                    text(format!("{z:.1} m"))
+                        .font(type_::MONO_CAPTION)
+                        .color(INK),
+                ),
+        );
+    }
+    Some(panel)
 }
 
 /// «Rendimiento»: the adapter that draws and the terrain detail, with the manual override.
@@ -2467,6 +2727,10 @@ fn camara_pozos(s: &mut State) {
 
 #[cfg(test)]
 mod tests {
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
     #[test]
     fn the_terrain_starts_off_only_when_asked_on_the_command_line() {
         let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
@@ -2480,6 +2744,72 @@ mod tests {
             "x.png",
             "--rayos-x"
         ])));
+    }
+
+    /// F21-01: a capture sets the terrain's look from the command line over the project's.
+    #[test]
+    fn the_command_line_sets_the_terrain_look() {
+        use redes_core::terrain_look::{Ramp, TerrainLook};
+        let base = TerrainLook::default();
+        assert_eq!(
+            super::look_from_args(base, &args(&["--snap", "x.png"])),
+            base
+        );
+        let look = super::look_from_args(
+            base,
+            &args(&[
+                "--sombreado",
+                "no",
+                "--luz",
+                "270,30",
+                "--rampa",
+                "grises",
+                "--rampa-cotas",
+                "2500,2400",
+                "--rampa-opacidad",
+                "0.5",
+            ]),
+        );
+        assert!(!look.shading);
+        assert_eq!(
+            (look.light_azimuth_deg, look.light_altitude_deg),
+            (270.0, 30.0)
+        );
+        assert_eq!(look.ramp, Ramp::Greys);
+        assert_eq!((look.ramp_min, look.ramp_max), (Some(2400.0), Some(2500.0)));
+        assert_eq!(look.ramp_opacity, 0.5);
+        let wrong = super::look_from_args(base, &args(&["--rampa", "arcoiris"]));
+        assert_eq!(
+            wrong.ramp, base.ramp,
+            "an unknown ramp leaves the project's"
+        );
+    }
+
+    #[test]
+    fn the_ramp_steps_are_round() {
+        assert_eq!(super::ramp_step_m((2400.0, 2600.0)), 10.0);
+        assert_eq!(super::ramp_step_m((0.0, 30.0)), 2.0);
+        assert_eq!(super::ramp_step_m((0.0, 900.0)), 50.0);
+    }
+
+    /// A look changed in the app goes into the project on save; untouched, the project keeps
+    /// saying nothing.
+    #[test]
+    fn a_changed_terrain_look_is_saved_with_the_project() {
+        let dir = std::env::temp_dir().join("redes_app_look_test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("p.redes");
+        let mut s = super::State::new();
+        s.path = Some(path.clone());
+        s.save();
+        let untouched = redes_core::project_io::load(&path).unwrap();
+        assert_eq!(untouched.terrain_look, None);
+        s.change_terrain_look(|l, _| l.ramp = redes_core::terrain_look::Ramp::Greys);
+        assert!(s.dirty);
+        s.save();
+        let saved = redes_core::project_io::load(&path).unwrap();
+        assert_eq!(saved.terrain_look, Some(s.terrain_look));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -2955,6 +3285,33 @@ mod tests {
         press(&mut rt, "btn-detalle-alto");
         let raised = rt.state.geom.lock().unwrap().detail;
         assert_eq!(raised, detail::LEVELS[6], "the user raises the detail");
+    }
+
+    /// F21-01: the «Terreno» section changes what the GPU pass and the painter draw with, and the
+    /// ramp's legend is on the view only while there is a ramp.
+    #[test]
+    fn the_terrain_section_drives_the_look_and_the_legend() {
+        use redes_core::terrain_look::Ramp;
+        let mut st = waiting_for_the_gpu();
+        st.adapter_found(gpu_choice::fake_adapter(wgpu::DeviceType::IntegratedGpu));
+        let mut rt = runtime(st);
+        assert!(
+            rt.find("leyenda-rampa").is_some(),
+            "the default ramp has a legend"
+        );
+        press(&mut rt, "btn-sombreado");
+        assert!(!rt.state.terrain_look.shading);
+        assert!(!rt.state.geom.lock().unwrap().terrain_look.shading);
+        press(&mut rt, "luz-azimut-mas");
+        assert_eq!(rt.state.terrain_look.light_azimuth_deg, 330.0);
+        press(&mut rt, "rampa-min-mas");
+        assert!(rt.state.terrain_look.ramp_min.is_some());
+        press(&mut rt, "rampa-auto");
+        assert_eq!(rt.state.terrain_look.ramp_min, None);
+        press(&mut rt, "rampa-sin");
+        assert_eq!(rt.state.terrain_look.ramp, Ramp::None);
+        assert!(rt.find("leyenda-rampa").is_none(), "no ramp, no legend");
+        assert!(rt.state.dirty, "the look is saved with the project");
     }
 
     #[test]
