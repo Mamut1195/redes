@@ -1274,12 +1274,8 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
                 a: 0.0,
             }
         } else {
-            Color {
-                r: 0.050,
-                g: 0.055,
-                b: 0.066,
-                a: 1.0,
-            }
+            let [r, g, b] = gpu3d::CANVAS_BACKGROUND;
+            Color { r, g, b, a: 1.0 }
         })
         .child(stage)
         .child(capa.children(validacion::marker(s)))

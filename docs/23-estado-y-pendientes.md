@@ -69,6 +69,12 @@ Traspaso del 29/11/2026:
   normales en 3 × snorm8 multiplicadas por la exageración → normal octaédrica 2 × snorm16, luz por
   píxel y *dither*. Sin coste medible en el frame (docs/21 §4.18). Capturas y tickets propuestos
   (tono GPU ≠ pintor, líneas lejanas de una red densa, escena `quebrada`) en `out\f21-01\LEEME.md`.
+- **F21-01b hecho (02/12, color de la vista GPU).** La vista GPU salía más oscura y saturada que el
+  pintor y la leyenda: el pase 3D escribía colores lineales en la vista no sRGB donde Rune escribe
+  colores ya codificados (su mezcla en sRGB por omisión). Ahora el shader codifica a sRGB cuando el
+  destino no es `*Srgb` y el borrado sale de la constante del pintor (`gpu3d::CANVAS_BACKGROUND`);
+  prueba con WARP en los dos formatos (docs/16 §F21-01). D21: `vista_terreno` entró sin subir el
+  esquema por ser aditivo y opcional (del orquestador, pendiente de ratificar).
 - **F21-10 hecho (01/12, sistemas de coordenadas y reproyección; pendiente del consejo, D25).**
   `redes_core::crs` (Rust propio, sin PROJ): tabla EPSG de la región, cadenas PROJ y WKT 1,
   transversa de Mercator de Krüger, Helmert y las nulas SIRGAS/MAGNA de EPSG. `importar

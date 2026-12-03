@@ -331,6 +331,18 @@ Solo presentación (D21, D4): `z_at`, el perfil y `validar` no cambian. Todo el 
   `--rampa <nombre>`, `--rampa-cotas <mín>,<máx>`, `--rampa-opacidad <0..1>`; no se guardan salvo
   que el usuario cambie luego el aspecto en la app. Con rampa se ve la leyenda (cota ↔ color) abajo
   a la izquierda de la vista.
+- **Color igual que el pintor (F21-01b).** La vista GPU salía más oscura y saturada que el pintor
+  y que los cuadros de la leyenda. Causa: los colores de la app son lineales, como el `Color` de
+  Rune, y Rune mezcla en sRGB por omisión: dibuja en una vista **no** sRGB del destino
+  (`format.remove_srgb_suffix()`) y codifica cada color a sRGB antes de escribirlo. El pase 3D
+  escribía el valor lineal tal cual en esa misma vista, así que un 0,5 lineal se veía como un 0,5
+  codificado (≈ 0,21 lineal). Arreglo: el WGSL codifica a sRGB (`srgb_encode`, `to_target`) cuando
+  el formato del destino no es `*Srgb`, y no lo toca si lo es (el hardware codifica); el color de
+  borrado se codifica igual y sale de la misma constante que pinta el pintor
+  (`gpu3d::CANVAS_BACKGROUND`). Prueba `the_gpu_pass_shows_the_colours_of_the_painter`: un parche
+  plano del terreno y el lienzo, dibujados con WARP en `Rgba8Unorm` y en `Rgba8UnormSrgb`, dan los
+  bytes del pintor (`Color::premul_srgb`) con ±2 niveles; sin el arreglo, el suelo salía ~65
+  niveles más oscuro (114 en vez de 179 en el rojo).
 
 ## Estado final de las cinco fases
 

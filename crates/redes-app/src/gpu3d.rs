@@ -131,6 +131,19 @@ fn dither(p: vec2<f32>) -> f32 {
     return (fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715)))) - 0.5) / 255.0;
 }
 
+fn srgb_encode(c: vec3<f32>) -> vec3<f32> {
+    let low = c * 12.92;
+    let high = 1.055 * pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
+    return select(high, low, c <= vec3<f32>(0.0031308));
+}
+
+// Every colour is linear, as Rune's `Color` is. Rune draws its painter into a non-sRGB view and
+// encodes there (sRGB blending, its default); written raw, the pass came out darker and more
+// saturated than the painter and the legend (F21-01b). `light.w` says the target needs it.
+fn to_target(c: vec3<f32>) -> vec3<f32> {
+    return select(c, srgb_encode(c), u.light.w > 0.5);
+}
+
 @fragment
 fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     let n = normalize(i.normal);
@@ -138,12 +151,12 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     let hs = max(dot(n, u.t_light.xyz), 0.0);
     let lit = u.t_weights.x * (0.7 + 0.3 * clamp(n.z, 0.0, 1.0)) + u.t_weights.y * hs;
     let b = select(u.t_weights.z, lit, u.t_light.w > 0.5);
-    return vec4<f32>(min(base * b, vec3<f32>(1.0)) + vec3<f32>(dither(i.clip.xy)), 1.0);
+    return vec4<f32>(to_target(min(base * b, vec3<f32>(1.0))) + vec3<f32>(dither(i.clip.xy)), 1.0);
 }
 
 @fragment
 fn fs(i: Out) -> @location(0) vec4<f32> {
-    return vec4<f32>(i.col, 1.0);
+    return vec4<f32>(to_target(i.col), 1.0);
 }
 "#;
 
@@ -840,9 +853,11 @@ impl Compositor3d {
         let mut uniform = [0f32; UNIFORM_BYTES as usize / 4];
         uniform[..16].copy_from_slice(view_proj);
         uniform[16..19].copy_from_slice(&[0.45, 0.52, 0.72]);
-        uniform[19] = 1.0;
+        let encode = target_needs_encoding(r.format);
+        uniform[19] = if encode { 1.0 } else { 0.0 };
         uniform[20..].copy_from_slice(&self.terrain_uniform);
         queue.write_buffer(&r.uniform, 0, bytemap(&uniform));
+        let [cr, cg, cb] = clear_colour(r.format);
 
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("redes-3d"),
@@ -852,9 +867,9 @@ impl Compositor3d {
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: 0.050,
-                        g: 0.055,
-                        b: 0.066,
+                        r: cr,
+                        g: cg,
+                        b: cb,
                         a: 1.0,
                     }),
                     store: wgpu::StoreOp::Store,
@@ -887,6 +902,28 @@ impl Compositor3d {
             draw_plan(&mut pass, b, plan);
         }
     }
+}
+
+/// The canvas behind the model, linear like every `rune::Color`: the painter fills the viewport
+/// with it and the 3D pass clears to it.
+pub const CANVAS_BACKGROUND: [f32; 3] = [0.050, 0.055, 0.066];
+
+/// A non-sRGB view takes sRGB-encoded values (Rune's sRGB blending); an `*Srgb` one encodes on
+/// write.
+fn target_needs_encoding(format: wgpu::TextureFormat) -> bool {
+    !format.is_srgb()
+}
+
+/// The clear colour for `format`: wgpu writes it as given into a non-sRGB view.
+fn clear_colour(format: wgpu::TextureFormat) -> [f64; 3] {
+    CANVAS_BACKGROUND.map(|c| {
+        let c = f64::from(c);
+        if target_needs_encoding(format) {
+            f64::from(rune::color::srgb_encode(c as f32))
+        } else {
+            c
+        }
+    })
 }
 
 /// One draw per prototype or batch. The instance buffer is bound at each draw's first instance
@@ -1135,6 +1172,21 @@ mod tests {
     /// The hill seen in plan by the 3D pass on the software adapter (WARP), as luminance per pixel
     /// row by row; `None` without an adapter.
     fn render_hill(look: redes_core::terrain_look::TerrainLook) -> Option<Vec<f32>> {
+        let pixels = render_plan(&hill(), look, wgpu::TextureFormat::Rgba8Unorm)?;
+        Some(pixels.iter().map(|px| luminance(*px)).collect())
+    }
+
+    fn luminance(px: [u8; 4]) -> f32 {
+        (0.2126 * f32::from(px[0]) + 0.7152 * f32::from(px[1]) + 0.0722 * f32::from(px[2])) / 255.0
+    }
+
+    /// `p` seen in plan from above its middle by the 3D pass on the software adapter (WARP) into
+    /// a `format` target, as the bytes of each pixel row by row; `None` without an adapter.
+    fn render_plan(
+        p: &std::sync::Arc<redes_core::model::Project>,
+        look: redes_core::terrain_look::TerrainLook,
+        format: wgpu::TextureFormat,
+    ) -> Option<Vec<[u8; 4]>> {
         let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
         descriptor.backends = wgpu::Backends::all();
         descriptor.backend_options.dx12.shader_compiler = wgpu::Dx12Compiler::Fxc;
@@ -1150,7 +1202,6 @@ mod tests {
             ..Default::default()
         }))
         .ok()?;
-        let format = wgpu::TextureFormat::Rgba8Unorm;
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("prueba-sombreado"),
             size: wgpu::Extent3d {
@@ -1166,7 +1217,6 @@ mod tests {
             view_formats: &[],
         });
         let view = texture.create_view(&Default::default());
-        let p = hill();
         let mut geom = Geometry {
             terrain_look: look,
             ..Default::default()
@@ -1180,7 +1230,7 @@ mod tests {
             z_scale: 1.0,
             ..Default::default()
         };
-        geom.set_terrain(&p, true);
+        geom.set_terrain(p, true);
         geom.set_camera(&cam);
         let mut c = super::Compositor3d::with_streaming(crate::terrain_gpu::Streaming::Immediate);
         c.ensure(&device, (SIDE, SIDE), format);
@@ -1231,12 +1281,7 @@ mod tests {
         let data = slice.get_mapped_range().ok()?;
         Some(
             data.chunks_exact(4)
-                .map(|px| {
-                    (0.2126 * f32::from(px[0])
-                        + 0.7152 * f32::from(px[1])
-                        + 0.0722 * f32::from(px[2]))
-                        / 255.0
-                })
+                .map(|px| [px[0], px[1], px[2], px[3]])
                 .collect(),
         )
     }
@@ -1250,6 +1295,48 @@ mod tests {
         let max = values.iter().cloned().fold(f32::MIN, f32::max);
         let min = values.iter().cloned().fold(f32::MAX, f32::min);
         (mean, max - min)
+    }
+
+    /// What the painter puts on screen for a linear colour: Rune encodes it to sRGB.
+    fn painter_bytes(c: [f32; 3]) -> [f32; 3] {
+        c.map(|v| rune::color::srgb_encode(v) * 255.0)
+    }
+
+    /// F21-01b: a flat swatch of terrain and the canvas around it come out of the 3D pass with
+    /// the bytes the painter and the legend give the same colours, into Rune's non-sRGB view and
+    /// into an sRGB one. Written raw they were darker and more saturated.
+    #[test]
+    fn the_gpu_pass_shows_the_colours_of_the_painter() {
+        use redes_core::terrain_look::{Ramp, TerrainLook};
+        let look = TerrainLook {
+            shading: false,
+            ramp: Ramp::None,
+            ..TerrainLook::default()
+        };
+        let painter_ground = painter_bytes(look.colour([0.0, 0.0, 1.0], 120.0, (100.0, 140.0)));
+        let painter_canvas = painter_bytes(super::CANVAS_BACKGROUND);
+        for format in [
+            wgpu::TextureFormat::Rgba8Unorm,
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        ] {
+            let Some(pixels) = render_plan(&hill(), look, format) else {
+                eprintln!("sin adaptador por software: prueba omitida");
+                return;
+            };
+            let middle = pixels[((SIDE / 2) * SIDE + SIDE / 2) as usize];
+            let corner = pixels[(2 * SIDE + 2) as usize];
+            for (got, want, what) in [
+                (middle, painter_ground, "ground"),
+                (corner, painter_canvas, "canvas"),
+            ] {
+                for k in 0..3 {
+                    assert!(
+                        (f32::from(got[k]) - want[k]).abs() <= 2.0,
+                        "{format:?} {what}: {got:?} vs painter {want:?}"
+                    );
+                }
+            }
+        }
     }
 
     /// F21-01: the GPU pass shades the hill by the light (north-west face bright, south-east

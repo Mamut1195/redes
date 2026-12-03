@@ -2108,6 +2108,24 @@ $mutaciones = @(
         Paquete = "redes-app"
         Que = "no sombrear el terreno en el pase GPU (F21-01)"
     }
+    @{
+        Nombre = "color-gpu-sin-codificar"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'return select\(c, srgb_encode\(c\), u\.light\.w > 0\.5\);'
+        Reemplazo = 'return c;'
+        Prueba = "the_gpu_pass_shows_the_colours_of_the_painter"
+        Paquete = "redes-app"
+        Que = "escribir el color lineal en el destino no sRGB de Rune: la vista GPU sale mas oscura que el pintor (F21-01b)"
+    }
+    @{
+        Nombre = "fondo-gpu-sin-codificar"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'if target_needs_encoding\(format\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "the_gpu_pass_shows_the_colours_of_the_painter"
+        Paquete = "redes-app"
+        Que = "borrar el lienzo con el color lineal: el fondo de la vista GPU no es el del pintor (F21-01b)"
+    }
 )
 
 $sobrevivieron = @()
