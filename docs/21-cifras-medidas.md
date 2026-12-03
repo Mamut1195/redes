@@ -568,6 +568,32 @@ detectadas con `-Solo`: `normales-en-8-bits`, `luz-sin-azimut`, `sombreado-siemp
 `rampa-sin-tope`, `rampa-ignora-cotas-del-usuario`, `uniforme-terreno-desordenado`,
 `aspecto-terreno-sin-guardar` y `terreno-gpu-sin-luz`.
 
+### 4.19 Obras visibles (F21-09)
+
+Banco de 5 M puntos con la red en peine de 20 000 tramos, el 02/12/2026, release, etapa
+`--banco-terreno gpu --puntos 5000000 --frames 120 --salida out\f21-09\banco`, sin y con
+`--obras-visibles todas` (el peor caso: 40 299 huellas, una por nodo y por segmento de tubo),
+alternados en dos pasadas:
+
+| Frame, mediana / p95 (ms) | sin ventana | con ventana de todas las obras |
+|---|---:|---:|
+| AMD Radeon integrada, pasada 1 | 3,89 / 4,1 | 4,01 / 5,2 |
+| AMD Radeon integrada, pasada 2 | 3,14 / 4,3 | 3,95 / 4,7 |
+| NVIDIA RTX 3060 Laptop, pasada 1 | 1,81 / 2,5 | 1,76 / 2,1 |
+| NVIDIA RTX 3060 Laptop, pasada 2 | 1,81 / 2,5 | 1,76 / 2,5 |
+
+La ventana cuesta hasta ~0,8 ms en la AMD (una lectura de textura y el *pipeline* con `discard`
+para el terreno) y nada medible en la NVIDIA; a 5 M la AMD sigue por encima de 250 fps: las metas de
+F21 (≥ 30 fps a 5 M con la red) se cumplen. Sin ventana se dibuja con el *pipeline* de siempre, así
+que la vista por omisión no cambia. Armar la máscara de las 40 299 huellas (4096 × 2746 celdas,
+11 MB de textura `R8Unorm`) tarda **~162 ms** en la CPU: solo al cambiar alcance, selección, margen,
+capas o proyecto, nunca al mover la cámara; con «Selección» es una fracción de eso. Presupuestos de
+`tests/rendimiento.rs`: sin cambios. Mutaciones nuevas, las ocho detectadas con `-Solo`:
+`ventana-obras-sin-descartar`, `ventana-obras-pipeline-de-siempre`, `zanja-sin-diametro`,
+`huella-sin-giro`, `huella-sin-margen`, `seleccion-sin-sus-tramos`, `pintor-ignora-ventana`,
+`mascara-pierde-zanjas-finas` (y las dos de F21-01b, `color-gpu-sin-codificar` y
+`fondo-gpu-sin-codificar`).
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

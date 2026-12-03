@@ -60,9 +60,9 @@ Dentro del visor:
 | Acercar / alejar | Rueda del ratón |
 | Encuadrar todo | Botón **Encuadrar** |
 | Ver por dentro | **Foco**, **Corte** y **Explosión** sobre el objeto seleccionado (docs/11) |
-| Ver lo enterrado | Botón **Rayos X** (o `--rayos-x` al arrancar): solera, fuste y escalera translúcidos (lo dibuja el pintor); en la vista GPU, apagar la capa Terreno (o `--sin-terreno` al arrancar) |
+| Ver lo enterrado | Botón **Rayos X** (o `--rayos-x` al arrancar): solera, fuste y escalera translúcidos (lo dibuja el pintor); **Terreno → Obras visibles** abre el terreno alrededor de la selección o de todas las obras (ver abajo); o apagar la capa Terreno (`--sin-terreno` al arrancar) |
 | Detalle del terreno | Panel izquierdo → **Rendimiento**: automático, bajo, medio o alto (`REDES_DETALLE`) |
-| Aspecto del terreno | Panel izquierdo → **Terreno**: sombreado, luz (azimut y altura), rampa por cota, cotas mínima y máxima, opacidad (ver abajo) |
+| Aspecto del terreno | Panel izquierdo → **Terreno**: sombreado, luz (azimut y altura), rampa por cota, cotas mínima y máxima, opacidad, obras visibles y su margen (ver abajo) |
 | Vistas fijas | **Planta**, **Isométrica**, botón *Perfil* en el panel izquierdo |
 | Apagar una capa | Panel izquierdo → **Capas** |
 | Seleccionar un objeto | Clic sobre el pozo o la tubería |
@@ -120,6 +120,27 @@ Con rampa, abajo a la izquierda de la vista aparece la **leyenda** (cota ↔ col
 guardan en el `.redes` (campo `vista_terreno`) al **Guardar**. Para capturas y demos, sin tocar el
 proyecto: `--sombreado si|no`, `--luz 315,45`, `--rampa sin|hipsometrica|verde-ocre|grises`,
 `--rampa-cotas 2400,2600` y `--rampa-opacidad 0.7`.
+
+### Obras visibles (F21-09)
+
+La ladera tapa lo enterrado: la bocatoma, las cámaras, la planta y las zanjas. En **Terreno →
+Obras visibles** el terreno deja de dibujarse sobre la huella de las obras, como una ventana:
+
+- **No** (por omisión): el terreno entero.
+- **Selección**: el objeto seleccionado y lo que conecta (sus tramos; o los dos extremos de un
+  tramo). Se mueve con la selección.
+- **Todas**: todas las obras y tramos de las capas encendidas.
+- **Margen** (de 0,5 m en 0,5 m, entre 0 y 20 m; 1 m por omisión): cuánto se abre alrededor.
+
+La huella de un objeto es la caja en planta de su pieza (la horneada si la tiene) y la de un
+tramo, una franja a lo largo del tubo del ancho de su diámetro exterior; las dos crecen con el
+margen. Es solo presentación: no se excava nada, no se calcula movimiento de tierras y la cota, el
+perfil y `validar` siguen leyendo el terreno entero (D4, D21). Por el hueco se ve lo enterrado y,
+debajo, el fondo de la vista. La vista GPU recorta por píxel; el pintor (`--cpu`, **Corte**,
+**Rayos X**, **Explosión**) quita los triángulos del terreno que caen en la ventana. No se guarda
+en el `.redes`. Para capturas: `--obras-visibles no|seleccion|todas` y `--margen-obras 2`; la
+escena `--scene obra --objeto <código>` encuadra un objeto con el terreno encendido y lo
+selecciona.
 
 ---
 

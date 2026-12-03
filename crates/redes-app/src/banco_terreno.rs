@@ -8,6 +8,7 @@
 //!
 //! The 3D stage times the app's own depth pass (`Compositor3d::draw_scene`) on an offscreen target,
 //! and the painter stage the app's own scene build, both with a scripted orbit.
+//! `--obras-visibles todas` draws the 3D stage with the works window of every work (F21-09).
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
@@ -20,6 +21,7 @@ use redes_core::demo_terrain::{self, BENCH_SEED, SITE_CRS};
 use redes_core::model::Project;
 use redes_core::terrain::{Survey, SurveyChain, SurveyPoint, Terrain, VerticalDatum};
 use redes_core::view::{self, Camera, Layers, Opciones};
+use redes_core::works_window::{self, WorksMask, WorksVisible};
 use serde_json::{Value, json};
 
 const NETWORK_LINKS: usize = 20_000;
@@ -74,6 +76,8 @@ struct Options {
     also_adapter: Option<String>,
     time_cap: Duration,
     memory_cap_mb: f64,
+    /// `--obras-visibles todas`: the GPU stage draws with the works window of every work (F21-09).
+    works: WorksVisible,
 }
 
 impl Options {
@@ -110,6 +114,9 @@ impl Options {
                 .and_then(|v| v.parse::<f64>().ok())
                 .unwrap_or(DEFAULT_MEMORY_CAP_GB)
                 * 1024.0,
+            works: value("--obras-visibles")
+                .and_then(|v| WorksVisible::from_name(&v))
+                .unwrap_or_default(),
         }
     }
 
@@ -426,6 +433,17 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     let first_level = detail.level();
     geom.set_detail(detail.current());
     geom.set_terrain(&p, true);
+    let t0 = Instant::now();
+    let footprints = works_window::footprints(
+        &p,
+        Layers::default(),
+        o.works,
+        None,
+        works_window::DEFAULT_MARGIN_M,
+        &Default::default(),
+    );
+    geom.works_window = WorksMask::build(&footprints, 4096).map(Arc::new);
+    let works_ms = ms(t0);
     geom.set_camera(&cam);
     let scene = Arc::clone(&geom.scene);
     let largest_buffer = (scene.vertices.len() as u64)
@@ -482,7 +500,7 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     let (plan_median, _) = median_p95(plan_ms);
     let limits = gpu.adapter.limits();
     let tiles = compositor.terrain_tiles();
-    Ok(json!({
+    let mut report = json!({
         "etapa": "gpu",
         "adaptador": gpu.describe(),
         "rendimiento": adapter.line(),
@@ -521,7 +539,14 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         "cabe_en_el_tope_del_dispositivo": scene.requested_bytes <= geom.budget,
         "cabe_en_el_tope_del_adaptador": scene.requested_bytes <= limits.max_buffer_size,
         "recortada": scene.warning,
-    }))
+    });
+    report["obras_visibles"] = json!({
+        "alcance": o.works.name(),
+        "huellas": footprints.len(),
+        "ventana_ms": works_ms,
+        "celdas": geom.works_window.as_ref().map(|m| [m.width, m.height]),
+    });
+    Ok(report)
 }
 
 fn list_adapters() -> Result<Value, String> {
@@ -671,6 +696,7 @@ impl Gpu {
         geom: &crate::gpu3d::Geometry,
     ) -> Result<(), String> {
         compositor.upload_plan(&self.queue, &geom.plan);
+        compositor.prepare_works_window(&self.device, &self.queue, geom.works_window.as_ref());
         compositor.prepare_terrain(
             &self.device,
             &self.queue,
@@ -945,6 +971,7 @@ fn app_snapshot(o: &Options, points: usize, gpu3d: bool) -> Outcome {
         also_adapter: None,
         time_cap: o.time_cap,
         memory_cap_mb: o.memory_cap_mb,
+        works: o.works,
     };
     let exe = std::env::current_exe().expect("own executable");
     let mut cmd = Command::new(exe);

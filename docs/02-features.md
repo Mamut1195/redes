@@ -86,7 +86,7 @@ y no edita el diseño (§14). Arquitectura: [docs/01](01-arquitectura.md). Uso p
 | Selección por clic con rejilla espacial | hecho | clic sin arrastrar | sin buscar por código ni filtrar (F18-01, F18-21) | F14-07 |
 | Foco sobre el objeto (encuadra la caja del modelo si lo tiene) | hecho | **Foco**; **Salir** vuelve a la vista general | — | F6-07, [docs/11](11-modos-inspeccion.md) |
 | Corte vertical con poché | parcial | **Corte**; Shift + rueda lo desplaza | un plano perpendicular al eje E local por el nodo elegido; no corta a lo largo de un tramo (F18-04) | F10-02 |
-| Rayos X (lo enterrado translúcido) | hecho | **Rayos X** o `--rayos-x`; en la vista GPU, apagar Terreno o `--sin-terreno` | — | F10-04 |
+| Rayos X (lo enterrado translúcido) | hecho | **Rayos X** o `--rayos-x`; en la vista GPU, **Terreno → Obras visibles** (F21-09), apagar Terreno o `--sin-terreno` | — | F10-04 |
 | Explosión de la pieza enfocada | hecho | **Explosión**; Shift + rueda la abre | — | [docs/11](11-modos-inspeccion.md) |
 | Curva del tubo flexible en 3D | usuario | automática con `trazado: flexible` | el tubo elegido aún no se tiñe de verde (ticket de F20-14) | F20-14 |
 | Modelos `.glb` de biblioteca en su nodo **en lugar de** la pieza paramétrica, apoyados en su ancla | hecho | automático; el pintor dibuja la malla entera hasta 20 000 triángulos y un proxy por encima (con aviso) | — | F6-01…05, F17-03 |
@@ -171,7 +171,8 @@ Panel derecho de la app; lo mismo sale por la CLI en `proyecto info`, `objeto li
 | Curvas de nivel en la vista | ticket | se calculan (`Terrain::contours`) pero no se dibujan ni exportan | — | F21-02 |
 | **Sombreado del terreno**: luz rasante tipo *hillshade* por píxel (azimut y altura, por omisión 315° y 45°) con luz ambiente; normales por vértice partidas en los quiebres (arista viva en quebradas, cunetas y taludes), octaédricas de 16 bits (sin el bandeado de 8 bits) | hecho (capturas por aprobar) | panel **Terreno**: **Sombreado**, **Luz, azimut**, **Luz, altura**; `--sombreado si\|no`, `--luz <az>,<alt>` | el pintor sombrea por triángulo (normal de la cara); solo presentación (D21) | F21-01, D21, [docs/16](16-fase-4-5-gltf-y-3d.md) |
 | **Rampa hipsométrica** con leyenda (cota ↔ color): color único, hipsométrica (por omisión), verde-ocre, grises; ajustada a las cotas del terreno o a mínima y máxima del usuario; opacidad | hecho (capturas por aprobar) | panel **Terreno**: rampa, **Mínima**, **Máxima**, **Cotas del terreno**, **Opacidad**; se guarda en el `.redes` (`vista_terreno`); `--rampa`, `--rampa-cotas <mín>,<máx>`, `--rampa-opacidad` | colores apagados para no tapar la red; sin rampas propias del usuario | F21-01, D21 |
-| Ortofoto, calidad del levantamiento, suavizado, varias superficies, curvas como entrada, terreno alrededor de las obras | ticket | — | — | F21-03, F21-04, F21-05, F21-07, F21-08, F21-09 |
+| **Obras visibles**: ventana en el terreno sobre la huella de cada obra (caja en planta de su pieza, horneada o paramétrica) y a lo largo de cada tubo (zanja del ancho de su diámetro exterior), con margen; alrededor de la selección o de todas | hecho (capturas por aprobar) | panel **Terreno** → **Obras visibles**: no / selección / todas, **Margen**; `--obras-visibles`, `--margen-obras`, `--scene obra --objeto <código>` | solo presentación: no excava ni calcula tierras, no cambia `z_at`, perfil ni `validar`; por el hueco se ve el fondo; el pintor recorta por triángulo; no se guarda en el `.redes`; sin terreno translúcido (F21-09b) | F21-09, D21, [docs/16](16-fase-4-5-gltf-y-3d.md) |
+| Ortofoto, calidad del levantamiento, suavizado, varias superficies, curvas como entrada | ticket | — | — | F21-03, F21-04, F21-05, F21-07, F21-08 |
 
 ## 9. Coordenadas
 
@@ -314,7 +315,7 @@ giro) en [docs/22](22-decisiones.md).
 | Biblioteca | codos y tees en la cadena demo, limpieza de la compartida, qué catálogo manda | F20-13b, F20-13c, F20-13d |
 | Biblioteca | recetas de PTAR que faltan (séptico, FAFA, Imhoff, filtro percolador) | F20-07b |
 | Terreno | importar 20 M puntos en 6 GB, LAS/LAZ y rejillas grandes | F21-06c, F21-06d |
-| Terreno | curvas de nivel, ortofoto, calidad, suavizado, varias superficies, curvas como entrada, terreno alrededor de las obras | F21-02…F21-09 |
+| Terreno | curvas de nivel, ortofoto, calidad, suavizado, varias superficies, curvas como entrada, terreno translúcido alrededor de las obras | F21-02…F21-08, F21-09b |
 | Coordenadas | verificar TMQ contra EMAAP-Q o IGM | F21-10b |
 | CLI | ayuda coherente (`proyecto aprobar --help` no dice que también exige 0 observados) | F18-11 |
 | Arquitectura | agregado `Project`, catálogo de familias como datos, errores tipados, fachada `api`, sin `panic` | F15 |

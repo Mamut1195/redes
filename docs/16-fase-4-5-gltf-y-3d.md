@@ -344,6 +344,41 @@ Solo presentación (D21, D4): `z_at`, el perfil y `validar` no cambian. Todo el 
   bytes del pintor (`Color::premul_srgb`) con ±2 niveles; sin el arreglo, el suelo salía ~65
   niveles más oscuro (114 en vez de 179 en el rojo).
 
+### F21-09: terreno alrededor de las obras (ventana de obras)
+
+Solo presentación (D4, D21): el terreno, `z_at`, el perfil y `validar` no cambian, no se calcula
+ninguna excavación ni se dibuja un talud o un fondo que no existe. Opción elegida (del
+orquestador, pendiente de ratificar): **(a) ventana local**, el terreno no se dibuja sobre la
+huella de cada obra; la (b) translúcida queda como ticket propuesto (F21-09b), porque necesita un
+segundo pase del terreno con mezcla y sin escribir profundidad.
+
+- **Huellas** (`redes_core::works_window`). Un nodo: la caja en planta de lo que se dibuja para él,
+  su pieza horneada (malla del `.glb`, girada como se coloca, `bake::model_placement`) o la
+  paramétrica (`view::pieza_con_detalle`), más el margen. Un tramo: un rectángulo por segmento de su
+  trazado, del ancho del diámetro exterior (cero si el origen no trajo el DN: no se inventa) más el
+  margen a cada lado: la zanja sigue al tubo. Alcance: **no**, **alrededor de la selección** (el
+  objeto elegido y lo que conecta: sus tramos, o los dos extremos de un tramo) o **todas**, con las
+  capas que estén encendidas. Margen por omisión 1 m, de 0 a 20 m.
+- **Máscara.** Las huellas se rasterizan en una rejilla en planta de un byte por celda
+  (`WorksMask`, celda de 0,2 m y como mucho 4096 por lado; si no cabe, la celda crece). Una celda
+  cuenta si la huella la toca, así que con celdas gruesas una zanja estrecha no desaparece. Se rehace
+  solo cuando cambia lo que la define (proyecto, alcance, selección, margen, capas, biblioteca),
+  no al mover la cámara.
+- **GPU.** La máscara sube como textura `R8Unorm`; el terreno se dibuja con otro *pipeline*
+  (`fs_terrain_cut`) que lee una celda por píxel (`textureLoad`) y descarta el fragmento si cae
+  dentro. Sin ventana se usa el de siempre: un shader que puede descartar pierde la prueba de
+  profundidad temprana en algunas GPU. El uniforme no crece (esquina y 1/celda van en los huecos
+  del `vec4` de la exageración). Por el hueco se ve lo enterrado y, debajo, el fondo del lienzo.
+- **Pintor.** Deja fuera el triángulo del terreno que la máscara toca en alguna de diez muestras
+  (vértices, puntos medios, centro e interiores): recorta por triángulo, no por píxel. Rayos X,
+  corte y explosión siguen igual (los dibuja el pintor, con la ventana si está activa).
+- **Pruebas.** `works_window::tests`: huella de nodo y de pieza horneada girada, zanja con el ancho
+  justo, alcance, máscara frente a huellas, lado máximo, el pintor quita solo los triángulos de la
+  ventana y `the_window_never_changes_heights_or_the_profile` (`z_at`, perfil y proyecto idénticos).
+  En la app, `the_works_window_leaves_out_the_ground_over_the_works` (WARP): un cuadrado de 40 m en
+  la cima de la colina sale del color del lienzo dentro de su imagen y el resto de píxeles es igual
+  byte a byte al dibujo sin ventana.
+
 ## Estado final de las cinco fases
 
 | Fase | Estado |

@@ -17,14 +17,16 @@ mod sheet_link;
 mod terrain_gpu;
 mod validacion;
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use redes_core::families::{self, family};
-use redes_core::model::{EstadoObjeto, Project};
+use redes_core::model::{ElementId, EstadoObjeto, Project};
 use redes_core::seleccion::RejillaSeleccion;
 use redes_core::terrain::Terrain;
 use redes_core::terrain_look::{Ramp, TerrainLook, terrain_height_range};
 use redes_core::view::{self, Camera, Layers, Opciones, Prim, Scene};
+use redes_core::works_window::{self, WorksMask, WorksVisible};
 use rune::tok::type_;
 use rune::{
     AppSpec, Color, Cx, Drag, El, LineCap, Phase, PointerButton, ScrollSpec, Shape, Tx, WheelEvent,
@@ -174,7 +176,51 @@ struct State {
     terrain_look_changed: bool,
     /// Lowest and highest point of the terrain, for the ramp and its legend.
     terrain_heights: Option<(f64, f64)>,
+    /// Which works the terrain leaves visible and with what margin (F21-09).
+    works_visible: WorksVisible,
+    works_margin_m: f64,
+    /// The window those make, and what it was made from: a camera move does not remake it.
+    works_window: Option<Arc<WorksMask>>,
+    works_key: Option<WorksKey>,
 }
+
+/// What the works window depends on.
+#[derive(Clone, Debug, PartialEq)]
+struct WorksKey {
+    project: usize,
+    revision: u64,
+    scope: WorksVisible,
+    selected: Option<String>,
+    margin_m: f64,
+    nodes: bool,
+    agua: bool,
+    alcantarillado: bool,
+    edificios: bool,
+    library: bool,
+}
+
+impl WorksKey {
+    fn of(s: &State) -> WorksKey {
+        WorksKey {
+            project: Arc::as_ptr(&s.project) as usize,
+            revision: s.project.revision,
+            scope: s.works_visible,
+            selected: (s.works_visible == WorksVisible::AroundSelection)
+                .then(|| s.sel.clone())
+                .flatten(),
+            margin_m: s.works_margin_m,
+            nodes: s.layers.nodos,
+            agua: s.layers.agua,
+            alcantarillado: s.layers.alcantarillado,
+            edificios: s.layers.edificios,
+            library: s.bib.is_some(),
+        }
+    }
+}
+
+/// The works window's grid has at most this many cells a side: a texture every adapter Rune opens
+/// can hold.
+const WORKS_MASK_SIDE: u32 = 4096;
 
 /// Lo que define la malla del pase 3D. La cámara, la selección y los modos de detalle no entran:
 /// la malla se dibuja con su color de material y la exageración vertical va en la matriz.
@@ -277,6 +323,10 @@ impl State {
             terrain_look: TerrainLook::default(),
             terrain_look_changed: false,
             terrain_heights: None,
+            works_visible: WorksVisible::None,
+            works_margin_m: works_window::DEFAULT_MARGIN_M,
+            works_window: None,
+            works_key: None,
         };
         estado.terrain_heights = estado.project.terrain.as_ref().map(terrain_height_range);
         estado.terrain_look =
@@ -288,6 +338,10 @@ impl State {
         if terrain_hidden_by(rune::extra_args()) {
             estado.layers.terreno = false;
         }
+        (estado.works_visible, estado.works_margin_m) = works_from_args(
+            (estado.works_visible, estado.works_margin_m),
+            rune::extra_args(),
+        );
         build_pyramid_in_background(&estado.project, estado.path.clone());
         prepare_terrain_in_background(&estado.project, gpu_wanted);
         estado.rebuild();
@@ -370,6 +424,10 @@ impl State {
                 .unwrap_or_else(|| std::path::PathBuf::from("."));
             self.bib = modelos::biblioteca_del_proyecto(&self.project, &dir);
         }
+        self.refresh_works_window();
+        if let Ok(mut g) = self.geom.lock() {
+            g.works_window = self.works_window.clone();
+        }
         let biblioteca_rota = self.bib.is_none() && self.project.biblioteca.is_some();
         self.aviso_modelos = biblioteca_rota
             .then(|| "El proyecto declara una biblioteca que no se pudo abrir".to_string());
@@ -379,7 +437,8 @@ impl State {
             let tuberias = self.tuberias();
             let opts = Opciones {
                 terrain_look: Some(self.terrain_look),
-                ..self.opts
+                works_window: self.works_window.clone(),
+                ..self.opts.clone()
             };
             self.scene = view::build_with_library(
                 &self.project,
@@ -431,6 +490,77 @@ impl State {
                 self.scene.tri_count = g.plan.triangles as usize + g.terrain_triangles();
             }
         }
+    }
+
+    /// Remakes the works window when what it depends on changed (F21-09).
+    fn refresh_works_window(&mut self) {
+        let key = WorksKey::of(self);
+        if self.works_key.as_ref() == Some(&key) {
+            return;
+        }
+        let extents = if key.scope == WorksVisible::None {
+            HashMap::new()
+        } else {
+            self.baked_extents()
+        };
+        let footprints = works_window::footprints(
+            &self.project,
+            self.layers,
+            key.scope,
+            key.selected.as_deref(),
+            key.margin_m,
+            &extents,
+        );
+        self.works_window = WorksMask::build(&footprints, WORKS_MASK_SIDE).map(Arc::new);
+        self.works_key = Some(key);
+    }
+
+    /// The plan box of each baked piece in its node's frame, turned as it is placed.
+    fn baked_extents(&mut self) -> HashMap<ElementId, works_window::PieceExtent> {
+        let Some((folder, bib)) = self.bib.clone() else {
+            return HashMap::new();
+        };
+        let project = Arc::clone(&self.project);
+        let mut extents = HashMap::new();
+        for n in project.nodes.iter().filter(|n| !n.deleted) {
+            let Some(id) = &n.modelo else { continue };
+            let Some(piece) = bib.piezas.iter().find(|x| &x.id == id) else {
+                continue;
+            };
+            let Some(mesh) = self.modelos.malla(&folder, piece) else {
+                continue;
+            };
+            let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
+            for v in mesh.iter() {
+                for k in 0..2 {
+                    lo[k] = lo[k].min(f64::from(v.pos[k]));
+                    hi[k] = hi[k].max(f64::from(v.pos[k]));
+                }
+            }
+            if lo[0] > hi[0] {
+                continue;
+            }
+            let at = redes_core::bake::model_placement(&project, n, piece);
+            extents.insert(
+                n.id,
+                works_window::PieceExtent {
+                    lo,
+                    hi,
+                    rotation_deg: at.rotation_deg,
+                },
+            );
+        }
+        extents
+    }
+
+    fn choose_works_visible(&mut self, scope: WorksVisible) {
+        self.works_visible = scope;
+        self.rebuild();
+    }
+
+    fn change_works_margin(&mut self, step_m: f64) {
+        self.works_margin_m = (self.works_margin_m + step_m).clamp(0.0, works_window::MAX_MARGIN_M);
+        self.rebuild();
     }
 
     /// The 3D pass draws: the GPU view is on and no mode only the painter draws (cut, explosion,
@@ -1879,6 +2009,30 @@ fn look_from_args(base: TerrainLook, args: &[String]) -> TerrainLook {
     look.sanitised()
 }
 
+/// The works a capture leaves visible: `--obras-visibles no|seleccion|todas` and
+/// `--margen-obras <m>` over `base` (F21-09).
+fn works_from_args(base: (WorksVisible, f64), args: &[String]) -> (WorksVisible, f64) {
+    let value = |flag: &str| {
+        args.iter()
+            .position(|a| a == flag)
+            .and_then(|i| args.get(i + 1))
+            .map(String::as_str)
+    };
+    let (mut scope, mut margin) = base;
+    if let Some(name) = value("--obras-visibles") {
+        match WorksVisible::from_name(name) {
+            Some(w) => scope = w,
+            None => eprintln!("--obras-visibles {name}: se espera no, seleccion o todas"),
+        }
+    }
+    if let Some(m) = value("--margen-obras").and_then(|v| v.parse::<f64>().ok())
+        && m.is_finite()
+    {
+        margin = m.clamp(0.0, works_window::MAX_MARGIN_M);
+    }
+    (scope, margin)
+}
+
 /// A round step for the ramp's heights: about a twentieth of the terrain's span.
 fn ramp_step_m(heights: (f64, f64)) -> f64 {
     let raw = ((heights.1 - heights.0) / 20.0).max(0.01);
@@ -2015,7 +2169,33 @@ fn terrain_section(s: &State) -> El {
             ));
         }
     }
-    section
+    section.child(works_controls(s))
+}
+
+/// «Obras visibles»: the terrain left out around the works, so buried ones show (F21-09).
+/// Presentation only: heights, profile and `validar` stay (D4, D21).
+fn works_controls(s: &State) -> El {
+    let mut scopes = row().gap(3.0);
+    for scope in WorksVisible::ALL {
+        scopes = scopes.child(
+            chip(scope.label(), s.works_visible == scope)
+                .key(format!("obras-{}", scope.name()))
+                .on_press(move |s: &mut State| s.choose_works_visible(scope)),
+        );
+    }
+    let mut controls = col()
+        .gap(3.0)
+        .child(text("Obras visibles").font(type_::LABEL).color(DIM))
+        .child(scopes);
+    if s.works_visible != WorksVisible::None {
+        controls = controls.child(stepper(
+            "Margen",
+            format!("{:.1} m", s.works_margin_m),
+            "obras-margen",
+            |s, d| s.change_works_margin(0.5 * d),
+        ));
+    }
+    controls
 }
 
 /// The ramp's legend over the view, bottom left: heights from the top down with their colour.
@@ -2218,6 +2398,7 @@ fn main() {
             ),
             ("pozos", camara_pozos as fn(&mut State)),
             ("captacion", camara_captacion as fn(&mut State)),
+            ("obra", works_close_up as fn(&mut State)),
             (
                 "pieza",
                 (|s: &mut State| {
@@ -2407,6 +2588,18 @@ fn requested_object(p: &Project, args: &[String]) -> Option<String> {
 /// Scene `captacion`: the intake works around the first intake (bocatoma) seen from above.
 fn camara_captacion(s: &mut State) {
     frame_works_around(s, "agua.bocatoma", 70.0);
+}
+
+/// Scene `obra`: the object named with `--objeto`, selected, with the terrain on and what lies
+/// within 12 m, seen obliquely: a buried work and the ground around it (F21-09).
+fn works_close_up(s: &mut State) {
+    let code = requested_object(&s.project, rune::extra_args());
+    let centre = code
+        .as_deref()
+        .and_then(|c| s.project.node_by_code(c))
+        .map(|n| n.pos);
+    s.sel = code;
+    frame_around(s, centre, 12.0);
 }
 
 /// Scene `ptap`: the line of units of the water treatment plant, with its sheds and drying bed.
@@ -3235,7 +3428,8 @@ mod tests {
         let mut rt = Runtime::new(
             st,
             view,
-            (1280.0, 1100.0),
+            // Tall enough for the whole left panel: a button below its fold takes no press.
+            (1280.0, 1300.0),
             Env {
                 system_dark: true,
                 scale: 1.0,
@@ -3281,6 +3475,80 @@ mod tests {
         press(&mut rt, "btn-detalle-alto");
         let raised = rt.state.geom.lock().unwrap().detail;
         assert_eq!(raised, detail::LEVELS[6], "the user raises the detail");
+    }
+
+    /// F21-09: «Obras visibles» opens the terrain around the works in the painter and hands the
+    /// same window to the GPU pass; the margin grows it; «No» closes it.
+    #[test]
+    fn works_visible_opens_the_terrain_around_the_works() {
+        let mut rt = runtime(State::new());
+        let whole = rt.state.scene.tri_count;
+        press(&mut rt, "obras-todas");
+        let window = rt
+            .state
+            .works_window
+            .clone()
+            .expect("a window over the works");
+        assert!(
+            rt.state.scene.tri_count < whole,
+            "the painter leaves ground out"
+        );
+        assert!(
+            rt.state
+                .geom
+                .lock()
+                .unwrap()
+                .works_window
+                .as_ref()
+                .is_some_and(|w| Arc::ptr_eq(w, &window)),
+            "the GPU pass gets the same window"
+        );
+        let cells = |w: &WorksMask| w.cells.iter().filter(|c| **c > 0).count();
+        press(&mut rt, "obras-margen-mas");
+        assert_eq!(rt.state.works_margin_m, 1.5);
+        let wider = rt.state.works_window.clone().unwrap();
+        assert!(cells(&wider) > cells(&window));
+        rt.state.cam.orbit(10.0, 0.0);
+        rt.state.rebuild();
+        assert!(
+            Arc::ptr_eq(rt.state.works_window.as_ref().unwrap(), &wider),
+            "a camera move does not remake the window"
+        );
+        press(&mut rt, "obras-no");
+        assert!(rt.state.works_window.is_none());
+        let closed = rt.state.scene.tri_count;
+        press(&mut rt, "obras-todas");
+        assert!(
+            rt.state.scene.tri_count < closed,
+            "the same camera, with and without"
+        );
+    }
+
+    #[test]
+    fn the_command_line_sets_the_works_visible() {
+        let base = (WorksVisible::None, 1.0);
+        assert_eq!(
+            super::works_from_args(base, &args(&["--snap", "x.png"])),
+            base
+        );
+        assert_eq!(
+            super::works_from_args(
+                base,
+                &args(&["--obras-visibles", "todas", "--margen-obras", "2.5"])
+            ),
+            (WorksVisible::All, 2.5)
+        );
+        assert_eq!(
+            super::works_from_args(base, &args(&["--obras-visibles", "seleccion"])).0,
+            WorksVisible::AroundSelection
+        );
+        assert_eq!(
+            super::works_from_args(
+                base,
+                &args(&["--obras-visibles", "x", "--margen-obras", "99"])
+            ),
+            (WorksVisible::None, works_window::MAX_MARGIN_M)
+        );
     }
 
     /// F21-01: the «Terreno» section changes what the GPU pass and the painter draw with, and the

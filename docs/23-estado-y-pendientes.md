@@ -69,6 +69,15 @@ Traspaso del 29/11/2026:
   normales en 3 × snorm8 multiplicadas por la exageración → normal octaédrica 2 × snorm16, luz por
   píxel y *dither*. Sin coste medible en el frame (docs/21 §4.18). Capturas y tickets propuestos
   (tono GPU ≠ pintor, líneas lejanas de una red densa, escena `quebrada`) en `out\f21-01\LEEME.md`.
+- **F21-09 hecho (02/12, terreno alrededor de las obras; pendiente de aprobar capturas por el usuario).**
+  Panel **Terreno → Obras visibles: no / selección / todas** y **Margen** (1 m por omisión): el
+  terreno no se dibuja sobre la huella de cada obra ni a lo largo de cada tubo (zanja del ancho del
+  diámetro exterior). Solo presentación: `z_at`, perfil y `validar` intactos; sin excavación ni
+  fondo inventado (D21, del orquestador). `redes_core::works_window` (huellas y máscara en planta);
+  la GPU descarta por píxel con un *pipeline* propio, el pintor quita triángulos. `--obras-visibles`,
+  `--margen-obras` y escena `obra --objeto <código>`. Coste en docs/21 §4.19; capturas y tickets
+  propuestos (F21-09b translúcido, F21-09c bordes en escalera, F21-09d zanjas en el pintor) en
+  `out\f21-09\LEEME.md`.
 - **F21-01b hecho (02/12, color de la vista GPU).** La vista GPU salía más oscura y saturada que el
   pintor y la leyenda: el pase 3D escribía colores lineales en la vista no sRGB donde Rune escribe
   colores ya codificados (su mezcla en sRGB por omisión). Ahora el shader codifica a sRGB cuando el

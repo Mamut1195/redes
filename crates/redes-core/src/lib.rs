@@ -63,6 +63,7 @@ pub mod undo;
 pub mod user_piece;
 pub mod validar;
 pub mod view;
+pub mod works_window;
 pub mod zone;
 
 /// Versión del motor (la misma del crate).

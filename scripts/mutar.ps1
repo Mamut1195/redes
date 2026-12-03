@@ -2126,6 +2126,72 @@ $mutaciones = @(
         Paquete = "redes-app"
         Que = "borrar el lienzo con el color lineal: el fondo de la vista GPU no es el del pintor (F21-01b)"
     }
+    @{
+        Nombre = "ventana-obras-sin-descartar"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'if \(in_works_window\(i\.plan\)\) \{\s*discard;\s*\}'
+        Reemplazo = ''
+        Prueba = "the_works_window_leaves_out_the_ground_over_the_works"
+        Paquete = "redes-app"
+        Que = "no descartar el terreno sobre las obras en el pase GPU (F21-09)"
+    }
+    @{
+        Nombre = "ventana-obras-pipeline-de-siempre"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'pass\.set_pipeline\(&r\.terrain_cut_pipeline\);'
+        Reemplazo = 'pass.set_pipeline(&r.terrain_pipeline);'
+        Prueba = "the_works_window_leaves_out_the_ground_over_the_works"
+        Paquete = "redes-app"
+        Que = "dibujar el terreno con el pipeline sin ventana aunque haya obras visibles (F21-09)"
+    }
+    @{
+        Nombre = "zanja-sin-diametro"
+        Archivo = "crates/redes-core/src/works_window.rs"
+        Patron = 'let half_width = half_pipe \+ margin;'
+        Reemplazo = 'let half_width = margin;'
+        Prueba = "a_trench_follows_the_pipe_as_wide_as_it_plus_the_margin"
+        Que = "zanja sin el diametro exterior del tubo (F21-09)"
+    }
+    @{
+        Nombre = "huella-sin-giro"
+        Archivo = "crates/redes-core/src/works_window.rs"
+        Patron = 'axis: \[cos, sin\],'
+        Reemplazo = 'axis: [1.0, 0.0],'
+        Prueba = "a_baked_piece_gives_its_box_turned_with_it"
+        Que = "no girar la huella de la pieza horneada (F21-09)"
+    }
+    @{
+        Nombre = "huella-sin-margen"
+        Archivo = "crates/redes-core/src/works_window.rs"
+        Patron = 'half_length: \(extent\.hi\[0\] - extent\.lo\[0\]\) \* 0\.5 \+ margin,'
+        Reemplazo = 'half_length: (extent.hi[0] - extent.lo[0]) * 0.5,'
+        Prueba = "a_node_footprint_is_its_piece_grown_by_the_margin"
+        Que = "huella del nodo sin el margen del usuario (F21-09)"
+    }
+    @{
+        Nombre = "seleccion-sin-sus-tramos"
+        Archivo = "crates/redes-core/src/works_window.rs"
+        Patron = '\.filter\(\|l\| link_shown\(l\) && \(l\.from == n\.id \|\| l\.to == n\.id\)\)'
+        Reemplazo = '.filter(|_| false)'
+        Prueba = "the_scope_says_which_works"
+        Que = "alrededor de la seleccion sin los tramos del nodo (F21-09)"
+    }
+    @{
+        Nombre = "pintor-ignora-ventana"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = '&& window\.covers_triangle\('
+        Reemplazo = '&& false && window.covers_triangle('
+        Prueba = "the_painter_leaves_the_ground_out_over_the_works"
+        Que = "el pintor dibuja el terreno sobre las obras visibles (F21-09)"
+    }
+    @{
+        Nombre = "mascara-pierde-zanjas-finas"
+        Archivo = "crates/redes-core/src/works_window.rs"
+        Patron = 'span_in_strip\(&corners, ya, ya \+ self\.cell_m\)'
+        Reemplazo = 'span_in_strip(&corners, ya + self.cell_m * 0.5, ya + self.cell_m * 0.5)'
+        Prueba = "the_mask_keeps_its_side_and_is_empty_without_works"
+        Que = "contar la celda solo por su centro: una zanja fina se pierde con celdas gruesas (F21-09)"
+    }
 )
 
 $sobrevivieron = @()

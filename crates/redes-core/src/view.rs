@@ -382,7 +382,7 @@ pub enum Prim {
 }
 
 /// Modos de inspección de detalle (fase 2): corte, explosión y foco.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Opciones {
     /// Plano de corte vertical en coordenadas locales (`x`), o `None`.
     pub corte_x: Option<f32>,
@@ -394,6 +394,8 @@ pub struct Opciones {
     pub rayos_x: bool,
     /// The terrain's look for this view (F21-01); `None`: the project's.
     pub terrain_look: Option<crate::terrain_look::TerrainLook>,
+    /// Where the terrain is left out so the works show (F21-09); `None`: nowhere.
+    pub works_window: Option<std::sync::Arc<crate::works_window::WorksMask>>,
 }
 
 /// Etiqueta en pantalla que la app dibuja como texto.
@@ -564,6 +566,11 @@ fn construir(
             let pa = to_local(P3::new(a.e, a.n, a.z));
             let pb = to_local(P3::new(b.e, b.n, b.z));
             let pc = to_local(P3::new(c.e, c.n, c.z));
+            if let Some(window) = &opts.works_window
+                && window.covers_triangle([pa, pb, pc].map(|q| [q[0], q[1]]))
+            {
+                continue;
+            }
             let mut n = normalize(cross(
                 [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]],
                 [pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]],
