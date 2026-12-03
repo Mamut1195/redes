@@ -584,6 +584,55 @@ que sin ella, y el DXF no la lleva (`redes-cli/tests/ortofoto.rs` lo comprueba c
   guardar/abrir/copiar/archivo perdido), `redes-cli/tests/ortofoto.rs` (binario real) y en la app
   `the_gpu_pass_drapes_the_photo_where_it_lies` (WARP).
 
+### F21-07: varias superficies
+
+Solo se dibuja (D4, D21): ninguna superficie se compara con otra; no hay superficie de diferencias,
+volúmenes, corte ni relleno. Lo que cambia es **qué superficie lee las cotas**.
+
+- **Modelo.** `Project.terrain` es la **superficie de referencia** (la que leen `z_at`, `validar`,
+  recubrimiento y profundidad, la rasante del perfil, el sombreado, las curvas, la densidad y la
+  ortofoto). Las demás van en `Project.other_surfaces` (`superficies` en el `.redes`, solo si hay),
+  cada una con su nombre (`Terrain.name`, único, ≤ 64 caracteres), su archivo `redes.terreno/1` y su
+  pirámide `.redes-teselas` propios. El `.redes` cita los archivos en el orden de `surfaces()`
+  (referencia primero) y al guardar se borran los de una superficie quitada. Cada `Fuente` del
+  levantamiento lleva `superficie`. Esquema `redes.project/7` (sin migración: nada en producción).
+- **Referencia.** Con una sola superficie, esa es la referencia. Si se quita la referencia y quedan
+  varias, **ninguna** lo es: nada lee cotas del terreno, `validar` y `perfil` avisan
+  `W_SUPERFICIE_SIN_REFERENCIA` y `importar topografia` sin `--superficie` es
+  `E_SUPERFICIE_AMBIGUA`; si queda una, pasa a ser la referencia. `superficie referencia <nombre>`
+  intercambia la elegida con la anterior.
+- **CLI.** `redes importar topografia <archivo> --superficie <nombre> [--agregar]` crea o reemplaza
+  esa superficie (la primera de un proyecto es la referencia); sin `--superficie` reemplaza la
+  referencia y conserva su nombre. `--agregar` une los puntos, quiebres y huecos nuevos a los de la
+  superficie y retriangula: necesita su levantamiento guardado, no vale con rejillas ni con dos
+  contornos (`E_SUPERFICIE_AGREGAR`), el datum debe coincidir (`E_DATUM`) y un número de punto
+  repetido es `E_TOPO_PUNTO`. `redes superficie listar|referencia <nombre>|quitar <nombre>`. El plan
+  (`importar plan`) y `reimportar` reemplazan solo la referencia. Códigos en `redes esquema`.
+- **Perfil.** `Perfil.superficies` trae una línea por superficie no de referencia, muestreada en los
+  mismos puntos que la rasante, con `—` donde la superficie no llega. El SVG de `redes perfil` y el
+  panel de la app las dibujan en su color con leyenda («Rasante (referencia)» y los nombres).
+- **App.** El panel Terreno lista las superficies (con dos o más): la referencia dice «referencia ·
+  sombreada» (es la que lleva sombreado, ortofoto, curvas y densidad); cada otra tiene su color,
+  «Visible/Oculta» y «Referencia». Elegir la referencia cambia el proyecto (se guarda); ocultar o
+  mostrar es de la vista (no se guarda; `--superficies-ocultas a,b` para capturas). Las otras se
+  dibujan **translúcidas** (opacidad 0,55) en su color (`surfaces::SURFACE_COLOURS`), iluminadas
+  como el suelo: en la GPU con sus propias teselas (`surface_gpu`, *pipeline* `fs_surface` sin
+  escribir profundidad, después de la escena) y en el pintor con un corte aligerado propio.
+- **Presupuesto.** Solo las superficies visibles van a la GPU. Todas las visibles se reparten **el
+  presupuesto de una**: triángulos del escalón de F21-11 y caché de teselas
+  (`terrain_tiles::split_budget`, a partes iguales), con la misma regla de nivel de F21-12; al
+  ocultar una, lo que ya no cabe sale de la GPU (`TileResidency::set_budget`). Banco en docs/21
+  §4.24.
+- **Salidas.** DXF, GeoJSON y `cantidades` no cambian (prueba con el binario).
+- **Demo.** `redes proyecto cadena --superficie-proyectada-sintetica` renombra el terreno a
+  «existente» y añade «proyectada» (`demo_surface`): **sintética**, la existente con una plataforma
+  bajo la planta y el corte de un camino con taludes 1,5:1. Su `Fuente` lo dice.
+- **Pruebas.** `surfaces::tests` (nombres, referencia, quitar, ambigüedad, guardar/abrir con dos
+  archivos), `redes-core/tests/superficies.rs`, `perfil` (línea con huecos), `view` (translúcida en su
+  color), `terrain_tiles` (reparto y desalojo), `redes-cli/tests/superficies.rs` (binario real) y en
+  la app `another_surface_tints_the_ground_in_its_colour` (WARP) y
+  `visible_surfaces_share_one_surface_budget`.
+
 ## F21-12 — Detalle por distancia en todo lo que se ve
 
 Una sola regla de nivel de detalle para todo lo que dibuja la vista GPU: piezas paramétricas,

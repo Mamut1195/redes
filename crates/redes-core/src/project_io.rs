@@ -21,10 +21,10 @@ pub fn save(p: &Project, path: &Path) -> Result<(), String> {
     // Blindaje: `serde_json` escribe `null` para NaN/infinito y el archivo deja de poder abrirse.
     // Se rechaza antes de tocar el disco.
     validar_finito(p)?;
-    let stored = match &p.terrain {
-        Some(t) => Some(crate::terrain_file::store(path, t)?),
-        None => None,
-    };
+    let stored = p
+        .surfaces()
+        .map(|(t, _)| crate::terrain_file::store(path, t))
+        .collect::<Result<Vec<_>, _>>()?;
     let photo_name = p.ortofoto.as_ref().and_then(|o| {
         let opened_at = o.store.as_ref().map(|s| s.path.as_path());
         crate::ortho_file::place_beside(path, &o.data, opened_at)
@@ -35,19 +35,20 @@ pub fn save(p: &Project, path: &Path) -> Result<(), String> {
     .map_err(|e| format!("E_FMT_PARSE: {e}"))?;
     crate::atomic_file::write_atomic(path, json.as_bytes())
         .map_err(|e| format!("E_IO_PERMISSION: {e}"))?;
-    crate::terrain_file::remove_stale(path, stored.as_ref());
+    crate::terrain_file::remove_stale(path, &stored);
     crate::ortho_file::remove_stale(path, p.ortofoto.as_ref().map(|o| o.data.blake3.as_str()));
     Ok(())
 }
 
-/// Writes the pyramid cache of an opened project's terrain, once the app has built it in the
-/// background: the next opening reads it instead of building it again.
+/// Writes the pyramid cache of an opened project's surfaces, once the app has built them in the
+/// background: the next opening reads them instead of building them again.
 pub fn store_pyramid_cache(path: &Path, p: &Project) -> Result<(), String> {
-    let Some(t) = &p.terrain else { return Ok(()) };
-    match (&t.stored, t.pyramid()) {
-        (Some(stored), Some(pyramid)) => crate::terrain_file::store_pyramid(path, stored, pyramid),
-        _ => Ok(()),
+    for (t, _) in p.surfaces() {
+        if let (Some(stored), Some(pyramid)) = (&t.stored, t.pyramid()) {
+            crate::terrain_file::store_pyramid(path, stored, pyramid)?;
+        }
     }
+    Ok(())
 }
 
 /// Comprueba que no haya NaN ni infinitos en cotas, posiciones ni números de atributos/datos.
@@ -95,7 +96,7 @@ pub fn validar_finito(p: &Project) -> Result<(), String> {
             fin(d.valor, k, &l.code)?;
         }
     }
-    if let Some(t) = &p.terrain {
+    for (t, _) in p.surfaces() {
         for q in &t.points {
             fin(q.e, "E del terreno", &t.name)?;
             fin(q.n, "N del terreno", &t.name)?;
@@ -116,7 +117,10 @@ pub fn validar_finito(p: &Project) -> Result<(), String> {
 ///   of the terrain and of the network (F17-11, F17-12).
 /// - 5: the terrain's points, triangles, constraints and survey move to the binary
 ///   `redes.terreno/1` file beside the `.redes`, which cites it under `terrain.datos` (F21-06).
-pub const SCHEMA_VERSION: u32 = 6;
+/// - 6: the project's CRS is required and `Terrain.epsg` goes (F21-10).
+/// - 7: several named surfaces: `superficies` beside the reference `terrain`, each with its own
+///   terrain file, and `fuentes[].superficie` (F21-07).
+pub const SCHEMA_VERSION: u32 = 7;
 
 /// Solo el campo `schema`: se mira cuando el proyecto no se pudo leer, para que un archivo de
 /// otra versión dé `E_PROJ_SCHEMA` y no un `E_FMT_PARSE` confuso sobre un campo que cambió.
@@ -152,7 +156,9 @@ pub fn load(path: &Path) -> Result<Project, String> {
     drop(text);
     validar_esquema(&p.schema)?;
     validar_identidad(&mut p)?;
-    if let Some(t) = p.terrain.as_mut() {
+    p.check_surface_names()?;
+    p.promote_single_surface();
+    for t in p.terrain.iter_mut().chain(p.other_surfaces.iter_mut()) {
         crate::terrain_file::load_into(path, t)?;
     }
     // A missing or damaged orthophoto file does not stop the project: it opens without the photo

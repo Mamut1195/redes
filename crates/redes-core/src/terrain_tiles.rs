@@ -36,6 +36,12 @@ pub fn tile_cache_budget(max_buffer_size: u64) -> u64 {
     (max_buffer_size / 2).clamp(CACHE_FLOOR, CACHE_CEILING)
 }
 
+/// One visible surface's part of a budget (triangles or GPU bytes): several surfaces share the
+/// budget one surface has, so a second one does not double the memory (F21-07).
+pub fn split_budget(total: u64, visible_surfaces: usize) -> u64 {
+    total / visible_surfaces.max(1) as u64
+}
+
 // ---------------------------------------------------------------------------------------------
 // Shading normals
 
@@ -487,6 +493,29 @@ impl TileResidency {
     pub fn clear(&mut self) {
         self.entries.clear();
         self.used = 0;
+    }
+
+    /// A new budget (another surface shown or hidden, F21-07): the least recently drawn tiles
+    /// that no longer fit go, the pinned one never. Returns them.
+    pub fn set_budget(&mut self, budget: u64) -> Vec<u32> {
+        self.budget = budget;
+        let mut by_age: Vec<(u64, u32, u64)> = self
+            .entries
+            .iter()
+            .filter(|(n, _)| self.pinned != Some(**n))
+            .map(|(n, r)| (r.last_frame, *n, r.bytes))
+            .collect();
+        by_age.sort_unstable();
+        let mut evicted = Vec::new();
+        for (_, n, bytes) in by_age {
+            if self.used <= self.budget {
+                break;
+            }
+            self.entries.remove(&n);
+            self.used -= bytes;
+            evicted.push(n);
+        }
+        evicted
     }
 }
 

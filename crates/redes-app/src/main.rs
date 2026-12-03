@@ -16,6 +16,8 @@ mod ortho_gpu;
 mod perfil_panel;
 mod piece_labels;
 mod sheet_link;
+mod surface_gpu;
+mod surfaces_panel;
 mod terrain_gpu;
 mod validacion;
 
@@ -194,6 +196,10 @@ struct State {
     works_key: Option<WorksKey>,
     /// The sparse zones the «Densidad» layer marks, built from the full TIN when it is on (F21-04).
     sparse_mask: Option<Arc<SparseMask>>,
+    /// Surfaces other than the reference the user hid (F21-07); the view's only, not saved.
+    hidden_surfaces: std::collections::BTreeSet<String>,
+    /// The painter's cut of each shown surface and whether it came from its pyramid.
+    surface_displays: HashMap<String, (bool, Arc<Terrain>)>,
 }
 
 /// What the works window depends on.
@@ -345,6 +351,8 @@ impl State {
             works_window: None,
             works_key: None,
             sparse_mask: None,
+            hidden_surfaces: surfaces_panel::hidden_from_args(rune::extra_args()),
+            surface_displays: HashMap::new(),
         };
         estado.terrain_heights = estado.project.terrain.as_ref().map(terrain_height_range);
         estado.terrain_look =
@@ -363,8 +371,30 @@ impl State {
         estado.works_style = works_style_from_args(estado.works_style, rune::extra_args());
         build_pyramid_in_background(&estado.project, estado.path.clone());
         prepare_terrain_in_background(&estado.project, gpu_wanted);
+        estado.prepare_shown_surfaces();
         estado.rebuild();
         estado
+    }
+
+    /// The reference surface changed (F21-07): the painter's copy, the heights of the ramp and
+    /// what was traced on the former one are remade for it.
+    fn reference_changed(&mut self) {
+        if let Some(t) = &self.project.terrain
+            && t.tris.len() <= TERRAIN_BUILT_IN_PLACE
+        {
+            t.ensure_pyramid();
+        }
+        self.display = self.project.terrain.as_ref().map(painter_terrain);
+        self.display_from_pyramid = self
+            .project
+            .terrain
+            .as_ref()
+            .is_some_and(|t| t.pyramid().is_some());
+        self.terrain_heights = self.project.terrain.as_ref().map(terrain_height_range);
+        self.contour_set = None;
+        self.sparse_mask = None;
+        build_pyramid_in_background(&self.project, self.path.clone());
+        prepare_terrain_in_background(&self.project, self.gpu3d);
     }
 
     /// The pyramid built in the background is ready: the painter swaps its thinned copy for it.
@@ -459,7 +489,9 @@ impl State {
         if !on_gpu {
             let (modelos, simplificados) = self.piezas_pintor();
             let tuberias = self.tuberias();
+            let other_surfaces = self.painter_surfaces();
             let opts = Opciones {
+                other_surfaces,
                 terrain_look: Some(self.terrain_look),
                 works_window: self.works_window.clone(),
                 works_style: self.works_style,
@@ -510,7 +542,7 @@ impl State {
                     self.clave_malla = Some(clave);
                     self.aviso_gpu = g.scene.warning.clone();
                 }
-                g.set_terrain(&self.project, self.layers.terreno);
+                g.set_surfaces(&self.project, self.layers.terreno, self.surface_draws());
                 g.terrain_look = self.terrain_look;
                 g.set_camera(&self.cam);
                 // La barra de estado cuenta los triángulos que dibuja la GPU con esta cámara.
@@ -2093,7 +2125,11 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
                 .child(viewport)
                 .child(right),
         )
-        .children(s.perfil.as_ref().map(perfil_panel::panel))
+        .children(
+            s.perfil
+                .as_ref()
+                .map(|pf| perfil_panel::panel(pf, &s.hidden_surfaces)),
+        )
         .child(status)
 }
 
@@ -2329,6 +2365,7 @@ fn terrain_section(s: &State) -> El {
     let mut section = col()
         .gap(4.0)
         .child(text("Terreno").font(type_::TITLE).color(INK))
+        .children(surfaces_panel::section(s))
         .child(
             chip("Sombreado", look.shading)
                 .key("btn-sombreado")
@@ -2985,6 +3022,7 @@ fn main() {
                     s.rebuild();
                 }) as fn(&mut State),
             ),
+            ("perfil-colector", collector_profile as fn(&mut State)),
             ("unidad", unit_close_up as fn(&mut State)),
             ("unidad-corte", unit_cut as fn(&mut State)),
             ("tubo", escena_tubo as fn(&mut State)),
@@ -3239,6 +3277,24 @@ fn sample_manhole(p: &Project) -> Option<String> {
         .find(|n| n.modelo.is_some() && p.tramos_de(n.id).count() >= 2)
         .or_else(|| manholes().next())
         .map(|n| n.code.clone())
+}
+
+/// The profile panel of the collector of the pipe in `$REDES_OBJETO` (F21-07 captures: one line
+/// per visible surface), over the plan view.
+fn collector_profile(s: &mut State) {
+    let Some(code) = std::env::var("REDES_OBJETO").ok() else {
+        return;
+    };
+    match perfil_panel::abrir(&s.project, &code) {
+        Ok(pf) => s.perfil = Some(pf),
+        Err(e) => s.aviso = Some(e),
+    }
+    s.sel = Some(code);
+    s.cam.azimuth = -90.0;
+    s.cam.elevation = 88.0;
+    s.fitted = false;
+    s.fit();
+    s.fitted = true;
 }
 
 /// Object the `unidad` scenes show: the code in `$REDES_OBJETO`, else the first object drawn with

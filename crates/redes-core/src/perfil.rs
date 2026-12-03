@@ -78,11 +78,32 @@ pub struct PuntoRasante {
     pub origen: String,
 }
 
+/// The ground line of a surface other than the reference one (F21-07): its TIN sampled at the
+/// manholes and at every step, `None` («—») where the surface does not reach.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SurfaceLine {
+    #[serde(rename = "nombre")]
+    pub name: String,
+    #[serde(rename = "puntos")]
+    pub points: Vec<SurfaceSample>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct SurfaceSample {
+    #[serde(rename = "abscisa")]
+    pub chainage: f64,
+    pub z: Option<f64>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Perfil {
     pub tramos: Vec<TramoPerfil>,
     pub pozos: Vec<PozoPerfil>,
+    /// The ground line of the reference surface (or the manholes' ground heights).
     pub rasante: Vec<PuntoRasante>,
+    /// One line per other surface of the project (F21-07); the reference one is `rasante`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub superficies: Vec<SurfaceLine>,
     pub longitud_total: f64,
     /// Paso de muestreo del TIN (m); 0 = sin muestreo intermedio.
     pub paso_m: f64,
@@ -293,6 +314,8 @@ fn construir(p: &Project, links: &[&Link], paso_m: f64) -> Result<Perfil, Perfil
     let mut tramos = Vec::new();
     let mut pozos = Vec::new();
     let mut rasante: Vec<PuntoRasante> = Vec::new();
+    // Where every surface is sampled: the manholes and the steps between them.
+    let mut stations: Vec<(f64, P2)> = Vec::new();
     let mut s0 = 0.0;
 
     let pozo = |p: &Project, id: ElementId, abscisa: f64, rasante: &mut Vec<PuntoRasante>| {
@@ -324,6 +347,9 @@ fn construir(p: &Project, links: &[&Link], paso_m: f64) -> Result<Perfil, Perfil
         }
     };
 
+    if let Some(n) = p.node(links[0].from) {
+        stations.push((0.0, n.pos));
+    }
     pozos.push(pozo(p, links[0].from, 0.0, &mut rasante));
     for l in links {
         let (na, nb) = (p.node(l.from), p.node(l.to));
@@ -336,16 +362,18 @@ fn construir(p: &Project, links: &[&Link], paso_m: f64) -> Result<Perfil, Perfil
             b.unwrap_or(P2::new(0.0, 0.0)),
         );
         let long = longitud_planta(l, a, b);
-        if paso > 0.0
-            && let Some(t) = &p.terrain
-        {
+        if paso > 0.0 {
             let mut s = paso;
             while s < long - paso * 0.25 {
-                rasante.push(PuntoRasante {
-                    abscisa: s0 + s,
-                    z: t.z_at(punto_a(l, a, b, s)),
-                    origen: "tin".into(),
-                });
+                let at = punto_a(l, a, b, s);
+                if let Some(t) = &p.terrain {
+                    rasante.push(PuntoRasante {
+                        abscisa: s0 + s,
+                        z: t.z_at(at),
+                        origen: "tin".into(),
+                    });
+                }
+                stations.push((s0 + s, at));
                 s += paso;
             }
         }
@@ -372,12 +400,30 @@ fn construir(p: &Project, links: &[&Link], paso_m: f64) -> Result<Perfil, Perfil
             pendiente,
         });
         s0 += long;
+        if let Some(n) = p.node(l.to) {
+            stations.push((s0, n.pos));
+        }
         pozos.push(pozo(p, l.to, s0, &mut rasante));
     }
+    let superficies = p
+        .other_surfaces
+        .iter()
+        .map(|t| SurfaceLine {
+            name: t.name.clone(),
+            points: stations
+                .iter()
+                .map(|&(chainage, at)| SurfaceSample {
+                    chainage,
+                    z: t.z_at(at),
+                })
+                .collect(),
+        })
+        .collect();
     Ok(Perfil {
         tramos,
         pozos,
         rasante,
+        superficies,
         longitud_total: s0,
         paso_m: paso,
     })
@@ -506,5 +552,38 @@ mod tests {
         let cods = codigos_troncal(&p);
         let c = colector_de(&p, &cods[3]).unwrap();
         assert_eq!(&c[..7], &cods[..]);
+    }
+
+    /// F21-07: a profile along the plant's main has a line for the proposed surface beside the
+    /// ground line, with «—» where the surface does not reach; the ground line is unchanged.
+    #[test]
+    fn another_surface_gets_its_own_line_with_gaps_where_it_does_not_reach() {
+        let tramos: Vec<String> = (5..=12).map(|k| format!("TB-{k:03}")).collect();
+        let only = crate::demo_cadena::cadena();
+        let mut both = only.clone();
+        crate::demo_surface::add_proposed_surface(&mut both);
+        let (a, b) = (
+            desde_tramos(&only, &tramos, 10.0).unwrap(),
+            desde_tramos(&both, &tramos, 10.0).unwrap(),
+        );
+        assert!(a.superficies.is_empty());
+        assert_eq!(b.superficies.len(), 1);
+        let line = &b.superficies[0];
+        assert_eq!(line.name, "proyectada");
+        assert_eq!(line.points.len(), b.rasante.len());
+        let reached: Vec<_> = line.points.iter().filter_map(|q| q.z).collect();
+        assert!(reached.len() > line.points.len() / 2, "{line:?}");
+        assert!(
+            line.points.iter().any(|q| q.z.is_none()),
+            "the surface ends somewhere"
+        );
+        let ground: Vec<_> = a.rasante.iter().map(|r| r.z).collect();
+        assert_eq!(ground, b.rasante.iter().map(|r| r.z).collect::<Vec<_>>());
+        let differs = line
+            .points
+            .iter()
+            .zip(&b.rasante)
+            .any(|(q, r)| matches!((q.z, r.z), (Some(x), Some(y)) if (x - y).abs() > 0.5));
+        assert!(differs, "the platform differs from the ground");
     }
 }

@@ -402,6 +402,16 @@ pub struct Opciones {
     pub contours: Option<crate::terrain_contours::ContourOverlay>,
     /// The sparse zones the «Densidad» layer marks (F21-04); `None`: off.
     pub density: Option<std::sync::Arc<crate::terrain_quality::SparseMask>>,
+    /// The visible surfaces other than the reference (F21-07), as the painter's cut of each.
+    pub other_surfaces: Vec<SurfaceOverlay>,
+}
+
+/// A surface other than the reference, drawn translucent in its own colour over the ground.
+#[derive(Clone, Debug)]
+pub struct SurfaceOverlay {
+    pub terrain: std::sync::Arc<crate::terrain::Terrain>,
+    /// Linear RGB, `surfaces::surface_colour` of its place.
+    pub colour: [f32; 3],
 }
 
 /// The orthophoto the painter draws (F21-03): its coarse level, when shown and readable.
@@ -449,6 +459,57 @@ fn photo_on_triangle(
     ]
 }
 
+/// The triangles of a surface other than the reference (F21-07), lit like the ground and
+/// translucent in the surface's colour. Returns how many were drawn and how many fell off screen.
+fn surface_overlay_prims(
+    overlay: &SurfaceOverlay,
+    look: &crate::terrain_look::TerrainLook,
+    to_local: &dyn Fn(P3) -> [f64; 3],
+    pr: &Proyector,
+    pantalla: &Pantalla,
+    cam: &Camera,
+    prims: &mut Vec<Prim>,
+) -> (usize, usize) {
+    let t = &overlay.terrain;
+    let (mut drawn, mut dropped) = (0, 0);
+    for tri in &t.tris {
+        let corner = |k: usize| {
+            let q = t.points[tri[k] as usize];
+            to_local(P3::new(q.e, q.n, q.z))
+        };
+        let (pa, pb, pc) = (corner(0), corner(1), corner(2));
+        let mut n = normalize(cross(
+            [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]],
+            [pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]],
+        ));
+        if n[2] < 0.0 {
+            n = [-n[0], -n[1], -n[2]];
+        }
+        let Some((pts, depth)) = pr.project_in_front([pa, pb, pc]) else {
+            continue;
+        };
+        if !pantalla.ve(&pts) {
+            dropped += 1;
+            continue;
+        }
+        let lit = look.brightness(n) as f32;
+        let fog = fog(depth, cam.distance as f32);
+        let [r, g, b] = overlay.colour.map(|c| (c * lit).min(1.0));
+        prims.push(Prim::Poly {
+            pts: pts.to_vec(),
+            fill: [
+                r * fog + 0.050 * (1.0 - fog),
+                g * fog + 0.055 * (1.0 - fog),
+                b * fog + 0.066 * (1.0 - fog),
+                crate::surfaces::SURFACE_OPACITY,
+            ],
+            depth,
+        });
+        drawn += 1;
+    }
+    (drawn, dropped)
+}
+
 /// Etiqueta en pantalla que la app dibuja como texto.
 #[derive(Clone, Debug)]
 pub struct Etiqueta {
@@ -474,7 +535,24 @@ pub struct Scene {
 
 /// Construye la escena: terreno sombreado, tubos, pozos y resaltado.
 pub fn build(p: &Project, cam: &Camera, layers: Layers, selected: Option<&str>) -> Scene {
-    build_with(p, p.terrain.as_ref(), cam, layers, selected)
+    let opts = Opciones {
+        other_surfaces: other_surface_overlays(p),
+        ..Opciones::default()
+    };
+    build_opts(p, p.terrain.as_ref(), cam, layers, selected, &opts)
+}
+
+/// Every surface other than the reference, whole, in its colour (F21-07). The app passes the
+/// painter's cut of the visible ones instead.
+pub fn other_surface_overlays(p: &Project) -> Vec<SurfaceOverlay> {
+    p.other_surfaces
+        .iter()
+        .enumerate()
+        .map(|(k, t)| SurfaceOverlay {
+            terrain: std::sync::Arc::new(t.clone()),
+            colour: crate::surfaces::surface_colour(k),
+        })
+        .collect()
 }
 
 /// Igual que [`build`] pero dibuja un terreno alternativo (una versión aligerada, por ejemplo).
@@ -686,6 +764,19 @@ fn construir(
             line_count += lines.prims.len();
             roads.extend(lines.prims);
             contour_labels = lines.labels;
+        }
+    }
+
+    if layers.terreno {
+        let look = opts
+            .terrain_look
+            .map(crate::terrain_look::TerrainLook::sanitised)
+            .unwrap_or_else(|| p.effective_terrain_look());
+        for overlay in &opts.other_surfaces {
+            let (drawn, dropped) =
+                surface_overlay_prims(overlay, &look, &to_local, &pr, &pantalla, cam, &mut prims);
+            tri_count += drawn;
+            descartadas += dropped;
         }
     }
 
@@ -2529,6 +2620,45 @@ mod tests {
 
     /// Close to the ground, the terrain triangle under the camera reaches behind it: it is cut at
     /// the near plane and still covers the middle of the view, not left out as an empty band.
+    /// F21-07: a surface other than the reference is drawn over the ground, translucent in its
+    /// colour; with the terrain layer off it goes too.
+    #[test]
+    fn another_surface_is_drawn_translucent_in_its_colour() {
+        let mut p = crate::demo_cadena::cadena();
+        crate::demo_surface::add_proposed_surface(&mut p);
+        let mut cam = Camera {
+            viewport: [900.0, 600.0],
+            ..Camera::default()
+        };
+        cam.fit(&p);
+        let only_terrain = Layers {
+            terreno: true,
+            alcantarillado: false,
+            agua: false,
+            nodos: false,
+            edificios: false,
+        };
+        let translucent = |scene: &Scene| {
+            scene
+                .prims
+                .iter()
+                .filter(|q| {
+                    matches!(q, Prim::Poly { fill, .. }
+                        if fill[3] == crate::surfaces::SURFACE_OPACITY && fill[0] > fill[1])
+                })
+                .count()
+        };
+        let with = build(&p, &cam, only_terrain, None);
+        assert!(translucent(&with) > 100, "{}", translucent(&with));
+        let hidden = Layers {
+            terreno: false,
+            ..only_terrain
+        };
+        assert_eq!(translucent(&build(&p, &cam, hidden, None)), 0);
+        p.other_surfaces.clear();
+        assert_eq!(translucent(&build(&p, &cam, only_terrain, None)), 0);
+    }
+
     #[test]
     fn close_to_the_ground_the_terrain_still_covers_the_view() {
         let p = crate::demo_cadena::cadena();

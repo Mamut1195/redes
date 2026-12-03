@@ -595,6 +595,7 @@ pub fn import_orthophoto(
         importado_en: crate::ingest::today(),
         crs: Some(reprojection.source.id.clone()),
         reprojection: incoming.record(),
+        superficie: None,
     });
     p.ortofoto = Some(photo);
     p.commit("importar ortofoto");

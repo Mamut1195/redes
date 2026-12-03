@@ -278,6 +278,23 @@ descarte.
   casas van seguidas con el mismo código, sepáralas por número de cadena o pregunta. Un hueco
   debe quedar dentro del contorno.
 
+### 4.4 Varias superficies (F21-07)
+
+Si la entrega trae más de una superficie (terreno existente y proyectado, una fase de obra, un
+levantamiento complementario), **pregunte cómo se llama cada una** y cuál es la de referencia (la
+que leen las cotas, `validar` y la rasante del perfil). Escriba un `redes.topografia/1` por
+superficie e impórtelos con nombre:
+
+`redes -p obra.redes importar topografia --archivo existente.json --superficie existente`
+
+La primera importada es la de referencia; `redes superficie referencia <nombre>` la cambia. Un
+levantamiento que **completa** una superficie ya importada (otra zona, más puntos) entra con
+`--agregar`: se une a los puntos que ya tenía y se retriangula. Los números de punto deben ser
+distintos de los que ya tiene (si no, `E_TOPO_PUNTO`: renumere con un prefijo y dígalo en el
+informe); no vale con mallas ni si las dos partes traen contorno (`E_SUPERFICIE_AGREGAR`: escriba
+el contorno de la unión en una sola). Nunca invente una superficie proyectada a partir de la
+existente ni calcule diferencias o volúmenes entre ellas (D4).
+
 ## 5. CRS y datum vertical (F17-12, F21-10)
 
 - **CRS**: el del levantamiento tal cual, declarado como dice `crs.md` (WGS 84/UTM, SIRGAS,
@@ -337,6 +354,7 @@ por eso ese comando ya no existe y la topografía solo entra por este contrato.
 - líneas de quiebre (cuántas, de qué códigos), contorno sí/no, huecos;
 - puntos que no entraron y por qué (sin cota, coincidentes);
 - avisos de la CLI (`detalle` de `importar topografia`);
+- con varias superficies: cuál entró en cada una, cuál es la de referencia y qué se agregó;
 - la calidad del levantamiento (§8.1), con las ubicaciones;
 - la vista generada.
 

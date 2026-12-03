@@ -15,6 +15,7 @@ use crate::ingest::{
     IncomingCrs, SourceCrs, check_coordinates, check_vertical_datum, incoming_crs,
 };
 use crate::model::{Fuente, Project};
+use crate::surfaces::SurfaceImport;
 use crate::terrain::{
     ClipRing, GridUse, PointClass, RingTest, SurfacePoint, Survey, SurveyChain, SurveyPoint,
     Terrain, TinInput, VerticalDatum, segments_cross,
@@ -101,6 +102,12 @@ pub struct SurveyReport {
     /// The reprojection applied to the survey (F21-10); absent when it came in the project's CRS.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reproyeccion: Option<String>,
+    /// The surface it went into (F21-07) and whether that is the reference one.
+    pub superficie: String,
+    pub referencia: bool,
+    /// `--agregar`: the points the surface already had; the rest came with this file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub puntos_previos: Option<usize>,
     pub avisos: Vec<String>,
     /// Quality and density of the survey (F21-04); the CLI puts it in its own `calidad` block.
     #[serde(skip)]
@@ -135,6 +142,22 @@ pub fn import_survey_with(
     given: &SourceCrs,
     quality: &QualityOptions,
 ) -> Result<SurveyReport, String> {
+    import_survey_into(p, path, given, quality, &SurfaceImport::default())
+}
+
+/// [`import_survey_with`] into a named surface, replacing it or adding to it (F21-07).
+pub fn import_survey_into(
+    p: &mut Project,
+    path: &Path,
+    given: &SourceCrs,
+    quality: &QualityOptions,
+    asked: &SurfaceImport,
+) -> Result<SurveyReport, String> {
+    let target = p.import_target(asked)?;
+    let base = match (&target.name, target.add) {
+        (Some(name), true) => p.surface(name),
+        _ => None,
+    };
     let file = std::fs::File::open(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
     let parsed = serde_json::from_reader(std::io::BufReader::with_capacity(1 << 20, file));
     let survey = checked(parsed, || {
@@ -142,7 +165,11 @@ pub fn import_survey_with(
         declared_schema(serde_json::from_reader(std::io::BufReader::new(file)))
     })?;
     let was_empty = p.is_empty();
-    let (terrain, report, incoming) = terrain_from(p, survey, path, given, quality)?;
+    let (mut terrain, mut report, incoming) = terrain_from(p, survey, path, given, quality, base)?;
+    if let Some(name) = target.name {
+        terrain.name = name;
+    }
+    report.superficie = terrain.name.clone();
     terrain.ensure_pyramid();
     p.crs = incoming.project_crs.clone();
     p.fuentes.push(Fuente {
@@ -157,8 +184,10 @@ pub fn import_survey_with(
         importado_en: crate::ingest::today(),
         crs: Some(incoming.reprojection.source.id.clone()),
         reprojection: incoming.record(),
+        superficie: Some(terrain.name.clone()),
     });
-    p.terrain = Some(terrain);
+    p.put_surface(terrain);
+    report.referencia = p.reference_surface_name() == Some(report.superficie.as_str());
     if was_empty {
         p.center_origin();
     }
@@ -182,6 +211,7 @@ pub fn survey_terrain(
         path,
         &SourceCrs::default(),
         &QualityOptions::default(),
+        None,
     )
     .map(|(t, r, _)| (t, r))
 }
@@ -192,6 +222,7 @@ fn terrain_from(
     path: &Path,
     given: &SourceCrs,
     quality: &QualityOptions,
+    base: Option<&Terrain>,
 ) -> Result<(Terrain, SurveyReport, IncomingCrs), String> {
     const ORIGIN: &str = "la topografía";
     let incoming = incoming_crs(p, &file.crs, &file.transformation, given, ORIGIN)?;
@@ -225,6 +256,10 @@ fn terrain_from(
         file.vertical_datum,
         "la topografía",
     )?);
+    let previous_points = match base {
+        Some(t) => Some(join_survey(t, &mut file)?),
+        None => None,
+    };
     let plan = plan_tin(&file, &mut avisos)?;
     if plan.input.points.len() > MAX_TIN_POINTS {
         return Err(format!(
@@ -273,6 +308,7 @@ fn terrain_from(
         nodos_malla: grid_use.as_ref().map_or(0, |g| g.nodes_used),
         vertices_tin: terrain.points.len(),
         triangulos: terrain.tris.len(),
+        puntos_previos: previous_points,
         avisos,
         ..SurveyReport::default()
     };
@@ -288,6 +324,57 @@ fn terrain_from(
     report.calidad = crate::terrain_quality::assess(&terrain, quality, facts);
     report.calidad_ms = t0.elapsed().as_secs_f64() * 1000.0;
     Ok((terrain, report, incoming))
+}
+
+/// `--agregar` (F21-07): the surface's own survey goes in front of the file's, in the project's
+/// CRS already, so the union is validated and triangulated like any survey. The point numbers of
+/// both must differ (no number is chosen over another); points at the same place are the quality
+/// report's duplicates (F21-04). Returns how many points the surface had.
+fn join_survey(base: &Terrain, file: &mut SurveyFile) -> Result<usize, String> {
+    let cannot = |why: &str| {
+        format!(
+            "E_SUPERFICIE_AGREGAR: no se puede agregar a la superficie «{}»: {why}",
+            base.name
+        )
+    };
+    let Some(survey) = &base.survey else {
+        return Err(cannot(
+            "no guarda los puntos de su levantamiento (no entró como redes.topografia/1); vuelva a importarla entera",
+        ));
+    };
+    if survey.grid.is_some() || file.grid.is_some() {
+        return Err(cannot(
+            "una malla de elevación no se une con otros puntos; importe la superficie entera de nuevo",
+        ));
+    }
+    if !survey.boundary.is_empty() && !file.boundary.is_empty() {
+        return Err(cannot(
+            "las dos traen contorno y una superficie tiene uno; quite uno de ellos o escriba el contorno de la unión",
+        ));
+    }
+    if base.vertical_datum != file.vertical_datum {
+        return Err(format!(
+            "E_DATUM: la superficie «{}» está en {} y el archivo en {}",
+            base.name,
+            base.vertical_datum.key(),
+            file.vertical_datum.key()
+        ));
+    }
+    let previous = survey.points.len();
+    file.points.splice(0..0, survey.points.iter().cloned());
+    file.breaklines
+        .splice(0..0, survey.breaklines.iter().cloned());
+    file.holes.splice(0..0, survey.holes.iter().cloned());
+    if file.boundary.is_empty() {
+        file.boundary = survey.boundary.clone();
+    }
+    file.source = match (survey.source.is_empty(), file.source.is_empty()) {
+        (_, true) => survey.source.clone(),
+        (true, false) => file.source.clone(),
+        (false, false) if survey.source == file.source => file.source.clone(),
+        (false, false) => format!("{}; {}", survey.source, file.source),
+    };
+    Ok(previous)
 }
 
 /// Only the `schema` of a file that did not read as the contract: another version must say so,

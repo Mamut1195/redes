@@ -390,6 +390,31 @@ nuevas llegan en unos pocos frames y mientras tanto se ve una versión más grue
 sitio. Mientras la pirámide de un terreno grande se construye (la primera apertura sin
 `.redes-teselas`) el pase 3D muestra la red sin terreno.
 
+**Varias superficies (F21-07).** Un proyecto puede tener varias superficies de terreno con nombre
+(por ejemplo «existente» y «proyectada»), cada una con su archivo junto al `.redes`:
+
+```powershell
+redes -p obra.redes importar topografia --archivo existente.json --superficie existente
+redes -p obra.redes importar topografia --archivo proyectada.json --superficie proyectada
+redes -p obra.redes importar topografia --archivo relleno.json --superficie existente --agregar
+redes -p obra.redes superficie listar
+redes -p obra.redes superficie referencia proyectada
+redes -p obra.redes superficie quitar proyectada
+```
+
+La primera es la **de referencia**: la que leen las cotas del terreno, `validar` (recubrimiento y
+profundidad), la rasante del perfil, el sombreado, las curvas, la densidad y la ortofoto. Sin
+`--superficie`, `importar topografia` reemplaza la de referencia. `--agregar` suma los puntos a los
+que ya tenía la superficie y la retriangula (no con mallas ni con dos contornos:
+`E_SUPERFICIE_AGREGAR`; un número de punto repetido es `E_TOPO_PUNTO`). Si se quita la de
+referencia y quedan varias, ninguna lo es hasta que se elija (`W_SUPERFICIE_SIN_REFERENCIA` en
+`validar` y `perfil`; importar sin `--superficie` da `E_SUPERFICIE_AMBIGUA`). El perfil
+(`redes perfil` y el panel de la app) dibuja una línea por cada otra superficie, con leyenda. En la
+app, **Terreno → Superficies** las lista: cada otra superficie se ve translúcida en su color,
+«Visible/Oculta» la muestra u oculta (solo la vista) y «Referencia» la elige (cambia el proyecto).
+Las superficies visibles se reparten el presupuesto de la GPU de una sola. Redes no compara
+superficies: no calcula diferencias, volúmenes, corte ni relleno (D4).
+
 **Ortofoto (F21-03).** `redes importar ortofoto foto.png --crs EPSG:32717` (o `foto.jpg`, o un
 GeoTIFF `vuelo.tif`, que trae su georreferencia y a veces su CRS). La georreferencia sale del world
 file junto a la imagen (`.pgw`, `.jgw`, `.tfw`, `.wld`) o de `--world`; sin ella,

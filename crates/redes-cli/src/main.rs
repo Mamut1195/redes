@@ -10,6 +10,7 @@ mod hornear;
 mod observaciones;
 mod perfil;
 mod reimportar;
+mod superficie;
 mod svg;
 mod validar;
 
@@ -141,6 +142,13 @@ enum Cmd {
     },
     /// Validación geométrica de la red importada: informe de hallazgos (no es hidráulica ni norma).
     Validar(validar::ValidarArgs),
+    /// Superficies del proyecto (F21-07): terreno existente, proyectado, ampliaciones. Una es la
+    /// de referencia (cotas, validar, rasante del perfil, sombreado); las demás solo se dibujan
+    /// y se perfilan. Se importan con `importar topografia --superficie <nombre>`.
+    Superficie {
+        #[command(subcommand)]
+        cmd: superficie::SuperficieCmd,
+    },
 }
 
 #[derive(Subcommand)]
@@ -178,6 +186,11 @@ enum ProyectoCmd {
         /// junto al proyecto (`<nombre>.ortofoto-sintetica.png` y `.pgw`) y la importa (F21-03).
         #[arg(long)]
         ortofoto_sintetica: Option<f64>,
+        /// Llama «existente» al terreno y le suma una superficie «proyectada» SINTÉTICA (plataforma
+        /// de la planta y vía de acceso con sus taludes; no es un diseño) para ver dos superficies
+        /// (F21-07).
+        #[arg(long)]
+        superficie_proyectada_sintetica: bool,
     },
     /// Catálogo completo: una muestra de **todas** las familias del registro, en rejilla.
     ///
@@ -287,6 +300,10 @@ enum ImportarCmd {
     /// huecos y malla de elevación. La escribe un agente con la skill `skills/redes-ingesta`
     /// (references/topografia.md) a partir del levantamiento; aquí se valida y se triangula. El
     /// sobre trae `calidad` (duplicados, triángulos largos, espigas, densidad) con avisos `W_TOPO_*`.
+    ///
+    /// Sin --superficie reemplaza la superficie de referencia (o crea la primera, con el nombre
+    /// del archivo); con --superficie crea o reemplaza esa (F21-07). --agregar suma los puntos a
+    /// los de la superficie y vuelve a triangular la unión.
     Topografia {
         #[arg(long)]
         archivo: PathBuf,
@@ -294,6 +311,13 @@ enum ImportarCmd {
         crs: SourceCrsArgs,
         #[command(flatten)]
         calidad: QualityArgs,
+        /// Superficie que crea o reemplaza (p. ej. `existente`, `proyectada`).
+        #[arg(long)]
+        superficie: Option<String>,
+        /// Agrega los puntos a los de la superficie en vez de reemplazarla; los números de punto
+        /// no se pueden repetir.
+        #[arg(long)]
+        agregar: bool,
     },
     /// Catálogo del fabricante `redes.catalogo/1` (D22): diámetros, espesores, clases, juntas,
     /// deflexión, radio de curvatura y accesorios por DN. Lo escribe un agente con la skill
@@ -627,6 +651,13 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 let path = salida.clone().unwrap_or_else(|| PathBuf::from(por_defecto));
                 let mut p = p;
                 if let ProyectoCmd::Cadena {
+                    superficie_proyectada_sintetica: true,
+                    ..
+                } = &cmd
+                {
+                    redes_core::demo_surface::add_proposed_surface(&mut p);
+                }
+                if let ProyectoCmd::Cadena {
                     ortofoto_sintetica: Some(m_px),
                     ..
                 } = &cmd
@@ -879,6 +910,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
         Cmd::Perfil(a) => perfil::ejecutar(&p, &a, dry),
         Cmd::Acta(a) => acta::ejecutar(&p, &a, dry),
         Cmd::Validar(args) => validar::ejecutar(&mut p, &path, &args, dry),
+        Cmd::Superficie { cmd } => superficie::ejecutar(&mut p, &cmd, dry),
         Cmd::Vista {
             salida,
             azimut,
@@ -1387,6 +1419,7 @@ fn mutates(id: &str) -> bool {
             | "importar.reimportar"
             | "proyecto.aprobar"
     ) || observaciones::muta(id)
+        || superficie::mutates(id)
 }
 
 fn io_error(command: &str, msg: &str) -> Envelope {
@@ -1447,6 +1480,7 @@ fn command_id(c: &Cmd) -> &'static str {
         Cmd::Acta(_) => "acta",
         Cmd::Vista { .. } => "vista",
         Cmd::Validar(_) => "validar",
+        Cmd::Superficie { cmd } => superficie::id(cmd),
         Cmd::Biblioteca { cmd } => match cmd {
             BibliotecaCmd::Revisar { .. } => "biblioteca.revisar",
             BibliotecaCmd::Importar { .. } => "biblioteca.importar",
@@ -1577,6 +1611,7 @@ fn esquema(filtro: Option<&str>) -> Envelope {
             .chain(observaciones::CODIGOS)
             .chain(reimportar::CODIGOS)
             .chain(hornear::CODIGOS)
+            .chain(superficie::CODIGOS)
             .chain(terrain_quality::WARNING_CODES)
             .chain(redes_core::orthophoto::WARNING_CODES)
             .collect::<Vec<_>>()
@@ -1598,7 +1633,7 @@ const CODIGOS: &[(&str, &str, i32)] = &[
     ("E_PROJ_NOT_FOUND", "no hay proyecto resoluble", 4),
     (
         "E_PROJ_SCHEMA",
-        "el .redes no es de la versión vigente (redes.project/6): antes de v1 no se convierte; se regenera reimportando la entrega",
+        "el .redes no es de la versión vigente (redes.project/7): antes de v1 no se convierte; se regenera reimportando la entrega",
         4,
     ),
     ("E_STATE_NOT_FOUND", "el objeto no existe", 4),
@@ -1851,8 +1886,14 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
             archivo,
             crs,
             calidad,
+            superficie,
+            agregar,
         } => {
-            return import_survey(p, &archivo, &crs.source(), &calidad, dry);
+            let asked = redes_core::surfaces::SurfaceImport {
+                name: superficie,
+                add: agregar,
+            };
+            return import_survey(p, &archivo, &crs.source(), &calidad, &asked, dry);
         }
         ImportarCmd::Catalogo {
             archivo,
@@ -1927,6 +1968,7 @@ fn import_survey(
     archivo: &Path,
     given: &ingest::SourceCrs,
     calidad: &QualityArgs,
+    asked: &redes_core::surfaces::SurfaceImport,
     dry: bool,
 ) -> Envelope {
     const COMMAND: &str = "importar.topografia";
@@ -1947,11 +1989,12 @@ fn import_survey(
     } else {
         p
     };
-    match redes_core::survey::import_survey_with(p, archivo, given, &options) {
+    match redes_core::survey::import_survey_into(p, archivo, given, &options, asked) {
         Ok(rep) => Envelope::ok(COMMAND)
             .with_data(json!({
                 "topografia": rep,
                 "calidad": rep.calidad,
+                "superficies": p.surface_summaries(),
                 "dry_run": dry,
                 "guardado": !dry,
                 "siguiente": if dry {
@@ -1966,6 +2009,15 @@ fn import_survey(
             let pista = match code.as_str() {
                 "E_CRS" => CRS_HINT,
                 "E_DATUM" => DATUM_HINT,
+                "E_SUPERFICIE_NO_EXISTE" | "E_SUPERFICIE_AMBIGUA" | "E_SUPERFICIE_NOMBRE" => {
+                    "Vea las superficies con `redes superficie listar`; --superficie crea una nueva si no se pide --agregar."
+                }
+                "E_SUPERFICIE_AGREGAR" => {
+                    "Importe la superficie entera de nuevo (sin --agregar) con todos sus puntos, o junte los dos levantamientos en un solo redes.topografia/1 con la skill (references/topografia.md)."
+                }
+                "E_TOPO_PUNTO" if asked.add => {
+                    "Con --agregar, los números de punto del archivo no pueden repetir los de la superficie: renumere la ampliación en la traducción (references/topografia.md)."
+                }
                 _ => {
                     "La topografía entra solo como `redes.topografia/1`. Tradúzcala con la skill `skills/redes-ingesta` (references/topografia.md): el mensaje dice qué punto, línea o polígono no cuadra; corríjalo en la traducción o pregunte al usuario, nunca lo adivine."
                 }

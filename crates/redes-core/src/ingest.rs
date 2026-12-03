@@ -852,7 +852,7 @@ fn import_plan_into(
         rep.puntos_terreno = pts.len();
         let mut tin = Terrain::build(&plan.proyecto.nombre, pts);
         tin.vertical_datum = datum;
-        p.terrain = Some(tin);
+        p.replace_reference(tin);
     }
 
     // Índice de códigos para resolver `desde`/`hasta`.
@@ -1195,6 +1195,7 @@ fn import_plan_into(
         importado_en: today(),
         crs: Some(incoming.reprojection.source.id.clone()),
         reprojection: incoming.record(),
+        superficie: None,
     });
     if !plan.proyecto.nombre.is_empty() {
         p.name = plan.proyecto.nombre.clone();
@@ -1410,6 +1411,7 @@ pub fn import_dxf_from(
         importado_en: today(),
         crs: Some(incoming.reprojection.source.id.clone()),
         reprojection: incoming.record(),
+        superficie: None,
     });
     p.commit("importar dxf");
     Ok(rep)

@@ -2524,6 +2524,106 @@ $mutaciones = @(
         Destino = "ortofoto"
         Que = "importar ortofoto no avisa de lo que la foto no cubre (F21-03)"
     }
+    @{
+        Nombre = "superficie-sin-promocion"
+        Archivo = "crates/redes-core/src/surfaces.rs"
+        Patron = 'if self\.terrain\.is_none\(\) && self\.other_surfaces\.len\(\) == 1'
+        Reemplazo = 'if false && self.other_surfaces.len() == 1'
+        Prueba = "removing_the_reference_of_two_leaves_the_other_as_reference"
+        Que = "la unica superficie que queda no pasa a ser la de referencia (F21-07)"
+    }
+    @{
+        Nombre = "superficie-referencia-sin-intercambio"
+        Archivo = "crates/redes-core/src/surfaces.rs"
+        Patron = 'self\.terrain = Some\(std::mem::replace\(&mut self\.other_surfaces\[i\], former\)\);'
+        Reemplazo = 'drop(former); self.terrain = Some(self.other_surfaces.remove(i));'
+        Prueba = "choosing_the_reference_swaps_it_with_the_former_one"
+        Que = "elegir la referencia pierde la anterior en vez de intercambiarlas (F21-07)"
+    }
+    @{
+        Nombre = "superficie-importar-sin-ambiguedad"
+        Archivo = "crates/redes-core/src/surfaces.rs"
+        Patron = 'None if self\.reference_unchosen\(\) =>'
+        Reemplazo = 'None if false =>'
+        Prueba = "removing_the_reference_of_three_leaves_none_chosen"
+        Que = "importar sin --superficie, con varias y ninguna de referencia, no la pide (F21-07)"
+    }
+    @{
+        Nombre = "superficie-agregar-reemplaza"
+        Archivo = "crates/redes-core/src/survey.rs"
+        Patron = 'file\.points\.splice\(0\.\.0, survey\.points\.iter\(\)\.cloned\(\)\);'
+        Reemplazo = 'file.points.splice(0..0, std::iter::empty());'
+        Prueba = "adding_joins_the_points_and_triangulates_the_union"
+        Destino = "superficies"
+        Que = "--agregar olvida los puntos que ya tenia la superficie (F21-07)"
+    }
+    @{
+        Nombre = "superficie-agregar-dos-contornos"
+        Archivo = "crates/redes-core/src/survey.rs"
+        Patron = 'if !survey\.boundary\.is_empty\(\) && !file\.boundary\.is_empty\(\)'
+        Reemplazo = 'if false'
+        Prueba = "adding_to_a_surface_without_its_survey_or_with_two_contours_fails"
+        Destino = "superficies"
+        Que = "--agregar une dos contornos y se queda con uno sin decirlo (F21-07)"
+    }
+    @{
+        Nombre = "superficies-presupuesto-sin-reparto"
+        Archivo = "crates/redes-core/src/terrain_tiles.rs"
+        Patron = 'total / visible_surfaces\.max\(1\) as u64'
+        Reemplazo = 'total + 0 * visible_surfaces as u64'
+        Prueba = "surfaces_share_the_budget_and_a_smaller_one_evicts_the_oldest"
+        Que = "cada superficie visible se lleva el presupuesto entero (F21-07)"
+    }
+    @{
+        Nombre = "superficies-presupuesto-sin-desalojo"
+        Archivo = "crates/redes-core/src/terrain_tiles.rs"
+        Patron = 'for \(_, n, bytes\) in by_age \{\s*if self\.used <= self\.budget \{'
+        Reemplazo = 'for (_, n, bytes) in by_age { if true {'
+        Prueba = "surfaces_share_the_budget_and_a_smaller_one_evicts_the_oldest"
+        Que = "con menos presupuesto las teselas que sobran se quedan en la GPU (F21-07)"
+    }
+    @{
+        Nombre = "superficie-archivo-borrado"
+        Archivo = "crates/redes-core/src/terrain_file.rs"
+        Patron = 'keep\.iter\(\)\.map\(\|k\| short_hash\(&k\.blake3\)\)'
+        Reemplazo = 'keep.iter().take(1).map(|k| short_hash(&k.blake3))'
+        Prueba = "every_surface_comes_back_from_its_own_file"
+        Que = "guardar borra el archivo de una superficie que no es la de referencia (F21-07)"
+    }
+    @{
+        Nombre = "perfil-sin-otras-superficies"
+        Archivo = "crates/redes-core/src/perfil.rs"
+        Patron = 'points: stations\s*\.iter\(\)'
+        Reemplazo = 'points: stations.iter().take(0)'
+        Prueba = "another_surface_gets_its_own_line_with_gaps_where_it_does_not_reach"
+        Que = "el perfil no trae la linea de las otras superficies (F21-07)"
+    }
+    @{
+        Nombre = "vista-superficie-opaca"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'b \* fog \+ 0\.066 \* \(1\.0 - fog\),\s*crate::surfaces::SURFACE_OPACITY,'
+        Reemplazo = 'b * fog + 0.066 * (1.0 - fog), 1.0,'
+        Prueba = "another_surface_is_drawn_translucent_in_its_colour"
+        Que = "el pintor dibuja opaca la otra superficie y tapa el terreno y la red (F21-07)"
+    }
+    @{
+        Nombre = "superficies-gpu-sin-dibujar"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'for s in &self\.surfaces \{\s*s\.draw\(&mut pass\);'
+        Reemplazo = 'for s in &self.surfaces { let _ = s;'
+        Prueba = "another_surface_tints_the_ground_in_its_colour"
+        Paquete = "redes-app"
+        Que = "la vista GPU no dibuja las otras superficies visibles (F21-07)"
+    }
+    @{
+        Nombre = "superficies-gpu-presupuesto-entero"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'terrain_tiles::split_budget\(self\.detail\.triangle_budget as u64, self\.visible_surfaces\(\)\)'
+        Reemplazo = '(self.detail.triangle_budget as u64 + 0 * self.visible_surfaces() as u64)'
+        Prueba = "visible_surfaces_share_one_surface_budget"
+        Paquete = "redes-app"
+        Que = "cada superficie visible dibuja el presupuesto de triangulos entero (F21-07)"
+    }
 )
 
 $sobrevivieron = @()

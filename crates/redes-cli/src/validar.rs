@@ -91,7 +91,9 @@ pub fn ejecutar(p: &mut Project, path: &Path, args: &ValidarArgs, dry: bool) -> 
         },
         "resumen": informe.resumen,
         "hallazgos": informe.hallazgos,
+        "superficie_referencia": p.reference_surface_name(),
     }))
+    .with_diagnostics(crate::superficie::no_reference_warning(p).into_iter().collect())
 }
 
 /// Umbrales: referencia ← proyecto ← archivo (cada capa pisa solo las claves que trae).

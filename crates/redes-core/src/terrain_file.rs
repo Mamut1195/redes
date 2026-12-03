@@ -55,17 +55,20 @@ pub struct TerrainDataRef {
 }
 
 thread_local! {
-    /// The terrain file a save on this thread has just written (see [`citing`]).
-    static CITED: std::cell::RefCell<Option<TerrainDataRef>> = const { std::cell::RefCell::new(None) };
+    /// The terrain files a save on this thread has just written, one per surface in the order the
+    /// project serialises them (see [`citing`]).
+    static CITED: std::cell::RefCell<std::collections::VecDeque<TerrainDataRef>> =
+        const { std::cell::RefCell::new(std::collections::VecDeque::new()) };
 }
 
-/// Runs `serialize` with `stored` as the terrain file the project cites. The project is written
-/// straight from its types (key order and `f32` values as they are) instead of through a JSON
-/// tree that would have let `save` swap the citation in.
-pub(crate) fn citing<R>(stored: Option<TerrainDataRef>, serialize: impl FnOnce() -> R) -> R {
-    CITED.with(|c| *c.borrow_mut() = stored);
+/// Runs `serialize` with `stored` as the terrain files the project cites, the reference surface's
+/// first and then the others' (F21-07): `Project` serialises `terrain` and then `superficies`.
+/// The project is written straight from its types (key order and `f32` values as they are)
+/// instead of through a JSON tree that would have let `save` swap the citations in.
+pub(crate) fn citing<R>(stored: Vec<TerrainDataRef>, serialize: impl FnOnce() -> R) -> R {
+    CITED.with(|c| *c.borrow_mut() = stored.into());
     let out = serialize();
-    CITED.with(|c| *c.borrow_mut() = None);
+    CITED.with(|c| c.borrow_mut().clear());
     out
 }
 
@@ -73,7 +76,7 @@ pub(crate) fn serialize_citation<S: serde::Serializer>(
     stored: &Option<TerrainDataRef>,
     s: S,
 ) -> Result<S::Ok, S::Error> {
-    match CITED.with(|c| c.borrow().clone()) {
+    match CITED.with(|c| c.borrow_mut().pop_front()) {
         Some(just_written) => Some(just_written).serialize(s),
         None => stored.serialize(s),
     }
@@ -171,7 +174,7 @@ pub fn store_pyramid(
 }
 
 /// Removes the terrain and pyramid files of `project`'s stem that `keep` does not cite.
-pub fn remove_stale(project: &Path, keep: Option<&TerrainDataRef>) {
+pub fn remove_stale(project: &Path, keep: &[TerrainDataRef]) {
     let Some(dir) = project.parent().map(|d| {
         if d.as_os_str().is_empty() {
             Path::new(".")
@@ -185,13 +188,13 @@ pub fn remove_stale(project: &Path, keep: Option<&TerrainDataRef>) {
         return;
     };
     let stem = stem_of(project);
-    let kept_hash = keep.map(|k| short_hash(&k.blake3).to_string());
+    let kept: Vec<&str> = keep.iter().map(|k| short_hash(&k.blake3)).collect();
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         let Some(hash) = sidecar_hash(&name, &stem) else {
             continue;
         };
-        if kept_hash.as_deref() != Some(hash) {
+        if !kept.contains(&hash) {
             let _ = std::fs::remove_file(entry.path());
         }
     }

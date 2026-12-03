@@ -19,7 +19,8 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
   En un proyecto: `redes biblioteca hornear --receta tools/blender/X.receta.json` (pozo piloto versionado en `tools/blender/piloto/`: rehornéalo si tocas la receta; lote, caché por clave;
   un dato que falta no se rellena, D16).
 - Skills guiadas, sin guiones (D5): `skills/redes-ingesta` (entregas → `redes.plan/1`; también
-  topografía y ortofoto, `references/ortofoto.md`, F21-03),
+  topografía con varias superficies, `importar topografia --superficie`, F21-07, y ortofoto,
+  `references/ortofoto.md`, F21-03),
   `skills/redes-catalogo` (fichas del fabricante → `redes.catalogo/1`, D22) y `skills/redes-modelado`
   (pieza propia del usuario en Blender con su `<pieza>.despiece.json`, que `redes biblioteca importar`
   comprueba; F20-15). Se mejoran sus referencias, no se les añaden adaptadores.

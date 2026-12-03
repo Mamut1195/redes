@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender};
 
 use redes_core::model::Project;
+use redes_core::terrain::Terrain;
 use redes_core::terrain_lod::{LodView, SelectedTile, TerrainPyramid};
 use redes_core::terrain_tiles::{self, TileChunk, TileResidency, UPLOAD_CAP};
 
@@ -43,16 +44,40 @@ struct GpuChunk {
 
 type Built = (u32, Vec<TileChunk>);
 
-/// What the worker needs: the project (the terrain, with its shading normals, is inside).
+/// Which of the project's surfaces a set of tiles draws (F21-07).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SurfaceRef {
+    /// The reference surface, shaded with the terrain's look.
+    Reference,
+    /// Another surface, by name, drawn translucent in its colour.
+    Named(String),
+}
+
+impl SurfaceRef {
+    pub fn of<'a>(&self, p: &'a Project) -> Option<&'a Terrain> {
+        match self {
+            SurfaceRef::Reference => p.terrain.as_ref(),
+            SurfaceRef::Named(name) => p.other_surfaces.iter().find(|t| &t.name == name),
+        }
+    }
+}
+
+/// What the worker needs: the project (the terrain, with its shading normals, is inside) and
+/// which of its surfaces.
 #[derive(Clone)]
 struct Source {
     project: Arc<Project>,
+    surface: SurfaceRef,
     max_buffer: u64,
 }
 
 impl Source {
+    fn terrain(&self) -> Option<&Terrain> {
+        self.surface.of(&self.project)
+    }
+
     fn build(&self, node: u32) -> Option<Vec<TileChunk>> {
-        let t = self.project.terrain.as_ref()?;
+        let t = self.terrain()?;
         let pyramid = t.pyramid()?;
         Some(terrain_tiles::tile_chunks(
             t,
@@ -128,18 +153,23 @@ pub struct TerrainTiles {
     pub z_span: f32,
 }
 
-/// The identity of a project's terrain for the tile cache, once its pyramid is there.
-pub fn terrain_key(project: &Project) -> Option<usize> {
-    let pyramid = project.terrain.as_ref()?.pyramid()?;
+/// The identity of one of a project's surfaces for the tile cache, once its pyramid is there.
+pub fn surface_key(project: &Project, surface: &SurfaceRef) -> Option<usize> {
+    let pyramid = surface.of(project)?.pyramid()?;
     Some(pyramid as *const TerrainPyramid as usize)
 }
 
 impl TerrainTiles {
-    /// Tiles for the terrain of `project` (which has its pyramid) on a device whose buffers may
-    /// take `max_buffer` bytes.
-    pub fn new(project: Arc<Project>, max_buffer: u64) -> Option<TerrainTiles> {
-        let key = terrain_key(&project)?;
-        let t = project.terrain.as_ref()?;
+    /// Tiles for one surface of `project` (which has its pyramid) on a device whose buffers may
+    /// take `max_buffer` bytes, kept within `cache_budget` bytes.
+    pub fn new(
+        project: Arc<Project>,
+        surface: SurfaceRef,
+        max_buffer: u64,
+        cache_budget: u64,
+    ) -> Option<TerrainTiles> {
+        let key = surface_key(&project, &surface)?;
+        let t = surface.of(&project)?;
         let pyramid = t.pyramid()?;
         let root = pyramid.root();
         let (z_min, z_max) = root
@@ -148,13 +178,14 @@ impl TerrainTiles {
                 (b.min[2], b.max[2])
             })
             .unwrap_or((0.0, 1.0));
-        let mut residency = TileResidency::new(terrain_tiles::tile_cache_budget(max_buffer));
+        let mut residency = TileResidency::new(cache_budget);
         if let Some(r) = root {
             residency.pin(r);
         }
         let parents = terrain_tiles::parents(pyramid);
         let source = Source {
             project,
+            surface,
             max_buffer,
         };
         let (request, delivered) = spawn_worker(source.clone());
@@ -180,6 +211,17 @@ impl TerrainTiles {
 
     pub fn key(&self) -> usize {
         self.key
+    }
+
+    /// Another share of the GPU budget (a surface shown or hidden, F21-07): what no longer fits
+    /// leaves the device.
+    pub fn set_cache_budget(&mut self, budget: u64) {
+        if budget == self.residency.budget() {
+            return;
+        }
+        for node in self.residency.set_budget(budget) {
+            self.buffers.remove(&node);
+        }
     }
 
     /// A clone of the project (an edit) shares the terrain: the worker moves to it so the old
@@ -310,13 +352,7 @@ impl TerrainTiles {
     /// Draws the chosen tiles whose plan meets the box `lo`..`hi` (project-local metres): the
     /// works window's second pass touches only the ground around the works.
     pub fn draw_overlapping(&self, pass: &mut wgpu::RenderPass<'_>, lo: [f64; 2], hi: [f64; 2]) {
-        let Some(pyramid) = self
-            .source
-            .project
-            .terrain
-            .as_ref()
-            .and_then(|t| t.pyramid())
-        else {
+        let Some(pyramid) = self.source.terrain().and_then(|t| t.pyramid()) else {
             return;
         };
         let o = self.source.project.origin;

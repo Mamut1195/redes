@@ -272,7 +272,10 @@ pub fn preparar(
     nuevo.links = entrega.links;
     nuevo.enlaces = entrega.enlaces;
     nuevo.next_slot = entrega.next_slot;
-    nuevo.terrain = entrega.terrain;
+    nuevo.terrain = None;
+    if let Some(t) = entrega.terrain {
+        nuevo.replace_reference(t);
+    }
     nuevo.vertical_datum = entrega.vertical_datum;
     nuevo.name = entrega.name;
     nuevo.crs = entrega.crs;

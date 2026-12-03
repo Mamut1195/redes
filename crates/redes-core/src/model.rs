@@ -111,6 +111,9 @@ pub struct Fuente {
         skip_serializing_if = "Option::is_none"
     )]
     pub reprojection: Option<String>,
+    /// The surface a survey went into (F21-07); `None` for what is not a survey.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub superficie: Option<String>,
 }
 
 /// Un nodo del grafo (pozo, cámara, tanque, descarga, captación, válvula, hidrante).
@@ -398,7 +401,14 @@ pub struct Project {
     /// Aplicaciones y archivos de los que se importó.
     #[serde(default)]
     pub fuentes: Vec<Fuente>,
+    /// The reference surface (F21-07): the one heights, `validar`, the profile's ground line and
+    /// the shaded view read. `None` with surfaces in [`Project::other_surfaces`]: none was chosen.
     pub terrain: Option<Terrain>,
+    /// The other named surfaces (a proposed grading, a later survey), drawn and profiled but never
+    /// read for a height (F21-07). Serialised right after `terrain`: `save` cites their terrain
+    /// files in that order (`terrain_file::citing`).
+    #[serde(rename = "superficies", default, skip_serializing_if = "Vec::is_empty")]
+    pub other_surfaces: Vec<Terrain>,
     /// Contexto urbano (calles y manzanas) para la vista 3D.
     #[serde(default)]
     pub entorno: Option<crate::city::Entorno>,
@@ -465,6 +475,7 @@ impl Project {
             estado: EstadoProyecto::Importado,
             fuentes: Vec::new(),
             terrain: None,
+            other_surfaces: Vec::new(),
             entorno: None,
             nodes: Vec::new(),
             links: Vec::new(),
@@ -632,7 +643,7 @@ impl Project {
                 b.add(p.p2());
             }
         }
-        if let Some(t) = &self.terrain {
+        for (t, _) in self.surfaces() {
             b.add(P2::new(t.bbox.xmin, t.bbox.ymin));
             b.add(P2::new(t.bbox.xmax, t.bbox.ymax));
         }
@@ -660,7 +671,7 @@ impl Project {
                 hi = hi.max(p.z);
             }
         }
-        if let Some(t) = &self.terrain {
+        for (t, _) in self.surfaces() {
             let (a, b) = t.z_range();
             lo = lo.min(a);
             hi = hi.max(b);
@@ -668,9 +679,9 @@ impl Project {
         if lo > hi { (0.0, 1.0) } else { (lo, hi) }
     }
 
-    /// Nothing imported yet: no objects and no terrain.
+    /// Nothing imported yet: no objects and no surface.
     pub fn is_empty(&self) -> bool {
-        self.count() == 0 && self.terrain.is_none()
+        self.count() == 0 && self.surface_count() == 0
     }
 
     /// Puts the local origin at the centre of what the project holds. The render subtracts it in

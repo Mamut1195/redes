@@ -3,6 +3,8 @@
 //! El cálculo es `redes_core::perfil` (el mismo de `redes perfil`); aquí solo se dibuja con las
 //! cotas que trae el archivo. Lo que falta se rotula `—` y queda en hueco.
 
+use std::collections::BTreeSet;
+
 use redes_core::model::{Project, SIN_DATO};
 use redes_core::perfil::{self, Perfil};
 use rune::tok::type_;
@@ -28,10 +30,29 @@ fn num(v: Option<f64>, d: usize) -> String {
     v.map_or(SIN_DATO.to_string(), |v| format!("{v:.d$}"))
 }
 
+fn colour(c: [f32; 3]) -> rune::Color {
+    color_rgb(c[0], c[1], c[2], 1.0)
+}
+
+/// The lines of the surfaces other than the reference the view shows (F21-07), with their place
+/// among the project's surfaces (it gives their colour).
+fn shown_lines<'a>(
+    pf: &'a Perfil,
+    hidden: &'a BTreeSet<String>,
+) -> impl Iterator<Item = (usize, &'a perfil::SurfaceLine)> {
+    pf.superficies
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| !hidden.contains(&l.name))
+}
+
 /// Dibujo del perfil: rasante, tubos entre solera y clave y pozos. Sin datos no se dibuja nada.
-fn dibujo(pf: &Perfil) -> Shape {
+fn dibujo(pf: &Perfil, hidden: &BTreeSet<String>) -> Shape {
     let mut sh = Shape::new();
     let mut zs: Vec<f64> = pf.rasante.iter().filter_map(|r| r.z).collect();
+    for (_, line) in shown_lines(pf, hidden) {
+        zs.extend(line.points.iter().filter_map(|q| q.z));
+    }
     for t in &pf.tramos {
         zs.extend(
             [t.solera_ini, t.solera_fin, t.clave_ini, t.clave_fin]
@@ -75,6 +96,24 @@ fn dibujo(pf: &Perfil) -> Shape {
     }
     sh = cierra(&mut serie, sh);
 
+    // Each other surface as its own line, broken where it does not reach.
+    for (k, line) in shown_lines(pf, hidden) {
+        let c = colour(redes_core::surfaces::surface_colour(k));
+        for run in line.points.split(|q| q.z.is_none()) {
+            for w in run.windows(2) {
+                if let (Some(a), Some(b)) = (w[0].z, w[1].z) {
+                    sh = sh.line(
+                        [x(w[0].chainage), y(a)],
+                        [x(w[1].chainage), y(b)],
+                        1.6,
+                        LineCap::Round,
+                        c,
+                    );
+                }
+            }
+        }
+    }
+
     for t in &pf.tramos {
         let (x0, x1) = (x(t.abscisa_ini), x(t.abscisa_fin));
         match (t.solera_ini, t.solera_fin, t.clave_ini, t.clave_fin) {
@@ -106,8 +145,27 @@ fn dibujo(pf: &Perfil) -> Shape {
     sh
 }
 
+/// The legend of the lines, when another surface is drawn: the ground line and each surface.
+fn legend(pf: &Perfil, hidden: &BTreeSet<String>) -> Option<rune::El> {
+    let mut entries = shown_lines(pf, hidden).peekable();
+    entries.peek()?;
+    let mut line = row()
+        .gap(8.0)
+        .items_center()
+        .key("perfil-leyenda")
+        .child(text("— Rasante (referencia)").font(type_::LABEL).color(AL));
+    for (k, l) in entries {
+        line = line.child(
+            text(format!("— {}", l.name))
+                .font(type_::LABEL)
+                .color(colour(redes_core::surfaces::surface_colour(k))),
+        );
+    }
+    Some(line)
+}
+
 /// Panel inferior con el dibujo y la tabla de pozos y tramos.
-pub fn panel(pf: &Perfil) -> rune::El {
+pub fn panel(pf: &Perfil, hidden: &BTreeSet<String>) -> rune::El {
     let primero = pf.pozos.first().map_or("?", |p| p.codigo.as_str());
     let ultimo = pf.pozos.last().map_or("?", |p| p.codigo.as_str());
     let cab = row()
@@ -177,13 +235,19 @@ pub fn panel(pf: &Perfil) -> rune::El {
         .gap(6.0)
         .fill(PANEL)
         .child(cab)
+        .children(legend(pf, hidden))
         .child(
             row()
                 .w_full()
                 .grow(1.0)
                 .min_h(0.0)
                 .gap(10.0)
-                .child(canvas(dibujo(pf)).key("perfil-dibujo").w(ANCHO).h(ALTO))
+                .child(
+                    canvas(dibujo(pf, hidden))
+                        .key("perfil-dibujo")
+                        .w(ANCHO)
+                        .h(ALTO),
+                )
                 .child(filas.scroll(rune::ScrollSpec {
                     stick_bottom: false,
                 })),

@@ -32,7 +32,8 @@ use rune::render::EffectSite;
 use crate::contour_gpu::ContourTiles;
 use crate::detail::TerrainDetail;
 use crate::ortho_gpu::{self, PhotoTiles};
-use crate::terrain_gpu::{self, Streaming, TerrainTiles};
+use crate::surface_gpu::{SurfaceDraw, SurfaceFrame, SurfaceTiles};
+use crate::terrain_gpu::{self, Streaming, SurfaceRef, TerrainTiles};
 
 /// The instance transform is the one in `scene3d::Instance::apply`. Normals go through the
 /// inverse scale, so a stretched shaft is lit like the unstretched one.
@@ -278,6 +279,22 @@ fn fs_terrain_window(i: TerrainOut) -> @location(0) vec4<f32> {
     return vec4<f32>(c.rgb, mix(1.0, u.window.x, fade));
 }
 
+// A surface other than the reference (F21-07): its own colour lit like the ground, translucent.
+// rgb = linear colour, a = opacity.
+struct Surface {
+    colour: vec4<f32>,
+};
+@group(1) @binding(0) var<uniform> surface: Surface;
+
+@fragment
+fn fs_surface(i: TerrainOut) -> @location(0) vec4<f32> {
+    let n = normalize(i.normal);
+    let hs = max(dot(n, u.t_light.xyz), 0.0);
+    let lit = u.t_weights.x * (0.7 + 0.3 * clamp(n.z, 0.0, 1.0)) + u.t_weights.y * hs;
+    let b = select(u.t_weights.z, lit, u.t_light.w > 0.5);
+    return vec4<f32>(to_target(min(surface.colour.rgb * b, vec3<f32>(1.0))), surface.colour.a);
+}
+
 // The «Densidad» layer (F21-04): `terrain_quality::SparseMask`, a byte per plan cell, marked
 // where a triangle of the full TIN is longer than the user's threshold.
 struct Density {
@@ -408,6 +425,9 @@ pub struct Geometry {
     pub contour_lift: f32,
     /// The sparse zones of the survey, when the «Densidad» layer is on (F21-04).
     pub density: Option<Arc<SparseMask>>,
+    /// The visible surfaces other than the reference (F21-07) and the project they are in.
+    pub other_surfaces: Vec<SurfaceDraw>,
+    pub surfaces_of: Option<Arc<Project>>,
 }
 
 impl Default for Geometry {
@@ -431,6 +451,8 @@ impl Default for Geometry {
             contours: None,
             contour_lift: 0.0,
             density: None,
+            other_surfaces: Vec::new(),
+            surfaces_of: None,
         }
     }
 }
@@ -459,6 +481,7 @@ impl Geometry {
         self.lod_view = self
             .terrain
             .as_ref()
+            .or(self.surfaces_of.as_ref())
             .map(|p| terrain_tiles::lod_view(cam, p.origin, self.detail.tolerance_px));
         self.contour_lift = self.lod_view.as_ref().map_or(0.0, |v| {
             (CONTOUR_LIFT_PX / (v.pixels_per_radian.max(1e-6) * cam.z_scale.max(1e-3))) as f32
@@ -476,10 +499,34 @@ impl Geometry {
         self.replan();
     }
 
-    /// The terrain drawn as tiles: the project's, when its layer is on. Call before
-    /// `set_camera`.
+    /// The reference surface alone, when its layer is on. Call before `set_camera`.
+    #[cfg(test)]
     pub fn set_terrain(&mut self, project: &Arc<Project>, visible: bool) {
+        self.set_surfaces(project, visible, Vec::new());
+    }
+
+    /// The reference surface and the `others` the user shows (F21-07), when the terrain layer is
+    /// on. Call before `set_camera`.
+    pub fn set_surfaces(
+        &mut self,
+        project: &Arc<Project>,
+        visible: bool,
+        others: Vec<SurfaceDraw>,
+    ) {
         self.terrain = (visible && project.terrain.is_some()).then(|| Arc::clone(project));
+        self.other_surfaces = if visible { others } else { Vec::new() };
+        self.surfaces_of = (!self.other_surfaces.is_empty()).then(|| Arc::clone(project));
+    }
+
+    /// Surfaces this frame draws: the reference and the others shown.
+    pub fn visible_surfaces(&self) -> usize {
+        usize::from(self.terrain.is_some()) + self.other_surfaces.len()
+    }
+
+    /// Triangles each visible surface may draw: together they keep one surface's budget.
+    pub fn surface_budget(&self) -> usize {
+        terrain_tiles::split_budget(self.detail.triangle_budget as u64, self.visible_surfaces())
+            as usize
     }
 
     /// The tiles the camera selects, once the pyramid is there.
@@ -491,22 +538,37 @@ impl Geometry {
             .and_then(|t| t.pyramid());
         match (pyramid, &self.lod_view) {
             (Some(pyramid), Some(view)) => {
-                terrain_gpu::select(pyramid, view, self.detail.triangle_budget)
+                terrain_gpu::select(pyramid, view, self.surface_budget())
             }
             _ => Vec::new(),
         }
     }
 
-    /// Triangles of terrain the camera selects (the status bar adds them to the scene's).
+    /// Triangles of terrain the camera selects on every visible surface (the status bar adds them
+    /// to the scene's).
     pub fn terrain_triangles(&self) -> usize {
         let selected = self.terrain_selection();
-        self.terrain
+        let reference = self
+            .terrain
             .as_ref()
             .and_then(|p| p.terrain.as_ref())
             .and_then(|t| t.pyramid())
             .map_or(0, |pyramid| {
                 terrain_tiles::selected_triangles(pyramid, &selected)
+            });
+        let (Some(project), Some(view)) = (&self.surfaces_of, &self.lod_view) else {
+            return reference;
+        };
+        let others: usize = self
+            .other_surfaces
+            .iter()
+            .filter_map(|d| SurfaceRef::Named(d.name.clone()).of(project)?.pyramid())
+            .map(|pyramid| {
+                let chosen = terrain_gpu::select(pyramid, view, self.surface_budget());
+                terrain_tiles::selected_triangles(pyramid, &chosen)
             })
+            .sum();
+        reference + others
     }
 
     /// Regenera la escena (solo cuando algo la cambia), con los modelos de la biblioteca.
@@ -572,7 +634,10 @@ impl Geometry {
             terrain: self.terrain.clone(),
             lod_view: self.lod_view.clone(),
             z_scale: self.z_scale,
-            terrain_budget: self.detail.triangle_budget,
+            terrain_budget: self.surface_budget(),
+            visible_surfaces: self.visible_surfaces(),
+            other_surfaces: self.other_surfaces.clone(),
+            surfaces_of: self.surfaces_of.clone(),
             terrain_look: self.terrain_look,
             works_window: self.works_window.clone(),
             works_style: self.works_style,
@@ -593,7 +658,11 @@ pub struct Snapshot {
     pub terrain: Option<Arc<Project>>,
     pub lod_view: Option<LodView>,
     pub z_scale: f32,
+    /// One visible surface's share of the triangle budget.
     pub terrain_budget: usize,
+    pub visible_surfaces: usize,
+    pub other_surfaces: Vec<SurfaceDraw>,
+    pub surfaces_of: Option<Arc<Project>>,
     pub terrain_look: TerrainLook,
     pub works_window: Option<Arc<WorksMask>>,
     pub works_style: WorksStyle,
@@ -635,6 +704,9 @@ struct Resources {
     works: Option<(Arc<WorksMask>, wgpu::BindGroup)>,
     density_pipeline: wgpu::RenderPipeline,
     density_layout: wgpu::BindGroupLayout,
+    /// The surfaces other than the reference (F21-07).
+    surface_pipeline: wgpu::RenderPipeline,
+    surface_layout: wgpu::BindGroupLayout,
     /// The orthophoto's group of the terrain pipelines, and the one that draws none (F21-03).
     photo_layout: wgpu::BindGroupLayout,
     no_photo: wgpu::BindGroup,
@@ -655,6 +727,9 @@ pub struct Compositor3d {
     tiles: Option<TerrainTiles>,
     contours: Option<ContourTiles>,
     photo: Option<PhotoTiles>,
+    surfaces: Vec<SurfaceTiles>,
+    /// A visible surface other than the reference is still building its pyramid.
+    waiting_for_surface: bool,
     works_style: WorksStyle,
     contour_lift: f32,
     streaming: Streaming,
@@ -716,7 +791,7 @@ fn terrain_uniform(
     u
 }
 
-fn terrain_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
+pub(crate) fn terrain_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     const TERRAIN: [wgpu::VertexAttribute; 2] =
         wgpu::vertex_attr_array![0 => Float32x3, 1 => Snorm16x2];
     wgpu::VertexBufferLayout {
@@ -744,6 +819,8 @@ impl Compositor3d {
             tiles: None,
             contours: None,
             photo: None,
+            surfaces: Vec::new(),
+            waiting_for_surface: false,
             works_style: WorksStyle::default(),
             contour_lift: 0.0,
             streaming,
@@ -772,21 +849,26 @@ impl Compositor3d {
         view: Option<&LodView>,
         z_scale: f32,
         triangle_budget: usize,
+        visible_surfaces: usize,
         look: &TerrainLook,
     ) {
-        let key = terrain.and_then(|p| terrain_gpu::terrain_key(p));
+        let surface = SurfaceRef::Reference;
+        let key = terrain.and_then(|p| terrain_gpu::surface_key(p, &surface));
         self.waiting_for_pyramid = terrain.is_some() && key.is_none();
         let (Some(project), Some(key), Some(view)) = (terrain, key, view) else {
             self.tiles = None;
             return;
         };
+        let max_buffer = device.limits().max_buffer_size;
+        let cache_budget = surface_cache_budget(max_buffer, visible_surfaces);
         if self.tiles.as_ref().is_none_or(|t| t.key() != key) {
-            self.tiles = TerrainTiles::new(Arc::clone(project), device.limits().max_buffer_size);
+            self.tiles = TerrainTiles::new(Arc::clone(project), surface, max_buffer, cache_budget);
         }
         let Some(tiles) = self.tiles.as_mut() else {
             return;
         };
         tiles.follow(project);
+        tiles.set_cache_budget(cache_budget);
         let Some(pyramid) = project.terrain.as_ref().and_then(|t| t.pyramid()) else {
             return;
         };
@@ -800,6 +882,58 @@ impl Compositor3d {
                 f64::from(tiles.z_min + tiles.z_span),
             ),
         );
+    }
+
+    /// Brings the tiles of the other visible surfaces towards the GPU (F21-07). Call after
+    /// [`Compositor3d::prepare_terrain`]: without a reference surface their light and
+    /// exaggeration come from here.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn prepare_surfaces(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        project: Option<&Arc<Project>>,
+        draws: &[SurfaceDraw],
+        view: Option<&LodView>,
+        z_scale: f32,
+        triangle_budget: usize,
+        visible_surfaces: usize,
+        look: &TerrainLook,
+    ) {
+        let (Some(project), Some(view), Some(r)) = (project, view, &self.resources) else {
+            self.surfaces.clear();
+            self.waiting_for_surface = false;
+            return;
+        };
+        self.waiting_for_surface = draws.iter().any(|d| {
+            SurfaceRef::Named(d.name.clone())
+                .of(project)
+                .is_some_and(|t| t.pyramid().is_none())
+        });
+        let frame = SurfaceFrame {
+            project,
+            draws,
+            view,
+            triangle_budget,
+            cache_budget: surface_cache_budget(device.limits().max_buffer_size, visible_surfaces),
+            streaming: self.streaming,
+        };
+        crate::surface_gpu::prepare(&mut self.surfaces, device, queue, &r.surface_layout, &frame);
+        if self.tiles.is_none()
+            && let Some(first) = self.surfaces.first()
+        {
+            let t = first.tiles();
+            self.terrain_uniform = terrain_uniform(
+                z_scale,
+                look,
+                (f64::from(t.z_min), f64::from(t.z_min + t.z_span)),
+            );
+        }
+    }
+
+    /// The other surfaces on the GPU (the bench reads their figures).
+    pub(crate) fn surface_tiles(&self) -> impl Iterator<Item = &TerrainTiles> {
+        self.surfaces.iter().map(SurfaceTiles::tiles)
     }
 
     pub(crate) fn ensure(
@@ -957,6 +1091,9 @@ impl Compositor3d {
         let terrain_photo = terrain_pipelines(true);
         let contour_pipeline = contour_pipeline(device, &layout, &shader, format);
         let density_layout = density_bind_layout(device);
+        let surface_layout = crate::surface_gpu::bind_layout(device);
+        let surface_pipeline =
+            crate::surface_gpu::pipeline(device, &bind_layout, &surface_layout, &shader, format);
         let density_pipeline =
             density_pipeline(device, &bind_layout, &density_layout, &shader, format);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -1001,6 +1138,8 @@ impl Compositor3d {
             works: None,
             density_pipeline,
             density_layout,
+            surface_pipeline,
+            surface_layout,
             no_photo: ortho_gpu::no_photo(device, queue, &photo_layout),
             photo_layout,
             density: None,
@@ -1014,6 +1153,7 @@ impl Compositor3d {
         // Recursos nuevos = sin búferes de escena: hay que volver a subirla.
         self.uploaded_generation = 0;
         self.photo = None;
+        self.surfaces.clear();
     }
 
     pub(crate) fn upload_scene(
@@ -1342,6 +1482,18 @@ impl Compositor<crate::State> for Compositor3d {
             snap.lod_view.as_ref(),
             snap.z_scale,
             snap.terrain_budget,
+            snap.visible_surfaces,
+            &snap.terrain_look,
+        );
+        self.prepare_surfaces(
+            device,
+            queue,
+            snap.surfaces_of.as_ref(),
+            &snap.other_surfaces,
+            snap.lod_view.as_ref(),
+            snap.z_scale,
+            snap.terrain_budget,
+            snap.visible_surfaces,
             &snap.terrain_look,
         );
         self.prepare_works_window(device, queue, snap.works_window.as_ref(), snap.works_style);
@@ -1414,7 +1566,9 @@ impl Compositor<crate::State> for Compositor3d {
     fn animating(&self) -> bool {
         self.adapter_just_found
             || self.waiting_for_pyramid
+            || self.waiting_for_surface
             || self.tiles.as_ref().is_some_and(TerrainTiles::busy)
+            || self.surfaces.iter().any(|s| s.tiles().busy())
             || self.contours.as_ref().is_some_and(ContourTiles::busy)
             || self.photo.as_ref().is_some_and(PhotoTiles::busy)
     }
@@ -1544,7 +1698,22 @@ impl Compositor3d {
             ];
             tiles.draw_overlapping(&mut pass, mask.min, hi);
         }
+        if !self.surfaces.is_empty() {
+            pass.set_pipeline(&r.surface_pipeline);
+            pass.set_bind_group(0, &r.bind, &[]);
+            for s in &self.surfaces {
+                s.draw(&mut pass);
+            }
+        }
     }
+}
+
+/// One visible surface's share of the GPU's tile cache (F21-07).
+fn surface_cache_budget(max_buffer: u64, visible_surfaces: usize) -> u64 {
+    terrain_tiles::split_budget(
+        terrain_tiles::tile_cache_budget(max_buffer),
+        visible_surfaces,
+    )
 }
 
 /// The canvas behind the model, linear like every `rune::Color`: the painter fills the viewport
@@ -2048,6 +2217,8 @@ mod tests {
         contours_m: Option<f64>,
         /// The «Densidad» layer at this threshold.
         density_m: Option<f64>,
+        /// Other surfaces shown (F21-07).
+        surfaces: Vec<crate::surface_gpu::SurfaceDraw>,
     }
 
     /// `p` seen in plan from above its middle by the 3D pass on the software adapter (WARP) into
@@ -2114,7 +2285,7 @@ mod tests {
             z_scale: 1.0,
             ..Default::default()
         };
-        geom.set_terrain(p, true);
+        geom.set_surfaces(p, true, extras.surfaces);
         geom.set_camera(&cam);
         let mut c = super::Compositor3d::with_streaming(crate::terrain_gpu::Streaming::Immediate);
         c.ensure(&device, &queue, (SIDE, SIDE), format);
@@ -2133,7 +2304,19 @@ mod tests {
             geom.terrain.as_ref(),
             geom.lod_view.as_ref(),
             geom.z_scale,
-            geom.detail.triangle_budget,
+            geom.surface_budget(),
+            geom.visible_surfaces(),
+            &geom.terrain_look,
+        );
+        c.prepare_surfaces(
+            &device,
+            &queue,
+            geom.surfaces_of.as_ref(),
+            &geom.other_surfaces,
+            geom.lod_view.as_ref(),
+            geom.z_scale,
+            geom.surface_budget(),
+            geom.visible_surfaces(),
             &geom.terrain_look,
         );
         c.prepare_contours(&device, &queue, &geom.take(geom.generation));
@@ -2195,6 +2378,86 @@ mod tests {
     /// What the painter puts on screen for a linear colour: Rune encodes it to sRGB.
     fn painter_bytes(c: [f32; 3]) -> [f32; 3] {
         c.map(|v| rune::color::srgb_encode(v) * 255.0)
+    }
+
+    /// The hill with a level platform over its middle as a second surface (F21-07).
+    fn hill_with_platform() -> std::sync::Arc<redes_core::model::Project> {
+        let mut p = (*hill()).clone();
+        let points = (0..9)
+            .flat_map(|j| {
+                (0..9).map(move |i| {
+                    let (x, y) = (60.0 + i as f64 * 10.0, 60.0 + j as f64 * 10.0);
+                    redes_core::terrain::SurfacePoint::new(x, y, 150.0)
+                })
+            })
+            .collect();
+        let platform = redes_core::terrain::Terrain::build("proyectada", points);
+        platform.ensure_pyramid();
+        p.other_surfaces.push(platform);
+        std::sync::Arc::new(p)
+    }
+
+    /// F21-07: the visible surfaces share the triangle budget of one, a hidden one takes none
+    /// and with the terrain layer off no surface is drawn.
+    #[test]
+    fn visible_surfaces_share_one_surface_budget() {
+        let p = hill_with_platform();
+        let draw = crate::surface_gpu::SurfaceDraw {
+            name: "proyectada".into(),
+            colour: redes_core::surfaces::surface_colour(0),
+        };
+        let mut g = Geometry::default();
+        let whole = g.detail.triangle_budget;
+        g.set_surfaces(&p, true, vec![draw.clone()]);
+        assert_eq!(g.visible_surfaces(), 2);
+        assert_eq!(g.surface_budget(), whole / 2);
+        assert!(g.surfaces_of.is_some());
+        g.set_surfaces(&p, true, Vec::new());
+        assert_eq!((g.visible_surfaces(), g.surface_budget()), (1, whole));
+        assert!(g.surfaces_of.is_none());
+        g.set_surfaces(&p, false, vec![draw]);
+        assert_eq!(g.visible_surfaces(), 0);
+        assert!(g.other_surfaces.is_empty() && g.terrain.is_none());
+    }
+
+    /// F21-07: a shown surface is drawn over the ground in its colour, translucent, and leaves
+    /// the ground around it as it was; hidden, it is not drawn at all.
+    #[test]
+    fn another_surface_tints_the_ground_in_its_colour() {
+        use redes_core::terrain_look::{Ramp, TerrainLook};
+        let look = TerrainLook {
+            shading: false,
+            ramp: Ramp::None,
+            ..TerrainLook::default()
+        };
+        let p = hill_with_platform();
+        let colour = redes_core::surfaces::surface_colour(0);
+        let shown = Extras {
+            surfaces: vec![crate::surface_gpu::SurfaceDraw {
+                name: "proyectada".into(),
+                colour,
+            }],
+            ..Extras::default()
+        };
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let Some(with) = render_plan(&p, look, format, shown) else {
+            eprintln!("sin adaptador por software: prueba omitida");
+            return;
+        };
+        let without = render_plan(&p, look, format, Extras::default()).unwrap();
+        let middle = ((SIDE / 2) * SIDE + SIDE / 2) as usize;
+        let edge = (SIDE / 2 * SIDE + 8) as usize;
+        let ground = without[middle];
+        let tinted = with[middle];
+        // Magenta over grey-green: more red and less green than the ground.
+        assert!(
+            tinted[0] > ground[0] + 20 && tinted[1] + 20 < ground[1],
+            "{tinted:?} over {ground:?}"
+        );
+        assert_eq!(
+            with[edge], without[edge],
+            "the ground away from the platform"
+        );
     }
 
     /// F21-01b: a flat swatch of terrain and the canvas around it come out of the 3D pass with

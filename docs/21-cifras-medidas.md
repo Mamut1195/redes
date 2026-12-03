@@ -775,6 +775,66 @@ Mutaciones nuevas, todas detectadas con `-Solo`:
 - `ortofoto-gpu-sin-foto`
 - `ortofoto-sobre-sin-avisos`
 
+### 4.24 Varias superficies (F21-07)
+
+Banco de terreno de 5 M puntos con la red en peine de 20 000 tramos, más una **segunda superficie
+de otros 5 M puntos** (otro levantamiento sintético del mismo sitio, semilla distinta, triangulado
+aparte, «segunda»), el 03/12/2026, release, **enchufado** (100 %, sin descargar):
+`--banco-terreno generar|importar --puntos 5000000`, `armar-segunda --segunda-superficie` y luego
+`gpu --frames 120 --adaptador <amd|nvidia>` (WARP: `fallback`, 60 frames) alternando en la misma
+sesión, ronda a ronda, el proyecto de una superficie y el de dos (las dos visibles). No se alternó
+con el binario de antes: con una superficie el pase es el de antes (la otra superficie no existe) y
+las cifras caen dentro de las de §4.23 sin foto. JSON en `out\f21-07\banco\preparar.jsonl` y
+`resumen.jsonl`; los datos del banco se borraron después de medir.
+
+| Preparar (5 M + 5 M) | Medido |
+|---|---:|
+| Triangular la segunda superficie (5 M puntos, 10 M triángulos) | 8,9 s |
+| Su pirámide | 0,8 s |
+| Guardar el proyecto con las dos (dos `.redes-terreno` de 439 MB y dos `.redes-teselas` de 90 MB) | 18,6 s |
+| Abrir el proyecto (una superficie → dos) | 1,4 s → 2,8 s |
+
+| Frame a 5 M con la red, mediana en ms (fps) | Una superficie | Dos visibles |
+|---|---:|---:|
+| AMD Radeon integrada, 3 rondas | 2,98 / 3,06 / 4,02 (335 / 327 / 249) | 4,56 / 6,33 / 4,40 (219 / 158 / 227) |
+| NVIDIA RTX 3060 Laptop, 3 rondas | 1,89 / 2,85 / 1,99 (528 / 351 / 504) | 2,15 / 2,58 / 2,13 (464 / 388 / 469) |
+| WARP (sin tarjeta), 1 ronda | 97,9 (10,2) | 98,0 (10,2) |
+
+| Una → dos superficies | AMD | NVIDIA | WARP |
+|---|---:|---:|---:|
+| Triángulos de terreno dibujados (máx.) | 543 098 → 1 086 042 | 543 098 → 1 174 806 | 194 946 → 190 028 |
+| Caché de teselas por superficie | 128 → 64 MB | 128 → 64 MB | 128 → 64 MB |
+| GPU de las teselas (todas las superficies) | 13,5 → 28,7 MB | 11,5 → 28,0 MB | 6,2 → 5,6 MB |
+| Frames con teselas en camino (de 120; WARP de 60) | 7–8 → 14–16 | 0 → 11–13 | 2 → 0 |
+| RAM pico del proceso | 1 351 → 2 276 MB | 1 327 → 2 251 MB | 1 294 → 2 197 MB |
+
+Las dos superficies se reparten el presupuesto de una (caché de teselas a la mitad; triángulos,
+la mitad del escalón cada una), pero a 5 M la cámara del banco no llega al tope del escalón en la
+AMD ni en la NVIDIA: cada superficie pide los mismos ~543 000 triángulos que pedía sola y el total se
+duplica sin pasar del presupuesto de una. En WARP, donde el controlador baja al nivel 0, sí manda el
+reparto: el total queda igual que con una (190 000) y los fps no cambian. La segunda superficie
+cuesta un 30 % de fps en la AMD (rangos de las rondas solapados por su ruido de ±15 %) y un 10 % en
+la NVIDIA; las metas de F21 (≥ 30 fps a 5 M con la red) se siguen cumpliendo con holgura. La GPU
+sube 15 MB. **La RAM sube unos 925 MB**: la segunda superficie se tiene entera en memoria (TIN e
+índice de `z_at` aunque nada lea sus cotas), y con dos de 5 M el proceso pasa de los 2 GB de la meta
+(ticket F21-07g: cargar el TIN completo de una superficie que no es la de referencia solo cuando
+haga falta; la vista solo usa su pirámide).
+
+Mutaciones nuevas, todas detectadas con `-Solo`:
+
+- `superficie-sin-promocion`
+- `superficie-referencia-sin-intercambio`
+- `superficie-importar-sin-ambiguedad`
+- `superficie-agregar-reemplaza`
+- `superficie-agregar-dos-contornos`
+- `superficies-presupuesto-sin-reparto`
+- `superficies-presupuesto-sin-desalojo`
+- `superficie-archivo-borrado`
+- `perfil-sin-otras-superficies`
+- `vista-superficie-opaca`
+- `superficies-gpu-sin-dibujar`
+- `superficies-gpu-presupuesto-entero`
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

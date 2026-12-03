@@ -95,7 +95,13 @@ pub fn ejecutar(p: &Project, a: &PerfilArgs, dry: bool) -> Envelope {
         "exageracion_efectiva": (efectiva * 100.0).round() / 100.0,
         "salida": a.salida.as_ref().map(|s| s.display().to_string()),
         "escrito": escrito,
+        "superficie_referencia": p.reference_surface_name(),
     }))
+    .with_diagnostics(
+        crate::superficie::no_reference_warning(p)
+            .into_iter()
+            .collect(),
+    )
 }
 
 /// Redondea los números del JSON a 4 decimales (ruido de coma flotante fuera).
@@ -113,6 +119,67 @@ fn redondea(v: serde_json::Value) -> serde_json::Value {
 
 // ---------------------------------------------------------------------------------------------
 // SVG
+
+/// One dashed line per surface other than the reference (F21-07), broken where it has no height,
+/// and a legend over the plot's right corner naming the ground line and each surface.
+fn surface_lines(
+    s: &mut String,
+    pf: &Perfil,
+    x: &dyn Fn(f64) -> f64,
+    y: &dyn Fn(f64) -> f64,
+    right: f64,
+) {
+    if pf.superficies.is_empty() {
+        return;
+    }
+    for (k, line) in pf.superficies.iter().enumerate() {
+        let colour = redes_core::surfaces::surface_colour_hex(k);
+        for run in line.points.split(|q| q.z.is_none()) {
+            if run.len() < 2 {
+                continue;
+            }
+            let pts: Vec<String> = run
+                .iter()
+                .filter_map(|q| q.z.map(|z| format!("{:.1},{:.1}", x(q.chainage), y(z))))
+                .collect();
+            let _ = writeln!(
+                s,
+                "<polyline points=\"{}\" fill=\"none\" stroke=\"{colour}\" stroke-width=\"1.6\" stroke-dasharray=\"7 3\"/>",
+                pts.join(" ")
+            );
+        }
+    }
+    let entries = std::iter::once(("Rasante (referencia)".to_string(), "#8a6232".to_string()))
+        .chain(
+            pf.superficies
+                .iter()
+                .enumerate()
+                .map(|(k, l)| (l.name.clone(), redes_core::surfaces::surface_colour_hex(k))),
+        );
+    for (k, (name, colour)) in entries.enumerate() {
+        let yy = 18.0 + 14.0 * k as f64;
+        let _ = writeln!(
+            s,
+            "<line x1=\"{:.1}\" y1=\"{yy:.1}\" x2=\"{:.1}\" y2=\"{yy:.1}\" stroke=\"{colour}\" stroke-width=\"2\"{}/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"#333\">{}</text>",
+            right - 28.0,
+            right,
+            if k == 0 {
+                ""
+            } else {
+                " stroke-dasharray=\"7 3\""
+            },
+            right - 34.0,
+            yy + 4.0,
+            xml_text(&name)
+        );
+    }
+}
+
+fn xml_text(t: &str) -> String {
+    t.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
 
 fn num(v: Option<f64>, d: usize) -> String {
     v.map_or("—".to_string(), |v| fmt(v, d))
@@ -146,6 +213,9 @@ pub fn render(pf: &Perfil, exageracion: f64) -> (String, f64) {
 
     // Rango vertical con los datos que hay.
     let mut zs: Vec<f64> = pf.rasante.iter().filter_map(|r| r.z).collect();
+    for line in &pf.superficies {
+        zs.extend(line.points.iter().filter_map(|q| q.z));
+    }
     for z in &pf.pozos {
         zs.extend([z.terreno, z.tapa, z.solera].into_iter().flatten());
     }
@@ -283,6 +353,7 @@ pub fn render(pf: &Perfil, exageracion: f64) -> (String, f64) {
         }
     }
     cierra(&mut serie, &mut s);
+    surface_lines(&mut s, pf, &x, &y, ML + W);
 
     // Tubos.
     for t in &pf.tramos {

@@ -498,3 +498,23 @@ fn missing_tiles_stream_nearest_the_pivot_first() {
         assert!(distance(pair[0]) <= distance(pair[1]) + 1e-9);
     }
 }
+
+/// F21-07: two visible surfaces share one surface's budget, and a smaller budget lets the
+/// oldest tiles go, never the pinned root.
+#[test]
+fn surfaces_share_the_budget_and_a_smaller_one_evicts_the_oldest() {
+    assert_eq!(split_budget(256, 1), 256);
+    assert_eq!(split_budget(256, 2), 128);
+    assert_eq!(split_budget(256, 0), 256);
+    let mut r = TileResidency::new(100);
+    r.pin(0);
+    for (node, frame) in [(0, 1), (1, 2), (2, 3), (3, 4)] {
+        r.admit(node, 25, frame).unwrap();
+    }
+    assert_eq!(r.set_budget(50), vec![1, 2]);
+    assert_eq!((r.budget(), r.used()), (50, 50));
+    assert!(r.contains(0) && r.contains(3));
+    assert_eq!(r.set_budget(10), vec![3]);
+    assert!(r.contains(0));
+    assert!(r.set_budget(1000).is_empty());
+}

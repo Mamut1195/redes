@@ -49,13 +49,14 @@ pub fn run_if_requested() -> Option<i32> {
         "tin" => triangulate(&options),
         "importar" => import(&options),
         "armar" => assemble(&options),
+        "armar-segunda" => assemble_second_surface(&options),
         "abrir" => open_painter(&options),
         "gpu" => open_gpu(&options),
         "orto-generar" => generate_photo(&options),
         "orto-importar" => import_photo(&options),
         "adaptadores" => list_adapters(),
         other => Err(format!(
-            "etapa desconocida «{other}»: todo, generar, tin, importar, armar, abrir, gpu, orto-generar, orto-importar o adaptadores"
+            "etapa desconocida «{other}»: todo, generar, tin, importar, armar, armar-segunda, abrir, gpu, orto-generar, orto-importar o adaptadores"
         )),
     };
     match result {
@@ -91,6 +92,9 @@ struct Options {
     photo_px: u32,
     /// `--sin-ortofoto`: the GPU stage draws the project's orthophoto off, for the comparison.
     without_photo: bool,
+    /// `--segunda-superficie`: the project with a second surface of as many points, shown
+    /// translucent beside the reference (F21-07).
+    second_surface: bool,
 }
 
 impl Options {
@@ -136,6 +140,7 @@ impl Options {
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(16_384),
             without_photo: args.iter().any(|a| a == "--sin-ortofoto"),
+            second_surface: args.iter().any(|a| a == "--segunda-superficie"),
         }
     }
 
@@ -149,6 +154,14 @@ impl Options {
         self.out.join("red-20k.json")
     }
     fn project_path(&self) -> PathBuf {
+        if self.second_surface {
+            return self
+                .out
+                .join(format!("red-terreno-{}-2sup.redes", self.label()));
+        }
+        self.single_surface_path()
+    }
+    fn single_surface_path(&self) -> PathBuf {
         self.out.join(format!("red-terreno-{}.redes", self.label()))
     }
     fn photo_path(&self) -> PathBuf {
@@ -341,6 +354,33 @@ fn save(p: &Project, path: &Path) -> Result<(f64, u64), String> {
     Ok((save_ms, std::fs::metadata(path).map_or(0, |m| m.len())))
 }
 
+/// The bench project with a second surface (F21-07): another survey of the same site and as many
+/// points, triangulated apart, under the name «segunda». Built once; the GPU stage opens it with
+/// `--segunda-superficie`.
+fn assemble_second_surface(o: &Options) -> Result<Value, String> {
+    let mut p = redes_core::project_io::load(&o.single_surface_path())?;
+    let survey = demo_terrain::bench_survey(o.points, BENCH_SEED + 1);
+    let t0 = Instant::now();
+    let mut second = Terrain::triangulate("segunda", VerticalDatum::Egm2008, survey.tin_input())
+        .map_err(|c| format!("{} quiebres se cruzan", c.edges.len()))?;
+    let tin_ms = ms(t0);
+    second.survey = Some(survey_record(&survey));
+    drop(survey);
+    let t0 = Instant::now();
+    second.ensure_pyramid();
+    let pyramid_ms = ms(t0);
+    p.other_surfaces.push(second);
+    p.commit("importar topografia --superficie segunda");
+    let (save_ms, bytes) = save(&p, &o.project_path())?;
+    Ok(json!({
+        "etapa": "armar-segunda",
+        "tin_ms": tin_ms,
+        "piramide_ms": pyramid_ms,
+        "guardar_ms": save_ms,
+        "redes_mb": mb(bytes),
+    }))
+}
+
 /// The bench project as the app opens it; if the app refuses the file (or there is none), the
 /// same project built in memory without its survey record, and why the app could not open it.
 fn open_project(o: &Options) -> Result<(Project, Option<String>), String> {
@@ -429,7 +469,7 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     // The app builds a missing pyramid in the background; here it is built in place and timed.
     let t0 = Instant::now();
     let pyramid_cached = p.terrain.as_ref().is_some_and(|t| t.pyramid().is_some());
-    if let Some(t) = &p.terrain {
+    for (t, _) in p.surfaces() {
         t.ensure_pyramid();
     }
     let pyramid_ms = ms(t0);
@@ -460,7 +500,16 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     detail.start_for(adapter.class, adapter.max_buffer_size);
     let first_level = detail.level();
     geom.set_detail(detail.current());
-    geom.set_terrain(&p, true);
+    let others: Vec<crate::surface_gpu::SurfaceDraw> = p
+        .other_surfaces
+        .iter()
+        .enumerate()
+        .map(|(k, t)| crate::surface_gpu::SurfaceDraw {
+            name: t.name.clone(),
+            colour: redes_core::surfaces::surface_colour(k),
+        })
+        .collect();
+    geom.set_surfaces(&p, true, others);
     let t0 = Instant::now();
     let footprints = works_window::footprints(
         &p,
@@ -526,9 +575,7 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     gpu.frame(&mut compositor, &geom)?;
     let first_render_ms = ms(t0);
     let first_frame_ms = ms(start);
-    let first_terrain_triangles = compositor
-        .terrain_tiles()
-        .map_or(0, |t| t.drawn_triangles());
+    let first_terrain_triangles = drawn_terrain_triangles(&compositor);
     compositor.set_streaming(crate::terrain_gpu::Streaming::Spread);
 
     let mut frames = Vec::with_capacity(o.frames);
@@ -557,12 +604,19 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         }
         lowest_level = lowest_level.min(detail.level());
         let tiles = compositor.terrain_tiles();
-        let terrain = tiles.map_or(0, |t| t.drawn_triangles());
+        let terrain = drawn_terrain_triangles(&compositor);
         terrain_triangles = terrain_triangles.max(terrain);
         network_triangles = network_triangles.max(geom.plan.triangles);
         triangles = triangles.max(geom.plan.triangles + terrain);
-        tiles_gpu = tiles_gpu.max(tiles.map_or(0, |t| t.resident_bytes()));
-        stand_in_frames += usize::from(tiles.is_some_and(|t| t.busy()));
+        let resident = tiles.map_or(0, |t| t.resident_bytes())
+            + compositor
+                .surface_tiles()
+                .map(|t| t.resident_bytes())
+                .sum::<u64>();
+        tiles_gpu = tiles_gpu.max(resident);
+        stand_in_frames += usize::from(
+            tiles.is_some_and(|t| t.busy()) || compositor.surface_tiles().any(|t| t.busy()),
+        );
         if let Some(c) = compositor.contour_tiles() {
             contour_segments = contour_segments.max(c.drawn_segments());
             contour_gpu = contour_gpu.max(c.resident_bytes());
@@ -615,6 +669,18 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         "cabe_en_el_tope_del_adaptador": scene.requested_bytes <= limits.max_buffer_size,
         "recortada": scene.warning,
     });
+    report["superficies_visibles"] = json!(geom.visible_surfaces());
+    report["otras_superficies"] = compositor
+        .surface_tiles()
+        .map(|t| {
+            json!({
+                "triangulos_ultimo_frame": t.drawn_triangles(),
+                "teselas_ultimo_frame": t.drawn_tiles(),
+                "gpu_mb": mb(t.resident_bytes()),
+                "cache_presupuesto_mb": mb(t.budget_bytes()),
+            })
+        })
+        .collect();
     report["obras_visibles"] = json!({
         "alcance": o.works.name(),
         "huellas": footprints.len(),
@@ -650,6 +716,17 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         });
     }
     Ok(report)
+}
+
+/// Terrain triangles the last frame drew, on every visible surface.
+fn drawn_terrain_triangles(compositor: &crate::gpu3d::Compositor3d) -> u64 {
+    compositor
+        .terrain_tiles()
+        .map_or(0, |t| t.drawn_triangles())
+        + compositor
+            .surface_tiles()
+            .map(|t| t.drawn_triangles())
+            .sum::<u64>()
 }
 
 /// The synthetic orthophoto of the bench site, `--ortofoto-px` on its longer side, as a PNG with
@@ -857,7 +934,19 @@ impl Gpu {
             geom.terrain.as_ref(),
             geom.lod_view.as_ref(),
             geom.z_scale,
-            geom.detail.triangle_budget,
+            geom.surface_budget(),
+            geom.visible_surfaces(),
+            &geom.terrain_look,
+        );
+        compositor.prepare_surfaces(
+            &self.device,
+            &self.queue,
+            geom.surfaces_of.as_ref(),
+            &geom.other_surfaces,
+            geom.lod_view.as_ref(),
+            geom.z_scale,
+            geom.surface_budget(),
+            geom.visible_surfaces(),
             &geom.terrain_look,
         );
         let snap = geom.take(geom.generation);
@@ -1141,6 +1230,7 @@ fn app_snapshot(o: &Options, points: usize, gpu3d: bool) -> Outcome {
         density_m: o.density_m,
         photo_px: o.photo_px,
         without_photo: o.without_photo,
+        second_surface: o.second_surface,
     };
     let exe = std::env::current_exe().expect("own executable");
     let mut cmd = Command::new(exe);
