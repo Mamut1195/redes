@@ -499,8 +499,10 @@ seguir con F15. Ninguno cruza los límites duros: todo es dibujar, rotular o avi
 | RD-T11 | P3 | **Documentar el desplazamiento de datum a h = 0** | la transformación se hace con altura elipsoidal 0 (`crs.rs:1159`): decirlo en docs y su efecto | doc con la cifra | 0,25 |
 | RD-T12 | P2 | **WKT2 `COMPOUNDCRS` en LAS** | leerlo (`las.rs:464`) | nube con WKT2 compuesto → CRS y datum vertical | 0,5 |
 | RD-T13 | P3 | **Diagonal fija de la malla en la procedencia** | además del sobre, que el inspector y `fuentes` digan la diagonal NO–SE (`grid_tin.rs:48`) | inspector con la diagonal | 0,25 |
+| RD-T14 | P1 | **Comprobar `crs.rs` contra PROJ de mamut-topo** | usar el repo hermano `mamut-topo` (PROJ 9.9, `topo crs --from … --to …`) como oráculo fuera de línea, sin meter PROJ en Redes (D25): puntos de muestra en UTM 17S/18S, SIRGAS 2000, PSAD56 (EPSG:3990/1201…), WGS84, a ambos lados del ecuador y en los bordes de zona | prueba con tabla de puntos esperados (fuente: PROJ, versión anotada) que falla si Krüger o Helmert se desvían > 1 mm | 1 |
+| RD-T15 | P2 | **Referencia de la skill «salida de mamut-topo»** | cómo leer sus GeoTIFF/LAS/CSV (NoData = NaN, celdas rellenadas por IDW marcadas y nunca tomadas como dato medido, clasificación automática declarada como tal en `fuentes`); se une por formato, no por crate (aprobado por el usuario el 03/12) | `references/` con el caso y ejemplo de sobre | 0,5 |
 
-**Total de la revisión de dominio: 20,75 días.**
+**Total de la revisión de dominio: 22,25 días.**
 
 ---
 
