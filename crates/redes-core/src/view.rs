@@ -1455,12 +1455,15 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
     } else {
         crate::parts::Material::new(0.78, 0.62, 0.44)
     };
-    // El tubo se dibuja por su eje (solera + DI/2) con el diámetro exterior; no atraviesa
-    // el pozo: se recorta en su pared (en el ancla de la pieza horneada, si la tiene).
+    // El tubo se dibuja por su eje (la cota declarada llevada al eje según su referencia, D27)
+    // con el diámetro exterior; no atraviesa el pozo: se recorta en su pared (en el ancla de la
+    // pieza horneada, si la tiene).
     let d_ext = l.diametro_exterior_m();
     crate::pipe_layout::drawn_axis(cx.p, l, &cx.pipes.node_anchors, traza);
-    // Sin DN o sin cota (F12-03): línea gris fina, nunca un tubo de diámetro inventado.
-    let sin_dato = l.dibujo_sin_dato();
+    // Without its reference or diameter, a thin line at the declared heights; without heights, a
+    // grey one (F12-03). Never a pipe of an invented diameter or height.
+    let sin_dato = l.drawn_as_line();
+    let grey = l.drawing() == crate::model::PipeDrawing::WithoutHeights;
     if !sin_dato
         && let Some(seg) = cx.pipes.by_link.get(&l.id)
         && seen_as_tube(traza, d_ext, cx)
@@ -1502,11 +1505,7 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
                 continue;
             }
             let fog = fog(depth, cx.distancia);
-            let [cr, cg, cb] = if sin_dato {
-                COLOR_SIN_DATO
-            } else {
-                [lr, lg, lb]
-            };
+            let [cr, cg, cb] = if grey { COLOR_SIN_DATO } else { [lr, lg, lb] };
             out.prims.push(Prim::Line {
                 a: sa,
                 b: sb,
@@ -1812,8 +1811,8 @@ pub fn distant_link_lines(
             continue;
         }
         let sel = selected == Some(l.code.as_str());
-        let without_data = l.dibujo_sin_dato();
-        let colour = if without_data {
+        let without_data = l.drawn_as_line();
+        let colour = if l.drawing() == crate::model::PipeDrawing::WithoutHeights {
             COLOR_SIN_DATO
         } else if water {
             [0.33, 0.63, 0.96]
@@ -2601,7 +2600,7 @@ mod tests {
         let l = p
             .links
             .iter()
-            .find(|l| !l.deleted && !l.dibujo_sin_dato())
+            .find(|l| !l.deleted && !l.drawn_as_line())
             .unwrap();
         let mid = l.path[0];
         cam.target = [mid.x - p.origin.x, mid.y - p.origin.y, mid.z];
@@ -2794,7 +2793,7 @@ mod tests {
         let (a, b) = p
             .links
             .iter()
-            .filter(|l| !l.deleted && !l.dibujo_sin_dato() && l.family.starts_with("agua"))
+            .filter(|l| !l.deleted && !l.drawn_as_line() && l.family.starts_with("agua"))
             .flat_map(|l| l.path.windows(2).map(|w| (w[0], w[1])))
             .find(|(a, b)| ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt() > 10.0)
             .expect("a long water run");
@@ -2845,7 +2844,7 @@ mod tests {
         let link = p
             .links
             .iter()
-            .find(|l| !l.deleted && !l.dibujo_sin_dato() && l.family.starts_with("agua"))
+            .find(|l| !l.deleted && !l.drawn_as_line() && l.family.starts_with("agua"))
             .unwrap();
         let (length, radius, sides) = (2.0f32, 0.06f32, 8);
         let ring = |k: usize| {

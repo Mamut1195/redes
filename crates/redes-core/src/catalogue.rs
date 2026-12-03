@@ -1024,6 +1024,16 @@ pub fn catalogue_of_link<'a>(p: &'a Project, link: &Link) -> Result<&'a Assigned
     assigned_catalogue(p, network, &Member::of_link(link), material)
 }
 
+/// Inner diameter (mm) the link's catalogue row publishes for its DN and class (D22), if any.
+pub fn catalogue_inside_diameter_mm(p: &Project, link: &Link) -> Option<f64> {
+    let catalogue = catalogue_of_link(p, link).ok()?;
+    let entry = pipe_entry(catalogue, link.dn()?, text_attr(link.get("clase_tuberia"))).ok()?;
+    match entry.row {
+        Row::Pipe(pipe) => pipe.inside_diameter_mm.value().filter(|d| *d > 0.0),
+        Row::Fitting(_) => None,
+    }
+}
+
 /// [`catalogue_of_link`] for a fitting, in the network of its pipes.
 pub fn catalogue_of_node<'a>(p: &'a Project, node: &Node) -> Result<&'a AssignedCatalogue, String> {
     let network = network_of_node(p, node)?;

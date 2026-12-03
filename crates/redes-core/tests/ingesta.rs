@@ -406,14 +406,14 @@ fn un_tramo_sin_diametro_queda_sin_dn_y_se_dibuja_sin_dato() {
     let c1 = tramo(&p, "C1");
     assert_eq!(c1.dn(), None, "antes: DN 200");
     assert_eq!(c1.d_mm, 0);
-    assert!(c1.dibujo_sin_dato());
+    assert!(c1.drawn_as_line());
     assert!(
         rep.avisos.iter().any(|a| a.contains("C1")),
         "{:?}",
         rep.avisos
     );
     assert_eq!(tramo(&p, "C2").dn(), Some(315));
-    assert!(!tramo(&p, "C2").dibujo_sin_dato());
+    assert!(!tramo(&p, "C2").drawn_as_line());
     // Cantidades: el tramo sin DN va en su grupo «DN —», no en «DN 200».
     let filas = redes_core::cantidades::longitudes(&p);
     assert!(filas.iter().any(|f| f.clave.contains("DN —")), "{filas:?}");
@@ -435,7 +435,7 @@ fn un_tramo_entre_pozos_sin_solera_no_tiene_cotas_de_dato() {
     );
     let c1 = tramo(&p, "C1");
     assert_eq!(c1.cotas_trazado(), None);
-    assert!(c1.dibujo_sin_dato());
+    assert!(c1.drawn_as_line());
     let filas = redes_core::cantidades::longitudes(&p);
     assert!(filas.iter().all(|f| f.cantidad_3d.is_none()), "{filas:?}");
 }
@@ -810,7 +810,7 @@ fn los_vertices_sin_z_se_interpolan_entre_soleras_y_se_marcan() {
         "los extremos son dato"
     );
     assert!(c1.falta(redes_core::model::COTA_VERTICES));
-    assert!(!c1.dibujo_sin_dato());
+    assert!(!c1.drawn_as_line());
     assert!(
         rep.avisos
             .iter()
@@ -820,7 +820,7 @@ fn los_vertices_sin_z_se_interpolan_entre_soleras_y_se_marcan() {
     let c2 = tramo(&p, "C2");
     assert_eq!(c2.path.len(), 3);
     assert_eq!(c2.cotas_trazado(), None);
-    assert!(c2.dibujo_sin_dato());
+    assert!(c2.drawn_as_line());
     // Mezclar [E,N,Z] y [E,N] es un error del objeto.
     assert!(
         rep.descartados.iter().any(|d| d.starts_with("arco C3:")),
@@ -887,7 +887,7 @@ fn un_tramo_sin_soleras_vuelve_del_dxf_sin_soleras() {
     let _ = std::fs::remove_file(&ruta);
     let c1 = tramo(&d, "C1");
     assert_eq!(c1.cotas_trazado(), None, "antes volvía con las Z de dibujo");
-    assert!(c1.dibujo_sin_dato());
+    assert!(c1.drawn_as_line());
     assert_eq!(tramo(&d, "C2").cotas_trazado(), Some((2497.0, 2496.5)));
 }
 

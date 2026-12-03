@@ -1,5 +1,5 @@
 {
-  "schema": "redes.project/7",
+  "schema": "redes.project/8",
   "id": "prj_8961c4a1",
   "name": "Catálogo de piezas",
   "crs": "EPSG:32717",
@@ -977,7 +977,11 @@
       },
       "datos": {},
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo"
+      }
     },
     {
       "id": {
@@ -1013,7 +1017,11 @@
       },
       "datos": {},
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo"
+      }
     },
     {
       "id": {
@@ -1049,7 +1057,11 @@
       },
       "datos": {},
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo"
+      }
     },
     {
       "id": {
@@ -1085,7 +1097,11 @@
       },
       "datos": {},
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo"
+      }
     },
     {
       "id": {
@@ -1121,7 +1137,11 @@
       },
       "datos": {},
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo"
+      }
     },
     {
       "id": {
@@ -1158,7 +1178,11 @@
       },
       "datos": {},
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo"
+      }
     },
     {
       "id": {
@@ -1195,7 +1219,11 @@
       },
       "datos": {},
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo"
+      }
     },
     {
       "id": {
@@ -1232,7 +1260,11 @@
       },
       "datos": {},
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo"
+      }
     },
     {
       "id": {
@@ -1269,7 +1301,11 @@
       },
       "datos": {},
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo"
+      }
     },
     {
       "id": {
@@ -1306,7 +1342,11 @@
       },
       "datos": {},
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo"
+      }
     },
     {
       "id": {
@@ -1343,7 +1383,11 @@
       },
       "datos": {},
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo"
+      }
     }
   ],
   "next_slot": 50,
@@ -1351,7 +1395,7 @@
     {
       "revision": 1,
       "command": "demo catalogo",
-      "cuando": "2026-12-02T04:44:16Z"
+      "cuando": "2026-12-03T20:50:12Z"
     }
   ]
 }

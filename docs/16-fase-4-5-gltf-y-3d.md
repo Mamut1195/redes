@@ -897,6 +897,18 @@ modelos horneados (pozos, válvulas, accesorios, captación, plantas), tubos y t
   `the_detail_level_drives_the_network_levels`, `the_levels_are_described_in_spanish` y la caché de
   reducciones en `modelos`.
 
+## RD-I2 — El tubo se coloca desde la referencia de su Z (D27)
+
+Las cotas del trazado de un tramo son las que declaró el origen, en su referencia (`eje`, `solera`
+o `clave`), y no se tocan. `pipe_layout::drawn_axis` (lo comparten el pintor, la escena de la GPU,
+el glTF y los tubos horneados) sube el trazado al eje solo para dibujar: + DI/2 sobre una solera,
+nada sobre un eje, − DI/2 bajo una clave, con el DI declarado, el de la fila del catálogo (D22) o el
+DN (`pipe_layout::drawing_bore_m`). `Link::drawing` decide qué se dibuja: un tubo si hay cotas,
+referencia y diámetro; una línea fina de su color a la cota declarada si falta la referencia o el
+diámetro (`LineReason`, que el inspector y la leyenda «Tuberías como línea» muestran); la línea gris
+de siempre si no hay cotas. La boca de una estructura horneada y el accesorio en línea se ponen
+donde llega ese tubo dibujado (`bake::drawn_invert_at`). Pruebas: `tests/referencia_z.rs`.
+
 ## Estado final de las cinco fases
 
 | Fase | Estado |

@@ -526,6 +526,14 @@ fn cambios_tramo(pa: &Project, a: &Link, pb: &Project, b: &Link, op: &Opciones) 
         b.cota_solera_fin,
         t,
     );
+    // The same number in another reference is another height (D27): the change is said.
+    if a.height_reference() != b.height_reference() {
+        let key = |l: &Link| {
+            l.height_reference()
+                .map_or_else(|| SIN_DATO.to_string(), |r| r.key().to_string())
+        };
+        c.push(cambio(Clase::Diseno, "referencia_z", key(a), key(b)));
+    }
     // Trazado: planta y, si la cota es dato en ambas entregas, la cota de cada vértice.
     if a.path.len() != b.path.len() {
         c.push(cambio(

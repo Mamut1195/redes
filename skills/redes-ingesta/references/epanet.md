@@ -46,7 +46,7 @@ plan, lee `plan.md`.
 | `JUNCTION` | **no es una cámara** ni un pozo. Proponer `comun.accesorio` según los enlaces que llegan (1 `tapon`, 2 `union` o `reduccion` si cambian los diámetros, 3 `tee`, 4 `cruz`) y **confirmar** con el usuario; 0 o > 4 enlaces → listar | `cota_eje = Elev` si el modelador lo puso en el eje del tubo (lo habitual), o `cota_terreno = Elev` si es el terreno (pregunta, §3). **Nunca** `cota`: no es solera. `attrs.tipo_accesorio` = subtipo; `datos.demanda_base` (L/s), o `demanda_base_1`, `_2`… por categoría |
 | `RESERVOIR` | sin familia propia: **pregunta** qué es (`agua.captacion:<subtipo>`, `agua.bocatoma`, `agua.tanque`…). Sin respuesta, no entra | `datos.carga_hidraulica = Head`. **Sin `cota`** |
 | `TANK` | `agua.tanque:<pregunta>` (EPANET no distingue apoyado, elevado ni enterrado) | `cota = attrs.cota_piso = Elev`; `cota_nivel_min = Elev + MinLvl`; `cota_nivel_max = Elev + MaxLvl`; `attrs.diametro` en **mm** si no hay `VolCurve`; `datos.nivel_inicial`. **Sin `volumen_util`** |
-| `PIPE` | `agua.tuberia:<pregunta>` (`conduccion`, `aduccion`, `impulsion`, `distribucion_primaria`…); EPANET no lo dice. Proponer por posición (aguas abajo de una bomba hasta el tanque: `impulsion`) y confirmar | `diametro_mm` / `diametro_interior_mm` según §5 (pulgadas × 25,4); `datos.longitud_origen`; `H-W` → `attrs.coef_hazen`; `D-W` → `attrs.rugosidad_abs` (mm); `C-M` → `datos.rugosidad_n`; `CV` → `attrs.tipo_valvula = "retencion"` |
+| `PIPE` | `agua.tuberia:<pregunta>` (`conduccion`, `aduccion`, `impulsion`, `distribucion_primaria`…); EPANET no lo dice. Proponer por posición (aguas abajo de una bomba hasta el tanque: `impulsion`) y confirmar | `referencia_z: "eje"` si los `Elev` de sus nudos son el eje del tubo (§4, D27); si son terreno, **sin** `referencia_z` ni cotas: el tubo queda sin cotas. `diametro_mm` / `diametro_interior_mm` según §5 (pulgadas × 25,4); `datos.longitud_origen`; `H-W` → `attrs.coef_hazen`; `D-W` → `attrs.rugosidad_abs` (mm); `C-M` → `datos.rugosidad_n`; `CV` → `attrs.tipo_valvula = "retencion"` |
 | `PUMP` | `agua.bombeo:booster_en_linea` (o la estación que diga el usuario), en la planta de `Node1` | la cota de `Node1` en el mismo campo (`cota_eje`) si la tiene; `attrs.potencia_unitaria` (kW) si hay `POWER`; `desde = Node1`, `hasta = Node2`. Sin arco |
 | `VALVE` `PRV` | `agua.valvula:reduccion_presion`, en `Node1` | `cota_eje` de `Node1`, `desde = Node1`, `hasta = Node2`, `attrs.tipo_valvula = "reduccion_presion"`, `diametro_nominal` (mm), `consigna_presion` (m) |
 | `VALVE` `PSV` | `agua.valvula:sostenedora` | `consigna_presion` |
@@ -61,11 +61,20 @@ sin respuesta), ese lado queda sin unir y el informe lo dice.
 **Nudos.** Una familia de nudo genérico no hace falta: `comun.accesorio` con `tapon`, `union`,
 `reduccion`, `tee` o `cruz` según los enlaces cubre los nudos de EPANET (no se añade un subtipo
 «nudo», que se dibujaría como tapón). Su cota va en `cota_eje`: el nodo queda sin solera y se
-dibuja plano a esa cota; los tubos sin soleras salen como línea sin dato, que es lo que EPANET
-da.
+dibuja plano a esa cota.
 
-**Vértices.** EPANET no da Z: escribe `[VERTICES]` como `[E,N]` (`plan.md` §2.2). Sin soleras en
-los extremos el tramo queda sin cotas de dato; no las repartas tú.
+**Qué es `Elev` (D27).** EPANET solo da la cota del nudo; el archivo no dice si el modelador puso
+el eje del tubo o el terreno. **No lo supongas: pregunta.** Si es el eje, cada `JUNCTION` lleva
+`cota_eje = Elev` y cada `PIPE` declara `referencia_z: "eje"`: el tubo se dibuja centrado en esas
+cotas con su DI o DN. Si es el terreno, va a `cota_terreno` y los tubos quedan sin cotas (línea sin
+dato), porque la profundidad del tubo no está en el archivo. Sin respuesta, lo mismo que terreno:
+sin cotas. **Nunca** conviertas el eje a solera (eje − DI/2) ni la escribas en `cota`,
+`cota_solera_*` o en la Z de los vértices: las reglas que leen soleras darían un resultado con
+una solera que nadie declaró.
+
+**Vértices.** EPANET no da Z: escribe `[VERTICES]` como `[E,N]` (`plan.md` §2.2). La Z se
+interpola entre los ejes de los extremos y se marca como dibujo; no la repartas tú. Un tubo con un
+extremo sin `cota_eje` (un tanque, que da su fondo) queda sin cotas de dato.
 
 ## 5. Diámetro nominal frente a interior
 
@@ -86,7 +95,7 @@ usuario da el DN, `diametro_mm` = DN y `diametro_interior_mm` = `Diam`; si no, `
 | 7 `N1` + T2 (160) y T3 (110) | `N1` `reduccion` |
 | 16 `CAPT 2478.00` | `CAPT` `agua.captacion:pozo_profundo` (respuesta del usuario; la curva `CB1` dice «bomba sumergible del pozo»), `datos.carga_hidraulica 2478`, **sin `cota`** |
 | 20 `TQ1 2530.00 2.50 0.30 3.20 12.00` | `TQ1` `agua.tanque:apoyado_cilindrico`, `cota_nivel_min 2530.3`, `cota_nivel_max 2533.2`, `diametro 12000`, `nivel_inicial 2.5`; sin volumen |
-| 24 `T1 NB TQ1 850 160 140` + 137-138 vértices | `T1` `agua.tuberia:impulsion` (aguas abajo de `B1`, confirmado), DN 160, 4 vértices `[E,N]` (sin soleras: línea sin dato) |
+| 24 `T1 NB TQ1 850 160 140` + 137-138 vértices | `T1` `agua.tuberia:impulsion` (aguas abajo de `B1`, confirmado), DN 160, `referencia_z: "eje"`, 4 vértices `[E,N]` (`TQ1` da fondo, no eje: sin cotas de dato, línea sin dato) |
 | 29 `T6 … CV` | `T6` con `attrs.tipo_valvula "retencion"` |
 | 33 `B1 CAPT NB HEAD CB1` | `B1` `agua.bombeo:booster_en_linea` en la planta de `CAPT`, `desde CAPT`, `hasta NB`, sin cota (el reservorio no tiene): se descarta y se lista |
 | 37 `PRV1 N4 N5 90 PRV 25` | `PRV1` `agua.valvula:reduccion_presion` en `N4`, `cota_eje 2505.2`, `desde N4`, `hasta N5`, `consigna_presion 25.0` |
@@ -114,3 +123,4 @@ usuario da el DN, `diametro_mm` = DN y `diametro_interior_mm` = `Diam`; si no, `
 - Olvidar que `[DEMANDS]` sustituye a la demanda de `[JUNCTIONS]` (no se suman).
 - `Closed` en `[PIPES]` o `[STATUS]`: el tramo existe; el estado es de la simulación.
 - Volumen de tanque «calculado» con diámetro × altura: es cálculo; no se escribe.
+- `Elev` de un nudo tomado por eje sin preguntar, o convertido a solera restando medio DI (D27).

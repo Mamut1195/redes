@@ -159,6 +159,10 @@ fn project_with_elbow(
             modelo: None,
             deleted: false,
             sin_dato: Vec::new(),
+            height_reference: Some(redes_core::model::DeclaredHeightReference::new(
+                redes_core::model::HeightReference::Solera,
+                "prueba",
+            )),
         })
         .unwrap();
     }

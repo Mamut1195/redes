@@ -136,8 +136,8 @@ fn discarded_objects_are_warned_and_counted() {
         "REDES|1|N|saneamiento.pozo|inspeccion|PZ-1|pendiente|758000|9797000||2498|2500",
         "REDES|1|N|saneamiento.pozo|inspeccion|PZ-2|pendiente|758040|9797000||2497|2499",
         "REDES|1|N|saneamiento.pozo|inspeccion|PZ-3|pendiente|758080|9797000|||",
-        "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-1|pendiente|200|758000,9797000,2498;758040,9797000,2497|||PZ-1|PZ-2|",
-        "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-2|pendiente|200|758040,9797000,2497;758080,9797000,2496|||PZ-2|PZ-3|",
+        "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-1|pendiente|200|758000,9797000,2498;758040,9797000,2497|||PZ-1|PZ-2||solera|prueba",
+        "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-2|pendiente|200|758040,9797000,2497;758080,9797000,2496|||PZ-2|PZ-3||solera|prueba",
     ];
     let body: String = lines.iter().map(|l| text(l)).collect();
     std::fs::write(
@@ -167,4 +167,102 @@ fn discarded_objects_are_warned_and_counted() {
         codes.iter().any(|c| c[0] == "W_OBJETO_DESCARTADO"),
         "registered in `redes esquema`"
     );
+}
+
+/// A pressure delivery with each kind of height: on the axis (Civil 3D, EPANET), on the crown, and
+/// with Z but no reference (D27).
+const REFERENCE_PLAN: &str = r#"{ "schema": "redes.plan/1",
+  "proyecto": { "nombre": "d27", "crs": "EPSG:32717", "fuente_app": "Civil 3D", "fuente_archivo": "red.dwg" },
+  "objetos": [
+    { "tipo": "nodo", "codigo": "N1", "familia": "comun.accesorio", "subtipo": "union", "e": 758000.0, "n": 9797000.0, "cota_eje": 2500.0, "cota_terreno": 2501.5 },
+    { "tipo": "nodo", "codigo": "N2", "familia": "comun.accesorio", "subtipo": "union", "e": 758040.0, "n": 9797000.0, "cota_eje": 2499.6, "cota_terreno": 2501.0 },
+    { "tipo": "nodo", "codigo": "N3", "familia": "comun.accesorio", "subtipo": "union", "e": 758080.0, "n": 9797000.0, "cota_eje": 2499.2, "cota_terreno": 2500.6 },
+    { "tipo": "nodo", "codigo": "N4", "familia": "comun.accesorio", "subtipo": "union", "e": 758120.0, "n": 9797000.0, "cota_eje": 2498.8, "cota_terreno": 2500.2 },
+    { "tipo": "arco", "codigo": "TE", "familia": "agua.tuberia", "subtipo": "conduccion", "desde": "N1", "hasta": "N2",
+      "diametro_mm": 160, "referencia_z": "eje", "vertices": [[758000.0, 9797000.0, 2500.0], [758040.0, 9797000.0, 2499.6]] },
+    { "tipo": "arco", "codigo": "TC", "familia": "agua.tuberia", "subtipo": "conduccion", "desde": "N2", "hasta": "N3",
+      "diametro_mm": 160, "referencia_z": "clave", "vertices": [[758040.0, 9797000.0, 2499.7], [758080.0, 9797000.0, 2499.3]] },
+    { "tipo": "arco", "codigo": "TN", "familia": "agua.tuberia", "subtipo": "conduccion", "desde": "N3", "hasta": "N4",
+      "diametro_mm": 160, "vertices": [[758080.0, 9797000.0, 2499.2], [758120.0, 9797000.0, 2498.8]] }
+  ] }"#;
+
+/// D27: the reference of each link's heights goes out in `REDES_INFO` and comes back with its
+/// source, so `proyecto diff` finds nothing; a link without reference comes back without one.
+/// With the real binary, the link without reference lists `referencia_z: null` and why it is a
+/// line, and `validar` does not read any of these heights as an invert.
+#[test]
+fn the_height_reference_makes_the_round_trip() {
+    let dir = tempdir("rt-reference");
+    std::fs::write(dir.join("red.plan.json"), REFERENCE_PLAN).unwrap();
+    new_project(&dir, "a.redes");
+    run_ok(
+        &[
+            "-p",
+            "a.redes",
+            "importar",
+            "plan",
+            "--archivo",
+            "red.plan.json",
+        ],
+        &dir,
+    );
+    run_ok(
+        &["-p", "a.redes", "exportar", "dxf", "--salida", "red.dxf"],
+        &dir,
+    );
+    let dxf = std::fs::read_to_string(dir.join("red.dxf")).unwrap();
+    assert!(
+        dxf.contains("|N1|N2||eje|Civil 3D (red.dwg)"),
+        "TE carries its reference"
+    );
+    assert!(dxf.contains("Z=eje"), "the label says what the Z is");
+    new_project(&dir, "b.redes");
+    let back = run_ok(
+        &["-p", "b.redes", "importar", "dxf", "--archivo", "red.dxf"],
+        &dir,
+    );
+    assert_eq!(back["data"]["arcos"], 3, "{back}");
+    let diff = run_ok(
+        &["proyecto", "diff", "--a", "a.redes", "--b", "b.redes"],
+        &dir,
+    );
+    assert_eq!(diff["data"]["resumen"]["sin_cambios"], true, "{diff}");
+
+    let list = run_ok(&["-p", "b.redes", "objeto", "lista"], &dir);
+    let item = |code: &str| {
+        list["data"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["codigo"] == code)
+            .cloned()
+            .unwrap_or_else(|| panic!("{code}: {list}"))
+    };
+    assert_eq!(item("TE")["referencia_z"], "eje");
+    assert_eq!(item("TE")["dibujo_como_linea"], serde_json::Value::Null);
+    assert_eq!(item("TC")["referencia_z"], "clave");
+    let tn = item("TN");
+    assert_eq!(tn["referencia_z"], serde_json::Value::Null, "{tn}");
+    assert_eq!(
+        tn["dibujo_como_linea"],
+        "sin referencia de Z: línea a la cota declarada"
+    );
+
+    let report = run_ok(
+        &["-p", "b.redes", "validar", "--solo", "recubrimiento"],
+        &dir,
+    );
+    let findings = report["data"]["hallazgos"].as_array().unwrap();
+    for (code, why) in [
+        ("TE", "del eje"),
+        ("TC", "de la clave"),
+        ("TN", "no declaran su referencia"),
+    ] {
+        let h = findings
+            .iter()
+            .find(|h| h["objetos"][0] == code)
+            .unwrap_or_else(|| panic!("{code}: {report}"));
+        assert_eq!(h["severidad"], "no_evaluable", "{h}");
+        assert!(h["falta"].as_str().unwrap().contains(why), "{h}");
+    }
 }

@@ -1693,7 +1693,7 @@ const CODIGOS: &[(&str, &str, i32)] = &[
     ("E_PROJ_NOT_FOUND", "no hay proyecto resoluble", 4),
     (
         "E_PROJ_SCHEMA",
-        "el .redes no es de la versión vigente (redes.project/7): antes de v1 no se convierte; se regenera reimportando la entrega",
+        "el .redes no es de la versión vigente (redes.project/8): antes de v1 no se convierte; se regenera reimportando la entrega",
         4,
     ),
     ("E_STATE_NOT_FOUND", "el objeto no existe", 4),
@@ -2319,7 +2319,9 @@ fn objeto(p: &mut Project, cmd: ObjetoCmd, dry: bool) -> Envelope {
                 items.push(json!({
                     "codigo": l.code, "familia": l.family, "subtipo": l.ty,
                     "estado": l.estado.key(), "diametro_mm": l.dn(), "nota": l.nota_vigente(),
-                    "longitud_m": round(l.length_2d(), 2)
+                    "longitud_m": round(l.length_2d(), 2),
+                    "referencia_z": l.height_reference().map(|r| r.key()),
+                    "dibujo_como_linea": l.line_reason()
                 }));
             }
             Envelope::ok("objeto.lista").with_data(json!({ "total": items.len(), "items": items }))

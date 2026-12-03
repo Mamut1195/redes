@@ -75,6 +75,10 @@ fn tramo(
         cota_solera_fin: Some(zb),
         sin_dato: Vec::new(),
         modelo: None,
+        height_reference: Some(redes_core::model::DeclaredHeightReference::new(
+            redes_core::model::HeightReference::Solera,
+            "prueba",
+        )),
     })
     .unwrap();
 }

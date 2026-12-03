@@ -1605,7 +1605,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
         })
         .child(stage)
         .child(capa.children(validacion::marker(s)))
-        .children(terrain_legend(s))
+        .children(view_legend(s))
         .children(s.no_gpu_warning().map(no_gpu_banner));
 
     // --- panel izquierdo ---
@@ -1883,6 +1883,16 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             let cotas = l.cotas_trazado();
             right = right.child(kv("cota inicial", metros(cotas.map(|c| c.0), 3)));
             right = right.child(kv("cota final", metros(cotas.map(|c| c.1), 3)));
+            right = right.child(kv(
+                "referencia de Z",
+                l.height_reference.as_ref().map_or_else(
+                    || redes_core::model::SIN_DATO.to_string(),
+                    |r| format!("{} · {}", r.value.key(), r.source),
+                ),
+            ));
+            if let Some(reason) = l.line_reason() {
+                right = right.child(kv("dibujo", reason.to_string()));
+            }
             for row in breakdown_rows(s, &l.code) {
                 right = right.child(row);
             }
@@ -2697,22 +2707,48 @@ fn works_controls(s: &State) -> El {
     controls
 }
 
-/// The legend over the view, bottom left: the ramp's heights from the top down with their
-/// colour, and what the «Densidad» layer marks. Only while the terrain shows with one of them.
-fn terrain_legend(s: &State) -> Option<El> {
-    if !s.layers.terreno {
+/// The legend over the view, bottom left: while the terrain shows, the ramp's heights from the top
+/// down with their colour and what the «Densidad» layer marks; and the pipes drawn as a line.
+fn view_legend(s: &State) -> Option<El> {
+    let terrain = s.layers.terreno;
+    let shown = |part: fn(&State) -> Option<El>| terrain.then(|| part(s)).flatten();
+    let mut parts = [
+        shown(ramp_legend),
+        shown(photo_legend),
+        shown(density_legend),
+        shown(smoothing_legend),
+        pipe_line_legend(s),
+    ]
+    .into_iter()
+    .flatten();
+    let first = parts.next()?;
+    Some(legend_panel(first).children(parts))
+}
+
+/// How many pipes are drawn as a line at their declared heights, and why (D27): a missing
+/// reference or diameter is never filled in to draw a pipe solid.
+fn pipe_line_legend(s: &State) -> Option<El> {
+    let mut by_reason: std::collections::BTreeMap<&'static str, usize> = Default::default();
+    for l in s.project.links.iter().filter(|l| !l.deleted) {
+        if let redes_core::model::PipeDrawing::Line(reason) = l.drawing() {
+            *by_reason.entry(reason.label()).or_default() += 1;
+        }
+    }
+    if by_reason.is_empty() {
         return None;
     }
-    let extras: Vec<El> = [photo_legend(s), density_legend(s), smoothing_legend(s)]
-        .into_iter()
-        .flatten()
-        .collect();
-    let Some(ramp) = ramp_legend(s) else {
-        let mut extras = extras.into_iter();
-        let first = extras.next()?;
-        return Some(legend_panel(first).children(extras));
-    };
-    Some(legend_panel(ramp).children(extras))
+    let lines = by_reason.into_iter().map(|(reason, n)| {
+        text(format!("{n} · {reason}"))
+            .font(type_::MONO_CAPTION)
+            .color(DIM)
+    });
+    Some(
+        col()
+            .key("leyenda-tubos-linea")
+            .gap(2.0)
+            .child(text("Tuberías como línea").font(type_::LABEL).color(INK))
+            .children(lines),
+    )
 }
 
 /// Where the orthophoto comes from: source, resolution and CRS, and «sintética» when it is.

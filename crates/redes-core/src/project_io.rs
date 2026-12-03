@@ -120,7 +120,8 @@ pub fn validar_finito(p: &Project) -> Result<(), String> {
 /// - 6: the project's CRS is required and `Terrain.epsg` goes (F21-10).
 /// - 7: several named surfaces: `superficies` beside the reference `terrain`, each with its own
 ///   terrain file, and `fuentes[].superficie` (F21-07).
-pub const SCHEMA_VERSION: u32 = 7;
+/// - 8: every link declares the reference of its heights, `referencia_z` (D27).
+pub const SCHEMA_VERSION: u32 = 8;
 
 /// Solo el campo `schema`: se mira cuando el proyecto no se pudo leer, para que un archivo de
 /// otra versión dé `E_PROJ_SCHEMA` y no un `E_FMT_PARSE` confuso sobre un campo que cambió.

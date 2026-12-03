@@ -55,9 +55,16 @@ fn dibujo(pf: &Perfil, hidden: &BTreeSet<String>) -> Shape {
     }
     for t in &pf.tramos {
         zs.extend(
-            [t.solera_ini, t.solera_fin, t.clave_ini, t.clave_fin]
-                .into_iter()
-                .flatten(),
+            [
+                t.solera_ini,
+                t.solera_fin,
+                t.clave_ini,
+                t.clave_fin,
+                t.eje_ini,
+                t.eje_fin,
+            ]
+            .into_iter()
+            .flatten(),
         );
     }
     if zs.is_empty() {
@@ -127,8 +134,17 @@ fn dibujo(pf: &Perfil, hidden: &BTreeSet<String>) -> Shape {
             (Some(a), Some(b), _, _) => {
                 sh = sh.line([x0, y(a)], [x1, y(b)], 1.2, LineCap::Round, AP);
             }
-            // Sin solera: hueco, con una marca roja al pie.
-            _ => sh = sh.line([x0, base], [x1, base], 2.0, LineCap::Butt, ERR),
+            // A declared axis or crown is its own line, never turned into a pipe band (D27).
+            (None, None, Some(a), Some(b)) => {
+                sh = sh.line([x0, y(a)], [x1, y(b)], 1.2, LineCap::Round, AP);
+            }
+            _ => match (t.eje_ini, t.eje_fin) {
+                (Some(a), Some(b)) => {
+                    sh = sh.line([x0, y(a)], [x1, y(b)], 1.2, LineCap::Round, AP);
+                }
+                // Sin cotas: hueco, con una marca roja al pie.
+                _ => sh = sh.line([x0, base], [x1, base], 2.0, LineCap::Butt, ERR),
+            },
         }
     }
     for pz in &pf.pozos {

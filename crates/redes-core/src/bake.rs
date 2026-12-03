@@ -1571,7 +1571,7 @@ pub fn node_connections(p: &Project, node: &Node) -> Connections {
     };
     let giro = node.num("giro").filter(|g| g.is_finite()).unwrap_or(0.0);
     for l in links {
-        match connection_of(l, node, invert, giro) {
+        match connection_of(p, l, node, invert, giro) {
             Ok(c) => out.anchored.push(c),
             Err(reason) => out.unanchored.push(Unanchored {
                 link: Some(l.code.clone()),
@@ -1582,20 +1582,17 @@ pub fn node_connections(p: &Project, node: &Node) -> Connections {
     out
 }
 
-fn connection_of(l: &Link, node: &Node, invert: f64, giro: f64) -> Result<Connection, String> {
+fn connection_of(
+    p: &Project,
+    l: &Link,
+    node: &Node,
+    invert: f64,
+    giro: f64,
+) -> Result<Connection, String> {
     let starts_here = l.from == node.id;
-    let declared = if starts_here {
-        l.cota_solera_inicio
-    } else {
-        l.cota_solera_fin
-    };
-    let pipe_invert = declared
-        .or_else(|| {
-            l.cotas_trazado()
-                .map(|(a, b)| if starts_here { a } else { b })
-        })
-        .filter(|z| z.is_finite())
-        .ok_or_else(|| "el tramo no trae cota de solera en este extremo".to_string())?;
+    // The opening meets the pipe as it is drawn (D27): its declared invert, or its declared axis
+    // or crown moved by the drawing bore. Drawing geometry, never a datum.
+    let pipe_invert = drawn_invert_at(p, l, starts_here)?;
     let neighbour = if starts_here {
         l.path.iter().skip(1).find(|q| q.p2().dist(node.pos) > 1e-6)
     } else {
@@ -1662,6 +1659,32 @@ struct PipeEnd<'a> {
     invert_m: f64,
 }
 
+/// The invert a fitting is sat on at one end of a pipe: the declared invert, or the declared axis or
+/// crown moved by the drawing bore, as the pipe solid is placed (D27). Drawing only: no datum.
+fn drawn_invert_at(p: &Project, l: &Link, starts_here: bool) -> Result<f64, &'static str> {
+    let declared = if starts_here {
+        l.cota_solera_inicio
+    } else {
+        l.cota_solera_fin
+    };
+    let height = declared
+        .or_else(|| {
+            l.cotas_trazado()
+                .map(|(a, b)| if starts_here { a } else { b })
+        })
+        .filter(|z| z.is_finite())
+        .ok_or("el tramo no trae cota en este extremo")?;
+    match l.height_reference() {
+        Some(crate::model::HeightReference::Solera) => Ok(height),
+        None => Err("el tramo no declara la referencia de sus cotas (D27)"),
+        Some(_) if l.drawn_as_line() => Err("el tramo no trae diámetro con que dibujarlo"),
+        Some(_) => {
+            let bore = crate::pipe_layout::drawing_bore_m(p, l);
+            Ok(height + l.axis_rise_m(bore) - bore * 0.5)
+        }
+    }
+}
+
 /// The ports of a fitting from the pipes that reach it, or why they cannot be placed. Nothing
 /// is guessed: each pipe needs its drawn direction and its invert at the fitting.
 pub fn node_port_frame(p: &Project, node: &Node) -> Result<PortFrame, String> {
@@ -1678,7 +1701,7 @@ pub fn port_frame(p: &Project, node: &Node, rule: PortFrameRule) -> Result<PortF
     links.sort_by(|a, b| a.code.cmp(&b.code));
     let ends = links
         .into_iter()
-        .map(|l| pipe_end(l, node).map_err(|why| format!("{}: {why}", l.code)))
+        .map(|l| pipe_end(p, l, node).map_err(|why| format!("{}: {why}", l.code)))
         .collect::<Result<Vec<_>, _>>()?;
     let by_flow = reference_end(&ends);
     let hand_free = rule == PortFrameRule::HandFree;
@@ -1771,20 +1794,9 @@ fn hand_free_reference(ends: &[PipeEnd], by_flow: usize) -> usize {
     }
 }
 
-fn pipe_end<'a>(l: &'a Link, node: &Node) -> Result<PipeEnd<'a>, String> {
+fn pipe_end<'a>(p: &Project, l: &'a Link, node: &Node) -> Result<PipeEnd<'a>, String> {
     let starts_here = l.from == node.id;
-    let declared = if starts_here {
-        l.cota_solera_inicio
-    } else {
-        l.cota_solera_fin
-    };
-    let invert = declared
-        .or_else(|| {
-            l.cotas_trazado()
-                .map(|(a, b)| if starts_here { a } else { b })
-        })
-        .filter(|z| z.is_finite())
-        .ok_or("el tramo no trae cota de solera en este extremo")?;
+    let invert = drawn_invert_at(p, l, starts_here)?;
     let mut path = l.path.iter();
     let neighbour = if starts_here {
         path.find(|q| q.p2().dist(node.pos) > 1e-6)
@@ -2799,6 +2811,10 @@ mod tests {
                 modelo: None,
                 deleted: false,
                 sin_dato: Vec::new(),
+                height_reference: Some(crate::model::DeclaredHeightReference::new(
+                    crate::model::HeightReference::Solera,
+                    "prueba",
+                )),
             })
             .unwrap();
         }

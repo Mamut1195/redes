@@ -1,5 +1,5 @@
 {
-  "schema": "redes.project/7",
+  "schema": "redes.project/8",
   "id": "prj_5b6987da",
   "name": "Cadena completa · San Bartolo",
   "crs": "EPSG:32717",
@@ -1826,7 +1826,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -1874,7 +1878,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -1972,7 +1980,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -2075,7 +2087,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -2158,7 +2174,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -2296,7 +2316,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -2344,7 +2368,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -2392,7 +2420,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -2440,7 +2472,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -2488,7 +2524,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -2536,7 +2576,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -2584,7 +2628,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -2687,7 +2735,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -2975,7 +3027,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -3053,7 +3109,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -3131,7 +3191,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -3209,7 +3273,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -3287,7 +3355,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -3365,7 +3437,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -3443,7 +3519,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -3521,7 +3601,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -3599,7 +3683,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -3677,7 +3765,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -3755,7 +3847,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -3833,7 +3929,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -3881,7 +3981,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -3929,7 +4033,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -3977,7 +4085,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -4025,7 +4137,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -4073,7 +4189,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -4121,7 +4241,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -4169,7 +4293,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -4217,7 +4345,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -4265,7 +4397,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -4313,7 +4449,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     },
     {
       "id": {
@@ -4361,7 +4501,11 @@
         }
       },
       "estado": "pendiente",
-      "deleted": false
+      "deleted": false,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     }
   ],
   "next_slot": 91,

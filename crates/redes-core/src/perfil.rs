@@ -11,7 +11,7 @@ use std::collections::{BTreeSet, VecDeque};
 use serde::{Deserialize, Serialize};
 
 use crate::geom::P2;
-use crate::model::{COTA_SOLERA, ElementId, Link, Project};
+use crate::model::{COTA_SOLERA, ElementId, HeightReference, Link, Project};
 
 /// Error de un recorrido inválido, con código del contrato `redes.envelope/1`.
 #[derive(Clone, Debug, PartialEq)]
@@ -60,10 +60,18 @@ pub struct TramoPerfil {
     pub dn_mm: Option<u32>,
     /// Diámetro interior (m), declarado o el nominal; `None` si no hay ninguno.
     pub di_m: Option<f64>,
+    /// What the declared heights of the link stand for (`eje`, `solera`, `clave`); `None` if the
+    /// source did not say (D27).
+    pub referencia_z: Option<String>,
     pub solera_ini: Option<f64>,
     pub solera_fin: Option<f64>,
+    /// The crown: declared, or derived from a declared invert and the DI.
     pub clave_ini: Option<f64>,
     pub clave_fin: Option<f64>,
+    /// The declared axis of a pressure link (D27). An axis is never turned into an invert or a
+    /// crown, so such a link has no solera nor clave here.
+    pub eje_ini: Option<f64>,
+    pub eje_fin: Option<f64>,
     /// Pendiente de solera en el sentido del flujo (m/m, positiva si baja). `None` si falta una
     /// solera o la longitud es nula.
     pub pendiente: Option<f64>,
@@ -130,8 +138,18 @@ fn punto_a(l: &Link, a: P2, b: P2, s: f64) -> P2 {
     b
 }
 
+/// Declared heights at both ends in `reference`, if the link's heights are in it.
+fn declared_ends(l: &Link, reference: HeightReference) -> (Option<f64>, Option<f64>) {
+    match l.cotas_trazado() {
+        Some((a, b)) if l.height_reference() == Some(reference) => (Some(a), Some(b)),
+        _ => (None, None),
+    }
+}
+
 fn solera_tramo(l: &Link) -> (Option<f64>, Option<f64>) {
-    if l.falta(COTA_SOLERA) && l.cota_solera_inicio.is_none() && l.cota_solera_fin.is_none() {
+    if !l.heights_are_inverts()
+        || (l.falta(COTA_SOLERA) && l.cota_solera_inicio.is_none() && l.cota_solera_fin.is_none())
+    {
         return (None, None);
     }
     let ini = l.cota_solera_inicio.or_else(|| {
@@ -382,6 +400,8 @@ fn construir(p: &Project, links: &[&Link], paso_m: f64) -> Result<Perfil, Perfil
         let (si, sf) = solera_tramo(l);
         let di = di_tramo(l);
         let clave = |s: Option<f64>| s.zip(di).map(|(s, d)| s + d);
+        let (ci, cf) = declared_ends(l, HeightReference::Clave);
+        let (ei, ef) = declared_ends(l, HeightReference::Eje);
         let pendiente = match (si, sf) {
             (Some(i), Some(f)) if long > 1e-9 => Some((i - f) / long),
             _ => None,
@@ -395,10 +415,13 @@ fn construir(p: &Project, links: &[&Link], paso_m: f64) -> Result<Perfil, Perfil
             longitud: long,
             dn_mm: l.dn(),
             di_m: di,
+            referencia_z: l.height_reference().map(|r| r.key().to_string()),
             solera_ini: si,
             solera_fin: sf,
-            clave_ini: clave(si),
-            clave_fin: clave(sf),
+            clave_ini: ci.or(clave(si)),
+            clave_fin: cf.or(clave(sf)),
+            eje_ini: ei,
+            eje_fin: ef,
             pendiente,
         });
         s0 += long;

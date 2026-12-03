@@ -11,7 +11,10 @@ use std::path::Path;
 
 use crate::families::Value;
 use crate::geom::{P2, P3};
-use crate::model::{Dato, ElementId, EstadoObjeto, EstadoProyecto, Fuente, Link, Node, Project};
+use crate::model::{
+    Dato, DeclaredHeightReference, ElementId, EstadoObjeto, EstadoProyecto, Fuente,
+    HeightReference, Link, Node, Project,
+};
 use crate::terrain::{Terrain, VerticalDatum};
 
 /// The Copernicus GLO-30 crop the chain sits on, as an agent writes it with the skill.
@@ -25,8 +28,9 @@ pub const DEMO_SOURCE: &str = "demo: dato de ejemplo, no de un diseño";
 
 /// Depth from the top of a structure to its invert when the family declares no floor.
 const DEFAULT_DEPTH_M: f64 = 1.8;
-/// Invert of a buried pressure main under the ground: about 0.9 m of cover over a DN 250.
-const MAIN_INVERT_DEPTH_M: f64 = 1.2;
+/// Axis of a buried water main under the ground. Water pipes declare axis heights, as a pressure
+/// design (EPANET, a Civil 3D pressure network) gives them (D27); demo data, not a design.
+const MAIN_AXIS_DEPTH_M: f64 = 1.2;
 /// A buried main gets a vertex at least this often, so it follows the 30 m grid of the DEM.
 const MAIN_VERTEX_SPACING_M: f64 = 15.0;
 
@@ -141,7 +145,7 @@ fn end_point(p: &Project, end: End) -> P3 {
     let n = p.node(end.node).expect("demo node");
     let z = match end.level {
         Level::BelowTop(metres) => n.z_rim + metres,
-        Level::Buried => ground(p, n.pos) - MAIN_INVERT_DEPTH_M,
+        Level::Buried => ground(p, n.pos) - MAIN_AXIS_DEPTH_M,
     };
     P3::new(n.pos.x, n.pos.y, round_cm(z))
 }
@@ -176,7 +180,7 @@ fn buried_main(p: &mut Project, pipe: Pipe, from: End, to: End) -> ElementId {
         path.push(P3::new(
             q.x,
             q.y,
-            round_cm(ground(p, q) - MAIN_INVERT_DEPTH_M),
+            round_cm(ground(p, q) - MAIN_AXIS_DEPTH_M),
         ));
     }
     path.push(b);
@@ -217,8 +221,22 @@ fn add_pipe(
         deleted: false,
         sin_dato: Vec::new(),
         modelo: None,
+        height_reference: Some(DeclaredHeightReference::new(
+            declared_reference(pipe.family),
+            DEMO_SOURCE,
+        )),
     })
     .unwrap_or_else(|e| panic!("{}: {e}", pipe.code))
+}
+
+/// Water pipes declare the height of their axis and sewers that of their invert, each as its
+/// design program gives it (D27).
+fn declared_reference(family: &str) -> HeightReference {
+    if family.starts_with("agua.") {
+        HeightReference::Eje
+    } else {
+        HeightReference::Solera
+    }
 }
 
 fn water<'a>(ty: &'a str, code: &'a str, dn: u32) -> Pipe<'a> {
@@ -1316,7 +1334,7 @@ mod tests {
             for q in &l.path[1..l.path.len() - 1] {
                 let depth = t.z_at(q.p2()).unwrap() - q.z;
                 assert!(
-                    (depth - MAIN_INVERT_DEPTH_M).abs() < 0.006,
+                    (depth - MAIN_AXIS_DEPTH_M).abs() < 0.006,
                     "{}: {depth}",
                     l.code
                 );

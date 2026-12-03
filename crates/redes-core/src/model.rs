@@ -260,10 +260,8 @@ pub struct Link {
     pub code: String,
     pub from: ElementId,
     pub to: ElementId,
-    /// Trazado 3D: planta y cota de **solera** (fondo interior del tubo) en cada vértice.
-    ///
-    /// El eje del tubo queda medio diámetro interior más arriba ([`Link::eje`]) y la clave, un
-    /// diámetro interior más arriba (F12-02).
+    /// 3D path: plan and, at every vertex, the height the source declared, in the reference of
+    /// [`Link::height_reference`] (D27): axis, invert or crown. Never converted between them.
     pub path: Vec<P3>,
     /// Diámetro nominal (mm). Es una designación comercial: no es el interior ni el exterior.
     pub d_mm: u32,
@@ -293,6 +291,103 @@ pub struct Link {
     /// [`Node::modelo`]. Without it the link keeps the parametric pipe.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modelo: Option<String>,
+    /// What the heights of [`Link::path`] stand for, as the source declared it (D27). `None`: the
+    /// source did not say, and nothing that needs it is shown or evaluated.
+    #[serde(
+        rename = "referencia_z",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub height_reference: Option<DeclaredHeightReference>,
+}
+
+/// The point of the pipe section a declared height refers to (D27).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HeightReference {
+    /// The pipe axis: what EPANET and a Civil 3D pressure network give.
+    Eje,
+    /// The invert, the lowest point inside the pipe.
+    Solera,
+    /// The crown, the highest point inside the pipe.
+    Clave,
+}
+
+impl HeightReference {
+    pub const ALL: [HeightReference; 3] = [
+        HeightReference::Eje,
+        HeightReference::Solera,
+        HeightReference::Clave,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            HeightReference::Eje => "eje",
+            HeightReference::Solera => "solera",
+            HeightReference::Clave => "clave",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<HeightReference> {
+        Self::ALL.into_iter().find(|r| r.key() == text.trim())
+    }
+
+    /// How far the pipe axis lies above a height in this reference, for a bore of `bore_m`. Only
+    /// to place the drawn solid: no height in the data is ever moved by it (D27).
+    pub fn axis_rise_m(self, bore_m: f64) -> f64 {
+        match self {
+            HeightReference::Eje => 0.0,
+            HeightReference::Solera => bore_m * 0.5,
+            HeightReference::Clave => -bore_m * 0.5,
+        }
+    }
+}
+
+/// A height reference with the source that declared it, like a [`Dato`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DeclaredHeightReference {
+    #[serde(rename = "valor")]
+    pub value: HeightReference,
+    #[serde(rename = "fuente")]
+    pub source: String,
+}
+
+impl DeclaredHeightReference {
+    pub fn new(value: HeightReference, source: impl Into<String>) -> Self {
+        DeclaredHeightReference {
+            value,
+            source: source.into(),
+        }
+    }
+}
+
+/// How a link is drawn (D27).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PipeDrawing {
+    /// A pipe of its diameter, placed from its heights in their declared reference.
+    Solid,
+    /// A line at the declared heights: the reference or the diameter that would place the
+    /// solid is missing.
+    Line(LineReason),
+    /// No declared height: a grey line at drawing heights (F12-03).
+    WithoutHeights,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LineReason {
+    NoReference,
+    NoDiameter(HeightReference),
+}
+
+impl LineReason {
+    /// Why the link is a line, for the inspector and the legend.
+    pub fn label(self) -> &'static str {
+        match self {
+            LineReason::NoReference => "sin referencia de Z: línea a la cota declarada",
+            LineReason::NoDiameter(HeightReference::Eje) => "sin diámetro: eje como línea",
+            LineReason::NoDiameter(_) => "sin diámetro: línea a la cota declarada",
+        }
+    }
 }
 
 impl Link {
@@ -304,17 +399,52 @@ impl Link {
     pub fn dn(&self) -> Option<u32> {
         (!self.falta(DIAMETRO_NOMINAL) && self.d_mm > 0).then_some(self.d_mm)
     }
-    /// Cotas del trazado al inicio y al fin, si son dato (no de dibujo).
+    /// Declared heights of the path at the start and the end, in their reference (D27), if they
+    /// are data and not drawing.
     pub fn cotas_trazado(&self) -> Option<(f64, f64)> {
         if self.falta(COTA_SOLERA) {
             return None;
         }
         Some((self.path.first()?.z, self.path.last()?.z))
     }
-    /// Se dibuja como «sin dato» (línea gris): le falta el diámetro o la cota.
-    pub fn dibujo_sin_dato(&self) -> bool {
-        self.falta(COTA_SOLERA)
-            || (self.dn().is_none() && self.num("diametro_interior").is_none_or(|d| d <= 0.0))
+    pub fn height_reference(&self) -> Option<HeightReference> {
+        self.height_reference.as_ref().map(|r| r.value)
+    }
+    /// Are the path heights declared inverts? Only then a rule may read them as solera (D27).
+    pub fn heights_are_inverts(&self) -> bool {
+        self.height_reference() == Some(HeightReference::Solera)
+    }
+    /// Declared inverts at the start and the end: [`Link::cotas_trazado`] when they are inverts.
+    pub fn invert_ends(&self) -> Option<(f64, f64)> {
+        self.heights_are_inverts()
+            .then(|| self.cotas_trazado())
+            .flatten()
+    }
+    fn has_drawing_bore(&self) -> bool {
+        self.diametro_interior_m() > 0.0
+    }
+    /// How the link is drawn (D27): a solid needs its heights, their reference and a diameter.
+    pub fn drawing(&self) -> PipeDrawing {
+        if self.falta(COTA_SOLERA) {
+            return PipeDrawing::WithoutHeights;
+        }
+        match self.height_reference() {
+            None => PipeDrawing::Line(LineReason::NoReference),
+            Some(r) if !self.has_drawing_bore() => PipeDrawing::Line(LineReason::NoDiameter(r)),
+            Some(_) => PipeDrawing::Solid,
+        }
+    }
+    /// Drawn as a line and not as a pipe solid (see [`Link::drawing`]).
+    pub fn drawn_as_line(&self) -> bool {
+        self.drawing() != PipeDrawing::Solid
+    }
+    /// Why the link is drawn as a line, if it is.
+    pub fn line_reason(&self) -> Option<&'static str> {
+        match self.drawing() {
+            PipeDrawing::Solid => None,
+            PipeDrawing::Line(reason) => Some(reason.label()),
+            PipeDrawing::WithoutHeights => Some("sin cotas: línea sin dato"),
+        }
     }
     pub fn d_m(&self) -> f64 {
         self.d_mm as f64 / 1000.0
@@ -337,13 +467,13 @@ impl Link {
     pub fn diametro_exterior_m(&self) -> f64 {
         self.diametro_interior_m() + 2.0 * self.espesor_pared_m()
     }
-    /// Eje del tubo: el trazado (solera) subido medio diámetro interior.
-    pub fn eje(&self) -> Vec<P3> {
-        let r = self.diametro_interior_m() * 0.5;
-        self.path
-            .iter()
-            .map(|q| P3::new(q.x, q.y, q.z + r))
-            .collect()
+    /// How far the drawn axis lies above the declared heights, for a bore of `bore_m`: by the
+    /// declared reference for a solid, none for a line (D27). Drawing only, never data.
+    pub fn axis_rise_m(&self, bore_m: f64) -> f64 {
+        match (self.drawing(), self.height_reference()) {
+            (PipeDrawing::Solid, Some(r)) => r.axis_rise_m(bore_m),
+            _ => 0.0,
+        }
     }
     pub fn length_2d(&self) -> f64 {
         self.path
@@ -871,6 +1001,10 @@ mod tests {
             deleted: false,
             sin_dato: Vec::new(),
             modelo: None,
+            height_reference: Some(DeclaredHeightReference::new(
+                HeightReference::Solera,
+                "prueba",
+            )),
         }
     }
 
@@ -925,6 +1059,7 @@ mod tests {
             deleted: false,
             sin_dato: Vec::new(),
             modelo: None,
+            height_reference: None,
         });
         assert!(r.is_err());
     }
@@ -962,12 +1097,13 @@ mod tests {
         assert!(!serde_json::to_string(&n).unwrap().contains("sin_dato"));
     }
 
-    /// El trazado es la solera: el eje queda DI/2 más arriba y el exterior suma la pared (F12-02).
+    /// D27: the drawn axis rises half the bore over an invert, stays on a declared axis and sinks
+    /// half the bore under a crown; the declared heights are never moved.
     #[test]
-    fn el_eje_del_tubo_queda_medio_diametro_sobre_la_solera() {
-        let l: Link = serde_json::from_str(
-            r#"{"id":{"slot":3,"generation":1},"family":"saneamiento.tuberia",
-            "ty":"colector_sanitario","code":"CL-001","from":{"slot":1,"generation":1},
+    fn the_axis_is_placed_from_the_declared_reference() {
+        let mut l: Link = serde_json::from_str(
+            r#"{"id":{"slot":3,"generation":1},"family":"agua.tuberia",
+            "ty":"distribucion_primaria","code":"TB-001","from":{"slot":1,"generation":1},
             "to":{"slot":2,"generation":1},"path":[{"x":0,"y":0,"z":100},{"x":10,"y":0,"z":100}],"d_mm":315,
             "attrs":{"diametro_interior":300.0,"espesor_pared":0.0077}}"#,
         )
@@ -976,8 +1112,39 @@ mod tests {
             (l.diametro_interior_m() - 0.30).abs() < 1e-9,
             "DI declarado, no DN"
         );
-        assert!((l.eje()[0].z - 100.15).abs() < 1e-9);
         assert!((l.diametro_exterior_m() - (0.30 + 2.0 * 0.0077)).abs() < 1e-9);
+        assert_eq!(l.drawing(), PipeDrawing::Line(LineReason::NoReference));
+        assert_eq!(l.axis_rise_m(0.30), 0.0);
+        for (reference, rise) in [
+            (HeightReference::Solera, 0.15),
+            (HeightReference::Eje, 0.0),
+            (HeightReference::Clave, -0.15),
+        ] {
+            l.height_reference = Some(DeclaredHeightReference::new(reference, "prueba"));
+            assert_eq!(l.drawing(), PipeDrawing::Solid);
+            assert!((l.axis_rise_m(0.30) - rise).abs() < 1e-12, "{reference:?}");
+            assert_eq!(l.cotas_trazado(), Some((100.0, 100.0)));
+        }
+        assert_eq!(l.invert_ends(), None, "a crown is not an invert");
+    }
+
+    /// D27: without a diameter the declared axis is a line at its height, not a grey «sin dato».
+    #[test]
+    fn without_a_diameter_the_axis_is_a_line() {
+        let mut l: Link = serde_json::from_str(
+            r#"{"id":{"slot":3,"generation":1},"family":"agua.tuberia",
+            "ty":"distribucion_primaria","code":"TB-001","from":{"slot":1,"generation":1},
+            "to":{"slot":2,"generation":1},"path":[{"x":0,"y":0,"z":100},{"x":10,"y":0,"z":100}],"d_mm":0,
+            "attrs":{},"sin_dato":["diametro_nominal"],"referencia_z":{"valor":"eje","fuente":"EPANET"}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            l.drawing(),
+            PipeDrawing::Line(LineReason::NoDiameter(HeightReference::Eje))
+        );
+        assert_eq!(l.line_reason(), Some("sin diámetro: eje como línea"));
+        l.sin_dato.push(COTA_SOLERA.into());
+        assert_eq!(l.drawing(), PipeDrawing::WithoutHeights);
     }
 
     #[test]

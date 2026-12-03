@@ -471,17 +471,30 @@ fn fallback_wall_offset(n: &crate::model::Node) -> f64 {
     }
 }
 
-/// The axis of a link as drawn (UTM, real elevations): the path raised half the bore and trimmed
-/// at the wall of both nodes. Written into `out` so a caller can reuse one buffer for every link.
+/// The axis of a link as drawn (UTM, real elevations): the declared path moved from its reference
+/// to the axis (D27) and trimmed at the wall of both nodes. Written into `out` so a caller can
+/// reuse one buffer for every link.
 pub fn drawn_axis(p: &Project, link: &Link, anchors: &NodeAnchors, out: &mut Vec<P3>) {
-    let half_bore = link.diametro_interior_m() * 0.5;
+    let rise = match link.height_reference() {
+        Some(crate::model::HeightReference::Eje) | None => 0.0,
+        Some(_) => link.axis_rise_m(drawing_bore_m(p, link)),
+    };
     out.clear();
-    out.extend(link.path.iter().map(|q| P3::new(q.x, q.y, q.z + half_bore)));
+    out.extend(link.path.iter().map(|q| P3::new(q.x, q.y, q.z + rise)));
     trim_ends(
         out,
         wall_offset(p, link, link.from, anchors),
         wall_offset(p, link, link.to, anchors),
     );
+}
+
+/// The bore a solid is placed with: the declared inner diameter, else the one of the link's row
+/// in its catalogue (D22), else the DN, the closest geometry there is. Drawing only.
+pub fn drawing_bore_m(p: &Project, link: &Link) -> f64 {
+    link.num("diametro_interior")
+        .filter(|d| *d > 0.0)
+        .or_else(|| crate::catalogue::catalogue_inside_diameter_mm(p, link))
+        .map_or_else(|| link.diametro_interior_m(), |d| d / 1000.0)
 }
 
 /// [`drawn_axis`] in local coordinates: the origin subtracted in `f64` (docs/15).

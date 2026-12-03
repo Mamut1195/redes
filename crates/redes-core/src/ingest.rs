@@ -21,7 +21,10 @@ use crate::catalogue::{Assignment, Network};
 use crate::crs::{Crs, Reprojection};
 use crate::families::Value;
 use crate::geom::{P2, P3};
-use crate::model::{Dato, ElementId, EstadoObjeto, Fuente, Link, Node, Project};
+use crate::model::{
+    Dato, DeclaredHeightReference, ElementId, EstadoObjeto, Fuente, HeightReference, Link, Node,
+    Project,
+};
 use crate::terrain::{SurfacePoint, Terrain, VerticalDatum};
 use crate::zone::Zone;
 
@@ -435,7 +438,12 @@ pub enum PlanObjeto {
         cota_solera_inicio: Option<f64>,
         #[serde(default)]
         cota_solera_fin: Option<f64>,
-        /// Vértices `[E,N,Z]` (Z = solera) o `[E,N]` (sin Z: se interpola, ver F12-15).
+        /// What the link's heights stand for: `eje`, `solera` or `clave` (D27). Required for the
+        /// Z of a pressure link's vertices; see [`link_height_reference`].
+        #[serde(default)]
+        referencia_z: Option<String>,
+        /// Vértices `[E,N,Z]` (Z en la referencia `referencia_z`) o `[E,N]` (sin Z: se
+        /// interpola, ver F12-15).
         #[serde(default)]
         vertices: Vec<Vec<f64>>,
         #[serde(default)]
@@ -520,6 +528,7 @@ const CAMPOS_ARCO: &[&str] = &[
     "ancho_m",
     "cota_solera_inicio",
     "cota_solera_fin",
+    "referencia_z",
     "vertices",
     "attrs",
     "datos",
@@ -547,6 +556,9 @@ const SINONIMOS: &[(&str, &str)] = &[
     ("terreno", "cota_terreno"),
     ("tapa", "cota_tapa"),
     ("eje", "cota_eje"),
+    ("referencia", "referencia_z"),
+    ("referencia_cota", "referencia_z"),
+    ("cota_referencia", "referencia_z"),
     ("x", "e"),
     ("y", "n"),
     ("este", "e"),
@@ -715,6 +727,54 @@ fn opciones(familia: &str, attr: &str) -> Option<&'static [&'static str]> {
 }
 
 /// Vértices del plan: todos `[E,N,Z]`, todos `[E,N]` o error.
+/// Where a plan link's heights come from, to tell their reference (D27).
+struct LinkHeights<'a> {
+    declared: Option<&'a str>,
+    pressure: bool,
+    declares_inverts: bool,
+    vertices_have_z: bool,
+    ends_on_axis: bool,
+}
+
+/// The reference of a plan link's heights and, when the plan did not write `referencia_z`, the
+/// field that tells it (D27): `cota_solera_*` are inverts, a gravity link's heights are inverts by
+/// the contract, and a pressure link between two `cota_eje` runs on that axis. A pressure link
+/// whose vertex Z comes without a reference keeps it unknown (`None`): nothing is assumed.
+fn link_height_reference(
+    h: LinkHeights,
+) -> Result<Option<(HeightReference, Option<&'static str>)>, String> {
+    if let Some(text) = h.declared {
+        let r = HeightReference::parse(text)
+            .ok_or_else(|| format!("referencia_z «{text}» no es eje, solera ni clave (D27)"))?;
+        if h.declares_inverts && r != HeightReference::Solera {
+            return Err(format!(
+                "cota_solera_inicio/fin con referencia_z «{text}»: una solera no es esa referencia y no se convierte (D27)"
+            ));
+        }
+        return Ok(Some((r, None)));
+    }
+    Ok(if h.declares_inverts {
+        Some((HeightReference::Solera, Some("cota_solera_inicio/fin")))
+    } else if !h.pressure {
+        Some((
+            HeightReference::Solera,
+            Some("tramo por gravedad (redes.plan/1)"),
+        ))
+    } else if !h.vertices_have_z && h.ends_on_axis {
+        Some((HeightReference::Eje, Some("cota_eje de sus nodos")))
+    } else {
+        None
+    })
+}
+
+/// The pipe axis height the source declared at a pressure node (`datos.cota_eje`, F12-15).
+fn axis_height(n: &Node) -> Option<f64> {
+    n.datos
+        .get("cota_eje")
+        .map(|d| d.valor)
+        .filter(|z| z.is_finite())
+}
+
 enum Vertices {
     Con(Vec<P3>),
     SinZ(Vec<P2>),
@@ -1026,6 +1086,7 @@ fn import_plan_into(
             ancho_m,
             cota_solera_inicio,
             cota_solera_fin,
+            referencia_z,
             vertices,
             attrs,
             datos,
@@ -1073,13 +1134,43 @@ fn import_plan_into(
                 continue;
             };
             let mut sin_dato = Vec::new();
-            // La solera declarada del tramo manda sobre la del pozo (F12-02). Si no hay ninguna
-            // de las dos, el trazado va a la cota de dibujo del pozo y se marca.
-            let z0 = cota_solera_inicio.or(a.cota_solera());
-            let z1 = cota_solera_fin.or(b.cota_solera());
+            let ty = if subtipo.is_empty() {
+                default_subtype(familia)
+            } else {
+                subtipo.clone()
+            };
+            let reference = match link_height_reference(LinkHeights {
+                declared: referencia_z.as_deref(),
+                pressure: crate::topology::es_a_presion(familia, &ty),
+                declares_inverts: cota_solera_inicio.is_some() || cota_solera_fin.is_some(),
+                vertices_have_z: matches!(&verts, Vertices::Con(v) if v.len() >= 2),
+                ends_on_axis: axis_height(a).is_some() && axis_height(b).is_some(),
+            }) {
+                Ok(r) => r,
+                Err(e) => {
+                    rep.descartados.push(format!("arco {codigo}: {e}"));
+                    continue;
+                }
+            };
+            // The link's own invert wins over the manhole's (F12-02); an axis comes from the
+            // ends' `cota_eje`. Without them the path goes to the node's drawing height, marked.
+            let end_height = |n: &Node, own: Option<f64>| match reference.map(|r| r.0) {
+                Some(HeightReference::Solera) => own.or(n.cota_solera()),
+                Some(HeightReference::Eje) => axis_height(n),
+                Some(HeightReference::Clave) | None => None,
+            };
+            let z0 = end_height(a, *cota_solera_inicio);
+            let z1 = end_height(b, *cota_solera_fin);
             let (za, zb) = (z0.unwrap_or(a.z_invert), z1.unwrap_or(b.z_invert));
             let path = match verts {
-                Vertices::Con(v) if v.len() >= 2 => v,
+                Vertices::Con(v) if v.len() >= 2 => {
+                    if reference.is_none() {
+                        rep.avisos.push(format!(
+                            "arco {codigo}: Z de los vértices sin referencia_z (eje, solera o clave): se dibuja como línea a esa cota y lo que necesita la referencia sale «—» (D27)"
+                        ));
+                    }
+                    v
+                }
                 Vertices::SinZ(planta) if planta.len() >= 2 => {
                     // F12-15: la Z de los vértices se interpola por longitud entre las soleras de
                     // los extremos. Es geometría de dibujo, no dato.
@@ -1156,11 +1247,7 @@ fn import_plan_into(
             let link = Link {
                 id: ElementId::new(0, 0),
                 family: familia.clone(),
-                ty: if subtipo.is_empty() {
-                    default_subtype(familia)
-                } else {
-                    subtipo.clone()
-                },
+                ty,
                 code,
                 from,
                 to,
@@ -1176,6 +1263,15 @@ fn import_plan_into(
                 deleted: false,
                 sin_dato,
                 modelo: None,
+                height_reference: reference.map(|(r, how)| {
+                    DeclaredHeightReference::new(
+                        r,
+                        match how {
+                            Some(how) => format!("{fuente_plan}: {how}"),
+                            None => fuente_plan.clone(),
+                        },
+                    )
+                }),
             };
             match p.add_link(link) {
                 Ok(_) => rep.arcos += 1,
@@ -1475,8 +1571,9 @@ fn is_readable_object(text: &str) -> bool {
 }
 
 /// Fields of a `REDES|1|L` line after the prefix: `L`, family, subtype, code, state, DN, path,
-/// two soleras, the two end codes and `sin_dato` (RD-B1, RD-I1).
-const LINK_INFO_FIELDS: usize = 12;
+/// two soleras, the two end codes, `sin_dato` (RD-B1, RD-I1) and the height reference with its
+/// source (D27).
+const LINK_INFO_FIELDS: usize = 14;
 
 /// The `sin_dato` keys a link can carry in `REDES_INFO`.
 const LINK_MISSING_KEYS: [&str; 3] = [
@@ -1631,7 +1728,7 @@ fn importar_de_capa_info(
         let code = campos.get(3).copied().unwrap_or("?").to_string();
         if campos.len() < LINK_INFO_FIELDS {
             rep.descartados.push(format!(
-                "arco {code}: línea REDES|1|L incompleta (sin los códigos de sus extremos); reexporte el DXF con esta versión"
+                "arco {code}: línea REDES|1|L incompleta (sin los códigos de sus extremos o la referencia de sus cotas); reexporte el DXF con esta versión"
             ));
             continue;
         }
@@ -1673,8 +1770,15 @@ fn importar_de_capa_info(
                 .filter(|v| v.is_finite())
         };
         let (si, sf) = (solera(7), solera(8));
+        let reference = HeightReference::parse(campos[12])
+            .map(|r| DeclaredHeightReference::new(r, campos[13..].join("|").trim()));
+        // Only inverts fall back on the manhole's (D27); other heights are data unless the line
+        // carried them as missing.
         let de_pozo = |id: ElementId| p.node(id).and_then(|n| n.cota_solera());
-        let sin_solera = si.or(de_pozo(desde)).is_none() || sf.or(de_pozo(hasta)).is_none();
+        let sin_solera = reference
+            .as_ref()
+            .is_some_and(|r| r.value == HeightReference::Solera)
+            && (si.or(de_pozo(desde)).is_none() || sf.or(de_pozo(hasta)).is_none());
         // The carried `sin_dato` comes back as it left (RD-I1); what the line itself lacks is
         // added, so a datum never turns from missing into data.
         let mut sin_dato: Vec<String> = campos[11]
@@ -1713,6 +1817,7 @@ fn importar_de_capa_info(
             deleted: false,
             sin_dato,
             modelo: None,
+            height_reference: reference,
         };
         match p.add_link(link) {
             Ok(_) => arcos_creados += 1,
@@ -1922,7 +2027,7 @@ mod tests {
             texto("REDES|1|N|saneamiento.pozo|inspeccion|PZ-002|pendiente|10|0|||100.0"),
             texto("REDES|1|N|saneamiento.pozo|inspeccion|PZ-003|pendiente|50|50|||"),
             texto(
-                "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-001|pendiente||0,0,98;10,0,97.9|||PZ-001|PZ-002|"
+                "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-001|pendiente||0,0,98;10,0,97.9|||PZ-001|PZ-002||solera|prueba"
             ),
         );
         let ruta = std::env::temp_dir().join(format!("redes-vuelta-{}.dxf", std::process::id()));
@@ -1988,8 +2093,8 @@ mod tests {
                 "REDES|1|N|saneamiento.pozo|inspeccion|PZ-1|pendiente|0|0||98|",
                 "REDES|1|N|saneamiento.pozo|inspeccion|PZ-2|pendiente|500|0||97|",
                 // Its path ends next to PZ-1, but it says it goes PZ-2 → PZ-1.
-                "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-1|pendiente|200|1,0,98;2,0,97|||PZ-2|PZ-1|",
-                "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-2|pendiente|200|0,0,98;500,0,97|||PZ-1|PZ-9|",
+                "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-1|pendiente|200|1,0,98;2,0,97|||PZ-2|PZ-1||solera|prueba",
+                "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-2|pendiente|200|0,0,98;500,0,97|||PZ-1|PZ-9||solera|prueba",
                 "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-3|pendiente|200|0,0,98;500,0,97",
             ],
             "ends",
@@ -2012,12 +2117,40 @@ mod tests {
                 "REDES|1|CRS|EPSG:32717",
                 "REDES|1|N|saneamiento.pozo|inspeccion|PZ-1|pendiente|0|0||98|",
                 "REDES|1|N|saneamiento.pozo|inspeccion|PZ-2|pendiente|20|0||97|",
-                "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-1|pendiente|200|0,0,98;10,0,97.5;20,0,97|||PZ-1|PZ-2|cota_vertices,inventada",
+                "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-1|pendiente|200|0,0,98;10,0,97.5;20,0,97|||PZ-1|PZ-2|cota_vertices,inventada|solera|prueba",
             ],
             "missing",
         );
         let cl1 = p.link_by_code("CL-1").unwrap();
         assert_eq!(cl1.sin_dato, [crate::model::COTA_VERTICES]);
+    }
+
+    /// D27: the reference of the heights comes back with its source; an axis is data even though
+    /// its nodes have no invert, and a line without reference stays without one.
+    #[test]
+    fn the_height_reference_comes_back() {
+        let (p, _) = import_info_lines(
+            &[
+                "REDES|1|CRS|EPSG:32717",
+                "DATOS|N1|cota_eje=100=m=EPANET",
+                "DATOS|N2|cota_eje=99=m=EPANET",
+                "REDES|1|N|comun.accesorio|union|N1|pendiente|0|0|||",
+                "REDES|1|N|comun.accesorio|union|N2|pendiente|20|0|||",
+                "REDES|1|L|agua.tuberia|conduccion|T1|pendiente|110|0,0,100;20,0,99|||N1|N2||eje|EPANET (red.inp)",
+                "REDES|1|L|agua.tuberia|conduccion|T2|pendiente|110|0,0,100;20,0,99|||N1|N2|||",
+            ],
+            "reference",
+        );
+        let t1 = p.link_by_code("T1").unwrap();
+        assert_eq!(t1.height_reference(), Some(HeightReference::Eje));
+        assert_eq!(
+            t1.height_reference.as_ref().unwrap().source,
+            "EPANET (red.inp)"
+        );
+        assert_eq!(t1.cotas_trazado(), Some((100.0, 99.0)));
+        let t2 = p.link_by_code("T2").unwrap();
+        assert_eq!(t2.height_reference(), None);
+        assert_eq!(t2.cotas_trazado(), Some((100.0, 99.0)));
     }
 
     #[test]

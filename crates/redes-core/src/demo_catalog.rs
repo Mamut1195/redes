@@ -116,6 +116,10 @@ pub fn catalogo() -> Project {
             deleted: false,
             sin_dato: Vec::new(),
             modelo: None,
+            height_reference: Some(crate::model::DeclaredHeightReference::new(
+                crate::model::HeightReference::Solera,
+                "demo",
+            )),
         })
         .ok();
     }
@@ -356,6 +360,10 @@ pub fn catalogo() -> Project {
             deleted: false,
             sin_dato: Vec::new(),
             modelo: None,
+            height_reference: Some(crate::model::DeclaredHeightReference::new(
+                crate::model::HeightReference::Solera,
+                "demo",
+            )),
         })
         .ok();
     }
@@ -525,6 +533,10 @@ pub fn catalogo_completo() -> Project {
                 deleted: false,
                 sin_dato: Vec::new(),
                 modelo: None,
+                height_reference: Some(crate::model::DeclaredHeightReference::new(
+                    crate::model::HeightReference::Solera,
+                    "demo",
+                )),
             };
             let _ = p.add_link(arco);
         }

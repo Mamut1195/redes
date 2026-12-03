@@ -527,10 +527,11 @@ fn rango_de<'a>(l: &Link, r: &'a ReglasValidacion) -> (&'static str, &'a Rango) 
 }
 
 /// Solera en el vértice `i` del trazado, si es dato: en los extremos la declarada (o la del
-/// trazado si es dato); en los intermedios, solo si sus cotas no se interpolaron (F12-15).
+/// trazado si es dato); en los intermedios, solo si sus cotas no se interpolaron (F12-15). A path
+/// declared on the axis or the crown has no invert: it is never converted (D27).
 fn solera_vertice(l: &Link, i: usize) -> Option<f64> {
     let n = l.path.len();
-    if n == 0 || i >= n {
+    if n == 0 || i >= n || !l.heights_are_inverts() {
         return None;
     }
     let trazado = (!l.falta(COTA_SOLERA)).then(|| l.path[i].z);
@@ -576,6 +577,22 @@ fn punto_medio(l: &Link) -> Option<P2> {
     l.path.first().map(|q| q.p2())
 }
 
+/// What a rule that reads inverts lacks on this link: the invert itself, or, if its heights are
+/// declared in another reference, that they are not inverts (D27).
+fn missing_invert(l: &Link) -> &'static str {
+    match l.height_reference() {
+        _ if l.falta(COTA_SOLERA) => "cota_solera",
+        Some(crate::model::HeightReference::Eje) => {
+            "cota_solera (las cotas del tramo son del eje y no se convierten, D27)"
+        }
+        Some(crate::model::HeightReference::Clave) => {
+            "cota_solera (las cotas del tramo son de la clave y no se convierten, D27)"
+        }
+        None => "cota_solera (las cotas del tramo no declaran su referencia, D27)",
+        Some(crate::model::HeightReference::Solera) => "cota_solera",
+    }
+}
+
 fn faltas_texto(f: &BTreeSet<&str>) -> String {
     f.iter().copied().collect::<Vec<_>>().join(", ")
 }
@@ -587,7 +604,7 @@ fn contrapendiente(p: &Project, topo: &Topology, cx: &mut Cx) {
     const R: &str = "contrapendiente";
     for l in p.links.iter().filter(|l| !l.deleted && es_gravedad(l)) {
         let (Some(a), Some(b)) = (solera_vertice(l, 0), solera_vertice(l, l.path.len() - 1)) else {
-            cx.no_evaluable(R, vec![l.code.clone()], "cota_solera", punto_medio(l));
+            cx.no_evaluable(R, vec![l.code.clone()], missing_invert(l), punto_medio(l));
             continue;
         };
         // La topología marca la contrapendiente sobre el trazado; aquí, además, con la solera
@@ -623,7 +640,7 @@ fn pendiente(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
     for l in p.links.iter().filter(|l| !l.deleted && es_gravedad(l)) {
         let largo = l.length_2d();
         let (Some(a), Some(b)) = (solera_vertice(l, 0), solera_vertice(l, l.path.len() - 1)) else {
-            cx.no_evaluable(R, vec![l.code.clone()], "cota_solera", punto_medio(l));
+            cx.no_evaluable(R, vec![l.code.clone()], missing_invert(l), punto_medio(l));
             continue;
         };
         if largo <= 1e-6 {
@@ -694,7 +711,7 @@ fn salto_pozo(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
                     cx.no_evaluable(
                         R,
                         objetos,
-                        &format!("cota_solera de llegada de {}", l.code),
+                        &format!("{} de llegada de {}", missing_invert(l), l.code),
                         Some(n.pos),
                     );
                     continue;
@@ -774,7 +791,7 @@ fn recubrimiento(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
                 continue;
             };
             let Some(solera) = solera_vertice(l, i) else {
-                faltas.insert("cota_solera");
+                faltas.insert(missing_invert(l));
                 todos_exactos = false;
                 continue;
             };
@@ -1022,9 +1039,11 @@ fn separacion(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
                 if d >= sep_h {
                     continue;
                 }
-                let (Some(zw), Some(zs)) = (solera_en(agua, i, t), solera_en(alc, s, u)) else {
+                let (zw, zs) = (solera_en(agua, i, t), solera_en(alc, s, u));
+                let (Some(zw), Some(zs)) = (zw, zs) else {
                     par.exacta = false;
-                    par.faltas.insert("cota_solera");
+                    par.faltas
+                        .insert(missing_invert(if zw.is_none() { agua } else { alc }));
                     continue;
                 };
                 // Fondo exterior del agua y clave exterior del colector. Lo que falta se toma

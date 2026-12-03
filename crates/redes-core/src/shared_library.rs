@@ -253,6 +253,10 @@ fn params_of_row(
             modelo: None,
             deleted: false,
             sin_dato: Vec::new(),
+            height_reference: Some(crate::model::DeclaredHeightReference::new(
+                crate::model::HeightReference::Solera,
+                "biblioteca compartida",
+            )),
         })?;
     }
     let piece = p
@@ -412,6 +416,10 @@ mod tests {
                 modelo: None,
                 deleted: false,
                 sin_dato: Vec::new(),
+                height_reference: Some(crate::model::DeclaredHeightReference::new(
+                    crate::model::HeightReference::Solera,
+                    "biblioteca compartida",
+                )),
             })
             .unwrap();
         }

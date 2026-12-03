@@ -630,7 +630,10 @@ faltaban en lo que entró:
 usa la solera, sin `cota` (solera) no se pone «terreno − 1,5», la tapa (`cota_tapa`) no se copia
 del terreno y sin `diametro_mm` no hay DN 200. El inspector y `objeto lista` muestran `—` (o
 `null`) y la vista dibuja «sin dato»: un disco gris plano para el nodo sin altura y una línea gris
-fina para el tramo sin DN o sin cota. La única cota que se completa es la de terreno desde el TIN
+fina para el tramo sin cotas. Un tramo con cotas pero sin diámetro, o con Z sin `referencia_z`, es
+una línea fina de su color a la cota declarada, y la leyenda de la vista («Tuberías como línea»),
+el inspector (`referencia de Z`, `dibujo`) y `objeto lista` (`referencia_z`,
+`dibujo_como_linea`) dicen por qué (D27). La única cota que se completa es la de terreno desde el TIN
 del propio plan, y se avisa. Un nodo sin ninguna cota se descarta con motivo.
 
 #### Reimportar una entrega nueva sin perder la revisión (F13-06, D9)
@@ -1244,7 +1247,9 @@ descarta con su motivo. Sin planta no hay 3D.
 | «E_TOPO_ORPHAN_LINK» | Un arco apunta a un nodo que no entró | Revisar `desde`/`hasta` en el plan |
 | «E_STATE_DUPLICATE_NAME» | Código repetido entre objetos vivos (uno dado de baja se puede reutilizar) | Renombrar en el origen |
 | El pozo sale como un disco gris plano | Falta la solera, o faltan a la vez tapa y terreno | Declarar `cota` (solera) y `cota_terreno`/`cota_tapa` en el plan, o el TIN |
-| El tramo sale como una línea gris fina | Le falta el DN o la cota de solera (ni la suya ni la de los pozos) | Declarar `diametro_mm` y `cota_solera_inicio/fin` |
+| El tramo sale como una línea gris fina | No trae cotas (ni las suyas ni las de sus nodos en su referencia) | Declarar `cota_solera_inicio/fin`, la Z de `vertices` con `referencia_z` o la `cota_eje` de sus nodos |
+| El tramo sale como una línea fina de su color | Tiene cotas pero no `referencia_z`, o no tiene diámetro (D27) | Declarar `referencia_z` (`eje`, `solera` o `clave`) y `diametro_mm` o `diametro_interior_mm`; la leyenda y el inspector dicen cuál falta |
+| `validar` da `recubrimiento` o `pendiente` «no evaluable» en una red a presión | Sus cotas son del eje (o de la clave) y no se convierten en solera (D27) | Es lo esperado: la app no deduce la solera |
 | El inspector muestra `—` | El origen no traía ese dato | Es correcto: no se inventa |
 | Un nodo aparece en `detalle_descartes` «sin ninguna cota» | No trae solera, tapa ni terreno, y no hay TIN en su planta | Darle al menos una cota en el plan |
 | La app va lenta al girar | Compilada en debug | `cargo build --release` y usar `--release` |

@@ -653,11 +653,7 @@ impl Builder {
     ) -> std::collections::HashSet<crate::model::ElementId> {
         let mut laid = std::collections::HashSet::new();
         let mut by_mesh: HashMap<usize, u32> = HashMap::new();
-        for l in p
-            .links
-            .iter()
-            .filter(|l| !l.deleted && !l.dibujo_sin_dato())
-        {
+        for l in p.links.iter().filter(|l| !l.deleted && !l.drawn_as_line()) {
             let Some(seg) = pipes.by_link.get(&l.id) else {
                 continue;
             };

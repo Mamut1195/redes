@@ -78,7 +78,8 @@ Derivado de `crates/redes-core/src/ingest.rs` (`Plan`, `PlanProyecto`, `PlanObje
 | `alto_m`, `ancho_m` | número | `datos.altura_seccion`, `datos.ancho_seccion` | alto y ancho interiores (m) de una sección no circular. No se convierten en DN |
 | `cota_solera_inicio` | número | tramo | solera del tubo en `desde` (m). Manda sobre la del pozo (caídas, saltos) |
 | `cota_solera_fin` | número | tramo | solera del tubo en `hasta` (m) |
-| `vertices` | `[[E,N,Z], …]` o `[[E,N], …]` | trazado | ≥ 2 puntos, del inicio al fin. Con Z: Z = **solera** en cada vértice. **Sin Z**: ver §2.2. Mezclar los dos → descarte. Con < 2 el trazado va recto de `cota_solera_*` (o la solera del pozo) |
+| `referencia_z` | `"eje"`, `"solera"` o `"clave"` | `referencia_z` | a qué punto de la sección se refieren las Z del tramo (D27). **Obligatorio** en un tramo a presión con Z en `vertices`; sin él, línea a la cota declarada y `—` en lo que lo necesita. Si falta: `cota_solera_*` dicen solera; un tramo por gravedad, solera; un tramo a presión entre dos `cota_eje` sin Z propia, eje. Con `cota_solera_*` solo vale `"solera"` (otra → descarte). Nunca se convierte una referencia en otra |
+| `vertices` | `[[E,N,Z], …]` o `[[E,N], …]` | trazado | ≥ 2 puntos, del inicio al fin. Con Z: Z en la referencia `referencia_z` en cada vértice. **Sin Z**: ver §2.2. Mezclar los dos → descarte. Con < 2 el trazado va recto de `cota_solera_*` (o la solera del pozo; en un tramo `eje`, la `cota_eje` de sus nodos) |
 | `attrs` | objeto | atributos | `espesor_pared` (m), `cota_clave`, `cota_clave_fin`, `material`… (el DI va mejor en `diametro_interior_mm`) |
 | `datos` | objeto | `Dato` | igual que en nodos |
 | `catalogo` | texto | asignación | archivo `redes.catalogo/1` de **este tramo**, ruta relativa al plan (F20-00f). Ver §2.5 |
@@ -219,8 +220,8 @@ la zona por `codigos`. Las zonas viajan en el DXF propio y vuelven iguales.
 |---|---|---|
 | **Solera** (invert, fondo, *cota de fondo*) | punto más bajo del **interior** del tubo o del pozo | nodo `cota`; tramo `cota_solera_inicio/fin` y Z de `vertices` |
 | **Clave** (crown, *corona interior*) | punto más alto del interior del tubo: **clave = solera + DI** | tramo `attrs.cota_clave` (inicio) y `attrs.cota_clave_fin` |
-| **Eje** de un tramo | centro del tubo: solera + DI/2 | no va en el plan (lo dibuja Redes) |
-| **Eje** de una red a presión | cota del nudo en EPANET (`Elev`) | nodo `cota_eje` (no `cota`) |
+| **Eje** de un tramo | centro del tubo | tramo `referencia_z: "eje"` con la Z en `vertices` (Civil 3D a presión) o la `cota_eje` de sus nodos (EPANET) |
+| **Eje** de una red a presión | cota del nudo en EPANET (`Elev`), si el modelador la puso en el eje | nodo `cota_eje` (no `cota`) |
 | **Rasante / terreno** | superficie del terreno o de la vía | nodo `cota_terreno`; tramo `attrs.cota_terreno` si el origen lo da |
 | **Tapa** (rim) | cota de la tapa del pozo | nodo `cota_tapa` |
 | **Profundidad del pozo** | tapa − solera | `attrs.profundidad` solo si el origen la declara |
@@ -228,9 +229,10 @@ la zona por `codigos`. Las zonas viajan en el DXF propio y vuelven iguales.
 
 Reglas:
 
-- Una columna de **clave nunca se copia como solera**. Si el origen solo trae clave y declara el
-  DI, solera = clave − DI (conversión de referencia; díselo al usuario). Sin DI, la solera queda
-  ausente. Nunca al revés con un DI supuesto.
+- Una columna de **clave nunca se copia como solera**, ni se convierte: si el origen solo trae
+  la clave del tramo, va como Z de `vertices` con `referencia_z: "clave"` (D27). Lo mismo con el
+  eje: `referencia_z: "eje"`. Redes dibuja el tubo desde esa referencia con el DI o DN, y lo que
+  necesita la solera (pendiente, recubrimiento, salto) sale `—` con el motivo.
 - «Profundidad» no es «recubrimiento»: la primera mide hasta la solera, el segundo hasta el lomo
   exterior del tubo.
 - Una cota que en el origen es **hidráulica** (nivel de agua, carga de un reservorio, cota de un

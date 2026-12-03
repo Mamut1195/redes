@@ -313,6 +313,10 @@ pub fn ciudad() -> Project {
             deleted: false,
             sin_dato: Vec::new(),
             modelo: None,
+            height_reference: Some(crate::model::DeclaredHeightReference::new(
+                crate::model::HeightReference::Solera,
+                "demo",
+            )),
         })
         .ok();
     }
@@ -540,6 +544,10 @@ fn conectar(
         deleted: false,
         sin_dato: Vec::new(),
         modelo: None,
+        height_reference: Some(crate::model::DeclaredHeightReference::new(
+            crate::model::HeightReference::Solera,
+            "demo",
+        )),
     })
     .ok();
 }

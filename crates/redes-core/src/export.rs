@@ -759,7 +759,21 @@ fn rotulo_tramo(link: &Link) -> String {
         (None, Some(g)) => partes.push(format!("i={:.2} % (soleras)", g * 100.0)),
         (None, None) => {}
     }
+    if let Some(tag) = height_reference_tag(link) {
+        partes.push(tag.to_string());
+    }
     partes.join(" ")
+}
+
+/// What the Z of a link's polyline is, when it is not the invert a CAD user would assume (D27).
+fn height_reference_tag(link: &Link) -> Option<&'static str> {
+    link.cotas_trazado()?;
+    match link.height_reference() {
+        Some(crate::model::HeightReference::Solera) => None,
+        Some(crate::model::HeightReference::Eje) => Some("Z=eje"),
+        Some(crate::model::HeightReference::Clave) => Some("Z=clave"),
+        None => Some("Z sin referencia"),
+    }
 }
 
 /// Pendiente derivada (m/m) de las soleras declaradas en los extremos del tramo y su longitud en
@@ -835,14 +849,15 @@ fn info_tramo(d: &mut Dibujo, link: &Link, node_code: impl Fn(crate::model::Elem
         .collect();
     // Campos 7 y 8: soleras propias del tramo (caídas), vacías si el origen no las declaró (F12-15).
     // Campos 9 y 10: códigos de los nodos extremos, que el importador une por código y no por
-    // cercanía (RD-B1). Campo 11: el `sin_dato` del tramo, separado por comas (RD-I1).
+    // cercanía (RD-B1). Campo 11: el `sin_dato` del tramo, separado por comas (RD-I1). Fields 12
+    // and 13: the reference of the heights and who declared it, empty if unknown (D27).
     let solera = |z: Option<f64>| {
         z.filter(|z| z.is_finite())
             .map(|z| z.to_string())
             .unwrap_or_default()
     };
     let carga = format!(
-        "REDES|1|L|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
+        "REDES|1|L|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
         link.family,
         link.ty,
         link.code,
@@ -853,7 +868,11 @@ fn info_tramo(d: &mut Dibujo, link: &Link, node_code: impl Fn(crate::model::Elem
         solera(link.cota_solera_fin),
         node_code(link.from),
         node_code(link.to),
-        link.sin_dato.join(",")
+        link.sin_dato.join(","),
+        link.height_reference().map_or("", |r| r.key()),
+        link.height_reference
+            .as_ref()
+            .map_or(String::new(), |r| r.source.replace('|', " "))
     );
     d.info(q, &carga);
     info_attrs_datos(d, q, &link.code, &link.attrs, &link.datos);
@@ -1041,6 +1060,12 @@ pub fn export_geojson_in(
         }
         if let Some(z) = l.cota_solera_fin {
             props["cota_solera_fin"] = serde_json::json!(z);
+        }
+        // What the Z of the coordinates stands for, as declared (D27); null if the source did not
+        // say.
+        props["referencia_z"] = serde_json::json!(l.height_reference().map(|r| r.key()));
+        if let Some(r) = &l.height_reference {
+            props["referencia_z_fuente"] = serde_json::json!(r.source);
         }
         let with_heights = l.cotas_trazado().is_some();
         let coordinates: Vec<Vec<f64>> = l

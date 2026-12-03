@@ -74,6 +74,10 @@ fn colector(codigo: &str, from: ElementId, to: ElementId) -> Link {
         deleted: false,
         sin_dato: Vec::new(),
         modelo: None,
+        height_reference: Some(redes_core::model::DeclaredHeightReference::new(
+            redes_core::model::HeightReference::Solera,
+            "prueba",
+        )),
     }
 }
 

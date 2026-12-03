@@ -97,8 +97,9 @@ sus `.plan.json`.
    (`FLOW_UNITS`, `Units`, `$INSUNITS`, fila de unidades de la hoja); si no la declara, pregunta.
    Las coordenadas no se convierten: se copian tal cual y se declara su CRS; Redes reproyecta
    (`references/crs.md`).
-4. **Solera ≠ clave.** solera = clave − DI solo con DI declarado; nunca al revés
-   (`plan.md` §4).
+4. **Solera ≠ clave ≠ eje.** Cada tramo declara la referencia de su Z con `referencia_z` (`eje`,
+   `solera` o `clave`) y nunca se convierte una en otra, ni con el DI declarado; si no se sabe
+   cuál es, se pregunta (`plan.md` §4, D27).
 5. **Pregunta en vez de adivinar** (ver abajo). Si el usuario no sabe, elige la opción más
    conservadora y dilo en el informe como supuesto suyo, no tuyo.
 6. **No calcules hidráulica** ni nada derivado: volúmenes, pendientes, caudales, presiones,

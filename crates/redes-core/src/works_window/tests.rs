@@ -105,7 +105,7 @@ fn a_trench_follows_the_pipe_as_wide_as_it_plus_the_margin() {
     let l = p
         .links
         .iter()
-        .find(|l| !l.deleted && !l.dibujo_sin_dato() && l.path.len() >= 2)
+        .find(|l| !l.deleted && !l.drawn_as_line() && l.path.len() >= 2)
         .unwrap();
     let fps = footprints(
         &p,

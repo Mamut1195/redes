@@ -204,7 +204,7 @@ fn parametric_extent(n: &Node) -> Option<PieceExtent> {
 /// The trench of a pipe: one rectangle per segment of its path, as wide as the pipe's outside
 /// diameter (none when the source did not give the DN) plus the margin on each side.
 fn trench(p: &Project, l: &Link, margin: f64) -> Vec<Footprint> {
-    let half_pipe = if l.dibujo_sin_dato() {
+    let half_pipe = if l.drawn_as_line() {
         0.0
     } else {
         l.diametro_exterior_m() * 0.5

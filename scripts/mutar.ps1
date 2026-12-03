@@ -3048,6 +3048,40 @@ $mutaciones = @(
         Prueba = "drawing_only_heights_go_out_in_plan"
         Que = "escribir como polilinea 3D la Z de dibujo de un tramo (RD-I1, D35)"
     }
+    @{
+        Nombre = "eje-leido-como-solera"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = ' \|\| !l\.heights_are_inverts\(\)'
+        Reemplazo = ''
+        Destino = "referencia_z"
+        Prueba = "cover_is_not_evaluated_on_an_axis_height"
+        Que = "leer como solera la cota del eje de un tramo a presion en validar (RD-I2, D27)"
+    }
+    @{
+        Nombre = "eje-subido-medio-diametro"
+        Archivo = "crates/redes-core/src/model.rs"
+        Patron = 'HeightReference::Eje => 0\.0,'
+        Reemplazo = 'HeightReference::Eje => bore_m * 0.5,'
+        Prueba = "the_axis_is_placed_from_the_declared_reference"
+        Que = "dibujar el tubo de eje declarado como si su cota fuera la solera (RD-I2, D27)"
+    }
+    @{
+        Nombre = "sin-referencia-como-tubo"
+        Archivo = "crates/redes-core/src/model.rs"
+        Patron = 'None => PipeDrawing::Line\(LineReason::NoReference\),'
+        Reemplazo = 'None => PipeDrawing::Solid,'
+        Destino = "referencia_z"
+        Prueba = "without_reference_or_diameter_the_declared_height_is_a_line"
+        Que = "dibujar como tubo un tramo cuya Z no declara referencia (RD-I2, D27)"
+    }
+    @{
+        Nombre = "dxf-referencia-perdida"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'HeightReference::parse\(campos\[12\]\)'
+        Reemplazo = 'HeightReference::parse("")'
+        Prueba = "the_height_reference_comes_back"
+        Que = "perder en la vuelta del DXF la referencia de Z del tramo (RD-I2, D27)"
+    }
 )
 
 $sobrevivieron = @()

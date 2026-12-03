@@ -108,10 +108,19 @@ según la entidad, y lo que no se reconoce **se pregunta o se lista**, no se adi
 
 ## 4. Tramos (arcos)
 
-- Polilínea 3D: sus vértices dan el trazado. Su Z puede ser **solera, eje o clave**: compárala
-  con una etiqueta de solera o una cota de tapa conocida (Z − solera ≈ DI/2 → eje; ≈ DI →
-  clave). Convierte a solera (`plan.md` §4) solo con el DI declarado y dilo; si no se puede
-  saber, no pongas Z (sin `vertices`) y usa `cota_solera_*` de las etiquetas.
+- Polilínea 3D: sus vértices dan el trazado. Su Z puede ser **solera, eje o clave**, y el tramo
+  lo declara con `referencia_z` (D27), **sin convertir** aunque el DI esté declarado: la Z va tal
+  cual en `vertices` y Redes dibuja el tubo desde esa referencia con el DI o DN.
+  - **Red a presión de Civil 3D** (*pressure network*): sus tubos van por el **eje** →
+    `referencia_z: "eje"`. Si hay etiquetas de solera, van a `datos` con su nombre, no a
+    `cota_solera_*` (no son la referencia de la Z).
+  - **Red por gravedad** (*pipe network*): la Z del tubo es la **solera** por omisión del
+    programa, pero el estilo puede cambiarla; compárala con una etiqueta de solera o una cota de
+    tapa conocida (Z − solera ≈ DI/2 → eje; ≈ DI → clave) y declara la que sea. Con etiquetas de
+    solera, `cota_solera_*` solo si la Z es solera.
+  - Si no se puede saber cuál es, **pregunta**; sin respuesta, escribe los vértices con su Z y
+    **sin** `referencia_z`: el tramo se dibuja como línea a esa cota y lo que necesita la
+    referencia sale `—`. Nunca la deduzcas restando medio diámetro.
 - `LWPOLYLINE` y `LINE` con Z 0 o constante: solo planta.
 - **Extremos a nodos.** En Civil 3D el tubo termina en la pared de la estructura, no en su
   centro: busca la estructura cuyo centro esté a ≤ radio + 0,5 m del extremo. Si no hay ninguna o

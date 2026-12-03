@@ -166,6 +166,10 @@ pub fn project() -> Project {
             deleted: false,
             sin_dato: Vec::new(),
             modelo: None,
+            height_reference: Some(crate::model::DeclaredHeightReference::new(
+                crate::model::HeightReference::Solera,
+                "demo",
+            )),
         })
         .ok();
         let _ = (ac, bc);
@@ -220,6 +224,10 @@ pub fn project() -> Project {
             deleted: false,
             sin_dato: Vec::new(),
             modelo: None,
+            height_reference: Some(crate::model::DeclaredHeightReference::new(
+                crate::model::HeightReference::Solera,
+                "demo",
+            )),
         })
         .ok();
     }
@@ -275,6 +283,10 @@ pub fn project() -> Project {
         deleted: false,
         sin_dato: Vec::new(),
         modelo: None,
+        height_reference: Some(crate::model::DeclaredHeightReference::new(
+            crate::model::HeightReference::Solera,
+            "demo",
+        )),
     })
     .ok();
 
@@ -366,6 +378,10 @@ pub fn project() -> Project {
             deleted: false,
             sin_dato: Vec::new(),
             modelo: None,
+            height_reference: Some(crate::model::DeclaredHeightReference::new(
+                crate::model::HeightReference::Solera,
+                "demo",
+            )),
         })
         .ok();
         prev = id;
@@ -551,6 +567,10 @@ pub fn plantilla() -> Project {
             deleted: false,
             sin_dato: Vec::new(),
             modelo: None,
+            height_reference: Some(crate::model::DeclaredHeightReference::new(
+                crate::model::HeightReference::Solera,
+                "demo",
+            )),
         })
         .expect("colector de plantilla");
     }

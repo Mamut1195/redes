@@ -91,20 +91,30 @@ Contrato sólido (F12-15):
   unidos sin tramos inventados.
 - Nudos a presión: `cota_eje` → `datos.cota_eje`; no es solera.
 - `redes esquema` publica los `valores` de cada atributo de lista.
-- La vuelta del DXF de Redes no convierte en dato las Z de dibujo de un tramo. `REDES|1|L` lleva en los campos 7 y 8 las soleras propias del tramo (vacías si faltan), en 9 y 10 los códigos de sus nodos extremos (se unen por código, no por cercanía) y en 11 su `sin_dato`; `REDES|1|E|dispositivo|desde|hasta`, los dispositivos de enlace. Un nudo con solo `cota_eje` vuelve con ella (RD-B1, RD-I1). Una línea `REDES|1|L` sin extremos (DXF de una versión anterior) no entra y da `W_OBJETO_DESCARTADO`: se reexporta.
+- La vuelta del DXF de Redes no convierte en dato las Z de dibujo de un tramo. `REDES|1|L` lleva en los campos 7 y 8 las soleras propias del tramo (vacías si faltan), en 9 y 10 los códigos de sus nodos extremos (se unen por código, no por cercanía) y en 11 su `sin_dato`, en 12 y 13 su referencia de Z y quién la declaró (D27); `REDES|1|E|dispositivo|desde|hasta`, los dispositivos de enlace. Un nudo con solo `cota_eje` vuelve con ella (RD-B1, RD-I1). Una línea `REDES|1|L` sin extremos (DXF de una versión anterior) no entra y da `W_OBJETO_DESCARTADO`: se reexporta.
 
 ### Cotas: solera y clave no son lo mismo (F12-01, F12-02)
 
 | Cota | Qué es | En el plan |
 |---|---|---|
-| Solera (invert) | Fondo interior del tubo o del pozo | nodo: `cota` → `z_invert`; tramo: `cota_solera_inicio`/`cota_solera_fin` y Z de `vertices` |
+| Solera (invert) | Fondo interior del tubo o del pozo | nodo: `cota` → `z_invert`; tramo: `cota_solera_inicio`/`cota_solera_fin` y Z de `vertices` con `referencia_z: "solera"` (la de un tramo por gravedad si no la escribe) |
 | Clave | Punto más alto del interior del tubo: clave = solera + DI | tramo: `attrs.cota_clave` (inicio) y `attrs.cota_clave_fin` |
 | Rasante | Superficie del terreno | `cota_terreno` → `z_terrain` |
 | Tapa | Boca del pozo | `cota_tapa` → `z_rim` (no se copia de la rasante) |
-| Eje (red a presión) | Cota del nudo de EPANET | `cota_eje` → `datos.cota_eje` |
+| Eje (red a presión) | Cota del nudo de EPANET (si el modelador la puso en el eje: se pregunta) o eje de un tubo de Civil 3D a presión | nodo: `cota_eje` → `datos.cota_eje`; tramo: `referencia_z: "eje"` y su Z en `vertices`, o la `cota_eje` de sus nodos |
 | Recubrimiento | rasante − (clave + espesor) | solo si el origen lo declara |
 
-Una clave nunca se copia como solera; solera = clave − DI solo con el DI declarado.
+**Referencia de Z de los tramos (D27, RD-I2).** Cada tramo declara a qué punto de la sección se
+refieren sus cotas con `referencia_z` (`eje`, `solera` o `clave`) y se guardan tal cual, con su
+fuente (`referencia_z` del `.redes`, `redes.project/8`). Nunca se convierte una en otra, ni
+siquiera con el DI declarado: una clave no se copia ni se convierte en solera. El tubo se dibuja
+desde la referencia con el DI declarado, el del catálogo (D22) o el DN; sin diámetro, línea a la
+cota declarada («sin diámetro: eje como línea»); un tramo a presión con Z en sus vértices y sin
+`referencia_z` es una línea a esa cota («sin referencia de Z») y sale `—` en lo que la necesita.
+Si falta, la dicen los campos: `cota_solera_*` son soleras, un tramo por gravedad lleva soleras por
+contrato y un tramo a presión entre dos `cota_eje` sin Z propia va por ese eje. Las referencias de
+EPANET y de Civil 3D (`references/epanet.md` §4, `references/dxf-civil3d.md` §4) dicen cuándo
+preguntar.
 
 ## 4. Estructura de la skill
 

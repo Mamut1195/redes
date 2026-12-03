@@ -175,6 +175,17 @@ fn surface_lines(
     }
 }
 
+/// A declared axis or crown, as a labelled line: the band between invert and crown would need a
+/// conversion the source did not give (D27).
+fn declared_line(s: &mut String, x0: f64, x1: f64, y0: f64, y1: f64, reference: &str) {
+    let _ = writeln!(
+        s,
+        "<line x1=\"{x0:.1}\" y1=\"{y0:.1}\" x2=\"{x1:.1}\" y2=\"{y1:.1}\" stroke=\"#1f4e79\" stroke-width=\"1.5\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"#1f4e79\" font-size=\"9\">{reference}</text>",
+        (x0 + x1) / 2.0,
+        (y0 + y1) / 2.0 - 4.0
+    );
+}
+
 fn xml_text(t: &str) -> String {
     t.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -221,9 +232,16 @@ pub fn render(pf: &Perfil, exageracion: f64) -> (String, f64) {
     }
     for t in &pf.tramos {
         zs.extend(
-            [t.solera_ini, t.solera_fin, t.clave_ini, t.clave_fin]
-                .into_iter()
-                .flatten(),
+            [
+                t.solera_ini,
+                t.solera_fin,
+                t.clave_ini,
+                t.clave_fin,
+                t.eje_ini,
+                t.eje_fin,
+            ]
+            .into_iter()
+            .flatten(),
         );
     }
     let (zmin, zmax) = zs
@@ -358,6 +376,10 @@ pub fn render(pf: &Perfil, exageracion: f64) -> (String, f64) {
     // Tubos.
     for t in &pf.tramos {
         let (x0, x1) = (x(t.abscisa_ini), x(t.abscisa_fin));
+        if let (Some(a), Some(b)) = (t.eje_ini, t.eje_fin) {
+            declared_line(&mut s, x0, x1, y(a), y(b), "eje");
+            continue;
+        }
         match (t.solera_ini, t.solera_fin, t.clave_ini, t.clave_fin) {
             (Some(a), Some(b), Some(c), Some(d)) => {
                 let _ = writeln!(
@@ -377,6 +399,8 @@ pub fn render(pf: &Perfil, exageracion: f64) -> (String, f64) {
                     y(b)
                 );
             }
+            // A declared axis or crown is drawn as its line, never as a pipe band (D27).
+            (None, None, Some(a), Some(b)) => declared_line(&mut s, x0, x1, y(a), y(b), "clave"),
             _ => {
                 let _ = writeln!(
                     s,
