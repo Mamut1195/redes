@@ -104,6 +104,16 @@ struct Options {
     /// `--cerca <k>`: the GPU stage orbits `k` times closer than the whole-site view, so the
     /// near tiles are leaves (F21-05).
     closer: f64,
+    /// `--entrada las|malla`: the terrain comes as a LAS cloud of `--puntos` ground returns (plus
+    /// roofs, noise and withheld returns) or as a grid alone of `--puntos` nodes (F21-06d).
+    input: TerrainInput,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TerrainInput {
+    Survey,
+    Las,
+    Grid,
 }
 
 impl Options {
@@ -156,14 +166,28 @@ impl Options {
                 .and_then(|v| v.parse::<f64>().ok())
                 .filter(|k| *k >= 1.0)
                 .unwrap_or(1.0),
+            input: match value("--entrada").as_deref() {
+                Some("las") => TerrainInput::Las,
+                Some("malla") => TerrainInput::Grid,
+                _ => TerrainInput::Survey,
+            },
         }
     }
 
     fn label(&self) -> String {
-        size_label(self.points)
+        match self.input {
+            TerrainInput::Survey => size_label(self.points),
+            TerrainInput::Las => format!("las-{}", size_label(self.points)),
+            TerrainInput::Grid => format!("malla-{}", size_label(self.points)),
+        }
     }
     fn survey_path(&self) -> PathBuf {
-        self.out.join(format!("terreno-{}.json", self.label()))
+        match self.input {
+            TerrainInput::Las => self
+                .out
+                .join(format!("nube-{}.las", size_label(self.points))),
+            _ => self.out.join(format!("terreno-{}.json", self.label())),
+        }
     }
     fn network_path(&self) -> PathBuf {
         self.out.join("red-20k.json")
@@ -221,6 +245,9 @@ fn median_p95(mut samples: Vec<f64>) -> (f64, f64) {
 
 fn generate(o: &Options) -> Result<Value, String> {
     std::fs::create_dir_all(&o.out).map_err(|e| e.to_string())?;
+    if o.input != TerrainInput::Survey {
+        return generate_cloud_or_grid(o);
+    }
     let t0 = Instant::now();
     let survey = demo_terrain::bench_survey(o.points, BENCH_SEED);
     let generate_ms = ms(t0);
@@ -243,6 +270,48 @@ fn generate(o: &Options) -> Result<Value, String> {
         "generar_ms": generate_ms,
         "escribir_ms": write_ms,
         "json_mb": mb(bytes),
+    }))
+}
+
+/// The LAS cloud or the grid of the site (F21-06d), and the network over it.
+fn generate_cloud_or_grid(o: &Options) -> Result<Value, String> {
+    use redes_core::demo_las::{LasCrs, LasLayout, LasSite, write_site_las};
+    let t0 = Instant::now();
+    let path = o.survey_path();
+    let what = if o.input == TerrainInput::Las {
+        let site = LasSite::whole(o.points, LasLayout::V14Format6, LasCrs::Wkt);
+        let written = write_site_las(&path, &site).map_err(|e| e.to_string())?;
+        json!({
+            "registros": written.records,
+            "por_clase": written.by_class,
+            "retenidos": written.withheld,
+        })
+    } else {
+        let file = std::fs::File::create(&path).map_err(|e| e.to_string())?;
+        let mut out = std::io::BufWriter::with_capacity(1 << 20, file);
+        let shape = demo_terrain::write_grid_json(&mut out, o.points).map_err(|e| e.to_string())?;
+        out.flush().map_err(|e| e.to_string())?;
+        json!({
+            "filas": shape.rows,
+            "columnas": shape.cols,
+            "celda_m": shape.cell_m,
+            "nodos": shape.rows * shape.cols,
+            "sin_dato": shape.nodata_nodes,
+        })
+    };
+    let write_ms = ms(t0);
+    std::fs::write(
+        o.network_path(),
+        demo_terrain::bench_network_plan(NETWORK_LINKS),
+    )
+    .map_err(|e| e.to_string())?;
+    let bytes = std::fs::metadata(&path).map_or(0, |m| m.len());
+    Ok(json!({
+        "etapa": "generar",
+        "entrada": o.label(),
+        "escrito": what,
+        "escribir_ms": write_ms,
+        "archivo_mb": mb(bytes),
     }))
 }
 
@@ -323,6 +392,9 @@ fn import(o: &Options) -> Result<Value, String> {
         "espigas": report.calidad.spikes.total,
         "densidad_puntos_ha": [report.calidad.density.min, report.calidad.density.median, report.calidad.density.max],
         "triangulos": report.triangulos,
+        "vertices_tin": report.vertices_tin,
+        "nube": report.las.as_ref().map(|l| json!({"conservados": l.conservados, "descartados": l.descartados, "retenidos": l.retenidos})),
+        "triangulacion_malla": report.triangulacion_malla,
         "guardar_ms": save_ms,
         "redes_mb": mb(bytes),
     }))
@@ -1079,6 +1151,15 @@ fn run_child(o: &Options, args: &[&str]) -> Outcome {
     if let Some(m) = o.density_m {
         cmd.arg("--densidad").arg(m.to_string());
     }
+    match o.input {
+        TerrainInput::Survey => {}
+        TerrainInput::Las => {
+            cmd.arg("--entrada").arg("las");
+        }
+        TerrainInput::Grid => {
+            cmd.arg("--entrada").arg("malla");
+        }
+    }
     run_watched(cmd, o.time_cap, o.memory_cap_mb)
 }
 
@@ -1282,6 +1363,7 @@ fn app_snapshot(o: &Options, points: usize, gpu3d: bool) -> Outcome {
         smoothing: o.smoothing,
         project: o.project.clone(),
         closer: o.closer,
+        input: o.input,
     };
     let exe = std::env::current_exe().expect("own executable");
     let mut cmd = Command::new(exe);

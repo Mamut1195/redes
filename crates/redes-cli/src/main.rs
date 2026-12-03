@@ -279,6 +279,41 @@ impl QualityArgs {
     }
 }
 
+/// What `importar topografia` asks of a LAS cloud (F21-06d); a `redes.topografia/1` refuses them.
+#[derive(clap::Args, Debug, Clone)]
+pub struct CloudArgs {
+    /// Clases ASPRS de la nube que entran como terreno, separadas por comas (2 = suelo). Solo
+    /// para LAS.
+    #[arg(long, value_delimiter = ',')]
+    pub clases: Vec<u8>,
+    /// Aligera la nube: conserva el punto más bajo de cada celda de este lado en metros. Nunca se
+    /// aplica sin pedirlo; queda en el sobre y en `fuentes`. Solo para LAS.
+    #[arg(long)]
+    pub paso: Option<f64>,
+    /// Datum vertical de la nube si no lo declara: egm2008, egm96, elipsoidal o no_declarado.
+    /// Solo para LAS.
+    #[arg(long)]
+    pub datum_vertical: Option<String>,
+}
+
+impl CloudArgs {
+    pub fn options(&self) -> Result<redes_core::las::LasOptions, String> {
+        let vertical_datum = match self.datum_vertical.as_deref() {
+            None => None,
+            Some(key) => Some(serde_json::from_value(json!(key)).map_err(|_| {
+                format!(
+                    "--datum-vertical «{key}»: se espera egm2008, egm96, elipsoidal o no_declarado"
+                )
+            })?),
+        };
+        Ok(redes_core::las::LasOptions {
+            classes: (!self.clases.is_empty()).then(|| self.clases.clone()),
+            step_m: self.paso,
+            vertical_datum,
+        })
+    }
+}
+
 #[derive(Subcommand)]
 enum ImportarCmd {
     /// Plan JSON (`redes.plan/1`), el contrato que produce la skill de ingesta.
@@ -304,6 +339,11 @@ enum ImportarCmd {
     /// Sin --superficie reemplaza la superficie de referencia (o crea la primera, con el nombre
     /// del archivo); con --superficie crea o reemplaza esa (F21-07). --agregar suma los puntos a
     /// los de la superficie y vuelve a triangular la unión.
+    ///
+    /// También lee nubes LAS 1.2–1.4 (ASPRS, formatos de punto 0 a 10) ya clasificadas: entran
+    /// los puntos de --clases (2, suelo, por omisión) y nunca los retenidos; la app no clasifica.
+    /// El CRS sale de la nube (WKT o claves GeoTIFF) o de --crs. LAZ se descomprime fuera
+    /// (F21-06d, references/topografia.md).
     Topografia {
         #[arg(long)]
         archivo: PathBuf,
@@ -311,6 +351,8 @@ enum ImportarCmd {
         crs: SourceCrsArgs,
         #[command(flatten)]
         calidad: QualityArgs,
+        #[command(flatten)]
+        nube: CloudArgs,
         /// Superficie que crea o reemplaza (p. ej. `existente`, `proyectada`).
         #[arg(long)]
         superficie: Option<String>,
@@ -1593,7 +1635,7 @@ fn esquema(filtro: Option<&str>) -> Envelope {
         "total_familias": families::families().len(),
         "comandos": comandos,
         "formatos": {
-            "entrada": ["redes.plan/1", "redes.topografia/1", "redes.catalogo/1", "dxf (exportado por Redes, capa REDES_INFO)", "csv(E,N,Z)", "ortofoto: png/jpg + world file, geotiff"],
+            "entrada": ["redes.plan/1", "redes.topografia/1", "LAS 1.2–1.4 (ASPRS, clasificada; LAZ descomprimida fuera)", "redes.catalogo/1", "dxf (exportado por Redes, capa REDES_INFO)", "csv(E,N,Z)", "ortofoto: png/jpg + world file, geotiff"],
             "salida": [
                 "dxf",
                 "geojson",
@@ -1754,6 +1796,21 @@ const CODIGOS: &[(&str, &str, i32)] = &[
         7,
     ),
     (
+        "E_LAS_FORMATO",
+        "nube LAS ilegible o fuera del estándar ASPRS que lee Redes (versiones 1.2–1.4, formatos de punto 0–10), cabecera incoherente o archivo cortado",
+        7,
+    ),
+    (
+        "E_LAS_LAZ",
+        "nube LAZ (comprimida): se descomprime fuera de Redes (PDAL, laszip) y se importa el .las",
+        7,
+    ),
+    (
+        "E_LAS_SIN_CLASES",
+        "nube LAS sin ningún punto de las clases pedidas (2, suelo, por omisión): Redes no clasifica la nube",
+        7,
+    ),
+    (
         "E_TOPO_GRANDE",
         "topografía: más puntos de los que entran al TIN (50 millones); se parte por zonas o se aligera en origen",
         7,
@@ -1891,6 +1948,7 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
             archivo,
             crs,
             calidad,
+            nube,
             superficie,
             agregar,
             sin_terrazas,
@@ -1900,7 +1958,7 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
                 add: agregar,
                 flip_terraces: sin_terrazas,
             };
-            return import_survey(p, &archivo, &crs.source(), &calidad, &asked, dry);
+            return import_survey(p, &archivo, &crs.source(), &calidad, &nube, &asked, dry);
         }
         ImportarCmd::Catalogo {
             archivo,
@@ -1970,11 +2028,14 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
 pub const CRS_HINT: &str = "Declare el CRS de la entrega (en el plan `proyecto.crs`, en la topografía `crs`, o con --crs): un código EPSG de la tabla (`redes esquema`, docs/04), una cadena PROJ o un WKT; Redes reproyecta al CRS del proyecto. Desde o hacia PSAD56 diga también la transformación publicada (`transformacion` o --transformacion, p. ej. EPSG:3990 del IGM Ecuador). Si la entrega no dice su CRS o su datum, pregunte a quien la hizo: nunca se supone.";
 const DATUM_HINT: &str = "Declare el mismo datum vertical (`datum_vertical`: egm2008, egm96, elipsoidal o no_declarado) en el plan y en la topografía. Redes no convierte cotas entre datums: conviértalas en origen (p. ej. con el modelo de geoide) y vuelva a escribir el archivo.";
 
+const CLOUD_HINT: &str = "--clases, --paso y --datum-vertical son solo para nubes LAS: clases ASPRS de 0 a 255 separadas por comas, --paso en metros mayor que 0 sobre una nube en un CRS proyectado (docs/04).";
+
 fn import_survey(
     p: &mut Project,
     archivo: &Path,
     given: &ingest::SourceCrs,
     calidad: &QualityArgs,
+    nube: &CloudArgs,
     asked: &redes_core::surfaces::SurfaceImport,
     dry: bool,
 ) -> Envelope {
@@ -1989,6 +2050,15 @@ fn import_survey(
             );
         }
     };
+    let cloud = match nube.options() {
+        Ok(o) => o,
+        Err(e) => {
+            return Envelope::fail(
+                COMMAND,
+                vec![Diagnostic::new("E_ARG_INVALID", Severity::Error, e).hint(CLOUD_HINT)],
+            );
+        }
+    };
     let mut copia;
     let p: &mut Project = if dry {
         copia = p.clone();
@@ -1996,7 +2066,7 @@ fn import_survey(
     } else {
         p
     };
-    match redes_core::survey::import_survey_into(p, archivo, given, &options, asked) {
+    match redes_core::survey::import_terrain(p, archivo, given, &options, asked, &cloud) {
         Ok(rep) => Envelope::ok(COMMAND)
             .with_data(json!({
                 "topografia": rep,
@@ -2025,6 +2095,16 @@ fn import_survey(
                 "E_TOPO_PUNTO" if asked.add => {
                     "Con --agregar, los números de punto del archivo no pueden repetir los de la superficie: renumere la ampliación en la traducción (references/topografia.md)."
                 }
+                "E_LAS_LAZ" => {
+                    "Descomprima la nube fuera de Redes (`pdal translate nube.laz nube.las` o `laszip -i nube.laz -o nube.las`) e importe el .las (references/topografia.md §LAS)."
+                }
+                "E_LAS_FORMATO" => {
+                    "Redes lee LAS 1.2, 1.3 y 1.4 del estándar ASPRS (formatos de punto 0 a 10). Convierta la nube con PDAL o LAStools a una de esas versiones (references/topografia.md §LAS)."
+                }
+                "E_LAS_SIN_CLASES" => {
+                    "Redes no clasifica la nube: pida la clasificación a quien la entregó o hágala fuera (PDAL, LAStools), o diga qué clases son suelo con --clases (references/topografia.md §LAS)."
+                }
+                "E_ARG_INVALID" => CLOUD_HINT,
                 _ => {
                     "La topografía entra solo como `redes.topografia/1`. Tradúzcala con la skill `skills/redes-ingesta` (references/topografia.md): el mensaje dice qué punto, línea o polígono no cuadra; corríjalo en la traducción o pregunte al usuario, nunca lo adivine."
                 }

@@ -36,6 +36,9 @@ Redes no diseña: recibe. Cada aplicación exporta a su manera:
                                               │
                                               ▼
                                        redes.topografia/1
+
+   Nube LAS 1.2–1.4 ya clasificada ──► redes importar topografia (clases pedidas; F21-06d)
+   (LAZ: el agente la descomprime antes)
 ```
 
 - **Un solo formato de entrada** para orígenes ajenos: `redes.plan/1`.
@@ -118,7 +121,7 @@ Una clave nunca se copia como solera; solera = clave − DI solo con el DI decla
 | `references/tablas.md` | Excel/CSV e informes de Civil 3D: columnas, clave → solera |
 | `references/ortofoto.md` | ortofoto (F21-03): reconocer world file (`.pgw`, `.jgw`, `.tfw`, `.wld`) y GeoTIFF, preguntar el CRS (el `.prj` no lo lee la app), convertir ECW/JP2/16 bits con GDAL, `redes importar ortofoto` y sus avisos; nunca georreferenciar a ojo |
 | `references/curvas.md` | curvas de nivel como entrada (F21-08): reconocer maestras e intermedias en el DXF (LWPOLYLINE con 38, POLYLINE 3D), un punto `quiebre` por vértice a la cota de la curva, densificar a ≤ 5 m a esa cota, una línea de quiebre por curva, comprobar los rótulos; preguntar el intervalo, las curvas sin cota, los cruces y las cotas puntuales; terrazas falsas (`W_TOPO_TERRAZAS`) y cuándo ofrecer `--sin-terrazas` |
-| `references/topografia.md` | contrato `redes.topografia/1` (D18); lectura de PNEZD/PENZD/NEZ, DXF de puntos y polilíneas 3D, LandXML (CgPoints, superficies) y MDT en rejilla; **tabla de códigos típicos** (ajustable por el usuario) para clasificar `terreno`/`quiebre`/`contorno`/`excluido`; cómo se encadenan los quiebres; CRS y datum vertical |
+| `references/topografia.md` | contrato `redes.topografia/1` (D18); lectura de PNEZD/PENZD/NEZ, DXF de puntos y polilíneas 3D, LandXML (CgPoints, superficies) y MDT en rejilla; **tabla de códigos típicos** (ajustable por el usuario) para clasificar `terreno`/`quiebre`/`contorno`/`excluido`; cómo se encadenan los quiebres; CRS y datum vertical; nubes LAS (§3.5, F21-06d): la app las lee directas y el agente descomprime LAZ, pregunta qué clases son suelo, el CRS y el datum, y propone `--paso` o clasificar fuera sin hacerlo en silencio |
 
 ## 5. Cómo se prueba
 
@@ -134,6 +137,7 @@ Una clave nunca se copia como solera; solera = clave − DI solo con el DI decla
 | `cargo test -p redes-cli --test superficies` | Varias superficies con el binario: `--superficie`, `--agregar`, `superficie listar\|referencia\|quitar`, `E_SUPERFICIE_*`, perfil con dos líneas y salidas sin cambios (F21-07) |
 | `cargo test -p redes-core --test curvas_entrada` y `cargo test -p redes-cli --test curvas_entrada` | (F21-08) el DXF de curvas de Civil 3D de ejemplo (`fixtures/curvas_civil3d/`) traducido según la skill conserva cada vértice con su cota, deja fuera la curva sin cota y no inventa cotas; entra con `W_TOPO_TERRAZAS`; con `--sin-terrazas` quedan ≤ 10 planos, `z_at` igual en cada punto, ningún triángulo doblado, `sin_terrazas` en el sobre y `triangulacion` en `fuentes` |
 | `cargo test -p redes-cli --test topografia` | Lo mismo con el binario: `importar topografia`, `--dry-run`, `E_DATUM` con código 1, `importar terreno` ya no existe |
+| `cargo test -p redes-cli --test nube_las` | Nube LAS sintética (suelo, techos, ruido, retenidos) con el binario: solo el suelo entra, CRS de la nube o de `--crs`, `E_LAS_LAZ`, `E_LAS_SIN_CLASES`, `E_LAS_FORMATO`, `--paso` en `fuentes`, opciones de nube sobre un JSON → `E_ARG_INVALID`, malla sola celda a celda (F21-06d) |
 | `cargo test -p redes-core --lib family_sheet` y `cargo test -p redes-cli --test ficha` | (F20-09) el índice de fichas solo nombra claves del registro y cubre toda ficha de la carpeta; una ficha con nombre de familia o de familia y subtipo es la que se abre para ella; `redes ficha` da ruta y estado, «sin ficha» si ninguna la cubre y `E_ARG_INVALID`/`E_IO_NOT_FOUND` con código ≠ 0 |
 
 ## 6. Lo que la skill **no** hará nunca

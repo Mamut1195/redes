@@ -2881,6 +2881,105 @@ $mutaciones = @(
         Prueba = "a_breakline_off_the_surface_is_warned"
         Que = "el informe de calidad no revisa las lineas de quiebre (F21-06c)"
     }
+    @{
+        Nombre = "las-retenidos-entran"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = 'if r\.withheld \{'
+        Reemplazo = 'if false && r.withheld {'
+        Prueba = "only_the_asked_classes_enter_and_withheld_points_never"
+        Que = "los puntos retenidos (withheld) de la nube entran al terreno (F21-06d)"
+    }
+    @{
+        Nombre = "las-clase-byte-equivocado"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = '\(raw\[16\], raw\[15\] & 0x04 != 0\)'
+        Reemplazo = '(raw[15] & 0x1F, raw[15] & 0x04 != 0)'
+        Prueba = "every_point_format_reads_coordinates_and_class"
+        Que = "leer la clase de los formatos 6 a 10 del byte de los formatos 0 a 5 (F21-06d)"
+    }
+    @{
+        Nombre = "las-clase-con-banderas"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = '\(raw\[15\] & 0x1F, raw\[15\] & 0x80 != 0\)'
+        Reemplazo = '(raw[15], raw[15] & 0x80 != 0)'
+        Prueba = "every_point_format_reads_coordinates_and_class"
+        Que = "leer la clase de los formatos 0 a 5 con sus banderas sintetico, clave y retenido (F21-06d)"
+    }
+    @{
+        Nombre = "las-sin-escala"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = '\* h\.scale\[2\] \+ h\.offset\[2\]'
+        Reemplazo = '+ h.offset[2]'
+        Prueba = "every_point_format_reads_coordinates_and_class"
+        Que = "la cota de la nube sin el factor de escala de la cabecera (F21-06d)"
+    }
+    @{
+        Nombre = "las-paso-el-mas-alto"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = 'if r\.z < kept\.1\.z \{'
+        Reemplazo = 'if r.z > kept.1.z {'
+        Prueba = "thinning_keeps_the_lowest_point_of_each_cell"
+        Que = "--paso conserva el punto mas alto de cada celda (F21-06d)"
+    }
+    @{
+        Nombre = "las-crs-distinto-aceptado"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = 'if file_crs\.datum == asked_crs\.datum && file_crs\.projection == asked_crs\.projection \{'
+        Reemplazo = 'if true {'
+        Prueba = "the_crs_of_the_file_and_of_the_command_line_must_agree"
+        Que = "el CRS de la nube y el de --crs distintos se aceptan (F21-06d, D25)"
+    }
+    @{
+        Nombre = "las-datum-distinto-aceptado"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = '\(Some\(f\), Some\(a\)\) if f != a => Err\('
+        Reemplazo = '(Some(f), Some(a)) if false && f != a => Err('
+        Prueba = "the_vertical_datum_of_the_file_and_of_the_command_line_must_agree"
+        Que = "el datum vertical de la nube y el de --datum-vertical distintos se aceptan (F21-06d)"
+    }
+    @{
+        Nombre = "las-laz-sin-aviso"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = 'if h\.format & 0xC0 != 0 \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_compressed_cloud_asks_to_be_decompressed"
+        Que = "una nube LAZ no pide descomprimirse (F21-06d)"
+    }
+    @{
+        Nombre = "malla-otra-diagonal"
+        Archivo = "crates/redes-core/src/grid_tin.rs"
+        Patron = 'for tri in \[\[nw, sw, se\], \[nw, se, ne\]\] \{'
+        Reemplazo = 'for tri in [[nw, sw, ne], [sw, se, ne]] {'
+        Prueba = "the_height_inside_a_cell_is_the_plane_of_its_half"
+        Que = "partir la celda por la otra diagonal de la que dice el sobre (F21-06d)"
+    }
+    @{
+        Nombre = "malla-cruza-sin-dato"
+        Archivo = "crates/redes-core/src/grid_tin.rs"
+        Patron = 'if tri\.iter\(\)\.all\(\|&k\| valid\[k\]\) \{'
+        Reemplazo = 'if tri.iter().any(|&k| valid[k]) {'
+        Prueba = "a_nodata_node_leaves_its_triangles_out"
+        Que = "triangulos de la malla sobre nodos sin dato (F21-06d, D4)"
+    }
+    @{
+        Nombre = "malla-sola-por-delaunay"
+        Archivo = "crates/redes-core/src/survey.rs"
+        Patron = 'Some\(grid\) if file\.points\.is_empty\(\) && base\.is_none\(\) =>'
+        Reemplazo = 'Some(grid) if false && file.points.is_empty() && base.is_none() =>'
+        Prueba = "a_grid_alone_becomes_a_tin_and_skips_nodata"
+        Destino = "topografia"
+        Que = "una malla sola vuelve al Delaunay, que cruza los nodos sin dato (F21-06d)"
+    }
+    @{
+        Nombre = "las-aligerado-sin-fuente"
+        Archivo = "crates/redes-core/src/survey.rs"
+        Patron = '\.and_then\(\|l\| l\.aligerado\.as_ref\(\)\)'
+        Reemplazo = '.and_then(|l| l.aligerado.as_ref().filter(|_| false))'
+        Prueba = "thinning_is_asked_for_and_recorded"
+        Paquete = "redes-cli"
+        Destino = "nube_las"
+        Que = "el aligerado con --paso no queda en fuentes (F21-06d)"
+    }
 )
 
 $sobrevivieron = @()

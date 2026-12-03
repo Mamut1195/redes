@@ -1,8 +1,9 @@
 # Topografía de levantamiento → `redes.topografia/1`
 
 Derivado de `crates/redes-core/src/survey.rs` (`SurveyFile`, `ElevationGrid`, `import_survey`) y
-`terrain.rs` (`SurveyPoint`, `PointClass`, `VerticalDatum`, `Terrain::triangulate`). Si el código
-cambia, manda el código: vuelve a leerlo. Decisión: D18 (`docs/22-decisiones.md`).
+`terrain.rs` (`SurveyPoint`, `PointClass`, `VerticalDatum`, `Terrain::triangulate`), y para las
+nubes LAS y las mallas solas de `las.rs` y `grid_tin.rs` (F21-06d). Si el código cambia, manda el
+código: vuelve a leerlo. Decisiones: D18 y D21 (`docs/22-decisiones.md`).
 
 Tú lees el levantamiento (estación total, GNSS, Civil 3D, un MDT), **clasificas cada punto por
 su descripción**, armas las líneas de quiebre, el contorno y los huecos, y escribes el archivo.
@@ -69,6 +70,8 @@ Un campo que no está en la tabla → `E_FMT_CAMPO`. Una clase o un datum fuera 
 | `E_TOPO_VACIA` | menos de 3 puntos entran al TIN, o no queda ningún triángulo |
 | `E_CRS` | CRS ausente o fuera de la tabla, coordenadas que no casan con él (grados con un CRS proyectado), PSAD56 sin `transformacion`, o una `malla` en otro CRS que el del proyecto |
 | `E_DATUM` | `datum_vertical` declarado distinto del de la red (plan) del proyecto |
+| `E_LAS_FORMATO`, `E_LAS_LAZ`, `E_LAS_SIN_CLASES` | nube LAS fuera del estándar o cortada, comprimida, o sin puntos de las clases pedidas (§3.5) |
+| `E_ARG_INVALID` | `--clases`, `--paso` o `--datum-vertical` con un `redes.topografia/1` (son solo para LAS), o `--paso` no positivo |
 
 Avisos (no fallan): sin contorno (el TIN cubre el casco convexo y en las concavidades no hay
 medida), puntos `quiebre` fuera de toda línea, puntos `contorno` fuera de todo polígono,
@@ -218,12 +221,64 @@ Ejemplo trabajado: `demo/topografia/guamote-glo30.topografia.json` (el terreno d
   bajas no añade medida (son las mismas cotas) y, por la regla de mezcla, quita los nodos de
   la malla a menos de una celda a ambos lados: la quebrada queda **más** suave. Quiebres y
   contorno solo de un levantamiento o de un dibujo que los mida.
-- **Sin contorno**: la malla cubre su rectángulo y el aviso «sin contorno: el TIN cubre el casco
-  convexo» es esperable; el casco de una rejilla completa es su rectángulo.
+- **Malla sola** (sin `puntos`, F21-06d): la app no la pasa por Delaunay, la triangula celda a
+  celda con dos triángulos por celda y la diagonal noroeste–sureste (`triangulacion_malla` en el
+  sobre y en `fuentes[].triangulacion`). Ningún triángulo cruza un nodo `sin_dato`: las celdas
+  que lo tocan quedan sin cota (`—`) y el sobre avisa «N nodo(s) de la malla sin dato». No hay
+  aviso de casco convexo: el TIN cubre exactamente las mitades de celda (a un lado de la diagonal)
+  cuyas tres cotas existen. Con `puntos` la malla vuelve a la regla de mezcla y al Delaunay, y entonces sí cruza
+  los nodos sin dato.
+- **Tamaño**: hasta 16 M nodos (4 000 × 4 000). Una malla de 4 M nodos (≈ 40 MB de JSON) entra,
+  se dibuja y se guarda como un levantamiento de 4 M puntos (docs/21 §4.27). Más grande es una
+  malla sin recortar: recorta a la obra.
 - **Atribución**: el MDT viaja con su aviso de licencia. Pon el «produced using Copernicus
   WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under
   COPERNICUS by the European Union and ESA; all rights reserved» en `malla.fuente` y en el
   `LEEME` que acompañe al archivo, con la frase de exención de responsabilidad de la licencia.
+
+### 3.5 Nubes LAS y LAZ (LiDAR, fotogrametría) — F21-06d
+
+La app **lee LAS directamente**: `redes -p <proyecto> importar topografia --archivo nube.las`.
+No escribas un `redes.topografia/1` con millones de puntos de una nube: es más lento y pierde lo
+que el sobre dice de la nube. Lo que hace la app (y lo que no):
+
+- Lee LAS **1.2, 1.3 y 1.4** del estándar ASPRS, formatos de punto **0 a 10**, con escala y
+  desplazamiento de la cabecera. Otra versión o formato → `E_LAS_FORMATO`: conviértela fuera
+  (`pdal translate in.las out.las --writers.las.minor_version=4`).
+- Entran solo los puntos de las clases que pidas con `--clases` (**2, suelo**, por omisión) y
+  nunca los marcados *withheld* (el estándar los da por borrados). Cada punto entra como
+  `terreno` con su número de registro en el archivo (1, 2, …) y la descripción `LAS clase 2
+  (suelo)`. **La app no clasifica**: una nube sin suelo (todo clase 1) da `E_LAS_SIN_CLASES` con
+  las clases que trae.
+- **CRS**: de la nube (WKT, o las claves GeoTIFF en 1.2/1.3) o `--crs` si no lo declara. Si la
+  nube dice uno y `--crs` otro → `E_CRS`. Se reproyecta al del proyecto como cualquier entrega
+  (`crs.md`). **Datum vertical**: de la nube (WKT compuesto con `VERT_CS` o la clave 4096:
+  EPSG 3855 = egm2008, 5773 = egm96) o `--datum-vertical`; si no consta, entra `no_declarado` y
+  avisa. Nunca lo supongas: pregúntalo.
+- **Aligerado solo si se pide**: `--paso <m>` conserva el punto **más bajo** de cada celda de ese
+  lado (empate: el primero del archivo). Queda en `topografia.las.aligerado` y en
+  `fuentes[].aligerado`. Sin `--paso`, entran todos los puntos de suelo.
+- Una nube no trae líneas de quiebre ni contorno: el TIN cubre el casco convexo y el informe de
+  calidad marca los triángulos largos (bajo edificios y agua no hay suelo).
+
+Tu trabajo con una nube:
+
+1. **LAZ**: la app no descomprime (`E_LAS_LAZ`). `pdal translate nube.laz nube.las` o
+   `laszip -i nube.laz -o nube.las` (LAStools), o en Python `laspy` con `lazrs`
+   (`laspy.read("nube.laz").write("nube.las")`). Comprueba que el número de puntos no cambia.
+2. Pregunta **qué clases son suelo** si la entrega no lo dice (2 es el estándar; algunos
+   productores dejan el suelo como 8 «punto clave» en LAS 1.2 o usan 11 para la vía). Muestra al
+   usuario el `por_clase` de un `--dry-run` antes de importar.
+3. Pregunta el **CRS** y el **datum vertical** si la nube no los declara (`crs_origen` y
+   `datum_vertical_origen` del sobre dicen de dónde salieron). Unidades en pies: conviértela fuera.
+4. **Nube sin clasificar**: no la clasifiques tú en silencio. Propón al usuario clasificar con PDAL
+   (`filters.smrf` o `filters.csf`) o LAStools (`lasground`), con sus parámetros, y que él apruebe
+   el resultado; o que el productor la entregue clasificada.
+5. **Muy densa** (varios puntos por m²): más de 50 M puntos de suelo no entran (`E_TOPO_GRANDE`).
+   Recorta a la obra o propón `--paso` (0,5–2 m) y di cuánto queda; la decisión es del usuario.
+6. **Dos vuelos** o teselas: únelos fuera (`pdal merge`) antes de importar. `--agregar` con otra
+   nube choca por números de registro (`E_TOPO_PUNTO`).
+7. Una rejilla GeoTIFF o `.asc` sigue por §3.4 (la app no la lee: tú la conviertes a `malla`).
 
 ## 4. Clasificación por código
 

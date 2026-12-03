@@ -124,7 +124,7 @@ fn mix(mut z: u64) -> u64 {
 }
 
 /// A number in [0, 1) from the seed and a position key.
-fn unit(seed: u64, a: u64, b: u64, k: u64) -> f64 {
+pub(crate) fn unit(seed: u64, a: u64, b: u64, k: u64) -> f64 {
     let h = mix(seed ^ mix(a ^ mix(b ^ mix(k))));
     (h >> 11) as f64 / (1u64 << 53) as f64
 }
@@ -371,6 +371,61 @@ fn add_ground_points(s: &mut BenchSurvey, cell: f64, seed: u64) {
             }
         }
     }
+}
+
+/// The shape of a generated elevation grid.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GridShape {
+    pub rows: usize,
+    pub cols: usize,
+    pub cell_m: f64,
+    pub nodata_nodes: usize,
+}
+
+/// A pond with no elevation (nodata) in the grid: centre and radii from the south-west corner.
+const POND: (f64, f64, f64, f64) = (3000.0, 2300.0, 120.0, 80.0);
+pub const GRID_NODATA: f64 = -9999.0;
+
+fn in_pond(x: f64, y: f64) -> bool {
+    let (cx, cy, rx, ry) = POND;
+    ((x - cx) / rx).powi(2) + ((y - cy) / ry).powi(2) < 1.0
+}
+
+/// The site as a `redes.topografia/1` with only an elevation grid (`malla`) of about `nodes`
+/// nodes at the centimetre, a pond of nodata in it (F21-06d), streamed.
+pub fn write_grid_json(out: &mut impl Write, nodes: usize) -> io::Result<GridShape> {
+    let cell = ((SITE_WIDTH * SITE_HEIGHT) / nodes.max(1) as f64).sqrt();
+    let cell_m = (cell * 100.0).round() / 100.0;
+    let cols = (SITE_WIDTH / cell_m).floor() as usize + 1;
+    let rows = (SITE_HEIGHT / cell_m).floor() as usize + 1;
+    let (west, north) = (SITE_E0, SITE_N0 + (rows - 1) as f64 * cell_m);
+    write!(
+        out,
+        r#"{{"schema":"redes.topografia/1","nombre":"malla-{rows}x{cols}","crs":"{SITE_CRS}","datum_vertical":"egm2008","fuente":"banco F21-06d (malla sintética)","malla":{{"e_centro_noroeste":{west:.2},"n_centro_noroeste":{north:.2},"celda_m":{cell_m},"filas":{rows},"columnas":{cols},"sin_dato":{GRID_NODATA},"fuente":"malla sintética del sitio del banco","valores":["#
+    )?;
+    let mut nodata_nodes = 0;
+    for r in 0..rows {
+        let y = north - SITE_N0 - r as f64 * cell_m;
+        for c in 0..cols {
+            if r + c > 0 {
+                out.write_all(b",")?;
+            }
+            let x = c as f64 * cell_m;
+            if in_pond(x, y) {
+                nodata_nodes += 1;
+                write!(out, "{GRID_NODATA}")?;
+            } else {
+                write!(out, "{:.2}", ground(x, y))?;
+            }
+        }
+    }
+    out.write_all(b"]}}")?;
+    Ok(GridShape {
+        rows,
+        cols,
+        cell_m,
+        nodata_nodes,
+    })
 }
 
 /// `count` plan positions spread over the site (deterministic), for `z_at` timing.

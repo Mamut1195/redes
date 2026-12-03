@@ -408,7 +408,32 @@ El antiguo `importar terreno` ya no existe: leía las tres primeras
 columnas como E, N, Z y un PNEZD entraba con el número de punto como E sin aviso. Un MDT en
 rejilla entra como `malla`; ejemplo real: `demo/topografia/guamote-glo30.topografia.json`
 (Copernicus GLO-30, EGM2008, con su atribución en el `LEEME.md`), el terreno de
-`redes proyecto cadena` (docs/familias/F17-09-ejemplo-real.md).
+`redes proyecto cadena` (docs/familias/F17-09-ejemplo-real.md). Una malla **sola** (sin `puntos`)
+se triangula celda a celda con dos triángulos por celda y la diagonal noroeste–sureste, sin
+Delaunay, y sin triángulos sobre los nodos `sin_dato` (sus celdas quedan sin cota); el sobre lo
+dice en `triangulacion_malla`. Acepta hasta 16 M nodos (F21-06d).
+
+**Nubes LAS (F21-06d).** Una nube LiDAR o fotogramétrica **ya clasificada** entra directa:
+
+```powershell
+redes -p obra.redes importar topografia --archivo vuelo.las
+redes -p obra.redes importar topografia --archivo vuelo.las --crs EPSG:32717 --datum-vertical egm2008
+redes -p obra.redes importar topografia --archivo vuelo.las --clases 2,9 --paso 1
+```
+
+Lee LAS 1.2, 1.3 y 1.4 (estándar ASPRS, formatos de punto 0 a 10). Entran los puntos de
+`--clases` (2, suelo, por omisión) que no estén marcados como retenidos (*withheld*); cada uno con
+su número de registro en el archivo y la descripción `LAS clase 2 (suelo)`. **Redes no clasifica**:
+una nube sin puntos de esas clases da `E_LAS_SIN_CLASES` con las clases que trae. El CRS sale del
+WKT o de las claves GeoTIFF de la nube, si no de `--crs` (los dos distintos → `E_CRS`), y el datum
+vertical del WKT compuesto o de la clave vertical (3855 egm2008, 5773 egm96), si no de
+`--datum-vertical`. `--paso <m>` aligera **solo si se pide**: conserva el punto más bajo de cada
+celda y queda en el sobre (`topografia.las.aligerado`) y en `fuentes[].aligerado`. El sobre trae
+`topografia.las` con los puntos por clase, conservados, descartados, retenidos, límites y de dónde
+salieron CRS y datum. LAZ (comprimido) da `E_LAS_LAZ`: descomprímalo antes (`pdal translate
+vuelo.laz vuelo.las` o `laszip -i vuelo.laz -o vuelo.las`). Otra versión o formato:
+`E_LAS_FORMATO`. `--clases`, `--paso` y `--datum-vertical` con un `redes.topografia/1` →
+`E_ARG_INVALID`. Cifras de 5 M puntos de suelo y de una malla de 4 M nodos en docs/21 §4.27.
 
 **Terreno junto al proyecto (F21-06).** Los puntos, triángulos y el levantamiento no van dentro
 del `.redes`: van en `<nombre>.<hash>.redes-terreno`, a su lado, y la pirámide de teselas que usa

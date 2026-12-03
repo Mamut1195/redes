@@ -1,0 +1,871 @@
+//! ASPRS LAS point clouds as terrain (F21-06d): versions 1.2 to 1.4, point formats 0 to 10.
+//!
+//! The cloud comes classified by whoever produced it: Redes keeps the points of the classes asked
+//! for (2, ground, by default) and never classifies one (D18). Only the ASPRS standard is read:
+//! LAZ is decompressed outside, following the skill (references/topografia.md), because no LAZ
+//! decoder is in the workspace (D21). Thinning is never silent: only with `--paso`, and the
+//! envelope and `fuentes` say so.
+
+use std::collections::HashMap;
+use std::fmt::Write as _;
+use std::io::{BufReader, Read, Seek, SeekFrom};
+use std::path::Path;
+
+use serde::Serialize;
+
+use crate::crs::Crs;
+use crate::ingest::SourceCrs;
+use crate::survey_points::SurveyPoints;
+use crate::terrain::{PointClass, SurveyPoint, VerticalDatum};
+
+pub const GROUND_CLASS: u8 = 2;
+
+/// What the command line asks of a LAS cloud; every field `None` is the default reading.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LasOptions {
+    /// `--clases`: the ASPRS classes kept (2 when not given).
+    pub classes: Option<Vec<u8>>,
+    /// `--paso`: keep the lowest point of each cell of this side, in metres.
+    pub step_m: Option<f64>,
+    /// `--datum-vertical`: when the file does not say it.
+    pub vertical_datum: Option<VerticalDatum>,
+}
+
+impl LasOptions {
+    pub fn is_default(&self) -> bool {
+        *self == LasOptions::default()
+    }
+
+    fn classes(&self) -> Vec<u8> {
+        let mut classes = self.classes.clone().unwrap_or_else(|| vec![GROUND_CLASS]);
+        classes.sort_unstable();
+        classes.dedup();
+        classes
+    }
+}
+
+/// `true` for a `.las`/`.laz` file or one that starts with the LAS signature.
+pub fn is_las(path: &Path) -> bool {
+    let by_extension = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .is_some_and(|e| e == "las" || e == "laz");
+    by_extension || starts_with_signature(path)
+}
+
+fn starts_with_signature(path: &Path) -> bool {
+    let mut head = [0u8; 4];
+    std::fs::File::open(path)
+        .and_then(|mut f| f.read_exact(&mut head))
+        .is_ok_and(|_| &head == b"LASF")
+}
+
+/// The points kept from a cloud, in file order, ready to be a survey's points.
+#[derive(Debug)]
+pub struct LasCloud {
+    pub points: SurveyPoints,
+    /// The CRS the import uses: the file's, or `--crs` when the file has none or the same one.
+    pub crs: String,
+    /// `--crs`, unless the file declared the same CRS (then it is the file's).
+    pub given: SourceCrs,
+    pub vertical_datum: VerticalDatum,
+    pub source: String,
+    pub report: LasReport,
+    pub warnings: Vec<String>,
+}
+
+/// What the envelope says of the cloud (`topografia.las`).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct LasReport {
+    pub version: String,
+    pub formato_puntos: u8,
+    pub software: String,
+    pub puntos_archivo: u64,
+    pub por_clase: Vec<ClassCount>,
+    pub clases_pedidas: Vec<u8>,
+    /// Points flagged «withheld»: the standard says they are deleted, so none is kept.
+    pub retenidos: u64,
+    pub conservados: usize,
+    pub descartados: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub aligerado: Option<Thinning>,
+    /// Extent of the kept points, in the file's CRS: `[min, max]`.
+    pub limites: Extent,
+    pub crs_origen: String,
+    pub datum_vertical_origen: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct ClassCount {
+    pub clase: u8,
+    pub nombre: &'static str,
+    pub puntos: u64,
+    pub conservada: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Thinning {
+    pub paso_m: f64,
+    pub regla: &'static str,
+    pub antes: u64,
+    pub despues: usize,
+}
+
+impl Thinning {
+    /// The line `fuentes[].aligerado` keeps.
+    pub fn source_note(&self) -> String {
+        format!(
+            "--paso {} m: {} de {} puntos de las clases pedidas ({})",
+            self.paso_m, self.despues, self.antes, self.regla
+        )
+    }
+}
+
+pub const THINNING_RULE: &str = "el punto más bajo de cada celda; empate, el primero del archivo";
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Extent {
+    pub e: [f64; 2],
+    pub n: [f64; 2],
+    pub z: [f64; 2],
+}
+
+/// ASPRS standard class names (LAS 1.4 R15, table 17); 1.2 and 1.3 share 0 to 12.
+pub fn class_name(class: u8) -> &'static str {
+    match class {
+        0 => "nunca clasificado",
+        1 => "sin clasificar",
+        2 => "suelo",
+        3 => "vegetación baja",
+        4 => "vegetación media",
+        5 => "vegetación alta",
+        6 => "edificación",
+        7 => "punto bajo (ruido)",
+        8 => "reservado (punto clave en LAS 1.2)",
+        9 => "agua",
+        10 => "ferrocarril",
+        11 => "superficie de vía",
+        12 => "reservado (solape en LAS 1.2)",
+        13 => "protector de cable",
+        14 => "conductor de cable",
+        15 => "torre de transmisión",
+        16 => "conector de cable",
+        17 => "tablero de puente",
+        18 => "ruido alto",
+        19..=63 => "reservado",
+        _ => "definida por el usuario",
+    }
+}
+
+fn fmt_error(why: impl std::fmt::Display) -> String {
+    format!("E_LAS_FORMATO: {why}")
+}
+
+/// Bytes of a point record of each format, without extra bytes (LAS 1.4 R15, §2.6).
+const RECORD_LEN: [u16; 11] = [20, 28, 26, 34, 57, 63, 30, 36, 38, 59, 67];
+const HEADER_LEN_12: usize = 227;
+const VLR_HEADER_LEN: usize = 54;
+const EVLR_HEADER_LEN: usize = 60;
+const PROJECTION_USER: &str = "LASF_Projection";
+const WKT_RECORD: u16 = 2112;
+const GEOKEY_RECORD: u16 = 34735;
+const LASZIP_USER: &str = "laszip encoded";
+const WKT_BIT: u16 = 1 << 4;
+const CHUNK_POINTS: usize = 65_536;
+
+#[derive(Clone, Debug)]
+struct Header {
+    version: (u8, u8),
+    header_size: u16,
+    offset_to_points: u32,
+    vlr_count: u32,
+    format: u8,
+    record_len: u16,
+    count: u64,
+    scale: [f64; 3],
+    offset: [f64; 3],
+    software: String,
+    global_encoding: u16,
+    evlr_start: u64,
+    evlr_count: u32,
+}
+
+fn u16_at(b: &[u8], at: usize) -> u16 {
+    u16::from_le_bytes([b[at], b[at + 1]])
+}
+fn u32_at(b: &[u8], at: usize) -> u32 {
+    u32::from_le_bytes(b[at..at + 4].try_into().expect("4 bytes"))
+}
+fn u64_at(b: &[u8], at: usize) -> u64 {
+    u64::from_le_bytes(b[at..at + 8].try_into().expect("8 bytes"))
+}
+fn i32_at(b: &[u8], at: usize) -> i32 {
+    i32::from_le_bytes(b[at..at + 4].try_into().expect("4 bytes"))
+}
+fn f64_at(b: &[u8], at: usize) -> f64 {
+    f64::from_le_bytes(b[at..at + 8].try_into().expect("8 bytes"))
+}
+fn text_at(b: &[u8], at: usize, len: usize) -> String {
+    let raw = &b[at..at + len];
+    let end = raw.iter().position(|&c| c == 0).unwrap_or(len);
+    String::from_utf8_lossy(&raw[..end]).trim().to_string()
+}
+
+fn read_header(file: &mut impl Read, file_len: u64) -> Result<Header, String> {
+    let mut b = vec![0u8; HEADER_LEN_12];
+    file.read_exact(&mut b)
+        .map_err(|_| fmt_error("el archivo es más corto que una cabecera LAS"))?;
+    if &b[0..4] != b"LASF" {
+        return Err(fmt_error(
+            "no empieza por «LASF»: no es una nube LAS (ASPRS)",
+        ));
+    }
+    let version = (b[24], b[25]);
+    if version.0 != 1 || !(2..=4).contains(&version.1) {
+        return Err(fmt_error(format!(
+            "versión LAS {}.{}; Redes lee las versiones 1.2, 1.3 y 1.4 del estándar ASPRS: conviértala con PDAL o LAStools (references/topografia.md)",
+            version.0, version.1
+        )));
+    }
+    let header_size = u16_at(&b, 94);
+    if usize::from(header_size) < HEADER_LEN_12 {
+        return Err(fmt_error(format!(
+            "la cabecera dice medir {header_size} bytes y la de LAS 1.2 ya mide {HEADER_LEN_12}"
+        )));
+    }
+    let extra = usize::from(header_size) - HEADER_LEN_12;
+    let mut rest = vec![0u8; extra];
+    file.read_exact(&mut rest)
+        .map_err(|_| fmt_error("cabecera cortada"))?;
+    b.extend_from_slice(&rest);
+    let raw_format = b[104];
+    let mut header = Header {
+        version,
+        header_size,
+        offset_to_points: u32_at(&b, 96),
+        vlr_count: u32_at(&b, 100),
+        format: raw_format,
+        record_len: u16_at(&b, 105),
+        count: u64::from(u32_at(&b, 107)),
+        scale: [f64_at(&b, 131), f64_at(&b, 139), f64_at(&b, 147)],
+        offset: [f64_at(&b, 155), f64_at(&b, 163), f64_at(&b, 171)],
+        software: text_at(&b, 58, 32),
+        global_encoding: u16_at(&b, 6),
+        evlr_start: 0,
+        evlr_count: 0,
+    };
+    if version.1 >= 4 {
+        if b.len() < 375 {
+            return Err(fmt_error(format!(
+                "una cabecera LAS 1.4 mide 375 bytes y esta {}",
+                b.len()
+            )));
+        }
+        header.evlr_start = u64_at(&b, 235);
+        header.evlr_count = u32_at(&b, 243);
+        let count = u64_at(&b, 247);
+        if count > 0 {
+            header.count = count;
+        }
+    }
+    check_header(&header, file_len)?;
+    Ok(header)
+}
+
+fn check_header(h: &Header, file_len: u64) -> Result<(), String> {
+    if h.format & 0xC0 != 0 {
+        return Err(laz_error());
+    }
+    let max_format = match h.version.1 {
+        2 => 3,
+        3 => 5,
+        _ => 10,
+    };
+    if h.format > max_format {
+        return Err(fmt_error(format!(
+            "formato de punto {} en LAS 1.{}; el estándar admite del 0 al {max_format} en esa versión",
+            h.format, h.version.1
+        )));
+    }
+    let minimum = RECORD_LEN[usize::from(h.format)];
+    if h.record_len < minimum {
+        return Err(fmt_error(format!(
+            "registros de {} bytes y el formato {} necesita al menos {minimum}",
+            h.record_len, h.format
+        )));
+    }
+    if let Some(bad) = h.scale.iter().find(|s| !(s.is_finite() && **s != 0.0)) {
+        return Err(fmt_error(format!(
+            "factor de escala {bad}; debe ser finito y no nulo"
+        )));
+    }
+    if h.offset.iter().any(|o| !o.is_finite()) {
+        return Err(fmt_error("desplazamiento (offset) no finito"));
+    }
+    let needed = u64::from(h.offset_to_points) + h.count * u64::from(h.record_len);
+    if needed > file_len {
+        return Err(fmt_error(format!(
+            "la cabecera anuncia {} puntos desde el byte {} ({needed} bytes) y el archivo mide {file_len}: está cortado",
+            h.count, h.offset_to_points
+        )));
+    }
+    Ok(())
+}
+
+fn laz_error() -> String {
+    "E_LAS_LAZ: nube LAZ (comprimida): Redes lee LAS sin comprimir; descomprímala fuera (`pdal translate nube.laz nube.las` o `laszip -i nube.laz -o nube.las`, references/topografia.md) e importe el .las".into()
+}
+
+/// What the variable-length records say: CRS and vertical datum, and whether it is LAZ.
+#[derive(Default)]
+struct Records {
+    wkt: Option<String>,
+    geokeys: Option<Vec<u16>>,
+    laszip: bool,
+}
+
+impl Records {
+    fn take(&mut self, user: &str, record: u16, data: Vec<u8>) {
+        if user == LASZIP_USER {
+            self.laszip = true;
+        }
+        if user != PROJECTION_USER {
+            return;
+        }
+        match record {
+            WKT_RECORD => {
+                let end = data.iter().position(|&c| c == 0).unwrap_or(data.len());
+                let text = String::from_utf8_lossy(&data[..end]).trim().to_string();
+                if !text.is_empty() {
+                    self.wkt = Some(text);
+                }
+            }
+            GEOKEY_RECORD => {
+                self.geokeys = Some(data.chunks_exact(2).map(|c| u16_at(c, 0)).collect());
+            }
+            _ => {}
+        }
+    }
+}
+
+fn read_records(file: &mut (impl Read + Seek), h: &Header) -> Result<Records, String> {
+    let mut records = Records::default();
+    file.seek(SeekFrom::Start(u64::from(h.header_size)))
+        .map_err(fmt_error)?;
+    let mut at = u64::from(h.header_size);
+    for k in 0..h.vlr_count {
+        let mut head = [0u8; VLR_HEADER_LEN];
+        let len_ok = at + VLR_HEADER_LEN as u64 <= u64::from(h.offset_to_points);
+        if !len_ok || file.read_exact(&mut head).is_err() {
+            return Err(fmt_error(format!(
+                "el registro variable {} de {} se sale de la cabecera",
+                k + 1,
+                h.vlr_count
+            )));
+        }
+        let len = usize::from(u16_at(&head, 20));
+        at += (VLR_HEADER_LEN + len) as u64;
+        if at > u64::from(h.offset_to_points) {
+            return Err(fmt_error(format!(
+                "el registro variable {} de {} se sale de la cabecera",
+                k + 1,
+                h.vlr_count
+            )));
+        }
+        let mut data = vec![0u8; len];
+        file.read_exact(&mut data).map_err(fmt_error)?;
+        records.take(&text_at(&head, 2, 16), u16_at(&head, 18), data);
+    }
+    if h.evlr_count > 0 && h.evlr_start > 0 {
+        file.seek(SeekFrom::Start(h.evlr_start))
+            .map_err(fmt_error)?;
+        for _ in 0..h.evlr_count {
+            let mut head = [0u8; EVLR_HEADER_LEN];
+            if file.read_exact(&mut head).is_err() {
+                return Err(fmt_error("registro variable extendido cortado"));
+            }
+            let len = u64_at(&head, 20);
+            let (user, record) = (text_at(&head, 2, 16), u16_at(&head, 18));
+            let wanted =
+                user == PROJECTION_USER && (record == WKT_RECORD || record == GEOKEY_RECORD);
+            if wanted && len <= 1 << 20 {
+                let mut data = vec![0u8; len as usize];
+                file.read_exact(&mut data).map_err(fmt_error)?;
+                records.take(&user, record, data);
+            } else {
+                file.seek(SeekFrom::Current(len as i64))
+                    .map_err(fmt_error)?;
+            }
+        }
+    }
+    Ok(records)
+}
+
+const MODEL_TYPE_KEY: u16 = 1024;
+const GEOGRAPHIC_CS_KEY: u16 = 2048;
+const PROJECTED_CS_KEY: u16 = 3072;
+const VERTICAL_CS_KEY: u16 = 4096;
+const USER_DEFINED: u16 = 32767;
+const EPSG_EGM2008_HEIGHT: u32 = 3855;
+const EPSG_EGM96_HEIGHT: u32 = 5773;
+
+/// The value of a GeoTIFF key stored in the directory itself (`TIFFTagLocation` 0).
+fn geokey(keys: &[u16], id: u16) -> Option<u16> {
+    keys.get(4..)?
+        .chunks_exact(4)
+        .find(|k| k[0] == id && k[1] == 0)
+        .map(|k| k[3])
+        .filter(|&v| v != 0 && v != USER_DEFINED)
+}
+
+/// The CRS and vertical datum code a file declares, and where it says so.
+#[derive(Debug, Default, PartialEq)]
+struct Declared {
+    crs: Option<String>,
+    vertical_code: Option<u32>,
+    origin: &'static str,
+}
+
+fn declared(h: &Header, r: &Records) -> Declared {
+    let wkt_first = h.global_encoding & WKT_BIT != 0 || h.format >= 6;
+    let from_wkt = || {
+        r.wkt.as_deref().map(|w| {
+            let (horizontal, vertical) = split_compound(w);
+            Declared {
+                crs: horizontal,
+                vertical_code: vertical,
+                origin: "archivo (WKT)",
+            }
+        })
+    };
+    let from_keys = || {
+        r.geokeys.as_deref().map(|k| {
+            let projected = geokey(k, PROJECTED_CS_KEY);
+            let geographic = (geokey(k, MODEL_TYPE_KEY) == Some(2))
+                .then(|| geokey(k, GEOGRAPHIC_CS_KEY))
+                .flatten();
+            Declared {
+                crs: projected.or(geographic).map(|c| format!("EPSG:{c}")),
+                vertical_code: geokey(k, VERTICAL_CS_KEY).map(u32::from),
+                origin: "archivo (claves GeoTIFF)",
+            }
+        })
+    };
+    let found = if wkt_first {
+        from_wkt().or_else(from_keys)
+    } else {
+        from_keys().or_else(from_wkt)
+    };
+    found.unwrap_or_default()
+}
+
+/// A `COMPD_CS` WKT 1 split into its horizontal CRS and the EPSG code of its `VERT_CS`; any other
+/// WKT is horizontal as it is.
+fn split_compound(wkt: &str) -> (Option<String>, Option<u32>) {
+    let trimmed = wkt.trim();
+    if !trimmed.to_ascii_uppercase().starts_with("COMPD_CS") {
+        return (Some(trimmed.to_string()), None);
+    }
+    let upper = trimmed.to_ascii_uppercase();
+    let horizontal = ["PROJCS[", "GEOGCS["]
+        .iter()
+        .filter_map(|k| upper.find(k))
+        .min()
+        .and_then(|start| bracketed(trimmed, start))
+        .map(str::to_string);
+    let vertical = upper
+        .find("VERT_CS[")
+        .and_then(|start| bracketed(trimmed, start))
+        .and_then(last_epsg_authority);
+    (horizontal, vertical)
+}
+
+/// The keyword at `start` with its bracketed body, brackets balanced.
+fn bracketed(text: &str, start: usize) -> Option<&str> {
+    let open = start + text[start..].find('[')?;
+    let mut depth = 0usize;
+    for (i, c) in text[open..].char_indices() {
+        match c {
+            '[' => depth += 1,
+            ']' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(&text[start..=open + i]);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The code of the last `AUTHORITY["EPSG","…"]` of a WKT node: its own, after its children's.
+fn last_epsg_authority(node: &str) -> Option<u32> {
+    let at = node.to_ascii_uppercase().rfind("AUTHORITY[")?;
+    let body = bracketed(node, at)?;
+    let quoted: Vec<&str> = body.split('"').skip(1).step_by(2).collect();
+    match quoted.as_slice() {
+        [authority, code, ..] if authority.eq_ignore_ascii_case("EPSG") => code.parse().ok(),
+        _ => None,
+    }
+}
+
+fn vertical_datum_of(code: u32) -> Option<VerticalDatum> {
+    match code {
+        EPSG_EGM2008_HEIGHT => Some(VerticalDatum::Egm2008),
+        EPSG_EGM96_HEIGHT => Some(VerticalDatum::Egm96),
+        _ => None,
+    }
+}
+
+/// The file's CRS against `--crs`: one of them, or both if they are the same system. Both and
+/// different is an error, not a choice (as for every delivery, D25).
+fn resolve_crs(
+    declared: &Declared,
+    given: &SourceCrs,
+    warnings: &mut Vec<String>,
+) -> Result<(String, SourceCrs, String), String> {
+    let given_crs = given
+        .crs
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    match (&declared.crs, given_crs) {
+        (Some(file), None) => Ok((file.clone(), given.clone(), declared.origin.to_string())),
+        (None, _) => Ok((String::new(), given.clone(), "--crs".into())),
+        (Some(file), Some(asked)) => {
+            let asked_crs = Crs::parse(asked)?;
+            let Ok(file_crs) = Crs::parse(file) else {
+                warnings.push(format!(
+                    "el CRS que declara la nube ({}) no se pudo interpretar; se usa el de --crs ({asked})",
+                    declared.origin
+                ));
+                return Ok((String::new(), given.clone(), "--crs".into()));
+            };
+            if file_crs.datum == asked_crs.datum && file_crs.projection == asked_crs.projection {
+                let without = SourceCrs {
+                    crs: None,
+                    ..given.clone()
+                };
+                return Ok((
+                    file.clone(),
+                    without,
+                    format!("{} = --crs", declared.origin),
+                ));
+            }
+            Err(format!(
+                "E_CRS: la nube LAS declara {} ({}) y la orden pide {asked}; quite --crs o corrija el archivo",
+                file_crs.id, declared.origin
+            ))
+        }
+    }
+}
+
+/// The vertical datum: the file's (EGM2008 or EGM96 by EPSG code) or `--datum-vertical`; both and
+/// different is `E_DATUM`. Neither: undeclared, and the import warns as for any survey.
+fn resolve_vertical(
+    declared: &Declared,
+    asked: Option<VerticalDatum>,
+    warnings: &mut Vec<String>,
+) -> Result<(VerticalDatum, String), String> {
+    let from_file = declared.vertical_code.and_then(vertical_datum_of);
+    if let (Some(code), None) = (declared.vertical_code, from_file) {
+        warnings.push(format!(
+            "la nube declara el datum vertical EPSG:{code}, que Redes no nombra (egm2008 es 3855, egm96 es 5773); dígalo con --datum-vertical"
+        ));
+    }
+    match (from_file, asked) {
+        (Some(f), Some(a)) if f != a => Err(format!(
+            "E_DATUM: la nube LAS declara cotas en {} y la orden pide {}; quite --datum-vertical o corrija el archivo",
+            f.label(),
+            a.label()
+        )),
+        (Some(f), _) => Ok((
+            f,
+            format!(
+                "{} EPSG:{}",
+                declared.origin,
+                declared.vertical_code.unwrap_or(0)
+            ),
+        )),
+        (None, Some(a)) => Ok((a, "--datum-vertical".into())),
+        (None, None) => Ok((VerticalDatum::Undeclared, "no declarado".into())),
+    }
+}
+
+/// One decoded record.
+#[derive(Clone, Copy)]
+struct Record {
+    e: f64,
+    n: f64,
+    z: f64,
+    class: u8,
+    withheld: bool,
+}
+
+fn decode(raw: &[u8], h: &Header) -> Record {
+    let (class, withheld) = if h.format >= 6 {
+        (raw[16], raw[15] & 0x04 != 0)
+    } else {
+        (raw[15] & 0x1F, raw[15] & 0x80 != 0)
+    };
+    Record {
+        e: f64::from(i32_at(raw, 0)) * h.scale[0] + h.offset[0],
+        n: f64::from(i32_at(raw, 4)) * h.scale[1] + h.offset[1],
+        z: f64::from(i32_at(raw, 8)) * h.scale[2] + h.offset[2],
+        class,
+        withheld,
+    }
+}
+
+/// Calls `each` with every record in file order, read in chunks: a cloud is never held whole.
+fn for_each_record(
+    file: &mut (impl Read + Seek),
+    h: &Header,
+    mut each: impl FnMut(u64, Record),
+) -> Result<(), String> {
+    file.seek(SeekFrom::Start(u64::from(h.offset_to_points)))
+        .map_err(fmt_error)?;
+    let len = usize::from(h.record_len);
+    let mut buffer = vec![0u8; CHUNK_POINTS * len];
+    let mut index = 0u64;
+    while index < h.count {
+        let n = (h.count - index).min(CHUNK_POINTS as u64) as usize;
+        let chunk = &mut buffer[..n * len];
+        file.read_exact(chunk).map_err(fmt_error)?;
+        for raw in chunk.chunks_exact(len) {
+            each(index, decode(raw, h));
+            index += 1;
+        }
+    }
+    Ok(())
+}
+
+/// The lowest point of each cell so far, by its file index (`--paso`).
+struct LowestPerCell {
+    step: f64,
+    cells: HashMap<(i64, i64), (u64, Record)>,
+}
+
+impl LowestPerCell {
+    fn offer(&mut self, index: u64, r: Record) {
+        let key = (
+            (r.e / self.step).floor() as i64,
+            (r.n / self.step).floor() as i64,
+        );
+        self.cells
+            .entry(key)
+            .and_modify(|kept| {
+                if r.z < kept.1.z {
+                    *kept = (index, r);
+                }
+            })
+            .or_insert((index, r));
+    }
+
+    fn in_file_order(self) -> Vec<(u64, Record)> {
+        let mut kept: Vec<(u64, Record)> = self.cells.into_values().collect();
+        kept.sort_unstable_by_key(|(i, _)| *i);
+        kept
+    }
+}
+
+/// Reads a LAS cloud and keeps the points of the classes asked for: each one becomes a `terreno`
+/// survey point numbered by its record in the file (1, 2, …), described by its class.
+pub fn read_cloud(
+    path: &Path,
+    options: &LasOptions,
+    given: &SourceCrs,
+) -> Result<LasCloud, String> {
+    if let Some(step) = options.step_m
+        && !(step.is_finite() && step > 0.0)
+    {
+        return Err(format!(
+            "E_ARG_INVALID: --paso {step}; debe ser un lado de celda en metros mayor que 0"
+        ));
+    }
+    let file = std::fs::File::open(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
+    let file_len = file
+        .metadata()
+        .map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?
+        .len();
+    let mut file = BufReader::with_capacity(1 << 20, file);
+    let mut head = [0u8; 4];
+    file.read_exact(&mut head).ok();
+    if &head != b"LASF" {
+        let laz = path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("laz"));
+        return Err(if laz {
+            laz_error()
+        } else {
+            fmt_error("no empieza por «LASF»: no es una nube LAS (ASPRS)")
+        });
+    }
+    file.seek(SeekFrom::Start(0)).map_err(fmt_error)?;
+    let header = read_header(&mut file, file_len)?;
+    let records = read_records(&mut file, &header)?;
+    if records.laszip {
+        return Err(laz_error());
+    }
+    let mut warnings = Vec::new();
+    let declared = declared(&header, &records);
+    let (crs, given, crs_origin) = resolve_crs(&declared, given, &mut warnings)?;
+    let (vertical_datum, vertical_origin) =
+        resolve_vertical(&declared, options.vertical_datum, &mut warnings)?;
+    if options.step_m.is_some() {
+        let in_degrees = [crs.as_str(), given.crs.as_deref().unwrap_or("")]
+            .iter()
+            .filter(|c| !c.is_empty())
+            .filter_map(|c| Crs::parse(c).ok())
+            .any(|c| c.is_geographic());
+        if in_degrees {
+            return Err(
+                "E_ARG_INVALID: --paso es un lado en metros y la nube viene en grados; reproyéctela en origen o importe sin --paso".into(),
+            );
+        }
+    }
+
+    let classes = options.classes();
+    let mut wanted = [false; 256];
+    for &c in &classes {
+        wanted[usize::from(c)] = true;
+    }
+    let mut by_class = [0u64; 256];
+    let mut withheld = 0u64;
+    let mut of_classes = 0u64;
+    let mut kept: Vec<(u64, Record)> = Vec::new();
+    let mut thinning = options.step_m.map(|step| LowestPerCell {
+        step,
+        cells: HashMap::new(),
+    });
+    for_each_record(&mut file, &header, |index, r| {
+        by_class[usize::from(r.class)] += 1;
+        if r.withheld {
+            withheld += 1;
+            return;
+        }
+        if !wanted[usize::from(r.class)] {
+            return;
+        }
+        of_classes += 1;
+        match &mut thinning {
+            Some(cells) => cells.offer(index, r),
+            None => kept.push((index, r)),
+        }
+    })?;
+    let thinned = thinning.map(|cells| {
+        kept = cells.in_file_order();
+        Thinning {
+            paso_m: options.step_m.unwrap_or_default(),
+            regla: THINNING_RULE,
+            antes: of_classes,
+            despues: kept.len(),
+        }
+    });
+
+    let names: Vec<String> = classes
+        .iter()
+        .map(|c| format!("{c} ({})", class_name(*c)))
+        .collect();
+    if kept.is_empty() {
+        let present: Vec<String> = (0..=255u8)
+            .filter(|&c| by_class[usize::from(c)] > 0)
+            .map(|c| format!("{c} ({}): {}", class_name(c), by_class[usize::from(c)]))
+            .collect();
+        return Err(format!(
+            "E_LAS_SIN_CLASES: ningún punto de la clase {} entre los {} del archivo (retenidos {withheld}); el archivo trae {}. Redes no clasifica la nube: clasifíquela en origen (PDAL, LAStools) o pida otras clases con --clases",
+            names.join(", "),
+            header.count,
+            if present.is_empty() {
+                "ninguno".into()
+            } else {
+                present.join("; ")
+            }
+        ));
+    }
+
+    let mut points = SurveyPoints::with_capacity(kept.len());
+    let mut number = String::new();
+    let descriptions: Vec<String> = (0..=255u8)
+        .map(|c| format!("LAS clase {c} ({})", class_name(c)))
+        .collect();
+    let mut extent = Extent {
+        e: [f64::INFINITY, f64::NEG_INFINITY],
+        n: [f64::INFINITY, f64::NEG_INFINITY],
+        z: [f64::INFINITY, f64::NEG_INFINITY],
+    };
+    for (index, r) in &kept {
+        number.clear();
+        let _ = write!(number, "{}", index + 1);
+        for (range, v) in [
+            (&mut extent.e, r.e),
+            (&mut extent.n, r.n),
+            (&mut extent.z, r.z),
+        ] {
+            range[0] = range[0].min(v);
+            range[1] = range[1].max(v);
+        }
+        points.push(SurveyPoint {
+            number: &number,
+            e: r.e,
+            n: r.n,
+            z: r.z,
+            description: &descriptions[usize::from(r.class)],
+            class: PointClass::Ground,
+        });
+    }
+    drop(kept);
+    let version = format!("{}.{}", header.version.0, header.version.1);
+    let source = if header.software.is_empty() {
+        format!("LAS {version}")
+    } else {
+        format!("LAS {version} ({})", header.software)
+    };
+    let kept_count = points.len();
+    let report = LasReport {
+        version,
+        formato_puntos: header.format,
+        software: header.software.clone(),
+        puntos_archivo: header.count,
+        por_clase: (0..=255u8)
+            .filter(|&c| by_class[usize::from(c)] > 0)
+            .map(|c| ClassCount {
+                clase: c,
+                nombre: class_name(c),
+                puntos: by_class[usize::from(c)],
+                conservada: wanted[usize::from(c)],
+            })
+            .collect(),
+        clases_pedidas: classes,
+        retenidos: withheld,
+        conservados: kept_count,
+        descartados: header.count - kept_count as u64,
+        aligerado: thinned,
+        limites: extent,
+        crs_origen: crs_origin,
+        datum_vertical_origen: vertical_origin,
+    };
+    warnings.push(format!(
+        "nube LAS: {kept_count} de {} puntos entran como terreno (clase {}){}",
+        header.count,
+        names.join(", "),
+        report
+            .aligerado
+            .as_ref()
+            .map(|t| format!(", aligerados con --paso {} m", t.paso_m))
+            .unwrap_or_default()
+    ));
+    Ok(LasCloud {
+        points,
+        crs,
+        given,
+        vertical_datum,
+        source,
+        report,
+        warnings,
+    })
+}
+
+#[cfg(test)]
+mod tests;

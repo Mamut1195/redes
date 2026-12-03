@@ -965,6 +965,55 @@ Mutaciones nuevas, todas detectadas con `-Solo`:
 - `puntos-numero-repetido`
 - `levantamiento-cadenas-por-indice`
 - `calidad-sin-quiebres`
+### 4.27 Nube LAS de 5 M puntos de suelo y malla de 4 M nodos (F21-06d)
+
+El 03/12/2026, release, **con batería** (43 % → 27 %, plan «Performance»), mismo equipo que §4.26.
+Banco de F21-00 con `--entrada las|malla` (`redes-app --banco-terreno generar|importar|gpu`) bajo
+la red de 20 000 tramos. La nube la escribe `demo_las` sobre el mismo sitio sintético: LAS 1.4,
+formato 6, WKT compuesto (EPSG:32717 + EGM2008), 6 320 707 registros de los que 5 009 439 son clase
+2 (4 986 de ellos retenidos, que no entran), 1 285 455 de vegetación (3, 4 y 5), 23 251 de techos (6)
+y 2 562 de ruido (7); 181 MB. La malla la escribe `write_grid_json`: 1 647 × 2 438 nodos de 2,49 m
+(4 015 386, 4 863 sin dato en una laguna), 31 MB de `redes.topografia/1` con solo `malla`. Como
+referencia en la misma sesión y con el mismo binario, el levantamiento JSON de 5 M de §4.26. No hay
+«antes» que alternar: antes de F21-06d la nube no entraba y una malla sola de 4 M pasaba del tope de
+1,5 M nodos (`E_TOPO_MALLA`). Los datos grandes se borraron después de medir.
+
+**Importar** (red, leer, triangular, calidad, pirámide y guardar):
+
+| Entrada | Tiempo total | Terreno hasta la pirámide | Guardar | Pico | Vértices · triángulos |
+|---|---:|---:|---:|---:|---:|
+| Levantamiento JSON 5 M (referencia) | 23,4 s | 13,6 s | 9,6 s | 1 568 MB | 5 000 000 · 9 991 006 |
+| Nube LAS, 5 004 453 de suelo | 13,5 s | 10,5 s | 2,7 s | 1 450 MB | 5 004 453 · 10 008 860 |
+| Malla 4 M, celda a celda | 6,5 s | 1,4 s | 4,9 s | 572 MB | 4 010 523 · 8 012 600 |
+
+La nube se lee en bloques de 65 536 registros, así que leer no pesa (0,4 s); el pico es el CDT, como
+en el JSON. La malla no pasa por Delaunay: dos triángulos por celda en 0,4 s. La calidad avisa
+`W_TOPO_TRIANGULOS_LARGOS` en la nube (652 triángulos bajo los techos y el agua, donde no hay suelo:
+F21-06h) y `W_TOPO_TERRAZAS` en las dos (planos de la rejilla y del sintético). Guardar varía con el
+disco (§4.26).
+
+**Abrir y dibujar** (`gpu`, 120 frames de órbita; 60 en WARP; pirámide en caché salvo donde se dice):
+
+| Entrada · adaptador | Abrir | Primer frame | Frame mediana · p95 | fps | RAM pico |
+|---|---:|---:|---:|---:|---:|
+| Nube · AMD Radeon integrada | 1,3 s | 2,7 s | 8,7 · 10,1 ms | 115 | 1 030 MB |
+| Nube · AMD, **sin pirámide** (se construye al abrir, 0,74 s) | 1,2 s | 3,1 s | 8,1 · 9,8 ms | 123 | 1 049 MB |
+| Nube · NVIDIA RTX 3060 | 1,3 s | 2,4 s | 2,8 · 4,0 ms | 351 | 1 005 MB |
+| Nube · WARP | 1,3 s | 6,2 s | 102 · 112 ms | 9,8 | 973 MB |
+| Malla · AMD | 0,27 s | 1,0 s | 7,0 · 8,4 ms | 143 | 712 MB |
+| Malla · NVIDIA | 0,26 s | 1,2 s | 2,6 · 3,4 ms | 388 | 695 MB |
+| Malla · WARP | 0,26 s | 4,7 s | 99 · 108 ms | 10,1 | 654 MB |
+
+Metas de F21 a 5 M: ≥ 30 fps, abrir en menos de 10 s la primera vez y de 3 s después, menos de 2 GB.
+En AMD y NVIDIA se cumplen las tres con la nube y con la malla. En WARP (render por software, sin GPU)
+no: unos 10 fps y primer frame de 4,7–6,2 s, igual que los bancos de 5 M de §4.22–4.25 en WARP. Importar la nube
+(13,5 s, una sola vez) no es abrir: queda por debajo del JSON del mismo tamaño.
+
+**Mutaciones (12, todas detectadas):** `las-retenidos-entran`, `las-clase-byte-equivocado`,
+`las-clase-con-banderas`, `las-sin-escala`, `las-paso-el-mas-alto`, `las-crs-distinto-aceptado`,
+`las-datum-distinto-aceptado`, `las-laz-sin-aviso`, `las-aligerado-sin-fuente`,
+`malla-otra-diagonal`, `malla-cruza-sin-dato`, `malla-sola-por-delaunay`.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

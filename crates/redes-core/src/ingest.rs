@@ -1197,6 +1197,7 @@ fn import_plan_into(
         reprojection: incoming.record(),
         superficie: None,
         triangulation: None,
+        thinning: None,
     });
     if !plan.proyecto.nombre.is_empty() {
         p.name = plan.proyecto.nombre.clone();
@@ -1414,6 +1415,7 @@ pub fn import_dxf_from(
         reprojection: incoming.record(),
         superficie: None,
         triangulation: None,
+        thinning: None,
     });
     p.commit("importar dxf");
     Ok(rep)

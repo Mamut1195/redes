@@ -239,7 +239,7 @@ mod tests {
         let a = proposed.z_at(P2::new(x0 + 5.0, y0 + 5.0)).unwrap();
         let b = proposed.z_at(P2::new(x1 - 5.0, y1 - 5.0)).unwrap();
         assert!((a - b).abs() < 1e-6, "{a} {b}");
-        assert_eq!((a * 2.0).fract(), 0.0);
+        assert!(((a * 2.0).round() - a * 2.0).abs() < 1e-9, "{a}");
         let g = existing.z_at(P2::new(x0 + 5.0, y0 + 5.0)).unwrap();
         assert!((a - g).abs() > 0.1, "platform {a} ground {g}");
         assert_eq!(proposed.z_at(P2::new(756_500.0, 9_786_000.0)), None);

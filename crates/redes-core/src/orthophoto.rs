@@ -597,6 +597,7 @@ pub fn import_orthophoto(
         reprojection: incoming.record(),
         superficie: None,
         triangulation: None,
+        thinning: None,
     });
     p.ortofoto = Some(photo);
     p.commit("importar ortofoto");

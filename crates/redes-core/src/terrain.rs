@@ -366,6 +366,36 @@ impl Terrain {
         })
     }
 
+    /// A terrain over triangles that need no Delaunay (an elevation grid, F21-06d).
+    pub(crate) fn from_triangles(
+        name: &str,
+        vertical_datum: VerticalDatum,
+        points: Vec<SurfacePoint>,
+        tris: Vec<[u32; 3]>,
+    ) -> Terrain {
+        let mut bbox = Bbox::default();
+        for p in &points {
+            bbox.add(p.p2());
+        }
+        let index = IndexSlot::built(TriGrid::build(&points, &tris, bbox));
+        Terrain {
+            name: name.to_string(),
+            version: 1,
+            vertical_datum,
+            points,
+            tris,
+            bbox,
+            constraints: Vec::new(),
+            boundary: None,
+            holes: Vec::new(),
+            survey: None,
+            stored: None,
+            index,
+            lod: LodSlot::default(),
+            shading: ShadingSlot::default(),
+        }
+    }
+
     /// A terrain over a ready mesh (a display copy cut from the pyramid): no triangulation.
     pub(crate) fn from_mesh(
         like: &Terrain,

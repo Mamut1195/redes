@@ -121,6 +121,9 @@ pub struct Fuente {
         skip_serializing_if = "Option::is_none"
     )]
     pub triangulation: Option<String>,
+    /// The thinning asked for at import (`--paso` of a LAS cloud, F21-06d): never silent.
+    #[serde(rename = "aligerado", default, skip_serializing_if = "Option::is_none")]
+    pub thinning: Option<String>,
 }
 
 /// Un nodo del grafo (pozo, cámara, tanque, descarga, captación, válvula, hidrante).

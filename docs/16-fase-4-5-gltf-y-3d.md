@@ -791,6 +791,60 @@ y el archivo `redes.terreno/1` sale igual byte a byte (las pruebas de los demos 
   números), `terrain_file::tests::the_survey_chains_come_back_by_point_number` y las de siempre de topografía, calidad, archivo de terreno y demos,
   que pasan sin cambios. Banco: `redes-app --banco-terreno importar|gpu` con `etapas` (pico y RAM
   actual al cerrar leer, plan, triangular, calidad, pirámide y guardar). Captura en `out/f21-06c`.
+### F21-06d: nubes LAS y mallas grandes
+
+Una nube LiDAR clasificada y una malla de millones de celdas entran como terreno de
+`redes.terreno/1`, con la misma pirámide de teselas, la misma vista y las mismas superficies
+(`--superficie`, F21-07). Cifras en docs/21 §4.27.
+
+- **LAS nativo, LAZ por la skill** (decisión del orquestador en D21, pendiente de ratificar).
+  `importar topografia --archivo nube.las` lee el estándar ASPRS (`redes_core::las`): versiones
+  1.2, 1.3 y 1.4, formatos de punto 0 a 10 con sus bytes extra, escala y desplazamiento de la
+  cabecera, registros variables normales y extendidos. No es un adaptador por programa (D5, D18):
+  la clase ya viene en el archivo y la app no clasifica ni interpreta nada del productor; entran
+  los puntos de `--clases` (2 por omisión) que no estén marcados *withheld*, como `terreno`, con su
+  número de registro y la descripción `LAS clase N (nombre ASPRS)`. El precedente es la ortofoto,
+  que lee GeoTIFF nativo (F21-03). La nube se lee por bloques de 65 536 registros: nunca entera
+  en memoria. LAZ (bit de compresión en el formato o el registro `laszip encoded`) da `E_LAS_LAZ`
+  con la orden para descomprimirla: no hay un decodificador LAZ en el workspace y no se añade
+  ninguna dependencia (la skill descomprime con PDAL, LAStools o `laspy`).
+- **CRS y datum vertical** de la nube: el WKT (también `COMPD_CS`, cuyo `VERT_CS` da el datum:
+  EPSG 3855 = egm2008, 5773 = egm96) o las claves GeoTIFF (3072, 2048 con 1024 = 2, y 4096);
+  si no, `--crs` y `--datum-vertical`. Nube y orden distintos → `E_CRS` o `E_DATUM`; iguales (el
+  mismo sistema aunque uno sea WKT y el otro un código) cuentan como una declaración. Luego la
+  reproyección de siempre (D25).
+- **Aligerado solo si se pide**: `--paso <m>` conserva el punto más bajo de cada celda (empate: el
+  primero del archivo), en el orden del archivo; queda en `topografia.las.aligerado` y en
+  `fuentes[].aligerado`. Sin `--paso` entran todos.
+- **Sobre**: `topografia.las` con versión, formato, software, puntos del archivo, `por_clase`
+  (clase, nombre ASPRS, puntos, conservada), clases pedidas, retenidos, conservados, descartados,
+  límites E/N/Z de lo conservado, origen del CRS y del datum. `fuentes[].formato = "las"`.
+  Errores: `E_LAS_FORMATO` (otra versión, formato fuera de su versión, registro corto, escala
+  nula, archivo cortado), `E_LAS_LAZ`, `E_LAS_SIN_CLASES` (dice qué clases trae) y
+  `E_ARG_INVALID` (`--clases`, `--paso` o `--datum-vertical` sobre un `redes.topografia/1`).
+- **Malla sola, sin Delaunay** (`redes_core::grid_tin`). Una `malla` sin `puntos` se triangula
+  celda a celda: dos triángulos por celda con la diagonal noroeste–sureste, y solo los que tienen
+  sus tres nodos con cota. Un nodo `sin_dato` deja sin triángulos las celdas que toca, en vez del
+  puente que tendía el Delaunay sobre él (D4); el sobre avisa cuántos son y dice la triangulación
+  en `triangulacion_malla` y en `fuentes[].triangulacion`. `z_at` lee ese TIN: dentro de una celda,
+  el plano de la mitad en la que cae el punto. Con `puntos` la malla sigue la regla de mezcla y el
+  CDT de siempre. El tope de nodos sube de 1,5 M a 16 M (`E_TOPO_MALLA`). El terreno de
+  `proyecto cadena` (GLO-30 de Guamote, malla sola) pasa a esta triangulación.
+- **Datos sintéticos** (`redes_core::demo_las` y `demo_terrain::write_grid_json`, solo para
+  pruebas, banco y capturas; ningún comando escribe LAS): el sitio del banco con suelo (clase 2),
+  techos de una urbanización (6), tres estratos de vegetación en dos bosques (3, 4, 5), ruido bajo
+  (7, 15 m bajo el suelo) y retornos retenidos 30 m sobre el suelo, en LAS 1.4 formato 6 con WKT
+  compuesto o LAS 1.2 formato 3 con claves GeoTIFF; y la malla del mismo sitio con un estanque sin
+  dato. Banco: `redes-app --banco-terreno generar|importar|gpu --entrada las|malla --puntos N`.
+- **Pruebas.** `las::tests` (los once formatos en las tres versiones con y sin bytes extra,
+  versiones y formatos fuera del estándar, archivo cortado, LAZ, clases pedidas y retenidos,
+  nube sin suelo, `--paso`, CRS por WKT y por claves con su datum, nube contra `--crs`, datum contra
+  `--datum-vertical`, WKT compuesto, el sitio sintético conserva su suelo y nada más),
+  `grid_tin::tests` (dos triángulos antihorarios por celda, `z_at` es el plano de la mitad, sin
+  dato), `tests/topografia.rs` (malla sola) y `redes-cli/tests/nube_las.rs` con el binario real
+  (suelo solo, CRS de la orden, LAZ, sin clases y versión vieja, aligerado en `fuentes`, opciones de
+  nube sobre un JSON, malla sola, esquema).
+
 ## F21-12 — Detalle por distancia en todo lo que se ve
 
 Una sola regla de nivel de detalle para todo lo que dibuja la vista GPU: piezas paramétricas,

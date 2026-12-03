@@ -23,10 +23,14 @@ fn write_temp(name: &str, content: &str) -> PathBuf {
     path
 }
 
-fn import_json(p: &mut Project, name: &str, doc: &Value) -> Result<(), String> {
+fn import_json(
+    p: &mut Project,
+    name: &str,
+    doc: &Value,
+) -> Result<redes_core::survey::SurveyReport, String> {
     let path = write_temp(name, &doc.to_string());
     let (revision, terrain) = (p.revision, p.terrain.as_ref().map(|t| t.points.len()));
-    let r = import_survey(p, &path).map(|_| ());
+    let r = import_survey(p, &path);
     let _ = std::fs::remove_file(&path);
     if r.is_err() {
         assert_eq!(
@@ -386,13 +390,35 @@ fn a_grid_alone_becomes_a_tin_and_skips_nodata() {
         v
     });
     let mut p = Project::new("dem", "EPSG:32717");
-    import_json(&mut p, "dem", &doc).unwrap();
+    let rep = import_json(&mut p, "dem", &doc).unwrap();
     let t = p.terrain.as_ref().unwrap();
-    assert_eq!(t.points.len(), 15);
+    // F21-06d: a grid alone is triangulated cell by cell and no triangle bridges the nodata node,
+    // so the north-west corner node, whose only cell touches it, is left out too.
+    assert_eq!(t.points.len(), 14);
+    assert_eq!(t.tris.len(), 18 - 6);
     assert_eq!(t.vertical_datum, VerticalDatum::Egm2008);
     assert_eq!(
         t.survey.as_ref().unwrap().grid.as_ref().unwrap().nodes_used,
-        15
+        14
+    );
+    assert_eq!(t.z_at(P2::new(760_030.0, 9_796_060.0)), None);
+    assert_eq!(
+        rep.triangulacion_malla,
+        Some(redes_core::grid_tin::DIAGONAL)
+    );
+    assert!(
+        rep.avisos
+            .iter()
+            .any(|a| a.starts_with("1 nodo(s) de la malla sin dato"))
+    );
+    assert!(!rep.avisos.iter().any(|a| a.contains("casco convexo")));
+    let fuente = p.fuentes.last().unwrap();
+    assert!(
+        fuente
+            .triangulation
+            .as_deref()
+            .unwrap()
+            .contains("noroeste–sureste")
     );
 }
 

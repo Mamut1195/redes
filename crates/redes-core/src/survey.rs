@@ -14,6 +14,7 @@ use crate::geom::P2;
 use crate::ingest::{
     IncomingCrs, SourceCrs, check_coordinates, check_vertical_datum, incoming_crs,
 };
+use crate::las::{LasOptions, LasReport};
 use crate::model::{Fuente, Project};
 use crate::surfaces::SurfaceImport;
 use crate::survey_points::{IndexTable, NumberIndex, NumberList, SurveyPoints, mix};
@@ -31,9 +32,10 @@ pub const SURVEY_SCHEMA: &str = "redes.topografia/1";
 const SAME_PLACE_M: f64 = 0.001;
 /// Two heights closer than this are the same height.
 const SAME_HEIGHT_M: f64 = 0.001;
-/// Grid nodes accepted at most: a DEM covers far more than a project needs, so a grid this big is
-/// one that was not cropped to the site.
-const GRID_NODES_MAX: usize = 1_500_000;
+/// Grid nodes accepted at most (4 000 × 4 000): a DEM covers far more than a project needs, so a
+/// grid this big is one that was not cropped to the site. A grid alone is triangulated cell by
+/// cell, so 4 M nodes cost what 4 M survey points cost (F21-06d).
+const GRID_NODES_MAX: usize = 16_000_000;
 /// Examples listed in an error message; the count says how many there are in all.
 const EXAMPLES: usize = 8;
 
@@ -97,6 +99,43 @@ pub struct ElevationGrid {
     pub source: String,
 }
 
+impl ElevationGrid {
+    fn has_height(&self, z: f64) -> bool {
+        z.is_finite() && self.nodata.is_none_or(|nd| z != nd)
+    }
+
+    fn geometry(&self) -> crate::grid_tin::GridGeometry {
+        crate::grid_tin::GridGeometry {
+            northwest_e: self.northwest_center_e,
+            northwest_n: self.northwest_center_n,
+            cell_m: self.cell_m,
+            rows: self.rows,
+            cols: self.cols,
+        }
+    }
+
+    fn checked(&self) -> Result<(), String> {
+        if !(self.cell_m.is_finite() && self.cell_m > 0.0) {
+            return Err(format!(
+                "E_TOPO_MALLA: celda_m = {}; debe ser un tamaño de celda positivo en metros",
+                self.cell_m
+            ));
+        }
+        if self.rows == 0
+            || self.cols == 0
+            || self.rows.saturating_mul(self.cols) != self.values.len()
+        {
+            return Err(format!(
+                "E_TOPO_MALLA: filas × columnas = {} × {} y hay {} valores; deben coincidir",
+                self.rows,
+                self.cols,
+                self.values.len()
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// What the import read and built, for the CLI envelope.
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct SurveyReport {
@@ -123,6 +162,13 @@ pub struct SurveyReport {
     /// `--sin-terrazas` (F21-08): the flat triangles before and after, and the edges flipped.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sin_terrazas: Option<TerraceFlips>,
+    /// How a grid alone was triangulated (F21-06d); absent when the grid went through the CDT
+    /// with survey points.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub triangulacion_malla: Option<&'static str>,
+    /// What a LAS cloud brought and what was kept of it (F21-06d).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub las: Option<LasReport>,
     pub avisos: Vec<String>,
     /// Quality and density of the survey (F21-04); the CLI puts it in its own `calidad` block.
     #[serde(skip)]
@@ -182,21 +228,38 @@ pub fn import_survey_into(
     quality: &QualityOptions,
     asked: &SurfaceImport,
 ) -> Result<SurveyReport, String> {
+    import_terrain(p, path, given, quality, asked, &LasOptions::default())
+}
+
+/// [`import_survey_into`] of a `redes.topografia/1` or an ASPRS LAS cloud, with what the command
+/// line asks of the cloud (F21-06d).
+pub fn import_terrain(
+    p: &mut Project,
+    path: &Path,
+    given: &SourceCrs,
+    quality: &QualityOptions,
+    asked: &SurfaceImport,
+    las: &LasOptions,
+) -> Result<SurveyReport, String> {
     let target = p.import_target(asked)?;
     let base = match (&target.name, target.add) {
         (Some(name), true) => p.surface(name),
         _ => None,
     };
-    let file = std::fs::File::open(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
-    let parsed = serde_json::from_reader(std::io::BufReader::with_capacity(1 << 20, file));
-    let survey = checked(parsed, || {
-        let file = std::fs::File::open(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
-        declared_schema(serde_json::from_reader(std::io::BufReader::new(file)))
-    })?;
+    let delivery = read_delivery(path, given, las)?;
     stage_done("leer");
     let was_empty = p.is_empty();
-    let (mut terrain, mut report, incoming) =
-        terrain_from(p, survey, path, given, quality, base, asked.flip_terraces)?;
+    let (mut terrain, mut report, incoming) = terrain_from(
+        p,
+        delivery.file,
+        path,
+        &delivery.given,
+        quality,
+        base,
+        asked.flip_terraces,
+    )?;
+    report.avisos.splice(0..0, delivery.warnings);
+    report.las = delivery.las;
     if let Some(name) = target.name {
         terrain.name = name;
     }
@@ -204,6 +267,12 @@ pub fn import_survey_into(
     terrain.ensure_pyramid();
     stage_done("piramide");
     p.crs = incoming.project_crs.clone();
+    let triangulation: Vec<String> = report
+        .triangulacion_malla
+        .map(|d| format!("malla: {d}"))
+        .into_iter()
+        .chain(report.sin_terrazas.map(|f| f.source_note()))
+        .collect();
     p.fuentes.push(Fuente {
         app: terrain
             .survey
@@ -212,12 +281,22 @@ pub fn import_survey_into(
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "topografía".into()),
         archivo: path.display().to_string(),
-        formato: "topografia".into(),
+        formato: if report.las.is_some() {
+            "las"
+        } else {
+            "topografia"
+        }
+        .into(),
         importado_en: crate::ingest::today(),
         crs: Some(incoming.reprojection.source.id.clone()),
         reprojection: incoming.record(),
         superficie: Some(terrain.name.clone()),
-        triangulation: report.sin_terrazas.map(|f| f.source_note()),
+        triangulation: (!triangulation.is_empty()).then(|| triangulation.join("; ")),
+        thinning: report
+            .las
+            .as_ref()
+            .and_then(|l| l.aligerado.as_ref())
+            .map(|t| t.source_note()),
     });
     p.put_surface(terrain);
     report.referencia = p.reference_surface_name() == Some(report.superficie.as_str());
@@ -226,6 +305,59 @@ pub fn import_survey_into(
     }
     p.commit("importar topografia");
     Ok(report)
+}
+
+/// A delivery read into the contract, with the `--crs` left to apply and what it warned of.
+struct Delivery {
+    file: SurveyFile,
+    given: SourceCrs,
+    las: Option<LasReport>,
+    warnings: Vec<String>,
+}
+
+/// A LAS cloud becomes a survey of `terreno` points and nothing else (no breaklines, boundary,
+/// holes or grid); anything else is read as `redes.topografia/1`.
+fn read_delivery(path: &Path, given: &SourceCrs, las: &LasOptions) -> Result<Delivery, String> {
+    if crate::las::is_las(path) {
+        let cloud = crate::las::read_cloud(path, las, given)?;
+        let name = path
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default();
+        return Ok(Delivery {
+            file: SurveyFile {
+                schema: SURVEY_SCHEMA.into(),
+                name,
+                crs: cloud.crs,
+                transformation: String::new(),
+                vertical_datum: cloud.vertical_datum,
+                source: cloud.source,
+                points: cloud.points,
+                breaklines: Vec::new(),
+                boundary: NumberList::default(),
+                holes: Vec::new(),
+                grid: None,
+            },
+            given: cloud.given,
+            las: Some(cloud.report),
+            warnings: cloud.warnings,
+        });
+    }
+    if !las.is_default() {
+        return Err("E_ARG_INVALID: --clases, --paso y --datum-vertical son solo para nubes LAS; un redes.topografia/1 dice la clase de cada punto y su datum_vertical en el archivo".into());
+    }
+    let file = std::fs::File::open(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
+    let parsed = serde_json::from_reader(std::io::BufReader::with_capacity(1 << 20, file));
+    let survey = checked(parsed, || {
+        let file = std::fs::File::open(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
+        declared_schema(serde_json::from_reader(std::io::BufReader::new(file)))
+    })?;
+    Ok(Delivery {
+        file: survey,
+        given: given.clone(),
+        las: None,
+        warnings: Vec::new(),
+    })
 }
 
 /// The terrain a `redes.topografia/1` text describes, checked against the project it would go
@@ -297,21 +429,6 @@ fn terrain_from(
         Some(t) => Some(join_survey(t, &mut file)?),
         None => None,
     };
-    let base_survey = base.and_then(|t| t.survey.as_ref());
-    let (plan, chains) = plan_tin(
-        &file.points,
-        &SurveyChains::of(base_survey, &file),
-        file.grid.as_ref(),
-        &mut avisos,
-    )?;
-    if plan.input.points.len() > MAX_TIN_POINTS {
-        return Err(format!(
-            "E_TOPO_GRANDE: {} puntos entrarían al TIN y el máximo es {MAX_TIN_POINTS}; parta el levantamiento por zonas o aligérelo en origen",
-            plan.input.points.len()
-        ));
-    }
-    avisos.extend(incoming.adopted.clone());
-
     let name = if file.name.is_empty() {
         path.file_stem()
             .map(|s| s.to_string_lossy().to_string())
@@ -319,21 +436,23 @@ fn terrain_from(
     } else {
         file.name.clone()
     };
+    let Built {
+        mut terrain,
+        chains,
+        grid_use,
+        facts,
+        grid_triangulation,
+    } = match file.grid.as_ref() {
+        Some(grid) if file.points.is_empty() && base.is_none() => {
+            grid_alone(&name, file.vertical_datum, grid, &mut avisos)?
+        }
+        _ => surveyed(&name, &file, base, &mut avisos)?,
+    };
+    avisos.extend(incoming.adopted.clone());
     let mut por_clase = HashMap::new();
     for i in 0..file.points.len() {
         *por_clase.entry(file.points.class(i).key()).or_insert(0) += 1;
     }
-    let TinPlan {
-        input,
-        names,
-        grid_use,
-        facts,
-    } = plan;
-    stage_done("plan");
-    let mut terrain = Terrain::triangulate(&name, file.vertical_datum, input)
-        .map_err(|c| names.crossing_error(&c.edges, &file.points))?;
-    drop(names);
-    stage_done("triangular");
     if terrain.tris.is_empty() {
         return Err(
             "E_TOPO_VACIA: no queda ningún triángulo: los puntos son colineales o el contorno no encierra ninguno"
@@ -362,6 +481,7 @@ fn terrain_from(
         triangulos: terrain.tris.len(),
         puntos_previos: previous_points,
         sin_terrazas: flips,
+        triangulacion_malla: grid_triangulation,
         avisos,
         ..SurveyReport::default()
     };
@@ -378,6 +498,102 @@ fn terrain_from(
     report.calidad_ms = t0.elapsed().as_secs_f64() * 1000.0;
     stage_done("calidad");
     Ok((terrain, report, incoming))
+}
+
+/// The TIN of a delivery and what the survey keeps of how it was built.
+struct Built {
+    terrain: Terrain,
+    chains: ResolvedChains,
+    grid_use: Option<GridUse>,
+    facts: ImportFacts,
+    grid_triangulation: Option<&'static str>,
+}
+
+/// Survey points (with the grid around them, if any) through the constrained Delaunay.
+fn surveyed(
+    name: &str,
+    file: &SurveyFile,
+    base: Option<&Terrain>,
+    avisos: &mut Vec<String>,
+) -> Result<Built, String> {
+    let base_survey = base.and_then(|t| t.survey.as_ref());
+    let (plan, chains) = plan_tin(
+        &file.points,
+        &SurveyChains::of(base_survey, file),
+        file.grid.as_ref(),
+        avisos,
+    )?;
+    if plan.input.points.len() > MAX_TIN_POINTS {
+        return Err(format!(
+            "E_TOPO_GRANDE: {} puntos entrarían al TIN y el máximo es {MAX_TIN_POINTS}; parta el levantamiento por zonas o aligérelo en origen",
+            plan.input.points.len()
+        ));
+    }
+    let TinPlan {
+        input,
+        names,
+        grid_use,
+        facts,
+    } = plan;
+    stage_done("plan");
+    let terrain = Terrain::triangulate(name, file.vertical_datum, input)
+        .map_err(|c| names.crossing_error(&c.edges, &file.points))?;
+    drop(names);
+    stage_done("triangular");
+    Ok(Built {
+        terrain,
+        chains,
+        grid_use,
+        facts,
+        grid_triangulation: None,
+    })
+}
+
+/// A grid with no survey points: two triangles per cell, no Delaunay (F21-06d).
+fn grid_alone(
+    name: &str,
+    vertical_datum: VerticalDatum,
+    grid: &ElevationGrid,
+    avisos: &mut Vec<String>,
+) -> Result<Built, String> {
+    grid.checked()?;
+    if grid.values.len() > GRID_NODES_MAX {
+        return Err(format!(
+            "E_TOPO_MALLA: la malla tiene {} nodos (máximo {GRID_NODES_MAX}); recorte la malla a la zona del proyecto",
+            grid.values.len()
+        ));
+    }
+    let tin = crate::grid_tin::triangulate(&grid.geometry(), &grid.values, |z| grid.has_height(z));
+    stage_done("plan");
+    if tin.nodata_nodes > 0 {
+        avisos.push(format!(
+            "{} nodo(s) de la malla sin dato: las celdas que los tocan quedan sin triángulos y sin cota",
+            tin.nodata_nodes
+        ));
+    }
+    let nodes_used = tin.points.len();
+    let terrain = Terrain::from_triangles(name, vertical_datum, tin.points, tin.tris);
+    stage_done("triangular");
+    Ok(Built {
+        terrain,
+        chains: ResolvedChains {
+            breaklines: Vec::new(),
+            boundary: Vec::new(),
+            holes: Vec::new(),
+        },
+        grid_use: Some(GridUse {
+            source: grid.source.clone(),
+            cell_m: grid.cell_m,
+            rows: grid.rows,
+            cols: grid.cols,
+            nodes_used,
+        }),
+        facts: ImportFacts {
+            duplicates: Vec::new(),
+            check_breaklines: false,
+        },
+        grid_triangulation: Some(crate::grid_tin::DIAGONAL),
+    })
 }
 
 /// `--agregar` (F21-07): the surface's own survey goes in front of the file's, in the project's
@@ -1055,21 +1271,7 @@ fn grid_nodes(
     boundary: Option<&ClipRing>,
     holes: &[ClipRing],
 ) -> Result<Vec<SurfacePoint>, String> {
-    if !(grid.cell_m.is_finite() && grid.cell_m > 0.0) {
-        return Err(format!(
-            "E_TOPO_MALLA: celda_m = {}; debe ser un tamaño de celda positivo en metros",
-            grid.cell_m
-        ));
-    }
-    if grid.rows == 0 || grid.cols == 0 || grid.rows.saturating_mul(grid.cols) != grid.values.len()
-    {
-        return Err(format!(
-            "E_TOPO_MALLA: filas × columnas = {} × {} y hay {} valores; deben coincidir",
-            grid.rows,
-            grid.cols,
-            grid.values.len()
-        ));
-    }
+    grid.checked()?;
     let cell = grid.cell_m;
     let mut occupied: HashSet<(i64, i64)> = HashSet::new();
     let mut mark = |p: P2| {
@@ -1096,13 +1298,11 @@ fn grid_nodes(
     for row in 0..grid.rows {
         for col in 0..grid.cols {
             let z = grid.values[row * grid.cols + col];
-            if grid.nodata.is_some_and(|nd| z == nd) || !z.is_finite() {
+            if !grid.has_height(z) {
                 continue;
             }
-            let p = P2::new(
-                grid.northwest_center_e + col as f64 * cell,
-                grid.northwest_center_n - row as f64 * cell,
-            );
+            let (e, n) = grid.geometry().node(row, col);
+            let p = P2::new(e, n);
             let outside = boundary.as_ref().is_some_and(|b| !b.contains(p));
             let in_hole = holes.iter().any(|h| h.contains(p));
             if outside || in_hole || near_survey(p) {
