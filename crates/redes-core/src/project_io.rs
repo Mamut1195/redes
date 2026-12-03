@@ -533,6 +533,10 @@ mod tests {
                 index_every: 10,
                 labels: false,
             },
+            density: crate::terrain_quality::DensitySettings {
+                shown: true,
+                max_edge_m: 30.0,
+            },
         };
         p.terrain_look = Some(look);
         save(&p, &path).unwrap();

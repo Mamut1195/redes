@@ -72,7 +72,8 @@ Un campo que no está en la tabla → `E_FMT_CAMPO`. Una clase o un datum fuera 
 
 Avisos (no fallan): sin contorno (el TIN cubre el casco convexo y en las concavidades no hay
 medida), puntos `quiebre` fuera de toda línea, puntos `contorno` fuera de todo polígono,
-duplicados exactos, datum no declarado frente a uno declarado.
+datum no declarado frente a uno declarado. Los de calidad (duplicados, triángulos largos,
+espigas…) van aparte, como `W_TOPO_*` (§8.1).
 
 ### Qué hace la app con el archivo
 
@@ -95,7 +96,8 @@ duplicados exactos, datum no declarado frente a uno declarado.
 5. Arma `quiebres`, `contorno` y `huecos` (§4.2).
 6. Escribe el archivo y valida en un proyecto de prueba:
    `redes -p out\prueba.redes --dry-run importar topografia --archivo topografia.json`; corrige con
-   los diagnósticos y repite; luego sin `--dry-run` en el proyecto real.
+   los diagnósticos y repite; luego sin `--dry-run` en el proyecto real. Lee el bloque
+   `calidad` y los avisos `W_TOPO_*` (§8.1) y llévalos al usuario.
 7. Mira el resultado: `redes -p <proyecto> vista --salida out\vista.svg` o la app
    (`--snap out\topo.png --scene iso`). Una quebrada rellena o triángulos sobre un patio dicen que
    falta un quiebre o un contorno.
@@ -335,4 +337,29 @@ por eso ese comando ya no existe y la topografía solo entra por este contrato.
 - líneas de quiebre (cuántas, de qué códigos), contorno sí/no, huecos;
 - puntos que no entraron y por qué (sin cota, coincidentes);
 - avisos de la CLI (`detalle` de `importar topografia`);
+- la calidad del levantamiento (§8.1), con las ubicaciones;
 - la vista generada.
+
+### 8.1 Calidad del levantamiento (`calidad` y `W_TOPO_*`, F21-04)
+
+`importar topografia` (y `reimportar` si el plan trae `terreno`) devuelve en `data.calidad`
+los umbrales usados y cada comprobación con su `total` y las 10 primeras `ubicaciones` (E, N,
+cota, `valor` y `puntos`: los números del origen), y un aviso `W_TOPO_*` por cada una que
+encontró algo, con la misma lista en `details`. **Son avisos: la topografía ya se importó tal
+cual (`ok: true`) y Redes no corrige, rellena, suaviza ni reclasifica nada (D4).** Tú tampoco:
+muéstraselos al usuario con sus coordenadas y pregúntale.
+
+| Aviso | Qué mira (umbral por omisión) | Qué preguntar |
+|---|---|---|
+| `W_TOPO_DUPLICADOS` | puntos con la planta y la cota de otro (1 mm): entran una vez | ¿se tomó dos veces el mismo punto o se copió una fila? Si es un error, que se quite en el origen |
+| `W_TOPO_CASI_COINCIDENTES` | dos vértices a menos de `--tolerancia-planta` (5 cm) con cotas distintas (> 1 mm); `valor` es la distancia y `dz_m` la diferencia | ¿es una cara vertical (muro, bordillo, cuneta) que debería ir como línea de quiebre, o el mismo punto medido dos veces con otra cota? Cuál vale lo decide el usuario |
+| `W_TOPO_TRIANGULOS_LARGOS` | triángulos con un lado de más de `--lado-max` (50 m): **zona con pocos puntos**; `valor` es el lado | ¿la zona no se midió (quebrada, propiedad cerrada) o falta una parte del archivo? Ahí la cota es una interpolación larga: si la red pasa por ahí, conviene medir más |
+| `W_TOPO_ESPIGAS` | vértices por encima (`valor` > 0) o por debajo (< 0) de **todos** sus vecinos por más de `--espiga` (2 m) | ¿altura de jalón, cota mal digitada, o algo real (un poste, un pozo que no debía ser `terreno`, una cima)? Si es un objeto, la clase es `excluido` (§4.1) |
+| `W_TOPO_QUIEBRE_FUERA` | un tramo de línea de quiebre sin superficie debajo (fuera del contorno o en un hueco): ahí no cuenta | ¿el contorno es el correcto o la línea es de otro levantamiento? |
+| `W_TOPO_ZONAS_SIN_PUNTOS` | celdas de `--celda-densidad` (100 m = 1 ha) con el centro sobre la superficie y ningún vértice; `densidad` da además mín., mediana y máx. en puntos/ha | igual que los triángulos largos |
+
+Los umbrales son una **convención de revisión, no una norma**: si el usuario trabaja con otra
+escala (un levantamiento 1:500 en ciudad, un MDT de 30 m en campo), repite con los suyos
+(`--lado-max 20`, `--espiga 1`…). Un MDT en rejilla tiene triángulos del tamaño de su celda
+por diseño: con `celda_m` 30 los lados llegan a 42 m. En la app, **Terreno → Densidad del
+levantamiento** marca las mismas zonas sobre el terreno con el lado máximo que elija el usuario.

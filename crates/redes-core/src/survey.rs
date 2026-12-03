@@ -20,6 +20,7 @@ use crate::terrain::{
     Terrain, TinInput, VerticalDatum, segments_cross,
 };
 use crate::terrain_file::MAX_TIN_POINTS;
+use crate::terrain_quality::{BreaklineSpan, ImportFacts, Location, QualityOptions, SurveyQuality};
 
 pub const SURVEY_SCHEMA: &str = "redes.topografia/1";
 
@@ -101,6 +102,12 @@ pub struct SurveyReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reproyeccion: Option<String>,
     pub avisos: Vec<String>,
+    /// Quality and density of the survey (F21-04); the CLI puts it in its own `calidad` block.
+    #[serde(skip)]
+    pub calidad: SurveyQuality,
+    /// What those checks took, for the bench.
+    #[serde(skip)]
+    pub calidad_ms: f64,
 }
 
 /// Reads, validates and triangulates a `redes.topografia/1` file into the project's terrain, and
@@ -118,6 +125,16 @@ pub fn import_survey_from(
     path: &Path,
     given: &SourceCrs,
 ) -> Result<SurveyReport, String> {
+    import_survey_with(p, path, given, &QualityOptions::default())
+}
+
+/// [`import_survey_from`] with the user's thresholds for the quality report (F21-04).
+pub fn import_survey_with(
+    p: &mut Project,
+    path: &Path,
+    given: &SourceCrs,
+    quality: &QualityOptions,
+) -> Result<SurveyReport, String> {
     let file = std::fs::File::open(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
     let parsed = serde_json::from_reader(std::io::BufReader::with_capacity(1 << 20, file));
     let survey = checked(parsed, || {
@@ -125,7 +142,7 @@ pub fn import_survey_from(
         declared_schema(serde_json::from_reader(std::io::BufReader::new(file)))
     })?;
     let was_empty = p.is_empty();
-    let (terrain, report, incoming) = terrain_from(p, survey, path, given)?;
+    let (terrain, report, incoming) = terrain_from(p, survey, path, given, quality)?;
     terrain.ensure_pyramid();
     p.crs = incoming.project_crs.clone();
     p.fuentes.push(Fuente {
@@ -159,7 +176,14 @@ pub fn survey_terrain(
     let survey = checked(serde_json::from_str(text), || {
         declared_schema(serde_json::from_str(text))
     })?;
-    terrain_from(p, survey, path, &SourceCrs::default()).map(|(t, r, _)| (t, r))
+    terrain_from(
+        p,
+        survey,
+        path,
+        &SourceCrs::default(),
+        &QualityOptions::default(),
+    )
+    .map(|(t, r, _)| (t, r))
 }
 
 fn terrain_from(
@@ -167,6 +191,7 @@ fn terrain_from(
     mut file: SurveyFile,
     path: &Path,
     given: &SourceCrs,
+    quality: &QualityOptions,
 ) -> Result<(Terrain, SurveyReport, IncomingCrs), String> {
     const ORIGIN: &str = "la topografía";
     let incoming = incoming_crs(p, &file.crs, &file.transformation, given, ORIGIN)?;
@@ -225,6 +250,7 @@ fn terrain_from(
         vertex_number,
         edge_origin,
         grid_use,
+        facts,
     } = plan;
     let mut terrain = Terrain::triangulate(&name, file.vertical_datum, input)
         .map_err(|c| crossing_error(&c.edges, &vertex_number, &edge_origin))?;
@@ -234,7 +260,7 @@ fn terrain_from(
                 .into(),
         );
     }
-    let report = SurveyReport {
+    let mut report = SurveyReport {
         nombre: name,
         crs: incoming.project_crs.clone(),
         reproyeccion: incoming.record(),
@@ -248,6 +274,7 @@ fn terrain_from(
         vertices_tin: terrain.points.len(),
         triangulos: terrain.tris.len(),
         avisos,
+        ..SurveyReport::default()
     };
     terrain.survey = Some(Survey {
         source: file.source,
@@ -257,6 +284,9 @@ fn terrain_from(
         holes: file.holes,
         grid: grid_use,
     });
+    let t0 = std::time::Instant::now();
+    report.calidad = crate::terrain_quality::assess(&terrain, quality, facts);
+    report.calidad_ms = t0.elapsed().as_secs_f64() * 1000.0;
     Ok((terrain, report, incoming))
 }
 
@@ -324,6 +354,8 @@ struct TinPlan {
     /// For each constraint edge, the chain it comes from.
     edge_origin: HashMap<[u32; 2], String>,
     grid_use: Option<GridUse>,
+    /// What the quality report needs and the TIN no longer shows (F21-04).
+    facts: ImportFacts,
 }
 
 fn plan_tin(file: &SurveyFile, avisos: &mut Vec<String>) -> Result<TinPlan, String> {
@@ -332,7 +364,9 @@ fn plan_tin(file: &SurveyFile, avisos: &mut Vec<String>) -> Result<TinPlan, Stri
         of_point: vertex_of_point,
         mut points,
         numbers: vertex_number,
-    } = tin_vertices(&file.points, avisos)?;
+        repeats,
+    } = tin_vertices(&file.points)?;
+    let mut breakline_spans = Vec::new();
 
     let mut constraints: Vec<[u32; 2]> = Vec::new();
     let mut edge_origin = HashMap::new();
@@ -359,6 +393,12 @@ fn plan_tin(file: &SurveyFile, avisos: &mut Vec<String>) -> Result<TinPlan, Stri
             }
             constraints.push([a, b]);
             edge_origin.insert(edge_key(a, b), who.clone());
+            let ends = [pair[0], pair[1]].map(|i| &file.points[i]);
+            breakline_spans.push(BreaklineSpan {
+                line: who.clone(),
+                numbers: ends.map(|q| q.number.clone()),
+                ends: ends.map(|q| SurfacePoint::new(q.e, q.n, q.z)),
+            });
         }
         in_breakline.extend(idx);
     }
@@ -446,6 +486,10 @@ fn plan_tin(file: &SurveyFile, avisos: &mut Vec<String>) -> Result<TinPlan, Stri
         vertex_number,
         edge_origin,
         grid_use,
+        facts: ImportFacts {
+            duplicates: repeats,
+            breakline_spans,
+        },
     })
 }
 
@@ -500,9 +544,11 @@ struct TinVertices {
     of_point: Vec<Option<u32>>,
     points: Vec<SurfacePoint>,
     numbers: Vec<Option<String>>,
+    /// Points with the plan and height of an earlier one: the TIN keeps the earlier one.
+    repeats: Vec<Location>,
 }
 
-fn tin_vertices(points: &[SurveyPoint], avisos: &mut Vec<String>) -> Result<TinVertices, String> {
+fn tin_vertices(points: &[SurveyPoint]) -> Result<TinVertices, String> {
     let mut vertex_of_point = vec![None; points.len()];
     let mut tin = Vec::new();
     let mut numbers = Vec::new();
@@ -526,7 +572,14 @@ fn tin_vertices(points: &[SurveyPoint], avisos: &mut Vec<String>) -> Result<TinV
                         f.number, f.z, q.number, q.z
                     ));
                 } else {
-                    repeats.push(format!("{} = {}", q.number, f.number));
+                    repeats.push(Location {
+                        e: q.e,
+                        n: q.n,
+                        z: Some(q.z),
+                        value: plan_of(q).dist(plan_of(f)),
+                        numbers: vec![q.number.clone(), f.number.clone()],
+                        ..Location::default()
+                    });
                     vertex_of_point[i] = vertex_of_point[first];
                 }
             }
@@ -545,17 +598,11 @@ fn tin_vertices(points: &[SurveyPoint], avisos: &mut Vec<String>) -> Result<TinV
             examples(&clashes)
         ));
     }
-    if !repeats.is_empty() {
-        avisos.push(format!(
-            "{} punto(s) repiten planta y cota de otro y entran una sola vez: {}",
-            repeats.len(),
-            examples(&repeats)
-        ));
-    }
     Ok(TinVertices {
         of_point: vertex_of_point,
         points: tin,
         numbers,
+        repeats,
     })
 }
 

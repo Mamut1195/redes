@@ -27,6 +27,7 @@ use redes_core::seleccion::RejillaSeleccion;
 use redes_core::terrain::Terrain;
 use redes_core::terrain_contours::{self, ContourOverlay, ContourSet};
 use redes_core::terrain_look::{Ramp, TerrainLook, terrain_height_range};
+use redes_core::terrain_quality::{self, SparseMask};
 use redes_core::view::{self, Camera, Layers, Opciones, Prim, Scene};
 use redes_core::works_window::{self, WorksMask, WorksStyle, WorksVisible};
 use rune::tok::type_;
@@ -188,6 +189,8 @@ struct State {
     /// The window those make, and what it was made from: a camera move does not remake it.
     works_window: Option<Arc<WorksMask>>,
     works_key: Option<WorksKey>,
+    /// The sparse zones the «Densidad» layer marks, built from the full TIN when it is on (F21-04).
+    sparse_mask: Option<Arc<SparseMask>>,
 }
 
 /// What the works window depends on.
@@ -227,6 +230,8 @@ impl WorksKey {
 /// The works window's grid has at most this many cells a side: a texture every adapter Rune opens
 /// can hold.
 const WORKS_MASK_SIDE: u32 = 4096;
+/// The «Densidad» layer's grid, likewise.
+const SPARSE_MASK_SIDE: u32 = 4096;
 
 /// Lo que define la malla del pase 3D. La cámara, la selección y los modos de detalle no entran:
 /// la malla se dibuja con su color de material y la exageración vertical va en la matriz.
@@ -335,6 +340,7 @@ impl State {
             contour_set: None,
             works_window: None,
             works_key: None,
+            sparse_mask: None,
         };
         estado.terrain_heights = estado.project.terrain.as_ref().map(terrain_height_range);
         estado.terrain_look =
@@ -435,10 +441,12 @@ impl State {
         }
         self.refresh_works_window();
         self.refresh_contour_set();
+        self.refresh_sparse_mask();
         if let Ok(mut g) = self.geom.lock() {
             g.works_window = self.works_window.clone();
             g.works_style = self.works_style;
             g.contours = self.contour_set.clone();
+            g.density = self.sparse_mask.clone();
         }
         let biblioteca_rota = self.bib.is_none() && self.project.biblioteca.is_some();
         self.aviso_modelos = biblioteca_rota
@@ -452,6 +460,7 @@ impl State {
                 works_window: self.works_window.clone(),
                 works_style: self.works_style,
                 contours: self.contour_overlay(true),
+                density: self.sparse_mask.clone(),
                 ..self.opts.clone()
             };
             self.scene = view::build_with_library(
@@ -533,6 +542,34 @@ impl State {
                 self.contour_set.take()
             }
             Some(t) => ContourSet::new(t, settings.interval_m).map(Arc::new),
+            None => None,
+        };
+    }
+
+    /// The «Densidad» layer's mask for the user's threshold (F21-04), remade only when the
+    /// threshold or the surface changes; none while the layer is off, so its memory goes.
+    fn refresh_sparse_mask(&mut self) {
+        let settings = self.terrain_look.density;
+        let terrain = self.project.terrain.as_ref().filter(|_| settings.shown);
+        self.sparse_mask = match terrain {
+            Some(t)
+                if self
+                    .sparse_mask
+                    .as_ref()
+                    .is_some_and(|m| m.fits(t, settings.max_edge_m)) =>
+            {
+                self.sparse_mask.take()
+            }
+            Some(t) => {
+                let origin =
+                    redes_core::geom::P2::new(self.project.origin.x, self.project.origin.y);
+                Some(Arc::new(SparseMask::build(
+                    t,
+                    origin,
+                    settings.max_edge_m,
+                    SPARSE_MASK_SIDE,
+                )))
+            }
             None => None,
         };
     }
@@ -1285,6 +1322,16 @@ fn crs_label(p: &Project) -> &str {
     if p.crs.is_empty() { "—" } else { &p.crs }
 }
 
+/// The survey's density around the object, while the «Densidad» layer is on (F21-04): points per
+/// hectare on its one-hectare grid, or «—» where there is no surface.
+fn survey_density_row(s: &State, at: redes_core::geom::P2) -> Option<El> {
+    let mask = s.sparse_mask.as_ref()?;
+    let value = mask
+        .points_per_ha(at)
+        .map_or_else(|| "—".to_string(), |d| format!("{d:.0} pts/ha"));
+    Some(kv("densidad levantamiento", value).key("inspector-densidad"))
+}
+
 /// Latitude and longitude on the project's own datum (F21-10); nothing when its CRS cannot be
 /// read, never a guess.
 fn latitude_longitude_rows(p: &Project, at: redes_core::geom::P2) -> Vec<El> {
@@ -1673,6 +1720,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             right = right.child(kv("N", format!("{:.3}", n.pos.y)));
             right = right.children(latitude_longitude_rows(&s.project, n.pos));
             right = right.child(kv("cota terreno", metros(n.cota_terreno(), 3)));
+            right = right.children(survey_density_row(s, n.pos));
             right = right.child(kv("cota tapa", metros(n.cota_tapa(), 3)));
             right = right.child(kv("cota solera", metros(n.cota_solera(), 3)));
             right = right.child(kv("altura", metros(n.altura_dato(), 2)));
@@ -2112,6 +2160,10 @@ fn look_from_args(base: TerrainLook, args: &[String]) -> TerrainLook {
     if let Some(o) = value("--rampa-opacidad").and_then(|v| v.parse().ok()) {
         look.ramp_opacity = o;
     }
+    if let Some(m) = value("--densidad").and_then(|v| v.parse::<f64>().ok()) {
+        look.density.shown = true;
+        look.density.max_edge_m = m;
+    }
     if let Some(m) = value("--curvas").and_then(|v| v.parse::<f64>().ok()) {
         look.contours.shown = true;
         look.contours.interval_m = m;
@@ -2314,7 +2366,58 @@ fn terrain_section(s: &State) -> El {
             ));
         }
     }
-    section.child(contour_controls(s)).child(works_controls(s))
+    section
+        .child(contour_controls(s))
+        .child(density_controls(s))
+        .child(works_controls(s))
+}
+
+/// «Densidad del levantamiento»: marks the triangles longer than the user's threshold, the
+/// zones with few points (F21-04). It marks, never fills or smooths (D4, D21).
+fn density_controls(s: &State) -> El {
+    let d = s.terrain_look.density;
+    let mut controls = col()
+        .gap(3.0)
+        .child(
+            text("Densidad del levantamiento")
+                .font(type_::LABEL)
+                .color(DIM),
+        )
+        .child(
+            row()
+                .gap(3.0)
+                .child(
+                    chip("No", !d.shown)
+                        .key("densidad-no")
+                        .on_press(|s: &mut State| {
+                            s.change_terrain_look(|l, _| l.density.shown = false)
+                        }),
+                )
+                .child(
+                    chip("Sí", d.shown)
+                        .key("densidad-si")
+                        .on_press(|s: &mut State| {
+                            s.change_terrain_look(|l, _| l.density.shown = true)
+                        }),
+                ),
+        );
+    if d.shown {
+        controls = controls.child(stepper(
+            "Lado máximo",
+            format!("{} m", d.max_edge_m),
+            "densidad-lado",
+            |s, step| {
+                s.change_terrain_look(|l, _| {
+                    l.density.max_edge_m = step_through(
+                        &terrain_quality::MAX_EDGE_STEPS_M,
+                        l.density.max_edge_m,
+                        step,
+                    )
+                })
+            },
+        ));
+    }
+    controls
 }
 
 /// «Curvas de nivel»: on or off, the interval, every how many an index line and its labels
@@ -2412,21 +2515,24 @@ fn works_controls(s: &State) -> El {
     controls
 }
 
-/// The ramp's legend over the view, bottom left: heights from the top down with their colour.
-/// Only while the terrain shows with a ramp.
+/// The legend over the view, bottom left: the ramp's heights from the top down with their
+/// colour, and what the «Densidad» layer marks. Only while the terrain shows with one of them.
 fn terrain_legend(s: &State) -> Option<El> {
     if !s.layers.terreno {
         return None;
     }
-    let legend = s.terrain_look.legend(s.terrain_heights?, 5);
-    if legend.is_empty() {
-        return None;
-    }
-    let mut panel = col()
-        .key("leyenda-rampa")
+    let density = density_legend(s);
+    let Some(ramp) = ramp_legend(s) else {
+        return density.map(legend_panel);
+    };
+    Some(legend_panel(ramp).children(density))
+}
+
+fn legend_panel(content: El) -> El {
+    col()
         .pin(Some(10.0), None, None, Some(10.0))
         .padding(6.0)
-        .gap(2.0)
+        .gap(4.0)
         .radius(6.0)
         .fill(Color {
             r: 0.04,
@@ -2434,6 +2540,52 @@ fn terrain_legend(s: &State) -> Option<El> {
             b: 0.055,
             a: 0.82,
         })
+        .child(content)
+}
+
+/// What the «Densidad» layer marks, with its colour and the user's threshold.
+fn density_legend(s: &State) -> Option<El> {
+    let mask = s.sparse_mask.as_ref()?;
+    let [r, g, b] = terrain_quality::SPARSE_COLOUR;
+    Some(
+        col()
+            .key("leyenda-densidad")
+            .gap(2.0)
+            .child(
+                row()
+                    .gap(6.0)
+                    .items_center()
+                    .child(el().w(18.0).h(12.0).radius(2.0).fill(Color {
+                        r,
+                        g,
+                        b,
+                        a: terrain_quality::SPARSE_OPACITY,
+                    }))
+                    .child(
+                        text(format!("Pocos puntos: lado > {} m", mask.max_edge_m))
+                            .font(type_::LABEL)
+                            .color(INK),
+                    ),
+            )
+            .child(
+                text(format!(
+                    "{} triángulos del TIN; sin rellenar ni suavizar",
+                    mask.long_triangles
+                ))
+                .font(type_::MONO_CAPTION)
+                .color(DIM),
+            ),
+    )
+}
+
+fn ramp_legend(s: &State) -> Option<El> {
+    let legend = s.terrain_look.legend(s.terrain_heights?, 5);
+    if legend.is_empty() {
+        return None;
+    }
+    let mut panel = col()
+        .key("leyenda-rampa")
+        .gap(2.0)
         .child(text("Cota del terreno").font(type_::LABEL).color(DIM));
     for (z, c) in legend {
         panel = panel.child(
@@ -3728,6 +3880,54 @@ mod tests {
         press(&mut rt, "curvas-no");
         assert!(rt.state.contour_set.is_none());
         assert_eq!(contour_lines(&rt.state), 0);
+    }
+
+    /// F21-04: «Densidad del levantamiento» marks the triangles longer than the user's threshold
+    /// in the painter, with a legend and the density in the inspector; the heights stay.
+    #[test]
+    fn the_terrain_panel_turns_the_density_layer_on() {
+        let marked = |s: &State| {
+            s.scene
+                .prims
+                .iter()
+                .filter(|p| {
+                    matches!(p, view::Prim::Poly { fill, .. }
+                        if fill[0] > fill[1] + 0.15 && fill[2] > fill[1] + 0.1)
+                })
+                .count()
+        };
+        let mut rt = runtime(State::new());
+        let probe = rt.state.project.nodes[0].pos;
+        let height = |s: &State| s.project.terrain.as_ref().unwrap().z_at(probe);
+        let before = height(&rt.state);
+        assert!(rt.find("leyenda-densidad").is_none());
+        assert_eq!(marked(&rt.state), 0);
+        press(&mut rt, "densidad-si");
+        assert!(rt.state.terrain_look.density.shown && rt.state.terrain_look_changed);
+        let mask = rt.state.sparse_mask.clone().expect("a mask");
+        assert_eq!(mask.max_edge_m, terrain_quality::DEFAULT_MAX_EDGE_M);
+        assert!(
+            rt.find("leyenda-densidad").is_some(),
+            "the legend says what is marked"
+        );
+        assert!(survey_density_row(&rt.state, probe).is_some());
+        // The demo is a 10 m grid: at 10 m its diagonals are long, at 50 m nothing is.
+        assert_eq!(mask.long_triangles, 0);
+        assert_eq!(marked(&rt.state), 0);
+        while rt.state.terrain_look.density.max_edge_m > 10.0 {
+            press(&mut rt, "densidad-lado-menos");
+        }
+        let mask = rt.state.sparse_mask.clone().unwrap();
+        assert_eq!(mask.max_edge_m, 10.0);
+        assert!(mask.long_triangles > 0);
+        assert!(marked(&rt.state) > 0, "the painter tints them");
+        assert_eq!(height(&rt.state), before, "z_at stays");
+        press(&mut rt, "densidad-no");
+        assert!(rt.state.sparse_mask.is_none());
+        assert_eq!(marked(&rt.state), 0);
+        let args: Vec<String> = ["--densidad", "25"].map(String::from).to_vec();
+        let look = look_from_args(TerrainLook::default(), &args);
+        assert!(look.density.shown && look.density.max_edge_m == 25.0);
     }
 
     #[test]

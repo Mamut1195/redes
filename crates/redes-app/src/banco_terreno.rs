@@ -9,7 +9,8 @@
 //! The 3D stage times the app's own depth pass (`Compositor3d::draw_scene`) on an offscreen target,
 //! and the painter stage the app's own scene build, both with a scripted orbit.
 //! `--obras-visibles todas` draws the 3D stage with the works window of every work (F21-09);
-//! `--curvas <m>` draws it with contour lines at that interval (F21-02).
+//! `--curvas <m>` draws it with contour lines at that interval (F21-02), and `--densidad <m>`
+//! with the «Densidad» layer at that threshold (F21-04).
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
@@ -81,6 +82,8 @@ struct Options {
     works: WorksVisible,
     /// `--curvas <m>`: the GPU stage draws contour lines at that interval (F21-02).
     contours_m: Option<f64>,
+    /// `--densidad <m>`: the GPU stage draws the «Densidad» layer at that threshold (F21-04).
+    density_m: Option<f64>,
 }
 
 impl Options {
@@ -121,6 +124,7 @@ impl Options {
                 .and_then(|v| WorksVisible::from_name(&v))
                 .unwrap_or_default(),
             contours_m: value("--curvas").and_then(|v| v.parse().ok()),
+            density_m: value("--densidad").and_then(|v| v.parse().ok()),
         }
     }
 
@@ -244,6 +248,11 @@ fn import(o: &Options) -> Result<Value, String> {
         "etapa": "importar",
         "importar_red_ms": plan_ms,
         "importar_terreno_ms": survey_ms,
+        "calidad_ms": report.calidad_ms,
+        "calidad_avisos": report.calidad.warnings().iter().map(|w| &w.code).collect::<Vec<_>>(),
+        "triangulos_largos": report.calidad.long_triangles.total,
+        "espigas": report.calidad.spikes.total,
+        "densidad_puntos_ha": [report.calidad.density.min, report.calidad.density.median, report.calidad.density.max],
         "triangulos": report.triangulos,
         "guardar_ms": save_ms,
         "redes_mb": mb(bytes),
@@ -463,6 +472,25 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         geom.terrain_look.contours.interval_m = interval;
         geom.contours = Some(set);
     }
+    let mut density_report = None;
+    if let Some(max_edge_m) = o.density_m {
+        let t = p.terrain.as_ref().ok_or("sin terreno")?;
+        let t0 = Instant::now();
+        let mask = redes_core::terrain_quality::SparseMask::build(
+            t,
+            redes_core::geom::P2::new(p.origin.x, p.origin.y),
+            max_edge_m,
+            4096,
+        );
+        density_report = Some(json!({
+            "lado_max_m": max_edge_m,
+            "construir_ms": ms(t0),
+            "triangulos_largos": mask.long_triangles,
+            "celdas": [mask.width, mask.height],
+            "memoria_mb": mb(mask.memory_bytes() as u64),
+        }));
+        geom.density = Some(Arc::new(mask));
+    }
     geom.set_camera(&cam);
     let scene = Arc::clone(&geom.scene);
     let largest_buffer = (scene.vertices.len() as u64)
@@ -571,6 +599,9 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         "ventana_ms": works_ms,
         "celdas": geom.works_window.as_ref().map(|m| [m.width, m.height]),
     });
+    if let Some(density) = density_report {
+        report["densidad"] = density;
+    }
     if let Some(interval) = o.contours_m {
         report["curvas"] = json!({
             "intervalo_m": interval,
@@ -822,6 +853,9 @@ fn run_child(o: &Options, args: &[&str]) -> Outcome {
     if let Some(m) = o.contours_m {
         cmd.arg("--curvas").arg(m.to_string());
     }
+    if let Some(m) = o.density_m {
+        cmd.arg("--densidad").arg(m.to_string());
+    }
     run_watched(cmd, o.time_cap, o.memory_cap_mb)
 }
 
@@ -1018,6 +1052,7 @@ fn app_snapshot(o: &Options, points: usize, gpu3d: bool) -> Outcome {
         memory_cap_mb: o.memory_cap_mb,
         works: o.works,
         contours_m: o.contours_m,
+        density_m: o.density_m,
     };
     let exe = std::env::current_exe().expect("own executable");
     let mut cmd = Command::new(exe);

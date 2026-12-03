@@ -400,6 +400,8 @@ pub struct Opciones {
     pub works_style: crate::works_window::WorksStyle,
     /// Contour lines over the terrain (F21-02); `None`: off.
     pub contours: Option<crate::terrain_contours::ContourOverlay>,
+    /// The sparse zones the «Densidad» layer marks (F21-04); `None`: off.
+    pub density: Option<std::sync::Arc<crate::terrain_quality::SparseMask>>,
 }
 
 /// Etiqueta en pantalla que la app dibuja como texto.
@@ -582,7 +584,13 @@ fn construir(
                 // hacia arriba en vez de descartar la cara.
                 n = [-n[0], -n[1], -n[2]];
             }
-            let colour = look.colour(n, (a.z + b.z + c.z) / 3.0, range);
+            let mut colour = look.colour(n, (a.z + b.z + c.z) / 3.0, range);
+            if let Some(mask) = &opts.density {
+                let centroid = [(a.e + b.e + c.e) / 3.0 - o.x, (a.n + b.n + c.n) / 3.0 - o.y];
+                if mask.is_sparse(centroid) {
+                    colour = crate::terrain_quality::tint_sparse(colour);
+                }
+            }
             let pieces = match &opts.works_window {
                 Some(window) => ground_pieces(window, opts.works_style, [pa, pb, pc]),
                 None => vec![([pa, pb, pc], 1.0)],

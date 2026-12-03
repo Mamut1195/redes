@@ -157,6 +157,18 @@ de obras. Los ajustes se guardan con el aspecto del terreno (`vista_terreno.curv
 CAD: `redes exportar dxf --salida x.dxf --curvas 1 --curvas-maestra 5` las añade como polilíneas 3D
 a su cota en las capas `CURVAS_MAESTRAS` y `CURVAS_INTERMEDIAS`. Son solo presentación (D21).
 
+### Densidad del levantamiento (F21-04)
+
+En **Terreno → Densidad del levantamiento: No / Sí**, con **Lado máximo** (5 a 200 m, 50 m por
+omisión). La capa marca, con un rayado magenta en la vista GPU y un tinte en el pintor, los
+triángulos del TIN completo con un lado más largo que ese umbral: las zonas donde el levantamiento
+tiene pocos puntos y la cota es una interpolación larga. La leyenda dice el umbral y cuántos
+triángulos marca, y el inspector de un pozo da la densidad del levantamiento a su alrededor en
+puntos por hectárea. **No rellena ni suaviza nada**: `z_at`, el perfil y `validar` leen el mismo
+TIN. El umbral es una convención de revisión, no una norma (una malla de 30 m tiene diagonales de
+42 m). Se guarda con el aspecto del terreno (`vista_terreno.densidad`) al **Guardar**. Para
+capturas: `--densidad 50`.
+
 ---
 
 ## 4. La ventana
@@ -336,7 +348,16 @@ por su descripción (`terreno`, `quiebre`, `contorno`, `excluido`) y arma las l�
 contorno y los huecos. `importar topografia` valida (números únicos, coincidentes con otra cota,
 referencias, polígonos que se cortan, quiebres que se cruzan: códigos `E_TOPO_*`), triangula con
 Delaunay restringido y guarda número, descripción y clase de cada punto. Fuera del contorno y en
-los huecos no hay cota. El antiguo `importar terreno` ya no existe: leía las tres primeras
+los huecos no hay cota. El sobre trae además un bloque `calidad` (F21-04) con avisos que no
+fallan (`ok: true`): `W_TOPO_DUPLICADOS` (puntos repetidos), `W_TOPO_CASI_COINCIDENTES` (a
+menos de `--tolerancia-planta`, 5 cm, con otra cota), `W_TOPO_TRIANGULOS_LARGOS` (lado de más de
+`--lado-max`, 50 m: zonas escasas), `W_TOPO_ESPIGAS` (un vértice `--espiga`, 2 m, por encima o
+por debajo de todos sus vecinos), `W_TOPO_QUIEBRE_FUERA` (quiebre sin superficie debajo) y
+`W_TOPO_ZONAS_SIN_PUNTOS` (celdas de `--celda-densidad`, 100 m, sin ningún punto), cada uno con
+la cuenta y las 10 primeras ubicaciones (E, N, cota y números de punto) en `details`, y la
+densidad en puntos por hectárea (mínima, mediana y máxima). Redes no corrige nada: la skill
+enseña a leerlos y a preguntar. `reimportar` hace lo mismo si el plan trae `terreno`.
+El antiguo `importar terreno` ya no existe: leía las tres primeras
 columnas como E, N, Z y un PNEZD entraba con el número de punto como E sin aviso. Un MDT en
 rejilla entra como `malla`; ejemplo real: `demo/topografia/guamote-glo30.topografia.json`
 (Copernicus GLO-30, EGM2008, con su atribución en el `LEEME.md`), el terreno de

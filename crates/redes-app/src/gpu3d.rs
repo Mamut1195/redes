@@ -20,6 +20,7 @@ use redes_core::scene3d::{self, DrawPlan, INSTANCE_BYTES, Scene, VERTEX_BYTES};
 use redes_core::terrain_contours::{self, ContourSet};
 use redes_core::terrain_lod::{LodView, SelectedTile};
 use redes_core::terrain_look::{GPU_UNIFORM_FLOATS, TerrainLook};
+use redes_core::terrain_quality::{SPARSE_COLOUR, SPARSE_OPACITY, SparseMask};
 use redes_core::terrain_tiles::{self, TILE_VERTEX_BYTES};
 use redes_core::works_window::{TRANSLUCENT_ALPHA, WorksMask, WorksStyle};
 use rune::compose::{Compositor, Frame};
@@ -99,8 +100,9 @@ struct TerrainIn {
     @location(1) nrm: vec2<f32>,
 };
 
+// Invariant: the «Densidad» layer draws the same tiles again and must land on the same depth.
 struct TerrainOut {
-    @builtin(position) clip: vec4<f32>,
+    @builtin(position) @invariant clip: vec4<f32>,
     @location(0) normal: vec3<f32>,
     @location(1) base: vec3<f32>,
     @location(2) plan: vec2<f32>,
@@ -213,6 +215,36 @@ fn fs_terrain_window(i: TerrainOut) -> @location(0) vec4<f32> {
     return vec4<f32>(c.rgb, mix(1.0, u.window.x, fade));
 }
 
+// The «Densidad» layer (F21-04): `terrain_quality::SparseMask`, a byte per plan cell, marked
+// where a triangle of the full TIN is longer than the user's threshold.
+struct Density {
+    // xy = corner of the first cell (project-local), z = 1 / its cell side, w = opacity.
+    area: vec4<f32>,
+    colour: vec4<f32>,
+};
+@group(1) @binding(0) var<uniform> density: Density;
+@group(1) @binding(1) var sparse: texture_2d<f32>;
+
+// Over the ground already drawn, on its depth: a hatch where the survey is sparse. Nothing is
+// filled or smoothed: the ground under it is the same TIN.
+@fragment
+fn fs_terrain_density(i: TerrainOut) -> @location(0) vec4<f32> {
+    if (works_distance(i.plan) >= 0.0) {
+        discard;
+    }
+    let size = vec2<f32>(textureDimensions(sparse));
+    let uv = (i.plan - density.area.xy) * density.area.z / size;
+    if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) {
+        discard;
+    }
+    if (textureSampleLevel(sparse, works_sampler, uv, 0.0).r < 0.5) {
+        discard;
+    }
+    let stripe = fract((i.clip.x - i.clip.y) / 9.0) < 0.4;
+    let alpha = select(0.55 * density.area.w, min(1.0, 1.45 * density.area.w), stripe);
+    return vec4<f32>(to_target(density.colour.rgb), alpha);
+}
+
 struct ContourIn {
     @location(0) a: vec3<f32>,
     @location(1) b: vec3<f32>,
@@ -306,6 +338,8 @@ pub struct Geometry {
     pub contours: Option<Arc<ContourSet>>,
     /// Height the contours rise per metre of depth, a few pixels' worth at this camera.
     pub contour_lift: f32,
+    /// The sparse zones of the survey, when the «Densidad» layer is on (F21-04).
+    pub density: Option<Arc<SparseMask>>,
 }
 
 impl Default for Geometry {
@@ -326,6 +360,7 @@ impl Default for Geometry {
             works_style: WorksStyle::default(),
             contours: None,
             contour_lift: 0.0,
+            density: None,
         }
     }
 }
@@ -458,6 +493,7 @@ impl Geometry {
             works_style: self.works_style,
             contours: self.contours.clone(),
             contour_lift: self.contour_lift,
+            density: self.density.clone(),
         }
     }
 }
@@ -478,6 +514,7 @@ pub struct Snapshot {
     pub works_style: WorksStyle,
     pub contours: Option<Arc<ContourSet>>,
     pub contour_lift: f32,
+    pub density: Option<Arc<SparseMask>>,
 }
 
 /// Pixels of height the contour lines rise over the ground at their depth.
@@ -503,6 +540,10 @@ struct Resources {
     bind: wgpu::BindGroup,
     /// The works window on the device and the mask it came from; `None`: no window.
     works: Option<(Arc<WorksMask>, wgpu::BindGroup)>,
+    density_pipeline: wgpu::RenderPipeline,
+    density_layout: wgpu::BindGroupLayout,
+    /// The «Densidad» layer on the device and the mask it came from; `None`: off.
+    density: Option<(Arc<SparseMask>, wgpu::BindGroup)>,
     depth: wgpu::Texture,
     depth_view: wgpu::TextureView,
     size: (u32, u32),
@@ -797,6 +838,9 @@ impl Compositor3d {
         let terrain_window_pipeline =
             terrain_pipeline_with("fs_terrain_window", wgpu::BlendState::ALPHA_BLENDING, false);
         let contour_pipeline = contour_pipeline(device, &layout, &shader, format);
+        let density_layout = density_bind_layout(device);
+        let density_pipeline =
+            density_pipeline(device, &bind_layout, &density_layout, &shader, format);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("redes-3d-ventana-obras"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,
@@ -838,6 +882,9 @@ impl Compositor3d {
             bind_layout,
             bind,
             works: None,
+            density_pipeline,
+            density_layout,
+            density: None,
             depth,
             depth_view,
             size,
@@ -935,6 +982,83 @@ impl Compositor3d {
         );
         let bind = bind_group(device, &r.bind_layout, &r.uniform, &texture, &r.sampler);
         r.works = Some((Arc::clone(mask), bind));
+    }
+
+    /// Puts the «Densidad» layer's mask on the device when it changed (F21-04): one texture of a
+    /// byte per cell and its corner, cell and colour. A mask wider than the device allows is not
+    /// drawn.
+    pub(crate) fn prepare_density(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        mask: Option<&Arc<SparseMask>>,
+    ) {
+        let Some(r) = self.resources.as_mut() else {
+            return;
+        };
+        let Some(mask) = mask else {
+            r.density = None;
+            return;
+        };
+        if r.density
+            .as_ref()
+            .is_some_and(|(m, _)| Arc::ptr_eq(m, mask))
+        {
+            return;
+        }
+        let side = device.limits().max_texture_dimension_2d;
+        if mask.width > side || mask.height > side {
+            r.density = None;
+            return;
+        }
+        let texture = mask_texture(device, mask.width, mask.height);
+        queue.write_texture(
+            texture.as_image_copy(),
+            &mask.cells,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(mask.width),
+                rows_per_image: Some(mask.height),
+            },
+            wgpu::Extent3d {
+                width: mask.width,
+                height: mask.height,
+                depth_or_array_layers: 1,
+            },
+        );
+        let numbers: [f32; 8] = [
+            mask.min[0] as f32,
+            mask.min[1] as f32,
+            (1.0 / mask.cell_m) as f32,
+            SPARSE_OPACITY,
+            SPARSE_COLOUR[0],
+            SPARSE_COLOUR[1],
+            SPARSE_COLOUR[2],
+            1.0,
+        ];
+        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("redes-3d-densidad"),
+            size: std::mem::size_of_val(&numbers) as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        queue.write_buffer(&uniform, 0, bytemap(&numbers));
+        let view = texture.create_view(&Default::default());
+        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("redes-3d-densidad"),
+            layout: &r.density_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniform.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+            ],
+        });
+        r.density = Some((Arc::clone(mask), bind));
     }
 
     /// The contours of the terrain tiles drawn this frame (F21-02), when they are on. Call after
@@ -1043,6 +1167,7 @@ impl Compositor<crate::State> for Compositor3d {
             &snap.terrain_look,
         );
         self.prepare_works_window(device, queue, snap.works_window.as_ref(), snap.works_style);
+        self.prepare_density(device, queue, snap.density.as_ref());
         self.prepare_contours(device, queue, &snap);
         if self.contours.as_ref().is_some_and(|c| c.uploaded) {
             f.rt.state.refresh_contour_labels();
@@ -1203,6 +1328,13 @@ impl Compositor3d {
             }
             tiles.draw(&mut pass);
         }
+        let window_bind = r.works.as_ref().map_or(&r.bind, |(_, bind)| bind);
+        if let (Some(tiles), Some((_, density))) = (&self.tiles, &r.density) {
+            pass.set_pipeline(&r.density_pipeline);
+            pass.set_bind_group(0, window_bind, &[]);
+            pass.set_bind_group(1, density, &[]);
+            tiles.draw(&mut pass);
+        }
         if let Some(b) = &r.scene {
             pass.set_pipeline(&r.pipeline);
             pass.set_bind_group(0, &r.bind, &[]);
@@ -1210,7 +1342,6 @@ impl Compositor3d {
             pass.set_index_buffer(b.indices.slice(..), wgpu::IndexFormat::Uint32);
             draw_plan(&mut pass, b, plan);
         }
-        let window_bind = r.works.as_ref().map_or(&r.bind, |(_, bind)| bind);
         if let Some(contours) = &self.contours {
             pass.set_pipeline(&r.contour_pipeline);
             pass.set_bind_group(0, window_bind, &[]);
@@ -1295,6 +1426,87 @@ fn bind_group(
                 resource: wgpu::BindingResource::Sampler(sampler),
             },
         ],
+    })
+}
+
+/// The «Densidad» layer's own group: its corner, cell and colour, and the mask.
+fn density_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("redes-3d-densidad-bgl"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+        ],
+    })
+}
+
+/// The «Densidad» layer (F21-04): the terrain tiles again, on the depth the ground left
+/// (`LessEqual`, no depth write), blended where the mask marks a sparse zone. A pipeline of its
+/// own, so the ground without the layer keeps the plain shader.
+fn density_pipeline(
+    device: &wgpu::Device,
+    main_layout: &wgpu::BindGroupLayout,
+    density_layout: &wgpu::BindGroupLayout,
+    shader: &wgpu::ShaderModule,
+    format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("redes-3d-densidad-layout"),
+        bind_group_layouts: &[Some(main_layout), Some(density_layout)],
+        immediate_size: 0,
+    });
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("redes-3d-densidad"),
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module: shader,
+            entry_point: Some("vs_terrain"),
+            compilation_options: Default::default(),
+            buffers: &[Some(terrain_vertex_layout())],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: shader,
+            entry_point: Some("fs_terrain_density"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: wgpu::TextureFormat::Depth32Float,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: Default::default(),
+        multiview_mask: None,
+        cache: None,
     })
 }
 
@@ -1617,6 +1829,8 @@ mod tests {
         )>,
         /// Contours at this interval, every line an index line.
         contours_m: Option<f64>,
+        /// The «Densidad» layer at this threshold.
+        density_m: Option<f64>,
     }
 
     /// `p` seen in plan from above its middle by the 3D pass on the software adapter (WARP) into
@@ -1688,6 +1902,14 @@ mod tests {
         let mut c = super::Compositor3d::with_streaming(crate::terrain_gpu::Streaming::Immediate);
         c.ensure(&device, (SIDE, SIDE), format);
         c.prepare_works_window(&device, &queue, works.as_ref(), style);
+        let density = extras.density_m.map(|m| {
+            let t = p.terrain.as_ref().expect("a terrain");
+            let origin = redes_core::geom::P2::new(p.origin.x, p.origin.y);
+            std::sync::Arc::new(redes_core::terrain_quality::SparseMask::build(
+                t, origin, m, 512,
+            ))
+        });
+        c.prepare_density(&device, &queue, density.as_ref());
         c.prepare_terrain(
             &device,
             &queue,
@@ -2089,5 +2311,68 @@ mod tests {
             plain[y * SIDE as usize + x],
             "between two lines"
         );
+    }
+
+    /// The hill with a 60 m patch where no point was taken.
+    fn sparse_hill() -> std::sync::Arc<redes_core::model::Project> {
+        let mut p = (*hill()).clone();
+        let t = p.terrain.as_ref().unwrap();
+        let points = t
+            .points
+            .iter()
+            .copied()
+            .filter(|q| !((125.0..175.0).contains(&q.e) && (45.0..95.0).contains(&q.n)))
+            .collect();
+        let t = redes_core::terrain::Terrain::build("colina-escasa", points);
+        t.ensure_pyramid();
+        p.terrain = Some(t);
+        std::sync::Arc::new(p)
+    }
+
+    /// F21-04: the «Densidad» layer hatches the gap in the layer's colour and leaves the surveyed
+    /// ground exactly as it was.
+    #[test]
+    fn the_gpu_pass_marks_the_sparse_zone_and_nothing_else() {
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let Some(plain) = render_plan(&sparse_hill(), flat_look(), format, Extras::default())
+        else {
+            eprintln!("sin adaptador por software: prueba omitida");
+            return;
+        };
+        let marked = render_plan(
+            &sparse_hill(),
+            flat_look(),
+            format,
+            Extras {
+                density_m: Some(20.0),
+                ..Extras::default()
+            },
+        )
+        .expect("the adapter was there");
+        let magenta = |px: [u8; 4]| {
+            let [r, g, b, _] = px.map(f32::from);
+            r > g + 25.0 && b > g + 15.0
+        };
+        let (x, y) = on_image(150.0, 70.0);
+        let around: Vec<[u8; 4]> = (y - 4..=y + 4)
+            .flat_map(|j| (x - 4..=x + 4).map(move |i| (i, j)))
+            .map(|(i, j)| marked[j * SIDE as usize + i])
+            .collect();
+        assert!(
+            around.iter().filter(|px| magenta(**px)).count() > around.len() / 2,
+            "the gap is hatched: {around:?}"
+        );
+        assert!(
+            !magenta(plain[y * SIDE as usize + x]),
+            "not without the layer"
+        );
+        for (px, py) in [(40.0, 40.0), (60.0, 160.0), (100.0, 130.0)] {
+            let (x, y) = on_image(px, py);
+            assert_eq!(
+                marked[y * SIDE as usize + x],
+                plain[y * SIDE as usize + x],
+                "surveyed ground at ({px}, {py})"
+            );
+        }
     }
 }

@@ -2300,6 +2300,65 @@ $mutaciones = @(
         Prueba = "the_contours_go_to_their_layers_and_the_round_trip_holds"
         Que = "las curvas maestras no van a su capa del DXF (F21-02)"
     }
+    @{
+        Nombre = "calidad-espiga-solo-arriba"
+        Archivo = "crates/redes-core/src/terrain_quality.rs"
+        Patron = '\} else if lowest\[i\] - p\.z > spike_m \{'
+        Reemplazo = '} else if false {'
+        Prueba = "a_sink_is_a_spike_downwards_and_a_summit_on_a_slope_is_not"
+        Que = "las espigas hacia abajo (un hoyo) no se avisan (F21-04)"
+    }
+    @{
+        Nombre = "calidad-lado-fijo"
+        Archivo = "crates/redes-core/src/terrain_quality.rs"
+        Patron = 'if longest <= max_edge_m \{'
+        Reemplazo = 'if longest <= DEFAULT_MAX_EDGE_M {'
+        Prueba = "the_threshold_is_the_users"
+        Que = "el lado maximo del usuario no cuenta: siempre 50 m (F21-04)"
+    }
+    @{
+        Nombre = "calidad-quiebre-fuera-ignorado"
+        Archivo = "crates/redes-core/src/terrain_quality.rs"
+        Patron = '\.find\(\|p\| t\.z_at\(\*p\)\.is_none\(\)\)'
+        Reemplazo = '.find(|_| false)'
+        Prueba = "a_breakline_off_the_surface_is_warned"
+        Que = "un quiebre fuera de la superficie no se avisa (F21-04)"
+    }
+    @{
+        Nombre = "aligerado-pierde-la-cima"
+        Archivo = "crates/redes-core/src/terrain.rs"
+        Patron = 'if p\.z > self\.points\[\*high as usize\]\.z \{'
+        Reemplazo = 'if false {'
+        Prueba = "the_display_copy_never_loses_the_summit_or_the_sink"
+        Que = "el aligerado de la vista guarda el primer punto de la celda y pierde la cima (F21-04)"
+    }
+    @{
+        Nombre = "densidad-pintor-sin-tinte"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'colour = crate::terrain_quality::tint_sparse\(colour\);'
+        Reemplazo = ''
+        Prueba = "the_painter_marks_the_gap_and_leaves_the_rest_of_the_ground"
+        Que = "el pintor no marca las zonas escasas de la capa Densidad (F21-04)"
+    }
+    @{
+        Nombre = "densidad-gpu-sin-dibujar"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'pass\.set_bind_group\(1, density, &\[\]\);\s*tiles\.draw\(&mut pass\);'
+        Reemplazo = 'pass.set_bind_group(1, density, &[]);'
+        Prueba = "the_gpu_pass_marks_the_sparse_zone_and_nothing_else"
+        Paquete = "redes-app"
+        Que = "el pase GPU no dibuja la capa Densidad (F21-04)"
+    }
+    @{
+        Nombre = "calidad-sobre-sin-avisos"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\.with_diagnostics\(rep\.calidad\.warnings\(\)\)'
+        Reemplazo = ''
+        Prueba = "a_sparse_survey_imports_with_long_triangle_warnings_in_the_gap"
+        Paquete = "redes-cli"
+        Destino = "calidad_topografia"
+        Que = "importar topografia no pone los avisos W_TOPO_* en el sobre (F21-04)"
+    }
 )
 
 $sobrevivieron = @()

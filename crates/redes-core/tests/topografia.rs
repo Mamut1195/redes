@@ -256,10 +256,15 @@ fn same_place_with_another_height_is_an_error_and_same_height_a_warning() {
     let mut p = Project::new("gemelo", "EPSG:32717");
     let rep = import_survey(&mut p, &path).unwrap();
     let _ = std::fs::remove_file(&path);
+    // F21-04: the repeat is a W_TOPO_DUPLICADOS of the quality report, with both numbers.
+    let duplicates = &rep.calidad.duplicates;
+    assert_eq!(duplicates.total, 1, "{:?}", rep.calidad);
+    assert_eq!(duplicates.locations[0].numbers, ["X", "5"]);
     assert!(
-        rep.avisos.iter().any(|a| a.contains("X = 5")),
-        "{:?}",
-        rep.avisos
+        rep.calidad
+            .warnings()
+            .iter()
+            .any(|w| w.code == "W_TOPO_DUPLICADOS" && w.message.contains("[X, 5]"))
     );
     assert_eq!(rep.vertices_tin, 9);
 

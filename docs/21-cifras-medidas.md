@@ -627,6 +627,40 @@ nuevas o renovadas, todas detectadas con `-Solo`: `ventana-obras-sin-descartar`,
 `curvas-padre-sin-simplificar`, `curvas-cache-otro-intervalo`, `curvas-lejos-con-intermedias`,
 `curvas-gpu-sin-elevar`, `curvas-gpu-sin-dibujar` y `curvas-dxf-sin-maestras`.
 
+### 4.21 Calidad y densidad del levantamiento (F21-04)
+
+Banco de terreno de 5 M puntos (4 995 911, 9 991 006 triángulos) con la red en peine de 20 000
+tramos, el 02/12/2026, release: `--banco-terreno importar --puntos 5000000` y `--banco-terreno gpu
+--puntos 5000000 --frames 120 --adaptador <amd|nvidia>` sin y con `--densidad 6` (a 6 m el banco
+marca sus dos parches escasos: 91 283 triángulos). JSON en `out\f21-04\banco\resumen-gpu.jsonl`.
+
+| Importar 5 M | Medido |
+|---|---:|
+| `importar topografia` entero (leer, triangular, pirámide, calidad) | 15,3 s |
+| de ello, las comprobaciones de calidad (`terrain_quality::assess`) | 0,93 s (6 %) |
+| avisos con los umbrales por omisión | ninguno (densidad 400 / 1 668 / 6 754 pts/ha) |
+
+| Frame a 5 M con la red, mediana / p95 (ms) | sin la capa | con la capa a 6 m |
+|---|---:|---:|
+| AMD Radeon integrada | 3,08 / 4,2 (324 fps) | 3,95 / 5,0 (253 fps) |
+| NVIDIA RTX 3060 Laptop | 1,73 / 2,0 (577 fps) | 1,74 / 2,3 (575 fps) |
+
+| Capa «Densidad» a 5 M | Medido |
+|---|---:|
+| Construir la máscara (lado de cada triángulo del TIN completo y rasterizado de los largos) | 0,31 s |
+| Celdas de la máscara | 4 096 × 2 767 |
+| Memoria (máscara y rejilla de densidad) | 10,8 MB |
+| RAM pico del proceso | 1 328 MB (1 318 sin la capa) |
+
+La capa vuelve a dibujar las teselas del frame: +0,9 ms en la AMD, nada medible en la NVIDIA; las
+metas de F21 (≥ 30 fps a 5 M con la red, RAM < 2 GB) siguen con holgura. La máscara se construye en
+el hilo de la interfaz al encenderla o cambiar el umbral (0,3 s a 5 M); la primera versión
+preguntaba `z_at` por cada celda de densidad y obligaba a construir su índice (1,9 s), así que la
+rejilla de la capa cuenta vértices y celdas marcadas en su lugar. Mutaciones nuevas, todas
+detectadas con `-Solo`: `calidad-espiga-solo-arriba`, `calidad-lado-fijo`,
+`calidad-quiebre-fuera-ignorado`, `aligerado-pierde-la-cima`, `densidad-pintor-sin-tinte`,
+`densidad-gpu-sin-dibujar` y `calidad-sobre-sin-avisos`.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

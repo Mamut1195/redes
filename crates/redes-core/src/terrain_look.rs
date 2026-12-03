@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::terrain::Terrain;
 use crate::terrain_contours::ContourSettings;
+use crate::terrain_quality::DensitySettings;
 
 /// Light that does not depend on the sun's direction: an open sky, a little weaker on steep
 /// slopes that see less of it.
@@ -145,6 +146,13 @@ pub struct TerrainLook {
         skip_serializing_if = "ContourSettings::is_default"
     )]
     pub contours: ContourSettings,
+    /// The «Densidad» layer (F21-04). Optional in the `.redes`: absent, it is off.
+    #[serde(
+        rename = "densidad",
+        default,
+        skip_serializing_if = "DensitySettings::is_default"
+    )]
+    pub density: DensitySettings,
 }
 
 /// Cartographic hillshade's convention: light from the north-west, 45° over the horizon.
@@ -164,6 +172,7 @@ impl Default for TerrainLook {
             ramp_max: None,
             ramp_opacity: 1.0,
             contours: ContourSettings::default(),
+            density: DensitySettings::default(),
         }
     }
 }
@@ -202,6 +211,7 @@ impl TerrainLook {
             ramp_min: min,
             ramp_max: max,
             contours: self.contours.sanitised(),
+            density: self.density.sanitised(),
             ..self
         }
     }

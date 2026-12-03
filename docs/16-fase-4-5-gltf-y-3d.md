@@ -458,6 +458,53 @@ Solo presentación (D21, D4): `z_at`, el perfil y `validar` no leen nada de esto
   `the_gpu_pass_draws_the_contours_where_the_terrain_says`. Núcleo:
   `the_contours_go_to_their_layers_and_the_round_trip_holds`.
 
+### F21-04: calidad y densidad del levantamiento
+
+Solo informa y marca (D4, D21): nada se mueve, rellena, suaviza ni reclasifica, y `z_at`, el
+perfil y `validar` leen el mismo TIN (`redes_core::terrain_quality`).
+
+- **Informe al importar.** `assess` corre sobre el TIN ya triangulado y lo que la importación sabe
+  y el TIN ya no muestra (los puntos repetidos que entraron una vez y los tramos de quiebre con su
+  nombre). Cada comprobación da `total` y las 10 peores ubicaciones: **duplicados** (planta y cota
+  a 1 mm), **casi coincidentes** (aristas del TIN de menos de `--tolerancia-planta` con más de 1 mm
+  de cota), **triángulos largos** (lado mayor que `--lado-max`, en el centroide), **espigas** (un
+  vértice por encima del más alto de sus vecinos o por debajo del más bajo, más que `--espiga`; los
+  vecinos salen de las esquinas de sus triángulos), **quiebres fuera** (un tramo cuyo cuarto, mitad o
+  tres cuartos no tiene cota) y **densidad** (vértices por celda de `--celda-densidad` con el centro
+  sobre la superficie: mín., mediana, máx., las más escasas y las vacías; la celda crece si saldría
+  más de un millón). Los números de punto de espigas y casi coincidentes se buscan por planta al
+  milímetro en el levantamiento, en una sola pasada. La CLI pone el bloque en `data.calidad` y un
+  `W_TOPO_*` por comprobación con algo, con la lista en `details`; `ok` sigue en `true`.
+- **Capa «Densidad».** `SparseMask` marca en una rejilla en planta (coordenadas locales, ≤ 4096
+  celdas por lado, como la ventana de obras) las celdas cuyo centro cae en un triángulo del **TIN
+  completo** más largo que el umbral, más la del centroide de cada uno. Sale del TIN completo y no de
+  las teselas: una tesela lejana tiene triángulos largos donde el levantamiento es denso. Lleva
+  además la rejilla de densidad de 1 ha que lee el inspector. Se rehace solo si cambian el umbral o
+  la superficie.
+- **GPU.** Un *pipeline* propio dibuja otra vez las teselas de terreno de este frame con el mismo
+  `vs_terrain` (posición `@invariant`), `LessEqual` y sin escribir profundidad, y en el fragmento lee
+  la máscara (grupo 1: textura `R8Unorm` y su esquina, celda y color) y descarta fuera de lo marcado
+  y dentro de la ventana de obras. Lo marcado lleva un rayado diagonal en pantalla (9 px, magenta
+  `SPARSE_COLOUR` con opacidad 0,8 y 0,3). Funciona con cualquier corte de teselas y nivel de
+  detalle porque la máscara está en planta. Con la capa apagada el terreno usa el *pipeline* de
+  siempre.
+- **Pintor.** Tiñe (55 %) los triángulos de su corte de la pirámide cuyo centroide cae en una celda
+  marcada.
+- **Leyenda e inspector.** La leyenda de la vista añade «Pocos puntos: lado > N m» con el número de
+  triángulos marcados y «sin rellenar ni suavizar»; el inspector de un nodo da «densidad
+  levantamiento» en puntos/ha. Bajo el cursor no: la app no desproyecta el cursor sobre el terreno
+  (F21-04b).
+- **Aligerado.** `Terrain::thinned` (la copia del pintor mientras se construye la pirámide de un
+  terreno grande, y el ejemplo `rediseno`) guarda ahora la cota más alta y la más baja de cada celda
+  además de los vértices de quiebre; antes guardaba el primer punto de la celda y podía perder la
+  cima.
+- **Pruebas.** `terrain_quality::tests` (fixture escaso con avisos en el hueco, duplicados y espiga
+  con coordenadas y números, hoyo y cima en ladera, quiebre fuera, celdas vacías, umbral del
+  usuario, máscara, pintor, `z_at` y perfil intactos), `terrain::tests::the_display_copy_never_loses_the_summit_or_the_sink`,
+  `redes-cli/tests/calidad_topografia.rs` (binario real: `importar topografia`, `reimportar`,
+  `E_ARG_INVALID`, `esquema`) y en la app `the_terrain_panel_turns_the_density_layer_on` y
+  `the_gpu_pass_marks_the_sparse_zone_and_nothing_else` (WARP).
+
 ## Estado final de las cinco fases
 
 | Fase | Estado |

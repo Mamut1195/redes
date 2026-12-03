@@ -29,6 +29,9 @@ pub struct ReimportarArgs {
     pub tolerancia_pos: f64,
     #[command(flatten)]
     pub crs: crate::SourceCrsArgs,
+    /// Umbrales del informe de calidad del terreno, si la entrega trae puntos de terreno (F21-04).
+    #[command(flatten)]
+    pub calidad: crate::QualityArgs,
 }
 
 /// Códigos de error propios, para `redes esquema`.
@@ -65,6 +68,10 @@ pub fn ejecutar(p: &mut Project, a: &ReimportarArgs, dry: bool) -> Envelope {
             "Por defecto 0,01 m.",
         );
     }
+    let quality = match a.calidad.options() {
+        Ok(q) => q,
+        Err(e) => return falla("E_ARG_INVALID", e, "Umbrales en metros, mayores que 0."),
+    };
     let op = Opciones {
         tolerancia_pos: a.tolerancia_pos,
         ..Opciones::default()
@@ -89,13 +96,34 @@ pub fn ejecutar(p: &mut Project, a: &ReimportarArgs, dry: bool) -> Envelope {
         )
         .with_data(datos(&prep.informe, &a.archivo, dry, false, p));
     }
+    let calidad = delivered_terrain_quality(&prep.informe, &prep.proyecto, &quality);
     let guardado = !dry;
-    if dry {
-        let data = datos(&prep.informe, &a.archivo, dry, guardado, &prep.proyecto);
-        return Envelope::ok(CMD).with_data(data);
+    let mut data = if dry {
+        datos(&prep.informe, &a.archivo, dry, guardado, &prep.proyecto)
+    } else {
+        let informe = prep.aplicar(p);
+        datos(&informe, &a.archivo, dry, guardado, p)
+    };
+    data["calidad"] = json!(calidad);
+    let warnings = calidad.map(|q| q.warnings()).unwrap_or_default();
+    Envelope::ok(CMD).with_data(data).with_diagnostics(warnings)
+}
+
+/// The quality of the terrain the delivery brings, if it brings one (a plan with `terreno`).
+fn delivered_terrain_quality(
+    informe: &Informe,
+    entrega: &Project,
+    quality: &redes_core::terrain_quality::QualityOptions,
+) -> Option<redes_core::terrain_quality::SurveyQuality> {
+    if informe.importacion.puntos_terreno == 0 {
+        return None;
     }
-    let informe = prep.aplicar(p);
-    Envelope::ok(CMD).with_data(datos(&informe, &a.archivo, dry, guardado, p))
+    let terrain = entrega.terrain.as_ref()?;
+    Some(redes_core::terrain_quality::assess(
+        terrain,
+        quality,
+        Default::default(),
+    ))
 }
 
 fn datos(

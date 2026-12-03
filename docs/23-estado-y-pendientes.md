@@ -90,6 +90,16 @@ Traspaso del 29/11/2026:
   alejarse, caché en memoria, trazado en un hilo y búferes por tesela en la GPU con LRU; el pintor
   las dibuja igual; `redes exportar dxf --curvas`. Se guardan en `vista_terreno.curvas`. Cifras en
   docs/21 §4.20; capturas y tickets propuestos en `out\f21-02\LEEME.md`.
+- **F21-04 hecho (02/12, calidad y densidad del levantamiento; pendiente de aprobar capturas por
+  el usuario).** `importar topografia` y `reimportar` (si el plan trae `terreno`) devuelven un
+  bloque `calidad` con avisos `W_TOPO_*` (duplicados, casi coincidentes, triángulos largos,
+  espigas, quiebres fuera de la superficie, celdas sin puntos) con coordenadas y números de punto,
+  sin fallar; umbrales `--lado-max`, `--espiga`, `--tolerancia-planta`, `--celda-densidad`. Capa
+  **Terreno → Densidad del levantamiento** que marca, sin rellenar, los triángulos más largos que el
+  umbral (GPU y pintor, leyenda, densidad en el inspector). El aligerado del pintor guarda cimas y
+  hoyos. 0,9 s de 15,3 s al importar 5 M; la capa +0,9 ms en la AMD (docs/21 §4.21). Decisiones
+  del orquestador en D21; skill `references/topografia.md` §8.1; capturas y tickets propuestos
+  (F21-04b/c/d) en `out\f21-04\LEEME.md`.
 - **F21-01b hecho (02/12, color de la vista GPU).** La vista GPU salía más oscura y saturada que el
   pintor y la leyenda: el pase 3D escribía colores lineales en la vista no sRGB donde Rune escribe
   colores ya codificados (su mezcla en sRGB por omisión). Ahora el shader codifica a sRGB cuando el

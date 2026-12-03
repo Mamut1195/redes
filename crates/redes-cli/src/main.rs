@@ -16,7 +16,7 @@ mod validar;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use clap::{CommandFactory, Parser, Subcommand};
+use clap::{Args, CommandFactory, Parser, Subcommand};
 use redes_core::catalogue::Assignment;
 use redes_core::envelope::{Diagnostic, ENGINE_VERSION, ENVELOPE_SCHEMA, Envelope, Severity};
 use redes_core::export;
@@ -24,6 +24,7 @@ use redes_core::families::{self, caps};
 use redes_core::ingest;
 use redes_core::model::{EstadoProyecto, Project};
 use redes_core::terrain_contours;
+use redes_core::terrain_quality;
 use redes_core::view::{self, Camera, Layers};
 use serde_json::json;
 
@@ -232,6 +233,35 @@ impl SourceCrsArgs {
     }
 }
 
+/// Umbrales del informe de calidad del levantamiento (F21-04): convenciones de revisión, no norma.
+#[derive(Args, Clone, Copy)]
+pub struct QualityArgs {
+    /// Lado de triángulo (m) por encima del cual la zona cuenta como escasa de puntos.
+    #[arg(long, default_value_t = terrain_quality::DEFAULT_MAX_EDGE_M)]
+    pub lado_max: f64,
+    /// Salto (m) sobre o bajo todos los vecinos que marca un vértice como posible espiga.
+    #[arg(long, default_value_t = terrain_quality::DEFAULT_SPIKE_M)]
+    pub espiga: f64,
+    /// Distancia en planta (m) por debajo de la cual dos vértices con distinta cota son el mismo sitio.
+    #[arg(long, default_value_t = terrain_quality::DEFAULT_SAME_PLACE_M)]
+    pub tolerancia_planta: f64,
+    /// Lado (m) de las celdas donde se cuenta la densidad de puntos.
+    #[arg(long, default_value_t = terrain_quality::DEFAULT_DENSITY_CELL_M)]
+    pub celda_densidad: f64,
+}
+
+impl QualityArgs {
+    pub fn options(&self) -> Result<terrain_quality::QualityOptions, String> {
+        terrain_quality::QualityOptions {
+            max_edge_m: self.lado_max,
+            spike_m: self.espiga,
+            same_place_m: self.tolerancia_planta,
+            density_cell_m: self.celda_densidad,
+        }
+        .checked()
+    }
+}
+
 #[derive(Subcommand)]
 enum ImportarCmd {
     /// Plan JSON (`redes.plan/1`), el contrato que produce la skill de ingesta.
@@ -251,12 +281,15 @@ enum ImportarCmd {
     },
     /// Topografía `redes.topografia/1` (D18): puntos clasificados, líneas de quiebre, contorno,
     /// huecos y malla de elevación. La escribe un agente con la skill `skills/redes-ingesta`
-    /// (references/topografia.md) a partir del levantamiento; aquí se valida y se triangula.
+    /// (references/topografia.md) a partir del levantamiento; aquí se valida y se triangula. El
+    /// sobre trae `calidad` (duplicados, triángulos largos, espigas, densidad) con avisos `W_TOPO_*`.
     Topografia {
         #[arg(long)]
         archivo: PathBuf,
         #[command(flatten)]
         crs: SourceCrsArgs,
+        #[command(flatten)]
+        calidad: QualityArgs,
     },
     /// Catálogo del fabricante `redes.catalogo/1` (D22): diámetros, espesores, clases, juntas,
     /// deflexión, radio de curvatura y accesorios por DN. Lo escribe un agente con la skill
@@ -1505,6 +1538,7 @@ fn esquema(filtro: Option<&str>) -> Envelope {
             .chain(observaciones::CODIGOS)
             .chain(reimportar::CODIGOS)
             .chain(hornear::CODIGOS)
+            .chain(terrain_quality::WARNING_CODES)
             .collect::<Vec<_>>()
     }))
 }
@@ -1745,8 +1779,12 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
             "importar.dxf",
             ingest::import_dxf_from(p, &archivo, &crs.source()),
         ),
-        ImportarCmd::Topografia { archivo, crs } => {
-            return import_survey(p, &archivo, &crs.source(), dry);
+        ImportarCmd::Topografia {
+            archivo,
+            crs,
+            calidad,
+        } => {
+            return import_survey(p, &archivo, &crs.source(), &calidad, dry);
         }
         ImportarCmd::Catalogo {
             archivo,
@@ -1818,9 +1856,20 @@ fn import_survey(
     p: &mut Project,
     archivo: &Path,
     given: &ingest::SourceCrs,
+    calidad: &QualityArgs,
     dry: bool,
 ) -> Envelope {
     const COMMAND: &str = "importar.topografia";
+    let options = match calidad.options() {
+        Ok(o) => o,
+        Err(e) => {
+            return Envelope::fail(
+                COMMAND,
+                vec![Diagnostic::new("E_ARG_INVALID", Severity::Error, e)
+                    .hint("Umbrales en metros, mayores que 0; omítalos para usar los de revisión (docs/04).")],
+            );
+        }
+    };
     let mut copia;
     let p: &mut Project = if dry {
         copia = p.clone();
@@ -1828,17 +1877,20 @@ fn import_survey(
     } else {
         p
     };
-    match redes_core::survey::import_survey_from(p, archivo, given) {
-        Ok(rep) => Envelope::ok(COMMAND).with_data(json!({
-            "topografia": rep,
-            "dry_run": dry,
-            "guardado": !dry,
-            "siguiente": if dry {
-                "sin --dry-run para importar"
-            } else {
-                "redes vista --salida vista.svg"
-            }
-        })),
+    match redes_core::survey::import_survey_with(p, archivo, given, &options) {
+        Ok(rep) => Envelope::ok(COMMAND)
+            .with_data(json!({
+                "topografia": rep,
+                "calidad": rep.calidad,
+                "dry_run": dry,
+                "guardado": !dry,
+                "siguiente": if dry {
+                    "sin --dry-run para importar"
+                } else {
+                    "redes vista --salida vista.svg"
+                }
+            }))
+            .with_diagnostics(rep.calidad.warnings()),
         Err(e) => {
             let code = e.split(':').next().unwrap_or("E_FMT_PARSE").to_string();
             let pista = match code.as_str() {

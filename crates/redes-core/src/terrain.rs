@@ -604,19 +604,31 @@ impl Terrain {
         out
     }
 
-    /// Display copy: one point per `cell` metres plus every constraint vertex, re-triangulated
-    /// with the same constraints and clipping. Thinning without them would bridge the ravine and
-    /// fill the boundary concavities again.
+    /// Display copy: the highest and the lowest point of every `cell` metres plus every
+    /// constraint vertex, re-triangulated with the same constraints and clipping. Thinning
+    /// without the constraints would bridge the ravine and fill the boundary concavities again;
+    /// keeping the first point of each cell lost summits and sinks (F21-04). The painter draws it
+    /// only while a large terrain's pyramid is being built.
     pub fn thinned(&self, cell: f64) -> Terrain {
         let cell = cell.max(0.5);
-        let pinned: HashSet<u32> = self.constraints.iter().flatten().copied().collect();
-        let mut seen = HashSet::new();
+        let mut kept: HashSet<u32> = self.constraints.iter().flatten().copied().collect();
+        let mut extremes: std::collections::HashMap<(i64, i64), (u32, u32)> = Default::default();
+        for (i, p) in self.points.iter().enumerate() {
+            let key = ((p.e / cell).floor() as i64, (p.n / cell).floor() as i64);
+            let i = i as u32;
+            let (low, high) = extremes.entry(key).or_insert((i, i));
+            if p.z < self.points[*low as usize].z {
+                *low = i;
+            }
+            if p.z > self.points[*high as usize].z {
+                *high = i;
+            }
+        }
+        kept.extend(extremes.values().flat_map(|&(low, high)| [low, high]));
         let mut remap: Vec<Option<u32>> = vec![None; self.points.len()];
         let mut pts = Vec::new();
         for (i, p) in self.points.iter().enumerate() {
-            let key = ((p.e / cell).floor() as i64, (p.n / cell).floor() as i64);
-            let first_in_cell = seen.insert(key);
-            if first_in_cell || pinned.contains(&(i as u32)) {
+            if kept.contains(&(i as u32)) {
                 remap[i] = Some(pts.len() as u32);
                 pts.push(*p);
             }
@@ -980,6 +992,28 @@ mod tests {
         let thin = t.thinned(30.0);
         assert!(thin.points.len() < t.points.len(), "it does thin");
         assert_eq!(crossings(&thin, &thalweg), 0);
+    }
+
+    /// F21-04: the display copy keeps the summit and the sink, not the first point of each cell.
+    #[test]
+    fn the_display_copy_never_loses_the_summit_or_the_sink() {
+        let mut pts = Vec::new();
+        for j in 0..=60 {
+            for i in 0..=60 {
+                let (x, y) = (f64::from(i), f64::from(j));
+                let z = match (i, j) {
+                    (17, 17) => 140.0,
+                    (44, 41) => 60.0,
+                    _ => 100.0 + 0.01 * x,
+                };
+                pts.push(SurfacePoint::new(x, y, z));
+            }
+        }
+        let t = Terrain::build("cima", pts);
+        let thin = t.thinned(30.0);
+        assert!(thin.points.len() * 20 < t.points.len(), "it does thin");
+        assert_eq!(thin.z_range(), (60.0, 140.0));
+        assert!(thin.points.contains(&SurfacePoint::new(17.0, 17.0, 140.0)));
     }
 
     #[test]
