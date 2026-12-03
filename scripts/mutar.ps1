@@ -331,8 +331,8 @@ $mutaciones = @(
     @{
         Nombre = "escena3d-lod-fijo"
         Archivo = "crates/redes-core/src/scene3d.rs"
-        Patron = 'if radius_px >= FULL_DETAIL_PX \{'
-        Reemplazo = 'if true {'
+        Patron = 'wanted: crate::scene_lod::wanted_level\(r, detail, memory\.objects\[i\]\),'
+        Reemplazo = 'wanted: LOD_FULL,'
         Prueba = "distant_objects_draw_as_boxes_and_near_ones_in_full"
         Que = "dibujar todo con el detalle completo, aunque ocupe un pixel (F14-05)"
     },
@@ -784,8 +784,8 @@ $mutaciones = @(
     @{
         Nombre = "plan-a-medias"
         Archivo = "crates/redes-core/src/ingest.rs"
-        Patron = 'let rep = import_plan_into\(&mut work, path\)\?;'
-        Reemplazo = 'let rep = import_plan_into(p, path)?;'
+        Patron = 'let rep = import_plan_into\(&mut work, path, given\)\?;'
+        Reemplazo = 'let rep = import_plan_into(p, path, given)?;'
         Destino = "catalogo"
         Prueba = "a_catalogue_the_plan_cannot_use_fails_the_plan_and_imports_nothing"
         Que = "dejar el plan importado a medias cuando falla un catalogo (F20-00f)"
@@ -2551,8 +2551,8 @@ $mutaciones = @(
     @{
         Nombre = "superficie-agregar-reemplaza"
         Archivo = "crates/redes-core/src/survey.rs"
-        Patron = 'file\.points\.splice\(0\.\.0, survey\.points\.iter\(\)\.cloned\(\)\);'
-        Reemplazo = 'file.points.splice(0..0, std::iter::empty());'
+        Patron = 'file\.points = survey\.points\.joined\(&file\.points\);'
+        Reemplazo = 'file.points = SurveyPoints::with_capacity(0).joined(&file.points);'
         Prueba = "adding_joins_the_points_and_triangulates_the_union"
         Destino = "superficies"
         Que = "--agregar olvida los puntos que ya tenia la superficie (F21-07)"
@@ -2777,8 +2777,8 @@ $mutaciones = @(
     @{
         Nombre = "terrazas-fuera-de-fuentes"
         Archivo = "crates/redes-core/src/survey.rs"
-        Patron = 'triangulation: report\.sin_terrazas\.map\(\|f\| f\.source_note\(\)\),'
-        Reemplazo = 'triangulation: None,'
+        Patron = '\.chain\(report\.sin_terrazas\.map\(\|f\| f\.source_note\(\)\)\)'
+        Reemplazo = '.chain(None::<String>)'
         Prueba = "without_terraces_the_tin_keeps_every_surveyed_height_and_follows_the_ground"
         Destino = "curvas_entrada"
         Que = "--sin-terrazas no queda en las fuentes del proyecto (F21-08)"
