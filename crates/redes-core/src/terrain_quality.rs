@@ -161,6 +161,10 @@ pub struct SurveyQuality {
     /// Breakline spans where the surface is not (outside the boundary, inside a hole).
     #[serde(rename = "quiebres_fuera")]
     pub breaklines_off_surface: Finding,
+    /// Flat triangles: three corners at one height, the false terraces of a TIN made from
+    /// contours (F21-08).
+    #[serde(rename = "terrazas")]
+    pub terraces: Finding,
     #[serde(rename = "densidad")]
     pub density: DensitySummary,
 }
@@ -193,6 +197,7 @@ pub fn assess(t: &Terrain, opts: &QualityOptions, facts: ImportFacts) -> SurveyQ
         long_triangles: long_triangles(t, opts.max_edge_m),
         spikes: spikes(t, opts.spike_m),
         breaklines_off_surface: breaklines_off_surface(t, &facts.breakline_spans),
+        terraces: terraces(t),
         density: DensityGrid::build(t, opts.density_cell_m).summary(t),
     };
     if let Some(survey) = &t.survey {
@@ -323,6 +328,38 @@ fn spikes(t: &Terrain, spike_m: f64) -> Finding {
         ));
     }
     Finding::from_ranked(ranked, total)
+}
+
+/// Flat triangles, the largest first, located at the centroid with their area in `valor`. A flat
+/// triangle is not an error of the survey: it is how the TIN joins three points of one contour,
+/// and the reviewer judges whether the ground there is really level.
+fn terraces(t: &Terrain) -> Finding {
+    let mut total = 0;
+    let mut largest: Vec<(f64, Location)> = Vec::new();
+    for tri in t
+        .tris
+        .iter()
+        .filter(|tri| crate::terrain_terraces::is_flat(t, tri))
+    {
+        total += 1;
+        let [a, b, c] = tri.map(|i| t.points[i as usize]);
+        let area = ((b.e - a.e) * (c.n - a.n) - (c.e - a.e) * (b.n - a.n)).abs() * 0.5;
+        largest.push((
+            area,
+            Location {
+                e: (a.e + b.e + c.e) / 3.0,
+                n: (a.n + b.n + c.n) / 3.0,
+                z: Some(a.z),
+                value: area,
+                ..Location::default()
+            },
+        ));
+        if largest.len() > 4 * LOCATIONS {
+            largest.sort_by(|x, y| y.0.total_cmp(&x.0));
+            largest.truncate(LOCATIONS);
+        }
+    }
+    Finding::from_ranked(largest, total)
 }
 
 /// Breakline spans sampled at a quarter, a half and three quarters: where one has no height the
@@ -546,6 +583,11 @@ pub const WARNING_CODES: &[(&str, &str, i32)] = &[
         0,
     ),
     (
+        "W_TOPO_TERRAZAS",
+        "topografía: triángulos planos (sus tres vértices con la misma cota, a 1 mm), típicos de tres puntos de una misma curva de nivel: terraza falsa donde el terreno no es llano. --sin-terrazas los voltea donde se puede sin tocar las cotas",
+        0,
+    ),
+    (
         "W_TOPO_ZONAS_SIN_PUNTOS",
         "topografía: celdas de --celda-densidad (100 m por omisión) sobre la superficie sin ningún vértice del TIN",
         0,
@@ -641,6 +683,21 @@ impl SurveyQuality {
                     at(l),
                     l.line.as_deref().unwrap_or(""),
                     numbers(l)
+                )
+            },
+        );
+        warn(
+            "W_TOPO_TERRAZAS",
+            &self.terraces,
+            format!(
+                "triángulo(s) planos: sus tres vértices tienen la misma cota (a {SAME_HEIGHT_M} m), terraza falsa si son de una misma curva de nivel"
+            ),
+            &|l| {
+                format!(
+                    "{} cota {:.2} área {:.1} m²",
+                    at(l),
+                    l.z.unwrap_or(0.0),
+                    l.value
                 )
             },
         );

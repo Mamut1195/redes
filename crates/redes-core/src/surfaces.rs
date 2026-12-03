@@ -69,6 +69,9 @@ pub struct SurfaceImport {
     pub name: Option<String>,
     /// `--agregar`: the survey's points join the surface's and the union is triangulated again.
     pub add: bool,
+    /// `--sin-terrazas` (F21-08): the flat triangles of the new TIN are flipped where an equivalent
+    /// triangulation of the same points exists (`terrain_terraces`).
+    pub flip_terraces: bool,
 }
 
 /// The surface an import goes into, resolved against the project.
@@ -344,6 +347,7 @@ mod tests {
         let named = SurfaceImport {
             name: Some("proyectada".into()),
             add: false,
+            ..SurfaceImport::default()
         };
         assert!(p.import_target(&named).unwrap().exists);
     }
@@ -366,6 +370,7 @@ mod tests {
         let asked = SurfaceImport {
             name: Some("nueva".into()),
             add: true,
+            ..SurfaceImport::default()
         };
         let e = p.import_target(&asked).unwrap_err();
         assert!(e.starts_with("E_SUPERFICIE_NO_EXISTE"), "{e}");

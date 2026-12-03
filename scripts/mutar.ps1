@@ -2708,6 +2708,91 @@ $mutaciones = @(
         Paquete = "redes-app"
         Que = "la vista GPU no dibuja las teselas suavizadas (F21-05)"
     }
+    @{
+        Nombre = "terrazas-sin-contar"
+        Archivo = "crates/redes-core/src/terrain_quality.rs"
+        Patron = 'terraces: terraces\(t\),'
+        Reemplazo = 'terraces: Finding::default(),'
+        Prueba = "the_quality_report_warns_of_the_flat_triangles_with_their_place"
+        Que = "el informe de calidad no cuenta los triangulos planos (F21-08)"
+    }
+    @{
+        Nombre = "terrazas-sin-aviso"
+        Archivo = "crates/redes-core/src/terrain_quality.rs"
+        Patron = '"W_TOPO_TERRAZAS",\s*&self\.terraces,'
+        Reemplazo = '"W_TOPO_TERRAZAS", &Finding::default(),'
+        Prueba = "the_quality_report_warns_of_the_flat_triangles_with_their_place"
+        Que = "W_TOPO_TERRAZAS no sale aunque haya triangulos planos (F21-08)"
+    }
+    @{
+        Nombre = "terrazas-cota-exacta"
+        Archivo = "crates/redes-core/src/terrain_terraces.rs"
+        Patron = 'a\.max\(b\)\.max\(c\) - a\.min\(b\)\.min\(c\) <= SAME_HEIGHT_M'
+        Reemplazo = 'a.max(b).max(c) - a.min(b).min(c) <= 0.0'
+        Prueba = "a_flat_triangle_within_a_millimetre_counts_and_one_beyond_does_not"
+        Que = "un triangulo plano exige cotas identicas, no a 1 mm (F21-08)"
+    }
+    @{
+        Nombre = "terrazas-voltea-quiebres"
+        Archivo = "crates/redes-core/src/terrain_terraces.rs"
+        Patron = 'if constraints\.contains\(&key\) \{'
+        Reemplazo = 'if false && constraints.contains(&key) {'
+        Prueba = "the_flip_never_touches_a_constraint"
+        Que = "--sin-terrazas voltea una linea de quiebre (F21-08)"
+    }
+    @{
+        Nombre = "terrazas-hacia-la-misma-cota"
+        Archivo = "crates/redes-core/src/terrain_terraces.rs"
+        Patron = 'if \(t\.points\[d as usize\]\.z - level\)\.abs\(\) <= SAME_HEIGHT_M \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_flat_top_inside_a_summit_contour_stays_flat"
+        Que = "--sin-terrazas voltea hacia un vertice de la misma cota (F21-08)"
+    }
+    @{
+        Nombre = "terrazas-sin-convexidad"
+        Archivo = "crates/redes-core/src/terrain_terraces.rs"
+        Patron = 'if !segments_cross\(plan\(a\), plan\(b\), plan\(c\), plan\(d\)\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_flip_that_would_fold_a_triangle_over_is_not_made"
+        Que = "--sin-terrazas voltea en un cuadrilatero no convexo y dobla triangulos (F21-08)"
+    }
+    @{
+        Nombre = "terrazas-una-pasada"
+        Archivo = "crates/redes-core/src/terrain_terraces.rs"
+        Patron = 'if flat\.is_empty\(\) \|\| flat\.len\(\) == before_pass \{'
+        Reemplazo = 'if true {'
+        Prueba = "without_terraces_the_tin_keeps_every_surveyed_height_and_follows_the_ground"
+        Destino = "curvas_entrada"
+        Que = "--sin-terrazas da una sola pasada y deja los abanicos de los codos (F21-08)"
+    }
+    @{
+        Nombre = "terrazas-sin-reindexar"
+        Archivo = "crates/redes-core/src/terrain_terraces.rs"
+        Patron = 't\.tris = tris;\s*t\.reindexar\(\);'
+        Reemplazo = 't.tris = tris;'
+        Prueba = "without_terraces_the_tin_keeps_every_surveyed_height_and_follows_the_ground"
+        Destino = "curvas_entrada"
+        Que = "z_at sigue con el indice de los triangulos de antes del volteo (F21-08)"
+    }
+    @{
+        Nombre = "terrazas-fuera-de-fuentes"
+        Archivo = "crates/redes-core/src/survey.rs"
+        Patron = 'triangulation: report\.sin_terrazas\.map\(\|f\| f\.source_note\(\)\),'
+        Reemplazo = 'triangulation: None,'
+        Prueba = "without_terraces_the_tin_keeps_every_surveyed_height_and_follows_the_ground"
+        Destino = "curvas_entrada"
+        Que = "--sin-terrazas no queda en las fuentes del proyecto (F21-08)"
+    }
+    @{
+        Nombre = "terrazas-sin-bandera"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'flip_terraces: sin_terrazas,'
+        Reemplazo = 'flip_terraces: false,'
+        Prueba = "without_terraces_the_flips_are_reported_and_kept_in_the_sources"
+        Paquete = "redes-cli"
+        Destino = "curvas_entrada"
+        Que = "importar topografia ignora --sin-terrazas (F21-08)"
+    }
 )
 
 $sobrevivieron = @()
@@ -2752,6 +2837,9 @@ foreach ($m in $mutaciones) {
     finally {
         # Siempre: si el árbol se queda mutado, el siguiente commit sería una bomba.
         Copy-Item $respaldo $m.Archivo -Force
+        # La copia trae la fecha del respaldo, anterior a la del mutante compilado: sin tocarla,
+        # cargo no recompila y la mutacion sigue dentro del binario de la siguiente prueba (F21-08).
+        (Get-Item $m.Archivo).LastWriteTime = Get-Date
         Remove-Item $respaldo -Force -ErrorAction SilentlyContinue
     }
 }

@@ -114,6 +114,13 @@ pub struct Fuente {
     /// The surface a survey went into (F21-07); `None` for what is not a survey.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub superficie: Option<String>,
+    /// How the survey's TIN was retouched at import, if it was (`--sin-terrazas`, F21-08).
+    #[serde(
+        rename = "triangulacion",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub triangulation: Option<String>,
 }
 
 /// Un nodo del grafo (pozo, cámara, tanque, descarga, captación, válvula, hidrante).

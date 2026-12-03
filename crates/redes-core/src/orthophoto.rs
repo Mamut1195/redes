@@ -596,6 +596,7 @@ pub fn import_orthophoto(
         crs: Some(reprojection.source.id.clone()),
         reprojection: incoming.record(),
         superficie: None,
+        triangulation: None,
     });
     p.ortofoto = Some(photo);
     p.commit("importar ortofoto");

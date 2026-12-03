@@ -386,6 +386,24 @@ por debajo de todos sus vecinos), `W_TOPO_QUIEBRE_FUERA` (quiebre sin superficie
 la cuenta y las 10 primeras ubicaciones (E, N, cota y números de punto) en `details`, y la
 densidad en puntos por hectárea (mínima, mediana y máxima). Redes no corrige nada: la skill
 enseña a leerlos y a preguntar. `reimportar` hace lo mismo si el plan trae `terreno`.
+
+**Curvas de nivel como entrada (F21-08).** Si el terreno solo existe como curvas (un DXF de Civil 3D
+con maestras e intermedias), el agente las traduce con `skills/redes-ingesta/references/curvas.md`:
+cada vértice un punto `quiebre` a la cota de la curva, densificado a ≤ 5 m, y una línea de quiebre
+por curva; pregunta el intervalo y las curvas sin cota. En los codos de las curvas Delaunay deja
+triángulos planos (tres puntos de la misma curva): `calidad.terrazas` y `W_TOPO_TERRAZAS` dan
+cuántos y dónde (las 10 de más área). Si el usuario lo pide, `--sin-terrazas` voltea esas aristas
+hacia la curva vecina cuando se puede, sin mover ni añadir puntos ni tocar las curvas; cambia la
+interpolación entre curvas, y por eso el sobre lo dice (`topografia.sin_terrazas`) y el `.redes`
+lo guarda en `fuentes[].triangulacion`:
+
+```
+redes -p obra.redes importar topografia --archivo curvas.topografia.json --sin-terrazas
+```
+
+Lo que sigue plano (dentro de la curva más alta o la más baja) solo lo arregla una cota puntual
+del origen.
+
 El antiguo `importar terreno` ya no existe: leía las tres primeras
 columnas como E, N, Z y un PNEZD entraba con el número de punto como E sin aviso. Un MDT en
 rejilla entra como `malla`; ejemplo real: `demo/topografia/guamote-glo30.topografia.json`

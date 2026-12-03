@@ -151,8 +151,11 @@ Trampas:
 - **POLYLINE 3D** (`AcDb3dPolyline`) o **LWPOLYLINE con elevación**: candidatas a línea de quiebre;
   la capa dice qué son (`BORDE_VIA`, `QUEBRADA`, `TALUD_PIE`). Cada vértice es un punto `quiebre`
   numerado `PL-<capa>-<polilínea>-<vértice>` con `descripcion` = capa.
-- Polilíneas 2D sin Z (curvas de nivel con elevación constante, código 38): **no** son quiebres
-  medidos; hoy no hay entrada de curvas de nivel. Pregunta antes de convertirlas en puntos.
+- **Curvas de nivel** (capas `C-TOPO-MAJR`/`C-TOPO-MINR`, `CURVAS`, `CN_MAESTRA`…; LWPOLYLINE con
+  elevación en el código 38 o POLYLINE 3D con la misma Z en todos los vértices): sigue
+  **`curvas.md`** (F21-08). Cada curva es una línea de quiebre a su cota, densificada; se pregunta
+  el intervalo, las curvas sin cota, las que se cruzan y las cotas sueltas. No son puntos medidos:
+  díselo al usuario en el informe.
 - Polilínea cerrada en capa `LIMITE`, `LINDERO`, `AREA`: candidata a `contorno`; en capa
   `EDIFICACION`, `CASA`, `LAGUNA`: candidata a `huecos`.
 - TEXT/MTEXT con cotas sueltas: no son puntos fiables; pregunta.
@@ -325,6 +328,8 @@ existente ni calcule diferencias o volúmenes entre ellas (D4).
 - Qué es el contorno y qué edificaciones son huecos.
 - Coincidentes con distinta cota, puntos sin cota, líneas que se cruzan.
 - Si la malla y el levantamiento están en el mismo datum.
+- Con curvas de nivel: lo de `curvas.md` §5 (intervalo, curvas sin cota, maestras e
+  intermedias, cotas sueltas, `--sin-terrazas`).
 
 ## 7. Ejemplo trabajado
 
@@ -375,6 +380,7 @@ muéstraselos al usuario con sus coordenadas y pregúntale.
 | `W_TOPO_ESPIGAS` | vértices por encima (`valor` > 0) o por debajo (< 0) de **todos** sus vecinos por más de `--espiga` (2 m) | ¿altura de jalón, cota mal digitada, o algo real (un poste, un pozo que no debía ser `terreno`, una cima)? Si es un objeto, la clase es `excluido` (§4.1) |
 | `W_TOPO_QUIEBRE_FUERA` | un tramo de línea de quiebre sin superficie debajo (fuera del contorno o en un hueco): ahí no cuenta | ¿el contorno es el correcto o la línea es de otro levantamiento? |
 | `W_TOPO_ZONAS_SIN_PUNTOS` | celdas de `--celda-densidad` (100 m = 1 ha) con el centro sobre la superficie y ningún vértice; `densidad` da además mín., mediana y máx. en puntos/ha | igual que los triángulos largos |
+| `W_TOPO_TERRAZAS` | triángulos **planos**: sus tres vértices con la misma cota (a 1 mm); `valor` es el área, los más grandes primero. Con curvas de nivel son **terrazas falsas**: tres puntos de una misma curva en un codo, donde el terreno no es llano (F21-08) | ¿el terreno ahí es llano (plataforma, laguna) o es el codo de una curva? Si es el codo, ofrece `--sin-terrazas` (`curvas.md` §4); en una cima o un fondo sin cota, pregunta si el origen trae la cota puntual |
 
 Los umbrales son una **convención de revisión, no una norma**: si el usuario trabaja con otra
 escala (un levantamiento 1:500 en ciudad, un MDT de 30 m en campo), repite con los suyos

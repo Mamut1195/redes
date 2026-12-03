@@ -700,6 +700,57 @@ la vista encendida, guardada y reabierta). Apagada por omisión; encendida, la v
   `project_io` (se guarda y se lee) y en la app `the_terrain_panel_labels_the_smoothed_view` y
   `the_gpu_pass_smooths_the_sparse_zone_and_nothing_else`. Cifras en docs/21 §4.25.
 
+### F21-08: curvas de nivel como entrada
+
+Cuando el único terreno son **curvas de nivel** (un DXF de Civil 3D con maestras e intermedias),
+las traduce el **agente** con la skill (`skills/redes-ingesta/references/curvas.md`; D5, D18): cada
+vértice un punto `quiebre` a la cota de su curva, los tramos densificados a ≤ 5 m a esa misma cota
+(la curva está a esa cota en toda su longitud: no se inventa nada), cada polilínea una línea de
+quiebre, los rótulos comprobados contra la cota y lo dudoso preguntado (intervalo, curvas sin cota,
+maestras e intermedias, curvas que se cruzan, cotas puntuales). En la app y en la CLI **no hay
+lector de curvas**: entran por `importar topografia` como cualquier `redes.topografia/1`.
+
+- **Terrazas falsas.** En el codo de una curva (fondo de quebrada, cresta de loma) Delaunay une a
+  menudo tres puntos de la misma curva: un triángulo plano donde el terreno no es llano. Las líneas
+  de quiebre no lo evitan (la cuerda del codo no cruza ninguna curva). El informe de calidad
+  (`terrain_quality`, F21-04) los cuenta en `calidad.terrazas` con las 10 de más área (centroide,
+  cota y área en `valor`) y avisa con **`W_TOPO_TERRAZAS`**. Umbral: los tres vértices a la misma
+  cota a 1 mm (`tolerancia_cota_m`, la misma regla que los puntos repetidos). Solo informa (D4): el
+  TIN queda tal cual.
+- **`--sin-terrazas` (opcional).** `importar topografia --sin-terrazas` voltea, en el TIN recién
+  triangulado y antes del informe y de la pirámide (`redes_core::terrain_terraces`), la arista de
+  cada triángulo plano hacia el vecino cuando: no es una restricción (curva, quiebre, contorno), el
+  vértice opuesto del vecino tiene **otra cota** y el cuadrilátero es convexo; entre varias, la más
+  larga (la cuerda del codo). Cada volteo deja dos triángulos que tienen ese vértice, así que el
+  número de planos baja uno y nunca sube; se repiten pasadas hasta que una no voltea nada (un
+  abanico de planos en un codo se abre desde fuera). No añade ni mueve puntos ni toca ninguna
+  restricción: la cota de cada punto levantado sigue igual en `z_at`; cambia la interpolación entre
+  curvas. Por eso es opción del usuario (D21, del orquestador, pendiente de ratificar): el sobre lo
+  dice en `topografia.sin_terrazas` (`triangulos_planos_antes`, `triangulos_planos_despues`,
+  `aristas_volteadas`) y en `avisos`, y `fuentes[].triangulacion` lo guarda en el `.redes`. El TIN
+  volteado es el que se guarda en el archivo de terreno; con `--agregar` la unión se triangula de
+  nuevo y vale la opción de ese comando.
+- **Lo que queda plano** no tiene otra cota en la que apoyarse: dentro de la curva más alta (una
+  cima cerrada) o de la más baja, y en el borde del casco convexo. Solo lo resuelve una cota puntual
+  **del origen** (la skill la añade como `terreno` si el DXF la trae; nunca la inventa).
+- **Fixture.** `crates/redes-cli/tests/fixtures/curvas_civil3d/`: `curvas_civil3d.dxf` (un sitio
+  inventado de 400 × 300 m en EPSG:32717 con una quebrada y una loma afiladas; 13 maestras
+  LWPOLYLINE con 38 y su rótulo, 49 intermedias POLYLINE 3D, una curva 2511 con cota 0),
+  `curvas_civil3d.topografia.json` (lo que escribe la skill: 3217 puntos, 60 quiebres, sin la 2511)
+  y `generar_curvas.py`, el generador determinista de los dos (solo de la prueba, como la pieza de
+  F20-15). Con el TIN tal cual, **246** triángulos planos; con `--sin-terrazas`, 237 aristas
+  volteadas y quedan **9** (las curvas 2485 y 2522, sin nada debajo ni encima, y astillas de
+  puntos alineados en el borde del casco); el error máximo contra el terreno del que salieron las
+  curvas baja.
+- **Pruebas.** `terrain_terraces::tests` (el codo plano y su volteo, cotas, restricciones, sentido
+  y área intactos, cima plana que se queda, una restricción no se voltea, un cuadrilátero no convexo
+  no se voltea, aviso con ubicación, la tolerancia de 1 mm), `redes-core/tests/curvas_entrada.rs`
+  (la fixture: terrazas avisadas, con la opción ≤ 10, `z_at` igual en los 3217 puntos y con el
+  índice rehecho, ningún triángulo doblado, más cerca del terreno de origen, `fuentes`) y con el binario `redes-cli/tests/curvas_entrada.rs` (aviso y `details`,
+  `sin_terrazas` en el sobre y `triangulacion` en el `.redes` guardado, la traducción conserva cada
+  vértice con su cota, deja fuera la curva sin cota y no inventa cotas) y `calidad_topografia.rs`
+  (`esquema` lista `W_TOPO_TERRAZAS` y `--sin-terrazas`). Capturas en `out/f21-08`.
+
 ## F21-12 — Detalle por distancia en todo lo que se ve
 
 Una sola regla de nivel de detalle para todo lo que dibuja la vista GPU: piezas paramétricas,

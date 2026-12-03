@@ -48,6 +48,7 @@ fn import(p: &mut Project, doc: &Value, surface: Option<&str>, add: bool) -> Res
     let asked = SurfaceImport {
         name: surface.map(str::to_string),
         add,
+        ..SurfaceImport::default()
     };
     let r = import_survey_into(p, &path, &Default::default(), &Default::default(), &asked);
     let _ = std::fs::remove_file(&path);

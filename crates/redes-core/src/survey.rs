@@ -22,6 +22,7 @@ use crate::terrain::{
 };
 use crate::terrain_file::MAX_TIN_POINTS;
 use crate::terrain_quality::{BreaklineSpan, ImportFacts, Location, QualityOptions, SurveyQuality};
+use crate::terrain_terraces::TerraceFlips;
 
 pub const SURVEY_SCHEMA: &str = "redes.topografia/1";
 
@@ -108,6 +109,9 @@ pub struct SurveyReport {
     /// `--agregar`: the points the surface already had; the rest came with this file.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub puntos_previos: Option<usize>,
+    /// `--sin-terrazas` (F21-08): the flat triangles before and after, and the edges flipped.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sin_terrazas: Option<TerraceFlips>,
     pub avisos: Vec<String>,
     /// Quality and density of the survey (F21-04); the CLI puts it in its own `calidad` block.
     #[serde(skip)]
@@ -165,7 +169,8 @@ pub fn import_survey_into(
         declared_schema(serde_json::from_reader(std::io::BufReader::new(file)))
     })?;
     let was_empty = p.is_empty();
-    let (mut terrain, mut report, incoming) = terrain_from(p, survey, path, given, quality, base)?;
+    let (mut terrain, mut report, incoming) =
+        terrain_from(p, survey, path, given, quality, base, asked.flip_terraces)?;
     if let Some(name) = target.name {
         terrain.name = name;
     }
@@ -185,6 +190,7 @@ pub fn import_survey_into(
         crs: Some(incoming.reprojection.source.id.clone()),
         reprojection: incoming.record(),
         superficie: Some(terrain.name.clone()),
+        triangulation: report.sin_terrazas.map(|f| f.source_note()),
     });
     p.put_surface(terrain);
     report.referencia = p.reference_surface_name() == Some(report.superficie.as_str());
@@ -212,6 +218,7 @@ pub fn survey_terrain(
         &SourceCrs::default(),
         &QualityOptions::default(),
         None,
+        false,
     )
     .map(|(t, r, _)| (t, r))
 }
@@ -223,6 +230,7 @@ fn terrain_from(
     given: &SourceCrs,
     quality: &QualityOptions,
     base: Option<&Terrain>,
+    flip_terraces: bool,
 ) -> Result<(Terrain, SurveyReport, IncomingCrs), String> {
     const ORIGIN: &str = "la topografía";
     let incoming = incoming_crs(p, &file.crs, &file.transformation, given, ORIGIN)?;
@@ -295,6 +303,13 @@ fn terrain_from(
                 .into(),
         );
     }
+    let flips = flip_terraces.then(|| crate::terrain_terraces::flip_flat_triangles(&mut terrain));
+    if let Some(f) = &flips {
+        avisos.push(format!(
+            "--sin-terrazas: {} arista(s) volteada(s) entre triángulos levantados; triángulos planos {} → {}. Cambia la interpolación entre curvas, no las cotas de los puntos",
+            f.flipped_edges, f.flat_before, f.flat_after
+        ));
+    }
     let mut report = SurveyReport {
         nombre: name,
         crs: incoming.project_crs.clone(),
@@ -309,6 +324,7 @@ fn terrain_from(
         vertices_tin: terrain.points.len(),
         triangulos: terrain.tris.len(),
         puntos_previos: previous_points,
+        sin_terrazas: flips,
         avisos,
         ..SurveyReport::default()
     };

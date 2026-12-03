@@ -73,6 +73,7 @@ metía un PNEZD mal sin avisar) ya no existe; todo levantamiento entra como `red
 | **Sistemas de coordenadas**: reconocer el CRS y el datum, tabla EPSG, PSAD56 y su transformación, TMQ, cuándo preguntar | `references/crs.md` |
 | **Fichas de familia**: elegir familia y subtipo, cuándo preguntar, atributos opcionales del diseño (`redes ficha`) | `references/fichas-familia.md` |
 | **Topografía**: PNEZD/PENZD/NEZ, DXF de puntos y polilíneas 3D, LandXML (CgPoints, superficies), MDT; tabla de códigos; contrato `redes.topografia/1` | `references/topografia.md` |
+| **Curvas de nivel** como entrada (DXF de Civil 3D: maestras e intermedias con cota): de curva a puntos y quiebres, densificar, qué preguntar, terrazas falsas y `--sin-terrazas` | `references/curvas.md` |
 | **Ortofoto**: world file (.pgw/.jgw/.tfw/.wld), GeoTIFF, CRS, conversión con GDAL, `redes importar ortofoto` | `references/ortofoto.md` |
 | EPA SWMM 5 `.inp` | `references/swmm.md` |
 | EPANET 2.2 `.inp` | `references/epanet.md` |

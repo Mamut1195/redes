@@ -318,6 +318,11 @@ enum ImportarCmd {
         /// no se pueden repetir.
         #[arg(long)]
         agregar: bool,
+        /// Voltea las aristas de los triángulos planos (terrazas falsas de un TIN de curvas de
+        /// nivel) donde hay otra triangulación de los mismos puntos: no añade ni mueve puntos ni
+        /// toca los quiebres, cambia la interpolación entre curvas. Queda en `fuentes` (F21-08).
+        #[arg(long)]
+        sin_terrazas: bool,
     },
     /// Catálogo del fabricante `redes.catalogo/1` (D22): diámetros, espesores, clases, juntas,
     /// deflexión, radio de curvatura y accesorios por DN. Lo escribe un agente con la skill
@@ -1888,10 +1893,12 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
             calidad,
             superficie,
             agregar,
+            sin_terrazas,
         } => {
             let asked = redes_core::surfaces::SurfaceImport {
                 name: superficie,
                 add: agregar,
+                flip_terraces: sin_terrazas,
             };
             return import_survey(p, &archivo, &crs.source(), &calidad, &asked, dry);
         }

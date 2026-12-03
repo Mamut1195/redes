@@ -315,11 +315,18 @@ fn the_schema_lists_the_quality_warnings() {
         "W_TOPO_ESPIGAS",
         "W_TOPO_QUIEBRE_FUERA",
         "W_TOPO_ZONAS_SIN_PUNTOS",
+        "W_TOPO_TERRAZAS",
     ] {
         assert!(codes.contains(code), "missing {code}");
     }
     let args = j["data"]["comandos"].to_string();
-    for flag in ["lado-max", "espiga", "tolerancia-planta", "celda-densidad"] {
+    for flag in [
+        "lado-max",
+        "espiga",
+        "tolerancia-planta",
+        "celda-densidad",
+        "sin-terrazas",
+    ] {
         assert!(args.contains(flag), "missing --{flag}");
     }
 }
