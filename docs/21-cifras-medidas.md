@@ -563,7 +563,10 @@ holgura. El vértice sigue en 16 bytes (normal octaédrica 2 × snorm16 en lugar
 que memoria de GPU y subidas no cambian (5 M: 13,5 MB de teselas, 47 MB subidos, igual que §4.17);
 `TerrainShading` pasa de 3 a 4 bytes por vértice (+5 MB a 5 M). El uniforme crece de 96 a 256 bytes.
 La rampa va por vértice y la luz por píxel (normalizar, un producto escalar y el *dither*).
-Presupuestos de `tests/rendimiento.rs`: sin cambios (no miden la GPU).
+Presupuestos de `tests/rendimiento.rs`: sin cambios (no miden la GPU). Mutaciones nuevas, las ocho
+detectadas con `-Solo`: `normales-en-8-bits`, `luz-sin-azimut`, `sombreado-siempre`,
+`rampa-sin-tope`, `rampa-ignora-cotas-del-usuario`, `uniforme-terreno-desordenado`,
+`aspecto-terreno-sin-guardar` y `terreno-gpu-sin-luz`.
 
 ## 5. Pruebas
 

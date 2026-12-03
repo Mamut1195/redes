@@ -458,6 +458,7 @@ impl Compositor3d {
     }
 
     /// Brings the camera's terrain tiles towards the GPU and chooses what this frame draws.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn prepare_terrain(
         &mut self,
         device: &wgpu::Device,
