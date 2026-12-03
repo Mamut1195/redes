@@ -13,6 +13,7 @@ use std::sync::mpsc::{Receiver, Sender};
 use redes_core::model::Project;
 use redes_core::terrain::Terrain;
 use redes_core::terrain_lod::{LodView, SelectedTile, TerrainPyramid};
+use redes_core::terrain_smoothing::{self, SmoothedSize};
 use redes_core::terrain_tiles::{self, TileChunk, TileResidency, UPLOAD_CAP};
 
 /// Builds the selection the 3D pass draws for `view`: the camera's cut of the pyramid within the
@@ -76,9 +77,23 @@ impl Source {
         self.surface.of(&self.project)
     }
 
-    fn build(&self, node: u32) -> Option<Vec<TileChunk>> {
+    /// The buffers of a cache key: a tile as surveyed, or a leaf smoothed (F21-05; no chunks when
+    /// it has nothing to smooth).
+    fn build(&self, key: u32) -> Option<Vec<TileChunk>> {
         let t = self.terrain()?;
         let pyramid = t.pyramid()?;
+        if terrain_smoothing::is_smoothed_key(key) {
+            let smoothed = terrain_smoothing::smoothed_tile_chunks(
+                t,
+                pyramid,
+                t.shading(),
+                terrain_smoothing::node_of_key(key),
+                self.project.origin,
+                self.max_buffer,
+            );
+            return Some(smoothed.map(|s| s.chunks).unwrap_or_default());
+        }
+        let node = key;
         Some(terrain_tiles::tile_chunks(
             t,
             pyramid,
@@ -144,9 +159,15 @@ pub struct TerrainTiles {
     in_flight: HashSet<u32>,
     ready: VecDeque<Built>,
     frame: u64,
-    /// Tiles drawn by the last frame and their triangles.
+    /// Tiles drawn by the last frame (pyramid nodes), their cache keys (a smoothed leaf has its
+    /// own) and their triangles.
     drawn: Vec<u32>,
+    drawn_keys: Vec<u32>,
     drawn_triangles: u64,
+    /// «Vista suavizada» (F21-05): the triangle budget the smoothed leaves must fit in; `None`: off.
+    smoothing_budget: Option<usize>,
+    /// What each leaf's smoothed mesh turned out to be, once built.
+    smoothed_sizes: HashMap<u32, SmoothedSize>,
     /// The last frame drew a stand-in or left a selected tile out: more frames are needed.
     incomplete: bool,
     pub z_min: f32,
@@ -202,7 +223,10 @@ impl TerrainTiles {
             ready: VecDeque::new(),
             frame: 0,
             drawn: Vec::new(),
+            drawn_keys: Vec::new(),
             drawn_triangles: 0,
+            smoothing_budget: None,
+            smoothed_sizes: HashMap::new(),
             incomplete: false,
             z_min: z_min as f32,
             z_span: (z_max - z_min).max(1e-3) as f32,
@@ -237,6 +261,44 @@ impl TerrainTiles {
         self.in_flight.clear();
     }
 
+    /// «Vista suavizada» (F21-05): the near leaves go smoothed while the selection stays within
+    /// `budget` triangles; `None` draws every tile as surveyed.
+    pub fn set_smoothing(&mut self, budget: Option<usize>) {
+        self.smoothing_budget = budget;
+    }
+
+    /// The selection with the leaves this frame wants smoothed (as their own cache keys).
+    fn with_smoothing(&self, selected: &[SelectedTile]) -> Vec<SelectedTile> {
+        let (Some(budget), Some(pyramid)) = (
+            self.smoothing_budget,
+            self.source.terrain().and_then(|t| t.pyramid()),
+        ) else {
+            return selected.to_vec();
+        };
+        let size = |n: u32| {
+            self.smoothed_sizes
+                .get(&n)
+                .copied()
+                .unwrap_or(SmoothedSize::Unknown)
+        };
+        terrain_smoothing::choose_smoothed(pyramid, selected, size, budget)
+    }
+
+    /// Notes what a smoothed leaf turned out to be; `false` when it has nothing to upload.
+    fn learn(&mut self, key: u32, chunks: &[TileChunk]) -> bool {
+        if !terrain_smoothing::is_smoothed_key(key) {
+            return true;
+        }
+        let size = if chunks.is_empty() {
+            SmoothedSize::NothingToSmooth
+        } else {
+            SmoothedSize::Triangles(chunks.iter().map(|c| c.index_count() as usize / 3).sum())
+        };
+        self.smoothed_sizes
+            .insert(terrain_smoothing::node_of_key(key), size);
+        !chunks.is_empty()
+    }
+
     /// Brings the selected tiles towards the GPU and decides what this frame draws.
     pub fn prepare(
         &mut self,
@@ -247,30 +309,41 @@ impl TerrainTiles {
     ) {
         self.frame += 1;
         let frame = self.frame;
-        for s in selected {
+        let delivered: Vec<Built> = self.delivered.try_iter().collect();
+        for (key, chunks) in delivered {
+            if self.learn(key, &chunks) {
+                self.ready.push_back((key, chunks));
+            } else {
+                self.in_flight.remove(&key);
+            }
+        }
+        let mut wanted = self.with_smoothing(selected);
+        for s in &wanted {
             self.residency.touch(s.node, frame);
         }
         let missing: Vec<u32> = self
             .root
             .into_iter()
-            .chain(selected.iter().map(|s| s.node))
+            .chain(wanted.iter().map(|s| s.node))
             .filter(|n| !self.residency.contains(*n))
             .collect();
         match streaming {
             Streaming::Immediate => {
-                for (node, chunks) in self.source.build_all(&missing) {
-                    self.upload(device, queue, node, chunks, frame);
+                for (key, chunks) in self.source.build_all(&missing) {
+                    if self.learn(key, &chunks) {
+                        self.upload(device, queue, key, chunks, frame);
+                    }
                 }
+                wanted = self.with_smoothing(selected);
             }
             Streaming::Spread => {
-                self.ready.extend(self.delivered.try_iter());
-                for node in missing {
+                for key in missing {
                     if self.in_flight.len() >= MAX_IN_FLIGHT {
                         break;
                     }
-                    let waiting = self.ready.iter().any(|(n, _)| *n == node);
-                    if !waiting && self.in_flight.insert(node) && self.request.send(node).is_err() {
-                        self.in_flight.remove(&node);
+                    let waiting = self.ready.iter().any(|(n, _)| *n == key);
+                    if !waiting && self.in_flight.insert(key) && self.request.send(key).is_err() {
+                        self.in_flight.remove(&key);
                     }
                 }
                 let sizes: Vec<u64> = self
@@ -279,27 +352,53 @@ impl TerrainTiles {
                     .map(|(_, c)| terrain_tiles::chunks_bytes(c))
                     .collect();
                 for _ in 0..terrain_tiles::uploads_this_frame(&sizes, UPLOAD_CAP) {
-                    let Some((node, chunks)) = self.ready.pop_front() else {
+                    let Some((key, chunks)) = self.ready.pop_front() else {
                         break;
                     };
-                    self.in_flight.remove(&node);
-                    self.upload(device, queue, node, chunks, frame);
+                    self.in_flight.remove(&key);
+                    self.upload(device, queue, key, chunks, frame);
                 }
             }
         }
-        let resident = |n: u32| self.buffers.contains_key(&n);
+        self.choose_drawn(selected, &wanted);
+    }
+
+    /// What this frame draws: each wanted tile if it is on the GPU; a smoothed leaf still on its
+    /// way is drawn as surveyed, and a tile still on its way by its nearest resident ancestor.
+    fn choose_drawn(&mut self, selected: &[SelectedTile], wanted: &[SelectedTile]) {
+        let smoothed_here: HashSet<u32> = wanted
+            .iter()
+            .map(|s| s.node)
+            .filter(|&k| terrain_smoothing::is_smoothed_key(k) && self.buffers.contains_key(&k))
+            .map(terrain_smoothing::node_of_key)
+            .collect();
+        let resident = |n: u32| smoothed_here.contains(&n) || self.buffers.contains_key(&n);
         self.drawn = terrain_tiles::tiles_to_draw(selected, resident, &self.parents);
-        let selected_set: HashSet<u32> = selected.iter().map(|s| s.node).collect();
-        self.incomplete = self.drawn.len() != selected.len()
-            || self.drawn.iter().any(|n| !selected_set.contains(n));
-        self.drawn_triangles = self
+        self.drawn_keys = self
             .drawn
+            .iter()
+            .map(|&n| {
+                if smoothed_here.contains(&n) {
+                    terrain_smoothing::smoothed_key(n)
+                } else {
+                    n
+                }
+            })
+            .collect();
+        let selected_set: HashSet<u32> = selected.iter().map(|s| s.node).collect();
+        let smoothing_on_its_way = wanted.iter().any(|s| {
+            terrain_smoothing::is_smoothed_key(s.node) && !self.buffers.contains_key(&s.node)
+        });
+        self.incomplete = self.drawn.len() != selected.len()
+            || self.drawn.iter().any(|n| !selected_set.contains(n))
+            || smoothing_on_its_way;
+        self.drawn_triangles = self
+            .drawn_keys
             .iter()
             .flat_map(|n| &self.buffers[n])
             .map(|c| u64::from(c.index_count / 3))
             .sum();
     }
-
     fn upload(
         &mut self,
         device: &wgpu::Device,
@@ -357,14 +456,14 @@ impl TerrainTiles {
         };
         let o = self.source.project.origin;
         let (lo, hi) = ([lo[0] + o.x, lo[1] + o.y], [hi[0] + o.x, hi[1] + o.y]);
-        self.draw_nodes(pass, |n| {
-            let b = pyramid.nodes()[n as usize].bounds;
+        self.draw_nodes(pass, |key| {
+            let b = pyramid.nodes()[terrain_smoothing::node_of_key(key) as usize].bounds;
             b.min[0] <= hi[0] && b.max[0] >= lo[0] && b.min[1] <= hi[1] && b.max[1] >= lo[1]
         });
     }
 
     fn draw_nodes(&self, pass: &mut wgpu::RenderPass<'_>, wanted: impl Fn(u32) -> bool) {
-        for n in self.drawn.iter().filter(|n| wanted(**n)) {
+        for n in self.drawn_keys.iter().filter(|n| wanted(**n)) {
             for c in &self.buffers[n] {
                 pass.set_vertex_buffer(0, c.vertices.slice(..));
                 pass.set_index_buffer(c.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -384,6 +483,14 @@ impl TerrainTiles {
 
     pub fn drawn_tiles(&self) -> usize {
         self.drawn.len()
+    }
+
+    /// Smoothed leaves the last frame drew (F21-05).
+    pub fn drawn_smoothed(&self) -> usize {
+        self.drawn_keys
+            .iter()
+            .filter(|&&k| terrain_smoothing::is_smoothed_key(k))
+            .count()
     }
 
     /// The tiles the last frame drew (stand-ins included): the contours follow them.

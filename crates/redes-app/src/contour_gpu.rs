@@ -12,6 +12,7 @@ use std::sync::mpsc::{Receiver, Sender};
 use redes_core::model::Project;
 use redes_core::terrain_contours::{self, ContourSet, ContourSettings, SEGMENT_BYTES};
 use redes_core::terrain_lod::LodView;
+use redes_core::terrain_smoothing;
 use redes_core::terrain_tiles::TileResidency;
 
 use crate::terrain_gpu::Streaming;
@@ -37,6 +38,9 @@ struct Drawn {
 pub struct ContourTiles {
     set: Arc<ContourSet>,
     settings: ContourSettings,
+    /// «Vista suavizada» (F21-05): the lines, traced on the surveyed TIN, rise as far as the
+    /// smoothed ground may, so it never hides them.
+    smoothing: bool,
     project: Arc<Project>,
     residency: TileResidency,
     buffers: HashMap<u32, GpuContours>,
@@ -66,11 +70,17 @@ fn spawn_tracer(set: Arc<ContourSet>, project: Arc<Project>) -> (Sender<u32>, Re
 }
 
 impl ContourTiles {
-    pub fn new(set: Arc<ContourSet>, settings: ContourSettings, project: Arc<Project>) -> Self {
+    pub fn new(
+        set: Arc<ContourSet>,
+        settings: ContourSettings,
+        smoothing: bool,
+        project: Arc<Project>,
+    ) -> Self {
         let (request, traced) = spawn_tracer(Arc::clone(&set), Arc::clone(&project));
         ContourTiles {
             set,
             settings,
+            smoothing,
             project,
             residency: TileResidency::new(CONTOUR_BUDGET),
             buffers: HashMap::new(),
@@ -83,9 +93,16 @@ impl ContourTiles {
         }
     }
 
-    /// Made for this set and these index lines.
-    pub fn matches(&self, set: &Arc<ContourSet>, settings: &ContourSettings) -> bool {
-        Arc::ptr_eq(&self.set, set) && self.settings.index_every == settings.index_every
+    /// Made for this set, these index lines and this smoothing.
+    pub fn matches(
+        &self,
+        set: &Arc<ContourSet>,
+        settings: &ContourSettings,
+        smoothing: bool,
+    ) -> bool {
+        Arc::ptr_eq(&self.set, set)
+            && self.settings.index_every == settings.index_every
+            && self.smoothing == smoothing
     }
 
     /// Brings the contours of the terrain tiles drawn this frame to the GPU: traced on the
@@ -121,7 +138,12 @@ impl ContourTiles {
             };
             match tile {
                 Some(tile) if uploads < UPLOADS_PER_FRAME || streaming == Streaming::Immediate => {
-                    let lift = pyramid.nodes()[node as usize].geometric_error;
+                    let lift = pyramid.nodes()[node as usize].geometric_error
+                        + if self.smoothing {
+                            terrain_smoothing::smoothing_lift(t, pyramid, node)
+                        } else {
+                            0.0
+                        };
                     let (bytes, index, intermediate) = terrain_contours::gpu_segments(
                         &tile,
                         &self.settings,

@@ -561,6 +561,7 @@ mod tests {
                 opacity: 0.6,
                 shading: true,
             },
+            smoothing: true,
         };
         p.terrain_look = Some(look);
         save(&p, &path).unwrap();

@@ -2163,8 +2163,8 @@ fn no_gpu_banner(message: &'static str) -> El {
 /// The terrain look of a capture or a session: the project's, changed by `--sombreado si|no`,
 /// `--luz <azimut>,<altura>`, `--rampa <nombre>`, `--rampa-cotas <mín>,<máx>` and
 /// `--rampa-opacidad <0..1>`, and the orthophoto's `--ortofoto si|no`,
-/// `--ortofoto-opacidad <0..1>` and `--ortofoto-sombreado si|no` (F21-03). Not saved unless the
-/// user then changes the look in the app.
+/// `--ortofoto-opacidad <0..1>` and `--ortofoto-sombreado si|no` (F21-03), and `--suavizado`
+/// (F21-05). Not saved unless the user then changes the look in the app.
 fn look_from_args(base: TerrainLook, args: &[String]) -> TerrainLook {
     let value = |flag: &str| {
         args.iter()
@@ -2234,6 +2234,9 @@ fn look_from_args(base: TerrainLook, args: &[String]) -> TerrainLook {
     }
     if let Some(o) = value("--ortofoto-opacidad").and_then(|v| v.parse().ok()) {
         look.photo.opacity = o;
+    }
+    if args.iter().any(|a| a == "--suavizado") {
+        look.smoothing = true;
     }
     look.sanitised()
 }
@@ -2432,7 +2435,55 @@ fn terrain_section(s: &State) -> El {
         .children(photo_controls(s))
         .child(contour_controls(s))
         .child(density_controls(s))
+        .child(smoothing_controls(s))
         .child(works_controls(s))
+}
+
+/// «Vista suavizada» (F21-05): the near tiles of a sparse survey drawn smoother, only in the GPU
+/// view and labelled. Presentation only: no height, profile or output reads it (D4, D21).
+fn smoothing_controls(s: &State) -> El {
+    let on = s.terrain_look.smoothing;
+    let mut controls = col()
+        .gap(3.0)
+        .child(text("Vista suavizada").font(type_::LABEL).color(DIM))
+        .child(
+            row()
+                .gap(3.0)
+                .child(
+                    chip("No", !on)
+                        .key("suavizado-no")
+                        .on_press(|s: &mut State| {
+                            s.change_terrain_look(|l, _| l.smoothing = false)
+                        }),
+                )
+                .child(
+                    chip("Sí", on)
+                        .key("suavizado-si")
+                        .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.smoothing = true)),
+                ),
+        );
+    if on {
+        controls = controls.child(
+            text(smoothing_note(s))
+                .key("suavizado-nota")
+                .font(type_::MONO_CAPTION)
+                .color(DIM)
+                .wrap(),
+        );
+    }
+    controls
+}
+
+/// What «Vista suavizada» does, or why this view does not show it.
+fn smoothing_note(s: &State) -> String {
+    use redes_core::terrain_smoothing::{MAX_OFFSET_FRACTION, MAX_OFFSET_M, MIN_SPLIT_EDGE_M};
+    if !s.draws_on_gpu() {
+        return "Solo en la vista GPU: este dibujo (CPU) muestra el TIN levantado".into();
+    }
+    format!(
+        "Solo presentación: teselas cercanas, lados > {MIN_SPLIT_EDGE_M:.0} m, desvío ≤ {:.0} % del lado (máx. {MAX_OFFSET_M:.0} m); cotas, perfil y salidas leen el TIN levantado",
+        MAX_OFFSET_FRACTION * 100.0
+    )
 }
 
 /// «Ortofoto» (F21-03): on or off, its opacity and whether the hillshade goes over it. Only with
@@ -2646,7 +2697,7 @@ fn terrain_legend(s: &State) -> Option<El> {
     if !s.layers.terreno {
         return None;
     }
-    let extras: Vec<El> = [photo_legend(s), density_legend(s)]
+    let extras: Vec<El> = [photo_legend(s), density_legend(s), smoothing_legend(s)]
         .into_iter()
         .flatten()
         .collect();
@@ -2678,6 +2729,25 @@ fn photo_legend(s: &State) -> Option<El> {
         panel = panel.child(text(shown).font(type_::MONO_CAPTION).color(DIM));
     }
     Some(panel)
+}
+
+/// «Vista suavizada» while it is on, so no capture passes the smoothed ground off as surveyed.
+fn smoothing_legend(s: &State) -> Option<El> {
+    if !s.terrain_look.smoothing {
+        return None;
+    }
+    let sub = if s.draws_on_gpu() {
+        "solo presentación: no es terreno levantado"
+    } else {
+        "solo en la vista GPU; aquí, el TIN levantado"
+    };
+    Some(
+        col()
+            .key("leyenda-suavizado")
+            .gap(2.0)
+            .child(text("Vista suavizada").font(type_::LABEL).color(INK))
+            .child(text(sub).font(type_::MONO_CAPTION).color(DIM)),
+    )
 }
 
 fn legend_panel(content: El) -> El {
@@ -2721,7 +2791,7 @@ fn density_legend(s: &State) -> Option<El> {
             )
             .child(
                 text(format!(
-                    "{} triángulos del TIN; sin rellenar ni suavizar",
+                    "{} triángulos del TIN levantado; sin rellenar",
                     mask.long_triangles
                 ))
                 .font(type_::MONO_CAPTION)
@@ -2790,6 +2860,17 @@ fn performance_section(s: &State) -> El {
                 .color(DIM)
                 .wrap(),
         );
+    if s.terrain_look.smoothing {
+        section = section.child(
+            text(
+                "Vista suavizada: las teselas cercanas se subdividen dentro del mismo presupuesto",
+            )
+            .key("rendimiento-suavizado")
+            .font(type_::LABEL)
+            .color(DIM)
+            .wrap(),
+        );
+    }
     let mut chips = row().gap(3.0);
     for setting in detail::DetailSetting::ALL {
         chips = chips.child(
@@ -3974,7 +4055,7 @@ mod tests {
             st,
             view,
             // Tall enough for the whole left panel: a button below its fold takes no press.
-            (1280.0, 1300.0),
+            (1280.0, 1400.0),
             Env {
                 system_dark: true,
                 scale: 1.0,
@@ -4107,6 +4188,36 @@ mod tests {
         let args: Vec<String> = ["--densidad", "25"].map(String::from).to_vec();
         let look = look_from_args(TerrainLook::default(), &args);
         assert!(look.density.shown && look.density.max_edge_m == 25.0);
+    }
+
+    /// F21-05: «Vista suavizada» is off by default; on, it is saved with the look and labelled in
+    /// the legend and the panel; the painter says it only shows in the GPU view; heights stay.
+    #[test]
+    fn the_terrain_panel_labels_the_smoothed_view() {
+        let mut rt = runtime(State::new());
+        let probe = rt.state.project.nodes[0].pos;
+        let height = |s: &State| s.project.terrain.as_ref().unwrap().z_at(probe);
+        let before = height(&rt.state);
+        assert!(!rt.state.terrain_look.smoothing, "off by default");
+        assert!(rt.find("leyenda-suavizado").is_none());
+        press(&mut rt, "suavizado-si");
+        assert!(rt.state.terrain_look.smoothing && rt.state.terrain_look_changed);
+        assert!(
+            rt.find("leyenda-suavizado").is_some(),
+            "labelled in the view"
+        );
+        assert!(rt.find("suavizado-nota").is_some());
+        assert!(
+            smoothing_note(&rt.state).starts_with("Solo en la vista GPU"),
+            "the painter says it draws the surveyed TIN"
+        );
+        assert_eq!(height(&rt.state), before, "z_at stays");
+        press(&mut rt, "suavizado-no");
+        assert!(!rt.state.terrain_look.smoothing);
+        assert!(rt.find("leyenda-suavizado").is_none());
+        let args: Vec<String> = ["--suavizado"].map(String::from).to_vec();
+        assert!(look_from_args(TerrainLook::default(), &args).smoothing);
+        assert!(!look_from_args(TerrainLook::default(), &[]).smoothing);
     }
 
     #[test]

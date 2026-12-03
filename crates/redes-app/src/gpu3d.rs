@@ -873,6 +873,7 @@ impl Compositor3d {
             return;
         };
         let selected = terrain_gpu::select(pyramid, view, triangle_budget);
+        tiles.set_smoothing(look.smoothing.then_some(triangle_budget));
         tiles.prepare(device, queue, &selected, self.streaming);
         self.terrain_uniform = terrain_uniform(
             z_scale,
@@ -1344,11 +1345,12 @@ impl Compositor3d {
         if !self
             .contours
             .as_ref()
-            .is_some_and(|c| c.matches(set, &settings))
+            .is_some_and(|c| c.matches(set, &settings, snap.terrain_look.smoothing))
         {
             self.contours = Some(ContourTiles::new(
                 Arc::clone(set),
                 settings,
+                snap.terrain_look.smoothing,
                 Arc::clone(project),
             ));
         }
@@ -2926,6 +2928,82 @@ mod tests {
                 plain[y * SIDE as usize + x],
                 "surveyed ground at ({px}, {py})"
             );
+        }
+    }
+
+    /// F21-05: «Vista suavizada» bends only the ground of the gap (its triangles are ~50 m); the
+    /// surveyed 5 m grid draws exactly as before, and the «Densidad» layer still hatches the gap
+    /// of the surveyed TIN.
+    #[test]
+    fn the_gpu_pass_smooths_the_sparse_zone_and_nothing_else() {
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let shaded = redes_core::terrain_look::TerrainLook::default();
+        let smoothed_look = redes_core::terrain_look::TerrainLook {
+            smoothing: true,
+            ..shaded
+        };
+        let Some(plain) = render_plan(&sparse_hill(), shaded, format, Extras::default()) else {
+            eprintln!("sin adaptador por software: prueba omitida");
+            return;
+        };
+        let smoothed = render_plan(&sparse_hill(), smoothed_look, format, Extras::default())
+            .expect("the adapter was there");
+        let at = |img: &[[u8; 4]], px: f64, py: f64| {
+            let (x, y) = on_image(px, py);
+            img[y * SIDE as usize + x]
+        };
+        for (px, py) in [(40.0, 40.0), (60.0, 160.0), (100.0, 130.0), (30.0, 100.0)] {
+            assert_eq!(
+                at(&smoothed, px, py),
+                at(&plain, px, py),
+                "surveyed ground at ({px}, {py})"
+            );
+        }
+        let gap_changed = (0..25)
+            .map(|k| {
+                (
+                    128.0 + f64::from(k % 5) * 10.0,
+                    48.0 + f64::from(k / 5) * 10.0,
+                )
+            })
+            .filter(|&(px, py)| at(&smoothed, px, py) != at(&plain, px, py))
+            .count();
+        assert!(
+            gap_changed > 3,
+            "the gap is drawn smoothed: {gap_changed} of 25"
+        );
+
+        let flat_smoothed = redes_core::terrain_look::TerrainLook {
+            smoothing: true,
+            ..flat_look()
+        };
+        let unhatched = render_plan(&sparse_hill(), flat_smoothed, format, Extras::default())
+            .expect("the adapter was there");
+        let hatched = render_plan(
+            &sparse_hill(),
+            flat_smoothed,
+            format,
+            Extras {
+                density_m: Some(20.0),
+                ..Extras::default()
+            },
+        )
+        .expect("the adapter was there");
+        let magenta = |px: [u8; 4]| {
+            let [r, g, b, _] = px.map(f32::from);
+            r > g + 25.0 && b > g + 15.0
+        };
+        let (x, y) = on_image(150.0, 70.0);
+        let around: Vec<[u8; 4]> = (y - 4..=y + 4)
+            .flat_map(|j| (x - 4..=x + 4).map(move |i| (i, j)))
+            .map(|(i, j)| hatched[j * SIDE as usize + i])
+            .collect();
+        assert!(
+            around.iter().filter(|px| magenta(**px)).count() > around.len() / 2,
+            "the surveyed gap is still hatched"
+        );
+        for (px, py) in [(40.0, 40.0), (60.0, 160.0), (100.0, 130.0)] {
+            assert_eq!(at(&hatched, px, py), at(&unhatched, px, py), "({px}, {py})");
         }
     }
 }

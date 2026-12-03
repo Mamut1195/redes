@@ -16,7 +16,7 @@ use crate::view::Camera;
 /// Bytes per terrain vertex: position (3 x f32, origin subtracted in f64) and normal, octahedral
 /// in 2 x snorm16 ([`encode_normal`]).
 pub const TILE_VERTEX_BYTES: usize = 16;
-const INDEX_BYTES: usize = 4;
+pub(crate) const INDEX_BYTES: usize = 4;
 /// Triangles of terrain a frame may draw. About 21 bytes per triangle on the GPU, so the whole
 /// selection is ~21 MB, well inside the smallest tile cache.
 pub const TERRAIN_TRIANGLE_BUDGET: usize = 1_000_000;
@@ -131,7 +131,7 @@ impl TerrainShading {
 
     /// The normal of vertex `v` in a triangle whose other corners are `a` and `b`, and which of
     /// its wedges that is ([`SMOOTH`] off the breaklines).
-    fn normal_at(&self, t: &Terrain, v: u32, a: u32, b: u32) -> (PackedNormal, u16) {
+    pub(crate) fn normal_at(&self, t: &Terrain, v: u32, a: u32, b: u32) -> (PackedNormal, u16) {
         match self.creases.get(&v) {
             None => (self.smooth[v as usize], SMOOTH),
             Some(crease) => {

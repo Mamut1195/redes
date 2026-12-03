@@ -10,7 +10,8 @@
 //! and the painter stage the app's own scene build, both with a scripted orbit.
 //! `--obras-visibles todas` draws the 3D stage with the works window of every work (F21-09);
 //! `--curvas <m>` draws it with contour lines at that interval (F21-02), and `--densidad <m>`
-//! with the «Densidad» layer at that threshold (F21-04).
+//! with the «Densidad» layer at that threshold (F21-04); `--suavizado` draws it with «Vista
+//! suavizada» on (F21-05), and `--proyecto <archivo.redes>` measures another project's GPU stage.
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
@@ -95,6 +96,14 @@ struct Options {
     /// `--segunda-superficie`: the project with a second surface of as many points, shown
     /// translucent beside the reference (F21-07).
     second_surface: bool,
+    /// `--suavizado`: the GPU stage draws with «Vista suavizada» on (F21-05).
+    smoothing: bool,
+    /// `--proyecto <archivo.redes>`: the GPU stage opens this project instead of the bench's (a
+    /// sparse survey, F21-05).
+    project: Option<PathBuf>,
+    /// `--cerca <k>`: the GPU stage orbits `k` times closer than the whole-site view, so the
+    /// near tiles are leaves (F21-05).
+    closer: f64,
 }
 
 impl Options {
@@ -141,6 +150,12 @@ impl Options {
                 .unwrap_or(16_384),
             without_photo: args.iter().any(|a| a == "--sin-ortofoto"),
             second_surface: args.iter().any(|a| a == "--segunda-superficie"),
+            smoothing: args.iter().any(|a| a == "--suavizado"),
+            project: value("--proyecto").map(PathBuf::from),
+            closer: value("--cerca")
+                .and_then(|v| v.parse::<f64>().ok())
+                .filter(|k| *k >= 1.0)
+                .unwrap_or(1.0),
         }
     }
 
@@ -154,6 +169,9 @@ impl Options {
         self.out.join("red-20k.json")
     }
     fn project_path(&self) -> PathBuf {
+        if let Some(own) = &self.project {
+            return own.clone();
+        }
         if self.second_surface {
             return self
                 .out
@@ -493,6 +511,7 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     let scene_ms = ms(t0);
     let mut cam = app_camera(&p);
     cam.viewport = [TARGET_SIZE.0 as f32, TARGET_SIZE.1 as f32];
+    cam.distance /= o.closer;
     // The app's detail (F21-11): it starts where the adapter's class says and follows the orbit's
     // frame times, unless `REDES_DETALLE` fixes it.
     let adapter = crate::gpu_choice::AdapterSummary::of(&gpu.device);
@@ -556,6 +575,7 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         geom.density = Some(Arc::new(mask));
     }
     geom.terrain_look.photo.shown = !o.without_photo;
+    geom.terrain_look.smoothing = o.smoothing;
     geom.set_camera(&cam);
     let scene = Arc::clone(&geom.scene);
     let largest_buffer = (scene.vertices.len() as u64)
@@ -576,6 +596,7 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     let first_render_ms = ms(t0);
     let first_frame_ms = ms(start);
     let first_terrain_triangles = drawn_terrain_triangles(&compositor);
+    let first_smoothed = compositor.terrain_tiles().map_or(0, |t| t.drawn_smoothed());
     compositor.set_streaming(crate::terrain_gpu::Streaming::Spread);
 
     let mut frames = Vec::with_capacity(o.frames);
@@ -590,6 +611,7 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     let mut contour_segments = 0u64;
     let mut contour_gpu = 0u64;
     let mut photo_frames_loading = 0usize;
+    let mut smoothed_tiles = 0usize;
     for _ in 0..o.frames {
         cam.orbit(360.0 / o.frames as f32, 0.0);
         let t0 = Instant::now();
@@ -622,6 +644,7 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
             contour_gpu = contour_gpu.max(c.resident_bytes());
         }
         photo_frames_loading += usize::from(compositor.photo_tiles().is_some_and(|t| t.busy()));
+        smoothed_tiles = smoothed_tiles.max(tiles.map_or(0, |t| t.drawn_smoothed()));
     }
     let (median, p95) = median_p95(frames);
     let (plan_median, _) = median_p95(plan_ms);
@@ -669,6 +692,12 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         "cabe_en_el_tope_del_adaptador": scene.requested_bytes <= limits.max_buffer_size,
         "recortada": scene.warning,
     });
+    report["suavizado"] = json!({
+        "encendido": o.smoothing,
+        "teselas_max": smoothed_tiles,
+        "teselas_primer_frame": first_smoothed,
+    });
+    report["cerca"] = json!(o.closer);
     report["superficies_visibles"] = json!(geom.visible_surfaces());
     report["otras_superficies"] = compositor
         .surface_tiles()
@@ -1231,6 +1260,9 @@ fn app_snapshot(o: &Options, points: usize, gpu3d: bool) -> Outcome {
         photo_px: o.photo_px,
         without_photo: o.without_photo,
         second_surface: o.second_surface,
+        smoothing: o.smoothing,
+        project: o.project.clone(),
+        closer: o.closer,
     };
     let exe = std::env::current_exe().expect("own executable");
     let mut cmd = Command::new(exe);

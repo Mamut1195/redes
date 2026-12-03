@@ -66,6 +66,7 @@ pub mod terrain_file;
 pub mod terrain_lod;
 pub mod terrain_look;
 pub mod terrain_quality;
+pub mod terrain_smoothing;
 pub mod terrain_tiles;
 pub mod topology;
 pub mod undo;

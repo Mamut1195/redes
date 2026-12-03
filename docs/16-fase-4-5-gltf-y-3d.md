@@ -491,7 +491,8 @@ perfil y `validar` leen el mismo TIN (`redes_core::terrain_quality`).
 - **Pintor.** Tiñe (55 %) los triángulos de su corte de la pirámide cuyo centroide cae en una celda
   marcada.
 - **Leyenda e inspector.** La leyenda de la vista añade «Pocos puntos: lado > N m» con el número de
-  triángulos marcados y «sin rellenar ni suavizar»; el inspector de un nodo da «densidad
+  triángulos marcados del TIN levantado y «sin rellenar» (antes de F21-05, «sin rellenar ni
+  suavizar»: con la vista suavizada la capa sigue marcando el TIN levantado); el inspector de un nodo da «densidad
   levantamiento» en puntos/ha. Bajo el cursor no: la app no desproyecta el cursor sobre el terreno
   (F21-04b).
 - **Aligerado.** `Terrain::thinned` (la copia del pintor mientras se construye la pirámide de un
@@ -632,6 +633,72 @@ volúmenes, corte ni relleno. Lo que cambia es **qué superficie lee las cotas**
   color), `terrain_tiles` (reparto y desalojo), `redes-cli/tests/superficies.rs` (binario real) y en
   la app `another_surface_tints_the_ground_in_its_colour` (WARP) y
   `visible_surfaces_share_one_surface_budget`.
+
+### F21-05: vista suavizada (solo presentación)
+
+Un levantamiento escaso (estación total cada 30–50 m, un MDT de 30 m) se ve facetado de cerca: cada
+triángulo es un plano. La **vista suavizada** dibuja, solo en la vista GPU y solo cerca, una malla
+más fina que pasa por los puntos levantados. Es una ayuda de lectura, no un dato (D4): **nada la
+lee**. `z_at`, el perfil, `validar`, las cantidades, las exportaciones, las curvas de nivel y la capa
+Densidad siguen sobre el TIN levantado (prueba `redes-core/tests/vista_suavizada.rs`, byte a byte con
+la vista encendida, guardada y reabierta). Apagada por omisión; encendida, la vista lo dice.
+
+- **Esquema** (`redes_core::terrain_smoothing`, decisión del orquestador, pendiente de ratificar).
+  Triángulos curvos punto-normal (PN triangles, Vlachos et al. 2001) **solo en altura**: el plano de
+  cada punto nuevo es la interpolación lineal del triángulo levantado y solo su cota sale de un
+  parche cúbico de Bézier cuyos puntos de control se mueven en vertical sobre el plano tangente de
+  cada vértice (la normal de sombreado de F21-01, partida en los quiebres). Se eligió frente a Loop
+  o Catmull–Clark porque **interpola**: cada vértice levantado queda en su sitio con su normal (los
+  esquemas de aproximación los mueven), es local (un triángulo y sus tres normales; no hace falta la
+  vecindad ni otra pasada) y determinista; y frente a la teselación en la GPU porque wgpu no la tiene
+  y una malla por tesela en la CPU encaja con la caché de F21-06. Las normales de los puntos nuevos
+  son las cuadráticas de PN (la del medio de una arista curva se refleja en el plano normal a ella).
+- **Qué se parte.** Una arista de más de **10 m** en planta (`MIN_SPLIT_EDGE_M`) se parte en tramos
+  de unos **5 m** (`SEGMENT_M`), como mucho 8 (`MAX_SEGMENTS`: ≤ 64 triángulos por triángulo
+  levantado); las más cortas no, así que un levantamiento denso queda igual y en uno mixto solo
+  cambian las zonas escasas. Un triángulo con aristas de cuentas distintas se arma con una rejilla
+  interior y una franja por arista que cose sus puntos con los de dentro.
+- **Sin grietas.** Los puntos de una arista dependen solo de la arista (se calculan desde su vértice
+  de menor número): los dos triángulos que la comparten dan los mismos. Las aristas del **borde de la
+  tesela** (contorno, huecos y las que comparte con la tesela vecina) **no se parten**: una tesela
+  suavizada encaja con su vecina sin suavizar, o con el contorno, exactamente como antes (prueba
+  `the_smoothed_tile_has_no_cracks_and_keeps_its_border`: aristas con un solo triángulo solo en el
+  borde levantado, área en planta igual, ningún triángulo volteado).
+- **Quiebres.** Una arista de quiebre (toda restricción del TIN) se parte pero **recta en 3D**: no se
+  suaviza a través de ella, y cada lado conserva su normal (arista viva). Prueba
+  `breaklines_stay_straight_and_sharp`.
+- **Tope.** La cota mostrada nunca se aparta del plano del triángulo levantado más de
+  **mín(5 % de su lado mayor; 2 m)** (`offset_bound`; en una arista, el 5 % de su largo): un
+  triángulo de 40 m puede curvarse 2 m como mucho y uno de 15 m, 0,75 m. Pruebas
+  `the_smoothed_surface_stays_within_its_bound` y `a_folded_survey_is_held_at_the_bound` contra `z_at`.
+- **Con el detalle por distancia.** Solo se suavizan las **hojas** de la pirámide que la cámara
+  elige (las de cerca; un padre nunca), cada una una vez en el hilo de las teselas
+  (`smoothed_tile_chunks`) y guardada en la misma caché LRU con su propia clave (el número de la
+  tesela con el bit alto: la versión levantada y la suavizada no se pisan). Dentro del presupuesto de
+  triángulos del escalón de F21-11: en el orden de la selección (primero el pivote, F21-12) una hoja
+  pasa a suavizada solo si el total sigue dentro (`choose_smoothed`); la que no cabe se dibuja
+  levantada. Una hoja que aún no llega se dibuja levantada mientras tanto, y una sin nada que partir
+  no se vuelve a pedir. `--snap` las arma todas antes del frame (determinista).
+- **Encima del suelo.** Las curvas de nivel siguen sobre el TIN levantado (son casi un dato); con la
+  vista suavizada, las de una hoja suben además el tope de suavizado de esa hoja
+  (`smoothing_lift`) para que el suelo curvado no las tape: pueden quedar un poco por encima del
+  suelo dibujado, nunca dentro. La capa Densidad, la ventana de obras y la ortofoto van en planta y
+  se dibujan igual sobre la malla suavizada; la Densidad sigue marcando los triángulos largos del
+  TIN levantado (prueba de la app `the_gpu_pass_smooths_the_sparse_zone_and_nothing_else`, WARP: el
+  suelo denso sale idéntico, el hueco cambia y el rayado sigue en el hueco). Las otras superficies
+  (F21-07) no se suavizan.
+- **Pintor.** No suaviza: es para capturas y equipos sin GPU y su presupuesto es de 30 000
+  triángulos. Con la vista encendida, la leyenda y el panel dicen «solo en la vista GPU; aquí, el TIN
+  levantado».
+- **Rótulo.** Panel **Terreno → Vista suavizada: No / Sí** con la nota de qué hace; leyenda de la
+  vista «Vista suavizada · solo presentación: no es terreno levantado» mientras está encendida
+  (también en las capturas); línea en **Rendimiento**. Se guarda en `vista_terreno.suavizado`
+  (opcional, sin subir el esquema); para capturas, `--suavizado`.
+- **Pruebas.** `terrain_smoothing::tests` (partición y tope, bytes de los vértices levantados,
+  tope contra `z_at` y en un terreno plegado que el parche cúbico pasaría, quiebres rectos y vivos, sin grietas y con el borde, levantamiento denso
+  intacto, determinismo y búferes pequeños, presupuesto por pivote), `redes-core/tests/vista_suavizada.rs`,
+  `project_io` (se guarda y se lee) y en la app `the_terrain_panel_labels_the_smoothed_view` y
+  `the_gpu_pass_smooths_the_sparse_zone_and_nothing_else`. Cifras en docs/21 §4.25.
 
 ## F21-12 — Detalle por distancia en todo lo que se ve
 

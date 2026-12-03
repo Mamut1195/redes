@@ -168,10 +168,23 @@ omisión). La capa marca, con un rayado magenta en la vista GPU y un tinte en el
 triángulos del TIN completo con un lado más largo que ese umbral: las zonas donde el levantamiento
 tiene pocos puntos y la cota es una interpolación larga. La leyenda dice el umbral y cuántos
 triángulos marca, y el inspector de un pozo da la densidad del levantamiento a su alrededor en
-puntos por hectárea. **No rellena ni suaviza nada**: `z_at`, el perfil y `validar` leen el mismo
-TIN. El umbral es una convención de revisión, no una norma (una malla de 30 m tiene diagonales de
+puntos por hectárea. **No rellena nada**: `z_at`, el perfil y `validar` leen el mismo TIN, y con
+la vista suavizada la capa sigue marcando los triángulos levantados. El umbral es una convención de revisión, no una norma (una malla de 30 m tiene diagonales de
 42 m). Se guarda con el aspecto del terreno (`vista_terreno.densidad`) al **Guardar**. Para
 capturas: `--densidad 50`.
+
+### Vista suavizada (F21-05)
+
+Un levantamiento escaso (puntos cada 30–50 m, un MDT de 30 m) se ve facetado de cerca. **Terreno →
+Vista suavizada: No / Sí** (apagada por omisión) dibuja, en la vista GPU y solo en las teselas
+cercanas, los triángulos de lados de más de 10 m curvados entre sus puntos: cada punto levantado
+queda en su sitio, las líneas de quiebre siguen rectas y vivas, y la superficie dibujada no se aparta
+del triángulo levantado más del 5 % de su lado mayor (2 m como mucho). Mientras está encendida, la
+leyenda dice «Vista suavizada · solo presentación: no es terreno levantado». **Es solo un dibujo**:
+cotas, perfil, `validar`, cantidades, salidas, curvas de nivel y la capa Densidad siguen leyendo el
+TIN levantado (las curvas pueden quedar un poco por encima del suelo curvado). El pintor (`--cpu`,
+Corte, Rayos X, Explosión) no la dibuja y lo dice. Se guarda con el aspecto del terreno
+(`vista_terreno.suavizado`) al **Guardar**. Para capturas: `--suavizado`.
 
 ### Ortofoto (F21-03)
 

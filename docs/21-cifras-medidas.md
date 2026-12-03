@@ -835,6 +835,63 @@ Mutaciones nuevas, todas detectadas con `-Solo`:
 - `superficies-gpu-sin-dibujar`
 - `superficies-gpu-presupuesto-entero`
 
+### 4.25 Vista suavizada (F21-05)
+
+El 03/12/2026, release, **enchufado** (100 %), `--banco-terreno gpu` alternando en la misma sesión,
+corrida a corrida, sin y con `--suavizado` (120 frames; WARP 60). JSON en
+`out\f21-05\banco\resumen.jsonl` (5 M) y `resumen-escaso.jsonl` (levantamientos escasos); los datos
+grandes del banco se borraron después de medir.
+
+**5 M puntos con la red de 20 000 tramos** (`generar|importar --puntos 5000000`; cámara del banco y
+`--cerca 20`, 20 veces más cerca). El levantamiento sintético es denso (lados de 1–4 m): ninguna
+arista pasa de 10 m, ninguna hoja tiene nada que partir y la vista suavizada dibuja lo mismo.
+
+| Frame a 5 M con la red, mediana en ms, sin → con (2 rondas) | Banco | `--cerca 20` |
+|---|---:|---:|
+| AMD Radeon integrada | 3,95 → 4,03 · 4,06 → 3,80 | 0,92 → 0,87 · 0,82 → 0,89 |
+| NVIDIA RTX 3060 Laptop | 2,13 → 2,10 · 1,97 → 1,97 | 0,65 → 0,64 · 0,65 → 0,68 |
+| WARP (sin tarjeta), 1 ronda | 101,4 → 103,7 | 32,5 → 22,5 |
+
+Triángulos de terreno, RAM (1,3 GB) y teselas suavizadas (0) iguales; las diferencias caen en el
+ruido de cada tarjeta. Con `--cerca 20` hay teselas en camino en todos los frames, con y sin
+suavizado (la órbita de cerca pide teselas nuevas sin parar; ya pasaba antes); con el suavizado la
+GPU de las teselas al final es menor (AMD 22 → 15 MB, NVIDIA 17 → 8 MB) porque el hilo de las
+teselas también atiende las peticiones suavizadas (vacías: se responden una vez y no se repiten).
+
+**Levantamientos escasos** (`--proyecto`): la cadena de la demo (MDT de 30 m, 8 400 puntos, 16 422
+triángulos, una sola hoja de la pirámide) y la quebrada de las pruebas (135 puntos cada 10 m, con
+quiebres). Mediana de frame en ms, sin → con, dos rondas iguales salvo ±0,03 ms:
+
+| | Cadena, banco | Cadena, `--cerca 10` | Quebrada |
+|---|---:|---:|---:|
+| AMD | 0,28 → 0,85 | 0,39 → 1,07 | 0,27 → 0,26 |
+| NVIDIA | 0,24 → 0,49 | 0,26 → 0,39 | 0,25 → 0,26 |
+| WARP | 2,96 → 3,15 (no cabe: levantada) | 4,06 → 4,15 (no cabe) | 1,38 → 2,15 |
+| Triángulos de terreno dibujados | 16 422 → 983 440 | 16 422 → 983 440 | 244 → 2 822 |
+| GPU de las teselas | 0,3 → 19,1 MB | 0,3 → 19,1 MB | 0,03 → 0,1 MB |
+| RAM pico (AMD) | 177 → 267 MB | 176 → 268 MB | 172 → 172 MB |
+| Primer frame (`--snap` arma la hoja antes) | 0,7 → 0,8 s (WARP 0,6 → 3,0 s) | igual | 0,5 → 0,5 s |
+
+Cada lado de 30 m del MDT se parte en 6 tramos: la hoja de la cadena pasa de 16 000 a 983 000
+triángulos (×60) y entra en el escalón de la AMD y la NVIDIA (1 M), así que se dibuja suavizada a
+~1 000–2 000 fps. En WARP el escalón es más bajo, la hoja suavizada no cabe y se dibuja levantada
+(la vista sigue a 3 ms), pero **se arma y se sube igual** (19 MB de GPU y 2,4 s más hasta el primer
+frame): ticket F21-05d (no subir la hoja que no cabe, y partir en hojas más pequeñas un MDT de
+pocos puntos para que el suavizado quepa por partes). Las metas de F21 se cumplen con holgura en
+todos los casos.
+
+Mutaciones nuevas, todas detectadas con `-Solo`:
+
+- `suavizado-quiebre-curvo`
+- `suavizado-borde-partido`
+- `suavizado-sin-tope`
+- `suavizado-mueve-levantados`
+- `suavizado-sin-presupuesto`
+- `suavizado-padres`
+- `suavizado-no-se-guarda`
+- `suavizado-sin-rotulo`
+- `suavizado-sin-bandera`
+- `suavizado-gpu-apagado`
 ## 5. Pruebas
 
 | Suite | Pruebas |

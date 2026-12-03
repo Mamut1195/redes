@@ -403,6 +403,16 @@ impl TerrainPyramid {
         self.node_mesh(t, &self.nodes[node as usize])
     }
 
+    /// The ids of the TIN triangles a leaf draws, in their order; `None` for a parent.
+    pub(crate) fn leaf_triangle_ids(&self, node: u32) -> Option<&[u32]> {
+        match self.nodes.get(node as usize)?.mesh {
+            NodeMesh::Leaf { start, end } => {
+                Some(&self.leaf_triangles[start as usize..end as usize])
+            }
+            NodeMesh::Simplified(_) => None,
+        }
+    }
+
     fn node_mesh<'a>(&'a self, t: &Terrain, node: &'a TileNode) -> Cow<'a, TileMesh> {
         match &node.mesh {
             NodeMesh::Simplified(mesh) => Cow::Borrowed(mesh),

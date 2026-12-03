@@ -2624,6 +2624,90 @@ $mutaciones = @(
         Paquete = "redes-app"
         Que = "cada superficie visible dibuja el presupuesto de triangulos entero (F21-07)"
     }
+    @{
+        Nombre = "suavizado-quiebre-curvo"
+        Archivo = "crates/redes-core/src/terrain_smoothing.rs"
+        Patron = '\} else if constraints\.contains\(&key\) \{'
+        Reemplazo = '} else if constraints.contains(&key) && false {'
+        Prueba = "breaklines_stay_straight_and_sharp"
+        Que = "la vista suavizada curva las lineas de quiebre (F21-05)"
+    }
+    @{
+        Nombre = "suavizado-borde-partido"
+        Archivo = "crates/redes-core/src/terrain_smoothing.rs"
+        Patron = 'if uses\.get\(&key\)\.copied\(\)\.unwrap_or\(0\) < 2 \{'
+        Reemplazo = 'if uses.get(&key).copied().unwrap_or(0) < 1 {'
+        Prueba = "the_smoothed_tile_has_no_cracks_and_keeps_its_border"
+        Que = "la vista suavizada parte el borde de la tesela y deja grietas con la vecina (F21-05)"
+    }
+    @{
+        Nombre = "suavizado-sin-tope"
+        Archivo = "crates/redes-core/src/terrain_smoothing.rs"
+        Patron = 'let z = linear \+ \(cubic - linear\)\.clamp\(-self\.bound, self\.bound\);'
+        Reemplazo = 'let z = cubic;'
+        Prueba = "a_folded_survey_is_held_at_the_bound"
+        Que = "la vista suavizada se aparta del triangulo levantado sin tope (F21-05)"
+    }
+    @{
+        Nombre = "suavizado-mueve-levantados"
+        Archivo = "crates/redes-core/src/terrain_smoothing.rs"
+        Patron = 'position: c\.p,'
+        Reemplazo = 'position: [c.p[0], c.p[1], c.p[2] + 0.001],'
+        Prueba = "surveyed_vertices_keep_their_bytes"
+        Que = "la vista suavizada mueve los vertices levantados (F21-05)"
+    }
+    @{
+        Nombre = "suavizado-sin-presupuesto"
+        Archivo = "crates/redes-core/src/terrain_smoothing.rs"
+        Patron = 'if with <= budget \{'
+        Reemplazo = 'if with <= budget || true {'
+        Prueba = "the_budget_smooths_the_nearest_leaves_first"
+        Que = "la vista suavizada pasa del presupuesto de triangulos (F21-05)"
+    }
+    @{
+        Nombre = "suavizado-padres"
+        Archivo = "crates/redes-core/src/terrain_smoothing.rs"
+        Patron = 'if !node\.is_leaf\(\) \{\s*return \*s;'
+        Reemplazo = 'if false { return *s;'
+        Prueba = "the_budget_smooths_the_nearest_leaves_first"
+        Que = "la vista suavizada pide tambien las teselas padre (F21-05)"
+    }
+    @{
+        Nombre = "suavizado-no-se-guarda"
+        Archivo = "crates/redes-core/src/terrain_look.rs"
+        Patron = 'fn is_false\(v: &bool\) -> bool \{\s*!\*v'
+        Reemplazo = 'fn is_false(v: &bool) -> bool { *v || true'
+        Prueba = "heights_profile_validation_quantities_exports_contours_and_density_do_not_change"
+        Destino = "vista_suavizada"
+        Que = "vista_terreno.suavizado no se guarda en el .redes (F21-05)"
+    }
+    @{
+        Nombre = "suavizado-sin-rotulo"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'fn smoothing_legend\(s: &State\) -> Option<El> \{\s*if !s\.terrain_look\.smoothing \{'
+        Reemplazo = 'fn smoothing_legend(s: &State) -> Option<El> { if true {'
+        Prueba = "the_terrain_panel_labels_the_smoothed_view"
+        Paquete = "redes-app"
+        Que = "la vista suavizada no se rotula en la leyenda (F21-05)"
+    }
+    @{
+        Nombre = "suavizado-sin-bandera"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'if args\.iter\(\)\.any\(\|a\| a == "--suavizado"\) \{'
+        Reemplazo = 'if args.iter().any(|a| a == "--suavizado-no") {'
+        Prueba = "the_terrain_panel_labels_the_smoothed_view"
+        Paquete = "redes-app"
+        Que = "--suavizado no enciende la vista suavizada en las capturas (F21-05)"
+    }
+    @{
+        Nombre = "suavizado-gpu-apagado"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'tiles\.set_smoothing\(look\.smoothing\.then_some\(triangle_budget\)\);'
+        Reemplazo = 'tiles.set_smoothing(None::<usize>.filter(|_| look.smoothing));'
+        Prueba = "the_gpu_pass_smooths_the_sparse_zone_and_nothing_else"
+        Paquete = "redes-app"
+        Que = "la vista GPU no dibuja las teselas suavizadas (F21-05)"
+    }
 )
 
 $sobrevivieron = @()

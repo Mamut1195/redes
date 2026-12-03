@@ -162,6 +162,14 @@ pub struct TerrainLook {
         skip_serializing_if = "PhotoSettings::is_default"
     )]
     pub photo: PhotoSettings,
+    /// «Vista suavizada» (F21-05): the near tiles of a sparse survey drawn smoother in the GPU
+    /// view, and labelled so. Optional in the `.redes`: absent, it is off.
+    #[serde(rename = "suavizado", default, skip_serializing_if = "is_false")]
+    pub smoothing: bool,
+}
+
+fn is_false(v: &bool) -> bool {
+    !*v
 }
 
 /// Cartographic hillshade's convention: light from the north-west, 45° over the horizon.
@@ -183,6 +191,7 @@ impl Default for TerrainLook {
             contours: ContourSettings::default(),
             density: DensitySettings::default(),
             photo: PhotoSettings::default(),
+            smoothing: false,
         }
     }
 }
