@@ -888,8 +888,10 @@ impl State {
                     }
                     (lo, hi)
                 })
-                .unwrap_or_else(|| redes_core::view::pieza_con_detalle(&n, 1).bbox()),
-            _ => redes_core::view::pieza_con_detalle(&n, 1).bbox(),
+                .unwrap_or_else(|| {
+                    redes_core::view::pieza_con_detalle(&self.project, &n, 1).bbox()
+                }),
+            _ => redes_core::view::pieza_con_detalle(&self.project, &n, 1).bbox(),
         };
         if lo[0] > hi[0] {
             return 0.0;
@@ -1233,6 +1235,22 @@ fn metros(v: Option<f64>, decimales: usize) -> String {
 /// The declared inner diameter, or `—`: the fallback drawing size is not data (D4).
 fn inner_diameter_text(n: &redes_core::model::Node) -> String {
     metros(n.inner_diameter_m(), 2)
+}
+
+/// What the fallback piece draws that is not the object's own data (RD-I3, RD-I7, RD-M4, RD-M8):
+/// a drawing size, a presentation wall, the DN of the connected pipes, or the «sin dato» symbol.
+fn drawing_note_rows(p: &Project, n: &redes_core::model::Node) -> Vec<El> {
+    redes_core::piece_inputs::fallback_drawing_notes(p, n)
+        .into_iter()
+        .enumerate()
+        .map(|(i, note)| {
+            text(format!("dibujo: {note}"))
+                .key(format!("dibujo-nota-{i}"))
+                .font(type_::LABEL)
+                .color(WARN)
+                .wrap()
+        })
+        .collect()
 }
 
 /// Whether a flume measures or mixes, as the design declares it, or `—` (council of 01/12 on
@@ -1768,6 +1786,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             right = right.child(kv("cota solera", metros(n.cota_solera(), 3)));
             right = right.child(kv("altura", metros(n.altura_dato(), 2)));
             right = right.child(kv("diámetro", inner_diameter_text(n)));
+            right = right.children(drawing_note_rows(&s.project, n));
             // The breakdown goes first: the catalogue's source lines are long and would push it
             // out of view.
             for row in breakdown_rows(s, &n.code) {

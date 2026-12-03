@@ -6,6 +6,7 @@
 | `saneamiento.camara` | `reunion` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
 | `saneamiento.camara` | `desarenadora` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
 | `saneamiento.camara` | `bombeo_seco` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.camara` | `tanque_tormenta` | sin receta (respaldo paramétrico con la planta declarada) | borrador sin fuentes leídas (RD-I5, D36 pendiente de ratificar) |
 
 **Fuente de producto:** ninguna. No se halló catálogo abierto de cámaras rectangulares prefabricadas
 ni de cámaras secas de bombeo (ver «Fuentes pendientes»).
@@ -66,7 +67,7 @@ bombeo.
 | Desarenador de planta de tratamiento | — | `comun.desarenador` (recetas `build_plant_grit_chamber` y `build_intake_desander`, que no se usan para `desarenadora`) |
 | Cámara de alivio (aliviadero) | [R1 art. 157]; [R3 §6.3.1] | `saneamiento.descarga` · `alivio_camara` |
 | Cámara de descarga de una impulsión | [R1 art. 163] | sin subtipo propio (preguntar) |
-| «Cámara de compensación» en la entrega | — | sin subtipo (se quitó por falta de fuente): el agente **pregunta** qué es |
+| «Cámara de compensación» en la entrega | — | sin subtipo (se quitó por falta de fuente): el agente **pregunta** qué es; si es un tanque de tormenta o de retención de pluviales (el `STORAGE` sin bomba de SWMM), `tanque_tormenta` (RD-I5, D36; fuentes pendientes) |
 
 **Pistas para el agente de ingesta:** nodo de concreto con largo y ancho (no diámetro), tubos de más
 de 900 mm, nota «cámara», «estructura especial», «desarenador», «cámara seca». El agente usa el

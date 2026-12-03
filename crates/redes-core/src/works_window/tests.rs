@@ -11,7 +11,7 @@ fn demo() -> Project {
 fn junction(p: &Project) -> &Node {
     p.nodes
         .iter()
-        .filter(|n| !n.deleted && parametric_extent(n).is_some())
+        .filter(|n| !n.deleted && parametric_extent(p, n).is_some())
         .find(|n| {
             p.links
                 .iter()
@@ -39,7 +39,7 @@ fn a_node_footprint_is_its_piece_grown_by_the_margin() {
         1.5,
         &HashMap::new(),
     );
-    let extent = parametric_extent(n).unwrap();
+    let extent = parametric_extent(&p, n).unwrap();
     let f = fps[0];
     let at = local(&p, n);
     let mid = [

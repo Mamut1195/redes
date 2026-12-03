@@ -2526,6 +2526,12 @@ fn build() -> Vec<FamilyDef> {
                     "Cámara seca de bombeo",
                     &["largo", "ancho", "numero_bombas"],
                 ),
+                // RD-I5: the storage unit of a storm network (SWMM `STORAGE` without a pump).
+                subtype(
+                    "tanque_tormenta",
+                    "Tanque de tormenta (retención de pluviales)",
+                    &["altura_util"],
+                ),
             ],
         },
         FamilyDef {

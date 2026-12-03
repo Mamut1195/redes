@@ -175,7 +175,7 @@ fn node_footprint(
     baked: Option<&PieceExtent>,
     margin: f64,
 ) -> Option<Footprint> {
-    let extent = baked.copied().or_else(|| parametric_extent(n))?;
+    let extent = baked.copied().or_else(|| parametric_extent(p, n))?;
     let mid = [
         (extent.lo[0] + extent.hi[0]) * 0.5,
         (extent.lo[1] + extent.hi[1]) * 0.5,
@@ -192,8 +192,8 @@ fn node_footprint(
     })
 }
 
-fn parametric_extent(n: &Node) -> Option<PieceExtent> {
-    let (lo, hi) = crate::view::pieza_con_detalle(n, 1).bbox();
+fn parametric_extent(p: &Project, n: &Node) -> Option<PieceExtent> {
+    let (lo, hi) = crate::view::pieza_con_detalle(p, n, 1).bbox();
     (lo[0] <= hi[0] && lo[1] <= hi[1]).then(|| PieceExtent {
         lo: [f64::from(lo[0]), f64::from(lo[1])],
         hi: [f64::from(hi[0]), f64::from(hi[1])],

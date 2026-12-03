@@ -156,7 +156,7 @@ Panel derecho de la app; lo mismo sale por la CLI en `proyecto info`, `objeto li
 | **Pieza propia del usuario con despiece**: `importar` comprueba `<pieza>.despiece.json` contra los objetos del `.glb` (componentes con objeto `redes_parte`, objetos declarados, volumen con tolerancia máx(0,5 %; 1 cm³), malla cerrada, piezas exactas, unidades y fuente) | consejo | skill `redes-modelado`; avisos `W_DESPIECE_AUSENTE`, `_INVALIDO`, `_NO_DECLARADO`, `_SIN_OBJETO`, `_CANTIDAD`; `data.despiece.estado` | sin despiece válido se dibuja y sale en `sin_despiece` con su motivo; `aplicar` no la gira según sus tubos; sólidos solapados quedan fuera (límite de la skill) | D14, D24, F20-15 |
 | Listar y aplicar un modelo a una familia (escribe `modelo` y datos con fuente `modelo:<id>` sin pisar otra fuente); anclas de conexión: la tubería nace en el puerto del modelo | hecho | `redes biblioteca lista [--carpeta]`, `redes biblioteca aplicar --modelo M --familia F [--subtipo --carpeta --densidad]` (devuelve `conexiones_ancladas`); en la app, «Modelos de la biblioteca» | el peso que escribe sale de `--densidad` (2,4 t/m³ por omisión, sea cual sea el material) y sin volumen medido escribe 0: se corrige en F15-11b | F6-06, F6-08, F7-01, F15-11b |
 | **Fichas** de referencia por familia y subtipo (D20) en `docs/familias/fichas/` con su `indice.json` y estado leído de la cabecera (borrador, aprobada por el consejo, aprobada por el usuario) | consejo | `redes ficha <familia> [subtipo] [--fichas <carpeta>]`; botón **Ficha** del inspector; el paquete las trae | familia o subtipo fuera del registro → `E_ARG_INVALID`; sin carpeta o índice → `E_IO_NOT_FOUND`; sin ficha → `ok:true` y `estado: sin ficha` | D20, F20-01, F20-09 |
-| Registro de **46 familias / 311 subtipos** (15 de saneamiento, 19 de agua, 12 comunes) | hecho | `redes esquema` (`data.familias`) y `redes esquema --familia X` | catálogo de familias aún en código (F15-03) | [docs/20](20-familias-captacion-tratamiento.md) |
+| Registro de **46 familias / 312 subtipos** (15 de saneamiento, 19 de agua, 12 comunes) | hecho | `redes esquema` (`data.familias`) y `redes esquema --familia X` | catálogo de familias aún en código (F15-03) | [docs/20](20-familias-captacion-tratamiento.md) |
 
 ## 8. Terreno
 
@@ -350,7 +350,7 @@ De [docs/21](21-cifras-medidas.md), que manda sobre cualquier cifra:
 
 | Medida | Valor |
 |---|---:|
-| Familias / subtipos | 46 / 311 |
+| Familias / subtipos | 46 / 312 |
 | Recetas de Blender | 29 |
 | Órdenes de la CLI / códigos | 38 / 53 |
 | Cadena completa (`redes proyecto cadena`) | 90 objetos |

@@ -519,7 +519,10 @@ pub fn prisma(poly: &[[f32; 2]], alto: f32, m: Material) -> Mesh {
 /// Parámetros que definen el dibujo de un pozo.
 #[derive(Clone, Copy, Debug)]
 pub struct PozoParams {
-    pub diametro: f32,
+    /// Clear inner diameter (m): the declared one is the inside of the shaft (RD-I3).
+    pub inner_diameter: f32,
+    /// Wall of the shaft and the cone (m); the wall goes outward from the inner diameter.
+    pub wall: f32,
     pub rim: f32,
     pub invert: f32,
     /// 0 = inspección, 1 = caída, 2 = resalto, 3 = ciego, 4 = bombeo, 5 = limpieza.
@@ -533,8 +536,6 @@ pub const ALTO_CONO_MIN: f32 = 0.6;
 pub const ALTO_CONO_MAX: f32 = 0.9;
 /// Radio libre de la boca de acceso (m): 600 mm de paso, el de una tapa normalizada.
 pub const RADIO_BOCA_LIBRE: f32 = 0.30;
-/// Espesor de la pared del fuste y del cono (m).
-const PARED_POZO: f32 = 0.12;
 /// Separación entre la pared y el eje de los largueros de la escalera (m).
 const SEPARACION_ESCALERA: f32 = 0.15;
 
@@ -556,7 +557,9 @@ pub fn pozo(p: PozoParams) -> Mesh {
 
 /// El mismo pozo, despiezado: solera, fuste, cono, marco, tapa, escalera y accesorio del tipo.
 pub fn pozo_partes(p: PozoParams) -> Vec<Parte> {
-    let r = (p.diametro * 0.5).max(0.3);
+    let wall = p.wall.max(0.01);
+    let r_int = (p.inner_diameter * 0.5).max(0.05);
+    let r = r_int + wall;
     let h = (p.rim - p.invert).max(0.8);
     let mut partes: Vec<Parte> = Vec::new();
 
@@ -581,8 +584,7 @@ pub fn pozo_partes(p: PozoParams) -> Vec<Parte> {
         .min(h - arranque - 0.2)
         .max(0.0);
     let cuerpo = (h - arranque - alto_cono).max(0.2);
-    let r_int = (r - PARED_POZO).max(0.15);
-    let r_boca = (RADIO_BOCA_LIBRE + PARED_POZO).min(r);
+    let r_boca = (RADIO_BOCA_LIBRE + wall).min(r);
     // Centro de la boca (y de marco y tapa): desplazado hacia la escalera.
     let x_boca = -(r - r_boca);
 
@@ -602,7 +604,7 @@ pub fn pozo_partes(p: PozoParams) -> Vec<Parte> {
                 r_boca,
                 alto_cono,
                 x_boca,
-                (p.lod >= 2).then_some(r - r_int),
+                (p.lod >= 2).then_some(wall),
                 caras,
                 HORMIGON,
             )
@@ -650,7 +652,7 @@ pub fn pozo_partes(p: PozoParams) -> Vec<Parte> {
         let x_pared = -r_int;
         let x = x_pared + SEPARACION_ESCALERA;
         // Media anchura que cabe en la boca a esa distancia del centro, con holgura.
-        let libre = r_boca - PARED_POZO;
+        let libre = r_boca - wall;
         let dx = x - x_boca;
         let semi = (libre * libre - dx * dx).max(0.0).sqrt();
         let lado = 0.16f32.min(semi * 0.8);
@@ -683,7 +685,7 @@ pub fn pozo_partes(p: PozoParams) -> Vec<Parte> {
     match p.tipo {
         // Pozo de caída: tubo vertical de caída adosado al fuste.
         1 => {
-            let r_caida = 0.10f32.max(p.diametro * 0.10);
+            let r_caida = 0.10f32.max(p.inner_diameter * 0.10);
             let h_caida = (h * 0.55).min(2.5);
             extra.extend(tubo(r_caida + 0.02, r_caida, h_caida, 10, PVC).mover([
                 r * 0.55,
@@ -1096,15 +1098,65 @@ pub fn medidor(dn_mm: u32) -> Mesh {
     mesh
 }
 
-/// Planta de tratamiento: edificio, dos tanques y patio.
-pub fn planta(diametro: f32) -> Mesh {
-    let r = (diametro * 0.5).clamp(3.0, 12.0);
+/// Treatment plant inside its declared plan (`length` × `width`, m; RD-M4): yard, building and
+/// two tanks, all within the footprint. The layout inside is drawing, not data.
+pub fn planta(length: f32, width: f32, height: f32) -> Mesh {
     let mut m = Mesh::default();
-    m.extend(caja(r * 1.1, r * 0.7, 4.0, HORMIGON));
-    m.extend(cilindro(r * 0.45, 2.4, 16, HORMIGON_OSCURO).mover([r * 1.2, r * 0.2, 0.0]));
-    m.extend(cilindro(r * 0.38, 2.0, 16, HORMIGON_OSCURO).mover([r * 1.2, -r * 0.9, 0.0]));
-    m.extend(caja(r * 2.4, r * 1.8, 0.12, HORMIGON_OSCURO).mover([-r * 0.6, -r * 0.9, 0.0]));
+    m.extend(caja(length, width, 0.12, HORMIGON_OSCURO));
+    m.extend(caja(length * 0.45, width * 0.6, height, HORMIGON).mover([-length * 0.22, 0.0, 0.0]));
+    let tank_r = (length * 0.12).min(width * 0.2);
+    for y in [width * 0.22, -width * 0.22] {
+        m.extend(cilindro(tank_r, height * 0.6, 16, HORMIGON_OSCURO).mover([
+            length * 0.25,
+            y,
+            0.0,
+        ]));
+    }
     m
+}
+
+/// Storm or detention tank (RD-I5) from its declared plan: floor, walls going outward from the
+/// clear plan, and a roof slab with an access hatch. Origin at the centre of the floor's top.
+pub fn tanque_tormenta(plan: TankShape, height: f32, wall: f32, lod: u8) -> Mesh {
+    let height = height.max(0.2);
+    let mut m = Mesh::default();
+    match plan {
+        TankShape::Rectangle { length, width } => {
+            let (outer_l, outer_w) = (length + 2.0 * wall, width + 2.0 * wall);
+            m.extend(caja(outer_l, outer_w, wall, HORMIGON_OSCURO).mover([0.0, 0.0, -wall]));
+            for side in [-1.0f32, 1.0] {
+                m.extend(caja(outer_l, wall, height, HORMIGON).mover([
+                    0.0,
+                    side * (width + wall) * 0.5,
+                    0.0,
+                ]));
+                m.extend(caja(wall, width, height, HORMIGON).mover([
+                    side * (length + wall) * 0.5,
+                    0.0,
+                    0.0,
+                ]));
+            }
+            m.extend(caja(outer_l, outer_w, wall, HORMIGON).mover([0.0, 0.0, height]));
+            m.extend(caja(0.7, 0.7, 0.04, HIERRO).mover([-length * 0.5 + 0.6, 0.0, height + wall]));
+        }
+        TankShape::Circle { inner_diameter } => {
+            let r_int = inner_diameter * 0.5;
+            let r = r_int + wall;
+            let faces = if lod >= 2 { 24 } else { 12 };
+            m.extend(cilindro(r, wall, faces, HORMIGON_OSCURO).mover([0.0, 0.0, -wall]));
+            m.extend(tubo(r, r_int, height, faces, HORMIGON));
+            m.extend(cilindro(r, wall, faces, HORMIGON).mover([0.0, 0.0, height]));
+            m.extend(cilindro(0.35, 0.04, 12, HIERRO).mover([-r_int + 0.6, 0.0, height + wall]));
+        }
+    }
+    m
+}
+
+/// Clear plan of a tank, in metres.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TankShape {
+    Rectangle { length: f32, width: f32 },
+    Circle { inner_diameter: f32 },
 }
 
 /// Captación: caja de toma, rejilla y tubo de salida.
@@ -1330,7 +1382,8 @@ mod tests {
     #[test]
     fn las_piezas_generan_triangulos() {
         let p = pozo(PozoParams {
-            diametro: 1.2,
+            inner_diameter: 1.2,
+            wall: 0.12,
             rim: 2512.0,
             invert: 2510.0,
             tipo: 0,
@@ -1353,9 +1406,11 @@ mod tests {
     /// F12-11: la escalera cae dentro de la boca (se puede bajar) y el cono mide 0,6–0,9 m.
     #[test]
     fn la_escalera_cae_dentro_de_la_boca() {
+        const PARED: f32 = 0.12;
         for (diametro, alto) in [(1.2f32, 3.0f32), (1.0, 2.0), (1.5, 5.0), (1.2, 1.6)] {
             let partes = pozo_partes(PozoParams {
-                diametro,
+                inner_diameter: diametro,
+                wall: PARED,
                 rim: alto,
                 invert: 0.0,
                 tipo: 0,
@@ -1369,7 +1424,7 @@ mod tests {
                 for v in &t.p {
                     let d = ((v[0] - centro[0]).powi(2) + (v[1] - centro[1]).powi(2)).sqrt();
                     // Los anclajes van a la pared; los largueros y peldaños, bajo la boca.
-                    let en_pared = v[0] < -(diametro * 0.5 - PARED_POZO) + 0.05;
+                    let en_pared = v[0] < -(diametro * 0.5) + 0.05;
                     assert!(
                         en_pared || d < RADIO_BOCA_LIBRE,
                         "DI {diametro}: un punto de la escalera queda a {d:.2} m del eje de la \
@@ -1397,7 +1452,7 @@ mod tests {
             }
             // Excéntrico: la boca toca la pared del lado de la escalera.
             assert!(
-                (lo_c[0] + diametro * 0.5).abs() < 0.02,
+                (lo_c[0] + diametro * 0.5 + PARED).abs() < 0.02,
                 "la generatriz −X debe seguir la pared: {lo_c:?}"
             );
             assert!(centro[0] < -0.05, "la tapa se desplaza hacia la escalera");
@@ -1405,11 +1460,79 @@ mod tests {
     }
 
     /// El cono excéntrico se dibuja en todos los niveles de detalle (también en símbolo y simple).
+    /// RD-I3: the declared diameter is the clear inside of the shaft; the wall goes outward.
+    #[test]
+    fn the_declared_inner_diameter_is_the_inside_of_the_shaft() {
+        for (inner, wall) in [(1.2f32, 0.15f32), (0.6, 0.10), (1.5, 0.20)] {
+            let partes = pozo_partes(PozoParams {
+                inner_diameter: inner,
+                wall,
+                rim: 3.0,
+                invert: 0.0,
+                tipo: 0,
+                lod: 2,
+            });
+            let radii: Vec<f32> = parte(&partes, "fuste")
+                .tris
+                .iter()
+                .flat_map(|t| t.p)
+                .map(|v| v[0].hypot(v[1]))
+                .collect();
+            let min = radii.iter().copied().fold(f32::MAX, f32::min);
+            let max = radii.iter().copied().fold(f32::MIN, f32::max);
+            assert!(
+                (min - inner * 0.5).abs() < 1e-3,
+                "DI {inner}: inside at {min}"
+            );
+            assert!(
+                (max - (inner * 0.5 + wall)).abs() < 1e-3,
+                "DI {inner}, wall {wall}: outside at {max}"
+            );
+        }
+    }
+
+    /// RD-M4: the plant stays inside its declared plan, whatever its flow.
+    #[test]
+    fn the_plant_fits_its_declared_plan() {
+        let (lo, hi) = planta(30.0, 18.0, 5.0).bbox();
+        assert!((hi[0] - lo[0] - 30.0).abs() < 1e-3, "{lo:?} {hi:?}");
+        assert!((hi[1] - lo[1] - 18.0).abs() < 1e-3, "{lo:?} {hi:?}");
+        assert!((hi[2] - 5.0).abs() < 1e-3);
+    }
+
+    /// RD-I5: a storm tank's clear plan is the declared one; walls go outward.
+    #[test]
+    fn the_storm_tank_keeps_its_clear_plan() {
+        let rect = tanque_tormenta(
+            TankShape::Rectangle {
+                length: 20.0,
+                width: 8.0,
+            },
+            4.0,
+            0.3,
+            2,
+        );
+        let (lo, hi) = rect.bbox();
+        assert!((hi[0] - lo[0] - 20.6).abs() < 1e-3, "{lo:?} {hi:?}");
+        assert!((hi[1] - lo[1] - 8.6).abs() < 1e-3, "{lo:?} {hi:?}");
+        let round = tanque_tormenta(
+            TankShape::Circle {
+                inner_diameter: 6.0,
+            },
+            3.0,
+            0.25,
+            2,
+        );
+        let (lo, hi) = round.bbox();
+        assert!((hi[0] - lo[0] - 6.5).abs() < 0.01, "{lo:?} {hi:?}");
+    }
+
     #[test]
     fn el_cono_excentrico_respeta_el_lod() {
         for lod in 0..=2u8 {
             let partes = pozo_partes(PozoParams {
-                diametro: 1.2,
+                inner_diameter: 1.2,
+                wall: 0.12,
                 rim: 3.0,
                 invert: 0.0,
                 tipo: 0,
@@ -1438,7 +1561,8 @@ mod tests {
     #[test]
     fn el_lod_reduce_triangulos() {
         let base = PozoParams {
-            diametro: 1.2,
+            inner_diameter: 1.2,
+            wall: 0.12,
             rim: 2512.0,
             invert: 2508.0,
             tipo: 0,

@@ -290,7 +290,7 @@ fn un_pozo_solo_con_solera_no_recibe_terreno_ni_tapa() {
         rep.avisos
     );
     // Se dibuja un símbolo plano, no un pozo con profundidad.
-    let malla = redes_core::view::pieza_para_exportar(n);
+    let malla = redes_core::view::pieza_para_exportar(&p, n);
     let alto = malla
         .tris
         .iter()

@@ -84,8 +84,96 @@ fn capacidades_publica_el_registro_completo() {
         .iter()
         .map(|f| f["subtipos"].as_array().map(|s| s.len()).unwrap_or(0))
         .sum();
-    // The council of 30/11 removed four subtypes without a source (F20-02).
-    assert_eq!(subtipos, 311, "y 311 subtipos");
+    // The council of 30/11 removed four subtypes without a source (F20-02); RD-I5 added the
+    // storm tank.
+    assert_eq!(subtipos, 312, "y 312 subtipos");
+}
+
+/// Every `familia:subtipo` an ingestion or catalogue skill cites, as written in its tables
+/// (`saneamiento.bombeo:camara_humeda`). Placeholders (`:<pregunta>`, `colector_<sistema>`) are
+/// left out: they name no subtype.
+fn subtypes_cited_in_skills() -> Vec<(String, String, String)> {
+    let skills = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills");
+    let mut pending = vec![skills];
+    let mut cited = Vec::new();
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).expect("skills folder").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else if path.extension().is_some_and(|e| e == "md") {
+                let text = std::fs::read_to_string(&path).expect("skill text");
+                for (family, subtype) in family_subtype_pairs(&text) {
+                    cited.push((path.display().to_string(), family, subtype));
+                }
+            }
+        }
+    }
+    cited
+}
+
+fn family_subtype_pairs(text: &str) -> Vec<(String, String)> {
+    let is_key = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_';
+    let mut pairs = Vec::new();
+    for domain in ["agua.", "saneamiento.", "comun."] {
+        for (at, _) in text.match_indices(domain) {
+            if text[..at].chars().next_back().is_some_and(is_key) {
+                continue;
+            }
+            let rest = &text[at + domain.len()..];
+            let name_len = rest.find(|c: char| !is_key(c)).unwrap_or(rest.len());
+            let Some(after) = rest[name_len..].strip_prefix(':') else {
+                continue;
+            };
+            let sub_len = after.find(|c: char| !is_key(c)).unwrap_or(after.len());
+            if sub_len == 0 || after[sub_len..].starts_with('<') {
+                continue;
+            }
+            pairs.push((
+                format!("{domain}{}", &rest[..name_len]),
+                after[..sub_len].to_string(),
+            ));
+        }
+    }
+    pairs
+}
+
+/// RD-I5: a reviewer found by hand a subtype the SWMM reference cited and the registry did not
+/// have, so the objects were discarded. Every one the skills cite must be in `redes esquema`.
+#[test]
+fn every_subtype_the_skills_cite_is_in_the_schema() {
+    let d = tempdir("subtipos-skills");
+    let schema = sobre(&corre(&["esquema"], &d));
+    let registry: std::collections::BTreeSet<(String, String)> = schema["data"]["familias"]
+        .as_array()
+        .expect("familias")
+        .iter()
+        .flat_map(|f| {
+            let family = f["clave"].as_str().unwrap_or_default().to_string();
+            f["subtipos"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(move |t| {
+                    (
+                        family.clone(),
+                        t["clave"].as_str().unwrap_or_default().into(),
+                    )
+                })
+        })
+        .collect();
+    let cited = subtypes_cited_in_skills();
+    assert!(cited.len() > 30, "only {} citations read", cited.len());
+    // `plan.md` cites this retired key as the example of what is discarded (docs/20 §8.1).
+    let cited_as_retired = [("agua.captacion".to_string(), "toma_rio".to_string())];
+    let missing: Vec<_> = cited
+        .iter()
+        .filter(|(_, f, s)| {
+            let key = (f.clone(), s.clone());
+            !registry.contains(&key) && !cited_as_retired.contains(&key)
+        })
+        .collect();
+    assert!(missing.is_empty(), "not in the registry: {missing:?}");
 }
 
 #[test]

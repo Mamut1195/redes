@@ -521,11 +521,11 @@ impl Builder {
             if !family_visible(&n.family, layers) {
                 continue;
             }
-            let full = pieces.pieza(n, LOD_FULL as u8);
+            let full = pieces.pieza(p, n, LOD_FULL as u8);
             if full.is_empty() {
                 continue;
             }
-            let simple = pieces.pieza(n, LOD_SIMPLE as u8);
+            let simple = pieces.pieza(p, n, LOD_SIMPLE as u8);
             let base = [n.pos.x - p.origin.x, n.pos.y - p.origin.y, n.z_invert];
             let mut bounds = Aabb::EMPTY;
             let mut lods: [Range<u32>; 3] = [0..0, 0..0, 0..0];
@@ -1388,13 +1388,13 @@ mod tests {
     fn manholes_of_different_depth_share_prototypes() {
         let n = manhole();
         let mut b = Builder::default();
-        let parts = b.split(&crate::view::pieza_con_detalle(&n, 2));
+        let parts = b.split(&crate::view::piece_mesh(&n, Default::default(), 2));
         assert!(parts.len() > 5, "{} parts", parts.len());
         let first = b.prototypes.len();
         assert!(first < parts.len(), "the rungs share one prototype");
         let mut deeper = n.clone();
         deeper.z_invert -= 1.7;
-        b.split(&crate::view::pieza_con_detalle(&deeper, 2));
+        b.split(&crate::view::piece_mesh(&deeper, Default::default(), 2));
         let new = b.prototypes.len() - first;
         assert!(
             new <= 3,

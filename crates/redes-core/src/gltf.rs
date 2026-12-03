@@ -68,7 +68,7 @@ pub fn triangulos_con_cache(
     let mut families = FamilyTable::default();
     cache.iniciar_pasada();
     for n in p.nodes.iter().filter(|n| !n.deleted) {
-        let malla = cache.pieza(n, 2);
+        let malla = cache.pieza(p, n, 2);
         let family = families.id(&mut out, &n.family);
         for tri in &malla.tris {
             let pos = tri.p.map(|v| {
@@ -376,7 +376,7 @@ pub fn contar_primitivas(p: &Project, con_terreno: bool) -> usize {
         .collect();
     let mut cache = crate::mallas::CachePiezas::default();
     for n in p.nodes.iter().filter(|n| !n.deleted) {
-        if !cache.pieza(n, 2).is_empty() {
+        if !cache.pieza(p, n, 2).is_empty() {
             families.insert(n.family.as_str());
         }
     }
@@ -413,7 +413,7 @@ pub fn exportar_glb(p: &Project, opts: OpcionesGltf) -> Result<Vec<u8>, GlbTooLa
         .nodes
         .iter()
         .filter(|n| !n.deleted)
-        .map(|n| (n, cache.pieza(n, 2)))
+        .map(|n| (n, cache.pieza(p, n, 2)))
         .filter(|(_, m)| !m.is_empty())
         .collect();
     // The base goes to z = 0: in glTF height becomes Y through the root rotation, and 2 500 m of

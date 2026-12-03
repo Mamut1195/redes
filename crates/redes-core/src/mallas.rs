@@ -1,7 +1,8 @@
 //! Caché de mallas paramétricas por pieza (F14-06).
 //!
 //! La malla de un nodo depende solo de lo que la define: familia, subtipo, atributos (DN,
-//! diámetros, ángulos…), altura tapa − solera, si le falta altura y el nivel de detalle. Dos nodos
+//! diámetros, ángulos…), altura tapa − solera, si le falta altura, lo que dicen los tramos
+//! conectados (RD-I7) y el nivel de detalle. Dos nodos
 //! con la misma [`ClavePieza`] comparten la malla, y reconstruir la escena sin cambios no vuelve a
 //! generar ninguna: el contador [`CachePiezas::generadas`] lo comprueba en las pruebas.
 //!
@@ -11,8 +12,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::model::Node;
+use crate::model::{Node, Project};
 use crate::parts::Mesh;
+use crate::piece_inputs::ConnectedPipes;
 
 /// Lo que define la malla paramétrica de un nodo.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -24,17 +26,20 @@ pub struct ClavePieza {
     /// Bits de `z_rim − z_invert` en f64: la altura exacta, sin redondear.
     pub altura: u64,
     pub sin_altura: bool,
+    /// The DN and angle a fitting without its own takes from its pipes.
+    pub pipes: ConnectedPipes,
     pub lod: u8,
 }
 
 impl ClavePieza {
-    pub fn de(n: &Node, lod: u8) -> ClavePieza {
+    pub fn de(n: &Node, pipes: ConnectedPipes, lod: u8) -> ClavePieza {
         ClavePieza {
             familia: n.family.clone(),
             tipo: n.ty.clone(),
             atributos: serde_json::to_string(&n.attrs).unwrap_or_default(),
             altura: (n.z_rim - n.z_invert).to_bits(),
             sin_altura: n.sin_altura(),
+            pipes,
             lod,
         }
     }
@@ -56,14 +61,15 @@ pub struct CachePiezas {
 
 impl CachePiezas {
     /// Malla de la pieza del nodo con ese nivel de detalle; se genera solo si no estaba.
-    pub fn pieza(&mut self, n: &Node, lod: u8) -> Arc<Mesh> {
-        let clave = ClavePieza::de(n, lod);
+    pub fn pieza(&mut self, p: &Project, n: &Node, lod: u8) -> Arc<Mesh> {
+        let pipes = crate::piece_inputs::connected_pipes(p, n);
+        let clave = ClavePieza::de(n, pipes, lod);
         let pasada = self.pasada;
         if let Some(e) = self.mapa.get_mut(&clave) {
             e.pasada = pasada;
             return Arc::clone(&e.malla);
         }
-        let malla = Arc::new(crate::view::pieza_con_detalle(n, lod));
+        let malla = Arc::new(crate::view::piece_mesh(n, pipes, lod));
         self.generadas += 1;
         self.mapa.insert(
             clave,
@@ -106,13 +112,18 @@ impl CachePiezas {
 mod tests {
     use super::*;
 
+    const NO_PIPES: ConnectedPipes = ConnectedPipes {
+        agreed_dn_mm: None,
+        legs_angle_deg: None,
+    };
+
     #[test]
     fn dos_nodos_iguales_comparten_la_malla_y_la_segunda_pasada_no_genera() {
         let p = crate::demo_city::ciudad();
         let mut cache = CachePiezas::default();
         cache.iniciar_pasada();
         for n in p.nodes.iter().filter(|n| !n.deleted) {
-            cache.pieza(n, 2);
+            cache.pieza(&p, n, 2);
         }
         cache.podar();
         let primera = cache.generadas();
@@ -123,7 +134,7 @@ mod tests {
         );
         cache.iniciar_pasada();
         for n in p.nodes.iter().filter(|n| !n.deleted) {
-            cache.pieza(n, 2);
+            cache.pieza(&p, n, 2);
         }
         cache.podar();
         assert_eq!(cache.generadas(), primera, "la segunda pasada no genera");
@@ -140,18 +151,30 @@ mod tests {
             .clone();
         let mut otro = n.clone();
         otro.z_rim += 0.37;
-        assert_ne!(ClavePieza::de(&n, 2), ClavePieza::de(&otro, 2));
+        assert_ne!(
+            ClavePieza::de(&n, NO_PIPES, 2),
+            ClavePieza::de(&otro, NO_PIPES, 2)
+        );
         let mut otro = n.clone();
         otro.attrs
             .insert("diametro_interior".into(), crate::families::Value::Num(1.5));
-        assert_ne!(ClavePieza::de(&n, 2), ClavePieza::de(&otro, 2));
-        assert_ne!(ClavePieza::de(&n, 2), ClavePieza::de(&n, 1));
+        assert_ne!(
+            ClavePieza::de(&n, NO_PIPES, 2),
+            ClavePieza::de(&otro, NO_PIPES, 2)
+        );
+        assert_ne!(
+            ClavePieza::de(&n, NO_PIPES, 2),
+            ClavePieza::de(&n, NO_PIPES, 1)
+        );
         // La posición no cuenta: la malla es local.
         let mut movido = n.clone();
         movido.pos.x += 100.0;
         movido.z_rim += 3.0;
         movido.z_invert += 3.0;
-        assert_eq!(ClavePieza::de(&n, 2), ClavePieza::de(&movido, 2));
+        assert_eq!(
+            ClavePieza::de(&n, NO_PIPES, 2),
+            ClavePieza::de(&movido, NO_PIPES, 2)
+        );
     }
 
     #[test]
@@ -160,7 +183,7 @@ mod tests {
         let mut cache = CachePiezas::default();
         cache.iniciar_pasada();
         for n in &p.nodes {
-            cache.pieza(n, 2);
+            cache.pieza(&p, n, 2);
         }
         cache.podar();
         assert!(!cache.is_empty());

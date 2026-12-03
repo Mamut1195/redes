@@ -636,6 +636,15 @@ el inspector (`referencia de Z`, `dibujo`) y `objeto lista` (`referencia_z`,
 `dibujo_como_linea`) dicen por qué (D27). La única cota que se completa es la de terreno desde el TIN
 del propio plan, y se avisa. Un nodo sin ninguna cota se descarta con motivo.
 
+**Piezas de respaldo (RD-I3, RD-I7, D36).** Un objeto sin pieza horneada se dibuja con la de
+respaldo y con sus medidas declaradas: el `diametro_interior` de un pozo o de un pozo de bombeo es
+el libre y la pared (`espesor_pared`) sale hacia fuera; la planta, dentro de su `largo` × `ancho`;
+el tanque de tormenta (`saneamiento.camara:tanque_tormenta`), con su planta. Lo que la pieza toma de
+otro sitio lo dice el inspector en ámbar, en líneas «dibujo: …»: «pared de 0.12 m de presentación:
+sin espesor de pared declarado», «DN 63 de los tramos conectados» (un accesorio o válvula sin DN
+toma el de sus tramos solo si todos coinciden), «ángulo de 60° entre los tramos conectados». Si no
+hay de dónde leerlo, el símbolo plano «sin dato»: un accesorio sin DN nunca es un DN 200.
+
 #### Reimportar una entrega nueva sin perder la revisión (F13-06, D9)
 
 ```powershell
@@ -1251,6 +1260,7 @@ descarta con su motivo. Sin planta no hay 3D.
 | El tramo sale como una línea fina de su color | Tiene cotas pero no `referencia_z`, o no tiene diámetro (D27) | Declarar `referencia_z` (`eje`, `solera` o `clave`) y `diametro_mm` o `diametro_interior_mm`; la leyenda y el inspector dicen cuál falta |
 | `validar` da `recubrimiento` o `pendiente` «no evaluable» en una red a presión | Sus cotas son del eje (o de la clave) y no se convierten en solera (D27) | Es lo esperado: la app no deduce la solera |
 | El inspector muestra `—` | El origen no traía ese dato | Es correcto: no se inventa |
+| Un accesorio, válvula, planta o tanque de tormenta sale como un disco gris plano | Sin DN propio ni común a sus tramos, codo sin ángulo ni dos tramos, o sin `largo` × `ancho` (D36); el inspector dice cuál en «dibujo: …» | Declarar `diametro_nominal` (y `angulo` del codo) o las medidas en planta |
 | Un nodo aparece en `detalle_descartes` «sin ninguna cota» | No trae solera, tapa ni terreno, y no hay TIN en su planta | Darle al menos una cota en el plan |
 | La app va lenta al girar | Compilada en debug | `cargo build --release` y usar `--release` |
 | «E_FMT_NOT_REDES» al importar un DXF | El DXF no lo exportó Redes (no trae la capa `REDES_INFO`) | Adaptarlo con la skill de ingesta e `importar plan` |

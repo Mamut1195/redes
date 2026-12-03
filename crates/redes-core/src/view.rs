@@ -1089,7 +1089,7 @@ fn construir(
             let partes: &[crate::parts::Parte] = match model {
                 Some(m) => std::slice::from_ref(m.part.as_ref()),
                 None => {
-                    parametric = pieza_partes(n, lod);
+                    parametric = pieza_partes(n, crate::piece_inputs::connected_pipes(p, n), lod);
                     &parametric
                 }
             };
@@ -1780,7 +1780,7 @@ pub fn etiquetas(
         let Some(e) = etiqueta_de(n, &pr, top, r_px, sel) else {
             continue;
         };
-        if pieza_partes(n, 1).is_empty() {
+        if pieza_partes(n, crate::piece_inputs::connected_pipes(p, n), 1).is_empty() {
             continue;
         }
         etiquetas.push(e);
@@ -2183,8 +2183,9 @@ fn esfera_previa(
     k: f64,
 ) -> Option<([f64; 3], f64)> {
     let d = match n.family.as_str() {
-        "saneamiento.pozo" => n.drawing_diameter_m(),
-        "saneamiento.bombeo" => n.drawing_diameter_m().max(1.8),
+        "saneamiento.pozo" | "saneamiento.bombeo" => {
+            crate::piece_inputs::manhole_outer_diameter_m(n)
+        }
         _ => return None,
     };
     let h = n.z_rim - n.z_invert;
@@ -2351,14 +2352,25 @@ fn cortar_tri(tri: [[f64; 3]; 3], xc: f32) -> Corte {
 /// Malla completa de una pieza para exportadores (glTF, DXF de sólidos).
 ///
 /// Usa siempre el nivel de detalle alto: lo exportado se mira en otra aplicación.
-pub fn pieza_para_exportar(n: &crate::model::Node) -> crate::parts::Mesh {
-    pieza_local(n, 2)
+pub fn pieza_para_exportar(p: &Project, n: &crate::model::Node) -> crate::parts::Mesh {
+    pieza_con_detalle(p, n, 2)
 }
 
 /// Malla de una pieza con el nivel de detalle pedido (1 simple, 2 completo), para la caché de
-/// mallas del pase 3D (F14-06).
-pub fn pieza_con_detalle(n: &crate::model::Node, lod: u8) -> crate::parts::Mesh {
-    pieza_local(n, lod.min(2))
+/// mallas del pase 3D (F14-06). The project gives the pipes that reach it (RD-I7).
+pub fn pieza_con_detalle(p: &Project, n: &crate::model::Node, lod: u8) -> crate::parts::Mesh {
+    piece_mesh(n, crate::piece_inputs::connected_pipes(p, n), lod)
+}
+
+/// [`pieza_con_detalle`] with the connected pipes already read: the mesh cache keys on them.
+/// Its parts are those of [`pieza_partes`], so the painter, the 3D pass and the exports draw the
+/// same piece; the local origin is the centre of the base.
+pub fn piece_mesh(
+    n: &crate::model::Node,
+    pipes: crate::piece_inputs::ConnectedPipes,
+    lod: u8,
+) -> crate::parts::Mesh {
+    merge_parts(pieza_partes(n, pipes, lod.min(2)))
 }
 
 /// Gris de lo que se dibuja sin dato: no es un material, es un aviso.
@@ -2377,66 +2389,50 @@ fn simbolo_sin_dato(n: &crate::model::Node) -> crate::parts::Mesh {
 }
 
 /// Construye las partes nombradas de una pieza (pozos y válvulas se despiezan; el resto es una).
-fn pieza_partes(n: &crate::model::Node, lod: u8) -> Vec<crate::parts::Parte> {
+fn pieza_partes(
+    n: &crate::model::Node,
+    pipes: crate::piece_inputs::ConnectedPipes,
+    lod: u8,
+) -> Vec<crate::parts::Parte> {
     use crate::parts as pt;
-    if n.sin_altura() {
-        return vec![pt::Parte {
+    use crate::piece_inputs as inputs;
+    let sin_dato = || {
+        vec![pt::Parte {
             nombre: "sin_dato",
             mesh: simbolo_sin_dato(n),
-        }];
+        }]
+    };
+    if n.sin_altura() {
+        return sin_dato();
     }
     // Cadena de agua cruda (docs/20): bocatoma, cámaras, tratamiento y salida del alcantarillado.
     if let Some(partes) = crate::parts_cadena::piezas(n, lod) {
         return partes;
     }
-    let dn = n.num("diametro_nominal").unwrap_or(200.0) as u32;
+    let dn = inputs::drawing_dn(n, pipes).map(|(dn, _)| dn);
+    if inputs::is_dn_sized(&n.family) && (dn.is_none() || inputs::missing_bend_angle(n, pipes)) {
+        return sin_dato();
+    }
+    let dn = dn.unwrap_or_default();
     match n.family.as_str() {
-        "saneamiento.pozo" | "saneamiento.bombeo" => {
-            let tipo = if n.family == "saneamiento.bombeo" || n.ty == "bombeo" {
-                4
-            } else if n.ty.starts_with("caida") {
-                1
-            } else if n.ty == "resalto" {
-                2
-            } else if n.ty == "ciego" {
-                3
-            } else if n.ty.starts_with("caja") || n.ty == "limpieza" {
-                5
-            } else if n.ty == "con_arenero" {
-                6
-            } else if n.ty == "disipador" {
-                7
-            } else {
-                0
-            };
-            pt::pozo_partes(pt::PozoParams {
-                diametro: if n.family == "saneamiento.bombeo" {
-                    n.drawing_diameter_m().max(1.8)
-                } else {
-                    n.drawing_diameter_m()
-                } as f32,
-                rim: (n.z_rim - n.z_invert) as f32,
-                invert: 0.0,
-                tipo,
-                lod,
-            })
-        }
+        "saneamiento.pozo" | "saneamiento.bombeo" => pt::pozo_partes(pt::PozoParams {
+            inner_diameter: inputs::manhole_inner_diameter_m(n) as f32,
+            wall: inputs::drawing_wall_m(n) as f32,
+            rim: (n.z_rim - n.z_invert) as f32,
+            invert: 0.0,
+            tipo: manhole_kind(n),
+            lod,
+        }),
         "agua.valvula" => pt::valvula_partes(dn, &n.ty, lod),
-        "agua.llave" => {
-            if n.ty == "hidrante" {
-                vec![pt::Parte {
-                    nombre: "hidrante",
-                    mesh: pt::hidrante(dn),
-                }]
-            } else {
-                pt::valvula_partes(dn, "compuerta", lod)
-            }
-        }
-        otra => {
-            let malla = single_piece(n, lod);
-            if malla.is_empty() {
-                Vec::new()
-            } else {
+        "agua.llave" if n.ty == "hidrante" => vec![pt::Parte {
+            nombre: "hidrante",
+            mesh: pt::hidrante(dn),
+        }],
+        "agua.llave" => pt::valvula_partes(dn, "compuerta", lod),
+        otra => match single_piece(n, pipes, dn, lod) {
+            None => sin_dato(),
+            Some(malla) if malla.is_empty() => Vec::new(),
+            Some(malla) => {
                 // El nombre de la familia sirve para depurar la explosión.
                 let nombre: &'static str = match otra {
                     "agua.hidrante" => "hidrante",
@@ -2451,7 +2447,28 @@ fn pieza_partes(n: &crate::model::Node, lod: u8) -> Vec<crate::parts::Parte> {
                     mesh: malla,
                 }]
             }
-        }
+        },
+    }
+}
+
+/// The accessory a manhole or pumping well carries, by subtype (see [`crate::parts::PozoParams`]).
+fn manhole_kind(n: &crate::model::Node) -> u8 {
+    if n.family == "saneamiento.bombeo" || n.ty == "bombeo" {
+        4
+    } else if n.ty.starts_with("caida") {
+        1
+    } else if n.ty == "resalto" {
+        2
+    } else if n.ty == "ciego" {
+        3
+    } else if n.ty.starts_with("caja") || n.ty == "limpieza" {
+        5
+    } else if n.ty == "con_arenero" {
+        6
+    } else if n.ty == "disipador" {
+        7
+    } else {
+        0
     }
 }
 
@@ -2463,21 +2480,20 @@ fn merge_parts(parts: Vec<crate::parts::Parte>) -> crate::parts::Mesh {
     mesh
 }
 
-/// Construye la malla local de una pieza según su familia y subtipo: las partes de
-/// [`pieza_partes`] juntas, así el pintor, el pase 3D y los exportadores dibujan la misma pieza.
-///
-/// El origen local es el centro de la base (x=0, y=0, z=0 en la clave del objeto).
-fn pieza_local(n: &crate::model::Node, lod: u8) -> crate::parts::Mesh {
-    merge_parts(pieza_partes(n, lod))
-}
-
-/// The piece of a family that [`pieza_partes`] does not split into parts.
-fn single_piece(n: &crate::model::Node, lod: u8) -> crate::parts::Mesh {
+/// The piece of a family that [`pieza_partes`] does not split into parts; `None` draws the
+/// «sin dato» symbol. `dn` is [`crate::piece_inputs::drawing_dn`], already checked for the
+/// families sized by it.
+fn single_piece(
+    n: &crate::model::Node,
+    pipes: crate::piece_inputs::ConnectedPipes,
+    dn: u32,
+    lod: u8,
+) -> Option<crate::parts::Mesh> {
     use crate::parts as pt;
-    let dn = n.num("diametro_nominal").unwrap_or(200.0) as u32;
-    match n.family.as_str() {
+    use crate::piece_inputs as inputs;
+    Some(match n.family.as_str() {
         "comun.accesorio" => {
-            let ang = n.num("angulo").unwrap_or(90.0) as f32;
+            let ang = inputs::bend_angle_deg(n, pipes).unwrap_or_default() as f32;
             pt::accesorio(&n.ty, dn, ang, lod)
         }
         "comun.tapa" => {
@@ -2525,7 +2541,14 @@ fn single_piece(n: &crate::model::Node, lod: u8) -> crate::parts::Mesh {
             m
         }
         "agua.dado_anclaje" => pt::caja(0.8, 0.8, 0.6, pt::HORMIGON_OSCURO),
-        "agua.planta" => pt::planta(n.num("caudal_diseno").unwrap_or(20.0) as f32),
+        "agua.planta" => {
+            let (length, width) = inputs::plant_footprint_m(n)?;
+            pt::planta(
+                length as f32,
+                width as f32,
+                inputs::plant_height_m(n) as f32,
+            )
+        }
         "agua.captacion" => pt::captacion(),
         "comun.hito" => pt::hito(n.num("altura").unwrap_or(0.9) as f32),
         "comun.cuerpo_receptor" => pt::cuerpo_receptor(8.0, 14.0),
@@ -2548,6 +2571,20 @@ fn single_piece(n: &crate::model::Node, lod: u8) -> crate::parts::Mesh {
         }
         "agua.medidor" => pt::medidor(dn),
         "saneamiento.descarga" => pt::descarga(dn.max(250)),
+        "saneamiento.camara" if inputs::is_storm_tank(n) => pt::tanque_tormenta(
+            match inputs::storm_tank_plan(n)? {
+                inputs::TankPlan::Rectangle { length_m, width_m } => pt::TankShape::Rectangle {
+                    length: length_m as f32,
+                    width: width_m as f32,
+                },
+                inputs::TankPlan::Circle { inner_diameter_m } => pt::TankShape::Circle {
+                    inner_diameter: inner_diameter_m as f32,
+                },
+            },
+            n.altura_dato().unwrap_or_default() as f32,
+            inputs::drawing_wall_m(n) as f32,
+            lod,
+        ),
         "saneamiento.camara" => pt::camara(
             n.drawing_diameter_m() as f32,
             ((n.z_rim - n.z_invert) as f32).clamp(0.8, 4.0),
@@ -2560,7 +2597,7 @@ fn single_piece(n: &crate::model::Node, lod: u8) -> crate::parts::Mesh {
             10,
             pt::HIERRO,
         ),
-    }
+    })
 }
 
 #[cfg(test)]
@@ -2946,12 +2983,13 @@ mod tests {
         let p = crate::demo_cadena::cadena();
         for n in p.nodes.iter().filter(|n| !n.deleted) {
             for lod in [1, 2] {
-                let painter: Vec<_> = pieza_partes(n, lod)
-                    .into_iter()
-                    .flat_map(|part| part.mesh.tris)
-                    .map(|t| t.p)
-                    .collect();
-                let gpu: Vec<_> = pieza_con_detalle(n, lod)
+                let painter: Vec<_> =
+                    pieza_partes(n, crate::piece_inputs::connected_pipes(&p, n), lod)
+                        .into_iter()
+                        .flat_map(|part| part.mesh.tris)
+                        .map(|t| t.p)
+                        .collect();
+                let gpu: Vec<_> = pieza_con_detalle(&p, n, lod)
                     .tris
                     .into_iter()
                     .map(|t| t.p)
@@ -3130,7 +3168,7 @@ mod tests {
                 deleted: false,
                 sin_dato: Vec::new(),
             };
-            let malla = pieza_local(&nodo, 2);
+            let malla = piece_mesh(&nodo, Default::default(), 2);
             let dibuja = if malla.is_empty() {
                 // Las familias de arco se dibujan como tubo, no como pieza de nodo.
                 if f.topo == TopoRole::Link {
@@ -3877,7 +3915,7 @@ mod tests {
                     let zr = n.z_invert + 1.0;
                     let to_local = |q: P3| [q.x - o.x, q.y - o.y, (q.z - zr) * k + zr];
                     let (centro, radio) = esfera_previa(&n, dz, &to_local, k).unwrap();
-                    for parte in pieza_partes(&n, 2) {
+                    for parte in pieza_partes(&n, Default::default(), 2) {
                         for v in parte.mesh.tris.iter().flat_map(|t| t.p) {
                             for sube in [0.0, dz] {
                                 let q = to_local(P3::new(

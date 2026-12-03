@@ -65,6 +65,7 @@ pub mod orthophoto;
 pub mod parts;
 pub mod parts_cadena;
 pub mod perfil;
+pub mod piece_inputs;
 pub mod pieces;
 pub mod pipe_layout;
 pub mod project_io;

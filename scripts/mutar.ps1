@@ -3082,6 +3082,50 @@ $mutaciones = @(
         Prueba = "the_height_reference_comes_back"
         Que = "perder en la vuelta del DXF la referencia de Z del tramo (RD-I2, D27)"
     }
+    @{
+        Nombre = "pozo-di-como-exterior"
+        Archivo = "crates/redes-core/src/parts.rs"
+        Patron = 'let r_int = \(p\.inner_diameter \* 0\.5\)\.max\(0\.05\);'
+        Reemplazo = 'let r_int = (p.inner_diameter * 0.5 - wall).max(0.05);'
+        Prueba = "the_declared_inner_diameter_is_the_inside_of_the_shaft"
+        Que = "leer el DI declarado del pozo como diametro exterior: la pared se come el interior (RD-I3)"
+    }
+    @{
+        Nombre = "pared-declarada-ignorada"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'declared_wall_m\(n\)\.unwrap_or\(PRESENTATION_WALL_M\)'
+        Reemplazo = 'PRESENTATION_WALL_M'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_manhole_is_its_declared_inner_diameter_inside_with_its_wall_outside"
+        Que = "dibujar la pared de presentacion aunque el diseno declare espesor_pared (RD-I3)"
+    }
+    @{
+        Nombre = "dn-de-tramos-sin-coincidir"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = '\.all\(\|l\| l\.dn\(\) == Some\(first\)\)'
+        Reemplazo = '.all(|_| true)'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_fitting_whose_pipes_disagree_is_the_sin_dato_symbol"
+        Que = "dar a un accesorio sin DN el de su primer tramo aunque los tramos no coincidan (RD-I7)"
+    }
+    @{
+        Nombre = "codo-angulo-suplementario"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'Some\(cos\.acos\(\)'
+        Reemplazo = 'Some((-cos).acos()'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_fitting_without_dn_takes_the_dn_its_pipes_agree_on"
+        Que = "tomar el suplementario del angulo entre los tramos del codo (RD-I7)"
+    }
+    @{
+        Nombre = "planta-sin-planta-inventada"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'let \(length, width\) = inputs::plant_footprint_m\(n\)\?;'
+        Reemplazo = 'let (length, width) = inputs::plant_footprint_m(n).unwrap_or((20.0, 20.0));'
+        Destino = "piezas_de_respaldo"
+        Prueba = "the_plant_shape_does_not_follow_its_flow"
+        Que = "inventar la planta de una planta de tratamiento sin largo ni ancho (RD-M4)"
+    }
 )
 
 $sobrevivieron = @()
