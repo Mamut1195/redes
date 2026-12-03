@@ -17,13 +17,15 @@ use std::sync::Arc;
 
 use redes_core::model::Project;
 use redes_core::scene3d::{self, DrawPlan, INSTANCE_BYTES, Scene, VERTEX_BYTES};
+use redes_core::terrain_contours::{self, ContourSet};
 use redes_core::terrain_lod::{LodView, SelectedTile};
 use redes_core::terrain_look::{GPU_UNIFORM_FLOATS, TerrainLook};
 use redes_core::terrain_tiles::{self, TILE_VERTEX_BYTES};
-use redes_core::works_window::WorksMask;
+use redes_core::works_window::{TRANSLUCENT_ALPHA, WorksMask, WorksStyle};
 use rune::compose::{Compositor, Frame};
 use rune::render::EffectSite;
 
+use crate::contour_gpu::ContourTiles;
 use crate::detail::TerrainDetail;
 use crate::terrain_gpu::{self, Streaming, TerrainTiles};
 
@@ -44,10 +46,19 @@ struct U {
     t_weights: vec4<f32>,
     t_single: vec4<f32>,
     t_stops: array<vec4<f32>, 6>,
+    // x = opacity of the ground over the works (F21-09b).
+    window: vec4<f32>,
+    // Contours (F21-02): x = lift per metre of depth, yz = viewport in pixels.
+    contour: vec4<f32>,
+    // Widths in pixels of the index and intermediate lines, then their opacities.
+    contour_style: vec4<f32>,
+    contour_colour: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> u: U;
-// `works_window::WorksMask`: one byte per cell of the plan, set over the works (F21-09).
+// `works_window::WorksMask`: the signed distance to the works' outline in plan, one byte per cell
+// (F21-09c), read with bilinear filtering.
 @group(0) @binding(1) var works: texture_2d<f32>;
+@group(0) @binding(2) var works_sampler: sampler;
 
 struct In {
     @location(0) pos: vec3<f32>,
@@ -164,23 +175,95 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     return terrain_colour(i);
 }
 
-fn in_works_window(plan: vec2<f32>) -> bool {
-    let cell = floor((plan - u.terrain.xy) * u.terrain.w);
-    let size = vec2<f32>(textureDimensions(works));
-    if (any(cell < vec2<f32>(0.0)) || any(cell >= size)) {
-        return false;
+// Metres from `plan` to the works' outline, positive inside; far outside without a window.
+// `WorksMask::distance_m` reads the field the same way.
+fn works_distance(plan: vec2<f32>) -> f32 {
+    if (u.terrain.w <= 0.0) {
+        return -1e9;
     }
-    return textureLoad(works, vec2<i32>(cell), 0).r > 0.5;
+    let size = vec2<f32>(textureDimensions(works));
+    let uv = (plan - u.terrain.xy) * u.terrain.w / size;
+    let level = textureSampleLevel(works, works_sampler, uv, 0.0).r * 255.0;
+    let inside_mask = all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0));
+    return select(-1e9, (level - 128.0) / (32.0 * u.terrain.w), inside_mask);
 }
 
 // A pipeline of its own: a shader that may discard costs the early depth test on some GPUs, so
-// the terrain without a window keeps the plain one.
+// the terrain without a window keeps the plain one. Draws the ground outside the window.
 @fragment
 fn fs_terrain_cut(i: TerrainOut) -> @location(0) vec4<f32> {
-    if (in_works_window(i.plan)) {
+    if (works_distance(i.plan) >= 0.0) {
         discard;
     }
     return terrain_colour(i);
+}
+
+// The ground inside the window, translucent, after the works: it fades in over a pixel and a
+// half from the outline so the edge has no seam with the opaque ground around it.
+@fragment
+fn fs_terrain_window(i: TerrainOut) -> @location(0) vec4<f32> {
+    let pixel = length(fwidth(i.plan));
+    let d = works_distance(i.plan);
+    if (d < 0.0) {
+        discard;
+    }
+    // Within the field's reach (a few cells), however large the pixel.
+    let fade = clamp(d / max(min(1.5 * pixel, 2.0 / u.terrain.w), 1e-4), 0.0, 1.0);
+    let c = terrain_colour(i);
+    return vec4<f32>(c.rgb, mix(1.0, u.window.x, fade));
+}
+
+struct ContourIn {
+    @location(0) a: vec3<f32>,
+    @location(1) b: vec3<f32>,
+    @location(2) index: f32,
+};
+
+struct ContourOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) plan: vec2<f32>,
+    @location(1) index: f32,
+};
+
+// Raised by a few pixels' worth of height at its depth, so the line is not lost in the ground it
+// lies on (the tile's own error is already in its height).
+fn contour_clip(p: vec3<f32>) -> vec4<f32> {
+    let c = u.vp * vec4<f32>(p, 1.0);
+    return u.vp * vec4<f32>(p + vec3<f32>(0.0, 0.0, u.contour.x * max(c.w, 0.0)), 1.0);
+}
+
+// One segment per instance, widened on screen into a quad of six vertices.
+@vertex
+fn vs_contour(@builtin(vertex_index) v: u32, i: ContourIn) -> ContourOut {
+    var o: ContourOut;
+    let ca = contour_clip(i.a);
+    let cb = contour_clip(i.b);
+    let far_end = v == 1u || v == 2u || v == 4u;
+    let left = v == 2u || v == 4u || v == 5u;
+    o.plan = select(i.a.xy, i.b.xy, far_end);
+    o.index = i.index;
+    if (ca.w <= 1e-4 || cb.w <= 1e-4) {
+        o.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
+        return o;
+    }
+    let half = u.contour.yz * 0.5;
+    let along = cb.xy / cb.w * half - ca.xy / ca.w * half;
+    let length_px = length(along);
+    let d = select(vec2<f32>(1.0, 0.0), along / length_px, length_px > 1e-6);
+    let width = mix(u.contour_style.y, u.contour_style.x, i.index);
+    let offset = vec2<f32>(-d.y, d.x) * select(-0.5, 0.5, left) * width / half;
+    let c = select(ca, cb, far_end);
+    o.clip = vec4<f32>(c.xy + offset * c.w, c.z, c.w);
+    return o;
+}
+
+@fragment
+fn fs_contour(i: ContourOut) -> @location(0) vec4<f32> {
+    if (works_distance(i.plan) >= 0.0) {
+        discard;
+    }
+    let alpha = mix(u.contour_style.w, u.contour_style.z, i.index);
+    return vec4<f32>(to_target(u.contour_colour.rgb), alpha);
 }
 
 @fragment
@@ -216,8 +299,13 @@ pub struct Geometry {
     pub detail: TerrainDetail,
     /// How the terrain looks: light and ramp (F21-01).
     pub terrain_look: TerrainLook,
-    /// Where the terrain is left out so the works show (F21-09).
+    /// Where the terrain opens so the works show (F21-09), and how (F21-09b).
     pub works_window: Option<Arc<WorksMask>>,
+    pub works_style: WorksStyle,
+    /// The contour lines of the terrain, when they are on (F21-02).
+    pub contours: Option<Arc<ContourSet>>,
+    /// Height the contours rise per metre of depth, a few pixels' worth at this camera.
+    pub contour_lift: f32,
 }
 
 impl Default for Geometry {
@@ -235,6 +323,9 @@ impl Default for Geometry {
             detail: crate::detail::LEVELS[crate::detail::F21_06_LEVEL],
             terrain_look: TerrainLook::default(),
             works_window: None,
+            works_style: WorksStyle::default(),
+            contours: None,
+            contour_lift: 0.0,
         }
     }
 }
@@ -260,6 +351,9 @@ impl Geometry {
             .terrain
             .as_ref()
             .map(|p| terrain_tiles::lod_view(cam, p.origin, self.detail.tolerance_px));
+        self.contour_lift = self.lod_view.as_ref().map_or(0.0, |v| {
+            (CONTOUR_LIFT_PX / (v.pixels_per_radian.max(1e-6) * cam.z_scale.max(1e-3))) as f32
+        });
         self.replan();
     }
 
@@ -361,6 +455,9 @@ impl Geometry {
             terrain_budget: self.detail.triangle_budget,
             terrain_look: self.terrain_look,
             works_window: self.works_window.clone(),
+            works_style: self.works_style,
+            contours: self.contours.clone(),
+            contour_lift: self.contour_lift,
         }
     }
 }
@@ -378,7 +475,13 @@ pub struct Snapshot {
     pub terrain_budget: usize,
     pub terrain_look: TerrainLook,
     pub works_window: Option<Arc<WorksMask>>,
+    pub works_style: WorksStyle,
+    pub contours: Option<Arc<ContourSet>>,
+    pub contour_lift: f32,
 }
+
+/// Pixels of height the contour lines rise over the ground at their depth.
+const CONTOUR_LIFT_PX: f64 = 2.0;
 
 struct SceneBuffers {
     vertices: wgpu::Buffer,
@@ -393,6 +496,9 @@ struct Resources {
     pipeline: wgpu::RenderPipeline,
     terrain_pipeline: wgpu::RenderPipeline,
     terrain_cut_pipeline: wgpu::RenderPipeline,
+    terrain_window_pipeline: wgpu::RenderPipeline,
+    contour_pipeline: wgpu::RenderPipeline,
+    sampler: wgpu::Sampler,
     bind_layout: wgpu::BindGroupLayout,
     bind: wgpu::BindGroup,
     /// The works window on the device and the mask it came from; `None`: no window.
@@ -410,6 +516,9 @@ pub struct Compositor3d {
     uploaded_generation: u64,
     resources: Option<Resources>,
     tiles: Option<TerrainTiles>,
+    contours: Option<ContourTiles>,
+    works_style: WorksStyle,
+    contour_lift: f32,
     streaming: Streaming,
     /// The project has a terrain to draw but its pyramid is still being built.
     waiting_for_pyramid: bool,
@@ -418,8 +527,11 @@ pub struct Compositor3d {
     adapter_just_found: bool,
 }
 
-/// Bytes of the shared uniform: matrix, light, exaggeration and the terrain's look.
-const UNIFORM_BYTES: u64 = 96 + 4 * GPU_UNIFORM_FLOATS as u64;
+/// Bytes of the shared uniform: matrix, light, exaggeration, the terrain's look, the works window
+/// and the contours.
+const UNIFORM_BYTES: u64 = 96 + 4 * GPU_UNIFORM_FLOATS as u64 + 64;
+/// Where the works window's and the contours' `vec4`s start in the uniform, in floats.
+const WINDOW_SLOT: usize = 24 + GPU_UNIFORM_FLOATS;
 
 /// Tope de la escena para un dispositivo cuyo `max_buffer_size` es `limit`.
 ///
@@ -492,6 +604,9 @@ impl Compositor3d {
             uploaded_generation: 0,
             resources: None,
             tiles: None,
+            contours: None,
+            works_style: WorksStyle::default(),
+            contour_lift: 0.0,
             streaming,
             waiting_for_pyramid: false,
             terrain_uniform: [0.0; 4 + GPU_UNIFORM_FLOATS],
@@ -582,10 +697,16 @@ impl Compositor3d {
                     binding: 1,
                     visibility: wgpu::ShaderStages::FRAGMENT,
                     ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
                         view_dimension: wgpu::TextureViewDimension::D2,
                         multisampled: false,
                     },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
             ],
@@ -631,7 +752,7 @@ impl Compositor3d {
             multiview_mask: None,
             cache: None,
         });
-        let terrain_pipeline_with = |fragment: &str| {
+        let terrain_pipeline_with = |fragment: &str, blend: wgpu::BlendState, depth_write: bool| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("redes-3d-terreno"),
                 layout: Some(&layout),
@@ -647,7 +768,7 @@ impl Compositor3d {
                     compilation_options: Default::default(),
                     targets: &[Some(wgpu::ColorTargetState {
                         format,
-                        blend: Some(wgpu::BlendState::REPLACE),
+                        blend: Some(blend),
                         write_mask: wgpu::ColorWrites::ALL,
                     })],
                 }),
@@ -658,7 +779,7 @@ impl Compositor3d {
                 },
                 depth_stencil: Some(wgpu::DepthStencilState {
                     format: wgpu::TextureFormat::Depth32Float,
-                    depth_write_enabled: Some(true),
+                    depth_write_enabled: Some(depth_write),
                     depth_compare: Some(wgpu::CompareFunction::Less),
                     stencil: Default::default(),
                     bias: Default::default(),
@@ -668,8 +789,22 @@ impl Compositor3d {
                 cache: None,
             })
         };
-        let terrain_pipeline = terrain_pipeline_with("fs_terrain");
-        let terrain_cut_pipeline = terrain_pipeline_with("fs_terrain_cut");
+        let opaque = wgpu::BlendState::REPLACE;
+        let terrain_pipeline = terrain_pipeline_with("fs_terrain", opaque, true);
+        let terrain_cut_pipeline = terrain_pipeline_with("fs_terrain_cut", opaque, true);
+        // After the works, without writing depth: the ground over them blends, the ground behind
+        // them is hidden by them (F21-09b).
+        let terrain_window_pipeline =
+            terrain_pipeline_with("fs_terrain_window", wgpu::BlendState::ALPHA_BLENDING, false);
+        let contour_pipeline = contour_pipeline(device, &layout, &shader, format);
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("redes-3d-ventana-obras"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("redes-3d-uniforme"),
             size: UNIFORM_BYTES,
@@ -677,7 +812,7 @@ impl Compositor3d {
             mapped_at_creation: false,
         });
         let no_window = mask_texture(device, 1, 1);
-        let bind = bind_group(device, &bind_layout, &uniform, &no_window);
+        let bind = bind_group(device, &bind_layout, &uniform, &no_window, &sampler);
         let depth = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("redes-3d-depth"),
             size: wgpu::Extent3d {
@@ -697,6 +832,9 @@ impl Compositor3d {
             pipeline,
             terrain_pipeline,
             terrain_cut_pipeline,
+            terrain_window_pipeline,
+            contour_pipeline,
+            sampler,
             bind_layout,
             bind,
             works: None,
@@ -762,7 +900,9 @@ impl Compositor3d {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         mask: Option<&Arc<WorksMask>>,
+        style: WorksStyle,
     ) {
+        self.works_style = style;
         let Some(r) = self.resources.as_mut() else {
             return;
         };
@@ -793,8 +933,50 @@ impl Compositor3d {
                 depth_or_array_layers: 1,
             },
         );
-        let bind = bind_group(device, &r.bind_layout, &r.uniform, &texture);
+        let bind = bind_group(device, &r.bind_layout, &r.uniform, &texture, &r.sampler);
         r.works = Some((Arc::clone(mask), bind));
+    }
+
+    /// The contours of the terrain tiles drawn this frame (F21-02), when they are on. Call after
+    /// [`Compositor3d::prepare_terrain`], which chooses those tiles.
+    pub(crate) fn prepare_contours(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        snap: &Snapshot,
+    ) {
+        self.contour_lift = snap.contour_lift;
+        let settings = snap.terrain_look.contours;
+        let (Some(set), Some(project), Some(view), Some(tiles), true) = (
+            &snap.contours,
+            &snap.terrain,
+            &snap.lod_view,
+            &self.tiles,
+            settings.shown,
+        ) else {
+            self.contours = None;
+            return;
+        };
+        if !self
+            .contours
+            .as_ref()
+            .is_some_and(|c| c.matches(set, &settings))
+        {
+            self.contours = Some(ContourTiles::new(
+                Arc::clone(set),
+                settings,
+                Arc::clone(project),
+            ));
+        }
+        let drawn = tiles.drawn().to_vec();
+        if let Some(c) = self.contours.as_mut() {
+            c.prepare(device, queue, &drawn, view, self.streaming);
+        }
+    }
+
+    /// The contours on the GPU, if any (the bench reads its figures).
+    pub(crate) fn contour_tiles(&self) -> Option<&ContourTiles> {
+        self.contours.as_ref()
     }
 
     pub(crate) fn upload_plan(&mut self, queue: &wgpu::Queue, plan: &Arc<DrawPlan>) {
@@ -860,7 +1042,11 @@ impl Compositor<crate::State> for Compositor3d {
             snap.terrain_budget,
             &snap.terrain_look,
         );
-        self.prepare_works_window(device, queue, snap.works_window.as_ref());
+        self.prepare_works_window(device, queue, snap.works_window.as_ref(), snap.works_style);
+        self.prepare_contours(device, queue, &snap);
+        if self.contours.as_ref().is_some_and(|c| c.uploaded) {
+            f.rt.state.refresh_contour_labels();
+        }
         if self.resources.is_none() {
             f.draw_ui();
             return;
@@ -925,6 +1111,7 @@ impl Compositor<crate::State> for Compositor3d {
         self.adapter_just_found
             || self.waiting_for_pyramid
             || self.tiles.as_ref().is_some_and(TerrainTiles::busy)
+            || self.contours.as_ref().is_some_and(ContourTiles::busy)
     }
 }
 
@@ -949,12 +1136,27 @@ impl Compositor3d {
         uniform[16..19].copy_from_slice(&[0.45, 0.52, 0.72]);
         let encode = target_needs_encoding(r.format);
         uniform[19] = if encode { 1.0 } else { 0.0 };
-        uniform[20..].copy_from_slice(&self.terrain_uniform);
+        uniform[20..WINDOW_SLOT].copy_from_slice(&self.terrain_uniform);
         if let Some((mask, _)) = &r.works {
             uniform[20] = mask.min[0] as f32;
             uniform[21] = mask.min[1] as f32;
             uniform[23] = (1.0 / mask.cell_m) as f32;
         }
+        uniform[WINDOW_SLOT] = TRANSLUCENT_ALPHA;
+        uniform[WINDOW_SLOT + 4..WINDOW_SLOT + 16].copy_from_slice(&[
+            self.contour_lift,
+            vw as f32,
+            vh as f32,
+            0.0,
+            terrain_contours::INDEX_WIDTH_PX,
+            terrain_contours::INTERMEDIATE_WIDTH_PX,
+            terrain_contours::INDEX_OPACITY,
+            terrain_contours::INTERMEDIATE_OPACITY,
+            terrain_contours::LINE_COLOUR[0],
+            terrain_contours::LINE_COLOUR[1],
+            terrain_contours::LINE_COLOUR[2],
+            1.0,
+        ]);
         queue.write_buffer(&r.uniform, 0, bytemap(&uniform));
         let [cr, cg, cb] = clear_colour(r.format);
 
@@ -1008,6 +1210,23 @@ impl Compositor3d {
             pass.set_index_buffer(b.indices.slice(..), wgpu::IndexFormat::Uint32);
             draw_plan(&mut pass, b, plan);
         }
+        let window_bind = r.works.as_ref().map_or(&r.bind, |(_, bind)| bind);
+        if let Some(contours) = &self.contours {
+            pass.set_pipeline(&r.contour_pipeline);
+            pass.set_bind_group(0, window_bind, &[]);
+            contours.draw(&mut pass);
+        }
+        if let (Some(tiles), Some((mask, bind)), WorksStyle::Translucent) =
+            (&self.tiles, &r.works, self.works_style)
+        {
+            pass.set_pipeline(&r.terrain_window_pipeline);
+            pass.set_bind_group(0, bind, &[]);
+            let hi = [
+                mask.min[0] + f64::from(mask.width) * mask.cell_m,
+                mask.min[1] + f64::from(mask.height) * mask.cell_m,
+            ];
+            tiles.draw_overlapping(&mut pass, mask.min, hi);
+        }
     }
 }
 
@@ -1056,6 +1275,7 @@ fn bind_group(
     layout: &wgpu::BindGroupLayout,
     uniform: &wgpu::Buffer,
     works: &wgpu::Texture,
+    sampler: &wgpu::Sampler,
 ) -> wgpu::BindGroup {
     let view = works.create_view(&Default::default());
     device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -1070,7 +1290,62 @@ fn bind_group(
                 binding: 1,
                 resource: wgpu::BindingResource::TextureView(&view),
             },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::Sampler(sampler),
+            },
         ],
+    })
+}
+
+/// The contour lines (F21-02): one segment per instance, widened into a quad, blended over the
+/// ground without writing depth; `LessEqual` so a line on a leaf tile is not lost in it.
+fn contour_pipeline(
+    device: &wgpu::Device,
+    layout: &wgpu::PipelineLayout,
+    shader: &wgpu::ShaderModule,
+    format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    const SEGMENT: [wgpu::VertexAttribute; 3] =
+        wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32];
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("redes-3d-curvas"),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: shader,
+            entry_point: Some("vs_contour"),
+            compilation_options: Default::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: terrain_contours::SEGMENT_BYTES as u64,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &SEGMENT,
+            })],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: shader,
+            entry_point: Some("fs_contour"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: wgpu::TextureFormat::Depth32Float,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: Default::default(),
+        multiview_mask: None,
+        cache: None,
     })
 }
 
@@ -1320,7 +1595,12 @@ mod tests {
     /// The hill seen in plan by the 3D pass on the software adapter (WARP), as luminance per pixel
     /// row by row; `None` without an adapter.
     fn render_hill(look: redes_core::terrain_look::TerrainLook) -> Option<Vec<f32>> {
-        let pixels = render_plan(&hill(), look, wgpu::TextureFormat::Rgba8Unorm, None)?;
+        let pixels = render_plan(
+            &hill(),
+            look,
+            wgpu::TextureFormat::Rgba8Unorm,
+            Extras::default(),
+        )?;
         Some(pixels.iter().map(|px| luminance(*px)).collect())
     }
 
@@ -1328,13 +1608,24 @@ mod tests {
         (0.2126 * f32::from(px[0]) + 0.7152 * f32::from(px[1]) + 0.0722 * f32::from(px[2])) / 255.0
     }
 
+    /// What `render_plan` draws besides the terrain.
+    #[derive(Default)]
+    struct Extras {
+        works: Option<(
+            std::sync::Arc<redes_core::works_window::WorksMask>,
+            redes_core::works_window::WorksStyle,
+        )>,
+        /// Contours at this interval, every line an index line.
+        contours_m: Option<f64>,
+    }
+
     /// `p` seen in plan from above its middle by the 3D pass on the software adapter (WARP) into
     /// a `format` target, as the bytes of each pixel row by row; `None` without an adapter.
     fn render_plan(
         p: &std::sync::Arc<redes_core::model::Project>,
-        look: redes_core::terrain_look::TerrainLook,
+        mut look: redes_core::terrain_look::TerrainLook,
         format: wgpu::TextureFormat,
-        works: Option<std::sync::Arc<redes_core::works_window::WorksMask>>,
+        extras: Extras,
     ) -> Option<Vec<[u8; 4]>> {
         let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
         descriptor.backends = wgpu::Backends::all();
@@ -1366,8 +1657,21 @@ mod tests {
             view_formats: &[],
         });
         let view = texture.create_view(&Default::default());
+        let contours = extras.contours_m.map(|m| {
+            let t = p.terrain.as_ref().expect("a terrain");
+            look.contours.shown = true;
+            look.contours.interval_m = m;
+            look.contours.index_every = 1;
+            std::sync::Arc::new(redes_core::terrain_contours::ContourSet::new(t, m).unwrap())
+        });
+        let (works, style) = match extras.works {
+            Some((mask, style)) => (Some(mask), style),
+            None => (None, Default::default()),
+        };
         let mut geom = Geometry {
             terrain_look: look,
+            works_style: style,
+            contours,
             ..Default::default()
         };
         let cam = redes_core::view::Camera {
@@ -1383,7 +1687,7 @@ mod tests {
         geom.set_camera(&cam);
         let mut c = super::Compositor3d::with_streaming(crate::terrain_gpu::Streaming::Immediate);
         c.ensure(&device, (SIDE, SIDE), format);
-        c.prepare_works_window(&device, &queue, works.as_ref());
+        c.prepare_works_window(&device, &queue, works.as_ref(), style);
         c.prepare_terrain(
             &device,
             &queue,
@@ -1393,6 +1697,7 @@ mod tests {
             geom.detail.triangle_budget,
             &geom.terrain_look,
         );
+        c.prepare_contours(&device, &queue, &geom.take(geom.generation));
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("prueba-sombreado-lectura"),
             size: u64::from(SIDE * SIDE * 4),
@@ -1469,7 +1774,7 @@ mod tests {
             wgpu::TextureFormat::Rgba8Unorm,
             wgpu::TextureFormat::Rgba8UnormSrgb,
         ] {
-            let Some(pixels) = render_plan(&hill(), look, format, None) else {
+            let Some(pixels) = render_plan(&hill(), look, format, Extras::default()) else {
                 eprintln!("sin adaptador por software: prueba omitida");
                 return;
             };
@@ -1557,11 +1862,15 @@ mod tests {
         };
         let mask = std::sync::Arc::new(WorksMask::build(&[square], 4096).unwrap());
         let format = wgpu::TextureFormat::Rgba8Unorm;
-        let Some(whole) = render_plan(&hill(), look, format, None) else {
+        let Some(whole) = render_plan(&hill(), look, format, Extras::default()) else {
             eprintln!("sin adaptador por software: prueba omitida");
             return;
         };
-        let opened = render_plan(&hill(), look, format, Some(mask)).expect("the adapter was there");
+        let hole = Extras {
+            works: Some((mask, redes_core::works_window::WorksStyle::Hole)),
+            ..Extras::default()
+        };
+        let opened = render_plan(&hill(), look, format, hole).expect("the adapter was there");
         let cam = plan_camera();
         let corners: Vec<[f32; 2]> = square
             .corners()
@@ -1607,5 +1916,178 @@ mod tests {
             }
         }
         assert!(cut > 400 && kept > cut, "{cut} cut, {kept} kept");
+    }
+
+    fn flat_look() -> redes_core::terrain_look::TerrainLook {
+        redes_core::terrain_look::TerrainLook {
+            shading: false,
+            ramp: redes_core::terrain_look::Ramp::None,
+            ..Default::default()
+        }
+    }
+
+    /// Where a plan point of the hill lands on the image of `render_plan`.
+    fn on_image(x: f64, y: f64) -> (usize, usize) {
+        let d = (x - 100.0).abs().max((y - 100.0).abs());
+        let s = plan_camera()
+            .project([x, y, 140.0 - d * 0.4])
+            .expect("in view");
+        (s[0] as usize, s[1] as usize)
+    }
+
+    /// F21-09b: by default the ground over the works is drawn translucent after them: a pixel
+    /// of the window is the ground faded over what is behind it (here the canvas), neither the
+    /// ground nor the canvas; outside the window nothing changes.
+    #[test]
+    fn the_works_window_is_translucent_by_default() {
+        use redes_core::works_window::{Footprint, TRANSLUCENT_ALPHA, WorksMask, WorksStyle};
+        let square = Footprint {
+            centre: [100.0, 100.0],
+            axis: [1.0, 0.0],
+            half_length: 20.0,
+            half_width: 20.0,
+        };
+        let mask = std::sync::Arc::new(WorksMask::build(&[square], 4096).unwrap());
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let Some(whole) = render_plan(&hill(), flat_look(), format, Extras::default()) else {
+            eprintln!("sin adaptador por software: prueba omitida");
+            return;
+        };
+        let faint = render_plan(
+            &hill(),
+            flat_look(),
+            format,
+            Extras {
+                works: Some((mask, WorksStyle::default())),
+                ..Extras::default()
+            },
+        )
+        .expect("the adapter was there");
+        let canvas = painter_bytes(super::CANVAS_BACKGROUND);
+        let (x, y) = on_image(100.0, 100.0);
+        let (inside, ground) = (faint[y * SIDE as usize + x], whole[y * SIDE as usize + x]);
+        for k in 0..3 {
+            let want =
+                TRANSLUCENT_ALPHA * f32::from(ground[k]) + (1.0 - TRANSLUCENT_ALPHA) * canvas[k];
+            assert!(
+                (f32::from(inside[k]) - want).abs() <= 3.0,
+                "channel {k}: {inside:?}, ground {ground:?}, canvas {canvas:?}"
+            );
+        }
+        let (x, y) = on_image(150.0, 150.0);
+        assert_eq!(
+            faint[y * SIDE as usize + x],
+            whole[y * SIDE as usize + x],
+            "outside"
+        );
+    }
+
+    /// F21-09c: with cells several pixels wide the hole's slanted edge is a straight line on
+    /// screen, not steps of a cell: each row's first cut pixel sits within a pixel of the line
+    /// through them all.
+    #[test]
+    fn the_works_window_edge_has_no_steps() {
+        use redes_core::works_window::{Footprint, WorksMask, WorksStyle};
+        let slanted = Footprint {
+            centre: [100.0, 100.0],
+            axis: [0.866, 0.5],
+            half_length: 40.0,
+            half_width: 25.0,
+        };
+        let mask = std::sync::Arc::new(WorksMask::build(&[slanted], 24).unwrap());
+        assert!(mask.cell_m > 3.0, "coarse cells: {} m", mask.cell_m);
+        let Some(opened) = render_plan(
+            &hill(),
+            flat_look(),
+            wgpu::TextureFormat::Rgba8Unorm,
+            Extras {
+                works: Some((mask, WorksStyle::Hole)),
+                ..Extras::default()
+            },
+        ) else {
+            eprintln!("sin adaptador por software: prueba omitida");
+            return;
+        };
+        let canvas = painter_bytes(super::CANVAS_BACKGROUND);
+        let is_canvas = |px: [u8; 4]| (0..3).all(|k| (f32::from(px[k]) - canvas[k]).abs() <= 2.0);
+        // The short side from the corner (77.9, 58.4) to (52.9, 101.6), away from both corners:
+        // each image row there is scanned from the ground outside towards the inside.
+        let side_at = |t: f64| on_image(77.9 - 25.0 * t, 58.35 + 43.3 * t);
+        let (rows_from, rows_to) = (
+            side_at(0.25).1.min(side_at(0.75).1),
+            side_at(0.25).1.max(side_at(0.75).1),
+        );
+        let (outside_x, _) = on_image(20.0, 80.0);
+        let (inside_x, _) = on_image(100.0, 80.0);
+        let step: isize = if inside_x > outside_x { 1 } else { -1 };
+        let mut edge: Vec<(f64, f64)> = Vec::new();
+        for y in rows_from..=rows_to {
+            let row = &opened[y * SIDE as usize..(y + 1) * SIDE as usize];
+            let mut x = outside_x as isize;
+            while x != inside_x as isize && !is_canvas(row[x as usize]) {
+                x += step;
+            }
+            if x != inside_x as isize {
+                edge.push((y as f64, x as f64));
+            }
+        }
+        assert!(edge.len() > 15, "{} rows", edge.len());
+        let n = edge.len() as f64;
+        let (my, mx) = (
+            edge.iter().map(|e| e.0).sum::<f64>() / n,
+            edge.iter().map(|e| e.1).sum::<f64>() / n,
+        );
+        let slope = edge.iter().map(|e| (e.0 - my) * (e.1 - mx)).sum::<f64>()
+            / edge.iter().map(|e| (e.0 - my).powi(2)).sum::<f64>();
+        let worst = edge
+            .iter()
+            .map(|e| (e.1 - (mx + slope * (e.0 - my))).abs())
+            .fold(0.0, f64::max);
+        assert!(
+            worst <= 1.2,
+            "the edge strays {worst} px from a line: {edge:?}"
+        );
+    }
+
+    /// F21-02: the contours of the four-sided hill are squares where its slope puts them: the
+    /// 130 m line runs 25 m from the top, dark over the ground; between two lines the ground is
+    /// untouched.
+    #[test]
+    fn the_gpu_pass_draws_the_contours_where_the_terrain_says() {
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let Some(plain) = render_plan(&hill(), flat_look(), format, Extras::default()) else {
+            eprintln!("sin adaptador por software: prueba omitida");
+            return;
+        };
+        let lined = render_plan(
+            &hill(),
+            flat_look(),
+            format,
+            Extras {
+                contours_m: Some(10.0),
+                ..Extras::default()
+            },
+        )
+        .expect("the adapter was there");
+        let darkest_near = |img: &[[u8; 4]], x: usize, y: usize| {
+            (y - 1..=y + 1)
+                .flat_map(|j| (x - 1..=x + 1).map(move |i| (i, j)))
+                .map(|(i, j)| luminance(img[j * SIDE as usize + i]))
+                .fold(f32::MAX, f32::min)
+        };
+        for (px, py) in [(125.0, 100.0), (100.0, 75.0), (75.0, 110.0)] {
+            let (x, y) = on_image(px, py);
+            let (on, off) = (darkest_near(&lined, x, y), darkest_near(&plain, x, y));
+            assert!(
+                on < off - 0.15,
+                "line at ({px}, {py}): {on} vs ground {off}"
+            );
+        }
+        let (x, y) = on_image(112.5, 100.0);
+        assert_eq!(
+            lined[y * SIDE as usize + x],
+            plain[y * SIDE as usize + x],
+            "between two lines"
+        );
     }
 }

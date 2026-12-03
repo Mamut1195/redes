@@ -301,7 +301,31 @@ impl TerrainTiles {
 
     /// Draws the tiles `prepare` chose, with the terrain pipeline already set.
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
-        for n in &self.drawn {
+        self.draw_nodes(pass, |_| true);
+    }
+
+    /// Draws the chosen tiles whose plan meets the box `lo`..`hi` (project-local metres): the
+    /// works window's second pass touches only the ground around the works.
+    pub fn draw_overlapping(&self, pass: &mut wgpu::RenderPass<'_>, lo: [f64; 2], hi: [f64; 2]) {
+        let Some(pyramid) = self
+            .source
+            .project
+            .terrain
+            .as_ref()
+            .and_then(|t| t.pyramid())
+        else {
+            return;
+        };
+        let o = self.source.project.origin;
+        let (lo, hi) = ([lo[0] + o.x, lo[1] + o.y], [hi[0] + o.x, hi[1] + o.y]);
+        self.draw_nodes(pass, |n| {
+            let b = pyramid.nodes()[n as usize].bounds;
+            b.min[0] <= hi[0] && b.max[0] >= lo[0] && b.min[1] <= hi[1] && b.max[1] >= lo[1]
+        });
+    }
+
+    fn draw_nodes(&self, pass: &mut wgpu::RenderPass<'_>, wanted: impl Fn(u32) -> bool) {
+        for n in self.drawn.iter().filter(|n| wanted(**n)) {
             for c in &self.buffers[n] {
                 pass.set_vertex_buffer(0, c.vertices.slice(..));
                 pass.set_index_buffer(c.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -321,6 +345,11 @@ impl TerrainTiles {
 
     pub fn drawn_tiles(&self) -> usize {
         self.drawn.len()
+    }
+
+    /// The tiles the last frame drew (stand-ins included): the contours follow them.
+    pub fn drawn(&self) -> &[u32] {
+        &self.drawn
     }
 
     /// GPU bytes of the resident tiles (never above the budget).

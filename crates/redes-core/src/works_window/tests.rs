@@ -256,9 +256,70 @@ fn terrain_only() -> Layers {
     }
 }
 
-/// The painter leaves out the terrain triangles over the works, and only those.
+/// F21-09d: a terrain triangle crossed by a trench is cut along the trench, not dropped whole.
+/// The pieces cover the triangle once; those inside lie in a footprint, the rest outside all.
 #[test]
-fn the_painter_leaves_the_ground_out_over_the_works() {
+fn the_painter_cuts_a_triangle_along_the_trench() {
+    let trench = Footprint {
+        centre: [15.0, 10.0],
+        axis: [0.6, 0.8],
+        half_length: 40.0,
+        half_width: 1.2,
+    };
+    let chamber = Footprint {
+        centre: [20.0, 4.0],
+        axis: [1.0, 0.0],
+        half_length: 2.0,
+        half_width: 2.0,
+    };
+    let mask = WorksMask::build(&[trench, chamber], 4096).unwrap();
+    let tri = [[0.0, 0.0, 100.0], [30.0, 0.0, 103.0], [10.0, 25.0, 98.0]];
+    let split = mask.split_polygon(&tri);
+    let area = |pieces: &[Vec<[f64; 3]>]| pieces.iter().map(|p| plan_area(p)).sum::<f64>();
+    let whole = plan_area(&tri);
+    assert!(
+        (area(&split.outside) + area(&split.inside) - whole).abs() < 1e-6 * whole,
+        "the pieces cover it once"
+    );
+    assert!(area(&split.inside) > 10.0 && area(&split.outside) > 0.8 * whole);
+    let centroid = |p: &Vec<[f64; 3]>| {
+        let n = p.len() as f64;
+        [
+            p.iter().map(|q| q[0]).sum::<f64>() / n,
+            p.iter().map(|q| q[1]).sum::<f64>() / n,
+        ]
+    };
+    for piece in &split.inside {
+        let c = centroid(piece);
+        assert!(trench.contains(c) || chamber.contains(c), "inside: {c:?}");
+    }
+    for piece in &split.outside {
+        let c = centroid(piece);
+        assert!(
+            !trench.contains(c) && !chamber.contains(c),
+            "outside: {c:?}"
+        );
+        for q in piece {
+            // Each piece stays on the triangle's plane.
+            let z = 100.0 + 0.1 * q[0] - 0.12 * q[1];
+            assert!((q[2] - z).abs() < 1e-9, "{q:?} off the plane");
+        }
+    }
+    let far = [
+        [500.0, 500.0, 1.0],
+        [510.0, 500.0, 1.0],
+        [500.0, 510.0, 1.0],
+    ];
+    let untouched = mask.split_polygon(&far);
+    assert_eq!(untouched.outside, vec![far.to_vec()]);
+    assert!(untouched.inside.is_empty());
+}
+
+/// F21-09b: the painter draws the ground over the works translucent by default and leaves it out
+/// for a hole; outside the window the two draw the same opaque ground.
+#[test]
+fn the_painter_draws_the_window_translucent_or_as_a_hole() {
+    use crate::view::Prim;
     let p = demo();
     let cam = camera_over(&p);
     let fps = footprints(
@@ -270,39 +331,73 @@ fn the_painter_leaves_the_ground_out_over_the_works() {
         &HashMap::new(),
     );
     let mask = std::sync::Arc::new(WorksMask::build(&fps, 4096).unwrap());
-    let whole = build_opts(
-        &p,
-        p.terrain.as_ref(),
-        &cam,
-        terrain_only(),
-        None,
-        &Opciones::default(),
+    let scene = |window: Option<WorksStyle>| {
+        build_opts(
+            &p,
+            p.terrain.as_ref(),
+            &cam,
+            terrain_only(),
+            None,
+            &Opciones {
+                works_window: window.map(|_| std::sync::Arc::clone(&mask)),
+                works_style: window.unwrap_or_default(),
+                ..Opciones::default()
+            },
+        )
+    };
+    let alphas = |s: &crate::view::Scene| {
+        let (mut opaque, mut faint) = (0, 0);
+        for prim in &s.prims {
+            if let Prim::Poly { fill, .. } = prim {
+                if fill[3] == 1.0 {
+                    opaque += 1;
+                } else if (fill[3] - TRANSLUCENT_ALPHA).abs() < 1e-6 {
+                    faint += 1;
+                }
+            }
+        }
+        (opaque, faint)
+    };
+    let whole = alphas(&scene(None));
+    let translucent = alphas(&scene(Some(WorksStyle::default())));
+    let hole = alphas(&scene(Some(WorksStyle::Hole)));
+    assert_eq!(WorksStyle::default(), WorksStyle::Translucent);
+    assert_eq!(whole.1, 0);
+    assert!(translucent.1 > 0, "the ground over the works, faint");
+    assert_eq!(hole.1, 0, "a hole draws none of it");
+    assert_eq!(translucent.0, hole.0, "the same ground outside");
+    assert!(hole.0 >= whole.0, "cut, not dropped: {hole:?} vs {whole:?}");
+    assert_eq!(
+        WorksStyle::from_name("translúcido"),
+        Some(WorksStyle::Translucent)
     );
-    let opened = build_opts(
-        &p,
-        p.terrain.as_ref(),
-        &cam,
-        terrain_only(),
-        None,
-        &Opciones {
-            works_window: Some(std::sync::Arc::clone(&mask)),
-            ..Opciones::default()
-        },
+    assert_eq!(WorksStyle::from_name("hueco"), Some(WorksStyle::Hole));
+    assert_eq!(WorksStyle::from_name("x"), None);
+}
+
+/// F21-09c: the window's edge is the footprint's outline, read between the cells: a slanted
+/// edge has no steps of a cell.
+#[test]
+fn the_window_edge_follows_the_outline_between_cells() {
+    let slanted = Footprint {
+        centre: [0.0, 0.0],
+        axis: [0.8, 0.6],
+        half_length: 30.0,
+        half_width: 6.0,
+    };
+    let mask = WorksMask::build(&[slanted], 64).unwrap();
+    assert!(mask.cell_m > 0.5, "coarse cells: {}", mask.cell_m);
+    let mut worst: f64 = 0.0;
+    for k in 0..400 {
+        let along = -25.0 + 50.0 * k as f64 / 400.0;
+        let on_edge = [along * 0.8 - 6.0 * 0.6, along * 0.6 + 6.0 * 0.8];
+        worst = worst.max(mask.distance_m(on_edge).abs());
+    }
+    assert!(
+        worst < 0.15 * mask.cell_m,
+        "edge off by {worst} m with {} m cells",
+        mask.cell_m
     );
-    let t = p.terrain.as_ref().unwrap();
-    let covered = t
-        .tris
-        .iter()
-        .filter(|tri| {
-            mask.covers_triangle(tri.map(|i| {
-                let q = t.points[i as usize];
-                [q.e - p.origin.x, q.n - p.origin.y]
-            }))
-        })
-        .count();
-    assert!(covered > 0, "the demo's works sit on its terrain");
-    assert!(opened.tri_count < whole.tri_count);
-    assert!(whole.tri_count - opened.tri_count <= covered);
 }
 
 /// D4, D21: the window is presentation. The terrain's heights, the profile and the project are

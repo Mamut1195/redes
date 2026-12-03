@@ -527,6 +527,12 @@ mod tests {
             ramp_min: Some(2_450.0),
             ramp_max: Some(2_550.0),
             ramp_opacity: 0.6,
+            contours: crate::terrain_contours::ContourSettings {
+                shown: true,
+                interval_m: 2.0,
+                index_every: 10,
+                labels: false,
+            },
         };
         p.terrain_look = Some(look);
         save(&p, &path).unwrap();

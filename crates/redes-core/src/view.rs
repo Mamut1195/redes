@@ -394,8 +394,12 @@ pub struct Opciones {
     pub rayos_x: bool,
     /// The terrain's look for this view (F21-01); `None`: the project's.
     pub terrain_look: Option<crate::terrain_look::TerrainLook>,
-    /// Where the terrain is left out so the works show (F21-09); `None`: nowhere.
+    /// Where the terrain opens so the works show (F21-09); `None`: nowhere.
     pub works_window: Option<std::sync::Arc<crate::works_window::WorksMask>>,
+    /// How the ground shows in that window (F21-09b).
+    pub works_style: crate::works_window::WorksStyle,
+    /// Contour lines over the terrain (F21-02); `None`: off.
+    pub contours: Option<crate::terrain_contours::ContourOverlay>,
 }
 
 /// Etiqueta en pantalla que la app dibuja como texto.
@@ -417,6 +421,8 @@ pub struct Scene {
     /// Primitivas, tramos y piezas descartados por caer enteros fuera de pantalla: no entran
     /// en el ordenamiento del pintor (F14-07).
     pub descartadas: usize,
+    /// Elevations of the index contours, on screen (F21-02).
+    pub contour_labels: Vec<Etiqueta>,
 }
 
 /// Construye la escena: terreno sombreado, tubos, pozos y resaltado.
@@ -549,6 +555,7 @@ fn construir(
     let mut tri_count = 0;
     let mut line_count = 0;
     let mut etiquetas: Vec<Etiqueta> = Vec::new();
+    let mut contour_labels: Vec<Etiqueta> = Vec::new();
 
     // --- terreno ---
     if layers.terreno
@@ -566,11 +573,6 @@ fn construir(
             let pa = to_local(P3::new(a.e, a.n, a.z));
             let pb = to_local(P3::new(b.e, b.n, b.z));
             let pc = to_local(P3::new(c.e, c.n, c.z));
-            if let Some(window) = &opts.works_window
-                && window.covers_triangle([pa, pb, pc].map(|q| [q[0], q[1]]))
-            {
-                continue;
-            }
             let mut n = normalize(cross(
                 [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]],
                 [pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]],
@@ -580,28 +582,50 @@ fn construir(
                 // hacia arriba en vez de descartar la cara.
                 n = [-n[0], -n[1], -n[2]];
             }
-            let Some((pts, depth)) = pr.project_in_front([pa, pb, pc]) else {
-                continue;
-            };
-            if !pantalla.ve(&pts) {
-                descartadas += 1;
-                continue;
-            }
-            let fog = fog(depth, cam.distance as f32);
             let colour = look.colour(n, (a.z + b.z + c.z) / 3.0, range);
-            prims.push(Prim::Poly {
-                pts: pts.to_vec(),
-                // Opaco: la niebla se mezcla contra el fondo en el color, no con alfa.
-                // Con alfa, los triangulos solapados dejarian costuras brillantes.
-                fill: [
-                    colour[0] * fog + 0.050 * (1.0 - fog),
-                    colour[1] * fog + 0.055 * (1.0 - fog),
-                    colour[2] * fog + 0.066 * (1.0 - fog),
-                    1.0,
-                ],
-                depth,
-            });
-            tri_count += 1;
+            let pieces = match &opts.works_window {
+                Some(window) => ground_pieces(window, opts.works_style, [pa, pb, pc]),
+                None => vec![([pa, pb, pc], 1.0)],
+            };
+            for (piece, alpha) in pieces {
+                let Some((pts, depth)) = pr.project_in_front(piece) else {
+                    continue;
+                };
+                if !pantalla.ve(&pts) {
+                    descartadas += 1;
+                    continue;
+                }
+                let fog = fog(depth, cam.distance as f32);
+                prims.push(Prim::Poly {
+                    pts: pts.to_vec(),
+                    // Opaco: la niebla se mezcla contra el fondo en el color, no con alfa.
+                    // Con alfa, los triangulos solapados dejarian costuras brillantes.
+                    fill: [
+                        colour[0] * fog + 0.050 * (1.0 - fog),
+                        colour[1] * fog + 0.055 * (1.0 - fog),
+                        colour[2] * fog + 0.066 * (1.0 - fog),
+                        alpha,
+                    ],
+                    depth,
+                });
+                tri_count += 1;
+            }
+        }
+        if let Some(overlay) = &opts.contours {
+            // Traced on the full TIN, never on the painter's cut of it; drawn over the ground
+            // like the streets.
+            let lines = crate::terrain_contours::painter_lines(
+                overlay,
+                p.terrain.as_ref().unwrap_or(t),
+                cam,
+                o,
+                &pr,
+                &to_local,
+                opts.works_window.as_deref(),
+            );
+            line_count += lines.prims.len();
+            roads.extend(lines.prims);
+            contour_labels = lines.labels;
         }
     }
 
@@ -1066,7 +1090,39 @@ fn construir(
         line_count,
         etiquetas,
         descartadas,
+        contour_labels,
     }
+}
+
+/// The pieces of a terrain triangle the painter draws, with their opacity: outside the works
+/// window opaque; inside it translucent, or none for a hole (F21-09b, F21-09d). Convex pieces
+/// are fanned into triangles.
+fn ground_pieces(
+    window: &crate::works_window::WorksMask,
+    style: crate::works_window::WorksStyle,
+    tri: [[f64; 3]; 3],
+) -> Vec<([[f64; 3]; 3], f32)> {
+    use crate::works_window::{TRANSLUCENT_ALPHA, WorksStyle};
+    let split = window.split_polygon(&tri);
+    let inside_alpha = match style {
+        WorksStyle::Translucent => Some(TRANSLUCENT_ALPHA),
+        WorksStyle::Hole => None,
+    };
+    let mut out = Vec::new();
+    let mut fan = |poly: &[[f64; 3]], alpha: f32| {
+        for k in 1..poly.len() - 1 {
+            out.push(([poly[0], poly[k], poly[k + 1]], alpha));
+        }
+    };
+    for poly in &split.outside {
+        fan(poly, 1.0);
+    }
+    if let Some(alpha) = inside_alpha {
+        for poly in &split.inside {
+            fan(poly, alpha);
+        }
+    }
+    out
 }
 
 /// Objetos por hilo a partir de los cuales la escena reparte tramos y nodos entre hilos.

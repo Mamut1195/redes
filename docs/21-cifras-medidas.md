@@ -594,6 +594,39 @@ capas o proyecto, nunca al mover la cámara; con «Selección» es una fracción
 `mascara-pierde-zanjas-finas` (y las dos de F21-01b, `color-gpu-sin-codificar` y
 `fondo-gpu-sin-codificar`).
 
+### 4.20 Curvas de nivel (F21-02) y terreno translúcido (F21-09b)
+
+Banco de terreno con la red en peine de 20 000 tramos, el 02/12/2026, release, etapa
+`--banco-terreno gpu --puntos <n> --frames 120 --salida out\f21-02\banco --adaptador <amd|nvidia>`
+sin y con `--curvas 1` (intervalo 1 m, maestra cada 5); WARP con `--adaptador fallback --frames
+60`. La órbita es de lejos: solo se dibujan las maestras. JSON en `out\f21-02\banco\resumen*.json`.
+
+| Frame, mediana / p95 (ms) | 1 M sin curvas | 1 M con curvas | 5 M sin curvas | 5 M con curvas |
+|---|---:|---:|---:|---:|
+| AMD Radeon integrada | 2,87 / 3,9 | 2,81 / 3,8 | 3,62 / 4,3 | 3,50 / 4,2 |
+| NVIDIA RTX 3060 Laptop | 1,71 / 2,4 | 1,72 / 2,1 | 1,73 / 2,4 | 1,77 / 2,3 |
+| WARP (sin GPU) | 100,4 / 107,7 | 105,8 / 112,9 | 100,9 / 110,8 | 107,0 / 116,7 |
+
+| Curvas a 1 m | 1 M | 5 M |
+|---|---:|---:|
+| Trazar todo el terreno (todas las hojas en paralelo, luego los padres) | 53 ms | 105 ms |
+| Memoria de las curvas trazadas (CPU) | 4,1 MB | 9,1 MB |
+| Segmentos dibujados por frame, máximo (solo maestras de lejos) | 3 072 | 3 443 |
+| GPU de las curvas residentes | 0,75 MB | 0,74 MB |
+
+Las curvas no cuestan nada medible en la AMD ni en la NVIDIA (dentro del ruido entre pasadas) y
+~6 ms en WARP; las metas de F21 (≥ 30 fps a 5 M con la red) siguen cumplidas con holgura. Trazar
+el terreno entero cuesta ~0,1 s a 5 M y se hace en un hilo, tesela a tesela, así que no hace
+falta guardarlas en el archivo de teselas (queda como ticket F21-02b si un terreno lo pide). El
+terreno translúcido (F21-09b) añade un pase solo sobre las teselas que tocan las obras; el campo de
+distancia de la máscara (F21-09c) se arma en el mismo recorrido que la máscara de antes. Mutaciones
+nuevas o renovadas, todas detectadas con `-Solo`: `ventana-obras-sin-descartar`,
+`pintor-ignora-ventana`, `mascara-pierde-zanjas-finas` (renovadas), `ventana-translucida-sin-pase`,
+`ventana-translucida-opaca`, `ventana-borde-en-escalera`, `mascara-sin-distancia`,
+`pintor-tira-lo-de-fuera`, `curvas-vertice-sin-clave`, `curvas-sin-encadenar`,
+`curvas-padre-sin-simplificar`, `curvas-cache-otro-intervalo`, `curvas-lejos-con-intermedias`,
+`curvas-gpu-sin-elevar`, `curvas-gpu-sin-dibujar` y `curvas-dxf-sin-maestras`.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

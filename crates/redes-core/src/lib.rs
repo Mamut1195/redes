@@ -54,6 +54,7 @@ pub mod seleccion;
 pub mod shared_library;
 pub mod survey;
 pub mod terrain;
+pub mod terrain_contours;
 pub mod terrain_file;
 pub mod terrain_lod;
 pub mod terrain_look;

@@ -132,15 +132,30 @@ Obras visibles** el terreno deja de dibujarse sobre la huella de las obras, como
 - **Todas**: todas las obras y tramos de las capas encendidas.
 - **Margen** (de 0,5 m en 0,5 m, entre 0 y 20 m; 1 m por omisión): cuánto se abre alrededor.
 
+- **Translúcido** (por omisión, F21-09b) o **Hueco**: en la ventana el suelo se ve al 30 % de
+  opacidad, como referencia, y las obras se ven a través de él; o no se dibuja y por el hueco se ve
+  lo enterrado y, debajo, el fondo de la vista.
+
 La huella de un objeto es la caja en planta de su pieza (la horneada si la tiene) y la de un
 tramo, una franja a lo largo del tubo del ancho de su diámetro exterior; las dos crecen con el
-margen. Es solo presentación: no se excava nada, no se calcula movimiento de tierras y la cota, el
-perfil y `validar` siguen leyendo el terreno entero (D4, D21). Por el hueco se ve lo enterrado y,
-debajo, el fondo de la vista. La vista GPU recorta por píxel; el pintor (`--cpu`, **Corte**,
-**Rayos X**, **Explosión**) quita los triángulos del terreno que caen en la ventana. No se guarda
-en el `.redes`. Para capturas: `--obras-visibles no|seleccion|todas` y `--margen-obras 2`; la
-escena `--scene obra --objeto <código>` encuadra un objeto con el terreno encendido y lo
-selecciona.
+margen. El borde de la ventana sigue el contorno de la huella sin escalones (F21-09c). Es solo
+presentación: no se excava nada, no se calcula movimiento de tierras y la cota, el perfil y
+`validar` siguen leyendo el terreno entero (D4, D21). La vista GPU recorta por píxel; el pintor
+(`--cpu`, **Corte**, **Rayos X**, **Explosión**) recorta cada triángulo del terreno contra las
+huellas (F21-09d). No se guarda en el `.redes`. Para capturas: `--obras-visibles
+no|seleccion|todas`, `--obras-estilo translucido|hueco` y `--margen-obras 2`; la escena `--scene
+obra --objeto <código>` encuadra un objeto con el terreno encendido y lo selecciona.
+
+### Curvas de nivel (F21-02)
+
+En **Terreno → Curvas de nivel: No / Sí**, con **Intervalo** (0,5 · 1 · 2 · 5 · 10 · 20 m),
+**Maestra cada** (4, 5 o 10 curvas) y **Rótulos de cota** en las maestras. Se trazan sobre el TIN
+completo, así que siguen las líneas de quiebre y se cortan en el contorno y en los huecos. De lejos
+solo se ven las maestras; al acercarse aparecen las intermedias. No se dibujan dentro de la ventana
+de obras. Los ajustes se guardan con el aspecto del terreno (`vista_terreno.curvas`) al
+**Guardar**. Para capturas: `--curvas 1`, `--curvas-maestra 5` y `--curvas-sin-rotulos`. Para el
+CAD: `redes exportar dxf --salida x.dxf --curvas 1 --curvas-maestra 5` las añade como polilíneas 3D
+a su cota en las capas `CURVAS_MAESTRAS` y `CURVAS_INTERMEDIAS`. Son solo presentación (D21).
 
 ---
 

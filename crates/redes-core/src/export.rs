@@ -273,11 +273,87 @@ pub fn export_dxf_in(
     }
 }
 
+/// Layers of the terrain's contour lines in the DXF (F21-02).
+pub const CONTOUR_INDEX_LAYER: &str = "CURVAS_MAESTRAS";
+pub const CONTOUR_INTERMEDIATE_LAYER: &str = "CURVAS_INTERMEDIAS";
+
+/// A contour line for the DXF: its elevation, whether it is an index line and its plan points.
+pub type DxfContour = (f64, bool, Vec<[f64; 2]>);
+
+/// [`export_dxf_in`] with the terrain's contour lines at `contours`' interval on their own layers
+/// (F21-02): 3D polylines at their elevation, traced on the full TIN, moved to the CRS asked for
+/// like the network. Presentation only (D21). Returns the objects and the lines written.
+pub fn export_dxf_with_contours(
+    p: &Project,
+    path: &Path,
+    solo_aprobados: bool,
+    to: Option<&crate::crs::Reprojection>,
+    contours: &crate::terrain_contours::ContourSettings,
+) -> Result<(usize, usize), String> {
+    let lines = dxf_contours(p, contours, to);
+    let count = lines.len();
+    let n = match to {
+        Some(r) => write_dxf(
+            &crate::crs::reproject_network(p, r),
+            path,
+            solo_aprobados,
+            &lines,
+        ),
+        None => write_dxf(p, path, solo_aprobados, &lines),
+    }?;
+    Ok((n, count))
+}
+
+/// The project's contour lines at full resolution, in the target CRS.
+pub fn dxf_contours(
+    p: &Project,
+    contours: &crate::terrain_contours::ContourSettings,
+    to: Option<&crate::crs::Reprojection>,
+) -> Vec<DxfContour> {
+    let Some(t) = p.terrain.as_ref() else {
+        return Vec::new();
+    };
+    t.ensure_pyramid();
+    let settings = contours.sanitised();
+    let Some(set) = crate::terrain_contours::ContourSet::new(t, settings.interval_m) else {
+        return Vec::new();
+    };
+    set.full_lines(t)
+        .into_iter()
+        .map(|(level, points)| {
+            let points = points
+                .into_iter()
+                .map(|q| match to {
+                    Some(r) => {
+                        let (x, y) = r.apply(q[0], q[1]);
+                        [x, y]
+                    }
+                    None => q,
+                })
+                .collect();
+            (
+                level as f64 * settings.interval_m,
+                settings.is_index(level),
+                points,
+            )
+        })
+        .collect()
+}
+
 /// Igual que [export_dxf], pero puede entregar solo lo aprobado (--solo-aprobados).
 pub fn export_dxf_filtered(
     p: &Project,
     path: &Path,
     solo_aprobados: bool,
+) -> Result<usize, String> {
+    write_dxf(p, path, solo_aprobados, &[])
+}
+
+fn write_dxf(
+    p: &Project,
+    path: &Path,
+    solo_aprobados: bool,
+    contours: &[DxfContour],
 ) -> Result<usize, String> {
     let incluido = |borrado: bool, estado: EstadoObjeto| {
         !borrado && (!solo_aprobados || estado == EstadoObjeto::Aprobado)
@@ -299,6 +375,9 @@ pub fn export_dxf_filtered(
     }
     for link in &arcos {
         escribe_tramo(&mut d, link);
+    }
+    for (z, index, points) in contours {
+        write_contour(&mut d, *z, *index, points);
     }
     // Capa de datos: lo que el CAD no guarda en la geometría (familia, subtipo, código, atributos y
     // datos). Es lo que permite que la ida y vuelta no pierda nada; está apagada para no tapar el
@@ -527,6 +606,30 @@ fn escribe_nodo(d: &mut Dibujo, node: &Node) {
         0.0,
         (di * 0.5 + 1.0).max(2.0),
     );
+}
+
+/// A contour line as a 3D polyline at its elevation, on the index or the intermediate layer.
+fn write_contour(d: &mut Dibujo, z: f64, index: bool, points: &[[f64; 2]]) {
+    if points.len() < 2 {
+        return;
+    }
+    let (layer, colour) = if index {
+        (CONTOUR_INDEX_LAYER, 33)
+    } else {
+        (CONTOUR_INTERMEDIATE_LAYER, 41)
+    };
+    d.capa(layer, colour);
+    write!(d.ent, "0\nPOLYLINE\n8\n{layer}\n66\n1\n70\n8\n").ok();
+    for q in points {
+        d.extension(q[0], q[1], z);
+        write!(
+            d.ent,
+            "0\nVERTEX\n8\n{layer}\n10\n{:.4}\n20\n{:.4}\n30\n{z:.4}\n70\n32\n",
+            q[0], q[1]
+        )
+        .ok();
+    }
+    write!(d.ent, "0\nSEQEND\n8\n{layer}\n").ok();
 }
 
 fn escribe_tramo(d: &mut Dibujo, link: &Link) {
@@ -979,6 +1082,57 @@ mod tests {
             assert!((otro.pos.x - n.pos.x).abs() < 1e-3, "x de {}", n.code);
             assert!((otro.z_rim - n.z_rim).abs() < 1e-3, "cota de {}", n.code);
         }
+        let _ = std::fs::remove_file(&ruta);
+    }
+
+    /// F21-02: the contours go to their two layers as 3D polylines at their elevation, every
+    /// vertex on the level, and the drawing still comes back with the same objects.
+    #[test]
+    fn the_contours_go_to_their_layers_and_the_round_trip_holds() {
+        let original = crate::demo::project();
+        let ruta = std::env::temp_dir().join(format!("redes-curvas-{}.dxf", std::process::id()));
+        let settings = crate::terrain_contours::ContourSettings {
+            shown: true,
+            interval_m: 0.2,
+            index_every: 5,
+            labels: true,
+        };
+        let (_, lines) =
+            export_dxf_with_contours(&original, &ruta, false, None, &settings).expect("exporta");
+        assert!(lines > 10, "{lines} lines");
+        let text = std::fs::read_to_string(&ruta).unwrap();
+        let polylines_on =
+            |layer: &str| text.matches(&format!("0\nPOLYLINE\n8\n{layer}\n")).count();
+        let (index, intermediate) = (
+            polylines_on(CONTOUR_INDEX_LAYER),
+            polylines_on(CONTOUR_INTERMEDIATE_LAYER),
+        );
+        assert_eq!(index + intermediate, lines);
+        assert!(
+            index > 0 && intermediate > index,
+            "{index} index, {intermediate} others"
+        );
+        let heights: Vec<f64> = text
+            .split(&format!("0\nVERTEX\n8\n{CONTOUR_INDEX_LAYER}\n"))
+            .skip(1)
+            .map(|v| {
+                let z = v.split("\n30\n").nth(1).unwrap().lines().next().unwrap();
+                z.parse::<f64>().unwrap()
+            })
+            .collect();
+        assert!(
+            heights.iter().all(|z| (z - z.round()).abs() < 1e-6),
+            "{heights:?}"
+        );
+        let mut back = crate::model::Project::new("vuelta", &original.crs);
+        crate::ingest::import_dxf(&mut back, &ruta).expect("importa");
+        let live = |p: &crate::model::Project| {
+            (
+                p.nodes.iter().filter(|n| !n.deleted).count(),
+                p.links.iter().filter(|l| !l.deleted).count(),
+            )
+        };
+        assert_eq!(live(&back), live(&original), "the contours are not objects");
         let _ = std::fs::remove_file(&ruta);
     }
 

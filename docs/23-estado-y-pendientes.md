@@ -78,6 +78,18 @@ Traspaso del 29/11/2026:
   `--margen-obras` y escena `obra --objeto <código>`. Coste en docs/21 §4.19; capturas y tickets
   propuestos (F21-09b translúcido, F21-09c bordes en escalera, F21-09d zanjas en el pintor) en
   `out\f21-09\LEEME.md`.
+- **F21-09b, c y d hechos (02/12; capturas rehechas en `out\f21-09`, pendientes de aprobar).** El
+  suelo sobre las obras sale **translúcido** (30 %) por omisión, dibujado después de las obras sin
+  escribir profundidad; el hueco queda como opción (**Translúcido / Hueco**, `--obras-estilo`). La
+  máscara es un campo de distancia con signo leído con filtro bilineal: los bordes siguen el
+  contorno sin escalones. El pintor recorta cada triángulo contra las huellas en vez de quitarlo
+  entero (decisiones del orquestador en D21).
+- **F21-02 hecho (02/12, curvas de nivel; pendiente de aprobar capturas por el usuario).**
+  **Terreno → Curvas de nivel**: intervalo, maestra cada N y rótulos de cota; trazadas sobre el TIN
+  completo por tesela (quiebres, contorno y huecos), simplificadas de lejos, solo maestras al
+  alejarse, caché en memoria, trazado en un hilo y búferes por tesela en la GPU con LRU; el pintor
+  las dibuja igual; `redes exportar dxf --curvas`. Se guardan en `vista_terreno.curvas`. Cifras en
+  docs/21 §4.20; capturas y tickets propuestos en `out\f21-02\LEEME.md`.
 - **F21-01b hecho (02/12, color de la vista GPU).** La vista GPU salía más oscura y saturada que el
   pintor y la leyenda: el pase 3D escribía colores lineales en la vista no sRGB donde Rune escribe
   colores ya codificados (su mezcla en sRGB por omisión). Ahora el shader codifica a sRGB cuando el

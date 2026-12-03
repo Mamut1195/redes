@@ -8,7 +8,8 @@
 //!
 //! The 3D stage times the app's own depth pass (`Compositor3d::draw_scene`) on an offscreen target,
 //! and the painter stage the app's own scene build, both with a scripted orbit.
-//! `--obras-visibles todas` draws the 3D stage with the works window of every work (F21-09).
+//! `--obras-visibles todas` draws the 3D stage with the works window of every work (F21-09);
+//! `--curvas <m>` draws it with contour lines at that interval (F21-02).
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
@@ -78,6 +79,8 @@ struct Options {
     memory_cap_mb: f64,
     /// `--obras-visibles todas`: the GPU stage draws with the works window of every work (F21-09).
     works: WorksVisible,
+    /// `--curvas <m>`: the GPU stage draws contour lines at that interval (F21-02).
+    contours_m: Option<f64>,
 }
 
 impl Options {
@@ -117,6 +120,7 @@ impl Options {
             works: value("--obras-visibles")
                 .and_then(|v| WorksVisible::from_name(&v))
                 .unwrap_or_default(),
+            contours_m: value("--curvas").and_then(|v| v.parse().ok()),
         }
     }
 
@@ -444,6 +448,21 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     );
     geom.works_window = WorksMask::build(&footprints, 4096).map(Arc::new);
     let works_ms = ms(t0);
+    let mut contours_trace_ms = None;
+    if let Some(interval) = o.contours_m {
+        let t = p.terrain.as_ref().ok_or("sin terreno")?;
+        let set = Arc::new(
+            redes_core::terrain_contours::ContourSet::new(t, interval).ok_or("sin pirámide")?,
+        );
+        let t0 = Instant::now();
+        if let Some(root) = t.pyramid().and_then(|py| py.root()) {
+            set.tile(t, root);
+        }
+        contours_trace_ms = Some(ms(t0));
+        geom.terrain_look.contours.shown = true;
+        geom.terrain_look.contours.interval_m = interval;
+        geom.contours = Some(set);
+    }
     geom.set_camera(&cam);
     let scene = Arc::clone(&geom.scene);
     let largest_buffer = (scene.vertices.len() as u64)
@@ -476,6 +495,8 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     let mut stand_in_frames = 0usize;
     let mut level_changes = 0usize;
     let mut lowest_level = detail.level();
+    let mut contour_segments = 0u64;
+    let mut contour_gpu = 0u64;
     for _ in 0..o.frames {
         cam.orbit(360.0 / o.frames as f32, 0.0);
         let t0 = Instant::now();
@@ -495,6 +516,10 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         triangles = triangles.max(geom.plan.triangles + terrain);
         tiles_gpu = tiles_gpu.max(tiles.map_or(0, |t| t.resident_bytes()));
         stand_in_frames += usize::from(tiles.is_some_and(|t| t.busy()));
+        if let Some(c) = compositor.contour_tiles() {
+            contour_segments = contour_segments.max(c.drawn_segments());
+            contour_gpu = contour_gpu.max(c.resident_bytes());
+        }
     }
     let (median, p95) = median_p95(frames);
     let (plan_median, _) = median_p95(plan_ms);
@@ -546,6 +571,15 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         "ventana_ms": works_ms,
         "celdas": geom.works_window.as_ref().map(|m| [m.width, m.height]),
     });
+    if let Some(interval) = o.contours_m {
+        report["curvas"] = json!({
+            "intervalo_m": interval,
+            "trazar_todo_ms": contours_trace_ms,
+            "memoria_mb": mb(geom.contours.as_ref().map_or(0, |c| c.memory_bytes() as u64)),
+            "segmentos_max": contour_segments,
+            "gpu_mb": mb(contour_gpu),
+        });
+    }
     Ok(report)
 }
 
@@ -696,7 +730,12 @@ impl Gpu {
         geom: &crate::gpu3d::Geometry,
     ) -> Result<(), String> {
         compositor.upload_plan(&self.queue, &geom.plan);
-        compositor.prepare_works_window(&self.device, &self.queue, geom.works_window.as_ref());
+        compositor.prepare_works_window(
+            &self.device,
+            &self.queue,
+            geom.works_window.as_ref(),
+            geom.works_style,
+        );
         compositor.prepare_terrain(
             &self.device,
             &self.queue,
@@ -706,6 +745,7 @@ impl Gpu {
             geom.detail.triangle_budget,
             &geom.terrain_look,
         );
+        compositor.prepare_contours(&self.device, &self.queue, &geom.take(geom.generation));
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -775,8 +815,13 @@ fn run_child(o: &Options, args: &[&str]) -> Outcome {
         .arg(&o.out)
         .arg("--frames")
         .arg(o.frames.to_string())
+        .arg("--obras-visibles")
+        .arg(o.works.name())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    if let Some(m) = o.contours_m {
+        cmd.arg("--curvas").arg(m.to_string());
+    }
     run_watched(cmd, o.time_cap, o.memory_cap_mb)
 }
 
@@ -972,6 +1017,7 @@ fn app_snapshot(o: &Options, points: usize, gpu3d: bool) -> Outcome {
         time_cap: o.time_cap,
         memory_cap_mb: o.memory_cap_mb,
         works: o.works,
+        contours_m: o.contours_m,
     };
     let exe = std::env::current_exe().expect("own executable");
     let mut cmd = Command::new(exe);

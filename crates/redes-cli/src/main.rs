@@ -23,6 +23,7 @@ use redes_core::export;
 use redes_core::families::{self, caps};
 use redes_core::ingest;
 use redes_core::model::{EstadoProyecto, Project};
+use redes_core::terrain_contours;
 use redes_core::view::{self, Camera, Layers};
 use serde_json::json;
 
@@ -399,6 +400,13 @@ enum ExportarCmd {
         solo_aprobados: bool,
         #[command(flatten)]
         crs: TargetCrsArgs,
+        /// Añade las curvas de nivel del terreno a este intervalo en metros (capas
+        /// CURVAS_MAESTRAS y CURVAS_INTERMEDIAS, polilíneas 3D a su cota). Solo presentación (D21).
+        #[arg(long)]
+        curvas: Option<f64>,
+        /// Cada cuántas curvas va una maestra (con --curvas).
+        #[arg(long, default_value_t = 5)]
+        curvas_maestra: u32,
     },
     /// GeoJSON con los datos importados como propiedades. Admite un CRS geográfico (--crs
     /// EPSG:4326: longitud y latitud en grados); las longitudes siguen en metros del proyecto.
@@ -1991,6 +1999,8 @@ fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
             salida,
             solo_aprobados,
             crs,
+            curvas,
+            curvas_maestra,
         } => {
             let to = match export_target(p, &crs, true) {
                 Ok(to) => to,
@@ -2000,6 +2010,41 @@ fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
             let reprojection = to
                 .as_ref()
                 .and_then(|r| (!r.is_identity()).then(|| r.description.clone()));
+            let contours = match curvas {
+                Some(m) if !(m.is_finite() && m >= terrain_contours::MIN_INTERVAL_M) => {
+                    return Envelope::fail(
+                        "exportar.dxf",
+                        vec![Diagnostic::new(
+                            "E_ARG_INVALID",
+                            Severity::Error,
+                            format!(
+                                "--curvas {m}: el intervalo va en metros, desde {}",
+                                terrain_contours::MIN_INTERVAL_M
+                            ),
+                        )],
+                    );
+                }
+                Some(_) if p.terrain.is_none() => {
+                    return Envelope::fail(
+                        "exportar.dxf",
+                        vec![
+                            Diagnostic::new(
+                                "E_ARG_INVALID",
+                                Severity::Error,
+                                "--curvas: el proyecto no tiene terreno".to_string(),
+                            )
+                            .hint("Importe la topografía con `redes importar topografia`."),
+                        ],
+                    );
+                }
+                Some(m) => Some(terrain_contours::ContourSettings {
+                    shown: true,
+                    interval_m: m,
+                    index_every: curvas_maestra,
+                    labels: false,
+                }),
+                None => None,
+            };
             if dry {
                 return Envelope::ok("exportar.dxf").with_data(json!({
                     "dry_run": true,
@@ -2007,13 +2052,28 @@ fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
                     "solo_aprobados": solo_aprobados,
                     "crs": out_crs,
                     "reproyeccion": reprojection,
+                    "curvas_intervalo_m": curvas,
                 }));
             }
-            match export::export_dxf_in(p, &salida, solo_aprobados, to.as_ref()) {
-                Ok(n) => Envelope::ok("exportar.dxf")
+            let written = match &contours {
+                Some(c) => {
+                    export::export_dxf_with_contours(p, &salida, solo_aprobados, to.as_ref(), c)
+                        .map(|(n, lines)| (n, Some(lines)))
+                }
+                None => export::export_dxf_in(p, &salida, solo_aprobados, to.as_ref())
+                    .map(|n| (n, None)),
+            };
+            match written {
+                Ok((n, lines)) => Envelope::ok("exportar.dxf")
                     .with_data(json!({
                         "salida": salida.display().to_string(),
                         "entidades": n,
+                        "curvas": lines.map(|l| json!({
+                            "lineas": l,
+                            "intervalo_m": curvas,
+                            "maestra_cada": curvas_maestra,
+                            "capas": [export::CONTOUR_INDEX_LAYER, export::CONTOUR_INTERMEDIATE_LAYER],
+                        })),
                         "capas": "una por familia",
                         "crs": out_crs,
                         "reproyeccion": reprojection,

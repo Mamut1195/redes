@@ -2129,8 +2129,8 @@ $mutaciones = @(
     @{
         Nombre = "ventana-obras-sin-descartar"
         Archivo = "crates/redes-app/src/gpu3d.rs"
-        Patron = 'if \(in_works_window\(i\.plan\)\) \{\s*discard;\s*\}'
-        Reemplazo = ''
+        Patron = 'if \(works_distance\(i\.plan\) >= 0\.0\) \{\s*discard;\s*\}\s*return terrain_colour'
+        Reemplazo = 'return terrain_colour'
         Prueba = "the_works_window_leaves_out_the_ground_over_the_works"
         Paquete = "redes-app"
         Que = "no descartar el terreno sobre las obras en el pase GPU (F21-09)"
@@ -2179,18 +2179,126 @@ $mutaciones = @(
     @{
         Nombre = "pintor-ignora-ventana"
         Archivo = "crates/redes-core/src/view.rs"
-        Patron = '&& window\.covers_triangle\('
-        Reemplazo = '&& false && window.covers_triangle('
-        Prueba = "the_painter_leaves_the_ground_out_over_the_works"
+        Patron = 'Some\(window\) => ground_pieces\(window, opts\.works_style, \[pa, pb, pc\]\),'
+        Reemplazo = 'Some(_) => vec![([pa, pb, pc], 1.0)],'
+        Prueba = "the_painter_draws_the_window_translucent_or_as_a_hole"
         Que = "el pintor dibuja el terreno sobre las obras visibles (F21-09)"
     }
     @{
         Nombre = "mascara-pierde-zanjas-finas"
         Archivo = "crates/redes-core/src/works_window.rs"
-        Patron = 'span_in_strip\(&corners, ya, ya \+ self\.cell_m\)'
-        Reemplazo = 'span_in_strip(&corners, ya + self.cell_m * 0.5, ya + self.cell_m * 0.5)'
+        Patron = 'half_width: f\.half_width\.max\(0\.75 \* self\.cell_m\),'
+        Reemplazo = 'half_width: f.half_width,'
         Prueba = "the_mask_keeps_its_side_and_is_empty_without_works"
-        Que = "contar la celda solo por su centro: una zanja fina se pierde con celdas gruesas (F21-09)"
+        Que = "no ensanchar la huella hasta la celda: una zanja fina se pierde con celdas gruesas (F21-09)"
+    }
+    @{
+        Nombre = "ventana-translucida-sin-pase"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'tiles\.draw_overlapping\(&mut pass, mask\.min, hi\);'
+        Reemplazo = ''
+        Prueba = "the_works_window_is_translucent_by_default"
+        Paquete = "redes-app"
+        Que = "no dibujar el terreno translucido sobre las obras (F21-09b)"
+    }
+    @{
+        Nombre = "ventana-translucida-opaca"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'uniform\[WINDOW_SLOT\] = TRANSLUCENT_ALPHA;'
+        Reemplazo = 'uniform[WINDOW_SLOT] = 1.0;'
+        Prueba = "the_works_window_is_translucent_by_default"
+        Paquete = "redes-app"
+        Que = "el terreno sobre las obras sale opaco (F21-09b)"
+    }
+    @{
+        Nombre = "ventana-borde-en-escalera"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'mag_filter: wgpu::FilterMode::Linear,'
+        Reemplazo = 'mag_filter: wgpu::FilterMode::Nearest,'
+        Prueba = "the_works_window_edge_has_no_steps"
+        Paquete = "redes-app"
+        Que = "leer la mascara sin filtro: el borde vuelve a ir en escalera (F21-09c)"
+    }
+    @{
+        Nombre = "mascara-sin-distancia"
+        Archivo = "crates/redes-core/src/works_window.rs"
+        Patron = 'let level = field_level\(shown\.signed_distance\(\[x, y\]\) / self\.cell_m\);'
+        Reemplazo = 'let level = if shown.contains([x, y]) { 255 } else { 0 };'
+        Prueba = "the_window_edge_follows_the_outline_between_cells"
+        Que = "mascara de dentro/fuera en vez de distancia: bordes en escalera (F21-09c)"
+    }
+    @{
+        Nombre = "pintor-tira-lo-de-fuera"
+        Archivo = "crates/redes-core/src/works_window.rs"
+        Patron = 'kept\.push\(beyond\);'
+        Reemplazo = '{}'
+        Prueba = "the_painter_cuts_a_triangle_along_the_trench"
+        Que = "el pintor pierde el terreno de alrededor de la zanja (F21-09d)"
+    }
+    @{
+        Nombre = "curvas-vertice-sin-clave"
+        Archivo = "crates/redes-core/src/terrain_contours.rs"
+        Patron = 'let key = if pa\.z == height \{'
+        Reemplazo = 'let key = if false {'
+        Prueba = "a_plane_gives_one_straight_line_per_level"
+        Que = "un cruce en un vertice no enlaza la curva: se parte en trozos (F21-02)"
+    }
+    @{
+        Nombre = "curvas-sin-encadenar"
+        Archivo = "crates/redes-core/src/terrain_contours.rs"
+        Patron = 'let forward = walk\(&segments, &at, &mut used, b\.0\);'
+        Reemplazo = 'let forward: Vec<[f64; 2]> = Vec::new();'
+        Prueba = "a_plane_gives_one_straight_line_per_level"
+        Que = "los segmentos no se encadenan en polilineas (F21-02)"
+    }
+    @{
+        Nombre = "curvas-padre-sin-simplificar"
+        Archivo = "crates/redes-core/src/terrain_contours.rs"
+        Patron = 'lines\.push\(\(run\.level, simplify\(&points, tolerance\)\)\);'
+        Reemplazo = 'lines.push((run.level, points));'
+        Prueba = "the_tiles_are_traced_once_and_kept"
+        Que = "las teselas lejanas llevan las curvas a resolucion completa (F21-02)"
+    }
+    @{
+        Nombre = "curvas-cache-otro-intervalo"
+        Archivo = "crates/redes-core/src/terrain_contours.rs"
+        Patron = '&& \(self\.interval_m - interval_m\.max\(MIN_INTERVAL_M\)\)\.abs\(\) < 1e-12'
+        Reemplazo = ''
+        Prueba = "the_tiles_are_traced_once_and_kept"
+        Que = "la cache de curvas sirve para otro intervalo (F21-02)"
+    }
+    @{
+        Nombre = "curvas-lejos-con-intermedias"
+        Archivo = "crates/redes-core/src/terrain_contours.rs"
+        Patron = 'metres_per_px <= INTERMEDIATE_MAX_METRES_PER_PX_PER_INTERVAL \* interval_m'
+        Reemplazo = 'metres_per_px >= 0.0'
+        Prueba = "far_tiles_show_only_the_index_lines"
+        Que = "de lejos se dibujan tambien las intermedias (F21-02)"
+    }
+    @{
+        Nombre = "curvas-gpu-sin-elevar"
+        Archivo = "crates/redes-core/src/terrain_contours.rs"
+        Patron = 'settings\.interval_m \+ lift_m\) as f32;'
+        Reemplazo = 'settings.interval_m) as f32;'
+        Prueba = "gpu_segments_put_the_index_lines_first"
+        Que = "la curva no sube el error de la tesela y queda bajo su malla (F21-02)"
+    }
+    @{
+        Nombre = "curvas-gpu-sin-dibujar"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'contours\.draw\(&mut pass\);'
+        Reemplazo = ''
+        Prueba = "the_gpu_pass_draws_the_contours_where_the_terrain_says"
+        Paquete = "redes-app"
+        Que = "el pase GPU no dibuja las curvas (F21-02)"
+    }
+    @{
+        Nombre = "curvas-dxf-sin-maestras"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = 'let \(layer, colour\) = if index \{'
+        Reemplazo = 'let (layer, colour) = if false {'
+        Prueba = "the_contours_go_to_their_layers_and_the_round_trip_holds"
+        Que = "las curvas maestras no van a su capa del DXF (F21-02)"
     }
 )
 

@@ -379,6 +379,85 @@ segundo pase del terreno con mezcla y sin escribir profundidad.
   la cima de la colina sale del color del lienzo dentro de su imagen y el resto de píxeles es igual
   byte a byte al dibujo sin ventana.
 
+### F21-09b, c y d: terreno translúcido, bordes sin escalera y zanjas en el pintor
+
+Decisiones del orquestador, pendientes de ratificar (02/12): el modo **translúcido** es el de por
+omisión de «Obras visibles» y el **hueco** queda como opción (**Terreno → Obras visibles →
+Translúcido / Hueco**, `--obras-estilo translucido|hueco`); opacidad del suelo sobre las obras
+0,3 (`works_window::TRANSLUCENT_ALPHA`); las curvas de nivel no se dibujan dentro de la ventana en
+ninguno de los dos modos.
+
+- **Translúcido (F21-09b).** Tres pases sobre la misma profundidad: el terreno de fuera de la
+  ventana opaco (`fs_terrain_cut`, escribe profundidad), luego las obras, luego el terreno de dentro
+  (`fs_terrain_window`) con mezcla alfa, prueba de profundidad y **sin escribirla**: el suelo que
+  queda delante de una obra la vela al 30 %, el que queda detrás lo tapa la obra. El tercer pase
+  solo dibuja las teselas cuya caja toca la de la máscara (`TerrainTiles::draw_overlapping`), así
+  que fuera de las obras no cuesta nada. En el borde la opacidad sube de 0,3 a 1 en píxel y medio
+  desde el contorno, así que no hay costura con el suelo opaco.
+- **Bordes sin escalera (F21-09c).** La máscara ya no es «dentro/fuera» por celda: es un **campo de
+  distancia con signo** al contorno de las huellas (`WorksMask`, un byte por celda, 128 en el
+  contorno, 32 pasos por celda, alcance de ±4 celdas, unión por máximo, margen de 4 celdas alrededor).
+  La GPU lo lee con filtro bilineal (`textureSampleLevel` con muestreador lineal) y corta donde la
+  distancia cruza cero: un lado recto sale recto aunque la celda mida varios píxeles. Una huella más
+  estrecha que ¾ de celda se ensancha hasta ahí, para que una zanja fina no desaparezca con celdas
+  gruesas. `WorksMask::distance_m` lee el campo igual que la GPU.
+- **Pintor (F21-09d).** Ya no quita triángulos enteros de 30 m: cada triángulo del terreno se
+  recorta contra las huellas cercanas (rejilla de 64 × 64 cubos) por semiplanos
+  (Sutherland–Hodgman), con la cota interpolada en el plano del triángulo; los trozos de fuera se
+  dibujan opacos y los de dentro translúcidos (o nada, en modo hueco).
+- **Pruebas.** Núcleo: `the_painter_cuts_a_triangle_along_the_trench` (los trozos cubren el
+  triángulo una vez, cada uno a su lado y en su plano), `the_painter_draws_the_window_translucent_or_as_a_hole`
+  y `the_window_edge_follows_the_outline_between_cells` (borde inclinado con celdas de ~1 m: error
+  < 0,15 celda). App (WARP): `the_works_window_is_translucent_by_default` (el píxel de la ventana es
+  0,3 · suelo + 0,7 · fondo) y `the_works_window_edge_has_no_steps` (celdas de ~6 m, el borde en
+  pantalla se aparta < 1,2 px de una recta). Siguen en verde `the_works_window_leaves_out_the_ground_over_the_works`
+  (ahora en modo hueco) y `the_window_never_changes_heights_or_the_profile`.
+
+### F21-02: curvas de nivel en la vista
+
+Solo presentación (D21, D4): `z_at`, el perfil y `validar` no leen nada de esto
+(`redes_core::terrain_contours`).
+
+- **Trazado.** Se trazan sobre los triángulos del **TIN completo** de cada tesela hoja de la
+  pirámide, nunca sobre una malla simplificada: por eso siguen las líneas de quiebre (el TIN
+  restringido no las cruza) y se cortan en el contorno y en los huecos, donde no hay triángulos. Cada
+  triángulo se corta con cada cota `k · intervalo` entre su vértice más bajo y el más alto; un
+  vértice en la cota cuenta como encima, así que un triángulo plano sobre la cota no da segmento y una
+  arista sobre ella sale una vez. Los segmentos se encadenan en polilíneas por la arista que cruzan
+  (o por el vértice, si cruzan en él).
+- **Niveles de detalle.** Una tesela padre toma las polilíneas de sus hijas simplificadas
+  (Douglas–Peucker) a media separación de su nivel y sin los anillos más pequeños que esa tolerancia;
+  los extremos se conservan, así que se siguen tocando en el borde de tesela. Las curvas se dibujan
+  con la tesela del terreno que la cámara elige, así que lejos van pocas y simplificadas y cerca a
+  resolución completa.
+- **Caché.** `ContourSet` (una por superficie e intervalo) guarda cada tesela trazada en memoria
+  (`OnceLock`): se traza bajo demanda, las hojas de una tesela en todos los núcleos y luego los padres.
+  Cambiar de intervalo hace otra; apagarlas la suelta. No se guardan en el archivo de teselas: con
+  5 M puntos trazar todo tarda lo que dice docs/21 §4.20 (ticket propuesto si pesa).
+- **GPU.** Por cada tesela de terreno dibujada, un búfer de segmentos (28 bytes: dos extremos y si es
+  maestra), las maestras primero; un hilo traza las que faltan y se suben unas pocas por frame, en un
+  LRU de 48 MB como el de las teselas. Cada segmento se ensancha en pantalla a un quad (maestras 1,6 px,
+  intermedias 0,9 px, marrón oscuro con 90 % y 50 % de opacidad), con mezcla, prueba `LessEqual` y sin
+  escribir profundidad, después de las obras. Para no hundirse en el suelo, la cota sube el error
+  geométrico de su tesela y además 2 px de altura a su profundidad. **Densidad según el zoom:** una
+  tesela dibuja sus intermedias solo si a su distancia un píxel mide ≤ 0,8 × intervalo; más lejos,
+  solo las maestras.
+- **Rótulos.** Cota de las maestras, horizontal, cada ~320 px de recorrido en pantalla, sin solaparse,
+  fuera de la ventana de obras y como mucho 60. En la vista GPU se recalculan al mover la cámara y
+  cuando llegan teselas nuevas.
+- **Pintor.** Dibuja las mismas teselas que elegiría la cámara (sobre el TIN completo) como líneas
+  encima del suelo, con la misma regla de zoom y los mismos rótulos.
+- **DXF.** `redes exportar dxf --curvas 1 [--curvas-maestra 5]` añade las curvas a resolución
+  completa como polilíneas 3D a su cota en las capas `CURVAS_MAESTRAS` y `CURVAS_INTERMEDIAS`
+  (reproyectadas con `--crs`, como la red); la ida y vuelta no las lee como objetos.
+- **Pruebas.** `terrain_contours::tests`: plano (una recta por cota, en su sitio), cono (un anillo
+  cerrado por cota a su radio, dentro de la flecha de las cuerdas), valle en V con línea de quiebre
+  (cada punto sobre la superficie; sin la línea, la curva se aparta), contorno y hueco, caché (misma
+  tesela, padre simplificado, otro intervalo, otra superficie), Douglas–Peucker, maestras, zoom,
+  segmentos de GPU y ajustes opcionales en el `.redes`. App (WARP):
+  `the_gpu_pass_draws_the_contours_where_the_terrain_says`. Núcleo:
+  `the_contours_go_to_their_layers_and_the_round_trip_holds`.
+
 ## Estado final de las cinco fases
 
 | Fase | Estado |

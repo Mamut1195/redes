@@ -6,6 +6,7 @@
 //! `cargo run -p redes-app` · `-- --snap vista.png --scene iso` · `-- --tree arbol.json`
 
 mod banco_terreno;
+mod contour_gpu;
 mod detail;
 mod gpu3d;
 mod gpu_choice;
@@ -24,9 +25,10 @@ use redes_core::families::{self, family};
 use redes_core::model::{ElementId, EstadoObjeto, Project};
 use redes_core::seleccion::RejillaSeleccion;
 use redes_core::terrain::Terrain;
+use redes_core::terrain_contours::{self, ContourOverlay, ContourSet};
 use redes_core::terrain_look::{Ramp, TerrainLook, terrain_height_range};
 use redes_core::view::{self, Camera, Layers, Opciones, Prim, Scene};
-use redes_core::works_window::{self, WorksMask, WorksVisible};
+use redes_core::works_window::{self, WorksMask, WorksStyle, WorksVisible};
 use rune::tok::type_;
 use rune::{
     AppSpec, Color, Cx, Drag, El, LineCap, Phase, PointerButton, ScrollSpec, Shape, Tx, WheelEvent,
@@ -179,6 +181,10 @@ struct State {
     /// Which works the terrain leaves visible and with what margin (F21-09).
     works_visible: WorksVisible,
     works_margin_m: f64,
+    /// How the ground shows over them (F21-09b): translucent unless the user picks a hole.
+    works_style: WorksStyle,
+    /// The contour lines of the terrain at the chosen interval, traced on demand (F21-02).
+    contour_set: Option<Arc<ContourSet>>,
     /// The window those make, and what it was made from: a camera move does not remake it.
     works_window: Option<Arc<WorksMask>>,
     works_key: Option<WorksKey>,
@@ -325,6 +331,8 @@ impl State {
             terrain_heights: None,
             works_visible: WorksVisible::None,
             works_margin_m: works_window::DEFAULT_MARGIN_M,
+            works_style: WorksStyle::default(),
+            contour_set: None,
             works_window: None,
             works_key: None,
         };
@@ -342,6 +350,7 @@ impl State {
             (estado.works_visible, estado.works_margin_m),
             rune::extra_args(),
         );
+        estado.works_style = works_style_from_args(estado.works_style, rune::extra_args());
         build_pyramid_in_background(&estado.project, estado.path.clone());
         prepare_terrain_in_background(&estado.project, gpu_wanted);
         estado.rebuild();
@@ -425,8 +434,11 @@ impl State {
             self.bib = modelos::biblioteca_del_proyecto(&self.project, &dir);
         }
         self.refresh_works_window();
+        self.refresh_contour_set();
         if let Ok(mut g) = self.geom.lock() {
             g.works_window = self.works_window.clone();
+            g.works_style = self.works_style;
+            g.contours = self.contour_set.clone();
         }
         let biblioteca_rota = self.bib.is_none() && self.project.biblioteca.is_some();
         self.aviso_modelos = biblioteca_rota
@@ -438,6 +450,8 @@ impl State {
             let opts = Opciones {
                 terrain_look: Some(self.terrain_look),
                 works_window: self.works_window.clone(),
+                works_style: self.works_style,
+                contours: self.contour_overlay(true),
                 ..self.opts.clone()
             };
             self.scene = view::build_with_library(
@@ -489,7 +503,70 @@ impl State {
                 // La barra de estado cuenta los triángulos que dibuja la GPU con esta cámara.
                 self.scene.tri_count = g.plan.triangles as usize + g.terrain_triangles();
             }
+            self.refresh_contour_labels();
         }
+    }
+
+    /// The contours a view draws, when they are on and the pyramid is there. `trace_now`: the
+    /// missing tiles are traced on the spot (the painter, a capture) instead of on the GPU's
+    /// worker.
+    fn contour_overlay(&self, trace_now: bool) -> Option<ContourOverlay> {
+        Some(ContourOverlay {
+            set: Arc::clone(self.contour_set.as_ref()?),
+            settings: self.terrain_look.contours,
+            trace_now,
+        })
+    }
+
+    /// A new contour set when the interval or the surface changed (F21-02); none while they are
+    /// off, so their memory goes.
+    fn refresh_contour_set(&mut self) {
+        let settings = self.terrain_look.contours;
+        let terrain = self.project.terrain.as_ref().filter(|_| settings.shown);
+        self.contour_set = match terrain {
+            Some(t)
+                if self
+                    .contour_set
+                    .as_ref()
+                    .is_some_and(|s| s.fits(t, settings.interval_m)) =>
+            {
+                self.contour_set.take()
+            }
+            Some(t) => ContourSet::new(t, settings.interval_m).map(Arc::new),
+            None => None,
+        };
+    }
+
+    /// The elevation labels of the index lines the GPU view draws, from the tiles already traced
+    /// (a capture traces them here). The compositor calls it again when new tiles arrive.
+    fn refresh_contour_labels(&mut self) {
+        self.scene.contour_labels = Vec::new();
+        if !self.draws_on_gpu() || !self.layers.terreno || !self.terrain_look.contours.labels {
+            return;
+        }
+        let capture = std::env::args().any(|a| a == "--snap");
+        let (Some(overlay), Some(t)) =
+            (self.contour_overlay(capture), self.project.terrain.as_ref())
+        else {
+            return;
+        };
+        let nodes: Vec<u32> = match self.geom.lock() {
+            Ok(g) => g.terrain_selection().iter().map(|s| s.node).collect(),
+            Err(_) => return,
+        };
+        let o = self.project.origin;
+        let cam = self.cam.clone();
+        let (zr, k) = (cam.target[2], cam.z_scale);
+        let to_local = move |q: redes_core::geom::P3| [q.x - o.x, q.y - o.y, (q.z - zr) * k + zr];
+        self.scene.contour_labels = terrain_contours::labels(
+            &overlay,
+            t,
+            &nodes,
+            cam.viewport,
+            &cam.proyector(),
+            &to_local,
+            self.works_window.as_deref(),
+        );
     }
 
     /// Remakes the works window when what it depends on changed (F21-09).
@@ -555,6 +632,11 @@ impl State {
 
     fn choose_works_visible(&mut self, scope: WorksVisible) {
         self.works_visible = scope;
+        self.rebuild();
+    }
+
+    fn choose_works_style(&mut self, style: WorksStyle) {
+        self.works_style = style;
         self.rebuild();
     }
 
@@ -1360,6 +1442,30 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
     // Etiquetas: texto absoluto sobre el canvas, en coordenadas de pantalla.
     // La capa de etiquetas se superpone al canvas (pin a los cuatro bordes).
     let mut capa = el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0));
+    // Elevations of the index contours (F21-02), under the labels of the objects.
+    for et in &s.scene.contour_labels {
+        capa = capa.child(
+            el().absolute(et.pos[0] - 16.0, et.pos[1] - 7.0)
+                .padding(1.0)
+                .radius(2.0)
+                .fill(Color {
+                    r: 0.93,
+                    g: 0.90,
+                    b: 0.84,
+                    a: 0.78,
+                })
+                .child(
+                    text(et.texto.clone())
+                        .font(type_::MONO_CAPTION)
+                        .color(Color {
+                            r: 0.16,
+                            g: 0.10,
+                            b: 0.05,
+                            a: 1.0,
+                        }),
+                ),
+        );
+    }
     for et in s.scene.etiquetas.iter().take(28) {
         let color_txt = if et.seleccion {
             OK
@@ -2006,6 +2112,16 @@ fn look_from_args(base: TerrainLook, args: &[String]) -> TerrainLook {
     if let Some(o) = value("--rampa-opacidad").and_then(|v| v.parse().ok()) {
         look.ramp_opacity = o;
     }
+    if let Some(m) = value("--curvas").and_then(|v| v.parse::<f64>().ok()) {
+        look.contours.shown = true;
+        look.contours.interval_m = m;
+    }
+    if let Some(n) = value("--curvas-maestra").and_then(|v| v.parse::<u32>().ok()) {
+        look.contours.index_every = n;
+    }
+    if args.iter().any(|a| a == "--curvas-sin-rotulos") {
+        look.contours.labels = false;
+    }
     look.sanitised()
 }
 
@@ -2031,6 +2147,35 @@ fn works_from_args(base: (WorksVisible, f64), args: &[String]) -> (WorksVisible,
         margin = m.clamp(0.0, works_window::MAX_MARGIN_M);
     }
     (scope, margin)
+}
+
+/// How the ground shows over the works in a capture: `--obras-estilo translucido|hueco` (F21-09b).
+fn works_style_from_args(base: WorksStyle, args: &[String]) -> WorksStyle {
+    let Some(name) = args
+        .iter()
+        .position(|a| a == "--obras-estilo")
+        .and_then(|i| args.get(i + 1))
+    else {
+        return base;
+    };
+    WorksStyle::from_name(name).unwrap_or_else(|| {
+        eprintln!("--obras-estilo {name}: se espera translucido o hueco");
+        base
+    })
+}
+
+/// The next value of `options` after `current` (`step` 1) or before it (−1), stopping at the ends.
+fn step_through<T: Copy + PartialOrd>(options: &[T], current: T, step: f64) -> T {
+    let at = options
+        .iter()
+        .position(|o| *o >= current)
+        .unwrap_or(options.len() - 1);
+    let next = if step > 0.0 {
+        if options[at] > current { at } else { at + 1 }
+    } else {
+        at.saturating_sub(1)
+    };
+    options[next.min(options.len() - 1)]
 }
 
 /// A round step for the ramp's heights: about a twentieth of the terrain's span.
@@ -2169,7 +2314,67 @@ fn terrain_section(s: &State) -> El {
             ));
         }
     }
-    section.child(works_controls(s))
+    section.child(contour_controls(s)).child(works_controls(s))
+}
+
+/// «Curvas de nivel»: on or off, the interval, every how many an index line and its labels
+/// (F21-02). Presentation only (D21).
+fn contour_controls(s: &State) -> El {
+    let c = s.terrain_look.contours;
+    let mut controls = col()
+        .gap(3.0)
+        .child(text("Curvas de nivel").font(type_::LABEL).color(DIM))
+        .child(
+            row()
+                .gap(3.0)
+                .child(
+                    chip("No", !c.shown)
+                        .key("curvas-no")
+                        .on_press(|s: &mut State| {
+                            s.change_terrain_look(|l, _| l.contours.shown = false)
+                        }),
+                )
+                .child(
+                    chip("Sí", c.shown)
+                        .key("curvas-si")
+                        .on_press(|s: &mut State| {
+                            s.change_terrain_look(|l, _| l.contours.shown = true)
+                        }),
+                ),
+        );
+    if c.shown {
+        controls = controls
+            .child(stepper(
+                "Intervalo",
+                format!("{} m", c.interval_m),
+                "curvas-intervalo",
+                |s, d| {
+                    s.change_terrain_look(|l, _| {
+                        l.contours.interval_m =
+                            step_through(&terrain_contours::INTERVALS_M, l.contours.interval_m, d)
+                    })
+                },
+            ))
+            .child(stepper(
+                "Maestra cada",
+                format!("{}", c.index_every),
+                "curvas-maestra",
+                |s, d| {
+                    s.change_terrain_look(|l, _| {
+                        l.contours.index_every =
+                            step_through(&terrain_contours::INDEX_EVERY, l.contours.index_every, d)
+                    })
+                },
+            ))
+            .child(
+                chip("Rótulos de cota", c.labels)
+                    .key("curvas-rotulos")
+                    .on_press(|s: &mut State| {
+                        s.change_terrain_look(|l, _| l.contours.labels = !l.contours.labels)
+                    }),
+            );
+    }
+    controls
 }
 
 /// «Obras visibles»: the terrain left out around the works, so buried ones show (F21-09).
@@ -2188,6 +2393,15 @@ fn works_controls(s: &State) -> El {
         .child(text("Obras visibles").font(type_::LABEL).color(DIM))
         .child(scopes);
     if s.works_visible != WorksVisible::None {
+        let mut styles = row().gap(3.0);
+        for style in WorksStyle::ALL {
+            styles = styles.child(
+                chip(style.label(), s.works_style == style)
+                    .key(format!("obras-{}", style.name()))
+                    .on_press(move |s: &mut State| s.choose_works_style(style)),
+            );
+        }
+        controls = controls.child(styles);
         controls = controls.child(stepper(
             "Margen",
             format!("{:.1} m", s.works_margin_m),
@@ -3477,12 +3691,91 @@ mod tests {
         assert_eq!(raised, detail::LEVELS[6], "the user raises the detail");
     }
 
+    /// F21-02: «Curvas de nivel» draws the contours in the painter with their labels, changes
+    /// interval and index lines from the panel, keeps them in the look that is saved, and «No»
+    /// lets the traced lines go.
+    #[test]
+    fn the_terrain_panel_turns_the_contours_on() {
+        let contour_lines = |s: &State| {
+            s.scene
+                .prims
+                .iter()
+                .filter(|p| {
+                    matches!(p, view::Prim::Line { color, .. }
+                        if color[..3] == terrain_contours::LINE_COLOUR)
+                })
+                .count()
+        };
+        let mut rt = runtime(State::new());
+        assert_eq!(contour_lines(&rt.state), 0);
+        press(&mut rt, "curvas-si");
+        assert!(rt.state.terrain_look.contours.shown && rt.state.terrain_look_changed);
+        let set = rt.state.contour_set.clone().expect("a contour set");
+        let lines = contour_lines(&rt.state);
+        assert!(lines > 0, "the painter draws them");
+        assert!(!rt.state.scene.contour_labels.is_empty(), "with labels");
+        press(&mut rt, "curvas-intervalo-mas");
+        assert_eq!(rt.state.terrain_look.contours.interval_m, 2.0);
+        assert!(
+            !Arc::ptr_eq(rt.state.contour_set.as_ref().unwrap(), &set),
+            "another interval"
+        );
+        assert!(contour_lines(&rt.state) < lines, "fewer lines");
+        press(&mut rt, "curvas-maestra-mas");
+        assert_eq!(rt.state.terrain_look.contours.index_every, 10);
+        press(&mut rt, "curvas-rotulos");
+        assert!(rt.state.scene.contour_labels.is_empty());
+        press(&mut rt, "curvas-no");
+        assert!(rt.state.contour_set.is_none());
+        assert_eq!(contour_lines(&rt.state), 0);
+    }
+
+    #[test]
+    fn steppers_walk_the_offered_values() {
+        let options = terrain_contours::INTERVALS_M;
+        assert_eq!(step_through(&options, 1.0, 1.0), 2.0);
+        assert_eq!(step_through(&options, 1.0, -1.0), 0.5);
+        assert_eq!(step_through(&options, 20.0, 1.0), 20.0);
+        assert_eq!(step_through(&options, 0.5, -1.0), 0.5);
+        assert_eq!(step_through(&options, 3.0, 1.0), 5.0, "between two values");
+        let args: Vec<String> = [
+            "--curvas",
+            "2",
+            "--curvas-maestra",
+            "10",
+            "--curvas-sin-rotulos",
+        ]
+        .map(String::from)
+        .to_vec();
+        let look = look_from_args(TerrainLook::default(), &args);
+        assert!(look.contours.shown && !look.contours.labels);
+        assert_eq!(
+            (look.contours.interval_m, look.contours.index_every),
+            (2.0, 10)
+        );
+        let style = |a: &[&str]| {
+            works_style_from_args(
+                WorksStyle::default(),
+                &a.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
+            )
+        };
+        assert_eq!(style(&["--obras-estilo", "hueco"]), WorksStyle::Hole);
+        assert_eq!(style(&["--obras-estilo", "x"]), WorksStyle::Translucent);
+    }
+
     /// F21-09: «Obras visibles» opens the terrain around the works in the painter and hands the
     /// same window to the GPU pass; the margin grows it; «No» closes it.
     #[test]
     fn works_visible_opens_the_terrain_around_the_works() {
+        let faint = |s: &State| {
+            s.scene
+                .prims
+                .iter()
+                .filter(|p| matches!(p, view::Prim::Poly { fill, .. } if fill[3] < 1.0))
+                .count()
+        };
         let mut rt = runtime(State::new());
-        let whole = rt.state.scene.tri_count;
+        let whole = faint(&rt.state);
         press(&mut rt, "obras-todas");
         let window = rt
             .state
@@ -3490,9 +3783,13 @@ mod tests {
             .clone()
             .expect("a window over the works");
         assert!(
-            rt.state.scene.tri_count < whole,
-            "the painter leaves ground out"
+            faint(&rt.state) > whole,
+            "the painter draws the ground over the works translucent (F21-09b)"
         );
+        press(&mut rt, "obras-hueco");
+        assert_eq!(rt.state.works_style, WorksStyle::Hole);
+        assert_eq!(faint(&rt.state), whole, "a hole draws none of it");
+        press(&mut rt, "obras-translucido");
         assert!(
             rt.state
                 .geom
@@ -3503,7 +3800,12 @@ mod tests {
                 .is_some_and(|w| Arc::ptr_eq(w, &window)),
             "the GPU pass gets the same window"
         );
-        let cells = |w: &WorksMask| w.cells.iter().filter(|c| **c > 0).count();
+        let cells = |w: &WorksMask| {
+            w.cells
+                .iter()
+                .filter(|c| **c >= works_window::EDGE_LEVEL)
+                .count()
+        };
         press(&mut rt, "obras-margen-mas");
         assert_eq!(rt.state.works_margin_m, 1.5);
         let wider = rt.state.works_window.clone().unwrap();
@@ -3516,10 +3818,10 @@ mod tests {
         );
         press(&mut rt, "obras-no");
         assert!(rt.state.works_window.is_none());
-        let closed = rt.state.scene.tri_count;
+        let closed = faint(&rt.state);
         press(&mut rt, "obras-todas");
         assert!(
-            rt.state.scene.tri_count < closed,
+            faint(&rt.state) > closed,
             "the same camera, with and without"
         );
     }

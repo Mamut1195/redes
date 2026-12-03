@@ -833,7 +833,7 @@ fn height_on(cdt: &ConstrainedDelaunayTriangulation<LodVertex>, t: &Terrain, p: 
 }
 
 /// Maps `f` over `items` on the available cores, keeping the order.
-fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+pub(crate) fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     let threads = std::thread::available_parallelism()
         .map_or(1, |n| n.get())
         .min(items.len().max(1));

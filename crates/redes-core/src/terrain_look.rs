@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::terrain::Terrain;
+use crate::terrain_contours::ContourSettings;
 
 /// Light that does not depend on the sun's direction: an open sky, a little weaker on steep
 /// slopes that see less of it.
@@ -137,6 +138,13 @@ pub struct TerrainLook {
     /// How much of the ramp shows over the single colour, 0..1.
     #[serde(rename = "rampa_opacidad")]
     pub ramp_opacity: f64,
+    /// Contour lines (F21-02). Optional in the `.redes`: absent, they are off.
+    #[serde(
+        rename = "curvas",
+        default,
+        skip_serializing_if = "ContourSettings::is_default"
+    )]
+    pub contours: ContourSettings,
 }
 
 /// Cartographic hillshade's convention: light from the north-west, 45° over the horizon.
@@ -155,6 +163,7 @@ impl Default for TerrainLook {
             ramp_min: None,
             ramp_max: None,
             ramp_opacity: 1.0,
+            contours: ContourSettings::default(),
         }
     }
 }
@@ -192,6 +201,7 @@ impl TerrainLook {
             ramp_opacity: finite(self.ramp_opacity, 1.0).clamp(0.0, 1.0),
             ramp_min: min,
             ramp_max: max,
+            contours: self.contours.sanitised(),
             ..self
         }
     }
