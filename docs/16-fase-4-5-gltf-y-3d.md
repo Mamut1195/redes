@@ -751,6 +751,46 @@ lector de curvas**: entran por `importar topografia` como cualquier `redes.topog
   vértice con su cota, deja fuera la curva sin cota y no inventa cotas) y `calidad_topografia.rs`
   (`esquema` lista `W_TOPO_TERRAZAS` y `--sin-terrazas`). Capturas en `out/f21-08`.
 
+### F21-06c: importar 20 M puntos en 6 GB
+
+`importar topografia` de un levantamiento de 20 M puntos pasaba de 9 GB (el pico estaba en la
+triangulación, con el levantamiento y el plan aún en memoria). Ahora importa, revisa la calidad,
+arma la pirámide y guarda en **4,0 GB**, y el proyecto de 20 M se abre y se dibuja en la vista GPU
+en **2,9 GB** (cifras en docs/21 §4.26). Los formatos no cambian: `redes.topografia/1` se lee igual
+y el archivo `redes.terreno/1` sale igual byte a byte (las pruebas de los demos comparan su hash).
+
+- **Levantamiento por columnas** (`redes_core::survey_points`). `SurveyPoints` guarda E, N y Z en
+  tres `Vec<f64>`, la clase en un byte, la descripción como índice en una tabla en orden de
+  aparición (`TN`, `borde`… se repiten millones de veces) y los números de punto en un solo texto
+  con sus finales. Se lee del JSON en streaming directo a las columnas, con los mismos errores que
+  el derivado de serde (campo desconocido, que falta o repetido). Las cadenas (quiebres, contorno,
+  huecos) se guardan como índices de punto, no como números. Los índices por número y por planta
+  son tablas de direccionamiento abierto de `u32`, no `HashMap` de 20 M cadenas.
+- **Triangulación por bloques** (`redes_core::tin_blocks`), solo a partir de **8 M puntos**
+  (`BLOCKS_FROM_POINTS`): por debajo, el TIN sale del mismo CDT entero de `spade` de antes, idéntico
+  triángulo a triángulo. Por encima, el plano se corta en rectángulos de ~1 M puntos (columnas y
+  filas por cuantiles) que se triangulan en paralelo (como mucho 4 a la vez) con las restricciones
+  que los alcanzan. Un triángulo cuyo círculo circunscrito queda dentro del bloque, con 1 mm de
+  holgura a sus lados, es del CDT entero (todo punto y toda restricción dentro de ese círculo está
+  en el bloque) y se guarda. Lo que ningún bloque guardó, una banda a lo largo de los cortes, se
+  triangula una vez más con el borde de lo guardado como restricción. **En posición general el TIN
+  es el CDT entero triángulo a triángulo** (las pruebas lo comparan en un levantamiento de 6 000
+  puntos con quiebres y tres tamaños de bloque, y en el banco de 5 M con `--ignored`); donde cuatro
+  o más puntos son concíclicos cualquiera de las diagonales es de Delaunay y los bloques pueden
+  elegir otra, pero la cota en cada punto levantado es la suya en ambos casos. Cambia el orden de
+  los triángulos (bloque a bloque). Si `spade` rechaza un bloque o la banda, se triangula el
+  levantamiento entero como antes. Los cruces de quiebres se informan igual (`E_TOPO_GEOMETRIA`) y
+  el tope de 50 M y `E_TOPO_GRANDE` siguen.
+- **Abrir.** El archivo de terreno se lee a las columnas sin una `String` por punto, y las cadenas se
+  resuelven buscando solo los números que citan.
+- **Pruebas.** `tin_blocks::tests` (igual al CDT entero; la mayoría de triángulos se guardan en su
+  bloque; una rejilla de puntos concíclicos da una triangulación de Delaunay sin solapes; un cruce
+  de quiebres en otro bloque se informa; los duplicados exactos se unen al primero como en `spade`;
+  la holgura de 1 mm; la banda conserva el borde donde `spade` tomaría la otra diagonal),
+  `survey_points::tests` (columnas, tabla de descripciones, errores del derivado, índice de
+  números), `terrain_file::tests::the_survey_chains_come_back_by_point_number` y las de siempre de topografía, calidad, archivo de terreno y demos,
+  que pasan sin cambios. Banco: `redes-app --banco-terreno importar|gpu` con `etapas` (pico y RAM
+  actual al cerrar leer, plan, triangular, calidad, pirámide y guardar). Captura en `out/f21-06c`.
 ## F21-12 — Detalle por distancia en todo lo que se ve
 
 Una sola regla de nivel de detalle para todo lo que dibuja la vista GPU: piezas paramétricas,

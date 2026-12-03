@@ -170,18 +170,12 @@ pub struct SurveyQuality {
 }
 
 /// What the import already knows and the TIN no longer shows: the repeated survey points (the
-/// TIN keeps one of each) and the breakline spans with their names.
+/// TIN keeps one of each), and that the survey's breaklines were validated, so their spans can be
+/// checked against the surface.
 #[derive(Clone, Debug, Default)]
 pub struct ImportFacts {
     pub duplicates: Vec<Location>,
-    pub breakline_spans: Vec<BreaklineSpan>,
-}
-
-#[derive(Clone, Debug)]
-pub struct BreaklineSpan {
-    pub line: String,
-    pub numbers: [String; 2],
-    pub ends: [SurfacePoint; 2],
+    pub check_breaklines: bool,
 }
 
 /// The checks of a triangulated survey.
@@ -196,7 +190,10 @@ pub fn assess(t: &Terrain, opts: &QualityOptions, facts: ImportFacts) -> SurveyQ
         near_duplicates: near_duplicates(t, opts.same_place_m),
         long_triangles: long_triangles(t, opts.max_edge_m),
         spikes: spikes(t, opts.spike_m),
-        breaklines_off_surface: breaklines_off_surface(t, &facts.breakline_spans),
+        breaklines_off_surface: match &t.survey {
+            Some(survey) if facts.check_breaklines => breaklines_off_surface(t, survey),
+            _ => Finding::default(),
+        },
         terraces: terraces(t),
         density: DensityGrid::build(t, opts.density_cell_m).summary(t),
     };
@@ -364,27 +361,37 @@ fn terraces(t: &Terrain) -> Finding {
 
 /// Breakline spans sampled at a quarter, a half and three quarters: where one has no height the
 /// line runs off the surface, so the surface there ignores it.
-fn breaklines_off_surface(t: &Terrain, spans: &[BreaklineSpan]) -> Finding {
+fn breaklines_off_surface(t: &Terrain, survey: &Survey) -> Finding {
+    let points = &survey.points;
+    let at = |i: u32| {
+        let q = points.get(i as usize);
+        SurfacePoint::new(q.e, q.n, q.z)
+    };
     let mut ranked = Vec::new();
-    for span in spans {
-        let [a, b] = span.ends;
-        let off = [0.25, 0.5, 0.75]
-            .map(|f| P2::new(a.e + (b.e - a.e) * f, a.n + (b.n - a.n) * f))
-            .into_iter()
-            .find(|p| t.z_at(*p).is_none());
-        if let Some(p) = off {
-            ranked.push((
-                plan_distance(a, b),
-                Location {
-                    e: p.x,
-                    n: p.y,
-                    z: None,
-                    value: plan_distance(a, b),
-                    numbers: span.numbers.to_vec(),
-                    line: Some(span.line.clone()),
-                    ..Location::default()
-                },
-            ));
+    for (k, chain) in survey.breaklines.iter().enumerate() {
+        for span in chain.points.windows(2) {
+            let [a, b] = [at(span[0]), at(span[1])];
+            let off = [0.25, 0.5, 0.75]
+                .map(|f| P2::new(a.e + (b.e - a.e) * f, a.n + (b.n - a.n) * f))
+                .into_iter()
+                .find(|p| t.z_at(*p).is_none());
+            if let Some(p) = off {
+                ranked.push((
+                    plan_distance(a, b),
+                    Location {
+                        e: p.x,
+                        n: p.y,
+                        z: None,
+                        value: plan_distance(a, b),
+                        numbers: span
+                            .iter()
+                            .map(|&i| points.number(i as usize).to_string())
+                            .collect(),
+                        line: Some(crate::survey::chain_name("quiebre", k, &chain.description)),
+                        ..Location::default()
+                    },
+                ));
+            }
         }
     }
     let total = ranked.len();
@@ -416,7 +423,7 @@ fn name_vertices(q: &mut SurveyQuality, survey: &Survey) {
     }
     for p in survey.points.iter().filter(|p| p.class.enters_tin()) {
         if let Some(numbers) = wanted.get_mut(&key(p.e, p.n)) {
-            numbers.push(p.number.clone());
+            numbers.push(p.number.to_string());
         }
     }
     for l in q

@@ -103,29 +103,14 @@ impl PointClass {
     }
 }
 
-/// A surveyed point as delivered, with its original description.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SurveyPoint {
-    #[serde(rename = "numero")]
-    pub number: String,
-    pub e: f64,
-    pub n: f64,
-    pub z: f64,
-    #[serde(rename = "descripcion")]
-    pub description: String,
-    #[serde(rename = "clase")]
-    pub class: PointClass,
-}
+pub use crate::survey_points::{SurveyPoint, SurveyPoints};
 
-/// An ordered chain of point numbers: a breakline, or a closed ring (boundary or hole).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// An ordered chain of survey points (indices into [`Survey::points`]): a breakline, or a closed
+/// ring (boundary or hole), as the file listed it.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct SurveyChain {
-    #[serde(rename = "descripcion", default)]
     pub description: String,
-    #[serde(rename = "puntos")]
-    pub points: Vec<String>,
+    pub points: Vec<u32>,
 }
 
 /// How much of an elevation grid entered the TIN.
@@ -143,20 +128,16 @@ pub struct GridUse {
     pub nodes_used: usize,
 }
 
-/// The survey behind a TIN, kept so the numbers, descriptions and classes are not lost.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+/// The survey behind a TIN, kept so the numbers, descriptions and classes are not lost. The
+/// chains cite the points by index: no number is stored twice (F21-06c).
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Survey {
-    #[serde(rename = "fuente", default)]
     pub source: String,
-    #[serde(rename = "puntos")]
-    pub points: Vec<SurveyPoint>,
-    #[serde(rename = "quiebres", default)]
+    pub points: SurveyPoints,
     pub breaklines: Vec<SurveyChain>,
-    #[serde(rename = "contorno", default)]
-    pub boundary: Vec<String>,
-    #[serde(rename = "huecos", default)]
+    /// The boundary ring as the file listed it; empty when there is none.
+    pub boundary: Vec<u32>,
     pub holes: Vec<SurveyChain>,
-    #[serde(rename = "malla", default, skip_serializing_if = "Option::is_none")]
     pub grid: Option<GridUse>,
 }
 
@@ -652,11 +633,16 @@ impl Terrain {
     }
 }
 
-struct Triangulated {
-    points: Vec<SurfacePoint>,
-    tris: Vec<[u32; 3]>,
-    constraints: Vec<[u32; 2]>,
+pub(crate) struct Triangulated {
+    pub(crate) points: Vec<SurfacePoint>,
+    pub(crate) tris: Vec<[u32; 3]>,
+    pub(crate) constraints: Vec<[u32; 2]>,
 }
+
+/// Past this many vertices the TIN is triangulated by blocks (`tin_blocks`, F21-06c): one spade
+/// CDT of the whole survey peaks at ~250 bytes a point. Up to here the TIN is the one it always
+/// was, triangle for triangle.
+pub(crate) const BLOCKS_FROM_POINTS: usize = 8_000_000;
 
 /// Triangulates with spade's CDT. Returns the vertices actually used (non-finite points and
 /// exact duplicates dropped), the non-degenerate triangles and the constraint edges, all with
@@ -665,29 +651,123 @@ fn constrained_delaunay(
     points: Vec<SurfacePoint>,
     constraints: Vec<[u32; 2]>,
 ) -> Result<Triangulated, ConstraintConflict> {
-    // A NaN aborted the old triangulator and spade refuses it: a hostile file must not reach it.
-    let mut kept_index: Vec<Option<usize>> = Vec::with_capacity(points.len());
-    let mut finite = Vec::with_capacity(points.len());
-    for p in points {
-        if p.is_finite() {
-            kept_index.push(Some(finite.len()));
-            finite.push(p);
-        } else {
-            kept_index.push(None);
-        }
-    }
-    let edges: Vec<[usize; 2]> = constraints
-        .iter()
-        .filter_map(|[a, b]| Some([kept_index[*a as usize]?, kept_index[*b as usize]?]))
-        .filter(|[a, b]| a != b)
-        .collect();
-    if finite.len() < 3 {
+    constrained_delaunay_with(
+        points,
+        constraints,
+        BLOCKS_FROM_POINTS,
+        crate::tin_blocks::BLOCK_POINTS,
+    )
+}
+
+pub(crate) fn constrained_delaunay_with(
+    mut points: Vec<SurfacePoint>,
+    constraints: Vec<[u32; 2]>,
+    blocks_from: usize,
+    block_points: usize,
+) -> Result<Triangulated, ConstraintConflict> {
+    let mut edges = keep_finite(&mut points, &constraints);
+    drop(constraints);
+    if points.len() < 3 {
         return Ok(Triangulated {
-            points: finite,
+            points,
             tris: Vec::new(),
             constraints: Vec::new(),
         });
     }
+    if points.len() > blocks_from {
+        drop_exact_duplicates(&mut points, &mut edges);
+        match crate::tin_blocks::triangulate(&points, &edges, block_points) {
+            crate::tin_blocks::Blocked::Done(tin) => {
+                let mut tris = tin.tris;
+                tris.retain(|tri| tri_area(&points, *tri) > 1e-9);
+                return Ok(Triangulated {
+                    points,
+                    tris,
+                    constraints: tin.constraints,
+                });
+            }
+            crate::tin_blocks::Blocked::Conflicts(edges) => {
+                return Err(ConstraintConflict { edges });
+            }
+            crate::tin_blocks::Blocked::Unsupported => {}
+        }
+    }
+    whole_constrained_delaunay(points, edges)
+}
+
+/// The finite points, in place (a NaN aborted the old triangulator and spade refuses it: a hostile
+/// file must not reach it), and the constraint edges between two different ones.
+fn keep_finite(points: &mut Vec<SurfacePoint>, constraints: &[[u32; 2]]) -> Vec<[usize; 2]> {
+    let edge = |[a, b]: [u32; 2]| [a as usize, b as usize];
+    if points.iter().all(SurfacePoint::is_finite) {
+        return constraints
+            .iter()
+            .map(|&e| edge(e))
+            .filter(|[a, b]| a != b)
+            .collect();
+    }
+    let mut kept_index = vec![u32::MAX; points.len()];
+    let mut kept = 0;
+    for i in 0..points.len() {
+        if points[i].is_finite() {
+            kept_index[i] = kept as u32;
+            points[kept] = points[i];
+            kept += 1;
+        }
+    }
+    points.truncate(kept);
+    constraints
+        .iter()
+        .map(|&[a, b]| [kept_index[a as usize], kept_index[b as usize]])
+        .filter(|&[a, b]| a != u32::MAX && b != u32::MAX && a != b)
+        .map(edge)
+        .collect()
+}
+
+/// Spade's bulk load keeps the first of the points at the same place and moves the edges to it;
+/// the blocks need that done before they split the plan.
+fn drop_exact_duplicates(points: &mut Vec<SurfacePoint>, edges: &mut Vec<[usize; 2]>) {
+    let place = |p: &SurfacePoint| [(p.e + 0.0).to_bits(), (p.n + 0.0).to_bits()];
+    let hash = |p: &SurfacePoint| {
+        let [e, n] = place(p);
+        crate::survey_points::mix(e ^ crate::survey_points::mix(n))
+    };
+    let mut table = crate::survey_points::IndexTable::with_capacity(points.len());
+    let mut first_of: Vec<u32> = Vec::new();
+    let mut kept = 0usize;
+    for i in 0..points.len() {
+        let p = points[i];
+        let same = |j: u32| place(&points[j as usize]) == place(&p);
+        match table.insert_or_get(hash(&p), kept as u32, same) {
+            None => {
+                points[kept] = p;
+                if !first_of.is_empty() {
+                    first_of.push(kept as u32);
+                }
+                kept += 1;
+            }
+            Some(first) => {
+                if first_of.is_empty() {
+                    first_of = (0..i as u32).collect();
+                }
+                first_of.push(first);
+            }
+        }
+    }
+    if first_of.is_empty() {
+        return;
+    }
+    points.truncate(kept);
+    for e in edges.iter_mut() {
+        *e = e.map(|v| first_of[v] as usize);
+    }
+    edges.retain(|[a, b]| a != b);
+}
+
+fn whole_constrained_delaunay(
+    finite: Vec<SurfacePoint>,
+    edges: Vec<[usize; 2]>,
+) -> Result<Triangulated, ConstraintConflict> {
     let mut conflicts = Vec::new();
     let cdt =
         ConstrainedDelaunayTriangulation::<SurfacePoint>::try_bulk_load_cdt(finite, edges, |e| {
@@ -718,7 +798,7 @@ fn constrained_delaunay(
 /// Drops the triangles outside the boundary and inside the holes.
 fn clip_triangles(
     points: &[SurfacePoint],
-    tris: Vec<[u32; 3]>,
+    mut tris: Vec<[u32; 3]>,
     boundary: Option<&ClipRing>,
     holes: &[ClipRing],
 ) -> Vec<[u32; 3]> {
@@ -727,22 +807,21 @@ fn clip_triangles(
     }
     let boundary = boundary.map(RingTest::new);
     let holes: Vec<RingTest> = holes.iter().map(RingTest::new).collect();
-    tris.into_iter()
-        .filter(|tri| {
-            let corners = tri.map(|i| points[i as usize].p2());
-            let centroid = P2::new(
-                (corners[0].x + corners[1].x + corners[2].x) / 3.0,
-                (corners[0].y + corners[1].y + corners[2].y) / 3.0,
-            );
-            let outside = boundary
-                .as_ref()
-                .is_some_and(|b| !b.contains(centroid) || b.straddles(corners));
-            let in_hole = holes
-                .iter()
-                .any(|h| h.contains(centroid) || h.straddles(corners));
-            !outside && !in_hole
-        })
-        .collect()
+    tris.retain(|tri| {
+        let corners = tri.map(|i| points[i as usize].p2());
+        let centroid = P2::new(
+            (corners[0].x + corners[1].x + corners[2].x) / 3.0,
+            (corners[0].y + corners[1].y + corners[2].y) / 3.0,
+        );
+        let outside = boundary
+            .as_ref()
+            .is_some_and(|b| !b.contains(centroid) || b.straddles(corners));
+        let in_hole = holes
+            .iter()
+            .any(|h| h.contains(centroid) || h.straddles(corners));
+        !outside && !in_hole
+    });
+    tris
 }
 
 /// Point-in-ring and overlap tests for one ring, with the edges bucketed in horizontal bands so
@@ -865,7 +944,7 @@ pub struct Contour {
     pub segments: Vec<[P2; 2]>,
 }
 
-fn tri_area(points: &[SurfacePoint], tri: [u32; 3]) -> f64 {
+pub(crate) fn tri_area(points: &[SurfacePoint], tri: [u32; 3]) -> f64 {
     let a = points[tri[0] as usize];
     let b = points[tri[1] as usize];
     let c = points[tri[2] as usize];

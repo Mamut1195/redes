@@ -892,6 +892,79 @@ Mutaciones nuevas, todas detectadas con `-Solo`:
 - `suavizado-sin-rotulo`
 - `suavizado-sin-bandera`
 - `suavizado-gpu-apagado`
+
+### 4.26 Importar 20 M puntos en 6 GB (F21-06c)
+
+El 03/12/2026, release, **enchufado** (100 %), Ryzen con 32 GB y AMD Radeon integrada más NVIDIA
+RTX 3060 Laptop. Banco de F21-00 (`redes-app --banco-terreno generar|importar|gpu`, levantamiento
+sintético con 7 líneas de quiebre, espigas y densidad desigual bajo la red de 20 000 tramos),
+**alternando en la misma sesión** el binario de antes (c8d681b más las marcas de etapa, sin otro
+cambio) y el nuevo. Pico = máximo de memoria de trabajo y de memoria privada, muestreado desde fuera
+cada 50 ms; las etapas las marca el propio proceso (`etapas` del JSON: pico y RAM al cerrar cada
+una). Los datos grandes del banco se borraron después de medir.
+
+**Importar** (leer, plan, triangular, calidad, pirámide y guardar):
+
+| Puntos | Antes: tiempo · pico | Después: tiempo · pico |
+|---:|---:|---:|
+| 1 M | 3,3 s · 410 MB | 3,0 s · 285 MB |
+| 5 M | 15,4 s · 2 263 MB | 14,4 s · 1 471 MB |
+| 20 M | 86,5 s · **9 307 MB** | 61,1 s · **3 989 MB** |
+
+Por etapa a 20 M (MB al cerrar la etapa, pico hasta ahí entre paréntesis; tiempo acumulado):
+
+| Etapa | Antes | Después |
+|---|---:|---:|
+| leer (JSON de 1,95 GB en streaming) | 3 291 (4 463) · 10,3 s | 1 481 (1 610) · 8,5 s |
+| plan (números, mismos sitios, cadenas) | 5 179 (7 259) · 22,3 s | 2 016 (2 273) · 16,9 s |
+| triangular | 6 362 (9 307) · 55,0 s | 3 122 (3 276) · 31,3 s |
+| calidad | 6 360 · 59,5 s | 3 122 (3 427) · 34,5 s |
+| pirámide | 5 776 · 62,7 s | 3 552 (3 999) · 37,2 s |
+| guardar (1,7 GB de terreno y 0,34 GB de teselas) | 85,4 s | 60,8 s |
+
+Ahora el pico está en la pirámide (F21-06f). Guardar varía con el disco: 10,5 s en una corrida y
+23,6 s en otra del mismo binario. A 1 M y 5 M el TIN sale del CDT entero de antes (los bloques
+empiezan en 8 M): lo que baja es el levantamiento por columnas. `redes importar topografia` con la
+CLI, 20 M en un proyecto con la red: **47 s y 4,1 GB**, y el archivo de terreno sale con el mismo
+hash que el del banco.
+
+**Abrir y dibujar 20 M en la vista GPU** (`--banco-terreno gpu --frames 120`, cámara del banco),
+antes → después:
+
+| Adaptador | Abrir | Primer frame | Frame mediana · p95 | RAM pico |
+|---|---:|---:|---:|---:|
+| AMD Radeon integrada (2 rondas) | 7,8 → 5,5 s · 5,6 → 5,3 s | 13,3 → 8,8 s · 8,4 → 8,5 s | 5,0 → 4,2 ms · 4,0 → 4,1 ms (p95 ~5 ms) | 4 203 → 2 933 MB |
+| NVIDIA RTX 3060 Laptop | 5,8 → 5,4 s | 8,9 → 8,6 s | 5,1 → 3,9 ms · p95 7,8 → 5,1 ms | 4 174 → 2 908 MB |
+| WARP (sin tarjeta) | 5,8 → 5,2 s | 12,9 → 12,0 s | 97,8 → 98,1 ms · p95 ~100 ms | 4 142 → 2 872 MB |
+
+La primera ronda en la AMD (antes) llegó con la caché de disco fría. El frame no cambia: dibuja la
+misma pirámide. Una primera versión resolvía las cadenas al abrir con un índice de los 20 M números
+y abría en 7,6 s: ahora busca solo los números citados. `--snap` del proyecto de 20 M: 3,7 GB
+(`out/f21-06c`).
+
+**Mismo TIN.** Por bloques (desde 8 M) el TIN es el CDT entero triángulo a triángulo en posición
+general: lo comparan `tin_blocks::tests` (6 000 puntos con quiebres, bloques de 400, 1 000 y 2 500) y
+`five_million_bench_points_give_the_same_triangles_by_blocks` (`--ignored`, banco de 5 M con bloques
+de 1 M: mismos triángulos y mismas restricciones). A 20 M salen 39 972 424 triángulos antes y
+después.
+
+**Banco del CI** (`tests/rendimiento.rs`): 1 M en el CI como antes; 5 M (`terreno_grande`) y 20 M
+(`terreno_de_20m`, nuevo, por bloques) con `--ignored`. A 20 M: TIN 14,4 s, `z_at` 0,9 µs, perfil
+2,2 ms, pirámide y copia del pintor 2,8 s, pintor 15 ms, teselas 2,4 s, GPU 57,4 MB.
+
+Mutaciones nuevas, todas detectadas con `-Solo`:
+
+- `bloques-sin-holgura`
+- `bloques-lado-oeste-abierto`
+- `bloques-banda-sin-borde`
+- `bloques-relleno-cruza-el-borde`
+- `bloques-cubre-sin-mirar`
+- `bloques-rodeado-con-uno`
+- `bloques-quiebres-solo-propios`
+- `puntos-campo-repetido`
+- `puntos-numero-repetido`
+- `levantamiento-cadenas-por-indice`
+- `calidad-sin-quiebres`
 ## 5. Pruebas
 
 | Suite | Pruebas |

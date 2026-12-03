@@ -16,12 +16,13 @@ use crate::ingest::{
 };
 use crate::model::{Fuente, Project};
 use crate::surfaces::SurfaceImport;
+use crate::survey_points::{IndexTable, NumberIndex, NumberList, SurveyPoints, mix};
 use crate::terrain::{
     ClipRing, GridUse, PointClass, RingTest, SurfacePoint, Survey, SurveyChain, SurveyPoint,
     Terrain, TinInput, VerticalDatum, segments_cross,
 };
 use crate::terrain_file::MAX_TIN_POINTS;
-use crate::terrain_quality::{BreaklineSpan, ImportFacts, Location, QualityOptions, SurveyQuality};
+use crate::terrain_quality::{ImportFacts, Location, QualityOptions, SurveyQuality};
 use crate::terrain_terraces::TerraceFlips;
 
 pub const SURVEY_SCHEMA: &str = "redes.topografia/1";
@@ -52,15 +53,25 @@ pub struct SurveyFile {
     #[serde(rename = "fuente", default)]
     pub source: String,
     #[serde(rename = "puntos", default)]
-    pub points: Vec<SurveyPoint>,
+    pub points: SurveyPoints,
     #[serde(rename = "quiebres", default)]
-    pub breaklines: Vec<SurveyChain>,
+    pub breaklines: Vec<FileChain>,
     #[serde(rename = "contorno", default)]
-    pub boundary: Vec<String>,
+    pub boundary: NumberList,
     #[serde(rename = "huecos", default)]
-    pub holes: Vec<SurveyChain>,
+    pub holes: Vec<FileChain>,
     #[serde(rename = "malla", default)]
     pub grid: Option<ElevationGrid>,
+}
+
+/// A chain as the file writes it: the numbers of its points.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FileChain {
+    #[serde(rename = "descripcion", default)]
+    pub description: String,
+    #[serde(rename = "puntos")]
+    pub points: NumberList,
 }
 
 /// A regular elevation grid (a DEM such as Copernicus GLO-30), already projected to the CRS.
@@ -121,6 +132,20 @@ pub struct SurveyReport {
     pub calidad_ms: f64,
 }
 
+static IMPORT_STAGE_HOOK: std::sync::OnceLock<fn(&'static str)> = std::sync::OnceLock::new();
+
+/// Has `hook` called with the name of each stage of a survey import as it ends («leer», «plan»,
+/// «triangular», «calidad», «piramide»): the bench measures the memory of each one there (F21-06c).
+pub fn on_import_stage(hook: fn(&'static str)) {
+    let _ = IMPORT_STAGE_HOOK.set(hook);
+}
+
+fn stage_done(name: &'static str) {
+    if let Some(hook) = IMPORT_STAGE_HOOK.get() {
+        hook(name);
+    }
+}
+
 /// Reads, validates and triangulates a `redes.topografia/1` file into the project's terrain, and
 /// builds its level-of-detail pyramid so the first opening does not have to (F21-06).
 ///
@@ -168,6 +193,7 @@ pub fn import_survey_into(
         let file = std::fs::File::open(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
         declared_schema(serde_json::from_reader(std::io::BufReader::new(file)))
     })?;
+    stage_done("leer");
     let was_empty = p.is_empty();
     let (mut terrain, mut report, incoming) =
         terrain_from(p, survey, path, given, quality, base, asked.flip_terraces)?;
@@ -176,6 +202,7 @@ pub fn import_survey_into(
     }
     report.superficie = terrain.name.clone();
     terrain.ensure_pyramid();
+    stage_done("piramide");
     p.crs = incoming.project_crs.clone();
     p.fuentes.push(Fuente {
         app: terrain
@@ -242,7 +269,7 @@ fn terrain_from(
         &incoming.reprojection.source,
         file.points
             .iter()
-            .map(|q| (q.number.as_str(), q.e, q.n))
+            .map(|q| (q.number, q.e, q.n))
             .chain(grid_origin),
         ORIGIN,
     )?;
@@ -253,8 +280,10 @@ fn terrain_from(
                 incoming.reprojection.source.id, incoming.project_crs
             ));
         }
-        for q in &mut file.points {
-            (q.e, q.n) = incoming.apply(q.e, q.n);
+        for i in 0..file.points.len() {
+            let q = file.points.get(i);
+            let (e, n) = incoming.apply(q.e, q.n);
+            file.points.set_plan(i, e, n);
         }
     }
     let mut avisos = Vec::new();
@@ -268,7 +297,13 @@ fn terrain_from(
         Some(t) => Some(join_survey(t, &mut file)?),
         None => None,
     };
-    let plan = plan_tin(&file, &mut avisos)?;
+    let base_survey = base.and_then(|t| t.survey.as_ref());
+    let (plan, chains) = plan_tin(
+        &file.points,
+        &SurveyChains::of(base_survey, &file),
+        file.grid.as_ref(),
+        &mut avisos,
+    )?;
     if plan.input.points.len() > MAX_TIN_POINTS {
         return Err(format!(
             "E_TOPO_GRANDE: {} puntos entrarían al TIN y el máximo es {MAX_TIN_POINTS}; parta el levantamiento por zonas o aligérelo en origen",
@@ -285,18 +320,20 @@ fn terrain_from(
         file.name.clone()
     };
     let mut por_clase = HashMap::new();
-    for q in &file.points {
-        *por_clase.entry(q.class.key()).or_insert(0) += 1;
+    for i in 0..file.points.len() {
+        *por_clase.entry(file.points.class(i).key()).or_insert(0) += 1;
     }
     let TinPlan {
         input,
-        vertex_number,
-        edge_origin,
+        names,
         grid_use,
         facts,
     } = plan;
+    stage_done("plan");
     let mut terrain = Terrain::triangulate(&name, file.vertical_datum, input)
-        .map_err(|c| crossing_error(&c.edges, &vertex_number, &edge_origin))?;
+        .map_err(|c| names.crossing_error(&c.edges, &file.points))?;
+    drop(names);
+    stage_done("triangular");
     if terrain.tris.is_empty() {
         return Err(
             "E_TOPO_VACIA: no queda ningún triángulo: los puntos son colineales o el contorno no encierra ninguno"
@@ -317,9 +354,9 @@ fn terrain_from(
         datum_vertical: file.vertical_datum.key(),
         puntos: file.points.len(),
         por_clase,
-        quiebres: file.breaklines.len(),
-        contorno: !file.boundary.is_empty(),
-        huecos: file.holes.len(),
+        quiebres: chains.breaklines.len(),
+        contorno: !chains.boundary.is_empty(),
+        huecos: chains.holes.len(),
         nodos_malla: grid_use.as_ref().map_or(0, |g| g.nodes_used),
         vertices_tin: terrain.points.len(),
         triangulos: terrain.tris.len(),
@@ -331,14 +368,15 @@ fn terrain_from(
     terrain.survey = Some(Survey {
         source: file.source,
         points: file.points,
-        breaklines: file.breaklines,
-        boundary: file.boundary,
-        holes: file.holes,
+        breaklines: chains.breaklines,
+        boundary: chains.boundary,
+        holes: chains.holes,
         grid: grid_use,
     });
     let t0 = std::time::Instant::now();
     report.calidad = crate::terrain_quality::assess(&terrain, quality, facts);
     report.calidad_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    stage_done("calidad");
     Ok((terrain, report, incoming))
 }
 
@@ -377,13 +415,7 @@ fn join_survey(base: &Terrain, file: &mut SurveyFile) -> Result<usize, String> {
         ));
     }
     let previous = survey.points.len();
-    file.points.splice(0..0, survey.points.iter().cloned());
-    file.breaklines
-        .splice(0..0, survey.breaklines.iter().cloned());
-    file.holes.splice(0..0, survey.holes.iter().cloned());
-    if file.boundary.is_empty() {
-        file.boundary = survey.boundary.clone();
-    }
+    file.points = survey.points.joined(&file.points);
     file.source = match (survey.source.is_empty(), file.source.is_empty()) {
         (_, true) => survey.source.clone(),
         (true, false) => file.source.clone(),
@@ -449,120 +481,260 @@ fn checked(
     })
 }
 
+/// The chains to validate and triangulate: those of the surface added to (`--agregar`), already
+/// as point indices, then the file's, as numbers.
+struct SurveyChains<'a> {
+    breaklines: Vec<ChainIn<'a>>,
+    boundary: Option<ChainIn<'a>>,
+    holes: Vec<ChainIn<'a>>,
+}
+
+struct ChainIn<'a> {
+    description: &'a str,
+    points: ChainPoints<'a>,
+}
+
+#[derive(Clone, Copy)]
+enum ChainPoints<'a> {
+    Numbers(&'a NumberList),
+    Indices(&'a [u32]),
+}
+
+impl<'a> ChainIn<'a> {
+    fn of_file(c: &'a FileChain) -> ChainIn<'a> {
+        ChainIn {
+            description: &c.description,
+            points: ChainPoints::Numbers(&c.points),
+        }
+    }
+
+    fn of_survey(c: &'a SurveyChain) -> ChainIn<'a> {
+        ChainIn {
+            description: &c.description,
+            points: ChainPoints::Indices(&c.points),
+        }
+    }
+}
+
+impl<'a> SurveyChains<'a> {
+    fn of(base: Option<&'a Survey>, file: &'a SurveyFile) -> SurveyChains<'a> {
+        let base_breaklines = base.into_iter().flat_map(|s| &s.breaklines);
+        let base_holes = base.into_iter().flat_map(|s| &s.holes);
+        let boundary = if !file.boundary.is_empty() {
+            Some(ChainIn {
+                description: "contorno",
+                points: ChainPoints::Numbers(&file.boundary),
+            })
+        } else {
+            base.filter(|s| !s.boundary.is_empty()).map(|s| ChainIn {
+                description: "contorno",
+                points: ChainPoints::Indices(&s.boundary),
+            })
+        };
+        SurveyChains {
+            breaklines: base_breaklines
+                .map(ChainIn::of_survey)
+                .chain(file.breaklines.iter().map(ChainIn::of_file))
+                .collect(),
+            boundary,
+            holes: base_holes
+                .map(ChainIn::of_survey)
+                .chain(file.holes.iter().map(ChainIn::of_file))
+                .collect(),
+        }
+    }
+}
+
+/// The chains as the survey keeps them: point indices, in the order the file listed them.
+struct ResolvedChains {
+    breaklines: Vec<SurveyChain>,
+    boundary: Vec<u32>,
+    holes: Vec<SurveyChain>,
+}
+
 /// The validated triangulation input, with what is needed to name a conflict.
 struct TinPlan {
     input: TinInput,
-    /// For each input vertex, the survey point number (`None` for grid nodes).
-    vertex_number: Vec<Option<String>>,
-    /// For each constraint edge, the chain it comes from.
-    edge_origin: HashMap<[u32; 2], String>,
+    names: ConstraintNames,
     grid_use: Option<GridUse>,
     /// What the quality report needs and the TIN no longer shows (F21-04).
     facts: ImportFacts,
 }
 
-fn plan_tin(file: &SurveyFile, avisos: &mut Vec<String>) -> Result<TinPlan, String> {
-    let by_number = index_numbers(&file.points)?;
+/// What names the constraint edges of a TIN in an error: the chain each one comes from and the
+/// survey point behind each vertex. Kept compact (an index per edge and per point) because a
+/// survey from contours has a constraint edge per point (F21-06c).
+struct ConstraintNames {
+    /// TIN vertex of each survey point (`NO_VERTEX` for excluded points).
+    vertex_of_point: Vec<u32>,
+    /// TIN vertices that are survey points; the rest are grid nodes.
+    survey_vertices: u32,
+    constraints: Vec<[u32; 2]>,
+    /// For each constraint edge, an index into `chains`.
+    origin: Vec<u32>,
+    chains: Vec<String>,
+}
+
+const NO_VERTEX: u32 = u32::MAX;
+
+impl ConstraintNames {
+    fn crossing_error(&self, edges: &[[u32; 2]], points: &SurveyPoints) -> String {
+        let wanted: HashSet<u32> = edges.iter().flatten().copied().collect();
+        let mut point_of: HashMap<u32, usize> = HashMap::new();
+        for (i, &v) in self.vertex_of_point.iter().enumerate() {
+            if wanted.contains(&v) {
+                point_of.entry(v).or_insert(i);
+            }
+        }
+        let mut origin_of: HashMap<[u32; 2], u32> = HashMap::new();
+        for (&[a, b], &o) in self.constraints.iter().zip(&self.origin) {
+            if wanted.contains(&a) && wanted.contains(&b) {
+                origin_of.insert(edge_key(a, b), o);
+            }
+        }
+        let name = |v: u32| match point_of.get(&v) {
+            Some(&i) if v < self.survey_vertices => points.number(i).to_string(),
+            _ => format!("nodo de malla {v}"),
+        };
+        let described: Vec<String> = edges
+            .iter()
+            .map(|&[a, b]| {
+                let origin = origin_of
+                    .get(&edge_key(a, b))
+                    .map(|&o| self.chains[o as usize].clone())
+                    .unwrap_or_else(|| "una restricción".into());
+                format!("{origin} (tramo {}–{})", name(a), name(b))
+            })
+            .collect();
+        format!(
+            "E_TOPO_GEOMETRIA: {} tramo(s) de quiebre o de contorno cruzan otro: {}. Dos líneas de quiebre no pueden cortarse fuera de un punto común; corríjalo en la traducción",
+            described.len(),
+            examples(&described)
+        )
+    }
+
+    fn add(&mut self, edge: [u32; 2], chain: u32) {
+        self.constraints.push(edge);
+        self.origin.push(chain);
+    }
+}
+
+fn plan_tin(
+    points: &SurveyPoints,
+    chains: &SurveyChains<'_>,
+    grid: Option<&ElevationGrid>,
+    avisos: &mut Vec<String>,
+) -> Result<(TinPlan, ResolvedChains), String> {
+    let by_number = index_numbers(points)?;
     let TinVertices {
         of_point: vertex_of_point,
-        mut points,
-        numbers: vertex_number,
+        points: mut tin,
         repeats,
-    } = tin_vertices(&file.points)?;
-    let mut breakline_spans = Vec::new();
+    } = tin_vertices(points)?;
+    let mut names = ConstraintNames {
+        survey_vertices: tin.len() as u32,
+        vertex_of_point,
+        constraints: Vec::new(),
+        origin: Vec::new(),
+        chains: Vec::new(),
+    };
+    let mut resolved = ResolvedChains {
+        breaklines: Vec::with_capacity(chains.breaklines.len()),
+        boundary: Vec::new(),
+        holes: Vec::with_capacity(chains.holes.len()),
+    };
 
-    let mut constraints: Vec<[u32; 2]> = Vec::new();
-    let mut edge_origin = HashMap::new();
-    let mut in_breakline: HashSet<usize> = HashSet::new();
-    for (k, chain) in file.breaklines.iter().enumerate() {
-        let who = chain_name("quiebre", k, chain);
-        let idx = resolve_chain(&who, chain, &by_number, &file.points, BREAKLINE_CLASSES)?;
+    let mut in_breakline = vec![false; points.len()];
+    for (k, chain) in chains.breaklines.iter().enumerate() {
+        let who = chain_name("quiebre", k, chain.description);
+        let idx = resolve_chain(&who, chain.points, &by_number, points, BREAKLINE_CLASSES)?;
         if idx.len() < 2 {
             return Err(format!(
                 "E_TOPO_GEOMETRIA: {who} tiene {} punto(s); una línea de quiebre necesita al menos 2",
                 idx.len()
             ));
         }
+        let chain_id = names.chains.len() as u32;
         for pair in idx.windows(2) {
-            let (a, b) = (vertex_of_point[pair[0]], vertex_of_point[pair[1]]);
-            let (Some(a), Some(b)) = (a, b) else {
-                unreachable!("breakline classes enter the TIN")
-            };
+            let (a, b) = (
+                names.vertex_of_point[pair[0] as usize],
+                names.vertex_of_point[pair[1] as usize],
+            );
+            assert!(
+                a != NO_VERTEX && b != NO_VERTEX,
+                "breakline classes enter the TIN"
+            );
             if a == b {
                 return Err(format!(
                     "E_TOPO_GEOMETRIA: {who} repite la planta entre los puntos {} y {}",
-                    file.points[pair[0]].number, file.points[pair[1]].number
+                    points.number(pair[0] as usize),
+                    points.number(pair[1] as usize)
                 ));
             }
-            constraints.push([a, b]);
-            edge_origin.insert(edge_key(a, b), who.clone());
-            let ends = [pair[0], pair[1]].map(|i| &file.points[i]);
-            breakline_spans.push(BreaklineSpan {
-                line: who.clone(),
-                numbers: ends.map(|q| q.number.clone()),
-                ends: ends.map(|q| SurfacePoint::new(q.e, q.n, q.z)),
-            });
+            names.add([a, b], chain_id);
         }
-        in_breakline.extend(idx);
+        names.chains.push(who);
+        for &i in &idx {
+            in_breakline[i as usize] = true;
+        }
+        resolved.breaklines.push(SurveyChain {
+            description: chain.description.to_string(),
+            points: idx,
+        });
     }
 
-    let mut in_ring: HashSet<usize> = HashSet::new();
-    let boundary = if file.boundary.is_empty() {
-        avisos.push(
-            "sin contorno: el TIN cubre el casco convexo de los puntos; en las concavidades no hay medida y la cota es una interpolación larga"
-                .into(),
-        );
-        None
-    } else {
-        let chain = SurveyChain {
-            description: "contorno".into(),
-            points: file.boundary.clone(),
-        };
-        let ring = resolve_ring("el contorno", &chain, &by_number, &file.points)?;
-        in_ring.extend(ring.iter().copied());
-        Some(clip_ring(
-            "el contorno",
-            &ring,
-            &file.points,
-            &vertex_of_point,
-            &mut constraints,
-            &mut edge_origin,
-        ))
+    let mut in_ring = vec![false; points.len()];
+    let boundary = match &chains.boundary {
+        None => {
+            avisos.push(
+                "sin contorno: el TIN cubre el casco convexo de los puntos; en las concavidades no hay medida y la cota es una interpolación larga"
+                    .into(),
+            );
+            None
+        }
+        Some(chain) => {
+            let (listed, ring) = resolve_ring("el contorno", chain.points, &by_number, points)?;
+            for &i in &ring {
+                in_ring[i as usize] = true;
+            }
+            resolved.boundary = listed;
+            Some(clip_ring("el contorno", &ring, points, &mut names))
+        }
     };
     let mut holes = Vec::new();
     let boundary_test = boundary.as_ref().map(RingTest::new);
-    for (k, chain) in file.holes.iter().enumerate() {
-        let who = chain_name("hueco", k, chain);
-        let ring = resolve_ring(&who, chain, &by_number, &file.points)?;
+    for (k, chain) in chains.holes.iter().enumerate() {
+        let who = chain_name("hueco", k, chain.description);
+        let (listed, ring) = resolve_ring(&who, chain.points, &by_number, points)?;
         if let Some(b) = &boundary_test
             && let Some(&out) = ring
                 .iter()
-                .find(|&&i| !b.contains(plan_of(&file.points[i])))
+                .find(|&&i| !b.contains(plan_of(points.get(i as usize))))
         {
             return Err(format!(
                 "E_TOPO_GEOMETRIA: {who}: el punto {} queda fuera del contorno",
-                file.points[out].number
+                points.number(out as usize)
             ));
         }
-        in_ring.extend(ring.iter().copied());
-        holes.push(clip_ring(
-            &who,
-            &ring,
-            &file.points,
-            &vertex_of_point,
-            &mut constraints,
-            &mut edge_origin,
-        ));
+        for &i in &ring {
+            in_ring[i as usize] = true;
+        }
+        holes.push(clip_ring(&who, &ring, points, &mut names));
+        resolved.holes.push(SurveyChain {
+            description: chain.description.to_string(),
+            points: listed,
+        });
     }
-    warn_unused_classes(file, &in_breakline, &in_ring, avisos);
+    drop(boundary_test);
+    drop(by_number);
+    warn_unused_classes(points, &in_breakline, &in_ring, avisos);
+    drop((in_breakline, in_ring));
 
-    let mut vertex_number = vertex_number;
-    let grid_use = match &file.grid {
+    let grid_use = match grid {
         Some(grid) => {
-            let nodes = grid_nodes(grid, &points, &constraints, boundary.as_ref(), &holes)?;
+            let nodes = grid_nodes(grid, &tin, &names.constraints, boundary.as_ref(), &holes)?;
             let used = nodes.len();
-            vertex_number.extend(std::iter::repeat_n(None, used));
-            points.extend(nodes);
+            tin.extend(nodes);
             Some(GridUse {
                 source: grid.source.clone(),
                 cell_m: grid.cell_m,
@@ -573,36 +745,39 @@ fn plan_tin(file: &SurveyFile, avisos: &mut Vec<String>) -> Result<TinPlan, Stri
         }
         None => None,
     };
-    if points.len() < 3 {
+    if tin.len() < 3 {
         return Err(format!(
             "E_TOPO_VACIA: hay {} punto(s) que entran al TIN (terreno, quiebre, contorno o malla); se necesitan al menos 3",
-            points.len()
+            tin.len()
         ));
     }
-    Ok(TinPlan {
-        input: TinInput {
-            points,
-            constraints,
-            boundary,
-            holes,
+    let constraints = names.constraints.clone();
+    Ok((
+        TinPlan {
+            input: TinInput {
+                points: tin,
+                constraints,
+                boundary,
+                holes,
+            },
+            names,
+            grid_use,
+            facts: ImportFacts {
+                duplicates: repeats,
+                check_breaklines: true,
+            },
         },
-        vertex_number,
-        edge_origin,
-        grid_use,
-        facts: ImportFacts {
-            duplicates: repeats,
-            breakline_spans,
-        },
-    })
+        resolved,
+    ))
 }
 
 const BREAKLINE_CLASSES: &[PointClass] = &[PointClass::Breakline, PointClass::Boundary];
 
-fn chain_name(kind: &str, k: usize, chain: &SurveyChain) -> String {
-    if chain.description.is_empty() {
+pub(crate) fn chain_name(kind: &str, k: usize, description: &str) -> String {
+    if description.is_empty() {
         format!("{kind} {}", k + 1)
     } else {
-        format!("{kind} {} «{}»", k + 1, chain.description)
+        format!("{kind} {} «{}»", k + 1, description)
     }
 }
 
@@ -610,65 +785,68 @@ fn edge_key(a: u32, b: u32) -> [u32; 2] {
     [a.min(b), a.max(b)]
 }
 
-fn plan_of(q: &SurveyPoint) -> P2 {
+fn plan_of(q: SurveyPoint<'_>) -> P2 {
     P2::new(q.e, q.n)
 }
 
-fn index_numbers(points: &[SurveyPoint]) -> Result<HashMap<&str, usize>, String> {
-    let mut by_number: HashMap<&str, usize> = HashMap::with_capacity(points.len());
-    let mut repeated = Vec::new();
-    for (i, q) in points.iter().enumerate() {
-        if q.number.trim().is_empty() {
-            return Err(format!(
-                "E_TOPO_PUNTO: el punto en ({}, {}) no tiene número; cada punto del levantamiento lleva el suyo",
-                q.e, q.n
-            ));
-        }
-        if by_number.insert(q.number.as_str(), i).is_some() {
-            repeated.push(q.number.clone());
-        }
+/// Every point has a number and no number repeats.
+fn index_numbers(points: &SurveyPoints) -> Result<NumberIndex, String> {
+    if let Some(q) = points.iter().find(|q| q.number.trim().is_empty()) {
+        return Err(format!(
+            "E_TOPO_PUNTO: el punto en ({}, {}) no tiene número; cada punto del levantamiento lleva el suyo",
+            q.e, q.n
+        ));
     }
-    if repeated.is_empty() {
-        Ok(by_number)
-    } else {
-        Err(format!(
-            "E_TOPO_PUNTO: {} número(s) de punto repetidos: {}. Cada número es único; no se elige uno",
-            repeated.len(),
-            examples(&repeated)
-        ))
+    let index = NumberIndex::build(points);
+    if index.repeated.is_empty() {
+        return Ok(index);
     }
+    let repeated: Vec<String> = index
+        .repeated
+        .iter()
+        .map(|&i| points.number(i as usize).to_string())
+        .collect();
+    Err(format!(
+        "E_TOPO_PUNTO: {} número(s) de punto repetidos: {}. Cada número es único; no se elige uno",
+        repeated.len(),
+        examples(&repeated)
+    ))
 }
 
 /// Which survey points become TIN vertices. Same plan and same height: the first one stands for
 /// both (with a warning). Same plan and different heights: the surface would need two heights in
 /// one place, so the file is rejected.
 struct TinVertices {
-    /// TIN vertex of each survey point (`None` for excluded points).
-    of_point: Vec<Option<u32>>,
+    /// TIN vertex of each survey point (`NO_VERTEX` for excluded points).
+    of_point: Vec<u32>,
     points: Vec<SurfacePoint>,
-    numbers: Vec<Option<String>>,
     /// Points with the plan and height of an earlier one: the TIN keeps the earlier one.
     repeats: Vec<Location>,
 }
 
-fn tin_vertices(points: &[SurveyPoint]) -> Result<TinVertices, String> {
-    let mut vertex_of_point = vec![None; points.len()];
-    let mut tin = Vec::new();
-    let mut numbers = Vec::new();
-    let mut at_place: HashMap<(i64, i64), usize> = HashMap::new();
+fn tin_vertices(points: &SurveyPoints) -> Result<TinVertices, String> {
+    let place = |i: usize| {
+        let q = points.get(i);
+        [
+            (q.e / SAME_PLACE_M).round() as i64,
+            (q.n / SAME_PLACE_M).round() as i64,
+        ]
+    };
+    let mut vertex_of_point = vec![NO_VERTEX; points.len()];
+    let mut tin = Vec::with_capacity(points.len());
+    let mut at_place = IndexTable::with_capacity(points.len());
     let mut clashes = Vec::new();
     let mut repeats = Vec::new();
-    for (i, q) in points.iter().enumerate() {
+    for i in 0..points.len() {
+        let q = points.get(i);
         if !q.class.enters_tin() {
             continue;
         }
-        let place = (
-            (q.e / SAME_PLACE_M).round() as i64,
-            (q.n / SAME_PLACE_M).round() as i64,
-        );
-        match at_place.get(&place) {
-            Some(&first) => {
-                let f = &points[first];
+        let here = place(i);
+        let hash = mix(here[0] as u64 ^ mix(here[1] as u64));
+        match at_place.insert_or_get(hash, i as u32, |j| place(j as usize) == here) {
+            Some(first) => {
+                let f = points.get(first as usize);
                 if (f.z - q.z).abs() > SAME_HEIGHT_M {
                     clashes.push(format!(
                         "{} (z {}) y {} (z {})",
@@ -680,17 +858,15 @@ fn tin_vertices(points: &[SurveyPoint]) -> Result<TinVertices, String> {
                         n: q.n,
                         z: Some(q.z),
                         value: plan_of(q).dist(plan_of(f)),
-                        numbers: vec![q.number.clone(), f.number.clone()],
+                        numbers: vec![q.number.to_string(), f.number.to_string()],
                         ..Location::default()
                     });
-                    vertex_of_point[i] = vertex_of_point[first];
+                    vertex_of_point[i] = vertex_of_point[first as usize];
                 }
             }
             None => {
-                at_place.insert(place, i);
-                vertex_of_point[i] = Some(tin.len() as u32);
+                vertex_of_point[i] = tin.len() as u32;
                 tin.push(SurfacePoint::new(q.e, q.n, q.z));
-                numbers.push(Some(q.number.clone()));
             }
         }
     }
@@ -701,33 +877,47 @@ fn tin_vertices(points: &[SurveyPoint]) -> Result<TinVertices, String> {
             examples(&clashes)
         ));
     }
+    tin.shrink_to_fit();
     Ok(TinVertices {
         of_point: vertex_of_point,
         points: tin,
-        numbers,
         repeats,
     })
 }
 
+/// The survey points a chain cites, checked: each one exists, has an allowed class and does not
+/// repeat the one before.
 fn resolve_chain(
     who: &str,
-    chain: &SurveyChain,
-    by_number: &HashMap<&str, usize>,
-    points: &[SurveyPoint],
+    chain: ChainPoints<'_>,
+    by_number: &NumberIndex,
+    points: &SurveyPoints,
     allowed: &[PointClass],
-) -> Result<Vec<usize>, String> {
-    let mut idx = Vec::with_capacity(chain.points.len());
-    for number in &chain.points {
-        let Some(&i) = by_number.get(number.as_str()) else {
-            return Err(format!(
-                "E_TOPO_REFERENCIA: {who} cita el punto «{number}», que no está en `puntos`"
-            ));
+) -> Result<Vec<u32>, String> {
+    let len = match chain {
+        ChainPoints::Numbers(list) => list.len(),
+        ChainPoints::Indices(list) => list.len(),
+    };
+    let mut idx: Vec<u32> = Vec::with_capacity(len);
+    for k in 0..len {
+        let i = match chain {
+            ChainPoints::Indices(list) => list[k],
+            ChainPoints::Numbers(list) => {
+                let number = list.get(k);
+                by_number.find(points, number).ok_or_else(|| {
+                    format!(
+                        "E_TOPO_REFERENCIA: {who} cita el punto «{number}», que no está en `puntos`"
+                    )
+                })?
+            }
         };
-        if !allowed.contains(&points[i].class) {
+        let number = points.number(i as usize);
+        let class = points.class(i as usize);
+        if !allowed.contains(&class) {
             let allowed: Vec<&str> = allowed.iter().map(|c| c.key()).collect();
             return Err(format!(
                 "E_TOPO_REFERENCIA: {who} cita el punto «{number}», de clase {}; aquí solo valen {}",
-                points[i].class.key(),
+                class.key(),
                 allowed.join(" o ")
             ));
         }
@@ -742,24 +932,25 @@ fn resolve_chain(
 }
 
 /// A closed ring: at least three distinct points and no edge crossing another. The closing point
-/// may be repeated at the end.
+/// may be repeated at the end. Returns the chain as listed and the ring without that repetition.
 fn resolve_ring(
     who: &str,
-    chain: &SurveyChain,
-    by_number: &HashMap<&str, usize>,
-    points: &[SurveyPoint],
-) -> Result<Vec<usize>, String> {
+    chain: ChainPoints<'_>,
+    by_number: &NumberIndex,
+    points: &SurveyPoints,
+) -> Result<(Vec<u32>, Vec<u32>), String> {
     const ANY: &[PointClass] = &[
         PointClass::Ground,
         PointClass::Breakline,
         PointClass::Boundary,
         PointClass::Excluded,
     ];
-    let mut ring = resolve_chain(who, chain, by_number, points, ANY)?;
+    let listed = resolve_chain(who, chain, by_number, points, ANY)?;
+    let mut ring = listed.clone();
     if ring.len() > 1 && ring.first() == ring.last() {
         ring.pop();
     }
-    let distinct: HashSet<usize> = ring.iter().copied().collect();
+    let distinct: HashSet<u32> = ring.iter().copied().collect();
     if distinct.len() < 3 || distinct.len() != ring.len() {
         return Err(format!(
             "E_TOPO_GEOMETRIA: {who} necesita al menos 3 puntos distintos y no repetir ninguno ({} citados, {} distintos)",
@@ -767,23 +958,27 @@ fn resolve_ring(
             distinct.len()
         ));
     }
-    let plan: Vec<P2> = ring.iter().map(|&i| plan_of(&points[i])).collect();
+    let plan: Vec<P2> = ring
+        .iter()
+        .map(|&i| plan_of(points.get(i as usize)))
+        .collect();
     let n = plan.len();
+    let number = |k: usize| points.number(ring[k % n] as usize);
     for i in 0..n {
         for j in i + 1..n {
             let adjacent = j == i + 1 || (i == 0 && j == n - 1);
             if !adjacent && segments_cross(plan[i], plan[(i + 1) % n], plan[j], plan[(j + 1) % n]) {
                 return Err(format!(
                     "E_TOPO_GEOMETRIA: {who} se corta a sí mismo: el lado {}–{} cruza el lado {}–{}",
-                    points[ring[i]].number,
-                    points[ring[(i + 1) % n]].number,
-                    points[ring[j]].number,
-                    points[ring[(j + 1) % n]].number
+                    number(i),
+                    number(i + 1),
+                    number(j),
+                    number(j + 1)
                 ));
             }
         }
     }
-    Ok(ring)
+    Ok((listed, ring))
 }
 
 /// The ring in plan. When every vertex is a TIN vertex its edges become constraints and the clip
@@ -791,43 +986,48 @@ fn resolve_ring(
 /// clips by overlap instead.
 fn clip_ring(
     who: &str,
-    ring: &[usize],
-    points: &[SurveyPoint],
-    vertex_of_point: &[Option<u32>],
-    constraints: &mut Vec<[u32; 2]>,
-    edge_origin: &mut HashMap<[u32; 2], String>,
+    ring: &[u32],
+    points: &SurveyPoints,
+    names: &mut ConstraintNames,
 ) -> ClipRing {
-    let vertices: Vec<Option<u32>> = ring.iter().map(|&i| vertex_of_point[i]).collect();
-    let on_tin = vertices.iter().all(Option::is_some);
+    let vertices: Vec<u32> = ring
+        .iter()
+        .map(|&i| names.vertex_of_point[i as usize])
+        .collect();
+    let on_tin = vertices.iter().all(|&v| v != NO_VERTEX);
     if on_tin {
+        let chain_id = names.chains.len() as u32;
+        names.chains.push(who.to_string());
         let n = vertices.len();
         for k in 0..n {
-            let (a, b) = (vertices[k].unwrap(), vertices[(k + 1) % n].unwrap());
+            let (a, b) = (vertices[k], vertices[(k + 1) % n]);
             if a != b {
-                constraints.push([a, b]);
-                edge_origin.insert(edge_key(a, b), who.to_string());
+                names.add([a, b], chain_id);
             }
         }
     }
     ClipRing {
-        vertices: ring.iter().map(|&i| plan_of(&points[i])).collect(),
+        vertices: ring
+            .iter()
+            .map(|&i| plan_of(points.get(i as usize)))
+            .collect(),
         on_tin,
     }
 }
 
 fn warn_unused_classes(
-    file: &SurveyFile,
-    in_breakline: &HashSet<usize>,
-    in_ring: &HashSet<usize>,
+    points: &SurveyPoints,
+    in_breakline: &[bool],
+    in_ring: &[bool],
     avisos: &mut Vec<String>,
 ) {
-    let loose_breaks: Vec<String> = file
-        .points
-        .iter()
-        .enumerate()
-        .filter(|(i, q)| q.class == PointClass::Breakline && !in_breakline.contains(i))
-        .map(|(_, q)| q.number.clone())
-        .collect();
+    let loose = |class: PointClass, used: &[bool]| -> Vec<String> {
+        (0..points.len())
+            .filter(|&i| points.class(i) == class && !used[i])
+            .map(|i| points.number(i).to_string())
+            .collect()
+    };
+    let loose_breaks = loose(PointClass::Breakline, in_breakline);
     if !loose_breaks.is_empty() {
         avisos.push(format!(
             "{} punto(s) de clase quiebre no están en ninguna línea de quiebre (entran como terreno): {}",
@@ -835,13 +1035,7 @@ fn warn_unused_classes(
             examples(&loose_breaks)
         ));
     }
-    let loose_bounds: Vec<String> = file
-        .points
-        .iter()
-        .enumerate()
-        .filter(|(i, q)| q.class == PointClass::Boundary && !in_ring.contains(i))
-        .map(|(_, q)| q.number.clone())
-        .collect();
+    let loose_bounds = loose(PointClass::Boundary, in_ring);
     if !loose_bounds.is_empty() {
         avisos.push(format!(
             "{} punto(s) de clase contorno no están en el contorno ni en un hueco (entran como terreno): {}",
@@ -924,33 +1118,6 @@ fn grid_nodes(
         ));
     }
     Ok(nodes)
-}
-
-fn crossing_error(
-    edges: &[[u32; 2]],
-    vertex_number: &[Option<String>],
-    edge_origin: &HashMap<[u32; 2], String>,
-) -> String {
-    let name = |v: u32| {
-        vertex_number[v as usize]
-            .clone()
-            .unwrap_or_else(|| format!("nodo de malla {v}"))
-    };
-    let described: Vec<String> = edges
-        .iter()
-        .map(|&[a, b]| {
-            let origin = edge_origin
-                .get(&edge_key(a, b))
-                .cloned()
-                .unwrap_or_else(|| "una restricción".into());
-            format!("{origin} (tramo {}–{})", name(a), name(b))
-        })
-        .collect();
-    format!(
-        "E_TOPO_GEOMETRIA: {} tramo(s) de quiebre o de contorno cruzan otro: {}. Dos líneas de quiebre no pueden cortarse fuera de un punto común; corríjalo en la traducción",
-        described.len(),
-        examples(&described)
-    )
 }
 
 fn examples(items: &[String]) -> String {

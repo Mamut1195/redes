@@ -161,7 +161,7 @@ Panel derecho de la app; lo mismo sale por la CLI en `proyecto info`, `objeto li
 
 | Función | Estado | Cómo se usa | Límites | Referencia |
 |---|---|---|---|---|
-| Topografía `redes.topografia/1`: puntos con número, descripción y clase, líneas de quiebre, contorno, huecos y MDT en rejilla (`malla`), con `crs` y `datum_vertical` | usuario | `redes importar topografia --archivo t.topografia.json [--crs X] [--transformacion EPSG:N]`; el levantamiento (PNEZD, DXF, LandXML, GeoTIFF) lo traduce un agente con la skill ([referencia](../skills/redes-ingesta/references/topografia.md)) | `E_TOPO_PUNTO`, `_COINCIDENTES`, `_REFERENCIA`, `_GEOMETRIA`, `_MALLA`, `_VACIA`; más de 50 M puntos → `E_TOPO_GRANDE`; 20 M aún no caben en 6 GB (F21-06c); sin LAS/LAZ (F21-06d) | D18, F17-11, F21-06 |
+| Topografía `redes.topografia/1`: puntos con número, descripción y clase, líneas de quiebre, contorno, huecos y MDT en rejilla (`malla`), con `crs` y `datum_vertical` | usuario | `redes importar topografia --archivo t.topografia.json [--crs X] [--transformacion EPSG:N]`; el levantamiento (PNEZD, DXF, LandXML, GeoTIFF) lo traduce un agente con la skill ([referencia](../skills/redes-ingesta/references/topografia.md)) | `E_TOPO_PUNTO`, `_COINCIDENTES`, `_REFERENCIA`, `_GEOMETRIA`, `_MALLA`, `_VACIA`; más de 50 M puntos → `E_TOPO_GRANDE`; 20 M se importan en 4,1 GB y se abren en 2,9 GB (desde 8 M el TIN se triangula por bloques, el mismo CDT; docs/21 §4.26); `--sin-terrazas` a 20 M aún pasa de 6 GB (F21-06e); sin LAS/LAZ (F21-06d) | D18, F17-11, F21-06, F21-06c |
 | Terreno dentro del plan (`"terreno": [[E,N,Z], …]`) | hecho | en el plan | — | [skill plan](../skills/redes-ingesta/references/plan.md) |
 | TIN restringido por los quiebres, recortado por contorno y huecos; solo entran los puntos de clase terreno | usuario | automático al importar (`spade`) | — | F17-11 |
 | Cota y pendiente interpoladas en el TIN completo, solo dentro del casco (fuera: sin cota, nunca extrapola); índice que crece con el TIN | hecho | lo usan la vista, el perfil y `validar` | — | `Terrain::z_at`, F21-06 |
@@ -320,7 +320,7 @@ giro) en [docs/22](22-decisiones.md).
 | Entrada | reimportar conserva las anclas de biblioteca | F18-10 |
 | Biblioteca | codos y tees en la cadena demo, limpieza de la compartida, qué catálogo manda | F20-13b, F20-13c, F20-13d |
 | Biblioteca | recetas de PTAR que faltan (séptico, FAFA, Imhoff, filtro percolador) | F20-07b |
-| Terreno | importar 20 M puntos en 6 GB, LAS/LAZ y rejillas grandes | F21-06c, F21-06d |
+| Terreno | LAS/LAZ y rejillas grandes; `--sin-terrazas` a 20 M en 6 GB; pirámide sin pico al importar | F21-06d, F21-06e, F21-06f |
 | Terreno | terrazas en la vista y `--sin-terrazas` al reimportar; vista suavizada en el pintor; textura de la ortofoto en el pintor; varias superficies: visibilidad guardada, curvas y sombreado en otra superficie | F21-08b, F21-08c, F21-05b, F21-03c, F21-07b, F21-07c |
 | Coordenadas | verificar TMQ contra EMAAP-Q o IGM | F21-10b |
 | CLI | ayuda coherente (`proyecto aprobar --help` no dice que también exige 0 observados) | F18-11 |

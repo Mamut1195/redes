@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 
 use redes_core::demo_terrain::{self, BENCH_SEED, SITE_CRS};
 use redes_core::model::Project;
-use redes_core::terrain::{Survey, SurveyChain, SurveyPoint, Terrain, VerticalDatum};
+use redes_core::terrain::{Survey, SurveyChain, SurveyPoint, SurveyPoints, Terrain, VerticalDatum};
 use redes_core::view::{self, Camera, Layers, Opciones};
 use redes_core::works_window::{self, WorksMask, WorksVisible};
 use serde_json::{Value, json};
@@ -280,17 +280,40 @@ fn triangulate(o: &Options) -> Result<Value, String> {
     }))
 }
 
+/// Memory when each import stage ends (F21-06c): the process peak so far and what it holds now.
+static IMPORT_STAGES: std::sync::Mutex<Vec<Value>> = std::sync::Mutex::new(Vec::new());
+static IMPORT_START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+
+fn record_import_stage(stage: &'static str) {
+    let at_ms = IMPORT_START.get().map_or(0.0, |t0| ms(*t0));
+    let row = json!({
+        "etapa": stage,
+        "ms": at_ms,
+        "ram_pico_mb": memory::peak_mb(),
+        "ram_ahora_mb": memory::now_mb(),
+    });
+    // Also as it happens: a size killed past the cap still shows how far it got.
+    eprintln!("etapa {row}");
+    IMPORT_STAGES.lock().expect("bench stages").push(row);
+}
+
 /// The CLI path: `redes importar plan` then `redes importar topografia`, then save.
 fn import(o: &Options) -> Result<Value, String> {
     let mut p = Project::new("Banco terreno", SITE_CRS);
     let t0 = Instant::now();
     redes_core::ingest::import_plan(&mut p, &o.network_path())?;
     let plan_ms = ms(t0);
+    let _ = IMPORT_START.set(Instant::now());
+    record_import_stage("red");
+    redes_core::survey::on_import_stage(record_import_stage);
     let t0 = Instant::now();
     let report = redes_core::survey::import_survey(&mut p, &o.survey_path())?;
     let survey_ms = ms(t0);
     let (save_ms, bytes) = save(&p, &o.project_path())?;
+    record_import_stage("guardar");
+    let stages = std::mem::take(&mut *IMPORT_STAGES.lock().expect("bench stages"));
     Ok(json!({
+        "etapas": stages,
         "etapa": "importar",
         "importar_red_ms": plan_ms,
         "importar_terreno_ms": survey_ms,
@@ -333,21 +356,17 @@ fn assemble(o: &Options) -> Result<Value, String> {
 }
 
 fn survey_record(s: &demo_terrain::BenchSurvey) -> Survey {
-    let number = |i: u32| (i + 1).to_string();
-    let points = s
-        .points
-        .iter()
-        .zip(&s.kinds)
-        .enumerate()
-        .map(|(i, (q, kind))| SurveyPoint {
-            number: number(i as u32),
+    let mut points = SurveyPoints::with_capacity(s.points.len());
+    for (i, (q, kind)) in s.points.iter().zip(&s.kinds).enumerate() {
+        points.push(SurveyPoint {
+            number: &(i + 1).to_string(),
             e: q.e,
             n: q.n,
             z: q.z,
-            description: kind.description().to_string(),
+            description: kind.description(),
             class: kind.class(),
-        })
-        .collect();
+        });
+    }
     Survey {
         source: "banco F21-00 (terreno sintético)".into(),
         points,
@@ -356,10 +375,10 @@ fn survey_record(s: &demo_terrain::BenchSurvey) -> Survey {
             .iter()
             .map(|(d, chain)| SurveyChain {
                 description: d.to_string(),
-                points: chain.iter().map(|&i| number(i)).collect(),
+                points: chain.clone(),
             })
             .collect(),
-        boundary: s.boundary.iter().map(|&i| number(i)).collect(),
+        boundary: s.boundary.clone(),
         holes: Vec::new(),
         grid: None,
     }
@@ -1387,6 +1406,20 @@ mod memory {
         {
             sys::counters(sys::current()).map_or(0.0, |c| {
                 c.peak_working_set_size.max(c.peak_pagefile_usage) as f64 / MB
+            })
+        }
+        #[cfg(not(windows))]
+        {
+            0.0
+        }
+    }
+
+    /// Current memory of this process: working set or committed memory, whichever is larger.
+    pub fn now_mb() -> f64 {
+        #[cfg(windows)]
+        {
+            sys::counters(sys::current()).map_or(0.0, |c| {
+                c.working_set_size.max(c.pagefile_usage) as f64 / MB
             })
         }
         #[cfg(not(windows))]

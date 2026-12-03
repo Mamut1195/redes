@@ -448,7 +448,7 @@ fn a_survey_in_psad56_is_reprojected_with_its_named_transformation_and_stops_wit
     doc["transformacion"] = json!("EPSG:3990");
     import_json(&mut p, "psad56", &doc).expect("reprojected");
     let survey = p.terrain.as_ref().unwrap().survey.as_ref().unwrap();
-    let first = &survey.points[0];
+    let first = survey.points.get(0);
     assert!(
         (first.e - 760_000.0).abs() > 200.0,
         "moved by the datum shift: {}",

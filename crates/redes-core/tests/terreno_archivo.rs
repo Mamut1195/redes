@@ -82,22 +82,20 @@ fn a_one_million_point_terrain_saves_and_opens_whole() {
     let mut p = bench_project(1_000_000, 400, &dir);
     let survey = demo_terrain::bench_survey(1_000_000, BENCH_SEED);
     let t = p.terrain.as_mut().unwrap();
+    let mut points = redes_core::terrain::SurveyPoints::with_capacity(survey.points.len());
+    for (i, (q, kind)) in survey.points.iter().zip(&survey.kinds).enumerate() {
+        points.push(redes_core::terrain::SurveyPoint {
+            number: &(i + 1).to_string(),
+            e: q.e,
+            n: q.n,
+            z: q.z,
+            description: kind.description(),
+            class: kind.class(),
+        });
+    }
     t.survey = Some(redes_core::terrain::Survey {
         source: "banco".into(),
-        points: survey
-            .points
-            .iter()
-            .zip(&survey.kinds)
-            .enumerate()
-            .map(|(i, (q, kind))| redes_core::terrain::SurveyPoint {
-                number: (i + 1).to_string(),
-                e: q.e,
-                n: q.n,
-                z: q.z,
-                description: kind.description().into(),
-                class: kind.class(),
-            })
-            .collect(),
+        points,
         ..Default::default()
     });
     t.ensure_pyramid();

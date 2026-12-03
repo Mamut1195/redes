@@ -20,8 +20,10 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::survey::FileChain;
+use crate::survey_points::NumberList;
 use crate::terrain::{
-    GridUse, PointClass, SurfacePoint, Survey, SurveyChain, SurveyPoint, Terrain,
+    GridUse, PointClass, SurfacePoint, Survey, SurveyChain, SurveyPoint, SurveyPoints, Terrain,
 };
 use crate::terrain_lod::{Bounds3, NodeMesh, TerrainPyramid, TileLayout, TileMesh, TileNode};
 
@@ -263,17 +265,17 @@ impl<W: Write> Write for Counting<'_, W> {
     }
 }
 
-/// The survey's chains and grid, small, as JSON inside the binary body.
-#[derive(Serialize, Deserialize)]
+/// The survey's chains (by point number) and grid, as JSON inside the binary body.
+#[derive(Deserialize)]
 struct SurveyMeta {
     #[serde(rename = "fuente")]
     source: String,
     #[serde(rename = "quiebres")]
-    breaklines: Vec<SurveyChain>,
+    breaklines: Vec<FileChain>,
     #[serde(rename = "contorno")]
-    boundary: Vec<String>,
+    boundary: NumberList,
     #[serde(rename = "huecos")]
-    holes: Vec<SurveyChain>,
+    holes: Vec<FileChain>,
     #[serde(rename = "malla")]
     grid: Option<GridUse>,
 }
@@ -338,40 +340,106 @@ fn write_terrain_body(w: &mut impl Write, t: &Terrain) -> std::io::Result<()> {
         return w.write_all(&[0]);
     };
     w.write_all(&[1])?;
-    let meta = serde_json::to_vec(&SurveyMeta {
-        source: survey.source.clone(),
-        breaklines: survey.breaklines.clone(),
-        boundary: survey.boundary.clone(),
-        holes: survey.holes.clone(),
-        grid: survey.grid.clone(),
-    })?;
-    write_u64(w, meta.len() as u64)?;
-    w.write_all(&meta)?;
+    let meta = SurveyMetaOut::of(survey);
+    let mut sink = std::io::sink();
+    let mut meta_len = Counting::new(&mut sink);
+    serde_json::to_writer(&mut meta_len, &meta)?;
+    write_u64(w, meta_len.bytes)?;
+    serde_json::to_writer(&mut *w, &meta)?;
     // Descriptions repeat ("TN", "borde"): one table, an index per point.
-    let mut table: Vec<&str> = Vec::new();
-    let mut index_of: std::collections::HashMap<&str, u32> = Default::default();
-    let codes: Vec<u32> = survey
-        .points
-        .iter()
-        .map(|q| {
-            *index_of.entry(q.description.as_str()).or_insert_with(|| {
-                table.push(q.description.as_str());
-                (table.len() - 1) as u32
-            })
-        })
-        .collect();
+    let points = &survey.points;
+    let table = points.descriptions();
     write_u64(w, table.len() as u64)?;
     table.iter().try_for_each(|s| write_str(w, s))?;
-    write_u64(w, survey.points.len() as u64)?;
-    for (q, code) in survey.points.iter().zip(codes) {
+    write_u64(w, points.len() as u64)?;
+    for (i, q) in points.iter().enumerate() {
         write_f64(w, q.e)?;
         write_f64(w, q.n)?;
         write_f64(w, q.z)?;
         w.write_all(&[class_code(q.class)])?;
-        write_u32(w, code)?;
-        write_str(w, &q.number)?;
+        write_u32(w, points.description_index(i))?;
+        write_str(w, q.number)?;
     }
     Ok(())
+}
+
+/// The first point with each number the chains cite. Only those few numbers are looked up: an
+/// index of every point's number would cost more than the rest of the opening (F21-06c).
+fn point_of_each_cited_number<'m>(
+    meta: &'m SurveyMeta,
+    points: &SurveyPoints,
+) -> std::collections::HashMap<&'m str, Option<u32>> {
+    let mut at: std::collections::HashMap<&str, Option<u32>> = meta
+        .breaklines
+        .iter()
+        .chain(&meta.holes)
+        .flat_map(|c| c.points.iter())
+        .chain(meta.boundary.iter())
+        .map(|number| (number, None))
+        .collect();
+    if at.is_empty() {
+        return at;
+    }
+    for i in 0..points.len() {
+        if let Some(slot @ None) = at.get_mut(points.number(i)) {
+            *slot = Some(i as u32);
+        }
+    }
+    at
+}
+
+/// [`SurveyMeta`] as written: the chains by point number, straight from the survey.
+#[derive(Serialize)]
+struct SurveyMetaOut<'a> {
+    #[serde(rename = "fuente")]
+    source: &'a str,
+    #[serde(rename = "quiebres")]
+    breaklines: Vec<ChainOut<'a>>,
+    #[serde(rename = "contorno")]
+    boundary: NumbersOut<'a>,
+    #[serde(rename = "huecos")]
+    holes: Vec<ChainOut<'a>>,
+    #[serde(rename = "malla")]
+    grid: &'a Option<GridUse>,
+}
+
+#[derive(Serialize)]
+struct ChainOut<'a> {
+    #[serde(rename = "descripcion")]
+    description: &'a str,
+    #[serde(rename = "puntos")]
+    points: NumbersOut<'a>,
+}
+
+struct NumbersOut<'a> {
+    indices: &'a [u32],
+    points: &'a SurveyPoints,
+}
+
+impl Serialize for NumbersOut<'_> {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_seq(self.indices.iter().map(|&i| self.points.number(i as usize)))
+    }
+}
+
+impl<'a> SurveyMetaOut<'a> {
+    fn of(survey: &'a Survey) -> SurveyMetaOut<'a> {
+        let numbers = |indices: &'a [u32]| NumbersOut {
+            indices,
+            points: &survey.points,
+        };
+        let chain = |c: &'a SurveyChain| ChainOut {
+            description: &c.description,
+            points: numbers(&c.points),
+        };
+        SurveyMetaOut {
+            source: &survey.source,
+            breaklines: survey.breaklines.iter().map(chain).collect(),
+            boundary: numbers(&survey.boundary),
+            holes: survey.holes.iter().map(chain).collect(),
+            grid: &survey.grid,
+        }
+    }
 }
 
 fn write_pyramid_body(
@@ -669,6 +737,21 @@ impl Body {
             .map_err(|_| invalid(format!("{}: texto no UTF-8", self.path.display())))
     }
 
+    /// A string read into `out`, reusing its buffer (one per survey point number).
+    fn string_into(&mut self, out: &mut String) -> Result<(), String> {
+        let len = self.u32()? as u64;
+        if len > self.left {
+            return Err(self.truncated());
+        }
+        let mut buf = std::mem::take(out).into_bytes();
+        buf.clear();
+        buf.resize(len as usize, 0);
+        self.bytes(&mut buf)?;
+        *out = String::from_utf8(buf)
+            .map_err(|_| invalid(format!("{}: texto no UTF-8", self.path.display())))?;
+        Ok(())
+    }
+
     fn u32s(&mut self, cap: usize) -> Result<Vec<u32>, String> {
         let n = self.count(4, cap)?;
         let mut out = Vec::with_capacity(n);
@@ -746,17 +829,17 @@ fn read_survey(r: &mut Body) -> Result<Survey, String> {
         .map(|_| r.string())
         .collect::<Result<Vec<_>, _>>()?;
     let n = r.count(8 * 3 + 1 + 4 + 4, MAX_TIN_POINTS)?;
-    let mut points = Vec::with_capacity(n);
+    let mut points = SurveyPoints::with_capacity(n);
+    let mut number = String::new();
     for _ in 0..n {
         let (e, north, z) = (r.f64()?, r.f64()?, r.f64()?);
         let class = class_of(r.u8()?).ok_or_else(|| invalid("clase de punto desconocida"))?;
         let description = descriptions
             .get(r.u32()? as usize)
-            .ok_or_else(|| invalid("descripción de punto fuera de la tabla"))?
-            .clone();
-        let number = r.string()?;
+            .ok_or_else(|| invalid("descripción de punto fuera de la tabla"))?;
+        r.string_into(&mut number)?;
         points.push(SurveyPoint {
-            number,
+            number: &number,
             e,
             n: north,
             z,
@@ -764,12 +847,37 @@ fn read_survey(r: &mut Body) -> Result<Survey, String> {
             class,
         });
     }
+    let at = point_of_each_cited_number(&meta, &points);
+    let indices = |list: &NumberList| -> Result<Vec<u32>, String> {
+        list.iter()
+            .map(|number| {
+                at.get(number).copied().flatten().ok_or_else(|| {
+                    invalid(format!(
+                        "el levantamiento cita el punto «{number}», que no tiene"
+                    ))
+                })
+            })
+            .collect()
+    };
+    let chains = |list: &[FileChain]| -> Result<Vec<SurveyChain>, String> {
+        list.iter()
+            .map(|c| {
+                Ok(SurveyChain {
+                    description: c.description.clone(),
+                    points: indices(&c.points)?,
+                })
+            })
+            .collect()
+    };
+    let breaklines = chains(&meta.breaklines)?;
+    let holes = chains(&meta.holes)?;
+    let boundary = indices(&meta.boundary)?;
     Ok(Survey {
         source: meta.source,
         points,
-        breaklines: meta.breaklines,
-        boundary: meta.boundary,
-        holes: meta.holes,
+        breaklines,
+        boundary,
+        holes,
         grid: meta.grid,
     })
 }
@@ -890,6 +998,43 @@ mod tests {
         assert_eq!(a.bbox, b.bbox);
         let corner = b.points[b.tris[b.tris.len() / 2][0] as usize];
         assert!(b.z_at(crate::geom::P2::new(corner.e, corner.n)).is_some());
+    }
+
+    /// The chains are written by point number and come back as the same points (F21-06c).
+    #[test]
+    fn the_survey_chains_come_back_by_point_number() {
+        let d = dir("cadenas");
+        let path = d.join("cadenas.redes");
+        let mut p = crate::demo_cadena::cadena();
+        let t = p.terrain.as_mut().unwrap();
+        let mut points = SurveyPoints::default();
+        for (i, q) in t.points.iter().take(6).enumerate() {
+            points.push(SurveyPoint {
+                number: &format!("P-{}", 10 + i),
+                e: q.e,
+                n: q.n,
+                z: q.z,
+                description: "",
+                class: PointClass::Breakline,
+            });
+        }
+        t.survey = Some(Survey {
+            source: "prueba".into(),
+            points,
+            breaklines: vec![SurveyChain {
+                description: "borde".into(),
+                points: vec![4, 1, 5],
+            }],
+            boundary: vec![0, 2, 3, 0],
+            holes: Vec::new(),
+            grid: None,
+        });
+        save(&p, &path).unwrap();
+        let q = load(&path).unwrap();
+        let back = q.terrain.unwrap().survey.unwrap();
+        assert_eq!(back.breaklines[0].points, [4, 1, 5]);
+        assert_eq!(back.boundary, [0, 2, 3, 0]);
+        assert_eq!(Some(&back), p.terrain.as_ref().unwrap().survey.as_ref());
     }
 
     /// The pyramid travels in its own file and is attached on opening, not rebuilt.

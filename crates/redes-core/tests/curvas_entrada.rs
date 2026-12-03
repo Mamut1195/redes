@@ -107,7 +107,7 @@ fn without_terraces_the_tin_keeps_every_surveyed_height_and_follows_the_ground()
         );
     }
     let survey = after.survey.as_ref().unwrap();
-    for q in &survey.points {
+    for q in survey.points.iter() {
         assert_eq!(
             after.z_at(P2::new(q.e, q.n)),
             Some(q.z),

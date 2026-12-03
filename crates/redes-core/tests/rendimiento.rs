@@ -122,6 +122,18 @@ const TERRAIN_5M_RELEASE: TerrainBudget = TerrainBudget {
     gpu_mb: GPU_5M_MB,
 };
 
+/// Measured (F21-06c, by blocks): TIN 14.4 s, `z_at` 0.9 µs, profile 2.2 ms, pyramid and copy
+/// 2.8 s, painter 15 ms, tiles 2.4 s, GPU 57.4 MB.
+const TERRAIN_20M_RELEASE: TerrainBudget = TerrainBudget {
+    tin_ms: 30_000.0,
+    z_at_us: 3.0,
+    profile_ms: 10.0,
+    display_ms: 6_000.0,
+    painter_ms: 45.0,
+    tiles_ms: 5_000.0,
+    gpu_mb: 62.0,
+};
+
 /// Measures of the terrain bench for a survey of `points` points with the 20k-link network.
 #[derive(Debug)]
 struct TerrainFigures {
@@ -295,6 +307,19 @@ fn terreno_grande() {
     if points == 5_000_000 && !cfg!(debug_assertions) {
         let over = over_budget(&f, &TERRAIN_5M_RELEASE);
         assert!(over.is_empty(), "terreno 5M: {}", over.join("; "));
+    }
+}
+
+/// 20 M points, release only, triangulated by blocks (F21-06c): about 4 GB of RAM and two
+/// minutes. `cargo test --release -p redes-core --test rendimiento -- --ignored terreno_de_20m`.
+#[test]
+#[ignore]
+fn terreno_de_20m() {
+    let f = measure_terrain(20_000_000);
+    println!("terreno 20M: {f:.1?}");
+    if !cfg!(debug_assertions) {
+        let over = over_budget(&f, &TERRAIN_20M_RELEASE);
+        assert!(over.is_empty(), "terreno 20M: {}", over.join("; "));
     }
 }
 

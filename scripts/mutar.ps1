@@ -2793,6 +2793,94 @@ $mutaciones = @(
         Destino = "curvas_entrada"
         Que = "importar topografia ignora --sin-terrazas (F21-08)"
     }
+    @{
+        Nombre = "bloques-sin-holgura"
+        Archivo = "crates/redes-core/src/tin_blocks.rs"
+        Patron = 'let r = radius \+ SIDE_CLEARANCE_M \+ 1e-6 \* radius;'
+        Reemplazo = 'let r = radius;'
+        Prueba = "a_circle_touching_a_side_is_not_kept"
+        Que = "un bloque guarda un triangulo cuyo circulo roza su lado (F21-06c)"
+    }
+    @{
+        Nombre = "bloques-lado-oeste-abierto"
+        Archivo = "crates/redes-core/src/tin_blocks.rs"
+        Patron = 'center\.x - r > self\.x0\s*&&'
+        Reemplazo = ''
+        Prueba = "the_blocks_give_the_whole_cdt_triangle_for_triangle"
+        Que = "un bloque guarda triangulos cuyo circulo pasa su lado oeste (F21-06c)"
+    }
+    @{
+        Nombre = "bloques-banda-sin-borde"
+        Archivo = "crates/redes-core/src/tin_blocks.rs"
+        Patron = 'let mut band_edges = rim_local\.clone\(\);'
+        Reemplazo = 'let mut band_edges: Vec<[usize; 2]> = Vec::new();'
+        Prueba = "the_band_keeps_the_rim_where_spade_would_take_the_other_diagonal"
+        Que = "la banda se triangula sin el borde de lo ya guardado (F21-06c)"
+    }
+    @{
+        Nombre = "bloques-relleno-cruza-el-borde"
+        Archivo = "crates/redes-core/src/tin_blocks.rs"
+        Patron = 'if is_rim\(ends\) \{\s*continue;\s*\}'
+        Reemplazo = ''
+        Prueba = "the_blocks_give_the_whole_cdt_triangle_for_triangle"
+        Que = "el relleno que descarta lo ya guardado cruza el borde y vacia la banda (F21-06c)"
+    }
+    @{
+        Nombre = "bloques-cubre-sin-mirar"
+        Archivo = "crates/redes-core/src/tin_blocks.rs"
+        Patron = 'if edge\.is_some_and\(\|d\| is_kept\(d\.face\(\)\) && is_kept\(d\.rev\(\)\.face\(\)\)\) \{'
+        Reemplazo = 'if edge.is_some() || true {'
+        Prueba = "the_blocks_give_the_whole_cdt_triangle_for_triangle"
+        Que = "la banda pierde las lineas de quiebre que ningun bloque cubrio (F21-06c)"
+    }
+    @{
+        Nombre = "bloques-rodeado-con-uno"
+        Archivo = "crates/redes-core/src/tin_blocks.rs"
+        Patron = 'vertex\.out_edges\(\)\.all\(\|e\| is_kept\(e\.face\(\)\)\)'
+        Reemplazo = 'vertex.out_edges().any(|e| is_kept(e.face()))'
+        Prueba = "the_blocks_give_the_whole_cdt_triangle_for_triangle"
+        Que = "un punto del borde de lo guardado sale de la banda (F21-06c)"
+    }
+    @{
+        Nombre = "bloques-quiebres-solo-propios"
+        Archivo = "crates/redes-core/src/tin_blocks.rs"
+        Patron = 'if region\.near_segment\(plan\(a\), plan\(b\)\) \{'
+        Reemplazo = 'if members.binary_search(&(a as u32)).is_ok() && members.binary_search(&(b as u32)).is_ok() && region.near_segment(plan(a), plan(b)) {'
+        Prueba = "the_blocks_give_the_whole_cdt_triangle_for_triangle"
+        Que = "un bloque ignora las lineas de quiebre que llegan de otro (F21-06c)"
+    }
+    @{
+        Nombre = "puntos-campo-repetido"
+        Archivo = "crates/redes-core/src/survey_points.rs"
+        Patron = 'if slot\.is_some\(\) \{\s*return Err\(E::duplicate_field\(field\)\);\s*\}'
+        Reemplazo = ''
+        Prueba = "the_derived_errors_are_kept"
+        Que = "un punto con un campo repetido se lee sin error (F21-06c)"
+    }
+    @{
+        Nombre = "puntos-numero-repetido"
+        Archivo = "crates/redes-core/src/survey_points.rs"
+        Patron = 'repeated\.push\(i as u32\);'
+        Reemplazo = ''
+        Prueba = "the_index_finds_each_number_and_lists_the_repeated_ones"
+        Que = "los numeros de punto repetidos no se listan (F21-06c)"
+    }
+    @{
+        Nombre = "levantamiento-cadenas-por-indice"
+        Archivo = "crates/redes-core/src/terrain_file.rs"
+        Patron = 's\.collect_seq\(self\.indices\.iter\(\)\.map\(\|&i\| self\.points\.number\(i as usize\)\)\)'
+        Reemplazo = 's.collect_seq(self.indices.iter().map(|&i| self.points.number(0).len() as u32 * 0 + i))'
+        Prueba = "the_survey_chains_come_back_by_point_number"
+        Que = "las cadenas del levantamiento se guardan por indice y no por numero de punto (F21-06c)"
+    }
+    @{
+        Nombre = "calidad-sin-quiebres"
+        Archivo = "crates/redes-core/src/terrain_quality.rs"
+        Patron = 'Some\(survey\) if facts\.check_breaklines =>'
+        Reemplazo = 'Some(survey) if false && facts.check_breaklines =>'
+        Prueba = "a_breakline_off_the_surface_is_warned"
+        Que = "el informe de calidad no revisa las lineas de quiebre (F21-06c)"
+    }
 )
 
 $sobrevivieron = @()

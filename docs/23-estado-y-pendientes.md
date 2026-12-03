@@ -12,7 +12,7 @@ Documento de traspaso: qué está hecho, qué falta y por dónde seguir. Las cif
 | Modelos | importación, validación, medidas, caché, dibujo en el pase 3D, política de pesados, foco sobre el modelo, **selector en el inspector** y **anclas de conexión** (se leen del `.glb` y la tubería nace en el puerto, no en el centro) |
 | Cantidades | `redes cantidades`: unidades, longitudes por DN/material, volúmenes, pesos, discrepancias y CSV |
 | CAD | ida y vuelta DXF sin pérdida (46 familias y 7 arcos vuelven idénticos), **bloques con atributos** por familia y GeoJSON con atributos |
-| Calidad | **888 pruebas** en 51 binarios de prueba (03/12, tras F21-08; con Blender instalado; las de Blender se saltan sin él), arnés de **321 mutaciones** (las que tiene `scripts/mutar.ps1`, 03/12, con las 10 de F21-08 —y la restauración que ahora pone la fecha de hoy al archivo: con la del respaldo cargo no recompilaba y el mutante seguía en el binario de la mutación siguiente—, las 10 de F21-05, con las 8 de F21-01, las 11 de F21-10 y `proyecto-nuevo-supone-crs` del CRS obligatorio, las 9 de F21-06 B, las 6 de F21-11 y `terreno-rejilla-gruesa` de F21-00, las 6 de F20-15, las 6 del consejo de F20-13 y las 7 del consejo de F20-15; pasada completa el 01/12: 196 en 37,8 min, 0 supervivientes, con 3 patrones renovados tras F20, `docs/21` §4.13), CI en GitHub |
+| Calidad | **903 pruebas** en 51 binarios de prueba (03/12, tras F21-06c; con Blender instalado; las de Blender se saltan sin él), arnés de **332 mutaciones** (las que tiene `scripts/mutar.ps1`, 03/12, con las 11 de F21-06c, las 10 de F21-08 —y la restauración que ahora pone la fecha de hoy al archivo: con la del respaldo cargo no recompilaba y el mutante seguía en el binario de la mutación siguiente—, las 10 de F21-05, con las 8 de F21-01, las 11 de F21-10 y `proyecto-nuevo-supone-crs` del CRS obligatorio, las 9 de F21-06 B, las 6 de F21-11 y `terreno-rejilla-gruesa` de F21-00, las 6 de F20-15, las 6 del consejo de F20-13 y las 7 del consejo de F20-15; pasada completa el 01/12: 196 en 37,8 min, 0 supervivientes, con 3 patrones renovados tras F20, `docs/21` §4.13), CI en GitHub |
 | Formato (F15-01, D10, F21-06, F21-10) | solo se abre la versión vigente: `redes.project/7` (sin `terrain.epsg`; `fuentes[]` con `crs`, `reproyeccion` y `superficie`; `superficies` con las que no son la de referencia, F21-07), con cada superficie en `<nombre>.<hash>.redes-terreno` junto al `.redes` (`redes.terreno/1`, F21-06) (otra versión → `E_PROJ_SCHEMA`, con pista para regenerar desde la entrega) y `redes.plan/1` (otra → `E_FMT_VERSION`); sin migraciones antes de v1; demos de `demo/` regeneradas a `/7` con su archivo de terreno (F21-06, F21-10, F21-07) |
 | Revisor (F13) | `redes validar` geométrico con panel Validación (F13-01, D6), `redes perfil` con botón Perfil en el inspector (F13-02), observaciones con historial (`objeto observar/observaciones/cerrar-observacion`, panel en el inspector, `redes.project/3`, F13-03, D7; sin conversión de `.redes` anteriores), `redes proyecto diff` (F13-05, compara estado y cada observación por id), `redes acta` en CSV (Excel, BOM y «;») o HTML imprimible (F13-04, sin autor si no se registró, D2), `redes importar reimportar` (F13-06, D9: empareja por código, conserva estados y observaciones, reinicia a pendiente el aprobado cuyo diseño cambió y exige `--aceptar-bajas` para dar de baja objetos con revisión) |
 | Índices (F14-01) | `Project` indexa por id, por código y nodo → tramos (`indice.rs`, no se serializa; se rehace al abrir y al reimportar); 50k tramos: ingesta 91 s → 485 ms, escena 4,0 s → 49 ms, reimportar 167 s → 912 ms (`docs/21` §4.1). Un código dado de baja se puede reutilizar: la unicidad de códigos al abrir solo cuenta objetos vivos (los ids, todos). **D11**: nodos y tramos vivos comparten un único espacio de códigos; `add_node`/`add_link` rechazan el choque (`E_STATE_DUPLICATE_NAME`) y la ingesta lo descarta con aviso. La app busca por código con el índice (`node_by_code_mut`) |
@@ -152,6 +152,15 @@ Traspaso del 29/11/2026:
   perfil, validar, cantidades, DXF, GeoJSON, GLB, curvas y Densidad iguales byte a byte). Solo en
   la vista GPU: el pintor lo dice. Banco en docs/21 §4.25; capturas en `out/f21-05/`; decisiones
   del orquestador en D21. Banco: a 5 M (denso) igual con y sin; en el MDT de 30 m de la cadena la hoja pasa de 16 000 a 983 000 triángulos (AMD 0,28 → 0,85 ms). **Falta:** F21-05b (pintor), F21-05c (barra de estado) y F21-05d (la hoja que no cabe en WARP se sube igual).
+- **F21-06c hecho (03/12, captura por aprobar por el usuario).** Importar 20 M puntos en 6 GB:
+  levantamiento por columnas (`redes_core::survey_points`: E/N/Z en `f64`, descripción en tabla,
+  números en un solo texto, cadenas como índices, índices de direccionamiento abierto) y
+  triangulación por bloques desde 8 M puntos (`redes_core::tin_blocks`: el mismo CDT triángulo a
+  triángulo en posición general, probado a 6 000 y a 5 M; por debajo de 8 M nada cambia). Formatos
+  `redes.topografia/1` y `redes.terreno/1` sin cambios. Banco de 20 M: importar 9,3 → 4,0 GB
+  (86 → 61 s), CLI 4,1 GB; abrir y dibujar en la vista GPU 4,2 → 2,9 GB en AMD, NVIDIA y WARP.
+  Cifras en docs/21 §4.26; captura en `out/f21-06c/`; decisiones del orquestador en D21.
+  **Falta:** F21-06e (`--sin-terrazas` a 20 M en 6 GB) y F21-06f (pirámide sin pico).
 - **F21-08 hecho (03/12, pendiente de aprobar capturas por el usuario).** Curvas de nivel como
   entrada: las traduce el agente con `skills/redes-ingesta/references/curvas.md` (un punto
   `quiebre` por vértice a la cota de la curva, densificado a ≤ 5 m, una línea de quiebre por curva,
@@ -204,7 +213,7 @@ Traspaso del 29/11/2026:
   primer frame 3D a los 4,1 s del arranque (abrir 2,75 s). Cifras en docs/21 §4.16. Escena nueva
   `--scene terreno-cerca` para mirar el corte de teselas de cerca. Decisiones del orquestador en
   D21 (bordes a resolución completa, `.redes-teselas` aparte, tope de 50 M, ticket F21-06c).
-  **Falta:** F21-06c (importar 20 M en 6 GB), LAS/LAZ y rejillas grandes (F21-06d); F21-11 ya
+  **Falta:** LAS/LAZ y rejillas grandes (F21-06d; F21-06c ya hecho, arriba); F21-11 ya
   hecho (arriba). Las capturas de `out\f21-06` muestran un bandeado suave en
   laderas lisas vistas de lejos (normales en 8 bits o la densidad desigual del banco): a revisar
   en F21-01.
