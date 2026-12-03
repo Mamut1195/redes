@@ -53,6 +53,24 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **Revisión adversarial de dominio y decisiones del usuario (03/12).** Dos revisiones. **Sanitaria**:
+  bien encaminada en el modelo de datos y en la disciplina del alcance; desencaminada en la mitad de
+  agua potable hasta cerrar RD-B1 (la ida y vuelta DXF pierde los nodos con solo `cota_eje`, reengancha
+  tramos por proximidad y devuelve `ok:true`), RD-I1 (`REDES_INFO` pierde el `sin_dato` del tramo) y
+  RD-I2 (referencia de Z de los tramos a presión; la demo de la cadena inventa soleras); además
+  RD-I3…I8 y RD-M1…M9. **Topográfica**: RD-T1…T13 (datum vertical entre superficies, `nivelacion_igm`,
+  cotas imposibles, CRS fuera de su área, aligerado LAS, NODATA y formatos de la ortofoto, TOWGS84,
+  época, WKT2). Tickets en docs/18 §Revisión adversarial de dominio. **Decisiones del usuario**: D21 y
+  D26 ratificadas (F15-11b, a hacer); D27 referencia de Z de los tramos a presión; D28 fuente del umbral
+  en cada aviso de `validar`; D29 `nivelacion_igm` sin conversión entre datums; D30 longitud 3D «de
+  cuadrícula» con la de planta al lado; D31 recetas con estándar EPMAPS/MIDUVI o «fuente: receta»
+  visible; D32 las capturas pendientes las aprueba el consejo, a ratificar; D33 F15-13/14 empiezan por
+  una propuesta de diseño escrita; D34 el usuario final no configura nada: lo declara la skill o el
+  archivo y la app solo pide lo que falta. **Consejo de capturas (03/12, D32)**: los nueve juegos
+  pendientes (F21-04, 12, 03, 07, 05, 08, 06c, 06d y datos reales) aprobados con tickets, pendientes de
+  ratificar por el usuario; tickets F21-13, F21-14, F21-04c, F21-12e/f, F21-03j/k/l, F21-07h/i,
+  F21-05e/f, F21-06k/l/m; F21-05d sube a P1 y F21-03h se generaliza.
+
 - **Sin pánicos en producción (F15-10, 03/12).** `#![cfg_attr(not(test), deny(clippy::unwrap_used,
   clippy::expect_used, clippy::panic))]` en core, CLI y app; fuera los 50 sitios (core 40, CLI 4, app
   6; los 45 `unwrap`/`expect` y 13 `panic!` de los `demo*` quedan hasta F15-07). Una pasada de
@@ -66,7 +84,7 @@ Traspaso del 29/11/2026:
   (311 subtipos, GeoJSON solo se exporta, convención de commits, modelos ya integrados), CLAUDE.md
   (módulos de la CLI y referencias de la skill), F6 cerrada en docs/18. `redes-core/Cargo.toml` y
   docs/03 ya estaban bien. **Consejo sobre el peso por densidad (3 de 3): no cabe en D4** (D26,
-  pendiente de ratificar); el código se cambia en F15-11b.
+  ratificada por el usuario el 03/12); el código se cambia en F15-11b.
 
 - **Inventario de features al día (02/12).** `docs/02-features.md` rehecho contra `redes esquema` (38
   órdenes, 53 códigos) y la app: mapa por área (entrada, revisión en 3D, inspector, validar,
