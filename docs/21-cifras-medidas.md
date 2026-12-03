@@ -710,6 +710,71 @@ Mutaciones nuevas, todas detectadas con `-Solo`:
 - `escena-sin-nivel-de-detalle`
 - `modelo-reducido-cada-vez`
 
+### 4.23 Ortofoto sobre el terreno (F21-03)
+
+Banco de terreno de 5 M puntos con la red en peine de 20 000 tramos (20 200 objetos) y una
+ortofoto **sintética** de 16 384 × 11 067 px a 0,37 m/px sobre todo el terreno, el 03/12/2026,
+release, **enchufado** (100 %): `--banco-terreno generar|importar --puntos 5000000`, luego
+`orto-generar --ortofoto-px 16384` y `orto-importar`, y `gpu --frames 120 --adaptador
+<amd|nvidia>` (WARP: `fallback`, 60 frames) alternando en la misma sesión el binario de antes
+(`3e3c14c`), el de F21-03 con `--sin-ortofoto` y el de F21-03 con la foto. JSON en
+`out\f21-03\banco\resumen.jsonl` (importación) y `resumen-ab.jsonl` (frames); los datos del banco
+se borraron después de medir.
+
+| Importar la ortofoto (5 M) | Medido |
+|---|---:|
+| Generar y escribir el PNG sintético (197 MB) | 5,1 s |
+| `importar ortofoto` (decodificar, pirámide de 7 niveles, 3 761 teselas JPEG en paralelo) | 4,5 s |
+| Guardar el proyecto | 1,4 s |
+| Archivo `.redes-ortofoto` | 91 MB |
+| RAM pico de la importación (la imagen entera decodificada: 725 MB RGBA) | 2 041 MB |
+
+| Frame a 5 M con la red, mediana (fps) | antes (`3e3c14c`) | F21-03 sin foto | F21-03 con foto |
+|---|---:|---:|---:|
+| AMD Radeon integrada, 3 corridas de cada | 3,05–3,83 ms (285) | 3,72–4,04 ms (258) | 3,92–4,03 ms (251) |
+| NVIDIA RTX 3060 Laptop, 3 corridas de cada | 1,97–2,55 ms (463) | 1,91–2,09 ms (500) | 2,05–2,48 ms (440) |
+| WARP (sin tarjeta), 1 corrida | 98,1 ms (10,2) | 97,7 ms (10,2) | 130,5 ms (7,7) |
+
+| Con la foto | AMD | NVIDIA | WARP |
+|---|---:|---:|---:|
+| Ranuras de la GPU (un cuarto de la caché de teselas del terreno) | 91 | 91 | 91 |
+| GPU de la foto | 31,8 MB | 31,8 MB | 31,8 MB |
+| Teselas subidas en la órbita / dibujadas en el último frame | 33 / 18 | 56 / 48 | 7 / 4 |
+| Frames con teselas en camino (de 120; WARP de 60) | 5 | 7 | 1 |
+| RAM pico del proceso (sin foto) | 1 404 MB (1 352) | 1 328 MB (1 325) | 1 294 MB (1 294) |
+
+Sin foto, F21-03 dibuja como antes en las tres: en WARP igual, en la NVIDIA algo más rápido y en la
+AMD dentro del ruido (en otra ronda de la misma sesión, antes de compilar los *pipelines* sin foto,
+dio 237 / 233 / 236 fps: la AMD varía ±15 % entre rondas). Con foto cuesta poco en las tarjetas
+(frente a sin foto, AMD −3 % y NVIDIA −12 %; frente a antes, −12 % y −5 %, con rangos que se
+solapan) y un tercio en WARP, que muestrea la
+textura en la CPU: 7,7 fps, por debajo de los 10 de antes. Las metas de F21 (≥ 30 fps a 5 M con la red, RAM de la
+app < 2 GB) se cumplen con foto en las tarjetas; la importación de una imagen de 181 M píxeles pasa
+de los 2 GB porque decodifica la imagen entera (ticket F21-03b: por partes).
+
+Dos errores de la primera versión, que el banco descubrió:
+
+- **6,5 ms por frame con la foto apagada.** `prepare_photo` pedía `Terrain::z_range()`, que recorre
+  los 5 M puntos, antes de mirar si la foto se dibuja: AMD 87 fps y NVIDIA 104 con y sin foto
+  (`resumen.jsonl`). Ahora mira primero si se dibuja y toma las cotas de las teselas del terreno.
+- **WARP +30 % sin foto.** El muestreo y sus derivadas costaban en WARP aunque la bandera del
+  uniforme los saltara. Ahora los *pipelines* de terreno se compilan dos veces con la constante
+  `override PHOTO`, y sin foto se usan los que no la llevan.
+
+Mutaciones nuevas, todas detectadas con `-Solo`:
+
+- `ortofoto-sin-histeresis`
+- `ortofoto-sin-foco`
+- `ortofoto-sin-suplente`
+- `ortofoto-world-file-esquina`
+- `ortofoto-remuestreo-sin-reproyectar`
+- `ortofoto-crs-en-conflicto`
+- `ortofoto-sombreado-ignorado`
+- `ortofoto-pintor-sin-foto`
+- `ortofoto-no-se-abre-al-cargar`
+- `ortofoto-gpu-sin-foto`
+- `ortofoto-sobre-sin-avisos`
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

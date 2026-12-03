@@ -434,6 +434,10 @@ pub struct Project {
         skip_serializing_if = "Option::is_none"
     )]
     pub terrain_look: Option<crate::terrain_look::TerrainLook>,
+    /// The orthophoto draped on the terrain (F21-03): what it is and where its file is; the pixels
+    /// live in `redes.ortofoto/1` beside the `.redes`. Presentation only (D21).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ortofoto: Option<crate::orthophoto::Orthophoto>,
     pub(crate) next_slot: u32,
     #[serde(default)]
     pub journal: Vec<JournalEntry>,
@@ -467,6 +471,7 @@ impl Project {
             enlaces: Vec::new(),
             reglas_validacion: None,
             terrain_look: None,
+            ortofoto: None,
             next_slot: 1,
             journal: Vec::new(),
             biblioteca: None,

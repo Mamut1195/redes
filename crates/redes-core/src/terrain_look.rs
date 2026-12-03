@@ -6,6 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::orthophoto::PhotoSettings;
 use crate::terrain::Terrain;
 use crate::terrain_contours::ContourSettings;
 use crate::terrain_quality::DensitySettings;
@@ -153,6 +154,14 @@ pub struct TerrainLook {
         skip_serializing_if = "DensitySettings::is_default"
     )]
     pub density: DensitySettings,
+    /// The orthophoto over the terrain (F21-03). Optional in the `.redes`: absent, it shows as
+    /// delivered, at full opacity and without the hillshade over it.
+    #[serde(
+        rename = "ortofoto",
+        default,
+        skip_serializing_if = "PhotoSettings::is_default"
+    )]
+    pub photo: PhotoSettings,
 }
 
 /// Cartographic hillshade's convention: light from the north-west, 45° over the horizon.
@@ -173,6 +182,7 @@ impl Default for TerrainLook {
             ramp_opacity: 1.0,
             contours: ContourSettings::default(),
             density: DensitySettings::default(),
+            photo: PhotoSettings::default(),
         }
     }
 }
@@ -212,6 +222,7 @@ impl TerrainLook {
             ramp_max: max,
             contours: self.contours.sanitised(),
             density: self.density.sanitised(),
+            photo: self.photo.sanitised(),
             ..self
         }
     }
@@ -258,6 +269,20 @@ impl TerrainLook {
         let base = self.base_colour(z, terrain_range);
         let b = self.brightness(normal) as f32;
         base.map(|c| (c * b).min(1.0))
+    }
+
+    /// [`TerrainLook::colour`] with the orthophoto's sample under it (linear RGB and coverage;
+    /// coverage 0 leaves the terrain's own colour).
+    pub fn colour_over_photo(
+        &self,
+        normal: [f64; 3],
+        z: f64,
+        terrain_range: (f64, f64),
+        photo: [f32; 4],
+    ) -> [f32; 3] {
+        let base = self.base_colour(z, terrain_range);
+        let b = self.brightness(normal) as f32;
+        crate::orthophoto::colour_with_photo(base, b, photo, &self.photo)
     }
 
     /// The legend of the ramp: `rows` elevations from the highest to the lowest with their colour

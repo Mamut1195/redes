@@ -142,6 +142,22 @@ Traspaso del 29/11/2026:
   (docs/21 §4.22). Capturas en `out/f21-12/`. Decisiones del orquestador en D21. **Falta:**
   F21-12b (niveles horneados en Blender), F21-12c (el pintor con la misma regla), F21-12d (fundido
   y radio por celda) y medir la NVIDIA enchufado.
+- **F21-03 hecho (03/12, pendiente de aprobar capturas por el usuario).** Ortofoto sobre el
+  terreno: `redes importar ortofoto <img> [--world] --crs` (PNG/JPG con world file o GeoTIFF; sin
+  CRS, `E_CRS`), colocada al norte en el CRS del proyecto (remuestreo único si hace falta, con el
+  error de la rejilla en el sobre), pirámide de teselas `redes.ortofoto/1` junto al `.redes`
+  (`ortho_file`, escrita atómica; la app no carga nunca la imagen entera), selección con las
+  reglas de F21-12 (`ortho_lod`) y texturas virtuales en la GPU (`redes-app/src/ortho_gpu.rs`:
+  atlas de ranuras + índice, lo grueso hasta que llega lo fino); el pintor da un color por
+  triángulo. Panel Terreno → «Ortofoto» (opacidad, «Sola» / «Con sombreado»), guardado en
+  `vista_terreno.ortofoto`, leyenda con fuente, m/px y CRS. Cotas, perfil, validar, cantidades y
+  salidas no cambian; no va al DXF. Datos de prueba sintéticos (`demo_orthophoto`, `redes proyecto
+  cadena --ortofoto-sintetica`), dichos así en la leyenda. Banco a 5 M con una foto de 16 384 px
+  (docs/21 §4.23): sin foto igual que antes; con foto 251 fps AMD, 440 NVIDIA, 7,7 WARP. Capturas
+  en `out/f21-03/`; decisiones del orquestador en D21. **Falta:** F21-03b (mosaico e imágenes de
+  más de 600 M píxeles por partes; la importación pasa hoy de 2 GB de RAM a 181 M píxeles),
+  F21-03c (textura por píxel en el pintor), F21-03d (fundido entre niveles), F21-03e (foto
+  sintética sin escalones) y F21-03f (sombreado sobre la foto, con una foto real).
 - **F21-06 parte B hecha (01/12, teselas en `--gpu3d`; pendiente del consejo).** El pase 3D ya no
   arma el TIN entero: dibuja las teselas que elige la cámara, cada una en búferes propios dentro
   del `max_buffer_size`, con caché LRU de GPU (128 MB con el tope de Rune), subidas repartidas

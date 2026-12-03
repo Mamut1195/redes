@@ -1,0 +1,543 @@
+use super::*;
+
+fn temp_dir(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("redes-ortofoto-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn request(image: &Path, crs: Option<&str>) -> OrthoRequest {
+    OrthoRequest {
+        image: image.to_path_buf(),
+        world: None,
+        crs: SourceCrs {
+            crs: crs.map(str::to_string),
+            ..Default::default()
+        },
+        note: None,
+    }
+}
+
+fn write_world(path: &Path, g: &Georef) {
+    let text = [g.a, g.d, g.b, g.e, g.c, g.f]
+        .map(|v| format!("{v:.10}"))
+        .join("\n");
+    std::fs::write(path, text).unwrap();
+}
+
+/// A colour that says where in the project it is: 20 m squares of a checkerboard.
+fn checker(e: f64, n: f64) -> [u8; 4] {
+    let dark = ((e / 20.0).floor() as i64 + (n / 20.0).floor() as i64) % 2 == 0;
+    if dark {
+        [40, 60, 30, 255]
+    } else {
+        [220, 200, 150, 255]
+    }
+}
+
+fn near_a_checker_edge(e: f64, n: f64, margin: f64) -> bool {
+    let off = |v: f64| {
+        let r = v.rem_euclid(20.0);
+        r < margin || r > 20.0 - margin
+    };
+    off(e) || off(n)
+}
+
+#[test]
+fn a_world_file_reads_its_six_numbers_in_order() {
+    let g = Georef::parse_world_file("0.5\n0\n0\n-0,5\n758000.25\n9797999.75\n").unwrap();
+    assert_eq!((g.a, g.e, g.c, g.f), (0.5, -0.5, 758_000.25, 9_797_999.75));
+    assert!(g.is_north_up());
+    assert_eq!(
+        g.to_map(0.0, 0.0),
+        (758_000.0, 9_798_000.0),
+        "the first pixel's corner"
+    );
+    let (u, v) = g.to_image(758_010.0, 9_797_990.0);
+    assert!((u - 20.0).abs() < 1e-9 && (v - 20.0).abs() < 1e-9);
+    for bad in ["1 2 3", "a b c d e f", "1 0 0 0 5 6", "1 0 0 -1 5 6 7"] {
+        let e = Georef::parse_world_file(bad).unwrap_err();
+        assert!(e.starts_with("E_ORTOFOTO_GEORREF"), "{bad}: {e}");
+    }
+    let rotated = Georef {
+        a: 0.4,
+        d: 0.3,
+        b: 0.3,
+        e: -0.4,
+        c: 10.0,
+        f: 20.0,
+    };
+    assert!(!rotated.is_north_up());
+    let (x, y) = rotated.to_map(7.25, 3.5);
+    let (u, v) = rotated.to_image(x, y);
+    assert!((u - 7.25).abs() < 1e-9 && (v - 3.5).abs() < 1e-9);
+}
+
+#[test]
+fn the_world_file_is_found_beside_the_image() {
+    let dir = temp_dir("world");
+    let png = dir.join("foto.png");
+    std::fs::write(&png, b"").unwrap();
+    assert_eq!(world_file_beside(&png), None);
+    std::fs::write(dir.join("foto.pgw"), "1\n0\n0\n-1\n0\n0\n").unwrap();
+    assert_eq!(world_file_beside(&png), Some(dir.join("foto.pgw")));
+    let jpg = dir.join("otra.jpeg");
+    std::fs::write(dir.join("otra.wld"), "1\n0\n0\n-1\n0\n0\n").unwrap();
+    assert_eq!(world_file_beside(&jpg), Some(dir.join("otra.wld")));
+}
+
+/// Same CRS and north-up: the delivered pixels go in as they are, where the world file says.
+#[test]
+fn a_north_up_image_in_the_projects_crs_goes_in_untouched() {
+    let dir = temp_dir("directa");
+    let mut p = crate::demo_city::ciudad();
+    let b = p.terrain.as_ref().unwrap().bbox;
+    let px = 2.0;
+    let (w, h) = (
+        (b.width() / px).ceil() as u32,
+        (b.height() / px).ceil() as u32,
+    );
+    let g = Georef {
+        a: px,
+        d: 0.0,
+        b: 0.0,
+        e: -px,
+        c: b.xmin + 1.0,
+        f: b.ymax - 1.0,
+    };
+    let image = RgbaImage::from_fn(w, h, |x, y| {
+        let (e, n) = g.to_map(f64::from(x) + 0.5, f64::from(y) + 0.5);
+        image::Rgba(checker(e, n))
+    });
+    let png = dir.join("orto.png");
+    image.save(&png).unwrap();
+    write_world(&png.with_extension("pgw"), &g);
+    let project = dir.join("ciudad.redes");
+    let report =
+        import_orthophoto(&mut p, &project, &request(&png, Some("EPSG:32717")), false).unwrap();
+    assert_eq!(report.resampling_error_px, None);
+    assert!(report.resampling.starts_with("ninguno"));
+    assert_eq!((report.width_px, report.height_px), (w, h));
+    assert_eq!(report.metres_per_px, [2.0, 2.0]);
+    assert_eq!(report.extent[0], b.xmin);
+    assert_eq!(report.extent[3], b.ymax);
+    assert_eq!(report.terrain_coverage, Some(1.0));
+    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+    let photo = p.ortofoto.as_ref().expect("recorded");
+    let store = photo.store.as_ref().expect("opened");
+    let full = store.coarse(u32::MAX).unwrap();
+    assert_eq!(
+        full.image.as_raw(),
+        image.as_raw(),
+        "level 0 is the delivery, pixel for pixel"
+    );
+    let source = p.fuentes.last().unwrap();
+    assert_eq!(source.formato, "ortofoto");
+    assert!(
+        !source.archivo.contains(['/', '\\']),
+        "only the file name, never the delivery's folder: {}",
+        source.archivo
+    );
+}
+
+/// Another CRS: resampled through the control grid within a hundredth of a pixel, and the
+/// checkerboard lands on the project's coordinates.
+#[test]
+fn an_image_in_another_crs_is_reprojected_onto_the_project() {
+    let dir = temp_dir("reproyectada");
+    let mut p = crate::demo_city::ciudad();
+    let b = p.terrain.as_ref().unwrap().bbox;
+    let to_18 = Reprojection::new(
+        &Crs::parse("EPSG:32717").unwrap(),
+        &Crs::parse("EPSG:32718").unwrap(),
+        None,
+    )
+    .unwrap();
+    let from_18 = Reprojection::new(
+        &Crs::parse("EPSG:32718").unwrap(),
+        &Crs::parse("EPSG:32717").unwrap(),
+        None,
+    )
+    .unwrap();
+    let corners = [
+        to_18.apply(b.xmin, b.ymin),
+        to_18.apply(b.xmax, b.ymin),
+        to_18.apply(b.xmin, b.ymax),
+        to_18.apply(b.xmax, b.ymax),
+    ];
+    let (x0, x1) = corners
+        .iter()
+        .fold((f64::MAX, f64::MIN), |a, c| (a.0.min(c.0), a.1.max(c.0)));
+    let (y0, y1) = corners
+        .iter()
+        .fold((f64::MAX, f64::MIN), |a, c| (a.0.min(c.1), a.1.max(c.1)));
+    let px = 2.0;
+    let g = Georef {
+        a: px,
+        d: 0.0,
+        b: 0.0,
+        e: -px,
+        c: x0 + 1.0,
+        f: y1 - 1.0,
+    };
+    let (w, h) = (
+        ((x1 - x0) / px).ceil() as u32,
+        ((y1 - y0) / px).ceil() as u32,
+    );
+    let image = RgbaImage::from_fn(w, h, |x, y| {
+        let (sx, sy) = g.to_map(f64::from(x) + 0.5, f64::from(y) + 0.5);
+        let (e, n) = from_18.apply(sx, sy);
+        image::Rgba(checker(e, n))
+    });
+    let png = dir.join("orto18.png");
+    image.save(&png).unwrap();
+    write_world(&png.with_extension("pgw"), &g);
+    let report = import_orthophoto(
+        &mut p,
+        &dir.join("ciudad.redes"),
+        &request(&png, Some("EPSG:32718")),
+        false,
+    )
+    .unwrap();
+    let error = report.resampling_error_px.expect("resampled");
+    assert!(error < 0.01, "control grid error {error} px");
+    assert!(report.reprojection.is_some());
+    assert_eq!(report.declared_crs, "EPSG:32718");
+    let store = p.ortofoto.as_ref().unwrap().store.clone().unwrap();
+    let full = store.coarse(u32::MAX).unwrap();
+    let (mut checked, mut wrong) = (0, 0);
+    for i in 0..40 {
+        for j in 0..40 {
+            let e = b.xmin + (f64::from(i) + 0.37) / 40.0 * b.width();
+            let n = b.ymin + (f64::from(j) + 0.61) / 40.0 * b.height();
+            if near_a_checker_edge(e, n, 5.0) {
+                continue;
+            }
+            let got = full.sample(e, n);
+            let want = checker(e, n);
+            checked += 1;
+            if (got[0] - crate::ortho_file::srgb_to_linear(want[0])).abs() > 0.02 {
+                wrong += 1;
+            }
+        }
+    }
+    assert!(
+        checked > 300 && wrong == 0,
+        "{wrong} of {checked} points off"
+    );
+}
+
+#[test]
+fn the_crs_is_declared_never_assumed() {
+    let dir = temp_dir("sin-crs");
+    let mut p = crate::demo_city::ciudad();
+    let png = dir.join("a.png");
+    RgbaImage::from_pixel(10, 10, image::Rgba([1, 2, 3, 255]))
+        .save(&png)
+        .unwrap();
+    write_world(
+        &png.with_extension("pgw"),
+        &Georef {
+            a: 1.0,
+            d: 0.0,
+            b: 0.0,
+            e: -1.0,
+            c: 758_000.0,
+            f: 9_797_000.0,
+        },
+    );
+    let err =
+        import_orthophoto(&mut p, &dir.join("p.redes"), &request(&png, None), false).unwrap_err();
+    assert!(err.starts_with("E_CRS"), "{err}");
+    assert!(p.ortofoto.is_none());
+    std::fs::remove_file(png.with_extension("pgw")).unwrap();
+    let err = import_orthophoto(
+        &mut p,
+        &dir.join("p.redes"),
+        &request(&png, Some("EPSG:32717")),
+        false,
+    )
+    .unwrap_err();
+    assert!(err.starts_with("E_ORTOFOTO_GEORREF"), "{err}");
+    std::fs::write(dir.join("b.png"), b"no es una imagen").unwrap();
+    write_world(
+        &dir.join("b.pgw"),
+        &Georef {
+            a: 1.0,
+            d: 0.0,
+            b: 0.0,
+            e: -1.0,
+            c: 0.0,
+            f: 0.0,
+        },
+    );
+    let err = import_orthophoto(
+        &mut p,
+        &dir.join("p.redes"),
+        &request(&dir.join("b.png"), Some("EPSG:32717")),
+        false,
+    )
+    .unwrap_err();
+    assert!(err.starts_with("E_ORTOFOTO"), "{err}");
+}
+
+fn write_geotiff(path: &Path, epsg: u16, west: f64, north: f64, px: f64) {
+    use tiff::encoder::{TiffEncoder, colortype::RGB8};
+    use tiff::tags::Tag;
+    let (w, h) = (40u32, 30u32);
+    let data: Vec<u8> = (0..w * h).flat_map(|i| [(i % 200) as u8, 90, 60]).collect();
+    let mut enc = TiffEncoder::new(std::fs::File::create(path).unwrap()).unwrap();
+    let mut img = enc.new_image::<RGB8>(w, h).unwrap();
+    img.encoder()
+        .write_tag(Tag::ModelPixelScaleTag, &[px, px, 0.0][..])
+        .unwrap();
+    img.encoder()
+        .write_tag(
+            Tag::ModelTiepointTag,
+            &[0.0, 0.0, 0.0, west, north, 0.0][..],
+        )
+        .unwrap();
+    img.encoder()
+        .write_tag(
+            Tag::GeoKeyDirectoryTag,
+            &[1u16, 1, 0, 2, 1024, 0, 1, 1, 3072, 0, 1, epsg][..],
+        )
+        .unwrap();
+    img.write_data(&data).unwrap();
+}
+
+#[test]
+fn a_geotiff_says_where_it_lies_and_its_crs() {
+    let dir = temp_dir("geotiff");
+    let tif = dir.join("orto.tif");
+    write_geotiff(&tif, 32717, 758_100.0, 9_797_200.0, 0.5);
+    let tags = read_geotiff_tags(&tif).unwrap();
+    assert_eq!(tags.crs.as_deref(), Some("EPSG:32717"));
+    let g = tags.georef.unwrap();
+    assert_eq!(
+        g.to_map(0.0, 0.0),
+        (758_100.0, 9_797_200.0),
+        "tie point at the corner"
+    );
+    let mut p = crate::demo_city::ciudad();
+    let err = import_orthophoto(
+        &mut p,
+        &dir.join("p.redes"),
+        &request(&tif, Some("EPSG:32718")),
+        false,
+    )
+    .unwrap_err();
+    assert!(err.starts_with("E_CRS") && err.contains("GeoTIFF"), "{err}");
+    let report =
+        import_orthophoto(&mut p, &dir.join("p.redes"), &request(&tif, None), false).unwrap();
+    assert_eq!(report.source_format, "geotiff");
+    assert_eq!(report.declared_crs, "EPSG:32717");
+    assert_eq!(report.extent[0], 758_100.0);
+    let again = import_orthophoto(
+        &mut p,
+        &dir.join("p.redes"),
+        &request(&tif, Some("EPSG:32717")),
+        false,
+    )
+    .unwrap();
+    assert_eq!(again.replaces.as_deref(), Some("orto.tif"));
+}
+
+/// A photo over part of the site: the report says how much terrain it covers and which network
+/// points fall off it.
+#[test]
+fn a_photo_that_misses_part_of_the_site_says_so() {
+    let dir = temp_dir("parcial");
+    let mut p = crate::demo_city::ciudad();
+    let b = p.terrain.as_ref().unwrap().bbox;
+    let half_w = b.width() / 2.0;
+    let px = 4.0;
+    let g = Georef {
+        a: px,
+        d: 0.0,
+        b: 0.0,
+        e: -px,
+        c: b.xmin + px / 2.0,
+        f: b.ymax - px / 2.0,
+    };
+    let png = dir.join("mitad.png");
+    RgbaImage::from_pixel(
+        (half_w / px) as u32,
+        (b.height() / px) as u32,
+        image::Rgba([9, 9, 9, 255]),
+    )
+    .save(&png)
+    .unwrap();
+    write_world(&png.with_extension("pgw"), &g);
+    let report = import_orthophoto(
+        &mut p,
+        &dir.join("p.redes"),
+        &request(&png, Some("EPSG:32717")),
+        true,
+    )
+    .unwrap();
+    let coverage = report.terrain_coverage.unwrap();
+    assert!((0.3..0.7).contains(&coverage), "{coverage}");
+    assert!(report.network_outside > 0 && !report.network_outside_codes.is_empty());
+    let codes: Vec<&str> = report.warnings.iter().map(|w| w.0).collect();
+    assert_eq!(
+        codes,
+        ["W_ORTOFOTO_NO_CUBRE_TERRENO", "W_ORTOFOTO_NO_CUBRE_RED"]
+    );
+    assert!(p.ortofoto.is_none(), "--dry-run changes nothing");
+    assert!(report.file.is_none());
+    let written = std::fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .any(|e| e.file_name().to_string_lossy().ends_with("redes-ortofoto"));
+    assert!(!written, "--dry-run writes nothing");
+}
+
+#[test]
+fn the_photo_mixes_over_the_terrain_as_the_settings_say() {
+    let base = [0.4, 0.5, 0.3];
+    let photo = [0.8, 0.2, 0.1, 1.0];
+    let alone = PhotoSettings::default();
+    assert!(!alone.shading);
+    assert_eq!(colour_with_photo(base, 0.5, photo, &alone), [0.8, 0.2, 0.1]);
+    let shaded = PhotoSettings {
+        shading: true,
+        ..alone
+    };
+    let c = colour_with_photo(base, 0.5, photo, &shaded);
+    assert!((c[0] - 0.4).abs() < 1e-6 && (c[1] - 0.1).abs() < 1e-6 && (c[2] - 0.05).abs() < 1e-6);
+    let none = [0.0, 0.0, 0.0, 0.0];
+    assert_eq!(
+        colour_with_photo(base, 0.5, none, &alone),
+        [0.2, 0.25, 0.15]
+    );
+    let half = PhotoSettings {
+        opacity: 0.5,
+        ..alone
+    };
+    let c = colour_with_photo(base, 1.0, photo, &half);
+    assert!((c[0] - 0.6).abs() < 1e-6 && (c[1] - 0.35).abs() < 1e-6);
+    assert_eq!(fmt_resolution(0.25), "0,25");
+    assert_eq!(fmt_resolution(2.0), "2");
+}
+
+/// The city with a photo of one colour over all of its terrain, imported beside `dir/p.redes`.
+fn city_with_photo(dir: &Path, colour: [u8; 4]) -> Project {
+    let mut p = crate::demo_city::ciudad();
+    let b = p.terrain.as_ref().unwrap().bbox;
+    let px = 4.0;
+    let png = dir.join("toda.png");
+    RgbaImage::from_pixel(
+        (b.width() / px).ceil() as u32,
+        (b.height() / px).ceil() as u32,
+        image::Rgba(colour),
+    )
+    .save(&png)
+    .unwrap();
+    write_world(
+        &png.with_extension("pgw"),
+        &Georef {
+            a: px,
+            d: 0.0,
+            b: 0.0,
+            e: -px,
+            c: b.xmin + px / 2.0,
+            f: b.ymax - px / 2.0,
+        },
+    );
+    import_orthophoto(
+        &mut p,
+        &dir.join("p.redes"),
+        &request(&png, Some("EPSG:32717")),
+        false,
+    )
+    .unwrap();
+    p
+}
+
+fn terrain_fills(p: &Project, look: crate::terrain_look::TerrainLook) -> Vec<[f32; 4]> {
+    let mut cam = crate::view::Camera::default();
+    cam.fit(p);
+    let layers = crate::view::Layers {
+        terreno: true,
+        ..Default::default()
+    };
+    let opts = crate::view::Opciones {
+        terrain_look: Some(look),
+        ..Default::default()
+    };
+    let scene = crate::view::build_with_library(
+        p,
+        p.terrain.as_ref(),
+        &cam,
+        layers,
+        None,
+        &opts,
+        &crate::view::ModelPieces::new(),
+        &Default::default(),
+    );
+    scene
+        .prims
+        .iter()
+        .filter_map(|prim| match prim {
+            crate::view::Prim::Poly { fill, .. } => Some(*fill),
+            _ => None,
+        })
+        .collect()
+}
+
+/// F21-03: the painter draws the coarse photo over its triangles; off, the terrain's colour.
+#[test]
+fn the_painter_drapes_the_coarse_photo() {
+    let dir = temp_dir("pintor");
+    let p = city_with_photo(&dir, [220, 40, 40, 255]);
+    let flat = crate::terrain_look::TerrainLook {
+        shading: false,
+        ..Default::default()
+    };
+    let reddish = |fills: &[[f32; 4]]| fills.iter().filter(|f| f[0] > 2.0 * f[1]).count();
+    let on = terrain_fills(&p, flat);
+    assert!(
+        reddish(&on) > on.len() / 2,
+        "{} of {}",
+        reddish(&on),
+        on.len()
+    );
+    let off = terrain_fills(
+        &p,
+        crate::terrain_look::TerrainLook {
+            photo: PhotoSettings {
+                shown: false,
+                ..Default::default()
+            },
+            ..flat
+        },
+    );
+    assert_eq!(reddish(&off), 0);
+}
+
+/// The photo goes with the project: saved and opened again it draws, a copy saved elsewhere
+/// takes its file along, and without the file the project opens and says why.
+#[test]
+fn the_photo_survives_save_load_and_a_copy_elsewhere() {
+    let dir = temp_dir("guardar");
+    let p = city_with_photo(&dir, [10, 200, 10, 255]);
+    let path = dir.join("p.redes");
+    crate::project_io::save(&p, &path).unwrap();
+    let loaded = crate::project_io::load(&path).unwrap();
+    let photo = loaded.ortofoto.as_ref().expect("recorded");
+    assert!(photo.store.is_some() && photo.problem.is_none());
+    assert_eq!(photo.summary(), "toda.png · 4 m/px · EPSG:32717");
+    let elsewhere = temp_dir("guardar-otro").join("q.redes");
+    crate::project_io::save(&loaded, &elsewhere).unwrap();
+    let copy = crate::project_io::load(&elsewhere).unwrap();
+    assert!(
+        copy.ortofoto.as_ref().unwrap().store.is_some(),
+        "the file went along"
+    );
+    std::fs::remove_file(crate::ortho_file::path_beside(&path, &photo.data.blake3)).unwrap();
+    let orphan = crate::project_io::load(&path).unwrap();
+    let problem = orphan.ortofoto.as_ref().unwrap().problem.clone().unwrap();
+    assert!(problem.starts_with("E_ORTOFOTO_INVALIDA"), "{problem}");
+}

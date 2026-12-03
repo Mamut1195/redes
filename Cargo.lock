@@ -2637,9 +2637,11 @@ name = "redes-core"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "image",
  "serde",
  "serde_json",
  "spade",
+ "tiff",
 ]
 
 [[package]]

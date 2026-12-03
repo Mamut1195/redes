@@ -1,0 +1,905 @@
+//! The orthophoto's own file next to the `.redes` (F21-03), presentation only (D21).
+//!
+//! `<stem>.<hash16>.redes-ortofoto` (`redes.ortofoto/1`) holds the image already placed north-up
+//! in the project's CRS, cut into a pyramid of tiles: level 0 at the delivered resolution, each
+//! next level halving it until the whole image fits one tile. Every tile is stored with a border
+//! of [`BORDER_PX`] pixels taken from its neighbours, so filtering across tiles shows no seams.
+//! Layout, little-endian:
+//!
+//! - header: magic `REDESORT`, format version, reserved, index length and the BLAKE3 hash of the
+//!   index (the `.redes` cites that hash);
+//! - index: placement (west, north, metres per pixel across and down), the levels and, for every
+//!   tile, where its bytes are, its codec and the first 16 bytes of their BLAKE3 hash;
+//! - payloads: JPEG for an opaque tile, PNG for one with transparent pixels, nothing for an empty
+//!   one.
+//!
+//! The index covers the tiles' hashes, so the cited hash covers the whole content while the app
+//! reads only the index at opening and each tile when it needs it: a 20 000 × 20 000 image never
+//! sits in memory. Written by temporary and rename, like the terrain's file.
+
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
+
+use image::ImageEncoder;
+use serde::{Deserialize, Serialize};
+
+/// The pixel types of the tiles, for the app (which does not depend on `image` itself).
+pub use image::{Rgba, RgbaImage};
+
+pub const ORTHO_FORMAT: &str = "redes.ortofoto/1";
+const MAGIC: &[u8; 8] = b"REDESORT";
+const FORMAT_VERSION: u32 = 1;
+const EXT: &str = "redes-ortofoto";
+const HEADER_BYTES: usize = 8 + 4 + 4 + 8 + 32;
+/// Inner side of a tile, in pixels of its level.
+pub const TILE_PX: u32 = 256;
+/// Pixels of the neighbours each tile carries on every side.
+pub const BORDER_PX: u32 = 4;
+/// Side of a stored tile: the inner tile and its border.
+pub const SLOT_PX: u32 = TILE_PX + 2 * BORDER_PX;
+const JPEG_QUALITY: u8 = 90;
+/// An index larger than this is not an orthophoto's (a 100 000-pixel image has ~200 000 tiles).
+const MAX_INDEX_BYTES: u64 = 64 * 1024 * 1024;
+const TILE_ENTRY_BYTES: usize = 8 + 4 + 1 + 16;
+
+/// What the `.redes` says of its orthophoto file.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OrthoDataRef {
+    #[serde(rename = "formato")]
+    pub format: String,
+    #[serde(rename = "archivo", serialize_with = "serialize_file_name")]
+    pub file: String,
+    /// BLAKE3 of the file's index, which carries the hash of every tile.
+    pub blake3: String,
+    #[serde(rename = "niveles")]
+    pub levels: u32,
+    #[serde(rename = "teselas")]
+    pub tiles: u32,
+    pub bytes: u64,
+}
+
+thread_local! {
+    /// The file name a save on this thread gives the orthophoto (the project's stem may change).
+    static SAVED_NAME: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `serialize` with `name` as the orthophoto file the project cites.
+pub(crate) fn naming<R>(name: Option<String>, serialize: impl FnOnce() -> R) -> R {
+    SAVED_NAME.with(|c| *c.borrow_mut() = name);
+    let out = serialize();
+    SAVED_NAME.with(|c| *c.borrow_mut() = None);
+    out
+}
+
+fn serialize_file_name<S: serde::Serializer>(file: &str, s: S) -> Result<S::Ok, S::Error> {
+    match SAVED_NAME.with(|c| c.borrow().clone()) {
+        Some(name) => s.serialize_str(&name),
+        None => s.serialize_str(file),
+    }
+}
+
+fn invalid(what: impl std::fmt::Display) -> String {
+    format!("E_ORTOFOTO_INVALIDA: {what}")
+}
+
+fn io_error(path: &Path, e: std::io::Error) -> String {
+    format!("E_IO_PERMISSION: {}: {e}", path.display())
+}
+
+fn stem_of(project: &Path) -> String {
+    project
+        .file_stem()
+        .map_or_else(|| "proyecto".into(), |s| s.to_string_lossy().into_owned())
+}
+
+/// The file name of the orthophoto with index hash `hash` beside `project`.
+pub fn file_name(project: &Path, hash: &str) -> String {
+    format!("{}.{}.{EXT}", stem_of(project), &hash[..16.min(hash.len())])
+}
+
+/// Where the orthophoto with index hash `hash` lives beside `project`.
+pub fn path_beside(project: &Path, hash: &str) -> PathBuf {
+    project.with_file_name(file_name(project, hash))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Placement and tiles
+
+/// Where level 0 lies in the project's CRS: north-up, its first pixel's north-west corner and
+/// the metres a pixel spans across (east) and down (south).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Placement {
+    pub west: f64,
+    pub north: f64,
+    pub px_x: f64,
+    pub px_y: f64,
+}
+
+/// A tile of the pyramid: its level (0 is the delivered resolution) and its column and row
+/// (row 0 is the north).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct PhotoTile {
+    pub level: u8,
+    pub tx: u32,
+    pub ty: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum TileCodec {
+    /// Every pixel transparent: nothing is stored and nothing drawn.
+    Empty = 0,
+    Jpeg = 1,
+    Png = 2,
+}
+
+impl TileCodec {
+    fn from_byte(b: u8) -> Option<TileCodec> {
+        Some(match b {
+            0 => TileCodec::Empty,
+            1 => TileCodec::Jpeg,
+            2 => TileCodec::Png,
+            _ => return None,
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct TileEntry {
+    offset: u64,
+    len: u32,
+    codec: TileCodec,
+    hash: [u8; 16],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LevelInfo {
+    pub width: u32,
+    pub height: u32,
+    pub tiles_x: u32,
+    pub tiles_y: u32,
+    first: u32,
+}
+
+impl LevelInfo {
+    fn new(width: u32, height: u32, first: u32) -> LevelInfo {
+        LevelInfo {
+            width,
+            height,
+            tiles_x: width.div_ceil(TILE_PX).max(1),
+            tiles_y: height.div_ceil(TILE_PX).max(1),
+            first,
+        }
+    }
+
+    fn tile_count(&self) -> u32 {
+        self.tiles_x * self.tiles_y
+    }
+}
+
+/// The sizes of every level of an image of `width` × `height`: halving until it fits one tile.
+fn level_sizes(width: u32, height: u32) -> Vec<(u32, u32)> {
+    let mut sizes = vec![(width.max(1), height.max(1))];
+    while let Some(&(w, h)) = sizes.last()
+        && (w > TILE_PX || h > TILE_PX)
+    {
+        sizes.push((w.div_ceil(2), h.div_ceil(2)));
+    }
+    sizes
+}
+
+/// The table of contents of an orthophoto file: placement, levels and tiles.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OrthoIndex {
+    pub placement: Placement,
+    pub levels: Vec<LevelInfo>,
+    tiles: Vec<TileEntry>,
+}
+
+impl OrthoIndex {
+    pub fn width(&self) -> u32 {
+        self.levels[0].width
+    }
+
+    pub fn height(&self) -> u32 {
+        self.levels[0].height
+    }
+
+    pub fn tile_count(&self) -> usize {
+        self.tiles.len()
+    }
+
+    /// The one tile of the coarsest level.
+    pub fn root(&self) -> PhotoTile {
+        PhotoTile {
+            level: (self.levels.len() - 1) as u8,
+            tx: 0,
+            ty: 0,
+        }
+    }
+
+    fn entry(&self, t: PhotoTile) -> Option<&TileEntry> {
+        let l = self.levels.get(t.level as usize)?;
+        if t.tx >= l.tiles_x || t.ty >= l.tiles_y {
+            return None;
+        }
+        self.tiles.get((l.first + t.ty * l.tiles_x + t.tx) as usize)
+    }
+
+    pub fn exists(&self, t: PhotoTile) -> bool {
+        self.entry(t).is_some()
+    }
+
+    /// Every pixel of the tile is transparent (and so are all its descendants').
+    pub fn is_empty(&self, t: PhotoTile) -> bool {
+        self.entry(t).is_none_or(|e| e.codec == TileCodec::Empty)
+    }
+
+    /// Metres one pixel of `level` spans (the larger of its two sides).
+    pub fn texel_m(&self, level: u8) -> f64 {
+        self.placement.px_x.max(self.placement.px_y) * f64::from(1u32 << level)
+    }
+
+    /// West, south, east and north of the whole image in the project's CRS.
+    pub fn extent(&self) -> [f64; 4] {
+        let p = self.placement;
+        [
+            p.west,
+            p.north - p.px_y * f64::from(self.height()),
+            p.west + p.px_x * f64::from(self.width()),
+            p.north,
+        ]
+    }
+
+    /// West, south, east and north of a tile's inner square, clipped to the image.
+    pub fn tile_extent(&self, t: PhotoTile) -> [f64; 4] {
+        let p = self.placement;
+        let scale = f64::from(1u32 << t.level);
+        let (w, h) = (f64::from(self.width()), f64::from(self.height()));
+        let side = f64::from(TILE_PX) * scale;
+        let x0 = (f64::from(t.tx) * side).min(w);
+        let x1 = (f64::from(t.tx + 1) * side).min(w);
+        let y0 = (f64::from(t.ty) * side).min(h);
+        let y1 = (f64::from(t.ty + 1) * side).min(h);
+        [
+            p.west + x0 * p.px_x,
+            p.north - y1 * p.px_y,
+            p.west + x1 * p.px_x,
+            p.north - y0 * p.px_y,
+        ]
+    }
+
+    /// The tiles of the next finer level under `t` that exist.
+    pub fn children(&self, t: PhotoTile) -> Vec<PhotoTile> {
+        if t.level == 0 {
+            return Vec::new();
+        }
+        let level = t.level - 1;
+        let mut out = Vec::with_capacity(4);
+        for ty in [2 * t.ty, 2 * t.ty + 1] {
+            for tx in [2 * t.tx, 2 * t.tx + 1] {
+                let c = PhotoTile { level, tx, ty };
+                if self.exists(c) {
+                    out.push(c);
+                }
+            }
+        }
+        out
+    }
+
+    pub fn parent(&self, t: PhotoTile) -> Option<PhotoTile> {
+        ((t.level as usize) + 1 < self.levels.len()).then_some(PhotoTile {
+            level: t.level + 1,
+            tx: t.tx / 2,
+            ty: t.ty / 2,
+        })
+    }
+
+    fn write(&self, w: &mut impl Write) -> std::io::Result<()> {
+        for v in [
+            self.placement.west,
+            self.placement.north,
+            self.placement.px_x,
+            self.placement.px_y,
+        ] {
+            w.write_all(&v.to_le_bytes())?;
+        }
+        w.write_all(&(self.levels.len() as u32).to_le_bytes())?;
+        for l in &self.levels {
+            w.write_all(&l.width.to_le_bytes())?;
+            w.write_all(&l.height.to_le_bytes())?;
+        }
+        for t in &self.tiles {
+            w.write_all(&t.offset.to_le_bytes())?;
+            w.write_all(&t.len.to_le_bytes())?;
+            w.write_all(&[t.codec as u8])?;
+            w.write_all(&t.hash)?;
+        }
+        Ok(())
+    }
+
+    fn to_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        self.write(&mut out).expect("writing to memory");
+        out
+    }
+
+    /// Reads an index, checking every count against the bytes there are and every tile against
+    /// the payloads' length.
+    fn parse(bytes: &[u8], payload_len: u64) -> Result<OrthoIndex, String> {
+        let mut r = Cursor { bytes, at: 0 };
+        let placement = Placement {
+            west: r.f64()?,
+            north: r.f64()?,
+            px_x: r.f64()?,
+            px_y: r.f64()?,
+        };
+        let finite = [
+            placement.west,
+            placement.north,
+            placement.px_x,
+            placement.px_y,
+        ]
+        .iter()
+        .all(|v| v.is_finite());
+        if !finite || placement.px_x <= 0.0 || placement.px_y <= 0.0 {
+            return Err(invalid("ubicación de la imagen no válida"));
+        }
+        let level_count = r.u32()? as usize;
+        if level_count == 0 || level_count > 32 || level_count * 8 > r.left() {
+            return Err(invalid("número de niveles no válido"));
+        }
+        let mut levels = Vec::with_capacity(level_count);
+        let mut first = 0u64;
+        for _ in 0..level_count {
+            let (w, h) = (r.u32()?, r.u32()?);
+            let level = LevelInfo::new(w, h, first as u32);
+            first += u64::from(level.tile_count());
+            levels.push(level);
+        }
+        let expected = level_sizes(levels[0].width, levels[0].height);
+        if expected.len() != levels.len()
+            || expected
+                .iter()
+                .zip(&levels)
+                .any(|(&(w, h), l)| (w, h) != (l.width, l.height))
+        {
+            return Err(invalid("los niveles no son los de la imagen"));
+        }
+        if first as usize * TILE_ENTRY_BYTES != r.left() {
+            return Err(invalid("la tabla de teselas no tiene el largo esperado"));
+        }
+        let mut tiles = Vec::with_capacity(first as usize);
+        for _ in 0..first {
+            let offset = r.u64()?;
+            let len = r.u32()?;
+            let codec =
+                TileCodec::from_byte(r.u8()?).ok_or_else(|| invalid("códec desconocido"))?;
+            let hash: [u8; 16] = r.take(16)?.try_into().expect("16 bytes");
+            let empty_ok = codec != TileCodec::Empty || len == 0;
+            if !empty_ok || offset.saturating_add(u64::from(len)) > payload_len {
+                return Err(invalid("una tesela cae fuera del archivo"));
+            }
+            tiles.push(TileEntry {
+                offset,
+                len,
+                codec,
+                hash,
+            });
+        }
+        Ok(OrthoIndex {
+            placement,
+            levels,
+            tiles,
+        })
+    }
+}
+
+struct Cursor<'a> {
+    bytes: &'a [u8],
+    at: usize,
+}
+
+impl Cursor<'_> {
+    fn left(&self) -> usize {
+        self.bytes.len() - self.at
+    }
+    fn take(&mut self, n: usize) -> Result<&[u8], String> {
+        if n > self.left() {
+            return Err(invalid("índice truncado"));
+        }
+        let s = &self.bytes[self.at..self.at + n];
+        self.at += n;
+        Ok(s)
+    }
+    fn u8(&mut self) -> Result<u8, String> {
+        Ok(self.take(1)?[0])
+    }
+    fn u32(&mut self) -> Result<u32, String> {
+        Ok(u32::from_le_bytes(self.take(4)?.try_into().expect("4")))
+    }
+    fn u64(&mut self) -> Result<u64, String> {
+        Ok(u64::from_le_bytes(self.take(8)?.try_into().expect("8")))
+    }
+    fn f64(&mut self) -> Result<f64, String> {
+        Ok(f64::from_le_bytes(self.take(8)?.try_into().expect("8")))
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Building the pyramid
+
+/// The pyramid built in memory: its index and every tile's bytes, ready to write.
+pub struct BuiltPyramid {
+    pub index: OrthoIndex,
+    payloads: Vec<Vec<u8>>,
+    pub hash: blake3::Hash,
+}
+
+impl BuiltPyramid {
+    pub fn file_bytes(&self) -> u64 {
+        (HEADER_BYTES + self.index.to_bytes().len()) as u64
+            + self.payloads.iter().map(|p| p.len() as u64).sum::<u64>()
+    }
+}
+
+/// Cuts `level0` (placed by `placement`) into the pyramid: each level is encoded on every core
+/// and then halved into the next, so only one full level and the next sit in memory.
+pub fn build_pyramid(level0: RgbaImage, placement: Placement) -> BuiltPyramid {
+    let sizes = level_sizes(level0.width(), level0.height());
+    let mut levels = Vec::with_capacity(sizes.len());
+    let mut first = 0u32;
+    for &(w, h) in &sizes {
+        let l = LevelInfo::new(w, h, first);
+        first += l.tile_count();
+        levels.push(l);
+    }
+    let mut tiles = Vec::with_capacity(first as usize);
+    let mut payloads = Vec::with_capacity(first as usize);
+    let mut offset = 0u64;
+    let mut image = level0;
+    for (k, level) in levels.iter().enumerate() {
+        for (codec, bytes) in encode_level(&image, level) {
+            let hash = blake3::hash(&bytes);
+            tiles.push(TileEntry {
+                offset,
+                len: bytes.len() as u32,
+                codec,
+                hash: hash.as_bytes()[..16].try_into().expect("16"),
+            });
+            offset += bytes.len() as u64;
+            payloads.push(bytes);
+        }
+        if k + 1 < levels.len() {
+            image = halve(&image);
+        }
+    }
+    let index = OrthoIndex {
+        placement,
+        levels,
+        tiles,
+    };
+    let hash = blake3::hash(&index.to_bytes());
+    BuiltPyramid {
+        index,
+        payloads,
+        hash,
+    }
+}
+
+fn encode_level(image: &RgbaImage, level: &LevelInfo) -> Vec<(TileCodec, Vec<u8>)> {
+    let count = level.tile_count() as usize;
+    let workers = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(count)
+        .max(1);
+    let per = count.div_ceil(workers);
+    std::thread::scope(|scope| {
+        let jobs: Vec<_> = (0..workers)
+            .map(|w| {
+                scope.spawn(move || {
+                    (w * per..((w + 1) * per).min(count))
+                        .map(|i| {
+                            let (tx, ty) = (i as u32 % level.tiles_x, i as u32 / level.tiles_x);
+                            encode_tile(&cut_tile(image, tx, ty))
+                        })
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        jobs.into_iter()
+            .flat_map(|j| j.join().expect("encoding a tile does not panic"))
+            .collect()
+    })
+}
+
+/// The stored square of tile (`tx`, `ty`): its inner pixels and the border from the
+/// neighbours; what falls outside the image is transparent.
+pub fn cut_tile(image: &RgbaImage, tx: u32, ty: u32) -> RgbaImage {
+    let mut out = RgbaImage::new(SLOT_PX, SLOT_PX);
+    let x0 = i64::from(tx * TILE_PX) - i64::from(BORDER_PX);
+    let y0 = i64::from(ty * TILE_PX) - i64::from(BORDER_PX);
+    let (w, h) = (i64::from(image.width()), i64::from(image.height()));
+    for y in 0..SLOT_PX {
+        let sy = y0 + i64::from(y);
+        if sy < 0 || sy >= h {
+            continue;
+        }
+        for x in 0..SLOT_PX {
+            let sx = x0 + i64::from(x);
+            if sx < 0 || sx >= w {
+                continue;
+            }
+            out.put_pixel(x, y, *image.get_pixel(sx as u32, sy as u32));
+        }
+    }
+    out
+}
+
+fn encode_tile(tile: &RgbaImage) -> (TileCodec, Vec<u8>) {
+    let alphas = tile.pixels().map(|p| p.0[3]);
+    let (mut any, mut all) = (false, true);
+    for a in alphas {
+        any |= a > 0;
+        all &= a == 255;
+    }
+    if !any {
+        return (TileCodec::Empty, Vec::new());
+    }
+    let mut bytes = Vec::new();
+    if all {
+        let rgb: Vec<u8> = tile
+            .pixels()
+            .flat_map(|p| [p.0[0], p.0[1], p.0[2]])
+            .collect();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, JPEG_QUALITY)
+            .write_image(
+                &rgb,
+                tile.width(),
+                tile.height(),
+                image::ExtendedColorType::Rgb8,
+            )
+            .expect("encoding to memory");
+        (TileCodec::Jpeg, bytes)
+    } else {
+        image::codecs::png::PngEncoder::new_with_quality(
+            &mut bytes,
+            image::codecs::png::CompressionType::Fast,
+            image::codecs::png::FilterType::Adaptive,
+        )
+        .write_image(
+            tile.as_raw(),
+            tile.width(),
+            tile.height(),
+            image::ExtendedColorType::Rgba8,
+        )
+        .expect("encoding to memory");
+        (TileCodec::Png, bytes)
+    }
+}
+
+/// Half the image across and down: each pixel the average of its 2 × 2, its colour weighted by
+/// alpha so the transparent edge does not darken the photo; a missing pixel past an odd edge
+/// counts as transparent.
+pub fn halve(image: &RgbaImage) -> RgbaImage {
+    let (w, h) = (image.width(), image.height());
+    let (nw, nh) = (w.div_ceil(2).max(1), h.div_ceil(2).max(1));
+    let mut out = RgbaImage::new(nw, nh);
+    for y in 0..nh {
+        for x in 0..nw {
+            let mut sum = [0u32; 4];
+            for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                let (sx, sy) = (2 * x + dx, 2 * y + dy);
+                if sx >= w || sy >= h {
+                    continue;
+                }
+                let p = image.get_pixel(sx, sy).0;
+                let a = u32::from(p[3]);
+                for k in 0..3 {
+                    sum[k] += u32::from(p[k]) * a;
+                }
+                sum[3] += a;
+            }
+            let mean = |c: u32| (c + sum[3] / 2).checked_div(sum[3]).unwrap_or(0) as u8;
+            let px = [
+                mean(sum[0]),
+                mean(sum[1]),
+                mean(sum[2]),
+                ((sum[3] + 2) / 4) as u8,
+            ];
+            out.put_pixel(x, y, image::Rgba(px));
+        }
+    }
+    out
+}
+
+/// Writes the pyramid beside `project` (unless that content is there already) and returns what
+/// the `.redes` cites.
+pub fn store(project: &Path, built: &BuiltPyramid) -> Result<OrthoDataRef, String> {
+    let hex = built.hash.to_hex().to_string();
+    let path = path_beside(project, &hex);
+    if !header_matches(&path, built.hash.as_bytes()) {
+        let index = built.index.to_bytes();
+        crate::atomic_file::write_atomic_streamed(&path, |w| {
+            w.write_all(MAGIC)?;
+            w.write_all(&FORMAT_VERSION.to_le_bytes())?;
+            w.write_all(&0u32.to_le_bytes())?;
+            w.write_all(&(index.len() as u64).to_le_bytes())?;
+            w.write_all(built.hash.as_bytes())?;
+            w.write_all(&index)?;
+            built.payloads.iter().try_for_each(|p| w.write_all(p))
+        })
+        .map_err(|e| io_error(&path, e))?;
+    }
+    Ok(OrthoDataRef {
+        format: ORTHO_FORMAT.into(),
+        file: file_name(project, &hex),
+        blake3: hex,
+        levels: built.index.levels.len() as u32,
+        tiles: built.index.tile_count() as u32,
+        bytes: built.file_bytes(),
+    })
+}
+
+fn header_matches(path: &Path, hash: &[u8; 32]) -> bool {
+    let Ok(mut f) = File::open(path) else {
+        return false;
+    };
+    let mut header = [0u8; HEADER_BYTES];
+    f.read_exact(&mut header).is_ok() && &header[..8] == MAGIC && &header[24..56] == hash
+}
+
+/// Puts the orthophoto `cited` beside `project`: nothing if it is there, else a copy (by
+/// temporary and rename) from `from`, where the project was opened. Returns the file name.
+pub fn place_beside(project: &Path, cited: &OrthoDataRef, from: Option<&Path>) -> Option<String> {
+    let hash = parse_hex(&cited.blake3)?;
+    let target = path_beside(project, &cited.blake3);
+    if header_matches(&target, &hash) {
+        return Some(file_name(project, &cited.blake3));
+    }
+    let source = from.filter(|f| header_matches(f, &hash))?;
+    let copied = crate::atomic_file::write_atomic_streamed(&target, |w| {
+        std::io::copy(&mut File::open(source)?, w).map(|_| ())
+    });
+    copied.ok().map(|_| file_name(project, &cited.blake3))
+}
+
+/// Removes the orthophoto files of `project`'s stem other than the one with hash `keep`.
+pub fn remove_stale(project: &Path, keep: Option<&str>) {
+    let dir = match project.parent() {
+        Some(d) if !d.as_os_str().is_empty() => d,
+        _ => Path::new("."),
+    };
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let stem = stem_of(project);
+    let kept = keep.map(|k| &k[..16.min(k.len())]);
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(rest) = name
+            .strip_prefix(stem.as_str())
+            .and_then(|r| r.strip_prefix('.'))
+        else {
+            continue;
+        };
+        let Some((hash, ext)) = rest.split_once('.') else {
+            continue;
+        };
+        let ours = ext == EXT && hash.len() == 16 && hash.bytes().all(|b| b.is_ascii_hexdigit());
+        if ours && kept != Some(hash) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+fn parse_hex(hex: &str) -> Option<[u8; 32]> {
+    if hex.len() != 64 {
+        return None;
+    }
+    let mut out = [0u8; 32];
+    for (i, b) in out.iter_mut().enumerate() {
+        *b = u8::from_str_radix(hex.get(2 * i..2 * i + 2)?, 16).ok()?;
+    }
+    Some(out)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reading
+
+/// An opened orthophoto file: its index in memory and each tile read when asked.
+#[derive(Debug)]
+pub struct OrthoStore {
+    pub path: PathBuf,
+    pub index: OrthoIndex,
+    payload_start: u64,
+    file: Mutex<File>,
+    coarse: OnceLock<Option<Arc<CoarsePhoto>>>,
+}
+
+impl OrthoStore {
+    /// Opens `path` and checks it is the file the project cites (`hash`): magic, version, the
+    /// index's hash and every tile's place. The tiles' own hashes are checked as they are read.
+    pub fn open(path: &Path, hash: &str) -> Result<OrthoStore, String> {
+        let mut file = File::open(path)
+            .map_err(|e| invalid(format!("falta el archivo {}: {e}", path.display())))?;
+        let total = file.metadata().map(|m| m.len()).unwrap_or(0);
+        let mut header = [0u8; HEADER_BYTES];
+        file.read_exact(&mut header)
+            .map_err(|_| invalid("cabecera truncada"))?;
+        if &header[..8] != MAGIC {
+            return Err(invalid("no es un archivo redes.ortofoto"));
+        }
+        let version = u32::from_le_bytes(header[8..12].try_into().expect("4"));
+        if version != FORMAT_VERSION {
+            return Err(invalid(format!(
+                "versión {version}; esta app lee la {FORMAT_VERSION}"
+            )));
+        }
+        let index_len = u64::from_le_bytes(header[16..24].try_into().expect("8"));
+        if index_len > MAX_INDEX_BYTES || HEADER_BYTES as u64 + index_len > total {
+            return Err(invalid("índice truncado o desmedido"));
+        }
+        let mut index = vec![0u8; index_len as usize];
+        file.read_exact(&mut index)
+            .map_err(|_| invalid("índice truncado"))?;
+        let computed = blake3::hash(&index);
+        if computed.as_bytes()[..] != header[24..56] {
+            return Err(invalid("el índice no cuadra con su hash: archivo dañado"));
+        }
+        if computed.to_hex().as_str() != hash {
+            return Err(invalid(
+                "es de otra ortofoto (el hash no es el que cita el .redes)",
+            ));
+        }
+        let payload_start = HEADER_BYTES as u64 + index_len;
+        let index = OrthoIndex::parse(&index, total - payload_start)?;
+        Ok(OrthoStore {
+            path: path.to_path_buf(),
+            index,
+            payload_start,
+            file: Mutex::new(file),
+            coarse: OnceLock::new(),
+        })
+    }
+
+    /// The stored square of tile `t` ([`SLOT_PX`] a side), or `None` for an empty tile.
+    pub fn read_tile(&self, t: PhotoTile) -> Result<Option<RgbaImage>, String> {
+        let entry = *self
+            .index
+            .entry(t)
+            .ok_or_else(|| invalid("tesela inexistente"))?;
+        if entry.codec == TileCodec::Empty {
+            return Ok(None);
+        }
+        let mut bytes = vec![0u8; entry.len as usize];
+        {
+            let mut f = self.file.lock().map_err(|_| invalid("archivo bloqueado"))?;
+            f.seek(SeekFrom::Start(self.payload_start + entry.offset))
+                .and_then(|_| f.read_exact(&mut bytes))
+                .map_err(|e| invalid(format!("tesela ilegible: {e}")))?;
+        }
+        if blake3::hash(&bytes).as_bytes()[..16] != entry.hash {
+            return Err(invalid("una tesela no cuadra con su hash: archivo dañado"));
+        }
+        let format = match entry.codec {
+            TileCodec::Jpeg => image::ImageFormat::Jpeg,
+            _ => image::ImageFormat::Png,
+        };
+        let decoded = image::load_from_memory_with_format(&bytes, format)
+            .map_err(|e| invalid(format!("tesela ilegible: {e}")))?
+            .into_rgba8();
+        if decoded.dimensions() != (SLOT_PX, SLOT_PX) {
+            return Err(invalid("tesela de otro tamaño"));
+        }
+        Ok(Some(decoded))
+    }
+
+    /// The whole image at the finest level no wider or taller than `max_side` pixels, for the
+    /// painter (built once).
+    pub fn coarse(&self, max_side: u32) -> Option<Arc<CoarsePhoto>> {
+        self.coarse
+            .get_or_init(|| self.compose_coarse(max_side).ok().map(Arc::new))
+            .clone()
+    }
+
+    fn compose_coarse(&self, max_side: u32) -> Result<CoarsePhoto, String> {
+        let levels = &self.index.levels;
+        let level = levels
+            .iter()
+            .position(|l| l.width.max(l.height) <= max_side.max(1))
+            .unwrap_or(levels.len() - 1);
+        let info = levels[level];
+        let mut image = RgbaImage::new(info.width, info.height);
+        for ty in 0..info.tiles_y {
+            for tx in 0..info.tiles_x {
+                let t = PhotoTile {
+                    level: level as u8,
+                    tx,
+                    ty,
+                };
+                let Some(tile) = self.read_tile(t)? else {
+                    continue;
+                };
+                for y in 0..TILE_PX {
+                    for x in 0..TILE_PX {
+                        let (ix, iy) = (tx * TILE_PX + x, ty * TILE_PX + y);
+                        if ix < info.width && iy < info.height {
+                            image.put_pixel(ix, iy, *tile.get_pixel(x + BORDER_PX, y + BORDER_PX));
+                        }
+                    }
+                }
+            }
+        }
+        let scale = f64::from(1u32 << level);
+        let p = self.index.placement;
+        Ok(CoarsePhoto {
+            placement: Placement {
+                px_x: p.px_x * scale,
+                px_y: p.px_y * scale,
+                ..p
+            },
+            image,
+        })
+    }
+}
+
+/// The whole orthophoto at one coarse level, for the painter.
+#[derive(Debug)]
+pub struct CoarsePhoto {
+    pub placement: Placement,
+    pub image: RgbaImage,
+}
+
+impl CoarsePhoto {
+    /// The photo at (`e`, `n`) in the project's CRS, bilinear: linear RGB and coverage (0 off the
+    /// image or where it is transparent).
+    pub fn sample(&self, e: f64, n: f64) -> [f32; 4] {
+        let p = self.placement;
+        let u = (e - p.west) / p.px_x - 0.5;
+        let v = (p.north - n) / p.px_y - 0.5;
+        let (w, h) = (self.image.width() as i64, self.image.height() as i64);
+        if !(u.is_finite() && v.is_finite()) || u < -0.5 || v < -0.5 {
+            return [0.0; 4];
+        }
+        if u > w as f64 - 0.5 || v > h as f64 - 0.5 {
+            return [0.0; 4];
+        }
+        let (x0, y0) = (u.floor() as i64, v.floor() as i64);
+        let (fx, fy) = ((u - x0 as f64) as f32, (v - y0 as f64) as f32);
+        let mut acc = [0f32; 4];
+        for (dx, dy, wgt) in [
+            (0, 0, (1.0 - fx) * (1.0 - fy)),
+            (1, 0, fx * (1.0 - fy)),
+            (0, 1, (1.0 - fx) * fy),
+            (1, 1, fx * fy),
+        ] {
+            let (x, y) = ((x0 + dx).clamp(0, w - 1), (y0 + dy).clamp(0, h - 1));
+            let px = self.image.get_pixel(x as u32, y as u32).0;
+            let a = f32::from(px[3]) / 255.0;
+            for k in 0..3 {
+                acc[k] += srgb_to_linear(px[k]) * a * wgt;
+            }
+            acc[3] += a * wgt;
+        }
+        if acc[3] <= 1e-6 {
+            return [0.0; 4];
+        }
+        [acc[0] / acc[3], acc[1] / acc[3], acc[2] / acc[3], acc[3]]
+    }
+}
+
+/// An 8-bit sRGB channel as linear light, as the GPU's `*Srgb` texture reads it.
+pub fn srgb_to_linear(c: u8) -> f32 {
+    let c = f32::from(c) / 255.0;
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -116,6 +116,7 @@ Una clave nunca se copia como solera; solera = clave − DI solo con el DI decla
 | `references/dxf-civil3d.md` | DXF de terceros: códigos de grupo, `INSERT`+`ATTRIB`, polilíneas 3D, capas NCS y en español, ajuste de extremos; LandXML |
 | `references/geojson-sig.md` | GeoJSON/Shapefile: CRS, campos típicos, extremos |
 | `references/tablas.md` | Excel/CSV e informes de Civil 3D: columnas, clave → solera |
+| `references/ortofoto.md` | ortofoto (F21-03): reconocer world file (`.pgw`, `.jgw`, `.tfw`, `.wld`) y GeoTIFF, preguntar el CRS (el `.prj` no lo lee la app), convertir ECW/JP2/16 bits con GDAL, `redes importar ortofoto` y sus avisos; nunca georreferenciar a ojo |
 | `references/topografia.md` | contrato `redes.topografia/1` (D18); lectura de PNEZD/PENZD/NEZ, DXF de puntos y polilíneas 3D, LandXML (CgPoints, superficies) y MDT en rejilla; **tabla de códigos típicos** (ajustable por el usuario) para clasificar `terreno`/`quiebre`/`contorno`/`excluido`; cómo se encadenan los quiebres; CRS y datum vertical |
 
 ## 5. Cómo se prueba

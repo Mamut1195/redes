@@ -51,9 +51,11 @@ pub fn run_if_requested() -> Option<i32> {
         "armar" => assemble(&options),
         "abrir" => open_painter(&options),
         "gpu" => open_gpu(&options),
+        "orto-generar" => generate_photo(&options),
+        "orto-importar" => import_photo(&options),
         "adaptadores" => list_adapters(),
         other => Err(format!(
-            "etapa desconocida «{other}»: todo, generar, tin, importar, armar, abrir, gpu o adaptadores"
+            "etapa desconocida «{other}»: todo, generar, tin, importar, armar, abrir, gpu, orto-generar, orto-importar o adaptadores"
         )),
     };
     match result {
@@ -84,6 +86,11 @@ struct Options {
     contours_m: Option<f64>,
     /// `--densidad <m>`: the GPU stage draws the «Densidad» layer at that threshold (F21-04).
     density_m: Option<f64>,
+    /// `--ortofoto-px <lado>`: the synthetic orthophoto of `orto-generar`, this many pixels on its
+    /// longer side (F21-03).
+    photo_px: u32,
+    /// `--sin-ortofoto`: the GPU stage draws the project's orthophoto off, for the comparison.
+    without_photo: bool,
 }
 
 impl Options {
@@ -125,6 +132,10 @@ impl Options {
                 .unwrap_or_default(),
             contours_m: value("--curvas").and_then(|v| v.parse().ok()),
             density_m: value("--densidad").and_then(|v| v.parse().ok()),
+            photo_px: value("--ortofoto-px")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(16_384),
+            without_photo: args.iter().any(|a| a == "--sin-ortofoto"),
         }
     }
 
@@ -139,6 +150,10 @@ impl Options {
     }
     fn project_path(&self) -> PathBuf {
         self.out.join(format!("red-terreno-{}.redes", self.label()))
+    }
+    fn photo_path(&self) -> PathBuf {
+        self.out
+            .join(format!("ortofoto-{}-{}px.png", self.label(), self.photo_px))
     }
 }
 
@@ -491,6 +506,7 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         }));
         geom.density = Some(Arc::new(mask));
     }
+    geom.terrain_look.photo.shown = !o.without_photo;
     geom.set_camera(&cam);
     let scene = Arc::clone(&geom.scene);
     let largest_buffer = (scene.vertices.len() as u64)
@@ -502,7 +518,7 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     let mut compositor =
         crate::gpu3d::Compositor3d::with_streaming(crate::terrain_gpu::Streaming::Immediate);
     let t0 = Instant::now();
-    compositor.ensure(&gpu.device, TARGET_SIZE, gpu.format);
+    compositor.ensure(&gpu.device, &gpu.queue, TARGET_SIZE, gpu.format);
     compositor.upload_scene(&gpu.device, &gpu.queue, &scene);
     gpu.wait()?;
     let upload_ms = ms(t0);
@@ -526,6 +542,7 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     let mut lowest_level = detail.level();
     let mut contour_segments = 0u64;
     let mut contour_gpu = 0u64;
+    let mut photo_frames_loading = 0usize;
     for _ in 0..o.frames {
         cam.orbit(360.0 / o.frames as f32, 0.0);
         let t0 = Instant::now();
@@ -550,6 +567,7 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
             contour_segments = contour_segments.max(c.drawn_segments());
             contour_gpu = contour_gpu.max(c.resident_bytes());
         }
+        photo_frames_loading += usize::from(compositor.photo_tiles().is_some_and(|t| t.busy()));
     }
     let (median, p95) = median_p95(frames);
     let (plan_median, _) = median_p95(plan_ms);
@@ -606,6 +624,22 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     if let Some(density) = density_report {
         report["densidad"] = density;
     }
+    if let Some(photo) = &p.ortofoto {
+        let gpu_tiles = compositor.photo_tiles();
+        report["ortofoto"] = json!({
+            "dibujada": !o.without_photo,
+            "px": [photo.width_px, photo.height_px],
+            "m_por_px": photo.metres_per_px,
+            "ranuras": gpu_tiles.map(|t| t.slots()),
+            "teselas_gpu": gpu_tiles.map(|t| t.resident()),
+            "teselas_elegidas_ultimo_frame": gpu_tiles.map(|t| t.selected),
+            "teselas_suplentes_ultimo_frame": gpu_tiles.map(|t| t.stand_ins),
+            "teselas_subidas": gpu_tiles.map(|t| t.uploaded_total),
+            "gpu_mb": mb(gpu_tiles.map_or(0, |t| t.gpu_bytes())),
+            "frames_con_teselas_en_camino": photo_frames_loading,
+            "errores_lectura": gpu_tiles.map(|t| t.read_errors.clone()),
+        });
+    }
     if let Some(interval) = o.contours_m {
         report["curvas"] = json!({
             "intervalo_m": interval,
@@ -616,6 +650,52 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         });
     }
     Ok(report)
+}
+
+/// The synthetic orthophoto of the bench site, `--ortofoto-px` on its longer side, as a PNG with
+/// its world file (F21-03). Not a photograph: `demo_orthophoto` paints it from the terrain.
+fn generate_photo(o: &Options) -> Result<Value, String> {
+    let (p, _) = open_project(o)?;
+    let t = p.terrain.as_ref().ok_or("el proyecto no tiene terreno")?;
+    let side_m = t.bbox.width().max(t.bbox.height());
+    let m_px = side_m / f64::from(o.photo_px.max(1));
+    let t0 = Instant::now();
+    let world = redes_core::demo_orthophoto::write_synthetic(&p, &o.photo_path(), m_px)?;
+    Ok(json!({
+        "etapa": "orto-generar",
+        "m_por_px": m_px,
+        "generar_y_escribir_ms": ms(t0),
+        "png_mb": mb(std::fs::metadata(o.photo_path()).map_or(0, |m| m.len())),
+        "world": world.display().to_string(),
+    }))
+}
+
+/// `redes importar ortofoto` of that image into the bench project, timed, and the project saved.
+fn import_photo(o: &Options) -> Result<Value, String> {
+    let mut p = redes_core::project_io::load(&o.project_path())?;
+    let req = redes_core::orthophoto::OrthoRequest {
+        image: o.photo_path(),
+        world: None,
+        crs: redes_core::ingest::SourceCrs {
+            crs: Some(p.crs.clone()),
+            ..Default::default()
+        },
+        note: Some(redes_core::demo_orthophoto::SYNTHETIC_NOTE.into()),
+    };
+    let t0 = Instant::now();
+    let report = redes_core::orthophoto::import_orthophoto(&mut p, &o.project_path(), &req, false)?;
+    let import_ms = ms(t0);
+    let (save_ms, _) = save(&p, &o.project_path())?;
+    Ok(json!({
+        "etapa": "orto-importar",
+        "importar_ms": import_ms,
+        "guardar_ms": save_ms,
+        "ancho_px": report.width_px,
+        "alto_px": report.height_px,
+        "niveles": report.levels,
+        "teselas": report.tiles,
+        "archivo_mb": mb(report.file_bytes),
+    }))
 }
 
 fn list_adapters() -> Result<Value, String> {
@@ -780,7 +860,9 @@ impl Gpu {
             geom.detail.triangle_budget,
             &geom.terrain_look,
         );
-        compositor.prepare_contours(&self.device, &self.queue, &geom.take(geom.generation));
+        let snap = geom.take(geom.generation);
+        compositor.prepare_contours(&self.device, &self.queue, &snap);
+        compositor.prepare_photo(&self.device, &self.queue, &snap);
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -1057,6 +1139,8 @@ fn app_snapshot(o: &Options, points: usize, gpu3d: bool) -> Outcome {
         works: o.works,
         contours_m: o.contours_m,
         density_m: o.density_m,
+        photo_px: o.photo_px,
+        without_photo: o.without_photo,
     };
     let exe = std::env::current_exe().expect("own executable");
     let mut cmd = Command::new(exe);

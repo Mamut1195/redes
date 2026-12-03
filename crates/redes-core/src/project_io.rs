@@ -3,8 +3,9 @@
 //! The `*.redes` is canonical JSON (readable, diffable, inspectable by an agent without tools)
 //! with everything but the bulk of the terrain: its points, triangles and survey go to the
 //! binary `redes.terreno/1` file beside it, which the `.redes` cites by name and hash, plus the
-//! cached level-of-detail pyramid (`terrain_file`, F21-06). The `schema` is versioned; before v1
-//! only the current version opens (D10).
+//! cached level-of-detail pyramid (`terrain_file`, F21-06), and the orthophoto's pyramid of tiles
+//! (`ortho_file`, F21-03), which a save copies beside a `.redes` written elsewhere. The `schema` is
+//! versioned; before v1 only the current version opens (D10).
 
 use std::path::{Path, PathBuf};
 
@@ -24,11 +25,18 @@ pub fn save(p: &Project, path: &Path) -> Result<(), String> {
         Some(t) => Some(crate::terrain_file::store(path, t)?),
         None => None,
     };
-    let json = crate::terrain_file::citing(stored.clone(), || serde_json::to_string_pretty(p))
-        .map_err(|e| format!("E_FMT_PARSE: {e}"))?;
+    let photo_name = p.ortofoto.as_ref().and_then(|o| {
+        let opened_at = o.store.as_ref().map(|s| s.path.as_path());
+        crate::ortho_file::place_beside(path, &o.data, opened_at)
+    });
+    let json = crate::terrain_file::citing(stored.clone(), || {
+        crate::ortho_file::naming(photo_name, || serde_json::to_string_pretty(p))
+    })
+    .map_err(|e| format!("E_FMT_PARSE: {e}"))?;
     crate::atomic_file::write_atomic(path, json.as_bytes())
         .map_err(|e| format!("E_IO_PERMISSION: {e}"))?;
     crate::terrain_file::remove_stale(path, stored.as_ref());
+    crate::ortho_file::remove_stale(path, p.ortofoto.as_ref().map(|o| o.data.blake3.as_str()));
     Ok(())
 }
 
@@ -146,6 +154,11 @@ pub fn load(path: &Path) -> Result<Project, String> {
     validar_identidad(&mut p)?;
     if let Some(t) = p.terrain.as_mut() {
         crate::terrain_file::load_into(path, t)?;
+    }
+    // A missing or damaged orthophoto file does not stop the project: it opens without the photo
+    // and `problem` says why (F21-03).
+    if let Some(photo) = p.ortofoto.as_mut() {
+        photo.open_beside(path);
     }
     // Tampoco los de búsqueda del proyecto (F14-01).
     p.reindexar();
@@ -536,6 +549,11 @@ mod tests {
             density: crate::terrain_quality::DensitySettings {
                 shown: true,
                 max_edge_m: 30.0,
+            },
+            photo: crate::orthophoto::PhotoSettings {
+                shown: false,
+                opacity: 0.6,
+                shading: true,
             },
         };
         p.terrain_look = Some(look);

@@ -173,6 +173,18 @@ TIN. El umbral es una convención de revisión, no una norma (una malla de 30 m 
 42 m). Se guarda con el aspecto del terreno (`vista_terreno.densidad`) al **Guardar**. Para
 capturas: `--densidad 50`.
 
+### Ortofoto (F21-03)
+
+Con una ortofoto importada (`redes importar ortofoto`, §5.2), **Terreno → Ortofoto: No / Sí**,
+con **Opacidad** y **Sola / Con sombreado** (el relieve del terreno encima de la foto; por omisión
+sola, que la foto ya trae sus sombras). Se dibuja sobre el terreno en la vista GPU con más detalle
+cerca y menos lejos, como el terreno: al acercarse, las teselas finas llegan en unos frames y
+mientras tanto se ve la más gruesa del mismo sitio. El pintor la dibuja con un color por
+triángulo. La leyenda dice de dónde sale (archivo · m/px · CRS) y «Sintética: no es una
+fotografía» cuando lo es. **Solo se ve**: cotas, perfil, `validar`, cantidades y salidas no
+cambian, y no va al DXF. Se guarda con el aspecto del terreno (`vista_terreno.ortofoto`). Para
+capturas: `--ortofoto si|no`, `--ortofoto-opacidad 0.6`, `--ortofoto-sombreado si`.
+
 ---
 
 ## 4. La ventana
@@ -377,6 +389,20 @@ teselas que elige la cámara (más detalle cerca, menos lejos); al acercarse o g
 nuevas llegan en unos pocos frames y mientras tanto se ve una versión más gruesa del mismo
 sitio. Mientras la pirámide de un terreno grande se construye (la primera apertura sin
 `.redes-teselas`) el pase 3D muestra la red sin terreno.
+
+**Ortofoto (F21-03).** `redes importar ortofoto foto.png --crs EPSG:32717` (o `foto.jpg`, o un
+GeoTIFF `vuelo.tif`, que trae su georreferencia y a veces su CRS). La georreferencia sale del world
+file junto a la imagen (`.pgw`, `.jgw`, `.tfw`, `.wld`) o de `--world`; sin ella,
+`E_ORTOFOTO_GEORREF`. El CRS se declara siempre (`--crs`, o el EPSG del GeoTIFF): sin él, `E_CRS`;
+nunca se supone. Si viene en otro CRS o girada se remuestrea al CRS del proyecto (el sobre dice el
+error, centésimas de píxel). El sobre (`data.ortofoto`) da tamaño, m/px, extensión, niveles,
+cobertura del terreno y puntos de la red fuera, con `W_ORTOFOTO_NO_CUBRE_TERRENO`,
+`W_ORTOFOTO_NO_CUBRE_RED` o `W_ORTOFOTO_SIN_TERRENO`. Hasta 600 millones de píxeles
+(`E_ORTOFOTO_GRANDE`); ECW, JPEG 2000 o TIFF de 16 bits se convierten antes con GDAL
+(`skills/redes-ingesta/references/ortofoto.md`). La foto va en `<nombre>.<hash>.redes-ortofoto`
+junto al `.redes`: **cópielo también**; sin él el proyecto abre sin foto y `proyecto info` →
+`ortofoto.problema` lo dice. Para ver la demo con una foto **sintética**: `redes proyecto cadena
+--salida cadena.redes --ortofoto-sintetica 0.5`.
 
 **Catálogo del fabricante (F20-00a, D22).** Las medidas de tubos y accesorios (diámetros
 exterior e interior, espesor, SDR, serie S, PN, longitud de tubo, juntas, deflexión admisible por
@@ -1103,6 +1129,7 @@ referencia por formato en `skills/redes-ingesta/references/`:
 | Excel / CSV / informes de Civil 3D | skill → `importar plan` | `tablas.md` |
 | SIG (GeoJSON, Shapefile) | skill → `importar plan` | `geojson-sig.md` |
 | Topografía (PNEZD/PENZD/NEZ, DXF, LandXML, MDT) | skill → `importar topografia` | `topografia.md` |
+| Ortofoto (PNG/JPEG + world file, GeoTIFF; ECW o JP2 vía GDAL) | `importar ortofoto` (skill si hay que convertir o falta el CRS) | `ortofoto.md` |
 | Ficha técnica o catálogo del fabricante (PDF, tabla, web) | skill `skills/redes-catalogo` → `importar catalogo` | `contrato.md`, `fichas.md` |
 | Pieza propia modelada en Blender (`.glb`) | skill `skills/redes-modelado` → `biblioteca importar` con `<pieza>.despiece.json` | `modelado.md`, `despiece.md` |
 

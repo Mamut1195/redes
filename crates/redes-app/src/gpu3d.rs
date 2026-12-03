@@ -31,6 +31,7 @@ use rune::render::EffectSite;
 
 use crate::contour_gpu::ContourTiles;
 use crate::detail::TerrainDetail;
+use crate::ortho_gpu::{self, PhotoTiles};
 use crate::terrain_gpu::{self, Streaming, TerrainTiles};
 
 /// The instance transform is the one in `scene3d::Instance::apply`. Normals go through the
@@ -166,18 +167,71 @@ fn to_target(c: vec3<f32>) -> vec3<f32> {
     return select(c, srgb_encode(c), u.light.w > 0.5);
 }
 
-fn terrain_colour(i: TerrainOut) -> vec4<f32> {
+// The orthophoto (F21-03): `ortho_gpu::photo_uniform`. area = west and north (project-local) and
+// pixels per metre; size = cells of the index (one per tile of the finest level), levels, shown;
+// look = opacity, hillshade over the photo.
+struct Photo {
+    area: vec4<f32>,
+    size: vec4<f32>,
+    look: vec4<f32>,
+};
+// The tiles on the GPU, a slot each with its 4-pixel border and two mips (sRGB, read linear), and
+// the index: per cell `slot | level << 16` of the tile that draws it, all ones for nothing.
+@group(1) @binding(2) var photo_atlas: texture_2d_array<f32>;
+@group(1) @binding(3) var photo_index: texture_2d<u32>;
+@group(1) @binding(4) var photo_sampler: sampler;
+@group(1) @binding(5) var<uniform> photo: Photo;
+// Off in the pipelines of a terrain without photo: the sampling and its derivatives fold away,
+// which WARP pays for even behind the uniform's flag (docs/21 §4.23).
+override PHOTO: bool = true;
+
+// Pixels of the photo's finest level at `plan`, from its north-west corner.
+fn photo_px(plan: vec2<f32>) -> vec2<f32> {
+    return vec2<f32>((plan.x - photo.area.x) * photo.area.z, (photo.area.y - plan.y) * photo.area.w);
+}
+
+// The photo at `plan` (linear RGB and coverage), from the tile the index names. `dx` and `dy` are
+// the screen derivatives of `photo_px`, taken where the control flow is uniform.
+fn photo_sample(plan: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
+    if (!PHOTO || photo.size.w < 0.5) {
+        return vec4<f32>(0.0);
+    }
+    let p = photo_px(plan);
+    let cell = floor(p / 256.0);
+    if (any(cell < vec2<f32>(0.0)) || any(cell >= photo.size.xy)) {
+        return vec4<f32>(0.0);
+    }
+    let v = textureLoad(photo_index, vec2<i32>(cell), 0).r;
+    if (v == 0xffffffffu) {
+        return vec4<f32>(0.0);
+    }
+    let scale = exp2(-f32(v >> 16u));
+    let q = p * scale;
+    let inner = q - floor(q / 256.0) * 256.0;
+    let g = scale / 264.0;
+    return textureSampleGrad(photo_atlas, photo_sampler, (inner + 4.0) / 264.0, i32(v & 0xffffu), dx * g, dy * g);
+}
+
+// `TerrainLook::colour_over_photo`: the photo over the terrain's colour by its coverage times the
+// opacity; with the hillshade over it the light darkens both, else only the terrain.
+fn terrain_colour(i: TerrainOut, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
     let n = normalize(i.normal);
     let base = i.base;
     let hs = max(dot(n, u.t_light.xyz), 0.0);
     let lit = u.t_weights.x * (0.7 + 0.3 * clamp(n.z, 0.0, 1.0)) + u.t_weights.y * hs;
     let b = select(u.t_weights.z, lit, u.t_light.w > 0.5);
-    return vec4<f32>(to_target(min(base * b, vec3<f32>(1.0))) + vec3<f32>(dither(i.clip.xy)), 1.0);
+    let shot = photo_sample(i.plan, dx, dy);
+    let a = clamp(shot.a * photo.look.x, 0.0, 1.0);
+    let alone = base * b * (1.0 - a) + shot.rgb * a;
+    let shaded = mix(base, shot.rgb, a) * b;
+    let c = select(alone, shaded, photo.look.y > 0.5);
+    return vec4<f32>(to_target(min(c, vec3<f32>(1.0))) + vec3<f32>(dither(i.clip.xy)), 1.0);
 }
 
 @fragment
 fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
-    return terrain_colour(i);
+    let p = photo_px(i.plan);
+    return terrain_colour(i, dpdx(p), dpdy(p));
 }
 
 // Metres from `plan` to the works' outline, positive inside; far outside without a window.
@@ -197,10 +251,13 @@ fn works_distance(plan: vec2<f32>) -> f32 {
 // the terrain without a window keeps the plain one. Draws the ground outside the window.
 @fragment
 fn fs_terrain_cut(i: TerrainOut) -> @location(0) vec4<f32> {
+    let p = photo_px(i.plan);
+    let dx = dpdx(p);
+    let dy = dpdy(p);
     if (works_distance(i.plan) >= 0.0) {
         discard;
     }
-    return terrain_colour(i);
+    return terrain_colour(i, dx, dy);
 }
 
 // The ground inside the window, translucent, after the works: it fades in over a pixel and a
@@ -208,13 +265,16 @@ fn fs_terrain_cut(i: TerrainOut) -> @location(0) vec4<f32> {
 @fragment
 fn fs_terrain_window(i: TerrainOut) -> @location(0) vec4<f32> {
     let pixel = length(fwidth(i.plan));
+    let p = photo_px(i.plan);
+    let dx = dpdx(p);
+    let dy = dpdy(p);
     let d = works_distance(i.plan);
     if (d < 0.0) {
         discard;
     }
     // Within the field's reach (a few cells), however large the pixel.
     let fade = clamp(d / max(min(1.5 * pixel, 2.0 / u.terrain.w), 1e-4), 0.0, 1.0);
-    let c = terrain_colour(i);
+    let c = terrain_colour(i, dx, dy);
     return vec4<f32>(c.rgb, mix(1.0, u.window.x, fade));
 }
 
@@ -554,11 +614,19 @@ struct SceneBuffers {
     plan: Option<Arc<DrawPlan>>,
 }
 
+/// The ground's three ways of drawing: plain, cut by the works window, and the translucent
+/// window over the works (F21-09b).
+struct TerrainPipelines {
+    plain: wgpu::RenderPipeline,
+    cut: wgpu::RenderPipeline,
+    window: wgpu::RenderPipeline,
+}
+
 struct Resources {
     pipeline: wgpu::RenderPipeline,
-    terrain_pipeline: wgpu::RenderPipeline,
-    terrain_cut_pipeline: wgpu::RenderPipeline,
-    terrain_window_pipeline: wgpu::RenderPipeline,
+    terrain: TerrainPipelines,
+    /// The same with the orthophoto compiled in (F21-03), only while a photo is drawn.
+    terrain_photo: TerrainPipelines,
     contour_pipeline: wgpu::RenderPipeline,
     sampler: wgpu::Sampler,
     bind_layout: wgpu::BindGroupLayout,
@@ -567,6 +635,9 @@ struct Resources {
     works: Option<(Arc<WorksMask>, wgpu::BindGroup)>,
     density_pipeline: wgpu::RenderPipeline,
     density_layout: wgpu::BindGroupLayout,
+    /// The orthophoto's group of the terrain pipelines, and the one that draws none (F21-03).
+    photo_layout: wgpu::BindGroupLayout,
+    no_photo: wgpu::BindGroup,
     /// The «Densidad» layer on the device and the mask it came from; `None`: off.
     density: Option<(Arc<SparseMask>, wgpu::BindGroup)>,
     depth: wgpu::Texture,
@@ -583,6 +654,7 @@ pub struct Compositor3d {
     resources: Option<Resources>,
     tiles: Option<TerrainTiles>,
     contours: Option<ContourTiles>,
+    photo: Option<PhotoTiles>,
     works_style: WorksStyle,
     contour_lift: f32,
     streaming: Streaming,
@@ -671,6 +743,7 @@ impl Compositor3d {
             resources: None,
             tiles: None,
             contours: None,
+            photo: None,
             works_style: WorksStyle::default(),
             contour_lift: 0.0,
             streaming,
@@ -732,6 +805,7 @@ impl Compositor3d {
     pub(crate) fn ensure(
         &mut self,
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         size: (u32, u32),
         format: wgpu::TextureFormat,
     ) {
@@ -818,50 +892,69 @@ impl Compositor3d {
             multiview_mask: None,
             cache: None,
         });
-        let terrain_pipeline_with = |fragment: &str, blend: wgpu::BlendState, depth_write: bool| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("redes-3d-terreno"),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some("vs_terrain"),
-                    compilation_options: Default::default(),
-                    buffers: &[Some(terrain_vertex_layout())],
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &shader,
-                    entry_point: Some(fragment),
-                    compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format,
-                        blend: Some(blend),
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                primitive: wgpu::PrimitiveState {
-                    topology: wgpu::PrimitiveTopology::TriangleList,
-                    cull_mode: None,
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: wgpu::TextureFormat::Depth32Float,
-                    depth_write_enabled: Some(depth_write),
-                    depth_compare: Some(wgpu::CompareFunction::Less),
-                    stencil: Default::default(),
-                    bias: Default::default(),
-                }),
-                multisample: Default::default(),
-                multiview_mask: None,
-                cache: None,
-            })
-        };
+        let photo_layout = ortho_gpu::bind_layout(device);
+        let terrain_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("redes-3d-terreno-layout"),
+            bind_group_layouts: &[Some(&bind_layout), Some(&photo_layout)],
+            immediate_size: 0,
+        });
+        let terrain_pipeline_with =
+            |fragment: &str, blend: wgpu::BlendState, depth_write: bool, photo: bool| {
+                let constants = [("PHOTO", if photo { 1.0 } else { 0.0 })];
+                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("redes-3d-terreno"),
+                    layout: Some(&terrain_layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader,
+                        entry_point: Some("vs_terrain"),
+                        compilation_options: Default::default(),
+                        buffers: &[Some(terrain_vertex_layout())],
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader,
+                        entry_point: Some(fragment),
+                        compilation_options: wgpu::PipelineCompilationOptions {
+                            constants: &constants,
+                            ..Default::default()
+                        },
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format,
+                            blend: Some(blend),
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                    }),
+                    primitive: wgpu::PrimitiveState {
+                        topology: wgpu::PrimitiveTopology::TriangleList,
+                        cull_mode: None,
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: wgpu::TextureFormat::Depth32Float,
+                        depth_write_enabled: Some(depth_write),
+                        depth_compare: Some(wgpu::CompareFunction::Less),
+                        stencil: Default::default(),
+                        bias: Default::default(),
+                    }),
+                    multisample: Default::default(),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            };
         let opaque = wgpu::BlendState::REPLACE;
-        let terrain_pipeline = terrain_pipeline_with("fs_terrain", opaque, true);
-        let terrain_cut_pipeline = terrain_pipeline_with("fs_terrain_cut", opaque, true);
-        // After the works, without writing depth: the ground over them blends, the ground behind
-        // them is hidden by them (F21-09b).
-        let terrain_window_pipeline =
-            terrain_pipeline_with("fs_terrain_window", wgpu::BlendState::ALPHA_BLENDING, false);
+        let terrain_pipelines = |photo: bool| TerrainPipelines {
+            plain: terrain_pipeline_with("fs_terrain", opaque, true, photo),
+            cut: terrain_pipeline_with("fs_terrain_cut", opaque, true, photo),
+            // After the works, without writing depth: the ground over them blends, the ground
+            // behind them is hidden by them (F21-09b).
+            window: terrain_pipeline_with(
+                "fs_terrain_window",
+                wgpu::BlendState::ALPHA_BLENDING,
+                false,
+                photo,
+            ),
+        };
+        let terrain = terrain_pipelines(false);
+        let terrain_photo = terrain_pipelines(true);
         let contour_pipeline = contour_pipeline(device, &layout, &shader, format);
         let density_layout = density_bind_layout(device);
         let density_pipeline =
@@ -899,9 +992,8 @@ impl Compositor3d {
         let depth_view = depth.create_view(&Default::default());
         self.resources = Some(Resources {
             pipeline,
-            terrain_pipeline,
-            terrain_cut_pipeline,
-            terrain_window_pipeline,
+            terrain,
+            terrain_photo,
             contour_pipeline,
             sampler,
             bind_layout,
@@ -909,6 +1001,8 @@ impl Compositor3d {
             works: None,
             density_pipeline,
             density_layout,
+            no_photo: ortho_gpu::no_photo(device, queue, &photo_layout),
+            photo_layout,
             density: None,
             depth,
             depth_view,
@@ -919,6 +1013,7 @@ impl Compositor3d {
         });
         // Recursos nuevos = sin búferes de escena: hay que volver a subirla.
         self.uploaded_generation = 0;
+        self.photo = None;
     }
 
     pub(crate) fn upload_scene(
@@ -1123,6 +1218,64 @@ impl Compositor3d {
         }
     }
 
+    /// The orthophoto's tiles the camera needs (F21-03), on the terrain being drawn. Call after
+    /// [`Compositor3d::prepare_terrain`].
+    pub(crate) fn prepare_photo(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        snap: &Snapshot,
+    ) {
+        let settings = snap.terrain_look.photo;
+        let found = snap.terrain.as_ref().and_then(|p| {
+            let o = p.ortofoto.as_ref()?;
+            Some((
+                Arc::clone(o.store.as_ref()?),
+                o.data.blake3.clone(),
+                p.origin,
+            ))
+        });
+        let (true, Some(r), Some((store, key, origin)), Some(view), Some(tiles)) = (
+            settings.shown,
+            &self.resources,
+            found,
+            &snap.lod_view,
+            &self.tiles,
+        ) else {
+            self.photo = None;
+            return;
+        };
+        // The drawn tiles already know the heights: `Terrain::z_range` walks every point, 6 ms a
+        // frame at 5 M (docs/21 §4.23).
+        let z_range = (
+            f64::from(tiles.z_min),
+            f64::from(tiles.z_min + tiles.z_span),
+        );
+        if self.photo.as_ref().is_none_or(|t| t.key() != key) {
+            self.photo = Some(PhotoTiles::new(device, &r.photo_layout, store, &key));
+        }
+        let view = redes_core::ortho_lod::PhotoView::new(
+            view,
+            f64::from(snap.z_scale),
+            view.tolerance_px,
+            z_range,
+        );
+        if let Some(photo) = self.photo.as_mut() {
+            photo.prepare(
+                queue,
+                &view,
+                &settings,
+                [origin.x, origin.y],
+                self.streaming,
+            );
+        }
+    }
+
+    /// The orthophoto on the GPU, if any (the bench reads its figures).
+    pub(crate) fn photo_tiles(&self) -> Option<&PhotoTiles> {
+        self.photo.as_ref()
+    }
+
     /// The contours on the GPU, if any (the bench reads its figures).
     pub(crate) fn contour_tiles(&self) -> Option<&ContourTiles> {
         self.contours.as_ref()
@@ -1176,7 +1329,7 @@ impl Compositor<crate::State> for Compositor3d {
             f.draw_ui();
             return;
         }
-        self.ensure(device, size, format);
+        self.ensure(device, queue, size, format);
         if let Some(scene) = &snap.upload {
             self.upload_scene(device, queue, scene);
             self.uploaded_generation = snap.generation;
@@ -1194,6 +1347,7 @@ impl Compositor<crate::State> for Compositor3d {
         self.prepare_works_window(device, queue, snap.works_window.as_ref(), snap.works_style);
         self.prepare_density(device, queue, snap.density.as_ref());
         self.prepare_contours(device, queue, &snap);
+        self.prepare_photo(device, queue, &snap);
         if self.contours.as_ref().is_some_and(|c| c.uploaded) {
             f.rt.state.refresh_contour_labels();
         }
@@ -1262,6 +1416,7 @@ impl Compositor<crate::State> for Compositor3d {
             || self.waiting_for_pyramid
             || self.tiles.as_ref().is_some_and(TerrainTiles::busy)
             || self.contours.as_ref().is_some_and(ContourTiles::busy)
+            || self.photo.as_ref().is_some_and(PhotoTiles::busy)
     }
 }
 
@@ -1340,14 +1495,19 @@ impl Compositor3d {
         });
         pass.set_viewport(vx as f32, vy as f32, vw as f32, vh as f32, 0.0, 1.0);
         pass.set_scissor_rect(vx, vy, vw, vh);
+        let (ground, photo_bind) = match &self.photo {
+            Some(photo) => (&r.terrain_photo, &photo.bind),
+            None => (&r.terrain, &r.no_photo),
+        };
         if let Some(tiles) = &self.tiles {
+            pass.set_bind_group(1, photo_bind, &[]);
             match &r.works {
                 Some((_, bind)) => {
-                    pass.set_pipeline(&r.terrain_cut_pipeline);
+                    pass.set_pipeline(&ground.cut);
                     pass.set_bind_group(0, bind, &[]);
                 }
                 None => {
-                    pass.set_pipeline(&r.terrain_pipeline);
+                    pass.set_pipeline(&ground.plain);
                     pass.set_bind_group(0, &r.bind, &[]);
                 }
             }
@@ -1375,8 +1535,9 @@ impl Compositor3d {
         if let (Some(tiles), Some((mask, bind)), WorksStyle::Translucent) =
             (&self.tiles, &r.works, self.works_style)
         {
-            pass.set_pipeline(&r.terrain_window_pipeline);
+            pass.set_pipeline(&ground.window);
             pass.set_bind_group(0, bind, &[]);
+            pass.set_bind_group(1, photo_bind, &[]);
             let hi = [
                 mask.min[0] + f64::from(mask.width) * mask.cell_m,
                 mask.min[1] + f64::from(mask.height) * mask.cell_m,
@@ -1602,7 +1763,7 @@ fn draw_plan(pass: &mut wgpu::RenderPass<'_>, b: &SceneBuffers, plan: &DrawPlan)
     }
 }
 
-fn bytemap(v: &[f32]) -> &[u8] {
+pub(crate) fn bytemap(v: &[f32]) -> &[u8] {
     // Seguro: f32 tiene alineación 4 y el buffer es un uniforme de floats.
     unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, std::mem::size_of_val(v)) }
 }
@@ -1956,7 +2117,7 @@ mod tests {
         geom.set_terrain(p, true);
         geom.set_camera(&cam);
         let mut c = super::Compositor3d::with_streaming(crate::terrain_gpu::Streaming::Immediate);
-        c.ensure(&device, (SIDE, SIDE), format);
+        c.ensure(&device, &queue, (SIDE, SIDE), format);
         c.prepare_works_window(&device, &queue, works.as_ref(), style);
         let density = extras.density_m.map(|m| {
             let t = p.terrain.as_ref().expect("a terrain");
@@ -1976,6 +2137,7 @@ mod tests {
             &geom.terrain_look,
         );
         c.prepare_contours(&device, &queue, &geom.take(geom.generation));
+        c.prepare_photo(&device, &queue, &geom.take(geom.generation));
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("prueba-sombreado-lectura"),
             size: u64::from(SIDE * SIDE * 4),
@@ -2194,6 +2356,78 @@ mod tests {
             }
         }
         assert!(cut > 400 && kept > cut, "{cut} cut, {kept} kept");
+    }
+
+    /// The hill with an orthophoto at 1 m/px over all of it: red west of x = 100, blue east.
+    fn photographed_hill(name: &str) -> std::sync::Arc<redes_core::model::Project> {
+        use redes_core::orthophoto::{OrthoRequest, import_orthophoto};
+        let dir =
+            std::env::temp_dir().join(format!("redes-gpu-orto-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let png = dir.join("orto.png");
+        redes_core::ortho_file::RgbaImage::from_fn(200, 200, |x, _| {
+            redes_core::ortho_file::Rgba(if x < 100 {
+                [200, 30, 30, 255]
+            } else {
+                [30, 30, 200, 255]
+            })
+        })
+        .save(&png)
+        .unwrap();
+        std::fs::write(png.with_extension("pgw"), "1\n0\n0\n-1\n0.5\n199.5\n").unwrap();
+        let mut p = (*hill()).clone();
+        let req = OrthoRequest {
+            image: png,
+            world: None,
+            crs: redes_core::ingest::SourceCrs {
+                crs: Some("EPSG:32717".into()),
+                ..Default::default()
+            },
+            note: None,
+        };
+        import_orthophoto(&mut p, &dir.join("colina.redes"), &req, false).unwrap();
+        std::sync::Arc::new(p)
+    }
+
+    /// F21-03: the photo lies on the terrain where its world file says, over the terrain's
+    /// colour; off, the terrain's own colour comes back; at half opacity, half of each.
+    #[test]
+    fn the_gpu_pass_drapes_the_photo_where_it_lies() {
+        let p = photographed_hill("pase");
+        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let Some(on) = render_plan(&p, flat_look(), format, Extras::default()) else {
+            eprintln!("no adapter: the photo is not checked");
+            return;
+        };
+        let at = |img: &[[u8; 4]], x: f64, y: f64| {
+            let (i, j) = on_image(x, y);
+            img[j * SIDE as usize + i]
+        };
+        let west = at(&on, 50.0, 100.0);
+        let east = at(&on, 150.0, 100.0);
+        assert!(
+            west[0] > 180 && west[2] < 60,
+            "red west of x = 100: {west:?}"
+        );
+        assert!(east[2] > 180 && east[0] < 60, "blue east of it: {east:?}");
+        let mut off_look = flat_look();
+        off_look.photo.shown = false;
+        let off = render_plan(&p, off_look, format, Extras::default()).unwrap();
+        let bare = render_plan(&hill(), flat_look(), format, Extras::default()).unwrap();
+        assert_eq!(
+            at(&off, 50.0, 100.0),
+            at(&bare, 50.0, 100.0),
+            "off: the terrain"
+        );
+        let mut half_look = flat_look();
+        half_look.photo.opacity = 0.5;
+        let half = render_plan(&p, half_look, format, Extras::default()).unwrap();
+        let (h, b) = (at(&half, 50.0, 100.0), at(&bare, 50.0, 100.0));
+        assert!(
+            h[0] > b[0] && h[0] < west[0],
+            "half: between {b:?} and {west:?}: {h:?}"
+        );
     }
 
     fn flat_look() -> redes_core::terrain_look::TerrainLook {

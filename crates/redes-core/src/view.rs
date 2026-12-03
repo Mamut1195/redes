@@ -404,6 +404,51 @@ pub struct Opciones {
     pub density: Option<std::sync::Arc<crate::terrain_quality::SparseMask>>,
 }
 
+/// The orthophoto the painter draws (F21-03): its coarse level, when shown and readable.
+fn painter_photo(
+    p: &Project,
+    look: &crate::terrain_look::TerrainLook,
+) -> Option<std::sync::Arc<crate::ortho_file::CoarsePhoto>> {
+    if !look.photo.shown {
+        return None;
+    }
+    let store = p.ortofoto.as_ref()?.store.as_ref()?;
+    store.coarse(crate::orthophoto::PAINTER_SIDE_PX)
+}
+
+/// The photo over a triangle of the painter, one colour per face: the mean of its centroid and
+/// the midpoints of its sides.
+fn photo_on_triangle(
+    photo: &crate::ortho_file::CoarsePhoto,
+    [a, b, c]: [crate::terrain::SurfacePoint; 3],
+) -> [f32; 4] {
+    let mid = |p: &crate::terrain::SurfacePoint, q: &crate::terrain::SurfacePoint| {
+        ((p.e + q.e) / 2.0, (p.n + q.n) / 2.0)
+    };
+    let at = [
+        ((a.e + b.e + c.e) / 3.0, (a.n + b.n + c.n) / 3.0),
+        mid(&a, &b),
+        mid(&b, &c),
+        mid(&c, &a),
+    ];
+    let mut sum = [0f32; 4];
+    for (e, n) in at {
+        let s = photo.sample(e, n);
+        for k in 0..4 {
+            sum[k] += s[k] * if k < 3 { s[3] } else { 1.0 };
+        }
+    }
+    if sum[3] <= 0.0 {
+        return [0.0; 4];
+    }
+    [
+        sum[0] / sum[3],
+        sum[1] / sum[3],
+        sum[2] / sum[3],
+        sum[3] / 4.0,
+    ]
+}
+
 /// Etiqueta en pantalla que la app dibuja como texto.
 #[derive(Clone, Debug)]
 pub struct Etiqueta {
@@ -568,6 +613,7 @@ fn construir(
             .map(crate::terrain_look::TerrainLook::sanitised)
             .unwrap_or_else(|| p.effective_terrain_look());
         let range = crate::terrain_look::terrain_height_range(p.terrain.as_ref().unwrap_or(t));
+        let photo = painter_photo(p, &look);
         for tri in &t.tris {
             let a = t.points[tri[0] as usize];
             let b = t.points[tri[1] as usize];
@@ -584,7 +630,13 @@ fn construir(
                 // hacia arriba en vez de descartar la cara.
                 n = [-n[0], -n[1], -n[2]];
             }
-            let mut colour = look.colour(n, (a.z + b.z + c.z) / 3.0, range);
+            let z = (a.z + b.z + c.z) / 3.0;
+            let mut colour = match &photo {
+                Some(photo) => {
+                    look.colour_over_photo(n, z, range, photo_on_triangle(photo, [a, b, c]))
+                }
+                None => look.colour(n, z, range),
+            };
             if let Some(mask) = &opts.density {
                 let centroid = [(a.e + b.e + c.e) / 3.0 - o.x, (a.n + b.n + c.n) / 3.0 - o.y];
                 if mask.is_sparse(centroid) {

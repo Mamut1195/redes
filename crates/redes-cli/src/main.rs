@@ -174,6 +174,10 @@ enum ProyectoCmd {
     Cadena {
         #[arg(long)]
         salida: Option<PathBuf>,
+        /// Pinta una ortofoto SINTÉTICA de la demo (no es una fotografía) a estos m/px, la deja
+        /// junto al proyecto (`<nombre>.ortofoto-sintetica.png` y `.pgw`) y la importa (F21-03).
+        #[arg(long)]
+        ortofoto_sintetica: Option<f64>,
     },
     /// Catálogo completo: una muestra de **todas** las familias del registro, en rejilla.
     ///
@@ -308,6 +312,21 @@ enum ImportarCmd {
         /// Códigos de los tramos (y accesorios) que lo usan, separados por comas.
         #[arg(long, value_delimiter = ',')]
         tramos: Vec<String>,
+    },
+    /// Ortofoto sobre el terreno (F21-03): PNG o JPEG con su world file (.pgw, .jgw, .wld) o un
+    /// GeoTIFF con sus etiquetas, en el CRS que se declare (nunca se supone, D25). Se coloca al
+    /// norte en el CRS del proyecto (remuestreada si viene en otro o girada) y se guarda en
+    /// teselas junto al `.redes`. Solo se dibuja: alturas, perfil, validar, cantidades y salidas
+    /// no cambian.
+    Ortofoto {
+        /// La imagen: .png, .jpg/.jpeg o .tif/.tiff (GeoTIFF RGB o RGBA de 8 bits).
+        archivo: PathBuf,
+        /// World file de la imagen si no está a su lado con el nombre de siempre (.pgw, .jgw,
+        /// .tfw, .wld).
+        #[arg(long)]
+        world: Option<PathBuf>,
+        #[command(flatten)]
+        crs: SourceCrsArgs,
     },
     /// Carga una entrega nueva (plan o DXF de Redes) sobre el proyecto sin perder la revisión:
     /// empareja por código, conserva estados y observaciones e informa altas, bajas y cambios.
@@ -560,7 +579,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
             ProyectoCmd::Demo { salida }
             | ProyectoCmd::Plantilla { salida }
             | ProyectoCmd::Ciudad { salida }
-            | ProyectoCmd::Cadena { salida }
+            | ProyectoCmd::Cadena { salida, .. }
             | ProyectoCmd::CatalogoTotal { salida }
             | ProyectoCmd::Catalogo { salida } => {
                 let nombre = match &cmd {
@@ -606,6 +625,16 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                     "la-esperanza.redes"
                 };
                 let path = salida.clone().unwrap_or_else(|| PathBuf::from(por_defecto));
+                let mut p = p;
+                if let ProyectoCmd::Cadena {
+                    ortofoto_sintetica: Some(m_px),
+                    ..
+                } = &cmd
+                    && !dry
+                    && let Err(e) = add_synthetic_orthophoto(&mut p, &path, *m_px)
+                {
+                    return emit(io_error(nombre, &e), pretty, quiet);
+                }
                 if !dry && let Err(e) = redes_core::project_io::save(&p, &path) {
                     return emit(io_error(nombre, &e), pretty, quiet);
                 }
@@ -835,6 +864,14 @@ fn run(cli: Cli, t0: Instant) -> i32 {
         Cmd::Importar {
             cmd: ImportarCmd::Reimportar(a),
         } => reimportar::ejecutar(&mut p, &a, dry),
+        Cmd::Importar {
+            cmd:
+                ImportarCmd::Ortofoto {
+                    archivo,
+                    world,
+                    crs,
+                },
+        } => import_orthophoto(&mut p, &path, archivo, world, &crs, dry),
         Cmd::Importar { cmd } => importar(&mut p, cmd, dry),
         Cmd::Objeto { cmd } => objeto(&mut p, cmd, dry),
         Cmd::Exportar { cmd } => exportar(&p, cmd, dry),
@@ -1346,6 +1383,7 @@ fn mutates(id: &str) -> bool {
             | "importar.dxf"
             | "importar.topografia"
             | "importar.catalogo"
+            | "importar.ortofoto"
             | "importar.reimportar"
             | "proyecto.aprobar"
     ) || observaciones::muta(id)
@@ -1392,6 +1430,7 @@ fn command_id(c: &Cmd) -> &'static str {
             ImportarCmd::Dxf { .. } => "importar.dxf",
             ImportarCmd::Topografia { .. } => "importar.topografia",
             ImportarCmd::Catalogo { .. } => "importar.catalogo",
+            ImportarCmd::Ortofoto { .. } => "importar.ortofoto",
             ImportarCmd::Reimportar(_) => reimportar::CMD,
         },
         Cmd::Objeto { cmd } => match cmd {
@@ -1515,7 +1554,7 @@ fn esquema(filtro: Option<&str>) -> Envelope {
         "total_familias": families::families().len(),
         "comandos": comandos,
         "formatos": {
-            "entrada": ["redes.plan/1", "redes.topografia/1", "redes.catalogo/1", "dxf (exportado por Redes, capa REDES_INFO)", "csv(E,N,Z)"],
+            "entrada": ["redes.plan/1", "redes.topografia/1", "redes.catalogo/1", "dxf (exportado por Redes, capa REDES_INFO)", "csv(E,N,Z)", "ortofoto: png/jpg + world file, geotiff"],
             "salida": [
                 "dxf",
                 "geojson",
@@ -1539,6 +1578,7 @@ fn esquema(filtro: Option<&str>) -> Envelope {
             .chain(reimportar::CODIGOS)
             .chain(hornear::CODIGOS)
             .chain(terrain_quality::WARNING_CODES)
+            .chain(redes_core::orthophoto::WARNING_CODES)
             .collect::<Vec<_>>()
     }))
 }
@@ -1709,6 +1749,26 @@ const CODIGOS: &[(&str, &str, i32)] = &[
         1,
     ),
     (
+        "E_ORTOFOTO",
+        "importar ortofoto: la imagen no se lee (no es PNG, JPEG ni TIFF de 8 bits por canal, o está dañada); conviértala fuera de la app (gdal_translate)",
+        7,
+    ),
+    (
+        "E_ORTOFOTO_GEORREF",
+        "importar ortofoto: sin georreferencia (ni world file junto a la imagen o en --world, ni etiquetas GeoTIFF) o con una ilegible o degenerada; no se supone",
+        7,
+    ),
+    (
+        "E_ORTOFOTO_GRANDE",
+        "importar ortofoto: la imagen (o su remuestreo al CRS del proyecto) pasa de 600 millones de píxeles; pártala en hojas o bájele la resolución en origen",
+        7,
+    ),
+    (
+        "E_ORTOFOTO_INVALIDA",
+        "el archivo de la ortofoto junto al .redes (redes.ortofoto/1) falta, está dañado o es de otra; el proyecto abre sin ella y se vuelve a importar",
+        7,
+    ),
+    (
         "E_ZONA",
         "plan: zona sin nombre, repetida, sin códigos ni polígono, con los dos o con un polígono de menos de 3 vértices",
         1,
@@ -1745,6 +1805,14 @@ fn project_info(p: &Project, path: &Path) -> Envelope {
             "tubos": c.catalogo.pipes.len(), "accesorios": c.catalogo.fittings.len(),
             "archivo": c.archivo,
         })).collect::<Vec<_>>(),
+        "ortofoto": p.ortofoto.as_ref().map(|o| json!({
+            "fuente": o.source, "formato_origen": o.source_format, "crs": o.crs,
+            "reproyeccion": o.reprojection, "remuestreo": o.resampling,
+            "extension": o.extent, "m_por_px": o.metres_per_px,
+            "ancho_px": o.width_px, "alto_px": o.height_px,
+            "niveles": o.data.levels, "teselas": o.data.tiles, "archivo": o.data.file,
+            "nota": o.note, "problema": o.problem,
+        })),
         "zonas": p.zonas.iter().map(|z| json!({
             "nombre": z.name, "codigos": z.codes.len(), "poligono": !z.polygon.is_empty(),
         })).collect::<Vec<_>>(),
@@ -1799,7 +1867,9 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
             };
             return import_catalogue(p, &archivo, &red, assignment, dry);
         }
-        ImportarCmd::Reimportar(_) => unreachable!("se despacha en `run`"),
+        ImportarCmd::Reimportar(_) | ImportarCmd::Ortofoto { .. } => {
+            unreachable!("se despacha en `run`")
+        }
     };
     match result {
         Ok(rep) => Envelope::ok(command).with_data(json!({
@@ -1906,6 +1976,91 @@ fn import_survey(
             )
         }
     }
+}
+
+/// `redes importar ortofoto`: the image goes in through `redes_core::orthophoto`; with
+/// `--dry-run` nothing is written and the report is the same.
+fn import_orthophoto(
+    p: &mut Project,
+    path: &Path,
+    archivo: PathBuf,
+    world: Option<PathBuf>,
+    crs: &SourceCrsArgs,
+    dry: bool,
+) -> Envelope {
+    const COMMAND: &str = "importar.ortofoto";
+    let req = redes_core::orthophoto::OrthoRequest {
+        image: archivo,
+        world,
+        crs: crs.source(),
+        note: None,
+    };
+    match redes_core::orthophoto::import_orthophoto(p, path, &req, dry) {
+        Ok(rep) => {
+            let warnings = rep
+                .warnings
+                .iter()
+                .map(|(code, msg)| Diagnostic::new(code, Severity::Warning, msg.clone()))
+                .collect();
+            Envelope::ok(COMMAND)
+                .with_data(json!({
+                    "ortofoto": rep,
+                    "dry_run": dry,
+                    "guardado": !dry,
+                    "siguiente": if dry {
+                        "sin --dry-run para importar"
+                    } else {
+                        "abra el proyecto en la app: Terreno → Ortofoto"
+                    }
+                }))
+                .with_diagnostics(warnings)
+        }
+        Err(e) => {
+            let code = e.split(':').next().unwrap_or("E_ORTOFOTO").to_string();
+            let hint = match code.as_str() {
+                "E_CRS" => CRS_HINT,
+                "E_ORTOFOTO_GEORREF" => {
+                    "La ortofoto necesita su georreferencia: el world file que entregó quien la hizo (.pgw, .jgw, .tfw o .wld junto a la imagen, o --world) o un GeoTIFF con sus etiquetas. Si no la trae, pídala (o gdal_translate -of GTiff desde el original georreferenciado); Redes no la supone ni la ajusta a ojo."
+                }
+                "E_ORTOFOTO_GRANDE" => {
+                    "Pártala en hojas (gdal_retile) o bájele la resolución (gdal_translate -outsize o -tr) fuera de la app e importe la que cubre la obra."
+                }
+                _ => {
+                    "Entregue PNG, JPEG o GeoTIFF RGB(A) de 8 bits; otro formato (ECW, JP2, MrSID, TIFF de 16 bits) se convierte fuera de la app (gdal_translate -ot Byte -of PNG) con su world file (-co WORLDFILE=YES). Ver skills/redes-ingesta/references/ortofoto.md."
+                }
+            };
+            Envelope::fail(
+                COMMAND,
+                vec![Diagnostic::new(&code, Severity::Error, e).hint(hint)],
+            )
+        }
+    }
+}
+
+/// `proyecto cadena --ortofoto-sintetica`: paints the demo's synthetic orthophoto beside the
+/// project and imports it like any delivery, saying it is synthetic.
+fn add_synthetic_orthophoto(p: &mut Project, project: &Path, m_px: f64) -> Result<(), String> {
+    if !(m_px.is_finite() && m_px > 0.0) {
+        return Err(format!(
+            "E_ARG_INVALID: --ortofoto-sintetica {m_px}: se esperan metros por píxel mayores que 0"
+        ));
+    }
+    let stem = project
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "proyecto".into());
+    let png = project.with_file_name(format!("{stem}.ortofoto-sintetica.png"));
+    redes_core::demo_orthophoto::write_synthetic(p, &png, m_px)?;
+    let req = redes_core::orthophoto::OrthoRequest {
+        image: png,
+        world: None,
+        crs: ingest::SourceCrs {
+            crs: Some(p.crs.clone()),
+            ..Default::default()
+        },
+        note: Some(redes_core::demo_orthophoto::SYNTHETIC_NOTE.into()),
+    };
+    redes_core::orthophoto::import_orthophoto(p, project, &req, false).map(|_| ())
 }
 
 /// `p` is already the in-memory copy when `dry` (see `importar`).

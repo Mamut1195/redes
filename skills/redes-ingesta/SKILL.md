@@ -18,6 +18,9 @@ entiendes su formato con la referencia correspondiente, escribes un `redes.plan/
 - Hay un **levantamiento topográfico** (puntos de estación total o GNSS, superficie de Civil 3D,
   MDT) que tiene que ser el terreno del proyecto: sigue `references/topografia.md`, que tiene su
   propio flujo, la tabla de códigos y `redes importar topografia`.
+- Hay una **ortofoto** (PNG/JPEG con su world file, GeoTIFF) para ver sobre el terreno: sigue
+  `references/ortofoto.md` (reconocer la georreferencia, preguntar el CRS, convertir con GDAL;
+  `redes importar ortofoto`). Solo se dibuja: no cambia alturas ni cantidades.
 
 No la uses para calcular caudales, presiones, volúmenes ni cumplimiento normativo, ni para
 corregir el diseño: eso es de la aplicación de origen.
@@ -70,6 +73,7 @@ metía un PNEZD mal sin avisar) ya no existe; todo levantamiento entra como `red
 | **Sistemas de coordenadas**: reconocer el CRS y el datum, tabla EPSG, PSAD56 y su transformación, TMQ, cuándo preguntar | `references/crs.md` |
 | **Fichas de familia**: elegir familia y subtipo, cuándo preguntar, atributos opcionales del diseño (`redes ficha`) | `references/fichas-familia.md` |
 | **Topografía**: PNEZD/PENZD/NEZ, DXF de puntos y polilíneas 3D, LandXML (CgPoints, superficies), MDT; tabla de códigos; contrato `redes.topografia/1` | `references/topografia.md` |
+| **Ortofoto**: world file (.pgw/.jgw/.tfw/.wld), GeoTIFF, CRS, conversión con GDAL, `redes importar ortofoto` | `references/ortofoto.md` |
 | EPA SWMM 5 `.inp` | `references/swmm.md` |
 | EPANET 2.2 `.inp` | `references/epanet.md` |
 | DXF de Civil 3D / AutoCAD, LandXML | `references/dxf-civil3d.md` |

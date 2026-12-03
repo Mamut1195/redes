@@ -2138,8 +2138,8 @@ $mutaciones = @(
     @{
         Nombre = "ventana-obras-pipeline-de-siempre"
         Archivo = "crates/redes-app/src/gpu3d.rs"
-        Patron = 'pass\.set_pipeline\(&r\.terrain_cut_pipeline\);'
-        Reemplazo = 'pass.set_pipeline(&r.terrain_pipeline);'
+        Patron = 'pass\.set_pipeline\(&ground\.cut\);'
+        Reemplazo = 'pass.set_pipeline(&ground.plain);'
         Prueba = "the_works_window_leaves_out_the_ground_over_the_works"
         Paquete = "redes-app"
         Que = "dibujar el terreno con el pipeline sin ventana aunque haya obras visibles (F21-09)"
@@ -2432,6 +2432,97 @@ $mutaciones = @(
         Prueba = "una_pieza_se_carga_una_sola_vez_para_varios_objetos"
         Paquete = "redes-app"
         Que = "reducir la malla de una pieza en cada reconstrucción (F21-12)"
+    }
+    @{
+        Nombre = "ortofoto-sin-histeresis"
+        Archivo = "crates/redes-core/src/ortho_lod.rs"
+        Patron = 'view\.tolerance_px / HYSTERESIS'
+        Reemplazo = 'view.tolerance_px * HYSTERESIS'
+        Prueba = "hysteresis_holds_the_level_across_the_threshold"
+        Que = "la ortofoto cambia de nivel en el umbral, sin histéresis (F21-03)"
+    }
+    @{
+        Nombre = "ortofoto-sin-foco"
+        Archivo = "crates/redes-core/src/ortho_lod.rs"
+        Patron = 'screen_texel_px\(index, t, view\)\s*\*\s*view\s*\.lod\s*\.focus_boost\(&tile_bounds\(index, t, view\.z_range\)\)'
+        Reemplazo = 'screen_texel_px(index, t, view)'
+        Prueba = "ortho_lod::tests::a_tight_budget_refines_the_pivot_first"
+        Que = "refinar la ortofoto sin dar prioridad al pivote (F21-03)"
+    }
+    @{
+        Nombre = "ortofoto-sin-suplente"
+        Archivo = "crates/redes-core/src/ortho_lod.rs"
+        Patron = 'drawn_by = index\.parent\(d\);'
+        Reemplazo = 'drawn_by = None;'
+        Prueba = "a_missing_tile_is_drawn_by_its_nearest_resident_ancestor"
+        Que = "una tesela que no llegó queda en blanco en vez de dibujarla su antecesora (F21-03)"
+    }
+    @{
+        Nombre = "ortofoto-world-file-esquina"
+        Archivo = "crates/redes-core/src/orthophoto.rs"
+        Patron = 'let \(col, row\) = \(u - 0\.5, v - 0\.5\);'
+        Reemplazo = 'let (col, row) = (u, v);'
+        Prueba = "a_world_file_reads_its_six_numbers_in_order"
+        Que = "leer C y F del world file como la esquina y no el centro del primer píxel (F21-03)"
+    }
+    @{
+        Nombre = "ortofoto-remuestreo-sin-reproyectar"
+        Archivo = "crates/redes-core/src/orthophoto.rs"
+        Patron = 'let \(sx, sy\) = inverse\.apply\(x, y\);'
+        Reemplazo = 'let (sx, sy) = (x, y);'
+        Prueba = "an_image_in_another_crs_is_reprojected_onto_the_project"
+        Que = "remuestrear una ortofoto de otro CRS sin reproyectar sus píxeles (F21-03)"
+    }
+    @{
+        Nombre = "ortofoto-crs-en-conflicto"
+        Archivo = "crates/redes-core/src/orthophoto.rs"
+        Patron = 'if same \{'
+        Reemplazo = 'if true {'
+        Prueba = "a_geotiff_says_where_it_lies_and_its_crs"
+        Que = "aceptar --crs distinto del que declara el GeoTIFF (F21-03, D25)"
+    }
+    @{
+        Nombre = "ortofoto-sombreado-ignorado"
+        Archivo = "crates/redes-core/src/orthophoto.rs"
+        Patron = '\(base\[k\] \+ \(photo\[k\] - base\[k\]\) \* a\) \* brightness'
+        Reemplazo = 'base[k] + (photo[k] - base[k]) * a'
+        Prueba = "the_photo_mixes_over_the_terrain_as_the_settings_say"
+        Que = "la ortofoto con sombreado no lleva el relieve encima (F21-03)"
+    }
+    @{
+        Nombre = "ortofoto-pintor-sin-foto"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'let photo = painter_photo\(p, &look\);'
+        Reemplazo = 'let photo: Option<std::sync::Arc<crate::ortho_file::CoarsePhoto>> = None;'
+        Prueba = "the_painter_drapes_the_coarse_photo"
+        Que = "el pintor no dibuja la ortofoto (F21-03)"
+    }
+    @{
+        Nombre = "ortofoto-no-se-abre-al-cargar"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'photo\.open_beside\(path\);'
+        Reemplazo = ''
+        Prueba = "the_photo_survives_save_load_and_a_copy_elsewhere"
+        Que = "al abrir el proyecto no se abre el archivo de la ortofoto (F21-03)"
+    }
+    @{
+        Nombre = "ortofoto-gpu-sin-foto"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'Some\(photo\) => \(&r\.terrain_photo, &photo\.bind\),'
+        Reemplazo = 'Some(photo) => (&r.terrain, &photo.bind),'
+        Prueba = "the_gpu_pass_drapes_the_photo_where_it_lies"
+        Paquete = "redes-app"
+        Que = "con foto, el pase GPU usa los pipelines compilados sin ortofoto y no la dibuja (F21-03)"
+    }
+    @{
+        Nombre = "ortofoto-sobre-sin-avisos"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\.map\(\|\(code, msg\)\| Diagnostic::new\(code, Severity::Warning, msg\.clone\(\)\)\)'
+        Reemplazo = '.filter(|_| false).map(|(code, msg)| Diagnostic::new(code, Severity::Warning, msg.clone()))'
+        Prueba = "the_import_reports_the_photo_and_what_it_misses"
+        Paquete = "redes-cli"
+        Destino = "ortofoto"
+        Que = "importar ortofoto no avisa de lo que la foto no cubre (F21-03)"
     }
 )
 

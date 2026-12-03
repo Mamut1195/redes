@@ -505,6 +505,85 @@ perfil y `validar` leen el mismo TIN (`redes_core::terrain_quality`).
   `E_ARG_INVALID`, `esquema`) y en la app `the_terrain_panel_turns_the_density_layer_on` y
   `the_gpu_pass_marks_the_sparse_zone_and_nothing_else` (WARP).
 
+### F21-03: ortofoto sobre el terreno
+
+Solo se dibuja (D4, D21): `z_at`, el perfil, `validar`, las cantidades y las salidas leen lo mismo
+que sin ella, y el DXF no la lleva (`redes-cli/tests/ortofoto.rs` lo comprueba con el binario).
+
+- **Entrada.** `redes importar ortofoto <imagen> [--world <archivo>] --crs <EPSG|PROJ|WKT>
+  [--transformacion …]`: PNG o JPEG con su world file (`.pgw`, `.jgw`, `.tfw`, `.wld`, extensión +
+  `w`, junto a la imagen o en `--world`) o GeoTIFF RGB(A) de 8 bits (`ModelTransformation`, o
+  `ModelPixelScale` + `ModelTiepoint`, con `PixelIsPoint` respetado) con los códecs que ya trae Rune
+  (`image` 0.25 y `tiff` 0.11, sin crates nuevos). El CRS sale del `GeoKeyDirectory` (EPSG
+  proyectado o geográfico; «definido por el usuario» no cuenta) o de `--crs`; ninguno es `E_CRS`
+  (D25) y dos distintos también. El `.prj` no se lee: la skill lo traduce a `--crs`
+  (`skills/redes-ingesta/references/ortofoto.md`). Hasta 600 M píxeles (`E_ORTOFOTO_GRANDE`, que se
+  comprueba antes de decodificar).
+- **Colocación.** En el CRS del proyecto y al norte, sin rotación: si la entrega ya lo está (mismo
+  CRS, `B = D = 0`) los píxeles entran tal cual; si no, se remuestrea una vez: la huella es el
+  contorno reproyectado (64 puntos por lado), el píxel conserva el área del entregado en el centro
+  (`√|det J|`), y cada píxel toma el color bilineal (ponderado por alfa) del punto que da una
+  rejilla de control reproyectada exactamente cada 16 px (`CONTROL_STEP_PX`). El sobre dice el
+  error máximo de esa rejilla frente a la reproyección exacta en el centro de sus celdas (centésimas
+  de píxel entre dos husos UTM: la prueba exige < 0,01 px). Fuera de la imagen, transparente.
+- **Archivo `redes.ortofoto/1`** (`ortho_file`): `<nombre>.<hash16>.redes-ortofoto` junto al
+  `.redes`, escrito atómico en flujo. Cabecera `REDESORT` + versión + índice (colocación, niveles,
+  por tesela desplazamiento, largo, códec y hash de 16 bytes) con su blake3 (el `.redes` cita ese
+  hash, `datos.blake3`), luego las teselas. Pirámide por mitades (2×2 ponderado por alfa) hasta que
+  el nivel cabe en una tesela; teselas de 256 px con 4 px de borde copiados del vecino (264 × 264,
+  así el filtrado bilineal no deja costura), JPEG calidad 90 si es opaca y PNG si tiene
+  transparencia; una tesela del todo transparente no se guarda. Cada nivel se codifica en paralelo.
+  Guardar el proyecto en otro sitio copia el archivo; los viejos se borran. Un archivo que falta o
+  no casa con el hash no impide abrir: `ortofoto.problema` lo dice (`E_ORTOFOTO_INVALIDA`), la app lo
+  muestra en el panel y el proyecto abre sin foto. No sube el esquema (`redes.project/6`): el campo
+  `ortofoto` y `vista_terreno.ortofoto` son opcionales.
+- **Memoria.** La app nunca carga la imagen: abre el índice y lee teselas sueltas (verifica su hash)
+  cuando la selección las pide. El pintor compone una sola vez el nivel que cabe en 2048 px.
+- **Selección** (`ortho_lod`): las mismas reglas que el resto de la escena (F21-12). Una tesela se
+  refina mientras un píxel suyo ocupe en pantalla más de la tolerancia (1 px a la tolerancia de
+  referencia, escalada por el controlador como la red: `tolerancia/1,5`) a su distancia mínima al
+  ojo (caja: planta de la tesela y cotas del terreno; sin la exageración vertical, que la foto está
+  en el suelo), primero donde el tamaño en pantalla por `focus_boost` del pivote es mayor, con
+  histéresis del 20 %, sin refinar lo que no se ve ni lo transparente y dentro de las ranuras de la
+  GPU. El corte cubre siempre toda la imagen.
+- **GPU** (`ortho_gpu`, texturas virtuales): un `Texture2DArray` `Rgba8UnormSrgb` de ranuras de
+  264 × 264 con dos mips (132 y 66) y un índice `R32Uint` con una celda por tesela del nivel 0 que
+  dice `ranura | nivel << 16` de quien la dibuja: la elegida si ya está en la GPU, si no su
+  antecesora residente más cercana (la raíz queda fija): lo grueso se queda hasta que llega lo fino,
+  sin huecos ni saltos. Ranuras: un cuarto de la caché de teselas del terreno (`photo_slots`: 43 a
+  172, ≤ capas del dispositivo), LRU por frame en que se dibujaron (las antecesoras que suplen ceden
+  la ranura a una elegida que llega). Dos hilos leen y reducen teselas (12 en camino), se suben 6 por
+  frame en el orden de carga (niveles gruesos primero, luego pivote); `--snap` las lee todas antes
+  del frame. Los *pipelines* de terreno (`fs_terrain`, `_cut`, `_window`) llevan el grupo 1 de la
+  foto (atlas, índice, muestreador con mip lineal y anisotropía 4, uniforme con oeste/norte locales
+  restados en `f64`, píxeles por metro, tamaño del índice, opacidad y sombreado). El fragmento
+  calcula las derivadas al empezar (control uniforme) y muestrea con `textureSampleGrad`. Hay dos
+  juegos de esos *pipelines*: con la foto en la GPU, los que la llevan (`override PHOTO = true`); sin
+  foto (no hay, está apagada o no se pudo abrir), los compilados con `PHOTO = false`, en los que el
+  muestreo y sus derivadas desaparecen, con un grupo vacío. Así un proyecto sin ortofoto dibuja como
+  antes de F21-03 también en WARP (docs/21 §4.23). La capa Densidad, las curvas y la ventana de obras
+  siguen igual encima.
+- **Mezcla** (`colour_with_photo`, igual en GPU y pintor): `a = cobertura × opacidad`; «Sola»
+  (por omisión: una foto ya trae sus sombras) `base·luz·(1−a) + foto·a`; «Con sombreado»
+  `mezcla(base, foto, a)·luz`.
+- **Pintor.** Un color por triángulo: media (ponderada por cobertura) de la foto gruesa en el
+  centroide y los tres puntos medios. Textura por píxel en el pintor: F21-03c.
+- **App.** Panel Terreno → «Ortofoto» (no/sí, opacidad, «Sola» / «Con sombreado»), guardado en
+  `vista_terreno.ortofoto` (`mostrar`, `opacidad`, `sombreado`; omitido si es el de omisión).
+  Leyenda: fuente · m/px · CRS y «Sintética: no es una fotografía» cuando lo es. Capturas:
+  `--ortofoto si|no`, `--ortofoto-opacidad 0..1`, `--ortofoto-sombreado si|no`.
+- **Demo.** `redes proyecto cadena --ortofoto-sintetica <m/px>` pinta con
+  `demo_orthophoto` una imagen **sintética** (cobertura por cota y pendiente, parcelas, sol de media
+  mañana, caminos sobre los tramos y explanadas bajo las obras), la escribe con su `.pgw` junto al
+  proyecto y la importa como cualquier entrega; el proyecto lo dice en `ortofoto.nota`.
+- **Pruebas.** `ortho_file::tests` (pirámide, bordes exactos, JPEG/PNG/vacía, mitades por alfa,
+  hash dañado o ajeno, copia y limpieza), `ortho_lod::tests` (raíz de lejos y nivel 0 bajo el ojo,
+  ranuras, pivote, histéresis, suplente, transparentes, ranuras por presupuesto, orden de carga),
+  `orthophoto::tests` (world file, GeoTIFF y su CRS, colocación directa píxel a píxel, reproyección
+  entre husos, CRS y georreferencia exigidos, cobertura y red fuera, `--dry-run`, mezcla, pintor,
+  guardar/abrir/copiar/archivo perdido), `redes-cli/tests/ortofoto.rs` (binario real) y en la app
+  `the_gpu_pass_drapes_the_photo_where_it_lies` (WARP).
+
 ## F21-12 — Detalle por distancia en todo lo que se ve
 
 Una sola regla de nivel de detalle para todo lo que dibuja la vista GPU: piezas paramétricas,

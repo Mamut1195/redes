@@ -1,0 +1,951 @@
+//! An orthophoto draped on the terrain (F21-03), presentation only (D21, D4).
+//!
+//! The user brings a georeferenced image: a PNG or JPEG with its world file (`.pgw`, `.jgw`,
+//! `.wld`…), or a GeoTIFF whose tags say where it lies. Its CRS is declared (the GeoTIFF's keys
+//! or `--crs`), never assumed (D25). The import places the image north-up in the project's CRS:
+//! untouched when it already is (same CRS, no rotation), else resampled once through a grid of
+//! exactly reprojected control points. The result goes to its own file beside the `.redes`
+//! ([`crate::ortho_file`]); the views draw it over the terrain and nothing else reads it: heights,
+//! the profile, `validar`, quantities and exports do not change.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use image::RgbaImage;
+use serde::{Deserialize, Serialize};
+
+use crate::crs::{Crs, Reprojection};
+use crate::geom::P2;
+use crate::ingest::SourceCrs;
+use crate::model::{Fuente, Project};
+use crate::ortho_file::{self, OrthoDataRef, OrthoStore, Placement};
+
+/// Largest image the import decodes, in pixels: 600 M (≈ 24 500 × 24 500) take ~4 GB while the
+/// pyramid is cut, inside the 6 GB of the reference machine.
+pub const MAX_PIXELS: u64 = 600_000_000;
+/// Control points of the resampling: one every this many output pixels, reprojected exactly.
+pub const CONTROL_STEP_PX: u32 = 16;
+/// Side, in pixels, of the coarse image the painter samples.
+pub const PAINTER_SIDE_PX: u32 = 2048;
+
+// ---------------------------------------------------------------------------------------------
+// Georeference
+
+/// Pixel to map, as a world file says it: `x = a·col + b·row + c`, `y = d·col + e·row + f`,
+/// with (`col`, `row`) the centre of a pixel counted from the upper-left one (whose centre is
+/// (`c`, `f`)).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Georef {
+    pub a: f64,
+    pub d: f64,
+    pub b: f64,
+    pub e: f64,
+    pub c: f64,
+    pub f: f64,
+}
+
+impl Georef {
+    /// The six numbers of a world file, one per line, in its order: A, D, B, E, C, F.
+    pub fn parse_world_file(text: &str) -> Result<Georef, String> {
+        let numbers: Vec<f64> = text
+            .split_whitespace()
+            .map(|t| t.replace(',', ".").parse::<f64>())
+            .collect::<Result<_, _>>()
+            .map_err(|_| georef_error("el world file no son seis números"))?;
+        let [a, d, b, e, c, f] = numbers[..] else {
+            return Err(georef_error(format!(
+                "el world file trae {} números y son seis (A, D, B, E, C, F)",
+                numbers.len()
+            )));
+        };
+        Georef { a, d, b, e, c, f }.checked()
+    }
+
+    fn checked(self) -> Result<Georef, String> {
+        let all = [self.a, self.d, self.b, self.e, self.c, self.f];
+        if !all.iter().all(|v| v.is_finite()) {
+            return Err(georef_error("la georreferencia trae valores no finitos"));
+        }
+        if self.det().abs() < 1e-18 {
+            return Err(georef_error(
+                "el tamaño de píxel es nulo o degenerado (A·E − B·D = 0)",
+            ));
+        }
+        Ok(self)
+    }
+
+    fn det(&self) -> f64 {
+        self.a * self.e - self.b * self.d
+    }
+
+    /// Map coordinates of the image point (`u`, `v`), in pixels from the upper-left corner of
+    /// the image (the first pixel's centre is (0.5, 0.5)).
+    pub fn to_map(&self, u: f64, v: f64) -> (f64, f64) {
+        let (col, row) = (u - 0.5, v - 0.5);
+        (
+            self.a * col + self.b * row + self.c,
+            self.d * col + self.e * row + self.f,
+        )
+    }
+
+    /// The image point of map coordinates (`x`, `y`): the inverse of [`Georef::to_map`].
+    pub fn to_image(&self, x: f64, y: f64) -> (f64, f64) {
+        let (dx, dy) = (x - self.c, y - self.f);
+        let det = self.det();
+        let col = (self.e * dx - self.b * dy) / det;
+        let row = (self.a * dy - self.d * dx) / det;
+        (col + 0.5, row + 0.5)
+    }
+
+    /// North-up with square or rectangular pixels: no rotation and rows going south.
+    pub fn is_north_up(&self) -> bool {
+        self.b == 0.0 && self.d == 0.0 && self.a > 0.0 && self.e < 0.0
+    }
+}
+
+fn georef_error(what: impl std::fmt::Display) -> String {
+    format!("E_ORTOFOTO_GEORREF: {what}")
+}
+
+fn image_error(what: impl std::fmt::Display) -> String {
+    format!("E_ORTOFOTO: {what}")
+}
+
+/// The world file of `image`, if one sits beside it: `.pgw`/`.jgw`/`.tfw` (first and last
+/// letter of the extension and `w`), the extension plus `w` (`.pngw`, `.jpgw`), or `.wld`.
+pub fn world_file_beside(image: &Path) -> Option<PathBuf> {
+    let ext = image.extension()?.to_string_lossy().to_ascii_lowercase();
+    let mut candidates = Vec::new();
+    if let (Some(first), Some(last)) = (ext.chars().next(), ext.chars().last()) {
+        candidates.push(format!("{first}{last}w"));
+    }
+    candidates.push(format!("{ext}w"));
+    candidates.push("wld".into());
+    candidates
+        .into_iter()
+        .flat_map(|c| [c.clone(), c.to_ascii_uppercase()])
+        .map(|c| image.with_extension(c))
+        .find(|p| p.is_file())
+}
+
+/// What a GeoTIFF says of itself: its georeference and, if it names one, its CRS.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GeoTiffTags {
+    pub georef: Option<Georef>,
+    pub crs: Option<String>,
+}
+
+const PROJECTED_CS_KEY: u16 = 3072;
+const GEOGRAPHIC_CS_KEY: u16 = 2048;
+const MODEL_TYPE_KEY: u16 = 1024;
+const RASTER_TYPE_KEY: u16 = 1025;
+const USER_DEFINED: u16 = 32767;
+const PIXEL_IS_POINT: u16 = 2;
+
+/// Reads the GeoTIFF tags of `path`: `ModelTransformation`, or `ModelPixelScale` with
+/// `ModelTiepoint`, and the EPSG code of its `GeoKeyDirectory` (a user-defined CRS gives none:
+/// declare it with `--crs`).
+pub fn read_geotiff_tags(path: &Path) -> Result<GeoTiffTags, String> {
+    use tiff::tags::Tag;
+    let file = std::fs::File::open(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
+    let mut dec = tiff::decoder::Decoder::new(std::io::BufReader::new(file))
+        .map_err(|e| image_error(format!("TIFF ilegible: {e}")))?;
+    let mut f64s =
+        |tag: Tag| -> Option<Vec<f64>> { dec.find_tag(tag).ok().flatten()?.into_f64_vec().ok() };
+    let scale = f64s(Tag::ModelPixelScaleTag);
+    let tie = f64s(Tag::ModelTiepointTag);
+    let matrix = f64s(Tag::ModelTransformationTag);
+    let keys: Vec<u16> = dec
+        .find_tag(Tag::GeoKeyDirectoryTag)
+        .ok()
+        .flatten()
+        .and_then(|v| v.into_u16_vec().ok())
+        .unwrap_or_default();
+    let key = |id: u16| {
+        keys.get(4..)?
+            .chunks_exact(4)
+            .find(|k| k[0] == id && k[1] == 0)
+            .map(|k| k[3])
+    };
+    // PixelIsPoint: the tie point is a pixel's centre, not its corner.
+    let shift = if key(RASTER_TYPE_KEY) == Some(PIXEL_IS_POINT) {
+        0.5
+    } else {
+        0.0
+    };
+    let georef = match (matrix, scale, tie) {
+        (Some(m), _, _) if m.len() >= 8 => Some(Georef {
+            a: m[0],
+            b: m[1],
+            c: m[0] * (0.5 - shift) + m[1] * (0.5 - shift) + m[3],
+            d: m[4],
+            e: m[5],
+            f: m[4] * (0.5 - shift) + m[5] * (0.5 - shift) + m[7],
+        }),
+        (_, Some(s), Some(t)) if s.len() >= 2 && t.len() >= 6 => Some(Georef {
+            a: s[0],
+            b: 0.0,
+            c: t[3] + (0.5 - shift - t[0]) * s[0],
+            d: 0.0,
+            e: -s[1],
+            f: t[4] - (0.5 - shift - t[1]) * s[1],
+        }),
+        _ => None,
+    };
+    let georef = georef.map(Georef::checked).transpose()?;
+    let projected = key(PROJECTED_CS_KEY).filter(|&c| c != 0 && c != USER_DEFINED);
+    let geographic = (key(MODEL_TYPE_KEY) == Some(2))
+        .then(|| key(GEOGRAPHIC_CS_KEY))
+        .flatten()
+        .filter(|&c| c != 0 && c != USER_DEFINED);
+    Ok(GeoTiffTags {
+        georef,
+        crs: projected.or(geographic).map(|c| format!("EPSG:{c}")),
+    })
+}
+
+fn is_tiff(path: &Path) -> bool {
+    path.extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .is_some_and(|e| e == "tif" || e == "tiff")
+}
+
+// ---------------------------------------------------------------------------------------------
+// The project's record
+
+/// What the `.redes` keeps of its orthophoto (the pixels are in its own file).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Orthophoto {
+    /// The delivered image's file name.
+    #[serde(rename = "fuente")]
+    pub source: String,
+    /// `png + world file`, `jpg + world file`, `geotiff`…
+    #[serde(rename = "formato_origen")]
+    pub source_format: String,
+    /// The CRS the image was declared in.
+    pub crs: String,
+    /// The reprojection to the project's CRS, when there was one.
+    #[serde(
+        rename = "reproyeccion",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub reprojection: Option<String>,
+    /// How the pixels were placed: as delivered, or resampled (and how exactly).
+    #[serde(rename = "remuestreo")]
+    pub resampling: String,
+    /// West, south, east and north in the project's CRS.
+    #[serde(rename = "extension")]
+    pub extent: [f64; 4],
+    /// Metres a pixel spans across and down, in the project's CRS.
+    #[serde(rename = "m_por_px")]
+    pub metres_per_px: [f64; 2],
+    #[serde(rename = "ancho_px")]
+    pub width_px: u32,
+    #[serde(rename = "alto_px")]
+    pub height_px: u32,
+    /// What the user should know of it (a synthetic image says so here).
+    #[serde(rename = "nota", default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    #[serde(rename = "datos")]
+    pub data: OrthoDataRef,
+    /// The opened file, shared by every clone of the project; `None` until opened or when it is
+    /// missing or damaged (then `problem` says why).
+    #[serde(skip)]
+    pub store: Option<Arc<OrthoStore>>,
+    #[serde(skip)]
+    pub problem: Option<String>,
+}
+
+impl Orthophoto {
+    /// The line the legend and the inspector show: source, resolution and CRS.
+    pub fn summary(&self) -> String {
+        format!(
+            "{} · {} m/px · {}",
+            self.source,
+            fmt_resolution(self.metres_per_px[0].max(self.metres_per_px[1])),
+            self.crs
+        )
+    }
+
+    /// Opens its file beside `project`; a missing or damaged one is recorded, not fatal: the
+    /// project opens without the photo and says why.
+    pub fn open_beside(&mut self, project: &Path) {
+        let path = ortho_file::path_beside(project, &self.data.blake3);
+        match OrthoStore::open(&path, &self.data.blake3) {
+            Ok(store) => {
+                self.store = Some(Arc::new(store));
+                self.problem = None;
+            }
+            Err(e) => {
+                self.store = None;
+                self.problem = Some(e);
+            }
+        }
+    }
+}
+
+/// A resolution with the decimals that matter: 0.25, 0.1, 1.5…
+pub fn fmt_resolution(m: f64) -> String {
+    let s = format!("{m:.3}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    s.replace('.', ",")
+}
+
+/// How the views draw the orthophoto (`vista_terreno.ortofoto`). Presentation only.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PhotoSettings {
+    #[serde(rename = "mostrar")]
+    pub shown: bool,
+    /// How much of the photo covers the terrain's own colour, 0..1.
+    #[serde(rename = "opacidad")]
+    pub opacity: f64,
+    /// The terrain's hillshade over the photo (relief reads in 3D), or the photo as delivered (by
+    /// default: a photo already carries the sun's shadows).
+    #[serde(rename = "sombreado")]
+    pub shading: bool,
+}
+
+impl Default for PhotoSettings {
+    fn default() -> Self {
+        PhotoSettings {
+            shown: true,
+            opacity: 1.0,
+            shading: false,
+        }
+    }
+}
+
+impl PhotoSettings {
+    pub fn is_default(&self) -> bool {
+        *self == PhotoSettings::default()
+    }
+
+    pub fn sanitised(self) -> PhotoSettings {
+        PhotoSettings {
+            opacity: if self.opacity.is_finite() {
+                self.opacity.clamp(0.0, 1.0)
+            } else {
+                1.0
+            },
+            ..self
+        }
+    }
+}
+
+/// The ground's colour with the photo over it: the photo (linear RGB, coverage) mixed over the
+/// terrain's `base` by its coverage times the opacity; with shading the hillshade's brightness
+/// darkens both, without it only the terrain under the photo. The GPU's `terrain_colour` does
+/// the same.
+pub fn colour_with_photo(
+    base: [f32; 3],
+    brightness: f32,
+    photo: [f32; 4],
+    settings: &PhotoSettings,
+) -> [f32; 3] {
+    let a = (photo[3] * settings.opacity as f32).clamp(0.0, 1.0);
+    std::array::from_fn(|k| {
+        let c = if settings.shading {
+            (base[k] + (photo[k] - base[k]) * a) * brightness
+        } else {
+            base[k] * brightness * (1.0 - a) + photo[k] * a
+        };
+        c.min(1.0)
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Import
+
+/// What `redes importar ortofoto` asks for.
+#[derive(Clone, Debug)]
+pub struct OrthoRequest {
+    pub image: PathBuf,
+    /// The world file; `None`: beside the image, or the GeoTIFF's tags.
+    pub world: Option<PathBuf>,
+    pub crs: SourceCrs,
+    /// What the project should say of the image (a synthetic one says so).
+    pub note: Option<String>,
+}
+
+/// The import's report, for the envelope.
+#[derive(Clone, Debug, Serialize)]
+pub struct OrthoReport {
+    #[serde(rename = "fuente")]
+    pub source: String,
+    #[serde(rename = "formato_origen")]
+    pub source_format: String,
+    #[serde(rename = "georreferencia")]
+    pub georeference: String,
+    #[serde(rename = "crs_declarado")]
+    pub declared_crs: String,
+    #[serde(rename = "crs_proyecto")]
+    pub project_crs: String,
+    #[serde(rename = "reproyeccion")]
+    pub reprojection: Option<String>,
+    #[serde(rename = "remuestreo")]
+    pub resampling: String,
+    /// Largest distance, in pixels, between the control grid and the exact reprojection at the
+    /// centre of its cells; `None` when nothing was resampled.
+    #[serde(rename = "error_remuestreo_px")]
+    pub resampling_error_px: Option<f64>,
+    #[serde(rename = "ancho_px_entrega")]
+    pub source_width_px: u32,
+    #[serde(rename = "alto_px_entrega")]
+    pub source_height_px: u32,
+    #[serde(rename = "ancho_px")]
+    pub width_px: u32,
+    #[serde(rename = "alto_px")]
+    pub height_px: u32,
+    #[serde(rename = "m_por_px")]
+    pub metres_per_px: [f64; 2],
+    #[serde(rename = "extension")]
+    pub extent: [f64; 4],
+    #[serde(rename = "niveles")]
+    pub levels: u32,
+    #[serde(rename = "teselas")]
+    pub tiles: u32,
+    #[serde(rename = "bytes_archivo")]
+    pub file_bytes: u64,
+    #[serde(rename = "archivo")]
+    pub file: Option<String>,
+    /// Share of the terrain (sampled on a 64 × 64 grid over its surface) the photo covers;
+    /// `None` without terrain.
+    #[serde(rename = "cobertura_terreno")]
+    pub terrain_coverage: Option<f64>,
+    /// Network points (nodes and vertices of the links) off the photo, and the first codes.
+    #[serde(rename = "red_fuera")]
+    pub network_outside: usize,
+    #[serde(rename = "red_fuera_codigos")]
+    pub network_outside_codes: Vec<String>,
+    #[serde(rename = "reemplaza")]
+    pub replaces: Option<String>,
+    #[serde(rename = "segundos")]
+    pub seconds: f64,
+    #[serde(skip)]
+    pub warnings: Vec<(&'static str, String)>,
+}
+
+/// Warning codes of the import, for `redes esquema`.
+pub const WARNING_CODES: &[(&str, &str, i32)] = &[
+    (
+        "W_ORTOFOTO_NO_CUBRE_TERRENO",
+        "importar ortofoto: la imagen no cubre todo el terreno; lo que queda fuera se ve con el color del terreno",
+        0,
+    ),
+    (
+        "W_ORTOFOTO_NO_CUBRE_RED",
+        "importar ortofoto: puntos de la red (nodos o vértices de tramos) caen fuera de la imagen o donde es transparente",
+        0,
+    ),
+    (
+        "W_ORTOFOTO_SIN_TERRENO",
+        "importar ortofoto: el proyecto no tiene terreno; la ortofoto se dibuja sobre el terreno y no se verá hasta importar la topografía",
+        0,
+    ),
+];
+
+/// Imports the orthophoto of `req` into `p`, writing its file beside `project_path` (not with
+/// `dry`). Errors: `E_ORTOFOTO`, `E_ORTOFOTO_GEORREF`, `E_ORTOFOTO_GRANDE`, `E_CRS`,
+/// `E_IO_NOT_FOUND`.
+pub fn import_orthophoto(
+    p: &mut Project,
+    project_path: &Path,
+    req: &OrthoRequest,
+    dry: bool,
+) -> Result<OrthoReport, String> {
+    let started = std::time::Instant::now();
+    if !req.image.is_file() {
+        return Err(format!(
+            "E_IO_NOT_FOUND: no existe la imagen {}",
+            req.image.display()
+        ));
+    }
+    let source_name = req
+        .image
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let (georef, declared_in_file, georeference) = source_georef(req)?;
+    let given = SourceCrs {
+        keep_project_crs: true,
+        ..req.crs.clone()
+    };
+    let declared = resolve_declaration(declared_in_file.as_deref(), given.crs.as_deref())?;
+    let incoming = crate::ingest::incoming_crs(
+        p,
+        declared.as_deref().unwrap_or(""),
+        "",
+        &SourceCrs {
+            crs: None,
+            ..given.clone()
+        },
+        "la ortofoto",
+    )?;
+    let source_image = decode_image(&req.image)?;
+    let (source_w, source_h) = source_image.dimensions();
+    let reprojection = &incoming.reprojection;
+    let placed = if reprojection.is_identity() && georef.is_north_up() {
+        Placed {
+            image: source_image,
+            placement: Placement {
+                west: georef.c - georef.a * 0.5,
+                north: georef.f - georef.e * 0.5,
+                px_x: georef.a,
+                px_y: -georef.e,
+            },
+            resampling: "ninguno: la imagen ya está al norte en el CRS del proyecto".into(),
+            error_px: None,
+        }
+    } else {
+        let inverse = Reprojection::new(
+            &reprojection.target,
+            &reprojection.source,
+            req.crs.transformation.as_deref(),
+        )?;
+        resample(&source_image, &georef, reprojection, &inverse)?
+    };
+    let (width, height) = placed.image.dimensions();
+    let coverage = terrain_coverage(p, &placed);
+    let (outside, outside_codes) = network_outside(p, &placed);
+    let placement = placed.placement;
+    let built = ortho_file::build_pyramid(placed.image, placement);
+    let data = if dry {
+        None
+    } else {
+        Some(ortho_file::store(project_path, &built)?)
+    };
+    let extent = built.index.extent();
+    let mut warnings = Vec::new();
+    if p.terrain.is_none() {
+        warnings.push((
+            "W_ORTOFOTO_SIN_TERRENO",
+            "El proyecto no tiene terreno: la ortofoto se dibuja sobre él y no se verá hasta importar la topografía.".to_string(),
+        ));
+    }
+    if let Some(c) = coverage.filter(|c| *c < 0.999) {
+        warnings.push((
+            "W_ORTOFOTO_NO_CUBRE_TERRENO",
+            format!(
+                "La imagen cubre el {:.1} % del terreno; el resto se ve con el color del terreno.",
+                100.0 * c
+            ),
+        ));
+    }
+    if outside > 0 {
+        warnings.push((
+            "W_ORTOFOTO_NO_CUBRE_RED",
+            format!(
+                "{outside} puntos de la red caen fuera de la imagen o donde es transparente ({}).",
+                outside_codes.join(", ")
+            ),
+        ));
+    }
+    let resolution = [placement.px_x, placement.px_y];
+    let report = OrthoReport {
+        source: source_name.clone(),
+        source_format: source_format(&req.image, &georeference),
+        georeference,
+        declared_crs: reprojection.source.id.clone(),
+        project_crs: incoming.project_crs.clone(),
+        reprojection: incoming.record(),
+        resampling: placed.resampling.clone(),
+        resampling_error_px: placed.error_px,
+        source_width_px: source_w,
+        source_height_px: source_h,
+        width_px: width,
+        height_px: height,
+        metres_per_px: resolution,
+        extent,
+        levels: built.index.levels.len() as u32,
+        tiles: built.index.tile_count() as u32,
+        file_bytes: built.file_bytes(),
+        file: data.as_ref().map(|d| d.file.clone()),
+        terrain_coverage: coverage,
+        network_outside: outside,
+        network_outside_codes: outside_codes,
+        replaces: p.ortofoto.as_ref().map(|o| o.source.clone()),
+        seconds: started.elapsed().as_secs_f64(),
+        warnings,
+    };
+    let Some(data) = data else {
+        return Ok(report);
+    };
+    let mut photo = Orthophoto {
+        source: source_name.clone(),
+        source_format: report.source_format.clone(),
+        crs: reprojection.source.id.clone(),
+        reprojection: incoming.record(),
+        resampling: placed.resampling,
+        extent,
+        metres_per_px: resolution,
+        width_px: width,
+        height_px: height,
+        note: req.note.clone(),
+        data,
+        store: None,
+        problem: None,
+    };
+    photo.open_beside(project_path);
+    p.fuentes.push(Fuente {
+        app: "ortofoto".into(),
+        archivo: source_name,
+        formato: "ortofoto".into(),
+        importado_en: crate::ingest::today(),
+        crs: Some(reprojection.source.id.clone()),
+        reprojection: incoming.record(),
+    });
+    p.ortofoto = Some(photo);
+    p.commit("importar ortofoto");
+    Ok(report)
+}
+
+/// One declaration, from the GeoTIFF or from `--crs`; both and different is an error, not a
+/// choice (the same CRS written two ways is the same).
+fn resolve_declaration(
+    in_file: Option<&str>,
+    given: Option<&str>,
+) -> Result<Option<String>, String> {
+    let given = given.map(str::trim).filter(|s| !s.is_empty());
+    match (in_file, given) {
+        (Some(f), Some(g)) => {
+            let same = matches!((Crs::parse(f), Crs::parse(g)), (Ok(a), Ok(b)) if a == b);
+            if same {
+                Ok(Some(g.to_string()))
+            } else {
+                Err(format!(
+                    "E_CRS: la ortofoto declara el CRS «{f}» en sus etiquetas GeoTIFF y la orden pide «{g}»; quite una de las dos"
+                ))
+            }
+        }
+        (f, g) => Ok(g.map(str::to_string).or(f.map(str::to_string))),
+    }
+}
+
+/// The georeference of the delivery, the CRS its file declares and how it was read.
+fn source_georef(req: &OrthoRequest) -> Result<(Georef, Option<String>, String), String> {
+    let read_world = |path: &Path| -> Result<Georef, String> {
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| georef_error(format!("no se pudo leer {}: {e}", path.display())))?;
+        Georef::parse_world_file(&text)
+    };
+    let tags = if is_tiff(&req.image) {
+        Some(read_geotiff_tags(&req.image)?)
+    } else {
+        None
+    };
+    let file_crs = tags.as_ref().and_then(|t| t.crs.clone());
+    if let Some(world) = &req.world {
+        let name = world.file_name().map(|n| n.to_string_lossy().into_owned());
+        return Ok((
+            read_world(world)?,
+            file_crs,
+            format!("world file {}", name.unwrap_or_default()),
+        ));
+    }
+    if let Some(g) = tags.as_ref().and_then(|t| t.georef) {
+        return Ok((g, file_crs, "etiquetas GeoTIFF".into()));
+    }
+    if let Some(world) = world_file_beside(&req.image) {
+        let name = world.file_name().map(|n| n.to_string_lossy().into_owned());
+        return Ok((
+            read_world(&world)?,
+            file_crs,
+            format!("world file {}", name.unwrap_or_default()),
+        ));
+    }
+    Err(georef_error(format!(
+        "{} no trae georreferencia: falta su world file (.pgw, .jgw, .tfw, .wld) junto a la imagen o en --world, o las etiquetas GeoTIFF; Redes no la supone",
+        req.image.display()
+    )))
+}
+
+fn source_format(image: &Path, georeference: &str) -> String {
+    let ext = image
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    if georeference.starts_with("etiquetas") {
+        "geotiff".into()
+    } else {
+        format!("{ext} + world file")
+    }
+}
+
+/// Decodes the delivered image to RGBA, refusing before decoding one larger than
+/// [`MAX_PIXELS`].
+fn decode_image(path: &Path) -> Result<RgbaImage, String> {
+    let reader = image::ImageReader::open(path)
+        .map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?
+        .with_guessed_format()
+        .map_err(|e| image_error(format!("imagen ilegible: {e}")))?;
+    if reader.format().is_none() {
+        return Err(image_error(format!(
+            "{} no es PNG, JPEG ni TIFF; conviértala fuera de la app (p. ej. gdal_translate) o con la skill de ingesta",
+            path.display()
+        )));
+    }
+    let (w, h) = reader
+        .into_dimensions()
+        .map_err(|e| image_error(format!("imagen ilegible: {e}")))?;
+    check_size(w, h)?;
+    let mut reader = image::ImageReader::open(path)
+        .map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?
+        .with_guessed_format()
+        .map_err(|e| image_error(format!("imagen ilegible: {e}")))?;
+    reader.no_limits();
+    let decoded = reader.decode().map_err(|e| {
+        image_error(format!(
+            "imagen ilegible o en un formato de píxel no admitido: {e}"
+        ))
+    })?;
+    Ok(decoded.into_rgba8())
+}
+
+fn check_size(w: u32, h: u32) -> Result<(), String> {
+    if u64::from(w) * u64::from(h) > MAX_PIXELS {
+        return Err(format!(
+            "E_ORTOFOTO_GRANDE: {w} × {h} píxeles pasan de {MAX_PIXELS} (≈ 24 500 × 24 500); pártala en hojas o bájele la resolución fuera de la app (gdal_translate -outsize) e impórtela de nuevo"
+        ));
+    }
+    Ok(())
+}
+
+/// The image placed in the project's CRS, north-up.
+struct Placed {
+    image: RgbaImage,
+    placement: Placement,
+    resampling: String,
+    error_px: Option<f64>,
+}
+
+/// Resamples the delivered image north-up in the project's CRS: the footprint is the image's
+/// outline reprojected, the pixel keeps the delivered area, and each output pixel takes the
+/// bilinear colour of the delivered image at the point a grid of exactly reprojected control
+/// points ([`CONTROL_STEP_PX`]) gives for it.
+fn resample(
+    source: &RgbaImage,
+    georef: &Georef,
+    forward: &Reprojection,
+    inverse: &Reprojection,
+) -> Result<Placed, String> {
+    let (sw, sh) = (f64::from(source.width()), f64::from(source.height()));
+    let to_project = |u: f64, v: f64| {
+        let (x, y) = georef.to_map(u, v);
+        forward.apply(x, y)
+    };
+    let mut lo = [f64::INFINITY; 2];
+    let mut hi = [f64::NEG_INFINITY; 2];
+    let steps = 64;
+    for i in 0..=steps {
+        let t = f64::from(i) / f64::from(steps);
+        for (u, v) in [(t * sw, 0.0), (t * sw, sh), (0.0, t * sh), (sw, t * sh)] {
+            let (x, y) = to_project(u, v);
+            lo = [lo[0].min(x), lo[1].min(y)];
+            hi = [hi[0].max(x), hi[1].max(y)];
+        }
+    }
+    let (cu, cv) = (sw * 0.5, sh * 0.5);
+    let o = to_project(cu, cv);
+    let du = to_project(cu + 1.0, cv);
+    let dv = to_project(cu, cv + 1.0);
+    let area = ((du.0 - o.0) * (dv.1 - o.1) - (du.1 - o.1) * (dv.0 - o.0)).abs();
+    let px = area.sqrt();
+    if !(px.is_finite() && px > 0.0 && lo.iter().chain(&hi).all(|v| v.is_finite())) {
+        return Err(georef_error(
+            "la imagen no se puede llevar al CRS del proyecto (¿coordenadas fuera del CRS declarado?)",
+        ));
+    }
+    let width = ((hi[0] - lo[0]) / px).ceil().max(1.0) as u32;
+    let height = ((hi[1] - lo[1]) / px).ceil().max(1.0) as u32;
+    check_size(width, height)?;
+    let placement = Placement {
+        west: lo[0],
+        north: hi[1],
+        px_x: px,
+        px_y: px,
+    };
+    let to_source = |x: f64, y: f64| {
+        let (sx, sy) = inverse.apply(x, y);
+        georef.to_image(sx, sy)
+    };
+    let step = CONTROL_STEP_PX;
+    let gw = width.div_ceil(step) + 1;
+    let gh = height.div_ceil(step) + 1;
+    let node = |gx: u32, gy: u32| {
+        let x = placement.west + f64::from(gx * step) * px;
+        let y = placement.north - f64::from(gy * step) * px;
+        to_source(x, y)
+    };
+    let grid: Vec<(f64, f64)> = (0..gh)
+        .flat_map(|gy| (0..gw).map(move |gx| (gx, gy)))
+        .map(|(gx, gy)| node(gx, gy))
+        .collect();
+    let interpolate = |x: f64, y: f64| -> (f64, f64) {
+        let gx = (x / f64::from(step))
+            .floor()
+            .min(f64::from(gw - 2))
+            .max(0.0);
+        let gy = (y / f64::from(step))
+            .floor()
+            .min(f64::from(gh - 2))
+            .max(0.0);
+        let (fx, fy) = (x / f64::from(step) - gx, y / f64::from(step) - gy);
+        let at = |i: u32, j: u32| grid[(j * gw + i) as usize];
+        let (i, j) = (gx as u32, gy as u32);
+        let (a, b, c, d) = (at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1));
+        (
+            a.0 * (1.0 - fx) * (1.0 - fy)
+                + b.0 * fx * (1.0 - fy)
+                + c.0 * (1.0 - fx) * fy
+                + d.0 * fx * fy,
+            a.1 * (1.0 - fx) * (1.0 - fy)
+                + b.1 * fx * (1.0 - fy)
+                + c.1 * (1.0 - fx) * fy
+                + d.1 * fx * fy,
+        )
+    };
+    let mut error_px = 0.0f64;
+    for gy in 0..gh - 1 {
+        for gx in 0..gw - 1 {
+            let (x, y) = (
+                (f64::from(gx) + 0.5) * f64::from(step),
+                (f64::from(gy) + 0.5) * f64::from(step),
+            );
+            let exact = to_source(placement.west + x * px, placement.north - y * px);
+            let approx = interpolate(x, y);
+            error_px = error_px.max((exact.0 - approx.0).hypot(exact.1 - approx.1));
+        }
+    }
+    let mut out = RgbaImage::new(width, height);
+    let rows_per = (height as usize).div_ceil(
+        std::thread::available_parallelism()
+            .map_or(1, |n| n.get())
+            .max(1),
+    );
+    let row_bytes = width as usize * 4;
+    std::thread::scope(|scope| {
+        for (chunk, rows) in out.chunks_mut(rows_per * row_bytes).enumerate() {
+            let interpolate = &interpolate;
+            scope.spawn(move || {
+                for (r, row) in rows.chunks_mut(row_bytes).enumerate() {
+                    let y = (chunk * rows_per + r) as f64 + 0.5;
+                    for (c, px) in row.chunks_mut(4).enumerate() {
+                        let (u, v) = interpolate(c as f64 + 0.5, y);
+                        px.copy_from_slice(&bilinear(source, u, v));
+                    }
+                }
+            });
+        }
+    });
+    Ok(Placed {
+        image: out,
+        placement,
+        resampling: format!(
+            "bilineal en el CRS del proyecto, rejilla de control reproyectada cada {step} px (error máximo {error_px:.3} px)"
+        ),
+        error_px: Some(error_px),
+    })
+}
+
+/// The colour of `image` at image point (`u`, `v`) (pixel centres at +0.5), bilinear; off the
+/// image, transparent.
+fn bilinear(image: &RgbaImage, u: f64, v: f64) -> [u8; 4] {
+    let (w, h) = (i64::from(image.width()), i64::from(image.height()));
+    if !(u >= 0.0 && v >= 0.0 && u <= w as f64 && v <= h as f64) {
+        return [0; 4];
+    }
+    let (x, y) = (u - 0.5, v - 0.5);
+    let (x0, y0) = (x.floor() as i64, y.floor() as i64);
+    let (fx, fy) = (x - x0 as f64, y - y0 as f64);
+    let mut acc = [0f64; 4];
+    for (dx, dy, wgt) in [
+        (0, 0, (1.0 - fx) * (1.0 - fy)),
+        (1, 0, fx * (1.0 - fy)),
+        (0, 1, (1.0 - fx) * fy),
+        (1, 1, fx * fy),
+    ] {
+        let px = image
+            .get_pixel(
+                (x0 + dx).clamp(0, w - 1) as u32,
+                (y0 + dy).clamp(0, h - 1) as u32,
+            )
+            .0;
+        let a = f64::from(px[3]);
+        for k in 0..3 {
+            acc[k] += f64::from(px[k]) * a * wgt;
+        }
+        acc[3] += a * wgt;
+    }
+    if acc[3] < 0.5 {
+        return [0; 4];
+    }
+    [
+        (acc[0] / acc[3]).round() as u8,
+        (acc[1] / acc[3]).round() as u8,
+        (acc[2] / acc[3]).round() as u8,
+        acc[3].round() as u8,
+    ]
+}
+
+fn alpha_at(placed: &Placed, at: P2) -> u8 {
+    let p = placed.placement;
+    let u = ((at.x - p.west) / p.px_x).floor();
+    let v = ((p.north - at.y) / p.px_y).floor();
+    let (w, h) = placed.image.dimensions();
+    if !(u >= 0.0 && v >= 0.0 && u < f64::from(w) && v < f64::from(h)) {
+        return 0;
+    }
+    placed.image.get_pixel(u as u32, v as u32).0[3]
+}
+
+/// Share of the terrain's surface the photo covers, on a 64 × 64 grid of points on the TIN.
+fn terrain_coverage(p: &Project, placed: &Placed) -> Option<f64> {
+    let t = p.terrain.as_ref()?;
+    let b = t.bbox;
+    let n = 64;
+    let (mut on, mut covered) = (0usize, 0usize);
+    for j in 0..n {
+        for i in 0..n {
+            let at = P2::new(
+                b.xmin + (f64::from(i) + 0.5) / f64::from(n) * b.width(),
+                b.ymin + (f64::from(j) + 0.5) / f64::from(n) * b.height(),
+            );
+            if t.z_at(at).is_none() {
+                continue;
+            }
+            on += 1;
+            if alpha_at(placed, at) > 0 {
+                covered += 1;
+            }
+        }
+    }
+    (on > 0).then(|| covered as f64 / on as f64)
+}
+
+/// Network points off the photo: how many, and the codes of the first ten objects.
+fn network_outside(p: &Project, placed: &Placed) -> (usize, Vec<String>) {
+    let mut count = 0usize;
+    let mut codes: Vec<String> = Vec::new();
+    let mut note = |code: &str, at: P2| {
+        if alpha_at(placed, at) == 0 {
+            count += 1;
+            if codes.len() < 10 && codes.last().map(String::as_str) != Some(code) {
+                codes.push(code.to_string());
+            }
+        }
+    };
+    for n in p.nodes.iter().filter(|n| !n.deleted) {
+        note(&n.code, n.pos);
+    }
+    for l in p.links.iter().filter(|l| !l.deleted) {
+        for q in &l.path {
+            note(&l.code, q.p2());
+        }
+    }
+    (count, codes)
+}
+
+#[cfg(test)]
+mod tests;

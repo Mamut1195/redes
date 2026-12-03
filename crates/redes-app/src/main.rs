@@ -12,6 +12,7 @@ mod gpu3d;
 mod gpu_choice;
 mod modelos;
 mod observaciones;
+mod ortho_gpu;
 mod perfil_panel;
 mod piece_labels;
 mod sheet_link;
@@ -2125,7 +2126,9 @@ fn no_gpu_banner(message: &'static str) -> El {
 
 /// The terrain look of a capture or a session: the project's, changed by `--sombreado si|no`,
 /// `--luz <azimut>,<altura>`, `--rampa <nombre>`, `--rampa-cotas <mín>,<máx>` and
-/// `--rampa-opacidad <0..1>`. Not saved unless the user then changes the look in the app.
+/// `--rampa-opacidad <0..1>`, and the orthophoto's `--ortofoto si|no`,
+/// `--ortofoto-opacidad <0..1>` and `--ortofoto-sombreado si|no` (F21-03). Not saved unless the
+/// user then changes the look in the app.
 fn look_from_args(base: TerrainLook, args: &[String]) -> TerrainLook {
     let value = |flag: &str| {
         args.iter()
@@ -2177,6 +2180,24 @@ fn look_from_args(base: TerrainLook, args: &[String]) -> TerrainLook {
     }
     if args.iter().any(|a| a == "--curvas-sin-rotulos") {
         look.contours.labels = false;
+    }
+    let yes_no = |flag: &str| match value(flag) {
+        Some("si" | "sí") => Some(true),
+        Some("no") => Some(false),
+        Some(other) => {
+            eprintln!("{flag} {other}: se espera si o no");
+            None
+        }
+        None => None,
+    };
+    if let Some(shown) = yes_no("--ortofoto") {
+        look.photo.shown = shown;
+    }
+    if let Some(shading) = yes_no("--ortofoto-sombreado") {
+        look.photo.shading = shading;
+    }
+    if let Some(o) = value("--ortofoto-opacidad").and_then(|v| v.parse().ok()) {
+        look.photo.opacity = o;
     }
     look.sanitised()
 }
@@ -2371,9 +2392,72 @@ fn terrain_section(s: &State) -> El {
         }
     }
     section
+        .children(photo_controls(s))
         .child(contour_controls(s))
         .child(density_controls(s))
         .child(works_controls(s))
+}
+
+/// «Ortofoto» (F21-03): on or off, its opacity and whether the hillshade goes over it. Only with
+/// an orthophoto imported; one whose file is missing says so. Presentation only (D21).
+fn photo_controls(s: &State) -> Option<El> {
+    let photo = s.project.ortofoto.as_ref()?;
+    let settings = s.terrain_look.photo;
+    let mut controls = col()
+        .gap(3.0)
+        .child(text("Ortofoto").font(type_::LABEL).color(DIM));
+    if let Some(problem) = &photo.problem {
+        return Some(
+            controls.child(
+                text(format!("No se puede dibujar: {problem}"))
+                    .font(type_::MONO_CAPTION)
+                    .color(DIM)
+                    .key("ortofoto-problema"),
+            ),
+        );
+    }
+    controls = controls.child(
+        row()
+            .gap(3.0)
+            .child(
+                chip("No", !settings.shown)
+                    .key("ortofoto-no")
+                    .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.photo.shown = false)),
+            )
+            .child(
+                chip("Sí", settings.shown)
+                    .key("ortofoto-si")
+                    .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.photo.shown = true)),
+            ),
+    );
+    if settings.shown {
+        controls = controls
+            .child(stepper(
+                "Opacidad",
+                format!("{:.0} %", settings.opacity * 100.0),
+                "ortofoto-opacidad",
+                |s, d| s.change_terrain_look(|l, _| l.photo.opacity += 0.1 * d),
+            ))
+            .child(
+                row()
+                    .gap(3.0)
+                    .child(
+                        chip("Sola", !settings.shading)
+                            .key("ortofoto-sola")
+                            .on_press(|s: &mut State| {
+                                s.change_terrain_look(|l, _| l.photo.shading = false)
+                            }),
+                    )
+                    .child(
+                        chip("Con sombreado", settings.shading)
+                            .key("ortofoto-sombreado")
+                            .on_press(|s: &mut State| {
+                                s.change_terrain_look(|l, _| l.photo.shading = true)
+                            }),
+                    ),
+            );
+    }
+    Some(controls)
 }
 
 /// «Densidad del levantamiento»: marks the triangles longer than the user's threshold, the
@@ -2525,11 +2609,38 @@ fn terrain_legend(s: &State) -> Option<El> {
     if !s.layers.terreno {
         return None;
     }
-    let density = density_legend(s);
+    let extras: Vec<El> = [photo_legend(s), density_legend(s)]
+        .into_iter()
+        .flatten()
+        .collect();
     let Some(ramp) = ramp_legend(s) else {
-        return density.map(legend_panel);
+        let mut extras = extras.into_iter();
+        let first = extras.next()?;
+        return Some(legend_panel(first).children(extras));
     };
-    Some(legend_panel(ramp).children(density))
+    Some(legend_panel(ramp).children(extras))
+}
+
+/// Where the orthophoto comes from: source, resolution and CRS, and «sintética» when it is.
+fn photo_legend(s: &State) -> Option<El> {
+    let photo = s.project.ortofoto.as_ref()?;
+    if !s.terrain_look.photo.shown || photo.problem.is_some() {
+        return None;
+    }
+    let mut panel = col()
+        .key("leyenda-ortofoto")
+        .gap(2.0)
+        .child(text("Ortofoto").font(type_::LABEL).color(DIM))
+        .child(text(photo.summary()).font(type_::MONO_CAPTION).color(INK));
+    if let Some(note) = &photo.note {
+        let shown = if note.starts_with("sintética") {
+            "Sintética: no es una fotografía".to_string()
+        } else {
+            note.clone()
+        };
+        panel = panel.child(text(shown).font(type_::MONO_CAPTION).color(DIM));
+    }
+    Some(panel)
 }
 
 fn legend_panel(content: El) -> El {
