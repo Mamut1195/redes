@@ -599,7 +599,7 @@ fn indexed_mesh(tris: &[[u32; 3]]) -> TileMesh {
     let mut vertices: Vec<u32> = tris.iter().flatten().copied().collect();
     vertices.sort_unstable();
     vertices.dedup();
-    let local = |v: u32| vertices.binary_search(&v).expect("a vertex of the list") as u32;
+    let local = |v: u32| vertices.partition_point(|&w| w < v) as u32;
     let indices = tris.iter().flatten().map(|&v| local(v)).collect();
     TileMesh { vertices, indices }
 }
@@ -799,7 +799,9 @@ fn triangulate_region(t: &Terrain, kept: &[u32], region: &Region) -> Option<(Til
         }
     }
     while let Some(f) = queue.pop() {
-        let here = inside[f.index()].expect("queued faces are classified");
+        let Some(here) = inside[f.index()] else {
+            continue;
+        };
         for e in cdt.face(f).adjacent_edges() {
             let Some(next) = e.rev().face().as_inner() else {
                 continue;
@@ -884,7 +886,7 @@ pub(crate) fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync)
             .collect();
         workers
             .into_iter()
-            .flat_map(|w| w.join().expect("a pyramid worker panicked"))
+            .flat_map(|w| w.join().unwrap_or_else(|p| std::panic::resume_unwind(p)))
             .collect()
     });
     out.sort_by_key(|(i, _)| *i);

@@ -326,8 +326,10 @@ impl Terrain {
             points,
             ..Default::default()
         };
-        Terrain::triangulate(name, VerticalDatum::Undeclared, input)
-            .expect("without constraints there is nothing to conflict")
+        // Without constraints there is nothing to conflict: the empty fallback is never taken.
+        Terrain::triangulate(name, VerticalDatum::Undeclared, input).unwrap_or_else(|_| {
+            Terrain::from_triangles(name, VerticalDatum::Undeclared, Vec::new(), Vec::new())
+        })
     }
 
     /// Constrained Delaunay TIN: no triangle crosses a constraint edge, and the triangles outside

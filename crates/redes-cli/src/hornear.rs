@@ -244,12 +244,11 @@ fn find_recipe(given: &Path, recipes: Option<&Path>, packaged: Option<&Path>) ->
 }
 
 /// Bakes hand-given parameter sets; does not need a project.
-pub fn from_given_params(args: &HornearArgs, dry: bool) -> Envelope {
+pub fn from_given_params(args: &HornearArgs, path: &Path, dry: bool) -> Envelope {
     let loaded = match LoadedRecipe::load(&recipe_contract(args)) {
         Ok(l) => l,
         Err(e) => return from_core_error(&e),
     };
-    let path = args.parametros.as_ref().expect("given-params mode");
     let sets = match read_given_sets(path) {
         Ok(s) => s,
         Err(e) => {
@@ -650,7 +649,7 @@ fn bake_missing(
     let jobs: Vec<serde_json::Value> = missing
         .iter()
         .map(|key| {
-            let mut job = serde_json::to_value(&sets[*key]).expect("params serialise");
+            let mut job = serde_json::Value::Object(sets[*key].clone().into_iter().collect());
             for (ext, job_key) in &outputs {
                 if let Some(job_key) = job_key {
                     job[*job_key] = json!(absolute(&staged(key, ext)).display().to_string());
@@ -819,7 +818,7 @@ fn record_in_manifest(
 /// without a project into the shared library (F20-13). Each recipe of a piece on a line gives its
 /// rows (elbows, tees, reducers) and, with `--material-valvulas`, the valves of every DN of the
 /// catalogue's pipes; rows of a kind no recipe draws are listed, not guessed.
-pub fn from_catalogue(args: &HornearArgs, dry: bool) -> Envelope {
+pub fn from_catalogue(args: &HornearArgs, catalogue_path: &Path, dry: bool) -> Envelope {
     let Some(root) = shared_root(args) else {
         return fail(
             "E_BIBLIOTECA_COMPARTIDA",
@@ -834,7 +833,7 @@ pub fn from_catalogue(args: &HornearArgs, dry: bool) -> Envelope {
             "Revise o borre su biblioteca.json: no se sobrescribe un manifiesto que no se puede leer.",
         );
     }
-    let assigned = match read_catalogue(args) {
+    let assigned = match read_catalogue(args, catalogue_path) {
         Ok(a) => a,
         Err(e) if e.starts_with("E_CATALOGO_RED") => {
             return fail(
@@ -916,8 +915,7 @@ pub fn from_catalogue(args: &HornearArgs, dry: bool) -> Envelope {
     }))
 }
 
-fn read_catalogue(args: &HornearArgs) -> Result<AssignedCatalogue, String> {
-    let path = args.catalogo.as_ref().expect("catalogue mode");
+fn read_catalogue(args: &HornearArgs, path: &Path) -> Result<AssignedCatalogue, String> {
     let red = Network::parse(&args.red)
         .ok_or_else(|| format!("--red {}: se espera agua o saneamiento", args.red))?;
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;

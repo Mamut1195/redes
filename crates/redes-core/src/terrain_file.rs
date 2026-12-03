@@ -633,14 +633,14 @@ impl Body {
                 path.display()
             )));
         }
-        let version = u32::from_le_bytes(header[8..12].try_into().expect("4 bytes"));
+        let version = u32::from_le_bytes(bytes_at(&header, 8));
         if version != FORMAT_VERSION {
             return Err(invalid(format!(
                 "{} es de la versión {version} y esta app lee la {FORMAT_VERSION}",
                 path.display()
             )));
         }
-        let left = u64::from_le_bytes(header[16..24].try_into().expect("8 bytes"));
+        let left = u64::from_le_bytes(bytes_at(&header, 16));
         if left != file_len.saturating_sub(HEADER_BYTES) {
             return Err(invalid(format!(
                 "{} está truncado o tiene bytes de más",
@@ -651,7 +651,7 @@ impl Body {
             inner,
             hasher: blake3::Hasher::new(),
             left,
-            declared_hash: header[24..56].try_into().expect("32 bytes"),
+            declared_hash: bytes_at(&header, 24),
             path: path.to_path_buf(),
         })
     }
@@ -718,8 +718,8 @@ impl Body {
             let n = left.min(8192);
             let buf = &mut block[..n * N];
             self.bytes(buf)?;
-            for rec in buf.chunks_exact(N) {
-                each(rec.try_into().expect("N bytes"));
+            for rec in buf.as_chunks::<N>().0 {
+                each(rec);
             }
             left -= n;
         }
@@ -778,12 +778,17 @@ impl Body {
     }
 }
 
+/// The `N` bytes at `at` of a fixed-size header or record.
+fn bytes_at<const N: usize>(b: &[u8], at: usize) -> [u8; N] {
+    std::array::from_fn(|i| b[at + i])
+}
+
 fn f64_at(b: &[u8], i: usize) -> f64 {
-    f64::from_le_bytes(b[8 * i..8 * i + 8].try_into().expect("8 bytes"))
+    f64::from_le_bytes(bytes_at(b, 8 * i))
 }
 
 fn u32_at(b: &[u8], i: usize) -> u32 {
-    u32::from_le_bytes(b[4 * i..4 * i + 4].try_into().expect("4 bytes"))
+    u32::from_le_bytes(bytes_at(b, 4 * i))
 }
 
 fn read_terrain_body(r: &mut Body, t: &mut Terrain) -> Result<(), String> {

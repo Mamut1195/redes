@@ -510,7 +510,7 @@ pub fn import_orthophoto(
     let coverage = terrain_coverage(p, &placed);
     let (outside, outside_codes) = network_outside(p, &placed);
     let placement = placed.placement;
-    let built = ortho_file::build_pyramid(placed.image, placement);
+    let built = ortho_file::build_pyramid(placed.image, placement)?;
     let data = if dry {
         None
     } else {

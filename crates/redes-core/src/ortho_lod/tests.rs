@@ -16,6 +16,7 @@ fn index() -> OrthoIndex {
             px_y: 0.25,
         },
     )
+    .unwrap()
     .index
 }
 
@@ -198,6 +199,7 @@ fn transparent_tiles_are_neither_refined_nor_drawn() {
             px_y: 0.25,
         },
     )
+    .unwrap()
     .index;
     let s = select_photo_tiles(
         &index,

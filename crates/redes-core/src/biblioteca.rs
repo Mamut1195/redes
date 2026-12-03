@@ -771,7 +771,7 @@ fn leer_malla(
 
 fn leer_vec3(doc: &Value, bin: &[u8], indice: usize) -> Option<Vec<[f64; 3]>> {
     let (datos, cuenta) = datos_del_accessor(doc, bin, indice, 3)?;
-    let mut out = Vec::with_capacity(cuenta);
+    let mut out = Vec::with_capacity(capacity_for(cuenta, datos, 12));
     for i in 0..cuenta {
         let base = i * 12;
         if base + 12 > datos.len() {
@@ -808,7 +808,7 @@ fn leer_escalares(doc: &Value, bin: &[u8], indice: usize) -> Option<Vec<u32>> {
     let tipo = acc.get("componentType")?.as_u64()?;
     let cuenta = acc.get("count")?.as_u64()? as usize;
     let datos = datos_crudos(doc, bin, indice)?;
-    let mut out = Vec::with_capacity(cuenta);
+    let mut out = Vec::with_capacity(capacity_for(cuenta, datos, 1));
     match tipo {
         5123 => {
             for i in 0..cuenta {
@@ -837,6 +837,12 @@ fn leer_escalares(doc: &Value, bin: &[u8], indice: usize) -> Option<Vec<u32>> {
         _ => return None,
     }
     Some(out)
+}
+
+/// Room for the elements the bytes can hold, not for the `count` the file claims: a `.glb` that
+/// said 2³² elements asked for 96 GiB and aborted the process (F15-10).
+fn capacity_for(count: usize, bytes: &[u8], min_element_bytes: usize) -> usize {
+    count.min(bytes.len() / min_element_bytes)
 }
 
 /// Datos crudos del accessor y su número de elementos.
@@ -875,8 +881,8 @@ fn datos_crudos<'a>(doc: &Value, bin: &'a [u8], indice: usize) -> Option<&'a [u8
         .unwrap_or(0) as usize;
     let offset_acc = acc.get("byteOffset").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
     let largo = vista.get("byteLength")?.as_u64()? as usize;
-    let inicio = offset_vista + offset_acc;
-    let fin = (offset_vista + largo).min(bin.len());
+    let inicio = offset_vista.saturating_add(offset_acc);
+    let fin = offset_vista.saturating_add(largo).min(bin.len());
     if inicio >= fin {
         return None;
     }
@@ -897,6 +903,15 @@ fn identidad() -> [f64; 16] {
     m
 }
 
+/// A node's `translation`, `scale` or `rotation`. One of another length is ignored like a
+/// `matrix` that is not 16 long: a malformed `.glb` used to panic here (F15-10).
+fn node_floats<const N: usize>(nodo: &Value, key: &str, default: [f64; N]) -> [f64; N] {
+    match nodo.get(key).and_then(|v| v.as_array()) {
+        Some(a) if a.len() == N => std::array::from_fn(|i| a[i].as_f64().unwrap_or(default[i])),
+        _ => default,
+    }
+}
+
 fn matriz_del_nodo(nodo: &Value) -> [f64; 16] {
     if let Some(m) = nodo.get("matrix").and_then(|m| m.as_array())
         && m.len() == 16
@@ -907,40 +922,9 @@ fn matriz_del_nodo(nodo: &Value) -> [f64; 16] {
         }
         return out;
     }
-    let t = nodo
-        .get("translation")
-        .and_then(|v| v.as_array())
-        .map(|a| {
-            [
-                a[0].as_f64().unwrap_or(0.0),
-                a[1].as_f64().unwrap_or(0.0),
-                a[2].as_f64().unwrap_or(0.0),
-            ]
-        })
-        .unwrap_or([0.0; 3]);
-    let s = nodo
-        .get("scale")
-        .and_then(|v| v.as_array())
-        .map(|a| {
-            [
-                a[0].as_f64().unwrap_or(1.0),
-                a[1].as_f64().unwrap_or(1.0),
-                a[2].as_f64().unwrap_or(1.0),
-            ]
-        })
-        .unwrap_or([1.0; 3]);
-    let q = nodo
-        .get("rotation")
-        .and_then(|v| v.as_array())
-        .map(|a| {
-            [
-                a[0].as_f64().unwrap_or(0.0),
-                a[1].as_f64().unwrap_or(0.0),
-                a[2].as_f64().unwrap_or(0.0),
-                a[3].as_f64().unwrap_or(1.0),
-            ]
-        })
-        .unwrap_or([0.0, 0.0, 0.0, 1.0]);
+    let t = node_floats(nodo, "translation", [0.0; 3]);
+    let s = node_floats(nodo, "scale", [1.0; 3]);
+    let q = node_floats(nodo, "rotation", [0.0, 0.0, 0.0, 1.0]);
     let (x, y, z, w) = (q[0], q[1], q[2], q[3]);
     let r = [
         1.0 - 2.0 * (y * y + z * z),
@@ -1259,7 +1243,7 @@ fn leer_colores(doc: &Value, bin: &[u8], indice: usize) -> Option<Vec<[f32; 3]>>
     let tipo = acc.get("componentType")?.as_u64()?;
     let cuenta = acc.get("count")?.as_u64()? as usize;
     let datos = datos_crudos(doc, bin, indice)?;
-    let mut out = Vec::with_capacity(cuenta);
+    let mut out = Vec::with_capacity(capacity_for(cuenta, datos, componentes));
     match tipo {
         5126 => {
             for i in 0..cuenta {
@@ -1968,6 +1952,62 @@ mod tests {
         assert!(err.starts_with("E_GLB_CORTO"), "{err}");
         let err = leer_glb(&[0u8; 32]).unwrap_err();
         assert!(err.starts_with("E_GLB_MAGIA"), "{err}");
+    }
+
+    /// The same `.glb` with its JSON chunk replaced.
+    fn with_json(glb: &[u8], json: &Value) -> Vec<u8> {
+        let (_, bin) = abrir_glb(glb).expect("legible");
+        let mut text = json.to_string().into_bytes();
+        while !text.len().is_multiple_of(4) {
+            text.push(b' ');
+        }
+        let mut out = Vec::new();
+        out.extend_from_slice(b"glTF");
+        out.extend_from_slice(&2u32.to_le_bytes());
+        out.extend_from_slice(&((12 + 8 + text.len() + 8 + bin.len()) as u32).to_le_bytes());
+        out.extend_from_slice(&(text.len() as u32).to_le_bytes());
+        out.extend_from_slice(b"JSON");
+        out.extend_from_slice(&text);
+        out.extend_from_slice(&(bin.len() as u32).to_le_bytes());
+        out.extend_from_slice(b"BIN\0");
+        out.extend_from_slice(bin);
+        out
+    }
+
+    /// F15-10: a node whose translation, scale or rotation is shorter than glTF says panicked.
+    #[test]
+    fn a_short_node_transform_is_ignored_not_a_panic() {
+        let p = crate::demo_catalog::catalogo();
+        let glb = crate::gltf::exportar_glb(&p, crate::gltf::OpcionesGltf { con_terreno: false })
+            .expect("cabe en un .glb");
+        let (mut json, _) = abrir_glb(&glb).expect("legible");
+        let nodes = json["nodes"].as_array_mut().expect("nodes");
+        for (i, node) in nodes.iter_mut().enumerate() {
+            let key = ["translation", "scale", "rotation"][i % 3];
+            node[key] = serde_json::json!([1.0]);
+        }
+        let short = with_json(&glb, &json);
+        let read = leer_glb(&short).expect("still read");
+        assert_eq!(read.triangulos, leer_glb(&glb).expect("legible").triangulos);
+        triangulos_de_glb(&short).expect("triangles still read");
+        anclas_de_glb(&short).expect("anchors still read");
+    }
+
+    /// F15-10: an accessor claiming 2³² elements reserved room for all of them (96 GiB) and the
+    /// allocation aborted the process; what is read is bounded by the bytes there are.
+    #[test]
+    fn an_accessor_count_past_its_bytes_reads_what_is_there() {
+        let p = crate::demo_catalog::catalogo();
+        let glb = crate::gltf::exportar_glb(&p, crate::gltf::OpcionesGltf { con_terreno: false })
+            .expect("cabe en un .glb");
+        let (mut json, _) = abrir_glb(&glb).expect("legible");
+        for accessor in json["accessors"].as_array_mut().expect("accessors") {
+            accessor["count"] = serde_json::json!(1u64 << 32);
+        }
+        let huge = with_json(&glb, &json);
+        let read = leer_glb(&huge).expect("still read");
+        assert!(read.triangulos >= leer_glb(&glb).expect("legible").triangulos);
+        triangulos_de_glb(&huge).expect("triangles still read");
     }
 
     #[test]

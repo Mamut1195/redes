@@ -21,8 +21,8 @@
 //! the points' own either way. The order of the triangles differs (block by block).
 
 use std::collections::{HashMap, HashSet};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, PoisonError};
 
 use spade::handles::FixedVertexHandle;
 use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
@@ -225,14 +225,18 @@ fn run_blocks(
                         break;
                     };
                     let result = run_block(points, edges, *region, members);
-                    *slots[b].lock().expect("block slot") = Some(result);
+                    *slots[b].lock().unwrap_or_else(PoisonError::into_inner) = Some(result);
                 }
             });
         }
     });
     slots
         .into_iter()
-        .map(|m| m.into_inner().expect("block slot").flatten())
+        .map(|m| {
+            m.into_inner()
+                .unwrap_or_else(PoisonError::into_inner)
+                .flatten()
+        })
         .collect()
 }
 

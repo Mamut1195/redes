@@ -89,17 +89,16 @@ impl TerrainShading {
             let face = face_normal(t, *tri);
             for k in 0..3 {
                 let v = tri[k];
-                match directions.get(&v) {
+                match directions.get(&v).zip(wedge_sums.get_mut(&v)) {
                     None => {
                         let s = &mut smooth[v as usize];
                         for i in 0..3 {
                             s[i] += face[i] as f32;
                         }
                     }
-                    Some(dirs) => {
+                    Some((dirs, sums)) => {
                         let at = corner_angle(t, v, tri[(k + 1) % 3], tri[(k + 2) % 3]);
-                        let sum =
-                            &mut wedge_sums.get_mut(&v).expect("same keys")[wedge_of(dirs, at)];
+                        let sum = &mut sums[wedge_of(dirs, at)];
                         for i in 0..3 {
                             sum[i] += face[i];
                         }

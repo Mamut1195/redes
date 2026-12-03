@@ -739,11 +739,12 @@ fn leer_vertices(v: &[Vec<f64>]) -> Result<Vertices, String> {
 
 /// Z por longitud en planta entre `z0` y `z1` (geometría de dibujo, no dato).
 fn interpolar_z(planta: &[P2], z0: f64, z1: f64) -> Vec<P3> {
+    let mut total = 0.0;
     let mut acum = vec![0.0];
     for w in planta.windows(2) {
-        acum.push(acum.last().unwrap() + w[0].dist(w[1]));
+        total += w[0].dist(w[1]);
+        acum.push(total);
     }
-    let total = *acum.last().unwrap();
     planta
         .iter()
         .zip(&acum)
@@ -1065,7 +1066,12 @@ fn import_plan_into(
                     }
                 }
             }
-            let (a, b) = (p.node(from).unwrap(), p.node(to).unwrap());
+            let (Some(a), Some(b)) = (p.node(from), p.node(to)) else {
+                rep.descartados.push(format!(
+                    "arco {codigo}: extremo inexistente ({desde} → {hasta})"
+                ));
+                continue;
+            };
             let mut sin_dato = Vec::new();
             // La solera declarada del tramo manda sobre la del pozo (F12-02). Si no hay ninguna
             // de las dos, el trazado va a la cota de dibujo del pozo y se marca.
@@ -1624,8 +1630,8 @@ fn importar_de_capa_info(
                 .map(|(id, _)| id)
         };
         let (Some(desde), Some(hasta)) = (
-            mas_cercano(trazado[0]),
-            mas_cercano(*trazado.last().unwrap()),
+            trazado.first().and_then(|&q| mas_cercano(q)),
+            trazado.last().and_then(|&q| mas_cercano(q)),
         ) else {
             continue;
         };

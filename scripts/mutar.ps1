@@ -2980,6 +2980,42 @@ $mutaciones = @(
         Destino = "nube_las"
         Que = "el aligerado con --paso no queda en fuentes (F21-06d)"
     }
+    @{
+        Nombre = "glb-transformacion-corta"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'Some\(a\) if a\.len\(\) == N =>'
+        Reemplazo = 'Some(a) if !a.is_empty() =>'
+        Prueba = "a_short_node_transform_is_ignored_not_a_panic"
+        Que = "leer la traslacion, escala o giro de un nodo .glb mas corto que glTF y entrar en panico (F15-10)"
+    }
+    @{
+        Nombre = "glb-corto-cli-en-panico"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'Some\(a\) if a\.len\(\) == N =>'
+        Reemplazo = 'Some(a) if !a.is_empty() =>'
+        Prueba = "a_malformed_glb_gets_an_envelope_not_a_panic"
+        Paquete = "redes-cli"
+        Destino = "contrato"
+        Que = "biblioteca revisar con un .glb de transformaciones cortas vuelve a acabar en panico sin sobre (F15-10)"
+    }
+    @{
+        Nombre = "ortofoto-indice-a-ceros"
+        Archivo = "crates/redes-core/src/ortho_file.rs"
+        Patron = 'out\.copy_from_slice\(self\.take\(N\)\?\);'
+        Reemplazo = 'self.take(N)?;'
+        Prueba = "ortho_file::tests"
+        Que = "leer el indice de la ortofoto sin copiar sus bytes: todo a cero (F15-10)"
+    }
+    @{
+        Nombre = "hornear-parametros-sin-ruta"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\(None, Some\(params\)\) => Some\(hornear::from_given_params\(args, params, dry\)\),'
+        Reemplazo = '(None, Some(_)) => None,'
+        Prueba = "given_sets_without_every_datum_are_refused"
+        Paquete = "redes-cli"
+        Destino = "hornear"
+        Que = "hornear --parametros sin pasar la ruta de los juegos: cae al modo con proyecto (F15-10)"
+    }
 )
 
 $sobrevivieron = @()

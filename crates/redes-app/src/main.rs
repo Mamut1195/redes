@@ -5,6 +5,12 @@
 //!
 //! `cargo run -p redes-app` · `-- --snap vista.png --scene iso` · `-- --tree arbol.json`
 
+// F15-10: a malformed input or a poisoned lock never panics outside the tests.
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
+
 mod banco_terreno;
 mod contour_gpu;
 mod detail;

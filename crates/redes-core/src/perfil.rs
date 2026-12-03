@@ -275,8 +275,9 @@ pub fn colector_de(p: &Project, codigo: &str) -> Result<Vec<String>, PerfilError
                     && !visto.contains(&l.id)
             })
             .collect();
-        let Some(id) = mejor(cand) else { break };
-        let l = p.link(id).expect("existe");
+        let Some((id, l)) = mejor(cand).and_then(|id| Some((id, p.link(id)?))) else {
+            break;
+        };
         visto.insert(id);
         arriba.push(l);
         cur = l;
@@ -296,8 +297,9 @@ pub fn colector_de(p: &Project, codigo: &str) -> Result<Vec<String>, PerfilError
                     && !visto.contains(&l.id)
             })
             .collect();
-        let Some(id) = mejor(cand) else { break };
-        let l = p.link(id).expect("existe");
+        let Some((id, l)) = mejor(cand).and_then(|id| Some((id, p.link(id)?))) else {
+            break;
+        };
         visto.insert(id);
         todos.push(l);
         cur = l;

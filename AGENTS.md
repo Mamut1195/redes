@@ -33,3 +33,5 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
   y los docs actualizados en el mismo commit. La pasada completa de `mutar.ps1` se hace por bloque de
   tickets, antes de subir. Capturas: plantilla de docs/18 §Definición de terminado.
 - Nunca `cargo fmt --all` ni editar `vendor/rune`.
+- Fuera de las pruebas no hay `unwrap`, `expect` ni `panic!` (clippy los niega en core, CLI y app;
+  solo los `demo*` de core quedan exentos hasta F15-07): una entrada mala da un error, nunca un pánico (F15-10).

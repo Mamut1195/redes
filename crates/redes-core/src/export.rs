@@ -390,17 +390,18 @@ fn write_dxf(
     }
     // Dispositivos de enlace (F12-15): `REDES|1|E|dispositivo|desde|hasta`, con los códigos de los
     // nodos exportados (vacío si falta ese lado). Un importador anterior ignora la línea.
-    let codigo = |id| nodos.iter().find(|n| n.id == id).map(|n| n.code.as_str());
+    let exported = |id| nodos.iter().find(|n| n.id == id);
+    let codigo = |id| exported(id).map(|n| n.code.as_str());
     for e in &p.enlaces {
-        let Some(disp) = codigo(e.dispositivo) else {
+        let Some(n) = exported(e.dispositivo) else {
             continue;
         };
+        let disp = n.code.as_str();
         let lado = |x: Option<crate::model::ElementId>| x.and_then(codigo).unwrap_or("");
         let (desde, hasta) = (lado(e.desde), lado(e.hasta));
         if desde.is_empty() && hasta.is_empty() {
             continue;
         }
-        let n = nodos.iter().find(|n| n.id == e.dispositivo).unwrap();
         d.info(
             [n.pos.x, n.pos.y, n.z_invert],
             &format!("REDES|1|E|{disp}|{desde}|{hasta}"),

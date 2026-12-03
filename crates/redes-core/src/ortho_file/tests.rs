@@ -31,7 +31,7 @@ fn temp_project(name: &str) -> PathBuf {
 
 fn stored(name: &str, image: RgbaImage) -> (PathBuf, OrthoStore) {
     let project = temp_project(name);
-    let built = build_pyramid(image, placement());
+    let built = build_pyramid(image, placement()).unwrap();
     let cited = store(&project, &built).unwrap();
     let path = path_beside(&project, &cited.blake3);
     let store = OrthoStore::open(&path, &cited.blake3).unwrap();
@@ -40,7 +40,7 @@ fn stored(name: &str, image: RgbaImage) -> (PathBuf, OrthoStore) {
 
 #[test]
 fn the_pyramid_halves_down_to_one_tile() {
-    let built = build_pyramid(labelled(600, 300, 600), placement());
+    let built = build_pyramid(labelled(600, 300, 600), placement()).unwrap();
     let sizes: Vec<(u32, u32)> = built
         .index
         .levels
@@ -92,7 +92,7 @@ fn an_opaque_tile_goes_as_jpeg_close_to_the_source() {
     let smooth = RgbaImage::from_fn(300, 300, |x, y| {
         image::Rgba([(x / 2) as u8, (y / 2) as u8, 128, 255])
     });
-    let built = build_pyramid(smooth.clone(), placement());
+    let built = build_pyramid(smooth.clone(), placement()).unwrap();
     let first = built.index.entry(PhotoTile {
         level: 0,
         tx: 0,
@@ -167,7 +167,7 @@ fn halving_weights_the_colour_by_alpha() {
 #[test]
 fn a_damaged_or_foreign_file_is_refused() {
     let project = temp_project("danada");
-    let built = build_pyramid(labelled(300, 300, 200), placement());
+    let built = build_pyramid(labelled(300, 300, 200), placement()).unwrap();
     let cited = store(&project, &built).unwrap();
     let path = path_beside(&project, &cited.blake3);
     let err = OrthoStore::open(&path, &"0".repeat(64)).unwrap_err();
@@ -221,12 +221,12 @@ fn stale_files_go_and_a_copy_lands_beside_another_project() {
     let project = temp_project("copia");
     let a = store(
         &project,
-        &build_pyramid(labelled(300, 300, 300), placement()),
+        &build_pyramid(labelled(300, 300, 300), placement()).unwrap(),
     )
     .unwrap();
     let b = store(
         &project,
-        &build_pyramid(labelled(300, 300, 100), placement()),
+        &build_pyramid(labelled(300, 300, 100), placement()).unwrap(),
     )
     .unwrap();
     remove_stale(&project, Some(&b.blake3));

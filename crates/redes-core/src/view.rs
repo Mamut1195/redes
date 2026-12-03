@@ -1325,7 +1325,7 @@ fn en_bloques<'a, T: Sync, R: Send>(items: &'a [T], f: impl Fn(&'a [T]) -> R + S
             .collect();
         tareas
             .into_iter()
-            .map(|t| t.join().expect("hilo de la escena"))
+            .map(|t| t.join().unwrap_or_else(|p| std::panic::resume_unwind(p)))
             .collect()
     })
 }

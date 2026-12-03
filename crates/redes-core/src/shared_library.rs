@@ -255,7 +255,10 @@ fn params_of_row(
             sin_dato: Vec::new(),
         })?;
     }
-    let piece = p.node(piece_id).expect("just added").clone();
+    let piece = p
+        .node(piece_id)
+        .ok_or_else(|| format!("la pieza {piece_id:?} no quedó en el proyecto"))?
+        .clone();
     loaded
         .recipe
         .params_for_node(&p, &piece)

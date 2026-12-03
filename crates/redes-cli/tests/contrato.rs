@@ -968,3 +968,49 @@ fn biblioteca_aplicar_reporta_las_conexiones_ancladas() {
     assert!(ancladas > 0, "{j}");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// A pilot `.glb` with every node's transform cut short, written to `dir`.
+fn glb_with_short_transforms(dir: &Path) -> PathBuf {
+    let pilot = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tools/blender/piloto/37056d44cdd368ace53e6914e24ced02.glb");
+    let bytes = std::fs::read(&pilot).expect("pilot glb");
+    let json_len = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) as usize;
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&bytes[20..20 + json_len]).expect("glb json");
+    for node in json["nodes"].as_array_mut().expect("nodes") {
+        node["rotation"] = serde_json::json!([0.0]);
+        node["translation"] = serde_json::json!([]);
+    }
+    let mut text = json.to_string().into_bytes();
+    while !text.len().is_multiple_of(4) {
+        text.push(b' ');
+    }
+    let rest = &bytes[20 + json_len..];
+    let mut glb = Vec::new();
+    glb.extend_from_slice(b"glTF");
+    glb.extend_from_slice(&2u32.to_le_bytes());
+    glb.extend_from_slice(&((20 + text.len() + rest.len()) as u32).to_le_bytes());
+    glb.extend_from_slice(&(text.len() as u32).to_le_bytes());
+    glb.extend_from_slice(b"JSON");
+    glb.extend_from_slice(&text);
+    glb.extend_from_slice(rest);
+    let path = dir.join("corto.glb");
+    std::fs::write(&path, glb).expect("writes the glb");
+    path
+}
+
+/// F15-10: a `.glb` whose node transforms are shorter than glTF says made `biblioteca revisar`
+/// panic (exit 101, no envelope); now it answers with an envelope like any other.
+#[test]
+fn a_malformed_glb_gets_an_envelope_not_a_panic() {
+    let d = tempdir("glb-corto");
+    let glb = glb_with_short_transforms(&d);
+    let s = corre(
+        &["biblioteca", "revisar", "--glb", glb.to_str().unwrap()],
+        &d,
+    );
+    assert_ne!(s.codigo, 101, "panicked: {}", s.stderr);
+    let j = sobre(&s);
+    assert_eq!(j["ok"].as_bool() == Some(true), s.codigo == 0, "{j}");
+    let _ = std::fs::remove_dir_all(&d);
+}

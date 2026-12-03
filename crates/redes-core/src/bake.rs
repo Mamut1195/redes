@@ -2000,7 +2000,7 @@ pub fn bake_key(driver: &[u8], script: &[u8], params: &ParamSet) -> String {
 /// [`bake_key`] of a script and the modules it imports, in the recipe's order. A recipe without
 /// modules keeps the key it had before modules existed.
 fn key_of_sources(driver: &[u8], sources: &[&[u8]], params: &ParamSet) -> String {
-    let canonical = serde_json::to_vec(params).expect("a map of JSON values serialises");
+    let canonical = canonical_json(params).into_bytes();
     let mut hasher = blake3::Hasher::new();
     hasher.update(KEY_DOMAIN);
     let mut parts = vec![lf_only(driver)];
@@ -2011,6 +2011,16 @@ fn key_of_sources(driver: &[u8], sources: &[&[u8]], params: &ParamSet) -> String
         hasher.update(&part);
     }
     hasher.finalize().to_hex()[..KEY_HEX_LEN].to_string()
+}
+
+/// The compact JSON of a parameter set, keys in order: what `serde_json::to_vec` writes for it,
+/// built from `Json`'s infallible `Display`.
+fn canonical_json(params: &ParamSet) -> String {
+    let fields: Vec<String> = params
+        .iter()
+        .map(|(k, v)| format!("{}:{v}", Json::String(k.clone())))
+        .collect();
+    format!("{{{}}}", fields.join(","))
 }
 
 fn lf_only(bytes: &[u8]) -> Vec<u8> {

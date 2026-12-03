@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
 use redes_core::demo_terrain::{self, BENCH_SEED, SITE_CRS};
@@ -363,7 +363,10 @@ fn record_import_stage(stage: &'static str) {
     });
     // Also as it happens: a size killed past the cap still shows how far it got.
     eprintln!("etapa {row}");
-    IMPORT_STAGES.lock().expect("bench stages").push(row);
+    IMPORT_STAGES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(row);
 }
 
 /// The CLI path: `redes importar plan` then `redes importar topografia`, then save.
@@ -380,7 +383,7 @@ fn import(o: &Options) -> Result<Value, String> {
     let survey_ms = ms(t0);
     let (save_ms, bytes) = save(&p, &o.project_path())?;
     record_import_stage("guardar");
-    let stages = std::mem::take(&mut *IMPORT_STAGES.lock().expect("bench stages"));
+    let stages = std::mem::take(&mut *IMPORT_STAGES.lock().unwrap_or_else(PoisonError::into_inner));
     Ok(json!({
         "etapas": stages,
         "etapa": "importar",
@@ -1134,7 +1137,10 @@ impl Outcome {
 }
 
 fn run_child(o: &Options, args: &[&str]) -> Outcome {
-    let exe = std::env::current_exe().expect("own executable");
+    let exe = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(e) => return not_started(e),
+    };
     let mut cmd = Command::new(exe);
     cmd.args(args)
         .arg("--salida")
@@ -1163,23 +1169,27 @@ fn run_child(o: &Options, args: &[&str]) -> Outcome {
     run_watched(cmd, o.time_cap, o.memory_cap_mb)
 }
 
+fn not_started(why: impl std::fmt::Display) -> Outcome {
+    Outcome {
+        report: None,
+        failure: Some(format!("no arranca: {why}")),
+        wall_ms: 0.0,
+        peak_mb: 0.0,
+    }
+}
+
 /// Runs `cmd` and kills it past the time or memory cap. Stdout is read on a thread so a chatty
 /// child never blocks on a full pipe.
 fn run_watched(mut cmd: Command, time_cap: Duration, memory_cap_mb: f64) -> Outcome {
     let start = Instant::now();
     let mut child = match cmd.spawn() {
         Ok(c) => c,
-        Err(e) => {
-            return Outcome {
-                report: None,
-                failure: Some(format!("no arranca: {e}")),
-                wall_ms: 0.0,
-                peak_mb: 0.0,
-            };
-        }
+        Err(e) => return not_started(e),
     };
-    let stdout = child.stdout.take().expect("piped");
-    let stderr = child.stderr.take().expect("piped");
+    let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
+        let _ = child.kill();
+        return not_started("sin salida estándar que leer");
+    };
     let reader = std::thread::spawn(move || {
         BufReader::new(stdout)
             .lines()
@@ -1365,7 +1375,10 @@ fn app_snapshot(o: &Options, points: usize, gpu3d: bool) -> Outcome {
         closer: o.closer,
         input: o.input,
     };
-    let exe = std::env::current_exe().expect("own executable");
+    let exe = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(e) => return not_started(e),
+    };
     let mut cmd = Command::new(exe);
     let png = o.out.join(format!(
         "captura-{}-{}.png",

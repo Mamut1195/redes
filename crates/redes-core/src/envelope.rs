@@ -261,10 +261,10 @@ impl Envelope {
             .cloned()
             .collect();
         self.diagnostics = d;
-        if self.diagnostics.iter().any(|x| x.is_error()) {
+        if let Some(first_error) = self.diagnostics.iter().find(|x| x.is_error()).cloned() {
             self.ok = false;
-            self.meta.exit_code = exit_for(self.diagnostics.iter().find(|x| x.is_error()).unwrap());
-            self.error = self.diagnostics.iter().find(|x| x.is_error()).cloned();
+            self.meta.exit_code = exit_for(&first_error);
+            self.error = Some(first_error);
         }
         self
     }

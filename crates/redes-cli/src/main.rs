@@ -3,6 +3,12 @@
 //! No calcula ingeniería. Importa lo que producen otras aplicaciones, lo deja revisar y aprobar,
 //! y lo devuelve al CAD. Toda salida es un sobre JSON `redes.envelope/1`.
 
+// F15-10: a malformed input or a poisoned lock never panics outside the tests.
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
+
 mod acta;
 mod diff;
 mod ficha;
@@ -565,12 +571,10 @@ fn run(cli: Cli, t0: Instant) -> i32 {
         cmd: BibliotecaCmd::Hornear(args),
     } = &cli.cmd
     {
-        let without_project = if args.catalogo.is_some() {
-            Some(hornear::from_catalogue(args, dry))
-        } else if args.parametros.is_some() {
-            Some(hornear::from_given_params(args, dry))
-        } else {
-            None
+        let without_project = match (&args.catalogo, &args.parametros) {
+            (Some(catalogue), _) => Some(hornear::from_catalogue(args, catalogue, dry)),
+            (None, Some(params)) => Some(hornear::from_given_params(args, params, dry)),
+            (None, None) => None,
         };
         if let Some(env) = without_project {
             return emit(env.within(elapsed(t0)), pretty, quiet);
@@ -1313,8 +1317,16 @@ fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
                 (false, _) => carpeta.clone().unwrap_or_else(|| PathBuf::from(".")),
             };
             let ruta = dir.join("biblioteca.json");
-            match redes_core::biblioteca::Biblioteca::cargar(&ruta) {
-                Ok(b) => {
+            let listed = redes_core::biblioteca::Biblioteca::cargar(&ruta).and_then(|b| {
+                let piezas = b
+                    .piezas
+                    .iter()
+                    .map(listed_piece)
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok((b, piezas))
+            });
+            match listed {
+                Ok((b, piezas)) => {
                     let sin_licencia = b
                         .piezas
                         .iter()
@@ -1324,7 +1336,7 @@ fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
                         "carpeta": dir.display().to_string(),
                         "compartida": compartida,
                         "manifiesto": ruta.display().to_string(),
-                        "piezas": b.piezas.iter().map(listed_piece).collect::<Vec<_>>(),
+                        "piezas": piezas,
                         "sin_licencia": sin_licencia,
                         "aviso_licencias": if sin_licencia > 0 {
                             format!("{sin_licencia} piezas no declaran licencia: anótela al importar con --licencia")
@@ -1343,12 +1355,13 @@ fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
 
 /// A manifest entry as `lista` gives it, with the same origin line the inspector shows (F20-13):
 /// which library and whether it was drawn from a catalogue row.
-fn listed_piece(piece: &redes_core::biblioteca::Entrada) -> serde_json::Value {
-    let mut value = serde_json::to_value(piece).expect("a manifest entry serialises");
+fn listed_piece(piece: &redes_core::biblioteca::Entrada) -> Result<serde_json::Value, String> {
+    let mut value =
+        serde_json::to_value(piece).map_err(|e| format!("E_FMT_PARSE: pieza {}: {e}", piece.id))?;
     if let Some(line) = redes_core::bake::piece_library_line(piece) {
         value["origen"] = json!(line);
     }
-    value
+    Ok(value)
 }
 
 /// Mide un `.glb`: cantidades y datos maestros declarados.

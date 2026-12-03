@@ -297,32 +297,27 @@ impl OrthoIndex {
         })
     }
 
-    fn write(&self, w: &mut impl Write) -> std::io::Result<()> {
+    fn to_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
         for v in [
             self.placement.west,
             self.placement.north,
             self.placement.px_x,
             self.placement.px_y,
         ] {
-            w.write_all(&v.to_le_bytes())?;
+            out.extend_from_slice(&v.to_le_bytes());
         }
-        w.write_all(&(self.levels.len() as u32).to_le_bytes())?;
+        out.extend_from_slice(&(self.levels.len() as u32).to_le_bytes());
         for l in &self.levels {
-            w.write_all(&l.width.to_le_bytes())?;
-            w.write_all(&l.height.to_le_bytes())?;
+            out.extend_from_slice(&l.width.to_le_bytes());
+            out.extend_from_slice(&l.height.to_le_bytes());
         }
         for t in &self.tiles {
-            w.write_all(&t.offset.to_le_bytes())?;
-            w.write_all(&t.len.to_le_bytes())?;
-            w.write_all(&[t.codec as u8])?;
-            w.write_all(&t.hash)?;
+            out.extend_from_slice(&t.offset.to_le_bytes());
+            out.extend_from_slice(&t.len.to_le_bytes());
+            out.push(t.codec as u8);
+            out.extend_from_slice(&t.hash);
         }
-        Ok(())
-    }
-
-    fn to_bytes(&self) -> Vec<u8> {
-        let mut out = Vec::new();
-        self.write(&mut out).expect("writing to memory");
         out
     }
 
@@ -377,7 +372,7 @@ impl OrthoIndex {
             let len = r.u32()?;
             let codec =
                 TileCodec::from_byte(r.u8()?).ok_or_else(|| invalid("códec desconocido"))?;
-            let hash: [u8; 16] = r.take(16)?.try_into().expect("16 bytes");
+            let hash = r.array::<16>()?;
             let empty_ok = codec != TileCodec::Empty || len == 0;
             if !empty_ok || offset.saturating_add(u64::from(len)) > payload_len {
                 return Err(invalid("una tesela cae fuera del archivo"));
@@ -414,17 +409,22 @@ impl Cursor<'_> {
         self.at += n;
         Ok(s)
     }
+    fn array<const N: usize>(&mut self) -> Result<[u8; N], String> {
+        let mut out = [0u8; N];
+        out.copy_from_slice(self.take(N)?);
+        Ok(out)
+    }
     fn u8(&mut self) -> Result<u8, String> {
-        Ok(self.take(1)?[0])
+        Ok(u8::from_le_bytes(self.array()?))
     }
     fn u32(&mut self) -> Result<u32, String> {
-        Ok(u32::from_le_bytes(self.take(4)?.try_into().expect("4")))
+        Ok(u32::from_le_bytes(self.array()?))
     }
     fn u64(&mut self) -> Result<u64, String> {
-        Ok(u64::from_le_bytes(self.take(8)?.try_into().expect("8")))
+        Ok(u64::from_le_bytes(self.array()?))
     }
     fn f64(&mut self) -> Result<f64, String> {
-        Ok(f64::from_le_bytes(self.take(8)?.try_into().expect("8")))
+        Ok(f64::from_le_bytes(self.array()?))
     }
 }
 
@@ -447,7 +447,7 @@ impl BuiltPyramid {
 
 /// Cuts `level0` (placed by `placement`) into the pyramid: each level is encoded on every core
 /// and then halved into the next, so only one full level and the next sit in memory.
-pub fn build_pyramid(level0: RgbaImage, placement: Placement) -> BuiltPyramid {
+pub fn build_pyramid(level0: RgbaImage, placement: Placement) -> Result<BuiltPyramid, String> {
     let sizes = level_sizes(level0.width(), level0.height());
     let mut levels = Vec::with_capacity(sizes.len());
     let mut first = 0u32;
@@ -461,13 +461,14 @@ pub fn build_pyramid(level0: RgbaImage, placement: Placement) -> BuiltPyramid {
     let mut offset = 0u64;
     let mut image = level0;
     for (k, level) in levels.iter().enumerate() {
-        for (codec, bytes) in encode_level(&image, level) {
-            let hash = blake3::hash(&bytes);
+        for (codec, bytes) in encode_level(&image, level)? {
+            let mut hash = [0u8; 16];
+            hash.copy_from_slice(&blake3::hash(&bytes).as_bytes()[..16]);
             tiles.push(TileEntry {
                 offset,
                 len: bytes.len() as u32,
                 codec,
-                hash: hash.as_bytes()[..16].try_into().expect("16"),
+                hash,
             });
             offset += bytes.len() as u64;
             payloads.push(bytes);
@@ -482,14 +483,14 @@ pub fn build_pyramid(level0: RgbaImage, placement: Placement) -> BuiltPyramid {
         tiles,
     };
     let hash = blake3::hash(&index.to_bytes());
-    BuiltPyramid {
+    Ok(BuiltPyramid {
         index,
         payloads,
         hash,
-    }
+    })
 }
 
-fn encode_level(image: &RgbaImage, level: &LevelInfo) -> Vec<(TileCodec, Vec<u8>)> {
+fn encode_level(image: &RgbaImage, level: &LevelInfo) -> Result<Vec<(TileCodec, Vec<u8>)>, String> {
     let count = level.tile_count() as usize;
     let workers = std::thread::available_parallelism()
         .map_or(1, |n| n.get())
@@ -510,7 +511,7 @@ fn encode_level(image: &RgbaImage, level: &LevelInfo) -> Vec<(TileCodec, Vec<u8>
             })
             .collect();
         jobs.into_iter()
-            .flat_map(|j| j.join().expect("encoding a tile does not panic"))
+            .flat_map(|j| j.join().unwrap_or_else(|p| std::panic::resume_unwind(p)))
             .collect()
     })
 }
@@ -538,7 +539,7 @@ pub fn cut_tile(image: &RgbaImage, tx: u32, ty: u32) -> RgbaImage {
     out
 }
 
-fn encode_tile(tile: &RgbaImage) -> (TileCodec, Vec<u8>) {
+fn encode_tile(tile: &RgbaImage) -> Result<(TileCodec, Vec<u8>), String> {
     let alphas = tile.pixels().map(|p| p.0[3]);
     let (mut any, mut all) = (false, true);
     for a in alphas {
@@ -546,7 +547,7 @@ fn encode_tile(tile: &RgbaImage) -> (TileCodec, Vec<u8>) {
         all &= a == 255;
     }
     if !any {
-        return (TileCodec::Empty, Vec::new());
+        return Ok((TileCodec::Empty, Vec::new()));
     }
     let mut bytes = Vec::new();
     if all {
@@ -561,8 +562,8 @@ fn encode_tile(tile: &RgbaImage) -> (TileCodec, Vec<u8>) {
                 tile.height(),
                 image::ExtendedColorType::Rgb8,
             )
-            .expect("encoding to memory");
-        (TileCodec::Jpeg, bytes)
+            .map_err(|e| invalid(format!("tesela JPEG: {e}")))?;
+        Ok((TileCodec::Jpeg, bytes))
     } else {
         image::codecs::png::PngEncoder::new_with_quality(
             &mut bytes,
@@ -575,8 +576,8 @@ fn encode_tile(tile: &RgbaImage) -> (TileCodec, Vec<u8>) {
             tile.height(),
             image::ExtendedColorType::Rgba8,
         )
-        .expect("encoding to memory");
-        (TileCodec::Png, bytes)
+        .map_err(|e| invalid(format!("tesela PNG: {e}")))?;
+        Ok((TileCodec::Png, bytes))
     }
 }
 
@@ -732,13 +733,21 @@ impl OrthoStore {
         if &header[..8] != MAGIC {
             return Err(invalid("no es un archivo redes.ortofoto"));
         }
-        let version = u32::from_le_bytes(header[8..12].try_into().expect("4"));
+        let version = Cursor {
+            bytes: &header,
+            at: 8,
+        }
+        .u32()?;
         if version != FORMAT_VERSION {
             return Err(invalid(format!(
                 "versión {version}; esta app lee la {FORMAT_VERSION}"
             )));
         }
-        let index_len = u64::from_le_bytes(header[16..24].try_into().expect("8"));
+        let index_len = Cursor {
+            bytes: &header,
+            at: 16,
+        }
+        .u64()?;
         if index_len > MAX_INDEX_BYTES || HEADER_BYTES as u64 + index_len > total {
             return Err(invalid("índice truncado o desmedido"));
         }
