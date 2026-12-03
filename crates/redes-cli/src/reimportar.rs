@@ -98,6 +98,7 @@ pub fn ejecutar(p: &mut Project, a: &ReimportarArgs, dry: bool) -> Envelope {
     }
     let calidad = delivered_terrain_quality(&prep.informe, &prep.proyecto, &quality);
     let guardado = !dry;
+    let discarded = crate::discarded_warnings(&prep.informe.importacion.descartados);
     let mut data = if dry {
         datos(&prep.informe, &a.archivo, dry, guardado, &prep.proyecto)
     } else {
@@ -105,7 +106,8 @@ pub fn ejecutar(p: &mut Project, a: &ReimportarArgs, dry: bool) -> Envelope {
         datos(&informe, &a.archivo, dry, guardado, p)
     };
     data["calidad"] = json!(calidad);
-    let warnings = calidad.map(|q| q.warnings()).unwrap_or_default();
+    let mut warnings = calidad.map(|q| q.warnings()).unwrap_or_default();
+    warnings.extend(discarded);
     Envelope::ok(CMD).with_data(data).with_diagnostics(warnings)
 }
 

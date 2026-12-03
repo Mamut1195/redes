@@ -91,7 +91,7 @@ Contrato sólido (F12-15):
   unidos sin tramos inventados.
 - Nudos a presión: `cota_eje` → `datos.cota_eje`; no es solera.
 - `redes esquema` publica los `valores` de cada atributo de lista.
-- La vuelta del DXF de Redes no convierte en dato las Z de dibujo de un tramo sin soleras. `REDES|1|L` lleva en los campos 7 y 8 las soleras propias del tramo (vacías si faltan) y `REDES|1|E|dispositivo|desde|hasta` los dispositivos de enlace; un DXF anterior sin ellos abre igual.
+- La vuelta del DXF de Redes no convierte en dato las Z de dibujo de un tramo. `REDES|1|L` lleva en los campos 7 y 8 las soleras propias del tramo (vacías si faltan), en 9 y 10 los códigos de sus nodos extremos (se unen por código, no por cercanía) y en 11 su `sin_dato`; `REDES|1|E|dispositivo|desde|hasta`, los dispositivos de enlace. Un nudo con solo `cota_eje` vuelve con ella (RD-B1, RD-I1). Una línea `REDES|1|L` sin extremos (DXF de una versión anterior) no entra y da `W_OBJETO_DESCARTADO`: se reexporta.
 
 ### Cotas: solera y clave no son lo mismo (F12-01, F12-02)
 

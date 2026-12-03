@@ -1744,6 +1744,11 @@ const CODIGOS: &[(&str, &str, i32)] = &[
     ),
     ("E_IO_NOT_FOUND", "archivo inexistente", 7),
     (
+        "W_OBJETO_DESCARTADO",
+        "importar: un objeto de la entrega no entró (sin ninguna cota, extremo que no está, línea incompleta…); uno por objeto, con su motivo, y data.descartados los cuenta",
+        0,
+    ),
+    (
         "W_DESPIECE_AUSENTE",
         "biblioteca importar: la pieza propia no trae <pieza>.despiece.json junto al .glb; se dibuja y sale en sin_despiece",
         0,
@@ -1938,6 +1943,19 @@ fn project_info(p: &Project, path: &Path) -> Envelope {
     }))
 }
 
+/// One `W_OBJETO_DESCARTADO` per object an import left out, with its reason (RD-B1): a partial
+/// import is never a silent `ok:true`; `data.descartados` keeps the count.
+pub(crate) fn discarded_warnings(discarded: &[String]) -> Vec<Diagnostic> {
+    discarded
+        .iter()
+        .map(|why| {
+            Diagnostic::new("W_OBJETO_DESCARTADO", Severity::Warning, why.clone()).hint(
+                "El objeto no entró: corrija la entrega (o reexporte el DXF con esta versión) y vuelva a importar.",
+            )
+        })
+        .collect()
+}
+
 fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
     // Con `--dry-run` se importa de verdad, pero en una copia en memoria (F12-15): el informe
     // (altas, descartes con motivo, avisos, errores) es el mismo y el proyecto no se escribe.
@@ -1991,27 +2009,29 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
         }
     };
     match result {
-        Ok(rep) => Envelope::ok(command).with_data(json!({
-            "formato": rep.formato,
-            "nodos": rep.nodos,
-            "arcos": rep.arcos,
-            "puntos_terreno": rep.puntos_terreno,
-            "catalogos": rep.catalogos,
-            "crs": p.crs,
-            "reproyeccion": rep.reproyeccion,
-            "descartados": rep.descartados.len(),
-            "detalle_descartes": rep.descartados,
-            "avisos": rep.avisos.len(),
-            "detalle_avisos": rep.avisos,
-            "objetos_totales": p.count(),
-            "dry_run": dry,
-            "guardado": !dry,
-            "siguiente": if dry {
-                "sin --dry-run para importar"
-            } else {
-                "redes vista --salida vista.svg"
-            }
-        })),
+        Ok(rep) => Envelope::ok(command)
+            .with_diagnostics(discarded_warnings(&rep.descartados))
+            .with_data(json!({
+                "formato": rep.formato,
+                "nodos": rep.nodos,
+                "arcos": rep.arcos,
+                "puntos_terreno": rep.puntos_terreno,
+                "catalogos": rep.catalogos,
+                "crs": p.crs,
+                "reproyeccion": rep.reproyeccion,
+                "descartados": rep.descartados.len(),
+                "detalle_descartes": rep.descartados,
+                "avisos": rep.avisos.len(),
+                "detalle_avisos": rep.avisos,
+                "objetos_totales": p.count(),
+                "dry_run": dry,
+                "guardado": !dry,
+                "siguiente": if dry {
+                    "sin --dry-run para importar"
+                } else {
+                    "redes vista --salida vista.svg"
+                }
+            })),
         Err(e) => {
             let code = e.split(':').next().unwrap_or("E_FMT_PARSE").to_string();
             let pista = match code.as_str() {

@@ -1,7 +1,9 @@
 # DXF de terceros (Civil 3D, AutoCAD, BricsCAD) → `redes.plan/1`
 
 Un DXF **escrito por Redes** (tiene textos en la capa `REDES_INFO`) no pasa por aquí: entra
-directo con `redes importar dxf --archivo x.dxf`. Esta referencia es para DXF de otros.
+directo con `redes importar dxf --archivo x.dxf`. Esta referencia es para DXF de otros. Si
+`importar dxf` avisa `W_OBJETO_DESCARTADO` porque una línea `REDES|1|L` no trae los códigos de sus
+extremos (DXF de una versión anterior de Redes), no lo adaptes a mano: pide que lo reexporten.
 
 ## 0. Antes de leer geometría: pide algo mejor
 

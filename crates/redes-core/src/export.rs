@@ -49,6 +49,24 @@ fn cota_solera(node: &Node) -> Option<f64> {
     node.cota_solera().filter(|z| z.is_finite())
 }
 
+/// Declared axis height of a pressure node (`datos.cota_eje`, F12-15): often the only height an
+/// EPANET junction brings.
+fn cota_eje(node: &Node) -> Option<f64> {
+    node.datos
+        .get("cota_eje")
+        .map(|d| d.valor)
+        .filter(|z| z.is_finite())
+}
+
+/// The declared height the node's symbol stands on (RD-B1): tapa, solera, terreno or eje, in that
+/// order. `None` only for a node with no height at all, which neither the plan nor the DXF lets in.
+fn cota_declarada(node: &Node) -> Option<f64> {
+    cota_tapa(node)
+        .or(cota_solera(node))
+        .or(cota_terreno(node))
+        .or(cota_eje(node))
+}
+
 /// Diámetro interior declarado del pozo (m). Sin valor por defecto: si falta, no se acota.
 fn diametro_pozo(node: &Node) -> Option<f64> {
     node.num("diametro_interior")
@@ -385,8 +403,9 @@ fn write_dxf(
     for node in &nodos {
         info_nodo(&mut d, node);
     }
+    let node_code = |id| p.node(id).map(|n| n.code.clone()).unwrap_or_default();
     for link in &arcos {
-        info_tramo(&mut d, link);
+        info_tramo(&mut d, link, node_code);
     }
     // Dispositivos de enlace (F12-15): `REDES|1|E|dispositivo|desde|hasta`, con los códigos de los
     // nodos exportados (vacío si falta ese lado). Un importador anterior ignora la línea.
@@ -532,7 +551,8 @@ fn escribe_nodo(d: &mut Dibujo, node: &Node) {
         (Some(t), Some(s)) if t > s => Some(t - s),
         _ => None,
     };
-    let z = tapa.or(solera).unwrap_or(0.0);
+    // Without any declared height the symbol stays on the plane Z = 0, DXF's "no elevation".
+    let z = cota_declarada(node).unwrap_or(0.0);
     // Sin DI declarado el bloque sale a escala 1 (símbolo de 1 m), sin cota de diámetro.
     let di = diametro_pozo(node).unwrap_or(1.0);
     d.extension(x - di, y - di, z);
@@ -582,7 +602,7 @@ fn escribe_nodo(d: &mut Dibujo, node: &Node) {
         .ok();
     }
 
-    // Rótulo: código y cotas (CT tapa, CS solera, H profundidad), solo las que existen.
+    // Rótulo: código y cotas (CT tapa, CS solera, H profundidad, CE eje), solo las que existen.
     let h = ALTO_TEXTO_DXF;
     let mut lineas = vec![node.code.clone()];
     if let Some(t) = tapa {
@@ -590,6 +610,9 @@ fn escribe_nodo(d: &mut Dibujo, node: &Node) {
     }
     if let Some(s) = solera {
         lineas.push(format!("CS {s:.2}"));
+    }
+    if let Some(e) = cota_eje(node) {
+        lineas.push(format!("CE {e:.2}"));
     }
     if let Some(p) = profundidad {
         lineas.push(format!("H {p:.2}"));
@@ -639,23 +662,18 @@ fn escribe_tramo(d: &mut Dibujo, link: &Link) {
     d.capa(&capa, sis.color());
     d.capa(&rot, sis.color_rotulo());
 
-    // POLYLINE 3D (70 = 8).
-    write!(d.ent, "0\nPOLYLINE\n8\n{capa}\n66\n1\n70\n8\n").ok();
-    for v in &link.path {
-        d.extension(v.x, v.y, v.z);
-        write!(
-            d.ent,
-            "0\nVERTEX\n8\n{capa}\n10\n{:.4}\n20\n{:.4}\n30\n{:.4}\n70\n32\n",
-            v.x, v.y, v.z
-        )
-        .ok();
+    let flat = drawing_only_z(link);
+    if flat {
+        write_plan_polyline(d, &capa, &link.path);
+    } else {
+        write_3d_polyline(d, &capa, &link.path);
     }
-    write!(d.ent, "0\nSEQEND\n8\n{capa}\n").ok();
 
     let (medio, giro) = punto_medio(&link.path);
+    let medio_z = if flat { 0.0 } else { medio.z };
     let h = ALTO_TEXTO_DXF;
     let (sn, cs) = giro.to_radians().sin_cos();
-    let desplaza = |k: f64| [medio.x - sn * k, medio.y + cs * k, medio.z];
+    let desplaza = |k: f64| [medio.x - sn * k, medio.y + cs * k, medio_z];
     let rotulo = rotulo_tramo(link);
     if !rotulo.is_empty() {
         d.texto(&rot, desplaza(0.5 * h), h, giro, &rotulo, true);
@@ -668,6 +686,43 @@ fn escribe_tramo(d: &mut Dibujo, link: &Link) {
         giro,
         2.0_f64.max(link.diametro_interior_m() + 1.0),
     );
+}
+
+/// Some Z of the path is drawing, not data (an undeclared solera, or vertices interpolated between
+/// the ends): the CAD must not take it for design, so the link goes out in plan (RD-I1, D4).
+fn drawing_only_z(link: &Link) -> bool {
+    link.falta(crate::model::COTA_SOLERA) || link.falta(crate::model::COTA_VERTICES)
+}
+
+/// POLYLINE 3D (70 = 8): every vertex at its declared height.
+fn write_3d_polyline(d: &mut Dibujo, capa: &str, path: &[P3]) {
+    write!(d.ent, "0\nPOLYLINE\n8\n{capa}\n66\n1\n70\n8\n").ok();
+    for v in path {
+        d.extension(v.x, v.y, v.z);
+        write!(
+            d.ent,
+            "0\nVERTEX\n8\n{capa}\n10\n{:.4}\n20\n{:.4}\n30\n{:.4}\n70\n32\n",
+            v.x, v.y, v.z
+        )
+        .ok();
+    }
+    write!(d.ent, "0\nSEQEND\n8\n{capa}\n").ok();
+}
+
+/// 2D POLYLINE (70 = 0) without elevation: the plan of a link whose heights are not all data. Its
+/// drawing heights travel only in `REDES_INFO`, so the round trip keeps them as drawing.
+fn write_plan_polyline(d: &mut Dibujo, capa: &str, path: &[P3]) {
+    write!(d.ent, "0\nPOLYLINE\n8\n{capa}\n66\n1\n70\n0\n").ok();
+    for v in path {
+        d.extension(v.x, v.y, 0.0);
+        write!(
+            d.ent,
+            "0\nVERTEX\n8\n{capa}\n10\n{:.4}\n20\n{:.4}\n",
+            v.x, v.y
+        )
+        .ok();
+    }
+    write!(d.ent, "0\nSEQEND\n8\n{capa}\n").ok();
 }
 
 /// Rótulo de tramo: `código DN200 PVC L=45.20 m i=0.50 %`. Cada dato solo si existe. La pendiente
@@ -750,15 +805,9 @@ fn giro_legible(a: P3, b: P3) -> f64 {
 }
 
 fn info_nodo(d: &mut Dibujo, node: &Node) {
-    let q = [
-        node.pos.x,
-        node.pos.y,
-        cota_tapa(node)
-            .or(cota_solera(node))
-            .or(cota_terreno(node))
-            .unwrap_or(0.0),
-    ];
-    // Una cota ausente va vacía: el importador la lee como «sin dato» (F12-03).
+    let q = [node.pos.x, node.pos.y, cota_declarada(node).unwrap_or(0.0)];
+    // Una cota ausente va vacía: el importador la lee como «sin dato» (F12-03). La del eje viaja
+    // en `DATOS` (`cota_eje`) y el importador la usa para ubicar el nodo si no hay otra (RD-B1).
     let cota = |z: Option<f64>| z.map(|z| z.to_string()).unwrap_or_default();
     let carga = format!(
         "REDES|1|N|{}|{}|{}|{}|{}|{}|{}|{}|{}",
@@ -776,7 +825,7 @@ fn info_nodo(d: &mut Dibujo, node: &Node) {
     info_attrs_datos(d, q, &node.code, &node.attrs, &node.datos);
 }
 
-fn info_tramo(d: &mut Dibujo, link: &Link) {
+fn info_tramo(d: &mut Dibujo, link: &Link, node_code: impl Fn(crate::model::ElementId) -> String) {
     let medio = link.path[link.path.len() / 2];
     let q = [medio.x, medio.y, medio.z];
     let trazado: Vec<String> = link
@@ -785,13 +834,15 @@ fn info_tramo(d: &mut Dibujo, link: &Link) {
         .map(|v| format!("{:.4},{:.4},{:.4}", v.x, v.y, v.z))
         .collect();
     // Campos 7 y 8: soleras propias del tramo (caídas), vacías si el origen no las declaró (F12-15).
+    // Campos 9 y 10: códigos de los nodos extremos, que el importador une por código y no por
+    // cercanía (RD-B1). Campo 11: el `sin_dato` del tramo, separado por comas (RD-I1).
     let solera = |z: Option<f64>| {
         z.filter(|z| z.is_finite())
             .map(|z| z.to_string())
             .unwrap_or_default()
     };
     let carga = format!(
-        "REDES|1|L|{}|{}|{}|{}|{}|{}|{}|{}",
+        "REDES|1|L|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
         link.family,
         link.ty,
         link.code,
@@ -799,7 +850,10 @@ fn info_tramo(d: &mut Dibujo, link: &Link) {
         dn_mm(link).map(|d| d.to_string()).unwrap_or_default(),
         trazado.join(";"),
         solera(link.cota_solera_inicio),
-        solera(link.cota_solera_fin)
+        solera(link.cota_solera_fin),
+        node_code(link.from),
+        node_code(link.to),
+        link.sin_dato.join(",")
     );
     d.info(q, &carga);
     info_attrs_datos(d, q, &link.code, &link.attrs, &link.datos);
@@ -1614,6 +1668,36 @@ mod tests {
         assert_eq!(k.dn(), None);
         let n1 = d.nodes.iter().find(|x| x.code == p.nodes[1].code).unwrap();
         assert!(n1.cota_terreno().is_some());
+    }
+
+    /// RD-I1: a link whose path Z is drawing (undeclared solera or interpolated vertices) goes out
+    /// as a plan polyline without Z; one with every height declared stays a 3D polyline.
+    #[test]
+    fn drawing_only_heights_go_out_in_plan() {
+        let mut p = crate::demo::project();
+        p.links[0].sin_dato = vec![crate::model::COTA_VERTICES.to_string()];
+        p.links[1].sin_dato = vec![crate::model::COTA_SOLERA.to_string()];
+        let l = lee_dxf(&exporta(&p, "plan"));
+        let polylines: Vec<&Ent> = l
+            .entidades
+            .iter()
+            .filter(|(t, e)| t == "POLYLINE" && g(e, 8).is_some_and(|c| !c.starts_with("CURVAS")))
+            .map(|(_, e)| e)
+            .collect();
+        assert_eq!(polylines.len(), p.links.len());
+        assert_eq!(g(polylines[0], 70), Some("0"), "interpolated vertices");
+        assert_eq!(g(polylines[1], 70), Some("0"), "undeclared solera");
+        assert!(polylines[2..].iter().all(|e| g(e, 70) == Some("8")));
+        let first_vertices: Vec<&Ent> = l
+            .entidades
+            .iter()
+            .skip_while(|(t, _)| t != "POLYLINE")
+            .skip(1)
+            .take_while(|(t, _)| t == "VERTEX")
+            .map(|(_, e)| e)
+            .collect();
+        assert_eq!(first_vertices.len(), p.links[0].path.len());
+        assert!(first_vertices.iter().all(|v| g(v, 30).is_none()), "no Z");
     }
 
     /// Los datos de los tramos también vuelven (antes no se escribían y los de los nodos salían en

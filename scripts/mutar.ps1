@@ -3016,6 +3016,38 @@ $mutaciones = @(
         Destino = "hornear"
         Que = "hornear --parametros sin pasar la ruta de los juegos: cae al modo con proyecto (F15-10)"
     }
+    @{
+        Nombre = "dxf-nodo-sin-eje"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'zr\.or\(zt\)\.or\(zs\)\.or\(eje\)'
+        Reemplazo = 'zr.or(zt).or(zs)'
+        Prueba = "a_node_with_only_the_axis_height_comes_back"
+        Que = "descartar en la vuelta del DXF el nudo que solo trae cota_eje (RD-B1)"
+    }
+    @{
+        Nombre = "dxf-extremos-cruzados"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = '\(campos\[9\]\.trim\(\), campos\[10\]\.trim\(\)\)'
+        Reemplazo = '(campos[10].trim(), campos[9].trim())'
+        Prueba = "link_ends_are_resolved_by_code_not_by_distance"
+        Que = "unir el tramo a sus extremos al reves en la vuelta del DXF (RD-B1)"
+    }
+    @{
+        Nombre = "dxf-sin-dato-del-tramo-perdido"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = '\.filter\(\|k\| LINK_MISSING_KEYS\.contains\(k\)\)'
+        Reemplazo = '.filter(|_| false)'
+        Prueba = "the_link_missing_data_comes_back"
+        Que = "olvidar el sin_dato del tramo que trae REDES_INFO (RD-I1)"
+    }
+    @{
+        Nombre = "dxf-z-de-dibujo-en-3d"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = 'let flat = drawing_only_z\(link\);'
+        Reemplazo = 'let flat = false;'
+        Prueba = "drawing_only_heights_go_out_in_plan"
+        Que = "escribir como polilinea 3D la Z de dibujo de un tramo (RD-I1, D35)"
+    }
 )
 
 $sobrevivieron = @()

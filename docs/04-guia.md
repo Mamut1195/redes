@@ -962,8 +962,11 @@ El DXF es el que se abre en AutoCAD/Civil 3D/BricsCAD para el **detallado y el D
 - **Nodos**: bloque con círculo del diámetro interior declarado (radio = DI/2; sin DI declarado,
   símbolo a escala 1) y atributos ocultos `CODIGO`,
   `SUBTIPO`, `COTA_TAPA`, `COTA_SOLERA`, `PROFUNDIDAD`; punto en la solera; línea vertical que baja
-  de la tapa a la solera. Rótulo: código, `CT` (tapa), `CS` (solera) y `H` (profundidad).
-- **Tramos**: polilínea 3D y rótulo `código DN200 PVC L=45.20 m i=0.50 %`. La pendiente es la
+  de la tapa a la solera. Rótulo: código, `CT` (tapa), `CS` (solera), `H` (profundidad) y `CE`
+  (cota del eje de un nudo a presión). El bloque se inserta a la cota declarada que haya (tapa,
+  solera, terreno o eje), nunca a una Z inventada (RD-B1, D35).
+- **Tramos**: polilínea 3D cuando todas sus cotas son dato; si alguna Z es solo de dibujo
+  (`sin_dato: cota_solera` o `cota_vertices`), polilínea 2D en planta, sin Z (RD-I1, D35). Rótulo `código DN200 PVC L=45.20 m i=0.50 %`. La pendiente es la
   declarada (atributo `pendiente`); si no hay, se deriva de las soleras declaradas del tramo
   (inicio y fin) y la longitud en planta y se marca `(soleras)`; si hay las dos y no cuadran, salen
   ambas (`i=2.00 % (soleras 0.00 %)`): es una discrepancia, no se corrige.
@@ -971,7 +974,15 @@ El DXF es el que se abre en AutoCAD/Civil 3D/BricsCAD para el **detallado y el D
 - **`OBSERVACIONES`** (rojo): código, estado y última observación abierta de cada objeto
   observado; los observados llevan además un círculo (nube) alrededor.
 - **`REDES_INFO`** (apagada): la carga de la ida y vuelta que lee `redes importar dxf` (familia,
-  subtipo, código, atributos y datos de nodos y tramos).
+  subtipo, código, atributos y datos de nodos y tramos). La línea de cada tramo es
+  `REDES|1|L|familia|subtipo|código|estado|DN|trazado x,y,z;…|solera inicio|solera fin|nodo desde|nodo hasta|sin_dato`:
+  los extremos se unen **por código de nodo**, nunca por cercanía, y el `sin_dato` (separado por
+  comas) vuelve igual, así que la Z de dibujo no se convierte en dato. La cota del eje de un nudo a
+  presión viaja en `DATOS` (`cota_eje`) y ubica el nodo si no trae otra, como en el plan. Un objeto
+  que no entra (sin ninguna cota, un extremo que no está en el DXF, una línea incompleta de un DXF
+  de otra versión) sale como aviso `W_OBJETO_DESCARTADO` con su motivo, uno por objeto;
+  `data.descartados` los cuenta y el resto se importa (`ok:true`). Lo mismo en `importar plan` y
+  `reimportar`.
 - Texto de 1,0 m (2 mm a 1:500). Lo visible es ASCII: las tildes de los textos van como `\U+00ED`,
   que el CAD muestra como «í». Solo la carga de `REDES_INFO` va en UTF-8 tal cual (es para el
   importador; en el CAD puede verse con caracteres raros, como `mÂ³`).

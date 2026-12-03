@@ -1469,10 +1469,21 @@ fn is_readable_object(text: &str) -> bool {
                 && fields[5].parse::<f64>().is_ok()
                 && fields[6].parse::<f64>().is_ok()
         }
-        Some(&"L") => fields.len() >= 7,
+        Some(&"L") => fields.len() >= LINK_INFO_FIELDS,
         _ => false,
     }
 }
+
+/// Fields of a `REDES|1|L` line after the prefix: `L`, family, subtype, code, state, DN, path,
+/// two soleras, the two end codes and `sin_dato` (RD-B1, RD-I1).
+const LINK_INFO_FIELDS: usize = 12;
+
+/// The `sin_dato` keys a link can carry in `REDES_INFO`.
+const LINK_MISSING_KEYS: [&str; 3] = [
+    crate::model::COTA_SOLERA,
+    crate::model::COTA_VERTICES,
+    crate::model::DIAMETRO_NOMINAL,
+];
 
 const NO_OBJECTS_IN_INFO: &str =
     "E_FMT_NOT_REDES: la capa REDES_INFO no trae ningún objeto legible (REDES|1|N/L)";
@@ -1538,21 +1549,35 @@ fn importar_de_capa_info(
             continue;
         };
         let campos: Vec<&str> = resto.split('|').collect();
-        if campos.first() != Some(&"N") || campos.len() < 10 {
+        if campos.first() != Some(&"N") {
+            continue;
+        }
+        if !is_readable_object(t) {
+            rep.descartados.push(format!(
+                "nodo {}: línea REDES|1|N incompleta o sin planta legible",
+                campos.get(3).copied().unwrap_or("?")
+            ));
             continue;
         }
         let (familia, subtipo) = (campos[1], campos[2]);
         let code = campos[3].to_string();
-        let x = campos[5].parse::<f64>().ok();
-        let y = campos[6].parse::<f64>().ok();
-        let (Some(x), Some(y)) = (x, y) else { continue };
+        let (Ok(x), Ok(y)) = (campos[5].parse::<f64>(), campos[6].parse::<f64>()) else {
+            continue;
+        };
         let (x, y) = incoming.apply(x, y);
-        // Una cota vacía o ilegible queda ausente (F12-03): ni 0 ni «tapa − 1».
+        let node_datos = datos.get(&code).cloned().unwrap_or_default();
+        // Una cota vacía o ilegible queda ausente (F12-03): ni 0 ni «tapa − 1». Como en el plan,
+        // la del eje (red a presión) solo ubica el nodo cuando no hay otra (RD-B1).
         let cota = |s: &str| s.trim().parse::<f64>().ok().filter(|v| v.is_finite());
         let (zr, zs, zt) = (cota(campos[7]), cota(campos[8]), cota(campos[9]));
-        let Some(dibujo) = zr.or(zt).or(zs) else {
-            rep.descartados
-                .push(format!("nodo {code}: sin ninguna cota legible"));
+        let eje = node_datos
+            .get("cota_eje")
+            .map(|d| d.valor)
+            .filter(|v| v.is_finite());
+        let Some(dibujo) = zr.or(zt).or(zs).or(eje) else {
+            rep.descartados.push(format!(
+                "nodo {code}: sin ninguna cota legible (solera, tapa, terreno ni eje)"
+            ));
             continue;
         };
         let sin_dato: Vec<String> = [
@@ -1578,7 +1603,7 @@ fn importar_de_capa_info(
             z_rim: zr.unwrap_or(dibujo),
             z_invert: zs.unwrap_or(dibujo),
             attrs: attrs.get(&code).cloned().unwrap_or_default(),
-            datos: datos.get(&code).cloned().unwrap_or_default(),
+            datos: node_datos,
             estado: EstadoObjeto::Pendiente,
             observaciones: Vec::new(),
             modelo: None,
@@ -1600,11 +1625,17 @@ fn importar_de_capa_info(
             continue;
         };
         let campos: Vec<&str> = resto.split('|').collect();
-        if campos.first() != Some(&"L") || campos.len() < 7 {
+        if campos.first() != Some(&"L") {
+            continue;
+        }
+        let code = campos.get(3).copied().unwrap_or("?").to_string();
+        if campos.len() < LINK_INFO_FIELDS {
+            rep.descartados.push(format!(
+                "arco {code}: línea REDES|1|L incompleta (sin los códigos de sus extremos); reexporte el DXF con esta versión"
+            ));
             continue;
         }
         let (familia, subtipo) = (campos[1], campos[2]);
-        let code = campos[3].to_string();
         // DN vacío, ilegible o 0: ausente, no 200 (F12-03).
         let dn = campos[5].trim().parse::<u32>().ok().filter(|d| *d > 0);
         let trazado: Vec<P3> = campos[6]
@@ -1618,21 +1649,18 @@ fn importar_de_capa_info(
             })
             .collect();
         if trazado.len() < 2 {
+            rep.descartados.push(format!(
+                "arco {code}: trazado ilegible (menos de dos vértices x,y,z)"
+            ));
             continue;
         }
-        // Extremos: el nodo más cercano a cada punta del trazado.
-        let mas_cercano = |q: P3| -> Option<ElementId> {
-            p.nodes
-                .iter()
-                .filter(|n| !n.deleted)
-                .map(|n| (n.id, n.pos.dist(q.p2())))
-                .min_by(|a, b| a.1.total_cmp(&b.1))
-                .map(|(id, _)| id)
-        };
-        let (Some(desde), Some(hasta)) = (
-            trazado.first().and_then(|&q| mas_cercano(q)),
-            trazado.last().and_then(|&q| mas_cercano(q)),
-        ) else {
+        // Extremos por el código del nodo, nunca por cercanía (RD-B1): un extremo que no vino en
+        // el DXF descarta el tramo con su motivo.
+        let (desde_code, hasta_code) = (campos[9].trim(), campos[10].trim());
+        let (Some(&desde), Some(&hasta)) = (ids.get(desde_code), ids.get(hasta_code)) else {
+            rep.descartados.push(format!(
+                "arco {code}: extremo que no está en el DXF ({desde_code} → {hasta_code})"
+            ));
             continue;
         };
         // Soleras del tramo: campos 7 y 8 si la línea los trae (vacío = ausente); si no, la regla
@@ -1647,12 +1675,21 @@ fn importar_de_capa_info(
         let (si, sf) = (solera(7), solera(8));
         let de_pozo = |id: ElementId| p.node(id).and_then(|n| n.cota_solera());
         let sin_solera = si.or(de_pozo(desde)).is_none() || sf.or(de_pozo(hasta)).is_none();
-        let mut sin_dato = Vec::new();
-        if sin_solera {
-            sin_dato.push(crate::model::COTA_SOLERA.to_string());
-        }
-        if dn.is_none() {
-            sin_dato.push(crate::model::DIAMETRO_NOMINAL.to_string());
+        // The carried `sin_dato` comes back as it left (RD-I1); what the line itself lacks is
+        // added, so a datum never turns from missing into data.
+        let mut sin_dato: Vec<String> = campos[11]
+            .split(',')
+            .map(str::trim)
+            .filter(|k| LINK_MISSING_KEYS.contains(k))
+            .map(String::from)
+            .collect();
+        for (falta, clave) in [
+            (sin_solera, crate::model::COTA_SOLERA),
+            (dn.is_none(), crate::model::DIAMETRO_NOMINAL),
+        ] {
+            if falta && !sin_dato.iter().any(|k| k == clave) {
+                sin_dato.push(clave.to_string());
+            }
         }
         if !sin_dato.is_empty() {
             rep.avisos
@@ -1885,7 +1922,7 @@ mod tests {
             texto("REDES|1|N|saneamiento.pozo|inspeccion|PZ-002|pendiente|10|0|||100.0"),
             texto("REDES|1|N|saneamiento.pozo|inspeccion|PZ-003|pendiente|50|50|||"),
             texto(
-                "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-001|pendiente||0,0,98;10,0,97.9"
+                "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-001|pendiente||0,0,98;10,0,97.9|||PZ-001|PZ-002|"
             ),
         );
         let ruta = std::env::temp_dir().join(format!("redes-vuelta-{}.dxf", std::process::id()));
@@ -1905,6 +1942,82 @@ mod tests {
         assert!(rep.descartados.iter().any(|d| d.contains("PZ-003")));
         assert_eq!(p.link_by_code("CL-001").unwrap().dn(), None);
         assert!(!rep.avisos.is_empty());
+    }
+
+    fn import_info_lines(lines: &[&str], tag: &str) -> (Project, ImportReport) {
+        let text = |s: &str| format!("0\nTEXT\n8\nREDES_INFO\n10\n0\n20\n0\n30\n0\n1\n{s}\n");
+        let body: String = lines.iter().map(|l| text(l)).collect();
+        let dxf = format!("0\nSECTION\n2\nENTITIES\n{body}0\nENDSEC\n0\nEOF\n");
+        let path = std::env::temp_dir().join(format!("redes-{tag}-{}.dxf", std::process::id()));
+        std::fs::write(&path, dxf).unwrap();
+        let mut p = Project::new("x", "EPSG:32717");
+        let rep = import_dxf(&mut p, &path).expect("imports");
+        let _ = std::fs::remove_file(&path);
+        (p, rep)
+    }
+
+    /// RD-B1: a pressure node whose only height is `datos.cota_eje` comes back, standing on it,
+    /// with tapa, solera and terreno still missing.
+    #[test]
+    fn a_node_with_only_the_axis_height_comes_back() {
+        let (p, rep) = import_info_lines(
+            &[
+                "REDES|1|CRS|EPSG:32717",
+                "REDES|1|N|comun.accesorio|union|N1|pendiente|0|0|||",
+                "DATOS|N1|cota_eje=2480=m=EPANET (red.inp)",
+            ],
+            "eje",
+        );
+        assert!(rep.descartados.is_empty(), "{:?}", rep.descartados);
+        let n = p.node_by_code("N1").expect("N1 comes back");
+        assert_eq!(n.datos["cota_eje"].valor, 2480.0);
+        assert_eq!(n.z_invert, 2480.0);
+        assert_eq!(
+            (n.cota_tapa(), n.cota_solera(), n.cota_terreno()),
+            (None, None, None)
+        );
+    }
+
+    /// RD-B1: a link's ends are its nodes' codes, never the nearest node; an end that is not in
+    /// the DXF, or a line without end codes, discards the link with its reason.
+    #[test]
+    fn link_ends_are_resolved_by_code_not_by_distance() {
+        let (p, rep) = import_info_lines(
+            &[
+                "REDES|1|CRS|EPSG:32717",
+                "REDES|1|N|saneamiento.pozo|inspeccion|PZ-1|pendiente|0|0||98|",
+                "REDES|1|N|saneamiento.pozo|inspeccion|PZ-2|pendiente|500|0||97|",
+                // Its path ends next to PZ-1, but it says it goes PZ-2 → PZ-1.
+                "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-1|pendiente|200|1,0,98;2,0,97|||PZ-2|PZ-1|",
+                "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-2|pendiente|200|0,0,98;500,0,97|||PZ-1|PZ-9|",
+                "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-3|pendiente|200|0,0,98;500,0,97",
+            ],
+            "ends",
+        );
+        let cl1 = p.link_by_code("CL-1").expect("CL-1 comes back");
+        let code = |id| p.node(id).map(|n| n.code.as_str());
+        assert_eq!((code(cl1.from), code(cl1.to)), (Some("PZ-2"), Some("PZ-1")));
+        assert!(p.link_by_code("CL-2").is_none() && p.link_by_code("CL-3").is_none());
+        assert_eq!(rep.descartados.len(), 2, "{:?}", rep.descartados);
+        assert!(rep.descartados[0].contains("CL-2") && rep.descartados[0].contains("PZ-9"));
+        assert!(rep.descartados[1].contains("CL-3"));
+    }
+
+    /// RD-I1: the link's `sin_dato` travels in `REDES_INFO` and comes back as it left; an unknown
+    /// key is not taken in.
+    #[test]
+    fn the_link_missing_data_comes_back() {
+        let (p, _) = import_info_lines(
+            &[
+                "REDES|1|CRS|EPSG:32717",
+                "REDES|1|N|saneamiento.pozo|inspeccion|PZ-1|pendiente|0|0||98|",
+                "REDES|1|N|saneamiento.pozo|inspeccion|PZ-2|pendiente|20|0||97|",
+                "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-1|pendiente|200|0,0,98;10,0,97.5;20,0,97|||PZ-1|PZ-2|cota_vertices,inventada",
+            ],
+            "missing",
+        );
+        let cl1 = p.link_by_code("CL-1").unwrap();
+        assert_eq!(cl1.sin_dato, [crate::model::COTA_VERTICES]);
     }
 
     #[test]
