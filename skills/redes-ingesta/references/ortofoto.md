@@ -20,6 +20,25 @@ son seis, Redes responde `E_ORTOFOTO_GEORREF`.
 El `.prj` o el `.aux.xml` que acompañan a veces a la imagen **no** se leen: léelos tú para saber
 el CRS y pásalo con `--crs` (EPSG de la tabla, cadena PROJ o WKT; `references/crs.md`).
 
+Entregas reales por hojas (probado con hojas oficiales de 0,30 m/px, docs/21 §4.28):
+
+- **El CRS cambia de hoja a hoja.** En la misma entrega unas hojas traen `EPSG:32717` en sus
+  etiquetas y otras «definido por el usuario» con SIRGAS 2000: mira cada hoja. Con EPSG en las
+  etiquetas **no** pases `--crs` aunque el proyecto esté en otro (si difiere, `E_CRS`: es lo
+  correcto); Redes la lleva al CRS del proyecto. Entre WGS 84 y SIRGAS 2000 la transformación es
+  la nula de EPSG (exactitud 1 m): la foto cae en su sitio.
+- **Cuatro bandas no son RGBA.** Un TIFF de 4 muestras con `ExtraSamples = 0` (sin especificar)
+  suele ser RGB + infrarrojo: Redes toma solo RGB (la cuarta no es transparencia). Solo
+  `ExtraSamples` 1 o 2 es alfa.
+- **Varias hojas en una foto.** Redes guarda **una** ortofoto por proyecto: importar otra la
+  reemplaza (`reemplaza` en el sobre). Para una obra que cruza hojas, une las hojas fuera en una
+  sola imagen (§3, `gdalbuildvrt`). Sin GDAL, si las hojas caen en la misma rejilla de píxeles (el
+  origen de cada una difiere un múltiplo exacto del píxel) se pueden pegar sin remuestrear con
+  Python (numpy + Pillow) en un TIFF RGBA con su `.tfw`, transparente donde ninguna hoja cubre.
+  Declara con `--crs` el CRS de las hojas (si mezclan WGS 84 y SIRGAS 2000, dilo al usuario).
+  Cuatro hojas de 7 700 px son 238 M píxeles: entran, pero la importación pasa de 2 GB de RAM
+  (F21-03b).
+
 ## 2. Preguntar antes de importar
 
 - **El CRS.** Si la entrega no lo dice (ni GeoTIFF con EPSG, ni `.prj`, ni el informe del vuelo),

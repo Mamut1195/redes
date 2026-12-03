@@ -1014,6 +1014,65 @@ no: unos 10 fps y primer frame de 4,7–6,2 s, igual que los bancos de 5 M de §
 `las-datum-distinto-aceptado`, `las-laz-sin-aviso`, `las-aligerado-sin-fuente`,
 `malla-otra-diagonal`, `malla-cruza-sin-dato`, `malla-sola-por-delaunay`.
 
+### 4.28 Datos reales (Ecuador): MDT y ortofoto oficiales por hojas (F21-03)
+
+Primera prueba fuera de lo sintético, el 03/12/2026, release, **enchufado** (100 %, plan
+«Performance»), mismo equipo. Datos prestados por el usuario, que no entran al repositorio:
+cartografía oficial en hojas de ≈ 2,3 × 2,3 km en UTM 17S, un MDT por hoja (GeoTIFF `float32` sin
+comprimir, 774 × 770 nodos de 3 m, *PixelIsPoint*, sin NoData, `.prj` de ESRI sin datum
+vertical) y una ortofoto por hoja (GeoTIFF sin comprimir, ≈ 7 740 × 7 700 px a 0,30 m/px, 4
+muestras de 8 bits con la cuarta sin especificar, 227 MB). Se eligió una hoja de páramo con
+≈ 490 m de desnivel (3 942–4 435 m) y sus tres vecinas para un bloque de 2 × 2. Las hojas no
+declaran todas el mismo CRS: dos MDT y dos fotos traen SIRGAS 2000 «definido por el usuario» y
+las otras `EPSG:32717`; todas caen en la misma rejilla (3 m y 0,30 m) y los solapes del MDT dan la
+misma cota al centímetro.
+
+**Camino.** Sin GDAL, como un agente con la skill: Python (Pillow + numpy) lee las etiquetas y
+escribe `redes.topografia/1` con solo `malla` (`EPSG:31977`, `no_declarado`), nodo a nodo sin
+remuestrear (*PixelIsPoint*: el *tiepoint* ya es el centro del nodo; lo que faltaba en la skill y
+se añadió a `references/topografia.md` §3.4). La foto de una hoja entra directa
+(`importar ortofoto <hoja>.tif`, CRS de sus etiquetas, reproyección nula EPSG:15894 al proyecto
+31977); las cuatro fotos se pegaron fuera en un TIFF RGBA + `.tfw` (Redes guarda una sola foto,
+F21-03b).
+
+| Importar | Hoja (0,6 M nodos · 60 M px) | Bloque 2 × 2 (2,4 M nodos · 238 M px) |
+|---|---:|---:|
+| `redes.topografia/1` | 4,8 MB | 19 MB (4 622 nodos sin dato en los bordes) |
+| Terreno: tiempo · pico | 0,6 s · 104 MB | 2,4 s · 333 MB |
+| Vértices · triángulos | 595 980 · 1 188 874 | 2 379 298 · 4 752 424 |
+| `.redes-terreno` + `.redes-teselas` | 29 + 11 MB | 114 + 43 MB |
+| Ortofoto, disco frío (la hoja recién leída de un disco externo) | 8,3 s | 22,7 s |
+| Ortofoto, en caché · pico | 1,6 s · 625 MB | 4,8 s · 2 454 MB |
+| Ortofoto sin reproyección (proyecto 32717) · pico | 0,9 s · 404 MB | 2,8 s · 1 824 MB |
+| `.redes-ortofoto` (niveles · teselas) | 57 MB (6 · 1 302) | 178 MB (7 · 5 023) |
+
+**Abrir y dibujar** (`--banco-terreno gpu --proyecto`, 120 frames de órbita; WARP 60; terreno y
+foto, sin red):
+
+| Adaptador | Abrir | Primer frame | Frame mediana · p95 | fps | RAM pico |
+|---|---:|---:|---:|---:|---:|
+| Hoja · AMD Radeon integrada | 28 ms | 0,59 s | 0,92 · 1,24 ms | 1 082 | 396 MB |
+| Hoja · NVIDIA RTX 3060 | 28 ms | 0,54 s | 0,59 · 0,90 ms | 1 689 | 354 MB |
+| Hoja · WARP | 28 ms | 1,24 s | 52,9 · 67,5 ms | 18,9 | 231 MB |
+| Bloque · AMD | 109 ms | 0,85 s | 0,53 · 2,07 ms | 1 871 | 516 MB |
+| Bloque · NVIDIA | 113 ms | 0,68 s | 0,31 · 0,78 ms | 3 208 | 474 MB |
+| Bloque · WARP | 107 ms | 1,11 s | 49,2 · 60,8 ms | 20,3 | 350 MB |
+
+La foto ocupa 31,8 MB de GPU (91 ranuras) en las tres. Teselas del terreno en camino: hoja 108
+(AMD) y 25 (NVIDIA) de 120 frames; bloque 96 y 119 (F21-06j).
+
+**Alineación.** En planta con sombreado y de cerca, las sombras de los riscos, los cauces y las
+lagunas de la foto caen sobre las crestas, los fondos de valle y los planos del MDT (las 2 406
+`W_TOPO_TERRAZAS` del bloque son lagunas); no se ve desfase a la escala de la celda (3 m). La
+única costura visible es radiométrica (otra fecha de vuelo entre hojas), de la entrega.
+
+**Qué salió:** `E_CRS` correcto al pedir `--crs EPSG:31977` sobre una foto que declara 32717 y al
+importar sin `--crs` una hoja «definida por el usuario»; la cuarta muestra no se toma como alfa
+(solo las 225 teselas de borde son PNG); world file y etiquetas dan la misma colocación. Tickets:
+F21-03g (remuestreo de una reproyección nula), F21-03h (fila de procedencia cortada), F21-03i
+(ruta de la entrega en `fuentes`), F21-06j (teselas en camino) y cifras nuevas en F21-03b.
+Capturas en `out/real-ecuador/`; los proyectos y el mosaico se borraron después de medir.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

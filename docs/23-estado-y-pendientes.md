@@ -218,6 +218,18 @@ Traspaso del 29/11/2026:
   más de 600 M píxeles por partes; la importación pasa hoy de 2 GB de RAM a 181 M píxeles),
   F21-03c (textura por píxel en el pintor), F21-03d (fundido entre niveles), F21-03e (foto
   sintética sin escalones) y F21-03f (sombreado sobre la foto, con una foto real).
+- **Primera prueba con datos reales (03/12, docs/21 §4.28).** MDT oficial de 3 m y ortofoto de
+  0,30 m/px en hojas de ≈ 2,3 km (UTM 17S, SIRGAS 2000 y WGS 84 mezclados entre hojas): una hoja
+  de páramo y un bloque de 2 × 2. El MDT entra como `malla` escrita con Python por el camino de la
+  skill (sin scripts en el repo); la foto de una hoja entra directa; el bloque, como mosaico hecho
+  fuera. Funciona y se alinea; importar la hoja: terreno 0,6 s, foto 1,6 s en caché (8,3 s en
+  frío) con 625 MB de pico; el bloque, 2,45 GB de pico (F21-03b). Abrir y dibujar: > 1 000 fps en
+  las tarjetas, ~20 en WARP. Sin errores de código que arreglar; la skill aprendió *PixelIsPoint*,
+  CRS por hoja, cuarta banda que no es alfa y hojas en mosaico (`references/topografia.md` §3.4,
+  `references/ortofoto.md` §1). Tickets nuevos: F21-03g, F21-03h, F21-03i y F21-06j. Capturas en
+  `out/real-ecuador/` (pendientes de revisar por el usuario). El CRS 31977 del MDT sale del propio
+  archivo (SIRGAS 2000 + UTM 17S); el datum vertical quedó `no_declarado`: confirmarlo con el
+  usuario.
 - **F21-06 parte B hecha (01/12, teselas en `--gpu3d`; pendiente del consejo).** El pase 3D ya no
   arma el TIN entero: dibuja las teselas que elige la cámara, cada una en búferes propios dentro
   del `max_buffer_size`, con caché LRU de GPU (128 MB con el tope de Rune), subidas repartidas

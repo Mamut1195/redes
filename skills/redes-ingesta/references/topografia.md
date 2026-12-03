@@ -192,7 +192,29 @@ La app no lee GeoTIFF ni `.asc`: tú conviertes la rejilla a `malla`.
   `gdalwarp -t_srs EPSG:32717 -tr 30 30 -r bilinear dem.tif dem_utm.tif` y recorta a la zona.
 - `e_centro_noroeste`, `n_centro_noroeste`: **centro** de la celda de la fila 0, columna 0 (la del
   noroeste). En ESRI ASCII: `xllcorner + celda/2` y `yllcorner + (nrows − 0,5) × celda`. En
-  GeoTIFF: origen de la geotransformada + celda/2 (con el signo de la celda).
+  GeoTIFF leído con GDAL o rasterio: origen de la geotransformada + celda/2 (con el signo de la
+  celda); GDAL ya da la esquina aunque el archivo sea *PixelIsPoint*.
+- **GeoTIFF leído a mano** (sin GDAL: Pillow o `tifffile` leen las etiquetas): mira la clave
+  `GTRasterTypeGeoKey` (1025) del `GeoKeyDirectory` (34735). Con `1` (*PixelIsArea*) el
+  `ModelTiepoint` (33922) es la **esquina** noroeste: suma media celda. Con `2` (*PixelIsPoint*,
+  frecuente en MDT de hojas oficiales) el *tiepoint* **ya es el centro** del nodo noroeste: no
+  sumes nada (sumarla corre el terreno media celda respecto de la ortofoto). Celda en
+  `ModelPixelScale` (33550); NoData en la etiqueta `GDAL_NODATA` (42113) si existe; muestras
+  `float32` (`SampleFormat` 3).
+- **CRS del GeoTIFF**: `ProjectedCSTypeGeoKey` (3072) da el EPSG; `32767` es «definido por el
+  usuario»: entonces mira `GeographicTypeGeoKey` (2048: 4674 = SIRGAS 2000, 4326 = WGS 84) y el
+  `.prj` (zona, meridiano central, falso norte) y declara el EPSG que les corresponde (SIRGAS 2000 /
+  UTM 17S = `EPSG:31977`; si la entrega dice SIRGAS-ECU, antes pregunta: `crs.md`). El `.prj` de
+  ESRI no trae datum vertical: sin otra fuente es `no_declarado`. Las hojas de una misma entrega
+  pueden declarar CRS distintos (unas EPSG, otras «definido por el usuario»): léelo **hoja por
+  hoja**, no lo copies de la primera.
+- **Hojas vecinas** (un MDT entregado por hojas): únelas en una sola `malla` solo si caen en la
+  **misma rejilla** (el origen de cada hoja difiere un múltiplo exacto de la celda) y sus solapes
+  dan la misma cota; entonces cada nodo va tal cual, sin remuestrear, y lo que ninguna hoja cubre
+  es `sin_dato`. Si las hojas declaran CRS distintos de la misma familia (unas SIRGAS 2000, otras
+  WGS 84, con la misma zona UTM), la única transformación que Redes aplicaría es la nula
+  (EPSG:15894, exactitud 1 m): dilo en `fuente` con los nombres de las hojas. Rejillas que no
+  casan o PSAD56 mezclado: no las unas, pregunta.
 - `valores`: fila a fila desde el norte; dentro de la fila, de oeste a este. `filas × columnas`
   valores exactos.
 - `sin_dato`: el NoData del origen (Copernicus `-32767`; `.asc` `NODATA_value`).
