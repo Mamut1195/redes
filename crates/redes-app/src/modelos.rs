@@ -32,9 +32,30 @@ pub struct Cache {
     partes: HashMap<(String, u32), Arc<Parte>>,
     /// Baked pipe segments by piece id; `None` if the `.glb` is missing or is not a segment.
     segments: HashMap<String, Option<Arc<PipeSegment>>>,
+    /// The simple level of each piece's mesh for the 3D view, reduced once (F21-12).
+    reduced: HashMap<String, Malla>,
+    reductions: usize,
 }
 
 impl Cache {
+    /// The simple level of a piece ([`redes_core::scene_lod::reduced_model`]), computed once per
+    /// piece: the scene is rebuilt on every edit, the reduction is not.
+    pub fn reduced(&mut self, pieza: &Entrada, malla: &Malla) -> Malla {
+        if let Some(m) = self.reduced.get(&pieza.id) {
+            return Arc::clone(m);
+        }
+        self.reductions += 1;
+        let reduced = Arc::new(redes_core::scene_lod::reduced_model(malla));
+        self.reduced.insert(pieza.id.clone(), Arc::clone(&reduced));
+        reduced
+    }
+
+    /// How many reductions were computed (for the tests).
+    #[allow(dead_code)]
+    pub fn reductions(&self) -> usize {
+        self.reductions
+    }
+
     /// The pipe segment of a piece, read once (F17-04).
     pub fn segment(&mut self, carpeta: &Path, pieza: &Entrada) -> Option<Arc<PipeSegment>> {
         self.segments
@@ -173,6 +194,8 @@ fn face_normal(p: [[f32; 3]; 3]) -> [f32; 3] {
 pub struct Instancia {
     pub pos: [f32; 3],
     pub malla: Malla,
+    /// Its simple level for the 3D view (F21-12).
+    pub reducida: Malla,
     /// Giro alrededor de Z, en grados (0 si el objeto no lo declara).
     pub giro: f32,
     /// The object it draws: its parametric piece is not drawn as well.
@@ -238,6 +261,7 @@ pub fn instancias(
         .into_iter()
         .map(|m| {
             let at = model_placement(p, m.nodo, m.pieza);
+            let reducida = cache.reduced(m.pieza, &m.malla);
             Instancia {
                 // The origin is subtracted in f64 and only then lowered to f32 (docs/15).
                 pos: [
@@ -246,6 +270,7 @@ pub fn instancias(
                     at.base_m as f32,
                 ],
                 malla: m.malla,
+                reducida,
                 giro: at.rotation_deg as f32,
                 nodo: m.nodo.id,
             }
@@ -444,6 +469,9 @@ mod tests {
         let inst = instancias(&p, &dir, &bib, &mut cache);
         assert_eq!(inst.len(), 2, "dos objetos con el mismo modelo");
         assert_eq!(cache.cargas(), 1, "el .glb se lee una vez");
+        instancias(&p, &dir, &bib, &mut cache);
+        assert_eq!(cache.reductions(), 1, "the simple level is reduced once");
+        assert!(Arc::ptr_eq(&inst[0].reducida, &inst[1].reducida));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

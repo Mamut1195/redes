@@ -62,12 +62,13 @@ fn la_ciudad_y_el_corte_caben_en_el_presupuesto() {
 
 /// F21-06 part B, measured in release: the selected tiles of the fitted camera (normals of the
 /// whole TIN and their buffers) 148 ms at 1 M and 686 ms at 5 M; GPU of the 3D pass 38.3 and
-/// 41.4 MB (before: 262 and 1 177 MB with the whole TIN in the scene).
+/// 41.4 MB (before: 262 and 1 177 MB with the whole TIN in the scene). F21-12 adds the coarse
+/// pipes of the far cells (three-sided prisms, ~0.5 kB a segment): 48.6 MB at 1 M.
 const TILES_1M_RELEASE_MS: f64 = 450.0;
 const TILES_1M_DEBUG_MS: f64 = 6_000.0;
 const TILES_5M_RELEASE_MS: f64 = 2_100.0;
-const GPU_1M_MB: f64 = 42.0;
-const GPU_5M_MB: f64 = 46.0;
+const GPU_1M_MB: f64 = 54.0;
+const GPU_5M_MB: f64 = 57.0;
 
 /// Terrain bench budgets, ~3× what was measured after F21-06 part A on 01/12/2026 (docs/21
 /// §4.15; GPU bytes, being deterministic, +10 %): a slower TIN, `z_at`, profile, pyramid or painter

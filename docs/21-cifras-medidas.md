@@ -661,6 +661,55 @@ detectadas con `-Solo`: `calidad-espiga-solo-arriba`, `calidad-lado-fijo`,
 `calidad-quiebre-fuera-ignorado`, `aligerado-pierde-la-cima`, `densidad-pintor-sin-tinte`,
 `densidad-gpu-sin-dibujar` y `calidad-sobre-sin-avisos`.
 
+### 4.22 Detalle por distancia en toda la escena (F21-12)
+
+Banco de terreno de 5 M puntos (4 995 911, 9 991 006 triángulos) con la red en peine de 20 000
+tramos (20 200 objetos), el 03/12/2026, release, `--banco-terreno gpu --puntos 5000000 --frames
+120 --adaptador <amd|nvidia|fallback>`, órbita completa. **El portátil estaba a batería**, así que
+las cifras absolutas no se comparan con las de §4.16–4.21 (enchufado): se midió en la misma sesión
+el binario de antes (HEAD 4f7dd41) y el de F21-12, alternados, varias veces. JSON en
+`out\f21-12\banco\resumen-gpu.jsonl`; los datos del banco se borraron después de medir.
+
+| Frame mediana (fps), a batería | antes (HEAD) | F21-12 |
+|---|---:|---:|
+| AMD Radeon integrada, 9 corridas de cada | 6,5–7,5 ms (134–153 fps, media 139) | 6,4–7,3 ms (137–156 fps, media 145) |
+| NVIDIA RTX 3060 Laptop, 13 corridas de cada (120 y 240 frames) | 2,0–2,7 ms (365–492 fps, media 443) | 2,1–2,8 ms (354–470 fps, media 414) |
+| WARP (sin tarjeta), 3 pares | 102,6–104,1 ms (9,6–9,7 fps) | 99,9–101,3 ms (9,9–10,0 fps) |
+
+| Qué se dibuja (órbita lejana) | antes | F21-12 |
+|---|---:|---:|
+| Triángulos por frame, AMD y NVIDIA (escalón 1 M / 2 M) | 1 026 686 | **906 092** |
+| Triángulos por frame, WARP (escalón 200 k) | 678 534 | **557 940** |
+| de ellos, la red | 483 588 | **362 994** (20 200 cajas, 256 celdas de tubos de 3 caras) |
+| Plan por cámara (mediana) | 0,9–2,4 ms | 1,0–2,6 ms |
+| GPU pedida | 33,5 MB | 43,8 MB (+ las mallas gruesas de los tubos, ~0,5 kB por tramo) |
+| RAM pico | 1 259–1 319 MB | 1 292–1 351 MB |
+
+En la NVIDIA la media baja un 7 % (443 → 414 fps), dentro del ruido de la batería (±15 % entre
+corridas iguales, rangos solapados) pero sin poder decir que sea ≥: a más de 350 fps el frame lo
+marca la CPU, y el plan cuesta algo más por la histéresis y la memoria de niveles de 20 200 objetos
+(ticket propuesto: medirlo enchufado y, si se confirma, plan en hilos o memoria compacta). En la AMD
+y en WARP F21-12 va igual o algo mejor: dibuja un 12 %
+menos de triángulos, pero en WARP el frame no lo marcan los triángulos sino el relleno, así que
+sigue en 10 fps. La primera versión del plan costaba 0,3 ms más que antes en la NVIDIA (las
+prioridades con el peso del pivote para los 20 200 objetos en cada frame). Ahora el plan dibuja en
+una sola pasada al nivel pedido y solo reparte por prioridad si se pasa del presupuesto. El
+presupuesto no se alcanza nunca en este banco de lejos: todo va en caja. Presupuesto de GPU de
+`tests/rendimiento.rs`: 42 → 54 MB a 1 M y 46 → 57 MB a 5 M (48,6 MB medidos a 1 M), por las
+mallas gruesas de los tubos.
+
+Mutaciones nuevas, todas detectadas con `-Solo`:
+
+- `escena-sin-histeresis`
+- `escena-presupuesto-sin-foco`
+- `escena-tubos-sin-version-gruesa`
+- `modelo-caja-sin-girar`
+- `modelo-sin-reducir`
+- `terreno-sin-foco`
+- `teselas-sin-orden-de-foco`
+- `escena-sin-nivel-de-detalle`
+- `modelo-reducido-cada-vez`
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

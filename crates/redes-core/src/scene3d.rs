@@ -10,9 +10,13 @@
 //!   are one prototype with a different Z scale. Parts that do not match exactly (after a 0.1 mm
 //!   quantisation) become new prototypes: nothing is approximated beyond that.
 //! - **Three levels of detail per object:** full (2), simple (1) and box (0, the bounding box in
-//!   the average colour). [`plan`] picks one by on-screen size; only the instance list changes.
+//!   the average colour); a baked model's simple level is [`scene_lod::reduced_model`] of its mesh
+//!   (F21-12). [`plan_with`] picks one by on-screen size under the budget of the current detail
+//!   ([`scene_lod`]); only the instance list changes.
 //! - **Culling.** Every object, and every cell of a 16 × 16 grid over the static geometry (pipes,
-//!   streets, blocks, terrain), has a bounding box; what falls outside the view is not drawn.
+//!   streets, blocks), has a bounding box; what falls outside the view is not drawn. Each cell
+//!   also has a coarse version, with its pipes as triangular prisms, for when they are thin on
+//!   screen (F21-12).
 //! - **Budget with a warning.** If the scene does not fit the GPU budget, what fits is drawn and
 //!   [`Scene::warning`] says so; the app shows it in the status bar.
 //!
@@ -28,6 +32,10 @@ use crate::mallas::CachePiezas;
 use crate::model::Project;
 use crate::parts::{Mesh, Tri};
 use crate::pipe_layout::PipePieces;
+use crate::scene_lod::{Candidate, Focus};
+pub use crate::scene_lod::{
+    FULL_DETAIL_PX, LOD_BOX, LOD_FULL, LOD_SIMPLE, Lod, SIMPLE_DETAIL_PX, SceneDetail,
+};
 use crate::view::{Camera, Layers};
 
 /// Position, normal and colour (3 × 3 `f32`).
@@ -38,12 +46,6 @@ pub const INDEX_BYTES: usize = 4;
 pub const INSTANCE_BYTES: usize = 40;
 /// GPU memory budget for the whole scene (vertices + indices + instances).
 pub const GPU_BUDGET: u64 = 512 * 1024 * 1024;
-
-/// On-screen radius (points) from which the full mesh is drawn: the same threshold the painter
-/// (`view.rs`) uses to go from LOD 1 to LOD 2.
-pub const FULL_DETAIL_PX: f32 = 14.0;
-/// Below this on-screen radius (points) the box is enough.
-pub const SIMPLE_DETAIL_PX: f32 = 3.0;
 
 const GRID_SIDE: usize = 16;
 /// Part signature quantisation: 0.1 mm in plan, 1e-4 of the part height in Z. Coarser than the
@@ -60,6 +62,9 @@ pub struct PlacedModel {
     pub position: [f32; 3],
     /// Z-up mesh, in metres.
     pub mesh: Arc<Vec<Vertice>>,
+    /// Its simple level ([`scene_lod::reduced_model`]), if the caller keeps it between scenes;
+    /// otherwise the scene reduces the mesh itself.
+    pub reduced: Option<Arc<Vec<Vertice>>>,
     /// Rotation about Z, in degrees.
     pub rotation_deg: f32,
     /// The object whose parametric piece this model replaces (D14): that piece is not drawn.
@@ -181,12 +186,6 @@ impl Instance {
     }
 }
 
-/// Level of detail: box, simple or full.
-pub type Lod = usize;
-pub const LOD_BOX: Lod = 0;
-pub const LOD_SIMPLE: Lod = 1;
-pub const LOD_FULL: Lod = 2;
-
 /// An object (a piece or a placed model) with its instances per level of detail.
 #[derive(Clone, Debug)]
 pub struct Object {
@@ -196,13 +195,40 @@ pub struct Object {
     /// Radius that picks the level of detail instead of the box's: a stretch of pipe is long,
     /// but its bells only show once its diameter does.
     pub detail_radius: Option<f32>,
+    /// Triangles drawn at each level (set when the scene closes).
+    pub triangles: [u64; 3],
+    /// Levels whose prototypes all fit the GPU budget: one that does not fit is never chosen,
+    /// so a trimmed scene still draws the object at another.
+    pub drawable: [bool; 3],
 }
 
-/// A cell of static geometry (no instances), culled by its box.
+impl Object {
+    fn new(bounds: Aabb, lods: [Range<u32>; 3], detail_radius: Option<f32>) -> Object {
+        Object {
+            bounds,
+            lods,
+            detail_radius,
+            triangles: [0; 3],
+            drawable: [true; 3],
+        }
+    }
+
+    /// The level nearest below `lod` that was uploaded, or else the nearest above.
+    fn drawable_level(&self, lod: Lod) -> Option<Lod> {
+        (LOD_BOX..=lod)
+            .rev()
+            .chain(lod + 1..=LOD_FULL)
+            .find(|l| self.drawable[*l])
+    }
+}
+
+/// A cell of static geometry (no instances), culled by its box: its fine mesh and a coarse one
+/// with the pipes as triangular prisms.
 #[derive(Clone, Debug)]
 pub struct Batch {
     pub bounds: Aabb,
     pub mesh: MeshRange,
+    pub coarse: MeshRange,
 }
 
 /// What lives on the GPU while the project and the layers stay the same.
@@ -216,6 +242,9 @@ pub struct Scene {
     pub instances: Vec<Instance>,
     pub objects: Vec<Object>,
     pub batches: Vec<Batch>,
+    /// The outer radius of the thickest pipe in the batches: a cell is drawn fine once a pipe
+    /// that thick would show (one radius for the whole scene, on the safe side).
+    pub batch_pipe_radius: f32,
     /// Prototypes and batches that fit the budget (the first `n` of each).
     pub drawable_prototypes: usize,
     pub drawable_batches: usize,
@@ -271,17 +300,36 @@ impl Scene {
         let laid = b.add_pipes(p, layers, pipes);
         let fixed =
             crate::gltf::static_triangles_around(p, layers.terreno, &laid, &pipes.node_anchors);
-        let visible: Vec<bool> = fixed
-            .familias
-            .iter()
-            .map(|f| family_visible(f, layers))
-            .collect();
+        let coarse_pipes = crate::gltf::coarse_static_pipes(p, &laid, &pipes.node_anchors);
+        let pipe_families: std::collections::HashSet<&str> =
+            coarse_pipes.familias.iter().map(String::as_str).collect();
+        let visible_in = |m: &crate::gltf::Malla| -> Vec<bool> {
+            m.familias
+                .iter()
+                .map(|f| family_visible(f, layers))
+                .collect()
+        };
+        let (fixed_visible, coarse_visible) = (visible_in(&fixed), visible_in(&coarse_pipes));
         let tris: Vec<&Triangulo> = fixed
             .tris
             .iter()
-            .filter(|t| visible[t.familia as usize])
+            .filter(|t| fixed_visible[t.familia as usize])
             .collect();
-        b.add_batches(&tris);
+        let not_pipes = fixed
+            .tris
+            .iter()
+            .filter(|t| fixed_visible[t.familia as usize])
+            .filter(|t| !pipe_families.contains(fixed.familias[t.familia as usize].as_str()));
+        let coarse: Vec<&Triangulo> = not_pipes
+            .chain(
+                coarse_pipes
+                    .tris
+                    .iter()
+                    .filter(|t| coarse_visible[t.familia as usize]),
+            )
+            .collect();
+        b.add_batches(&tris, &coarse);
+        b.batch_pipe_radius = static_pipe_radius(p, layers, &laid);
         b.finish(budget)
     }
 
@@ -344,6 +392,21 @@ pub fn family_visible(name: &str, layers: Layers) -> bool {
     name == "terreno" || layers.edificios
 }
 
+/// The outer radius of the thickest pipe the static batches draw.
+fn static_pipe_radius(
+    p: &Project,
+    layers: Layers,
+    drawn_elsewhere: &std::collections::HashSet<crate::model::ElementId>,
+) -> f32 {
+    p.links
+        .iter()
+        .filter(|l| !l.deleted && !drawn_elsewhere.contains(&l.id))
+        .filter(|l| family_visible(&l.family, layers))
+        .map(|l| (l.diametro_exterior_m() * 0.5) as f32)
+        .filter(|r| r.is_finite())
+        .fold(0.0, f32::max)
+}
+
 /// Pipe segments grouped in one culled object: few enough that the culling box hugs the pipe.
 const PIPE_SEGMENTS_PER_OBJECT: usize = 4;
 /// A pipe shows its bells once three bell radii reach the full-detail size on screen, so a
@@ -393,6 +456,28 @@ fn average_colour(m: &Mesh) -> [f32; 3] {
     sum.map(|v| v / m.tris.len() as f32)
 }
 
+/// The prototypes of one library mesh at each level, and its box in its own frame.
+#[derive(Clone, Copy)]
+struct ModelPrototypes {
+    full: u32,
+    /// `None`: the model is thinner than a cell of the reduction and its box stands in.
+    reduced: Option<u32>,
+    boxed: u32,
+    local: Aabb,
+}
+
+impl ModelPrototypes {
+    /// The unit box stretched to the model's own box and turned and placed as `full` is.
+    fn box_instance(&self, full: Instance) -> Instance {
+        Instance {
+            prototype: self.boxed,
+            offset: full.apply(self.local.min),
+            scale: self.local.size().map(|s| s.max(1e-3)),
+            ..full
+        }
+    }
+}
+
 /// A registered part: its prototype and how to place it relative to the node base.
 struct Part {
     prototype: u32,
@@ -414,6 +499,7 @@ struct Builder {
     instances: Vec<Instance>,
     objects: Vec<Object>,
     batches: Vec<Batch>,
+    batch_pipe_radius: f32,
     signature: Vec<i32>,
 }
 
@@ -452,11 +538,7 @@ impl Builder {
                 lods[lod] = self.place_parts(&parts, base, &mut bounds);
             }
             lods[LOD_BOX] = self.place_box(average_colour(&simple), bounds);
-            self.objects.push(Object {
-                bounds,
-                lods,
-                detail_radius: None,
-            });
+            self.objects.push(Object::new(bounds, lods, None));
         }
         pieces.podar();
     }
@@ -495,16 +577,20 @@ impl Builder {
         start..start + 1
     }
 
-    /// One prototype per library mesh, one instance per placement, the same at every LOD.
+    /// Three prototypes per library mesh (full, reduced and its box) and three instances per
+    /// placement: a model goes down in detail like a parametric piece (F21-12).
     fn add_models(&mut self, models: &[PlacedModel]) {
-        let mut by_mesh: HashMap<usize, u32> = HashMap::new();
+        let mut by_mesh: HashMap<usize, Option<ModelPrototypes>> = HashMap::new();
         for m in models {
-            let prototype = *by_mesh
+            let Some(protos) = *by_mesh
                 .entry(Arc::as_ptr(&m.mesh) as usize)
-                .or_insert_with(|| self.model_prototype(&m.mesh));
+                .or_insert_with(|| self.model_prototypes(m))
+            else {
+                continue;
+            };
             let (sin, cos) = m.rotation_deg.to_radians().sin_cos();
-            let instance = Instance {
-                prototype,
+            let full = Instance {
+                prototype: protos.full,
                 offset: m.position,
                 scale: [1.0; 3],
                 rotation: [cos, sin],
@@ -512,19 +598,48 @@ impl Builder {
             };
             let mut bounds = Aabb::EMPTY;
             for v in m.mesh.iter() {
-                bounds.include(instance.apply(v.pos));
+                bounds.include(full.apply(v.pos));
             }
-            if bounds.is_empty() {
-                continue;
-            }
+            let reduced = match protos.reduced {
+                Some(prototype) => Instance { prototype, ..full },
+                None => protos.box_instance(full),
+            };
             let i = self.instances.len() as u32;
-            self.instances.push(instance);
-            self.objects.push(Object {
+            self.instances
+                .extend([protos.box_instance(full), reduced, full]);
+            self.objects.push(Object::new(
                 bounds,
-                lods: [i..i + 1, i..i + 1, i..i + 1],
-                detail_radius: None,
-            });
+                [i..i + 1, i + 1..i + 2, i + 2..i + 3],
+                None,
+            ));
         }
+    }
+
+    fn model_prototypes(&mut self, m: &PlacedModel) -> Option<ModelPrototypes> {
+        let mut local = Aabb::EMPTY;
+        let mut colour = [0.0f64; 3];
+        for v in m.mesh.iter() {
+            local.include(v.pos);
+            for (k, c) in colour.iter_mut().enumerate() {
+                *c += f64::from(v.color[k]);
+            }
+        }
+        if local.is_empty() {
+            return None;
+        }
+        let colour = colour.map(|c| (c / m.mesh.len() as f64) as f32);
+        let full = self.model_prototype(&m.mesh);
+        let reduced = match &m.reduced {
+            Some(r) => Arc::clone(r),
+            None => Arc::new(crate::scene_lod::reduced_model(&m.mesh)),
+        };
+        let reduced = (!reduced.is_empty()).then(|| self.model_prototype(&reduced));
+        Some(ModelPrototypes {
+            full,
+            reduced,
+            boxed: self.box_prototype(colour),
+            local,
+        })
     }
 
     /// Lays the baked segment of every visible link that has one: an object per few segments,
@@ -576,11 +691,11 @@ impl Builder {
                     self.instances.push(pipe_instance(&run, barrel));
                 }
                 let end = self.instances.len() as u32;
-                self.objects.push(Object {
+                self.objects.push(Object::new(
                     bounds,
-                    lods: [plain..end, plain..end, start..plain],
-                    detail_radius: Some((seg.radius_m * PIPE_DETAIL_PER_RADIUS) as f32),
-                });
+                    [plain..end, plain..end, start..plain],
+                    Some((seg.radius_m * PIPE_DETAIL_PER_RADIUS) as f32),
+                ));
             }
             laid.insert(l.id);
         }
@@ -761,16 +876,17 @@ impl Builder {
         self.new_prototype(range, Vec::new())
     }
 
-    /// Spreads the static geometry over a 16 × 16 grid by triangle centroid.
-    fn add_batches(&mut self, tris: &[&Triangulo]) {
-        if tris.is_empty() {
+    /// Spreads the static geometry over a 16 × 16 grid by triangle centroid; `coarse` (the same
+    /// geometry with thinner pipes) goes over the same grid, so each cell has both.
+    fn add_batches(&mut self, tris: &[&Triangulo], coarse: &[&Triangulo]) {
+        if tris.is_empty() && coarse.is_empty() {
             return;
         }
         let centroid = |t: &Triangulo| -> [f32; 2] {
             [0, 1].map(|k| (t.pos[0][k] + t.pos[1][k] + t.pos[2][k]) / 3.0)
         };
         let mut extent = Aabb::EMPTY;
-        for t in tris {
+        for t in tris.iter().chain(coarse) {
             let [x, y] = centroid(t);
             extent.include([x, y, 0.0]);
         }
@@ -781,23 +897,51 @@ impl Builder {
             };
             axis(y, 1) * GRID_SIDE + axis(x, 0)
         };
-        let mut cells: Vec<Vec<&Triangulo>> = vec![Vec::new(); GRID_SIDE * GRID_SIDE];
-        for t in tris {
-            cells[cell(centroid(t))].push(t);
-        }
-        for group in cells.into_iter().filter(|g| !g.is_empty()) {
+        let spread = |tris: &[&Triangulo]| {
+            let mut cells: Vec<Vec<Triangulo>> = vec![Vec::new(); GRID_SIDE * GRID_SIDE];
+            for t in tris {
+                cells[cell(centroid(t))].push(**t);
+            }
+            cells
+        };
+        for (fine, coarse) in spread(tris).into_iter().zip(spread(coarse)) {
+            if fine.is_empty() && coarse.is_empty() {
+                continue;
+            }
             let mut bounds = Aabb::EMPTY;
-            for p in group.iter().flat_map(|t| t.pos) {
+            for p in fine.iter().chain(&coarse).flat_map(|t| t.pos) {
                 bounds.include(p);
             }
-            let mesh = self.add_indexed(group.iter().map(|t| (t.pos, t.normal, t.color)));
-            self.batches.push(Batch { bounds, mesh });
+            let mesh = self.add_indexed(fine.iter().map(|t| (t.pos, t.normal, t.color)));
+            let coarse = self.add_indexed(coarse.iter().map(|t| (t.pos, t.normal, t.color)));
+            self.batches.push(Batch {
+                bounds,
+                mesh,
+                coarse,
+            });
+        }
+    }
+
+    /// Triangles of each object at each level, and the highest level whose prototypes were all
+    /// uploaded.
+    fn count_object_triangles(&mut self, drawable_prototypes: usize) {
+        for o in &mut self.objects {
+            for lod in LOD_BOX..=LOD_FULL {
+                let instances = &self.instances[as_usize(&o.lods[lod])];
+                o.triangles[lod] = instances
+                    .iter()
+                    .map(|i| u64::from(self.prototypes[i.prototype as usize].index_count / 3))
+                    .sum();
+                o.drawable[lod] = instances
+                    .iter()
+                    .all(|i| (i.prototype as usize) < drawable_prototypes);
+            }
         }
     }
 
     /// Closes the scene and trims it to the budget: prototypes first, then batches, keeping the
     /// prefix that fits.
-    fn finish(self, budget: u64) -> Scene {
+    fn finish(mut self, budget: u64) -> Scene {
         let max_instances = 1 + self
             .objects
             .iter()
@@ -807,20 +951,24 @@ impl Builder {
         let requested_bytes =
             instance_bytes + self.vertices.len() as u64 + (self.indices.len() * INDEX_BYTES) as u64;
 
-        let ranges = self
+        let batch_end = |b: &Batch| {
+            let (fine, coarse) = (b.mesh.end_bytes(), b.coarse.end_bytes());
+            (fine.0.max(coarse.0), fine.1.max(coarse.1))
+        };
+        let ends = self
             .prototypes
             .iter()
-            .copied()
-            .chain(self.batches.iter().map(|b| b.mesh));
+            .map(MeshRange::end_bytes)
+            .chain(self.batches.iter().map(batch_end));
         let (mut vertex_end, mut index_end, mut fitting) = (0u64, 0u64, 0usize);
-        for range in ranges {
-            let (v, i) = range.end_bytes();
+        for (v, i) in ends {
             if instance_bytes + v + i > budget {
                 break;
             }
             (vertex_end, index_end, fitting) = (v, i, fitting + 1);
         }
         let drawable_prototypes = fitting.min(self.prototypes.len());
+        self.count_object_triangles(drawable_prototypes);
         let drawable_batches = fitting - drawable_prototypes;
         let total = self.prototypes.len() + self.batches.len();
         let warning = (fitting < total).then(|| {
@@ -843,6 +991,7 @@ impl Builder {
             instances: self.instances,
             objects: self.objects,
             batches: self.batches,
+            batch_pipe_radius: self.batch_pipe_radius,
             drawable_prototypes,
             drawable_batches,
             max_instances,
@@ -894,8 +1043,43 @@ pub struct DrawPlan {
     pub triangles: u64,
     /// Visible objects per level of detail.
     pub objects_per_lod: [usize; 3],
+    /// Visible cells of static geometry drawn with their coarse pipes.
+    pub coarse_batches: usize,
+    /// Visible objects and cells drawn below the level their size asks for, because the triangle
+    /// budget of the detail went to what is nearer the pivot.
+    pub lowered_by_budget: usize,
     /// Objects and batches left out by culling.
     pub culled: usize,
+}
+
+/// What picks the levels besides the camera: the detail the controller holds and the pivot.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PlanOptions {
+    pub detail: SceneDetail,
+    /// The orbit pivot, in local coordinates (origin subtracted).
+    pub focus: Option<Focus>,
+}
+
+/// The level each object and cell had in the last plan, for the hysteresis between levels.
+/// A new scene starts it over.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LodMemory {
+    objects: Vec<Option<Lod>>,
+    batches: Vec<Option<Lod>>,
+}
+
+impl LodMemory {
+    fn follow(&mut self, scene: &Scene) {
+        if self.objects.len() != scene.objects.len() || self.batches.len() != scene.batches.len() {
+            self.objects = vec![None; scene.objects.len()];
+            self.batches = vec![None; scene.batches.len()];
+        }
+    }
+
+    pub fn forget(&mut self) {
+        self.objects.clear();
+        self.batches.clear();
+    }
 }
 
 /// Does the box fall entirely outside the view frustum? Tests the 8 corners in clip space
@@ -924,52 +1108,194 @@ pub fn px_per_metre(cam: &Camera) -> f32 {
     (cam.viewport[1] as f64 * 0.5 / tan) as f32
 }
 
-/// Level of detail from the on-screen radius of the box.
-pub fn level_of_detail(view_proj: &[f32; 16], px_per_metre: f32, b: &Aabb) -> Lod {
-    let [sx, sy, sz] = b.size();
-    let radius = 0.5 * (sx * sx + sy * sy + sz * sz).sqrt();
-    detail_at(view_proj, px_per_metre, b, radius)
-}
-
-fn object_detail(view_proj: &[f32; 16], px_per_metre: f32, o: &Object) -> Lod {
-    match o.detail_radius {
-        Some(radius) => detail_at(view_proj, px_per_metre, &o.bounds, radius),
-        None => level_of_detail(view_proj, px_per_metre, &o.bounds),
-    }
-}
-
-fn detail_at(view_proj: &[f32; 16], px_per_metre: f32, b: &Aabb, radius: f32) -> Lod {
-    let w = to_clip(view_proj, b.centre())[3];
+/// On-screen radius (points) of `radius` metres at the depth of `depth_at`; infinite when the
+/// camera is within that radius.
+fn radius_px(view_proj: &[f32; 16], px_per_metre: f32, depth_at: [f32; 3], radius: f32) -> f32 {
+    let w = to_clip(view_proj, depth_at)[3];
     if w <= radius.max(1e-3) {
-        return LOD_FULL;
+        return f32::INFINITY;
     }
-    let radius_px = radius * px_per_metre / w;
-    if radius_px >= FULL_DETAIL_PX {
-        LOD_FULL
-    } else if radius_px >= SIMPLE_DETAIL_PX {
-        LOD_SIMPLE
-    } else {
-        LOD_BOX
+    radius * px_per_metre / w
+}
+
+fn object_radius_px(view_proj: &[f32; 16], px_per_metre: f32, o: &Object) -> f32 {
+    let radius = o.detail_radius.unwrap_or_else(|| {
+        let [sx, sy, sz] = o.bounds.size();
+        0.5 * (sx * sx + sy * sy + sz * sz).sqrt()
+    });
+    radius_px(view_proj, px_per_metre, o.bounds.centre(), radius)
+}
+
+/// The thickest pipe of the scene at the nearest corner of a cell: a cell is long, and the pipe
+/// that matters is the one closest to the eye.
+fn batch_radius_px(view_proj: &[f32; 16], px_per_metre: f32, scene: &Scene, b: &Aabb) -> f32 {
+    let nearest = (0..8)
+        .map(|i| b.corner(i))
+        .min_by(|p, q| to_clip(view_proj, *p)[3].total_cmp(&to_clip(view_proj, *q)[3]))
+        .unwrap_or(b.min);
+    radius_px(view_proj, px_per_metre, nearest, scene.batch_pipe_radius)
+}
+
+/// Draw plan at the reference detail with no pivot and no memory: the F14-05 rule (tests and
+/// measurements).
+pub fn plan(scene: &Scene, view_proj: &[f32; 16], px_per_metre: f32) -> DrawPlan {
+    plan_with(
+        scene,
+        view_proj,
+        px_per_metre,
+        &PlanOptions::default(),
+        &mut LodMemory::default(),
+    )
+}
+
+/// Over the budget, what is near the pivot goes first: each priority is multiplied by the pivot's
+/// weight. Within the budget the order does not matter, and 20 000 objects skip the work.
+fn weigh_by_focus(scene: &Scene, visible: &[Visible], candidates: &mut [Candidate], focus: Focus) {
+    for (item, candidate) in visible.iter().zip(candidates.iter_mut()) {
+        let bounds = match *item {
+            Visible::Batch(i) => &scene.batches[i].bounds,
+            Visible::Object(i) => &scene.objects[i].bounds,
+        };
+        candidate.priority *= focus.boost_at(bounds.centre().map(f64::from));
     }
 }
 
-/// Draw plan for one camera: box culling, LOD by on-screen size and instances grouped by
-/// prototype. Vertices and indices are not touched.
-pub fn plan(scene: &Scene, view_proj: &[f32; 16], px_per_metre: f32) -> DrawPlan {
+/// Adds `item` at `level` to the plan: a cell's fine or coarse mesh, or an object's instances
+/// (the nearest level its prototypes kept under the GPU budget). Remembers the level.
+fn draw_at(
+    scene: &Scene,
+    item: &Visible,
+    level: Lod,
+    plan: &mut DrawPlan,
+    memory: &mut LodMemory,
+    chosen: &mut Vec<u32>,
+) {
+    match *item {
+        Visible::Batch(i) => {
+            memory.batches[i] = Some(level);
+            let batch = &scene.batches[i];
+            let mesh = if level == LOD_BOX {
+                plan.coarse_batches += 1;
+                batch.coarse
+            } else {
+                batch.mesh
+            };
+            if mesh.index_count > 0 {
+                plan.draws.push(DrawCall {
+                    mesh,
+                    first_instance: 0,
+                    instance_count: 1,
+                });
+                plan.triangles += u64::from(mesh.index_count / 3);
+            }
+        }
+        Visible::Object(i) => {
+            memory.objects[i] = Some(level);
+            let o = &scene.objects[i];
+            if let Some(lod) = o.drawable_level(level) {
+                plan.objects_per_lod[lod] += 1;
+                chosen.extend(o.lods[lod].clone());
+            }
+        }
+    }
+}
+
+/// Something visible that competes for the triangle budget.
+enum Visible {
+    Batch(usize),
+    Object(usize),
+}
+
+/// Draw plan for one camera (F21-12): box culling, the level of each object and cell by its size
+/// on screen with hysteresis, the detail's triangle budget given first to what is near the
+/// pivot ([`scene_lod`]), and instances grouped by prototype. Vertices and indices are not
+/// touched.
+pub fn plan_with(
+    scene: &Scene,
+    view_proj: &[f32; 16],
+    px_per_metre: f32,
+    options: &PlanOptions,
+    memory: &mut LodMemory,
+) -> DrawPlan {
+    memory.follow(scene);
     let mut plan = DrawPlan::default();
-    for batch in &scene.batches[..scene.drawable_batches] {
+    let detail = &options.detail;
+    let capacity = scene.drawable_batches + scene.objects.len();
+    let mut visible = Vec::with_capacity(capacity);
+    let mut candidates = Vec::with_capacity(capacity);
+    let mut chosen = Vec::new();
+    let mut wanted_triangles = 0u64;
+    // Drawn at the wanted level as they come: within the budget (the usual case) that is the plan.
+    for (i, batch) in scene.batches[..scene.drawable_batches].iter().enumerate() {
         if outside_frustum(view_proj, &batch.bounds) {
             plan.culled += 1;
+            memory.batches[i] = None;
             continue;
         }
-        plan.draws.push(DrawCall {
-            mesh: batch.mesh,
-            first_instance: 0,
-            instance_count: 1,
-        });
-        plan.triangles += (batch.mesh.index_count / 3) as u64;
+        let r = batch_radius_px(view_proj, px_per_metre, scene, &batch.bounds);
+        let fine = crate::scene_lod::wanted_level(r, detail, memory.batches[i]) > LOD_BOX;
+        let (coarse, full) = (
+            u64::from(batch.coarse.index_count / 3),
+            u64::from(batch.mesh.index_count / 3),
+        );
+        let candidate = Candidate {
+            wanted: if fine { LOD_FULL } else { LOD_BOX },
+            priority: f64::from(r.min(f32::MAX)),
+            triangles: [coarse, coarse, full],
+        };
+        wanted_triangles += candidate.triangles[candidate.wanted];
+        let item = Visible::Batch(i);
+        draw_at(
+            scene,
+            &item,
+            candidate.wanted,
+            &mut plan,
+            memory,
+            &mut chosen,
+        );
+        visible.push(item);
+        candidates.push(candidate);
     }
-    let chosen = visible_instances(scene, view_proj, px_per_metre, &mut plan);
+    for (i, o) in scene.objects.iter().enumerate() {
+        if outside_frustum(view_proj, &o.bounds) {
+            plan.culled += 1;
+            memory.objects[i] = None;
+            continue;
+        }
+        let r = object_radius_px(view_proj, px_per_metre, o);
+        let candidate = Candidate {
+            wanted: crate::scene_lod::wanted_level(r, detail, memory.objects[i]),
+            priority: f64::from(r.min(f32::MAX)),
+            triangles: o.triangles,
+        };
+        wanted_triangles += candidate.triangles[candidate.wanted];
+        let item = Visible::Object(i);
+        draw_at(
+            scene,
+            &item,
+            candidate.wanted,
+            &mut plan,
+            memory,
+            &mut chosen,
+        );
+        visible.push(item);
+        candidates.push(candidate);
+    }
+    if wanted_triangles > detail.triangle_budget {
+        if let Some(focus) = options.focus {
+            weigh_by_focus(scene, &visible, &mut candidates, focus);
+        }
+        let levels = crate::scene_lod::fit_to_budget(&candidates, detail.triangle_budget);
+        plan = DrawPlan {
+            culled: plan.culled,
+            ..DrawPlan::default()
+        };
+        chosen.clear();
+        for ((item, candidate), level) in visible.iter().zip(&candidates).zip(levels) {
+            plan.lowered_by_budget += usize::from(level < candidate.wanted);
+            draw_at(scene, item, level, &mut plan, memory, &mut chosen);
+        }
+    }
     let grouped = group_by_prototype(scene, &chosen);
     let mut bytes = Vec::with_capacity((1 + grouped.order.len()) * INSTANCE_BYTES);
     Instance::IDENTITY.write_bytes(&mut bytes);
@@ -990,25 +1316,6 @@ pub fn plan(scene: &Scene, view_proj: &[f32; 16], px_per_metre: f32) -> DrawPlan
     }
     plan.instances = Arc::from(bytes);
     plan
-}
-
-fn visible_instances(
-    scene: &Scene,
-    view_proj: &[f32; 16],
-    px_per_metre: f32,
-    plan: &mut DrawPlan,
-) -> Vec<u32> {
-    let mut chosen = Vec::new();
-    for o in &scene.objects {
-        if outside_frustum(view_proj, &o.bounds) {
-            plan.culled += 1;
-            continue;
-        }
-        let lod = object_detail(view_proj, px_per_metre, o);
-        plan.objects_per_lod[lod] += 1;
-        chosen.extend(o.lods[lod].clone());
-    }
-    chosen
 }
 
 struct Grouped {
@@ -1117,6 +1424,7 @@ mod tests {
             let model = PlacedModel {
                 position: [0.0; 3],
                 mesh: Arc::clone(&mesh),
+                reduced: None,
                 rotation_deg: 0.0,
                 replaces,
             };
@@ -1327,5 +1635,334 @@ mod tests {
             .max()
             .unwrap_or(0);
         assert!(last_index as usize * INDEX_BYTES <= half.indices.len());
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // F21-12: one rule for everything
+
+    /// A ring of quads: a heavy model.
+    fn ring_model() -> Arc<Vec<Vertice>> {
+        let vertex = |a: f32, z: f32| Vertice {
+            // Away from its own origin, so its box does not start where the model is placed.
+            pos: [a.cos() * 3.0 + 8.0, a.sin() * 1.0 + 4.0, z + 1.0],
+            normal: [0.0, 0.0, 1.0],
+            color: [0.2, 0.4, 0.8],
+        };
+        let mut mesh = Vec::new();
+        for k in 0..300 {
+            let (a0, a1) = (k as f32 * 0.021, (k + 1) as f32 * 0.021);
+            for (lo, hi) in [(0.0, 1.0), (1.0, 2.0)] {
+                mesh.extend([
+                    vertex(a0, lo),
+                    vertex(a1, lo),
+                    vertex(a1, hi),
+                    vertex(a0, lo),
+                    vertex(a1, hi),
+                    vertex(a0, hi),
+                ]);
+            }
+        }
+        Arc::new(mesh)
+    }
+
+    fn scene_with_model(p: &Project, at: [f32; 3], rotation_deg: f32) -> Scene {
+        let model = PlacedModel {
+            position: at,
+            mesh: ring_model(),
+            reduced: None,
+            rotation_deg,
+            replaces: None,
+        };
+        Scene::build(
+            p,
+            Layers::default(),
+            &[model],
+            &mut CachePiezas::default(),
+            GPU_BUDGET,
+        )
+    }
+
+    /// A baked model goes down in detail like a parametric piece: its reduced mesh, then its own
+    /// box turned with it (it used to draw its full mesh at every distance).
+    #[test]
+    fn a_model_goes_down_in_detail_like_a_piece() {
+        let p = crate::demo::project();
+        let at = [10.0, 20.0, 2500.0];
+        let scene = scene_with_model(&p, at, 30.0);
+        let model = scene.objects.last().unwrap();
+        let [box_tris, simple_tris, full_tris] = model.triangles;
+        assert_eq!(box_tris, 12);
+        assert!(simple_tris * 3 <= full_tris, "{simple_tris} of {full_tris}");
+        assert!(simple_tris > box_tris);
+        // The box is the model's own box (6 × 2 × 2 m), turned with it: every vertex of the
+        // placed model falls inside it.
+        let boxed = scene.instances[model.lods[LOD_BOX].start as usize];
+        for k in 0..3 {
+            let want = [6.0, 2.0, 2.0][k];
+            assert!((boxed.scale[k] - want).abs() < 0.01, "{:?}", boxed.scale);
+        }
+        let [c, s] = boxed.rotation;
+        let full = scene.instances[model.lods[LOD_FULL].start as usize];
+        for t in scene.triangles_of(scene.prototypes[full.prototype as usize]) {
+            for v in t {
+                let w = full.apply(v);
+                let d = [0, 1, 2].map(|k| w[k] - boxed.offset[k]);
+                let local = [c * d[0] + s * d[1], -s * d[0] + c * d[1], d[2]];
+                for (along, side) in local.iter().zip(boxed.scale) {
+                    assert!(
+                        *along > -0.01 && *along < side + 0.01,
+                        "{w:?} outside the box"
+                    );
+                }
+            }
+        }
+        let centre = model.bounds.centre().map(f64::from);
+        let only_the_model = Scene {
+            objects: vec![model.clone()],
+            batches: Vec::new(),
+            drawable_batches: 0,
+            ..scene.clone()
+        };
+        let lod_at = |distance: f64| {
+            let (cam, vp) = camera_on(centre, distance);
+            let one = plan(&only_the_model, &vp, px_per_metre(&cam));
+            one.objects_per_lod.iter().position(|n| *n == 1).unwrap()
+        };
+        assert_eq!(lod_at(15.0), LOD_FULL);
+        assert_eq!(lod_at(400.0), LOD_SIMPLE);
+        assert_eq!(lod_at(20_000.0), LOD_BOX);
+    }
+
+    /// Far away the static pipes are triangular prisms; near, the six-sided ones.
+    #[test]
+    fn far_pipe_cells_draw_coarse_and_near_ones_fine() {
+        let p = crate::demo_city::ciudad();
+        let scene = build(&p, GPU_BUDGET);
+        assert!(scene.batch_pipe_radius > 0.0);
+        let fine: u32 = scene.batches.iter().map(|b| b.mesh.index_count).sum();
+        let coarse: u32 = scene.batches.iter().map(|b| b.coarse.index_count).sum();
+        assert!(coarse < fine, "coarse {coarse} vs fine {fine}");
+        let mut cam = Camera {
+            viewport: [900.0, 600.0],
+            ..Default::default()
+        };
+        cam.fit(&p);
+        let visible = |vp: &[f32; 16]| {
+            scene
+                .batches
+                .iter()
+                .filter(|b| !outside_frustum(vp, &b.bounds))
+                .count()
+        };
+        cam.distance *= 20.0;
+        let vp = cam.matriz(1.5, 1.0);
+        let far = plan(&scene, &vp, px_per_metre(&cam));
+        assert!(visible(&vp) > 0);
+        assert_eq!(far.coarse_batches, visible(&vp));
+        cam.distance = 3.0;
+        let vp = cam.matriz(1.5, 1.0);
+        let near = plan(&scene, &vp, px_per_metre(&cam));
+        assert!(
+            near.coarse_batches < visible(&vp),
+            "near: {}",
+            near.coarse_batches
+        );
+    }
+
+    fn plan_at(
+        scene: &Scene,
+        target: [f64; 3],
+        distance: f64,
+        detail: SceneDetail,
+        focus: Option<[f64; 3]>,
+        memory: &mut LodMemory,
+    ) -> DrawPlan {
+        // From straight above: models in a row are all at the same depth and size on screen.
+        let cam = Camera {
+            viewport: [900.0, 600.0],
+            target,
+            distance,
+            elevation: 89.0,
+            ..Default::default()
+        };
+        let vp = cam.matriz(1.5, 1.0);
+        let options = PlanOptions {
+            detail,
+            focus: focus.map(|point| Focus {
+                point,
+                eye_distance: distance,
+            }),
+        };
+        plan_with(scene, &vp, px_per_metre(&cam), &options, memory)
+    }
+
+    /// Five heavy models in a row, 20 m apart along X, and nothing else.
+    fn row_of_models() -> Scene {
+        let models: Vec<PlacedModel> = (0..5)
+            .map(|i| PlacedModel {
+                position: [20.0 * i as f32, 0.0, 0.0],
+                mesh: ring_model(),
+                reduced: None,
+                rotation_deg: 0.0,
+                replaces: None,
+            })
+            .collect();
+        Scene::build(
+            &Project::new("fila", "EPSG:32717"),
+            Layers::default(),
+            &models,
+            &mut CachePiezas::default(),
+            GPU_BUDGET,
+        )
+    }
+
+    /// Under a tight budget the model at the pivot keeps its full level and the others wait at a
+    /// lower one; none disappears, and the drawn triangles stay within the budget. Moving the
+    /// pivot moves the detail.
+    #[test]
+    fn the_budget_gives_the_detail_to_the_pivot_first() {
+        let scene = row_of_models();
+        let centre = |i: usize| scene.objects[i].bounds.centre().map(f64::from);
+        let target = centre(2);
+        let free = plan_at(
+            &scene,
+            target,
+            100.0,
+            SceneDetail::REFERENCE,
+            None,
+            &mut LodMemory::default(),
+        );
+        assert_eq!(
+            free.objects_per_lod,
+            [0, 0, 5],
+            "close enough for all in full"
+        );
+        let [boxes, _, full] = scene.objects[0].triangles;
+        let budget = 5 * boxes + (full - boxes) + 10;
+        let tight = SceneDetail {
+            triangle_budget: budget,
+            threshold_scale: 1.0,
+        };
+        for pivot in [0, 4] {
+            let mut memory = LodMemory::default();
+            let limited = plan_at(
+                &scene,
+                target,
+                100.0,
+                tight,
+                Some(centre(pivot)),
+                &mut memory,
+            );
+            assert_eq!(limited.objects_per_lod.iter().sum::<usize>(), 5);
+            assert!(
+                limited.triangles <= budget,
+                "{} > {budget}",
+                limited.triangles
+            );
+            assert_eq!(limited.lowered_by_budget, 4);
+            assert_eq!(memory.objects[pivot], Some(LOD_FULL), "pivot {pivot}");
+            assert_eq!(limited.objects_per_lod[LOD_FULL], 1);
+        }
+        let nothing = SceneDetail {
+            triangle_budget: 0,
+            threshold_scale: 1.0,
+        };
+        let starved = plan_at(
+            &scene,
+            target,
+            100.0,
+            nothing,
+            None,
+            &mut LodMemory::default(),
+        );
+        assert_eq!(
+            starved.objects_per_lod,
+            [5, 0, 0],
+            "with no budget every object is still drawn, as its box"
+        );
+    }
+
+    /// A coarser detail (the controller lowered it) draws fewer triangles at the same camera and
+    /// never fewer objects.
+    #[test]
+    fn a_coarser_detail_draws_less_but_everything() {
+        let scene = row_of_models();
+        let target = [43.0, 1.0, 1.0];
+        let at = |detail| {
+            plan_at(
+                &scene,
+                target,
+                120.0,
+                detail,
+                None,
+                &mut LodMemory::default(),
+            )
+        };
+        let coarse = at(SceneDetail::of_level(100_000, 4.0));
+        let reference = at(SceneDetail::of_level(1_000_000, 1.5));
+        let fine = at(SceneDetail::of_level(2_000_000, 1.0));
+        assert!(coarse.triangles < reference.triangles);
+        assert!(reference.triangles <= fine.triangles);
+        for p in [&coarse, &reference, &fine] {
+            assert_eq!(p.objects_per_lod.iter().sum::<usize>(), 5);
+        }
+        assert!(coarse.objects_per_lod[LOD_FULL] < fine.objects_per_lod[LOD_FULL]);
+    }
+
+    /// With memory, a camera that moves back and forth across a threshold keeps the levels; a
+    /// fresh plan at each position would switch them.
+    #[test]
+    fn hysteresis_holds_the_level_across_a_threshold() {
+        let p = crate::demo::project();
+        let scene = build(&p, GPU_BUDGET);
+        let n = manhole();
+        let pivot = [n.pos.x - p.origin.x, n.pos.y - p.origin.y, n.z_rim];
+        let at_pivot = |plan_memory: &LodMemory| {
+            let i = scene
+                .objects
+                .iter()
+                .position(|o| {
+                    (0..2).all(|k| {
+                        o.bounds.min[k] <= pivot[k] as f32 && pivot[k] as f32 <= o.bounds.max[k]
+                    })
+                })
+                .unwrap();
+            plan_memory.objects[i]
+        };
+        let fresh = |distance| {
+            let mut m = LodMemory::default();
+            plan_at(
+                &scene,
+                pivot,
+                distance,
+                SceneDetail::REFERENCE,
+                None,
+                &mut m,
+            );
+            at_pivot(&m)
+        };
+        // Find a distance where the manhole changes level, and step 5 % either side of it.
+        let switch = (100..2000)
+            .map(|d| d as f64 * 0.1)
+            .find(|d| fresh(*d) != fresh(d + 0.1))
+            .expect("a threshold");
+        let (near, far) = (switch * 0.95, switch * 1.05);
+        assert_ne!(fresh(near), fresh(far), "the threshold is between them");
+        let mut memory = LodMemory::default();
+        plan_at(
+            &scene,
+            pivot,
+            near,
+            SceneDetail::REFERENCE,
+            None,
+            &mut memory,
+        );
+        let held = at_pivot(&memory);
+        for _ in 0..10 {
+            for d in [far, near] {
+                plan_at(&scene, pivot, d, SceneDetail::REFERENCE, None, &mut memory);
+                assert_eq!(at_pivot(&memory), held, "at {d:.1} m");
+            }
+        }
     }
 }

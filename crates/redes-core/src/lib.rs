@@ -50,6 +50,7 @@ pub mod reimportar;
 pub mod revision;
 pub mod routing;
 pub mod scene3d;
+pub mod scene_lod;
 pub mod seleccion;
 pub mod shared_library;
 pub mod survey;

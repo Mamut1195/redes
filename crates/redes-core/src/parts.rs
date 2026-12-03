@@ -344,7 +344,12 @@ pub fn tronco_excentrico(
 
 /// Barra cilíndrica entre dos puntos (escalera, vástago, pasamanos).
 pub fn barra(a: [f32; 3], b: [f32; 3], radio: f32, caras: usize, m: Material) -> Mesh {
-    let n = caras.max(4);
+    bar_sides(a, b, radio, caras.max(4), m)
+}
+
+/// The sides of a bar with `n` faces (three at least): a far pipe can be a triangular prism.
+fn bar_sides(a: [f32; 3], b: [f32; 3], radio: f32, n: usize, m: Material) -> Mesh {
+    let n = n.max(3);
     let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt().max(1e-5);
     let u = [d[0] / l, d[1] / l, d[2] / l];
@@ -1255,11 +1260,19 @@ pub fn tuberia(a: P3, b: P3, d_ext: f32, lod: u8, m: Material) -> Mesh {
     tuberia_de_material(a, b, d_ext, lod, m, "")
 }
 
+/// Sides of a pipe at level 0: a triangular prism, for the 3D view when the pipe is a few pixels
+/// thick on screen (F21-12).
+pub const FAR_PIPE_SIDES: usize = 3;
+
 /// Tubería entre dos puntos con juntas cada [`separacion_juntas`]`(material)` metros. Se genera
-/// en coordenadas de mundo.
+/// en coordenadas de mundo. Lados por nivel: 0 → [`FAR_PIPE_SIDES`], 1 → 6, 2 → 12 con juntas.
 pub fn tuberia_de_material(a: P3, b: P3, d_ext: f32, lod: u8, m: Material, material: &str) -> Mesh {
     let paso = separacion_juntas(material);
-    let caras = if lod >= 2 { 12 } else { 6 };
+    let caras = match lod {
+        0 => FAR_PIPE_SIDES,
+        1 => 6,
+        _ => 12,
+    };
     let direccion = [b.x - a.x, b.y - a.y, b.z - a.z];
     let largo =
         (direccion[0] * direccion[0] + direccion[1] * direccion[1] + direccion[2] * direccion[2])
@@ -1270,7 +1283,7 @@ pub fn tuberia_de_material(a: P3, b: P3, d_ext: f32, lod: u8, m: Material, mater
     let p0 = [a.x as f32, a.y as f32, a.z as f32];
     let p1 = [b.x as f32, b.y as f32, b.z as f32];
     let mut mesh = Mesh::default();
-    mesh.extend(barra(p0, p1, d_ext * 0.5, caras, m));
+    mesh.extend(bar_sides(p0, p1, d_ext * 0.5, caras, m));
     if lod >= 2 {
         // Campanas cada `paso` m: anillos cortos y algo más gruesos.
         let n = (largo as f32 / paso).floor() as usize;

@@ -182,6 +182,20 @@ pub struct LodView {
     /// Largest screen error, in pixels, accepted before a tile is refined.
     pub tolerance_px: f64,
     pub frustum: Vec<[f64; 4]>,
+    /// The orbit pivot, in projected coordinates and real heights: under a tight budget the tiles
+    /// near it refine first (F21-12, [`crate::scene_lod::focus_boost`]).
+    pub focus: Option<[f64; 3]>,
+}
+
+impl LodView {
+    /// How much more a tile near the pivot weighs: 1 far from it, 2 on it.
+    pub fn focus_boost(&self, bounds: &Bounds3) -> f64 {
+        self.focus.map_or(1.0, |f| {
+            let eye = [0, 1, 2].map(|k| self.eye[k] - f[k]);
+            let eye_distance = (eye[0] * eye[0] + eye[1] * eye[1] + eye[2] * eye[2]).sqrt();
+            crate::scene_lod::focus_boost(bounds.distance_to(f), eye_distance)
+        })
+    }
 }
 
 /// The tiles of a terrain at every level, built once and cached next to the project.
@@ -438,9 +452,9 @@ impl TerrainPyramid {
     }
 
     /// Tiles to draw for a camera: the coarsest cut of the tree whose screen error stays within
-    /// `view.tolerance_px`, refining first where the error on screen is largest, without passing
-    /// `budget` triangles (a tile that would pass it is drawn coarser). Tiles outside the frustum
-    /// are left out.
+    /// `view.tolerance_px`, refining first where the error on screen times the pivot's weight is
+    /// largest (F21-12), without passing `budget` triangles (a tile that would pass it is drawn
+    /// coarser). Tiles outside the frustum are left out.
     pub fn select_tiles(&self, view: &LodView, budget: usize) -> Vec<SelectedTile> {
         let visible = |n: &TileNode| {
             let corners = n.bounds.corners();
@@ -454,13 +468,15 @@ impl TerrainPyramid {
             let d = n.bounds.distance_to(view.eye).max(1e-3);
             n.geometric_error * view.pixels_per_radian / d
         };
-        self.refine(budget, view.tolerance_px, visible, screen_error)
+        let priority = |n: &TileNode| screen_error(n) * view.focus_boost(&n.bounds);
+        self.refine(budget, view.tolerance_px, visible, screen_error, priority)
     }
 
     /// The whole terrain within `budget` triangles, refining the largest geometric error first:
     /// the camera-free cut the CPU painter draws.
     pub fn select_within_budget(&self, budget: usize) -> Vec<SelectedTile> {
-        self.refine(budget, 0.0, |_| true, |n| n.geometric_error)
+        let error = |n: &TileNode| n.geometric_error;
+        self.refine(budget, 0.0, |_| true, error, error)
     }
 
     fn refine(
@@ -468,6 +484,7 @@ impl TerrainPyramid {
         budget: usize,
         tolerance: f64,
         visible: impl Fn(&TileNode) -> bool,
+        error: impl Fn(&TileNode) -> f64,
         priority: impl Fn(&TileNode) -> f64,
     ) -> Vec<SelectedTile> {
         let Some(root) = self.root else {
@@ -481,9 +498,9 @@ impl TerrainPyramid {
         open.push(Pending(priority(root_node), root));
         let mut total = root_node.triangle_count;
         let mut chosen = Vec::new();
-        while let Some(Pending(error, id)) = open.pop() {
+        while let Some(Pending(_, id)) = open.pop() {
             let node = &self.nodes[id as usize];
-            if node.children.is_empty() || error <= tolerance {
+            if node.children.is_empty() || error(node) <= tolerance {
                 chosen.push(id);
                 continue;
             }
@@ -545,7 +562,7 @@ impl TerrainPyramid {
     }
 }
 
-/// An entry of the refinement queue: the largest error first, then the lowest node id.
+/// An entry of the refinement queue: the largest priority first, then the lowest node id.
 struct Pending(f64, u32);
 
 impl PartialEq for Pending {
@@ -1032,6 +1049,7 @@ mod tests {
             pixels_per_radian: 1_000.0,
             tolerance_px: 2.0,
             frustum: Vec::new(),
+            focus: None,
         };
         let cut: Vec<u32> = p
             .select_tiles(&view, usize::MAX)
@@ -1079,6 +1097,7 @@ mod tests {
             pixels_per_radian: 1_000.0,
             tolerance_px: 1.0,
             frustum: Vec::new(),
+            focus: None,
         };
         assert_eq!(
             p.select_tiles(&far, usize::MAX).len(),

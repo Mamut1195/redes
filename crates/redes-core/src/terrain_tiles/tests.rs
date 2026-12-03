@@ -415,3 +415,86 @@ fn a_smooth_slope_shades_without_bands() {
     assert!(snorm8_worst > grey, "snorm8 error {snorm8_worst}");
     assert!(packed_worst < grey / 4.0, "packed error {packed_worst}");
 }
+
+/// The share of the selected triangles west of `middle`.
+fn west_share(p: &TerrainPyramid, selection: &[SelectedTile], middle: f64) -> f64 {
+    let (mut west, mut all) = (0usize, 0usize);
+    for s in selection {
+        let n = &p.nodes()[s.node as usize];
+        all += n.triangle_count;
+        if (n.bounds.min[0] + n.bounds.max[0]) / 2.0 < middle {
+            west += n.triangle_count;
+        }
+    }
+    west as f64 / all.max(1) as f64
+}
+
+/// Under a tight budget the tiles near the pivot refine first (F21-12): the same view, with the
+/// pivot at the west or at the east end, gives the detail to that end. With room to spare the
+/// pivot changes nothing.
+#[test]
+fn a_tight_budget_refines_the_pivot_first() {
+    let (_, p, _) = bench();
+    let b = p.nodes()[p.root().unwrap() as usize].bounds;
+    let middle = (b.min[0] + b.max[0]) / 2.0;
+    let centre_y = (b.min[1] + b.max[1]) / 2.0;
+    // High above the middle: every tile is about as far from the eye, so the pivot decides.
+    let view = |focus_x: f64| LodView {
+        eye: [middle, centre_y, b.max[2] + 3_000.0],
+        pixels_per_radian: 20_000.0,
+        tolerance_px: 0.5,
+        frustum: Vec::new(),
+        focus: Some([focus_x, centre_y, b.min[2]]),
+    };
+    let wanted = selected_triangles(&p, &p.select_tiles(&view(b.min[0]), usize::MAX));
+    // Tiles keep their borders at full resolution, so the root alone is ~40 % of the leaves.
+    let budget = wanted * 3 / 4;
+    let west = p.select_tiles(&view(b.min[0]), budget);
+    let east = p.select_tiles(&view(b.max[0]), budget);
+    assert!(
+        west_share(&p, &west, middle) > west_share(&p, &east, middle) + 0.05,
+        "west pivot {} / east pivot {}",
+        west_share(&p, &west, middle),
+        west_share(&p, &east, middle)
+    );
+    assert_eq!(
+        p.select_tiles(&view(b.min[0]), usize::MAX),
+        p.select_tiles(&view(b.max[0]), usize::MAX),
+        "no budget pressure: the same cut"
+    );
+}
+
+/// Missing tiles are asked for nearest the pivot first.
+#[test]
+fn missing_tiles_stream_nearest_the_pivot_first() {
+    let (_, p, _) = bench();
+    let b = p.nodes()[p.root().unwrap() as usize].bounds;
+    let view = LodView {
+        eye: [b.max[0], b.max[1], b.max[2] + 500.0],
+        pixels_per_radian: 1_000.0,
+        tolerance_px: 1.0,
+        frustum: Vec::new(),
+        focus: Some([b.min[0], b.min[1], b.min[2]]),
+    };
+    let mut tiles: Vec<SelectedTile> = (0..p.nodes().len() as u32)
+        .filter(|n| p.nodes()[*n as usize].children.is_empty())
+        .map(|node| SelectedTile { node, level: 0 })
+        .collect();
+    order_by_focus(&p, &view, &mut tiles);
+    let leaves: Vec<u32> = tiles.iter().map(|t| t.node).collect();
+    let distance = |n: u32| {
+        p.nodes()[n as usize]
+            .bounds
+            .distance_to(view.focus.unwrap())
+    };
+    let nearest = leaves.iter().map(|n| distance(*n)).fold(f64::MAX, f64::min);
+    assert_eq!(
+        distance(leaves[0]),
+        nearest,
+        "the tile nearest the pivot goes first"
+    );
+    assert!(distance(*leaves.last().unwrap()) > nearest);
+    for pair in leaves.windows(2) {
+        assert!(distance(pair[0]) <= distance(pair[1]) + 1e-9);
+    }
+}

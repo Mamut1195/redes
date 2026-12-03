@@ -15,9 +15,12 @@ use redes_core::terrain_lod::{LodView, SelectedTile, TerrainPyramid};
 use redes_core::terrain_tiles::{self, TileChunk, TileResidency, UPLOAD_CAP};
 
 /// Builds the selection the 3D pass draws for `view`: the camera's cut of the pyramid within the
-/// triangle budget of the current detail (F21-11).
+/// triangle budget of the current detail (F21-11), nearest the pivot first so its missing tiles
+/// stream in first (F21-12).
 pub fn select(pyramid: &TerrainPyramid, view: &LodView, budget: usize) -> Vec<SelectedTile> {
-    pyramid.select_tiles(view, budget)
+    let mut selected = pyramid.select_tiles(view, budget);
+    terrain_tiles::order_by_focus(pyramid, view, &mut selected);
+    selected
 }
 
 /// How tiles reach the GPU: a few per frame from the worker (the window), or every missing one

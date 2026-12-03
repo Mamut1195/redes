@@ -16,7 +16,10 @@
 use std::sync::Arc;
 
 use redes_core::model::Project;
-use redes_core::scene3d::{self, DrawPlan, INSTANCE_BYTES, Scene, VERTEX_BYTES};
+use redes_core::scene_lod::{Focus, SceneDetail};
+use redes_core::scene3d::{
+    self, DrawPlan, INSTANCE_BYTES, LodMemory, PlanOptions, Scene, VERTEX_BYTES,
+};
 use redes_core::terrain_contours::{self, ContourSet};
 use redes_core::terrain_lod::{LodView, SelectedTile};
 use redes_core::terrain_look::{GPU_UNIFORM_FLOATS, TerrainLook};
@@ -327,8 +330,13 @@ pub struct Geometry {
     /// The camera's view of the terrain pyramid.
     pub lod_view: Option<LodView>,
     pub z_scale: f32,
-    /// How much terrain the pass draws: set from the adapter and the frame time (F21-11).
+    /// How much terrain the pass draws: set from the adapter and the frame time (F21-11). The same
+    /// budget and tolerance pick the levels of the network and the pieces (F21-12).
     pub detail: TerrainDetail,
+    /// The orbit pivot: what is near it gets its detail first (F21-12).
+    pub focus: Option<Focus>,
+    /// The level each object had in the last plan, for the hysteresis between levels.
+    pub lod_memory: LodMemory,
     /// How the terrain looks: light and ramp (F21-01).
     pub terrain_look: TerrainLook,
     /// Where the terrain opens so the works show (F21-09), and how (F21-09b).
@@ -355,6 +363,8 @@ impl Default for Geometry {
             lod_view: None,
             z_scale: 1.0,
             detail: crate::detail::LEVELS[crate::detail::F21_06_LEVEL],
+            focus: None,
+            lod_memory: LodMemory::default(),
             terrain_look: TerrainLook::default(),
             works_window: None,
             works_style: WorksStyle::default(),
@@ -382,6 +392,10 @@ impl Geometry {
         self.view_proj = cam.matriz(aspect, cam.z_scale as f32);
         self.px_per_metre = scene3d::px_per_metre(cam);
         self.z_scale = cam.z_scale as f32;
+        self.focus = Some(Focus {
+            point: cam.target,
+            eye_distance: cam.distance,
+        });
         self.lod_view = self
             .terrain
             .as_ref()
@@ -392,12 +406,14 @@ impl Geometry {
         self.replan();
     }
 
-    /// Another terrain detail: the next selection uses its budget and tolerance.
+    /// Another detail: the terrain's next selection and the network's plan use its budget and
+    /// tolerance.
     pub fn set_detail(&mut self, detail: TerrainDetail) {
         self.detail = detail;
         if let Some(view) = &mut self.lod_view {
             view.tolerance_px = detail.tolerance_px;
         }
+        self.replan();
     }
 
     /// The terrain drawn as tiles: the project's, when its layer is on. Call before
@@ -447,6 +463,7 @@ impl Geometry {
             .map(|m| scene3d::PlacedModel {
                 position: m.pos,
                 mesh: Arc::clone(&m.malla),
+                reduced: Some(Arc::clone(&m.reducida)),
                 rotation_deg: m.giro,
                 replaces: Some(m.nodo),
             })
@@ -465,14 +482,22 @@ impl Geometry {
         ));
         // Nunca vuelve a 0: el compositor usa 0 para «búfer vacío, hay que subir».
         self.generation = self.generation.wrapping_add(1).max(1);
+        self.lod_memory.forget();
         self.replan();
     }
 
+    /// The draw plan of the camera with the levels of the current detail (F21-12).
     fn replan(&mut self) {
-        self.plan = Arc::new(scene3d::plan(
+        let options = PlanOptions {
+            detail: SceneDetail::of_level(self.detail.triangle_budget, self.detail.tolerance_px),
+            focus: self.focus,
+        };
+        self.plan = Arc::new(scene3d::plan_with(
             &self.scene,
             &self.view_proj,
             self.px_per_metre,
+            &options,
+            &mut self.lod_memory,
         ));
     }
 
@@ -1649,6 +1674,37 @@ mod tests {
             let end = (d.mesh.first_index + d.mesh.index_count) as usize * 4;
             assert!(end <= all.scene.indices.len());
         }
+    }
+
+    /// F21-12: the detail the controller holds also picks the network's levels. The coarsest level
+    /// draws fewer triangles than the finest, every visible object still drawn.
+    #[test]
+    fn the_detail_level_drives_the_network_levels() {
+        let p = redes_core::demo_city::ciudad();
+        let mut cam = redes_core::view::Camera {
+            viewport: [900.0, 600.0],
+            ..Default::default()
+        };
+        cam.fit(&p);
+        cam.distance *= 0.3;
+        let mut g = Geometry::default();
+        g.load(&p, Layers::default());
+        g.set_camera(&cam);
+        g.set_detail(crate::detail::LEVELS[crate::detail::LEVELS.len() - 1]);
+        let fine = g.plan.clone();
+        g.set_detail(crate::detail::LEVELS[0]);
+        let coarse = g.plan.clone();
+        assert!(
+            coarse.triangles < fine.triangles,
+            "{} vs {}",
+            coarse.triangles,
+            fine.triangles
+        );
+        assert_eq!(
+            coarse.objects_per_lod.iter().sum::<usize>(),
+            fine.objects_per_lod.iter().sum::<usize>(),
+            "no object disappears"
+        );
     }
 
     /// F21-06 part B: the scene never carries the terrain (its whole mesh took 5.6 GB at 5 M

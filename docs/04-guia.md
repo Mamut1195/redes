@@ -92,8 +92,12 @@ integrada o ninguna. Antes había que pedirla con `--gpu3d`; ahora es la de siem
   el corte fijo de F21-06) y alto 2 M (1 px). En automático empieza según la tarjeta (sin tarjeta
   200 000, integrada 1 M, dedicada 2 M, menos si sus búferes son pequeños) y se ajusta a los fps:
   baja si los frames tardan más de 22 ms (8 seguidos) y sube si sostiene 60 fps (90 seguidos), sin
-  volver durante unos 30 s al nivel que fue lento. El detalle solo cambia lo que se dibuja: la
-  cota, el perfil y `validar` leen siempre el TIN completo (D21).
+  volver durante unos 30 s al nivel que fue lento. El mismo escalón manda sobre la red y las piezas
+  (F21-12): cada pieza, modelo horneado y celda de tubos se dibuja completa, simplificada o como
+  caja según su tamaño en pantalla, con prioridad a lo que está cerca del punto de órbita. La línea
+  «Piezas: N completas, N simplificadas, N en caja» dice qué se dibuja con la cámara actual. El
+  detalle solo cambia lo que se dibuja: la cota, el perfil y `validar` leen siempre el TIN
+  completo, y las cantidades, el despiece y las salidas, las mallas completas (D21).
 - **Sin tarjeta gráfica** (WARP u otro adaptador por software, o ninguno): al abrir aparece arriba
   del lienzo «Este equipo no tiene tarjeta gráfica: los terrenos y redes grandes irán lentos.», que
   no bloquea nada y se cierra con **Entendido**. La app arranca en detalle bajo y se puede subir.

@@ -519,6 +519,7 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     let mut plan_ms = Vec::with_capacity(o.frames);
     let mut triangles = 0u64;
     let mut terrain_triangles = 0u64;
+    let mut network_triangles = 0u64;
     let mut tiles_gpu = 0u64;
     let mut stand_in_frames = 0usize;
     let mut level_changes = 0usize;
@@ -541,6 +542,7 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         let tiles = compositor.terrain_tiles();
         let terrain = tiles.map_or(0, |t| t.drawn_triangles());
         terrain_triangles = terrain_triangles.max(terrain);
+        network_triangles = network_triangles.max(geom.plan.triangles);
         triangles = triangles.max(geom.plan.triangles + terrain);
         tiles_gpu = tiles_gpu.max(tiles.map_or(0, |t| t.resident_bytes()));
         stand_in_frames += usize::from(tiles.is_some_and(|t| t.busy()));
@@ -579,6 +581,8 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         "plan_mediana_ms": plan_median,
         "triangulos_max": triangles,
         "terreno_triangulos_max": terrain_triangles,
+        "red_triangulos_max": network_triangles,
+        "red_niveles_ultimo_frame": crate::detail::describe_levels(&geom.plan),
         "frames_con_teselas_en_camino": stand_in_frames,
         "teselas_dibujadas_ultimo_frame": tiles.map_or(0, |t| t.drawn_tiles()),
         "teselas_gpu_mb": mb(tiles_gpu),

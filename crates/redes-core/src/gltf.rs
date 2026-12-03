@@ -25,6 +25,7 @@ impl Default for OpcionesGltf {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Vertice {
     pub pos: [f32; 3],
     pub normal: [f32; 3],
@@ -158,6 +159,22 @@ fn to_local(p: &Project, q: P3) -> [f32; 3] {
     ]
 }
 
+/// The pipes of [`static_triangles_around`] as triangular prisms, for the 3D view when they are
+/// thin on screen (F21-12). Presentation only: the `.glb` always has the full pipes.
+pub fn coarse_static_pipes(
+    p: &Project,
+    drawn_elsewhere: &std::collections::HashSet<crate::model::ElementId>,
+    anchors: &crate::pipe_layout::NodeAnchors,
+) -> Malla {
+    let mut out = Malla::default();
+    let pipes = StaticPipes {
+        drawn_elsewhere,
+        anchors,
+    };
+    push_static_pipes(p, &mut out, &mut FamilyTable::default(), &pipes, 0);
+    out
+}
+
 fn push_static_triangles(
     p: &Project,
     con_terreno: bool,
@@ -166,6 +183,19 @@ fn push_static_triangles(
     pipes: &StaticPipes,
 ) {
     let a_local = |q: P3| to_local(p, q);
+    push_static_pipes(p, out, families, pipes, 1);
+    push_surroundings(p, con_terreno, out, families, &a_local);
+}
+
+/// The links the static geometry draws, at `lod` (1: six sides; 0: three, see
+/// [`parts::tuberia_de_material`]).
+fn push_static_pipes(
+    p: &Project,
+    out: &mut Malla,
+    families: &mut FamilyTable,
+    pipes: &StaticPipes,
+    lod: u8,
+) {
     let mut axis = Vec::new();
     for l in p.links.iter().filter(|l| !l.deleted) {
         if l.path.len() < 2 || pipes.drawn_elsewhere.contains(&l.id) {
@@ -187,7 +217,7 @@ fn push_static_triangles(
             // En local: construir tubos con coordendas UTM en f32 los colapsa.
             let wa = P3::new(w[0].x - p.origin.x, w[0].y - p.origin.y, w[0].z);
             let wb = P3::new(w[1].x - p.origin.x, w[1].y - p.origin.y, w[1].z);
-            let malla = parts::tuberia_de_material(wa, wb, d_ext, 1, mat, material);
+            let malla = parts::tuberia_de_material(wa, wb, d_ext, lod, mat, material);
             for tri in &malla.tris {
                 // `tuberia` ya devuelve coordenadas locales (x,y) y z absoluta: no hay que
                 // volver a restar el origen.
@@ -201,8 +231,16 @@ fn push_static_triangles(
             }
         }
     }
+}
 
-    // Contexto urbano: calles y manzanas, con la cota del terreno.
+/// Streets and blocks at the height of the terrain, and the terrain itself if asked.
+fn push_surroundings(
+    p: &Project,
+    con_terreno: bool,
+    out: &mut Malla,
+    families: &mut FamilyTable,
+    a_local: &impl Fn(P3) -> [f32; 3],
+) {
     if let Some(ent) = &p.entorno {
         let cota = |q: P2| -> Option<f64> { p.terrain.as_ref().and_then(|t| t.z_at(q)) };
         let asfalto = [0.18f32, 0.19, 0.21];

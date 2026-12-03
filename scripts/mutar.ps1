@@ -2359,6 +2359,80 @@ $mutaciones = @(
         Destino = "calidad_topografia"
         Que = "importar topografia no pone los avisos W_TOPO_* en el sobre (F21-04)"
     }
+    @{
+        Nombre = "escena-sin-histeresis"
+        Archivo = "crates/redes-core/src/scene_lod.rs"
+        Patron = 'let Some\(mut lod\) = previous\.map\(\|l\| l\.min\(LOD_FULL\)\) else \{'
+        Reemplazo = 'let Some(mut lod) = None::<Lod> else {'
+        Prueba = "hysteresis"
+        Que = "cambiar de nivel en cuanto se cruza el umbral, sin histéresis (F21-12)"
+    }
+    @{
+        Nombre = "escena-presupuesto-sin-foco"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'candidate\.priority \*= focus\.boost_at\(bounds\.centre\(\)\.map\(f64::from\)\);'
+        Reemplazo = 'let _ = bounds;'
+        Prueba = "the_budget_gives_the_detail_to_the_pivot_first"
+        Que = "repartir el presupuesto de la escena sin dar prioridad al pivote (F21-12)"
+    }
+    @{
+        Nombre = "escena-tubos-sin-version-gruesa"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'let mesh = if level == LOD_BOX \{'
+        Reemplazo = 'let mesh = if false {'
+        Prueba = "far_pipe_cells_draw_coarse_and_near_ones_fine"
+        Que = "dibujar siempre los tubos finos en las celdas lejanas (F21-12)"
+    }
+    @{
+        Nombre = "modelo-caja-sin-girar"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'offset: full\.apply\(self\.local\.min\),'
+        Reemplazo = 'offset: full.offset,'
+        Prueba = "a_model_goes_down_in_detail_like_a_piece"
+        Que = "poner la caja del modelo fuera de su sitio (F21-12)"
+    }
+    @{
+        Nombre = "modelo-sin-reducir"
+        Archivo = "crates/redes-core/src/scene_lod.rs"
+        Patron = 'if triangles <= SMALL_MODEL_TRIANGLES \|\|'
+        Reemplazo = 'if true ||'
+        Prueba = "a_heavy_model_gets_a_lighter_deterministic_level"
+        Que = "dar al nivel simple de un modelo pesado su malla completa (F21-12)"
+    }
+    @{
+        Nombre = "terreno-sin-foco"
+        Archivo = "crates/redes-core/src/terrain_lod.rs"
+        Patron = 'screen_error\(n\) \* view\.focus_boost\(&n\.bounds\)'
+        Reemplazo = 'screen_error(n)'
+        Prueba = "a_tight_budget_refines_the_pivot_first"
+        Que = "refinar el terreno sin dar prioridad al pivote (F21-12)"
+    }
+    @{
+        Nombre = "teselas-sin-orden-de-foco"
+        Archivo = "crates/redes-core/src/terrain_tiles.rs"
+        Patron = 'tiles\.sort_by\(\|a, b\| weight\(b\)\.total_cmp\(&weight\(a\)\)\.then\(a\.node\.cmp\(&b\.node\)\)\);'
+        Reemplazo = 'let _ = weight;'
+        Prueba = "missing_tiles_stream_nearest_the_pivot_first"
+        Que = "subir las teselas que faltan sin empezar por las del pivote (F21-12)"
+    }
+    @{
+        Nombre = "escena-sin-nivel-de-detalle"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'detail: SceneDetail::of_level\(self\.detail\.triangle_budget, self\.detail\.tolerance_px\),'
+        Reemplazo = 'detail: SceneDetail::REFERENCE,'
+        Prueba = "the_detail_level_drives_the_network_levels"
+        Paquete = "redes-app"
+        Que = "elegir los niveles de la red sin el detalle del controlador (F21-12)"
+    }
+    @{
+        Nombre = "modelo-reducido-cada-vez"
+        Archivo = "crates/redes-app/src/modelos.rs"
+        Patron = 'if let Some\(m\) = self\.reduced\.get\(&pieza\.id\) \{'
+        Reemplazo = 'if let Some(m) = None::<&Malla> {'
+        Prueba = "una_pieza_se_carga_una_sola_vez_para_varios_objetos"
+        Paquete = "redes-app"
+        Que = "reducir la malla de una pieza en cada reconstrucción (F21-12)"
+    }
 )
 
 $sobrevivieron = @()

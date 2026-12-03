@@ -853,3 +853,12 @@ pieza_propia.rs` la importa con el binario real, la aplica a la válvula del pro
 que sus filas suman en `cantidades --grupo despiece`; sin despiece, con un componente sin declarar,
 con un volumen un 10 % mayor, con el vástago declarado a 4 decimales (0,0001 m³), con un componente sin objeto o con una fila sin fuente, la válvula sale
 en `sin_despiece` con el motivo del aviso.
+
+## 16. F21-12: niveles de detalle de un modelo
+
+El formato `.glb`, el despiece y la clave de la caché no cambian. La vista GPU dibuja cada modelo
+en tres niveles: su caja propia girada como él, una versión simple y la malla completa. La simple
+la deriva la app al cargar la pieza, una vez por id, agrupando los vértices en una rejilla
+(`redes_core::scene_lod::reduced_model`, determinista). Una pieza de 64 triángulos o menos se queda
+con su malla. Las cantidades, el despiece y las exportaciones leen siempre la malla completa. Los
+niveles horneados en Blender por receta quedan para F21-12b (docs/16 §F21-12, D21).

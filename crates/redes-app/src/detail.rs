@@ -1,7 +1,10 @@
-//! Terrain detail for the GPU the user has (F21-11): the starting level from the device class and
-//! its limits, the manual override, and the controller that follows the measured frame time.
+//! Detail for the GPU the user has (F21-11): the starting level from the device class and its
+//! limits, the manual override, and the controller that follows the measured frame time. Each
+//! level's triangle budget and tolerance drive the terrain tiles and, since F21-12, the levels of
+//! the network and the pieces too (`redes_core::scene_lod`).
 //!
-//! Only what is drawn changes: `z_at`, the profile and `validar` keep reading the full TIN (D21).
+//! Only what is drawn changes: `z_at`, the profile, `validar`, quantities and exports keep reading
+//! the full data (D21).
 
 use redes_core::terrain_tiles;
 
@@ -314,11 +317,73 @@ impl Detail {
     }
 }
 
+/// «Piezas: 3 completas, 40 simplificadas, 19 800 en caja · tubos simplificados en 120 celdas»
+/// for the «Rendimiento» line: what the network's levels are with this camera (F21-12).
+pub fn describe_levels(plan: &redes_core::scene3d::DrawPlan) -> String {
+    use redes_core::scene3d::{LOD_BOX, LOD_FULL, LOD_SIMPLE};
+    let n = &plan.objects_per_lod;
+    let mut line = format!(
+        "Piezas: {} completas, {} simplificadas, {} en caja",
+        thousands(n[LOD_FULL]),
+        thousands(n[LOD_SIMPLE]),
+        thousands(n[LOD_BOX])
+    );
+    if plan.coarse_batches > 0 {
+        line += &format!(
+            " · tubos simplificados en {} celdas",
+            thousands(plan.coarse_batches)
+        );
+    }
+    if plan.lowered_by_budget > 0 {
+        line += &format!(
+            " · {} esperan detalle (presupuesto)",
+            thousands(plan.lowered_by_budget)
+        );
+    }
+    line
+}
+
+/// 19800 → «19 800» (thin space between thousands, as the rest of the panel).
+fn thousands(n: usize) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push('\u{202f}');
+        }
+        out.push(c);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const MB: u64 = 1024 * 1024;
+
+    #[test]
+    fn the_levels_are_described_in_spanish() {
+        let plan = redes_core::scene3d::DrawPlan {
+            objects_per_lod: [19_800, 40, 3],
+            coarse_batches: 120,
+            lowered_by_budget: 2,
+            ..Default::default()
+        };
+        assert_eq!(
+            describe_levels(&plan),
+            "Piezas: 3 completas, 40 simplificadas, 19\u{202f}800 en caja · tubos simplificados \
+             en 120 celdas · 2 esperan detalle (presupuesto)"
+        );
+        let plain = redes_core::scene3d::DrawPlan {
+            objects_per_lod: [0, 0, 5],
+            ..Default::default()
+        };
+        assert_eq!(
+            describe_levels(&plain),
+            "Piezas: 5 completas, 0 simplificadas, 0 en caja"
+        );
+    }
 
     #[test]
     fn the_device_type_gives_the_class() {

@@ -505,6 +505,58 @@ perfil y `validar` leen el mismo TIN (`redes_core::terrain_quality`).
   `E_ARG_INVALID`, `esquema`) y en la app `the_terrain_panel_turns_the_density_layer_on` y
   `the_gpu_pass_marks_the_sparse_zone_and_nothing_else` (WARP).
 
+## F21-12 — Detalle por distancia en todo lo que se ve
+
+Una sola regla de nivel de detalle para todo lo que dibuja la vista GPU: piezas paramétricas,
+modelos horneados (pozos, válvulas, accesorios, captación, plantas), tubos y teselas del terreno
+(`redes_core::scene_lod`). Absorbe F21-11c.
+
+- **Niveles.** Cada objeto tiene tres: caja, simple y completo. Las piezas paramétricas ya los
+  tenían (F14-05). Un modelo `.glb` ahora también: la caja es su caja propia girada como el modelo
+  (antes, la caja del mundo) y el simple sale de su malla completa por agrupación de vértices en una
+  rejilla (`scene_lod::reduced_model`, determinista: la misma malla da siempre el mismo nivel). No
+  se hornea un nivel por receta en Blender: el formato `.glb`, la comprobación del despiece y la
+  clave de la caché de la biblioteca no cambian, y una pieza propia del usuario también tiene
+  niveles. La app reduce cada pieza una vez y la guarda en `modelos::Cache` por id de pieza; la
+  clave es la misma que la de la malla (el id), porque la reducción es función pura de la malla.
+  Los niveles horneados en Blender quedan para F21-12b.
+- **Tubos estáticos.** Las celdas de la rejilla 16×16 llevan dos mallas: la fina (tubos de 6 caras,
+  y los de material de 12 de cerca) y una gruesa con los tubos como prismas de 3 caras
+  (`parts::FAR_PIPE_SIDES`). Una celda usa la gruesa cuando el tubo más grueso de la escena, puesto
+  en su esquina más cercana, mide en pantalla menos que el umbral simple.
+- **Regla de selección.** El nivel sale del radio en pantalla contra dos umbrales (14 y 3 px en el
+  detalle de referencia), escalados por la tolerancia del escalón de F21-11 que tiene el controlador
+  (`tolerancia / 1,5`): con menos detalle, un objeto tiene que verse más grande para ganar
+  triángulos. Si la suma pasa el presupuesto de triángulos del escalón, todo empieza en su caja y el
+  presupuesto se reparte por prioridad. Ningún objeto baja de su caja: nunca falta nada.
+- **Prioridad.** Tamaño en pantalla × `focus_boost`, que vale 4 en el pivote de la órbita (el
+  centro de la pantalla, adonde va el zoom) y 1 lejos de él (2,5 a una distancia del ojo). El
+  terreno ordena por el mismo peso el refinado de `select_tiles` (la prueba de tolerancia no
+  cambia: sin presión de presupuesto el corte es el mismo) y la subida de las teselas que faltan.
+- **Sin saltos.** Histéresis del 20 %: un objeto sube de nivel al pasar el umbral siguiente por un
+  20 % y baja al quedar un 20 % por debajo del suyo (`LodMemory`, que se olvida al reconstruir la
+  escena). Un nivel cuyas mallas recortó el tope de GPU cae al más cercano que sí está.
+- **Panel y entorno.** «Rendimiento» añade la línea «Piezas: N completas, N simplificadas, N en
+  caja · tubos simplificados en N celdas · N esperan detalle (presupuesto)». `REDES_DETALLE` y el
+  control manual fijan el escalón, que ahora manda también sobre la red. El banco
+  (`--banco-terreno`) informa `red_triangulos_max` y `red_niveles_ultimo_frame`.
+- **Solo presentación.** Cantidades, despiece, DXF, GeoJSON y glTF leen el proyecto y las mallas
+  completas. `--snap` sigue siendo determinista: el plan es función pura de la escena, la cámara y
+  el escalón (fijado con `REDES_DETALLE` o por la clase del adaptador), con la memoria de niveles
+  vacía en el primer y único frame. Prueba: `tests/detalle_presentacion.rs`, que
+  dibuja una cadena con una pieza horneada en los siete escalones, de cerca y de lejos, y compara
+  byte a byte cantidades, despiece y exportaciones.
+- **Fuera.** El pintor (vista CPU) sigue con su regla de F14-05; pasarlo a `scene_lod` es un
+  ticket aparte, igual que el fundido entre niveles y el radio del tubo por celda.
+- **Pruebas.** `scene_lod::tests` (umbrales, histéresis, foco, presupuesto, reducción
+  determinista y caras opuestas), en `scene3d::tests` `a_model_goes_down_in_detail_like_a_piece`,
+  `far_pipe_cells_draw_coarse_and_near_ones_fine`, `the_budget_gives_the_detail_to_the_pivot_first`,
+  `a_coarser_detail_draws_less_but_everything` y `hysteresis_holds_the_level_across_a_threshold`;
+  en `terrain_tiles::tests` `a_tight_budget_refines_the_pivot_first` y
+  `missing_tiles_stream_nearest_the_pivot_first`; en la app
+  `the_detail_level_drives_the_network_levels`, `the_levels_are_described_in_spanish` y la caché de
+  reducciones en `modelos`.
+
 ## Estado final de las cinco fases
 
 | Fase | Estado |

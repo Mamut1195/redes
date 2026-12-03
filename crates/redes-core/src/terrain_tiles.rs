@@ -355,6 +355,11 @@ pub fn lod_view(cam: &Camera, origin: P2, tolerance_px: f64) -> LodView {
         pixels_per_radian: cam.viewport[1].max(1.0) as f64 / (2.0 * tan_y) * k,
         tolerance_px,
         frustum,
+        focus: Some([
+            cam.target[0] + origin.x,
+            cam.target[1] + origin.y,
+            cam.target[2],
+        ]),
     }
 }
 
@@ -512,6 +517,13 @@ pub fn uploads_this_frame(ready_bytes: &[u64], cap: UploadCap) -> usize {
         count += 1;
     }
     count
+}
+
+/// A selection in the order its missing tiles are asked for: nearest the pivot first, then by node
+/// id, so what the user looks at streams in before the rest (F21-12).
+pub fn order_by_focus(pyramid: &TerrainPyramid, view: &LodView, tiles: &mut [SelectedTile]) {
+    let weight = |t: &SelectedTile| view.focus_boost(&pyramid.nodes()[t.node as usize].bounds);
+    tiles.sort_by(|a, b| weight(b).total_cmp(&weight(a)).then(a.node.cmp(&b.node)));
 }
 
 /// The parent of each tile of the pyramid (`None` for the root).

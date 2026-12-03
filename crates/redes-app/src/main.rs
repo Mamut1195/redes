@@ -143,8 +143,10 @@ struct State {
     gpu3d: bool,
     /// Which adapter draws, or why the painter does.
     adapter: gpu_choice::AdapterStatus,
-    /// Terrain detail of the GPU view: the user's setting and the automatic controller.
+    /// Detail of the GPU view: the user's setting and the automatic controller.
     detail: detail::Detail,
+    /// What the network's levels are with this camera, for «Rendimiento» (F21-12).
+    levels_line: String,
     /// The user closed the no-graphics-card warning.
     no_gpu_warning_closed: bool,
     /// Geometría compartida con el compositor GPU.
@@ -315,6 +317,7 @@ impl State {
                 gpu_choice::AdapterStatus::NotWanted
             },
             detail,
+            levels_line: String::new(),
             no_gpu_warning_closed: false,
             aviso: error_carga,
             geom: Arc::new(Mutex::new(geometry)),
@@ -511,6 +514,7 @@ impl State {
                 g.set_camera(&self.cam);
                 // La barra de estado cuenta los triángulos que dibuja la GPU con esta cámara.
                 self.scene.tri_count = g.plan.triangles as usize + g.terrain_triangles();
+                self.levels_line = detail::describe_levels(&g.plan);
             }
             self.refresh_contour_labels();
         }
@@ -2623,13 +2627,21 @@ fn performance_section(s: &State) -> El {
     if !s.gpu3d {
         return section;
     }
-    section = section.child(
-        text(format!("Detalle {}", s.detail.describe()))
-            .key("rendimiento-detalle")
-            .font(type_::LABEL)
-            .color(DIM)
-            .wrap(),
-    );
+    section = section
+        .child(
+            text(format!("Detalle {}", s.detail.describe()))
+                .key("rendimiento-detalle")
+                .font(type_::LABEL)
+                .color(DIM)
+                .wrap(),
+        )
+        .child(
+            text(s.levels_line.clone())
+                .key("rendimiento-niveles")
+                .font(type_::LABEL)
+                .color(DIM)
+                .wrap(),
+        );
     let mut chips = row().gap(3.0);
     for setting in detail::DetailSetting::ALL {
         chips = chips.child(
