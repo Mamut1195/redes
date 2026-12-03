@@ -110,30 +110,30 @@ CLI y el exportador la leen del mismo esquema. No hay `match` por familia en el 
 ### 4.2 Las familias
 
 El registro tiene **46 familias y 311 subtipos** (docs/23, prueba
-`capacidades_publica_el_registro_completo`). La tabla muestra las 17 familias de partida; las 29
-restantes (cadena de agua cruda, plantas por unidad, comunes) y el detalle de cada una están en
-docs/20 y en `redes esquema`.
+`capacidades_publica_el_registro_completo`). La tabla muestra las 18 familias de partida con
+algunos de sus subtipos; las 28 restantes (cadena de agua cruda, plantas por unidad, comunes) y la
+lista completa de subtipos de cada una están en docs/20 y en `redes esquema --familia X`.
 
-| Familia | Rol | Geometría | Subtipos |
+| Familia | Rol | Geometría | Algunos subtipos |
 |---|---|---|---|
-| `saneamiento.pozo` | nodo | punto | inspección, caída, resalto, ciego, bombeo, limpieza, ventilación |
-| `saneamiento.tuberia` | arco | polilínea 3D | colector, interceptor, emisario, conducto, rebose |
-| `saneamiento.descarga` | nodo | punto | emisario final, alivio, rebose de tanque, disipador |
-| `saneamiento.camara` | nodo | punto | desarenadora, reunión, inspección, cámara seca, compensación |
-| `saneamiento.acometida` | arco | polilínea | agua potable, alcantarillado, pluvial |
-| `saneamiento.sumidero` | nodo | punto | calzada, cuneta |
-| `saneamiento.canal` | arco | polilínea | rectangular, trapezoidal, triangular, circular |
-| `saneamiento.sifon` | arco | polilínea | invertido, normal, cruce |
-| `saneamiento.bombeo` | nodo | punto | cámara húmeda |
-| `agua.tuberia` | arco | polilínea 3D | conducción, aducción, distribución, impulsión |
-| `agua.valvula` | dispositivo | punto | compuerta, mariposa, retención, aire, purga, RP, reguladora, alivio |
-| `agua.llave` | dispositivo | punto | corporación, banqueta, hidrante, tapón |
-| `agua.tanque` | nodo | polígono | apoyado, elevado, cisterna, contacto |
-| `agua.captacion` | nodo | punto | manantial, pozo profundo, galería |
-| `agua.medidor` | dispositivo | punto | domiciliario, macromedidor, electromagnético, ultrasónico |
-| `agua.planta` | nodo | polígono | PTAP, PTAR, desalinizadora |
-| `comun.cruce` | apoyo | punto | río, vía, otra red, aéreo, subfluvial |
-| `comun.hito` | apoyo | punto | BM, punto de control, sondeo |
+| `saneamiento.pozo` | nodo | punto | inspección, caída exterior/interior/escalonada, resalto, empate, ciego, limpieza, ventilación |
+| `saneamiento.tuberia` | arco | polilínea 3D | colector sanitario/pluvial/combinado, interceptor, emisario, ramal, impulsión, rebose |
+| `saneamiento.descarga` | nodo | punto | emisario (muro, talud, subacuático), alivio, vertedero, disipador, descarga de emergencia |
+| `saneamiento.camara` | nodo | punto | desarenadora, reunión, inspección rectangular, bombeo en seco |
+| `saneamiento.acometida` | arco | polilínea | domiciliaria, pluvial, industrial, colectiva, comercial |
+| `saneamiento.sumidero` | nodo | punto | calzada, rejilla, cuneta, combinado, acera, boca de tormenta |
+| `saneamiento.canal` | arco | polilínea | rectangular, trapezoidal, triangular, circular, cuneta, box culvert |
+| `saneamiento.sifon` | arco | polilínea | invertido, normal, cruce, lavador |
+| `saneamiento.bombeo` | nodo | punto | cámara húmeda, húmeda y seca, paquete compacto, pozo de eyección |
+| `agua.tuberia` | arco | polilínea 3D | conducción, aducción, distribución primaria/secundaria, impulsión, succión, agua cruda |
+| `agua.valvula` | dispositivo | punto | compuerta, mariposa, retención, aire, purga, reductora de presión, alivio, flotador |
+| `agua.llave` | dispositivo | punto | corporación, banqueta, pase, tapón (el hidrante es la familia `agua.hidrante`) |
+| `agua.tanque` | nodo | polígono | apoyado cilíndrico/rectangular, elevado, enterrado, cisterna, contacto, succión |
+| `agua.captacion` | nodo | punto | manantial de ladera/fondo, pozo profundo/somero, galería filtrante, toma directa |
+| `agua.medidor` | dispositivo | punto | chorro múltiple, volumétrico, Woltman, electromagnético, ultrasónico |
+| `agua.planta` | nodo | polígono | PTAP convencional/compacta, PTAR lodos activos/laguna/UASB, desalinizadora |
+| `comun.cruce` | apoyo | punto | río, quebrada, vía, ferrocarril, otra red, aéreo, subfluvial, hinca |
+| `comun.hito` | apoyo | punto | BM, punto de control, sondeo, calicata, aforo |
 
 Cada familia declara **capacidades** (`hydraulic_node`, `hydraulic_edge`, `structural`,
 `attachable`, `source`, `consumes_flow`, `reportable`). La UI y los exportadores preguntan por

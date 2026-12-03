@@ -32,7 +32,7 @@ cargo run -p redes-app --release
 
 | Pieza | Qué se dibuja |
 |---|---|
-| Pozo (inspección, caída, resalto, ciego, bombeo, limpieza) | solera, fuste, **cono**, marco, tapa, escalera; caída con tubo adosado |
+| Pozo (inspección, caída, resalto, empate, ciego, limpieza) | solera, fuste, **cono**, marco, tapa, escalera; caída con tubo adosado |
 | Válvula (compuerta, mariposa, retención, aire, RP) | cuerpo horizontal, bridas, vástago y volante / palanca / campana |
 | Tubería | tubo con juntas cada 6 m, recortado en la pared del pozo |
 | Descarga | muro de cabeza, alas inclinadas, losa disipadora |
@@ -40,7 +40,7 @@ cargo run -p redes-app --release
 | Accesorios | codo, tee, cruz, reducción, unión, tapón |
 | Tapa, escalera, arqueta, caja, arenero, trampa, dado | marco y tapa, peldaños, caja con cubierta |
 
-El registro pasó de 18 a **46 familias y 315 subtipos** (29 + las 17 de la cadena de agua cruda: captación, conducción, pretratamiento, tratamiento y salida del alcantarillado) y el detalle está presupuestado por nivel (símbolo /
+El registro pasó de 18 a **46 familias y 311 subtipos** (29 + las 17 de la cadena de agua cruda: captación, conducción, pretratamiento, tratamiento y salida del alcantarillado) y el detalle está presupuestado por nivel (símbolo /
 simple / completo). Decisiones y comparación de motores en
 [10-sintesis-detalle.md](docs/10-sintesis-detalle.md).
 
@@ -76,11 +76,11 @@ están corregidos**; el detalle y lo que queda abierto está en
 # Modelo para Blender / three.js / cualquier visor (una primitiva por familia)
 .\target\release\redes.exe -p out\ciudad.redes exportar gltf --salida out\ciudad.glb
 
-# Visor con búfer de profundidad (más rápido en escenas grandes y en corte)
+# Visor con búfer de profundidad (la vista por omisión; `--cpu` fuerza el pintor)
 .\target\release\redes-app.exe --abrir out\ciudad.redes
 ```
 
-| Escena | 2D (pintor) p95 | 3D (`--gpu3d`) p95 |
+| Escena | 2D (pintor, `--cpu`) p95 | 3D (vista GPU, por omisión) p95 |
 |---|---|---|
 | ciudad | 33,9 ms | **2,3 ms** |
 | corte | 247,0 ms | **2,5 ms** |
@@ -98,10 +98,11 @@ Un `.glb` de Blender se puede revisar antes de integrarlo:
 ```
 
 Comprueba escala, base en `z=0`, presupuesto de triángulos y giro, y devuelve avisos con código de
-salida ≠ 0 si hay error. El lector `.glb` y el validador ya están; la integración en el visor
-(manifiesto, colocación, anclas) está especificada en
-[17-biblioteca-modelos.md](docs/17-biblioteca-modelos.md), con el contrato que debe cumplir el
-modelo y el esfuerzo de cada paso.
+salida ≠ 0 si hay error. Después `biblioteca importar` lo pasa a la biblioteca del proyecto (con
+su despiece, D24) y `biblioteca aplicar` lo asigna a una familia: el visor lo coloca con su cota y
+giro y la tubería nace en sus anclas. Contrato del modelo en
+[17-biblioteca-modelos.md](docs/17-biblioteca-modelos.md); piezas propias con la skill
+`skills/redes-modelado`.
 
 ## Cómo abrirlo
 
@@ -180,11 +181,11 @@ proyecto como modificado), **Guardar**, vista en planta con encuadre, volver a i
 
 | Ruta | Qué es |
 |---|---|
-| `crates/redes-core` | Modelo de objetos por familias, topología, ingesta (plan/DXF/GeoJSON), vista 3D, exportación. **Sin UI y sin cálculo de ingeniería.** |
+| `crates/redes-core` | Modelo de objetos por familias, topología, ingesta (plan, DXF propio, terreno; GeoJSON solo se exporta), vista 3D, exportación. **Sin UI y sin cálculo de ingeniería.** |
 | `crates/redes-cli` | Binario `redes`: toda la capacidad como CLI con sobre JSON para agentes. |
 | `crates/redes-app` | Visor 3D en Rune: órbita, capas, inspector, revisión y aprobación. |
 | `docs/01-arquitectura.md` | Arquitectura, decisiones y límites. |
-| `docs/02-features.md` | Plan completo de funcionalidades (backlog priorizado). |
+| `docs/02-features.md` | Inventario de funciones por área, con estado, límites y tickets (el backlog está en `docs/18-backlog.md`). |
 | `docs/03-skill-ingesta.md` | **La skill** que convierte datos de otras apps al formato de Redes. |
 | `docs/04-guia.md` | Guía de uso: CLI, app, flujo de aprobación. |
 | `docs/00-investigacion-rune.md` | Dossier verificado de Rune (el framework de UI). |
@@ -204,8 +205,8 @@ framework); no se modifica.
 - Las ramas de trabajo se nombran con el ticket: `mam-1066-campo-modelo`, `mam-1068-modelo-en-3d`…
   Linear ya genera ese nombre para cada ticket (campo `gitBranchName`).
 - `target/` y `out/` no se versionan; el árbol de Rune sí (para compilar sin red).
-- Commits en imperativo y en español, con el identificador del ticket al principio:
-  `MAM-1066: añade modelo al nodo y biblioteca al proyecto`.
+- Commits en español, en una línea y descriptivos, con el código de fase entre paréntesis
+  cuando aplique: `Proxy de malla por rejilla (F6-05)` (CLAUDE.md, «Convenciones»).
 
 ## La cadena completa
 
@@ -219,8 +220,8 @@ En la app: `--scene ptap` y `--scene ptar` enfocan la planta y la salida del alc
 
 ## Estado
 
-Release 0.1.0 publicada. Registro de 46 familias y 315 subtipos; importa el plan
-(`redes.plan/1`) y el DXF propio, dibuja en 3D (con pase de profundidad en la GPU que haya; `--cpu` para el pintor), valida la
+Release 0.1.0 publicada. Registro de 46 familias y 311 subtipos; importa el plan
+(`redes.plan/1`), el DXF propio, la topografía, el catálogo del fabricante y la ortofoto, dibuja en 3D (con pase de profundidad en la GPU que haya; `--cpu` para el pintor), valida la
 geometría, revisa y aprueba objeto a objeto, saca perfil, acta y cantidades, y exporta DXF
 (ida y vuelta sin pérdida), GeoJSON y glTF. Qué está hecho y qué falta, con las cifras:
 [docs/23](docs/23-estado-y-pendientes.md) y [docs/21](docs/21-cifras-medidas.md). Rune está en

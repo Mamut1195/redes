@@ -10,7 +10,7 @@ Documento de traspaso: qué está hecho, qué falta y por dónde seguir. Las cif
 | Registro | **46 familias / 311 subtipos**, incluidas las 17 de la cadena de agua cruda |
 | Cadena completa | `redes proyecto cadena`: 90 objetos (54 nodos, 36 tramos) sobre **terreno real** (F17-09): recorte Copernicus GLO-30 junto a Guamote en EGM2008 (`demo/topografia/`, con atribución), de la bocatoma en la quebrada (3 227 m) a la descarga en el río Guamote (2 990 m); cotas derivadas del TIN, datos de demo |
 | Modelos | importación, validación, medidas, caché, dibujo en el pase 3D, política de pesados, foco sobre el modelo, **selector en el inspector** y **anclas de conexión** (se leen del `.glb` y la tubería nace en el puerto, no en el centro) |
-| Cantidades | `redes cantidades`: unidades, longitudes por DN/material, volúmenes, pesos, discrepancias y CSV |
+| Cantidades | `redes cantidades`: unidades, longitudes por DN/material, volúmenes, pesos, discrepancias y CSV. El peso usa una densidad de la app: no cabe en D4 (D26, consejo de F15-11, pendiente de ratificar) y se corrige en F15-11b |
 | CAD | ida y vuelta DXF sin pérdida (46 familias y 7 arcos vuelven idénticos), **bloques con atributos** por familia y GeoJSON con atributos |
 | Calidad | **924 pruebas** en 52 binarios de prueba (03/12, tras F21-06d; con Blender instalado; las de Blender se saltan sin él), arnés de **344 mutaciones** (las que tiene `scripts/mutar.ps1`, 03/12, con las 12 de F21-06d, las 11 de F21-06c, las 10 de F21-08 —y la restauración que ahora pone la fecha de hoy al archivo: con la del respaldo cargo no recompilaba y el mutante seguía en el binario de la mutación siguiente—, las 10 de F21-05, con las 8 de F21-01, las 11 de F21-10 y `proyecto-nuevo-supone-crs` del CRS obligatorio, las 9 de F21-06 B, las 6 de F21-11 y `terreno-rejilla-gruesa` de F21-00, las 6 de F20-15, las 6 del consejo de F20-13 y las 7 del consejo de F20-15; pasada completa el 01/12: 196 en 37,8 min, 0 supervivientes, con 3 patrones renovados tras F20, `docs/21` §4.13), CI en GitHub |
 | Formato (F15-01, D10, F21-06, F21-10) | solo se abre la versión vigente: `redes.project/7` (sin `terrain.epsg`; `fuentes[]` con `crs`, `reproyeccion` y `superficie`; `superficies` con las que no son la de referencia, F21-07), con cada superficie en `<nombre>.<hash>.redes-terreno` junto al `.redes` (`redes.terreno/1`, F21-06) (otra versión → `E_PROJ_SCHEMA`, con pista para regenerar desde la entrega) y `redes.plan/1` (otra → `E_FMT_VERSION`); sin migraciones antes de v1; demos de `demo/` regeneradas a `/7` con su archivo de terreno (F21-06, F21-10, F21-07) |
@@ -52,6 +52,14 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 - La escena `--snap` no permite seleccionar un tramo (no se puede capturar el inspector con un objeto elegido).
 
 Traspaso del 29/11/2026:
+
+- **Documentos al día (F15-11, 03/12).** docs/01 §4.2 con las 18 familias de partida y subtipos
+  reales (46 familias, 311 subtipos), docs/02 §11 con las 42 órdenes y 75 códigos de `redes esquema`
+  (faltaban `importar ortofoto`, `superficie listar|referencia|quitar` y opciones nuevas), README
+  (311 subtipos, GeoJSON solo se exporta, convención de commits, modelos ya integrados), CLAUDE.md
+  (módulos de la CLI y referencias de la skill), F6 cerrada en docs/18. `redes-core/Cargo.toml` y
+  docs/03 ya estaban bien. **Consejo sobre el peso por densidad (3 de 3): no cabe en D4** (D26,
+  pendiente de ratificar); el código se cambia en F15-11b.
 
 - **Inventario de features al día (02/12).** `docs/02-features.md` rehecho contra `redes esquema` (38
   órdenes, 53 códigos) y la app: mapa por área (entrada, revisión en 3D, inspector, validar,
@@ -566,12 +574,13 @@ powershell -File scripts/empaquetar.ps1      # zip portable
 gh run list --limit 3                        # CI
 ```
 
-Para el proxy (1): `modelos::proxy(malla, paso)` devuelve la malla decimada; el punto de enganche es
-el pase del pintor donde hoy se cae a la pieza paramétrica.
+El proxy decimado (F6-05) está hecho: sin pase 3D, el pintor dibuja la silueta del modelo con
+`modelos::proxy(malla, paso)` (rejilla de 5 cm); si el `.glb` no está en disco queda la pieza
+paramétrica.
 
 ## Deuda conocida
 
-- `redes-cli/src/main.rs` concentra todos los comandos; si crece, toca partirlo por dominio.
+- `redes-cli/src/main.rs` declara todos los comandos y aún implementa muchos (los grandes ya viven en `hornear`, `validar`, `perfil`, `acta`, `diff`, `reimportar`, `superficie`…); `run()` se parte en F15-05.
 - El índice de `Project` detecta altas y vectores cambiados de tamaño, pero no reescribir un objeto
   en su sitio (cambiarle id, código o extremos): quien lo haga debe llamar a `reindexar()` hasta que
   F15-02 cierre los campos públicos.

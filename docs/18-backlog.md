@@ -14,11 +14,12 @@ Lo que sigue se agrupa en **seis fases**. La ruta corta a valor para el usuario 
 
 ---
 
-## F6 — Modelos propios en el visor — **F6-01, F6-02, F6-03, F6-04 y F6-07 hechos**
+## F6 — Modelos propios en el visor — **hecha** (F6-01…F6-08)
 
 > Un objeto con `modelo` se dibuja con su `.glb` en el pase 3D, con caché por pieza, política de
 > modelos pesados (aviso si no hay `--gpu3d`) y **foco sobre la caja del modelo** (`F6-07`).
-> Quedan F6-05 (proxy decimado), F6-06 (selector en el inspector) y F6-08 (anclas de conexión).
+> También hechos F6-05 (proxy por rejilla: el pintor dibuja la silueta del modelo sin pase 3D, `modelos::proxy`),
+> F6-06 (selector en el inspector) y F6-08 (anclas de conexión: la tubería nace en el puerto del modelo).
 
 
 Objetivo: que un modelo importado se vea en su pozo, válvula o planta, con su cota y su giro.
@@ -29,10 +30,10 @@ Objetivo: que un modelo importado se vea en su pozo, válvula o planta, con su c
 | F6-02 · [MAM-1067](https://linear.app/mamutsystems/issue/MAM-1067) | **Caché de mallas** | cargar cada `.glb` una vez, decodificar a `Vec<Vertice>` y reutilizar por `(id, lod)` | dos nodos con el mismo modelo usan una sola carga (contador en prueba) | 2 |
 | F6-03 · [MAM-1068](https://linear.app/mamutsystems/issue/MAM-1068) | **Colocación en el pase 3D** | dibujar la malla del modelo en la posición del nodo, con su cota y giro; instancias | captura headless: el modelo aparece dónde y cómo debe | 2 |
 | F6-04 · [MAM-1069](https://linear.app/mamutsystems/issue/MAM-1069) | **Política de dibujo** | si hay modelos: exigir `--gpu3d` o usar proxy decimado; aviso claro | con modelos y sin `--gpu3d`, la app avisa y no se arrastra | 2 |
-| F6-05 | **Proxy decimado** | simplificar a ≤ 400 triángulos para el renderer 2D | la misma pieza se ve en 2D y en 3D sin saltos | 2 |
-| F6-06 | **Selector en el inspector** | elegir modelo entre los de la biblioteca para esa familia/DN; el más reciente por defecto | el cambio se ve en vivo y queda en el journal | 1 |
+| F6-05 | **Proxy decimado** — **hecho** (rejilla de 5 cm, `modelos::proxy`; sin el `.glb` en disco queda la pieza paramétrica) | simplificar a ≤ 400 triángulos para el renderer 2D | la misma pieza se ve en 2D y en 3D sin saltos | 2 |
+| F6-06 | **Selector en el inspector** — **hecho** | elegir modelo entre los de la biblioteca para esa familia/DN; el más reciente por defecto | el cambio se ve en vivo y queda en el journal | 1 |
 | F6-07 | **Foco sobre el modelo** | encuadrar usando la caja del modelo, no la paramétrica | Foco encuadra la pieza importada completa | 1 |
-| F6-08 | **Anclas de conexión** | leer `empties` `entrada`/`salida`/`cielo` y usarlas para recortar tuberías | la tubería nace y muere en el ancla, no en el centro del nodo | 2 |
+| F6-08 | **Anclas de conexión** — **hecho** | leer `empties` `entrada`/`salida`/`cielo` y usarlas para recortar tuberías | la tubería nace y muere en el ancla, no en el centro del nodo | 2 |
 
 **Total F6: 13 días.** Sin F6-01 y F6-03 no se ve nada; F6-02 y F6-04 son lo que evita que la app
 se arrastre.
@@ -445,7 +446,8 @@ después, RAM < 2 GB.
 | F15-08 · [MAM-1122](https://linear.app/mamutsystems/issue/MAM-1122) | P2 | **Core sin entorno ni E/S directa** | `model.rs:511-518` lee `REDES_JOURNAL_USUARIO`/`USERNAME`; adaptadores reciben `Read`/`&[u8]` | identidad inyectada; pruebas sin disco | 1,5 |
 | F15-09 · [MAM-1123](https://linear.app/mamutsystems/issue/MAM-1123) | P1 | **Guardar fuera del hilo de UI** | `State::save` (`redes-app/src/main.rs:216`) es síncrono, contra la regla de `project_io.rs:20` | guardar un proyecto grande no congela la ventana | 1 |
 | F15-10 · [MAM-1124](https://linear.app/mamutsystems/issue/MAM-1124) | P1 | **Quitar `panic` en producción** | `geom.lock().unwrap()` (`gpu3d.rs:351`), `ingest.rs:228`, ~38 `unwrap()` en core fuera de pruebas | 0 `unwrap` fuera de pruebas y demos (clippy `unwrap_used` en core) | 1 |
-| F15-11 · [MAM-1125](https://linear.app/mamutsystems/issue/MAM-1125) | P1 | **Documentos desactualizados** | `docs/01` §4.2 «17 familias» (son 46); `redes-core/Cargo.toml` dice «hidráulica y movimiento de tierras» (contra D4); `docs/03` dice que SWMM/EPANET no traen planta; `docs/18` y `docs/23` desfasados sobre F6-05; decidir si el peso por densidad (`cantidades.rs:24`) cabe en D4 | docs coherentes entre sí y con el código | 0,5 |
+| F15-11 · [MAM-1125](https://linear.app/mamutsystems/issue/MAM-1125) | P1 | **Documentos desactualizados** — **hecho** (03/12: familias de partida y subtipos de docs/01 contra el registro, órdenes y códigos de docs/02 contra `redes esquema`, README, CLAUDE.md, F6 en docs/18 y docs/23; el peso por densidad no cabe en D4, consejo de F15-11 → F15-11b) | `docs/01` §4.2 «17 familias» (son 46); `redes-core/Cargo.toml` dice «hidráulica y movimiento de tierras» (contra D4); `docs/03` dice que SWMM/EPANET no traen planta; `docs/18` y `docs/23` desfasados sobre F6-05; decidir si el peso por densidad (`cantidades.rs:24`) cabe en D4 | docs coherentes entre sí y con el código | 0,5 |
+| F15-11b | P1 | **Peso sin densidad inventada** (consejo de F15-11, D4, pendiente de ratificar) | quitar `DENSIDADES` y `densidad()` (`cantidades.rs`) y los 2,4 t/m³ por omisión de `biblioteca cantidades`/`aplicar` y del inspector (`redes-app/src/main.rs`); el peso solo sale si la densidad llega como `Dato` con fuente (diseño, catálogo D22 o despiece D24) y su fila dice esa fuente; si no, `—`. `aplicar_a` deja de escribir `peso_t` con fuente `modelo:<id>` y no escribe 0 m³ / 0 m² cuando el `.glb` no trae la medida; ayuda de la CLI y docs/02 §6–7 al día | prueba `sin_densidad_declarada_no_hay_peso`; ningún dato con fuente `modelo:<id>` que el `.glb` no traiga | 1 |
 | F15-12 · [MAM-1126](https://linear.app/mamutsystems/issue/MAM-1126) | P2 | **Aislar Rune** | capa fina `ui_port`; `gpu3d.rs` acoplado a internos; registrar el commit de origen en `docs/00` | actualizar Rune toca un solo módulo | 2 |
 
 | F15-13 | P1 | **Fachada única `redes_core::api`** (auditoría del 27/11/2026) | hoy CLI y app entran a 21 módulos por ~80 rutas y el `prelude` no se usa. Reexportar desde `api`, migrar CLI y app, cerrar el resto a `pub(crate)` | prueba en CI que falla si algo fuera de core importa `redes_core::` sin pasar por `api` | 2 |
