@@ -8,6 +8,8 @@
 //! the Terreno panel). When the reference is removed and more than one surface is left, none is
 //! chosen and nothing is compared against a ground the user did not pick (D21).
 
+use crate::error::RedesError;
+use crate::redes_err;
 use serde::Serialize;
 
 use crate::model::Project;
@@ -86,26 +88,34 @@ pub struct ImportTarget {
 
 /// A surface name is trimmed, not empty, at most [`MAX_NAME_CHARS`] characters and without
 /// control characters.
-pub fn checked_name(name: &str) -> Result<String, String> {
+pub fn checked_name(name: &str) -> Result<String, RedesError> {
     let name = name.trim();
     if name.is_empty() {
-        return Err("E_SUPERFICIE_NOMBRE: el nombre de la superficie está vacío".into());
+        return Err(redes_err!(
+            SurfaceName,
+            "el nombre de la superficie está vacío"
+        ));
     }
     if name.chars().count() > MAX_NAME_CHARS || name.chars().any(char::is_control) {
-        return Err(format!(
-            "E_SUPERFICIE_NOMBRE: «{name}» no vale como nombre de superficie (hasta {MAX_NAME_CHARS} caracteres, sin caracteres de control)"
+        return Err(redes_err!(
+            SurfaceName,
+            "«{name}» no vale como nombre de superficie (hasta {MAX_NAME_CHARS} caracteres, sin caracteres de control)"
         ));
     }
     Ok(name.to_string())
 }
 
-fn missing(p: &Project, name: &str) -> String {
+fn missing(p: &Project, name: &str) -> RedesError {
     let names = p.surface_names();
     if names.is_empty() {
-        format!("E_SUPERFICIE_NO_EXISTE: el proyecto no tiene superficies y se pidió «{name}»")
+        redes_err!(
+            SurfaceMissing,
+            "el proyecto no tiene superficies y se pidió «{name}»"
+        )
     } else {
-        format!(
-            "E_SUPERFICIE_NO_EXISTE: no hay una superficie «{name}»; las del proyecto son: {}",
+        redes_err!(
+            SurfaceMissing,
+            "no hay una superficie «{name}»; las del proyecto son: {}",
             names.join(", ")
         )
     }
@@ -143,7 +153,7 @@ impl Project {
     }
 
     /// Makes `name` the reference surface; the former reference takes its place among the others.
-    pub fn set_reference_surface(&mut self, name: &str) -> Result<(), String> {
+    pub fn set_reference_surface(&mut self, name: &str) -> Result<(), RedesError> {
         if self.reference_surface_name() == Some(name) {
             return Ok(());
         }
@@ -163,7 +173,7 @@ impl Project {
 
     /// Takes the surface `name` out of the project. A single surface left becomes the reference;
     /// with several left and the reference gone, none is chosen.
-    pub fn remove_surface(&mut self, name: &str) -> Result<Terrain, String> {
+    pub fn remove_surface(&mut self, name: &str) -> Result<Terrain, RedesError> {
         let removed = if self.reference_surface_name() == Some(name) {
             self.terrain.take()
         } else {
@@ -186,12 +196,13 @@ impl Project {
 
     /// Where an import of a survey goes (F21-07). Without a name it is the reference surface; with
     /// several surfaces and none chosen, the user must name one.
-    pub fn import_target(&self, asked: &SurfaceImport) -> Result<ImportTarget, String> {
+    pub fn import_target(&self, asked: &SurfaceImport) -> Result<ImportTarget, RedesError> {
         let name = match &asked.name {
             Some(n) => Some(checked_name(n)?),
             None if self.reference_unchosen() => {
-                return Err(format!(
-                    "E_SUPERFICIE_AMBIGUA: el proyecto tiene {} superficies y ninguna es la de referencia; diga cuál con --superficie ({})",
+                return Err(redes_err!(
+                    SurfaceAmbiguous,
+                    "el proyecto tiene {} superficies y ninguna es la de referencia; diga cuál con --superficie ({})",
                     self.surface_count(),
                     self.surface_names().join(", ")
                 ));
@@ -252,12 +263,13 @@ impl Project {
     }
 
     /// Surface names are unique: a profile line, a panel row and a command name one surface.
-    pub(crate) fn check_surface_names(&self) -> Result<(), String> {
+    pub(crate) fn check_surface_names(&self) -> Result<(), RedesError> {
         let mut seen = std::collections::HashSet::new();
         for (t, _) in self.surfaces() {
             if !seen.insert(t.name.as_str()) {
-                return Err(format!(
-                    "E_SUPERFICIE_NOMBRE: dos superficies se llaman «{}»",
+                return Err(redes_err!(
+                    SurfaceName,
+                    "dos superficies se llaman «{}»",
                     t.name
                 ));
             }
@@ -322,7 +334,8 @@ mod tests {
         assert_eq!(p.other_surfaces[0].name, "existente");
         let e = p.set_reference_surface("otra").unwrap_err();
         assert!(
-            e.starts_with("E_SUPERFICIE_NO_EXISTE") && e.contains("existente"),
+            e.code() == crate::error::ErrorCode::SurfaceMissing
+                && e.to_string().contains("existente"),
             "{e}"
         );
     }
@@ -343,7 +356,7 @@ mod tests {
         assert!(p.reference_unchosen());
         assert!(p.terrain.is_none());
         let e = p.import_target(&SurfaceImport::default()).unwrap_err();
-        assert!(e.starts_with("E_SUPERFICIE_AMBIGUA"), "{e}");
+        assert_eq!(e.code(), crate::error::ErrorCode::SurfaceAmbiguous, "{e}");
         let named = SurfaceImport {
             name: Some("proyectada".into()),
             add: false,
@@ -373,7 +386,7 @@ mod tests {
             ..SurfaceImport::default()
         };
         let e = p.import_target(&asked).unwrap_err();
-        assert!(e.starts_with("E_SUPERFICIE_NO_EXISTE"), "{e}");
+        assert_eq!(e.code(), crate::error::ErrorCode::SurfaceMissing, "{e}");
     }
 
     #[test]
@@ -382,6 +395,7 @@ mod tests {
         assert!(
             checked_name("   ")
                 .unwrap_err()
+                .to_string()
                 .starts_with("E_SUPERFICIE_NOMBRE")
         );
         assert!(checked_name("a\nb").is_err());
@@ -434,6 +448,11 @@ mod tests {
     fn repeated_names_are_refused() {
         let mut p = two_surfaces();
         p.other_surfaces.push(surface("existente", 1.0));
-        assert!(p.check_surface_names().unwrap_err().contains("existente"));
+        assert!(
+            p.check_surface_names()
+                .unwrap_err()
+                .to_string()
+                .contains("existente")
+        );
     }
 }

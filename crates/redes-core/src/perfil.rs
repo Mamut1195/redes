@@ -6,6 +6,7 @@
 //! `None` (hueco); nunca se interpola como si fuera dato. La única cota que no es del objeto es la
 //! rasante muestreada del TIN entre pozos, marcada con su origen.
 
+use crate::error::ErrorCode;
 use std::collections::{BTreeSet, VecDeque};
 
 use serde::{Deserialize, Serialize};
@@ -16,12 +17,12 @@ use crate::model::{COTA_SOLERA, ElementId, HeightReference, Link, Project};
 /// Error de un recorrido inválido, con código del contrato `redes.envelope/1`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PerfilError {
-    pub code: &'static str,
+    pub code: ErrorCode,
     pub message: String,
 }
 
 impl PerfilError {
-    fn new(code: &'static str, message: impl Into<String>) -> Self {
+    fn new(code: ErrorCode, message: impl Into<String>) -> Self {
         PerfilError {
             code,
             message: message.into(),
@@ -178,21 +179,24 @@ fn di_tramo(l: &Link) -> Option<f64> {
 pub fn desde_tramos(p: &Project, codigos: &[String], paso_m: f64) -> Result<Perfil, PerfilError> {
     if codigos.is_empty() {
         return Err(PerfilError::new(
-            "E_ARG_MISSING",
+            ErrorCode::ArgMissing,
             "el recorrido no tiene tramos",
         ));
     }
     let mut links: Vec<&Link> = Vec::new();
     for c in codigos {
         let l = p.link_by_code(c).ok_or_else(|| {
-            PerfilError::new("E_STATE_NOT_FOUND", format!("el tramo '{c}' no existe"))
+            PerfilError::new(
+                ErrorCode::StateNotFound,
+                format!("el tramo '{c}' no existe"),
+            )
         })?;
         links.push(l);
     }
     for w in links.windows(2) {
         if w[0].to != w[1].from {
             return Err(PerfilError::new(
-                "E_TOPO_NO_CONSECUTIVO",
+                ErrorCode::TopoNotConsecutive,
                 format!(
                     "el tramo {} no continúa en {}: termina en {} y {} empieza en {} (se sigue el sentido declarado)",
                     w[0].code,
@@ -220,14 +224,20 @@ pub fn desde_pozos(
     paso_m: f64,
 ) -> Result<Perfil, PerfilError> {
     let a = p.node_by_code(desde).ok_or_else(|| {
-        PerfilError::new("E_STATE_NOT_FOUND", format!("el pozo '{desde}' no existe"))
+        PerfilError::new(
+            ErrorCode::StateNotFound,
+            format!("el pozo '{desde}' no existe"),
+        )
     })?;
     let b = p.node_by_code(hasta).ok_or_else(|| {
-        PerfilError::new("E_STATE_NOT_FOUND", format!("el pozo '{hasta}' no existe"))
+        PerfilError::new(
+            ErrorCode::StateNotFound,
+            format!("el pozo '{hasta}' no existe"),
+        )
     })?;
     if a.id == b.id {
         return Err(PerfilError::new(
-            "E_TOPO_SIN_RUTA",
+            ErrorCode::TopoNoRoute,
             "el pozo de inicio y el de fin son el mismo",
         ));
     }
@@ -247,7 +257,7 @@ pub fn desde_pozos(
     }
     if !previo.contains_key(&b.id) {
         return Err(PerfilError::new(
-            "E_TOPO_SIN_RUTA",
+            ErrorCode::TopoNoRoute,
             format!(
                 "no hay recorrido de {} a {} siguiendo el sentido declarado de los tramos",
                 a.code, b.code
@@ -271,7 +281,7 @@ pub fn desde_pozos(
 pub fn colector_de(p: &Project, codigo: &str) -> Result<Vec<String>, PerfilError> {
     let semilla = p.link_by_code(codigo).ok_or_else(|| {
         PerfilError::new(
-            "E_STATE_NOT_FOUND",
+            ErrorCode::StateNotFound,
             format!("el tramo '{codigo}' no existe"),
         )
     })?;
@@ -520,7 +530,7 @@ mod tests {
         assert_eq!(obtenidos, cods);
         // Al revés no hay ruta: el sentido es el declarado.
         let e = desde_pozos(&p, &b, &a, 0.0).unwrap_err();
-        assert_eq!(e.code, "E_TOPO_SIN_RUTA");
+        assert_eq!(e.code, ErrorCode::TopoNoRoute);
         assert!(pf.rasante.iter().all(|r| r.origen == "nodo"));
     }
 
@@ -555,19 +565,19 @@ mod tests {
             desde_tramos(&p, &["NOEXISTE".into()], 0.0)
                 .unwrap_err()
                 .code,
-            "E_STATE_NOT_FOUND"
+            ErrorCode::StateNotFound
         );
         assert_eq!(
             desde_tramos(&p, &[], 0.0).unwrap_err().code,
-            "E_ARG_MISSING"
+            ErrorCode::ArgMissing
         );
         // Saltarse un tramo no es consecutivo.
         let e = desde_tramos(&p, &[cods[0].clone(), cods[2].clone()], 0.0).unwrap_err();
-        assert_eq!(e.code, "E_TOPO_NO_CONSECUTIVO");
+        assert_eq!(e.code, ErrorCode::TopoNotConsecutive);
         assert!(e.message.contains(&cods[0]));
         assert_eq!(
             desde_pozos(&p, "XX", "YY", 0.0).unwrap_err().code,
-            "E_STATE_NOT_FOUND"
+            ErrorCode::StateNotFound
         );
     }
 

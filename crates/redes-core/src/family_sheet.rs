@@ -3,6 +3,8 @@
 //! file covers which keys, because one sheet may cover a whole family, a few subtypes or one; the
 //! status is read from the header table of the sheet itself, so it never drifts from the sheet.
 
+use crate::error::RedesError;
+use crate::redes_err;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
@@ -78,15 +80,15 @@ pub struct Sheet {
 }
 
 impl SheetIndex {
-    pub fn load(dir: &Path) -> Result<SheetIndex, String> {
+    pub fn load(dir: &Path) -> Result<SheetIndex, RedesError> {
         let path = dir.join(INDEX_FILE);
-        let text = std::fs::read_to_string(&path)
-            .map_err(|e| format!("E_IO_NOT_FOUND: {}: {e}", path.display()))?;
+        let text = std::fs::read_to_string(&path).map_err(|e| RedesError::io_at(&path, &e))?;
         let index: SheetIndex = serde_json::from_str(&text)
-            .map_err(|e| format!("E_FMT_PARSE: {}: {e}", path.display()))?;
+            .map_err(|e| redes_err!(FormatParse, "{}: {e}", path.display()))?;
         if index.schema != INDEX_SCHEMA {
-            return Err(format!(
-                "E_FMT_VERSION: {}: esquema {} (se espera {INDEX_SCHEMA})",
+            return Err(redes_err!(
+                FormatVersion,
+                "{}: esquema {} (se espera {INDEX_SCHEMA})",
                 path.display(),
                 index.schema
             ));
@@ -111,14 +113,13 @@ impl SheetIndex {
 }
 
 /// The sheet that covers this family and subtype in `dir`, or `None` («sin ficha»).
-pub fn find_sheet(dir: &Path, family: &str, subtype: &str) -> Result<Option<Sheet>, String> {
+pub fn find_sheet(dir: &Path, family: &str, subtype: &str) -> Result<Option<Sheet>, RedesError> {
     let index = SheetIndex::load(dir)?;
     let Some(file) = index.file_for(family, subtype) else {
         return Ok(None);
     };
     let path = dir.join(file);
-    let text = std::fs::read_to_string(&path)
-        .map_err(|e| format!("E_IO_NOT_FOUND: {}: {e}", path.display()))?;
+    let text = std::fs::read_to_string(&path).map_err(|e| RedesError::io_at(&path, &e))?;
     let status_text = header_status(&text, family, subtype).unwrap_or_default();
     Ok(Some(Sheet {
         status: SheetStatus::from_header(&status_text),

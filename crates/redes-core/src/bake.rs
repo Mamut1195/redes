@@ -6,6 +6,8 @@
 //! missing ones, and names the cached `.glb` after the recipe and the parameters, so the same
 //! inputs never bake twice. Running Blender is the CLI's job (`redes biblioteca hornear`).
 
+use crate::error::RedesError;
+use crate::redes_err;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -618,43 +620,44 @@ pub struct LoadedRecipe {
 
 impl LoadedRecipe {
     /// Reads `X.receta.json`, its script `X.py` and the shared driver next to them.
-    pub fn load(contract: &Path) -> Result<LoadedRecipe, String> {
+    pub fn load(contract: &Path) -> Result<LoadedRecipe, RedesError> {
         let file_name = contract
             .file_name()
             .and_then(|s| s.to_str())
             .unwrap_or_default();
         let Some(name) = file_name.strip_suffix(RECIPE_SUFFIX) else {
-            return Err(format!(
-                "E_RECETA_INVALIDA: {} no termina en {RECIPE_SUFFIX}",
+            return Err(redes_err!(
+                RecipeInvalid,
+                "{} no termina en {RECIPE_SUFFIX}",
                 contract.display()
             ));
         };
-        let text = std::fs::read_to_string(contract)
-            .map_err(|e| format!("E_IO_NOT_FOUND: {}: {e}", contract.display()))?;
+        let text =
+            std::fs::read_to_string(contract).map_err(|e| RedesError::io_at(contract, &e))?;
         let recipe: Recipe = serde_json::from_str(text.trim_start_matches('\u{feff}'))
-            .map_err(|e| format!("E_RECETA_INVALIDA: {e}"))?;
+            .map_err(|e| redes_err!(RecipeInvalid, "{e}"))?;
         if recipe.schema != RECIPE_SCHEMA {
-            return Err(format!(
-                "E_RECETA_INVALIDA: esquema {} (se espera {RECIPE_SCHEMA})",
+            return Err(redes_err!(
+                RecipeInvalid,
+                "esquema {} (se espera {RECIPE_SCHEMA})",
                 recipe.schema
             ));
         }
         let problems = crate::breakdown::contract_problems(&recipe.breakdown, &recipe.params);
         if !problems.is_empty() {
-            return Err(format!(
-                "E_RECETA_INVALIDA: despiece: {}",
+            return Err(redes_err!(
+                RecipeInvalid,
+                "despiece: {}",
                 problems.join("; ")
             ));
         }
         let problems = optional_attribute_problems(&recipe.params);
         if !problems.is_empty() {
-            return Err(format!("E_RECETA_INVALIDA: {}", problems.join("; ")));
+            return Err(redes_err!(RecipeInvalid, "{}", problems.join("; ")));
         }
         let dir = contract.parent().unwrap_or(Path::new("."));
         let script = dir.join(format!("{name}.py"));
-        let read = |path: &Path| {
-            std::fs::read(path).map_err(|e| format!("E_IO_NOT_FOUND: {}: {e}", path.display()))
-        };
+        let read = |path: &Path| std::fs::read(path).map_err(|e| RedesError::io_at(path, &e));
         let module_bytes = recipe
             .modules
             .iter()
@@ -2092,7 +2095,7 @@ pub fn baked_entry(
     params: &ParamSet,
     glb: &[u8],
     breakdown: &[u8],
-) -> Result<Entrada, String> {
+) -> Result<Entrada, RedesError> {
     let mut despiece = crate::breakdown::read_piece_breakdown(breakdown, &loaded.recipe.breakdown)?;
     let origins = loaded
         .recipe
@@ -2105,7 +2108,7 @@ pub fn baked_entry(
         &loaded.recipe.breakdown,
         origins.and_then(Json::as_object),
     );
-    let model = biblioteca::leer_glb(glb).map_err(|e| format!("E_GLB_INVALIDO: {e}"))?;
+    let model = biblioteca::leer_glb(glb).map_err(|e| redes_err!(GlbInvalid, "{e}"))?;
     let measured = biblioteca::cantidades_glb(glb).ok();
     let mut extras = model.extras;
     extras.extend(bake_extras(&loaded.name, key, params));
@@ -4088,6 +4091,6 @@ mod tests {
     #[test]
     fn a_contract_must_be_named_after_its_script() {
         let err = LoadedRecipe::load(Path::new("tools/blender/build_manhole.json")).unwrap_err();
-        assert!(err.starts_with("E_RECETA_INVALIDA"), "{err}");
+        assert_eq!(err.code(), crate::error::ErrorCode::RecipeInvalid, "{err}");
     }
 }

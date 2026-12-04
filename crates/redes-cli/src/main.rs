@@ -26,10 +26,12 @@ use std::time::Instant;
 use clap::{Args, CommandFactory, Parser, Subcommand};
 use redes_core::catalogue::Assignment;
 use redes_core::envelope::{Diagnostic, ENGINE_VERSION, ENVELOPE_SCHEMA, Envelope, Severity};
+use redes_core::error::{ErrorCode, RedesError};
 use redes_core::export;
 use redes_core::families::{self, caps};
 use redes_core::ingest;
 use redes_core::model::{EstadoProyecto, Project};
+use redes_core::redes_err;
 use redes_core::terrain_contours;
 use redes_core::terrain_quality;
 use redes_core::view::{self, Camera, Layers};
@@ -279,7 +281,7 @@ pub struct QualityArgs {
 }
 
 impl QualityArgs {
-    pub fn options(&self) -> Result<terrain_quality::QualityOptions, String> {
+    pub fn options(&self) -> Result<terrain_quality::QualityOptions, RedesError> {
         terrain_quality::QualityOptions {
             max_edge_m: self.lado_max,
             spike_m: self.espiga,
@@ -654,7 +656,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 let crs = match declared_project_crs(crs.as_deref()) {
                     Ok(c) => c,
                     Err(e) => {
-                        let env = new_project_crs_failure(e);
+                        let env = new_project_crs_failure(&e);
                         return emit(env.within(elapsed(t0)), pretty, quiet);
                     }
                 };
@@ -774,7 +776,8 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 let bill = redes_core::breakdown::project_bill(&p, bib.as_ref());
                 let texto = redes_core::breakdown::bill_csv(&bill);
                 if !dry && let Err(e) = std::fs::write(&destino, texto) {
-                    return emit(io_error("cantidades", &e.to_string()), pretty, quiet);
+                    let e = RedesError::io_at(&destino, &e);
+                    return emit(io_error("cantidades", &e), pretty, quiet);
                 }
                 env = env.with_artifact("csv", &destino.display().to_string());
             }
@@ -850,7 +853,8 @@ fn run(cli: Cli, t0: Instant) -> i32 {
             if let Some(destino) = csv {
                 let texto = redes_core::cantidades::a_csv(&filas);
                 if !dry && let Err(e) = std::fs::write(&destino, texto) {
-                    return emit(io_error("cantidades", &e.to_string()), pretty, quiet);
+                    let e = RedesError::io_at(&destino, &e);
+                    return emit(io_error("cantidades", &e), pretty, quiet);
                 }
                 env = env.with_artifact("csv", &destino.display().to_string());
             }
@@ -1040,7 +1044,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                         "camara": { "azimut": cam.azimuth, "elevacion": cam.elevation, "distancia": cam.distance }
                     }))
                     .with_artifact("vista", &salida.display().to_string()),
-                Err(e) => io_error("vista", &format!("E_IO_PERMISSION: {e}")),
+                Err(e) => io_error("vista", &RedesError::io_at(&salida, &e)),
             }
         }
         _ => unreachable!(),
@@ -1078,12 +1082,12 @@ fn biblioteca_importar(
 ) -> Envelope {
     let bytes = match std::fs::read(glb) {
         Ok(b) => b,
-        Err(e) => return io_error("biblioteca.importar", &e.to_string()),
+        Err(e) => return io_error("biblioteca.importar", &RedesError::io_at(glb, &e)),
     };
     let color = redes_core::biblioteca::color_sugerido(familia);
     let (norm, info) = match redes_core::biblioteca::normalizar_glb(&bytes, escala, color) {
         Ok(v) => v,
-        Err(e) => return io_error("biblioteca.importar", &format!("E_GLB_INVALIDO: {e}")),
+        Err(e) => return io_error("biblioteca.importar", &redes_err!(GlbInvalid, "{e}")),
     };
     let user_breakdown = check_user_breakdown(glb, &bytes, escala);
 
@@ -1096,11 +1100,11 @@ fn biblioteca_importar(
     });
     let destino_dir = dir.join("biblioteca");
     if let Err(e) = std::fs::create_dir_all(&destino_dir) {
-        return io_error("biblioteca.importar", &e.to_string());
+        return io_error("biblioteca.importar", &RedesError::io_at(&destino_dir, &e));
     }
     let archivo = destino_dir.join(format!("{id}.glb"));
     if let Err(e) = std::fs::write(&archivo, &norm) {
-        return io_error("biblioteca.importar", &e.to_string());
+        return io_error("biblioteca.importar", &RedesError::io_at(&archivo, &e));
     }
 
     let ruta_manifiesto = dir.join("biblioteca.json");
@@ -1349,7 +1353,10 @@ fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
                 (true, None) => {
                     return io_error(
                         "biblioteca.lista",
-                        "E_IO_NOT_FOUND: no se indicó ninguna biblioteca compartida (no hay carpeta por defecto); indíquela con $REDES_BIBLIOTECA",
+                        &redes_err!(
+                            IoNotFound,
+                            "no se indicó ninguna biblioteca compartida (no hay carpeta por defecto); indíquela con $REDES_BIBLIOTECA"
+                        ),
                     );
                 }
                 (false, _) => carpeta.clone().unwrap_or_else(|| PathBuf::from(".")),
@@ -1400,9 +1407,9 @@ fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
 
 /// A manifest entry as `lista` gives it, with the same origin line the inspector shows (F20-13):
 /// which library and whether it was drawn from a catalogue row.
-fn listed_piece(piece: &redes_core::biblioteca::Entrada) -> Result<serde_json::Value, String> {
-    let mut value =
-        serde_json::to_value(piece).map_err(|e| format!("E_FMT_PARSE: pieza {}: {e}", piece.id))?;
+fn listed_piece(piece: &redes_core::biblioteca::Entrada) -> Result<serde_json::Value, RedesError> {
+    let mut value = serde_json::to_value(piece)
+        .map_err(|e| redes_err!(FormatParse, "pieza {}: {e}", piece.id))?;
     if let Some(line) = redes_core::bake::piece_library_line(piece) {
         value["origen"] = json!(line);
     }
@@ -1413,15 +1420,15 @@ fn listed_piece(piece: &redes_core::biblioteca::Entrada) -> Result<serde_json::V
 fn biblioteca_cantidades(glb: &PathBuf, density: Option<(f64, String)>) -> Envelope {
     let bytes = match std::fs::read(glb) {
         Ok(b) => b,
-        Err(e) => return io_error("biblioteca.cantidades", &e.to_string()),
+        Err(e) => return io_error("biblioteca.cantidades", &RedesError::io_at(glb, &e)),
     };
     let modelo = match redes_core::biblioteca::leer_glb(&bytes) {
         Ok(m) => m,
-        Err(e) => return io_error("biblioteca.cantidades", &format!("E_GLB_INVALIDO: {e}")),
+        Err(e) => return io_error("biblioteca.cantidades", &redes_err!(GlbInvalid, "{e}")),
     };
     let c = match redes_core::biblioteca::cantidades_glb(&bytes) {
         Ok(c) => c,
-        Err(e) => return io_error("biblioteca.cantidades", &format!("E_GLB_INVALIDO: {e}")),
+        Err(e) => return io_error("biblioteca.cantidades", &redes_err!(GlbInvalid, "{e}")),
     };
     let dims = modelo.bbox.dimensiones();
     let por_material: Vec<_> = c
@@ -1460,7 +1467,7 @@ fn declared_weight(volume_m3: f64, density: Option<(f64, String)>) -> serde_json
 fn biblioteca_revisar(glb: &PathBuf, familia: Option<&str>) -> Envelope {
     let bytes = match std::fs::read(glb) {
         Ok(b) => b,
-        Err(e) => return io_error("biblioteca.revisar", &e.to_string()),
+        Err(e) => return io_error("biblioteca.revisar", &RedesError::io_at(glb, &e)),
     };
     match redes_core::biblioteca::leer_glb(&bytes) {
         Ok(modelo) => {
@@ -1510,7 +1517,7 @@ fn biblioteca_revisar(glb: &PathBuf, familia: Option<&str>) -> Envelope {
             }
             env
         }
-        Err(e) => io_error("biblioteca.revisar", &format!("E_GLB_INVALIDO: {e}")),
+        Err(e) => io_error("biblioteca.revisar", &redes_err!(GlbInvalid, "{e}")),
     }
 }
 
@@ -1539,19 +1546,15 @@ fn mutates(id: &str) -> bool {
         || superficie::mutates(id)
 }
 
-fn io_error(command: &str, msg: &str) -> Envelope {
-    let code = msg.split(':').next().unwrap_or("E_IO_NOT_FOUND");
-    Envelope::fail(
-        command,
-        vec![Diagnostic::new(code, Severity::Error, msg.to_string()).hint(pista_io(code))],
-    )
+/// The envelope of a command that failed opening, reading or writing a file.
+fn io_error(command: &str, e: &RedesError) -> Envelope {
+    Envelope::from_error(command, e, io_hint(e.code()))
 }
 
-/// Pista de un fallo al abrir o guardar un `.redes`.
-fn pista_io(code: &str) -> &'static str {
+fn io_hint(code: ErrorCode) -> &'static str {
     match code {
         // D10: antes de v1 no hay migraciones; se regenera desde la entrega.
-        "E_PROJ_SCHEMA" => {
+        ErrorCode::ProjectSchema => {
             "Regenere el proyecto: `redes proyecto nuevo --nombre X --crs EPSG:327NN --salida x.redes` y `redes -p x.redes importar plan --archivo plan.json` (o `importar dxf`)."
         }
         _ => "Verifique la ruta; use --dry-run para inspeccionar sin escribir.",
@@ -1726,16 +1729,7 @@ fn esquema(filtro: Option<&str>) -> Envelope {
         "datums_verticales": redes_core::terrain::VerticalDatum::ALL.iter().map(|d| json!({
             "clave": d.key(), "nombre": d.label(),
         })).collect::<Vec<_>>(),
-        "codigos_error": CODIGOS
-            .iter()
-            .chain(observaciones::CODIGOS)
-            .chain(reimportar::CODIGOS)
-            .chain(hornear::CODIGOS)
-            .chain(superficie::CODIGOS)
-            .chain(terrain_quality::WARNING_CODES)
-            .chain(redes_core::survey::WARNING_CODES)
-            .chain(redes_core::orthophoto::WARNING_CODES)
-            .collect::<Vec<_>>()
+        "codigos_error": error_catalogue(),
     }))
 }
 
@@ -1743,67 +1737,26 @@ fn about(c: &clap::Command) -> String {
     c.get_about().map(|a| a.to_string()).unwrap_or_default()
 }
 
-const CODIGOS: &[(&str, &str, i32)] = &[
-    ("E_ARG_MISSING", "falta un argumento requerido", 2),
-    ("E_ARG_INVALID", "valor de argumento no admitido", 2),
-    (
-        "E_STATE_CRS_DISTINTO",
-        "las dos entregas usan CRS distinto: no se comparan",
-        3,
-    ),
-    ("E_PROJ_NOT_FOUND", "no hay proyecto resoluble", 4),
-    (
-        "E_PROJ_SCHEMA",
-        "el .redes no es de la versión vigente (redes.project/8): antes de v1 no se convierte; se regenera reimportando la entrega",
-        4,
-    ),
-    ("E_STATE_NOT_FOUND", "el objeto no existe", 4),
-    ("E_STATE_DUPLICATE_NAME", "código duplicado", 3),
-    ("E_STATE_PENDING", "quedan objetos sin revisar", 3),
-    (
-        "E_STATE_OBSERVED",
-        "quedan objetos observados sin resolver",
-        3,
-    ),
-    (
-        "E_STATE_REFERENCED",
-        "borrar dejaría referencias colgando",
-        3,
-    ),
-    ("E_TOPO_ORPHAN_LINK", "arco con extremo inexistente", 3),
-    (
-        "E_TOPO_SELF_LOOP",
-        "arco con el mismo nodo en ambos extremos",
-        3,
-    ),
-    (
-        "E_TOPO_NO_CONSECUTIVO",
-        "perfil: los tramos no se siguen en el sentido declarado",
-        3,
-    ),
-    (
-        "E_TOPO_SIN_RUTA",
-        "perfil: no hay recorrido entre los pozos siguiendo el sentido declarado",
-        3,
-    ),
-    ("E_FMT_PARSE", "archivo ilegible", 7),
-    ("E_FMT_UNSUPPORTED", "formato no soportado", 7),
-    (
-        "E_FMT_VERSION",
-        "el plan no es redes.plan/1 (otra versión, anterior o futura): no se importa",
-        7,
-    ),
-    (
-        "E_FMT_CAMPO",
-        "el plan usa un campo que no es del contrato redes.plan/1 (se perdería); el mensaje sugiere el válido",
-        7,
-    ),
-    (
-        "E_FMT_NOT_REDES",
-        "DXF que no exportó Redes (sin capa REDES_INFO): adáptelo con la skill de ingesta",
-        7,
-    ),
-    ("E_IO_NOT_FOUND", "archivo inexistente", 7),
+/// Every code `redes esquema` publishes: the errors from the one table the envelope's exit code
+/// also reads (`ErrorCode`, F15-06), then the warnings, which never change the exit code.
+fn error_catalogue() -> Vec<(&'static str, &'static str, i32)> {
+    ErrorCode::ALL
+        .iter()
+        .map(|c| (c.as_str(), c.description(), c.exit_code()))
+        .chain(
+            WARNING_CODES
+                .iter()
+                .chain(hornear::WARNING_CODES)
+                .chain(superficie::WARNING_CODES)
+                .chain(terrain_quality::WARNING_CODES)
+                .chain(redes_core::survey::WARNING_CODES)
+                .chain(redes_core::orthophoto::WARNING_CODES)
+                .copied(),
+        )
+        .collect()
+}
+
+const WARNING_CODES: &[(&str, &str, i32)] = &[
     (
         "W_OBJETO_DESCARTADO",
         "importar: un objeto de la entrega no entró (sin ninguna cota, extremo que no está, línea incompleta…); uno por objeto, con su motivo, y data.descartados los cuenta",
@@ -1835,134 +1788,9 @@ const CODIGOS: &[(&str, &str, i32)] = &[
         0,
     ),
     (
-        "E_IO_TOO_LARGE",
-        "el .glb pasaría de 4 GB, el máximo del formato: exporte sin terreno o por partes",
-        7,
-    ),
-    (
-        "E_CRS",
-        "CRS ausente, ilegible o fuera de la tabla (EPSG de WGS 84/UTM, SIRGAS 2000 y 1995, MAGNA-SIRGAS y 2018, PSAD56; o cadena PROJ o WKT 1 con datum que llegue a WGS 84), proyecto o DXF en grados, coordenadas que no casan con el CRS declarado, PSAD56 sin la transformación publicada (`transformacion`, --transformacion), una transformación que no hace falta o no está en la tabla, o declarado distinto en el archivo y en --crs",
-        1,
-    ),
-    (
         "W_EPOCA_DISTINTA",
         "importar plan, DXF, topografía u ortofoto: la entrega declara otra época de coordenadas (`epoca`, --epoca) que otra entrega del proyecto; entra, pero Redes no traslada coordenadas entre épocas",
         0,
-    ),
-    (
-        "E_CRS_FUERA_DE_AREA",
-        "importar plan, topografía u ortofoto: coordenadas fuera del área de uso de EPSG de la zona UTM declarada, con una zona vecina (6°) de margen al oeste, al este y al otro lado del ecuador: números de otra zona, de otro hemisferio u otro sistema",
-        1,
-    ),
-    (
-        "E_DATUM",
-        "el datum vertical declarado no es el de la red o el terreno del proyecto: Redes no convierte cotas entre datums",
-        1,
-    ),
-    (
-        "E_TOPO_COTA",
-        "topografía o nube LAS: una cota de más de 100 000 m en valor absoluto (un «sin dato» no declarado o cotas en otra unidad); no se recorta",
-        3,
-    ),
-    (
-        "E_TOPO_PUNTO",
-        "topografía: punto sin número o número repetido",
-        7,
-    ),
-    (
-        "E_TOPO_COINCIDENTES",
-        "topografía: dos puntos del TIN en la misma planta con distinta cota",
-        7,
-    ),
-    (
-        "E_TOPO_REFERENCIA",
-        "topografía: una línea de quiebre, el contorno o un hueco cita un punto que no existe o de una clase que no vale ahí",
-        7,
-    ),
-    (
-        "E_TOPO_GEOMETRIA",
-        "topografía: línea o polígono corto, que se corta a sí mismo, hueco fuera del contorno o líneas de quiebre que se cruzan",
-        7,
-    ),
-    (
-        "E_TOPO_MALLA",
-        "topografía: malla de elevación incoherente (filas × columnas ≠ valores, celda no positiva) o demasiado grande",
-        7,
-    ),
-    (
-        "E_LAS_FORMATO",
-        "nube LAS ilegible o fuera del estándar ASPRS que lee Redes (versiones 1.2–1.4, formatos de punto 0–10), cabecera incoherente o archivo cortado",
-        7,
-    ),
-    (
-        "E_LAS_LAZ",
-        "nube LAZ (comprimida): se descomprime fuera de Redes (PDAL, laszip) y se importa el .las",
-        7,
-    ),
-    (
-        "E_LAS_SIN_CLASES",
-        "nube LAS sin ningún punto de las clases pedidas (2, suelo, por omisión): Redes no clasifica la nube",
-        7,
-    ),
-    (
-        "E_TOPO_GRANDE",
-        "topografía: más puntos de los que entran al TIN (50 millones); se parte por zonas o se aligera en origen",
-        7,
-    ),
-    (
-        "E_TOPO_VACIA",
-        "topografía: menos de 3 puntos entran al TIN, o no queda ningún triángulo",
-        7,
-    ),
-    (
-        "E_CATALOGO_FALTA",
-        "catálogo: falta un dato del contrato redes.catalogo/1, o un tubo no publica ni espesor ni diámetro interior; el mensaje dice cuál y en qué DN (lo que el fabricante no publica se declara no_publicado)",
-        1,
-    ),
-    (
-        "E_CATALOGO_VALOR",
-        "catálogo: valor fuera de la lista del contrato o incoherente (no positivo, interior mayor que el exterior, bocas que no son las del accesorio)",
-        1,
-    ),
-    (
-        "E_CATALOGO_DUPLICADO",
-        "catálogo: dos filas de tubo con el mismo DN y clase",
-        1,
-    ),
-    (
-        "E_CATALOGO_RED",
-        "catálogo: declara \"red\" y --red pide otra (importar catalogo, biblioteca hornear --catalogo; --red es agua por defecto en hornear)",
-        1,
-    ),
-    (
-        "E_CATALOGO_ASIGNACION",
-        "catálogo: la zona no está declarada en el plan, o un tramo o accesorio de --tramos (o que nombra su catálogo en el plan) no existe, es de otra red o declara otro material",
-        1,
-    ),
-    (
-        "E_ORTOFOTO",
-        "importar ortofoto: la imagen no se lee (no es PNG, JPEG ni TIFF de 8 bits por canal, o está dañada); conviértala fuera de la app (gdal_translate)",
-        7,
-    ),
-    (
-        "E_ORTOFOTO_GEORREF",
-        "importar ortofoto: sin georreferencia (ni world file junto a la imagen o en --world, ni etiquetas GeoTIFF) o con una ilegible o degenerada; no se supone",
-        7,
-    ),
-    (
-        "E_ORTOFOTO_GRANDE",
-        "importar ortofoto: la imagen (o su remuestreo al CRS del proyecto) pasa de 600 millones de píxeles; pártala en hojas o bájele la resolución en origen",
-        7,
-    ),
-    (
-        "E_ORTOFOTO_INVALIDA",
-        "el archivo de la ortofoto junto al .redes (redes.ortofoto/1) falta, está dañado o es de otra; el proyecto abre sin ella y se vuelve a importar",
-        7,
-    ),
-    (
-        "E_ZONA",
-        "plan: zona sin nombre, repetida, sin códigos ni polígono, con los dos o con un polígono de menos de 3 vértices",
-        1,
     ),
 ];
 
@@ -2114,28 +1942,25 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
                 }
             })),
         Err(e) => {
-            let code = e.split(':').next().unwrap_or("E_FMT_PARSE").to_string();
-            let pista = match code.as_str() {
-                "E_FMT_NOT_REDES" | "E_FMT_PARSE" if command == "importar.dxf" => {
+            let code = e.code();
+            let pista = match code {
+                ErrorCode::FormatNotRedes | ErrorCode::FormatParse if command == "importar.dxf" => {
                     "`importar dxf` solo lee DXF exportados por Redes (capa REDES_INFO). Un DXF de otra aplicación se adapta con la skill `skills/redes-ingesta`, que escribe un `redes.plan/1`; luego `redes importar plan --archivo plan.json`."
                 }
-                "E_FMT_VERSION" => {
+                ErrorCode::FormatVersion => {
                     "La app solo importa `redes.plan/1`: reescriba el plan con la skill `skills/redes-ingesta` (references/plan.md)."
                 }
-                "E_FMT_CAMPO" => {
+                ErrorCode::FormatField => {
                     "Use solo los campos del contrato (skills/redes-ingesta/references/plan.md §2); el mensaje sugiere el nombre válido más parecido."
                 }
-                "E_CRS" => CRS_HINT,
-                "E_CRS_FUERA_DE_AREA" => AREA_HINT,
-                "E_DATUM" => DATUM_HINT,
+                ErrorCode::Crs => CRS_HINT,
+                ErrorCode::CrsOutOfArea => AREA_HINT,
+                ErrorCode::Datum => DATUM_HINT,
                 _ => {
                     "Revise el archivo. Los formatos ajenos se adaptan con la skill `skills/redes-ingesta` y entran como `redes.plan/1`."
                 }
             };
-            Envelope::fail(
-                command,
-                vec![Diagnostic::new(&code, Severity::Error, e).hint(pista)],
-            )
+            Envelope::fail(command, vec![Diagnostic::from(&e).hint(pista)])
         }
     }
 }
@@ -2171,7 +1996,7 @@ fn import_survey(
         Err(e) => {
             return Envelope::fail(
                 COMMAND,
-                vec![Diagnostic::new("E_ARG_INVALID", Severity::Error, e)
+                vec![Diagnostic::from(&e)
                     .hint("Umbrales en metros, mayores que 0; omítalos para usar los de revisión (docs/04).")],
             );
         }
@@ -2221,41 +2046,40 @@ fn import_survey(
                     .collect(),
             ),
         Err(e) => {
-            let code = e.split(':').next().unwrap_or("E_FMT_PARSE").to_string();
-            let pista = match code.as_str() {
-                "E_CRS" => CRS_HINT,
-                "E_CRS_FUERA_DE_AREA" => AREA_HINT,
-                "E_DATUM" => DATUM_HINT,
-                "E_TOPO_COTA" => {
+            let code = e.code();
+            let pista = match code {
+                ErrorCode::Crs => CRS_HINT,
+                ErrorCode::CrsOutOfArea => AREA_HINT,
+                ErrorCode::Datum => DATUM_HINT,
+                ErrorCode::TopoElevation => {
                     "Una cota así no es terreno: si la malla usa un valor «sin dato» (−9999, −32768…), declárelo en `malla.sin_dato`; si los puntos vienen en otra unidad, conviértalos a metros en la traducción (references/topografia.md). Redes no recorta ni descarta cotas."
                 }
-                "E_SUPERFICIE_NO_EXISTE" | "E_SUPERFICIE_AMBIGUA" | "E_SUPERFICIE_NOMBRE" => {
+                ErrorCode::SurfaceMissing
+                | ErrorCode::SurfaceAmbiguous
+                | ErrorCode::SurfaceName => {
                     "Vea las superficies con `redes superficie listar`; --superficie crea una nueva si no se pide --agregar."
                 }
-                "E_SUPERFICIE_AGREGAR" => {
+                ErrorCode::SurfaceMerge => {
                     "Importe la superficie entera de nuevo (sin --agregar) con todos sus puntos, o junte los dos levantamientos en un solo redes.topografia/1 con la skill (references/topografia.md)."
                 }
-                "E_TOPO_PUNTO" if asked.add => {
+                ErrorCode::TopoPoint if asked.add => {
                     "Con --agregar, los números de punto del archivo no pueden repetir los de la superficie: renumere la ampliación en la traducción (references/topografia.md)."
                 }
-                "E_LAS_LAZ" => {
+                ErrorCode::LasCompressed => {
                     "Descomprima la nube fuera de Redes (`pdal translate nube.laz nube.las` o `laszip -i nube.laz -o nube.las`) e importe el .las (references/topografia.md §LAS)."
                 }
-                "E_LAS_FORMATO" => {
+                ErrorCode::LasFormat => {
                     "Redes lee LAS 1.2, 1.3 y 1.4 del estándar ASPRS (formatos de punto 0 a 10). Convierta la nube con PDAL o LAStools a una de esas versiones (references/topografia.md §LAS)."
                 }
-                "E_LAS_SIN_CLASES" => {
+                ErrorCode::LasNoClasses => {
                     "Redes no clasifica la nube: pida la clasificación a quien la entregó o hágala fuera (PDAL, LAStools), o diga qué clases son suelo con --clases (references/topografia.md §LAS)."
                 }
-                "E_ARG_INVALID" => CLOUD_HINT,
+                ErrorCode::ArgInvalid => CLOUD_HINT,
                 _ => {
                     "La topografía entra solo como `redes.topografia/1`. Tradúzcala con la skill `skills/redes-ingesta` (references/topografia.md): el mensaje dice qué punto, línea o polígono no cuadra; corríjalo en la traducción o pregunte al usuario, nunca lo adivine."
                 }
             };
-            Envelope::fail(
-                COMMAND,
-                vec![Diagnostic::new(&code, Severity::Error, e).hint(pista)],
-            )
+            Envelope::fail(COMMAND, vec![Diagnostic::from(&e).hint(pista)])
         }
     }
 }
@@ -2305,34 +2129,32 @@ fn import_orthophoto(
                 .with_diagnostics(warnings)
         }
         Err(e) => {
-            let code = e.split(':').next().unwrap_or("E_ORTOFOTO").to_string();
-            let hint = match code.as_str() {
-                "E_CRS" => CRS_HINT,
-                "E_CRS_FUERA_DE_AREA" => AREA_HINT,
-                "E_ORTOFOTO_GEORREF" => {
+            let code = e.code();
+            let hint = match code {
+                ErrorCode::Crs => CRS_HINT,
+                ErrorCode::CrsOutOfArea => AREA_HINT,
+                ErrorCode::OrthophotoGeoref => {
                     "La ortofoto necesita su georreferencia: el world file que entregó quien la hizo (.pgw, .jgw, .tfw o .wld junto a la imagen, o --world) o un GeoTIFF con sus etiquetas. Si no la trae, pídala (o gdal_translate -of GTiff desde el original georreferenciado); Redes no la supone ni la ajusta a ojo."
                 }
-                "E_ORTOFOTO_GRANDE" => {
+                ErrorCode::OrthophotoTooLarge => {
                     "Pártala en hojas (gdal_retile) o bájele la resolución (gdal_translate -outsize o -tr) fuera de la app e importe la que cubre la obra."
                 }
                 _ => {
                     "Entregue PNG, JPEG o GeoTIFF RGB(A) de 8 bits; otro formato (ECW, JP2, MrSID, TIFF de 16 bits) se convierte fuera de la app (gdal_translate -ot Byte -of PNG) con su world file (-co WORLDFILE=YES). Ver skills/redes-ingesta/references/ortofoto.md."
                 }
             };
-            Envelope::fail(
-                COMMAND,
-                vec![Diagnostic::new(&code, Severity::Error, e).hint(hint)],
-            )
+            Envelope::fail(COMMAND, vec![Diagnostic::from(&e).hint(hint)])
         }
     }
 }
 
 /// `proyecto cadena --ortofoto-sintetica`: paints the demo's synthetic orthophoto beside the
 /// project and imports it like any delivery, saying it is synthetic.
-fn add_synthetic_orthophoto(p: &mut Project, project: &Path, m_px: f64) -> Result<(), String> {
+fn add_synthetic_orthophoto(p: &mut Project, project: &Path, m_px: f64) -> Result<(), RedesError> {
     if !(m_px.is_finite() && m_px > 0.0) {
-        return Err(format!(
-            "E_ARG_INVALID: --ortofoto-sintetica {m_px}: se esperan metros por píxel mayores que 0"
+        return Err(redes_err!(
+            ArgInvalid,
+            "--ortofoto-sintetica {m_px}: se esperan metros por píxel mayores que 0"
         ));
     }
     let stem = project
@@ -2387,16 +2209,13 @@ fn import_catalogue(
             }
         })),
         Err(e) => {
-            let code = e.split(':').next().unwrap_or("E_FMT_PARSE").to_string();
-            let hint = if code == "E_CATALOGO_ASIGNACION" {
+            let code = e.code();
+            let hint = if code == ErrorCode::CatalogueAssignment {
                 "La asignación la dice la entrega: `--zona` nombra una zona de `zonas` del plan (impórtelo antes) y `--tramos` códigos de tramos o accesorios de esa red que declaran el material del catálogo. Si no casan, pregunte al ingeniero; no se ajusta."
             } else {
                 "El catálogo entra solo como `redes.catalogo/1`. Tradúzcalo con la skill `skills/redes-catalogo` desde la ficha técnica del fabricante: el mensaje dice qué campo y qué DN no cuadran. Lo que la ficha no publica se declara `no_publicado`; si falta, pregunte al ingeniero, nunca lo invente."
             };
-            Envelope::fail(
-                COMMAND,
-                vec![Diagnostic::new(&code, Severity::Error, e).hint(hint)],
-            )
+            Envelope::fail(COMMAND, vec![Diagnostic::from(&e).hint(hint)])
         }
     }
 }
@@ -2453,7 +2272,7 @@ fn export_target(
     p: &Project,
     args: &TargetCrsArgs,
     projected_only: bool,
-) -> Result<Option<redes_core::crs::Reprojection>, String> {
+) -> Result<Option<redes_core::crs::Reprojection>, RedesError> {
     let Some(asked) = &args.crs else {
         return Ok(None);
     };
@@ -2469,27 +2288,22 @@ fn export_target(
 const NEW_PROJECT_CRS_HINT: &str = "Diga el CRS del proyecto con --crs: un código EPSG de la tabla (p. ej. EPSG:32717 para WGS 84 / UTM 17S, EPSG:31977 para SIRGAS 2000 / UTM 17S, EPSG:24877 para PSAD56 / UTM 17S), una cadena PROJ o un WKT. Si no lo sabe, pregunte a quien hizo el diseño. SIRGAS-ECU no tiene código EPSG: confirme con quien lo entregó antes de usar EPSG:31977. TMQ (Quito) solo entra como cadena PROJ o WKT completa que dé el usuario. Lista completa: `redes esquema` (crs.admitidos).";
 
 /// The project's CRS is never assumed (D25): without `--crs` there is no project.
-fn declared_project_crs(flag: Option<&str>) -> Result<String, String> {
+fn declared_project_crs(flag: Option<&str>) -> Result<String, RedesError> {
     let Some(flag) = flag.filter(|f| !f.trim().is_empty()) else {
-        return Err(
-            "E_CRS: proyecto nuevo necesita --crs: Redes no supone el sistema de coordenadas del proyecto".into(),
-        );
+        return Err(redes_err!(
+            Crs,
+            "proyecto nuevo necesita --crs: Redes no supone el sistema de coordenadas del proyecto"
+        ));
     };
     redes_core::crs::Crs::parse_projected(flag).map(|c| c.id)
 }
 
-fn new_project_crs_failure(message: String) -> Envelope {
-    Envelope::fail(
-        "proyecto.nuevo",
-        vec![Diagnostic::new("E_CRS", Severity::Error, message).hint(NEW_PROJECT_CRS_HINT)],
-    )
+fn new_project_crs_failure(e: &RedesError) -> Envelope {
+    Envelope::from_error("proyecto.nuevo", e, NEW_PROJECT_CRS_HINT)
 }
 
-fn crs_failure(command: &str, message: String) -> Envelope {
-    Envelope::fail(
-        command,
-        vec![Diagnostic::new("E_CRS", Severity::Error, message).hint(CRS_HINT)],
-    )
+fn crs_failure(command: &str, e: &RedesError) -> Envelope {
+    Envelope::from_error(command, e, CRS_HINT)
 }
 
 fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
@@ -2503,7 +2317,7 @@ fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
         } => {
             let to = match export_target(p, &crs, true) {
                 Ok(to) => to,
-                Err(e) => return crs_failure("exportar.dxf", e),
+                Err(e) => return crs_failure("exportar.dxf", &e),
             };
             let out_crs = to.as_ref().map_or(p.crs.clone(), |r| r.target.id.clone());
             let reprojection = to
@@ -2597,7 +2411,7 @@ fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
             };
             let bytes = match redes_core::gltf::exportar_glb(p, opts) {
                 Ok(bytes) => bytes,
-                Err(e) => return io_error("exportar.gltf", &format!("E_IO_TOO_LARGE: {e}")),
+                Err(e) => return io_error("exportar.gltf", &redes_err!(IoTooLarge, "{e}")),
             };
             if dry {
                 return Envelope::ok("exportar.gltf").with_data(json!({
@@ -2615,13 +2429,13 @@ fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
                         "primitivas": redes_core::gltf::contar_primitivas(p, !sin_terreno),
                     }))
                     .with_artifact("glb", &salida.display().to_string()),
-                Err(e) => io_error("exportar.gltf", &e.to_string()),
+                Err(e) => io_error("exportar.gltf", &RedesError::io_at(&salida, &e)),
             }
         }
         ExportarCmd::Geojson { salida, crs } => {
             let to = match export_target(p, &crs, false) {
                 Ok(to) => to,
-                Err(e) => return crs_failure("exportar.geojson", e),
+                Err(e) => return crs_failure("exportar.geojson", &e),
             };
             let out_crs = to.as_ref().map_or(p.crs.clone(), |r| r.target.id.clone());
             let reprojection = to
@@ -2674,4 +2488,79 @@ fn slug(s: &str) -> String {
 fn round(v: f64, d: i32) -> f64 {
     let f = 10f64.powi(d);
     (v * f).round() / f
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_catalogue_is_the_table_the_envelope_reads() {
+        for (code, _, exit) in error_catalogue() {
+            let d = Diagnostic::new(code, Severity::Error, "x");
+            if code.starts_with("E_") {
+                assert_eq!(redes_core::envelope::exit_for(&d), exit, "{code}");
+                assert_ne!(exit, 0, "{code}");
+            } else {
+                assert_eq!(exit, 0, "{code}");
+            }
+        }
+        let published: Vec<&str> = error_catalogue().iter().map(|c| c.0).collect();
+        for code in ErrorCode::ALL {
+            assert!(published.contains(&code.as_str()), "{code}");
+        }
+    }
+
+    #[test]
+    fn every_code_the_cli_writes_is_in_the_table() {
+        let sources = [
+            include_str!("main.rs"),
+            include_str!("acta.rs"),
+            include_str!("diff.rs"),
+            include_str!("ficha.rs"),
+            include_str!("hornear.rs"),
+            include_str!("observaciones.rs"),
+            include_str!("perfil.rs"),
+            include_str!("reimportar.rs"),
+            include_str!("superficie.rs"),
+            include_str!("validar.rs"),
+        ];
+        for text in sources {
+            for (i, _) in text.match_indices("\"E_") {
+                let code: String = text[i + 1..]
+                    .chars()
+                    .take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == '_')
+                    .collect();
+                let bare_prefix = code == "E_";
+                assert!(
+                    bare_prefix || ErrorCode::from_code(&code).is_some(),
+                    "{code}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_hint_follows_the_typed_code_not_the_message() {
+        let schema = RedesError::new(ErrorCode::ProjectSchema, "E_IO_NOT_FOUND: texto engañoso");
+        let env = io_error("proyecto.abrir", &schema);
+        let d = &env.diagnostics[0];
+        assert_eq!(d.code, "E_PROJ_SCHEMA");
+        assert_eq!(env.exit_code(), redes_core::envelope::exit::NOT_FOUND);
+        assert!(d.hint.as_deref().is_some_and(|h| h.contains("Regenere")));
+
+        let denied = RedesError::io_at(
+            Path::new("x.redes"),
+            &std::io::Error::from(std::io::ErrorKind::PermissionDenied),
+        );
+        let env = io_error("proyecto.abrir", &denied);
+        assert_eq!(env.diagnostics[0].code, "E_IO_PERMISSION");
+        assert_eq!(env.exit_code(), redes_core::envelope::exit::IO);
+        assert!(
+            env.diagnostics[0]
+                .hint
+                .as_deref()
+                .is_some_and(|h| h.contains("ruta"))
+        );
+    }
 }

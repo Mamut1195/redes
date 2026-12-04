@@ -6,6 +6,8 @@
 //! decoder is in the workspace (D21). Thinning is never silent: only with `--paso`, and the
 //! envelope and `fuentes` say so.
 
+use crate::error::RedesError;
+use crate::redes_err;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io::{BufReader, Read, Seek, SeekFrom};
@@ -220,8 +222,8 @@ pub fn class_name(class: u8) -> &'static str {
     }
 }
 
-fn fmt_error(why: impl std::fmt::Display) -> String {
-    format!("E_LAS_FORMATO: {why}")
+fn fmt_error(why: impl std::fmt::Display) -> RedesError {
+    redes_err!(LasFormat, "{why}")
 }
 
 /// Bytes of a point record of each format, without extra bytes (LAS 1.4 R15, §2.6).
@@ -278,7 +280,7 @@ fn text_at(b: &[u8], at: usize, len: usize) -> String {
     String::from_utf8_lossy(&raw[..end]).trim().to_string()
 }
 
-fn read_header(file: &mut impl Read, file_len: u64) -> Result<Header, String> {
+fn read_header(file: &mut impl Read, file_len: u64) -> Result<Header, RedesError> {
     let mut b = vec![0u8; HEADER_LEN_12];
     file.read_exact(&mut b)
         .map_err(|_| fmt_error("el archivo es más corto que una cabecera LAS"))?;
@@ -339,7 +341,7 @@ fn read_header(file: &mut impl Read, file_len: u64) -> Result<Header, String> {
     Ok(header)
 }
 
-fn check_header(h: &Header, file_len: u64) -> Result<(), String> {
+fn check_header(h: &Header, file_len: u64) -> Result<(), RedesError> {
     if h.format & 0xC0 != 0 {
         return Err(laz_error());
     }
@@ -379,8 +381,11 @@ fn check_header(h: &Header, file_len: u64) -> Result<(), String> {
     Ok(())
 }
 
-fn laz_error() -> String {
-    "E_LAS_LAZ: nube LAZ (comprimida): Redes lee LAS sin comprimir; descomprímala fuera (`pdal translate nube.laz nube.las` o `laszip -i nube.laz -o nube.las`, references/topografia.md) e importe el .las".into()
+fn laz_error() -> RedesError {
+    redes_err!(
+        LasCompressed,
+        "nube LAZ (comprimida): Redes lee LAS sin comprimir; descomprímala fuera (`pdal translate nube.laz nube.las` o `laszip -i nube.laz -o nube.las`, references/topografia.md) e importe el .las"
+    )
 }
 
 /// What the variable-length records say: CRS and vertical datum, and whether it is LAZ.
@@ -415,7 +420,7 @@ impl Records {
     }
 }
 
-fn read_records(file: &mut (impl Read + Seek), h: &Header) -> Result<Records, String> {
+fn read_records(file: &mut (impl Read + Seek), h: &Header) -> Result<Records, RedesError> {
     let mut records = Records::default();
     file.seek(SeekFrom::Start(u64::from(h.header_size)))
         .map_err(fmt_error)?;
@@ -591,7 +596,7 @@ fn resolve_crs(
     declared: &Declared,
     given: &SourceCrs,
     warnings: &mut Vec<String>,
-) -> Result<(String, SourceCrs, String), String> {
+) -> Result<(String, SourceCrs, String), RedesError> {
     let given_crs = given
         .crs
         .as_deref()
@@ -620,9 +625,11 @@ fn resolve_crs(
                     format!("{} = --crs", declared.origin),
                 ));
             }
-            Err(format!(
-                "E_CRS: la nube LAS declara {} ({}) y la orden pide {asked}; quite --crs o corrija el archivo",
-                file_crs.id, declared.origin
+            Err(redes_err!(
+                Crs,
+                "la nube LAS declara {} ({}) y la orden pide {asked}; quite --crs o corrija el archivo",
+                file_crs.id,
+                declared.origin
             ))
         }
     }
@@ -634,7 +641,7 @@ fn resolve_vertical(
     declared: &Declared,
     asked: Option<VerticalDatum>,
     warnings: &mut Vec<String>,
-) -> Result<(VerticalDatum, String), String> {
+) -> Result<(VerticalDatum, String), RedesError> {
     let from_file = declared.vertical_code.and_then(vertical_datum_of);
     if let (Some(code), None) = (declared.vertical_code, from_file) {
         warnings.push(format!(
@@ -642,8 +649,9 @@ fn resolve_vertical(
         ));
     }
     match (from_file, asked) {
-        (Some(f), Some(a)) if f != a => Err(format!(
-            "E_DATUM: la nube LAS declara cotas en {} y la orden pide {}; quite --datum-vertical o corrija el archivo",
+        (Some(f), Some(a)) if f != a => Err(redes_err!(
+            Datum,
+            "la nube LAS declara cotas en {} y la orden pide {}; quite --datum-vertical o corrija el archivo",
             f.label(),
             a.label()
         )),
@@ -701,7 +709,7 @@ fn for_each_record(
     file: &mut (impl Read + Seek),
     h: &Header,
     mut each: impl FnMut(u64, Record),
-) -> Result<(), String> {
+) -> Result<(), RedesError> {
     file.seek(SeekFrom::Start(u64::from(h.offset_to_points)))
         .map_err(fmt_error)?;
     let len = usize::from(h.record_len);
@@ -761,24 +769,23 @@ pub fn read_cloud(
     path: &Path,
     options: &LasOptions,
     given: &SourceCrs,
-) -> Result<LasCloud, String> {
+) -> Result<LasCloud, RedesError> {
     if let Some(step) = options.step_m
         && !(step.is_finite() && step > 0.0)
     {
-        return Err(format!(
-            "E_ARG_INVALID: --paso {step}; debe ser un lado de celda en metros mayor que 0"
+        return Err(redes_err!(
+            ArgInvalid,
+            "--paso {step}; debe ser un lado de celda en metros mayor que 0"
         ));
     }
     if options.thinning_rule == ThinningRule::Lowest && options.step_m.is_none() {
-        return Err(
-            "E_ARG_INVALID: --paso-mas-bajo elige el punto de cada celda de --paso; sin --paso no se aligera".into(),
-        );
+        return Err(redes_err!(
+            ArgInvalid,
+            "--paso-mas-bajo elige el punto de cada celda de --paso; sin --paso no se aligera"
+        ));
     }
-    let file = std::fs::File::open(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
-    let file_len = file
-        .metadata()
-        .map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?
-        .len();
+    let file = std::fs::File::open(path).map_err(|e| RedesError::io(&e))?;
+    let file_len = file.metadata().map_err(|e| RedesError::io(&e))?.len();
     let mut file = BufReader::with_capacity(1 << 20, file);
     let mut head = [0u8; 4];
     file.read_exact(&mut head).ok();
@@ -810,9 +817,10 @@ pub fn read_cloud(
             .filter_map(|c| Crs::parse(c).ok())
             .any(|c| c.is_geographic());
         if in_degrees {
-            return Err(
-                "E_ARG_INVALID: --paso es un lado en metros y la nube viene en grados; reproyéctela en origen o importe sin --paso".into(),
-            );
+            return Err(redes_err!(
+                ArgInvalid,
+                "--paso es un lado en metros y la nube viene en grados; reproyéctela en origen o importe sin --paso"
+            ));
         }
     }
 
@@ -873,8 +881,9 @@ pub fn read_cloud(
             .filter(|&c| by_class[usize::from(c)] > 0)
             .map(|c| format!("{c} ({}): {}", class_name(c), by_class[usize::from(c)]))
             .collect();
-        return Err(format!(
-            "E_LAS_SIN_CLASES: ningún punto de la clase {} entre los {} del archivo (retenidos {withheld}); el archivo trae {}. Redes no clasifica la nube: clasifíquela en origen (PDAL, LAStools) o pida otras clases con --clases",
+        return Err(redes_err!(
+            LasNoClasses,
+            "ningún punto de la clase {} entre los {} del archivo (retenidos {withheld}); el archivo trae {}. Redes no clasifica la nube: clasifíquela en origen (PDAL, LAStools) o pida otras clases con --clases",
             names.join(", "),
             header.count,
             if present.is_empty() {

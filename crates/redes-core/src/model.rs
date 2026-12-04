@@ -9,6 +9,8 @@
 //! - Todo valor numérico de diseño se guarda en `resultados` con la app de la que vino; el
 //!   visor lo muestra y **no lo recalcula**.
 
+use crate::error::RedesError;
+use crate::redes_err;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -705,7 +707,7 @@ impl Project {
     /// D11: nodos y tramos vivos comparten un único espacio de códigos (la CLI direcciona por
     /// `--codigo` sin tipo y `project_io` exige la unicidad entre ambos al abrir). Un código dado
     /// de baja sí se puede reutilizar.
-    fn codigo_libre(&self, code: &str) -> Result<(), String> {
+    fn codigo_libre(&self, code: &str) -> Result<(), RedesError> {
         let usa = if self.node_by_code(code).is_some() {
             "un nodo"
         } else if self.link_by_code(code).is_some() {
@@ -713,19 +715,22 @@ impl Project {
         } else {
             return Ok(());
         };
-        Err(format!(
-            "E_STATE_DUPLICATE_NAME: código duplicado {code} (ya lo usa {usa})"
+        Err(redes_err!(
+            StateDuplicateName,
+            "código duplicado {code} (ya lo usa {usa})"
         ))
     }
 
     /// Añade un nodo. Solo valida estructura: familia, subtipo y código único (D11).
-    pub fn add_node(&mut self, mut node: Node) -> Result<ElementId, String> {
-        let def =
-            family(&node.family).ok_or_else(|| format!("familia desconocida: {}", node.family))?;
+    pub fn add_node(&mut self, mut node: Node) -> Result<ElementId, RedesError> {
+        let def = family(&node.family)
+            .ok_or_else(|| redes_err!(ArgInvalid, "familia desconocida: {}", node.family))?;
         if def.ty(&node.ty).is_none() {
-            return Err(format!(
+            return Err(redes_err!(
+                ArgInvalid,
                 "subtipo '{}' no existe en {}",
-                node.ty, node.family
+                node.ty,
+                node.family
             ));
         }
         self.asegurar_indice();
@@ -741,21 +746,29 @@ impl Project {
     }
 
     /// Añade un arco entre dos nodos existentes.
-    pub fn add_link(&mut self, mut link: Link) -> Result<ElementId, String> {
-        let def =
-            family(&link.family).ok_or_else(|| format!("familia desconocida: {}", link.family))?;
+    pub fn add_link(&mut self, mut link: Link) -> Result<ElementId, RedesError> {
+        let def = family(&link.family)
+            .ok_or_else(|| redes_err!(ArgInvalid, "familia desconocida: {}", link.family))?;
         if def.ty(&link.ty).is_none() {
-            return Err(format!(
+            return Err(redes_err!(
+                ArgInvalid,
                 "subtipo '{}' no existe en {}",
-                link.ty, link.family
+                link.ty,
+                link.family
             ));
         }
         self.asegurar_indice();
         if link.from == link.to {
-            return Err("E_TOPO_SELF_LOOP: el arco empieza y termina en el mismo nodo".into());
+            return Err(redes_err!(
+                TopoSelfLoop,
+                "el arco empieza y termina en el mismo nodo"
+            ));
         }
         if self.node(link.from).is_none() || self.node(link.to).is_none() {
-            return Err("E_TOPO_ORPHAN_LINK: el arco apunta a un nodo inexistente".into());
+            return Err(redes_err!(
+                TopoOrphanLink,
+                "el arco apunta a un nodo inexistente"
+            ));
         }
         if link.code.is_empty() {
             link.code = self.next_code(&link.family);
@@ -778,13 +791,16 @@ impl Project {
         });
     }
 
-    pub fn remove(&mut self, id: ElementId) -> Result<(), String> {
+    pub fn remove(&mut self, id: ElementId) -> Result<(), RedesError> {
         // Una baja no cambia el índice (guarda también los borrados y filtra al leer, F14-01);
         // solo se rehace si alguien tocó los vectores a mano.
         self.asegurar_indice();
         if let Some(i) = self.pos_nodo(id, false) {
             if self.tramos_de(id).next().is_some() {
-                return Err("E_STATE_REFERENCED: el nodo tiene arcos conectados".into());
+                return Err(redes_err!(
+                    StateReferenced,
+                    "el nodo tiene arcos conectados"
+                ));
             }
             self.nodes[i].deleted = true;
             return Ok(());
@@ -793,7 +809,7 @@ impl Project {
             self.links[i].deleted = true;
             return Ok(());
         }
-        Err("E_STATE_NOT_FOUND".into())
+        Err(redes_err!(StateNotFound, "no hay ningún objeto con ese id"))
     }
 
     pub fn bbox(&self) -> Bbox {
@@ -1038,16 +1054,24 @@ mod tests {
         let a = pozo(&mut p, 0.0, 0.0, 100.0);
         let b = pozo(&mut p, 10.0, 0.0, 99.0);
         let err = p.add_link(tramo("PZ-001", a, b)).unwrap_err();
-        assert!(err.starts_with("E_STATE_DUPLICATE_NAME"), "{err}");
-        assert!(err.contains("nodo"), "{err}");
+        assert_eq!(
+            err.code(),
+            crate::error::ErrorCode::StateDuplicateName,
+            "{err}"
+        );
+        assert!(err.to_string().contains("nodo"), "{err}");
         // Sin distinguir mayúsculas, como el resto de búsquedas por código.
         assert!(p.add_link(tramo("pz-002", a, b)).is_err());
         let t = p.add_link(tramo("CL-001", a, b)).unwrap();
         let mut n = p.node(a).unwrap().clone();
         n.code = "CL-001".into();
         let err = p.add_node(n.clone()).unwrap_err();
-        assert!(err.starts_with("E_STATE_DUPLICATE_NAME"), "{err}");
-        assert!(err.contains("tramo"), "{err}");
+        assert_eq!(
+            err.code(),
+            crate::error::ErrorCode::StateDuplicateName,
+            "{err}"
+        );
+        assert!(err.to_string().contains("tramo"), "{err}");
         // Dado de baja el tramo, su código queda libre para un nodo.
         p.links.iter_mut().find(|l| l.id == t).unwrap().deleted = true;
         p.add_node(n).expect("código de un tramo borrado");

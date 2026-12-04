@@ -32,7 +32,7 @@ fn dxf_rechazado(nombre: &str, contenido: &str) -> String {
     assert_eq!(p.count(), 0, "{nombre}: no entra nada");
     assert!(p.fuentes.is_empty(), "{nombre}: no anota fuente");
     assert_eq!(p.revision, revision, "{nombre}: no toca la revisión");
-    err
+    err.to_string()
 }
 
 /// Un DXF de CAD con pozos y un colector en capas con nombre, pero sin `REDES_INFO`.
@@ -466,7 +466,11 @@ fn plan_crs(crs: Option<&str>, e: f64, n: f64) -> serde_json::Value {
 }
 
 /// Importa el plan en `p`; si falla, comprueba que no tocó nada.
-fn importa_en(p: &mut Project, nombre: &str, plan: serde_json::Value) -> Result<(), String> {
+fn importa_en(
+    p: &mut Project,
+    nombre: &str,
+    plan: serde_json::Value,
+) -> Result<(), redes_core::error::RedesError> {
     // Tests run in parallel and several build the same base project: each file is its own.
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -570,7 +574,7 @@ fn un_plan_en_psad56_sin_transformacion_se_detiene_y_pregunta() {
     let mut p = proyecto_17s_con_objetos();
     let err = importa_en(&mut p, "psad56-sin", plan_psad56(None)).unwrap_err();
     assert!(
-        err.starts_with("E_CRS:") && err.contains("EPSG:3990"),
+        err.to_string().starts_with("E_CRS:") && err.to_string().contains("EPSG:3990"),
         "{err}"
     );
 }
@@ -610,7 +614,8 @@ fn un_plan_sin_crs_usa_el_de_la_orden_y_uno_distinto_de_la_orden_da_e_crs() {
     let err = redes_core::ingest::import_plan_from(&mut q, &ruta, &given).unwrap_err();
     let _ = std::fs::remove_file(&ruta);
     assert!(
-        err.starts_with("E_CRS:") && err.contains("la orden pide «EPSG:32717»"),
+        err.to_string().starts_with("E_CRS:")
+            && err.to_string().contains("la orden pide «EPSG:32717»"),
         "{err}"
     );
 }
@@ -628,7 +633,7 @@ fn un_plan_sin_crs_o_con_crs_fuera_de_la_tabla_da_e_crs() {
         let mut p = Project::new(nombre, "EPSG:32717");
         let err =
             importa_en(&mut p, nombre, plan_crs(crs, 760_000.0, 9_796_000.0)).expect_err(nombre);
-        assert!(err.starts_with("E_CRS:"), "{nombre}: {err}");
+        assert!(err.to_string().starts_with("E_CRS:"), "{nombre}: {err}");
     }
 }
 
@@ -636,8 +641,8 @@ fn un_plan_sin_crs_o_con_crs_fuera_de_la_tabla_da_e_crs() {
 fn un_plan_en_grados_da_e_crs_legible() {
     let mut p = Project::new("grados", "EPSG:32717");
     let err = importa_en(&mut p, "grados", plan_crs(Some("EPSG:32717"), -78.5, -0.2)).unwrap_err();
-    assert!(err.starts_with("E_CRS:"), "{err}");
-    assert!(err.contains("lon/lat"), "dice por qué: {err}");
+    assert!(err.to_string().starts_with("E_CRS:"), "{err}");
+    assert!(err.to_string().contains("lon/lat"), "dice por qué: {err}");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -652,7 +657,7 @@ fn plan_rechazado(nombre: &str, plan: serde_json::Value) -> String {
     let _ = std::fs::remove_file(&ruta);
     assert_eq!(p.count(), 0, "{nombre}: no entra nada");
     assert!(p.fuentes.is_empty());
-    err
+    err.to_string()
 }
 
 fn dos_pozos() -> Vec<serde_json::Value> {
@@ -1021,7 +1026,7 @@ fn a_retired_key_is_discarded_not_translated() {
     );
     assert_eq!(
         rep.descartados,
-        ["nodo CP-1: subtipo 'toma_rio' no existe en agua.captacion"]
+        ["nodo CP-1: E_ARG_INVALID: subtipo 'toma_rio' no existe en agua.captacion"]
     );
 }
 
@@ -1078,7 +1083,7 @@ fn el_dxf_en_psad56_vuelve_al_mismo_sitio_y_declara_su_crs() {
     );
     let geographic = redes_core::crs::export_reprojection(&p.crs, "EPSG:4326", None, true);
     assert!(
-        geographic.unwrap_err().contains("geográfico"),
+        geographic.unwrap_err().to_string().contains("geográfico"),
         "a DXF stays in metres"
     );
 }
@@ -1094,7 +1099,7 @@ fn un_dxf_sin_crs_pide_crs_y_entra_con_la_orden() {
     std::fs::write(&ruta, sin).unwrap();
     let mut d = Project::new("vuelta", "EPSG:32717");
     let err = redes_core::ingest::import_dxf(&mut d, &ruta).unwrap_err();
-    assert!(err.starts_with("E_CRS:"), "{err}");
+    assert!(err.to_string().starts_with("E_CRS:"), "{err}");
     let given = redes_core::ingest::SourceCrs {
         crs: Some("EPSG:32717".into()),
         ..Default::default()

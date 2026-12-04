@@ -7,6 +7,8 @@
 //! kept in the manifest and added up for the whole project. Nothing is priced (D3) and nothing is
 //! filled in: a component whose quantity no datum gives stays `—` with its reason.
 
+use crate::error::RedesError;
+use crate::redes_err;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
@@ -307,13 +309,17 @@ pub struct PieceBreakdown {
 }
 
 /// Reads the breakdown the recipe wrote and checks it against the recipe's contract.
-pub fn read_piece_breakdown(bytes: &[u8], contract: &Contract) -> Result<Vec<Component>, String> {
-    let text = std::str::from_utf8(bytes).map_err(|e| format!("E_DESPIECE_INVALIDO: {e}"))?;
+pub fn read_piece_breakdown(
+    bytes: &[u8],
+    contract: &Contract,
+) -> Result<Vec<Component>, RedesError> {
+    let text = std::str::from_utf8(bytes).map_err(|e| redes_err!(BreakdownInvalid, "{e}"))?;
     let doc: PieceBreakdown = serde_json::from_str(text.trim_start_matches('\u{feff}'))
-        .map_err(|e| format!("E_DESPIECE_INVALIDO: {e}"))?;
+        .map_err(|e| redes_err!(BreakdownInvalid, "{e}"))?;
     if doc.schema != BREAKDOWN_SCHEMA {
-        return Err(format!(
-            "E_DESPIECE_INVALIDO: esquema {} (se espera {BREAKDOWN_SCHEMA})",
+        return Err(redes_err!(
+            BreakdownInvalid,
+            "esquema {} (se espera {BREAKDOWN_SCHEMA})",
             doc.schema
         ));
     }
@@ -321,7 +327,7 @@ pub fn read_piece_breakdown(bytes: &[u8], contract: &Contract) -> Result<Vec<Com
     if problems.is_empty() {
         Ok(doc.components)
     } else {
-        Err(format!("E_DESPIECE_INVALIDO: {}", problems.join("; ")))
+        Err(redes_err!(BreakdownInvalid, "{}", problems.join("; ")))
     }
 }
 

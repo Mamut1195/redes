@@ -23,33 +23,11 @@ pub enum SuperficieCmd {
 }
 
 /// Own error codes, for `redes esquema`.
-pub const CODIGOS: &[(&str, &str, i32)] = &[
-    (
-        "E_SUPERFICIE_NO_EXISTE",
-        "superficie: no hay ninguna con ese nombre (el mensaje lista las del proyecto)",
-        1,
-    ),
-    (
-        NO_REFERENCE,
-        "aviso: el proyecto tiene varias superficies y ninguna es la de referencia; ninguna cota se lee del terreno hasta elegirla (superficie referencia)",
-        0,
-    ),
-    (
-        "E_SUPERFICIE_NOMBRE",
-        "superficie: nombre vacío, de más de 64 caracteres o con caracteres de control, o dos superficies con el mismo nombre en el .redes",
-        1,
-    ),
-    (
-        "E_SUPERFICIE_AMBIGUA",
-        "superficie: el proyecto tiene varias y ninguna es la de referencia; importar topografia necesita --superficie",
-        1,
-    ),
-    (
-        "E_SUPERFICIE_AGREGAR",
-        "importar topografia --agregar: la superficie no guarda los puntos de su levantamiento, una de las dos es una malla de elevación o las dos traen contorno",
-        1,
-    ),
-];
+pub const WARNING_CODES: &[(&str, &str, i32)] = &[(
+    NO_REFERENCE,
+    "aviso: el proyecto tiene varias superficies y ninguna es la de referencia; ninguna cota se lee del terreno hasta elegirla (superficie referencia)",
+    0,
+)];
 
 /// Warning of `validar` and `perfil` when several surfaces have no reference (F21-07).
 pub const NO_REFERENCE: &str = "W_SUPERFICIE_SIN_REFERENCIA";
@@ -107,15 +85,10 @@ pub fn ejecutar(p: &mut Project, cmd: &SuperficieCmd, dry: bool) -> Envelope {
                 None => env,
             }
         }
-        Err(e) => {
-            let code = e.split(':').next().unwrap_or("E_SUPERFICIE_NO_EXISTE");
-            Envelope::fail(
-                command,
-                vec![
-                    Diagnostic::new(code, Severity::Error, e.clone())
-                        .hint("Vea los nombres con `redes superficie listar`."),
-                ],
-            )
-        }
+        Err(e) => Envelope::from_error(
+            command,
+            &e,
+            "Vea los nombres con `redes superficie listar`.",
+        ),
     }
 }

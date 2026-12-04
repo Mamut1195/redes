@@ -6,8 +6,10 @@ use std::path::PathBuf;
 
 use clap::Args;
 use redes_core::diff::Opciones;
-use redes_core::envelope::{Diagnostic, Envelope, Severity};
+use redes_core::envelope::Envelope;
+use redes_core::error::{ErrorCode, RedesError};
 use redes_core::model::Project;
+use redes_core::redes_err;
 use redes_core::reimportar::{Formato, Informe, preparar};
 use serde_json::json;
 
@@ -34,18 +36,8 @@ pub struct ReimportarArgs {
     pub calidad: crate::QualityArgs,
 }
 
-/// Códigos de error propios, para `redes esquema`.
-pub const CODIGOS: &[(&str, &str, i32)] = &[(
-    "E_STATE_BAJAS_CON_REVISION",
-    "reimportar: la entrega ya no trae objetos con revisión; se aceptan con --aceptar-bajas",
-    3,
-)];
-
-fn falla(code: &str, msg: String, pista: &str) -> Envelope {
-    Envelope::fail(
-        CMD,
-        vec![Diagnostic::new(code, Severity::Error, msg).hint(pista)],
-    )
+fn falla(e: RedesError, pista: &str) -> Envelope {
+    Envelope::from_error(CMD, &e, pista)
 }
 
 pub fn ejecutar(p: &mut Project, a: &ReimportarArgs, dry: bool) -> Envelope {
@@ -55,22 +47,20 @@ pub fn ejecutar(p: &mut Project, a: &ReimportarArgs, dry: bool) -> Envelope {
         Some("dxf") => Formato::Dxf,
         Some(otro) => {
             return falla(
-                "E_ARG_INVALID",
-                format!("E_ARG_INVALID: --formato admite `plan` o `dxf`, no `{otro}`"),
+                redes_err!(ArgInvalid, "--formato admite `plan` o `dxf`, no `{otro}`"),
                 "Omítalo para deducirlo de la extensión.",
             );
         }
     };
     if !a.tolerancia_pos.is_finite() || a.tolerancia_pos < 0.0 {
         return falla(
-            "E_ARG_INVALID",
-            "E_ARG_INVALID: --tolerancia-pos debe ser un numero >= 0".into(),
+            redes_err!(ArgInvalid, "--tolerancia-pos debe ser un numero >= 0"),
             "Por defecto 0,01 m.",
         );
     }
     let quality = match a.calidad.options() {
         Ok(q) => q,
-        Err(e) => return falla("E_ARG_INVALID", e, "Umbrales en metros, mayores que 0."),
+        Err(e) => return falla(e, "Umbrales en metros, mayores que 0."),
     };
     let op = Opciones {
         tolerancia_pos: a.tolerancia_pos,
@@ -79,18 +69,17 @@ pub fn ejecutar(p: &mut Project, a: &ReimportarArgs, dry: bool) -> Envelope {
     let prep = match preparar(p, &a.archivo, formato, &op, &a.crs.source()) {
         Ok(x) => x,
         Err(e) => {
-            let code = e.split(':').next().unwrap_or("E_FMT_PARSE").to_string();
-            let hint = if code == "E_CRS" {
+            let code = e.code();
+            let hint = if code == ErrorCode::Crs {
                 crate::CRS_HINT
             } else {
                 "La entrega entra como `redes.plan/1` (skill `skills/redes-ingesta`) o como el DXF que exportó Redes."
             };
-            return falla(&code, e, hint);
+            return falla(e, hint);
         }
     };
     if let Some(e) = prep.informe.bloqueo(a.aceptar_bajas) {
         return falla(
-            "E_STATE_BAJAS_CON_REVISION",
             e,
             "Revise `data.bajas` (trae su estado y sus observaciones). Si la baja es correcta, repita con `--aceptar-bajas`; si no, pida la entrega corregida.",
         )

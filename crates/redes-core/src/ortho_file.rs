@@ -17,6 +17,8 @@
 //! reads only the index at opening and each tile when it needs it: a 20 000 × 20 000 image never
 //! sits in memory. Written by temporary and rename, like the terrain's file.
 
+use crate::error::RedesError;
+use crate::redes_err;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -80,12 +82,12 @@ fn serialize_file_name<S: serde::Serializer>(file: &str, s: S) -> Result<S::Ok, 
     }
 }
 
-fn invalid(what: impl std::fmt::Display) -> String {
-    format!("E_ORTOFOTO_INVALIDA: {what}")
+fn invalid(what: impl std::fmt::Display) -> RedesError {
+    redes_err!(OrthophotoInvalid, "{what}")
 }
 
-fn io_error(path: &Path, e: std::io::Error) -> String {
-    format!("E_IO_PERMISSION: {}: {e}", path.display())
+fn io_error(path: &Path, e: std::io::Error) -> RedesError {
+    RedesError::io_at(path, &e)
 }
 
 fn stem_of(project: &Path) -> String {
@@ -323,7 +325,7 @@ impl OrthoIndex {
 
     /// Reads an index, checking every count against the bytes there are and every tile against
     /// the payloads' length.
-    fn parse(bytes: &[u8], payload_len: u64) -> Result<OrthoIndex, String> {
+    fn parse(bytes: &[u8], payload_len: u64) -> Result<OrthoIndex, RedesError> {
         let mut r = Cursor { bytes, at: 0 };
         let placement = Placement {
             west: r.f64()?,
@@ -401,7 +403,7 @@ impl Cursor<'_> {
     fn left(&self) -> usize {
         self.bytes.len() - self.at
     }
-    fn take(&mut self, n: usize) -> Result<&[u8], String> {
+    fn take(&mut self, n: usize) -> Result<&[u8], RedesError> {
         if n > self.left() {
             return Err(invalid("índice truncado"));
         }
@@ -409,21 +411,21 @@ impl Cursor<'_> {
         self.at += n;
         Ok(s)
     }
-    fn array<const N: usize>(&mut self) -> Result<[u8; N], String> {
+    fn array<const N: usize>(&mut self) -> Result<[u8; N], RedesError> {
         let mut out = [0u8; N];
         out.copy_from_slice(self.take(N)?);
         Ok(out)
     }
-    fn u8(&mut self) -> Result<u8, String> {
+    fn u8(&mut self) -> Result<u8, RedesError> {
         Ok(u8::from_le_bytes(self.array()?))
     }
-    fn u32(&mut self) -> Result<u32, String> {
+    fn u32(&mut self) -> Result<u32, RedesError> {
         Ok(u32::from_le_bytes(self.array()?))
     }
-    fn u64(&mut self) -> Result<u64, String> {
+    fn u64(&mut self) -> Result<u64, RedesError> {
         Ok(u64::from_le_bytes(self.array()?))
     }
-    fn f64(&mut self) -> Result<f64, String> {
+    fn f64(&mut self) -> Result<f64, RedesError> {
         Ok(f64::from_le_bytes(self.array()?))
     }
 }
@@ -447,7 +449,7 @@ impl BuiltPyramid {
 
 /// Cuts `level0` (placed by `placement`) into the pyramid: each level is encoded on every core
 /// and then halved into the next, so only one full level and the next sit in memory.
-pub fn build_pyramid(level0: RgbaImage, placement: Placement) -> Result<BuiltPyramid, String> {
+pub fn build_pyramid(level0: RgbaImage, placement: Placement) -> Result<BuiltPyramid, RedesError> {
     let sizes = level_sizes(level0.width(), level0.height());
     let mut levels = Vec::with_capacity(sizes.len());
     let mut first = 0u32;
@@ -490,7 +492,10 @@ pub fn build_pyramid(level0: RgbaImage, placement: Placement) -> Result<BuiltPyr
     })
 }
 
-fn encode_level(image: &RgbaImage, level: &LevelInfo) -> Result<Vec<(TileCodec, Vec<u8>)>, String> {
+fn encode_level(
+    image: &RgbaImage,
+    level: &LevelInfo,
+) -> Result<Vec<(TileCodec, Vec<u8>)>, RedesError> {
     let count = level.tile_count() as usize;
     let workers = std::thread::available_parallelism()
         .map_or(1, |n| n.get())
@@ -539,7 +544,7 @@ pub fn cut_tile(image: &RgbaImage, tx: u32, ty: u32) -> RgbaImage {
     out
 }
 
-fn encode_tile(tile: &RgbaImage) -> Result<(TileCodec, Vec<u8>), String> {
+fn encode_tile(tile: &RgbaImage) -> Result<(TileCodec, Vec<u8>), RedesError> {
     let alphas = tile.pixels().map(|p| p.0[3]);
     let (mut any, mut all) = (false, true);
     for a in alphas {
@@ -618,7 +623,7 @@ pub fn halve(image: &RgbaImage) -> RgbaImage {
 
 /// Writes the pyramid beside `project` (unless that content is there already) and returns what
 /// the `.redes` cites.
-pub fn store(project: &Path, built: &BuiltPyramid) -> Result<OrthoDataRef, String> {
+pub fn store(project: &Path, built: &BuiltPyramid) -> Result<OrthoDataRef, RedesError> {
     let hex = built.hash.to_hex().to_string();
     let path = path_beside(project, &hex);
     if !header_matches(&path, built.hash.as_bytes()) {
@@ -723,7 +728,7 @@ pub struct OrthoStore {
 impl OrthoStore {
     /// Opens `path` and checks it is the file the project cites (`hash`): magic, version, the
     /// index's hash and every tile's place. The tiles' own hashes are checked as they are read.
-    pub fn open(path: &Path, hash: &str) -> Result<OrthoStore, String> {
+    pub fn open(path: &Path, hash: &str) -> Result<OrthoStore, RedesError> {
         let mut file = File::open(path)
             .map_err(|e| invalid(format!("falta el archivo {}: {e}", path.display())))?;
         let total = file.metadata().map(|m| m.len()).unwrap_or(0);
@@ -775,7 +780,7 @@ impl OrthoStore {
     }
 
     /// The stored square of tile `t` ([`SLOT_PX`] a side), or `None` for an empty tile.
-    pub fn read_tile(&self, t: PhotoTile) -> Result<Option<RgbaImage>, String> {
+    pub fn read_tile(&self, t: PhotoTile) -> Result<Option<RgbaImage>, RedesError> {
         let entry = *self
             .index
             .entry(t)
@@ -814,7 +819,7 @@ impl OrthoStore {
             .clone()
     }
 
-    fn compose_coarse(&self, max_side: u32) -> Result<CoarsePhoto, String> {
+    fn compose_coarse(&self, max_side: u32) -> Result<CoarsePhoto, RedesError> {
         let levels = &self.index.levels;
         let level = levels
             .iter()

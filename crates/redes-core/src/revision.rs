@@ -14,6 +14,7 @@
 //! Cada operación hace su propio `commit` en el journal con el código del objeto y el id de la
 //! observación (`objeto.observar PZ-001 #2`).
 
+use crate::error::ErrorCode;
 use serde::{Deserialize, Serialize};
 
 use crate::geom::P3;
@@ -111,14 +112,13 @@ pub enum ErrorRevision {
 }
 
 impl ErrorRevision {
-    /// Código estable del error para el sobre de la CLI.
-    pub fn codigo(&self) -> &'static str {
+    pub fn code(&self) -> ErrorCode {
         match self {
-            ErrorRevision::NoExiste { .. } => "E_STATE_NOT_FOUND",
-            ErrorRevision::TextoVacio => "E_ARG_MISSING",
-            ErrorRevision::ObservacionNoExiste { .. } => "E_STATE_NOT_FOUND",
-            ErrorRevision::YaCerrada { .. } => "E_STATE_OBS_CERRADA",
-            ErrorRevision::Abiertas { .. } => "E_STATE_OBS_ABIERTAS",
+            ErrorRevision::NoExiste { .. } => ErrorCode::StateNotFound,
+            ErrorRevision::TextoVacio => ErrorCode::ArgMissing,
+            ErrorRevision::ObservacionNoExiste { .. } => ErrorCode::StateNotFound,
+            ErrorRevision::YaCerrada { .. } => ErrorCode::StateRemarkClosed,
+            ErrorRevision::Abiertas { .. } => ErrorCode::StateOpenRemarks,
         }
     }
 }

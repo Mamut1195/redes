@@ -64,14 +64,7 @@ pub fn ejecutar(p: &mut Project, path: &Path, args: &ValidarArgs, dry: bool) -> 
         p.reglas_validacion = Some(reglas.clone());
         p.commit("validar.guardar_reglas");
         if let Err(e) = redes_core::project_io::save(p, path) {
-            return Envelope::fail(
-                "validar",
-                vec![Diagnostic::new(
-                    e.split(':').next().unwrap_or("E_IO_PERMISSION"),
-                    Severity::Error,
-                    e.clone(),
-                )],
-            );
+            return Envelope::fail("validar", vec![Diagnostic::from(&e)]);
         }
         guardado = true;
     }

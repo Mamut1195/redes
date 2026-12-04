@@ -241,6 +241,10 @@ No hay animación de fondo; una ventana quieta no dibuja.
 - **Un sobre** (`redes.envelope/1`) para todo, con 14 claves siempre presentes.
 - `ok:false` ⇔ `meta.exit_code ≠ 0` (invariante con prueba).
 - Diagnósticos con `code` estable, `hint` y `hint_command` ejecutable.
+- **Errores tipados** (F15-06): el núcleo devuelve `RedesError` (`redes_core::error`), con su
+  `ErrorCode`, el mensaje en español y contexto (ruta, pista); la CLI elige la pista con un
+  `match` sobre el código, nunca leyendo el texto. La tabla de `ErrorCode` da a la vez el código
+  de salida del sobre y el catálogo de `redes esquema` (D41).
 - `--dry-run` en toda escritura; `--pretty`; `--quiet`.
 - **Determinismo**: mismo archivo de entrada + misma orden ⇒ mismos códigos y mismo orden de
   listado (orden de inserción, nunca `HashMap`).

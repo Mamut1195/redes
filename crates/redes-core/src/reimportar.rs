@@ -17,6 +17,8 @@
 //! [`preparar`] no toca el proyecto (sirve al `--dry-run`); [`Preparado::aplicar`] lo sustituye y
 //! anota un único `commit` en el journal.
 
+use crate::error::RedesError;
+use crate::redes_err;
 use std::path::Path;
 
 use serde::Serialize;
@@ -113,14 +115,14 @@ impl Informe {
     }
 
     /// Por qué no se aplica: bajas con revisión sin `aceptar_bajas`.
-    pub fn bloqueo(&self, aceptar_bajas: bool) -> Option<String> {
+    pub fn bloqueo(&self, aceptar_bajas: bool) -> Option<RedesError> {
         let codigos: Vec<&str> = self
             .bajas_con_revision()
             .map(|b| b.codigo.as_str())
             .collect();
         (!aceptar_bajas && !codigos.is_empty()).then(|| {
-            format!(
-                "E_STATE_BAJAS_CON_REVISION: la entrega ya no trae {} objeto(s) con revisión ({}); su estado y sus observaciones se perderían",
+            redes_err!(StateRemovalsWithReview,
+                "la entrega ya no trae {} objeto(s) con revisión ({}); su estado y sus observaciones se perderían",
                 codigos.len(),
                 codigos.join(", ")
             )
@@ -172,7 +174,7 @@ pub fn preparar(
     formato: Formato,
     tolerancias: &diff::Opciones,
     given: &ingest::SourceCrs,
-) -> Result<Preparado, String> {
+) -> Result<Preparado, RedesError> {
     // La entrega entra en un proyecto vacío con el CRS y el terreno del actual: el terreno da la
     // cota de terreno que el plan no declara, igual que en la primera importación. A project with
     // content keeps its CRS: the delivery is reprojected to it (F21-10).
@@ -325,7 +327,7 @@ pub fn reimportar(
     formato: Formato,
     tolerancias: &diff::Opciones,
     aceptar_bajas: bool,
-) -> Result<Informe, String> {
+) -> Result<Informe, RedesError> {
     let prep = preparar(
         p,
         archivo,

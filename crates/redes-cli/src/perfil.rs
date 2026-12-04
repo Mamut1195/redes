@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use redes_core::envelope::{Diagnostic, Envelope, Severity};
+use redes_core::error::ErrorCode;
 use redes_core::model::Project;
 use redes_core::perfil::{self, Perfil, PerfilError};
 use serde_json::json;
@@ -37,7 +38,7 @@ fn falla(e: PerfilError) -> Envelope {
     Envelope::fail(
         "perfil",
         vec![
-            Diagnostic::new(e.code, Severity::Error, e.message)
+            Diagnostic::new(e.code.as_str(), Severity::Error, e.message)
                 .hint("Use `--tramos T1,T2` (consecutivos) o `--desde P1 --hasta P9`."),
         ],
     )
@@ -46,7 +47,7 @@ fn falla(e: PerfilError) -> Envelope {
 pub fn ejecutar(p: &Project, a: &PerfilArgs, dry: bool) -> Envelope {
     if !(a.exageracion.is_finite() && a.exageracion > 0.0) {
         return falla(PerfilError {
-            code: "E_ARG_MISSING",
+            code: ErrorCode::ArgMissing,
             message: "--exageracion debe ser un número mayor que 0".into(),
         });
     }
@@ -54,7 +55,7 @@ pub fn ejecutar(p: &Project, a: &PerfilArgs, dry: bool) -> Envelope {
         (Some(d), Some(h), true) => perfil::desde_pozos(p, d, h, a.paso),
         (None, None, false) => perfil::desde_tramos(p, &a.tramos, a.paso),
         _ => Err(PerfilError {
-            code: "E_ARG_MISSING",
+            code: ErrorCode::ArgMissing,
             message: "indique `--desde P1 --hasta P9` o `--tramos T1,T2` (una de las dos formas)"
                 .into(),
         }),

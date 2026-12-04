@@ -18,6 +18,7 @@
 //! que AutoCAD, BricsCAD y ezdxf decodifican. La capa `REDES_INFO` conserva su carga tal cual
 //! (UTF-8) porque es la que lee `importar dxf` en la ida y vuelta (D1).
 
+use crate::error::RedesError;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -79,7 +80,7 @@ fn dn_mm(link: &Link) -> Option<u32> {
 }
 
 /// Exporta el modelo a DXF ASCII (R12 cómodo para cualquier CAD).
-pub fn export_dxf(p: &Project, path: &Path) -> Result<usize, String> {
+pub fn export_dxf(p: &Project, path: &Path) -> Result<usize, RedesError> {
     export_dxf_filtered(p, path, false)
 }
 
@@ -284,7 +285,7 @@ pub fn export_dxf_in(
     path: &Path,
     solo_aprobados: bool,
     to: Option<&crate::crs::Reprojection>,
-) -> Result<usize, String> {
+) -> Result<usize, RedesError> {
     match to {
         Some(r) => export_dxf_filtered(&crate::crs::reproject_network(p, r), path, solo_aprobados),
         None => export_dxf_filtered(p, path, solo_aprobados),
@@ -307,7 +308,7 @@ pub fn export_dxf_with_contours(
     solo_aprobados: bool,
     to: Option<&crate::crs::Reprojection>,
     contours: &crate::terrain_contours::ContourSettings,
-) -> Result<(usize, usize), String> {
+) -> Result<(usize, usize), RedesError> {
     let lines = dxf_contours(p, contours, to);
     let count = lines.len();
     let n = match to {
@@ -363,7 +364,7 @@ pub fn export_dxf_filtered(
     p: &Project,
     path: &Path,
     solo_aprobados: bool,
-) -> Result<usize, String> {
+) -> Result<usize, RedesError> {
     write_dxf(p, path, solo_aprobados, &[])
 }
 
@@ -372,7 +373,7 @@ fn write_dxf(
     path: &Path,
     solo_aprobados: bool,
     contours: &[DxfContour],
-) -> Result<usize, String> {
+) -> Result<usize, RedesError> {
     let incluido = |borrado: bool, estado: EstadoObjeto| {
         !borrado && (!solo_aprobados || estado == EstadoObjeto::Aprobado)
     };
@@ -452,9 +453,9 @@ fn write_dxf(
     if let Some(dir) = path.parent()
         && !dir.as_os_str().is_empty()
     {
-        std::fs::create_dir_all(dir).map_err(|e| format!("E_IO_PERMISSION: {e}"))?;
+        std::fs::create_dir_all(dir).map_err(|e| RedesError::io(&e))?;
     }
-    std::fs::write(path, s).map_err(|e| format!("E_IO_PERMISSION: {e}"))?;
+    std::fs::write(path, s).map_err(|e| RedesError::io(&e))?;
     Ok(n)
 }
 
@@ -991,7 +992,7 @@ fn valor_a_texto(v: &crate::families::Value) -> String {
 }
 
 /// Exporta a GeoJSON (puntos y líneas con sus datos importados).
-pub fn export_geojson(p: &Project, path: &Path) -> Result<usize, String> {
+pub fn export_geojson(p: &Project, path: &Path) -> Result<usize, RedesError> {
     export_geojson_in(p, path, None)
 }
 
@@ -1001,7 +1002,7 @@ pub fn export_geojson_in(
     p: &Project,
     path: &Path,
     to: Option<&crate::crs::Reprojection>,
-) -> Result<usize, String> {
+) -> Result<usize, RedesError> {
     let xy = |x: f64, y: f64| to.map_or((x, y), |r| r.apply(x, y));
     let mut features = Vec::new();
     for n in p.nodes.iter().filter(|x| !x.deleted) {
@@ -1094,10 +1095,10 @@ pub fn export_geojson_in(
     if let Some(dir) = path.parent()
         && !dir.as_os_str().is_empty()
     {
-        std::fs::create_dir_all(dir).map_err(|e| format!("E_IO_PERMISSION: {e}"))?;
+        std::fs::create_dir_all(dir).map_err(|e| RedesError::io(&e))?;
     }
     std::fs::write(path, serde_json::to_string_pretty(&fc).unwrap_or_default())
-        .map_err(|e| format!("E_IO_PERMISSION: {e}"))?;
+        .map_err(|e| RedesError::io(&e))?;
     Ok(features.len())
 }
 

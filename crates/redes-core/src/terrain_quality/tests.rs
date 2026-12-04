@@ -355,6 +355,7 @@ fn bad_thresholds_are_refused() {
     assert!(
         bad.checked()
             .unwrap_err()
+            .to_string()
             .starts_with("E_ARG_INVALID: --espiga")
     );
     assert!(QualityOptions::default().checked().is_ok());

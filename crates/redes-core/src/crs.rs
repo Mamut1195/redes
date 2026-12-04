@@ -5,6 +5,8 @@
 //! zone) and datum shifts only by the Helmert parameters EPSG publishes. A datum shift is never
 //! guessed: where EPSG publishes several (PSAD56) the delivery must name one.
 
+use crate::error::RedesError;
+use crate::redes_err;
 use std::f64::consts::PI;
 
 /// Semi-major axis and inverse flattening.
@@ -350,10 +352,10 @@ pub const SUPPORTED: &str = "EPSG:4326 y 32601–32660/32701–32760 (WGS 84 y W
 
 impl Crs {
     /// Reads an EPSG code (`EPSG:32717` or `32717`), a PROJ string or a WKT 1. Errors are `E_CRS`.
-    pub fn parse(text: &str) -> Result<Crs, String> {
+    pub fn parse(text: &str) -> Result<Crs, RedesError> {
         let t = text.trim();
         if t.is_empty() {
-            return Err("E_CRS: sin sistema de coordenadas declarado".into());
+            return Err(redes_err!(Crs, "sin sistema de coordenadas declarado"));
         }
         if t.starts_with('+') {
             return parse_proj(t);
@@ -373,27 +375,33 @@ impl Crs {
         ) {
             return parse_wkt(t);
         }
-        Err(format!(
-            "E_CRS: CRS ilegible «{}»; se espera un código EPSG, una cadena PROJ o un WKT. Admitidos: {SUPPORTED}",
+        Err(redes_err!(
+            Crs,
+            "CRS ilegible «{}»; se espera un código EPSG, una cadena PROJ o un WKT. Admitidos: {SUPPORTED}",
             short(t)
         ))
     }
 
     /// The project's CRS: like [`Crs::parse`], but it must be projected and in metres.
-    pub fn parse_projected(text: &str) -> Result<Crs, String> {
+    pub fn parse_projected(text: &str) -> Result<Crs, RedesError> {
         let crs = Crs::parse(text)?;
         if crs.is_geographic() {
-            return Err(format!(
-                "E_CRS: {} ({}) es geográfico, en grados; el proyecto trabaja en metros: elija un CRS proyectado (UTM, un origen MAGNA-SIRGAS, una transversa local…)",
-                crs.id, crs.name
+            return Err(redes_err!(
+                Crs,
+                "{} ({}) es geográfico, en grados; el proyecto trabaja en metros: elija un CRS proyectado (UTM, un origen MAGNA-SIRGAS, una transversa local…)",
+                crs.id,
+                crs.name
             ));
         }
         Ok(crs)
     }
 
-    pub fn from_epsg(code: u32) -> Result<Crs, String> {
+    pub fn from_epsg(code: u32) -> Result<Crs, RedesError> {
         let (name, datum, projection) = table_entry(code).ok_or_else(|| {
-            format!("E_CRS: EPSG:{code} no está en la tabla de Redes. Admitidos: {SUPPORTED}")
+            redes_err!(
+                Crs,
+                "EPSG:{code} no está en la tabla de Redes. Admitidos: {SUPPORTED}"
+            )
         })?;
         Ok(Crs {
             id: format!("EPSG:{code}"),
@@ -635,12 +643,13 @@ fn magna_origin(index: u32, realisation_2018: bool) -> (String, Projection) {
 // ---------------------------------------------------------------------------------------------
 // PROJ strings
 
-fn parse_proj(text: &str) -> Result<Crs, String> {
+fn parse_proj(text: &str) -> Result<Crs, RedesError> {
     let mut params: Vec<(String, Option<String>)> = Vec::new();
     for token in text.split_whitespace() {
         let Some(body) = token.strip_prefix('+') else {
-            return Err(format!(
-                "E_CRS: cadena PROJ con «{token}», que no empieza por «+»"
+            return Err(redes_err!(
+                Crs,
+                "cadena PROJ con «{token}», que no empieza por «+»"
             ));
         };
         match body.split_once('=') {
@@ -655,21 +664,22 @@ fn parse_proj(text: &str) -> Result<Crs, String> {
             .and_then(|(_, v)| v.clone())
     };
     let has = |key: &str| params.iter().any(|(k, _)| k == key);
-    let number = |key: &str, default: f64| -> Result<f64, String> {
+    let number = |key: &str, default: f64| -> Result<f64, RedesError> {
         match get(key) {
             None => Ok(default),
             Some(v) => v
                 .parse::<f64>()
                 .ok()
                 .filter(|n| n.is_finite())
-                .ok_or_else(|| format!("E_CRS: +{key}={v} no es un número")),
+                .ok_or_else(|| redes_err!(Crs, "+{key}={v} no es un número")),
         }
     };
     if let Some(units) = get("units")
         && units != "m"
     {
-        return Err(format!(
-            "E_CRS: +units={units}; Redes trabaja en metros (+units=m)"
+        return Err(redes_err!(
+            Crs,
+            "+units={units}; Redes trabaja en metros (+units=m)"
         ));
     }
     let datum = proj_datum(&get, &number)?;
@@ -680,7 +690,7 @@ fn parse_proj(text: &str) -> Result<Crs, String> {
             let zone = get("zone")
                 .and_then(|z| z.parse::<u32>().ok())
                 .filter(|z| (1..=60).contains(z))
-                .ok_or("E_CRS: +proj=utm sin +zone=1…60")?;
+                .ok_or_else(|| redes_err!(Crs, "+proj=utm sin +zone=1…60"))?;
             Projection::TransverseMercator(TmParams::utm(zone, has("south")))
         }
         "tmerc" | "etmerc" => Projection::TransverseMercator(TmParams {
@@ -694,8 +704,9 @@ fn parse_proj(text: &str) -> Result<Crs, String> {
             false_n: number("y_0", 0.0)?,
         }),
         other => {
-            return Err(format!(
-                "E_CRS: +proj={other} no se admite; Redes lee transversa de Mercator (tmerc, utm) y geográficas (longlat)"
+            return Err(redes_err!(
+                Crs,
+                "+proj={other} no se admite; Redes lee transversa de Mercator (tmerc, utm) y geográficas (longlat)"
             ));
         }
     };
@@ -714,13 +725,14 @@ fn parse_proj(text: &str) -> Result<Crs, String> {
 
 fn proj_datum(
     get: &dyn Fn(&str) -> Option<String>,
-    number: &dyn Fn(&str, f64) -> Result<f64, String>,
-) -> Result<Datum, String> {
+    number: &dyn Fn(&str, f64) -> Result<f64, RedesError>,
+) -> Result<Datum, RedesError> {
     if let Some(d) = get("datum") {
         return match d.to_ascii_uppercase().as_str() {
             "WGS84" => Ok(Datum::Known(DatumId::Wgs84)),
-            other => Err(format!(
-                "E_CRS: +datum={other} no se conoce; declare +ellps y +towgs84 con los parámetros publicados"
+            other => Err(redes_err!(
+                Crs,
+                "+datum={other} no se conoce; declare +ellps y +towgs84 con los parámetros publicados"
             )),
         };
     }
@@ -730,16 +742,17 @@ fn proj_datum(
             "grs80" => (Ellipsoid::GRS80, "GRS80"),
             "intl" => (Ellipsoid::INTERNATIONAL_1924, "intl"),
             other => {
-                return Err(format!("E_CRS: +ellps={other} no se conoce; use +a y +rf"));
+                return Err(redes_err!(Crs, "+ellps={other} no se conoce; use +a y +rf"));
             }
         },
         None => {
             let a = number("a", f64::NAN)?;
             let rf = number("rf", f64::NAN)?;
             if !(a > 0.0 && rf > 0.0) {
-                return Err(
-                    "E_CRS: la cadena PROJ no dice el elipsoide (+datum, +ellps o +a y +rf)".into(),
-                );
+                return Err(redes_err!(
+                    Crs,
+                    "la cadena PROJ no dice el elipsoide (+datum, +ellps o +a y +rf)"
+                ));
             }
             (Ellipsoid { a, inv_f: rf }, "a/rf")
         }
@@ -759,16 +772,17 @@ fn proj_datum(
 }
 
 /// `+towgs84` and WKT 1 `TOWGS84` share one convention: position vector, arc-seconds, ppm.
-fn towgs84(values: &str) -> Result<Helmert, String> {
+fn towgs84(values: &str) -> Result<Helmert, RedesError> {
     let v: Vec<f64> = values
         .split(',')
         .map(|s| s.trim().parse::<f64>())
         .collect::<Result<_, _>>()
-        .map_err(|_| format!("E_CRS: towgs84 ilegible «{values}»"))?;
+        .map_err(|_| redes_err!(Crs, "towgs84 ilegible «{values}»"))?;
     let at = |i: usize| v.get(i).copied().unwrap_or(0.0);
     if v.len() != 3 && v.len() != 7 {
-        return Err(format!(
-            "E_CRS: towgs84 lleva 3 o 7 parámetros, no {}",
+        return Err(redes_err!(
+            Crs,
+            "towgs84 lleva 3 o 7 parámetros, no {}",
             v.len()
         ));
     }
@@ -910,12 +924,12 @@ impl WktReader<'_> {
     }
 }
 
-fn parse_wkt(text: &str) -> Result<Crs, String> {
+fn parse_wkt(text: &str) -> Result<Crs, RedesError> {
     let root = WktReader {
         chars: text.chars().peekable(),
     }
     .node()
-    .ok_or_else(|| format!("E_CRS: WKT ilegible «{}»", short(text)))?;
+    .ok_or_else(|| redes_err!(Crs, "WKT ilegible «{}»", short(text)))?;
     let authority = root
         .child("AUTHORITY")
         .or_else(|| root.child("ID"))
@@ -927,14 +941,15 @@ fn parse_wkt(text: &str) -> Result<Crs, String> {
     let (geogcs, projection) = match root.keyword.as_str() {
         "GEOGCS" => (&root, Projection::Geographic),
         "PROJCS" => (
-            root.child("GEOGCS").ok_or("E_CRS: WKT PROJCS sin GEOGCS")?,
+            root.child("GEOGCS")
+                .ok_or_else(|| redes_err!(Crs, "WKT PROJCS sin GEOGCS"))?,
             wkt_projection(&root)?,
         ),
         _ => {
-            return Err(
-                "E_CRS: un WKT 2 sin ID[\"EPSG\",…] no se interpreta; declare el código EPSG o un WKT 1 (el .prj de un Shapefile)"
-                    .into(),
-            );
+            return Err(redes_err!(
+                Crs,
+                "un WKT 2 sin ID[\"EPSG\",…] no se interpreta; declare el código EPSG o un WKT 1 (el .prj de un Shapefile)"
+            ));
         }
     };
     let datum = wkt_datum(geogcs)?;
@@ -946,7 +961,7 @@ fn parse_wkt(text: &str) -> Result<Crs, String> {
     })
 }
 
-fn wkt_projection(projcs: &WktNode) -> Result<Projection, String> {
+fn wkt_projection(projcs: &WktNode) -> Result<Projection, RedesError> {
     let method = projcs
         .child("PROJECTION")
         .and_then(|p| p.text(0))
@@ -954,19 +969,21 @@ fn wkt_projection(projcs: &WktNode) -> Result<Projection, String> {
         .to_ascii_lowercase()
         .replace(' ', "_");
     if method != "transverse_mercator" {
-        return Err(format!(
-            "E_CRS: proyección «{method}» no se admite; Redes lee transversa de Mercator"
+        return Err(redes_err!(
+            Crs,
+            "proyección «{method}» no se admite; Redes lee transversa de Mercator"
         ));
     }
     if let Some(unit) = projcs.child("UNIT")
         && unit.number(1) != Some(1.0)
     {
-        return Err(format!(
-            "E_CRS: unidad «{}» del WKT; Redes trabaja en metros",
+        return Err(redes_err!(
+            Crs,
+            "unidad «{}» del WKT; Redes trabaja en metros",
             unit.text(0).unwrap_or("?")
         ));
     }
-    let parameter = |names: &[&str]| -> Result<f64, String> {
+    let parameter = |names: &[&str]| -> Result<f64, RedesError> {
         projcs
             .children()
             .filter(|n| n.keyword == "PARAMETER")
@@ -975,7 +992,7 @@ fn wkt_projection(projcs: &WktNode) -> Result<Projection, String> {
                     .is_some_and(|s| names.iter().any(|w| s.eq_ignore_ascii_case(w)))
             })
             .and_then(|n| n.number(1))
-            .ok_or_else(|| format!("E_CRS: al WKT le falta el parámetro {}", names[0]))
+            .ok_or_else(|| redes_err!(Crs, "al WKT le falta el parámetro {}", names[0]))
     };
     Ok(Projection::TransverseMercator(TmParams {
         lat0: parameter(&["latitude_of_origin"])?,
@@ -986,8 +1003,10 @@ fn wkt_projection(projcs: &WktNode) -> Result<Projection, String> {
     }))
 }
 
-fn wkt_datum(geogcs: &WktNode) -> Result<Datum, String> {
-    let datum = geogcs.child("DATUM").ok_or("E_CRS: WKT sin DATUM")?;
+fn wkt_datum(geogcs: &WktNode) -> Result<Datum, RedesError> {
+    let datum = geogcs
+        .child("DATUM")
+        .ok_or_else(|| redes_err!(Crs, "WKT sin DATUM"))?;
     let name = datum.text(0).unwrap_or("").to_string();
     let to_wgs84 = match datum.child("TOWGS84") {
         Some(t) => Some(towgs84(
@@ -1007,10 +1026,10 @@ fn wkt_datum(geogcs: &WktNode) -> Result<Datum, String> {
     let spheroid = datum
         .child("SPHEROID")
         .or_else(|| datum.child("ELLIPSOID"))
-        .ok_or("E_CRS: WKT sin SPHEROID")?;
+        .ok_or_else(|| redes_err!(Crs, "WKT sin SPHEROID"))?;
     let (a, rf) = (spheroid.number(1), spheroid.number(2));
     let (Some(a), Some(rf)) = (a, rf) else {
-        return Err("E_CRS: SPHEROID del WKT ilegible".into());
+        return Err(redes_err!(Crs, "SPHEROID del WKT ilegible"));
     };
     Ok(Datum::Custom {
         name,
@@ -1214,7 +1233,11 @@ pub struct Reprojection {
 impl Reprojection {
     /// `declared` is the transformation the delivery names (`EPSG:3990`…). It is required where
     /// EPSG publishes several (PSAD56) and refused where none is needed.
-    pub fn new(source: &Crs, target: &Crs, declared: Option<&str>) -> Result<Reprojection, String> {
+    pub fn new(
+        source: &Crs,
+        target: &Crs,
+        declared: Option<&str>,
+    ) -> Result<Reprojection, RedesError> {
         let declared = declared
             .map(str::trim)
             .filter(|d| !d.is_empty())
@@ -1269,7 +1292,7 @@ fn write_list(d: &mut String, notes: &[String]) {
     d.push_str(&notes.join(" y "));
 }
 
-pub fn lookup_transformation(text: &str) -> Result<Transformation, String> {
+pub fn lookup_transformation(text: &str) -> Result<Transformation, RedesError> {
     let list = || {
         TRANSFORMATIONS
             .iter()
@@ -1283,8 +1306,9 @@ pub fn lookup_transformation(text: &str) -> Result<Transformation, String> {
             .join("; ")
     };
     let code = epsg_code(text).ok_or_else(|| {
-        format!(
-            "E_CRS: transformación ilegible «{text}»; se espera un código EPSG: {}",
+        redes_err!(
+            Crs,
+            "transformación ilegible «{text}»; se espera un código EPSG: {}",
             list()
         )
     })?;
@@ -1293,8 +1317,9 @@ pub fn lookup_transformation(text: &str) -> Result<Transformation, String> {
         .find(|t| t.code == code)
         .copied()
         .ok_or_else(|| {
-            format!(
-                "E_CRS: la transformación EPSG:{code} no está en la tabla de Redes: {}",
+            redes_err!(
+                Crs,
+                "la transformación EPSG:{code} no está en la tabla de Redes: {}",
                 list()
             )
         })
@@ -1362,7 +1387,7 @@ fn datum_plan(
     source: &Datum,
     target: &Datum,
     declared: Option<Transformation>,
-) -> Result<DatumPlan, String> {
+) -> Result<DatumPlan, RedesError> {
     let mut plan = DatumPlan {
         steps: Vec::new(),
         notes: Vec::new(),
@@ -1370,8 +1395,9 @@ fn datum_plan(
     };
     if source == target {
         if let Some(t) = declared {
-            return Err(format!(
-                "E_CRS: la transformación EPSG:{} sobra: la entrega y el proyecto están en el mismo datum ({})",
+            return Err(redes_err!(
+                Crs,
+                "la transformación EPSG:{} sobra: la entrega y el proyecto están en el mismo datum ({})",
                 t.code,
                 source.name()
             ));
@@ -1383,8 +1409,9 @@ fn datum_plan(
         && !needs_declared(source)
         && !needs_declared(target)
     {
-        return Err(format!(
-            "E_CRS: la transformación EPSG:{} es de {} y aquí no hace falta: {} → {}",
+        return Err(redes_err!(
+            Crs,
+            "la transformación EPSG:{} es de {} y aquí no hace falta: {} → {}",
             t.code,
             t.from.name(),
             source.name(),
@@ -1402,7 +1429,7 @@ fn datum_plan(
 }
 
 /// The WGS 84 family datum a datum lands on.
-fn hub_of(datum: &Datum, declared: Option<Transformation>) -> Result<DatumId, String> {
+fn hub_of(datum: &Datum, declared: Option<Transformation>) -> Result<DatumId, RedesError> {
     Ok(match datum {
         Datum::Known(DatumId::Psad56) => declared_for_psad56(declared)?.to,
         Datum::Known(d) => *d,
@@ -1410,7 +1437,7 @@ fn hub_of(datum: &Datum, declared: Option<Transformation>) -> Result<DatumId, St
     })
 }
 
-fn declared_for_psad56(declared: Option<Transformation>) -> Result<Transformation, String> {
+fn declared_for_psad56(declared: Option<Transformation>) -> Result<Transformation, RedesError> {
     let options = TRANSFORMATIONS
         .iter()
         .map(|t| {
@@ -1422,8 +1449,8 @@ fn declared_for_psad56(declared: Option<Transformation>) -> Result<Transformatio
         .collect::<Vec<_>>()
         .join("; ");
     declared.ok_or_else(|| {
-        format!(
-            "E_CRS: PSAD56 no se lleva a WGS 84/SIRGAS sin decir con qué parámetros: EPSG publica varios. Declare la transformación (`transformacion` en el archivo o --transformacion): {options}"
+        redes_err!(Crs,
+            "PSAD56 no se lleva a WGS 84/SIRGAS sin decir con qué parámetros: EPSG publica varios. Declare la transformación (`transformacion` en el archivo o --transformacion): {options}"
         )
     })
 }
@@ -1435,7 +1462,7 @@ fn to_hub(
     datum: &Datum,
     declared: Option<Transformation>,
     reverse: bool,
-) -> Result<DatumId, String> {
+) -> Result<DatumId, RedesError> {
     match datum {
         Datum::Known(DatumId::Psad56) => {
             let t = declared_for_psad56(declared)?;
@@ -1449,8 +1476,8 @@ fn to_hub(
             to_wgs84,
         } => {
             let helmert = to_wgs84.ok_or_else(|| {
-                format!(
-                    "E_CRS: el datum «{name}» no dice cómo pasar a WGS 84; declare un código EPSG de la tabla o +towgs84/TOWGS84 con los parámetros publicados. Redes no supone ninguno"
+                redes_err!(Crs,
+                    "el datum «{name}» no dice cómo pasar a WGS 84; declare un código EPSG de la tabla o +towgs84/TOWGS84 con los parámetros publicados. Redes no supone ninguno"
                 )
             })?;
             plan.steps.push(DatumStep::Helmert {
@@ -1498,7 +1525,7 @@ pub fn export_reprojection(
     asked: &str,
     transformation: Option<&str>,
     projected_only: bool,
-) -> Result<Reprojection, String> {
+) -> Result<Reprojection, RedesError> {
     let source = Crs::parse_projected(project_crs)?;
     let target = if projected_only {
         Crs::parse_projected(asked)?

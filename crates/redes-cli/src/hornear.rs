@@ -17,59 +17,19 @@ use redes_core::bake::{self, LoadedRecipe, ParamSet, Placement};
 use redes_core::biblioteca::Biblioteca;
 use redes_core::catalogue::{self, AssignedCatalogue, Assignment, NO_MANUFACTURER_SPEC, Network};
 use redes_core::envelope::{Diagnostic, Envelope, Severity};
+use redes_core::error::{ErrorCode, RedesError};
 use redes_core::model::Project;
+use redes_core::redes_err;
 use redes_core::shared_library::{self, CatalogueSet, SHARED_LIBRARY_ENV};
 use serde_json::json;
 
 pub const CMD: &str = "biblioteca.hornear";
 
-pub const CODIGOS: &[(&str, &str, i32)] = &[
-    (
-        "E_BIBLIOTECA_COMPARTIDA",
-        "--catalogo hornea en la biblioteca compartida y no se indicó ninguna (--compartida o $REDES_BIBLIOTECA), se pidió --sin-compartida o su biblioteca.json no se puede leer",
-        1,
-    ),
-    (
-        "E_IO_BLOQUEADO",
-        "--catalogo: otro redes tiene bloqueado el biblioteca.json de la biblioteca compartida más de 10 s (el mensaje nombra el .lock)",
-        7,
-    ),
-    (
-        "W_BIBLIOTECA_COMPARTIDA",
-        "la biblioteca compartida no se pudo leer o actualizar (manifiesto dañado o bloqueado): se dejó de lado y el proyecto se horneó con su propia biblioteca",
-        0,
-    ),
-    (
-        "E_CATALOGO_INVALIDO",
-        "el archivo de --catalogo no es un redes.catalogo/1 válido, o --red no es agua ni saneamiento",
-        1,
-    ),
-    (
-        "E_RECETA_INVALIDA",
-        "la receta no es redes.receta/1, no se llama X.receta.json o le falta su guion X.py",
-        1,
-    ),
-    (
-        "E_PARAMETRO_FALTANTE",
-        "un juego de parámetros no trae todos los datos de la receta: no se hornea ni se rellena",
-        1,
-    ),
-    (
-        "E_BLENDER_NO_ENCONTRADO",
-        "hay piezas sin hornear y no se encontró Blender (--blender, $REDES_BLENDER, instalación estándar o PATH)",
-        1,
-    ),
-    (
-        "E_HORNEADO_FALLIDO",
-        "Blender salió con error o no escribió todas las piezas; la caché queda como estaba",
-        1,
-    ),
-    (
-        "E_DESPIECE_INVALIDO",
-        "el despiece que escribió la receta no cumple su contrato (componente sin declarar, otra unidad o cantidad imposible)",
-        1,
-    ),
-];
+pub const WARNING_CODES: &[(&str, &str, i32)] = &[(
+    "W_BIBLIOTECA_COMPARTIDA",
+    "la biblioteca compartida no se pudo leer o actualizar (manifiesto dañado o bloqueado): se dejó de lado y el proyecto se horneó con su propia biblioteca",
+    0,
+)];
 
 #[derive(clap::Args)]
 pub struct HornearArgs {
@@ -129,10 +89,9 @@ fn fail(code: &str, msg: impl Into<String>, hint: &str) -> Envelope {
     )
 }
 
-fn from_core_error(e: &str) -> Envelope {
-    let code = e.split(':').next().unwrap_or("E_RECETA_INVALIDA");
-    fail(
-        code,
+fn from_core_error(e: &RedesError) -> Envelope {
+    Envelope::from_error(
+        CMD,
         e,
         "La receta es `X.receta.json` con su guion `X.py` y `redes_bake.py` al lado: dé su ruta, su nombre con `--recetas <carpeta>` o use las de `tools/blender/` junto a `redes.exe`.",
     )
@@ -181,7 +140,7 @@ fn readable_shared_root(args: &HornearArgs, warnings: &mut Vec<Diagnostic>) -> O
     match shared_library::unreadable_manifest(&root) {
         None => Some(root),
         Some(why) => {
-            warnings.push(shared_library_warning(&root, &why));
+            warnings.push(shared_library_warning(&root, &why.to_string()));
             None
         }
     }
@@ -375,7 +334,7 @@ pub fn from_project(
         && let Some(root) = shared.root
         && let Err(why) = publish_shared(root, &library, &loaded, &distinct, &shared.keys)
     {
-        shared_warnings.push(shared_library_warning(root, &why));
+        shared_warnings.push(shared_library_warning(root, &why.to_string()));
     }
 
     let mut warnings: Vec<Diagnostic> = lacking
@@ -478,7 +437,7 @@ fn record_pieces(
     objects: &[Baked],
     distinct: &BTreeMap<String, ParamSet>,
 ) -> Result<(), Box<Envelope>> {
-    let io = |e: String| Box::new(from_core_error(&e));
+    let io = |e: RedesError| Box::new(from_core_error(&e));
     let stale_prefix = format!("{}-", loaded.id_prefix());
     let piece_for = |outcome: &Result<String, Vec<String>>, current: &Option<String>| {
         match outcome {
@@ -511,9 +470,8 @@ fn record_pieces(
     let manifest_path = library.join("biblioteca.json");
     let mut manifest = Biblioteca::cargar(&manifest_path).map_err(io)?;
     for (key, set) in distinct {
-        let read = |path: PathBuf| {
-            std::fs::read(&path).map_err(|e| io(format!("E_IO_NOT_FOUND: {}: {e}", path.display())))
-        };
+        let read =
+            |path: PathBuf| std::fs::read(&path).map_err(|e| io(RedesError::io_at(&path, &e)));
         let glb = read(bake::cached_glb(library, key))?;
         let breakdown = read(bake::cached_breakdown(library, key))?;
         manifest.insertar(bake::baked_entry(loaded, key, set, &glb, &breakdown).map_err(io)?);
@@ -774,14 +732,14 @@ fn publish_shared(
     loaded: &LoadedRecipe,
     sets: &BTreeMap<String, ParamSet>,
     shared_keys: &BTreeSet<String>,
-) -> Result<(), String> {
+) -> Result<(), RedesError> {
     if shared_keys.is_empty() {
         return Ok(());
     }
     let shared_cache = root.join(bake::CACHE_DIR);
     for key in shared_keys {
         copy_piece(&library.join(bake::CACHE_DIR), &shared_cache, key)
-            .map_err(|e| format!("E_IO_PERMISSION: {}: {e}", shared_cache.display()))?;
+            .map_err(|e| RedesError::io_at(&shared_cache, &e))?;
     }
     let shared_sets: BTreeMap<String, ParamSet> = sets
         .iter()
@@ -797,12 +755,10 @@ fn record_in_manifest(
     folder: &Path,
     loaded: &LoadedRecipe,
     sets: &BTreeMap<String, ParamSet>,
-) -> Result<(), String> {
+) -> Result<(), RedesError> {
     let mut entries = Vec::with_capacity(sets.len());
     for (key, set) in sets {
-        let read = |path: PathBuf| {
-            std::fs::read(&path).map_err(|e| format!("E_IO_NOT_FOUND: {}: {e}", path.display()))
-        };
+        let read = |path: PathBuf| std::fs::read(&path).map_err(|e| RedesError::io_at(&path, &e));
         let glb = read(bake::cached_glb(folder, key))?;
         let breakdown = read(bake::cached_breakdown(folder, key))?;
         entries.push(bake::baked_entry(loaded, key, set, &glb, &breakdown)?);
@@ -835,17 +791,17 @@ pub fn from_catalogue(args: &HornearArgs, catalogue_path: &Path, dry: bool) -> E
     }
     let assigned = match read_catalogue(args, catalogue_path) {
         Ok(a) => a,
-        Err(e) if e.starts_with("E_CATALOGO_RED") => {
+        Err(e) if e.code() == ErrorCode::CatalogueNetwork => {
             return fail(
                 "E_CATALOGO_RED",
-                e,
+                e.to_string(),
                 "--red es agua por defecto: indique la red que declara el catálogo, o pregunte al ingeniero si el catálogo no es para esa red.",
             );
         }
         Err(e) => {
             return fail(
                 "E_CATALOGO_INVALIDO",
-                e,
+                e.to_string(),
                 "Un archivo redes.catalogo/1 (ver la skill redes-catalogo) y --red agua o saneamiento.",
             );
         }
@@ -915,10 +871,15 @@ pub fn from_catalogue(args: &HornearArgs, catalogue_path: &Path, dry: bool) -> E
     }))
 }
 
-fn read_catalogue(args: &HornearArgs, path: &Path) -> Result<AssignedCatalogue, String> {
-    let red = Network::parse(&args.red)
-        .ok_or_else(|| format!("--red {}: se espera agua o saneamiento", args.red))?;
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+fn read_catalogue(args: &HornearArgs, path: &Path) -> Result<AssignedCatalogue, RedesError> {
+    let red = Network::parse(&args.red).ok_or_else(|| {
+        redes_err!(
+            CatalogueInvalid,
+            "--red {}: se espera agua o saneamiento",
+            args.red
+        )
+    })?;
+    let text = std::fs::read_to_string(path).map_err(|e| RedesError::io_at(path, &e))?;
     let catalogo = catalogue::parse_catalogue(text.trim_start_matches('\u{feff}'))?;
     catalogue::check_declared_network(&catalogo, red)?;
     Ok(AssignedCatalogue {
@@ -930,7 +891,7 @@ fn read_catalogue(args: &HornearArgs, path: &Path) -> Result<AssignedCatalogue, 
 }
 
 /// The recipe given, or every recipe of a piece on a line in the recipes folder.
-fn line_recipes(args: &HornearArgs) -> Result<Vec<LoadedRecipe>, String> {
+fn line_recipes(args: &HornearArgs) -> Result<Vec<LoadedRecipe>, RedesError> {
     if args.receta.is_some() {
         return LoadedRecipe::load(&recipe_contract(args)).map(|r| vec![r]);
     }
@@ -939,9 +900,14 @@ fn line_recipes(args: &HornearArgs) -> Result<Vec<LoadedRecipe>, String> {
         .clone()
         .or_else(packaged_recipes)
         .filter(|d| d.is_dir())
-        .ok_or("no se encontraron las recetas: indique --recetas tools/blender o --receta")?;
+        .ok_or_else(|| {
+            redes_err!(
+                IoNotFound,
+                "no se encontraron las recetas: indique --recetas tools/blender o --receta"
+            )
+        })?;
     let mut contracts: Vec<PathBuf> = std::fs::read_dir(&dir)
-        .map_err(|e| format!("E_IO_NOT_FOUND: {}: {e}", dir.display()))?
+        .map_err(|e| RedesError::io_at(&dir, &e))?
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.to_string_lossy().ends_with(RECIPE_SUFFIX))
         .collect();
@@ -973,9 +939,9 @@ fn catalogue_sets_of(
 }
 
 fn permission_failure(e: std::io::Error) -> Box<Envelope> {
-    Box::new(fail(
-        "E_IO_PERMISSION",
-        e.to_string(),
+    Box::new(Envelope::from_error(
+        CMD,
+        &RedesError::io(&e),
         "Revise los permisos de la carpeta.",
     ))
 }

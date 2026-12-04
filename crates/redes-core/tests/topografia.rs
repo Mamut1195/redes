@@ -27,7 +27,7 @@ fn import_json(
     p: &mut Project,
     name: &str,
     doc: &Value,
-) -> Result<redes_core::survey::SurveyReport, String> {
+) -> Result<redes_core::survey::SurveyReport, redes_core::error::RedesError> {
     let path = write_temp(name, &doc.to_string());
     let (revision, terrain) = (p.revision, p.terrain.as_ref().map(|t| t.points.len()));
     let r = import_survey(p, &path);
@@ -44,7 +44,9 @@ fn import_json(
 
 fn rejected(name: &str, doc: &Value) -> String {
     let mut p = Project::new(name, "EPSG:32717");
-    import_json(&mut p, name, doc).expect_err("must be rejected")
+    import_json(&mut p, name, doc)
+        .expect_err("must be rejected")
+        .to_string()
 }
 
 /// A 3×3 survey square at 17S plus one point per `extra`.
@@ -154,7 +156,7 @@ fn the_terrain_survives_save_and_load() {
 fn a_raw_pnezd_file_cannot_be_misread_as_terrain() {
     let mut p = Project::new("pnezd", "EPSG:32717");
     let err = import_survey(&mut p, &fixture("topografia_quebrada.pnezd.txt")).unwrap_err();
-    assert!(err.starts_with("E_FMT_PARSE:"), "{err}");
+    assert!(err.to_string().starts_with("E_FMT_PARSE:"), "{err}");
     assert!(p.terrain.is_none());
 }
 
@@ -212,7 +214,7 @@ fn a_non_finite_number_cannot_enter() {
     let mut p = Project::new("inf", "EPSG:32717");
     let err = import_survey(&mut p, &path).unwrap_err();
     let _ = std::fs::remove_file(&path);
-    assert!(err.starts_with("E_FMT_PARSE:"), "{err}");
+    assert!(err.to_string().starts_with("E_FMT_PARSE:"), "{err}");
 }
 
 #[test]
@@ -472,7 +474,7 @@ fn a_survey_in_psad56_is_reprojected_with_its_named_transformation_and_stops_wit
     doc["crs"] = json!("EPSG:24877");
     let err = import_json(&mut p, "sin-transformacion", &doc).unwrap_err();
     assert!(
-        err.starts_with("E_CRS:") && err.contains("EPSG:3990"),
+        err.to_string().starts_with("E_CRS:") && err.to_string().contains("EPSG:3990"),
         "{err}"
     );
     doc["transformacion"] = json!("EPSG:3990");
@@ -498,7 +500,7 @@ fn a_survey_in_psad56_is_reprojected_with_its_named_transformation_and_stops_wit
     gridded["transformacion"] = json!("EPSG:3990");
     gridded["malla"] = grid(2, 2, vec![2400.0; 4]);
     let err = import_json(&mut p, "malla-psad56", &gridded).unwrap_err();
-    assert!(err.contains("rejilla reproyectada"), "{err}");
+    assert!(err.to_string().contains("rejilla reproyectada"), "{err}");
 }
 
 #[test]
@@ -539,9 +541,9 @@ fn a_survey_in_another_datum_than_the_network_is_e_datum() {
     let mut doc = square(vec![]);
     doc["datum_vertical"] = json!("elipsoidal");
     let err = import_json(&mut p, "elipsoidal", &doc).unwrap_err();
-    assert!(err.starts_with("E_DATUM:"), "{err}");
+    assert!(err.to_string().starts_with("E_DATUM:"), "{err}");
     assert!(
-        err.contains("EGM2008") && err.contains("elipsoidal"),
+        err.to_string().contains("EGM2008") && err.to_string().contains("elipsoidal"),
         "{err}"
     );
 
@@ -556,7 +558,7 @@ fn a_plan_in_another_datum_than_the_terrain_is_e_datum() {
     doc["datum_vertical"] = json!("egm96");
     import_json(&mut p, "egm96", &doc).unwrap();
     let err = redes_core::ingest::import_plan(&mut p, &plan_with_datum("egm2008")).unwrap_err();
-    assert!(err.starts_with("E_DATUM:"), "{err}");
+    assert!(err.to_string().starts_with("E_DATUM:"), "{err}");
     assert_eq!(p.count(), 0);
 }
 

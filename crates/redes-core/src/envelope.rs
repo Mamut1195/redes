@@ -9,6 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::error::{ErrorCode, RedesError};
 use crate::model::Project;
 
 pub const ENVELOPE_SCHEMA: &str = "redes.envelope/1";
@@ -86,23 +87,19 @@ pub mod exit {
     pub const IO: i32 = 7;
 }
 
-/// Código de salida para un diagnóstico, según su área.
+/// Exit code of a diagnostic: the one its code has in the catalogue (`ErrorCode`), so the
+/// envelope and `redes esquema` cannot disagree (RD-T4c).
 pub fn exit_for(d: &Diagnostic) -> i32 {
-    let c = d.code.as_str();
-    if c.starts_with("E_ARG") {
-        exit::ARG
-    } else if c.starts_with("E_IO") || c.starts_with("E_FMT") {
-        exit::IO
-    } else if c.starts_with("E_PROJ") || c.starts_with("E_STATE_NOT_FOUND") {
-        exit::NOT_FOUND
-    } else if c.starts_with("E_STATE")
-        || c.starts_with("E_GEO")
-        || c.starts_with("E_TOPO")
-        || c.starts_with("E_HYD")
-    {
-        exit::STATE
-    } else {
-        exit::ERROR
+    ErrorCode::from_code(&d.code).map_or(exit::ERROR, ErrorCode::exit_code)
+}
+
+impl From<&RedesError> for Diagnostic {
+    fn from(e: &RedesError) -> Diagnostic {
+        let d = Diagnostic::new(e.code().as_str(), Severity::Error, e.to_string());
+        match e.hint() {
+            Some(h) => d.hint(h),
+            None => d,
+        }
     }
 }
 
@@ -234,6 +231,13 @@ impl Envelope {
         env.meta.exit_code = env.error.as_ref().map(exit_for).unwrap_or(exit::ERROR);
         env.diagnostics = diagnostics;
         env
+    }
+
+    /// Fails with a typed error; `hint` is used when the error brings none of its own.
+    pub fn from_error(command: &str, e: &RedesError, hint: &str) -> Envelope {
+        let d = Diagnostic::from(e);
+        let d = if d.hint.is_none() { d.hint(hint) } else { d };
+        Envelope::fail(command, vec![d])
     }
 
     pub fn with_project(mut self, p: &Project, path: &str) -> Envelope {

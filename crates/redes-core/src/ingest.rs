@@ -12,6 +12,8 @@
 //!
 //! Todos devuelven un [`ImportReport`] con lo leído, lo descartado y los avisos, con motivo.
 
+use crate::error::{ErrorCode, RedesError};
+use crate::redes_err;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -98,7 +100,7 @@ fn schema_plan() -> String {
 
 /// Rechaza un plan de otra versión antes de leer sus campos: un `redes.plan/2` (o futuro) no se
 /// interpreta como si fuera `/1`. Sin `schema` se toma `/1`, como hasta ahora.
-fn comprobar_version_plan(crudo: &serde_json::Value) -> Result<(), String> {
+fn comprobar_version_plan(crudo: &serde_json::Value) -> Result<(), RedesError> {
     let schema = match crudo.get("schema") {
         None => return Ok(()),
         Some(serde_json::Value::String(s)) => s.clone(),
@@ -108,12 +110,14 @@ fn comprobar_version_plan(crudo: &serde_json::Value) -> Result<(), String> {
         return Ok(());
     }
     if schema.starts_with("redes.plan/") {
-        return Err(format!(
-            "E_FMT_VERSION: el plan es `{schema}` y esta app solo importa `{PLAN_SCHEMA}`; reescríbalo con la skill `skills/redes-ingesta` (contrato `{PLAN_SCHEMA}`)"
+        return Err(redes_err!(
+            FormatVersion,
+            "el plan es `{schema}` y esta app solo importa `{PLAN_SCHEMA}`; reescríbalo con la skill `skills/redes-ingesta` (contrato `{PLAN_SCHEMA}`)"
         ));
     }
-    Err(format!(
-        "E_FMT_UNSUPPORTED: `{schema}` no es un plan; se espera `\"schema\": \"{PLAN_SCHEMA}\"`"
+    Err(redes_err!(
+        FormatUnsupported,
+        "`{schema}` no es un plan; se espera `\"schema\": \"{PLAN_SCHEMA}\"`"
     ))
 }
 
@@ -223,11 +227,12 @@ fn declared_epoch(
     in_file: Option<f64>,
     given: Option<f64>,
     origen: &str,
-) -> Result<Option<f64>, String> {
+) -> Result<Option<f64>, RedesError> {
     let epoch = match (in_file, given) {
         (Some(f), Some(g)) if (f - g).abs() > EPOCH_TOLERANCE => {
-            return Err(format!(
-                "E_CRS: {origen} declara la época {} y la orden pide {}; quite una de las dos",
+            return Err(redes_err!(
+                Crs,
+                "{origen} declara la época {} y la orden pide {}; quite una de las dos",
                 format_epoch(f),
                 format_epoch(g)
             ));
@@ -235,8 +240,9 @@ fn declared_epoch(
         (f, g) => f.or(g),
     };
     match epoch {
-        Some(e) if !(e.is_finite() && EPOCH_RANGE.contains(&e)) => Err(format!(
-            "E_CRS: {origen} declara la época {e}; se espera un año decimal entre {} y {} (p. ej. 2016.43)",
+        Some(e) if !(e.is_finite() && EPOCH_RANGE.contains(&e)) => Err(redes_err!(
+            Crs,
+            "{origen} declara la época {e}; se espera un año decimal entre {} y {} (p. ej. 2016.43)",
             EPOCH_RANGE.start(),
             EPOCH_RANGE.end()
         )),
@@ -251,12 +257,13 @@ fn one_declaration(
     given: Option<&str>,
     what: &str,
     origen: &str,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, RedesError> {
     let in_file = Some(in_file.trim()).filter(|s| !s.is_empty());
     let given = given.map(str::trim).filter(|s| !s.is_empty());
     match (in_file, given) {
-        (Some(f), Some(g)) if f != g => Err(format!(
-            "E_CRS: {origen} declara {what} «{f}» y la orden pide «{g}»; quite una de las dos"
+        (Some(f), Some(g)) if f != g => Err(redes_err!(
+            Crs,
+            "{origen} declara {what} «{f}» y la orden pide «{g}»; quite una de las dos"
         )),
         (f, g) => Ok(f.or(g).map(str::to_string)),
     }
@@ -276,12 +283,12 @@ pub fn incoming_crs(
     epoch_in_file: Option<f64>,
     given: &SourceCrs,
     origen: &str,
-) -> Result<IncomingCrs, String> {
+) -> Result<IncomingCrs, RedesError> {
     let epoch = declared_epoch(epoch_in_file, given.epoch, origen)?;
     let declared = one_declaration(crs_in_file, given.crs.as_deref(), "el CRS", origen)?
         .ok_or_else(|| {
-            format!(
-                "E_CRS: {origen} no declara su sistema de coordenadas: dígalo en el archivo o con --crs (p. ej. EPSG:32717, EPSG:24877)"
+            redes_err!(Crs,
+                "{origen} no declara su sistema de coordenadas: dígalo en el archivo o con --crs (p. ej. EPSG:32717, EPSG:24877)"
             )
         })?;
     let transformation = one_declaration(
@@ -314,10 +321,11 @@ pub fn incoming_crs(
     })
 }
 
-fn with_origin(e: String, origen: &str) -> String {
-    match e.strip_prefix("E_CRS: ") {
-        Some(rest) => format!("E_CRS: {origen}: {rest}"),
-        None => e,
+fn with_origin(e: RedesError, origen: &str) -> RedesError {
+    if e.code() == ErrorCode::Crs {
+        e.context(origen)
+    } else {
+        e
     }
 }
 
@@ -328,7 +336,7 @@ pub(crate) fn check_coordinates<'a>(
     source: &Crs,
     points: impl Iterator<Item = (&'a str, f64, f64)>,
     origen: &str,
-) -> Result<(), String> {
+) -> Result<(), RedesError> {
     let degrees = |e: f64, n: f64| e.abs() <= 180.0 && n.abs() <= 90.0;
     let geographic = source.is_geographic();
     let bad: Vec<String> = points
@@ -340,14 +348,16 @@ pub(crate) fn check_coordinates<'a>(
         return Ok(());
     }
     Err(if geographic {
-        format!(
-            "E_CRS: {origen} declara {} (grados: e = longitud, n = latitud) y trae coordenadas fuera de ±180/±90: {}",
+        redes_err!(
+            Crs,
+            "{origen} declara {} (grados: e = longitud, n = latitud) y trae coordenadas fuera de ±180/±90: {}",
             source.id,
             bad.join(", ")
         )
     } else {
-        format!(
-            "E_CRS: {origen} trae coordenadas que parecen grados lon/lat, no metros de {}: {}. Si son grados, declare el CRS geográfico (EPSG:4326, 4674, 4686, 4248…)",
+        redes_err!(
+            Crs,
+            "{origen} trae coordenadas que parecen grados lon/lat, no metros de {}: {}. Si son grados, declare el CRS geográfico (EPSG:4326, 4674, 4686, 4248…)",
             source.id,
             bad.join(", ")
         )
@@ -365,7 +375,7 @@ pub(crate) fn check_area_of_use<'a, I>(
     source: &Crs,
     points: impl Fn() -> I,
     origen: &str,
-) -> Result<(), String>
+) -> Result<(), RedesError>
 where
     I: Iterator<Item = (&'a str, f64, f64)>,
 {
@@ -401,8 +411,9 @@ where
     if outside.is_empty() {
         return Ok(());
     }
-    Err(format!(
-        "E_CRS_FUERA_DE_AREA: {origen} declara {} y trae coordenadas fuera de su área de uso (EPSG: {}; Redes admite {AREA_OF_USE_MARGIN_DEG}° de margen): {}. Son números de otra zona, de otro hemisferio u otro sistema: compruebe el CRS declarado",
+    Err(redes_err!(
+        CrsOutOfArea,
+        "{origen} declara {} y trae coordenadas fuera de su área de uso (EPSG: {}; Redes admite {AREA_OF_USE_MARGIN_DEG}° de margen): {}. Son números de otra zona, de otro hemisferio u otro sistema: compruebe el CRS declarado",
         source.id,
         area.describe(),
         outside.join(", ")
@@ -471,7 +482,7 @@ pub(crate) fn check_vertical_datum(
     terrain: Option<VerticalDatum>,
     incoming: VerticalDatum,
     origen: &str,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, RedesError> {
     let existing = [
         ("las cotas de la red del proyecto", Some(network)),
         ("el terreno del proyecto", terrain),
@@ -479,8 +490,9 @@ pub(crate) fn check_vertical_datum(
     for (who, datum) in existing {
         let Some(datum) = datum else { continue };
         if datum.is_declared() && incoming.is_declared() && datum != incoming {
-            return Err(format!(
-                "E_DATUM: {origen} declara cotas en {} y {who} están en {}; Redes no convierte entre datums verticales: convierta en origen o declare el mismo datum",
+            return Err(redes_err!(
+                Datum,
+                "{origen} declara cotas en {} y {who} están en {}; Redes no convierte entre datums verticales: convierta en origen o declare el mismo datum",
                 incoming.label(),
                 datum.label()
             ));
@@ -751,7 +763,7 @@ fn sugerencia(campo: &str, validos: &[&'static str]) -> Option<&'static str> {
 
 /// Comprueba que el plan solo usa campos del contrato. Devuelve `E_FMT_CAMPO` con **todos** los
 /// campos desconocidos, el objeto donde están y el nombre válido más parecido.
-fn revisar_campos(v: &serde_json::Value) -> Result<(), String> {
+fn revisar_campos(v: &serde_json::Value) -> Result<(), RedesError> {
     use serde_json::Value as J;
     let mut malos: Vec<String> = Vec::new();
     let mut revisa = |donde: &str, obj: &serde_json::Map<String, J>, validos: &[&'static str]| {
@@ -821,8 +833,9 @@ fn revisar_campos(v: &serde_json::Value) -> Result<(), String> {
     if malos.is_empty() {
         Ok(())
     } else {
-        Err(format!(
-            "E_FMT_CAMPO: el plan usa campos que no son del contrato redes.plan/1 y se perderían: {}",
+        Err(redes_err!(
+            FormatField,
+            "el plan usa campos que no son del contrato redes.plan/1 y se perderían: {}",
             malos.join("; ")
         ))
     }
@@ -958,7 +971,7 @@ fn interpolar_z(planta: &[P2], z0: f64, z1: f64) -> Vec<P3> {
 ///
 /// All or nothing: a catalogue the plan names that cannot be imported or assigned fails the whole
 /// plan with the catalogue's own error, and the project stays as it was (F20-00f).
-pub fn import_plan(p: &mut Project, path: &Path) -> Result<ImportReport, String> {
+pub fn import_plan(p: &mut Project, path: &Path) -> Result<ImportReport, RedesError> {
     import_plan_from(p, path, &SourceCrs::default())
 }
 
@@ -967,7 +980,7 @@ pub fn import_plan_from(
     p: &mut Project,
     path: &Path,
     given: &SourceCrs,
-) -> Result<ImportReport, String> {
+) -> Result<ImportReport, RedesError> {
     let mut work = p.clone();
     let rep = import_plan_into(&mut work, path, given)?;
     *p = work;
@@ -978,13 +991,13 @@ fn import_plan_into(
     p: &mut Project,
     path: &Path,
     given: &SourceCrs,
-) -> Result<ImportReport, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
+) -> Result<ImportReport, RedesError> {
+    let text = std::fs::read_to_string(path).map_err(|e| RedesError::io(&e))?;
     let crudo: serde_json::Value =
-        serde_json::from_str(&text).map_err(|e| format!("E_FMT_PARSE: {e}"))?;
+        serde_json::from_str(&text).map_err(|e| redes_err!(FormatParse, "{e}"))?;
     comprobar_version_plan(&crudo)?;
     revisar_campos(&crudo)?;
-    let mut plan: Plan = serde_json::from_str(&text).map_err(|e| format!("E_FMT_PARSE: {e}"))?;
+    let mut plan: Plan = serde_json::from_str(&text).map_err(|e| redes_err!(FormatParse, "{e}"))?;
     // F12-13: the CRS is checked before anything is touched.
     let incoming = incoming_crs(
         p,
@@ -1467,7 +1480,7 @@ fn assign_plan_catalogues(
     plan: &Plan,
     plan_dir: &Path,
     rep: &mut ImportReport,
-) -> Result<(), String> {
+) -> Result<(), RedesError> {
     let mut assignments: Vec<(String, Network, Assignment)> = Vec::new();
     for z in &plan.zonas {
         for c in &z.catalogues {
@@ -1479,7 +1492,10 @@ fn assign_plan_catalogues(
     }
     for (code, file) in plan.objetos.iter().filter_map(PlanObjeto::named_catalogue) {
         let network = object_network(p, code).map_err(|why| {
-            format!("E_CATALOGO_ASIGNACION: {code} nombra el catálogo «{file}» y {why}")
+            redes_err!(
+                CatalogueAssignment,
+                "{code} nombra el catálogo «{file}» y {why}"
+            )
         })?;
         let shared = assignments.iter_mut().find_map(|(f, n, a)| match a {
             Assignment::Tramos { codigos } if f == file && *n == network => Some(codigos),
@@ -1500,7 +1516,11 @@ fn assign_plan_catalogues(
         let at = assignment.label();
         let report =
             crate::catalogue::import_catalogue(p, &plan_dir.join(&file), network, assignment)
-                .map_err(|e| format!("{e} (catálogo «{file}» que el plan nombra para {at})"))?;
+                .map_err(|e| {
+                    e.map_message(|m| {
+                        format!("{m} (catálogo «{file}» que el plan nombra para {at})")
+                    })
+                })?;
         rep.catalogos += 1;
         rep.avisos.push(format!(
             "catálogo «{file}» ({} · {}) asignado a {at} de la red de {}",
@@ -1525,7 +1545,7 @@ fn object_network(p: &Project, code: &str) -> Result<Network, String> {
 }
 
 /// Zones are checked before anything is imported: a zone that cannot be read is `E_ZONA`.
-fn check_zones(zones: &[Zone]) -> Result<(), String> {
+fn check_zones(zones: &[Zone]) -> Result<(), RedesError> {
     let mut problems: Vec<String> = zones.iter().filter_map(Zone::defect).collect();
     let mut seen = std::collections::BTreeSet::new();
     for z in zones {
@@ -1536,7 +1556,7 @@ fn check_zones(zones: &[Zone]) -> Result<(), String> {
     if problems.is_empty() {
         Ok(())
     } else {
-        Err(format!("E_ZONA: {}", problems.join("; ")))
+        Err(redes_err!(Zone, "{}", problems.join("; ")))
     }
 }
 
@@ -1604,7 +1624,7 @@ fn default_subtype(family: &str) -> String {
 /// familia por el nombre de la capa; esa heurística se retiró (F12-09).
 ///
 /// The CRS comes from the `REDES|1|CRS|` line Redes writes (F21-10) or from `--crs`.
-pub fn import_dxf(p: &mut Project, path: &Path) -> Result<ImportReport, String> {
+pub fn import_dxf(p: &mut Project, path: &Path) -> Result<ImportReport, RedesError> {
     import_dxf_from(p, path, &SourceCrs::default())
 }
 
@@ -1613,22 +1633,25 @@ pub fn import_dxf_from(
     p: &mut Project,
     path: &Path,
     given: &SourceCrs,
-) -> Result<ImportReport, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
+) -> Result<ImportReport, RedesError> {
+    let text = std::fs::read_to_string(path).map_err(|e| RedesError::io(&e))?;
     let pairs = dxf_pairs(&text);
     if pairs.is_empty() || !pairs.iter().any(|(c, v)| c == "0" && v == "EOF") {
-        return Err("E_FMT_PARSE: el archivo no parece un DXF ASCII completo (falta EOF)".into());
+        return Err(redes_err!(
+            FormatParse,
+            "el archivo no parece un DXF ASCII completo (falta EOF)"
+        ));
     }
     let textos = textos_redes_info(&pairs);
     if textos.is_empty() {
-        return Err(
-            "E_FMT_NOT_REDES: el DXF no trae la capa REDES_INFO, así que no lo exportó Redes"
-                .into(),
-        );
+        return Err(redes_err!(
+            FormatNotRedes,
+            "el DXF no trae la capa REDES_INFO, así que no lo exportó Redes"
+        ));
     }
     // A layer with nothing to import is not a Redes drawing, whatever its CRS says.
     if !textos.iter().any(|t| is_readable_object(t)) {
-        return Err(NO_OBJECTS_IN_INFO.into());
+        return Err(no_objects_in_info());
     }
     let crs_in_file = textos
         .iter()
@@ -1724,8 +1747,12 @@ const LINK_MISSING_KEYS: [&str; 3] = [
     crate::model::DIAMETRO_NOMINAL,
 ];
 
-const NO_OBJECTS_IN_INFO: &str =
-    "E_FMT_NOT_REDES: la capa REDES_INFO no trae ningún objeto legible (REDES|1|N/L)";
+fn no_objects_in_info() -> RedesError {
+    redes_err!(
+        FormatNotRedes,
+        "la capa REDES_INFO no trae ningún objeto legible (REDES|1|N/L)"
+    )
+}
 
 /// Reconstruye el proyecto desde los textos de `REDES_INFO`.
 ///
@@ -1735,7 +1762,7 @@ fn importar_de_capa_info(
     textos: &[String],
     incoming: &IncomingCrs,
     rep: &mut ImportReport,
-) -> Result<(), String> {
+) -> Result<(), RedesError> {
     let mut attrs: std::collections::BTreeMap<String, std::collections::BTreeMap<String, Value>> =
         Default::default();
     let mut datos: std::collections::BTreeMap<String, std::collections::BTreeMap<String, Dato>> =
@@ -1996,7 +2023,7 @@ fn importar_de_capa_info(
     store_zones(p, &zones, rep);
 
     if nodos_creados == 0 && arcos_creados == 0 {
-        return Err(NO_OBJECTS_IN_INFO.into());
+        return Err(no_objects_in_info());
     }
     rep.nodos = nodos_creados;
     rep.arcos = arcos_creados;
@@ -2104,9 +2131,13 @@ mod tests {
         let far = utm.from_geographic(-71.5, -1.0);
         let points = [("este", far.0, far.1), ("sur", south.0, south.1)];
         let err = super::check_area_of_use(&utm, || points.into_iter(), "la prueba").unwrap_err();
-        assert!(err.starts_with("E_CRS_FUERA_DE_AREA: la prueba"), "{err}");
         assert!(
-            err.contains("lon -71.500") && !err.contains("lat -60"),
+            err.to_string()
+                .starts_with("E_CRS_FUERA_DE_AREA: la prueba"),
+            "{err}"
+        );
+        assert!(
+            err.to_string().contains("lon -71.500") && !err.to_string().contains("lat -60"),
             "{err}"
         );
     }
@@ -2173,8 +2204,11 @@ mod tests {
             std::fs::write(&ruta, plan.to_string()).unwrap();
             let mut p = Project::new("x", "EPSG:32717");
             let err = import_plan(&mut p, &ruta).unwrap_err();
-            assert!(err.starts_with(codigo), "{schema}: {err}");
-            assert!(err.contains(schema), "dice qué versión trae: {err}");
+            assert!(err.to_string().starts_with(codigo), "{schema}: {err}");
+            assert!(
+                err.to_string().contains(schema),
+                "dice qué versión trae: {err}"
+            );
             assert_eq!(p.count(), 0, "{schema}: no se importa nada");
         }
         let _ = std::fs::remove_file(&ruta);

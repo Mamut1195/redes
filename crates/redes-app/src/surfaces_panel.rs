@@ -135,7 +135,7 @@ impl State {
     pub(crate) fn choose_reference_surface(&mut self, name: &str) {
         let project = Arc::make_mut(&mut self.project);
         if let Err(e) = project.set_reference_surface(name) {
-            self.aviso = Some(e);
+            self.aviso = Some(e.to_string());
             return;
         }
         project.commit("superficie.referencia");

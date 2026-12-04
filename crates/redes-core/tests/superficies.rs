@@ -43,7 +43,12 @@ fn write(name: &str, doc: &Value) -> PathBuf {
     path
 }
 
-fn import(p: &mut Project, doc: &Value, surface: Option<&str>, add: bool) -> Result<usize, String> {
+fn import(
+    p: &mut Project,
+    doc: &Value,
+    surface: Option<&str>,
+    add: bool,
+) -> Result<usize, redes_core::error::RedesError> {
     let path = write(doc["nombre"].as_str().unwrap(), doc);
     let asked = SurfaceImport {
         name: surface.map(str::to_string),
@@ -140,7 +145,7 @@ fn adding_with_a_repeated_point_number_changes_nothing() {
         true,
     )
     .unwrap_err();
-    assert!(e.starts_with("E_TOPO_PUNTO"), "{e}");
+    assert!(e.to_string().starts_with("E_TOPO_PUNTO"), "{e}");
     assert_eq!(p.revision, revision);
     assert_eq!(p.terrain.as_ref().unwrap().points.len(), 12);
 }
@@ -161,7 +166,7 @@ fn adding_to_a_surface_without_its_survey_or_with_two_contours_fails() {
     built.vertical_datum = redes_core::terrain::VerticalDatum::Egm2008;
     p.put_surface(built);
     let e = import(&mut p, &survey("este", "B", 3, 3, 100.0), None, true).unwrap_err();
-    assert!(e.starts_with("E_SUPERFICIE_AGREGAR"), "{e}");
+    assert!(e.to_string().starts_with("E_SUPERFICIE_AGREGAR"), "{e}");
 
     let ringed = |prefix: &str, first: usize| {
         let mut doc = survey("con contorno", prefix, first, 3, 100.0);
@@ -174,7 +179,7 @@ fn adding_to_a_surface_without_its_survey_or_with_two_contours_fails() {
     import(&mut q, &ringed("A", 0), Some("existente"), false).unwrap();
     let e = import(&mut q, &ringed("B", 3), Some("existente"), true).unwrap_err();
     assert!(
-        e.starts_with("E_SUPERFICIE_AGREGAR") && e.contains("contorno"),
+        e.to_string().starts_with("E_SUPERFICIE_AGREGAR") && e.to_string().contains("contorno"),
         "{e}"
     );
 }

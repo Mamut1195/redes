@@ -9,6 +9,7 @@
 //! The full set of a catalogue is resolved through a small project per row, with the same code a
 //! real project goes through: a set made here and one made from a project can only share a key.
 
+use crate::error::RedesError;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -34,7 +35,7 @@ pub fn library_root_from_env() -> Option<PathBuf> {
 /// Why the manifest of a shared library cannot be read, if it cannot. A missing one is an empty
 /// library; a truncated or corrupt one makes the caller leave the library aside for that run, so
 /// it never breaks a project (consejo de F20-13, B3).
-pub fn unreadable_manifest(root: &std::path::Path) -> Option<String> {
+pub fn unreadable_manifest(root: &std::path::Path) -> Option<RedesError> {
     crate::biblioteca::Biblioteca::cargar(&root.join("biblioteca.json")).err()
 }
 
@@ -220,13 +221,15 @@ fn params_of_row(
     piece
         .attrs
         .insert("material".into(), Value::Text(material.into()));
-    let piece_id = p.add_node(piece)?;
+    let piece_id = p.add_node(piece).map_err(|e| e.to_string())?;
     for (i, pipe) in pipes.iter().enumerate() {
         let (dx, dy) = (
             PIPE_LENGTH_M * pipe.azimuth_deg.to_radians().cos(),
             PIPE_LENGTH_M * pipe.azimuth_deg.to_radians().sin(),
         );
-        let far = p.add_node(node(END_FAMILY, END_SUBTYPE, &format!("EX-{i}"), dx, dy))?;
+        let far = p
+            .add_node(node(END_FAMILY, END_SUBTYPE, &format!("EX-{i}"), dx, dy))
+            .map_err(|e| e.to_string())?;
         let at = |x: f64, y: f64| P3::new(ORIGIN_E + x, ORIGIN_N + y, INVERT_M);
         let (from, to, path) = if pipe.incoming {
             (far, piece_id, vec![at(dx, dy), at(0.0, 0.0)])
@@ -257,7 +260,8 @@ fn params_of_row(
                 crate::model::HeightReference::Solera,
                 "biblioteca compartida",
             )),
-        })?;
+        })
+        .map_err(|e| e.to_string())?;
     }
     let piece = p
         .node(piece_id)

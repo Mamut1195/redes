@@ -3523,6 +3523,62 @@ $mutaciones = @(
         Prueba = "a_shape_list_names_only_sourced_shapes_of_a_recipe_component"
         Que = "aceptar en forma una resolucion de dibujo, que no tiene origen (RD-M7)"
     }
+    @{
+        Nombre = "errores-permiso-como-fallo"
+        Archivo = "crates/redes-core/src/error.rs"
+        Patron = 'std::io::ErrorKind::PermissionDenied => ErrorCode::IoPermission,'
+        Reemplazo = 'std::io::ErrorKind::PermissionDenied => ErrorCode::IoFailed,'
+        Prueba = "a_missing_project_and_a_denied_one_get_different_codes"
+        Paquete = "redes-cli"
+        Destino = "errores"
+        Que = "dar E_IO_FALLO a un permiso denegado en vez de E_IO_PERMISSION (F15-06)"
+    }
+    @{
+        Nombre = "errores-inexistente-como-fallo"
+        Archivo = "crates/redes-core/src/error.rs"
+        Patron = 'std::io::ErrorKind::NotFound => ErrorCode::IoNotFound,'
+        Reemplazo = 'std::io::ErrorKind::NotFound => ErrorCode::IoFailed,'
+        Prueba = "io_kinds_get_their_own_code"
+        Que = "dar E_IO_FALLO a un archivo que no existe en vez de E_IO_NOT_FOUND (F15-06)"
+    }
+    @{
+        Nombre = "errores-topo-salida-io"
+        Archivo = "crates/redes-core/src/error.rs"
+        Patron = 'TopoPoint => "E_TOPO_PUNTO", STATE,'
+        Reemplazo = 'TopoPoint => "E_TOPO_PUNTO", IO,'
+        Prueba = "each_error_exits_with_the_code_the_catalogue_publishes"
+        Paquete = "redes-cli"
+        Destino = "errores"
+        Que = "volver a sacar E_TOPO_PUNTO con 7 en vez de 3 (RD-T4c, F15-06)"
+    }
+    @{
+        Nombre = "errores-salida-sin-tabla"
+        Archivo = "crates/redes-core/src/envelope.rs"
+        Patron = 'ErrorCode::from_code\(&d\.code\)\.map_or\(exit::ERROR, ErrorCode::exit_code\)'
+        Reemplazo = 'exit::ERROR'
+        Prueba = "each_error_exits_with_the_code_the_catalogue_publishes"
+        Paquete = "redes-cli"
+        Destino = "errores"
+        Que = "sacar el codigo de salida del sobre sin leer la tabla de ErrorCode (F15-06)"
+    }
+    @{
+        Nombre = "errores-catalogo-sin-tabla"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\.map\(\|c\| \(c\.as_str\(\), c\.description\(\), c\.exit_code\(\)\)\)'
+        Reemplazo = '.map(|c| (c.as_str(), c.description(), 7))'
+        Prueba = "the_catalogue_is_the_table_the_envelope_reads"
+        Paquete = "redes-cli"
+        Que = "publicar en redes esquema un codigo de salida que no es el del sobre (RD-T4c, F15-06)"
+    }
+    @{
+        Nombre = "errores-pista-por-texto"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '        ErrorCode::ProjectSchema => \{'
+        Reemplazo = '        ErrorCode::IoFailed => {'
+        Prueba = "the_hint_follows_the_typed_code_not_the_message"
+        Paquete = "redes-cli"
+        Que = "no dar la pista de regenerar a un .redes de otra version (F15-06)"
+    }
 )
 
 $sobrevivieron = @()

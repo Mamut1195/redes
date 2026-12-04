@@ -7,6 +7,8 @@
 //! Solo lee el modelo; no lo modifica. El orden del resultado es determinista: nodos antes que
 //! tramos, y dentro de cada grupo por código.
 
+use crate::error::RedesError;
+use crate::redes_err;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
@@ -134,11 +136,13 @@ impl Diff {
 }
 
 /// Compara dos proyectos. Error si no comparten CRS.
-pub fn comparar(a: &Project, b: &Project, op: &Opciones) -> Result<Diff, String> {
+pub fn comparar(a: &Project, b: &Project, op: &Opciones) -> Result<Diff, RedesError> {
     if a.crs != b.crs {
-        return Err(format!(
-            "E_STATE_CRS_DISTINTO: las entregas usan CRS distinto ({} y {}); no se pueden comparar posiciones",
-            a.crs, b.crs
+        return Err(redes_err!(
+            StateCrsMismatch,
+            "las entregas usan CRS distinto ({} y {}); no se pueden comparar posiciones",
+            a.crs,
+            b.crs
         ));
     }
     let mut d = Diff::default();
@@ -755,7 +759,7 @@ mod tests {
         assert_eq!(m.cambios[0].despues, SIN_DATO);
         b.crs = "EPSG:32718".into();
         let e = comparar(&a, &b, &Opciones::default()).unwrap_err();
-        assert!(e.starts_with("E_STATE_CRS_DISTINTO"));
+        assert_eq!(e.code(), crate::error::ErrorCode::StateCrsMismatch);
     }
 
     /// F13-03: cada observación se compara por su id y se informa con `estado: texto`.

@@ -180,10 +180,13 @@ fn las_bajas_con_revision_no_se_pierden_en_silencio() {
 
     // Sin aceptar: error y el proyecto intacto.
     let err = reimportar(&mut p, &ruta, Formato::Plan, &Opciones::default(), false).unwrap_err();
-    assert!(err.starts_with("E_STATE_BAJAS_CON_REVISION:"), "{err}");
-    assert!(err.contains("CL-2"), "{err}");
     assert!(
-        !err.contains("PZ-3"),
+        err.to_string().starts_with("E_STATE_BAJAS_CON_REVISION:"),
+        "{err}"
+    );
+    assert!(err.to_string().contains("CL-2"), "{err}");
+    assert!(
+        !err.to_string().contains("PZ-3"),
         "PZ-3 estaba pendiente y sin observaciones: {err}"
     );
     assert_eq!(p.revision, rev);
@@ -282,7 +285,7 @@ fn una_entrega_ilegible_no_toca_el_proyecto() {
     let ruta = escribir("ilegible-b", "{ no es json");
     let err = reimportar(&mut p, &ruta, Formato::Plan, &Opciones::default(), true).unwrap_err();
     let _ = std::fs::remove_file(&ruta);
-    assert!(err.starts_with("E_FMT_PARSE"), "{err}");
+    assert!(err.to_string().starts_with("E_FMT_PARSE"), "{err}");
     assert_eq!(p.revision, rev);
     assert_eq!(revision_de(&p), antes);
 }

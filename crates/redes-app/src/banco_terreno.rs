@@ -373,13 +373,14 @@ fn record_import_stage(stage: &'static str) {
 fn import(o: &Options) -> Result<Value, String> {
     let mut p = Project::new("Banco terreno", SITE_CRS);
     let t0 = Instant::now();
-    redes_core::ingest::import_plan(&mut p, &o.network_path())?;
+    redes_core::ingest::import_plan(&mut p, &o.network_path()).map_err(|e| e.to_string())?;
     let plan_ms = ms(t0);
     let _ = IMPORT_START.set(Instant::now());
     record_import_stage("red");
     redes_core::survey::on_import_stage(record_import_stage);
     let t0 = Instant::now();
-    let report = redes_core::survey::import_survey(&mut p, &o.survey_path())?;
+    let report =
+        redes_core::survey::import_survey(&mut p, &o.survey_path()).map_err(|e| e.to_string())?;
     let survey_ms = ms(t0);
     let (save_ms, bytes) = save(&p, &o.project_path())?;
     record_import_stage("guardar");
@@ -407,7 +408,7 @@ fn import(o: &Options) -> Result<Value, String> {
 /// the TIN and the survey are built in memory as the import would build them.
 fn assemble(o: &Options) -> Result<Value, String> {
     let mut p = Project::new("Banco terreno", SITE_CRS);
-    redes_core::ingest::import_plan(&mut p, &o.network_path())?;
+    redes_core::ingest::import_plan(&mut p, &o.network_path()).map_err(|e| e.to_string())?;
     let survey = demo_terrain::bench_survey(o.points, BENCH_SEED);
     let t0 = Instant::now();
     let mut terrain = Terrain::triangulate(
@@ -461,7 +462,7 @@ fn survey_record(s: &demo_terrain::BenchSurvey) -> Survey {
 
 fn save(p: &Project, path: &Path) -> Result<(f64, u64), String> {
     let t0 = Instant::now();
-    redes_core::project_io::save(p, path)?;
+    redes_core::project_io::save(p, path).map_err(|e| e.to_string())?;
     let save_ms = ms(t0);
     Ok((save_ms, std::fs::metadata(path).map_or(0, |m| m.len())))
 }
@@ -470,7 +471,8 @@ fn save(p: &Project, path: &Path) -> Result<(f64, u64), String> {
 /// points, triangulated apart, under the name «segunda». Built once; the GPU stage opens it with
 /// `--segunda-superficie`.
 fn assemble_second_surface(o: &Options) -> Result<Value, String> {
-    let mut p = redes_core::project_io::load(&o.single_surface_path())?;
+    let mut p =
+        redes_core::project_io::load(&o.single_surface_path()).map_err(|e| e.to_string())?;
     let survey = demo_terrain::bench_survey(o.points, BENCH_SEED + 1);
     let t0 = Instant::now();
     let mut second = Terrain::triangulate("segunda", VerticalDatum::Egm2008, survey.tin_input())
@@ -501,12 +503,12 @@ fn open_project(o: &Options) -> Result<(Project, Option<String>), String> {
         Err(e) => e,
     };
     let mut p = Project::new("Banco terreno", SITE_CRS);
-    redes_core::ingest::import_plan(&mut p, &o.network_path())?;
+    redes_core::ingest::import_plan(&mut p, &o.network_path()).map_err(|e| e.to_string())?;
     let input = demo_terrain::bench_survey(o.points, BENCH_SEED).tin_input();
     let terrain = Terrain::triangulate("banco", VerticalDatum::Egm2008, input)
         .map_err(|c| format!("{} quiebres se cruzan", c.edges.len()))?;
     p.terrain = Some(terrain);
-    Ok((p, Some(refused)))
+    Ok((p, Some(refused.to_string())))
 }
 
 /// What the app does when it opens a project and before its first painter frame.
@@ -860,7 +862,8 @@ fn generate_photo(o: &Options) -> Result<Value, String> {
     let side_m = t.bbox.width().max(t.bbox.height());
     let m_px = side_m / f64::from(o.photo_px.max(1));
     let t0 = Instant::now();
-    let world = redes_core::demo_orthophoto::write_synthetic(&p, &o.photo_path(), m_px)?;
+    let world = redes_core::demo_orthophoto::write_synthetic(&p, &o.photo_path(), m_px)
+        .map_err(|e| e.to_string())?;
     Ok(json!({
         "etapa": "orto-generar",
         "m_por_px": m_px,
@@ -872,7 +875,7 @@ fn generate_photo(o: &Options) -> Result<Value, String> {
 
 /// `redes importar ortofoto` of that image into the bench project, timed, and the project saved.
 fn import_photo(o: &Options) -> Result<Value, String> {
-    let mut p = redes_core::project_io::load(&o.project_path())?;
+    let mut p = redes_core::project_io::load(&o.project_path()).map_err(|e| e.to_string())?;
     let req = redes_core::orthophoto::OrthoRequest {
         image: o.photo_path(),
         world: None,
@@ -883,7 +886,8 @@ fn import_photo(o: &Options) -> Result<Value, String> {
         note: Some(redes_core::demo_orthophoto::SYNTHETIC_NOTE.into()),
     };
     let t0 = Instant::now();
-    let report = redes_core::orthophoto::import_orthophoto(&mut p, &o.project_path(), &req, false)?;
+    let report = redes_core::orthophoto::import_orthophoto(&mut p, &o.project_path(), &req, false)
+        .map_err(|e| e.to_string())?;
     let import_ms = ms(t0);
     let (save_ms, _) = save(&p, &o.project_path())?;
     Ok(json!({

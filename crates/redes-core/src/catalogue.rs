@@ -6,6 +6,8 @@
 //! or filled in: a value the sheet does not publish is declared as such (`no_publicado`) and an
 //! absent field rejects the whole file, naming the field and the DN.
 
+use crate::error::{ErrorCode, RedesError};
+use crate::redes_err;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
 
@@ -380,10 +382,11 @@ pub struct Catalogue {
 }
 
 /// A catalogue that declares its network serves only that one (consejo de F20-13, Q3).
-pub fn check_declared_network(catalogue: &Catalogue, network: Network) -> Result<(), String> {
+pub fn check_declared_network(catalogue: &Catalogue, network: Network) -> Result<(), RedesError> {
     match catalogue.network {
-        Some(declared) if declared != network => Err(format!(
-            "E_CATALOGO_RED: el catálogo declara \"red\": \"{}\" y se pidió --red {}",
+        Some(declared) if declared != network => Err(redes_err!(
+            CatalogueNetwork,
+            "el catálogo declara \"red\": \"{}\" y se pidió --red {}",
             declared.key(),
             network.key()
         )),
@@ -473,8 +476,8 @@ pub fn import_catalogue(
     path: &Path,
     network: Network,
     assignment: Assignment,
-) -> Result<CatalogueReport, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
+) -> Result<CatalogueReport, RedesError> {
+    let text = std::fs::read_to_string(path).map_err(|e| RedesError::io(&e))?;
     let catalogue = parse_catalogue(&text)?;
     check_declared_network(&catalogue, network)?;
     check_assignment(p, network, &assignment, catalogue.material)?;
@@ -557,8 +560,7 @@ fn check_assignment(
     network: Network,
     assignment: &Assignment,
     material: Material,
-) -> Result<(), String> {
-    const CODE: &str = "E_CATALOGO_ASIGNACION";
+) -> Result<(), RedesError> {
     match assignment {
         Assignment::Red => Ok(()),
         Assignment::Zona { zona } => {
@@ -566,8 +568,9 @@ fn check_assignment(
                 return Ok(());
             }
             let declared: Vec<&str> = p.zonas.iter().map(|z| z.name.as_str()).collect();
-            Err(format!(
-                "{CODE}: la zona «{zona}» no está declarada en el plan (zonas: {})",
+            Err(redes_err!(
+                CatalogueAssignment,
+                "la zona «{zona}» no está declarada en el plan (zonas: {})",
                 if declared.is_empty() {
                     "ninguna".to_string()
                 } else {
@@ -577,7 +580,10 @@ fn check_assignment(
         }
         Assignment::Tramos { codigos } => {
             if codigos.is_empty() {
-                return Err(format!("{CODE}: `--tramos` sin ningún código"));
+                return Err(redes_err!(
+                    CatalogueAssignment,
+                    "`--tramos` sin ningún código"
+                ));
             }
             let problems: Vec<String> = codigos
                 .iter()
@@ -586,7 +592,11 @@ fn check_assignment(
             if problems.is_empty() {
                 Ok(())
             } else {
-                Err(listed(CODE, "tramo(s) que no se pueden asignar", &problems))
+                Err(listed(
+                    ErrorCode::CatalogueAssignment,
+                    "tramo(s) que no se pueden asignar",
+                    &problems,
+                ))
             }
         }
     }
@@ -617,34 +627,45 @@ fn code_defect(p: &Project, network: Network, code: &str, material: Material) ->
 }
 
 /// The catalogue a `redes.catalogo/1` text describes, or the first reason it cannot be used.
-pub fn parse_catalogue(text: &str) -> Result<Catalogue, String> {
-    let raw: Value = serde_json::from_str(text).map_err(|e| format!("E_FMT_PARSE: {e}"))?;
+pub fn parse_catalogue(text: &str) -> Result<Catalogue, RedesError> {
+    let raw: Value = serde_json::from_str(text).map_err(|e| redes_err!(FormatParse, "{e}"))?;
     check_schema(&raw)?;
     let missing = missing_fields(&raw);
     if !missing.is_empty() {
-        return Err(listed("E_CATALOGO_FALTA", "dato(s) del catálogo", &missing));
+        return Err(listed(
+            ErrorCode::CatalogueMissing,
+            "dato(s) del catálogo",
+            &missing,
+        ));
     }
     let catalogue: Catalogue = serde_json::from_value(raw).map_err(|e| {
         let msg = e.to_string();
         if msg.contains("unknown field") {
-            format!("E_FMT_CAMPO: campo que no es del contrato {CATALOGUE_SCHEMA}: {msg}")
+            redes_err!(
+                FormatField,
+                "campo que no es del contrato {CATALOGUE_SCHEMA}: {msg}"
+            )
         } else if msg.contains("unknown variant") || msg.contains("did not match any variant") {
-            format!("E_CATALOGO_VALOR: valor no admitido por el contrato {CATALOGUE_SCHEMA}: {msg}")
+            redes_err!(
+                CatalogueValue,
+                "valor no admitido por el contrato {CATALOGUE_SCHEMA}: {msg}"
+            )
         } else {
-            format!("E_FMT_PARSE: {msg}")
+            redes_err!(FormatParse, "{msg}")
         }
     })?;
     let incoherent = incoherent_values(&catalogue);
     if !incoherent.is_empty() {
         return Err(listed(
-            "E_CATALOGO_VALOR",
+            ErrorCode::CatalogueValue,
             "valor(es) incoherente(s)",
             &incoherent,
         ));
     }
     if let Some(dup) = duplicated_row(&catalogue) {
-        return Err(format!(
-            "E_CATALOGO_DUPLICADO: el tubo DN {} clase «{}» aparece dos veces: una fila por DN y clase",
+        return Err(redes_err!(
+            CatalogueDuplicate,
+            "el tubo DN {} clase «{}» aparece dos veces: una fila por DN y clase",
             fmt_num(dup.dn),
             dup.class
         ));
@@ -652,17 +673,20 @@ pub fn parse_catalogue(text: &str) -> Result<Catalogue, String> {
     Ok(catalogue)
 }
 
-fn check_schema(raw: &Value) -> Result<(), String> {
+fn check_schema(raw: &Value) -> Result<(), RedesError> {
     match raw.get("schema").and_then(Value::as_str) {
         Some(CATALOGUE_SCHEMA) => Ok(()),
-        Some(s) if s.starts_with("redes.catalogo/") => Err(format!(
-            "E_FMT_VERSION: el catálogo es `{s}` y esta app solo importa `{CATALOGUE_SCHEMA}`"
+        Some(s) if s.starts_with("redes.catalogo/") => Err(redes_err!(
+            FormatVersion,
+            "el catálogo es `{s}` y esta app solo importa `{CATALOGUE_SCHEMA}`"
         )),
-        Some(s) => Err(format!(
-            "E_FMT_UNSUPPORTED: `{s}` no es un catálogo; se espera `\"schema\": \"{CATALOGUE_SCHEMA}\"`"
+        Some(s) => Err(redes_err!(
+            FormatUnsupported,
+            "`{s}` no es un catálogo; se espera `\"schema\": \"{CATALOGUE_SCHEMA}\"`"
         )),
-        None => Err(format!(
-            "E_FMT_UNSUPPORTED: falta `\"schema\": \"{CATALOGUE_SCHEMA}\"`"
+        None => Err(redes_err!(
+            FormatUnsupported,
+            "falta `\"schema\": \"{CATALOGUE_SCHEMA}\"`"
         )),
     }
 }
@@ -855,7 +879,7 @@ fn duplicated_row(c: &Catalogue) -> Option<&Pipe> {
         .find(|p| !seen.insert((p.dn.to_bits(), p.class.trim().to_lowercase())))
 }
 
-fn listed(code: &str, what: &str, items: &[String]) -> String {
+fn listed(code: ErrorCode, what: &str, items: &[String]) -> RedesError {
     let shown: Vec<&str> = items.iter().take(EXAMPLES).map(String::as_str).collect();
     let rest = items.len().saturating_sub(EXAMPLES);
     let tail = if rest > 0 {
@@ -863,7 +887,10 @@ fn listed(code: &str, what: &str, items: &[String]) -> String {
     } else {
         String::new()
     };
-    format!("{code}: {} {what}: {}{tail}", items.len(), shown.join("; "))
+    RedesError::new(
+        code,
+        format!("{} {what}: {}{tail}", items.len(), shown.join("; ")),
+    )
 }
 
 fn report_of(c: &Catalogue, network: Network, assignment: &Assignment) -> CatalogueReport {

@@ -172,7 +172,8 @@ fn a_damaged_or_foreign_file_is_refused() {
     let path = path_beside(&project, &cited.blake3);
     let err = OrthoStore::open(&path, &"0".repeat(64)).unwrap_err();
     assert!(
-        err.starts_with("E_ORTOFOTO_INVALIDA") && err.contains("otra ortofoto"),
+        err.code() == crate::error::ErrorCode::OrthophotoInvalid
+            && err.to_string().contains("otra ortofoto"),
         "{err}"
     );
     let mut bytes = std::fs::read(&path).unwrap();
@@ -190,14 +191,18 @@ fn a_damaged_or_foreign_file_is_refused() {
         .filter_map(|t| store.read_tile(t).err())
         .next()
         .expect("the damaged tile is caught by its hash");
-    assert!(damaged.starts_with("E_ORTOFOTO_INVALIDA"), "{damaged}");
+    assert_eq!(
+        damaged.code(),
+        crate::error::ErrorCode::OrthophotoInvalid,
+        "{damaged}"
+    );
     bytes[60] ^= 0x55;
     std::fs::write(&path, &bytes).unwrap();
     let err = OrthoStore::open(&path, &cited.blake3).unwrap_err();
-    assert!(err.contains("dañado"), "{err}");
+    assert!(err.to_string().contains("dañado"), "{err}");
     std::fs::remove_file(&path).unwrap();
     let err = OrthoStore::open(&path, &cited.blake3).unwrap_err();
-    assert!(err.contains("falta el archivo"), "{err}");
+    assert!(err.to_string().contains("falta el archivo"), "{err}");
 }
 
 #[test]

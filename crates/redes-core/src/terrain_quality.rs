@@ -5,6 +5,8 @@
 //! terrain, `z_at`, the profile and `validar` never see it. The thresholds are review conventions
 //! the user can change, not a norm.
 
+use crate::error::RedesError;
+use crate::redes_err;
 use std::collections::HashMap;
 
 use serde::Serialize;
@@ -57,7 +59,7 @@ impl Default for QualityOptions {
 
 impl QualityOptions {
     /// `Err` with an `E_ARG_INVALID` message when a threshold is not a positive number.
-    pub fn checked(self) -> Result<QualityOptions, String> {
+    pub fn checked(self) -> Result<QualityOptions, RedesError> {
         for (flag, v) in [
             ("--lado-max", self.max_edge_m),
             ("--espiga", self.spike_m),
@@ -65,8 +67,9 @@ impl QualityOptions {
             ("--celda-densidad", self.density_cell_m),
         ] {
             if !(v.is_finite() && v > 0.0) {
-                return Err(format!(
-                    "E_ARG_INVALID: {flag} debe ser un número de metros mayor que 0, no {v}"
+                return Err(redes_err!(
+                    ArgInvalid,
+                    "{flag} debe ser un número de metros mayor que 0, no {v}"
                 ));
             }
         }

@@ -7,6 +7,8 @@
 //! (`ortho_file`, F21-03), which a save copies beside a `.redes` written elsewhere. The `schema` is
 //! versioned; before v1 only the current version opens (D10).
 
+use crate::error::RedesError;
+use crate::redes_err;
 use std::path::{Path, PathBuf};
 
 use crate::model::Project;
@@ -17,7 +19,7 @@ pub const EXT: &str = "redes";
 /// `.redes` por temporal y renombrado. Un corte a mitad deja el par viejo o el nuevo.
 ///
 /// No hay autoguardado: solo se llama cuando el usuario pulsa Guardar o desde la CLI.
-pub fn save(p: &Project, path: &Path) -> Result<(), String> {
+pub fn save(p: &Project, path: &Path) -> Result<(), RedesError> {
     // Blindaje: `serde_json` escribe `null` para NaN/infinito y el archivo deja de poder abrirse.
     // Se rechaza antes de tocar el disco.
     validar_finito(p)?;
@@ -32,9 +34,8 @@ pub fn save(p: &Project, path: &Path) -> Result<(), String> {
     let json = crate::terrain_file::citing(stored.clone(), || {
         crate::ortho_file::naming(photo_name, || serde_json::to_string_pretty(p))
     })
-    .map_err(|e| format!("E_FMT_PARSE: {e}"))?;
-    crate::atomic_file::write_atomic(path, json.as_bytes())
-        .map_err(|e| format!("E_IO_PERMISSION: {e}"))?;
+    .map_err(|e| redes_err!(FormatParse, "{e}"))?;
+    crate::atomic_file::write_atomic(path, json.as_bytes()).map_err(|e| RedesError::io(&e))?;
     crate::terrain_file::remove_stale(path, &stored);
     crate::ortho_file::remove_stale(path, p.ortofoto.as_ref().map(|o| o.data.blake3.as_str()));
     Ok(())
@@ -42,7 +43,7 @@ pub fn save(p: &Project, path: &Path) -> Result<(), String> {
 
 /// Writes the pyramid cache of an opened project's surfaces, once the app has built them in the
 /// background: the next opening reads them instead of building them again.
-pub fn store_pyramid_cache(path: &Path, p: &Project) -> Result<(), String> {
+pub fn store_pyramid_cache(path: &Path, p: &Project) -> Result<(), RedesError> {
     for (t, _) in p.surfaces() {
         if let (Some(stored), Some(pyramid)) = (&t.stored, t.pyramid()) {
             crate::terrain_file::store_pyramid(path, stored, pyramid)?;
@@ -55,15 +56,15 @@ pub fn store_pyramid_cache(path: &Path, p: &Project) -> Result<(), String> {
 ///
 /// `serde_json` serializa esos valores como `null`, y un proyecto con `null` en un `f64` ya no se
 /// puede volver a abrir. Es preferible rechazar el guardado a corromper el archivo.
-pub fn validar_finito(p: &Project) -> Result<(), String> {
-    fn fin(v: f64, que: &str, code: &str) -> Result<(), String> {
+pub fn validar_finito(p: &Project) -> Result<(), RedesError> {
+    fn fin(v: f64, que: &str, code: &str) -> Result<(), RedesError> {
         if v.is_finite() {
             Ok(())
         } else {
-            Err(format!("E_VALOR_NO_FINITO: {que} en {code} ({v})"))
+            Err(redes_err!(NonFiniteValue, "{que} en {code} ({v})"))
         }
     }
-    let valor = |v: &crate::families::Value, que: &str, code: &str| -> Result<(), String> {
+    let valor = |v: &crate::families::Value, que: &str, code: &str| -> Result<(), RedesError> {
         match v {
             crate::families::Value::Num(x) => fin(*x, que, code),
             _ => Ok(()),
@@ -145,13 +146,13 @@ fn schema_of(text: &str) -> String {
 /// de un proceso interrumpido. Aquí se rechaza lo irrecuperable con un código estable en vez de
 /// reventar más adelante (revisión adversarial D-03, D-04, D-07, D-08). The text is parsed once;
 /// only when it does not read as a project is its `schema` looked at for a better error.
-pub fn load(path: &Path) -> Result<Project, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
+pub fn load(path: &Path) -> Result<Project, RedesError> {
+    let text = std::fs::read_to_string(path).map_err(|e| RedesError::io(&e))?;
     let mut p: Project = match serde_json::from_str(&text) {
         Ok(p) => p,
         Err(e) => {
             validar_esquema(&schema_of(&text))?;
-            return Err(format!("E_FMT_PARSE: {e}"));
+            return Err(redes_err!(FormatParse, "{e}"));
         }
     };
     drop(text);
@@ -174,7 +175,7 @@ pub fn load(path: &Path) -> Result<Project, String> {
 
 /// Acepta **solo** `redes.project/{SCHEMA_VERSION}` (D10). Una versión anterior, futura o
 /// desconocida se rechaza con `E_PROJ_SCHEMA`: antes de v1 no hay migraciones.
-pub fn validar_esquema(schema: &str) -> Result<(), String> {
+pub fn validar_esquema(schema: &str) -> Result<(), RedesError> {
     let vigente = format!("redes.project/{SCHEMA_VERSION}");
     if schema == vigente {
         return Ok(());
@@ -184,8 +185,9 @@ pub fn validar_esquema(schema: &str) -> Result<(), String> {
     } else {
         format!("es `{schema}`")
     };
-    Err(format!(
-        "E_PROJ_SCHEMA: el archivo {trae} y esta app solo abre `{vigente}`. Antes de v1 no se convierten versiones: regenere el .redes reimportando la entrega (`redes importar plan --archivo plan.json` o `redes importar dxf --archivo entrega.dxf` sobre un proyecto nuevo de `redes proyecto nuevo`)"
+    Err(redes_err!(
+        ProjectSchema,
+        "el archivo {trae} y esta app solo abre `{vigente}`. Antes de v1 no se convierten versiones: regenere el .redes reimportando la entrega (`redes importar plan --archivo plan.json` o `redes importar dxf --archivo entrega.dxf` sobre un proyecto nuevo de `redes proyecto nuevo`)"
     ))
 }
 
@@ -195,7 +197,7 @@ pub fn validar_esquema(schema: &str) -> Result<(), String> {
 /// objeto inalcanzable y bloquea `proyecto aprobar` para siempre. Los ids son únicos entre todos
 /// los objetos, borrados incluidos; los códigos, solo entre los vivos: un código dado de baja se
 /// puede volver a usar (las búsquedas por código ya ignoran los borrados).
-fn validar_identidad(p: &mut Project) -> Result<(), String> {
+fn validar_identidad(p: &mut Project) -> Result<(), RedesError> {
     use std::collections::HashSet;
 
     let mut ids: HashSet<(u32, u32)> = HashSet::new();
@@ -214,13 +216,15 @@ fn validar_identidad(p: &mut Project) -> Result<(), String> {
     {
         max_slot = max_slot.max(id.slot);
         if !ids.insert((id.slot, id.generation)) {
-            return Err(format!(
-                "E_STATE_DUPLICATE_ID: el {que} {code} repite el identificador {}/{}",
-                id.slot, id.generation
+            return Err(redes_err!(
+                StateDuplicateId,
+                "el {que} {code} repite el identificador {}/{}",
+                id.slot,
+                id.generation
             ));
         }
         if !borrado && !codigos.insert(code) {
-            return Err(format!("E_STATE_DUPLICATE_NAME: código duplicado {code}"));
+            return Err(redes_err!(StateDuplicateName, "código duplicado {code}"));
         }
     }
 
@@ -266,7 +270,7 @@ mod tests {
         // Se inyecta un NaN como el que dejaría un DXF/CSV hostil.
         p.nodes[0].z_rim = f64::NAN;
         let err = crate::project_io::save(&p, &ruta).expect_err("debe rechazar el NaN");
-        assert!(err.starts_with("E_VALOR_NO_FINITO"), "{err}");
+        assert_eq!(err.code(), crate::error::ErrorCode::NonFiniteValue, "{err}");
         let despues = std::fs::read(&ruta).expect("leer otra vez");
         assert_eq!(antes, despues, "el archivo no debe cambiar");
         let _ = std::fs::remove_file(&ruta);
@@ -331,7 +335,7 @@ mod tests {
         escribir(&ruta, &v);
         let err = crate::project_io::load(&ruta).unwrap_err();
         let _ = std::fs::remove_file(&ruta);
-        err
+        err.to_string()
     }
 
     #[test]
@@ -375,7 +379,7 @@ mod tests {
         );
         let err = crate::project_io::load(&ruta).unwrap_err();
         let _ = std::fs::remove_file(&ruta);
-        assert!(err.starts_with("E_PROJ_SCHEMA:"), "{err}");
+        assert!(err.to_string().starts_with("E_PROJ_SCHEMA:"), "{err}");
     }
 
     #[test]
@@ -401,7 +405,7 @@ mod tests {
         let ruta = ruta_temporal("tin");
         save(&p, &ruta).unwrap();
         let err = crate::project_io::load(&ruta).unwrap_err();
-        assert!(err.starts_with("E_TIN_INVALIDO"), "{err}");
+        assert_eq!(err.code(), crate::error::ErrorCode::TinInvalid, "{err}");
         let _ = std::fs::remove_file(&ruta);
     }
 
@@ -412,7 +416,11 @@ mod tests {
         v["nodes"][1]["code"] = primero;
         escribir(&ruta, &v);
         let err = crate::project_io::load(&ruta).unwrap_err();
-        assert!(err.starts_with("E_STATE_DUPLICATE_NAME"), "{err}");
+        assert_eq!(
+            err.code(),
+            crate::error::ErrorCode::StateDuplicateName,
+            "{err}"
+        );
         let _ = std::fs::remove_file(&ruta);
     }
 
@@ -449,7 +457,11 @@ mod tests {
         v["nodes"][1]["deleted"] = serde_json::json!(true);
         escribir(&ruta, &v);
         let err = crate::project_io::load(&ruta).unwrap_err();
-        assert!(err.starts_with("E_STATE_DUPLICATE_ID"), "{err}");
+        assert_eq!(
+            err.code(),
+            crate::error::ErrorCode::StateDuplicateId,
+            "{err}"
+        );
         let _ = std::fs::remove_file(&ruta);
     }
 

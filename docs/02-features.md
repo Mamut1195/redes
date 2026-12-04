@@ -220,9 +220,10 @@ Panel derecho de la app; lo mismo sale por la CLI en `proyecto info`, `objeto li
 | Función | Estado | Cómo se usa | Referencia |
 |---|---|---|---|
 | Sobre único `redes.envelope/1` con sus claves siempre presentes; `ok:false` ⇔ salida ≠ 0 | hecho | toda la CLI; pruebas de contrato con el binario real | `envelope.rs`, F9-01 |
-| Introspección: **42 órdenes** (con el alias `capacidades`), **75 códigos** (58 `E_*` y 17 avisos `W_*`) con su código de salida, familias, formatos de entrada y salida, CRS admitidos y transformaciones | hecho | `redes esquema [--familia X]` | — |
+| Introspección: **42 órdenes** (con el alias `capacidades`), **98 códigos** (78 `E_*` y 20 avisos `W_*`) con su código de salida, el mismo con que sale el sobre (D41), familias, formatos de entrada y salida, CRS admitidos y transformaciones | hecho | `redes esquema [--familia X]` | — |
 | Opciones globales | hecho | `-p/--project` (o `REDES_PROJECT`, o el primer `*.redes` de la carpeta y sus padres), `--pretty`, `--dry-run` (valida y reporta sin escribir), `--quiet`, `--version` | — |
-| Errores tipados (hoy códigos dentro de `String`); fachada `redes_core::api`; `--pretty` automático en terminal | ticket | — | F15-06, F15-13, F15-14, F16-12 |
+| **Errores tipados**: el núcleo devuelve `RedesError` con su `ErrorCode`; el código de salida del sobre y el catálogo de `redes esquema` salen de la misma tabla; `E_IO_NOT_FOUND`, `E_IO_PERMISSION` o `E_IO_FALLO` según lo que diga el sistema | hecho (pendiente de ratificar D41) | toda la CLI; `redes esquema` → `codigos_error` | F15-06, RD-T4c, D41 |
+| Fachada `redes_core::api`; `--pretty` automático en terminal | ticket | — | F15-13, F15-14, F16-12 |
 
 Las 42 órdenes (opciones obligatorias en **negrita**):
 

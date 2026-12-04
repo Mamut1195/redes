@@ -373,10 +373,10 @@ fn every_catalogue_declares_whether_its_system_is_flexible_or_rigid() {
     v.as_object_mut().unwrap().remove("trazado");
     let err = redes_core::catalogue::parse_catalogue(&v.to_string()).unwrap_err();
     assert!(
-        err.starts_with("E_CATALOGO_FALTA") && err.contains("`trazado`"),
+        err.to_string().starts_with("E_CATALOGO_FALTA") && err.to_string().contains("`trazado`"),
         "{err}"
     );
     v["trazado"] = json!("semirrigido");
     let err = redes_core::catalogue::parse_catalogue(&v.to_string()).unwrap_err();
-    assert!(err.starts_with("E_CATALOGO_VALOR"), "{err}");
+    assert!(err.to_string().starts_with("E_CATALOGO_VALOR"), "{err}");
 }

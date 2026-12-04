@@ -7,6 +7,8 @@
 //! and says so (`nota` of the project, the captures' `LEEME.md`). The PNG goes out with its world
 //! file in the project's CRS, so it enters through `redes importar ortofoto` like any delivery.
 
+use crate::error::RedesError;
+use crate::redes_err;
 use std::path::{Path, PathBuf};
 
 use image::RgbaImage;
@@ -82,23 +84,29 @@ pub fn synthetic(p: &Project, metres_per_px: f64) -> Option<(RgbaImage, Georef)>
 
 /// Writes the synthetic photo of `p` as `png` with its world file (`.pgw`) beside it; returns
 /// the world file's path.
-pub fn write_synthetic(p: &Project, png: &Path, metres_per_px: f64) -> Result<PathBuf, String> {
+pub fn write_synthetic(p: &Project, png: &Path, metres_per_px: f64) -> Result<PathBuf, RedesError> {
     let (image, g) = synthetic(p, metres_per_px).ok_or_else(|| {
-        "E_ORTOFOTO: el proyecto no tiene terreno para pintar la ortofoto sintética".to_string()
+        redes_err!(
+            Orthophoto,
+            "el proyecto no tiene terreno para pintar la ortofoto sintética"
+        )
     })?;
     if let Some(dir) = png.parent().filter(|d| !d.as_os_str().is_empty()) {
-        std::fs::create_dir_all(dir).map_err(|e| format!("E_IO_PERMISSION: {e}"))?;
+        std::fs::create_dir_all(dir).map_err(|e| RedesError::io(&e))?;
     }
     image
         .save_with_format(png, image::ImageFormat::Png)
-        .map_err(|e| format!("E_IO_PERMISSION: {}: {e}", png.display()))?;
+        .map_err(|e| match e {
+            image::ImageError::IoError(io) => RedesError::io_at(png, &io),
+            other => redes_err!(IoFailed, "{}: {other}", png.display()),
+        })?;
     let world = png.with_extension("pgw");
     let text = [g.a, g.d, g.b, g.e, g.c, g.f]
         .iter()
         .map(|v| format!("{v:.10}"))
         .collect::<Vec<_>>()
         .join("\n");
-    std::fs::write(&world, text + "\n").map_err(|e| format!("E_IO_PERMISSION: {e}"))?;
+    std::fs::write(&world, text + "\n").map_err(|e| RedesError::io(&e))?;
     Ok(world)
 }
 

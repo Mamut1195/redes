@@ -5,6 +5,8 @@
 //! reader finds the old file or the new one, never a truncated one. The lock is a file created
 //! with `create_new`: whoever creates it holds it, the others wait and retry.
 
+use crate::error::RedesError;
+use crate::redes_err;
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufWriter, ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -74,10 +76,10 @@ impl FileLock {
     ///
     /// A lock left behind by a process that died is not taken over: two processes could both
     /// judge it stale and both write. The error names the file so the user removes it.
-    pub fn acquire(target: &Path, timeout: Duration) -> Result<FileLock, String> {
+    pub fn acquire(target: &Path, timeout: Duration) -> Result<FileLock, RedesError> {
         let path = Self::path_for(target);
         if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-            fs::create_dir_all(dir).map_err(|e| format!("E_IO_PERMISSION: {e}"))?;
+            fs::create_dir_all(dir).map_err(|e| RedesError::io(&e))?;
         }
         let start = Instant::now();
         loop {
@@ -91,14 +93,15 @@ impl FileLock {
                     std::thread::sleep(RETRY_EVERY);
                 }
                 Err(e) if is_held(&e) => {
-                    return Err(format!(
-                        "E_IO_BLOQUEADO: {} sigue bloqueado tras {} s; si ningún otro `redes` está \
+                    return Err(redes_err!(
+                        IoLocked,
+                        "{} sigue bloqueado tras {} s; si ningún otro `redes` está \
                          horneando, borre ese archivo",
                         path.display(),
                         timeout.as_secs()
                     ));
                 }
-                Err(e) => return Err(format!("E_IO_PERMISSION: {}: {e}", path.display())),
+                Err(e) => return Err(RedesError::io_at(&path, &e)),
             }
         }
     }
@@ -175,9 +178,9 @@ mod tests {
         let held = FileLock::acquire(&file, LOCK_TIMEOUT).unwrap();
         assert!(FileLock::path_for(&file).is_file());
         let err = FileLock::acquire(&file, Duration::from_millis(60)).unwrap_err();
-        assert!(err.starts_with("E_IO_BLOQUEADO"), "{err}");
+        assert_eq!(err.code(), crate::error::ErrorCode::IoLocked, "{err}");
         assert!(
-            err.contains("biblioteca.json.lock"),
+            err.to_string().contains("biblioteca.json.lock"),
             "names the file: {err}"
         );
         drop(held);

@@ -5,6 +5,8 @@
 //! triangulates it. Nothing is reclassified, renumbered or filled in: a file that does not add up
 //! is rejected with the reason.
 
+use crate::error::RedesError;
+use crate::redes_err;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
@@ -134,10 +136,11 @@ impl ElevationGrid {
         }
     }
 
-    fn checked(&self) -> Result<(), String> {
+    fn checked(&self) -> Result<(), RedesError> {
         if !(self.cell_m.is_finite() && self.cell_m > 0.0) {
-            return Err(format!(
-                "E_TOPO_MALLA: celda_m = {}; debe ser un tamaño de celda positivo en metros",
+            return Err(redes_err!(
+                TopoGrid,
+                "celda_m = {}; debe ser un tamaño de celda positivo en metros",
                 self.cell_m
             ));
         }
@@ -145,8 +148,9 @@ impl ElevationGrid {
             || self.cols == 0
             || self.rows.saturating_mul(self.cols) != self.values.len()
         {
-            return Err(format!(
-                "E_TOPO_MALLA: filas × columnas = {} × {} y hay {} valores; deben coincidir",
+            return Err(redes_err!(
+                TopoGrid,
+                "filas × columnas = {} × {} y hay {} valores; deben coincidir",
                 self.rows,
                 self.cols,
                 self.values.len()
@@ -224,7 +228,7 @@ fn stage_done(name: &'static str) {
 ///
 /// The file is parsed as it streams in, straight into the contract's types: no JSON tree of a
 /// survey of millions of points is ever held (that tree took 4.8 GB at 5 M points).
-pub fn import_survey(p: &mut Project, path: &Path) -> Result<SurveyReport, String> {
+pub fn import_survey(p: &mut Project, path: &Path) -> Result<SurveyReport, RedesError> {
     import_survey_from(p, path, &SourceCrs::default())
 }
 
@@ -233,7 +237,7 @@ pub fn import_survey_from(
     p: &mut Project,
     path: &Path,
     given: &SourceCrs,
-) -> Result<SurveyReport, String> {
+) -> Result<SurveyReport, RedesError> {
     import_survey_with(p, path, given, &QualityOptions::default())
 }
 
@@ -243,7 +247,7 @@ pub fn import_survey_with(
     path: &Path,
     given: &SourceCrs,
     quality: &QualityOptions,
-) -> Result<SurveyReport, String> {
+) -> Result<SurveyReport, RedesError> {
     import_survey_into(p, path, given, quality, &SurfaceImport::default())
 }
 
@@ -254,7 +258,7 @@ pub fn import_survey_into(
     given: &SourceCrs,
     quality: &QualityOptions,
     asked: &SurfaceImport,
-) -> Result<SurveyReport, String> {
+) -> Result<SurveyReport, RedesError> {
     import_terrain(p, path, given, quality, asked, &LasOptions::default())
 }
 
@@ -267,7 +271,7 @@ pub fn import_terrain(
     quality: &QualityOptions,
     asked: &SurfaceImport,
     las: &LasOptions,
-) -> Result<SurveyReport, String> {
+) -> Result<SurveyReport, RedesError> {
     let target = p.import_target(asked)?;
     let base = match (&target.name, target.add) {
         (Some(name), true) => p.surface(name),
@@ -378,7 +382,7 @@ struct Delivery {
 
 /// A LAS cloud becomes a survey of `terreno` points and nothing else (no breaklines, boundary,
 /// holes or grid); anything else is read as `redes.topografia/1`.
-fn read_delivery(path: &Path, given: &SourceCrs, las: &LasOptions) -> Result<Delivery, String> {
+fn read_delivery(path: &Path, given: &SourceCrs, las: &LasOptions) -> Result<Delivery, RedesError> {
     if crate::las::is_las(path) {
         let cloud = crate::las::read_cloud(path, las, given)?;
         let name = path
@@ -406,12 +410,15 @@ fn read_delivery(path: &Path, given: &SourceCrs, las: &LasOptions) -> Result<Del
         });
     }
     if !las.is_default() {
-        return Err("E_ARG_INVALID: --clases, --paso y --datum-vertical son solo para nubes LAS; un redes.topografia/1 dice la clase de cada punto y su datum_vertical en el archivo".into());
+        return Err(redes_err!(
+            ArgInvalid,
+            "--clases, --paso y --datum-vertical son solo para nubes LAS; un redes.topografia/1 dice la clase de cada punto y su datum_vertical en el archivo"
+        ));
     }
-    let file = std::fs::File::open(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
+    let file = std::fs::File::open(path).map_err(|e| RedesError::io(&e))?;
     let parsed = serde_json::from_reader(std::io::BufReader::with_capacity(1 << 20, file));
     let survey = checked(parsed, || {
-        let file = std::fs::File::open(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
+        let file = std::fs::File::open(path).map_err(|e| RedesError::io(&e))?;
         declared_schema(serde_json::from_reader(std::io::BufReader::new(file)))
     })?;
     Ok(Delivery {
@@ -428,7 +435,7 @@ pub fn survey_terrain(
     p: &Project,
     text: &str,
     path: &Path,
-) -> Result<(Terrain, SurveyReport), String> {
+) -> Result<(Terrain, SurveyReport), RedesError> {
     let survey = checked(serde_json::from_str(text), || {
         declared_schema(serde_json::from_str(text))
     })?;
@@ -452,7 +459,7 @@ fn terrain_from(
     quality: &QualityOptions,
     base: Option<&Terrain>,
     flip_terraces: bool,
-) -> Result<(Terrain, SurveyReport, IncomingCrs), String> {
+) -> Result<(Terrain, SurveyReport, IncomingCrs), RedesError> {
     const ORIGIN: &str = "la topografía";
     let incoming = incoming_crs(
         p,
@@ -487,9 +494,11 @@ fn terrain_from(
     check_heights(&file)?;
     if !incoming.reprojection.is_identity() {
         if file.grid.is_some() {
-            return Err(format!(
-                "E_CRS: la malla de elevación viene en {} y el proyecto está en {}: una rejilla reproyectada deja de ser regular; recórtela y remuestréela en el CRS del proyecto en origen",
-                incoming.reprojection.source.id, incoming.project_crs
+            return Err(redes_err!(
+                Crs,
+                "la malla de elevación viene en {} y el proyecto está en {}: una rejilla reproyectada deja de ser regular; recórtela y remuestréela en el CRS del proyecto en origen",
+                incoming.reprojection.source.id,
+                incoming.project_crs
             ));
         }
         for i in 0..file.points.len() {
@@ -534,10 +543,10 @@ fn terrain_from(
         *por_clase.entry(file.points.class(i).key()).or_insert(0) += 1;
     }
     if terrain.tris.is_empty() {
-        return Err(
-            "E_TOPO_VACIA: no queda ningún triángulo: los puntos son colineales o el contorno no encierra ninguno"
-                .into(),
-        );
+        return Err(redes_err!(
+            TopoEmpty,
+            "no queda ningún triángulo: los puntos son colineales o el contorno no encierra ninguno"
+        ));
     }
     let flips = flip_terraces.then(|| crate::terrain_terraces::flip_flat_triangles(&mut terrain));
     if let Some(f) = &flips {
@@ -582,7 +591,7 @@ fn terrain_from(
 
 /// Heights no ground can have: of the points that enter the TIN, and of the grid nodes that are
 /// not `sin_dato` (RD-T3). A LAS cloud comes through here too, as survey points.
-fn check_heights(file: &SurveyFile) -> Result<(), String> {
+fn check_heights(file: &SurveyFile) -> Result<(), RedesError> {
     let impossible = |z: f64| z.abs() > MAX_ABS_HEIGHT_M;
     let mut found: Vec<String> = file
         .points
@@ -609,8 +618,9 @@ fn check_heights(file: &SurveyFile) -> Result<(), String> {
     if found.is_empty() {
         return Ok(());
     }
-    Err(format!(
-        "E_TOPO_COTA: {} cota(s) imposibles, de más de {MAX_ABS_HEIGHT_M} m en valor absoluto: {}. Suele ser un valor «sin dato» que no se declaró (`sin_dato` de la malla) o cotas en otra unidad; corríjalo en la traducción, nunca se recorta",
+    Err(redes_err!(
+        TopoElevation,
+        "{} cota(s) imposibles, de más de {MAX_ABS_HEIGHT_M} m en valor absoluto: {}. Suele ser un valor «sin dato» que no se declaró (`sin_dato` de la malla) o cotas en otra unidad; corríjalo en la traducción, nunca se recorta",
         found.len(),
         examples(&found)
     ))
@@ -631,7 +641,7 @@ fn surveyed(
     file: &SurveyFile,
     base: Option<&Terrain>,
     avisos: &mut Vec<String>,
-) -> Result<Built, String> {
+) -> Result<Built, RedesError> {
     let base_survey = base.and_then(|t| t.survey.as_ref());
     let (plan, chains) = plan_tin(
         &file.points,
@@ -640,8 +650,9 @@ fn surveyed(
         avisos,
     )?;
     if plan.input.points.len() > MAX_TIN_POINTS {
-        return Err(format!(
-            "E_TOPO_GRANDE: {} puntos entrarían al TIN y el máximo es {MAX_TIN_POINTS}; parta el levantamiento por zonas o aligérelo en origen",
+        return Err(redes_err!(
+            TopoTooLarge,
+            "{} puntos entrarían al TIN y el máximo es {MAX_TIN_POINTS}; parta el levantamiento por zonas o aligérelo en origen",
             plan.input.points.len()
         ));
     }
@@ -671,11 +682,12 @@ fn grid_alone(
     vertical_datum: VerticalDatum,
     grid: &ElevationGrid,
     avisos: &mut Vec<String>,
-) -> Result<Built, String> {
+) -> Result<Built, RedesError> {
     grid.checked()?;
     if grid.values.len() > GRID_NODES_MAX {
-        return Err(format!(
-            "E_TOPO_MALLA: la malla tiene {} nodos (máximo {GRID_NODES_MAX}); recorte la malla a la zona del proyecto",
+        return Err(redes_err!(
+            TopoGrid,
+            "la malla tiene {} nodos (máximo {GRID_NODES_MAX}); recorte la malla a la zona del proyecto",
             grid.values.len()
         ));
     }
@@ -716,10 +728,11 @@ fn grid_alone(
 /// CRS already, so the union is validated and triangulated like any survey. The point numbers of
 /// both must differ (no number is chosen over another); points at the same place are the quality
 /// report's duplicates (F21-04). Returns how many points the surface had.
-fn join_survey(base: &Terrain, file: &mut SurveyFile) -> Result<usize, String> {
+fn join_survey(base: &Terrain, file: &mut SurveyFile) -> Result<usize, RedesError> {
     let cannot = |why: &str| {
-        format!(
-            "E_SUPERFICIE_AGREGAR: no se puede agregar a la superficie «{}»: {why}",
+        redes_err!(
+            SurfaceMerge,
+            "no se puede agregar a la superficie «{}»: {why}",
             base.name
         )
     };
@@ -739,8 +752,9 @@ fn join_survey(base: &Terrain, file: &mut SurveyFile) -> Result<usize, String> {
         ));
     }
     if base.vertical_datum != file.vertical_datum {
-        return Err(format!(
-            "E_DATUM: la superficie «{}» está en {} y el archivo en {}",
+        return Err(redes_err!(
+            Datum,
+            "la superficie «{}» está en {} y el archivo en {}",
             base.name,
             base.vertical_datum.key(),
             file.vertical_datum.key()
@@ -768,8 +782,8 @@ struct DeclaredSchema {
 /// `Err` when the file is not even a JSON object (a PNEZD text, a truncated file).
 fn declared_schema(
     parsed: Result<DeclaredSchema, serde_json::Error>,
-) -> Result<Option<String>, String> {
-    let declared = parsed.map_err(|e| format!("E_FMT_PARSE: {e}"))?;
+) -> Result<Option<String>, RedesError> {
+    let declared = parsed.map_err(|e| redes_err!(FormatParse, "{e}"))?;
     Ok(declared.schema.map(|v| match v {
         serde_json::Value::String(s) => s,
         other => other.to_string(),
@@ -779,8 +793,8 @@ fn declared_schema(
 /// Schema first (another version must not be read as this one), then the strict structure.
 fn checked(
     parsed: Result<SurveyFile, serde_json::Error>,
-    schema_of_unreadable: impl FnOnce() -> Result<Option<String>, String>,
-) -> Result<SurveyFile, String> {
+    schema_of_unreadable: impl FnOnce() -> Result<Option<String>, RedesError>,
+) -> Result<SurveyFile, RedesError> {
     let (schema, structure_error) = match parsed {
         Ok(file) => (Some(file.schema.clone()), Ok(file)),
         Err(e) => (schema_of_unreadable()?, Err(e)),
@@ -788,27 +802,33 @@ fn checked(
     match schema.as_deref() {
         Some(SURVEY_SCHEMA) => {}
         Some(s) if s.starts_with("redes.topografia/") => {
-            return Err(format!(
-                "E_FMT_VERSION: la topografía es `{s}` y esta app solo importa `{SURVEY_SCHEMA}`"
+            return Err(redes_err!(
+                FormatVersion,
+                "la topografía es `{s}` y esta app solo importa `{SURVEY_SCHEMA}`"
             ));
         }
         Some(s) => {
-            return Err(format!(
-                "E_FMT_UNSUPPORTED: `{s}` no es una topografía; se espera `\"schema\": \"{SURVEY_SCHEMA}\"`"
+            return Err(redes_err!(
+                FormatUnsupported,
+                "`{s}` no es una topografía; se espera `\"schema\": \"{SURVEY_SCHEMA}\"`"
             ));
         }
         None => {
-            return Err(format!(
-                "E_FMT_UNSUPPORTED: falta `\"schema\": \"{SURVEY_SCHEMA}\"`"
+            return Err(redes_err!(
+                FormatUnsupported,
+                "falta `\"schema\": \"{SURVEY_SCHEMA}\"`"
             ));
         }
     }
     structure_error.map_err(|e| {
         let msg = e.to_string();
         if msg.contains("unknown field") {
-            format!("E_FMT_CAMPO: campo que no es del contrato {SURVEY_SCHEMA}: {msg}")
+            redes_err!(
+                FormatField,
+                "campo que no es del contrato {SURVEY_SCHEMA}: {msg}"
+            )
         } else {
-            format!("E_FMT_PARSE: {msg}")
+            redes_err!(FormatParse, "{msg}")
         }
     })
 }
@@ -910,7 +930,7 @@ struct ConstraintNames {
 const NO_VERTEX: u32 = u32::MAX;
 
 impl ConstraintNames {
-    fn crossing_error(&self, edges: &[[u32; 2]], points: &SurveyPoints) -> String {
+    fn crossing_error(&self, edges: &[[u32; 2]], points: &SurveyPoints) -> RedesError {
         let wanted: HashSet<u32> = edges.iter().flatten().copied().collect();
         let mut point_of: HashMap<u32, usize> = HashMap::new();
         for (i, &v) in self.vertex_of_point.iter().enumerate() {
@@ -938,8 +958,9 @@ impl ConstraintNames {
                 format!("{origin} (tramo {}–{})", name(a), name(b))
             })
             .collect();
-        format!(
-            "E_TOPO_GEOMETRIA: {} tramo(s) de quiebre o de contorno cruzan otro: {}. Dos líneas de quiebre no pueden cortarse fuera de un punto común; corríjalo en la traducción",
+        redes_err!(
+            TopoGeometry,
+            "{} tramo(s) de quiebre o de contorno cruzan otro: {}. Dos líneas de quiebre no pueden cortarse fuera de un punto común; corríjalo en la traducción",
             described.len(),
             examples(&described)
         )
@@ -956,7 +977,7 @@ fn plan_tin(
     chains: &SurveyChains<'_>,
     grid: Option<&ElevationGrid>,
     avisos: &mut Vec<String>,
-) -> Result<(TinPlan, ResolvedChains), String> {
+) -> Result<(TinPlan, ResolvedChains), RedesError> {
     let by_number = index_numbers(points)?;
     let TinVertices {
         of_point: vertex_of_point,
@@ -981,8 +1002,9 @@ fn plan_tin(
         let who = chain_name("quiebre", k, chain.description);
         let idx = resolve_chain(&who, chain.points, &by_number, points, BREAKLINE_CLASSES)?;
         if idx.len() < 2 {
-            return Err(format!(
-                "E_TOPO_GEOMETRIA: {who} tiene {} punto(s); una línea de quiebre necesita al menos 2",
+            return Err(redes_err!(
+                TopoGeometry,
+                "{who} tiene {} punto(s); una línea de quiebre necesita al menos 2",
                 idx.len()
             ));
         }
@@ -997,8 +1019,9 @@ fn plan_tin(
                 "breakline classes enter the TIN"
             );
             if a == b {
-                return Err(format!(
-                    "E_TOPO_GEOMETRIA: {who} repite la planta entre los puntos {} y {}",
+                return Err(redes_err!(
+                    TopoGeometry,
+                    "{who} repite la planta entre los puntos {} y {}",
                     points.number(pair[0] as usize),
                     points.number(pair[1] as usize)
                 ));
@@ -1043,8 +1066,9 @@ fn plan_tin(
                 .iter()
                 .find(|&&i| !b.contains(plan_of(points.get(i as usize))))
         {
-            return Err(format!(
-                "E_TOPO_GEOMETRIA: {who}: el punto {} queda fuera del contorno",
+            return Err(redes_err!(
+                TopoGeometry,
+                "{who}: el punto {} queda fuera del contorno",
                 points.number(out as usize)
             ));
         }
@@ -1078,8 +1102,9 @@ fn plan_tin(
         None => None,
     };
     if tin.len() < 3 {
-        return Err(format!(
-            "E_TOPO_VACIA: hay {} punto(s) que entran al TIN (terreno, quiebre, contorno o malla); se necesitan al menos 3",
+        return Err(redes_err!(
+            TopoEmpty,
+            "hay {} punto(s) que entran al TIN (terreno, quiebre, contorno o malla); se necesitan al menos 3",
             tin.len()
         ));
     }
@@ -1122,11 +1147,13 @@ fn plan_of(q: SurveyPoint<'_>) -> P2 {
 }
 
 /// Every point has a number and no number repeats.
-fn index_numbers(points: &SurveyPoints) -> Result<NumberIndex, String> {
+fn index_numbers(points: &SurveyPoints) -> Result<NumberIndex, RedesError> {
     if let Some(q) = points.iter().find(|q| q.number.trim().is_empty()) {
-        return Err(format!(
-            "E_TOPO_PUNTO: el punto en ({}, {}) no tiene número; cada punto del levantamiento lleva el suyo",
-            q.e, q.n
+        return Err(redes_err!(
+            TopoPoint,
+            "el punto en ({}, {}) no tiene número; cada punto del levantamiento lleva el suyo",
+            q.e,
+            q.n
         ));
     }
     let index = NumberIndex::build(points);
@@ -1138,8 +1165,9 @@ fn index_numbers(points: &SurveyPoints) -> Result<NumberIndex, String> {
         .iter()
         .map(|&i| points.number(i as usize).to_string())
         .collect();
-    Err(format!(
-        "E_TOPO_PUNTO: {} número(s) de punto repetidos: {}. Cada número es único; no se elige uno",
+    Err(redes_err!(
+        TopoPoint,
+        "{} número(s) de punto repetidos: {}. Cada número es único; no se elige uno",
         repeated.len(),
         examples(&repeated)
     ))
@@ -1156,7 +1184,7 @@ struct TinVertices {
     repeats: Vec<Location>,
 }
 
-fn tin_vertices(points: &SurveyPoints) -> Result<TinVertices, String> {
+fn tin_vertices(points: &SurveyPoints) -> Result<TinVertices, RedesError> {
     let place = |i: usize| {
         let q = points.get(i);
         [
@@ -1203,8 +1231,9 @@ fn tin_vertices(points: &SurveyPoints) -> Result<TinVertices, String> {
         }
     }
     if !clashes.is_empty() {
-        return Err(format!(
-            "E_TOPO_COINCIDENTES: {} par(es) de puntos del TIN en la misma planta con distinta cota: {}. La superficie no puede tener dos cotas en un sitio: marque uno como excluido o corríjalo en el origen",
+        return Err(redes_err!(
+            TopoCoincident,
+            "{} par(es) de puntos del TIN en la misma planta con distinta cota: {}. La superficie no puede tener dos cotas en un sitio: marque uno como excluido o corríjalo en el origen",
             clashes.len(),
             examples(&clashes)
         ));
@@ -1225,7 +1254,7 @@ fn resolve_chain(
     by_number: &NumberIndex,
     points: &SurveyPoints,
     allowed: &[PointClass],
-) -> Result<Vec<u32>, String> {
+) -> Result<Vec<u32>, RedesError> {
     let len = match chain {
         ChainPoints::Numbers(list) => list.len(),
         ChainPoints::Indices(list) => list.len(),
@@ -1237,8 +1266,9 @@ fn resolve_chain(
             ChainPoints::Numbers(list) => {
                 let number = list.get(k);
                 by_number.find(points, number).ok_or_else(|| {
-                    format!(
-                        "E_TOPO_REFERENCIA: {who} cita el punto «{number}», que no está en `puntos`"
+                    redes_err!(
+                        TopoReference,
+                        "{who} cita el punto «{number}», que no está en `puntos`"
                     )
                 })?
             }
@@ -1247,15 +1277,17 @@ fn resolve_chain(
         let class = points.class(i as usize);
         if !allowed.contains(&class) {
             let allowed: Vec<&str> = allowed.iter().map(|c| c.key()).collect();
-            return Err(format!(
-                "E_TOPO_REFERENCIA: {who} cita el punto «{number}», de clase {}; aquí solo valen {}",
+            return Err(redes_err!(
+                TopoReference,
+                "{who} cita el punto «{number}», de clase {}; aquí solo valen {}",
                 class.key(),
                 allowed.join(" o ")
             ));
         }
         if idx.last() == Some(&i) {
-            return Err(format!(
-                "E_TOPO_GEOMETRIA: {who} repite seguido el punto «{number}»"
+            return Err(redes_err!(
+                TopoGeometry,
+                "{who} repite seguido el punto «{number}»"
             ));
         }
         idx.push(i);
@@ -1270,7 +1302,7 @@ fn resolve_ring(
     chain: ChainPoints<'_>,
     by_number: &NumberIndex,
     points: &SurveyPoints,
-) -> Result<(Vec<u32>, Vec<u32>), String> {
+) -> Result<(Vec<u32>, Vec<u32>), RedesError> {
     const ANY: &[PointClass] = &[
         PointClass::Ground,
         PointClass::Breakline,
@@ -1284,8 +1316,9 @@ fn resolve_ring(
     }
     let distinct: HashSet<u32> = ring.iter().copied().collect();
     if distinct.len() < 3 || distinct.len() != ring.len() {
-        return Err(format!(
-            "E_TOPO_GEOMETRIA: {who} necesita al menos 3 puntos distintos y no repetir ninguno ({} citados, {} distintos)",
+        return Err(redes_err!(
+            TopoGeometry,
+            "{who} necesita al menos 3 puntos distintos y no repetir ninguno ({} citados, {} distintos)",
             ring.len(),
             distinct.len()
         ));
@@ -1300,8 +1333,9 @@ fn resolve_ring(
         for j in i + 1..n {
             let adjacent = j == i + 1 || (i == 0 && j == n - 1);
             if !adjacent && segments_cross(plan[i], plan[(i + 1) % n], plan[j], plan[(j + 1) % n]) {
-                return Err(format!(
-                    "E_TOPO_GEOMETRIA: {who} se corta a sí mismo: el lado {}–{} cruza el lado {}–{}",
+                return Err(redes_err!(
+                    TopoGeometry,
+                    "{who} se corta a sí mismo: el lado {}–{} cruza el lado {}–{}",
                     number(i),
                     number(i + 1),
                     number(j),
@@ -1386,7 +1420,7 @@ fn grid_nodes(
     constraints: &[[u32; 2]],
     boundary: Option<&ClipRing>,
     holes: &[ClipRing],
-) -> Result<Vec<SurfacePoint>, String> {
+) -> Result<Vec<SurfacePoint>, RedesError> {
     grid.checked()?;
     let cell = grid.cell_m;
     let mut occupied: HashSet<(i64, i64)> = HashSet::new();
@@ -1428,8 +1462,9 @@ fn grid_nodes(
         }
     }
     if nodes.len() > GRID_NODES_MAX {
-        return Err(format!(
-            "E_TOPO_MALLA: {} nodos de malla entrarían al TIN (máximo {GRID_NODES_MAX}); recorte la malla a la zona del proyecto",
+        return Err(redes_err!(
+            TopoGrid,
+            "{} nodos de malla entrarían al TIN (máximo {GRID_NODES_MAX}); recorte la malla a la zona del proyecto",
             nodes.len()
         ));
     }

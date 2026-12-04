@@ -105,13 +105,6 @@ fn sheets_dir(given: Option<&Path>) -> Option<PathBuf> {
     family_sheet::sheets_dir_from(&starts)
 }
 
-/// A load error of the index or of a sheet, coded by its own prefix (`E_IO_NOT_FOUND: …`).
-fn sheet_error(message: String) -> Box<Diagnostic> {
-    let code = message
-        .split(':')
-        .next()
-        .filter(|c| c.starts_with("E_"))
-        .unwrap_or("E_FMT_PARSE")
-        .to_string();
-    Box::new(Diagnostic::new(&code, Severity::Error, message))
+fn sheet_error(e: redes_core::error::RedesError) -> Box<Diagnostic> {
+    Box::new(Diagnostic::from(&e))
 }

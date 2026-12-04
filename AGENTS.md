@@ -35,3 +35,6 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
 - Nunca `cargo fmt --all` ni editar `vendor/rune`.
 - Fuera de las pruebas no hay `unwrap`, `expect` ni `panic!` (clippy los niega en core, CLI y app;
   solo los `demo*` de core quedan exentos hasta F15-07): una entrada mala da un error, nunca un pánico (F15-10).
+- Un error del núcleo es un `RedesError` con un `ErrorCode` de la tabla de `redes_core::error`, que da
+  a la vez el código, la salida y la fila de `redes esquema` (D41); la CLI elige la pista por `match`
+  sobre el código, nunca leyendo el texto.

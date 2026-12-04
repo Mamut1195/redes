@@ -25,7 +25,9 @@ fn demo_json(name: &str) -> Value {
 }
 
 fn error_of(v: &Value) -> String {
-    parse_catalogue(&v.to_string()).expect_err("must be rejected")
+    parse_catalogue(&v.to_string())
+        .expect_err("must be rejected")
+        .to_string()
 }
 
 fn tempfile(name: &str, v: &Value) -> PathBuf {
@@ -497,16 +499,34 @@ fn an_assignment_that_does_not_fit_the_project_is_refused() {
     let refused = |p: &mut Project, file: &Path, a: Assignment| {
         let before = p.revision;
         let err = import_catalogue(p, file, Network::Agua, a).unwrap_err();
-        assert!(err.starts_with("E_CATALOGO_ASIGNACION:"), "{err}");
+        assert!(
+            err.to_string().starts_with("E_CATALOGO_ASIGNACION:"),
+            "{err}"
+        );
         assert_eq!(p.revision, before, "nothing assigned");
         err
     };
-    assert!(refused(&mut p, &demo(PVC), zona("Baja")).contains("zonas: Alta"));
-    assert!(refused(&mut p, &demo(PVC), tramos(&["TB-02"])).contains("declara material «PEAD»"));
-    assert!(refused(&mut p, &demo(PVC), tramos(&["TB-99"])).contains("TB-99 no existe"));
+    assert!(
+        refused(&mut p, &demo(PVC), zona("Baja"))
+            .to_string()
+            .contains("zonas: Alta")
+    );
+    assert!(
+        refused(&mut p, &demo(PVC), tramos(&["TB-02"]))
+            .to_string()
+            .contains("declara material «PEAD»")
+    );
+    assert!(
+        refused(&mut p, &demo(PVC), tramos(&["TB-99"]))
+            .to_string()
+            .contains("TB-99 no existe")
+    );
     let err =
         import_catalogue(&mut p, &demo(PVC), Network::Saneamiento, tramos(&["TB-01"])).unwrap_err();
-    assert!(err.contains("no es de la red de saneamiento"), "{err}");
+    assert!(
+        err.to_string().contains("no es de la red de saneamiento"),
+        "{err}"
+    );
     assert!(p.catalogos.is_empty());
 }
 
@@ -631,7 +651,7 @@ fn a_catalogue_the_plan_cannot_use_fails_the_plan_and_imports_nothing() {
         let mut p = Project::new("fila", "EPSG:32717");
         let before = serde_json::to_value(&p).unwrap();
         let err = redes_core::ingest::import_plan(&mut p, &plan).unwrap_err();
-        assert!(err.starts_with(code), "{code}: {err}");
+        assert!(err.to_string().starts_with(code), "{code}: {err}");
         assert_eq!(
             serde_json::to_value(&p).unwrap(),
             before,
@@ -728,15 +748,15 @@ fn the_plan_declares_zones_by_codes_or_polygon_and_never_both() {
     let both = plan(
         json!([{ "nombre": "X", "codigos": ["A"], "poligono": [[E0, N0], [E0 + 1.0, N0], [E0, N0 + 1.0]] }]),
     );
-    assert!(both.unwrap_err().starts_with("E_ZONA:"));
+    assert!(both.unwrap_err().to_string().starts_with("E_ZONA:"));
     let twice =
         plan(json!([{ "nombre": "X", "codigos": ["A"] }, { "nombre": "X", "codigos": ["B"] }]));
-    assert!(twice.unwrap_err().contains("dos veces"));
+    assert!(twice.unwrap_err().to_string().contains("dos veces"));
     let foreign = plan(json!([{ "nombre": "X", "tramos": ["A"] }]));
-    assert!(foreign.unwrap_err().starts_with("E_FMT_CAMPO:"));
+    assert!(foreign.unwrap_err().to_string().starts_with("E_FMT_CAMPO:"));
     let degrees =
         plan(json!([{ "nombre": "X", "poligono": [[-78.6, -1.9], [-78.5, -1.9], [-78.5, -1.8]] }]));
-    assert!(degrees.unwrap_err().starts_with("E_CRS:"));
+    assert!(degrees.unwrap_err().to_string().starts_with("E_CRS:"));
 
     let (p, rep) = plan(json!([{ "nombre": "X", "codigos": ["NADA"] }])).unwrap();
     assert_eq!(p.zonas.len(), 1);

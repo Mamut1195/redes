@@ -1,3 +1,4 @@
+use crate::error::RedesError;
 use std::path::PathBuf;
 
 use super::*;
@@ -109,12 +110,12 @@ fn geokeys(epsg: u16) -> Vec<u8> {
         .collect()
 }
 
-fn read(path: &Path, options: &LasOptions) -> Result<LasCloud, String> {
+fn read(path: &Path, options: &LasOptions) -> Result<LasCloud, RedesError> {
     read_cloud(path, options, &SourceCrs::default())
 }
 
-fn code(e: &str) -> &str {
-    e.split(':').next().unwrap()
+fn code(e: &RedesError) -> &'static str {
+    e.code().as_str()
 }
 
 fn three_points() -> Vec<Raw> {
@@ -168,7 +169,7 @@ fn a_version_or_format_outside_the_standard_is_refused() {
     let old = TestLas::new(1, 1, three_points()).write(&dir, "v11.las");
     let e = read(&old, &LasOptions::default()).unwrap_err();
     assert_eq!(code(&e), "E_LAS_FORMATO", "{e}");
-    assert!(e.contains("1.1"), "{e}");
+    assert!(e.to_string().contains("1.1"), "{e}");
     let wrong = TestLas::new(2, 6, three_points()).write(&dir, "v12f6.las");
     let e = read(&wrong, &LasOptions::default()).unwrap_err();
     assert_eq!(code(&e), "E_LAS_FORMATO", "{e}");
@@ -178,7 +179,7 @@ fn a_version_or_format_outside_the_standard_is_refused() {
     std::fs::write(&cut, short).unwrap();
     let e = read(&cut, &LasOptions::default()).unwrap_err();
     assert_eq!(code(&e), "E_LAS_FORMATO", "{e}");
-    assert!(e.contains("cortado"), "{e}");
+    assert!(e.to_string().contains("cortado"), "{e}");
 }
 
 #[test]
@@ -192,7 +193,7 @@ fn a_compressed_cloud_asks_to_be_decompressed() {
     std::fs::write(&path, &bytes).unwrap();
     let e = read(&path, &LasOptions::default()).unwrap_err();
     assert_eq!(code(&e), "E_LAS_LAZ", "{e}");
-    assert!(e.contains("pdal translate"), "{e}");
+    assert!(e.to_string().contains("pdal translate"), "{e}");
     let junk = dir.join("otra.laz");
     std::fs::write(&junk, b"not a cloud at all").unwrap();
     assert_eq!(
@@ -246,8 +247,8 @@ fn a_cloud_without_the_classes_says_what_it_has() {
         TestLas::new(2, 1, vec![(0, 0, 0, 1, false), (5, 5, 0, 1, false)]).write(&dir, "sin.las");
     let e = read(&path, &LasOptions::default()).unwrap_err();
     assert_eq!(code(&e), "E_LAS_SIN_CLASES", "{e}");
-    assert!(e.contains("1 (sin clasificar): 2"), "{e}");
-    assert!(e.contains("no clasifica"), "{e}");
+    assert!(e.to_string().contains("1 (sin clasificar): 2"), "{e}");
+    assert!(e.to_string().contains("no clasifica"), "{e}");
 }
 
 /// Two 1 m cells, with a scale of 0.25 m so every distance is exact. Cell 0: points 1 and 2 at
@@ -383,7 +384,7 @@ fn a_ground_point_with_an_impossible_height_is_e_topo_cota() {
     )
     .unwrap_err();
     assert_eq!(code(&err), "E_TOPO_COTA", "{err}");
-    assert!(err.contains("z 1000000"), "{err}");
+    assert!(err.to_string().contains("z 1000000"), "{err}");
 }
 
 #[test]

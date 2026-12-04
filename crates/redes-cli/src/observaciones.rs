@@ -75,16 +75,6 @@ pub fn muta(id: &str) -> bool {
     )
 }
 
-/// Códigos de error propios, para `redes esquema`.
-pub const CODIGOS: &[(&str, &str, i32)] = &[
-    (
-        "E_STATE_OBS_ABIERTAS",
-        "el objeto tiene observaciones abiertas (al aprobar o reabrir)",
-        3,
-    ),
-    ("E_STATE_OBS_CERRADA", "la observación ya estaba cerrada", 3),
-];
-
 /// Ejecuta el comando. En `--dry-run` la operación se hace igual en memoria (y valida), pero el
 /// llamador no guarda.
 pub fn ejecutar(p: &mut Project, cmd: RevisionCmd, dry: bool) -> Envelope {
@@ -197,6 +187,6 @@ fn fallo(id: &str, e: &ErrorRevision) -> Envelope {
     };
     Envelope::fail(
         id,
-        vec![Diagnostic::new(e.codigo(), Severity::Error, e.to_string()).hint(pista)],
+        vec![Diagnostic::new(e.code().as_str(), Severity::Error, e.to_string()).hint(pista)],
     )
 }

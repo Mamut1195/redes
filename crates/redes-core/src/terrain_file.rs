@@ -14,6 +14,8 @@
 //! Every count is checked against the bytes left before anything is allocated, so a corrupt or
 //! hostile file fails with `E_TIN_INVALIDO` instead of exhausting memory.
 
+use crate::error::RedesError;
+use crate::redes_err;
 use std::fs::File;
 use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -84,12 +86,12 @@ pub(crate) fn serialize_citation<S: serde::Serializer>(
     }
 }
 
-fn invalid(what: impl std::fmt::Display) -> String {
-    format!("E_TIN_INVALIDO: {what}")
+fn invalid(what: impl std::fmt::Display) -> RedesError {
+    redes_err!(TinInvalid, "{what}")
 }
 
-fn io_error(path: &Path, e: std::io::Error) -> String {
-    format!("E_IO_PERMISSION: {}: {e}", path.display())
+fn io_error(path: &Path, e: std::io::Error) -> RedesError {
+    RedesError::io_at(path, &e)
 }
 
 fn stem_of(project: &Path) -> String {
@@ -119,7 +121,7 @@ fn pyramid_file_name(project: &Path, hash: &str) -> String {
 
 /// Writes the terrain file of `t` next to `project` (if that content is not there yet) and the
 /// pyramid cache if `t` has its pyramid. Returns what the `.redes` must cite.
-pub fn store(project: &Path, t: &Terrain) -> Result<TerrainDataRef, String> {
+pub fn store(project: &Path, t: &Terrain) -> Result<TerrainDataRef, RedesError> {
     let mut hasher = blake3::Hasher::new();
     let body_len = {
         let mut counting = Counting::new(&mut hasher);
@@ -155,7 +157,7 @@ pub fn store_pyramid(
     project: &Path,
     stored: &TerrainDataRef,
     pyramid: &TerrainPyramid,
-) -> Result<(), String> {
+) -> Result<(), RedesError> {
     let key = parse_hex(&stored.blake3).ok_or_else(|| invalid("hash del terreno ilegible"))?;
     let path = sibling(project, &pyramid_file_name(project, &stored.blake3));
     if pyramid_cached(&path, &key) {
@@ -493,7 +495,7 @@ fn write_pyramid_body(
 /// Reads the terrain file `t.stored` cites, next to `project`, into `t`; checks the header, the
 /// hash, the counts and every index. The spatial index is rebuilt; the pyramid is attached from
 /// its cache when there is one for this terrain.
-pub fn load_into(project: &Path, t: &mut Terrain) -> Result<(), String> {
+pub fn load_into(project: &Path, t: &mut Terrain) -> Result<(), RedesError> {
     let stored = t
         .stored
         .clone()
@@ -541,7 +543,7 @@ pub fn load_into(project: &Path, t: &mut Terrain) -> Result<(), String> {
 }
 
 /// Indices in range, three different vertices per triangle, finite points and the caps.
-pub fn check_tin(t: &Terrain) -> Result<(), String> {
+pub fn check_tin(t: &Terrain) -> Result<(), RedesError> {
     if t.points.is_empty() {
         return Err(invalid("el terreno no tiene puntos"));
     }
@@ -577,7 +579,7 @@ pub fn check_tin(t: &Terrain) -> Result<(), String> {
 }
 
 /// The point and triangle caps of a TIN, with what they are.
-pub fn check_caps(points: usize, triangles: usize) -> Result<(), String> {
+pub fn check_caps(points: usize, triangles: usize) -> Result<(), RedesError> {
     if points > MAX_TIN_POINTS {
         return Err(invalid(format!(
             "{points} puntos; el máximo es {MAX_TIN_POINTS}"
@@ -591,7 +593,7 @@ pub fn check_caps(points: usize, triangles: usize) -> Result<(), String> {
     Ok(())
 }
 
-fn read_pyramid_file(path: &Path, key: &[u8; 32]) -> Result<TerrainPyramid, String> {
+fn read_pyramid_file(path: &Path, key: &[u8; 32]) -> Result<TerrainPyramid, RedesError> {
     let file = File::open(path).map_err(|e| io_error(path, e))?;
     let mut r = Body::open(file, PYRAMID_MAGIC, path)?;
     let pyramid = read_pyramid_body(&mut r, key)?;
@@ -620,7 +622,7 @@ struct Body {
 }
 
 impl Body {
-    fn open(file: File, magic: &[u8; 8], path: &Path) -> Result<Body, String> {
+    fn open(file: File, magic: &[u8; 8], path: &Path) -> Result<Body, RedesError> {
         let file_len = file.metadata().map_err(|e| io_error(path, e))?.len();
         let mut inner = BufReader::with_capacity(1 << 20, file);
         let mut header = [0u8; HEADER_BYTES as usize];
@@ -656,11 +658,11 @@ impl Body {
         })
     }
 
-    fn truncated(&self) -> String {
+    fn truncated(&self) -> RedesError {
         invalid(format!("{} está truncado", self.path.display()))
     }
 
-    fn bytes(&mut self, buf: &mut [u8]) -> Result<(), String> {
+    fn bytes(&mut self, buf: &mut [u8]) -> Result<(), RedesError> {
         if buf.len() as u64 > self.left {
             return Err(self.truncated());
         }
@@ -670,32 +672,32 @@ impl Body {
         Ok(())
     }
 
-    fn u8(&mut self) -> Result<u8, String> {
+    fn u8(&mut self) -> Result<u8, RedesError> {
         let mut b = [0u8; 1];
         self.bytes(&mut b)?;
         Ok(b[0])
     }
 
-    fn u32(&mut self) -> Result<u32, String> {
+    fn u32(&mut self) -> Result<u32, RedesError> {
         let mut b = [0u8; 4];
         self.bytes(&mut b)?;
         Ok(u32::from_le_bytes(b))
     }
 
-    fn u64(&mut self) -> Result<u64, String> {
+    fn u64(&mut self) -> Result<u64, RedesError> {
         let mut b = [0u8; 8];
         self.bytes(&mut b)?;
         Ok(u64::from_le_bytes(b))
     }
 
-    fn f64(&mut self) -> Result<f64, String> {
+    fn f64(&mut self) -> Result<f64, RedesError> {
         let mut b = [0u8; 8];
         self.bytes(&mut b)?;
         Ok(f64::from_le_bytes(b))
     }
 
     /// A count of items of at least `item_bytes` each: no more than the bytes left can hold.
-    fn count(&mut self, item_bytes: u64, cap: usize) -> Result<usize, String> {
+    fn count(&mut self, item_bytes: u64, cap: usize) -> Result<usize, RedesError> {
         let n = self.u64()?;
         if n > cap as u64 || n.saturating_mul(item_bytes) > self.left {
             return Err(invalid(format!(
@@ -711,7 +713,7 @@ impl Body {
         &mut self,
         count: usize,
         mut each: impl FnMut(&[u8; N]),
-    ) -> Result<(), String> {
+    ) -> Result<(), RedesError> {
         let mut block = vec![0u8; N * 8192];
         let mut left = count;
         while left > 0 {
@@ -726,7 +728,7 @@ impl Body {
         Ok(())
     }
 
-    fn string(&mut self) -> Result<String, String> {
+    fn string(&mut self) -> Result<String, RedesError> {
         let len = self.u32()? as u64;
         if len > self.left {
             return Err(self.truncated());
@@ -738,7 +740,7 @@ impl Body {
     }
 
     /// A string read into `out`, reusing its buffer (one per survey point number).
-    fn string_into(&mut self, out: &mut String) -> Result<(), String> {
+    fn string_into(&mut self, out: &mut String) -> Result<(), RedesError> {
         let len = self.u32()? as u64;
         if len > self.left {
             return Err(self.truncated());
@@ -752,7 +754,7 @@ impl Body {
         Ok(())
     }
 
-    fn u32s(&mut self, cap: usize) -> Result<Vec<u32>, String> {
+    fn u32s(&mut self, cap: usize) -> Result<Vec<u32>, RedesError> {
         let n = self.count(4, cap)?;
         let mut out = Vec::with_capacity(n);
         self.records::<4>(n, |b| out.push(u32::from_le_bytes(*b)))?;
@@ -760,7 +762,7 @@ impl Body {
     }
 
     /// The whole body was read and its hash is the one in the header.
-    fn finish(self) -> Result<(), String> {
+    fn finish(self) -> Result<(), RedesError> {
         if self.left != 0 {
             return Err(invalid(format!(
                 "{} tiene {} bytes de más",
@@ -791,7 +793,7 @@ fn u32_at(b: &[u8], i: usize) -> u32 {
     u32::from_le_bytes(bytes_at(b, 4 * i))
 }
 
-fn read_terrain_body(r: &mut Body, t: &mut Terrain) -> Result<(), String> {
+fn read_terrain_body(r: &mut Body, t: &mut Terrain) -> Result<(), RedesError> {
     let n_points = r.count(24, MAX_TIN_POINTS)?;
     let mut points = Vec::with_capacity(n_points);
     r.records::<24>(n_points, |b| {
@@ -823,7 +825,7 @@ fn read_terrain_body(r: &mut Body, t: &mut Terrain) -> Result<(), String> {
     Ok(())
 }
 
-fn read_survey(r: &mut Body) -> Result<Survey, String> {
+fn read_survey(r: &mut Body) -> Result<Survey, RedesError> {
     let meta_len = r.count(1, usize::MAX)?;
     let mut meta = vec![0u8; meta_len];
     r.bytes(&mut meta)?;
@@ -853,7 +855,7 @@ fn read_survey(r: &mut Body) -> Result<Survey, String> {
         });
     }
     let at = point_of_each_cited_number(&meta, &points);
-    let indices = |list: &NumberList| -> Result<Vec<u32>, String> {
+    let indices = |list: &NumberList| -> Result<Vec<u32>, RedesError> {
         list.iter()
             .map(|number| {
                 at.get(number).copied().flatten().ok_or_else(|| {
@@ -864,7 +866,7 @@ fn read_survey(r: &mut Body) -> Result<Survey, String> {
             })
             .collect()
     };
-    let chains = |list: &[FileChain]| -> Result<Vec<SurveyChain>, String> {
+    let chains = |list: &[FileChain]| -> Result<Vec<SurveyChain>, RedesError> {
         list.iter()
             .map(|c| {
                 Ok(SurveyChain {
@@ -887,7 +889,7 @@ fn read_survey(r: &mut Body) -> Result<Survey, String> {
     })
 }
 
-fn read_pyramid_body(r: &mut Body, key: &[u8; 32]) -> Result<TerrainPyramid, String> {
+fn read_pyramid_body(r: &mut Body, key: &[u8; 32]) -> Result<TerrainPyramid, RedesError> {
     let mut stored_key = [0u8; 32];
     r.bytes(&mut stored_key)?;
     if &stored_key != key {
@@ -1085,7 +1087,7 @@ mod tests {
         let path = d.join("p.redes");
         save(&crate::demo_city::ciudad(), &path).unwrap();
         damage(&sidecar(&d, TERRAIN_EXT));
-        load(&path).unwrap_err()
+        load(&path).unwrap_err().to_string()
     }
 
     #[test]
@@ -1148,9 +1150,12 @@ mod tests {
             "the 20 M bench opens"
         );
         let points = check_caps(MAX_TIN_POINTS + 1, 10).unwrap_err();
-        assert!(points.starts_with("E_TIN_INVALIDO") && points.contains("50000000"));
+        assert!(
+            points.code() == crate::error::ErrorCode::TinInvalid
+                && points.to_string().contains("50000000")
+        );
         let tris = check_caps(1_000, 2_001).unwrap_err();
-        assert!(tris.contains("menos de 2 por punto"), "{tris}");
+        assert!(tris.to_string().contains("menos de 2 por punto"), "{tris}");
     }
 
     /// The old NaN-on-save bug cannot come back through the binary file: a NaN written by
@@ -1169,10 +1174,11 @@ mod tests {
         doc["terrain"]["datos"] = serde_json::to_value(&stored).unwrap();
         std::fs::write(&path, doc.to_string()).unwrap();
         let err = load(&path).unwrap_err();
-        assert!(err.contains("no es finito"), "{err}");
+        assert!(err.to_string().contains("no es finito"), "{err}");
         assert!(
             save(&p, &path)
                 .unwrap_err()
+                .to_string()
                 .starts_with("E_VALOR_NO_FINITO")
         );
     }

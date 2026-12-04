@@ -202,9 +202,9 @@ fn psad56_without_a_declared_transformation_stops_and_names_the_options() {
         None,
     )
     .unwrap_err();
-    assert!(err.starts_with("E_CRS:"), "{err}");
+    assert!(err.to_string().starts_with("E_CRS:"), "{err}");
     assert!(
-        err.contains("EPSG:3990") && err.contains("IGM Ecuador"),
+        err.to_string().contains("EPSG:3990") && err.to_string().contains("IGM Ecuador"),
         "{err}"
     );
 }
@@ -217,7 +217,10 @@ fn a_transformation_that_is_not_needed_or_not_known_is_refused() {
     assert!(Reprojection::new(&sirgas, &wgs, Some("EPSG:3990")).is_err());
     assert!(Reprojection::new(&psad, &Crs::from_epsg(24878).unwrap(), Some("3990")).is_err());
     let unknown = Reprojection::new(&psad, &wgs, Some("EPSG:1234")).unwrap_err();
-    assert!(unknown.contains("no está en la tabla"), "{unknown}");
+    assert!(
+        unknown.to_string().contains("no está en la tabla"),
+        "{unknown}"
+    );
 }
 
 #[test]
@@ -295,7 +298,10 @@ fn a_local_transverse_grid_such_as_tmq_comes_as_a_proj_string() {
 fn proj_strings_need_a_datum_that_reaches_wgs84() {
     let bare = Crs::parse("+proj=tmerc +lon_0=-78.5 +ellps=GRS80").unwrap();
     let err = Reprojection::new(&bare, &Crs::from_epsg(32717).unwrap(), None).unwrap_err();
-    assert!(err.contains("no dice cómo pasar a WGS 84"), "{err}");
+    assert!(
+        err.to_string().contains("no dice cómo pasar a WGS 84"),
+        "{err}"
+    );
     let shifted =
         Crs::parse("+proj=utm +zone=17 +south +ellps=intl +towgs84=-278,171,-367").unwrap();
     let r = Reprojection::new(&shifted, &Crs::from_epsg(32717).unwrap(), None).unwrap();
@@ -321,16 +327,26 @@ fn wkt_with_an_epsg_authority_uses_the_table_and_an_esri_prj_is_read() {
             .is_identity()
     );
     let feet = esri.replace("UNIT[\"Meter\",1.0]", "UNIT[\"Foot_US\",0.3048006096]");
-    assert!(Crs::parse(&feet).unwrap_err().contains("metros"));
+    assert!(
+        Crs::parse(&feet)
+            .unwrap_err()
+            .to_string()
+            .contains("metros")
+    );
 }
 
 #[test]
 fn unknown_codes_and_geographic_projects_are_refused_with_the_supported_list() {
     let err = Crs::parse("EPSG:3857").unwrap_err();
-    assert!(err.starts_with("E_CRS:") && err.contains("24877") && err.contains("3114"));
+    assert!(
+        err.to_string().starts_with("E_CRS:")
+            && err.to_string().contains("24877")
+            && err.to_string().contains("3114")
+    );
     assert!(
         Crs::parse_projected("EPSG:4326")
             .unwrap_err()
+            .to_string()
             .contains("geográfico")
     );
     assert!(Crs::parse_projected("EPSG:32717").is_ok());

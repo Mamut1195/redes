@@ -10,6 +10,8 @@
 //! for this link (`entrada__<code>`/`salida__<code>`, docs/17 section F17-03), else at the edge of
 //! the fallback piece.
 
+use crate::error::RedesError;
+use crate::redes_err;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
@@ -52,20 +54,24 @@ pub struct PipeSegment {
 
 impl PipeSegment {
     /// Reads a segment baked by `tools/blender/build_pipe.py`.
-    pub fn from_glb(bytes: &[u8]) -> Result<PipeSegment, String> {
+    pub fn from_glb(bytes: &[u8]) -> Result<PipeSegment, RedesError> {
         let parts = crate::biblioteca::triangles_by_part(bytes)?;
         let anchors = crate::biblioteca::anclas_de_glb(bytes)?;
         let (Some(start), Some(end)) = (
             anchors.get(SEGMENT_START_ANCHOR),
             anchors.get(SEGMENT_END_ANCHOR),
         ) else {
-            return Err(format!(
-                "E_TUBO_SIN_ANCLAS: el tramo de tubo no trae las anclas {SEGMENT_START_ANCHOR} y {SEGMENT_END_ANCHOR}"
+            return Err(redes_err!(
+                PipeNoAnchors,
+                "el tramo de tubo no trae las anclas {SEGMENT_START_ANCHOR} y {SEGMENT_END_ANCHOR}"
             ));
         };
         let laying_length_m = (end[0] - start[0]) as f64;
         let barrel = parts.get(BARREL_PART).ok_or_else(|| {
-            format!("E_TUBO_SIN_CUERPO: el tramo de tubo no trae la parte {BARREL_PART}")
+            redes_err!(
+                PipeNoBody,
+                "el tramo de tubo no trae la parte {BARREL_PART}"
+            )
         })?;
         let barrel_end_m = barrel
             .iter()
@@ -73,7 +79,10 @@ impl PipeSegment {
             .map(|q| q[0])
             .fold(f64::NEG_INFINITY, f64::max);
         if !(laying_length_m > 0.0 && barrel_end_m > 0.0) {
-            return Err("E_TUBO_SIN_LARGO: el tramo de tubo no tiene largo a lo largo de X".into());
+            return Err(redes_err!(
+                PipeNoLength,
+                "el tramo de tubo no tiene largo a lo largo de X"
+            ));
         }
         let all: Vec<_> = parts.values().flatten().collect();
         let mut span = (f64::INFINITY, f64::NEG_INFINITY);

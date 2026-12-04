@@ -58,7 +58,11 @@ fn a_world_file_reads_its_six_numbers_in_order() {
     assert!((u - 20.0).abs() < 1e-9 && (v - 20.0).abs() < 1e-9);
     for bad in ["1 2 3", "a b c d e f", "1 0 0 0 5 6", "1 0 0 -1 5 6 7"] {
         let e = Georef::parse_world_file(bad).unwrap_err();
-        assert!(e.starts_with("E_ORTOFOTO_GEORREF"), "{bad}: {e}");
+        assert_eq!(
+            e.code(),
+            crate::error::ErrorCode::OrthophotoGeoref,
+            "{bad}: {e}"
+        );
     }
     let rotated = Georef {
         a: 0.4,
@@ -249,7 +253,7 @@ fn the_crs_is_declared_never_assumed() {
     );
     let err =
         import_orthophoto(&mut p, &dir.join("p.redes"), &request(&png, None), false).unwrap_err();
-    assert!(err.starts_with("E_CRS"), "{err}");
+    assert_eq!(err.code(), crate::error::ErrorCode::Crs, "{err}");
     assert!(p.ortofoto.is_none());
     std::fs::remove_file(png.with_extension("pgw")).unwrap();
     let err = import_orthophoto(
@@ -259,7 +263,11 @@ fn the_crs_is_declared_never_assumed() {
         false,
     )
     .unwrap_err();
-    assert!(err.starts_with("E_ORTOFOTO_GEORREF"), "{err}");
+    assert_eq!(
+        err.code(),
+        crate::error::ErrorCode::OrthophotoGeoref,
+        "{err}"
+    );
     std::fs::write(dir.join("b.png"), b"no es una imagen").unwrap();
     write_world(
         &dir.join("b.pgw"),
@@ -279,7 +287,7 @@ fn the_crs_is_declared_never_assumed() {
         false,
     )
     .unwrap_err();
-    assert!(err.starts_with("E_ORTOFOTO"), "{err}");
+    assert_eq!(err.code(), crate::error::ErrorCode::Orthophoto, "{err}");
 }
 
 /// RD-T4: a photo whose world file holds 17N numbers is not placed under 17S.
@@ -309,8 +317,8 @@ fn a_photo_outside_the_area_of_use_of_its_crs_is_refused() {
         false,
     )
     .unwrap_err();
-    assert!(err.starts_with("E_CRS_FUERA_DE_AREA:"), "{err}");
-    assert!(err.contains("esquina de la imagen"), "{err}");
+    assert!(err.to_string().starts_with("E_CRS_FUERA_DE_AREA:"), "{err}");
+    assert!(err.to_string().contains("esquina de la imagen"), "{err}");
     assert!(p.ortofoto.is_none());
 }
 
@@ -401,7 +409,7 @@ fn the_nodata_of_a_geotiff_is_transparent() {
     let bad = dir.join("mala.tif");
     write_geotiff_pixels(&bad, 32717, place, (w, h), &data, Some("negro"));
     let e = read_geotiff_tags(&bad).unwrap_err();
-    assert!(e.contains("GDAL_NODATA"), "{e}");
+    assert!(e.to_string().contains("GDAL_NODATA"), "{e}");
 }
 
 #[test]
@@ -425,7 +433,10 @@ fn a_geotiff_says_where_it_lies_and_its_crs() {
         false,
     )
     .unwrap_err();
-    assert!(err.starts_with("E_CRS") && err.contains("GeoTIFF"), "{err}");
+    assert!(
+        err.code() == crate::error::ErrorCode::Crs && err.to_string().contains("GeoTIFF"),
+        "{err}"
+    );
     let report =
         import_orthophoto(&mut p, &dir.join("p.redes"), &request(&tif, None), false).unwrap();
     assert_eq!(report.source_format, "geotiff");

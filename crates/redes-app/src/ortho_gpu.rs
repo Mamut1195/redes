@@ -234,7 +234,10 @@ fn spawn_readers(store: Arc<OrthoStore>) -> (Sender<PhotoTile>, Receiver<Arrival
                     let Some(t) = next else {
                         return;
                     };
-                    let read = store.read_tile(t).map(|o| o.map(mips_of));
+                    let read = store
+                        .read_tile(t)
+                        .map(|o| o.map(mips_of))
+                        .map_err(|e| e.to_string());
                     if send.send((t, read)).is_err() {
                         return;
                     }
@@ -364,7 +367,11 @@ impl PhotoTiles {
         match streaming {
             Streaming::Immediate => {
                 for &t in &wanted {
-                    let read = self.store.read_tile(t).map(|o| o.map(mips_of));
+                    let read = self
+                        .store
+                        .read_tile(t)
+                        .map(|o| o.map(mips_of))
+                        .map_err(|e| e.to_string());
                     self.arrive((t, read));
                 }
             }

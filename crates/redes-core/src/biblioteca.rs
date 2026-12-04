@@ -4,6 +4,8 @@
 //! aquí y se coloca en el visor. Por ahora **lee y valida**; la colocación en la escena depende del
 //! manifiesto de la biblioteca (ver `docs/17-biblioteca-modelos.md`).
 
+use crate::error::RedesError;
+use crate::redes_err;
 use serde_json::Value;
 
 /// Caja envolvente en coordenadas del modelo.
@@ -119,7 +121,7 @@ impl Cantidades {
 ///
 /// El volumen se obtiene por el teorema de la divergencia (suma de tetraedros desde el origen), así
 /// que solo es fiable en mallas cerradas; [`Cantidades::cerrada`] avisa de lo contrario.
-pub fn cantidades_glb(bytes: &[u8]) -> Result<Cantidades, String> {
+pub fn cantidades_glb(bytes: &[u8]) -> Result<Cantidades, RedesError> {
     let (doc, bin) = abrir_glb(bytes)?;
     let mut c = Cantidades::default();
     let mut aristas: std::collections::HashMap<(i64, i64, i64, i64, i64, i64), u32> =
@@ -345,7 +347,7 @@ pub fn non_manifold_edges(triangles: &[[[f64; 3]; 3]]) -> usize {
 
 /// Every mesh node of a `.glb` with its declared properties and measures, before normalising
 /// (the normalised `.glb` is one mesh without names nor extras).
-pub fn mesh_objects(bytes: &[u8]) -> Result<Vec<MeshObject>, String> {
+pub fn mesh_objects(bytes: &[u8]) -> Result<Vec<MeshObject>, RedesError> {
     let (doc, bin) = abrir_glb(bytes)?;
     let materials: Vec<String> = doc
         .get("materials")
@@ -535,34 +537,35 @@ impl Expectativa {
 }
 
 /// Lee un `.glb` y resume su contenido.
-pub fn leer_glb(bytes: &[u8]) -> Result<Modelo, String> {
+pub fn leer_glb(bytes: &[u8]) -> Result<Modelo, RedesError> {
     if bytes.len() < 20 {
-        return Err("E_GLB_CORTO: el archivo no tiene cabecera glTF".into());
+        return Err(redes_err!(GlbShort, "el archivo no tiene cabecera glTF"));
     }
     let magia = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
     if magia != 0x4654_6C67 {
-        return Err("E_GLB_MAGIA: no es un .glb (¿un .gltf de texto?)".into());
+        return Err(redes_err!(GlbMagic, "no es un .glb (¿un .gltf de texto?)"));
     }
     let version = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
     if version != 2 {
-        return Err(format!("E_GLB_VERSION: glTF {version}, se espera 2"));
+        return Err(redes_err!(GlbVersion, "glTF {version}, se espera 2"));
     }
     let total = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize;
     if total > bytes.len() {
-        return Err(format!(
-            "E_GLB_TRUNCADO: declara {total} bytes y hay {}",
+        return Err(redes_err!(
+            GlbTruncated,
+            "declara {total} bytes y hay {}",
             bytes.len()
         ));
     }
     let largo_json = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) as usize;
     if 20 + largo_json > bytes.len() {
-        return Err("E_GLB_JSON: el bloque JSON se sale del archivo".into());
+        return Err(redes_err!(GlbJson, "el bloque JSON se sale del archivo"));
     }
     let json = std::str::from_utf8(&bytes[20..20 + largo_json])
-        .map_err(|e| format!("E_GLB_JSON: {e}"))?
+        .map_err(|e| redes_err!(GlbJson, "{e}"))?
         .trim_end_matches([' ', '\0'])
         .to_string();
-    let doc: Value = serde_json::from_str(&json).map_err(|e| format!("E_GLB_JSON: {e}"))?;
+    let doc: Value = serde_json::from_str(&json).map_err(|e| redes_err!(GlbJson, "{e}"))?;
 
     // Bloque binario (opcional si todo viene en data: URIs, que no soportamos).
     let mut bin: &[u8] = &[];
@@ -643,7 +646,7 @@ pub fn leer_glb(bytes: &[u8]) -> Result<Modelo, String> {
         if visitados > 10_000 {
             modelo
                 .avisos
-                .push("E_GLB_CICLO: demasiados nodos".to_string());
+                .push(redes_err!(GlbCycle, "demasiados nodos").to_string());
             break;
         }
         let Some(nodo) = doc.get("nodes").and_then(|n| n.get(indice)) else {
@@ -688,7 +691,7 @@ pub fn leer_glb(bytes: &[u8]) -> Result<Modelo, String> {
     if modelo.primitivas.is_empty() {
         modelo
             .avisos
-            .push("E_GLB_SIN_MALLAS: el archivo no contiene triángulos".to_string());
+            .push(redes_err!(GlbNoMeshes, "el archivo no contiene triángulos").to_string());
     }
     Ok(modelo)
 }
@@ -724,10 +727,14 @@ fn leer_malla(
             .and_then(|v| v.as_u64())
             .and_then(|idx| leer_vec3(doc, bin, idx as usize));
         let Some(posiciones) = posiciones else {
-            modelo.avisos.push(format!(
-                "E_GLB_POSICIONES: la primitiva {} no tiene POSITION legible",
-                p.nombre
-            ));
+            modelo.avisos.push(
+                redes_err!(
+                    GlbPositions,
+                    "la primitiva {} no tiene POSITION legible",
+                    p.nombre
+                )
+                .to_string(),
+            );
             continue;
         };
         p.vertices = posiciones.len();
@@ -1078,7 +1085,7 @@ pub struct Normalizacion {
 }
 
 /// Extrae los triángulos de un `.glb` aplicando la transformación de los nodos.
-pub fn triangulos_de_glb(bytes: &[u8]) -> Result<Vec<TrianguloLeido>, String> {
+pub fn triangulos_de_glb(bytes: &[u8]) -> Result<Vec<TrianguloLeido>, RedesError> {
     let mut out = Vec::new();
     visit_glb_triangles(bytes, |_, t| out.push(t))?;
     Ok(out)
@@ -1088,7 +1095,7 @@ pub fn triangulos_de_glb(bytes: &[u8]) -> Result<Vec<TrianguloLeido>, String> {
 /// recipes write), or the node name. A baked pipe is drawn by parts (docs/familias/F17-04).
 pub fn triangles_by_part(
     bytes: &[u8],
-) -> Result<std::collections::BTreeMap<String, Vec<TrianguloLeido>>, String> {
+) -> Result<std::collections::BTreeMap<String, Vec<TrianguloLeido>>, RedesError> {
     let mut out: std::collections::BTreeMap<String, Vec<TrianguloLeido>> = Default::default();
     visit_glb_triangles(bytes, |node, t| {
         let part = node
@@ -1105,7 +1112,7 @@ pub fn triangles_by_part(
 fn visit_glb_triangles(
     bytes: &[u8],
     mut visit: impl FnMut(&Value, TrianguloLeido),
-) -> Result<(), String> {
+) -> Result<(), RedesError> {
     let (doc, bin) = abrir_glb(bytes)?;
     let materiales = doc
         .get("materials")
@@ -1139,7 +1146,10 @@ fn visit_glb_triangles(
     while let Some((indice, padre)) = pendientes.pop() {
         visitados += 1;
         if visitados > 10_000 {
-            return Err("E_GLB_CICLO: jerarquía de nodos demasiado profunda o circular".into());
+            return Err(redes_err!(
+                GlbCycle,
+                "jerarquía de nodos demasiado profunda o circular"
+            ));
         }
         let Some(nodo) = doc.get("nodes").and_then(|n| n.get(indice)) else {
             continue;
@@ -1212,7 +1222,7 @@ fn visit_glb_triangles(
         }
     }
     if !any {
-        return Err("E_GLB_SIN_MALLAS: el archivo no contiene triángulos".into());
+        return Err(redes_err!(GlbNoMeshes, "el archivo no contiene triángulos"));
     }
     Ok(())
 }
@@ -1280,7 +1290,7 @@ pub fn normalizar_glb(
     bytes: &[u8],
     escala: f64,
     color_defecto: [f32; 3],
-) -> Result<(Vec<u8>, Normalizacion), String> {
+) -> Result<(Vec<u8>, Normalizacion), RedesError> {
     let tris = triangulos_de_glb(bytes)?;
     let mut bbox = Bbox3::vacia();
     for t in &tris {
@@ -1319,7 +1329,8 @@ pub fn normalizar_glb(
             });
         }
     }
-    let glb = crate::gltf::glb_desde_vertices(&por_familia).map_err(|e| e.to_string())?;
+    let glb =
+        crate::gltf::glb_desde_vertices(&por_familia).map_err(|e| redes_err!(IoTooLarge, "{e}"))?;
     Ok((
         glb,
         Normalizacion {
@@ -1359,7 +1370,9 @@ fn normal_de_f32(tri: [[f32; 3]; 3]) -> [f32; 3] {
 /// A node without mesh counts when its name contains `entrada`, `salida`, `boca` (a port of a bent
 /// piece, F20-13), `cielo`, `rebose`, `desague` or `solera` (case-insensitive). The key is the whole name, so a manhole with three
 /// inlets keeps three anchors (`entrada__TR-1`, `entrada__TR-2`…).
-pub fn anclas_de_glb(bytes: &[u8]) -> Result<std::collections::BTreeMap<String, [f32; 3]>, String> {
+pub fn anclas_de_glb(
+    bytes: &[u8],
+) -> Result<std::collections::BTreeMap<String, [f32; 3]>, RedesError> {
     let (doc, _) = abrir_glb(bytes)?;
     Ok(anclas_desde_doc(&doc))
 }
@@ -1476,21 +1489,21 @@ fn ancla_de<'a>(
         .map(|(_, a)| a)
 }
 
-fn abrir_glb(bytes: &[u8]) -> Result<(Value, &[u8]), String> {
+fn abrir_glb(bytes: &[u8]) -> Result<(Value, &[u8]), RedesError> {
     if bytes.len() < 20 {
-        return Err("E_GLB_CORTO: el archivo no tiene cabecera glTF".into());
+        return Err(redes_err!(GlbShort, "el archivo no tiene cabecera glTF"));
     }
     if u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) != 0x4654_6C67 {
-        return Err("E_GLB_MAGIA: no es un .glb (¿un .gltf de texto?)".into());
+        return Err(redes_err!(GlbMagic, "no es un .glb (¿un .gltf de texto?)"));
     }
     let largo_json = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) as usize;
     if 20 + largo_json > bytes.len() {
-        return Err("E_GLB_JSON: el bloque JSON se sale del archivo".into());
+        return Err(redes_err!(GlbJson, "el bloque JSON se sale del archivo"));
     }
     let json = std::str::from_utf8(&bytes[20..20 + largo_json])
-        .map_err(|e| format!("E_GLB_JSON: {e}"))?
+        .map_err(|e| redes_err!(GlbJson, "{e}"))?
         .trim_end_matches([' ', '\0']);
-    let doc: Value = serde_json::from_str(json).map_err(|e| format!("E_GLB_JSON: {e}"))?;
+    let doc: Value = serde_json::from_str(json).map_err(|e| redes_err!(GlbJson, "{e}"))?;
     let mut bin: &[u8] = &[];
     let offset = 20 + largo_json;
     if offset + 8 <= bytes.len() {
@@ -1577,24 +1590,28 @@ impl Default for Biblioteca {
 
 impl Biblioteca {
     /// Carga el manifiesto; si no existe, devuelve uno vacío.
-    pub fn cargar(ruta: &std::path::Path) -> Result<Biblioteca, String> {
+    pub fn cargar(ruta: &std::path::Path) -> Result<Biblioteca, RedesError> {
         if !ruta.exists() {
             return Ok(Biblioteca::default());
         }
-        let texto = std::fs::read_to_string(ruta).map_err(|e| format!("E_IO_PERMISSION: {e}"))?;
+        let texto = std::fs::read_to_string(ruta).map_err(|e| RedesError::io(&e))?;
         let b: Biblioteca =
-            serde_json::from_str(&texto).map_err(|e| format!("E_FMT_PARSE: {e}"))?;
+            serde_json::from_str(&texto).map_err(|e| redes_err!(FormatParse, "{e}"))?;
         if !b.schema.starts_with("redes.biblioteca/") {
-            return Err(format!("E_BIB_SCHEMA: esquema desconocido {}", b.schema));
+            return Err(redes_err!(
+                LibrarySchema,
+                "esquema desconocido {}",
+                b.schema
+            ));
         }
         Ok(b)
     }
 
     /// Saves atomically: a reader finds the old manifest or the new one, never half of one.
-    pub fn guardar(&self, ruta: &std::path::Path) -> Result<(), String> {
-        let texto = serde_json::to_string_pretty(self).map_err(|e| format!("E_FMT_PARSE: {e}"))?;
-        crate::atomic_file::write_atomic(ruta, texto.as_bytes())
-            .map_err(|e| format!("E_IO_PERMISSION: {e}"))
+    pub fn guardar(&self, ruta: &std::path::Path) -> Result<(), RedesError> {
+        let texto =
+            serde_json::to_string_pretty(self).map_err(|e| redes_err!(FormatParse, "{e}"))?;
+        crate::atomic_file::write_atomic(ruta, texto.as_bytes()).map_err(|e| RedesError::io(&e))
     }
 
     /// Applies `change` to the manifest at `path` under its lock file: re-read, merged and saved
@@ -1602,7 +1619,7 @@ impl Biblioteca {
     pub fn update_under_lock(
         path: &std::path::Path,
         change: impl FnOnce(&mut Biblioteca),
-    ) -> Result<(), String> {
+    ) -> Result<(), RedesError> {
         let _lock = crate::atomic_file::FileLock::acquire(path, crate::atomic_file::LOCK_TIMEOUT)?;
         let mut manifest = Biblioteca::cargar(path)?;
         change(&mut manifest);
@@ -1944,9 +1961,9 @@ mod tests {
     #[test]
     fn un_archivo_que_no_es_glb_se_rechaza() {
         let err = leer_glb(b"no soy un glb").unwrap_err();
-        assert!(err.starts_with("E_GLB_CORTO"), "{err}");
+        assert_eq!(err.code(), crate::error::ErrorCode::GlbShort, "{err}");
         let err = leer_glb(&[0u8; 32]).unwrap_err();
-        assert!(err.starts_with("E_GLB_MAGIA"), "{err}");
+        assert_eq!(err.code(), crate::error::ErrorCode::GlbMagic, "{err}");
     }
 
     /// The same `.glb` with its JSON chunk replaced.
@@ -2083,14 +2100,15 @@ pub fn aplicar(
     modelo: &str,
     familia: &str,
     subtipo: Option<&str>,
-) -> Result<Aplicacion, String> {
+) -> Result<Aplicacion, RedesError> {
     let pieza =
         bib.piezas.iter().find(|x| x.id == modelo).ok_or_else(|| {
-            format!("E_STATE_NOT_FOUND: la pieza {modelo} no está en el manifiesto")
+            redes_err!(StateNotFound, "la pieza {modelo} no está en el manifiesto")
         })?;
     if pieza.familia != familia {
-        return Err(format!(
-            "E_ARG_INVALIDO: la pieza {modelo} es de {} y se aplica a {familia}",
+        return Err(redes_err!(
+            ArgInvalid,
+            "la pieza {modelo} es de {} y se aplica a {familia}",
             pieza.familia
         ));
     }
@@ -2315,7 +2333,7 @@ mod tests_aplicar {
         let mut p = crate::demo_catalog::catalogo();
         let bib = biblioteca_de_prueba();
         let err = aplicar(&mut p, &bib, "pozo-tipo", "agua.valvula", None).unwrap_err();
-        assert!(err.starts_with("E_ARG_INVALIDO"), "{err}");
+        assert_eq!(err.code(), crate::error::ErrorCode::ArgInvalid, "{err}");
     }
 }
 

@@ -47,6 +47,7 @@ pub mod demo_surface;
 pub mod demo_terrain;
 pub mod diff;
 pub mod envelope;
+pub mod error;
 pub mod export;
 pub mod families;
 pub mod families_extra;

@@ -8,6 +8,8 @@
 //! ([`crate::ortho_file`]); the views draw it over the terrain and nothing else reads it: heights,
 //! the profile, `validar`, quantities and exports do not change.
 
+use crate::error::RedesError;
+use crate::redes_err;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -46,7 +48,7 @@ pub struct Georef {
 
 impl Georef {
     /// The six numbers of a world file, one per line, in its order: A, D, B, E, C, F.
-    pub fn parse_world_file(text: &str) -> Result<Georef, String> {
+    pub fn parse_world_file(text: &str) -> Result<Georef, RedesError> {
         let numbers: Vec<f64> = text
             .split_whitespace()
             .map(|t| t.replace(',', ".").parse::<f64>())
@@ -61,7 +63,7 @@ impl Georef {
         Georef { a, d, b, e, c, f }.checked()
     }
 
-    fn checked(self) -> Result<Georef, String> {
+    fn checked(self) -> Result<Georef, RedesError> {
         let all = [self.a, self.d, self.b, self.e, self.c, self.f];
         if !all.iter().all(|v| v.is_finite()) {
             return Err(georef_error("la georreferencia trae valores no finitos"));
@@ -109,12 +111,12 @@ fn image_corners(georef: &Georef, w: u32, h: u32) -> [(f64, f64); 4] {
     [(0.0, 0.0), (w, 0.0), (0.0, h), (w, h)].map(|(u, v)| georef.to_map(u, v))
 }
 
-fn georef_error(what: impl std::fmt::Display) -> String {
-    format!("E_ORTOFOTO_GEORREF: {what}")
+fn georef_error(what: impl std::fmt::Display) -> RedesError {
+    redes_err!(OrthophotoGeoref, "{what}")
 }
 
-fn image_error(what: impl std::fmt::Display) -> String {
-    format!("E_ORTOFOTO: {what}")
+fn image_error(what: impl std::fmt::Display) -> RedesError {
+    redes_err!(Orthophoto, "{what}")
 }
 
 /// The world file of `image`, if one sits beside it: `.pgw`/`.jgw`/`.tfw` (first and last
@@ -153,9 +155,9 @@ const PIXEL_IS_POINT: u16 = 2;
 /// Reads the GeoTIFF tags of `path`: `ModelTransformation`, or `ModelPixelScale` with
 /// `ModelTiepoint`, and the EPSG code of its `GeoKeyDirectory` (a user-defined CRS gives none:
 /// declare it with `--crs`).
-pub fn read_geotiff_tags(path: &Path) -> Result<GeoTiffTags, String> {
+pub fn read_geotiff_tags(path: &Path) -> Result<GeoTiffTags, RedesError> {
     use tiff::tags::Tag;
-    let file = std::fs::File::open(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
+    let file = std::fs::File::open(path).map_err(|e| RedesError::io(&e))?;
     let mut dec = tiff::decoder::Decoder::new(std::io::BufReader::new(file))
         .map_err(|e| image_error(format!("TIFF ilegible: {e}")))?;
     let mut f64s =
@@ -219,7 +221,7 @@ pub fn read_geotiff_tags(path: &Path) -> Result<GeoTiffTags, String> {
 
 /// The `GDAL_NODATA` text: one number for every band, as GDAL writes it. A value that is not a
 /// number is refused rather than ignored: the border would show as image.
-fn parse_nodata(text: &str) -> Result<f64, String> {
+fn parse_nodata(text: &str) -> Result<f64, RedesError> {
     let trimmed = text.trim().trim_end_matches('\0').trim();
     match trimmed.to_ascii_lowercase().as_str() {
         "nan" => Ok(f64::NAN),
@@ -346,7 +348,7 @@ impl Orthophoto {
             }
             Err(e) => {
                 self.store = None;
-                self.problem = Some(e);
+                self.problem = Some(e.to_string());
             }
         }
     }
@@ -527,11 +529,12 @@ pub fn import_orthophoto(
     project_path: &Path,
     req: &OrthoRequest,
     dry: bool,
-) -> Result<OrthoReport, String> {
+) -> Result<OrthoReport, RedesError> {
     let started = std::time::Instant::now();
     if !req.image.is_file() {
-        return Err(format!(
-            "E_IO_NOT_FOUND: no existe la imagen {}",
+        return Err(redes_err!(
+            IoNotFound,
+            "no existe la imagen {}",
             req.image.display()
         ));
     }
@@ -698,7 +701,7 @@ pub fn import_orthophoto(
 fn resolve_declaration(
     in_file: Option<&str>,
     given: Option<&str>,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, RedesError> {
     let given = given.map(str::trim).filter(|s| !s.is_empty());
     match (in_file, given) {
         (Some(f), Some(g)) => {
@@ -706,8 +709,9 @@ fn resolve_declaration(
             if same {
                 Ok(Some(g.to_string()))
             } else {
-                Err(format!(
-                    "E_CRS: la ortofoto declara el CRS «{f}» en sus etiquetas GeoTIFF y la orden pide «{g}»; quite una de las dos"
+                Err(redes_err!(
+                    Crs,
+                    "la ortofoto declara el CRS «{f}» en sus etiquetas GeoTIFF y la orden pide «{g}»; quite una de las dos"
                 ))
             }
         }
@@ -716,8 +720,8 @@ fn resolve_declaration(
 }
 
 /// The georeference of the delivery, the CRS its file declares and how it was read.
-fn source_georef(req: &OrthoRequest) -> Result<(Georef, Option<String>, String), String> {
-    let read_world = |path: &Path| -> Result<Georef, String> {
+fn source_georef(req: &OrthoRequest) -> Result<(Georef, Option<String>, String), RedesError> {
+    let read_world = |path: &Path| -> Result<Georef, RedesError> {
         let text = std::fs::read_to_string(path)
             .map_err(|e| georef_error(format!("no se pudo leer {}: {e}", path.display())))?;
         Georef::parse_world_file(&text)
@@ -768,9 +772,9 @@ fn source_format(image: &Path, georeference: &str) -> String {
 /// Decodes the delivered image to RGBA, refusing before decoding one larger than
 /// [`MAX_PIXELS`].
 /// The image as RGBA, with its `GDAL_NODATA` pixels transparent, and how many those were.
-fn decode_image(path: &Path, nodata: Option<f64>) -> Result<(RgbaImage, u64), String> {
+fn decode_image(path: &Path, nodata: Option<f64>) -> Result<(RgbaImage, u64), RedesError> {
     let reader = image::ImageReader::open(path)
-        .map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?
+        .map_err(|e| RedesError::io(&e))?
         .with_guessed_format()
         .map_err(|e| image_error(format!("imagen ilegible: {e}")))?;
     if reader.format().is_none() {
@@ -784,7 +788,7 @@ fn decode_image(path: &Path, nodata: Option<f64>) -> Result<(RgbaImage, u64), St
         .map_err(|e| image_error(format!("imagen ilegible: {e}")))?;
     check_size(w, h)?;
     let mut reader = image::ImageReader::open(path)
-        .map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?
+        .map_err(|e| RedesError::io(&e))?
         .with_guessed_format()
         .map_err(|e| image_error(format!("imagen ilegible: {e}")))?;
     reader.no_limits();
@@ -801,10 +805,11 @@ fn decode_image(path: &Path, nodata: Option<f64>) -> Result<(RgbaImage, u64), St
     Ok((rgba, cleared))
 }
 
-fn check_size(w: u32, h: u32) -> Result<(), String> {
+fn check_size(w: u32, h: u32) -> Result<(), RedesError> {
     if u64::from(w) * u64::from(h) > MAX_PIXELS {
-        return Err(format!(
-            "E_ORTOFOTO_GRANDE: {w} × {h} píxeles pasan de {MAX_PIXELS} (≈ 24 500 × 24 500); pártala en hojas o bájele la resolución fuera de la app (gdal_translate -outsize) e impórtela de nuevo"
+        return Err(redes_err!(
+            OrthophotoTooLarge,
+            "{w} × {h} píxeles pasan de {MAX_PIXELS} (≈ 24 500 × 24 500); pártala en hojas o bájele la resolución fuera de la app (gdal_translate -outsize) e impórtela de nuevo"
         ));
     }
     Ok(())
@@ -827,7 +832,7 @@ fn resample(
     georef: &Georef,
     forward: &Reprojection,
     inverse: &Reprojection,
-) -> Result<Placed, String> {
+) -> Result<Placed, RedesError> {
     let (sw, sh) = (f64::from(source.width()), f64::from(source.height()));
     let to_project = |u: f64, v: f64| {
         let (x, y) = georef.to_map(u, v);

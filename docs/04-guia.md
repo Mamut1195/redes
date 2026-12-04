@@ -273,6 +273,13 @@ respuesta es un sobre JSON.
 
 Regla dura: **`ok:false` ⇔ código de salida ≠ 0**.
 
+Cada código `E_*` tiene una sola fila (`redes_core::error::ErrorCode`, F15-06): el código de
+salida del sobre y el de `redes esquema` (`codigos_error`, filas `[código, descripción, salida]`)
+salen de ella, así que no pueden diferir. Un archivo que no se puede leer o escribir da
+`E_IO_NOT_FOUND` si no existe, `E_IO_PERMISSION` si el sistema niega el permiso (en Windows, también
+al leer una carpeta como si fuera un archivo) y `E_IO_FALLO` en otro caso (disco lleno, ruta
+inválida, archivo en uso); los tres salen con 7.
+
 **Ficha de una familia** (F20-09), sin proyecto:
 
 ```powershell

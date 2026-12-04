@@ -3,22 +3,18 @@
 use std::path::Path;
 
 use redes_core::diff::{Clase, Opciones, a_csv, comparar};
-use redes_core::envelope::{Diagnostic, Envelope, Severity};
+use redes_core::envelope::Envelope;
+use redes_core::error::RedesError;
+use redes_core::redes_err;
 use serde_json::json;
 
 const CMD: &str = "proyecto.diff";
 
-fn falla(msg: String) -> Envelope {
-    let code = msg
-        .split(':')
-        .next()
-        .unwrap_or("E_IO_NOT_FOUND")
-        .to_string();
-    Envelope::fail(
+fn falla(e: RedesError) -> Envelope {
+    Envelope::from_error(
         CMD,
-        vec![Diagnostic::new(&code, Severity::Error, msg).hint(
-            "Compare dos `.redes` con el mismo CRS: `redes proyecto diff --a viejo.redes --b nuevo.redes`.",
-        )],
+        &e,
+        "Compare dos `.redes` con el mismo CRS: `redes proyecto diff --a viejo.redes --b nuevo.redes`.",
     )
 }
 
@@ -35,13 +31,17 @@ pub fn ejecutar(
         Some("diseno") => Some(Clase::Diseno),
         Some("revision") => Some(Clase::Revision),
         Some(otro) => {
-            return falla(format!(
-                "E_ARG_INVALID: --solo admite `diseno` o `revision`, no `{otro}`"
+            return falla(redes_err!(
+                ArgInvalid,
+                "--solo admite `diseno` o `revision`, no `{otro}`"
             ));
         }
     };
     if !tolerancia_pos.is_finite() || tolerancia_pos < 0.0 {
-        return falla("E_ARG_INVALID: --tolerancia-pos debe ser un numero >= 0".into());
+        return falla(redes_err!(
+            ArgInvalid,
+            "--tolerancia-pos debe ser un numero >= 0"
+        ));
     }
     let pa = match redes_core::project_io::load(a) {
         Ok(p) => p,
@@ -90,7 +90,7 @@ pub fn ejecutar(
         }));
     if let Some(destino) = salida {
         if !dry && let Err(e) = std::fs::write(destino, a_csv(&d)) {
-            return falla(format!("E_IO_WRITE: {e}"));
+            return falla(RedesError::io_at(destino, &e));
         }
         env = env.with_artifact("csv", &destino.display().to_string());
     }
