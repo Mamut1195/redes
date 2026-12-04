@@ -2093,7 +2093,18 @@ pub fn baked_entry(
     glb: &[u8],
     breakdown: &[u8],
 ) -> Result<Entrada, String> {
-    let despiece = crate::breakdown::read_piece_breakdown(breakdown, &loaded.recipe.breakdown)?;
+    let mut despiece = crate::breakdown::read_piece_breakdown(breakdown, &loaded.recipe.breakdown)?;
+    let origins = loaded
+        .recipe
+        .params
+        .iter()
+        .find(|(_, s)| matches!(s, ParamSource::Origins))
+        .and_then(|(name, _)| params.get(name));
+    crate::breakdown::cite_recipe_shapes(
+        &mut despiece,
+        &loaded.recipe.breakdown,
+        origins.and_then(Json::as_object),
+    );
     let model = biblioteca::leer_glb(glb).map_err(|e| format!("E_GLB_INVALIDO: {e}"))?;
     let measured = biblioteca::cantidades_glb(glb).ok();
     let mut extras = model.extras;
@@ -2108,13 +2119,7 @@ pub fn baked_entry(
         extras.insert(SHARED_EXTRA.to_string(), SHARED_VALUE.to_string());
     }
     extras.extend(specification_extras(&loaded.recipe, params));
-    if let Some(origins) = loaded
-        .recipe
-        .params
-        .iter()
-        .find(|(_, s)| matches!(s, ParamSource::Origins))
-        .and_then(|(name, _)| params.get(name))
-    {
+    if let Some(origins) = origins {
         extras.insert(ORIGINS_EXTRA.to_string(), origins.to_string());
     }
     let baked_subtype = loaded

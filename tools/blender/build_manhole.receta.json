@@ -43,18 +43,18 @@
     "segments": { "desde": "forma", "valor": 48, "dibujo": true }
   },
   "despiece": {
-    "losa_fondo": { "medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"] },
-    "cuerpo": { "medida": "volumen", "descripcion": "cuerpo del pozo de una pieza (fuste)", "fuente": ["diseño", "receta"], "opcional": true },
-    "cono": { "medida": "volumen", "descripcion": "cono de reducción", "fuente": ["diseño", "receta"], "opcional": true },
-    "base_prefabricada": { "medida": "piezas", "descripcion": "base prefabricada con arranque del fuste", "fuente": ["diseño", "receta"], "opcional": true },
-    "anillos": { "medida": "piezas", "descripcion": "anillos prefabricados", "fuente": ["diseño", "receta"], "opcional": true, "motivo": "el diseño no declara el sistema constructivo (sistema_constructivo): se dibuja el cuerpo de una pieza y se cuenta su volumen" },
-    "cono_prefabricado": { "medida": "piezas", "descripcion": "cono prefabricado", "fuente": ["diseño", "receta"], "opcional": true },
-    "ajuste": { "medida": "piezas", "descripcion": "módulo de ajuste prefabricado", "fuente": ["receta"], "opcional": true },
-    "losa_superior": { "medida": "volumen", "descripcion": "losa superior (de reparto alrededor de la boca, o cierre del pozo sin cono)", "fuente": ["diseño", "receta"] },
-    "banqueta": { "medida": "volumen", "descripcion": "banqueta con cañuelas", "fuente": ["diseño", "receta"], "opcional": true },
-    "escalones": { "medida": "piezas", "descripcion": "escalones de acceso", "fuente": ["diseño", "receta"], "opcional": true },
+    "losa_fondo": { "medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"], "forma": ["base_thickness_m", "base_projection_m"] },
+    "cuerpo": { "medida": "volumen", "descripcion": "cuerpo del pozo de una pieza (fuste)", "fuente": ["diseño", "receta"], "opcional": true, "forma": ["cone_min_depth_m", "cast_cone_height_m", "top_slab_thickness_m"] },
+    "cono": { "medida": "volumen", "descripcion": "cono de reducción", "fuente": ["diseño", "receta"], "opcional": true, "forma": ["cone_type", "cast_cone_height_m", "cover_diameter_mm", "cover_clearance_m"] },
+    "base_prefabricada": { "medida": "piezas", "descripcion": "base prefabricada con arranque del fuste", "fuente": ["diseño", "receta"], "opcional": true, "forma": ["precast_base_height_m", "precast_ring_height_m"] },
+    "anillos": { "medida": "piezas", "descripcion": "anillos prefabricados", "fuente": ["diseño", "receta"], "opcional": true, "motivo": "el diseño no declara el sistema constructivo (sistema_constructivo): se dibuja el cuerpo de una pieza y se cuenta su volumen", "forma": ["precast_ring_height_m", "precast_cone_height_m", "adjusting_ring_height_m"] },
+    "cono_prefabricado": { "medida": "piezas", "descripcion": "cono prefabricado", "fuente": ["diseño", "receta"], "opcional": true, "forma": ["cone_type", "precast_cone_height_m"] },
+    "ajuste": { "medida": "piezas", "descripcion": "módulo de ajuste prefabricado", "fuente": ["receta"], "opcional": true, "forma": ["adjusting_ring_height_m"] },
+    "losa_superior": { "medida": "volumen", "descripcion": "losa superior (de reparto alrededor de la boca, o cierre del pozo sin cono)", "fuente": ["diseño", "receta"], "forma": ["top_slab_thickness_m", "top_slab_projection_m", "frame_width_m", "frame_height_m"] },
+    "banqueta": { "medida": "volumen", "descripcion": "banqueta con cañuelas", "fuente": ["diseño", "receta"], "opcional": true, "forma": ["channel_depth_ratio", "bench_slope"] },
+    "escalones": { "medida": "piezas", "descripcion": "escalones de acceso", "fuente": ["diseño", "receta"], "opcional": true, "forma": ["step_first_height_m", "step_spacing_m", "step_top_clearance_m", "step_width_m", "step_projection_m", "step_bar_m"] },
     "junta_conexion": { "medida": "piezas", "descripcion": "junta tubo–pozo (una por tubo, se cuenta y no se dibuja)", "fuente": ["diseño"], "opcional": true },
-    "marco": { "medida": "piezas", "descripcion": "marco de la tapa", "fuente": ["diseño", "receta"] },
-    "tapa": { "medida": "piezas", "descripcion": "tapa", "fuente": ["diseño", "receta"] }
+    "marco": { "medida": "piezas", "descripcion": "marco de la tapa", "fuente": ["diseño", "receta"], "forma": ["cover_diameter_mm", "cover_clearance_m", "frame_height_m", "frame_width_m", "frame_seat_m", "cover_material"] },
+    "tapa": { "medida": "piezas", "descripcion": "tapa", "fuente": ["diseño", "receta"], "forma": ["cover_diameter_mm", "cover_thickness_m", "cover_material"] }
   }
 }

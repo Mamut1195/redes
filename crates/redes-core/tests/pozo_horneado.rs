@@ -433,3 +433,31 @@ fn the_cover_opening_source_says_it_is_the_tangential_row_applied_by_analogy() {
     }
     assert!(ficha.contains(ANALOGY));
 }
+
+/// RD-M7 (D31, D40): the manifest's breakdown of the pilot names the reference the recipe cites
+/// for each row's measures and says «fuente: receta» where a measure of the recipe has none.
+#[test]
+fn the_pilot_bill_names_the_recipes_references_and_says_fuente_receta_for_the_rest() {
+    let loaded = recipe();
+    let (set, glb) = pilot(UNDECLARED);
+    let key = loaded.key(&set);
+    let file = repo().join(format!("tools/blender/piloto/{key}.despiece.json"));
+    let entry =
+        redes_core::bake::baked_entry(&loaded, &key, &set, &glb, &std::fs::read(file).unwrap())
+            .unwrap();
+    let source = |name: &str| row(&entry.despiece, name).source.clone().unwrap();
+    let cover = source("tapa");
+    assert!(
+        cover.starts_with("diseño + receta según CONAGUA, MAPAS Alcantarillado sanitario"),
+        "{cover}"
+    );
+    assert!(
+        cover.ends_with(" + fuente: receta"),
+        "the cover thickness has no source: {cover}"
+    );
+    let slab = source("losa_fondo");
+    assert!(slab.starts_with("diseño + receta según ESSMAR"), "{slab}");
+    assert!(!slab.contains("fuente: receta"), "{slab}");
+    assert!(!slab.contains("base de 0,20 m"), "documents only: {slab}");
+    assert_eq!(source("banqueta"), "diseño + fuente: receta");
+}

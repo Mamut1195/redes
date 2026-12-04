@@ -91,6 +91,10 @@ pub struct ContractItem {
     /// Parameter whose value is the DN of a missing component (the bolts of a DN 100 valve).
     #[serde(rename = "dn_de", default)]
     pub dn_param: Option<String>,
+    /// The recipe's shapes behind the component's measure (D31): the row cites the standards
+    /// that give them and says «fuente: receta» for the rest.
+    #[serde(rename = "forma", default)]
+    pub shape_params: Vec<String>,
 }
 
 /// The `despiece` of a recipe contract, by component.
@@ -141,8 +145,133 @@ pub fn contract_problems(
         {
             out.push(format!("{name}: dn_de «{param}» no es un parámetro"));
         }
+        out.extend(shape_list_problems(name, item, params));
     }
     out
+}
+
+/// What is wrong in a component's `forma`: each entry must be a shape of the recipe whose origin
+/// the set lists, and the component must name the recipe among its sources.
+fn shape_list_problems(
+    name: &str,
+    item: &ContractItem,
+    params: &BTreeMap<String, ParamSource>,
+) -> Vec<String> {
+    if item.shape_params.is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    if !item
+        .sources
+        .contains(&SourceTerm::Named(SourceKind::Recipe))
+    {
+        out.push(format!("{name}: forma sin la fuente receta"));
+    }
+    if !params.values().any(|s| matches!(s, ParamSource::Origins)) {
+        out.push(format!("{name}: forma sin parámetro origenes"));
+    }
+    for param in &item.shape_params {
+        if !params.get(param).is_some_and(has_listed_origin) {
+            out.push(format!(
+                "{name}: forma «{param}» no es una forma de la receta con fuente o sin_fuente"
+            ));
+        }
+    }
+    out
+}
+
+/// Whether the set lists where this parameter's value comes from: a shape that is not a drawing
+/// resolution, or an optional attribute the recipe's shape stands in for.
+fn has_listed_origin(source: &ParamSource) -> bool {
+    match source {
+        ParamSource::Shape { drawing, .. } => !drawing,
+        ParamSource::OptionalAttribute { when_missing, .. } => {
+            matches!(**when_missing, ParamSource::Shape { drawing: false, .. })
+        }
+        _ => false,
+    }
+}
+
+/// What a row says when the recipe fixes a measure no standard gives (D31).
+pub const RECIPE_UNSOURCED_LABEL: &str = "fuente: receta";
+/// Start of what a row says when standards give the recipe's measures: «receta según <docs>».
+pub const RECIPE_CITED_LABEL: &str = "receta según ";
+const SOURCE_JOINER: &str = " + ";
+
+/// Rewrites the `receta` term of each row's source with what stands behind it (D31): the
+/// standards that give the recipe's shapes of that component, and «fuente: receta» when one of
+/// them has none (or the contract does not say which shapes). `origins` is the set's
+/// [`ParamSource::Origins`] value: the same origin the inspector shows for each shape.
+pub fn cite_recipe_shapes(
+    rows: &mut [Component],
+    contract: &Contract,
+    origins: Option<&serde_json::Map<String, serde_json::Value>>,
+) {
+    for row in rows {
+        let (Some(source), Some(item)) = (&row.source, contract.get(&row.name)) else {
+            continue;
+        };
+        let terms: Vec<&str> = source.split(SOURCE_JOINER).collect();
+        if !terms.contains(&"receta") {
+            continue;
+        }
+        let label = recipe_label(&item.shape_params, origins);
+        let mut cited: Vec<String> = terms
+            .iter()
+            .filter_map(|t| match *t {
+                "receta" => label.clone(),
+                other => Some(other.to_string()),
+            })
+            .collect();
+        if cited.is_empty() {
+            cited.push(RECIPE_UNSOURCED_LABEL.to_string());
+        }
+        row.source = Some(cited.join(SOURCE_JOINER));
+    }
+}
+
+/// The recipe's share of a row's source; `None` when the design gives every shape listed.
+fn recipe_label(
+    shape_params: &[String],
+    origins: Option<&serde_json::Map<String, serde_json::Value>>,
+) -> Option<String> {
+    let mut documents: Vec<String> = Vec::new();
+    let mut unsourced = shape_params.is_empty();
+    for param in shape_params {
+        let origin = origins
+            .and_then(|o| o.get(param))
+            .and_then(serde_json::Value::as_str);
+        match origin {
+            Some(o) if o == crate::bake::ORIGIN_RECIPE_UNSOURCED => unsourced = true,
+            Some(o) => {
+                let cited = o.strip_prefix(crate::bake::ORIGIN_RECIPE_CITED);
+                for document in cited.into_iter().flat_map(citations) {
+                    if !documents.contains(&document) {
+                        documents.push(document);
+                    }
+                }
+            }
+            None => unsourced = true,
+        }
+    }
+    let mut parts = Vec::new();
+    if !documents.is_empty() {
+        parts.push(format!("{RECIPE_CITED_LABEL}{}", documents.join("; ")));
+    }
+    if unsourced {
+        parts.push(RECIPE_UNSOURCED_LABEL.to_string());
+    }
+    (!parts.is_empty()).then(|| parts.join(SOURCE_JOINER))
+}
+
+/// The documents of a shape's source, without what each says: «doc, §x: what; doc2: what» gives
+/// «doc, §x» and «doc2».
+fn citations(source: &str) -> impl Iterator<Item = String> + '_ {
+    source
+        .split("; ")
+        .map(|c| c.split_once(": ").map_or(c, |(document, _)| document))
+        .map(|c| c.trim().to_string())
+        .filter(|c| !c.is_empty())
 }
 
 /// One row of a piece's breakdown, as the recipe writes it and the manifest keeps it.
@@ -928,5 +1057,171 @@ mod tests {
         assert_eq!(quantity_text(Some(0.0744)), "0.0744");
         assert_eq!(quantity_text(Some(0.4523)), "0.452");
         assert_eq!(quantity_text(Some(2.5)), "2.500");
+    }
+
+    fn shape(json: serde_json::Value) -> ParamSource {
+        serde_json::from_value(json).unwrap()
+    }
+
+    fn shaped_params() -> BTreeMap<String, ParamSource> {
+        BTreeMap::from([
+            ("origins".to_string(), ParamSource::Origins),
+            (
+                "cited_m".to_string(),
+                shape(serde_json::json!({"desde": "forma", "valor": 0.2, "fuente": "doc"})),
+            ),
+            (
+                "bare_m".to_string(),
+                shape(serde_json::json!({"desde": "forma", "valor": 0.1, "sin_fuente": true})),
+            ),
+            (
+                "optional_mm".to_string(),
+                shape(
+                    serde_json::json!({"desde": "atributo_opcional", "clave": "x",
+                    "si_falta": {"desde": "forma", "valor": 600, "sin_fuente": true}}),
+                ),
+            ),
+            (
+                "segments".to_string(),
+                shape(serde_json::json!({"desde": "forma", "valor": 48, "dibujo": true})),
+            ),
+            (
+                "depth_m".to_string(),
+                shape(serde_json::json!({"desde": "tapa_menos_solera"})),
+            ),
+        ])
+    }
+
+    /// D31 (RD-M7): `forma` names shapes whose origin the set lists, on a component the recipe
+    /// quantifies.
+    #[test]
+    fn a_shape_list_names_only_sourced_shapes_of_a_recipe_component() {
+        let params = shaped_params();
+        let good = Contract::from([(
+            "tapa".to_string(),
+            item(
+                serde_json::json!({"medida": "piezas", "descripcion": "tapa",
+                "fuente": ["diseño", "receta"], "forma": ["cited_m", "bare_m", "optional_mm"]}),
+            ),
+        )]);
+        assert!(contract_problems(&good, &params).is_empty());
+        let bad = Contract::from([(
+            "tapa".to_string(),
+            item(
+                serde_json::json!({"medida": "piezas", "descripcion": "tapa",
+                "fuente": ["diseño"], "forma": ["segments", "depth_m", "nada"]}),
+            ),
+        )]);
+        assert_eq!(
+            contract_problems(&bad, &params),
+            vec![
+                "tapa: forma sin la fuente receta",
+                "tapa: forma «segments» no es una forma de la receta con fuente o sin_fuente",
+                "tapa: forma «depth_m» no es una forma de la receta con fuente o sin_fuente",
+                "tapa: forma «nada» no es una forma de la receta con fuente o sin_fuente",
+            ]
+        );
+        let mut without_origins = params.clone();
+        without_origins.remove("origins");
+        assert_eq!(
+            contract_problems(&good, &without_origins),
+            vec!["tapa: forma sin parámetro origenes"]
+        );
+    }
+
+    fn origins(pairs: &[(&str, &str)]) -> serde_json::Map<String, serde_json::Value> {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), serde_json::Value::from(*v)))
+            .collect()
+    }
+
+    fn sourced_row(name: &str, source: &str) -> Component {
+        let mut r = row(name, Some(1.0), "u");
+        r.source = Some(source.into());
+        r
+    }
+
+    fn cited(rows: Vec<Component>, contract: &Contract, o: &[(&str, &str)]) -> Vec<String> {
+        let mut rows = rows;
+        cite_recipe_shapes(&mut rows, contract, Some(&origins(o)));
+        rows.into_iter().map(|r| r.source.unwrap()).collect()
+    }
+
+    /// D31 (RD-M7): a measure of the recipe with a standard reads «receta según» its documents
+    /// (without what each says); one without reads «fuente: receta»; the design stays the design.
+    #[test]
+    fn a_row_cites_the_standards_of_its_shapes_and_says_fuente_receta_for_the_rest() {
+        use crate::bake::{ORIGIN_DESIGN, ORIGIN_RECIPE_CITED, ORIGIN_RECIPE_UNSOURCED};
+        let contract = Contract::from([
+            (
+                "tapa".to_string(),
+                item(
+                    serde_json::json!({"medida": "piezas", "descripcion": "tapa",
+                    "fuente": ["diseño", "receta"], "forma": ["a_m", "b_m"]}),
+                ),
+            ),
+            (
+                "marco".to_string(),
+                item(
+                    serde_json::json!({"medida": "piezas", "descripcion": "marco",
+                    "fuente": ["receta"]}),
+                ),
+            ),
+        ]);
+        let norm_a = format!("{ORIGIN_RECIPE_CITED}Norma A, §5.2: abertura; Norma B, p. 1: tapa");
+        let other = format!("{ORIGIN_RECIPE_CITED}Norma A, §5.2: otra cosa");
+        assert_eq!(
+            cited(
+                vec![sourced_row("tapa", "diseño + receta")],
+                &contract,
+                &[("a_m", &norm_a), ("b_m", &other)]
+            ),
+            vec!["diseño + receta según Norma A, §5.2; Norma B, p. 1"]
+        );
+        assert_eq!(
+            cited(
+                vec![sourced_row("tapa", "diseño + receta")],
+                &contract,
+                &[("a_m", &norm_a), ("b_m", ORIGIN_RECIPE_UNSOURCED)]
+            ),
+            vec!["diseño + receta según Norma A, §5.2; Norma B, p. 1 + fuente: receta"]
+        );
+        assert_eq!(
+            cited(
+                vec![sourced_row("tapa", "diseño + receta")],
+                &contract,
+                &[("a_m", ORIGIN_DESIGN), ("b_m", ORIGIN_DESIGN)]
+            ),
+            vec!["diseño"]
+        );
+        // A shape the set does not list is not taken as cited.
+        assert_eq!(
+            cited(
+                vec![sourced_row("tapa", "receta")],
+                &contract,
+                &[("a_m", &norm_a)]
+            ),
+            vec!["receta según Norma A, §5.2; Norma B, p. 1 + fuente: receta"]
+        );
+        // Without a list of shapes the recipe's measures have no standard.
+        assert_eq!(
+            cited(vec![sourced_row("marco", "receta")], &contract, &[]),
+            vec![RECIPE_UNSOURCED_LABEL]
+        );
+        // Only the bare `receta` term: the catalogue's and the design's stay as they are.
+        assert_eq!(
+            cited(
+                vec![sourced_row("marco", "diseño + receta (sin catálogo)")],
+                &contract,
+                &[]
+            ),
+            vec!["diseño + receta (sin catálogo)"]
+        );
+        let mut missing = row("tapa", None, "u");
+        missing.source = None;
+        let mut rows = vec![missing];
+        cite_recipe_shapes(&mut rows, &contract, None);
+        assert_eq!(rows[0].source, None);
     }
 }

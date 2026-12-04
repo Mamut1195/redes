@@ -569,6 +569,13 @@ constructivo y banqueta con una cañuela semicircular por tubo.
 Todos los espesores son entradas. La forma va en el contrato versionado y entra en la clave; nunca es
 `Dato` ni alimenta cantidades del proyecto.
 
+**Fuente en el despiece (D31, D40, RD-M7).** Cada componente del `despiece` del pozo nombra en
+`forma` las formas que fijan su medida (la tapa: `cover_diameter_mm`, `cover_thickness_m`,
+`cover_material`). Al guardar la pieza en el manifiesto su fila dice «receta según <documento>» por
+las que tienen `fuente` y «fuente: receta» si alguna no la tiene: la tapa del piloto, «diseño + receta
+según CONAGUA, MAPAS…; ESSMAR…; MAPAS… + fuente: receta»; la banqueta, «diseño + fuente: receta». Las
+medidas no cambian; la norma de cada usuario se conectará con `redes.norma/1` (docs/24, RD-M7b).
+
 ### 12.2 Partes y marco de la pieza
 
 - Marco: Z arriba, metros, origen en el centro de la **cara inferior de la losa**. La solera (fondo del

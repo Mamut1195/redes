@@ -3474,6 +3474,55 @@ $mutaciones = @(
         Paquete = "redes-app"
         Que = "dar el peso en el inspector sin la fuente de la densidad (F15-11b)"
     }
+    @{
+        Nombre = "despiece-sin-origenes"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'origins\.and_then\(Json::as_object\),'
+        Reemplazo = 'None,'
+        Destino = "pozo_horneado"
+        Prueba = "the_pilot_bill_names_the_recipes_references_and_says_fuente_receta_for_the_rest"
+        Que = "rotular el despiece sin leer los origenes de la pieza: todo seria fuente: receta (RD-M7, D40)"
+    }
+    @{
+        Nombre = "despiece-calla-fuente-receta"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = '    if unsourced \{'
+        Reemplazo = '    if false {'
+        Prueba = "a_row_cites_the_standards_of_its_shapes_and_says_fuente_receta_for_the_rest"
+        Que = "callar fuente: receta cuando una forma no tiene fuente (RD-M7, D31)"
+    }
+    @{
+        Nombre = "despiece-forma-no-listada-citada"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'None => unsourced = true,'
+        Reemplazo = 'None => {}'
+        Prueba = "a_row_cites_the_standards_of_its_shapes_and_says_fuente_receta_for_the_rest"
+        Que = "dar por citada una forma cuyo origen la pieza no trae (RD-M7)"
+    }
+    @{
+        Nombre = "despiece-cita-con-lo-que-dice"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = '\.map\(\|c\| c\.split_once\(": "\)\.map_or\(c, \|\(document, _\)\| document\)\)'
+        Reemplazo = '.map(|c| c)'
+        Prueba = "a_row_cites_the_standards_of_its_shapes_and_says_fuente_receta_for_the_rest"
+        Que = "copiar en la fila lo que dice cada documento en vez de solo documento y seccion (RD-M7)"
+    }
+    @{
+        Nombre = "despiece-forma-sin-comprobar"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'if !params\.get\(param\)\.is_some_and\(has_listed_origin\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_shape_list_names_only_sourced_shapes_of_a_recipe_component"
+        Que = "aceptar en forma un parametro que no es forma con fuente o sin_fuente (RD-M7)"
+    }
+    @{
+        Nombre = "despiece-forma-de-dibujo"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'ParamSource::Shape \{ drawing, \.\. \} => !drawing,'
+        Reemplazo = 'ParamSource::Shape { .. } => true,'
+        Prueba = "a_shape_list_names_only_sourced_shapes_of_a_recipe_component"
+        Que = "aceptar en forma una resolucion de dibujo, que no tiene origen (RD-M7)"
+    }
 )
 
 $sobrevivieron = @()

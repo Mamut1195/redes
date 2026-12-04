@@ -1173,7 +1173,14 @@ se cuenta cada componente:
 
 `fuente` es una lista de `diseño` (datos del proyecto), `receta` (forma fijada por la receta) o
 `{"especificacion": "<parámetro>"}` (sale la línea de fuente de la fila del catálogo, o «receta (…)»
-con lo que la receta usó en su lugar). En el `.blend` cada componente es un objeto con su nombre. Una parte dibujada que el
+con lo que la receta usó en su lugar). **Fuente de cada medida de la receta (D31, D40, RD-M7):**
+un componente puede nombrar en `forma` las formas de la receta que fijan su medida; al guardar la
+pieza en el manifiesto, la fila cambia `receta` por «receta según <documento>» (el documento y la
+sección que cita la `forma` con `fuente`) y añade «fuente: receta» si alguna no tiene fuente o el
+contrato no las nombra (p. ej. la tapa del pozo: «diseño + receta según CONAGUA, MAPAS…; ESSMAR…
++ fuente: receta», porque el espesor de la tapa no tiene fuente). Lo dicen el sobre, el CSV y el
+inspector. Redes no trae normas de ningún país: la del usuario se conectará con `redes.norma/1`
+(propuesta en `docs/24-norma-del-usuario.md`, RD-M7b). En el `.blend` cada componente es un objeto con su nombre. Una parte dibujada que el
 contrato no declara, o un componente obligatorio que la receta no dibujó, detienen el horneado;
 un despiece que no cumple su contrato da `E_DESPIECE_INVALIDO` al guardarlo en el manifiesto
 (`biblioteca.json`, campo `despiece` de cada pieza).

@@ -302,13 +302,33 @@ fn cached_pieces_need_no_blender_and_missing_data_keeps_the_fallback() {
     );
     assert_eq!(v["data"]["objetos"].as_array().unwrap().len(), 2);
     assert_eq!(v["data"]["sin_despiece"][0]["codigo"], "PZ-3", "{v}");
+    // RD-M7 (D31, D40): a line names the reference the recipe cites for its measures and says
+    // «fuente: receta» for those it fixes without one, in the bill, per object and in the CSV.
+    let cover = line("tapa")["fuentes"][0].as_str().unwrap();
+    assert!(cover.starts_with("receta según CONAGUA, MAPAS"), "{cover}");
+    assert!(cover.ends_with(" + fuente: receta"), "{cover}");
+    let object_cover = v["data"]["objetos"][0]["filas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["componente"] == "tapa")
+        .unwrap()["fuente"]
+        .clone();
+    assert_eq!(object_cover.as_str(), Some(cover), "{v}");
     let text = std::fs::read_to_string(&csv).unwrap();
     assert!(text.starts_with('\u{feff}'));
     assert!(
-        text.contains("losa_fondo;losa_fondo;hormigon;—;—;m3;0.900;2;receta;"),
+        text.contains("losa_fondo;losa_fondo;hormigon;—;—;m3;0.900;2;receta según ESSMAR"),
         "{text}"
     );
-    assert!(!text.to_lowercase().contains("precio"));
+    assert!(text.contains(" + fuente: receta;"), "{text}");
+    // No price column (D3). A cited source may name one («CYPE, generador de precios»), so only
+    // the header is checked.
+    let header = text.lines().next().unwrap().to_lowercase();
+    assert!(
+        !header.contains("precio") && !header.contains("costo"),
+        "{header}"
+    );
 }
 
 #[test]
