@@ -557,7 +557,7 @@ mod tests {
         let mut st = State::new();
         // Un pozo demasiado profundo para tener al menos un hallazgo con ubicación.
         let mut p = (*st.project).clone();
-        p.reglas_validacion = Some(redes_core::validar::ReglasValidacion {
+        p.reglas_validacion = Some(redes_core::base::ReglasValidacion {
             profundidad_max_pozo_m: 0.1,
             ..Default::default()
         });
@@ -812,7 +812,7 @@ mod tests {
     fn at_last_failure(tag_above: bool) -> (Runtime<State>, usize) {
         let mut st = State::new();
         let mut p = (*st.project).clone();
-        p.reglas_validacion = Some(redes_core::validar::ReglasValidacion {
+        p.reglas_validacion = Some(redes_core::base::ReglasValidacion {
             profundidad_max_pozo_m: 0.1,
             ..Default::default()
         });

@@ -11,6 +11,7 @@ use crate::error::RedesError;
 use crate::redes_err;
 use std::path::{Path, PathBuf};
 
+use crate::base::SCHEMA_VERSION;
 use crate::model::Project;
 
 pub const EXT: &str = "redes";
@@ -106,23 +107,6 @@ pub fn validar_finito(p: &Project) -> Result<(), RedesError> {
     }
     Ok(())
 }
-
-/// Versión de esquema que entiende esta compilación.
-///
-/// Antes de v1 solo se abre esta versión exacta (D10): no hay archivos en producción que
-/// conservar y un `.redes` se regenera reimportando la entrega. Las migraciones
-/// (`migrar_vN→vN+1`) empiezan cuando el formato se congele en v1.
-///
-/// - 3: `observaciones` con historial (F13-03).
-/// - 4: survey topography with its points, breaklines, boundary and holes, and the vertical datum
-///   of the terrain and of the network (F17-11, F17-12).
-/// - 5: the terrain's points, triangles, constraints and survey move to the binary
-///   `redes.terreno/1` file beside the `.redes`, which cites it under `terrain.datos` (F21-06).
-/// - 6: the project's CRS is required and `Terrain.epsg` goes (F21-10).
-/// - 7: several named surfaces: `superficies` beside the reference `terrain`, each with its own
-///   terrain file, and `fuentes[].superficie` (F21-07).
-/// - 8: every link declares the reference of its heights, `referencia_z` (D27).
-pub const SCHEMA_VERSION: u32 = 8;
 
 /// Solo el campo `schema`: se mira cuando el proyecto no se pudo leer, para que un archivo de
 /// otra versión dé `E_PROJ_SCHEMA` y no un `E_FMT_PARSE` confuso sobre un campo que cambió.

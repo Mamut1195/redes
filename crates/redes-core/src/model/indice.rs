@@ -17,7 +17,7 @@
 
 use std::collections::HashMap;
 
-use crate::model::{ElementId, Link, Node, Project};
+use super::{ElementId, Link, Node, Project};
 
 /// Clave de código: sin distinguir mayúsculas ASCII, como `eq_ignore_ascii_case`.
 fn clave(codigo: &str) -> String {
@@ -162,7 +162,7 @@ fn por_codigo<T: Elemento>(
 }
 
 impl Project {
-    /// El índice, si corresponde a los vectores actuales (ver el módulo [`crate::indice`]).
+    /// El índice, si corresponde a los vectores actuales (ver este módulo).
     fn indice(&self) -> Option<&Indice> {
         let ix = &self.indice;
         (ix.nodos == self.nodes.len()

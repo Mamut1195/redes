@@ -1,0 +1,26 @@
+//! Bottom layer of the project document (F15-15): the types that [`crate::model`] stores but
+//! that belong to the layers above it, so those layers depend on `model` and never the other way
+//! round. Nothing here knows the project; it only depends on [`crate::geom`].
+
+mod observation;
+mod validation_rules;
+
+pub use observation::{EstadoObservacion, Observacion, nota_vigente};
+pub use validation_rules::{Rango, ReglasValidacion};
+
+/// Versión de esquema que entiende esta compilación.
+///
+/// Antes de v1 solo se abre esta versión exacta (D10): no hay archivos en producción que
+/// conservar y un `.redes` se regenera reimportando la entrega. Las migraciones
+/// (`migrar_vN→vN+1`) empiezan cuando el formato se congele en v1.
+///
+/// - 3: `observaciones` con historial (F13-03).
+/// - 4: survey topography with its points, breaklines, boundary and holes, and the vertical datum
+///   of the terrain and of the network (F17-11, F17-12).
+/// - 5: the terrain's points, triangles, constraints and survey move to the binary
+///   `redes.terreno/1` file beside the `.redes`, which cites it under `terrain.datos` (F21-06).
+/// - 6: the project's CRS is required and `Terrain.epsg` goes (F21-10).
+/// - 7: several named surfaces: `superficies` beside the reference `terrain`, each with its own
+///   terrain file, and `fuentes[].superficie` (F21-07).
+/// - 8: every link declares the reference of its heights, `referencia_z` (D27).
+pub const SCHEMA_VERSION: u32 = 8;

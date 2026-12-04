@@ -5,10 +5,10 @@
 
 use std::path::PathBuf;
 
+use redes_core::base::Observacion;
 use redes_core::diff::Opciones;
 use redes_core::model::{EstadoObjeto, EstadoProyecto, Project};
 use redes_core::reimportar::{Formato, preparar, reimportar};
-use redes_core::revision::Observacion;
 
 /// Entrega base: tres pozos y dos colectores con soleras declaradas.
 fn plan(cota_cl1: f64, con_pz3: bool, fuente_caudal: &str) -> String {

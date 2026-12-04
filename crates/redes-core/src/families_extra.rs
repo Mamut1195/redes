@@ -5,7 +5,7 @@
 //! el catálogo base y no tienen alias. El motor no cambia: `build()` construye el catálogo y luego
 //! llama a [`aplicar`].
 
-use crate::families::{AttrType, Category, FamilyDef, Group, TopoRole, Unit, attr, subtype};
+use crate::family_schema::{AttrType, Category, FamilyDef, Group, TopoRole, Unit, attr, subtype};
 
 /// (familia, clave, etiqueta, unidad, tipo, obligatorio, grupo)
 type AttrSpec = (

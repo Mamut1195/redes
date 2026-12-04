@@ -201,7 +201,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "indice-adyacencia"
-        Archivo = "crates/redes-core/src/indice.rs"
+        Archivo = "crates/redes-core/src/model/indice.rs"
         Patron = 'if l\.to != l\.from \{'
         Reemplazo = 'if false {'
         Destino = "indices"
@@ -212,7 +212,7 @@ $mutaciones = @(
         # Regresión de rendimiento, no de resultado: `node(id)` sigue siendo correcto pero recorre
         # todos los nodos, y la escena y la ingesta se vuelven cuadráticas. Solo el banco lo ve.
         Nombre = "banco-cuadratico"
-        Archivo = "crates/redes-core/src/indice.rs"
+        Archivo = "crates/redes-core/src/model/indice.rs"
         Patron = 'self\.indice\(\)\.map\(\|ix\| &ix\.nodo_por_id\)'
         Reemplazo = 'None'
         Destino = "banco"

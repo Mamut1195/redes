@@ -79,15 +79,20 @@ crates/
 |---|---|---|
 | `geom` | P2/P3, distancias, áreas, bbox, índice de segmentos | — |
 | `terrain` | Nube de puntos → TIN (Delaunay), cota interpolada, curvas, aligerado para dibujo | `geom` |
-| `families` | Registro de las 46 familias (312 subtipos): atributos, unidades, subtipos, capacidades | — |
-| `model` | `Project`, `Node`, `Link`, `Dato`, estados de revisión, identidad | `geom`, `families` |
-| `indice` | Índices de `Project` por id, por código y nodo → tramos (no se guardan) | `model` |
+| `family_schema` | Lenguaje del registro: unidades, tipos de atributo, valores, `FamilyDef`, capacidades | — |
+| `families` | Registro de las 46 familias (312 subtipos): atributos, unidades, subtipos, capacidades (`families_extra` le añade los huecos de docs/20) | `family_schema` |
+| `base` | Capa baja del documento (F15-15): `SCHEMA_VERSION`, `ReglasValidacion`, `Observacion` | `geom` |
+| `model` | `Project`, `Node`, `Link`, `Dato`, estados de revisión, identidad; `model::indice`: índices por id, por código y nodo → tramos (no se guardan) | `geom`, `families`, `base` |
 | `topology` | Grafo derivado: incidencia, grados, componentes, sentido de flujo | `model` |
 | `ingest` | Plan JSON, DXF, GeoJSON, terreno CSV → `Project` | `model`, `terrain` |
 | `export` | DXF (una capa por familia) y GeoJSON | `model` |
 | `view` | Cámara orbital, proyección, escena de primitivas ordenadas | `model`, `terrain` |
 | `envelope` | Sobre JSON de la CLI y diagnósticos | — |
-| `project_io` | Guardado atómico y carga con validación de esquema | `model` |
+| `project_io` | Guardado atómico y carga con validación de esquema | `model`, `base` |
+
+Las dependencias van hacia abajo (F15-15, D47): lo que `model` guarda pero pertenece a capas de arriba (versión del
+esquema, umbrales de validación, observaciones) vive en `base`, y `tests/module_layers.rs` lee las fuentes y falla si aparece
+un ciclo nuevo entre módulos; los que aún quedan están listados en esa prueba (F15-15b) y la lista solo puede encoger.
 
 `view` no dibuja: produce datos (`Vec<Prim>`). Por eso la app y `redes vista` (SVG) muestran
 **exactamente** lo mismo, y las pruebas verifican la escena sin GPU.
@@ -163,7 +168,7 @@ capacidades, no por nombres.
 - `datos: BTreeMap<String, Dato>`: números del origen, con unidad y app.
 - `fuentes: Vec<Fuente>`: qué archivos y apps entraron y cuándo.
 - `estado: EstadoObjeto` por objeto; `estado: EstadoProyecto` global.
-- Índices (F14-01, `redes_core::indice`): `node`/`link`/`node_by_code`/`link_by_code` en O(1) y
+- Índices (F14-01, `model::indice`): `node`/`link`/`node_by_code`/`link_by_code` en O(1) y
   `tramos_de(nodo)` en O(grado). Guardan posiciones en `nodes`/`links`, **borrados incluidos**
   (una baja no los toca: se filtra al leer). No se serializan: `project_io::load` y la reimportación
   llaman a `reindexar()`; las altas (`add_node`/`add_link`) los mantienen, un clon los copia

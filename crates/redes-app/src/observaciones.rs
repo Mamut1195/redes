@@ -4,7 +4,8 @@
 //! aquí solo se dibuja y se llama al dominio. Cada acción va al historial de deshacer y marca el
 //! documento como sucio.
 
-use redes_core::revision::{ErrorRevision, Observacion};
+use redes_core::base::Observacion;
+use redes_core::revision::ErrorRevision;
 use rune::tok::type_;
 use rune::{El, TextEdit, col, row, text, text_input};
 

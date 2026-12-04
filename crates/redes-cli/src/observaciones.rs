@@ -4,10 +4,11 @@
 //! `redes_core::revision`; aquí solo se traduce a argumentos y al sobre JSON.
 
 use clap::Subcommand;
+use redes_core::base::Observacion;
 use redes_core::envelope::{Diagnostic, Envelope, Severity};
 use redes_core::geom::P3;
 use redes_core::model::Project;
-use redes_core::revision::{ErrorRevision, Observacion};
+use redes_core::revision::ErrorRevision;
 use serde_json::json;
 
 #[derive(Subcommand)]

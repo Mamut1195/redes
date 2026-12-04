@@ -14,7 +14,7 @@ use crate::pieces::{Piece, piece, sits_on_a_main};
 /// The plan's declaration that a piece ends a line on purpose (F20-12): its free ports are meant.
 pub const FREE_END: &str = "extremo_libre";
 
-/// Name of the threshold in [`super::ReglasValidacion`].
+/// Name of the threshold in [`crate::base::ReglasValidacion`].
 pub const TOLERANCE: &str = "tolerancia_posicion_m";
 
 /// A rule that needs the tolerance, when the project does not give it: one finding for the rule.

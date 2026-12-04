@@ -5,13 +5,14 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use redes_core::base::ReglasValidacion;
 use redes_core::families::Value;
 use redes_core::geom::{P2, P3};
 use redes_core::model::{
     COTA_SOLERA, COTA_TAPA, COTA_TERRENO, DIAMETRO_NOMINAL, ElementId, EstadoObjeto, Link, Node,
     Project,
 };
-use redes_core::validar::{Informe, ReglasValidacion, Severidad, validar};
+use redes_core::validar::{Informe, Severidad, validar};
 
 // --- constructores ---------------------------------------------------------------------------
 
@@ -178,7 +179,7 @@ fn pendiente_fuera_de_rango_por_sistema() {
     assert_eq!(cuenta(&corre(&q, "pendiente")), (1, 0, 0));
     // Umbrales del usuario.
     let r = ReglasValidacion {
-        pendiente_pluvial: redes_core::validar::Rango {
+        pendiente_pluvial: redes_core::base::Rango {
             min: 0.01,
             max: 0.2,
         },

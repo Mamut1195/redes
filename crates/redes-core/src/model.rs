@@ -15,10 +15,12 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::base::{Observacion, ReglasValidacion, SCHEMA_VERSION, nota_vigente};
 use crate::families::{Value, family};
 use crate::geom::{Bbox, P2, P3};
-use crate::revision::Observacion;
 use crate::terrain::Terrain;
+
+mod indice;
 
 /// Identidad de un elemento. 8 bytes; `slot` nunca se reutiliza con la misma `generation`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -259,7 +261,7 @@ impl Node {
     }
     /// Texto de la última observación abierta (lo que antes mostraba la `nota`).
     pub fn nota_vigente(&self) -> Option<&str> {
-        crate::revision::nota_vigente(&self.observaciones)
+        nota_vigente(&self.observaciones)
     }
 }
 
@@ -517,7 +519,7 @@ impl Link {
     }
     /// Texto de la última observación abierta (lo que antes mostraba la `nota`).
     pub fn nota_vigente(&self) -> Option<&str> {
-        crate::revision::nota_vigente(&self.observaciones)
+        nota_vigente(&self.observaciones)
     }
 }
 
@@ -598,9 +600,9 @@ pub struct Project {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub enlaces: Vec<Enlace>,
     /// Umbrales propios de `redes validar` (F13-01). `None`: los de referencia
-    /// ([`crate::validar::ReglasValidacion::default`]). Ausente en los `.redes` anteriores.
+    /// ([`ReglasValidacion::default`]). Ausente en los `.redes` anteriores.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reglas_validacion: Option<crate::validar::ReglasValidacion>,
+    pub reglas_validacion: Option<ReglasValidacion>,
     /// How the views draw the terrain (F21-01): shading, light and ramp. `None`: the defaults.
     /// Presentation only: it changes no height (D21).
     #[serde(
@@ -624,7 +626,7 @@ pub struct Project {
     pub extras: std::collections::BTreeMap<String, serde_json::Value>,
     /// Índices por id, código y nodo → tramos (F14-01). No se guardan: se reconstruyen al abrir.
     #[serde(skip)]
-    pub(crate) indice: crate::indice::Indice,
+    pub(crate) indice: indice::Indice,
     /// Who the journal and the remarks name (D2): nobody unless the caller hands an identity in
     /// with [`Project::set_journal_user`]. The core reads no environment (F15-08); never saved.
     #[serde(skip)]
@@ -634,7 +636,7 @@ pub struct Project {
 impl Project {
     pub fn new(name: &str, crs: &str) -> Project {
         Project {
-            schema: format!("redes.project/{}", crate::project_io::SCHEMA_VERSION),
+            schema: format!("redes.project/{}", SCHEMA_VERSION),
             id: format!("prj_{:08x}", fnv1a(name.as_bytes())),
             name: name.into(),
             crs: crs.into(),

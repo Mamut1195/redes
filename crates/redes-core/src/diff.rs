@@ -13,12 +13,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
+use crate::base::Observacion;
 use crate::families::Value;
 use crate::geom::P2;
 use crate::model::{
     COTA_SOLERA, COTA_TAPA, COTA_TERRENO, DIAMETRO_NOMINAL, Dato, Link, Node, Project, SIN_DATO,
 };
-use crate::revision::Observacion;
 
 /// Parámetros de la comparación.
 #[derive(Clone, Copy, Debug)]

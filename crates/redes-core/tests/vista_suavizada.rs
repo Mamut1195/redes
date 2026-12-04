@@ -2,12 +2,13 @@
 //! smoothed for the GPU, heights, the profile, `validar`, quantities, exports, contours and the
 //! «Densidad» layer are the same, byte for byte.
 
+use redes_core::base::ReglasValidacion;
 use redes_core::geom::P2;
 use redes_core::model::Project;
 use redes_core::terrain_contours::ContourSet;
 use redes_core::terrain_quality::SparseMask;
 use redes_core::terrain_smoothing;
-use redes_core::validar::{ReglasValidacion, validar};
+use redes_core::validar::validar;
 use redes_core::{cantidades, gltf, perfil};
 
 /// Everything read from the project that is a number or an output.

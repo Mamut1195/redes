@@ -39,6 +39,9 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
   pruebas del núcleo; el motor compila sin ellas (F15-07, paso «Núcleo sin demos» del CI).
 - El núcleo no lee el entorno: la CLI y la app leen `REDES_JOURNAL_USUARIO` y `REDES_BIBLIOTECA` y se
   lo pasan (D2, F15-08). Para un adaptador nuevo, entrada en texto o bytes y la ruta solo en el envoltorio.
+- Los módulos de `redes-core` dependen hacia abajo (F15-15, D47): lo que `model` guarda y usa una capa de arriba vive en
+  `base` (`SCHEMA_VERSION`, `ReglasValidacion`, `Observacion`); `tests/module_layers.rs` falla con un ciclo nuevo y su lista de
+  aristas conocidas solo encoge (F15-15b).
 - Un error del núcleo es un `RedesError` con un `ErrorCode` de la tabla de `redes_core::error`, que da
   a la vez el código, la salida y la fila de `redes esquema` (D41); la CLI elige la pista por `match`
   sobre el código, nunca leyendo el texto.

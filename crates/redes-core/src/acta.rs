@@ -15,10 +15,10 @@
 
 use std::fmt::Write as _;
 
+use crate::base::Observacion;
 use crate::families;
 use crate::geom::P3;
 use crate::model::{EstadoObjeto, Project};
-use crate::revision::Observacion;
 
 /// Lo que se muestra cuando falta un dato.
 pub const AUSENTE: &str = "—";

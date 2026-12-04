@@ -3,8 +3,9 @@
 //! a missing reference or diameter leaves a line at the declared height, and a rule that reads
 //! inverts never takes an axis for one.
 
+use redes_core::base::ReglasValidacion;
 use redes_core::model::{HeightReference, LineReason, Link, PipeDrawing, Project};
-use redes_core::validar::{ReglasValidacion, Severidad, validar};
+use redes_core::validar::{Severidad, validar};
 
 /// Two water nodes 40 m apart per pipe, with the axis height of a pressure network (`cota_eje`)
 /// and the ground 102 m; every pipe has DN 315 and DI 300 mm unless said otherwise.

@@ -4,9 +4,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use redes_core::base::ReglasValidacion;
 use redes_core::catalogue::{Assignment, Network, import_catalogue};
 use redes_core::model::Project;
-use redes_core::validar::{Hallazgo, ReglasValidacion, Severidad, validar};
+use redes_core::validar::{Hallazgo, Severidad, validar};
 use serde_json::{Value, json};
 
 const E0: f64 = 760_000.0;

@@ -6,9 +6,10 @@
 use std::path::{Path, PathBuf};
 
 use clap::Args;
+use redes_core::base::ReglasValidacion;
 use redes_core::envelope::{Diagnostic, Envelope, Severity};
 use redes_core::model::Project;
-use redes_core::validar::{self, REGLAS, ReglasValidacion};
+use redes_core::validar::{self, REGLAS};
 use serde_json::json;
 
 #[derive(Args)]

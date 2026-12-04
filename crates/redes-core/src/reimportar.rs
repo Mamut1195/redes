@@ -23,10 +23,10 @@ use std::path::Path;
 
 use serde::Serialize;
 
+use crate::base::Observacion;
 use crate::diff::{self, Cambio, Clase, Presencia};
 use crate::ingest::{self, ImportReport};
 use crate::model::{Dato, EstadoObjeto, EstadoProyecto, Project};
-use crate::revision::Observacion;
 
 /// Qué se reimporta.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
