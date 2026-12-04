@@ -139,6 +139,8 @@ pub fn world_file_beside(image: &Path) -> Option<PathBuf> {
 pub struct GeoTiffTags {
     pub georef: Option<Georef>,
     pub crs: Option<String>,
+    /// The `GDAL_NODATA` value: pixels whose every colour band holds it are no image (RD-T7).
+    pub nodata: Option<f64>,
 }
 
 const PROJECTED_CS_KEY: u16 = 3072;
@@ -204,10 +206,69 @@ pub fn read_geotiff_tags(path: &Path) -> Result<GeoTiffTags, String> {
         .then(|| key(GEOGRAPHIC_CS_KEY))
         .flatten()
         .filter(|&c| c != 0 && c != USER_DEFINED);
+    let nodata = match dec.find_tag(Tag::GdalNodata).ok().flatten() {
+        None => None,
+        Some(value) => Some(parse_nodata(&value.into_string().unwrap_or_default())?),
+    };
     Ok(GeoTiffTags {
         georef,
         crs: projected.or(geographic).map(|c| format!("EPSG:{c}")),
+        nodata,
     })
+}
+
+/// The `GDAL_NODATA` text: one number for every band, as GDAL writes it. A value that is not a
+/// number is refused rather than ignored: the border would show as image.
+fn parse_nodata(text: &str) -> Result<f64, String> {
+    let trimmed = text.trim().trim_end_matches('\0').trim();
+    match trimmed.to_ascii_lowercase().as_str() {
+        "nan" => Ok(f64::NAN),
+        _ => trimmed.parse::<f64>().map_err(|_| {
+            image_error(format!(
+                "la etiqueta GDAL_NODATA vale «{trimmed}» y no es un número; corríjala en origen (gdal_edit -a_nodata) o quítela (gdal_edit -unsetnodata)"
+            ))
+        }),
+    }
+}
+
+/// Clears the pixels whose every colour band holds `nodata` (GDAL's nodata on each band): they
+/// are where the delivery has no image, not black ground. Returns how many there were.
+fn clear_nodata(decoded: &image::DynamicImage, rgba: &mut RgbaImage, nodata: f64) -> u64 {
+    let bands = usize::from(decoded.color().channel_count());
+    let colour_bands = bands - usize::from(decoded.color().has_alpha());
+    let is_nodata = |v: f64| v == nodata || (nodata.is_nan() && v.is_nan());
+    if let Some(s) = decoded.as_flat_samples_u8() {
+        clear_where(s.samples, bands, colour_bands, rgba, |v| {
+            is_nodata(f64::from(v))
+        })
+    } else if let Some(s) = decoded.as_flat_samples_u16() {
+        clear_where(s.samples, bands, colour_bands, rgba, |v| {
+            is_nodata(f64::from(v))
+        })
+    } else if let Some(s) = decoded.as_flat_samples_f32() {
+        clear_where(s.samples, bands, colour_bands, rgba, |v| {
+            is_nodata(f64::from(v))
+        })
+    } else {
+        0
+    }
+}
+
+fn clear_where<T: Copy>(
+    samples: &[T],
+    bands: usize,
+    colour_bands: usize,
+    rgba: &mut RgbaImage,
+    is_nodata: impl Fn(T) -> bool,
+) -> u64 {
+    let mut cleared = 0;
+    for (pixel, out) in samples.chunks_exact(bands).zip(rgba.pixels_mut()) {
+        if pixel[..colour_bands].iter().all(|&v| is_nodata(v)) {
+            out.0 = [0; 4];
+            cleared += 1;
+        }
+    }
+    cleared
 }
 
 fn is_tiff(path: &Path) -> bool {
@@ -400,6 +461,12 @@ pub struct OrthoReport {
     pub source_width_px: u32,
     #[serde(rename = "alto_px_entrega")]
     pub source_height_px: u32,
+    /// The GeoTIFF's `GDAL_NODATA`, when it declares one (RD-T7); `NaN` serialises as `null`.
+    #[serde(rename = "sin_dato", skip_serializing_if = "Option::is_none")]
+    pub nodata: Option<f64>,
+    /// Delivered pixels left transparent because every colour band held `GDAL_NODATA`.
+    #[serde(rename = "px_sin_dato")]
+    pub nodata_px: u64,
     #[serde(rename = "ancho_px")]
     pub width_px: u32,
     #[serde(rename = "alto_px")]
@@ -483,13 +550,19 @@ pub fn import_orthophoto(
         p,
         declared.as_deref().unwrap_or(""),
         "",
+        None,
         &SourceCrs {
             crs: None,
             ..given.clone()
         },
         "la ortofoto",
     )?;
-    let source_image = decode_image(&req.image)?;
+    let nodata = if is_tiff(&req.image) {
+        read_geotiff_tags(&req.image)?.nodata
+    } else {
+        None
+    };
+    let (source_image, nodata_px) = decode_image(&req.image, nodata)?;
     let (source_w, source_h) = source_image.dimensions();
     let corners = image_corners(&georef, source_w, source_h);
     crate::ingest::check_area_of_use(
@@ -554,6 +627,9 @@ pub fn import_orthophoto(
             ),
         ));
     }
+    for message in incoming.epoch_mix(p) {
+        warnings.push((crate::ingest::EPOCH_MIX, message));
+    }
     let resolution = [placement.px_x, placement.px_y];
     let report = OrthoReport {
         source: source_name.clone(),
@@ -566,6 +642,8 @@ pub fn import_orthophoto(
         resampling_error_px: placed.error_px,
         source_width_px: source_w,
         source_height_px: source_h,
+        nodata,
+        nodata_px,
         width_px: width,
         height_px: height,
         metres_per_px: resolution,
@@ -607,9 +685,8 @@ pub fn import_orthophoto(
         importado_en: crate::ingest::today(),
         crs: Some(reprojection.source.id.clone()),
         reprojection: incoming.record(),
-        superficie: None,
-        triangulation: None,
-        thinning: None,
+        epoch: incoming.epoch,
+        ..Default::default()
     });
     p.ortofoto = Some(photo);
     p.commit("importar ortofoto");
@@ -690,7 +767,8 @@ fn source_format(image: &Path, georeference: &str) -> String {
 
 /// Decodes the delivered image to RGBA, refusing before decoding one larger than
 /// [`MAX_PIXELS`].
-fn decode_image(path: &Path) -> Result<RgbaImage, String> {
+/// The image as RGBA, with its `GDAL_NODATA` pixels transparent, and how many those were.
+fn decode_image(path: &Path, nodata: Option<f64>) -> Result<(RgbaImage, u64), String> {
     let reader = image::ImageReader::open(path)
         .map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?
         .with_guessed_format()
@@ -715,7 +793,12 @@ fn decode_image(path: &Path) -> Result<RgbaImage, String> {
             "imagen ilegible o en un formato de píxel no admitido: {e}"
         ))
     })?;
-    Ok(decoded.into_rgba8())
+    let Some(nodata) = nodata else {
+        return Ok((decoded.into_rgba8(), 0));
+    };
+    let mut rgba = decoded.to_rgba8();
+    let cleared = clear_nodata(&decoded, &mut rgba, nodata);
+    Ok((rgba, cleared))
 }
 
 fn check_size(w: u32, h: u32) -> Result<(), String> {

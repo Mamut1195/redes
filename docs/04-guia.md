@@ -352,6 +352,16 @@ uno geográfico; PSAD56 sin transformación o una transformación que sobra; `cr
 `--crs` distintos; la `malla` de una topografía en otro CRS que el del proyecto. Un proyecto vacío
 adopta el CRS proyectado de la primera entrega (se avisa); uno con contenido nunca lo cambia.
 
+**Época de las coordenadas (RD-T10).** Los marcos SIRGAS se mueven con la placa unos centímetros
+al año: dos levantamientos del mismo punto en épocas distintas no dan las mismas coordenadas. La
+entrega declara su época en año decimal (`proyecto.epoca` del plan, `epoca` de la topografía, p. ej.
+`2016.43`) o con `--epoca` en `importar plan|dxf|topografia|ortofoto`; queda en `fuentes[].epoca`.
+Una entrega con otra época que otra del proyecto **entra** con `W_EPOCA_DISTINTA` (una por cada
+época distinta, con sus archivos): Redes no traslada coordenadas entre épocas (no tiene el modelo
+de velocidades), así que las lleva a la misma época quien hizo la entrega, si a la escala del
+proyecto importa. Una entrega sin época no se compara. Archivo y `--epoca` distintos, o una época
+fuera de 1900–2200, dan `E_CRS`.
+
 ```powershell
 redes -p norte.redes importar plan --archivo catastro-psad56.json --crs EPSG:24877 --transformacion EPSG:3990
 redes -p norte.redes exportar geojson --salida red-wgs84.geojson --crs EPSG:4326
@@ -443,12 +453,17 @@ su número de registro en el archivo y la descripción `LAS clase 2 (suelo)`. **
 una nube sin puntos de esas clases da `E_LAS_SIN_CLASES` con las clases que trae. El CRS sale del
 WKT o de las claves GeoTIFF de la nube, si no de `--crs` (los dos distintos → `E_CRS`), y el datum
 vertical del WKT compuesto o de la clave vertical (3855 egm2008, 5773 egm96), si no de
-`--datum-vertical`. `--paso <m>` aligera **solo si se pide**: conserva el punto más bajo de cada
-celda y queda en el sobre (`topografia.las.aligerado`) y en `fuentes[].aligerado`. El sobre trae
-`topografia.las` con los puntos por clase, conservados, descartados, retenidos, límites y de dónde
-salieron CRS y datum. LAZ (comprimido) da `E_LAS_LAZ`: descomprímalo antes (`pdal translate
+`--datum-vertical`. `--paso <m>` aligera **solo si se pide**: conserva el punto más cercano al
+centro de cada celda (RD-T5; con `--paso-mas-bajo`, el más bajo, la regla de `lasthin` para
+suelo, que arrastra la superficie hacia abajo si la clase de suelo trae ruido bajo) y queda en el
+sobre (`topografia.las.aligerado`, con la regla) y en `fuentes[].aligerado`. Los puntos con la
+bandera de **solape** (*overlap*, LAS 1.4, formatos 6 a 10) se conservan y el sobre los cuenta
+(`topografia.las.solape`); `--sin-solape` deja fuera los de las clases pedidas
+(`solape_excluidos`, también en `fuentes[].aligerado`) (RD-T6). El sobre trae
+`topografia.las` con los puntos por clase, conservados, descartados, retenidos, de solape, límites
+y de dónde salieron CRS y datum. LAZ (comprimido) da `E_LAS_LAZ`: descomprímalo antes (`pdal translate
 vuelo.laz vuelo.las` o `laszip -i vuelo.laz -o vuelo.las`). Otra versión o formato:
-`E_LAS_FORMATO`. `--clases`, `--paso` y `--datum-vertical` con un `redes.topografia/1` →
+`E_LAS_FORMATO`. `--clases`, `--paso`, `--paso-mas-bajo`, `--sin-solape` y `--datum-vertical` con un `redes.topografia/1` →
 `E_ARG_INVALID`. Cifras de 5 M puntos de suelo y de una malla de 4 M nodos en docs/21 §4.27.
 
 **Terreno junto al proyecto (F21-06).** Los puntos, triángulos y el levantamiento no van dentro
@@ -492,7 +507,10 @@ GeoTIFF `vuelo.tif`, que trae su georreferencia y a veces su CRS). La georrefere
 file junto a la imagen (`.pgw`, `.jgw`, `.tfw`, `.wld`) o de `--world`; sin ella,
 `E_ORTOFOTO_GEORREF`. El CRS se declara siempre (`--crs`, o el EPSG del GeoTIFF): sin él, `E_CRS`;
 nunca se supone. Si viene en otro CRS o girada se remuestrea al CRS del proyecto (el sobre dice el
-error, centésimas de píxel). El sobre (`data.ortofoto`) da tamaño, m/px, extensión, niveles,
+error, centésimas de píxel). Un GeoTIFF con la etiqueta `GDAL_NODATA` deja **transparentes** los
+píxeles cuyas bandas de color valen todas ese valor (el borde negro de una hoja): no son suelo
+oscuro, son falta de imagen; el sobre da el valor (`sin_dato`) y cuántos píxeles (`px_sin_dato`), y
+un valor que no es un número da `E_ORTOFOTO` (RD-T7). El sobre (`data.ortofoto`) da tamaño, m/px, extensión, niveles,
 cobertura del terreno y puntos de la red fuera, con `W_ORTOFOTO_NO_CUBRE_TERRENO`,
 `W_ORTOFOTO_NO_CUBRE_RED` o `W_ORTOFOTO_SIN_TERRENO`. Hasta 600 millones de píxeles
 (`E_ORTOFOTO_GRANDE`); ECW, JPEG 2000 o TIFF de 16 bits se convierten antes con GDAL
@@ -815,7 +833,8 @@ con un campo que no existe (`E_FMT_CAMPO`) o con un umbral sin sentido (`E_FMT_P
 | `contrapendiente` | tramo de gravedad cuya solera sube en el sentido declarado (grave) | 0 |
 | `pendiente` | (solera inicio − solera fin) / longitud en planta, por sistema | sanitario 0,5–15 %; pluvial y canal 0,3–15 %; combinado 0,3–15 % |
 | `salto_pozo` | solera de llegada − solera del pozo, si el subtipo no es de caída (los que exigen `altura_caida`) | 0,75 m |
-| `recubrimiento` | rasante − (solera + DI + espesor) en cada vértice; rasante = terreno del nodo en los extremos o el TIN | alcantarillado 1,0 m; agua 0,8 m |
+| `salida_sobre_llegada` | solera de salida de un tramo de gravedad en un nodo de alcantarillado por encima de la solera de llegada de otro tramo al mismo nodo (grave), o clave con clave si los dos declaran la clave (`referencia_z`); referencias distintas o sin cota → `no_evaluable`, nunca se convierten (RD-I6, D27) | 0 |
+| `recubrimiento` | rasante − (solera + DI + espesor) en cada vértice y, con TIN de referencia, cada 1 m de abscisa entre vértices (solera recta entre vértices con cota); rasante = terreno del nodo en los extremos o el TIN. El hallazgo dice la **abscisa** (m en planta desde el inicio del tramo, campo `abscisa`) del peor punto (RD-I4) | alcantarillado 1,0 m; agua 0,8 m |
 | `profundidad_pozo` | tapa (o terreno si no hay tapa) − solera | 5,0 m |
 | `separacion` | agua potable a menos de la horizontal de un colector: se exige el agua por encima con la vertical mínima (fondo exterior del agua − clave exterior del colector); agua por debajo = grave | 3,0 m y 0,30 m |
 | `dn_aguas_abajo` | DN de salida de un nodo menor que el de una llegada en gravedad | — |

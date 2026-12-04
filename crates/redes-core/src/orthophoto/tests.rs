@@ -315,10 +315,21 @@ fn a_photo_outside_the_area_of_use_of_its_crs_is_refused() {
 }
 
 fn write_geotiff(path: &Path, epsg: u16, west: f64, north: f64, px: f64) {
-    use tiff::encoder::{TiffEncoder, colortype::RGB8};
-    use tiff::tags::Tag;
     let (w, h) = (40u32, 30u32);
     let data: Vec<u8> = (0..w * h).flat_map(|i| [(i % 200) as u8, 90, 60]).collect();
+    write_geotiff_pixels(path, epsg, (west, north, px), (w, h), &data, None);
+}
+
+fn write_geotiff_pixels(
+    path: &Path,
+    epsg: u16,
+    (west, north, px): (f64, f64, f64),
+    (w, h): (u32, u32),
+    data: &[u8],
+    nodata: Option<&str>,
+) {
+    use tiff::encoder::{TiffEncoder, colortype::RGB8};
+    use tiff::tags::Tag;
     let mut enc = TiffEncoder::new(std::fs::File::create(path).unwrap()).unwrap();
     let mut img = enc.new_image::<RGB8>(w, h).unwrap();
     img.encoder()
@@ -336,7 +347,61 @@ fn write_geotiff(path: &Path, epsg: u16, west: f64, north: f64, px: f64) {
             &[1u16, 1, 0, 2, 1024, 0, 1, 1, 3072, 0, 1, epsg][..],
         )
         .unwrap();
-    img.write_data(&data).unwrap();
+    if let Some(text) = nodata {
+        img.encoder().write_tag(Tag::GdalNodata, text).unwrap();
+    }
+    img.write_data(data).unwrap();
+}
+
+/// RD-T7: a GeoTIFF with `GDAL_NODATA` has no image where every band holds it: its border is
+/// transparent, and a dark pixel with one band at the value stays.
+#[test]
+fn the_nodata_of_a_geotiff_is_transparent() {
+    let dir = temp_dir("nodata");
+    let (w, h) = (20u32, 16u32);
+    let border = |x: u32, y: u32| x < 2 || y < 2 || x >= w - 2 || y >= h - 2;
+    let data: Vec<u8> = (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .flat_map(|(x, y)| match (border(x, y), (x, y)) {
+            (true, _) => [0, 0, 0],
+            (false, (5, 5)) => [0, 0, 40],
+            _ => [120, 90, 60],
+        })
+        .collect();
+    let tif = dir.join("orto.tif");
+    let place = (758_100.0, 9_797_200.0, 1.0);
+    write_geotiff_pixels(&tif, 32717, place, (w, h), &data, Some("0"));
+    assert_eq!(read_geotiff_tags(&tif).unwrap().nodata, Some(0.0));
+
+    let mut p = crate::demo_city::ciudad();
+    let report =
+        import_orthophoto(&mut p, &dir.join("p.redes"), &request(&tif, None), false).unwrap();
+    let border_px = (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .filter(|&(x, y)| border(x, y))
+        .count() as u64;
+    assert_eq!(report.nodata, Some(0.0));
+    assert_eq!(report.nodata_px, border_px);
+    let photo = p.ortofoto.as_ref().unwrap();
+    let full = photo.store.as_ref().unwrap().coarse(u32::MAX).unwrap();
+    assert_eq!(full.image.get_pixel(0, 0).0, [0, 0, 0, 0]);
+    assert_eq!(full.image.get_pixel(w - 1, h / 2).0[3], 0);
+    assert_eq!(full.image.get_pixel(5, 5).0, [0, 0, 40, 255]);
+    assert_eq!(full.image.get_pixel(8, 8).0, [120, 90, 60, 255]);
+
+    let plain = dir.join("sin.tif");
+    write_geotiff_pixels(&plain, 32717, place, (w, h), &data, None);
+    let report =
+        import_orthophoto(&mut p, &dir.join("p.redes"), &request(&plain, None), false).unwrap();
+    assert_eq!((report.nodata, report.nodata_px), (None, 0));
+    let full = p.ortofoto.as_ref().unwrap().store.as_ref().unwrap();
+    let full = full.coarse(u32::MAX).unwrap();
+    assert_eq!(full.image.get_pixel(0, 0).0, [0, 0, 0, 255]);
+
+    let bad = dir.join("mala.tif");
+    write_geotiff_pixels(&bad, 32717, place, (w, h), &data, Some("negro"));
+    let e = read_geotiff_tags(&bad).unwrap_err();
+    assert!(e.contains("GDAL_NODATA"), "{e}");
 }
 
 #[test]

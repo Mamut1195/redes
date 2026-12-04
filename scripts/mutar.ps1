@@ -3239,6 +3239,130 @@ $mutaciones = @(
         Prueba = "utm_codes_carry_the_epsg_band_and_hemisphere_of_their_zone"
         Que = "dar a SIRGAS 2000 / UTM sur la zona siguiente (RD-T4)"
     }
+    @{
+        Nombre = "recubrimiento-solo-vertices"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'if p\.terrain\.is_some\(\) && length > 0\.0 \{'
+        Reemplazo = 'if false {'
+        Destino = "validar"
+        Prueba = "recubrimiento_a_lo_largo_del_tramo_con_abscisa"
+        Que = "medir el recubrimiento solo en los vertices: un tramo que asoma a media longitud cumple (RD-I4)"
+    }
+    @{
+        Nombre = "recubrimiento-sin-abscisa"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'h\.abscisa = Some\(chainage\);'
+        Reemplazo = 'h.abscisa = None;'
+        Destino = "validar"
+        Prueba = "recubrimiento_a_lo_largo_del_tramo_con_abscisa"
+        Que = "no decir la abscisa del hallazgo de recubrimiento (RD-I4)"
+    }
+    @{
+        Nombre = "salida-sobre-llegada-muda"
+        Archivo = "crates/redes-core/src/validar/outlet.rs"
+        Patron = 'if rise > 1e-9 \{'
+        Reemplazo = 'if false {'
+        Destino = "validar"
+        Prueba = "salida_por_encima_de_la_llegada"
+        Que = "no informar la solera de salida por encima de la de llegada (RD-I6)"
+    }
+    @{
+        Nombre = "salida-mezcla-referencias"
+        Archivo = "crates/redes-core/src/validar/outlet.rs"
+        Patron = 'if o\.0 != i\.0 \{'
+        Reemplazo = 'if false {'
+        Destino = "validar"
+        Prueba = "salida_sobre_llegada_por_la_clave_declarada"
+        Que = "comparar una clave con una solera sin convertir (RD-I6, D27)"
+    }
+    @{
+        Nombre = "paso-centro-empate-ultimo"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = 'd2\(new\) < d2\(kept\)'
+        Reemplazo = 'd2(new) <= d2(kept)'
+        Prueba = "thinning_keeps_the_point_nearest_the_cell_centre"
+        Que = "en un empate de distancia al centro quedarse con el ultimo punto del archivo (RD-T5)"
+    }
+    @{
+        Nombre = "paso-bajo-empate-ultimo"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = 'ThinningRule::Lowest => new\.z < kept\.z'
+        Reemplazo = 'ThinningRule::Lowest => new.z <= kept.z'
+        Prueba = "thinning_keeps_the_lowest_point_only_when_asked"
+        Que = "en un empate de cota quedarse con el ultimo punto del archivo (RD-T5)"
+    }
+    @{
+        Nombre = "paso-mas-bajo-por-omision"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\} else \{\s+redes_core::las::ThinningRule::NearestCentre'
+        Reemplazo = '} else { redes_core::las::ThinningRule::Lowest'
+        Prueba = "thinning_is_asked_for_and_recorded"
+        Paquete = "redes-cli"
+        Destino = "nube_las"
+        Que = "conservar el punto mas bajo de cada celda sin --paso-mas-bajo (RD-T5)"
+    }
+    @{
+        Nombre = "solape-no-se-excluye"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = 'if r\.overlap && options\.exclude_overlap \{'
+        Reemplazo = 'if false {'
+        Prueba = "overlap_points_are_counted_and_left_out_on_request"
+        Que = "dejar los puntos de solape con --sin-solape (RD-T6)"
+    }
+    @{
+        Nombre = "solape-sin-bandera"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = 'raw\[15\] & OVERLAP_FLAG != 0,'
+        Reemplazo = 'false,'
+        Prueba = "overlap_points_are_counted_and_left_out_on_request"
+        Que = "no leer la bandera de solape de LAS 1.4 (RD-T6)"
+    }
+    @{
+        Nombre = "nodata-ignorado"
+        Archivo = "crates/redes-core/src/orthophoto.rs"
+        Patron = 'let Some\(nodata\) = nodata else \{'
+        Reemplazo = 'let Some(nodata) = None::<f64> else {'
+        Prueba = "the_nodata_of_a_geotiff_is_transparent"
+        Que = "dibujar el borde GDAL_NODATA de un GeoTIFF como imagen (RD-T7)"
+    }
+    @{
+        Nombre = "nodata-una-banda"
+        Archivo = "crates/redes-core/src/orthophoto.rs"
+        Patron = '\.all\(\|&v\| is_nodata\(v\)\)'
+        Reemplazo = '.any(|&v| is_nodata(v))'
+        Prueba = "the_nodata_of_a_geotiff_is_transparent"
+        Que = "borrar un pixel oscuro con una sola banda en el valor GDAL_NODATA (RD-T7)"
+    }
+    @{
+        Nombre = "epoca-sin-aviso"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'f\.epoch\.filter\(\|e\| \(e - epoch\)\.abs\(\) > EPOCH_TOLERANCE\)'
+        Reemplazo = 'f.epoch.filter(|_| false)'
+        Prueba = "deliveries_in_two_epochs_warn"
+        Paquete = "redes-cli"
+        Destino = "epoca"
+        Que = "no avisar de una entrega en otra epoca (RD-T10)"
+    }
+    @{
+        Nombre = "epoca-sin-guardar"
+        Archivo = "crates/redes-core/src/survey.rs"
+        Patron = 'epoch: incoming\.epoch,'
+        Reemplazo = 'epoch: None,'
+        Prueba = "deliveries_in_two_epochs_warn"
+        Paquete = "redes-cli"
+        Destino = "epoca"
+        Que = "no guardar en fuentes la epoca de la topografia (RD-T10)"
+    }
+    @{
+        Nombre = "epoca-doble-declaracion"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = '\(Some\(f\), Some\(g\)\) if \(f - g\)\.abs\(\) > EPOCH_TOLERANCE =>'
+        Reemplazo = '(Some(f), Some(g)) if f.is_nan() && g.is_nan() =>'
+        Prueba = "the_epoch_is_declared_once_and_is_a_decimal_year"
+        Paquete = "redes-cli"
+        Destino = "epoca"
+        Que = "aceptar una epoca en el archivo y otra en --epoca (RD-T10)"
+    }
 )
 
 $sobrevivieron = @()

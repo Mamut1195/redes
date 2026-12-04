@@ -259,6 +259,140 @@ fn recubrimiento_minimo_en_extremos() {
     assert!(i.hallazgos[0].falta.as_deref().unwrap().contains("rasante"));
 }
 
+/// A reference TIN under CL-1 (y = 0) from x = 0 to x = 50: the ground follows the nodes at the
+/// ends and drops to `middle` at x = 25.
+fn valley(p: &mut Project, middle: f64) {
+    use redes_core::terrain::{SurfacePoint, Terrain, TinInput, VerticalDatum};
+    let points = [(0.0, 102.0), (25.0, middle), (50.0, 101.8)]
+        .iter()
+        .flat_map(|&(x, z)| {
+            [
+                SurfacePoint::new(x, -10.0, z),
+                SurfacePoint::new(x, 10.0, z),
+            ]
+        })
+        .collect();
+    let input = TinInput {
+        points,
+        constraints: Vec::new(),
+        boundary: None,
+        holes: Vec::new(),
+    };
+    p.terrain = Some(Terrain::triangulate("valle", VerticalDatum::Egm2008, input).unwrap());
+}
+
+/// RD-I4: the cover is read along the link, not only at its ends: a pipe that surfaces halfway
+/// is a finding at that chainage.
+#[test]
+fn recubrimiento_a_lo_largo_del_tramo_con_abscisa() {
+    let mut q = base();
+    valley(&mut q, 101.9);
+    assert_eq!(cuenta(&corre(&q, "recubrimiento")), (1, 0, 0));
+
+    // At x = 25 the invert is 99.75: 100.2 − (99.75 + 0.20 + 0.01) = 0.24 < 1.0.
+    valley(&mut q, 100.2);
+    let i = corre(&q, "recubrimiento");
+    assert_eq!(cuenta(&i), (1, 1, 0));
+    let h = &i.hallazgos[0];
+    assert!((h.medido.unwrap() - 0.24).abs() < 1e-9, "{h:?}");
+    assert_eq!(h.abscisa, Some(25.0));
+    assert_eq!(h.ubicacion, Some([25.0, 0.0]));
+    assert!(h.mensaje.contains("abscisa 25.00 m"), "{}", h.mensaje);
+
+    // Off the TIN halfway there is no ground there: never a supposed one.
+    let mut q = base();
+    valley(&mut q, 101.9);
+    link_mut(&mut q, "CL-1").path[1].x = 80.0;
+    let i = corre(&q, "recubrimiento");
+    assert_eq!(cuenta(&i), (0, 0, 1));
+    assert!(i.hallazgos[0].falta.as_deref().unwrap().contains("rasante"));
+}
+
+// --- salida sobre la llegada (RD-I6) ---------------------------------------------------------
+
+/// CL-1 arrives at PZ-2 at 99.5 and CL-2 leaves it at `outlet`.
+fn with_outlet(outlet: f64) -> Project {
+    let mut p = base();
+    pozo(&mut p, "PZ-3", 100.0, 0.0, 99.0, 101.5);
+    colector(&mut p, "CL-2", "PZ-2", "PZ-3", outlet, 99.0, 200);
+    p
+}
+
+#[test]
+fn salida_por_encima_de_la_llegada() {
+    assert_eq!(
+        cuenta(&corre(&with_outlet(99.5), "salida_sobre_llegada")),
+        (1, 0, 0)
+    );
+    assert_eq!(
+        cuenta(&corre(&with_outlet(99.4), "salida_sobre_llegada")),
+        (1, 0, 0)
+    );
+
+    let i = corre(&with_outlet(99.6), "salida_sobre_llegada");
+    assert_eq!(cuenta(&i), (1, 1, 0));
+    let h = &i.hallazgos[0];
+    assert_eq!(h.severidad, Severidad::Grave);
+    assert_eq!(h.objetos, vec!["PZ-2", "CL-2", "CL-1"]);
+    assert!((h.medido.unwrap() - 0.1).abs() < 1e-9);
+    assert_eq!(h.ubicacion, Some([50.0, 0.0]));
+    assert!(h.mensaje.contains("solera de salida"), "{}", h.mensaje);
+
+    // Without the outlet's invert: not evaluable, never a supposed height.
+    let mut q = with_outlet(99.6);
+    let l = link_mut(&mut q, "CL-2");
+    l.cota_solera_inicio = None;
+    l.cota_solera_fin = None;
+    l.sin_dato.push(COTA_SOLERA.into());
+    let i = corre(&q, "salida_sobre_llegada");
+    assert_eq!(cuenta(&i), (0, 0, 1));
+    assert!(i.hallazgos[0].medido.is_none());
+    assert!(i.hallazgos[0].falta.as_deref().unwrap().contains("CL-2"));
+
+    // Without the inlet's invert, the same.
+    let mut q = with_outlet(99.6);
+    let l = link_mut(&mut q, "CL-1");
+    l.cota_solera_inicio = None;
+    l.cota_solera_fin = None;
+    l.sin_dato.push(COTA_SOLERA.into());
+    let i = corre(&q, "salida_sobre_llegada");
+    assert_eq!(cuenta(&i), (0, 0, 1));
+    assert!(i.hallazgos[0].falta.as_deref().unwrap().contains("CL-1"));
+}
+
+/// Crowns are compared with crowns; a crown against an invert is never converted (D27).
+#[test]
+fn salida_sobre_llegada_por_la_clave_declarada() {
+    use redes_core::model::{DeclaredHeightReference, HeightReference};
+    let crown = |p: &mut Project, code: &str| {
+        let l = link_mut(p, code);
+        l.height_reference = Some(DeclaredHeightReference::new(
+            HeightReference::Clave,
+            "prueba",
+        ));
+        l.cota_solera_inicio = None;
+        l.cota_solera_fin = None;
+    };
+    let mut q = with_outlet(99.6);
+    crown(&mut q, "CL-2");
+    let i = corre(&q, "salida_sobre_llegada");
+    assert_eq!(cuenta(&i), (0, 0, 1));
+    assert!(
+        i.hallazgos[0].falta.as_deref().unwrap().contains("D27"),
+        "{:?}",
+        i.hallazgos[0]
+    );
+
+    crown(&mut q, "CL-1");
+    let i = corre(&q, "salida_sobre_llegada");
+    assert_eq!(cuenta(&i), (1, 1, 0));
+    assert!(i.hallazgos[0].mensaje.contains("clave de salida"));
+    let mut q = with_outlet(99.5);
+    crown(&mut q, "CL-1");
+    crown(&mut q, "CL-2");
+    assert_eq!(cuenta(&corre(&q, "salida_sobre_llegada")), (1, 0, 0));
+}
+
 // --- profundidad -----------------------------------------------------------------------------
 
 #[test]

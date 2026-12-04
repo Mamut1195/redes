@@ -124,6 +124,10 @@ pub struct Fuente {
     /// The thinning asked for at import (`--paso` of a LAS cloud, F21-06d): never silent.
     #[serde(rename = "aligerado", default, skip_serializing_if = "Option::is_none")]
     pub thinning: Option<String>,
+    /// The coordinate epoch the delivery declared, in decimal years (RD-T10); `None` when it did
+    /// not say. Deliveries in different epochs are warned of, never moved (D38).
+    #[serde(rename = "epoca", default, skip_serializing_if = "Option::is_none")]
+    pub epoch: Option<f64>,
 }
 
 /// Un nodo del grafo (pozo, cámara, tanque, descarga, captación, válvula, hidrante).

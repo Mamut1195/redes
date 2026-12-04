@@ -206,6 +206,23 @@ fn thinning_is_asked_for_and_recorded() {
             .starts_with("--paso 10 m"),
         "{fuente}"
     );
+    assert!(
+        fuente["aligerado"]
+            .as_str()
+            .unwrap()
+            .contains("más cercano al centro"),
+        "RD-T5: {fuente}"
+    );
+    assert_eq!(j["data"]["topografia"]["las"]["solape"], 0, "RD-T6: {j}");
+    let (code, j) = import(&project, &cloud, &["--paso", "10", "--paso-mas-bajo"], &d);
+    assert_eq!(code, 0, "{j}");
+    let fuente = saved_sources(&project).pop().unwrap();
+    assert!(
+        fuente["aligerado"].as_str().unwrap().contains("más bajo"),
+        "{fuente}"
+    );
+    let (code, _) = import(&project, &cloud, &["--paso-mas-bajo"], &d);
+    assert_ne!(code, 0, "--paso-mas-bajo needs --paso");
     let (code, j) = import(&project, &cloud, &["--paso", "0"], &d);
     assert_ne!(code, 0);
     assert_eq!(codes(&j), ["E_ARG_INVALID"], "{j}");

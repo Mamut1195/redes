@@ -23,6 +23,7 @@ use crate::topology::{Topology, es_a_presion};
 use crate::zone::Member;
 
 mod integrity;
+mod outlet;
 pub use integrity::FREE_END;
 
 /// Rango admitido `[min, max]`.
@@ -160,6 +161,10 @@ pub const REGLAS: &[(&str, &str)] = &[
         "salto de solera a la llegada de un pozo sin subtipo de caída",
     ),
     (
+        "salida_sobre_llegada",
+        "solera (o clave, si es la cota declarada) de salida de un pozo por encima de la de un tramo que llega",
+    ),
+    (
         "recubrimiento",
         "rasante − (solera + DI + espesor) menor que el mínimo",
     ),
@@ -267,6 +272,10 @@ pub struct Hallazgo {
     pub falta: Option<String>,
     /// Ubicación en planta `[E, N]` (coordenadas del proyecto).
     pub ubicacion: Option<[f64; 2]>,
+    /// Chainage in plan from the start of the link where the finding lies (m), for the rules
+    /// that sample along a link (RD-I4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub abscisa: Option<f64>,
 }
 
 /// Recuento por regla.
@@ -313,6 +322,9 @@ pub fn validar(p: &Project, reglas: &ReglasValidacion, solo: Option<&[&str]>) ->
     }
     if activa("salto_pozo") {
         salto_pozo(p, reglas, &mut cx);
+    }
+    if activa("salida_sobre_llegada") {
+        outlet::outlet_above_inlet(p, &mut cx);
     }
     if activa("recubrimiento") {
         recubrimiento(p, reglas, &mut cx);
@@ -446,6 +458,7 @@ impl Cx {
             mensaje: format!("{regla}: no evaluable en todo el proyecto (falta {falta})"),
             falta: Some(falta.into()),
             ubicacion: None,
+            abscisa: None,
         });
     }
     /// The rule holds, with a notice the reviewer should read.
@@ -473,6 +486,7 @@ impl Cx {
             unidad: String::new(),
             falta: Some(falta.into()),
             ubicacion: ubicacion.map(|q| [q.x, q.y]),
+            abscisa: None,
         });
     }
 }
@@ -498,6 +512,7 @@ fn hallazgo(
         mensaje,
         falta: None,
         ubicacion: ubicacion.map(|q| [q.x, q.y]),
+        abscisa: None,
     }
 }
 
@@ -767,53 +782,39 @@ fn recubrimiento(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
         if e.is_none() {
             faltas.insert("espesor_pared");
         }
-        let ultimo = l.path.len() - 1;
-        // (recubrimiento, es exacto, punto)
-        let mut peor: Option<(f64, P2)> = None;
+        let mut peor: Option<(f64, P2, f64)> = None;
         let mut todos_exactos = true;
-        for (i, q) in l.path.iter().enumerate() {
-            let nodo = if i == 0 {
-                p.node(l.from)
-            } else if i == ultimo {
-                p.node(l.to)
-            } else {
-                None
-            };
-            let rasante = nodo.and_then(|n| n.cota_terreno()).or_else(|| {
-                p.terrain
-                    .as_ref()
-                    .and_then(|t| t.z_at(q.p2()))
-                    .filter(|z| z.is_finite())
-            });
-            let Some(rasante) = rasante else {
+        for sample in cover_samples(p, l) {
+            let Some(rasante) = sample.ground else {
                 faltas.insert("rasante (terreno del nodo o TIN)");
                 todos_exactos = false;
                 continue;
             };
-            let Some(solera) = solera_vertice(l, i) else {
+            let Some(solera) = sample.invert else {
                 faltas.insert(missing_invert(l));
                 todos_exactos = false;
                 continue;
             };
             // Sin DI o sin espesor el valor es una cota superior del recubrimiento real.
             let c = rasante - (solera + di.unwrap_or(0.0) + e.unwrap_or(0.0));
-            if peor.is_none_or(|(m, _)| c < m) {
-                peor = Some((c, q.p2()));
+            if peor.is_none_or(|(m, _, _)| c < m) {
+                peor = Some((c, sample.at, sample.chainage));
             }
         }
         let exacto = todos_exactos && di.is_some() && e.is_some();
         match peor {
-            Some((c, q)) if c < umbral - 1e-9 => {
+            Some((c, q, chainage)) if c < umbral - 1e-9 => {
                 let mensaje = if di.is_some() && e.is_some() {
                     format!(
-                        "{}: recubrimiento {:.2} m < mínimo {:.2} m",
-                        l.code, c, umbral
+                        "{}: recubrimiento {:.2} m < mínimo {:.2} m en la abscisa {:.2} m",
+                        l.code, c, umbral, chainage
                     )
                 } else {
                     format!(
-                        "{}: recubrimiento ≤ {:.2} m aun sin contar {} (mínimo {:.2} m)",
+                        "{}: recubrimiento ≤ {:.2} m en la abscisa {:.2} m aun sin contar {} (mínimo {:.2} m)",
                         l.code,
                         c,
+                        chainage,
                         faltas_texto(&faltas),
                         umbral
                     )
@@ -831,10 +832,11 @@ fn recubrimiento(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
                 if !faltas.is_empty() {
                     h.falta = Some(faltas_texto(&faltas));
                 }
+                h.abscisa = Some(chainage);
                 cx.incumple(R, h);
             }
             _ if exacto => cx.cumple(R),
-            Some((_, q)) => {
+            Some((_, q, _)) => {
                 cx.no_evaluable(R, vec![l.code.clone()], &faltas_texto(&faltas), Some(q))
             }
             None => cx.no_evaluable(
@@ -845,6 +847,77 @@ fn recubrimiento(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
             ),
         }
     }
+}
+
+/// Spacing in plan of the cover samples between the vertices of a link (RD-I4, D38). The TIN and
+/// the invert are both linear inside a triangle, so a narrower ridge than this can be missed by
+/// at most its slope times half the step.
+pub const COVER_SAMPLE_STEP_M: f64 = 1.0;
+
+/// One point where the cover is read: the ground there and the invert, when they are data.
+struct CoverSample {
+    chainage: f64,
+    at: P2,
+    ground: Option<f64>,
+    invert: Option<f64>,
+}
+
+/// The vertices of the link and, where the project has a reference TIN, a sample every
+/// [`COVER_SAMPLE_STEP_M`] of chainage between them. The ends read the ground of their node
+/// first; everything else reads the TIN. Without a TIN there is no ground between the nodes, so
+/// only the vertices are read, as before RD-I4.
+fn cover_samples(p: &Project, l: &Link) -> Vec<CoverSample> {
+    let tin_ground = |at: P2| {
+        p.terrain
+            .as_ref()
+            .and_then(|t| t.z_at(at))
+            .filter(|z| z.is_finite())
+    };
+    let last = l.path.len().saturating_sub(1);
+    let vertex = |i: usize, chainage: f64| {
+        let at = l.path[i].p2();
+        let node = match i {
+            0 => p.node(l.from),
+            _ if i == last => p.node(l.to),
+            _ => None,
+        };
+        CoverSample {
+            chainage,
+            at,
+            ground: node
+                .and_then(|n| n.cota_terreno())
+                .or_else(|| tin_ground(at)),
+            invert: solera_vertice(l, i),
+        }
+    };
+    let mut samples = Vec::new();
+    let mut start = 0.0;
+    for i in 0..last {
+        samples.push(vertex(i, start));
+        let (a, b) = (l.path[i].p2(), l.path[i + 1].p2());
+        let length = a.dist(b);
+        let end = start + length;
+        if p.terrain.is_some() && length > 0.0 {
+            let mut k = (start / COVER_SAMPLE_STEP_M).floor() + 1.0;
+            while k * COVER_SAMPLE_STEP_M < end - 1e-9 {
+                let chainage = k * COVER_SAMPLE_STEP_M;
+                let t = (chainage - start) / length;
+                let at = a.lerp(b, t);
+                samples.push(CoverSample {
+                    chainage,
+                    at,
+                    ground: tin_ground(at),
+                    invert: solera_en(l, i, t),
+                });
+                k += 1.0;
+            }
+        }
+        start = end;
+    }
+    if !l.path.is_empty() {
+        samples.push(vertex(last, start));
+    }
+    samples
 }
 
 fn profundidad_pozo(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
@@ -1222,6 +1295,7 @@ fn tramo_huerfano(p: &Project, cx: &mut Cx) {
                     ),
                     falta: None,
                     ubicacion: punto_medio(l).map(|q| [q.x, q.y]),
+                    abscisa: None,
                 },
             );
         }
@@ -1246,6 +1320,7 @@ fn nodo_aislado(p: &Project, topo: &Topology, cx: &mut Cx) {
                     mensaje: format!("{}: no tiene ningún tramo ni enlace", n.code),
                     falta: None,
                     ubicacion: Some([n.pos.x, n.pos.y]),
+                    abscisa: None,
                 },
             );
         } else {
@@ -1371,6 +1446,7 @@ fn zone_catalogue_overlap(p: &Project, cx: &mut Cx) {
                     ),
                     falta: None,
                     ubicacion: at.map(|q| [q.x, q.y]),
+                    abscisa: None,
                 },
             );
         }
@@ -1404,6 +1480,7 @@ fn zone_edge(p: &Project, cx: &mut Cx) {
                     ),
                     falta: None,
                     ubicacion: Some([at.x, at.y]),
+                    abscisa: None,
                 },
             );
         }

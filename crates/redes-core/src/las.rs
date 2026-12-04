@@ -25,10 +25,39 @@ pub const GROUND_CLASS: u8 = 2;
 pub struct LasOptions {
     /// `--clases`: the ASPRS classes kept (2 when not given).
     pub classes: Option<Vec<u8>>,
-    /// `--paso`: keep the lowest point of each cell of this side, in metres.
+    /// `--paso`: keep one point of each cell of this side, in metres.
     pub step_m: Option<f64>,
+    /// Which point of a cell `--paso` keeps (`--paso-mas-bajo` for the lowest).
+    pub thinning_rule: ThinningRule,
+    /// `--sin-solape`: leave out the points flagged «overlap» (LAS 1.4, formats 6 to 10).
+    pub exclude_overlap: bool,
     /// `--datum-vertical`: when the file does not say it.
     pub vertical_datum: Option<VerticalDatum>,
+}
+
+/// The point of each `--paso` cell that stays (RD-T5).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ThinningRule {
+    /// The point nearest the cell's centre: it keeps the ground as surveyed, without a bias.
+    #[default]
+    NearestCentre,
+    /// The lowest point (the `lasthin` rule for ground): only when asked, since it pulls the
+    /// surface down wherever the ground class still holds low noise.
+    Lowest,
+}
+
+impl ThinningRule {
+    /// The words `fuentes[].aligerado` and the envelope use.
+    pub fn describe(self) -> &'static str {
+        match self {
+            ThinningRule::NearestCentre => {
+                "el punto más cercano al centro de cada celda; empate, el primero del archivo"
+            }
+            ThinningRule::Lowest => {
+                "el punto más bajo de cada celda (--paso-mas-bajo); empate, el primero del archivo"
+            }
+        }
+    }
 }
 
 impl LasOptions {
@@ -85,6 +114,11 @@ pub struct LasReport {
     pub clases_pedidas: Vec<u8>,
     /// Points flagged «withheld»: the standard says they are deleted, so none is kept.
     pub retenidos: u64,
+    /// Points flagged «overlap» (LAS 1.4, formats 6 to 10), of any class: they are valid
+    /// returns of a flight line that overlaps another, and stay unless `--sin-solape`.
+    pub solape: u64,
+    /// Overlap points of the asked classes left out by `--sin-solape`.
+    pub solape_excluidos: u64,
     pub conservados: usize,
     pub descartados: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -93,6 +127,37 @@ pub struct LasReport {
     pub limites: Extent,
     pub crs_origen: String,
     pub datum_vertical_origen: String,
+}
+
+impl LasReport {
+    /// What the overlap flag did, for the import's line: nothing when no point carries it.
+    fn overlap_note(&self) -> String {
+        match (self.solape, self.solape_excluidos) {
+            (0, _) => String::new(),
+            (all, 0) => format!("; {all} con la bandera de solape, que se conservan"),
+            (all, out) => format!(
+                "; {all} con la bandera de solape, {out} de las clases pedidas fuera (--sin-solape)"
+            ),
+        }
+    }
+
+    /// The line `fuentes[].aligerado` keeps: the thinning and the overlap points left out, the
+    /// two ways a cloud loses points on request. Never silent.
+    pub fn source_note(&self) -> Option<String> {
+        let notes: Vec<String> = self
+            .aligerado
+            .as_ref()
+            .map(Thinning::source_note)
+            .into_iter()
+            .chain((self.solape_excluidos > 0).then(|| {
+                format!(
+                    "--sin-solape: {} puntos de solape de las clases pedidas fuera",
+                    self.solape_excluidos
+                )
+            }))
+            .collect();
+        (!notes.is_empty()).then(|| notes.join("; "))
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -120,8 +185,6 @@ impl Thinning {
         )
     }
 }
-
-pub const THINNING_RULE: &str = "el punto más bajo de cada celda; empate, el primero del archivo";
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Extent {
@@ -605,13 +668,23 @@ struct Record {
     z: f64,
     class: u8,
     withheld: bool,
+    overlap: bool,
 }
 
+/// Classification flags of formats 6 to 10 (LAS 1.4 R15, table 15): bit 2 withheld, bit 3
+/// overlap. Formats 0 to 5 have no overlap flag (LAS 1.2 used class 12 for it).
+const WITHHELD_FLAG: u8 = 0x04;
+const OVERLAP_FLAG: u8 = 0x08;
+
 fn decode(raw: &[u8], h: &Header) -> Record {
-    let (class, withheld) = if h.format >= 6 {
-        (raw[16], raw[15] & 0x04 != 0)
+    let (class, withheld, overlap) = if h.format >= 6 {
+        (
+            raw[16],
+            raw[15] & WITHHELD_FLAG != 0,
+            raw[15] & OVERLAP_FLAG != 0,
+        )
     } else {
-        (raw[15] & 0x1F, raw[15] & 0x80 != 0)
+        (raw[15] & 0x1F, raw[15] & 0x80 != 0, false)
     };
     Record {
         e: f64::from(i32_at(raw, 0)) * h.scale[0] + h.offset[0],
@@ -619,6 +692,7 @@ fn decode(raw: &[u8], h: &Header) -> Record {
         z: f64::from(i32_at(raw, 8)) * h.scale[2] + h.offset[2],
         class,
         withheld,
+        overlap,
     }
 }
 
@@ -645,22 +719,29 @@ fn for_each_record(
     Ok(())
 }
 
-/// The lowest point of each cell so far, by its file index (`--paso`).
-struct LowestPerCell {
+/// The point each cell keeps so far, by its file index (`--paso`).
+struct OnePerCell {
     step: f64,
+    rule: ThinningRule,
     cells: HashMap<(i64, i64), (u64, Record)>,
 }
 
-impl LowestPerCell {
+impl OnePerCell {
     fn offer(&mut self, index: u64, r: Record) {
-        let key = (
-            (r.e / self.step).floor() as i64,
-            (r.n / self.step).floor() as i64,
-        );
+        let (cx, cy) = ((r.e / self.step).floor(), (r.n / self.step).floor());
+        let centre = ((cx + 0.5) * self.step, (cy + 0.5) * self.step);
+        let rule = self.rule;
+        let beats = move |new: &Record, kept: &Record| match rule {
+            ThinningRule::Lowest => new.z < kept.z,
+            ThinningRule::NearestCentre => {
+                let d2 = |q: &Record| (q.e - centre.0).powi(2) + (q.n - centre.1).powi(2);
+                d2(new) < d2(kept)
+            }
+        };
         self.cells
-            .entry(key)
+            .entry((cx as i64, cy as i64))
             .and_modify(|kept| {
-                if r.z < kept.1.z {
+                if beats(&r, &kept.1) {
                     *kept = (index, r);
                 }
             })
@@ -687,6 +768,11 @@ pub fn read_cloud(
         return Err(format!(
             "E_ARG_INVALID: --paso {step}; debe ser un lado de celda en metros mayor que 0"
         ));
+    }
+    if options.thinning_rule == ThinningRule::Lowest && options.step_m.is_none() {
+        return Err(
+            "E_ARG_INVALID: --paso-mas-bajo elige el punto de cada celda de --paso; sin --paso no se aligera".into(),
+        );
     }
     let file = std::fs::File::open(path).map_err(|e| format!("E_IO_NOT_FOUND: {e}"))?;
     let file_len = file
@@ -737,10 +823,13 @@ pub fn read_cloud(
     }
     let mut by_class = [0u64; 256];
     let mut withheld = 0u64;
+    let mut overlap = 0u64;
+    let mut overlap_left_out = 0u64;
     let mut of_classes = 0u64;
     let mut kept: Vec<(u64, Record)> = Vec::new();
-    let mut thinning = options.step_m.map(|step| LowestPerCell {
+    let mut thinning = options.step_m.map(|step| OnePerCell {
         step,
+        rule: options.thinning_rule,
         cells: HashMap::new(),
     });
     for_each_record(&mut file, &header, |index, r| {
@@ -749,7 +838,14 @@ pub fn read_cloud(
             withheld += 1;
             return;
         }
+        if r.overlap {
+            overlap += 1;
+        }
         if !wanted[usize::from(r.class)] {
+            return;
+        }
+        if r.overlap && options.exclude_overlap {
+            overlap_left_out += 1;
             return;
         }
         of_classes += 1;
@@ -762,7 +858,7 @@ pub fn read_cloud(
         kept = cells.in_file_order();
         Thinning {
             paso_m: options.step_m.unwrap_or_default(),
-            regla: THINNING_RULE,
+            regla: options.thinning_rule.describe(),
             antes: of_classes,
             despues: kept.len(),
         }
@@ -843,6 +939,8 @@ pub fn read_cloud(
             .collect(),
         clases_pedidas: classes,
         retenidos: withheld,
+        solape: overlap,
+        solape_excluidos: overlap_left_out,
         conservados: kept_count,
         descartados: header.count - kept_count as u64,
         aligerado: thinned,
@@ -851,14 +949,15 @@ pub fn read_cloud(
         datum_vertical_origen: vertical_origin,
     };
     warnings.push(format!(
-        "nube LAS: {kept_count} de {} puntos entran como terreno (clase {}){}",
+        "nube LAS: {kept_count} de {} puntos entran como terreno (clase {}){}{}",
         header.count,
         names.join(", "),
         report
             .aligerado
             .as_ref()
             .map(|t| format!(", aligerados con --paso {} m", t.paso_m))
-            .unwrap_or_default()
+            .unwrap_or_default(),
+        report.overlap_note()
     ));
     Ok(LasCloud {
         points,

@@ -67,6 +67,9 @@ pub struct SurveyFile {
     /// The datum shift to use where EPSG publishes several (PSAD56), e.g. `EPSG:3990` (F21-10).
     #[serde(rename = "transformacion", default)]
     pub transformation: String,
+    /// Coordinate epoch in decimal years (RD-T10). Absent means undeclared.
+    #[serde(rename = "epoca", default)]
+    pub epoch: Option<f64>,
     #[serde(rename = "datum_vertical")]
     pub vertical_datum: VerticalDatum,
     #[serde(rename = "fuente", default)]
@@ -292,6 +295,12 @@ pub fn import_terrain(
         report.avisos.push(message.clone());
         report.coded_warnings.push((code, message));
     }
+    for message in incoming.epoch_mix(p) {
+        report.avisos.push(message.clone());
+        report
+            .coded_warnings
+            .push((crate::ingest::EPOCH_MIX, message));
+    }
     terrain.ensure_pyramid();
     stage_done("piramide");
     p.crs = incoming.project_crs.clone();
@@ -320,11 +329,8 @@ pub fn import_terrain(
         reprojection: incoming.record(),
         superficie: Some(terrain.name.clone()),
         triangulation: (!triangulation.is_empty()).then(|| triangulation.join("; ")),
-        thinning: report
-            .las
-            .as_ref()
-            .and_then(|l| l.aligerado.as_ref())
-            .map(|t| t.source_note()),
+        thinning: report.las.as_ref().and_then(|l| l.source_note()),
+        epoch: incoming.epoch,
     });
     p.put_surface(terrain);
     report.referencia = p.reference_surface_name() == Some(report.superficie.as_str());
@@ -385,6 +391,7 @@ fn read_delivery(path: &Path, given: &SourceCrs, las: &LasOptions) -> Result<Del
                 name,
                 crs: cloud.crs,
                 transformation: String::new(),
+                epoch: None,
                 vertical_datum: cloud.vertical_datum,
                 source: cloud.source,
                 points: cloud.points,
@@ -447,7 +454,14 @@ fn terrain_from(
     flip_terraces: bool,
 ) -> Result<(Terrain, SurveyReport, IncomingCrs), String> {
     const ORIGIN: &str = "la topografía";
-    let incoming = incoming_crs(p, &file.crs, &file.transformation, given, ORIGIN)?;
+    let incoming = incoming_crs(
+        p,
+        &file.crs,
+        &file.transformation,
+        file.epoch,
+        given,
+        ORIGIN,
+    )?;
     let grid_origin = file
         .grid
         .as_ref()

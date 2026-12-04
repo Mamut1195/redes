@@ -25,6 +25,8 @@ struct TestLas {
     offset: [f64; 3],
     vlr: Option<(u16, Vec<u8>)>,
     points: Vec<Raw>,
+    /// Indices of the points written with the overlap flag (formats 6 to 10).
+    overlap: Vec<usize>,
 }
 
 impl TestLas {
@@ -37,6 +39,7 @@ impl TestLas {
             offset: [700_000.0, 9_800_000.0, 0.0],
             vlr: Some((34735, geokeys(32717))),
             points,
+            overlap: Vec::new(),
         }
     }
 
@@ -75,13 +78,14 @@ impl TestLas {
         if let Some(v) = vlr {
             out.extend(v);
         }
-        for &(x, y, z, class, withheld) in &self.points {
+        for (k, &(x, y, z, class, withheld)) in self.points.iter().enumerate() {
             let mut r = vec![0u8; usize::from(record_len)];
             r[0..4].copy_from_slice(&x.to_le_bytes());
             r[4..8].copy_from_slice(&y.to_le_bytes());
             r[8..12].copy_from_slice(&z.to_le_bytes());
             if self.format >= 6 {
-                r[15] = if withheld { 0x04 } else { 0 } | 0x01;
+                let overlap = if self.overlap.contains(&k) { 0x08 } else { 0 };
+                r[15] = if withheld { 0x04 } else { 0 } | overlap | 0x01;
                 r[16] = class;
             } else {
                 r[15] = class | if withheld { 0x80 } else { 0x20 };
@@ -246,33 +250,119 @@ fn a_cloud_without_the_classes_says_what_it_has() {
     assert!(e.contains("no clasifica"), "{e}");
 }
 
-/// `--paso`: the lowest point of each cell, in file order, and the count before and after.
-#[test]
-fn thinning_keeps_the_lowest_point_of_each_cell() {
-    let dir = temp_dir("paso");
+/// Two 1 m cells, with a scale of 0.25 m so every distance is exact. Cell 0: points 1 and 2 at
+/// the same distance from the centre, 2 and 4 equally low, 4 on the centre. Cell 1: points 3 and
+/// 6 at the same distance from the centre, 6 the lower. Point 5 is a building.
+fn thinning_cloud(dir: &Path) -> PathBuf {
     let points = vec![
-        (10, 10, 500, 2, false),
-        (90, 90, 400, 2, false),
-        (150, 10, 700, 2, false),
-        (50, 50, 400, 2, false),
-        (150, 150, 300, 6, false),
+        (1, 1, 20, 2, false),
+        (3, 3, 16, 2, false),
+        (6, 1, 28, 2, false),
+        (2, 2, 16, 2, false),
+        (6, 6, 12, 6, false),
+        (6, 3, 26, 2, false),
     ];
-    let path = TestLas::new(2, 0, points).write(&dir, "paso.las");
+    let mut las = TestLas::new(2, 0, points);
+    las.scale = 0.25;
+    las.write(dir, "paso.las")
+}
+
+fn kept(cloud: &LasCloud) -> Vec<(&str, f64)> {
+    cloud.points.iter().map(|q| (q.number, q.z)).collect()
+}
+
+/// RD-T5: `--paso` keeps the point nearest each cell's centre (ties: the first in the file), in
+/// file order, and the count before and after.
+#[test]
+fn thinning_keeps_the_point_nearest_the_cell_centre() {
+    let dir = temp_dir("paso-centro");
+    let path = thinning_cloud(&dir);
     let options = LasOptions {
         step_m: Some(1.0),
         ..LasOptions::default()
     };
     let cloud = read(&path, &options).unwrap();
-    let kept: Vec<(&str, f64)> = cloud.points.iter().map(|q| (q.number, q.z)).collect();
-    assert_eq!(kept, vec![("2", 4.0), ("3", 7.0)]);
-    let t = cloud.report.aligerado.unwrap();
-    assert_eq!((t.antes, t.despues, t.paso_m), (4, 2, 1.0));
-    assert!(t.source_note().contains("más bajo"));
+    assert_eq!(kept(&cloud), vec![("3", 7.0), ("4", 4.0)]);
+    let t = cloud.report.aligerado.as_ref().unwrap();
+    assert_eq!((t.antes, t.despues, t.paso_m), (5, 2, 1.0));
+    assert!(t.source_note().contains("más cercano al centro"));
+    assert_eq!(
+        cloud.report.source_note().as_deref(),
+        Some(t.source_note().as_str())
+    );
     let bad = LasOptions {
         step_m: Some(0.0),
         ..LasOptions::default()
     };
     assert_eq!(code(&read(&path, &bad).unwrap_err()), "E_ARG_INVALID");
+}
+
+/// RD-T5: the lowest point of each cell only when asked (`--paso-mas-bajo`), and never without
+/// `--paso`.
+#[test]
+fn thinning_keeps_the_lowest_point_only_when_asked() {
+    let dir = temp_dir("paso-bajo");
+    let path = thinning_cloud(&dir);
+    let lowest = LasOptions {
+        step_m: Some(1.0),
+        thinning_rule: ThinningRule::Lowest,
+        ..LasOptions::default()
+    };
+    let cloud = read(&path, &lowest).unwrap();
+    assert_eq!(kept(&cloud), vec![("2", 4.0), ("6", 6.5)]);
+    let t = cloud.report.aligerado.unwrap();
+    assert!(t.source_note().contains("más bajo"), "{}", t.source_note());
+    let without_step = LasOptions {
+        thinning_rule: ThinningRule::Lowest,
+        ..LasOptions::default()
+    };
+    let e = read(&path, &without_step).unwrap_err();
+    assert_eq!(code(&e), "E_ARG_INVALID", "{e}");
+}
+
+/// RD-T6: points flagged «overlap» are counted in the envelope and stay, unless
+/// `--sin-solape` leaves out those of the asked classes (said in `fuentes`).
+#[test]
+fn overlap_points_are_counted_and_left_out_on_request() {
+    let dir = temp_dir("solape");
+    let points = vec![
+        (0, 0, 100_000, 2, false),
+        (100, 0, 100_000, 2, false),
+        (0, 100, 100_000, 2, false),
+        (100, 100, 105_000, 6, false),
+    ];
+    let mut las = TestLas::new(4, 6, points);
+    las.vlr = Some((2112, WKT_32717.as_bytes().to_vec()));
+    las.overlap = vec![1, 3];
+    let path = las.write(&dir, "solape.las");
+
+    let all = read(&path, &LasOptions::default()).unwrap();
+    assert_eq!(all.points.len(), 3);
+    assert_eq!((all.report.solape, all.report.solape_excluidos), (2, 0));
+    assert_eq!(all.report.source_note(), None);
+    assert!(
+        all.warnings
+            .iter()
+            .any(|w| w.contains("2 con la bandera de solape, que se conservan")),
+        "{:?}",
+        all.warnings
+    );
+
+    let without = LasOptions {
+        exclude_overlap: true,
+        ..LasOptions::default()
+    };
+    let cloud = read(&path, &without).unwrap();
+    let numbers: Vec<&str> = cloud.points.iter().map(|q| q.number).collect();
+    assert_eq!(numbers, ["1", "3"]);
+    assert_eq!((cloud.report.solape, cloud.report.solape_excluidos), (2, 1));
+    assert_eq!(cloud.report.descartados, 2);
+    let note = cloud.report.source_note().unwrap();
+    assert!(note.contains("--sin-solape: 1 puntos"), "{note}");
+
+    let old = TestLas::new(2, 3, three_points()).write(&dir, "sin-bandera.las");
+    let cloud = read(&old, &without).unwrap();
+    assert_eq!((cloud.report.solape, cloud.points.len()), (0, 2));
 }
 
 /// RD-T3: a cloud goes through the same height check as any survey.

@@ -46,6 +46,9 @@ pub struct ImportReport {
     /// came in the project's CRS.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reproyeccion: Option<String>,
+    /// [`EPOCH_MIX`] warnings: the delivery's epoch against the project's (RD-T10).
+    #[serde(skip)]
+    pub epoch_warnings: Vec<String>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -124,6 +127,9 @@ pub struct PlanProyecto {
     /// The datum transformation to use, when EPSG publishes several (PSAD56): `EPSG:3990`…
     #[serde(rename = "transformacion", default)]
     pub transformation: String,
+    /// Coordinate epoch in decimal years (RD-T10), e.g. 2016.43. Absent means undeclared.
+    #[serde(rename = "epoca", default)]
+    pub epoch: Option<f64>,
     /// Vertical datum of the heights (F17-12). Absent means undeclared, never a guess.
     #[serde(default)]
     pub datum_vertical: VerticalDatum,
@@ -142,6 +148,8 @@ pub struct PlanProyecto {
 pub struct SourceCrs {
     pub crs: Option<String>,
     pub transformation: Option<String>,
+    /// `--epoca`: the coordinate epoch, in decimal years, when the file does not say it (RD-T10).
+    pub epoch: Option<f64>,
     /// The delivery goes into a scratch project standing for one that has content (a reimport):
     /// it is reprojected to that project's CRS, never adopted.
     pub keep_project_crs: bool,
@@ -154,6 +162,8 @@ pub struct IncomingCrs {
     pub reprojection: Reprojection,
     pub project_crs: String,
     pub adopted: Option<String>,
+    /// The declared coordinate epoch (RD-T10), recorded in `fuentes[].epoca`.
+    pub epoch: Option<f64>,
 }
 
 impl IncomingCrs {
@@ -164,6 +174,73 @@ impl IncomingCrs {
     /// What `fuentes` and the report record: empty when nothing was reprojected.
     pub fn record(&self) -> Option<String> {
         (!self.reprojection.is_identity()).then(|| self.reprojection.description.clone())
+    }
+
+    /// One warning per other epoch the project's deliveries declare (RD-T10, D38): the
+    /// SIRGAS frames move with the plate a few centimetres a year, and Redes does not carry
+    /// coordinates from one epoch to another. A delivery without an epoch is not compared.
+    pub fn epoch_mix(&self, p: &Project) -> Vec<String> {
+        let Some(epoch) = self.epoch else {
+            return Vec::new();
+        };
+        let mut others: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+        for f in &p.fuentes {
+            if let Some(other) = f.epoch.filter(|e| (e - epoch).abs() > EPOCH_TOLERANCE) {
+                others
+                    .entry(format_epoch(other))
+                    .or_default()
+                    .push(f.archivo.as_str());
+            }
+        }
+        others
+            .into_iter()
+            .map(|(other, files)| {
+                format!(
+                    "la entrega declara la época {} y {} del proyecto la época {other}; Redes no traslada coordenadas entre épocas: entre ellas puede haber centímetros por el movimiento de la placa",
+                    format_epoch(epoch),
+                    files.join(", ")
+                )
+            })
+            .collect()
+    }
+}
+
+/// The warning code of a delivery in another epoch (RD-T10).
+pub const EPOCH_MIX: &str = "W_EPOCA_DISTINTA";
+/// Two epochs closer than this (years, under a minute) are the same declaration.
+const EPOCH_TOLERANCE: f64 = 1e-6;
+/// The epochs Redes accepts, in decimal years: a typo (16.4, 20164) is refused, not used.
+const EPOCH_RANGE: std::ops::RangeInclusive<f64> = 1900.0..=2200.0;
+
+fn format_epoch(epoch: f64) -> String {
+    let text = format!("{epoch:.4}");
+    text.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+/// The coordinate epoch, from the file or `--epoca`; both and different is an error, as for the
+/// CRS.
+fn declared_epoch(
+    in_file: Option<f64>,
+    given: Option<f64>,
+    origen: &str,
+) -> Result<Option<f64>, String> {
+    let epoch = match (in_file, given) {
+        (Some(f), Some(g)) if (f - g).abs() > EPOCH_TOLERANCE => {
+            return Err(format!(
+                "E_CRS: {origen} declara la época {} y la orden pide {}; quite una de las dos",
+                format_epoch(f),
+                format_epoch(g)
+            ));
+        }
+        (f, g) => f.or(g),
+    };
+    match epoch {
+        Some(e) if !(e.is_finite() && EPOCH_RANGE.contains(&e)) => Err(format!(
+            "E_CRS: {origen} declara la época {e}; se espera un año decimal entre {} y {} (p. ej. 2016.43)",
+            EPOCH_RANGE.start(),
+            EPOCH_RANGE.end()
+        )),
+        e => Ok(e),
     }
 }
 
@@ -196,9 +273,11 @@ pub fn incoming_crs(
     p: &Project,
     crs_in_file: &str,
     transformation_in_file: &str,
+    epoch_in_file: Option<f64>,
     given: &SourceCrs,
     origen: &str,
 ) -> Result<IncomingCrs, String> {
+    let epoch = declared_epoch(epoch_in_file, given.epoch, origen)?;
     let declared = one_declaration(crs_in_file, given.crs.as_deref(), "el CRS", origen)?
         .ok_or_else(|| {
             format!(
@@ -231,6 +310,7 @@ pub fn incoming_crs(
         project_crs: target.id.clone(),
         reprojection,
         adopted,
+        epoch,
     })
 }
 
@@ -546,6 +626,7 @@ const CAMPOS_PROYECTO: &[&str] = &[
     "nombre",
     "crs",
     "transformacion",
+    "epoca",
     "datum_vertical",
     "fuente_app",
     "fuente_archivo",
@@ -909,6 +990,7 @@ fn import_plan_into(
         p,
         &plan.proyecto.crs,
         &plan.proyecto.transformation,
+        plan.proyecto.epoch,
         given,
         "el plan",
     )?;
@@ -929,6 +1011,7 @@ fn import_plan_into(
     let datum = plan.proyecto.datum_vertical;
     let mut rep = ImportReport {
         formato: "plan".into(),
+        epoch_warnings: incoming.epoch_mix(p),
         ..Default::default()
     };
     // The plan's own terrain replaces the project's: only the network heights are compared then.
@@ -1357,9 +1440,8 @@ fn import_plan_into(
         importado_en: today(),
         crs: Some(incoming.reprojection.source.id.clone()),
         reprojection: incoming.record(),
-        superficie: None,
-        triangulation: None,
-        thinning: None,
+        epoch: incoming.epoch,
+        ..Default::default()
     });
     if !plan.proyecto.nombre.is_empty() {
         p.name = plan.proyecto.nombre.clone();
@@ -1552,13 +1634,14 @@ pub fn import_dxf_from(
         .iter()
         .find_map(|t| t.strip_prefix(crate::export::CRS_INFO_PREFIX))
         .unwrap_or("");
-    let incoming = incoming_crs(p, crs_in_file, "", given, "el DXF")?;
+    let incoming = incoming_crs(p, crs_in_file, "", None, given, "el DXF")?;
     let mut rep = ImportReport {
         formato: "dxf".into(),
         reproyeccion: incoming.record(),
         ..Default::default()
     };
     rep.avisos.extend(incoming.adopted.clone());
+    rep.epoch_warnings = incoming.epoch_mix(p);
     let was_empty = p.is_empty();
     importar_de_capa_info(p, &textos, &incoming, &mut rep)?;
     p.crs = incoming.project_crs.clone();
@@ -1575,9 +1658,8 @@ pub fn import_dxf_from(
         importado_en: today(),
         crs: Some(incoming.reprojection.source.id.clone()),
         reprojection: incoming.record(),
-        superficie: None,
-        triangulation: None,
-        thinning: None,
+        epoch: incoming.epoch,
+        ..Default::default()
     });
     p.commit("importar dxf");
     Ok(rep)

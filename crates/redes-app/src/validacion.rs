@@ -744,6 +744,7 @@ mod tests {
             mensaje: format!("{code}: {rule}"),
             falta: None,
             ubicacion: None,
+            abscisa: None,
         }
     }
 

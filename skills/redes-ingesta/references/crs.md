@@ -15,6 +15,14 @@ CRS. Lo que no conste se pregunta al usuario; nunca se supone (ni «es WGS 84»,
 
 Si el archivo lo declara y `--crs` dice otro, `E_CRS`: no se elige uno en silencio.
 
+**Época** (RD-T10). Si la entrega dice la época de sus coordenadas (el marco SIRGAS-ECU, un informe
+GNSS: «época 2016.43»), escríbela en año decimal: `proyecto.epoca` del plan, `epoca` de la
+topografía, o `--epoca` en `importar plan|dxf|topografia|ortofoto`. Queda en `fuentes[].epoca`.
+Si otra entrega del proyecto declara otra época, la nueva entra con `W_EPOCA_DISTINTA`: Redes no
+traslada coordenadas entre épocas (la placa mueve el marco centímetros al año). Díselo al usuario;
+si a la escala de la obra importa, la entrega se lleva a la misma época en origen. Si no consta,
+no la escribas ni la supongas. Archivo y `--epoca` distintos, o fuera de 1900–2200 → `E_CRS`.
+
 `crs` admite:
 
 - un **código EPSG** de la tabla (abajo): `"EPSG:24877"` o `"24877"`;

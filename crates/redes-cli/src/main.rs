@@ -244,6 +244,10 @@ pub struct SourceCrsArgs {
     /// Transformación de datum publicada (EPSG:3990…), obligatoria desde o hacia PSAD56.
     #[arg(long)]
     pub transformacion: Option<String>,
+    /// Época de las coordenadas en año decimal (2016.43) si el archivo no la declara. Queda en
+    /// `fuentes[].epoca`; una entrega en otra época que las del proyecto da W_EPOCA_DISTINTA.
+    #[arg(long)]
+    pub epoca: Option<f64>,
 }
 
 impl SourceCrsArgs {
@@ -251,6 +255,7 @@ impl SourceCrsArgs {
         ingest::SourceCrs {
             crs: self.crs.clone(),
             transformation: self.transformacion.clone(),
+            epoch: self.epoca,
             keep_project_crs: false,
         }
     }
@@ -292,10 +297,18 @@ pub struct CloudArgs {
     /// para LAS.
     #[arg(long, value_delimiter = ',')]
     pub clases: Vec<u8>,
-    /// Aligera la nube: conserva el punto más bajo de cada celda de este lado en metros. Nunca se
-    /// aplica sin pedirlo; queda en el sobre y en `fuentes`. Solo para LAS.
+    /// Aligera la nube: conserva el punto más cercano al centro de cada celda de este lado en
+    /// metros. Nunca se aplica sin pedirlo; queda en el sobre y en `fuentes`. Solo para LAS.
     #[arg(long)]
     pub paso: Option<f64>,
+    /// Con --paso, conserva el punto más bajo de cada celda en vez del más cercano al centro.
+    /// Solo para LAS.
+    #[arg(long, requires = "paso")]
+    pub paso_mas_bajo: bool,
+    /// Deja fuera los puntos con la bandera de solape (overlap, LAS 1.4). Sin ella se conservan
+    /// y el sobre los cuenta. Solo para LAS.
+    #[arg(long)]
+    pub sin_solape: bool,
     /// Datum vertical de la nube si no lo declara: egm2008, egm96, elipsoidal, nivelacion_igm o
     /// no_declarado. Solo para LAS.
     #[arg(long)]
@@ -316,6 +329,12 @@ impl CloudArgs {
         Ok(redes_core::las::LasOptions {
             classes: (!self.clases.is_empty()).then(|| self.clases.clone()),
             step_m: self.paso,
+            thinning_rule: if self.paso_mas_bajo {
+                redes_core::las::ThinningRule::Lowest
+            } else {
+                redes_core::las::ThinningRule::NearestCentre
+            },
+            exclude_overlap: self.sin_solape,
             vertical_datum,
         })
     }
@@ -1789,6 +1808,11 @@ const CODIGOS: &[(&str, &str, i32)] = &[
         1,
     ),
     (
+        "W_EPOCA_DISTINTA",
+        "importar plan, DXF, topografía u ortofoto: la entrega declara otra época de coordenadas (`epoca`, --epoca) que otra entrega del proyecto; entra, pero Redes no traslada coordenadas entre épocas",
+        0,
+    ),
+    (
         "E_CRS_FUERA_DE_AREA",
         "importar plan, topografía u ortofoto: coordenadas fuera del área de uso de EPSG de la zona UTM declarada, con una zona vecina (6°) de margen al oeste, al este y al otro lado del ecuador: números de otra zona, de otro hemisferio u otro sistema",
         1,
@@ -2025,7 +2049,12 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
     };
     match result {
         Ok(rep) => Envelope::ok(command)
-            .with_diagnostics(discarded_warnings(&rep.descartados))
+            .with_diagnostics(
+                discarded_warnings(&rep.descartados)
+                    .into_iter()
+                    .chain(epoch_warnings(&rep.epoch_warnings))
+                    .collect(),
+            )
             .with_data(json!({
                 "formato": rep.formato,
                 "nodos": rep.nodos,
@@ -2075,6 +2104,15 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
 }
 
 pub const CRS_HINT: &str = "Declare el CRS de la entrega (en el plan `proyecto.crs`, en la topografía `crs`, o con --crs): un código EPSG de la tabla (`redes esquema`, docs/04), una cadena PROJ o un WKT; Redes reproyecta al CRS del proyecto. Desde o hacia PSAD56 diga también la transformación publicada (`transformacion` o --transformacion, p. ej. EPSG:3990 del IGM Ecuador). Si la entrega no dice su CRS o su datum, pregunte a quien la hizo: nunca se supone.";
+const EPOCH_HINT: &str = "Redes no traslada coordenadas entre épocas (D38): si la diferencia importa a la escala del proyecto, lleve las entregas a la misma época en origen (p. ej. con el modelo de velocidades de SIRGAS) y vuelva a importarlas; si no, el aviso queda como constancia.";
+
+fn epoch_warnings(warnings: &[String]) -> Vec<Diagnostic> {
+    warnings
+        .iter()
+        .map(|w| Diagnostic::new(ingest::EPOCH_MIX, Severity::Warning, w.clone()).hint(EPOCH_HINT))
+        .collect()
+}
+
 const DATUM_MIX_HINT: &str = "Cada superficie se dibuja con sus cotas, pero Redes no convierte entre datums verticales (D29): no compare cotas de superficies en datums distintos. Declare el datum de cada levantamiento (`datum_vertical`) o conviértalo en origen.";
 const AREA_HINT: &str = "Las coordenadas no caen en la zona del CRS declarado: compruebe la zona y el hemisferio (17S y 17N no son intercambiables) o si la entrega está en otro sistema (TMQ, un origen MAGNA-SIRGAS…). Pregunte a quien la hizo; nunca se supone (references/crs.md).";
 const DATUM_HINT: &str = "Declare el mismo datum vertical (`datum_vertical`: egm2008, egm96, elipsoidal, nivelacion_igm o no_declarado) en el plan y en la topografía. Redes no convierte cotas entre datums: conviértalas en origen (p. ej. con el modelo de geoide) y vuelva a escribir el archivo.";
@@ -2136,7 +2174,12 @@ fn import_survey(
                     .warnings()
                     .into_iter()
                     .chain(rep.coded_warnings.iter().map(|(code, msg)| {
-                        Diagnostic::new(code, Severity::Warning, msg.clone()).hint(DATUM_MIX_HINT)
+                        let hint = if *code == ingest::EPOCH_MIX {
+                            EPOCH_HINT
+                        } else {
+                            DATUM_MIX_HINT
+                        };
+                        Diagnostic::new(code, Severity::Warning, msg.clone()).hint(hint)
                     }))
                     .collect(),
             ),
@@ -2202,7 +2245,14 @@ fn import_orthophoto(
             let warnings = rep
                 .warnings
                 .iter()
-                .map(|(code, msg)| Diagnostic::new(code, Severity::Warning, msg.clone()))
+                .map(|(code, msg)| {
+                    let d = Diagnostic::new(code, Severity::Warning, msg.clone());
+                    if *code == ingest::EPOCH_MIX {
+                        d.hint(EPOCH_HINT)
+                    } else {
+                        d
+                    }
+                })
                 .collect();
             Envelope::ok(COMMAND)
                 .with_data(json!({

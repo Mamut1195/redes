@@ -30,6 +30,11 @@ Entregas reales por hojas (probado con hojas oficiales de 0,30 m/px, docs/21 §4
 - **Cuatro bandas no son RGBA.** Un TIFF de 4 muestras con `ExtraSamples = 0` (sin especificar)
   suele ser RGB + infrarrojo: Redes toma solo RGB (la cuarta no es transparencia). Solo
   `ExtraSamples` 1 o 2 es alfa.
+- **Borde sin imagen.** Si el GeoTIFF trae la etiqueta `GDAL_NODATA` (`gdalinfo` la muestra como
+  `NoData Value=0`), Redes deja transparentes los píxeles cuyas bandas de color valen todas ese
+  valor (RD-T7): el sobre dice el valor (`sin_dato`) y cuántos (`px_sin_dato`). Sin la etiqueta,
+  un borde negro se ve negro: si la hoja tiene borde y no la trae, ponla en origen
+  (`gdal_edit -a_nodata 0 hoja.tif`) o pide la hoja con máscara; nunca la supongas.
 - **Varias hojas en una foto.** Redes guarda **una** ortofoto por proyecto: importar otra la
   reemplaza (`reemplaza` en el sobre). Para una obra que cruza hojas, une las hojas fuera en una
   sola imagen (§3, `gdalbuildvrt`). Sin GDAL, si las hojas caen en la misma rejilla de píxeles (el

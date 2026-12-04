@@ -43,6 +43,7 @@ lo dudoso se pregunta.**
 | `nombre` | texto | **obligatorio** (puede ser `""`: toma el nombre del archivo) |
 | `crs` | texto | **obligatorio** (o `--crs`): código EPSG de la tabla, cadena PROJ o WKT (`crs.md`). Redes reproyecta los puntos al CRS del proyecto (§5) |
 | `transformacion` | texto | solo desde PSAD56: la transformación publicada que eligió el usuario (`EPSG:3990`…, `crs.md` §3) |
+| `epoca` | número | opcional: época de las coordenadas en año decimal (`2016.43`) si el levantamiento la dice; otra época que otra entrega del proyecto → `W_EPOCA_DISTINTA` (`crs.md` §1). No la supongas |
 | `datum_vertical` | texto | **obligatorio**: `egm2008`, `egm96`, `elipsoidal`, `nivelacion_igm` o `no_declarado` (§5). Nunca lo supongas |
 | `fuente` | texto | instrumento o programa y archivo de origen |
 | `puntos[]` | lista | todos los puntos del levantamiento, **también los excluidos** |
@@ -73,7 +74,7 @@ Un campo que no está en la tabla → `E_FMT_CAMPO`. Una clase o un datum fuera 
 | `E_CRS_FUERA_DE_AREA` | coordenadas fuera del área de uso de la zona UTM declarada (con 6° de margen, D37; `crs.md` §2): números de otra zona, del otro hemisferio u otro sistema |
 | `E_DATUM` | `datum_vertical` declarado distinto del de la red (plan) del proyecto |
 | `E_LAS_FORMATO`, `E_LAS_LAZ`, `E_LAS_SIN_CLASES` | nube LAS fuera del estándar o cortada, comprimida, o sin puntos de las clases pedidas (§3.5) |
-| `E_ARG_INVALID` | `--clases`, `--paso` o `--datum-vertical` con un `redes.topografia/1` (son solo para LAS), o `--paso` no positivo |
+| `E_ARG_INVALID` | `--clases`, `--paso`, `--paso-mas-bajo`, `--sin-solape` o `--datum-vertical` con un `redes.topografia/1` (son solo para LAS), `--paso` no positivo o `--paso-mas-bajo` sin `--paso` |
 
 Avisos (no fallan): sin contorno (el TIN cubre el casco convexo y en las concavidades no hay
 medida), puntos `quiebre` fuera de toda línea, puntos `contorno` fuera de todo polígono,
@@ -279,9 +280,15 @@ que el sobre dice de la nube. Lo que hace la app (y lo que no):
   (`crs.md`). **Datum vertical**: de la nube (WKT compuesto con `VERT_CS` o la clave 4096:
   EPSG 3855 = egm2008, 5773 = egm96) o `--datum-vertical`; si no consta, entra `no_declarado` y
   avisa. Nunca lo supongas: pregúntalo.
-- **Aligerado solo si se pide**: `--paso <m>` conserva el punto **más bajo** de cada celda de ese
-  lado (empate: el primero del archivo). Queda en `topografia.las.aligerado` y en
+- **Aligerado solo si se pide**: `--paso <m>` conserva el punto **más cercano al centro** de cada
+  celda de ese lado (empate: el primero del archivo); con `--paso-mas-bajo`, el **más bajo** (la
+  regla de `lasthin` para suelo: úsala solo si el usuario la pide, porque si la clase 2 trae ruido
+  bajo arrastra la superficie hacia abajo). Queda en `topografia.las.aligerado` y en
   `fuentes[].aligerado`. Sin `--paso`, entran todos los puntos de suelo.
+- **Solape** (*overlap*, LAS 1.4 formatos 6 a 10): los puntos con esa bandera son de una pasada que
+  se cruza con otra; se conservan y el sobre los cuenta (`topografia.las.solape`). Si el informe
+  del vuelo dice que el solape duplica el suelo, propón `--sin-solape` (lo dice
+  `solape_excluidos` y `fuentes[].aligerado`); la decisión es del usuario.
 - Una nube no trae líneas de quiebre ni contorno: el TIN cubre el casco convexo y el informe de
   calidad marca los triángulos largos (bajo edificios y agua no hay suelo).
 
