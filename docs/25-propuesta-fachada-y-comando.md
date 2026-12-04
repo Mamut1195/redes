@@ -1,6 +1,6 @@
 # 25 — Fachada única y canal de comandos (propuesta de diseño, F15-13 y F15-14)
 
-Estado: **propuesta del consejo, pendiente de que el usuario la vea** (04/12/2026). Sin código: D33
+Estado: **propuesta del consejo, aprobada por el usuario el 04/12/2026 con las respuestas de D46**. Sin código: D33
 pide que estos dos tickets empiecen por una propuesta escrita que revisa el usuario. Nada de lo que
 sigue se programa hasta que la apruebe. Las cifras son del árbol en `66ea891` (tras F15-09), leídas
 con Codegraph y `grep`; no se compiló nada.

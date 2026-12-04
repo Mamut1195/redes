@@ -1,6 +1,6 @@
 # 24 — Norma del usuario (propuesta de diseño, RD-M7b)
 
-Estado: **propuesta, sin código** (D40, decidida por el orquestador el 03/12, pendiente de ratificar
+Estado: **propuesta, sin código** (D40, decidida por el orquestador el 03/12, ratificada por el usuario el 03/12
 por el usuario). Sale de RD-M7: el 03/12 el usuario reorientó D31. Redes se usa en todo el mundo, así
 que **ninguna norma de un país va dentro de la app, del registro ni de las recetas**. Cada usuario trae
 la suya; un agente la lee con una skill guiada y la conecta a la app con un archivo y la CLI, igual

@@ -23,7 +23,7 @@ Documento de traspaso: qué está hecho, qué falta y por dónde seguir. Las cif
 | Limpieza del 27/11/2026 | Fuera el código muerto (11 funciones; `options`, `as_bool` y `by_category` quedan `#[cfg(test)]`), las 13 claves retiradas sin alias (`RETIRADOS`, `alias()`, `renombrados`: un plan que las use se descarta con «subtipo no existe», docs/20 §4.2), los `.glb`/`.png` sin uso, la copia `docs/demo/ciudad-san-bartolo.redes` y `spike/`. Docs corregidos (F15-11 parte): docs/01, README §Estado, docs/11 (poché, carriles, rayos X), docs/04, `vendor/LEEME.md` (no hay `vendor/parches/`), cifras de F14-01. `indice_al_dia` sigue `pub` y `#[doc(hidden)]`: lo usan las pruebas de integración (`tests/indices.rs`), que no ven `#[cfg(test)]` |
 | Inspector de solo lectura (D12) | Se retiró «Parámetros (en vivo)» (`State::ajustar`, journal `ui.parametro`, que inventaba DN 200): la app no edita el diseño |
 | Producto | plantilla, licencias de modelos, journal con fecha, paquete portable y **release 0.1.0 publicada** |
-| Documentación | 25 documentos (docs/24: propuesta de la norma del usuario, RD-M7b; docs/25: propuesta de la fachada `api` y el canal de comandos, F15-13/14, propuesta del consejo pendiente de que el usuario la vea, con un choque con D4 en `anclar_conexiones`); los informes antiguos llevan aviso de cifras corregidas |
+| Documentación | 25 documentos (docs/24: propuesta de la norma del usuario, RD-M7b; docs/25: propuesta de la fachada `api` y el canal de comandos, F15-13/14, propuesta del consejo aprobada por el usuario con D46 (el anclaje de `anclar_conexiones` pasa a ser solo de dibujo)); los informes antiguos llevan aviso de cifras corregidas |
 
 ## Lo que falta (por orden de valor)
 
