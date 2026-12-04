@@ -338,3 +338,54 @@ fn the_schema_lists_the_surface_codes() {
     }
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// RD-T1 (D29): a second surface in another vertical datum goes in with `W_DATUM_SUPERFICIES`;
+/// one in the same datum, without it.
+#[test]
+fn a_surface_in_another_vertical_datum_is_warned_of() {
+    let d = tempdir("datum");
+    let p = new_project(&d);
+    let a = survey(&d, "lev", "A", 0, 4, 100.0);
+    let b = survey(&d, "diseno", "B", 0, 4, 95.0);
+    let c = survey(&d, "igm", "C", 0, 4, 99.0);
+    let doc: Value = serde_json::from_str(&std::fs::read_to_string(&c).unwrap()).unwrap();
+    let mut doc = doc;
+    doc["datum_vertical"] = json!("nivelacion_igm");
+    std::fs::write(&c, doc.to_string()).unwrap();
+    let import = |file: &str, name: &str| {
+        ok(
+            &[
+                "-p",
+                &p,
+                "importar",
+                "topografia",
+                "--archivo",
+                file,
+                "--superficie",
+                name,
+            ],
+            &d,
+        )
+    };
+    import(&a, "existente");
+    let same = import(&b, "proyectada");
+    assert!(
+        !codes(&same).contains(&"W_DATUM_SUPERFICIES".to_string()),
+        "{same}"
+    );
+    let mixed = import(&c, "ampliacion");
+    let mix: Vec<&Value> = mixed["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|w| w["code"] == "W_DATUM_SUPERFICIES")
+        .collect();
+    assert_eq!(mix.len(), 2, "one per other surface: {mixed}");
+    assert!(
+        mix[0]["message"].as_str().unwrap().contains("EGM2008"),
+        "{mixed}"
+    );
+    assert_eq!(mix[0]["severity"], "warning", "{mixed}");
+    let listing = ok(&["-p", &p, "superficie", "listar"], &d);
+    assert_eq!(names(&listing).len(), 3, "the surface went in");
+}

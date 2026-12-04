@@ -2641,12 +2641,16 @@ mod tests {
         .save(&png)
         .unwrap();
         std::fs::write(png.with_extension("pgw"), "1\n0\n0\n-1\n0.5\n199.5\n").unwrap();
+        // The hill lies at local coordinates near (0, 0): a PROJ string carries no area of use
+        // (RD-T4), where EPSG:32717 would refuse them as another hemisphere's numbers.
+        const LOCAL_UTM: &str = "+proj=utm +zone=17 +south +datum=WGS84";
         let mut p = (*hill()).clone();
+        p.crs = LOCAL_UTM.into();
         let req = OrthoRequest {
             image: png,
             world: None,
             crs: redes_core::ingest::SourceCrs {
-                crs: Some("EPSG:32717".into()),
+                crs: Some(LOCAL_UTM.into()),
                 ..Default::default()
             },
             note: None,

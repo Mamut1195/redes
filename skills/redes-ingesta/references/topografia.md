@@ -43,11 +43,11 @@ lo dudoso se pregunta.**
 | `nombre` | texto | **obligatorio** (puede ser `""`: toma el nombre del archivo) |
 | `crs` | texto | **obligatorio** (o `--crs`): código EPSG de la tabla, cadena PROJ o WKT (`crs.md`). Redes reproyecta los puntos al CRS del proyecto (§5) |
 | `transformacion` | texto | solo desde PSAD56: la transformación publicada que eligió el usuario (`EPSG:3990`…, `crs.md` §3) |
-| `datum_vertical` | texto | **obligatorio**: `egm2008`, `egm96`, `elipsoidal` o `no_declarado` (§5). Nunca lo supongas |
+| `datum_vertical` | texto | **obligatorio**: `egm2008`, `egm96`, `elipsoidal`, `nivelacion_igm` o `no_declarado` (§5). Nunca lo supongas |
 | `fuente` | texto | instrumento o programa y archivo de origen |
 | `puntos[]` | lista | todos los puntos del levantamiento, **también los excluidos** |
 | `puntos[].numero` | texto | el número del origen, tal cual y **como texto** (`"1001"`, `"P12A"`). Único. Si el origen no numera (vértices de una polilínea), créalo trazable: `"PL-QDA-3"` |
-| `puntos[].e`, `n`, `z` | número | metros del CRS y del datum. JSON no admite `NaN`: un punto sin cota no entra (lístalo) |
+| `puntos[].e`, `n`, `z` | número | metros del CRS y del datum. JSON no admite `NaN`: un punto sin cota no entra (lístalo). Un valor «sin dato» del origen (−9999…) nunca va como `z` de un punto que entra al TIN: `E_TOPO_COTA` si pasa de 100 000 m en valor absoluto |
 | `puntos[].descripcion` | texto | la descripción/código **original**, sin traducir ni recortar (`"BV1 INI"`) |
 | `puntos[].clase` | texto | `terreno`, `quiebre`, `contorno` o `excluido` (§4) |
 | `quiebres[]` | lista | líneas de quiebre: `descripcion` (la del origen) y `puntos` (números en orden, ≥ 2) |
@@ -68,14 +68,16 @@ Un campo que no está en la tabla → `E_FMT_CAMPO`. Una clase o un datum fuera 
 | `E_TOPO_GEOMETRIA` | línea de quiebre con < 2 puntos o con un punto repetido seguido; polígono con < 3 puntos distintos o que se corta a sí mismo; hueco fuera del contorno; dos líneas de quiebre (o una y el contorno) que se cruzan fuera de un punto común |
 | `E_TOPO_MALLA` | `filas × columnas ≠` número de valores, `celda_m` no positiva, malla demasiado grande |
 | `E_TOPO_VACIA` | menos de 3 puntos entran al TIN, o no queda ningún triángulo |
+| `E_TOPO_COTA` | una cota de más de 100 000 m en valor absoluto en un punto que entra al TIN o en un nodo de la malla que no es `sin_dato` (también en una nube LAS): un «sin dato» sin declarar o cotas en otra unidad. Un valor a menos de una millonésima relativa del `sin_dato` (−9999,0001 frente a −9999) cuenta como `sin_dato` |
 | `E_CRS` | CRS ausente o fuera de la tabla, coordenadas que no casan con él (grados con un CRS proyectado), PSAD56 sin `transformacion`, o una `malla` en otro CRS que el del proyecto |
+| `E_CRS_FUERA_DE_AREA` | coordenadas fuera del área de uso de la zona UTM declarada (con 6° de margen, D37; `crs.md` §2): números de otra zona, del otro hemisferio u otro sistema |
 | `E_DATUM` | `datum_vertical` declarado distinto del de la red (plan) del proyecto |
 | `E_LAS_FORMATO`, `E_LAS_LAZ`, `E_LAS_SIN_CLASES` | nube LAS fuera del estándar o cortada, comprimida, o sin puntos de las clases pedidas (§3.5) |
 | `E_ARG_INVALID` | `--clases`, `--paso` o `--datum-vertical` con un `redes.topografia/1` (son solo para LAS), o `--paso` no positivo |
 
 Avisos (no fallan): sin contorno (el TIN cubre el casco convexo y en las concavidades no hay
 medida), puntos `quiebre` fuera de toda línea, puntos `contorno` fuera de todo polígono,
-datum no declarado frente a uno declarado. Los de calidad (duplicados, triángulos largos,
+datum no declarado frente a uno declarado, y `W_DATUM_SUPERFICIES` cuando la superficie declara otro datum vertical que otra superficie del proyecto, o una de las dos no lo declara (D29: entra, pero sus cotas no casan con las de la otra). Los de calidad (duplicados, triángulos largos,
 espigas…) van aparte, como `W_TOPO_*` (§8.1).
 
 ### Qué hace la app con el archivo
@@ -388,12 +390,20 @@ existente ni calcule diferencias o volúmenes entre ellas (D4).
   - `egm96`: ortométrico con EGM96 (SRTM, equipos antiguos).
   - `elipsoidal`: altura sobre el elipsoide WGS 84 (GNSS sin geoide): en Ecuador difiere ~20–30 m
     de la ortométrica.
+  - `nivelacion_igm`: cotas de la red nacional de nivelación del IGM de Ecuador (mareógrafo de
+    La Libertad), las de los levantamientos ecuatorianos referidos a un BM del IGM (D29). Un MDT
+    global (Copernicus, SRTM) **no** es `nivelacion_igm`: es `egm2008` o `egm96`. El MDT por
+    hoja que acompaña a las ortofotos de Ecuador se queda en `no_declarado` mientras su ficha no
+    diga a qué datum se refiere: no lo des por `nivelacion_igm` (D29).
   - `no_declarado`: el origen no lo dice (estación total con cota arbitraria o un BM sin
     referencia). Es válido y la app lo muestra como «no declarado»; **no** lo cambies por otro
     «probable».
 - El plan también puede declararlo (`proyecto.datum_vertical`, `plan.md`). Si plan y topografía
   declaran datums distintos → `E_DATUM`: la app no convierte. Pregunta al usuario y convierte en
   origen (no en el JSON a mano) o pide la entrega en el mismo datum.
+- Entre **superficies** (`--superficie`) la app no rechaza: una superficie en otro datum que las
+  demás entra con `W_DATUM_SUPERFICIES` (RD-T1). Redes no convierte entre datums (D29): no
+  presentes como comparables cotas de superficies en datums distintos; pregunta al usuario.
 
 ## 6. Preguntar (agrupa todo en un mensaje, con tu propuesta)
 

@@ -220,3 +220,171 @@ fn the_schema_lists_the_survey_error_codes() {
         assert!(codes.contains(code), "missing {code}");
     }
 }
+
+fn write_survey(
+    dir: &Path,
+    name: &str,
+    crs: &str,
+    datum: &str,
+    points: &[(f64, f64, f64)],
+) -> String {
+    let puntos: Vec<serde_json::Value> = points
+        .iter()
+        .enumerate()
+        .map(|(k, &(e, n, z))| {
+            serde_json::json!({
+                "numero": (k + 1).to_string(), "e": e, "n": n, "z": z,
+                "descripcion": "TN", "clase": "terreno"
+            })
+        })
+        .collect();
+    let path = dir.join(format!("{name}.topografia.json"));
+    std::fs::write(
+        &path,
+        serde_json::json!({
+            "schema": "redes.topografia/1", "nombre": name, "crs": crs,
+            "datum_vertical": datum, "puntos": puntos
+        })
+        .to_string(),
+    )
+    .unwrap();
+    path.to_str().unwrap().to_string()
+}
+
+/// A 3 × 3 square of 17S points 10 m apart at height `z`, shifted by `dn` in northing.
+fn square(z: f64, dn: f64) -> Vec<(f64, f64, f64)> {
+    (0..9)
+        .map(|k| {
+            (
+                760_000.0 + (k % 3) as f64 * 10.0,
+                9_796_000.0 + dn + (k / 3) as f64 * 10.0,
+                z + k as f64,
+            )
+        })
+        .collect()
+}
+
+/// D29, RD-T2: a survey on the IGM levelling network imports and the project shows its datum.
+#[test]
+fn a_survey_on_the_igm_levelling_network_imports_and_shows() {
+    let d = tempdir("igm");
+    let p = new_project(&d, "EPSG:32717");
+    let survey = write_survey(
+        &d,
+        "igm",
+        "EPSG:32717",
+        "nivelacion_igm",
+        &square(2500.0, 0.0),
+    );
+    let (code, j) = run(
+        &["-p", &p, "importar", "topografia", "--archivo", &survey],
+        &d,
+    );
+    assert_eq!(code, 0, "{j}");
+    assert_eq!(j["data"]["topografia"]["datum_vertical"], "nivelacion_igm");
+    let (_, info) = run(&["-p", &p, "proyecto", "info"], &d);
+    assert_eq!(info["data"]["terreno"]["datum_vertical"], "nivelacion_igm");
+}
+
+/// RD-T3: an impossible height stops the import with its code and a non-zero exit.
+#[test]
+fn an_impossible_height_fails_with_e_topo_cota() {
+    let d = tempdir("cota");
+    let p = new_project(&d, "EPSG:32717");
+    let mut points = square(2500.0, 0.0);
+    points[4].2 = 1e6;
+    let survey = write_survey(&d, "cota", "EPSG:32717", "egm2008", &points);
+    let before = std::fs::read_to_string(&p).unwrap();
+    let (code, j) = run(
+        &["-p", &p, "importar", "topografia", "--archivo", &survey],
+        &d,
+    );
+    assert_eq!((code, &j["ok"]), (3, &serde_json::json!(false)), "{j}");
+    assert_eq!(j["error"]["code"], "E_TOPO_COTA");
+    assert!(
+        j["error"]["hint"].as_str().unwrap().contains("sin_dato"),
+        "{j}"
+    );
+    assert_eq!(std::fs::read_to_string(&p).unwrap(), before);
+}
+
+/// RD-T4: 17N numbers declared as 17S are refused, in the survey and in the plan.
+#[test]
+fn coordinates_of_another_zone_fail_with_e_crs_fuera_de_area() {
+    let d = tempdir("area");
+    let p = new_project(&d, "EPSG:32717");
+    let survey = write_survey(
+        &d,
+        "norte",
+        "EPSG:32717",
+        "egm2008",
+        &square(300.0, -9_700_000.0),
+    );
+    let (code, j) = run(
+        &["-p", &p, "importar", "topografia", "--archivo", &survey],
+        &d,
+    );
+    assert_eq!((code, &j["ok"]), (1, &serde_json::json!(false)), "{j}");
+    assert_eq!(j["error"]["code"], "E_CRS_FUERA_DE_AREA");
+    assert!(
+        j["error"]["hint"].as_str().unwrap().contains("hemisferio"),
+        "{j}"
+    );
+
+    let plan = d.join("plan.json");
+    std::fs::write(
+        &plan,
+        serde_json::json!({
+            "schema": "redes.plan/1",
+            "proyecto": { "nombre": "red", "crs": "EPSG:32717" },
+            "objetos": [{ "tipo": "nodo", "codigo": "P1", "familia": "saneamiento.pozo",
+                          "e": 760010.0, "n": 96010.0, "cota": 300.0 }]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let (code, j) = run(
+        &[
+            "-p",
+            &p,
+            "importar",
+            "plan",
+            "--archivo",
+            plan.to_str().unwrap(),
+        ],
+        &d,
+    );
+    assert_eq!(code, 1, "{j}");
+    assert_eq!(j["error"]["code"], "E_CRS_FUERA_DE_AREA");
+}
+
+#[test]
+fn the_schema_lists_the_new_codes_and_the_vertical_datums() {
+    let d = tempdir("esquema-rd");
+    let (_, j) = run(&["esquema"], &d);
+    let codes: Vec<&str> = j["data"]["codigos_error"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|c| c[0].as_str())
+        .collect();
+    for code in ["E_TOPO_COTA", "E_CRS_FUERA_DE_AREA", "W_DATUM_SUPERFICIES"] {
+        assert!(codes.contains(&code), "missing {code}: {codes:?}");
+    }
+    let datums: Vec<&str> = j["data"]["datums_verticales"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|d| d["clave"].as_str())
+        .collect();
+    assert_eq!(
+        datums,
+        [
+            "egm2008",
+            "egm96",
+            "elipsoidal",
+            "nivelacion_igm",
+            "no_declarado"
+        ]
+    );
+}

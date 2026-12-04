@@ -275,6 +275,27 @@ fn thinning_keeps_the_lowest_point_of_each_cell() {
     assert_eq!(code(&read(&path, &bad).unwrap_err()), "E_ARG_INVALID");
 }
 
+/// RD-T3: a cloud goes through the same height check as any survey.
+#[test]
+fn a_ground_point_with_an_impossible_height_is_e_topo_cota() {
+    let dir = temp_dir("cota");
+    let mut points = three_points();
+    points.push((1200, 2200, 100_000_000, 2, false));
+    let path = TestLas::new(4, 6, points).write(&dir, "cota.las");
+    let mut p = crate::model::Project::new("las", "EPSG:32717");
+    let err = crate::survey::import_terrain(
+        &mut p,
+        &path,
+        &SourceCrs::default(),
+        &Default::default(),
+        &Default::default(),
+        &LasOptions::default(),
+    )
+    .unwrap_err();
+    assert_eq!(code(&err), "E_TOPO_COTA", "{err}");
+    assert!(err.contains("z 1000000"), "{err}");
+}
+
 #[test]
 fn the_crs_comes_from_the_wkt_or_the_geotiff_keys_with_the_vertical_datum() {
     let dir = temp_dir("crs");

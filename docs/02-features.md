@@ -195,7 +195,9 @@ Panel derecho de la app; lo mismo sale por la CLI en `proyecto info`, `objeto li
 | Coordenadas en grados | hecho (pendiente del consejo) | entran si la entrega las declara geográficas; un proyecto vacío adopta el CRS proyectado de la primera entrega | grados bajo un CRS proyectado → `E_CRS` | D25 |
 | Exportar en otro CRS | hecho (pendiente del consejo) | `exportar dxf --crs X` (solo proyectado) y `exportar geojson --crs X` (también EPSG:4326) | — | D25 |
 | **Latitud y longitud en el inspector**, en el datum del proyecto | hecho (pendiente del consejo) | inspector de un nodo | nada si el CRS no se puede leer | F21-10 |
-| Datum vertical declarado (`datum_vertical`: egm2008, egm96, elipsoidal, no_declarado) en plan y topografía | usuario | se guarda y se muestra; mezclar datums → `E_DATUM` | Redes no convierte cotas entre datums | F17-12 |
+| Datum vertical declarado (`datum_vertical`: egm2008, egm96, elipsoidal, nivelacion_igm, no_declarado) en plan y topografía | usuario | se guarda y se muestra; `redes esquema` → `datums_verticales`; mezclar datums con la red o el terreno → `E_DATUM`; una superficie con otro datum que otra del proyecto (o sin declarar frente a una declarada) entra con `W_DATUM_SUPERFICIES`, uno por cada otra superficie | Redes no convierte cotas entre datums | F17-12, D29 (RD-T1, RD-T2) |
+| Coordenadas fuera del área de uso de la zona UTM declarada (franja y hemisferio de EPSG, con una zona vecina de margen, D37) | hecho (03/12, pendiente de ratificar) | `importar plan\|topografia\|ortofoto` | `E_CRS_FUERA_DE_AREA` sin tocar el proyecto; los geográficos, los orígenes MAGNA-SIRGAS, PROJ y WKT no tienen área en Redes | RD-T4, D37 |
+| Cotas imposibles de la topografía o de la nube LAS | hecho (03/12) | `importar topografia` | \|z\| > 100 000 m en un punto que entra al TIN o un nodo de malla → `E_TOPO_COTA`; el `sin_dato` de la malla se compara con tolerancia relativa de 1e-6 | RD-T3 |
 | Puntos de control publicados por IGM/IGAC en las pruebas | ticket | hoy se compara con PROJ 9.8.1 y los ejemplos de EPSG GN 7-2 y del Ordnance Survey | — | F21-10 |
 
 ## 10. Salida

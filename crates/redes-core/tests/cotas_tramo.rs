@@ -11,9 +11,9 @@ fn proyecto() -> Project {
         "proyecto": { "nombre": "cotas", "crs": "EPSG:32717" },
         "objetos": [
             { "tipo": "nodo", "codigo": "P1", "familia": "saneamiento.pozo",
-              "e": 1000.0, "n": 2000.0, "cota": 99.0, "cota_terreno": 102.0 },
+              "e": 761000.0, "n": 9782000.0, "cota": 99.0, "cota_terreno": 102.0 },
             { "tipo": "nodo", "codigo": "P2", "familia": "saneamiento.pozo",
-              "e": 1040.0, "n": 2000.0, "cota": 99.0, "cota_terreno": 102.0 },
+              "e": 761040.0, "n": 9782000.0, "cota": 99.0, "cota_terreno": 102.0 },
             { "tipo": "arco", "codigo": "T1", "familia": "saneamiento.tuberia",
               "desde": "P1", "hasta": "P2", "diametro_mm": 315,
               "cota_solera_inicio": 100.0, "cota_solera_fin": 100.0,
@@ -29,7 +29,7 @@ fn proyecto() -> Project {
     let rep = redes_core::ingest::import_plan(&mut p, &ruta).expect("importa");
     let _ = std::fs::remove_file(&ruta);
     assert_eq!(rep.arcos, 1, "{rep:?}");
-    p.origin = redes_core::geom::P2::new(1000.0, 2000.0);
+    p.origin = redes_core::geom::P2::new(761000.0, 9782000.0);
     p
 }
 

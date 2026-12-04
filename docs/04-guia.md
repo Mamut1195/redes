@@ -365,11 +365,27 @@ proyecto vacío fija también el **origen local** en el centro de lo importado (
 resta ese origen en `f64` antes de bajar a `f32`. Las importaciones siguientes no lo mueven.
 
 **Datum vertical (F17-12).** Plan (`proyecto.datum_vertical`) y topografía (`datum_vertical`)
-dicen de qué superficie se miden las cotas: `egm2008`, `egm96`, `elipsoidal` o `no_declarado`.
+dicen de qué superficie se miden las cotas: `egm2008`, `egm96`, `elipsoidal`, `nivelacion_igm` (red
+nacional de nivelación del IGM de Ecuador, mareógrafo de La Libertad, D29) o `no_declarado`; `redes
+esquema` los lista en `datums_verticales`.
 `proyecto info` lo muestra con el terreno (`terreno.datum_vertical`) y el de la red
 (`datum_vertical_red`); la app, en el inspector del proyecto. Dos datums declarados distintos
 (plan en EGM2008 y levantamiento elipsoidal) dan `E_DATUM` (código 1) sin tocar el proyecto: Redes
-no convierte. Uno no declarado frente a uno declarado entra con aviso.
+no convierte. Uno no declarado frente a uno declarado entra con aviso. Entre superficies
+(`--superficie`, F21-07) no se rechaza: una superficie con otro datum que otra del proyecto, o sin
+datum frente a una que lo declara, entra con `W_DATUM_SUPERFICIES` (uno por cada otra superficie;
+RD-T1), porque cada una se dibuja con sus cotas, pero las de las dos no casan entre sí.
+
+**Área de uso del CRS (RD-T4, D37).** Un plan, una topografía o una ortofoto en una zona UTM de la
+tabla cuyas coordenadas caen fuera del área de uso de EPSG de esa zona (su franja de 6° y su
+hemisferio), con una zona vecina de margen al oeste, al este y al otro lado del ecuador, da
+`E_CRS_FUERA_DE_AREA` (código 1) sin tocar el proyecto: son números de otra zona o del otro
+hemisferio (17N declarada como 17S). El margen deja entrar Ecuador continental entero en 17S.
+
+**Cotas imposibles (RD-T3).** Una cota de más de 100 000 m en valor absoluto en un punto que entra al
+TIN, en un nodo de la malla que no es `sin_dato` o en una nube LAS da `E_TOPO_COTA` (código 3): es
+un «sin dato» sin declarar o una unidad equivocada, y no se recorta. El `sin_dato` de la malla se
+compara con tolerancia relativa (una millonésima): −9999,0001 con `sin_dato: -9999` es sin dato.
 
 **Topografía (F17-11, D18).** El levantamiento (PNEZD de estación total, DXF, LandXML, MDT) lo
 traduce un agente con `skills/redes-ingesta/references/topografia.md`, que clasifica cada punto

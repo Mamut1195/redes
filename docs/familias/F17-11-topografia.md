@@ -150,7 +150,7 @@ frente a 600 ms; 5k→20k ×5,2): ver §7 para la cifra en release.
 
 ## 8. Decisiones para el usuario
 
-1. **Datums admitidos.** Solo `egm2008`, `egm96`, `elipsoidal`, `no_declarado`. Un levantamiento
+1. **Datums admitidos.** Solo `egm2008`, `egm96`, `elipsoidal`, `nivelacion_igm` (D29), `no_declarado`. Un levantamiento
    de estación total enlazado a la red de nivelación nacional (IGM, mareógrafo de La Libertad) no
    es ninguno de esos: hoy entra como `no_declarado`. ¿Añadir `nacional` (o `local` con texto)?
 2. **Línea de quiebre que cita un punto `terreno`** se rechaza (`E_TOPO_REFERENCIA`): obliga a la

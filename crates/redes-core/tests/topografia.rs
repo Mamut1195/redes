@@ -452,6 +452,10 @@ fn an_inconsistent_grid_is_an_error() {
 fn a_survey_in_the_northern_hemisphere_enters() {
     let mut doc = square(vec![]);
     doc["crs"] = json!("EPSG:32618");
+    // Northings of the northern hemisphere: the square's own are 17S numbers (RD-T4).
+    for q in doc["puntos"].as_array_mut().unwrap() {
+        q["n"] = json!(q["n"].as_f64().unwrap() - 9_700_000.0);
+    }
     let mut p = Project::new("norte", "EPSG:32717");
     import_json(&mut p, "norte", &doc).expect("326NN is UTM WGS 84");
     assert_eq!(p.crs, "EPSG:32618");
@@ -568,6 +572,183 @@ fn an_undeclared_datum_against_a_declared_one_is_a_warning() {
         "{:?}",
         rep.avisos
     );
+}
+
+/// D29, RD-T2: Ecuador's national levelling network can be declared and is kept with the surface.
+#[test]
+fn a_survey_on_the_igm_levelling_network_enters_and_keeps_its_datum() {
+    let mut doc = square(vec![]);
+    doc["datum_vertical"] = json!("nivelacion_igm");
+    let mut p = Project::new("igm", "EPSG:32717");
+    let rep = import_json(&mut p, "igm", &doc).unwrap();
+    assert_eq!(rep.datum_vertical, "nivelacion_igm");
+    let t = p.terrain.as_ref().unwrap();
+    assert_eq!(t.vertical_datum, VerticalDatum::IgmLevelling);
+    assert!(t.vertical_datum.label().contains("IGM"));
+    assert!(VerticalDatum::keys_listed().contains("nivelacion_igm"));
+}
+
+fn import_named(p: &mut Project, surface: &str, doc: &Value) -> redes_core::survey::SurveyReport {
+    let path = write_temp(&format!("superficie-{surface}"), &doc.to_string());
+    let asked = redes_core::surfaces::SurfaceImport {
+        name: Some(surface.into()),
+        ..Default::default()
+    };
+    let rep = redes_core::survey::import_survey_into(
+        p,
+        &path,
+        &Default::default(),
+        &Default::default(),
+        &asked,
+    )
+    .unwrap();
+    let _ = std::fs::remove_file(&path);
+    rep
+}
+
+fn datum_mix_warnings(rep: &redes_core::survey::SurveyReport) -> Vec<&str> {
+    rep.coded_warnings
+        .iter()
+        .filter(|(code, _)| *code == redes_core::survey::DATUM_MIX)
+        .map(|(_, message)| message.as_str())
+        .collect()
+}
+
+/// RD-T1: a new surface is compared with every other one; Redes does not convert (D29).
+#[test]
+fn a_new_surface_in_another_datum_than_the_others_is_warned_of() {
+    let mut p = Project::new("superficies", "EPSG:32717");
+    let mut doc = square(vec![]);
+    doc["datum_vertical"] = json!("egm2008");
+    let first = import_named(&mut p, "existente", &doc);
+    assert!(datum_mix_warnings(&first).is_empty());
+    let same = import_named(&mut p, "proyectada", &doc);
+    assert!(
+        datum_mix_warnings(&same).is_empty(),
+        "same datum: no warning"
+    );
+
+    doc["datum_vertical"] = json!("nivelacion_igm");
+    let mixed = import_named(&mut p, "ampliacion", &doc);
+    let warnings = datum_mix_warnings(&mixed);
+    assert_eq!(warnings.len(), 2, "one per other surface: {warnings:?}");
+    assert!(
+        warnings[0].contains("existente") && warnings[0].contains("EGM2008"),
+        "{warnings:?}"
+    );
+    assert!(mixed.avisos.iter().any(|a| a.contains("no convierte")));
+    assert_eq!(p.surface_count(), 3, "the surface still goes in");
+
+    doc["datum_vertical"] = json!("no_declarado");
+    let replaced = import_named(&mut p, "ampliacion", &doc);
+    let warnings = datum_mix_warnings(&replaced);
+    assert_eq!(warnings.len(), 2, "not against the surface it replaces");
+    assert!(warnings.iter().all(|w| w.contains("no declara")));
+}
+
+/// RD-T3: a height no ground has is refused, of a point or of a grid node.
+#[test]
+fn an_impossible_height_is_e_topo_cota() {
+    let doc = square(vec![point(
+        "99",
+        760_005.0,
+        9_796_015.0,
+        1e6,
+        "TN",
+        "terreno",
+    )]);
+    let err = rejected("cota-1e6", &doc);
+    assert!(err.starts_with("E_TOPO_COTA:"), "{err}");
+    assert!(err.contains("99 (z 1000000)"), "{err}");
+
+    let at_limit = square(vec![point(
+        "98",
+        760_005.0,
+        9_796_015.0,
+        -1e5,
+        "TN",
+        "terreno",
+    )]);
+    let mut p = Project::new("limite", "EPSG:32717");
+    import_json(&mut p, "cota-limite", &at_limit).expect("100 000 m is still a height");
+
+    let excluded = square(vec![point(
+        "97",
+        760_005.0,
+        9_796_015.0,
+        -1e6,
+        "sin cota",
+        "excluido",
+    )]);
+    let mut p = Project::new("excluido", "EPSG:32717");
+    import_json(&mut p, "cota-excluida", &excluded).expect("an excluded point is not terrain");
+
+    let mut grid_doc = square(vec![]);
+    grid_doc["puntos"] = json!([]);
+    let mut values: Vec<f64> = (0..16).map(|k| 2500.0 + k as f64).collect();
+    values[6] = -1e6;
+    grid_doc["malla"] = grid(4, 4, values);
+    let err = rejected("malla-1e6", &grid_doc);
+    assert!(
+        err.starts_with("E_TOPO_COTA:") && err.contains("fila 2 columna 3"),
+        "{err}"
+    );
+}
+
+/// RD-T3: a no-data value written back through single precision is still no data.
+#[test]
+fn a_grid_value_next_to_the_nodata_sentinel_is_nodata() {
+    let mut doc = square(vec![]);
+    doc["puntos"] = json!([]);
+    let mut values: Vec<f64> = (0..16).map(|k| 2500.0 + k as f64).collect();
+    values[5] = -9999.0001;
+    let mut g = grid(4, 4, values.clone());
+    g["sin_dato"] = json!(-9999.0);
+    doc["malla"] = g;
+    let mut p = Project::new("centinela", "EPSG:32717");
+    let rep = import_json(&mut p, "centinela", &doc).unwrap();
+    assert!(
+        rep.avisos
+            .iter()
+            .any(|a| a.starts_with("1 nodo(s) de la malla sin dato")),
+        "{:?}",
+        rep.avisos
+    );
+    let lowest = p.terrain.as_ref().unwrap().points.iter().map(|q| q.z);
+    let lo = lowest.fold(f64::MAX, f64::min);
+    assert!(lo > 2000.0, "the sentinel is not a height: {lo}");
+
+    values[5] = -9998.9;
+    let mut g = grid(4, 4, values);
+    g["sin_dato"] = json!(-9999.0);
+    doc["malla"] = g;
+    let mut p = Project::new("cerca", "EPSG:32717");
+    let rep = import_json(&mut p, "cerca", &doc).unwrap();
+    assert!(
+        !rep.avisos.iter().any(|a| a.contains("sin dato")),
+        "10 cm from the sentinel is a height: {:?}",
+        rep.avisos
+    );
+}
+
+/// RD-T4: numbers of the other hemisphere under a UTM zone are refused before anything moves.
+#[test]
+fn coordinates_outside_the_area_of_use_are_e_crs_fuera_de_area() {
+    let mut doc = square(vec![]);
+    for q in doc["puntos"].as_array_mut().unwrap() {
+        q["n"] = json!(q["n"].as_f64().unwrap() - 9_700_000.0);
+    }
+    let err = rejected("hemisferio", &doc);
+    assert!(err.starts_with("E_CRS_FUERA_DE_AREA:"), "{err}");
+    assert!(
+        err.contains("EPSG:32717") && err.contains("hemisferio sur"),
+        "{err}"
+    );
+
+    let mut doc = square(vec![]);
+    doc["crs"] = json!("EPSG:32617");
+    let err = rejected("17n", &doc);
+    assert!(err.starts_with("E_CRS_FUERA_DE_AREA:"), "{err}");
 }
 
 // ---------------------------------------------------------------------------------------------

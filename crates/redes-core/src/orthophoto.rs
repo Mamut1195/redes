@@ -103,6 +103,12 @@ impl Georef {
     }
 }
 
+/// The map coordinates of the four outer corners of a `w` × `h` image.
+fn image_corners(georef: &Georef, w: u32, h: u32) -> [(f64, f64); 4] {
+    let (w, h) = (f64::from(w), f64::from(h));
+    [(0.0, 0.0), (w, 0.0), (0.0, h), (w, h)].map(|(u, v)| georef.to_map(u, v))
+}
+
 fn georef_error(what: impl std::fmt::Display) -> String {
     format!("E_ORTOFOTO_GEORREF: {what}")
 }
@@ -485,6 +491,12 @@ pub fn import_orthophoto(
     )?;
     let source_image = decode_image(&req.image)?;
     let (source_w, source_h) = source_image.dimensions();
+    let corners = image_corners(&georef, source_w, source_h);
+    crate::ingest::check_area_of_use(
+        &incoming.reprojection.source,
+        || corners.iter().map(|&(e, n)| ("esquina de la imagen", e, n)),
+        "la ortofoto",
+    )?;
     let reprojection = &incoming.reprojection;
     let placed = if reprojection.is_identity() && georef.is_north_up() {
         Placed {

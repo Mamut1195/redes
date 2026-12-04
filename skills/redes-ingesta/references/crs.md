@@ -40,6 +40,15 @@ código EPSG propio: si la entrega dice «SIRGAS-ECU UTM 17S», confirma con el 
 como SIRGAS 2000 (`31977`) **antes** de declararlo y anótalo en el informe (decisión del usuario,
 D25). Lo mismo vale para el CRS del proyecto: `redes proyecto nuevo` exige `--crs` y nunca supone uno.
 
+**Área de uso (RD-T4, D37).** Al importar un plan, una topografía o una ortofoto declarados en una
+zona UTM de la tabla, Redes comprueba que las coordenadas caen en el área de uso que EPSG publica
+para esa zona (su franja de 6° y su hemisferio, hasta 84°N u 80°S), con una zona vecina (6°) de
+margen al oeste, al este y al otro lado del ecuador: Ecuador continental se dibuja entero en 17S
+aunque el oriente cae en la franja de 18S y el norte pasa del ecuador. Fuera de eso →
+`E_CRS_FUERA_DE_AREA`: son números de otra zona, del otro hemisferio (17N declarada como 17S) u
+otro sistema (TMQ, un origen MAGNA-SIRGAS). No cambies la zona para que entre: pregunta cuál es.
+Los orígenes MAGNA-SIRGAS, los geográficos, las cadenas PROJ y los WKT no tienen área en Redes.
+
 ## 3. PSAD56 exige transformación
 
 EPSG publica varias PSAD56 → WGS 84 con resultados que difieren en metros. El usuario (o la

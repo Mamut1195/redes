@@ -296,8 +296,8 @@ pub struct CloudArgs {
     /// aplica sin pedirlo; queda en el sobre y en `fuentes`. Solo para LAS.
     #[arg(long)]
     pub paso: Option<f64>,
-    /// Datum vertical de la nube si no lo declara: egm2008, egm96, elipsoidal o no_declarado.
-    /// Solo para LAS.
+    /// Datum vertical de la nube si no lo declara: egm2008, egm96, elipsoidal, nivelacion_igm o
+    /// no_declarado. Solo para LAS.
     #[arg(long)]
     pub datum_vertical: Option<String>,
 }
@@ -308,7 +308,8 @@ impl CloudArgs {
             None => None,
             Some(key) => Some(serde_json::from_value(json!(key)).map_err(|_| {
                 format!(
-                    "--datum-vertical «{key}»: se espera egm2008, egm96, elipsoidal o no_declarado"
+                    "--datum-vertical «{key}»: se espera {}",
+                    redes_core::terrain::VerticalDatum::keys_listed()
                 )
             })?),
         };
@@ -1666,6 +1667,9 @@ fn esquema(filtro: Option<&str>) -> Envelope {
                 "autoridad": t.authority, "exactitud_m": t.accuracy_m, "area": t.area,
             })).collect::<Vec<_>>(),
         },
+        "datums_verticales": redes_core::terrain::VerticalDatum::ALL.iter().map(|d| json!({
+            "clave": d.key(), "nombre": d.label(),
+        })).collect::<Vec<_>>(),
         "codigos_error": CODIGOS
             .iter()
             .chain(observaciones::CODIGOS)
@@ -1673,6 +1677,7 @@ fn esquema(filtro: Option<&str>) -> Envelope {
             .chain(hornear::CODIGOS)
             .chain(superficie::CODIGOS)
             .chain(terrain_quality::WARNING_CODES)
+            .chain(redes_core::survey::WARNING_CODES)
             .chain(redes_core::orthophoto::WARNING_CODES)
             .collect::<Vec<_>>()
     }))
@@ -1784,9 +1789,19 @@ const CODIGOS: &[(&str, &str, i32)] = &[
         1,
     ),
     (
+        "E_CRS_FUERA_DE_AREA",
+        "importar plan, topografía u ortofoto: coordenadas fuera del área de uso de EPSG de la zona UTM declarada, con una zona vecina (6°) de margen al oeste, al este y al otro lado del ecuador: números de otra zona, de otro hemisferio u otro sistema",
+        1,
+    ),
+    (
         "E_DATUM",
         "el datum vertical declarado no es el de la red o el terreno del proyecto: Redes no convierte cotas entre datums",
         1,
+    ),
+    (
+        "E_TOPO_COTA",
+        "topografía o nube LAS: una cota de más de 100 000 m en valor absoluto (un «sin dato» no declarado o cotas en otra unidad); no se recorta",
+        3,
     ),
     (
         "E_TOPO_PUNTO",
@@ -2045,6 +2060,7 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
                     "Use solo los campos del contrato (skills/redes-ingesta/references/plan.md §2); el mensaje sugiere el nombre válido más parecido."
                 }
                 "E_CRS" => CRS_HINT,
+                "E_CRS_FUERA_DE_AREA" => AREA_HINT,
                 "E_DATUM" => DATUM_HINT,
                 _ => {
                     "Revise el archivo. Los formatos ajenos se adaptan con la skill `skills/redes-ingesta` y entran como `redes.plan/1`."
@@ -2059,7 +2075,9 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
 }
 
 pub const CRS_HINT: &str = "Declare el CRS de la entrega (en el plan `proyecto.crs`, en la topografía `crs`, o con --crs): un código EPSG de la tabla (`redes esquema`, docs/04), una cadena PROJ o un WKT; Redes reproyecta al CRS del proyecto. Desde o hacia PSAD56 diga también la transformación publicada (`transformacion` o --transformacion, p. ej. EPSG:3990 del IGM Ecuador). Si la entrega no dice su CRS o su datum, pregunte a quien la hizo: nunca se supone.";
-const DATUM_HINT: &str = "Declare el mismo datum vertical (`datum_vertical`: egm2008, egm96, elipsoidal o no_declarado) en el plan y en la topografía. Redes no convierte cotas entre datums: conviértalas en origen (p. ej. con el modelo de geoide) y vuelva a escribir el archivo.";
+const DATUM_MIX_HINT: &str = "Cada superficie se dibuja con sus cotas, pero Redes no convierte entre datums verticales (D29): no compare cotas de superficies en datums distintos. Declare el datum de cada levantamiento (`datum_vertical`) o conviértalo en origen.";
+const AREA_HINT: &str = "Las coordenadas no caen en la zona del CRS declarado: compruebe la zona y el hemisferio (17S y 17N no son intercambiables) o si la entrega está en otro sistema (TMQ, un origen MAGNA-SIRGAS…). Pregunte a quien la hizo; nunca se supone (references/crs.md).";
+const DATUM_HINT: &str = "Declare el mismo datum vertical (`datum_vertical`: egm2008, egm96, elipsoidal, nivelacion_igm o no_declarado) en el plan y en la topografía. Redes no convierte cotas entre datums: conviértalas en origen (p. ej. con el modelo de geoide) y vuelva a escribir el archivo.";
 
 const CLOUD_HINT: &str = "--clases, --paso y --datum-vertical son solo para nubes LAS: clases ASPRS de 0 a 255 separadas por comas, --paso en metros mayor que 0 sobre una nube en un CRS proyectado (docs/04).";
 
@@ -2113,12 +2131,24 @@ fn import_survey(
                     "redes vista --salida vista.svg"
                 }
             }))
-            .with_diagnostics(rep.calidad.warnings()),
+            .with_diagnostics(
+                rep.calidad
+                    .warnings()
+                    .into_iter()
+                    .chain(rep.coded_warnings.iter().map(|(code, msg)| {
+                        Diagnostic::new(code, Severity::Warning, msg.clone()).hint(DATUM_MIX_HINT)
+                    }))
+                    .collect(),
+            ),
         Err(e) => {
             let code = e.split(':').next().unwrap_or("E_FMT_PARSE").to_string();
             let pista = match code.as_str() {
                 "E_CRS" => CRS_HINT,
+                "E_CRS_FUERA_DE_AREA" => AREA_HINT,
                 "E_DATUM" => DATUM_HINT,
+                "E_TOPO_COTA" => {
+                    "Una cota así no es terreno: si la malla usa un valor «sin dato» (−9999, −32768…), declárelo en `malla.sin_dato`; si los puntos vienen en otra unidad, conviértalos a metros en la traducción (references/topografia.md). Redes no recorta ni descarta cotas."
+                }
                 "E_SUPERFICIE_NO_EXISTE" | "E_SUPERFICIE_AMBIGUA" | "E_SUPERFICIE_NOMBRE" => {
                     "Vea las superficies con `redes superficie listar`; --superficie crea una nueva si no se pide --agregar."
                 }
@@ -2191,6 +2221,7 @@ fn import_orthophoto(
             let code = e.split(':').next().unwrap_or("E_ORTOFOTO").to_string();
             let hint = match code.as_str() {
                 "E_CRS" => CRS_HINT,
+                "E_CRS_FUERA_DE_AREA" => AREA_HINT,
                 "E_ORTOFOTO_GEORREF" => {
                     "La ortofoto necesita su georreferencia: el world file que entregó quien la hizo (.pgw, .jgw, .tfw o .wld junto a la imagen, o --world) o un GeoTIFF con sus etiquetas. Si no la trae, pídala (o gdal_translate -of GTiff desde el original georreferenciado); Redes no la supone ni la ajusta a ojo."
                 }

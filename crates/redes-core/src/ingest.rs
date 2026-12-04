@@ -274,6 +274,61 @@ pub(crate) fn check_coordinates<'a>(
     })
 }
 
+/// How far past its EPSG area of use a UTM zone is still accepted: one neighbouring zone. Ecuador
+/// draws all of its mainland in 17S, which reaches into 18S and north of the equator (D37).
+pub const AREA_OF_USE_MARGIN_DEG: f64 = 6.0;
+
+/// Coordinates that fall outside the declared CRS's area of use, beyond the margin of
+/// [`AREA_OF_USE_MARGIN_DEG`]: another zone's or another hemisphere's numbers under this CRS
+/// (RD-T4). Only the corners of the extent are unprojected unless one of them falls outside.
+pub(crate) fn check_area_of_use<'a, I>(
+    source: &Crs,
+    points: impl Fn() -> I,
+    origen: &str,
+) -> Result<(), String>
+where
+    I: Iterator<Item = (&'a str, f64, f64)>,
+{
+    let Some(area) = source.area_of_use() else {
+        return Ok(());
+    };
+    let inside = |e: f64, n: f64| {
+        let (lon, lat) = source.to_geographic(e, n);
+        area.contains_with_margin(lon, lat, AREA_OF_USE_MARGIN_DEG)
+    };
+    let Some(extent) = points().fold(None, |b: Option<[f64; 4]>, (_, e, n)| {
+        Some(b.map_or([e, n, e, n], |[e0, n0, e1, n1]| {
+            [e0.min(e), n0.min(n), e1.max(e), n1.max(n)]
+        }))
+    }) else {
+        return Ok(());
+    };
+    let [e0, n0, e1, n1] = extent;
+    if [(e0, n0), (e0, n1), (e1, n0), (e1, n1)]
+        .iter()
+        .all(|&(e, n)| inside(e, n))
+    {
+        return Ok(());
+    }
+    let outside: Vec<String> = points()
+        .filter(|&(_, e, n)| !inside(e, n))
+        .take(3)
+        .map(|(what, e, n)| {
+            let (lon, lat) = source.to_geographic(e, n);
+            format!("{what} ({e}, {n}) → lon {lon:.3}, lat {lat:.3}")
+        })
+        .collect();
+    if outside.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "E_CRS_FUERA_DE_AREA: {origen} declara {} y trae coordenadas fuera de su área de uso (EPSG: {}; Redes admite {AREA_OF_USE_MARGIN_DEG}° de margen): {}. Son números de otra zona, de otro hemisferio u otro sistema: compruebe el CRS declarado",
+        source.id,
+        area.describe(),
+        outside.join(", ")
+    ))
+}
+
 /// Every plan coordinate, named for the messages.
 fn plan_coordinates(plan: &Plan) -> impl Iterator<Item = (&str, f64, f64)> {
     let terrain = plan
@@ -860,6 +915,11 @@ fn import_plan_into(
     check_coordinates(
         &incoming.reprojection.source,
         plan_coordinates(&plan),
+        "el plan",
+    )?;
+    check_area_of_use(
+        &incoming.reprojection.source,
+        || plan_coordinates(&plan),
         "el plan",
     )?;
     reproject_plan(&mut plan, &incoming);
@@ -1947,6 +2007,28 @@ pub(crate) fn today() -> String {
 
 #[cfg(test)]
 mod tests {
+    /// RD-T4: the corners of the extent are a shortcut; a corner outside while every point is
+    /// inside is not an error (the band is curved in the grid).
+    #[test]
+    fn only_points_outside_the_area_of_use_are_an_error() {
+        let utm = crate::crs::Crs::from_epsg(32717).unwrap();
+        let east = utm.from_geographic(-72.2, -1.0);
+        let south = utm.from_geographic(-81.0, -60.0);
+        let (lon, _) = utm.to_geographic(east.0, south.1);
+        assert!(lon > -72.0, "the corner is outside the band: {lon}");
+        let points = [("este", east.0, east.1), ("sur", south.0, south.1)];
+        super::check_area_of_use(&utm, || points.into_iter(), "la prueba").unwrap();
+
+        let far = utm.from_geographic(-71.5, -1.0);
+        let points = [("este", far.0, far.1), ("sur", south.0, south.1)];
+        let err = super::check_area_of_use(&utm, || points.into_iter(), "la prueba").unwrap_err();
+        assert!(err.starts_with("E_CRS_FUERA_DE_AREA: la prueba"), "{err}");
+        assert!(
+            err.contains("lon -71.500") && !err.contains("lat -60"),
+            "{err}"
+        );
+    }
+
     /// El subtipo por defecto debe existir en su familia (ADV-03).
     #[test]
     fn el_subtipo_por_defecto_existe_en_todas_las_familias() {

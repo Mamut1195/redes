@@ -459,24 +459,126 @@ pub fn epsg_code(text: &str) -> Option<u32> {
     digits.trim().parse().ok()
 }
 
+/// The UTM zone and hemisphere (`true`: south) of a UTM code of the table.
+fn utm_zone_of(code: u32) -> Option<(u32, bool)> {
+    match code {
+        32601..=32660 => Some((code - 32600, false)),
+        32701..=32760 => Some((code - 32700, true)),
+        31965..=31976 => Some((code - 31965 + 11, false)),
+        31977..=31985 => Some((code - 31977 + 17, true)),
+        31992 => Some((17, true)),
+        24817..=24821 => Some((code - 24817 + 17, false)),
+        24877..=24882 => Some((code - 24877 + 17, true)),
+        _ => None,
+    }
+}
+
+/// Where a CRS may be used, in degrees on its own datum: a longitude band around a central
+/// meridian and a latitude range.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AreaOfUse {
+    pub central_lon: f64,
+    pub half_width_lon: f64,
+    pub south: f64,
+    pub north: f64,
+}
+
+/// Latitude limits of UTM in the EPSG area of use of its zones: 84°N, 80°S (UPS beyond).
+const UTM_NORTH_LIMIT: f64 = 84.0;
+const UTM_SOUTH_LIMIT: f64 = -80.0;
+
+impl AreaOfUse {
+    /// The EPSG area of use of a UTM zone: «between X°W and Y°W, {northern hemisphere between
+    /// equator and 84°N | southern hemisphere between 80°S and equator}» (EPSG:326NN, 327NN).
+    /// SIRGAS and PSAD56 zones publish the same band and hemisphere, restricted to their region:
+    /// this is the band, so it never refuses what EPSG allows.
+    fn utm(zone: u32, south: bool) -> AreaOfUse {
+        let (lo, hi) = if south {
+            (UTM_SOUTH_LIMIT, 0.0)
+        } else {
+            (0.0, UTM_NORTH_LIMIT)
+        };
+        AreaOfUse {
+            central_lon: TmParams::utm(zone, south).lon0,
+            half_width_lon: 3.0,
+            south: lo,
+            north: hi,
+        }
+    }
+
+    /// `lon`, `lat` inside the area widened by `margin_deg` to the west, the east and across the
+    /// equator; never past the polar limits, where UTM is not defined.
+    pub fn contains_with_margin(&self, lon: f64, lat: f64, margin_deg: f64) -> bool {
+        if !(lon.is_finite() && lat.is_finite()) {
+            return false;
+        }
+        let from_centre = (lon - self.central_lon + 540.0).rem_euclid(360.0) - 180.0;
+        let south = if self.south == 0.0 {
+            -margin_deg
+        } else {
+            self.south
+        };
+        let north = if self.north == 0.0 {
+            margin_deg
+        } else {
+            self.north
+        };
+        from_centre.abs() <= self.half_width_lon + margin_deg && (south..=north).contains(&lat)
+    }
+
+    /// For messages: `84°O–78°O, hemisferio sur (80°S–ecuador)`.
+    pub fn describe(&self) -> String {
+        let lon = |l: f64| {
+            if l < 0.0 {
+                format!("{}°O", -l)
+            } else {
+                format!("{l}°E")
+            }
+        };
+        let band = format!(
+            "{}–{}",
+            lon(self.central_lon - self.half_width_lon),
+            lon(self.central_lon + self.half_width_lon)
+        );
+        if self.north == 0.0 {
+            format!("{band}, hemisferio sur ({}°S–ecuador)", -self.south)
+        } else {
+            format!("{band}, hemisferio norte (ecuador–{}°N)", self.north)
+        }
+    }
+}
+
+impl Crs {
+    /// The EPSG area of use, for the UTM codes of the table (RD-T4). `None` for the rest: a
+    /// geographic CRS, a MAGNA-SIRGAS origin, a PROJ string or a WKT carry no area here.
+    pub fn area_of_use(&self) -> Option<AreaOfUse> {
+        let (zone, south) = utm_zone_of(self.epsg()?)?;
+        Some(AreaOfUse::utm(zone, south))
+    }
+}
+
 fn table_entry(code: u32) -> Option<(String, DatumId, Projection)> {
     use DatumId::*;
-    let utm = |datum: &str, zone: u32, south: bool| {
-        (
-            format!("{datum} / UTM zone {zone}{}", if south { 'S' } else { 'N' }),
-            Projection::TransverseMercator(TmParams::utm(zone, south)),
-        )
-    };
+    if let Some((zone, south)) = utm_zone_of(code) {
+        let datum = match code {
+            32601..=32760 => Wgs84,
+            31965..=31985 => Sirgas2000,
+            31992 => Sirgas1995,
+            _ => Psad56,
+        };
+        let name = format!(
+            "{} / UTM zone {zone}{}",
+            datum.name(),
+            if south { 'S' } else { 'N' }
+        );
+        let projection = Projection::TransverseMercator(TmParams::utm(zone, south));
+        return Some((name, datum, projection));
+    }
     let geographic = |name: &str| (name.to_string(), Projection::Geographic);
     let (datum, (name, projection)) = match code {
         4326 => (Wgs84, geographic("WGS 84")),
-        32601..=32660 => (Wgs84, utm("WGS 84", code - 32600, false)),
-        32701..=32760 => (Wgs84, utm("WGS 84", code - 32700, true)),
         4674 => (Sirgas2000, geographic("SIRGAS 2000")),
-        31965..=31976 => (Sirgas2000, utm("SIRGAS 2000", code - 31965 + 11, false)),
-        31977..=31985 => (Sirgas2000, utm("SIRGAS 2000", code - 31977 + 17, true)),
         4170 => (Sirgas1995, geographic("SIRGAS 1995")),
-        31992 => (Sirgas1995, utm("SIRGAS 1995", 17, true)),
         4686 => (MagnaSirgas, geographic("MAGNA-SIRGAS")),
         3114..=3118 => (MagnaSirgas, magna_origin(code - 3114, false)),
         20046 => (MagnaSirgas2018, geographic("MAGNA-SIRGAS 2018")),
@@ -495,8 +597,6 @@ fn table_entry(code: u32) -> Option<(String, DatumId, Projection)> {
             ),
         ),
         4248 => (Psad56, geographic("PSAD56")),
-        24817..=24821 => (Psad56, utm("PSAD56", code - 24817 + 17, false)),
-        24877..=24882 => (Psad56, utm("PSAD56", code - 24877 + 17, true)),
         _ => return None,
     };
     Some((name, datum, projection))

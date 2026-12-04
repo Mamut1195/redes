@@ -282,6 +282,38 @@ fn the_crs_is_declared_never_assumed() {
     assert!(err.starts_with("E_ORTOFOTO"), "{err}");
 }
 
+/// RD-T4: a photo whose world file holds 17N numbers is not placed under 17S.
+#[test]
+fn a_photo_outside_the_area_of_use_of_its_crs_is_refused() {
+    let dir = temp_dir("fuera-de-area");
+    let mut p = crate::demo_city::ciudad();
+    let png = dir.join("norte.png");
+    RgbaImage::from_pixel(10, 10, image::Rgba([1, 2, 3, 255]))
+        .save(&png)
+        .unwrap();
+    write_world(
+        &png.with_extension("pgw"),
+        &Georef {
+            a: 1.0,
+            d: 0.0,
+            b: 0.0,
+            e: -1.0,
+            c: 758_000.0,
+            f: 97_000.0,
+        },
+    );
+    let err = import_orthophoto(
+        &mut p,
+        &dir.join("p.redes"),
+        &request(&png, Some("EPSG:32717")),
+        false,
+    )
+    .unwrap_err();
+    assert!(err.starts_with("E_CRS_FUERA_DE_AREA:"), "{err}");
+    assert!(err.contains("esquina de la imagen"), "{err}");
+    assert!(p.ortofoto.is_none());
+}
+
 fn write_geotiff(path: &Path, epsg: u16, west: f64, north: f64, px: f64) {
     use tiff::encoder::{TiffEncoder, colortype::RGB8};
     use tiff::tags::Tag;

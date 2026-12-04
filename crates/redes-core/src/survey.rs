@@ -12,7 +12,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::geom::P2;
 use crate::ingest::{
-    IncomingCrs, SourceCrs, check_coordinates, check_vertical_datum, incoming_crs,
+    IncomingCrs, SourceCrs, check_area_of_use, check_coordinates, check_vertical_datum,
+    incoming_crs,
 };
 use crate::las::{LasOptions, LasReport};
 use crate::model::{Fuente, Project};
@@ -38,6 +39,22 @@ const SAME_HEIGHT_M: f64 = 0.001;
 const GRID_NODES_MAX: usize = 16_000_000;
 /// Examples listed in an error message; the count says how many there are in all.
 const EXAMPLES: usize = 8;
+/// No ground lies 100 km above or below its datum: a height past this is an undeclared no-data
+/// value or a unit slip, never terrain (RD-T3).
+const MAX_ABS_HEIGHT_M: f64 = 1e5;
+/// A grid value this close to `sin_dato`, relative to it, is that sentinel: a DEM exported through
+/// single precision writes −9999 back as −9999.0001 (RD-T3).
+const NODATA_RELATIVE_TOLERANCE: f64 = 1e-6;
+
+/// A new surface whose vertical datum is not that of another surface of the project (RD-T1).
+pub const DATUM_MIX: &str = "W_DATUM_SUPERFICIES";
+
+/// The warnings a survey import gives with a code, for `redes esquema`.
+pub const WARNING_CODES: &[(&str, &str, i32)] = &[(
+    DATUM_MIX,
+    "importar topografia: la superficie declara otro datum vertical que otra superficie del proyecto, o una de las dos no lo declara; se importa, pero Redes no convierte entre datums (D29) y sus cotas no casan entre sí",
+    0,
+)];
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -101,7 +118,7 @@ pub struct ElevationGrid {
 
 impl ElevationGrid {
     fn has_height(&self, z: f64) -> bool {
-        z.is_finite() && self.nodata.is_none_or(|nd| z != nd)
+        z.is_finite() && self.nodata.is_none_or(|nd| !is_nodata(z, nd))
     }
 
     fn geometry(&self) -> crate::grid_tin::GridGeometry {
@@ -134,6 +151,10 @@ impl ElevationGrid {
         }
         Ok(())
     }
+}
+
+fn is_nodata(z: f64, nodata: f64) -> bool {
+    (z - nodata).abs() <= NODATA_RELATIVE_TOLERANCE * nodata.abs().max(1.0)
 }
 
 /// What the import read and built, for the CLI envelope.
@@ -170,6 +191,9 @@ pub struct SurveyReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub las: Option<LasReport>,
     pub avisos: Vec<String>,
+    /// The warnings with a code ([`WARNING_CODES`]); the CLI gives them as diagnostics.
+    #[serde(skip)]
+    pub coded_warnings: Vec<(&'static str, String)>,
     /// Quality and density of the survey (F21-04); the CLI puts it in its own `calidad` block.
     #[serde(skip)]
     pub calidad: SurveyQuality,
@@ -264,6 +288,10 @@ pub fn import_terrain(
         terrain.name = name;
     }
     report.superficie = terrain.name.clone();
+    for (code, message) in vertical_datum_mix(p, &terrain) {
+        report.avisos.push(message.clone());
+        report.coded_warnings.push((code, message));
+    }
     terrain.ensure_pyramid();
     stage_done("piramide");
     p.crs = incoming.project_crs.clone();
@@ -305,6 +333,33 @@ pub fn import_terrain(
     }
     p.commit("importar topografia");
     Ok(report)
+}
+
+/// The project's other surfaces whose heights are not in `incoming`'s vertical datum. Redes does
+/// not convert between datums (D29): the mix is said, and the surface still goes in, since each
+/// one is drawn with its own heights (RD-T1).
+fn vertical_datum_mix(p: &Project, incoming: &Terrain) -> Vec<(&'static str, String)> {
+    let new = incoming.vertical_datum;
+    p.surfaces()
+        .map(|(t, _)| t)
+        .filter(|t| t.name != incoming.name && t.vertical_datum != new)
+        .map(|t| {
+            let other = t.vertical_datum;
+            let why = if new.is_declared() && other.is_declared() {
+                "Redes no convierte entre datums verticales (D29): sus cotas no casan entre sí; convierta en origen o declare el mismo datum"
+            } else {
+                "una de las dos no declara datum vertical: no se puede comprobar que sus cotas casen"
+            };
+            let message = format!(
+                "la superficie «{}» está en {} y la superficie «{}» en {}: {why}",
+                incoming.name,
+                new.label(),
+                t.name,
+                other.label()
+            );
+            (DATUM_MIX, message)
+        })
+        .collect()
 }
 
 /// A delivery read into the contract, with the `--crs` left to apply and what it warned of.
@@ -405,6 +460,17 @@ fn terrain_from(
             .chain(grid_origin),
         ORIGIN,
     )?;
+    check_area_of_use(
+        &incoming.reprojection.source,
+        || {
+            file.points
+                .iter()
+                .map(|q| (q.number, q.e, q.n))
+                .chain(grid_origin)
+        },
+        ORIGIN,
+    )?;
+    check_heights(&file)?;
     if !incoming.reprojection.is_identity() {
         if file.grid.is_some() {
             return Err(format!(
@@ -498,6 +564,42 @@ fn terrain_from(
     report.calidad_ms = t0.elapsed().as_secs_f64() * 1000.0;
     stage_done("calidad");
     Ok((terrain, report, incoming))
+}
+
+/// Heights no ground can have: of the points that enter the TIN, and of the grid nodes that are
+/// not `sin_dato` (RD-T3). A LAS cloud comes through here too, as survey points.
+fn check_heights(file: &SurveyFile) -> Result<(), String> {
+    let impossible = |z: f64| z.abs() > MAX_ABS_HEIGHT_M;
+    let mut found: Vec<String> = file
+        .points
+        .iter()
+        .filter(|q| q.class.enters_tin() && impossible(q.z))
+        .map(|q| format!("{} (z {})", q.number, q.z))
+        .collect();
+    if let Some(grid) = &file.grid {
+        let cols = grid.cols.max(1);
+        found.extend(
+            grid.values
+                .iter()
+                .enumerate()
+                .filter(|&(_, &z)| grid.has_height(z) && impossible(z))
+                .map(|(i, z)| {
+                    format!(
+                        "malla fila {} columna {} (z {z})",
+                        i / cols + 1,
+                        i % cols + 1
+                    )
+                }),
+        );
+    }
+    if found.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "E_TOPO_COTA: {} cota(s) imposibles, de más de {MAX_ABS_HEIGHT_M} m en valor absoluto: {}. Suele ser un valor «sin dato» que no se declaró (`sin_dato` de la malla) o cotas en otra unidad; corríjalo en la traducción, nunca se recorta",
+        found.len(),
+        examples(&found)
+    ))
 }
 
 /// The TIN of a delivery and what the survey keeps of how it was built.

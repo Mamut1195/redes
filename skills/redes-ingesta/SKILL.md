@@ -119,7 +119,7 @@ sus `.plan.json`.
   reconocerlos: `.prj`, carátula, magnitudes). PSAD56 exige además la **transformación**
   publicada que use el proyecto (`EPSG:3990` del IGM Ecuador u otra, §3). TMQ y otras
   transversas locales: pide su definición oficial.
-- **Datum vertical** de las cotas (`egm2008`, `egm96`, `elipsoidal` o `no_declarado`) si el
+- **Datum vertical** de las cotas (`egm2008`, `egm96`, `elipsoidal`, `nivelacion_igm` o `no_declarado`) si el
   origen no lo dice; nunca lo supongas (`references/topografia.md` §5).
 - **Sistema**: pluvial, sanitario o combinado, si el archivo no lo deja claro.
 - **Subtipo por defecto** de cada grupo: tipo de tubería en EPANET (conducción, distribución,

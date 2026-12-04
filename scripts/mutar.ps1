@@ -3126,6 +3126,119 @@ $mutaciones = @(
         Prueba = "the_plant_shape_does_not_follow_its_flow"
         Que = "inventar la planta de una planta de tratamiento sin largo ni ancho (RD-M4)"
     }
+    @{
+        Nombre = "datum-superficies-sin-comparar"
+        Archivo = "crates/redes-core/src/survey.rs"
+        Patron = '\.filter\(\|t\| t\.name != incoming\.name && t\.vertical_datum != new\)'
+        Reemplazo = '.filter(|_| false)'
+        Destino = "topografia"
+        Prueba = "a_new_surface_in_another_datum_than_the_others_is_warned_of"
+        Que = "no comparar el datum vertical de una superficie nueva con las demas (RD-T1)"
+    }
+    @{
+        Nombre = "datum-contra-la-que-reemplaza"
+        Archivo = "crates/redes-core/src/survey.rs"
+        Patron = '\.filter\(\|t\| t\.name != incoming\.name && '
+        Reemplazo = '.filter(|t| '
+        Destino = "topografia"
+        Prueba = "a_new_surface_in_another_datum_than_the_others_is_warned_of"
+        Que = "avisar del datum contra la propia superficie que la importacion reemplaza (RD-T1)"
+    }
+    @{
+        Nombre = "nivelacion-igm-otra-clave"
+        Archivo = "crates/redes-core/src/terrain.rs"
+        Patron = '#\[serde\(rename = "nivelacion_igm"\)\]'
+        Reemplazo = '#[serde(rename = "nivelacion-igm")]'
+        Destino = "topografia"
+        Prueba = "a_survey_on_the_igm_levelling_network_enters_and_keeps_its_datum"
+        Que = "no leer el datum nivelacion_igm del archivo (RD-T2, D29)"
+    }
+    @{
+        Nombre = "cota-imposible-sin-mirar"
+        Archivo = "crates/redes-core/src/survey.rs"
+        Patron = 'let impossible = \|z: f64\| z\.abs\(\) > MAX_ABS_HEIGHT_M;'
+        Reemplazo = 'let impossible = |_z: f64| false;'
+        Destino = "topografia"
+        Prueba = "an_impossible_height_is_e_topo_cota"
+        Que = "dejar entrar al TIN cotas de mas de 100 km (RD-T3)"
+    }
+    @{
+        Nombre = "cota-de-punto-excluido"
+        Archivo = "crates/redes-core/src/survey.rs"
+        Patron = '\.filter\(\|q\| q\.class\.enters_tin\(\) && impossible\(q\.z\)\)'
+        Reemplazo = '.filter(|q| impossible(q.z))'
+        Destino = "topografia"
+        Prueba = "an_impossible_height_is_e_topo_cota"
+        Que = "rechazar por su cota un punto excluido, que no es terreno (RD-T3)"
+    }
+    @{
+        Nombre = "cota-de-nube-sin-mirar"
+        Archivo = "crates/redes-core/src/survey.rs"
+        Patron = 'check_heights\(&file\)\?;'
+        Reemplazo = ''
+        Prueba = "a_ground_point_with_an_impossible_height_is_e_topo_cota"
+        Que = "no mirar las cotas de una nube LAS ni de un levantamiento (RD-T3)"
+    }
+    @{
+        Nombre = "centinela-exacto"
+        Archivo = "crates/redes-core/src/survey.rs"
+        Patron = '!is_nodata\(z, nd\)'
+        Reemplazo = 'z != nd'
+        Destino = "topografia"
+        Prueba = "a_grid_value_next_to_the_nodata_sentinel_is_nodata"
+        Que = "comparar el sin_dato de la malla con igualdad exacta (RD-T3)"
+    }
+    @{
+        Nombre = "centinela-tolerancia-absoluta"
+        Archivo = "crates/redes-core/src/survey.rs"
+        Patron = 'NODATA_RELATIVE_TOLERANCE \* nodata\.abs\(\)\.max\(1\.0\)'
+        Reemplazo = '0.5'
+        Destino = "topografia"
+        Prueba = "a_grid_value_next_to_the_nodata_sentinel_is_nodata"
+        Que = "tomar por sin_dato una cota a 10 cm del centinela (RD-T3)"
+    }
+    @{
+        Nombre = "area-de-uso-sin-mirar"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'let Some\(area\) = source\.area_of_use\(\) else \{'
+        Reemplazo = 'let Some(area) = None::<crate::crs::AreaOfUse> else {'
+        Destino = "topografia"
+        Prueba = "coordinates_outside_the_area_of_use_are_e_crs_fuera_de_area"
+        Que = "no comprobar el area de uso del CRS declarado (RD-T4)"
+    }
+    @{
+        Nombre = "area-de-uso-solo-esquinas"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = '    if outside\.is_empty\(\) \{\r?\n        return Ok\(\(\)\);'
+        Reemplazo = '    if false {
+        return Ok(());'
+        Prueba = "only_points_outside_the_area_of_use_are_an_error"
+        Que = "rechazar por las esquinas del rectangulo aunque ningun punto quede fuera (RD-T4)"
+    }
+    @{
+        Nombre = "area-de-uso-ortofoto"
+        Archivo = "crates/redes-core/src/orthophoto.rs"
+        Patron = 'let corners = image_corners\(&georef, source_w, source_h\);'
+        Reemplazo = 'let corners: [(f64, f64); 0] = [];'
+        Prueba = "a_photo_outside_the_area_of_use_of_its_crs_is_refused"
+        Que = "colocar una ortofoto con numeros de otra zona sin mirar el area de uso (RD-T4)"
+    }
+    @{
+        Nombre = "area-sin-margen-ecuador"
+        Archivo = "crates/redes-core/src/crs.rs"
+        Patron = '\{\s+-margin_deg\s+\}'
+        Reemplazo = '{ 0.0 }'
+        Prueba = "the_margin_widens_the_band_and_the_equator_side_but_not_the_pole"
+        Que = "no dar margen al otro lado del ecuador: el norte de Ecuador en 17S quedaria fuera (RD-T4, D37)"
+    }
+    @{
+        Nombre = "zona-utm-sirgas-sur"
+        Archivo = "crates/redes-core/src/crs.rs"
+        Patron = '31977\.\.=31985 => Some\(\(code - 31977 \+ 17, true\)\)'
+        Reemplazo = '31977..=31985 => Some((code - 31977 + 18, true))'
+        Prueba = "utm_codes_carry_the_epsg_band_and_hemisphere_of_their_zone"
+        Que = "dar a SIRGAS 2000 / UTM sur la zona siguiente (RD-T4)"
+    }
 )
 
 $sobrevivieron = @()

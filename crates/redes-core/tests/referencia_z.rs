@@ -18,8 +18,8 @@ fn project(pipes: &str) -> (Project, redes_core::ingest::ImportReport) {
     {
         nodes.push_str(&format!(
             r#"{{ "tipo": "nodo", "codigo": "N{k}", "familia": "comun.accesorio", "subtipo": "union",
-                 "e": {}, "n": 2000.0, "cota_eje": 100.0, "cota_terreno": 102.0 }},"#,
-            1000.0 + x
+                 "e": {}, "n": 9782000.0, "cota_eje": 100.0, "cota_terreno": 102.0 }},"#,
+            761000.0 + x
         ));
     }
     let plan = format!(
@@ -34,7 +34,7 @@ fn project(pipes: &str) -> (Project, redes_core::ingest::ImportReport) {
     let mut p = Project::new("d27", "EPSG:32717");
     let rep = redes_core::ingest::import_plan(&mut p, &path).expect("imports");
     let _ = std::fs::remove_file(&path);
-    p.origin = redes_core::geom::P2::new(1000.0, 2000.0);
+    p.origin = redes_core::geom::P2::new(761000.0, 9782000.0);
     (p, rep)
 }
 
@@ -56,7 +56,8 @@ fn drawn_axis_height(p: &Project, code: &str) -> f64 {
     axis[axis.len() / 2][2]
 }
 
-const WITH_Z: &str = r#", "vertices": [[1100.0, 2000.0, 100.0], [1140.0, 2000.0, 100.0]]"#;
+const WITH_Z: &str =
+    r#", "vertices": [[761100.0, 9782000.0, 100.0], [761140.0, 9782000.0, 100.0]]"#;
 
 #[test]
 fn each_reference_places_the_pipe_at_its_own_height() {

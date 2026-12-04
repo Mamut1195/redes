@@ -368,3 +368,80 @@ fn the_table_names_each_zone_as_epsg_does() {
     assert_eq!(name(32760), "WGS 84 / UTM zone 60S");
     assert!(Crs::from_epsg(31986).is_err() && Crs::from_epsg(24883).is_err());
 }
+
+/// RD-T4: the EPSG area of use of the UTM codes is the zone's band and its hemisphere; the rest
+/// carry none.
+#[test]
+fn utm_codes_carry_the_epsg_band_and_hemisphere_of_their_zone() {
+    let area = |code: u32| Crs::from_epsg(code).unwrap().area_of_use();
+    for code in [32717, 31977, 31992, 24877] {
+        let a = area(code).unwrap();
+        assert_eq!((a.central_lon, a.half_width_lon), (-81.0, 3.0), "{code}");
+        assert_eq!((a.south, a.north), (-80.0, 0.0), "{code}");
+    }
+    for code in [32617, 31971, 24817] {
+        let a = area(code).unwrap();
+        assert_eq!(
+            (a.central_lon, a.south, a.north),
+            (-81.0, 0.0, 84.0),
+            "{code}"
+        );
+    }
+    assert_eq!(area(32718).unwrap().central_lon, -75.0);
+    assert_eq!(area(31985).unwrap().central_lon, -33.0);
+    assert_eq!(area(24882).unwrap().central_lon, -51.0);
+    assert_eq!(area(24821).unwrap().central_lon, -57.0);
+    assert_eq!(area(31976).unwrap().central_lon, -51.0);
+    for code in [4326, 4674, 3116, 9377, 11116] {
+        assert!(area(code).is_none(), "{code}");
+    }
+    assert!(
+        Crs::parse("+proj=utm +zone=17 +south +datum=WGS84")
+            .unwrap()
+            .area_of_use()
+            .is_none()
+    );
+    assert_eq!(
+        area(32717).unwrap().describe(),
+        "84°O–78°O, hemisferio sur (80°S–ecuador)"
+    );
+    assert_eq!(
+        area(32601).unwrap().describe(),
+        "180°O–174°O, hemisferio norte (ecuador–84°N)"
+    );
+}
+
+#[test]
+fn the_margin_widens_the_band_and_the_equator_side_but_not_the_pole() {
+    let south = Crs::from_epsg(32717).unwrap().area_of_use().unwrap();
+    assert!(south.contains_with_margin(-84.0, -2.0, 0.0));
+    assert!(!south.contains_with_margin(-84.01, -2.0, 0.0));
+    assert!(!south.contains_with_margin(-77.99, -2.0, 0.0));
+    assert!(
+        south.contains_with_margin(-75.2, -2.0, 6.0),
+        "Ecuador's east in 17S"
+    );
+    assert!(!south.contains_with_margin(-71.9, -2.0, 6.0));
+    assert!(
+        south.contains_with_margin(-80.0, 1.4, 6.0),
+        "Ecuador's north in 17S"
+    );
+    assert!(!south.contains_with_margin(-80.0, 6.1, 6.0));
+    assert!(south.contains_with_margin(-80.0, -80.0, 6.0));
+    assert!(
+        !south.contains_with_margin(-80.0, -80.1, 6.0),
+        "no margin at the pole"
+    );
+    assert!(!south.contains_with_margin(f64::NAN, -2.0, 6.0));
+    let north = Crs::from_epsg(32617).unwrap().area_of_use().unwrap();
+    assert!(north.contains_with_margin(-80.0, 84.0, 6.0));
+    assert!(!north.contains_with_margin(-80.0, 84.1, 6.0));
+    assert!(north.contains_with_margin(-80.0, -5.9, 6.0));
+    assert!(!north.contains_with_margin(-80.0, -6.1, 6.0));
+    let zone_one = Crs::from_epsg(32601).unwrap().area_of_use().unwrap();
+    assert!(
+        zone_one.contains_with_margin(179.0, 10.0, 6.0),
+        "across the antimeridian"
+    );
+    assert!(!zone_one.contains_with_margin(170.0, 10.0, 6.0));
+}
