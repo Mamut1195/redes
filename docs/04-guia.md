@@ -68,7 +68,7 @@ Dentro del visor:
 | Seleccionar un objeto | Clic sobre el pozo o la tubería |
 | Leer su ficha | Panel derecho (**Inspector**) |
 | Aprobar / observar | Botones del inspector cuando hay algo seleccionado |
-| Guardar la revisión | Botón **Guardar** (aparece `Guardar *` si hay cambios) |
+| Guardar la revisión | Botón **Guardar** (aparece `Guardar *` si hay cambios). Se guarda en segundo plano: mientras escribe, el botón dice «Guardando…» y la barra «guardando…», y la ventana sigue respondiendo. Lo que se edite mientras tanto queda como «cambios sin guardar»; cerrar la ventana espera a que termine |
 
 ### Vista GPU, pintor y tarjeta gráfica (F21-11)
 

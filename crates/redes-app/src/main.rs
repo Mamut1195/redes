@@ -21,6 +21,7 @@ mod observaciones;
 mod ortho_gpu;
 mod perfil_panel;
 mod piece_labels;
+mod saving;
 mod sheet_link;
 mod surface_gpu;
 mod surfaces_panel;
@@ -140,6 +141,10 @@ struct State {
     path: Option<PathBuf>,
     /// Hay cambios de revisión sin guardar.
     dirty: bool,
+    /// Edits made since the window opened: a save clears `dirty` only if it wrote the last one.
+    edits: u64,
+    /// Writes the project on a worker thread (F15-09).
+    saver: saving::Saver,
     /// Último `dx/dy` aplicado del gesto (los de `Drag` son acumulados desde la pulsación).
     drag_last: [f32; 2],
     /// Modos de detalle: corte, explosión y foco.
@@ -324,6 +329,8 @@ impl State {
             fitted: false,
             path,
             dirty: false,
+            edits: 0,
+            saver: saving::Saver::default(),
             drag_last: [0.0, 0.0],
             opts: Opciones::default(),
             historial: Default::default(),
@@ -418,10 +425,12 @@ impl State {
         }
     }
 
-    /// Guarda de forma atómica (temporal + rename) y solo marca limpio si se escribió.
+    /// Saves a snapshot of the project on a worker thread (F15-09) and returns at once; the
+    /// window learns how it went in `take_finished_save`.
     ///
-    /// Antes se escribía el archivo vivo en un hilo y se ponía `dirty = false` sin esperar: una
-    /// escritura fallida dejaba la ventana diciendo «guardado» y un lector podía ver 0 bytes.
+    /// The write stays atomic and refuses NaN (`project_io::save`). A former version wrote the
+    /// live file on a thread and set `dirty = false` without waiting: a failed write left the
+    /// window saying «guardado» and a reader could see 0 bytes.
     fn save(&mut self) {
         let Some(path) = self.path.clone() else {
             self.aviso = Some(
@@ -432,15 +441,48 @@ impl State {
         if self.terrain_look_changed && self.project.terrain_look != Some(self.terrain_look) {
             Arc::make_mut(&mut self.project).terrain_look = Some(self.terrain_look);
         }
-        match redes_core::project_io::save(&self.project, &path) {
-            Ok(()) => {
-                self.dirty = false;
-                self.aviso = Some(format!("Guardado {}", path.display()));
-            }
-            Err(e) => {
-                self.aviso = Some(format!("No se pudo guardar: {e}"));
-            }
+        self.aviso = Some(saving_notice(&path));
+        self.saver
+            .request(Arc::clone(&self.project), path, self.edits);
+    }
+
+    /// Applies the saves that ended; true when the window changed.
+    fn take_finished_save(&mut self) -> bool {
+        let mut changed = false;
+        while let Some(finished) = self.saver.take_finished() {
+            self.apply_save(finished);
+            changed = true;
         }
+        changed
+    }
+
+    /// Closing the window waits for the save in flight and the queued one: no file is lost.
+    fn finish_saving(&mut self) {
+        for finished in self.saver.wait() {
+            self.apply_save(finished);
+        }
+    }
+
+    fn apply_save(&mut self, finished: saving::Finished) {
+        let saving::Finished { path, edit, result } = finished;
+        self.aviso = Some(match result {
+            Ok(()) => {
+                if edit == self.edits {
+                    self.dirty = false;
+                }
+                format!("Guardado {}", path.display())
+            }
+            Err(e) => format!("No se pudo guardar: {e}"),
+        });
+        if self.saver.is_saving() {
+            self.aviso = Some(saving_notice(&path));
+        }
+    }
+
+    /// Something the user changed that the next save writes.
+    pub(crate) fn mark_edited(&mut self) {
+        self.edits += 1;
+        self.dirty = true;
     }
 
     /// Pone la vista al día tras cualquier cambio (cámara, capas, selección o proyecto).
@@ -805,7 +847,7 @@ impl State {
     fn commit_edit(&mut self, edited: Project) {
         self.historial.record(&self.project, &edited);
         self.project = Arc::new(edited);
-        self.dirty = true;
+        self.mark_edited();
     }
 
     /// Enfoca el objeto seleccionado: cámara encuadrada y modo foco.
@@ -1046,7 +1088,7 @@ impl State {
     }
 
     fn after_history_step(&mut self, notice: &str) {
-        self.dirty = true;
+        self.mark_edited();
         self.aviso = Some(notice.into());
         self.rebuild();
     }
@@ -1057,7 +1099,7 @@ impl State {
         change(&mut self.terrain_look, heights);
         self.terrain_look = self.terrain_look.sanitised();
         self.terrain_look_changed = true;
-        self.dirty = true;
+        self.mark_edited();
         self.rebuild();
     }
 
@@ -2045,7 +2087,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
         )
         .child(el().grow(1.0))
         .child(
-            button(if s.dirty { "Guardar *" } else { "Guardar" })
+            button(save_label(s))
                 .key("btn-guardar")
                 .on_press(|s: &mut State| s.save()),
         )
@@ -2177,11 +2219,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             .font(type_::LABEL)
             .color(DIM),
         )
-        .child(
-            text(if s.dirty { "cambios sin guardar" } else { "" })
-                .font(type_::LABEL)
-                .color(WARN),
-        )
+        .child(text(unsaved_label(s)).font(type_::LABEL).color(WARN))
         .child(
             text(if obs_count(&s.project) > 0 {
                 "hay observaciones"
@@ -3018,6 +3056,30 @@ fn contar_redes(p: &Project) -> (usize, usize) {
     (n + l - agua, agua)
 }
 
+fn saving_notice(path: &std::path::Path) -> String {
+    format!("Guardando {}…", path.display())
+}
+
+fn save_label(s: &State) -> &'static str {
+    if s.saver.is_saving() {
+        "Guardando…"
+    } else if s.dirty {
+        "Guardar *"
+    } else {
+        "Guardar"
+    }
+}
+
+fn unsaved_label(s: &State) -> &'static str {
+    if s.saver.is_saving() {
+        "guardando…"
+    } else if s.dirty {
+        "cambios sin guardar"
+    } else {
+        ""
+    }
+}
+
 fn obs_count(p: &Project) -> usize {
     p.nodes
         .iter()
@@ -3042,8 +3104,14 @@ fn main() {
         std::process::exit(code);
     }
     let spec = AppSpec {
-        setup: Some(wake_when_no_adapter_came),
-        poll: Some(|s: &mut State, seconds: f64, _tx: &mut Tx| s.check_adapter(seconds)),
+        setup: Some(|s: &mut State, wake: rune::Waker| {
+            s.saver.set_waker(Arc::clone(&wake));
+            wake_when_no_adapter_came(s, wake);
+        }),
+        poll: Some(|s: &mut State, seconds: f64, _tx: &mut Tx| {
+            let saved = s.take_finished_save();
+            s.check_adapter(seconds) || saved
+        }),
         scenes: &[
             ("iso", camara_iso as fn(&mut State)),
             ("ptap", camara_ptap as fn(&mut State)),
@@ -3229,6 +3297,7 @@ fn main() {
             ("tubo", escena_tubo as fn(&mut State)),
             ("fuente", source_scene as fn(&mut State)),
             ("tubo-corte", escena_tubo_corte as fn(&mut State)),
+            ("guardando", saving_in_progress as fn(&mut State)),
             (
                 "validar",
                 (|s: &mut State| {
@@ -3238,10 +3307,14 @@ fn main() {
         ],
         ..AppSpec::new("Redes — visor 3D", (1280.0, 800.0), State::new, view)
     };
+    // Closing or quitting waits for a save in flight, so the file is never left behind.
+    let app = rune::App::new(spec)
+        .on_close(|s: &mut State, _: &mut Tx| s.finish_saving())
+        .on_quit(|s: &mut State, _: &mut Tx| s.finish_saving());
     if gpu3d::wanted() {
-        rune::run_with(spec, gpu3d::Compositor3d::new());
+        app.compositor(gpu3d::Compositor3d::new()).run();
     } else {
-        rune::run(spec);
+        app.run();
     }
 }
 
@@ -3512,6 +3585,19 @@ fn sample_unit(p: &Project) -> Option<String> {
 
 /// The focus frames a whole unit with room for its pipes; a review wants the unit to fill the view.
 const CLOSE_UP_ZOOM: f64 = 0.65;
+
+/// Scene `guardando`: the window while a save is in flight (F15-09). The capture's writer holds
+/// for a few seconds and writes nothing, so the frame always catches «guardando…».
+fn saving_in_progress(s: &mut State) {
+    s.saver = saving::Saver::with_writer(Arc::new(|_, _| {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        Ok(())
+    }));
+    s.path
+        .get_or_insert_with(|| PathBuf::from("la-esperanza.redes"));
+    s.mark_edited();
+    s.save();
+}
 
 /// Scene `unidad`: the sample unit up close without terrain or selection tint, as it was baked.
 fn unit_close_up(s: &mut State) {
@@ -3789,14 +3875,84 @@ mod tests {
         let mut s = super::State::new();
         s.path = Some(path.clone());
         s.save();
+        s.finish_saving();
         let untouched = redes_core::project_io::load(&path).unwrap();
         assert_eq!(untouched.terrain_look, None);
         s.change_terrain_look(|l, _| l.ramp = redes_core::terrain_look::Ramp::Greys);
         assert!(s.dirty);
         s.save();
+        s.finish_saving();
         let saved = redes_core::project_io::load(&path).unwrap();
         assert_eq!(saved.terrain_look, Some(s.terrain_look));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn wait_for_the_save(s: &mut super::State) {
+        let start = std::time::Instant::now();
+        while !s.take_finished_save() {
+            assert!(start.elapsed().as_secs() < 10, "the save never ended");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    }
+
+    /// Guardar returns while the worker writes the snapshot taken at the press; an edit made
+    /// meanwhile is not in that file, so the window stays dirty until the next save (F15-09).
+    #[test]
+    fn an_edit_during_a_save_keeps_the_project_dirty() {
+        let (writer, gate) = crate::saving::tests::gated_writer();
+        let mut s = super::State::new();
+        s.path = Some(PathBuf::from("no-se-escribe.redes"));
+        s.saver = crate::saving::Saver::with_writer(writer);
+        let before = s.project.revision;
+        let mut edited = (*s.project).clone();
+        edited.commit("primera");
+        s.commit_edit(edited);
+        s.save();
+        let snapshot = gate
+            .started
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .unwrap();
+        assert!(snapshot > before, "the first edit is in the snapshot");
+        assert_eq!(super::save_label(&s), "Guardando…");
+        assert_eq!(super::unsaved_label(&s), "guardando…");
+        assert!(s.aviso.as_deref().unwrap_or("").starts_with("Guardando"));
+
+        let mut edited = (*s.project).clone();
+        edited.commit("durante el guardado");
+        s.commit_edit(edited);
+        assert!(s.project.revision > snapshot);
+        gate.release.send(()).unwrap();
+        wait_for_the_save(&mut s);
+        assert!(s.dirty, "the edit made during the save is not in the file");
+        assert_eq!(super::unsaved_label(&s), "cambios sin guardar");
+        assert!(s.aviso.as_deref().unwrap_or("").starts_with("Guardado"));
+
+        s.save();
+        assert_eq!(
+            gate.started
+                .recv_timeout(std::time::Duration::from_secs(10)),
+            Ok(s.project.revision)
+        );
+        gate.release.send(()).unwrap();
+        s.finish_saving();
+        assert!(!s.dirty);
+        assert_eq!(super::save_label(&s), "Guardar");
+    }
+
+    /// A failed save says why and leaves the window dirty.
+    #[test]
+    fn a_failed_save_keeps_the_project_dirty() {
+        let mut s = super::State::new();
+        s.path = Some(PathBuf::from("no-se-escribe.redes"));
+        s.saver = crate::saving::Saver::with_writer(std::sync::Arc::new(|_, _| {
+            Err(redes_core::redes_err!(IoLocked, "disco ocupado"))
+        }));
+        s.mark_edited();
+        s.save();
+        s.finish_saving();
+        assert!(s.dirty);
+        let notice = s.aviso.clone().unwrap_or_default();
+        assert!(notice.starts_with("No se pudo guardar") && notice.contains("disco ocupado"));
     }
 
     #[test]

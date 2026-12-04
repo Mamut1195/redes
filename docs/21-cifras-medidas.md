@@ -1073,6 +1073,25 @@ F21-03g (remuestreo de una reproyección nula), F21-03h (fila de procedencia cor
 (ruta de la entrega en `fuentes`), F21-06j (teselas en camino) y cifras nuevas en F21-03b.
 Capturas en `out/real-ecuador/`; los proyectos y el mosaico se borraron después de medir.
 
+### 4.29 Guardar fuera del hilo de UI (F15-09)
+
+`cargo test --release -p redes-app measure_the_ui_time -- --ignored --nocapture` con
+`REDES_MEDIR_GUARDADO=<.redes>` (04/12/2026, portátil RTX 3060, NVMe). Tres rondas por proyecto; se
+dan la segunda y la tercera (la primera escribe además el archivo de terreno nuevo). «Antes» es
+`project_io::save` entero en el hilo que lo llama, como hacía `State::save`; «después», lo que
+`Saver::request` retiene el hilo de UI (tomar el `Arc` y lanzar el hilo trabajador).
+
+| Proyecto | `.redes` | Antes (hilo de UI) | Después (hilo de UI) | Trabajador | Copia si se edita durante el guardado |
+|---|---:|---:|---:|---:|---:|
+| `redes proyecto ciudad` | 0,16 MB | 4,6–4,8 ms | 1,6–2,2 ms | 6–7 ms | 0,1–0,2 ms |
+| Banco: red de 20k tramos + terreno de 1 M puntos (`--banco-terreno armar --puntos 1000000`) | 24,9 MB (+ 87 MB de terreno) | 300–307 ms | 2,0–2,7 ms | 259–263 ms | 33–43 ms |
+
+La ventana ya no se congela: lo que queda en el hilo de UI es crear el hilo en Windows (≈ 2 ms), por
+debajo de un frame a 60 Hz. La ciudad es pequeña y su guardado nunca congelaba; el banco es el caso
+que pedía el ticket. Una edición hecha mientras el trabajador escribe copia el proyecto una vez
+(`Arc::make_mut`, 33–43 ms en el banco): es el coste de que el archivo sea exactamente la instantánea
+pedida (D44).
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

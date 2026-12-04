@@ -139,7 +139,7 @@ impl State {
             return;
         }
         project.commit("superficie.referencia");
-        self.dirty = true;
+        self.mark_edited();
         self.hidden_surfaces.remove(name);
         self.surface_displays.clear();
         self.reference_changed();

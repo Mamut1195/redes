@@ -3612,6 +3612,69 @@ $mutaciones = @(
         Reemplazo = 'source.read_exact(&mut head).ok(); head = *b"LASF";'
         Prueba = "bytes_without_the_las_signature_are_refused_without_a_file"
         Que = "leer una nube desde bytes sin comprobar la firma LASF (F15-08)"
+    },
+    @{
+        Nombre = "guardado-limpia-edicion-posterior"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'if edit == self\.edits \{'
+        Reemplazo = 'if true {'
+        Prueba = "an_edit_during_a_save_keeps_the_project_dirty"
+        Paquete = "redes-app"
+        Que = "dar por guardado un cambio hecho durante el guardado (F15-09)"
+    },
+    @{
+        Nombre = "guardado-sin-contar-ediciones"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'self\.edits \+= 1;'
+        Reemplazo = ''
+        Prueba = "an_edit_during_a_save_keeps_the_project_dirty"
+        Paquete = "redes-app"
+        Que = "no contar las ediciones y no distinguir la instantanea guardada (F15-09)"
+    },
+    @{
+        Nombre = "guardado-solapado"
+        Archivo = "crates/redes-app/src/saving.rs"
+        Patron = 'if self\.running\.is_some\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "requests_during_a_save_coalesce_into_the_newest"
+        Paquete = "redes-app"
+        Que = "lanzar un guardado encima de otro en vez de encolarlo (F15-09)"
+    },
+    @{
+        Nombre = "guardado-pierde-la-cola"
+        Archivo = "crates/redes-app/src/saving.rs"
+        Patron = 'self\.start\(next\);'
+        Reemplazo = 'drop(next);'
+        Prueba = "waiting_finishes_the_running_save_and_the_queued_one"
+        Paquete = "redes-app"
+        Que = "olvidar el guardado pedido mientras otro escribia (F15-09)"
+    },
+    @{
+        Nombre = "guardado-bloquea-la-ui"
+        Archivo = "crates/redes-app/src/saving.rs"
+        Patron = 'if !self\.running\.as_ref\(\)\?\.thread\.is_finished\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_request_returns_while_the_writer_is_still_writing"
+        Paquete = "redes-app"
+        Que = "esperar en el hilo de UI al guardado que aun escribe (F15-09)"
+    },
+    @{
+        Nombre = "guardado-cierre-sin-esperar"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'for finished in self\.saver\.wait\(\) \{'
+        Reemplazo = 'for finished in Vec::<saving::Finished>::new() {'
+        Prueba = "a_failed_save_keeps_the_project_dirty"
+        Paquete = "redes-app"
+        Que = "cerrar la ventana sin esperar al guardado en curso (F15-09)"
+    },
+    @{
+        Nombre = "guardado-drop-sin-esperar"
+        Archivo = "crates/redes-app/src/saving.rs"
+        Patron = '            self\.wait\(\);'
+        Reemplazo = '            let _ = 0;'
+        Prueba = "dropping_the_saver_finishes_the_save"
+        Paquete = "redes-app"
+        Que = "terminar la app sin acabar el archivo que se guardaba (F15-09)"
     }
 )
 
