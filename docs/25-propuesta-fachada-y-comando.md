@@ -335,3 +335,13 @@ F15 (el revisor de calidad lo aplazaría); 3–0 en que `anclar_conexiones` choc
 - **P6.** ¿F15-15 (capas sin ciclos) antes de F15-13, como pide el consejo?
 - **P7.** ¿Elegir la superficie de referencia y el aspecto del terreno deben poder deshacerse y quedar
   en el journal (hoy el primero no se deshace y el segundo no se anota)?
+
+### Respuestas del usuario (04/12, D46)
+
+- **P1:** solo al dibujar; el `.redes`, el DXF y las cantidades conservan los vértices del diseño.
+- **P2:** sí, lista cerrada; un `op` nuevo exige decisión del usuario.
+- **P3:** el lote entra en F15.
+- **P4:** sí, ruta y huella (tamaño y hash).
+- **P5:** sí, `redes.project/9` y ≈ 12,5 días.
+- **P6:** sí, F15-15 primero.
+- **P7:** sí, las dos se deshacen y quedan en el journal.
