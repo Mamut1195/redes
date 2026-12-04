@@ -507,7 +507,9 @@ seguir con F15. Ninguno cruza los límites duros: todo es dibujar, rotular o avi
 | RD-I7c | P2 | **Accesorio a presión en su eje y símbolo «sin dato» a escala** (sale de las capturas de RD-I7) | un accesorio o válvula con solo `cota_eje` sale como disco «sin altura» aunque tenga DN, y el de `cota` se apoya en ella en vez de centrarse en el eje del tubo; el disco «sin dato» es de 1,20 m (el de los pozos) y en una red DN 90 tapa el cruce | captura: accesorio de la fixture EPANET centrado en su eje; símbolo a la escala de sus tramos | 0,5 |
 | RD-M10 | P2 | **Tamaños inventados que quedan en los respaldos** (sale de RD-I3/I7) | `agua.tanque` saca el diámetro de `√(volumen/3)` con tope 3–14 m (es un cálculo); `saneamiento.camara` limita su altura a 0,8–4 m; `saneamiento.descarga` dibuja un DN de 250 como mínimo; `agua.arqueta` y afines son siempre de 0,9 m. Pasar a la medida declarada o a «sin dato», dicho en el inspector como en RD-I3 | prueba por familia: la pieza mide lo declarado o es el símbolo | 0,5 |
 
-**Total de la revisión de dominio: 23,75 días.**
+| RD-V1 | P1 | **Revisión de cerca «¿se ve como SolidWorks?» de todas las piezas horneadas** (pedido del usuario el 03/12: la app como un juego de redes de agua potable y alcantarillado, en todas las fases, con detalle de modelado mecánico de cerca) | el consejo recorre de cerca cada pieza horneada de Blender (cadena, catálogo, vitrina F16-14) con capturas a 0,5–2 m y mira: pernos y tuercas en cada brida, empaques visibles, volante, vástago y bonete de las válvulas, campana y espiga, marcas del fabricante en el tubo, collarines con sus pernos en U, peldaños y escalera de los pozos, tapas con su textura; también que cada nivel de detalle (F21-12) conserve la silueta sin saltos. Lo que no pase el listón sale como ticket de receta con su LOD; los dibujos paramétricos de respaldo quedan fuera (solo respaldo) | tabla pieza × criterio con captura por pieza en `out/rd-v1/` y un ticket por pieza que no pase | 2 |
+
+**Total de la revisión de dominio: 26,5 días.**
 
 ---
 
