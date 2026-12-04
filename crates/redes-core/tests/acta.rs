@@ -7,7 +7,7 @@ use redes_core::model::{EstadoObjeto, Project};
 
 /// Demo con un pozo observado dos veces (una cerrada), un tramo observado y un pozo aprobado.
 fn revisado() -> (Project, String, String, String) {
-    let mut p = demo::project();
+    let mut p = demo::project().unwrap();
     let mut nodos: Vec<String> = p
         .nodes
         .iter()
@@ -134,7 +134,7 @@ fn el_autor_solo_aparece_si_esta_en_los_datos() {
 
 #[test]
 fn un_proyecto_sin_observaciones_no_inventa_ninguna() {
-    let p = demo::project();
+    let p = demo::project().unwrap();
     let acta = Acta::de(&p, None);
     assert_eq!(acta.resumen.observaciones, 0);
     assert_eq!(acta.resumen.observados, 0);

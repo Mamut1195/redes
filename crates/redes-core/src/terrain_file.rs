@@ -991,7 +991,7 @@ mod tests {
     fn the_terrain_and_its_survey_come_back_from_the_binary_file() {
         let d = dir("ida-vuelta");
         let path = d.join("cadena.redes");
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         save(&p, &path).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains(TERRAIN_FORMAT) && !text.contains("\"tris\""));
@@ -1012,7 +1012,7 @@ mod tests {
     fn the_survey_chains_come_back_by_point_number() {
         let d = dir("cadenas");
         let path = d.join("cadenas.redes");
-        let mut p = crate::demo_cadena::cadena();
+        let mut p = crate::demo_cadena::cadena().unwrap();
         let t = p.terrain.as_mut().unwrap();
         let mut points = SurveyPoints::default();
         for (i, q) in t.points.iter().take(6).enumerate() {
@@ -1049,7 +1049,7 @@ mod tests {
     fn the_pyramid_is_cached_beside_the_project() {
         let d = dir("teselas");
         let path = d.join("ciudad.redes");
-        let p = crate::demo_city::ciudad();
+        let p = crate::demo_city::ciudad().unwrap();
         save(&p, &path).unwrap();
         assert!(load(&path).unwrap().terrain.unwrap().pyramid().is_none());
         let built = p.terrain.as_ref().unwrap().ensure_pyramid().clone();
@@ -1065,7 +1065,7 @@ mod tests {
     fn a_new_terrain_replaces_the_old_file_and_an_unchanged_one_is_not_rewritten() {
         let d = dir("cambio");
         let path = d.join("p.redes");
-        let mut p = crate::demo_city::ciudad();
+        let mut p = crate::demo_city::ciudad().unwrap();
         save(&p, &path).unwrap();
         let first = sidecar(&d, TERRAIN_EXT);
         let written = std::fs::metadata(&first).unwrap().modified().unwrap();
@@ -1085,7 +1085,7 @@ mod tests {
     fn corrupt_and_load(name: &str, damage: impl FnOnce(&Path)) -> String {
         let d = dir(name);
         let path = d.join("p.redes");
-        save(&crate::demo_city::ciudad(), &path).unwrap();
+        save(&crate::demo_city::ciudad().unwrap(), &path).unwrap();
         damage(&sidecar(&d, TERRAIN_EXT));
         load(&path).unwrap_err().to_string()
     }
@@ -1114,7 +1114,7 @@ mod tests {
         assert!(short.contains("truncado"), "{short}");
         let foreign = corrupt_and_load("ajeno", |f| {
             let d = f.parent().unwrap();
-            let mut other = crate::demo_city::ciudad();
+            let mut other = crate::demo_city::ciudad().unwrap();
             other.terrain.as_mut().unwrap().points[0].z += 1.0;
             save(&other, &d.join("otro.redes")).unwrap();
             let theirs = files_in(d)
@@ -1164,7 +1164,7 @@ mod tests {
     fn a_non_finite_point_in_the_terrain_file_is_refused() {
         let d = dir("nan");
         let path = d.join("p.redes");
-        let mut p = crate::demo_city::ciudad();
+        let mut p = crate::demo_city::ciudad().unwrap();
         save(&p, &path).unwrap();
         let t = p.terrain.as_mut().unwrap();
         t.points[3].z = f64::NAN;

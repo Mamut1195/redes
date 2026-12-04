@@ -4,7 +4,7 @@ use super::*;
 use crate::view::{Camera, Layers, Opciones, build_opts};
 
 fn demo() -> Project {
-    crate::demo::project()
+    crate::demo::project().unwrap()
 }
 
 /// A node with a piece and two pipes that reach it.

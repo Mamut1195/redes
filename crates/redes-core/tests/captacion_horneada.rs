@@ -303,7 +303,7 @@ fn every_intake_shape_without_a_source_is_amber_and_product_materials_have_no_va
 fn a_chamber_opening_is_the_design_cover_size_or_the_sourced_shape() {
     use redes_core::bake::{ORIGIN_DESIGN, ORIGIN_RECIPE_UNSOURCED};
     use redes_core::families::Value;
-    let p = redes_core::demo_cadena::cadena();
+    let p = redes_core::demo_cadena::cadena().unwrap();
     for (pilot, code) in [(&LOAD_CHAMBER, "CA-001"), (&BREAK_CHAMBER, "CA-002")] {
         let r = recipe(pilot);
         let mut n = p.node_by_code(code).unwrap().clone();
@@ -332,7 +332,7 @@ fn the_intake_recipes_agree_with_the_family_registry() {
 
 #[test]
 fn every_intake_structure_of_the_chain_demo_has_the_data_to_bake() {
-    let p = redes_core::demo_cadena::cadena();
+    let p = redes_core::demo_cadena::cadena().unwrap();
     for pilot in PILOTS {
         let loaded = recipe(pilot);
         let objects: Vec<_> = p
@@ -361,7 +361,7 @@ fn every_intake_structure_of_the_chain_demo_has_the_data_to_bake() {
 
 #[test]
 fn a_level_without_the_object_invert_is_missing_not_filled_in() {
-    let p = redes_core::demo_cadena::cadena();
+    let p = redes_core::demo_cadena::cadena().unwrap();
     let weir = recipe(&WEIR);
     let mut intake = p.node_by_code("BC-001").unwrap().clone();
     intake.sin_dato.push(COTA_SOLERA.into());

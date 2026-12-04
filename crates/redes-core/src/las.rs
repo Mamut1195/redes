@@ -770,6 +770,39 @@ pub fn read_cloud(
     options: &LasOptions,
     given: &SourceCrs,
 ) -> Result<LasCloud, RedesError> {
+    check_options(options)?;
+    let file = std::fs::File::open(path).map_err(|e| RedesError::io(&e))?;
+    let file_len = file.metadata().map_err(|e| RedesError::io(&e))?.len();
+    let named_laz = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("laz"));
+    let mut file = BufReader::with_capacity(1 << 20, file);
+    read_cloud_from(&mut file, file_len, named_laz, options, given)
+}
+
+/// [`read_cloud`] of a cloud already open: `source` holds its `len` bytes from the start, and
+/// `named_laz` says the delivery was called `.laz` (F15-08: the reader opens no file).
+pub fn read_cloud_from(
+    source: &mut (impl Read + Seek),
+    len: u64,
+    named_laz: bool,
+    options: &LasOptions,
+    given: &SourceCrs,
+) -> Result<LasCloud, RedesError> {
+    check_options(options)?;
+    let mut head = [0u8; 4];
+    source.read_exact(&mut head).ok();
+    if &head != b"LASF" {
+        return Err(if named_laz {
+            laz_error()
+        } else {
+            fmt_error("no empieza por «LASF»: no es una nube LAS (ASPRS)")
+        });
+    }
+    read_cloud_body(source, len, options, given)
+}
+
+fn check_options(options: &LasOptions) -> Result<(), RedesError> {
     if let Some(step) = options.step_m
         && !(step.is_finite() && step > 0.0)
     {
@@ -784,21 +817,15 @@ pub fn read_cloud(
             "--paso-mas-bajo elige el punto de cada celda de --paso; sin --paso no se aligera"
         ));
     }
-    let file = std::fs::File::open(path).map_err(|e| RedesError::io(&e))?;
-    let file_len = file.metadata().map_err(|e| RedesError::io(&e))?.len();
-    let mut file = BufReader::with_capacity(1 << 20, file);
-    let mut head = [0u8; 4];
-    file.read_exact(&mut head).ok();
-    if &head != b"LASF" {
-        let laz = path
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("laz"));
-        return Err(if laz {
-            laz_error()
-        } else {
-            fmt_error("no empieza por «LASF»: no es una nube LAS (ASPRS)")
-        });
-    }
+    Ok(())
+}
+
+fn read_cloud_body(
+    mut file: &mut (impl Read + Seek),
+    file_len: u64,
+    options: &LasOptions,
+    given: &SourceCrs,
+) -> Result<LasCloud, RedesError> {
     file.seek(SeekFrom::Start(0)).map_err(fmt_error)?;
     let header = read_header(&mut file, file_len)?;
     let records = read_records(&mut file, &header)?;

@@ -883,7 +883,7 @@ fn the_copernicus_crop_enters_as_a_grid_and_centres_an_empty_project() {
 
 #[test]
 fn a_survey_into_a_project_with_a_network_keeps_its_origin() {
-    let mut p = redes_core::demo::project();
+    let mut p = redes_core::demo::project().unwrap();
     p.terrain = None;
     let origin = p.origin;
     let crop = std::fs::read_to_string(demo_crop()).unwrap();

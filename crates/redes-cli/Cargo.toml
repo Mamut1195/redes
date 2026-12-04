@@ -10,7 +10,7 @@ name = "redes"
 path = "src/main.rs"
 
 [dependencies]
-redes-core = { workspace = true }
+redes-core = { workspace = true, features = ["demos"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 clap = { version = "4", features = ["derive", "env"] }

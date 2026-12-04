@@ -778,7 +778,7 @@ mod tests {
 
     #[test]
     fn el_proyecto_guardado_conserva_el_entorno() {
-        let p = crate::demo_city::ciudad();
+        let p = crate::demo_city::ciudad().unwrap();
         let ruta = std::env::temp_dir().join(format!("redes-entorno-{}.redes", std::process::id()));
         crate::project_io::save(&p, &ruta).expect("guardar");
         let q = crate::project_io::load(&ruta).expect("cargar");
@@ -797,7 +797,7 @@ mod tests {
 
     #[test]
     fn la_ciudad_exporta_calles_y_edificios() {
-        let p = crate::demo_city::ciudad();
+        let p = crate::demo_city::ciudad().unwrap();
         let malla = triangulos_exportables(&p, false);
         let hay_calle = malla
             .familias
@@ -810,7 +810,7 @@ mod tests {
 
     #[test]
     fn el_glb_tiene_cabecera_y_json_validos() {
-        let p = crate::demo_catalog::catalogo();
+        let p = crate::demo_catalog::catalogo().unwrap();
         let glb = exportar_glb(&p, OpcionesGltf::default()).expect("fits");
         assert_eq!(&glb[0..4], b"glTF", "magic");
         assert_eq!(
@@ -832,7 +832,7 @@ mod tests {
 
     #[test]
     fn las_coordenadas_estan_en_metros_y_dentro_del_modelo() {
-        let p = crate::demo_city::ciudad();
+        let p = crate::demo_city::ciudad().unwrap();
         let glb = exportar_glb(&p, OpcionesGltf { con_terreno: false }).expect("fits");
         let json = leer_json(&glb);
         // El primer accessor POSITION lleva min/max: deben ser coordenadas locales en metros.
@@ -850,7 +850,7 @@ mod tests {
 
     #[test]
     fn el_documento_serializado_pesa_lo_razonable() {
-        let p = crate::demo_catalog::catalogo();
+        let p = crate::demo_catalog::catalogo().unwrap();
         let glb = exportar_glb(&p, OpcionesGltf::default()).expect("fits");
         assert!(
             glb.len() > 10_000,
@@ -868,7 +868,7 @@ mod tests {
     /// triangle of the project once the node translations are applied (F14-05).
     #[test]
     fn equal_pieces_share_one_mesh_and_keep_every_triangle() {
-        let mut p = crate::demo_city::ciudad();
+        let mut p = crate::demo_city::ciudad().unwrap();
         let manhole = p
             .nodes
             .iter()

@@ -525,7 +525,7 @@ fn without_the_project_tolerance_the_rules_that_need_it_say_so_once() {
 /// `extremo_libre`, as F17-08 drew it).
 #[test]
 fn the_demo_chain_has_no_integrity_defect() {
-    let p = redes_core::demo_cadena::cadena();
+    let p = redes_core::demo_cadena::cadena().unwrap();
     let rules = ReglasValidacion {
         tolerancia_posicion_m: Some(0.01),
         ..Default::default()

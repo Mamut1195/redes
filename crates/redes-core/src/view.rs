@@ -2605,7 +2605,7 @@ mod tests {
     use super::*;
 
     fn demo_cam() -> Camera {
-        let p = crate::demo::project();
+        let p = crate::demo::project().unwrap();
         let mut c = Camera::default();
         c.fit(&p);
         c
@@ -2615,7 +2615,7 @@ mod tests {
     /// pipe is a tube again and has no line.
     #[test]
     fn distant_pipes_are_lines_and_near_ones_are_not() {
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let mut cam = Camera {
             viewport: [742.0, 714.0],
             ..Camera::default()
@@ -2660,8 +2660,8 @@ mod tests {
     /// colour; with the terrain layer off it goes too.
     #[test]
     fn another_surface_is_drawn_translucent_in_its_colour() {
-        let mut p = crate::demo_cadena::cadena();
-        crate::demo_surface::add_proposed_surface(&mut p);
+        let mut p = crate::demo_cadena::cadena().unwrap();
+        crate::demo_surface::add_proposed_surface(&mut p).unwrap();
         let mut cam = Camera {
             viewport: [900.0, 600.0],
             ..Camera::default()
@@ -2697,7 +2697,7 @@ mod tests {
 
     #[test]
     fn close_to_the_ground_the_terrain_still_covers_the_view() {
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let t = p.terrain.as_ref().unwrap();
         let at = p.links.iter().find(|l| !l.deleted).unwrap().path[0];
         let ground = t.z_at(crate::geom::P2::new(at.x, at.y)).unwrap();
@@ -2826,7 +2826,7 @@ mod tests {
     /// camera, the pipe is still drawn as a tube in front of it, not dropped whole.
     #[test]
     fn a_pipe_that_reaches_behind_the_camera_is_still_a_tube_in_front_of_it() {
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let (a, b) = p
             .links
             .iter()
@@ -2877,7 +2877,7 @@ mod tests {
     fn a_selected_baked_pipe_is_shaded_not_flat() {
         use crate::gltf::Vertice;
         use crate::pipe_layout::{PipePieces, PipeSegment};
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let link = p
             .links
             .iter()
@@ -2980,7 +2980,7 @@ mod tests {
     /// one and iron cylinders in the other (F17-14).
     #[test]
     fn the_3d_pass_draws_the_same_fallback_pieces_as_the_painter() {
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         for n in p.nodes.iter().filter(|n| !n.deleted) {
             for lod in [1, 2] {
                 let painter: Vec<_> =
@@ -3001,7 +3001,7 @@ mod tests {
 
     #[test]
     fn a_model_piece_is_drawn_instead_of_the_parametric_one() {
-        let p = crate::demo::project();
+        let p = crate::demo::project().unwrap();
         let n = p
             .nodes
             .iter()
@@ -3068,7 +3068,7 @@ mod tests {
     #[test]
     fn el_hormigon_muestra_mas_juntas_que_el_pvc() {
         let tris = |material: &str| {
-            let mut p = crate::demo::project();
+            let mut p = crate::demo::project().unwrap();
             for l in &mut p.links {
                 l.attrs.insert(
                     "material".into(),
@@ -3089,7 +3089,7 @@ mod tests {
 
     #[test]
     fn la_camara_encuadra_el_proyecto() {
-        let p = crate::demo::project();
+        let p = crate::demo::project().unwrap();
         let mut c = Camera::default();
         c.fit(&p);
         assert!(c.distance > 100.0);
@@ -3100,7 +3100,7 @@ mod tests {
 
     #[test]
     fn apagar_capas_quita_primitivas() {
-        let p = crate::demo::project();
+        let p = crate::demo::project().unwrap();
         let c = demo_cam();
         let todo = build(&p, &c, Layers::default(), None);
         let sin_terreno = build(
@@ -3220,7 +3220,7 @@ mod tests {
 
     #[test]
     fn el_corte_reduce_la_geometria_dibujada() {
-        let p = crate::demo_catalog::catalogo();
+        let p = crate::demo_catalog::catalogo().unwrap();
         let mut cam = Camera::default();
         cam.viewport = [900.0, 600.0];
         cam.fit(&p);
@@ -3253,7 +3253,7 @@ mod tests {
 
     #[test]
     fn la_explosion_separa_las_partes_del_objeto_enfocado() {
-        let p = crate::demo_catalog::catalogo();
+        let p = crate::demo_catalog::catalogo().unwrap();
         let mut cam = Camera::default();
         cam.viewport = [900.0, 600.0];
         cam.fit(&p);
@@ -3316,7 +3316,7 @@ mod tests {
     /// Recorre el catálogo completo y, si alguna no dibuja, falla con la lista.
     #[test]
     fn cada_familia_del_registro_dibuja() {
-        let p = crate::demo_catalog::catalogo_completo();
+        let p = crate::demo_catalog::catalogo_completo().unwrap();
         let mut cam = Camera::default();
         cam.viewport = [1200.0, 900.0];
         cam.fit(&p);
@@ -3442,7 +3442,7 @@ mod tests {
     /// Con la cámara cerca debe haber al menos una etiqueta; si dejan de generarse, esto falla.
     #[test]
     fn las_etiquetas_aparecen_al_acercarse() {
-        let p = crate::demo_catalog::catalogo();
+        let p = crate::demo_catalog::catalogo().unwrap();
         let mut cam = Camera::default();
         cam.viewport = [900.0, 600.0];
         cam.fit(&p);
@@ -3466,7 +3466,7 @@ mod tests {
     /// completa, en el mismo orden y sitio, con y sin selección y al apagar una capa.
     #[test]
     fn las_etiquetas_sueltas_son_las_de_la_escena() {
-        let p = crate::demo_catalog::catalogo();
+        let p = crate::demo_catalog::catalogo().unwrap();
         let cam = Camera {
             viewport: [900.0, 600.0],
             distance: 12.0,
@@ -3507,7 +3507,7 @@ mod tests {
     /// cuentan las aristas de corte (amarillas): sin corte no debe haber ninguna.
     #[test]
     fn el_corte_secciona_las_tuberias() {
-        let p = crate::demo_catalog::catalogo();
+        let p = crate::demo_catalog::catalogo().unwrap();
         let mut cam = Camera::default();
         cam.viewport = [900.0, 600.0];
         cam.fit(&p);
@@ -3615,7 +3615,7 @@ mod tests {
     #[test]
     #[allow(clippy::field_reassign_with_default)]
     fn la_matriz_3d_coincide_con_la_proyeccion_2d() {
-        let p = crate::demo_catalog::catalogo();
+        let p = crate::demo_catalog::catalogo().unwrap();
         let mut cam = Camera::default();
         cam.viewport = [742.0, 714.0];
         cam.fit(&p);
@@ -3650,7 +3650,7 @@ mod tests {
     /// Con muchos objetos juntos, las etiquetas se reparten y no se pisan (F10-03).
     #[test]
     fn las_etiquetas_no_se_solapan() {
-        let p = crate::demo_city::ciudad();
+        let p = crate::demo_city::ciudad().unwrap();
         let mut cam = Camera::default();
         cam.viewport = [900.0, 600.0];
         cam.fit(&p);
@@ -3696,7 +3696,7 @@ mod tests {
 
     #[test]
     fn el_terreno_queda_ordenado_de_lejos_a_cerca() {
-        let p = crate::demo::project();
+        let p = crate::demo::project().unwrap();
         let c = demo_cam();
         let s = build(&p, &c, Layers::default(), None);
         // El terreno abre la escena y esta ordenado por profundidad; la red se pinta despues.
@@ -3782,7 +3782,10 @@ mod tests {
     #[test]
     fn el_recorte_solo_quita_lo_que_no_se_ve() {
         let mut casos = 0;
-        for p in [crate::demo::project(), crate::demo_city::ciudad()] {
+        for p in [
+            crate::demo::project().unwrap(),
+            crate::demo_city::ciudad().unwrap(),
+        ] {
             let cerca = de_cerca(&p);
             let mut con_corte = cerca.clone();
             con_corte.distance = 12.0;
@@ -3893,7 +3896,7 @@ mod tests {
     /// y exageración vertical, para todos los subtipos de pozo y de bombeo.
     #[test]
     fn la_esfera_previa_del_pozo_envuelve_su_malla() {
-        let base = crate::demo::project();
+        let base = crate::demo::project().unwrap();
         let pozo = base
             .nodes
             .iter()

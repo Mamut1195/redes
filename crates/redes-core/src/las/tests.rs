@@ -114,6 +114,13 @@ fn read(path: &Path, options: &LasOptions) -> Result<LasCloud, RedesError> {
     read_cloud(path, options, &SourceCrs::default())
 }
 
+/// F15-08: the reader takes the bytes; no file in between.
+fn read_bytes(bytes: &[u8], options: &LasOptions) -> Result<LasCloud, RedesError> {
+    let len = bytes.len() as u64;
+    let mut source = std::io::Cursor::new(bytes);
+    read_cloud_from(&mut source, len, false, options, &SourceCrs::default())
+}
+
 fn code(e: &RedesError) -> &'static str {
     e.code().as_str()
 }
@@ -130,7 +137,6 @@ fn three_points() -> Vec<Raw> {
 /// its own byte, whatever extra bytes follow the record.
 #[test]
 fn every_point_format_reads_coordinates_and_class() {
-    let dir = temp_dir("formatos");
     for (minor, formats) in [(2u8, 0..=3u8), (3, 0..=5), (4, 0..=10)] {
         for format in formats {
             for extra in [0u16, 3] {
@@ -139,8 +145,7 @@ fn every_point_format_reads_coordinates_and_class() {
                 if format >= 6 {
                     las.vlr = Some((2112, WKT_32717.as_bytes().to_vec()));
                 }
-                let path = las.write(&dir, &format!("f{minor}-{format}-{extra}.las"));
-                let cloud = read(&path, &LasOptions::default())
+                let cloud = read_bytes(&las.bytes(), &LasOptions::default())
                     .unwrap_or_else(|e| panic!("1.{minor} formato {format}: {e}"));
                 assert_eq!(cloud.points.len(), 2, "1.{minor} formato {format}");
                 let q = cloud.points.get(1);
@@ -201,6 +206,27 @@ fn a_compressed_cloud_asks_to_be_decompressed() {
         "E_LAS_LAZ"
     );
     assert!(is_las(&junk));
+}
+
+/// F15-08: the reader takes bytes; what is not a cloud is refused by its signature, and called
+/// `.laz` it asks to be decompressed.
+#[test]
+fn bytes_without_the_las_signature_are_refused_without_a_file() {
+    let junk = b"not a cloud at all";
+    let e = read_bytes(junk, &LasOptions::default()).unwrap_err();
+    assert_eq!(code(&e), "E_LAS_FORMATO", "{e}");
+    assert!(e.to_string().contains("LASF"), "{e}");
+    let mut source = std::io::Cursor::new(&junk[..]);
+    let len = junk.len() as u64;
+    let e = read_cloud_from(
+        &mut source,
+        len,
+        true,
+        &LasOptions::default(),
+        &SourceCrs::default(),
+    )
+    .unwrap_err();
+    assert_eq!(code(&e), "E_LAS_LAZ", "{e}");
 }
 
 #[test]

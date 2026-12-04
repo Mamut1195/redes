@@ -30,7 +30,7 @@ use redes_core::error::{ErrorCode, RedesError};
 use redes_core::export;
 use redes_core::families::{self, caps};
 use redes_core::ingest;
-use redes_core::model::{EstadoProyecto, Project};
+use redes_core::model::{EstadoProyecto, Project, journal_identity};
 use redes_core::redes_err;
 use redes_core::terrain_contours;
 use redes_core::terrain_quality;
@@ -661,6 +661,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                     }
                 };
                 let mut p = Project::new(nombre, &crs);
+                p.set_journal_user(journal_identity(|k| std::env::var(k).ok()));
                 p.commit("proyecto.nuevo");
                 let path = salida
                     .clone()
@@ -697,7 +698,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 let es_plantilla = matches!(cmd, ProyectoCmd::Plantilla { .. });
                 let es_cadena = matches!(cmd, ProyectoCmd::Cadena { .. });
                 let total = matches!(cmd, ProyectoCmd::CatalogoTotal { .. });
-                let p = if es_plantilla {
+                let built = if es_plantilla {
                     redes_core::demo::plantilla()
                 } else if es_cadena {
                     redes_core::demo_cadena::cadena()
@@ -709,6 +710,10 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                     redes_core::demo_catalog::catalogo()
                 } else {
                     redes_core::demo::project()
+                };
+                let mut p = match built {
+                    Ok(p) => p,
+                    Err(e) => return emit(demo_failure(nombre, &e), pretty, quiet),
                 };
                 let por_defecto = if es_plantilla {
                     "proyecto-nuevo.redes"
@@ -724,13 +729,13 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                     "la-esperanza.redes"
                 };
                 let path = salida.clone().unwrap_or_else(|| PathBuf::from(por_defecto));
-                let mut p = p;
                 if let ProyectoCmd::Cadena {
                     superficie_proyectada_sintetica: true,
                     ..
                 } = &cmd
+                    && let Err(e) = redes_core::demo_surface::add_proposed_surface(&mut p)
                 {
-                    redes_core::demo_surface::add_proposed_surface(&mut p);
+                    return emit(demo_failure(nombre, &e), pretty, quiet);
                 }
                 if let ProyectoCmd::Cadena {
                     ortofoto_sintetica: Some(m_px),
@@ -1347,7 +1352,9 @@ fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
             carpeta,
             compartida,
         } => {
-            let shared = redes_core::shared_library::library_root_from_env();
+            let shared = redes_core::shared_library::library_root(std::env::var_os(
+                redes_core::shared_library::SHARED_LIBRARY_ENV,
+            ));
             let dir = match (compartida, shared) {
                 (true, Some(dir)) => dir,
                 (true, None) => {
@@ -1546,6 +1553,15 @@ fn mutates(id: &str) -> bool {
         || superficie::mutates(id)
 }
 
+/// The envelope of a demo that could not be built: a bug of Redes, not of the user's data.
+fn demo_failure(command: &str, e: &RedesError) -> Envelope {
+    Envelope::from_error(
+        command,
+        e,
+        "La demostración no se pudo construir: es un fallo de Redes; repórtelo con este mensaje.",
+    )
+}
+
 /// The envelope of a command that failed opening, reading or writing a file.
 fn io_error(command: &str, e: &RedesError) -> Envelope {
     Envelope::from_error(command, e, io_hint(e.code()))
@@ -1630,7 +1646,10 @@ fn open_project(cli: &Cli) -> Result<(Project, PathBuf), Envelope> {
         ));
     };
     match redes_core::project_io::load(&path) {
-        Ok(p) => Ok((p, path)),
+        Ok(mut p) => {
+            p.set_journal_user(journal_identity(|k| std::env::var(k).ok()));
+            Ok((p, path))
+        }
         Err(e) => Err(io_error("proyecto.abrir", &e)),
     }
 }

@@ -56,7 +56,7 @@ fn outputs(p: &Project) -> Vec<String> {
 
 #[test]
 fn heights_profile_validation_quantities_exports_contours_and_density_do_not_change() {
-    let mut p = redes_core::demo_cadena::cadena();
+    let mut p = redes_core::demo_cadena::cadena().unwrap();
     let before = outputs(&p);
 
     let mut look = p.effective_terrain_look();

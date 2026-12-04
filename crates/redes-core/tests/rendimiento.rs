@@ -32,7 +32,7 @@ fn mide(p: &Project, cam: &Camera, opts: Opciones, repeticiones: usize) -> (f64,
 
 #[test]
 fn la_ciudad_y_el_corte_caben_en_el_presupuesto() {
-    let p = redes_core::demo_city::ciudad();
+    let p = redes_core::demo_city::ciudad().unwrap();
     let mut cam = Camera::default();
     cam.viewport = [900.0, 600.0];
     cam.fit(&p);
@@ -325,7 +325,7 @@ fn terreno_de_20m() {
 
 #[test]
 fn el_catalogo_completo_se_construye_rapido() {
-    let p = redes_core::demo_catalog::catalogo_completo();
+    let p = redes_core::demo_catalog::catalogo_completo().unwrap();
     let mut cam = Camera::default();
     cam.viewport = [900.0, 600.0];
     cam.fit(&p);

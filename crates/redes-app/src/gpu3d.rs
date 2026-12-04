@@ -1967,7 +1967,7 @@ mod tests {
         assert!(device_budget(MB) <= MB);
         assert_eq!(device_budget(u64::MAX), GPU_BUDGET);
 
-        let p = redes_core::demo_city::ciudad();
+        let p = redes_core::demo_city::ciudad().unwrap();
         let mut pieces = Default::default();
         let whole = Scene::build(&p, Layers::default(), &[], &mut pieces, GPU_BUDGET);
         let small = device_budget(whole.requested_bytes / 2);
@@ -1979,7 +1979,7 @@ mod tests {
     /// Apagar una capa reduce lo que se dibuja, y lo que el plan dibuja está en los búferes.
     #[test]
     fn layers_reduce_what_is_drawn() {
-        let p = redes_core::demo_city::ciudad();
+        let p = redes_core::demo_city::ciudad().unwrap();
         let mut cam = redes_core::view::Camera {
             viewport: [900.0, 600.0],
             ..Default::default()
@@ -2012,7 +2012,7 @@ mod tests {
     /// draws fewer triangles than the finest, every visible object still drawn.
     #[test]
     fn the_detail_level_drives_the_network_levels() {
-        let p = redes_core::demo_city::ciudad();
+        let p = redes_core::demo_city::ciudad().unwrap();
         let mut cam = redes_core::view::Camera {
             viewport: [900.0, 600.0],
             ..Default::default()
@@ -2043,7 +2043,7 @@ mod tests {
     /// points); the terrain goes as the tiles the camera selects, and only with its layer on.
     #[test]
     fn the_terrain_goes_as_selected_tiles_not_in_the_scene() {
-        let p = std::sync::Arc::new(redes_core::demo_city::ciudad());
+        let p = std::sync::Arc::new(redes_core::demo_city::ciudad().unwrap());
         let t = p.terrain.as_ref().expect("the city has a terrain");
         t.ensure_pyramid();
         let mut cam = redes_core::view::Camera {
@@ -2085,7 +2085,7 @@ mod tests {
     /// Rebuilding without changes in the pieces generates none (F14-06).
     #[test]
     fn the_second_rebuild_generates_no_pieces() {
-        let p = redes_core::demo_city::ciudad();
+        let p = redes_core::demo_city::ciudad().unwrap();
         let mut pieces = redes_core::mallas::CachePiezas::default();
         let mut g = Geometry::default();
         g.load_with_models(&p, Layers::default(), &[], &Default::default(), &mut pieces);
@@ -2106,7 +2106,7 @@ mod tests {
     /// if the camera moves; the plan follows the camera. A new scene is uploaded again.
     #[test]
     fn a_still_scene_is_not_uploaded_again() {
-        let p = redes_core::demo::project();
+        let p = redes_core::demo::project().unwrap();
         let mut cam = redes_core::view::Camera {
             viewport: [900.0, 600.0],
             ..Default::default()

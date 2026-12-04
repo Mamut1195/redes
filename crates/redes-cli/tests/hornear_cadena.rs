@@ -43,7 +43,7 @@ fn a_tank_without_overflow_level_warns_with_the_key_it_lacks() {
     let dir = std::env::temp_dir().join(format!("redes-tanque-rebose-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let mut p = redes_core::demo_cadena::cadena();
+    let mut p = redes_core::demo_cadena::cadena().unwrap();
     let tank = p.node_by_code_mut("TQ-002").unwrap();
     tank.attrs.remove("cota_rebose");
     tank.datos.remove("cota_rebose");

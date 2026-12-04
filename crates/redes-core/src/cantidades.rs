@@ -377,7 +377,7 @@ mod tests {
 
     #[test]
     fn cuenta_objetos_y_mide_longitudes() {
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let fam = por_familia(&p);
         assert!(fam.iter().any(|f| f.clave.starts_with("agua.bocatoma")));
         let long = longitudes(&p);
@@ -398,7 +398,7 @@ mod tests {
 
     #[test]
     fn el_csv_abre_en_excel() {
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let csv = a_csv(&por_familia(&p));
         assert!(csv.starts_with('\u{feff}'));
         assert!(csv.lines().count() > 5);
@@ -412,7 +412,7 @@ mod tests {
 
     /// One straight sloped link: 30 m in plan, 4 m of fall.
     fn sloped_project() -> Project {
-        let mut p = crate::demo_catalog::catalogo();
+        let mut p = crate::demo_catalog::catalogo().unwrap();
         p.links.retain(|l| !l.deleted);
         p.links.truncate(1);
         let l = &mut p.links[0];
@@ -512,7 +512,7 @@ mod tests {
 
     #[test]
     fn avisa_cuando_lo_declarado_no_cuadra_con_el_modelo() {
-        let mut p = crate::demo_catalog::catalogo();
+        let mut p = crate::demo_catalog::catalogo().unwrap();
         p.nodes[0].modelo = Some("pozo-tipo".into());
         p.nodes[0].datos.insert(
             "volumen_m3".to_string(),
@@ -545,7 +545,7 @@ mod tests {
 
     #[test]
     fn no_declared_density_means_no_weight() {
-        let mut p = crate::demo_catalog::catalogo();
+        let mut p = crate::demo_catalog::catalogo().unwrap();
         let n = &mut p.nodes[0];
         n.attrs.insert(
             "material".into(),

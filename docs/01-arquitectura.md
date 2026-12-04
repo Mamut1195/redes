@@ -92,6 +92,14 @@ crates/
 `view` no dibuja: produce datos (`Vec<Prim>`). Por eso la app y `redes vista` (SVG) muestran
 **exactamente** lo mismo, y las pruebas verifican la escena sin GPU.
 
+Los proyectos de demostración y los bancos sintéticos (`demo*`) no son parte del motor: viven tras
+la feature `demos` de `redes-core`, que activan la CLI, la app y las pruebas del núcleo, y devuelven
+`RedesError` como el resto (F15-07). El núcleo tampoco lee el entorno: la CLI y la app leen
+`REDES_JOURNAL_USUARIO` y `REDES_BIBLIOTECA` y le pasan la identidad del journal y la carpeta
+compartida (D2, F15-08). Los adaptadores de ingesta tienen su entrada en texto o bytes
+(`import_plan_text`, `import_dxf_text`, `import_catalogue_text`, `las::read_cloud_from`); el
+envoltorio por ruta solo lee el archivo.
+
 ---
 
 ## 4. Modelo de objetos

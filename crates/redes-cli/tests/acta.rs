@@ -115,3 +115,32 @@ fn un_formato_desconocido_falla_con_salida_distinta_de_cero() {
     assert_eq!(j["error"]["code"], "E_ARG_INVALID");
     assert!(!d.join("acta.pdf").exists());
 }
+
+/// F15-08: the core reads no environment; the CLI hands it the identity, and only when
+/// $REDES_JOURNAL_USUARIO asks for it (D2).
+#[test]
+fn the_cli_hands_the_opted_in_login_to_the_journal_and_the_remarks() {
+    let (d, ruta) = demo("autor");
+    let p = ruta.to_str().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_redes"))
+        .args([
+            "-p", p, "objeto", "observar", "--codigo", "PZ-001", "--texto", "Tapa",
+        ])
+        .current_dir(&d)
+        .env("REDES_JOURNAL_USUARIO", "1")
+        .env("USERNAME", "revisora")
+        .env("USER", "revisora")
+        .output()
+        .expect("ejecuta el binario");
+    assert_eq!(out.status.code(), Some(0));
+    let (c, j) = corre(
+        &["-p", p, "objeto", "observaciones", "--codigo", "PZ-001"],
+        &d,
+    );
+    assert_eq!(c, 0, "{j}");
+    assert_eq!(j["data"]["observaciones"][0]["autor"], "revisora", "{j}");
+    let saved: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&ruta).unwrap()).unwrap();
+    let last = saved["journal"].as_array().unwrap().last().unwrap().clone();
+    assert_eq!(last["usuario"], "revisora", "{last}");
+}

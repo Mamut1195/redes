@@ -109,7 +109,7 @@ fn outputs(p: &Project, bib: &Biblioteca) -> Vec<String> {
 /// what is counted and exported before and after is the same, byte for byte.
 #[test]
 fn quantities_breakdown_and_exports_do_not_change_with_the_level() {
-    let (p, bib, mesh) = with_a_baked_piece(redes_core::demo_cadena::cadena());
+    let (p, bib, mesh) = with_a_baked_piece(redes_core::demo_cadena::cadena().unwrap());
     let before = outputs(&p, &bib);
     let mesh_before = mesh.as_ref().clone();
     let node = &p.nodes[0];

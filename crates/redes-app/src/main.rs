@@ -280,7 +280,11 @@ impl ClaveMalla {
 
 impl State {
     fn new() -> State {
-        let (project, path, error_carga) = load_project();
+        let (mut project, path, error_carga) = load_project();
+        // F15-08: the core reads no environment; D2 decides here whether the journal names anyone.
+        project.set_journal_user(redes_core::model::journal_identity(|k| {
+            std::env::var(k).ok()
+        }));
         let mut cam = Camera::default();
         // Coherente con `canvas_rect` inicial: si no, el primer frame (y cualquier `--snap`)
         // sale con el aspecto de la ventana y el modelo estirado.
@@ -1189,7 +1193,14 @@ fn cargar_de(candidatos: Vec<PathBuf>) -> (Project, Option<PathBuf>, Option<Stri
         let vacio = Project::new("Sin proyecto", "");
         return (vacio, None, ultimo);
     }
-    (redes_core::demo::project(), None, None)
+    match redes_core::demo::project() {
+        Ok(demo) => (demo, None, None),
+        Err(e) => (
+            Project::new("Sin proyecto", ""),
+            None,
+            Some(format!("No se pudo construir la demostración: {e}")),
+        ),
+    }
 }
 
 fn color(c: [f32; 4]) -> Color {
@@ -3659,7 +3670,7 @@ mod tests {
     /// heights that are data, the plan one alone, and the note says why.
     #[test]
     fn the_inspector_gives_the_3d_grid_length_and_the_plan_one() {
-        let p = redes_core::demo_catalog::catalogo();
+        let p = redes_core::demo_catalog::catalogo().unwrap();
         let mut l = p.links.iter().find(|l| !l.deleted).unwrap().clone();
         l.sin_dato.clear();
         let start = l.path[0];
@@ -3686,7 +3697,7 @@ mod tests {
     /// D26: no weight without a declared density, and the declared one names its source.
     #[test]
     fn the_inspector_weighs_only_with_a_declared_density() {
-        let p = redes_core::demo_catalog::catalogo();
+        let p = redes_core::demo_catalog::catalogo().unwrap();
         let mut n = p.nodes[0].clone();
         n.datos.clear();
         assert_eq!(super::weight_row(&n), None);
@@ -3790,7 +3801,7 @@ mod tests {
 
     #[test]
     fn the_inspector_counts_the_grid_nodes_of_the_terrain() {
-        let p = redes_core::demo_cadena::cadena();
+        let p = redes_core::demo_cadena::cadena().unwrap();
         let terrain = p.terrain.as_ref().expect("the chain lies on its crop");
         let grid = terrain.survey.as_ref().and_then(|s| s.grid.as_ref());
         let nodes = grid.expect("the crop is a grid").nodes_used;
@@ -3806,7 +3817,7 @@ mod tests {
 
     #[test]
     fn the_scenes_show_the_object_named_on_the_command_line() {
-        let p = redes_core::demo_cadena::cadena();
+        let p = redes_core::demo_cadena::cadena().unwrap();
         let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(
             super::requested_object(&p, &args(&["--snap", "x.png", "--objeto", "DZ-001"])),
@@ -3822,6 +3833,7 @@ mod tests {
     #[test]
     fn a_manhole_without_inner_diameter_shows_no_diameter() {
         let mut n = redes_core::demo::project()
+            .unwrap()
             .nodes
             .into_iter()
             .find(|n| n.family == "saneamiento.pozo")
@@ -3841,7 +3853,7 @@ mod tests {
 
     #[test]
     fn a_flume_shows_the_function_the_design_declares_or_a_dash() {
-        let mut p = redes_core::demo_cadena::cadena();
+        let mut p = redes_core::demo_cadena::cadena().unwrap();
         let flume = p.node_by_code_mut("AF-001").unwrap();
         flume.attrs.remove("funcion");
         assert_eq!(

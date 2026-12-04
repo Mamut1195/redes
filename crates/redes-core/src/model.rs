@@ -625,6 +625,10 @@ pub struct Project {
     /// Índices por id, código y nodo → tramos (F14-01). No se guardan: se reconstruyen al abrir.
     #[serde(skip)]
     pub(crate) indice: crate::indice::Indice,
+    /// Who the journal and the remarks name (D2): nobody unless the caller hands an identity in
+    /// with [`Project::set_journal_user`]. The core reads no environment (F15-08); never saved.
+    #[serde(skip)]
+    pub(crate) journal_user: Option<String>,
 }
 
 impl Project {
@@ -655,7 +659,19 @@ impl Project {
             zonas: Vec::new(),
             extras: Default::default(),
             indice: Default::default(),
+            journal_user: None,
         }
+    }
+
+    /// The identity the next journal entries and remarks carry; `None` names nobody (D2). The
+    /// caller decides it, usually with [`journal_identity`].
+    pub fn set_journal_user(&mut self, user: Option<String>) {
+        self.journal_user = user.filter(|u| !u.trim().is_empty());
+    }
+
+    /// The identity the journal and the remarks carry, if the caller handed one in.
+    pub fn journal_user(&self) -> Option<&str> {
+        self.journal_user.as_deref()
     }
 
     /// The terrain's look the views use: the project's, within range, or the defaults.
@@ -786,7 +802,7 @@ impl Project {
         self.journal.push(JournalEntry {
             revision: self.revision,
             command: command.to_string(),
-            usuario: usuario_del_sistema(),
+            usuario: self.journal_user.clone(),
             cuando: ahora_utc(),
         });
     }
@@ -910,21 +926,23 @@ fn fnv1a(bytes: &[u8]) -> u32 {
     h
 }
 
-/// Usuario del sistema, **solo si se pide** con `REDES_JOURNAL_USUARIO=1`.
-///
-/// Decisión del 2026-11-21: la revisión no identifica a nadie por defecto. El journal guarda la
-/// revisión, el comando y la fecha; el usuario es opcional y explícito.
-pub(crate) fn usuario_del_sistema() -> Option<String> {
-    let activo = std::env::var("REDES_JOURNAL_USUARIO")
-        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-        .unwrap_or(false);
-    if !activo {
+/// The variable that opts in to naming the system user in the journal (D2).
+pub const JOURNAL_USER_ENV: &str = "REDES_JOURNAL_USUARIO";
+
+/// The journal identity from the variables the caller looks up (`|k| std::env::var(k).ok()` in
+/// the CLI and the app): the system login (`USERNAME`, else `USER`) only when
+/// [`JOURNAL_USER_ENV`] is `1` or `true`. D2: the review names nobody by default.
+pub fn journal_identity(lookup: impl Fn(&str) -> Option<String>) -> Option<String> {
+    let asked =
+        lookup(JOURNAL_USER_ENV).is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+    if !asked {
         return None;
     }
-    std::env::var("USERNAME")
-        .or_else(|_| std::env::var("USER"))
-        .ok()
-        .filter(|s| !s.trim().is_empty())
+    ["USERNAME", "USER"]
+        .into_iter()
+        .find_map(&lookup)
+        .map(|login| login.trim().to_string())
+        .filter(|login| !login.is_empty())
 }
 
 /// Fecha y hora en UTC, sin dependencias: `YYYY-MM-DDTHH:MM:SSZ`.
@@ -1019,6 +1037,56 @@ mod tests {
         let cuando = e.cuando.clone().expect("fecha");
         assert_eq!(cuando.len(), 20, "formato UTC: {cuando}");
         assert!(cuando.ends_with('Z') && cuando.contains('T'), "{cuando}");
+    }
+
+    fn lookup<'a>(vars: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
+        move |k| {
+            vars.iter()
+                .find(|(name, _)| *name == k)
+                .map(|(_, v)| v.to_string())
+        }
+    }
+
+    #[test]
+    fn the_journal_names_the_login_only_when_the_caller_opts_in() {
+        let login = [("USERNAME", "revisora")];
+        assert_eq!(
+            journal_identity(lookup(&login)),
+            None,
+            "D2: nobody by default"
+        );
+        for yes in ["1", "true", "TRUE"] {
+            let vars = [(JOURNAL_USER_ENV, yes), ("USERNAME", "revisora")];
+            assert_eq!(journal_identity(lookup(&vars)).as_deref(), Some("revisora"));
+        }
+        let no = [(JOURNAL_USER_ENV, "0"), ("USERNAME", "revisora")];
+        assert_eq!(journal_identity(lookup(&no)), None);
+        let unix = [(JOURNAL_USER_ENV, "1"), ("USER", " ana ")];
+        assert_eq!(journal_identity(lookup(&unix)).as_deref(), Some("ana"));
+        let blank = [(JOURNAL_USER_ENV, "1"), ("USERNAME", "  ")];
+        assert_eq!(journal_identity(lookup(&blank)), None);
+    }
+
+    #[test]
+    fn the_injected_user_signs_the_journal_and_the_remarks() {
+        let mut p = Project::new("journal", "EPSG:32717");
+        let a = pozo(&mut p, 0.0, 0.0, 100.0);
+        let code = p.node(a).unwrap().code.clone();
+        p.set_journal_user(Some("revisora".into()));
+        p.commit("objeto.aprobar");
+        assert_eq!(
+            p.journal.last().unwrap().usuario.as_deref(),
+            Some("revisora")
+        );
+        p.observar(&code, "Tapa desplazada", None).unwrap();
+        p.cerrar_observacion(&code, 1, Some("Corregida")).unwrap();
+        let o = &p.observaciones_de(&code).unwrap()[0];
+        assert_eq!(o.autor.as_deref(), Some("revisora"));
+        assert_eq!(o.autor_cierre.as_deref(), Some("revisora"));
+        let saved = serde_json::to_string(&p).unwrap();
+        assert!(!saved.contains("journal_user"), "the identity is not saved");
+        p.set_journal_user(Some(" ".into()));
+        assert_eq!(p.journal_user(), None);
     }
 
     fn tramo(code: &str, from: ElementId, to: ElementId) -> Link {

@@ -9,12 +9,15 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use crate::demo::demo_node;
+use crate::error::RedesError;
 use crate::families::Value;
 use crate::geom::{P2, P3};
 use crate::model::{
     Dato, DeclaredHeightReference, ElementId, EstadoObjeto, EstadoProyecto, Fuente,
     HeightReference, Link, Node, Project,
 };
+use crate::redes_err;
 use crate::terrain::{Terrain, VerticalDatum};
 
 /// The Copernicus GLO-30 crop the chain sits on, as an agent writes it with the skill.
@@ -46,18 +49,28 @@ fn round_cm(z: f64) -> f64 {
 }
 
 /// Ground height of the demo terrain. Every object of the demo lies on the crop.
-fn ground(p: &Project, at: P2) -> f64 {
-    p.terrain
-        .as_ref()
-        .and_then(|t| t.z_at(at))
-        .unwrap_or_else(|| panic!("({}, {}) is off the demo terrain", at.x, at.y))
+fn ground(p: &Project, at: P2) -> Result<f64, RedesError> {
+    p.terrain.as_ref().and_then(|t| t.z_at(at)).ok_or_else(|| {
+        redes_err!(
+            TopoGeometry,
+            "demo: ({}, {}) cae fuera del terreno de la demo",
+            at.x,
+            at.y
+        )
+    })
+}
+
+/// The demo node with `code`, or `E_STATE_NOT_FOUND` naming it.
+fn demo_node_by_code<'a>(p: &'a mut Project, code: &str) -> Result<&'a mut Node, RedesError> {
+    p.node_by_code_mut(code)
+        .ok_or_else(|| redes_err!(StateNotFound, "demo: falta {code}"))
 }
 
 /// The crop enters like any survey: validated and triangulated by the product (D18).
-fn demo_terrain(p: &Project) -> Terrain {
+fn demo_terrain(p: &Project) -> Result<Terrain, RedesError> {
     let (terrain, _) = crate::survey::survey_terrain(p, SURVEY, Path::new(SURVEY_PATH))
-        .unwrap_or_else(|e| panic!("{SURVEY_PATH}: {e}"));
-    terrain
+        .map_err(|e| e.context(SURVEY_PATH))?;
+    Ok(terrain)
 }
 
 /// A structure placed on the ground: its top is `top_above_ground_m` over the terrain at its
@@ -72,8 +85,8 @@ struct Structure<'a> {
     levels: &'a [(&'a str, f64)],
 }
 
-fn place(p: &mut Project, s: Structure) -> ElementId {
-    let z_terrain = round_cm(ground(p, utm(s.at)));
+fn place(p: &mut Project, s: Structure) -> Result<ElementId, RedesError> {
+    let z_terrain = round_cm(ground(p, utm(s.at))?);
     let top = round_cm(z_terrain + s.top_above_ground_m);
     let mut attrs: BTreeMap<String, Value> = s
         .dims
@@ -100,18 +113,17 @@ fn place(p: &mut Project, s: Structure) -> ElementId {
         deleted: false,
         sin_dato: Vec::new(),
     })
-    .unwrap_or_else(|e| panic!("{}: {e}", s.code))
+    .map_err(|e| e.context(s.code))
 }
 
 /// Height of the plant's sheds, their roof over the ground.
 const SHED_HEIGHT_M: f64 = 3.0;
 
 /// A building or ground tank stands on the ground, not 1.8 m under its top.
-fn stand_on_ground(p: &mut Project, code: &str) {
-    let n = p
-        .node_by_code_mut(code)
-        .unwrap_or_else(|| panic!("{code}: demo structure"));
+fn stand_on_ground(p: &mut Project, code: &str) -> Result<(), RedesError> {
+    let n = demo_node_by_code(p, code)?;
     n.z_invert = n.z_terrain;
+    Ok(())
 }
 
 /// Where a pipe meets a node: at a level below the node's top, or buried like a main.
@@ -141,13 +153,13 @@ fn buried(node: ElementId) -> End {
     }
 }
 
-fn end_point(p: &Project, end: End) -> P3 {
-    let n = p.node(end.node).expect("demo node");
+fn end_point(p: &Project, end: End) -> Result<P3, RedesError> {
+    let n = demo_node(p, end.node)?;
     let z = match end.level {
         Level::BelowTop(metres) => n.z_rim + metres,
-        Level::Buried => ground(p, n.pos) - MAIN_AXIS_DEPTH_M,
+        Level::Buried => ground(p, n.pos)? - MAIN_AXIS_DEPTH_M,
     };
-    P3::new(n.pos.x, n.pos.y, round_cm(z))
+    Ok(P3::new(n.pos.x, n.pos.y, round_cm(z)))
 }
 
 struct Pipe<'a> {
@@ -159,8 +171,8 @@ struct Pipe<'a> {
 }
 
 /// A gravity pipe: a straight grade from one end to the other.
-fn gravity_pipe(p: &mut Project, pipe: Pipe, from: End, to: End) -> ElementId {
-    let (a, b) = (end_point(p, from), end_point(p, to));
+fn gravity_pipe(p: &mut Project, pipe: Pipe, from: End, to: End) -> Result<ElementId, RedesError> {
+    let (a, b) = (end_point(p, from)?, end_point(p, to)?);
     let middle = P3::new(
         (a.x + b.x) * 0.5,
         (a.y + b.y) * 0.5,
@@ -170,8 +182,8 @@ fn gravity_pipe(p: &mut Project, pipe: Pipe, from: End, to: End) -> ElementId {
 }
 
 /// A pressure main: buried under the ground all along its straight run in plan.
-fn buried_main(p: &mut Project, pipe: Pipe, from: End, to: End) -> ElementId {
-    let (a, b) = (end_point(p, from), end_point(p, to));
+fn buried_main(p: &mut Project, pipe: Pipe, from: End, to: End) -> Result<ElementId, RedesError> {
+    let (a, b) = (end_point(p, from)?, end_point(p, to)?);
     let (start, end) = (a.p2(), b.p2());
     let steps = (start.dist(end) / MAIN_VERTEX_SPACING_M).ceil().max(1.0) as usize;
     let mut path = vec![a];
@@ -180,7 +192,7 @@ fn buried_main(p: &mut Project, pipe: Pipe, from: End, to: End) -> ElementId {
         path.push(P3::new(
             q.x,
             q.y,
-            round_cm(ground(p, q) - MAIN_AXIS_DEPTH_M),
+            round_cm(ground(p, q)? - MAIN_AXIS_DEPTH_M),
         ));
     }
     path.push(b);
@@ -193,7 +205,7 @@ fn add_pipe(
     from: ElementId,
     to: ElementId,
     path: Vec<P3>,
-) -> ElementId {
+) -> Result<ElementId, RedesError> {
     p.add_link(Link {
         id: ElementId::new(0, 0),
         family: pipe.family.into(),
@@ -226,7 +238,7 @@ fn add_pipe(
             DEMO_SOURCE,
         )),
     })
-    .unwrap_or_else(|e| panic!("{}: {e}", pipe.code))
+    .map_err(|e| e.context(pipe.code))
 }
 
 /// Water pipes declare the height of their axis and sewers that of their invert, each as its
@@ -273,14 +285,13 @@ fn demo_pipe_wall_m(material: &str, dn: u32) -> f64 {
 
 /// Wall thickness and material of a demo manhole, so the manhole recipe can bake it (D17: they
 /// are design data). The thickness is a `Dato` that says it is demo data.
-fn declare_demo_manhole_wall(p: &mut Project, code: &str) {
-    let n = p
-        .node_by_code_mut(code)
-        .unwrap_or_else(|| panic!("{code}: demo manhole"));
+fn declare_demo_manhole_wall(p: &mut Project, code: &str) -> Result<(), RedesError> {
+    let n = demo_node_by_code(p, code)?;
     n.datos
         .insert("espesor_pared".into(), demo_datum(0.15, "m"));
     n.attrs
         .insert("material".into(), Value::Text("hormigon".into()));
+    Ok(())
 }
 
 /// The intake numbers the recipes take as design data (F17-06) and the demo plan lacks: window
@@ -292,17 +303,16 @@ const DEMO_INTAKE_DATA: &[(&str, &[(&str, f64)])] = &[
     ("CA-002", &[("espesor_muro", 0.2), ("espesor_losa", 0.2)]),
 ];
 
-fn declare_demo_intake_data(p: &mut Project) {
+fn declare_demo_intake_data(p: &mut Project) -> Result<(), RedesError> {
     for (code, data) in DEMO_INTAKE_DATA {
-        let n = p
-            .node_by_code_mut(code)
-            .unwrap_or_else(|| panic!("{code}: demo intake structure"));
+        let n = demo_node_by_code(p, code)?;
         for (key, value) in *data {
             n.datos.insert((*key).into(), demo_datum(*value, "m"));
         }
         n.attrs
             .insert("material".into(), Value::Text("hormigon".into()));
     }
+    Ok(())
 }
 
 /// A demo number a recipe needs and the demo did not declare (F17-07): it says it is demo data.
@@ -323,10 +333,8 @@ fn declare_demo_plant_unit(
     floor_key: &str,
     wall_thickness_m: f64,
     extra: &[(&str, f64, &str)],
-) {
-    let n = p
-        .node_by_code_mut(code)
-        .unwrap_or_else(|| panic!("{code}: demo plant unit"));
+) -> Result<(), RedesError> {
+    let n = demo_node_by_code(p, code)?;
     n.datos
         .insert("espesor_pared".into(), demo_datum(wall_thickness_m, "m"));
     for (key, valor, unidad) in extra {
@@ -335,24 +343,24 @@ fn declare_demo_plant_unit(
     n.z_invert = n
         .num(floor_key)
         .or_else(|| n.datos.get(floor_key).map(|d| d.valor))
-        .unwrap_or_else(|| panic!("{code}: no {floor_key}"));
+        .ok_or_else(|| redes_err!(StateNotFound, "demo: {code} sin {floor_key}"))?;
     n.attrs
         .insert("material".into(), Value::Text("hormigon".into()));
+    Ok(())
 }
 
 /// The treatment units of both plants, with what their recipes need (F17-07).
-fn declare_demo_plant_units(p: &mut Project) {
-    declare_demo_plant_unit(p, "MZ-001", "cota_fondo", 0.20, &[]);
-    declare_demo_plant_unit(p, "FL-001", "cota_fondo", 0.25, &[]);
-    declare_demo_plant_unit(p, "SD-001", "cota_fondo", 0.30, &[]);
-    declare_demo_plant_unit(p, "FI-001", "cota_fondo", 0.30, &[]);
-    p.node_by_code_mut("FI-001")
-        .expect("demo filter")
+fn declare_demo_plant_units(p: &mut Project) -> Result<(), RedesError> {
+    declare_demo_plant_unit(p, "MZ-001", "cota_fondo", 0.20, &[])?;
+    declare_demo_plant_unit(p, "FL-001", "cota_fondo", 0.25, &[])?;
+    declare_demo_plant_unit(p, "SD-001", "cota_fondo", 0.30, &[])?;
+    declare_demo_plant_unit(p, "FI-001", "cota_fondo", 0.30, &[])?;
+    demo_node_by_code(p, "FI-001")?
         .attrs
         .insert("tipo_lecho".into(), Value::Text("arena".into()));
     // The contact tank was a 4 m circle the registry has no attribute for; its subtype is a
     // baffled rectangular tank (largo, numero_bafles, altura_util), about the same 50 m3.
-    let contact = p.node_by_code_mut("TQ-001").expect("demo contact tank");
+    let contact = demo_node_by_code(p, "TQ-001")?;
     contact.attrs.remove("diametro_interior");
     let contact_floor = round_cm(contact.z_rim - 2.8);
     declare_demo_plant_unit(
@@ -367,31 +375,31 @@ fn declare_demo_plant_units(p: &mut Project) {
             ("altura_util", 2.8, "m"),
             ("numero_bafles", 4.0, ""),
         ],
-    );
+    )?;
     declare_demo_plant_unit(
         p,
         "LS-001",
         "cota_fondo",
         0.20,
         &[("diametro_dren", 100.0, "mm")],
-    );
+    )?;
     declare_demo_plant_unit(
         p,
         "RJ-002",
         "cota_umbral",
         0.20,
         &[("espesor_barra", 10.0, "mm")],
-    );
-    declare_demo_plant_unit(p, "DZ-002", "cota_fondo", 0.25, &[]);
-    declare_demo_chain_structures(p);
-    declare_demo_plant_unit(p, "RX-001", "cota_fondo", 0.30, &[]);
+    )?;
+    declare_demo_plant_unit(p, "DZ-002", "cota_fondo", 0.25, &[])?;
+    declare_demo_chain_structures(p)?;
+    declare_demo_plant_unit(p, "RX-001", "cota_fondo", 0.30, &[])?;
     declare_demo_plant_unit(
         p,
         "SE-001",
         "cota_fondo",
         0.30,
         &[("altura_util", 3.0, "m")],
-    );
+    )
 }
 
 /// Source of the demo Parshall sizes: one row of the standard table, declared, never worked out.
@@ -411,18 +419,18 @@ const DEMO_PARSHALL_ROW: &[(&str, f64)] = &[
 
 /// The design data the recipes of the chain's last nine objects draw with (F20-08b): sizes,
 /// thicknesses and materials a real design would bring, each a `Dato` that says it is demo data.
-fn declare_demo_chain_structures(p: &mut Project) {
+fn declare_demo_chain_structures(p: &mut Project) -> Result<(), RedesError> {
     declare_demo_plant_unit(
         p,
         "RJ-001",
         "cota_umbral",
         0.20,
         &[("espesor_barra", 10.0, "mm")],
-    );
-    declare_demo_valve_material(p, "VL-002");
+    )?;
+    declare_demo_valve_material(p, "VL-002")?;
 
-    declare_demo_plant_unit(p, "AF-001", "cota_umbral", 0.15, &[]);
-    let flume = p.node_by_code_mut("AF-001").expect("demo flume");
+    declare_demo_plant_unit(p, "AF-001", "cota_umbral", 0.15, &[])?;
+    let flume = demo_node_by_code(p, "AF-001")?;
     for (key, value) in DEMO_PARSHALL_ROW {
         flume.datos.insert(
             (*key).into(),
@@ -445,8 +453,8 @@ fn declare_demo_chain_structures(p: &mut Project) {
             ("altura_tanque", 1.4, "m"),
         ],
         &[("material", "hormigon"), ("material_tanque", "polietileno")],
-    );
-    stand_on_ground(p, "DI-001");
+    )?;
+    stand_on_ground(p, "DI-001")?;
 
     for code in ["CS-001", "CS-002"] {
         declare_demo_data(
@@ -454,14 +462,14 @@ fn declare_demo_chain_structures(p: &mut Project) {
             code,
             &[("espesor_pared", 0.15, "m"), ("espesor_losa", 0.15, "m")],
             &[("material", "hormigon")],
-        );
+        )?;
     }
     declare_demo_data(
         p,
         "TQ-002",
         &[("espesor_pared", 0.25, "m"), ("espesor_losa", 0.20, "m")],
         &[("material", "hormigon")],
-    );
+    )?;
     declare_demo_data(
         p,
         "DS-001",
@@ -477,9 +485,9 @@ fn declare_demo_chain_structures(p: &mut Project) {
             ("tipo_descarga", "emisario"),
             ("cuerpo_receptor", "río"),
         ],
-    );
+    )?;
     // The outfall's invert is the end of the emissary, on the ground of the bank.
-    stand_on_ground(p, "DS-001");
+    stand_on_ground(p, "DS-001")
 }
 
 /// Demo numbers (each a `Dato` that says it is demo data) and text attributes of one object.
@@ -488,32 +496,31 @@ fn declare_demo_data(
     code: &str,
     numbers: &[(&str, f64, &str)],
     texts: &[(&str, &str)],
-) {
-    let n = p
-        .node_by_code_mut(code)
-        .unwrap_or_else(|| panic!("{code}: demo structure"));
+) -> Result<(), RedesError> {
+    let n = demo_node_by_code(p, code)?;
     for (key, valor, unidad) in numbers {
         n.datos.insert((*key).into(), demo_datum(*valor, unidad));
     }
     for (key, value) in texts {
         n.attrs.insert((*key).into(), Value::Text((*value).into()));
     }
+    Ok(())
 }
 
 /// Body material of a demo valve, so the valve recipes can bake it (F17-05: it is design data).
-fn declare_demo_valve_material(p: &mut Project, code: &str) {
-    p.node_by_code_mut(code)
-        .unwrap_or_else(|| panic!("{code}: demo valve"))
+fn declare_demo_valve_material(p: &mut Project, code: &str) -> Result<(), RedesError> {
+    demo_node_by_code(p, code)?
         .attrs
         .insert("material".into(), Value::Text("hierro_ductil".into()));
+    Ok(())
 }
 
 /// The whole chain project (about 90 objects) on the real terrain of the crop.
-pub fn cadena() -> Project {
+pub fn cadena() -> Result<Project, RedesError> {
     let mut p = Project::new("Cadena completa · San Bartolo", "EPSG:32717");
     p.estado = EstadoProyecto::EnRevision;
     p.vertical_datum = VerticalDatum::Egm2008;
-    p.terrain = Some(demo_terrain(&p));
+    p.terrain = Some(demo_terrain(&p)?);
     p.center_origin();
     p.fuentes = vec![
         Fuente {
@@ -532,16 +539,16 @@ pub fn cadena() -> Project {
         },
     ];
 
-    intake_and_conveyance(&mut p);
-    water_treatment_plant(&mut p);
-    reservoir_and_distribution(&mut p);
-    sewers_and_wastewater_plant(&mut p);
-    declare_demo_plant_units(&mut p);
-    p
+    intake_and_conveyance(&mut p)?;
+    water_treatment_plant(&mut p)?;
+    reservoir_and_distribution(&mut p)?;
+    sewers_and_wastewater_plant(&mut p)?;
+    declare_demo_plant_units(&mut p)?;
+    Ok(p)
 }
 
 /// Intake in the eastern ravine and conveyance along its south bank down to the plant.
-fn intake_and_conveyance(p: &mut Project) {
+fn intake_and_conveyance(p: &mut Project) -> Result<(), RedesError> {
     let intake = place(
         p,
         Structure {
@@ -562,7 +569,7 @@ fn intake_and_conveyance(p: &mut Project) {
                 ("cota_fondo", -1.8),
             ],
         },
-    );
+    )?;
     place(
         p,
         Structure {
@@ -579,7 +586,7 @@ fn intake_and_conveyance(p: &mut Project) {
             ],
             levels: &[("cota_umbral", -0.4)],
         },
-    );
+    )?;
     let desander = place(
         p,
         Structure {
@@ -598,7 +605,7 @@ fn intake_and_conveyance(p: &mut Project) {
             ],
             levels: &[("cota_fondo", -1.6), ("cota_agua", -0.6)],
         },
-    );
+    )?;
     let load_chamber = place(
         p,
         Structure {
@@ -620,7 +627,7 @@ fn intake_and_conveyance(p: &mut Project) {
                 ("cota_cresta", -0.4),
             ],
         },
-    );
+    )?;
     let air_valve = place(
         p,
         Structure {
@@ -632,8 +639,8 @@ fn intake_and_conveyance(p: &mut Project) {
             dims: &[("diametro_nominal", 100.0)],
             levels: &[],
         },
-    );
-    declare_demo_valve_material(p, "VL-001");
+    )?;
+    declare_demo_valve_material(p, "VL-001")?;
     let purge_valve = place(
         p,
         Structure {
@@ -645,7 +652,7 @@ fn intake_and_conveyance(p: &mut Project) {
             dims: &[("diametro_nominal", 100.0)],
             levels: &[],
         },
-    );
+    )?;
     let break_chamber = place(
         p,
         Structure {
@@ -666,46 +673,46 @@ fn intake_and_conveyance(p: &mut Project) {
                 ("cota_agua", -0.4),
             ],
         },
-    );
+    )?;
 
     gravity_pipe(
         p,
         water("agua_cruda", "TB-001", 200),
         below_top(intake, -0.8),
         below_top(desander, -0.6),
-    );
+    )?;
     gravity_pipe(
         p,
         water("agua_cruda", "TB-002", 200),
         below_top(desander, -0.8),
         below_top(load_chamber, -0.4),
-    );
+    )?;
     buried_main(
         p,
         water("conduccion", "TB-003", 250),
         below_top(load_chamber, -0.6),
         buried(air_valve),
-    );
+    )?;
     buried_main(
         p,
         water("conduccion", "TB-004", 250),
         buried(air_valve),
         buried(purge_valve),
-    );
+    )?;
     buried_main(
         p,
         water("conduccion", "TB-005", 250),
         buried(purge_valve),
         below_top(break_chamber, -0.4),
-    );
-    declare_demo_intake_data(p);
+    )?;
+    declare_demo_intake_data(p)
 }
 
 /// The plant's line of units runs west down the step between the two ravines.
 const PLANT_AXIS_N: f64 = 9_786_365.0;
 
 /// Water treatment plant: its units in a row, downstream to the west.
-fn water_treatment_plant(p: &mut Project) {
+fn water_treatment_plant(p: &mut Project) -> Result<(), RedesError> {
     let flume = place(
         p,
         Structure {
@@ -722,7 +729,7 @@ fn water_treatment_plant(p: &mut Project) {
             // The crest sits the table's wall height (E) under the top of the flume.
             levels: &[("cota_umbral", -0.92)],
         },
-    );
+    )?;
     let mixer = place(
         p,
         Structure {
@@ -740,7 +747,7 @@ fn water_treatment_plant(p: &mut Project) {
             ],
             levels: &[("cota_fondo", -1.8)],
         },
-    );
+    )?;
     let flocculator = place(
         p,
         Structure {
@@ -759,7 +766,7 @@ fn water_treatment_plant(p: &mut Project) {
             ],
             levels: &[("cota_fondo", -2.8)],
         },
-    );
+    )?;
     let settler = place(
         p,
         Structure {
@@ -777,7 +784,7 @@ fn water_treatment_plant(p: &mut Project) {
             ],
             levels: &[("cota_fondo", -3.0), ("cota_agua", -0.6)],
         },
-    );
+    )?;
     let filter = place(
         p,
         Structure {
@@ -796,7 +803,7 @@ fn water_treatment_plant(p: &mut Project) {
             ],
             levels: &[("cota_fondo", -3.2)],
         },
-    );
+    )?;
     let disinfection = place(
         p,
         Structure {
@@ -812,7 +819,7 @@ fn water_treatment_plant(p: &mut Project) {
             ],
             levels: &[],
         },
-    );
+    )?;
     let contact = place(
         p,
         Structure {
@@ -824,7 +831,7 @@ fn water_treatment_plant(p: &mut Project) {
             dims: &[("diametro_interior", 4.0), ("volumen_util", 50.0)],
             levels: &[],
         },
-    );
+    )?;
     for (code, ty, at, dims) in [
         (
             "CS-001",
@@ -850,8 +857,8 @@ fn water_treatment_plant(p: &mut Project) {
                 dims: &dims,
                 levels: &[("cota_piso", -SHED_HEIGHT_M)],
             },
-        );
-        stand_on_ground(p, code);
+        )?;
+        stand_on_ground(p, code)?;
     }
     place(
         p,
@@ -872,15 +879,15 @@ fn water_treatment_plant(p: &mut Project) {
             ],
             levels: &[("cota_fondo", 0.0)],
         },
-    );
+    )?;
 
-    let break_chamber = p.node_by_code("CA-002").expect("break chamber").id;
+    let break_chamber = demo_node_by_code(p, "CA-002")?.id;
     buried_main(
         p,
         water("aduccion", "TB-006", 250),
         below_top(break_chamber, -0.6),
         below_top(flume, -0.2),
-    );
+    )?;
     for (code, ty, from, to) in [
         (
             "TB-007",
@@ -919,8 +926,9 @@ fn water_treatment_plant(p: &mut Project) {
             below_top(contact, -0.6),
         ),
     ] {
-        gravity_pipe(p, water(ty, code, 250), from, to);
+        gravity_pipe(p, water(ty, code, 250), from, to)?;
     }
+    Ok(())
 }
 
 /// Columns of the town blocks, east to west, and their rows, south to north.
@@ -930,7 +938,7 @@ const TOWN_ROWS_N: [f64; 3] = [9_786_080.0, 9_786_200.0, 9_786_320.0];
 const MANHOLE_OFFSET_S_M: f64 = 8.0;
 
 /// Reservoir above the town and the distribution grid along its streets.
-fn reservoir_and_distribution(p: &mut Project) {
+fn reservoir_and_distribution(p: &mut Project) -> Result<(), RedesError> {
     let reservoir = place(
         p,
         Structure {
@@ -942,15 +950,15 @@ fn reservoir_and_distribution(p: &mut Project) {
             dims: &[("diametro_interior", 10.0), ("volumen_util", 400.0)],
             levels: &[("cota_rebose", -0.4)],
         },
-    );
-    stand_on_ground(p, "TQ-002");
-    let contact = p.node_by_code("TQ-001").expect("contact tank").id;
+    )?;
+    stand_on_ground(p, "TQ-002")?;
+    let contact = demo_node_by_code(p, "TQ-001")?.id;
     buried_main(
         p,
         water("conduccion", "TB-013", 250),
         below_top(contact, -0.6),
         below_top(reservoir, -0.2),
-    );
+    )?;
 
     // Six streets of blocks walked in a serpentine from the reservoir, a valve at each block.
     let mut previous = buried(reservoir);
@@ -974,8 +982,8 @@ fn reservoir_and_distribution(p: &mut Project) {
                     dims: &[("diametro_interior", 1.2)],
                     levels: &[],
                 },
-            );
-            declare_demo_manhole_wall(p, &manhole);
+            )?;
+            declare_demo_manhole_wall(p, &manhole)?;
             let valve_code = format!("VL-1{n:02}");
             let valve = place(
                 p,
@@ -988,8 +996,8 @@ fn reservoir_and_distribution(p: &mut Project) {
                     dims: &[("diametro_nominal", 150.0)],
                     levels: &[],
                 },
-            );
-            declare_demo_valve_material(p, &valve_code);
+            )?;
+            declare_demo_valve_material(p, &valve_code)?;
             let ty = if col == 0 {
                 "distribucion_primaria"
             } else {
@@ -1000,20 +1008,20 @@ fn reservoir_and_distribution(p: &mut Project) {
                 water(ty, &format!("TB-1{n:02}"), 150),
                 previous,
                 buried(valve),
-            );
+            )?;
             previous = buried(valve);
         }
     }
-    declare_end_of_line(p, &format!("VL-1{n:02}"));
+    declare_end_of_line(p, &format!("VL-1{n:02}"))
 }
 
 /// The last valve of the serpentine closes the line on purpose (F17-08): its free flange is
 /// declared, as a plan would, so `validar` does not report it as a free port (F20-12).
-fn declare_end_of_line(p: &mut Project, code: &str) {
-    p.node_by_code_mut(code)
-        .unwrap_or_else(|| panic!("{code}: demo valve"))
+fn declare_end_of_line(p: &mut Project, code: &str) -> Result<(), RedesError> {
+    demo_node_by_code(p, code)?
         .attrs
         .insert(crate::validar::FREE_END.into(), Value::Bool(true));
+    Ok(())
 }
 
 /// The trunk sewer runs north through the town, between the blocks and the plant's road.
@@ -1024,7 +1032,7 @@ const TRUNK_SPACING_M: f64 = 110.0;
 const WASTEWATER_AXIS_N: f64 = 9_786_975.0;
 
 /// Town sewers down to the wastewater plant on the river terrace, and its outfall.
-fn sewers_and_wastewater_plant(p: &mut Project) {
+fn sewers_and_wastewater_plant(p: &mut Project) -> Result<(), RedesError> {
     let mut previous: Option<ElementId> = None;
     for k in 0..6 {
         let code = format!("PZ-3{:02}", k + 1);
@@ -1039,15 +1047,15 @@ fn sewers_and_wastewater_plant(p: &mut Project) {
                 dims: &[("diametro_interior", 1.2)],
                 levels: &[],
             },
-        );
-        declare_demo_manhole_wall(p, &code);
+        )?;
+        declare_demo_manhole_wall(p, &code)?;
         if let Some(upstream) = previous {
             gravity_pipe(
                 p,
                 sewer("colector_sanitario", &format!("CL-3{:02}", k + 1), 200),
                 below_top(upstream, -1.55),
                 below_top(manhole, -1.55),
-            );
+            )?;
         }
         previous = Some(manhole);
     }
@@ -1067,7 +1075,7 @@ fn sewers_and_wastewater_plant(p: &mut Project) {
             ],
             levels: &[("cota_umbral", -0.8)],
         },
-    );
+    )?;
     let grit = place(
         p,
         Structure {
@@ -1087,7 +1095,7 @@ fn sewers_and_wastewater_plant(p: &mut Project) {
             ],
             levels: &[("cota_fondo", -1.8), ("cota_agua", -0.6)],
         },
-    );
+    )?;
     let reactor = place(
         p,
         Structure {
@@ -1106,7 +1114,7 @@ fn sewers_and_wastewater_plant(p: &mut Project) {
             ],
             levels: &[("cota_fondo", -4.6), ("cota_agua", -0.6)],
         },
-    );
+    )?;
     let clarifier = place(
         p,
         Structure {
@@ -1126,7 +1134,7 @@ fn sewers_and_wastewater_plant(p: &mut Project) {
                 ("cota_fondo", -3.0),
             ],
         },
-    );
+    )?;
     let pond = place(
         p,
         Structure {
@@ -1145,7 +1153,7 @@ fn sewers_and_wastewater_plant(p: &mut Project) {
             ],
             levels: &[("cota_fondo", -1.8), ("cota_agua", -0.4)],
         },
-    );
+    )?;
     // The headwall on the river bank is sewer works (council of 30/11, Q5); the river is not an
     // object of the chain.
     let outfall = place(
@@ -1159,9 +1167,10 @@ fn sewers_and_wastewater_plant(p: &mut Project) {
             dims: &[("diametro", 300.0)],
             levels: &[("cota_entrega", 0.0)],
         },
-    );
+    )?;
 
-    let trunk_end = previous.expect("six trunk manholes");
+    let trunk_end =
+        previous.ok_or_else(|| redes_err!(StateNotFound, "demo: el troncal no tiene pozos"))?;
     for (code, ty, dn, from, to) in [
         (
             "CL-307",
@@ -1206,8 +1215,9 @@ fn sewers_and_wastewater_plant(p: &mut Project) {
             below_top(outfall, 0.0),
         ),
     ] {
-        gravity_pipe(p, sewer(ty, code, dn), from, to);
+        gravity_pipe(p, sewer(ty, code, dn), from, to)?;
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1216,7 +1226,7 @@ mod tests {
 
     #[test]
     fn la_cadena_cubre_las_etapas() {
-        let p = cadena();
+        let p = cadena().unwrap();
         let mut familias: Vec<&str> = p.nodes.iter().map(|n| n.family.as_str()).collect();
         familias.sort();
         familias.dedup();
@@ -1244,7 +1254,7 @@ mod tests {
 
     #[test]
     fn el_agua_baja_de_la_captacion_a_la_descarga() {
-        let p = cadena();
+        let p = cadena().unwrap();
         let captacion = p
             .nodes
             .iter()
@@ -1265,7 +1275,7 @@ mod tests {
 
     #[test]
     fn the_chain_sits_on_the_copernicus_crop_in_egm2008() {
-        let p = cadena();
+        let p = cadena().unwrap();
         let t = p.terrain.as_ref().unwrap();
         assert_eq!(t.vertical_datum, VerticalDatum::Egm2008);
         assert_eq!(p.vertical_datum, VerticalDatum::Egm2008);
@@ -1279,7 +1289,7 @@ mod tests {
     /// F17-09: nothing of the network floats off the terrain or stands away from its ground.
     #[test]
     fn every_object_stands_on_the_ground_the_terrain_gives_it() {
-        let p = cadena();
+        let p = cadena().unwrap();
         let t = p.terrain.as_ref().unwrap();
         for n in &p.nodes {
             let z = t
@@ -1311,7 +1321,7 @@ mod tests {
 
     #[test]
     fn gravity_lines_run_downhill() {
-        let p = cadena();
+        let p = cadena().unwrap();
         let gravity: Vec<&Link> = p
             .links
             .iter()
@@ -1326,7 +1336,7 @@ mod tests {
 
     #[test]
     fn buried_mains_keep_their_cover_along_the_ground() {
-        let p = cadena();
+        let p = cadena().unwrap();
         let t = p.terrain.as_ref().unwrap();
         let mains: Vec<&Link> = p.links.iter().filter(|l| l.path.len() > 3).collect();
         assert!(mains.len() >= 10, "{}", mains.len());

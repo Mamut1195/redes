@@ -427,7 +427,7 @@ fn the_painter_marks_the_gap_and_leaves_the_rest_of_the_ground() {
 
 #[test]
 fn the_density_layer_does_not_change_the_profile() {
-    let p = crate::demo::project();
+    let p = crate::demo::project().unwrap();
     let codes: Vec<String> = p
         .links
         .iter()

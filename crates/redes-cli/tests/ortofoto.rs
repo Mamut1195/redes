@@ -47,7 +47,11 @@ fn city_with_half_photo(dir: &Path) -> (String, PathBuf) {
     let path = project.to_str().unwrap().to_string();
     let (code, j) = run(&["proyecto", "ciudad", "--salida", &path], dir);
     assert_eq!(code, 0, "{j}");
-    let b = redes_core::demo_city::ciudad().terrain.unwrap().bbox;
+    let b = redes_core::demo_city::ciudad()
+        .unwrap()
+        .terrain
+        .unwrap()
+        .bbox;
     let px = 4.0;
     let png = dir.join("mitad.png");
     RgbaImage::from_pixel(

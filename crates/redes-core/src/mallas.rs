@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn dos_nodos_iguales_comparten_la_malla_y_la_segunda_pasada_no_genera() {
-        let p = crate::demo_city::ciudad();
+        let p = crate::demo_city::ciudad().unwrap();
         let mut cache = CachePiezas::default();
         cache.iniciar_pasada();
         for n in p.nodes.iter().filter(|n| !n.deleted) {
@@ -142,7 +142,7 @@ mod tests {
 
     #[test]
     fn la_clave_distingue_altura_atributos_y_detalle() {
-        let p = crate::demo::project();
+        let p = crate::demo::project().unwrap();
         let n = p
             .nodes
             .iter()
@@ -179,7 +179,7 @@ mod tests {
 
     #[test]
     fn podar_olvida_lo_que_no_se_uso() {
-        let p = crate::demo::project();
+        let p = crate::demo::project().unwrap();
         let mut cache = CachePiezas::default();
         cache.iniciar_pasada();
         for n in &p.nodes {

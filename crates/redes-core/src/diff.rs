@@ -652,7 +652,7 @@ mod tests {
     use crate::model::EstadoObjeto;
 
     fn base() -> Project {
-        crate::demo::project()
+        crate::demo::project().unwrap()
     }
 
     #[test]

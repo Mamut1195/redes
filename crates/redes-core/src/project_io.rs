@@ -262,7 +262,7 @@ mod tests {
     /// abrirse. `save` debe rechazarlo y no tocar el archivo.
     #[test]
     fn no_guarda_valores_no_finitos() {
-        let mut p = crate::demo_catalog::catalogo();
+        let mut p = crate::demo_catalog::catalogo().unwrap();
         let ruta = std::env::temp_dir().join(format!("redes-nan-{}.redes", std::process::id()));
         let _ = std::fs::remove_file(&ruta);
         crate::project_io::save(&p, &ruta).expect("guardado inicial");
@@ -301,7 +301,7 @@ mod tests {
     /// El modelo asignado y la ruta de la biblioteca sobreviven a guardar y abrir.
     #[test]
     fn conserva_el_modelo_y_la_biblioteca() {
-        let mut p = crate::demo_catalog::catalogo();
+        let mut p = crate::demo_catalog::catalogo().unwrap();
         p.biblioteca = Some("biblioteca.json".into());
         p.nodes[0].modelo = Some("pozo-tipo".into());
         p.nodes[0].datos.insert(
@@ -325,7 +325,7 @@ mod tests {
 
     /// Carga el catálogo con otro `schema` y devuelve el error.
     fn error_con_esquema(nombre: &str, schema: Option<serde_json::Value>) -> String {
-        let (ruta, mut v) = en_disco(nombre, crate::demo_catalog::catalogo());
+        let (ruta, mut v) = en_disco(nombre, crate::demo_catalog::catalogo().unwrap());
         match schema {
             Some(s) => v["schema"] = s,
             None => {
@@ -384,7 +384,7 @@ mod tests {
 
     #[test]
     fn conserva_los_campos_desconocidos() {
-        let (ruta, mut v) = en_disco("extra", crate::demo_catalog::catalogo());
+        let (ruta, mut v) = en_disco("extra", crate::demo_catalog::catalogo().unwrap());
         v["cota_rasante_municipal"] = serde_json::json!(2500.75);
         escribir(&ruta, &v);
         let p = crate::project_io::load(&ruta).expect("carga");
@@ -400,7 +400,7 @@ mod tests {
     /// The terrain file's hash is right but a triangle cites a vertex that is not there.
     #[test]
     fn rechaza_un_tin_con_indice_fuera_de_rango() {
-        let mut p = crate::demo_city::ciudad();
+        let mut p = crate::demo_city::ciudad().unwrap();
         p.terrain.as_mut().unwrap().tris[0][2] = 999_999;
         let ruta = ruta_temporal("tin");
         save(&p, &ruta).unwrap();
@@ -411,7 +411,7 @@ mod tests {
 
     #[test]
     fn rechaza_codigos_duplicados() {
-        let (ruta, mut v) = en_disco("codigos", crate::demo_catalog::catalogo());
+        let (ruta, mut v) = en_disco("codigos", crate::demo_catalog::catalogo().unwrap());
         let primero = v["nodes"][0]["code"].clone();
         v["nodes"][1]["code"] = primero;
         escribir(&ruta, &v);
@@ -428,7 +428,7 @@ mod tests {
     /// búsqueda por código devuelve el vivo.
     #[test]
     fn un_codigo_dado_de_baja_se_puede_reutilizar() {
-        let mut p = crate::demo_catalog::catalogo();
+        let mut p = crate::demo_catalog::catalogo().unwrap();
         let viejo = p
             .nodes
             .iter()
@@ -451,7 +451,7 @@ mod tests {
     /// Los ids sí son únicos entre todos los objetos, también los borrados.
     #[test]
     fn rechaza_un_id_repetido_aunque_este_borrado() {
-        let (ruta, mut v) = en_disco("id-borrado", crate::demo_catalog::catalogo());
+        let (ruta, mut v) = en_disco("id-borrado", crate::demo_catalog::catalogo().unwrap());
         let id = v["nodes"][0]["id"].clone();
         v["nodes"][1]["id"] = id;
         v["nodes"][1]["deleted"] = serde_json::json!(true);
@@ -467,7 +467,7 @@ mod tests {
 
     #[test]
     fn repara_next_slot_al_cargar() {
-        let (ruta, mut v) = en_disco("slot", crate::demo_catalog::catalogo());
+        let (ruta, mut v) = en_disco("slot", crate::demo_catalog::catalogo().unwrap());
         v["next_slot"] = serde_json::json!(0);
         escribir(&ruta, &v);
         let mut p = crate::project_io::load(&ruta).expect("carga");

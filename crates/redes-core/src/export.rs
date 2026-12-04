@@ -1128,7 +1128,7 @@ mod tests {
     /// La ida y vuelta por DXF no pierde familia, subtipo, código ni atributos (F8-01).
     #[test]
     fn el_dxf_vuelve_con_los_mismos_objetos() {
-        let original = crate::demo_catalog::catalogo_completo();
+        let original = crate::demo_catalog::catalogo_completo().unwrap();
         let ruta = std::env::temp_dir().join(format!("redes-rt-{}.dxf", std::process::id()));
         let exportados = export_dxf(&original, &ruta).expect("exporta");
         assert!(exportados > 0);
@@ -1170,7 +1170,7 @@ mod tests {
     /// vertex on the level, and the drawing still comes back with the same objects.
     #[test]
     fn the_contours_go_to_their_layers_and_the_round_trip_holds() {
-        let original = crate::demo::project();
+        let original = crate::demo::project().unwrap();
         let ruta = std::env::temp_dir().join(format!("redes-curvas-{}.dxf", std::process::id()));
         let settings = crate::terrain_contours::ContourSettings {
             shown: true,
@@ -1219,7 +1219,7 @@ mod tests {
 
     #[test]
     fn el_dxf_sale_con_entidades() {
-        let p = crate::demo::project();
+        let p = crate::demo::project().unwrap();
         let dir = std::env::temp_dir().join("redes_dxf_test");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("p.dxf");
@@ -1345,7 +1345,10 @@ mod tests {
     /// usadas, en ASCII y con color por sistema.
     #[test]
     fn el_dxf_declara_unidades_codificacion_y_capas() {
-        let l = lee_dxf(&exporta(&crate::demo_catalog::catalogo_completo(), "cab"));
+        let l = lee_dxf(&exporta(
+            &crate::demo_catalog::catalogo_completo().unwrap(),
+            "cab",
+        ));
         assert_eq!(l.cabecera["$INSUNITS"], [(70, "6".to_string())], "metros");
         assert_eq!(l.cabecera["$DWGCODEPAGE"], [(3, "ANSI_1252".to_string())]);
         assert_eq!(l.cabecera["$ACADVER"], [(1, "AC1009".to_string())]);
@@ -1386,7 +1389,7 @@ mod tests {
     /// abajo y los atributos llevan código y cotas.
     #[test]
     fn el_pozo_sale_con_su_diametro_su_altura_y_sus_atributos() {
-        let p = crate::demo::project();
+        let p = crate::demo::project().unwrap();
         let pozo = p
             .nodes
             .iter()
@@ -1469,7 +1472,7 @@ mod tests {
     /// F12-08: un pozo sin solera ni diámetro declarados no recibe cotas ni diámetro inventados.
     #[test]
     fn el_pozo_sin_datos_no_inventa_cotas() {
-        let mut p = crate::demo::project();
+        let mut p = crate::demo::project().unwrap();
         let i = p
             .nodes
             .iter()
@@ -1522,7 +1525,7 @@ mod tests {
     /// salen las dos.
     #[test]
     fn el_tramo_se_rotula_solo_con_lo_que_existe() {
-        let mut p = crate::demo::project();
+        let mut p = crate::demo::project().unwrap();
         let i = p
             .links
             .iter()
@@ -1599,7 +1602,7 @@ mod tests {
     /// F12-08: notas y estados de la revisión en la capa OBSERVACIONES, con tildes escapadas.
     #[test]
     fn las_observaciones_van_a_su_capa() {
-        let mut p = crate::demo::project();
+        let mut p = crate::demo::project().unwrap();
         let (cn, cl) = (p.nodes[0].code.clone(), p.links[0].code.clone());
         p.observar(&cn, "Revisar cota de tubería\nen campo", None)
             .unwrap();
@@ -1643,7 +1646,7 @@ mod tests {
     /// cerradas); un observado (con alguna abierta), siempre.
     #[test]
     fn observaciones_solo_si_observado_o_con_nota() {
-        let mut p = crate::demo::project();
+        let mut p = crate::demo::project().unwrap();
         let c: Vec<String> = (0..3).map(|i| p.nodes[i].code.clone()).collect();
         p.aprobar_objeto(&c[0], None).unwrap();
         p.observar(&c[1], "Cumple", None).unwrap();
@@ -1666,7 +1669,7 @@ mod tests {
     /// exportar e importar.
     #[test]
     fn lo_que_falta_no_se_rotula_y_vuelve_como_falta() {
-        let mut p = crate::demo::project();
+        let mut p = crate::demo::project().unwrap();
         p.nodes[0].z_terrain = -777.0;
         p.nodes[0].sin_dato = vec![crate::model::COTA_TERRENO.to_string()];
         p.links[0].d_mm = 200;
@@ -1700,7 +1703,7 @@ mod tests {
     /// as a plan polyline without Z; one with every height declared stays a 3D polyline.
     #[test]
     fn drawing_only_heights_go_out_in_plan() {
-        let mut p = crate::demo::project();
+        let mut p = crate::demo::project().unwrap();
         p.links[0].sin_dato = vec![crate::model::COTA_VERTICES.to_string()];
         p.links[1].sin_dato = vec![crate::model::COTA_SOLERA.to_string()];
         let l = lee_dxf(&exporta(&p, "plan"));
@@ -1730,7 +1733,7 @@ mod tests {
     /// un formato que el importador descartaba).
     #[test]
     fn los_datos_vuelven_por_el_dxf() {
-        let mut original = crate::demo::project();
+        let mut original = crate::demo::project().unwrap();
         original.links[0].datos.insert(
             "caudal".into(),
             crate::model::Dato {
@@ -1759,7 +1762,7 @@ mod tests {
 
     #[test]
     fn el_geojson_tiene_features() {
-        let p = crate::demo::project();
+        let p = crate::demo::project().unwrap();
         let dir = std::env::temp_dir().join("redes_geo_test");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("p.geojson");
@@ -1771,7 +1774,7 @@ mod tests {
     /// El GeoJSON escribe la solera del nodo como `cota_solera`, nunca como `cota_clave` (F12-01).
     #[test]
     fn el_geojson_exporta_la_solera_y_no_la_llama_clave() {
-        let p = crate::demo::project();
+        let p = crate::demo::project().unwrap();
         let path =
             std::env::temp_dir().join(format!("redes-solera-{}.geojson", std::process::id()));
         export_geojson(&p, &path).unwrap();

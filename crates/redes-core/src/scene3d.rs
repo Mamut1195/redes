@@ -1353,7 +1353,7 @@ mod tests {
     use super::*;
 
     fn manhole() -> crate::model::Node {
-        let p = crate::demo::project();
+        let p = crate::demo::project().unwrap();
         p.nodes
             .iter()
             .find(|n| n.family == "saneamiento.pozo")
@@ -1404,7 +1404,7 @@ mod tests {
 
     #[test]
     fn a_model_replaces_the_piece_of_its_object() {
-        let p = crate::demo::project();
+        let p = crate::demo::project().unwrap();
         let manhole = p
             .nodes
             .iter()
@@ -1448,7 +1448,7 @@ mod tests {
     #[test]
     fn baked_pipe_segments_are_instanced_on_their_sloped_axis() {
         use crate::pipe_layout::{PipePieces, PipeSegment, lay_segments};
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let link = p.link_by_code("CL-303").unwrap();
         let vertex = |pos: [f32; 3]| Vertice {
             pos,
@@ -1512,7 +1512,7 @@ mod tests {
     /// exported mesh (to 1 mm), so sharing prototypes changes nothing on screen.
     #[test]
     fn instancing_reproduces_the_exported_mesh() {
-        let p = crate::demo_city::ciudad();
+        let p = crate::demo_city::ciudad().unwrap();
         let scene = build(&p, GPU_BUDGET);
         let key = |t: &[[f32; 3]; 3]| -> [i64; 3] {
             [0, 1, 2].map(|k| ((t[0][k] + t[1][k] + t[2][k]) / 3.0 * 1000.0).round() as i64)
@@ -1535,7 +1535,7 @@ mod tests {
 
     #[test]
     fn distant_objects_draw_as_boxes_and_near_ones_in_full() {
-        let p = crate::demo::project();
+        let p = crate::demo::project().unwrap();
         let n = manhole();
         let local = [n.pos.x - p.origin.x, n.pos.y - p.origin.y, n.z_rim];
         let scene = build(&p, GPU_BUDGET);
@@ -1561,7 +1561,7 @@ mod tests {
 
     #[test]
     fn objects_outside_the_view_are_culled() {
-        let p = crate::demo_city::ciudad();
+        let p = crate::demo_city::ciudad().unwrap();
         let scene = build(&p, GPU_BUDGET);
         let mut cam = Camera {
             viewport: [900.0, 600.0],
@@ -1608,7 +1608,7 @@ mod tests {
 
     #[test]
     fn a_scene_over_budget_is_trimmed_and_warns() {
-        let p = crate::demo_city::ciudad();
+        let p = crate::demo_city::ciudad().unwrap();
         let full = build(&p, GPU_BUDGET);
         assert!(full.warning.is_none(), "{:?}", full.warning);
         assert_eq!(full.gpu_bytes(), full.requested_bytes);
@@ -1682,7 +1682,7 @@ mod tests {
     /// box turned with it (it used to draw its full mesh at every distance).
     #[test]
     fn a_model_goes_down_in_detail_like_a_piece() {
-        let p = crate::demo::project();
+        let p = crate::demo::project().unwrap();
         let at = [10.0, 20.0, 2500.0];
         let scene = scene_with_model(&p, at, 30.0);
         let model = scene.objects.last().unwrap();
@@ -1732,7 +1732,7 @@ mod tests {
     /// Far away the static pipes are triangular prisms; near, the six-sided ones.
     #[test]
     fn far_pipe_cells_draw_coarse_and_near_ones_fine() {
-        let p = crate::demo_city::ciudad();
+        let p = crate::demo_city::ciudad().unwrap();
         let scene = build(&p, GPU_BUDGET);
         assert!(scene.batch_pipe_radius > 0.0);
         let fine: u32 = scene.batches.iter().map(|b| b.mesh.index_count).sum();
@@ -1909,7 +1909,7 @@ mod tests {
     /// fresh plan at each position would switch them.
     #[test]
     fn hysteresis_holds_the_level_across_a_threshold() {
-        let p = crate::demo::project();
+        let p = crate::demo::project().unwrap();
         let scene = build(&p, GPU_BUDGET);
         let n = manhole();
         let pivot = [n.pos.x - p.origin.x, n.pos.y - p.origin.y, n.z_rim];

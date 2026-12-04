@@ -33,8 +33,12 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
   y los docs actualizados en el mismo commit. La pasada completa de `mutar.ps1` se hace por bloque de
   tickets, antes de subir. Capturas: plantilla de docs/18 §Definición de terminado.
 - Nunca `cargo fmt --all` ni editar `vendor/rune`.
-- Fuera de las pruebas no hay `unwrap`, `expect` ni `panic!` (clippy los niega en core, CLI y app;
-  solo los `demo*` de core quedan exentos hasta F15-07): una entrada mala da un error, nunca un pánico (F15-10).
+- Fuera de las pruebas no hay `unwrap`, `expect` ni `panic!` (clippy los niega en core, CLI y app,
+  también en los `demo*`): una entrada mala da un error, nunca un pánico (F15-10, F15-07).
+- Las demos (`demo*`) viven tras la feature `demos` de `redes-core`, que activan la CLI, la app y las
+  pruebas del núcleo; el motor compila sin ellas (F15-07, paso «Núcleo sin demos» del CI).
+- El núcleo no lee el entorno: la CLI y la app leen `REDES_JOURNAL_USUARIO` y `REDES_BIBLIOTECA` y se
+  lo pasan (D2, F15-08). Para un adaptador nuevo, entrada en texto o bytes y la ruta solo en el envoltorio.
 - Un error del núcleo es un `RedesError` con un `ErrorCode` de la tabla de `redes_core::error`, que da
   a la vez el código, la salida y la fila de `redes esquema` (D41); la CLI elige la pista por `match`
   sobre el código, nunca leyendo el texto.

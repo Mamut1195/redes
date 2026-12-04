@@ -248,7 +248,10 @@ mod tests {
     /// red encuadrada y de cerca.
     #[test]
     fn la_rejilla_elige_lo_mismo_que_el_recorrido_lineal() {
-        for p in [crate::demo::project(), crate::demo_city::ciudad()] {
+        for p in [
+            crate::demo::project().unwrap(),
+            crate::demo_city::ciudad().unwrap(),
+        ] {
             for distancia in [None, Some(80.0)] {
                 let cam = camara(&p, distancia);
                 let rejilla = RejillaSeleccion::nueva(&p, &cam);
@@ -276,7 +279,7 @@ mod tests {
 
     #[test]
     fn fuera_del_lienzo_no_elige_nada() {
-        let p = crate::demo::project();
+        let p = crate::demo::project().unwrap();
         let cam = camara(&p, None);
         let rejilla = RejillaSeleccion::nueva(&p, &cam);
         assert_eq!(rejilla.elegir([-500.0, 300.0]), None);

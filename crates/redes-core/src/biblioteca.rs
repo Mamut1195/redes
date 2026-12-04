@@ -1733,7 +1733,7 @@ mod tests {
 
     #[test]
     fn ida_y_vuelta_del_exportador() {
-        let p = crate::demo_catalog::catalogo();
+        let p = crate::demo_catalog::catalogo().unwrap();
         let glb = crate::gltf::exportar_glb(&p, crate::gltf::OpcionesGltf { con_terreno: false })
             .expect("cabe en un .glb");
         let m = leer_glb(&glb).expect("se lee lo que exportamos");
@@ -1752,7 +1752,7 @@ mod tests {
 
     #[test]
     fn normalizar_centra_y_apoya_la_base() {
-        let p = crate::demo_catalog::catalogo();
+        let p = crate::demo_catalog::catalogo().unwrap();
         let glb = crate::gltf::exportar_glb(&p, crate::gltf::OpcionesGltf { con_terreno: false })
             .expect("cabe en un .glb");
         let antes = leer_glb(&glb).expect("legible");
@@ -1798,7 +1798,7 @@ mod tests {
 
     #[test]
     fn normalizar_aplica_la_escala() {
-        let p = crate::demo_catalog::catalogo();
+        let p = crate::demo_catalog::catalogo().unwrap();
         let glb = crate::gltf::exportar_glb(&p, crate::gltf::OpcionesGltf { con_terreno: false })
             .expect("cabe en un .glb");
         let (_, uno) = normalizar_glb(&glb, 1.0, [0.6, 0.6, 0.6]).expect("normaliza");
@@ -1989,7 +1989,7 @@ mod tests {
     /// F15-10: a node whose translation, scale or rotation is shorter than glTF says panicked.
     #[test]
     fn a_short_node_transform_is_ignored_not_a_panic() {
-        let p = crate::demo_catalog::catalogo();
+        let p = crate::demo_catalog::catalogo().unwrap();
         let glb = crate::gltf::exportar_glb(&p, crate::gltf::OpcionesGltf { con_terreno: false })
             .expect("cabe en un .glb");
         let (mut json, _) = abrir_glb(&glb).expect("legible");
@@ -2009,7 +2009,7 @@ mod tests {
     /// allocation aborted the process; what is read is bounded by the bytes there are.
     #[test]
     fn an_accessor_count_past_its_bytes_reads_what_is_there() {
-        let p = crate::demo_catalog::catalogo();
+        let p = crate::demo_catalog::catalogo().unwrap();
         let glb = crate::gltf::exportar_glb(&p, crate::gltf::OpcionesGltf { con_terreno: false })
             .expect("cabe en un .glb");
         let (mut json, _) = abrir_glb(&glb).expect("legible");
@@ -2167,7 +2167,7 @@ mod tests_aplicar {
 
     #[test]
     fn aplica_modelo_y_medidas_sin_pisar_otra_fuente() {
-        let mut p = crate::demo_catalog::catalogo();
+        let mut p = crate::demo_catalog::catalogo().unwrap();
         let bib = biblioteca_de_prueba();
         // Un dato que viene de la app de origen: no se debe tocar.
         let primero = p.nodes[0].code.clone();
@@ -2209,7 +2209,7 @@ mod tests_aplicar {
     /// model no longer applied.
     #[test]
     fn a_model_writes_no_datum_its_glb_does_not_carry() {
-        let p = crate::demo_catalog::catalogo();
+        let p = crate::demo_catalog::catalogo().unwrap();
         let mut bib = biblioteca_de_prueba();
         let mut n = p.nodes[0].clone();
         n.datos.insert(
@@ -2277,7 +2277,7 @@ mod tests_aplicar {
 
     #[test]
     fn a_piece_with_an_invert_anchor_sits_on_the_invert() {
-        let mut n = crate::demo_catalog::catalogo().nodes[0].clone();
+        let mut n = crate::demo_catalog::catalogo().unwrap().nodes[0].clone();
         n.z_rim = 2502.0;
         n.z_invert = 2500.0;
         let sin = BTreeMap::new();
@@ -2292,7 +2292,7 @@ mod tests_aplicar {
 
     #[test]
     fn un_glb_sin_empties_no_declara_anclas() {
-        let p = crate::demo_catalog::catalogo();
+        let p = crate::demo_catalog::catalogo().unwrap();
         let glb = crate::gltf::exportar_glb(&p, crate::gltf::OpcionesGltf { con_terreno: false })
             .expect("cabe en un .glb");
         let anclas = anclas_de_glb(&glb).expect("lee");
@@ -2301,7 +2301,7 @@ mod tests_aplicar {
 
     #[test]
     fn aplicar_a_un_objeto_es_lo_que_usa_el_inspector() {
-        let p = crate::demo_catalog::catalogo();
+        let p = crate::demo_catalog::catalogo().unwrap();
         let bib = biblioteca_de_prueba();
         let pieza = &bib.piezas[0];
         let mut n = p.nodes[0].clone();
@@ -2330,7 +2330,7 @@ mod tests_aplicar {
 
     #[test]
     fn rechaza_una_pieza_de_otra_familia() {
-        let mut p = crate::demo_catalog::catalogo();
+        let mut p = crate::demo_catalog::catalogo().unwrap();
         let bib = biblioteca_de_prueba();
         let err = aplicar(&mut p, &bib, "pozo-tipo", "agua.valvula", None).unwrap_err();
         assert_eq!(err.code(), crate::error::ErrorCode::ArgInvalid, "{err}");
@@ -2405,7 +2405,7 @@ mod tests_anclas {
 
     #[test]
     fn el_arco_entra_por_el_ancla_del_modelo() {
-        let mut p = crate::demo_catalog::catalogo();
+        let mut p = crate::demo_catalog::catalogo().unwrap();
         // Un pozo del catálogo con su colector.
         let pozo = p
             .nodes
@@ -2453,7 +2453,7 @@ mod tests_anclas {
 
     #[test]
     fn sin_anclas_no_toca_nada() {
-        let mut p = crate::demo_catalog::catalogo();
+        let mut p = crate::demo_catalog::catalogo().unwrap();
         let code = p.nodes[0].code.clone();
         let vacio = std::collections::BTreeMap::new();
         assert_eq!(anclar_conexiones(&mut p, &code, &vacio), 0);

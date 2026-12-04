@@ -16,6 +16,7 @@ use image::RgbaImage;
 use crate::geom::P2;
 use crate::model::Project;
 use crate::orthophoto::Georef;
+use crate::terrain::Terrain;
 
 /// What the project and the captures say of the image.
 pub const SYNTHETIC_NOTE: &str = "sintética: generada por redes_core::demo_orthophoto a partir del terreno y la red de la demo; no es una fotografía";
@@ -32,7 +33,7 @@ pub fn synthetic(p: &Project, metres_per_px: f64) -> Option<(RgbaImage, Georef)>
     let width = (b.width() / px).ceil().max(1.0) as u32;
     let height = (b.height() / px).ceil().max(1.0) as u32;
     let (west, north) = (b.xmin, b.ymax);
-    let heights = HeightGrid::sample(p, west, north, px, width, height);
+    let heights = HeightGrid::sample(t, west, north, px, width, height);
     let (z_lo, z_hi) = t.z_range();
     let span = (z_hi - z_lo).max(1.0);
     let mut image = RgbaImage::new(width, height);
@@ -119,8 +120,7 @@ struct HeightGrid {
 }
 
 impl HeightGrid {
-    fn sample(p: &Project, west: f64, north: f64, px: f64, width: u32, height: u32) -> HeightGrid {
-        let t = p.terrain.as_ref().expect("a terrain");
+    fn sample(t: &Terrain, west: f64, north: f64, px: f64, width: u32, height: u32) -> HeightGrid {
         let step = HEIGHT_STEP_PX;
         let (columns, rows) = (width / step + 2, height / step + 2);
         let step_m = f64::from(step) * px;
@@ -306,7 +306,7 @@ mod tests {
 
     #[test]
     fn the_synthetic_photo_is_deterministic_and_placed_on_the_terrain() {
-        let p = crate::demo_city::ciudad();
+        let p = crate::demo_city::ciudad().unwrap();
         let (a, g) = synthetic(&p, 4.0).expect("the city has a terrain");
         let (b, _) = synthetic(&p, 4.0).expect("again");
         assert_eq!(a.as_raw(), b.as_raw(), "same project, same pixels");

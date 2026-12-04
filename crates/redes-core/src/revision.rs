@@ -18,7 +18,7 @@ use crate::error::ErrorCode;
 use serde::{Deserialize, Serialize};
 
 use crate::geom::P3;
-use crate::model::{EstadoObjeto, Project, ahora_utc, usuario_del_sistema};
+use crate::model::{EstadoObjeto, Project, ahora_utc};
 
 /// Estado de una observación.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -224,6 +224,7 @@ impl Project {
             return Err(ErrorRevision::TextoVacio);
         }
         let revision = self.revision + 1;
+        let author = self.journal_user.clone();
         let r = self.revisable(codigo)?;
         let id = r.obs.iter().map(|o| o.id).max().unwrap_or(0) + 1;
         r.obs.push(Observacion {
@@ -236,7 +237,7 @@ impl Project {
             revision,
             revision_cierre: None,
             ubicacion,
-            autor: usuario_del_sistema(),
+            autor: author,
             autor_cierre: None,
         });
         *r.estado = EstadoObjeto::Observado;
@@ -254,6 +255,7 @@ impl Project {
         cierre: Option<&str>,
     ) -> Result<EstadoObjeto, ErrorRevision> {
         let revision = self.revision + 1;
+        let author = self.journal_user.clone();
         let r = self.revisable(codigo)?;
         let Some(o) = r.obs.iter_mut().find(|o| o.id == id) else {
             return Err(ErrorRevision::ObservacionNoExiste {
@@ -267,7 +269,7 @@ impl Project {
                 id,
             });
         }
-        cerrar(o, cierre, revision);
+        cerrar(o, cierre, revision, author);
         *r.estado = estado_derivado(*r.estado, r.obs);
         let (codigo, estado) = (r.codigo, *r.estado);
         self.commit(&format!("objeto.cerrar_observacion {codigo} #{id}"));
@@ -283,6 +285,7 @@ impl Project {
         cerrar_todas: Option<&str>,
     ) -> Result<Vec<u32>, ErrorRevision> {
         let revision = self.revision + 1;
+        let author = self.journal_user.clone();
         let r = self.revisable(codigo)?;
         let abiertas: Vec<u32> = r.obs.iter().filter(|o| o.abierta()).map(|o| o.id).collect();
         let cierre = cerrar_todas.map(str::trim).filter(|t| !t.is_empty());
@@ -293,7 +296,7 @@ impl Project {
             });
         }
         for o in r.obs.iter_mut().filter(|o| o.abierta()) {
-            cerrar(o, cierre, revision);
+            cerrar(o, cierre, revision, author.clone());
         }
         *r.estado = EstadoObjeto::Aprobado;
         let codigo = r.codigo;
@@ -320,7 +323,7 @@ impl Project {
     }
 }
 
-fn cerrar(o: &mut Observacion, cierre: Option<&str>, revision: u64) {
+fn cerrar(o: &mut Observacion, cierre: Option<&str>, revision: u64, author: Option<String>) {
     o.estado = EstadoObservacion::Cerrada;
     o.cerrada_utc = ahora_utc();
     o.cierre = cierre
@@ -328,7 +331,7 @@ fn cerrar(o: &mut Observacion, cierre: Option<&str>, revision: u64) {
         .filter(|t| !t.is_empty())
         .map(str::to_string);
     o.revision_cierre = Some(revision);
-    o.autor_cierre = usuario_del_sistema();
+    o.autor_cierre = author;
 }
 
 #[cfg(test)]
@@ -337,7 +340,7 @@ mod tests {
     use crate::demo;
 
     fn proyecto() -> (Project, String) {
-        let p = demo::project();
+        let p = demo::project().unwrap();
         let c = p.nodes.iter().find(|n| !n.deleted).unwrap().code.clone();
         (p, c)
     }

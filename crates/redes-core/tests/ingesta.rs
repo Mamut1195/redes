@@ -90,6 +90,7 @@ fn a_second_import_keeps_the_origin_the_project_already_has() {
     let mut p = Project::new("plan", "EPSG:32717");
     p.origin = redes_core::geom::P2::new(758_000.0, 9_797_000.0);
     let manhole = redes_core::demo::project()
+        .unwrap()
         .nodes
         .into_iter()
         .find(|n| n.family == "saneamiento.pozo")

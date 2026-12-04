@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use redes_core::catalogue::{
     Assignment, BendRadius, Gap, Material, Measure, Network, catalogue_of_link, catalogue_of_node,
-    import_catalogue, parse_catalogue, pipe_entry,
+    import_catalogue, import_catalogue_text, parse_catalogue, pipe_entry,
 };
 use redes_core::model::Project;
 use serde_json::{Value, json};
@@ -224,16 +224,24 @@ fn the_project_keeps_one_catalogue_per_network_and_material_with_its_source() {
         3
     );
 
+    // F15-08: a catalogue already read goes in as text; `origin` only names it.
     let mut other = demo_json(PVC);
     other["fabricante"] = json!("Otro fabricante");
-    let rep = import_catalogue(
+    let rep = import_catalogue_text(
         &mut p,
-        &tempfile("otro.json", &other),
+        &other.to_string(),
+        Path::new("entrega/otro.json"),
         Network::Agua,
         Assignment::Red,
     )
     .unwrap();
     assert!(rep.reemplaza, "same network and material: replaced");
+    assert!(
+        p.fuentes
+            .iter()
+            .any(|f| f.archivo == Path::new("entrega/otro.json").display().to_string()),
+        "the source names the origin"
+    );
     assert_eq!(p.catalogos.len(), 3);
     let water_pvc = p
         .catalogos

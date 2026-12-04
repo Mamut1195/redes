@@ -486,7 +486,7 @@ mod tests {
 
     #[test]
     fn el_perfil_de_la_demo_coincide_con_las_cotas_de_los_objetos() {
-        let p = demo::project();
+        let p = demo::project().unwrap();
         let cods = codigos_troncal(&p);
         assert_eq!(cods.len(), 7);
         let pf = desde_tramos(&p, &cods, 10.0).unwrap();
@@ -520,7 +520,7 @@ mod tests {
 
     #[test]
     fn desde_hasta_sigue_el_sentido_declarado() {
-        let p = demo::project();
+        let p = demo::project().unwrap();
         let cods = codigos_troncal(&p);
         let primero = p.link_by_code(&cods[0]).unwrap();
         let ultimo = p.link_by_code(&cods[6]).unwrap();
@@ -536,7 +536,7 @@ mod tests {
 
     #[test]
     fn falta_la_solera_hueco_sin_pendiente_ni_clave() {
-        let mut p = demo::project();
+        let mut p = demo::project().unwrap();
         let cods = codigos_troncal(&p);
         let l = p.links.iter_mut().find(|l| l.code == cods[1]).unwrap();
         l.sin_dato.push(COTA_SOLERA.into());
@@ -559,7 +559,7 @@ mod tests {
 
     #[test]
     fn recorridos_invalidos_dan_error_claro() {
-        let p = demo::project();
+        let p = demo::project().unwrap();
         let cods = codigos_troncal(&p);
         assert_eq!(
             desde_tramos(&p, &["NOEXISTE".into()], 0.0)
@@ -583,7 +583,7 @@ mod tests {
 
     #[test]
     fn el_colector_va_de_la_cabecera_a_la_descarga() {
-        let p = demo::project();
+        let p = demo::project().unwrap();
         let cods = codigos_troncal(&p);
         let c = colector_de(&p, &cods[3]).unwrap();
         assert_eq!(&c[..7], &cods[..]);
@@ -594,9 +594,9 @@ mod tests {
     #[test]
     fn another_surface_gets_its_own_line_with_gaps_where_it_does_not_reach() {
         let tramos: Vec<String> = (5..=12).map(|k| format!("TB-{k:03}")).collect();
-        let only = crate::demo_cadena::cadena();
+        let only = crate::demo_cadena::cadena().unwrap();
         let mut both = only.clone();
-        crate::demo_surface::add_proposed_surface(&mut both);
+        crate::demo_surface::add_proposed_surface(&mut both).unwrap();
         let (a, b) = (
             desde_tramos(&only, &tramos, 10.0).unwrap(),
             desde_tramos(&both, &tramos, 10.0).unwrap(),

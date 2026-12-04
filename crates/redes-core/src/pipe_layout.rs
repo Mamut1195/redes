@@ -707,7 +707,7 @@ mod tests {
 
     #[test]
     fn the_axis_stops_at_the_anchor_of_a_baked_node() {
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let l = p.link_by_code("CL-303").expect("sewer pipe");
         let mut anchors = NodeAnchors::new();
         let mut plain = Vec::new();
@@ -738,7 +738,7 @@ mod tests {
 
     #[test]
     fn pipes_run_into_unbaked_fittings_but_stop_at_chamber_walls() {
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let into = |code: &str| {
             let n = p.node_by_code(code).unwrap();
             let l = p.tramos_de(n.id).next().unwrap();
@@ -750,7 +750,7 @@ mod tests {
 
     #[test]
     fn a_pipe_ends_at_the_mouth_of_its_port_on_a_baked_fitting() {
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let valve = p.node_by_code("VL-102").unwrap();
         let frame = crate::bake::node_port_frame(&p, valve).unwrap();
         let anchors = NodeAnchors::from([(
@@ -769,7 +769,7 @@ mod tests {
 
     #[test]
     fn another_links_anchor_does_not_trim() {
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let l = p.link_by_code("CL-303").unwrap();
         let anchors = NodeAnchors::from([(
             l.from,

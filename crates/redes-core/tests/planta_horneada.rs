@@ -285,7 +285,7 @@ fn every_plant_recipe_agrees_with_the_registry() {
 
 #[test]
 fn every_demo_treatment_unit_has_the_data_to_bake_on_its_floor() {
-    let p = redes_core::demo_cadena::cadena();
+    let p = redes_core::demo_cadena::cadena().unwrap();
     for (name, _, _) in RECIPES {
         let r = recipe(name);
         let units: Vec<_> = p.nodes.iter().filter(|n| r.recipe.applies_to(n)).collect();
@@ -312,7 +312,7 @@ fn every_demo_treatment_unit_has_the_data_to_bake_on_its_floor() {
 
 #[test]
 fn a_unit_without_a_datum_is_not_baked_and_says_what_it_lacks() {
-    let mut p = redes_core::demo_cadena::cadena();
+    let mut p = redes_core::demo_cadena::cadena().unwrap();
     let r = recipe("build_plant_sedimentator");
     let n = p.node_by_code_mut("SD-001").unwrap();
     n.datos.remove("espesor_pared");

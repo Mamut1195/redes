@@ -482,7 +482,7 @@ mod tests {
     /// piece says nothing (F20-15).
     #[test]
     fn a_piece_without_breakdown_says_why_and_an_object_without_piece_says_nothing() {
-        let mut p = redes_core::demo::project();
+        let mut p = redes_core::demo::project().unwrap();
         let with_piece = p.nodes[0].code.clone();
         let without = p.nodes[1].code.clone();
         p.nodes[0].modelo = Some("valvula".into());

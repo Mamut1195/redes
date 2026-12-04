@@ -122,7 +122,7 @@ fn label_of(e: &TreeEntry) -> &str {
 
 impl Screen {
     fn new() -> Screen {
-        let project = redes_core::demo_cadena::cadena();
+        let project = redes_core::demo_cadena::cadena().unwrap();
         let display_terrain = project.terrain.as_ref().map(|t| {
             let diag = (t.bbox.width().powi(2) + t.bbox.height().powi(2)).sqrt();
             t.thinned((diag / 46.0).max(2.0))

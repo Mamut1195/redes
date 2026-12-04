@@ -981,23 +981,36 @@ pub fn import_plan_from(
     path: &Path,
     given: &SourceCrs,
 ) -> Result<ImportReport, RedesError> {
+    let text = std::fs::read_to_string(path).map_err(|e| RedesError::io(&e))?;
+    import_plan_text(p, &text, path, given)
+}
+
+/// [`import_plan_from`] of a plan already read (F15-08). `origin` names the plan in the project's
+/// sources, and its folder is where the catalogues the plan names are read from; a plan that
+/// names none opens no file.
+pub fn import_plan_text(
+    p: &mut Project,
+    text: &str,
+    origin: &Path,
+    given: &SourceCrs,
+) -> Result<ImportReport, RedesError> {
     let mut work = p.clone();
-    let rep = import_plan_into(&mut work, path, given)?;
+    let rep = import_plan_into(&mut work, text, origin, given)?;
     *p = work;
     Ok(rep)
 }
 
 fn import_plan_into(
     p: &mut Project,
+    text: &str,
     path: &Path,
     given: &SourceCrs,
 ) -> Result<ImportReport, RedesError> {
-    let text = std::fs::read_to_string(path).map_err(|e| RedesError::io(&e))?;
     let crudo: serde_json::Value =
-        serde_json::from_str(&text).map_err(|e| redes_err!(FormatParse, "{e}"))?;
+        serde_json::from_str(text).map_err(|e| redes_err!(FormatParse, "{e}"))?;
     comprobar_version_plan(&crudo)?;
     revisar_campos(&crudo)?;
-    let mut plan: Plan = serde_json::from_str(&text).map_err(|e| redes_err!(FormatParse, "{e}"))?;
+    let mut plan: Plan = serde_json::from_str(text).map_err(|e| redes_err!(FormatParse, "{e}"))?;
     // F12-13: the CRS is checked before anything is touched.
     let incoming = incoming_crs(
         p,
@@ -1635,7 +1648,18 @@ pub fn import_dxf_from(
     given: &SourceCrs,
 ) -> Result<ImportReport, RedesError> {
     let text = std::fs::read_to_string(path).map_err(|e| RedesError::io(&e))?;
-    let pairs = dxf_pairs(&text);
+    import_dxf_text(p, &text, path, given)
+}
+
+/// [`import_dxf_from`] of a DXF already read (F15-08): `origin` only names it in the project's
+/// sources.
+pub fn import_dxf_text(
+    p: &mut Project,
+    text: &str,
+    origin: &Path,
+    given: &SourceCrs,
+) -> Result<ImportReport, RedesError> {
+    let pairs = dxf_pairs(text);
     if pairs.is_empty() || !pairs.iter().any(|(c, v)| c == "0" && v == "EOF") {
         return Err(redes_err!(
             FormatParse,
@@ -1673,7 +1697,7 @@ pub fn import_dxf_from(
     }
     p.fuentes.push(Fuente {
         app: "Redes (DXF)".into(),
-        archivo: path
+        archivo: origin
             .file_name()
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or_default(),
@@ -2160,9 +2184,6 @@ mod tests {
 
     #[test]
     fn importa_un_plan_minimo() {
-        let dir = std::env::temp_dir().join("redes_plan_test");
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("p.json");
         let plan = serde_json::json!({
             "schema": "redes.plan/1",
             "proyecto": { "nombre": "Prueba", "crs": "EPSG:32717", "fuente_app": "SWMM" },
@@ -2174,14 +2195,16 @@ mod tests {
                   "datos": { "caudal": { "valor": 12.5, "unidad": "L/s", "fuente": "SWMM" } } }
             ]
         });
-        std::fs::write(&path, serde_json::to_string(&plan).unwrap()).unwrap();
+        // F15-08: the plan goes in as text; no file is written or read.
+        let text = serde_json::to_string(&plan).unwrap();
         let mut p = Project::new("x", "EPSG:32717");
-        let rep = import_plan(&mut p, &path).unwrap();
+        let origin = Path::new("entrega/p.json");
+        let rep = import_plan_text(&mut p, &text, origin, &SourceCrs::default()).unwrap();
         assert_eq!(rep.nodos, 2);
         assert_eq!(rep.arcos, 1);
         assert_eq!(rep.puntos_terreno, 3);
         assert!(p.links[0].datos.contains_key("caudal"));
-        let _ = std::fs::remove_file(&path);
+        assert_eq!(p.fuentes[0].archivo, origin.display().to_string());
     }
 
     /// D10: solo `redes.plan/1`. Un `/2` o uno futuro dan `E_FMT_VERSION` y no tocan el proyecto;
@@ -2228,11 +2251,10 @@ mod tests {
                 "REDES|1|L|saneamiento.tuberia|colector_sanitario|CL-001|pendiente||0,0,98;10,0,97.9|||PZ-001|PZ-002||solera|prueba"
             ),
         );
-        let ruta = std::env::temp_dir().join(format!("redes-vuelta-{}.dxf", std::process::id()));
-        std::fs::write(&ruta, dxf).unwrap();
         let mut p = Project::new("x", "EPSG:32717");
-        let rep = import_dxf(&mut p, &ruta).expect("importa");
-        let _ = std::fs::remove_file(&ruta);
+        let origin = Path::new("vuelta.dxf");
+        let rep = import_dxf_text(&mut p, &dxf, origin, &SourceCrs::default()).expect("importa");
+        assert_eq!(p.fuentes[0].archivo, "vuelta.dxf");
         let pz = p.node_by_code("PZ-001").unwrap();
         assert_eq!(pz.cota_solera(), Some(98.0));
         assert_eq!(pz.cota_tapa(), None);
@@ -2251,11 +2273,9 @@ mod tests {
         let text = |s: &str| format!("0\nTEXT\n8\nREDES_INFO\n10\n0\n20\n0\n30\n0\n1\n{s}\n");
         let body: String = lines.iter().map(|l| text(l)).collect();
         let dxf = format!("0\nSECTION\n2\nENTITIES\n{body}0\nENDSEC\n0\nEOF\n");
-        let path = std::env::temp_dir().join(format!("redes-{tag}-{}.dxf", std::process::id()));
-        std::fs::write(&path, dxf).unwrap();
+        let origin = std::path::PathBuf::from(format!("{tag}.dxf"));
         let mut p = Project::new("x", "EPSG:32717");
-        let rep = import_dxf(&mut p, &path).expect("imports");
-        let _ = std::fs::remove_file(&path);
+        let rep = import_dxf_text(&mut p, &dxf, &origin, &SourceCrs::default()).expect("imports");
         (p, rep)
     }
 

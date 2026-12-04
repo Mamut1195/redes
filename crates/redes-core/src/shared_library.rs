@@ -25,11 +25,10 @@ use crate::model::{ElementId, EstadoObjeto, Link, Node, Project};
 /// the same layout as a project's library.
 pub const SHARED_LIBRARY_ENV: &str = "REDES_BIBLIOTECA";
 
-/// The shared library folder `$REDES_BIBLIOTECA` names, if any.
-pub fn library_root_from_env() -> Option<PathBuf> {
-    std::env::var_os(SHARED_LIBRARY_ENV)
-        .filter(|d| !d.is_empty())
-        .map(PathBuf::from)
+/// The shared library folder the value of [`SHARED_LIBRARY_ENV`] names, if any: the caller reads
+/// the variable (F15-08), an empty value names none.
+pub fn library_root(value: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    value.filter(|d| !d.is_empty()).map(PathBuf::from)
 }
 
 /// Why the manifest of a shared library cannot be read, if it cannot. A missing one is an empty

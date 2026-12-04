@@ -478,7 +478,19 @@ pub fn import_catalogue(
     assignment: Assignment,
 ) -> Result<CatalogueReport, RedesError> {
     let text = std::fs::read_to_string(path).map_err(|e| RedesError::io(&e))?;
-    let catalogue = parse_catalogue(&text)?;
+    import_catalogue_text(p, &text, path, network, assignment)
+}
+
+/// [`import_catalogue`] of a catalogue already read: `origin` only names it in the project and
+/// the report (F15-08: no file is opened).
+pub fn import_catalogue_text(
+    p: &mut Project,
+    text: &str,
+    origin: &Path,
+    network: Network,
+    assignment: Assignment,
+) -> Result<CatalogueReport, RedesError> {
+    let catalogue = parse_catalogue(text)?;
     check_declared_network(&catalogue, network)?;
     check_assignment(p, network, &assignment, catalogue.material)?;
     let mut report = report_of(&catalogue, network, &assignment);
@@ -505,7 +517,7 @@ pub fn import_catalogue(
     }
     p.fuentes.push(Fuente {
         app: catalogue.manufacturer.clone(),
-        archivo: path.display().to_string(),
+        archivo: origin.display().to_string(),
         formato: "catalogo".into(),
         importado_en: crate::ingest::today(),
         ..Default::default()
@@ -513,7 +525,7 @@ pub fn import_catalogue(
     p.catalogos.push(AssignedCatalogue {
         red: network,
         asignacion: assignment,
-        archivo: path.display().to_string(),
+        archivo: origin.display().to_string(),
         catalogo: catalogue,
     });
     p.catalogos.sort_by(|a, b| {

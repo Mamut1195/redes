@@ -95,7 +95,7 @@ fn the_world_file_is_found_beside_the_image() {
 #[test]
 fn a_north_up_image_in_the_projects_crs_goes_in_untouched() {
     let dir = temp_dir("directa");
-    let mut p = crate::demo_city::ciudad();
+    let mut p = crate::demo_city::ciudad().unwrap();
     let b = p.terrain.as_ref().unwrap().bbox;
     let px = 2.0;
     let (w, h) = (
@@ -150,7 +150,7 @@ fn a_north_up_image_in_the_projects_crs_goes_in_untouched() {
 #[test]
 fn an_image_in_another_crs_is_reprojected_onto_the_project() {
     let dir = temp_dir("reproyectada");
-    let mut p = crate::demo_city::ciudad();
+    let mut p = crate::demo_city::ciudad().unwrap();
     let b = p.terrain.as_ref().unwrap().bbox;
     let to_18 = Reprojection::new(
         &Crs::parse("EPSG:32717").unwrap(),
@@ -235,7 +235,7 @@ fn an_image_in_another_crs_is_reprojected_onto_the_project() {
 #[test]
 fn the_crs_is_declared_never_assumed() {
     let dir = temp_dir("sin-crs");
-    let mut p = crate::demo_city::ciudad();
+    let mut p = crate::demo_city::ciudad().unwrap();
     let png = dir.join("a.png");
     RgbaImage::from_pixel(10, 10, image::Rgba([1, 2, 3, 255]))
         .save(&png)
@@ -294,7 +294,7 @@ fn the_crs_is_declared_never_assumed() {
 #[test]
 fn a_photo_outside_the_area_of_use_of_its_crs_is_refused() {
     let dir = temp_dir("fuera-de-area");
-    let mut p = crate::demo_city::ciudad();
+    let mut p = crate::demo_city::ciudad().unwrap();
     let png = dir.join("norte.png");
     RgbaImage::from_pixel(10, 10, image::Rgba([1, 2, 3, 255]))
         .save(&png)
@@ -381,7 +381,7 @@ fn the_nodata_of_a_geotiff_is_transparent() {
     write_geotiff_pixels(&tif, 32717, place, (w, h), &data, Some("0"));
     assert_eq!(read_geotiff_tags(&tif).unwrap().nodata, Some(0.0));
 
-    let mut p = crate::demo_city::ciudad();
+    let mut p = crate::demo_city::ciudad().unwrap();
     let report =
         import_orthophoto(&mut p, &dir.join("p.redes"), &request(&tif, None), false).unwrap();
     let border_px = (0..h)
@@ -425,7 +425,7 @@ fn a_geotiff_says_where_it_lies_and_its_crs() {
         (758_100.0, 9_797_200.0),
         "tie point at the corner"
     );
-    let mut p = crate::demo_city::ciudad();
+    let mut p = crate::demo_city::ciudad().unwrap();
     let err = import_orthophoto(
         &mut p,
         &dir.join("p.redes"),
@@ -457,7 +457,7 @@ fn a_geotiff_says_where_it_lies_and_its_crs() {
 #[test]
 fn a_photo_that_misses_part_of_the_site_says_so() {
     let dir = temp_dir("parcial");
-    let mut p = crate::demo_city::ciudad();
+    let mut p = crate::demo_city::ciudad().unwrap();
     let b = p.terrain.as_ref().unwrap().bbox;
     let half_w = b.width() / 2.0;
     let px = 4.0;
@@ -532,7 +532,7 @@ fn the_photo_mixes_over_the_terrain_as_the_settings_say() {
 
 /// The city with a photo of one colour over all of its terrain, imported beside `dir/p.redes`.
 fn city_with_photo(dir: &Path, colour: [u8; 4]) -> Project {
-    let mut p = crate::demo_city::ciudad();
+    let mut p = crate::demo_city::ciudad().unwrap();
     let b = p.terrain.as_ref().unwrap().bbox;
     let px = 4.0;
     let png = dir.join("toda.png");

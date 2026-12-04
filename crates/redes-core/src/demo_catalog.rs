@@ -4,6 +4,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::demo::demo_node;
+use crate::error::RedesError;
 use crate::families::Value;
 use crate::geom::{P2, P3};
 use crate::model::{Dato, ElementId, EstadoObjeto, EstadoProyecto, Fuente, Link, Node, Project};
@@ -17,7 +19,7 @@ fn cota(x: f64) -> f64 {
 }
 
 /// Proyecto de catálogo: 14 piezas en dos hileras sobre una plataforma.
-pub fn catalogo() -> Project {
+pub fn catalogo() -> Result<Project, RedesError> {
     let mut p = Project::new("Catálogo de piezas", "EPSG:32717");
     p.origin = P2::new(ORIGEN_E, ORIGEN_N);
     p.estado = EstadoProyecto::EnRevision;
@@ -57,42 +59,40 @@ pub fn catalogo() -> Project {
         let e = ORIGEN_E + x;
         let n = ORIGEN_N + 36.0;
         let z = cota(x);
-        let id = p
-            .add_node(Node {
-                id: ElementId::new(0, 0),
-                family: "saneamiento.pozo".into(),
-                ty: (*tipo).into(),
-                code: String::new(),
-                pos: P2::new(e, n),
-                z_terrain: z,
-                z_rim: z,
-                z_invert: z - 2.2,
-                attrs: BTreeMap::from([
-                    (
-                        "diametro_interior".to_string(),
-                        Value::Num(if *tipo == "inspeccion" { 1.2 } else { 1.5 }),
-                    ),
-                    ("cota_tapa".to_string(), Value::Num(z)),
-                    ("cota_solera".to_string(), Value::Num(z - 2.2)),
-                    (
-                        "altura_caida".to_string(),
-                        Value::Num(if tipo.starts_with("caida") { 0.8 } else { 0.0 }),
-                    ),
-                ]),
-                datos: BTreeMap::new(),
-                estado: EstadoObjeto::Pendiente,
-                observaciones: Vec::new(),
-                modelo: None,
-                deleted: false,
-                sin_dato: Vec::new(),
-            })
-            .unwrap();
+        let id = p.add_node(Node {
+            id: ElementId::new(0, 0),
+            family: "saneamiento.pozo".into(),
+            ty: (*tipo).into(),
+            code: String::new(),
+            pos: P2::new(e, n),
+            z_terrain: z,
+            z_rim: z,
+            z_invert: z - 2.2,
+            attrs: BTreeMap::from([
+                (
+                    "diametro_interior".to_string(),
+                    Value::Num(if *tipo == "inspeccion" { 1.2 } else { 1.5 }),
+                ),
+                ("cota_tapa".to_string(), Value::Num(z)),
+                ("cota_solera".to_string(), Value::Num(z - 2.2)),
+                (
+                    "altura_caida".to_string(),
+                    Value::Num(if tipo.starts_with("caida") { 0.8 } else { 0.0 }),
+                ),
+            ]),
+            datos: BTreeMap::new(),
+            estado: EstadoObjeto::Pendiente,
+            observaciones: Vec::new(),
+            modelo: None,
+            deleted: false,
+            sin_dato: Vec::new(),
+        })?;
         pozos.push(id);
     }
     for w in pozos.windows(2) {
         let (a, b) = {
-            let a = p.node(w[0]).unwrap();
-            let b = p.node(w[1]).unwrap();
+            let a = demo_node(&p, w[0])?;
+            let b = demo_node(&p, w[1])?;
             (a.pos, b.pos)
         };
         p.add_link(Link {
@@ -120,8 +120,7 @@ pub fn catalogo() -> Project {
                 crate::model::HeightReference::Solera,
                 "demo",
             )),
-        })
-        .ok();
+        })?;
     }
 
     // Hilera de accesorios y equipos (fila de abajo, y = 14).
@@ -176,26 +175,24 @@ pub fn catalogo() -> Project {
         let e = ORIGEN_E + x;
         let n = ORIGEN_N + 14.0;
         let z = cota(x);
-        let id = p
-            .add_node(Node {
-                id: ElementId::new(0, 0),
-                family: (*familia).into(),
-                ty: (*tipo).into(),
-                code: String::new(),
-                pos: P2::new(e, n),
-                z_terrain: z,
-                z_rim: z,
-                // En la vitrina los equipos se apoyan en el terreno: se quieren ver.
-                z_invert: z - 0.02,
-                attrs: attrs.clone(),
-                datos: BTreeMap::new(),
-                estado: EstadoObjeto::Pendiente,
-                observaciones: Vec::new(),
-                modelo: None,
-                deleted: false,
-                sin_dato: Vec::new(),
-            })
-            .unwrap();
+        let id = p.add_node(Node {
+            id: ElementId::new(0, 0),
+            family: (*familia).into(),
+            ty: (*tipo).into(),
+            code: String::new(),
+            pos: P2::new(e, n),
+            z_terrain: z,
+            z_rim: z,
+            // En la vitrina los equipos se apoyan en el terreno: se quieren ver.
+            z_invert: z - 0.02,
+            attrs: attrs.clone(),
+            datos: BTreeMap::new(),
+            estado: EstadoObjeto::Pendiente,
+            observaciones: Vec::new(),
+            modelo: None,
+            deleted: false,
+            sin_dato: Vec::new(),
+        })?;
         fila.push(id);
     }
 
@@ -242,8 +239,7 @@ pub fn catalogo() -> Project {
             modelo: None,
             deleted: false,
             sin_dato: Vec::new(),
-        })
-        .ok();
+        })?;
     }
 
     // Tercera hilera: familias de contexto y obras (y = 25).
@@ -287,8 +283,7 @@ pub fn catalogo() -> Project {
             modelo: None,
             deleted: false,
             sin_dato: Vec::new(),
-        })
-        .ok();
+        })?;
     }
 
     // Cuarta hilera: una tira de conducciones, una de cada familia de arco (y = 45).
@@ -298,28 +293,26 @@ pub fn catalogo() -> Project {
         let e = ORIGEN_E + x;
         let n = ORIGEN_N + 45.0;
         let z = cota(x);
-        let id = p
-            .add_node(Node {
-                id: ElementId::new(0, 0),
-                family: "saneamiento.camara".into(),
-                ty: "reunion".into(),
-                code: String::new(),
-                pos: P2::new(e, n),
-                z_terrain: z,
-                z_rim: z,
-                z_invert: z - 1.2,
-                attrs: BTreeMap::from([
-                    ("diametro_interior".to_string(), Value::Num(1.2)),
-                    ("cota_solera".to_string(), Value::Num(z - 1.2)),
-                ]),
-                datos: BTreeMap::new(),
-                estado: EstadoObjeto::Pendiente,
-                observaciones: Vec::new(),
-                modelo: None,
-                deleted: false,
-                sin_dato: Vec::new(),
-            })
-            .unwrap();
+        let id = p.add_node(Node {
+            id: ElementId::new(0, 0),
+            family: "saneamiento.camara".into(),
+            ty: "reunion".into(),
+            code: String::new(),
+            pos: P2::new(e, n),
+            z_terrain: z,
+            z_rim: z,
+            z_invert: z - 1.2,
+            attrs: BTreeMap::from([
+                ("diametro_interior".to_string(), Value::Num(1.2)),
+                ("cota_solera".to_string(), Value::Num(z - 1.2)),
+            ]),
+            datos: BTreeMap::new(),
+            estado: EstadoObjeto::Pendiente,
+            observaciones: Vec::new(),
+            modelo: None,
+            deleted: false,
+            sin_dato: Vec::new(),
+        })?;
         cadena.push(id);
     }
     let familias_arco = [
@@ -332,8 +325,8 @@ pub fn catalogo() -> Project {
     ];
     for (i, (familia, tipo, dn)) in familias_arco.iter().enumerate() {
         let (a, b) = {
-            let a = p.node(cadena[i]).unwrap();
-            let b = p.node(cadena[i + 1]).unwrap();
+            let a = demo_node(&p, cadena[i])?;
+            let b = demo_node(&p, cadena[i + 1])?;
             (a.pos, b.pos)
         };
         let mut attrs = BTreeMap::new();
@@ -364,8 +357,7 @@ pub fn catalogo() -> Project {
                 crate::model::HeightReference::Solera,
                 "demo",
             )),
-        })
-        .ok();
+        })?;
     }
 
     // Tanque y descarga en los extremos.
@@ -390,8 +382,7 @@ pub fn catalogo() -> Project {
         modelo: None,
         deleted: false,
         sin_dato: Vec::new(),
-    })
-    .ok();
+    })?;
 
     let z_desc = cota(4.0);
     p.add_node(Node {
@@ -417,18 +408,17 @@ pub fn catalogo() -> Project {
         modelo: None,
         deleted: false,
         sin_dato: Vec::new(),
-    })
-    .ok();
+    })?;
 
     p.commit("demo catalogo");
-    p
+    Ok(p)
 }
 
 /// Catálogo **completo**: una muestra de cada familia del registro, en rejilla.
 ///
 /// Es la garantía de cobertura: si una familia nueva no se puede dibujar, esta escena (y la prueba
 /// que la acompaña) lo delata. Las familias lineales se colocan como arco entre dos nodos.
-pub fn catalogo_completo() -> Project {
+pub fn catalogo_completo() -> Result<Project, RedesError> {
     use crate::families::{GeomKind, families};
 
     let familias = families();
@@ -542,7 +532,7 @@ pub fn catalogo_completo() -> Project {
         }
         previo = Some((id, P3::new(ORIGEN_E + x, ORIGEN_N + y, z - 1.5)));
     }
-    p
+    Ok(p)
 }
 
 #[cfg(test)]
@@ -551,7 +541,7 @@ mod tests {
 
     #[test]
     fn hay_una_pieza_de_cada_familia_principal() {
-        let p = catalogo();
+        let p = catalogo().unwrap();
         let mut vistos: Vec<&str> = p.nodes.iter().map(|n| n.family.as_str()).collect();
         vistos.sort_unstable();
         vistos.dedup();

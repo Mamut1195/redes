@@ -48,8 +48,8 @@ $mutaciones = @(
     @{
         Nombre = "respaldo-distinto"
         Archivo = "crates/redes-core/src/view.rs"
-        Patron = 'merge_parts\(pieza_partes\(n, lod\)\)'
-        Reemplazo = 'single_piece(n, lod)'
+        Patron = 'merge_parts\(pieza_partes\(n, pipes, lod\.min\(2\)\)\)'
+        Reemplazo = 'merge_parts(pieza_partes(n, pipes, lod.min(1)))'
         Prueba = "the_3d_pass_draws_the_same_fallback_pieces_as_the_painter"
         Que = "dar al pase 3D otra pieza de respaldo que al pintor (F17-14)"
     },
@@ -531,8 +531,8 @@ $mutaciones = @(
     @{
         Nombre = "ancla-inventada"
         Archivo = "crates/redes-core/src/bake.rs"
-        Patron = '\.ok_or_else\(\|\| "el tramo no trae cota de solera en este extremo"\.to_string\(\)\)\?;'
-        Reemplazo = '.unwrap_or(invert);'
+        Patron = '\.ok_or\("el tramo no trae cota en este extremo"\)\?;'
+        Reemplazo = '.unwrap_or(0.0);'
         Prueba = "a_pipe_without_invert_has_no_anchor_and_says_why"
         Que = "inventar la cota de un tramo sin dato para ponerle ancla (F17-03)"
     },
@@ -663,7 +663,7 @@ $mutaciones = @(
     @{
         Nombre = "conduccion-recta-sobre-el-relieve"
         Archivo = "crates/redes-core/src/demo_cadena.rs"
-        Patron = 'round_cm\(ground\(p, q\) - MAIN_INVERT_DEPTH_M\)'
+        Patron = 'round_cm\(ground\(p, q\)\? - MAIN_AXIS_DEPTH_M\)'
         Reemplazo = 'round_cm(a.z + (b.z - a.z) * s as f64 / steps as f64)'
         Prueba = "buried_mains_keep_their_cover_along_the_ground"
         Que = "tender la conduccion del demo en linea recta entre sus extremos: sale del terreno o se hunde (F17-09)"
@@ -784,8 +784,8 @@ $mutaciones = @(
     @{
         Nombre = "plan-a-medias"
         Archivo = "crates/redes-core/src/ingest.rs"
-        Patron = 'let rep = import_plan_into\(&mut work, path, given\)\?;'
-        Reemplazo = 'let rep = import_plan_into(p, path, given)?;'
+        Patron = 'let rep = import_plan_into\(&mut work, text, origin, given\)\?;'
+        Reemplazo = 'let rep = import_plan_into(p, text, origin, given)?;'
         Destino = "catalogo"
         Prueba = "a_catalogue_the_plan_cannot_use_fails_the_plan_and_imports_nothing"
         Que = "dejar el plan importado a medias cuando falla un catalogo (F20-00f)"
@@ -1135,7 +1135,7 @@ $mutaciones = @(
     @{
         Nombre = "cadena-sin-datos"
         Archivo = "crates/redes-core/src/demo_cadena.rs"
-        Patron = '    declare_demo_chain_structures\(p\);'
+        Patron = '    declare_demo_chain_structures\(p\)\?;'
         Reemplazo = ''
         Prueba = "every_object_of_the_chain_demo_has_a_recipe_with_its_data"
         Destino = "cadena_horneada"
@@ -2352,8 +2352,8 @@ $mutaciones = @(
     @{
         Nombre = "calidad-sobre-sin-avisos"
         Archivo = "crates/redes-cli/src/main.rs"
-        Patron = '\.with_diagnostics\(rep\.calidad\.warnings\(\)\)'
-        Reemplazo = ''
+        Patron = 'rep\.calidad\s*\.warnings\(\)\s*\.into_iter\(\)'
+        Reemplazo = 'Vec::new().into_iter()'
         Prueba = "a_sparse_survey_imports_with_long_triangle_warnings_in_the_gap"
         Paquete = "redes-cli"
         Destino = "calidad_topografia"
@@ -2517,8 +2517,8 @@ $mutaciones = @(
     @{
         Nombre = "ortofoto-sobre-sin-avisos"
         Archivo = "crates/redes-cli/src/main.rs"
-        Patron = '\.map\(\|\(code, msg\)\| Diagnostic::new\(code, Severity::Warning, msg\.clone\(\)\)\)'
-        Reemplazo = '.filter(|_| false).map(|(code, msg)| Diagnostic::new(code, Severity::Warning, msg.clone()))'
+        Patron = 'let warnings = rep\s*\.warnings\s*\.iter\(\)'
+        Reemplazo = 'let warnings = rep.warnings.iter().filter(|_| false)'
         Prueba = "the_import_reports_the_photo_and_what_it_misses"
         Paquete = "redes-cli"
         Destino = "ortofoto"
@@ -2892,16 +2892,16 @@ $mutaciones = @(
     @{
         Nombre = "las-clase-byte-equivocado"
         Archivo = "crates/redes-core/src/las.rs"
-        Patron = '\(raw\[16\], raw\[15\] & 0x04 != 0\)'
-        Reemplazo = '(raw[15] & 0x1F, raw[15] & 0x04 != 0)'
+        Patron = 'raw\[16\],(\s*raw\[15\] & WITHHELD_FLAG != 0,)'
+        Reemplazo = 'raw[15] & 0x1F,$1'
         Prueba = "every_point_format_reads_coordinates_and_class"
         Que = "leer la clase de los formatos 6 a 10 del byte de los formatos 0 a 5 (F21-06d)"
     }
     @{
         Nombre = "las-clase-con-banderas"
         Archivo = "crates/redes-core/src/las.rs"
-        Patron = '\(raw\[15\] & 0x1F, raw\[15\] & 0x80 != 0\)'
-        Reemplazo = '(raw[15], raw[15] & 0x80 != 0)'
+        Patron = '\(raw\[15\] & 0x1F, raw\[15\] & 0x80 != 0, false\)'
+        Reemplazo = '(raw[15], raw[15] & 0x80 != 0, false)'
         Prueba = "every_point_format_reads_coordinates_and_class"
         Que = "leer la clase de los formatos 0 a 5 con sus banderas sintetico, clave y retenido (F21-06d)"
     }
@@ -2916,9 +2916,9 @@ $mutaciones = @(
     @{
         Nombre = "las-paso-el-mas-alto"
         Archivo = "crates/redes-core/src/las.rs"
-        Patron = 'if r\.z < kept\.1\.z \{'
-        Reemplazo = 'if r.z > kept.1.z {'
-        Prueba = "thinning_keeps_the_lowest_point_of_each_cell"
+        Patron = 'ThinningRule::Lowest => new\.z < kept\.z,'
+        Reemplazo = 'ThinningRule::Lowest => new.z > kept.z,'
+        Prueba = "thinning_keeps_the_lowest_point_only_when_asked"
         Que = "--paso conserva el punto mas alto de cada celda (F21-06d)"
     }
     @{
@@ -2973,8 +2973,8 @@ $mutaciones = @(
     @{
         Nombre = "las-aligerado-sin-fuente"
         Archivo = "crates/redes-core/src/survey.rs"
-        Patron = '\.and_then\(\|l\| l\.aligerado\.as_ref\(\)\)'
-        Reemplazo = '.and_then(|l| l.aligerado.as_ref().filter(|_| false))'
+        Patron = 'thinning: report\.las\.as_ref\(\)\.and_then\(\|l\| l\.source_note\(\)\),'
+        Reemplazo = 'thinning: None,'
         Prueba = "thinning_is_asked_for_and_recorded"
         Paquete = "redes-cli"
         Destino = "nube_las"
@@ -3578,6 +3578,40 @@ $mutaciones = @(
         Prueba = "the_hint_follows_the_typed_code_not_the_message"
         Paquete = "redes-cli"
         Que = "no dar la pista de regenerar a un .redes de otra version (F15-06)"
+    }
+    @{
+        Nombre = "journal-usuario-sin-pedirlo"
+        Archivo = "crates/redes-core/src/model.rs"
+        Patron = 'if !asked \{'
+        Reemplazo = 'if false {'
+        Prueba = "the_journal_names_the_login_only_when_the_caller_opts_in"
+        Que = "anotar el usuario del sistema en el journal sin REDES_JOURNAL_USUARIO=1 (D2, F15-08)"
+    }
+    @{
+        Nombre = "journal-usuario-sin-inyectar"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'Ok\(mut p\) => \{\s*p\.set_journal_user\(journal_identity\(\|k\| std::env::var\(k\)\.ok\(\)\)\);'
+        Reemplazo = 'Ok(mut p) => {'
+        Prueba = "the_cli_hands_the_opted_in_login_to_the_journal_and_the_remarks"
+        Paquete = "redes-cli"
+        Destino = "acta"
+        Que = "la CLI no pasa al nucleo el usuario pedido con REDES_JOURNAL_USUARIO=1 (F15-08)"
+    }
+    @{
+        Nombre = "observacion-cierre-sin-autor"
+        Archivo = "crates/redes-core/src/revision.rs"
+        Patron = 'cerrar\(o, cierre, revision, author\);'
+        Reemplazo = 'cerrar(o, cierre, revision, None);'
+        Prueba = "the_injected_user_signs_the_journal_and_the_remarks"
+        Que = "cerrar una observacion sin el autor que el llamador inyecto (F15-08)"
+    }
+    @{
+        Nombre = "las-bytes-sin-firma"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = 'source\.read_exact\(&mut head\)\.ok\(\);'
+        Reemplazo = 'source.read_exact(&mut head).ok(); head = *b"LASF";'
+        Prueba = "bytes_without_the_las_signature_are_refused_without_a_file"
+        Que = "leer una nube desde bytes sin comprobar la firma LASF (F15-08)"
     }
 )
 

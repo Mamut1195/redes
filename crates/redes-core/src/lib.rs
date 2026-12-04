@@ -9,12 +9,12 @@
 //! ```
 //! use redes_core::{demo, export::revision_summary};
 //!
-//! let proyecto = demo::project();
+//! let proyecto = demo::project().unwrap();
 //! let (pendientes, aprobados, observados) = revision_summary(&proyecto);
 //! assert!(pendientes + aprobados + observados == proyecto.count());
 //! ```
 
-// F15-10: malformed input never panics in production; demos stay exempt until F15-07.
+// F15-10: malformed input never panics in production, demos included (F15-07).
 #![cfg_attr(
     not(test),
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
@@ -29,21 +29,21 @@ pub mod cantidades;
 pub mod catalogue;
 pub mod city;
 pub mod crs;
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#[cfg(feature = "demos")]
 pub mod demo;
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#[cfg(feature = "demos")]
 pub mod demo_cadena;
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#[cfg(feature = "demos")]
 pub mod demo_catalog;
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#[cfg(feature = "demos")]
 pub mod demo_city;
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#[cfg(feature = "demos")]
 pub mod demo_las;
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#[cfg(feature = "demos")]
 pub mod demo_orthophoto;
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#[cfg(feature = "demos")]
 pub mod demo_surface;
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#[cfg(feature = "demos")]
 pub mod demo_terrain;
 pub mod diff;
 pub mod envelope;

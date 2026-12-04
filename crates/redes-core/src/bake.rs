@@ -2213,7 +2213,7 @@ mod tests {
     }
 
     fn demo() -> Project {
-        crate::demo::project()
+        crate::demo::project().unwrap()
     }
 
     fn manhole() -> Node {
@@ -2551,7 +2551,7 @@ mod tests {
     #[test]
     fn every_manhole_of_the_chain_demo_has_the_data_to_bake() {
         let r = repo_recipe();
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let manholes: Vec<&Node> = p.nodes.iter().filter(|n| r.recipe.applies_to(n)).collect();
         assert!(manholes.len() >= 10, "{}", manholes.len());
         for n in manholes {
@@ -2588,7 +2588,7 @@ mod tests {
 
     #[test]
     fn pipes_become_anchors_with_their_invert_and_direction() {
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let middle = p.node_by_code("PZ-302").expect("sewer manhole");
         let c = node_connections(&p, middle);
         assert!(c.unanchored.is_empty(), "{:?}", c.unanchored);
@@ -2616,7 +2616,7 @@ mod tests {
 
     #[test]
     fn a_pipe_without_invert_has_no_anchor_and_says_why() {
-        let mut p = crate::demo_cadena::cadena();
+        let mut p = crate::demo_cadena::cadena().unwrap();
         let id = p.node_by_code("PZ-302").unwrap().id;
         for l in p.links.iter_mut().filter(|l| l.to == id) {
             l.sin_dato.push(COTA_SOLERA.into());
@@ -2639,7 +2639,7 @@ mod tests {
     fn pipe_params_come_from_the_link_and_serve_water_and_sewer() {
         let r = pipe_recipe();
         assert_eq!(r.recipe.unit_mismatches(), Vec::<String>::new());
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let sewer = p.link_by_code("CL-303").unwrap();
         assert!(r.recipe.applies_to_link(sewer));
         let set = r
@@ -2665,7 +2665,7 @@ mod tests {
     #[test]
     fn a_pipe_is_baked_with_its_declared_bore_and_never_without_its_data() {
         let r = pipe_recipe();
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let mut l = p.link_by_code("CL-303").unwrap().clone();
         l.attrs
             .insert("diametro_interior".into(), Value::Num(196.4));
@@ -2689,7 +2689,7 @@ mod tests {
     #[test]
     fn a_baked_pipe_piece_records_its_dn() {
         let r = pipe_recipe();
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let set = r
             .recipe
             .params_for_link(&p, p.link_by_code("CL-303").unwrap())
@@ -3619,7 +3619,7 @@ mod tests {
     /// the one that ends the line (VL-112, one pipe) gets its own, with a free far flange.
     #[test]
     fn the_chain_demo_valves_bake_to_few_pieces() {
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let gate = recipe("build_valve");
         let mut keys = std::collections::BTreeSet::new();
         let mut lacking = Vec::new();
@@ -3703,7 +3703,7 @@ mod tests {
     fn a_coupled_or_flanged_joint_of_the_catalogue_reaches_the_pipe() {
         use crate::catalogue::Joint;
         let r = pipe_recipe();
-        let mut p = crate::demo_cadena::cadena();
+        let mut p = crate::demo_cadena::cadena().unwrap();
         let l = water_pipe(&p, "PVC", 110, Some(PVC_CLASS));
         for (joint, drawn) in [
             (Joint::Electrofusion, "electrofusion"),
@@ -3729,7 +3729,7 @@ mod tests {
     #[test]
     fn two_catalogues_give_the_same_pipe_two_pieces_with_their_measures() {
         let r = pipe_recipe();
-        let mut p = crate::demo_cadena::cadena();
+        let mut p = crate::demo_cadena::cadena().unwrap();
         assign(&mut p, Network::Agua, demo_catalogue(PVC_CATALOGUE));
         let l = water_pipe(&p, "PVC", 110, Some(PVC_CLASS));
         let first = r.recipe.params_for_link(&p, &l).unwrap();
@@ -3782,7 +3782,7 @@ mod tests {
     #[test]
     fn without_a_catalogue_the_pipe_is_drawn_and_labelled_without_manufacturer_spec() {
         let r = pipe_recipe();
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let l = water_pipe(&p, "PVC", 110, Some(PVC_CLASS));
         let set = r.recipe.params_for_link(&p, &l).unwrap();
         assert_eq!(set["outside_diameter_m"], Json::Null);
@@ -3825,7 +3825,7 @@ mod tests {
     #[test]
     fn only_the_unsourced_lengths_of_the_shape_table_are_amber() {
         let r = pipe_recipe();
-        let mut p = crate::demo_cadena::cadena();
+        let mut p = crate::demo_cadena::cadena().unwrap();
         let length_origin = |p: &Project, l: &Link| {
             let set = r.recipe.params_for_link(p, l).unwrap();
             set["origins"].get("segment_length_m").cloned()
@@ -3862,7 +3862,7 @@ mod tests {
     #[test]
     fn a_pipe_matches_its_network_material_dn_and_class_or_says_why_not() {
         let r = pipe_recipe();
-        let mut p = crate::demo_cadena::cadena();
+        let mut p = crate::demo_cadena::cadena().unwrap();
         assign(&mut p, Network::Agua, demo_catalogue(PVC_CATALOGUE));
         let why = |l: &Link| {
             r.recipe
@@ -3896,7 +3896,7 @@ mod tests {
     #[test]
     fn a_declared_gap_falls_back_value_by_value_and_says_so() {
         let r = pipe_recipe();
-        let mut p = crate::demo_cadena::cadena();
+        let mut p = crate::demo_cadena::cadena().unwrap();
         assign(&mut p, Network::Agua, demo_catalogue(HDPE_CATALOGUE));
         let l = water_pipe(&p, "PEAD", 110, Some("PE 100 SDR 11 (S 5, PN 16)"));
         let set = r.recipe.params_for_link(&p, &l).unwrap();
@@ -3940,7 +3940,7 @@ mod tests {
     #[test]
     fn a_joint_the_recipe_cannot_draw_is_a_gap_not_a_guess() {
         let r = pipe_recipe();
-        let mut p = crate::demo_cadena::cadena();
+        let mut p = crate::demo_cadena::cadena().unwrap();
         let mut c = demo_catalogue(PVC_CATALOGUE);
         for row in &mut c.pipes {
             row.joints = vec![catalogue::Joint::Threaded];

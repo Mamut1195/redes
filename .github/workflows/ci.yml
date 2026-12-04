@@ -29,6 +29,10 @@ jobs:
       - name: Clippy
         run: cargo clippy -p redes-core -p redes-cli -p redes-app --all-targets -- -D clippy::correctness
 
+      # F15-07: el motor no depende de las demos; los avisos de pánico se niegan también sin ellas.
+      - name: Núcleo sin demos
+        run: cargo clippy -p redes-core --lib -- -D clippy::correctness
+
       - name: Pruebas
         run: cargo test --workspace
 

@@ -851,7 +851,7 @@ mod tests {
     }
 
     fn straight_link(length: f64) -> Link {
-        let p = crate::demo_cadena::cadena();
+        let p = crate::demo_cadena::cadena().unwrap();
         let mut l = p.links.iter().find(|l| !l.deleted).unwrap().clone();
         let start = l.path[0];
         let mut end = start;
@@ -910,7 +910,7 @@ mod tests {
 
     #[test]
     fn the_bill_of_the_chain_is_the_sum_of_its_pieces() {
-        let mut p = crate::demo_cadena::cadena();
+        let mut p = crate::demo_cadena::cadena().unwrap();
         let manhole = manhole_piece();
         let pipe = pipe_piece(FROM_CATALOGUE, "6.0");
         let nodes: Vec<usize> = (0..p.nodes.len())
@@ -1028,7 +1028,7 @@ mod tests {
 
     #[test]
     fn a_piece_without_breakdown_or_missing_from_the_library_is_said() {
-        let mut p = crate::demo_cadena::cadena();
+        let mut p = crate::demo_cadena::cadena().unwrap();
         let code = p.nodes[0].code.clone();
         p.nodes[0].modelo = Some("no-existe".into());
         let why = object_breakdown(&p, None, &code).unwrap().unwrap_err();

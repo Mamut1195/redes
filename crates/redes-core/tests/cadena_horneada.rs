@@ -155,7 +155,7 @@ fn row<'a>(rows: &'a [Component], name: &str) -> &'a Component {
 /// and the data it asks for, so nothing is left with the fallback piece.
 #[test]
 fn every_object_of_the_chain_demo_has_a_recipe_with_its_data() {
-    let p = cadena();
+    let p = cadena().unwrap();
     let recipes = all_recipes();
     let mut drawn = 0;
     let mut left_out = Vec::new();
@@ -260,7 +260,7 @@ fn every_new_recipe_agrees_with_the_registry() {
 
 #[test]
 fn every_demo_object_of_a_new_recipe_has_its_data_as_demo_data() {
-    let p = cadena();
+    let p = cadena().unwrap();
     for (file, recipe_name, _, codes) in PILOTS {
         let r = recipe(recipe_name);
         for code in *codes {
@@ -282,7 +282,7 @@ fn every_demo_object_of_a_new_recipe_has_its_data_as_demo_data() {
 
 #[test]
 fn the_parshall_takes_its_table_row_as_declared_and_never_works_it_out() {
-    let mut p = cadena();
+    let mut p = cadena().unwrap();
     let r = recipe("build_parshall_flume");
     let flume = p.node_by_code("AF-001").unwrap();
     assert_eq!(
@@ -324,7 +324,7 @@ fn the_parshall_takes_its_table_row_as_declared_and_never_works_it_out() {
 
 #[test]
 fn the_disinfection_unit_is_never_sized_from_its_capacity() {
-    let mut p = cadena();
+    let mut p = cadena().unwrap();
     let r = recipe("build_disinfection");
     let n = p.node_by_code_mut("DI-001").unwrap();
     n.datos.remove("diametro_tanque");
@@ -411,7 +411,7 @@ fn the_purge_valve_sits_on_its_main_with_its_own_dn() {
     }
     assert_eq!(row(&rows, "cuerpo").dn_mm, Some(num(&set, "dn_mm") as u32));
     assert_eq!(row(&rows, "tuberia_desague").quantity, None);
-    let p = cadena();
+    let p = cadena().unwrap();
     let valve = p.node_by_code("VL-002").unwrap();
     assert!(redes_core::pieces::sits_on_a_main(valve));
 }
@@ -420,7 +420,7 @@ fn the_purge_valve_sits_on_its_main_with_its_own_dn() {
 /// requires; without it the object keeps its fallback piece and the bake names `cota_rebose`.
 #[test]
 fn a_tank_without_its_overflow_level_is_not_baked_and_names_the_key() {
-    let mut p = cadena();
+    let mut p = cadena().unwrap();
     let r = recipe("build_tank");
     let n = p.node_by_code_mut("TQ-002").unwrap();
     n.attrs.remove("cota_rebose");

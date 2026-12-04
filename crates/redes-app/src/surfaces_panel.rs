@@ -233,8 +233,8 @@ mod tests {
 
     #[test]
     fn hidden_surfaces_are_not_drawn_and_keep_their_colour_slot() {
-        let mut p = redes_core::demo_cadena::cadena();
-        redes_core::demo_surface::add_proposed_surface(&mut p);
+        let mut p = redes_core::demo_cadena::cadena().unwrap();
+        redes_core::demo_surface::add_proposed_surface(&mut p).unwrap();
         let mut third = p.other_surfaces[0].clone();
         third.name = "ampliacion".into();
         p.other_surfaces.push(third);

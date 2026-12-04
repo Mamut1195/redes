@@ -3,8 +3,10 @@
 //! its side slopes running out to the existing ground. Deterministic, made up for the demo and
 //! the captures: not a grading design and never presented as one (D4).
 
+use crate::error::RedesError;
 use crate::geom::P2;
 use crate::model::{Fuente, Project};
+use crate::redes_err;
 use crate::terrain::{ClipRing, SurfacePoint, Terrain, TinInput};
 
 /// Names the demo gives its two surfaces.
@@ -100,11 +102,16 @@ fn inside(ring: &[P2], q: P2) -> bool {
 /// The synthetic proposed surface over `existing`: a platform at the ground's mean height over the
 /// plant, rounded to the half metre, and the road graded evenly from it to the ground at the far
 /// end, with their slopes.
-pub fn proposed_surface(existing: &Terrain) -> Terrain {
+pub fn proposed_surface(existing: &Terrain) -> Result<Terrain, RedesError> {
     let ground = |q: P2| {
-        existing
-            .z_at(q)
-            .unwrap_or_else(|| panic!("({}, {}) is off the demo terrain", q.x, q.y))
+        existing.z_at(q).ok_or_else(|| {
+            redes_err!(
+                TopoGeometry,
+                "demo: ({}, {}) cae fuera del terreno de la demo",
+                q.x,
+                q.y
+            )
+        })
     };
     let [x0, y0, x1, y1] = PLATFORM;
     let corners = [
@@ -117,33 +124,33 @@ pub fn proposed_surface(existing: &Terrain) -> Terrain {
     let mean = corners
         .iter()
         .map(|&(e, n)| ground(P2::new(e, n)))
-        .sum::<f64>()
+        .sum::<Result<f64, RedesError>>()?
         / 5.0;
     let platform_level = (mean * 2.0).round() / 2.0;
     let (a, b) = (
         P2::new(ROAD_FROM.0, ROAD_FROM.1),
         P2::new(ROAD_TO.0, ROAD_TO.1),
     );
-    let road_end_level = ground(b);
-    let design = |q: P2| {
-        let g = ground(q);
+    let road_end_level = ground(b)?;
+    let design = |q: P2| -> Result<f64, RedesError> {
+        let g = ground(q)?;
         let on_platform = sloped(platform_level, to_platform(q), g);
         let (d, t) = to_segment(q, a, b);
         let road_level = platform_level + (road_end_level - platform_level) * t;
         let on_road = sloped(road_level, (d - ROAD_HALF_WIDTH_M).max(0.0), g);
         // The works that change the ground more win where platform and road meet.
-        if (on_platform - g).abs() >= (on_road - g).abs() {
+        Ok(if (on_platform - g).abs() >= (on_road - g).abs() {
             on_platform
         } else {
             on_road
-        }
+        })
     };
 
     let ring = outline();
-    let mut points: Vec<SurfacePoint> = ring
+    let mut points = ring
         .iter()
-        .map(|&q| SurfacePoint::new(q.x, q.y, design(q)))
-        .collect();
+        .map(|&q| Ok(SurfacePoint::new(q.x, q.y, design(q)?)))
+        .collect::<Result<Vec<SurfacePoint>, RedesError>>()?;
     let n = ring.len() as u32;
     let constraints = (0..n).map(|i| [i, (i + 1) % n]).collect();
     let (lo, hi) = ring.iter().fold(
@@ -161,7 +168,7 @@ pub fn proposed_surface(existing: &Terrain) -> Terrain {
         while north < hi.y {
             let q = P2::new(e, north);
             if inside(&ring, q) && ring_clearance(&ring, q) > SPACING_M / 4.0 {
-                points.push(SurfacePoint::new(e, north, design(q)));
+                points.push(SurfacePoint::new(e, north, design(q)?));
             }
             north += SPACING_M;
         }
@@ -176,8 +183,13 @@ pub fn proposed_surface(existing: &Terrain) -> Terrain {
         }),
         holes: Vec::new(),
     };
-    Terrain::triangulate(PROPOSED, existing.vertical_datum, input)
-        .expect("the synthetic surface has one ring and no crossing lines")
+    Terrain::triangulate(PROPOSED, existing.vertical_datum, input).map_err(|conflict| {
+        redes_err!(
+            TopoGeometry,
+            "demo: la superficie sintética no se triangula: líneas que se cruzan {:?}",
+            conflict.edges
+        )
+    })
 }
 
 /// Plan distance from `q` to the nearest side of `ring`.
@@ -189,12 +201,12 @@ fn ring_clearance(ring: &[P2], q: P2) -> f64 {
 
 /// Names the chain demo's terrain «existente» and adds the synthetic «proyectada» beside it; the
 /// existing ground stays the reference (F21-07).
-pub fn add_proposed_surface(p: &mut Project) {
+pub fn add_proposed_surface(p: &mut Project) -> Result<(), RedesError> {
     let Some(existing) = p.terrain.as_mut() else {
-        return;
+        return Ok(());
     };
     existing.name = EXISTING.into();
-    let proposed = proposed_surface(existing);
+    let proposed = proposed_surface(existing)?;
     for f in p.fuentes.iter_mut().filter(|f| f.formato == "topografia") {
         f.superficie = Some(EXISTING.into());
     }
@@ -207,6 +219,7 @@ pub fn add_proposed_surface(p: &mut Project) {
         ..Default::default()
     });
     p.put_surface(proposed);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -214,8 +227,8 @@ mod tests {
     use super::*;
 
     fn chain_with_both() -> Project {
-        let mut p = crate::demo_cadena::cadena();
-        add_proposed_surface(&mut p);
+        let mut p = crate::demo_cadena::cadena().unwrap();
+        add_proposed_surface(&mut p).unwrap();
         p
     }
 
@@ -258,8 +271,11 @@ mod tests {
 
     #[test]
     fn it_is_the_same_every_time() {
-        let existing = crate::demo_cadena::cadena().terrain.unwrap();
-        let (a, b) = (proposed_surface(&existing), proposed_surface(&existing));
+        let existing = crate::demo_cadena::cadena().unwrap().terrain.unwrap();
+        let (a, b) = (
+            proposed_surface(&existing).unwrap(),
+            proposed_surface(&existing).unwrap(),
+        );
         assert_eq!(a.points, b.points);
         assert_eq!(a.tris, b.tris);
     }

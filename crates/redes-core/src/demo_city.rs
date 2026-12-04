@@ -11,6 +11,8 @@
 use std::collections::BTreeMap;
 
 use crate::city::{Calle, Entorno, Manzana};
+use crate::demo::demo_node;
+use crate::error::RedesError;
 use crate::families::Value;
 use crate::geom::{P2, P3};
 use crate::model::{Dato, ElementId, EstadoObjeto, EstadoProyecto, Fuente, Link, Node, Project};
@@ -59,7 +61,7 @@ fn terreno() -> Terrain {
 }
 
 /// Genera la ciudad completa.
-pub fn ciudad() -> Project {
+pub fn ciudad() -> Result<Project, RedesError> {
     let mut p = Project::new("Ciudad Cerro San Bartolo", "EPSG:32717");
     p.origin = P2::new(ORIGEN_E, ORIGEN_N);
     p.estado = EstadoProyecto::EnRevision;
@@ -183,109 +185,105 @@ pub fn ciudad() -> Project {
             ORIGEN_N + AVENIDAS[1],
             "inspeccion",
             1.30,
-        );
+        )?;
         troncal.push(id);
         pozos.insert(((*x * 10.0) as i64, (AVENIDAS[1] * 10.0) as i64), id);
     }
-    disenar_troncal(&mut p, &troncal, 0.006);
+    disenar_troncal(&mut p, &troncal, 0.006)?;
 
     // Laterales: cada transversal baja desde la Av. Mirador (norte) y sube desde la Av. de los
     // Álamos (sur) hasta el troncal de su misma calle.
     for x in TRANSVERSALES.iter().rev() {
-        let medio_n = pozo(&mut p, ORIGEN_E + x, ORIGEN_N + 448.0, "inspeccion", 1.10);
+        let medio_n = pozo(&mut p, ORIGEN_E + x, ORIGEN_N + 448.0, "inspeccion", 1.10)?;
         let alto_n = pozo(
             &mut p,
             ORIGEN_E + x,
             ORIGEN_N + AVENIDAS[2],
             "inspeccion",
             1.10,
-        );
-        let medio_s = pozo(&mut p, ORIGEN_E + x, ORIGEN_N + 262.0, "inspeccion", 1.10);
+        )?;
+        let medio_s = pozo(&mut p, ORIGEN_E + x, ORIGEN_N + 262.0, "inspeccion", 1.10)?;
         let alto_s = pozo(
             &mut p,
             ORIGEN_E + x,
             ORIGEN_N + AVENIDAS[0],
             "inspeccion",
             1.10,
-        );
+        )?;
 
         let cruce = pozos[&(((*x * 10.0) as i64), (AVENIDAS[1] * 10.0) as i64)];
         // Norte: alto → medio → cruce
-        disenar_lateral(&mut p, &[alto_n, medio_n, cruce], 0.010);
+        disenar_lateral(&mut p, &[alto_n, medio_n, cruce], 0.010)?;
         // Sur: alto → medio → cruce
-        disenar_lateral(&mut p, &[alto_s, medio_s, cruce], 0.010);
+        disenar_lateral(&mut p, &[alto_s, medio_s, cruce], 0.010)?;
     }
 
     // --- agua potable ---
     let tanque_pos = P2::new(ORIGEN_E + 862.0, ORIGEN_N + 636.0);
     let tanque_z = cota(862.0, 636.0);
-    let tanque = p
-        .add_node(Node {
-            id: ElementId::new(0, 0),
-            family: "agua.tanque".into(),
-            ty: "apoyado_cilindrico".into(),
-            code: String::new(),
-            pos: tanque_pos,
-            z_terrain: tanque_z,
-            z_rim: tanque_z + 7.0,
-            z_invert: tanque_z,
-            attrs: BTreeMap::from([
-                (
-                    "tipo_tanque".to_string(),
-                    Value::Text("apoyado_cilindrico".into()),
-                ),
-                ("volumen_util".to_string(), Value::Num(850.0)),
-                ("cota_piso".to_string(), Value::Num(tanque_z)),
-                ("cota_nivel_max".to_string(), Value::Num(tanque_z + 6.0)),
-            ]),
-            datos: BTreeMap::from([(
-                "poblacion_servida".to_string(),
-                Dato {
-                    valor: 9_400.0,
-                    unidad: "hab".into(),
-                    fuente: "Municipio".into(),
-                },
-            )]),
-            estado: EstadoObjeto::Aprobado,
-            observaciones: Vec::new(),
-            modelo: None,
-            deleted: false,
-            sin_dato: Vec::new(),
-        })
-        .unwrap();
+    let tanque = p.add_node(Node {
+        id: ElementId::new(0, 0),
+        family: "agua.tanque".into(),
+        ty: "apoyado_cilindrico".into(),
+        code: String::new(),
+        pos: tanque_pos,
+        z_terrain: tanque_z,
+        z_rim: tanque_z + 7.0,
+        z_invert: tanque_z,
+        attrs: BTreeMap::from([
+            (
+                "tipo_tanque".to_string(),
+                Value::Text("apoyado_cilindrico".into()),
+            ),
+            ("volumen_util".to_string(), Value::Num(850.0)),
+            ("cota_piso".to_string(), Value::Num(tanque_z)),
+            ("cota_nivel_max".to_string(), Value::Num(tanque_z + 6.0)),
+        ]),
+        datos: BTreeMap::from([(
+            "poblacion_servida".to_string(),
+            Dato {
+                valor: 9_400.0,
+                unidad: "hab".into(),
+                fuente: "Municipio".into(),
+            },
+        )]),
+        estado: EstadoObjeto::Aprobado,
+        observaciones: Vec::new(),
+        modelo: None,
+        deleted: false,
+        sin_dato: Vec::new(),
+    })?;
 
     let mut red_agua = vec![tanque];
     for x in TRANSVERSALES.iter().rev() {
         let z = cota(*x, AVENIDAS[2]);
-        let id = p
-            .add_node(Node {
-                id: ElementId::new(0, 0),
-                family: "agua.camara".into(),
-                ty: "valvulas".into(),
-                code: String::new(),
-                pos: P2::new(ORIGEN_E + x, ORIGEN_N + AVENIDAS[2]),
-                z_terrain: z,
-                z_rim: z,
-                z_invert: z - 1.4,
-                attrs: BTreeMap::from([
-                    ("tipo_camara".to_string(), Value::Text("valvulas".into())),
-                    ("diametro_interior".to_string(), Value::Num(1.20)),
-                    ("cota_solera".to_string(), Value::Num(z - 1.4)),
-                ]),
-                datos: BTreeMap::new(),
-                estado: EstadoObjeto::Pendiente,
-                observaciones: Vec::new(),
-                modelo: None,
-                deleted: false,
-                sin_dato: Vec::new(),
-            })
-            .unwrap();
+        let id = p.add_node(Node {
+            id: ElementId::new(0, 0),
+            family: "agua.camara".into(),
+            ty: "valvulas".into(),
+            code: String::new(),
+            pos: P2::new(ORIGEN_E + x, ORIGEN_N + AVENIDAS[2]),
+            z_terrain: z,
+            z_rim: z,
+            z_invert: z - 1.4,
+            attrs: BTreeMap::from([
+                ("tipo_camara".to_string(), Value::Text("valvulas".into())),
+                ("diametro_interior".to_string(), Value::Num(1.20)),
+                ("cota_solera".to_string(), Value::Num(z - 1.4)),
+            ]),
+            datos: BTreeMap::new(),
+            estado: EstadoObjeto::Pendiente,
+            observaciones: Vec::new(),
+            modelo: None,
+            deleted: false,
+            sin_dato: Vec::new(),
+        })?;
         red_agua.push(id);
     }
     for w in red_agua.windows(2) {
         let (a, b) = {
-            let a = p.node(w[0]).unwrap();
-            let b = p.node(w[1]).unwrap();
+            let a = demo_node(&p, w[0])?;
+            let b = demo_node(&p, w[1])?;
             ((a.pos, a.z_terrain), (b.pos, b.z_terrain))
         };
         let (pa, pb) = (a.0, b.0);
@@ -317,38 +315,11 @@ pub fn ciudad() -> Project {
                 crate::model::HeightReference::Solera,
                 "demo",
             )),
-        })
-        .ok();
-    }
-
-    // Hidrantes en las esquinas del troncal.
-    for x in [TRANSVERSALES[1], TRANSVERSALES[3], TRANSVERSALES[5]] {
-        let z = cota(x, AVENIDAS[1] + 10.0);
-        p.add_node(Node {
-            id: ElementId::new(0, 0),
-            family: "agua.llave".into(),
-            ty: "columna".into(),
-            code: String::new(),
-            pos: P2::new(ORIGEN_E + x + 9.0, ORIGEN_N + AVENIDAS[1] + 9.0),
-            z_terrain: z,
-            z_rim: z,
-            z_invert: z - 1.2,
-            attrs: BTreeMap::from([
-                ("tipo_llave".to_string(), Value::Text("columna".into())),
-                ("diametro_nominal".to_string(), Value::Int(100)),
-            ]),
-            datos: BTreeMap::new(),
-            estado: EstadoObjeto::Pendiente,
-            observaciones: Vec::new(),
-            modelo: None,
-            deleted: false,
-            sin_dato: Vec::new(),
-        })
-        .ok();
+        })?;
     }
 
     p.commit("demo ciudad");
-    p
+    Ok(p)
 }
 
 fn eje_horizontal(y: f64) -> Vec<P3> {
@@ -372,7 +343,13 @@ fn eje_vertical(x: f64) -> Vec<P3> {
 }
 
 /// Crea un pozo con la tapa a la cota del terreno (la calle) y una clave provisional.
-fn pozo(p: &mut Project, e: f64, n: f64, tipo: &str, diametro: f64) -> ElementId {
+fn pozo(
+    p: &mut Project,
+    e: f64,
+    n: f64,
+    tipo: &str,
+    diametro: f64,
+) -> Result<ElementId, RedesError> {
     let (x, y) = (e - ORIGEN_E, n - ORIGEN_N);
     let z = cota(x, y);
     p.add_node(Node {
@@ -397,22 +374,28 @@ fn pozo(p: &mut Project, e: f64, n: f64, tipo: &str, diametro: f64) -> ElementId
         deleted: false,
         sin_dato: Vec::new(),
     })
-    .unwrap()
 }
 
 /// Diseña las claves del troncal en el sentido del flujo: cada pozo queda más bajo que el
 /// anterior al menos `pendiente`, y con profundidad (tapa − solera) entre `COVER_MIN` y `COVER_MAX`.
-fn disenar_troncal(p: &mut Project, cadena: &[ElementId], pendiente: f64) {
+fn disenar_troncal(
+    p: &mut Project,
+    cadena: &[ElementId],
+    pendiente: f64,
+) -> Result<(), RedesError> {
     const COVER_MIN: f64 = 1.20;
     const COVER_MAX: f64 = 6.00;
-    let rims: Vec<f64> = cadena.iter().map(|id| p.node(*id).unwrap().z_rim).collect();
+    let rims = cadena
+        .iter()
+        .map(|id| demo_node(p, *id).map(|n| n.z_rim))
+        .collect::<Result<Vec<f64>, RedesError>>()?;
     let mut claves = vec![0.0; cadena.len()];
     claves[0] = rims[0] - 2.30;
 
     for i in 1..cadena.len() {
         let (a, b) = (
-            p.node(cadena[i - 1]).unwrap().pos,
-            p.node(cadena[i]).unwrap().pos,
+            demo_node(p, cadena[i - 1])?.pos,
+            demo_node(p, cadena[i])?.pos,
         );
         let l = a.dist(b).max(1.0);
         // Al menos `pendiente`, y nunca más somero que COVER_MIN.
@@ -438,25 +421,33 @@ fn disenar_troncal(p: &mut Project, cadena: &[ElementId], pendiente: f64) {
                 claves[i + 1],
                 315,
                 "interceptor",
-            );
+            )?;
         }
     }
+    Ok(())
 }
 
 /// Diseña un lateral que **termina** en un pozo del troncal con clave fija.
-fn disenar_lateral(p: &mut Project, cadena: &[ElementId], pendiente: f64) {
+fn disenar_lateral(
+    p: &mut Project,
+    cadena: &[ElementId],
+    pendiente: f64,
+) -> Result<(), RedesError> {
     const COVER_MIN: f64 = 1.10;
     const COVER_MAX: f64 = 6.00;
     let n = cadena.len();
-    let rims: Vec<f64> = cadena.iter().map(|id| p.node(*id).unwrap().z_rim).collect();
+    let rims = cadena
+        .iter()
+        .map(|id| demo_node(p, *id).map(|n| n.z_rim))
+        .collect::<Result<Vec<f64>, RedesError>>()?;
     let mut claves = vec![0.0; n];
-    claves[n - 1] = p.node(cadena[n - 1]).unwrap().z_invert;
+    claves[n - 1] = demo_node(p, cadena[n - 1])?.z_invert;
 
     // Aguas arriba, la clave sube con la pendiente, pero nunca por encima del recubrimiento.
     for i in (0..n - 1).rev() {
         let (a, b) = (
-            p.node(cadena[i]).unwrap().pos,
-            p.node(cadena[i + 1]).unwrap().pos,
+            demo_node(p, cadena[i])?.pos,
+            demo_node(p, cadena[i + 1])?.pos,
         );
         let l = a.dist(b).max(1.0);
         let z = (claves[i + 1] + pendiente * l).min(rims[i] - COVER_MIN);
@@ -481,8 +472,9 @@ fn disenar_lateral(p: &mut Project, cadena: &[ElementId], pendiente: f64) {
             claves[i + 1],
             200,
             "colector_sanitario",
-        );
+        )?;
     }
+    Ok(())
 }
 
 fn conectar(
@@ -493,10 +485,10 @@ fn conectar(
     z_out: f64,
     d_mm: u32,
     tipo: &str,
-) {
+) -> Result<(), RedesError> {
     let (a, b) = {
-        let a = p.node(desde).unwrap();
-        let b = p.node(hasta).unwrap();
+        let a = demo_node(p, desde)?;
+        let b = demo_node(p, hasta)?;
         (a.pos, b.pos)
     };
     let longitud = a.dist(b);
@@ -548,8 +540,8 @@ fn conectar(
             crate::model::HeightReference::Solera,
             "demo",
         )),
-    })
-    .ok();
+    })?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -557,7 +549,7 @@ mod tests {
     use super::*;
 
     fn proyecto() -> Project {
-        ciudad()
+        ciudad().unwrap()
     }
 
     #[test]
