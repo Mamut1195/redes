@@ -13,6 +13,7 @@ fn fixture(nombre: &str) -> PathBuf {
         .join(nombre)
 }
 
+use redes_core::cantidades::LengthMeasure;
 use redes_core::model::Project;
 
 // ---------------------------------------------------------------------------------------------
@@ -437,7 +438,12 @@ fn un_tramo_entre_pozos_sin_solera_no_tiene_cotas_de_dato() {
     assert_eq!(c1.cotas_trazado(), None);
     assert!(c1.drawn_as_line());
     let filas = redes_core::cantidades::longitudes(&p);
-    assert!(filas.iter().all(|f| f.cantidad_3d.is_none()), "{filas:?}");
+    assert!(
+        filas
+            .iter()
+            .all(|f| matches!(f.medida, Some(LengthMeasure::GridPlan { .. }))),
+        "{filas:?}"
+    );
 }
 
 // ---------------------------------------------------------------------------------------------

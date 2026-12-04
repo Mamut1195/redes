@@ -113,10 +113,6 @@ impl Cantidades {
     pub fn cerrada(&self) -> bool {
         self.aristas_abiertas == 0
     }
-    /// Peso estimado con una densidad (t/m³).
-    pub fn peso_t(&self, densidad: f64) -> f64 {
-        self.volumen_m3.abs() * densidad
-    }
 }
 
 /// Calcula volumen y área de un `.glb`.
@@ -1943,7 +1939,6 @@ mod tests {
         );
         assert!((c.area_m2 - 24.0).abs() < 0.05, "área: {}", c.area_m2);
         assert!(c.cerrada(), "aristas abiertas: {}", c.aristas_abiertas);
-        assert!((c.peso_t(2.4) - 19.2).abs() < 0.05);
     }
 
     #[test]
@@ -2027,35 +2022,45 @@ mod tests {
 
 /// Aplica una pieza a **un** objeto: fija el modelo y escribe las medidas con su fuente.
 ///
-/// Devuelve las claves que se dejaron intactas porque ya tenían otro origen. Lo usan tanto la CLI
-/// como el selector del inspector.
-pub fn aplicar_a(n: &mut crate::model::Node, pieza: &Entrada, densidad: f64) -> Vec<String> {
+/// Only what the `.glb` measures is written, with the source `modelo:<id>`: no weight (the model
+/// carries no density, D26) and no 0 for a measure it lacks. A datum another model wrote is
+/// replaced or dropped with it; a datum from any other source is kept, and its key returned. Both
+/// the CLI and the inspector's picker use it.
+pub fn aplicar_a(n: &mut crate::model::Node, pieza: &Entrada) -> Vec<String> {
     let fuente = format!("modelo:{}", pieza.id);
-    let volumen = pieza.volumen_m3.unwrap_or(0.0);
-    let area = pieza.area_m2.unwrap_or(0.0);
-    let peso = volumen * densidad;
     n.modelo = Some(pieza.id.clone());
+    n.datos
+        .retain(|_, d| !d.fuente.starts_with(MODEL_SOURCE_PREFIX) || d.fuente == fuente);
     let mut conservados = Vec::new();
-    for (clave, valor, unidad) in [
-        ("volumen_m3", volumen, "m3"),
-        ("area_m2", area, "m2"),
-        ("peso_t", peso, "t"),
+    for (clave, medida, unidad) in [
+        (crate::cantidades::VOLUME_KEY, pieza.volumen_m3, "m3"),
+        (crate::cantidades::AREA_KEY, pieza.area_m2, "m2"),
     ] {
         if n.datos.get(clave).is_some_and(|d| d.fuente != fuente) {
             conservados.push(format!("{}:{clave}", n.code));
             continue;
         }
-        n.datos.insert(
-            clave.to_string(),
-            crate::model::Dato {
-                valor,
-                unidad: unidad.to_string(),
-                fuente: fuente.clone(),
-            },
-        );
+        match medida {
+            Some(valor) => {
+                n.datos.insert(
+                    clave.to_string(),
+                    crate::model::Dato {
+                        valor,
+                        unidad: unidad.to_string(),
+                        fuente: fuente.clone(),
+                    },
+                );
+            }
+            None => {
+                n.datos.remove(clave);
+            }
+        }
     }
     conservados
 }
+
+/// Source prefix of the data a library model writes.
+const MODEL_SOURCE_PREFIX: &str = "modelo:";
 
 /// Resultado de aplicar una pieza a un proyecto.
 #[derive(Clone, Debug, Default)]
@@ -2063,9 +2068,9 @@ pub struct Aplicacion {
     pub aplicados: usize,
     /// Objetos que ya tenían el dato con otra fuente y no se han tocado.
     pub conservados: Vec<String>,
-    pub volumen_m3: f64,
-    pub area_m2: f64,
-    pub peso_t: f64,
+    /// What the `.glb` measures; `None` when it does not.
+    pub volumen_m3: Option<f64>,
+    pub area_m2: Option<f64>,
 }
 
 /// Asigna `modelo` a los objetos de `familia` (y `subtipo`, si se indica) y les pasa las medidas.
@@ -2078,7 +2083,6 @@ pub fn aplicar(
     modelo: &str,
     familia: &str,
     subtipo: Option<&str>,
-    densidad: f64,
 ) -> Result<Aplicacion, String> {
     let pieza =
         bib.piezas.iter().find(|x| x.id == modelo).ok_or_else(|| {
@@ -2090,14 +2094,9 @@ pub fn aplicar(
             pieza.familia
         ));
     }
-    let _fuente = format!("modelo:{modelo}");
-    let volumen = pieza.volumen_m3.unwrap_or(0.0);
-    let area = pieza.area_m2.unwrap_or(0.0);
-    let peso = volumen * densidad;
     let mut r = Aplicacion {
-        volumen_m3: volumen,
-        area_m2: area,
-        peso_t: peso,
+        volumen_m3: pieza.volumen_m3,
+        area_m2: pieza.area_m2,
         ..Default::default()
     };
 
@@ -2110,7 +2109,7 @@ pub fn aplicar(
         {
             continue;
         }
-        r.conservados.extend(aplicar_a(n, pieza, densidad));
+        r.conservados.extend(aplicar_a(n, pieza));
         r.aplicados += 1;
     }
     p.commit("biblioteca.aplicar");
@@ -2162,7 +2161,7 @@ mod tests_aplicar {
                 fuente: "Civil 3D".into(),
             },
         );
-        let r = aplicar(&mut p, &bib, "pozo-tipo", "saneamiento.pozo", None, 2.4).expect("aplica");
+        let r = aplicar(&mut p, &bib, "pozo-tipo", "saneamiento.pozo", None).expect("aplica");
         assert!(r.aplicados > 0);
         assert!(
             p.nodes
@@ -2182,7 +2181,44 @@ mod tests_aplicar {
         let d = con_modelo.datos.get("volumen_m3").expect("volumen");
         assert!(d.fuente.starts_with("modelo:"));
         assert!((d.valor - 2.0).abs() < 1e-9);
-        assert!(con_modelo.datos.contains_key("peso_t"));
+        assert!(
+            !con_modelo.datos.contains_key("peso_t"),
+            "a model carries no density: no weight (D26)"
+        );
+    }
+
+    /// F15-11b: a model writes only what its `.glb` measures, and no datum survives from a
+    /// model no longer applied.
+    #[test]
+    fn a_model_writes_no_datum_its_glb_does_not_carry() {
+        let p = crate::demo_catalog::catalogo();
+        let mut bib = biblioteca_de_prueba();
+        let mut n = p.nodes[0].clone();
+        n.datos.insert(
+            "peso_t".into(),
+            crate::model::Dato {
+                valor: 4.8,
+                unidad: "t".into(),
+                fuente: "modelo:otro".into(),
+            },
+        );
+        aplicar_a(&mut n, &bib.piezas[0]);
+        assert!(!n.datos.contains_key("peso_t"), "{:?}", n.datos);
+        assert_eq!(n.datos["area_m2"].fuente, "modelo:pozo-tipo");
+
+        bib.piezas[0].volumen_m3 = None;
+        aplicar_a(&mut n, &bib.piezas[0]);
+        assert!(
+            !n.datos.contains_key("volumen_m3"),
+            "no 0 m³ for a volume the .glb lacks: {:?}",
+            n.datos
+        );
+        assert!(
+            n.datos
+                .values()
+                .filter(|d| d.fuente.starts_with("modelo:"))
+                .all(|d| d.fuente == "modelo:pozo-tipo")
+        );
     }
 
     #[test]
@@ -2251,7 +2287,7 @@ mod tests_aplicar {
         let bib = biblioteca_de_prueba();
         let pieza = &bib.piezas[0];
         let mut n = p.nodes[0].clone();
-        let conservados = aplicar_a(&mut n, pieza, 2.4);
+        let conservados = aplicar_a(&mut n, pieza);
         assert!(conservados.is_empty(), "{conservados:?}");
         assert_eq!(n.modelo.as_deref(), Some("pozo-tipo"));
         let v = n.datos.get("volumen_m3").expect("volumen");
@@ -2268,7 +2304,7 @@ mod tests_aplicar {
                 fuente: "Civil 3D".into(),
             },
         );
-        let conservados = aplicar_a(&mut m, pieza, 2.4);
+        let conservados = aplicar_a(&mut m, pieza);
         assert_eq!(conservados.len(), 1);
         assert!((m.datos["volumen_m3"].valor - 9.0).abs() < 1e-9);
         assert_eq!(m.modelo.as_deref(), Some("pozo-tipo"));
@@ -2278,7 +2314,7 @@ mod tests_aplicar {
     fn rechaza_una_pieza_de_otra_familia() {
         let mut p = crate::demo_catalog::catalogo();
         let bib = biblioteca_de_prueba();
-        let err = aplicar(&mut p, &bib, "pozo-tipo", "agua.valvula", None, 2.4).unwrap_err();
+        let err = aplicar(&mut p, &bib, "pozo-tipo", "agua.valvula", None).unwrap_err();
         assert!(err.starts_with("E_ARG_INVALIDO"), "{err}");
     }
 }

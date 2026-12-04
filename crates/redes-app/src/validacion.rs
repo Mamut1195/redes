@@ -471,13 +471,25 @@ pub fn seccion(s: &State) -> El {
                 .cursor(rune::Cursor::Pointer)
                 .child(text(g).font(type_::LABEL).color(color))
                 .child(
-                    text(message)
-                        .font(type_::LABEL)
-                        .color(if elegido { INK } else { DIM })
-                        .wrap()
-                        .max_lines(3)
+                    col()
+                        .gap(1.0)
                         .grow(1.0)
-                        .min_w(0.0),
+                        .min_w(0.0)
+                        .child(
+                            text(message)
+                                .font(type_::LABEL)
+                                .color(if elegido { INK } else { DIM })
+                                .wrap()
+                                .max_lines(3),
+                        )
+                        .child(
+                            text(threshold_line(h))
+                                .key(format!("hallazgo-{i}-fuente"))
+                                .font(type_::LABEL)
+                                .color(DIM)
+                                .wrap()
+                                .max_lines(2),
+                        ),
                 )
                 .on_press(move |s: &mut State| s.ir_a_hallazgo(i)),
         );
@@ -493,6 +505,11 @@ pub fn seccion(s: &State) -> El {
         );
     }
     c.child(el().h(4.0))
+}
+
+/// Where the finding's threshold comes from (D28): read as a norm otherwise.
+fn threshold_line(h: &Hallazgo) -> String {
+    format!("umbral: {}", h.threshold_source)
 }
 
 /// The rows of the list: each finding that is a failure or a notice on its own, and the ones
@@ -565,6 +582,10 @@ mod tests {
         let objetivo = inf.hallazgos[0].objetos[0].clone();
         let destino = inf.hallazgos[0].ubicacion.expect("con ubicación");
         rt.frame(1.0 / 60.0);
+        assert!(
+            rt.find("hallazgo-0-fuente").is_some(),
+            "each listed finding says where its threshold comes from"
+        );
         let (x, y) = rt.find("hallazgo-0").expect("lista de hallazgos montada");
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
@@ -592,6 +613,13 @@ mod tests {
 
     fn args(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn the_listed_finding_names_its_threshold_source() {
+        let mut h = finding("profundidad_pozo", Severidad::Aviso, "PZ-01");
+        h.threshold_source = validar::REDES_REFERENCE.into();
+        assert_eq!(threshold_line(&h), "umbral: referencia de Redes, no norma");
     }
 
     #[test]
@@ -745,6 +773,7 @@ mod tests {
             falta: None,
             ubicacion: None,
             abscisa: None,
+            threshold_source: String::new(),
         }
     }
 

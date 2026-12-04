@@ -37,6 +37,7 @@ fn finding(rule: &str, objects: Vec<String>, message: String, at: P2) -> Hallazg
         falta: None,
         ubicacion: Some([at.x, at.y]),
         abscisa: None,
+        threshold_source: String::new(),
     }
 }
 

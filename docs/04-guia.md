@@ -868,7 +868,14 @@ TIN)`). El DN no se usa como diámetro interior ni se pone un espesor típico. �
 solera ya es menor que el mínimo), el incumplimiento es cierto y el mensaje dice qué no se contó.
 
 Cada hallazgo trae `regla`, `severidad` (`grave`, `aviso`, `informativo`, `no_evaluable`), `objetos`
-(códigos; el primero es el principal), `medido`, `umbral`, `unidad`, `mensaje` y `ubicacion` `[E, N]`;
+(códigos; el primero es el principal), `medido`, `umbral`, `unidad`, `mensaje`, `ubicacion` `[E, N]`
+y `fuente_umbral` (D28, RD-I8): «referencia de Redes, no norma» si el umbral es el de omisión;
+«archivo de reglas «umbrales.json» (--reglas)» si lo puso ese archivo (también después de
+`--guardar`: el proyecto apunta el archivo de cada clave en `reglas_validacion.fuentes`); «umbral
+del proyecto sin fuente declarada» si el proyecto guarda otro valor sin archivo; «sin umbral
+ajustable: comparación geométrica entre datos» en las reglas que comparan dos datos entre sí
+(`contrapendiente`, `salida_sobre_llegada`…) y «catálogo del fabricante asignado al tramo (D22)» en
+`cambio_direccion`. El panel **Validación** lo muestra bajo cada hallazgo («umbral: …»);
 `resumen` da por regla los `evaluados`, `incumplen`, `no_evaluables` e `informativos`. Un hallazgo
 `informativo` no es un incumplimiento: la regla se cumple, pero de un modo que conviene saber. La separación busca los pares cercanos
 con una rejilla (no compara todos los tramos entre sí).
@@ -1197,6 +1204,16 @@ Qué trae cada receta:
 redes -p x.redes cantidades --grupo despiece --csv materiales.csv
 ```
 
+Las otras agrupaciones (`--grupo familia|longitud|volumen|area|peso|todo`) dan cada fila con su
+`fuente`. **Longitudes (D30, RD-M5):** la principal es la **3D** cuando las cotas del tramo son
+dato, con la de planta al lado (`cantidad_planta`); los tramos sin cotas, o con los vértices
+intermedios interpolados para dibujar, van en otra fila medida en planta con el motivo en `medida`.
+Todo se mide **en la cuadrícula del CRS del proyecto**, sin factor de escala ni de elevación; los
+totales se dan por medida (3D y planta nunca se suman). **Peso (D26, F15-11b):** solo si el objeto
+trae el dato `densidad` (t/m³ o kg/m³, con fuente) además de su volumen; la fila dice «volumen ×
+densidad declarada (fuente)». Los objetos con volumen y sin densidad salen en `sin_peso` con el
+motivo: Redes no tiene tabla de densidades. El CSV lleva
+`grupo;clave;unidad;cantidad;medida;cantidad_planta;fuente`. La de despiece
 suma el despiece de todos los objetos por componente, material, DN y clase (la clase del tramo es
 su `clase_tuberia`). Cada línea dice cuántos objetos suma, sus fuentes y, si la cantidad es `—`,
 por qué; una cantidad conocida y una desconocida nunca se mezclan en la misma línea. La salida

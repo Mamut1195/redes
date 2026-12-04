@@ -288,11 +288,7 @@ pub fn pipes_in_run(link: &Link, piece: &Entrada) -> Result<u32, String> {
         .and_then(|v| v.parse::<f64>().ok())
         .filter(|v| v.is_finite() && *v > 0.0)
         .ok_or("la pieza no declara su longitud de tubo")?;
-    let length = if link.cotas_trazado().is_some() {
-        link.length_3d()
-    } else {
-        link.length_2d()
-    };
+    let (_, length) = crate::cantidades::LengthMeasure::of(link);
     // A run that is a whole number of pipes long is not one pipe more by float noise.
     let pipes = (length / laying - 1e-9).ceil().max(1.0);
     Ok(pipes as u32)

@@ -192,6 +192,9 @@ la zona por `codigos`. Las zonas viajan en el DXF propio y vuelven iguales.
   editan, se exportan y vuelven en la ida y vuelta.
 - `datos`: números **del origen** con unidad y fuente que no son atributos (longitud declarada,
   caudal, demanda, desfases, nivel inicial…). La `fuente` es `"<App> (<archivo>)"`.
+- `datos.densidad` (t/m³ o kg/m³): solo si el diseño la da para el material de la pieza (planos,
+  memoria, ficha). Con ella y el volumen, `redes cantidades` da el peso citando esa fuente; sin
+  ella el peso es `—`. No la pongas de una tabla genérica: Redes no tiene densidades propias (D26).
 - Un número que no cabe en ninguno de los dos no se fuerza: se cita en el informe.
 
 ## 3. Trampas del contrato (lee esto antes de escribir)

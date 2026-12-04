@@ -24,7 +24,12 @@ use crate::zone::Member;
 
 mod integrity;
 mod outlet;
+mod threshold_source;
 pub use integrity::FREE_END;
+pub use threshold_source::{
+    CATALOGUE_LIMIT, GEOMETRIC_RULE, NO_POSITION_TOLERANCE, REDES_REFERENCE,
+    UNDECLARED_PROJECT_THRESHOLD, rules_file_label,
+};
 
 /// Rango admitido `[min, max]`.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -64,6 +69,11 @@ pub struct ReglasValidacion {
     /// copies of one object, a crossing at a node (F20-12). It depends on how the delivery was
     /// drawn, so there is no reference value: without it those rules are not evaluable.
     pub tolerancia_posicion_m: Option<f64>,
+    /// The `--reglas` file each threshold came from, by key (D28). It is kept when the thresholds
+    /// are saved in the project, so a later run still names the file; a key missing here is
+    /// Redes' reference, or a project value with no declared source.
+    #[serde(rename = "fuentes", skip_serializing_if = "BTreeMap::is_empty")]
+    pub sources: BTreeMap<String, String>,
 }
 
 impl Default for ReglasValidacion {
@@ -90,6 +100,7 @@ impl Default for ReglasValidacion {
             longitud_tolerancia_m: 0.5,
             longitud_tolerancia_rel: 0.01,
             tolerancia_posicion_m: None,
+            sources: BTreeMap::new(),
         }
     }
 }
@@ -276,6 +287,10 @@ pub struct Hallazgo {
     /// that sample along a link (RD-I4).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub abscisa: Option<f64>,
+    /// Where the threshold the finding was judged against comes from (D28): a threshold without
+    /// its source reads as a norm, and Redes' reference values are not one.
+    #[serde(rename = "fuente_umbral", default)]
+    pub threshold_source: String,
 }
 
 /// Recuento por regla.
@@ -357,6 +372,10 @@ pub fn validar(p: &Project, reglas: &ReglasValidacion, solo: Option<&[&str]>) ->
         zone_edge(p, &mut cx);
     }
     integrity_rules(p, reglas, &activa, &mut cx);
+    let sources = threshold_source::ThresholdSources::new(reglas);
+    for finding in &mut cx.hallazgos {
+        finding.threshold_source = sources.of_finding(p, finding);
+    }
 
     let orden = |r: &str| REGLAS.iter().position(|(k, _)| *k == r).unwrap_or(99);
     cx.hallazgos.sort_by(|a, b| {
@@ -459,6 +478,7 @@ impl Cx {
             falta: Some(falta.into()),
             ubicacion: None,
             abscisa: None,
+            threshold_source: String::new(),
         });
     }
     /// The rule holds, with a notice the reviewer should read.
@@ -487,6 +507,7 @@ impl Cx {
             falta: Some(falta.into()),
             ubicacion: ubicacion.map(|q| [q.x, q.y]),
             abscisa: None,
+            threshold_source: String::new(),
         });
     }
 }
@@ -513,6 +534,7 @@ fn hallazgo(
         falta: None,
         ubicacion: ubicacion.map(|q| [q.x, q.y]),
         abscisa: None,
+        threshold_source: String::new(),
     }
 }
 
@@ -1296,6 +1318,7 @@ fn tramo_huerfano(p: &Project, cx: &mut Cx) {
                     falta: None,
                     ubicacion: punto_medio(l).map(|q| [q.x, q.y]),
                     abscisa: None,
+                    threshold_source: String::new(),
                 },
             );
         }
@@ -1321,6 +1344,7 @@ fn nodo_aislado(p: &Project, topo: &Topology, cx: &mut Cx) {
                     falta: None,
                     ubicacion: Some([n.pos.x, n.pos.y]),
                     abscisa: None,
+                    threshold_source: String::new(),
                 },
             );
         } else {
@@ -1447,6 +1471,7 @@ fn zone_catalogue_overlap(p: &Project, cx: &mut Cx) {
                     falta: None,
                     ubicacion: at.map(|q| [q.x, q.y]),
                     abscisa: None,
+                    threshold_source: String::new(),
                 },
             );
         }
@@ -1481,6 +1506,7 @@ fn zone_edge(p: &Project, cx: &mut Cx) {
                     falta: None,
                     ubicacion: Some([at.x, at.y]),
                     abscisa: None,
+                    threshold_source: String::new(),
                 },
             );
         }

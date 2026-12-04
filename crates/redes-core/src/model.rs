@@ -197,6 +197,12 @@ pub const FALLBACK_DRAWING_DIAMETER_M: f64 = 1.20;
 /// Texto con que se muestra un dato ausente.
 pub const SIN_DATO: &str = "—";
 
+/// Why a link has no 3D length: its heights are not data (D30).
+pub const NO_DECLARED_HEIGHTS: &str = "el tramo no trae cotas que sean dato";
+/// Why a link has no 3D length: its intermediate heights were interpolated for drawing (F12-15).
+pub const INTERPOLATED_VERTEX_HEIGHTS: &str =
+    "las cotas de los vértices intermedios se interpolaron para dibujar: no son dato";
+
 fn estado_pendiente() -> EstadoObjeto {
     EstadoObjeto::Pendiente
 }
@@ -487,6 +493,19 @@ impl Link {
     }
     pub fn length_3d(&self) -> f64 {
         crate::geom::polyline_len_3d(&self.path)
+    }
+    /// Length along the declared heights (D30), or why there is none. Drawing heights are never
+    /// data: neither a path without heights nor intermediate vertices interpolated between the
+    /// ends (F12-15). Axis, invert and crown lines are parallel, so the declared reference (D27)
+    /// does not change the length.
+    pub fn length_3d_from_data(&self) -> Result<f64, &'static str> {
+        if self.falta(COTA_SOLERA) {
+            return Err(NO_DECLARED_HEIGHTS);
+        }
+        if self.falta(COTA_VERTICES) && self.path.len() > 2 {
+            return Err(INTERPOLATED_VERTEX_HEIGHTS);
+        }
+        Ok(self.length_3d())
     }
     pub fn get(&self, key: &str) -> Option<&Value> {
         self.attrs.get(key)

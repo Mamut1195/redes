@@ -80,7 +80,7 @@ pub fn ejecutar(p: &mut Project, path: &Path, args: &ValidarArgs, dry: bool) -> 
         "alcance": "comprobaciones geométricas sobre los datos importados; no es cálculo hidráulico ni verificación normativa",
         "umbrales": reglas,
         "fuente_umbrales": fuente,
-        "nota_umbrales": "los valores de referencia son típicos, no una norma: ajústelos a la suya con --reglas",
+        "nota_umbrales": "los valores de referencia son típicos, no una norma: ajústelos a la suya con --reglas; cada hallazgo dice de dónde sale su umbral en `fuente_umbral` (D28)",
         "umbrales_guardados": guardado,
         "total": {
             "hallazgos": informe.hallazgos.len(),
@@ -151,7 +151,7 @@ fn resolver_reglas(
             m.insert(k.clone(), x.clone());
         }
     }
-    let reglas: ReglasValidacion = serde_json::from_value(v).map_err(|e| {
+    let mut reglas: ReglasValidacion = serde_json::from_value(v).map_err(|e| {
         Diagnostic::new(
             "E_FMT_PARSE",
             Severity::Error,
@@ -167,5 +167,16 @@ fn resolver_reglas(
         )
         .field("reglas")
     })?;
+    let file_label = validar::rules_file_label(&file_name(ruta));
+    for key in obj.keys() {
+        reglas.sources.insert(key.clone(), file_label.clone());
+    }
     Ok((reglas, "archivo"))
+}
+
+/// The file's name without its folders: the label names the rules, not where they were stored.
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.display().to_string())
 }

@@ -23,7 +23,7 @@ fn model_entry() -> Entrada {
 /// The same edit the app makes when a model is picked in the inspector (`aplicar_modelo`).
 fn assign_model(p: &mut Project, code: &str) {
     let entry = model_entry();
-    aplicar_a(p.node_by_code_mut(code).expect("node"), &entry, 2.4);
+    aplicar_a(p.node_by_code_mut(code).expect("node"), &entry);
     anclar_conexiones(p, code, &entry.anclas);
     p.commit("ui.modelo");
 }

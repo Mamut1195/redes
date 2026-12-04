@@ -974,7 +974,7 @@ impl State {
             let Some(n) = nuevo.node_by_code_mut(&code) else {
                 return;
             };
-            redes_core::biblioteca::aplicar_a(n, &pieza, 2.4)
+            redes_core::biblioteca::aplicar_a(n, &pieza)
         };
         // Los arcos que tocan el objeto entran por el puerto del modelo, si lo declara.
         let anclados = redes_core::biblioteca::anclar_conexiones(&mut nuevo, &code, &pieza.anclas);
@@ -1285,6 +1285,42 @@ fn kv(k: &str, v: String) -> El {
         .gap(8.0)
         .child(text(k).font(type_::LABEL).color(DIM))
         .child(text(v).font(type_::MONO_CAPTION).color(INK))
+}
+
+/// The weight of a node with a volume (D26): from its declared density, naming its source, or
+/// `—` and why. `None` when there is no volume to weigh.
+fn weight_row(n: &redes_core::model::Node) -> Option<String> {
+    Some(match redes_core::cantidades::node_weight(n)? {
+        Ok(w) => format!(
+            "{:.2} t · {:.2} t/m³ · {}",
+            w.tonnes, w.density_t_m3, w.density_source
+        ),
+        Err(why) => format!("{} ({why})", redes_core::model::SIN_DATO),
+    })
+}
+
+/// The link's lengths (D30): the main one first, 3D when its heights are data, and the plan one.
+fn length_rows(l: &redes_core::model::Link) -> [(&'static str, String); 2] {
+    let plan = format!("{:.2} m", l.length_2d());
+    match l.length_3d_from_data() {
+        Ok(length) => [
+            ("longitud 3D", format!("{length:.2} m")),
+            ("longitud en planta", plan),
+        ],
+        Err(_) => [
+            ("longitud en planta", plan),
+            ("longitud 3D", redes_core::model::SIN_DATO.to_string()),
+        ],
+    }
+}
+
+/// What the lengths measure, and why there is no 3D one when there is not.
+fn length_note(l: &redes_core::model::Link) -> String {
+    let grid = redes_core::cantidades::GRID_OF_PROJECT_CRS;
+    match l.length_3d_from_data() {
+        Ok(_) => format!("longitudes {grid}, sin factor de escala"),
+        Err(why) => format!("longitud {grid}, sin factor de escala; sin 3D: {why}"),
+    }
 }
 
 fn section(t: &str) -> El {
@@ -1837,6 +1873,9 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
                     right =
                         right.child(kv(k, format!("{:.2} {} · {}", d.valor, d.unidad, d.fuente)));
                 }
+                if let Some(weight) = weight_row(n) {
+                    right = right.child(kv("peso", weight).key("inspector-peso"));
+                }
             }
             if let Some(def) = family(&n.family) {
                 right = right.child(el().h(6.0));
@@ -1898,7 +1937,16 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
                     .map(|d| format!("{d} mm"))
                     .unwrap_or_else(|| redes_core::model::SIN_DATO.to_string()),
             ));
-            right = right.child(kv("longitud", format!("{:.2} m", l.length_2d())));
+            for (label, value) in length_rows(l) {
+                right = right.child(kv(label, value));
+            }
+            right = right.child(
+                text(length_note(l))
+                    .key("inspector-longitud-nota")
+                    .font(type_::LABEL)
+                    .color(DIM)
+                    .wrap(),
+            );
             let cotas = l.cotas_trazado();
             right = right.child(kv("cota inicial", metros(cotas.map(|c| c.0), 3)));
             right = right.child(kv("cota final", metros(cotas.map(|c| c.1), 3)));
@@ -3605,6 +3653,58 @@ fn camara_pozos(s: &mut State) {
 mod tests {
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// D30: a sloped link shows its 3D grid length first with the plan one beside it; without
+    /// heights that are data, the plan one alone, and the note says why.
+    #[test]
+    fn the_inspector_gives_the_3d_grid_length_and_the_plan_one() {
+        let p = redes_core::demo_catalog::catalogo();
+        let mut l = p.links.iter().find(|l| !l.deleted).unwrap().clone();
+        l.sin_dato.clear();
+        let start = l.path[0];
+        let mut end = start;
+        end.x += 30.0;
+        end.z -= 4.0;
+        l.path = vec![start, end];
+        let rows = super::length_rows(&l);
+        assert_eq!(rows[0], ("longitud 3D", "30.27 m".to_string()));
+        assert_eq!(rows[1], ("longitud en planta", "30.00 m".to_string()));
+        assert!(super::length_note(&l).contains("de cuadrícula (CRS del proyecto)"));
+
+        l.sin_dato.push(redes_core::model::COTA_SOLERA.into());
+        let rows = super::length_rows(&l);
+        assert_eq!(rows[0], ("longitud en planta", "30.00 m".to_string()));
+        assert_eq!(rows[1], ("longitud 3D", "—".to_string()));
+        assert!(
+            super::length_note(&l).contains(redes_core::model::NO_DECLARED_HEIGHTS),
+            "{}",
+            super::length_note(&l)
+        );
+    }
+
+    /// D26: no weight without a declared density, and the declared one names its source.
+    #[test]
+    fn the_inspector_weighs_only_with_a_declared_density() {
+        let p = redes_core::demo_catalog::catalogo();
+        let mut n = p.nodes[0].clone();
+        n.datos.clear();
+        assert_eq!(super::weight_row(&n), None);
+        let datum = |valor: f64, unidad: &str, fuente: &str| redes_core::model::Dato {
+            valor,
+            unidad: unidad.into(),
+            fuente: fuente.into(),
+        };
+        n.datos
+            .insert("volumen_m3".into(), datum(2.0, "m3", "modelo:pozo"));
+        let missing = super::weight_row(&n).unwrap();
+        assert!(missing.starts_with("— (sin densidad"), "{missing}");
+        n.datos
+            .insert("densidad".into(), datum(2.4, "t/m3", "planos EPMAPS"));
+        assert_eq!(
+            super::weight_row(&n).unwrap(),
+            "4.80 t · 2.40 t/m³ · planos EPMAPS"
+        );
     }
 
     #[test]

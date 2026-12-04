@@ -485,9 +485,13 @@ enum BibliotecaCmd {
     Cantidades {
         #[arg(long)]
         glb: PathBuf,
-        /// Densidad para el peso estimado (t/m³). 2,4 hormigón armado; 7,85 acero.
-        #[arg(long, default_value_t = 2.4)]
-        densidad: f64,
+        /// Densidad declarada (t/m³) para dar el peso; sin ella el peso es `—` (D26). Exige
+        /// `--fuente-densidad`: Redes no tiene tabla de densidades.
+        #[arg(long, requires = "fuente_densidad")]
+        densidad: Option<f64>,
+        /// De dónde sale la densidad (diseño, ficha del fabricante…).
+        #[arg(long, requires = "densidad")]
+        fuente_densidad: Option<String>,
     },
     /// Hornea con Blender una receta paramétrica (tools/blender/X.receta.json) para los objetos
     /// del proyecto o para juegos de parámetros dados, con caché de .glb por receta y parámetros.
@@ -506,8 +510,9 @@ enum BibliotecaCmd {
     },
     /// Asigna un modelo de la biblioteca a los objetos de una familia y les pasa sus medidas.
     ///
-    /// Escribe `modelo` en cada objeto y, en `datos`, el volumen, el área y el peso con la fuente
-    /// `modelo:<id>`. No pisa un dato que venga de otra fuente: lo avisa.
+    /// Escribe `modelo` en cada objeto y, en `datos`, el volumen y el área que mide el `.glb`, con
+    /// la fuente `modelo:<id>`; lo que el `.glb` no mide no se escribe, y no escribe peso: el
+    /// modelo no trae densidad (D26). No pisa un dato que venga de otra fuente: lo avisa.
     Aplicar {
         /// Identificador de la pieza en `biblioteca.json`.
         #[arg(long)]
@@ -521,9 +526,6 @@ enum BibliotecaCmd {
         /// Carpeta del proyecto (donde vive `biblioteca.json`).
         #[arg(long)]
         carpeta: Option<PathBuf>,
-        /// Densidad para el peso (t/m³).
-        #[arg(long, default_value_t = 2.4)]
-        densidad: f64,
     },
 }
 
@@ -802,8 +804,24 @@ fn run(cli: Cli, t0: Instant) -> i32 {
             let discrepancias = redes_core::cantidades::discrepancias(&p, bib.as_ref(), tolerancia);
             let totales: Vec<_> = redes_core::cantidades::totales(&filas)
                 .into_iter()
-                .map(|(g, u, c)| json!({ "grupo": g, "unidad": u, "cantidad": round(c, 3) }))
+                .map(|t| {
+                    json!({
+                        "grupo": t.grupo,
+                        "unidad": t.unidad,
+                        "medida": t.medida,
+                        "cantidad": round(t.cantidad, 3),
+                        "cantidad_planta": t.cantidad_planta.map(|v| round(v, 3)),
+                    })
+                })
                 .collect();
+            let without_weight: Vec<_> = if todo || grupo == "peso" {
+                redes_core::cantidades::sin_peso(&p)
+                    .into_iter()
+                    .map(|(code, why)| json!({ "objeto": code, "peso": "—", "motivo": why }))
+                    .collect()
+            } else {
+                Vec::new()
+            };
             let mut env = Envelope::ok("cantidades")
                 .with_project(&p, &path.display().to_string())
                 .with_data(json!({
@@ -813,9 +831,12 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                         "unidad": f.unidad,
                         "cantidad": round(f.cantidad, 3),
                         "fuente": f.fuente,
-                        "cantidad_3d": f.cantidad_3d.map(|v| round(v, 3)),
+                        "medida": f.medida.map(|m| m.label()),
+                        "cantidad_planta": f.cantidad_planta.map(|v| round(v, 3)),
                     })).collect::<Vec<_>>(),
                     "totales": totales,
+                    "sin_peso": without_weight,
+                    "nota_longitudes": "longitud principal 3D cuando las cotas del tramo son dato, en planta si no (dicho en `medida`); medida en la cuadrícula del CRS del proyecto, sin factor de escala ni de elevación (D30)",
                     "discrepancias": discrepancias.iter().map(|d| json!({
                         "objeto": d.codigo,
                         "familia": d.familia,
@@ -842,7 +863,6 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                     familia,
                     subtipo,
                     carpeta,
-                    densidad,
                 },
         } => {
             let dir = carpeta.unwrap_or_else(|| {
@@ -861,7 +881,6 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 &modelo,
                 &familia,
                 subtipo.as_deref(),
-                densidad,
             ) {
                 Ok(a) => {
                     // El proyecto recuerda dónde está su biblioteca para que el visor sepa qué
@@ -902,9 +921,8 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                             "subtipo": subtipo,
                             "aplicados": a.aplicados,
                             "conservados_por_otra_fuente": a.conservados,
-                            "volumen_m3": round(a.volumen_m3, 4),
-                            "area_m2": round(a.area_m2, 3),
-                            "peso_t": round(a.peso_t, 3),
+                            "volumen_m3": a.volumen_m3.map(|v| round(v, 4)),
+                            "area_m2": a.area_m2.map(|v| round(v, 3)),
                             "conexiones_ancladas": anchored,
                             "guardado": !dry,
                         }))
@@ -1369,7 +1387,14 @@ fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
             }
         }
         BibliotecaCmd::Revisar { glb, familia } => biblioteca_revisar(glb, familia.as_deref()),
-        BibliotecaCmd::Cantidades { glb, densidad } => biblioteca_cantidades(glb, *densidad),
+        BibliotecaCmd::Cantidades {
+            glb,
+            densidad,
+            fuente_densidad,
+        } => {
+            let density = densidad.zip(fuente_densidad.clone());
+            biblioteca_cantidades(glb, density)
+        }
     }
 }
 
@@ -1385,7 +1410,7 @@ fn listed_piece(piece: &redes_core::biblioteca::Entrada) -> Result<serde_json::V
 }
 
 /// Mide un `.glb`: cantidades y datos maestros declarados.
-fn biblioteca_cantidades(glb: &PathBuf, densidad: f64) -> Envelope {
+fn biblioteca_cantidades(glb: &PathBuf, density: Option<(f64, String)>) -> Envelope {
     let bytes = match std::fs::read(glb) {
         Ok(b) => b,
         Err(e) => return io_error("biblioteca.cantidades", &e.to_string()),
@@ -1409,14 +1434,26 @@ fn biblioteca_cantidades(glb: &PathBuf, densidad: f64) -> Envelope {
         "triangulos": modelo.triangulos,
         "volumen_m3": round(c.volumen_m3.abs(), 4),
         "area_m2": round(c.area_m2, 3),
-        "peso_t": round(c.peso_t(densidad), 3),
-        "densidad_t_m3": densidad,
+        "peso": declared_weight(c.volumen_m3.abs(), density),
         "cerrada": c.cerrada(),
         "aristas_abiertas": c.aristas_abiertas,
         "dimensiones_m": [round(dims[0], 3), round(dims[1], 3), round(dims[2], 3)],
         "por_material": por_material,
         "extras": modelo.extras,
     }))
+}
+
+/// The weight of a measured volume with the density the user declared and its source (D26), or
+/// `—` and why: Redes keeps no table of densities.
+fn declared_weight(volume_m3: f64, density: Option<(f64, String)>) -> serde_json::Value {
+    match density {
+        Some((t_m3, source)) if t_m3.is_finite() && t_m3 > 0.0 => json!({
+            "peso_t": round(volume_m3 * t_m3, 3),
+            "densidad": { "valor": t_m3, "unidad": "t/m3", "fuente": source },
+        }),
+        Some(_) => json!({ "peso_t": null, "motivo": "densidad no válida: un número > 0 en t/m³" }),
+        None => json!({ "peso_t": null, "motivo": redes_core::cantidades::NO_DECLARED_DENSITY }),
+    }
 }
 
 /// Revisa un `.glb` sin integrarlo.

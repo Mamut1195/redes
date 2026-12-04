@@ -187,3 +187,69 @@ fn validar_aparece_en_el_esquema() {
     let codigos = j["data"]["codigos_error"].to_string();
     assert!(codigos.contains("E_ARG_INVALID"));
 }
+
+/// Findings of `rule` in the report.
+fn findings_of<'a>(j: &'a serde_json::Value, rule: &str) -> Vec<&'a serde_json::Value> {
+    j["data"]["hallazgos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|h| h["regla"] == rule)
+        .collect()
+}
+
+/// D28 (RD-I8): every finding says where its threshold comes from: Redes' reference, which is
+/// not a norm, or the `--reglas` file that set it, also after saving it in the project.
+#[test]
+fn each_finding_names_the_source_of_its_threshold() {
+    let d = tempdir("fuente-umbral");
+    let r = proyecto(&d);
+    let (c, j) = corre(&["-p", &r, "validar"], &d);
+    assert_eq!(c, 0, "{j}");
+    let all = j["data"]["hallazgos"].as_array().unwrap();
+    assert!(!all.is_empty());
+    for h in all {
+        let source = h["fuente_umbral"].as_str().unwrap_or_default();
+        assert!(!source.is_empty(), "finding without threshold source: {h}");
+    }
+    let reference: Vec<_> = ["pendiente", "recubrimiento", "salto_pozo", "longitud"]
+        .iter()
+        .flat_map(|rule| findings_of(&j, rule))
+        .collect();
+    assert!(!reference.is_empty(), "{j}");
+    for h in reference {
+        assert_eq!(h["fuente_umbral"], "referencia de Redes, no norma", "{h}");
+    }
+    for h in findings_of(&j, "contrapendiente") {
+        assert_eq!(
+            h["fuente_umbral"],
+            "sin umbral ajustable: comparación geométrica entre datos"
+        );
+    }
+
+    let archivo = d.join("umbral-bajo.json");
+    std::fs::write(&archivo, r#"{ "profundidad_max_pozo_m": 0.1 }"#).unwrap();
+    let a = archivo.to_str().unwrap();
+    let from_file = "archivo de reglas «umbral-bajo.json» (--reglas)";
+    let (c, j) = corre(&["-p", &r, "validar", "--reglas", a, "--guardar"], &d);
+    assert_eq!(c, 0, "{j}");
+    let deep = findings_of(&j, "profundidad_pozo");
+    assert!(
+        deep.iter().any(|h| h["severidad"] == "aviso"),
+        "a 0.1 m maximum flags the manholes: {j}"
+    );
+    for h in deep {
+        assert_eq!(h["fuente_umbral"], from_file, "{h}");
+    }
+    for h in findings_of(&j, "pendiente") {
+        assert_eq!(h["fuente_umbral"], "referencia de Redes, no norma");
+    }
+
+    // Saved in the project, the threshold still names its file.
+    let (_, j) = corre(&["-p", &r, "validar", "--solo", "profundidad_pozo"], &d);
+    let deep = findings_of(&j, "profundidad_pozo");
+    assert!(!deep.is_empty());
+    for h in deep {
+        assert_eq!(h["fuente_umbral"], from_file, "{h}");
+    }
+}

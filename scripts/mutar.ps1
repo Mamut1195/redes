@@ -3363,6 +3363,117 @@ $mutaciones = @(
         Destino = "epoca"
         Que = "aceptar una epoca en el archivo y otra en --epoca (RD-T10)"
     }
+    @{
+        Nombre = "umbral-sin-fuente"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'finding\.threshold_source = sources\.of_finding\(p, finding\);'
+        Reemplazo = 'finding.threshold_source = String::new();'
+        Prueba = "each_finding_names_the_source_of_its_threshold"
+        Paquete = "redes-cli"
+        Destino = "validar"
+        Que = "no decir de donde sale el umbral de cada hallazgo (RD-I8, D28)"
+    }
+    @{
+        Nombre = "umbral-cambiado-como-referencia"
+        Archivo = "crates/redes-core/src/validar/threshold_source.rs"
+        Patron = 'None => UNDECLARED_PROJECT_THRESHOLD\.to_string\(\),'
+        Reemplazo = 'None => REDES_REFERENCE.to_string(),'
+        Prueba = "a_reference_value_is_not_a_norm_and_a_changed_one_without_file_says_so"
+        Que = "llamar referencia de Redes a un umbral del proyecto que no es el de referencia (RD-I8)"
+    }
+    @{
+        Nombre = "umbral-archivo-olvidado"
+        Archivo = "crates/redes-cli/src/validar.rs"
+        Patron = 'reglas\.sources\.insert\(key\.clone\(\), file_label\.clone\(\)\);'
+        Reemplazo = 'let _ = (key, &file_label);'
+        Prueba = "each_finding_names_the_source_of_its_threshold"
+        Paquete = "redes-cli"
+        Destino = "validar"
+        Que = "no apuntar el archivo --reglas como fuente de sus umbrales (RD-I8)"
+    }
+    @{
+        Nombre = "panel-sin-fuente-umbral"
+        Archivo = "crates/redes-app/src/validacion.rs"
+        Patron = 'format!\("umbral: \{\}", h\.threshold_source\)'
+        Reemplazo = 'String::from("umbral")'
+        Prueba = "the_listed_finding_names_its_threshold_source"
+        Paquete = "redes-app"
+        Que = "no mostrar la fuente del umbral en el panel Validacion (RD-I8)"
+    }
+    @{
+        Nombre = "longitud-3d-de-dibujo"
+        Archivo = "crates/redes-core/src/model.rs"
+        Patron = 'if self\.falta\(COTA_VERTICES\) && self\.path\.len\(\) > 2 \{'
+        Reemplazo = 'if false {'
+        Prueba = "interpolated_vertex_heights_are_not_a_3d_length"
+        Que = "dar longitud 3D con cotas de vertices interpoladas para dibujar (RD-M5, D30)"
+    }
+    @{
+        Nombre = "longitud-planta-como-3d"
+        Archivo = "crates/redes-core/src/cantidades.rs"
+        Patron = 'Ok\(length\) => \(LengthMeasure::Grid3d, length\),'
+        Reemplazo = 'Ok(_) => (LengthMeasure::Grid3d, l.length_2d()),'
+        Prueba = "a_sloped_link_gives_its_3d_grid_length_with_the_plan_one_beside"
+        Que = "rotular 3D la longitud en planta (RD-M5, D30)"
+    }
+    @{
+        Nombre = "csv-sin-medida"
+        Archivo = "crates/redes-core/src/cantidades.rs"
+        Patron = 'f\.medida\.map\(LengthMeasure::label\)\.unwrap_or_default\(\),'
+        Reemplazo = 'String::new(),'
+        Prueba = "a_sloped_link_gives_its_3d_grid_length_with_the_plan_one_beside"
+        Que = "sacar el CSV de cantidades sin decir que mide la longitud (RD-M5)"
+    }
+    @{
+        Nombre = "inspector-longitud-en-planta"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = '\("longitud 3D", format!\("\{length:\.2\} m"\)\),'
+        Reemplazo = '("longitud 3D", format!("{:.2} m", l.length_2d())),'
+        Prueba = "the_inspector_gives_the_3d_grid_length_and_the_plan_one"
+        Paquete = "redes-app"
+        Que = "dar en el inspector la longitud en planta como 3D (RD-M5)"
+    }
+    @{
+        Nombre = "peso-sin-fuente-de-densidad"
+        Archivo = "crates/redes-core/src/cantidades.rs"
+        Patron = 'if d\.fuente\.trim\(\)\.is_empty\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "no_declared_density_means_no_weight"
+        Que = "pesar con una densidad sin fuente (F15-11b, D26)"
+    }
+    @{
+        Nombre = "peso-kg-como-t"
+        Archivo = "crates/redes-core/src/cantidades.rs"
+        Patron = '"kg/m3" \| "kg/m³" => 0\.001,'
+        Reemplazo = '"kg/m3" | "kg/m³" => 1.0,'
+        Prueba = "no_declared_density_means_no_weight"
+        Que = "leer una densidad en kg/m3 como t/m3 (F15-11b)"
+    }
+    @{
+        Nombre = "aplicar-escribe-cero"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'n\.datos\.remove\(clave\);'
+        Reemplazo = 'n.datos.insert(clave.to_string(), crate::model::Dato { valor: 0.0, unidad: unidad.to_string(), fuente: fuente.clone() });'
+        Prueba = "a_model_writes_no_datum_its_glb_does_not_carry"
+        Que = "escribir 0 m3 cuando el .glb no mide el volumen (F15-11b, D26)"
+    }
+    @{
+        Nombre = "aplicar-conserva-otro-modelo"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = '\.retain\(\|_, d\| !d\.fuente\.starts_with\(MODEL_SOURCE_PREFIX\) \|\| d\.fuente == fuente\);'
+        Reemplazo = '.retain(|_, _| true);'
+        Prueba = "a_model_writes_no_datum_its_glb_does_not_carry"
+        Que = "dejar datos con fuente modelo de otro modelo, como el peso viejo (F15-11b)"
+    }
+    @{
+        Nombre = "inspector-peso-sin-fuente"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'w\.tonnes, w\.density_t_m3, w\.density_source'
+        Reemplazo = 'w.tonnes, w.density_t_m3, ""'
+        Prueba = "the_inspector_weighs_only_with_a_declared_density"
+        Paquete = "redes-app"
+        Que = "dar el peso en el inspector sin la fuente de la densidad (F15-11b)"
+    }
 )
 
 $sobrevivieron = @()
