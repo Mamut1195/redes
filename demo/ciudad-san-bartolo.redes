@@ -5311,6 +5311,8 @@
       "attrs": {
         "cota_nivel_max": 2556.5381211048084,
         "cota_piso": 2550.5381211048084,
+        "diametro_interior": 13.5,
+        "espesor_pared": 0.25,
         "tipo_tanque": "apoyado_cilindrico",
         "volumen_util": 850.0
       },
@@ -7589,7 +7591,7 @@
     {
       "revision": 1,
       "command": "demo ciudad",
-      "cuando": "2026-12-03T20:50:12Z"
+      "cuando": "2026-12-04T11:28:46Z"
     }
   ]
 }

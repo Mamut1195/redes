@@ -1,11 +1,14 @@
 //! The parametric fallback pieces draw what is declared and say what is not (RD-I3, RD-I5,
-//! RD-I7, RD-M4, RD-M8 of the domain review of 03/12).
+//! RD-I7, RD-I7b, RD-I7c, RD-M4, RD-M8, RD-M10 of the domain review of 03/12).
 
 use std::collections::BTreeMap;
 
 use redes_core::families::{Value, family};
 use redes_core::geom::{P2, P3};
-use redes_core::model::{ElementId, EstadoObjeto, Link, Node, Project};
+use redes_core::model::{
+    COTA_SOLERA, COTA_TAPA, COTA_TERRENO, Dato, DeclaredHeightReference, ElementId, EstadoObjeto,
+    HeightReference, Link, Node, Project,
+};
 use redes_core::parts::Mesh;
 use redes_core::piece_inputs::fallback_drawing_notes;
 use redes_core::view::pieza_con_detalle;
@@ -37,8 +40,21 @@ fn add(p: &mut Project, n: Node) -> ElementId {
     p.add_node(n).unwrap()
 }
 
-/// A water main from `from` to `to`, straight to `to` or through `via` in plan.
+/// A water main from `from` to `to`, straight in plan, at height 100 with no reference.
 fn main_pipe(p: &mut Project, code: &str, from: ElementId, to: ElementId, dn: u32) {
+    pipe(p, code, from, to, dn, 100.0, None);
+}
+
+/// A water main at height `z` in the declared reference.
+fn pipe(
+    p: &mut Project,
+    code: &str,
+    from: ElementId,
+    to: ElementId,
+    dn: u32,
+    z: f64,
+    reference: Option<HeightReference>,
+) {
     let (a, b) = (p.node(from).unwrap().pos, p.node(to).unwrap().pos);
     p.add_link(Link {
         id: ElementId::new(0, 0),
@@ -47,7 +63,7 @@ fn main_pipe(p: &mut Project, code: &str, from: ElementId, to: ElementId, dn: u3
         code: code.into(),
         from,
         to,
-        path: vec![P3::new(a.x, a.y, 100.0), P3::new(b.x, b.y, 100.0)],
+        path: vec![P3::new(a.x, a.y, z), P3::new(b.x, b.y, z)],
         d_mm: dn,
         attrs: BTreeMap::new(),
         datos: BTreeMap::new(),
@@ -58,9 +74,64 @@ fn main_pipe(p: &mut Project, code: &str, from: ElementId, to: ElementId, dn: u3
         cota_solera_fin: None,
         sin_dato: Vec::new(),
         modelo: None,
-        height_reference: None,
+        height_reference: reference.map(|r| DeclaredHeightReference::new(r, "prueba")),
     })
     .unwrap();
+}
+
+fn at(x: f64, y: f64, mut n: Node) -> Node {
+    n.pos = P2::new(x, y);
+    n
+}
+
+/// An EPANET junction: only its axis height, so solera, tapa and terreno are «sin dato».
+fn axis_only(mut n: Node, axis: f64) -> Node {
+    n.z_terrain = axis;
+    n.z_rim = axis;
+    n.z_invert = axis;
+    n.sin_dato = vec![COTA_TERRENO.into(), COTA_TAPA.into(), COTA_SOLERA.into()];
+    n.datos.insert(
+        "cota_eje".into(),
+        Dato {
+            valor: axis,
+            unidad: "m".into(),
+            fuente: "EPANET (prueba)".into(),
+        },
+    );
+    n
+}
+
+fn height_centre(m: &Mesh) -> f32 {
+    let (lo, hi) = m.bbox();
+    (lo[2] + hi[2]) * 0.5
+}
+
+/// Every vertex farther than `beyond_m` from the centre in plan lies within `tolerance_deg` of
+/// one of `directions` (degrees, counter-clockwise from east), and each direction has one.
+fn legs_point_along(m: &Mesh, beyond_m: f32, directions: &[f32], tolerance_deg: f32) {
+    let far: Vec<f32> = m
+        .tris
+        .iter()
+        .flat_map(|t| t.p)
+        .filter(|v| v[0].hypot(v[1]) > beyond_m)
+        .map(|v| v[1].atan2(v[0]).to_degrees())
+        .collect();
+    let off = |a: f32, b: f32| {
+        let d = (a - b).rem_euclid(360.0);
+        d.min(360.0 - d)
+    };
+    for a in &far {
+        assert!(
+            directions.iter().any(|d| off(*a, *d) < tolerance_deg),
+            "a leg points at {a:.0}°, not at any of {directions:?}"
+        );
+    }
+    for d in directions {
+        assert!(
+            far.iter().any(|a| off(*a, *d) < tolerance_deg),
+            "no leg points at {d}°"
+        );
+    }
 }
 
 fn plan_size(m: &Mesh) -> (f32, f32) {
@@ -216,9 +287,12 @@ fn a_fitting_without_dn_takes_the_dn_its_pipes_agree_on() {
     let (length, _) = plan_size(&mesh_of(&p, "T1"));
     assert!(length < 0.4, "a DN 63 tee is {length} m long");
     let notes = fallback_drawing_notes(&p, p.node_by_code("T1").unwrap());
-    assert_eq!(notes, vec!["DN 63 de los tramos conectados".to_string()]);
+    assert!(
+        notes.contains(&"DN 63 de los tramos conectados".to_string()),
+        "{notes:?}"
+    );
 
-    // A bend whose pipes meet at 120°.
+    // A bend whose pipes meet at 60°: the flow turns 120°.
     let bend = add(&mut p, node("comun.accesorio", "codo", "C1", 30.0, &[]));
     let c = add(&mut p, node("agua.valvula", "compuerta", "V3", 20.0, &[]));
     let mut d_node = node("agua.valvula", "compuerta", "V4", 30.0, &[]);
@@ -229,7 +303,7 @@ fn a_fitting_without_dn_takes_the_dn_its_pipes_agree_on() {
     main_pipe(&mut p, "L4", bend, d, 63);
     let notes = fallback_drawing_notes(&p, p.node_by_code("C1").unwrap());
     assert!(
-        notes.contains(&"ángulo de 60° entre los tramos conectados".to_string()),
+        notes.contains(&"desviación de 120° entre los tramos conectados".to_string()),
         "{notes:?}"
     );
     assert!(!is_flat_symbol(&mesh_of(&p, "C1")));
@@ -278,4 +352,346 @@ fn the_storm_tank_is_drawn_from_its_declared_plan() {
         node("saneamiento.camara", "tanque_tormenta", "TT2", 50.0, &[]),
     );
     assert!(is_flat_symbol(&mesh_of(&p, "TT2")));
+}
+
+/// RD-I7b (D45): a catalogue «codo de 45°» turns the flow 45°, so its branches meet at 135°, and
+/// they lie along its pipes in plan.
+#[test]
+fn a_45_degree_bend_has_its_branches_at_135_degrees_along_its_pipes() {
+    let mut p = Project::new("codo", "EPSG:32717");
+    let west = add(&mut p, node("agua.valvula", "compuerta", "V1", -10.0, &[]));
+    let bend = add(
+        &mut p,
+        node(
+            "comun.accesorio",
+            "codo",
+            "C1",
+            0.0,
+            &[("diametro_nominal", 110.0), ("angulo", 45.0)],
+        ),
+    );
+    let north_east = add(
+        &mut p,
+        at(7.0, 7.0, node("agua.valvula", "compuerta", "V2", 0.0, &[])),
+    );
+    main_pipe(&mut p, "L1", west, bend, 110);
+    main_pipe(&mut p, "L2", bend, north_east, 110);
+    legs_point_along(&mesh_of(&p, "C1"), 0.2, &[180.0, 45.0], 20.0);
+
+    // Turning right instead, the bend is mirrored.
+    let right = add(
+        &mut p,
+        at(
+            0.0,
+            -20.0,
+            node(
+                "comun.accesorio",
+                "codo",
+                "C2",
+                0.0,
+                &[("diametro_nominal", 110.0), ("angulo", 45.0)],
+            ),
+        ),
+    );
+    let west_2 = add(
+        &mut p,
+        at(
+            -10.0,
+            -20.0,
+            node("agua.valvula", "compuerta", "V3", 0.0, &[]),
+        ),
+    );
+    let south_east = add(
+        &mut p,
+        at(
+            7.0,
+            -27.0,
+            node("agua.valvula", "compuerta", "V4", 0.0, &[]),
+        ),
+    );
+    main_pipe(&mut p, "L3", west_2, right, 110);
+    main_pipe(&mut p, "L4", right, south_east, 110);
+    legs_point_along(&mesh_of(&p, "C2"), 0.2, &[180.0, -45.0], 20.0);
+}
+
+/// RD-I7b: a tee runs along the two pipes in line and branches toward the third.
+#[test]
+fn a_tee_turns_its_run_and_branch_toward_its_pipes() {
+    // A skewed branch, so no two pairs of pipes are equally far from opposite.
+    for (branch_x, branch_y, branch_deg) in [(10.0, 5.0, 0.0), (-10.0, -5.0, 180.0)] {
+        let mut p = Project::new("tee", "EPSG:32717");
+        let tee = add(
+            &mut p,
+            node(
+                "comun.accesorio",
+                "tee",
+                "T1",
+                0.0,
+                &[("diametro_nominal", 110.0)],
+            ),
+        );
+        for (code, x, y) in [
+            ("VN", 0.0, 10.0),
+            ("VS", 0.0, -10.0),
+            ("VB", branch_x, branch_y),
+        ] {
+            let v = add(
+                &mut p,
+                at(x, y, node("agua.valvula", "compuerta", code, 0.0, &[])),
+            );
+            main_pipe(&mut p, &format!("L{code}"), tee, v, 110);
+        }
+        legs_point_along(&mesh_of(&p, "T1"), 0.2, &[90.0, -90.0, branch_deg], 20.0);
+    }
+}
+
+/// RD-I7c: an EPANET fitting with only its axis height is a piece centred on it, not a disc.
+#[test]
+fn a_fitting_with_only_its_axis_height_is_centred_on_it() {
+    let mut p = Project::new("eje", "EPSG:32717");
+    let a = add(
+        &mut p,
+        axis_only(node("comun.accesorio", "union", "NA", -10.0, &[]), 2480.0),
+    );
+    let n = add(
+        &mut p,
+        axis_only(node("comun.accesorio", "tee", "N2", 0.0, &[]), 2480.0),
+    );
+    let b = add(
+        &mut p,
+        axis_only(node("comun.accesorio", "union", "NB", 10.0, &[]), 2480.0),
+    );
+    pipe(&mut p, "L1", a, n, 90, 2480.0, Some(HeightReference::Eje));
+    pipe(&mut p, "L2", n, b, 90, 2480.0, Some(HeightReference::Eje));
+    let m = mesh_of(&p, "N2");
+    assert!(!is_flat_symbol(&m), "a DN 90 tee on its axis, not a disc");
+    assert!(
+        height_centre(&m).abs() < 1e-3,
+        "centre {}",
+        height_centre(&m)
+    );
+    let notes = fallback_drawing_notes(&p, p.node_by_code("N2").unwrap());
+    assert_eq!(notes, vec!["DN 90 de los tramos conectados".to_string()]);
+}
+
+/// RD-I7c: a fitting declared by its invert sits on the axis its pipes are drawn on; without
+/// pipes, half its DN over the invert (D27).
+#[test]
+fn a_fitting_with_an_invert_is_centred_on_the_pipe_axis() {
+    let mut p = Project::new("solera", "EPSG:32717");
+    let a = add(&mut p, node("agua.valvula", "compuerta", "V1", -10.0, &[]));
+    let u = add(&mut p, node("comun.accesorio", "union", "U1", 0.0, &[]));
+    pipe(&mut p, "L1", a, u, 90, 100.0, Some(HeightReference::Solera));
+    let m = mesh_of(&p, "U1");
+    assert!(
+        (height_centre(&m) - 0.045).abs() < 1e-3,
+        "centre {}",
+        height_centre(&m)
+    );
+    let notes = fallback_drawing_notes(&p, p.node_by_code("U1").unwrap());
+    assert!(
+        notes.contains(&"centrado en el eje dibujado de los tramos conectados".to_string()),
+        "{notes:?}"
+    );
+
+    add(
+        &mut p,
+        node(
+            "comun.accesorio",
+            "union",
+            "U2",
+            50.0,
+            &[("diametro_nominal", 160.0)],
+        ),
+    );
+    assert!((height_centre(&mesh_of(&p, "U2")) - 0.08).abs() < 1e-3);
+    let notes = fallback_drawing_notes(&p, p.node_by_code("U2").unwrap());
+    assert_eq!(
+        notes,
+        vec!["eje a medio DN sobre la solera declarada".to_string()]
+    );
+}
+
+/// RD-I7c: the «sin dato» symbol of a fitting is at the scale of its pipes, not a 1.20 m disc.
+#[test]
+fn the_sin_dato_symbol_of_a_fitting_is_at_the_scale_of_its_pipes() {
+    let mut p = Project::new("simbolo", "EPSG:32717");
+    let tee = add(&mut p, node("comun.accesorio", "tee", "T1", 0.0, &[]));
+    for (code, x, dn) in [("V1", -10.0, 110), ("V2", 10.0, 90)] {
+        let v = add(&mut p, node("agua.valvula", "compuerta", code, x, &[]));
+        main_pipe(&mut p, &format!("L{code}"), tee, v, dn);
+    }
+    let m = mesh_of(&p, "T1");
+    assert!(is_flat_symbol(&m));
+    // Twice the drawn outer diameter of the DN 110: 0.110 m bore + 2 × 0.008 m wall.
+    let (size, _) = plan_size(&m);
+    assert!((size - 0.252).abs() < 2e-3, "symbol of {size} m");
+
+    add(&mut p, node("agua.valvula", "compuerta", "V9", 50.0, &[]));
+    let (size, _) = plan_size(&mesh_of(&p, "V9"));
+    assert!(
+        (size - 0.30).abs() < 2e-3,
+        "symbol without pipes of {size} m"
+    );
+}
+
+/// RD-M10: a water tank is its declared diameter, whatever its volume; without one, «sin dato».
+#[test]
+fn a_water_tank_is_its_declared_diameter_not_one_from_its_volume() {
+    let mut p = Project::new("tanque", "EPSG:32717");
+    for (code, volume) in [("TQ1", 50.0), ("TQ2", 900.0)] {
+        add(
+            &mut p,
+            node(
+                "agua.tanque",
+                "apoyado_cilindrico",
+                code,
+                0.0,
+                &[
+                    ("volumen_util", volume),
+                    ("diametro_interior", 8.0),
+                    ("espesor_pared", 0.25),
+                ],
+            ),
+        );
+    }
+    let (a, b) = (mesh_of(&p, "TQ1"), mesh_of(&p, "TQ2"));
+    assert_eq!(a.bbox(), b.bbox());
+    // Outer radius away from its ladder: 4 m clear plus the 0.25 m wall.
+    let radius = a
+        .tris
+        .iter()
+        .flat_map(|t| t.p)
+        .filter(|v| v[1].abs() > 0.5)
+        .map(|v| v[0].hypot(v[1]))
+        .fold(0.0f32, f32::max);
+    assert!((radius - 4.25).abs() < 1e-3, "tank of radius {radius} m");
+    assert!(
+        fallback_drawing_notes(&p, p.node_by_code("TQ1").unwrap()).is_empty(),
+        "all of it is data"
+    );
+
+    add(
+        &mut p,
+        node(
+            "agua.tanque",
+            "apoyado_cilindrico",
+            "TQ3",
+            0.0,
+            &[("volumen_util", 600.0)],
+        ),
+    );
+    assert!(is_flat_symbol(&mesh_of(&p, "TQ3")));
+    let notes = fallback_drawing_notes(&p, p.node_by_code("TQ3").unwrap());
+    assert!(notes[0].contains("símbolo plano"), "{notes:?}");
+
+    // An elevated tank stands on its declared shaft, not on a clamped one.
+    add(
+        &mut p,
+        node(
+            "agua.tanque",
+            "elevado",
+            "TE1",
+            0.0,
+            &[
+                ("diametro", 6000.0),
+                ("altura_fuste", 24.0),
+                ("altura_util", 4.0),
+            ],
+        ),
+    );
+    let (lo, hi) = mesh_of(&p, "TE1").bbox();
+    assert!(hi[2] - lo[2] > 28.0, "shaft and bowl: {lo:?} {hi:?}");
+    add(
+        &mut p,
+        node(
+            "agua.tanque",
+            "elevado",
+            "TE2",
+            0.0,
+            &[("diametro", 6000.0)],
+        ),
+    );
+    assert!(is_flat_symbol(&mesh_of(&p, "TE2")));
+}
+
+/// RD-M10: a chamber keeps its declared plan and its whole height, not one clamped to 4 m.
+#[test]
+fn a_chamber_is_its_declared_plan_and_height() {
+    let mut p = Project::new("camara", "EPSG:32717");
+    let mut deep = node(
+        "saneamiento.camara",
+        "reunion",
+        "CM1",
+        0.0,
+        &[("diametro_interior", 1.5), ("espesor_pared", 0.2)],
+    );
+    deep.z_invert = 97.0;
+    add(&mut p, deep);
+    let m = mesh_of(&p, "CM1");
+    let (size, _) = plan_size(&m);
+    assert!((size - 1.9).abs() < 0.02, "chamber of {size} m");
+    let (_, hi) = m.bbox();
+    assert!(hi[2] > 6.0, "a 6 m deep chamber reaches {}", hi[2]);
+    add(
+        &mut p,
+        node("saneamiento.camara", "reunion", "CM2", 0.0, &[]),
+    );
+    assert!(is_flat_symbol(&mesh_of(&p, "CM2")));
+}
+
+/// RD-M10: an outfall is drawn with its declared DN, not with a DN 250 at least.
+#[test]
+fn an_outfall_is_its_declared_dn() {
+    let mut p = Project::new("descarga", "EPSG:32717");
+    add(
+        &mut p,
+        node(
+            "saneamiento.descarga",
+            "emisario_muro",
+            "DS1",
+            0.0,
+            &[("diametro", 160.0)],
+        ),
+    );
+    // Its wings open to 1.9 times its headwall, which is 3 DN wide.
+    let (width, _) = plan_size(&mesh_of(&p, "DS1"));
+    assert!((width - 1.9 * 3.0 * 0.160).abs() < 1e-3, "{width}");
+}
+
+/// RD-M10: a valve box, an inspection box, a sand trap and a grease trap are their declared plan,
+/// not 0.9 m always; without one, «sin dato».
+#[test]
+fn a_box_is_its_declared_plan() {
+    let mut p = Project::new("arqueta", "EPSG:32717");
+    for (i, key) in [
+        "agua.arqueta",
+        "saneamiento.caja",
+        "saneamiento.arenero",
+        "saneamiento.trampa_grasa",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let ty = family(key).unwrap().types[0].key;
+        let code = format!("A{i}");
+        add(
+            &mut p,
+            node(
+                key,
+                ty,
+                &code,
+                i as f64 * 10.0,
+                &[("largo", 1.2), ("ancho", 0.8), ("espesor_pared", 0.1)],
+            ),
+        );
+        let (l, w) = plan_size(&mesh_of(&p, &code));
+        assert!(
+            (l - 1.4).abs() < 1e-3 && (w - 1.0).abs() < 1e-3,
+            "{key}: {l} × {w}"
+        );
+        let bare = format!("B{i}");
+        add(&mut p, node(key, ty, &bare, i as f64 * 10.0, &[]));
+        assert!(is_flat_symbol(&mesh_of(&p, &bare)), "{key}");
+    }
 }

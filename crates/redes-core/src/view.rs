@@ -2376,16 +2376,28 @@ pub fn piece_mesh(
 /// Gris de lo que se dibuja sin dato: no es un material, es un aviso.
 pub const COLOR_SIN_DATO: [f32; 3] = [0.56, 0.56, 0.58];
 
-/// Símbolo plano de un nodo sin altura con datos (le falta la solera, o la tapa y el terreno):
-/// un disco gris de 5 cm a la cota que sí se conoce. No sugiere una profundidad (F12-03).
-fn simbolo_sin_dato(n: &crate::model::Node) -> crate::parts::Mesh {
+/// The flat «sin dato» symbol: a grey disc of [`crate::piece_inputs::symbol_diameter_m`] at the
+/// height that is known, centred on the axis `lift_m` up for an in-line piece. It does not
+/// suggest a depth (F12-03) nor hide the junction it marks (RD-I7c).
+fn sin_dato_symbol(
+    n: &crate::model::Node,
+    pipes: crate::piece_inputs::ConnectedPipes,
+    lift_m: f32,
+) -> Vec<crate::parts::Parte> {
+    use crate::piece_inputs as inputs;
     let [r, g, b] = COLOR_SIN_DATO;
-    crate::parts::cilindro(
-        (n.drawing_diameter_m() * 0.5) as f32,
-        0.05,
-        20,
-        crate::parts::Material::new(r, g, b),
-    )
+    let thickness = inputs::SYMBOL_THICKNESS_M as f32;
+    let centred = if lift_m == 0.0 { 0.0 } else { thickness * 0.5 };
+    vec![crate::parts::Parte {
+        nombre: "sin_dato",
+        mesh: crate::parts::cilindro(
+            (inputs::symbol_diameter_m(n, pipes) * 0.5) as f32,
+            thickness,
+            20,
+            crate::parts::Material::new(r, g, b),
+        )
+        .mover([0.0, 0.0, lift_m - centred]),
+    }]
 }
 
 /// Construye las partes nombradas de una pieza (pozos y válvulas se despiezan; el resto es una).
@@ -2396,22 +2408,19 @@ fn pieza_partes(
 ) -> Vec<crate::parts::Parte> {
     use crate::parts as pt;
     use crate::piece_inputs as inputs;
-    let sin_dato = || {
-        vec![pt::Parte {
-            nombre: "sin_dato",
-            mesh: simbolo_sin_dato(n),
-        }]
-    };
+    if inputs::is_in_line(n) {
+        return in_line_parts(n, pipes, lod);
+    }
     if n.sin_altura() {
-        return sin_dato();
+        return sin_dato_symbol(n, pipes, 0.0);
     }
     // Cadena de agua cruda (docs/20): bocatoma, cámaras, tratamiento y salida del alcantarillado.
     if let Some(partes) = crate::parts_cadena::piezas(n, lod) {
         return partes;
     }
     let dn = inputs::drawing_dn(n, pipes).map(|(dn, _)| dn);
-    if inputs::is_dn_sized(&n.family) && (dn.is_none() || inputs::missing_bend_angle(n, pipes)) {
-        return sin_dato();
+    if inputs::is_dn_sized(&n.family) && dn.is_none() {
+        return sin_dato_symbol(n, pipes, 0.0);
     }
     let dn = dn.unwrap_or_default();
     match n.family.as_str() {
@@ -2423,14 +2432,12 @@ fn pieza_partes(
             tipo: manhole_kind(n),
             lod,
         }),
-        "agua.valvula" => pt::valvula_partes(dn, &n.ty, lod),
-        "agua.llave" if n.ty == "hidrante" => vec![pt::Parte {
+        "agua.llave" => vec![pt::Parte {
             nombre: "hidrante",
             mesh: pt::hidrante(dn),
         }],
-        "agua.llave" => pt::valvula_partes(dn, "compuerta", lod),
-        otra => match single_piece(n, pipes, dn, lod) {
-            None => sin_dato(),
+        otra => match single_piece(n, dn, lod) {
+            None => sin_dato_symbol(n, pipes, 0.0),
             Some(malla) if malla.is_empty() => Vec::new(),
             Some(malla) => {
                 // El nombre de la familia sirve para depurar la explosión.
@@ -2449,6 +2456,55 @@ fn pieza_partes(
             }
         },
     }
+}
+
+/// A fitting or valve in the pipe (D45): its DN and, for a bend, its angle, built centred on
+/// the axis it sits on and turned along its pipes; the «sin dato» symbol on that axis when a
+/// size is missing, and at the known height when the axis is.
+fn in_line_parts(
+    n: &crate::model::Node,
+    pipes: crate::piece_inputs::ConnectedPipes,
+    lod: u8,
+) -> Vec<crate::parts::Parte> {
+    use crate::parts as pt;
+    use crate::piece_inputs as inputs;
+    let Some(lift_mm) = inputs::axis_lift_mm(n, pipes) else {
+        return sin_dato_symbol(n, pipes, 0.0);
+    };
+    let lift_m = lift_mm as f32 / 1000.0;
+    let Some((dn, _)) = inputs::drawing_dn(n, pipes) else {
+        return sin_dato_symbol(n, pipes, lift_m);
+    };
+    if inputs::missing_bend_angle(n, pipes) {
+        return sin_dato_symbol(n, pipes, lift_m);
+    }
+    let branches = inputs::bend_branches_angle_deg(n, pipes).unwrap_or_default();
+    let parts = match n.family.as_str() {
+        "agua.valvula" => pt::valvula_partes(dn, &n.ty, lod),
+        "agua.llave" => pt::valvula_partes(dn, "compuerta", lod),
+        _ => vec![pt::Parte {
+            nombre: "pieza",
+            mesh: pt::accesorio(&n.ty, dn, branches as f32, lod),
+        }],
+    };
+    parts
+        .into_iter()
+        .map(|part| pt::Parte {
+            nombre: part.nombre,
+            mesh: turned(part.mesh, pipes.turn).mover([0.0, 0.0, lift_m]),
+        })
+        .collect()
+}
+
+fn turned(
+    mesh: crate::parts::Mesh,
+    turn: Option<crate::piece_inputs::PlanTurn>,
+) -> crate::parts::Mesh {
+    let Some(turn) = turn else {
+        return mesh;
+    };
+    let mesh = if turn.mirrored { mesh.mirror_y() } else { mesh };
+    mesh.girar(turn.heading_rad() as f32)
 }
 
 /// The accessory a manhole or pumping well carries, by subtype (see [`crate::parts::PozoParams`]).
@@ -2483,19 +2539,10 @@ fn merge_parts(parts: Vec<crate::parts::Parte>) -> crate::parts::Mesh {
 /// The piece of a family that [`pieza_partes`] does not split into parts; `None` draws the
 /// «sin dato» symbol. `dn` is [`crate::piece_inputs::drawing_dn`], already checked for the
 /// families sized by it.
-fn single_piece(
-    n: &crate::model::Node,
-    pipes: crate::piece_inputs::ConnectedPipes,
-    dn: u32,
-    lod: u8,
-) -> Option<crate::parts::Mesh> {
+fn single_piece(n: &crate::model::Node, dn: u32, lod: u8) -> Option<crate::parts::Mesh> {
     use crate::parts as pt;
     use crate::piece_inputs as inputs;
     Some(match n.family.as_str() {
-        "comun.accesorio" => {
-            let ang = inputs::bend_angle_deg(n, pipes).unwrap_or_default() as f32;
-            pt::accesorio(&n.ty, dn, ang, lod)
-        }
         "comun.tapa" => {
             let dt = n.num("diametro_tapa").unwrap_or(600.0) as f32 / 1000.0;
             let mut m = pt::anillo(dt * 0.5, dt * 0.42, 16, pt::HIERRO);
@@ -2527,19 +2574,6 @@ fn single_piece(
             m
         }
         "agua.hidrante" => pt::hidrante(dn),
-        "agua.arqueta"
-        | "saneamiento.caja"
-        | "saneamiento.arenero"
-        | "saneamiento.trampa_grasa" => {
-            let mut m = pt::caja(
-                0.9,
-                0.9,
-                ((n.z_rim - n.z_invert) as f32).max(0.5),
-                pt::HORMIGON_OSCURO,
-            );
-            m.extend(pt::caja(1.0, 1.0, 0.05, pt::HIERRO).mover([-0.5, -0.5, 0.0]));
-            m
-        }
         "agua.dado_anclaje" => pt::caja(0.8, 0.8, 0.6, pt::HORMIGON_OSCURO),
         "agua.planta" => {
             let (length, width) = inputs::plant_footprint_m(n)?;
@@ -2553,41 +2587,14 @@ fn single_piece(
         "comun.hito" => pt::hito(n.num("altura").unwrap_or(0.9) as f32),
         "comun.cuerpo_receptor" => pt::cuerpo_receptor(8.0, 14.0),
         "comun.cruce" => pt::cruce(8.0, 300),
-        "agua.tanque" => {
-            if n.ty.contains("elevado") {
-                pt::tanque_elevado(
-                    n.num("volumen_util")
-                        .map(|v| (v / 3.0).sqrt())
-                        .unwrap_or(6.0) as f32,
-                    ((n.z_rim - n.z_invert) as f32).max(6.0),
-                )
-            } else {
-                let diam = n
-                    .num("volumen_util")
-                    .map(|v| (v / 3.0).sqrt().clamp(3.0, 14.0))
-                    .unwrap_or(6.0);
-                pt::tanque(diam as f32, ((n.z_rim - n.z_invert) as f32).clamp(2.0, 8.0))
-            }
-        }
+        "agua.tanque" => water_tank_piece(n, lod)?,
         "agua.medidor" => pt::medidor(dn),
-        "saneamiento.descarga" => pt::descarga(dn.max(250)),
-        "saneamiento.camara" if inputs::is_storm_tank(n) => pt::tanque_tormenta(
-            match inputs::storm_tank_plan(n)? {
-                inputs::TankPlan::Rectangle { length_m, width_m } => pt::TankShape::Rectangle {
-                    length: length_m as f32,
-                    width: width_m as f32,
-                },
-                inputs::TankPlan::Circle { inner_diameter_m } => pt::TankShape::Circle {
-                    inner_diameter: inner_diameter_m as f32,
-                },
-            },
-            n.altura_dato().unwrap_or_default() as f32,
+        "saneamiento.descarga" => pt::descarga(dn),
+        _ if inputs::is_plan_sized(n) => pt::closed_chamber(
+            chamber_shape(inputs::declared_plan(n)?),
+            n.altura_dato()? as f32,
             inputs::drawing_wall_m(n) as f32,
             lod,
-        ),
-        "saneamiento.camara" => pt::camara(
-            n.drawing_diameter_m() as f32,
-            ((n.z_rim - n.z_invert) as f32).clamp(0.8, 4.0),
         ),
         "saneamiento.sumidero" => pt::sumidero(),
 
@@ -2596,6 +2603,50 @@ fn single_piece(
             ((n.z_rim - n.z_invert) as f32).max(0.5),
             10,
             pt::HIERRO,
+        ),
+    })
+}
+
+fn chamber_shape(plan: crate::piece_inputs::TankPlan) -> crate::parts::TankShape {
+    use crate::parts::TankShape;
+    use crate::piece_inputs::TankPlan;
+    match plan {
+        TankPlan::Rectangle { length_m, width_m } => TankShape::Rectangle {
+            length: length_m as f32,
+            width: width_m as f32,
+        },
+        TankPlan::Circle { inner_diameter_m } => TankShape::Circle {
+            inner_diameter: inner_diameter_m as f32,
+        },
+    }
+}
+
+/// A water tank at its declared size and height (RD-M10); `None` draws the «sin dato» symbol.
+fn water_tank_piece(n: &crate::model::Node, lod: u8) -> Option<crate::parts::Mesh> {
+    use crate::parts as pt;
+    use crate::piece_inputs::{self as inputs, WaterTank};
+    let wall = inputs::drawing_wall_m(n) as f32;
+    Some(match inputs::water_tank(n)? {
+        WaterTank::Elevated {
+            bowl_diameter_m,
+            shaft_height_m,
+            bowl_height_m,
+        } => pt::tanque_elevado(
+            bowl_diameter_m as f32,
+            shaft_height_m as f32,
+            bowl_height_m as f32,
+        ),
+        WaterTank::Round { inner_diameter_m } => {
+            pt::tanque(inner_diameter_m as f32, wall, n.altura_dato()? as f32)
+        }
+        WaterTank::Rectangular { length_m, width_m } => pt::closed_chamber(
+            pt::TankShape::Rectangle {
+                length: length_m as f32,
+                width: width_m as f32,
+            },
+            n.altura_dato()? as f32,
+            wall,
+            lod,
         ),
     })
 }

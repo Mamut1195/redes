@@ -223,6 +223,14 @@ pub fn catalogo() -> Result<Project, RedesError> {
         } else {
             attrs.insert("diametro_nominal".to_string(), Value::Int(200));
         }
+        // Boxes are drawn from their declared plan (RD-M10): the showroom declares one.
+        let box_depth = if crate::piece_inputs::is_plan_sized_family(familia) {
+            attrs.insert("largo".to_string(), Value::Num(0.9));
+            attrs.insert("ancho".to_string(), Value::Num(0.9));
+            0.8
+        } else {
+            0.02
+        };
         p.add_node(Node {
             id: ElementId::new(0, 0),
             family: (*familia).into(),
@@ -231,7 +239,7 @@ pub fn catalogo() -> Result<Project, RedesError> {
             pos: P2::new(e, n),
             z_terrain: z,
             z_rim: z,
-            z_invert: z - 0.02,
+            z_invert: z - box_depth,
             attrs,
             datos: BTreeMap::new(),
             estado: EstadoObjeto::Pendiente,
@@ -373,6 +381,8 @@ pub fn catalogo() -> Result<Project, RedesError> {
         z_invert: z_tanque,
         attrs: BTreeMap::from([
             ("volumen_util".to_string(), Value::Num(300.0)),
+            ("diametro_interior".to_string(), Value::Num(10.0)),
+            ("espesor_pared".to_string(), Value::Num(0.25)),
             ("cota_piso".to_string(), Value::Num(z_tanque)),
             ("cota_nivel_max".to_string(), Value::Num(z_tanque + 4.0)),
         ]),
@@ -394,7 +404,10 @@ pub fn catalogo() -> Result<Project, RedesError> {
         z_terrain: z_desc,
         z_rim: z_desc,
         z_invert: z_desc - 1.4,
-        attrs: BTreeMap::from([("cota_entrega".to_string(), Value::Num(z_desc - 1.4))]),
+        attrs: BTreeMap::from([
+            ("cota_entrega".to_string(), Value::Num(z_desc - 1.4)),
+            ("diametro".to_string(), Value::Num(300.0)),
+        ]),
         datos: BTreeMap::from([(
             "caudal_max".to_string(),
             Dato {

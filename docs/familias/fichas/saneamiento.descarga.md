@@ -300,12 +300,13 @@ Sin fuente leída propia; las válvulas están en §0.
 ### D7. Pieza de respaldo (todos los subtipos sin receta, grupos A a D)
 
 Los subtipos sin receta se dibujan con la pieza de respaldo `crates/redes-core/src/parts.rs`, función
-`descarga` (llamada desde `single_piece` en `view.rs` con `diametro_nominal`, mínimo 250 mm), igual
+`descarga` (llamada desde `single_piece` en `view.rs` con su DN: `diametro_nominal` o `diametro`, si
+no el común a sus tramos, D36 b; sin DN, símbolo «sin dato»; sin mínimo desde RD-M10, D45 f), igual
 para todos:
 
 | Parámetro del respaldo | Origen hoy | Clase | Valor | ¿Cae en lo que se construye? | Fuente |
 |---|---|---|---|---|---|
-| Ancho del cabezal | 3 × DN (DN ≥ 0,25 m) | dato del diseño | 0,75 m con DN 250 | sin fuente para la regla; no usa `diametro` | — |
+| Ancho del cabezal | 3 × DN declarado (sin los mínimos de 250 mm en la vista ni de 0,15 m en parts.rs, RD-M10) | dato del diseño | 0,90 m con DN 300 | sin fuente para la regla 3 × DN (RD-M10b) | — |
 | Cabezal: espesor × alto | fijo 0,45 × 1,5 m | dato del diseño (`altura_muro`) | — | muro trasero 0,8–2,05 m en el producto; no usa `altura_muro` | [R4 pp. 4–5] |
 | Alas | prismas inclinados fijos, 1,1 m de alto | adaptable al sitio | — | hay alas en el producto y en las fuentes; medidas sin fuente | [R4]; [R3 p. 134] |
 | Losa de fondo («disipador») | 1,6 × ancho × 1,6 m × 0,25 m | dato del diseño | — | sin fuente; no usa `largo_poza`, `largo_enrocado`, etc. | — |

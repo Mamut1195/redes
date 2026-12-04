@@ -236,6 +236,8 @@ pub fn ciudad() -> Result<Project, RedesError> {
                 Value::Text("apoyado_cilindrico".into()),
             ),
             ("volumen_util".to_string(), Value::Num(850.0)),
+            ("diametro_interior".to_string(), Value::Num(13.5)),
+            ("espesor_pared".to_string(), Value::Num(0.25)),
             ("cota_piso".to_string(), Value::Num(tanque_z)),
             ("cota_nivel_max".to_string(), Value::Num(tanque_z + 6.0)),
         ]),

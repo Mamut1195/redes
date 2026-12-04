@@ -2,7 +2,8 @@
 //!
 //! La malla de un nodo depende solo de lo que la define: familia, subtipo, atributos (DN,
 //! diámetros, ángulos…), altura tapa − solera, si le falta altura, lo que dicen los tramos
-//! conectados (RD-I7) y el nivel de detalle. Dos nodos
+//! conectados (RD-I7), cuánto sube el eje de un accesorio en línea sobre su origen (RD-I7c) y el
+//! nivel de detalle. Dos nodos
 //! con la misma [`ClavePieza`] comparten la malla, y reconstruir la escena sin cambios no vuelve a
 //! generar ninguna: el contador [`CachePiezas::generadas`] lo comprueba en las pruebas.
 //!
@@ -28,6 +29,8 @@ pub struct ClavePieza {
     pub sin_altura: bool,
     /// The DN and angle a fitting without its own takes from its pipes.
     pub pipes: ConnectedPipes,
+    /// How far over the node's origin an in-line piece is centred (mm): the mesh is built there.
+    pub lift_mm: Option<i64>,
     pub lod: u8,
 }
 
@@ -40,6 +43,7 @@ impl ClavePieza {
             altura: (n.z_rim - n.z_invert).to_bits(),
             sin_altura: n.sin_altura(),
             pipes,
+            lift_mm: crate::piece_inputs::axis_lift_mm(n, pipes),
             lod,
         }
     }
@@ -114,7 +118,10 @@ mod tests {
 
     const NO_PIPES: ConnectedPipes = ConnectedPipes {
         agreed_dn_mm: None,
-        legs_angle_deg: None,
+        deflection_deg: None,
+        turn: None,
+        axis_mm: None,
+        largest_outer_mm: None,
     };
 
     #[test]
@@ -175,6 +182,34 @@ mod tests {
             ClavePieza::de(&n, NO_PIPES, 2),
             ClavePieza::de(&movido, NO_PIPES, 2)
         );
+    }
+
+    /// RD-I7c: an in-line fitting is built centred on its axis, so two that differ only in how
+    /// far their axis is over their origin do not share a mesh.
+    #[test]
+    fn the_key_tells_how_far_up_an_in_line_piece_is_centred() {
+        let p = crate::demo_catalog::catalogo().unwrap();
+        let tee = p
+            .nodes
+            .iter()
+            .find(|n| n.family == "comun.accesorio")
+            .expect("accesorio")
+            .clone();
+        let mut higher = tee.clone();
+        higher.datos.insert(
+            "cota_eje".into(),
+            crate::model::Dato {
+                valor: tee.z_invert + 0.5,
+                unidad: "m".into(),
+                fuente: "prueba".into(),
+            },
+        );
+        let (a, b) = (
+            ClavePieza::de(&tee, NO_PIPES, 2),
+            ClavePieza::de(&higher, NO_PIPES, 2),
+        );
+        assert_ne!(a.lift_mm, None);
+        assert_ne!(a, b);
     }
 
     #[test]

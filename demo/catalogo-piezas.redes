@@ -443,9 +443,11 @@
       },
       "z_terrain": 2501.225,
       "z_rim": 2501.225,
-      "z_invert": 2501.205,
+      "z_invert": 2500.4249999999997,
       "attrs": {
-        "diametro_nominal": 200
+        "ancho": 0.9,
+        "diametro_nominal": 200,
+        "largo": 0.9
       },
       "datos": {},
       "estado": "pendiente",
@@ -465,9 +467,11 @@
       },
       "z_terrain": 2501.54,
       "z_rim": 2501.54,
-      "z_invert": 2501.52,
+      "z_invert": 2500.74,
       "attrs": {
-        "diametro_nominal": 200
+        "ancho": 0.9,
+        "diametro_nominal": 200,
+        "largo": 0.9
       },
       "datos": {},
       "estado": "pendiente",
@@ -487,9 +491,11 @@
       },
       "z_terrain": 2501.855,
       "z_rim": 2501.855,
-      "z_invert": 2501.835,
+      "z_invert": 2501.055,
       "attrs": {
-        "diametro_nominal": 200
+        "ancho": 0.9,
+        "diametro_nominal": 200,
+        "largo": 0.9
       },
       "datos": {},
       "estado": "pendiente",
@@ -575,9 +581,11 @@
       },
       "z_terrain": 2503.115,
       "z_rim": 2503.115,
-      "z_invert": 2503.095,
+      "z_invert": 2502.3149999999996,
       "attrs": {
-        "diametro_nominal": 200
+        "ancho": 0.9,
+        "diametro_nominal": 200,
+        "largo": 0.9
       },
       "datos": {},
       "estado": "pendiente",
@@ -907,6 +915,8 @@
       "attrs": {
         "cota_nivel_max": 2507.78,
         "cota_piso": 2503.78,
+        "diametro_interior": 10.0,
+        "espesor_pared": 0.25,
         "volumen_util": 300.0
       },
       "datos": {},
@@ -929,7 +939,8 @@
       "z_rim": 2500.14,
       "z_invert": 2498.74,
       "attrs": {
-        "cota_entrega": 2498.74
+        "cota_entrega": 2498.74,
+        "diametro": 300.0
       },
       "datos": {
         "caudal_max": {
@@ -1395,7 +1406,7 @@
     {
       "revision": 1,
       "command": "demo catalogo",
-      "cuando": "2026-12-03T20:50:12Z"
+      "cuando": "2026-12-04T11:28:45Z"
     }
   ]
 }

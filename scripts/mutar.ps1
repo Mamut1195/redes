@@ -3102,7 +3102,7 @@ $mutaciones = @(
     @{
         Nombre = "dn-de-tramos-sin-coincidir"
         Archivo = "crates/redes-core/src/piece_inputs.rs"
-        Patron = '\.all\(\|l\| l\.dn\(\) == Some\(first\)\)'
+        Patron = '\.all\(\|l\| l\.dn == Some\(first\)\)'
         Reemplazo = '.all(|_| true)'
         Destino = "piezas_de_respaldo"
         Prueba = "a_fitting_whose_pipes_disagree_is_the_sin_dato_symbol"
@@ -3111,11 +3111,11 @@ $mutaciones = @(
     @{
         Nombre = "codo-angulo-suplementario"
         Archivo = "crates/redes-core/src/piece_inputs.rs"
-        Patron = 'Some\(cos\.acos\(\)'
-        Reemplazo = 'Some((-cos).acos()'
+        Patron = 'Some\(\(180\.0 - between\)\.round\(\) as u16\)'
+        Reemplazo = 'Some(between.round() as u16)'
         Destino = "piezas_de_respaldo"
         Prueba = "a_fitting_without_dn_takes_the_dn_its_pipes_agree_on"
-        Que = "tomar el suplementario del angulo entre los tramos del codo (RD-I7)"
+        Que = "tomar como desviacion del codo el angulo entre sus tramos (RD-I7, D45)"
     }
     @{
         Nombre = "planta-sin-planta-inventada"
@@ -3125,6 +3125,131 @@ $mutaciones = @(
         Destino = "piezas_de_respaldo"
         Prueba = "the_plant_shape_does_not_follow_its_flow"
         Que = "inventar la planta de una planta de tratamiento sin largo ni ancho (RD-M4)"
+    }
+    @{
+        Nombre = "codo-ramas-como-desviacion"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'bend_deflection_deg\(n, pipes\)\.map\(\|d\| 180\.0 - d\)'
+        Reemplazo = 'bend_deflection_deg(n, pipes).map(|d| d)'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_45_degree_bend_has_its_branches_at_135_degrees_along_its_pipes"
+        Que = "dibujar el angulo declarado del codo entre ramas y no como desviacion (RD-I7b, D45)"
+    }
+    @{
+        Nombre = "codo-sin-girar"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'turn: is_in_line\(n\)\.then\(\|\| plan_turn\(n, &legs\)\)\.flatten\(\),'
+        Reemplazo = 'turn: None,'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_45_degree_bend_has_its_branches_at_135_degrees_along_its_pipes"
+        Que = "no girar el codo ni la tee hacia sus tramos en planta (RD-I7b)"
+    }
+    @{
+        Nombre = "codo-sin-espejo"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = '\(angle\(run\), other\.is_some_and\(\|o\| cross\(run, o\) < 0\.0\)\)'
+        Reemplazo = '(angle(run), false)'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_45_degree_bend_has_its_branches_at_135_degrees_along_its_pipes"
+        Que = "girar el codo siempre a la izquierda aunque su segundo tramo salga a la derecha (RD-I7b)"
+    }
+    @{
+        Nombre = "tee-rama-equivocada"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = '\.min_by\(\|x, y\| dot\(x\.0, x\.1\)\.total_cmp\(&dot\(y\.0, y\.1\)\)\)'
+        Reemplazo = '.max_by(|x, y| dot(x.0, x.1).total_cmp(&dot(y.0, y.1)))'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_tee_turns_its_run_and_branch_toward_its_pipes"
+        Que = "tomar como paso de la tee dos tramos que no estan en linea (RD-I7b)"
+    }
+    @{
+        Nombre = "accesorio-eje-como-sin-altura"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'if inputs::is_in_line\(n\) \{\s*return in_line_parts\(n, pipes, lod\);\s*\}'
+        Reemplazo = ''
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_fitting_with_only_its_axis_height_is_centred_on_it"
+        Que = "dibujar como disco sin altura el accesorio que solo trae cota_eje (RD-I7c)"
+    }
+    @{
+        Nombre = "accesorio-apoyado-en-la-solera"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'mesh: turned\(part\.mesh, pipes\.turn\)\.mover\(\[0\.0, 0\.0, lift_m\]\),'
+        Reemplazo = 'mesh: turned(part.mesh, pipes.turn),'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_fitting_with_an_invert_is_centred_on_the_pipe_axis"
+        Que = "dejar el accesorio en su solera y no en el eje del tubo (RD-I7c, D27)"
+    }
+    @{
+        Nombre = "eje-de-tramos-ignorado"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'if let Some\(mm\) = pipes\.axis_mm \{'
+        Reemplazo = 'if let Some(mm) = None::<i64> {'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_fitting_with_an_invert_is_centred_on_the_pipe_axis"
+        Que = "no centrar el accesorio en el eje dibujado de sus tramos (RD-I7c)"
+    }
+    @{
+        Nombre = "simbolo-de-pozo-en-accesorio"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'if !is_dn_sized\(&n\.family\) \{\s*return declared_clear_diameter_m'
+        Reemplazo = 'if true { return declared_clear_diameter_m'
+        Destino = "piezas_de_respaldo"
+        Prueba = "the_sin_dato_symbol_of_a_fitting_is_at_the_scale_of_its_pipes"
+        Que = "dibujar el simbolo sin dato de un accesorio con el disco de 1,20 m de los pozos (RD-I7c)"
+    }
+    @{
+        Nombre = "clave-sin-eje"
+        Archivo = "crates/redes-core/src/mallas.rs"
+        Patron = 'lift_mm: crate::piece_inputs::axis_lift_mm\(n, pipes\),'
+        Reemplazo = 'lift_mm: None,'
+        Prueba = "the_key_tells_how_far_up_an_in_line_piece_is_centred"
+        Que = "compartir la malla de dos accesorios centrados a distinta altura (RD-I7c)"
+    }
+    @{
+        Nombre = "tanque-elevado-fuste-inventado"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'shaft_height_m: positive\(n\.num\("altura_fuste"\)\)\?,'
+        Reemplazo = 'shaft_height_m: positive(n.num("altura_fuste")).unwrap_or(6.0),'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_water_tank_is_its_declared_diameter_not_one_from_its_volume"
+        Que = "inventar el fuste de un tanque elevado que no lo declara (RD-M10)"
+    }
+    @{
+        Nombre = "tanque-por-volumen"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'let \(length_m, width_m\) = plant_footprint_m\(n\)\?;'
+        Reemplazo = 'let (length_m, width_m) = plant_footprint_m(n).unwrap_or((10.0, 10.0));'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_water_tank_is_its_declared_diameter_not_one_from_its_volume"
+        Que = "dibujar un tanque sin medidas declaradas en vez del simbolo sin dato (RD-M10)"
+    }
+    @{
+        Nombre = "camara-altura-con-tope"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'chamber_shape\(inputs::declared_plan\(n\)\?\),\s*n\.altura_dato\(\)\? as f32,'
+        Reemplazo = 'chamber_shape(inputs::declared_plan(n)?), (n.altura_dato()? as f32).clamp(0.8, 4.0),'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_chamber_is_its_declared_plan_and_height"
+        Que = "limitar la altura de la camara a 0,8-4 m (RD-M10)"
+    }
+    @{
+        Nombre = "arqueta-siempre-0-9"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'chamber_shape\(inputs::declared_plan\(n\)\?\)'
+        Reemplazo = 'chamber_shape(inputs::declared_plan(n).unwrap_or(inputs::TankPlan::Rectangle { length_m: 0.9, width_m: 0.9 }))'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_box_is_its_declared_plan"
+        Que = "dibujar la arqueta de 0,9 m aunque no declare su planta (RD-M10)"
+    }
+    @{
+        Nombre = "descarga-dn-minimo"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = '"saneamiento\.descarga" => pt::descarga\(dn\),'
+        Reemplazo = '"saneamiento.descarga" => pt::descarga(dn.max(250)),'
+        Destino = "piezas_de_respaldo"
+        Prueba = "an_outfall_is_its_declared_dn"
+        Que = "dibujar la descarga con un DN 250 como minimo (RD-M10)"
     }
     @{
         Nombre = "datum-superficies-sin-comparar"

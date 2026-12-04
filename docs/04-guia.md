@@ -677,14 +677,23 @@ el inspector (`referencia de Z`, `dibujo`) y `objeto lista` (`referencia_z`,
 `dibujo_como_linea`) dicen por qué (D27). La única cota que se completa es la de terreno desde el TIN
 del propio plan, y se avisa. Un nodo sin ninguna cota se descarta con motivo.
 
-**Piezas de respaldo (RD-I3, RD-I7, D36).** Un objeto sin pieza horneada se dibuja con la de
-respaldo y con sus medidas declaradas: el `diametro_interior` de un pozo o de un pozo de bombeo es
-el libre y la pared (`espesor_pared`) sale hacia fuera; la planta, dentro de su `largo` × `ancho`;
-el tanque de tormenta (`saneamiento.camara:tanque_tormenta`), con su planta. Lo que la pieza toma de
-otro sitio lo dice el inspector en ámbar, en líneas «dibujo: …»: «pared de 0.12 m de presentación:
-sin espesor de pared declarado», «DN 63 de los tramos conectados» (un accesorio o válvula sin DN
-toma el de sus tramos solo si todos coinciden), «ángulo de 60° entre los tramos conectados». Si no
-hay de dónde leerlo, el símbolo plano «sin dato»: un accesorio sin DN nunca es un DN 200.
+**Piezas de respaldo (RD-I3, RD-I7, RD-I7b, RD-I7c, RD-M10, D36, D45).** Un objeto sin pieza
+horneada se dibuja con la de respaldo y con sus medidas declaradas: el `diametro_interior` de un
+pozo o de un pozo de bombeo es el libre y la pared (`espesor_pared`) sale hacia fuera; la planta,
+dentro de su `largo` × `ancho`; las cámaras (`saneamiento.camara`, también el tanque de tormenta),
+arquetas, cajas, areneros y trampas de grasa, con su planta libre (`largo` × `ancho` o
+`diametro_interior`) y la altura de sus cotas, sin topes; el tanque de agua, con su
+`diametro_interior` o `diametro` (nunca con su volumen) y el elevado con el `diametro` de la cuba y
+su `altura_fuste`; la descarga, con su DN. Un accesorio o una válvula en línea se centra en el eje
+de su tubo (su `cota_eje`, si no el eje dibujado de sus tramos, si no su solera más medio DN) y gira
+hacia sus tramos en planta; el `angulo` de un codo es cuánto desvía el flujo: un «codo de 45°» tiene
+las ramas a 135°. Lo que la pieza toma de otro sitio lo dice el inspector en ámbar, en líneas
+«dibujo: …»: «pared de 0.12 m de presentación: sin espesor de pared declarado», «DN 63 de los
+tramos conectados» (un accesorio o válvula sin DN toma el de sus tramos solo si todos coinciden),
+«desviación de 120° entre los tramos conectados», «centrado en el eje dibujado de los tramos
+conectados». Si no hay de dónde leerlo, el símbolo plano «sin dato»: un accesorio sin DN nunca es un
+DN 200, y su disco mide el doble del mayor diámetro exterior de sus tramos (0,30 m sin tramos con
+diámetro), no 1,20 m.
 
 #### Reimportar una entrega nueva sin perder la revisión (F13-06, D9)
 
@@ -1326,7 +1335,7 @@ descarta con su motivo. Sin planta no hay 3D.
 | El tramo sale como una línea fina de su color | Tiene cotas pero no `referencia_z`, o no tiene diámetro (D27) | Declarar `referencia_z` (`eje`, `solera` o `clave`) y `diametro_mm` o `diametro_interior_mm`; la leyenda y el inspector dicen cuál falta |
 | `validar` da `recubrimiento` o `pendiente` «no evaluable» en una red a presión | Sus cotas son del eje (o de la clave) y no se convierten en solera (D27) | Es lo esperado: la app no deduce la solera |
 | El inspector muestra `—` | El origen no traía ese dato | Es correcto: no se inventa |
-| Un accesorio, válvula, planta o tanque de tormenta sale como un disco gris plano | Sin DN propio ni común a sus tramos, codo sin ángulo ni dos tramos, o sin `largo` × `ancho` (D36); el inspector dice cuál en «dibujo: …» | Declarar `diametro_nominal` (y `angulo` del codo) o las medidas en planta |
+| Un accesorio, válvula, planta, cámara, arqueta o tanque sale como un disco gris plano | Sin DN propio ni común a sus tramos, codo sin ángulo ni dos tramos, accesorio sin `cota_eje`, ni tramos con cotas, ni solera, o sin `largo` × `ancho` (ni `diametro_interior` o `diametro` en tanques y cámaras) (D36, D45); el inspector dice cuál en «dibujo: …» | Declarar `diametro_nominal` (y `angulo` del codo, la desviación), la `cota_eje` o las medidas en planta |
 | Un nodo aparece en `detalle_descartes` «sin ninguna cota» | No trae solera, tapa ni terreno, y no hay TIN en su planta | Darle al menos una cota en el plan |
 | La app va lenta al girar | Compilada en debug | `cargo build --release` y usar `--release` |
 | «E_FMT_NOT_REDES» al importar un DXF | El DXF no lo exportó Redes (no trae la capa `REDES_INFO`) | Adaptarlo con la skill de ingesta e `importar plan` |

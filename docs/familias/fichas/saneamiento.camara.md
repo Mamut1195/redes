@@ -146,10 +146,10 @@ No hay receta de Blender para ningún subtipo (`desarenadora` no usa las recetas
 
 | Parámetro del respaldo | Origen hoy | Clase | Valor | ¿Cae en lo que se construye? | Fuente |
 |---|---|---|---|---|---|
-| Forma | fija: cilindro | dato del diseño | circular | no para las rectangulares | [R1 art. 157.4]; [R3 §4.2.18] |
-| Radio | Ø de dibujo del objeto / 2, mínimo 0,5 m | dato del diseño | — | — | — |
-| Alto | cota de tapa − cota de solera, entre 0,8 y 4,0 m | dato del diseño | recorta a 4 m | no: estas cámaras pasan de 7 m [R1 art. 154.3] | [R1] |
-| Pared | fija 0,12 m | dato del diseño (`espesor_pared`) | 0,12 m | sin fuente; no usa `espesor_pared` | — |
+| Forma | la planta declarada: `largo` × `ancho` (caja) o `diametro_interior` (cilindro), RD-M10 | dato del diseño | — | sí | [R1 art. 157.4]; [R3 §4.2.18] |
+| Planta libre | la declarada, sin mínimo; sin planta, símbolo «sin dato» dicho en el inspector (RD-M10, D45 f) | dato del diseño | — | sí | — |
+| Alto | cota de tapa − cota de solera, sin topes (RD-M10) | dato del diseño | — | sí | [R1] |
+| Pared | `espesor_pared`, hacia fuera; sin él, 0,12 m de presentación dicha en ámbar | dato del diseño (`espesor_pared`) | — | sí si se declara | — |
 | Losa de fondo | fija 0,12 m, sobresale 0,12 m | adaptable al sitio | 0,12 m | sin fuente; no usa `espesor_losa` | — |
 | Aro de hierro en la boca | fijo | forma de catálogo | un aro | no usa `numero_tapas` ni `diametro_tapa` | — |
 | Canal, andén, vertedero, compuerta, bombas | no se dibujan | dato del diseño | — | — | [R1 arts. 154.6, 160.9]; [R3 §6.2.3] |

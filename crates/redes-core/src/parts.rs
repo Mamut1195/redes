@@ -126,6 +126,17 @@ impl Mesh {
         self
     }
 
+    /// Mirrors the piece across the XZ plane; the winding flips too, so its faces stay outward.
+    pub fn mirror_y(mut self) -> Mesh {
+        for t in &mut self.tris {
+            for p in &mut t.p {
+                p[1] = -p[1];
+            }
+            t.p.swap(1, 2);
+        }
+        self
+    }
+
     /// Caja envolvente local `(min, max)`.
     pub fn bbox(&self) -> ([f32; 3], [f32; 3]) {
         let mut lo = [f32::INFINITY; 3];
@@ -879,17 +890,20 @@ pub fn valvula_partes(dn_mm: u32, tipo: &str, lod: u8) -> Vec<Parte> {
 }
 
 /// Accesorio de tubería (codo, tee, reducción, unión, tapón). Origen en el centro.
-pub fn accesorio(tipo: &str, dn_mm: u32, angulo_grados: f32, lod: u8) -> Mesh {
+///
+/// A bend's first leg runs along +X and its second leaves at `branches_angle_deg` from it,
+/// counter-clockwise: 135° for a bend that deflects the flow 45° (D45). A tee runs along X with
+/// its branch on +Y; a reducer has its large end on −X; a cap closes toward +X.
+pub fn accesorio(tipo: &str, dn_mm: u32, branches_angle_deg: f32, lod: u8) -> Mesh {
     let d = (dn_mm as f32 / 1000.0).max(0.02);
     let r = d * 0.55;
     let largo = (d * 2.2).max(0.12);
     let caras = if lod >= 2 { 12 } else { 8 };
     let mut mesh = Mesh::default();
-    let ang = angulo_grados.to_radians();
+    let ang = branches_angle_deg.to_radians();
 
     match tipo {
         "codo" => {
-            // Dos tramos que se encuentran con el ángulo pedido.
             mesh.extend(barra_tapada(
                 [0.0, 0.0, 0.0],
                 [largo, 0.0, 0.0],
@@ -904,11 +918,6 @@ pub fn accesorio(tipo: &str, dn_mm: u32, angulo_grados: f32, lod: u8) -> Mesh {
                 caras,
                 PVC,
             ));
-            mesh.extend(caja(d * 1.25, d * 1.25, d * 1.25, PVC).mover([
-                -d * 0.62,
-                -d * 0.62,
-                -d * 0.62,
-            ]));
         }
         "tee" => {
             mesh.extend(barra_tapada(
@@ -1025,13 +1034,13 @@ pub fn hidrante(dn_mm: u32) -> Mesh {
     mesh
 }
 
-/// Tanque apoyado con cubierta cónica.
-pub fn tanque(diametro: f32, altura: f32) -> Mesh {
-    let r = (diametro * 0.5).max(0.6);
+/// Ground tank with a conical roof: the clear diameter inside, the wall outward (RD-M10).
+pub fn tanque(inner_diameter: f32, wall: f32, altura: f32) -> Mesh {
+    let r = inner_diameter * 0.5 + wall;
     let mut mesh = Mesh::default();
-    mesh.extend(cilindro(r + 0.15, 0.25, 16, HORMIGON_OSCURO));
+    mesh.extend(cilindro(r, 0.25, 16, HORMIGON_OSCURO));
     mesh.extend(cilindro(r, altura, 18, HORMIGON));
-    mesh.extend(tronco(r + 0.10, 0.12, (r * 0.45).min(1.6), 18, HIERRO).mover([0.0, 0.0, altura]));
+    mesh.extend(tronco(r, 0.12, (r * 0.45).min(1.6), 18, HIERRO).mover([0.0, 0.0, altura]));
     // Escalera exterior.
     for lado in [-0.14f32, 0.14] {
         mesh.extend(barra(
@@ -1047,7 +1056,7 @@ pub fn tanque(diametro: f32, altura: f32) -> Mesh {
 
 /// Descarga / vertedero: muro de cabeza, alas y losa de fondo.
 pub fn descarga(dn_mm: u32) -> Mesh {
-    let d = (dn_mm as f32 / 1000.0).max(0.15);
+    let d = dn_mm as f32 / 1000.0;
     let ancho = d * 3.0;
     let mut mesh = Mesh::default();
     mesh.extend(caja(ancho, 0.45, 1.5, HORMIGON).mover([0.0, 0.0, -0.6]));
@@ -1063,16 +1072,6 @@ pub fn descarga(dn_mm: u32) -> Mesh {
     }
     // Losa de fondo (disipador).
     mesh.extend(caja(ancho * 1.6, 1.6, 0.25, HORMIGON_OSCURO).mover([0.0, -0.8, -0.85]));
-    mesh
-}
-
-/// Cámara de válvulas: caja enterrada con tapa.
-pub fn camara(diametro: f32, alto: f32) -> Mesh {
-    let r = (diametro * 0.5).max(0.5);
-    let mut mesh = Mesh::default();
-    mesh.extend(cilindro(r + 0.12, 0.12, 14, HORMIGON_OSCURO));
-    mesh.extend(tubo(r, r - 0.12, alto, 14, HORMIGON));
-    mesh.extend(anillo(r + 0.12, r - 0.2, 14, HIERRO).mover([0.0, 0.0, alto]));
     mesh
 }
 
@@ -1115,9 +1114,10 @@ pub fn planta(length: f32, width: f32, height: f32) -> Mesh {
     m
 }
 
-/// Storm or detention tank (RD-I5) from its declared plan: floor, walls going outward from the
-/// clear plan, and a roof slab with an access hatch. Origin at the centre of the floor's top.
-pub fn tanque_tormenta(plan: TankShape, height: f32, wall: f32, lod: u8) -> Mesh {
+/// A chamber, box or storm tank from its declared plan (RD-I5, RD-M10): floor, walls going
+/// outward from the clear plan, and a roof slab with an access hatch. Origin at the centre of the
+/// floor's top.
+pub fn closed_chamber(plan: TankShape, height: f32, wall: f32, lod: u8) -> Mesh {
     let height = height.max(0.2);
     let mut m = Mesh::default();
     match plan {
@@ -1233,10 +1233,9 @@ pub fn cruce(luz: f32, dn_mm: u32) -> Mesh {
     m
 }
 
-/// Tanque elevado: fuste, cuatro patas y cuba con cubierta.
-pub fn tanque_elevado(diametro: f32, altura: f32) -> Mesh {
-    let r = (diametro * 0.5).clamp(2.0, 9.0);
-    let h = altura.clamp(3.0, 20.0);
+/// Elevated tank: four legs as tall as the shaft, the bowl on top and its roof (RD-M10).
+pub fn tanque_elevado(bowl_diameter: f32, shaft_height: f32, bowl_height: f32) -> Mesh {
+    let (r, h) = (bowl_diameter * 0.5, shaft_height);
     let mut m = Mesh::default();
     for k in 0..4 {
         let a = k as f32 / 4.0 * std::f32::consts::TAU + 0.78;
@@ -1248,8 +1247,8 @@ pub fn tanque_elevado(diametro: f32, altura: f32) -> Mesh {
             HORMIGON,
         ));
     }
-    m.extend(cilindro(r, h * 0.28, 18, HORMIGON).mover([0.0, 0.0, h]));
-    m.extend(tronco(r + 0.1, 0.1, r * 0.4, 18, HIERRO).mover([0.0, 0.0, h + h * 0.28]));
+    m.extend(cilindro(r, bowl_height, 18, HORMIGON).mover([0.0, 0.0, h]));
+    m.extend(tronco(r + 0.1, 0.1, r * 0.4, 18, HIERRO).mover([0.0, 0.0, h + bowl_height]));
     m
 }
 
@@ -1503,7 +1502,7 @@ mod tests {
     /// RD-I5: a storm tank's clear plan is the declared one; walls go outward.
     #[test]
     fn the_storm_tank_keeps_its_clear_plan() {
-        let rect = tanque_tormenta(
+        let rect = closed_chamber(
             TankShape::Rectangle {
                 length: 20.0,
                 width: 8.0,
@@ -1515,7 +1514,7 @@ mod tests {
         let (lo, hi) = rect.bbox();
         assert!((hi[0] - lo[0] - 20.6).abs() < 1e-3, "{lo:?} {hi:?}");
         assert!((hi[1] - lo[1] - 8.6).abs() < 1e-3, "{lo:?} {hi:?}");
-        let round = tanque_tormenta(
+        let round = closed_chamber(
             TankShape::Circle {
                 inner_diameter: 6.0,
             },
