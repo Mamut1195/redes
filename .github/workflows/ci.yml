@@ -48,10 +48,17 @@ jobs:
     name: Mutación (la suite debe detectar el código roto)
     runs-on: windows-latest
     needs: calidad
+    # Más de 400 mutaciones a ≈50 s cada una no caben en un runner (límite de 360 min): se reparten
+    # en cuatro trozos en paralelo, y cada uno corta antes del límite de GitHub.
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Mutar
         shell: pwsh
-        run: ./scripts/mutar.ps1
+        run: ./scripts/mutar.ps1 -Parte ${{ matrix.parte }} -Partes 4

@@ -2,14 +2,25 @@
 #
 # Uso:  powershell -NoProfile -File scripts/mutar.ps1
 #       powershell -NoProfile -File scripts/mutar.ps1 -Solo etiquetas
+#       powershell -NoProfile -File scripts/mutar.ps1 -Parte 2 -Partes 4
+#
+# -Parte/-Partes reparten la lista en trozos para el CI: con más de 400 mutaciones la pasada
+# entera tarda unas 6 h en un solo runner de GitHub y choca con su límite de 360 min.
 #
 # Restaura siempre desde una copia de seguridad local (no depende de git), incluso si el script
 # falla a mitad: una mutación nunca debe quedarse en el árbol.
 # Sale con código 1 si alguna mutación **sobrevive** (la suite pasa con el código roto).
 
 param(
-    [string]$Solo = ""
+    [string]$Solo = "",
+    [int]$Parte = 1,
+    [int]$Partes = 1
 )
+
+if ($Partes -lt 1 -or $Parte -lt 1 -or $Parte -gt $Partes) {
+    Write-Host "-Parte debe estar entre 1 y -Partes" -ForegroundColor Red
+    exit 2
+}
 
 # Los stderr de cargo no deben abortar el script.
 $ErrorActionPreference = "Continue"
@@ -3805,8 +3816,10 @@ $mutaciones = @(
 
 $sobrevivieron = @()
 
-foreach ($m in $mutaciones) {
+for ($indice = 0; $indice -lt $mutaciones.Count; $indice++) {
+    $m = $mutaciones[$indice]
     if ($Solo -ne "" -and $m.Nombre -ne $Solo) { continue }
+    if ($Solo -eq "" -and ($indice % $Partes) -ne ($Parte - 1)) { continue }
 
     Write-Host ""
     Write-Host "== Mutacion: $($m.Nombre) - $($m.Que)" -ForegroundColor Cyan
