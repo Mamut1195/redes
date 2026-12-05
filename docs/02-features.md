@@ -18,8 +18,7 @@
 
 Las funciones de fases cerradas antes de que se registrara la aprobación (F6–F14) figuran como
 **hecho**. Las decisiones D# están en [docs/22](22-decisiones.md). El 04/12 el usuario ratificó D32
-(capturas aprobadas por el consejo), D35–D39 y D41–D45; antes, D21, D26 y D40. **D47 sigue pendiente
-de ratificar.** Las capturas que aún esperan al consejo se dicen en cada fila (carpetas de `out/`).
+(capturas aprobadas por el consejo), D35–D39 y D41–D45; antes, D21, D26 y D40. **D47 ratificada el 04/12.** Las capturas que aún esperan al consejo se dicen en cada fila (carpetas de `out/`).
 
 Cada fila dice qué hace, cómo se usa (orden de la CLI o botón y panel de la app), sus límites (qué
 no hace y qué muestra `—` o «sin dato»), los avisos `W_*` y errores `E_*` que da y la decisión en que
@@ -361,7 +360,7 @@ registro (RD-I5).
 | **Journal** con revisión, comando y fecha UTC; sin identidad salvo `REDES_JOURNAL_USUARIO=1`, que la CLI y la app inyectan al núcleo | usuario (D43 ratificada) | automático | el núcleo no lee el entorno; comando completo y huella de cada archivo importado: D46 P4/P5 | D2, D43, F15-08 |
 | Índices por id, código y nodo → tramos; red de 20k tramos fluida con banco y umbrales en el CI | hecho | `cargo test --release -p redes-core --test banco -- --include-ignored` | — | F14-01…10 |
 | **Sin pánicos en producción**: clippy niega `unwrap`, `expect` y `panic!` fuera de pruebas en el núcleo, la CLI, la app y las demos; las entradas malformadas dan un error, no un cierre | hecho | — | quedan 9 `unreachable!` (F15-10b) | F15-10, F15-07 |
-| **Capas sin ciclos en `redes-core`** (interno): `base` (versión del formato, umbrales de `validar`, observaciones), `model::indice`, `family_schema`; la prueba `tests/module_layers.rs` vigila que la capa baja no crezca y que las aristas quitadas no vuelvan | hecho (D47 pendiente de ratificar) | — | quedan 25 aristas hacia arriba que solo pueden encoger (F15-15b); no cambia nada para el usuario | F15-15, D47 |
+| **Capas sin ciclos en `redes-core`** (interno): `base` (versión del formato, umbrales de `validar`, observaciones), `model::indice`, `family_schema`; la prueba `tests/module_layers.rs` vigila que la capa baja no crezca y que las aristas quitadas no vuelvan | usuario (D47) | — | quedan 25 aristas hacia arriba que solo pueden encoger (F15-15b); no cambia nada para el usuario | F15-15, D47 |
 | Pruebas y mutación | hecho | `cargo test --workspace` (1023 pruebas en 58 binarios, 8 ignoradas, 04/12); `scripts/mutar.ps1` (438 patrones; pasada completa en verde el 04/12) | las de Blender se saltan sin Blender | docs/18 (definición de terminado), docs/21 |
 
 ## 15. Lo que NO hace, por decisión
