@@ -5,8 +5,8 @@
 
 use std::collections::BTreeSet;
 
-use redes_core::model::{Project, SIN_DATO};
-use redes_core::perfil::{self, Perfil};
+use redes_core::api::perfil::Perfil;
+use redes_core::api::{self, Project, SIN_DATO};
 use rune::tok::type_;
 use rune::{LineCap, Shape, canvas, col, el, row, text};
 
@@ -22,8 +22,8 @@ const EXAGERACION: f64 = 10.0;
 
 /// Perfil del colector que contiene el tramo `codigo`, de la cabecera a la descarga.
 pub fn abrir(p: &Project, codigo: &str) -> Result<Perfil, String> {
-    let tramos = perfil::colector_de(p, codigo).map_err(|e| e.to_string())?;
-    perfil::desde_tramos(p, &tramos, 10.0).map_err(|e| e.to_string())
+    let tramos = api::perfil::colector_de(p, codigo).map_err(|e| e.to_string())?;
+    api::perfil::desde_tramos(p, &tramos, 10.0).map_err(|e| e.to_string())
 }
 
 fn num(v: Option<f64>, d: usize) -> String {
@@ -39,7 +39,7 @@ fn colour(c: [f32; 3]) -> rune::Color {
 fn shown_lines<'a>(
     pf: &'a Perfil,
     hidden: &'a BTreeSet<String>,
-) -> impl Iterator<Item = (usize, &'a perfil::SurfaceLine)> {
+) -> impl Iterator<Item = (usize, &'a api::perfil::SurfaceLine)> {
     pf.superficies
         .iter()
         .enumerate()
@@ -105,7 +105,7 @@ fn dibujo(pf: &Perfil, hidden: &BTreeSet<String>) -> Shape {
 
     // Each other surface as its own line, broken where it does not reach.
     for (k, line) in shown_lines(pf, hidden) {
-        let c = colour(redes_core::surfaces::surface_colour(k));
+        let c = colour(redes_core::api::terreno::surface_colour(k));
         for run in line.points.split(|q| q.z.is_none()) {
             for w in run.windows(2) {
                 if let (Some(a), Some(b)) = (w[0].z, w[1].z) {
@@ -174,7 +174,7 @@ fn legend(pf: &Perfil, hidden: &BTreeSet<String>) -> Option<rune::El> {
         line = line.child(
             text(format!("— {}", l.name))
                 .font(type_::LABEL)
-                .color(colour(redes_core::surfaces::surface_colour(k))),
+                .color(colour(redes_core::api::terreno::surface_colour(k))),
         );
     }
     Some(line)

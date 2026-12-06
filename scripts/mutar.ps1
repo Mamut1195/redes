@@ -317,8 +317,8 @@ $mutaciones = @(
     @{
         Nombre = "gpu3d-tope-fijo"
         Archivo = "crates/redes-app/src/gpu3d.rs"
-        Patron = 'let budget = limit\.min\(scene3d::GPU_BUDGET\);'
-        Reemplazo = 'let budget = scene3d::GPU_BUDGET;'
+        Patron = 'let budget = limit\.min\(api::escena::pase3d::GPU_BUDGET\);'
+        Reemplazo = 'let budget = api::escena::pase3d::GPU_BUDGET;'
         Paquete = "redes-app"
         Prueba = "the_budget_respects_the_device_limit"
         Que = "ignorar max_buffer_size del dispositivo: panico con 5k pozos en una GPU de 256 MB (F14-05)"
@@ -1615,7 +1615,7 @@ $mutaciones = @(
     @{
         Nombre = "aforador-funcion-deducida"
         Archivo = "crates/redes-app/src/main.rs"
-        Patron = '_ => redes_core::model::SIN_DATO\.to_string\(\),'
+        Patron = '_ => redes_core::api::SIN_DATO\.to_string\(\),'
         Reemplazo = '_ => "mezcla".to_string(),'
         Prueba = "a_flume_shows_the_function_the_design_declares_or_a_dash"
         Paquete = "redes-app"
@@ -2629,7 +2629,7 @@ $mutaciones = @(
     @{
         Nombre = "superficies-gpu-presupuesto-entero"
         Archivo = "crates/redes-app/src/gpu3d.rs"
-        Patron = 'terrain_tiles::split_budget\(self\.detail\.triangle_budget as u64, self\.visible_surfaces\(\)\)'
+        Patron = 'api::terreno::teselas::split_budget\(\s*self\.detail\.triangle_budget as u64,\s*self\.visible_surfaces\(\),?\s*\)'
         Reemplazo = '(self.detail.triangle_budget as u64 + 0 * self.visible_surfaces() as u64)'
         Prueba = "visible_surfaces_share_one_surface_budget"
         Paquete = "redes-app"

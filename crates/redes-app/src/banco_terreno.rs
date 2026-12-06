@@ -20,11 +20,12 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
-use redes_core::demo_terrain::{self, BENCH_SEED, SITE_CRS};
-use redes_core::model::Project;
-use redes_core::terrain::{Survey, SurveyChain, SurveyPoint, SurveyPoints, Terrain, VerticalDatum};
-use redes_core::view::{self, Camera, Layers, Opciones};
-use redes_core::works_window::{self, WorksMask, WorksVisible};
+use redes_core::api::demos::{BENCH_SEED, SITE_CRS};
+use redes_core::api::escena::{Camera, Layers, Opciones, WorksMask, WorksVisible};
+use redes_core::api::terreno::{
+    Survey, SurveyChain, SurveyPoint, SurveyPoints, Terrain, VerticalDatum,
+};
+use redes_core::api::{self, Project};
 use serde_json::{Value, json};
 
 const NETWORK_LINKS: usize = 20_000;
@@ -249,7 +250,7 @@ fn generate(o: &Options) -> Result<Value, String> {
         return generate_cloud_or_grid(o);
     }
     let t0 = Instant::now();
-    let survey = demo_terrain::bench_survey(o.points, BENCH_SEED);
+    let survey = api::demos::bench_survey(o.points, BENCH_SEED);
     let generate_ms = ms(t0);
     let t0 = Instant::now();
     let file = std::fs::File::create(o.survey_path()).map_err(|e| e.to_string())?;
@@ -259,7 +260,7 @@ fn generate(o: &Options) -> Result<Value, String> {
     let write_ms = ms(t0);
     std::fs::write(
         o.network_path(),
-        demo_terrain::bench_network_plan(NETWORK_LINKS),
+        api::demos::bench_network_plan(NETWORK_LINKS),
     )
     .map_err(|e| e.to_string())?;
     let bytes = std::fs::metadata(o.survey_path()).map_or(0, |m| m.len());
@@ -275,7 +276,7 @@ fn generate(o: &Options) -> Result<Value, String> {
 
 /// The LAS cloud or the grid of the site (F21-06d), and the network over it.
 fn generate_cloud_or_grid(o: &Options) -> Result<Value, String> {
-    use redes_core::demo_las::{LasCrs, LasLayout, LasSite, write_site_las};
+    use redes_core::api::demos::{LasCrs, LasLayout, LasSite, write_site_las};
     let t0 = Instant::now();
     let path = o.survey_path();
     let what = if o.input == TerrainInput::Las {
@@ -289,7 +290,7 @@ fn generate_cloud_or_grid(o: &Options) -> Result<Value, String> {
     } else {
         let file = std::fs::File::create(&path).map_err(|e| e.to_string())?;
         let mut out = std::io::BufWriter::with_capacity(1 << 20, file);
-        let shape = demo_terrain::write_grid_json(&mut out, o.points).map_err(|e| e.to_string())?;
+        let shape = api::demos::write_grid_json(&mut out, o.points).map_err(|e| e.to_string())?;
         out.flush().map_err(|e| e.to_string())?;
         json!({
             "filas": shape.rows,
@@ -302,7 +303,7 @@ fn generate_cloud_or_grid(o: &Options) -> Result<Value, String> {
     let write_ms = ms(t0);
     std::fs::write(
         o.network_path(),
-        demo_terrain::bench_network_plan(NETWORK_LINKS),
+        api::demos::bench_network_plan(NETWORK_LINKS),
     )
     .map_err(|e| e.to_string())?;
     let bytes = std::fs::metadata(&path).map_or(0, |m| m.len());
@@ -316,7 +317,7 @@ fn generate_cloud_or_grid(o: &Options) -> Result<Value, String> {
 }
 
 fn triangulate(o: &Options) -> Result<Value, String> {
-    let survey = demo_terrain::bench_survey(o.points, BENCH_SEED);
+    let survey = api::demos::bench_survey(o.points, BENCH_SEED);
     let input = survey.tin_input();
     drop(survey);
     let t0 = Instant::now();
@@ -373,14 +374,14 @@ fn record_import_stage(stage: &'static str) {
 fn import(o: &Options) -> Result<Value, String> {
     let mut p = Project::new("Banco terreno", SITE_CRS);
     let t0 = Instant::now();
-    redes_core::ingest::import_plan(&mut p, &o.network_path()).map_err(|e| e.to_string())?;
+    redes_core::api::importar::import_plan(&mut p, &o.network_path()).map_err(|e| e.to_string())?;
     let plan_ms = ms(t0);
     let _ = IMPORT_START.set(Instant::now());
     record_import_stage("red");
-    redes_core::survey::on_import_stage(record_import_stage);
+    redes_core::api::importar::on_import_stage(record_import_stage);
     let t0 = Instant::now();
-    let report =
-        redes_core::survey::import_survey(&mut p, &o.survey_path()).map_err(|e| e.to_string())?;
+    let report = redes_core::api::importar::import_survey(&mut p, &o.survey_path())
+        .map_err(|e| e.to_string())?;
     let survey_ms = ms(t0);
     let (save_ms, bytes) = save(&p, &o.project_path())?;
     record_import_stage("guardar");
@@ -408,8 +409,8 @@ fn import(o: &Options) -> Result<Value, String> {
 /// the TIN and the survey are built in memory as the import would build them.
 fn assemble(o: &Options) -> Result<Value, String> {
     let mut p = Project::new("Banco terreno", SITE_CRS);
-    redes_core::ingest::import_plan(&mut p, &o.network_path()).map_err(|e| e.to_string())?;
-    let survey = demo_terrain::bench_survey(o.points, BENCH_SEED);
+    redes_core::api::importar::import_plan(&mut p, &o.network_path()).map_err(|e| e.to_string())?;
+    let survey = api::demos::bench_survey(o.points, BENCH_SEED);
     let t0 = Instant::now();
     let mut terrain = Terrain::triangulate(
         &format!("banco-{}", survey.points.len()),
@@ -431,7 +432,7 @@ fn assemble(o: &Options) -> Result<Value, String> {
     }))
 }
 
-fn survey_record(s: &demo_terrain::BenchSurvey) -> Survey {
+fn survey_record(s: &api::demos::BenchSurvey) -> Survey {
     let mut points = SurveyPoints::with_capacity(s.points.len());
     for (i, (q, kind)) in s.points.iter().zip(&s.kinds).enumerate() {
         points.push(SurveyPoint {
@@ -462,7 +463,7 @@ fn survey_record(s: &demo_terrain::BenchSurvey) -> Survey {
 
 fn save(p: &Project, path: &Path) -> Result<(f64, u64), String> {
     let t0 = Instant::now();
-    redes_core::project_io::save(p, path).map_err(|e| e.to_string())?;
+    redes_core::api::guardar(p, path).map_err(|e| e.to_string())?;
     let save_ms = ms(t0);
     Ok((save_ms, std::fs::metadata(path).map_or(0, |m| m.len())))
 }
@@ -471,9 +472,8 @@ fn save(p: &Project, path: &Path) -> Result<(f64, u64), String> {
 /// points, triangulated apart, under the name «segunda». Built once; the GPU stage opens it with
 /// `--segunda-superficie`.
 fn assemble_second_surface(o: &Options) -> Result<Value, String> {
-    let mut p =
-        redes_core::project_io::load(&o.single_surface_path()).map_err(|e| e.to_string())?;
-    let survey = demo_terrain::bench_survey(o.points, BENCH_SEED + 1);
+    let mut p = redes_core::api::abrir(&o.single_surface_path()).map_err(|e| e.to_string())?;
+    let survey = api::demos::bench_survey(o.points, BENCH_SEED + 1);
     let t0 = Instant::now();
     let mut second = Terrain::triangulate("segunda", VerticalDatum::Egm2008, survey.tin_input())
         .map_err(|c| format!("{} quiebres se cruzan", c.edges.len()))?;
@@ -498,13 +498,13 @@ fn assemble_second_surface(o: &Options) -> Result<Value, String> {
 /// The bench project as the app opens it; if the app refuses the file (or there is none), the
 /// same project built in memory without its survey record, and why the app could not open it.
 fn open_project(o: &Options) -> Result<(Project, Option<String>), String> {
-    let refused = match redes_core::project_io::load(&o.project_path()) {
+    let refused = match redes_core::api::abrir(&o.project_path()) {
         Ok(p) => return Ok((p, None)),
         Err(e) => e,
     };
     let mut p = Project::new("Banco terreno", SITE_CRS);
-    redes_core::ingest::import_plan(&mut p, &o.network_path()).map_err(|e| e.to_string())?;
-    let input = demo_terrain::bench_survey(o.points, BENCH_SEED).tin_input();
+    redes_core::api::importar::import_plan(&mut p, &o.network_path()).map_err(|e| e.to_string())?;
+    let input = api::demos::bench_survey(o.points, BENCH_SEED).tin_input();
     let terrain = Terrain::triangulate("banco", VerticalDatum::Egm2008, input)
         .map_err(|c| format!("{} quiebres se cruzan", c.edges.len()))?;
     p.terrain = Some(terrain);
@@ -522,14 +522,14 @@ fn open_painter(o: &Options) -> Result<Value, String> {
     let display_ms = ms(t0);
     let mut cam = app_camera(&p);
     let build = |cam: &Camera| {
-        view::build_with_library(
+        api::escena::build_with_library(
             &p,
             display.as_ref(),
             cam,
             Layers::default(),
             None,
             &Opciones::default(),
-            &view::ModelPieces::new(),
+            &api::escena::ModelPieces::new(),
             &Default::default(),
         )
     };
@@ -550,9 +550,9 @@ fn open_painter(o: &Options) -> Result<Value, String> {
     let terrain = p.terrain.as_ref().ok_or("el proyecto no tiene terreno")?;
     let (z_us, _) = time_z_at(terrain);
     let t0 = Instant::now();
-    let profile = redes_core::perfil::desde_tramos(
+    let profile = redes_core::api::perfil::desde_tramos(
         &p,
-        &demo_terrain::row_link_codes(PROFILE_ROW),
+        &api::demos::row_link_codes(PROFILE_ROW),
         PROFILE_STEP_M,
     )
     .map_err(|e| format!("{e:?}"))?;
@@ -621,17 +621,17 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         .enumerate()
         .map(|(k, t)| crate::surface_gpu::SurfaceDraw {
             name: t.name.clone(),
-            colour: redes_core::surfaces::surface_colour(k),
+            colour: redes_core::api::terreno::surface_colour(k),
         })
         .collect();
     geom.set_surfaces(&p, true, others);
     let t0 = Instant::now();
-    let footprints = works_window::footprints(
+    let footprints = api::escena::footprints(
         &p,
         Layers::default(),
         o.works,
         None,
-        works_window::DEFAULT_MARGIN_M,
+        api::escena::DEFAULT_MARGIN_M,
         &Default::default(),
     );
     geom.works_window = WorksMask::build(&footprints, 4096).map(Arc::new);
@@ -640,7 +640,7 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     if let Some(interval) = o.contours_m {
         let t = p.terrain.as_ref().ok_or("sin terreno")?;
         let set = Arc::new(
-            redes_core::terrain_contours::ContourSet::new(t, interval).ok_or("sin pirámide")?,
+            redes_core::api::terreno::curvas::ContourSet::new(t, interval).ok_or("sin pirámide")?,
         );
         let t0 = Instant::now();
         if let Some(root) = t.pyramid().and_then(|py| py.root()) {
@@ -655,9 +655,9 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     if let Some(max_edge_m) = o.density_m {
         let t = p.terrain.as_ref().ok_or("sin terreno")?;
         let t0 = Instant::now();
-        let mask = redes_core::terrain_quality::SparseMask::build(
+        let mask = redes_core::api::terreno::calidad::SparseMask::build(
             t,
-            redes_core::geom::P2::new(p.origin.x, p.origin.y),
+            redes_core::api::P2::new(p.origin.x, p.origin.y),
             max_edge_m,
             4096,
         );
@@ -862,7 +862,7 @@ fn generate_photo(o: &Options) -> Result<Value, String> {
     let side_m = t.bbox.width().max(t.bbox.height());
     let m_px = side_m / f64::from(o.photo_px.max(1));
     let t0 = Instant::now();
-    let world = redes_core::demo_orthophoto::write_synthetic(&p, &o.photo_path(), m_px)
+    let world = redes_core::api::demos::write_synthetic(&p, &o.photo_path(), m_px)
         .map_err(|e| e.to_string())?;
     Ok(json!({
         "etapa": "orto-generar",
@@ -875,19 +875,20 @@ fn generate_photo(o: &Options) -> Result<Value, String> {
 
 /// `redes importar ortofoto` of that image into the bench project, timed, and the project saved.
 fn import_photo(o: &Options) -> Result<Value, String> {
-    let mut p = redes_core::project_io::load(&o.project_path()).map_err(|e| e.to_string())?;
-    let req = redes_core::orthophoto::OrthoRequest {
+    let mut p = redes_core::api::abrir(&o.project_path()).map_err(|e| e.to_string())?;
+    let req = redes_core::api::ortofoto::OrthoRequest {
         image: o.photo_path(),
         world: None,
-        crs: redes_core::ingest::SourceCrs {
+        crs: redes_core::api::importar::SourceCrs {
             crs: Some(p.crs.clone()),
             ..Default::default()
         },
-        note: Some(redes_core::demo_orthophoto::SYNTHETIC_NOTE.into()),
+        note: Some(redes_core::api::demos::SYNTHETIC_NOTE.into()),
     };
     let t0 = Instant::now();
-    let report = redes_core::orthophoto::import_orthophoto(&mut p, &o.project_path(), &req, false)
-        .map_err(|e| e.to_string())?;
+    let report =
+        redes_core::api::ortofoto::import_orthophoto(&mut p, &o.project_path(), &req, false)
+            .map_err(|e| e.to_string())?;
     let import_ms = ms(t0);
     let (save_ms, _) = save(&p, &o.project_path())?;
     Ok(json!({
@@ -930,7 +931,7 @@ fn app_camera(p: &Project) -> Camera {
 
 /// Mean microseconds per `z_at` over the deterministic query set, and how many had a height.
 fn time_z_at(t: &Terrain) -> (f64, usize) {
-    let queries = demo_terrain::query_points(Z_QUERIES, BENCH_SEED);
+    let queries = api::demos::query_points(Z_QUERIES, BENCH_SEED);
     // An opened terrain builds its index on the first query (the app, on a thread: F21-11).
     t.prepare_height_index();
     let t0 = Instant::now();

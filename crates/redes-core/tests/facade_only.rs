@@ -4,41 +4,14 @@
 //! fails on any `redes_core` path that does not go through `api`. The CLI's integration tests
 //! (`crates/redes-cli/tests`) build fixtures and stay outside this rule (D48).
 //!
-//! While the migration lasts, [`NOT_YET_THROUGH_THE_FACADE`] lists the files that may still name
-//! other modules; every one of them must still do it, so the list can only shrink until it is
-//! empty (F15-13b empties the CLI's, F15-13c the app's).
+//! The migration emptied its list of files still outside the facade (F15-13b for the CLI,
+//! F15-13c for the app): what the CLI or the app lacks is re-exported in `api`, never imported
+//! from another module.
 
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 /// The source folders under the rule, relative to `crates/`.
 const SCANNED: &[&str] = &["redes-cli/src", "redes-app/src", "redes-app/examples"];
-
-/// Files, relative to `crates/`, that still import from outside `api`. Remove an entry when its
-/// file is migrated; never add one.
-const NOT_YET_THROUGH_THE_FACADE: &[&str] = &[
-    // The app (F15-13c).
-    "redes-app/src/banco_terreno.rs",
-    "redes-app/src/contour_gpu.rs",
-    "redes-app/src/detail.rs",
-    "redes-app/src/gpu3d.rs",
-    "redes-app/src/main.rs",
-    "redes-app/src/modelos.rs",
-    "redes-app/src/observaciones.rs",
-    "redes-app/src/ortho_gpu.rs",
-    "redes-app/src/perfil_panel.rs",
-    "redes-app/src/piece_labels.rs",
-    "redes-app/src/saving.rs",
-    "redes-app/src/sheet_link.rs",
-    "redes-app/src/surface_gpu.rs",
-    "redes-app/src/surfaces_panel.rs",
-    "redes-app/src/terrain_gpu.rs",
-    "redes-app/src/validacion.rs",
-    "redes-app/examples/rediseno/look.rs",
-    "redes-app/examples/rediseno/main.rs",
-    "redes-app/examples/rediseno/panels.rs",
-    "redes-app/examples/rediseno/profile.rs",
-];
 
 fn crates_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -139,28 +112,13 @@ fn the_scan_tells_the_facade_from_the_rest() {
 
 #[test]
 fn the_cli_and_the_app_import_only_from_the_facade() {
-    let allowed: BTreeSet<&str> = NOT_YET_THROUGH_THE_FACADE.iter().copied().collect();
     let outside: Vec<String> = offenders()
         .into_iter()
-        .filter(|(file, _)| !allowed.contains(file.as_str()))
         .map(|(file, lines)| format!("{file}:{lines:?}"))
         .collect();
     assert!(
         outside.is_empty(),
-        "these files import redes_core without going through redes_core::api: {outside:?}"
-    );
-}
-
-#[test]
-fn the_list_of_files_still_outside_the_facade_only_shrinks() {
-    let still: BTreeSet<String> = offenders().into_iter().map(|(file, _)| file).collect();
-    let stale: Vec<_> = NOT_YET_THROUGH_THE_FACADE
-        .iter()
-        .filter(|file| !still.contains(**file))
-        .collect();
-    assert!(
-        stale.is_empty(),
-        "these files already import only from api: remove them from NOT_YET_THROUGH_THE_FACADE: \
-         {stale:?}"
+        "these files import redes_core without going through redes_core::api (re-export what \
+         they need in api instead): {outside:?}"
     );
 }

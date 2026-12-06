@@ -2,10 +2,10 @@
 //! panel with the 3D view, its frosted toolbar of raised keys, the floating inspector and the
 //! longitudinal profile.
 
-use redes_core::families::family;
-use redes_core::model::{EstadoProyecto, Link, Node, Project, SIN_DATO};
-use redes_core::validar::{Hallazgo, Severidad};
-use redes_core::view::Prim;
+use redes_core::api::escena::Prim;
+use redes_core::api::familias::family;
+use redes_core::api::validar::{Hallazgo, Severidad};
+use redes_core::api::{EstadoProyecto, Link, Node, Project, SIN_DATO};
 use rune::{Color, Cx, El, LineCap, Shadow, Shape, canvas, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Keybind, Kit, Tree, TreeItem, TreeStyle};
 
@@ -766,7 +766,7 @@ fn hud(s: &Screen) -> El {
                 .radius(1.5)
                 .fill(Color::WHITE.alpha(0.35)),
         )
-        .child(item("pintor CPU de redes_core::view".to_string()))
+        .child(item("pintor CPU de redes_core::api::escena".to_string()))
 }
 
 // -------------------------------------------------------------------------------------------
@@ -903,7 +903,7 @@ fn title_block(
     code: &str,
     fam_key: &str,
     ty: &str,
-    state: redes_core::model::EstadoObjeto,
+    state: redes_core::api::EstadoObjeto,
     lk: &Look,
 ) -> El {
     let def = family(fam_key);

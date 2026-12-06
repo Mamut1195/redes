@@ -6,7 +6,7 @@
 //! Only what is drawn changes: `z_at`, the profile, `validar`, quantities and exports keep reading
 //! the full data (D21).
 
-use redes_core::terrain_tiles;
+use redes_core::api;
 
 /// How much of the terrain pyramid the GPU pass draws.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -83,7 +83,7 @@ impl DeviceClass {
 /// The level a device of `class` whose largest buffer is `max_buffer_size` starts at: its class's,
 /// lowered until one selection takes at most a quarter of the tile cache that device gets.
 pub fn starting_level(class: DeviceClass, max_buffer_size: u64) -> usize {
-    let room = terrain_tiles::tile_cache_budget(max_buffer_size) / 4;
+    let room = api::terreno::teselas::tile_cache_budget(max_buffer_size) / 4;
     let fits = LEVELS
         .iter()
         .rposition(|l| l.triangle_budget as u64 * BYTES_PER_TRIANGLE <= room)
@@ -319,8 +319,8 @@ impl Detail {
 
 /// «Piezas: 3 completas, 40 simplificadas, 19 800 en caja · tubos simplificados en 120 celdas»
 /// for the «Rendimiento» line: what the network's levels are with this camera (F21-12).
-pub fn describe_levels(plan: &redes_core::scene3d::DrawPlan) -> String {
-    use redes_core::scene3d::{LOD_BOX, LOD_FULL, LOD_SIMPLE};
+pub fn describe_levels(plan: &redes_core::api::escena::pase3d::DrawPlan) -> String {
+    use redes_core::api::escena::pase3d::{LOD_BOX, LOD_FULL, LOD_SIMPLE};
     let n = &plan.objects_per_lod;
     let mut line = format!(
         "Piezas: {} completas, {} simplificadas, {} en caja",
@@ -364,7 +364,7 @@ mod tests {
 
     #[test]
     fn the_levels_are_described_in_spanish() {
-        let plan = redes_core::scene3d::DrawPlan {
+        let plan = redes_core::api::escena::pase3d::DrawPlan {
             objects_per_lod: [19_800, 40, 3],
             coarse_batches: 120,
             lowered_by_budget: 2,
@@ -375,7 +375,7 @@ mod tests {
             "Piezas: 3 completas, 40 simplificadas, 19\u{202f}800 en caja · tubos simplificados \
              en 120 celdas · 2 esperan detalle (presupuesto)"
         );
-        let plain = redes_core::scene3d::DrawPlan {
+        let plain = redes_core::api::escena::pase3d::DrawPlan {
             objects_per_lod: [0, 0, 5],
             ..Default::default()
         };
@@ -431,7 +431,7 @@ mod tests {
         let small = 128 * MB;
         let level = starting_level(DeviceClass::Discrete, small);
         assert!(level < DISCRETE_LEVEL, "level {level}");
-        let room = terrain_tiles::tile_cache_budget(small) / 4;
+        let room = api::terreno::teselas::tile_cache_budget(small) / 4;
         assert!(LEVELS[level].triangle_budget as u64 * BYTES_PER_TRIANGLE <= room);
         assert_eq!(starting_level(DeviceClass::Software, small), SOFTWARE_LEVEL);
     }
@@ -445,8 +445,8 @@ mod tests {
         assert_eq!(
             LEVELS[F21_06_LEVEL],
             detail(
-                terrain_tiles::TERRAIN_TRIANGLE_BUDGET,
-                terrain_tiles::TERRAIN_TOLERANCE_PX
+                api::terreno::teselas::TERRAIN_TRIANGLE_BUDGET,
+                api::terreno::teselas::TERRAIN_TOLERANCE_PX
             )
         );
     }

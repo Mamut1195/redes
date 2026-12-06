@@ -5,8 +5,8 @@
 
 use std::sync::Arc;
 
-use redes_core::model::Project;
-use redes_core::terrain_lod::LodView;
+use redes_core::api::Project;
+use redes_core::api::terreno::LodView;
 
 use crate::gpu3d::{bytemap, terrain_vertex_layout};
 use crate::terrain_gpu::{self, Streaming, SurfaceRef, TerrainTiles};
@@ -15,7 +15,7 @@ use crate::terrain_gpu::{self, Streaming, SurfaceRef, TerrainTiles};
 #[derive(Clone, Debug, PartialEq)]
 pub struct SurfaceDraw {
     pub name: String,
-    /// Linear RGB: `redes_core::surfaces::surface_colour` of its place.
+    /// Linear RGB: `redes_core::api::terreno::surface_colour` of its place.
     pub colour: [f32; 3],
 }
 
@@ -123,7 +123,7 @@ fn colour_bind(
         colour[0],
         colour[1],
         colour[2],
-        redes_core::surfaces::SURFACE_OPACITY,
+        redes_core::api::terreno::SURFACE_OPACITY,
     ];
     let uniform = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("redes-3d-superficie"),

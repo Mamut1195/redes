@@ -6,10 +6,9 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use redes_core::model::Project;
-use redes_core::surfaces::surface_colour;
-use redes_core::terrain::Terrain;
-use redes_core::view::SurfaceOverlay;
+use redes_core::api::Project;
+use redes_core::api::escena::SurfaceOverlay;
+use redes_core::api::terreno::{Terrain, surface_colour};
 use rune::tok::type_;
 use rune::{El, col, row, text};
 
@@ -73,7 +72,7 @@ fn prepare_in_background(
             }
         }
         if let Some(path) = path {
-            let _ = redes_core::project_io::store_pyramid_cache(&path, &project);
+            let _ = redes_core::api::store_pyramid_cache(&path, &project);
         }
     });
 }
@@ -185,7 +184,7 @@ pub fn section(s: &State) -> Option<El> {
             row()
                 .gap(4.0)
                 .items_center()
-                .child(swatch(redes_core::terrain_look::SINGLE_COLOUR))
+                .child(swatch(redes_core::api::terreno::SINGLE_COLOUR))
                 .child(text(name.clone()).font(type_::LABEL).color(INK))
                 .child(
                     text("referencia · sombreada")
@@ -233,8 +232,8 @@ mod tests {
 
     #[test]
     fn hidden_surfaces_are_not_drawn_and_keep_their_colour_slot() {
-        let mut p = redes_core::demo_cadena::cadena().unwrap();
-        redes_core::demo_surface::add_proposed_surface(&mut p).unwrap();
+        let mut p = redes_core::api::demos::cadena().unwrap();
+        redes_core::api::demos::add_proposed_surface(&mut p).unwrap();
         let mut third = p.other_surfaces[0].clone();
         third.name = "ampliacion".into();
         p.other_surfaces.push(third);

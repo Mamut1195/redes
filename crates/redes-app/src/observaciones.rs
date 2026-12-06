@@ -4,8 +4,7 @@
 //! aquí solo se dibuja y se llama al dominio. Cada acción va al historial de deshacer y marca el
 //! documento como sucio.
 
-use redes_core::base::Observacion;
-use redes_core::revision::ErrorRevision;
+use redes_core::api::{ErrorRevision, Observacion};
 use rune::tok::type_;
 use rune::{El, TextEdit, col, row, text, text_input};
 
@@ -18,7 +17,7 @@ impl State {
     /// Aplica una operación de revisión del dominio; si falla, la explica en la barra de estado.
     fn revisar(
         &mut self,
-        op: impl FnOnce(&mut redes_core::model::Project) -> Result<(), ErrorRevision>,
+        op: impl FnOnce(&mut redes_core::api::Project) -> Result<(), ErrorRevision>,
     ) {
         // Se opera sobre una copia: si el dominio lo rechaza, el proyecto y el deshacer no cambian.
         let mut p = (*self.project).clone();
@@ -136,7 +135,7 @@ pub fn panel(s: &State, code: &str, obs: &[Observacion]) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use redes_core::model::EstadoObjeto;
+    use redes_core::api::EstadoObjeto;
     use rune::{Env, Runtime};
 
     fn pulsa(rt: &mut Runtime<State>, clave: &str) {

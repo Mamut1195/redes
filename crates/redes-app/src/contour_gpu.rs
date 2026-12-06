@@ -9,11 +9,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender};
 
-use redes_core::model::Project;
-use redes_core::terrain_contours::{self, ContourSet, ContourSettings, SEGMENT_BYTES};
-use redes_core::terrain_lod::LodView;
-use redes_core::terrain_smoothing;
-use redes_core::terrain_tiles::TileResidency;
+use redes_core::api::terreno::LodView;
+use redes_core::api::terreno::curvas::{ContourSet, ContourSettings, SEGMENT_BYTES};
+use redes_core::api::terreno::teselas::TileResidency;
+use redes_core::api::{self, Project};
 
 use crate::terrain_gpu::Streaming;
 
@@ -140,11 +139,11 @@ impl ContourTiles {
                 Some(tile) if uploads < UPLOADS_PER_FRAME || streaming == Streaming::Immediate => {
                     let lift = pyramid.nodes()[node as usize].geometric_error
                         + if self.smoothing {
-                            terrain_smoothing::smoothing_lift(t, pyramid, node)
+                            api::terreno::suavizado::smoothing_lift(t, pyramid, node)
                         } else {
                             0.0
                         };
-                    let (bytes, index, intermediate) = terrain_contours::gpu_segments(
+                    let (bytes, index, intermediate) = api::terreno::curvas::gpu_segments(
                         &tile,
                         &self.settings,
                         self.project.origin,
@@ -167,7 +166,7 @@ impl ContourTiles {
             .filter(|n| self.buffers.contains_key(n))
             .map(|&node| Drawn {
                 node,
-                intermediate: terrain_contours::shows_intermediate(
+                intermediate: api::terreno::curvas::shows_intermediate(
                     pyramid.nodes()[node as usize].bounds.distance_to(view.eye),
                     view.pixels_per_radian,
                     self.settings.interval_m,

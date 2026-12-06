@@ -12,8 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-use redes_core::error::RedesError;
-use redes_core::model::Project;
+use redes_core::api::{Project, RedesError};
 
 /// What writes a project: `project_io::save` (atomic, refuses NaN), or a slow stand-in in tests.
 pub(crate) type Writer = Arc<dyn Fn(&Project, &Path) -> Result<(), RedesError> + Send + Sync>;
@@ -48,7 +47,7 @@ pub(crate) struct Saver {
 
 impl Default for Saver {
     fn default() -> Self {
-        Saver::with_writer(Arc::new(redes_core::project_io::save))
+        Saver::with_writer(Arc::new(redes_core::api::guardar))
     }
 }
 
@@ -278,12 +277,12 @@ pub(crate) mod tests {
         let path = dir.join("p.redes");
         let slow: Writer = Arc::new(|p: &Project, path: &Path| {
             std::thread::sleep(Duration::from_millis(150));
-            redes_core::project_io::save(p, path)
+            redes_core::api::guardar(p, path)
         });
         let mut s = Saver::with_writer(slow);
         s.request(project(5), path.clone(), 1);
         drop(s);
-        assert_eq!(redes_core::project_io::load(&path).unwrap().revision, 5);
+        assert_eq!(redes_core::api::abrir(&path).unwrap().revision, 5);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -296,7 +295,7 @@ pub(crate) mod tests {
         let Ok(source) = std::env::var("REDES_MEDIR_GUARDADO") else {
             return;
         };
-        let project = Arc::new(redes_core::project_io::load(Path::new(&source)).unwrap());
+        let project = Arc::new(redes_core::api::abrir(Path::new(&source)).unwrap());
         let dir = std::env::temp_dir().join(format!("redes_app_medir_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("medido.redes");
@@ -304,7 +303,7 @@ pub(crate) mod tests {
         let mut s = Saver::default();
         for round in 0..3 {
             let t = Instant::now();
-            redes_core::project_io::save(&project, &path).unwrap();
+            redes_core::api::guardar(&project, &path).unwrap();
             let blocking = ms(t);
             let t = Instant::now();
             s.request(Arc::clone(&project), path.clone(), round);
@@ -335,18 +334,18 @@ pub(crate) mod tests {
         s.request(project(7), path.clone(), 1);
         let done = s.wait();
         assert!(done[0].result.is_ok(), "{:?}", done[0].result);
-        assert_eq!(redes_core::project_io::load(&path).unwrap().revision, 7);
+        assert_eq!(redes_core::api::abrir(&path).unwrap().revision, 7);
 
-        let mut broken = redes_core::demo::project().unwrap();
+        let mut broken = redes_core::api::demos::project().unwrap();
         broken.nodes[0].z_rim = f64::NAN;
         s.request(Arc::new(broken), path.clone(), 2);
         let refused = s.wait().remove(0).result.unwrap_err();
         assert_eq!(
             refused.code(),
-            redes_core::error::ErrorCode::NonFiniteValue,
+            redes_core::api::ErrorCode::NonFiniteValue,
             "{refused}"
         );
-        assert_eq!(redes_core::project_io::load(&path).unwrap().revision, 7);
+        assert_eq!(redes_core::api::abrir(&path).unwrap().revision, 7);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

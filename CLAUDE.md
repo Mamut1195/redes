@@ -63,7 +63,7 @@
 - `vendor/rune`: NO editar ni formatear. No hay parches propios sobre Rune: la tabla `[patch.crates-io]` del `Cargo.toml` raíz apunta a las dependencias que Rune ya trae en `vendor/rune/vendor/*` y se mantiene igual que la suya. Un cambio en Rune se hace upstream y se trae la revisión nueva a `vendor/rune` (ver `vendor/LEEME.md`).
 - `vendor/rune` está fuera del workspace: no lo metas en comandos de cargo del producto.
 - Capas sin ciclos (F15-15, D47): las dependencias entre módulos de `redes-core` van hacia abajo. Un tipo que `model` guarda y usa una capa de arriba baja a `base`; `tests/module_layers.rs` falla con un ciclo nuevo y su lista `KNOWN_UPWARD_EDGES` solo encoge (F15-15b).
-- La CLI y la app solo importan de `redes_core::api` (F15-13, D48): lo que les falte se reexporta en `api`, elemento a elemento, nunca un módulo entero. `crates/redes-core/tests/facade_only.rs` falla con cualquier otra ruta `redes_core::` en `redes-cli/src`, `redes-app/src` o `redes-app/examples`; su lista `NOT_YET_THROUGH_THE_FACADE` solo encoge. Ningún módulo del núcleo nombra `api`.
+- La CLI y la app solo importan de `redes_core::api` (F15-13, D48): lo que les falte se reexporta en `api`, elemento a elemento, nunca un módulo entero. `crates/redes-core/tests/facade_only.rs` falla con cualquier otra ruta `redes_core::` en `redes-cli/src`, `redes-app/src` o `redes-app/examples` (sin excepciones desde F15-13c). Ningún módulo del núcleo nombra `api`.
 - Edition 2024. El CI solo exige clippy `correctness`, pero no añadas avisos nuevos.
 
 ## Herramientas para agentes (Codegraph y Archify)

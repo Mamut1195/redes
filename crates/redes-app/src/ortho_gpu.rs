@@ -11,9 +11,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
-use redes_core::ortho_file::{OrthoStore, PhotoTile, SLOT_PX, halve};
-use redes_core::ortho_lod::{self, PhotoView};
-use redes_core::orthophoto::PhotoSettings;
+use redes_core::api;
+use redes_core::api::ortofoto::{OrthoStore, PhotoSettings, PhotoTile, PhotoView, SLOT_PX, halve};
 
 use crate::terrain_gpu::Streaming;
 
@@ -214,7 +213,7 @@ pub fn no_photo(
 }
 
 /// The three mips of a tile as the atlas takes them.
-fn mips_of(tile: redes_core::ortho_file::RgbaImage) -> Mips {
+fn mips_of(tile: redes_core::api::ortofoto::RgbaImage) -> Mips {
     let half = halve(&tile);
     let quarter = halve(&half);
     vec![tile.into_raw(), half.into_raw(), quarter.into_raw()]
@@ -258,9 +257,10 @@ impl PhotoTiles {
         key: &str,
     ) -> PhotoTiles {
         let limits = device.limits();
-        let slots = ortho_lod::photo_slots(limits.max_buffer_size, limits.max_texture_array_layers)
-            .min(u16::MAX as usize);
-        let (cx, cy) = ortho_lod::index_size(&store.index);
+        let slots =
+            api::ortofoto::photo_slots(limits.max_buffer_size, limits.max_texture_array_layers)
+                .min(u16::MAX as usize);
+        let (cx, cy) = api::ortofoto::index_size(&store.index);
         let atlas = atlas_texture(device, slots as u32);
         let index = index_texture(device, cx, cy);
         let uniform = uniform_buffer(device);
@@ -306,8 +306,8 @@ impl PhotoTiles {
 
     /// Bytes the atlas and the index take on the device.
     pub fn gpu_bytes(&self) -> u64 {
-        let (cx, cy) = ortho_lod::index_size(&self.store.index);
-        self.slots as u64 * ortho_lod::SLOT_BYTES + 4 * u64::from(cx) * u64::from(cy)
+        let (cx, cy) = api::ortofoto::index_size(&self.store.index);
+        self.slots as u64 * api::ortofoto::SLOT_BYTES + 4 * u64::from(cx) * u64::from(cy)
     }
 
     /// Chooses the tiles for `view`, brings the missing ones towards the GPU and writes the index
@@ -324,7 +324,7 @@ impl PhotoTiles {
         let store = Arc::clone(&self.store);
         let index = &store.index;
         let root = index.root();
-        let selection = ortho_lod::select_photo_tiles(
+        let selection = api::ortofoto::select_photo_tiles(
             index,
             view,
             self.slots.saturating_sub(1).max(1),
@@ -363,7 +363,7 @@ impl PhotoTiles {
             .collect();
         wanted.sort_unstable();
         wanted.dedup();
-        ortho_lod::order_for_loading(index, view, &mut wanted);
+        api::ortofoto::order_for_loading(index, view, &mut wanted);
         match streaming {
             Streaming::Immediate => {
                 for &t in &wanted {
@@ -412,14 +412,14 @@ impl PhotoTiles {
         }
         let resident = &self.resident;
         let (cells, stand_ins) =
-            ortho_lod::index_cells(index, &selection.tiles, |t| resident.get(&t).map(|r| r.0));
+            api::ortofoto::index_cells(index, &selection.tiles, |t| resident.get(&t).map(|r| r.0));
         self.stand_ins = stand_ins;
         self.missing = wanted
             .iter()
             .filter(|t| !self.resident.contains_key(t) && !self.failed.contains(t))
             .count();
         if cells != self.cells {
-            let (cx, cy) = ortho_lod::index_size(index);
+            let (cx, cy) = api::ortofoto::index_size(index);
             let bytes: Vec<u8> = cells.iter().flat_map(|c| c.to_le_bytes()).collect();
             queue.write_texture(
                 self.index.as_image_copy(),
@@ -522,7 +522,7 @@ pub fn photo_uniform(
     origin: [f64; 2],
 ) -> [f32; PHOTO_UNIFORM_FLOATS] {
     let p = store.index.placement;
-    let (cx, cy) = ortho_lod::index_size(&store.index);
+    let (cx, cy) = api::ortofoto::index_size(&store.index);
     [
         (p.west - origin[0]) as f32,
         (p.north - origin[1]) as f32,

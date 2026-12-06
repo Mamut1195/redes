@@ -10,18 +10,17 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender};
 
-use redes_core::model::Project;
-use redes_core::terrain::Terrain;
-use redes_core::terrain_lod::{LodView, SelectedTile, TerrainPyramid};
-use redes_core::terrain_smoothing::{self, SmoothedSize};
-use redes_core::terrain_tiles::{self, TileChunk, TileResidency, UPLOAD_CAP};
+use redes_core::api::terreno::suavizado::SmoothedSize;
+use redes_core::api::terreno::teselas::{TileChunk, TileResidency, UPLOAD_CAP};
+use redes_core::api::terreno::{LodView, SelectedTile, Terrain, TerrainPyramid};
+use redes_core::api::{self, Project};
 
 /// Builds the selection the 3D pass draws for `view`: the camera's cut of the pyramid within the
 /// triangle budget of the current detail (F21-11), nearest the pivot first so its missing tiles
 /// stream in first (F21-12).
 pub fn select(pyramid: &TerrainPyramid, view: &LodView, budget: usize) -> Vec<SelectedTile> {
     let mut selected = pyramid.select_tiles(view, budget);
-    terrain_tiles::order_by_focus(pyramid, view, &mut selected);
+    api::terreno::teselas::order_by_focus(pyramid, view, &mut selected);
     selected
 }
 
@@ -82,19 +81,19 @@ impl Source {
     fn build(&self, key: u32) -> Option<Vec<TileChunk>> {
         let t = self.terrain()?;
         let pyramid = t.pyramid()?;
-        if terrain_smoothing::is_smoothed_key(key) {
-            let smoothed = terrain_smoothing::smoothed_tile_chunks(
+        if api::terreno::suavizado::is_smoothed_key(key) {
+            let smoothed = api::terreno::suavizado::smoothed_tile_chunks(
                 t,
                 pyramid,
                 t.shading(),
-                terrain_smoothing::node_of_key(key),
+                api::terreno::suavizado::node_of_key(key),
                 self.project.origin,
                 self.max_buffer,
             );
             return Some(smoothed.map(|s| s.chunks).unwrap_or_default());
         }
         let node = key;
-        Some(terrain_tiles::tile_chunks(
+        Some(api::terreno::teselas::tile_chunks(
             t,
             pyramid,
             t.shading(),
@@ -203,7 +202,7 @@ impl TerrainTiles {
         if let Some(r) = root {
             residency.pin(r);
         }
-        let parents = terrain_tiles::parents(pyramid);
+        let parents = api::terreno::teselas::parents(pyramid);
         let source = Source {
             project,
             surface,
@@ -281,12 +280,12 @@ impl TerrainTiles {
                 .copied()
                 .unwrap_or(SmoothedSize::Unknown)
         };
-        terrain_smoothing::choose_smoothed(pyramid, selected, size, budget)
+        api::terreno::suavizado::choose_smoothed(pyramid, selected, size, budget)
     }
 
     /// Notes what a smoothed leaf turned out to be; `false` when it has nothing to upload.
     fn learn(&mut self, key: u32, chunks: &[TileChunk]) -> bool {
-        if !terrain_smoothing::is_smoothed_key(key) {
+        if !api::terreno::suavizado::is_smoothed_key(key) {
             return true;
         }
         let size = if chunks.is_empty() {
@@ -295,7 +294,7 @@ impl TerrainTiles {
             SmoothedSize::Triangles(chunks.iter().map(|c| c.index_count() as usize / 3).sum())
         };
         self.smoothed_sizes
-            .insert(terrain_smoothing::node_of_key(key), size);
+            .insert(api::terreno::suavizado::node_of_key(key), size);
         !chunks.is_empty()
     }
 
@@ -349,9 +348,9 @@ impl TerrainTiles {
                 let sizes: Vec<u64> = self
                     .ready
                     .iter()
-                    .map(|(_, c)| terrain_tiles::chunks_bytes(c))
+                    .map(|(_, c)| api::terreno::teselas::chunks_bytes(c))
                     .collect();
-                for _ in 0..terrain_tiles::uploads_this_frame(&sizes, UPLOAD_CAP) {
+                for _ in 0..api::terreno::teselas::uploads_this_frame(&sizes, UPLOAD_CAP) {
                     let Some((key, chunks)) = self.ready.pop_front() else {
                         break;
                     };
@@ -369,17 +368,19 @@ impl TerrainTiles {
         let smoothed_here: HashSet<u32> = wanted
             .iter()
             .map(|s| s.node)
-            .filter(|&k| terrain_smoothing::is_smoothed_key(k) && self.buffers.contains_key(&k))
-            .map(terrain_smoothing::node_of_key)
+            .filter(|&k| {
+                api::terreno::suavizado::is_smoothed_key(k) && self.buffers.contains_key(&k)
+            })
+            .map(api::terreno::suavizado::node_of_key)
             .collect();
         let resident = |n: u32| smoothed_here.contains(&n) || self.buffers.contains_key(&n);
-        self.drawn = terrain_tiles::tiles_to_draw(selected, resident, &self.parents);
+        self.drawn = api::terreno::teselas::tiles_to_draw(selected, resident, &self.parents);
         self.drawn_keys = self
             .drawn
             .iter()
             .map(|&n| {
                 if smoothed_here.contains(&n) {
-                    terrain_smoothing::smoothed_key(n)
+                    api::terreno::suavizado::smoothed_key(n)
                 } else {
                     n
                 }
@@ -387,7 +388,7 @@ impl TerrainTiles {
             .collect();
         let selected_set: HashSet<u32> = selected.iter().map(|s| s.node).collect();
         let smoothing_on_its_way = wanted.iter().any(|s| {
-            terrain_smoothing::is_smoothed_key(s.node) && !self.buffers.contains_key(&s.node)
+            api::terreno::suavizado::is_smoothed_key(s.node) && !self.buffers.contains_key(&s.node)
         });
         self.incomplete = self.drawn.len() != selected.len()
             || self.drawn.iter().any(|n| !selected_set.contains(n))
@@ -407,7 +408,7 @@ impl TerrainTiles {
         chunks: Vec<TileChunk>,
         frame: u64,
     ) {
-        let bytes = terrain_tiles::chunks_bytes(&chunks);
+        let bytes = api::terreno::teselas::chunks_bytes(&chunks);
         let Some(evicted) = self.residency.admit(node, bytes, frame) else {
             return;
         };
@@ -457,7 +458,7 @@ impl TerrainTiles {
         let o = self.source.project.origin;
         let (lo, hi) = ([lo[0] + o.x, lo[1] + o.y], [hi[0] + o.x, hi[1] + o.y]);
         self.draw_nodes(pass, |key| {
-            let b = pyramid.nodes()[terrain_smoothing::node_of_key(key) as usize].bounds;
+            let b = pyramid.nodes()[api::terreno::suavizado::node_of_key(key) as usize].bounds;
             b.min[0] <= hi[0] && b.max[0] >= lo[0] && b.min[1] <= hi[1] && b.max[1] >= lo[1]
         });
     }
@@ -489,7 +490,7 @@ impl TerrainTiles {
     pub fn drawn_smoothed(&self) -> usize {
         self.drawn_keys
             .iter()
-            .filter(|&&k| terrain_smoothing::is_smoothed_key(k))
+            .filter(|&&k| api::terreno::suavizado::is_smoothed_key(k))
             .count()
     }
 

@@ -19,12 +19,12 @@ mod profile;
 
 use std::collections::HashMap;
 
-use redes_core::families::{Category, family};
-use redes_core::model::{EstadoObjeto, Project};
-use redes_core::perfil::{self, Perfil};
-use redes_core::terrain::Terrain;
-use redes_core::validar::{self, Hallazgo, Severidad};
-use redes_core::view::{self, Camera, Layers, Opciones, Scene};
+use redes_core::api::escena::{Camera, Layers, Opciones, Scene};
+use redes_core::api::familias::{Category, family};
+use redes_core::api::perfil::Perfil;
+use redes_core::api::terreno::Terrain;
+use redes_core::api::validar::{Hallazgo, Severidad};
+use redes_core::api::{self, EstadoObjeto, Project};
 use rune::{AppSpec, Tx};
 use rune_kit::TreeModel;
 
@@ -122,7 +122,7 @@ fn label_of(e: &TreeEntry) -> &str {
 
 impl Screen {
     fn new() -> Screen {
-        let project = redes_core::demo_cadena::cadena().unwrap();
+        let project = redes_core::api::demos::cadena().unwrap();
         let display_terrain = project.terrain.as_ref().map(|t| {
             let diag = (t.bbox.width().powi(2) + t.bbox.height().powi(2)).sqrt();
             t.thinned((diag / 46.0).max(2.0))
@@ -208,7 +208,7 @@ impl Screen {
 
     fn rebuild(&mut self) {
         self.camera.viewport = self.canvas;
-        self.scene = view::build_opts(
+        self.scene = api::escena::build_opts(
             &self.project,
             self.project
                 .terrain
@@ -235,7 +235,7 @@ impl Screen {
 /// the collector through the start manhole put on screen.
 fn finding_scene(s: &mut Screen) {
     let rules = s.project.reglas_validacion.clone().unwrap_or_default();
-    let report = validar::validar(&s.project, &rules, None);
+    let report = api::validar::validar(&s.project, &rules, None);
     s.finding_totals = (report.incumplen(), report.no_evaluables());
     let collector: Vec<String> = s
         .profile
@@ -409,8 +409,8 @@ fn profile_through(p: &Project, code: &str) -> Option<Perfil> {
             .clone(),
         None => code.to_string(),
     };
-    let tramos = perfil::colector_de(p, &link).ok()?;
-    perfil::desde_tramos(p, &tramos, 10.0).ok()
+    let tramos = api::perfil::colector_de(p, &link).ok()?;
+    api::perfil::desde_tramos(p, &tramos, 10.0).ok()
 }
 
 const INTER_REGULAR: &[u8] =

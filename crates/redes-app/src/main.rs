@@ -31,15 +31,14 @@ mod validacion;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use redes_core::families::{self, family};
-use redes_core::model::{ElementId, EstadoObjeto, Project};
-use redes_core::seleccion::RejillaSeleccion;
-use redes_core::terrain::Terrain;
-use redes_core::terrain_contours::{self, ContourOverlay, ContourSet};
-use redes_core::terrain_look::{Ramp, TerrainLook, terrain_height_range};
-use redes_core::terrain_quality::{self, SparseMask};
-use redes_core::view::{self, Camera, Layers, Opciones, Prim, Scene};
-use redes_core::works_window::{self, WorksMask, WorksStyle, WorksVisible};
+use redes_core::api::escena::{
+    Camera, Layers, Opciones, Prim, RejillaSeleccion, Scene, WorksMask, WorksStyle, WorksVisible,
+};
+use redes_core::api::familias::family;
+use redes_core::api::terreno::calidad::SparseMask;
+use redes_core::api::terreno::curvas::{ContourOverlay, ContourSet};
+use redes_core::api::terreno::{Ramp, Terrain, TerrainLook, terrain_height_range};
+use redes_core::api::{self, ElementId, EstadoObjeto, Project};
 use rune::tok::type_;
 use rune::{
     AppSpec, Color, Cx, Drag, El, LineCap, Phase, PointerButton, ScrollSpec, Shape, Tx, WheelEvent,
@@ -150,7 +149,7 @@ struct State {
     /// Modos de detalle: corte, explosión y foco.
     opts: Opciones,
     /// Undo/redo of the review and of the assigned model: 20 steps, by differences (F14-08).
-    historial: redes_core::undo::History,
+    historial: redes_core::api::History,
     /// Aviso breve en la barra de estado.
     aviso: Option<String>,
     /// The GPU view is on: the default (F21-11), off with `--cpu` or without an adapter.
@@ -172,17 +171,20 @@ struct State {
     /// Caché de mallas de la biblioteca (un `.glb` se lee una vez).
     modelos: modelos::Cache,
     /// Mallas paramétricas por pieza (F14-06): una pieza sin cambios no se vuelve a generar.
-    piezas: redes_core::mallas::CachePiezas,
+    piezas: redes_core::api::escena::CachePiezas,
     /// Manifiesto del proyecto y su carpeta, si declara biblioteca. En `Arc`: se comparte, no se
     /// clona en cada reconstrucción (F14-06).
-    bib: Option<(std::path::PathBuf, Arc<redes_core::biblioteca::Biblioteca>)>,
+    bib: Option<(
+        std::path::PathBuf,
+        Arc<redes_core::api::biblioteca::Biblioteca>,
+    )>,
     /// Aviso de política de dibujo (modelos pesados sin `--gpu3d`).
     aviso_modelos: Option<String>,
     /// Aviso del pase 3D cuando la escena no cabe en el tope de GPU (el compositor baja el tope
     /// al límite del dispositivo y regenera la escena).
     aviso_gpu: Option<String>,
     /// Perfil longitudinal abierto desde el inspector de un tramo (F13-02).
-    perfil: Option<redes_core::perfil::Perfil>,
+    perfil: Option<redes_core::api::perfil::Perfil>,
     /// Última validación geométrica (F13-01).
     validacion: validacion::Panel,
     /// Campo de texto del inspector para observar o cerrar observaciones (F13-03).
@@ -287,9 +289,7 @@ impl State {
     fn new() -> State {
         let (mut project, path, error_carga) = load_project();
         // F15-08: the core reads no environment; D2 decides here whether the journal names anyone.
-        project.set_journal_user(redes_core::model::journal_identity(|k| {
-            std::env::var(k).ok()
-        }));
+        project.set_journal_user(redes_core::api::journal_identity(|k| std::env::var(k).ok()));
         let mut cam = Camera::default();
         // Coherente con `canvas_rect` inicial: si no, el primer frame (y cualquier `--snap`)
         // sale con el aspecto de la ventana y el modelo estirado.
@@ -362,7 +362,7 @@ impl State {
             terrain_look_changed: false,
             terrain_heights: None,
             works_visible: WorksVisible::None,
-            works_margin_m: works_window::DEFAULT_MARGIN_M,
+            works_margin_m: api::escena::DEFAULT_MARGIN_M,
             works_style: WorksStyle::default(),
             contour_set: None,
             works_window: None,
@@ -497,14 +497,14 @@ impl State {
         self.rejilla = None;
         let on_gpu = self.draws_on_gpu();
         if on_gpu {
-            let prims = view::distant_link_lines(
+            let prims = api::escena::distant_link_lines(
                 &self.project,
                 &self.cam,
                 self.layers,
                 self.sel.as_deref(),
             );
             self.scene = Scene {
-                etiquetas: view::etiquetas(
+                etiquetas: api::escena::etiquetas(
                     &self.project,
                     &self.cam,
                     self.layers,
@@ -551,7 +551,7 @@ impl State {
                 density: self.sparse_mask.clone(),
                 ..self.opts.clone()
             };
-            self.scene = view::build_with_library(
+            self.scene = api::escena::build_with_library(
                 &self.project,
                 self.display.as_ref(),
                 &self.cam,
@@ -650,8 +650,7 @@ impl State {
                 self.sparse_mask.take()
             }
             Some(t) => {
-                let origin =
-                    redes_core::geom::P2::new(self.project.origin.x, self.project.origin.y);
+                let origin = redes_core::api::P2::new(self.project.origin.x, self.project.origin.y);
                 Some(Arc::new(SparseMask::build(
                     t,
                     origin,
@@ -683,8 +682,8 @@ impl State {
         let o = self.project.origin;
         let cam = self.cam.clone();
         let (zr, k) = (cam.target[2], cam.z_scale);
-        let to_local = move |q: redes_core::geom::P3| [q.x - o.x, q.y - o.y, (q.z - zr) * k + zr];
-        self.scene.contour_labels = terrain_contours::labels(
+        let to_local = move |q: redes_core::api::P3| [q.x - o.x, q.y - o.y, (q.z - zr) * k + zr];
+        self.scene.contour_labels = api::terreno::curvas::labels(
             &overlay,
             t,
             &nodes,
@@ -706,7 +705,7 @@ impl State {
         } else {
             self.baked_extents()
         };
-        let footprints = works_window::footprints(
+        let footprints = api::escena::footprints(
             &self.project,
             self.layers,
             key.scope,
@@ -719,7 +718,7 @@ impl State {
     }
 
     /// The plan box of each baked piece in its node's frame, turned as it is placed.
-    fn baked_extents(&mut self) -> HashMap<ElementId, works_window::PieceExtent> {
+    fn baked_extents(&mut self) -> HashMap<ElementId, api::escena::PieceExtent> {
         let Some((folder, bib)) = self.bib.clone() else {
             return HashMap::new();
         };
@@ -743,10 +742,10 @@ impl State {
             if lo[0] > hi[0] {
                 continue;
             }
-            let at = redes_core::bake::model_placement(&project, n, piece);
+            let at = redes_core::api::biblioteca::model_placement(&project, n, piece);
             extents.insert(
                 n.id,
-                works_window::PieceExtent {
+                api::escena::PieceExtent {
                     lo,
                     hi,
                     rotation_deg: at.rotation_deg,
@@ -767,7 +766,7 @@ impl State {
     }
 
     fn change_works_margin(&mut self, step_m: f64) {
-        self.works_margin_m = (self.works_margin_m + step_m).clamp(0.0, works_window::MAX_MARGIN_M);
+        self.works_margin_m = (self.works_margin_m + step_m).clamp(0.0, api::escena::MAX_MARGIN_M);
         self.rebuild();
     }
 
@@ -878,7 +877,7 @@ impl State {
             && let Some(malla) = self.modelos.malla(&carpeta, &pieza)
             && let Some(n) = self.project.node_by_code(&code)
         {
-            let at = redes_core::bake::model_placement(&self.project, n, &pieza);
+            let at = redes_core::api::biblioteca::model_placement(&self.project, n, &pieza);
             let (mut min, mut max) = ([f32::MAX; 3], [f32::MIN; 3]);
             for v in malla.iter() {
                 for k in 0..3 {
@@ -935,9 +934,9 @@ impl State {
                     (lo, hi)
                 })
                 .unwrap_or_else(|| {
-                    redes_core::view::pieza_con_detalle(&self.project, &n, 1).bbox()
+                    redes_core::api::escena::pieza_con_detalle(&self.project, &n, 1).bbox()
                 }),
-            _ => redes_core::view::pieza_con_detalle(&self.project, &n, 1).bbox(),
+            _ => redes_core::api::escena::pieza_con_detalle(&self.project, &n, 1).bbox(),
         };
         if lo[0] > hi[0] {
             return 0.0;
@@ -985,17 +984,17 @@ impl State {
     /// The library models the painter draws in place of the parametric pieces (no `--gpu3d`).
     ///
     /// The library is shared by `Arc` and each piece is shaded (or decimated) once (F14-06).
-    fn piezas_pintor(&mut self) -> (view::ModelPieces, usize) {
+    fn piezas_pintor(&mut self) -> (api::escena::ModelPieces, usize) {
         match self.bib.clone() {
             Some((carpeta, bib)) => {
                 modelos::piezas_pintor(&self.project, &carpeta, &bib, &mut self.modelos, PASO_PROXY)
             }
-            None => (view::ModelPieces::new(), 0),
+            None => (api::escena::ModelPieces::new(), 0),
         }
     }
 
     /// The baked pipes and the node anchors they start and end at (F17-04).
-    fn tuberias(&mut self) -> redes_core::pipe_layout::PipePieces {
+    fn tuberias(&mut self) -> redes_core::api::escena::PipePieces {
         match self.bib.clone() {
             Some((carpeta, bib)) => {
                 modelos::tuberias(&self.project, &carpeta, &bib, &mut self.modelos)
@@ -1020,10 +1019,11 @@ impl State {
             let Some(n) = nuevo.node_by_code_mut(&code) else {
                 return;
             };
-            redes_core::biblioteca::aplicar_a(n, &pieza)
+            redes_core::api::biblioteca::aplicar_a(n, &pieza)
         };
         // Los arcos que tocan el objeto entran por el puerto del modelo, si lo declara.
-        let anclados = redes_core::biblioteca::anclar_conexiones(&mut nuevo, &code, &pieza.anclas);
+        let anclados =
+            redes_core::api::biblioteca::anclar_conexiones(&mut nuevo, &code, &pieza.anclas);
         nuevo.commit("ui.modelo");
         self.commit_edit(nuevo);
         self.aviso = Some(if conservados.is_empty() {
@@ -1189,7 +1189,7 @@ fn build_pyramid_in_background(project: &Arc<Project>, path: Option<PathBuf>) {
         let Some(t) = &project.terrain else { return };
         t.ensure_pyramid();
         if let Some(path) = path {
-            let _ = redes_core::project_io::store_pyramid_cache(&path, &project);
+            let _ = redes_core::api::store_pyramid_cache(&path, &project);
         }
     });
 }
@@ -1226,7 +1226,7 @@ fn cargar_de(candidatos: Vec<PathBuf>) -> (Project, Option<PathBuf>, Option<Stri
     let pidieron_algo = !candidatos.is_empty();
     let mut ultimo: Option<String> = None;
     for ruta in candidatos {
-        match redes_core::project_io::load(&ruta) {
+        match redes_core::api::abrir(&ruta) {
             Ok(p) => return (p, Some(ruta), None),
             Err(e) => ultimo = Some(format!("No se pudo abrir {}: {e}", ruta.display())),
         }
@@ -1235,7 +1235,7 @@ fn cargar_de(candidatos: Vec<PathBuf>) -> (Project, Option<PathBuf>, Option<Stri
         let vacio = Project::new("Sin proyecto", "");
         return (vacio, None, ultimo);
     }
-    match redes_core::demo::project() {
+    match redes_core::api::demos::project() {
         Ok(demo) => (demo, None, None),
         Err(e) => (
             Project::new("Sin proyecto", ""),
@@ -1282,18 +1282,18 @@ fn chip(label: &str, on: bool) -> El {
 /// Un valor en metros, o `—` si el origen no lo trajo (F12-03).
 fn metros(v: Option<f64>, decimales: usize) -> String {
     v.map(|x| format!("{x:.decimales$} m"))
-        .unwrap_or_else(|| redes_core::model::SIN_DATO.to_string())
+        .unwrap_or_else(|| redes_core::api::SIN_DATO.to_string())
 }
 
 /// The declared inner diameter, or `—`: the fallback drawing size is not data (D4).
-fn inner_diameter_text(n: &redes_core::model::Node) -> String {
+fn inner_diameter_text(n: &redes_core::api::Node) -> String {
     metros(n.inner_diameter_m(), 2)
 }
 
 /// What the fallback piece draws that is not the object's own data (RD-I3, RD-I7, RD-M4, RD-M8):
 /// a drawing size, a presentation wall, the DN of the connected pipes, or the «sin dato» symbol.
-fn drawing_note_rows(p: &Project, n: &redes_core::model::Node) -> Vec<El> {
-    redes_core::piece_inputs::fallback_drawing_notes(p, n)
+fn drawing_note_rows(p: &Project, n: &redes_core::api::Node) -> Vec<El> {
+    redes_core::api::escena::fallback_drawing_notes(p, n)
         .into_iter()
         .enumerate()
         .map(|(i, note)| {
@@ -1308,17 +1308,17 @@ fn drawing_note_rows(p: &Project, n: &redes_core::model::Node) -> Vec<El> {
 
 /// Whether a flume measures or mixes, as the design declares it, or `—` (council of 01/12 on
 /// F20-08, Q3): never inferred from where the unit sits. `None` for any other family.
-fn flume_function_text(n: &redes_core::model::Node) -> Option<String> {
+fn flume_function_text(n: &redes_core::api::Node) -> Option<String> {
     (n.family == "comun.aforador").then(|| match n.get("funcion") {
-        Some(families::Value::Text(f)) if !f.trim().is_empty() => f.clone(),
-        _ => redes_core::model::SIN_DATO.to_string(),
+        Some(api::familias::Value::Text(f)) if !f.trim().is_empty() => f.clone(),
+        _ => redes_core::api::SIN_DATO.to_string(),
     })
 }
 
 /// What the project inspector counts of the terrain: every point that entered the TIN, surveyed
 /// or taken from an elevation grid, and how many of them came from the grid. Counting only the
 /// surveyed points said «0» for a TIN built from a grid alone (F17-14).
-fn terrain_counts(t: &redes_core::terrain::Terrain) -> Vec<(&'static str, usize)> {
+fn terrain_counts(t: &redes_core::api::terreno::Terrain) -> Vec<(&'static str, usize)> {
     let Some(survey) = &t.survey else {
         return vec![("puntos de terreno", t.points.len())];
     };
@@ -1342,18 +1342,18 @@ fn kv(k: &str, v: String) -> El {
 
 /// The weight of a node with a volume (D26): from its declared density, naming its source, or
 /// `—` and why. `None` when there is no volume to weigh.
-fn weight_row(n: &redes_core::model::Node) -> Option<String> {
-    Some(match redes_core::cantidades::node_weight(n)? {
+fn weight_row(n: &redes_core::api::Node) -> Option<String> {
+    Some(match redes_core::api::cantidades::node_weight(n)? {
         Ok(w) => format!(
             "{:.2} t · {:.2} t/m³ · {}",
             w.tonnes, w.density_t_m3, w.density_source
         ),
-        Err(why) => format!("{} ({why})", redes_core::model::SIN_DATO),
+        Err(why) => format!("{} ({why})", redes_core::api::SIN_DATO),
     })
 }
 
 /// The link's lengths (D30): the main one first, 3D when its heights are data, and the plan one.
-fn length_rows(l: &redes_core::model::Link) -> [(&'static str, String); 2] {
+fn length_rows(l: &redes_core::api::Link) -> [(&'static str, String); 2] {
     let plan = format!("{:.2} m", l.length_2d());
     match l.length_3d_from_data() {
         Ok(length) => [
@@ -1362,14 +1362,14 @@ fn length_rows(l: &redes_core::model::Link) -> [(&'static str, String); 2] {
         ],
         Err(_) => [
             ("longitud en planta", plan),
-            ("longitud 3D", redes_core::model::SIN_DATO.to_string()),
+            ("longitud 3D", redes_core::api::SIN_DATO.to_string()),
         ],
     }
 }
 
 /// What the lengths measure, and why there is no 3D one when there is not.
-fn length_note(l: &redes_core::model::Link) -> String {
-    let grid = redes_core::cantidades::GRID_OF_PROJECT_CRS;
+fn length_note(l: &redes_core::api::Link) -> String {
+    let grid = redes_core::api::cantidades::GRID_OF_PROJECT_CRS;
     match l.length_3d_from_data() {
         Ok(_) => format!("longitudes {grid}, sin factor de escala"),
         Err(why) => format!("longitud {grid}, sin factor de escala; sin 3D: {why}"),
@@ -1388,7 +1388,7 @@ const FITTING_FAMILY: &str = "comun.accesorio";
 /// project has no catalogue.
 fn catalogue_rows(
     p: &Project,
-    assigned: Result<&redes_core::catalogue::AssignedCatalogue, String>,
+    assigned: Result<&redes_core::api::catalogo::AssignedCatalogue, String>,
 ) -> Vec<El> {
     if p.catalogos.is_empty() {
         return Vec::new();
@@ -1428,7 +1428,7 @@ fn piece_source_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
     let Some((line, values)) = piece.and_then(piece_labels::piece_lines) else {
         return adaptable_rows(adaptable);
     };
-    let generic = |label: &str| label.contains(redes_core::catalogue::NO_MANUFACTURER_SPEC);
+    let generic = |label: &str| label.contains(redes_core::api::catalogo::NO_MANUFACTURER_SPEC);
     // The values go first: the catalogue's source line is long and would push them out of view.
     let mut rows = vec![el().h(6.0), section("Pieza horneada")];
     for value in values.into_iter().chain(adaptable) {
@@ -1474,7 +1474,7 @@ fn crs_label(p: &Project) -> &str {
 
 /// The survey's density around the object, while the «Densidad» layer is on (F21-04): points per
 /// hectare on its one-hectare grid, or «—» where there is no surface.
-fn survey_density_row(s: &State, at: redes_core::geom::P2) -> Option<El> {
+fn survey_density_row(s: &State, at: redes_core::api::P2) -> Option<El> {
     let mask = s.sparse_mask.as_ref()?;
     let value = mask
         .points_per_ha(at)
@@ -1484,8 +1484,9 @@ fn survey_density_row(s: &State, at: redes_core::geom::P2) -> Option<El> {
 
 /// Latitude and longitude on the project's own datum (F21-10); nothing when its CRS cannot be
 /// read, never a guess.
-fn latitude_longitude_rows(p: &Project, at: redes_core::geom::P2) -> Vec<El> {
-    let Some((lat, lon, datum)) = redes_core::crs::latitude_longitude(&p.crs, at.x, at.y) else {
+fn latitude_longitude_rows(p: &Project, at: redes_core::api::P2) -> Vec<El> {
+    let Some((lat, lon, datum)) = redes_core::api::crs::latitude_longitude(&p.crs, at.x, at.y)
+    else {
         return Vec::new();
     };
     vec![
@@ -1502,7 +1503,7 @@ fn library_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
         bib.piezas.iter().find(|x| x.id == id)
     });
     piece
-        .and_then(redes_core::bake::piece_library_line)
+        .and_then(redes_core::api::biblioteca::piece_library_line)
         .map(|line| {
             vec![
                 text(line)
@@ -1522,7 +1523,7 @@ fn library_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
 fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
     let bib = s.bib.as_ref().map(|(_, b)| b.as_ref());
     let mut out = vec![el().h(6.0), section("Despiece")];
-    let rows = match redes_core::breakdown::object_breakdown(&s.project, bib, code) {
+    let rows = match redes_core::api::cantidades::object_breakdown(&s.project, bib, code) {
         Some(Ok(rows)) => rows,
         Some(Err(reason)) => {
             let Some(line) = piece_labels::missing_breakdown_line(&s.project, code, &reason) else {
@@ -1883,7 +1884,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             }
             right = right.children(library_rows(s, n.modelo.as_deref()));
             if n.family == FITTING_FAMILY {
-                let assigned = redes_core::catalogue::catalogue_of_node(&s.project, n);
+                let assigned = redes_core::api::catalogo::catalogue_of_node(&s.project, n);
                 for row in catalogue_rows(&s.project, assigned) {
                     right = right.child(row);
                 }
@@ -1938,10 +1939,10 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
                         .attrs
                         .get(a.key)
                         .map(|v| match v {
-                            families::Value::Num(x) => format!("{x:.3}"),
-                            families::Value::Int(x) => x.to_string(),
-                            families::Value::Bool(b) => b.to_string(),
-                            families::Value::Text(t) => t.clone(),
+                            api::familias::Value::Num(x) => format!("{x:.3}"),
+                            api::familias::Value::Int(x) => x.to_string(),
+                            api::familias::Value::Bool(b) => b.to_string(),
+                            api::familias::Value::Text(t) => t.clone(),
                         })
                         .unwrap_or_else(|| "—".into());
                     right = right.child(kv(a.label, format!("{v} {}", a.unit.symbol())));
@@ -1988,7 +1989,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
                 "DN",
                 l.dn()
                     .map(|d| format!("{d} mm"))
-                    .unwrap_or_else(|| redes_core::model::SIN_DATO.to_string()),
+                    .unwrap_or_else(|| redes_core::api::SIN_DATO.to_string()),
             ));
             for (label, value) in length_rows(l) {
                 right = right.child(kv(label, value));
@@ -2006,7 +2007,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             right = right.child(kv(
                 "referencia de Z",
                 l.height_reference.as_ref().map_or_else(
-                    || redes_core::model::SIN_DATO.to_string(),
+                    || redes_core::api::SIN_DATO.to_string(),
                     |r| format!("{} · {}", r.value.key(), r.source),
                 ),
             ));
@@ -2016,7 +2017,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             for row in breakdown_rows(s, &l.code) {
                 right = right.child(row);
             }
-            let assigned = redes_core::catalogue::catalogue_of_link(&s.project, l);
+            let assigned = redes_core::api::catalogo::catalogue_of_link(&s.project, l);
             for row in catalogue_rows(&s.project, assigned) {
                 right = right.child(row);
             }
@@ -2392,7 +2393,7 @@ fn works_from_args(base: (WorksVisible, f64), args: &[String]) -> (WorksVisible,
     if let Some(m) = value("--margen-obras").and_then(|v| v.parse::<f64>().ok())
         && m.is_finite()
     {
-        margin = m.clamp(0.0, works_window::MAX_MARGIN_M);
+        margin = m.clamp(0.0, api::escena::MAX_MARGIN_M);
     }
     (scope, margin)
 }
@@ -2608,7 +2609,9 @@ fn smoothing_controls(s: &State) -> El {
 
 /// What «Vista suavizada» does, or why this view does not show it.
 fn smoothing_note(s: &State) -> String {
-    use redes_core::terrain_smoothing::{MAX_OFFSET_FRACTION, MAX_OFFSET_M, MIN_SPLIT_EDGE_M};
+    use redes_core::api::terreno::suavizado::{
+        MAX_OFFSET_FRACTION, MAX_OFFSET_M, MIN_SPLIT_EDGE_M,
+    };
     if !s.draws_on_gpu() {
         return "Solo en la vista GPU: este dibujo (CPU) muestra el TIN levantado".into();
     }
@@ -2717,7 +2720,7 @@ fn density_controls(s: &State) -> El {
             |s, step| {
                 s.change_terrain_look(|l, _| {
                     l.density.max_edge_m = step_through(
-                        &terrain_quality::MAX_EDGE_STEPS_M,
+                        &api::terreno::calidad::MAX_EDGE_STEPS_M,
                         l.density.max_edge_m,
                         step,
                     )
@@ -2761,8 +2764,11 @@ fn contour_controls(s: &State) -> El {
                 "curvas-intervalo",
                 |s, d| {
                     s.change_terrain_look(|l, _| {
-                        l.contours.interval_m =
-                            step_through(&terrain_contours::INTERVALS_M, l.contours.interval_m, d)
+                        l.contours.interval_m = step_through(
+                            &api::terreno::curvas::INTERVALS_M,
+                            l.contours.interval_m,
+                            d,
+                        )
                     })
                 },
             ))
@@ -2772,8 +2778,11 @@ fn contour_controls(s: &State) -> El {
                 "curvas-maestra",
                 |s, d| {
                     s.change_terrain_look(|l, _| {
-                        l.contours.index_every =
-                            step_through(&terrain_contours::INDEX_EVERY, l.contours.index_every, d)
+                        l.contours.index_every = step_through(
+                            &api::terreno::curvas::INDEX_EVERY,
+                            l.contours.index_every,
+                            d,
+                        )
                     })
                 },
             ))
@@ -2846,7 +2855,7 @@ fn view_legend(s: &State) -> Option<El> {
 fn pipe_line_legend(s: &State) -> Option<El> {
     let mut by_reason: std::collections::BTreeMap<&'static str, usize> = Default::default();
     for l in s.project.links.iter().filter(|l| !l.deleted) {
-        if let redes_core::model::PipeDrawing::Line(reason) = l.drawing() {
+        if let redes_core::api::PipeDrawing::Line(reason) = l.drawing() {
             *by_reason.entry(reason.label()).or_default() += 1;
         }
     }
@@ -2926,7 +2935,7 @@ fn legend_panel(content: El) -> El {
 /// What the «Densidad» layer marks, with its colour and the user's threshold.
 fn density_legend(s: &State) -> Option<El> {
     let mask = s.sparse_mask.as_ref()?;
-    let [r, g, b] = terrain_quality::SPARSE_COLOUR;
+    let [r, g, b] = api::terreno::calidad::SPARSE_COLOUR;
     Some(
         col()
             .key("leyenda-densidad")
@@ -2939,7 +2948,7 @@ fn density_legend(s: &State) -> Option<El> {
                         r,
                         g,
                         b,
-                        a: terrain_quality::SPARSE_OPACITY,
+                        a: api::terreno::calidad::SPARSE_OPACITY,
                     }))
                     .child(
                         text(format!("Pocos puntos: lado > {} m", mask.max_edge_m))
@@ -3370,7 +3379,7 @@ fn source_scene(s: &mut State) {
         p.node_by_code(c).map(|n| n.pos).or_else(|| {
             let l = p.link_by_code(c)?;
             let (a, b) = (l.path.first()?.p2(), l.path.last()?.p2());
-            Some(redes_core::geom::P2::new(
+            Some(redes_core::api::P2::new(
                 (a.x + b.x) / 2.0,
                 (a.y + b.y) / 2.0,
             ))
@@ -3457,7 +3466,7 @@ fn frame_works_around(s: &mut State, family: &str, reach_m: f64) {
 /// wider than tall, so their footprint alone left the corner works cut at the edge.
 const FRAME_MARGIN: f64 = 1.5;
 
-fn frame_around(s: &mut State, centre: Option<redes_core::geom::P2>, reach_m: f64) {
+fn frame_around(s: &mut State, centre: Option<redes_core::api::P2>, reach_m: f64) {
     if let Some(centre) = centre {
         let near: Vec<_> = s
             .project
@@ -3635,7 +3644,7 @@ fn pipe_entering_sample_manhole(s: &State, along: f64) -> Option<([f64; 3], f64)
         .iter()
         .filter(|l| !l.deleted && l.to == manhole.id)
         .max_by_key(|l| l.modelo.is_some())?;
-    let axis = redes_core::pipe_layout::drawn_axis_local(p, link, &Default::default());
+    let axis = redes_core::api::escena::drawn_axis_local(p, link, &Default::default());
     let (end, before) = (axis[axis.len() - 1], axis[axis.len() - 2]);
     let d = [end[0] - before[0], end[1] - before[1], end[2] - before[2]];
     let plan = d[0].hypot(d[1]).max(1e-6);
@@ -3684,12 +3693,12 @@ fn last_joint_ring(s: &mut State) -> Option<([f64; 3], f64)> {
         .iter()
         .filter(|l| !l.deleted && l.to == manhole.id)
         .find_map(|l| pipes.by_link.get(&l.id).map(|seg| (l, seg)))?;
-    let axis = redes_core::pipe_layout::drawn_axis_local(p, link, &pipes.node_anchors);
+    let axis = redes_core::api::escena::drawn_axis_local(p, link, &pipes.node_anchors);
     let last_whole = pipes
         .lay(link.id, &axis, seg)
         .into_iter()
         .rev()
-        .find(|piece| piece.kind == redes_core::pipe_layout::PieceKind::Full)?;
+        .find(|piece| piece.kind == redes_core::api::escena::PieceKind::Full)?;
     let ring = seg.laying_length_m + 0.65 * (seg.span_m.1 - seg.laying_length_m);
     let [dx, dy, _] = last_whole.direction;
     Some((
@@ -3756,7 +3765,7 @@ mod tests {
     /// heights that are data, the plan one alone, and the note says why.
     #[test]
     fn the_inspector_gives_the_3d_grid_length_and_the_plan_one() {
-        let p = redes_core::demo_catalog::catalogo().unwrap();
+        let p = redes_core::api::demos::catalogo().unwrap();
         let mut l = p.links.iter().find(|l| !l.deleted).unwrap().clone();
         l.sin_dato.clear();
         let start = l.path[0];
@@ -3769,12 +3778,12 @@ mod tests {
         assert_eq!(rows[1], ("longitud en planta", "30.00 m".to_string()));
         assert!(super::length_note(&l).contains("de cuadrícula (CRS del proyecto)"));
 
-        l.sin_dato.push(redes_core::model::COTA_SOLERA.into());
+        l.sin_dato.push(redes_core::api::COTA_SOLERA.into());
         let rows = super::length_rows(&l);
         assert_eq!(rows[0], ("longitud en planta", "30.00 m".to_string()));
         assert_eq!(rows[1], ("longitud 3D", "—".to_string()));
         assert!(
-            super::length_note(&l).contains(redes_core::model::NO_DECLARED_HEIGHTS),
+            super::length_note(&l).contains(redes_core::api::NO_DECLARED_HEIGHTS),
             "{}",
             super::length_note(&l)
         );
@@ -3783,11 +3792,11 @@ mod tests {
     /// D26: no weight without a declared density, and the declared one names its source.
     #[test]
     fn the_inspector_weighs_only_with_a_declared_density() {
-        let p = redes_core::demo_catalog::catalogo().unwrap();
+        let p = redes_core::api::demos::catalogo().unwrap();
         let mut n = p.nodes[0].clone();
         n.datos.clear();
         assert_eq!(super::weight_row(&n), None);
-        let datum = |valor: f64, unidad: &str, fuente: &str| redes_core::model::Dato {
+        let datum = |valor: f64, unidad: &str, fuente: &str| redes_core::api::Dato {
             valor,
             unidad: unidad.into(),
             fuente: fuente.into(),
@@ -3822,7 +3831,7 @@ mod tests {
     /// F21-01: a capture sets the terrain's look from the command line over the project's.
     #[test]
     fn the_command_line_sets_the_terrain_look() {
-        use redes_core::terrain_look::{Ramp, TerrainLook};
+        use redes_core::api::terreno::{Ramp, TerrainLook};
         let base = TerrainLook::default();
         assert_eq!(
             super::look_from_args(base, &args(&["--snap", "x.png"])),
@@ -3876,13 +3885,13 @@ mod tests {
         s.path = Some(path.clone());
         s.save();
         s.finish_saving();
-        let untouched = redes_core::project_io::load(&path).unwrap();
+        let untouched = redes_core::api::abrir(&path).unwrap();
         assert_eq!(untouched.terrain_look, None);
-        s.change_terrain_look(|l, _| l.ramp = redes_core::terrain_look::Ramp::Greys);
+        s.change_terrain_look(|l, _| l.ramp = redes_core::api::terreno::Ramp::Greys);
         assert!(s.dirty);
         s.save();
         s.finish_saving();
-        let saved = redes_core::project_io::load(&path).unwrap();
+        let saved = redes_core::api::abrir(&path).unwrap();
         assert_eq!(saved.terrain_look, Some(s.terrain_look));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -3945,7 +3954,7 @@ mod tests {
         let mut s = super::State::new();
         s.path = Some(PathBuf::from("no-se-escribe.redes"));
         s.saver = crate::saving::Saver::with_writer(std::sync::Arc::new(|_, _| {
-            Err(redes_core::redes_err!(IoLocked, "disco ocupado"))
+            Err(redes_core::api::redes_err!(IoLocked, "disco ocupado"))
         }));
         s.mark_edited();
         s.save();
@@ -3957,7 +3966,7 @@ mod tests {
 
     #[test]
     fn the_inspector_counts_the_grid_nodes_of_the_terrain() {
-        let p = redes_core::demo_cadena::cadena().unwrap();
+        let p = redes_core::api::demos::cadena().unwrap();
         let terrain = p.terrain.as_ref().expect("the chain lies on its crop");
         let grid = terrain.survey.as_ref().and_then(|s| s.grid.as_ref());
         let nodes = grid.expect("the crop is a grid").nodes_used;
@@ -3973,7 +3982,7 @@ mod tests {
 
     #[test]
     fn the_scenes_show_the_object_named_on_the_command_line() {
-        let p = redes_core::demo_cadena::cadena().unwrap();
+        let p = redes_core::api::demos::cadena().unwrap();
         let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(
             super::requested_object(&p, &args(&["--snap", "x.png", "--objeto", "DZ-001"])),
@@ -3988,7 +3997,7 @@ mod tests {
 
     #[test]
     fn a_manhole_without_inner_diameter_shows_no_diameter() {
-        let mut n = redes_core::demo::project()
+        let mut n = redes_core::api::demos::project()
             .unwrap()
             .nodes
             .into_iter()
@@ -3996,11 +4005,11 @@ mod tests {
             .unwrap();
         n.attrs.insert(
             "diametro_interior".into(),
-            redes_core::families::Value::Num(1.5),
+            redes_core::api::familias::Value::Num(1.5),
         );
         assert_eq!(super::inner_diameter_text(&n), "1.50 m");
         n.attrs.remove("diametro_interior");
-        assert_eq!(super::inner_diameter_text(&n), redes_core::model::SIN_DATO);
+        assert_eq!(super::inner_diameter_text(&n), redes_core::api::SIN_DATO);
         assert!(
             n.drawing_diameter_m() > 0.0,
             "the fallback piece still has a size"
@@ -4009,16 +4018,16 @@ mod tests {
 
     #[test]
     fn a_flume_shows_the_function_the_design_declares_or_a_dash() {
-        let mut p = redes_core::demo_cadena::cadena().unwrap();
+        let mut p = redes_core::api::demos::cadena().unwrap();
         let flume = p.node_by_code_mut("AF-001").unwrap();
         flume.attrs.remove("funcion");
         assert_eq!(
             super::flume_function_text(flume).as_deref(),
-            Some(redes_core::model::SIN_DATO)
+            Some(redes_core::api::SIN_DATO)
         );
         flume.attrs.insert(
             "funcion".into(),
-            redes_core::families::Value::Text("mezcla".into()),
+            redes_core::api::familias::Value::Text("mezcla".into()),
         );
         assert_eq!(super::flume_function_text(flume).as_deref(), Some("mezcla"));
         let tank = p.node_by_code("TQ-002").unwrap();
@@ -4028,7 +4037,7 @@ mod tests {
         assert!(!declared.required && declared.default.is_none());
         assert!(matches!(
             declared.ty,
-            families::AttrType::Enum(options) if options == ["aforo", "mezcla"]
+            api::familias::AttrType::Enum(options) if options == ["aforo", "mezcla"]
         ));
     }
 
@@ -4442,8 +4451,8 @@ mod tests {
                 .prims
                 .iter()
                 .filter(|p| {
-                    matches!(p, view::Prim::Line { color, .. }
-                        if color[..3] == terrain_contours::LINE_COLOUR)
+                    matches!(p, api::escena::Prim::Line { color, .. }
+                        if color[..3] == api::terreno::curvas::LINE_COLOUR)
                 })
                 .count()
         };
@@ -4480,7 +4489,7 @@ mod tests {
                 .prims
                 .iter()
                 .filter(|p| {
-                    matches!(p, view::Prim::Poly { fill, .. }
+                    matches!(p, api::escena::Prim::Poly { fill, .. }
                         if fill[0] > fill[1] + 0.15 && fill[2] > fill[1] + 0.1)
                 })
                 .count()
@@ -4494,7 +4503,7 @@ mod tests {
         press(&mut rt, "densidad-si");
         assert!(rt.state.terrain_look.density.shown && rt.state.terrain_look_changed);
         let mask = rt.state.sparse_mask.clone().expect("a mask");
-        assert_eq!(mask.max_edge_m, terrain_quality::DEFAULT_MAX_EDGE_M);
+        assert_eq!(mask.max_edge_m, api::terreno::calidad::DEFAULT_MAX_EDGE_M);
         assert!(
             rt.find("leyenda-densidad").is_some(),
             "the legend says what is marked"
@@ -4551,7 +4560,7 @@ mod tests {
 
     #[test]
     fn steppers_walk_the_offered_values() {
-        let options = terrain_contours::INTERVALS_M;
+        let options = api::terreno::curvas::INTERVALS_M;
         assert_eq!(step_through(&options, 1.0, 1.0), 2.0);
         assert_eq!(step_through(&options, 1.0, -1.0), 0.5);
         assert_eq!(step_through(&options, 20.0, 1.0), 20.0);
@@ -4590,7 +4599,7 @@ mod tests {
             s.scene
                 .prims
                 .iter()
-                .filter(|p| matches!(p, view::Prim::Poly { fill, .. } if fill[3] < 1.0))
+                .filter(|p| matches!(p, api::escena::Prim::Poly { fill, .. } if fill[3] < 1.0))
                 .count()
         };
         let mut rt = runtime(State::new());
@@ -4622,7 +4631,7 @@ mod tests {
         let cells = |w: &WorksMask| {
             w.cells
                 .iter()
-                .filter(|c| **c >= works_window::EDGE_LEVEL)
+                .filter(|c| **c >= api::escena::EDGE_LEVEL)
                 .count()
         };
         press(&mut rt, "obras-margen-mas");
@@ -4668,7 +4677,7 @@ mod tests {
                 base,
                 &args(&["--obras-visibles", "x", "--margen-obras", "99"])
             ),
-            (WorksVisible::None, works_window::MAX_MARGIN_M)
+            (WorksVisible::None, api::escena::MAX_MARGIN_M)
         );
     }
 
@@ -4676,7 +4685,7 @@ mod tests {
     /// ramp's legend is on the view only while there is a ramp.
     #[test]
     fn the_terrain_section_drives_the_look_and_the_legend() {
-        use redes_core::terrain_look::Ramp;
+        use redes_core::api::terreno::Ramp;
         let mut st = waiting_for_the_gpu();
         st.adapter_found(gpu_choice::fake_adapter(wgpu::DeviceType::IntegratedGpu));
         let mut rt = runtime(st);

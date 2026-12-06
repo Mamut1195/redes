@@ -1,7 +1,7 @@
 //! The prototype's look: colours for both themes, type with tabular figures, the marks the
 //! lighting compositor reads, and the icons.
 
-use redes_core::model::EstadoObjeto;
+use redes_core::api::EstadoObjeto;
 use rune::{Color, Family, Icon, TextStyle, oklch, oklcha};
 
 /// What the lighting compositor does with an element's instances (`El::mark`, inherited by the

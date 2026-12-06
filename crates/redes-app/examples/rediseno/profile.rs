@@ -2,8 +2,8 @@
 //! `redes_core::perfil` (what `redes perfil` prints). Ground, pipes between invert and crown,
 //! manholes from invert to rim; a missing level leaves a gap.
 
-use redes_core::model::SIN_DATO;
-use redes_core::perfil::Perfil;
+use redes_core::api::SIN_DATO;
+use redes_core::api::perfil::Perfil;
 use rune::{Color, El, LineCap, Shadow, Shape, canvas, col, el, row, text};
 
 use crate::Screen;

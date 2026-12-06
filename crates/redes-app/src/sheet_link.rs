@@ -6,7 +6,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-use redes_core::family_sheet::{self, NO_SHEET, Sheet};
+use redes_core::api;
+use redes_core::api::familias::{NO_SHEET, Sheet};
 use rune::tok::type_;
 use rune::{El, row, text};
 
@@ -25,10 +26,10 @@ impl SheetLine {
         let Some(dir) = dir else {
             return SheetLine::Missing(format!(
                 "{NO_SHEET} (no se encontró {})",
-                family_sheet::SHEETS_DIR
+                api::familias::SHEETS_DIR
             ));
         };
-        match family_sheet::find_sheet(dir, family, subtype) {
+        match api::familias::find_sheet(dir, family, subtype) {
             Ok(Some(sheet)) => SheetLine::Found(sheet),
             Ok(None) => SheetLine::Missing(NO_SHEET.to_string()),
             Err(why) => SheetLine::Missing(format!("{NO_SHEET} ({why})")),
@@ -94,7 +95,7 @@ fn sheets_dir() -> Option<PathBuf> {
         .into_iter()
         .flatten()
         .collect();
-    family_sheet::sheets_dir_from(&starts)
+    api::familias::sheets_dir_from(&starts)
 }
 
 fn open_with_default_program(path: &Path) -> Result<(), String> {
@@ -116,7 +117,7 @@ mod tests {
     fn repo_sheets() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
-            .join(family_sheet::SHEETS_DIR)
+            .join(api::familias::SHEETS_DIR)
     }
 
     #[test]

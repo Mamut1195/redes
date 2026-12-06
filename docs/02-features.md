@@ -258,7 +258,7 @@ presentación: no cambia ningún dato, ni el DXF, ni las cantidades.
 | **Introspección**: **42 órdenes** (con el alias `capacidades`), **98 códigos** (78 `E_*` y 20 `W_*`) con su código de salida y descripción, familias con atributos y subtipos, formatos de entrada y salida, CRS admitidos y transformaciones, datums verticales, versión del motor (0.1.0) | hecho | `redes esquema [--familia X]` | §17 (lo que el esquema aún no dice) |
 | Opciones globales | hecho | `-p/--project` (o `REDES_PROJECT`, o el primer `*.redes` de la carpeta y sus padres), `--pretty`, `--dry-run` (valida y reporta sin escribir), `--quiet`, `--version` | — |
 | **Errores tipados**: el núcleo devuelve `RedesError` con su `ErrorCode` (mensaje «`E_X: mensaje`», ruta y pista); la CLI elige la pista con `match` sobre el código; una sola tabla da el código, su salida y su descripción en `redes esquema` (`E_TOPO_*` sale con 3, como el binario); `E_IO_NOT_FOUND`, `E_IO_PERMISSION` o `E_IO_FALLO` según lo que diga el sistema | usuario (D41 ratificada) | toda la CLI; `redes esquema` → `codigos_error` | F15-06, RD-T4c, D41 |
-| Fachada `redes_core::api`, canal único `Comando` → `aplicar` → `Evento`, lote `redes aplicar --comandos lote.json`; `--pretty` automático en terminal | ticket | — | F15-13, F15-14, D46, F16-12 |
+| Fachada `redes_core::api` (hecha el 06/12: la CLI y la app solo importan de ahí, F15-13a–c, D48), canal único `Comando` → `aplicar` → `Evento`, lote `redes aplicar --comandos lote.json`; `--pretty` automático en terminal | parcial | — | F15-13, F15-14, D46, D48, F16-12 |
 
 ### 12.2 Las 42 órdenes
 

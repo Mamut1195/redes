@@ -15,17 +15,15 @@
 
 use std::sync::Arc;
 
-use redes_core::model::Project;
-use redes_core::scene_lod::{Focus, SceneDetail};
-use redes_core::scene3d::{
-    self, DrawPlan, INSTANCE_BYTES, LodMemory, PlanOptions, Scene, VERTEX_BYTES,
+use redes_core::api::escena::pase3d::{
+    DrawPlan, Focus, INSTANCE_BYTES, LodMemory, PlanOptions, Scene, SceneDetail, VERTEX_BYTES,
 };
-use redes_core::terrain_contours::{self, ContourSet};
-use redes_core::terrain_lod::{LodView, SelectedTile};
-use redes_core::terrain_look::{GPU_UNIFORM_FLOATS, TerrainLook};
-use redes_core::terrain_quality::{SPARSE_COLOUR, SPARSE_OPACITY, SparseMask};
-use redes_core::terrain_tiles::{self, TILE_VERTEX_BYTES};
-use redes_core::works_window::{TRANSLUCENT_ALPHA, WorksMask, WorksStyle};
+use redes_core::api::escena::{TRANSLUCENT_ALPHA, WorksMask, WorksStyle};
+use redes_core::api::terreno::calidad::{SPARSE_COLOUR, SPARSE_OPACITY, SparseMask};
+use redes_core::api::terreno::curvas::ContourSet;
+use redes_core::api::terreno::teselas::TILE_VERTEX_BYTES;
+use redes_core::api::terreno::{GPU_UNIFORM_FLOATS, LodView, SelectedTile, TerrainLook};
+use redes_core::api::{self, Project};
 use rune::compose::{Compositor, Frame};
 use rune::render::EffectSite;
 
@@ -35,7 +33,7 @@ use crate::ortho_gpu::{self, PhotoTiles};
 use crate::surface_gpu::{SurfaceDraw, SurfaceFrame, SurfaceTiles};
 use crate::terrain_gpu::{self, Streaming, SurfaceRef, TerrainTiles};
 
-/// The instance transform is the one in `scene3d::Instance::apply`. Normals go through the
+/// The instance transform is the one in `api::escena::pase3d::Instance::apply`. Normals go through the
 /// inverse scale, so a stretched shaft is lit like the unstretched one.
 const SHADER: &str = r#"
 // The terrain's look is `TerrainLook::gpu_uniform` (redes-core): the light towards the sun and
@@ -113,7 +111,7 @@ struct TerrainOut {
     @location(2) plan: vec2<f32>,
 };
 
-// The octahedral normal of `terrain_tiles::encode_normal`.
+// The octahedral normal of `api::terreno::teselas::encode_normal`.
 fn oct_decode(e: vec2<f32>) -> vec3<f32> {
     var n = vec3<f32>(e.x, e.y, 1.0 - abs(e.x) - abs(e.y));
     let t = max(-n.z, 0.0);
@@ -438,7 +436,7 @@ impl Default for Geometry {
             view_proj: [0.0; 16],
             px_per_metre: 1.0,
             generation: 0,
-            budget: scene3d::GPU_BUDGET,
+            budget: api::escena::pase3d::GPU_BUDGET,
             terrain: None,
             lod_view: None,
             z_scale: 1.0,
@@ -459,20 +457,20 @@ impl Default for Geometry {
 
 impl Geometry {
     #[cfg(test)]
-    pub fn load(&mut self, p: &redes_core::model::Project, layers: redes_core::view::Layers) {
+    pub fn load(&mut self, p: &redes_core::api::Project, layers: redes_core::api::escena::Layers) {
         self.load_with_models(p, layers, &[], &Default::default(), &mut Default::default());
     }
 
     /// Solo la cámara: matriz con la exageración vertical alrededor de la cota del objetivo y el
     /// plan de dibujo (recorte y LOD) para ella.
-    pub fn set_camera(&mut self, cam: &redes_core::view::Camera) {
+    pub fn set_camera(&mut self, cam: &redes_core::api::escena::Camera) {
         let aspect = if cam.viewport[1] > 1.0 {
             cam.viewport[0] / cam.viewport[1]
         } else {
             1.6
         };
         self.view_proj = cam.matriz(aspect, cam.z_scale as f32);
-        self.px_per_metre = scene3d::px_per_metre(cam);
+        self.px_per_metre = api::escena::pase3d::px_per_metre(cam);
         self.z_scale = cam.z_scale as f32;
         self.focus = Some(Focus {
             point: cam.target,
@@ -482,7 +480,7 @@ impl Geometry {
             .terrain
             .as_ref()
             .or(self.surfaces_of.as_ref())
-            .map(|p| terrain_tiles::lod_view(cam, p.origin, self.detail.tolerance_px));
+            .map(|p| api::terreno::teselas::lod_view(cam, p.origin, self.detail.tolerance_px));
         self.contour_lift = self.lod_view.as_ref().map_or(0.0, |v| {
             (CONTOUR_LIFT_PX / (v.pixels_per_radian.max(1e-6) * cam.z_scale.max(1e-3))) as f32
         });
@@ -525,8 +523,10 @@ impl Geometry {
 
     /// Triangles each visible surface may draw: together they keep one surface's budget.
     pub fn surface_budget(&self) -> usize {
-        terrain_tiles::split_budget(self.detail.triangle_budget as u64, self.visible_surfaces())
-            as usize
+        api::terreno::teselas::split_budget(
+            self.detail.triangle_budget as u64,
+            self.visible_surfaces(),
+        ) as usize
     }
 
     /// The tiles the camera selects, once the pyramid is there.
@@ -554,7 +554,7 @@ impl Geometry {
             .and_then(|p| p.terrain.as_ref())
             .and_then(|t| t.pyramid())
             .map_or(0, |pyramid| {
-                terrain_tiles::selected_triangles(pyramid, &selected)
+                api::terreno::teselas::selected_triangles(pyramid, &selected)
             });
         let (Some(project), Some(view)) = (&self.surfaces_of, &self.lod_view) else {
             return reference;
@@ -565,7 +565,7 @@ impl Geometry {
             .filter_map(|d| SurfaceRef::Named(d.name.clone()).of(project)?.pyramid())
             .map(|pyramid| {
                 let chosen = terrain_gpu::select(pyramid, view, self.surface_budget());
-                terrain_tiles::selected_triangles(pyramid, &chosen)
+                api::terreno::teselas::selected_triangles(pyramid, &chosen)
             })
             .sum();
         reference + others
@@ -574,15 +574,15 @@ impl Geometry {
     /// Regenera la escena (solo cuando algo la cambia), con los modelos de la biblioteca.
     pub fn load_with_models(
         &mut self,
-        p: &redes_core::model::Project,
-        layers: redes_core::view::Layers,
+        p: &redes_core::api::Project,
+        layers: redes_core::api::escena::Layers,
         models: &[crate::modelos::Instancia],
-        pipes: &redes_core::pipe_layout::PipePieces,
-        pieces: &mut redes_core::mallas::CachePiezas,
+        pipes: &redes_core::api::escena::PipePieces,
+        pieces: &mut redes_core::api::escena::CachePiezas,
     ) {
-        let placed: Vec<scene3d::PlacedModel> = models
+        let placed: Vec<api::escena::pase3d::PlacedModel> = models
             .iter()
-            .map(|m| scene3d::PlacedModel {
+            .map(|m| api::escena::pase3d::PlacedModel {
                 position: m.pos,
                 mesh: Arc::clone(&m.malla),
                 reduced: Some(Arc::clone(&m.reducida)),
@@ -590,7 +590,7 @@ impl Geometry {
                 replaces: Some(m.nodo),
             })
             .collect();
-        let without_terrain = redes_core::view::Layers {
+        let without_terrain = redes_core::api::escena::Layers {
             terreno: false,
             ..layers
         };
@@ -614,7 +614,7 @@ impl Geometry {
             detail: SceneDetail::of_level(self.detail.triangle_budget, self.detail.tolerance_px),
             focus: self.focus,
         };
-        self.plan = Arc::new(scene3d::plan_with(
+        self.plan = Arc::new(api::escena::pase3d::plan_with(
             &self.scene,
             &self.view_proj,
             self.px_per_metre,
@@ -748,11 +748,11 @@ const WINDOW_SLOT: usize = 24 + GPU_UNIFORM_FLOATS;
 
 /// Tope de la escena para un dispositivo cuyo `max_buffer_size` es `limit`.
 ///
-/// La escena entera (vértices + índices + instancias) no pasa de `scene3d::GPU_BUDGET`, así que
+/// La escena entera (vértices + índices + instancias) no pasa de `api::escena::pase3d::GPU_BUDGET`, así que
 /// tampoco pasa ninguno de sus búferes. Antes el tope era 512 MB fijo y una GPU con 256 MB
 /// entraba en pánico al crear el búfer con ~5k pozos.
 pub fn device_budget(limit: u64) -> u64 {
-    let budget = limit.min(scene3d::GPU_BUDGET);
+    let budget = limit.min(api::escena::pase3d::GPU_BUDGET);
     (budget / 4 * 4).max(4)
 }
 
@@ -1396,7 +1396,7 @@ impl Compositor3d {
         if self.photo.as_ref().is_none_or(|t| t.key() != key) {
             self.photo = Some(PhotoTiles::new(device, &r.photo_layout, store, &key));
         }
-        let view = redes_core::ortho_lod::PhotoView::new(
+        let view = redes_core::api::ortofoto::PhotoView::new(
             view,
             f64::from(snap.z_scale),
             view.tolerance_px,
@@ -1609,13 +1609,13 @@ impl Compositor3d {
             vw as f32,
             vh as f32,
             0.0,
-            terrain_contours::INDEX_WIDTH_PX,
-            terrain_contours::INTERMEDIATE_WIDTH_PX,
-            terrain_contours::INDEX_OPACITY,
-            terrain_contours::INTERMEDIATE_OPACITY,
-            terrain_contours::LINE_COLOUR[0],
-            terrain_contours::LINE_COLOUR[1],
-            terrain_contours::LINE_COLOUR[2],
+            api::terreno::curvas::INDEX_WIDTH_PX,
+            api::terreno::curvas::INTERMEDIATE_WIDTH_PX,
+            api::terreno::curvas::INDEX_OPACITY,
+            api::terreno::curvas::INTERMEDIATE_OPACITY,
+            api::terreno::curvas::LINE_COLOUR[0],
+            api::terreno::curvas::LINE_COLOUR[1],
+            api::terreno::curvas::LINE_COLOUR[2],
             1.0,
         ]);
         queue.write_buffer(&r.uniform, 0, bytemap(&uniform));
@@ -1712,8 +1712,8 @@ impl Compositor3d {
 
 /// One visible surface's share of the GPU's tile cache (F21-07).
 fn surface_cache_budget(max_buffer: u64, visible_surfaces: usize) -> u64 {
-    terrain_tiles::split_budget(
-        terrain_tiles::tile_cache_budget(max_buffer),
+    api::terreno::teselas::split_budget(
+        api::terreno::teselas::tile_cache_budget(max_buffer),
         visible_surfaces,
     )
 }
@@ -1885,7 +1885,7 @@ fn contour_pipeline(
             entry_point: Some("vs_contour"),
             compilation_options: Default::default(),
             buffers: &[Some(wgpu::VertexBufferLayout {
-                array_stride: terrain_contours::SEGMENT_BYTES as u64,
+                array_stride: api::terreno::curvas::SEGMENT_BYTES as u64,
                 step_mode: wgpu::VertexStepMode::Instance,
                 attributes: &SEGMENT,
             })],
@@ -1952,8 +1952,8 @@ mod tests {
     use super::{Geometry, device_budget};
 
     const MB: u64 = 1024 * 1024;
-    use redes_core::scene3d::{GPU_BUDGET, Scene};
-    use redes_core::view::Layers;
+    use redes_core::api::escena::Layers;
+    use redes_core::api::escena::pase3d::{GPU_BUDGET, Scene};
 
     /// The budget comes from the device (P0): with `max_buffer_size` = 256 MB no buffer goes
     /// over 256 MB, and a scene over that budget is trimmed with a warning. The budget used to be
@@ -1967,7 +1967,7 @@ mod tests {
         assert!(device_budget(MB) <= MB);
         assert_eq!(device_budget(u64::MAX), GPU_BUDGET);
 
-        let p = redes_core::demo_city::ciudad().unwrap();
+        let p = redes_core::api::demos::ciudad().unwrap();
         let mut pieces = Default::default();
         let whole = Scene::build(&p, Layers::default(), &[], &mut pieces, GPU_BUDGET);
         let small = device_budget(whole.requested_bytes / 2);
@@ -1979,8 +1979,8 @@ mod tests {
     /// Apagar una capa reduce lo que se dibuja, y lo que el plan dibuja está en los búferes.
     #[test]
     fn layers_reduce_what_is_drawn() {
-        let p = redes_core::demo_city::ciudad().unwrap();
-        let mut cam = redes_core::view::Camera {
+        let p = redes_core::api::demos::ciudad().unwrap();
+        let mut cam = redes_core::api::escena::Camera {
             viewport: [900.0, 600.0],
             ..Default::default()
         };
@@ -2012,8 +2012,8 @@ mod tests {
     /// draws fewer triangles than the finest, every visible object still drawn.
     #[test]
     fn the_detail_level_drives_the_network_levels() {
-        let p = redes_core::demo_city::ciudad().unwrap();
-        let mut cam = redes_core::view::Camera {
+        let p = redes_core::api::demos::ciudad().unwrap();
+        let mut cam = redes_core::api::escena::Camera {
             viewport: [900.0, 600.0],
             ..Default::default()
         };
@@ -2043,10 +2043,10 @@ mod tests {
     /// points); the terrain goes as the tiles the camera selects, and only with its layer on.
     #[test]
     fn the_terrain_goes_as_selected_tiles_not_in_the_scene() {
-        let p = std::sync::Arc::new(redes_core::demo_city::ciudad().unwrap());
+        let p = std::sync::Arc::new(redes_core::api::demos::ciudad().unwrap());
         let t = p.terrain.as_ref().expect("the city has a terrain");
         t.ensure_pyramid();
-        let mut cam = redes_core::view::Camera {
+        let mut cam = redes_core::api::escena::Camera {
             viewport: [900.0, 600.0],
             ..Default::default()
         };
@@ -2073,7 +2073,9 @@ mod tests {
         let selected = with.terrain_selection();
         assert!(!selected.is_empty(), "the camera selects terrain tiles");
         assert!(with.terrain_triangles() > 0);
-        assert!(with.terrain_triangles() <= redes_core::terrain_tiles::TERRAIN_TRIANGLE_BUDGET);
+        assert!(
+            with.terrain_triangles() <= redes_core::api::terreno::teselas::TERRAIN_TRIANGLE_BUDGET
+        );
         assert!(
             without.terrain_selection().is_empty(),
             "layer off: no tiles"
@@ -2085,8 +2087,8 @@ mod tests {
     /// Rebuilding without changes in the pieces generates none (F14-06).
     #[test]
     fn the_second_rebuild_generates_no_pieces() {
-        let p = redes_core::demo_city::ciudad().unwrap();
-        let mut pieces = redes_core::mallas::CachePiezas::default();
+        let p = redes_core::api::demos::ciudad().unwrap();
+        let mut pieces = redes_core::api::escena::CachePiezas::default();
         let mut g = Geometry::default();
         g.load_with_models(&p, Layers::default(), &[], &Default::default(), &mut pieces);
         let first = pieces.generadas();
@@ -2106,8 +2108,8 @@ mod tests {
     /// if the camera moves; the plan follows the camera. A new scene is uploaded again.
     #[test]
     fn a_still_scene_is_not_uploaded_again() {
-        let p = redes_core::demo::project().unwrap();
-        let mut cam = redes_core::view::Camera {
+        let p = redes_core::api::demos::project().unwrap();
+        let mut cam = redes_core::api::escena::Camera {
             viewport: [900.0, 600.0],
             ..Default::default()
         };
@@ -2143,7 +2145,7 @@ mod tests {
     /// `z_scale` k matrix lands where the exaggerated vertex landed with the scale-1 matrix.
     #[test]
     fn vertical_exaggeration_lives_in_the_matrix() {
-        let cam = redes_core::view::Camera {
+        let cam = redes_core::api::escena::Camera {
             viewport: [900.0, 600.0],
             target: [10.0, -4.0, 2500.0],
             distance: 80.0,
@@ -2173,18 +2175,18 @@ mod tests {
     }
 
     /// A four-sided hill 200 m across, its terrain pyramid built.
-    fn hill() -> std::sync::Arc<redes_core::model::Project> {
-        let mut p = redes_core::model::Project::new("colina", "EPSG:32717");
+    fn hill() -> std::sync::Arc<redes_core::api::Project> {
+        let mut p = redes_core::api::Project::new("colina", "EPSG:32717");
         let points = (0..41)
             .flat_map(|j| {
                 (0..41).map(move |i| {
                     let (x, y) = (i as f64 * 5.0, j as f64 * 5.0);
                     let d = (x - 100.0).abs().max((y - 100.0).abs());
-                    redes_core::terrain::SurfacePoint::new(x, y, 140.0 - d * 0.4)
+                    redes_core::api::terreno::SurfacePoint::new(x, y, 140.0 - d * 0.4)
                 })
             })
             .collect();
-        let t = redes_core::terrain::Terrain::build("colina", points);
+        let t = redes_core::api::terreno::Terrain::build("colina", points);
         t.ensure_pyramid();
         p.terrain = Some(t);
         std::sync::Arc::new(p)
@@ -2194,7 +2196,7 @@ mod tests {
 
     /// The hill seen in plan by the 3D pass on the software adapter (WARP), as luminance per pixel
     /// row by row; `None` without an adapter.
-    fn render_hill(look: redes_core::terrain_look::TerrainLook) -> Option<Vec<f32>> {
+    fn render_hill(look: redes_core::api::terreno::TerrainLook) -> Option<Vec<f32>> {
         let pixels = render_plan(
             &hill(),
             look,
@@ -2212,8 +2214,8 @@ mod tests {
     #[derive(Default)]
     struct Extras {
         works: Option<(
-            std::sync::Arc<redes_core::works_window::WorksMask>,
-            redes_core::works_window::WorksStyle,
+            std::sync::Arc<redes_core::api::escena::WorksMask>,
+            redes_core::api::escena::WorksStyle,
         )>,
         /// Contours at this interval, every line an index line.
         contours_m: Option<f64>,
@@ -2226,8 +2228,8 @@ mod tests {
     /// `p` seen in plan from above its middle by the 3D pass on the software adapter (WARP) into
     /// a `format` target, as the bytes of each pixel row by row; `None` without an adapter.
     fn render_plan(
-        p: &std::sync::Arc<redes_core::model::Project>,
-        mut look: redes_core::terrain_look::TerrainLook,
+        p: &std::sync::Arc<redes_core::api::Project>,
+        mut look: redes_core::api::terreno::TerrainLook,
         format: wgpu::TextureFormat,
         extras: Extras,
     ) -> Option<Vec<[u8; 4]>> {
@@ -2266,7 +2268,7 @@ mod tests {
             look.contours.shown = true;
             look.contours.interval_m = m;
             look.contours.index_every = 1;
-            std::sync::Arc::new(redes_core::terrain_contours::ContourSet::new(t, m).unwrap())
+            std::sync::Arc::new(redes_core::api::terreno::curvas::ContourSet::new(t, m).unwrap())
         });
         let (works, style) = match extras.works {
             Some((mask, style)) => (Some(mask), style),
@@ -2278,7 +2280,7 @@ mod tests {
             contours,
             ..Default::default()
         };
-        let cam = redes_core::view::Camera {
+        let cam = redes_core::api::escena::Camera {
             target: [100.0, 100.0, 120.0],
             azimuth: -90.0,
             elevation: 89.0,
@@ -2294,8 +2296,8 @@ mod tests {
         c.prepare_works_window(&device, &queue, works.as_ref(), style);
         let density = extras.density_m.map(|m| {
             let t = p.terrain.as_ref().expect("a terrain");
-            let origin = redes_core::geom::P2::new(p.origin.x, p.origin.y);
-            std::sync::Arc::new(redes_core::terrain_quality::SparseMask::build(
+            let origin = redes_core::api::P2::new(p.origin.x, p.origin.y);
+            std::sync::Arc::new(redes_core::api::terreno::calidad::SparseMask::build(
                 t, origin, m, 512,
             ))
         });
@@ -2383,17 +2385,17 @@ mod tests {
     }
 
     /// The hill with a level platform over its middle as a second surface (F21-07).
-    fn hill_with_platform() -> std::sync::Arc<redes_core::model::Project> {
+    fn hill_with_platform() -> std::sync::Arc<redes_core::api::Project> {
         let mut p = (*hill()).clone();
         let points = (0..9)
             .flat_map(|j| {
                 (0..9).map(move |i| {
                     let (x, y) = (60.0 + i as f64 * 10.0, 60.0 + j as f64 * 10.0);
-                    redes_core::terrain::SurfacePoint::new(x, y, 150.0)
+                    redes_core::api::terreno::SurfacePoint::new(x, y, 150.0)
                 })
             })
             .collect();
-        let platform = redes_core::terrain::Terrain::build("proyectada", points);
+        let platform = redes_core::api::terreno::Terrain::build("proyectada", points);
         platform.ensure_pyramid();
         p.other_surfaces.push(platform);
         std::sync::Arc::new(p)
@@ -2406,7 +2408,7 @@ mod tests {
         let p = hill_with_platform();
         let draw = crate::surface_gpu::SurfaceDraw {
             name: "proyectada".into(),
-            colour: redes_core::surfaces::surface_colour(0),
+            colour: redes_core::api::terreno::surface_colour(0),
         };
         let mut g = Geometry::default();
         let whole = g.detail.triangle_budget;
@@ -2426,14 +2428,14 @@ mod tests {
     /// the ground around it as it was; hidden, it is not drawn at all.
     #[test]
     fn another_surface_tints_the_ground_in_its_colour() {
-        use redes_core::terrain_look::{Ramp, TerrainLook};
+        use redes_core::api::terreno::{Ramp, TerrainLook};
         let look = TerrainLook {
             shading: false,
             ramp: Ramp::None,
             ..TerrainLook::default()
         };
         let p = hill_with_platform();
-        let colour = redes_core::surfaces::surface_colour(0);
+        let colour = redes_core::api::terreno::surface_colour(0);
         let shown = Extras {
             surfaces: vec![crate::surface_gpu::SurfaceDraw {
                 name: "proyectada".into(),
@@ -2467,7 +2469,7 @@ mod tests {
     /// into an sRGB one. Written raw they were darker and more saturated.
     #[test]
     fn the_gpu_pass_shows_the_colours_of_the_painter() {
-        use redes_core::terrain_look::{Ramp, TerrainLook};
+        use redes_core::api::terreno::{Ramp, TerrainLook};
         let look = TerrainLook {
             shading: false,
             ramp: Ramp::None,
@@ -2504,7 +2506,7 @@ mod tests {
     /// and no ramp the faces are one colour.
     #[test]
     fn the_gpu_pass_shades_the_terrain_by_the_light() {
-        use redes_core::terrain_look::{Ramp, TerrainLook};
+        use redes_core::api::terreno::{Ramp, TerrainLook};
         let Some(lit) = render_hill(TerrainLook {
             ramp: Ramp::None,
             ..TerrainLook::default()
@@ -2535,8 +2537,8 @@ mod tests {
     }
 
     /// The camera of `render_plan`, to find where a point of the hill lands on the image.
-    fn plan_camera() -> redes_core::view::Camera {
-        redes_core::view::Camera {
+    fn plan_camera() -> redes_core::api::escena::Camera {
+        redes_core::api::escena::Camera {
             target: [100.0, 100.0, 120.0],
             azimuth: -90.0,
             elevation: 89.0,
@@ -2552,8 +2554,8 @@ mod tests {
     /// hill is the same as without the window.
     #[test]
     fn the_works_window_leaves_out_the_ground_over_the_works() {
-        use redes_core::terrain_look::{Ramp, TerrainLook};
-        use redes_core::works_window::{Footprint, WorksMask};
+        use redes_core::api::escena::{Footprint, WorksMask};
+        use redes_core::api::terreno::{Ramp, TerrainLook};
         let look = TerrainLook {
             shading: false,
             ramp: Ramp::None,
@@ -2572,7 +2574,7 @@ mod tests {
             return;
         };
         let hole = Extras {
-            works: Some((mask, redes_core::works_window::WorksStyle::Hole)),
+            works: Some((mask, redes_core::api::escena::WorksStyle::Hole)),
             ..Extras::default()
         };
         let opened = render_plan(&hill(), look, format, hole).expect("the adapter was there");
@@ -2624,15 +2626,15 @@ mod tests {
     }
 
     /// The hill with an orthophoto at 1 m/px over all of it: red west of x = 100, blue east.
-    fn photographed_hill(name: &str) -> std::sync::Arc<redes_core::model::Project> {
-        use redes_core::orthophoto::{OrthoRequest, import_orthophoto};
+    fn photographed_hill(name: &str) -> std::sync::Arc<redes_core::api::Project> {
+        use redes_core::api::ortofoto::{OrthoRequest, import_orthophoto};
         let dir =
             std::env::temp_dir().join(format!("redes-gpu-orto-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let png = dir.join("orto.png");
-        redes_core::ortho_file::RgbaImage::from_fn(200, 200, |x, _| {
-            redes_core::ortho_file::Rgba(if x < 100 {
+        redes_core::api::ortofoto::RgbaImage::from_fn(200, 200, |x, _| {
+            redes_core::api::ortofoto::Rgba(if x < 100 {
                 [200, 30, 30, 255]
             } else {
                 [30, 30, 200, 255]
@@ -2649,7 +2651,7 @@ mod tests {
         let req = OrthoRequest {
             image: png,
             world: None,
-            crs: redes_core::ingest::SourceCrs {
+            crs: redes_core::api::importar::SourceCrs {
                 crs: Some(LOCAL_UTM.into()),
                 ..Default::default()
             },
@@ -2699,10 +2701,10 @@ mod tests {
         );
     }
 
-    fn flat_look() -> redes_core::terrain_look::TerrainLook {
-        redes_core::terrain_look::TerrainLook {
+    fn flat_look() -> redes_core::api::terreno::TerrainLook {
+        redes_core::api::terreno::TerrainLook {
             shading: false,
-            ramp: redes_core::terrain_look::Ramp::None,
+            ramp: redes_core::api::terreno::Ramp::None,
             ..Default::default()
         }
     }
@@ -2721,7 +2723,7 @@ mod tests {
     /// ground nor the canvas; outside the window nothing changes.
     #[test]
     fn the_works_window_is_translucent_by_default() {
-        use redes_core::works_window::{Footprint, TRANSLUCENT_ALPHA, WorksMask, WorksStyle};
+        use redes_core::api::escena::{Footprint, TRANSLUCENT_ALPHA, WorksMask, WorksStyle};
         let square = Footprint {
             centre: [100.0, 100.0],
             axis: [1.0, 0.0],
@@ -2768,7 +2770,7 @@ mod tests {
     /// through them all.
     #[test]
     fn the_works_window_edge_has_no_steps() {
-        use redes_core::works_window::{Footprint, WorksMask, WorksStyle};
+        use redes_core::api::escena::{Footprint, WorksMask, WorksStyle};
         let slanted = Footprint {
             centre: [100.0, 100.0],
             axis: [0.866, 0.5],
@@ -2873,7 +2875,7 @@ mod tests {
     }
 
     /// The hill with a 60 m patch where no point was taken.
-    fn sparse_hill() -> std::sync::Arc<redes_core::model::Project> {
+    fn sparse_hill() -> std::sync::Arc<redes_core::api::Project> {
         let mut p = (*hill()).clone();
         let t = p.terrain.as_ref().unwrap();
         let points = t
@@ -2882,7 +2884,7 @@ mod tests {
             .copied()
             .filter(|q| !((125.0..175.0).contains(&q.e) && (45.0..95.0).contains(&q.n)))
             .collect();
-        let t = redes_core::terrain::Terrain::build("colina-escasa", points);
+        let t = redes_core::api::terreno::Terrain::build("colina-escasa", points);
         t.ensure_pyramid();
         p.terrain = Some(t);
         std::sync::Arc::new(p)
@@ -2941,8 +2943,8 @@ mod tests {
     #[test]
     fn the_gpu_pass_smooths_the_sparse_zone_and_nothing_else() {
         let format = wgpu::TextureFormat::Rgba8Unorm;
-        let shaded = redes_core::terrain_look::TerrainLook::default();
-        let smoothed_look = redes_core::terrain_look::TerrainLook {
+        let shaded = redes_core::api::terreno::TerrainLook::default();
+        let smoothed_look = redes_core::api::terreno::TerrainLook {
             smoothing: true,
             ..shaded
         };
@@ -2977,7 +2979,7 @@ mod tests {
             "the gap is drawn smoothed: {gap_changed} of 25"
         );
 
-        let flat_smoothed = redes_core::terrain_look::TerrainLook {
+        let flat_smoothed = redes_core::api::terreno::TerrainLook {
             smoothing: true,
             ..flat_look()
         };

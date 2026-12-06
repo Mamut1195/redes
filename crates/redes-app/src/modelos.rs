@@ -8,13 +8,11 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use redes_core::bake::model_placement;
-use redes_core::biblioteca::{Biblioteca, Entrada};
-use redes_core::gltf::Vertice;
-use redes_core::model::{ElementId, Node, Project};
-use redes_core::parts::{Material, Mesh, Parte};
-use redes_core::pipe_layout::{PipePieces, PipeSegment};
-use redes_core::view::{ModelPiece, ModelPieces};
+use redes_core::api::biblioteca::{Biblioteca, Entrada, Vertice, model_placement};
+use redes_core::api::escena::{
+    Material, Mesh, ModelPiece, ModelPieces, Parte, PipePieces, PipeSegment,
+};
+use redes_core::api::{ElementId, Node, Project};
 
 /// Malla de una pieza, ya en el espacio del proyecto (Z arriba, metros).
 pub type Malla = Arc<Vec<Vertice>>;
@@ -38,14 +36,14 @@ pub struct Cache {
 }
 
 impl Cache {
-    /// The simple level of a piece ([`redes_core::scene_lod::reduced_model`]), computed once per
+    /// The simple level of a piece ([`redes_core::api::escena::pase3d::reduced_model`]), computed once per
     /// piece: the scene is rebuilt on every edit, the reduction is not.
     pub fn reduced(&mut self, pieza: &Entrada, malla: &Malla) -> Malla {
         if let Some(m) = self.reduced.get(&pieza.id) {
             return Arc::clone(m);
         }
         self.reductions += 1;
-        let reduced = Arc::new(redes_core::scene_lod::reduced_model(malla));
+        let reduced = Arc::new(redes_core::api::escena::pase3d::reduced_model(malla));
         self.reduced.insert(pieza.id.clone(), Arc::clone(&reduced));
         reduced
     }
@@ -155,7 +153,7 @@ impl Cache {
 /// The core reader already turns glTF's Y up into Z up; swapping the axes again here laid every
 /// Blender piece on its side (F17-03).
 pub fn malla_de_glb(bytes: &[u8]) -> Option<Vec<Vertice>> {
-    let tris = redes_core::biblioteca::triangulos_de_glb(bytes).ok()?;
+    let tris = redes_core::api::biblioteca::triangulos_de_glb(bytes).ok()?;
     let mut out = Vec::with_capacity(tris.len() * 3);
     for t in &tris {
         let pos = t.pos.map(|q| [q[0] as f32, q[1] as f32, q[2] as f32]);
@@ -323,7 +321,7 @@ pub fn tuberias(p: &Project, carpeta: &Path, bib: &Biblioteca, cache: &mut Cache
         if !m.pieza.anclas.is_empty() {
             out.node_anchors.insert(
                 m.nodo.id,
-                redes_core::bake::piece_anchors(p, m.nodo, m.pieza),
+                redes_core::api::biblioteca::piece_anchors(p, m.nodo, m.pieza),
             );
         }
     }
@@ -398,7 +396,7 @@ mod tests {
                 });
             }
         }
-        redes_core::gltf::glb_desde_vertices(&std::collections::BTreeMap::from([(
+        redes_core::api::biblioteca::glb_desde_vertices(&std::collections::BTreeMap::from([(
             "modelo".to_string(),
             verts,
         )]))
@@ -408,19 +406,19 @@ mod tests {
     fn proyecto_con_dos_valvulas() -> Project {
         let mut p = Project::new("modelos", "EPSG:32717");
         for (i, code) in ["VL-1", "VL-2"].iter().enumerate() {
-            let mut n = redes_core::model::Node {
-                id: redes_core::model::ElementId::new(0, 0),
+            let mut n = redes_core::api::Node {
+                id: redes_core::api::ElementId::new(0, 0),
                 family: "agua.valvula".into(),
                 ty: "compuerta".into(),
                 code: (*code).into(),
-                pos: redes_core::geom::P2::new(10.0 * i as f64, 0.0),
+                pos: redes_core::api::P2::new(10.0 * i as f64, 0.0),
                 z_terrain: 2500.0,
                 z_rim: 2501.0,
                 z_invert: 2500.0,
                 attrs: Default::default(),
                 datos: Default::default(),
                 modelo: Some("cubo".into()),
-                estado: redes_core::model::EstadoObjeto::Pendiente,
+                estado: redes_core::api::EstadoObjeto::Pendiente,
                 observaciones: Vec::new(),
                 deleted: false,
                 sin_dato: Vec::new(),
@@ -503,7 +501,7 @@ mod tests {
             n.pos.x += 758_000.0;
             n.pos.y += 9_797_000.0;
         }
-        p.origin = redes_core::geom::P2::new(758_000.0, 9_797_000.0);
+        p.origin = redes_core::api::P2::new(758_000.0, 9_797_000.0);
         let mut cache = Cache::default();
         let inst = instancias(&p, &dir, &bib, &mut cache);
         assert!(
@@ -543,7 +541,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("redes-modelos5-{}", std::process::id()));
         let mut bib = biblioteca_temporal(&dir);
         bib.piezas[0].anclas = std::collections::BTreeMap::from([(
-            redes_core::biblioteca::ANCLA_SOLERA.to_string(),
+            redes_core::api::biblioteca::ANCLA_SOLERA.to_string(),
             [0.0f32, 0.0, 0.2],
         )]);
         let p = proyecto_con_dos_valvulas();
@@ -574,27 +572,28 @@ mod tests {
     #[test]
     fn a_z_up_mesh_comes_back_z_up() {
         // Written Z up (the writer turns it to glTF's Y up), read back Z up: no second swap.
-        let glb = redes_core::gltf::glb_desde_vertices(&std::collections::BTreeMap::from([(
-            "modelo".to_string(),
-            vec![
-                Vertice {
-                    pos: [0.0, 0.0, 0.0],
-                    normal: [0.0, 0.0, 1.0],
-                    color: [1.0, 0.0, 0.0],
-                },
-                Vertice {
-                    pos: [1.0, 0.0, 0.0],
-                    normal: [0.0, 0.0, 1.0],
-                    color: [1.0, 0.0, 0.0],
-                },
-                Vertice {
-                    pos: [0.0, 0.0, 2.0],
-                    normal: [0.0, 0.0, 1.0],
-                    color: [1.0, 0.0, 0.0],
-                },
-            ],
-        )]))
-        .expect("fits in a .glb");
+        let glb =
+            redes_core::api::biblioteca::glb_desde_vertices(&std::collections::BTreeMap::from([(
+                "modelo".to_string(),
+                vec![
+                    Vertice {
+                        pos: [0.0, 0.0, 0.0],
+                        normal: [0.0, 0.0, 1.0],
+                        color: [1.0, 0.0, 0.0],
+                    },
+                    Vertice {
+                        pos: [1.0, 0.0, 0.0],
+                        normal: [0.0, 0.0, 1.0],
+                        color: [1.0, 0.0, 0.0],
+                    },
+                    Vertice {
+                        pos: [0.0, 0.0, 2.0],
+                        normal: [0.0, 0.0, 1.0],
+                        color: [1.0, 0.0, 0.0],
+                    },
+                ],
+            )]))
+            .expect("fits in a .glb");
         let malla = malla_de_glb(&glb).expect("malla");
         assert_eq!(malla.len(), 3);
         let alto = malla.iter().map(|v| v.pos[2]).fold(f32::MIN, f32::max);

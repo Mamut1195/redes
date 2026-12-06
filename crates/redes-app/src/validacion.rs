@@ -2,10 +2,9 @@
 //! del proyecto (o los de referencia) y lista los hallazgos; un clic en uno selecciona el objeto
 //! y lleva la cámara a su ubicación. Es lo mismo que `redes validar` en la CLI.
 
-use redes_core::geom::{P2, P3, closest_on_segment};
-use redes_core::model::Project;
-use redes_core::validar::{self, Hallazgo, Informe, Severidad};
-use redes_core::view::Camera;
+use redes_core::api::escena::Camera;
+use redes_core::api::validar::{Hallazgo, Informe, Severidad};
+use redes_core::api::{self, P2, P3, Project, closest_on_segment};
 use rune::tok::type_;
 use rune::{El, col, el, row, text};
 
@@ -40,7 +39,7 @@ impl State {
     /// Valida el proyecto tal como está ahora.
     pub fn validar(&mut self) {
         let reglas = self.project.reglas_validacion.clone().unwrap_or_default();
-        let informe = validar::validar(&self.project, &reglas, None);
+        let informe = api::validar::validar(&self.project, &reglas, None);
         self.aviso = Some(format!(
             "Validación: {} incumplen, {} no evaluables",
             informe.incumplen(),
@@ -115,7 +114,7 @@ fn finding_point(p: &Project, h: &Hallazgo) -> Option<P3> {
 
 /// Where a node's piece is: at the end of the pipe nearest to it (a valve or a fitting sits on
 /// its pipes, below the cover height the plan gives), else at its invert.
-fn node_height(p: &Project, n: &redes_core::model::Node) -> f64 {
+fn node_height(p: &Project, n: &redes_core::api::Node) -> f64 {
     p.tramos_de(n.id)
         .flat_map(|l| [l.path.first(), l.path.last()])
         .flatten()
@@ -219,7 +218,7 @@ const MARKER_COLOR: rune::Color = rune::Color {
 
 /// Camera distance that shows the finding's objects whole: a tight curve of a few metres is seen
 /// up close, a long link from afar.
-fn framing_distance(p: &redes_core::model::Project, codes: &[String]) -> f64 {
+fn framing_distance(p: &redes_core::api::Project, codes: &[String]) -> f64 {
     let points = codes.iter().flat_map(|c| {
         let node = p.node_by_code(c).map(|n| n.pos);
         let path = p
@@ -557,7 +556,7 @@ mod tests {
         let mut st = State::new();
         // Un pozo demasiado profundo para tener al menos un hallazgo con ubicación.
         let mut p = (*st.project).clone();
-        p.reglas_validacion = Some(redes_core::base::ReglasValidacion {
+        p.reglas_validacion = Some(redes_core::api::ReglasValidacion {
             profundidad_max_pozo_m: 0.1,
             ..Default::default()
         });
@@ -618,7 +617,7 @@ mod tests {
     #[test]
     fn the_listed_finding_names_its_threshold_source() {
         let mut h = finding("profundidad_pozo", Severidad::Aviso, "PZ-01");
-        h.threshold_source = validar::REDES_REFERENCE.into();
+        h.threshold_source = api::validar::REDES_REFERENCE.into();
         assert_eq!(threshold_line(&h), "umbral: referencia de Redes, no norma");
     }
 
@@ -761,8 +760,8 @@ mod tests {
         );
     }
 
-    fn finding(rule: &str, severity: Severidad, code: &str) -> validar::Hallazgo {
-        validar::Hallazgo {
+    fn finding(rule: &str, severity: Severidad, code: &str) -> api::validar::Hallazgo {
+        api::validar::Hallazgo {
             regla: rule.into(),
             severidad: severity,
             objetos: vec![code.into()],
@@ -812,7 +811,7 @@ mod tests {
     fn at_last_failure(tag_above: bool) -> (Runtime<State>, usize) {
         let mut st = State::new();
         let mut p = (*st.project).clone();
-        p.reglas_validacion = Some(redes_core::base::ReglasValidacion {
+        p.reglas_validacion = Some(redes_core::api::ReglasValidacion {
             profundidad_max_pozo_m: 0.1,
             ..Default::default()
         });
