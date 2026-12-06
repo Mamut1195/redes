@@ -5,12 +5,9 @@
 use std::path::PathBuf;
 
 use clap::Args;
-use redes_core::diff::Opciones;
-use redes_core::envelope::Envelope;
-use redes_core::error::{ErrorCode, RedesError};
-use redes_core::model::Project;
-use redes_core::redes_err;
-use redes_core::reimportar::{Formato, Informe, preparar};
+use redes_core::api::diferencias::Opciones;
+use redes_core::api::reimportar::{Formato, Informe, preparar};
+use redes_core::api::{Envelope, ErrorCode, Project, RedesError, redes_err};
 use serde_json::json;
 
 pub const CMD: &str = "importar.reimportar";
@@ -104,13 +101,13 @@ pub fn ejecutar(p: &mut Project, a: &ReimportarArgs, dry: bool) -> Envelope {
 fn delivered_terrain_quality(
     informe: &Informe,
     entrega: &Project,
-    quality: &redes_core::terrain_quality::QualityOptions,
-) -> Option<redes_core::terrain_quality::SurveyQuality> {
+    quality: &redes_core::api::terreno::calidad::QualityOptions,
+) -> Option<redes_core::api::terreno::calidad::SurveyQuality> {
     if informe.importacion.puntos_terreno == 0 {
         return None;
     }
     let terrain = entrega.terrain.as_ref()?;
-    Some(redes_core::terrain_quality::assess(
+    Some(redes_core::api::terreno::calidad::assess(
         terrain,
         quality,
         Default::default(),

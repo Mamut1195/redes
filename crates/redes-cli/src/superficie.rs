@@ -2,8 +2,7 @@
 //! `redes_core::surfaces`; here are the arguments and the envelope.
 
 use clap::Subcommand;
-use redes_core::envelope::{Diagnostic, Envelope, Severity};
-use redes_core::model::Project;
+use redes_core::api::{Diagnostic, Envelope, Project, Severity};
 use serde_json::json;
 
 #[derive(Subcommand)]

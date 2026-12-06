@@ -5,9 +5,8 @@
 
 use std::path::PathBuf;
 
-use redes_core::acta::Acta;
-use redes_core::envelope::{Diagnostic, Envelope, Severity};
-use redes_core::model::Project;
+use redes_core::api::acta::Acta;
+use redes_core::api::{Diagnostic, Envelope, Project, Severity};
 use serde_json::json;
 
 #[derive(clap::Args)]
@@ -50,7 +49,7 @@ pub fn ejecutar(p: &Project, a: &ActaArgs, dry: bool) -> Envelope {
         }
     };
 
-    let acta = Acta::de(p, redes_core::acta::ahora());
+    let acta = Acta::de(p, redes_core::api::acta::ahora());
     let mut env = Envelope::ok("acta");
     let mut escrito = None;
     if let (Some(salida), Some(f)) = (&a.salida, formato) {

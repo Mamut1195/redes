@@ -2,10 +2,8 @@
 
 use std::path::Path;
 
-use redes_core::diff::{Clase, Opciones, a_csv, comparar};
-use redes_core::envelope::Envelope;
-use redes_core::error::RedesError;
-use redes_core::redes_err;
+use redes_core::api::diferencias::{Clase, Opciones, a_csv, comparar};
+use redes_core::api::{Envelope, RedesError, redes_err};
 use serde_json::json;
 
 const CMD: &str = "proyecto.diff";
@@ -43,11 +41,11 @@ pub fn ejecutar(
             "--tolerancia-pos debe ser un numero >= 0"
         ));
     }
-    let pa = match redes_core::project_io::load(a) {
+    let pa = match redes_core::api::abrir(a) {
         Ok(p) => p,
         Err(e) => return falla(e),
     };
-    let pb = match redes_core::project_io::load(b) {
+    let pb = match redes_core::api::abrir(b) {
         Ok(p) => p,
         Err(e) => return falla(e),
     };

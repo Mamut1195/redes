@@ -24,7 +24,7 @@ pub use crate::model::{
     COTA_SOLERA, Dato, ElementId, EstadoObjeto, EstadoProyecto, Link, NO_DECLARED_HEIGHTS, Node,
     PipeDrawing, Project, SIN_DATO, journal_identity,
 };
-pub use crate::project_io::{load as abrir, save as guardar, store_pyramid_cache};
+pub use crate::project_io::{find_upwards, load as abrir, save as guardar, store_pyramid_cache};
 pub use crate::redes_err;
 pub use crate::revision::ErrorRevision;
 pub use crate::undo::History;
@@ -213,7 +213,8 @@ pub mod biblioteca {
     };
     pub use crate::gltf::{Vertice, glb_desde_vertices};
     pub use crate::shared_library::{
-        CatalogueSet, SHARED_LIBRARY_ENV, catalogue_sets, unreadable_manifest, valve_sets,
+        CatalogueSet, SHARED_LIBRARY_ENV, catalogue_sets, library_root, unreadable_manifest,
+        valve_sets,
     };
     pub use crate::user_piece::{
         Problem, check_user_breakdown, invalid_breakdown_reason, missing_breakdown_reason,

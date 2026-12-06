@@ -1798,7 +1798,7 @@ $mutaciones = @(
     @{
         Nombre = "compartida-manifiesto-roto"
         Archivo = "crates/redes-cli/src/hornear.rs"
-        Patron = 'match shared_library::unreadable_manifest\(&root\) \{'
+        Patron = 'match api::biblioteca::unreadable_manifest\(&root\) \{'
         Reemplazo = 'match None::<String> {'
         Prueba = "a_truncated_shared_manifest_warns_and_does_not_break_the_bake"
         Paquete = "redes-cli"
@@ -3430,8 +3430,8 @@ $mutaciones = @(
     @{
         Nombre = "paso-mas-bajo-por-omision"
         Archivo = "crates/redes-cli/src/main.rs"
-        Patron = '\} else \{\s+redes_core::las::ThinningRule::NearestCentre'
-        Reemplazo = '} else { redes_core::las::ThinningRule::Lowest'
+        Patron = '\} else \{\s+redes_core::api::importar::ThinningRule::NearestCentre'
+        Reemplazo = '} else { redes_core::api::importar::ThinningRule::Lowest'
         Prueba = "thinning_is_asked_for_and_recorded"
         Paquete = "redes-cli"
         Destino = "nube_las"

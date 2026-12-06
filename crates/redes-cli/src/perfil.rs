@@ -6,10 +6,8 @@
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-use redes_core::envelope::{Diagnostic, Envelope, Severity};
-use redes_core::error::ErrorCode;
-use redes_core::model::Project;
-use redes_core::perfil::{self, Perfil, PerfilError};
+use redes_core::api::perfil::{Perfil, PerfilError};
+use redes_core::api::{self, Diagnostic, Envelope, ErrorCode, Project, Severity};
 use serde_json::json;
 
 #[derive(clap::Args)]
@@ -52,8 +50,8 @@ pub fn ejecutar(p: &Project, a: &PerfilArgs, dry: bool) -> Envelope {
         });
     }
     let r = match (&a.desde, &a.hasta, a.tramos.is_empty()) {
-        (Some(d), Some(h), true) => perfil::desde_pozos(p, d, h, a.paso),
-        (None, None, false) => perfil::desde_tramos(p, &a.tramos, a.paso),
+        (Some(d), Some(h), true) => api::perfil::desde_pozos(p, d, h, a.paso),
+        (None, None, false) => api::perfil::desde_tramos(p, &a.tramos, a.paso),
         _ => Err(PerfilError {
             code: ErrorCode::ArgMissing,
             message: "indique `--desde P1 --hasta P9` o `--tramos T1,T2` (una de las dos formas)"
@@ -134,7 +132,7 @@ fn surface_lines(
         return;
     }
     for (k, line) in pf.superficies.iter().enumerate() {
-        let colour = redes_core::surfaces::surface_colour_hex(k);
+        let colour = redes_core::api::perfil::surface_colour_hex(k);
         for run in line.points.split(|q| q.z.is_none()) {
             if run.len() < 2 {
                 continue;
@@ -151,12 +149,12 @@ fn surface_lines(
         }
     }
     let entries = std::iter::once(("Rasante (referencia)".to_string(), "#8a6232".to_string()))
-        .chain(
-            pf.superficies
-                .iter()
-                .enumerate()
-                .map(|(k, l)| (l.name.clone(), redes_core::surfaces::surface_colour_hex(k))),
-        );
+        .chain(pf.superficies.iter().enumerate().map(|(k, l)| {
+            (
+                l.name.clone(),
+                redes_core::api::perfil::surface_colour_hex(k),
+            )
+        }));
     for (k, (name, colour)) in entries.enumerate() {
         let yy = 18.0 + 14.0 * k as f64;
         let _ = writeln!(
@@ -462,7 +460,10 @@ pub fn render(pf: &Perfil, exageracion: f64) -> (String, f64) {
             );
         }
     };
-    let filas: [(&str, Box<dyn Fn(&redes_core::perfil::PozoPerfil) -> String>); 6] = [
+    let filas: [(
+        &str,
+        Box<dyn Fn(&redes_core::api::perfil::PozoPerfil) -> String>,
+    ); 6] = [
         ("Pozo", Box::new(|p| p.codigo.clone())),
         ("Abscisa (m)", Box::new(|p| fmt(p.abscisa, 1))),
         ("Terreno", Box::new(|p| num(p.terreno, 2))),
@@ -481,7 +482,7 @@ pub fn render(pf: &Perfil, exageracion: f64) -> (String, f64) {
     }
     let tramo_rows: [(
         &str,
-        Box<dyn Fn(&redes_core::perfil::TramoPerfil) -> String>,
+        Box<dyn Fn(&redes_core::api::perfil::TramoPerfil) -> String>,
     ); 4] = [
         ("Tramo", Box::new(|t| t.codigo.clone())),
         (

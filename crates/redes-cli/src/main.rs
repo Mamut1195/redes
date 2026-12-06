@@ -24,17 +24,13 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use clap::{Args, CommandFactory, Parser, Subcommand};
-use redes_core::catalogue::Assignment;
-use redes_core::envelope::{Diagnostic, ENGINE_VERSION, ENVELOPE_SCHEMA, Envelope, Severity};
-use redes_core::error::{ErrorCode, RedesError};
-use redes_core::export;
-use redes_core::families::{self, caps};
-use redes_core::ingest;
-use redes_core::model::{EstadoProyecto, Project, journal_identity};
-use redes_core::redes_err;
-use redes_core::terrain_contours;
-use redes_core::terrain_quality;
-use redes_core::view::{self, Camera, Layers};
+use redes_core::api::catalogo::Assignment;
+use redes_core::api::escena::{Camera, Layers};
+use redes_core::api::familias::caps;
+use redes_core::api::{
+    self, Diagnostic, ENGINE_VERSION, ENVELOPE_SCHEMA, Envelope, ErrorCode, EstadoProyecto,
+    Project, RedesError, Severity, journal_identity, redes_err,
+};
 use serde_json::json;
 
 #[derive(Parser)]
@@ -253,8 +249,8 @@ pub struct SourceCrsArgs {
 }
 
 impl SourceCrsArgs {
-    pub fn source(&self) -> ingest::SourceCrs {
-        ingest::SourceCrs {
+    pub fn source(&self) -> api::importar::SourceCrs {
+        api::importar::SourceCrs {
             crs: self.crs.clone(),
             transformation: self.transformacion.clone(),
             epoch: self.epoca,
@@ -267,22 +263,22 @@ impl SourceCrsArgs {
 #[derive(Args, Clone, Copy)]
 pub struct QualityArgs {
     /// Lado de triángulo (m) por encima del cual la zona cuenta como escasa de puntos.
-    #[arg(long, default_value_t = terrain_quality::DEFAULT_MAX_EDGE_M)]
+    #[arg(long, default_value_t = api::terreno::calidad::DEFAULT_MAX_EDGE_M)]
     pub lado_max: f64,
     /// Salto (m) sobre o bajo todos los vecinos que marca un vértice como posible espiga.
-    #[arg(long, default_value_t = terrain_quality::DEFAULT_SPIKE_M)]
+    #[arg(long, default_value_t = api::terreno::calidad::DEFAULT_SPIKE_M)]
     pub espiga: f64,
     /// Distancia en planta (m) por debajo de la cual dos vértices con distinta cota son el mismo sitio.
-    #[arg(long, default_value_t = terrain_quality::DEFAULT_SAME_PLACE_M)]
+    #[arg(long, default_value_t = api::terreno::calidad::DEFAULT_SAME_PLACE_M)]
     pub tolerancia_planta: f64,
     /// Lado (m) de las celdas donde se cuenta la densidad de puntos.
-    #[arg(long, default_value_t = terrain_quality::DEFAULT_DENSITY_CELL_M)]
+    #[arg(long, default_value_t = api::terreno::calidad::DEFAULT_DENSITY_CELL_M)]
     pub celda_densidad: f64,
 }
 
 impl QualityArgs {
-    pub fn options(&self) -> Result<terrain_quality::QualityOptions, RedesError> {
-        terrain_quality::QualityOptions {
+    pub fn options(&self) -> Result<api::terreno::calidad::QualityOptions, RedesError> {
+        api::terreno::calidad::QualityOptions {
             max_edge_m: self.lado_max,
             spike_m: self.espiga,
             same_place_m: self.tolerancia_planta,
@@ -318,23 +314,23 @@ pub struct CloudArgs {
 }
 
 impl CloudArgs {
-    pub fn options(&self) -> Result<redes_core::las::LasOptions, String> {
+    pub fn options(&self) -> Result<redes_core::api::importar::LasOptions, String> {
         let vertical_datum = match self.datum_vertical.as_deref() {
             None => None,
             Some(key) => Some(serde_json::from_value(json!(key)).map_err(|_| {
                 format!(
                     "--datum-vertical «{key}»: se espera {}",
-                    redes_core::terrain::VerticalDatum::keys_listed()
+                    redes_core::api::terreno::VerticalDatum::keys_listed()
                 )
             })?),
         };
-        Ok(redes_core::las::LasOptions {
+        Ok(redes_core::api::importar::LasOptions {
             classes: (!self.clases.is_empty()).then(|| self.clases.clone()),
             step_m: self.paso,
             thinning_rule: if self.paso_mas_bajo {
-                redes_core::las::ThinningRule::Lowest
+                redes_core::api::importar::ThinningRule::Lowest
             } else {
-                redes_core::las::ThinningRule::NearestCentre
+                redes_core::api::importar::ThinningRule::NearestCentre
             },
             exclude_overlap: self.sin_solape,
             vertical_datum,
@@ -666,7 +662,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 let path = salida
                     .clone()
                     .unwrap_or_else(|| PathBuf::from(format!("{}.redes", slug(nombre))));
-                if !dry && let Err(e) = redes_core::project_io::save(&p, &path) {
+                if !dry && let Err(e) = redes_core::api::guardar(&p, &path) {
                     return emit(io_error("proyecto.nuevo", &e), pretty, quiet);
                 }
                 let env = Envelope::ok("proyecto.nuevo")
@@ -699,17 +695,17 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 let es_cadena = matches!(cmd, ProyectoCmd::Cadena { .. });
                 let total = matches!(cmd, ProyectoCmd::CatalogoTotal { .. });
                 let built = if es_plantilla {
-                    redes_core::demo::plantilla()
+                    redes_core::api::demos::plantilla()
                 } else if es_cadena {
-                    redes_core::demo_cadena::cadena()
+                    redes_core::api::demos::cadena()
                 } else if es_ciudad {
-                    redes_core::demo_city::ciudad()
+                    redes_core::api::demos::ciudad()
                 } else if total {
-                    redes_core::demo_catalog::catalogo_completo()
+                    redes_core::api::demos::catalogo_completo()
                 } else if es_catalogo {
-                    redes_core::demo_catalog::catalogo()
+                    redes_core::api::demos::catalogo()
                 } else {
-                    redes_core::demo::project()
+                    redes_core::api::demos::project()
                 };
                 let mut p = match built {
                     Ok(p) => p,
@@ -733,7 +729,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                     superficie_proyectada_sintetica: true,
                     ..
                 } = &cmd
-                    && let Err(e) = redes_core::demo_surface::add_proposed_surface(&mut p)
+                    && let Err(e) = redes_core::api::demos::add_proposed_surface(&mut p)
                 {
                     return emit(demo_failure(nombre, &e), pretty, quiet);
                 }
@@ -746,7 +742,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 {
                     return emit(io_error(nombre, &e), pretty, quiet);
                 }
-                if !dry && let Err(e) = redes_core::project_io::save(&p, &path) {
+                if !dry && let Err(e) = redes_core::api::guardar(&p, &path) {
                     return emit(io_error(nombre, &e), pretty, quiet);
                 }
                 let (pnd, ok, obs) = p.revision_counts();
@@ -778,8 +774,8 @@ fn run(cli: Cli, t0: Instant) -> i32 {
             let bib = project_library(&p, &path);
             let mut env = bill_envelope(&p, &path, bib.as_ref()).within(elapsed(t0));
             if let Some(destino) = csv {
-                let bill = redes_core::breakdown::project_bill(&p, bib.as_ref());
-                let texto = redes_core::breakdown::bill_csv(&bill);
+                let bill = redes_core::api::cantidades::project_bill(&p, bib.as_ref());
+                let texto = redes_core::api::cantidades::bill_csv(&bill);
                 if !dry && let Err(e) = std::fs::write(&destino, texto) {
                     let e = RedesError::io_at(&destino, &e);
                     return emit(io_error("cantidades", &e), pretty, quiet);
@@ -796,21 +792,22 @@ fn run(cli: Cli, t0: Instant) -> i32 {
             let mut filas = Vec::new();
             let todo = grupo == "todo" || grupo.is_empty();
             if todo || grupo == "familia" {
-                filas.extend(redes_core::cantidades::por_familia(&p));
+                filas.extend(redes_core::api::cantidades::por_familia(&p));
             }
             if todo || grupo == "longitud" || grupo == "longitudes" {
-                filas.extend(redes_core::cantidades::longitudes(&p));
+                filas.extend(redes_core::api::cantidades::longitudes(&p));
             }
             if todo || grupo == "volumen" || grupo == "area" {
-                filas.extend(redes_core::cantidades::de_modelos(&p));
+                filas.extend(redes_core::api::cantidades::de_modelos(&p));
             }
             if todo || grupo == "peso" {
-                filas.extend(redes_core::cantidades::pesos(&p));
+                filas.extend(redes_core::api::cantidades::pesos(&p));
             }
             // La biblioteca del proyecto permite comparar lo declarado con lo medido.
             let bib = project_library(&p, &path);
-            let discrepancias = redes_core::cantidades::discrepancias(&p, bib.as_ref(), tolerancia);
-            let totales: Vec<_> = redes_core::cantidades::totales(&filas)
+            let discrepancias =
+                redes_core::api::cantidades::discrepancias(&p, bib.as_ref(), tolerancia);
+            let totales: Vec<_> = redes_core::api::cantidades::totales(&filas)
                 .into_iter()
                 .map(|t| {
                     json!({
@@ -823,7 +820,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 })
                 .collect();
             let without_weight: Vec<_> = if todo || grupo == "peso" {
-                redes_core::cantidades::sin_peso(&p)
+                redes_core::api::cantidades::sin_peso(&p)
                     .into_iter()
                     .map(|(code, why)| json!({ "objeto": code, "peso": "—", "motivo": why }))
                     .collect()
@@ -856,7 +853,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 }))
                 .within(elapsed(t0));
             if let Some(destino) = csv {
-                let texto = redes_core::cantidades::a_csv(&filas);
+                let texto = redes_core::api::cantidades::a_csv(&filas);
                 if !dry && let Err(e) = std::fs::write(&destino, texto) {
                     let e = RedesError::io_at(&destino, &e);
                     return emit(io_error("cantidades", &e), pretty, quiet);
@@ -880,11 +877,11 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                     .unwrap_or_else(|| PathBuf::from("."))
             });
             let ruta = dir.join("biblioteca.json");
-            let bib = match redes_core::biblioteca::Biblioteca::cargar(&ruta) {
+            let bib = match redes_core::api::biblioteca::Biblioteca::cargar(&ruta) {
                 Ok(b) => b,
                 Err(e) => return emit(io_error("biblioteca.aplicar", &e), pretty, quiet),
             };
-            match redes_core::biblioteca::aplicar(
+            match redes_core::api::biblioteca::aplicar(
                 &mut p,
                 &bib,
                 &modelo,
@@ -912,14 +909,14 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                             .map(|n| n.code.clone())
                             .collect();
                         for code in codigos {
-                            anchored += redes_core::biblioteca::anclar_conexiones(
+                            anchored += redes_core::api::biblioteca::anclar_conexiones(
                                 &mut p,
                                 &code,
                                 &pieza.anclas,
                             );
                         }
                     }
-                    if !dry && let Err(e) = redes_core::project_io::save(&p, &path) {
+                    if !dry && let Err(e) = redes_core::api::guardar(&p, &path) {
                         return emit(io_error("biblioteca.aplicar", &e), pretty, quiet);
                     }
                     Envelope::ok("biblioteca.aplicar")
@@ -1032,7 +1029,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
             if distancia > 0.0 {
                 cam.distance = distancia;
             }
-            let scene = view::build(&p, &cam, Layers::default(), None);
+            let scene = api::escena::build(&p, &cam, Layers::default(), None);
             let text = svg::render(&scene, cam.viewport);
             if let Some(dir) = salida.parent()
                 && !dir.as_os_str().is_empty()
@@ -1062,7 +1059,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
         && env.ok
         && writes
         && !destructive
-        && let Err(e) = redes_core::project_io::save(&p, &path)
+        && let Err(e) = redes_core::api::guardar(&p, &path)
     {
         return emit(io_error(&env.command.clone(), &e), pretty, quiet);
     }
@@ -1089,8 +1086,8 @@ fn biblioteca_importar(
         Ok(b) => b,
         Err(e) => return io_error("biblioteca.importar", &RedesError::io_at(glb, &e)),
     };
-    let color = redes_core::biblioteca::color_sugerido(familia);
-    let (norm, info) = match redes_core::biblioteca::normalizar_glb(&bytes, escala, color) {
+    let color = redes_core::api::biblioteca::color_sugerido(familia);
+    let (norm, info) = match redes_core::api::biblioteca::normalizar_glb(&bytes, escala, color) {
         Ok(v) => v,
         Err(e) => return io_error("biblioteca.importar", &redes_err!(GlbInvalid, "{e}")),
     };
@@ -1113,21 +1110,21 @@ fn biblioteca_importar(
     }
 
     let ruta_manifiesto = dir.join("biblioteca.json");
-    let mut bib = match redes_core::biblioteca::Biblioteca::cargar(&ruta_manifiesto) {
+    let mut bib = match redes_core::api::biblioteca::Biblioteca::cargar(&ruta_manifiesto) {
         Ok(b) => b,
         Err(e) => return io_error("biblioteca.importar", &e),
     };
     let dims = info.bbox.dimensiones();
-    let medidas = redes_core::biblioteca::cantidades_glb(&norm).ok();
+    let medidas = redes_core::api::biblioteca::cantidades_glb(&norm).ok();
     // From the source: the normalised `.glb` is one mesh and keeps neither extras nor empties.
-    let extras = redes_core::biblioteca::leer_glb(&bytes)
+    let extras = redes_core::api::biblioteca::leer_glb(&bytes)
         .map(|m| m.extras)
         .unwrap_or_default();
-    let anclas = redes_core::biblioteca::anclas_normalizadas(
-        redes_core::biblioteca::anclas_de_glb(&bytes).unwrap_or_default(),
+    let anclas = redes_core::api::biblioteca::anclas_normalizadas(
+        redes_core::api::biblioteca::anclas_de_glb(&bytes).unwrap_or_default(),
         &info,
     );
-    let entrada = redes_core::biblioteca::Entrada {
+    let entrada = redes_core::api::biblioteca::Entrada {
         id: id.clone(),
         familia: familia.to_string(),
         subtipo: subtipo.map(|s| s.to_string()),
@@ -1199,7 +1196,7 @@ fn biblioteca_importar(
 struct UserBreakdownCheck {
     /// `valido`, `ausente` or `invalido`.
     state: &'static str,
-    rows: Vec<redes_core::breakdown::Component>,
+    rows: Vec<redes_core::api::cantidades::Component>,
     file: PathBuf,
     reason: Option<String>,
     warnings: Vec<Diagnostic>,
@@ -1207,16 +1204,17 @@ struct UserBreakdownCheck {
 
 /// Checks `<piece>.despiece.json` next to the `.glb` against the objects of the `.glb` as modelled.
 fn check_user_breakdown(glb: &Path, bytes: &[u8], scale: f64) -> UserBreakdownCheck {
-    use redes_core::user_piece::{self, Problem};
+    use redes_core::api;
+    use redes_core::api::biblioteca::Problem;
     let stem = glb.file_stem().and_then(|s| s.to_str()).unwrap_or("pieza");
-    let file_name = format!("{stem}{}", redes_core::breakdown::BREAKDOWN_SUFFIX);
+    let file_name = format!("{stem}{}", redes_core::api::cantidades::BREAKDOWN_SUFFIX);
     let file = glb.with_file_name(&file_name);
     let warning = |code: &str, text: String| {
         Diagnostic::new(code, Severity::Warning, text)
             .hint("Vea skills/redes-modelado/references/despiece.md: la pieza se dibuja, pero no se cuenta.")
     };
     let Ok(text) = std::fs::read(&file) else {
-        let reason = user_piece::missing_breakdown_reason(&file_name);
+        let reason = api::biblioteca::missing_breakdown_reason(&file_name);
         return UserBreakdownCheck {
             state: "ausente",
             rows: Vec::new(),
@@ -1225,9 +1223,9 @@ fn check_user_breakdown(glb: &Path, bytes: &[u8], scale: f64) -> UserBreakdownCh
             reason: Some(reason),
         };
     };
-    let checked = redes_core::biblioteca::mesh_objects(bytes)
+    let checked = redes_core::api::biblioteca::mesh_objects(bytes)
         .map_err(|e| vec![Problem::Invalid(format!("el .glb no se puede medir: {e}"))])
-        .and_then(|objects| user_piece::check_user_breakdown(&text, &objects, scale));
+        .and_then(|objects| api::biblioteca::check_user_breakdown(&text, &objects, scale));
     match checked {
         Ok(rows) => UserBreakdownCheck {
             state: "valido",
@@ -1240,7 +1238,7 @@ fn check_user_breakdown(glb: &Path, bytes: &[u8], scale: f64) -> UserBreakdownCh
             state: "invalido",
             rows: Vec::new(),
             file,
-            reason: Some(user_piece::invalid_breakdown_reason(&problems)),
+            reason: Some(api::biblioteca::invalid_breakdown_reason(&problems)),
             warnings: problems
                 .iter()
                 .map(|p| warning(p.code(), p.text().to_string()))
@@ -1251,15 +1249,15 @@ fn check_user_breakdown(glb: &Path, bytes: &[u8], scale: f64) -> UserBreakdownCh
 
 /// The project's library manifest, if it declares one that can be read.
 fn project_library(
-    p: &redes_core::model::Project,
+    p: &redes_core::api::Project,
     path: &Path,
-) -> Option<redes_core::biblioteca::Biblioteca> {
+) -> Option<redes_core::api::biblioteca::Biblioteca> {
     let ruta = p.biblioteca.as_ref()?;
     let base = path
         .parent()
         .map(|d| d.join(ruta))
         .unwrap_or_else(|| PathBuf::from(ruta));
-    redes_core::biblioteca::Biblioteca::cargar(&base).ok()
+    redes_core::api::biblioteca::Biblioteca::cargar(&base).ok()
 }
 
 /// Decimals of a bill quantity: a user's piece writes its volumes to 6 (1 cm³), so a small part is
@@ -1269,12 +1267,12 @@ const BILL_DECIMALS: i32 = 6;
 /// `cantidades --grupo despiece`: the bill of materials of the baked pieces (D24, F20-11), the
 /// rows of each object so the sums can be checked, and the objects left out with why. No prices.
 fn bill_envelope(
-    p: &redes_core::model::Project,
+    p: &redes_core::api::Project,
     path: &Path,
-    bib: Option<&redes_core::biblioteca::Biblioteca>,
+    bib: Option<&redes_core::api::biblioteca::Biblioteca>,
 ) -> Envelope {
-    let bill = redes_core::breakdown::project_bill(p, bib);
-    let row = |c: &redes_core::breakdown::Component| {
+    let bill = redes_core::api::cantidades::project_bill(p, bib);
+    let row = |c: &redes_core::api::cantidades::Component| {
         json!({
             "componente": c.name,
             "descripcion": c.description,
@@ -1352,8 +1350,8 @@ fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
             carpeta,
             compartida,
         } => {
-            let shared = redes_core::shared_library::library_root(std::env::var_os(
-                redes_core::shared_library::SHARED_LIBRARY_ENV,
+            let shared = redes_core::api::biblioteca::library_root(std::env::var_os(
+                redes_core::api::biblioteca::SHARED_LIBRARY_ENV,
             ));
             let dir = match (compartida, shared) {
                 (true, Some(dir)) => dir,
@@ -1369,7 +1367,7 @@ fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
                 (false, _) => carpeta.clone().unwrap_or_else(|| PathBuf::from(".")),
             };
             let ruta = dir.join("biblioteca.json");
-            let listed = redes_core::biblioteca::Biblioteca::cargar(&ruta).and_then(|b| {
+            let listed = redes_core::api::biblioteca::Biblioteca::cargar(&ruta).and_then(|b| {
                 let piezas = b
                     .piezas
                     .iter()
@@ -1414,10 +1412,12 @@ fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
 
 /// A manifest entry as `lista` gives it, with the same origin line the inspector shows (F20-13):
 /// which library and whether it was drawn from a catalogue row.
-fn listed_piece(piece: &redes_core::biblioteca::Entrada) -> Result<serde_json::Value, RedesError> {
+fn listed_piece(
+    piece: &redes_core::api::biblioteca::Entrada,
+) -> Result<serde_json::Value, RedesError> {
     let mut value = serde_json::to_value(piece)
         .map_err(|e| redes_err!(FormatParse, "pieza {}: {e}", piece.id))?;
-    if let Some(line) = redes_core::bake::piece_library_line(piece) {
+    if let Some(line) = redes_core::api::biblioteca::piece_library_line(piece) {
         value["origen"] = json!(line);
     }
     Ok(value)
@@ -1429,11 +1429,11 @@ fn biblioteca_cantidades(glb: &PathBuf, density: Option<(f64, String)>) -> Envel
         Ok(b) => b,
         Err(e) => return io_error("biblioteca.cantidades", &RedesError::io_at(glb, &e)),
     };
-    let modelo = match redes_core::biblioteca::leer_glb(&bytes) {
+    let modelo = match redes_core::api::biblioteca::leer_glb(&bytes) {
         Ok(m) => m,
         Err(e) => return io_error("biblioteca.cantidades", &redes_err!(GlbInvalid, "{e}")),
     };
-    let c = match redes_core::biblioteca::cantidades_glb(&bytes) {
+    let c = match redes_core::api::biblioteca::cantidades_glb(&bytes) {
         Ok(c) => c,
         Err(e) => return io_error("biblioteca.cantidades", &redes_err!(GlbInvalid, "{e}")),
     };
@@ -1466,7 +1466,9 @@ fn declared_weight(volume_m3: f64, density: Option<(f64, String)>) -> serde_json
             "densidad": { "valor": t_m3, "unidad": "t/m3", "fuente": source },
         }),
         Some(_) => json!({ "peso_t": null, "motivo": "densidad no válida: un número > 0 en t/m³" }),
-        None => json!({ "peso_t": null, "motivo": redes_core::cantidades::NO_DECLARED_DENSITY }),
+        None => {
+            json!({ "peso_t": null, "motivo": redes_core::api::cantidades::NO_DECLARED_DENSITY })
+        }
     }
 }
 
@@ -1476,16 +1478,18 @@ fn biblioteca_revisar(glb: &PathBuf, familia: Option<&str>) -> Envelope {
         Ok(b) => b,
         Err(e) => return io_error("biblioteca.revisar", &RedesError::io_at(glb, &e)),
     };
-    match redes_core::biblioteca::leer_glb(&bytes) {
+    match redes_core::api::biblioteca::leer_glb(&bytes) {
         Ok(modelo) => {
             let esperado = match familia {
-                Some(f) if f.contains("planta") => redes_core::biblioteca::Expectativa::planta(),
-                _ => redes_core::biblioteca::Expectativa::pieza(),
+                Some(f) if f.contains("planta") => {
+                    redes_core::api::biblioteca::Expectativa::planta()
+                }
+                _ => redes_core::api::biblioteca::Expectativa::pieza(),
             };
-            let avisos = redes_core::biblioteca::revisar(&modelo, esperado);
+            let avisos = redes_core::api::biblioteca::revisar(&modelo, esperado);
             let errores = avisos
                 .iter()
-                .filter(|a| a.gravedad == redes_core::biblioteca::Gravedad::Error)
+                .filter(|a| a.gravedad == redes_core::api::biblioteca::Gravedad::Error)
                 .count();
             let dims = modelo.bbox.dimensiones();
             let mut env = Envelope::ok("biblioteca.revisar").with_data(json!({
@@ -1497,13 +1501,13 @@ fn biblioteca_revisar(glb: &PathBuf, familia: Option<&str>) -> Envelope {
                 "dimensiones_m": [round(dims[0], 3), round(dims[1], 3), round(dims[2], 3)],
                 "base_z": round(modelo.bbox.min[2], 3),
                 "giro_y_arriba": modelo.giro.is_some(),
-                "anclas": redes_core::biblioteca::anclas_de_glb(&bytes).unwrap_or_default(),
+                "anclas": redes_core::api::biblioteca::anclas_de_glb(&bytes).unwrap_or_default(),
                 "errores": errores,
                 "avisos": avisos.iter().map(|a| json!({
                     "gravedad": match a.gravedad {
-                        redes_core::biblioteca::Gravedad::Error => "error",
-                        redes_core::biblioteca::Gravedad::Aviso => "aviso",
-                        redes_core::biblioteca::Gravedad::Info => "info",
+                        redes_core::api::biblioteca::Gravedad::Error => "error",
+                        redes_core::api::biblioteca::Gravedad::Aviso => "aviso",
+                        redes_core::api::biblioteca::Gravedad::Info => "info",
                     },
                     "texto": a.texto,
                 })).collect::<Vec<_>>(),
@@ -1512,7 +1516,7 @@ fn biblioteca_revisar(glb: &PathBuf, familia: Option<&str>) -> Envelope {
                 env = env.with_diagnostics(
                     avisos
                         .iter()
-                        .filter(|a| a.gravedad == redes_core::biblioteca::Gravedad::Error)
+                        .filter(|a| a.gravedad == redes_core::api::biblioteca::Gravedad::Error)
                         .map(|a| {
                             Diagnostic::new("E_GLB_INVALIDO", Severity::Error, a.texto.clone())
                                 .hint(
@@ -1632,7 +1636,7 @@ fn open_project(cli: &Cli) -> Result<(Project, PathBuf), Envelope> {
     let path = cli.project.clone().or_else(|| {
         std::env::current_dir()
             .ok()
-            .and_then(|d| redes_core::project_io::find_upwards(&d))
+            .and_then(|d| redes_core::api::find_upwards(&d))
     });
     let Some(path) = path else {
         return Err(Envelope::fail(
@@ -1645,7 +1649,7 @@ fn open_project(cli: &Cli) -> Result<(Project, PathBuf), Envelope> {
             .hint("Cree uno con `redes proyecto demo --salida la-esperanza.redes`.")],
         ));
     };
-    match redes_core::project_io::load(&path) {
+    match redes_core::api::abrir(&path) {
         Ok(mut p) => {
             p.set_journal_user(journal_identity(|k| std::env::var(k).ok()));
             Ok((p, path))
@@ -1656,7 +1660,7 @@ fn open_project(cli: &Cli) -> Result<(Project, PathBuf), Envelope> {
 
 fn esquema(filtro: Option<&str>) -> Envelope {
     let mut fams = Vec::new();
-    for f in families::families() {
+    for f in api::familias::families() {
         if let Some(k) = filtro
             && !f.key.contains(k)
         {
@@ -1675,7 +1679,7 @@ fn esquema(filtro: Option<&str>) -> Envelope {
                     "grupo": a.group.key(),
                     // Lista cerrada: los valores admitidos, para no adivinarlos (F12-15).
                     "valores": match a.ty {
-                        families::AttrType::Enum(v) => json!(v),
+                        api::familias::AttrType::Enum(v) => json!(v),
                         _ => serde_json::Value::Null,
                     },
                 })
@@ -1724,7 +1728,7 @@ fn esquema(filtro: Option<&str>) -> Envelope {
         "sobre": ENVELOPE_SCHEMA,
         "alcance": "visualización 3D y revisión; no calcula hidráulica, hidrología ni tierras",
         "familias": fams,
-        "total_familias": families::families().len(),
+        "total_familias": api::familias::families().len(),
         "comandos": comandos,
         "formatos": {
             "entrada": ["redes.plan/1", "redes.topografia/1", "LAS 1.2–1.4 (ASPRS, clasificada; LAZ descomprimida fuera)", "redes.catalogo/1", "dxf (exportado por Redes, capa REDES_INFO)", "csv(E,N,Z)", "ortofoto: png/jpg + world file, geotiff"],
@@ -1739,13 +1743,13 @@ fn esquema(filtro: Option<&str>) -> Envelope {
             ]
         },
         "crs": {
-            "admitidos": redes_core::crs::SUPPORTED,
-            "transformaciones": redes_core::crs::TRANSFORMATIONS.iter().map(|t| json!({
+            "admitidos": redes_core::api::crs::SUPPORTED,
+            "transformaciones": redes_core::api::crs::TRANSFORMATIONS.iter().map(|t| json!({
                 "codigo": format!("EPSG:{}", t.code), "nombre": t.name,
                 "autoridad": t.authority, "exactitud_m": t.accuracy_m, "area": t.area,
             })).collect::<Vec<_>>(),
         },
-        "datums_verticales": redes_core::terrain::VerticalDatum::ALL.iter().map(|d| json!({
+        "datums_verticales": redes_core::api::terreno::VerticalDatum::ALL.iter().map(|d| json!({
             "clave": d.key(), "nombre": d.label(),
         })).collect::<Vec<_>>(),
         "codigos_error": error_catalogue(),
@@ -1767,9 +1771,9 @@ fn error_catalogue() -> Vec<(&'static str, &'static str, i32)> {
                 .iter()
                 .chain(hornear::WARNING_CODES)
                 .chain(superficie::WARNING_CODES)
-                .chain(terrain_quality::WARNING_CODES)
-                .chain(redes_core::survey::WARNING_CODES)
-                .chain(redes_core::orthophoto::WARNING_CODES)
+                .chain(api::terreno::calidad::WARNING_CODES)
+                .chain(redes_core::api::importar::WARNING_CODES)
+                .chain(redes_core::api::ortofoto::WARNING_CODES)
                 .copied(),
         )
         .collect()
@@ -1858,7 +1862,7 @@ fn project_info(p: &Project, path: &Path) -> Envelope {
         "bbox": bbox.to_array(),
         "cota_min": round(z0, 3),
         "cota_max": round(z1, 3),
-        "crs_nombre": redes_core::crs::Crs::parse(&p.crs).ok().map(|c| c.name),
+        "crs_nombre": redes_core::api::crs::Crs::parse(&p.crs).ok().map(|c| c.name),
         "fuentes": p.fuentes.iter().map(|f| json!({
             "app": f.app, "archivo": f.archivo, "formato": f.formato, "importado_en": f.importado_en,
             "crs": f.crs, "reproyeccion": f.reprojection,
@@ -1892,11 +1896,11 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
     let (command, result) = match cmd {
         ImportarCmd::Plan { archivo, crs } => (
             "importar.plan",
-            ingest::import_plan_from(p, &archivo, &crs.source()),
+            api::importar::import_plan_from(p, &archivo, &crs.source()),
         ),
         ImportarCmd::Dxf { archivo, crs } => (
             "importar.dxf",
-            ingest::import_dxf_from(p, &archivo, &crs.source()),
+            api::importar::import_dxf_from(p, &archivo, &crs.source()),
         ),
         ImportarCmd::Topografia {
             archivo,
@@ -1907,7 +1911,7 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
             agregar,
             sin_terrazas,
         } => {
-            let asked = redes_core::surfaces::SurfaceImport {
+            let asked = redes_core::api::terreno::SurfaceImport {
                 name: superficie,
                 add: agregar,
                 flip_terraces: sin_terrazas,
@@ -1990,7 +1994,9 @@ const EPOCH_HINT: &str = "Redes no traslada coordenadas entre épocas (D38): si 
 fn epoch_warnings(warnings: &[String]) -> Vec<Diagnostic> {
     warnings
         .iter()
-        .map(|w| Diagnostic::new(ingest::EPOCH_MIX, Severity::Warning, w.clone()).hint(EPOCH_HINT))
+        .map(|w| {
+            Diagnostic::new(api::importar::EPOCH_MIX, Severity::Warning, w.clone()).hint(EPOCH_HINT)
+        })
         .collect()
 }
 
@@ -2003,10 +2009,10 @@ const CLOUD_HINT: &str = "--clases, --paso y --datum-vertical son solo para nube
 fn import_survey(
     p: &mut Project,
     archivo: &Path,
-    given: &ingest::SourceCrs,
+    given: &api::importar::SourceCrs,
     calidad: &QualityArgs,
     nube: &CloudArgs,
-    asked: &redes_core::surfaces::SurfaceImport,
+    asked: &redes_core::api::terreno::SurfaceImport,
     dry: bool,
 ) -> Envelope {
     const COMMAND: &str = "importar.topografia";
@@ -2036,7 +2042,7 @@ fn import_survey(
     } else {
         p
     };
-    match redes_core::survey::import_terrain(p, archivo, given, &options, asked, &cloud) {
+    match redes_core::api::importar::import_terrain(p, archivo, given, &options, asked, &cloud) {
         Ok(rep) => Envelope::ok(COMMAND)
             .with_data(json!({
                 "topografia": rep,
@@ -2055,7 +2061,7 @@ fn import_survey(
                     .warnings()
                     .into_iter()
                     .chain(rep.coded_warnings.iter().map(|(code, msg)| {
-                        let hint = if *code == ingest::EPOCH_MIX {
+                        let hint = if *code == api::importar::EPOCH_MIX {
                             EPOCH_HINT
                         } else {
                             DATUM_MIX_HINT
@@ -2114,20 +2120,20 @@ fn import_orthophoto(
     dry: bool,
 ) -> Envelope {
     const COMMAND: &str = "importar.ortofoto";
-    let req = redes_core::orthophoto::OrthoRequest {
+    let req = redes_core::api::ortofoto::OrthoRequest {
         image: archivo,
         world,
         crs: crs.source(),
         note: None,
     };
-    match redes_core::orthophoto::import_orthophoto(p, path, &req, dry) {
+    match redes_core::api::ortofoto::import_orthophoto(p, path, &req, dry) {
         Ok(rep) => {
             let warnings = rep
                 .warnings
                 .iter()
                 .map(|(code, msg)| {
                     let d = Diagnostic::new(code, Severity::Warning, msg.clone());
-                    if *code == ingest::EPOCH_MIX {
+                    if *code == api::importar::EPOCH_MIX {
                         d.hint(EPOCH_HINT)
                     } else {
                         d
@@ -2181,17 +2187,17 @@ fn add_synthetic_orthophoto(p: &mut Project, project: &Path, m_px: f64) -> Resul
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "proyecto".into());
     let png = project.with_file_name(format!("{stem}.ortofoto-sintetica.png"));
-    redes_core::demo_orthophoto::write_synthetic(p, &png, m_px)?;
-    let req = redes_core::orthophoto::OrthoRequest {
+    redes_core::api::demos::write_synthetic(p, &png, m_px)?;
+    let req = redes_core::api::ortofoto::OrthoRequest {
         image: png,
         world: None,
-        crs: ingest::SourceCrs {
+        crs: api::importar::SourceCrs {
             crs: Some(p.crs.clone()),
             ..Default::default()
         },
-        note: Some(redes_core::demo_orthophoto::SYNTHETIC_NOTE.into()),
+        note: Some(redes_core::api::demos::SYNTHETIC_NOTE.into()),
     };
-    redes_core::orthophoto::import_orthophoto(p, project, &req, false).map(|_| ())
+    redes_core::api::ortofoto::import_orthophoto(p, project, &req, false).map(|_| ())
 }
 
 /// `p` is already the in-memory copy when `dry` (see `importar`).
@@ -2203,7 +2209,7 @@ fn import_catalogue(
     dry: bool,
 ) -> Envelope {
     const COMMAND: &str = "importar.catalogo";
-    let Some(network) = redes_core::catalogue::Network::parse(red) else {
+    let Some(network) = redes_core::api::catalogo::Network::parse(red) else {
         return Envelope::fail(
             COMMAND,
             vec![
@@ -2216,7 +2222,7 @@ fn import_catalogue(
             ],
         );
     };
-    match redes_core::catalogue::import_catalogue(p, archivo, network, assignment) {
+    match redes_core::api::catalogo::import_catalogue(p, archivo, network, assignment) {
         Ok(rep) => Envelope::ok(COMMAND).with_data(json!({
             "catalogo": rep,
             "dry_run": dry,
@@ -2291,11 +2297,11 @@ fn export_target(
     p: &Project,
     args: &TargetCrsArgs,
     projected_only: bool,
-) -> Result<Option<redes_core::crs::Reprojection>, RedesError> {
+) -> Result<Option<redes_core::api::crs::Reprojection>, RedesError> {
     let Some(asked) = &args.crs else {
         return Ok(None);
     };
-    redes_core::crs::export_reprojection(
+    redes_core::api::crs::export_reprojection(
         &p.crs,
         asked,
         args.transformacion.as_deref(),
@@ -2314,7 +2320,7 @@ fn declared_project_crs(flag: Option<&str>) -> Result<String, RedesError> {
             "proyecto nuevo necesita --crs: Redes no supone el sistema de coordenadas del proyecto"
         ));
     };
-    redes_core::crs::Crs::parse_projected(flag).map(|c| c.id)
+    redes_core::api::crs::Crs::parse_projected(flag).map(|c| c.id)
 }
 
 fn new_project_crs_failure(e: &RedesError) -> Envelope {
@@ -2343,7 +2349,7 @@ fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
                 .as_ref()
                 .and_then(|r| (!r.is_identity()).then(|| r.description.clone()));
             let contours = match curvas {
-                Some(m) if !(m.is_finite() && m >= terrain_contours::MIN_INTERVAL_M) => {
+                Some(m) if !(m.is_finite() && m >= api::terreno::curvas::MIN_INTERVAL_M) => {
                     return Envelope::fail(
                         "exportar.dxf",
                         vec![Diagnostic::new(
@@ -2351,7 +2357,7 @@ fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
                             Severity::Error,
                             format!(
                                 "--curvas {m}: el intervalo va en metros, desde {}",
-                                terrain_contours::MIN_INTERVAL_M
+                                api::terreno::curvas::MIN_INTERVAL_M
                             ),
                         )],
                     );
@@ -2369,7 +2375,7 @@ fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
                         ],
                     );
                 }
-                Some(m) => Some(terrain_contours::ContourSettings {
+                Some(m) => Some(api::terreno::curvas::ContourSettings {
                     shown: true,
                     interval_m: m,
                     index_every: curvas_maestra,
@@ -2388,11 +2394,15 @@ fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
                 }));
             }
             let written = match &contours {
-                Some(c) => {
-                    export::export_dxf_with_contours(p, &salida, solo_aprobados, to.as_ref(), c)
-                        .map(|(n, lines)| (n, Some(lines)))
-                }
-                None => export::export_dxf_in(p, &salida, solo_aprobados, to.as_ref())
+                Some(c) => api::exportar::export_dxf_with_contours(
+                    p,
+                    &salida,
+                    solo_aprobados,
+                    to.as_ref(),
+                    c,
+                )
+                .map(|(n, lines)| (n, Some(lines))),
+                None => api::exportar::export_dxf_in(p, &salida, solo_aprobados, to.as_ref())
                     .map(|n| (n, None)),
             };
             match written {
@@ -2404,14 +2414,14 @@ fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
                             "lineas": l,
                             "intervalo_m": curvas,
                             "maestra_cada": curvas_maestra,
-                            "capas": [export::CONTOUR_INDEX_LAYER, export::CONTOUR_INTERMEDIATE_LAYER],
+                            "capas": [api::exportar::CONTOUR_INDEX_LAYER, api::exportar::CONTOUR_INTERMEDIATE_LAYER],
                         })),
                         "capas": "una por familia",
                         "crs": out_crs,
                         "reproyeccion": reprojection,
                         "solo_aprobados": solo_aprobados,
                         "omitidos": if solo_aprobados {
-                            let (pend, _, obs) = redes_core::export::revision_summary(p);
+                            let (pend, _, obs) = redes_core::api::revision_summary(p);
                             serde_json::json!(pend + obs)
                         } else {
                             serde_json::json!(0)
@@ -2425,10 +2435,10 @@ fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
             salida,
             sin_terreno,
         } => {
-            let opts = redes_core::gltf::OpcionesGltf {
+            let opts = redes_core::api::exportar::OpcionesGltf {
                 con_terreno: !sin_terreno,
             };
-            let bytes = match redes_core::gltf::exportar_glb(p, opts) {
+            let bytes = match redes_core::api::exportar::exportar_glb(p, opts) {
                 Ok(bytes) => bytes,
                 Err(e) => return io_error("exportar.gltf", &redes_err!(IoTooLarge, "{e}")),
             };
@@ -2437,7 +2447,7 @@ fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
                     "dry_run": true,
                     "salida": salida.display().to_string(),
                     "bytes": bytes.len(),
-                    "primitivas": redes_core::gltf::contar_primitivas(p, !sin_terreno),
+                    "primitivas": redes_core::api::exportar::contar_primitivas(p, !sin_terreno),
                 }));
             }
             match std::fs::write(&salida, &bytes) {
@@ -2445,7 +2455,7 @@ fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
                     .with_data(json!({
                         "salida": salida.display().to_string(),
                         "bytes": bytes.len(),
-                        "primitivas": redes_core::gltf::contar_primitivas(p, !sin_terreno),
+                        "primitivas": redes_core::api::exportar::contar_primitivas(p, !sin_terreno),
                     }))
                     .with_artifact("glb", &salida.display().to_string()),
                 Err(e) => io_error("exportar.gltf", &RedesError::io_at(&salida, &e)),
@@ -2468,7 +2478,7 @@ fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
                     "reproyeccion": reprojection,
                 }));
             }
-            match export::export_geojson_in(p, &salida, to.as_ref()) {
+            match api::exportar::export_geojson_in(p, &salida, to.as_ref()) {
                 Ok(n) => Envelope::ok("exportar.geojson")
                     .with_data(json!({
                         "salida": salida.display().to_string(),
@@ -2518,7 +2528,7 @@ mod tests {
         for (code, _, exit) in error_catalogue() {
             let d = Diagnostic::new(code, Severity::Error, "x");
             if code.starts_with("E_") {
-                assert_eq!(redes_core::envelope::exit_for(&d), exit, "{code}");
+                assert_eq!(redes_core::api::exit_for(&d), exit, "{code}");
                 assert_ne!(exit, 0, "{code}");
             } else {
                 assert_eq!(exit, 0, "{code}");
@@ -2565,7 +2575,7 @@ mod tests {
         let env = io_error("proyecto.abrir", &schema);
         let d = &env.diagnostics[0];
         assert_eq!(d.code, "E_PROJ_SCHEMA");
-        assert_eq!(env.exit_code(), redes_core::envelope::exit::NOT_FOUND);
+        assert_eq!(env.exit_code(), redes_core::api::exit::NOT_FOUND);
         assert!(d.hint.as_deref().is_some_and(|h| h.contains("Regenere")));
 
         let denied = RedesError::io_at(
@@ -2574,7 +2584,7 @@ mod tests {
         );
         let env = io_error("proyecto.abrir", &denied);
         assert_eq!(env.diagnostics[0].code, "E_IO_PERMISSION");
-        assert_eq!(env.exit_code(), redes_core::envelope::exit::IO);
+        assert_eq!(env.exit_code(), redes_core::api::exit::IO);
         assert!(
             env.diagnostics[0]
                 .hint

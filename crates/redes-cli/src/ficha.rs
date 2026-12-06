@@ -3,9 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
-use redes_core::envelope::{Diagnostic, Envelope, Severity};
-use redes_core::families;
-use redes_core::family_sheet::{self, NO_SHEET, SheetIndex};
+use redes_core::api::familias::{NO_SHEET, SheetIndex};
+use redes_core::api::{self, Diagnostic, Envelope, Severity};
 use serde_json::json;
 
 pub const CMD: &str = "ficha";
@@ -22,7 +21,7 @@ fn look_up(
     subtype: Option<&str>,
     given_dir: Option<&Path>,
 ) -> Result<Envelope, Box<Diagnostic>> {
-    let def = families::family(family).ok_or_else(|| {
+    let def = api::familias::family(family).ok_or_else(|| {
         Box::new(
             Diagnostic::new(
                 "E_ARG_INVALID",
@@ -53,8 +52,8 @@ fn look_up(
                 Severity::Error,
                 format!(
                     "no se encontró la carpeta de fichas ({}/{})",
-                    family_sheet::SHEETS_DIR,
-                    family_sheet::INDEX_FILE
+                    api::familias::SHEETS_DIR,
+                    api::familias::INDEX_FILE
                 ),
             )
             .hint("Pase --fichas <carpeta> o ejecute desde el repositorio o el paquete."),
@@ -62,7 +61,7 @@ fn look_up(
     })?;
     let index = SheetIndex::load(&dir).map_err(sheet_error)?;
     let sheet =
-        family_sheet::find_sheet(&dir, family, subtype.unwrap_or(family_sheet::WHOLE_FAMILY))
+        api::familias::find_sheet(&dir, family, subtype.unwrap_or(api::familias::WHOLE_FAMILY))
             .map_err(sheet_error)?;
     let of_family: Vec<_> = index
         .of_family(family)
@@ -102,9 +101,9 @@ fn sheets_dir(given: Option<&Path>) -> Option<PathBuf> {
         .into_iter()
         .flatten()
         .collect();
-    family_sheet::sheets_dir_from(&starts)
+    api::familias::sheets_dir_from(&starts)
 }
 
-fn sheet_error(e: redes_core::error::RedesError) -> Box<Diagnostic> {
+fn sheet_error(e: redes_core::api::RedesError) -> Box<Diagnostic> {
     Box::new(Diagnostic::from(&e))
 }

@@ -17,18 +17,6 @@ const SCANNED: &[&str] = &["redes-cli/src", "redes-app/src", "redes-app/examples
 /// Files, relative to `crates/`, that still import from outside `api`. Remove an entry when its
 /// file is migrated; never add one.
 const NOT_YET_THROUGH_THE_FACADE: &[&str] = &[
-    // The CLI (F15-13b).
-    "redes-cli/src/acta.rs",
-    "redes-cli/src/diff.rs",
-    "redes-cli/src/ficha.rs",
-    "redes-cli/src/hornear.rs",
-    "redes-cli/src/main.rs",
-    "redes-cli/src/observaciones.rs",
-    "redes-cli/src/perfil.rs",
-    "redes-cli/src/reimportar.rs",
-    "redes-cli/src/superficie.rs",
-    "redes-cli/src/svg.rs",
-    "redes-cli/src/validar.rs",
     // The app (F15-13c).
     "redes-app/src/banco_terreno.rs",
     "redes-app/src/contour_gpu.rs",

@@ -5,7 +5,7 @@
 
 use std::fmt::Write as _;
 
-use redes_core::view::{Prim, Scene};
+use redes_core::api::escena::{Prim, Scene};
 
 pub fn render(scene: &Scene, viewport: [f32; 2]) -> String {
     let mut s = String::with_capacity(64 * 1024);

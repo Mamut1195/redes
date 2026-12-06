@@ -13,14 +13,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
 
-use redes_core::bake::{self, LoadedRecipe, ParamSet, Placement};
-use redes_core::biblioteca::Biblioteca;
-use redes_core::catalogue::{self, AssignedCatalogue, Assignment, NO_MANUFACTURER_SPEC, Network};
-use redes_core::envelope::{Diagnostic, Envelope, Severity};
-use redes_core::error::{ErrorCode, RedesError};
-use redes_core::model::Project;
-use redes_core::redes_err;
-use redes_core::shared_library::{self, CatalogueSet, SHARED_LIBRARY_ENV};
+use redes_core::api::biblioteca::{
+    Biblioteca, CatalogueSet, LoadedRecipe, ParamSet, Placement, SHARED_LIBRARY_ENV,
+};
+use redes_core::api::catalogo::{AssignedCatalogue, Assignment, NO_MANUFACTURER_SPEC, Network};
+use redes_core::api::{
+    self, Diagnostic, Envelope, ErrorCode, Project, RedesError, Severity, redes_err,
+};
 use serde_json::json;
 
 pub const CMD: &str = "biblioteca.hornear";
@@ -137,7 +136,7 @@ fn shared_root(args: &HornearArgs) -> Option<PathBuf> {
 /// be read: a damaged shared library never breaks a project (consejo de F20-13, B3).
 fn readable_shared_root(args: &HornearArgs, warnings: &mut Vec<Diagnostic>) -> Option<PathBuf> {
     let root = shared_root(args)?;
-    match shared_library::unreadable_manifest(&root) {
+    match api::biblioteca::unreadable_manifest(&root) {
         None => Some(root),
         Some(why) => {
             warnings.push(shared_library_warning(&root, &why.to_string()));
@@ -176,8 +175,8 @@ impl SharedUse<'_> {
     fn has(&self, key: &str) -> bool {
         self.root.is_some_and(|root| {
             self.keys.contains(key)
-                && bake::cached_glb(root, key).is_file()
-                && bake::cached_breakdown(root, key).is_file()
+                && api::biblioteca::cached_glb(root, key).is_file()
+                && api::biblioteca::cached_breakdown(root, key).is_file()
         })
     }
 }
@@ -243,9 +242,9 @@ pub fn from_given_params(args: &HornearArgs, path: &Path, dry: bool) -> Envelope
         "juegos": keyed.iter().map(|(key, set)| json!({
             "clave": key,
             "fuente": loaded.recipe.source_line(set),
-            "archivo": absolute(&bake::cached_glb(&library, key)).display().to_string(),
+            "archivo": absolute(&api::biblioteca::cached_glb(&library, key)).display().to_string(),
             "blend": (!args.sin_blend)
-                .then(|| absolute(&bake::cached_blend(&library, key)).display().to_string()),
+                .then(|| absolute(&api::biblioteca::cached_blend(&library, key)).display().to_string()),
         })).collect::<Vec<_>>(),
         "horneado": report.to_json(dry),
     }))
@@ -272,7 +271,7 @@ pub fn from_project(
 
     let mut objects: Vec<Baked> = Vec::new();
     let mut distinct: BTreeMap<String, ParamSet> = BTreeMap::new();
-    let mut unanchored: Vec<(String, bake::Unanchored)> = Vec::new();
+    let mut unanchored: Vec<(String, api::biblioteca::Unanchored)> = Vec::new();
     let mut keyed = |set: ParamSet| {
         let key = loaded.key(&set);
         distinct.insert(key.clone(), set);
@@ -281,7 +280,7 @@ pub fn from_project(
     for n in p.nodes.iter().filter(|n| loaded.recipe.applies_to(n)) {
         let outcome = loaded.recipe.params_for_node(p, n).map(&mut keyed);
         if outcome.is_ok() && loaded.recipe.uses_connections() {
-            for u in bake::node_connections(p, n).unanchored {
+            for u in api::biblioteca::node_connections(p, n).unanchored {
                 unanchored.push((n.code.clone(), u));
             }
         }
@@ -472,9 +471,11 @@ fn record_pieces(
     for (key, set) in distinct {
         let read =
             |path: PathBuf| std::fs::read(&path).map_err(|e| io(RedesError::io_at(&path, &e)));
-        let glb = read(bake::cached_glb(library, key))?;
-        let breakdown = read(bake::cached_breakdown(library, key))?;
-        manifest.insertar(bake::baked_entry(loaded, key, set, &glb, &breakdown).map_err(io)?);
+        let glb = read(api::biblioteca::cached_glb(library, key))?;
+        let breakdown = read(api::biblioteca::cached_breakdown(library, key))?;
+        manifest.insertar(
+            api::biblioteca::baked_entry(loaded, key, set, &glb, &breakdown).map_err(io)?,
+        );
     }
     let in_use: BTreeSet<&str> = p
         .nodes
@@ -496,7 +497,7 @@ fn record_pieces(
             .replace('\\', "/"),
     );
     p.commit(&format!("{CMD} {}: {} piezas", loaded.name, distinct.len()));
-    redes_core::project_io::save(p, project_path).map_err(io)
+    redes_core::api::guardar(p, project_path).map_err(io)
 }
 
 fn read_given_sets(path: &Path) -> Result<Vec<ParamSet>, String> {
@@ -552,9 +553,13 @@ fn bake_missing(
     if !args.sin_blend {
         outputs.push(("blend", Some("blend")));
     }
-    let cached = |key: &str, ext: &str| library.join(bake::CACHE_DIR).join(format!("{key}.{ext}"));
+    let cached = |key: &str, ext: &str| {
+        library
+            .join(api::biblioteca::CACHE_DIR)
+            .join(format!("{key}.{ext}"))
+    };
     if !dry {
-        copy_packaged_pieces(sets.keys(), &library.join(bake::CACHE_DIR))
+        copy_packaged_pieces(sets.keys(), &library.join(api::biblioteca::CACHE_DIR))
             .map_err(permission_failure)?;
     }
     let packaged = packaged_cache();
@@ -571,9 +576,10 @@ fn bake_missing(
         .filter(|k| !in_project(k) && shared.has(k))
         .collect();
     if !dry && let Some(root) = shared.root {
-        let cache = library.join(bake::CACHE_DIR);
+        let cache = library.join(api::biblioteca::CACHE_DIR);
         for key in &from_shared {
-            copy_piece(&root.join(bake::CACHE_DIR), &cache, key).map_err(permission_failure)?;
+            copy_piece(&root.join(api::biblioteca::CACHE_DIR), &cache, key)
+                .map_err(permission_failure)?;
         }
     }
     let missing: Vec<&String> = sets
@@ -600,7 +606,7 @@ fn bake_missing(
             "Instale Blender 5.1 o indíquelo con --blender / $REDES_BLENDER. El visor sigue abriendo y dibuja la pieza de respaldo.",
         )));
     };
-    let cache = library.join(bake::CACHE_DIR);
+    let cache = library.join(api::biblioteca::CACHE_DIR);
     std::fs::create_dir_all(&cache).map_err(permission_failure)?;
 
     let staged = |key: &str, ext: &str| staged_path(&cache, key, ext);
@@ -736,10 +742,14 @@ fn publish_shared(
     if shared_keys.is_empty() {
         return Ok(());
     }
-    let shared_cache = root.join(bake::CACHE_DIR);
+    let shared_cache = root.join(api::biblioteca::CACHE_DIR);
     for key in shared_keys {
-        copy_piece(&library.join(bake::CACHE_DIR), &shared_cache, key)
-            .map_err(|e| RedesError::io_at(&shared_cache, &e))?;
+        copy_piece(
+            &library.join(api::biblioteca::CACHE_DIR),
+            &shared_cache,
+            key,
+        )
+        .map_err(|e| RedesError::io_at(&shared_cache, &e))?;
     }
     let shared_sets: BTreeMap<String, ParamSet> = sets
         .iter()
@@ -759,9 +769,11 @@ fn record_in_manifest(
     let mut entries = Vec::with_capacity(sets.len());
     for (key, set) in sets {
         let read = |path: PathBuf| std::fs::read(&path).map_err(|e| RedesError::io_at(&path, &e));
-        let glb = read(bake::cached_glb(folder, key))?;
-        let breakdown = read(bake::cached_breakdown(folder, key))?;
-        entries.push(bake::baked_entry(loaded, key, set, &glb, &breakdown)?);
+        let glb = read(api::biblioteca::cached_glb(folder, key))?;
+        let breakdown = read(api::biblioteca::cached_breakdown(folder, key))?;
+        entries.push(api::biblioteca::baked_entry(
+            loaded, key, set, &glb, &breakdown,
+        )?);
     }
     Biblioteca::update_under_lock(&folder.join("biblioteca.json"), |manifest| {
         for entry in entries {
@@ -782,7 +794,7 @@ pub fn from_catalogue(args: &HornearArgs, catalogue_path: &Path, dry: bool) -> E
             "Indique la carpeta con --compartida o $REDES_BIBLIOTECA, sin --sin-compartida.",
         );
     };
-    if let Some(why) = shared_library::unreadable_manifest(&root) {
+    if let Some(why) = api::biblioteca::unreadable_manifest(&root) {
         return fail(
             "E_BIBLIOTECA_COMPARTIDA",
             format!("biblioteca compartida {}: {why}", root.display()),
@@ -880,8 +892,8 @@ fn read_catalogue(args: &HornearArgs, path: &Path) -> Result<AssignedCatalogue, 
         )
     })?;
     let text = std::fs::read_to_string(path).map_err(|e| RedesError::io_at(path, &e))?;
-    let catalogo = catalogue::parse_catalogue(text.trim_start_matches('\u{feff}'))?;
-    catalogue::check_declared_network(&catalogo, red)?;
+    let catalogo = api::catalogo::parse_catalogue(text.trim_start_matches('\u{feff}'))?;
+    api::catalogo::check_declared_network(&catalogo, red)?;
     Ok(AssignedCatalogue {
         red,
         asignacion: Assignment::Red,
@@ -928,11 +940,11 @@ fn catalogue_sets_of(
     valve_material: Option<&str>,
 ) -> Vec<CatalogueSet> {
     if loaded.recipe.reads_catalogue() {
-        return shared_library::catalogue_sets(loaded, assigned);
+        return api::biblioteca::catalogue_sets(loaded, assigned);
     }
     match valve_material {
         Some(material) if !loaded.recipe.subtypes.is_empty() => {
-            shared_library::valve_sets(loaded, assigned, material)
+            api::biblioteca::valve_sets(loaded, assigned, material)
         }
         _ => Vec::new(),
     }

@@ -6,10 +6,8 @@
 use std::path::{Path, PathBuf};
 
 use clap::Args;
-use redes_core::base::ReglasValidacion;
-use redes_core::envelope::{Diagnostic, Envelope, Severity};
-use redes_core::model::Project;
-use redes_core::validar::{self, REGLAS};
+use redes_core::api::validar::REGLAS;
+use redes_core::api::{self, Diagnostic, Envelope, Project, ReglasValidacion, Severity};
 use serde_json::json;
 
 #[derive(Args)]
@@ -32,7 +30,7 @@ pub fn ejecutar(p: &mut Project, path: &Path, args: &ValidarArgs, dry: bool) -> 
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
         .collect();
-    if let Some(mala) = validar::regla_desconocida(&solo) {
+    if let Some(mala) = api::validar::regla_desconocida(&solo) {
         let validas: Vec<&str> = REGLAS.iter().map(|(k, _)| *k).collect();
         return Envelope::fail(
             "validar",
@@ -53,18 +51,18 @@ pub fn ejecutar(p: &mut Project, path: &Path, args: &ValidarArgs, dry: bool) -> 
         Err(d) => return Envelope::fail("validar", vec![d]),
     };
 
-    let informe = validar::validar(p, &reglas, (!solo.is_empty()).then_some(solo.as_slice()));
+    let informe = api::validar::validar(p, &reglas, (!solo.is_empty()).then_some(solo.as_slice()));
     let graves = informe
         .hallazgos
         .iter()
-        .filter(|h| h.severidad == validar::Severidad::Grave)
+        .filter(|h| h.severidad == api::validar::Severidad::Grave)
         .count();
 
     let mut guardado = false;
     if args.guardar && !dry {
         p.reglas_validacion = Some(reglas.clone());
         p.commit("validar.guardar_reglas");
-        if let Err(e) = redes_core::project_io::save(p, path) {
+        if let Err(e) = redes_core::api::guardar(p, path) {
             return Envelope::fail("validar", vec![Diagnostic::from(&e)]);
         }
         guardado = true;
@@ -161,7 +159,7 @@ fn resolver_reglas(
         )
         .field("reglas")
     })?;
-    let file_label = validar::rules_file_label(&file_name(ruta));
+    let file_label = api::validar::rules_file_label(&file_name(ruta));
     for key in obj.keys() {
         reglas.sources.insert(key.clone(), file_label.clone());
     }
