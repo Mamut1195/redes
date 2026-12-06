@@ -258,7 +258,8 @@ Un solo frente abierto a la vez; no se abre una fase sin cerrar la anterior.
 5. **F15 — Arquitectura y mantenibilidad**, ampliada con la fachada única y el canal de comandos (ver F15-13…F15-15).
 6. **F18 — Revisión completa en la app y salidas que faltan** (huecos del inventario docs/02 §4), sobre la fachada de F15.
 7. **F19 — Entregables: escena de Blender, IFC para BIM (Bonsai) y planos de planta y perfil en DXF** (D19).
-8. **F16 — Release v1.**
+8. **F22 — Idiomas: inglés y portugués** (D54): se traduce lo que se muestra; las órdenes de la CLI y los códigos siguen en español.
+9. **F16 — Release v1.**
 
 Frentes transversales, revisados al cerrar cada ticket:
 
@@ -621,6 +622,22 @@ declarados y de las piezas horneadas (D14–D16); nada se calcula ni se corrige 
 
 **Total F19: 13,5 días.** Depende de F17 (piezas horneadas y topografía real) y de F18-08 (curvas de
 nivel). Va antes de F16 (release v1).
+
+---
+
+## F22 — Idiomas: inglés y portugués (D54) (P1)
+
+La app es global (cada usuario trae su norma); hoy todo lo que se muestra está en español. Se
+traduce lo que lee una persona y se deja en español lo que es contrato para agentes y scripts.
+Va después de F19, con la interfaz ya completa, y antes de F16.
+
+| ID | P | Ticket | Alcance | Aceptación | Días |
+|---|---|---|---|---|---|
+| F22-01 | P1 | **Catálogo de textos** | todo texto visible de la app y los `message`/`hint` del núcleo y la CLI salen de una tabla por clave (es/en/pt), sin cadenas sueltas; elección del idioma por opción de la app, `--idioma es\|en\|pt` en la CLI y variable `REDES_IDIOMA`; por omisión el del sistema, y si no hay, español | prueba que falla con un texto visible fuera de la tabla o una clave sin las tres traducciones | 3 |
+| F22-02 | P1 | **Inglés y portugués completos** | traducir la app, los mensajes, `redes esquema` (descripciones), el CSV de cantidades y el acta; glosario de términos sanitarios es/en/pt revisado (pozo de revisión, solera, clave, cota…) | capturas `--snap` de la app en los tres idiomas aprobadas por el usuario | 3 |
+| F22-03 | P2 | **Guía y skills en inglés** | docs/04 (guía) y las tres skills con versión en inglés; el resto de docs sigue en español | un agente sigue la skill en inglés de punta a punta con la demo | 2 |
+
+**Total F22: 8 días.** No traduce órdenes, opciones, códigos `E_*`/`W_*`, claves JSON ni formatos.
 
 ---
 
