@@ -1024,7 +1024,12 @@ impl State {
         // Los arcos que tocan el objeto entran por el puerto del modelo, si lo declara.
         let anclados =
             redes_core::api::biblioteca::anclar_conexiones(&mut nuevo, &code, &pieza.anclas);
-        nuevo.commit("ui.modelo");
+        nuevo.commit(redes_core::api::Comando::AsignarModelo {
+            modelo: Some(modelo.to_string()),
+            codigos: vec![code.clone()],
+            familia: None,
+            subtipo: None,
+        });
         self.commit_edit(nuevo);
         self.aviso = Some(if conservados.is_empty() {
             if anclados > 0 {
@@ -3914,7 +3919,7 @@ mod tests {
         s.saver = crate::saving::Saver::with_writer(writer);
         let before = s.project.revision;
         let mut edited = (*s.project).clone();
-        edited.commit("primera");
+        edited.commit(redes_core::api::Comando::AprobarProyecto);
         s.commit_edit(edited);
         s.save();
         let snapshot = gate
@@ -3927,7 +3932,7 @@ mod tests {
         assert!(s.aviso.as_deref().unwrap_or("").starts_with("Guardando"));
 
         let mut edited = (*s.project).clone();
-        edited.commit("durante el guardado");
+        edited.commit(redes_core::api::Comando::AprobarProyecto);
         s.commit_edit(edited);
         assert!(s.project.revision > snapshot);
         gate.release.send(()).unwrap();

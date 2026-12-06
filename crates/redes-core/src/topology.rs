@@ -278,7 +278,6 @@ mod tests {
                 sin_dato: Vec::new(),
             })
             .unwrap();
-        p.commit("test");
         let t = Topology::build(&p);
         let iso: Vec<_> = t.isolated(&p).collect();
         assert_eq!(iso, vec![extra]);

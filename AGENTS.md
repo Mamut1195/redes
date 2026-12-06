@@ -42,6 +42,9 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
 - Los módulos de `redes-core` dependen hacia abajo (F15-15, D47): lo que `model` guarda y usa una capa de arriba vive en
   `base` (`SCHEMA_VERSION`, `ReglasValidacion`, `Observacion`); `tests/module_layers.rs` falla con un ciclo nuevo y su lista de
   aristas conocidas solo encoge (F15-15b).
+- Un cambio del proyecto es un `Comando` de la lista cerrada (`base::Comando`, D46 P2, D49) y el journal guarda el comando
+  completo; un `op` nuevo exige decisión del usuario. Lo nuevo entra por `api::aplicar`/`Sesion::aplicar` (F15-14a), que
+  deja el proyecto intacto si falla.
 - La CLI y la app solo importan de `redes_core::api`, la fachada y capa de arriba del núcleo (F15-13, D48); lo que falte se
   reexporta en `api` elemento a elemento. `tests/facade_only.rs` de `redes-core` lo vigila, sin excepciones.
 - Un error del núcleo es un `RedesError` con un `ErrorCode` de la tabla de `redes_core::error`, que da

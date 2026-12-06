@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::base::{Observacion, ReglasValidacion, SCHEMA_VERSION, nota_vigente};
+use crate::base::{Comando, Observacion, ReglasValidacion, SCHEMA_VERSION, nota_vigente};
 use crate::families::{Value, family};
 use crate::geom::{Bbox, P2, P3};
 use crate::terrain::Terrain;
@@ -523,10 +523,12 @@ impl Link {
     }
 }
 
+/// One change of the project: the full command, readable back as a [`Comando`] (F15-14a).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct JournalEntry {
     pub revision: u64,
-    pub command: String,
+    #[serde(rename = "comando")]
+    pub command: Comando,
     /// Usuario del sistema que hizo el cambio, si se pudo leer.
     ///
     /// No es una firma criptográfica: identifica la sesión, no prueba quién estuvo delante de la
@@ -799,11 +801,12 @@ impl Project {
         Ok(id)
     }
 
-    pub fn commit(&mut self, command: &str) {
+    /// Raises the revision and journals the command that made the change, once per change.
+    pub fn commit(&mut self, command: Comando) {
         self.revision += 1;
         self.journal.push(JournalEntry {
             revision: self.revision,
-            command: command.to_string(),
+            command,
             usuario: self.journal_user.clone(),
             cuando: ahora_utc(),
         });
@@ -1031,9 +1034,9 @@ mod tests {
     #[test]
     fn el_journal_registra_usuario_y_fecha() {
         let mut p = Project::new("journal", "EPSG:32717");
-        p.commit("objeto.aprobar");
+        p.commit(Comando::AprobarProyecto);
         let e = p.journal.last().expect("entrada");
-        assert_eq!(e.command, "objeto.aprobar");
+        assert_eq!(e.command, Comando::AprobarProyecto);
         // Sin `REDES_JOURNAL_USUARIO=1` no se identifica a nadie (decisión del producto).
         assert!(e.usuario.is_none(), "no debe identificar por defecto");
         let cuando = e.cuando.clone().expect("fecha");
@@ -1075,7 +1078,7 @@ mod tests {
         let a = pozo(&mut p, 0.0, 0.0, 100.0);
         let code = p.node(a).unwrap().code.clone();
         p.set_journal_user(Some("revisora".into()));
-        p.commit("objeto.aprobar");
+        p.commit(Comando::AprobarProyecto);
         assert_eq!(
             p.journal.last().unwrap().usuario.as_deref(),
             Some("revisora")

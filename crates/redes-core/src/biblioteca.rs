@@ -2130,7 +2130,12 @@ pub fn aplicar(
         r.conservados.extend(aplicar_a(n, pieza));
         r.aplicados += 1;
     }
-    p.commit("biblioteca.aplicar");
+    p.commit(crate::base::Comando::AsignarModelo {
+        modelo: Some(modelo.to_string()),
+        codigos: Vec::new(),
+        familia: Some(familia.to_string()),
+        subtipo: subtipo.map(str::to_string),
+    });
     Ok(r)
 }
 
@@ -2343,7 +2348,8 @@ mod tests_aplicar {
 /// pipes); else `entrada` is used for links leaving the node and `salida` for those arriving, and
 /// if the model declares only one, that one. The anchor is placed like the mesh
 /// ([`cota_base_modelo`]). Never moves an end that is far from the node (more than 5 m): that
-/// would teleport geometry of another link.
+/// would teleport geometry of another link. It is part of assigning the model and journals
+/// nothing of its own: the caller journals `asignar_modelo` once (F15-14a).
 pub fn anclar_conexiones(
     p: &mut crate::model::Project,
     codigo: &str,
@@ -2392,9 +2398,6 @@ pub fn anclar_conexiones(
             *q = crate::geom::P3::new(destino[0], destino[1], destino[2]);
             movidos += 1;
         }
-    }
-    if movidos > 0 {
-        p.commit("biblioteca.anclar");
     }
     movidos
 }

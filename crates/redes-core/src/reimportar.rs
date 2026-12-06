@@ -23,7 +23,7 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use crate::base::Observacion;
+use crate::base::{Comando, ImportedFile, Observacion};
 use crate::diff::{self, Cambio, Clase, Presencia};
 use crate::ingest::{self, ImportReport};
 use crate::model::{Dato, EstadoObjeto, EstadoProyecto, Project};
@@ -141,26 +141,21 @@ impl Informe {
 pub struct Preparado {
     pub proyecto: Project,
     pub informe: Informe,
-    archivo: String,
+    archivo: ImportedFile,
+    tolerancias: diff::Opciones,
 }
 
 impl Preparado {
     /// Sustituye el proyecto por la entrega con la revisión trasladada y anota el journal.
     pub fn aplicar(self, p: &mut Project) -> Informe {
         let mut nuevo = self.proyecto;
-        let i = &self.informe;
-        let mut msg = format!(
-            "importar.reimportar {}: altas {}, bajas {}, cambiados {}, reiniciados {}",
-            self.archivo,
-            i.altas.len(),
-            i.bajas.len(),
-            i.cambiados.len(),
-            i.reiniciados.len()
-        );
-        if !i.reiniciados.is_empty() {
-            msg.push_str(&format!(" [{}]", i.reiniciados.join(", ")));
-        }
-        nuevo.commit(&msg);
+        nuevo.commit(Comando::Reimportar {
+            archivo: self.archivo,
+            // Applied with removals that carried a review: they were accepted.
+            aceptar_bajas: self.informe.bloqueo(false).is_some(),
+            tolerancia_pos: self.tolerancias.tolerancia_pos,
+            tolerancia_cota: self.tolerancias.tolerancia_cota,
+        });
         *p = nuevo;
         self.informe
     }
@@ -308,14 +303,11 @@ pub fn preparar(
     }
     informe.estado_proyecto_despues = nuevo.estado.key();
 
-    let archivo = archivo
-        .file_name()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_else(|| archivo.display().to_string());
     Ok(Preparado {
         proyecto: nuevo,
         informe,
-        archivo,
+        archivo: ImportedFile::at(archivo.display().to_string()),
+        tolerancias: *tolerancias,
     })
 }
 

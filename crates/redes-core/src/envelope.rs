@@ -24,7 +24,7 @@ pub enum Severity {
 }
 
 /// Unidad atómica de información: código estable + mensaje + pista ejecutable.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Diagnostic {
     pub code: String,
     pub severity: Severity,

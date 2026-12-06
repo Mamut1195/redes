@@ -3811,6 +3811,113 @@ $mutaciones = @(
         Prueba = "dropping_the_saver_finishes_the_save"
         Paquete = "redes-app"
         Que = "terminar la app sin acabar el archivo que se guardaba (F15-09)"
+    },
+    @{
+        Nombre = "comando-invalido-muta"
+        Archivo = "crates/redes-core/src/revision.rs"
+        Patron = 'if texto\.is_empty\(\) \{\s*return Err\(ErrorRevision::TextoVacio\);\s*\}'
+        Reemplazo = ''
+        Prueba = "an_invalid_command_changes_neither_the_revision_nor_the_journal"
+        Que = "aplicar un comando invalido (observacion vacia) y escribir el journal (F15-14a)"
+    },
+    @{
+        Nombre = "comando-otro-op-aceptado"
+        Archivo = "crates/redes-core/src/session.rs"
+        Patron = 'other => return Err\(not_in_the_channel_yet\(other\)\),'
+        Reemplazo = '_ => Efecto::default(),'
+        Prueba = "an_invalid_command_changes_neither_the_revision_nor_the_journal"
+        Que = "dar por aplicado un comando que aun no pasa por el canal (F15-14a)"
+    },
+    @{
+        Nombre = "journal-observar-sin-ubicacion"
+        Archivo = "crates/redes-core/src/revision.rs"
+        Patron = 'self\.commit\(Comando::Observar \{\s*codigo,\s*texto: texto\.to_string\(\),\s*ubicacion,'
+        Reemplazo = 'self.commit(Comando::Observar { codigo, texto: texto.to_string(), ubicacion: None,'
+        Prueba = "the_saved_journal_reads_back_as_commands"
+        Que = "guardar en el journal una observacion sin su ubicacion (F15-14a)"
+    },
+    @{
+        Nombre = "journal-cierre-sin-texto"
+        Archivo = "crates/redes-core/src/revision.rs"
+        Patron = 'texto: closing_text\(cierre\),'
+        Reemplazo = 'texto: None,'
+        Prueba = "the_journal_keeps_the_canonical_code_and_the_kept_texts"
+        Que = "guardar en el journal un cierre sin su texto (F15-14a)"
+    },
+    @{
+        Nombre = "aprobar-proyecto-con-pendientes"
+        Archivo = "crates/redes-core/src/revision.rs"
+        Patron = 'if pending > 0 \{'
+        Reemplazo = 'if false {'
+        Prueba = "the_project_is_approved_only_with_nothing_pending_or_observed"
+        Que = "aprobar el proyecto con objetos sin revisar (F15-14a)"
+    },
+    @{
+        Nombre = "aprobar-proyecto-con-observados"
+        Archivo = "crates/redes-core/src/revision.rs"
+        Patron = 'if observed > 0 \{'
+        Reemplazo = 'if false {'
+        Prueba = "the_project_is_approved_only_with_nothing_pending_or_observed"
+        Que = "aprobar el proyecto con objetos observados (F15-14a)"
+    },
+    @{
+        Nombre = "aprobar-proyecto-sin-estado"
+        Archivo = "crates/redes-core/src/revision.rs"
+        Patron = 'self\.estado = EstadoProyecto::Aprobado;'
+        Reemplazo = 'let _ = EstadoProyecto::Aprobado;'
+        Prueba = "approving_the_project_goes_through_the_channel"
+        Que = "anotar la aprobacion del proyecto sin aprobarlo (F15-14a)"
+    },
+    @{
+        Nombre = "efecto-sin-revision"
+        Archivo = "crates/redes-core/src/session.rs"
+        Patron = 'efecto\.revision = p\.revision;'
+        Reemplazo = 'efecto.revision = 0;'
+        Prueba = "a_valid_command_writes_one_entry_with_the_full_command"
+        Que = "devolver un efecto sin la revision que dejo el comando (F15-14a)"
+    },
+    @{
+        Nombre = "sesion-error-no-restaura"
+        Archivo = "crates/redes-core/src/session.rs"
+        Patron = 'self\.proyecto = before;'
+        Reemplazo = 'drop(before);'
+        Prueba = "a_refused_command_leaves_the_session_project_and_history_as_they_were"
+        Que = "dejar a las vistas otra copia del proyecto tras un comando rechazado (F15-14a)"
+    },
+    @{
+        Nombre = "sesion-sin-deshacer"
+        Archivo = "crates/redes-core/src/session.rs"
+        Patron = 'historial\.record\(&before, &self\.proyecto\);'
+        Reemplazo = 'drop(before);'
+        Prueba = "a_session_with_history_undoes_and_redoes_what_it_applied"
+        Que = "aplicar un comando sin anotar el paso para deshacerlo (F15-14a)"
+    },
+    @{
+        Nombre = "reimportar-bajas-no-anotadas"
+        Archivo = "crates/redes-core/src/reimportar.rs"
+        Patron = 'aceptar_bajas: self\.informe\.bloqueo\(false\)\.is_some\(\),'
+        Reemplazo = 'aceptar_bajas: false,'
+        Destino = "reimportar"
+        Prueba = "las_bajas_con_revision_no_se_pierden_en_silencio"
+        Que = "no anotar en el journal que se aceptaron bajas con revision (F15-14a)"
+    },
+    @{
+        Nombre = "huella-sin-tamano"
+        Archivo = "crates/redes-core/src/base/command.rs"
+        Patron = 'size: bytes\.len\(\) as u64,'
+        Reemplazo = 'size: 0,'
+        Prueba = "the_fingerprint_is_the_size_and_the_blake3_of_the_bytes"
+        Que = "guardar la huella de un archivo importado sin su tamano (F15-14a, D46 P4)"
+    },
+    @{
+        Nombre = "cli-aprobar-dry-como-aprobado"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'Ok\(\(\)\) if dry => \{'
+        Reemplazo = 'Ok(()) if false => {'
+        Paquete = "redes-cli"
+        Destino = "contrato"
+        Prueba = "aprobar_el_proyecto_con_observados_devuelve_e_state_observed"
+        Que = "responder al --dry-run de proyecto aprobar como si se hubiera aprobado (F15-14a)"
     }
 )
 

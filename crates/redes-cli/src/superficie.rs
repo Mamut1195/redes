@@ -2,7 +2,7 @@
 //! `redes_core::surfaces`; here are the arguments and the envelope.
 
 use clap::Subcommand;
-use redes_core::api::{Diagnostic, Envelope, Project, Severity};
+use redes_core::api::{Comando, Diagnostic, Envelope, Project, Severity};
 use serde_json::json;
 
 #[derive(Subcommand)]
@@ -63,15 +63,23 @@ pub fn ejecutar(p: &mut Project, cmd: &SuperficieCmd, dry: bool) -> Envelope {
     let command = id(cmd);
     let done = match cmd {
         SuperficieCmd::Listar => Ok(None),
-        SuperficieCmd::Referencia { nombre } => {
-            p.set_reference_surface(nombre).map(|()| Some(nombre))
-        }
-        SuperficieCmd::Quitar { nombre } => p.remove_surface(nombre).map(|_| Some(nombre)),
+        SuperficieCmd::Referencia { nombre } => p.set_reference_surface(nombre).map(|()| {
+            Some(Comando::ElegirSuperficieReferencia {
+                nombre: nombre.clone(),
+            })
+        }),
+        SuperficieCmd::Quitar { nombre } => p.remove_surface(nombre).map(|_| {
+            Some(Comando::QuitarSuperficie {
+                nombre: nombre.clone(),
+            })
+        }),
     };
     match done {
         Ok(changed) => {
-            if changed.is_some() && !dry {
-                p.commit(command);
+            if let Some(change) = changed.clone()
+                && !dry
+            {
+                p.commit(change);
             }
             let env = Envelope::ok(command).with_data(json!({
                 "superficies": p.surface_summaries(),

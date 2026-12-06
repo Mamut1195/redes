@@ -1,5 +1,5 @@
 {
-  "schema": "redes.project/8",
+  "schema": "redes.project/9",
   "id": "prj_8961c4a1",
   "name": "Catálogo de piezas",
   "crs": "EPSG:32717",
@@ -8,7 +8,7 @@
     "x": 758000.0,
     "y": 9797000.0
   },
-  "revision": 1,
+  "revision": 0,
   "estado": "en_revision",
   "fuentes": [
     {
@@ -1402,11 +1402,5 @@
     }
   ],
   "next_slot": 50,
-  "journal": [
-    {
-      "revision": 1,
-      "command": "demo catalogo",
-      "cuando": "2026-12-04T11:28:45Z"
-    }
-  ]
+  "journal": []
 }

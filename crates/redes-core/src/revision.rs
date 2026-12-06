@@ -11,13 +11,17 @@
 //! La revisión no identifica a nadie (D2): `autor` solo se rellena si se arranca con
 //! `REDES_JOURNAL_USUARIO=1`, con el mismo criterio que el journal.
 //!
-//! Cada operación hace su propio `commit` en el journal con el código del objeto y el id de la
-//! observación (`objeto.observar PZ-001 #2`).
+//! Cada operación hace su propio `commit` en el journal con el [`Comando`] completo (F15-14a):
+//! el código canónico del objeto y los textos tal como se guardan. Una operación que falla no
+//! escribe nada: todas comprueban antes de tocar el proyecto.
+//!
+//! Aprobar el proyecto exige cero pendientes y cero observados ([`Project::aprobar_proyecto`]);
+//! la regla vivía en la CLI y pasó al núcleo en F15-14a para que la app no la copie (F18-02).
 
-use crate::base::{EstadoObservacion, Observacion};
-use crate::error::ErrorCode;
+use crate::base::{Comando, EstadoObservacion, Observacion};
+use crate::error::{ErrorCode, RedesError};
 use crate::geom::P3;
-use crate::model::{EstadoObjeto, Project, ahora_utc};
+use crate::model::{EstadoObjeto, EstadoProyecto, Project, ahora_utc};
 
 /// Estado coherente con las observaciones: observado si hay alguna abierta; si no, el que tenga
 /// salvo que fuera observado (entonces pendiente).
@@ -79,6 +83,12 @@ impl std::fmt::Display for ErrorRevision {
                 )
             }
         }
+    }
+}
+
+impl From<ErrorRevision> for RedesError {
+    fn from(e: ErrorRevision) -> RedesError {
+        RedesError::new(e.code(), e.to_string())
     }
 }
 
@@ -177,7 +187,11 @@ impl Project {
         });
         *r.estado = EstadoObjeto::Observado;
         let codigo = r.codigo;
-        self.commit(&format!("objeto.observar {codigo} #{id}"));
+        self.commit(Comando::Observar {
+            codigo,
+            texto: texto.to_string(),
+            ubicacion,
+        });
         Ok(id)
     }
 
@@ -207,7 +221,11 @@ impl Project {
         cerrar(o, cierre, revision, author);
         *r.estado = estado_derivado(*r.estado, r.obs);
         let (codigo, estado) = (r.codigo, *r.estado);
-        self.commit(&format!("objeto.cerrar_observacion {codigo} #{id}"));
+        self.commit(Comando::CerrarObservacion {
+            codigo,
+            id,
+            texto: closing_text(cierre),
+        });
         Ok(estado)
     }
 
@@ -235,8 +253,10 @@ impl Project {
         }
         *r.estado = EstadoObjeto::Aprobado;
         let codigo = r.codigo;
-        let sufijo: String = abiertas.iter().map(|i| format!(" #{i}")).collect();
-        self.commit(&format!("objeto.aprobar {codigo}{sufijo}"));
+        self.commit(Comando::AprobarObjeto {
+            codigo,
+            cerrar_todas: cierre.map(str::to_string),
+        });
         Ok(abiertas)
     }
 
@@ -253,18 +273,53 @@ impl Project {
         }
         *r.estado = EstadoObjeto::Pendiente;
         let codigo = r.codigo;
-        self.commit(&format!("objeto.reabrir {codigo}"));
+        self.commit(Comando::ReabrirObjeto { codigo });
         Ok(())
     }
+
+    /// Whether the project can be approved: nothing pending and nothing observed. Objects still
+    /// pending are reported first; with none pending, the observed ones.
+    pub fn check_project_approval(&self) -> Result<(), RedesError> {
+        let (pending, _, observed) = self.revision_counts();
+        if pending > 0 {
+            return Err(RedesError::new(
+                ErrorCode::StatePending,
+                format!("Quedan {pending} objetos sin revisar."),
+            ));
+        }
+        if observed > 0 {
+            return Err(RedesError::new(
+                ErrorCode::StateObserved,
+                format!(
+                    "Quedan {observed} objetos observados sin resolver ({} observaciones abiertas).",
+                    self.observaciones_abiertas()
+                ),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Approves the project once [`Project::check_project_approval`] allows it.
+    pub fn aprobar_proyecto(&mut self) -> Result<(), RedesError> {
+        self.check_project_approval()?;
+        self.estado = EstadoProyecto::Aprobado;
+        self.commit(Comando::AprobarProyecto);
+        Ok(())
+    }
+}
+
+/// The closing text as it is kept: trimmed, and none when blank.
+fn closing_text(cierre: Option<&str>) -> Option<String> {
+    cierre
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .map(str::to_string)
 }
 
 fn cerrar(o: &mut Observacion, cierre: Option<&str>, revision: u64, author: Option<String>) {
     o.estado = EstadoObservacion::Cerrada;
     o.cerrada_utc = ahora_utc();
-    o.cierre = cierre
-        .map(str::trim)
-        .filter(|t| !t.is_empty())
-        .map(str::to_string);
+    o.cierre = closing_text(cierre);
     o.revision_cierre = Some(revision);
     o.autor_cierre = author;
 }
@@ -298,8 +353,121 @@ mod tests {
         assert_eq!(n.nota_vigente(), Some("Falta escalera"));
         assert_eq!(
             p.journal.last().unwrap().command,
-            format!("objeto.observar {c} #2")
+            Comando::Observar {
+                codigo: c.clone(),
+                texto: "Falta escalera".into(),
+                ubicacion: None,
+            }
         );
+    }
+
+    #[test]
+    fn the_journal_keeps_the_canonical_code_and_the_kept_texts() {
+        let (mut p, c) = proyecto();
+        let typed = c.to_lowercase();
+        p.observar(&typed, "  Tapa  ", None).unwrap();
+        p.cerrar_observacion(&typed, 1, Some("  Corregida "))
+            .unwrap();
+        p.aprobar_objeto(&typed, Some(" ")).unwrap();
+        let commands: Vec<_> = p.journal.iter().rev().take(3).map(|e| &e.command).collect();
+        assert_eq!(
+            commands,
+            [
+                &Comando::AprobarObjeto {
+                    codigo: c.clone(),
+                    cerrar_todas: None,
+                },
+                &Comando::CerrarObservacion {
+                    codigo: c.clone(),
+                    id: 1,
+                    texto: Some("Corregida".into()),
+                },
+                &Comando::Observar {
+                    codigo: c.clone(),
+                    texto: "Tapa".into(),
+                    ubicacion: None,
+                },
+            ]
+        );
+        p.reabrir_objeto(&typed).unwrap();
+        assert_eq!(
+            p.journal.last().unwrap().command,
+            Comando::ReabrirObjeto { codigo: c }
+        );
+    }
+
+    #[test]
+    fn the_project_is_approved_only_with_nothing_pending_or_observed() {
+        let (mut p, c) = proyecto();
+        let codes: Vec<String> = p
+            .nodes
+            .iter()
+            .filter(|n| !n.deleted)
+            .map(|n| n.code.clone())
+            .chain(
+                p.links
+                    .iter()
+                    .filter(|l| !l.deleted)
+                    .map(|l| l.code.clone()),
+            )
+            .collect();
+        let rev = p.revision;
+        let pending_now = p
+            .nodes
+            .iter()
+            .filter(|n| !n.deleted && n.estado == EstadoObjeto::Pendiente)
+            .count()
+            + p.links
+                .iter()
+                .filter(|l| !l.deleted && l.estado == EstadoObjeto::Pendiente)
+                .count();
+        assert!(pending_now > 0 && pending_now < codes.len());
+        let pending = p.aprobar_proyecto().unwrap_err();
+        assert_eq!(pending.code(), ErrorCode::StatePending, "{pending}");
+        assert_eq!(
+            pending.message(),
+            format!("Quedan {pending_now} objetos sin revisar.")
+        );
+        for code in &codes {
+            p.aprobar_objeto(code, Some("revisado")).unwrap();
+        }
+        p.observar(&c, "a", None).unwrap();
+        p.observar(&c, "b", None).unwrap();
+        let rev_observed = p.revision;
+        let observed = p.aprobar_proyecto().unwrap_err();
+        assert_eq!(observed.code(), ErrorCode::StateObserved, "{observed}");
+        assert_eq!(
+            observed.message(),
+            "Quedan 1 objetos observados sin resolver (2 observaciones abiertas)."
+        );
+        assert_eq!(p.revision, rev_observed, "a refusal writes nothing");
+        assert_ne!(p.estado, EstadoProyecto::Aprobado);
+        assert!(rev < rev_observed);
+
+        p.aprobar_objeto(&c, Some("Corregido")).unwrap();
+        assert_eq!(p.check_project_approval(), Ok(()));
+        p.aprobar_proyecto().unwrap();
+        assert_eq!(p.estado, EstadoProyecto::Aprobado);
+        assert_eq!(p.journal.last().unwrap().command, Comando::AprobarProyecto);
+    }
+
+    #[test]
+    fn a_pending_object_is_reported_before_an_observed_one() {
+        let (mut p, c) = proyecto();
+        p.observar(&c, "a", None).unwrap();
+        let e = p.check_project_approval().unwrap_err();
+        assert_eq!(e.code(), ErrorCode::StatePending, "{e}");
+    }
+
+    #[test]
+    fn a_review_error_keeps_its_code_and_message_as_a_redes_error() {
+        let e: RedesError = ErrorRevision::YaCerrada {
+            codigo: "PZ-1".into(),
+            id: 2,
+        }
+        .into();
+        assert_eq!(e.code(), ErrorCode::StateRemarkClosed);
+        assert_eq!(e.message(), "La observación #2 de PZ-1 ya está cerrada.");
     }
 
     #[test]
@@ -340,7 +508,11 @@ mod tests {
         assert_eq!(p.node_by_code(&c).unwrap().nota_vigente(), None);
         assert_eq!(
             p.journal.last().unwrap().command,
-            format!("objeto.cerrar_observacion {c} #2")
+            Comando::CerrarObservacion {
+                codigo: c.clone(),
+                id: 2,
+                texto: None,
+            }
         );
     }
 

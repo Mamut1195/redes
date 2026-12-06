@@ -4,8 +4,10 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Instant;
 
+use redes_core::api::{Comando, History, Sesion};
 use redes_core::model::Project;
 use redes_core::view::{Camera, Layers, Opciones, build_opts};
 
@@ -62,6 +64,53 @@ pub fn proyecto(tramos: usize) -> Project {
     p
 }
 
+fn median(mut t: Vec<f64>) -> f64 {
+    t.sort_by(f64::total_cmp);
+    t[t.len() / 2]
+}
+
+/// Median of `times` whole copies of the project, in ms: what `Sesion::aplicar` pays per command
+/// when it keeps history or the views share the project (F15-14a).
+pub fn copy_ms(p: &Project, times: usize) -> f64 {
+    median(
+        (0..times.max(1))
+            .map(|_| {
+                let t0 = Instant::now();
+                std::hint::black_box(p.clone());
+                ms(t0)
+            })
+            .collect(),
+    )
+}
+
+/// Median of `times` remarks applied through a session with the app's undo history, in ms: copy,
+/// apply, journal and the undo step (F15-14a).
+pub fn apply_ms(p: Project, times: usize) -> f64 {
+    let code = p
+        .nodes
+        .iter()
+        .find(|n| !n.deleted)
+        .expect("node")
+        .code
+        .clone();
+    let mut session = Sesion::con_historial(Arc::new(p), History::default());
+    median(
+        (0..times.max(1))
+            .map(|i| {
+                let t0 = Instant::now();
+                session
+                    .aplicar(Comando::Observar {
+                        codigo: code.clone(),
+                        texto: format!("banco {i}"),
+                        ubicacion: None,
+                    })
+                    .expect("applies");
+                ms(t0)
+            })
+            .collect(),
+    )
+}
+
 /// Mediana de `veces` construcciones de la escena completa (`build_opts`, vista ajustada a la
 /// red, 900×600), en ms.
 pub fn escena_ms(p: &Project, veces: usize) -> f64 {
@@ -110,7 +159,8 @@ pub struct GpuMesh {
 
 /// Importa, dibuja, arma la malla 3D, busca, guarda, abre y reimporta una red de `tramos`
 /// tramos; devuelve los tiempos en ms (`ingesta`, `escena` —mediana de 9 `build_opts`—,
-/// `malla3d`, `busquedas`, `abrir`, `reimportar`) y el tamaño de la malla 3D.
+/// `malla3d`, `busquedas`, `abrir`, `reimportar`, `copia` y `aplicar` —medianas de 9—) y el
+/// tamaño de la malla 3D.
 pub fn banco(tramos: usize) -> (BTreeMap<&'static str, f64>, GpuMesh) {
     let ruta = temporal(&format!("plan-{tramos}.json"));
     std::fs::write(&ruta, plan_sintetico(tramos)).unwrap();
@@ -161,6 +211,9 @@ pub fn banco(tramos: usize) -> (BTreeMap<&'static str, f64>, GpuMesh) {
     )
     .expect("reimporta");
     t.insert("reimportar", ms(t0));
+
+    t.insert("copia", copy_ms(&p, 9));
+    t.insert("aplicar", apply_ms(p, 9));
 
     let _ = std::fs::remove_file(&ruta);
     let _ = std::fs::remove_file(&archivo);

@@ -531,7 +531,10 @@ pub fn import_catalogue_text(
     p.catalogos.sort_by(|a, b| {
         (a.red, &a.asignacion, a.material()).cmp(&(b.red, &b.asignacion, b.material()))
     });
-    p.commit("importar catalogo");
+    p.commit(crate::base::Comando::ImportarCatalogo {
+        archivo: crate::base::ImportedFile::at(origin.display().to_string()),
+        red: network.key().to_string(),
+    });
     Ok(report)
 }
 

@@ -26,6 +26,8 @@ struct Umbral {
     malla3d: f64,
     abrir: f64,
     reimportar: f64,
+    /// One review command through `Sesion` with undo history (F15-14a).
+    aplicar: f64,
 }
 
 const RELEASE: Umbral = Umbral {
@@ -34,6 +36,7 @@ const RELEASE: Umbral = Umbral {
     malla3d: MALLA3D_RELEASE,
     abrir: 600.0,
     reimportar: 2_000.0,
+    aplicar: 250.0,
 };
 
 const DEPURACION: Umbral = Umbral {
@@ -42,6 +45,7 @@ const DEPURACION: Umbral = Umbral {
     malla3d: MALLA3D_DEPURACION,
     abrir: 6_000.0,
     reimportar: 8_000.0,
+    aplicar: 2_500.0,
 };
 
 /// Malla 3D (F14-05): armar la escena instanciada de 20k tramos, en ms.
@@ -62,6 +66,7 @@ fn pasadas(t: &BTreeMap<&'static str, f64>, u: &Umbral) -> Vec<String> {
         ("malla3d", u.malla3d),
         ("abrir", u.abrir),
         ("reimportar", u.reimportar),
+        ("aplicar", u.aplicar),
     ]
     .iter()
     .filter(|(fase, max)| t[fase] >= *max)
@@ -105,6 +110,28 @@ fn banco_20k_tramos_dentro_del_umbral() {
         "el banco de 20k tramos ({perfil}) pasa del umbral: {}",
         fallos.join("; ")
     );
+}
+
+/// What a command through the session costs with a terrain of a million points beside the 20k
+/// network (F15-14a, docs/25 §3.2): the copy of the project per `aplicar`. Run by hand in release.
+#[test]
+#[ignore]
+fn banco_aplicar_con_terreno() {
+    use redes_core::api::demos::{BENCH_SEED, bench_survey};
+    use redes_core::api::terreno::{Terrain, VerticalDatum};
+    let mut p = comun::proyecto(20_000);
+    let survey = bench_survey(1_000_000, BENCH_SEED);
+    let terrain = Terrain::triangulate("banco", VerticalDatum::Egm2008, survey.tin_input())
+        .expect("triangulates");
+    println!(
+        "terreno: {} puntos, {} triángulos",
+        terrain.points.len(),
+        terrain.tris.len()
+    );
+    p.terrain = Some(terrain);
+    let copia = comun::copy_ms(&p, 9);
+    let aplicar = comun::apply_ms(p, 9);
+    println!("20k tramos + 1 M puntos: copia {copia:.1} ms, aplicar {aplicar:.1} ms");
 }
 
 /// Cifras de 50 000 tramos (criterio de F14-01). Ignorada por defecto: se corre a mano en release.

@@ -405,6 +405,9 @@ fn import(o: &Options) -> Result<Value, String> {
     }))
 }
 
+/// What the journal names as the survey file: the bench builds it in memory.
+const SYNTHETIC_SURVEY: &str = "levantamiento sintético del banco";
+
 /// The same project without reading the survey JSON, for sizes whose import does not finish:
 /// the TIN and the survey are built in memory as the import would build them.
 fn assemble(o: &Options) -> Result<Value, String> {
@@ -422,7 +425,10 @@ fn assemble(o: &Options) -> Result<Value, String> {
     terrain.survey = Some(survey_record(&survey));
     drop(survey);
     p.terrain = Some(terrain);
-    p.commit("importar topografia");
+    p.commit(api::Comando::ImportarTopografia {
+        archivo: api::ImportedFile::at(SYNTHETIC_SURVEY),
+        superficie: None,
+    });
     let (save_ms, bytes) = save(&p, &o.project_path())?;
     Ok(json!({
         "etapa": "armar",
@@ -484,7 +490,10 @@ fn assemble_second_surface(o: &Options) -> Result<Value, String> {
     second.ensure_pyramid();
     let pyramid_ms = ms(t0);
     p.other_surfaces.push(second);
-    p.commit("importar topografia --superficie segunda");
+    p.commit(api::Comando::ImportarTopografia {
+        archivo: api::ImportedFile::at(SYNTHETIC_SURVEY),
+        superficie: Some("segunda".into()),
+    });
     let (save_ms, bytes) = save(&p, &o.project_path())?;
     Ok(json!({
         "etapa": "armar-segunda",

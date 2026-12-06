@@ -412,7 +412,6 @@ pub fn project() -> Result<Project, RedesError> {
         sin_dato: Vec::new(),
     })?;
 
-    p.commit("demo");
     Ok(p)
 }
 
@@ -547,7 +546,6 @@ pub fn plantilla() -> Result<Project, RedesError> {
             )),
         })?;
     }
-    p.commit("proyecto.plantilla");
     Ok(p)
 }
 

@@ -320,7 +320,6 @@ pub fn ciudad() -> Result<Project, RedesError> {
         })?;
     }
 
-    p.commit("demo ciudad");
     Ok(p)
 }
 

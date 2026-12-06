@@ -2,9 +2,11 @@
 //! that belong to the layers above it, so those layers depend on `model` and never the other way
 //! round. Nothing here knows the project; it only depends on [`crate::geom`].
 
+mod command;
 mod observation;
 mod validation_rules;
 
+pub use command::{Comando, Fingerprint, ImportedFile};
 pub use observation::{EstadoObservacion, Observacion, nota_vigente};
 pub use validation_rules::{Rango, ReglasValidacion};
 
@@ -23,4 +25,6 @@ pub use validation_rules::{Rango, ReglasValidacion};
 /// - 7: several named surfaces: `superficies` beside the reference `terrain`, each with its own
 ///   terrain file, and `fuentes[].superficie` (F21-07).
 /// - 8: every link declares the reference of its heights, `referencia_z` (D27).
-pub const SCHEMA_VERSION: u32 = 8;
+/// - 9: each journal entry stores the full [`Comando`] under `comando` instead of a free text
+///   (F15-14a, D46 P5).
+pub const SCHEMA_VERSION: u32 = 9;

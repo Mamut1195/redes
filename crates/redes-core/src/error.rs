@@ -50,7 +50,7 @@ error_codes! {
     ArgMissing => "E_ARG_MISSING", ARG, "falta un argumento requerido";
     ArgInvalid => "E_ARG_INVALID", ARG, "valor de argumento no admitido";
     ProjectNotFound => "E_PROJ_NOT_FOUND", NOT_FOUND, "no hay proyecto resoluble";
-    ProjectSchema => "E_PROJ_SCHEMA", NOT_FOUND, "el .redes no es de la versión vigente (redes.project/8): antes de v1 no se convierte; se regenera reimportando la entrega";
+    ProjectSchema => "E_PROJ_SCHEMA", NOT_FOUND, "el .redes no es de la versión vigente (redes.project/9): antes de v1 no se convierte; se regenera reimportando la entrega";
     StateNotFound => "E_STATE_NOT_FOUND", NOT_FOUND, "el objeto no existe";
     StateCrsMismatch => "E_STATE_CRS_DISTINTO", STATE, "las dos entregas usan CRS distinto: no se comparan";
     StateDuplicateName => "E_STATE_DUPLICATE_NAME", STATE, "código duplicado";

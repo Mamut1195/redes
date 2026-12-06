@@ -692,7 +692,9 @@ pub fn import_orthophoto(
         ..Default::default()
     });
     p.ortofoto = Some(photo);
-    p.commit("importar ortofoto");
+    p.commit(crate::base::Comando::ImportarOrtofoto {
+        archivo: crate::base::ImportedFile::at(req.image.display().to_string()),
+    });
     Ok(report)
 }
 

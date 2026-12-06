@@ -106,7 +106,7 @@ Contrato sólido (F12-15):
 
 **Referencia de Z de los tramos (D27, RD-I2).** Cada tramo declara a qué punto de la sección se
 refieren sus cotas con `referencia_z` (`eje`, `solera` o `clave`) y se guardan tal cual, con su
-fuente (`referencia_z` del `.redes`, `redes.project/8`). Nunca se convierte una en otra, ni
+fuente (`referencia_z` del `.redes`, desde `redes.project/8`). Nunca se convierte una en otra, ni
 siquiera con el DI declarado: una clave no se copia ni se convierte en solera. El tubo se dibuja
 desde la referencia con el DI declarado, el del catálogo (D22) o el DN; sin diámetro, línea a la
 cota declarada («sin diámetro: eje como línea»); un tramo a presión con Z en sus vértices y sin

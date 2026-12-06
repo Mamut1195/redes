@@ -4,6 +4,7 @@
 
 use std::path::PathBuf;
 
+use redes_core::base::Comando;
 use redes_core::geom::P2;
 use redes_core::model::Project;
 use redes_core::survey::import_survey;
@@ -110,7 +111,10 @@ fn the_translated_pnezd_survey_validates_and_keeps_every_point() {
         137 - 8,
         "excluded points do not enter the TIN"
     );
-    assert!(p.journal.iter().any(|j| j.command == "importar topografia"));
+    assert!(p.journal.iter().any(|j| matches!(
+        &j.command,
+        Comando::ImportarTopografia { archivo, .. } if archivo.path.ends_with(".json")
+    )));
 }
 
 #[test]
@@ -469,7 +473,6 @@ fn a_survey_in_the_northern_hemisphere_enters() {
 fn a_survey_in_psad56_is_reprojected_with_its_named_transformation_and_stops_without_one() {
     let mut p = Project::new("zona", "EPSG:32717");
     import_json(&mut p, "base", &square(vec![])).unwrap();
-    p.commit("base");
     let mut doc = square(vec![]);
     doc["crs"] = json!("EPSG:24877");
     let err = import_json(&mut p, "sin-transformacion", &doc).unwrap_err();

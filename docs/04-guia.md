@@ -727,8 +727,9 @@ y después, `revision: conservada|reiniciada` y los `cambios` por campo, como en
 `--dry-run` hace todo en memoria y devuelve el mismo informe (con la revisión como quedaría) sin
 escribir. Un error de la entrega (`E_FMT_*`, `E_CRS`) no toca el proyecto.
 
-Se anota un único `commit` en el journal: `importar.reimportar plan-v2.json: altas 1, bajas 0,
-cambiados 2, reiniciados 1 [CL-014]`, y la revisión del proyecto sube en uno. Un proyecto
+Se anota una única entrada en el journal con el pedido: `{"op": "reimportar", "archivo": {"ruta":
+"plan-v2.json"}, "aceptar_bajas": false, "tolerancia_pos": 0.01, "tolerancia_cota": 0.001}`, y la
+revisión del proyecto sube en uno; las altas, bajas, cambiados y reiniciados van en el sobre. Un proyecto
 **aprobado** pasa a `en_revision` si cambió el diseño. Se conservan el terreno (salvo que la entrega
 traiga uno), el entorno, la biblioteca y el modelo 3D asignado con `biblioteca aplicar` (y sus datos
 con fuente `modelo:<id>`); si el modelo movía los extremos de los tramos a sus anclas, vuelva a
@@ -762,8 +763,12 @@ el texto es obligatorio (`E_ARG_MISSING`).
   `--cerrar-todas "texto"` se cierran todas en el mismo comando y se aprueba. `reabrir` con
   abiertas también falla. Cerrar una ya cerrada da `E_STATE_OBS_CERRADA`; un id que no existe,
   `E_STATE_NOT_FOUND`.
-- El journal anota código e id: `objeto.observar CL-014 #2`, `objeto.cerrar_observacion CL-014 #1`,
-  `objeto.aprobar CL-014 #2` (las que cerró).
+- El journal guarda el comando completo (`redes.project/9`, F15-14a): `{"op": "observar",
+  "codigo": "CL-014", "texto": "…", "ubicacion": {…}}`, `{"op": "cerrar_observacion", "codigo":
+  "CL-014", "id": 1, "texto": "…"}`, `{"op": "aprobar_objeto", "codigo": "CL-014",
+  "cerrar_todas": "…"}`; las ids cerradas van en el sobre. `proyecto aprobar` exige cero
+  pendientes (`E_STATE_PENDING`) y cero observados (`E_STATE_OBSERVED`) y anota
+  `{"op": "aprobar_proyecto"}`; la regla vive en el núcleo, la misma para la CLI y la app.
 - **Sin autor (D2):** la observación solo guarda el usuario del sistema (`autor`, `autor_cierre`)
   si se arranca con `REDES_JOURNAL_USUARIO=1`, igual que el journal.
 - El proyecto se guarda como `redes.project/3`, la única versión que abre la app antes de v1

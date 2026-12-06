@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use redes_core::base::Observacion;
+use redes_core::base::{Comando, Observacion};
 use redes_core::diff::Opciones;
 use redes_core::model::{EstadoObjeto, EstadoProyecto, Project};
 use redes_core::reimportar::{Formato, preparar, reimportar};
@@ -113,11 +113,11 @@ fn reimportar_la_misma_entrega_conserva_toda_la_revision() {
     assert_eq!(inf.observaciones_conservadas, 2);
     assert_eq!(p.revision, rev + 1, "un único commit");
     assert!(
-        p.journal
-            .last()
-            .unwrap()
-            .command
-            .starts_with("importar.reimportar "),
+        matches!(
+            &p.journal.last().unwrap().command,
+            Comando::Reimportar { archivo, aceptar_bajas: false, .. }
+                if archivo.path == ruta.display().to_string()
+        ),
         "{:?}",
         p.journal.last()
     );
@@ -152,8 +152,14 @@ fn cambiar_la_cota_de_un_tramo_aprobado_lo_devuelve_a_pendiente_con_sus_observac
     assert_eq!(estado(&p, "PZ-2"), EstadoObjeto::Observado);
     assert_eq!(estado(&p, "CL-2"), EstadoObjeto::Aprobado);
     assert!(
-        p.journal.last().unwrap().command.ends_with("[CL-1]"),
-        "el journal nombra lo reiniciado"
+        matches!(
+            p.journal.last().unwrap().command,
+            Comando::Reimportar {
+                aceptar_bajas: false,
+                ..
+            }
+        ),
+        "el journal guarda el pedido; lo reiniciado va en el informe"
     );
 }
 
@@ -220,6 +226,16 @@ fn las_bajas_con_revision_no_se_pierden_en_silencio() {
     assert_eq!(estado(&p, "PZ-4"), EstadoObjeto::Pendiente);
     assert!(p.link_by_code("CL-2").is_none() && p.node_by_code("PZ-3").is_none());
     assert_eq!(estado(&p, "PZ-1"), EstadoObjeto::Aprobado);
+    assert!(
+        matches!(
+            p.journal.last().unwrap().command,
+            Comando::Reimportar {
+                aceptar_bajas: true,
+                ..
+            }
+        ),
+        "the journal says the removals with a review were accepted"
+    );
 }
 
 #[test]

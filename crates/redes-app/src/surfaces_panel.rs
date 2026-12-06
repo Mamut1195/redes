@@ -137,7 +137,9 @@ impl State {
             self.aviso = Some(e.to_string());
             return;
         }
-        project.commit("superficie.referencia");
+        project.commit(redes_core::api::Comando::ElegirSuperficieReferencia {
+            nombre: name.to_string(),
+        });
         self.mark_edited();
         self.hidden_surfaces.remove(name);
         self.surface_displays.clear();

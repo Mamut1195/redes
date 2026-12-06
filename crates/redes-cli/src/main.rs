@@ -28,8 +28,8 @@ use redes_core::api::catalogo::Assignment;
 use redes_core::api::escena::{Camera, Layers};
 use redes_core::api::familias::caps;
 use redes_core::api::{
-    self, Diagnostic, ENGINE_VERSION, ENVELOPE_SCHEMA, Envelope, ErrorCode, EstadoProyecto,
-    Project, RedesError, Severity, journal_identity, redes_err,
+    self, Diagnostic, ENGINE_VERSION, ENVELOPE_SCHEMA, Envelope, ErrorCode, Project, RedesError,
+    Severity, journal_identity, redes_err,
 };
 use serde_json::json;
 
@@ -658,7 +658,6 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 };
                 let mut p = Project::new(nombre, &crs);
                 p.set_journal_user(journal_identity(|k| std::env::var(k).ok()));
-                p.commit("proyecto.nuevo");
                 let path = salida
                     .clone()
                     .unwrap_or_else(|| PathBuf::from(format!("{}.redes", slug(nombre))));
@@ -947,44 +946,20 @@ fn run(cli: Cli, t0: Instant) -> i32 {
         Cmd::Proyecto {
             cmd: ProyectoCmd::Aprobar,
         } => {
-            let (pnd, _, obs) = p.revision_counts();
-            if pnd == 0 && obs > 0 {
-                Envelope::fail(
-                    "proyecto.aprobar",
-                    vec![
-                        Diagnostic::new(
-                            "E_STATE_OBSERVED",
-                            Severity::Error,
-                            format!(
-                                "Quedan {obs} objetos observados sin resolver ({} observaciones abiertas).",
-                                p.observaciones_abiertas()
-                            ),
-                        )
-                        .hint(
-                            "Use `redes objeto lista --estado observado` y `objeto observaciones --codigo X`; cierre cada una con `objeto cerrar-observacion` o apruebe con `--cerrar-todas`.",
-                        ),
-                    ],
-                )
-            } else if pnd > 0 {
-                Envelope::fail(
-                    "proyecto.aprobar",
-                    vec![
-                        Diagnostic::new(
-                            "E_STATE_PENDING",
-                            Severity::Error,
-                            format!("Quedan {pnd} objetos sin revisar."),
-                        )
-                        .hint(
-                            "Use `redes objeto lista --estado pendiente` y apruébelos uno a uno.",
-                        ),
-                    ],
-                )
-            } else if dry {
-                Envelope::ok("proyecto.aprobar").with_data(json!({ "dry_run": true }))
+            // The rule lives in the core (F15-14a); the CLI only picks the hint for each refusal.
+            let outcome = if dry {
+                p.check_project_approval()
             } else {
-                p.estado = EstadoProyecto::Aprobado;
-                p.commit("proyecto.aprobar");
-                Envelope::ok("proyecto.aprobar").with_data(json!({ "estado": p.estado.key() }))
+                p.aprobar_proyecto()
+            };
+            match outcome {
+                Ok(()) if dry => {
+                    Envelope::ok("proyecto.aprobar").with_data(json!({ "dry_run": true }))
+                }
+                Ok(()) => {
+                    Envelope::ok("proyecto.aprobar").with_data(json!({ "estado": p.estado.key() }))
+                }
+                Err(e) => Envelope::from_error("proyecto.aprobar", &e, approval_hint(e.code())),
             }
         }
         Cmd::Importar {
@@ -1816,6 +1791,19 @@ const WARNING_CODES: &[(&str, &str, i32)] = &[
         0,
     ),
 ];
+
+/// What to do when the project cannot be approved yet.
+fn approval_hint(code: ErrorCode) -> &'static str {
+    match code {
+        ErrorCode::StateObserved => {
+            "Use `redes objeto lista --estado observado` y `objeto observaciones --codigo X`; cierre cada una con `objeto cerrar-observacion` o apruebe con `--cerrar-todas`."
+        }
+        ErrorCode::StatePending => {
+            "Use `redes objeto lista --estado pendiente` y apruébelos uno a uno."
+        }
+        _ => "Vea el estado con `redes proyecto info`.",
+    }
+}
 
 fn project_info(p: &Project, path: &Path) -> Envelope {
     let (pnd, ok, obs) = p.revision_counts();

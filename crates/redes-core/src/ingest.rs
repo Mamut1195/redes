@@ -19,6 +19,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::base::{Comando, ImportedFile};
 use crate::catalogue::{Assignment, Network};
 use crate::crs::{Crs, Reprojection};
 use crate::families::Value;
@@ -1479,7 +1480,9 @@ fn import_plan_into(
     if was_empty {
         p.center_origin();
     }
-    p.commit("importar plan");
+    p.commit(Comando::ImportarPlan {
+        archivo: ImportedFile::at(path.display().to_string()),
+    });
     let plan_dir = path.parent().unwrap_or(Path::new(""));
     assign_plan_catalogues(p, &plan, plan_dir, &mut rep)?;
     Ok(rep)
@@ -1708,7 +1711,9 @@ pub fn import_dxf_text(
         epoch: incoming.epoch,
         ..Default::default()
     });
-    p.commit("importar dxf");
+    p.commit(Comando::ImportarDxf {
+        archivo: ImportedFile::at(origin.display().to_string()),
+    });
     Ok(rep)
 }
 

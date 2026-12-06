@@ -40,7 +40,7 @@ se apoya. El catálogo completo de códigos está en §12.3.
 | Salida | DXF, GeoJSON, glTF, perfil, vista SVG, acta, comparar entregas | 7 formatos | [§11](#11-salida) |
 | CLI para agentes | sobre JSON, `esquema`, órdenes, códigos, variables de entorno | 42 órdenes · 98 códigos (78 `E_*`, 20 `W_*`) | [§12](#12-cli-para-agentes) |
 | Skills | `redes-ingesta`, `redes-catalogo`, `redes-modelado` | 3 | [§13](#13-skills) |
-| Proyecto y calidad | formato `.redes`, demos, paquete, journal, rendimiento, pruebas, capas internas | 1023 pruebas · 438 mutaciones | [§14](#14-proyecto-paquete-calidad-y-arquitectura) |
+| Proyecto y calidad | formato `.redes`, demos, paquete, journal, rendimiento, pruebas, capas internas | 1042 pruebas · 451 mutaciones | [§14](#14-proyecto-paquete-calidad-y-arquitectura) |
 | Lo que NO hace | los límites duros | — | [§15](#15-lo-que-no-hace-por-decisión) |
 | Lo que falta | tickets abiertos por área | — | [§16](#16-lo-que-falta) |
 
@@ -258,7 +258,7 @@ presentación: no cambia ningún dato, ni el DXF, ni las cantidades.
 | **Introspección**: **42 órdenes** (con el alias `capacidades`), **98 códigos** (78 `E_*` y 20 `W_*`) con su código de salida y descripción, familias con atributos y subtipos, formatos de entrada y salida, CRS admitidos y transformaciones, datums verticales, versión del motor (0.1.0) | hecho | `redes esquema [--familia X]` | §17 (lo que el esquema aún no dice) |
 | Opciones globales | hecho | `-p/--project` (o `REDES_PROJECT`, o el primer `*.redes` de la carpeta y sus padres), `--pretty`, `--dry-run` (valida y reporta sin escribir), `--quiet`, `--version` | — |
 | **Errores tipados**: el núcleo devuelve `RedesError` con su `ErrorCode` (mensaje «`E_X: mensaje`», ruta y pista); la CLI elige la pista con `match` sobre el código; una sola tabla da el código, su salida y su descripción en `redes esquema` (`E_TOPO_*` sale con 3, como el binario); `E_IO_NOT_FOUND`, `E_IO_PERMISSION` o `E_IO_FALLO` según lo que diga el sistema | usuario (D41 ratificada) | toda la CLI; `redes esquema` → `codigos_error` | F15-06, RD-T4c, D41 |
-| Fachada `redes_core::api` (hecha el 06/12: la CLI y la app solo importan de ahí, F15-13a–c, D48), canal único `Comando` → `aplicar` → `Evento`, lote `redes aplicar --comandos lote.json`; `--pretty` automático en terminal | parcial | — | F15-13, F15-14, D46, D48, F16-12 |
+| Fachada `redes_core::api` (hecha el 06/12: la CLI y la app solo importan de ahí, F15-13a–c, D48), canal único `Comando` → `aplicar` → `Efecto` (el núcleo y su `Sesion` listos en F15-14a, D49; la CLI y la app pasan por él en 14b y 14c), lote `redes aplicar --comandos lote.json`; `--pretty` automático en terminal | parcial | — | F15-13, F15-14, D46, D48, F16-12 |
 
 ### 12.2 Las 42 órdenes
 
@@ -310,7 +310,7 @@ El código de salida va entre paréntesis; todos los `W_*` salen con 0 (`ok:true
 | Grupo | Códigos |
 |---|---|
 | Argumentos (2) | `E_ARG_MISSING`, `E_ARG_INVALID` |
-| Proyecto (4) | `E_PROJ_NOT_FOUND`, `E_PROJ_SCHEMA` (no es `redes.project/8`), `E_STATE_NOT_FOUND` |
+| Proyecto (4) | `E_PROJ_NOT_FOUND`, `E_PROJ_SCHEMA` (no es `redes.project/9`), `E_STATE_NOT_FOUND` |
 | Estado de la revisión (3) | `E_STATE_CRS_DISTINTO`, `E_STATE_DUPLICATE_NAME`, `E_STATE_DUPLICATE_ID`, `E_STATE_PENDING`, `E_STATE_OBSERVED`, `E_STATE_REFERENCED`, `E_STATE_OBS_ABIERTAS`, `E_STATE_OBS_CERRADA`, `E_STATE_BAJAS_CON_REVISION` |
 | Topología y topografía (3) | `E_TOPO_ORPHAN_LINK`, `E_TOPO_SELF_LOOP`, `E_TOPO_NO_CONSECUTIVO`, `E_TOPO_SIN_RUTA`, `E_TOPO_COTA`, `E_TOPO_PUNTO`, `E_TOPO_COINCIDENTES`, `E_TOPO_REFERENCIA`, `E_TOPO_GEOMETRIA`, `E_TOPO_MALLA`, `E_TOPO_GRANDE`, `E_TOPO_VACIA` |
 | Formato y archivos (7) | `E_FMT_PARSE`, `E_FMT_UNSUPPORTED`, `E_FMT_VERSION`, `E_FMT_CAMPO`, `E_FMT_NOT_REDES`, `E_IO_NOT_FOUND`, `E_IO_PERMISSION`, `E_IO_FALLO`, `E_IO_BLOQUEADO`, `E_IO_TOO_LARGE` |
@@ -353,15 +353,15 @@ registro (RD-I5).
 
 | Función | Estado | Cómo se usa | Límites | Referencia |
 |---|---|---|---|---|
-| Archivo `*.redes` JSON `redes.project/8` con cada superficie del terreno en su `.redes-terreno` y la ortofoto en sus teselas; solo se abre la versión vigente | hecho | `redes proyecto nuevo --crs X`, `proyecto info` | otra versión → `E_PROJ_SCHEMA` con pista para regenerar; sin migraciones antes de v1 (D10); un número no finito no se escribe (`E_VALOR_NO_FINITO`); `redes.project/9` llegará con el journal estructurado (D46 P5) | D10, F15-01, F21-06, F21-10 |
+| Archivo `*.redes` JSON `redes.project/9` con cada superficie del terreno en su `.redes-terreno` y la ortofoto en sus teselas; solo se abre la versión vigente | hecho | `redes proyecto nuevo --crs X`, `proyecto info` | otra versión → `E_PROJ_SCHEMA` con pista para regenerar; sin migraciones antes de v1 (D10); un número no finito no se escribe (`E_VALOR_NO_FINITO`); `redes.project/9` desde F15-14a: el journal guarda el comando completo (D46 P5, D49) | D10, F15-01, F21-06, F21-10 |
 | Proyectos de demostración, cada uno con su CRS declarado (EPSG:32717) y sus datos de ejemplo rotulados | usuario (D42 ratificada) | `redes proyecto demo\|ciudad\|plantilla\|cadena\|catalogo\|catalogo-total --salida …`; `demo/` trae la cadena, la ciudad, la plantilla y el catálogo de piezas | datos de demostración; las demos viven tras la feature `demos` de `redes-core` (la activan la CLI y la app; el núcleo compila sin ellas y el CI lo comprueba) y devuelven `RedesError`, sin pánicos | F11-04, F17-08, F15-07, D42 |
 | Cadena completa dibujada solo con piezas de Blender, con despiece; biblioteca horneada en el paquete | usuario (F17-08, F20-08b) | `redes proyecto cadena` (90 objetos: 54 nodos, 36 tramos); el paquete abre sin Blender | — | F17-08, F17-10, F20-08b |
 | Paquete portable (zip con binarios, demos, recetas, pilotos, fichas, skills y lanzadores) | hecho | `powershell -File scripts/empaquetar.ps1` | instalador MSI/winget firmado: F16-06 | F11-03, F17-10 |
-| **Journal** con revisión, comando y fecha UTC; sin identidad salvo `REDES_JOURNAL_USUARIO=1`, que la CLI y la app inyectan al núcleo | usuario (D43 ratificada) | automático | el núcleo no lee el entorno; comando completo y huella de cada archivo importado: D46 P4/P5 | D2, D43, F15-08 |
+| **Journal** con revisión, **comando completo** (`comando`: un `Comando` con su `op` y sus campos, que se lee de vuelta tal cual; F15-14a) y fecha UTC; sin identidad salvo `REDES_JOURNAL_USUARIO=1`, que la CLI y la app inyectan al núcleo | usuario (D43 ratificada); forma: orquestador (D49, pendiente de ratificar) | automático | el núcleo no lee el entorno; guarda el pedido (código canónico, textos, ruta del archivo importado, opciones), no el resultado; crear un proyecto no anota nada; la huella (`bytes`, `blake3`) del archivo importado está lista y se rellena en F15-14d (D46 P4) | D2, D43, F15-08 |
 | Índices por id, código y nodo → tramos; red de 20k tramos fluida con banco y umbrales en el CI | hecho | `cargo test --release -p redes-core --test banco -- --include-ignored` | — | F14-01…10 |
 | **Sin pánicos en producción**: clippy niega `unwrap`, `expect` y `panic!` fuera de pruebas en el núcleo, la CLI, la app y las demos; las entradas malformadas dan un error, no un cierre | hecho | — | quedan 9 `unreachable!` (F15-10b) | F15-10, F15-07 |
 | **Capas sin ciclos en `redes-core`** (interno): `base` (versión del formato, umbrales de `validar`, observaciones), `model::indice`, `family_schema`; la prueba `tests/module_layers.rs` vigila que la capa baja no crezca y que las aristas quitadas no vuelvan | usuario (D47) | — | quedan 25 aristas hacia arriba que solo pueden encoger (F15-15b); no cambia nada para el usuario | F15-15, D47 |
-| Pruebas y mutación | hecho | `cargo test --workspace` (1023 pruebas en 58 binarios, 8 ignoradas, 04/12); `scripts/mutar.ps1` (438 patrones; pasada completa en verde el 04/12) | las de Blender se saltan sin Blender | docs/18 (definición de terminado), docs/21 |
+| Pruebas y mutación | hecho | `cargo test --workspace` (1042 pruebas en 59 binarios, 9 ignoradas, 06/12 tras F15-14a); `scripts/mutar.ps1` (451 patrones; pasada completa en verde el 04/12) | las de Blender se saltan sin Blender | docs/18 (definición de terminado), docs/21 |
 
 ## 15. Lo que NO hace, por decisión
 
@@ -393,7 +393,7 @@ giro) en [docs/22](22-decisiones.md).
 
 | Área | Falta | Ticket |
 |---|---|---|
-| Arquitectura | fachada `redes_core::api` (F15-13a–d) y canal único `Comando` → `aplicar` → `Evento` (F15-14a–e) según D46: anclaje de modelos solo de dibujo (P1), lista de `op` cerrada sin edición del diseño (P2), `redes aplicar --comandos lote.json` (P3), journal con el comando completo y la huella de cada archivo importado (P4) en `redes.project/9` (P5), elegir la superficie de referencia y el aspecto del terreno se deshacen (P7); orden F15-15 → 13a–c → 14a–e → 13d | F15-13, F15-14, D46, [docs/25](25-propuesta-fachada-y-comando.md) |
+| Arquitectura | fachada `redes_core::api` (F15-13a–d) y canal único `Comando` → `aplicar` → `Efecto` (F15-14a–f; **14a hecho el 06/12**: `Comando`, `Efecto`, `Sesion` y la revisión y la aprobación del proyecto en el núcleo, D49) según D46: anclaje de modelos solo de dibujo (P1), lista de `op` cerrada sin edición del diseño (P2), `redes aplicar --comandos lote.json` (P3), journal con el comando completo y la huella de cada archivo importado (P4) en `redes.project/9` (P5), elegir la superficie de referencia y el aspecto del terreno se deshacen (P7); orden F15-15 → 13a–c → 14a–e → 13d | F15-13, F15-14, D46, [docs/25](25-propuesta-fachada-y-comando.md) |
 | Arquitectura | las 25 aristas hacia arriba; E/S que queda en el núcleo; un guardado que falla al cerrar; `unreachable!`; agregado `Project`; catálogo de familias como datos; sin `match` por cadena; funciones gigantes; aislar Rune | F15-15b, F15-08b, F15-09b, F15-10b, F15-02…05, F15-12 |
 | Norma del usuario | `redes.norma/1` y la skill `redes-norma`: medidas de presentación por `familia:subtipo` y umbrales de `validar` con su cita; `redes importar norma` (`E_NORMA_INVALIDA`); precedencia diseño → catálogo → norma → receta | RD-M7b, D40, [docs/24](24-norma-del-usuario.md) |
 | Despiece | `forma` por componente en las otras 28 recetas; citas largas en el inspector; densidad en el catálogo y el despiece | RD-M7c, RD-M7d, F15-11c |

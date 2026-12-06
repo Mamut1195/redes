@@ -496,7 +496,9 @@ fn record_pieces(
             .to_string_lossy()
             .replace('\\', "/"),
     );
-    p.commit(&format!("{CMD} {}: {} piezas", loaded.name, distinct.len()));
+    p.commit(api::Comando::AsignarPiezasHorneadas {
+        receta: loaded.name.clone(),
+    });
     redes_core::api::guardar(p, project_path).map_err(io)
 }
 

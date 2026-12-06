@@ -341,7 +341,10 @@ pub fn import_terrain(
     if was_empty {
         p.center_origin();
     }
-    p.commit("importar topografia");
+    p.commit(crate::base::Comando::ImportarTopografia {
+        archivo: crate::base::ImportedFile::at(path.display().to_string()),
+        superficie: Some(report.superficie.clone()),
+    });
     Ok(report)
 }
 

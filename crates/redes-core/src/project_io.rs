@@ -509,12 +509,13 @@ mod tests {
         let path = dir.join("p.redes");
         let mut p = Project::new("La Esperanza", "EPSG:32717");
         p.name = "La Esperanza 2".into();
-        p.commit("prueba");
+        p.commit(crate::base::Comando::AprobarProyecto);
         save(&p, &path).unwrap();
         let q = load(&path).unwrap();
         assert_eq!(q.name, p.name);
         assert_eq!(q.name, "La Esperanza 2");
         assert_eq!(q.revision, 1);
+        assert_eq!(q.journal, p.journal);
         assert_eq!(q.schema, format!("redes.project/{SCHEMA_VERSION}"));
         let _ = std::fs::remove_file(&path);
     }

@@ -1,5 +1,5 @@
 {
-  "schema": "redes.project/8",
+  "schema": "redes.project/9",
   "id": "prj_5eb4ede1",
   "name": "Proyecto nuevo",
   "crs": "EPSG:32717",
@@ -8,7 +8,7 @@
     "x": 758000.0,
     "y": 9797000.0
   },
-  "revision": 1,
+  "revision": 0,
   "estado": "en_revision",
   "fuentes": [],
   "terrain": {
@@ -199,11 +199,5 @@
     }
   ],
   "next_slot": 6,
-  "journal": [
-    {
-      "revision": 1,
-      "command": "proyecto.plantilla",
-      "cuando": "2026-12-03T20:50:12Z"
-    }
-  ]
+  "journal": []
 }

@@ -4,16 +4,17 @@
 //! modules close to `pub(crate)` once nobody outside needs them (F15-13d). This module is the top
 //! layer: it names the others and none of them names it (`tests/module_layers.rs`, D47).
 //!
-//! The root carries the document (`Project` and its objects), the envelope, the errors and the
-//! open/save pair; each submodule groups one area: reading (`validar`, `perfil`, `cantidades`,
+//! The root carries the document (`Project` and its objects), the envelope, the errors, the
+//! open/save pair and the change channel (`Comando`, `aplicar`, `Efecto`, `Sesion`: F15-14a, D49);
+//! each submodule groups one area: reading (`validar`, `perfil`, `cantidades`,
 //! `acta`, `exportar`), drawing (`escena`, `terreno`, `ortofoto`), the delivered inputs
 //! (`importar`, `catalogo`, `reimportar`, `diferencias`, `crs`), the piece library
 //! (`biblioteca`, `familias`) and the demonstration projects (`demos`). The facade is named in
-//! Spanish like docs/25 (`abrir`, `escena`, later `Sesion` and `Comando`); the items it re-exports
+//! Spanish like docs/25 (`abrir`, `escena`, `Sesion`, `Comando`); the items it re-exports
 //! keep their own names (D48).
 
 pub use crate::VERSION;
-pub use crate::base::{Observacion, ReglasValidacion};
+pub use crate::base::{Comando, Fingerprint, ImportedFile, Observacion, ReglasValidacion};
 pub use crate::envelope::{
     Diagnostic, ENGINE_VERSION, ENVELOPE_SCHEMA, Envelope, Severity, exit, exit_for,
 };
@@ -21,12 +22,13 @@ pub use crate::error::{ErrorCode, RedesError};
 pub use crate::export::revision_summary;
 pub use crate::geom::{P2, P3, closest_on_segment};
 pub use crate::model::{
-    COTA_SOLERA, Dato, ElementId, EstadoObjeto, EstadoProyecto, Link, NO_DECLARED_HEIGHTS, Node,
-    PipeDrawing, Project, SIN_DATO, journal_identity,
+    COTA_SOLERA, Dato, ElementId, EstadoObjeto, EstadoProyecto, JournalEntry, Link,
+    NO_DECLARED_HEIGHTS, Node, PipeDrawing, Project, SIN_DATO, journal_identity,
 };
 pub use crate::project_io::{find_upwards, load as abrir, save as guardar, store_pyramid_cache};
 pub use crate::redes_err;
 pub use crate::revision::ErrorRevision;
+pub use crate::session::{Efecto, Sesion, aplicar};
 pub use crate::undo::History;
 
 /// The project's own checks against the rules the user brings (D4: nothing is computed).

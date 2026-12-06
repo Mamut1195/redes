@@ -3,6 +3,7 @@
 
 mod comun;
 
+use redes_core::base::Comando;
 use redes_core::biblioteca::{Entrada, anclar_conexiones, aplicar_a};
 use redes_core::model::Project;
 use redes_core::undo::{Change, History};
@@ -25,7 +26,12 @@ fn assign_model(p: &mut Project, code: &str) {
     let entry = model_entry();
     aplicar_a(p.node_by_code_mut(code).expect("node"), &entry);
     anclar_conexiones(p, code, &entry.anclas);
-    p.commit("ui.modelo");
+    p.commit(Comando::AsignarModelo {
+        modelo: Some(entry.id.clone()),
+        codigos: vec![code.to_string()],
+        familia: None,
+        subtipo: None,
+    });
 }
 
 type Edit = fn(&mut Project);
@@ -116,7 +122,7 @@ fn undoing_an_added_node_keeps_the_indices_current() {
     let mut node = p.node_by_code("PZ-0-0").unwrap().clone();
     node.code = "PZ-NEW".into();
     p.add_node(node).unwrap();
-    p.commit("test.add");
+    p.commit(Comando::AprobarProyecto);
     let mut history = History::default();
     history.record(&before, &p);
 

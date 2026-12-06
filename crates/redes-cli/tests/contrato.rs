@@ -609,11 +609,37 @@ fn aprobar_el_proyecto_con_observados_devuelve_e_state_observed() {
         &d,
     ));
     assert_eq!(j["ok"], true, "{j}");
+    // With --dry-run the rule answers and nothing is written.
+    let antes = std::fs::read_to_string(&ruta).unwrap();
+    let j = sobre(&corre(&["--dry-run", "-p", r, "proyecto", "aprobar"], &d));
+    assert_eq!(j["ok"], true, "{j}");
+    assert_eq!(j["data"]["dry_run"], true, "{j}");
+    assert_eq!(std::fs::read_to_string(&ruta).unwrap(), antes);
     let j = sobre(&corre(&["-p", r, "proyecto", "aprobar"], &d));
     assert_eq!(j["ok"], true, "{j}");
-    // El diario anota qué objeto se aprobó.
-    let guardado = std::fs::read_to_string(r).unwrap();
-    assert!(guardado.contains(&format!("objeto.aprobar {}", codigos[1])));
+    assert_eq!(j["data"]["estado"], "aprobado", "{j}");
+    // El diario anota el comando completo: qué objeto se aprobó y la aprobación del proyecto.
+    let comandos = journal_commands(&ruta);
+    assert!(
+        comandos.contains(&serde_json::json!({"op": "aprobar_objeto", "codigo": codigos[1]})),
+        "{comandos:?}"
+    );
+    assert_eq!(
+        comandos.last().unwrap(),
+        &serde_json::json!({"op": "aprobar_proyecto"})
+    );
+}
+
+/// The commands of the saved journal, as JSON (F15-14a).
+fn journal_commands(project: &std::path::Path) -> Vec<serde_json::Value> {
+    let saved: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(project).unwrap()).unwrap();
+    saved["journal"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["comando"].clone())
+        .collect()
 }
 
 /// F13-03: las observaciones se añaden (no se sobrescriben), se cierran por id, se listan con su
@@ -717,10 +743,28 @@ fn las_observaciones_tienen_historial() {
     assert_eq!(j["data"]["cerradas"], serde_json::json!([1]));
 
     let guardado = std::fs::read_to_string(&ruta).unwrap();
-    assert!(guardado.contains("\"redes.project/8\""));
-    assert!(guardado.contains(&format!("objeto.observar {pz} #2")));
-    assert!(guardado.contains(&format!("objeto.cerrar_observacion {pz} #1")));
-    assert!(guardado.contains(&format!("objeto.aprobar {cl} #1")));
+    assert!(guardado.contains("\"redes.project/9\""));
+    let comandos = journal_commands(&ruta);
+    for esperado in [
+        serde_json::json!({
+            "op": "observar",
+            "codigo": pz,
+            "texto": "Falta escalera",
+            "ubicacion": {"x": 758010.0, "y": 9797010.0, "z": 2499.5}
+        }),
+        serde_json::json!({
+            "op": "cerrar_observacion",
+            "codigo": pz,
+            "id": 1,
+            "texto": "Corregido en Civil 3D"
+        }),
+        serde_json::json!({"op": "aprobar_objeto", "codigo": cl, "cerrar_todas": "Resuelto"}),
+    ] {
+        assert!(
+            comandos.contains(&esperado),
+            "{esperado} not in {comandos:?}"
+        );
+    }
     // Registrados en `redes esquema`.
     let e = sobre(&corre(&["esquema"], &d)).to_string();
     for c in [
@@ -903,7 +947,7 @@ fn proyecto_diff_reporta_altas_bajas_y_cambios_y_escribe_csv() {
     assert!(esq.contains("proyecto diff") && esq.contains("E_STATE_CRS_DISTINTO"));
 }
 
-/// D10 (F15-01): solo se abre `redes.project/8`; un `/4` da `E_PROJ_SCHEMA` (código 4) con la
+/// D10 (F15-01): solo se abre `redes.project/9`; un `/4` da `E_PROJ_SCHEMA` (código 4) con la
 /// pista de regenerarlo, y un plan que no es `redes.plan/1` da `E_FMT_VERSION` (código 7).
 #[test]
 fn solo_abre_la_version_vigente_del_proyecto_y_del_plan() {
@@ -915,10 +959,10 @@ fn solo_abre_la_version_vigente_del_proyecto_y_del_plan() {
         0
     );
     let actual = std::fs::read_to_string(&ruta).unwrap();
-    assert!(actual.contains("\"redes.project/8\""));
+    assert!(actual.contains("\"redes.project/9\""));
     std::fs::write(
         &ruta,
-        actual.replacen("\"redes.project/8\"", "\"redes.project/4\"", 1),
+        actual.replacen("\"redes.project/9\"", "\"redes.project/4\"", 1),
     )
     .unwrap();
     let s = corre(&["-p", r, "proyecto", "info"], &d);
@@ -929,7 +973,7 @@ fn solo_abre_la_version_vigente_del_proyecto_y_del_plan() {
     assert_eq!(diag["code"], "E_PROJ_SCHEMA");
     let msg = diag["message"].as_str().unwrap();
     assert!(
-        msg.contains("redes.project/4") && msg.contains("redes.project/8"),
+        msg.contains("redes.project/4") && msg.contains("redes.project/9"),
         "{msg}"
     );
     assert!(

@@ -423,7 +423,6 @@ pub fn catalogo() -> Result<Project, RedesError> {
         sin_dato: Vec::new(),
     })?;
 
-    p.commit("demo catalogo");
     Ok(p)
 }
 

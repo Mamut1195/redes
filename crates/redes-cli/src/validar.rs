@@ -61,7 +61,9 @@ pub fn ejecutar(p: &mut Project, path: &Path, args: &ValidarArgs, dry: bool) -> 
     let mut guardado = false;
     if args.guardar && !dry {
         p.reglas_validacion = Some(reglas.clone());
-        p.commit("validar.guardar_reglas");
+        p.commit(api::Comando::GuardarReglasValidacion {
+            reglas: reglas.clone(),
+        });
         if let Err(e) = redes_core::api::guardar(p, path) {
             return Envelope::fail("validar", vec![Diagnostic::from(&e)]);
         }

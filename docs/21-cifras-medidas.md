@@ -1092,6 +1092,29 @@ que pedía el ticket. Una edición hecha mientras el trabajador escribe copia el
 (`Arc::make_mut`, 33–43 ms en el banco): es el coste de que el archivo sea exactamente la instantánea
 pedida (D44).
 
+### 4.30 Coste de la copia por `aplicar` (F15-14a)
+
+docs/25 §3.2 pedía medir, antes de F15-14a, cuánto cuesta copiar el proyecto en cada comando.
+`Sesion::aplicar` copia el proyecto cuando guarda historial (la app: el paso de deshacer es la
+diferencia contra la versión anterior, F14-08) o cuando las vistas lo comparten (`Arc::make_mut`);
+la sesión corta de la CLI, sin historial, cambia su proyecto en su sitio. Cifras del banco
+(`cargo test --release -p redes-core --test banco -- --include-ignored --nocapture --test-threads=1
+banco_20k banco_aplicar`, 06/12/2026, portátil RTX 3060, NVMe; mediana de 9, dos rondas):
+
+| Proyecto | Copia del proyecto (`clone`) | `Sesion::aplicar` de una observación con historial |
+|---|---:|---:|
+| Banco: red de 20k tramos | 28,0–28,2 ms | 25,2–26,9 ms |
+| Banco: red de 20k tramos + terreno de 1 M puntos (2 M triángulos) | 35,7–36,3 ms | 33,6–34,6 ms |
+
+`aplicar` incluye la copia, el comando, el journal y el paso de deshacer; sale algo por debajo de la
+copia sola porque la copia medida aparte también se libera dentro de la medida. El terreno de 1 M
+puntos añade ≈ 8 ms: lo que pesa es la red (nodos y tramos con sus atributos), no el terreno, así que
+**no se ha puesto el terreno detrás de `Arc`** (D49 g). Es el mismo orden que la copia que la app ya
+hacía en cada acción de revisión (`observaciones.rs`, 33–43 ms en §4.29) y queda por debajo de dos
+frames a 60 Hz en una acción que pide un clic. El banco vigila la fase `aplicar` con umbral de
+250 ms en release y 2 500 ms en depuración (`tests/banco.rs`); la de terreno es la prueba ignorada
+`banco_aplicar_con_terreno`.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |
@@ -1105,7 +1128,7 @@ pedida (D44).
 | Presupuesto de frame y terreno de 1 M (`tests/rendimiento.rs`, + 1 de 5 M ignorado, F21-00) | **3** |
 | Terreno en disco y niveles de detalle (`tests/terreno_archivo.rs`, F21-06) | **2** |
 | Índices del proyecto (`tests/indices.rs`) | **3** |
-| Banco 20k (`tests/banco.rs`, + 1 de 50k ignorado) | **1** |
+| Banco 20k con la fase `aplicar` (`tests/banco.rs`, + 1 de 50k y 1 de `aplicar` con 1 M puntos ignorados, F15-14a) | **1** |
 | Escena y selección (`tests/escena.rs`, + 1 banco ignorado) | **2** |
 | Deshacer por diferencias (`tests/undo.rs`) | **6** |
 | Pozo piloto horneado (`tests/pozo_horneado.rs`, sin Blender) | **3** |
