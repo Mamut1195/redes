@@ -163,8 +163,9 @@ pub fn de_modelos(p: &Project) -> Vec<Fila> {
 pub const VOLUME_KEY: &str = "volumen_m3";
 /// Key of a node's surface area in its data.
 pub const AREA_KEY: &str = "area_m2";
-/// Key of a node's density in its data (D26): it arrives with the design, or from the catalogue
-/// (D22) or the breakdown (D24), always with its source. Redes keeps no table of densities.
+/// Key of a node's density in its data (D26): it arrives with the design, always with its
+/// source. The components of a piece take theirs from the catalogue (D22) or the breakdown (D24,
+/// F15-11c). Redes keeps no table of densities.
 pub const DENSITY_KEY: &str = "densidad";
 
 /// Why a node with a volume has no weight.
@@ -185,22 +186,22 @@ pub struct Weight {
 /// declared density, or why there is none.
 pub fn node_weight(n: &Node) -> Option<Result<Weight, &'static str>> {
     let volume = n.datos.get(VOLUME_KEY)?;
-    let weight = n
-        .datos
-        .get(DENSITY_KEY)
-        .ok_or(NO_DECLARED_DENSITY)
-        .and_then(|d| {
-            let density = density_t_m3(d)?;
-            Ok(Weight {
-                tonnes: volume.valor * density,
-                density_t_m3: density,
-                density_source: d.fuente.clone(),
-            })
-        });
-    Some(weight)
+    Some(weight_of(volume.valor, n.datos.get(DENSITY_KEY)))
 }
 
-fn density_t_m3(d: &Dato) -> Result<f64, &'static str> {
+/// A volume (m³) times its declared density, or why it has no weight (D26).
+pub fn weight_of(volume_m3: f64, density: Option<&Dato>) -> Result<Weight, &'static str> {
+    let d = density.ok_or(NO_DECLARED_DENSITY)?;
+    let t_m3 = declared_density_t_m3(d)?;
+    Ok(Weight {
+        tonnes: volume_m3 * t_m3,
+        density_t_m3: t_m3,
+        density_source: d.fuente.clone(),
+    })
+}
+
+/// A declared density in t/m³: a number > 0 in t/m³ or kg/m³ with a source, else why not.
+pub fn declared_density_t_m3(d: &Dato) -> Result<f64, &'static str> {
     if d.fuente.trim().is_empty() {
         return Err(NO_DECLARED_DENSITY);
     }

@@ -13,6 +13,7 @@ use serde::Deserialize;
 
 use crate::biblioteca::MeshObject;
 use crate::breakdown::{BREAKDOWN_SCHEMA, Component};
+use crate::model::Dato;
 
 /// Units a user's piece is modelled in: the `.glb` is measured in metres.
 pub const PIECE_UNITS: &str = "m";
@@ -61,6 +62,9 @@ struct StrictComponent {
     source: Option<String>,
     #[serde(rename = "motivo")]
     reason: Option<String>,
+    /// The material's density with its source, for a volume row (F15-11c, D26).
+    #[serde(rename = "densidad", default)]
+    density: Option<Dato>,
 }
 
 impl From<StrictComponent> for Component {
@@ -75,6 +79,7 @@ impl From<StrictComponent> for Component {
             class: c.class,
             source: c.source,
             reason: c.reason,
+            density: c.density,
         }
     }
 }
@@ -239,6 +244,17 @@ fn row_problems(row: &StrictComponent) -> Vec<String> {
             if blank(&row.reason) {
                 out.push(format!("{name}: sin_dato sin motivo"));
             }
+        }
+    }
+    if let Some(d) = &row.density {
+        if row.unit != VOLUME_UNIT {
+            out.push(format!(
+                "{name}: densidad en una fila en «{}» (solo se pesa un volumen, «{VOLUME_UNIT}»)",
+                row.unit
+            ));
+        }
+        if let Err(why) = crate::cantidades::declared_density_t_m3(d) {
+            out.push(format!("{name}: {why}"));
         }
     }
     out
@@ -434,6 +450,44 @@ mod tests {
         let rows = check_user_breakdown(&file(valid_rows()), &valve(), 1.0).expect("valid");
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[1].quantity, Some(2.0));
+    }
+
+    /// F15-11c: a volume row may declare its material's density with its source, and the row is
+    /// weighed with it; a density without source, in another unit or on a row of pieces is refused.
+    #[test]
+    fn a_volume_row_may_declare_its_density_with_its_source() {
+        let density = |valor: f64, unidad: &str, fuente: &str| serde_json::json!({"valor": valor, "unidad": unidad, "fuente": fuente});
+        let mut body = row("cuerpo", 0.0062.into(), "m3");
+        body["densidad"] = density(7100.0, "kg/m3", "ficha del fabricante, p. 4");
+        let rows = serde_json::json!([body, row("bridas", 2.into(), "u")]);
+        let got = check_user_breakdown(&file(rows), &valve(), 1.0).expect("valid");
+        let w = got[0].weight().unwrap().unwrap();
+        assert!((w.tonnes - 0.0062 * 7.1).abs() < 1e-12, "{w:?}");
+        assert_eq!(w.density_source, "ficha del fabricante, p. 4");
+        assert_eq!(
+            got[1].weight(),
+            None,
+            "a row of pieces has no volume to weigh"
+        );
+
+        for (bad, why) in [
+            (density(7100.0, "kg/m3", " "), "sin densidad declarada"),
+            (density(7.1, "lb/ft3", "ficha"), "Redes no lee"),
+            (density(0.0, "t/m3", "ficha"), "Redes no lee"),
+        ] {
+            let mut body = row("cuerpo", 0.0062.into(), "m3");
+            body["densidad"] = bad;
+            let rows = serde_json::json!([body, row("bridas", 2.into(), "u")]);
+            let problems = check_user_breakdown(&file(rows), &valve(), 1.0).unwrap_err();
+            assert_eq!(problems.len(), 1, "{problems:?}");
+            assert!(problems[0].text().contains(why), "{problems:?}");
+        }
+        let mut flanges = row("bridas", 2.into(), "u");
+        flanges["densidad"] = density(7.1, "t/m3", "ficha");
+        let rows = serde_json::json!([row("cuerpo", 0.0062.into(), "m3"), flanges]);
+        let problems = check_user_breakdown(&file(rows), &valve(), 1.0).unwrap_err();
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].text().contains("solo se pesa un volumen"));
     }
 
     #[test]

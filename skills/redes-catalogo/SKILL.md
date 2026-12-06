@@ -35,7 +35,8 @@ ni para comprobar que una clase aguanta una presión: Redes solo dibuja.
    `referencia` (tabla y página). Lo que la ficha no publica va como `"no_publicado"`; lo que no
    existe para ese tubo o junta, `"no_aplica"`. Copia los números tal cual; las únicas operaciones
    permitidas son cambios de unidad exactos (1 MPa = 10 bar; 1 pulgada = 25,4 mm) y las dices en la
-   `referencia`.
+   `referencia`. Si la ficha publica la **densidad** del material (tabla de propiedades), cópiala en
+   `densidad` con su referencia; si no, omite el campo y el peso quedará `—` (D26, F15-11c).
 6. **Valida** en un proyecto de prueba: `redes proyecto nuevo --nombre prueba --crs <CRS del proyecto>
    --salida out\prueba.redes`, luego `redes -p out\prueba.redes --dry-run importar catalogo --archivo
    x.catalogo.json --red agua`. Corrige según el mensaje (campo y DN) y repite.
@@ -79,7 +80,8 @@ ejemplos de esta skill.
 5. **No elijas por el ingeniero.** Copia todas las clases y DN de la tabla que él te indique (o los
    que él pida); no descartes clases por «no hacer falta».
 6. **Solo campos del contrato.** Un campo de más es `E_FMT_CAMPO`; el peso por metro, la
-   ovalidad o el código de producto no van.
+   ovalidad o el código de producto no van. La densidad del material sí (`densidad`, opcional),
+   pero solo la que publica **esta** ficha: nunca «la densidad típica del PVC».
 
 ## Preguntar (no adivinar)
 

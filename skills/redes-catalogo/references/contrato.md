@@ -20,6 +20,7 @@ o un texto vacío es `E_CATALOGO_FALTA`, y el mensaje dice cuál y en qué fila.
 | `fuente.edicion` | texto | edición, revisión o fecha que imprime la ficha (`"Rev.: 2021-11-07"`) |
 | `fuente.url` | texto, opcional | de dónde se bajó |
 | `red` | `agua` o `saneamiento`, opcional | solo si la ficha o el ingeniero dicen para qué red es la línea; no se deduce de la presión ni del material. Si está y no coincide con `--red` de `importar catalogo` o de `biblioteca hornear --catalogo`, sale `E_CATALOGO_RED` (consejo de F20-13, Q3) |
+| `densidad` | objeto, opcional | la densidad del material **si la ficha la publica**: `{"valor": 1.40, "unidad": "t/m3", "referencia": "p. 2, propiedades del material"}`. `unidad` es `t/m3` o `kg/m3` (otra → `E_CATALOGO_VALOR`; no conviertas libras ni g/cm³ de memoria: copia la que dé la ficha y, si es otra, déjala fuera); `valor` > 0; `referencia`, la tabla o página. Si la ficha no la da, **omite el campo**: no la saques de otra ficha, de un libro ni de la memoria (D26). Con ella, `cantidades --grupo despiece` pesa los componentes de ese material de las piezas horneadas con este catálogo (§5); sin ella, su peso es `—` (F15-11c) |
 | `tubos` | lista | una fila por DN y clase (§2); dos filas con el mismo DN y clase → `E_CATALOGO_DUPLICADO` |
 | `accesorios` | lista | los accesorios de la ficha (§3); `[]` si la ficha no tiene ninguno (declarado, no omitido) |
 
@@ -75,9 +76,9 @@ Una reducción lleva sus dos DN en sus bocas (la mayor primero, como la ficha: �
 |---|---|
 | `E_FMT_PARSE` | JSON ilegible |
 | `E_FMT_VERSION` / `E_FMT_UNSUPPORTED` | otro `schema` |
-| `E_FMT_CAMPO` | un campo que no es del contrato (peso, ovalidad, código de producto) |
-| `E_CATALOGO_FALTA` | campos ausentes, `null` o vacíos: «tubos[9] (DN 110, S 16 (0,80 MPa)): falta `espesor_mm`» (lista hasta 8 y cuenta el resto) |
-| `E_CATALOGO_VALOR` | valor fuera de lista, texto donde va número, número no positivo, DI ≥ DE, bocas que no son las del tipo |
+| `E_FMT_CAMPO` | un campo que no es del contrato (peso por metro, ovalidad, código de producto) |
+| `E_CATALOGO_FALTA` | campos ausentes, `null` o vacíos: «tubos[9] (DN 110, S 16 (0,80 MPa)): falta `espesor_mm`» (lista hasta 8 y cuenta el resto); con `densidad`, «falta `densidad.referencia`» |
+| `E_CATALOGO_VALOR` | valor fuera de lista, texto donde va número, número no positivo (también `densidad.valor`), unidad de densidad que no es `t/m3` ni `kg/m3`, DI ≥ DE, bocas que no son las del tipo |
 | `E_CATALOGO_DUPLICADO` | dos filas de tubo con el mismo DN y clase |
 | `E_CATALOGO_RED` | el catálogo declara `red` y `--red` pide otra |
 | `E_CATALOGO_ASIGNACION` | `--zona` que el plan no declara; `--tramos` (o el `catalogo` de un objeto del plan) con un código que no existe, de otra red o con otro material |
@@ -101,7 +102,16 @@ en dos zonas con catálogo del mismo material, no se resuelve: el tramo queda si
 motivo y una entrada en `fuentes` (`formato: "catalogo"`); `redes validar` lo informa como
 `zona_catalogo_doble`. El informe trae `sin_dato`: cuántas filas declaran cada campo como no
 publicado o no aplicable; la app los muestra como `—` en las tablas y, en la pieza horneada del
-inspector, como «no publicado por el fabricante» (F20-00f).
+inspector, como «no publicado por el fabricante» (F20-00f). Si el catálogo trae `densidad`, el
+informe la repite en `densidad`.
+
+**Peso (F15-11c, D26).** Redes no tiene tabla de densidades. Un componente de volumen (`m3`) del
+despiece de una pieza **horneada con este catálogo** (su línea de fuente empieza por «catálogo
+fabricante · línea») y del **material del catálogo** se pesa con la `densidad` del catálogo, y su
+fila dice la fuente «catálogo fabricante · línea; documento (edición); referencia». Los demás
+componentes (el caucho de la junta, el hierro de una tapa) no la toman: su peso es `—` salvo que
+el despiece de una pieza propia declare la suya (skill `redes-modelado`). Si el despiece de la
+pieza también declara una densidad, manda la del catálogo (D40).
 
 La misma asignación puede venir **en el plan** (F20-00f): una zona con `catalogos: [{"archivo":
 "x.catalogo.json", "red": "agua"}]` equivale a `--zona`, y un tramo o accesorio con `catalogo:

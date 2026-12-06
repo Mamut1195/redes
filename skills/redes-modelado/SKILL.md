@@ -43,7 +43,9 @@ para «mejorar» una pieza horneada.
    (`entrada`, `salida`, `solera`).
 4. **Mide** cada componente en Blender (volumen de la malla, número de objetos) y **escribe
    `<pieza>.despiece.json`** junto al `.glb` con `references/despiece.md`: una fila por componente
-   y material, con su `fuente`; las partes que no se cuentan, en `no_se_cuenta` con su motivo.
+   y material, con su `fuente`; las partes que no se cuentan, en `no_se_cuenta` con su motivo. Si
+   el ingeniero o la ficha dan la densidad de un material, va en su fila de volumen como
+   `densidad` con su fuente, y la lista de materiales dará su peso (`references/despiece.md` §2).
 5. **Exporta** el `.glb` con las propiedades personalizadas (`references/modelado.md` §5).
 6. **Importa y comprueba**: `redes biblioteca importar --glb <pieza>.glb --familia <familia>
    [--subtipo …] [--dn …] --carpeta <proyecto> --licencia … --autor …`. Mira `data.despiece.estado`:
@@ -83,7 +85,8 @@ guion de Blender que lo genera, solo como fixture de prueba) y la prueba
 4. **Metros, escala 1.** El despiece está en m³ de la pieza tal como se exporta: no se importa con
    `--escala` distinto de 1.
 5. **No calcules ni verifiques.** Ni pesos, ni presiones, ni normativa. El despiece no lleva precios
-   (D3).
+   (D3). El peso no lo escribes tú: lo da `cantidades` con la `densidad` declarada con su fuente;
+   sin ella, `—` (D26). Nunca pongas una densidad «típica» del material.
 6. **Licencia y autor** de la pieza en `biblioteca importar` (`--licencia`, `--autor`).
 
 ## Preguntar (no adivinar)

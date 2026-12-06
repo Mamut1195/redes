@@ -186,6 +186,72 @@ fn a_piece_modelled_with_the_skill_enters_with_its_breakdown_and_adds_up() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// F15-11c (D51): a volume row that declares its density with its source gives the weight of its
+/// line and of its object's row; the rows without one keep `—` with the reason.
+#[test]
+fn a_declared_density_weighs_its_line_of_the_bill() {
+    let mut declared = fixture_breakdown();
+    let rows = declared["componentes"].as_array_mut().unwrap();
+    let body = rows
+        .iter_mut()
+        .find(|r| r["componente"] == "cuerpo" && r["unidad"] == "m3")
+        .expect("the fixture has a body measured by volume");
+    body["densidad"] = serde_json::json!({
+        "valor": 7100, "unidad": "kg/m3", "fuente": "densidad de la prueba F15-11c (no es un dato real)"
+    });
+    let volume = body["cantidad"].as_f64().unwrap();
+    let dir = project_with_piece("densidad", Some(&declared));
+    let env = import(&dir);
+    assert_eq!(env["data"]["despiece"]["estado"], "valido", "{env}");
+    let id = env["data"]["id"].as_str().unwrap().to_string();
+
+    let bill = apply_and_bill(&dir, &id);
+    let lines = bill["data"]["despiece"].as_array().unwrap();
+    let body = lines
+        .iter()
+        .find(|l| l["componente"] == "cuerpo" && l["material"] == "hierro_ductil")
+        .unwrap_or_else(|| panic!("no body line: {bill}"));
+    let tonnes = body["peso"]["peso_t"]
+        .as_f64()
+        .unwrap_or_else(|| panic!("{body}"));
+    assert!((tonnes - volume * 7.1).abs() < 1e-6, "{body}");
+    assert_eq!(
+        body["peso"]["densidades"],
+        serde_json::json!(["7100 kg/m3 (densidad de la prueba F15-11c (no es un dato real))"])
+    );
+    let unweighed = lines
+        .iter()
+        .find(|l| l["unidad"] == "m3" && l["componente"] != "cuerpo")
+        .unwrap_or_else(|| panic!("the fixture has another volume line: {bill}"));
+    assert_eq!(
+        unweighed["peso"]["peso_t"],
+        serde_json::Value::Null,
+        "{unweighed}"
+    );
+    assert_eq!(
+        unweighed["peso"]["motivos"],
+        serde_json::json!(["sin densidad declarada con fuente (D26)"])
+    );
+    let pieces = lines.iter().find(|l| l["unidad"] == "u").unwrap();
+    assert_eq!(pieces["peso"], serde_json::Value::Null, "{pieces}");
+
+    let object = bill["data"]["objetos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["codigo"].as_str().is_some_and(|c| c.starts_with("VL")))
+        .unwrap();
+    let row = object["filas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["componente"] == "cuerpo")
+        .unwrap();
+    assert_eq!(row["densidad"]["unidad"], "kg/m3", "{row}");
+    assert!(row["peso"]["peso_t"].as_f64().is_some(), "{row}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 fn assert_reported_and_not_counted(name: &str, breakdown: Option<&serde_json::Value>, code: &str) {
     let dir = project_with_piece(name, breakdown);
     let env = import(&dir);

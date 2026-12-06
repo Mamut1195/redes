@@ -1265,6 +1265,8 @@ fn bill_envelope(
             "clase": c.class,
             "fuente": c.source,
             "motivo": c.reason,
+            "densidad": c.density,
+            "peso": c.weight().map(row_weight),
         })
     };
     Envelope::ok("cantidades")
@@ -1282,6 +1284,11 @@ fn bill_envelope(
                 "objetos": r.objects,
                 "fuentes": r.sources,
                 "motivos": r.reasons,
+                "peso": r.weight.as_ref().map(|w| json!({
+                    "peso_t": w.tonnes.map(|t| round(t, BILL_DECIMALS)),
+                    "densidades": w.densities,
+                    "motivos": w.reasons,
+                })),
             })).collect::<Vec<_>>(),
             "objetos": bill.objects.iter().map(|(code, rows)| json!({
                 "codigo": code,
@@ -1293,6 +1300,16 @@ fn bill_envelope(
             })).collect::<Vec<_>>(),
             "precios": "fuera de alcance: la app emite cantidades, no valoraciones",
         }))
+}
+
+/// The weight of one volume row of an object's breakdown, or why it has none (D26, F15-11c).
+fn row_weight(
+    weight: Result<redes_core::api::cantidades::Weight, &'static str>,
+) -> serde_json::Value {
+    match weight {
+        Ok(w) => json!({ "peso_t": round(w.tonnes, BILL_DECIMALS), "motivo": null }),
+        Err(why) => json!({ "peso_t": null, "motivo": why }),
+    }
 }
 
 fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {

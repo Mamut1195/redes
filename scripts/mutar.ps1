@@ -4006,6 +4006,100 @@ $mutaciones = @(
         Destino = "validar"
         Prueba = "los_umbrales_salen_del_archivo_y_se_pueden_guardar"
         Que = "decir umbrales_guardados en un --dry-run que no guarda (F15-14b)"
+    },
+    @{
+        Nombre = "densidad-de-otro-catalogo"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'let Some\(catalogue\) = catalogue\.filter\(\|c\| drawn_from\(piece, c\)\) else \{'
+        Reemplazo = 'let Some(catalogue) = catalogue else {'
+        Prueba = "a_piece_not_drawn_from_the_catalogue_keeps_its_own_density"
+        Que = "pesar una pieza con la densidad de un catalogo con el que no se horneo (F15-11c, D51)"
+    },
+    @{
+        Nombre = "densidad-del-catalogo-a-otro-material"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'if row\.material\.as_deref\(\)\.map\(material_key\)\.as_deref\(\) == Some\(material\) \{'
+        Reemplazo = 'if true {'
+        Prueba = "a_component_of_the_catalogue_material_is_weighed_with_the_catalogue_density"
+        Que = "pesar el caucho de la junta con la densidad del PVC del catalogo (F15-11c, D51)"
+    },
+    @{
+        Nombre = "densidad-de-la-fila-sobre-el-catalogo"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'row\.density = Some\(density\.clone\(\)\);'
+        Reemplazo = 'row.density = row.density.clone().or(Some(density.clone()));'
+        Prueba = "a_piece_not_drawn_from_the_catalogue_keeps_its_own_density"
+        Que = "dejar que la densidad del despiece mande sobre la del catalogo (F15-11c, D40, D51)"
+    },
+    @{
+        Nombre = "peso-de-una-fila-de-piezas"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'let volume = self\.quantity\.filter\(\|_\| self\.unit == VOLUME_UNIT\)\?;'
+        Reemplazo = 'let volume = self.quantity?;'
+        Prueba = "a_component_of_the_catalogue_material_is_weighed_with_the_catalogue_density"
+        Que = "pesar como volumen una fila contada en piezas (F15-11c)"
+    },
+    @{
+        Nombre = "linea-pesada-a-medias"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'self\.tonnes = None;'
+        Reemplazo = 'let _ = 0;'
+        Prueba = "a_component_of_the_catalogue_material_is_weighed_with_the_catalogue_density"
+        Que = "dar el peso de una linea con filas sin densidad (F15-11c, D26)"
+    },
+    @{
+        Nombre = "receta-con-densidad"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'if row\.density\.is_some\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_recipe_row_with_a_density_is_refused"
+        Que = "aceptar una densidad escrita por una receta (F15-11c, D26)"
+    },
+    @{
+        Nombre = "pieza-propia-densidad-en-piezas"
+        Archivo = "crates/redes-core/src/user_piece.rs"
+        Patron = 'if row\.unit != VOLUME_UNIT \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_volume_row_may_declare_its_density_with_its_source"
+        Que = "aceptar una densidad en una fila contada en piezas (F15-11c)"
+    },
+    @{
+        Nombre = "pieza-propia-densidad-sin-comprobar"
+        Archivo = "crates/redes-core/src/user_piece.rs"
+        Patron = 'if let Err\(why\) = crate::cantidades::declared_density_t_m3\(d\) \{'
+        Reemplazo = 'if let Some(why) = None::<&str> {'
+        Prueba = "a_volume_row_may_declare_its_density_with_its_source"
+        Que = "aceptar una densidad sin fuente o en otra unidad en el despiece de una pieza propia (F15-11c, D26)"
+    },
+    @{
+        Nombre = "catalogo-densidad-no-positiva"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = '&& !\(d\.value\.is_finite\(\) && d\.value > 0\.0\)'
+        Reemplazo = '&& false'
+        Paquete = "redes-cli"
+        Destino = "catalogo"
+        Prueba = "the_catalogue_may_declare_its_material_density_with_its_reference"
+        Que = "aceptar en el catalogo una densidad cero o negativa (F15-11c)"
+    },
+    @{
+        Nombre = "catalogo-densidad-a-medias"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = 'absent_keys\(density, REQUIRED_DENSITY, "densidad\.", &mut out\);'
+        Reemplazo = ''
+        Paquete = "redes-cli"
+        Destino = "catalogo"
+        Prueba = "the_catalogue_may_declare_its_material_density_with_its_reference"
+        Que = "aceptar una densidad del catalogo sin su referencia (F15-11c)"
+    },
+    @{
+        Nombre = "despiece-cli-sin-peso"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '"peso_t": w\.tonnes\.map\(\|t\| round\(t, BILL_DECIMALS\)\),'
+        Reemplazo = '"peso_t": None::<f64>,'
+        Paquete = "redes-cli"
+        Destino = "pieza_propia"
+        Prueba = "a_declared_density_weighs_its_line_of_the_bill"
+        Que = "no dar en el sobre el peso de una linea con densidad declarada (F15-11c)"
     }
 )
 

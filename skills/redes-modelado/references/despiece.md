@@ -74,6 +74,14 @@ no se pierde en silencio.
   Una fila medida sin fuente invalida el despiece.
 - Un componente que la pieza tiene y cuya cantidad nada da (pernos que el catálogo no cuenta) es
   `sin_dato`: sale `—` en la lista de materiales con su motivo; nunca un número supuesto.
+- `densidad` es **opcional** y solo en una fila de volumen (`m3`): la densidad del material con su
+  fuente, `{"valor": 7100, "unidad": "kg/m3", "fuente": "ficha del fabricante X, p. 4"}`
+  (`unidad` `t/m3` o `kg/m3`, `valor` > 0, `fuente` no vacía). Con ella, `cantidades --grupo
+  despiece` da el peso de la fila (volumen × densidad) con esa fuente; sin ella, el peso es `—`
+  (D26, F15-11c). Cópiala de la ficha o del dato del diseño que tengas; **nunca** una «densidad
+  típica» del material sacada de memoria. Una densidad en una fila de piezas, sin fuente, en otra
+  unidad o no positiva invalida el despiece (`W_DESPIECE_INVALIDO`). Si la pieza se dibuja con un
+  catálogo del fabricante que publica su densidad, la del catálogo manda sobre la de la fila (D40).
 
 ## 3. Qué comprueba `redes biblioteca importar`
 

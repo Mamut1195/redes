@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::families::Value as Attr;
-use crate::model::{Fuente, Link, Node, Project};
+use crate::model::{Dato, Fuente, Link, Node, Project};
 use crate::zone::Member;
 
 pub const CATALOGUE_SCHEMA: &str = "redes.catalogo/1";
@@ -35,6 +35,8 @@ const REQUIRED_TOP: &[&str] = &[
     "accesorios",
 ];
 const REQUIRED_SOURCE: &[&str] = &["documento", "edicion"];
+/// `densidad` is optional; when present, all of it is (F15-11c).
+const REQUIRED_DENSITY: &[&str] = &["valor", "unidad", "referencia"];
 const REQUIRED_PIPE: &[&str] = &[
     "dn",
     "clase",
@@ -265,6 +267,38 @@ impl Measure {
     }
 }
 
+/// The units a density is copied in; any other is refused, never converted by guess.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DensityUnit {
+    #[serde(rename = "t/m3")]
+    TonnesPerCubicMetre,
+    #[serde(rename = "kg/m3")]
+    KilogramsPerCubicMetre,
+}
+
+impl DensityUnit {
+    pub fn key(self) -> &'static str {
+        match self {
+            DensityUnit::TonnesPerCubicMetre => "t/m3",
+            DensityUnit::KilogramsPerCubicMetre => "kg/m3",
+        }
+    }
+}
+
+/// The density of the line's material as the sheet publishes it (F15-11c, D26): optional, since
+/// nothing is drawn with it; without it the weight of the line's components is `—`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MaterialDensity {
+    #[serde(rename = "valor")]
+    pub value: f64,
+    #[serde(rename = "unidad")]
+    pub unit: DensityUnit,
+    /// Where in the source document the sheet gives it (table, page).
+    #[serde(rename = "referencia")]
+    pub reference: String,
+}
+
 /// Minimum bending radius: metres, or the multiple of the outside diameter that many polyethylene
 /// sheets publish (kept as published: multiplying is the recipe's job, not the import's).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -379,6 +413,25 @@ pub struct Catalogue {
     /// The network the sheet says the line is for, when it says so; declared, never deduced.
     #[serde(rename = "red", default, skip_serializing_if = "Option::is_none")]
     pub network: Option<Network>,
+    #[serde(rename = "densidad", default, skip_serializing_if = "Option::is_none")]
+    pub density: Option<MaterialDensity>,
+}
+
+impl Catalogue {
+    /// The source line of a value of this catalogue found at `reference` (table, page).
+    fn source_line(&self, reference: &str) -> String {
+        format!(
+            "{}; {} ({}); {reference}",
+            self.source_prefix(),
+            self.source.document,
+            self.source.edition
+        )
+    }
+
+    /// «catálogo fabricante · línea»: how every source line of this catalogue starts.
+    pub fn source_prefix(&self) -> String {
+        format!("catálogo {} · {}", self.manufacturer, self.line)
+    }
 }
 
 /// A catalogue that declares its network serves only that one (consejo de F20-13, Q3).
@@ -447,6 +500,16 @@ impl AssignedCatalogue {
     pub fn title(&self) -> String {
         format!("{} · {}", self.catalogo.manufacturer, self.catalogo.line)
     }
+
+    /// The material density the sheet publishes, as a datum whose source is the sheet (D26).
+    pub fn density_datum(&self) -> Option<Dato> {
+        let d = self.catalogo.density.as_ref()?;
+        Some(Dato {
+            valor: d.value,
+            unidad: d.unit.key().to_string(),
+            fuente: self.catalogo.source_line(&d.reference),
+        })
+    }
 }
 
 /// What the import read, for the CLI envelope.
@@ -466,6 +529,9 @@ pub struct CatalogueReport {
     pub sin_dato: BTreeMap<&'static str, usize>,
     pub reemplaza: bool,
     pub avisos: Vec<String>,
+    /// The material density the sheet gives, when it gives one (F15-11c).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub densidad: Option<MaterialDensity>,
 }
 
 /// Reads and validates a `redes.catalogo/1` file and assigns it in the project as the delivery
@@ -713,6 +779,9 @@ fn missing_fields(raw: &Value) -> Vec<String> {
     if let Some(source) = raw.get("fuente").filter(|v| v.is_object()) {
         absent_keys(source, REQUIRED_SOURCE, "fuente.", &mut out);
     }
+    if let Some(density) = raw.get("densidad").filter(|v| v.is_object()) {
+        absent_keys(density, REQUIRED_DENSITY, "densidad.", &mut out);
+    }
     for (i, pipe) in list(raw, "tubos").iter().enumerate() {
         let at = format!("tubos[{i}] ({})", pipe_label(pipe));
         let before = out.len();
@@ -809,6 +878,11 @@ fn fitting_label(fitting: &Value) -> String {
 /// fit in the outside one. Reported, never corrected (D6).
 fn incoherent_values(c: &Catalogue) -> Vec<String> {
     let mut out = Vec::new();
+    if let Some(d) = &c.density
+        && !(d.value.is_finite() && d.value > 0.0)
+    {
+        out.push(format!("`densidad.valor` = {} no es positivo", d.value));
+    }
     for (i, pipe) in c.pipes.iter().enumerate() {
         let at = format!("tubos[{i}] (DN {}, {})", fmt_num(pipe.dn), pipe.class);
         let numbers = [
@@ -957,6 +1031,7 @@ fn report_of(c: &Catalogue, network: Network, assignment: &Assignment) -> Catalo
         sin_dato: gaps,
         reemplaza: false,
         avisos,
+        densidad: c.density.clone(),
     }
 }
 
@@ -1028,15 +1103,7 @@ impl<R: TableRow> Entry<'_, R> {
 
     /// The source line of every value taken from this row: catalogue, document and table/page.
     pub fn source_line(&self) -> String {
-        let c = &self.catalogue.catalogo;
-        format!(
-            "catálogo {} · {}; {} ({}); {}",
-            c.manufacturer,
-            c.line,
-            c.source.document,
-            c.source.edition,
-            self.reference()
-        )
+        self.catalogue.catalogo.source_line(self.reference())
     }
 }
 

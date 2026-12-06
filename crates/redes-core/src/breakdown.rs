@@ -15,8 +15,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::bake::{EXTRAS_PREFIX, FROM_CATALOGUE, ParamSource, SPEC_EXTRA};
 use crate::biblioteca::{Biblioteca, Entrada};
+use crate::cantidades::{Weight, weight_of};
+use crate::catalogue::{AssignedCatalogue, material_key};
 use crate::families::Value;
-use crate::model::{Link, Project, SIN_DATO};
+use crate::model::{Dato, Link, Project, SIN_DATO};
 
 pub const BREAKDOWN_SCHEMA: &str = "redes.despiece/1";
 /// Name of the breakdown file next to `<key>.glb`.
@@ -25,6 +27,10 @@ pub const BREAKDOWN_SUFFIX: &str = ".despiece.json";
 pub const SEGMENT_LENGTH_PARAM: &str = "segment_length_m";
 /// Link attribute with the pipe class, the design datum the bill groups by.
 pub const PIPE_CLASS_ATTR: &str = "clase_tuberia";
+/// The unit of a component measured by volume, the only one that is weighed.
+const VOLUME_UNIT: &str = "m3";
+/// Why a recipe's row may not carry a density: a recipe fixes shapes, not material data (D26).
+pub const RECIPE_DENSITY: &str = "una receta no declara densidades: la da el catálogo del fabricante o el despiece de una pieza propia (D26)";
 
 /// How the contract says a component is quantified.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -46,7 +52,7 @@ pub enum Measure {
 impl Measure {
     fn unit(self) -> Option<&'static str> {
         match self {
-            Measure::Volume => Some("m3"),
+            Measure::Volume => Some(VOLUME_UNIT),
             Measure::Pieces => Some("u"),
             Measure::Missing | Measure::NotCounted => None,
         }
@@ -296,6 +302,19 @@ pub struct Component {
     pub source: Option<String>,
     #[serde(rename = "motivo")]
     pub reason: Option<String>,
+    /// The density the component is weighed with (D26, F15-11c): the one a user's piece declares
+    /// for it, or the catalogue's that drew the piece. A recipe declares none.
+    #[serde(rename = "densidad", default, skip_serializing_if = "Option::is_none")]
+    pub density: Option<Dato>,
+}
+
+impl Component {
+    /// The weight of a volume row with a known quantity, or why it has none; `None` for a row
+    /// that is not a volume (pieces) or whose volume no datum gives.
+    pub fn weight(&self) -> Option<Result<Weight, &'static str>> {
+        let volume = self.quantity.filter(|_| self.unit == VOLUME_UNIT)?;
+        Some(weight_of(volume, self.density.as_ref()))
+    }
 }
 
 /// The breakdown file of one baked piece.
@@ -343,6 +362,9 @@ pub fn breakdown_problems(rows: &[Component], contract: &Contract) -> Vec<String
         if item.measure == Measure::NotCounted {
             out.push(format!("{}: el contrato dice que no se cuenta", row.name));
             continue;
+        }
+        if row.density.is_some() {
+            out.push(format!("{}: {RECIPE_DENSITY}", row.name));
         }
         let unit = item.measure.unit().or(item.unit.as_deref()).unwrap_or("");
         if row.unit != unit {
@@ -443,10 +465,48 @@ pub fn object_breakdown(
     code: &str,
 ) -> Option<Result<Vec<Component>, String>> {
     if let Some(n) = p.nodes.iter().find(|n| !n.deleted && n.code == code) {
-        return Some(piece_of(bib, n.modelo.as_deref()).map(node_rows));
+        return Some(piece_of(bib, n.modelo.as_deref()).map(|piece| {
+            let catalogue = crate::catalogue::catalogue_of_node(p, n);
+            weighed_by_catalogue(node_rows(piece), piece, catalogue.ok())
+        }));
     }
     let l = p.links.iter().find(|l| !l.deleted && l.code == code)?;
-    Some(piece_of(bib, l.modelo.as_deref()).map(|piece| link_rows(l, piece)))
+    Some(piece_of(bib, l.modelo.as_deref()).map(|piece| {
+        let catalogue = crate::catalogue::catalogue_of_link(p, l);
+        weighed_by_catalogue(link_rows(l, piece), piece, catalogue.ok())
+    }))
+}
+
+/// The rows of a piece drawn from its object's catalogue, with the catalogue's density on the
+/// components of the catalogue's material (F15-11c): the manufacturer's datum goes before the one
+/// a breakdown declares (D40 precedence). A piece the catalogue did not draw keeps its own rows.
+fn weighed_by_catalogue(
+    mut rows: Vec<Component>,
+    piece: &Entrada,
+    catalogue: Option<&AssignedCatalogue>,
+) -> Vec<Component> {
+    let Some(catalogue) = catalogue.filter(|c| drawn_from(piece, c)) else {
+        return rows;
+    };
+    let Some(density) = catalogue.density_datum() else {
+        return rows;
+    };
+    let material = catalogue.material().key();
+    for row in &mut rows {
+        if row.material.as_deref().map(material_key).as_deref() == Some(material) {
+            row.density = Some(density.clone());
+        }
+    }
+    rows
+}
+
+/// Whether the piece was baked from this catalogue: its source line is one of the catalogue's.
+fn drawn_from(piece: &Entrada, catalogue: &AssignedCatalogue) -> bool {
+    let prefix = format!("{};", catalogue.catalogo.source_prefix());
+    piece
+        .extras
+        .get(SPEC_EXTRA)
+        .is_some_and(|line| line.starts_with(&prefix))
 }
 
 fn piece_of<'a>(bib: Option<&'a Biblioteca>, modelo: Option<&str>) -> Result<&'a Entrada, String> {
@@ -477,6 +537,38 @@ pub struct BillRow {
     pub objects: usize,
     pub sources: BTreeSet<String>,
     pub reasons: BTreeSet<String>,
+    /// The weight of a volume line; `None` for a line of pieces or of unknown volume.
+    pub weight: Option<LineWeight>,
+}
+
+/// The weight of a bill line (D26): the sum of its rows' weights when every row has a declared
+/// density, else `—` with the reasons. A line is never weighed in part.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LineWeight {
+    pub tonnes: Option<f64>,
+    /// Each density used, «valor unidad (fuente)».
+    pub densities: BTreeSet<String>,
+    pub reasons: BTreeSet<String>,
+}
+
+impl LineWeight {
+    fn add(&mut self, row: &Component, weight: Result<Weight, &'static str>) {
+        match weight {
+            Ok(w) => {
+                if let Some(total) = self.tonnes.as_mut() {
+                    *total += w.tonnes;
+                }
+                if let Some(d) = &row.density {
+                    self.densities
+                        .insert(format!("{} {} ({})", d.valor, d.unidad, d.fuente));
+                }
+            }
+            Err(why) => {
+                self.tonnes = None;
+                self.reasons.insert(why.to_string());
+            }
+        }
+    }
 }
 
 /// The bill of materials of a project and the objects left out of it, with why.
@@ -545,8 +637,17 @@ pub fn project_bill(p: &Project, bib: Option<&Biblioteca>) -> Bill {
                 objects: 0,
                 sources: BTreeSet::new(),
                 reasons: BTreeSet::new(),
+                weight: None,
             });
             line.objects += 1;
+            if let Some(weight) = row.weight() {
+                line.weight
+                    .get_or_insert_with(|| LineWeight {
+                        tonnes: Some(0.0),
+                        ..LineWeight::default()
+                    })
+                    .add(row, weight);
+            }
             if let (Some(total), Some(q)) = (line.quantity.as_mut(), row.quantity) {
                 *total += q;
             }
@@ -562,12 +663,20 @@ pub fn project_bill(p: &Project, bib: Option<&Biblioteca>) -> Bill {
 /// gives. No prices (D3).
 pub fn bill_csv(bill: &Bill) -> String {
     let mut s = String::from(
-        "\u{feff}componente;descripcion;material;dn_mm;clase;unidad;cantidad;objetos;fuente;motivo\n",
+        "\u{feff}componente;descripcion;material;dn_mm;clase;unidad;cantidad;objetos;fuente;motivo;peso_t;densidad;motivo_peso\n",
     );
     let cell = |v: Option<&str>| v.unwrap_or(SIN_DATO).replace(';', ",");
     for r in &bill.rows {
+        let (weight, densities, weight_reasons) = match &r.weight {
+            Some(w) => (
+                quantity_text(w.tonnes),
+                joined(&w.densities),
+                joined(&w.reasons),
+            ),
+            None => Default::default(),
+        };
         s.push_str(&format!(
-            "{};{};{};{};{};{};{};{};{};{}\n",
+            "{};{};{};{};{};{};{};{};{};{};{weight};{densities};{weight_reasons}\n",
             r.name,
             cell(Some(&r.description)),
             cell(r.material.as_deref()),
@@ -660,6 +769,7 @@ mod tests {
             class: None,
             source: Some("receta".into()),
             reason: quantity.is_none().then(|| "no consta".to_string()),
+            density: None,
         }
     }
 
@@ -1016,7 +1126,7 @@ mod tests {
             csv.lines()
                 .next()
                 .unwrap()
-                .ends_with("objetos;fuente;motivo")
+                .ends_with("objetos;fuente;motivo;peso_t;densidad;motivo_peso")
         );
         assert!(
             csv.lines()
@@ -1024,6 +1134,179 @@ mod tests {
             "{csv}"
         );
         assert!(!csv.to_lowercase().contains("precio"));
+    }
+
+    fn pvc_catalogue(density: Option<crate::catalogue::MaterialDensity>) -> AssignedCatalogue {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../demo/catalogos/pvc-plastigama-presion-ec.catalogo.json");
+        let mut catalogo =
+            crate::catalogue::parse_catalogue(&std::fs::read_to_string(path).unwrap()).unwrap();
+        catalogo.density = density;
+        AssignedCatalogue {
+            red: crate::catalogue::Network::Agua,
+            asignacion: crate::catalogue::Assignment::Red,
+            archivo: "pvc.catalogo.json".into(),
+            catalogo,
+        }
+    }
+
+    fn test_density() -> crate::catalogue::MaterialDensity {
+        crate::catalogue::MaterialDensity {
+            value: 1400.0,
+            unit: crate::catalogue::DensityUnit::KilogramsPerCubicMetre,
+            reference: "ficha de prueba, p. 2".into(),
+        }
+    }
+
+    /// TB-003 of the chain as a PVC run of 30.5 m drawn with a piece baked from `catalogue`.
+    fn pvc_run(catalogue: AssignedCatalogue) -> (Project, Biblioteca, String) {
+        let mut p = crate::demo_cadena::cadena().unwrap();
+        let mut piece = pipe_piece(FROM_CATALOGUE, "6.0");
+        piece.extras.insert(
+            SPEC_EXTRA.into(),
+            format!("{}; ficha; tabla 1", catalogue.catalogo.source_prefix()),
+        );
+        piece.despiece = vec![
+            Component {
+                material: Some("PVC".into()),
+                ..row("pared", Some(0.01), "m3")
+            },
+            Component {
+                material: Some("caucho".into()),
+                ..row("junta", Some(0.001), "m3")
+            },
+            Component {
+                material: Some("PVC".into()),
+                ..row("cuerpo", Some(1.0), "u")
+            },
+        ];
+        p.catalogos = vec![catalogue];
+        let code = "TB-003".to_string();
+        let start = p.link_by_code(&code).unwrap().path[0];
+        let l = p.links.iter_mut().find(|l| l.code == code).unwrap();
+        l.attrs.insert("material".into(), Value::Text("PVC".into()));
+        let mut end = start;
+        end.x += 30.5;
+        l.path = vec![start, end];
+        l.sin_dato.clear();
+        l.modelo = Some(piece.id.clone());
+        let bib = Biblioteca {
+            schema: "redes.biblioteca/1".into(),
+            piezas: vec![piece],
+        };
+        (p, bib, code)
+    }
+
+    /// F15-11c: a component of the catalogue's material is weighed with the catalogue's density
+    /// and names the catalogue; another material, or a catalogue without density, stays `—`.
+    #[test]
+    fn a_component_of_the_catalogue_material_is_weighed_with_the_catalogue_density() {
+        let (p, bib, code) = pvc_run(pvc_catalogue(Some(test_density())));
+        let rows = object_breakdown(&p, Some(&bib), &code).unwrap().unwrap();
+        let wall = rows.iter().find(|r| r.name == "pared").unwrap();
+        let density = wall.density.as_ref().unwrap();
+        assert!(
+            density.fuente.starts_with("catálogo Plastigama")
+                && density.fuente.ends_with("ficha de prueba, p. 2"),
+            "{density:?}"
+        );
+        let w = wall.weight().unwrap().unwrap();
+        assert!(
+            (w.tonnes - 0.06 * 1.4).abs() < 1e-9,
+            "6 pipes × 0.01 m³: {w:?}"
+        );
+        let joint = rows.iter().find(|r| r.name == "junta").unwrap();
+        assert_eq!(
+            joint.weight(),
+            Some(Err(crate::cantidades::NO_DECLARED_DENSITY))
+        );
+        let barrel = rows.iter().find(|r| r.name == "cuerpo").unwrap();
+        assert!(barrel.density.is_some() && barrel.weight().is_none());
+
+        let bill = project_bill(&p, Some(&bib));
+        let line = bill.rows.iter().find(|r| r.name == "pared").unwrap();
+        let weight = line.weight.as_ref().unwrap();
+        assert!((weight.tonnes.unwrap() - 0.084).abs() < 1e-9);
+        assert_eq!(weight.densities.len(), 1);
+        assert!(
+            weight
+                .densities
+                .iter()
+                .all(|d| d.starts_with("1400 kg/m3 (catálogo"))
+        );
+        let joints = bill.rows.iter().find(|r| r.name == "junta").unwrap();
+        assert_eq!(joints.weight.as_ref().unwrap().tonnes, None);
+        let csv = bill_csv(&bill);
+        assert!(
+            csv.lines()
+                .any(|l| l.starts_with("pared;") && l.contains(";0.084;1400 kg/m3 (catálogo")),
+            "{csv}"
+        );
+        assert!(
+            csv.lines().any(|l| l.starts_with("junta;")
+                && l.ends_with(";—;;sin densidad declarada con fuente (D26)")),
+            "{csv}"
+        );
+
+        let (p, bib, code) = pvc_run(pvc_catalogue(None));
+        let rows = object_breakdown(&p, Some(&bib), &code).unwrap().unwrap();
+        assert!(rows.iter().all(|r| r.density.is_none()));
+        let wall = rows.iter().find(|r| r.name == "pared").unwrap();
+        assert_eq!(
+            wall.weight(),
+            Some(Err(crate::cantidades::NO_DECLARED_DENSITY))
+        );
+    }
+
+    /// A piece baked without the catalogue, or from another one, does not take its density.
+    #[test]
+    fn a_piece_not_drawn_from_the_catalogue_keeps_its_own_density() {
+        let (p, mut bib, code) = pvc_run(pvc_catalogue(Some(test_density())));
+        let own = Dato {
+            valor: 1.38,
+            unidad: "t/m3".into(),
+            fuente: "ficha propia".into(),
+        };
+        let piece = &mut bib.piezas[0];
+        piece.despiece[0].density = Some(own.clone());
+        piece
+            .extras
+            .insert(SPEC_EXTRA.into(), "catálogo Otro · línea; ficha; t".into());
+        let rows = object_breakdown(&p, Some(&bib), &code).unwrap().unwrap();
+        assert_eq!(rows[0].density.as_ref(), Some(&own));
+        bib.piezas[0].extras.remove(SPEC_EXTRA);
+        let rows = object_breakdown(&p, Some(&bib), &code).unwrap().unwrap();
+        assert_eq!(rows[0].density.as_ref(), Some(&own));
+        assert!(rows[1].density.is_none());
+        // Drawn from the catalogue, the manufacturer's datum goes first (D40).
+        bib.piezas[0].extras.insert(
+            SPEC_EXTRA.into(),
+            format!("{}; x", p.catalogos[0].catalogo.source_prefix()),
+        );
+        let rows = object_breakdown(&p, Some(&bib), &code).unwrap().unwrap();
+        assert!(
+            rows[0]
+                .density
+                .as_ref()
+                .unwrap()
+                .fuente
+                .starts_with("catálogo Plastigama")
+        );
+    }
+
+    #[test]
+    fn a_recipe_row_with_a_density_is_refused() {
+        let mut slab = row("losa_fondo", Some(0.45), "m3");
+        slab.density = Some(Dato {
+            valor: 2.4,
+            unidad: "t/m3".into(),
+            fuente: "receta".into(),
+        });
+        let rows = [slab, row("tapa", Some(1.0), "u"), row("anillos", None, "u")];
+        assert_eq!(
+            breakdown_problems(&rows, &manhole_contract()),
+            vec![format!("losa_fondo: {RECIPE_DENSITY}")]
+        );
     }
 
     #[test]

@@ -147,6 +147,68 @@ fn an_incomplete_catalogue_fails_naming_field_and_dn() {
     assert_eq!(std::fs::read_to_string(&p).unwrap(), before);
 }
 
+/// F15-11c (D51): `densidad` is optional; when present it is whole, positive and in t/m3 or kg/m3,
+/// and the report repeats it.
+#[test]
+fn the_catalogue_may_declare_its_material_density_with_its_reference() {
+    let d = tempdir("densidad");
+    let p = new_project(&d);
+    let import = |density: serde_json::Value| {
+        let mut v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(demo(PVC)).unwrap()).unwrap();
+        v["densidad"] = density;
+        let file = d.join("densidad.catalogo.json");
+        std::fs::write(&file, v.to_string()).unwrap();
+        run(
+            &[
+                "-p",
+                &p,
+                "--dry-run",
+                "importar",
+                "catalogo",
+                "--archivo",
+                file.to_str().unwrap(),
+                "--red",
+                "agua",
+            ],
+            &d,
+        )
+    };
+    let declared = serde_json::json!({"valor": 1400, "unidad": "kg/m3", "referencia": "ficha de prueba, p. 2"});
+    let (code, j) = import(declared.clone());
+    assert_eq!(code, 0, "{j}");
+    let reported = &j["data"]["catalogo"]["densidad"];
+    assert_eq!(reported["valor"].as_f64(), Some(1400.0), "{j}");
+    assert_eq!(reported["unidad"], declared["unidad"]);
+    assert_eq!(reported["referencia"], declared["referencia"]);
+
+    for (density, error) in [
+        (
+            serde_json::json!({"valor": 0, "unidad": "t/m3", "referencia": "p. 2"}),
+            "E_CATALOGO_VALOR",
+        ),
+        (
+            serde_json::json!({"valor": 1.4, "unidad": "lb/ft3", "referencia": "p. 2"}),
+            "E_CATALOGO_VALOR",
+        ),
+        (
+            serde_json::json!({"valor": 1.4, "unidad": "t/m3"}),
+            "E_CATALOGO_FALTA",
+        ),
+    ] {
+        let (code, j) = import(density.clone());
+        assert_ne!(code, 0, "{density}: {j}");
+        assert_eq!(j["error"]["code"], error, "{density}: {j}");
+    }
+    let (_, j) = import(serde_json::json!({"valor": 1.4, "unidad": "t/m3", "referencia": " "}));
+    assert!(
+        j["error"]["message"]
+            .as_str()
+            .is_some_and(|m| m.contains("`densidad.referencia`")),
+        "{j}"
+    );
+}
+
 /// The `redes.catalogo/1` blocks of the worked examples in `skills/redes-catalogo` (F20-00b).
 fn skill_examples() -> Vec<(String, String)> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills/redes-catalogo/references");

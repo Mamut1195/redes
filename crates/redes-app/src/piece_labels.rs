@@ -786,6 +786,7 @@ mod tests {
             class: Some("PN10".into()),
             source: Some("catálogo (Plastigama, tabla 3)".into()),
             reason: reason.map(str::to_string),
+            density: None,
         }
     }
 

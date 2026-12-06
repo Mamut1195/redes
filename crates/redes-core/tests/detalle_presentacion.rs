@@ -71,6 +71,7 @@ fn with_a_baked_piece(mut p: Project) -> (Project, Biblioteca, Arc<Vec<Vertice>>
             class: None,
             source: Some("receta".into()),
             reason: None,
+            density: None,
         }],
         sin_despiece: None,
         licencia: None,

@@ -538,7 +538,9 @@ en el exterior, un tee sin tres bocas) o fuera de las listas cerradas son `E_CAT
 dos filas con el mismo DN y clase, `E_CATALOGO_DUPLICADO`. El proyecto guarda el catálogo entero
 por **red y material** (otro de la misma red y material lo reemplaza, con aviso) y lo anota en
 `fuentes`; `proyecto info` lo lista en `catalogos`. El radio de curvatura se guarda como lo
-publica la ficha: metros o `{"veces_de": 25}`. Ejemplos con valores publicados y su página en
+publica la ficha: metros o `{"veces_de": 25}`. Si la ficha publica la densidad del material, va
+en `densidad` (opcional: `{"valor": 1.4, "unidad": "t/m3", "referencia": "p. 2"}`, `t/m3` o
+`kg/m3`) y pesa el despiece de las piezas horneadas con el catálogo (F15-11c). Ejemplos con valores publicados y su página en
 `demo/catalogos/` (PVC Plastigama E/C, PEAD Pavco Wavin NTP ISO 4427-2). La ficha la traduce un agente con
 la skill `skills/redes-catalogo` (F20-00b).
 
@@ -1246,12 +1248,19 @@ totales se dan por medida (3D y planta nunca se suman). **Peso (D26, F15-11b):**
 trae el dato `densidad` (t/m³ o kg/m³, con fuente) además de su volumen; la fila dice «volumen ×
 densidad declarada (fuente)». Los objetos con volumen y sin densidad salen en `sin_peso` con el
 motivo: Redes no tiene tabla de densidades. El CSV lleva
-`grupo;clave;unidad;cantidad;medida;cantidad_planta;fuente`. La de despiece
+`grupo;clave;unidad;cantidad;medida;cantidad_planta;fuente`. **Peso del despiece (F15-11c, D51):**
+una fila en m³ se pesa con la `densidad` del catálogo del fabricante (`redes.catalogo/1`, campo
+opcional `{valor, unidad, referencia}`) si la pieza se horneó con ese catálogo y el componente es de
+su material, con la fuente «catálogo fabricante · línea; documento (edición); referencia»; si no, con
+la `densidad` que declare la fila del `<pieza>.despiece.json` de una pieza propia (con su fuente).
+Una receta no declara densidades. Cada línea trae `peso` (`peso_t`, `densidades`, `motivos`) y
+cada fila de `objetos`, `densidad` y `peso`; una línea con alguna fila sin densidad tiene
+`peso_t` `null` con el motivo (nunca un peso a medias), y una línea en unidades no lleva peso. La de despiece
 suma el despiece de todos los objetos por componente, material, DN y clase (la clase del tramo es
 su `clase_tuberia`). Cada línea dice cuántos objetos suma, sus fuentes y, si la cantidad es `—`,
 por qué; una cantidad conocida y una desconocida nunca se mezclan en la misma línea. La salida
 trae también `objetos` (las filas de cada objeto, para comprobar las sumas) y `sin_despiece` (los
-objetos sin pieza horneada o con una pieza sin despiece, con el motivo). El CSV (BOM, `;`) abre en
+objetos sin pieza horneada o con una pieza sin despiece, con el motivo). El CSV (BOM, `;`; al final `peso_t;densidad;motivo_peso`) abre en
 Excel. **Sin precios** (D3). En la app, el inspector del objeto elegido muestra su «Despiece»; en
 un tramo, ya multiplicado por sus tubos.
 
