@@ -38,7 +38,7 @@ se apoya. El catálogo completo de códigos está en §12.3.
 | Terreno | topografía, LAS, TIN, teselas, sombreado, curvas, ortofoto, superficies, calidad del levantamiento | — | [§9](#9-terreno) |
 | Coordenadas | CRS obligatorio, reproyección, PSAD56, datum vertical, época, área de uso | — | [§10](#10-coordenadas) |
 | Salida | DXF, GeoJSON, glTF, perfil, vista SVG, acta, comparar entregas | 7 formatos | [§11](#11-salida) |
-| CLI para agentes | sobre JSON, `esquema`, órdenes, códigos, variables de entorno | 42 órdenes · 98 códigos (78 `E_*`, 20 `W_*`) | [§12](#12-cli-para-agentes) |
+| CLI para agentes | sobre JSON, `esquema`, órdenes, códigos, variables de entorno | 42 órdenes · 102 códigos (79 `E_*`, 23 `W_*`) | [§12](#12-cli-para-agentes) |
 | Skills | `redes-ingesta`, `redes-catalogo`, `redes-modelado` | 3 | [§13](#13-skills) |
 | Proyecto y calidad | formato `.redes`, demos, paquete, journal, rendimiento, pruebas, capas internas | 1042 pruebas · 451 mutaciones | [§14](#14-proyecto-paquete-calidad-y-arquitectura) |
 | Lo que NO hace | los límites duros | — | [§15](#15-lo-que-no-hace-por-decisión) |
@@ -256,7 +256,7 @@ presentación: no cambia ningún dato, ni el DXF, ni las cantidades.
 | Función | Estado | Cómo se usa | Referencia |
 |---|---|---|---|
 | Sobre único `redes.envelope/1` con sus claves siempre presentes; `ok:false` ⇔ salida ≠ 0; avisos `W_*` en el sobre con `ok:true` | hecho | toda la CLI; pruebas de contrato con el binario real | `envelope.rs`, F9-01 |
-| **Introspección**: **42 órdenes** (con el alias `capacidades`), **98 códigos** (78 `E_*` y 20 `W_*`) con su código de salida y descripción, familias con atributos y subtipos, formatos de entrada y salida, CRS admitidos y transformaciones, datums verticales, versión del motor (0.1.0) | hecho | `redes esquema [--familia X]` | §17 (lo que el esquema aún no dice) |
+| **Introspección**: **42 órdenes** (con el alias `capacidades`), **102 códigos** (79 `E_*` y 23 `W_*`) con su código de salida y descripción, cada orden con sus argumentos y las opciones globales (`opciones_globales`), familias con atributos y subtipos, formatos de entrada y salida, CRS admitidos y transformaciones, datums verticales, versión del motor (0.1.0) | hecho | `redes esquema [--familia X]` | §17 (lo que el esquema aún no dice) |
 | Opciones globales | hecho | `-p/--project` (o `REDES_PROJECT`, o el primer `*.redes` de la carpeta y sus padres), `--pretty`, `--dry-run` (valida y reporta sin escribir), `--quiet`, `--version` | — |
 | **Errores tipados**: el núcleo devuelve `RedesError` con su `ErrorCode` (mensaje «`E_X: mensaje`», ruta y pista); la CLI elige la pista con `match` sobre el código; una sola tabla da el código, su salida y su descripción en `redes esquema` (`E_TOPO_*` sale con 3, como el binario); `E_IO_NOT_FOUND`, `E_IO_PERMISSION` o `E_IO_FALLO` según lo que diga el sistema | usuario (D41 ratificada) | toda la CLI; `redes esquema` → `codigos_error` | F15-06, RD-T4c, D41 |
 | Fachada `redes_core::api` (hecha el 06/12: la CLI y la app solo importan de ahí, F15-13a–c, D48), canal único `Comando` → `aplicar` → `Efecto` (el núcleo y su `Sesion` listos en F15-14a, D49; la revisión de la CLI pasa por él desde F15-14b, D50; la app, en 14c), lote `redes aplicar --comandos lote.json`; `--pretty` automático en terminal | parcial | — | F15-13, F15-14, D46, D48, F16-12 |
@@ -323,10 +323,11 @@ El código de salida va entre paréntesis; todos los `W_*` salen con 0 (`ok:true
 | Biblioteca y horneado (1) | `E_BIBLIOTECA_COMPARTIDA`, `E_BIB_SCHEMA`, `E_RECETA_INVALIDA`, `E_PARAMETRO_FALTANTE`, `E_BLENDER_NO_ENCONTRADO`, `E_HORNEADO_FALLIDO`, `E_DESPIECE_INVALIDO` |
 | Modelos `.glb` (1) | `E_GLB_INVALIDO`, `E_GLB_CORTO`, `E_GLB_MAGIA`, `E_GLB_VERSION`, `E_GLB_TRUNCADO`, `E_GLB_JSON`, `E_GLB_POSICIONES`, `E_GLB_SIN_MALLAS`, `E_GLB_CICLO`, `E_TUBO_SIN_CUERPO`, `E_TUBO_SIN_ANCLAS`, `E_TUBO_SIN_LARGO` |
 | Interno (1) | `E_INTERNO` (un caso que el código da por imposible; F15-10b) |
-| Avisos (0) | `W_OBJETO_DESCARTADO`, `W_EPOCA_DISTINTA`, `W_DATUM_SUPERFICIES`, `W_SUPERFICIE_SIN_REFERENCIA`, `W_BIBLIOTECA_COMPARTIDA`, `W_DESPIECE_AUSENTE`, `W_DESPIECE_INVALIDO`, `W_DESPIECE_NO_DECLARADO`, `W_DESPIECE_SIN_OBJETO`, `W_DESPIECE_CANTIDAD`, `W_TOPO_DUPLICADOS`, `W_TOPO_CASI_COINCIDENTES`, `W_TOPO_TRIANGULOS_LARGOS`, `W_TOPO_ESPIGAS`, `W_TOPO_QUIEBRE_FUERA`, `W_TOPO_TERRAZAS`, `W_TOPO_ZONAS_SIN_PUNTOS`, `W_ORTOFOTO_NO_CUBRE_TERRENO`, `W_ORTOFOTO_NO_CUBRE_RED`, `W_ORTOFOTO_SIN_TERRENO` |
+| Avisos (0) | `W_OBJETO_DESCARTADO`, `W_EPOCA_DISTINTA`, `W_DATUM_SUPERFICIES`, `W_SUPERFICIE_SIN_REFERENCIA`, `W_BIBLIOTECA_COMPARTIDA`, `W_DESPIECE_AUSENTE`, `W_DESPIECE_INVALIDO`, `W_DESPIECE_NO_DECLARADO`, `W_DESPIECE_SIN_OBJETO`, `W_DESPIECE_CANTIDAD`, `W_TOPO_DUPLICADOS`, `W_TOPO_CASI_COINCIDENTES`, `W_TOPO_TRIANGULOS_LARGOS`, `W_TOPO_ESPIGAS`, `W_TOPO_QUIEBRE_FUERA`, `W_TOPO_TERRAZAS`, `W_TOPO_ZONAS_SIN_PUNTOS`, `W_ORTOFOTO_NO_CUBRE_TERRENO`, `W_ORTOFOTO_NO_CUBRE_RED`, `W_ORTOFOTO_SIN_TERRENO`, `W_PARAMETRO_FALTANTE`, `W_SIN_ANCLA`, `W_GLB_PESADO` |
 
-`W_PARAMETRO_FALTANTE` y `W_SIN_ANCLA` salen en la salida de `biblioteca hornear` sin estar en el
-catálogo del esquema (§17).
+La prueba de contrato `crates/redes-cli/tests/esquema.rs` (F15-16) exige que todo `E_*`/`W_*` que el
+código de la CLI y del núcleo puede emitir esté en este catálogo, y que cada orden salga con los
+argumentos que muestra su `-h`.
 
 ### 12.4 Variables de entorno
 
@@ -417,7 +418,7 @@ giro) en [docs/22](22-decisiones.md).
 | Terreno | terrazas en la vista y al reimportar; vista suavizada en el pintor y hoja que no cabe; ortofoto en el pintor, fundido, sin remuestreo en la identidad, de cerca, ruta en `fuentes`; ortofotos de 16 bits y JPEG-YCbCr | F21-08b, F21-08c, F21-05b…d, F21-03c…l, RD-T8 |
 | Terreno | varias superficies: visibilidad guardada, sombreado y curvas en otra superficie, manchas, RAM, pintor; leyenda que no tape | F21-07b…i, F21-04c, F21-14 |
 | Coordenadas | verificar TMQ; área de los orígenes MAGNA-SIRGAS y geográficos; `towgs84` sin exactitud publicada; altura 0 en el cambio de datum; WKT2 compuesto en LAS; diagonal de la malla en la procedencia; `crs.rs` contra PROJ de mamut-topo; referencia de la skill para su salida | F21-10b, RD-T4b, RD-T9, RD-T11, RD-T12, RD-T13, RD-T14, RD-T15 |
-| CLI | ayuda coherente (`proyecto aprobar --help`); argumentos de las órdenes de primer nivel en `esquema` (§17) | F18-11 |
+| CLI | ayuda coherente (`proyecto aprobar --help`) | F18-11 |
 | Release | fixtures reales, cobertura, CI de publicación, instalador, CHANGELOG, licencias; dos proyectos vitrina | F16, F16-14 |
 | Salidas BIM | escena de Blender, IFC 4.3, planta y perfiles en DXF | F19 |
 
@@ -426,13 +427,9 @@ giro) en [docs/22](22-decisiones.md).
 - (F18-05) El aviso del foco dice «Flechas para girar», pero la app no atiende el teclado.
 - (F18-11) `redes proyecto aprobar --help` y su descripción en `redes esquema` dicen que exige «que no
   queden objetos pendientes»; también exige que no queden observados (`E_STATE_OBSERVED`).
-- (04/12, sin ticket) `redes esquema` no trae la clave `argumentos` de las órdenes de primer nivel
-  (`esquema`, `capacidades`, `ficha`, `cantidades`, `perfil`, `acta`, `vista`, `validar`): solo recorre
-  las subórdenes. Un agente no ve ahí `--solo`, `--reglas`, `--grupo`… (sí en `--help`).
-- (04/12, sin ticket) `redes esquema` → `formatos.entrada` cita `csv(E,N,Z)`, pero desde que se
-  retiró `importar terreno` (F17-11) ninguna orden lee un CSV de terreno.
-- (04/12, sin ticket) `W_PARAMETRO_FALTANTE` y `W_SIN_ANCLA` salen en `biblioteca hornear` y no están
-  en el catálogo de códigos del esquema.
+- (corregido el 06/12, F15-16) `redes esquema` no traía los `argumentos` de las órdenes de primer
+  nivel, citaba `csv(E,N,Z)` en `formatos.entrada` (retirado en F17-11) y le faltaban
+  `W_PARAMETRO_FALTANTE`, `W_SIN_ANCLA` y `W_GLB_PESADO`.
 - (04/12) docs/18 F18-03 dice que la longitud del tramo en el inspector es «hoy en planta»: desde
   RD-M5 es 3D de cuadrícula con la de planta al lado.
 - (corregido el 02/12) El esquema describía `W_DESPIECE_CANTIDAD` con un piso de 0,0001 m³; el

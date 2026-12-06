@@ -24,11 +24,23 @@ use serde_json::json;
 
 pub const CMD: &str = "biblioteca.hornear";
 
-pub const WARNING_CODES: &[(&str, &str, i32)] = &[(
-    "W_BIBLIOTECA_COMPARTIDA",
-    "la biblioteca compartida no se pudo leer o actualizar (manifiesto dañado o bloqueado): se dejó de lado y el proyecto se horneó con su propia biblioteca",
-    0,
-)];
+pub const WARNING_CODES: &[(&str, &str, i32)] = &[
+    (
+        "W_BIBLIOTECA_COMPARTIDA",
+        "la biblioteca compartida no se pudo leer o actualizar (manifiesto dañado o bloqueado): se dejó de lado y el proyecto se horneó con su propia biblioteca",
+        0,
+    ),
+    (
+        "W_PARAMETRO_FALTANTE",
+        "biblioteca hornear: al objeto le falta un dato que la receta exige (nombrado en el aviso y en sin_hornear); no se hornea y se dibuja la pieza de respaldo",
+        0,
+    ),
+    (
+        "W_SIN_ANCLA",
+        "biblioteca hornear: la pieza no lleva ancla para un tramo (sin tramos conectados, sin cota de solera…; el motivo va en sin_ancla); se hornea igual",
+        0,
+    ),
+];
 
 #[derive(clap::Args)]
 pub struct HornearArgs {

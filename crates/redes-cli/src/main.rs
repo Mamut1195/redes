@@ -1698,22 +1698,8 @@ fn esquema(filtro: Option<&str>) -> Envelope {
 
     let root = Cli::command();
     let mut comandos = Vec::new();
-    for sc in root.get_subcommands() {
-        let leaves: Vec<_> = sc.get_subcommands().collect();
-        if leaves.is_empty() {
-            comandos.push(json!({ "nombre": sc.get_name(), "descripcion": about(sc) }));
-        }
-        for leaf in leaves {
-            comandos.push(json!({
-                "nombre": format!("{} {}", sc.get_name(), leaf.get_name()),
-                "descripcion": about(leaf),
-                "argumentos": leaf.get_arguments().filter(|a| a.get_id() != "help").map(|a| json!({
-                    "nombre": a.get_long().unwrap_or(a.get_id().as_str()),
-                    "requerido": a.is_required_set(),
-                    "ayuda": a.get_help().map(|h| h.to_string()).unwrap_or_default(),
-                })).collect::<Vec<_>>()
-            }));
-        }
+    for top in root.get_subcommands() {
+        describe_leaves(top, "", &mut comandos);
     }
 
     Envelope::ok("esquema").with_data(json!({
@@ -1723,8 +1709,9 @@ fn esquema(filtro: Option<&str>) -> Envelope {
         "familias": fams,
         "total_familias": api::familias::families().len(),
         "comandos": comandos,
+        "opciones_globales": described_arguments(&root),
         "formatos": {
-            "entrada": ["redes.plan/1", "redes.topografia/1", "LAS 1.2–1.4 (ASPRS, clasificada; LAZ descomprimida fuera)", "redes.catalogo/1", "dxf (exportado por Redes, capa REDES_INFO)", "csv(E,N,Z)", "ortofoto: png/jpg + world file, geotiff"],
+            "entrada": ["redes.plan/1", "redes.topografia/1", "LAS 1.2–1.4 (ASPRS, clasificada; LAZ descomprimida fuera)", "redes.catalogo/1", "dxf (exportado por Redes, capa REDES_INFO)", "ortofoto: png/jpg + world file, geotiff", "glb (biblioteca importar, con <pieza>.despiece.json)"],
             "salida": [
                 "dxf",
                 "geojson",
@@ -1747,6 +1734,40 @@ fn esquema(filtro: Option<&str>) -> Envelope {
         })).collect::<Vec<_>>(),
         "codigos_error": error_catalogue(),
     }))
+}
+
+/// Every command that runs (a leaf of the clap tree, at any depth) with its arguments, so an
+/// agent never has to guess them (F15-16).
+fn describe_leaves(cmd: &clap::Command, parent: &str, out: &mut Vec<serde_json::Value>) {
+    let name = if parent.is_empty() {
+        cmd.get_name().to_string()
+    } else {
+        format!("{parent} {}", cmd.get_name())
+    };
+    if cmd.has_subcommands() {
+        for sub in cmd.get_subcommands() {
+            describe_leaves(sub, &name, out);
+        }
+        return;
+    }
+    out.push(json!({
+        "nombre": name,
+        "descripcion": about(cmd),
+        "argumentos": described_arguments(cmd),
+    }));
+}
+
+fn described_arguments(cmd: &clap::Command) -> Vec<serde_json::Value> {
+    cmd.get_arguments()
+        .filter(|a| !matches!(a.get_id().as_str(), "help" | "version"))
+        .map(|a| {
+            json!({
+                "nombre": a.get_long().unwrap_or(a.get_id().as_str()),
+                "requerido": a.is_required_set(),
+                "ayuda": a.get_help().map(|h| h.to_string()).unwrap_or_default(),
+            })
+        })
+        .collect()
 }
 
 fn about(c: &clap::Command) -> String {
@@ -1801,6 +1822,11 @@ const WARNING_CODES: &[(&str, &str, i32)] = &[
     (
         "W_DESPIECE_CANTIDAD",
         "biblioteca importar: un volumen fuera de tolerancia (máx(0,5 %; 1 cm³)), una malla abierta o un número de piezas distinto del modelo; no se cuenta",
+        0,
+    ),
+    (
+        "W_GLB_PESADO",
+        "biblioteca importar: el .glb pasa de 60 000 triángulos; entra, pero el visor sin GPU (--cpu) irá lento",
         0,
     ),
     (

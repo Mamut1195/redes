@@ -4145,6 +4145,36 @@ $mutaciones = @(
         Destino = "pieza_propia"
         Prueba = "a_declared_density_weighs_its_line_of_the_bill"
         Que = "no dar en el sobre el peso de una linea con densidad declarada (F15-11c)"
+    },
+    @{
+        Nombre = "esquema-sin-argumentos"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '"argumentos": described_arguments\(cmd\),'
+        Reemplazo = '"argumentos": Vec::<serde_json::Value>::new(),'
+        Prueba = "a_command_without_subcommands_lists_its_arguments"
+        Paquete = "redes-cli"
+        Destino = "esquema"
+        Que = "publicar las ordenes en redes esquema sin sus argumentos (F15-16)"
+    },
+    @{
+        Nombre = "esquema-grupos-como-hojas"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'if cmd\.has_subcommands\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "every_command_is_published_with_the_arguments_its_help_shows"
+        Paquete = "redes-cli"
+        Destino = "esquema"
+        Que = "publicar los grupos (importar, objeto...) en vez de las ordenes que corren (F15-16)"
+    },
+    @{
+        Nombre = "esquema-sin-avisos-de-hornear"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\.chain\(hornear::WARNING_CODES\)'
+        Reemplazo = ''
+        Prueba = "every_code_the_sources_emit_is_in_the_catalogue"
+        Paquete = "redes-cli"
+        Destino = "esquema"
+        Que = "dejar fuera del catalogo los avisos que emite biblioteca hornear (F15-16)"
     }
 )
 

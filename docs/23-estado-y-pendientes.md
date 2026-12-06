@@ -733,7 +733,7 @@ Por dónde seguir mañana:
    follow-up F15-11d (peso en el inspector).
 2. Capturas aún pendientes del consejo: `out/rd-i2/`, `out/rd-i3-i5-i7/`, `out/rd-i8-m5-f15-11b/`,
    `out/rd-m7/`, `out/f15-09/`, `out/rd-i7b-i7c-m10/` (sus LEEME dicen «pendiente del consejo»).
-3. Seguimientos abiertos de hoy: F15-15b (25 aristas hacia arriba), F15-16 (`redes esquema`),
+3. Seguimientos abiertos de hoy: F15-15b (25 aristas hacia arriba), F15-16 (`redes esquema`, hecho el 06/12),
    RD-I7d, RD-I7e, RD-M10b. Luego F18 → F19 → F16 (docs/18 §Orden de fases vigente).
 4. Al cerrar cada jornada, poner al día docs/02.
 

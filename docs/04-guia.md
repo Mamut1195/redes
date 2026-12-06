@@ -280,6 +280,11 @@ salen de ella, así que no pueden diferir. Un archivo que no se puede leer o esc
 al leer una carpeta como si fuera un archivo) y `E_IO_FALLO` en otro caso (disco lleno, ruta
 inválida, archivo en uso); los tres salen con 7.
 
+`redes esquema` también lista cada orden que corre (`comandos`, con sus `argumentos`: nombre,
+requerido y ayuda), las opciones globales (`opciones_globales`) y todos los avisos `W_*`, que salen
+con 0. Una prueba de contrato con el binario real (F15-16) vigila que coincida con el `-h` de cada
+orden y con todo código que el programa puede emitir.
+
 **Ficha de una familia** (F20-09), sin proyecto:
 
 ```powershell
