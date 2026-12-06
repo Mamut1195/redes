@@ -125,6 +125,7 @@ error_codes! {
     PipeNoBody => "E_TUBO_SIN_CUERPO", ERROR, "el modelo del tubo no trae el cuerpo que se estira a lo largo del tramo";
     PipeNoAnchors => "E_TUBO_SIN_ANCLAS", ERROR, "el modelo del tubo no trae sus dos anclas de extremo";
     PipeNoLength => "E_TUBO_SIN_LARGO", ERROR, "las anclas del modelo del tubo están en el mismo punto: no hay largo que estirar";
+    FamilyRegistry => "E_REGISTRO_FAMILIAS", ERROR, "el registro de familias (redes.familias/1, embebido en Redes) es ilegible o incoherente: campo desconocido, unidad, tipo o grupo fuera de la lista, defecto de otro tipo, clave o prefijo repetido, o un subtipo que pide un atributo que la familia no declara";
     Internal => "E_INTERNO", ERROR, "fallo interno de Redes: un caso que el código da por imposible; repórtelo con la salida completa";
 }
 

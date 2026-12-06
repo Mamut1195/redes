@@ -18,13 +18,12 @@ const BOTTOM_LAYER: &[(&str, &[&str])] =
     &[("geom", &[]), ("family_schema", &[]), ("base", &["geom"])];
 
 /// Edges that closed the cycles F15-15 removed: `model` ↔ `revision`/`validar`/`project_io`
-/// (their types moved to `base`; `indice` became `model::indice`) and `families` ↔
-/// `families_extra` (the schema moved to `family_schema`).
+/// (their types moved to `base`; `indice` became `model::indice`). The other one, `families` ↔
+/// `families_extra`, went with `families_extra` when the registry became data (F15-03).
 const REMOVED_IN_F15_15: &[(&str, &str)] = &[
     ("model", "revision"),
     ("model", "validar"),
     ("model", "project_io"),
-    ("families_extra", "families"),
 ];
 
 /// Upward edges that still close a cycle (debt, ticket F15-15b). Each one goes from a module to

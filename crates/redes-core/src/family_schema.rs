@@ -1,7 +1,7 @@
 //! The language the family registry is written in (F15-15): units, attribute types, values,
-//! groups, topological roles and the [`FamilyDef`] itself. It sits below both halves of the
-//! registry, [`crate::families`] and [`crate::families_extra`], so neither depends on the other's
-//! types; `families` re-exports them as the registry's public face.
+//! groups, topological roles and the [`FamilyDef`] itself. The registry is data
+//! (`data/familias.json`, F15-03, D52); [`crate::families`] reads it into these types and
+//! re-exports them as the registry's public face.
 
 use serde::{Deserialize, Serialize};
 
@@ -32,6 +32,35 @@ pub enum Unit {
 }
 
 impl Unit {
+    pub const ALL: [Unit; 21] = [
+        Unit::None,
+        Unit::M,
+        Unit::Mm,
+        Unit::M2,
+        Unit::M3,
+        Unit::M3s,
+        Unit::Lps,
+        Unit::Mps,
+        Unit::Percent,
+        Unit::Mperm,
+        Unit::Pa,
+        Unit::Mca,
+        Unit::Deg,
+        Unit::Kw,
+        Unit::M3h,
+        Unit::M3d,
+        Unit::MgL,
+        Unit::H,
+        Unit::Min,
+        Unit::Unt,
+        Unit::S1,
+    ];
+
+    /// The value whose [`Unit::key`] is `key`.
+    pub fn from_key(key: &str) -> Option<Unit> {
+        Self::ALL.into_iter().find(|v| v.key() == key)
+    }
+
     pub fn symbol(self) -> &'static str {
         match self {
             Unit::None => "",
@@ -167,6 +196,20 @@ pub enum Group {
 }
 
 impl Group {
+    pub const ALL: [Group; 6] = [
+        Group::General,
+        Group::Geometrico,
+        Group::Hidraulico,
+        Group::Estructural,
+        Group::Material,
+        Group::Operacion,
+    ];
+
+    /// The value whose [`Group::key`] is `key`.
+    pub fn from_key(key: &str) -> Option<Group> {
+        Self::ALL.into_iter().find(|v| v.key() == key)
+    }
+
     pub fn key(self) -> &'static str {
         match self {
             Group::General => "general",
@@ -187,6 +230,13 @@ pub enum Access {
 }
 
 impl Access {
+    pub const ALL: [Access; 3] = [Access::Editable, Access::ReadOnly, Access::Derived];
+
+    /// The value whose [`Access::key`] is `key`.
+    pub fn from_key(key: &str) -> Option<Access> {
+        Self::ALL.into_iter().find(|v| v.key() == key)
+    }
+
     pub fn key(self) -> &'static str {
         match self {
             Access::Editable => "editable",
@@ -210,55 +260,6 @@ pub struct AttrDef {
     pub access: Access,
 }
 
-impl AttrDef {
-    pub fn num(mut self, v: f64) -> Self {
-        self.default = Some(Value::Num(v));
-        self
-    }
-    pub fn int(mut self, v: i64) -> Self {
-        self.default = Some(Value::Int(v));
-        self
-    }
-    pub fn text(mut self, v: &str) -> Self {
-        self.default = Some(Value::Text(v.to_string()));
-        self
-    }
-    pub fn bounds(mut self, lo: f64, hi: f64) -> Self {
-        self.constraints = vec![Constraint::Min(lo), Constraint::Max(hi)];
-        self
-    }
-    pub fn positive(mut self) -> Self {
-        self.constraints = vec![Constraint::Positive];
-        self
-    }
-    pub fn derived(mut self) -> Self {
-        self.access = Access::Derived;
-        self
-    }
-}
-
-/// Constructor de atributo.
-pub(crate) fn attr(
-    key: &'static str,
-    label: &'static str,
-    unit: Unit,
-    ty: AttrType,
-    required: bool,
-    group: Group,
-) -> AttrDef {
-    AttrDef {
-        key,
-        label,
-        unit,
-        ty,
-        default: None,
-        required,
-        constraints: Vec::new(),
-        group,
-        access: Access::Editable,
-    }
-}
-
 /// Rol topológico de la familia en el grafo.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TopoRole {
@@ -269,6 +270,18 @@ pub enum TopoRole {
 }
 
 impl TopoRole {
+    pub const ALL: [TopoRole; 4] = [
+        TopoRole::Node,
+        TopoRole::Link,
+        TopoRole::Device,
+        TopoRole::Support,
+    ];
+
+    /// The value whose [`TopoRole::key`] is `key`.
+    pub fn from_key(key: &str) -> Option<TopoRole> {
+        Self::ALL.into_iter().find(|v| v.key() == key)
+    }
+
     pub fn key(self) -> &'static str {
         match self {
             TopoRole::Node => "node",
@@ -287,6 +300,13 @@ pub enum GeomKind {
 }
 
 impl GeomKind {
+    pub const ALL: [GeomKind; 3] = [GeomKind::Point, GeomKind::Polyline, GeomKind::Polygon];
+
+    /// The value whose [`GeomKind::key`] is `key`.
+    pub fn from_key(key: &str) -> Option<GeomKind> {
+        Self::ALL.into_iter().find(|v| v.key() == key)
+    }
+
     pub fn key(self) -> &'static str {
         match self {
             GeomKind::Point => "point",
@@ -305,6 +325,18 @@ pub enum Category {
 }
 
 impl Category {
+    pub const ALL: [Category; 4] = [
+        Category::Agua,
+        Category::Saneamiento,
+        Category::Topografia,
+        Category::Comun,
+    ];
+
+    /// The value whose [`Category::key`] is `key`.
+    pub fn from_key(key: &str) -> Option<Category> {
+        Self::ALL.into_iter().find(|v| v.key() == key)
+    }
+
     pub fn key(self) -> &'static str {
         match self {
             Category::Agua => "agua",
@@ -324,19 +356,6 @@ pub struct TypeDef {
     pub presets: Vec<(&'static str, Value)>,
 }
 
-pub(crate) fn subtype(
-    key: &'static str,
-    label: &'static str,
-    required: &[&'static str],
-) -> TypeDef {
-    TypeDef {
-        key,
-        label,
-        required: required.to_vec(),
-        presets: Vec::new(),
-    }
-}
-
 /// Capacidades declaradas (bits; sin dependencia de `bitflags`).
 pub mod caps {
     pub const HYDRAULIC_EDGE: u32 = 1 << 0;
@@ -348,23 +367,31 @@ pub mod caps {
     pub const CONSUMES_FLOW: u32 = 1 << 6;
     pub const SOURCE: u32 = 1 << 7;
 
+    const NAMED: [(u32, &str); 8] = [
+        (HYDRAULIC_EDGE, "hydraulic_edge"),
+        (HYDRAULIC_NODE, "hydraulic_node"),
+        (EXCAVATABLE, "excavatable"),
+        (STRUCTURAL, "structural"),
+        (ATTACHABLE, "attachable"),
+        (REPORTABLE, "reportable"),
+        (CONSUMES_FLOW, "consumes_flow"),
+        (SOURCE, "source"),
+    ];
+
     pub fn names(caps: u32) -> Vec<&'static str> {
-        let mut v = Vec::new();
-        for (bit, name) in [
-            (HYDRAULIC_EDGE, "hydraulic_edge"),
-            (HYDRAULIC_NODE, "hydraulic_node"),
-            (EXCAVATABLE, "excavatable"),
-            (STRUCTURAL, "structural"),
-            (ATTACHABLE, "attachable"),
-            (REPORTABLE, "reportable"),
-            (CONSUMES_FLOW, "consumes_flow"),
-            (SOURCE, "source"),
-        ] {
-            if caps & bit != 0 {
-                v.push(name);
-            }
-        }
-        v
+        NAMED
+            .into_iter()
+            .filter(|(bit, _)| caps & bit != 0)
+            .map(|(_, name)| name)
+            .collect()
+    }
+
+    /// The bit of a capability by the name [`names`] gives it.
+    pub fn from_name(name: &str) -> Option<u32> {
+        NAMED
+            .into_iter()
+            .find(|(_, n)| *n == name)
+            .map(|(bit, _)| bit)
     }
 }
 

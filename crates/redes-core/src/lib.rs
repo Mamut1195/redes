@@ -60,7 +60,6 @@ pub mod envelope;
 pub mod error;
 pub mod export;
 pub mod families;
-pub mod families_extra;
 pub mod family_schema;
 pub mod family_sheet;
 pub mod geom;

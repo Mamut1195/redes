@@ -80,7 +80,7 @@ crates/
 | `geom` | P2/P3, distancias, áreas, bbox, índice de segmentos | — |
 | `terrain` | Nube de puntos → TIN (Delaunay), cota interpolada, curvas, aligerado para dibujo | `geom` |
 | `family_schema` | Lenguaje del registro: unidades, tipos de atributo, valores, `FamilyDef`, capacidades | — |
-| `families` | Registro de las 46 familias (312 subtipos): atributos, unidades, subtipos, capacidades (`families_extra` le añade los huecos de docs/20) | `family_schema` |
+| `families` | Registro de las 46 familias (312 subtipos): atributos, unidades, subtipos, capacidades. Es dato: `data/familias.json` (`redes.familias/1`, embebido y validado al leerlo por `families::registry_file`; F15-03, D52) | `family_schema`, `error` |
 | `base` | Capa baja del documento (F15-15): `SCHEMA_VERSION`, `ReglasValidacion`, `Observacion` | `geom` |
 | `model` | `Project`, `Node`, `Link`, `Dato`, estados de revisión, identidad; `model::indice`: índices por id, por código y nodo → tramos (no se guardan) | `geom`, `families`, `base` |
 | `topology` | Grafo derivado: incidencia, grados, componentes, sentido de flujo | `model` |

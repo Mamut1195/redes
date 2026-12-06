@@ -11,7 +11,9 @@
 | Alcance | familias y subtipos que faltan entre la captación y la planta, y en la salida del alcantarillado; atributos, capacidades, pieza paramétrica y claves retiradas |
 | Fuera de alcance | hidráulica, hidrología, dosificación, dimensionamiento, cumplimiento normativo, automatización |
 
-**Cómo leer este documento.** La §1 dice qué hay hoy, con la clave exacta y el conteo verificado en `crates/redes-core/src/families.rs`. La §2 fija las convenciones con las que se propone lo nuevo. Las §3–§7 son el entregable en el orden pedido: **familias nuevas**, **huecos en familias existentes**, **atributos nuevos**, **qué no debe entrar** y **referencias**. La §8 son los anexos que hacen la propuesta ejecutable (correspondencias de las claves retiradas y checklist de pruebas).
+**Dónde vive hoy el registro.** Desde F15-03 (D52) las familias no están en código: están en `crates/redes-core/data/familias.json` (`redes.familias/1`), con los huecos de §4 y §5 ya dentro (`families_extra.rs` ya no existe). Las referencias `families.rs:NNNN` de este documento son de la versión en código; la clave se busca en el JSON.
+
+**Cómo leer este documento.** La §1 dice qué hay hoy, con la clave exacta y el conteo verificado en `crates/redes-core/src/families.rs` (a la fecha del documento). La §2 fija las convenciones con las que se propone lo nuevo. Las §3–§7 son el entregable en el orden pedido: **familias nuevas**, **huecos en familias existentes**, **atributos nuevos**, **qué no debe entrar** y **referencias**. La §8 son los anexos que hacen la propuesta ejecutable (correspondencias de las claves retiradas y checklist de pruebas).
 
 **Regla dura.** El producto **no calcula**. Un número entra al catálogo solo si (a) cambia la forma de algo o (b) hay que verlo y compararlo en la revisión; en el segundo caso se marca **▣ dato** y el dibujo no depende de él. No se añade ni un atributo `Derived` hidráulico.
 

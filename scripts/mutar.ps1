@@ -1172,9 +1172,9 @@ $mutaciones = @(
     },
     @{
         Nombre = "parshall-sin-k"
-        Archivo = "crates/redes-core/src/families_extra.rs"
-        Patron = '"desnivel_salida",'
-        Reemplazo = '"desnivel_de_salida",'
+        Archivo = "crates/redes-core/data/familias.json"
+        Patron = '"clave": "desnivel_salida"'
+        Reemplazo = '"clave": "desnivel_de_salida"'
         Prueba = "every_new_recipe_agrees_with_the_registry"
         Destino = "cadena_horneada"
         Que = "no declarar en el registro el K de la tabla de la Parshall que pide la receta (F20-08b)"
@@ -1427,18 +1427,18 @@ $mutaciones = @(
     },
     @{
         Nombre = "registro-sin-paso-pantalla"
-        Archivo = "crates/redes-core/src/families_extra.rs"
-        Patron = '"paso_pantalla",'
-        Reemplazo = '"paso",'
+        Archivo = "crates/redes-core/data/familias.json"
+        Patron = '"clave": "paso_pantalla"'
+        Reemplazo = '"clave": "paso"'
         Prueba = "the_water_plant_shapes_without_a_source_are_amber_and_unknown_materials_have_no_value"
         Paquete = "redes-core"
         Que = "quitar paso_pantalla del registro del floculador (consejo 01/12, F20-06)"
     },
     @{
         Nombre = "registro-sin-espesor-grava"
-        Archivo = "crates/redes-core/src/families_extra.rs"
-        Patron = '"espesor_grava",'
-        Reemplazo = '"grava",'
+        Archivo = "crates/redes-core/data/familias.json"
+        Patron = '"clave": "espesor_grava", "etiqueta": "Espesor de la grava de soporte"'
+        Reemplazo = '"clave": "grava", "etiqueta": "Espesor de la grava de soporte"'
         Prueba = "the_water_plant_shapes_without_a_source_are_amber_and_unknown_materials_have_no_value"
         Paquete = "redes-core"
         Que = "quitar espesor_grava del registro del filtro (consejo 01/12, F20-06)"
@@ -1463,13 +1463,58 @@ $mutaciones = @(
     },
     @{
         Nombre = "registro-tanque-sin-dn-rebose"
-        Archivo = "crates/redes-core/src/families_extra.rs"
-        Patron = '"dn_rebose",'
-        Reemplazo = '"dn_reb",'
+        Archivo = "crates/redes-core/data/familias.json"
+        Patron = '"clave": "dn_rebose"'
+        Reemplazo = '"clave": "dn_reb"'
         Prueba = "every_new_recipe_agrees_with_the_registry"
         Paquete = "redes-core"
         Destino = "cadena_horneada"
         Que = "quitar del registro del tanque el DN del rebose que lee su receta (F20-08)"
+    },
+    @{
+        Nombre = "registro-otra-version"
+        Archivo = "crates/redes-core/src/families/registry_file.rs"
+        Patron = 'if file\.schema != SCHEMA \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_malformed_registry_fails_with_a_typed_error"
+        Paquete = "redes-core"
+        Que = "leer un registro de familias de otra version (F15-03)"
+    },
+    @{
+        Nombre = "registro-requerido-inexistente"
+        Archivo = "crates/redes-core/src/families/registry_file.rs"
+        Patron = '\.find\(\|r\| !attrs\.iter\(\)\.any\(\|a\| a\.key == r\.as_str\(\)\)\)'
+        Reemplazo = '.find(|_| false)'
+        Prueba = "a_malformed_registry_fails_with_a_typed_error"
+        Paquete = "redes-core"
+        Que = "aceptar un subtipo que pide un atributo que la familia no declara (F15-03)"
+    },
+    @{
+        Nombre = "registro-prefijo-repetido"
+        Archivo = "crates/redes-core/src/families/registry_file.rs"
+        Patron = 'if earlier\.code_prefix == f\.code_prefix \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_malformed_registry_fails_with_a_typed_error"
+        Paquete = "redes-core"
+        Que = "aceptar dos familias con el mismo prefijo de codigo (F15-03)"
+    },
+    @{
+        Nombre = "registro-defecto-entero-como-real"
+        Archivo = "crates/redes-core/src/families/registry_file.rs"
+        Patron = 'AttrType::Int => v\.as_i64\(\)\.map\(Value::Int\),'
+        Reemplazo = 'AttrType::Int => v.as_f64().map(Value::Num),'
+        Prueba = "a_minimal_registry_reads_every_field"
+        Paquete = "redes-core"
+        Que = "leer el defecto de un atributo entero como real (F15-03)"
+    },
+    @{
+        Nombre = "registro-acceso-siempre-editable"
+        Archivo = "crates/redes-core/src/families/registry_file.rs"
+        Patron = 'Some\(k\) => lookup\(Access::from_key\(k\), &at, "acceso", k\)\?,'
+        Reemplazo = 'Some(_) => Access::Editable,'
+        Prueba = "the_embedded_registry_loads_with_its_46_families_and_312_subtypes"
+        Paquete = "redes-core"
+        Que = "perder el acceso derivado de un atributo del registro (F15-03)"
     },
     @{
         Nombre = "tanque-rebose-sin-motivo"

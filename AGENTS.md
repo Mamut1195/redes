@@ -49,6 +49,9 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
   (F15-14b, D50); `--dry-run` trabaja sobre una copia que no se guarda.
 - La CLI y la app solo importan de `redes_core::api`, la fachada y capa de arriba del núcleo (F15-13, D48); lo que falte se
   reexporta en `api` elemento a elemento. `tests/facade_only.rs` de `redes-core` lo vigila, sin excepciones.
+- Las familias y subtipos son dato, no código: `crates/redes-core/data/familias.json` (`redes.familias/1`, F15-03, D52),
+  embebido y validado al leerlo (`E_REGISTRO_FAMILIAS`). Una familia o un atributo nuevo se escribe ahí, una línea por
+  atributo y por subtipo; `family_schema` es solo el esquema.
 - Un error del núcleo es un `RedesError` con un `ErrorCode` de la tabla de `redes_core::error`, que da
   a la vez el código, la salida y la fila de `redes esquema` (D41); la CLI elige la pista por `match`
   sobre el código, nunca leyendo el texto.
