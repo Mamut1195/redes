@@ -33,7 +33,6 @@ const KNOWN_UPWARD_EDGES: &[(&str, &str)] = &[
     // The project stores types that live above it (as Observacion did before `base`).
     ("model", "catalogue"),
     ("model", "orthophoto"),
-    ("model", "terrain_look"),
     ("model", "zone"),
     ("catalogue", "ingest"),
     ("error", "envelope"),

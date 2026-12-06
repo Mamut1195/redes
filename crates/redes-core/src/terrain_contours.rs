@@ -15,8 +15,6 @@
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
-use serde::{Deserialize, Serialize};
-
 use crate::geom::{P2, P3};
 use crate::terrain::Terrain;
 use crate::terrain_lod::{NodeMesh, TerrainPyramid, TileNode, par_map};
@@ -27,54 +25,10 @@ use crate::works_window::WorksMask;
 pub const INTERVALS_M: [f64; 6] = [0.5, 1.0, 2.0, 5.0, 10.0, 20.0];
 /// Every how many lines an index line comes, as the app offers it.
 pub const INDEX_EVERY: [u32; 3] = [4, 5, 10];
-/// Lowest interval accepted: below it a large survey would make a line per centimetre.
-pub const MIN_INTERVAL_M: f64 = 0.1;
-
-/// The user's contour settings, saved with the terrain's look (`vista_terreno.curvas`).
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ContourSettings {
-    #[serde(rename = "visibles")]
-    pub shown: bool,
-    #[serde(rename = "intervalo_m")]
-    pub interval_m: f64,
-    /// Every how many lines an index line comes.
-    #[serde(rename = "maestra_cada")]
-    pub index_every: u32,
-    /// Elevation labels on the index lines.
-    #[serde(rename = "rotulos")]
-    pub labels: bool,
-}
-
-impl Default for ContourSettings {
-    fn default() -> Self {
-        ContourSettings {
-            shown: false,
-            interval_m: 1.0,
-            index_every: 5,
-            labels: true,
-        }
-    }
-}
+/// The settings (`vista_terreno.curvas`) live in `base` with the rest of the look (F15-14c).
+pub use crate::base::{ContourSettings, MIN_INTERVAL_M};
 
 impl ContourSettings {
-    pub fn is_default(&self) -> bool {
-        *self == ContourSettings::default()
-    }
-
-    /// Settings with every number in range (a hand-edited `.redes` may bring anything).
-    pub fn sanitised(self) -> ContourSettings {
-        ContourSettings {
-            interval_m: if self.interval_m.is_finite() {
-                self.interval_m.max(MIN_INTERVAL_M)
-            } else {
-                1.0
-            },
-            index_every: self.index_every.clamp(1, 100),
-            ..self
-        }
-    }
-
     /// Whether the line of level `k` (elevation `k × interval`) is an index line.
     pub fn is_index(&self, level: i64) -> bool {
         level.rem_euclid(i64::from(self.index_every.max(1))) == 0

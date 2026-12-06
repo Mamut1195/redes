@@ -80,13 +80,16 @@ fn invalid_commands(node: &str, link: &str) -> Vec<Comando> {
             tolerancia_cota: 0.01,
         },
         Comando::ElegirSuperficieReferencia {
-            nombre: "terreno".into(),
+            nombre: "NO-EXISTE".into(),
         },
         Comando::QuitarSuperficie {
-            nombre: "terreno".into(),
+            nombre: "NO-EXISTE".into(),
         },
         Comando::GuardarReglasValidacion {
-            reglas: ReglasValidacion::default(),
+            reglas: ReglasValidacion {
+                profundidad_max_pozo_m: -1.0,
+                ..ReglasValidacion::default()
+            },
         },
         Comando::AsignarModelo {
             modelo: Some("pozo".into()),
@@ -141,16 +144,40 @@ fn each_refusal_carries_the_code_of_its_cause() {
         code(&mut p, Comando::AprobarProyecto),
         ErrorCode::StatePending
     );
+    assert_eq!(
+        code(
+            &mut p,
+            Comando::QuitarSuperficie {
+                nombre: "NO-EXISTE".into(),
+            }
+        ),
+        ErrorCode::SurfaceMissing
+    );
+    assert_eq!(
+        code(
+            &mut p,
+            Comando::GuardarReglasValidacion {
+                reglas: ReglasValidacion {
+                    longitud_tolerancia_m: f64::NAN,
+                    ..ReglasValidacion::default()
+                },
+            }
+        ),
+        ErrorCode::ArgInvalid
+    );
     let not_yet = aplicar(
         &mut p,
-        Comando::QuitarSuperficie {
-            nombre: "terreno".into(),
+        Comando::AsignarModelo {
+            modelo: Some("pozo".into()),
+            codigos: vec![node.clone()],
+            familia: None,
+            subtipo: None,
         },
     )
     .unwrap_err();
     assert_eq!(not_yet.code(), ErrorCode::FormatUnsupported);
     assert!(
-        not_yet.message().contains("quitar_superficie") && not_yet.message().contains("F15-14c"),
+        not_yet.message().contains("asignar_modelo") && not_yet.message().contains("F15-14e"),
         "{not_yet}"
     );
     for (comando, ticket) in [
@@ -363,4 +390,151 @@ fn a_short_session_changes_its_own_project_in_place_and_never_a_shared_copy() {
     );
     let p = s.en_proyecto();
     assert_eq!(p.observaciones_de(&node).unwrap().len(), 2);
+}
+
+/// The demo with a second surface, «proyectada», beside its reference.
+fn two_surfaces() -> (Project, String) {
+    let (mut p, _, _) = project();
+    let reference = p.terrain.as_ref().unwrap().name.clone();
+    let mut proposed = p.terrain.clone().unwrap();
+    proposed.name = "proyectada".into();
+    proposed.points.truncate(proposed.points.len() / 2);
+    p.other_surfaces.push(proposed);
+    (p, reference)
+}
+
+fn surface_layout(p: &Project) -> Vec<(String, bool, usize)> {
+    p.surfaces()
+        .map(|(t, reference)| (t.name.clone(), reference, t.points.len()))
+        .collect()
+}
+
+#[test]
+fn choosing_the_reference_surface_and_undoing_gives_it_back() {
+    let (p, reference) = two_surfaces();
+    let before = (snapshot(&p), surface_layout(&p));
+    let mut s = Sesion::con_historial(Arc::new(p), History::default());
+    let efecto = s
+        .aplicar(Comando::ElegirSuperficieReferencia {
+            nombre: "proyectada".into(),
+        })
+        .unwrap();
+    assert_eq!(s.proyecto().reference_surface_name(), Some("proyectada"));
+    assert_eq!(efecto.revision, s.proyecto().revision);
+    assert_eq!(
+        s.proyecto().journal.last().unwrap().command,
+        Comando::ElegirSuperficieReferencia {
+            nombre: "proyectada".into()
+        }
+    );
+    let chosen = (snapshot(s.proyecto()), surface_layout(s.proyecto()));
+    assert!(s.deshacer());
+    assert_eq!(
+        s.proyecto().reference_surface_name(),
+        Some(reference.as_str())
+    );
+    assert_eq!(
+        (snapshot(s.proyecto()), surface_layout(s.proyecto())),
+        before
+    );
+    assert!(s.rehacer());
+    assert_eq!(
+        (snapshot(s.proyecto()), surface_layout(s.proyecto())),
+        chosen
+    );
+}
+
+#[test]
+fn a_removed_surface_comes_back_whole_on_undo() {
+    let (p, reference) = two_surfaces();
+    let before = (snapshot(&p), surface_layout(&p));
+    let mut s = Sesion::con_historial(Arc::new(p), History::default());
+    s.aplicar(Comando::QuitarSuperficie {
+        nombre: reference.clone(),
+    })
+    .unwrap();
+    assert_eq!(
+        s.proyecto().reference_surface_name(),
+        Some("proyectada"),
+        "the one left becomes the reference"
+    );
+    assert!(
+        s.historial().unwrap().estimated_bytes() > 0,
+        "the step keeps the removed points"
+    );
+    let removed = (snapshot(s.proyecto()), surface_layout(s.proyecto()));
+    assert!(s.deshacer());
+    assert_eq!(
+        (snapshot(s.proyecto()), surface_layout(s.proyecto())),
+        before
+    );
+    assert!(s.rehacer());
+    assert_eq!(
+        (snapshot(s.proyecto()), surface_layout(s.proyecto())),
+        removed
+    );
+}
+
+#[test]
+fn the_terrain_look_and_the_rules_are_commands_that_undo() {
+    let (p, _, _) = project();
+    let original = snapshot(&p);
+    let mut s = Sesion::con_historial(Arc::new(p), History::default());
+    let asked = crate::base::TerrainLook {
+        light_altitude_deg: 200.0,
+        ramp: crate::base::Ramp::Greys,
+        ..Default::default()
+    };
+    s.aplicar(Comando::AspectoTerreno { aspecto: asked })
+        .unwrap();
+    let kept = s.proyecto().terrain_look.unwrap();
+    assert_eq!(
+        kept,
+        asked.sanitised(),
+        "the look is kept within its ranges"
+    );
+    assert_eq!(
+        s.proyecto().journal.last().unwrap().command,
+        Comando::AspectoTerreno { aspecto: kept },
+        "the journal keeps what the project kept"
+    );
+    let reglas = ReglasValidacion {
+        profundidad_max_pozo_m: 4.5,
+        ..ReglasValidacion::default()
+    };
+    s.aplicar(Comando::GuardarReglasValidacion {
+        reglas: reglas.clone(),
+    })
+    .unwrap();
+    assert_eq!(s.proyecto().reglas_validacion, Some(reglas));
+    assert!(s.deshacer());
+    assert_eq!(s.proyecto().reglas_validacion, None);
+    assert_eq!(s.proyecto().terrain_look, Some(kept));
+    assert!(s.deshacer());
+    assert_eq!(snapshot(s.proyecto()), original);
+    assert!(s.rehacer() && s.rehacer());
+    assert_eq!(s.proyecto().terrain_look, Some(kept));
+    assert!(s.proyecto().reglas_validacion.is_some());
+}
+
+#[test]
+fn a_model_edit_made_outside_the_channel_still_undoes() {
+    let (p, node, _) = project();
+    let original = snapshot(&p);
+    let mut s = Sesion::con_historial(Arc::new(p), History::default());
+    let mut edited = s.proyecto().clone();
+    edited.node_by_code_mut(&node).unwrap().modelo = Some("pozo".into());
+    edited.commit(Comando::AsignarModelo {
+        modelo: Some("pozo".into()),
+        codigos: vec![node.clone()],
+        familia: None,
+        subtipo: None,
+    });
+    s.sustituir(edited);
+    assert_eq!(
+        s.proyecto().node_by_code(&node).unwrap().modelo.as_deref(),
+        Some("pozo")
+    );
+    assert!(s.deshacer());
+    assert_eq!(snapshot(s.proyecto()), original);
 }

@@ -7,14 +7,14 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::ReglasValidacion;
+use super::{ReglasValidacion, TerrainLook};
 use crate::geom::P3;
 
 /// One change to a project, serialised as `{"op": "observar", "codigo": …}`.
 ///
-/// The review group goes through `api::Sesion::aplicar` since F15-14a; the other groups are
-/// journalled with their request and enter the channel in F15-14d (imports), F15-14c (surfaces)
-/// and F15-14e (presentation). `aspecto_terreno` joins in F15-14c with its look in this layer.
+/// The review group goes through `api::Sesion::aplicar` since F15-14a; the surfaces, the rules
+/// and the terrain's look since F15-14c. The imports (F15-14d) and the models (F15-14e) are
+/// journalled with their request until their ticket moves them in.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Comando {
@@ -93,6 +93,10 @@ pub enum Comando {
     AsignarPiezasHorneadas {
         receta: String,
     },
+    /// Presentation: how the terrain is drawn (D46 P7), saved as the project's `vista_terreno`.
+    AspectoTerreno {
+        aspecto: TerrainLook,
+    },
 }
 
 impl Comando {
@@ -115,6 +119,7 @@ impl Comando {
             Comando::GuardarReglasValidacion { .. } => "guardar_reglas_validacion",
             Comando::AsignarModelo { .. } => "asignar_modelo",
             Comando::AsignarPiezasHorneadas { .. } => "asignar_piezas_horneadas",
+            Comando::AspectoTerreno { .. } => "aspecto_terreno",
         }
     }
 }
@@ -222,6 +227,13 @@ mod tests {
             },
             Comando::AsignarPiezasHorneadas {
                 receta: "pozo".into(),
+            },
+            Comando::AspectoTerreno {
+                aspecto: TerrainLook {
+                    ramp_min: Some(2400.0),
+                    smoothing: true,
+                    ..TerrainLook::default()
+                },
             },
         ]
     }

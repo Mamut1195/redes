@@ -483,11 +483,11 @@ $mutaciones = @(
     @{
         Nombre = "deshacer-sin-registrar"
         Archivo = "crates/redes-app/src/main.rs"
-        Patron = 'self\.historial\.record\(&self\.project, &edited\);'
-        Reemplazo = ''
+        Patron = 'let efecto = self\.sesion\.aplicar\(comando\)\?;'
+        Reemplazo = 'let mut p = (*self.project).clone(); let efecto = api::aplicar(&mut p, comando)?; self.sesion = api::Sesion::con_historial(Arc::new(p), Default::default());'
         Paquete = "redes-app"
         Prueba = "undo_and_redo_buttons_restore_each_review_step"
-        Que = "no llevar la revision de la app a la pila de deshacer (F14-08)"
+        Que = "aplicar el comando de la app fuera de la sesion y perder la pila de deshacer (F14-08, F15-14c)"
     },
     @{
         Nombre = "clave-sin-receta"
@@ -2167,11 +2167,11 @@ $mutaciones = @(
     @{
         Nombre = "aspecto-terreno-sin-guardar"
         Archivo = "crates/redes-app/src/main.rs"
-        Patron = 'if self\.terrain_look_changed && '
-        Reemplazo = 'if false && '
+        Patron = 'match self\.apply\(api::Comando::AspectoTerreno \{ aspecto: look \}\) \{'
+        Reemplazo = 'match Ok::<(), api::RedesError>(()) {'
         Prueba = "a_changed_terrain_look_is_saved_with_the_project"
         Paquete = "redes-app"
-        Que = "no guardar en el proyecto el aspecto del terreno que cambio el usuario (F21-01)"
+        Que = "no llevar al proyecto el aspecto del terreno que cambio el usuario (F21-01, F15-14c)"
     },
     @{
         Nombre = "terreno-gpu-sin-luz"
@@ -2748,7 +2748,7 @@ $mutaciones = @(
     }
     @{
         Nombre = "suavizado-no-se-guarda"
-        Archivo = "crates/redes-core/src/terrain_look.rs"
+        Archivo = "crates/redes-core/src/base/terrain_look.rs"
         Patron = 'fn is_false\(v: &bool\) -> bool \{\s*!\*v'
         Reemplazo = 'fn is_false(v: &bool) -> bool { *v || true'
         Prueba = "heights_profile_validation_quantities_exports_contours_and_density_do_not_change"
@@ -4035,8 +4035,8 @@ $mutaciones = @(
     @{
         Nombre = "validar-guardar-sin-commit"
         Archivo = "crates/redes-cli/src/validar.rs"
-        Patron = '    if guardado \{'
-        Reemplazo = '    if false {'
+        Patron = '    if guardado\s*&&'
+        Reemplazo = '    if false &&'
         Paquete = "redes-cli"
         Destino = "validar"
         Prueba = "los_umbrales_salen_del_archivo_y_se_pueden_guardar"
@@ -4175,6 +4175,66 @@ $mutaciones = @(
         Paquete = "redes-cli"
         Destino = "esquema"
         Que = "dejar fuera del catalogo los avisos que emite biblioteca hornear (F15-16)"
+    },
+    @{
+        Nombre = "deshacer-sin-superficies"
+        Archivo = "crates/redes-core/src/undo.rs"
+        Patron = 'surfaces\.put\(p, side\);'
+        Reemplazo = 'let _ = (surfaces, side);'
+        Prueba = "choosing_the_reference_surface_and_undoing_gives_it_back"
+        Que = "deshacer sin devolver la superficie de referencia ni la quitada (F15-14c, D46 P7)"
+    },
+    @{
+        Nombre = "deshacer-sin-aspecto-ni-reglas"
+        Archivo = "crates/redes-core/src/undo.rs"
+        Patron = 'Side::Before => before\.write\(p\),'
+        Reemplazo = 'Side::Before => {}'
+        Prueba = "the_terrain_look_and_the_rules_are_commands_that_undo"
+        Que = "deshacer sin devolver el aspecto del terreno ni las reglas (F15-14c, D46 P7)"
+    },
+    @{
+        Nombre = "aspecto-sin-sanear"
+        Archivo = "crates/redes-core/src/session.rs"
+        Patron = 'let aspecto = aspecto\.sanitised\(\);'
+        Reemplazo = 'let aspecto = *aspecto;'
+        Prueba = "the_terrain_look_and_the_rules_are_commands_that_undo"
+        Que = "guardar un aspecto del terreno fuera de rango (F15-14c)"
+    },
+    @{
+        Nombre = "reglas-sin-comprobar"
+        Archivo = "crates/redes-core/src/session.rs"
+        Patron = '\.comprobar\(\)'
+        Reemplazo = '.comprobar().or(Ok::<(), String>(()))'
+        Prueba = "an_invalid_command_changes_neither_the_revision_nor_the_journal"
+        Que = "guardar reglas de validacion sin sentido por el canal (F15-14c)"
+    },
+    @{
+        Nombre = "app-vista-no-sigue-al-deshacer-aspecto"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'self\.terrain_look = self\.project\.effective_terrain_look\(\);'
+        Reemplazo = 'let _ = self.project.effective_terrain_look();'
+        Paquete = "redes-app"
+        Prueba = "the_terrain_look_is_journalled_and_undone"
+        Que = "deshacer el aspecto del terreno sin que el panel lo siga (F15-14c)"
+    },
+    @{
+        Nombre = "app-vista-no-sigue-a-la-referencia"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'self\.surface_displays\.clear\(\);\s*self\.reference_changed\(\);'
+        Reemplazo = 'self.surface_displays.clear();'
+        Paquete = "redes-app"
+        Prueba = "choosing_the_reference_surface_and_undoing_gives_it_back"
+        Que = "cambiar o deshacer la superficie de referencia sin rehacer lo que la vista saca de ella (F15-14c)"
+    },
+    @{
+        Nombre = "cli-superficie-fuera-del-canal"
+        Archivo = "crates/redes-cli/src/superficie.rs"
+        Patron = 'let done = asked\.clone\(\)\.map\(\|c\| api::aplicar\(p, c\)\)\.transpose\(\);'
+        Reemplazo = 'let done: Result<Option<api::Efecto>, api::RedesError> = Ok(None);'
+        Paquete = "redes-cli"
+        Destino = "superficies"
+        Prueba = "surfaces_are_imported_listed_chosen_and_removed"
+        Que = "elegir la superficie de referencia en la CLI sin pasar por el canal (F15-14c)"
     }
 )
 

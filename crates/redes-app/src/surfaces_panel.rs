@@ -1,14 +1,14 @@
 //! «Superficies» in the Terreno panel (F21-07): every surface of the project, which one is the
 //! reference (heights, `validar`, the profile's ground line and the shaded view) and which of the
-//! others are shown, translucent in their colour. Choosing the reference changes the project (it
-//! is saved with it); showing or hiding a surface is the view's only.
+//! others are shown, translucent in their colour. Choosing the reference is a command of the
+//! session (journalled and undone, F15-14c); showing or hiding a surface is the view's only.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use redes_core::api::Project;
 use redes_core::api::escena::SurfaceOverlay;
 use redes_core::api::terreno::{Terrain, surface_colour};
+use redes_core::api::{Comando, Project};
 use rune::tok::type_;
 use rune::{El, col, row, text};
 
@@ -130,21 +130,18 @@ impl State {
         self.rebuild();
     }
 
-    /// The user picks the reference surface: the project changes and is saved with it.
+    /// The user picks the reference surface: a command, so it is journalled and undone (D46 P7).
     pub(crate) fn choose_reference_surface(&mut self, name: &str) {
-        let project = Arc::make_mut(&mut self.project);
-        if let Err(e) = project.set_reference_surface(name) {
-            self.aviso = Some(e.to_string());
+        let before = Arc::clone(&self.project);
+        let chosen = Comando::ElegirSuperficieReferencia {
+            nombre: name.to_string(),
+        };
+        if let Err(e) = self.apply(chosen) {
+            self.aviso = Some(e.message().to_string());
             return;
         }
-        project.commit(redes_core::api::Comando::ElegirSuperficieReferencia {
-            nombre: name.to_string(),
-        });
-        self.mark_edited();
         self.hidden_surfaces.remove(name);
-        self.surface_displays.clear();
-        self.reference_changed();
-        self.prepare_shown_surfaces();
+        self.follow_presentation(&before);
         self.aviso = Some(format!(
             "Superficie de referencia: {name}. Las cotas, validar y la rasante del perfil la leen."
         ));

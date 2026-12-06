@@ -361,47 +361,9 @@ pub fn fmt_resolution(m: f64) -> String {
     s.replace('.', ",")
 }
 
-/// How the views draw the orthophoto (`vista_terreno.ortofoto`). Presentation only.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PhotoSettings {
-    #[serde(rename = "mostrar")]
-    pub shown: bool,
-    /// How much of the photo covers the terrain's own colour, 0..1.
-    #[serde(rename = "opacidad")]
-    pub opacity: f64,
-    /// The terrain's hillshade over the photo (relief reads in 3D), or the photo as delivered (by
-    /// default: a photo already carries the sun's shadows).
-    #[serde(rename = "sombreado")]
-    pub shading: bool,
-}
-
-impl Default for PhotoSettings {
-    fn default() -> Self {
-        PhotoSettings {
-            shown: true,
-            opacity: 1.0,
-            shading: false,
-        }
-    }
-}
-
-impl PhotoSettings {
-    pub fn is_default(&self) -> bool {
-        *self == PhotoSettings::default()
-    }
-
-    pub fn sanitised(self) -> PhotoSettings {
-        PhotoSettings {
-            opacity: if self.opacity.is_finite() {
-                self.opacity.clamp(0.0, 1.0)
-            } else {
-                1.0
-            },
-            ..self
-        }
-    }
-}
+/// How the views draw the orthophoto (`vista_terreno.ortofoto`): in `base` with the rest of the
+/// look (F15-14c).
+pub use crate::base::PhotoSettings;
 
 /// The ground's colour with the photo over it: the photo (linear RGB, coverage) mixed over the
 /// terrain's `base` by its coverage times the opacity; with shading the hillshade's brightness

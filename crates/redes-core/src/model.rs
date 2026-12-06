@@ -612,7 +612,7 @@ pub struct Project {
         default,
         skip_serializing_if = "Option::is_none"
     )]
-    pub terrain_look: Option<crate::terrain_look::TerrainLook>,
+    pub terrain_look: Option<crate::base::TerrainLook>,
     /// The orthophoto draped on the terrain (F21-03): what it is and where its file is; the pixels
     /// live in `redes.ortofoto/1` beside the `.redes`. Presentation only (D21).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -679,7 +679,7 @@ impl Project {
     }
 
     /// The terrain's look the views use: the project's, within range, or the defaults.
-    pub fn effective_terrain_look(&self) -> crate::terrain_look::TerrainLook {
+    pub fn effective_terrain_look(&self) -> crate::base::TerrainLook {
         self.terrain_look.unwrap_or_default().sanitised()
     }
 

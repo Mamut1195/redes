@@ -12,6 +12,7 @@ use crate::base::Comando;
 use crate::envelope::Diagnostic;
 use crate::error::{ErrorCode, RedesError};
 use crate::model::{EstadoObjeto, EstadoProyecto, Project};
+use crate::redes_err;
 use crate::undo::History;
 
 /// What a command did: what the CLI puts in the envelope's `data` and the app in its status bar.
@@ -73,18 +74,41 @@ pub fn aplicar(p: &mut Project, comando: Comando) -> Result<Efecto, RedesError> 
                 ..Efecto::default()
             }
         }
+        Comando::ElegirSuperficieReferencia { nombre } => {
+            p.set_reference_surface(nombre)?;
+            journalled(p, comando.clone())
+        }
+        Comando::QuitarSuperficie { nombre } => {
+            p.remove_surface(nombre)?;
+            journalled(p, comando.clone())
+        }
+        Comando::GuardarReglasValidacion { reglas } => {
+            reglas
+                .comprobar()
+                .map_err(|e| redes_err!(ArgInvalid, "umbral inválido: {e}"))?;
+            p.reglas_validacion = Some(reglas.clone());
+            journalled(p, comando.clone())
+        }
+        Comando::AspectoTerreno { aspecto } => {
+            let aspecto = aspecto.sanitised();
+            p.terrain_look = Some(aspecto);
+            journalled(p, Comando::AspectoTerreno { aspecto })
+        }
         other => return Err(not_in_the_channel_yet(other)),
     };
     efecto.revision = p.revision;
     Ok(efecto)
 }
 
+/// Journals a command whose arm already changed the project; it touched no object.
+fn journalled(p: &mut Project, comando: Comando) -> Efecto {
+    p.commit(comando);
+    Efecto::default()
+}
+
 /// The commands journalled by their own functions until their ticket moves them here.
 fn not_in_the_channel_yet(comando: &Comando) -> RedesError {
     let ticket = match comando {
-        Comando::ElegirSuperficieReferencia { .. }
-        | Comando::QuitarSuperficie { .. }
-        | Comando::GuardarReglasValidacion { .. } => "F15-14c",
         Comando::AsignarModelo { .. } | Comando::AsignarPiezasHorneadas { .. } => "F15-14e",
         _ => "F15-14d",
     };
@@ -177,6 +201,16 @@ impl Sesion {
                 Err(e)
             }
         }
+    }
+
+    /// Puts `editado` in place of the project and records the step to undo it; the caller has
+    /// journalled its command. Only the app's model picker uses it, until F15-14e moves
+    /// `asignar_modelo` (which needs the piece library) into [`aplicar`].
+    pub fn sustituir(&mut self, editado: Project) {
+        if let Some(historial) = self.historial.as_mut() {
+            historial.record(&self.proyecto, &editado);
+        }
+        self.proyecto = Arc::new(editado);
     }
 
     /// Takes the project back one step; `false` without history or with nothing to undo. Undo is

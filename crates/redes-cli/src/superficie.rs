@@ -1,8 +1,9 @@
-//! `redes superficie`: the project's named surfaces (F21-07). The model lives in
-//! `redes_core::surfaces`; here are the arguments and the envelope.
+//! `redes superficie`: the project's named surfaces (F21-07). Choosing the reference and taking a
+//! surface out are commands of the change channel (F15-14c); here are the arguments and the
+//! envelope.
 
 use clap::Subcommand;
-use redes_core::api::{Comando, Diagnostic, Envelope, Project, Severity};
+use redes_core::api::{self, Comando, Diagnostic, Envelope, Project, Severity};
 use serde_json::json;
 
 #[derive(Subcommand)]
@@ -55,32 +56,31 @@ pub fn no_reference_warning(p: &Project) -> Option<Diagnostic> {
     })
 }
 
+/// The change a subcommand asks for; listing asks for none.
+fn command_of(cmd: &SuperficieCmd) -> Option<Comando> {
+    match cmd {
+        SuperficieCmd::Listar => None,
+        SuperficieCmd::Referencia { nombre } => Some(Comando::ElegirSuperficieReferencia {
+            nombre: nombre.clone(),
+        }),
+        SuperficieCmd::Quitar { nombre } => Some(Comando::QuitarSuperficie {
+            nombre: nombre.clone(),
+        }),
+    }
+}
+
 pub fn ejecutar(p: &mut Project, cmd: &SuperficieCmd, dry: bool) -> Envelope {
     let command = id(cmd);
-    let done = match cmd {
-        SuperficieCmd::Listar => Ok(None),
-        SuperficieCmd::Referencia { nombre } => p.set_reference_surface(nombre).map(|()| {
-            Some(Comando::ElegirSuperficieReferencia {
-                nombre: nombre.clone(),
-            })
-        }),
-        SuperficieCmd::Quitar { nombre } => p.remove_surface(nombre).map(|_| {
-            Some(Comando::QuitarSuperficie {
-                nombre: nombre.clone(),
-            })
-        }),
-    };
+    let asked = command_of(cmd);
+    // With --dry-run `p` is the copy `run` does not save (F15-14b).
+    let done = asked.clone().map(|c| api::aplicar(p, c)).transpose();
     match done {
-        Ok(changed) => {
-            // With --dry-run `p` is the copy `run` does not save (F15-14b).
-            if let Some(change) = changed.clone() {
-                p.commit(change);
-            }
+        Ok(_) => {
             let env = Envelope::ok(command).with_data(json!({
                 "superficies": p.surface_summaries(),
                 "referencia": p.reference_surface_name(),
                 "dry_run": dry,
-                "guardado": changed.is_some() && !dry,
+                "guardado": asked.is_some() && !dry,
             }));
             match no_reference_warning(p) {
                 Some(w) => env.with_diagnostics(vec![w]),

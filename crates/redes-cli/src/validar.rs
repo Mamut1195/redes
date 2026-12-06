@@ -58,13 +58,17 @@ pub fn ejecutar(p: &mut Project, args: &ValidarArgs, dry: bool) -> Envelope {
         .filter(|h| h.severidad == api::validar::Severidad::Grave)
         .count();
 
-    // The commit is the change; `run` saves it, the only place the CLI writes (F15-14b).
+    // A command of the channel; `run` saves it, the only place the CLI writes (F15-14b, F15-14c).
     let guardado = args.guardar && !dry;
-    if guardado {
-        p.reglas_validacion = Some(reglas.clone());
-        p.commit(api::Comando::GuardarReglasValidacion {
-            reglas: reglas.clone(),
-        });
+    if guardado
+        && let Err(e) = api::aplicar(
+            p,
+            api::Comando::GuardarReglasValidacion {
+                reglas: reglas.clone(),
+            },
+        )
+    {
+        return Envelope::from_error("validar", &e, "Revise los umbrales de --reglas.");
     }
 
     Envelope::ok("validar").with_data(json!({

@@ -555,12 +555,13 @@ mod tests {
     fn validar_y_navegar_a_un_hallazgo() {
         let mut st = State::new();
         // Un pozo demasiado profundo para tener al menos un hallazgo con ubicación.
-        let mut p = (*st.project).clone();
-        p.reglas_validacion = Some(redes_core::api::ReglasValidacion {
-            profundidad_max_pozo_m: 0.1,
-            ..Default::default()
-        });
-        st.project = std::sync::Arc::new(p);
+        st.apply(redes_core::api::Comando::GuardarReglasValidacion {
+            reglas: redes_core::api::ReglasValidacion {
+                profundidad_max_pozo_m: 0.1,
+                ..Default::default()
+            },
+        })
+        .unwrap();
         st.rebuild();
         let mut rt = Runtime::new(
             st,
@@ -810,12 +811,13 @@ mod tests {
     /// The demo with a failure on every manhole, gone to its last failure and drawn once.
     fn at_last_failure(tag_above: bool) -> (Runtime<State>, usize) {
         let mut st = State::new();
-        let mut p = (*st.project).clone();
-        p.reglas_validacion = Some(redes_core::api::ReglasValidacion {
-            profundidad_max_pozo_m: 0.1,
-            ..Default::default()
-        });
-        st.project = std::sync::Arc::new(p);
+        st.apply(redes_core::api::Comando::GuardarReglasValidacion {
+            reglas: redes_core::api::ReglasValidacion {
+                profundidad_max_pozo_m: 0.1,
+                ..Default::default()
+            },
+        })
+        .unwrap();
         st.validar();
         let inf = st.validacion.informe.clone().expect("report");
         let last = (0..inf.hallazgos.len())

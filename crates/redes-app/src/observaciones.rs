@@ -1,10 +1,10 @@
 //! Inspector: historial de observaciones de un objeto, añadir y cerrar (F13-03).
 //!
-//! La lógica (estado derivado, aprobar bloqueado con abiertas) está en `redes_core::revision`;
-//! aquí solo se dibuja y se llama al dominio. Cada acción va al historial de deshacer y marca el
-//! documento como sucio.
+//! La lógica (estado derivado, aprobar bloqueado con abiertas) está en el núcleo; aquí solo se
+//! dibuja y se manda el `Comando` por la sesión, como la CLI (F15-14c): cada acción queda en el
+//! journal y en el historial de deshacer, y marca el documento como sucio.
 
-use redes_core::api::{ErrorRevision, Observacion};
+use redes_core::api::{Comando, Observacion};
 use rune::tok::type_;
 use rune::{El, TextEdit, col, row, text, text_input};
 
@@ -14,20 +14,14 @@ use crate::{DIM, INK, LINE, OK, PANEL, State, WARN, chip, section};
 pub const TEXTO_POR_DEFECTO: &str = "Observado en revisión";
 
 impl State {
-    /// Aplica una operación de revisión del dominio; si falla, la explica en la barra de estado.
-    fn revisar(
-        &mut self,
-        op: impl FnOnce(&mut redes_core::api::Project) -> Result<(), ErrorRevision>,
-    ) {
-        // Se opera sobre una copia: si el dominio lo rechaza, el proyecto y el deshacer no cambian.
-        let mut p = (*self.project).clone();
-        match op(&mut p) {
-            Ok(()) => {
-                self.commit_edit(p);
+    /// Applies a review command; a refusal is told in the status bar and changes nothing.
+    fn review(&mut self, comando: Comando) {
+        match self.apply(comando) {
+            Ok(_) => {
                 self.aviso = None;
                 self.rebuild();
             }
-            Err(e) => self.aviso = Some(e.to_string()),
+            Err(e) => self.aviso = Some(e.message().to_string()),
         }
     }
 
@@ -39,23 +33,31 @@ impl State {
         } else {
             texto
         };
-        self.revisar(|p| p.observar(code, &texto, None).map(|_| ()));
+        self.review(Comando::Observar {
+            codigo: code.to_string(),
+            texto,
+            ubicacion: None,
+        });
         self.obs_texto = TextEdit::new("");
     }
 
     /// Cierra una observación; el texto del campo, si lo hay, es el cierre.
     pub(crate) fn cerrar_observacion(&mut self, code: &str, id: u32) {
         let cierre = self.obs_texto.text.trim().to_string();
-        self.revisar(|p| {
-            p.cerrar_observacion(code, id, Some(cierre.as_str()))
-                .map(|_| ())
+        self.review(Comando::CerrarObservacion {
+            codigo: code.to_string(),
+            id,
+            texto: (!cierre.is_empty()).then_some(cierre),
         });
         self.obs_texto = TextEdit::new("");
     }
 
     /// Aprueba; con observaciones abiertas el dominio lo impide y se avisa.
     pub(crate) fn aprobar(&mut self, code: &str) {
-        self.revisar(|p| p.aprobar_objeto(code, None).map(|_| ()));
+        self.review(Comando::AprobarObjeto {
+            codigo: code.to_string(),
+            cerrar_todas: None,
+        });
     }
 }
 

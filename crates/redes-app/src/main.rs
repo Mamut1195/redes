@@ -18,6 +18,8 @@
 )]
 
 mod banco_terreno;
+#[cfg(test)]
+mod cli_equals_app;
 mod contour_gpu;
 mod detail;
 mod gpu3d;
@@ -154,8 +156,9 @@ struct State {
     drag_last: [f32; 2],
     /// Modos de detalle: corte, explosión y foco.
     opts: Opciones,
-    /// Undo/redo of the review and of the assigned model: 20 steps, by differences (F14-08).
-    historial: redes_core::api::History,
+    /// The only way the window changes the project (F15-14c): each command is journalled and
+    /// undone from here, 20 steps by differences (F14-08). `project` is its shared copy.
+    sesion: api::Sesion,
     /// Aviso breve en la barra de estado.
     aviso: Option<String>,
     /// The GPU view is on: the default (F21-11), off with `--cpu` or without an adapter.
@@ -197,10 +200,9 @@ struct State {
     obs_texto: rune::TextEdit,
     /// Rejilla de selección de la cámara actual (F14-07); `None` tras cada `rebuild`.
     rejilla: Option<RejillaSeleccion>,
-    /// How the terrain looks (F21-01): the project's, or the command line's for a capture.
+    /// How the terrain looks (F21-01): the project's, or the command line's for a capture until the
+    /// user changes it (`aspecto_terreno`, F15-14c).
     terrain_look: TerrainLook,
-    /// The user changed the look: it goes into the project on save.
-    terrain_look_changed: bool,
     /// Lowest and highest point of the terrain, for the ramp and its legend.
     terrain_heights: Option<(f64, f64)>,
     /// Which works the terrain leaves visible and with what margin (F21-09).
@@ -293,7 +295,12 @@ impl ClaveMalla {
 
 impl State {
     fn new() -> State {
-        let (mut project, path, error_carga) = load_project();
+        let (project, path, error_carga) = load_project();
+        State::open(project, path, error_carga)
+    }
+
+    /// The window over `project`, read from `path` if it has one.
+    fn open(mut project: Project, path: Option<PathBuf>, error_carga: Option<String>) -> State {
         // F15-08: the core reads no environment; D2 decides here whether the journal names anyone.
         project.set_journal_user(redes_core::api::journal_identity(|k| std::env::var(k).ok()));
         let mut cam = Camera::default();
@@ -322,8 +329,10 @@ impl State {
             detail: detail.current(),
             ..Default::default()
         };
+        let project = Arc::new(project);
         let mut estado = State {
-            project: Arc::new(project),
+            sesion: api::Sesion::con_historial(Arc::clone(&project), Default::default()),
+            project,
             cam,
             scene,
             display,
@@ -339,7 +348,6 @@ impl State {
             saver: saving::Saver::default(),
             drag_last: [0.0, 0.0],
             opts: Opciones::default(),
-            historial: Default::default(),
             gpu3d: gpu_wanted,
             adapter: if gpu_wanted {
                 gpu_choice::AdapterStatus::Waiting
@@ -365,7 +373,6 @@ impl State {
             obs_texto: rune::TextEdit::new(""),
             rejilla: None,
             terrain_look: TerrainLook::default(),
-            terrain_look_changed: false,
             terrain_heights: None,
             works_visible: WorksVisible::None,
             works_margin_m: api::escena::DEFAULT_MARGIN_M,
@@ -444,9 +451,6 @@ impl State {
             );
             return;
         };
-        if self.terrain_look_changed && self.project.terrain_look != Some(self.terrain_look) {
-            Arc::make_mut(&mut self.project).terrain_look = Some(self.terrain_look);
-        }
         self.aviso = Some(saving_notice(&path));
         self.saver
             .request(Arc::clone(&self.project), path, self.edits);
@@ -848,11 +852,33 @@ impl State {
             .filter(|_| !self.no_gpu_warning_closed)
     }
 
-    /// Replaces the project with an edited copy and records the difference for undo.
-    fn commit_edit(&mut self, edited: Project) {
-        self.historial.record(&self.project, &edited);
-        self.project = Arc::new(edited);
+    /// The one way the window changes the project (F15-14c, docs/25 §1.2): the session journals
+    /// the command and keeps the step to undo it; a refused command changes nothing.
+    pub(crate) fn apply(&mut self, comando: api::Comando) -> Result<api::Efecto, api::RedesError> {
+        let efecto = self.sesion.aplicar(comando)?;
+        self.take_session_project();
+        Ok(efecto)
+    }
+
+    /// The views move to the session's project after it changed.
+    fn take_session_project(&mut self) {
+        self.project = self.sesion.compartido();
         self.mark_edited();
+    }
+
+    /// What the views derive from the project follows a change of the reference surface or of
+    /// the terrain's look, also when it comes from undo or redo.
+    pub(crate) fn follow_presentation(&mut self, before: &Project) {
+        if before.reference_surface_name() != self.project.reference_surface_name()
+            || before.surface_names() != self.project.surface_names()
+        {
+            self.surface_displays.clear();
+            self.reference_changed();
+            self.prepare_shown_surfaces();
+        }
+        if before.terrain_look != self.project.terrain_look {
+            self.terrain_look = self.project.effective_terrain_look();
+        }
     }
 
     /// Enfoca el objeto seleccionado: cámara encuadrada y modo foco.
@@ -1019,8 +1045,9 @@ impl State {
             return;
         };
         let Some(code) = self.sel.clone() else { return };
-        // Se copia el proyecto para no dejar el historial a medias si algo falla.
-        let mut nuevo = (*self.project).clone();
+        // Until F15-14e moves `asignar_modelo` into the channel (it needs the piece library), the
+        // edit is made on a copy and handed to the session, which keeps the step to undo it.
+        let mut nuevo = self.sesion.proyecto().clone();
         let conservados = {
             let Some(n) = nuevo.node_by_code_mut(&code) else {
                 return;
@@ -1036,7 +1063,8 @@ impl State {
             familia: None,
             subtipo: None,
         });
-        self.commit_edit(nuevo);
+        self.sesion.sustituir(nuevo);
+        self.take_session_project();
         self.aviso = Some(if conservados.is_empty() {
             if anclados > 0 {
                 format!("Modelo {modelo} aplicado a {code}; {anclados} extremos anclados")
@@ -1081,36 +1109,43 @@ impl State {
     }
 
     fn deshacer(&mut self) {
-        // In place: the step restores only what changed, and its commit moves `revision`, so
-        // `ClaveMalla` still sees the change.
-        if self.historial.undo(Arc::make_mut(&mut self.project)) {
-            self.after_history_step("Deshecho");
+        let before = Arc::clone(&self.project);
+        if self.sesion.deshacer() {
+            self.after_history_step(&before, "Deshecho");
         } else {
             self.aviso = Some("Nada que deshacer".into());
         }
     }
 
     fn rehacer(&mut self) {
-        if self.historial.redo(Arc::make_mut(&mut self.project)) {
-            self.after_history_step("Rehecho");
+        let before = Arc::clone(&self.project);
+        if self.sesion.rehacer() {
+            self.after_history_step(&before, "Rehecho");
         } else {
             self.aviso = Some("Nada que rehacer".into());
         }
     }
 
-    fn after_history_step(&mut self, notice: &str) {
-        self.mark_edited();
+    fn after_history_step(&mut self, before: &Project, notice: &str) {
+        self.take_session_project();
+        self.follow_presentation(before);
         self.aviso = Some(notice.into());
         self.rebuild();
     }
 
-    /// Changes the terrain's look; the project keeps it on the next save (F21-01).
+    /// Changes the terrain's look (F21-01): a command, so it is journalled and undone (D46 P7).
     fn change_terrain_look(&mut self, change: impl FnOnce(&mut TerrainLook, (f64, f64))) {
         let heights = self.terrain_heights.unwrap_or((0.0, 1.0));
-        change(&mut self.terrain_look, heights);
-        self.terrain_look = self.terrain_look.sanitised();
-        self.terrain_look_changed = true;
-        self.mark_edited();
+        let mut look = self.terrain_look;
+        change(&mut look, heights);
+        let look = look.sanitised();
+        if look == self.terrain_look {
+            return;
+        }
+        match self.apply(api::Comando::AspectoTerreno { aspecto: look }) {
+            Ok(_) => self.terrain_look = look,
+            Err(e) => self.aviso = Some(e.message().to_string()),
+        }
         self.rebuild();
     }
 
@@ -3924,9 +3959,13 @@ mod tests {
         s.path = Some(PathBuf::from("no-se-escribe.redes"));
         s.saver = crate::saving::Saver::with_writer(writer);
         let before = s.project.revision;
-        let mut edited = (*s.project).clone();
-        edited.commit(redes_core::api::Comando::AprobarProyecto);
-        s.commit_edit(edited);
+        let code = s.project.nodes[0].code.clone();
+        let observe = move || redes_core::api::Comando::Observar {
+            codigo: code.clone(),
+            texto: "Tapa".into(),
+            ubicacion: None,
+        };
+        s.apply(observe()).unwrap();
         s.save();
         let snapshot = gate
             .started
@@ -3937,9 +3976,7 @@ mod tests {
         assert_eq!(super::unsaved_label(&s), "guardando…");
         assert!(s.aviso.as_deref().unwrap_or("").starts_with("Guardando"));
 
-        let mut edited = (*s.project).clone();
-        edited.commit(redes_core::api::Comando::AprobarProyecto);
-        s.commit_edit(edited);
+        s.apply(observe()).unwrap();
         assert!(s.project.revision > snapshot);
         gate.release.send(()).unwrap();
         wait_for_the_save(&mut s);
@@ -4470,7 +4507,10 @@ mod tests {
         let mut rt = runtime(State::new());
         assert_eq!(contour_lines(&rt.state), 0);
         press(&mut rt, "curvas-si");
-        assert!(rt.state.terrain_look.contours.shown && rt.state.terrain_look_changed);
+        assert!(
+            rt.state.terrain_look.contours.shown
+                && rt.state.project.terrain_look == Some(rt.state.terrain_look)
+        );
         let set = rt.state.contour_set.clone().expect("a contour set");
         let lines = contour_lines(&rt.state);
         assert!(lines > 0, "the painter draws them");
@@ -4512,7 +4552,10 @@ mod tests {
         assert!(rt.find("leyenda-densidad").is_none());
         assert_eq!(marked(&rt.state), 0);
         press(&mut rt, "densidad-si");
-        assert!(rt.state.terrain_look.density.shown && rt.state.terrain_look_changed);
+        assert!(
+            rt.state.terrain_look.density.shown
+                && rt.state.project.terrain_look == Some(rt.state.terrain_look)
+        );
         let mask = rt.state.sparse_mask.clone().expect("a mask");
         assert_eq!(mask.max_edge_m, api::terreno::calidad::DEFAULT_MAX_EDGE_M);
         assert!(
@@ -4550,7 +4593,10 @@ mod tests {
         assert!(!rt.state.terrain_look.smoothing, "off by default");
         assert!(rt.find("leyenda-suavizado").is_none());
         press(&mut rt, "suavizado-si");
-        assert!(rt.state.terrain_look.smoothing && rt.state.terrain_look_changed);
+        assert!(
+            rt.state.terrain_look.smoothing
+                && rt.state.project.terrain_look == Some(rt.state.terrain_look)
+        );
         assert!(
             rt.find("leyenda-suavizado").is_some(),
             "labelled in the view"

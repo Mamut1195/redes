@@ -4,12 +4,17 @@
 //! counters, instead of a whole copy of the project. A review edit touches one object and one
 //! journal entry, so 20 steps on a 20k network weigh kilobytes, not hundreds of megabytes.
 //!
-//! The terrain, the city context, the sources and the other project fields are not tracked: the
-//! app edits only the review and the assigned model (D12), which never touch them.
+//! The commands of the channel also choose the reference surface, take a surface out, save the
+//! validation rules and set the terrain's look (F15-14c, D46 P7): a step keeps the surfaces'
+//! arrangement by name, copies only a surface that one side lacks, and both sides of the look and
+//! the rules when they changed. The points of a surface kept on both sides, the city context and
+//! the sources are not tracked: no command of the app changes them (imports are F15-14d).
 
 use std::collections::VecDeque;
 
+use crate::base::{ReglasValidacion, TerrainLook};
 use crate::model::{EstadoProyecto, JournalEntry, Link, Node, Project};
+use crate::terrain::Terrain;
 
 /// Steps kept by [`History::default`].
 pub const DEFAULT_LIMIT: usize = 20;
@@ -99,6 +104,114 @@ enum Side {
     After,
 }
 
+/// Which surface is the reference and the order of the others, by name.
+#[derive(Clone, Debug, PartialEq)]
+struct Arrangement {
+    reference: Option<String>,
+    others: Vec<String>,
+}
+
+impl Arrangement {
+    fn of(p: &Project) -> Arrangement {
+        Arrangement {
+            reference: p.terrain.as_ref().map(|t| t.name.clone()),
+            others: p.other_surfaces.iter().map(|t| t.name.clone()).collect(),
+        }
+    }
+
+    fn names(&self, name: &str) -> bool {
+        self.reference.as_deref() == Some(name) || self.others.iter().any(|o| o == name)
+    }
+}
+
+/// The surfaces of a step: how each side arranges them and the surfaces only one side has. A
+/// surface both sides have is moved back, never copied: its points may be millions.
+#[derive(Clone, Debug)]
+struct SurfaceChange {
+    before: Arrangement,
+    after: Arrangement,
+    only_before: Vec<Terrain>,
+    only_after: Vec<Terrain>,
+}
+
+impl SurfaceChange {
+    fn between(before: &Project, after: &Project) -> Option<SurfaceChange> {
+        let (old, new) = (Arrangement::of(before), Arrangement::of(after));
+        if old == new {
+            return None;
+        }
+        let missing_in = |p: &Project, other: &Arrangement| -> Vec<Terrain> {
+            p.surfaces()
+                .map(|(t, _)| t)
+                .filter(|t| !other.names(&t.name))
+                .cloned()
+                .collect()
+        };
+        Some(SurfaceChange {
+            only_before: missing_in(before, &new),
+            only_after: missing_in(after, &old),
+            before: old,
+            after: new,
+        })
+    }
+
+    fn put(&self, p: &mut Project, side: Side) {
+        let (arrangement, leaving, coming) = match side {
+            Side::Before => (&self.before, &self.only_after, &self.only_before),
+            Side::After => (&self.after, &self.only_before, &self.only_after),
+        };
+        let mut pool: Vec<Terrain> = p
+            .terrain
+            .take()
+            .into_iter()
+            .chain(p.other_surfaces.drain(..))
+            .filter(|t| !leaving.iter().any(|l| l.name == t.name))
+            .chain(coming.iter().cloned())
+            .collect();
+        let mut take = |name: &str| {
+            pool.iter()
+                .position(|t| t.name == name)
+                .map(|i| pool.swap_remove(i))
+        };
+        p.terrain = arrangement.reference.as_deref().and_then(&mut take);
+        p.other_surfaces = arrangement.others.iter().filter_map(|n| take(n)).collect();
+    }
+
+    /// The memory of the surfaces it keeps: their points, triangles and constraints.
+    fn estimated_bytes(&self) -> usize {
+        self.only_before
+            .iter()
+            .chain(&self.only_after)
+            .map(|t| {
+                std::mem::size_of_val(t.points.as_slice())
+                    + std::mem::size_of_val(t.tris.as_slice())
+                    + std::mem::size_of_val(t.constraints.as_slice())
+            })
+            .sum()
+    }
+}
+
+/// What a step may change besides objects and surfaces: the presentation and the rules.
+#[derive(Clone, Debug, PartialEq)]
+struct Settings {
+    terrain_look: Option<TerrainLook>,
+    rules: Option<ReglasValidacion>,
+}
+
+impl Settings {
+    fn of(p: &Project) -> Settings {
+        Settings {
+            terrain_look: p.terrain_look,
+            rules: p.reglas_validacion.clone(),
+        }
+    }
+
+    fn write(&self, p: &mut Project) {
+        p.terrain_look = self.terrain_look;
+        p.reglas_validacion = self.rules.clone();
+    }
+}
+
 /// One reversible edit.
 #[derive(Clone, Debug)]
 pub struct Change {
@@ -108,6 +221,9 @@ pub struct Change {
     before: Counters,
     after: Counters,
     reindex: bool,
+    surfaces: Option<SurfaceChange>,
+    /// Both sides, only when they differ.
+    settings: Option<(Settings, Settings)>,
 }
 
 /// The fields the project indices are built from (`indice.rs`).
@@ -132,6 +248,8 @@ impl Change {
             before: Counters::of(before),
             after: Counters::of(after),
             reindex,
+            surfaces: SurfaceChange::between(before, after),
+            settings: Some((Settings::of(before), Settings::of(after))).filter(|(a, b)| a != b),
         }
     }
 
@@ -142,6 +260,15 @@ impl Change {
         match side {
             Side::Before => self.before.write(p),
             Side::After => self.after.write(p),
+        }
+        if let Some(surfaces) = &self.surfaces {
+            surfaces.put(p, side);
+        }
+        if let Some((before, after)) = &self.settings {
+            match side {
+                Side::Before => before.write(p),
+                Side::After => after.write(p),
+            }
         }
         if self.reindex {
             p.reindexar();
@@ -162,6 +289,10 @@ impl Change {
             + bytes(&self.links.new)
             + bytes(&self.journal.old)
             + bytes(&self.journal.new)
+            + self
+                .surfaces
+                .as_ref()
+                .map_or(0, SurfaceChange::estimated_bytes)
     }
 }
 

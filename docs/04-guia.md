@@ -68,6 +68,7 @@ Dentro del visor:
 | Seleccionar un objeto | Clic sobre el pozo o la tubería |
 | Leer su ficha | Panel derecho (**Inspector**) |
 | Aprobar / observar | Botones del inspector cuando hay algo seleccionado |
+| Deshacer / rehacer | Botones **Deshacer** y **Rehacer** de la barra, 20 pasos: observar, cerrar una observación, aprobar, el modelo asignado, la superficie de referencia y cada ajuste del aspecto del terreno. Cada cambio es un comando del proyecto, el mismo que escribe la CLI, y queda en el journal; deshacer devuelve también el journal (D46 P7, F15-14c) |
 | Guardar la revisión | Botón **Guardar** (aparece `Guardar *` si hay cambios). Se guarda en segundo plano: mientras escribe, el botón dice «Guardando…» y la barra «guardando…», y la ventana sigue respondiendo. Lo que se edite mientras tanto queda como «cambios sin guardar»; cerrar la ventana espera a que termine |
 
 ### Vista GPU, pintor y tarjeta gráfica (F21-11)
@@ -120,8 +121,9 @@ El terreno se dibuja con **sombreado** (luz rasante, como el *hillshade* de un m
   automático.
 - **Opacidad** de la rampa sobre el color único, de 10 % en 10 %.
 
-Con rampa, abajo a la izquierda de la vista aparece la **leyenda** (cota ↔ color). Los ajustes se
-guardan en el `.redes` (campo `vista_terreno`) al **Guardar**. Para capturas y demos, sin tocar el
+Con rampa, abajo a la izquierda de la vista aparece la **leyenda** (cota ↔ color). Cada ajuste
+entra en el proyecto como un cambio (`aspecto_terreno`, F15-14c): queda en el journal, **Deshacer**
+lo devuelve y se escribe en el `.redes` (campo `vista_terreno`) al **Guardar**. Para capturas y demos, sin tocar el
 proyecto: `--sombreado si|no`, `--luz 315,45`, `--rampa sin|hipsometrica|verde-ocre|grises`,
 `--rampa-cotas 2400,2600` y `--rampa-opacidad 0.7`.
 
@@ -510,7 +512,9 @@ referencia y quedan varias, ninguna lo es hasta que se elija (`W_SUPERFICIE_SIN_
 `validar` y `perfil`; importar sin `--superficie` da `E_SUPERFICIE_AMBIGUA`). El perfil
 (`redes perfil` y el panel de la app) dibuja una línea por cada otra superficie, con leyenda. En la
 app, **Terreno → Superficies** las lista: cada otra superficie se ve translúcida en su color,
-«Visible/Oculta» la muestra u oculta (solo la vista) y «Referencia» la elige (cambia el proyecto).
+«Visible/Oculta» la muestra u oculta (solo la vista) y «Referencia» la elige: cambia el proyecto
+con el mismo comando que `redes superficie referencia` (`elegir_superficie_referencia`), queda en
+el journal y **Deshacer** devuelve la anterior (F15-14c).
 Las superficies visibles se reparten el presupuesto de la GPU de una sola. Redes no compara
 superficies: no calcula diferencias, volúmenes, corte ni relleno (D4).
 

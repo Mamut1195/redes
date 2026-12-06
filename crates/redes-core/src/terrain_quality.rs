@@ -15,8 +15,9 @@ use crate::envelope::{Diagnostic, Severity};
 use crate::geom::P2;
 use crate::terrain::{SurfacePoint, Survey, Terrain};
 
-/// A triangle with a side longer than this has no measured point over that span: a sparse zone.
-pub const DEFAULT_MAX_EDGE_M: f64 = 50.0;
+/// A triangle with a side longer than [`DEFAULT_MAX_EDGE_M`] has no measured point over that
+/// span: a sparse zone. The layer's settings live in `base` with the rest of the look (F15-14c).
+pub use crate::base::{DEFAULT_MAX_EDGE_M, DensitySettings};
 /// A vertex above or below every neighbour by more than this is a possible spike (a rod height or
 /// a typed elevation gone wrong).
 pub const DEFAULT_SPIKE_M: f64 = 2.0;
@@ -862,46 +863,10 @@ fn terrain_key(t: &Terrain) -> (u32, usize, usize) {
     (t.version, t.points.len(), t.tris.len())
 }
 
-/// The user's settings of the «Densidad» layer, saved in `vista_terreno.densidad` (optional).
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct DensitySettings {
-    #[serde(rename = "visible")]
-    pub shown: bool,
-    #[serde(rename = "lado_max_m")]
-    pub max_edge_m: f64,
-}
-
-impl Default for DensitySettings {
-    fn default() -> Self {
-        DensitySettings {
-            shown: false,
-            max_edge_m: DEFAULT_MAX_EDGE_M,
-        }
-    }
-}
-
 /// The thresholds the layer's stepper goes through, metres.
 pub const MAX_EDGE_STEPS_M: [f64; 12] = [
     5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 40.0, 50.0, 75.0, 100.0, 150.0, 200.0,
 ];
-
-impl DensitySettings {
-    pub fn is_default(&self) -> bool {
-        *self == DensitySettings::default()
-    }
-
-    pub fn sanitised(self) -> DensitySettings {
-        DensitySettings {
-            max_edge_m: if self.max_edge_m.is_finite() && self.max_edge_m > 0.0 {
-                self.max_edge_m
-            } else {
-                DEFAULT_MAX_EDGE_M
-            },
-            ..self
-        }
-    }
-}
 
 /// The colour that marks sparse zones (linear, like every colour of the app): a magenta no ramp,
 /// network or selection colour uses.

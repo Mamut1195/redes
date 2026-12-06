@@ -4,10 +4,16 @@
 
 mod command;
 mod observation;
+mod terrain_look;
 mod validation_rules;
 
 pub use command::{Comando, Fingerprint, ImportedFile};
 pub use observation::{EstadoObservacion, Observacion, nota_vigente};
+pub use terrain_look::{
+    ContourSettings, DEFAULT_ALTITUDE_DEG, DEFAULT_AZIMUTH_DEG, DEFAULT_MAX_EDGE_M,
+    DensitySettings, MAX_STOPS, MIN_ALTITUDE_DEG, MIN_INTERVAL_M, PhotoSettings, Ramp,
+    SINGLE_COLOUR, TerrainLook,
+};
 pub use validation_rules::{Rango, ReglasValidacion};
 
 /// Versión de esquema que entiende esta compilación.
