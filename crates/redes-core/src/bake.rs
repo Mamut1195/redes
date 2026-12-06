@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde_json::Value as Json;
 
 use crate::biblioteca::{self, Entrada};
-use crate::catalogue::{self, Entry, FittingType, Gap, Measure, NO_MANUFACTURER_SPEC, Row};
+use crate::catalogue::{self, Entry, FittingType, Gap, Measure, NO_MANUFACTURER_SPEC};
 use crate::families::Value;
 use crate::model::{COTA_SOLERA, COTA_TAPA, DIAMETRO_NOMINAL, Dato, Link, Node, Project};
 use crate::zone::Member;
@@ -319,7 +319,8 @@ struct CatalogueRow {
 }
 
 impl CatalogueRow {
-    fn of_pipe(entry: &Entry, pipe: &catalogue::Pipe) -> CatalogueRow {
+    fn of_pipe(entry: &Entry<catalogue::Pipe>) -> CatalogueRow {
+        let pipe = entry.row;
         let measure = |m: Measure| match m {
             Measure::Value(v) => Published::Value(Json::from(v)),
             Measure::Gap(g) => Published::Gap(g.key().to_string()),
@@ -353,7 +354,8 @@ impl CatalogueRow {
     }
 
     /// A fitting row; `ports` are the fitting's ports in its frame, matched to the row's by DN.
-    fn of_fitting(entry: &Entry, fitting: &catalogue::Fitting, ports: &[Port]) -> CatalogueRow {
+    fn of_fitting(entry: &Entry<catalogue::Fitting>, ports: &[Port]) -> CatalogueRow {
+        let fitting = entry.row;
         let mut unused: Vec<&catalogue::Port> = fitting.ports.iter().collect();
         let mut insertion = serde_json::Map::new();
         let mut gap = None;
@@ -465,10 +467,7 @@ fn link_lookup(p: &Project, link: &Link) -> Lookup {
     let class = text_attr(link.get("clase_tuberia"));
     let assigned = catalogue::assigned_catalogue(p, network, &Member::of_link(link), material)?;
     let entry = catalogue::pipe_entry(assigned, dn, class)?;
-    match entry.row {
-        Row::Pipe(pipe) => Ok(CatalogueRow::of_pipe(&entry, pipe)),
-        Row::Fitting(_) => unreachable!("pipe_entry gives pipe rows"),
-    }
+    Ok(CatalogueRow::of_pipe(&entry))
 }
 
 /// The catalogue row of a fitting: the network of its pipes, its material, kind and port DNs, and
@@ -494,10 +493,7 @@ fn node_lookup(
         .map(|q| drawn_angle(q.azimuth_deg, angle_step_deg.unwrap_or(0.0)).abs());
     let assigned = catalogue::assigned_catalogue(p, network, &Member::of_node(node), material)?;
     let entry = catalogue::fitting_entry(assigned, &node.ty, &dns, angle)?;
-    match entry.row {
-        Row::Fitting(f) => Ok(CatalogueRow::of_fitting(&entry, f, &frame.ports)),
-        Row::Pipe(_) => unreachable!("fitting_entry gives fitting rows"),
-    }
+    Ok(CatalogueRow::of_fitting(&entry, &frame.ports))
 }
 
 fn text_attr(v: Option<&Value>) -> Option<&str> {
@@ -775,7 +771,7 @@ impl Recipe {
             | ParamSource::Origins
             | ParamSource::Catalogue { .. }
             | ParamSource::NoValue
-            | ParamSource::Specification => unreachable!("resolved by the recipe"),
+            | ParamSource::Specification => Err(FALLBACK_NOT_A_DATUM.to_string()),
         })
     }
 
@@ -808,7 +804,7 @@ impl Recipe {
             | ParamSource::Origins
             | ParamSource::Catalogue { .. }
             | ParamSource::NoValue
-            | ParamSource::Specification => unreachable!("resolved by the recipe"),
+            | ParamSource::Specification => Err(FALLBACK_NOT_A_DATUM.to_string()),
         })
     }
 
@@ -1630,6 +1626,11 @@ fn normalise_degrees(a: f64) -> f64 {
 
 /// Name of the missing datum when a fitting's pipes do not give its ports.
 pub const PORTS_MISSING: &str = "conexiones";
+
+/// What the set lacks when a recipe's catalogue fallback is a source only the recipe resolves
+/// (`origenes`, `especificacion`, another `catalogo`…): the recipe JSON allows it, so it is
+/// reported instead of panicking (F15-10b).
+pub const FALLBACK_NOT_A_DATUM: &str = "receta: el respaldo de un valor de catálogo (sin_catalogo o si_no_publica) no es un dato del objeto ni una forma";
 
 /// A fitting's ports in its own frame: the reference port points to -X (azimuth 180°), so the
 /// run goes along +X. Turning the piece by `rotation_deg` puts every port on its pipe.
@@ -3777,6 +3778,32 @@ mod tests {
             r.key(&second),
             "another catalogue, another piece"
         );
+    }
+
+    /// F15-10b: the recipe JSON lets a catalogue fallback be a source only the recipe resolves;
+    /// without a catalogue row it reached the object's data and panicked.
+    #[test]
+    fn a_catalogue_fallback_that_is_not_a_datum_is_reported_not_a_panic() {
+        let mut r = pipe_recipe();
+        let p = crate::demo_cadena::cadena().unwrap();
+        let l = water_pipe(&p, "PVC", 110, Some(PVC_CLASS));
+        let node = p.nodes.iter().find(|n| !n.deleted).unwrap();
+        for fallback in [ParamSource::Origins, ParamSource::Specification] {
+            r.recipe.params.insert(
+                "odd_m".into(),
+                ParamSource::Catalogue {
+                    field: CatalogueField::Wall,
+                    unit: None,
+                    drawable: Vec::new(),
+                    without_entry: Box::new(fallback.clone()),
+                    when_gap: Box::new(fallback),
+                },
+            );
+            let lacking = r.recipe.params_for_link(&p, &l).unwrap_err();
+            assert!(lacking.contains(&FALLBACK_NOT_A_DATUM.to_string()));
+            let lacking = r.recipe.params_for_node(&p, node).unwrap_err();
+            assert!(lacking.contains(&FALLBACK_NOT_A_DATUM.to_string()));
+        }
     }
 
     #[test]

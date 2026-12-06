@@ -125,6 +125,7 @@ error_codes! {
     PipeNoBody => "E_TUBO_SIN_CUERPO", ERROR, "el modelo del tubo no trae el cuerpo que se estira a lo largo del tramo";
     PipeNoAnchors => "E_TUBO_SIN_ANCLAS", ERROR, "el modelo del tubo no trae sus dos anclas de extremo";
     PipeNoLength => "E_TUBO_SIN_LARGO", ERROR, "las anclas del modelo del tubo están en el mismo punto: no hay largo que estirar";
+    Internal => "E_INTERNO", ERROR, "fallo interno de Redes: un caso que el código da por imposible; repórtelo con la salida completa";
 }
 
 impl ErrorCode {

@@ -3,10 +3,16 @@
 //! No calcula ingeniería. Importa lo que producen otras aplicaciones, lo deja revisar y aprobar,
 //! y lo devuelve al CAD. Toda salida es un sobre JSON `redes.envelope/1`.
 
-// F15-10: a malformed input or a poisoned lock never panics outside the tests.
+// F15-10: a malformed input or a poisoned lock never panics outside the tests; F15-10b: nor
+// does an internal invariant (`unreachable!`).
 #![cfg_attr(
     not(test),
-    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable
+    )
 )]
 
 mod acta;
@@ -962,18 +968,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 Err(e) => Envelope::from_error("proyecto.aprobar", &e, approval_hint(e.code())),
             }
         }
-        Cmd::Importar {
-            cmd: ImportarCmd::Reimportar(a),
-        } => reimportar::ejecutar(&mut p, &a, dry),
-        Cmd::Importar {
-            cmd:
-                ImportarCmd::Ortofoto {
-                    archivo,
-                    world,
-                    crs,
-                },
-        } => import_orthophoto(&mut p, &path, archivo, world, &crs, dry),
-        Cmd::Importar { cmd } => importar(&mut p, cmd, dry),
+        Cmd::Importar { cmd } => importar(&mut p, &path, cmd, dry),
         Cmd::Objeto { cmd } => objeto(&mut p, cmd, dry),
         Cmd::Exportar { cmd } => exportar(&p, cmd, dry),
         Cmd::Biblioteca { cmd } => biblioteca(&cmd),
@@ -1024,7 +1019,12 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 Err(e) => io_error("vista", &RedesError::io_at(&salida, &e)),
             }
         }
-        _ => unreachable!(),
+        // Commands without a project returned above; reaching here is a dispatch bug (F15-10b).
+        _ => Envelope::from_error(
+            &cmd_name,
+            &redes_err!(Internal, "{cmd_name} no se despacha con proyecto abierto"),
+            "",
+        ),
     };
     let writes = mutates(&cmd_name);
     env.command = cmd_name;
@@ -1311,8 +1311,16 @@ fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
             licencia.as_deref(),
             autor.as_deref(),
         ),
-        // `aplicar` necesita el proyecto abierto: se resuelve en el flujo principal.
-        BibliotecaCmd::Hornear(_) => unreachable!("resolved before opening the project"),
+        // `aplicar` and `hornear` without `--catalogo`/`--parametros` need the open project: the
+        // main flow resolves them.
+        BibliotecaCmd::Hornear(_) => Envelope::fail(
+            hornear::CMD,
+            vec![Diagnostic::new(
+                "E_ARG_MISSING",
+                Severity::Error,
+                "biblioteca hornear sin --catalogo ni --parametros necesita un proyecto: use -p <archivo.redes>",
+            )],
+        ),
         BibliotecaCmd::Aplicar { .. } => Envelope::fail(
             "biblioteca.aplicar",
             vec![Diagnostic::new(
@@ -1871,7 +1879,7 @@ pub(crate) fn discarded_warnings(discarded: &[String]) -> Vec<Diagnostic> {
         .collect()
 }
 
-fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
+fn importar(p: &mut Project, path: &Path, cmd: ImportarCmd, dry: bool) -> Envelope {
     // Con `--dry-run` se importa de verdad, pero en una copia en memoria (F12-15): el informe
     // (altas, descartes con motivo, avisos, errores) es el mismo y el proyecto no se escribe.
     let mut copia;
@@ -1919,9 +1927,12 @@ fn importar(p: &mut Project, cmd: ImportarCmd, dry: bool) -> Envelope {
             };
             return import_catalogue(p, &archivo, &red, assignment, dry);
         }
-        ImportarCmd::Reimportar(_) | ImportarCmd::Ortofoto { .. } => {
-            unreachable!("se despacha en `run`")
-        }
+        ImportarCmd::Reimportar(a) => return reimportar::ejecutar(p, &a, dry),
+        ImportarCmd::Ortofoto {
+            archivo,
+            world,
+            crs,
+        } => return import_orthophoto(p, path, archivo, world, &crs, dry),
     };
     match result {
         Ok(rep) => Envelope::ok(command)

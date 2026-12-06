@@ -1045,6 +1045,24 @@ $mutaciones = @(
         Que = "hornear la te sin la boca del ramal que no tiene tubo (F20-14)"
     },
     @{
+        Nombre = "respaldo-no-dato-en-nodo"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'Err\(FALLBACK_NOT_A_DATUM\.to_string\(\)\)'
+        Reemplazo = 'Ok(Json::Null)'
+        Prueba = "a_catalogue_fallback_that_is_not_a_datum_is_reported_not_a_panic"
+        Paquete = "redes-core"
+        Que = "dibujar sin valor un respaldo de catalogo que no es dato del objeto en un accesorio, sin decirlo (F15-10b)"
+    },
+    @{
+        Nombre = "respaldo-no-dato-en-tramo"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'Err\(FALLBACK_NOT_A_DATUM\.to_string\(\)\),(\s*\}\)\s*\}\s*/// Whether the recipe reads)'
+        Reemplazo = 'Ok(Json::Null),$1'
+        Prueba = "a_catalogue_fallback_that_is_not_a_datum_is_reported_not_a_panic"
+        Paquete = "redes-core"
+        Que = "dibujar sin valor un respaldo de catalogo que no es dato del objeto en un tramo, sin decirlo (F15-10b)"
+    },
+    @{
         Nombre = "hallazgo-elegido-al-fondo"
         Archivo = "crates/redes-app/src/validacion.rs"
         Patron = 'rows\.insert\(0, own\);'

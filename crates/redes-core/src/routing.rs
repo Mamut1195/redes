@@ -7,8 +7,8 @@
 //! vertical bend) is judged like a turn in plan, and a straight piece (a valve) turns nothing.
 
 use crate::catalogue::{
-    BendRadius, FittingType, Gap, Measure, Pipe, Routing, Row, catalogue_of_link,
-    catalogue_of_node, fitting_entry, pipe_entry,
+    BendRadius, FittingType, Gap, Measure, Pipe, Routing, catalogue_of_link, catalogue_of_node,
+    fitting_entry, pipe_entry,
 };
 use crate::families::Value;
 use crate::geom::{P2, P3};
@@ -399,10 +399,7 @@ fn pipe_row<'a>(
         _ => None,
     };
     let entry = pipe_entry(assigned, dn, class)?;
-    let Row::Pipe(row) = entry.row else {
-        unreachable!("pipe_entry gives pipe rows")
-    };
-    Ok((assigned, row))
+    Ok((assigned, entry.row))
 }
 
 /// One pipe's own limit for the turn: `Ok(Covered | Uncovered)` or why it cannot be said.

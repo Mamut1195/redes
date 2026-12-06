@@ -33,8 +33,9 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
   y los docs actualizados en el mismo commit. La pasada completa de `mutar.ps1` se hace por bloque de
   tickets, antes de subir. Capturas: plantilla de docs/18 §Definición de terminado.
 - Nunca `cargo fmt --all` ni editar `vendor/rune`.
-- Fuera de las pruebas no hay `unwrap`, `expect` ni `panic!` (clippy los niega en core, CLI y app,
-  también en los `demo*`): una entrada mala da un error, nunca un pánico (F15-10, F15-07).
+- Fuera de las pruebas no hay `unwrap`, `expect`, `panic!` ni `unreachable!` (clippy los niega en
+  core, CLI y app, también en los `demo*`): una entrada mala da un error, nunca un pánico, y un caso
+  imposible se hace irrepresentable con tipos o da un `RedesError` (F15-10, F15-07, F15-10b).
 - Las demos (`demo*`) viven tras la feature `demos` de `redes-core`, que activan la CLI, la app y las
   pruebas del núcleo; el motor compila sin ellas (F15-07, paso «Núcleo sin demos» del CI).
 - El núcleo no lee el entorno: la CLI y la app leen `REDES_JOURNAL_USUARIO` y `REDES_BIBLIOTECA` y se

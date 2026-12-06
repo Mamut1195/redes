@@ -164,7 +164,13 @@ Traspaso del 29/11/2026:
   6; los 45 `unwrap`/`expect` y 13 `panic!` de los `demo*` quedan hasta F15-07). Una pasada de
   entradas malformadas (plan, DXF propio, topografía, `.redes`, catálogo, `.glb`, LAS, GeoTIFF, world
   file, CRS) halló dos fallos del `.glb`: transformación de nodo corta (pánico) y `count` de 2³²
-  (abortaba al reservar 96 GiB); los dos con prueba y mutación. Quedan 9 `unreachable!` → F15-10b.
+  (abortaba al reservar 96 GiB); los dos con prueba y mutación. **F15-10b hecha (06/12)**: ningún
+  `unreachable!` fuera de pruebas y clippy lo niega (`clippy::unreachable`) en core, CLI y app.
+  `pipe_entry`/`fitting_entry` devuelven `Entry<Pipe>`/`Entry<Fitting>` (el enum `Row` sale); el
+  respaldo de catálogo que no es dato del objeto (`origenes`, `especificacion`…), que la receta JSON
+  admitía y entraba en pánico, se informa como dato que falta (`FALLBACK_NOT_A_DATUM`, 2 mutaciones);
+  la CLI despacha `importar reimportar`/`ortofoto` dentro de `importar`, `biblioteca hornear` sin
+  proyecto da `E_ARG_MISSING` y el brazo muerto del despacho, `E_INTERNO` (código nuevo de la tabla).
 
 - **Demos tras una feature y núcleo sin entorno (F15-07, F15-08, 04/12; D42 y D43 pendientes de
   ratificar).** Los `demo*` solo compilan con la feature `demos` de `redes-core` (la activan la CLI, la

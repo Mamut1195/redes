@@ -16,10 +16,16 @@
 //! assert!(pendientes + aprobados + observados == proyecto.count());
 //! ```
 
-// F15-10: malformed input never panics in production, demos included (F15-07).
+// F15-10: malformed input never panics in production, demos included (F15-07); F15-10b: nor
+// does an internal invariant (`unreachable!`).
 #![cfg_attr(
     not(test),
-    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable
+    )
 )]
 
 pub mod acta;

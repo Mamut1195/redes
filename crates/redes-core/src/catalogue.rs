@@ -997,24 +997,33 @@ fn same_class(a: &str, b: &str) -> bool {
 }
 
 /// One row of the project's catalogue that an object of the network matches, with its catalogue.
-#[derive(Clone, Copy, Debug)]
-pub struct Entry<'a> {
+/// The row's type names its table, so a pipe lookup cannot hand back a fitting (F15-10b).
+#[derive(Debug)]
+pub struct Entry<'a, R> {
     pub catalogue: &'a AssignedCatalogue,
-    pub row: Row<'a>,
+    pub row: &'a R,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub enum Row<'a> {
-    Pipe(&'a Pipe),
-    Fitting(&'a Fitting),
+/// A row of a catalogue table, as its source line cites it.
+pub trait TableRow {
+    fn reference(&self) -> &str;
 }
 
-impl Entry<'_> {
+impl TableRow for Pipe {
+    fn reference(&self) -> &str {
+        &self.reference
+    }
+}
+
+impl TableRow for Fitting {
+    fn reference(&self) -> &str {
+        &self.reference
+    }
+}
+
+impl<R: TableRow> Entry<'_, R> {
     pub fn reference(&self) -> &str {
-        match self.row {
-            Row::Pipe(p) => &p.reference,
-            Row::Fitting(f) => &f.reference,
-        }
+        self.row.reference()
     }
 
     /// The source line of every value taken from this row: catalogue, document and table/page.
@@ -1070,10 +1079,7 @@ pub fn catalogue_of_link<'a>(p: &'a Project, link: &Link) -> Result<&'a Assigned
 pub fn catalogue_inside_diameter_mm(p: &Project, link: &Link) -> Option<f64> {
     let catalogue = catalogue_of_link(p, link).ok()?;
     let entry = pipe_entry(catalogue, link.dn()?, text_attr(link.get("clase_tuberia"))).ok()?;
-    match entry.row {
-        Row::Pipe(pipe) => pipe.inside_diameter_mm.value().filter(|d| *d > 0.0),
-        Row::Fitting(_) => None,
-    }
+    entry.row.inside_diameter_mm.value().filter(|d| *d > 0.0)
 }
 
 /// [`catalogue_of_link`] for a fitting, in the network of its pipes.
@@ -1151,7 +1157,7 @@ pub fn pipe_entry<'a>(
     catalogue: &'a AssignedCatalogue,
     dn_mm: u32,
     class: Option<&str>,
-) -> Result<Entry<'a>, String> {
+) -> Result<Entry<'a, Pipe>, String> {
     let Some(class) = class.filter(|c| !c.trim().is_empty()) else {
         return Err("el tramo no declara su clase (clase_tuberia)".into());
     };
@@ -1160,10 +1166,7 @@ pub fn pipe_entry<'a>(
         .pipes
         .iter()
         .find(|row| row.dn == f64::from(dn_mm) && same_class(&row.class, class))
-        .map(|row| Entry {
-            catalogue,
-            row: Row::Pipe(row),
-        })
+        .map(|row| Entry { catalogue, row })
         .ok_or_else(|| {
             format!(
                 "el catálogo de {} no tiene DN {dn_mm} clase «{class}»",
@@ -1179,7 +1182,7 @@ pub fn fitting_entry<'a>(
     kind: &str,
     port_dns: &[u32],
     angle_deg: Option<f64>,
-) -> Result<Entry<'a>, String> {
+) -> Result<Entry<'a, Fitting>, String> {
     let mut wanted: Vec<f64> = port_dns.iter().map(|d| f64::from(*d)).collect();
     wanted.sort_by(f64::total_cmp);
     let angle_matches = |f: &Fitting| match (f.angle_deg, angle_deg) {
@@ -1196,10 +1199,7 @@ pub fn fitting_entry<'a>(
             dns.sort_by(f64::total_cmp);
             f.kind.key() == kind && dns == wanted && angle_matches(f)
         })
-        .map(|row| Entry {
-            catalogue,
-            row: Row::Fitting(row),
-        })
+        .map(|row| Entry { catalogue, row })
         .ok_or_else(|| {
             let dns: Vec<String> = port_dns.iter().map(u32::to_string).collect();
             let angle = angle_deg.map_or(String::new(), |a| format!(" de {}°", fmt_num(a)));
