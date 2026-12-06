@@ -39,10 +39,6 @@ pub fn id(c: &SuperficieCmd) -> &'static str {
     }
 }
 
-pub fn mutates(id: &str) -> bool {
-    matches!(id, "superficie.referencia" | "superficie.quitar")
-}
-
 /// The warning that heights are read from no surface, when that is the case.
 pub fn no_reference_warning(p: &Project) -> Option<Diagnostic> {
     p.reference_unchosen().then(|| {
@@ -76,9 +72,8 @@ pub fn ejecutar(p: &mut Project, cmd: &SuperficieCmd, dry: bool) -> Envelope {
     };
     match done {
         Ok(changed) => {
-            if let Some(change) = changed.clone()
-                && !dry
-            {
+            // With --dry-run `p` is the copy `run` does not save (F15-14b).
+            if let Some(change) = changed.clone() {
                 p.commit(change);
             }
             let env = Envelope::ok(command).with_data(json!({

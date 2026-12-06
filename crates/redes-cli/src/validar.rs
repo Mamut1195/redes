@@ -23,7 +23,7 @@ pub struct ValidarArgs {
     pub guardar: bool,
 }
 
-pub fn ejecutar(p: &mut Project, path: &Path, args: &ValidarArgs, dry: bool) -> Envelope {
+pub fn ejecutar(p: &mut Project, args: &ValidarArgs, dry: bool) -> Envelope {
     let solo: Vec<&str> = args
         .solo
         .iter()
@@ -58,16 +58,13 @@ pub fn ejecutar(p: &mut Project, path: &Path, args: &ValidarArgs, dry: bool) -> 
         .filter(|h| h.severidad == api::validar::Severidad::Grave)
         .count();
 
-    let mut guardado = false;
-    if args.guardar && !dry {
+    // The commit is the change; `run` saves it, the only place the CLI writes (F15-14b).
+    let guardado = args.guardar && !dry;
+    if guardado {
         p.reglas_validacion = Some(reglas.clone());
         p.commit(api::Comando::GuardarReglasValidacion {
             reglas: reglas.clone(),
         });
-        if let Err(e) = redes_core::api::guardar(p, path) {
-            return Envelope::fail("validar", vec![Diagnostic::from(&e)]);
-        }
-        guardado = true;
     }
 
     Envelope::ok("validar").with_data(json!({

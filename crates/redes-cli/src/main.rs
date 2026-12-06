@@ -34,8 +34,8 @@ use redes_core::api::catalogo::Assignment;
 use redes_core::api::escena::{Camera, Layers};
 use redes_core::api::familias::caps;
 use redes_core::api::{
-    self, Diagnostic, ENGINE_VERSION, ENVELOPE_SCHEMA, Envelope, ErrorCode, Project, RedesError,
-    Severity, journal_identity, redes_err,
+    self, Comando, Diagnostic, ENGINE_VERSION, ENVELOPE_SCHEMA, Envelope, ErrorCode, Project,
+    RedesError, Severity, journal_identity, redes_err,
 };
 use serde_json::json;
 
@@ -667,8 +667,8 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 let path = salida
                     .clone()
                     .unwrap_or_else(|| PathBuf::from(format!("{}.redes", slug(nombre))));
-                if !dry && let Err(e) = redes_core::api::guardar(&p, &path) {
-                    return emit(io_error("proyecto.nuevo", &e), pretty, quiet);
+                if !dry && let Some(failed) = save(&p, &path, "proyecto.nuevo") {
+                    return emit(failed, pretty, quiet);
                 }
                 let env = Envelope::ok("proyecto.nuevo")
                     .with_project(&p, &path.display().to_string())
@@ -747,8 +747,8 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 {
                     return emit(io_error(nombre, &e), pretty, quiet);
                 }
-                if !dry && let Err(e) = redes_core::api::guardar(&p, &path) {
-                    return emit(io_error(nombre, &e), pretty, quiet);
+                if !dry && let Some(failed) = save(&p, &path, nombre) {
+                    return emit(failed, pretty, quiet);
                 }
                 let (pnd, ok, obs) = p.revision_counts();
                 let env = Envelope::ok(nombre)
@@ -773,13 +773,22 @@ fn run(cli: Cli, t0: Instant) -> i32 {
         Err(env) => return emit(env.within(elapsed(t0)), pretty, quiet),
     };
 
-    let destructive = false;
+    // With --dry-run every command works on a copy, so the opened project, the one the envelope
+    // names and the one saved, stays as the file is (F15-14b, D50).
+    let revision_on_disk = p.revision;
+    let mut dry_copy;
+    let work: &mut Project = if dry {
+        dry_copy = p.clone();
+        &mut dry_copy
+    } else {
+        &mut p
+    };
     let mut env = match cli.cmd {
         Cmd::Cantidades { grupo, csv, .. } if grupo == "despiece" => {
-            let bib = project_library(&p, &path);
-            let mut env = bill_envelope(&p, &path, bib.as_ref()).within(elapsed(t0));
+            let bib = project_library(work, &path);
+            let mut env = bill_envelope(work, &path, bib.as_ref()).within(elapsed(t0));
             if let Some(destino) = csv {
-                let bill = redes_core::api::cantidades::project_bill(&p, bib.as_ref());
+                let bill = redes_core::api::cantidades::project_bill(work, bib.as_ref());
                 let texto = redes_core::api::cantidades::bill_csv(&bill);
                 if !dry && let Err(e) = std::fs::write(&destino, texto) {
                     let e = RedesError::io_at(&destino, &e);
@@ -797,21 +806,21 @@ fn run(cli: Cli, t0: Instant) -> i32 {
             let mut filas = Vec::new();
             let todo = grupo == "todo" || grupo.is_empty();
             if todo || grupo == "familia" {
-                filas.extend(redes_core::api::cantidades::por_familia(&p));
+                filas.extend(redes_core::api::cantidades::por_familia(work));
             }
             if todo || grupo == "longitud" || grupo == "longitudes" {
-                filas.extend(redes_core::api::cantidades::longitudes(&p));
+                filas.extend(redes_core::api::cantidades::longitudes(work));
             }
             if todo || grupo == "volumen" || grupo == "area" {
-                filas.extend(redes_core::api::cantidades::de_modelos(&p));
+                filas.extend(redes_core::api::cantidades::de_modelos(work));
             }
             if todo || grupo == "peso" {
-                filas.extend(redes_core::api::cantidades::pesos(&p));
+                filas.extend(redes_core::api::cantidades::pesos(work));
             }
             // La biblioteca del proyecto permite comparar lo declarado con lo medido.
-            let bib = project_library(&p, &path);
+            let bib = project_library(work, &path);
             let discrepancias =
-                redes_core::api::cantidades::discrepancias(&p, bib.as_ref(), tolerancia);
+                redes_core::api::cantidades::discrepancias(work, bib.as_ref(), tolerancia);
             let totales: Vec<_> = redes_core::api::cantidades::totales(&filas)
                 .into_iter()
                 .map(|t| {
@@ -825,7 +834,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 })
                 .collect();
             let without_weight: Vec<_> = if todo || grupo == "peso" {
-                redes_core::api::cantidades::sin_peso(&p)
+                redes_core::api::cantidades::sin_peso(work)
                     .into_iter()
                     .map(|(code, why)| json!({ "objeto": code, "peso": "—", "motivo": why }))
                     .collect()
@@ -833,7 +842,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 Vec::new()
             };
             let mut env = Envelope::ok("cantidades")
-                .with_project(&p, &path.display().to_string())
+                .with_project(work, &path.display().to_string())
                 .with_data(json!({
                     "filas": filas.iter().map(|f| json!({
                         "grupo": f.grupo,
@@ -887,7 +896,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 Err(e) => return emit(io_error("biblioteca.aplicar", &e), pretty, quiet),
             };
             match redes_core::api::biblioteca::aplicar(
-                &mut p,
+                work,
                 &bib,
                 &modelo,
                 &familia,
@@ -896,7 +905,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                 Ok(a) => {
                     // El proyecto recuerda dónde está su biblioteca para que el visor sepa qué
                     // .glb cargar; se guarda relativa a la carpeta del proyecto.
-                    p.biblioteca = Some(
+                    work.biblioteca = Some(
                         ruta.strip_prefix(dir_parent(&path))
                             .unwrap_or(&ruta)
                             .to_string_lossy()
@@ -906,7 +915,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                     // centro del pozo (F6-08).
                     let mut anchored = 0usize;
                     if let Some(pieza) = bib.piezas.iter().find(|x| x.id == modelo) {
-                        let codigos: Vec<String> = p
+                        let codigos: Vec<String> = work
                             .nodes
                             .iter()
                             .filter(|n| !n.deleted && n.family == familia)
@@ -915,17 +924,14 @@ fn run(cli: Cli, t0: Instant) -> i32 {
                             .collect();
                         for code in codigos {
                             anchored += redes_core::api::biblioteca::anclar_conexiones(
-                                &mut p,
+                                work,
                                 &code,
                                 &pieza.anclas,
                             );
                         }
                     }
-                    if !dry && let Err(e) = redes_core::api::guardar(&p, &path) {
-                        return emit(io_error("biblioteca.aplicar", &e), pretty, quiet);
-                    }
                     Envelope::ok("biblioteca.aplicar")
-                        .with_project(&p, &path.display().to_string())
+                        .with_project(work, &path.display().to_string())
                         .with_data(json!({
                             "modelo": modelo,
                             "familia": familia,
@@ -945,37 +951,31 @@ fn run(cli: Cli, t0: Instant) -> i32 {
         }
         Cmd::Biblioteca {
             cmd: BibliotecaCmd::Hornear(args),
-        } => hornear::from_project(&mut p, &path, &args, dry),
+        } => hornear::from_project(work, &path, &args, dry),
         Cmd::Proyecto {
             cmd: ProyectoCmd::Info,
-        } => project_info(&p, &path),
+        } => project_info(work, &path),
         Cmd::Proyecto {
             cmd: ProyectoCmd::Aprobar,
         } => {
             // The rule lives in the core (F15-14a); the CLI only picks the hint for each refusal.
-            let outcome = if dry {
-                p.check_project_approval()
-            } else {
-                p.aprobar_proyecto()
-            };
-            match outcome {
-                Ok(()) if dry => {
+            match api::aplicar(work, Comando::AprobarProyecto) {
+                Ok(_) if dry => {
                     Envelope::ok("proyecto.aprobar").with_data(json!({ "dry_run": true }))
                 }
-                Ok(()) => {
-                    Envelope::ok("proyecto.aprobar").with_data(json!({ "estado": p.estado.key() }))
-                }
+                Ok(efecto) => Envelope::ok("proyecto.aprobar")
+                    .with_data(json!({ "estado": efecto.estado_proyecto.map(|e| e.key()) })),
                 Err(e) => Envelope::from_error("proyecto.aprobar", &e, approval_hint(e.code())),
             }
         }
-        Cmd::Importar { cmd } => importar(&mut p, &path, cmd, dry),
-        Cmd::Objeto { cmd } => objeto(&mut p, cmd, dry),
-        Cmd::Exportar { cmd } => exportar(&p, cmd, dry),
+        Cmd::Importar { cmd } => importar(work, &path, cmd, dry),
+        Cmd::Objeto { cmd } => objeto(work, cmd, dry),
+        Cmd::Exportar { cmd } => exportar(work, cmd, dry),
         Cmd::Biblioteca { cmd } => biblioteca(&cmd),
-        Cmd::Perfil(a) => perfil::ejecutar(&p, &a, dry),
-        Cmd::Acta(a) => acta::ejecutar(&p, &a, dry),
-        Cmd::Validar(args) => validar::ejecutar(&mut p, &path, &args, dry),
-        Cmd::Superficie { cmd } => superficie::ejecutar(&mut p, &cmd, dry),
+        Cmd::Perfil(a) => perfil::ejecutar(work, &a, dry),
+        Cmd::Acta(a) => acta::ejecutar(work, &a, dry),
+        Cmd::Validar(args) => validar::ejecutar(work, &args, dry),
+        Cmd::Superficie { cmd } => superficie::ejecutar(work, &cmd, dry),
         Cmd::Vista {
             salida,
             azimut,
@@ -993,13 +993,13 @@ fn run(cli: Cli, t0: Instant) -> i32 {
             }
             let mut cam = Camera::default();
             cam.viewport = [ancho, alto];
-            cam.fit(&p);
+            cam.fit(work);
             cam.azimuth = azimut;
             cam.elevation = elevacion;
             if distancia > 0.0 {
                 cam.distance = distancia;
             }
-            let scene = api::escena::build(&p, &cam, Layers::default(), None);
+            let scene = api::escena::build(work, &cam, Layers::default(), None);
             let text = svg::render(&scene, cam.viewport);
             if let Some(dir) = salida.parent()
                 && !dir.as_os_str().is_empty()
@@ -1026,19 +1026,26 @@ fn run(cli: Cli, t0: Instant) -> i32 {
             "",
         ),
     };
-    let writes = mutates(&cmd_name);
     env.command = cmd_name;
     env = env.with_project(&p, &path.display().to_string());
 
-    if !dry
-        && env.ok
-        && writes
-        && !destructive
-        && let Err(e) = redes_core::api::guardar(&p, &path)
+    // Whoever changes the project commits, and a commit moves the revision: that, not a list of
+    // command names, says what is written (F15-14b, D50).
+    if env.ok
+        && p.revision != revision_on_disk
+        && let Some(failed) = save(&p, &path, &env.command)
     {
-        return emit(io_error(&env.command.clone(), &e), pretty, quiet);
+        return emit(failed, pretty, quiet);
     }
     emit(env.within(elapsed(t0)), pretty, quiet)
+}
+
+/// The only place the CLI writes a project (F15-14b, D50): the end of `run` for an opened one, and
+/// the commands that create one.
+fn save(p: &Project, path: &Path, command: &str) -> Option<Envelope> {
+    redes_core::api::guardar(p, path)
+        .err()
+        .map(|e| io_error(command, &e))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1526,20 +1533,6 @@ fn elapsed(t0: Instant) -> u64 {
     t0.elapsed().as_millis() as u64
 }
 
-fn mutates(id: &str) -> bool {
-    matches!(
-        id,
-        "importar.plan"
-            | "importar.dxf"
-            | "importar.topografia"
-            | "importar.catalogo"
-            | "importar.ortofoto"
-            | "importar.reimportar"
-            | "proyecto.aprobar"
-    ) || observaciones::muta(id)
-        || superficie::mutates(id)
-}
-
 /// The envelope of a demo that could not be built: a bug of Redes, not of the user's data.
 fn demo_failure(command: &str, e: &RedesError) -> Envelope {
     Envelope::from_error(
@@ -1879,16 +1872,9 @@ pub(crate) fn discarded_warnings(discarded: &[String]) -> Vec<Diagnostic> {
         .collect()
 }
 
+/// With `--dry-run` the import is real but `p` is the copy `run` does not save (F12-15, F15-14b):
+/// the report (additions, discards with their reason, warnings, errors) is the same.
 fn importar(p: &mut Project, path: &Path, cmd: ImportarCmd, dry: bool) -> Envelope {
-    // Con `--dry-run` se importa de verdad, pero en una copia en memoria (F12-15): el informe
-    // (altas, descartes con motivo, avisos, errores) es el mismo y el proyecto no se escribe.
-    let mut copia;
-    let p: &mut Project = if dry {
-        copia = p.clone();
-        &mut copia
-    } else {
-        p
-    };
     let (command, result) = match cmd {
         ImportarCmd::Plan { archivo, crs } => (
             "importar.plan",
@@ -2033,13 +2019,6 @@ fn import_survey(
                 vec![Diagnostic::new("E_ARG_INVALID", Severity::Error, e).hint(CLOUD_HINT)],
             );
         }
-    };
-    let mut copia;
-    let p: &mut Project = if dry {
-        copia = p.clone();
-        &mut copia
-    } else {
-        p
     };
     match redes_core::api::importar::import_terrain(p, archivo, given, &options, asked, &cloud) {
         Ok(rep) => Envelope::ok(COMMAND)
@@ -2199,7 +2178,7 @@ fn add_synthetic_orthophoto(p: &mut Project, project: &Path, m_px: f64) -> Resul
     redes_core::api::ortofoto::import_orthophoto(p, project, &req, false).map(|_| ())
 }
 
-/// `p` is already the in-memory copy when `dry` (see `importar`).
+/// `p` is already the in-memory copy when `dry` (see `run`).
 fn import_catalogue(
     p: &mut Project,
     archivo: &Path,

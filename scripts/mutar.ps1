@@ -3930,12 +3930,82 @@ $mutaciones = @(
     @{
         Nombre = "cli-aprobar-dry-como-aprobado"
         Archivo = "crates/redes-cli/src/main.rs"
-        Patron = 'Ok\(\(\)\) if dry => \{'
-        Reemplazo = 'Ok(()) if false => {'
+        Patron = 'Ok\(_\) if dry => \{'
+        Reemplazo = 'Ok(_) if false => {'
         Paquete = "redes-cli"
         Destino = "contrato"
         Prueba = "aprobar_el_proyecto_con_observados_devuelve_e_state_observed"
-        Que = "responder al --dry-run de proyecto aprobar como si se hubiera aprobado (F15-14a)"
+        Que = "responder al --dry-run de proyecto aprobar como si se hubiera aprobado (F15-14a, F15-14b)"
+    },
+    @{
+        Nombre = "cli-guarda-sin-cambios"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '&& p\.revision != revision_on_disk'
+        Reemplazo = '&& true'
+        Paquete = "redes-cli"
+        Destino = "canal"
+        Prueba = "a_dry_run_review_writes_nothing_and_names_the_file_as_it_is"
+        Que = "reescribir el proyecto aunque el comando no lo cambio (F15-14b, D50)"
+    },
+    @{
+        Nombre = "cli-no-guarda-el-cambio"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '&& p\.revision != revision_on_disk'
+        Reemplazo = '&& false'
+        Paquete = "redes-cli"
+        Destino = "canal"
+        Prueba = "an_applied_review_is_saved_with_its_command"
+        Que = "no guardar el proyecto que un comando de revision cambio (F15-14b, D50)"
+    },
+    @{
+        Nombre = "cli-dry-run-sin-copia"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'let work: &mut Project = if dry \{'
+        Reemplazo = 'let work: &mut Project = if false {'
+        Paquete = "redes-cli"
+        Destino = "canal"
+        Prueba = "a_dry_run_review_writes_nothing_and_names_the_file_as_it_is"
+        Que = "aplicar el --dry-run sobre el proyecto abierto y guardarlo (F15-14b, D50)"
+    },
+    @{
+        Nombre = "cli-sobre-sin-efecto"
+        Archivo = "crates/redes-cli/src/observaciones.rs"
+        Patron = 'json!\(efecto\.estado_objeto\.map\(\|e\| e\.key\(\)\)\)'
+        Reemplazo = 'json!(None::<&str>)'
+        Paquete = "redes-cli"
+        Destino = "canal"
+        Prueba = "a_dry_run_review_writes_nothing_and_names_the_file_as_it_is"
+        Que = "no derivar del Efecto el estado del objeto en el sobre (F15-14b)"
+    },
+    @{
+        Nombre = "cli-pista-sin-mirar-el-proyecto"
+        Archivo = "crates/redes-cli/src/observaciones.rs"
+        Patron = 'ErrorCode::StateNotFound if p\.observaciones_de\(codigo\)\.is_some\(\) =>'
+        Reemplazo = 'ErrorCode::StateNotFound if false =>'
+        Paquete = "redes-cli"
+        Destino = "canal"
+        Prueba = "a_refused_review_leaves_the_file_byte_identical"
+        Que = "mandar a la lista de objetos a quien cerro una observacion que no existe (F15-14b)"
+    },
+    @{
+        Nombre = "validar-guardar-sin-commit"
+        Archivo = "crates/redes-cli/src/validar.rs"
+        Patron = '    if guardado \{'
+        Reemplazo = '    if false {'
+        Paquete = "redes-cli"
+        Destino = "validar"
+        Prueba = "los_umbrales_salen_del_archivo_y_se_pueden_guardar"
+        Que = "validar --guardar sin anotar el cambio: el guardado unico no lo escribe (F15-14b)"
+    },
+    @{
+        Nombre = "validar-dry-run-dice-guardado"
+        Archivo = "crates/redes-cli/src/validar.rs"
+        Patron = 'let guardado = args\.guardar && !dry;'
+        Reemplazo = 'let guardado = args.guardar;'
+        Paquete = "redes-cli"
+        Destino = "validar"
+        Prueba = "los_umbrales_salen_del_archivo_y_se_pueden_guardar"
+        Que = "decir umbrales_guardados en un --dry-run que no guarda (F15-14b)"
     }
 )
 

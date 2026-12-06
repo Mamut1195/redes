@@ -496,10 +496,11 @@ fn record_pieces(
             .to_string_lossy()
             .replace('\\', "/"),
     );
+    // The commit is the change; `run` saves it, the only place the CLI writes (F15-14b).
     p.commit(api::Comando::AsignarPiezasHorneadas {
         receta: loaded.name.clone(),
     });
-    redes_core::api::guardar(p, project_path).map_err(io)
+    Ok(())
 }
 
 fn read_given_sets(path: &Path) -> Result<Vec<ParamSet>, String> {

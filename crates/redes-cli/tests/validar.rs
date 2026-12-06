@@ -148,10 +148,11 @@ fn los_umbrales_salen_del_archivo_y_se_pueden_guardar() {
     assert_eq!(j["data"]["umbrales"]["separacion_horizontal_min_m"], 3.0);
 
     // --dry-run no guarda.
-    corre(
+    let (_, j) = corre(
         &["-p", &r, "--dry-run", "validar", "--reglas", a, "--guardar"],
         &d,
     );
+    assert_eq!(j["data"]["umbrales_guardados"], false, "{j}");
     let (_, j) = corre(&["-p", &r, "validar"], &d);
     assert_eq!(j["data"]["fuente_umbrales"], "referencia");
     // --guardar los deja en el proyecto.

@@ -769,9 +769,14 @@ el texto es obligatorio (`E_ARG_MISSING`).
   "cerrar_todas": "…"}`; las ids cerradas van en el sobre. `proyecto aprobar` exige cero
   pendientes (`E_STATE_PENDING`) y cero observados (`E_STATE_OBSERVED`) y anota
   `{"op": "aprobar_proyecto"}`; la regla vive en el núcleo, la misma para la CLI y la app.
+- Cada una de estas órdenes es un `Comando` que la CLI aplica por el canal de cambios del núcleo
+  (F15-14b, D50): si se rechaza, el `.redes` queda igual byte a byte; si se aplica, se guarda una
+  vez. Con `--dry-run` se aplica sobre una copia que no se guarda: el sobre dice lo que haría
+  (`data.estado`, `data.id`, `data.cerradas`, `data.dry_run: true`) y `project.revision` es la del
+  archivo, que no cambia.
 - **Sin autor (D2):** la observación solo guarda el usuario del sistema (`autor`, `autor_cierre`)
   si se arranca con `REDES_JOURNAL_USUARIO=1`, igual que el journal.
-- El proyecto se guarda como `redes.project/3`, la única versión que abre la app antes de v1
+- El proyecto se guarda como `redes.project/9`, la única versión que abre la app antes de v1
   (D10): un `.redes` de otra versión falla con `E_PROJ_SCHEMA` y se regenera reimportando la
   entrega (`redes proyecto nuevo` + `redes importar plan|dxf`). Un plan que no sea `redes.plan/1`
   falla con `E_FMT_VERSION`.

@@ -45,7 +45,8 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
   aristas conocidas solo encoge (F15-15b).
 - Un cambio del proyecto es un `Comando` de la lista cerrada (`base::Comando`, D46 P2, D49) y el journal guarda el comando
   completo; un `op` nuevo exige decisión del usuario. Lo nuevo entra por `api::aplicar`/`Sesion::aplicar` (F15-14a), que
-  deja el proyecto intacto si falla.
+  deja el proyecto intacto si falla. La CLI guarda en un solo sitio, al final de `run` y solo si la revisión subió
+  (F15-14b, D50); `--dry-run` trabaja sobre una copia que no se guarda.
 - La CLI y la app solo importan de `redes_core::api`, la fachada y capa de arriba del núcleo (F15-13, D48); lo que falte se
   reexporta en `api` elemento a elemento. `tests/facade_only.rs` de `redes-core` lo vigila, sin excepciones.
 - Un error del núcleo es un `RedesError` con un `ErrorCode` de la tabla de `redes_core::error`, que da
