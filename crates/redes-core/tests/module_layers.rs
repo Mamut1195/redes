@@ -297,3 +297,18 @@ fn modules_form_no_cycle_besides_the_known_upward_edges() {
         );
     }
 }
+
+#[test]
+fn the_facade_is_the_top_layer() {
+    let graph = module_graph();
+    assert!(has_edge(&graph, ("api", "model")), "no facade module `api`");
+    let below: Vec<_> = graph
+        .iter()
+        .filter(|(module, deps)| *module != "api" && deps.contains("api"))
+        .map(|(module, _)| module)
+        .collect();
+    assert!(
+        below.is_empty(),
+        "the facade `api` is the top layer (F15-13, D47), but these modules name it: {below:?}"
+    );
+}

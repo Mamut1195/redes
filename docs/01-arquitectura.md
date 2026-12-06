@@ -89,10 +89,17 @@ crates/
 | `view` | Cámara orbital, proyección, escena de primitivas ordenadas | `model`, `terrain` |
 | `envelope` | Sobre JSON de la CLI y diagnósticos | — |
 | `project_io` | Guardado atómico y carga con validación de esquema | `model`, `base` |
+| `api` | Fachada única (F15-13, D46, D48): la única puerta de la CLI y la app. En la raíz, el documento (`Project`, `Node`, `Link`, `Dato`…), el sobre, los errores y `abrir`/`guardar`; por área, `validar`, `perfil`, `cantidades`, `acta`, `exportar`, `escena` (con `escena::pase3d`), `terreno` (`curvas`, `calidad`, `suavizado`, `teselas`), `ortofoto`, `importar`, `catalogo`, `reimportar`, `diferencias`, `crs`, `familias`, `biblioteca` y `demos` | todos (capa de arriba: ninguno la nombra) |
 
 Las dependencias van hacia abajo (F15-15, D47): lo que `model` guarda pero pertenece a capas de arriba (versión del
 esquema, umbrales de validación, observaciones) vive en `base`, y `tests/module_layers.rs` lee las fuentes y falla si aparece
 un ciclo nuevo entre módulos; los que aún quedan están listados en esa prueba (F15-15b) y la lista solo puede encoger.
+`api` es la capa de arriba: la misma prueba falla si otro módulo del núcleo la nombra.
+
+La CLI y la app solo importan de `redes_core::api` (F15-13): `tests/facade_only.rs` lee `redes-cli/src`,
+`redes-app/src` y `redes-app/examples` y falla con cualquier ruta `redes_core::` que no pase por `api`. Las pruebas de
+integración de la CLI (`redes-cli/tests`) quedan fuera: arman proyectos de prueba (D48). Cuando ya nadie de fuera
+los use, el resto de módulos pasan a `pub(crate)` (F15-13d).
 
 `view` no dibuja: produce datos (`Vec<Prim>`). Por eso la app y `redes vista` (SVG) muestran
 **exactamente** lo mismo, y las pruebas verifican la escena sin GPU.

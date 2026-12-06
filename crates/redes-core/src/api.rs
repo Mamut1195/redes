@@ -1,0 +1,237 @@
+//! The single door to the engine (F15-13, docs/25 §2.1 A, D46).
+//!
+//! The CLI and the app import only from here (`tests/facade_only.rs` watches it); the rest of the
+//! modules close to `pub(crate)` once nobody outside needs them (F15-13d). This module is the top
+//! layer: it names the others and none of them names it (`tests/module_layers.rs`, D47).
+//!
+//! The root carries the document (`Project` and its objects), the envelope, the errors and the
+//! open/save pair; each submodule groups one area: reading (`validar`, `perfil`, `cantidades`,
+//! `acta`, `exportar`), drawing (`escena`, `terreno`, `ortofoto`), the delivered inputs
+//! (`importar`, `catalogo`, `reimportar`, `diferencias`, `crs`), the piece library
+//! (`biblioteca`, `familias`) and the demonstration projects (`demos`). The facade is named in
+//! Spanish like docs/25 (`abrir`, `escena`, later `Sesion` and `Comando`); the items it re-exports
+//! keep their own names (D48).
+
+pub use crate::VERSION;
+pub use crate::base::{Observacion, ReglasValidacion};
+pub use crate::envelope::{
+    Diagnostic, ENGINE_VERSION, ENVELOPE_SCHEMA, Envelope, Severity, exit, exit_for,
+};
+pub use crate::error::{ErrorCode, RedesError};
+pub use crate::export::revision_summary;
+pub use crate::geom::{P2, P3, closest_on_segment};
+pub use crate::model::{
+    COTA_SOLERA, Dato, ElementId, EstadoObjeto, EstadoProyecto, Link, NO_DECLARED_HEIGHTS, Node,
+    PipeDrawing, Project, SIN_DATO, journal_identity,
+};
+pub use crate::project_io::{load as abrir, save as guardar, store_pyramid_cache};
+pub use crate::redes_err;
+pub use crate::revision::ErrorRevision;
+pub use crate::undo::History;
+
+/// The project's own checks against the rules the user brings (D4: nothing is computed).
+pub mod validar {
+    pub use crate::validar::{
+        Hallazgo, Informe, REDES_REFERENCE, REGLAS, Severidad, regla_desconocida, rules_file_label,
+        validar,
+    };
+}
+
+/// Longitudinal profile of a run of pipes, read from the design.
+pub mod perfil {
+    pub use crate::perfil::{
+        Perfil, PerfilError, PozoPerfil, SurfaceLine, TramoPerfil, colector_de, desde_pozos,
+        desde_tramos,
+    };
+    pub use crate::surfaces::surface_colour_hex;
+}
+
+/// Quantities read from the design and the models, and the bill of components (D3, D24).
+pub mod cantidades {
+    pub use crate::breakdown::{
+        BREAKDOWN_SUFFIX, Component, bill_csv, object_breakdown, project_bill, quantity_text,
+    };
+    pub use crate::cantidades::{
+        GRID_OF_PROJECT_CRS, NO_DECLARED_DENSITY, a_csv, de_modelos, discrepancias, longitudes,
+        node_weight, pesos, por_familia, sin_peso, totales,
+    };
+}
+
+/// The review record (D2, D43).
+pub mod acta {
+    pub use crate::acta::{Acta, ahora};
+}
+
+/// Back to the CAD and to other viewers: DXF, GeoJSON and glTF.
+pub mod exportar {
+    pub use crate::export::{
+        CONTOUR_INDEX_LAYER, CONTOUR_INTERMEDIATE_LAYER, export_dxf_in, export_dxf_with_contours,
+        export_geojson_in,
+    };
+    pub use crate::gltf::{OpcionesGltf, contar_primitivas, exportar_glb};
+}
+
+/// Projected coordinate systems and reprojection (D25).
+pub mod crs {
+    pub use crate::crs::{
+        Crs, Reprojection, SUPPORTED, TRANSFORMATIONS, export_reprojection, latitude_longitude,
+    };
+}
+
+/// What is drawn: the painter's scene, the camera, the layers, the works window and the pieces.
+pub mod escena {
+    pub use crate::mallas::CachePiezas;
+    pub use crate::parts::{Material, Mesh, Parte};
+    pub use crate::piece_inputs::fallback_drawing_notes;
+    pub use crate::pipe_layout::{PieceKind, PipePieces, PipeSegment, drawn_axis_local};
+    pub use crate::seleccion::RejillaSeleccion;
+    pub use crate::view::{
+        Camera, Layers, ModelPiece, ModelPieces, Opciones, Prim, Scene, SurfaceOverlay, build,
+        build_opts, build_with_library, distant_link_lines, etiquetas, pieza_con_detalle,
+    };
+    pub use crate::works_window::{
+        DEFAULT_MARGIN_M, EDGE_LEVEL, Footprint, MAX_MARGIN_M, PieceExtent, TRANSLUCENT_ALPHA,
+        WorksMask, WorksStyle, WorksVisible, footprints,
+    };
+
+    /// The 3D pass with depth: draw plan, budgets and detail by distance (F21-11).
+    pub mod pase3d {
+        pub use crate::scene_lod::{Focus, SceneDetail, reduced_model};
+        pub use crate::scene3d::{
+            DrawPlan, GPU_BUDGET, INSTANCE_BYTES, LOD_BOX, LOD_FULL, LOD_SIMPLE, LodMemory,
+            PlacedModel, PlanOptions, Scene, VERTEX_BYTES, plan_with, px_per_metre,
+        };
+    }
+}
+
+/// The terrain and the other surfaces: model, look, tiles, contours, quality and smoothing.
+pub mod terreno {
+    pub use crate::surfaces::{SURFACE_OPACITY, SurfaceImport, surface_colour};
+    pub use crate::terrain::{
+        SurfacePoint, Survey, SurveyChain, SurveyPoint, SurveyPoints, Terrain, VerticalDatum,
+    };
+    pub use crate::terrain_lod::{LodView, SelectedTile, TerrainPyramid};
+    pub use crate::terrain_look::{
+        GPU_UNIFORM_FLOATS, Ramp, SINGLE_COLOUR, TerrainLook, terrain_height_range,
+    };
+
+    /// Contour lines (F21-05).
+    pub mod curvas {
+        pub use crate::terrain_contours::{
+            ContourOverlay, ContourSet, ContourSettings, INDEX_EVERY, INDEX_OPACITY,
+            INDEX_WIDTH_PX, INTERMEDIATE_OPACITY, INTERMEDIATE_WIDTH_PX, INTERVALS_M, LINE_COLOUR,
+            MIN_INTERVAL_M, SEGMENT_BYTES, gpu_segments, labels, shows_intermediate,
+        };
+    }
+
+    /// Survey quality: sparse zones, spikes and repeated points.
+    pub mod calidad {
+        pub use crate::terrain_quality::{
+            DEFAULT_DENSITY_CELL_M, DEFAULT_MAX_EDGE_M, DEFAULT_SAME_PLACE_M, DEFAULT_SPIKE_M,
+            MAX_EDGE_STEPS_M, QualityOptions, SPARSE_COLOUR, SPARSE_OPACITY, SparseMask,
+            SurveyQuality, WARNING_CODES, assess,
+        };
+    }
+
+    /// Drawn smoothing of the terrain (presentation only).
+    pub mod suavizado {
+        pub use crate::terrain_smoothing::{
+            MAX_OFFSET_FRACTION, MAX_OFFSET_M, MIN_SPLIT_EDGE_M, SmoothedSize, choose_smoothed,
+            is_smoothed_key, node_of_key, smoothed_key, smoothed_tile_chunks, smoothing_lift,
+        };
+    }
+
+    /// Terrain tiles and their GPU residency.
+    pub mod teselas {
+        pub use crate::terrain_tiles::{
+            TERRAIN_TOLERANCE_PX, TERRAIN_TRIANGLE_BUDGET, TILE_VERTEX_BYTES, TileChunk,
+            TileResidency, UPLOAD_CAP, chunks_bytes, lod_view, order_by_focus, parents,
+            selected_triangles, split_budget, tile_cache_budget, tile_chunks, tiles_to_draw,
+            uploads_this_frame,
+        };
+    }
+}
+
+/// The orthophoto: import, tile file and selection by distance (F21-03).
+pub mod ortofoto {
+    pub use crate::ortho_file::{OrthoStore, PhotoTile, Rgba, RgbaImage, SLOT_PX, halve};
+    pub use crate::ortho_lod::{
+        PhotoView, SLOT_BYTES, index_cells, index_size, order_for_loading, photo_slots,
+        select_photo_tiles,
+    };
+    pub use crate::orthophoto::{OrthoRequest, PhotoSettings, WARNING_CODES, import_orthophoto};
+}
+
+/// What other applications deliver: plan, own DXF, survey and LAS cloud (D5, D18).
+pub mod importar {
+    pub use crate::ingest::{EPOCH_MIX, SourceCrs, import_dxf_from, import_plan, import_plan_from};
+    pub use crate::las::{LasOptions, ThinningRule};
+    pub use crate::survey::{WARNING_CODES, import_survey, import_terrain, on_import_stage};
+}
+
+/// The manufacturer's catalogue `redes.catalogo/1` (D22).
+pub mod catalogo {
+    pub use crate::catalogue::{
+        AssignedCatalogue, Assignment, NO_MANUFACTURER_SPEC, Network, catalogue_of_link,
+        catalogue_of_node, check_declared_network, import_catalogue, parse_catalogue,
+    };
+}
+
+/// A new delivery of the same network over the project (D9).
+pub mod reimportar {
+    pub use crate::reimportar::{Formato, Informe, preparar};
+}
+
+/// Differences between two projects.
+pub mod diferencias {
+    pub use crate::diff::{Clase, Opciones, a_csv, comparar};
+}
+
+/// Families of objects and their sheets.
+pub mod familias {
+    pub use crate::families::{AttrType, Category, Value, caps, families, family};
+    pub use crate::family_sheet::{
+        INDEX_FILE, NO_SHEET, SHEETS_DIR, Sheet, SheetIndex, WHOLE_FAMILY, find_sheet,
+        sheets_dir_from,
+    };
+}
+
+/// The piece library: models, baking with Blender, breakdowns and the shared library (D14–D16,
+/// D24, F20-13).
+pub mod biblioteca {
+    pub use crate::bake::{
+        CACHE_DIR, EXTRAS_PREFIX, LoadedRecipe, ORIGIN_DESIGN, ORIGIN_NONE, ORIGIN_RECIPE,
+        ORIGIN_RECIPE_CITED, ORIGIN_RECIPE_UNSOURCED, ORIGIN_RIM_MINUS_INVERT, ORIGINS_EXTRA,
+        ParamSet, ParamSource, Placement, SPEC_EXTRA, Unanchored, baked_entry, cached_blend,
+        cached_breakdown, cached_glb, model_placement, node_connections, origin_is_sourced,
+        piece_anchors, piece_library_line, piece_origins, piece_source,
+    };
+    pub use crate::biblioteca::{
+        ANCLA_SOLERA, Biblioteca, Entrada, Expectativa, Gravedad, anclar_conexiones, anclas_de_glb,
+        anclas_normalizadas, aplicar, aplicar_a, cantidades_glb, color_sugerido, leer_glb,
+        mesh_objects, normalizar_glb, revisar, triangulos_de_glb,
+    };
+    pub use crate::gltf::{Vertice, glb_desde_vertices};
+    pub use crate::shared_library::{
+        CatalogueSet, SHARED_LIBRARY_ENV, catalogue_sets, unreadable_manifest, valve_sets,
+    };
+    pub use crate::user_piece::{
+        Problem, check_user_breakdown, invalid_breakdown_reason, missing_breakdown_reason,
+    };
+}
+
+/// Demonstration projects and synthetic benches (feature `demos`, F15-07).
+#[cfg(feature = "demos")]
+pub mod demos {
+    pub use crate::demo::{plantilla, project};
+    pub use crate::demo_cadena::cadena;
+    pub use crate::demo_catalog::{catalogo, catalogo_completo};
+    pub use crate::demo_city::ciudad;
+    pub use crate::demo_las::{LasCrs, LasLayout, LasSite, write_site_las};
+    pub use crate::demo_orthophoto::{SYNTHETIC_NOTE, write_synthetic};
+    pub use crate::demo_surface::add_proposed_surface;
+    pub use crate::demo_terrain::{
+        BENCH_SEED, BenchSurvey, SITE_CRS, bench_network_plan, bench_survey, query_points,
+        row_link_codes, write_grid_json,
+    };
+}

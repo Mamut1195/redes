@@ -6,10 +6,12 @@
 //! EPANET, Excel) con [`ingest`], lo guarda como documento con procedencia y estado de revisión
 //! ([`model`]), lo dibuja ([`view`]) y lo devuelve al CAD ([`export`]).
 //!
-//! ```
-//! use redes_core::{demo, export::revision_summary};
+//! La CLI y la app entran solo por la fachada [`api`] (F15-13).
 //!
-//! let proyecto = demo::project().unwrap();
+//! ```
+//! use redes_core::api::{demos, revision_summary};
+//!
+//! let proyecto = demos::project().unwrap();
 //! let (pendientes, aprobados, observados) = revision_summary(&proyecto);
 //! assert!(pendientes + aprobados + observados == proyecto.count());
 //! ```
@@ -21,6 +23,7 @@
 )]
 
 pub mod acta;
+pub mod api;
 pub mod atomic_file;
 pub mod bake;
 pub mod base;
@@ -101,11 +104,3 @@ pub mod zone;
 
 /// Versión del motor (la misma del crate).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-
-pub mod prelude {
-    pub use crate::envelope::Envelope;
-    pub use crate::families::{FAMILIES, FamilyDef, Value, family};
-    pub use crate::geom::{Bbox, P2, P3};
-    pub use crate::model::{Dato, ElementId, EstadoObjeto, EstadoProyecto, Link, Node, Project};
-    pub use crate::view::{Camera, Scene};
-}
