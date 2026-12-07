@@ -411,7 +411,8 @@ enum ImportarCmd {
         crs: SourceCrsArgs,
     },
     /// Carga una entrega nueva (plan o DXF de Redes) sobre el proyecto sin perder la revisión:
-    /// empareja por código, conserva estados y observaciones e informa altas, bajas y cambios.
+    /// empareja por código, conserva estados, observaciones y el modelo de biblioteca, devuelve a
+    /// pendiente el aprobado cuyo diseño cambió e informa altas, bajas y cambios.
     Reimportar(reimportar::ReimportarArgs),
 }
 
@@ -493,20 +494,22 @@ enum BibliotecaCmd {
         #[arg(long, conflicts_with = "carpeta")]
         compartida: bool,
     },
-    /// Asigna un modelo de la biblioteca a unos objetos (por código) o a los de una familia y
+    /// Asigna un modelo de la biblioteca a unos nodos (por código) o a los de una familia y
     /// les pasa sus medidas.
     ///
-    /// Escribe `modelo` en cada objeto y, en `datos`, el volumen y el área que mide el `.glb`, con
+    /// Escribe `modelo` en cada nodo y, en `datos`, el volumen y el área que mide el `.glb`, con
     /// la fuente `modelo:<id>`; lo que el `.glb` no mide no se escribe, y no escribe peso: el
     /// modelo no trae densidad (D26). No pisa un dato que venga de otra fuente: lo avisa. Las
     /// anclas del modelo solo cambian el dibujo: el tubo se ve entrar por su puerto y sus vértices
-    /// siguen siendo los del diseño (D46 P1).
+    /// siguen siendo los del diseño (D46 P1). `importar reimportar` conserva el modelo en los
+    /// objetos que siguen con la misma familia (F18-10).
     Aplicar {
         /// Identificador de la pieza en `biblioteca.json`.
         #[arg(long)]
         modelo: String,
-        /// Código de un objeto al que se aplica; se repite para varios (como el selector del
-        /// inspector).
+        /// Código de un nodo al que se aplica; se repite para varios (como el selector del
+        /// inspector). Un tramo no lleva modelo a mano: se dibuja con la pieza que hornea su
+        /// receta (`biblioteca hornear`).
         #[arg(long = "codigo", conflicts_with_all = ["familia", "subtipo"])]
         codigos: Vec<String>,
         /// Familia a la que se aplica (`agua.valvula`, `saneamiento.pozo`…).

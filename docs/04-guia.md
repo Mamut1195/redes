@@ -753,9 +753,10 @@ D55): `{"op": "reimportar", "archivo": {"ruta": "plan-v2.json", "huella": {"byte
 "blake3": "…"}}, "formato": "plan", "aceptar_bajas": false, "tolerancia_pos": 0.01,
 "tolerancia_cota": 0.001}`, y la revisión del proyecto sube en uno; las altas, bajas, cambiados y reiniciados van en el sobre. Un proyecto
 **aprobado** pasa a `en_revision` si cambió el diseño. Se conservan el terreno (salvo que la entrega
-traiga uno), el entorno, la biblioteca y el modelo 3D asignado con `biblioteca aplicar` (y sus datos
-con fuente `modelo:<id>`); si el modelo movía los extremos de los tramos a sus anclas, vuelva a
-ejecutar `biblioteca aplicar` tras reimportar.
+traiga uno), el entorno, la biblioteca y, en cada objeto que sigue con la misma familia, el modelo 3D
+de `biblioteca aplicar` o de `biblioteca hornear` y sus datos con fuente `modelo:<id>`, aunque su
+diseño haya cambiado; no cuenta como cambio (F18-10, D64). Un objeto que vuelve con otra familia lo
+pierde, y una pieza horneada cuyo parámetro cambió se apunta de nuevo con `biblioteca hornear`.
 
 ### 5.3 Revisar
 
@@ -1359,7 +1360,8 @@ redes -p x.redes biblioteca aplicar --modelo valvula --familia agua.valvula --su
 redes -p x.redes cantidades --grupo despiece
 ```
 
-`biblioteca aplicar --codigo VL-101 --codigo VL-102` asigna la pieza solo a esos objetos, como el
+`biblioteca aplicar --codigo VL-101 --codigo VL-102` asigna la pieza solo a esos nodos (el código de un
+tramo da `E_ARG_INVALID`: un tramo se dibuja con la pieza que hornea su receta, D64), como el
 selector «Modelos de la biblioteca» del inspector; los dos anotan el mismo `asignar_modelo` en el
 journal y se deshacen igual (F15-14e). Si la pieza declara anclas `entrada`/`salida`, el tubo se
 dibuja naciendo en ellas, pero sus vértices no se mueven: el `.redes`, el DXF y las cantidades

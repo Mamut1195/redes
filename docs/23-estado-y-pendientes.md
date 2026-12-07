@@ -47,7 +47,7 @@ Sin validar en CAD real: el DXF de F12-08 (no hubo `ezdxf`); abrir una demo expo
 Pendientes menores conocidos de F13 (no bloquean F14):
 
 - `redes acta` e `importar reimportar` solo están en la CLI: no tienen botón en la app.
-- Reimportar no conserva el modelo de `biblioteca aplicar`: tras reimportar hay que volver a aplicarlo (F18-10; desde F15-14e las anclas son solo de dibujo y no hay vértices que reaplicar).
+- (hecho 07/12, F18-10, D64 pendiente de ratificar) Reimportar conserva el modelo de `biblioteca aplicar`/`hornear` y sus datos `modelo:<id>` en cada objeto que sigue con la misma familia; `biblioteca aplicar --codigo` con el código de un tramo da `E_ARG_INVALID` en vez de `E_STATE_NOT_FOUND`.
 - Cada reimportación añade una entrada a `fuentes` aunque la entrega sea idéntica.
 - La escena `--snap` no permite seleccionar un tramo (no se puede capturar el inspector con un objeto elegido).
 

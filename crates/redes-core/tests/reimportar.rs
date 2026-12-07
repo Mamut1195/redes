@@ -403,3 +403,102 @@ fn una_entrega_ilegible_no_toca_el_proyecto() {
     assert_eq!(p.revision, rev);
     assert_eq!(revision_de(&p), antes);
 }
+
+const LIBRARY: &str = "biblioteca.json";
+const MANIFEST: &str = r#"{"schema":"redes.biblioteca/1","piezas":[
+    {"id":"pozo-tipo","familia":"saneamiento.pozo","archivo":"pozo.glb","escala":1.0,
+     "triangulos":12,"dimensiones_m":[1.2,1.2,2.0],"bytes":640,"volumen_m3":2.0,"area_m2":9.0}]}"#;
+
+/// `revisado` with the library model on its three manholes, as `biblioteca aplicar` leaves it,
+/// and a baked piece on CL-1, as `biblioteca hornear` leaves it.
+fn con_modelos(nombre: &str) -> Project {
+    let mut p = revisado(nombre);
+    let library = redes_core::sources::FuentesMemoria::new().con(LIBRARY, MANIFEST);
+    let asignar = Comando::AsignarModelo {
+        modelo: Some("pozo-tipo".into()),
+        codigos: vec!["PZ-1".into(), "PZ-2".into(), "PZ-3".into()],
+        familia: None,
+        subtipo: None,
+        biblioteca: LIBRARY.into(),
+    };
+    redes_core::api::aplicar_con(&mut p, asignar, &library).unwrap();
+    p.links
+        .iter_mut()
+        .find(|l| l.code == "CL-1")
+        .unwrap()
+        .modelo = Some("tubo-horneado".into());
+    p
+}
+
+fn modelo(p: &Project, codigo: &str) -> Option<String> {
+    p.node_by_code(codigo)
+        .map(|n| n.modelo.clone())
+        .or_else(|| p.link_by_code(codigo).map(|l| l.modelo.clone()))
+        .unwrap()
+}
+
+#[test]
+fn reimportar_conserva_el_modelo_de_biblioteca_de_lo_que_sigue() {
+    let mut p = con_modelos("modelo");
+    let ruta = escribir("modelo-b", &plan(2498.1, false, "SWMM"));
+    let inf = reimportar(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &ruta,
+        Formato::Plan,
+        &Opciones::default(),
+        true,
+    )
+    .unwrap();
+    let _ = std::fs::remove_file(&ruta);
+
+    for codigo in ["PZ-1", "PZ-2"] {
+        assert_eq!(modelo(&p, codigo).as_deref(), Some("pozo-tipo"), "{codigo}");
+        let volumen = &p.node_by_code(codigo).unwrap().datos["volumen_m3"];
+        assert_eq!(volumen.fuente, "modelo:pozo-tipo", "{codigo}");
+    }
+    assert_eq!(
+        modelo(&p, "CL-1").as_deref(),
+        Some("tubo-horneado"),
+        "a link whose design changed keeps its piece"
+    );
+    assert!(p.node_by_code("PZ-3").is_none(), "what leaves, leaves");
+    assert_eq!(modelo(&p, "PZ-4"), None, "a new object has no model");
+    assert!(
+        inf.cambiados.iter().all(|c| c.codigo == "CL-1"),
+        "the model is not a design change: {:?}",
+        inf.cambiados
+    );
+}
+
+#[test]
+fn un_objeto_que_vuelve_de_otra_familia_pierde_el_modelo() {
+    let mut p = con_modelos("modelo-familia");
+    let otra = plan(2498.4, true, "SWMM").replacen(
+        r#""codigo": "PZ-2", "familia": "saneamiento.pozo", "subtipo": "inspeccion""#,
+        r#""codigo": "PZ-2", "familia": "agua.valvula", "subtipo": "reduccion_presion""#,
+        1,
+    );
+    let ruta = escribir("modelo-familia-b", &otra);
+    reimportar(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &ruta,
+        Formato::Plan,
+        &Opciones::default(),
+        true,
+    )
+    .unwrap();
+    let _ = std::fs::remove_file(&ruta);
+
+    assert_eq!(modelo(&p, "PZ-2"), None);
+    assert!(
+        p.node_by_code("PZ-2")
+            .unwrap()
+            .datos
+            .values()
+            .all(|d| !d.fuente.starts_with("modelo:"))
+    );
+    assert_eq!(modelo(&p, "PZ-1").as_deref(), Some("pozo-tipo"));
+    assert_eq!(modelo(&p, "CL-1").as_deref(), Some("tubo-horneado"));
+}

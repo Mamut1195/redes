@@ -129,9 +129,7 @@ impl<'a> Targets<'a> {
             Targets::Codes(codes) => codes
                 .iter()
                 .map(|typed| {
-                    let n = p
-                        .node_by_code(typed)
-                        .ok_or_else(|| redes_err!(StateNotFound, "no existe el objeto {typed}"))?;
+                    let n = p.node_by_code(typed).ok_or_else(|| not_a_node(p, typed))?;
                     if n.family != piece.familia {
                         return Err(redes_err!(
                             ArgInvalid,
@@ -162,6 +160,19 @@ impl<'a> Targets<'a> {
                     .collect())
             }
         }
+    }
+}
+
+/// Why a code takes no library model: a link draws the piece its recipe bakes, never one picked
+/// by hand (D64); any other code names no object.
+fn not_a_node(p: &Project, typed: &str) -> RedesError {
+    match p.link_by_code(typed) {
+        Some(l) => redes_err!(
+            ArgInvalid,
+            "{} es un tramo: `biblioteca aplicar` asigna modelos a nodos; un tramo se dibuja con la pieza que hornea su receta (`biblioteca hornear`)",
+            l.code
+        ),
+        None => redes_err!(StateNotFound, "no existe el objeto {typed}"),
     }
 }
 
@@ -402,6 +413,31 @@ mod tests {
             assert_eq!(e.code(), expected, "{comando:?}: {e}");
             assert_eq!(serde_json::to_string(&q).unwrap(), original, "{comando:?}");
         }
+    }
+
+    #[test]
+    fn a_link_code_is_told_apart_from_a_code_that_names_nothing() {
+        let p = crate::demo::project().unwrap();
+        let link = p.links[0].code.clone();
+        let mut q = p.clone();
+        let e =
+            aplicar_con(&mut q, assign(vec![link.clone()], None, None), &library()).unwrap_err();
+        assert_eq!(e.code(), ErrorCode::ArgInvalid, "{e}");
+        assert!(
+            e.to_string().contains(&format!("{link} es un tramo")),
+            "{e}"
+        );
+        let e = aplicar_con(
+            &mut q,
+            assign(vec!["NO-EXISTE".into()], None, None),
+            &library(),
+        )
+        .unwrap_err();
+        assert_eq!(e.code(), ErrorCode::StateNotFound, "{e}");
+        assert!(
+            e.to_string().contains("no existe el objeto NO-EXISTE"),
+            "{e}"
+        );
     }
 
     #[test]

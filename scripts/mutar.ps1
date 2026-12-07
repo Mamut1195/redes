@@ -240,6 +240,32 @@ $mutaciones = @(
         Destino = "reimportar"
         Prueba = "las_bajas_con_revision_no_se_pierden_en_silencio"
         Que = "dar de baja en silencio objetos con revision (F13-06)"
+    },    @{
+        Nombre = "reimportar-pierde-modelo"
+        Archivo = "crates/redes-core/src/reimportar.rs"
+        Patron = 'n\.modelo = n\.modelo\.take\(\)\.or_else\(\|\| v\.modelo\.clone\(\)\);'
+        Reemplazo = 'n.modelo = n.modelo.take();'
+        Destino = "reimportar"
+        Prueba = "reimportar_conserva_el_modelo_de_biblioteca_de_lo_que_sigue"
+        Que = "perder al reimportar el modelo de biblioteca aplicar de un nodo que sigue (F18-10, D64)"
+    },
+    @{
+        Nombre = "reimportar-modelo-solo-nodos"
+        Archivo = "crates/redes-core/src/reimportar.rs"
+        Patron = 'l\.modelo = l\.modelo\.take\(\)\.or_else\(\|\| v\.modelo\.clone\(\)\);'
+        Reemplazo = 'l.modelo = l.modelo.take();'
+        Destino = "reimportar"
+        Prueba = "reimportar_conserva_el_modelo_de_biblioteca_de_lo_que_sigue"
+        Que = "perder al reimportar la pieza horneada de un tramo que sigue (F18-10, D64)"
+    },
+    @{
+        Nombre = "reimportar-modelo-de-otra-familia"
+        Archivo = "crates/redes-core/src/reimportar.rs"
+        Patron = 'p\.node_by_code\(&n\.code\)\.filter\(\|v\| v\.family == n\.family\)'
+        Reemplazo = 'p.node_by_code(&n.code)'
+        Destino = "reimportar"
+        Prueba = "un_objeto_que_vuelve_de_otra_familia_pierde_el_modelo"
+        Que = "dejar la pieza de un pozo en el objeto que vuelve como valvula (F18-10, D64)"
     },
     @{
         # Prueba de la biblioteca (src/project_io.rs): sin `Destino`, el binario lib corre primero.
@@ -4515,8 +4541,7 @@ $mutaciones = @(
         Paquete = "redes-cli"
         Destino = "esquema"
         Que = "dejar fuera del catalogo los avisos que emite biblioteca hornear (F15-16)"
-    },
-    @{
+    },    @{
         Nombre = "deshacer-sin-superficies"
         Archivo = "crates/redes-core/src/undo.rs"
         Patron = 'surfaces\.put\(p, side\);'
@@ -4659,6 +4684,13 @@ $mutaciones = @(
         Reemplazo = 'if false {'
         Prueba = "a_refused_assignment_leaves_the_project_as_it_was"
         Que = "poner a un objeto la pieza de otra familia desde el inspector (F15-14e)"
+    },    @{
+        Nombre = "aplicar-modelo-tramo"
+        Archivo = "crates/redes-core/src/session/presentation.rs"
+        Patron = 'Some\(l\) => redes_err!\(\s*ArgInvalid,'
+        Reemplazo = 'Some(l) => redes_err!(StateNotFound,'
+        Prueba = "a_link_code_is_told_apart_from_a_code_that_names_nothing"
+        Que = "decir que no existe un tramo al que se pide un modelo de biblioteca (F18-10, D64)"
     },
     @{
         Nombre = "modelo-sin-biblioteca-en-el-proyecto"

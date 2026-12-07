@@ -204,3 +204,83 @@ fn el_esquema_lista_reimportar_y_su_codigo() {
     assert!(codigos.contains("E_STATE_BAJAS_CON_REVISION"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The model stored for `codigo` in the project file, as `biblioteca aplicar` saved it.
+fn modelo_guardado(dir: &Path, codigo: &str) -> Option<String> {
+    let doc: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("p.redes")).unwrap()).unwrap();
+    doc["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["code"] == codigo)
+        .map(|n| n["modelo"].as_str().unwrap_or_default().to_string())
+}
+
+/// F18-10: reimporting keeps the library model of every object that stays; a link code is told
+/// apart from an unknown one when a model is assigned by hand (D64).
+#[test]
+fn reimportar_conserva_el_modelo_de_biblioteca() {
+    let dir = tempdir("reimportar-modelo");
+    std::fs::write(dir.join("v1.json"), plan(&[PZ1, PZ2, &cl1(2498.4)])).unwrap();
+    std::fs::write(dir.join("v2.json"), plan(&[PZ2])).unwrap();
+    let p = |extra: &[&str]| {
+        let args: Vec<&str> = ["-p", "p.redes"].iter().chain(extra).copied().collect();
+        corre(&args, &dir)
+    };
+    let nuevo = [
+        "proyecto",
+        "nuevo",
+        "--nombre",
+        "R",
+        "--crs",
+        "EPSG:32717",
+        "--salida",
+        "p.redes",
+    ];
+    assert_eq!(corre(&nuevo, &dir).0, 0);
+    assert_eq!(p(&["importar", "plan", "--archivo", "v1.json"]).0, 0);
+    let pozo = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tools/blender/piloto/37056d44cdd368ace53e6914e24ced02.glb");
+    let (c, v) = corre(
+        &[
+            "biblioteca",
+            "importar",
+            "--glb",
+            pozo.to_str().unwrap(),
+            "--familia",
+            "saneamiento.pozo",
+            "--nombre",
+            "pozo_piloto",
+            "--carpeta",
+            dir.to_str().unwrap(),
+        ],
+        &dir,
+    );
+    assert_eq!(c, 0, "{v}");
+    let id = v["data"]["id"].as_str().unwrap().to_string();
+    let aplicar = |codigo: &str| p(&["biblioteca", "aplicar", "--modelo", &id, "--codigo", codigo]);
+    for codigo in ["PZ-1", "PZ-2"] {
+        let (c, v) = aplicar(codigo);
+        assert_eq!(c, 0, "{v}");
+    }
+    let (c, v) = aplicar("CL-1");
+    assert_eq!(v["diagnostics"][0]["code"], "E_ARG_INVALID", "{v}");
+    assert_ne!(c, 0);
+    assert!(
+        v["diagnostics"][0]["message"]
+            .as_str()
+            .is_some_and(|m| m.contains("CL-1 es un tramo")),
+        "{v}"
+    );
+    assert_eq!(
+        aplicar("NO-EXISTE").1["diagnostics"][0]["code"],
+        "E_STATE_NOT_FOUND"
+    );
+
+    let (c, v) = p(&["importar", "reimportar", "--archivo", "v2.json"]);
+    assert_eq!(c, 0, "{v}");
+    assert_eq!(modelo_guardado(&dir, "PZ-2").as_deref(), Some(id.as_str()));
+    assert_eq!(modelo_guardado(&dir, "PZ-1"), None, "what leaves, leaves");
+    let _ = std::fs::remove_dir_all(&dir);
+}

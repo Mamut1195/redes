@@ -10,6 +10,7 @@
 //!   **pendiente** (se aprobó otra cosa). Un observado sigue observado y un pendiente, pendiente;
 //! - un cambio que solo toca la **procedencia** de un dato (`datos.X.fuente`, p. ej. porque el
 //!   archivo de origen se llama distinto) se informa pero no reinicia la aprobación;
+//! - el modelo de biblioteca y sus medidas siguen al objeto que la entrega conserva (F18-10);
 //! - **alta** → entra pendiente;
 //! - **baja** → desaparece del modelo; si tenía revisión (aprobado, observado u observaciones) no
 //!   se pierde en silencio: el informe la trae completa y [`Informe::bloqueo`] exige aceptarla.
@@ -19,6 +20,7 @@
 
 use crate::error::RedesError;
 use crate::redes_err;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::Serialize;
@@ -153,7 +155,7 @@ pub fn preparar(
         Formato::Plan => ingest::import_plan_from(&mut entrega, fuentes, archivo, &given)?,
         Formato::Dxf => ingest::import_dxf_from(&mut entrega, fuentes, archivo, &given)?,
     };
-    conservar_biblioteca(p, &mut entrega);
+    keep_library_presentation(p, &mut entrega);
 
     let op = diff::Opciones {
         solo: Some(Clase::Diseno),
@@ -313,25 +315,30 @@ fn trasladar(
     (nuevo, Some(c))
 }
 
-/// Lo que puso `biblioteca aplicar` (el modelo 3D y sus medidas con fuente `modelo:<id>`) no es
-/// del diseño: se traslada a la entrega si esta no lo trae, para que no cuente como cambio.
-fn conservar_biblioteca(p: &Project, entrega: &mut Project) {
-    let de_modelo = |d: &Dato| d.fuente.starts_with("modelo:");
+/// The library model (`biblioteca aplicar`, `biblioteca hornear`) and the data it measures, with
+/// source `modelo:<id>`, are presentation, not design (D46 P1): they follow every object the
+/// delivery keeps, so they do not count as a change. An object that comes back as another family
+/// is another object and loses them (D64).
+fn keep_library_presentation(p: &Project, entrega: &mut Project) {
     for n in entrega.nodes.iter_mut() {
-        if let Some(v) = p.node_by_code(&n.code) {
-            if n.modelo.is_none() {
-                n.modelo = v.modelo.clone();
-            }
-            for (k, d) in v.datos.iter().filter(|(_, d)| de_modelo(d)) {
-                n.datos.entry(k.clone()).or_insert_with(|| d.clone());
-            }
+        if let Some(v) = p.node_by_code(&n.code).filter(|v| v.family == n.family) {
+            n.modelo = n.modelo.take().or_else(|| v.modelo.clone());
+            keep_model_data(&v.datos, &mut n.datos);
         }
     }
     for l in entrega.links.iter_mut() {
-        if let Some(v) = p.link_by_code(&l.code) {
-            for (k, d) in v.datos.iter().filter(|(_, d)| de_modelo(d)) {
-                l.datos.entry(k.clone()).or_insert_with(|| d.clone());
-            }
+        if let Some(v) = p.link_by_code(&l.code).filter(|v| v.family == l.family) {
+            l.modelo = l.modelo.take().or_else(|| v.modelo.clone());
+            keep_model_data(&v.datos, &mut l.datos);
         }
+    }
+}
+
+fn keep_model_data(before: &BTreeMap<String, Dato>, delivered: &mut BTreeMap<String, Dato>) {
+    for (k, d) in before
+        .iter()
+        .filter(|(_, d)| d.fuente.starts_with("modelo:"))
+    {
+        delivered.entry(k.clone()).or_insert_with(|| d.clone());
     }
 }
