@@ -3806,12 +3806,75 @@ $mutaciones = @(
     }
     @{
         Nombre = "inspector-longitud-en-planta"
-        Archivo = "crates/redes-app/src/main.rs"
-        Patron = '\("longitud 3D", format!\("\{length:\.2\} m"\)\),'
-        Reemplazo = '("longitud 3D", format!("{:.2} m", l.length_2d())),'
-        Prueba = "the_inspector_gives_the_3d_grid_length_and_the_plan_one"
-        Paquete = "redes-app"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
+        Patron = 'measured_3d\(Some\(format!\("\{length:\.2\} m"\)\), FROM_DECLARED_VERTICES_3D\)'
+        Reemplazo = 'measured_3d(Some(format!("{:.2} m", l.length_2d())), FROM_DECLARED_VERTICES_3D)'
+        Prueba = "the_3d_length_is_measured_on_the_declared_vertices_and_the_declared_one_stays_beside"
+        Paquete = "redes-core"
         Que = "dar en el inspector la longitud en planta como 3D (RD-M5)"
+    }
+    @{
+        Nombre = "inspector-longitud-declarada-oculta"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
+        Patron = 'rows\.extend\(declared_lengths\(p, l\)\);'
+        Reemplazo = 'let _ = declared_lengths(p, l);'
+        Prueba = "the_3d_length_is_measured_on_the_declared_vertices_and_the_declared_one_stays_beside"
+        Paquete = "redes-core"
+        Que = "callar en el inspector la longitud que declara la entrega (F18-03)"
+    }
+    @{
+        Nombre = "inspector-diez-atributos"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
+        Patron = 'rows\.sort_by_key\(\|r\| r\.value\.is_none\(\)\);'
+        Reemplazo = 'rows.sort_by_key(|r| r.value.is_none()); rows.truncate(10);'
+        Prueba = "every_registry_attribute_is_listed_declared_first_with_unit_and_source"
+        Paquete = "redes-core"
+        Que = "volver a mostrar solo los diez primeros atributos de la familia (F18-03)"
+    }
+    @{
+        Nombre = "inspector-atributo-sin-fuente"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
+        Patron = 'source: value\.as_ref\(\)\.map\(\|_\| source\.to_string\(\)\),'
+        Reemplazo = 'source: None,'
+        Prueba = "every_registry_attribute_is_listed_declared_first_with_unit_and_source"
+        Paquete = "redes-core"
+        Que = "mostrar un atributo declarado sin su fuente (F18-03)"
+    }
+    @{
+        Nombre = "inspector-tapa-de-dibujo"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
+        Patron = '"cota_tapa" => Some\(n\.cota_tapa\(\)\),'
+        Reemplazo = '"cota_tapa" => Some(Some(n.z_rim)),'
+        Prueba = "the_heights_and_the_nominal_diameter_are_read_from_the_model_fields"
+        Paquete = "redes-core"
+        Que = "dar como atributo la cota de tapa de dibujo que la entrega no trajo (F18-03, F12-03)"
+    }
+    @{
+        Nombre = "inspector-fuente-adivinada"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
+        Patron = '\(Some\(f\), None\) => format!'
+        Reemplazo = '(Some(f), _) => format!'
+        Prueba = "the_only_network_delivery_names_the_source_of_every_declared_attribute"
+        Paquete = "redes-core"
+        Que = "atribuir los atributos a la primera entrega cuando hay varias (D63)"
+    }
+    @{
+        Nombre = "inspector-sin-linea-de-fuente"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = '\.filter\(\|s\| Some\(\*s\) != next_source\)'
+        Reemplazo = '.filter(|_| false)'
+        Prueba = "the_inspector_lists_every_attribute_of_a_manhole_and_a_pipe_like_the_cli"
+        Paquete = "redes-app"
+        Que = "callar en el inspector la fuente de los atributos y de las longitudes (F18-03)"
+    }
+    @{
+        Nombre = "inspector-tramo-sin-atributos"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = 'attribute_rows\(api::inspector::link_attributes\(&s\.project, l\), right\)'
+        Reemplazo = 'right'
+        Prueba = "the_inspector_lists_every_attribute_of_a_manhole_and_a_pipe_like_the_cli"
+        Paquete = "redes-app"
+        Que = "no listar los atributos del tramo en el inspector (F18-03)"
     }
     @{
         Nombre = "peso-sin-fuente-de-densidad"

@@ -559,3 +559,141 @@ fn the_inspector_weighs_a_component_like_the_bill_of_materials() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The text of the element keyed `key` in the last frame.
+fn shown(rt: &Runtime<State>, key: &str) -> String {
+    rt.elements()
+        .into_iter()
+        .find(|e| e.key.as_deref() == Some(key))
+        .and_then(|e| e.text)
+        .unwrap_or_else(|| panic!("{key} in the inspector"))
+}
+
+fn inspector_of(path: &Path, code: &str) -> Runtime<State> {
+    let mut st = State::open(api::abrir(path).unwrap(), Some(path.to_path_buf()), None);
+    st.sel = Some(code.to_string());
+    let mut rt = runtime(st);
+    rt.frame(1.0 / 60.0);
+    rt
+}
+
+/// A sloped sewer pipe with heights that are data, a declared length and two attributes, and the
+/// manhole at its start with a wall thickness: the water chain is the realistic project.
+fn chain_with_a_declared_pipe(dir: &Path) -> (PathBuf, String, String) {
+    let mut p = api::demos::cadena().unwrap();
+    let from_a_manhole = |l: &api::Link| {
+        !l.deleted
+            && api::familias::Family::SewerPipe.is(&l.family)
+            && p.node(l.from)
+                .is_some_and(|n| api::familias::Family::Manhole.is(&n.family))
+    };
+    let code = p
+        .links
+        .iter()
+        .find(|l| from_a_manhole(l))
+        .unwrap()
+        .code
+        .clone();
+    let link = p.links.iter_mut().find(|l| l.code == code).unwrap();
+    link.sin_dato.clear();
+    let start = link.path[0];
+    let mut end = start;
+    end.x += 30.0;
+    end.z -= 4.0;
+    link.path = vec![start, end];
+    link.attrs
+        .insert("material".into(), api::familias::Value::Text("PVC".into()));
+    link.attrs
+        .insert("espesor_pared".into(), api::familias::Value::Num(0.0127));
+    link.datos.insert(
+        "longitud_origen".into(),
+        api::Dato {
+            valor: 31.5,
+            unidad: "m".into(),
+            fuente: "SWMM (cedros.inp)".into(),
+        },
+    );
+    let (pipe, from) = (link.code.clone(), link.from);
+    let manhole = p.nodes.iter_mut().find(|n| n.id == from).unwrap();
+    assert!(api::familias::Family::Manhole.is(&manhole.family));
+    manhole
+        .attrs
+        .insert("espesor_pared".into(), api::familias::Value::Num(0.15));
+    let manhole = manhole.code.clone();
+    (saved_at(&p, dir), manhole, pipe)
+}
+
+/// F18-03: the inspector lists every attribute of the family of a manhole and of a pipe, with its
+/// unit and its source or `—`; the pipe's 3D length is measured on its declared vertices and the
+/// declared length stays beside it, uncorrected; and what `objeto lista` also gives is the same.
+#[test]
+fn the_inspector_lists_every_attribute_of_a_manhole_and_a_pipe_like_the_cli() {
+    let dir = tempdir("inspector-completo");
+    let (path, manhole, pipe) = chain_with_a_declared_pipe(&dir);
+    let p = api::abrir(&path).unwrap();
+    let source = api::inspector::delivery_source(&p);
+    let listed = redes(&["-p", path.to_str().unwrap(), "objeto", "lista"]);
+    let cli = |code: &str| {
+        listed["data"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|o| o["codigo"] == code)
+            .unwrap()
+            .clone()
+    };
+
+    let rt = inspector_of(&path, &manhole);
+    let n = p.node_by_code(&manhole).unwrap();
+    for a in &api::familias::family(&n.family).unwrap().attrs {
+        let key = format!("attr-{}", a.key);
+        assert!(rt.find(&key).is_some(), "{key} of the manhole");
+    }
+    assert_eq!(shown(&rt, "attr-espesor_pared"), "0.15 m");
+    assert_eq!(shown(&rt, "attr-profundidad"), api::SIN_DATO);
+    let sources: Vec<String> = rt
+        .elements()
+        .into_iter()
+        .filter(|e| {
+            e.key
+                .as_deref()
+                .is_some_and(|k| k.starts_with("attr-fuente-"))
+        })
+        .filter_map(|e| e.text)
+        .collect();
+    assert_eq!(
+        sources,
+        vec![format!("fuente: {source}")],
+        "one source line per run"
+    );
+    let row = cli(&manhole);
+    let invert = row["cota_solera"].as_f64().unwrap();
+    assert_eq!(shown(&rt, "attr-cota_solera"), format!("{invert} m"));
+
+    let rt = inspector_of(&path, &pipe);
+    let l = p.link_by_code(&pipe).unwrap();
+    for a in &api::familias::family(&l.family).unwrap().attrs {
+        let key = format!("attr-{}", a.key);
+        assert!(rt.find(&key).is_some(), "{key} of the pipe");
+    }
+    assert_eq!(shown(&rt, "attr-material"), "PVC");
+    assert_eq!(shown(&rt, "attr-espesor_pared"), "0.013 m");
+    assert_eq!(shown(&rt, "longitud-longitud_3d"), "30.27 m");
+    assert_eq!(
+        shown(&rt, "longitud-fuente-longitud_3d"),
+        format!("fuente: {}", api::inspector::FROM_DECLARED_VERTICES_3D)
+    );
+    assert_eq!(shown(&rt, "longitud-datos.longitud_origen"), "31.5 m");
+    assert_eq!(
+        shown(&rt, "longitud-fuente-datos.longitud_origen"),
+        "fuente: SWMM (cedros.inp)"
+    );
+    let row = cli(&pipe);
+    assert_eq!(
+        shown(&rt, "longitud-longitud_planta"),
+        format!("{:.2} m", row["longitud_m"].as_f64().unwrap())
+    );
+    let from = p.node(l.from).unwrap();
+    assert_eq!(shown(&rt, "tramo-desde"), from.code);
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -1,0 +1,389 @@
+//! What the inspector lists of one object (F18-03, D63): every attribute of its family with its
+//! unit and its source, the link's own fields, and the link's lengths with where each one comes
+//! from. It reads the design: nothing is computed but the geometry of the declared vertices, and
+//! a value the delivery did not bring stays `None` (shown `—`), never filled (D4).
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use crate::families::{AttrDef, Value, family};
+use crate::model::{Dato, Link, Node, Project, SIN_DATO};
+
+/// One line of the sheet. `value` carries its unit; `None` when the delivery did not bring it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SheetRow {
+    /// Stable name of the row: the attribute's key, or the field's.
+    pub key: String,
+    pub label: String,
+    pub value: Option<String>,
+    /// Where the value comes from; `None` when there is no value.
+    pub source: Option<String>,
+}
+
+impl SheetRow {
+    /// The value as the inspector writes it: `—` when there is none.
+    pub fn value_text(&self) -> String {
+        self.value.clone().unwrap_or_else(|| SIN_DATO.to_string())
+    }
+}
+
+/// Source of a declared attribute when the project holds more than one network delivery, or none:
+/// the model keeps no per-attribute provenance, so the app does not guess which file it was (D63).
+pub const SOME_DELIVERY: &str = "la entrega (ver Procedencia del proyecto)";
+/// Where the 3D length comes from: the declared vertices, nothing else (D30).
+pub const FROM_DECLARED_VERTICES_3D: &str = "3D de los vértices declarados";
+/// Where the plan length comes from.
+pub const FROM_DECLARED_VERTICES_PLAN: &str = "planta de los vértices declarados";
+/// Label of a length the delivery declared; shown beside the measured ones, never corrected.
+pub const DECLARED_LENGTH: &str = "longitud declarada";
+
+/// The inputs that are not a network: a survey, a cloud, a catalogue or an orthophoto.
+const NOT_A_NETWORK: [&str; 4] = ["topografia", "las", "catalogo", "ortofoto"];
+/// Where a delivery may declare a link's length: its family attribute and two data keys
+/// (`skills/redes-ingesta/references/plan.md`: `datos.longitud_origen`).
+const DECLARED_LENGTH_DATA: [&str; 2] = ["longitud", "longitud_origen"];
+const LENGTH_ATTRIBUTE: &str = "longitud";
+
+/// The delivery a declared attribute came from (D63): the only network delivery of the project,
+/// as `App (archivo)` like a `Dato` source, or [`SOME_DELIVERY`] when there are several or none.
+pub fn delivery_source(p: &Project) -> String {
+    let mut networks = p
+        .fuentes
+        .iter()
+        .filter(|f| !NOT_A_NETWORK.contains(&f.formato.as_str()));
+    match (networks.next(), networks.next()) {
+        (Some(f), None) => format!("{} ({})", f.app, file_name(&f.archivo)),
+        _ => SOME_DELIVERY.to_string(),
+    }
+}
+
+fn file_name(path: &str) -> String {
+    Path::new(path)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(path)
+        .to_string()
+}
+
+/// Every attribute of the node's family, the declared ones first; then any the delivery brought
+/// that the registry does not list. The heights the model keeps in its own fields are read there.
+pub fn node_attributes(p: &Project, n: &Node) -> Vec<SheetRow> {
+    attribute_rows(p, &n.family, &n.attrs, |key| node_field(n, key))
+}
+
+/// Every attribute of the link's family, like [`node_attributes`].
+pub fn link_attributes(p: &Project, l: &Link) -> Vec<SheetRow> {
+    attribute_rows(p, &l.family, &l.attrs, |key| link_field(l, key))
+}
+
+/// The attributes the model stores in a field of its own and not in `attrs`.
+fn node_field(n: &Node, key: &str) -> Option<Option<f64>> {
+    match key {
+        "cota_terreno" => Some(n.cota_terreno()),
+        "cota_tapa" => Some(n.cota_tapa()),
+        "cota_solera" => Some(n.cota_solera()),
+        _ => None,
+    }
+}
+
+fn link_field(l: &Link, key: &str) -> Option<Option<f64>> {
+    (key == "diametro_nominal").then(|| l.dn().map(f64::from))
+}
+
+fn attribute_rows(
+    p: &Project,
+    family_key: &str,
+    attrs: &BTreeMap<String, Value>,
+    field: impl Fn(&str) -> Option<Option<f64>>,
+) -> Vec<SheetRow> {
+    let source = delivery_source(p);
+    let defs = family(family_key).map_or(&[][..], |f| f.attrs.as_slice());
+    let mut rows: Vec<SheetRow> = defs
+        .iter()
+        .map(|a| {
+            let value = match field(a.key) {
+                Some(stored) => stored.map(|v| with_unit(&number(v), a)),
+                None => attrs.get(a.key).map(|v| value_with_unit(v, a)),
+            };
+            row(a.key, a.label, value, &source)
+        })
+        .collect();
+    rows.extend(
+        attrs
+            .iter()
+            .filter(|(k, _)| !defs.iter().any(|a| a.key == k.as_str()))
+            .map(|(k, v)| row(k, k, Some(plain(v)), &source)),
+    );
+    rows.sort_by_key(|r| r.value.is_none());
+    rows
+}
+
+fn row(key: &str, label: &str, value: Option<String>, source: &str) -> SheetRow {
+    SheetRow {
+        key: key.to_string(),
+        label: label.to_string(),
+        source: value.as_ref().map(|_| source.to_string()),
+        value,
+    }
+}
+
+fn value_with_unit(v: &Value, a: &AttrDef) -> String {
+    match v {
+        Value::Num(_) | Value::Int(_) => with_unit(&plain(v), a),
+        _ => plain(v),
+    }
+}
+
+fn with_unit(number: &str, a: &AttrDef) -> String {
+    match a.unit.symbol() {
+        "" => number.to_string(),
+        unit => format!("{number} {unit}"),
+    }
+}
+
+fn plain(v: &Value) -> String {
+    match v {
+        Value::Num(x) => number(*x),
+        Value::Int(i) => i.to_string(),
+        Value::Bool(true) => "sí".to_string(),
+        Value::Bool(false) => "no".to_string(),
+        Value::Text(t) => t.clone(),
+    }
+}
+
+/// Up to three decimals, without trailing zeros: the value as declared, not rounded to a step.
+fn number(x: f64) -> String {
+    let text = format!("{x:.3}");
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    if text == "-0" { "0" } else { text }.to_string()
+}
+
+/// The link's own fields: its ends, how many vertices its path declares and the inverts it
+/// declares at each end (D27: not taken from the manholes).
+pub fn link_fields(p: &Project, l: &Link) -> Vec<SheetRow> {
+    let source = delivery_source(p);
+    let code_of = |id| p.node(id).map(|n| n.code.clone());
+    let metres = |z: Option<f64>| z.map(|z| format!("{z:.3} m"));
+    [
+        ("desde", "desde", code_of(l.from)),
+        ("hasta", "hasta", code_of(l.to)),
+        ("vertices", "vértices", Some(l.path.len().to_string())),
+        (
+            "cota_solera_inicio",
+            "solera inicio",
+            metres(l.cota_solera_inicio),
+        ),
+        ("cota_solera_fin", "solera fin", metres(l.cota_solera_fin)),
+    ]
+    .into_iter()
+    .map(|(key, label, value)| row(key, label, value, &source))
+    .collect()
+}
+
+/// The link's lengths (D30, F18-03): the 3D one along the declared vertices when their heights
+/// are data, the plan one, and every length the delivery declared, side by side and none
+/// corrected. The measured one that is data goes first.
+pub fn link_lengths(p: &Project, l: &Link) -> Vec<SheetRow> {
+    let plan = SheetRow {
+        key: "longitud_planta".into(),
+        label: "longitud en planta".into(),
+        value: Some(format!("{:.2} m", l.length_2d())),
+        source: Some(FROM_DECLARED_VERTICES_PLAN.into()),
+    };
+    let mut rows = match l.length_3d_from_data() {
+        Ok(length) => vec![
+            measured_3d(Some(format!("{length:.2} m")), FROM_DECLARED_VERTICES_3D),
+            plan,
+        ],
+        Err(why) => vec![plan, measured_3d(None, why)],
+    };
+    rows.extend(declared_lengths(p, l));
+    rows
+}
+
+/// A missing 3D length still says why: its source line carries the reason.
+fn measured_3d(value: Option<String>, source: &str) -> SheetRow {
+    SheetRow {
+        key: "longitud_3d".into(),
+        label: "longitud 3D".into(),
+        value,
+        source: Some(source.into()),
+    }
+}
+
+fn declared_lengths(p: &Project, l: &Link) -> Vec<SheetRow> {
+    let attribute = l.num(LENGTH_ATTRIBUTE).map(|v| SheetRow {
+        key: format!("attrs.{LENGTH_ATTRIBUTE}"),
+        label: DECLARED_LENGTH.into(),
+        value: Some(format!("{} m", number(v))),
+        source: Some(delivery_source(p)),
+    });
+    let data = DECLARED_LENGTH_DATA.iter().filter_map(|key| {
+        let d: &Dato = l.datos.get(*key)?;
+        Some(SheetRow {
+            key: format!("datos.{key}"),
+            label: DECLARED_LENGTH.into(),
+            value: Some(format!("{} {}", number(d.valor), d.unidad)),
+            source: Some(d.fuente.clone()),
+        })
+    });
+    attribute.into_iter().chain(data).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geom::P3;
+    use crate::model::Fuente;
+
+    fn chain() -> Project {
+        crate::demo_cadena::cadena().unwrap()
+    }
+
+    fn a_manhole(p: &Project) -> Node {
+        p.nodes
+            .iter()
+            .find(|n| crate::family_key::Family::Manhole.is(&n.family))
+            .unwrap()
+            .clone()
+    }
+
+    fn a_link(p: &Project) -> Link {
+        p.links.iter().find(|l| !l.deleted).unwrap().clone()
+    }
+
+    #[test]
+    fn the_only_network_delivery_names_the_source_of_every_declared_attribute() {
+        let mut p = chain();
+        assert_eq!(delivery_source(&p), "Redes (cadena-demo.json)");
+        p.fuentes.push(Fuente {
+            app: "SWMM".into(),
+            archivo: "C:/entregas/otra.inp".into(),
+            formato: "swmm".into(),
+            ..Default::default()
+        });
+        assert_eq!(delivery_source(&p), SOME_DELIVERY);
+        p.fuentes.retain(|f| f.formato != "plan");
+        assert_eq!(delivery_source(&p), "SWMM (otra.inp)");
+    }
+
+    #[test]
+    fn every_registry_attribute_is_listed_declared_first_with_unit_and_source() {
+        let p = chain();
+        let mut n = a_manhole(&p);
+        n.attrs.insert("espesor_pared".into(), Value::Num(0.15));
+        n.attrs
+            .insert("material".into(), Value::Text("hormigón".into()));
+        n.attrs.insert("de_otra_app".into(), Value::Bool(true));
+        let rows = node_attributes(&p, &n);
+        let def = family(&n.family).unwrap();
+        for a in &def.attrs {
+            assert!(rows.iter().any(|r| r.key == a.key), "{} listed", a.key);
+        }
+        let outside_registry = n.attrs.keys().filter(|k| def.attr(k).is_none()).count();
+        assert!(outside_registry >= 1);
+        assert_eq!(rows.len(), def.attrs.len() + outside_registry);
+        let declared = rows.iter().take_while(|r| r.value.is_some()).count();
+        assert!(rows[declared..].iter().all(|r| r.value.is_none()));
+        let by_key = |k: &str| rows.iter().find(|r| r.key == k).unwrap();
+        assert_eq!(by_key("espesor_pared").value.as_deref(), Some("0.15 m"));
+        assert_eq!(by_key("material").value.as_deref(), Some("hormigón"));
+        assert_eq!(by_key("de_otra_app").value.as_deref(), Some("sí"));
+        assert_eq!(
+            by_key("espesor_pared").source.as_deref(),
+            Some("Redes (cadena-demo.json)")
+        );
+        let missing = rows.iter().find(|r| r.value.is_none()).unwrap();
+        assert_eq!(missing.source, None);
+        assert_eq!(missing.value_text(), SIN_DATO);
+    }
+
+    #[test]
+    fn the_heights_and_the_nominal_diameter_are_read_from_the_model_fields() {
+        let p = chain();
+        let mut n = a_manhole(&p);
+        n.sin_dato = vec![crate::model::COTA_TAPA.into()];
+        n.z_invert = 2500.125;
+        n.attrs.insert("cota_solera".into(), Value::Num(1.0));
+        let rows = node_attributes(&p, &n);
+        let by_key = |k: &str| rows.iter().find(|r| r.key == k).unwrap();
+        assert_eq!(by_key("cota_solera").value.as_deref(), Some("2500.125 m"));
+        assert_eq!(
+            by_key("cota_tapa").value,
+            None,
+            "a missing rim is not the drawing height"
+        );
+        let mut l = a_link(&p);
+        l.d_mm = 160;
+        l.sin_dato.clear();
+        let rows = link_attributes(&p, &l);
+        let dn = rows.iter().find(|r| r.key == "diametro_nominal").unwrap();
+        assert_eq!(dn.value.as_deref(), Some("160 mm"));
+        l.sin_dato.push(crate::model::DIAMETRO_NOMINAL.into());
+        let rows = link_attributes(&p, &l);
+        let dn = rows.iter().find(|r| r.key == "diametro_nominal").unwrap();
+        assert_eq!(dn.value, None);
+    }
+
+    #[test]
+    fn the_3d_length_is_measured_on_the_declared_vertices_and_the_declared_one_stays_beside() {
+        let p = chain();
+        let mut l = a_link(&p);
+        l.sin_dato.clear();
+        let start = l.path[0];
+        l.path = vec![start, P3::new(start.x + 30.0, start.y, start.z - 4.0)];
+        l.datos.insert(
+            "longitud_origen".into(),
+            Dato {
+                valor: 31.5,
+                unidad: "m".into(),
+                fuente: "SWMM (cedros.inp)".into(),
+            },
+        );
+        l.attrs.insert("longitud".into(), Value::Num(29.0));
+        let rows = link_lengths(&p, &l);
+        assert_eq!(rows[0].label, "longitud 3D");
+        assert_eq!(rows[0].value.as_deref(), Some("30.27 m"));
+        assert_eq!(rows[0].source.as_deref(), Some(FROM_DECLARED_VERTICES_3D));
+        assert_eq!(rows[1].value.as_deref(), Some("30.00 m"));
+        assert_eq!(rows[1].source.as_deref(), Some(FROM_DECLARED_VERTICES_PLAN));
+        assert_eq!(rows[2].label, DECLARED_LENGTH);
+        assert_eq!(rows[2].value.as_deref(), Some("29 m"));
+        assert_eq!(rows[3].value.as_deref(), Some("31.5 m"));
+        assert_eq!(rows[3].source.as_deref(), Some("SWMM (cedros.inp)"));
+        assert_eq!(rows.len(), 4);
+
+        l.sin_dato.push(crate::model::COTA_SOLERA.into());
+        let rows = link_lengths(&p, &l);
+        assert_eq!(rows[0].label, "longitud en planta");
+        assert_eq!(rows[1].value, None);
+        assert_eq!(
+            rows[1].source.as_deref(),
+            Some(crate::model::NO_DECLARED_HEIGHTS)
+        );
+    }
+
+    #[test]
+    fn the_link_fields_name_its_ends_and_its_declared_inverts() {
+        let p = chain();
+        let mut l = a_link(&p);
+        l.cota_solera_inicio = Some(2500.5);
+        l.cota_solera_fin = None;
+        let rows = link_fields(&p, &l);
+        let from = p.nodes.iter().find(|n| n.id == l.from).unwrap();
+        assert_eq!(rows[0].value.as_deref(), Some(from.code.as_str()));
+        assert_eq!(rows[2].value, Some(l.path.len().to_string()));
+        assert_eq!(rows[3].value.as_deref(), Some("2500.500 m"));
+        assert_eq!(rows[4].value, None);
+        assert_eq!(rows[4].source, None);
+    }
+
+    #[test]
+    fn numbers_keep_three_decimals_at_most_without_trailing_zeros() {
+        assert_eq!(number(1.2), "1.2");
+        assert_eq!(number(160.0), "160");
+        assert_eq!(number(0.0004), "0");
+        assert_eq!(number(-0.0001), "0");
+        assert_eq!(number(2.12345), "2.123");
+    }
+}

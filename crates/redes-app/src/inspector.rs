@@ -2,6 +2,7 @@
 //! the project. It shows and reviews; it never edits the design (D12).
 
 use super::*;
+use redes_core::api::inspector::SheetRow;
 
 pub(crate) fn panel(s: &State) -> El {
     let right = col()
@@ -65,7 +66,7 @@ fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
             right = right.child(kv("peso", weight).key("inspector-peso"));
         }
     }
-    attribute_rows(n, right)
+    attribute_rows(api::inspector::node_attributes(&s.project, n), right)
 }
 
 /// Approve and observe buttons, and nothing else: the review does not edit the design.
@@ -122,31 +123,87 @@ fn imported_data_rows(datos: &std::collections::BTreeMap<String, api::Dato>, mut
     right = right
         .child(el().h(6.0))
         .child(section("Datos importados (no calculados)"));
-    for (k, d) in datos {
-        right = right.child(kv(k, format!("{:.2} {} · {}", d.valor, d.unidad, d.fuente)));
+    let rows: Vec<SheetRow> = datos
+        .iter()
+        .map(|(k, d)| SheetRow {
+            key: k.clone(),
+            label: k.clone(),
+            value: Some(format!("{:.2} {}", d.valor, d.unidad)),
+            source: Some(d.fuente.clone()),
+        })
+        .collect();
+    right.children(sheet_rows(&rows, IMPORTED_DATUM))
+}
+
+/// Prefix of the keys of the imported data rows.
+pub(crate) const IMPORTED_DATUM: &str = "dato";
+
+/// Every attribute of the family (F18-03): the declared ones with their unit and source, then
+/// the ones the delivery did not bring, as `—`.
+fn attribute_rows(rows: Vec<SheetRow>, mut right: El) -> El {
+    if rows.is_empty() {
+        return right;
+    }
+    let declared = rows.iter().filter(|r| r.value.is_some()).count();
+    let (with_value, without_value) = rows.split_at(declared);
+    right = right
+        .child(el().h(6.0))
+        .child(section(&format!(
+            "Atributos ({declared} de {} declarados)",
+            rows.len()
+        )))
+        .children(sheet_rows(with_value, ATTRIBUTE));
+    if !without_value.is_empty() {
+        right = right
+            .child(
+                text("sin dato en el origen")
+                    .key("attr-sin-dato")
+                    .font(type_::LABEL)
+                    .color(DIM),
+            )
+            .children(sheet_rows(without_value, ATTRIBUTE));
     }
     right
 }
 
-fn attribute_rows(n: &api::Node, mut right: El) -> El {
-    let Some(def) = family(&n.family) else {
-        return right;
-    };
-    right = right.child(el().h(6.0)).child(section("Atributos"));
-    for a in def.attrs.iter().take(10) {
-        let v = n
-            .attrs
-            .get(a.key)
-            .map(|v| match v {
-                api::familias::Value::Num(x) => format!("{x:.3}"),
-                api::familias::Value::Int(x) => x.to_string(),
-                api::familias::Value::Bool(b) => b.to_string(),
-                api::familias::Value::Text(t) => t.clone(),
-            })
-            .unwrap_or_else(|| "—".into());
-        right = right.child(kv(a.label, format!("{v} {}", a.unit.symbol())));
+/// Prefix of the keys of the attribute rows: `attr-<clave>` is the value, `attr-fuente-<clave>`
+/// the source line after it.
+pub(crate) const ATTRIBUTE: &str = "attr";
+/// Prefix of the keys of the link's length rows.
+pub(crate) const LENGTH: &str = "longitud";
+/// Prefix of the keys of the link's own fields.
+pub(crate) const LINK_FIELD: &str = "tramo";
+
+/// Label and value per row; after each run of rows with one source, that source once, so a long
+/// source does not push the values out of the panel.
+fn sheet_rows(rows: &[SheetRow], prefix: &str) -> Vec<El> {
+    let mut out = Vec::new();
+    for (i, r) in rows.iter().enumerate() {
+        out.push(
+            row()
+                .w_full()
+                .justify_between()
+                .gap(8.0)
+                .child(text(r.label.clone()).font(type_::LABEL).color(DIM))
+                .child(
+                    text(r.value_text())
+                        .key(format!("{prefix}-{}", r.key))
+                        .font(type_::MONO_CAPTION)
+                        .color(INK),
+                ),
+        );
+        let next_source = rows.get(i + 1).and_then(|n| n.source.as_deref());
+        if let Some(source) = r.source.as_deref().filter(|s| Some(*s) != next_source) {
+            out.push(
+                text(format!("fuente: {source}"))
+                    .key(format!("{prefix}-fuente-{}", r.key))
+                    .font(type_::LABEL)
+                    .color(DIM)
+                    .wrap(),
+            );
+        }
     }
-    right
+    out
 }
 
 fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
@@ -176,14 +233,15 @@ fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
             l.dn()
                 .map(|d| format!("{d} mm"))
                 .unwrap_or_else(|| redes_core::api::SIN_DATO.to_string()),
+        ))
+        .children(sheet_rows(
+            &api::inspector::link_lengths(&s.project, l),
+            LENGTH,
         ));
-    for (label, value) in length_rows(l) {
-        right = right.child(kv(label, value));
-    }
     let cotas = l.cotas_trazado();
     right = right
         .child(
-            text(length_note(l))
+            text(length_note())
                 .key("inspector-longitud-nota")
                 .font(type_::LABEL)
                 .color(DIM)
@@ -197,6 +255,10 @@ fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
                 || redes_core::api::SIN_DATO.to_string(),
                 |r| format!("{} · {}", r.value.key(), r.source),
             ),
+        ))
+        .children(sheet_rows(
+            &api::inspector::link_fields(&s.project, l),
+            LINK_FIELD,
         ));
     if let Some(reason) = l.line_reason() {
         right = right.child(kv("dibujo", reason.to_string()));
@@ -209,7 +271,7 @@ fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
     if !l.datos.is_empty() {
         right = imported_data_rows(&l.datos, right);
     }
-    right
+    attribute_rows(api::inspector::link_attributes(&s.project, l), right)
 }
 
 /// With nothing selected: how to move around, and the project with its provenance.

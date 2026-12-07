@@ -1416,28 +1416,11 @@ fn weight_row(n: &redes_core::api::Node) -> Option<String> {
     })
 }
 
-/// The link's lengths (D30): the main one first, 3D when its heights are data, and the plan one.
-fn length_rows(l: &redes_core::api::Link) -> [(&'static str, String); 2] {
-    let plan = format!("{:.2} m", l.length_2d());
-    match l.length_3d_from_data() {
-        Ok(length) => [
-            ("longitud 3D", format!("{length:.2} m")),
-            ("longitud en planta", plan),
-        ],
-        Err(_) => [
-            ("longitud en planta", plan),
-            ("longitud 3D", redes_core::api::SIN_DATO.to_string()),
-        ],
-    }
-}
-
-/// What the lengths measure, and why there is no 3D one when there is not.
-fn length_note(l: &redes_core::api::Link) -> String {
+/// What the measured lengths are: grid lengths, without a scale factor. Why a link has no 3D
+/// length goes on that row's source line.
+fn length_note() -> String {
     let grid = redes_core::api::cantidades::GRID_OF_PROJECT_CRS;
-    match l.length_3d_from_data() {
-        Ok(_) => format!("longitudes {grid}, sin factor de escala"),
-        Err(why) => format!("longitud {grid}, sin factor de escala; sin 3D: {why}"),
-    }
+    format!("longitudes medidas {grid}, sin factor de escala")
 }
 
 fn section(t: &str) -> El {
@@ -3422,32 +3405,10 @@ mod tests {
         list.iter().map(|s| s.to_string()).collect()
     }
 
-    /// D30: a sloped link shows its 3D grid length first with the plan one beside it; without
-    /// heights that are data, the plan one alone, and the note says why.
+    /// D30: the lengths the inspector measures are grid lengths (the rows: `object_sheet`).
     #[test]
-    fn the_inspector_gives_the_3d_grid_length_and_the_plan_one() {
-        let p = redes_core::api::demos::catalogo().unwrap();
-        let mut l = p.links.iter().find(|l| !l.deleted).unwrap().clone();
-        l.sin_dato.clear();
-        let start = l.path[0];
-        let mut end = start;
-        end.x += 30.0;
-        end.z -= 4.0;
-        l.path = vec![start, end];
-        let rows = super::length_rows(&l);
-        assert_eq!(rows[0], ("longitud 3D", "30.27 m".to_string()));
-        assert_eq!(rows[1], ("longitud en planta", "30.00 m".to_string()));
-        assert!(super::length_note(&l).contains("de cuadrícula (CRS del proyecto)"));
-
-        l.sin_dato.push(redes_core::api::COTA_SOLERA.into());
-        let rows = super::length_rows(&l);
-        assert_eq!(rows[0], ("longitud en planta", "30.00 m".to_string()));
-        assert_eq!(rows[1], ("longitud 3D", "—".to_string()));
-        assert!(
-            super::length_note(&l).contains(redes_core::api::NO_DECLARED_HEIGHTS),
-            "{}",
-            super::length_note(&l)
-        );
+    fn the_inspector_says_the_measured_lengths_are_grid_lengths() {
+        assert!(super::length_note().contains("de cuadrícula (CRS del proyecto)"));
     }
 
     /// D26: no weight without a declared density, and the declared one names its source.

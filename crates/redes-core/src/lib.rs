@@ -71,6 +71,7 @@ pub mod ingest;
 pub mod las;
 pub mod mallas;
 pub mod model;
+pub mod object_sheet;
 pub mod ortho_file;
 pub mod ortho_lod;
 pub mod orthophoto;

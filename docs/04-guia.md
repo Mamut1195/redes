@@ -234,6 +234,16 @@ ninguna la cubre dice «sin ficha». Las fichas se buscan en `docs/familias/fich
 ejecutable (el paquete las trae) o en la carpeta actual y sus padres; sin ventana (`--snap`) la
 línea muestra el archivo igual. La ficha orienta: la app no corrige nada con ella.
 
+**Atributos** (F18-03, D63): al final del inspector de un nodo o de un tramo, «Atributos (N de M
+declarados)» lista todos los atributos de su familia: primero los que trajo la entrega, con su unidad
+y una línea «fuente: …» tras cada grupo de una misma fuente (la entrega de red del proyecto como
+«App (archivo)», o «la entrega (ver Procedencia del proyecto)» si hay varias); después, bajo «sin
+dato en el origen», los que no trajo, con —. Las cotas de terreno, tapa y solera y el DN se leen
+del mismo dato que «Geometría». El tramo da además sus extremos (desde, hasta), sus vértices y las
+soleras que declara en cada extremo, y sus longitudes con su origen: la 3D «de los vértices
+declarados» (o — y por qué), la de planta y, al lado, cada longitud que declara la entrega
+(datos.longitud_origen…) con su fuente. Ninguna se corrige; compararlas es de edes validar.
+
 **City context:** cuando el proyecto trae `entorno` (calles y manzanas), la capa **Edificios**
 permite apagarlo para ver las redes bajo la ciudad. Los pozos se dibujan como rombos de tamaño
 fijo para que sigan visibles en planta general.

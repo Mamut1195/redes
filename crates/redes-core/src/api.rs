@@ -75,6 +75,15 @@ pub mod cantidades {
     };
 }
 
+/// What the inspector lists of one object: its attributes, fields and lengths with their source
+/// (F18-03, D63).
+pub mod inspector {
+    pub use crate::object_sheet::{
+        DECLARED_LENGTH, FROM_DECLARED_VERTICES_3D, FROM_DECLARED_VERTICES_PLAN, SOME_DELIVERY,
+        SheetRow, delivery_source, link_attributes, link_fields, link_lengths, node_attributes,
+    };
+}
+
 /// The review record (D2, D43).
 pub mod acta {
     pub use crate::acta::Acta;

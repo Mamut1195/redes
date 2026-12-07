@@ -749,13 +749,19 @@ Por dónde seguir:
    repartir por archivos: 05b toca la CLI y la ingesta; 13d y 02 tocan casi todo el núcleo (mejor
    solos y al final).
 3. Capturas pendientes del consejo: `out/rd-i2/`, `out/rd-i3-i5-i7/`, `out/rd-i8-m5-f15-11b/`,
-   `out/rd-m7/`, `out/f15-09/`, `out/rd-i7b-i7c-m10/`, `out/f15-14c/`, `out/f15-14e/`, `out/f15-11d/` (sus LEEME dicen
+   `out/rd-m7/`, `out/f15-09/`, `out/rd-i7b-i7c-m10/`, `out/f15-14c/`, `out/f15-14e/`, `out/f15-11d/`, `out/f18-03/` (sus LEEME dicen
    «pendiente del consejo»; en `f15-14e` decidir si el pozo piloto necesita anclas genéricas
    `entrada`/`salida`).
 4. Seguimientos: RD-I7d, RD-I7e, RD-M10b; `W_GLB_PESADO` aún recomienda `--gpu3d`; los avisos
    `W_TOPO_*` no llegan a los diagnósticos de un lote; pruebas inestables con la máquina cargada
    (`banco_20k_tramos_dentro_del_umbral`, `concurrent_publishers_keep_each_others_pieces`).
 5. Después de F15: F18 → F19 → F22 → F16 (docs/18 §Orden de fases vigente).
+   F18-03 (inspector completo) se hizo por adelantado el 07/12: todos los atributos de la familia con
+   unidad y fuente, longitudes del tramo con su origen y la declarada al lado, filas en
+   pi::inspector para el inspector flotante de F18-17; cierra también F21-13. **D63 pendiente de
+   ratificar** (la fuente de un atributo es la entrega de red, la única que haya). Seguimiento:
+   edes validar (regla longitud) no lee datos.longitud_origen, la clave que pide la skill de
+   ingesta (ticket F18-03b en docs/18).
 6. Al cerrar cada jornada, poner al día docs/02.
 
 

@@ -30,7 +30,7 @@ se apoya. El catálogo completo de códigos está en §12.3.
 |---|---|---|---|
 | Entrada | plan `redes.plan/1`, DXF propio, reimportar, catálogo del fabricante, zonas, `trazado`, referencia de Z | 2 formatos propios + catálogo | [§2](#2-entrada) |
 | Revisión en 3D | vista GPU, pintor, detalle adaptativo y por distancia, capas, cámaras, foco, corte, explosión, rayos X, perfil, revisión, deshacer, guardar en segundo plano, capturas | 33 escenas de captura | [§3](#3-revisión-en-3d-app) |
-| Inspector | geometría, latitud y longitud, ficha, despiece, catálogo, pieza horneada o de respaldo, biblioteca, datos, peso | — | [§4](#4-inspector) |
+| Inspector | geometría, latitud y longitud, ficha, todos los atributos con unidad y fuente, longitudes del tramo con su origen, despiece, catálogo, pieza horneada o de respaldo, biblioteca, datos, peso | — | [§4](#4-inspector) |
 | Piezas de respaldo | dibujar solo lo declarado: DI interior, DN de los tramos, codos por desviación, accesorios en su eje, símbolo «sin dato», sin tamaños inventados | — | [§5](#5-piezas-de-respaldo-dibujar-solo-lo-declarado) |
 | Validar | reglas geométricas y de integridad, umbrales del usuario con su fuente, panel Validación | 20 reglas | [§6](#6-validar) |
 | Cantidades y despiece | `cantidades` (3D de cuadrícula y planta), despiece por pieza, lista de materiales sin precios, peso solo con densidad declarada | 7 grupos | [§7](#7-cantidades-y-despiece) |
@@ -124,7 +124,7 @@ Panel derecho de la app; lo mismo sale por la CLI en `proyecto info`, `objeto li
 | Cabecera del objeto | hecho | código, familia, subtipo, estado; **Aprobar**, **Observar** y sus observaciones | — | D7 |
 | **Ficha** de referencia | consejo | archivo y estado de la ficha que cubre familia y subtipo, con botón **Ficha** que la abre con el programa del sistema; si no hay, «sin ficha» | la ficha orienta, no corrige ni certifica nada | D20, F20-09 |
 | Geometría del nodo | hecho | E, N, **latitud y longitud** en el datum del proyecto (7 decimales), cotas de terreno, tapa y solera, altura, diámetro interior (`—` sin él) | sin latitud si el CRS no se puede leer | F21-10, F17-03 |
-| Geometría del tramo | hecho (capturas en `out/rd-i8-m5-f15-11b/` pendientes del consejo; D30 y D39 ratificadas) | DN, **longitud 3D** de cuadrícula (cuando las cotas son dato) y **en planta** al lado, con la nota «de cuadrícula (CRS del proyecto), sin factor de escala»; sin cotas o con vértices interpolados, solo la de planta y por qué; cotas inicial y final; referencia de Z; botón **Perfil** | sin atributos del tramo (F18-03) | D12, D27, D30, D39, RD-M5 |
+| Geometría del tramo | hecho (capturas en `out/rd-i8-m5-f15-11b/` pendientes del consejo; D30 y D39 ratificadas) | DN, **longitud 3D** de cuadrícula (cuando las cotas son dato) con «fuente: 3D de los vértices declarados» y **en planta** al lado («planta de los vértices declarados»), con la nota «longitudes medidas de cuadrícula (CRS del proyecto), sin factor de escala»; sin cotas o con vértices interpolados, la 3D es `—` y su fuente dice por qué; cada **longitud declarada** (`attrs.longitud`, `datos.longitud`, `datos.longitud_origen`) al lado con su fuente, sin corregir ninguna; cotas inicial y final; referencia de Z; desde, hasta, vértices y soleras declaradas en cada extremo; botón **Perfil** | la comparación entre la declarada y la medida es de `redes validar` (regla `longitud`) | D12, D27, D30, D39, D63, RD-M5, F18-03 |
 | Función del aforador | consejo | fila «función» (`aforo`/`mezcla`) de `comun.aforador`; `—` sin ella | nunca se deduce | D20 (F20-08 Q3) |
 | **Despiece** de la pieza | usuario | una línea por componente con cantidad, material, DN y fuente; `—` en ámbar con su motivo; pieza propia sin despiece válido: «sin despiece: motivo»; debajo de cada componente en m³, su peso con la densidad y su fuente (el mismo número que `cantidades --grupo despiece`) o «peso: —» en ámbar con el motivo | citas largas repetidas (RD-M7d); una pieza de respaldo no tiene despiece y no pesa (decisión del usuario pendiente, F15-11d) | D24, D51, F20-10, F20-15, F15-11d |
 | Biblioteca de la pieza | consejo | si viene de la biblioteca compartida o de la del proyecto, con el inicio de su clave | — | F20-13 |
@@ -134,7 +134,7 @@ Panel derecho de la app; lo mismo sale por la CLI en `proyecto info`, `objeto li
 | Modelos de la biblioteca para la familia | hecho | chips para asignar un modelo (escribe `modelo` y datos con fuente `modelo:<id>`) | es la única escritura además de la revisión (D12); con anclas, hoy mueve el extremo de los tramos al puerto del modelo en el `.redes` (ver §8) | F6-06, D46 P1 |
 | Datos importados (no calculados) | hecho | cada `Dato` con valor, unidad y fuente | — | D4 |
 | **Peso** | hecho (capturas pendientes del consejo; D26 y D39 ratificadas) | con volumen: volumen × `densidad` declarada con su fuente (t/m³ o kg/m³), o «— (sin densidad declarada con fuente)» | Redes no tiene tabla de densidades | D26, D39, F15-11b |
-| Atributos | parcial | los del registro, `—` si faltan | solo los 10 primeros (F18-03); «— m» aunque Geometría dé la cota (F21-13) | F18-03 |
+| **Atributos** del nodo y del tramo | hecho (capturas en `out/f18-03/` pendientes del consejo; D63 pendiente de ratificar) | «Atributos (N de M declarados)»: todos los del registro de la familia y los que la entrega trajo fuera de él, primero los declarados con su unidad y, tras cada tramo de filas de una misma fuente, «fuente: App (archivo)» una vez; luego «sin dato en el origen» con `—` sin unidad. Las cotas de terreno, tapa y solera y el DN salen del mismo campo que «Geometría» | el modelo no guarda la fuente de cada atributo: con varias entregas de red, «la entrega (ver Procedencia del proyecto)» | D63, F18-03, F21-13 |
 | Sin selección: proyecto | hecho | nombre, CRS (`—` si no hay), datum de la red y del terreno, puntos de terreno (y nodos de malla), estado, objetos, **Procedencia** (`fuentes`) | la procedencia larga se corta (F21-03h) | F17-12, F21-10 |
 
 ## 5. Piezas de respaldo: dibujar solo lo declarado
@@ -414,7 +414,7 @@ giro) en [docs/22](22-decisiones.md).
 | Revisión en 3D | corte orientable y control de exageración vertical; teclado y `--snap` con selección | F18-04, F18-05 |
 | Revisión en 3D | rediseño de la pantalla (tema, árbol de la red, barra, inspector flotante, perfil fijo, brillo de selección) | F18-13…F18-20 |
 | Revisión en 3D | el pintor con la regla de `scene_lod`; fundido entre niveles; nivel en la barra de estado; capturas que prueben el cambio de nivel | F21-12c, F21-12d, F21-12e, F21-12f |
-| Inspector | todos los atributos de nodo y tramo; «— m» duplicado; procedencia larga | F18-03, F21-13, F21-03h |
+| Inspector | procedencia larga; inspector flotante del rediseño | F21-03h, F18-17 |
 | Validar | recubrimiento exacto en las aristas del TIN; abscisa en el panel; separación dicha entre ejes; longitud según D30 en `objeto lista`, GeoJSON y la regla `longitud` | RD-I4b, RD-I4c, RD-M6, RD-M5b |
 | Capturas | `--scene fuente` de un tramo sin cotas; `validar --vista perfil` sin hallazgos; escenas cercanas y redes realistas en capturas | RD-M5c, RD-I8b, F21-05e, F21-06k, F21-06l, F21-06m |
 | Salida | `--solo-aprobados` en GeoJSON, DXF por red, terreno en DXF/GeoJSON; DXF abierto en un CAD real; época en el DXF propio | F18-08, F18-09, RD-T10b |
@@ -436,8 +436,8 @@ giro) en [docs/22](22-decisiones.md).
 - (corregido el 06/12, F15-16) `redes esquema` no traía los `argumentos` de las órdenes de primer
   nivel, citaba `csv(E,N,Z)` en `formatos.entrada` (retirado en F17-11) y le faltaban
   `W_PARAMETRO_FALTANTE`, `W_SIN_ANCLA` y `W_GLB_PESADO`.
-- (04/12) docs/18 F18-03 dice que la longitud del tramo en el inspector es «hoy en planta»: desde
-  RD-M5 es 3D de cuadrícula con la de planta al lado.
+- (corregido el 07/12, F18-03) docs/18 F18-03 decía que la longitud del tramo en el inspector era «hoy
+  en planta»: desde RD-M5 es 3D de cuadrícula con la de planta al lado.
 - (corregido el 02/12) El esquema describía `W_DESPIECE_CANTIDAD` con un piso de 0,0001 m³; el
   código usa 1 cm³ desde el consejo de F20-15.
 - (corregido el 02/12) `CLAUDE.md` contaba `REDES_INFO` entre las variables de entorno: es la capa
