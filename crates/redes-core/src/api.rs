@@ -102,9 +102,10 @@ pub mod escena {
         Camera, Etiqueta, Layers, ModelPiece, ModelPieces, Opciones, Prim, Scene, SurfaceOverlay,
         build, build_opts, build_with_library, distant_link_lines, etiquetas, pieza_con_detalle,
     };
+    pub use crate::works_footprints::footprints;
     pub use crate::works_window::{
         DEFAULT_MARGIN_M, EDGE_LEVEL, Footprint, MAX_MARGIN_M, PieceExtent, TRANSLUCENT_ALPHA,
-        WorksMask, WorksStyle, WorksVisible, footprints,
+        WorksMask, WorksStyle, WorksVisible,
     };
 
     /// The 3D pass with depth: draw plan, budgets and detail by distance (F21-11).
@@ -120,10 +121,10 @@ pub mod escena {
 /// The terrain and the other surfaces: model, look, tiles, contours, quality and smoothing.
 pub mod terreno {
     pub use crate::surfaces::{SURFACE_OPACITY, SurfaceImport, surface_colour};
+    pub use crate::terrain::lod::{LodView, SelectedTile, TerrainPyramid};
     pub use crate::terrain::{
         SurfacePoint, Survey, SurveyChain, SurveyPoint, SurveyPoints, Terrain, VerticalDatum,
     };
-    pub use crate::terrain_lod::{LodView, SelectedTile, TerrainPyramid};
     pub use crate::terrain_look::{
         GPU_UNIFORM_FLOATS, Ramp, SINGLE_COLOUR, TerrainLook, terrain_height_range,
     };

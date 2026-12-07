@@ -590,10 +590,10 @@ pub struct Project {
     /// Manufacturer catalogues the engineer chose, each assigned to a network and material, a
     /// zone or some links (D22, F20-00a, F20-00e).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub catalogos: Vec<crate::catalogue::AssignedCatalogue>,
+    pub catalogos: Vec<crate::base::catalogue::AssignedCatalogue>,
     /// Zones the plan declares, to assign a catalogue to them (F20-00e).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub zonas: Vec<crate::zone::Zone>,
+    pub zonas: Vec<crate::base::zone::Zone>,
     pub nodes: Vec<Node>,
     pub links: Vec<Link>,
     /// Dispositivos de enlace (bomba, válvula, vertedero) que en el origen unían nodos sin un tramo
@@ -616,7 +616,7 @@ pub struct Project {
     /// The orthophoto draped on the terrain (F21-03): what it is and where its file is; the pixels
     /// live in `redes.ortofoto/1` beside the `.redes`. Presentation only (D21).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ortofoto: Option<crate::orthophoto::Orthophoto>,
+    pub ortofoto: Option<crate::ortho_file::Orthophoto>,
     pub(crate) next_slot: u32,
     #[serde(default)]
     pub journal: Vec<JournalEntry>,

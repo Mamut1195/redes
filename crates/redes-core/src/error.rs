@@ -8,7 +8,16 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use crate::envelope::exit;
+/// Exit codes of the contract; the envelope reads them from here because each error row names one.
+pub mod exit {
+    pub const OK: i32 = 0;
+    pub const ERROR: i32 = 1;
+    pub const ARG: i32 = 2;
+    pub const STATE: i32 = 3;
+    pub const NOT_FOUND: i32 = 4;
+    pub const CONFLICT: i32 = 5;
+    pub const IO: i32 = 7;
+}
 
 macro_rules! error_codes {
     ($($variant:ident => $code:literal, $exit:ident, $description:literal;)*) => {

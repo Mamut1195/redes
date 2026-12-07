@@ -21,7 +21,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::geom::P2;
 use crate::terrain::Terrain;
-use crate::terrain_lod::{SelectedTile, TerrainPyramid};
+use crate::terrain::lod::{SelectedTile, TerrainPyramid};
 use crate::terrain_tiles::{
     self, INDEX_BYTES, PackedNormal, TILE_VERTEX_BYTES, TerrainShading, TileChunk,
 };

@@ -16,8 +16,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::geom::P3;
-use crate::gltf::Vertice;
+use crate::glb::Vertice;
 use crate::model::{ElementId, Link, Project};
+pub use crate::port_frame::drawing_bore_m;
 
 /// The part of a pipe piece the viewer may stretch along the axis.
 pub const BARREL_PART: &str = "cuerpo";
@@ -491,7 +492,7 @@ fn port_anchor_offset(
     node: ElementId,
     by_name: &BTreeMap<String, [f32; 3]>,
 ) -> Option<f64> {
-    let frame = crate::bake::node_port_frame(p, p.node(node)?).ok()?;
+    let frame = crate::port_frame::node_port_frame(p, p.node(node)?).ok()?;
     let port = frame.ports.iter().find(|q| q.link == link.code)?;
     by_name.get(&port.name).map(plan_distance)
 }
@@ -521,15 +522,6 @@ pub fn drawn_axis(p: &Project, link: &Link, anchors: &NodeAnchors, out: &mut Vec
         wall_offset(p, link, link.from, anchors),
         wall_offset(p, link, link.to, anchors),
     );
-}
-
-/// The bore a solid is placed with: the declared inner diameter, else the one of the link's row
-/// in its catalogue (D22), else the DN, the closest geometry there is. Drawing only.
-pub fn drawing_bore_m(p: &Project, link: &Link) -> f64 {
-    link.num("diametro_interior")
-        .filter(|d| *d > 0.0)
-        .or_else(|| crate::catalogue::catalogue_inside_diameter_mm(p, link))
-        .map_or_else(|| link.diametro_interior_m(), |d| d / 1000.0)
 }
 
 /// [`drawn_axis`] in local coordinates: the origin subtracted in `f64` (docs/15).
@@ -778,7 +770,7 @@ mod tests {
     fn a_pipe_ends_at_the_mouth_of_its_port_on_a_baked_fitting() {
         let p = crate::demo_cadena::cadena().unwrap();
         let valve = p.node_by_code("VL-102").unwrap();
-        let frame = crate::bake::node_port_frame(&p, valve).unwrap();
+        let frame = crate::port_frame::node_port_frame(&p, valve).unwrap();
         let anchors = NodeAnchors::from([(
             valve.id,
             BTreeMap::from([

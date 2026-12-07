@@ -2,23 +2,10 @@
 //! codes or by a polygon in plan view. A zone only says which objects belong together, so that a
 //! manufacturer's catalogue can be assigned to it; the app never draws one up by itself.
 
-use serde::{Deserialize, Serialize};
-
 use crate::geom::P2;
 use crate::model::{Link, Node};
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Zone {
-    #[serde(rename = "nombre")]
-    pub name: String,
-    /// Codes of links and nodes (one code space, D11).
-    #[serde(rename = "codigos", default, skip_serializing_if = "Vec::is_empty")]
-    pub codes: Vec<String>,
-    /// Ring `[E, N]` in plan view, UTM metres like the objects.
-    #[serde(rename = "poligono", default, skip_serializing_if = "Vec::is_empty")]
-    pub polygon: Vec<[f64; 2]>,
-}
+pub use crate::base::zone::Zone;
 
 /// What a zone is checked against: an object's code and its points in plan view.
 #[derive(Clone, Debug)]

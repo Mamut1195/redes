@@ -16,9 +16,9 @@ use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
 use crate::geom::{P2, P3};
+use crate::screen::{Camera, Etiqueta, Prim, Proyector};
 use crate::terrain::Terrain;
-use crate::terrain_lod::{NodeMesh, TerrainPyramid, TileNode, par_map};
-use crate::view::{Camera, Etiqueta, Prim, Proyector};
+use crate::terrain::lod::{NodeMesh, TerrainPyramid, TileNode, par_map};
 use crate::works_window::WorksMask;
 
 /// Intervals the app offers, in metres.

@@ -139,7 +139,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "terreno-plano"
-        Archivo = "crates/redes-core/src/view.rs"
+        Archivo = "crates/redes-core/src/screen.rs"
         Patron = 'let depth = \(kept\.iter\(\)\.map\(\|k\| k\.1\)\.sum::<f64>\(\) / kept\.len\(\)\.max\(1\) as f64\) as f32;'
         Reemplazo = 'let depth = 0.0f32;'
         Prueba = "el_terreno_queda_ordenado_de_lejos_a_cerca"
@@ -282,7 +282,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "teselas-sin-quiebres"
-        Archivo = "crates/redes-core/src/terrain_lod.rs"
+        Archivo = "crates/redes-core/src/terrain/lod.rs"
         Patron = '\.chain\(&region\.constraints\)\r?\n(\s+)\.map\(\|&\[a, b\]\| Some'
         Reemplazo = '.map(|&[a, b]| Some'
         Prueba = "every_level_keeps_every_breakline_edge"
@@ -290,7 +290,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "teselas-borde-simplificado"
-        Archivo = "crates/redes-core/src/terrain_lod.rs"
+        Archivo = "crates/redes-core/src/terrain/lod.rs"
         Patron = 'if j - i == 1 \{'
         Reemplazo = 'if j - i >= 1 {'
         Prueba = "every_level_and_a_mixed_cut_join_without_cracks"
@@ -298,7 +298,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "teselas-sin-picos"
-        Archivo = "crates/redes-core/src/terrain_lod.rs"
+        Archivo = "crates/redes-core/src/terrain/lod.rs"
         Patron = 'if p\.z > z\(\*high\) \{'
         Reemplazo = 'if false {'
         Prueba = "a_late_summit_and_sink_survive_every_level"
@@ -306,7 +306,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "seleccion-sin-presupuesto"
-        Archivo = "crates/redes-core/src/terrain_lod.rs"
+        Archivo = "crates/redes-core/src/terrain/lod.rs"
         Patron = 'if total - node\.triangle_count \+ refined > budget \{'
         Reemplazo = 'if false {'
         Prueba = "the_selection_respects_the_budget_and_the_frustum"
@@ -314,7 +314,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "seleccion-sin-tronco"
-        Archivo = "crates/redes-core/src/terrain_lod.rs"
+        Archivo = "crates/redes-core/src/terrain/lod.rs"
         Patron = '\.filter\(\|c\| visible\(&self\.nodes\[\*c as usize\]\)\)'
         Reemplazo = ''
         Prueba = "the_selection_respects_the_budget_and_the_frustum"
@@ -413,7 +413,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "glb-largo-truncado"
-        Archivo = "crates/redes-core/src/gltf.rs"
+        Archivo = "crates/redes-core/src/glb.rs"
         Patron = 'u32::try_from\(total\)\.map_err\(\|_\| GlbTooLarge \{ bytes: total \}\)'
         Reemplazo = 'Ok::<u32, GlbTooLarge>(total as u32)'
         Prueba = "a_glb_over_4_gib_is_an_error"
@@ -581,7 +581,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "ancla-inventada"
-        Archivo = "crates/redes-core/src/bake.rs"
+        Archivo = "crates/redes-core/src/port_frame.rs"
         Patron = '\.ok_or\("el tramo no trae cota en este extremo"\)\?;'
         Reemplazo = '.unwrap_or(0.0);'
         Prueba = "a_pipe_without_invert_has_no_anchor_and_says_why"
@@ -680,7 +680,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "tee-referencia-en-el-ramal"
-        Archivo = "crates/redes-core/src/bake.rs"
+        Archivo = "crates/redes-core/src/port_frame.rs"
         Patron = 'Some\(\(i, _\)\) => i,'
         Reemplazo = 'Some((_, j)) => j,'
         Prueba = "the_reference_of_a_tee_is_on_its_run_whatever_the_codes"
@@ -1744,7 +1744,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "compartida-con-mano"
-        Archivo = "crates/redes-core/src/bake.rs"
+        Archivo = "crates/redes-core/src/port_frame.rs"
         Patron = 'std::cmp::Ordering::Greater => i,'
         Reemplazo = 'std::cmp::Ordering::Greater => j,'
         Prueba = "a_left_and_a_right_elbow_are_one_piece_turned"
@@ -1763,7 +1763,7 @@ $mutaciones = @(
     @{
         Nombre = "compartida-sin-ancla-boca"
         Archivo = "crates/redes-core/src/biblioteca.rs"
-        Patron = '    crate::bake::NEUTRAL_PORT,\r?\n'
+        Patron = '    crate::port_frame::NEUTRAL_PORT,\r?\n'
         Reemplazo = ''
         Prueba = "every_port_has_its_anchor_on_its_axis_pointing_to_its_pipe"
         Paquete = "redes-core"
@@ -2011,7 +2011,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "normales-sin-quiebres"
-        Archivo = "crates/redes-core/src/terrain_tiles.rs"
+        Archivo = "crates/redes-core/src/terrain/shading.rs"
         Patron = 'match self\.creases\.get\(&v\) \{'
         Reemplazo = 'match None::<&Crease> {'
         Prueba = "a_breakline_keeps_a_sharp_edge_in_the_normals"
@@ -2176,7 +2176,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "normales-en-8-bits"
-        Archivo = "crates/redes-core/src/terrain_tiles.rs"
+        Archivo = "crates/redes-core/src/terrain/shading.rs"
         Patron = '\(v \* 32767\.0\)\.round\(\)'
         Reemplazo = '((v * 127.0).round() * 258.0)'
         Prueba = "a_packed_normal_keeps_a_hundredth_of_a_degree"
@@ -2278,7 +2278,7 @@ $mutaciones = @(
     }
     @{
         Nombre = "zanja-sin-diametro"
-        Archivo = "crates/redes-core/src/works_window.rs"
+        Archivo = "crates/redes-core/src/works_footprints.rs"
         Patron = 'let half_width = half_pipe \+ margin;'
         Reemplazo = 'let half_width = margin;'
         Prueba = "a_trench_follows_the_pipe_as_wide_as_it_plus_the_margin"
@@ -2286,7 +2286,7 @@ $mutaciones = @(
     }
     @{
         Nombre = "huella-sin-giro"
-        Archivo = "crates/redes-core/src/works_window.rs"
+        Archivo = "crates/redes-core/src/works_footprints.rs"
         Patron = 'axis: \[cos, sin\],'
         Reemplazo = 'axis: [1.0, 0.0],'
         Prueba = "a_baked_piece_gives_its_box_turned_with_it"
@@ -2294,7 +2294,7 @@ $mutaciones = @(
     }
     @{
         Nombre = "huella-sin-margen"
-        Archivo = "crates/redes-core/src/works_window.rs"
+        Archivo = "crates/redes-core/src/works_footprints.rs"
         Patron = 'half_length: \(extent\.hi\[0\] - extent\.lo\[0\]\) \* 0\.5 \+ margin,'
         Reemplazo = 'half_length: (extent.hi[0] - extent.lo[0]) * 0.5,'
         Prueba = "a_node_footprint_is_its_piece_grown_by_the_margin"
@@ -2302,7 +2302,7 @@ $mutaciones = @(
     }
     @{
         Nombre = "seleccion-sin-sus-tramos"
-        Archivo = "crates/redes-core/src/works_window.rs"
+        Archivo = "crates/redes-core/src/works_footprints.rs"
         Patron = '\.filter\(\|l\| link_shown\(l\) && \(l\.from == n\.id \|\| l\.to == n\.id\)\)'
         Reemplazo = '.filter(|_| false)'
         Prueba = "the_scope_says_which_works"
@@ -2533,7 +2533,7 @@ $mutaciones = @(
     }
     @{
         Nombre = "terreno-sin-foco"
-        Archivo = "crates/redes-core/src/terrain_lod.rs"
+        Archivo = "crates/redes-core/src/terrain/lod.rs"
         Patron = 'screen_error\(n\) \* view\.focus_boost\(&n\.bounds\)'
         Reemplazo = 'screen_error(n)'
         Prueba = "a_tight_budget_refines_the_pivot_first"

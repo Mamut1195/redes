@@ -23,8 +23,7 @@ pub use crate::base::{
 /// A triangle with a side longer than [`DEFAULT_MAX_EDGE_M`] has no measured point over that
 /// span: a sparse zone. The layer's settings live in `base` with the rest of the look (F15-14c).
 pub use crate::base::{DEFAULT_MAX_EDGE_M, DensitySettings};
-/// Heights closer than this are the same height (the import's rule for repeated points).
-pub const SAME_HEIGHT_M: f64 = 0.001;
+pub use crate::terrain_terraces::SAME_HEIGHT_M;
 /// Locations listed per check; the count says how many there are in all.
 pub const LOCATIONS: usize = 10;
 /// The density grid never has more cells than this: a larger survey gets larger cells.
@@ -364,7 +363,11 @@ fn breaklines_off_surface(t: &Terrain, survey: &Survey) -> Finding {
                             .iter()
                             .map(|&i| points.number(i as usize).to_string())
                             .collect(),
-                        line: Some(crate::survey::chain_name("quiebre", k, &chain.description)),
+                        line: Some(crate::survey_points::chain_name(
+                            "quiebre",
+                            k,
+                            &chain.description,
+                        )),
                         ..Location::default()
                     },
                 ));

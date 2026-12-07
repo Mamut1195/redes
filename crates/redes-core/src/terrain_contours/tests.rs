@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use super::*;
+use crate::terrain::lod::TerrainPyramid;
 use crate::terrain::{ClipRing, SurfacePoint, TinInput, VerticalDatum};
-use crate::terrain_lod::TerrainPyramid;
 
 /// Every line of `t` at `interval`, from its root (a small terrain is one leaf).
 fn lines_of(t: &Terrain, interval: f64) -> Vec<(i64, Vec<[f64; 2]>)> {

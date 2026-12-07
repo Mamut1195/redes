@@ -19,7 +19,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::gltf::Vertice;
+use crate::glb::Vertice;
 
 /// Level of detail: box, simple or full.
 pub type Lod = usize;

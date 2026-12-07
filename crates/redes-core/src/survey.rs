@@ -21,7 +21,9 @@ use crate::las::{LasOptions, LasReport};
 use crate::model::{Fuente, Project};
 use crate::sources::Fuentes;
 use crate::surfaces::SurfaceImport;
-use crate::survey_points::{IndexTable, NumberIndex, NumberList, SurveyPoints, mix};
+use crate::survey_points::{
+    FileChain, IndexTable, NumberIndex, NumberList, SurveyPoints, chain_name, mix,
+};
 use crate::terrain::{
     ClipRing, GridUse, PointClass, RingTest, SurfacePoint, Survey, SurveyChain, SurveyPoint,
     Terrain, TinInput, VerticalDatum, segments_cross,
@@ -87,16 +89,6 @@ pub struct SurveyFile {
     pub holes: Vec<FileChain>,
     #[serde(rename = "malla", default)]
     pub grid: Option<ElevationGrid>,
-}
-
-/// A chain as the file writes it: the numbers of its points.
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct FileChain {
-    #[serde(rename = "descripcion", default)]
-    pub description: String,
-    #[serde(rename = "puntos")]
-    pub points: NumberList,
 }
 
 /// A regular elevation grid (a DEM such as Copernicus GLO-30), already projected to the CRS.
@@ -347,7 +339,7 @@ pub fn import_terrain(
             "topografia"
         }
         .into(),
-        importado_en: crate::ingest::today(),
+        importado_en: crate::base::today(),
         crs: Some(incoming.reprojection.source.id.clone()),
         reprojection: incoming.record(),
         superficie: Some(terrain.name.clone()),
@@ -1176,14 +1168,6 @@ fn add_grid_nodes(
 }
 
 const BREAKLINE_CLASSES: &[PointClass] = &[PointClass::Breakline, PointClass::Boundary];
-
-pub(crate) fn chain_name(kind: &str, k: usize, description: &str) -> String {
-    if description.is_empty() {
-        format!("{kind} {}", k + 1)
-    } else {
-        format!("{kind} {} «{}»", k + 1, description)
-    }
-}
 
 fn edge_key(a: u32, b: u32) -> [u32; 2] {
     [a.min(b), a.max(b)]

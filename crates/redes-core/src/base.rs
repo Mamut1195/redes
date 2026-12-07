@@ -2,13 +2,17 @@
 //! that belong to the layers above it, so those layers depend on `model` and never the other way
 //! round. Nothing here knows the project; it only depends on [`crate::geom`].
 
+pub mod catalogue;
+mod clock;
 mod command;
 mod command_spec;
 mod delivery;
 mod observation;
 mod terrain_look;
 mod validation_rules;
+pub mod zone;
 
+pub use clock::today;
 pub use command::{Comando, Fingerprint, ImportedFile};
 pub use command_spec::{COMMAND_SPECS, CommandField, CommandSpec, command_spec};
 pub use delivery::{

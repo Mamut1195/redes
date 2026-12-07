@@ -9,6 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
+pub use crate::error::exit;
 use crate::error::{ErrorCode, RedesError};
 use crate::model::Project;
 
@@ -74,17 +75,6 @@ impl Diagnostic {
     pub fn is_error(&self) -> bool {
         self.severity == Severity::Error
     }
-}
-
-/// Códigos de salida del contrato.
-pub mod exit {
-    pub const OK: i32 = 0;
-    pub const ERROR: i32 = 1;
-    pub const ARG: i32 = 2;
-    pub const STATE: i32 = 3;
-    pub const NOT_FOUND: i32 = 4;
-    pub const CONFLICT: i32 = 5;
-    pub const IO: i32 = 7;
 }
 
 /// Exit code of a diagnostic: the one its code has in the catalogue (`ErrorCode`), so the

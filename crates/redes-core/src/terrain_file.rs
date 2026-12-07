@@ -22,12 +22,11 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::survey::FileChain;
-use crate::survey_points::NumberList;
+use crate::survey_points::{FileChain, NumberList};
+use crate::terrain::lod::{Bounds3, NodeMesh, TerrainPyramid, TileLayout, TileMesh, TileNode};
 use crate::terrain::{
     GridUse, PointClass, SurfacePoint, Survey, SurveyChain, SurveyPoint, SurveyPoints, Terrain,
 };
-use crate::terrain_lod::{Bounds3, NodeMesh, TerrainPyramid, TileLayout, TileMesh, TileNode};
 
 pub const TERRAIN_FORMAT: &str = "redes.terreno/1";
 const TERRAIN_MAGIC: &[u8; 8] = b"REDESTIN";
@@ -44,47 +43,8 @@ pub const MAX_TIN_POINTS: usize = 50_000_000;
 /// the cap follows from [`MAX_TIN_POINTS`] and a file with more is not a TIN.
 pub const MAX_TIN_TRIANGLES: usize = 2 * MAX_TIN_POINTS;
 
-/// What the `.redes` says of its terrain file.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TerrainDataRef {
-    #[serde(rename = "formato")]
-    pub format: String,
-    #[serde(rename = "archivo")]
-    pub file: String,
-    pub blake3: String,
-    #[serde(rename = "puntos")]
-    pub points: u64,
-    #[serde(rename = "triangulos")]
-    pub triangles: u64,
-}
-
-thread_local! {
-    /// The terrain files a save on this thread has just written, one per surface in the order the
-    /// project serialises them (see [`citing`]).
-    static CITED: std::cell::RefCell<std::collections::VecDeque<TerrainDataRef>> =
-        const { std::cell::RefCell::new(std::collections::VecDeque::new()) };
-}
-
-/// Runs `serialize` with `stored` as the terrain files the project cites, the reference surface's
-/// first and then the others' (F21-07): `Project` serialises `terrain` and then `superficies`.
-/// The project is written straight from its types (key order and `f32` values as they are)
-/// instead of through a JSON tree that would have let `save` swap the citations in.
-pub(crate) fn citing<R>(stored: Vec<TerrainDataRef>, serialize: impl FnOnce() -> R) -> R {
-    CITED.with(|c| *c.borrow_mut() = stored.into());
-    let out = serialize();
-    CITED.with(|c| c.borrow_mut().clear());
-    out
-}
-
-pub(crate) fn serialize_citation<S: serde::Serializer>(
-    stored: &Option<TerrainDataRef>,
-    s: S,
-) -> Result<S::Ok, S::Error> {
-    match CITED.with(|c| c.borrow_mut().pop_front()) {
-        Some(just_written) => Some(just_written).serialize(s),
-        None => stored.serialize(s),
-    }
-}
+pub use crate::terrain::citation::TerrainDataRef;
+pub(crate) use crate::terrain::citation::citing;
 
 fn invalid(what: impl std::fmt::Display) -> RedesError {
     redes_err!(TinInvalid, "{what}")

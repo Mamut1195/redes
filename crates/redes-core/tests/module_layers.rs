@@ -8,7 +8,7 @@
 //! - the bottom layer depends only on what [`BOTTOM_LAYER`] allows;
 //! - the edges F15-15 removed stay removed ([`REMOVED_IN_F15_15`]);
 //! - the graph is acyclic once the known upward edges ([`KNOWN_UPWARD_EDGES`]) are set aside, and
-//!   every one of those still exists, so the list can only shrink.
+//!   every one of those still exists, so the list can only shrink (empty since F15-15b).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -30,38 +30,11 @@ const REMOVED_IN_F15_15: &[(&str, &str)] = &[
     ("model", "project_io"),
 ];
 
-/// Upward edges that still close a cycle (debt, ticket F15-15b). Each one goes from a module to
-/// one that, through some path, depends on it again. Remove an entry when its edge goes away; never
-/// add one: move the shared type to a lower module instead, as F15-15 did with `base`.
-const KNOWN_UPWARD_EDGES: &[(&str, &str)] = &[
-    // The project stores types that live above it (as Observacion did before `base`).
-    ("model", "catalogue"),
-    ("model", "orthophoto"),
-    ("model", "zone"),
-    ("catalogue", "ingest"),
-    ("error", "envelope"),
-    // The terrain and its helpers.
-    ("survey_points", "terrain"),
-    ("tin_blocks", "terrain"),
-    ("terrain", "terrain_file"),
-    ("terrain", "terrain_lod"),
-    ("terrain", "terrain_tiles"),
-    ("terrain_file", "survey"),
-    ("terrain_quality", "survey"),
-    ("terrain_quality", "terrain_terraces"),
-    ("terrain_tiles", "view"),
-    ("terrain_contours", "view"),
-    ("terrain_contours", "works_window"),
-    ("view", "works_window"),
-    // The piece library and its baking.
-    ("biblioteca", "bake"),
-    ("biblioteca", "breakdown"),
-    ("biblioteca", "gltf"),
-    ("breakdown", "bake"),
-    ("bake", "pipe_layout"),
-    ("pipe_layout", "gltf"),
-    ("scene_lod", "gltf"),
-];
+/// Upward edges that still close a cycle. Empty since F15-15b: the data a lower module stores went
+/// down (`base::catalogue`, `base::zone`, `ortho_file::Orthophoto`, `glb`, `screen`,
+/// `port_frame`, `recipe_params`) and the terrain's derived caches became `terrain::lod` and
+/// `terrain::shading`. Never add one: move the shared type to a lower module instead.
+const KNOWN_UPWARD_EDGES: &[(&str, &str)] = &[];
 
 type Graph = BTreeMap<String, BTreeSet<String>>;
 

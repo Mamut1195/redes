@@ -13,7 +13,7 @@
 use std::collections::{BinaryHeap, HashSet};
 
 use crate::ortho_file::{OrthoIndex, PhotoTile};
-use crate::terrain_lod::{Bounds3, LodView};
+use crate::terrain::lod::{Bounds3, LodView};
 
 /// A cell of the index with nothing to draw: transparent.
 pub const EMPTY_CELL: u32 = u32::MAX;

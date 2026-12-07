@@ -1,5 +1,6 @@
 use super::*;
 use crate::demo_terrain::{self, BENCH_SEED};
+use crate::terrain::shading::SMOOTH;
 use crate::terrain::{SurfacePoint, TinInput, VerticalDatum};
 
 /// The bench site with small tiles: several levels from a few thousand points.

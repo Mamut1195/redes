@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 
 use super::*;
+use crate::model::{Node, Project};
 use crate::view::{Camera, Layers, Opciones, build_opts};
+use crate::works_footprints::{footprints, parametric_extent};
 
 fn demo() -> Project {
     crate::demo::project().unwrap()

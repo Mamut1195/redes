@@ -13,7 +13,10 @@ use serde::Serialize;
 
 use crate::geom::P2;
 use crate::terrain::{Terrain, segments_cross};
-use crate::terrain_quality::SAME_HEIGHT_M;
+
+/// Heights closer than this are the same height (the import's rule for repeated points); a
+/// triangle with its three corners this close is flat.
+pub const SAME_HEIGHT_M: f64 = 0.001;
 
 /// What `--sin-terrazas` did, for the envelope and the project's sources.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]

@@ -1317,7 +1317,7 @@ pub fn normalizar_glb(
         1.0
     };
 
-    let mut por_familia: std::collections::BTreeMap<String, Vec<crate::gltf::Vertice>> =
+    let mut por_familia: std::collections::BTreeMap<String, Vec<crate::glb::Vertice>> =
         std::collections::BTreeMap::new();
     let mut nuevo_bbox = Bbox3::vacia();
     for t in &tris {
@@ -1333,7 +1333,7 @@ pub fn normalizar_glb(
         let color = t.color.unwrap_or(color_defecto);
         let destino = por_familia.entry("modelo".to_string()).or_default();
         for pos in p {
-            destino.push(crate::gltf::Vertice {
+            destino.push(crate::glb::Vertice {
                 pos,
                 normal: n,
                 color,
@@ -1341,7 +1341,7 @@ pub fn normalizar_glb(
         }
     }
     let glb =
-        crate::gltf::glb_desde_vertices(&por_familia).map_err(|e| redes_err!(IoTooLarge, "{e}"))?;
+        crate::glb::glb_desde_vertices(&por_familia).map_err(|e| redes_err!(IoTooLarge, "{e}"))?;
     Ok((
         glb,
         Normalizacion {
@@ -1392,7 +1392,7 @@ pub fn anclas_de_glb(
 const NOMBRES_ANCLA: &[&str] = &[
     "entrada",
     "salida",
-    crate::bake::NEUTRAL_PORT,
+    crate::port_frame::NEUTRAL_PORT,
     "cielo",
     "rebose",
     "desague",
@@ -1550,7 +1550,7 @@ pub struct Entrada {
     pub extras: std::collections::BTreeMap<String, String>,
     /// Breakdown of a baked piece (D24): what its recipe wrote next to the `.glb`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub despiece: Vec<crate::breakdown::Component>,
+    pub despiece: Vec<Component>,
     /// Why a user's own piece entered without breakdown (F20-15): the bill names it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sin_despiece: Option<String>,
@@ -1655,6 +1655,32 @@ pub fn color_sugerido(familia: &str) -> [f32; 3] {
         Some(Family::Fitting | Family::Cover | Family::Ladder) => [0.48, 0.49, 0.52],
         _ => [0.60, 0.58, 0.55],
     }
+}
+
+/// One row of a piece's breakdown, as the recipe writes it and the manifest keeps it.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Component {
+    #[serde(rename = "componente")]
+    pub name: String,
+    #[serde(rename = "descripcion")]
+    pub description: String,
+    /// `None` is a quantity no datum gives, shown `—` with [`Component::reason`].
+    #[serde(rename = "cantidad")]
+    pub quantity: Option<f64>,
+    #[serde(rename = "unidad")]
+    pub unit: String,
+    pub material: Option<String>,
+    pub dn_mm: Option<u32>,
+    #[serde(rename = "clase")]
+    pub class: Option<String>,
+    #[serde(rename = "fuente")]
+    pub source: Option<String>,
+    #[serde(rename = "motivo")]
+    pub reason: Option<String>,
+    /// The density the component is weighed with (D26, F15-11c): the one a user's piece declares
+    /// for it, or the catalogue's that drew the piece. A recipe declares none.
+    #[serde(rename = "densidad", default, skip_serializing_if = "Option::is_none")]
+    pub density: Option<crate::model::Dato>,
 }
 
 #[cfg(test)]
@@ -1936,7 +1962,7 @@ mod tests {
         for t in tris {
             let n = normal_de_f32(t);
             for p in t {
-                verts.push(crate::gltf::Vertice {
+                verts.push(crate::glb::Vertice {
                     pos: p,
                     normal: n,
                     color: [0.6, 0.6, 0.6],
@@ -1944,7 +1970,7 @@ mod tests {
             }
         }
         m.insert("hormigon".to_string(), verts);
-        let glb = crate::gltf::glb_desde_vertices(&m).expect("cabe en un .glb");
+        let glb = crate::glb::glb_desde_vertices(&m).expect("cabe en un .glb");
         let c = cantidades_glb(&glb).expect("cantidades");
         assert!(
             (c.volumen_m3.abs() - 8.0).abs() < 0.01,

@@ -42,9 +42,9 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
 - El núcleo no lee el entorno: la CLI y la app leen `REDES_JOURNAL_USUARIO` y `REDES_BIBLIOTECA` y se
   lo pasan (D2, F15-08). Las importaciones leen sus archivos por el puerto `Fuentes` (`FuentesDisco` en la CLI
   y la app, `FuentesMemoria` en las pruebas; F15-14d, D55): un adaptador nuevo lee por ese puerto o recibe texto o bytes.
-- Los módulos de `redes-core` dependen hacia abajo (F15-15, D47): lo que `model` guarda y usa una capa de arriba vive en
-  `base` (`SCHEMA_VERSION`, `ReglasValidacion`, `Observacion`); `tests/module_layers.rs` falla con un ciclo nuevo y su lista de
-  aristas conocidas solo encoge (F15-15b).
+- Los módulos de `redes-core` dependen hacia abajo (F15-15, D47; F15-15b, D60): el dato que un módulo bajo guarda o lee baja
+  de capa (`base`, `screen`, `glb`, `port_frame`, `recipe_params`) y el comportamiento se queda arriba; `tests/module_layers.rs`
+  falla con cualquier ciclo nuevo (su lista de aristas conocidas está vacía desde F15-15b).
 - Ninguna función de `crates/*/src` pasa de 150 líneas (F15-05): `redes-core/tests/function_length.rs` las mide y falla con una nueva;
   su lista `KNOWN_LONG_FUNCTIONS` está vacía desde F15-05b y no admite entradas. Una función larga se parte en pasos con nombre.
 - Un cambio del proyecto es un `Comando` de la lista cerrada (`base::Comando`, D46 P2, D49) y el journal guarda el comando

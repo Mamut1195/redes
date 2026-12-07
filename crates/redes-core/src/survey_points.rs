@@ -12,7 +12,52 @@ use std::fmt;
 use serde::de::{self, DeserializeSeed, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Serialize, Serializer};
 
-use crate::terrain::PointClass;
+/// What a survey point is for. The class comes from the translation (D18): the app never
+/// reclassifies a point.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PointClass {
+    #[serde(rename = "terreno")]
+    Ground,
+    #[serde(rename = "quiebre")]
+    Breakline,
+    #[serde(rename = "contorno")]
+    Boundary,
+    #[serde(rename = "excluido")]
+    Excluded,
+}
+
+impl PointClass {
+    pub fn key(self) -> &'static str {
+        match self {
+            PointClass::Ground => "terreno",
+            PointClass::Breakline => "quiebre",
+            PointClass::Boundary => "contorno",
+            PointClass::Excluded => "excluido",
+        }
+    }
+    pub fn enters_tin(self) -> bool {
+        self != PointClass::Excluded
+    }
+}
+
+/// A chain as the file writes it: the numbers of its points.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FileChain {
+    #[serde(rename = "descripcion", default)]
+    pub description: String,
+    #[serde(rename = "puntos")]
+    pub points: NumberList,
+}
+
+/// How a message names the `k`-th chain of a kind: «quiebre 3 «borde»».
+pub(crate) fn chain_name(kind: &str, k: usize, description: &str) -> String {
+    if description.is_empty() {
+        format!("{kind} {}", k + 1)
+    } else {
+        format!("{kind} {} «{}»", k + 1, description)
+    }
+}
 
 /// One survey point, borrowed from its columns.
 #[derive(Clone, Copy, Debug, PartialEq)]

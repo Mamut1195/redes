@@ -18,6 +18,10 @@ use crate::biblioteca::{self, Entrada};
 use crate::catalogue::{self, Entry, FittingType, Gap, Measure, NO_MANUFACTURER_SPEC};
 use crate::families::Value;
 use crate::model::{COTA_SOLERA, COTA_TAPA, DIAMETRO_NOMINAL, Dato, Link, Node, Project};
+pub use crate::port_frame::{
+    NEUTRAL_PORT, Port, PortFrame, PortFrameRule, node_port_frame, port_frame,
+};
+use crate::port_frame::{drawn_invert_at, normalise_degrees, port_name};
 use crate::zone::Member;
 
 pub const RECIPE_SCHEMA: &str = "redes.receta/1";
@@ -29,174 +33,11 @@ pub const CACHE_DIR: &str = "biblioteca/horneado";
 const KEY_DOMAIN: &[u8] = b"redes.horneado/1";
 const KEY_HEX_LEN: usize = 32;
 
-/// Prefix of the `extras` the manifest keeps for a baked piece.
-pub const EXTRAS_PREFIX: &str = "horneado.";
-/// Recipe parameter that carries the DN of a pipe piece, recorded in its manifest entry.
-pub const PIPE_DN_PARAM: &str = "dn_mm";
-
-/// Where a recipe parameter comes from.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-#[serde(tag = "desde")]
-pub enum ParamSource {
-    /// An attribute of the object, as imported.
-    #[serde(rename = "atributo")]
-    Attribute {
-        #[serde(rename = "clave")]
-        key: String,
-        #[serde(rename = "unidad", default)]
-        unit: Option<String>,
-    },
-    /// A measure the designer adapts to the site (D20): the object's attribute when the design
-    /// gives it; without it, the recipe's shape or no value, and [`ParamSource::Origins`] says so.
-    #[serde(rename = "atributo_opcional")]
-    OptionalAttribute {
-        #[serde(rename = "clave")]
-        key: String,
-        #[serde(rename = "unidad", default)]
-        unit: Option<String>,
-        /// `forma` or `sin_dato`: never another datum of the object.
-        #[serde(rename = "si_falta")]
-        when_missing: Box<ParamSource>,
-    },
-    /// Where each [`ParamSource::OptionalAttribute`] of the set came from, by parameter:
-    /// [`ORIGIN_DESIGN`], [`ORIGIN_RECIPE`] or [`ORIGIN_NONE`], for the manifest and the viewer.
-    #[serde(rename = "origenes")]
-    Origins,
-    /// Rim elevation minus invert elevation; both must come from the source.
-    #[serde(rename = "tapa_menos_solera")]
-    RimMinusInvert {
-        #[serde(rename = "unidad", default)]
-        unit: Option<String>,
-    },
-    /// Rim minus invert of an object that declares the attribute `clave` (a valve box, F20-04):
-    /// only what the design asks to draw down to the ground needs the depth, so an object without
-    /// it stays the same piece at any depth. Without the attribute or the rim the value is `null`
-    /// and [`ParamSource::Origins`] says the design left it out.
-    #[serde(rename = "tapa_menos_solera_si")]
-    RimMinusInvertIfDeclared {
-        #[serde(rename = "clave")]
-        key: String,
-        #[serde(rename = "unidad", default)]
-        unit: Option<String>,
-    },
-    /// An elevation attribute minus the object's invert, both from the source: structures draw
-    /// their levels (crest, sill, bottom, water) in the frame the viewer places at the invert, and
-    /// the same structure at another elevation is the same piece
-    /// (docs/familias/F17-06-captacion.md).
-    #[serde(rename = "menos_solera")]
-    AttributeMinusInvert {
-        #[serde(rename = "clave")]
-        key: String,
-        #[serde(rename = "unidad", default)]
-        unit: Option<String>,
-    },
-    /// The pipes that reach the object: name, direction and invert of each one, from the links
-    /// that carry those data (docs/17, section F17-03). A pipe without them has no anchor.
-    #[serde(rename = "conexiones")]
-    Connections,
-    /// The nominal diameter of a link (mm), when the source brought it.
-    #[serde(rename = "dn")]
-    NominalDiameter {
-        #[serde(rename = "unidad", default)]
-        unit: Option<String>,
-    },
-    /// The bore a link is drawn with (m): its declared inner diameter or, without one, its DN,
-    /// the same rule as [`Link::diametro_interior_m`], so the baked pipe and its axis agree.
-    #[serde(rename = "diametro_interior_o_dn")]
-    DrawingBore {
-        #[serde(rename = "unidad", default)]
-        unit: Option<String>,
-    },
-    /// `agua` or `saneamiento`, from the object's family.
-    #[serde(rename = "sistema")]
-    System,
-    /// The object's subtype, for a recipe that draws several (`subtipos`).
-    #[serde(rename = "subtipo")]
-    Subtype,
-    /// The ports of a fitting in its own frame (docs/familias/F17-05): one per pipe that reaches
-    /// it, with the direction relative to the reference port and the pipe's DN. The frame turns
-    /// with the pipes, so equal fittings share one piece wherever they point.
-    #[serde(rename = "puertos")]
-    Ports {
-        /// How many ports each subtype has; another count is missing data, not a guess.
-        #[serde(rename = "por_subtipo")]
-        count_by_subtype: BTreeMap<String, usize>,
-        /// Angles are drawn to this step (degrees), so a bend of 44.97° shares the 45° piece.
-        #[serde(rename = "paso_angulo_deg")]
-        angle_step_deg: f64,
-        /// Every pipe must declare its DN (the piece is drawn with it).
-        #[serde(rename = "con_dn", default)]
-        require_dn: bool,
-        /// The piece is straight (a valve, a reducer): the far port is drawn on the run, so a
-        /// pipe that leaves at an angle does not make another piece.
-        #[serde(rename = "recto", default)]
-        straight: bool,
-        /// A straight piece that may end a line (an in-line valve): with one pipe, the far port
-        /// is its free flange on the run. The pipe alone fixes the frame, so nothing is guessed.
-        #[serde(rename = "extremo_libre", default)]
-        free_far_end: bool,
-        /// A three-port piece whose two pipes make a straight run (a tee short of its branch
-        /// pipe): the branch is drawn as an open outlet at this azimuth of the frame. The plan
-        /// does not say which side it faces, so the contract fixes it as a drawing convention.
-        #[serde(rename = "ramal_libre_deg", default)]
-        free_branch_deg: Option<f64>,
-    },
-    /// A drawing detail fixed by the recipe (cone height, segments…). Never becomes a `Dato`.
-    #[serde(rename = "forma")]
-    Shape {
-        #[serde(rename = "valor")]
-        value: Json,
-        #[serde(rename = "unidad", default)]
-        unit: Option<String>,
-        /// No source gives this value (council of 30/11 on F20-02): the set lists it in
-        /// [`ParamSource::Origins`] as [`ORIGIN_RECIPE_UNSOURCED`], so the viewer shows it amber.
-        #[serde(rename = "sin_fuente", default)]
-        unsourced: bool,
-        /// The document that gives this value (council of 01/12 on F20-04): the set lists it in
-        /// [`ParamSource::Origins`] with [`ORIGIN_RECIPE_CITED`], so the viewer cites it.
-        #[serde(rename = "fuente", default)]
-        cited: Option<String>,
-        /// The value is a table by this attribute of the object (the pipe's material), as the
-        /// recipe looks it up: the object's key, or [`SHAPE_TABLE_OTHER`] when the table lacks it.
-        #[serde(rename = "tabla_por", default)]
-        table_by: Option<String>,
-        /// Keys of that table no source gives (council of 30/11 on F20-03): only the objects that
-        /// fall on one are listed as [`ORIGIN_RECIPE_UNSOURCED`].
-        #[serde(rename = "sin_fuente_en", default)]
-        unsourced_keys: Vec<String>,
-        /// The document that gives each key of that table (council of 01/12 on F20-05): an
-        /// object that falls on one is listed with [`ORIGIN_RECIPE_CITED`] and that document.
-        #[serde(rename = "fuente_en", default)]
-        cited_keys: BTreeMap<String, String>,
-        /// A drawing resolution (segments around a circle, the water sheet), not a measure of
-        /// the work: it needs no source and is never listed in [`ParamSource::Origins`].
-        #[serde(rename = "dibujo", default)]
-        drawing: bool,
-    },
-    /// A measure of the manufacturer's catalogue the network uses (D22, F20-00c): the row of the
-    /// object's network, material, DN and class. Without a row, or when the row declares the
-    /// value `no_publicado`/`no_aplica`, the recipe draws with its fallback and says so.
-    #[serde(rename = "catalogo")]
-    Catalogue {
-        #[serde(rename = "campo")]
-        field: CatalogueField,
-        #[serde(rename = "unidad", default)]
-        unit: Option<String>,
-        /// Values the recipe can draw (a joint); another published value is treated as a gap.
-        #[serde(rename = "valores", default)]
-        drawable: Vec<String>,
-        #[serde(rename = "sin_catalogo")]
-        without_entry: Box<ParamSource>,
-        #[serde(rename = "si_no_publica")]
-        when_gap: Box<ParamSource>,
-    },
-    /// No value (`null`): the recipe draws without it, from the values it does have.
-    #[serde(rename = "sin_dato")]
-    NoValue,
-    /// Where every catalogue parameter came from, for the manifest, the `.blend` and the viewer.
-    #[serde(rename = "especificacion")]
-    Specification,
-}
+pub use crate::recipe_params::{
+    CatalogueField, EXTRAS_PREFIX, FROM_CATALOGUE, ORIGIN_DESIGN, ORIGIN_NONE, ORIGIN_RECIPE,
+    ORIGIN_RECIPE_CITED, ORIGIN_RECIPE_UNSOURCED, ORIGIN_RIM_MINUS_INVERT, ORIGINS_EXTRA,
+    PIPE_DN_PARAM, ParamSource, SHAPE_TABLE_OTHER, SPEC_EXTRA, SPEC_SOURCE_KEY, origin_is_sourced,
+};
 
 impl ParamSource {
     /// Whether a set given by hand carries this value: data, not what the recipe fixes or works
@@ -225,53 +66,6 @@ impl ParamSource {
     }
 }
 
-/// Origin of an optional attribute the design gives.
-pub const ORIGIN_DESIGN: &str = "diseño";
-/// Origin of an optional attribute the design leaves out and the recipe's shape stands in for.
-pub const ORIGIN_RECIPE: &str = "forma de la receta";
-/// Origin of an optional attribute the design leaves out and the recipe draws without.
-pub const ORIGIN_NONE: &str = "sin dato del diseño";
-/// Origin of a shape of the recipe that no source gives (`sin_fuente`), alone or standing in for
-/// an optional attribute the design leaves out.
-pub const ORIGIN_RECIPE_UNSOURCED: &str = "forma de la receta, sin fuente";
-/// Origin of a depth the design gives as rim minus invert (council of 01/12 on F20-04, Q1).
-pub const ORIGIN_RIM_MINUS_INVERT: &str = "tapa − solera (dato del diseño)";
-/// Start of the origin of a shape of the recipe with its cited source: «… <document>».
-pub const ORIGIN_RECIPE_CITED: &str = "forma de la receta, según ";
-
-/// Whether an origin is a datum of the design or a shape a cited document gives: shown plain,
-/// not amber.
-pub fn origin_is_sourced(origin: &str) -> bool {
-    origin == ORIGIN_DESIGN
-        || origin == ORIGIN_RIM_MINUS_INVERT
-        || origin.starts_with(ORIGIN_RECIPE_CITED)
-}
-/// Key a shape table by attribute falls back to when it lacks the object's (`build_pipe.py`).
-pub const SHAPE_TABLE_OTHER: &str = "otro";
-/// Manifest extra with the origins of a piece's optional attributes (JSON object by parameter).
-pub const ORIGINS_EXTRA: &str = "horneado.origenes";
-
-/// A field of a catalogue row a recipe can read.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
-pub enum CatalogueField {
-    #[serde(rename = "diametro_exterior_mm")]
-    OutsideDiameter,
-    #[serde(rename = "diametro_interior_mm")]
-    InsideDiameter,
-    #[serde(rename = "espesor_mm")]
-    Wall,
-    #[serde(rename = "longitud_m")]
-    Length,
-    /// The pipe's joint, when the row lists only one.
-    #[serde(rename = "junta")]
-    Joint,
-    #[serde(rename = "angulo_grados")]
-    Angle,
-    /// Insertion depth of each port of a fitting, by port name.
-    #[serde(rename = "insercion_mm")]
-    Insertion,
-}
-
 impl CatalogueField {
     /// The unit the catalogue writes the field in.
     fn unit(self) -> Option<&'static str> {
@@ -294,13 +88,6 @@ impl CatalogueField {
         }
     }
 }
-
-/// Key of a [`ParamSource::Specification`] value that holds the source line of the whole piece.
-pub const SPEC_SOURCE_KEY: &str = "fuente";
-/// Manifest extra with the source line of a piece; `…<param>` has the source of each value.
-pub const SPEC_EXTRA: &str = "horneado.especificacion";
-/// Per-value source of a value the catalogue row gives.
-pub const FROM_CATALOGUE: &str = "catálogo";
 
 /// What one catalogue field of the matched row gives: a value in the catalogue's unit, or why not.
 #[derive(Clone, Debug, PartialEq)]
@@ -565,24 +352,6 @@ pub const FRAME_HAND_FREE: &str = "bocas_sin_mano";
 /// too (F20-13): [`SHARED_VALUE`].
 pub const SHARED_EXTRA: &str = "horneado.biblioteca";
 pub const SHARED_VALUE: &str = "compartida";
-/// Name of a port of a bent piece: its place in the frame, not the way the water runs.
-pub const NEUTRAL_PORT: &str = "boca";
-
-/// How the ports of a piece are named and which one is the reference.
-///
-/// By flow, the reference is the inlet of the run and the ports say whether the water comes in or
-/// goes out (`entrada__1`, `salida__2`): a check valve or a reducer needs it. A bent piece on a line
-/// (an elbow, a tee) is a catalogue piece that looks the same whichever way the water runs
-/// (F20-13): its ports are named by their place (`boca__1`…) and the reference is the end of the
-/// run that turns it to the left, so a left and a right 45° elbow are one piece turned. The angle
-/// is never changed: a 45° and a 90° elbow stay two pieces.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum PortFrameRule {
-    #[default]
-    ByFlow,
-    HandFree,
-}
-
 impl PortFrameRule {
     fn extra_value(self) -> Option<&'static str> {
         match self {
@@ -1624,15 +1393,6 @@ fn connection_of(
     })
 }
 
-fn normalise_degrees(a: f64) -> f64 {
-    let wrapped = a.rem_euclid(360.0);
-    if wrapped > 180.0 {
-        wrapped - 360.0
-    } else {
-        wrapped
-    }
-}
-
 /// Name of the missing datum when a fitting's pipes do not give its ports.
 pub const PORTS_MISSING: &str = "conexiones";
 
@@ -1640,192 +1400,6 @@ pub const PORTS_MISSING: &str = "conexiones";
 /// (`origenes`, `especificacion`, another `catalogo`…): the recipe JSON allows it, so it is
 /// reported instead of panicking (F15-10b).
 pub const FALLBACK_NOT_A_DATUM: &str = "receta: el respaldo de un valor de catálogo (sin_catalogo o si_no_publica) no es un dato del objeto ni una forma";
-
-/// A fitting's ports in its own frame: the reference port points to -X (azimuth 180°), so the
-/// run goes along +X. Turning the piece by `rotation_deg` puts every port on its pipe.
-#[derive(Clone, Debug, PartialEq)]
-pub struct PortFrame {
-    /// World azimuth the frame is turned by (degrees, counter-clockwise from +X).
-    pub rotation_deg: f64,
-    /// Invert of the reference pipe at the object (m).
-    pub reference_invert_m: f64,
-    /// The reference port first, then the others by azimuth.
-    pub ports: Vec<Port>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Port {
-    /// `entrada__<n>` for a pipe that ends at the fitting, `salida__<n>` for one that starts there;
-    /// it names the anchor. The number is the port's place in the frame, not the pipe's code, so
-    /// the piece is shared.
-    pub name: String,
-    pub link: String,
-    /// Direction to the pipe in the frame (degrees), unrounded.
-    pub azimuth_deg: f64,
-    pub dn_mm: Option<u32>,
-}
-
-struct PipeEnd<'a> {
-    link: &'a Link,
-    incoming: bool,
-    azimuth_deg: f64,
-    invert_m: f64,
-}
-
-/// The invert a fitting is sat on at one end of a pipe: the declared invert, or the declared axis or
-/// crown moved by the drawing bore, as the pipe solid is placed (D27). Drawing only: no datum.
-fn drawn_invert_at(p: &Project, l: &Link, starts_here: bool) -> Result<f64, &'static str> {
-    let declared = if starts_here {
-        l.cota_solera_inicio
-    } else {
-        l.cota_solera_fin
-    };
-    let height = declared
-        .or_else(|| {
-            l.cotas_trazado()
-                .map(|(a, b)| if starts_here { a } else { b })
-        })
-        .filter(|z| z.is_finite())
-        .ok_or("el tramo no trae cota en este extremo")?;
-    match l.height_reference() {
-        Some(crate::model::HeightReference::Solera) => Ok(height),
-        None => Err("el tramo no declara la referencia de sus cotas (D27)"),
-        Some(_) if l.drawn_as_line() => Err("el tramo no trae diámetro con que dibujarlo"),
-        Some(_) => {
-            let bore = crate::pipe_layout::drawing_bore_m(p, l);
-            Ok(height + l.axis_rise_m(bore) - bore * 0.5)
-        }
-    }
-}
-
-/// The ports of a fitting from the pipes that reach it, or why they cannot be placed. Nothing
-/// is guessed: each pipe needs its drawn direction and its invert at the fitting.
-pub fn node_port_frame(p: &Project, node: &Node) -> Result<PortFrame, String> {
-    port_frame(p, node, PortFrameRule::default())
-}
-
-/// [`node_port_frame`] as a recipe or a baked piece frames it (F20-13): with neutral port names
-/// and, for a bent piece, the reference that turns it to the left.
-pub fn port_frame(p: &Project, node: &Node, rule: PortFrameRule) -> Result<PortFrame, String> {
-    let mut links: Vec<&Link> = p.tramos_de(node.id).collect();
-    if links.is_empty() {
-        return Err("sin tramos conectados".into());
-    }
-    links.sort_by(|a, b| a.code.cmp(&b.code));
-    let ends = links
-        .into_iter()
-        .map(|l| pipe_end(p, l, node).map_err(|why| format!("{}: {why}", l.code)))
-        .collect::<Result<Vec<_>, _>>()?;
-    let by_flow = reference_end(&ends);
-    let hand_free = rule == PortFrameRule::HandFree;
-    let reference = if hand_free {
-        hand_free_reference(&ends, by_flow)
-    } else {
-        by_flow
-    };
-    Ok(frame_from(&ends, reference, hand_free))
-}
-
-fn frame_from(ends: &[PipeEnd], reference: usize, neutral_names: bool) -> PortFrame {
-    let reference = &ends[reference];
-    let rotation = normalise_degrees(reference.azimuth_deg - 180.0);
-    let mut others: Vec<(f64, &PipeEnd)> = ends
-        .iter()
-        .filter(|e| !std::ptr::eq(*e, reference))
-        .map(|e| (normalise_degrees(e.azimuth_deg - rotation), e))
-        .collect();
-    others.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let ordered = std::iter::once((180.0, reference)).chain(others);
-    let ports = ordered
-        .enumerate()
-        .map(|(i, (azimuth_deg, e))| Port {
-            name: port_name(neutral_names, e.incoming, i + 1),
-            link: e.link.code.clone(),
-            azimuth_deg,
-            dn_mm: e.link.dn(),
-        })
-        .collect();
-    PortFrame {
-        rotation_deg: rotation,
-        reference_invert_m: reference.invert_m,
-        ports,
-    }
-}
-
-fn port_name(neutral: bool, incoming: bool, place: usize) -> String {
-    let kind = match (neutral, incoming) {
-        (true, _) => NEUTRAL_PORT,
-        (false, true) => "entrada",
-        (false, false) => "salida",
-    };
-    format!("{kind}__{place}")
-}
-
-/// The port the frame starts from: one of the straightest pair of pipes (the run of a tee), the
-/// incoming one if only one of the pair comes in, else the first by code.
-fn reference_end(ends: &[PipeEnd]) -> usize {
-    match straightest_pair(ends) {
-        Some((i, j)) if !ends[i].incoming && ends[j].incoming => j,
-        Some((i, _)) => i,
-        None => 0,
-    }
-}
-
-fn straightest_pair(ends: &[PipeEnd]) -> Option<(usize, usize)> {
-    let mut best: Option<(f64, usize, usize)> = None;
-    for i in 0..ends.len() {
-        for j in i + 1..ends.len() {
-            let spread = normalise_degrees(ends[i].azimuth_deg - ends[j].azimuth_deg).abs();
-            if best.is_none_or(|(s, _, _)| spread > s + 1e-9) {
-                best = Some((spread, i, j));
-            }
-        }
-    }
-    best.map(|(_, i, j)| (i, j))
-}
-
-/// Of the two ends of the run, the one from which the other ports lie furthest to the left
-/// (counter-clockwise): a right turn seen from its other end is a left turn, so both hands of a
-/// bend are one piece turned about Z. The DN of each port takes part, so a port of another DN keeps
-/// its side. Equal both ways (a straight run), the reference by flow stays.
-fn hand_free_reference(ends: &[PipeEnd], by_flow: usize) -> usize {
-    let Some((i, j)) = straightest_pair(ends) else {
-        return by_flow;
-    };
-    let layout = |reference: usize| -> Vec<(i64, u32)> {
-        frame_from(ends, reference, true)
-            .ports
-            .iter()
-            .skip(1)
-            .map(|q| ((q.azimuth_deg * 1e6).round() as i64, q.dn_mm.unwrap_or(0)))
-            .collect()
-    };
-    match layout(i).cmp(&layout(j)) {
-        std::cmp::Ordering::Greater => i,
-        std::cmp::Ordering::Less => j,
-        std::cmp::Ordering::Equal => by_flow,
-    }
-}
-
-fn pipe_end<'a>(p: &Project, l: &'a Link, node: &Node) -> Result<PipeEnd<'a>, String> {
-    let starts_here = l.from == node.id;
-    let invert = drawn_invert_at(p, l, starts_here)?;
-    let mut path = l.path.iter();
-    let neighbour = if starts_here {
-        path.find(|q| q.p2().dist(node.pos) > 1e-6)
-    } else {
-        path.rev().find(|q| q.p2().dist(node.pos) > 1e-6)
-    }
-    .ok_or("el trazado del tramo no sale del objeto")?;
-    Ok(PipeEnd {
-        link: l,
-        incoming: !starts_here,
-        azimuth_deg: (neighbour.y - node.pos.y)
-            .atan2(neighbour.x - node.pos.x)
-            .to_degrees(),
-        invert_m: invert,
-    })
-}
 
 /// What a recipe's `puertos` parameter asks of the pipes of a piece.
 struct PortsWanted {

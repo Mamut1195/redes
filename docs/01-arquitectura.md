@@ -78,22 +78,27 @@ crates/
 | Módulo (`redes-core`) | Responsabilidad | Depende de |
 |---|---|---|
 | `geom` | P2/P3, distancias, áreas, bbox, índice de segmentos | — |
-| `terrain` | Nube de puntos → TIN (Delaunay), cota interpolada, curvas, aligerado para dibujo | `geom` |
+| `terrain` | Nube de puntos → TIN (Delaunay), cota interpolada; guarda lo que deriva para dibujar: `terrain::lod` (pirámide de detalle) y `terrain::shading` (normales de las teselas), y `terrain::citation` (cómo el `.redes` cita su archivo de terreno) | `geom`, `base`, `survey_points`, `tin_blocks`, `scene_lod` |
 | `family_schema` | Lenguaje del registro: unidades, tipos de atributo, valores, `FamilyDef`, capacidades | — |
 | `families` | Registro de las 46 familias (312 subtipos): atributos, unidades, subtipos, capacidades. Es dato: `data/familias.json` (`redes.familias/1`, embebido y validado al leerlo por `families::registry_file`; F15-03, D52) | `family_schema`, `error` |
-| `base` | Capa baja del documento (F15-15): `SCHEMA_VERSION`, `ReglasValidacion`, `Observacion` | `geom` |
-| `model` | `Project`, `Node`, `Link`, `Dato`, estados de revisión, identidad; `model::indice`: índices por id, por código y nodo → tramos (no se guardan) | `geom`, `families`, `base` |
+| `base` | Capa baja del documento (F15-15, F15-15b): `SCHEMA_VERSION`, `ReglasValidacion`, `Observacion`, el catálogo del fabricante como dato (`base::catalogue`), la zona (`base::zone`) y la fecha de importación (`today`) | `geom` |
+| `model` | `Project`, `Node`, `Link`, `Dato`, estados de revisión, identidad; `model::indice`: índices por id, por código y nodo → tramos (no se guardan) | `geom`, `families`, `base`, `terrain`, `ortho_file` |
 | `topology` | Grafo derivado: incidencia, grados, componentes, sentido de flujo | `model` |
 | `ingest` | Plan JSON, DXF, GeoJSON, terreno CSV → `Project` | `model`, `terrain` |
 | `export` | DXF (una capa por familia) y GeoJSON | `model` |
-| `view` | Cámara orbital, proyección, escena de primitivas ordenadas | `model`, `terrain` |
+| `screen` | Cámara orbital, proyector y primitivas ya proyectadas (F15-15b): no conoce el proyecto | — |
+| `view` | Escena de primitivas ordenadas del pintor (encuadre de la cámara en `Camera::fit`) | `model`, `terrain`, `screen` |
 | `envelope` | Sobre JSON de la CLI y diagnósticos | — |
 | `project_io` | Guardado atómico y carga con validación de esquema | `model`, `base` |
 | `api` | Fachada única (F15-13, D46, D48): la única puerta de la CLI y la app. En la raíz, el documento (`Project`, `Node`, `Link`, `Dato`…), el sobre, los errores y `abrir`/`guardar`; por área, `validar`, `perfil`, `cantidades`, `acta`, `exportar`, `escena` (con `escena::pase3d`), `terreno` (`curvas`, `calidad`, `suavizado`, `teselas`), `ortofoto`, `importar`, `catalogo`, `reimportar`, `diferencias`, `crs`, `familias`, `biblioteca` y `demos` | todos (capa de arriba: ninguno la nombra) |
 
 Las dependencias van hacia abajo (F15-15, D47): lo que `model` guarda pero pertenece a capas de arriba (versión del
 esquema, umbrales de validación, observaciones) vive en `base`, y `tests/module_layers.rs` lee las fuentes y falla si aparece
-un ciclo nuevo entre módulos; los que aún quedan están listados en esa prueba (F15-15b) y la lista solo puede encoger.
+un ciclo nuevo entre módulos. Desde F15-15b no queda ninguno (D60): el dato que un módulo bajo guarda vive abajo y el
+comportamiento se queda arriba (`base::catalogue` y `base::zone` con su lógica en `catalogue` y `zone`; `Orthophoto` en
+`ortho_file`; `glb`, el contenedor `.glb` sin proyecto; `screen`, la cámara; `port_frame`, las bocas de una pieza y el
+diámetro con que se dibuja un tubo; `recipe_params`, el vocabulario de las recetas; `works_footprints`, las huellas de las
+obras sobre `works_window`), y lo que el terreno deriva y guarda en caché es parte de él (`terrain::lod`, `terrain::shading`).
 `api` es la capa de arriba: la misma prueba falla si otro módulo del núcleo la nombra.
 
 La CLI y la app solo importan de `redes_core::api` (F15-13): `tests/facade_only.rs` lee `redes-cli/src`,

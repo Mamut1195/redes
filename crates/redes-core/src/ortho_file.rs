@@ -938,5 +938,71 @@ pub fn srgb_to_linear(c: u8) -> f32 {
     }
 }
 
+/// What the `.redes` keeps of its orthophoto (the pixels are in its own file).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Orthophoto {
+    /// The delivered image's file name.
+    #[serde(rename = "fuente")]
+    pub source: String,
+    /// `png + world file`, `jpg + world file`, `geotiff`…
+    #[serde(rename = "formato_origen")]
+    pub source_format: String,
+    /// The CRS the image was declared in.
+    pub crs: String,
+    /// The reprojection to the project's CRS, when there was one.
+    #[serde(
+        rename = "reproyeccion",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub reprojection: Option<String>,
+    /// How the pixels were placed: as delivered, or resampled (and how exactly).
+    #[serde(rename = "remuestreo")]
+    pub resampling: String,
+    /// West, south, east and north in the project's CRS.
+    #[serde(rename = "extension")]
+    pub extent: [f64; 4],
+    /// Metres a pixel spans across and down, in the project's CRS.
+    #[serde(rename = "m_por_px")]
+    pub metres_per_px: [f64; 2],
+    #[serde(rename = "ancho_px")]
+    pub width_px: u32,
+    #[serde(rename = "alto_px")]
+    pub height_px: u32,
+    /// What the user should know of it (a synthetic image says so here).
+    #[serde(rename = "nota", default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    #[serde(rename = "datos")]
+    pub data: OrthoDataRef,
+    /// The opened file, shared by every clone of the project; `None` until opened or when it is
+    /// missing or damaged (then `problem` says why).
+    #[serde(skip)]
+    pub store: Option<Arc<OrthoStore>>,
+    /// The tiles of an import not saved yet: the save writes them beside the `.redes`, since the
+    /// import itself writes no file (F15-14d).
+    #[serde(skip)]
+    pub pending: Option<Arc<BuiltPyramid>>,
+    #[serde(skip)]
+    pub problem: Option<String>,
+}
+
+impl Orthophoto {
+    /// Opens its file beside `project`; a missing or damaged one is recorded, not fatal: the
+    /// project opens without the photo and says why.
+    pub fn open_beside(&mut self, project: &Path) {
+        let path = path_beside(project, &self.data.blake3);
+        match OrthoStore::open(&path, &self.data.blake3) {
+            Ok(store) => {
+                self.store = Some(Arc::new(store));
+                self.problem = None;
+            }
+            Err(e) => {
+                self.store = None;
+                self.problem = Some(e.to_string());
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests;

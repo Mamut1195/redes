@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::*;
 use crate::ortho_file::{Placement, build_pyramid};
-use crate::terrain_lod::LodView;
+use crate::terrain::lod::LodView;
 
 /// A 4096 × 4096 photo at 0.25 m/px (1 km a side): 16 × 16 tiles at level 0, five levels.
 fn index() -> OrthoIndex {

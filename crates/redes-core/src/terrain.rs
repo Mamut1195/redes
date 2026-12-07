@@ -11,67 +11,20 @@ use std::collections::HashSet;
 
 use crate::geom::{Bbox, P2};
 use serde::{Deserialize, Serialize};
-use spade::{ConstrainedDelaunayTriangulation, HasPosition, Point2, Triangulation};
+use spade::{ConstrainedDelaunayTriangulation, Triangulation};
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
-pub struct SurfacePoint {
-    pub e: f64,
-    pub n: f64,
-    pub z: f64,
-}
+pub(crate) mod citation;
+pub mod lod;
+pub mod shading;
 
-impl SurfacePoint {
-    pub fn new(e: f64, n: f64, z: f64) -> Self {
-        SurfacePoint { e, n, z }
-    }
-    pub(crate) fn p2(&self) -> P2 {
-        P2::new(self.e, self.n)
-    }
-    pub(crate) fn is_finite(&self) -> bool {
-        self.e.is_finite() && self.n.is_finite() && self.z.is_finite()
-    }
-}
-
-impl HasPosition for SurfacePoint {
-    type Scalar = f64;
-    fn position(&self) -> Point2<f64> {
-        Point2::new(self.e, self.n)
-    }
-}
+pub use crate::tin_blocks::SurfacePoint;
+pub use citation::TerrainDataRef;
 
 /// Reference surface of the heights (F17-12): in `base`, since an import command carries it
 /// (F15-14d).
 pub use crate::base::VerticalDatum;
 
-/// What a survey point is for. The class comes from the translation (D18): the app never
-/// reclassifies a point.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum PointClass {
-    #[serde(rename = "terreno")]
-    Ground,
-    #[serde(rename = "quiebre")]
-    Breakline,
-    #[serde(rename = "contorno")]
-    Boundary,
-    #[serde(rename = "excluido")]
-    Excluded,
-}
-
-impl PointClass {
-    pub fn key(self) -> &'static str {
-        match self {
-            PointClass::Ground => "terreno",
-            PointClass::Breakline => "quiebre",
-            PointClass::Boundary => "contorno",
-            PointClass::Excluded => "excluido",
-        }
-    }
-    pub fn enters_tin(self) -> bool {
-        self != PointClass::Excluded
-    }
-}
-
-pub use crate::survey_points::{SurveyPoint, SurveyPoints};
+pub use crate::survey_points::{PointClass, SurveyPoint, SurveyPoints};
 
 /// An ordered chain of survey points (indices into [`Survey::points`]): a breakline, or a closed
 /// ring (boundary or hole), as the file listed it.
@@ -159,13 +112,13 @@ pub struct Terrain {
     #[serde(skip)]
     pub survey: Option<Survey>,
     /// The terrain file it was read from. On save the `.redes` cites the file just written instead
-    /// (`terrain_file::citing`), so the JSON never names a file that is not there.
+    /// (`citation::citing`), so the JSON never names a file that is not there.
     #[serde(
         rename = "datos",
         default,
-        serialize_with = "crate::terrain_file::serialize_citation"
+        serialize_with = "citation::serialize_citation"
     )]
-    pub stored: Option<crate::terrain_file::TerrainDataRef>,
+    pub stored: Option<TerrainDataRef>,
     #[serde(skip)]
     index: IndexSlot,
     #[serde(skip)]
@@ -188,15 +141,15 @@ impl IndexSlot {
     }
 }
 
-/// The shading normals of the GPU tiles (`terrain_tiles::TerrainShading`), built once and shared
+/// The shading normals of the GPU tiles (`shading::TerrainShading`), built once and shared
 /// by clones: derived from points and triangles a clone does not change.
 #[derive(Clone, Debug, Default)]
-struct ShadingSlot(std::sync::Arc<std::sync::OnceLock<crate::terrain_tiles::TerrainShading>>);
+struct ShadingSlot(std::sync::Arc<std::sync::OnceLock<shading::TerrainShading>>);
 
 /// The level-of-detail pyramid of a terrain, filled once (in the background in the app). Clones
 /// of a terrain share it: it is derived from points and triangles that a clone does not change.
 #[derive(Clone, Debug, Default)]
-struct LodSlot(std::sync::Arc<std::sync::OnceLock<crate::terrain_lod::TerrainPyramid>>);
+struct LodSlot(std::sync::Arc<std::sync::OnceLock<lod::TerrainPyramid>>);
 
 /// Average triangles per cell of [`TriGrid`]: the grid grows with the TIN so `z_at` tests about
 /// the same few triangles at 1 M points as at 20 M (F21-06; the fixed 48 × 48 grid was linear).
@@ -396,21 +349,19 @@ impl Terrain {
     }
 
     /// The level-of-detail pyramid, if it is built or was read from its cache. Never blocks.
-    pub fn pyramid(&self) -> Option<&crate::terrain_lod::TerrainPyramid> {
+    pub fn pyramid(&self) -> Option<&lod::TerrainPyramid> {
         self.lod.0.get()
     }
 
     /// The pyramid, built now if it is not there yet. Slow for a large survey: the app calls it
     /// off the UI thread; a second caller waits for the first instead of building it twice.
-    pub fn ensure_pyramid(&self) -> &crate::terrain_lod::TerrainPyramid {
-        self.lod
-            .0
-            .get_or_init(|| crate::terrain_lod::TerrainPyramid::build(self))
+    pub fn ensure_pyramid(&self) -> &lod::TerrainPyramid {
+        self.lod.0.get_or_init(|| lod::TerrainPyramid::build(self))
     }
 
     /// Attaches a pyramid read from its cache. `false` if one is already there or it was built
     /// for another surface (different vertex or triangle count).
-    pub fn attach_pyramid(&self, pyramid: crate::terrain_lod::TerrainPyramid) -> bool {
+    pub fn attach_pyramid(&self, pyramid: lod::TerrainPyramid) -> bool {
         pyramid.fits(self) && self.lod.0.set(pyramid).is_ok()
     }
 
@@ -443,10 +394,10 @@ impl Terrain {
 
     /// The shading normals of the GPU tiles, built now if they are not there yet; a second caller
     /// waits for the first.
-    pub fn shading(&self) -> &crate::terrain_tiles::TerrainShading {
+    pub fn shading(&self) -> &shading::TerrainShading {
         self.shading
             .0
-            .get_or_init(|| crate::terrain_tiles::TerrainShading::build(self))
+            .get_or_init(|| shading::TerrainShading::build(self))
     }
 
     /// Height in plan, interpolated on the full TIN (never on a level of detail, D21). `None`

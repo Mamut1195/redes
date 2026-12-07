@@ -24,11 +24,37 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 
+use serde::{Deserialize, Serialize};
 use spade::handles::FixedVertexHandle;
-use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
+use spade::{ConstrainedDelaunayTriangulation, HasPosition, Point2, Triangulation};
 
 use crate::geom::P2;
-use crate::terrain::SurfacePoint;
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+pub struct SurfacePoint {
+    pub e: f64,
+    pub n: f64,
+    pub z: f64,
+}
+
+impl SurfacePoint {
+    pub fn new(e: f64, n: f64, z: f64) -> Self {
+        SurfacePoint { e, n, z }
+    }
+    pub(crate) fn p2(&self) -> P2 {
+        P2::new(self.e, self.n)
+    }
+    pub(crate) fn is_finite(&self) -> bool {
+        self.e.is_finite() && self.n.is_finite() && self.z.is_finite()
+    }
+}
+
+impl HasPosition for SurfacePoint {
+    type Scalar = f64;
+    fn position(&self) -> Point2<f64> {
+        Point2::new(self.e, self.n)
+    }
+}
 
 /// Points per block: spade's peak for one block (~250 MB) times the workers stays well inside
 /// the import's budget.

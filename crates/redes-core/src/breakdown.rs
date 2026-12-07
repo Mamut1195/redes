@@ -13,12 +13,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::bake::{EXTRAS_PREFIX, FROM_CATALOGUE, ParamSource, SPEC_EXTRA};
 use crate::biblioteca::{Biblioteca, Entrada};
 use crate::cantidades::{Weight, weight_of};
 use crate::catalogue::{AssignedCatalogue, material_key};
 use crate::families::Value;
-use crate::model::{Dato, Link, Project, SIN_DATO};
+use crate::model::{Link, Project, SIN_DATO};
+use crate::recipe_params::{EXTRAS_PREFIX, FROM_CATALOGUE, ParamSource, SPEC_EXTRA};
 
 pub const BREAKDOWN_SCHEMA: &str = "redes.despiece/1";
 /// Name of the breakdown file next to `<key>.glb`.
@@ -250,9 +250,9 @@ fn recipe_label(
             .and_then(|o| o.get(param))
             .and_then(serde_json::Value::as_str);
         match origin {
-            Some(o) if o == crate::bake::ORIGIN_RECIPE_UNSOURCED => unsourced = true,
+            Some(o) if o == crate::recipe_params::ORIGIN_RECIPE_UNSOURCED => unsourced = true,
             Some(o) => {
-                let cited = o.strip_prefix(crate::bake::ORIGIN_RECIPE_CITED);
+                let cited = o.strip_prefix(crate::recipe_params::ORIGIN_RECIPE_CITED);
                 for document in cited.into_iter().flat_map(citations) {
                     if !documents.contains(&document) {
                         documents.push(document);
@@ -282,31 +282,7 @@ fn citations(source: &str) -> impl Iterator<Item = String> + '_ {
         .filter(|c| !c.is_empty())
 }
 
-/// One row of a piece's breakdown, as the recipe writes it and the manifest keeps it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Component {
-    #[serde(rename = "componente")]
-    pub name: String,
-    #[serde(rename = "descripcion")]
-    pub description: String,
-    /// `None` is a quantity no datum gives, shown `—` with [`Component::reason`].
-    #[serde(rename = "cantidad")]
-    pub quantity: Option<f64>,
-    #[serde(rename = "unidad")]
-    pub unit: String,
-    pub material: Option<String>,
-    pub dn_mm: Option<u32>,
-    #[serde(rename = "clase")]
-    pub class: Option<String>,
-    #[serde(rename = "fuente")]
-    pub source: Option<String>,
-    #[serde(rename = "motivo")]
-    pub reason: Option<String>,
-    /// The density the component is weighed with (D26, F15-11c): the one a user's piece declares
-    /// for it, or the catalogue's that drew the piece. A recipe declares none.
-    #[serde(rename = "densidad", default, skip_serializing_if = "Option::is_none")]
-    pub density: Option<Dato>,
-}
+pub use crate::biblioteca::Component;
 
 impl Component {
     /// The weight of a volume row with a known quantity, or why it has none; `None` for a row
@@ -718,6 +694,7 @@ fn joined(set: &BTreeSet<String>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::Dato;
 
     fn item(json: serde_json::Value) -> ContractItem {
         serde_json::from_value(json).unwrap()
