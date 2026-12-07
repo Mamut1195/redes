@@ -536,10 +536,31 @@ pub struct PozoParams {
     pub wall: f32,
     pub rim: f32,
     pub invert: f32,
-    /// 0 = inspección, 1 = caída, 2 = resalto, 3 = ciego, 4 = bombeo, 5 = limpieza.
-    pub tipo: u8,
+    /// The accessory the manhole carries.
+    pub kind: ManholeKind,
     /// Detalle: 0 símbolo, 1 simple, 2 completo.
     pub lod: u8,
+}
+
+/// The accessory a manhole carries besides its shaft, cone, cover and ladder.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ManholeKind {
+    #[default]
+    Inspection,
+    /// A vertical drop pipe against the shaft.
+    Drop,
+    /// A step on the floor (resalto).
+    Step,
+    /// No outlet: an infiltration grid on the floor (ciego).
+    Blind,
+    /// Two submersible pumps.
+    Pumping,
+    /// A square cover (caja de revisión, limpieza).
+    SquareCover,
+    /// A settling pit under the floor (con arenero).
+    GritPit,
+    /// A deflector block on the floor (disipador).
+    Dissipator,
 }
 
 /// Altura del cono de reducción de un pozo (m): 0,6–0,9 m es lo habitual en obra.
@@ -693,9 +714,9 @@ pub fn pozo_partes(p: PozoParams) -> Vec<Parte> {
     }
 
     let mut extra = Mesh::default();
-    match p.tipo {
+    match p.kind {
         // Pozo de caída: tubo vertical de caída adosado al fuste.
-        1 => {
+        ManholeKind::Drop => {
             let r_caida = 0.10f32.max(p.inner_diameter * 0.10);
             let h_caida = (h * 0.55).min(2.5);
             extra.extend(tubo(r_caida + 0.02, r_caida, h_caida, 10, PVC).mover([
@@ -705,18 +726,18 @@ pub fn pozo_partes(p: PozoParams) -> Vec<Parte> {
             ]));
         }
         // Pozo de resalto: resalto en la solera.
-        2 => {
+        ManholeKind::Step => {
             extra.extend(caja(0.5, 0.35, 0.20, HORMIGON_OSCURO).mover([0.0, 0.0, arranque]));
         }
         // Pozo ciego: sin salida, con rejilla de infiltración en la solera.
-        3 => {
+        ManholeKind::Blind => {
             for k in 0..5 {
                 let y = -0.3 + k as f32 * 0.15;
                 extra.extend(barra([-0.35, y, 0.17], [0.35, y, 0.17], 0.012, 4, HIERRO));
             }
         }
         // Cámara de bombeo: dos bombas sumergidas.
-        4 => {
+        ManholeKind::Pumping => {
             for lado in [-0.28f32, 0.28] {
                 extra.extend(cilindro(0.13, 0.55, 10, PLASTICO).mover([lado, 0.0, arranque]));
                 extra.extend(barra(
@@ -729,11 +750,11 @@ pub fn pozo_partes(p: PozoParams) -> Vec<Parte> {
             }
         }
         // Pozo con arenero: cubeta de sedimentación bajo la solera.
-        6 => {
+        ManholeKind::GritPit => {
             extra.extend(cilindro(r * 0.75, 0.35, 10, HORMIGON_OSCURO).mover([0.0, 0.0, -0.30]));
         }
         // Pozo disipador: dado deflector en la solera.
-        7 => {
+        ManholeKind::Dissipator => {
             extra.extend(
                 prisma(
                     &[[-0.35, -0.25], [0.35, -0.25], [0.35, 0.25], [-0.35, 0.25]],
@@ -744,10 +765,10 @@ pub fn pozo_partes(p: PozoParams) -> Vec<Parte> {
             );
         }
         // Caja de revisión: tapa cuadrada.
-        5 => {
+        ManholeKind::SquareCover => {
             extra.extend(caja(0.7, 0.7, 0.06, HIERRO).mover([0.0, 0.0, z_marco + 0.02]));
         }
-        _ => {}
+        ManholeKind::Inspection => {}
     }
     if !extra.is_empty() {
         partes.push(Parte {
@@ -1385,7 +1406,7 @@ mod tests {
             wall: 0.12,
             rim: 2512.0,
             invert: 2510.0,
-            tipo: 0,
+            kind: ManholeKind::Inspection,
             lod: 2,
         });
         assert!(p.len() > 200, "pozo completo: {} triángulos", p.len());
@@ -1412,7 +1433,7 @@ mod tests {
                 wall: PARED,
                 rim: alto,
                 invert: 0.0,
-                tipo: 0,
+                kind: ManholeKind::Inspection,
                 lod: 2,
             });
             // Centro de la boca = centro de la tapa.
@@ -1468,7 +1489,7 @@ mod tests {
                 wall,
                 rim: 3.0,
                 invert: 0.0,
-                tipo: 0,
+                kind: ManholeKind::Inspection,
                 lod: 2,
             });
             let radii: Vec<f32> = parte(&partes, "fuste")
@@ -1534,7 +1555,7 @@ mod tests {
                 wall: 0.12,
                 rim: 3.0,
                 invert: 0.0,
-                tipo: 0,
+                kind: ManholeKind::Inspection,
                 lod,
             });
             let (lo, hi) = parte(&partes, "cono").bbox();
@@ -1564,7 +1585,7 @@ mod tests {
             wall: 0.12,
             rim: 2512.0,
             invert: 2508.0,
-            tipo: 0,
+            kind: ManholeKind::Inspection,
             lod: 2,
         };
         let mut simple = base;

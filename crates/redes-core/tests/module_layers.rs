@@ -14,8 +14,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// The bottom layer and the only modules each one may name.
-const BOTTOM_LAYER: &[(&str, &[&str])] =
-    &[("geom", &[]), ("family_schema", &[]), ("base", &["geom"])];
+const BOTTOM_LAYER: &[(&str, &[&str])] = &[
+    ("geom", &[]),
+    ("family_schema", &[]),
+    ("family_key", &[]),
+    ("base", &["geom"]),
+];
 
 /// Edges that closed the cycles F15-15 removed: `model` ↔ `revision`/`validar`/`project_io`
 /// (their types moved to `base`; `indice` became `model::indice`). The other one, `families` ↔

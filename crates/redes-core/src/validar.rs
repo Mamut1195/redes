@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::base::{Rango, ReglasValidacion};
 use crate::catalogue::{Assignment, Material, Network, network_of_link, network_of_node};
 use crate::families::{Category, caps, family};
+use crate::family_key::Family;
 use crate::geom::{P2, closest_on_segment};
 use crate::model::{COTA_SOLERA, COTA_VERTICES, Link, Node, Project};
 use crate::routing::Verdict;
@@ -425,11 +426,11 @@ fn categoria(family_key: &str) -> Option<Category> {
 fn es_gravedad(l: &Link) -> bool {
     categoria(&l.family) == Some(Category::Saneamiento)
         && !es_a_presion(&l.family, &l.ty)
-        && l.family != "saneamiento.sifon"
+        && !Family::InvertedSiphon.is(&l.family)
 }
 
 fn rango_de<'a>(l: &Link, r: &'a ReglasValidacion) -> (&'static str, &'a Rango) {
-    if l.ty == "colector_pluvial" || l.family == "saneamiento.canal" {
+    if l.ty == "colector_pluvial" || Family::Channel.is(&l.family) {
         ("pluvial", &r.pendiente_pluvial)
     } else if l.ty == "colector_combinado" {
         ("combinado", &r.pendiente_combinado)
@@ -609,7 +610,7 @@ fn salto_pozo(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
     for n in p
         .nodes
         .iter()
-        .filter(|n| !n.deleted && n.family == "saneamiento.pozo")
+        .filter(|n| !n.deleted && Family::Manhole.is(&n.family))
     {
         if es_caida(n) {
             continue;
@@ -822,7 +823,7 @@ fn profundidad_pozo(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
     for n in p
         .nodes
         .iter()
-        .filter(|n| !n.deleted && n.family == "saneamiento.pozo")
+        .filter(|n| !n.deleted && Family::Manhole.is(&n.family))
     {
         let Some(solera) = n.cota_solera() else {
             cx.no_evaluable(R, vec![n.code.clone()], "cota_solera", Some(n.pos));

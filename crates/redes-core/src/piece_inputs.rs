@@ -6,6 +6,7 @@
 
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
+use crate::family_key::Family;
 use crate::model::{FALLBACK_DRAWING_DIAMETER_M, Link, Node, Project};
 
 /// Wall a manhole or a tank is drawn with when the design declares no `espesor_pared`: a drawing
@@ -33,23 +34,23 @@ const AXIS_AGREEMENT_M: f64 = 0.01;
 
 /// Families whose fallback piece is sized by its DN: fittings, valves, cocks, hydrants, meters
 /// and outfalls.
-const DN_SIZED: &[&str] = &[
-    "comun.accesorio",
-    "agua.valvula",
-    "agua.llave",
-    "agua.hidrante",
-    "agua.medidor",
-    "saneamiento.descarga",
+const DN_SIZED: &[Family] = &[
+    Family::Fitting,
+    Family::Valve,
+    Family::Cock,
+    Family::Hydrant,
+    Family::Meter,
+    Family::Outfall,
 ];
 
 /// Families drawn from their declared clear plan, `largo` × `ancho` or `diametro_interior`
 /// (RD-I5, RD-M10).
-const PLAN_SIZED: &[&str] = &[
-    "saneamiento.camara",
-    "agua.arqueta",
-    "saneamiento.caja",
-    "saneamiento.arenero",
-    "saneamiento.trampa_grasa",
+const PLAN_SIZED: &[Family] = &[
+    Family::Chamber,
+    Family::MeterBox,
+    Family::InspectionBox,
+    Family::GritTrap,
+    Family::GreaseTrap,
 ];
 
 /// The subtype of `saneamiento.camara` for a storm or detention tank (RD-I5).
@@ -105,16 +106,17 @@ pub enum AxisOrigin {
 }
 
 pub fn is_dn_sized(family: &str) -> bool {
-    DN_SIZED.contains(&family)
+    Family::of(family).is_some_and(|f| DN_SIZED.contains(&f))
 }
 
 /// A fitting or valve that sits in the pipe: centred on its axis and turned along it (D45). A
 /// hydrant stands on the ground, a meter in its box.
 pub fn is_in_line(n: &Node) -> bool {
-    matches!(
-        n.family.as_str(),
-        "comun.accesorio" | "agua.valvula" | "agua.llave"
-    ) && !(n.family == "agua.llave" && n.ty == "hidrante")
+    match Family::of(&n.family) {
+        Some(Family::Fitting | Family::Valve) => true,
+        Some(Family::Cock) => n.ty != "hidrante",
+        _ => false,
+    }
 }
 
 pub fn is_plan_sized(n: &Node) -> bool {
@@ -122,11 +124,11 @@ pub fn is_plan_sized(n: &Node) -> bool {
 }
 
 pub fn is_plan_sized_family(family: &str) -> bool {
-    PLAN_SIZED.contains(&family)
+    Family::of(family).is_some_and(|f| PLAN_SIZED.contains(&f))
 }
 
 fn is_bend(n: &Node) -> bool {
-    n.family == "comun.accesorio" && n.ty == "codo"
+    Family::Fitting.is(&n.family) && n.ty == "codo"
 }
 
 fn positive(v: Option<f64>) -> Option<f64> {
@@ -137,7 +139,8 @@ fn positive(v: Option<f64>) -> Option<f64> {
 fn declared_dn(n: &Node) -> Option<u32> {
     positive(n.num("diametro_nominal"))
         .or_else(|| {
-            (n.family == "saneamiento.descarga")
+            Family::Outfall
+                .is(&n.family)
                 .then(|| positive(n.num("diametro")))
                 .flatten()
         })
@@ -270,14 +273,15 @@ fn plan_turn(n: &Node, legs: &[Leg]) -> Option<PlanTurn> {
         .collect();
     let first = dirs.first()?.0;
     let angle = |d: [f64; 2]| d[1].atan2(d[0]);
-    let (heading, mirrored) = match (n.family.as_str(), n.ty.as_str()) {
-        ("comun.accesorio", "codo" | "tee") => {
+    let fitting = Family::Fitting.is(&n.family);
+    let (heading, mirrored) = match n.ty.as_str() {
+        "codo" | "tee" if fitting => {
             let (run, other) = run_and_branch(first, &dirs);
             (angle(run), other.is_some_and(|o| cross(run, o) < 0.0))
         }
-        ("comun.accesorio", "reduccion") => (angle(smaller_leg(&dirs).unwrap_or(first)), false),
-        ("comun.accesorio", "cruz" | "union") => (angle(first), false),
-        ("comun.accesorio", _) => (angle(first) + PI, false),
+        "reduccion" if fitting => (angle(smaller_leg(&dirs).unwrap_or(first)), false),
+        "cruz" | "union" if fitting => (angle(first), false),
+        _ if fitting => (angle(first) + PI, false),
         _ => (angle(first) - FRAC_PI_2, false),
     };
     let decideg = (heading.rem_euclid(TAU).to_degrees() * 10.0).round() as u32 % 3600;
@@ -395,9 +399,12 @@ pub fn drawing_wall_m(n: &Node) -> f64 {
 /// `diametro` (mm), which is drawn as the clear diameter too (RD-M8, RD-M10).
 fn declared_clear_diameter_m(n: &Node) -> Option<f64> {
     n.inner_diameter_m().or_else(|| {
-        matches!(n.family.as_str(), "saneamiento.bombeo" | "agua.tanque")
-            .then(|| positive(n.num("diametro")).map(|mm| mm / 1000.0))
-            .flatten()
+        matches!(
+            Family::of(&n.family),
+            Some(Family::SewerPumping | Family::WaterTank)
+        )
+        .then(|| positive(n.num("diametro")).map(|mm| mm / 1000.0))
+        .flatten()
     })
 }
 
@@ -438,11 +445,11 @@ pub fn declared_plan(n: &Node) -> Option<TankPlan> {
 }
 
 pub fn is_storm_tank(n: &Node) -> bool {
-    n.family == "saneamiento.camara" && n.ty == STORM_TANK
+    Family::Chamber.is(&n.family) && n.ty == STORM_TANK
 }
 
 fn is_elevated_tank(n: &Node) -> bool {
-    n.family == "agua.tanque" && n.ty.contains("elevado")
+    Family::WaterTank.is(&n.family) && n.ty.contains("elevado")
 }
 
 /// How a water tank is drawn (RD-M10): never sized from its volume.
@@ -499,8 +506,8 @@ pub fn fallback_drawing_notes(p: &Project, n: &Node) -> Vec<String> {
         return vec![format!("sin altura con datos: {SYMBOL}")];
     }
     let mut notes = Vec::new();
-    match n.family.as_str() {
-        "saneamiento.pozo" | "saneamiento.bombeo" => {
+    match Family::of(&n.family) {
+        Some(Family::Manhole | Family::SewerPumping) => {
             if declared_clear_diameter_m(n).is_none() {
                 notes.push(format!(
                     "diámetro de dibujo {}: sin diámetro interior declarado",
@@ -511,7 +518,7 @@ pub fn fallback_drawing_notes(p: &Project, n: &Node) -> Vec<String> {
             }
             push_wall_note(n, &mut notes);
         }
-        "agua.planta" => match plant_footprint_m(n) {
+        Some(Family::TreatmentPlant) => match plant_footprint_m(n) {
             None => notes.push(format!("sin largo y ancho declarados: {SYMBOL}")),
             Some(_) if positive(n.num("altura")).is_none() => notes.push(format!(
                 "altura de dibujo {}: sin altura declarada",
@@ -519,14 +526,14 @@ pub fn fallback_drawing_notes(p: &Project, n: &Node) -> Vec<String> {
             )),
             Some(_) => {}
         },
-        "agua.tanque" => push_water_tank_notes(n, &mut notes),
+        Some(Family::WaterTank) => push_water_tank_notes(n, &mut notes),
         _ if is_plan_sized(n) => match declared_plan(n) {
             None => notes.push(format!(
                 "sin largo y ancho ni diámetro interior declarados: {SYMBOL}"
             )),
             Some(_) => push_wall_note(n, &mut notes),
         },
-        family if is_dn_sized(family) => push_dn_notes(n, connected_pipes(p, n), &mut notes),
+        _ if is_dn_sized(&n.family) => push_dn_notes(n, connected_pipes(p, n), &mut notes),
         _ => {}
     }
     notes

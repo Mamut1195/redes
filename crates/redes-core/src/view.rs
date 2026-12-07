@@ -5,6 +5,7 @@
 //! exactamente la misma vista, y las pruebas pueden verificar la escena sin GPU.
 
 use crate::families::{caps, family};
+use crate::family_key::Family;
 use crate::geom::P3;
 use crate::model::{EstadoObjeto, Project};
 
@@ -2182,12 +2183,10 @@ fn esfera_previa(
     to_local: &impl Fn(P3) -> [f64; 3],
     k: f64,
 ) -> Option<([f64; 3], f64)> {
-    let d = match n.family.as_str() {
-        "saneamiento.pozo" | "saneamiento.bombeo" => {
-            crate::piece_inputs::manhole_outer_diameter_m(n)
-        }
-        _ => return None,
-    };
+    if !matches!(geometry_of(n), Some(Geometry::Manhole)) {
+        return None;
+    }
+    let d = crate::piece_inputs::manhole_outer_diameter_m(n);
     let h = n.z_rim - n.z_invert;
     if !h.is_finite() || !d.is_finite() || !n.z_invert.is_finite() {
         return None;
@@ -2400,6 +2399,118 @@ fn sin_dato_symbol(
     }]
 }
 
+/// How a family with its own parametric piece is built: adding a geometric family is a row of
+/// [`GEOMETRY`] (F15-04). A family without a row is drawn from its declared plan, if it has one,
+/// or as a cylinder; the fittings and valves in a pipe are built by [`in_line_parts`].
+#[derive(Clone, Copy)]
+enum Geometry {
+    /// A unit of the raw-water chain (docs/20), split into its parts before any DN is read.
+    Unit(fn(&crate::model::Node, u8) -> Vec<crate::parts::Parte>),
+    /// A manhole or a pumping well, with the accessory of its subtype ([`manhole_kind`]).
+    Manhole,
+    /// One mesh from the node and its drawing DN, named for the explosion; `None` draws the
+    /// «sin dato» symbol.
+    Single(
+        &'static str,
+        fn(&crate::model::Node, u32, u8) -> Option<crate::parts::Mesh>,
+    ),
+}
+
+const GEOMETRY: &[(Family, Geometry)] = {
+    use crate::parts as pt;
+    use crate::parts_cadena as chain;
+    use Geometry::{Manhole, Single, Unit};
+    &[
+        (Family::Intake, Unit(chain::bocatoma)),
+        (Family::ConductionChamber, Unit(chain::camara_conduccion)),
+        (Family::RapidMix, Unit(chain::rapid_mix)),
+        (Family::Flocculator, Unit(chain::flocculator)),
+        (Family::WaterSettler, Unit(chain::water_settler)),
+        (Family::Filter, Unit(chain::filtro)),
+        (Family::Disinfection, Unit(chain::desinfeccion)),
+        (Family::WaterPumping, Unit(chain::bombeo)),
+        (Family::GritChamber, Unit(chain::grit_chamber)),
+        (Family::Screen, Unit(chain::reja)),
+        (Family::Gate, Unit(chain::compuerta)),
+        (Family::FlowGauge, Unit(chain::aforador)),
+        (Family::DryingBed, Unit(chain::lecho_secado)),
+        (Family::Shed, Unit(chain::caseta)),
+        (Family::SewageSettler, Unit(chain::sewage_settler)),
+        (Family::Reactor, Unit(chain::reactor)),
+        (Family::Lagoon, Unit(chain::laguna)),
+        (Family::Manhole, Manhole),
+        (Family::SewerPumping, Manhole),
+        (
+            Family::Cock,
+            Single("hidrante", |_, dn, _| Some(pt::hidrante(dn))),
+        ),
+        (
+            Family::Hydrant,
+            Single("hidrante", |_, dn, _| Some(pt::hidrante(dn))),
+        ),
+        (
+            Family::Cover,
+            Single("pieza", |n, _, _| Some(cover_piece(n))),
+        ),
+        (
+            Family::Ladder,
+            Single("pieza", |n, _, _| Some(ladder_piece(n))),
+        ),
+        (
+            Family::ThrustBlock,
+            Single("pieza", |_, _, _| {
+                Some(pt::caja(0.8, 0.8, 0.6, pt::HORMIGON_OSCURO))
+            }),
+        ),
+        (
+            Family::TreatmentPlant,
+            Single("pieza", |n, _, _| plant_piece(n)),
+        ),
+        (
+            Family::Catchment,
+            Single("pieza", |_, _, _| Some(pt::captacion())),
+        ),
+        (
+            Family::Benchmark,
+            Single("pieza", |n, _, _| {
+                Some(pt::hito(n.num("altura").unwrap_or(0.9) as f32))
+            }),
+        ),
+        (
+            Family::ReceivingBody,
+            Single("pieza", |_, _, _| Some(pt::cuerpo_receptor(8.0, 14.0))),
+        ),
+        (
+            Family::Crossing,
+            Single("pieza", |_, _, _| Some(pt::cruce(8.0, 300))),
+        ),
+        (
+            Family::WaterTank,
+            Single("tanque", |n, _, lod| water_tank_piece(n, lod)),
+        ),
+        (
+            Family::Meter,
+            Single("pieza", |_, dn, _| Some(pt::medidor(dn))),
+        ),
+        (
+            Family::Outfall,
+            Single("descarga", |_, dn, _| Some(pt::descarga(dn))),
+        ),
+        (
+            Family::StormInlet,
+            Single("sumidero", |_, _, _| Some(pt::sumidero())),
+        ),
+    ]
+};
+
+fn geometry_of(n: &crate::model::Node) -> Option<Geometry> {
+    let family = Family::of(&n.family)?;
+    GEOMETRY
+        .iter()
+        .find(|(row, _)| *row == family)
+        .map(|(_, geometry)| *geometry)
+}
+
 /// Construye las partes nombradas de una pieza (pozos y válvulas se despiezan; el resto es una).
 fn pieza_partes(
     n: &crate::model::Node,
@@ -2414,47 +2525,43 @@ fn pieza_partes(
     if n.sin_altura() {
         return sin_dato_symbol(n, pipes, 0.0);
     }
-    // Cadena de agua cruda (docs/20): bocatoma, cámaras, tratamiento y salida del alcantarillado.
-    if let Some(partes) = crate::parts_cadena::piezas(n, lod) {
-        return partes;
+    let geometry = geometry_of(n);
+    if let Some(Geometry::Unit(build)) = geometry {
+        return build(n, lod);
     }
     let dn = inputs::drawing_dn(n, pipes).map(|(dn, _)| dn);
     if inputs::is_dn_sized(&n.family) && dn.is_none() {
         return sin_dato_symbol(n, pipes, 0.0);
     }
     let dn = dn.unwrap_or_default();
-    match n.family.as_str() {
-        "saneamiento.pozo" | "saneamiento.bombeo" => pt::pozo_partes(pt::PozoParams {
-            inner_diameter: inputs::manhole_inner_diameter_m(n) as f32,
-            wall: inputs::drawing_wall_m(n) as f32,
-            rim: (n.z_rim - n.z_invert) as f32,
-            invert: 0.0,
-            tipo: manhole_kind(n),
-            lod,
-        }),
-        "agua.llave" => vec![pt::Parte {
-            nombre: "hidrante",
-            mesh: pt::hidrante(dn),
+    let (nombre, piece) = match geometry {
+        Some(Geometry::Manhole) => {
+            return pt::pozo_partes(pt::PozoParams {
+                inner_diameter: inputs::manhole_inner_diameter_m(n) as f32,
+                wall: inputs::drawing_wall_m(n) as f32,
+                rim: (n.z_rim - n.z_invert) as f32,
+                invert: 0.0,
+                kind: manhole_kind(n),
+                lod,
+            });
+        }
+        Some(Geometry::Single(nombre, build)) => (nombre, build(n, dn, lod)),
+        _ => (
+            if Family::Chamber.is(&n.family) {
+                "camara"
+            } else {
+                "pieza"
+            },
+            fallback_piece(n, lod),
+        ),
+    };
+    match piece {
+        None => sin_dato_symbol(n, pipes, 0.0),
+        Some(malla) if malla.is_empty() => Vec::new(),
+        Some(malla) => vec![pt::Parte {
+            nombre,
+            mesh: malla,
         }],
-        otra => match single_piece(n, dn, lod) {
-            None => sin_dato_symbol(n, pipes, 0.0),
-            Some(malla) if malla.is_empty() => Vec::new(),
-            Some(malla) => {
-                // El nombre de la familia sirve para depurar la explosión.
-                let nombre: &'static str = match otra {
-                    "agua.hidrante" => "hidrante",
-                    "agua.tanque" => "tanque",
-                    "saneamiento.descarga" => "descarga",
-                    "saneamiento.camara" => "camara",
-                    "saneamiento.sumidero" => "sumidero",
-                    _ => "pieza",
-                };
-                vec![pt::Parte {
-                    nombre,
-                    mesh: malla,
-                }]
-            }
-        },
     }
 }
 
@@ -2479,9 +2586,9 @@ fn in_line_parts(
         return sin_dato_symbol(n, pipes, lift_m);
     }
     let branches = inputs::bend_branches_angle_deg(n, pipes).unwrap_or_default();
-    let parts = match n.family.as_str() {
-        "agua.valvula" => pt::valvula_partes(dn, &n.ty, lod),
-        "agua.llave" => pt::valvula_partes(dn, "compuerta", lod),
+    let parts = match Family::of(&n.family) {
+        Some(Family::Valve) => pt::valvula_partes(dn, &n.ty, lod),
+        Some(Family::Cock) => pt::valvula_partes(dn, "compuerta", lod),
         _ => vec![pt::Parte {
             nombre: "pieza",
             mesh: pt::accesorio(&n.ty, dn, branches as f32, lod),
@@ -2508,23 +2615,24 @@ fn turned(
 }
 
 /// The accessory a manhole or pumping well carries, by subtype (see [`crate::parts::PozoParams`]).
-fn manhole_kind(n: &crate::model::Node) -> u8 {
-    if n.family == "saneamiento.bombeo" || n.ty == "bombeo" {
-        4
+fn manhole_kind(n: &crate::model::Node) -> crate::parts::ManholeKind {
+    use crate::parts::ManholeKind;
+    if Family::SewerPumping.is(&n.family) || n.ty == "bombeo" {
+        ManholeKind::Pumping
     } else if n.ty.starts_with("caida") {
-        1
+        ManholeKind::Drop
     } else if n.ty == "resalto" {
-        2
+        ManholeKind::Step
     } else if n.ty == "ciego" {
-        3
+        ManholeKind::Blind
     } else if n.ty.starts_with("caja") || n.ty == "limpieza" {
-        5
+        ManholeKind::SquareCover
     } else if n.ty == "con_arenero" {
-        6
+        ManholeKind::GritPit
     } else if n.ty == "disipador" {
-        7
+        ManholeKind::Dissipator
     } else {
-        0
+        ManholeKind::Inspection
     }
 }
 
@@ -2536,75 +2644,70 @@ fn merge_parts(parts: Vec<crate::parts::Parte>) -> crate::parts::Mesh {
     mesh
 }
 
-/// The piece of a family that [`pieza_partes`] does not split into parts; `None` draws the
-/// «sin dato» symbol. `dn` is [`crate::piece_inputs::drawing_dn`], already checked for the
-/// families sized by it.
-fn single_piece(n: &crate::model::Node, dn: u32, lod: u8) -> Option<crate::parts::Mesh> {
+/// The piece of a family without a row in [`GEOMETRY`]: its declared plan if it is drawn from
+/// one, else a cylinder of its drawing diameter; `None` draws the «sin dato» symbol.
+fn fallback_piece(n: &crate::model::Node, lod: u8) -> Option<crate::parts::Mesh> {
     use crate::parts as pt;
     use crate::piece_inputs as inputs;
-    Some(match n.family.as_str() {
-        "comun.tapa" => {
-            let dt = n.num("diametro_tapa").unwrap_or(600.0) as f32 / 1000.0;
-            let mut m = pt::anillo(dt * 0.5, dt * 0.42, 16, pt::HIERRO);
-            m.extend(pt::cilindro(dt * 0.42, 0.05, 16, pt::HIERRO));
-            m
-        }
-        "comun.escalera" => {
-            let alto = n.num("altura").unwrap_or(3.0) as f32;
-            let paso = n.num("paso").unwrap_or(0.30) as f32;
-            let mut m = pt::barra([-0.18, 0.0, 0.0], [-0.18, 0.0, alto], 0.022, 5, pt::HIERRO);
-            m.extend(pt::barra(
-                [0.18, 0.0, 0.0],
-                [0.18, 0.0, alto],
-                0.022,
-                5,
-                pt::HIERRO,
-            ));
-            let mut z = 0.3;
-            while z < alto {
-                m.extend(pt::barra(
-                    [-0.18, 0.0, z],
-                    [0.18, 0.0, z],
-                    0.018,
-                    5,
-                    pt::HIERRO,
-                ));
-                z += paso;
-            }
-            m
-        }
-        "agua.hidrante" => pt::hidrante(dn),
-        "agua.dado_anclaje" => pt::caja(0.8, 0.8, 0.6, pt::HORMIGON_OSCURO),
-        "agua.planta" => {
-            let (length, width) = inputs::plant_footprint_m(n)?;
-            pt::planta(
-                length as f32,
-                width as f32,
-                inputs::plant_height_m(n) as f32,
-            )
-        }
-        "agua.captacion" => pt::captacion(),
-        "comun.hito" => pt::hito(n.num("altura").unwrap_or(0.9) as f32),
-        "comun.cuerpo_receptor" => pt::cuerpo_receptor(8.0, 14.0),
-        "comun.cruce" => pt::cruce(8.0, 300),
-        "agua.tanque" => water_tank_piece(n, lod)?,
-        "agua.medidor" => pt::medidor(dn),
-        "saneamiento.descarga" => pt::descarga(dn),
-        _ if inputs::is_plan_sized(n) => pt::closed_chamber(
+    if inputs::is_plan_sized(n) {
+        return Some(pt::closed_chamber(
             chamber_shape(inputs::declared_plan(n)?),
             n.altura_dato()? as f32,
             inputs::drawing_wall_m(n) as f32,
             lod,
-        ),
-        "saneamiento.sumidero" => pt::sumidero(),
+        ));
+    }
+    Some(pt::cilindro(
+        n.drawing_diameter_m() as f32 * 0.5,
+        ((n.z_rim - n.z_invert) as f32).max(0.5),
+        10,
+        pt::HIERRO,
+    ))
+}
 
-        _ => pt::cilindro(
-            n.drawing_diameter_m() as f32 * 0.5,
-            ((n.z_rim - n.z_invert) as f32).max(0.5),
-            10,
+fn cover_piece(n: &crate::model::Node) -> crate::parts::Mesh {
+    use crate::parts as pt;
+    let dt = n.num("diametro_tapa").unwrap_or(600.0) as f32 / 1000.0;
+    let mut m = pt::anillo(dt * 0.5, dt * 0.42, 16, pt::HIERRO);
+    m.extend(pt::cilindro(dt * 0.42, 0.05, 16, pt::HIERRO));
+    m
+}
+
+fn ladder_piece(n: &crate::model::Node) -> crate::parts::Mesh {
+    use crate::parts as pt;
+    let alto = n.num("altura").unwrap_or(3.0) as f32;
+    let paso = n.num("paso").unwrap_or(0.30) as f32;
+    let mut m = pt::barra([-0.18, 0.0, 0.0], [-0.18, 0.0, alto], 0.022, 5, pt::HIERRO);
+    m.extend(pt::barra(
+        [0.18, 0.0, 0.0],
+        [0.18, 0.0, alto],
+        0.022,
+        5,
+        pt::HIERRO,
+    ));
+    let mut z = 0.3;
+    while z < alto {
+        m.extend(pt::barra(
+            [-0.18, 0.0, z],
+            [0.18, 0.0, z],
+            0.018,
+            5,
             pt::HIERRO,
-        ),
-    })
+        ));
+        z += paso;
+    }
+    m
+}
+
+/// A treatment plant at its declared footprint; `None` draws the «sin dato» symbol.
+fn plant_piece(n: &crate::model::Node) -> Option<crate::parts::Mesh> {
+    use crate::piece_inputs as inputs;
+    let (length, width) = inputs::plant_footprint_m(n)?;
+    Some(crate::parts::planta(
+        length as f32,
+        width as f32,
+        inputs::plant_height_m(n) as f32,
+    ))
 }
 
 fn chamber_shape(plan: crate::piece_inputs::TankPlan) -> crate::parts::TankShape {
@@ -3048,6 +3151,43 @@ mod tests {
                 assert_eq!(painter, gpu, "{} ({}) at LOD {lod}", n.code, n.family);
             }
         }
+    }
+
+    #[test]
+    fn a_family_has_at_most_one_geometry_row() {
+        for (i, (family, _)) in GEOMETRY.iter().enumerate() {
+            assert!(
+                GEOMETRY[i + 1..].iter().all(|(other, _)| other != family),
+                "{family:?} has two rows: the second one would never be read"
+            );
+        }
+    }
+
+    #[test]
+    fn the_chain_units_are_built_by_their_own_parts() {
+        let p = crate::demo_cadena::cadena().unwrap();
+        for family in [Family::Intake, Family::Reactor, Family::Lagoon] {
+            let n = p.nodes.iter().find(|n| family.is(&n.family)).unwrap();
+            let parts = pieza_partes(n, crate::piece_inputs::connected_pipes(&p, n), 2);
+            assert!(!parts.is_empty(), "{family:?} without parts");
+            assert!(
+                parts.iter().all(|part| part.nombre != "pieza"),
+                "{family:?} drawn as a fallback piece"
+            );
+        }
+    }
+
+    #[test]
+    fn a_pumping_well_carries_its_pumps() {
+        let p = crate::demo_catalog::catalogo().unwrap();
+        let well = p
+            .nodes
+            .iter()
+            .find(|n| Family::SewerPumping.is(&n.family) && !n.sin_altura())
+            .unwrap();
+        assert_eq!(manhole_kind(well), crate::parts::ManholeKind::Pumping);
+        let parts = pieza_partes(well, crate::piece_inputs::connected_pipes(&p, well), 2);
+        assert!(parts.iter().any(|part| part.nombre == "accesorio"));
     }
 
     #[test]

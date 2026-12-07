@@ -1651,11 +1651,14 @@ impl Biblioteca {
 
 /// Color de material por defecto según la familia (cuando el modelo no trae `COLOR_0`).
 pub fn color_sugerido(familia: &str) -> [f32; 3] {
-    match familia {
-        f if f.starts_with("agua.") => [0.36, 0.52, 0.68],
-        "saneamiento.pozo" | "saneamiento.camara" | "saneamiento.caja" => [0.62, 0.60, 0.56],
-        "saneamiento.tuberia" | "saneamiento.canal" | "saneamiento.sifon" => [0.70, 0.62, 0.48],
-        "comun.accesorio" | "comun.tapa" | "comun.escalera" => [0.48, 0.49, 0.52],
+    use crate::family_key::Family;
+    if familia.starts_with("agua.") {
+        return [0.36, 0.52, 0.68];
+    }
+    match Family::of(familia) {
+        Some(Family::Manhole | Family::Chamber | Family::InspectionBox) => [0.62, 0.60, 0.56],
+        Some(Family::SewerPipe | Family::Channel | Family::InvertedSiphon) => [0.70, 0.62, 0.48],
+        Some(Family::Fitting | Family::Cover | Family::Ladder) => [0.48, 0.49, 0.52],
         _ => [0.60, 0.58, 0.55],
     }
 }

@@ -6,10 +6,8 @@
 //! no recipe describes is not here: whether a turn there is covered stays open (A4 in docs/22).
 
 use crate::catalogue::FittingType;
+use crate::family_key::Family;
 use crate::model::Node;
-
-/// The family of the fittings a pipe passes through.
-pub const FITTING_FAMILY: &str = "comun.accesorio";
 
 /// How a piece meets its pipes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,38 +32,39 @@ const STRAIGHT_VALVES: &[&str] = &["compuerta", "mariposa", "retencion", "aire",
 const VALVES_ON_A_MAIN: &[&str] = &["aire", "purga"];
 
 /// Structures whose recipe takes `conexiones`: `(family, subtype)`.
-const ANY_TURN: &[(&str, &str)] = &[
-    ("agua.bocatoma", "barraje_fijo"),
-    ("agua.camara", "carga"),
-    ("agua.camara", "quiebre"),
-    ("agua.filtro", "rapido_gravedad"),
-    ("agua.floculador", "pantallas_horizontales"),
-    ("agua.mezcla", "resalto_hidraulico"),
-    ("agua.sedimentador", "convencional"),
-    ("agua.desinfeccion", "hipoclorito_sodio"),
-    ("agua.tanque", "apoyado_cilindrico"),
-    ("agua.tanque", "contacto"),
-    ("comun.aforador", "parshall"),
-    ("comun.desarenador", "dos_naves"),
-    ("comun.desarenador", "longitudinal"),
-    ("comun.lecho_secado", "arena_grava"),
-    ("comun.reja", "gruesos_manual"),
-    ("comun.reja", "gruesos_mecanica"),
-    ("saneamiento.descarga", "emisario_muro"),
-    ("saneamiento.laguna", "aerobia"),
-    ("saneamiento.laguna", "anaerobia"),
-    ("saneamiento.laguna", "facultativa"),
-    ("saneamiento.laguna", "lodos"),
-    ("saneamiento.laguna", "maduracion"),
-    ("saneamiento.pozo", "inspeccion"),
-    ("saneamiento.reactor", "uasb"),
-    ("saneamiento.sedimentador", "secundario"),
+const ANY_TURN: &[(Family, &str)] = &[
+    (Family::Intake, "barraje_fijo"),
+    (Family::ConductionChamber, "carga"),
+    (Family::ConductionChamber, "quiebre"),
+    (Family::Filter, "rapido_gravedad"),
+    (Family::Flocculator, "pantallas_horizontales"),
+    (Family::RapidMix, "resalto_hidraulico"),
+    (Family::WaterSettler, "convencional"),
+    (Family::Disinfection, "hipoclorito_sodio"),
+    (Family::WaterTank, "apoyado_cilindrico"),
+    (Family::WaterTank, "contacto"),
+    (Family::FlowGauge, "parshall"),
+    (Family::GritChamber, "dos_naves"),
+    (Family::GritChamber, "longitudinal"),
+    (Family::DryingBed, "arena_grava"),
+    (Family::Screen, "gruesos_manual"),
+    (Family::Screen, "gruesos_mecanica"),
+    (Family::Outfall, "emisario_muro"),
+    (Family::Lagoon, "aerobia"),
+    (Family::Lagoon, "anaerobia"),
+    (Family::Lagoon, "facultativa"),
+    (Family::Lagoon, "lodos"),
+    (Family::Lagoon, "maduracion"),
+    (Family::Manhole, "inspeccion"),
+    (Family::Reactor, "uasb"),
+    (Family::SewageSettler, "secundario"),
 ];
 
 /// The piece a family and subtype are, if a recipe describes it.
 pub fn piece_of(family: &str, subtype: &str) -> Option<Piece> {
+    let family = Family::of(family)?;
     match family {
-        FITTING_FAMILY => {
+        Family::Fitting => {
             let fitting = FittingType::parse(subtype)?;
             Some(Piece::Ports {
                 count: fitting.port_count(),
@@ -76,12 +75,12 @@ pub fn piece_of(family: &str, subtype: &str) -> Option<Piece> {
                 fitting: Some(fitting),
             })
         }
-        "agua.valvula" if STRAIGHT_VALVES.contains(&subtype) => Some(Piece::Ports {
+        Family::Valve if STRAIGHT_VALVES.contains(&subtype) => Some(Piece::Ports {
             count: 2,
             straight: true,
             fitting: None,
         }),
-        "agua.hidrante" if subtype == "columna" => Some(Piece::Ports {
+        Family::Hydrant if subtype == "columna" => Some(Piece::Ports {
             count: 1,
             straight: false,
             fitting: None,
@@ -94,7 +93,7 @@ pub fn piece_of(family: &str, subtype: &str) -> Option<Piece> {
 /// A piece mounted on a main through a saddle or a tee (`build_air_valve`, `build_purge_valve`:
 /// their ports take the main's DN): its own DN is its outlet's, not the line's.
 pub fn sits_on_a_main(node: &Node) -> bool {
-    node.family == "agua.valvula" && VALVES_ON_A_MAIN.contains(&node.ty.as_str())
+    Family::Valve.is(&node.family) && VALVES_ON_A_MAIN.contains(&node.ty.as_str())
 }
 
 /// [`piece_of`] for a node.
@@ -114,16 +113,18 @@ pub fn described() -> Vec<(String, String)> {
         FittingType::Tapon,
         FittingType::Adaptador,
     ]
-    .map(|f| (FITTING_FAMILY.to_string(), f.key().to_string()));
+    .map(|f| (Family::Fitting.key().to_string(), f.key().to_string()));
     let valves = STRAIGHT_VALVES
         .iter()
-        .map(|s| ("agua.valvula".to_string(), s.to_string()));
-    let structures = ANY_TURN.iter().map(|(f, s)| (f.to_string(), s.to_string()));
+        .map(|s| (Family::Valve.key().to_string(), s.to_string()));
+    let structures = ANY_TURN
+        .iter()
+        .map(|(f, s)| (f.key().to_string(), s.to_string()));
     fittings
         .into_iter()
         .chain(valves)
         .chain(std::iter::once((
-            "agua.hidrante".to_string(),
+            Family::Hydrant.key().to_string(),
             "columna".to_string(),
         )))
         .chain(structures)

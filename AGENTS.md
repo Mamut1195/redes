@@ -53,6 +53,10 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
 - Las familias y subtipos son dato, no código: `crates/redes-core/data/familias.json` (`redes.familias/1`, F15-03, D52),
   embebido y validado al leerlo (`E_REGISTRO_FAMILIAS`). Una familia o un atributo nuevo se escribe ahí, una línea por
   atributo y por subtipo; `family_schema` es solo el esquema.
+- Una clave de familia (`"saneamiento.pozo"`) se escribe en un solo sitio del código: la tabla de
+  `redes_core::family_key` (F15-04, D56). El código que distingue familias usa `Family` (`Family::of`,
+  `Family::Manhole.is(&n.family)`), y la pieza paramétrica de una familia es una fila de `GEOMETRY` en `view.rs`.
+  `tests/family_keys.rs` falla con una clave literal fuera de la tabla (las demos y las pruebas quedan fuera).
 - Un error del núcleo es un `RedesError` con un `ErrorCode` de la tabla de `redes_core::error`, que da
   a la vez el código, la salida y la fila de `redes esquema` (D41); la CLI elige la pista por `match`
   sobre el código, nunca leyendo el texto.

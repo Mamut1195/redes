@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use serde::{Deserialize, Serialize};
 
+use crate::family_key::Family;
 use crate::model::{ElementId, Project};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -166,19 +167,21 @@ pub(crate) fn es_a_presion(family: &str, ty: &str) -> bool {
 /// Sumideros de una red de gravedad: descarga, cuerpo receptor y obras de tratamiento.
 fn is_sink(family: &str) -> bool {
     matches!(
-        family,
-        "saneamiento.descarga"
-            | "comun.cuerpo_receptor"
-            | "saneamiento.reactor"
-            | "saneamiento.laguna"
-            | "saneamiento.sedimentador"
+        Family::of(family),
+        Some(
+            Family::Outfall
+                | Family::ReceivingBody
+                | Family::Reactor
+                | Family::Lagoon
+                | Family::SewageSettler
+        )
     )
 }
 
 fn is_source(family: &str) -> bool {
     matches!(
-        family,
-        "agua.tanque" | "agua.captacion" | "agua.planta" | "saneamiento.bombeo"
+        Family::of(family),
+        Some(Family::WaterTank | Family::Catchment | Family::TreatmentPlant | Family::SewerPumping)
     )
 }
 

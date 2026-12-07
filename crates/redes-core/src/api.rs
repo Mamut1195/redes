@@ -192,6 +192,7 @@ pub mod diferencias {
 /// Families of objects and their sheets.
 pub mod familias {
     pub use crate::families::{AttrType, Category, Value, caps, families, family};
+    pub use crate::family_key::Family;
     pub use crate::family_sheet::{
         INDEX_FILE, NO_SHEET, SHEETS_DIR, Sheet, SheetIndex, WHOLE_FAMILY, find_sheet,
         sheets_dir_from,

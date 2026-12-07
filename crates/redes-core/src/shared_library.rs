@@ -16,6 +16,7 @@ use std::path::PathBuf;
 use crate::bake::{LoadedRecipe, ParamSet};
 use crate::catalogue::{AssignedCatalogue, Assignment, FittingType, Network};
 use crate::families::Value;
+use crate::family_key::Family;
 use crate::geom::{P2, P3};
 use crate::model::{ElementId, EstadoObjeto, Link, Node, Project};
 
@@ -277,15 +278,15 @@ const ORIGIN_N: f64 = 9_800_000.0;
 const INVERT_M: f64 = 100.0;
 const PIPE_LENGTH_M: f64 = 10.0;
 /// The far end of each pipe: any family with a point, it is never baked.
-const END_FAMILY: &str = "agua.arqueta";
+const END_FAMILY: &str = Family::MeterBox.key();
 const END_SUBTYPE: &str = "medidor";
 /// A subtype both pipe families have; the network is what the catalogue looks at.
 const PIPE_SUBTYPE: &str = "ramal";
 
 fn pipe_family(network: Network) -> &'static str {
     match network {
-        Network::Agua => "agua.tuberia",
-        Network::Saneamiento => "saneamiento.tuberia",
+        Network::Agua => Family::WaterPipe.key(),
+        Network::Saneamiento => Family::SewerPipe.key(),
     }
 }
 

@@ -42,7 +42,7 @@ use std::sync::{Arc, Mutex};
 use redes_core::api::escena::{
     Camera, Layers, Opciones, Prim, RejillaSeleccion, Scene, WorksMask, WorksStyle, WorksVisible,
 };
-use redes_core::api::familias::family;
+use redes_core::api::familias::{Family, family};
 use redes_core::api::terreno::calidad::SparseMask;
 use redes_core::api::terreno::curvas::{ContourOverlay, ContourSet};
 use redes_core::api::terreno::{Ramp, Terrain, TerrainLook, terrain_height_range};
@@ -1355,10 +1355,12 @@ fn drawing_note_rows(p: &Project, n: &redes_core::api::Node) -> Vec<El> {
 /// Whether a flume measures or mixes, as the design declares it, or `—` (council of 01/12 on
 /// F20-08, Q3): never inferred from where the unit sits. `None` for any other family.
 fn flume_function_text(n: &redes_core::api::Node) -> Option<String> {
-    (n.family == "comun.aforador").then(|| match n.get("funcion") {
-        Some(api::familias::Value::Text(f)) if !f.trim().is_empty() => f.clone(),
-        _ => redes_core::api::SIN_DATO.to_string(),
-    })
+    Family::FlowGauge
+        .is(&n.family)
+        .then(|| match n.get("funcion") {
+            Some(api::familias::Value::Text(f)) if !f.trim().is_empty() => f.clone(),
+            _ => redes_core::api::SIN_DATO.to_string(),
+        })
 }
 
 /// What the project inspector counts of the terrain: every point that entered the TIN, surveyed
@@ -1425,9 +1427,6 @@ fn length_note(l: &redes_core::api::Link) -> String {
 fn section(t: &str) -> El {
     text(t).font(type_::SECTION).color(DIM).padding(4.0)
 }
-
-/// The only nodes a catalogue row describes: pipe fittings (D22).
-const FITTING_FAMILY: &str = "comun.accesorio";
 
 /// Which manufacturer's catalogue an object is drawn with and at which level the delivery assigned
 /// it (link, zone or network and material, F20-00e), or why it has none. Nothing while the
@@ -1929,7 +1928,8 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
                 right = right.child(row);
             }
             right = right.children(library_rows(s, n.modelo.as_deref()));
-            if n.family == FITTING_FAMILY {
+            // The only nodes a catalogue row describes: pipe fittings (D22).
+            if Family::Fitting.is(&n.family) {
                 let assigned = redes_core::api::catalogo::catalogue_of_node(&s.project, n);
                 for row in catalogue_rows(&s.project, assigned) {
                     right = right.child(row);
@@ -3207,7 +3207,7 @@ fn main() {
                         .project
                         .nodes
                         .iter()
-                        .filter(|n| !n.deleted && n.family == "saneamiento.pozo")
+                        .filter(|n| !n.deleted && Family::Manhole.is(&n.family))
                         .min_by(|a, b| a.pos.dist(centro).total_cmp(&b.pos.dist(centro)))
                         .map(|n| (n.code.clone(), n.pos, n.z_rim));
                     if let Some((code, pos, z)) = elegido {
@@ -3257,7 +3257,7 @@ fn main() {
                         .project
                         .nodes
                         .iter()
-                        .filter(|n| !n.deleted && n.family == "agua.valvula")
+                        .filter(|n| !n.deleted && Family::Valve.is(&n.family))
                         .map(|n| (n.code.clone(), n.pos, n.z_rim))
                         .next();
                     if let Some((code, pos, z)) = objetivo {
@@ -3293,24 +3293,24 @@ fn main() {
             ),
             (
                 "codo-modelo",
-                (|s: &mut State| show_baked(s, "comun.accesorio", "codo", 1.4)) as fn(&mut State),
+                (|s: &mut State| show_baked(s, Family::Fitting, "codo", 1.4)) as fn(&mut State),
             ),
             (
                 "tee-modelo",
-                (|s: &mut State| show_baked(s, "comun.accesorio", "tee", 1.4)) as fn(&mut State),
+                (|s: &mut State| show_baked(s, Family::Fitting, "tee", 1.4)) as fn(&mut State),
             ),
             (
                 "reduccion-modelo",
-                (|s: &mut State| show_baked(s, "comun.accesorio", "reduccion", 1.4))
+                (|s: &mut State| show_baked(s, Family::Fitting, "reduccion", 1.4))
                     as fn(&mut State),
             ),
             (
                 "valvula-modelo",
-                (|s: &mut State| show_baked(s, "agua.valvula", "", 1.8)) as fn(&mut State),
+                (|s: &mut State| show_baked(s, Family::Valve, "", 1.8)) as fn(&mut State),
             ),
             (
                 "hidrante-modelo",
-                (|s: &mut State| show_baked(s, "agua.hidrante", "", 6.0)) as fn(&mut State),
+                (|s: &mut State| show_baked(s, Family::Hydrant, "", 6.0)) as fn(&mut State),
             ),
             (
                 "corte",
@@ -3443,7 +3443,7 @@ fn requested_object(p: &Project, args: &[String]) -> Option<String> {
 
 /// Scene `captacion`: the intake works around the first intake (bocatoma) seen from above.
 fn camara_captacion(s: &mut State) {
-    frame_works_around(s, "agua.bocatoma", 70.0);
+    frame_works_around(s, Family::Intake, 70.0);
 }
 
 /// Scene `obra`: the object named with `--objeto`, selected, with the terrain on and what lies
@@ -3460,12 +3460,12 @@ fn works_close_up(s: &mut State) {
 
 /// Scene `ptap`: the line of units of the water treatment plant, with its sheds and drying bed.
 fn camara_ptap(s: &mut State) {
-    frame_works_around(s, "agua.floculador", 70.0);
+    frame_works_around(s, Family::Flocculator, 70.0);
 }
 
 /// Scene `ptar`: screen, grit chamber, reactor, clarifier and pond of the wastewater plant.
 fn camara_ptar(s: &mut State) {
-    frame_works_around(s, "saneamiento.reactor", 90.0);
+    frame_works_around(s, Family::Reactor, 90.0);
 }
 
 /// Scene `detalle`: the town blocks next to the sample manhole, close enough that the manholes
@@ -3498,12 +3498,12 @@ fn frame_around_selection(s: &mut State, reach_m: f64) {
 
 /// Frames the objects within `reach_m` of the first object of `family`, seen from above. The
 /// target comes from the objects, so the scene follows the demo wherever its terrain puts it.
-fn frame_works_around(s: &mut State, family: &str, reach_m: f64) {
+fn frame_works_around(s: &mut State, family: Family, reach_m: f64) {
     let centre = s
         .project
         .nodes
         .iter()
-        .find(|n| !n.deleted && n.family == family)
+        .find(|n| !n.deleted && family.is(&n.family))
         .map(|n| n.pos);
     frame_around(s, centre, reach_m);
 }
@@ -3600,7 +3600,7 @@ fn sample_manhole(p: &Project) -> Option<String> {
     let manholes = || {
         p.nodes
             .iter()
-            .filter(|n| !n.deleted && n.family == "saneamiento.pozo")
+            .filter(|n| !n.deleted && Family::Manhole.is(&n.family))
     };
     manholes()
         .find(|n| n.modelo.is_some() && p.tramos_de(n.id).count() >= 2)
@@ -3633,7 +3633,7 @@ fn sample_unit(p: &Project) -> Option<String> {
     let wanted = std::env::var("REDES_OBJETO").ok();
     match wanted {
         Some(code) => alive().find(|n| n.code == code),
-        None => alive().find(|n| n.modelo.is_some() && n.family != "saneamiento.pozo"),
+        None => alive().find(|n| n.modelo.is_some() && !Family::Manhole.is(&n.family)),
     }
     .map(|n| n.code.clone())
 }
@@ -3756,7 +3756,7 @@ fn last_joint_ring(s: &mut State) -> Option<([f64; 3], f64)> {
 /// Scenes `codo-modelo`, `valvula-modelo`…: the first object of the family (and subtype, if
 /// given) drawn with a baked piece, up close without terrain or selection tint, as
 /// `pozo-modelo` does for the manhole (docs/familias/F17-05-accesorios.md).
-fn show_baked(s: &mut State, family: &str, subtype: &str, distance_m: f64) {
+fn show_baked(s: &mut State, family: Family, subtype: &str, distance_m: f64) {
     s.sel = s
         .project
         .nodes
@@ -3764,7 +3764,7 @@ fn show_baked(s: &mut State, family: &str, subtype: &str, distance_m: f64) {
         .find(|n| {
             !n.deleted
                 && n.modelo.is_some()
-                && n.family == family
+                && family.is(&n.family)
                 && (subtype.is_empty() || n.ty == subtype)
         })
         .map(|n| n.code.clone());
@@ -3784,7 +3784,7 @@ fn camara_pozos(s: &mut State) {
         .project
         .nodes
         .iter()
-        .find(|n| !n.deleted && n.family == "saneamiento.pozo")
+        .find(|n| !n.deleted && Family::Manhole.is(&n.family))
         .map(|n| (n.code.clone(), n.pos, n.z_rim));
     if let Some((code, pos, z)) = pozo {
         s.cam.target = [

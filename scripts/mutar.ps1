@@ -697,7 +697,7 @@ $mutaciones = @(
     @{
         Nombre = "tubo-corto-en-accesorio"
         Archivo = "crates/redes-core/src/pipe_layout.rs"
-        Patron = '"comun\.accesorio" \| "agua\.valvula" \| "agua\.hidrante" => 0\.0,'
+        Patron = 'Some\(Family::Fitting \| Family::Valve \| Family::Hydrant\) => 0\.0,'
         Reemplazo = ''
         Prueba = "pipes_run_into_unbaked_fittings_but_stop_at_chamber_walls"
         Que = "cortar el tubo a 0,75 m del accesorio: hueco entre el tubo y la pieza horneada (F17-05)"
@@ -1060,7 +1060,7 @@ $mutaciones = @(
     @{
         Nombre = "piezas-sin-recetas"
         Archivo = "crates/redes-core/src/pieces.rs"
-        Patron = '\("saneamiento\.pozo", "inspeccion"\),'
+        Patron = '\(Family::Manhole, "inspeccion"\),'
         Reemplazo = ''
         Destino = "integridad"
         Prueba = "the_piece_table_says_what_the_recipes_say"
@@ -1651,7 +1651,7 @@ $mutaciones = @(
     @{
         Nombre = "laguna-anaerobia-sin-pieza"
         Archivo = "crates/redes-core/src/pieces.rs"
-        Patron = '    \("saneamiento\.laguna", "anaerobia"\),'
+        Patron = '    \(Family::Lagoon, "anaerobia"\),'
         Reemplazo = ''
         Prueba = "the_piece_table_says_what_the_recipes_say"
         Paquete = "redes-core"
@@ -3259,6 +3259,30 @@ $mutaciones = @(
         Que = "inventar la planta de una planta de tratamiento sin largo ni ancho (RD-M4)"
     }
     @{
+        Nombre = "familia-por-prefijo"
+        Archivo = "crates/redes-core/src/family_key.rs"
+        Patron = '\.find\(\|\(_, k\)\| \*k == key\)'
+        Reemplazo = '.find(|(_, k)| k.starts_with(key))'
+        Prueba = "a_key_reads_back_as_its_family"
+        Que = "leer como familia una clave que solo es el principio de otra (F15-04, D56)"
+    }
+    @{
+        Nombre = "unidad-de-cadena-sin-partes"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'if let Some\(Geometry::Unit\(build\)\) = geometry \{\s*return build\(n, lod\);\s*\}'
+        Reemplazo = ''
+        Prueba = "the_chain_units_are_built_by_their_own_parts"
+        Que = "dibujar las unidades de la cadena con la pieza de respaldo y no con sus partes (F15-04)"
+    }
+    @{
+        Nombre = "bombeo-sin-bombas"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'if Family::SewerPumping\.is\(&n\.family\) \|\| n\.ty == "bombeo" \{'
+        Reemplazo = 'if n.ty == "bombeo" {'
+        Prueba = "a_pumping_well_carries_its_pumps"
+        Que = "dibujar una estacion de bombeo sin sus bombas (F15-04, ManholeKind)"
+    }
+    @{
         Nombre = "codo-ramas-como-desviacion"
         Archivo = "crates/redes-core/src/piece_inputs.rs"
         Patron = 'bend_deflection_deg\(n, pipes\)\.map\(\|d\| 180\.0 - d\)'
@@ -3377,8 +3401,8 @@ $mutaciones = @(
     @{
         Nombre = "descarga-dn-minimo"
         Archivo = "crates/redes-core/src/view.rs"
-        Patron = '"saneamiento\.descarga" => pt::descarga\(dn\),'
-        Reemplazo = '"saneamiento.descarga" => pt::descarga(dn.max(250)),'
+        Patron = 'Single\("descarga", \|_, dn, _\| Some\(pt::descarga\(dn\)\)\)'
+        Reemplazo = 'Single("descarga", |_, dn, _| Some(pt::descarga(dn.max(250))))'
         Destino = "piezas_de_respaldo"
         Prueba = "an_outfall_is_its_declared_dn"
         Que = "dibujar la descarga con un DN 250 como minimo (RD-M10)"

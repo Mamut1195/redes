@@ -589,7 +589,7 @@ fn the_piece_table_says_what_the_recipes_say() {
     // Every structure and valve of the table has its recipe; fittings without one (yee, cruz,
     // tapón, unión, adaptador) count their ports by their catalogue kind.
     for (family, subtype) in redes_core::pieces::described() {
-        if family != redes_core::pieces::FITTING_FAMILY {
+        if !redes_core::family_key::Family::Fitting.is(&family) {
             assert!(
                 seen.contains(&(family.clone(), subtype.clone())),
                 "{family}:{subtype} has no recipe"

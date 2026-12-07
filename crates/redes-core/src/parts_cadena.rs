@@ -66,7 +66,7 @@ fn tolva(largo: f32, ancho: f32, alto: f32) -> crate::parts::Mesh {
 }
 
 /// Bocatoma: azud, muros de encauzamiento, reja y canal de limpia.
-fn bocatoma(n: &Node, lod: u8) -> Vec<Parte> {
+pub(crate) fn bocatoma(n: &Node, lod: u8) -> Vec<Parte> {
     let largo = m(n, "largo_barraje", 6.0);
     let alto = m(n, "altura_barraje", 1.2);
     let ancho = m(n, "ancho_obra", largo * 0.4);
@@ -119,7 +119,7 @@ fn bocatoma(n: &Node, lod: u8) -> Vec<Parte> {
 }
 
 /// Cámara de conducción: caja visitable, losa, tapa, escalera y la tubería que la atraviesa.
-fn camara_conduccion(n: &Node, lod: u8) -> Vec<Parte> {
+pub(crate) fn camara_conduccion(n: &Node, lod: u8) -> Vec<Parte> {
     let largo = m(n, "largo", 2.0);
     let ancho = m(n, "ancho", 2.0);
     let alto = m(n, "altura_util", 2.2);
@@ -263,7 +263,7 @@ fn sedimentador(n: &Node, lod: u8, placas: bool) -> Vec<Parte> {
 }
 
 /// Filtro: celdas con lecho, canaletas de lavado y falso fondo.
-fn filtro(n: &Node, lod: u8) -> Vec<Parte> {
+pub(crate) fn filtro(n: &Node, lod: u8) -> Vec<Parte> {
     let largo = m(n, "largo", 6.0);
     let ancho = m(n, "ancho", 4.0);
     let alto = m(n, "altura_total", 3.2);
@@ -304,7 +304,7 @@ fn filtro(n: &Node, lod: u8) -> Vec<Parte> {
 }
 
 /// Desinfección en línea: gabinete, tanque de solución y conexión.
-fn desinfeccion(n: &Node, lod: u8) -> Vec<Parte> {
+pub(crate) fn desinfeccion(n: &Node, lod: u8) -> Vec<Parte> {
     let alto = if n.ty == "uv" || n.ty == "ozono" {
         1.6
     } else {
@@ -327,7 +327,7 @@ fn desinfeccion(n: &Node, lod: u8) -> Vec<Parte> {
 }
 
 /// Estación de bombeo: cámara enterrada, tapa, bombas y las dos tuberías.
-fn bombeo(n: &Node, lod: u8) -> Vec<Parte> {
+pub(crate) fn bombeo(n: &Node, lod: u8) -> Vec<Parte> {
     let prof = m(n, "profundidad", 3.0);
     let diam = m(n, "diametro_interior", 2.4);
     let mut camara = crate::parts::Mesh::default();
@@ -385,7 +385,7 @@ fn bombeo(n: &Node, lod: u8) -> Vec<Parte> {
 }
 
 /// Reja o criba: marco rectangular y barras.
-fn reja(n: &Node, lod: u8) -> Vec<Parte> {
+pub(crate) fn reja(n: &Node, lod: u8) -> Vec<Parte> {
     let ancho = m(n, "ancho", 1.2);
     let alto = m(n, "altura", 1.4);
     let mut marco = marco_rectangular(ancho, alto, 0.08, HIERRO);
@@ -408,7 +408,7 @@ fn reja(n: &Node, lod: u8) -> Vec<Parte> {
 }
 
 /// Compuerta: marco, hoja, husillo y volante.
-fn compuerta(n: &Node, lod: u8) -> Vec<Parte> {
+pub(crate) fn compuerta(n: &Node, lod: u8) -> Vec<Parte> {
     let ancho = m(n, "ancho", 1.0);
     let alto = m(n, "altura", 1.0);
     let vastago = m(n, "altura_vastago", 1.6);
@@ -438,7 +438,7 @@ fn compuerta(n: &Node, lod: u8) -> Vec<Parte> {
 }
 
 /// Aforador: garganta, transiciones y limnímetro.
-fn aforador(n: &Node, lod: u8) -> Vec<Parte> {
+pub(crate) fn aforador(n: &Node, lod: u8) -> Vec<Parte> {
     let ancho = m(n, "ancho_canal", 1.6);
     let garganta = m(n, "ancho_garganta", ancho * 0.45);
     let alto = 0.9;
@@ -473,7 +473,7 @@ fn aforador(n: &Node, lod: u8) -> Vec<Parte> {
 }
 
 /// Lecho de secado: celdas bajas con drenes.
-fn lecho_secado(n: &Node, lod: u8) -> Vec<Parte> {
+pub(crate) fn lecho_secado(n: &Node, lod: u8) -> Vec<Parte> {
     let largo = m(n, "largo", 8.0);
     let ancho = m(n, "ancho", 6.0);
     let alto = m(n, "altura_muro", 0.9);
@@ -501,7 +501,7 @@ fn lecho_secado(n: &Node, lod: u8) -> Vec<Parte> {
 }
 
 /// Caseta de proceso: volumen, cubierta y puerta.
-fn caseta(n: &Node, lod: u8) -> Vec<Parte> {
+pub(crate) fn caseta(n: &Node, lod: u8) -> Vec<Parte> {
     let largo = m(n, "largo", 4.0);
     let ancho = m(n, "ancho", 3.0);
     let alto = m(n, "altura", 2.6);
@@ -520,7 +520,7 @@ fn caseta(n: &Node, lod: u8) -> Vec<Parte> {
 }
 
 /// Laguna de estabilización: taludes, fondo y vertedero de salida.
-fn laguna(n: &Node, lod: u8) -> Vec<Parte> {
+pub(crate) fn laguna(n: &Node, lod: u8) -> Vec<Parte> {
     let largo = m(n, "largo", 40.0).min(200.0);
     let ancho = m(n, "ancho", 25.0).min(150.0);
     let prof = m(n, "profundidad", 2.0);
@@ -585,7 +585,7 @@ fn laguna(n: &Node, lod: u8) -> Vec<Parte> {
 }
 
 /// Reactor biológico: celdas, difusores y sopladores.
-fn reactor(n: &Node, lod: u8) -> Vec<Parte> {
+pub(crate) fn reactor(n: &Node, lod: u8) -> Vec<Parte> {
     let largo = m(n, "largo", 12.0);
     let ancho = m(n, "ancho", 8.0);
     let alto = m(n, "altura_util", 4.5);
@@ -621,27 +621,27 @@ fn reactor(n: &Node, lod: u8) -> Vec<Parte> {
     ]
 }
 
-/// Pieza de una familia de la cadena. `None` si la familia no es de este módulo.
-pub fn piezas(n: &Node, lod: u8) -> Option<Vec<Parte>> {
-    let v = match n.family.as_str() {
-        "agua.bocatoma" => bocatoma(n, lod),
-        "agua.camara" => camara_conduccion(n, lod),
-        "agua.mezcla" => unidad_tabiques(n, lod, 1, false, false),
-        "agua.floculador" => unidad_tabiques(n, lod, 3, false, false),
-        "agua.sedimentador" => sedimentador(n, lod, true),
-        "agua.filtro" => filtro(n, lod),
-        "agua.desinfeccion" => desinfeccion(n, lod),
-        "agua.bombeo" => bombeo(n, lod),
-        "comun.desarenador" => sedimentador(n, lod, false),
-        "comun.reja" => reja(n, lod),
-        "comun.compuerta" => compuerta(n, lod),
-        "comun.aforador" => aforador(n, lod),
-        "comun.lecho_secado" => lecho_secado(n, lod),
-        "comun.caseta" => caseta(n, lod),
-        "saneamiento.sedimentador" => sedimentador(n, lod, n.ty == "lamela"),
-        "saneamiento.reactor" => reactor(n, lod),
-        "saneamiento.laguna" => laguna(n, lod),
-        _ => return None,
-    };
-    Some(v)
+/// Rapid mix: one baffle.
+pub(crate) fn rapid_mix(n: &Node, lod: u8) -> Vec<Parte> {
+    unidad_tabiques(n, lod, 1, false, false)
+}
+
+/// Flocculator: three baffles.
+pub(crate) fn flocculator(n: &Node, lod: u8) -> Vec<Parte> {
+    unidad_tabiques(n, lod, 3, false, false)
+}
+
+/// Settler of a drinking-water plant: with plates.
+pub(crate) fn water_settler(n: &Node, lod: u8) -> Vec<Parte> {
+    sedimentador(n, lod, true)
+}
+
+/// Grit chamber: a settler without plates.
+pub(crate) fn grit_chamber(n: &Node, lod: u8) -> Vec<Parte> {
+    sedimentador(n, lod, false)
+}
+
+/// Settler of a wastewater plant: with plates only when it is a lamella settler.
+pub(crate) fn sewage_settler(n: &Node, lod: u8) -> Vec<Parte> {
+    sedimentador(n, lod, n.ty == "lamela")
 }

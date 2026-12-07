@@ -11,9 +11,10 @@ use crate::catalogue::{
     fitting_entry, pipe_entry,
 };
 use crate::families::Value;
+use crate::family_key::Family;
 use crate::geom::{P2, P3};
 use crate::model::{COTA_SOLERA, COTA_VERTICES, Link, Node, Project};
-use crate::pieces::{FITTING_FAMILY, Piece, piece};
+use crate::pieces::{Piece, piece};
 
 /// Below this the pipe runs straight: a drawing kink, not a change of direction. It is the
 /// tolerance the catalogue uses to match a drawn elbow angle (F20-00c).
@@ -132,7 +133,7 @@ pub fn turns(p: &Project) -> Vec<Turn<'_>> {
 /// A fitting, or a straight piece with ports (a valve): the pipes may only turn at it as the
 /// catalogue allows.
 fn is_judged_piece(n: &Node) -> bool {
-    n.family == FITTING_FAMILY || matches!(piece(n), Some(Piece::Ports { straight: true, .. }))
+    Family::Fitting.is(&n.family) || matches!(piece(n), Some(Piece::Ports { straight: true, .. }))
 }
 
 /// Heights of the path are the delivery's, not interpolated for drawing (F12-03, F12-15).
