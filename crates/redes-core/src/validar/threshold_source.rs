@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 
+use super::ground::GROUND_TOLERANCE;
 use super::{Hallazgo, ReglasValidacion, categoria, rango_de};
 use crate::families::Category;
 use crate::model::Project;
@@ -19,6 +20,10 @@ pub const CATALOGUE_LIMIT: &str = "catálogo del fabricante asignado al tramo (D
 /// Position tolerance never has a reference value: without it the rule is not evaluable.
 pub const NO_POSITION_TOLERANCE: &str =
     "sin umbral: falta `tolerancia_posicion_m` en las reglas (no tiene valor de referencia)";
+
+/// The cover-against-ground tolerance has no reference value either (D62).
+pub const NO_GROUND_TOLERANCE: &str =
+    "sin umbral: falta `tapa_terreno_tolerancia_m` en las reglas (no tiene valor de referencia)";
 
 const POSITION_TOLERANCE: &str = "tolerancia_posicion_m";
 
@@ -43,6 +48,11 @@ impl ThresholdSources {
                     Some(declared) => declared.clone(),
                     None if key == POSITION_TOLERANCE && rules.tolerancia_posicion_m.is_none() => {
                         NO_POSITION_TOLERANCE.to_string()
+                    }
+                    None if key == GROUND_TOLERANCE
+                        && rules.tapa_terreno_tolerancia_m.is_none() =>
+                    {
+                        NO_GROUND_TOLERANCE.to_string()
                     }
                     None if mine.get(&key) == reference.get(&key) => REDES_REFERENCE.to_string(),
                     None => UNDECLARED_PROJECT_THRESHOLD.to_string(),
@@ -106,6 +116,7 @@ fn threshold_keys(p: &Project, finding: &Hallazgo) -> Vec<String> {
             _ => vec!["recubrimiento_min_alcantarillado_m".into()],
         },
         "profundidad_pozo" => vec!["profundidad_max_pozo_m".into()],
+        "tapa_terreno" => vec![GROUND_TOLERANCE.into()],
         "separacion" => vec![
             "separacion_horizontal_min_m".into(),
             "separacion_vertical_min_m".into(),
@@ -131,9 +142,11 @@ mod tests {
         let sources = ThresholdSources::new(&rules);
         assert_eq!(sources.by_key["profundidad_max_pozo_m"], REDES_REFERENCE);
         assert_eq!(sources.by_key[POSITION_TOLERANCE], NO_POSITION_TOLERANCE);
+        assert_eq!(sources.by_key[GROUND_TOLERANCE], NO_GROUND_TOLERANCE);
 
         rules.profundidad_max_pozo_m = 8.0;
         rules.tolerancia_posicion_m = Some(0.05);
+        rules.tapa_terreno_tolerancia_m = Some(0.10);
         let sources = ThresholdSources::new(&rules);
         assert_eq!(
             sources.by_key["profundidad_max_pozo_m"],
@@ -141,6 +154,10 @@ mod tests {
         );
         assert_eq!(
             sources.by_key[POSITION_TOLERANCE],
+            UNDECLARED_PROJECT_THRESHOLD
+        );
+        assert_eq!(
+            sources.by_key[GROUND_TOLERANCE],
             UNDECLARED_PROJECT_THRESHOLD
         );
         assert_eq!(sources.by_key["salto_max_sin_caida_m"], REDES_REFERENCE);

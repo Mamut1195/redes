@@ -309,6 +309,182 @@ fn recubrimiento_a_lo_largo_del_tramo_con_abscisa() {
     assert!(i.hallazgos[0].falta.as_deref().unwrap().contains("rasante"));
 }
 
+// --- tapa y objetos frente a la superficie de referencia (F18-07) -----------------------------
+
+/// A flat reference TIN at `z` over the rectangle `lo`–`hi` in plan.
+fn flat_ground(p: &mut Project, z: f64, lo: [f64; 2], hi: [f64; 2]) {
+    use redes_core::terrain::{SurfacePoint, Terrain, TinInput, VerticalDatum};
+    let points = [
+        [lo[0], lo[1]],
+        [hi[0], lo[1]],
+        [hi[0], hi[1]],
+        [lo[0], hi[1]],
+    ]
+    .iter()
+    .map(|c| SurfacePoint::new(c[0], c[1], z))
+    .collect();
+    let input = TinInput {
+        points,
+        constraints: Vec::new(),
+        boundary: None,
+        holes: Vec::new(),
+    };
+    p.terrain = Some(Terrain::triangulate("levantamiento", VerticalDatum::Egm2008, input).unwrap());
+}
+
+fn with_ground_tolerance(m: f64) -> ReglasValidacion {
+    ReglasValidacion {
+        tapa_terreno_tolerancia_m: Some(m),
+        ..Default::default()
+    }
+}
+
+/// PZ-1 declares its cover at 102.0 and PZ-2 at 101.8; the TIN is flat at 102.0 from x = −10 to
+/// x = 60, so PZ-2 stands 0.2 m under it.
+fn on_flat_ground() -> Project {
+    let mut p = base();
+    flat_ground(&mut p, 102.0, [-10.0, -10.0], [60.0, 10.0]);
+    p
+}
+
+/// PZ-2 as a plan that declares its cover and not its ground: the cover is compared.
+fn cover_only(p: &mut Project, cover: f64) {
+    let n = node_mut(p, "PZ-2");
+    n.z_rim = cover;
+    n.sin_dato.push(COTA_TERRENO.into());
+}
+
+#[test]
+fn a_cover_half_a_metre_under_the_tin_is_a_finding() {
+    let mut p = on_flat_ground();
+    cover_only(&mut p, 101.5);
+    let i = validar(&p, &with_ground_tolerance(0.10), Some(&["tapa_terreno"]));
+    assert_eq!(cuenta(&i), (2, 1, 0), "{:#?}", i.hallazgos);
+    let h = &i.hallazgos[0];
+    assert_eq!(h.severidad, Severidad::Aviso);
+    assert_eq!(h.objetos, ["PZ-2"]);
+    assert!((h.medido.unwrap() + 0.5).abs() < 1e-9, "{h:?}");
+    assert_eq!(h.umbral, Some(0.10));
+    assert_eq!(h.unidad, "m");
+    assert_eq!(h.ubicacion, Some([50.0, 0.0]));
+    assert!(h.mensaje.contains("tapa 101.50 m"), "{}", h.mensaje);
+    assert!(h.mensaje.contains("0.50 m bajo"), "{}", h.mensaje);
+    assert!(h.mensaje.contains("«levantamiento»"), "{}", h.mensaje);
+    assert_eq!(
+        h.threshold_source,
+        redes_core::validar::UNDECLARED_PROJECT_THRESHOLD
+    );
+
+    // Within the user's tolerance it holds; the tolerance is the user's, not Redes'.
+    let i = validar(&p, &with_ground_tolerance(0.50), Some(&["tapa_terreno"]));
+    assert_eq!(cuenta(&i), (2, 0, 0), "{:#?}", i.hallazgos);
+    // A cover above the ground is off too.
+    node_mut(&mut p, "PZ-2").z_rim = 102.3;
+    let i = validar(&p, &with_ground_tolerance(0.10), Some(&["tapa_terreno"]));
+    assert!(
+        i.hallazgos[0].mensaje.contains("0.30 m sobre"),
+        "{:?}",
+        i.hallazgos
+    );
+    // Nothing is corrected: the declared cover stays.
+    assert_eq!(p.node_by_code("PZ-2").unwrap().z_rim, 102.3);
+}
+
+/// The declared ground goes first: a cover above it by design (a tank's roof) is not a finding.
+#[test]
+fn the_declared_ground_goes_before_the_cover_and_without_both_it_is_not_evaluable() {
+    let mut p = on_flat_ground();
+    node_mut(&mut p, "PZ-1").z_rim = 108.0;
+    let i = validar(&p, &with_ground_tolerance(0.10), Some(&["tapa_terreno"]));
+    assert_eq!(cuenta(&i), (2, 1, 0), "{:#?}", i.hallazgos);
+    assert_eq!(i.hallazgos[0].objetos, ["PZ-2"]);
+    assert!(
+        i.hallazgos[0].mensaje.contains("terreno 101.80"),
+        "{:?}",
+        i.hallazgos
+    );
+
+    let pz2 = node_mut(&mut p, "PZ-2");
+    pz2.sin_dato.push(COTA_TAPA.into());
+    pz2.sin_dato.push(COTA_TERRENO.into());
+    let i = validar(&p, &with_ground_tolerance(0.10), Some(&["tapa_terreno"]));
+    assert_eq!(cuenta(&i), (1, 0, 1));
+    assert_eq!(
+        i.hallazgos[0].falta.as_deref(),
+        Some("cota_tapa y cota_terreno")
+    );
+    assert!(i.hallazgos[0].medido.is_none(), "never a supposed height");
+}
+
+/// Without a reference surface, or without the user's tolerance, the rule says so once for the
+/// whole project and measures nothing: no tolerance is made up (D62).
+#[test]
+fn without_terrain_or_tolerance_the_ground_rules_say_so_once() {
+    let rules = with_ground_tolerance(0.10);
+    for rule in ["tapa_terreno", "fuera_terreno"] {
+        let i = validar(&base(), &rules, Some(&[rule]));
+        assert_eq!(cuenta(&i), (0, 0, 1), "{rule}");
+        let h = &i.hallazgos[0];
+        assert_eq!(h.severidad, Severidad::NoEvaluable);
+        assert!(h.objetos.is_empty());
+        assert_eq!(
+            h.falta.as_deref(),
+            Some(redes_core::validar::NO_REFERENCE_SURFACE)
+        );
+    }
+
+    let i = corre(&on_flat_ground(), "tapa_terreno");
+    assert_eq!(cuenta(&i), (0, 0, 1));
+    let h = &i.hallazgos[0];
+    assert!(h.objetos.is_empty());
+    assert!(
+        h.falta
+            .as_deref()
+            .unwrap()
+            .contains(redes_core::validar::GROUND_TOLERANCE)
+    );
+    assert_eq!(h.threshold_source, redes_core::validar::NO_GROUND_TOLERANCE);
+    assert_eq!(
+        ReglasValidacion::default().tapa_terreno_tolerancia_m,
+        None,
+        "no reference value"
+    );
+    // The other rule needs no threshold: on the TIN everything holds.
+    assert_eq!(
+        cuenta(&corre(&on_flat_ground(), "fuera_terreno")),
+        (3, 0, 0)
+    );
+}
+
+#[test]
+fn an_object_off_the_tin_is_a_finding() {
+    let mut p = base();
+    // The TIN ends at x = 30: PZ-2 (x = 50) and the last 20 m of CL-1 have no ground under them.
+    flat_ground(&mut p, 102.0, [-10.0, -10.0], [30.0, 10.0]);
+    let i = validar(&p, &with_ground_tolerance(0.10), Some(&["fuera_terreno"]));
+    assert_eq!(cuenta(&i), (3, 2, 0), "{:#?}", i.hallazgos);
+    let node = i.hallazgos.iter().find(|h| h.objetos == ["PZ-2"]).unwrap();
+    assert_eq!(node.severidad, Severidad::Aviso);
+    assert_eq!(node.ubicacion, Some([50.0, 0.0]));
+    assert!(node.medido.is_none(), "nothing to measure against");
+    let link = i.hallazgos.iter().find(|h| h.objetos == ["CL-1"]).unwrap();
+    assert_eq!(link.abscisa, Some(31.0));
+    assert_eq!(link.ubicacion, Some([31.0, 0.0]));
+    assert!(link.mensaje.contains("20 de 51 puntos"), "{}", link.mensaje);
+    assert_eq!(link.threshold_source, redes_core::validar::GEOMETRIC_RULE);
+
+    // The node off the TIN is not judged by its cover: there is no ground there.
+    let i = validar(&p, &with_ground_tolerance(0.10), Some(&["tapa_terreno"]));
+    assert_eq!(cuenta(&i), (1, 0, 1));
+    assert!(
+        i.hallazgos[0]
+            .falta
+            .as_deref()
+            .unwrap()
+            .contains("fuera_terreno")
+    );
+}
+
 // --- salida sobre la llegada (RD-I6) ---------------------------------------------------------
 
 /// CL-1 arrives at PZ-2 at 99.5 and CL-2 leaves it at `outlet`.
@@ -658,9 +834,12 @@ fn una_red_correcta_no_tiene_incumplimientos() {
             .attrs
             .insert("diametro_nominal".into(), Value::Num(dn));
     }
-    // The position tolerance has no reference value: a complete project declares it (F20-12).
+    // The position and ground tolerances have no reference value: a complete project declares
+    // them (F20-12, F18-07), and has a reference surface under every object.
+    flat_ground(&mut p, 102.0, [-10.0, -30.0], [60.0, 30.0]);
     let rules = ReglasValidacion {
         tolerancia_posicion_m: Some(0.01),
+        tapa_terreno_tolerancia_m: Some(0.25),
         ..Default::default()
     };
     let i = validar(&p, &rules, None);

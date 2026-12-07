@@ -881,6 +881,8 @@ con un campo que no existe (`E_FMT_CAMPO`) o con un umbral sin sentido (`E_FMT_P
 | `salida_sobre_llegada` | solera de salida de un tramo de gravedad en un nodo de alcantarillado por encima de la solera de llegada de otro tramo al mismo nodo (grave), o clave con clave si los dos declaran la clave (`referencia_z`); referencias distintas o sin cota → `no_evaluable`, nunca se convierten (RD-I6, D27) | 0 |
 | `recubrimiento` | rasante − (solera + DI + espesor) en cada vértice y, con TIN de referencia, cada 1 m de abscisa entre vértices (solera recta entre vértices con cota); rasante = terreno del nodo en los extremos o el TIN. El hallazgo dice la **abscisa** (m en planta desde el inicio del tramo, campo `abscisa`) del peor punto (RD-I4) | alcantarillado 1,0 m; agua 0,8 m |
 | `profundidad_pozo` | tapa (o terreno si no hay tapa) − solera | 5,0 m |
+| `tapa_terreno` | rasante declarada del nodo (`cota_terreno`; sin ella, la `cota_tapa`) − cota de la superficie de referencia en su planta, en valor absoluto, mayor que la tolerancia; `medido` lleva el signo (negativo = bajo el TIN). La rasante va primero porque una tapa puede quedar sobre el terreno por diseño (la cubierta de un tanque). Sin rasante ni tapa, o sin TIN bajo el nodo → `no_evaluable` (F18-07, D62) | `tapa_terreno_tolerancia_m` (sin referencia) |
+| `fuera_terreno` | nodo, o tramo con algún vértice o punto cada 1 m de abscisa, sin superficie de referencia debajo; el hallazgo de un tramo da la abscisa del primer punto fuera y cuántos lo están (F18-07, D62) | — |
 | `separacion` | agua potable a menos de la horizontal de un colector: se exige el agua por encima con la vertical mínima (fondo exterior del agua − clave exterior del colector); agua por debajo = grave | 3,0 m y 0,30 m |
 | `dn_aguas_abajo` | DN de salida de un nodo menor que el de una llegada en gravedad | — |
 | `tramo_huerfano` | tramo con un extremo inexistente o borrado (grave) | — |
@@ -902,7 +904,11 @@ archivo de `--reglas` usa las claves de `data.umbrales` de la respuesta (p. ej.
 `tolerancia_posicion_m` (F20-12) no tiene valor de referencia: depende de cómo se dibujó la
 entrega, así que sin ella `extremo_suelto`, `duplicado` (por posición), `piezas_solapadas` y
 `cruce_sin_nodo` dan **un** `no_evaluable` cada una para todo el proyecto (sin objeto) en lugar de
-suponerla; con
+suponerla. Lo mismo `tapa_terreno_tolerancia_m` (F18-07, D62): la precisión del TIN y del
+levantamiento la deciden, así que sin ella `tapa_terreno` da un `no_evaluable` para todo el
+proyecto. Sin superficie de referencia (proyecto sin terreno, o con varias y ninguna elegida)
+`tapa_terreno` y `fuera_terreno` dan también un único `no_evaluable` («superficie de referencia
+(TIN) en el proyecto»). Ninguna corrige nada: la cota declarada queda como vino. Con
 `--guardar` se guardan en el campo `reglas_validacion` del proyecto (los `.redes` anteriores, sin
 él, abren con los de referencia).
 

@@ -3566,6 +3566,78 @@ $mutaciones = @(
         Que = "no decir la abscisa del hallazgo de recubrimiento (RD-I4)"
     }
     @{
+        Nombre = "tapa-terreno-callada"
+        Archivo = "crates/redes-core/src/validar/ground.rs"
+        Patron = 'if off\.abs\(\) > tolerance \+ 1e-9 \{'
+        Reemplazo = 'if false {'
+        Destino = "validar"
+        Prueba = "a_cover_half_a_metre_under_the_tin_is_a_finding"
+        Que = "no informar una tapa 0,5 m bajo el TIN de referencia (F18-07)"
+    }
+    @{
+        Nombre = "tapa-terreno-sin-signo"
+        Archivo = "crates/redes-core/src/validar/ground.rs"
+        Patron = 'let off = declared - ground;'
+        Reemplazo = 'let off = (declared - ground).abs();'
+        Destino = "validar"
+        Prueba = "a_cover_half_a_metre_under_the_tin_is_a_finding"
+        Que = "decir que una tapa bajo el TIN esta sobre el (F18-07)"
+    }
+    @{
+        Nombre = "tapa-terreno-sin-tapa"
+        Archivo = "crates/redes-core/src/validar/ground.rs"
+        Patron = '\.or_else\(\|\| n\.cota_tapa\(\)\.map\(\|z\| \(z, "tapa"\)\)\)'
+        Reemplazo = '.or(None)'
+        Destino = "validar"
+        Prueba = "a_cover_half_a_metre_under_the_tin_is_a_finding"
+        Que = "no comparar la tapa de un nodo que no declara rasante (F18-07)"
+    }
+    @{
+        Nombre = "tapa-terreno-tapa-primero"
+        Archivo = "crates/redes-core/src/validar/ground.rs"
+        Patron = 'n\.cota_terreno\(\)\s*\.map\(\|z\| \(z, "terreno"\)\)'
+        Reemplazo = 'n.cota_tapa().map(|z| (z, "terreno"))'
+        Destino = "validar"
+        Prueba = "the_declared_ground_goes_before_the_cover_and_without_both_it_is_not_evaluable"
+        Que = "comparar la tapa de un tanque con el TIN aunque declare su rasante (F18-07, D62)"
+    }
+    @{
+        Nombre = "tapa-terreno-umbral-inventado"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'ground::cover_vs_ground\(p, reglas\.tapa_terreno_tolerancia_m, &mut cx\);'
+        Reemplazo = 'ground::cover_vs_ground(p, reglas.tapa_terreno_tolerancia_m.or(Some(0.1)), &mut cx);'
+        Destino = "validar"
+        Prueba = "without_terrain_or_tolerance_the_ground_rules_say_so_once"
+        Que = "suponer una tolerancia de la tapa frente al TIN que el usuario no dio (F18-07, D62)"
+    }
+    @{
+        Nombre = "fuera-terreno-nodo-callado"
+        Archivo = "crates/redes-core/src/validar/ground.rs"
+        Patron = 'if ground_at\(t, n\.pos\)\.is_some\(\) \{'
+        Reemplazo = 'if true {'
+        Destino = "validar"
+        Prueba = "an_object_off_the_tin_is_a_finding"
+        Que = "no informar un nodo sin TIN debajo (F18-07)"
+    }
+    @{
+        Nombre = "fuera-terreno-solo-vertices"
+        Archivo = "crates/redes-core/src/validar/ground.rs"
+        Patron = 'while length > 0\.0 && k \* COVER_SAMPLE_STEP_M < end - 1e-9 \{'
+        Reemplazo = 'while false {'
+        Destino = "validar"
+        Prueba = "an_object_off_the_tin_is_a_finding"
+        Que = "mirar un tramo fuera del TIN solo en sus vertices (F18-07)"
+    }
+    @{
+        Nombre = "fuera-terreno-sin-terreno-callado"
+        Archivo = "crates/redes-core/src/validar/ground.rs"
+        Patron = 'cx\.rule_not_evaluable\(OFF_THE_GROUND, NO_REFERENCE_SURFACE\);'
+        Reemplazo = ''
+        Destino = "validar"
+        Prueba = "without_terrain_or_tolerance_the_ground_rules_say_so_once"
+        Que = "no decir que falta la superficie de referencia en fuera_terreno (F18-07)"
+    }
+    @{
         Nombre = "salida-sobre-llegada-muda"
         Archivo = "crates/redes-core/src/validar/outlet.rs"
         Patron = 'if rise > 1e-9 \{'

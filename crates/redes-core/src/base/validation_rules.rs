@@ -43,6 +43,10 @@ pub struct ReglasValidacion {
     /// copies of one object, a crossing at a node (F20-12). It depends on how the delivery was
     /// drawn, so there is no reference value: without it those rules are not evaluable.
     pub tolerancia_posicion_m: Option<f64>,
+    /// How far a node's declared cover (or ground) level may stand off the reference surface
+    /// (m) (F18-07, D62). The TIN's own accuracy and the survey decide it, so there is no
+    /// reference value: without it `tapa_terreno` is not evaluable.
+    pub tapa_terreno_tolerancia_m: Option<f64>,
     /// The `--reglas` file each threshold came from, by key (D28). It is kept when the thresholds
     /// are saved in the project, so a later run still names the file; a key missing here is
     /// Redes' reference, or a project value with no declared source.
@@ -74,6 +78,7 @@ impl Default for ReglasValidacion {
             longitud_tolerancia_m: 0.5,
             longitud_tolerancia_rel: 0.01,
             tolerancia_posicion_m: None,
+            tapa_terreno_tolerancia_m: None,
             sources: BTreeMap::new(),
         }
     }
@@ -100,6 +105,10 @@ impl ReglasValidacion {
             (
                 "tolerancia_posicion_m",
                 self.tolerancia_posicion_m.unwrap_or(0.0),
+            ),
+            (
+                "tapa_terreno_tolerancia_m",
+                self.tapa_terreno_tolerancia_m.unwrap_or(0.0),
             ),
         ];
         for (k, v) in escalares {

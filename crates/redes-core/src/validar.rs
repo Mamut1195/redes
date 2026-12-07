@@ -24,12 +24,14 @@ use crate::routing::Verdict;
 use crate::topology::{Topology, es_a_presion};
 use crate::zone::Member;
 
+mod ground;
 mod integrity;
 mod outlet;
 mod threshold_source;
+pub use ground::{GROUND_TOLERANCE, NO_REFERENCE_SURFACE};
 pub use integrity::FREE_END;
 pub use threshold_source::{
-    CATALOGUE_LIMIT, GEOMETRIC_RULE, NO_POSITION_TOLERANCE, REDES_REFERENCE,
+    CATALOGUE_LIMIT, GEOMETRIC_RULE, NO_GROUND_TOLERANCE, NO_POSITION_TOLERANCE, REDES_REFERENCE,
     UNDECLARED_PROJECT_THRESHOLD, rules_file_label,
 };
 
@@ -58,6 +60,14 @@ pub const REGLAS: &[(&str, &str)] = &[
     (
         "profundidad_pozo",
         "tapa (o terreno) − solera del pozo mayor que el máximo",
+    ),
+    (
+        "tapa_terreno",
+        "rasante (o, sin ella, tapa) declarada del nodo que se aparta de la superficie de referencia más que la tolerancia del usuario",
+    ),
+    (
+        "fuera_terreno",
+        "nodo o tramo sin superficie de referencia (TIN) debajo",
     ),
     (
         "separacion",
@@ -222,6 +232,12 @@ pub fn validar(p: &Project, reglas: &ReglasValidacion, solo: Option<&[&str]>) ->
     }
     if activa("profundidad_pozo") {
         profundidad_pozo(p, reglas, &mut cx);
+    }
+    if activa("tapa_terreno") {
+        ground::cover_vs_ground(p, reglas.tapa_terreno_tolerancia_m, &mut cx);
+    }
+    if activa("fuera_terreno") {
+        ground::off_the_ground(p, &mut cx);
     }
     if activa("separacion") {
         separacion(p, reglas, &mut cx);
