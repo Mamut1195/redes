@@ -1,20 +1,27 @@
-# Rompe el código a propósito y exige que la suite lo detecte.
+﻿# Rompe el código a propósito y exige que la suite lo detecte.
 #
 # Uso:  powershell -NoProfile -File scripts/mutar.ps1
 #       powershell -NoProfile -File scripts/mutar.ps1 -Solo etiquetas
 #       powershell -NoProfile -File scripts/mutar.ps1 -Parte 2 -Partes 4
+#       powershell -NoProfile -File scripts/mutar.ps1 -Comprobar   (solo mira que cada patrón aplique)
 #
 # -Parte/-Partes reparten la lista en trozos para el CI: con más de 400 mutaciones la pasada
 # entera tarda unas 6 h en un solo runner de GitHub y choca con su límite de 360 min.
 #
 # Restaura siempre desde una copia de seguridad local (no depende de git), incluso si el script
 # falla a mitad: una mutación nunca debe quedarse en el árbol.
-# Sale con código 1 si alguna mutación **sobrevive** (la suite pasa con el código roto).
+# Lee y escribe en UTF-8 byte a byte (con o sin BOM, sin tocar los finales de línea), igual en
+# Windows PowerShell 5.1 que en PowerShell 7: Get-Content/Set-Content sin -Encoding usan la página
+# ANSI en 5.1 y un patrón con tildes o «³» no casaba. Este archivo lleva BOM por lo mismo: sin él,
+# 5.1 lee sus propios patrones en ANSI.
+# Salida: 1 si alguna mutación **sobrevive** o su patrón ya no aplica; 2 por argumentos;
+# 3 si un archivo no queda idéntico (hash) al de antes de mutarlo.
 
 param(
     [string]$Solo = "",
     [int]$Parte = 1,
-    [int]$Partes = 1
+    [int]$Partes = 1,
+    [switch]$Comprobar
 )
 
 if ($Partes -lt 1 -or $Parte -lt 1 -or $Parte -gt $Partes) {
@@ -22,10 +29,43 @@ if ($Partes -lt 1 -or $Parte -lt 1 -or $Parte -gt $Partes) {
     exit 2
 }
 
+$utf8Bom = [byte[]](0xEF, 0xBB, 0xBF)
+$utf8Strict = [Text.UTF8Encoding]::new($false, $true)
+
+function Test-Utf8Bom([byte[]]$bytes) {
+    return $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
+}
+
+if ($PSVersionTable.PSVersion.Major -lt 6 -and -not (Test-Utf8Bom ([IO.File]::ReadAllBytes($PSCommandPath)))) {
+    # Mensaje en ASCII: sin BOM, 5.1 lo mostraria tan desfigurado como los patrones.
+    Write-Host "scripts/mutar.ps1 perdio su BOM UTF-8: Windows PowerShell 5.1 leeria sus patrones en ANSI. Vuelve a guardarlo en UTF-8 con BOM o usa pwsh." -ForegroundColor Red
+    exit 2
+}
+
+function Read-SourceText([string]$path) {
+    $bytes = [IO.File]::ReadAllBytes($path)
+    $bom = Test-Utf8Bom $bytes
+    $start = if ($bom) { 3 } else { 0 }
+    return @{ Bom = $bom; Text = $utf8Strict.GetString($bytes, $start, $bytes.Length - $start) }
+}
+
+function Write-SourceText([string]$path, [string]$text, [bool]$bom) {
+    $body = $utf8Strict.GetBytes($text)
+    if ($bom) { $body = $utf8Bom + $body }
+    [IO.File]::WriteAllBytes($path, [byte[]]$body)
+}
+
+function Get-Sha256([string]$path) {
+    return (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash
+}
+
 # Los stderr de cargo no deben abortar el script.
 $ErrorActionPreference = "Continue"
 $raiz = Split-Path -Parent $PSScriptRoot
 Set-Location $raiz
+# Las llamadas a [IO.File] resuelven rutas relativas contra el directorio del proceso, no el de
+# Set-Location.
+[Environment]::CurrentDirectory = $raiz
 
 $mutaciones = @(
     @{
@@ -4256,30 +4296,55 @@ $mutaciones = @(
     }
 )
 
+if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
+    Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red
+    exit 2
+}
+
 $sobrevivieron = @()
+$noRestaurados = @()
+$aplicables = 0
 
 for ($indice = 0; $indice -lt $mutaciones.Count; $indice++) {
     $m = $mutaciones[$indice]
     if ($Solo -ne "" -and $m.Nombre -ne $Solo) { continue }
     if ($Solo -eq "" -and ($indice % $Partes) -ne ($Parte - 1)) { continue }
 
-    Write-Host ""
-    Write-Host "== Mutacion: $($m.Nombre) - $($m.Que)" -ForegroundColor Cyan
+    if (-not $Comprobar) {
+        Write-Host ""
+        Write-Host "== Mutacion: $($m.Nombre) - $($m.Que)" -ForegroundColor Cyan
+    }
 
-    $original = Get-Content -Raw $m.Archivo
-    $respaldo = "$($m.Archivo).mutacion.bak"
-    Set-Content -Path $respaldo -Value $original -NoNewline
-
-    $mutado = [regex]::Replace($original, $m.Patron, $m.Reemplazo, 1)
-    if ($mutado -eq $original) {
-        Write-Host "   No se pudo aplicar (el patron ya no esta)." -ForegroundColor Yellow
-        Remove-Item $respaldo -Force -ErrorAction SilentlyContinue
-        $sobrevivieron += "$($m.Nombre) (no aplicable)"
+    if (-not (Test-Path -LiteralPath $m.Archivo -PathType Leaf)) {
+        Write-Host "   $($m.Nombre): no existe $($m.Archivo)." -ForegroundColor Yellow
+        $sobrevivieron += "$($m.Nombre) (no aplicable: falta el archivo)"
         continue
     }
 
     try {
-        Set-Content -Path $m.Archivo -Value $mutado -NoNewline
+        $fuente = Read-SourceText $m.Archivo
+    }
+    catch {
+        Write-Host "   $($m.Nombre): $($m.Archivo) no es UTF-8 válido." -ForegroundColor Yellow
+        $sobrevivieron += "$($m.Nombre) (no aplicable: no es UTF-8)"
+        continue
+    }
+    $original = $fuente.Text
+    $mutado = [regex]::Replace($original, $m.Patron, $m.Reemplazo, 1)
+    if ($mutado -eq $original) {
+        Write-Host "   $($m.Nombre): no se pudo aplicar (el patron ya no esta en $($m.Archivo))." -ForegroundColor Yellow
+        $sobrevivieron += "$($m.Nombre) (no aplicable)"
+        continue
+    }
+    $aplicables++
+    if ($Comprobar) { continue }
+
+    $hashAntes = Get-Sha256 $m.Archivo
+    $respaldo = "$($m.Archivo).mutacion.bak"
+    [IO.File]::Copy($m.Archivo, $respaldo, $true)
+
+    try {
+        Write-SourceText $m.Archivo $mutado $fuente.Bom
         # Con `Destino` se corre solo ese binario de pruebas (tests/<Destino>.rs): si no, los
         # binarios anteriores imprimen "test result: ok. 0 passed" y la mutacion pareceria viva.
         $destino = @()
@@ -4299,15 +4364,36 @@ for ($indice = 0; $indice -lt $mutaciones.Count; $indice++) {
     }
     finally {
         # Siempre: si el árbol se queda mutado, el siguiente commit sería una bomba.
-        Copy-Item $respaldo $m.Archivo -Force
+        [IO.File]::Copy($respaldo, $m.Archivo, $true)
         # La copia trae la fecha del respaldo, anterior a la del mutante compilado: sin tocarla,
         # cargo no recompila y la mutacion sigue dentro del binario de la siguiente prueba (F21-08).
         (Get-Item $m.Archivo).LastWriteTime = Get-Date
-        Remove-Item $respaldo -Force -ErrorAction SilentlyContinue
+        if ((Get-Sha256 $m.Archivo) -eq $hashAntes) {
+            Remove-Item $respaldo -Force -ErrorAction SilentlyContinue
+        }
+        else {
+            # El respaldo se queda junto al archivo para recuperarlo a mano.
+            Write-Host "   $($m.Archivo) NO quedo identico al original (respaldo en $respaldo)" -ForegroundColor Red
+            $noRestaurados += $m.Archivo
+        }
     }
 }
 
 Write-Host ""
+if ($noRestaurados.Count -gt 0) {
+    Write-Host "Archivos que no quedaron byte a byte como antes de mutarlos:" -ForegroundColor Red
+    $noRestaurados | ForEach-Object { Write-Host " - $_" -ForegroundColor Red }
+    exit 3
+}
+if ($Comprobar) {
+    if ($sobrevivieron.Count -gt 0) {
+        Write-Host "Mutaciones cuyo patron no aplica:" -ForegroundColor Red
+        $sobrevivieron | ForEach-Object { Write-Host " - $_" -ForegroundColor Red }
+        exit 1
+    }
+    Write-Host "Los $aplicables patrones aplican." -ForegroundColor Green
+    exit 0
+}
 if ($sobrevivieron.Count -gt 0) {
     Write-Host "Mutaciones que la suite NO detecta:" -ForegroundColor Red
     $sobrevivieron | ForEach-Object { Write-Host " - $_" -ForegroundColor Red }

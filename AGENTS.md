@@ -31,7 +31,8 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
 - Un ticket está terminado cuando tiene una prueba que falla sin el cambio, `cargo test --workspace`,
   clippy, fmt, el build release y las mutaciones del código tocado (`scripts/mutar.ps1 -Solo`) en verde,
   y los docs actualizados en el mismo commit. La pasada completa de `mutar.ps1` se hace por bloque de
-  tickets, antes de subir. Capturas: plantilla de docs/18 §Definición de terminado.
+  tickets, antes de subir; `mutar.ps1 -Comprobar` mira sin compilar que todos los patrones aplican, y
+  el script lleva BOM UTF-8 que hay que conservar (Windows PowerShell 5.1 lo exige). Capturas: plantilla de docs/18 §Definición de terminado.
 - Nunca `cargo fmt --all` ni editar `vendor/rune`.
 - Fuera de las pruebas no hay `unwrap`, `expect`, `panic!` ni `unreachable!` (clippy los niega en
   core, CLI y app, también en los `demo*`): una entrada mala da un error, nunca un pánico, y un caso

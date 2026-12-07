@@ -30,7 +30,7 @@
 - Clippy: `cargo clippy -p redes-core -p redes-cli -p redes-app --all-targets -- -D clippy::correctness`
 - Pruebas: `cargo test --workspace`
 - Release: `cargo build --release -p redes-app -p redes-cli`
-- Mutación: `powershell -NoProfile -File scripts/mutar.ps1` (≈1 h). Debe salir con 0: si sobrevive una mutación, la suite está floja. En cada ticket solo las del código tocado (`-Solo <etiqueta>`); la pasada completa, una vez al cerrar un bloque de tickets, antes de subir.
+- Mutación: `powershell -NoProfile -File scripts/mutar.ps1` (≈1 h). Debe salir con 0: si sobrevive una mutación, la suite está floja. En cada ticket solo las del código tocado (`-Solo <etiqueta>`); la pasada completa, una vez al cerrar un bloque de tickets, antes de subir. `-Comprobar` mira en segundos, sin compilar, que todos los patrones aplican. El script lleva BOM UTF-8 (sin él, Windows PowerShell 5.1 lee mal sus patrones y se niega a correr): consérvalo al editarlo.
 - Paquete portable: `powershell -File scripts/empaquetar.ps1` (`-SinCompilar` para no recompilar).
 - Proyecto demo: `cargo run -p redes-cli -- proyecto demo --salida out\la-esperanza.redes` (también `ciudad`, `catalogo`, `cadena`).
 - Abrir la app: `$env:REDES_PROJECT = "out\x.redes"; cargo run -p redes-app --release` (vista GPU por omisión; `--cpu` fuerza el pintor).

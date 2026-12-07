@@ -741,6 +741,7 @@ Por dónde seguir mañana:
 cargo test --workspace                       # 1069 pruebas
 powershell -File scripts/mutar.ps1           # ≈ 440 mutaciones (≈ 6 h en serie); por ticket, -Solo <nombre>
 powershell -File scripts/mutar.ps1 -Parte 1 -Partes 4   # un trozo, como el CI
+powershell -File scripts/mutar.ps1 -Comprobar # segundos: ¿aplican todos los patrones? (sin compilar)
 powershell -File scripts/empaquetar.ps1      # zip portable
 gh run list --limit 3                        # CI
 ```
