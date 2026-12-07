@@ -389,6 +389,44 @@ pub fn breakdown_line(row: &Component) -> String {
     parts.join(" · ")
 }
 
+/// Decimals of a component's weight: those of `redes cantidades --grupo despiece`, so the
+/// inspector and the CLI read the same number (F15-11d).
+const WEIGHT_DECIMALS: usize = 6;
+
+/// The weight line under a volume component of the «Despiece» section (D26, D51): «peso: 0.084 t
+/// · 1400 kg/m3 · source of the density», or «peso: — (why)». `None` for a row that is not
+/// weighed: counted in units, or a volume no datum gives.
+pub fn breakdown_weight_line(row: &Component) -> Option<WeightLine> {
+    Some(match row.weight()? {
+        Ok(w) => {
+            // As declared, like the bill's `densidades`: «1400 kg/m3», not converted.
+            let density = row.density.as_ref().map_or_else(
+                || format!("{} t/m3", w.density_t_m3),
+                |d| format!("{} {}", d.valor, d.unidad),
+            );
+            WeightLine {
+                text: format!(
+                    "peso: {} t · {density} · {}",
+                    trimmed(w.tonnes, WEIGHT_DECIMALS),
+                    w.density_source
+                ),
+                missing: false,
+            }
+        }
+        Err(why) => WeightLine {
+            text: format!("peso: {SIN_DATO} ({why})"),
+            missing: true,
+        },
+    })
+}
+
+/// A weight line of the inspector; a missing weight is shown in amber.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WeightLine {
+    pub text: String,
+    pub missing: bool,
+}
+
 /// What the inspector says of an object whose library piece has no breakdown, with why (a user's
 /// own piece that failed its check, F20-15). Nothing for an object drawn without a library piece.
 pub fn missing_breakdown_line(

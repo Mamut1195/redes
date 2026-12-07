@@ -1328,7 +1328,11 @@ por qué; una cantidad conocida y una desconocida nunca se mezclan en la misma l
 trae también `objetos` (las filas de cada objeto, para comprobar las sumas) y `sin_despiece` (los
 objetos sin pieza horneada o con una pieza sin despiece, con el motivo). El CSV (BOM, `;`; al final `peso_t;densidad;motivo_peso`) abre en
 Excel. **Sin precios** (D3). En la app, el inspector del objeto elegido muestra su «Despiece»; en
-un tramo, ya multiplicado por sus tubos.
+un tramo, ya multiplicado por sus tubos. Debajo de cada componente en m³ va su peso (F15-11d), con
+la misma función y el mismo número que la fila de `objetos` de `cantidades --grupo despiece`
+(seis decimales, sin ceros al final): «peso: 0.084 t · 1400 kg/m3 · <fuente de la densidad>», o
+en ámbar «peso: — (<motivo>)» si el componente no tiene densidad. Un componente en unidades no
+lleva peso.
 
 **Piezas propias del usuario (F20-15).** Una pieza que no tiene receta se modela en Blender con la
 skill `skills/redes-modelado` y se importa con su despiece al lado:

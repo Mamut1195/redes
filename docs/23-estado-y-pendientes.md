@@ -742,11 +742,14 @@ Por dónde seguir:
 
 1. Ratificar D60; correr la mutación completa del bloque (o «sube» y dejar los 4 trozos al CI).
 2. Lo que queda de F15 (F15-05b y F15-15b hechas el 07/12): F15-13d (cerrar módulos a `pub(crate)`), F15-02 (encapsular el agregado `Project`), F15-08b (lo que no es ingesta: exportadores,
-   persistencia, biblioteca, reloj), F15-11d (peso en el inspector). Con 3 agentes en paralelo,
+   persistencia, biblioteca, reloj). F15-11d: el peso de cada componente del despiece ya sale en el
+   inspector (07/12, el mismo número que `cantidades --grupo despiece`); **queda preguntar al usuario**
+   si un objeto con catálogo dibujado con la pieza de respaldo pesa algo (opciones en docs/18, F15-11d;
+   recomendación: no). Con 3 agentes en paralelo,
    repartir por archivos: 05b toca la CLI y la ingesta; 13d y 02 tocan casi todo el núcleo (mejor
    solos y al final).
 3. Capturas pendientes del consejo: `out/rd-i2/`, `out/rd-i3-i5-i7/`, `out/rd-i8-m5-f15-11b/`,
-   `out/rd-m7/`, `out/f15-09/`, `out/rd-i7b-i7c-m10/`, `out/f15-14c/`, `out/f15-14e/` (sus LEEME dicen
+   `out/rd-m7/`, `out/f15-09/`, `out/rd-i7b-i7c-m10/`, `out/f15-14c/`, `out/f15-14e/`, `out/f15-11d/` (sus LEEME dicen
    «pendiente del consejo»; en `f15-14e` decidir si el pozo piloto necesita anclas genéricas
    `entrada`/`salida`).
 4. Seguimientos: RD-I7d, RD-I7e, RD-M10b; `W_GLB_PESADO` aún recomienda `--gpu3d`; los avisos

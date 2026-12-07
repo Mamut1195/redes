@@ -1566,7 +1566,8 @@ fn library_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
 }
 
 /// The breakdown of the selected object's piece (D24, F20-11): one line per component with its
-/// quantity, material, DN and source; a `—` in amber with its reason. A piece without breakdown
+/// quantity, material, DN and source; a `—` in amber with its reason; under a volume component,
+/// its weight as `cantidades --grupo despiece` gives it (F15-11d). A piece without breakdown
 /// (a user's own piece that failed its check, F20-15) says «sin despiece» and why, in amber.
 /// Nothing for an object drawn without a library piece.
 fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
@@ -1598,6 +1599,15 @@ fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
                 .color(if missing { WARN } else { DIM })
                 .wrap(),
         );
+        if let Some(weight) = piece_labels::breakdown_weight_line(&row) {
+            out.push(
+                text(weight.text)
+                    .key(format!("despiece-peso-{}", row.name))
+                    .font(type_::LABEL)
+                    .color(if weight.missing { WARN } else { DIM })
+                    .wrap(),
+            );
+        }
     }
     out
 }

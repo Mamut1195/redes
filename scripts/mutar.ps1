@@ -1202,6 +1202,33 @@ $mutaciones = @(
         Que = "mostrar en el inspector 17.0 u en vez de 17 u (F20-11)"
     },
     @{
+        Nombre = "inspector-peso-despiece-oculto"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'if let Some\(weight\) = piece_labels::breakdown_weight_line\(&row\) \{'
+        Reemplazo = 'if let Some(weight) = None::<piece_labels::WeightLine> {'
+        Prueba = "the_inspector_weighs_a_component_like_the_bill_of_materials"
+        Paquete = "redes-app"
+        Que = "no mostrar en el inspector el peso de los componentes del despiece (F15-11d)"
+    },
+    @{
+        Nombre = "inspector-peso-despiece-decimales"
+        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Patron = 'trimmed\(w\.tonnes, WEIGHT_DECIMALS\)'
+        Reemplazo = 'trimmed(w.tonnes, 2)'
+        Prueba = "the_inspector_weighs_a_component_like_the_bill_of_materials"
+        Paquete = "redes-app"
+        Que = "redondear el peso del componente a otro número que el de cantidades --grupo despiece (F15-11d)"
+    },
+    @{
+        Nombre = "inspector-peso-despiece-sin-ambar"
+        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Patron = 'missing: true,'
+        Reemplazo = 'missing: false,'
+        Prueba = "the_inspector_weighs_a_component_like_the_bill_of_materials"
+        Paquete = "redes-app"
+        Que = "mostrar sin ámbar el peso que falta de un componente (F15-11d)"
+    },
+    @{
         Nombre = "cadena-sin-datos"
         Archivo = "crates/redes-core/src/demo_cadena.rs"
         Patron = '    declare_demo_chain_structures\(p\)\?;'

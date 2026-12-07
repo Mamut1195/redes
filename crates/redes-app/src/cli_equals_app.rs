@@ -67,13 +67,15 @@ fn redes_binary() -> PathBuf {
     bin
 }
 
-fn redes(args: &[&str]) {
+/// Runs the CLI, which must succeed, and returns its envelope.
+fn redes(args: &[&str]) -> serde_json::Value {
     let out = Command::new(redes_binary()).args(args).output().unwrap();
     assert!(
         out.status.success(),
         "redes {args:?}: {}",
         String::from_utf8_lossy(&out.stdout)
     );
+    serde_json::from_slice(&out.stdout).unwrap()
 }
 
 /// The saved document without the moments things happened, the only thing two runs may differ in.
@@ -423,4 +425,137 @@ fn the_window_changes_the_project_only_through_the_session() {
         assignments, 1,
         "only take_session_project replaces the project"
     );
+}
+
+/// The chain's TB-003 drawn with a PVC pipe baked from the Plastigama catalogue, which here
+/// declares its density (D51): the pipe wall is PVC and is weighed; the rubber joint is not.
+fn chain_with_a_weighed_pipe(dir: &Path) -> (PathBuf, String) {
+    let catalogue_file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../demo/catalogos/pvc-plastigama-presion-ec.catalogo.json");
+    let mut catalogue: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(catalogue_file).unwrap()).unwrap();
+    catalogue["densidad"] = serde_json::json!({"valor": 1400, "unidad": "kg/m3", "referencia": "ficha de prueba, p. 2"});
+    let weighed_catalogue = dir.join("pvc-densidad.catalogo.json");
+    std::fs::write(&weighed_catalogue, catalogue.to_string()).unwrap();
+    let drawn_from = format!(
+        "catálogo {} · {}; ficha; tabla 1",
+        catalogue["fabricante"].as_str().unwrap(),
+        catalogue["linea"].as_str().unwrap()
+    );
+
+    let code = "TB-003".to_string();
+    let mut p = api::demos::cadena().unwrap();
+    p.biblioteca = Some("biblioteca.json".into());
+    let link = p.links.iter_mut().find(|l| l.code == code).unwrap();
+    link.attrs
+        .insert("material".into(), api::familias::Value::Text("PVC".into()));
+    let mut end = link.path[0];
+    end.x += 30.5;
+    link.path = vec![link.path[0], end];
+    link.sin_dato.clear();
+    link.modelo = Some("tubo-pvc".into());
+    let manifest = serde_json::json!({
+        "schema": "redes.biblioteca/1",
+        "piezas": [{
+            "id": "tubo-pvc", "familia": link.family, "archivo": "tubo-pvc.glb", "escala": 1.0,
+            "triangulos": 12, "dimensiones_m": [6.0, 0.2, 0.2], "bytes": 640,
+            "extras": {
+                (api::biblioteca::SPEC_EXTRA): drawn_from,
+                (format!("{}.segment_length_m", api::biblioteca::SPEC_EXTRA)): "catálogo",
+                (format!("{}segment_length_m", api::biblioteca::EXTRAS_PREFIX)): "6.0",
+            },
+            "despiece": [
+                {"componente": "pared", "descripcion": "pared del tubo", "cantidad": 0.01,
+                 "unidad": "m3", "material": "PVC", "fuente": "receta"},
+                {"componente": "junta", "descripcion": "anillo de caucho", "cantidad": 0.001,
+                 "unidad": "m3", "material": "caucho", "fuente": "receta"},
+            ]
+        }]
+    });
+    std::fs::write(dir.join("biblioteca.json"), manifest.to_string()).unwrap();
+    let path = saved_at(&p, dir);
+    redes(&[
+        "-p",
+        path.to_str().unwrap(),
+        "importar",
+        "catalogo",
+        "--archivo",
+        weighed_catalogue.to_str().unwrap(),
+        "--red",
+        "agua",
+    ]);
+    (path, code)
+}
+
+/// F15-11d: the inspector's «Despiece» weighs each volume component with the same function and
+/// gives the same number as `cantidades --grupo despiece`: the catalogue's density with its
+/// source, or `—` with the reason when the component has none.
+#[test]
+fn the_inspector_weighs_a_component_like_the_bill_of_materials() {
+    let dir = tempdir("peso-despiece");
+    let (path, code) = chain_with_a_weighed_pipe(&dir);
+    let bill = redes(&[
+        "-p",
+        path.to_str().unwrap(),
+        "cantidades",
+        "--grupo",
+        "despiece",
+    ]);
+    let objects = bill["data"]["objetos"].as_array().unwrap();
+    let object = objects
+        .iter()
+        .find(|o| o["codigo"] == code.as_str())
+        .unwrap_or_else(|| panic!("{code} in the bill: {bill}"));
+    let cli_row = |name: &str| {
+        object["filas"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["componente"] == name)
+            .unwrap()
+            .clone()
+    };
+
+    let mut st = State::open(api::abrir(&path).unwrap(), Some(path.clone()), None);
+    st.sel = Some(code.clone());
+    let bib = st.bib.as_ref().map(|(_, b)| b.as_ref());
+    let rows = api::cantidades::object_breakdown(&st.project, bib, &code)
+        .unwrap()
+        .unwrap();
+    let line = |name: &str| {
+        let row = rows.iter().find(|r| r.name == name).unwrap();
+        crate::piece_labels::breakdown_weight_line(row).unwrap()
+    };
+
+    let wall = line("pared");
+    let cli_wall = cli_row("pared");
+    let tonnes = cli_wall["peso"]["peso_t"].as_f64().unwrap();
+    assert!((tonnes - 6.0 * 0.01 * 1.4).abs() < 1e-9, "{cli_wall}");
+    let shown: f64 = wall.text["peso: ".len()..]
+        .split(" t ·")
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert_eq!(shown, tonnes, "{}", wall.text);
+    let source = cli_wall["densidad"]["fuente"].as_str().unwrap();
+    assert!(source.ends_with("ficha de prueba, p. 2"), "{source}");
+    assert_eq!(wall.text, format!("peso: 0.084 t · 1400 kg/m3 · {source}"));
+    assert!(!wall.missing);
+
+    let joint = line("junta");
+    let why = cli_row("junta")["peso"]["motivo"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(why, api::cantidades::NO_DECLARED_DENSITY);
+    assert_eq!(joint.text, format!("peso: — ({why})"));
+    assert!(joint.missing);
+
+    let mut rt = runtime(st);
+    rt.frame(1.0 / 60.0);
+    for key in ["despiece-peso-pared", "despiece-peso-junta"] {
+        assert!(rt.find(key).is_some(), "{key} in the inspector");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
