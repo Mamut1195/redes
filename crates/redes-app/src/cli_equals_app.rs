@@ -56,15 +56,20 @@ fn saved_at(p: &Project, dir: &Path) -> PathBuf {
 
 /// The CLI built beside this test (`cargo test --workspace` builds it first).
 fn redes_binary() -> PathBuf {
+    // Cargo's newer build-dir layout puts test binaries deeper than `target/<profile>/deps`
+    // (the CI failed with `target/debug/build/redes-app/<hash>/`), so look in every ancestor.
     let exe = std::env::current_exe().unwrap();
-    let dir = exe.parent().and_then(Path::parent).unwrap();
-    let bin = dir.join(format!("redes{}", std::env::consts::EXE_SUFFIX));
-    assert!(
-        bin.is_file(),
-        "{} missing: build the CLI first (cargo build -p redes-cli; cargo test --workspace does it)",
-        bin.display()
-    );
-    bin
+    let name = format!("redes{}", std::env::consts::EXE_SUFFIX);
+    exe.ancestors()
+        .skip(1)
+        .map(|dir| dir.join(&name))
+        .find(|bin| bin.is_file())
+        .unwrap_or_else(|| {
+            panic!(
+                "{name} not found above {}: build the CLI first (cargo build -p redes-cli; cargo test --workspace does it)",
+                exe.display()
+            )
+        })
 }
 
 /// Runs the CLI, which must succeed, and returns its envelope.
