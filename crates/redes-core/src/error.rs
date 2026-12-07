@@ -68,7 +68,7 @@ error_codes! {
     FormatParse => "E_FMT_PARSE", IO, "archivo ilegible";
     FormatUnsupported => "E_FMT_UNSUPPORTED", IO, "formato no soportado";
     FormatVersion => "E_FMT_VERSION", IO, "el plan no es redes.plan/1 (otra versión, anterior o futura): no se importa";
-    FormatField => "E_FMT_CAMPO", IO, "el plan usa un campo que no es del contrato redes.plan/1 (se perdería); el mensaje sugiere el válido";
+    FormatField => "E_FMT_CAMPO", IO, "el plan o el lote de comandos usa un campo que no es de su contrato (redes.plan/1, redes.comandos/1): se perdería; el mensaje sugiere o lista los válidos";
     FormatNotRedes => "E_FMT_NOT_REDES", IO, "DXF que no exportó Redes (sin capa REDES_INFO): adáptelo con la skill de ingesta";
     IoNotFound => "E_IO_NOT_FOUND", IO, "archivo inexistente";
     IoPermission => "E_IO_PERMISSION", IO, "el sistema negó el permiso para leer o escribir el archivo";

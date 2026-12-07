@@ -32,8 +32,14 @@ pub use crate::project_io::{find_upwards, load as abrir, save as guardar, store_
 pub use crate::redes_err;
 pub use crate::revision::ErrorRevision;
 pub use crate::session::{Efecto, Importados, InformeImportacion, Sesion, aplicar, aplicar_con};
-pub use crate::sources::{Fuentes, FuentesDisco, FuentesMemoria, Lectura};
+pub use crate::sources::{Fuentes, FuentesDisco, FuentesEnCarpeta, FuentesMemoria, Lectura};
 pub use crate::undo::History;
+
+/// A batch of commands, `redes.comandos/1` (F15-14f, D58), and the fields of each `op`.
+pub mod lote {
+    pub use crate::base::{COMMAND_SPECS, CommandField, CommandSpec};
+    pub use crate::session::{BATCH_SCHEMA, BatchFailure, apply_batch, parse_batch};
+}
 
 /// The project's own checks against the rules the user brings (D4: nothing is computed).
 pub mod validar {

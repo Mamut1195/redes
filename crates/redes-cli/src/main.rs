@@ -16,6 +16,7 @@
 )]
 
 mod acta;
+mod aplicar;
 mod diff;
 mod ficha;
 mod hornear;
@@ -79,6 +80,8 @@ enum Cmd {
     },
     /// Alias de `esquema`.
     Capacidades,
+    /// Aplica un lote de comandos `redes.comandos/1`: todos o ninguno (los `op`, en `redes esquema`).
+    Aplicar(aplicar::AplicarArgs),
     /// Ficha de referencia (D20) de una familia y subtipo: ruta y estado de revisión.
     Ficha {
         /// Clave de la familia del registro (p. ej. saneamiento.pozo).
@@ -968,6 +971,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
             }
         }
         Cmd::Importar { cmd } => importar(work, &path, cmd, dry),
+        Cmd::Aplicar(a) => aplicar::ejecutar(work, &a, dry),
         Cmd::Objeto { cmd } => objeto(work, cmd, dry),
         Cmd::Exportar { cmd } => exportar(work, cmd, dry),
         Cmd::Biblioteca { cmd } => biblioteca(&cmd),
@@ -1577,6 +1581,7 @@ fn command_id(c: &Cmd) -> &'static str {
     match c {
         Cmd::Esquema { .. } => "esquema",
         Cmd::Capacidades => "capacidades",
+        Cmd::Aplicar(_) => aplicar::CMD,
         Cmd::Ficha { .. } => ficha::CMD,
         Cmd::Proyecto { cmd } => match cmd {
             ProyectoCmd::Nuevo { .. } => "proyecto.nuevo",
@@ -1710,7 +1715,7 @@ fn esquema(filtro: Option<&str>) -> Envelope {
         "comandos": comandos,
         "opciones_globales": described_arguments(&root),
         "formatos": {
-            "entrada": ["redes.plan/1", "redes.topografia/1", "LAS 1.2–1.4 (ASPRS, clasificada; LAZ descomprimida fuera)", "redes.catalogo/1", "dxf (exportado por Redes, capa REDES_INFO)", "ortofoto: png/jpg + world file, geotiff", "glb (biblioteca importar, con <pieza>.despiece.json)"],
+            "entrada": ["redes.plan/1", "redes.comandos/1 (redes aplicar)", "redes.topografia/1", "LAS 1.2–1.4 (ASPRS, clasificada; LAZ descomprimida fuera)", "redes.catalogo/1", "dxf (exportado por Redes, capa REDES_INFO)", "ortofoto: png/jpg + world file, geotiff", "glb (biblioteca importar, con <pieza>.despiece.json)"],
             "salida": [
                 "dxf",
                 "geojson",
@@ -1731,8 +1736,25 @@ fn esquema(filtro: Option<&str>) -> Envelope {
         "datums_verticales": redes_core::api::terreno::VerticalDatum::ALL.iter().map(|d| json!({
             "clave": d.key(), "nombre": d.label(),
         })).collect::<Vec<_>>(),
+        "comandos_lote": batch_commands(),
         "codigos_error": error_catalogue(),
     }))
+}
+
+/// The `op` a `redes.comandos/1` batch accepts, with their fields (F15-14f, D58).
+fn batch_commands() -> serde_json::Value {
+    let ops: Vec<serde_json::Value> = api::lote::COMMAND_SPECS
+        .iter()
+        .map(|spec| {
+            let fields: Vec<serde_json::Value> = spec
+                .fields
+                .iter()
+                .map(|f| json!({ "nombre": f.name, "requerido": f.required, "tipo": f.kind }))
+                .collect();
+            json!({ "op": spec.op, "descripcion": spec.description, "campos": fields })
+        })
+        .collect();
+    json!({ "schema": api::lote::BATCH_SCHEMA, "ops": ops })
 }
 
 /// Every command that runs (a leaf of the clap tree, at any depth) with its arguments, so an
@@ -2062,7 +2084,7 @@ fn importar(p: &mut Project, path: &Path, cmd: ImportarCmd, dry: bool) -> Envelo
 pub const CRS_HINT: &str = "Declare el CRS de la entrega (en el plan `proyecto.crs`, en la topografía `crs`, o con --crs): un código EPSG de la tabla (`redes esquema`, docs/04), una cadena PROJ o un WKT; Redes reproyecta al CRS del proyecto. Desde o hacia PSAD56 diga también la transformación publicada (`transformacion` o --transformacion, p. ej. EPSG:3990 del IGM Ecuador). Si la entrega no dice su CRS o su datum, pregunte a quien la hizo: nunca se supone.";
 const EPOCH_HINT: &str = "Redes no traslada coordenadas entre épocas (D38): si la diferencia importa a la escala del proyecto, lleve las entregas a la misma época en origen (p. ej. con el modelo de velocidades de SIRGAS) y vuelva a importarlas; si no, el aviso queda como constancia.";
 
-fn epoch_warnings(warnings: &[String]) -> Vec<Diagnostic> {
+pub(crate) fn epoch_warnings(warnings: &[String]) -> Vec<Diagnostic> {
     warnings
         .iter()
         .map(|w| {

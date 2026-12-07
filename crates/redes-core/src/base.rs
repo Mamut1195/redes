@@ -3,12 +3,14 @@
 //! round. Nothing here knows the project; it only depends on [`crate::geom`].
 
 mod command;
+mod command_spec;
 mod delivery;
 mod observation;
 mod terrain_look;
 mod validation_rules;
 
 pub use command::{Comando, Fingerprint, ImportedFile};
+pub use command_spec::{COMMAND_SPECS, CommandField, CommandSpec, command_spec};
 pub use delivery::{
     DEFAULT_DENSITY_CELL_M, DEFAULT_SAME_PLACE_M, DEFAULT_SPIKE_M, DeliveryFormat, LasOptions,
     QualityOptions, SourceCrs, ThinningRule, VerticalDatum,

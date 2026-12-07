@@ -938,6 +938,53 @@ pone la cámara encima o al costado del tubo y `--distancia 25` la aleja o acerc
 
 ![Panel Validación sobre la demo La Esperanza](img/validacion.png)
 
+### 5.3.2 Lotes de comandos (`redes aplicar`, F15-14f)
+
+Un agente que revisa cuarenta pozos no hace cuarenta llamadas: escribe un lote `redes.comandos/1`
+y lo aplica de una vez. El lote es **todo o nada**: los comandos se aplican en orden sobre una
+copia y, si uno falla, no se escribe nada (el `.redes` queda idéntico, byte a byte, con su
+revisión) y el sobre dice cuál falló y por qué (D58, pendiente de ratificar).
+
+```json
+{
+  "schema": "redes.comandos/1",
+  "comandos": [
+    { "op": "importar_plan", "archivo": { "ruta": "plan.json" } },
+    { "op": "observar", "codigo": "PZ-003", "texto": "falta la cota de tapa" },
+    { "op": "cerrar_observacion", "codigo": "PZ-003", "id": 1, "texto": "corregida en la entrega 2" },
+    { "op": "aprobar_objeto", "codigo": "PZ-003" },
+    { "op": "aprobar_objeto", "codigo": "CL-007" }
+  ]
+}
+```
+
+```powershell
+redes -p la-esperanza.redes aplicar --comandos entrega\lote.json --dry-run   # qué haría
+redes -p la-esperanza.redes aplicar --comandos entrega\lote.json
+```
+
+- Cada comando es el mismo JSON que guarda el journal (`{"op": …}` y sus campos): los `op` son la
+  lista cerrada del canal de cambios (D46 P2, D49) y **`redes esquema`** los publica en
+  `data.comandos_lote` con cada campo, si es requerido y qué lleva. Un `op` que no existe es
+  `E_FMT_UNSUPPORTED` (salida 7); un campo requerido ausente, `E_ARG_MISSING` (2); un campo que no
+  es de ese `op`, `E_FMT_CAMPO` (7); un valor de otro tipo, `E_ARG_INVALID` (2). Un comando que el
+  proyecto rechaza da su propio código (p. ej. `E_STATE_NOT_FOUND`, 4).
+- El error lleva el lugar en el mensaje («comandos[3] (\`observar\`): …») y en `data.indice`
+  (desde 0) y `data.op`.
+- Las rutas relativas de las importaciones (`archivo.ruta`, `world`, y los catálogos que nombra un
+  plan) se leen **desde la carpeta del lote**, no desde la carpeta actual; el journal guarda la ruta
+  tal como la escribió el lote y la huella de lo que se leyó. Una `huella` escrita en el lote se
+  ignora: se toma al leer.
+- Cada comando es una entrada del journal y una revisión, igual que si se diera con su orden: un
+  lote deja **el mismo proyecto** que sus comandos uno a uno (prueba
+  `crates/redes-cli/tests/aplicar.rs`). Se guarda una vez, al final.
+- `data.efectos` trae un efecto por comando (`indice`, `op`, `revision` y lo que hizo: códigos,
+  estado del objeto, observación, contadores de la importación); los avisos (`W_*`) de cada
+  comando van en los diagnósticos del sobre. `--dry-run` aplica el lote sobre una copia y no
+  escribe nada, como toda orden (D50).
+- `asignar_modelo` y `asignar_piezas_horneadas` se aceptan en el lote cuando su orden pase por el
+  canal (F15-14e); hasta entonces el lote los rechaza con `E_FMT_UNSUPPORTED` y no escribe nada.
+
 ### 5.4 Grabar una demo (o una prueba de interfaz)
 
 No hace falta Playwright: la app se graba a sí misma. Un guion de eventos y la bandera `--video`:

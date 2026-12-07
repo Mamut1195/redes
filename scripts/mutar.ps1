@@ -4365,6 +4365,74 @@ $mutaciones = @(
         Destino = "superficies"
         Prueba = "surfaces_are_imported_listed_chosen_and_removed"
         Que = "elegir la superficie de referencia en la CLI sin pasar por el canal (F15-14c)"
+    },
+    @{
+        Nombre = "lote-sin-copia"
+        Archivo = "crates/redes-core/src/session/batch.rs"
+        Patron = 'aplicar_con\(&mut copy, command, fuentes\)'
+        Reemplazo = 'aplicar_con(p, command, fuentes)'
+        Prueba = "session::batch"
+        Que = "aplicar un lote directamente sobre el proyecto: lo que fallo deja lo anterior a medias (F15-14f, D58)"
+    },
+    @{
+        Nombre = "lote-op-desconocido-otro-codigo"
+        Archivo = "crates/redes-core/src/session/batch.rs"
+        Patron = 'FormatUnsupported(?=,\s*"`\{op\}`)'
+        Reemplazo = 'ArgInvalid'
+        Prueba = "an_unknown_op_is_unsupported_and_names_its_place"
+        Que = "rechazar un op que no existe con otro codigo que E_FMT_UNSUPPORTED (F15-14f)"
+    },
+    @{
+        Nombre = "lote-campo-requerido-sin-mirar"
+        Archivo = "crates/redes-core/src/session/batch.rs"
+        Patron = 'f\.required && fields\.get'
+        Reemplazo = 'false && fields.get'
+        Prueba = "a_missing_field_or_op_is_arg_missing"
+        Que = "dejar a serde un campo requerido ausente: E_ARG_INVALID en vez de E_ARG_MISSING (F15-14f)"
+    },
+    @{
+        Nombre = "lote-campo-ajeno-aceptado"
+        Archivo = "crates/redes-core/src/session/batch.rs"
+        Patron = '\.find\(\|k\| \*k != "op" && spec\.field\(k\)\.is_none\(\)\)'
+        Reemplazo = '.find(|_| false)'
+        Prueba = "a_field_outside_the_contract_or_a_wrong_value_is_refused"
+        Que = "ignorar en silencio un campo que no es del op, p. ej. un error de tecleo (F15-14f, D58)"
+    },
+    @{
+        Nombre = "spec-requerido-como-opcional"
+        Archivo = "crates/redes-core/src/base/command_spec.rs"
+        Patron = 'required\("texto", TEXT\),'
+        Reemplazo = 'optional("texto", TEXT),'
+        Prueba = "the_table_says_what_serde_reads"
+        Que = "publicar como opcional un campo que serde exige (F15-14f)"
+    },
+    @{
+        Nombre = "fuentes-en-carpeta-ignora-la-carpeta"
+        Archivo = "crates/redes-core/src/sources.rs"
+        Patron = 'self\.folder\.join\(ruta\)'
+        Reemplazo = 'ruta.to_path_buf()'
+        Prueba = "a_relative_path_is_read_from_the_folder_and_an_absolute_one_as_it_is"
+        Que = "leer las rutas relativas de un lote desde la carpeta actual (F15-14f, D58)"
+    },
+    @{
+        Nombre = "cli-lote-rutas-desde-la-carpeta-actual"
+        Archivo = "crates/redes-cli/src/aplicar.rs"
+        Patron = 'FuentesEnCarpeta::new\(&FuentesDisco, batch_folder\(&a\.comandos\)\)'
+        Reemplazo = 'FuentesEnCarpeta::new(&FuentesDisco, PathBuf::new())'
+        Paquete = "redes-cli"
+        Destino = "aplicar"
+        Prueba = "a_batch_leaves_the_same_project_as_its_commands_one_by_one"
+        Que = "leer las importaciones de un lote desde la carpeta actual y no desde la del lote (F15-14f, D58)"
+    },
+    @{
+        Nombre = "cli-esquema-sin-ops-del-lote"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '"comandos_lote": batch_commands\(\),'
+        Reemplazo = '"comandos_lote": serde_json::Value::Null,'
+        Paquete = "redes-cli"
+        Destino = "aplicar"
+        Prueba = "the_schema_publishes_every_op_with_its_fields"
+        Que = "no publicar en redes esquema los op del lote y sus campos (F15-14f)"
     }
 )
 

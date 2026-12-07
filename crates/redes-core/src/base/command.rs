@@ -232,7 +232,7 @@ impl Fingerprint {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     fn file() -> ImportedFile {
@@ -242,7 +242,8 @@ mod tests {
         }
     }
 
-    fn every_variant() -> Vec<Comando> {
+    /// Every variant, each with all its fields written.
+    pub(in crate::base) fn every_variant() -> Vec<Comando> {
         vec![
             Comando::AprobarObjeto {
                 codigo: "PZ-1".into(),
@@ -256,7 +257,7 @@ mod tests {
             Comando::CerrarObservacion {
                 codigo: "PZ-1".into(),
                 id: 2,
-                texto: None,
+                texto: Some("resuelta".into()),
             },
             Comando::ReabrirObjeto {
                 codigo: "CL-1".into(),
@@ -264,7 +265,10 @@ mod tests {
             Comando::AprobarProyecto,
             Comando::ImportarPlan {
                 archivo: file(),
-                crs: SourceCrs::default(),
+                crs: SourceCrs {
+                    crs: Some("EPSG:32717".into()),
+                    ..SourceCrs::default()
+                },
             },
             Comando::ImportarDxf {
                 archivo: file(),
@@ -278,7 +282,10 @@ mod tests {
                 superficie: Some("proyectada".into()),
                 agregar: true,
                 sin_terrazas: true,
-                crs: SourceCrs::default(),
+                crs: SourceCrs {
+                    transformation: Some("EPSG:1234".into()),
+                    ..SourceCrs::default()
+                },
                 nube: LasOptions {
                     classes: Some(vec![2, 9]),
                     step_m: Some(0.5),
@@ -295,13 +302,16 @@ mod tests {
                 archivo: file(),
                 red: "agua".into(),
                 zona: Some("Norte".into()),
-                tramos: Vec::new(),
+                tramos: vec!["CL-1".into()],
             },
             Comando::ImportarOrtofoto {
                 archivo: file(),
                 world: Some("foto.pgw".into()),
-                crs: SourceCrs::default(),
-                nota: None,
+                crs: SourceCrs {
+                    crs: Some("EPSG:32717".into()),
+                    ..SourceCrs::default()
+                },
+                nota: Some("vuelo 2024".into()),
             },
             Comando::Reimportar {
                 archivo: file(),
@@ -326,8 +336,8 @@ mod tests {
             Comando::AsignarModelo {
                 modelo: Some("pozo-tipo".into()),
                 codigos: vec!["PZ-1".into()],
-                familia: None,
-                subtipo: None,
+                familia: Some("familia.de_prueba".into()),
+                subtipo: Some("inspeccion".into()),
             },
             Comando::AsignarPiezasHorneadas {
                 receta: "pozo".into(),

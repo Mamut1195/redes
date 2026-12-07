@@ -93,6 +93,36 @@ impl Fuentes for FuentesMemoria {
     }
 }
 
+/// Other [`Fuentes`] with relative paths read from `folder`: a batch's commands name their files
+/// from the batch's own folder (D58), so the journal keeps the path as the batch wrote it.
+pub struct FuentesEnCarpeta<'a> {
+    inner: &'a dyn Fuentes,
+    folder: PathBuf,
+}
+
+impl<'a> FuentesEnCarpeta<'a> {
+    pub fn new(inner: &'a dyn Fuentes, folder: impl Into<PathBuf>) -> FuentesEnCarpeta<'a> {
+        FuentesEnCarpeta {
+            inner,
+            folder: folder.into(),
+        }
+    }
+
+    fn resolve(&self, ruta: &Path) -> PathBuf {
+        self.folder.join(ruta)
+    }
+}
+
+impl Fuentes for FuentesEnCarpeta<'_> {
+    fn abrir(&self, ruta: &Path) -> Result<Box<dyn Lectura + '_>, RedesError> {
+        self.inner.abrir(&self.resolve(ruta))
+    }
+
+    fn existe(&self, ruta: &Path) -> bool {
+        self.inner.existe(&self.resolve(ruta))
+    }
+}
+
 /// No files at all: what the commands that read none are applied with.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SinFuentes;
@@ -186,6 +216,19 @@ mod tests {
         assert_eq!(huellas.of(Path::new("a")), Some(Fingerprint::of(b"uno")));
         assert_eq!(huellas.of(Path::new("b")), None);
         assert!(huellas.existe(Path::new("b")));
+    }
+
+    #[test]
+    fn a_relative_path_is_read_from_the_folder_and_an_absolute_one_as_it_is() {
+        let absolute = std::env::temp_dir().join("abs.json");
+        let fuentes = FuentesMemoria::new()
+            .con(Path::new("lote").join("plan.json"), b"rel".to_vec())
+            .con(&absolute, b"abs".to_vec());
+        let in_folder = FuentesEnCarpeta::new(&fuentes, "lote");
+        assert_eq!(in_folder.leer(Path::new("plan.json")).unwrap(), b"rel");
+        assert_eq!(in_folder.leer(&absolute).unwrap(), b"abs");
+        assert!(in_folder.existe(Path::new("plan.json")));
+        assert!(!in_folder.existe(Path::new("otro.json")));
     }
 
     #[test]

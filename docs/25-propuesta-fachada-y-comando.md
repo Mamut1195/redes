@@ -149,6 +149,9 @@ regla de aprobar en la CLI ni el deshacer parcial.
   `Comando`) aplica todo o nada sobre una copia, guarda una vez y responde un sobre con un `Efecto`
   por comando. Un agente que revisa 40 pozos hace una llamada, no 40, y nunca deja el proyecto a
   medias. `redes esquema` publica los `op` y sus campos, como ya publica los códigos `E_*`.
+  **Hecho en F15-14f (06/12, D58):** `{"schema": "redes.comandos/1", "comandos": […]}`; cada
+  comando es una entrada del journal (lo que escribe `aplicar`), así que el lote deja el mismo
+  proyecto que sus órdenes una a una; sus rutas relativas se leen desde la carpeta del lote.
 - **MCP de pago (no se construye).** Cada `op` sería una herramienta MCP con el mismo JSON; el
   servidor sería una capa delgada sobre `api::Sesion`. Esta propuesta solo deja el contrato listo;
   D23 no cambia.

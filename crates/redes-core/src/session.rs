@@ -5,12 +5,14 @@
 //! ([`aplicar_con`], F15-14d). [`Sesion`] wraps it with the shared project the app draws and the
 //! undo history (F14-08). The facade names are Spanish, like docs/25 fixes them (D48).
 
+mod batch;
 mod imports;
 
 use std::sync::Arc;
 
 use serde::Serialize;
 
+pub use batch::{BATCH_SCHEMA, BatchFailure, apply_batch, parse_batch};
 pub use imports::{Importados, InformeImportacion};
 
 use crate::base::{Comando, ImportedFile};

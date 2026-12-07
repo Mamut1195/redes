@@ -48,7 +48,8 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
 - Ninguna función de `crates/*/src` pasa de 150 líneas (F15-05): `redes-core/tests/function_length.rs` las mide y falla con una nueva;
   su lista `KNOWN_LONG_FUNCTIONS` (`run`/`exportar` de la CLI e importaciones, hasta F15-05b) solo encoge. Una función larga se parte en pasos con nombre.
 - Un cambio del proyecto es un `Comando` de la lista cerrada (`base::Comando`, D46 P2, D49) y el journal guarda el comando
-  completo; un `op` nuevo exige decisión del usuario. Lo nuevo entra por `api::aplicar`/`Sesion::aplicar` (F15-14a), que
+  completo; un `op` nuevo exige decisión del usuario y su fila en `base::COMMAND_SPECS` (lo publica `redes esquema` y
+  comprueba el lote `redes aplicar --comandos`, todo o nada; F15-14f, D58). Lo nuevo entra por `api::aplicar`/`Sesion::aplicar` (F15-14a), que
   deja el proyecto intacto si falla; las importaciones, por `aplicar_con` con sus `Fuentes`, y el journal cita la huella
   del archivo leído (F15-14d, D55); la app solo por `State::apply` y su `Sesion` (F15-14c, D53). La CLI guarda en un solo sitio, al final de `run` y solo si la revisión subió
   (F15-14b, D50); `--dry-run` trabaja sobre una copia que no se guarda.

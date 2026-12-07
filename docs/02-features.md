@@ -38,7 +38,7 @@ se apoya. El catálogo completo de códigos está en §12.3.
 | Terreno | topografía, LAS, TIN, teselas, sombreado, curvas, ortofoto, superficies, calidad del levantamiento | — | [§9](#9-terreno) |
 | Coordenadas | CRS obligatorio, reproyección, PSAD56, datum vertical, época, área de uso | — | [§10](#10-coordenadas) |
 | Salida | DXF, GeoJSON, glTF, perfil, vista SVG, acta, comparar entregas | 7 formatos | [§11](#11-salida) |
-| CLI para agentes | sobre JSON, `esquema`, órdenes, códigos, variables de entorno | 42 órdenes · 102 códigos (79 `E_*`, 23 `W_*`) | [§12](#12-cli-para-agentes) |
+| CLI para agentes | sobre JSON, `esquema`, órdenes, códigos, variables de entorno | 43 órdenes · 102 códigos (79 `E_*`, 23 `W_*`) | [§12](#12-cli-para-agentes) |
 | Skills | `redes-ingesta`, `redes-catalogo`, `redes-modelado` | 3 | [§13](#13-skills) |
 | Proyecto y calidad | formato `.redes`, demos, paquete, journal, rendimiento, pruebas, capas internas | 1042 pruebas · 451 mutaciones | [§14](#14-proyecto-paquete-calidad-y-arquitectura) |
 | Lo que NO hace | los límites duros | — | [§15](#15-lo-que-no-hace-por-decisión) |
@@ -255,13 +255,14 @@ presentación: no cambia ningún dato, ni el DXF, ni las cantidades.
 
 | Función | Estado | Cómo se usa | Referencia |
 |---|---|---|---|
+| **Lote de comandos** `redes.comandos/1`: una lista de `Comando` (el mismo JSON que el journal) que se aplica en orden **todo o nada** sobre una copia; cada comando es su entrada del journal y su revisión, así que el lote deja el mismo proyecto que sus órdenes una a una; las rutas relativas de sus importaciones se leen desde la carpeta del lote; `redes esquema` publica los 17 `op` con sus campos (`data.comandos_lote`) | orquestador (D58, pendiente de ratificar) | `redes aplicar --comandos lote.json [--dry-run]` (docs/04 §5.3.2) | `op` desconocido `E_FMT_UNSUPPORTED`, campo requerido ausente `E_ARG_MISSING`, campo ajeno `E_FMT_CAMPO`, valor de otro tipo `E_ARG_INVALID`, un comando rechazado da su propio código; el error lleva `comandos[i]`, `data.indice` y `data.op`, y no se escribe nada; `asignar_modelo` y `asignar_piezas_horneadas` aún rechazados hasta F15-14e |
 | Sobre único `redes.envelope/1` con sus claves siempre presentes; `ok:false` ⇔ salida ≠ 0; avisos `W_*` en el sobre con `ok:true` | hecho | toda la CLI; pruebas de contrato con el binario real | `envelope.rs`, F9-01 |
-| **Introspección**: **42 órdenes** (con el alias `capacidades`), **102 códigos** (79 `E_*` y 23 `W_*`) con su código de salida y descripción, cada orden con sus argumentos y las opciones globales (`opciones_globales`), familias con atributos y subtipos, formatos de entrada y salida, CRS admitidos y transformaciones, datums verticales, versión del motor (0.1.0) | hecho | `redes esquema [--familia X]` | §17 (lo que el esquema aún no dice) |
+| **Introspección**: **43 órdenes** (con el alias `capacidades`), **102 códigos** (79 `E_*` y 23 `W_*`) con su código de salida y descripción, cada orden con sus argumentos y las opciones globales (`opciones_globales`), familias con atributos y subtipos, formatos de entrada y salida, CRS admitidos y transformaciones, datums verticales, versión del motor (0.1.0) | hecho | `redes esquema [--familia X]` | §17 (lo que el esquema aún no dice) |
 | Opciones globales | hecho | `-p/--project` (o `REDES_PROJECT`, o el primer `*.redes` de la carpeta y sus padres), `--pretty`, `--dry-run` (valida y reporta sin escribir), `--quiet`, `--version` | — |
 | **Errores tipados**: el núcleo devuelve `RedesError` con su `ErrorCode` (mensaje «`E_X: mensaje`», ruta y pista); la CLI elige la pista con `match` sobre el código; una sola tabla da el código, su salida y su descripción en `redes esquema` (`E_TOPO_*` sale con 3, como el binario); `E_IO_NOT_FOUND`, `E_IO_PERMISSION` o `E_IO_FALLO` según lo que diga el sistema | usuario (D41 ratificada) | toda la CLI; `redes esquema` → `codigos_error` | F15-06, RD-T4c, D41 |
-| Fachada `redes_core::api` (hecha el 06/12: la CLI y la app solo importan de ahí, F15-13a–c, D48), canal único `Comando` → `aplicar` → `Efecto` (el núcleo y su `Sesion` listos en F15-14a, D49; la revisión de la CLI pasa por él desde F15-14b, D50; la app, `superficie` y `validar --guardar` desde F15-14c, con `aspecto_terreno`), lote `redes aplicar --comandos lote.json`; `--pretty` automático en terminal | parcial | — | F15-13, F15-14, D46, D48, F16-12 |
+| Fachada `redes_core::api` (hecha el 06/12: la CLI y la app solo importan de ahí, F15-13a–c, D48), canal único `Comando` → `aplicar` → `Efecto` (el núcleo y su `Sesion` listos en F15-14a, D49; la revisión de la CLI pasa por él desde F15-14b, D50; la app, `superficie` y `validar --guardar` desde F15-14c, con `aspecto_terreno`); `--pretty` automático en terminal | parcial | — | F15-13, F15-14, D46, D48, F16-12 |
 
-### 12.2 Las 42 órdenes
+### 12.2 Las 43 órdenes
 
 Opciones obligatorias en **negrita**.
 
@@ -303,6 +304,7 @@ Opciones obligatorias en **negrita**.
 | `superficie listar` | superficies del terreno y cuál es la de referencia | — |
 | `superficie referencia` | elegir la superficie de referencia | **`--nombre`** |
 | `superficie quitar` | quitar una superficie (su archivo se borra al guardar) | **`--nombre`** |
+| `aplicar` | lote de comandos `redes.comandos/1`, todo o nada (F15-14f, D58) | **`--comandos`** |
 
 ### 12.3 Códigos de `redes esquema`
 
@@ -397,7 +399,7 @@ giro) en [docs/22](22-decisiones.md).
 
 | Área | Falta | Ticket |
 |---|---|---|
-| Arquitectura | fachada `redes_core::api` (F15-13a–d) y canal único `Comando` → `aplicar` → `Efecto` (F15-14a–f; **14a, 14b y 14c hechos el 06/12**: `Comando`, `Efecto`, `Sesion` y la revisión y la aprobación del proyecto en el núcleo, D49; la app y `superficie`/`validar --guardar` por la sesión, prueba CLI = app) según D46: anclaje de modelos solo de dibujo (P1), lista de `op` cerrada sin edición del diseño (P2), `redes aplicar --comandos lote.json` (P3), journal con el comando completo y la huella de cada archivo importado (P4) en `redes.project/9` (P5), elegir la superficie de referencia y el aspecto del terreno se deshacen (P7); orden F15-15 → 13a–c → 14a–e → 13d | F15-13, F15-14, D46, [docs/25](25-propuesta-fachada-y-comando.md) |
+| Arquitectura | fachada `redes_core::api` (F15-13a–d) y canal único `Comando` → `aplicar` → `Efecto` (F15-14a–f; **14a, 14b, 14c, 14d y 14f hechos el 06/12**: `Comando`, `Efecto`, `Sesion` y la revisión y la aprobación del proyecto en el núcleo, D49; la app y `superficie`/`validar --guardar` por la sesión, prueba CLI = app) según D46: anclaje de modelos solo de dibujo (P1), lista de `op` cerrada sin edición del diseño (P2), `redes aplicar --comandos lote.json` (P3), journal con el comando completo y la huella de cada archivo importado (P4) en `redes.project/9` (P5), elegir la superficie de referencia y el aspecto del terreno se deshacen (P7); orden F15-15 → 13a–c → 14a–e → 13d | F15-13, F15-14, D46, [docs/25](25-propuesta-fachada-y-comando.md) |
 | Arquitectura | las 25 aristas hacia arriba; E/S que queda en el núcleo; un guardado que falla al cerrar; agregado `Project`; catálogo de familias como datos; sin `match` por cadena; funciones gigantes; aislar Rune | F15-15b, F15-08b, F15-09b, F15-02…05, F15-12 |
 | Norma del usuario | `redes.norma/1` y la skill `redes-norma`: medidas de presentación por `familia:subtipo` y umbrales de `validar` con su cita; `redes importar norma` (`E_NORMA_INVALIDA`); precedencia diseño → catálogo → norma → receta | RD-M7b, D40, [docs/24](24-norma-del-usuario.md) |
 | Despiece | `forma` por componente en las otras 28 recetas; citas largas en el inspector; peso del despiece en el inspector y densidad del catálogo en accesorios sin pieza horneada | RD-M7c, RD-M7d, F15-11d |
@@ -447,7 +449,7 @@ De [docs/21](21-cifras-medidas.md) y docs/23, que mandan sobre cualquier cifra:
 | Familias / subtipos | 46 / 312 |
 | Recetas de Blender | 29 |
 | Reglas de `validar` | 20 |
-| Órdenes de la CLI / códigos (`E_*` + `W_*`) | 42 / 98 (78 + 20) |
+| Órdenes de la CLI / códigos (`E_*` + `W_*`) | 43 / 102 (79 + 23) |
 | Escenas de `--snap` | 33 |
 | Cadena completa (`redes proyecto cadena`) | 90 objetos |
 | 20k tramos, release: ingesta / escena / abrir / reimportar | 182 ms / 7,0 ms / 115 ms / 349 ms |

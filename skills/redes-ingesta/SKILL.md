@@ -60,6 +60,11 @@ metía un PNEZD mal sin avisar) ya no existe; todo levantamiento entra como `red
    usuario el informe (`resumen`, `reiniciados`, `bajas`) y luego sin `--dry-run`. Conserva estados
    y observaciones por código, así que **mantén los códigos del origen** entre entregas. Si falla con
    `E_STATE_BAJAS_CON_REVISION`, pregunta al usuario antes de repetir con `--aceptar-bajas`.
+   Si la entrega trae varias piezas (plan, topografía, catálogo, ortofoto), puedes importarlas
+   juntas con un lote `redes.comandos/1` y `redes -p <proyecto> aplicar --comandos lote.json`
+   (primero con `--dry-run`): todo o nada, rutas relativas a la carpeta del lote, los `op` y sus
+   campos en `redes esquema` (`data.comandos_lote`; docs/04 §5.3.2). El lote solo importa y revisa
+   lo que el usuario pidió: no apruebes nada por tu cuenta.
 10. **Revisa:** `redes -p <proyecto> objeto lista` (cuenta nodos y arcos frente al origen) y
    `redes -p <proyecto> vista --salida out\vista.svg` (míralo: saltos de cota, nodos sueltos,
    tramos que cruzan la ciudad = CRS o unidades mal).
