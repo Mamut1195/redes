@@ -449,7 +449,12 @@ Solo presentación (D21, D4): `z_at`, el perfil y `validar` no leen nada de esto
   encima del suelo, con la misma regla de zoom y los mismos rótulos.
 - **DXF.** `redes exportar dxf --curvas 1 [--curvas-maestra 5]` añade las curvas a resolución
   completa como polilíneas 3D a su cota en las capas `CURVAS_MAESTRAS` y `CURVAS_INTERMEDIAS`
-  (reproyectadas con `--crs`, como la red); la ida y vuelta no las lee como objetos.
+  (reproyectadas con `--crs`, como la red); la ida y vuelta no las lee como objetos. Con
+  `--terreno` (F18-08, D67) va además el TIN tal cual: un `3DFACE` por triángulo en la capa
+  `TERRENO` (color 8, escrito antes que la red, el cuarto vértice repite el tercero como pide R12),
+  a la cota de sus vértices y movido solo al CRS pedido; `exportar geojson --terreno` lo da como un
+  `MultiPolygon` de triángulos con Z. La ida y vuelta tampoco lo lee como objetos
+  (`export::tests::the_terrain_goes_out_as_its_triangles`).
 - **Pruebas.** `terrain_contours::tests`: plano (una recta por cota, en su sitio), cono (un anillo
   cerrado por cota a su radio, dentro de la flecha de las cuerdas), valle en V con línea de quiebre
   (cada punto sobre la superficie; sin la línea, la curva se aparta), contorno y hueco, caché (misma

@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use clap::Subcommand;
+use redes_core::api::exportar::{ExportScope, Network};
 use redes_core::api::terreno::curvas::{ContourSettings, MIN_INTERVAL_M};
 use redes_core::api::{self, Diagnostic, Envelope, Project, RedesError, Severity, redes_err};
 use serde_json::json;
@@ -20,15 +21,27 @@ pub struct TargetCrsArgs {
     transformacion: Option<String>,
 }
 
+/// Which objects an export carries (F18-08).
+#[derive(clap::Args, Clone, Default)]
+pub struct ScopeArgs {
+    /// Entrega solo los objetos aprobados.
+    #[arg(long)]
+    solo_aprobados: bool,
+    /// Entrega solo una red: `agua` (agua potable) o `saneamiento` (sanitario, pluvial y
+    /// combinado). Un nodo común (accesorio, cruce) va con la red de sus tramos; uno sin tramos de
+    /// ninguna red (hito, caseta) no entra (D67). Otro valor: E_ARG_INVALID.
+    #[arg(long, value_name = "RED")]
+    red: Option<String>,
+}
+
 #[derive(Subcommand)]
 pub enum ExportarCmd {
     /// DXF con una capa por familia (para el detallado en CAD). Con --crs, en otro CRS proyectado.
     Dxf {
         #[arg(long)]
         salida: PathBuf,
-        /// Entrega solo los objetos aprobados.
-        #[arg(long)]
-        solo_aprobados: bool,
+        #[command(flatten)]
+        alcance: ScopeArgs,
         #[command(flatten)]
         crs: TargetCrsArgs,
         /// Añade las curvas de nivel del terreno a este intervalo en metros (capas
@@ -38,6 +51,10 @@ pub enum ExportarCmd {
         /// Cada cuántas curvas va una maestra (con --curvas).
         #[arg(long, default_value_t = 5)]
         curvas_maestra: u32,
+        /// Añade el TIN del terreno tal como está: un 3DFACE por triángulo en la capa TERRENO, a la
+        /// cota de sus vértices (D67). Sin terreno en el proyecto: E_ARG_INVALID.
+        #[arg(long)]
+        terreno: bool,
     },
     /// GeoJSON con los datos importados como propiedades. Admite un CRS geográfico (--crs
     /// EPSG:4326: longitud y latitud en grados); las longitudes siguen en metros del proyecto.
@@ -45,7 +62,13 @@ pub enum ExportarCmd {
         #[arg(long)]
         salida: PathBuf,
         #[command(flatten)]
+        alcance: ScopeArgs,
+        #[command(flatten)]
         crs: TargetCrsArgs,
+        /// Añade el TIN del terreno tal como está: un elemento MultiPolygon con sus triángulos y la
+        /// cota de cada vértice (D67). Sin terreno en el proyecto: E_ARG_INVALID.
+        #[arg(long)]
+        terreno: bool,
     },
     /// glTF binario (.glb) para verlo en Blender, three.js o cualquier visor estándar.
     Gltf {
@@ -71,18 +94,20 @@ pub fn export(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
     match cmd {
         ExportarCmd::Dxf {
             salida,
-            solo_aprobados,
+            alcance,
             crs,
             curvas,
             curvas_maestra,
+            terreno,
         } => export_dxf(
             p,
             &DxfRequest {
                 salida: &salida,
-                solo_aprobados,
+                alcance: &alcance,
                 crs: &crs,
                 curvas,
                 curvas_maestra,
+                terreno,
             },
             dry,
         ),
@@ -90,17 +115,98 @@ pub fn export(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
             salida,
             sin_terreno,
         } => export_gltf(p, &salida, sin_terreno, dry),
-        ExportarCmd::Geojson { salida, crs } => export_geojson(p, &salida, &crs, dry),
+        ExportarCmd::Geojson {
+            salida,
+            alcance,
+            crs,
+            terreno,
+        } => export_geojson(
+            p,
+            &GeojsonRequest {
+                salida: &salida,
+                alcance: &alcance,
+                crs: &crs,
+                terreno,
+            },
+            dry,
+        ),
     }
 }
 
 /// What `exportar dxf` was asked for.
 struct DxfRequest<'a> {
     salida: &'a Path,
-    solo_aprobados: bool,
+    alcance: &'a ScopeArgs,
     crs: &'a TargetCrsArgs,
     curvas: Option<f64>,
     curvas_maestra: u32,
+    terreno: bool,
+}
+
+/// What `exportar geojson` was asked for.
+struct GeojsonRequest<'a> {
+    salida: &'a Path,
+    alcance: &'a ScopeArgs,
+    crs: &'a TargetCrsArgs,
+    terreno: bool,
+}
+
+impl ScopeArgs {
+    /// The scope asked for, or why `--red` is refused.
+    fn scope(&self) -> Result<ExportScope, Box<Diagnostic>> {
+        let network = match &self.red {
+            None => None,
+            Some(red) => Some(Network::parse(red).ok_or_else(|| {
+                Box::new(Diagnostic::new(
+                    "E_ARG_INVALID",
+                    Severity::Error,
+                    format!("--red `{red}`: se espera `agua` o `saneamiento`"),
+                ))
+            })?),
+        };
+        Ok(ExportScope {
+            only_approved: self.solo_aprobados,
+            network,
+        })
+    }
+}
+
+/// The scope of an export, or why it is refused before anything is written: a `--red` it does
+/// not know, `--terreno` on a project without terrain.
+fn scope_or_refusal(
+    p: &Project,
+    alcance: &ScopeArgs,
+    terreno: bool,
+) -> Result<ExportScope, Box<Diagnostic>> {
+    let scope = alcance.scope()?;
+    if terreno && p.terrain.is_none() {
+        return Err(Box::new(
+            Diagnostic::new(
+                "E_ARG_INVALID",
+                Severity::Error,
+                "--terreno: el proyecto no tiene terreno".to_string(),
+            )
+            .hint("Importe la topografía con `redes importar topografia`."),
+        ));
+    }
+    Ok(scope)
+}
+
+/// The scope as the envelope reports it.
+fn scope_report(scope: &ExportScope) -> serde_json::Value {
+    json!({
+        "solo_aprobados": scope.only_approved,
+        "red": scope.network.map(Network::key),
+    })
+}
+
+/// The objects a delivery of only the approved ones, or of one network, leaves out.
+fn left_out(p: &Project, scope: &ExportScope, written: usize) -> usize {
+    if *scope == ExportScope::default() {
+        return 0;
+    }
+    let (pend, ok, obs) = api::revision_summary(p);
+    (pend + ok + obs).saturating_sub(written)
 }
 
 /// The output CRS and, when the export moves the coordinates, the reprojection's description.
@@ -156,6 +262,10 @@ fn export_dxf(p: &Project, req: &DxfRequest, dry: bool) -> Envelope {
         Ok(out) => out,
         Err(e) => return crs_failure("exportar.dxf", &e),
     };
+    let scope = match scope_or_refusal(p, req.alcance, req.terreno) {
+        Ok(scope) => scope,
+        Err(refused) => return Envelope::fail("exportar.dxf", vec![*refused]),
+    };
     if let Some(refused) = contour_refusal(p, req.curvas) {
         return Envelope::fail("exportar.dxf", vec![refused]);
     }
@@ -165,51 +275,44 @@ fn export_dxf(p: &Project, req: &DxfRequest, dry: bool) -> Envelope {
         return Envelope::ok("exportar.dxf").with_data(json!({
             "dry_run": true,
             "salida": salida,
-            "solo_aprobados": req.solo_aprobados,
+            "solo_aprobados": scope.only_approved,
+            "alcance": scope_report(&scope),
             "crs": out.id,
             "reproyeccion": out.description,
             "curvas_intervalo_m": req.curvas,
+            "terreno": req.terreno,
         }));
     }
-    let to = out.reprojection.as_ref();
-    let written = match &contours {
-        Some(c) => {
-            api::exportar::export_dxf_with_contours(p, req.salida, req.solo_aprobados, to, c)
-                .map(|(n, lines)| (n, Some(lines)))
-        }
-        None => {
-            api::exportar::export_dxf_in(p, req.salida, req.solo_aprobados, to).map(|n| (n, None))
-        }
+    let export = api::exportar::DxfExport {
+        scope,
+        to: out.reprojection.as_ref(),
+        contours: contours.as_ref(),
+        terrain: req.terreno,
     };
-    match written {
-        Ok((n, lines)) => Envelope::ok("exportar.dxf")
+    match api::exportar::export_dxf_as(p, req.salida, &export) {
+        Ok(w) => Envelope::ok("exportar.dxf")
             .with_data(json!({
                 "salida": salida,
-                "entidades": n,
-                "curvas": lines.map(|l| json!({
+                "entidades": w.objects,
+                "curvas": w.contour_lines.map(|l| json!({
                     "lineas": l,
                     "intervalo_m": req.curvas,
                     "maestra_cada": req.curvas_maestra,
                     "capas": [api::exportar::CONTOUR_INDEX_LAYER, api::exportar::CONTOUR_INTERMEDIATE_LAYER],
                 })),
+                "terreno": w.terrain_faces.map(|caras| json!({
+                    "caras": caras,
+                    "capa": api::exportar::TERRAIN_LAYER,
+                })),
                 "capas": "una por familia",
                 "crs": out.id,
                 "reproyeccion": out.description,
-                "solo_aprobados": req.solo_aprobados,
-                "omitidos": left_out(p, req.solo_aprobados),
+                "solo_aprobados": scope.only_approved,
+                "alcance": scope_report(&scope),
+                "omitidos": left_out(p, &scope, w.objects),
             }))
             .with_artifact("dxf", &salida),
         Err(e) => io_error("exportar.dxf", &e),
-    }
-}
-
-/// The objects a delivery of only the approved ones leaves out: the pending and the observed.
-fn left_out(p: &Project, solo_aprobados: bool) -> serde_json::Value {
-    if solo_aprobados {
-        let (pend, _, obs) = api::revision_summary(p);
-        json!(pend + obs)
-    } else {
-        json!(0)
     }
 }
 
@@ -272,28 +375,46 @@ fn export_gltf(p: &Project, salida: &Path, sin_terreno: bool, dry: bool) -> Enve
     }
 }
 
-fn export_geojson(p: &Project, salida: &Path, crs: &TargetCrsArgs, dry: bool) -> Envelope {
-    let out = match OutputCrs::asked(p, crs, false) {
+fn export_geojson(p: &Project, req: &GeojsonRequest, dry: bool) -> Envelope {
+    let out = match OutputCrs::asked(p, req.crs, false) {
         Ok(out) => out,
         Err(e) => return crs_failure("exportar.geojson", &e),
     };
+    let scope = match scope_or_refusal(p, req.alcance, req.terreno) {
+        Ok(scope) => scope,
+        Err(refused) => return Envelope::fail("exportar.geojson", vec![*refused]),
+    };
+    let salida = req.salida.display().to_string();
     if dry {
         return Envelope::ok("exportar.geojson").with_data(json!({
             "dry_run": true,
-            "salida": salida.display().to_string(),
+            "salida": salida,
+            "alcance": scope_report(&scope),
             "crs": out.id,
             "reproyeccion": out.description,
+            "terreno": req.terreno,
         }));
     }
-    match api::exportar::export_geojson_in(p, salida, out.reprojection.as_ref()) {
-        Ok(n) => Envelope::ok("exportar.geojson")
-            .with_data(json!({
-                "salida": salida.display().to_string(),
-                "features": n,
-                "crs": out.id,
-                "reproyeccion": out.description,
-            }))
-            .with_artifact("geojson", &salida.display().to_string()),
+    let export = api::exportar::GeojsonExport {
+        scope,
+        to: out.reprojection.as_ref(),
+        terrain: req.terreno,
+    };
+    match api::exportar::export_geojson_as(p, req.salida, &export) {
+        Ok(w) => {
+            let objects = w.features - usize::from(w.terrain_triangles.is_some());
+            Envelope::ok("exportar.geojson")
+                .with_data(json!({
+                    "salida": salida,
+                    "features": w.features,
+                    "terreno": w.terrain_triangles.map(|t| json!({ "triangulos": t })),
+                    "crs": out.id,
+                    "reproyeccion": out.description,
+                    "alcance": scope_report(&scope),
+                    "omitidos": left_out(p, &scope, objects),
+                }))
+                .with_artifact("geojson", &salida)
+        }
         Err(e) => io_error("exportar.geojson", &e),
     }
 }

@@ -51,6 +51,7 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 - Cada reimportación añade una entrada a `fuentes` aunque la entrega sea idéntica.
 - (hecho 07/12, F18-11) La ayuda de `proyecto aprobar` decía que solo bloquean los pendientes; ahora nombra `E_STATE_PENDING` y `E_STATE_OBSERVED`, y una prueba con el binario exige que cada negativa de las órdenes de revisión esté nombrada en su `--help`.
 - La escena `--snap` no permite seleccionar un tramo (no se puede capturar el inspector con un objeto elegido).
+- (hecho 07/12, F18-08, D67 pendiente de ratificar) Salidas que faltaban: `exportar geojson --solo-aprobados`; `--red agua|saneamiento` en DXF y GeoJSON (el sistema con que el DXF colorea cada objeto; un nodo común va con la red de sus tramos y uno sin tramos solo en la entrega completa); `--terreno` en los dos, con el TIN tal cual (`3DFACE` en la capa `TERRENO`, `MultiPolygon` de triángulos con Z). Las curvas en la vista y en el DXF ya estaban (F21-02). El GeoJSON pasa a un elemento por línea. Falta abrir esos DXF en un CAD real (F18-09).
 
 Traspaso del 29/11/2026:
 

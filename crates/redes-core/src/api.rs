@@ -91,9 +91,11 @@ pub mod acta {
 
 /// Back to the CAD and to other viewers: DXF, GeoJSON and glTF.
 pub mod exportar {
+    pub use crate::base::catalogue::Network;
     pub use crate::export::{
-        CONTOUR_INDEX_LAYER, CONTOUR_INTERMEDIATE_LAYER, dxf_text, export_dxf_in,
-        export_dxf_with_contours, export_geojson_in, geojson_text,
+        CONTOUR_INDEX_LAYER, CONTOUR_INTERMEDIATE_LAYER, DxfExport, DxfExtras, DxfWritten,
+        ExportScope, GeojsonExport, GeojsonWritten, TERRAIN_LAYER, TerrainMesh, dxf_text,
+        export_dxf_as, export_geojson_as, geojson_text,
     };
     pub use crate::gltf::{OpcionesGltf, contar_primitivas, exportar_glb};
 }

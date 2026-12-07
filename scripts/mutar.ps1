@@ -2239,7 +2239,7 @@ $mutaciones = @(
     @{
         Nombre = "geojson-sin-reproyectar"
         Archivo = "crates/redes-core/src/export.rs"
-        Patron = 'let xy = \|x: f64, y: f64\| to\.map_or\(\(x, y\), \|r\| r\.apply\(x, y\)\);'
+        Patron = 'let xy = \|x: f64, y: f64\| req\.to\.map_or\(\(x, y\), \|r\| r\.apply\(x, y\)\);'
         Reemplazo = 'let xy = |x: f64, y: f64| (x, y);'
         Prueba = "el_geojson_en_grados_lleva_lon_lat_y_longitudes_en_metros"
         Destino = "ingesta"
@@ -4443,10 +4443,78 @@ $mutaciones = @(
     @{
         Nombre = "dxf-texto-sin-fin"
         Archivo = "crates/redes-core/src/export.rs"
-        Patron = 's\.push_str\("0\\nENDSEC\\n0\\nEOF\\n"\);\r?\n    \(s, n\)'
-        Reemplazo = '(s, n)'
+        Patron = 's\.push_str\("0\\nENDSEC\\n0\\nEOF\\n"\);\r?\n    \(s, written\)'
+        Reemplazo = '(s, written)'
         Prueba = "the_exports_are_text_without_the_disk"
         Que = "el DXF en texto sin cerrar la seccion ni el archivo (F15-08b)"
+    },
+    @{
+        Nombre = "salida-red-nodos-ignorada"
+        Archivo = "crates/redes-core/src/export/scope.rs"
+        Patron = 'self\.keeps_state\(node\.deleted, node\.estado\) && self\.node_in_network\(p, node\)'
+        Reemplazo = 'self.keeps_state(node.deleted, node.estado)'
+        Prueba = "a_network_export_keeps_its_objects_and_the_common_nodes_on_its_pipes"
+        Que = "la salida por red deja pasar los nodos de la otra red (F18-08, D67)"
+    },
+    @{
+        Nombre = "salida-red-tramos-ignorada"
+        Archivo = "crates/redes-core/src/export/scope.rs"
+        Patron = 'self\.network\.is_none_or\(\|n\| link_network\(link\) == Some\(n\)\)'
+        Reemplazo = 'self.network.is_none_or(|_| true)'
+        Prueba = "a_network_export_keeps_its_objects_and_the_common_nodes_on_its_pipes"
+        Que = "la salida por red deja pasar los tramos de la otra red (F18-08, D67)"
+    },
+    @{
+        Nombre = "salida-red-comun-fuera"
+        Archivo = "crates/redes-core/src/export/scope.rs"
+        Patron = '\.any\(\|l\| link_network\(l\) == Some\(wanted\)\)'
+        Reemplazo = '.any(|_| false)'
+        Prueba = "a_network_export_keeps_its_objects_and_the_common_nodes_on_its_pipes"
+        Que = "un accesorio comun no sale con la red de sus tramos (F18-08, D67)"
+    },
+    @{
+        Nombre = "salida-red-desconocida-aceptada"
+        Archivo = "crates/redes-cli/src/exportar.rs"
+        Patron = 'let network = match &self\.red \{'
+        Reemplazo = 'let network = match &None::<String> {'
+        Paquete = "redes-cli"
+        Destino = "salidas"
+        Prueba = "one_network_per_dxf_and_per_geojson"
+        Que = "exportar con --red ignorada o desconocida sin negarse (F18-08)"
+    },
+    @{
+        Nombre = "salida-geojson-aprobados"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = '\.filter\(\|x\| req\.scope\.keeps_node\(p, x\)\)'
+        Reemplazo = '.filter(|x| !x.deleted)'
+        Prueba = "the_geojson_carries_only_the_approved_when_asked"
+        Que = "el GeoJSON con --solo-aprobados entrega los nodos pendientes (F18-08)"
+    },
+    @{
+        Nombre = "salida-terreno-dxf-plano"
+        Archivo = "crates/redes-core/src/export/terrain_mesh.rs"
+        Patron = 'v\[0\], v\[1\], v\[2\]\r?\n\s*\)'
+        Reemplazo = 'v[0], v[1], 0.0)'
+        Prueba = "the_terrain_goes_out_as_its_triangles"
+        Que = "el TIN del DXF sin la cota de sus vertices (F18-08, D67)"
+    },
+    @{
+        Nombre = "salida-terreno-geojson-abierto"
+        Archivo = "crates/redes-core/src/export/terrain_mesh.rs"
+        Patron = 'face\.iter\(\)\.chain\(\[&face\[0\]\]\)'
+        Reemplazo = 'face.iter().chain([&face[1]])'
+        Prueba = "the_terrain_goes_out_as_its_triangles"
+        Que = "los triangulos del GeoJSON sin cerrar su anillo (F18-08, D67)"
+    },
+    @{
+        Nombre = "salida-terreno-sin-terreno-aceptada"
+        Archivo = "crates/redes-cli/src/exportar.rs"
+        Patron = 'if terreno && p\.terrain\.is_none\(\) \{'
+        Reemplazo = 'if false {'
+        Paquete = "redes-cli"
+        Destino = "salidas"
+        Prueba = "the_terrain_goes_out_as_its_triangles"
+        Que = "exportar --terreno sin terreno en el proyecto sin negarse (F18-08)"
     },
     @{
         Nombre = "ortofoto-pendiente-sin-escribir"

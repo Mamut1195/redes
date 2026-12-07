@@ -79,9 +79,15 @@ fn dn_mm(link: &Link) -> Option<u32> {
     link.dn()
 }
 
+mod scope;
+mod terrain_mesh;
+
+pub use scope::ExportScope;
+pub use terrain_mesh::{Face, TERRAIN_LAYER, TerrainMesh};
+
 /// Exporta el modelo a DXF ASCII (R12 cómodo para cualquier CAD).
 pub fn export_dxf(p: &Project, path: &Path) -> Result<usize, RedesError> {
-    export_dxf_filtered(p, path, false)
+    export_dxf_as(p, path, &DxfExport::default()).map(|w| w.objects)
 }
 
 /// Sistema de la red al que pertenece un objeto: decide el color de su capa.
@@ -278,18 +284,52 @@ impl Dibujo {
     }
 }
 
-/// [`export_dxf_filtered`] in another projected CRS (F21-10): the network is moved first, so the
-/// drawing, its labels and `REDES_INFO` are all in the CRS asked for.
-pub fn export_dxf_in(
-    p: &Project,
-    path: &Path,
-    solo_aprobados: bool,
-    to: Option<&crate::crs::Reprojection>,
-) -> Result<usize, RedesError> {
-    match to {
-        Some(r) => export_dxf_filtered(&crate::crs::reproject_network(p, r), path, solo_aprobados),
-        None => export_dxf_filtered(p, path, solo_aprobados),
-    }
+/// What `exportar dxf` writes besides the network: which objects, in which CRS, and the terrain's
+/// contour lines and TIN.
+#[derive(Clone, Copy, Default)]
+pub struct DxfExport<'a> {
+    pub scope: ExportScope,
+    /// Another projected CRS (F21-10): the network is moved first, so the drawing, its labels and
+    /// `REDES_INFO` are all in the CRS asked for.
+    pub to: Option<&'a crate::crs::Reprojection>,
+    /// The terrain's contour lines at this interval on their own layers (F21-02).
+    pub contours: Option<&'a crate::terrain_contours::ContourSettings>,
+    /// The terrain's TIN as 3DFACE on [`TERRAIN_LAYER`] (F18-08).
+    pub terrain: bool,
+}
+
+/// What a DXF export wrote.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DxfWritten {
+    pub objects: usize,
+    /// Contour lines, when they were asked for.
+    pub contour_lines: Option<usize>,
+    /// Terrain faces, when the terrain was asked for and the project has one.
+    pub terrain_faces: Option<usize>,
+}
+
+/// The project as a DXF at `path`, as `req` asks for.
+pub fn export_dxf_as(p: &Project, path: &Path, req: &DxfExport) -> Result<DxfWritten, RedesError> {
+    let contours = req.contours.map(|c| dxf_contours(p, c, req.to));
+    let terrain = req
+        .terrain
+        .then_some(p.terrain.as_ref())
+        .flatten()
+        .map(|terrain| TerrainMesh {
+            terrain,
+            to: req.to,
+        });
+    let extras = DxfExtras {
+        contours: contours.as_deref().unwrap_or_default(),
+        terrain,
+    };
+    let moved = req.to.map(|r| crate::crs::reproject_network(p, r));
+    let (text, written) = dxf_text(moved.as_ref().unwrap_or(p), &req.scope, &extras);
+    write_output(path, text.as_bytes())?;
+    Ok(DxfWritten {
+        contour_lines: contours.map(|c| c.len()),
+        ..written
+    })
 }
 
 /// Layers of the terrain's contour lines in the DXF (F21-02).
@@ -299,31 +339,8 @@ pub const CONTOUR_INTERMEDIATE_LAYER: &str = "CURVAS_INTERMEDIAS";
 /// A contour line for the DXF: its elevation, whether it is an index line and its plan points.
 pub type DxfContour = (f64, bool, Vec<[f64; 2]>);
 
-/// [`export_dxf_in`] with the terrain's contour lines at `contours`' interval on their own layers
-/// (F21-02): 3D polylines at their elevation, traced on the full TIN, moved to the CRS asked for
-/// like the network. Presentation only (D21). Returns the objects and the lines written.
-pub fn export_dxf_with_contours(
-    p: &Project,
-    path: &Path,
-    solo_aprobados: bool,
-    to: Option<&crate::crs::Reprojection>,
-    contours: &crate::terrain_contours::ContourSettings,
-) -> Result<(usize, usize), RedesError> {
-    let lines = dxf_contours(p, contours, to);
-    let count = lines.len();
-    let n = match to {
-        Some(r) => write_dxf(
-            &crate::crs::reproject_network(p, r),
-            path,
-            solo_aprobados,
-            &lines,
-        ),
-        None => write_dxf(p, path, solo_aprobados, &lines),
-    }?;
-    Ok((n, count))
-}
-
-/// The project's contour lines at full resolution, in the target CRS.
+/// The project's contour lines at full resolution, in the target CRS: 3D polylines at their
+/// elevation, traced on the full TIN. Presentation only (D21).
 pub fn dxf_contours(
     p: &Project,
     contours: &crate::terrain_contours::ContourSettings,
@@ -359,26 +376,6 @@ pub fn dxf_contours(
         .collect()
 }
 
-/// Igual que [export_dxf], pero puede entregar solo lo aprobado (--solo-aprobados).
-pub fn export_dxf_filtered(
-    p: &Project,
-    path: &Path,
-    solo_aprobados: bool,
-) -> Result<usize, RedesError> {
-    write_dxf(p, path, solo_aprobados, &[])
-}
-
-fn write_dxf(
-    p: &Project,
-    path: &Path,
-    solo_aprobados: bool,
-    contours: &[DxfContour],
-) -> Result<usize, RedesError> {
-    let (text, n) = dxf_text(p, solo_aprobados, contours);
-    write_output(path, text.as_bytes())?;
-    Ok(n)
-}
-
 /// Writes an export through the disk `Storage` (F15-08b): whole or not at all, creating its folder.
 fn write_output(path: &Path, bytes: &[u8]) -> Result<(), RedesError> {
     use crate::storage::Storage;
@@ -387,31 +384,34 @@ fn write_output(path: &Path, bytes: &[u8]) -> Result<(), RedesError> {
         .map_err(|e| RedesError::io(&e))
 }
 
-/// The DXF of the project (only what is approved, with `solo_aprobados`) with `contours` on their
-/// own layers, and how many objects it carries: the export without a file (F15-08b).
-pub fn dxf_text(p: &Project, solo_aprobados: bool, contours: &[DxfContour]) -> (String, usize) {
-    let incluido = |borrado: bool, estado: EstadoObjeto| {
-        !borrado && (!solo_aprobados || estado == EstadoObjeto::Aprobado)
-    };
-    let nodos: Vec<&Node> = p
-        .nodes
-        .iter()
-        .filter(|x| incluido(x.deleted, x.estado))
-        .collect();
+/// The terrain layers of a DXF, already in its CRS.
+#[derive(Clone, Copy, Default)]
+pub struct DxfExtras<'a> {
+    pub contours: &'a [DxfContour],
+    pub terrain: Option<TerrainMesh<'a>>,
+}
+
+/// The DXF of the objects `scope` keeps with the terrain layers of `extras`, and what it carries:
+/// the export without a file (F15-08b). The contour lines are not counted here.
+pub fn dxf_text(p: &Project, scope: &ExportScope, extras: &DxfExtras) -> (String, DxfWritten) {
+    let nodos: Vec<&Node> = p.nodes.iter().filter(|x| scope.keeps_node(p, x)).collect();
     let arcos: Vec<&Link> = p
         .links
         .iter()
-        .filter(|x| incluido(x.deleted, x.estado) && x.path.len() >= 2)
+        .filter(|x| scope.keeps_link(x) && x.path.len() >= 2)
         .collect();
 
     let mut d = Dibujo::nuevo();
+    let terrain_faces = extras
+        .terrain
+        .map(|mesh| terrain_mesh::write_terrain_faces(&mut d, &mesh));
     for node in &nodos {
         escribe_nodo(&mut d, node);
     }
     for link in &arcos {
         escribe_tramo(&mut d, link);
     }
-    for (z, index, points) in contours {
+    for (z, index, points) in extras.contours {
         write_contour(&mut d, *z, *index, points);
     }
     // Capa de datos: lo que el CAD no guarda en la geometría (familia, subtipo, código, atributos y
@@ -456,7 +456,11 @@ pub fn dxf_text(p: &Project, solo_aprobados: bool, contours: &[DxfContour]) -> (
         })
         .unwrap_or([0.0; 3]);
     d.info(crs_anchor, &format!("{CRS_INFO_PREFIX}{}", p.crs));
-    let n = nodos.len() + arcos.len();
+    let written = DxfWritten {
+        objects: nodos.len() + arcos.len(),
+        contour_lines: None,
+        terrain_faces,
+    };
 
     let mut s = String::with_capacity(d.ent.len() + 16 * 1024);
     cabecera(&mut s, &d);
@@ -465,7 +469,7 @@ pub fn dxf_text(p: &Project, solo_aprobados: bool, contours: &[DxfContour]) -> (
     s.push_str("0\nSECTION\n2\nENTITIES\n");
     s.push_str(&d.ent);
     s.push_str("0\nENDSEC\n0\nEOF\n");
-    (s, n)
+    (s, written)
 }
 
 fn cabecera(s: &mut String, d: &Dibujo) {
@@ -1002,114 +1006,161 @@ fn valor_a_texto(v: &crate::families::Value) -> String {
 
 /// Exporta a GeoJSON (puntos y líneas con sus datos importados).
 pub fn export_geojson(p: &Project, path: &Path) -> Result<usize, RedesError> {
-    export_geojson_in(p, path, None)
+    export_geojson_as(p, path, &GeojsonExport::default()).map(|w| w.features)
 }
 
-/// [`export_geojson`] in another CRS (F21-10). Only the coordinates move: lengths and every other
-/// property stay those of the project, so a file in degrees still says metres.
-pub fn export_geojson_in(
+/// What `exportar geojson` writes: which objects, in which CRS, and the terrain's TIN.
+#[derive(Clone, Copy, Default)]
+pub struct GeojsonExport<'a> {
+    pub scope: ExportScope,
+    /// Another CRS (F21-10). Only the coordinates move: lengths and every other property stay
+    /// those of the project, so a file in degrees still says metres.
+    pub to: Option<&'a crate::crs::Reprojection>,
+    /// The terrain's TIN as one MultiPolygon feature of its triangles (F18-08, D67).
+    pub terrain: bool,
+}
+
+/// What a GeoJSON export wrote.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct GeojsonWritten {
+    /// Every feature, the terrain's included.
+    pub features: usize,
+    /// Terrain triangles, when the terrain was asked for and the project has one.
+    pub terrain_triangles: Option<usize>,
+}
+
+/// The project as a GeoJSON at `path`, as `req` asks for.
+pub fn export_geojson_as(
     p: &Project,
     path: &Path,
-    to: Option<&crate::crs::Reprojection>,
-) -> Result<usize, RedesError> {
-    let (text, n) = geojson_text(p, to);
+    req: &GeojsonExport,
+) -> Result<GeojsonWritten, RedesError> {
+    let (text, written) = geojson_text(p, req);
     write_output(path, text.as_bytes())?;
-    Ok(n)
+    Ok(written)
 }
 
-/// The GeoJSON of [`export_geojson_in`] and how many features it carries, without a file (F15-08b).
-pub fn geojson_text(p: &Project, to: Option<&crate::crs::Reprojection>) -> (String, usize) {
-    let xy = |x: f64, y: f64| to.map_or((x, y), |r| r.apply(x, y));
-    let mut features = Vec::new();
-    for n in p.nodes.iter().filter(|x| !x.deleted) {
-        let mut props = serde_json::json!({
-            "codigo": n.code,
-            "familia": n.family,
-            "subtipo": n.ty,
-            "cota_terreno": cota_terreno(n),
-            "estado": n.estado.key(),
-            "nota": n.nota_vigente(),
+/// The GeoJSON of [`export_geojson_as`] and what it carries, without a file (F15-08b). One
+/// feature per line: the terrain's can hold millions of triangles and is written as text.
+pub fn geojson_text(p: &Project, req: &GeojsonExport) -> (String, GeojsonWritten) {
+    let xy = |x: f64, y: f64| req.to.map_or((x, y), |r| r.apply(x, y));
+    let mut features: Vec<String> = p
+        .nodes
+        .iter()
+        .filter(|x| req.scope.keeps_node(p, x))
+        .map(|n| node_feature(n, xy).to_string())
+        .chain(
+            p.links
+                .iter()
+                .filter(|x| req.scope.keeps_link(x) && x.path.len() >= 2)
+                .map(|l| link_feature(l, xy).to_string()),
+        )
+        .collect();
+    let mesh = req
+        .terrain
+        .then_some(p.terrain.as_ref())
+        .flatten()
+        .map(|terrain| TerrainMesh {
+            terrain,
+            to: req.to,
         });
-        for (k, v) in &n.attrs {
-            props[k] = serde_json::json!(valor_a_texto(v));
-        }
-        for (k, d) in &n.datos {
-            props[k] =
-                serde_json::json!({ "valor": d.valor, "unidad": d.unidad, "fuente": d.fuente });
-        }
-        // La cota del nodo es su solera (fondo interior), no la clave (F12-01). Va después de
-        // los atributos para que el valor tipado no se pise con su copia en texto.
-        props["cota_solera"] = serde_json::json!(cota_solera(n));
-        let (x, y) = xy(n.pos.x, n.pos.y);
-        let coordinates = match cota_solera(n) {
-            Some(z) => vec![x, y, z],
-            None => vec![x, y],
-        };
-        features.push(serde_json::json!({
-            "type": "Feature",
-            "geometry": { "type": "Point", "coordinates": coordinates },
-            "properties": props,
-        }));
-    }
-    for l in p.links.iter().filter(|x| !x.deleted) {
-        if l.path.len() < 2 {
-            continue;
-        }
-        let mut props = serde_json::json!({
-            "codigo": l.code,
-            "familia": l.family,
-            "subtipo": l.ty,
-            "diametro_mm": dn_mm(l),
-            "longitud_m": l.length_2d(),
-            "estado": l.estado.key(),
-            "nota": l.nota_vigente(),
-        });
-        for (k, v) in &l.attrs {
-            props[k] = serde_json::json!(valor_a_texto(v));
-        }
-        for (k, d) in &l.datos {
-            props[k] =
-                serde_json::json!({ "valor": d.valor, "unidad": d.unidad, "fuente": d.fuente });
-        }
-        // Soleras declaradas del tramo (F12-02); si el origen no las trajo, no se escriben.
-        if let Some(z) = l.cota_solera_inicio {
-            props["cota_solera_inicio"] = serde_json::json!(z);
-        }
-        if let Some(z) = l.cota_solera_fin {
-            props["cota_solera_fin"] = serde_json::json!(z);
-        }
-        // What the Z of the coordinates stands for, as declared (D27); null if the source did not
-        // say.
-        props["referencia_z"] = serde_json::json!(l.height_reference().map(|r| r.key()));
-        if let Some(r) = &l.height_reference {
-            props["referencia_z_fuente"] = serde_json::json!(r.source);
-        }
-        let with_heights = l.cotas_trazado().is_some();
-        let coordinates: Vec<Vec<f64>> = l
-            .path
-            .iter()
-            .map(|q| {
-                let (x, y) = xy(q.x, q.y);
-                if with_heights {
-                    vec![x, y, q.z]
-                } else {
-                    vec![x, y]
-                }
-            })
-            .collect();
-        features.push(serde_json::json!({
-            "type": "Feature",
-            "geometry": { "type": "LineString", "coordinates": coordinates },
-            "properties": props,
-        }));
-    }
-    let fc = serde_json::json!({
-        "type": "FeatureCollection",
-        "crs": { "type": "name", "properties": { "name": to.map_or(p.crs.as_str(), |r| r.target.id.as_str()) } },
-        "features": features,
+    let terrain_triangles = mesh.map(|mesh| {
+        let (feature, triangles) = terrain_mesh::terrain_feature(&mesh);
+        features.push(feature);
+        triangles
     });
-    let count = features.len();
-    (serde_json::to_string_pretty(&fc).unwrap_or_default(), count)
+    let crs = serde_json::json!({
+        "type": "name",
+        "properties": { "name": req.to.map_or(p.crs.as_str(), |r| r.target.id.as_str()) },
+    });
+    let text = format!(
+        "{{\"type\":\"FeatureCollection\",\"crs\":{crs},\"features\":[\n{}\n]}}\n",
+        features.join(",\n")
+    );
+    let written = GeojsonWritten {
+        features: features.len(),
+        terrain_triangles,
+    };
+    (text, written)
+}
+
+fn node_feature(n: &Node, xy: impl Fn(f64, f64) -> (f64, f64)) -> serde_json::Value {
+    let mut props = serde_json::json!({
+        "codigo": n.code,
+        "familia": n.family,
+        "subtipo": n.ty,
+        "cota_terreno": cota_terreno(n),
+        "estado": n.estado.key(),
+        "nota": n.nota_vigente(),
+    });
+    for (k, v) in &n.attrs {
+        props[k] = serde_json::json!(valor_a_texto(v));
+    }
+    for (k, d) in &n.datos {
+        props[k] = serde_json::json!({ "valor": d.valor, "unidad": d.unidad, "fuente": d.fuente });
+    }
+    // La cota del nodo es su solera (fondo interior), no la clave (F12-01). Va después de
+    // los atributos para que el valor tipado no se pise con su copia en texto.
+    props["cota_solera"] = serde_json::json!(cota_solera(n));
+    let (x, y) = xy(n.pos.x, n.pos.y);
+    let coordinates = match cota_solera(n) {
+        Some(z) => vec![x, y, z],
+        None => vec![x, y],
+    };
+    serde_json::json!({
+        "type": "Feature",
+        "geometry": { "type": "Point", "coordinates": coordinates },
+        "properties": props,
+    })
+}
+
+fn link_feature(l: &Link, xy: impl Fn(f64, f64) -> (f64, f64)) -> serde_json::Value {
+    let mut props = serde_json::json!({
+        "codigo": l.code,
+        "familia": l.family,
+        "subtipo": l.ty,
+        "diametro_mm": dn_mm(l),
+        "longitud_m": l.length_2d(),
+        "estado": l.estado.key(),
+        "nota": l.nota_vigente(),
+    });
+    for (k, v) in &l.attrs {
+        props[k] = serde_json::json!(valor_a_texto(v));
+    }
+    for (k, d) in &l.datos {
+        props[k] = serde_json::json!({ "valor": d.valor, "unidad": d.unidad, "fuente": d.fuente });
+    }
+    // Soleras declaradas del tramo (F12-02); si el origen no las trajo, no se escriben.
+    if let Some(z) = l.cota_solera_inicio {
+        props["cota_solera_inicio"] = serde_json::json!(z);
+    }
+    if let Some(z) = l.cota_solera_fin {
+        props["cota_solera_fin"] = serde_json::json!(z);
+    }
+    // What the Z of the coordinates stands for, as declared (D27); null if the source did not
+    // say.
+    props["referencia_z"] = serde_json::json!(l.height_reference().map(|r| r.key()));
+    if let Some(r) = &l.height_reference {
+        props["referencia_z_fuente"] = serde_json::json!(r.source);
+    }
+    let with_heights = l.cotas_trazado().is_some();
+    let coordinates: Vec<Vec<f64>> = l
+        .path
+        .iter()
+        .map(|q| {
+            let (x, y) = xy(q.x, q.y);
+            if with_heights {
+                vec![x, y, q.z]
+            } else {
+                vec![x, y]
+            }
+        })
+        .collect();
+    serde_json::json!({
+        "type": "Feature",
+        "geometry": { "type": "LineString", "coordinates": coordinates },
+        "properties": props,
+    })
 }
 
 /// Resumen de revisión para la barra de estado y los informes.
@@ -1140,7 +1191,9 @@ mod tests {
     #[test]
     fn the_exports_are_text_without_the_disk() {
         let original = crate::demo::project().unwrap();
-        let (dxf, objects) = dxf_text(&original, false, &[]);
+        let all = ExportScope::default();
+        let (dxf, written) = dxf_text(&original, &all, &DxfExtras::default());
+        let objects = written.objects;
         assert!(objects > 0);
         assert!(dxf.starts_with("0\nSECTION\n") && dxf.ends_with("0\nEOF\n"));
         let mut back = crate::model::Project::new("vuelta", "EPSG:32717");
@@ -1152,10 +1205,15 @@ mod tests {
         )
         .expect("the DXF text reads back");
         assert_eq!(back.nodes.len() + back.links.len(), objects);
-        let (approved, only) = dxf_text(&original, true, &[]);
-        assert!(only <= objects && approved.len() <= dxf.len());
+        let approved_scope = ExportScope {
+            only_approved: true,
+            network: None,
+        };
+        let (approved, only) = dxf_text(&original, &approved_scope, &DxfExtras::default());
+        assert!(only.objects <= objects && approved.len() <= dxf.len());
 
-        let (geojson, features) = geojson_text(&original, None);
+        let (geojson, written) = geojson_text(&original, &GeojsonExport::default());
+        let features = written.features;
         let doc: serde_json::Value = serde_json::from_str(&geojson).unwrap();
         assert_eq!(doc["features"].as_array().unwrap().len(), features);
         assert_eq!(doc["crs"]["properties"]["name"], original.crs.as_str());
@@ -1223,8 +1281,12 @@ mod tests {
             index_every: 5,
             labels: true,
         };
-        let (_, lines) =
-            export_dxf_with_contours(&original, &ruta, false, None, &settings).expect("exporta");
+        let req = DxfExport {
+            contours: Some(&settings),
+            ..DxfExport::default()
+        };
+        let written = export_dxf_as(&original, &ruta, &req).expect("exporta");
+        let lines = written.contour_lines.expect("contours asked for");
         assert!(lines > 10, "{lines} lines");
         let text = std::fs::read_to_string(&ruta).unwrap();
         let polylines_on =
@@ -1261,6 +1323,166 @@ mod tests {
         };
         assert_eq!(live(&back), live(&original), "the contours are not objects");
         let _ = std::fs::remove_file(&ruta);
+    }
+
+    fn codes_kept(p: &Project, scope: &ExportScope) -> Vec<String> {
+        let (text, _) = geojson_text(
+            p,
+            &GeojsonExport {
+                scope: *scope,
+                ..GeojsonExport::default()
+            },
+        );
+        text.lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l.trim_end_matches(',')).ok())
+            .filter_map(|f| f["properties"]["codigo"].as_str().map(str::to_string))
+            .collect()
+    }
+
+    fn network(network: crate::base::catalogue::Network) -> ExportScope {
+        ExportScope {
+            only_approved: false,
+            network: Some(network),
+        }
+    }
+
+    /// F18-08, D67: a per-network export keeps the objects of that network; a common node goes
+    /// with the network of its pipes, and one with no pipe stays out of both.
+    #[test]
+    fn a_network_export_keeps_its_objects_and_the_common_nodes_on_its_pipes() {
+        use crate::family_key::Family;
+        let mut p = crate::demo::project().unwrap();
+        let fitting = p
+            .nodes
+            .iter()
+            .position(|n| Family::ConductionChamber.is(&n.family))
+            .unwrap();
+        p.nodes[fitting].family = Family::Fitting.key().into();
+        let outfall = p
+            .nodes
+            .iter()
+            .position(|n| Family::Outfall.is(&n.family))
+            .unwrap();
+        let outfall_id = p.nodes[outfall].id;
+        for l in &mut p.links {
+            if l.from == outfall_id || l.to == outfall_id {
+                l.deleted = true;
+            }
+        }
+        p.nodes[outfall].family = Family::Benchmark.key().into();
+        p.reindexar();
+        let (fitting, outfall) = (p.nodes[fitting].code.clone(), p.nodes[outfall].code.clone());
+
+        let water = codes_kept(&p, &network(crate::base::catalogue::Network::Agua));
+        let sewer = codes_kept(&p, &network(crate::base::catalogue::Network::Saneamiento));
+        let all = codes_kept(&p, &ExportScope::default());
+        assert!(water.contains(&fitting) && !sewer.contains(&fitting));
+        assert!(!water.contains(&outfall) && !sewer.contains(&outfall));
+        assert!(all.contains(&outfall));
+        assert_eq!(
+            water.len() + sewer.len() + 1,
+            all.len(),
+            "{water:?} {sewer:?}"
+        );
+        let family_of = |code: &String| {
+            let n = p.node_by_code(code).map(|n| n.family.clone());
+            n.or_else(|| p.link_by_code(code).map(|l| l.family.clone()))
+                .unwrap()
+        };
+        assert!(
+            sewer
+                .iter()
+                .all(|c| family_of(c).starts_with("saneamiento."))
+        );
+        assert!(
+            water
+                .iter()
+                .all(|c| *c == fitting || family_of(c).starts_with("agua."))
+        );
+
+        let (dxf, written) = dxf_text(
+            &p,
+            &network(crate::base::catalogue::Network::Agua),
+            &DxfExtras::default(),
+        );
+        assert_eq!(written.objects, water.len());
+        assert!(dxf.contains("ROT_AP_") && !dxf.contains("ROT_SAN_"));
+    }
+
+    /// F18-08: `only_approved` reaches the GeoJSON as it reaches the DXF.
+    #[test]
+    fn the_geojson_carries_only_the_approved_when_asked() {
+        let mut p = crate::demo::project().unwrap();
+        for n in &mut p.nodes {
+            n.estado = EstadoObjeto::Pendiente;
+        }
+        for l in &mut p.links {
+            l.estado = EstadoObjeto::Observado;
+        }
+        p.nodes[0].estado = EstadoObjeto::Aprobado;
+        let approved = p.nodes[0].code.clone();
+        let scope = ExportScope {
+            only_approved: true,
+            network: None,
+        };
+        assert_eq!(codes_kept(&p, &scope), vec![approved]);
+        let (_, written) = dxf_text(&p, &scope, &DxfExtras::default());
+        assert_eq!(written.objects, 1);
+    }
+
+    /// F18-08, D67: the TIN goes out as it is, one 3DFACE per triangle at the vertices' heights in
+    /// the DXF and one MultiPolygon of its triangles in the GeoJSON; the DXF still reads back.
+    #[test]
+    fn the_terrain_goes_out_as_its_triangles() {
+        let p = crate::demo::project().unwrap();
+        let t = p.terrain.as_ref().unwrap();
+        let mesh = TerrainMesh {
+            terrain: t,
+            to: None,
+        };
+        let extras = DxfExtras {
+            contours: &[],
+            terrain: Some(mesh),
+        };
+        let (dxf, written) = dxf_text(&p, &ExportScope::default(), &extras);
+        assert_eq!(written.terrain_faces, Some(t.tris.len()));
+        let faces = dxf
+            .matches(&format!("0\n3DFACE\n8\n{TERRAIN_LAYER}\n"))
+            .count();
+        assert_eq!(faces, t.tris.len());
+        let first = t.tris[0].map(|i| t.points[i as usize]);
+        let corner = format!(
+            "10\n{:.4}\n20\n{:.4}\n30\n{:.4}\n",
+            first[0].e, first[0].n, first[0].z
+        );
+        assert!(dxf.contains(&corner), "{corner}");
+        let mut back = Project::new("vuelta", &p.crs);
+        crate::ingest::import_dxf_text(
+            &mut back,
+            &dxf,
+            Path::new("t.dxf"),
+            &crate::ingest::SourceCrs::default(),
+        )
+        .unwrap();
+        assert_eq!(back.nodes.len() + back.links.len(), written.objects);
+
+        let req = GeojsonExport {
+            terrain: true,
+            ..GeojsonExport::default()
+        };
+        let (text, written) = geojson_text(&p, &req);
+        let doc: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let features = doc["features"].as_array().unwrap();
+        assert_eq!(features.len(), written.features);
+        let terrain = features.last().unwrap();
+        assert_eq!(terrain["properties"]["capa"], "terreno");
+        assert_eq!(written.terrain_triangles, Some(t.tris.len()));
+        let polygons = terrain["geometry"]["coordinates"].as_array().unwrap();
+        assert_eq!(polygons.len(), t.tris.len());
+        let ring = polygons[0][0].as_array().unwrap();
+        assert_eq!(ring.len(), 4, "closed triangle");
+        assert_eq!(ring[0], ring[3]);
+        assert_eq!(ring[0][2].as_f64(), Some(first[0].z));
     }
 
     #[test]

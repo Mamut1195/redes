@@ -240,8 +240,8 @@ presentación: no cambia ningún dato, ni el DXF, ni las cantidades.
 
 | Función | Estado | Cómo se usa | Límites | Referencia |
 |---|---|---|---|---|
-| **DXF**: capa por familia con color, metros, bloques con atributos a su cota declarada (la del eje en redes a presión), polilíneas 3D (2D si la Z del tramo es solo de dibujo, D35), capa `OBSERVACIONES` y capa `REDES_INFO` (apagada) para la vuelta, con zonas, CRS y referencia de Z; curvas de nivel a pedido | parcial | `redes exportar dxf --salida x.dxf [--solo-aprobados] [--crs X] [--transformacion] [--curvas <m> --curvas-maestra <n>]` | sin abrir aún en AutoCAD/BricsCAD (F18-09); sin terreno ni DXF por red (F18-08); la vuelta sin la época (RD-T10b); el anclaje de `biblioteca aplicar` sale como geometría del diseño (D46 P1) | D1, D35, F8-01, F8-02, F12-08, F21-02, F21-10 |
-| GeoJSON con atributos, datos y referencia de Z como propiedades | hecho | `redes exportar geojson --salida x.geojson [--crs X] [--transformacion]` | sin `--solo-aprobados` ni terreno (F18-08); longitud en planta sin decirlo (RD-M5b) | F8-05, F21-10 |
+| **DXF**: capa por familia con color, metros, bloques con atributos a su cota declarada (la del eje en redes a presión), polilíneas 3D (2D si la Z del tramo es solo de dibujo, D35), capa `OBSERVACIONES` y capa `REDES_INFO` (apagada) para la vuelta, con zonas, CRS y referencia de Z; curvas de nivel a pedido; una sola red (un nodo común va con la red de sus tramos) y el TIN del terreno como `3DFACE` en la capa `TERRENO` (F18-08) | parcial | `redes exportar dxf --salida x.dxf [--solo-aprobados] [--red agua\|saneamiento] [--terreno] [--crs X] [--transformacion] [--curvas <m> --curvas-maestra <n>]` | sin abrir aún en AutoCAD/BricsCAD (F18-09); la vuelta sin la época (RD-T10b); el anclaje de `biblioteca aplicar` sale como geometría del diseño (D46 P1) | D1, D35, D67, F8-01, F8-02, F12-08, F18-08, F21-02, F21-10 |
+| GeoJSON con atributos, datos y referencia de Z como propiedades, un elemento por línea; solo lo aprobado, una sola red y el TIN del terreno como un `MultiPolygon` de triángulos con Z (F18-08) | hecho | `redes exportar geojson --salida x.geojson [--solo-aprobados] [--red agua\|saneamiento] [--terreno] [--crs X] [--transformacion]` | longitud en planta sin decirlo (RD-M5b) | D67, F8-05, F18-08, F21-10 |
 | glTF binario `.glb` (piezas iguales comparten malla) | hecho | `redes exportar gltf --salida x.glb [--sin-terreno]` | > 4 GB → `E_IO_TOO_LARGE` | F14-05, [docs/16](16-fase-4-5-gltf-y-3d.md) |
 | Perfil longitudinal SVG y JSON: rasante (superficie de referencia), otras superficies como líneas, solera, clave, pozos, DN y pendiente | hecho | `redes perfil --desde P1 --hasta P9 [--salida p.svg] [--exageracion 10] [--paso 10]` o `--tramos T1,T2` | `E_TOPO_NO_CONSECUTIVO`, `E_TOPO_SIN_RUTA`; rotula «pozo» también objetos de agua (F21-07h) | F13-02, F21-07 |
 | Vista SVG sin GPU para agentes | hecho | `redes vista --salida v.svg [--azimut -55 --elevacion 32 --distancia 0 --ancho 1200 --alto 760]` | sin capas, corte ni foco | — |
@@ -288,8 +288,8 @@ Opciones obligatorias en **negrita**.
 | `objeto cerrar-observacion` | cerrar una observación | **`--codigo`**, **`--id`**, `--texto` (`E_STATE_OBS_CERRADA` si ya lo estaba) |
 | `objeto observaciones` | historial | **`--codigo`** |
 | `objeto reabrir` | volver a pendiente | **`--codigo`** |
-| `exportar dxf` | DXF | **`--salida`**, `--solo-aprobados`, `--crs`, `--transformacion`, `--curvas`, `--curvas-maestra` |
-| `exportar geojson` | GeoJSON | **`--salida`**, `--crs`, `--transformacion` |
+| `exportar dxf` | DXF | **`--salida`**, `--solo-aprobados`, `--red`, `--terreno`, `--crs`, `--transformacion`, `--curvas`, `--curvas-maestra` |
+| `exportar geojson` | GeoJSON | **`--salida`**, `--solo-aprobados`, `--red`, `--terreno`, `--crs`, `--transformacion` |
 | `exportar gltf` | `.glb` | **`--salida`**, `--sin-terreno` |
 | `biblioteca revisar` | revisar un `.glb` | **`--glb`**, `--familia` |
 | `biblioteca importar` | importar un `.glb` (y su despiece) | **`--glb`**, **`--familia`**, `--subtipo`, `--dn`, `--escala`, `--carpeta`, `--nombre`, `--licencia`, `--autor` |
@@ -417,7 +417,7 @@ giro) en [docs/22](22-decisiones.md).
 | Inspector | procedencia larga; inspector flotante del rediseño | F21-03h, F18-17 |
 | Validar | recubrimiento exacto en las aristas del TIN; abscisa en el panel; separación dicha entre ejes; longitud según D30 en `objeto lista`, GeoJSON y la regla `longitud` | RD-I4b, RD-I4c, RD-M6, RD-M5b |
 | Capturas | `--scene fuente` de un tramo sin cotas; `validar --vista perfil` sin hallazgos; escenas cercanas y redes realistas en capturas | RD-M5c, RD-I8b, F21-05e, F21-06k, F21-06l, F21-06m |
-| Salida | `--solo-aprobados` en GeoJSON, DXF por red, terreno en DXF/GeoJSON; DXF abierto en un CAD real; época en el DXF propio | F18-08, F18-09, RD-T10b |
+| Salida | DXF abierto en un CAD real; época en el DXF propio | F18-09, RD-T10b |
 | Entrada | importar desde la app | F18-02 |
 | Biblioteca | codos y tees en la cadena demo, limpieza de la compartida, qué catálogo manda; recetas de PTAR que faltan (séptico, FAFA, Imhoff, filtro percolador) | F20-13b, F20-13c, F20-13d, F20-07b |
 | Terreno | LAZ nativo; `--sin-terrazas` a 20 M en 6 GB; pirámide sin pico; bordes sin suelo y dos nubes en una superficie; teselas en toda la órbita | F21-06g, F21-06e, F21-06f, F21-06h, F21-06i, F21-06j |

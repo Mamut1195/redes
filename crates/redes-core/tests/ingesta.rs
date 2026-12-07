@@ -1089,7 +1089,11 @@ fn el_dxf_en_psad56_vuelve_al_mismo_sitio_y_declara_su_crs() {
     let to = redes_core::crs::export_reprojection(&p.crs, "EPSG:24877", Some("EPSG:3990"), true)
         .unwrap();
     let ruta = std::env::temp_dir().join(format!("redes-crs-psad-{}.dxf", std::process::id()));
-    redes_core::export::export_dxf_in(&p, &ruta, false, Some(&to)).unwrap();
+    let req = redes_core::export::DxfExport {
+        to: Some(&to),
+        ..Default::default()
+    };
+    redes_core::export::export_dxf_as(&p, &ruta, &req).unwrap();
     let texto = std::fs::read_to_string(&ruta).unwrap();
     assert!(texto.contains("REDES|1|CRS|EPSG:24877"));
     let given = redes_core::ingest::SourceCrs {
@@ -1157,7 +1161,11 @@ fn el_geojson_en_grados_lleva_lon_lat_y_longitudes_en_metros() {
     let p = red_17s();
     let to = redes_core::crs::export_reprojection(&p.crs, "EPSG:4326", None, false).unwrap();
     let ruta = std::env::temp_dir().join(format!("redes-crs-{}.geojson", std::process::id()));
-    redes_core::export::export_geojson_in(&p, &ruta, Some(&to)).unwrap();
+    let req = redes_core::export::GeojsonExport {
+        to: Some(&to),
+        ..Default::default()
+    };
+    redes_core::export::export_geojson_as(&p, &ruta, &req).unwrap();
     let fc: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&ruta).unwrap()).unwrap();
     let _ = std::fs::remove_file(&ruta);

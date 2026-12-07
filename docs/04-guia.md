@@ -1127,7 +1127,24 @@ el dibujo y la tabla; **Cerrar perfil** lo quita. El SVG con rótulos completos 
 redes exportar dxf --salida plano.dxf                     # todo el modelo
 redes exportar dxf --salida aprobado.dxf --solo-aprobados # sólo lo aprobado
 redes exportar geojson --salida red.geojson               # para SIG, con los datos de origen
+redes exportar dxf --salida agua.dxf --red agua           # solo la red de agua potable
+redes exportar dxf --salida alc.dxf --red saneamiento     # solo alcantarillado (sanitario, pluvial, combinado)
+redes exportar dxf --salida sitio.dxf --terreno           # con el TIN del terreno (3DFACE)
+redes exportar geojson --salida aprobado.geojson --solo-aprobados --red agua --terreno
 ```
+
+`--solo-aprobados`, `--red` y `--terreno` valen igual en DXF y GeoJSON y se combinan entre sí y
+con `--crs` (F18-08, D67). `--red` toma el sistema con que el DXF colorea cada objeto: `agua` es
+agua potable y `saneamiento` reúne sanitario, pluvial y combinado (una acometida declarada de agua
+potable va con el agua). Un nodo común (accesorio, cruce) sale con la red de sus tramos; uno sin
+tramos de ninguna red (hito, caseta) solo sale en la entrega completa. `data.omitidos` cuenta lo
+que la entrega deja fuera. `--terreno` escribe el TIN tal como está, sin suavizar ni recortar: en
+el DXF un `3DFACE` por triángulo en la capa `TERRENO` (gris, a la cota de cada vértice, debajo de
+la red) y en el GeoJSON un elemento `MultiPolygon` con Z (un anillo cerrado por triángulo) con
+`capa: terreno`, nombre, fuente del levantamiento, datum vertical y cuántos vértices y triángulos
+tiene; `data.terreno` dice cuántas caras o triángulos salieron. Un TIN de millones de triángulos
+da un archivo de cientos de MB. Sin terreno en el proyecto, o con otra red, `E_ARG_INVALID` sin
+escribir nada. El GeoJSON lleva un elemento por línea, sin sangría.
 
 El DXF es el que se abre en AutoCAD/Civil 3D/BricsCAD para el **detallado y el DWG final**
 (R12 ASCII, `$INSUNITS = 6` metros, `$DWGCODEPAGE = ANSI_1252`, extensión declarada para que
