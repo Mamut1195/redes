@@ -93,6 +93,7 @@ pub mod seleccion;
 mod session;
 pub mod shared_library;
 pub mod sources;
+pub mod storage;
 pub mod surfaces;
 pub mod survey;
 pub mod survey_points;

@@ -7,7 +7,10 @@ use std::path::{Path, PathBuf};
 use redes_core::api::{self, Envelope, Project, RedesError, journal_identity, redes_err};
 use serde_json::json;
 
-use crate::{Answer, ProyectoCmd, apply_import, demo_failure, imported_file, io_error, save, slug};
+use crate::{
+    Answer, ProyectoCmd, apply_import, demo_failure, imported_file, io_error, save, slug,
+    system_clock,
+};
 
 const NEW_PROJECT_CRS_HINT: &str = "Diga el CRS del proyecto con --crs: un código EPSG de la tabla (p. ej. EPSG:32717 para WGS 84 / UTM 17S, EPSG:31977 para SIRGAS 2000 / UTM 17S, EPSG:24877 para PSAD56 / UTM 17S), una cadena PROJ o un WKT. Si no lo sabe, pregunte a quien hizo el diseño. SIRGAS-ECU no tiene código EPSG: confirme con quien lo entregó antes de usar EPSG:31977. TMQ (Quito) solo entra como cadena PROJ o WKT completa que dé el usuario. Lista completa: `redes esquema` (crs.admitidos).";
 
@@ -37,6 +40,7 @@ pub fn new_project(nombre: &str, crs: Option<&str>, salida: Option<&Path>, dry: 
     };
     let mut p = Project::new(nombre, &crs);
     p.set_journal_user(journal_identity(|k| std::env::var(k).ok()));
+    p.set_clock(system_clock());
     let path = salida
         .map(Path::to_path_buf)
         .unwrap_or_else(|| PathBuf::from(format!("{}.redes", slug(nombre))));
@@ -118,6 +122,7 @@ pub fn write_demo(demo: &Demo, cmd: &ProyectoCmd, dry: bool) -> Answer {
         Ok(p) => p,
         Err(e) => return Answer::AsIs(demo_failure(nombre, &e)),
     };
+    p.set_clock(system_clock());
     let path = demo
         .salida
         .map_or_else(|| PathBuf::from(demo.default_file), Path::to_path_buf);

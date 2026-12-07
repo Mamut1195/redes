@@ -633,6 +633,10 @@ pub struct Project {
     /// with [`Project::set_journal_user`]. The core reads no environment (F15-08); never saved.
     #[serde(skip)]
     pub(crate) journal_user: Option<String>,
+    /// Where the journal, the remarks and the imports take the time from: the caller's, handed
+    /// in with [`Project::set_clock`]. The core reads no clock (F15-08b, D61); never saved.
+    #[serde(skip)]
+    pub(crate) clock: crate::base::Clock,
 }
 
 impl Project {
@@ -664,7 +668,24 @@ impl Project {
             extras: Default::default(),
             indice: Default::default(),
             journal_user: None,
+            clock: Default::default(),
         }
+    }
+
+    /// The clock the next journal entries, remarks and imports are stamped with; without one
+    /// they carry no time. The caller decides it (D61).
+    pub fn set_clock(&mut self, clock: crate::base::Clock) {
+        self.clock = clock;
+    }
+
+    /// The clock the caller handed in.
+    pub fn clock(&self) -> crate::base::Clock {
+        self.clock
+    }
+
+    /// Today's date in UTC as the imports record it (`importado_en`); blank without a clock.
+    pub(crate) fn import_date(&self) -> String {
+        self.clock.utc_date().unwrap_or_default()
     }
 
     /// The identity the next journal entries and remarks carry; `None` names nobody (D2). The
@@ -808,7 +829,7 @@ impl Project {
             revision: self.revision,
             command,
             usuario: self.journal_user.clone(),
-            cuando: ahora_utc(),
+            cuando: self.clock.utc_timestamp(),
         });
     }
 
@@ -950,52 +971,6 @@ pub fn journal_identity(lookup: impl Fn(&str) -> Option<String>) -> Option<Strin
         .filter(|login| !login.is_empty())
 }
 
-/// Fecha y hora en UTC, sin dependencias: `YYYY-MM-DDTHH:MM:SSZ`.
-pub(crate) fn ahora_utc() -> Option<String> {
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()?
-        .as_secs();
-    let (dias, resto) = (secs / 86_400, secs % 86_400);
-    let (h, m, s) = (resto / 3600, (resto % 3600) / 60, resto % 60);
-    let mut year = 1970i64;
-    let mut dias = dias as i64;
-    loop {
-        let bisiesto = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
-        let largo = if bisiesto { 366 } else { 365 };
-        if dias < largo {
-            break;
-        }
-        dias -= largo;
-        year += 1;
-    }
-    let bisiesto = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
-    let meses = [
-        31,
-        if bisiesto { 29 } else { 28 },
-        31,
-        30,
-        31,
-        30,
-        31,
-        31,
-        30,
-        31,
-        30,
-        31,
-    ];
-    let mut mes = 0usize;
-    while mes < 12 && dias >= meses[mes] {
-        dias -= meses[mes];
-        mes += 1;
-    }
-    Some(format!(
-        "{year:04}-{:02}-{:02}T{h:02}:{m:02}:{s:02}Z",
-        mes + 1,
-        dias + 1
-    ))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1034,14 +1009,28 @@ mod tests {
     #[test]
     fn el_journal_registra_usuario_y_fecha() {
         let mut p = Project::new("journal", "EPSG:32717");
+        p.set_clock(crate::base::Clock::Fixed(1_796_651_109));
         p.commit(Comando::AprobarProyecto);
         let e = p.journal.last().expect("entrada");
         assert_eq!(e.command, Comando::AprobarProyecto);
         // Sin `REDES_JOURNAL_USUARIO=1` no se identifica a nadie (decisión del producto).
         assert!(e.usuario.is_none(), "no debe identificar por defecto");
-        let cuando = e.cuando.clone().expect("fecha");
-        assert_eq!(cuando.len(), 20, "formato UTC: {cuando}");
-        assert!(cuando.ends_with('Z') && cuando.contains('T'), "{cuando}");
+        assert_eq!(e.cuando.as_deref(), Some("2026-12-07T13:45:09Z"));
+        assert_eq!(p.import_date(), "2026-12-07");
+    }
+
+    /// The core reads no clock (F15-08b, D61): a project nobody handed a clock to stamps nothing,
+    /// and the clock is never saved.
+    #[test]
+    fn without_a_clock_the_journal_carries_no_time() {
+        let mut p = Project::new("journal", "EPSG:32717");
+        p.commit(Comando::AprobarProyecto);
+        assert_eq!(p.journal.last().unwrap().cuando, None);
+        assert_eq!(p.import_date(), "");
+        p.set_clock(crate::base::Clock::Fixed(0));
+        assert_eq!(p.clock().seconds(), Some(0));
+        let saved = serde_json::to_string(&p).unwrap();
+        assert!(!saved.contains("clock"), "the clock is not saved");
     }
 
     fn lookup<'a>(vars: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {

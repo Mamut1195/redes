@@ -339,7 +339,7 @@ pub fn import_terrain(
             "topografia"
         }
         .into(),
-        importado_en: crate::base::today(),
+        importado_en: p.import_date(),
         crs: Some(incoming.reprojection.source.id.clone()),
         reprojection: incoming.record(),
         superficie: Some(terrain.name.clone()),

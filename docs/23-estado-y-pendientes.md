@@ -740,9 +740,9 @@ agente es `git rebase main`.
 
 Por dónde seguir:
 
-1. Ratificar D60; correr la mutación completa del bloque (o «sube» y dejar los 4 trozos al CI).
-2. Lo que queda de F15 (F15-05b y F15-15b hechas el 07/12): F15-13d (cerrar módulos a `pub(crate)`), F15-02 (encapsular el agregado `Project`), F15-08b (lo que no es ingesta: exportadores,
-   persistencia, biblioteca, reloj). F15-11d: el peso de cada componente del despiece ya sale en el
+1. Ratificar D60 y D61 (F15-08b: puerto `Storage` para lo que el núcleo guarda y relee, exportadores en texto, reloj que da quien llama con `Project::set_clock`; `tests/io_ports.rs`); correr la mutación completa del bloque (o «sube» y dejar los 4 trozos al CI).
+2. Lo que queda de F15 (F15-05b y F15-15b hechas el 07/12): F15-13d (cerrar módulos a `pub(crate)`), F15-02 (encapsular el agregado `Project`), F15-08b hecha el 07/12 (puerto `Storage` y reloj inyectado,
+   D61 pendiente de ratificar). F15-11d: el peso de cada componente del despiece ya sale en el
    inspector (07/12, el mismo número que `cantidades --grupo despiece`); **queda preguntar al usuario**
    si un objeto con catálogo dibujado con la pieza de respaldo pesa algo (opciones en docs/18, F15-11d;
    recomendación: no). Con 3 agentes en paralelo,

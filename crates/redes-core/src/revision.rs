@@ -21,7 +21,7 @@
 use crate::base::{Comando, EstadoObservacion, Observacion};
 use crate::error::{ErrorCode, RedesError};
 use crate::geom::P3;
-use crate::model::{EstadoObjeto, EstadoProyecto, Project, ahora_utc};
+use crate::model::{EstadoObjeto, EstadoProyecto, Project};
 
 /// Estado coherente con las observaciones: observado si hay alguna abierta; si no, el que tenga
 /// salvo que fuera observado (entonces pendiente).
@@ -170,11 +170,12 @@ impl Project {
         }
         let revision = self.revision + 1;
         let author = self.journal_user.clone();
+        let now = self.clock.utc_timestamp();
         let r = self.revisable(codigo)?;
         let id = r.obs.iter().map(|o| o.id).max().unwrap_or(0) + 1;
         r.obs.push(Observacion {
             id,
-            fecha_utc: ahora_utc(),
+            fecha_utc: now,
             texto: texto.to_string(),
             estado: EstadoObservacion::Abierta,
             cerrada_utc: None,
@@ -205,6 +206,7 @@ impl Project {
     ) -> Result<EstadoObjeto, ErrorRevision> {
         let revision = self.revision + 1;
         let author = self.journal_user.clone();
+        let now = self.clock.utc_timestamp();
         let r = self.revisable(codigo)?;
         let Some(o) = r.obs.iter_mut().find(|o| o.id == id) else {
             return Err(ErrorRevision::ObservacionNoExiste {
@@ -218,7 +220,7 @@ impl Project {
                 id,
             });
         }
-        cerrar(o, cierre, revision, author);
+        cerrar(o, cierre, revision, author, now);
         *r.estado = estado_derivado(*r.estado, r.obs);
         let (codigo, estado) = (r.codigo, *r.estado);
         self.commit(Comando::CerrarObservacion {
@@ -239,6 +241,7 @@ impl Project {
     ) -> Result<Vec<u32>, ErrorRevision> {
         let revision = self.revision + 1;
         let author = self.journal_user.clone();
+        let now = self.clock.utc_timestamp();
         let r = self.revisable(codigo)?;
         let abiertas: Vec<u32> = r.obs.iter().filter(|o| o.abierta()).map(|o| o.id).collect();
         let cierre = cerrar_todas.map(str::trim).filter(|t| !t.is_empty());
@@ -249,7 +252,7 @@ impl Project {
             });
         }
         for o in r.obs.iter_mut().filter(|o| o.abierta()) {
-            cerrar(o, cierre, revision, author.clone());
+            cerrar(o, cierre, revision, author.clone(), now.clone());
         }
         *r.estado = EstadoObjeto::Aprobado;
         let codigo = r.codigo;
@@ -316,9 +319,15 @@ fn closing_text(cierre: Option<&str>) -> Option<String> {
         .map(str::to_string)
 }
 
-fn cerrar(o: &mut Observacion, cierre: Option<&str>, revision: u64, author: Option<String>) {
+fn cerrar(
+    o: &mut Observacion,
+    cierre: Option<&str>,
+    revision: u64,
+    author: Option<String>,
+    now: Option<String>,
+) {
     o.estado = EstadoObservacion::Cerrada;
-    o.cerrada_utc = ahora_utc();
+    o.cerrada_utc = now;
     o.cierre = closing_text(cierre);
     o.revision_cierre = Some(revision);
     o.autor_cierre = author;
@@ -330,7 +339,8 @@ mod tests {
     use crate::demo;
 
     fn proyecto() -> (Project, String) {
-        let p = demo::project().unwrap();
+        let mut p = demo::project().unwrap();
+        p.set_clock(crate::base::Clock::Fixed(1_796_651_109));
         let c = p.nodes.iter().find(|n| !n.deleted).unwrap().code.clone();
         (p, c)
     }
@@ -346,7 +356,7 @@ mod tests {
         assert_eq!(obs[0].texto, "Tapa desplazada");
         assert_eq!(obs[0].revision, r0 + 1);
         assert_eq!(obs[1].revision, r0 + 2);
-        assert!(obs[1].fecha_utc.is_some());
+        assert_eq!(obs[1].fecha_utc.as_deref(), Some("2026-12-07T13:45:09Z"));
         assert!(obs[0].autor.is_none(), "D2: sin autor por defecto");
         let n = p.node_by_code(&c).unwrap();
         assert_eq!(n.estado, EstadoObjeto::Observado);
@@ -504,7 +514,8 @@ mod tests {
         );
         let o = &p.observaciones_de(&c).unwrap()[0];
         assert_eq!(o.cierre.as_deref(), Some("corregido"));
-        assert!(o.cerrada_utc.is_some() && o.revision_cierre.is_some());
+        assert_eq!(o.cerrada_utc.as_deref(), Some("2026-12-07T13:45:09Z"));
+        assert!(o.revision_cierre.is_some());
         assert_eq!(p.node_by_code(&c).unwrap().nota_vigente(), None);
         assert_eq!(
             p.journal.last().unwrap().command,

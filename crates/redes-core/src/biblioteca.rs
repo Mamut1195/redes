@@ -6,6 +6,7 @@
 
 use crate::error::RedesError;
 use crate::redes_err;
+use crate::storage::Storage;
 use serde_json::Value;
 
 /// Caja envolvente en coordenadas del modelo.
@@ -1580,10 +1581,20 @@ impl Default for Biblioteca {
 impl Biblioteca {
     /// Carga el manifiesto; si no existe, devuelve uno vacío.
     pub fn cargar(ruta: &std::path::Path) -> Result<Biblioteca, RedesError> {
-        if !ruta.exists() {
+        Biblioteca::cargar_de(&crate::storage::DiskStorage, ruta)
+    }
+
+    /// [`Biblioteca::cargar`] from `storage` (F15-08b, D61).
+    pub fn cargar_de(
+        storage: &dyn Storage,
+        ruta: &std::path::Path,
+    ) -> Result<Biblioteca, RedesError> {
+        if !storage.exists(ruta) {
             return Ok(Biblioteca::default());
         }
-        let texto = std::fs::read_to_string(ruta).map_err(|e| RedesError::io(&e))?;
+        let texto = storage
+            .read_to_string(ruta)
+            .map_err(|e| RedesError::io(&e))?;
         Biblioteca::from_text(&texto)
     }
 
@@ -1603,9 +1614,20 @@ impl Biblioteca {
 
     /// Saves atomically: a reader finds the old manifest or the new one, never half of one.
     pub fn guardar(&self, ruta: &std::path::Path) -> Result<(), RedesError> {
+        self.guardar_en(&crate::storage::DiskStorage, ruta)
+    }
+
+    /// [`Biblioteca::guardar`] into `storage`.
+    pub fn guardar_en(
+        &self,
+        storage: &dyn Storage,
+        ruta: &std::path::Path,
+    ) -> Result<(), RedesError> {
         let texto =
             serde_json::to_string_pretty(self).map_err(|e| redes_err!(FormatParse, "{e}"))?;
-        crate::atomic_file::write_atomic(ruta, texto.as_bytes()).map_err(|e| RedesError::io(&e))
+        storage
+            .write(ruta, texto.as_bytes())
+            .map_err(|e| RedesError::io(&e))
     }
 
     /// Applies `change` to the manifest at `path` under its lock file: re-read, merged and saved
@@ -1614,10 +1636,19 @@ impl Biblioteca {
         path: &std::path::Path,
         change: impl FnOnce(&mut Biblioteca),
     ) -> Result<(), RedesError> {
-        let _lock = crate::atomic_file::FileLock::acquire(path, crate::atomic_file::LOCK_TIMEOUT)?;
-        let mut manifest = Biblioteca::cargar(path)?;
+        Biblioteca::update_under_lock_in(&crate::storage::DiskStorage, path, change)
+    }
+
+    /// [`Biblioteca::update_under_lock`] in `storage`, under its lock.
+    pub fn update_under_lock_in(
+        storage: &dyn Storage,
+        path: &std::path::Path,
+        change: impl FnOnce(&mut Biblioteca),
+    ) -> Result<(), RedesError> {
+        let _lock = storage.lock(path)?;
+        let mut manifest = Biblioteca::cargar_de(storage, path)?;
         change(&mut manifest);
-        manifest.guardar(path)
+        manifest.guardar_en(storage, path)
     }
 
     /// Inserta o reemplaza por `id`.
@@ -1911,6 +1942,28 @@ mod tests {
         let manifest = Biblioteca::cargar(&path).unwrap();
         assert_eq!(manifest.piezas.len(), PUBLISHERS * PIECES_EACH);
         assert!(!crate::atomic_file::FileLock::path_for(&path).exists());
+    }
+
+    /// F15-08b: the manifest loads, updates and saves in a storage without the disk; a missing
+    /// one is empty.
+    #[test]
+    fn the_manifest_lives_in_any_storage() {
+        let storage = crate::storage::MemoryStorage::new();
+        let path = std::path::Path::new("lib/biblioteca.json");
+        assert!(
+            Biblioteca::cargar_de(&storage, path)
+                .unwrap()
+                .piezas
+                .is_empty()
+        );
+        Biblioteca::update_under_lock_in(&storage, path, |m| m.insertar(piece("a"))).unwrap();
+        Biblioteca::update_under_lock_in(&storage, path, |m| m.insertar(piece("b"))).unwrap();
+        let manifest = Biblioteca::cargar_de(&storage, path).unwrap();
+        let ids: Vec<&str> = manifest.piezas.iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(ids, ["a", "b"]);
+        assert_eq!(storage.paths(), vec![path.to_path_buf()], "no lock file");
+        let broken = storage.with(path, b"{".to_vec());
+        assert!(Biblioteca::cargar_de(&broken, path).is_err());
     }
 
     #[test]

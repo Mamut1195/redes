@@ -72,11 +72,6 @@ pub struct Acta {
     pub objetos: Vec<ObjetoActa>,
 }
 
-/// Fecha UTC actual para la emisión (`YYYY-MM-DDTHH:MM:SSZ`).
-pub fn ahora() -> Option<String> {
-    crate::model::ahora_utc()
-}
-
 fn etiquetas(familia: &str, subtipo: &str) -> (String, String) {
     let def = families::family(familia);
     let fam = def.map_or(familia, |f| f.label).to_string();

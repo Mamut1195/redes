@@ -7,7 +7,8 @@
 //! The root carries the document (`Project` and its objects), the envelope, the errors, the
 //! open/save pair and the change channel (`Comando`, `aplicar`, `Efecto`, `Sesion`: F15-14a, D49)
 //! with the port the imports and the model assignment read their files through (`Fuentes`,
-//! `FuentesEnCarpeta`, `aplicar_con`: F15-14d, F15-14e);
+//! `FuentesEnCarpeta`, `aplicar_con`: F15-14d, F15-14e), the one the core keeps its own files in
+//! (`Storage`, `DiskStorage`, `MemoryStorage`: F15-08b, D61) and the caller's `Clock`;
 //! each submodule groups one area: reading (`validar`, `perfil`, `cantidades`,
 //! `acta`, `exportar`), drawing (`escena`, `terreno`, `ortofoto`), the delivered inputs
 //! (`importar`, `catalogo`, `reimportar`, `diferencias`, `crs`), the piece library
@@ -17,7 +18,7 @@
 
 pub use crate::VERSION;
 pub use crate::base::{
-    Comando, DeliveryFormat, Fingerprint, ImportedFile, Observacion, ReglasValidacion,
+    Clock, Comando, DeliveryFormat, Fingerprint, ImportedFile, Observacion, ReglasValidacion,
 };
 pub use crate::envelope::{
     Diagnostic, ENGINE_VERSION, ENVELOPE_SCHEMA, Envelope, Severity, exit, exit_for,
@@ -29,11 +30,15 @@ pub use crate::model::{
     COTA_SOLERA, Dato, ElementId, EstadoObjeto, EstadoProyecto, JournalEntry, Link,
     NO_DECLARED_HEIGHTS, Node, PipeDrawing, Project, SIN_DATO, journal_identity,
 };
-pub use crate::project_io::{find_upwards, load as abrir, save as guardar, store_pyramid_cache};
+pub use crate::project_io::{
+    find_upwards, find_upwards_in, load as abrir, load_from as abrir_de, save as guardar,
+    save_in as guardar_en, store_pyramid_cache,
+};
 pub use crate::redes_err;
 pub use crate::revision::ErrorRevision;
 pub use crate::session::{Efecto, Importados, InformeImportacion, Sesion, aplicar, aplicar_con};
 pub use crate::sources::{Fuentes, FuentesDisco, FuentesEnCarpeta, FuentesMemoria, Lectura};
+pub use crate::storage::{DiskStorage, MemoryStorage, Storage, StorageLock, StoredFile};
 pub use crate::undo::History;
 
 /// A batch of commands, `redes.comandos/1` (F15-14f, D58), and the fields of each `op`.
@@ -72,14 +77,14 @@ pub mod cantidades {
 
 /// The review record (D2, D43).
 pub mod acta {
-    pub use crate::acta::{Acta, ahora};
+    pub use crate::acta::Acta;
 }
 
 /// Back to the CAD and to other viewers: DXF, GeoJSON and glTF.
 pub mod exportar {
     pub use crate::export::{
-        CONTOUR_INDEX_LAYER, CONTOUR_INTERMEDIATE_LAYER, export_dxf_in, export_dxf_with_contours,
-        export_geojson_in,
+        CONTOUR_INDEX_LAYER, CONTOUR_INTERMEDIATE_LAYER, dxf_text, export_dxf_in,
+        export_dxf_with_contours, export_geojson_in, geojson_text,
     };
     pub use crate::gltf::{OpcionesGltf, contar_primitivas, exportar_glb};
 }

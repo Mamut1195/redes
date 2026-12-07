@@ -7,6 +7,8 @@ use crate::error::RedesError;
 use crate::redes_err;
 use std::path::{Path, PathBuf};
 
+use crate::storage::{DiskStorage, Storage};
+
 use serde::Deserialize;
 
 /// Where the sheets live, relative to the repository or to the portable package.
@@ -81,8 +83,13 @@ pub struct Sheet {
 
 impl SheetIndex {
     pub fn load(dir: &Path) -> Result<SheetIndex, RedesError> {
+        SheetIndex::load_from(&DiskStorage, dir)
+    }
+
+    /// [`SheetIndex::load`] from `storage` (F15-08b, D61).
+    pub fn load_from(storage: &dyn Storage, dir: &Path) -> Result<SheetIndex, RedesError> {
         let path = dir.join(INDEX_FILE);
-        let text = std::fs::read_to_string(&path).map_err(|e| RedesError::io_at(&path, &e))?;
+        let text = read_text(storage, &path)?;
         let index: SheetIndex = serde_json::from_str(&text)
             .map_err(|e| redes_err!(FormatParse, "{}: {e}", path.display()))?;
         if index.schema != INDEX_SCHEMA {
@@ -114,12 +121,22 @@ impl SheetIndex {
 
 /// The sheet that covers this family and subtype in `dir`, or `None` («sin ficha»).
 pub fn find_sheet(dir: &Path, family: &str, subtype: &str) -> Result<Option<Sheet>, RedesError> {
-    let index = SheetIndex::load(dir)?;
+    find_sheet_in(&DiskStorage, dir, family, subtype)
+}
+
+/// [`find_sheet`] in `storage`.
+pub fn find_sheet_in(
+    storage: &dyn Storage,
+    dir: &Path,
+    family: &str,
+    subtype: &str,
+) -> Result<Option<Sheet>, RedesError> {
+    let index = SheetIndex::load_from(storage, dir)?;
     let Some(file) = index.file_for(family, subtype) else {
         return Ok(None);
     };
     let path = dir.join(file);
-    let text = std::fs::read_to_string(&path).map_err(|e| RedesError::io_at(&path, &e))?;
+    let text = read_text(storage, &path)?;
     let status_text = header_status(&text, family, subtype).unwrap_or_default();
     Ok(Some(Sheet {
         status: SheetStatus::from_header(&status_text),
@@ -132,11 +149,22 @@ pub fn find_sheet(dir: &Path, family: &str, subtype: &str) -> Result<Option<Shee
 /// The first folder of sheets found in any of `starts` or their parents: the repository when run
 /// from it, the portable package next to the executable (D23).
 pub fn sheets_dir_from(starts: &[PathBuf]) -> Option<PathBuf> {
+    sheets_dir_in(&DiskStorage, starts)
+}
+
+/// [`sheets_dir_from`] in `storage`.
+pub fn sheets_dir_in(storage: &dyn Storage, starts: &[PathBuf]) -> Option<PathBuf> {
     starts
         .iter()
         .flat_map(|start| start.ancestors())
         .map(|dir| dir.join(SHEETS_DIR))
-        .find(|dir| dir.join(INDEX_FILE).is_file())
+        .find(|dir| storage.is_file(&dir.join(INDEX_FILE)))
+}
+
+fn read_text(storage: &dyn Storage, path: &Path) -> Result<String, RedesError> {
+    storage
+        .read_to_string(path)
+        .map_err(|e| RedesError::io_at(path, &e))
 }
 
 /// The status cell of the header row of this family and subtype; a row whose status reads
@@ -196,6 +224,32 @@ mod tests {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
             .join(SHEETS_DIR)
+    }
+
+    /// F15-08b: the index, the sheets and the folder search read from any storage.
+    #[test]
+    fn sheets_are_found_in_a_storage_without_the_disk() {
+        use crate::storage::MemoryStorage;
+        let dir = Path::new("paquete").join(SHEETS_DIR);
+        let index = r#"{"schema": "redes.fichas/1", "fichas": [
+            {"archivo": "pozo.md", "familia": "saneamiento.pozo", "subtipos": ["*"]}]}"#;
+        let sheet = "| Familia | Subtipo | Estado |\n|---|---|---|\n\
+                     | `saneamiento.pozo` | `inspeccion` | aprobada por el usuario |\n";
+        let storage = MemoryStorage::new()
+            .with(dir.join(INDEX_FILE), index.as_bytes().to_vec())
+            .with(dir.join("pozo.md"), sheet.as_bytes().to_vec());
+        let starts = [Path::new("paquete").join("bin")];
+        assert_eq!(sheets_dir_in(&storage, &starts), Some(dir.clone()));
+        let found = find_sheet_in(&storage, &dir, "saneamiento.pozo", "inspeccion")
+            .unwrap()
+            .expect("the sheet covering the family");
+        assert_eq!(found.file, "pozo.md");
+        assert_eq!(
+            find_sheet_in(&storage, &dir, "agua.tanque", "x").unwrap(),
+            None
+        );
+        let missing = SheetIndex::load_from(&storage, Path::new("otra")).unwrap_err();
+        assert_eq!(missing.code(), crate::error::ErrorCode::IoNotFound);
     }
 
     fn sheet_files() -> Vec<String> {

@@ -19,7 +19,7 @@
 
 use crate::error::RedesError;
 use crate::redes_err;
-use std::fs::File;
+use crate::storage::{Storage, StoredFile};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -646,21 +646,26 @@ pub fn unsaved_ref(built: &BuiltPyramid) -> OrthoDataRef {
 
 /// Writes the pyramid beside `project` (unless that content is there already) and returns what
 /// the `.redes` cites.
-pub fn store(project: &Path, built: &BuiltPyramid) -> Result<OrthoDataRef, RedesError> {
+pub fn store(
+    storage: &dyn Storage,
+    project: &Path,
+    built: &BuiltPyramid,
+) -> Result<OrthoDataRef, RedesError> {
     let hex = built.hash.to_hex().to_string();
     let path = path_beside(project, &hex);
-    if !header_matches(&path, built.hash.as_bytes()) {
+    if !header_matches(storage, &path, built.hash.as_bytes()) {
         let index = built.index.to_bytes();
-        crate::atomic_file::write_atomic_streamed(&path, |w| {
-            w.write_all(MAGIC)?;
-            w.write_all(&FORMAT_VERSION.to_le_bytes())?;
-            w.write_all(&0u32.to_le_bytes())?;
-            w.write_all(&(index.len() as u64).to_le_bytes())?;
-            w.write_all(built.hash.as_bytes())?;
-            w.write_all(&index)?;
-            built.payloads.iter().try_for_each(|p| w.write_all(p))
-        })
-        .map_err(|e| io_error(&path, e))?;
+        storage
+            .write_with(&path, &mut |w: &mut dyn Write| {
+                w.write_all(MAGIC)?;
+                w.write_all(&FORMAT_VERSION.to_le_bytes())?;
+                w.write_all(&0u32.to_le_bytes())?;
+                w.write_all(&(index.len() as u64).to_le_bytes())?;
+                w.write_all(built.hash.as_bytes())?;
+                w.write_all(&index)?;
+                built.payloads.iter().try_for_each(|p| w.write_all(p))
+            })
+            .map_err(|e| io_error(&path, e))?;
     }
     Ok(OrthoDataRef {
         format: ORTHO_FORMAT.into(),
@@ -672,8 +677,8 @@ pub fn store(project: &Path, built: &BuiltPyramid) -> Result<OrthoDataRef, Redes
     })
 }
 
-fn header_matches(path: &Path, hash: &[u8; 32]) -> bool {
-    let Ok(mut f) = File::open(path) else {
+fn header_matches(storage: &dyn Storage, path: &Path, hash: &[u8; 32]) -> bool {
+    let Ok(mut f) = storage.open(path) else {
         return false;
     };
     let mut header = [0u8; HEADER_BYTES];
@@ -682,32 +687,40 @@ fn header_matches(path: &Path, hash: &[u8; 32]) -> bool {
 
 /// Puts the orthophoto `cited` beside `project`: nothing if it is there, else a copy (by
 /// temporary and rename) from `from`, where the project was opened. Returns the file name.
-pub fn place_beside(project: &Path, cited: &OrthoDataRef, from: Option<&Path>) -> Option<String> {
+pub fn place_beside(
+    storage: &dyn Storage,
+    project: &Path,
+    cited: &OrthoDataRef,
+    from: Option<&Path>,
+) -> Option<String> {
     let hash = parse_hex(&cited.blake3)?;
     let target = path_beside(project, &cited.blake3);
-    if header_matches(&target, &hash) {
+    if header_matches(storage, &target, &hash) {
         return Some(file_name(project, &cited.blake3));
     }
-    let source = from.filter(|f| header_matches(f, &hash))?;
-    let copied = crate::atomic_file::write_atomic_streamed(&target, |w| {
-        std::io::copy(&mut File::open(source)?, w).map(|_| ())
+    let source = from.filter(|f| header_matches(storage, f, &hash))?;
+    let copied = storage.write_with(&target, &mut |mut w: &mut dyn Write| {
+        std::io::copy(&mut storage.open(source)?, &mut w).map(|_| ())
     });
     copied.ok().map(|_| file_name(project, &cited.blake3))
 }
 
 /// Removes the orthophoto files of `project`'s stem other than the one with hash `keep`.
-pub fn remove_stale(project: &Path, keep: Option<&str>) {
+pub fn remove_stale(storage: &dyn Storage, project: &Path, keep: Option<&str>) {
     let dir = match project.parent() {
         Some(d) if !d.as_os_str().is_empty() => d,
         _ => Path::new("."),
     };
-    let Ok(entries) = std::fs::read_dir(dir) else {
+    let Ok(entries) = storage.entries(dir) else {
         return;
     };
     let stem = stem_of(project);
     let kept = keep.map(|k| &k[..16.min(k.len())]);
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
+    for entry in entries {
+        let name = entry
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
         let Some(rest) = name
             .strip_prefix(stem.as_str())
             .and_then(|r| r.strip_prefix('.'))
@@ -719,7 +732,7 @@ pub fn remove_stale(project: &Path, keep: Option<&str>) {
         };
         let ours = ext == EXT && hash.len() == 16 && hash.bytes().all(|b| b.is_ascii_hexdigit());
         if ours && kept != Some(hash) {
-            let _ = std::fs::remove_file(entry.path());
+            let _ = storage.remove(&entry);
         }
     }
 }
@@ -739,22 +752,34 @@ fn parse_hex(hex: &str) -> Option<[u8; 32]> {
 // Reading
 
 /// An opened orthophoto file: its index in memory and each tile read when asked.
-#[derive(Debug)]
 pub struct OrthoStore {
     pub path: PathBuf,
     pub index: OrthoIndex,
     payload_start: u64,
-    file: Mutex<File>,
+    file: Mutex<Box<dyn StoredFile>>,
     coarse: OnceLock<Option<Arc<CoarsePhoto>>>,
+}
+
+impl std::fmt::Debug for OrthoStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OrthoStore")
+            .field("path", &self.path)
+            .field("index", &self.index)
+            .field("payload_start", &self.payload_start)
+            .finish_non_exhaustive()
+    }
 }
 
 impl OrthoStore {
     /// Opens `path` and checks it is the file the project cites (`hash`): magic, version, the
     /// index's hash and every tile's place. The tiles' own hashes are checked as they are read.
-    pub fn open(path: &Path, hash: &str) -> Result<OrthoStore, RedesError> {
-        let mut file = File::open(path)
+    pub fn open(storage: &dyn Storage, path: &Path, hash: &str) -> Result<OrthoStore, RedesError> {
+        let mut file = storage
+            .open(path)
             .map_err(|e| invalid(format!("falta el archivo {}: {e}", path.display())))?;
-        let total = file.metadata().map(|m| m.len()).unwrap_or(0);
+        let total = file.seek(SeekFrom::End(0)).unwrap_or(0);
+        file.seek(SeekFrom::Start(0))
+            .map_err(|_| invalid("cabecera truncada"))?;
         let mut header = [0u8; HEADER_BYTES];
         file.read_exact(&mut header)
             .map_err(|_| invalid("cabecera truncada"))?;
@@ -989,9 +1014,9 @@ pub struct Orthophoto {
 impl Orthophoto {
     /// Opens its file beside `project`; a missing or damaged one is recorded, not fatal: the
     /// project opens without the photo and says why.
-    pub fn open_beside(&mut self, project: &Path) {
+    pub fn open_beside(&mut self, storage: &dyn Storage, project: &Path) {
         let path = path_beside(project, &self.data.blake3);
-        match OrthoStore::open(&path, &self.data.blake3) {
+        match OrthoStore::open(storage, &path, &self.data.blake3) {
             Ok(store) => {
                 self.store = Some(Arc::new(store));
                 self.problem = None;

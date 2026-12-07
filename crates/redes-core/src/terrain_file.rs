@@ -16,12 +16,12 @@
 
 use crate::error::RedesError;
 use crate::redes_err;
-use std::fs::File;
-use std::io::{BufReader, Read, Write};
+use std::io::{BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::storage::{Storage, StoredFile};
 use crate::survey_points::{FileChain, NumberList};
 use crate::terrain::lod::{Bounds3, NodeMesh, TerrainPyramid, TileLayout, TileMesh, TileNode};
 use crate::terrain::{
@@ -81,7 +81,11 @@ fn pyramid_file_name(project: &Path, hash: &str) -> String {
 
 /// Writes the terrain file of `t` next to `project` (if that content is not there yet) and the
 /// pyramid cache if `t` has its pyramid. Returns what the `.redes` must cite.
-pub fn store(project: &Path, t: &Terrain) -> Result<TerrainDataRef, RedesError> {
+pub fn store(
+    storage: &dyn Storage,
+    project: &Path,
+    t: &Terrain,
+) -> Result<TerrainDataRef, RedesError> {
     let mut hasher = blake3::Hasher::new();
     let body_len = {
         let mut counting = Counting::new(&mut hasher);
@@ -92,12 +96,13 @@ pub fn store(project: &Path, t: &Terrain) -> Result<TerrainDataRef, RedesError> 
     let hex = hash.to_hex().to_string();
     let name = terrain_file_name(project, &hex);
     let path = sibling(project, &name);
-    if !matches_hash(&path, TERRAIN_MAGIC, hash.as_bytes()) {
-        crate::atomic_file::write_atomic_streamed(&path, |w| {
-            write_header(w, TERRAIN_MAGIC, body_len, hash.as_bytes())?;
-            write_terrain_body(w, t)
-        })
-        .map_err(|e| io_error(&path, e))?;
+    if !matches_hash(storage, &path, TERRAIN_MAGIC, hash.as_bytes()) {
+        storage
+            .write_with(&path, &mut |mut w: &mut dyn Write| {
+                write_header(&mut w, TERRAIN_MAGIC, body_len, hash.as_bytes())?;
+                write_terrain_body(&mut w, t)
+            })
+            .map_err(|e| io_error(&path, e))?;
     }
     let stored = TerrainDataRef {
         format: TERRAIN_FORMAT.into(),
@@ -107,20 +112,21 @@ pub fn store(project: &Path, t: &Terrain) -> Result<TerrainDataRef, RedesError> 
         triangles: t.tris.len() as u64,
     };
     if let Some(pyramid) = t.pyramid() {
-        store_pyramid(project, &stored, pyramid)?;
+        store_pyramid(storage, project, &stored, pyramid)?;
     }
     Ok(stored)
 }
 
 /// Writes the pyramid cache for the terrain `stored` describes, unless it is there already.
 pub fn store_pyramid(
+    storage: &dyn Storage,
     project: &Path,
     stored: &TerrainDataRef,
     pyramid: &TerrainPyramid,
 ) -> Result<(), RedesError> {
     let key = parse_hex(&stored.blake3).ok_or_else(|| invalid("hash del terreno ilegible"))?;
     let path = sibling(project, &pyramid_file_name(project, &stored.blake3));
-    if pyramid_cached(&path, &key) {
+    if pyramid_cached(storage, &path, &key) {
         return Ok(());
     }
     let mut hasher = blake3::Hasher::new();
@@ -130,15 +136,16 @@ pub fn store_pyramid(
         counting.bytes
     };
     let hash = hasher.finalize();
-    crate::atomic_file::write_atomic_streamed(&path, |w| {
-        write_header(w, PYRAMID_MAGIC, body_len, hash.as_bytes())?;
-        write_pyramid_body(w, &key, pyramid)
-    })
-    .map_err(|e| io_error(&path, e))
+    storage
+        .write_with(&path, &mut |mut w: &mut dyn Write| {
+            write_header(&mut w, PYRAMID_MAGIC, body_len, hash.as_bytes())?;
+            write_pyramid_body(&mut w, &key, pyramid)
+        })
+        .map_err(|e| io_error(&path, e))
 }
 
 /// Removes the terrain and pyramid files of `project`'s stem that `keep` does not cite.
-pub fn remove_stale(project: &Path, keep: &[TerrainDataRef]) {
+pub fn remove_stale(storage: &dyn Storage, project: &Path, keep: &[TerrainDataRef]) {
     let Some(dir) = project.parent().map(|d| {
         if d.as_os_str().is_empty() {
             Path::new(".")
@@ -148,18 +155,21 @@ pub fn remove_stale(project: &Path, keep: &[TerrainDataRef]) {
     }) else {
         return;
     };
-    let Ok(entries) = std::fs::read_dir(dir) else {
+    let Ok(entries) = storage.entries(dir) else {
         return;
     };
     let stem = stem_of(project);
     let kept: Vec<&str> = keep.iter().map(|k| short_hash(&k.blake3)).collect();
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
+    for entry in entries {
+        let name = entry
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
         let Some(hash) = sidecar_hash(&name, &stem) else {
             continue;
         };
         if !kept.contains(&hash) {
-            let _ = std::fs::remove_file(entry.path());
+            let _ = storage.remove(&entry);
         }
     }
 }
@@ -172,8 +182,8 @@ fn sidecar_hash<'a>(name: &'a str, stem: &str) -> Option<&'a str> {
     (ours && hash.len() == 16 && hash.bytes().all(|b| b.is_ascii_hexdigit())).then_some(hash)
 }
 
-fn matches_hash(path: &Path, magic: &[u8; 8], hash: &[u8; 32]) -> bool {
-    let Ok(mut f) = File::open(path) else {
+fn matches_hash(storage: &dyn Storage, path: &Path, magic: &[u8; 8], hash: &[u8; 32]) -> bool {
+    let Ok(mut f) = storage.open(path) else {
         return false;
     };
     let mut header = [0u8; HEADER_BYTES as usize];
@@ -181,8 +191,8 @@ fn matches_hash(path: &Path, magic: &[u8; 8], hash: &[u8; 32]) -> bool {
 }
 
 /// A pyramid file for this terrain is there (its body starts with the terrain's hash).
-fn pyramid_cached(path: &Path, key: &[u8; 32]) -> bool {
-    let Ok(mut f) = File::open(path) else {
+fn pyramid_cached(storage: &dyn Storage, path: &Path, key: &[u8; 32]) -> bool {
+    let Ok(mut f) = storage.open(path) else {
         return false;
     };
     let mut start = [0u8; HEADER_BYTES as usize + 32];
@@ -455,7 +465,7 @@ fn write_pyramid_body(
 /// Reads the terrain file `t.stored` cites, next to `project`, into `t`; checks the header, the
 /// hash, the counts and every index. The spatial index is rebuilt; the pyramid is attached from
 /// its cache when there is one for this terrain.
-pub fn load_into(project: &Path, t: &mut Terrain) -> Result<(), RedesError> {
+pub fn load_into(storage: &dyn Storage, project: &Path, t: &mut Terrain) -> Result<(), RedesError> {
     let stored = t
         .stored
         .clone()
@@ -476,7 +486,7 @@ pub fn load_into(project: &Path, t: &mut Terrain) -> Result<(), RedesError> {
     }
     let key = parse_hex(&stored.blake3).ok_or_else(|| invalid("hash del terreno ilegible"))?;
     let path = sibling(project, &stored.file);
-    let file = File::open(&path).map_err(|e| {
+    let file = storage.open(&path).map_err(|e| {
         invalid(format!(
             "falta el archivo del terreno {} ({e}); se copia junto al .redes",
             path.display()
@@ -494,7 +504,7 @@ pub fn load_into(project: &Path, t: &mut Terrain) -> Result<(), RedesError> {
     check_tin(t)?;
     t.reindexar();
     let pyramid_path = sibling(project, &pyramid_file_name(project, &stored.blake3));
-    if let Ok(pyramid) = read_pyramid_file(&pyramid_path, &key)
+    if let Ok(pyramid) = read_pyramid_file(storage, &pyramid_path, &key)
         && pyramid.is_consistent(t)
     {
         t.attach_pyramid(pyramid);
@@ -553,8 +563,12 @@ pub fn check_caps(points: usize, triangles: usize) -> Result<(), RedesError> {
     Ok(())
 }
 
-fn read_pyramid_file(path: &Path, key: &[u8; 32]) -> Result<TerrainPyramid, RedesError> {
-    let file = File::open(path).map_err(|e| io_error(path, e))?;
+fn read_pyramid_file(
+    storage: &dyn Storage,
+    path: &Path,
+    key: &[u8; 32],
+) -> Result<TerrainPyramid, RedesError> {
+    let file = storage.open(path).map_err(|e| io_error(path, e))?;
     let mut r = Body::open(file, PYRAMID_MAGIC, path)?;
     let pyramid = read_pyramid_body(&mut r, key)?;
     r.finish()?;
@@ -574,7 +588,7 @@ fn parse_hex(hex: &str) -> Option<[u8; 32]> {
 
 /// The body of a file after its header, hashed as it is read; never reads past its length.
 struct Body {
-    inner: BufReader<File>,
+    inner: BufReader<Box<dyn StoredFile>>,
     hasher: blake3::Hasher,
     left: u64,
     declared_hash: [u8; 32],
@@ -582,8 +596,12 @@ struct Body {
 }
 
 impl Body {
-    fn open(file: File, magic: &[u8; 8], path: &Path) -> Result<Body, RedesError> {
-        let file_len = file.metadata().map_err(|e| io_error(path, e))?.len();
+    fn open(
+        mut file: Box<dyn StoredFile>,
+        magic: &[u8; 8],
+        path: &Path,
+    ) -> Result<Body, RedesError> {
+        let file_len = stream_len(&mut file).map_err(|e| io_error(path, e))?;
         let mut inner = BufReader::with_capacity(1 << 20, file);
         let mut header = [0u8; HEADER_BYTES as usize];
         inner
@@ -738,6 +756,13 @@ impl Body {
         }
         Ok(())
     }
+}
+
+/// The length of a stored file, left at its start.
+fn stream_len(file: &mut Box<dyn StoredFile>) -> std::io::Result<u64> {
+    let len = file.seek(SeekFrom::End(0))?;
+    file.seek(SeekFrom::Start(0))?;
+    Ok(len)
 }
 
 /// The `N` bytes at `at` of a fixed-size header or record.
@@ -1019,6 +1044,36 @@ mod tests {
         assert_eq!(q.terrain.unwrap().pyramid(), Some(&built));
     }
 
+    /// F15-08b: the terrain file and its pyramid cache are written and read back in a storage
+    /// without the disk; a damaged copy does not open.
+    #[test]
+    fn the_terrain_files_live_in_a_storage_without_the_disk() {
+        use crate::storage::MemoryStorage;
+        let storage = MemoryStorage::new();
+        let project = Path::new("obra/ciudad.redes");
+        let p = crate::demo_city::ciudad().unwrap();
+        let t = p.terrain.as_ref().unwrap();
+        let built = t.ensure_pyramid().clone();
+        let stored = store(&storage, project, t).unwrap();
+        assert_eq!(storage.paths().len(), 2, "{:?}", storage.paths());
+        let mut back = t.clone();
+        back.points.clear();
+        back.tris.clear();
+        back.stored = Some(stored.clone());
+        load_into(&storage, project, &mut back).unwrap();
+        assert_eq!((&back.points, &back.tris), (&t.points, &t.tris));
+        assert_eq!(back.pyramid(), Some(&built));
+        let file = sibling(project, &stored.file);
+        let mut bytes = storage.get(&file).unwrap();
+        let last = bytes.len() - 1;
+        bytes[last] ^= 0xff;
+        let damaged = MemoryStorage::new().with(&file, bytes);
+        let mut again = t.clone();
+        again.stored = Some(stored);
+        let err = load_into(&damaged, project, &mut again).unwrap_err();
+        assert_eq!(err.code(), crate::error::ErrorCode::TinInvalid, "{err}");
+    }
+
     /// Saving a changed terrain writes a new file and drops the old one; an unchanged terrain is
     /// not rewritten. A `.redes` never cites a file that is not there.
     #[test]
@@ -1128,7 +1183,7 @@ mod tests {
         save(&p, &path).unwrap();
         let t = p.terrain.as_mut().unwrap();
         t.points[3].z = f64::NAN;
-        let stored = store(&path, t).unwrap();
+        let stored = store(&crate::storage::DiskStorage, &path, t).unwrap();
         let mut doc: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         doc["terrain"]["datos"] = serde_json::to_value(&stored).unwrap();

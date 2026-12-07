@@ -1298,6 +1298,17 @@ fn command_id(c: &Cmd) -> &'static str {
     }
 }
 
+/// The system's clock, handed to every project the CLI opens or creates: the core reads none
+/// (F15-08b, D61).
+pub(crate) fn system_clock() -> api::Clock {
+    api::Clock::Source(|| {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()
+            .map(|d| d.as_secs())
+    })
+}
+
 fn open_project(cli: &Cli) -> Result<(Project, PathBuf), Envelope> {
     let path = cli.project.clone().or_else(|| {
         std::env::current_dir()
@@ -1318,6 +1329,7 @@ fn open_project(cli: &Cli) -> Result<(Project, PathBuf), Envelope> {
     match redes_core::api::abrir(&path) {
         Ok(mut p) => {
             p.set_journal_user(journal_identity(|k| std::env::var(k).ok()));
+            p.set_clock(system_clock());
             Ok((p, path))
         }
         Err(e) => Err(io_error("proyecto.abrir", &e)),

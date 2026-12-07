@@ -49,7 +49,7 @@ pub fn ejecutar(p: &Project, a: &ActaArgs, dry: bool) -> Envelope {
         }
     };
 
-    let acta = Acta::de(p, redes_core::api::acta::ahora());
+    let acta = Acta::de(p, p.clock().utc_timestamp());
     let mut env = Envelope::ok("acta");
     let mut escrito = None;
     if let (Some(salida), Some(f)) = (&a.salida, formato) {

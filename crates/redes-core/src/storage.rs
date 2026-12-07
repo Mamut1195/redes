@@ -1,0 +1,278 @@
+//! The `Storage` port (F15-08b, D61): where the core keeps what it writes and reads back — the
+//! project and its sidecar files, the library manifest, the exports — the write side of
+//! [`crate::sources::Fuentes`].
+//!
+//! Every file the core touches outside an import goes through a [`Storage`]: the CLI and the app
+//! use [`DiskStorage`] (the path wrappers such as [`crate::project_io::save`] do it for them) and
+//! the tests [`MemoryStorage`]. The answers are `std::io` results so each caller keeps the error
+//! it always gave (`E_IO_*` with or without the path, `E_TIN_INVALIDO`…).
+
+use std::collections::BTreeMap;
+use std::io::{self, Cursor, ErrorKind, Read, Seek, Write};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use crate::atomic_file::{FileLock, LOCK_TIMEOUT};
+use crate::error::RedesError;
+
+/// A stored file open from its start; it can be kept and read from other threads (the
+/// orthophoto's tiles are read as the views need them).
+pub trait StoredFile: Read + Seek + Send {}
+
+impl<T: Read + Seek + Send + ?Sized> StoredFile for T {}
+
+/// What writes a stored file piece by piece.
+pub type WriteFn<'a> = dyn FnMut(&mut dyn Write) -> io::Result<()> + 'a;
+
+/// Where the core keeps its files.
+pub trait Storage {
+    /// Opens `path` from its start.
+    fn open(&self, path: &Path) -> io::Result<Box<dyn StoredFile>>;
+
+    /// Writes `path` whole, creating its folder: a reader finds the old content or the new one,
+    /// never half of it; on failure nothing changes.
+    fn write_with(&self, path: &Path, write: &mut WriteFn<'_>) -> io::Result<()>;
+
+    /// The paths in folder `dir` (`""` and `"."` are the current folder).
+    fn entries(&self, dir: &Path) -> io::Result<Vec<PathBuf>>;
+
+    /// Removes the file `path`.
+    fn remove(&self, path: &Path) -> io::Result<()>;
+
+    /// Whether anything is at `path`.
+    fn exists(&self, path: &Path) -> bool;
+
+    /// Whether `path` is a file.
+    fn is_file(&self, path: &Path) -> bool;
+
+    /// Holds `target` against other writers until the answer is dropped (the shared library's
+    /// manifest is updated by several processes, F20-13).
+    fn lock(&self, target: &Path) -> Result<StorageLock, RedesError>;
+
+    /// The size of `path` in bytes.
+    fn len(&self, path: &Path) -> io::Result<u64> {
+        self.open(path)?.seek(io::SeekFrom::End(0))
+    }
+
+    /// The whole of `path`.
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        let mut bytes = Vec::new();
+        self.open(path)?.read_to_end(&mut bytes)?;
+        Ok(bytes)
+    }
+
+    /// The whole of `path` as UTF-8 text.
+    fn read_to_string(&self, path: &Path) -> io::Result<String> {
+        String::from_utf8(self.read(path)?).map_err(|e| io::Error::new(ErrorKind::InvalidData, e))
+    }
+
+    /// Writes `bytes` as the whole of `path` (see [`Storage::write_with`]).
+    fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+        self.write_with(path, &mut |w: &mut dyn Write| w.write_all(bytes))
+    }
+}
+
+/// Held until dropped: see [`Storage::lock`].
+#[derive(Debug)]
+pub struct StorageLock {
+    _file: Option<FileLock>,
+}
+
+/// The folder a stored path lives in, with the current one as `.`.
+fn folder_of(path: &Path) -> &Path {
+    current_as_dot(path.parent().unwrap_or(Path::new("")))
+}
+
+fn current_as_dot(dir: &Path) -> &Path {
+    if dir.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        dir
+    }
+}
+
+/// The files on the disk: written by temporary and rename (`atomic_file`), locked with a lock
+/// file beside the target.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DiskStorage;
+
+impl Storage for DiskStorage {
+    fn open(&self, path: &Path) -> io::Result<Box<dyn StoredFile>> {
+        Ok(Box::new(std::fs::File::open(path)?))
+    }
+
+    fn write_with(&self, path: &Path, write: &mut WriteFn<'_>) -> io::Result<()> {
+        crate::atomic_file::write_atomic_streamed(path, |w| write(w))
+    }
+
+    fn entries(&self, dir: &Path) -> io::Result<Vec<PathBuf>> {
+        Ok(std::fs::read_dir(current_as_dot(dir))?
+            .flatten()
+            .map(|entry| entry.path())
+            .collect())
+    }
+
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        std::fs::remove_file(path)
+    }
+
+    fn exists(&self, path: &Path) -> bool {
+        path.exists()
+    }
+
+    fn is_file(&self, path: &Path) -> bool {
+        path.is_file()
+    }
+
+    fn lock(&self, target: &Path) -> Result<StorageLock, RedesError> {
+        Ok(StorageLock {
+            _file: Some(FileLock::acquire(target, LOCK_TIMEOUT)?),
+        })
+    }
+
+    fn len(&self, path: &Path) -> io::Result<u64> {
+        std::fs::metadata(path).map(|m| m.len())
+    }
+}
+
+/// Files held in memory under their paths: a save, an export or a library without the disk.
+#[derive(Debug, Default)]
+pub struct MemoryStorage {
+    files: Mutex<BTreeMap<PathBuf, Arc<[u8]>>>,
+}
+
+impl MemoryStorage {
+    pub fn new() -> MemoryStorage {
+        MemoryStorage::default()
+    }
+
+    /// Adds `bytes` as the file `path`.
+    pub fn with(self, path: impl Into<PathBuf>, bytes: impl Into<Vec<u8>>) -> MemoryStorage {
+        self.put(path.into(), bytes.into());
+        self
+    }
+
+    /// The content of `path`, if it is there.
+    pub fn get(&self, path: &Path) -> Option<Vec<u8>> {
+        self.held().get(path).map(|b| b.to_vec())
+    }
+
+    /// Every path held, in order.
+    pub fn paths(&self) -> Vec<PathBuf> {
+        self.held().keys().cloned().collect()
+    }
+
+    fn put(&self, path: PathBuf, bytes: Vec<u8>) {
+        self.held().insert(path, Arc::from(bytes));
+    }
+
+    fn held(&self) -> std::sync::MutexGuard<'_, BTreeMap<PathBuf, Arc<[u8]>>> {
+        self.files.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+fn not_found(path: &Path) -> io::Error {
+    io::Error::new(ErrorKind::NotFound, format!("no existe {}", path.display()))
+}
+
+impl Storage for MemoryStorage {
+    fn open(&self, path: &Path) -> io::Result<Box<dyn StoredFile>> {
+        let bytes = self
+            .held()
+            .get(path)
+            .cloned()
+            .ok_or_else(|| not_found(path))?;
+        Ok(Box::new(Cursor::new(bytes)))
+    }
+
+    fn write_with(&self, path: &Path, write: &mut WriteFn<'_>) -> io::Result<()> {
+        let mut bytes = Vec::new();
+        write(&mut bytes)?;
+        self.put(path.to_path_buf(), bytes);
+        Ok(())
+    }
+
+    fn entries(&self, dir: &Path) -> io::Result<Vec<PathBuf>> {
+        let dir = current_as_dot(dir);
+        Ok(self
+            .held()
+            .keys()
+            .filter(|p| folder_of(p) == dir)
+            .cloned()
+            .collect())
+    }
+
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        self.held()
+            .remove(path)
+            .map(|_| ())
+            .ok_or_else(|| not_found(path))
+    }
+
+    fn exists(&self, path: &Path) -> bool {
+        self.is_file(path)
+    }
+
+    fn is_file(&self, path: &Path) -> bool {
+        self.held().contains_key(path)
+    }
+
+    fn lock(&self, _target: &Path) -> Result<StorageLock, RedesError> {
+        Ok(StorageLock { _file: None })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn memory_storage_keeps_what_it_is_given_without_the_disk() {
+        let storage = MemoryStorage::new().with("a/uno.redes", b"uno".to_vec());
+        storage.write(Path::new("a/dos.json"), b"dos").unwrap();
+        storage.write(Path::new("tres.json"), b"tres").unwrap();
+        assert_eq!(storage.read(Path::new("a/dos.json")).unwrap(), b"dos");
+        assert_eq!(
+            storage.read_to_string(Path::new("a/uno.redes")).unwrap(),
+            "uno"
+        );
+        assert_eq!(storage.len(Path::new("tres.json")).unwrap(), 4);
+        assert!(storage.exists(Path::new("tres.json")));
+        assert!(storage.is_file(Path::new("a/uno.redes")));
+        let mut in_a = storage.entries(Path::new("a")).unwrap();
+        in_a.sort();
+        assert_eq!(
+            in_a,
+            vec![PathBuf::from("a/dos.json"), PathBuf::from("a/uno.redes")]
+        );
+        let here = vec![PathBuf::from("tres.json")];
+        assert_eq!(storage.entries(Path::new("")).unwrap(), here);
+        assert_eq!(storage.entries(Path::new(".")).unwrap(), here);
+        storage.remove(Path::new("a/uno.redes")).unwrap();
+        assert_eq!(storage.get(Path::new("a/uno.redes")), None);
+        let missing = storage.read(Path::new("a/uno.redes")).unwrap_err();
+        assert_eq!(missing.kind(), ErrorKind::NotFound);
+        assert!(storage.remove(Path::new("nada")).is_err());
+        assert!(!storage.exists(Path::new("nada")));
+        assert!(storage.lock(Path::new("a/dos.json")).is_ok());
+    }
+
+    #[test]
+    fn a_failed_write_leaves_the_old_content() {
+        let storage = MemoryStorage::new().with("x.json", b"viejo".to_vec());
+        let failed = storage.write_with(Path::new("x.json"), &mut |w: &mut dyn Write| {
+            w.write_all(b"nuevo a medias")?;
+            Err(io::Error::other("corte"))
+        });
+        assert!(failed.is_err());
+        assert_eq!(storage.get(Path::new("x.json")).unwrap(), b"viejo");
+        assert_eq!(storage.paths(), vec![PathBuf::from("x.json")]);
+    }
+
+    #[test]
+    fn an_invalid_utf8_file_is_invalid_data() {
+        let storage = MemoryStorage::new().with("x.txt", vec![0xff, 0xfe]);
+        let err = storage.read_to_string(Path::new("x.txt")).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::InvalidData);
+    }
+}

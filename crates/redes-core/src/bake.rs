@@ -386,8 +386,16 @@ pub struct LoadedRecipe {
 impl LoadedRecipe {
     /// Reads `X.receta.json`, its script `X.py` and the shared driver next to them.
     pub fn load(contract: &Path) -> Result<LoadedRecipe, RedesError> {
+        LoadedRecipe::load_from(&crate::storage::DiskStorage, contract)
+    }
+
+    /// [`LoadedRecipe::load`] from `storage` (F15-08b, D61).
+    pub fn load_from(
+        storage: &dyn crate::storage::Storage,
+        contract: &Path,
+    ) -> Result<LoadedRecipe, RedesError> {
         LoadedRecipe::load_with(contract, &|path: &Path| {
-            std::fs::read(path).map_err(|e| RedesError::io_at(path, &e))
+            storage.read(path).map_err(|e| RedesError::io_at(path, &e))
         })
     }
 
@@ -3702,5 +3710,33 @@ mod tests {
     fn a_contract_must_be_named_after_its_script() {
         let err = LoadedRecipe::load(Path::new("tools/blender/build_manhole.json")).unwrap_err();
         assert_eq!(err.code(), crate::error::ErrorCode::RecipeInvalid, "{err}");
+    }
+
+    /// F15-08b: a recipe loads from a storage without the disk, byte for byte as from the disk,
+    /// and a missing script names its path.
+    #[test]
+    fn a_recipe_loads_from_a_storage_without_the_disk() {
+        let on_disk = repo_recipe();
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/blender");
+        let mut storage = crate::storage::MemoryStorage::new();
+        for entry in std::fs::read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_file() {
+                let name = Path::new("recetas").join(path.file_name().unwrap());
+                storage = storage.with(name, std::fs::read(&path).unwrap());
+            }
+        }
+        let contract = Path::new("recetas/build_manhole.receta.json");
+        let in_memory = LoadedRecipe::load_from(&storage, contract).unwrap();
+        assert_eq!(in_memory.name, on_disk.name);
+        assert_eq!(in_memory.script, Path::new("recetas/build_manhole.py"));
+        assert_eq!(in_memory.script_bytes, on_disk.script_bytes);
+        assert_eq!(in_memory.driver_bytes, on_disk.driver_bytes);
+        assert_eq!(in_memory.module_bytes, on_disk.module_bytes);
+        let without_script =
+            crate::storage::MemoryStorage::new().with(contract, storage.get(contract).unwrap());
+        let err = LoadedRecipe::load_from(&without_script, contract).unwrap_err();
+        assert_eq!(err.code(), crate::error::ErrorCode::IoNotFound, "{err}");
+        assert!(err.to_string().contains("recetas"), "names the path: {err}");
     }
 }

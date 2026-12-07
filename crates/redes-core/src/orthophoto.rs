@@ -537,7 +537,7 @@ pub fn import_orthophoto(
         app: "ortofoto".into(),
         archivo: source_name,
         formato: "ortofoto".into(),
-        importado_en: crate::base::today(),
+        importado_en: p.import_date(),
         crs: Some(reprojection.source.id.clone()),
         reprojection: incoming.record(),
         epoch: incoming.epoch,

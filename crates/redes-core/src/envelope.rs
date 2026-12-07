@@ -263,8 +263,19 @@ impl Envelope {
         self
     }
 
-    pub fn with_artifact(mut self, kind: &str, path: &str) -> Envelope {
-        let bytes = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    /// Names a file the command wrote, with its size on the disk (0 if it cannot be read).
+    pub fn with_artifact(self, kind: &str, path: &str) -> Envelope {
+        self.with_artifact_in(&crate::storage::DiskStorage, kind, path)
+    }
+
+    /// [`Envelope::with_artifact`] for a file kept in `storage` (F15-08b, D61).
+    pub fn with_artifact_in(
+        mut self,
+        storage: &dyn crate::storage::Storage,
+        kind: &str,
+        path: &str,
+    ) -> Envelope {
+        let bytes = storage.len(std::path::Path::new(path)).unwrap_or(0);
         self.artifacts.push(Artifact {
             kind: kind.into(),
             path: path.into(),
@@ -314,6 +325,19 @@ mod tests {
             serde_json::to_value(&ok).unwrap()["schema"],
             ENVELOPE_SCHEMA
         );
+    }
+
+    /// F15-08b: an artifact's size comes from the storage it was written to; one that is not
+    /// there weighs 0.
+    #[test]
+    fn an_artifact_is_sized_in_its_storage() {
+        let storage = crate::storage::MemoryStorage::new().with("out/x.dxf", vec![0u8; 42]);
+        let env = Envelope::ok("exportar.dxf")
+            .with_artifact_in(&storage, "dxf", "out/x.dxf")
+            .with_artifact_in(&storage, "dxf", "out/falta.dxf");
+        let sizes: Vec<u64> = env.artifacts.iter().map(|a| a.bytes).collect();
+        assert_eq!(sizes, [42, 0]);
+        assert_eq!(env.artifacts[0].path, "out/x.dxf");
     }
 
     #[test]

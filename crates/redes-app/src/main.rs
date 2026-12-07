@@ -305,6 +305,7 @@ impl State {
     fn open(mut project: Project, path: Option<PathBuf>, error_carga: Option<String>) -> State {
         // F15-08: the core reads no environment; D2 decides here whether the journal names anyone.
         project.set_journal_user(redes_core::api::journal_identity(|k| std::env::var(k).ok()));
+        project.set_clock(system_clock());
         let mut cam = Camera::default();
         // Coherente con `canvas_rect` inicial: si no, el primer frame (y cualquier `--snap`)
         // sale con el aspecto de la ventana y el modelo estirado.
@@ -1179,6 +1180,17 @@ fn terrain_hidden_by(args: &[String]) -> bool {
 /// Modes the 3D pass does not draw: while one is on, the painter draws (F21-11).
 fn needs_painter(opts: &Opciones) -> bool {
     opts.corte_x.is_some() || opts.explosion > 0.0 || opts.rayos_x
+}
+
+/// The system's clock for the journal, the remarks and the imports: the core reads none
+/// (F15-08b, D61).
+fn system_clock() -> redes_core::api::Clock {
+    redes_core::api::Clock::Source(|| {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()
+            .map(|d| d.as_secs())
+    })
 }
 
 fn load_project() -> (Project, Option<PathBuf>, Option<String>) {

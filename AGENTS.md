@@ -42,6 +42,8 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
 - El núcleo no lee el entorno: la CLI y la app leen `REDES_JOURNAL_USUARIO` y `REDES_BIBLIOTECA` y se
   lo pasan (D2, F15-08). Las importaciones leen sus archivos por el puerto `Fuentes` (`FuentesDisco` en la CLI
   y la app, `FuentesMemoria` en las pruebas; F15-14d, D55): un adaptador nuevo lee por ese puerto o recibe texto o bytes.
+  Lo que el núcleo guarda y relee pasa por `storage::Storage` (`DiskStorage`, `MemoryStorage`) y la hora la da quien
+  llama con `Project::set_clock` (F15-08b, D61): fuera de `sources`, `storage` y `atomic_file` nadie nombra `std::fs`.
 - Los módulos de `redes-core` dependen hacia abajo (F15-15, D47; F15-15b, D60): el dato que un módulo bajo guarda o lee baja
   de capa (`base`, `screen`, `glb`, `port_frame`, `recipe_params`) y el comportamiento se queda arriba; `tests/module_layers.rs`
   falla con cualquier ciclo nuevo (su lista de aristas conocidas está vacía desde F15-15b).

@@ -15,8 +15,8 @@ fn import_orthophoto(
     let mut report = super::import_orthophoto(p, &FuentesDisco, req)?;
     let photo = p.ortofoto.as_mut().expect("imported");
     let built = photo.pending.take().expect("tiles not saved yet");
-    photo.data = ortho_file::store(project, &built)?;
-    photo.open_beside(project);
+    photo.data = ortho_file::store(&crate::storage::DiskStorage, project, &built)?;
+    photo.open_beside(&crate::storage::DiskStorage, project);
     report.file = Some(photo.data.file.clone());
     Ok(report)
 }

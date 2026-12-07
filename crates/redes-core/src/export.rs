@@ -374,6 +374,22 @@ fn write_dxf(
     solo_aprobados: bool,
     contours: &[DxfContour],
 ) -> Result<usize, RedesError> {
+    let (text, n) = dxf_text(p, solo_aprobados, contours);
+    write_output(path, text.as_bytes())?;
+    Ok(n)
+}
+
+/// Writes an export through the disk `Storage` (F15-08b): whole or not at all, creating its folder.
+fn write_output(path: &Path, bytes: &[u8]) -> Result<(), RedesError> {
+    use crate::storage::Storage;
+    crate::storage::DiskStorage
+        .write(path, bytes)
+        .map_err(|e| RedesError::io(&e))
+}
+
+/// The DXF of the project (only what is approved, with `solo_aprobados`) with `contours` on their
+/// own layers, and how many objects it carries: the export without a file (F15-08b).
+pub fn dxf_text(p: &Project, solo_aprobados: bool, contours: &[DxfContour]) -> (String, usize) {
     let incluido = |borrado: bool, estado: EstadoObjeto| {
         !borrado && (!solo_aprobados || estado == EstadoObjeto::Aprobado)
     };
@@ -449,14 +465,7 @@ fn write_dxf(
     s.push_str("0\nSECTION\n2\nENTITIES\n");
     s.push_str(&d.ent);
     s.push_str("0\nENDSEC\n0\nEOF\n");
-
-    if let Some(dir) = path.parent()
-        && !dir.as_os_str().is_empty()
-    {
-        std::fs::create_dir_all(dir).map_err(|e| RedesError::io(&e))?;
-    }
-    std::fs::write(path, s).map_err(|e| RedesError::io(&e))?;
-    Ok(n)
+    (s, n)
 }
 
 fn cabecera(s: &mut String, d: &Dibujo) {
@@ -1003,6 +1012,13 @@ pub fn export_geojson_in(
     path: &Path,
     to: Option<&crate::crs::Reprojection>,
 ) -> Result<usize, RedesError> {
+    let (text, n) = geojson_text(p, to);
+    write_output(path, text.as_bytes())?;
+    Ok(n)
+}
+
+/// The GeoJSON of [`export_geojson_in`] and how many features it carries, without a file (F15-08b).
+pub fn geojson_text(p: &Project, to: Option<&crate::crs::Reprojection>) -> (String, usize) {
     let xy = |x: f64, y: f64| to.map_or((x, y), |r| r.apply(x, y));
     let mut features = Vec::new();
     for n in p.nodes.iter().filter(|x| !x.deleted) {
@@ -1092,14 +1108,8 @@ pub fn export_geojson_in(
         "crs": { "type": "name", "properties": { "name": to.map_or(p.crs.as_str(), |r| r.target.id.as_str()) } },
         "features": features,
     });
-    if let Some(dir) = path.parent()
-        && !dir.as_os_str().is_empty()
-    {
-        std::fs::create_dir_all(dir).map_err(|e| RedesError::io(&e))?;
-    }
-    std::fs::write(path, serde_json::to_string_pretty(&fc).unwrap_or_default())
-        .map_err(|e| RedesError::io(&e))?;
-    Ok(features.len())
+    let count = features.len();
+    (serde_json::to_string_pretty(&fc).unwrap_or_default(), count)
 }
 
 /// Resumen de revisión para la barra de estado y los informes.
@@ -1124,6 +1134,40 @@ pub fn revision_summary(p: &Project) -> (usize, usize, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// F15-08b: the exports come out as text without a file, and the path wrappers write that very
+    /// text.
+    #[test]
+    fn the_exports_are_text_without_the_disk() {
+        let original = crate::demo::project().unwrap();
+        let (dxf, objects) = dxf_text(&original, false, &[]);
+        assert!(objects > 0);
+        assert!(dxf.starts_with("0\nSECTION\n") && dxf.ends_with("0\nEOF\n"));
+        let mut back = crate::model::Project::new("vuelta", "EPSG:32717");
+        crate::ingest::import_dxf_text(
+            &mut back,
+            &dxf,
+            Path::new("vuelta.dxf"),
+            &crate::ingest::SourceCrs::default(),
+        )
+        .expect("the DXF text reads back");
+        assert_eq!(back.nodes.len() + back.links.len(), objects);
+        let (approved, only) = dxf_text(&original, true, &[]);
+        assert!(only <= objects && approved.len() <= dxf.len());
+
+        let (geojson, features) = geojson_text(&original, None);
+        let doc: serde_json::Value = serde_json::from_str(&geojson).unwrap();
+        assert_eq!(doc["features"].as_array().unwrap().len(), features);
+        assert_eq!(doc["crs"]["properties"]["name"], original.crs.as_str());
+
+        let dir = std::env::temp_dir().join(format!("redes-texto-{}", std::process::id()));
+        let (dxf_path, json_path) = (dir.join("a/x.dxf"), dir.join("b/x.geojson"));
+        assert_eq!(export_dxf(&original, &dxf_path).unwrap(), objects);
+        assert_eq!(export_geojson(&original, &json_path).unwrap(), features);
+        assert_eq!(std::fs::read_to_string(&dxf_path).unwrap(), dxf);
+        assert_eq!(std::fs::read_to_string(&json_path).unwrap(), geojson);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// La ida y vuelta por DXF no pierde familia, subtipo, código ni atributos (F8-01).
     #[test]

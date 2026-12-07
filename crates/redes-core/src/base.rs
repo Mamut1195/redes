@@ -12,7 +12,7 @@ mod terrain_look;
 mod validation_rules;
 pub mod zone;
 
-pub use clock::today;
+pub use clock::Clock;
 pub use command::{Comando, Fingerprint, ImportedFile};
 pub use command_spec::{COMMAND_SPECS, CommandField, CommandSpec, command_spec};
 pub use delivery::{

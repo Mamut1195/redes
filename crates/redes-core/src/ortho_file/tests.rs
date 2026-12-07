@@ -1,4 +1,5 @@
 use super::*;
+use crate::storage::DiskStorage;
 
 fn placement() -> Placement {
     Placement {
@@ -32,9 +33,9 @@ fn temp_project(name: &str) -> PathBuf {
 fn stored(name: &str, image: RgbaImage) -> (PathBuf, OrthoStore) {
     let project = temp_project(name);
     let built = build_pyramid(image, placement()).unwrap();
-    let cited = store(&project, &built).unwrap();
+    let cited = store(&DiskStorage, &project, &built).unwrap();
     let path = path_beside(&project, &cited.blake3);
-    let store = OrthoStore::open(&path, &cited.blake3).unwrap();
+    let store = OrthoStore::open(&DiskStorage, &path, &cited.blake3).unwrap();
     (project, store)
 }
 
@@ -168,9 +169,9 @@ fn halving_weights_the_colour_by_alpha() {
 fn a_damaged_or_foreign_file_is_refused() {
     let project = temp_project("danada");
     let built = build_pyramid(labelled(300, 300, 200), placement()).unwrap();
-    let cited = store(&project, &built).unwrap();
+    let cited = store(&DiskStorage, &project, &built).unwrap();
     let path = path_beside(&project, &cited.blake3);
-    let err = OrthoStore::open(&path, &"0".repeat(64)).unwrap_err();
+    let err = OrthoStore::open(&DiskStorage, &path, &"0".repeat(64)).unwrap_err();
     assert!(
         err.code() == crate::error::ErrorCode::OrthophotoInvalid
             && err.to_string().contains("otra ortofoto"),
@@ -180,7 +181,7 @@ fn a_damaged_or_foreign_file_is_refused() {
     let last = bytes.len() - 10;
     bytes[last] ^= 0x55;
     std::fs::write(&path, &bytes).unwrap();
-    let store = OrthoStore::open(&path, &cited.blake3).expect("the index is intact");
+    let store = OrthoStore::open(&DiskStorage, &path, &cited.blake3).expect("the index is intact");
     let damaged = (0..store.index.levels[0].tiles_x * store.index.levels[0].tiles_y)
         .map(|i| PhotoTile {
             level: 0,
@@ -198,10 +199,10 @@ fn a_damaged_or_foreign_file_is_refused() {
     );
     bytes[60] ^= 0x55;
     std::fs::write(&path, &bytes).unwrap();
-    let err = OrthoStore::open(&path, &cited.blake3).unwrap_err();
+    let err = OrthoStore::open(&DiskStorage, &path, &cited.blake3).unwrap_err();
     assert!(err.to_string().contains("dañado"), "{err}");
     std::fs::remove_file(&path).unwrap();
-    let err = OrthoStore::open(&path, &cited.blake3).unwrap_err();
+    let err = OrthoStore::open(&DiskStorage, &path, &cited.blake3).unwrap_err();
     assert!(err.to_string().contains("falta el archivo"), "{err}");
 }
 
@@ -225,21 +226,53 @@ fn the_coarse_image_samples_the_photo_in_linear_light() {
 fn stale_files_go_and_a_copy_lands_beside_another_project() {
     let project = temp_project("copia");
     let a = store(
+        &DiskStorage,
         &project,
         &build_pyramid(labelled(300, 300, 300), placement()).unwrap(),
     )
     .unwrap();
     let b = store(
+        &DiskStorage,
         &project,
         &build_pyramid(labelled(300, 300, 100), placement()).unwrap(),
     )
     .unwrap();
-    remove_stale(&project, Some(&b.blake3));
+    remove_stale(&DiskStorage, &project, Some(&b.blake3));
     assert!(!path_beside(&project, &a.blake3).exists());
     assert!(path_beside(&project, &b.blake3).exists());
     let other = temp_project("copia-destino").with_file_name("q.redes");
     let from = path_beside(&project, &b.blake3);
-    let name = place_beside(&other, &b, Some(&from)).expect("copied");
+    let name = place_beside(&DiskStorage, &other, &b, Some(&from)).expect("copied");
     assert_eq!(name, file_name(&other, &b.blake3));
-    assert!(OrthoStore::open(&path_beside(&other, &b.blake3), &b.blake3).is_ok());
+    assert!(OrthoStore::open(&DiskStorage, &path_beside(&other, &b.blake3), &b.blake3).is_ok());
+}
+
+/// F15-08b: the pyramid is written, opened, read tile by tile, copied and cleaned in a storage
+/// without the disk.
+#[test]
+fn the_pyramid_lives_in_a_storage_without_the_disk() {
+    use crate::storage::Storage;
+    let storage = crate::storage::MemoryStorage::new();
+    let project = Path::new("obra/p.redes");
+    let built = build_pyramid(labelled(600, 300, 500), placement()).unwrap();
+    let cited = store(&storage, project, &built).unwrap();
+    let path = path_beside(project, &cited.blake3);
+    assert_eq!(storage.len(&path).unwrap(), cited.bytes);
+    let opened = OrthoStore::open(&storage, &path, &cited.blake3).unwrap();
+    let root = opened.index.root();
+    let tile = opened
+        .read_tile(root)
+        .unwrap()
+        .expect("the root has pixels");
+    assert_eq!(tile.dimensions(), (SLOT_PX, SLOT_PX));
+    let other = Path::new("copia/q.redes");
+    let name = place_beside(&storage, other, &cited, Some(&path)).expect("copied");
+    assert_eq!(name, file_name(other, &cited.blake3));
+    assert_eq!(
+        storage.get(&path_beside(other, &cited.blake3)),
+        storage.get(&path)
+    );
+    remove_stale(&storage, project, None);
+    assert!(!storage.exists(&path));
+    assert!(storage.exists(&path_beside(other, &cited.blake3)));
 }

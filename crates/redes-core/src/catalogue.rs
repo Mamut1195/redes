@@ -218,7 +218,7 @@ pub fn import_catalogue_text(
         app: catalogue.manufacturer.clone(),
         archivo: origin.display().to_string(),
         formato: "catalogo".into(),
-        importado_en: crate::base::today(),
+        importado_en: p.import_date(),
         ..Default::default()
     });
     p.catalogos.push(AssignedCatalogue {

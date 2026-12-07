@@ -1720,7 +1720,7 @@ fn record_plan_source(
             proyecto.fuente_archivo.clone()
         },
         formato: "plan".into(),
-        importado_en: today(),
+        importado_en: p.import_date(),
         crs: Some(incoming.reprojection.source.id.clone()),
         reprojection: incoming.record(),
         epoch: incoming.epoch,
@@ -1987,7 +1987,7 @@ fn import_dxf_into(
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or_default(),
         formato: "dxf".into(),
-        importado_en: today(),
+        importado_en: p.import_date(),
         crs: Some(incoming.reprojection.source.id.clone()),
         reprojection: incoming.record(),
         epoch: incoming.epoch,
@@ -2468,8 +2468,6 @@ fn dxf_pairs(text: &str) -> Vec<(String, String)> {
     out
 }
 
-use crate::base::today;
-
 #[cfg(test)]
 mod tests {
     /// RD-T4: the corners of the extent are a shortcut; a corner outside while every point is
@@ -2530,6 +2528,7 @@ mod tests {
         // F15-08: the plan goes in as text; no file is written or read.
         let text = serde_json::to_string(&plan).unwrap();
         let mut p = Project::new("x", "EPSG:32717");
+        p.set_clock(crate::base::Clock::Fixed(1_796_651_109));
         let origin = Path::new("entrega/p.json");
         let rep = import_plan_text(
             &mut p,
@@ -2544,6 +2543,10 @@ mod tests {
         assert_eq!(rep.puntos_terreno, 3);
         assert!(p.links[0].datos.contains_key("caudal"));
         assert_eq!(p.fuentes[0].archivo, origin.display().to_string());
+        assert_eq!(
+            p.fuentes[0].importado_en, "2026-12-07",
+            "the caller's clock"
+        );
     }
 
     /// D10: solo `redes.plan/1`. Un `/2` o uno futuro dan `E_FMT_VERSION` y no tocan el proyecto;
@@ -2708,13 +2711,6 @@ mod tests {
         let t2 = p.link_by_code("T2").unwrap();
         assert_eq!(t2.height_reference(), None);
         assert_eq!(t2.cotas_trazado(), Some((100.0, 99.0)));
-    }
-
-    #[test]
-    fn la_fecha_tiene_forma_iso() {
-        let d = today();
-        assert_eq!(d.len(), 10);
-        assert_eq!(&d[4..5], "-");
     }
 
     /// F15-05b: the `DATOS|` body keeps a source that holds `=`, and leaves out a value that is

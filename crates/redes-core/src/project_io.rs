@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 use crate::base::SCHEMA_VERSION;
 use crate::model::Project;
+use crate::storage::{DiskStorage, Storage};
 
 pub const EXT: &str = "redes";
 
@@ -21,19 +22,25 @@ pub const EXT: &str = "redes";
 ///
 /// No hay autoguardado: solo se llama cuando el usuario pulsa Guardar o desde la CLI.
 pub fn save(p: &Project, path: &Path) -> Result<(), RedesError> {
+    save_in(&DiskStorage, p, path)
+}
+
+/// [`save`] into `storage` (F15-08b, D61): the `.redes` and its sidecar files, without the disk
+/// when `storage` is a [`crate::storage::MemoryStorage`].
+pub fn save_in(storage: &dyn Storage, p: &Project, path: &Path) -> Result<(), RedesError> {
     // Blindaje: `serde_json` escribe `null` para NaN/infinito y el archivo deja de poder abrirse.
     // Se rechaza antes de tocar el disco.
     validar_finito(p)?;
     let stored = p
         .surfaces()
-        .map(|(t, _)| crate::terrain_file::store(path, t))
+        .map(|(t, _)| crate::terrain_file::store(storage, path, t))
         .collect::<Result<Vec<_>, _>>()?;
     let photo_name = match p.ortofoto.as_ref() {
         Some(o) => match &o.pending {
-            Some(built) => Some(crate::ortho_file::store(path, built)?.file),
+            Some(built) => Some(crate::ortho_file::store(storage, path, built)?.file),
             None => {
                 let opened_at = o.store.as_ref().map(|s| s.path.as_path());
-                crate::ortho_file::place_beside(path, &o.data, opened_at)
+                crate::ortho_file::place_beside(storage, path, &o.data, opened_at)
             }
         },
         None => None,
@@ -42,18 +49,30 @@ pub fn save(p: &Project, path: &Path) -> Result<(), RedesError> {
         crate::ortho_file::naming(photo_name, || serde_json::to_string_pretty(p))
     })
     .map_err(|e| redes_err!(FormatParse, "{e}"))?;
-    crate::atomic_file::write_atomic(path, json.as_bytes()).map_err(|e| RedesError::io(&e))?;
-    crate::terrain_file::remove_stale(path, &stored);
-    crate::ortho_file::remove_stale(path, p.ortofoto.as_ref().map(|o| o.data.blake3.as_str()));
+    storage
+        .write(path, json.as_bytes())
+        .map_err(|e| RedesError::io(&e))?;
+    crate::terrain_file::remove_stale(storage, path, &stored);
+    let photo = p.ortofoto.as_ref().map(|o| o.data.blake3.as_str());
+    crate::ortho_file::remove_stale(storage, path, photo);
     Ok(())
 }
 
 /// Writes the pyramid cache of an opened project's surfaces, once the app has built them in the
 /// background: the next opening reads them instead of building them again.
 pub fn store_pyramid_cache(path: &Path, p: &Project) -> Result<(), RedesError> {
+    store_pyramid_cache_in(&DiskStorage, path, p)
+}
+
+/// [`store_pyramid_cache`] into `storage`.
+pub fn store_pyramid_cache_in(
+    storage: &dyn Storage,
+    path: &Path,
+    p: &Project,
+) -> Result<(), RedesError> {
     for (t, _) in p.surfaces() {
         if let (Some(stored), Some(pyramid)) = (&t.stored, t.pyramid()) {
-            crate::terrain_file::store_pyramid(path, stored, pyramid)?;
+            crate::terrain_file::store_pyramid(storage, path, stored, pyramid)?;
         }
     }
     Ok(())
@@ -137,7 +156,14 @@ fn schema_of(text: &str) -> String {
 /// reventar más adelante (revisión adversarial D-03, D-04, D-07, D-08). The text is parsed once;
 /// only when it does not read as a project is its `schema` looked at for a better error.
 pub fn load(path: &Path) -> Result<Project, RedesError> {
-    let text = std::fs::read_to_string(path).map_err(|e| RedesError::io(&e))?;
+    load_from(&DiskStorage, path)
+}
+
+/// [`load`] from `storage` (F15-08b, D61).
+pub fn load_from(storage: &dyn Storage, path: &Path) -> Result<Project, RedesError> {
+    let text = storage
+        .read_to_string(path)
+        .map_err(|e| RedesError::io(&e))?;
     let mut p: Project = match serde_json::from_str(&text) {
         Ok(p) => p,
         Err(e) => {
@@ -151,12 +177,12 @@ pub fn load(path: &Path) -> Result<Project, RedesError> {
     p.check_surface_names()?;
     p.promote_single_surface();
     for t in p.terrain.iter_mut().chain(p.other_surfaces.iter_mut()) {
-        crate::terrain_file::load_into(path, t)?;
+        crate::terrain_file::load_into(storage, path, t)?;
     }
     // A missing or damaged orthophoto file does not stop the project: it opens without the photo
     // and `problem` says why (F21-03).
     if let Some(photo) = p.ortofoto.as_mut() {
-        photo.open_beside(path);
+        photo.open_beside(storage, path);
     }
     // Tampoco los de búsqueda del proyecto (F14-01).
     p.reindexar();
@@ -228,12 +254,16 @@ fn validar_identidad(p: &mut Project) -> Result<(), RedesError> {
 
 /// Busca un `*.redes` subiendo por el árbol de directorios.
 pub fn find_upwards(start: &Path) -> Option<PathBuf> {
+    find_upwards_in(&DiskStorage, start)
+}
+
+/// [`find_upwards`] in `storage`.
+pub fn find_upwards_in(storage: &dyn Storage, start: &Path) -> Option<PathBuf> {
     let mut dir = Some(start);
     while let Some(d) = dir {
-        if let Ok(rd) = std::fs::read_dir(d) {
-            let mut hits: Vec<PathBuf> = rd
-                .filter_map(|e| e.ok())
-                .map(|e| e.path())
+        if let Ok(entries) = storage.entries(d) {
+            let mut hits: Vec<PathBuf> = entries
+                .into_iter()
                 .filter(|p| p.extension().map(|x| x == EXT).unwrap_or(false))
                 .collect();
             hits.sort();
@@ -248,6 +278,49 @@ pub fn find_upwards(start: &Path) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    /// F15-08b: a project with its terrain saves to and opens from memory, sidecars included,
+    /// and a second save with another terrain removes the stale ones.
+    #[test]
+    fn a_project_saves_and_opens_without_the_disk() {
+        use crate::storage::{MemoryStorage, Storage};
+        use std::path::Path;
+        let storage = MemoryStorage::new();
+        let path = Path::new("obra/cadena.redes");
+        let mut p = crate::demo_cadena::cadena().unwrap();
+        super::save_in(&storage, &p, path).unwrap();
+        let names: Vec<String> = storage
+            .paths()
+            .iter()
+            .map(|q| q.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        assert!(names.iter().any(|n| n == "cadena.redes"), "{names:?}");
+        assert!(
+            names.iter().any(|n| n.ends_with(".redes-terreno")),
+            "{names:?}"
+        );
+        assert_eq!(
+            super::find_upwards_in(&storage, Path::new("obra")),
+            Some(path.to_path_buf())
+        );
+        let back = super::load_from(&storage, path).unwrap();
+        assert_eq!(back.count(), p.count());
+        let (a, b) = (p.terrain.as_ref().unwrap(), back.terrain.as_ref().unwrap());
+        assert_eq!((&a.points, &a.tris), (&b.points, &b.tris));
+
+        let terrain_files = |s: &MemoryStorage| {
+            s.paths()
+                .into_iter()
+                .filter(|q| q.to_string_lossy().ends_with(".redes-terreno"))
+                .count()
+        };
+        p.terrain.as_mut().unwrap().points[0].z += 1.0;
+        super::save_in(&storage, &p, path).unwrap();
+        assert_eq!(terrain_files(&storage), 1, "the old terrain file goes");
+        let missing = super::load_from(&storage, Path::new("otra.redes")).unwrap_err();
+        assert_eq!(missing.code(), crate::error::ErrorCode::IoNotFound);
+        assert!(!storage.exists(Path::new("otra.redes")));
+    }
+
     /// Un NaN no puede llegar al disco: `serde_json` lo escribe como `null` y el proyecto deja de
     /// abrirse. `save` debe rechazarlo y no tocar el archivo.
     #[test]

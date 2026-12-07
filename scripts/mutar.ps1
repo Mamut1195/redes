@@ -1919,7 +1919,7 @@ $mutaciones = @(
     @{
         Nombre = "compartida-sin-cerrojo"
         Archivo = "crates/redes-core/src/biblioteca.rs"
-        Patron = 'let _lock = crate::atomic_file::FileLock::acquire\(path, crate::atomic_file::LOCK_TIMEOUT\)\?;'
+        Patron = 'let _lock = storage\.lock\(path\)\?;'
         Reemplazo = 'let _lock = ();'
         Prueba = "concurrent_publishers_keep_each_others_pieces"
         Paquete = "redes-core"
@@ -1928,7 +1928,7 @@ $mutaciones = @(
     @{
         Nombre = "compartida-sin-releer"
         Archivo = "crates/redes-core/src/biblioteca.rs"
-        Patron = 'let mut manifest = Biblioteca::cargar\(path\)\?;\r?\n        change\(&mut manifest\);'
+        Patron = 'let mut manifest = Biblioteca::cargar_de\(storage, path\)\?;\r?\n        change\(&mut manifest\);'
         Reemplazo = "let mut manifest = Biblioteca::default();`n        change(&mut manifest);"
         Prueba = "concurrent_publishers_keep_each_others_pieces"
         Paquete = "redes-core"
@@ -2659,7 +2659,7 @@ $mutaciones = @(
     @{
         Nombre = "ortofoto-no-se-abre-al-cargar"
         Archivo = "crates/redes-core/src/project_io.rs"
-        Patron = 'photo\.open_beside\(path\);'
+        Patron = 'photo\.open_beside\(storage, path\);'
         Reemplazo = ''
         Prueba = "the_photo_survives_save_load_and_a_copy_elsewhere"
         Que = "al abrir el proyecto no se abre el archivo de la ortofoto (F21-03)"
@@ -3980,8 +3980,8 @@ $mutaciones = @(
     @{
         Nombre = "observacion-cierre-sin-autor"
         Archivo = "crates/redes-core/src/revision.rs"
-        Patron = 'cerrar\(o, cierre, revision, author\);'
-        Reemplazo = 'cerrar(o, cierre, revision, None);'
+        Patron = 'cerrar\(o, cierre, revision, author, now\);'
+        Reemplazo = 'cerrar(o, cierre, revision, None, now);'
         Prueba = "the_injected_user_signs_the_journal_and_the_remarks"
         Que = "cerrar una observacion sin el autor que el llamador inyecto (F15-08)"
     }
@@ -4186,9 +4186,65 @@ $mutaciones = @(
         Que = "reimportar con una tolerancia negativa o sin numero (F15-14d)"
     },
     @{
+        Nombre = "reloj-fijo-sin-hora"
+        Archivo = "crates/redes-core/src/base/clock.rs"
+        Patron = 'Clock::Fixed\(secs\) => Some\(secs\),'
+        Reemplazo = 'Clock::Fixed(_) => None,'
+        Prueba = "a_fixed_clock_gives_its_date_and_time_in_utc"
+        Que = "un reloj fijo que no da la hora (F15-08b, D61)"
+    },
+    @{
+        Nombre = "reloj-bisiesto-por-cuatro"
+        Archivo = "crates/redes-core/src/base/clock.rs"
+        Patron = '\(year % 4 == 0 && year % 100 != 0\) \|\| year % 400 == 0'
+        Reemplazo = 'year % 4 == 0'
+        Prueba = "leap_days_and_year_ends_fall_where_the_calendar_puts_them"
+        Que = "tomar 2100 por bisiesto en la fecha del reloj (F15-08b)"
+    },
+    @{
+        Nombre = "journal-sin-reloj-de-quien-llama"
+        Archivo = "crates/redes-core/src/model.rs"
+        Patron = 'cuando: self\.clock\.utc_timestamp\(\),'
+        Reemplazo = 'cuando: None,'
+        Prueba = "el_journal_registra_usuario_y_fecha"
+        Que = "el journal sin la hora del reloj que dio quien llama (F15-08b, D61)"
+    },
+    @{
+        Nombre = "importacion-sin-fecha"
+        Archivo = "crates/redes-core/src/model.rs"
+        Patron = 'self\.clock\.utc_date\(\)\.unwrap_or_default\(\)'
+        Reemplazo = 'String::new()'
+        Prueba = "el_journal_registra_usuario_y_fecha"
+        Que = "las importaciones sin la fecha del reloj de quien llama (F15-08b)"
+    },
+    @{
+        Nombre = "almacen-memoria-escribe-a-medias"
+        Archivo = "crates/redes-core/src/storage.rs"
+        Patron = 'write\(&mut bytes\)\?;'
+        Reemplazo = 'let _ = write(&mut bytes);'
+        Prueba = "a_failed_write_leaves_the_old_content"
+        Que = "un guardado en memoria que falla deja el archivo a medias (F15-08b)"
+    },
+    @{
+        Nombre = "terreno-viejo-no-se-borra-en-el-almacen"
+        Archivo = "crates/redes-core/src/terrain_file.rs"
+        Patron = 'let _ = storage\.remove\(&entry\);'
+        Reemplazo = 'let _ = &entry;'
+        Prueba = "a_project_saves_and_opens_without_the_disk"
+        Que = "guardar sin quitar del almacen el archivo del terreno anterior (F15-08b)"
+    },
+    @{
+        Nombre = "dxf-texto-sin-fin"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = 's\.push_str\("0\\nENDSEC\\n0\\nEOF\\n"\);\r?\n    \(s, n\)'
+        Reemplazo = '(s, n)'
+        Prueba = "the_exports_are_text_without_the_disk"
+        Que = "el DXF en texto sin cerrar la seccion ni el archivo (F15-08b)"
+    },
+    @{
         Nombre = "ortofoto-pendiente-sin-escribir"
         Archivo = "crates/redes-core/src/project_io.rs"
-        Patron = 'Some\(crate::ortho_file::store\(path, built\)\?\.file\)'
+        Patron = 'Some\(crate::ortho_file::store\(storage, path, built\)\?\.file\)'
         Reemplazo = '{ let _ = built; Some(o.data.file.clone()) }'
         Prueba = "the_save_writes_the_tiles_an_import_left_in_memory"
         Que = "guardar el proyecto sin escribir las teselas de la ortofoto importada (F15-14d)"
