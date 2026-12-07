@@ -24,9 +24,17 @@ pub(crate) fn panel(s: &State) -> El {
     }
 }
 
+/// The inspector's title: the selected object's code, with a key a `--tree` capture finds.
+fn selected_code(code: &str) -> El {
+    text(code.to_string())
+        .font(type_::TITLE)
+        .color(OK)
+        .key("inspector-codigo")
+}
+
 fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
     right = right
-        .child(text(n.code.clone()).font(type_::TITLE).color(OK))
+        .child(selected_code(&n.code))
         .child(kv("familia", family_label(&n.family).to_string()))
         .child(kv("subtipo", n.ty.clone()))
         .child(kv("estado", n.estado.key().to_string()))
@@ -209,7 +217,7 @@ fn sheet_rows(rows: &[SheetRow], prefix: &str) -> Vec<El> {
 fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
     let code_p = l.code.clone();
     right = right
-        .child(text(l.code.clone()).font(type_::TITLE).color(OK))
+        .child(selected_code(&l.code))
         .child(kv("familia", family_label(&l.family).to_string()))
         .child(kv("subtipo", l.ty.clone()))
         .child(kv("estado", l.estado.key().to_string()))

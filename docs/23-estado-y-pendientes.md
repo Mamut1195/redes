@@ -750,7 +750,7 @@ Por dónde seguir:
    repartir por archivos: 05b toca la CLI y la ingesta; 13d y 02 tocan casi todo el núcleo (mejor
    solos y al final).
 3. Capturas pendientes del consejo: `out/rd-i2/`, `out/rd-i3-i5-i7/`, `out/rd-i8-m5-f15-11b/`,
-   `out/rd-m7/`, `out/f15-09/`, `out/rd-i7b-i7c-m10/`, `out/f15-14c/`, `out/f15-14e/`, `out/f15-11d/`, `out/f18-03/` (sus LEEME dicen
+   `out/rd-m7/`, `out/f15-09/`, `out/rd-i7b-i7c-m10/`, `out/f15-14c/`, `out/f15-14e/`, `out/f15-11d/`, `out/f18-03/`, `out/f18-05/` (sus LEEME dicen
    «pendiente del consejo»; en `f15-14e` decidir si el pozo piloto necesita anclas genéricas
    `entrada`/`salida`).
 4. Seguimientos: RD-I7d, RD-I7e, RD-M10b; `W_GLB_PESADO` aún recomienda `--gpu3d`; los avisos
@@ -768,6 +768,10 @@ Por dónde seguir:
    ratificar** (la fuente de un atributo es la entrega de red, la única que haya). La regla `longitud` de
    `redes validar` ya lee `datos.longitud_origen`, la clave que escribe la skill de ingesta (F18-03b,
    07/12).
+   F18-05 (teclado y capturas con selección) hecho el 07/12: las flechas giran la vista (← → 15°,
+   ↑ ↓ 5°) y el aviso de Foco lo dice con la misma constante; `--seleccion <código>` selecciona un
+   nodo o tramo en cualquier escena (después de ella) y un código que no existe corta con salida 2
+   sin captura. Sin decisión nueva (D66 sigue libre).
 6. Al cerrar cada jornada, poner al día docs/02.
 
 

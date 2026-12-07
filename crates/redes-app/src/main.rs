@@ -25,6 +25,7 @@ mod detail;
 mod gpu3d;
 mod gpu_choice;
 mod inspector;
+mod keyboard;
 mod modelos;
 mod observaciones;
 mod ortho_gpu;
@@ -954,7 +955,10 @@ impl State {
         self.opts.explosion = 0.0;
         self.opts.corte_x = None;
         self.fitted = true;
-        self.aviso = Some("Foco: rueda para acercar, Flechas para girar".into());
+        self.aviso = Some(format!(
+            "Foco: rueda para acercar, {}",
+            keyboard::ARROWS_HINT
+        ));
         self.rebuild();
     }
 
@@ -2948,8 +2952,23 @@ fn main() {
     if let Some(code) = banco_terreno::run_if_requested() {
         std::process::exit(code);
     }
-    let spec = AppSpec {
+    // Closing or quitting waits for a save in flight, so the file is never left behind.
+    let app = rune::App::new(app_spec())
+        .on_close(|s: &mut State, _: &mut Tx| s.finish_saving())
+        .on_quit(|s: &mut State, _: &mut Tx| s.finish_saving());
+    if gpu3d::wanted() {
+        app.compositor(gpu3d::Compositor3d::new()).run();
+    } else {
+        app.run();
+    }
+}
+
+/// The window: its state, view, scenes, keys and the work it does on its own (saves, adapter).
+fn app_spec() -> AppSpec<State> {
+    AppSpec {
+        // Runs after the `--scene`, so `--seleccion` selects in any scene (F18-05).
         setup: Some(|s: &mut State, wake: rune::Waker| {
+            snapshot_scenes::select_requested_or_exit(s);
             s.saver.set_waker(Arc::clone(&wake));
             wake_when_no_adapter_came(s, wake);
         }),
@@ -2957,17 +2976,9 @@ fn main() {
             let saved = s.take_finished_save();
             s.check_adapter(seconds) || saved
         }),
+        on_key: Some(keyboard::on_key),
         scenes: snapshot_scenes::SCENES,
         ..AppSpec::new("Redes — visor 3D", (1280.0, 800.0), State::new, view)
-    };
-    // Closing or quitting waits for a save in flight, so the file is never left behind.
-    let app = rune::App::new(spec)
-        .on_close(|s: &mut State, _: &mut Tx| s.finish_saving())
-        .on_quit(|s: &mut State, _: &mut Tx| s.finish_saving());
-    if gpu3d::wanted() {
-        app.compositor(gpu3d::Compositor3d::new()).run();
-    } else {
-        app.run();
     }
 }
 

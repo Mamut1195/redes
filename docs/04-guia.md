@@ -56,6 +56,7 @@ Dentro del visor:
 | Acción | Cómo |
 |---|---|
 | Girar | Arrastrar con el botón izquierdo |
+| Girar con el teclado | Flechas ← y → (15° alrededor del eje vertical por pulsación), ↑ y ↓ (5° de elevación, entre 2° y 88°), sin modificadores; mientras se escribe en un campo, las flechas son del campo (F18-05). Son las únicas teclas de la vista: el aviso de **Foco** («rueda para acercar, flechas para girar») dice solo lo que hacen |
 | Desplazar | Arrastrar con el botón derecho (o central) |
 | Acercar / alejar | Rueda del ratón |
 | Encuadrar todo | Botón **Encuadrar** |
@@ -1024,6 +1025,14 @@ cargo run -p redes-app --release -- --scene detalle `
 - `--pointer` dibuja el ripple del clic; `--keys` superpone las teclas.
 - `--snap` toma una foto en un instante y `--tree` vuelca el árbol de elementos: con eso se
   verifica una interfaz headless, sin abrir ventana.
+- `--seleccion <código>` selecciona ese nodo o tramo **en cualquier escena** (o sin `--scene`) y
+  el inspector muestra su ficha, también en el árbol de `--tree` (clave `inspector-codigo`); se
+  aplica después de la escena, así que manda sobre lo que ella eligió (p. ej. `--scene unidad`,
+  que deja la unidad sin selección). No mueve la cámara: para encuadrar el objeto, `--scene fuente`
+  u `obra` con `--objeto`. Un código que el proyecto no tiene corta la app con
+  `redes-app: --seleccion X: el proyecto no tiene ningún nodo ni tramo con ese código` y salida 2,
+  sin escribir la captura (F18-05):
+  `--snap out	ramo.png --scene iso --seleccion CL-302`.
 - `--objeto <código>` elige el objeto de las escenas `foco`, `corte`, `explosion` y `pozo-modelo`
   (sin él, el pozo de muestra); así se revisa de cerca cualquier pieza horneada, p. ej.
   `--snap out\dz.png --scene corte --objeto DZ-001`. La escena `captacion` encuadra las obras

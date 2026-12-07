@@ -50,6 +50,41 @@ pub(crate) const SCENES: &[(&str, SceneSetup)] = &[
     }),
 ];
 
+/// `--seleccion <código>` selects that node or link over whatever the scene chose, so a capture
+/// shows its inspector (F18-05). A code the project lacks stops the app with the reason: a
+/// capture without the object would look right and say nothing.
+pub(crate) fn select_requested_or_exit(s: &mut State) {
+    if let Err(reason) = select_requested(s, rune::extra_args()) {
+        eprintln!("redes-app: {reason}");
+        std::process::exit(2);
+    }
+}
+
+fn select_requested(s: &mut State, args: &[String]) -> Result<(), String> {
+    if let Some(code) = requested_selection(&s.project, args)? {
+        s.sel = Some(code);
+        s.rebuild();
+    }
+    Ok(())
+}
+
+/// The code `--seleccion` names, if any, once it is known to be a node or a link of `p`.
+pub(crate) fn requested_selection(p: &Project, args: &[String]) -> Result<Option<String>, String> {
+    let Some(at) = args.iter().position(|a| a == "--seleccion") else {
+        return Ok(None);
+    };
+    let Some(code) = args.get(at + 1).filter(|c| !c.starts_with("--")) else {
+        return Err("--seleccion necesita el código de un nodo o de un tramo".into());
+    };
+    if p.node_by_code(code).is_some() || p.link_by_code(code).is_some() {
+        Ok(Some(code.clone()))
+    } else {
+        Err(format!(
+            "--seleccion {code}: el proyecto no tiene ningún nodo ni tramo con ese código"
+        ))
+    }
+}
+
 fn plan_view(s: &mut State) {
     s.cam.azimuth = -90.0;
     s.cam.elevation = 88.0;
@@ -170,4 +205,90 @@ fn profile_view(s: &mut State) {
     s.cam.elevation = 4.0;
     s.fitted = true;
     s.rebuild();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::{Env, Runtime};
+
+    fn args(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn chain() -> State {
+        State::open(api::demos::cadena().unwrap(), None, None)
+    }
+
+    fn scene(name: &str) -> SceneSetup {
+        SCENES.iter().find(|(n, _)| *n == name).unwrap().1
+    }
+
+    fn inspector_title(st: State) -> Option<String> {
+        let mut rt = Runtime::new(
+            st,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        rt.frame(0.0);
+        rt.elements()
+            .into_iter()
+            .find(|e| e.key.as_deref() == Some("inspector-codigo"))
+            .and_then(|e| e.text)
+    }
+
+    /// `--seleccion` selects a link over a scene that clears the selection (`unidad`), and the
+    /// element tree a `--tree` capture writes carries its inspector (F18-05).
+    #[test]
+    fn a_scene_with_a_selection_shows_the_object_in_the_inspector() {
+        let mut st = chain();
+        let pipe = st
+            .project
+            .links
+            .iter()
+            .find(|l| !l.deleted)
+            .map(|l| l.code.clone())
+            .unwrap();
+        scene("unidad")(&mut st);
+        assert_eq!(
+            st.sel, None,
+            "the scene shows the unit without selection tint"
+        );
+        select_requested(&mut st, &args(&["--snap", "x.png", "--seleccion", &pipe])).unwrap();
+        assert_eq!(st.sel.as_deref(), Some(pipe.as_str()));
+        assert_eq!(inspector_title(st), Some(pipe));
+    }
+
+    #[test]
+    fn a_node_code_selects_too_and_without_the_option_the_scene_keeps_its_choice() {
+        let mut st = chain();
+        let node = st.project.nodes[0].code.clone();
+        select_requested(&mut st, &args(&["--seleccion", &node])).unwrap();
+        assert_eq!(st.sel.as_deref(), Some(node.as_str()));
+        let mut iso = chain();
+        scene("iso")(&mut iso);
+        let chosen = iso.sel.clone();
+        select_requested(&mut iso, &args(&["--snap", "x.png"])).unwrap();
+        assert_eq!(iso.sel, chosen);
+        assert_eq!(inspector_title(iso), chosen);
+    }
+
+    /// A code the project lacks, or a missing code, is an error that names the option: never a
+    /// capture without the object.
+    #[test]
+    fn an_unknown_or_missing_code_is_a_clear_error() {
+        let mut st = chain();
+        let err = select_requested(&mut st, &args(&["--seleccion", "NO-EXISTE"])).unwrap_err();
+        assert!(err.contains("--seleccion NO-EXISTE"), "{err}");
+        assert!(err.contains("ningún nodo ni tramo"), "{err}");
+        assert_eq!(st.sel, None, "nothing is selected");
+        for missing in [&["--seleccion"][..], &["--seleccion", "--scene"][..]] {
+            let err = select_requested(&mut st, &args(missing)).unwrap_err();
+            assert!(err.contains("necesita el código"), "{err}");
+        }
+    }
 }

@@ -90,12 +90,12 @@ suya (D40). Arquitectura: [docs/01](01-arquitectura.md). Uso paso a paso: [docs/
 | **Detalle adaptativo** del terreno: empieza por la clase de tarjeta (sin tarjeta 200 000 triángulos, integrada 1 M, dedicada 2 M; menos con búferes pequeños) y sigue los fps con histéresis | hecho (pendiente del consejo; D21 ratificada) | panel **Rendimiento** (adaptador, clase, backend, límites) con **automático / bajo / medio / alto**; `REDES_DETALLE` | solo cambia lo que se dibuja: cotas, perfil y `validar` leen el TIN completo (D21) | F21-11, D21 |
 | **Detalle por distancia en toda la escena**: piezas, modelos horneados, tubos y terreno con una sola regla por tamaño en pantalla (`scene_lod`), presupuesto del escalón, prioridad al pivote e histéresis | usuario (consejo 2-1 el 03/12, ratificado con D32) | panel **Rendimiento** («Piezas: N completas, N simplificadas, N en caja…»); `REDES_DETALLE` | solo presentación: cantidades, despiece y salidas leen las mallas completas; niveles de los modelos derivados en Rust (horneados en Blender: F21-12b); el pintor sigue con su regla (F21-12c) | F21-12, D21 |
 | **Aviso sin tarjeta gráfica** (WARP u otro adaptador por software): banda no bloqueante, arranca en detalle bajo | hecho (pendiente del consejo) | botón **Entendido** la cierra | — | F21-11 |
-| Cámara orbital | hecho | botón izquierdo gira, derecho o central desplaza, rueda acerca | sin teclado (F18-05) | — |
+| Cámara orbital | hecho | botón izquierdo gira, derecho o central desplaza, rueda acerca; flechas ← → giran 15° y ↑ ↓ 5° (sin modificadores, F18-05) | — | — |
 | Cámaras fijas | hecho | barra: **Encuadrar**, **Planta**, **Isométrica**; panel «Cámaras»: Planta, Isométrica, Perfil (vista lateral rasante) | — | — |
 | Capas | parcial | chips **Terreno**, **Alcantarillado**, **Agua potable**, **Edificios** | la capa `nodos` del núcleo no tiene chip (F18-01) | [docs/11](11-modos-inspeccion.md) |
 | Leyenda por forma y color con conteos (red y estado de revisión) | hecho | panel izquierdo | — | — |
 | Selección por clic con rejilla espacial | hecho | clic sin arrastrar | sin buscar por código ni filtrar (F18-01, F18-21) | F14-07 |
-| Foco sobre el objeto (encuadra la caja del modelo si lo tiene) | hecho | **Foco**; **Salir** vuelve a la vista general | el aviso dice «Flechas para girar», pero no hay teclado (F18-05) | F6-07, [docs/11](11-modos-inspeccion.md) |
+| Foco sobre el objeto (encuadra la caja del modelo si lo tiene) | hecho | **Foco**; **Salir** vuelve a la vista general | — (desde F18-05 el aviso «rueda para acercar, flechas para girar» dice lo que hacen las teclas) | F6-07, [docs/11](11-modos-inspeccion.md) |
 | Corte vertical con poché | parcial | **Corte**; Shift + rueda lo desplaza | un plano perpendicular al eje E local por el nodo elegido; no corta a lo largo de un tramo (F18-04) | F10-02 |
 | Rayos X (lo enterrado translúcido) | hecho | **Rayos X** o `--rayos-x`; en la vista GPU también **Terreno → Obras visibles**, apagar Terreno o `--sin-terreno` | — | F10-04, F21-09 |
 | Explosión de la pieza enfocada | hecho | **Explosión**; Shift + rueda la abre | — | [docs/11](11-modos-inspeccion.md) |
@@ -110,7 +110,7 @@ suya (D40). Arquitectura: [docs/01](01-arquitectura.md). Uso paso a paso: [docs/
 | Etiquetas de código con carriles anti-solape (hasta 28) | hecho | automáticas | — | F10-03 |
 | Exageración vertical | parcial | fija: ×2,0, ×2,6 con contexto urbano, ×1 en foco | sin control en la UI (F18-04) | F18-04 |
 | Abrir proyecto | parcial | `redes-app --abrir x.redes` (o `-p`, `--project`, una ruta `.redes` suelta, `REDES_PROJECT`) | sin diálogo; sin nada abre el demo; si lo pedido falla abre un proyecto vacío **sin CRS** («—») y lo dice | D25 |
-| **Capturas y árbol sin ventana** | hecho | `--snap out.png --scene <escena>`, `--tree arbol.json`, `--size`, `--scale` (Rune); `--objeto <código>` (o `REDES_OBJETO`) para las escenas de un objeto; opciones del terreno (§9) para cualquier escena. **33 escenas**: `iso`, `planta`, `perfil`, `perfil-colector`, `detalle`, `terreno-cerca`, `pueblo`, `ciudad`, `calle`, `catalogo`, `vitrina`, `pozos`, `captacion`, `obra`, `pieza`, `foco`, `corte`, `explosion`, `pozo-modelo`, `codo-modelo`, `tee-modelo`, `reduccion-modelo`, `valvula-modelo`, `hidrante-modelo`, `ptap`, `ptar`, `unidad`, `unidad-corte`, `tubo`, `tubo-corte`, `fuente`, `guardando`, `validar` (`--regla`, `--vista planta\|perfil`, `--distancia`, `--azimut`, `--elevacion`, `--rotulo arriba`) | no se puede elegir un tramo para capturar su inspector (F18-05); escenas que no muestran el respaldo enterrado (RD-I7e), `fuente` vacía con un tramo sin cotas (RD-M5c), `validar --vista perfil` sin hallazgos (RD-I8b) | [docs/00](00-investigacion-rune.md), docs/18 (plantilla de capturas) |
+| **Capturas y árbol sin ventana** | hecho | `--snap out.png --scene <escena>`, `--tree arbol.json`, `--size`, `--scale` (Rune); `--objeto <código>` (o `REDES_OBJETO`) para las escenas de un objeto; `--seleccion <código>` selecciona un nodo o tramo en cualquier escena y el inspector lo muestra (clave `inspector-codigo` en `--tree`; código inexistente: salida 2 y sin captura, F18-05); opciones del terreno (§9) para cualquier escena. **33 escenas**: `iso`, `planta`, `perfil`, `perfil-colector`, `detalle`, `terreno-cerca`, `pueblo`, `ciudad`, `calle`, `catalogo`, `vitrina`, `pozos`, `captacion`, `obra`, `pieza`, `foco`, `corte`, `explosion`, `pozo-modelo`, `codo-modelo`, `tee-modelo`, `reduccion-modelo`, `valvula-modelo`, `hidrante-modelo`, `ptap`, `ptar`, `unidad`, `unidad-corte`, `tubo`, `tubo-corte`, `fuente`, `guardando`, `validar` (`--regla`, `--vista planta\|perfil`, `--distancia`, `--azimut`, `--elevacion`, `--rotulo arriba`) | escenas que no muestran el respaldo enterrado (RD-I7e), `fuente` vacía con un tramo sin cotas (RD-M5c), `validar --vista perfil` sin hallazgos (RD-I8b) | [docs/00](00-investigacion-rune.md), docs/18 (plantilla de capturas) |
 | Banco de terreno grande | hecho | `redes-app --banco-terreno todo [--puntos …] [--frames 120] [--limite-s 120] [--limite-ram-gb 6] [--adaptador …] [--tambien nvidia]` y sus variantes (`--curvas`, `--densidad`, `--ortofoto-px`, `--segunda-superficie`, `--suavizado`) | herramienta de medida, no de uso | F21-00, [docs/21](21-cifras-medidas.md) §4.14 |
 | **Solo lectura**: no hay controles para editar el diseño | hecho | prueba `el_inspector_no_edita_parametros_del_diseno` | la app solo escribe la revisión y el modelo 3D asignado | D12 |
 
@@ -411,7 +411,7 @@ giro) en [docs/22](22-decisiones.md).
 | Registro | enumerados y unidades que no casan, valores por omisión muertos, familias que faltan | RD-M1, RD-M2, RD-M3, RD-M9 |
 | Revisión en 3D | buscar por código, filtrar por estado y familia, chip `nodos`, Ctrl K | F18-01, F18-21 |
 | Revisión en 3D | botones de acta, reimportar, exportar, reabrir y aprobar el proyecto | F18-02 |
-| Revisión en 3D | corte orientable y control de exageración vertical; teclado y `--snap` con selección | F18-04, F18-05 |
+| Revisión en 3D | corte orientable y control de exageración vertical | F18-04 |
 | Revisión en 3D | rediseño de la pantalla (tema, árbol de la red, barra, inspector flotante, perfil fijo, brillo de selección) | F18-13…F18-20 |
 | Revisión en 3D | el pintor con la regla de `scene_lod`; fundido entre niveles; nivel en la barra de estado; capturas que prueben el cambio de nivel | F21-12c, F21-12d, F21-12e, F21-12f |
 | Inspector | procedencia larga; inspector flotante del rediseño | F21-03h, F18-17 |
@@ -429,7 +429,8 @@ giro) en [docs/22](22-decisiones.md).
 
 ## 17. Contradicciones encontradas al verificar
 
-- (F18-05) El aviso del foco dice «Flechas para girar», pero la app no atiende el teclado.
+- (corregido el 07/12, F18-05) El aviso del foco decía «Flechas para girar», pero la app no atendía
+  el teclado; ahora las flechas giran la vista.
 - (corregido el 07/12, F18-11) `redes proyecto aprobar --help` y su descripción en `redes esquema` dicen que exige «que no
   queden objetos pendientes»; también exige que no queden observados (`E_STATE_OBSERVED`). Ahora la
   ayuda nombra los dos códigos, y la de `objeto reabrir` e `importar reimportar --aceptar-bajas`

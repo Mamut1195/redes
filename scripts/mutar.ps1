@@ -3940,6 +3940,87 @@ $mutaciones = @(
         Que = "no listar los atributos del tramo en el inspector (F18-03)"
     }
     @{
+        Nombre = "teclado-flechas-sin-girar"
+        Archivo = "crates/redes-app/src/keyboard.rs"
+        Patron = 's\.cam\.orbit\(d_azimuth, d_elevation\);'
+        Reemplazo = ''
+        Prueba = "the_focus_notice_names_the_arrows_and_the_arrows_turn_the_view"
+        Paquete = "redes-app"
+        Que = "que las flechas no giren la vista aunque el aviso lo diga (F18-05)"
+    }
+    @{
+        Nombre = "teclado-arriba-gira-en-azimut"
+        Archivo = "crates/redes-app/src/keyboard.rs"
+        Patron = 'Key::Up => Some\(\(0\.0, ELEVATION_STEP_DEG\)\),'
+        Reemplazo = 'Key::Up => Some((ELEVATION_STEP_DEG, 0.0)),'
+        Prueba = "the_focus_notice_names_the_arrows_and_the_arrows_turn_the_view"
+        Paquete = "redes-app"
+        Que = "que la flecha arriba gire alrededor del eje vertical en vez de elevar (F18-05)"
+    }
+    @{
+        Nombre = "teclado-sin-conectar"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'on_key: Some\(keyboard::on_key\),'
+        Reemplazo = 'on_key: None,'
+        Prueba = "the_focus_notice_names_the_arrows_and_the_arrows_turn_the_view"
+        Paquete = "redes-app"
+        Que = "no conectar las flechas a la ventana (F18-05)"
+    }
+    @{
+        Nombre = "teclado-aviso-sin-flechas"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = '"Foco: rueda para acercar, \{\}",'
+        Reemplazo = '"Foco: rueda para acercar{:.0}",'
+        Prueba = "the_focus_notice_names_the_arrows_and_the_arrows_turn_the_view"
+        Paquete = "redes-app"
+        Que = "callar en el aviso del foco lo que hacen las flechas (F18-05)"
+    }
+    @{
+        Nombre = "teclado-flechas-con-modificador"
+        Archivo = "crates/redes-app/src/keyboard.rs"
+        Patron = 'if ev\.mods != Mods::default\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "other_keys_and_chords_do_not_turn_the_view"
+        Paquete = "redes-app"
+        Que = "girar con Mayús+flecha y quitarle los atajos a Rune (F18-05)"
+    }
+    @{
+        Nombre = "seleccion-codigo-inexistente"
+        Archivo = "crates/redes-app/src/snapshot_scenes.rs"
+        Patron = 'if p\.node_by_code\(code\)\.is_some\(\) \|\| p\.link_by_code\(code\)\.is_some\(\) \{'
+        Reemplazo = 'if true {'
+        Prueba = "an_unknown_or_missing_code_is_a_clear_error"
+        Paquete = "redes-app"
+        Que = "capturar sin el objeto cuando el código no existe (F18-05)"
+    }
+    @{
+        Nombre = "seleccion-solo-nodos"
+        Archivo = "crates/redes-app/src/snapshot_scenes.rs"
+        Patron = ' \|\| p\.link_by_code\(code\)\.is_some\(\)'
+        Reemplazo = ''
+        Prueba = "a_scene_with_a_selection_shows_the_object_in_the_inspector"
+        Paquete = "redes-app"
+        Que = "no dejar seleccionar un tramo con --seleccion (F18-05)"
+    }
+    @{
+        Nombre = "seleccion-sin-codigo"
+        Archivo = "crates/redes-app/src/snapshot_scenes.rs"
+        Patron = '\.filter\(\|c\| !c\.starts_with\("--"\)\)'
+        Reemplazo = ''
+        Prueba = "an_unknown_or_missing_code_is_a_clear_error"
+        Paquete = "redes-app"
+        Que = "tomar la opción siguiente como código de --seleccion (F18-05)"
+    }
+    @{
+        Nombre = "seleccion-sin-clave-en-el-arbol"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = '\.key\("inspector-codigo"\)'
+        Reemplazo = ''
+        Prueba = "a_scene_with_a_selection_shows_the_object_in_the_inspector"
+        Paquete = "redes-app"
+        Que = "quitar al título del inspector la clave que busca --tree (F18-05)"
+    }
+    @{
         Nombre = "peso-sin-fuente-de-densidad"
         Archivo = "crates/redes-core/src/cantidades.rs"
         Patron = 'if d\.fuente\.trim\(\)\.is_empty\(\) \{'
