@@ -76,7 +76,7 @@
   - Antes de cambiar una función pública de `redes-core`, mira su radio de impacto con `codegraph impact <símbolo> .`.
 - **Archify** (skill `archify`): diagramas de arquitectura/flujo respaldados por el código y "Code Analysis" de acoplamiento. Salidas en `out/auditoria/` (ignorado). Usa `archify-pr` para explicar ramas o PRs con cambios de arquitectura.
 - Subagentes: dales en el prompt estas dos herramientas y la ruta del repo; sus worktrees viven en `.claude/worktrees/` y se borran al fusionar.
-- Compilación compartida: los agentes trabajan uno tras otro y comparten el `target/` del checkout principal con `CARGO_TARGET_DIR=<raíz del repo>\target`, `CARGO_INCREMENTAL=1` y `CARGO_BUILD_JOBS=2`. Así no recompilan desde cero en cada worktree (eso tardaba ≈110 min; docs/21 §4.11–4.12). Nunca dos procesos de cargo a la vez sobre ese `target/`.
+- Compilación de los agentes: un agente que trabaja solo comparte el `target/` del checkout principal (`CARGO_TARGET_DIR=<raíz del repo>\target`, `CARGO_INCREMENTAL=1`, `CARGO_BUILD_JOBS=2`) para no recompilar desde cero (≈110 min; docs/21 §4.11–4.12). Con agentes **en paralelo**, cada uno compila en un `target/` propio dentro de su worktree y lo borra al terminar: con un `target/` compartido cargo reutiliza el `redes-core` compilado en otro worktree (el hash de la ruta es relativo al workspace) y las pruebas corren con código ajeno (06/12). Antes de la verificación final, toca la fecha de los `.rs`/`.json`/`Cargo.toml` de `crates/` y corre `cargo test --workspace` en una sola invocación. Un worktree nace del commit subido, no de `main` local: su primer paso es `git rebase main`.
 
 ## Antes de cambiar algo, mira
 - Alcance: docs/01-arquitectura.md, docs/22-decisiones.md. Qué falta: docs/23 y docs/18.
