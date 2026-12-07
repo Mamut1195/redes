@@ -34,7 +34,18 @@ pub fn project() -> Result<Project, RedesError> {
     let mut p = Project::new("Redes La Esperanza", "EPSG:32717");
     p.origin = P2::new(ORIGEN_E, ORIGEN_N);
     p.estado = EstadoProyecto::EnRevision;
-    p.fuentes = vec![
+    p.fuentes = demo_sources();
+    p.terrain = Some(demo_terrain());
+    let trunk = add_trunk_manholes(&mut p)?;
+    add_trunk_links(&mut p, &trunk)?;
+    add_laterals(&mut p, &trunk)?;
+    add_outfall(&mut p, &trunk)?;
+    add_water_network(&mut p)?;
+    Ok(p)
+}
+
+fn demo_sources() -> Vec<Fuente> {
+    vec![
         Fuente {
             app: "Civil 3D".into(),
             archivo: "levantamiento-la-esperanza.dxf".into(),
@@ -49,9 +60,11 @@ pub fn project() -> Result<Project, RedesError> {
             importado_en: "2026-11-18".into(),
             ..Default::default()
         },
-    ];
+    ]
+}
 
-    // --- topografía: rejilla 60×40 sobre 600 × 400 m, con pendiente hacia el este ---
+/// Survey: a 60 × 40 grid over 600 × 400 m, sloping to the east.
+fn demo_terrain() -> Terrain {
     let mut pts = Vec::new();
     for j in 0..40 {
         for i in 0..60 {
@@ -64,14 +77,16 @@ pub fn project() -> Result<Project, RedesError> {
             pts.push(SurfacePoint::new(e, n, z));
         }
     }
-    p.terrain = Some(Terrain::build("levantamiento-la-esperanza", pts));
+    Terrain::build("levantamiento-la-esperanza", pts)
+}
 
-    // --- alcantarillado: troncal de 8 pozos ---
+/// The trunk sewer: 8 manholes.
+fn add_trunk_manholes(p: &mut Project) -> Result<Vec<ElementId>, RedesError> {
     let mut trunk = Vec::new();
     for i in 0..8 {
         let e = ORIGEN_E + 60.0 + i as f64 * 65.0;
         let n = ORIGEN_N + 90.0 + (i as f64 * 0.9).sin() * 12.0;
-        let z_t = cota(&p, e, n, 2512.0);
+        let z_t = cota(p, e, n, 2512.0);
         let depth = 1.6 + i as f64 * 0.22;
         let mut datos = BTreeMap::new();
         datos.insert(
@@ -118,9 +133,12 @@ pub fn project() -> Result<Project, RedesError> {
         })?;
         trunk.push(id);
     }
+    Ok(trunk)
+}
 
+fn add_trunk_links(p: &mut Project, trunk: &[ElementId]) -> Result<(), RedesError> {
     for w in trunk.windows(2) {
-        let (a, b) = (demo_node(&p, w[0])?, demo_node(&p, w[1])?);
+        let (a, b) = (demo_node(p, w[0])?, demo_node(p, w[1])?);
         let (a_pos, a_z, b_pos, b_z) = (a.pos, a.z_invert, b.pos, b.z_invert);
         let (ac, bc) = (a.code.clone(), b.code.clone());
         let mut datos = BTreeMap::new();
@@ -179,15 +197,18 @@ pub fn project() -> Result<Project, RedesError> {
         })?;
         let _ = (ac, bc);
     }
+    Ok(())
+}
 
-    // --- laterales ---
+/// A lateral manhole and its pipe on six of the trunk manholes.
+fn add_laterals(p: &mut Project, trunk: &[ElementId]) -> Result<(), RedesError> {
     for (k, i) in [2usize, 3, 4, 5, 6, 7].into_iter().enumerate() {
         let (bx, by, bz_t, bz_c) = {
-            let b = demo_node(&p, trunk[i])?;
+            let b = demo_node(p, trunk[i])?;
             (b.pos.x, b.pos.y, b.z_terrain, b.z_invert)
         };
         let (e, n) = (bx - 18.0, by + 55.0 + k as f64 * 3.0);
-        let z_t = cota(&p, e, n, bz_t);
+        let z_t = cota(p, e, n, bz_t);
         let z_c = bz_c + 0.55;
         let id = p.add_node(Node {
             id: ElementId::new(0, 0),
@@ -233,17 +254,20 @@ pub fn project() -> Result<Project, RedesError> {
             )),
         })?;
     }
+    Ok(())
+}
 
-    // --- emisario ---
+/// The outfall pipe from the last trunk manhole to its discharge.
+fn add_outfall(p: &mut Project, trunk: &[ElementId]) -> Result<(), RedesError> {
     let trunk_end = *trunk
         .last()
         .ok_or_else(|| redes_err!(StateNotFound, "demo: troncal sin pozos"))?;
     let (lx, ly, lz) = {
-        let last = demo_node(&p, trunk_end)?;
+        let last = demo_node(p, trunk_end)?;
         (last.pos.x, last.pos.y, last.z_invert)
     };
     let (e, n) = (lx + 70.0, ly - 30.0);
-    let z_t = cota(&p, e, n, lz + 1.5);
+    let z_t = cota(p, e, n, lz + 1.5);
     let descarga = p.add_node(Node {
         id: ElementId::new(0, 0),
         family: "saneamiento.descarga".into(),
@@ -291,10 +315,13 @@ pub fn project() -> Result<Project, RedesError> {
             "demo",
         )),
     })?;
+    Ok(())
+}
 
-    // --- agua potable: tanque + red de distribución ---
+/// Drinking water: a tank, the distribution main with its chambers and a valve.
+fn add_water_network(p: &mut Project) -> Result<(), RedesError> {
     let tanque_pos = P2::new(ORIGEN_E + 40.0, ORIGEN_N + 330.0);
-    let tanque_z = cota(&p, tanque_pos.x, tanque_pos.y, 2516.0);
+    let tanque_z = cota(p, tanque_pos.x, tanque_pos.y, 2516.0);
     let tanque = p.add_node(Node {
         id: ElementId::new(0, 0),
         family: "agua.tanque".into(),
@@ -327,7 +354,7 @@ pub fn project() -> Result<Project, RedesError> {
     for i in 0..6 {
         let e = ORIGEN_E + 110.0 + i as f64 * 85.0;
         let n = ORIGEN_N + 330.0 - i as f64 * 6.0;
-        let z_t = cota(&p, e, n, 2516.0);
+        let z_t = cota(p, e, n, 2516.0);
         let id = p.add_node(Node {
             id: ElementId::new(0, 0),
             family: "agua.camara".into(),
@@ -350,11 +377,11 @@ pub fn project() -> Result<Project, RedesError> {
             sin_dato: Vec::new(),
         })?;
         let (ax, ay, az) = {
-            let a = demo_node(&p, prev)?;
+            let a = demo_node(p, prev)?;
             (a.pos.x, a.pos.y, a.z_terrain - 1.2)
         };
         let (bx, by, bz) = {
-            let b = demo_node(&p, id)?;
+            let b = demo_node(p, id)?;
             (b.pos.x, b.pos.y, b.z_terrain - 1.2)
         };
         p.add_link(Link {
@@ -411,8 +438,7 @@ pub fn project() -> Result<Project, RedesError> {
         deleted: false,
         sin_dato: Vec::new(),
     })?;
-
-    Ok(p)
+    Ok(())
 }
 
 #[cfg(test)]

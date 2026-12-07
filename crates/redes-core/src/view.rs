@@ -9,6 +9,8 @@ use crate::family_key::Family;
 use crate::geom::P3;
 use crate::model::{EstadoObjeto, Project};
 
+mod city_painter;
+
 /// Cámara orbital alrededor de un objetivo.
 #[derive(Clone, Debug)]
 pub struct Camera {
@@ -657,592 +659,548 @@ fn construir(
     models: &ModelPieces,
     pipes: &crate::pipe_layout::PipePieces,
 ) -> Scene {
-    let o = p.origin;
-    let zr = cam.target[2];
-    let k = cam.z_scale;
-    let to_local = move |q: P3| [q.x - o.x, q.y - o.y, (q.z - zr) * k + zr];
-    // Cámara precalculada una vez por escena (F14-04).
-    let pr = cam.proyector();
-    // Recorte por pantalla (F14-07): lo que cae entero fuera del viewport no entra en las listas
-    // y, por tanto, no se ordena. Sin recorte, la pantalla es infinita.
-    let pantalla = if recortar {
-        Pantalla::de(&pr)
-    } else {
-        Pantalla::infinita()
-    };
-    let mut descartadas = 0usize;
-    let mut prims: Vec<Prim> = Vec::new();
-    // La red se dibuja despues del terreno (modo rayos X): las tuberias van enterradas
-    // y en una revision hay que verlas aunque el terreno las tape.
-    let mut net: Vec<Prim> = Vec::new();
-    // Contexto urbano: las calles van sobre el terreno y los edificios sobre las calles.
-    let mut roads: Vec<Prim> = Vec::new();
-    let mut city: Vec<Prim> = Vec::new();
-    let mut tri_count = 0;
-    let mut line_count = 0;
-    let mut etiquetas: Vec<Etiqueta> = Vec::new();
-    let mut contour_labels: Vec<Etiqueta> = Vec::new();
-
-    // --- terreno ---
-    if layers.terreno
-        && let Some(t) = terrain
-    {
-        let look = opts
-            .terrain_look
-            .map(crate::terrain_look::TerrainLook::sanitised)
-            .unwrap_or_else(|| p.effective_terrain_look());
-        let range = crate::terrain_look::terrain_height_range(p.terrain.as_ref().unwrap_or(t));
-        let photo = painter_photo(p, &look);
-        for tri in &t.tris {
-            let a = t.points[tri[0] as usize];
-            let b = t.points[tri[1] as usize];
-            let c = t.points[tri[2] as usize];
-            let pa = to_local(P3::new(a.e, a.n, a.z));
-            let pb = to_local(P3::new(b.e, b.n, b.z));
-            let pc = to_local(P3::new(c.e, c.n, c.z));
-            let mut n = normalize(cross(
-                [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]],
-                [pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]],
-            ));
-            if n[2] < 0.0 {
-                // La triangulación puede venir con cualquier orientación: se normaliza
-                // hacia arriba en vez de descartar la cara.
-                n = [-n[0], -n[1], -n[2]];
-            }
-            let z = (a.z + b.z + c.z) / 3.0;
-            let mut colour = match &photo {
-                Some(photo) => {
-                    look.colour_over_photo(n, z, range, photo_on_triangle(photo, [a, b, c]))
-                }
-                None => look.colour(n, z, range),
-            };
-            if let Some(mask) = &opts.density {
-                let centroid = [(a.e + b.e + c.e) / 3.0 - o.x, (a.n + b.n + c.n) / 3.0 - o.y];
-                if mask.is_sparse(centroid) {
-                    colour = crate::terrain_quality::tint_sparse(colour);
-                }
-            }
-            let pieces = match &opts.works_window {
-                Some(window) => ground_pieces(window, opts.works_style, [pa, pb, pc]),
-                None => vec![([pa, pb, pc], 1.0)],
-            };
-            for (piece, alpha) in pieces {
-                let Some((pts, depth)) = pr.project_in_front(piece) else {
-                    continue;
-                };
-                if !pantalla.ve(&pts) {
-                    descartadas += 1;
-                    continue;
-                }
-                let fog = fog(depth, cam.distance as f32);
-                prims.push(Prim::Poly {
-                    pts: pts.to_vec(),
-                    // Opaco: la niebla se mezcla contra el fondo en el color, no con alfa.
-                    // Con alfa, los triangulos solapados dejarian costuras brillantes.
-                    fill: [
-                        colour[0] * fog + 0.050 * (1.0 - fog),
-                        colour[1] * fog + 0.055 * (1.0 - fog),
-                        colour[2] * fog + 0.066 * (1.0 - fog),
-                        alpha,
-                    ],
-                    depth,
-                });
-                tri_count += 1;
-            }
-        }
-        if let Some(overlay) = &opts.contours {
-            // Traced on the full TIN, never on the painter's cut of it; drawn over the ground
-            // like the streets.
-            let lines = crate::terrain_contours::painter_lines(
-                overlay,
-                p.terrain.as_ref().unwrap_or(t),
-                cam,
-                o,
-                &pr,
-                &to_local,
-                opts.works_window.as_deref(),
-            );
-            line_count += lines.prims.len();
-            roads.extend(lines.prims);
-            contour_labels = lines.labels;
-        }
-    }
-
+    let frame = Frame::new(p, cam, recortar);
+    let mut canvas = Canvas::default();
     if layers.terreno {
-        let look = opts
-            .terrain_look
-            .map(crate::terrain_look::TerrainLook::sanitised)
-            .unwrap_or_else(|| p.effective_terrain_look());
-        for overlay in &opts.other_surfaces {
-            let (drawn, dropped) =
-                surface_overlay_prims(overlay, &look, &to_local, &pr, &pantalla, cam, &mut prims);
-            tri_count += drawn;
-            descartadas += dropped;
+        if let Some(t) = terrain {
+            paint_terrain(p, t, cam, opts, &frame, &mut canvas);
         }
+        paint_other_surfaces(p, cam, opts, &frame, &mut canvas);
     }
-
-    // --- ciudad: calles y manzanas ---
     if layers.edificios
         && let Some(ent) = &p.entorno
     {
-        // Cota del terreno para apoyar calles y edificios. Si el punto cae fuera del TIN se
-        // recorta al borde; si aun asi no hay dato, el elemento no se dibuja (nunca a cota 0).
-        let z_de = |q: crate::geom::P2| -> Option<f64> {
-            for tr in [terrain, p.terrain.as_ref()].into_iter().flatten() {
-                let bb = tr.bbox;
-                let dentro = recortar_a_bbox(q, (bb.xmin, bb.xmax, bb.ymin, bb.ymax));
-                if let Some(z) = tr.z_at(dentro) {
-                    return Some(z);
-                }
-            }
-            None
-        };
-
-        // Calles: quads apoyados en el terreno, ligeramente elevados para no competir con el TIN.
-        for calle in &ent.calles {
-            let half = calle.ancho * 0.5;
-            for w in calle.eje.windows(2) {
-                let (a, b) = (w[0].p2(), w[1].p2());
-                let d = ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt();
-                if d < 0.01 {
-                    continue;
-                }
-                let nx = -(b.y - a.y) / d * half;
-                let ny = (b.x - a.x) / d * half;
-                let esquinas = [
-                    crate::geom::P2::new(a.x + nx, a.y + ny),
-                    crate::geom::P2::new(b.x + nx, b.y + ny),
-                    crate::geom::P2::new(b.x - nx, b.y - ny),
-                    crate::geom::P2::new(a.x - nx, a.y - ny),
-                ];
-                let mut pts = [[0.0f32; 2]; 4];
-                let mut prof = [0.0f64; 4];
-                let mut ok = true;
-                for (i, q) in esquinas.into_iter().enumerate() {
-                    let Some(z) = z_de(q) else {
-                        ok = false;
-                        break;
-                    };
-                    let local = to_local(P3::new(q.x, q.y, z + 0.22));
-                    match pr.proyectar(local) {
-                        Some((s, d)) => {
-                            pts[i] = s;
-                            prof[i] = d;
-                        }
-                        None => ok = false,
-                    }
-                }
-                if !ok {
-                    continue;
-                }
-                if pantalla.ve(&pts) {
-                    let depth = prof.iter().sum::<f64>() as f32 / 4.0;
-                    roads.push(Prim::Poly {
-                        pts: pts.to_vec(),
-                        fill: [0.175, 0.185, 0.205, 1.0],
-                        depth,
-                    });
-                } else {
-                    descartadas += 1;
-                }
-                // Aceras: dos franjas claras a los lados de la calzada.
-                for lado in [-1.0f64, 1.0] {
-                    let off = lado * (half + 1.2);
-                    let ancho_acera = 2.2;
-                    let sx = -(b.y - a.y) / d;
-                    let sy = (b.x - a.x) / d;
-                    let mut apts = [[0.0f32; 2]; 4];
-                    let mut aprof = [0.0f64; 4];
-                    let mut aok = true;
-                    for (i, (px, py)) in [
-                        (a.x + sx * off, a.y + sy * off),
-                        (b.x + sx * off, b.y + sy * off),
-                        (
-                            b.x + sx * (off + lado * ancho_acera),
-                            b.y + sy * (off + lado * ancho_acera),
-                        ),
-                        (
-                            a.x + sx * (off + lado * ancho_acera),
-                            a.y + sy * (off + lado * ancho_acera),
-                        ),
-                    ]
-                    .into_iter()
-                    .enumerate()
-                    {
-                        let q = crate::geom::P2::new(px, py);
-                        let Some(z) = z_de(q) else {
-                            aok = false;
-                            break;
-                        };
-                        let local = to_local(P3::new(px, py, z + 0.26));
-                        match pr.proyectar(local) {
-                            Some((s, d)) => {
-                                apts[i] = s;
-                                aprof[i] = d;
-                            }
-                            None => aok = false,
-                        }
-                    }
-                    if aok && !pantalla.ve(&apts) {
-                        descartadas += 1;
-                    } else if aok {
-                        let ad = aprof.iter().sum::<f64>() as f32 / 4.0;
-                        roads.push(Prim::Poly {
-                            pts: apts.to_vec(),
-                            fill: [0.42, 0.42, 0.43, 1.0],
-                            depth: ad,
-                        });
-                    }
-                }
-            }
-        }
-
-        // Manzanas: muros troceados (para que el orden por profundidad funcione) y cubierta en
-        // abanico desde el centroide.
-        const TROZO: f64 = 12.0;
-        for mz in &ent.manzanas {
-            if mz.poligono.len() < 3 {
-                continue;
-            }
-            let cotas: Vec<f64> = mz.poligono.iter().filter_map(|q| z_de(*q)).collect();
-            if cotas.len() < 3 {
-                continue;
-            }
-            // El edificio arranca en la cota más baja (enterrado 1 m en el lado alto) y la
-            // cubierta queda a nivel sobre la cota más alta: así no flota en ladera.
-            let base = cotas.iter().fold(f64::INFINITY, |a, b| a.min(*b)) - 1.0;
-            let cota_alta = cotas.iter().fold(f64::NEG_INFINITY, |a, b| a.max(*b));
-            let top = cota_alta + mz.altura.max(3.0);
-            let (wr, wg, wb) = if mz.uso == "comercio" {
-                (0.50, 0.55, 0.62)
-            } else {
-                (0.70, 0.64, 0.55)
-            };
-            let v = 0.80 + 0.32 * mz.tono;
-            let n = mz.poligono.len();
-
-            for i in 0..n {
-                let p1 = mz.poligono[i];
-                let p2 = mz.poligono[(i + 1) % n];
-                let largo = ((p2.x - p1.x).powi(2) + (p2.y - p1.y).powi(2)).sqrt();
-                if largo < 0.1 {
-                    continue;
-                }
-                let trozos = (largo / TROZO).ceil() as usize;
-                for s in 0..trozos {
-                    let t0 = s as f64 / trozos as f64;
-                    let t1 = (s + 1) as f64 / trozos as f64;
-                    let a =
-                        crate::geom::P2::new(p1.x + (p2.x - p1.x) * t0, p1.y + (p2.y - p1.y) * t0);
-                    let b =
-                        crate::geom::P2::new(p1.x + (p2.x - p1.x) * t1, p1.y + (p2.y - p1.y) * t1);
-                    let quad = [
-                        to_local(P3::new(a.x, a.y, base)),
-                        to_local(P3::new(b.x, b.y, base)),
-                        to_local(P3::new(b.x, b.y, top)),
-                        to_local(P3::new(a.x, a.y, top)),
-                    ];
-                    let mut pts = [[0.0f32; 2]; 4];
-                    let mut prof = [0.0f64; 4];
-                    let mut ok = true;
-                    for (i, q) in quad.into_iter().enumerate() {
-                        match pr.proyectar(q) {
-                            Some((s, d)) => {
-                                pts[i] = s;
-                                prof[i] = d;
-                            }
-                            None => ok = false,
-                        }
-                    }
-                    if !ok {
-                        continue;
-                    }
-                    if !pantalla.ve(&pts) {
-                        descartadas += 1;
-                        continue;
-                    }
-                    let depth = prof.iter().sum::<f64>() as f32 / 4.0;
-                    let shade = 0.70 + 0.30 * (((p2.x - p1.x) as f32 / 18.0).cos().abs());
-                    let f = fog(depth, cam.distance as f32);
-                    city.push(Prim::Poly {
-                        pts: pts.to_vec(),
-                        fill: [
-                            wr * v * shade * f + 0.050 * (1.0 - f),
-                            wg * v * shade * f + 0.055 * (1.0 - f),
-                            wb * v * shade * f + 0.066 * (1.0 - f),
-                            1.0,
-                        ],
-                        depth,
-                    });
-                }
-            }
-
-            let cx = mz.poligono.iter().map(|q| q.x).sum::<f64>() / n as f64;
-            let cy = mz.poligono.iter().map(|q| q.y).sum::<f64>() / n as f64;
-            let centro = to_local(P3::new(cx, cy, top));
-            let Some((cs, cd)) = pr.proyectar(centro) else {
-                continue;
-            };
-            for i in 0..n {
-                let q1 = mz.poligono[i];
-                let q2 = mz.poligono[(i + 1) % n];
-                let a = to_local(P3::new(q1.x, q1.y, top));
-                let b = to_local(P3::new(q2.x, q2.y, top));
-                let (Some((sa, da)), Some((sb, db))) = (pr.proyectar(a), pr.proyectar(b)) else {
-                    continue;
-                };
-                if !pantalla.ve(&[cs, sa, sb]) {
-                    descartadas += 1;
-                    continue;
-                }
-                let depth = ((cd + da + db) / 3.0) as f32;
-                let f = fog(depth, cam.distance as f32);
-                city.push(Prim::Poly {
-                    pts: vec![cs, sa, sb],
-                    fill: [
-                        0.40 * f + 0.050 * (1.0 - f),
-                        0.38 * f + 0.055 * (1.0 - f),
-                        0.36 * f + 0.066 * (1.0 - f),
-                        1.0,
-                    ],
-                    depth,
-                });
-            }
-        }
+        city_painter::paint(ent, [terrain, p.terrain.as_ref()], &frame, &mut canvas);
     }
-
-    // --- arcos: tubo paramétrico si se ve grande; si no, línea ---
-    // Con muchos tramos se reparten en bloques entre varios hilos (F14-04): cada bloque produce
-    // sus primitivas en orden y se concatenan en el orden de los bloques, así que la escena es
-    // idéntica a la de un solo hilo.
     let cx = Contexto {
         p,
-        pr,
-        pantalla,
+        pr: frame.pr,
+        pantalla: frame.pantalla,
         layers,
         selected,
         corte_x: opts.corte_x,
-        zr,
-        k,
-        distancia: cam.distance as f32,
+        zr: frame.zr,
+        k: frame.k,
+        distancia: frame.distance,
         pipes,
     };
-    for b in en_bloques(&p.links, |bloque| dibujar_tramos(bloque, &cx)) {
-        net.extend(b.prims);
-        line_count += b.lineas;
-        descartadas += b.descartadas;
+    paint_links(&cx, &mut canvas);
+    if layers.nodos {
+        paint_nodes(&cx, opts, models, &frame, &mut canvas);
+    }
+    canvas.into_scene()
+}
+
+/// What every primitive of a scene is projected with: the camera's projector (computed once per
+/// scene, F14-04), the screen cut and the local frame with the vertical exaggeration.
+struct Frame {
+    pr: Proyector,
+    /// Screen cut (F14-07): what falls wholly outside the viewport never enters the lists, so it
+    /// is not sorted. Without the cut the screen is infinite.
+    pantalla: Pantalla,
+    origin: crate::geom::P2,
+    zr: f64,
+    k: f64,
+    distance: f32,
+}
+
+impl Frame {
+    fn new(p: &Project, cam: &Camera, recortar: bool) -> Frame {
+        let pr = cam.proyector();
+        let pantalla = if recortar {
+            Pantalla::de(&pr)
+        } else {
+            Pantalla::infinita()
+        };
+        Frame {
+            pr,
+            pantalla,
+            origin: p.origin,
+            zr: cam.target[2],
+            k: cam.z_scale,
+            distance: cam.distance as f32,
+        }
     }
 
-    // --- nodos: piezas paramétricas por familia ---
-    // Primero, en bloques y en paralelo, lo que no depende del presupuesto de triángulos: qué
-    // nodos se dibujan, su tamaño en pantalla y los rombos de los lejanos. Después, en orden, las
-    // piezas (su nivel de detalle depende de los triángulos ya emitidos).
-    if layers.nodos {
-        let clases = en_bloques(&p.nodes, |bloque| clasificar_nodos(bloque, &cx));
-        for clase in clases.into_iter().flatten() {
-            let (n, top, r_px, sel, tinte) = match clase {
-                Clase::Rombo(prim) => {
-                    net.push(prim);
-                    tri_count += 1;
-                    continue;
-                }
-                Clase::Fuera => {
-                    descartadas += 1;
-                    continue;
-                }
-                Clase::Pieza {
+    fn to_local(&self, q: P3) -> [f64; 3] {
+        [
+            q.x - self.origin.x,
+            q.y - self.origin.y,
+            (q.z - self.zr) * self.k + self.zr,
+        ]
+    }
+
+    fn fog(&self, depth: f32) -> f32 {
+        fog(depth, self.distance)
+    }
+}
+
+/// The primitive lists a scene is painted into, in the layers they are stacked in, and its
+/// counters.
+#[derive(Default)]
+struct Canvas {
+    ground: Vec<Prim>,
+    /// Urban context: the streets (and the contours) go over the terrain.
+    roads: Vec<Prim>,
+    /// The network is drawn after the terrain (X-ray mode): the pipes are buried and a review has
+    /// to see them even when the terrain covers them.
+    net: Vec<Prim>,
+    /// The buildings go over the streets and the network.
+    city: Vec<Prim>,
+    tri_count: usize,
+    line_count: usize,
+    dropped: usize,
+    labels: Vec<Etiqueta>,
+    contour_labels: Vec<Etiqueta>,
+}
+
+impl Canvas {
+    fn into_scene(self) -> Scene {
+        let Canvas {
+            ground: mut prims,
+            mut roads,
+            mut net,
+            mut city,
+            tri_count,
+            line_count,
+            dropped,
+            labels,
+            contour_labels,
+        } = self;
+        sort_far_first(&mut prims);
+        sort_far_first(&mut roads);
+        juntar(&mut prims, roads);
+        // The network goes over the terrain (X-ray mode) but **under** the buildings: the pipes
+        // show through the ground and hide behind a façade, as they should.
+        sort_far_first(&mut net);
+        // The labels' leader lines enter `net` and are sorted with the rest of the network.
+        let etiquetas = ordenar_etiquetas(labels, &mut net);
+        juntar(&mut prims, net);
+        sort_far_first(&mut city);
+        juntar(&mut prims, city);
+        Scene {
+            prims,
+            tri_count,
+            line_count,
+            etiquetas,
+            descartadas: dropped,
+            contour_labels,
+        }
+    }
+}
+
+/// A colour faded into the background by the fog factor `f`. Opaque terrain mixes the fog in
+/// the colour, not with alpha: with alpha, overlapping triangles would leave bright seams.
+fn fogged([r, g, b]: [f32; 3], f: f32, alpha: f32) -> [f32; 4] {
+    [
+        r * f + 0.050 * (1.0 - f),
+        g * f + 0.055 * (1.0 - f),
+        b * f + 0.066 * (1.0 - f),
+        alpha,
+    ]
+}
+
+/// The look the terrain and the other surfaces are shaded with.
+fn effective_look(p: &Project, opts: &Opciones) -> crate::terrain_look::TerrainLook {
+    opts.terrain_look
+        .map(crate::terrain_look::TerrainLook::sanitised)
+        .unwrap_or_else(|| p.effective_terrain_look())
+}
+
+/// The shaded terrain and, over it, its contours.
+fn paint_terrain(
+    p: &Project,
+    t: &crate::terrain::Terrain,
+    cam: &Camera,
+    opts: &Opciones,
+    frame: &Frame,
+    canvas: &mut Canvas,
+) {
+    let look = effective_look(p, opts);
+    let range = crate::terrain_look::terrain_height_range(p.terrain.as_ref().unwrap_or(t));
+    let photo = painter_photo(p, &look);
+    for tri in &t.tris {
+        let corners = tri.map(|i| t.points[i as usize]);
+        let local = corners.map(|c| frame.to_local(P3::new(c.e, c.n, c.z)));
+        let colour =
+            terrain_triangle_colour(corners, local, &look, range, photo.as_deref(), opts, frame);
+        let pieces = match &opts.works_window {
+            Some(window) => ground_pieces(window, opts.works_style, local),
+            None => vec![(local, 1.0)],
+        };
+        for (piece, alpha) in pieces {
+            paint_ground_piece(piece, colour, alpha, frame, canvas);
+        }
+    }
+    if let Some(overlay) = &opts.contours {
+        // Traced on the full TIN, never on the painter's cut of it; drawn over the ground like
+        // the streets.
+        let lines = crate::terrain_contours::painter_lines(
+            overlay,
+            p.terrain.as_ref().unwrap_or(t),
+            cam,
+            frame.origin,
+            &frame.pr,
+            &|q| frame.to_local(q),
+            opts.works_window.as_deref(),
+        );
+        canvas.line_count += lines.prims.len();
+        canvas.roads.extend(lines.prims);
+        canvas.contour_labels = lines.labels;
+    }
+}
+
+/// The colour of a terrain triangle: lit by its normal and its height, over the orthophoto if
+/// there is one, tinted where the survey is sparse.
+fn terrain_triangle_colour(
+    [a, b, c]: [crate::terrain::SurfacePoint; 3],
+    [pa, pb, pc]: [[f64; 3]; 3],
+    look: &crate::terrain_look::TerrainLook,
+    range: (f64, f64),
+    photo: Option<&crate::ortho_file::CoarsePhoto>,
+    opts: &Opciones,
+    frame: &Frame,
+) -> [f32; 3] {
+    let mut n = normalize(cross(
+        [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]],
+        [pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]],
+    ));
+    if n[2] < 0.0 {
+        // The triangulation may come in either orientation: it is turned upwards instead of
+        // dropping the face.
+        n = [-n[0], -n[1], -n[2]];
+    }
+    let z = (a.z + b.z + c.z) / 3.0;
+    let mut colour = match photo {
+        Some(photo) => look.colour_over_photo(n, z, range, photo_on_triangle(photo, [a, b, c])),
+        None => look.colour(n, z, range),
+    };
+    if let Some(mask) = &opts.density {
+        let o = frame.origin;
+        let centroid = [(a.e + b.e + c.e) / 3.0 - o.x, (a.n + b.n + c.n) / 3.0 - o.y];
+        if mask.is_sparse(centroid) {
+            colour = crate::terrain_quality::tint_sparse(colour);
+        }
+    }
+    colour
+}
+
+fn paint_ground_piece(
+    piece: [[f64; 3]; 3],
+    colour: [f32; 3],
+    alpha: f32,
+    frame: &Frame,
+    canvas: &mut Canvas,
+) {
+    let Some((pts, depth)) = frame.pr.project_in_front(piece) else {
+        return;
+    };
+    if !frame.pantalla.ve(&pts) {
+        canvas.dropped += 1;
+        return;
+    }
+    canvas.ground.push(Prim::Poly {
+        pts: pts.to_vec(),
+        fill: fogged(colour, frame.fog(depth), alpha),
+        depth,
+    });
+    canvas.tri_count += 1;
+}
+
+/// Every surface other than the reference, translucent over the terrain (F21-07).
+fn paint_other_surfaces(
+    p: &Project,
+    cam: &Camera,
+    opts: &Opciones,
+    frame: &Frame,
+    canvas: &mut Canvas,
+) {
+    let look = effective_look(p, opts);
+    for overlay in &opts.other_surfaces {
+        let (drawn, dropped) = surface_overlay_prims(
+            overlay,
+            &look,
+            &|q| frame.to_local(q),
+            &frame.pr,
+            &frame.pantalla,
+            cam,
+            &mut canvas.ground,
+        );
+        canvas.tri_count += drawn;
+        canvas.dropped += dropped;
+    }
+}
+
+/// The links: a parametric pipe when it looks big, a line otherwise. With many links they are
+/// split in blocks among several threads (F14-04): each block yields its primitives in order and
+/// they are joined in block order, so the scene is the same as with one thread.
+fn paint_links(cx: &Contexto, canvas: &mut Canvas) {
+    for b in en_bloques(&cx.p.links, |bloque| dibujar_tramos(bloque, cx)) {
+        canvas.net.extend(b.prims);
+        canvas.line_count += b.lineas;
+        canvas.dropped += b.descartadas;
+    }
+}
+
+/// The nodes, as the parametric piece of their family or their library model. First, in
+/// parallel blocks, what does not depend on the triangle budget: which nodes are drawn, their
+/// size on screen and the diamonds of the far ones. Then, in order, the pieces (their level of
+/// detail depends on the triangles already emitted).
+fn paint_nodes(
+    cx: &Contexto,
+    opts: &Opciones,
+    models: &ModelPieces,
+    frame: &Frame,
+    canvas: &mut Canvas,
+) {
+    let clases = en_bloques(&cx.p.nodes, |bloque| clasificar_nodos(bloque, cx));
+    for clase in clases.into_iter().flatten() {
+        match clase {
+            Clase::Rombo(prim) => {
+                canvas.net.push(prim);
+                canvas.tri_count += 1;
+            }
+            Clase::Fuera => canvas.dropped += 1,
+            Clase::Pieza {
+                n,
+                top,
+                r_px,
+                sel,
+                tinte,
+            } => {
+                let shown = ShownNode {
                     n,
                     top,
                     r_px,
                     sel,
                     tinte,
-                } => (n, top, r_px, sel, tinte),
-            };
-
-            // Explosión: cada parte nombrada del objeto enfocado sube a su altura.
-            let altura_pieza = (n.z_rim - n.z_invert).max(0.5) as f32;
-            let explotar = opts.explosion > 0.0 && opts.foco == Some(n.id);
-
-            // Una pieza entera fuera de pantalla no se proyecta (su etiqueta sí se calcula, como
-            // antes: el reparto de etiquetas no depende del recorte). Los pozos se descartan sin
-            // teselarlos, con una esfera que se sabe de antemano; el resto, con la de su malla.
-            let dz_max = if explotar {
-                (opts.explosion * altura_pieza * 0.85) as f64
-            } else {
-                0.0
-            };
-            let model = models.get(&n.id);
-            if model.is_none()
-                && let Some((centro, radio)) = esfera_previa(n, dz_max, &to_local, k)
-                && !pantalla.ve_esfera(&pr, centro, radio)
-            {
-                descartadas += 1;
-                etiquetas.extend(etiqueta_de(n, &pr, top, r_px, sel));
-                continue;
+                };
+                paint_node_piece(cx.p, &shown, opts, models.get(&n.id), frame, canvas);
             }
+        }
+    }
+}
 
-            // LOD por tamaño en pantalla, con presupuesto global de triángulos.
-            let mut lod = if r_px > 14.0 { 2u8 } else { 1u8 };
-            if tri_count > 90_000 {
-                lod = 1;
-            }
-            let parametric;
-            let partes: &[crate::parts::Parte] = match model {
-                Some(m) => std::slice::from_ref(m.part.as_ref()),
-                None => {
-                    parametric = pieza_partes(n, crate::piece_inputs::connected_pipes(p, n), lod);
-                    &parametric
-                }
-            };
-            if partes.is_empty() {
-                continue;
-            }
-            let colocar = colocador(model);
-            if let Some((centro, radio)) =
-                esfera_de_pieza(partes, n, dz_max, &colocar, &to_local, k)
-                && !pantalla.ve_esfera(&pr, centro, radio)
-            {
-                descartadas += 1;
-                etiquetas.extend(etiqueta_de(n, &pr, top, r_px, sel));
-                continue;
-            }
+/// A node whose piece is drawn, with what [`clasificar_nodos`] found out about it.
+struct ShownNode<'a> {
+    n: &'a crate::model::Node,
+    top: [f64; 3],
+    r_px: f32,
+    sel: bool,
+    tinte: Option<[f32; 3]>,
+}
 
-            for (indice_parte, parte) in partes.iter().enumerate() {
-                for tri in &parte.mesh.tris {
-                    let mut dz = 0.0f64;
-                    if explotar {
-                        // Reparto proporcional: la pila entera se abre ~0,85 de la altura de la pieza.
-                        let n = partes.len().max(2) as f32;
-                        let t = indice_parte as f32 / (n - 1.0);
-                        dz = (t * opts.explosion * altura_pieza * 0.85) as f64;
-                    }
-                    let tri_local = tri.p.map(|v| {
-                        let q = colocar(v);
-                        to_local(P3::new(
-                            q[0] + n.pos.x,
-                            q[1] + n.pos.y,
-                            q[2] + n.z_invert + dz,
-                        ))
-                    });
+impl ShownNode<'_> {
+    fn label(&self, pr: &Proyector) -> Option<Etiqueta> {
+        etiqueta_de(self.n, pr, self.top, self.r_px, self.sel)
+    }
+}
 
-                    // Corte vertical: se recorta el triángulo y se marca la arista de corte.
-                    let (trozos, corte) = match opts.corte_x {
-                        Some(xc) => cortar_tri(tri_local, xc),
-                        None => (Trozos::uno(tri_local), None),
-                    };
-                    if let Some((a, b)) = corte
-                        && let (Some((sa, da)), Some((sb, db))) = (pr.proyectar(a), pr.proyectar(b))
-                    {
-                        let d = ((da + db) * 0.5) as f32;
-                        if pantalla.ve_linea(sa, sb, 1.6) {
-                            net.push(Prim::Line {
-                                a: sa,
-                                b: sb,
-                                w: 1.6,
-                                color: [0.98, 0.86, 0.42, 1.0],
-                                depth: d,
-                            });
-                            line_count += 1;
-                        } else {
-                            descartadas += 1;
-                        }
+/// How the parts of a focused object rise apart in the exploded view.
+#[derive(Clone, Copy)]
+struct Explosion {
+    on: bool,
+    amount: f32,
+    piece_height: f32,
+}
 
-                        // Poché: la cara de corte se traman con rayitas perpendiculares, para que
-                        // la sección se lea como un plano y no como un alambre amarillo.
-                        let (dx, dy) = (sb[0] - sa[0], sb[1] - sa[1]);
-                        let largo = (dx * dx + dy * dy).sqrt();
-                        if largo > 6.0 {
-                            let (ux, uy) = (dx / largo, dy / largo);
-                            let (px, py) = (-uy, ux);
-                            let paso = 7.0f32;
-                            let mut s = paso * 0.5;
-                            while s < largo {
-                                let (cx, cy) = (sa[0] + ux * s, sa[1] + uy * s);
-                                let (ra, rb) = (
-                                    [cx - px * 2.6 + ux * 1.6, cy - py * 2.6 + uy * 1.6],
-                                    [cx + px * 2.6 - ux * 1.6, cy + py * 2.6 - uy * 1.6],
-                                );
-                                if pantalla.ve_linea(ra, rb, 1.0) {
-                                    net.push(Prim::Line {
-                                        a: ra,
-                                        b: rb,
-                                        w: 1.0,
-                                        color: [0.86, 0.74, 0.40, 1.0],
-                                        depth: d,
-                                    });
-                                    line_count += 1;
-                                } else {
-                                    descartadas += 1;
-                                }
-                                s += paso;
-                            }
-                        }
-                    }
-
-                    for q in trozos.iter() {
-                        let (Some((s0, d0)), Some((s1, d1)), Some((s2, d2))) =
-                            (pr.proyectar(q[0]), pr.proyectar(q[1]), pr.proyectar(q[2]))
-                        else {
-                            continue;
-                        };
-                        let pts = expand([s0, s1, s2], 0.3);
-                        if !pantalla.ve(&pts) {
-                            descartadas += 1;
-                            continue;
-                        }
-                        let depth = ((d0 + d1 + d2) / 3.0) as f32;
-                        let f = fog(depth, cam.distance as f32);
-                        let base = tinte.unwrap_or([tri.color[0], tri.color[1], tri.color[2]]);
-                        // Un objeto seleccionado u observado conserva el sombreado pero cambia de tono.
-                        let (cr, cg, cb) = if tinte.is_some() {
-                            let k = (tri.color[0] + tri.color[1] + tri.color[2]) / 2.4;
-                            (base[0] * k, base[1] * k, base[2] * k)
-                        } else {
-                            (base[0], base[1], base[2])
-                        };
-                        // Rayos X: solera, fuste y escalera son lo enterrado; se aclaran para
-                        // ver lo que queda por debajo de la rasante.
-                        let enterrada = matches!(parte.nombre, "solera" | "fuste" | "escalera");
-                        let alfa = if opts.rayos_x && enterrada { 0.35 } else { 1.0 };
-                        net.push(Prim::Poly {
-                            pts: pts.to_vec(),
-                            fill: [
-                                cr * f + 0.050 * (1.0 - f),
-                                cg * f + 0.055 * (1.0 - f),
-                                cb * f + 0.066 * (1.0 - f),
-                                alfa,
-                            ],
-                            depth,
-                        });
-                        tri_count += 1;
-                    }
-                }
-            }
-
-            etiquetas.extend(etiqueta_de(n, &pr, top, r_px, sel));
+impl Explosion {
+    fn of(n: &crate::model::Node, opts: &Opciones) -> Explosion {
+        Explosion {
+            on: opts.explosion > 0.0 && opts.foco == Some(n.id),
+            amount: opts.explosion,
+            piece_height: (n.z_rim - n.z_invert).max(0.5) as f32,
         }
     }
 
-    // El terreno se ordena por profundidad; la red se ordena aparte y se pinta encima
-    // (modo rayos X), de modo que las tuberias enterradas siempre se ven.
-    sort_far_first(&mut prims);
-    sort_far_first(&mut roads);
-    juntar(&mut prims, roads);
-    // La red se dibuja sobre el terreno (modo rayos X) pero **bajo** los edificios: así las
-    // tuberías se ven a través del suelo y quedan ocultas detrás de una fachada, como debe ser.
-    sort_far_first(&mut net);
-    // Las líneas guía de las etiquetas entran en `net` y se ordenan con el resto de la red.
-    let etiquetas = ordenar_etiquetas(etiquetas, &mut net);
-    juntar(&mut prims, net);
-    sort_far_first(&mut city);
-    juntar(&mut prims, city);
-    Scene {
-        prims,
-        tri_count,
-        line_count,
-        etiquetas,
-        descartadas,
-        contour_labels,
+    fn max_lift(self) -> f64 {
+        if self.on {
+            (self.amount * self.piece_height * 0.85) as f64
+        } else {
+            0.0
+        }
+    }
+
+    /// Proportional share: the whole stack opens ~0.85 of the piece's height.
+    fn lift_of_part(self, index: usize, parts: usize) -> f64 {
+        if !self.on {
+            return 0.0;
+        }
+        let n = parts.max(2) as f32;
+        let t = index as f32 / (n - 1.0);
+        (t * self.amount * self.piece_height * 0.85) as f64
+    }
+}
+
+/// The piece of a node, culled whole when it falls off screen. Its label is worked out either
+/// way, as before: how labels are spread does not depend on the cut.
+fn paint_node_piece(
+    p: &Project,
+    shown: &ShownNode,
+    opts: &Opciones,
+    model: Option<&ModelPiece>,
+    frame: &Frame,
+    canvas: &mut Canvas,
+) {
+    let n = shown.n;
+    let explosion = Explosion::of(n, opts);
+    let dz_max = explosion.max_lift();
+    let to_local = |q: P3| frame.to_local(q);
+    // Manholes are culled before tessellating them, with a sphere known beforehand; the rest,
+    // with the sphere of their mesh.
+    if model.is_none()
+        && let Some((centro, radio)) = esfera_previa(n, dz_max, &to_local, frame.k)
+        && !frame.pantalla.ve_esfera(&frame.pr, centro, radio)
+    {
+        canvas.dropped += 1;
+        canvas.labels.extend(shown.label(&frame.pr));
+        return;
+    }
+    // LOD by size on screen, with a global triangle budget.
+    let mut lod = if shown.r_px > 14.0 { 2u8 } else { 1u8 };
+    if canvas.tri_count > 90_000 {
+        lod = 1;
+    }
+    let parametric;
+    let partes: &[crate::parts::Parte] = match model {
+        Some(m) => std::slice::from_ref(m.part.as_ref()),
+        None => {
+            parametric = pieza_partes(n, crate::piece_inputs::connected_pipes(p, n), lod);
+            &parametric
+        }
+    };
+    if partes.is_empty() {
+        return;
+    }
+    let colocar = colocador(model);
+    if let Some((centro, radio)) = esfera_de_pieza(partes, n, dz_max, &colocar, &to_local, frame.k)
+        && !frame.pantalla.ve_esfera(&frame.pr, centro, radio)
+    {
+        canvas.dropped += 1;
+        canvas.labels.extend(shown.label(&frame.pr));
+        return;
+    }
+    for (indice_parte, parte) in partes.iter().enumerate() {
+        let dz = explosion.lift_of_part(indice_parte, partes.len());
+        for tri in &parte.mesh.tris {
+            let tri_local = tri.p.map(|v| {
+                let q = colocar(v);
+                frame.to_local(P3::new(
+                    q[0] + n.pos.x,
+                    q[1] + n.pos.y,
+                    q[2] + n.z_invert + dz,
+                ))
+            });
+            paint_piece_triangle(
+                tri_local,
+                tri.color,
+                parte.nombre,
+                shown,
+                opts,
+                frame,
+                canvas,
+            );
+        }
+    }
+    canvas.labels.extend(shown.label(&frame.pr));
+}
+
+/// One triangle of a piece, cut by the vertical section if there is one.
+fn paint_piece_triangle(
+    tri_local: [[f64; 3]; 3],
+    color: [f32; 4],
+    part_name: &str,
+    shown: &ShownNode,
+    opts: &Opciones,
+    frame: &Frame,
+    canvas: &mut Canvas,
+) {
+    let (trozos, corte) = match opts.corte_x {
+        Some(xc) => cortar_tri(tri_local, xc),
+        None => (Trozos::uno(tri_local), None),
+    };
+    if let Some((a, b)) = corte
+        && let (Some((sa, da)), Some((sb, db))) = (frame.pr.proyectar(a), frame.pr.proyectar(b))
+    {
+        paint_cut_edge(sa, sb, ((da + db) * 0.5) as f32, frame, canvas);
+    }
+    let base = shown.tinte.unwrap_or([color[0], color[1], color[2]]);
+    // A selected or observed object keeps its shading but changes its hue.
+    let shaded = if shown.tinte.is_some() {
+        let k = (color[0] + color[1] + color[2]) / 2.4;
+        [base[0] * k, base[1] * k, base[2] * k]
+    } else {
+        base
+    };
+    // X-ray: base slab, shaft and ladder are what is buried; they are lightened to see what lies
+    // under the ground line.
+    let buried = matches!(part_name, "solera" | "fuste" | "escalera");
+    let alpha = if opts.rayos_x && buried { 0.35 } else { 1.0 };
+    for q in trozos.iter() {
+        let (Some((s0, d0)), Some((s1, d1)), Some((s2, d2))) = (
+            frame.pr.proyectar(q[0]),
+            frame.pr.proyectar(q[1]),
+            frame.pr.proyectar(q[2]),
+        ) else {
+            continue;
+        };
+        let pts = expand([s0, s1, s2], 0.3);
+        if !frame.pantalla.ve(&pts) {
+            canvas.dropped += 1;
+            continue;
+        }
+        let depth = ((d0 + d1 + d2) / 3.0) as f32;
+        canvas.net.push(Prim::Poly {
+            pts: pts.to_vec(),
+            fill: fogged(shaded, frame.fog(depth), alpha),
+            depth,
+        });
+        canvas.tri_count += 1;
+    }
+}
+
+/// The edge a vertical section leaves on a piece, and its poché: the cut face is hatched with
+/// short perpendicular strokes so the section reads as a plane and not as a yellow wire.
+fn paint_cut_edge(sa: [f32; 2], sb: [f32; 2], depth: f32, frame: &Frame, canvas: &mut Canvas) {
+    paint_screen_line(sa, sb, 1.6, [0.98, 0.86, 0.42, 1.0], depth, frame, canvas);
+    let (dx, dy) = (sb[0] - sa[0], sb[1] - sa[1]);
+    let largo = (dx * dx + dy * dy).sqrt();
+    if largo <= 6.0 {
+        return;
+    }
+    let (ux, uy) = (dx / largo, dy / largo);
+    let (px, py) = (-uy, ux);
+    let paso = 7.0f32;
+    let mut s = paso * 0.5;
+    while s < largo {
+        let (cx, cy) = (sa[0] + ux * s, sa[1] + uy * s);
+        let ra = [cx - px * 2.6 + ux * 1.6, cy - py * 2.6 + uy * 1.6];
+        let rb = [cx + px * 2.6 - ux * 1.6, cy + py * 2.6 - uy * 1.6];
+        paint_screen_line(ra, rb, 1.0, [0.86, 0.74, 0.40, 1.0], depth, frame, canvas);
+        s += paso;
+    }
+}
+
+fn paint_screen_line(
+    a: [f32; 2],
+    b: [f32; 2],
+    w: f32,
+    color: [f32; 4],
+    depth: f32,
+    frame: &Frame,
+    canvas: &mut Canvas,
+) {
+    if frame.pantalla.ve_linea(a, b, w) {
+        canvas.net.push(Prim::Line {
+            a,
+            b,
+            w,
+            color,
+            depth,
+        });
+        canvas.line_count += 1;
+    } else {
+        canvas.dropped += 1;
     }
 }
 

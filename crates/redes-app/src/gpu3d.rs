@@ -955,141 +955,27 @@ impl Compositor3d {
             label: Some("redes-3d"),
             source: wgpu::ShaderSource::Wgsl(SHADER.into()),
         });
-        let bind_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("redes-3d-bgl"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        });
+        let bind_layout = scene_bind_layout(device);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("redes-3d-layout"),
             bind_group_layouts: &[Some(&bind_layout)],
             immediate_size: 0,
         });
-        let buffers = vertex_layouts();
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("redes-3d-pipeline"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[Some(buffers[0].clone()), Some(buffers[1].clone())],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format,
-                    blend: Some(wgpu::BlendState::REPLACE),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: wgpu::TextureFormat::Depth32Float,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Less),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipeline = piece_pipeline(device, &layout, &shader, format);
         let photo_layout = ortho_gpu::bind_layout(device);
         let terrain_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("redes-3d-terreno-layout"),
             bind_group_layouts: &[Some(&bind_layout), Some(&photo_layout)],
             immediate_size: 0,
         });
-        let terrain_pipeline_with =
-            |fragment: &str, blend: wgpu::BlendState, depth_write: bool, photo: bool| {
-                let constants = [("PHOTO", if photo { 1.0 } else { 0.0 })];
-                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some("redes-3d-terreno"),
-                    layout: Some(&terrain_layout),
-                    vertex: wgpu::VertexState {
-                        module: &shader,
-                        entry_point: Some("vs_terrain"),
-                        compilation_options: Default::default(),
-                        buffers: &[Some(terrain_vertex_layout())],
-                    },
-                    fragment: Some(wgpu::FragmentState {
-                        module: &shader,
-                        entry_point: Some(fragment),
-                        compilation_options: wgpu::PipelineCompilationOptions {
-                            constants: &constants,
-                            ..Default::default()
-                        },
-                        targets: &[Some(wgpu::ColorTargetState {
-                            format,
-                            blend: Some(blend),
-                            write_mask: wgpu::ColorWrites::ALL,
-                        })],
-                    }),
-                    primitive: wgpu::PrimitiveState {
-                        topology: wgpu::PrimitiveTopology::TriangleList,
-                        cull_mode: None,
-                        ..Default::default()
-                    },
-                    depth_stencil: Some(wgpu::DepthStencilState {
-                        format: wgpu::TextureFormat::Depth32Float,
-                        depth_write_enabled: Some(depth_write),
-                        depth_compare: Some(wgpu::CompareFunction::Less),
-                        stencil: Default::default(),
-                        bias: Default::default(),
-                    }),
-                    multisample: Default::default(),
-                    multiview_mask: None,
-                    cache: None,
-                })
-            };
-        let opaque = wgpu::BlendState::REPLACE;
-        let terrain_pipelines = |photo: bool| TerrainPipelines {
-            plain: terrain_pipeline_with("fs_terrain", opaque, true, photo),
-            cut: terrain_pipeline_with("fs_terrain_cut", opaque, true, photo),
-            // After the works, without writing depth: the ground over them blends, the ground
-            // behind them is hidden by them (F21-09b).
-            window: terrain_pipeline_with(
-                "fs_terrain_window",
-                wgpu::BlendState::ALPHA_BLENDING,
-                false,
-                photo,
-            ),
+        let terrain_shader = TerrainShader {
+            device,
+            layout: &terrain_layout,
+            shader: &shader,
+            format,
         };
-        let terrain = terrain_pipelines(false);
-        let terrain_photo = terrain_pipelines(true);
+        let terrain = terrain_shader.pipelines(false);
+        let terrain_photo = terrain_shader.pipelines(true);
         let contour_pipeline = contour_pipeline(device, &layout, &shader, format);
         let density_layout = density_bind_layout(device);
         let surface_layout = crate::surface_gpu::bind_layout(device);
@@ -1097,14 +983,7 @@ impl Compositor3d {
             crate::surface_gpu::pipeline(device, &bind_layout, &surface_layout, &shader, format);
         let density_pipeline =
             density_pipeline(device, &bind_layout, &density_layout, &shader, format);
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("redes-3d-ventana-obras"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = works_window_sampler(device);
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("redes-3d-uniforme"),
             size: UNIFORM_BYTES,
@@ -1113,21 +992,7 @@ impl Compositor3d {
         });
         let no_window = mask_texture(device, 1, 1);
         let bind = bind_group(device, &bind_layout, &uniform, &no_window, &sampler);
-        let depth = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("redes-3d-depth"),
-            size: wgpu::Extent3d {
-                width: size.0.max(1),
-                height: size.1.max(1),
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Depth32Float,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-        });
-        let depth_view = depth.create_view(&Default::default());
+        let (depth, depth_view) = depth_target(device, size);
         self.resources = Some(Resources {
             pipeline,
             terrain,
@@ -1865,6 +1730,191 @@ fn density_pipeline(
         multiview_mask: None,
         cache: None,
     })
+}
+
+/// The scene's bind group layout: the uniform, the works window mask and its sampler.
+fn scene_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("redes-3d-bgl"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+        ],
+    })
+}
+
+/// The pipeline of the pieces and pipes: opaque, instanced, with depth.
+fn piece_pipeline(
+    device: &wgpu::Device,
+    layout: &wgpu::PipelineLayout,
+    shader: &wgpu::ShaderModule,
+    format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    let buffers = vertex_layouts();
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("redes-3d-pipeline"),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: shader,
+            entry_point: Some("vs"),
+            compilation_options: Default::default(),
+            buffers: &[Some(buffers[0].clone()), Some(buffers[1].clone())],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: shader,
+            entry_point: Some("fs"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend: Some(wgpu::BlendState::REPLACE),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: wgpu::TextureFormat::Depth32Float,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::Less),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: Default::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+/// What the terrain pipelines are built from.
+struct TerrainShader<'a> {
+    device: &'a wgpu::Device,
+    layout: &'a wgpu::PipelineLayout,
+    shader: &'a wgpu::ShaderModule,
+    format: wgpu::TextureFormat,
+}
+
+impl TerrainShader<'_> {
+    fn pipelines(&self, photo: bool) -> TerrainPipelines {
+        let opaque = wgpu::BlendState::REPLACE;
+        TerrainPipelines {
+            plain: self.pipeline("fs_terrain", opaque, true, photo),
+            cut: self.pipeline("fs_terrain_cut", opaque, true, photo),
+            // After the works, without writing depth: the ground over them blends, the ground
+            // behind them is hidden by them (F21-09b).
+            window: self.pipeline(
+                "fs_terrain_window",
+                wgpu::BlendState::ALPHA_BLENDING,
+                false,
+                photo,
+            ),
+        }
+    }
+
+    fn pipeline(
+        &self,
+        fragment: &str,
+        blend: wgpu::BlendState,
+        depth_write: bool,
+        photo: bool,
+    ) -> wgpu::RenderPipeline {
+        let constants = [("PHOTO", if photo { 1.0 } else { 0.0 })];
+        self.device
+            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("redes-3d-terreno"),
+                layout: Some(self.layout),
+                vertex: wgpu::VertexState {
+                    module: self.shader,
+                    entry_point: Some("vs_terrain"),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(terrain_vertex_layout())],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: self.shader,
+                    entry_point: Some(fragment),
+                    compilation_options: wgpu::PipelineCompilationOptions {
+                        constants: &constants,
+                        ..Default::default()
+                    },
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: self.format,
+                        blend: Some(blend),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleList,
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: wgpu::TextureFormat::Depth32Float,
+                    depth_write_enabled: Some(depth_write),
+                    depth_compare: Some(wgpu::CompareFunction::Less),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: Default::default(),
+                multiview_mask: None,
+                cache: None,
+            })
+    }
+}
+
+fn works_window_sampler(device: &wgpu::Device) -> wgpu::Sampler {
+    device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("redes-3d-ventana-obras"),
+        address_mode_u: wgpu::AddressMode::ClampToEdge,
+        address_mode_v: wgpu::AddressMode::ClampToEdge,
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    })
+}
+
+fn depth_target(device: &wgpu::Device, size: (u32, u32)) -> (wgpu::Texture, wgpu::TextureView) {
+    let depth = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("redes-3d-depth"),
+        size: wgpu::Extent3d {
+            width: size.0.max(1),
+            height: size.1.max(1),
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Depth32Float,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    let view = depth.create_view(&Default::default());
+    (depth, view)
 }
 
 /// The contour lines (F21-02): one segment per instance, widened into a quad, blended over the

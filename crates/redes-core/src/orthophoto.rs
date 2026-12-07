@@ -541,26 +541,7 @@ pub fn import_orthophoto(
         "la ortofoto",
     )?;
     let reprojection = &incoming.reprojection;
-    let placed = if reprojection.is_identity() && georef.is_north_up() {
-        Placed {
-            image: source_image,
-            placement: Placement {
-                west: georef.c - georef.a * 0.5,
-                north: georef.f - georef.e * 0.5,
-                px_x: georef.a,
-                px_y: -georef.e,
-            },
-            resampling: "ninguno: la imagen ya está al norte en el CRS del proyecto".into(),
-            error_px: None,
-        }
-    } else {
-        let inverse = Reprojection::new(
-            &reprojection.target,
-            &reprojection.source,
-            req.crs.transformation.as_deref(),
-        )?;
-        resample(&source_image, &georef, reprojection, &inverse)?
-    };
+    let placed = place_image(source_image, &georef, reprojection, req)?;
     let (width, height) = placed.image.dimensions();
     let coverage = terrain_coverage(p, &placed);
     let (outside, outside_codes) = network_outside(p, &placed);
@@ -568,34 +549,7 @@ pub fn import_orthophoto(
     let built = ortho_file::build_pyramid(placed.image, placement)?;
     let data = ortho_file::unsaved_ref(&built);
     let extent = built.index.extent();
-    let mut warnings = Vec::new();
-    if p.terrain.is_none() {
-        warnings.push((
-            "W_ORTOFOTO_SIN_TERRENO",
-            "El proyecto no tiene terreno: la ortofoto se dibuja sobre él y no se verá hasta importar la topografía.".to_string(),
-        ));
-    }
-    if let Some(c) = coverage.filter(|c| *c < 0.999) {
-        warnings.push((
-            "W_ORTOFOTO_NO_CUBRE_TERRENO",
-            format!(
-                "La imagen cubre el {:.1} % del terreno; el resto se ve con el color del terreno.",
-                100.0 * c
-            ),
-        ));
-    }
-    if outside > 0 {
-        warnings.push((
-            "W_ORTOFOTO_NO_CUBRE_RED",
-            format!(
-                "{outside} puntos de la red caen fuera de la imagen o donde es transparente ({}).",
-                outside_codes.join(", ")
-            ),
-        ));
-    }
-    for message in incoming.epoch_mix(p) {
-        warnings.push((crate::ingest::EPOCH_MIX, message));
-    }
+    let warnings = import_warnings(p, &incoming, coverage, outside, &outside_codes);
     let resolution = [placement.px_x, placement.px_y];
     let report = OrthoReport {
         source: source_name.clone(),
@@ -653,6 +607,74 @@ pub fn import_orthophoto(
     });
     p.ortofoto = Some(photo);
     Ok(report)
+}
+
+/// The image as it is: already north up in the project's CRS; otherwise resampled into it.
+fn place_image(
+    source_image: RgbaImage,
+    georef: &Georef,
+    reprojection: &Reprojection,
+    req: &OrthoRequest,
+) -> Result<Placed, RedesError> {
+    if reprojection.is_identity() && georef.is_north_up() {
+        return Ok(Placed {
+            image: source_image,
+            placement: Placement {
+                west: georef.c - georef.a * 0.5,
+                north: georef.f - georef.e * 0.5,
+                px_x: georef.a,
+                px_y: -georef.e,
+            },
+            resampling: "ninguno: la imagen ya está al norte en el CRS del proyecto".into(),
+            error_px: None,
+        });
+    }
+    let inverse = Reprojection::new(
+        &reprojection.target,
+        &reprojection.source,
+        req.crs.transformation.as_deref(),
+    )?;
+    resample(&source_image, georef, reprojection, &inverse)
+}
+
+/// What the engineer should know about the image: no terrain to drape it on, terrain or network
+/// it does not cover, and a mix of epochs.
+fn import_warnings(
+    p: &Project,
+    incoming: &crate::ingest::IncomingCrs,
+    coverage: Option<f64>,
+    outside: usize,
+    outside_codes: &[String],
+) -> Vec<(&'static str, String)> {
+    let mut warnings = Vec::new();
+    if p.terrain.is_none() {
+        warnings.push((
+            "W_ORTOFOTO_SIN_TERRENO",
+            "El proyecto no tiene terreno: la ortofoto se dibuja sobre él y no se verá hasta importar la topografía.".to_string(),
+        ));
+    }
+    if let Some(c) = coverage.filter(|c| *c < 0.999) {
+        warnings.push((
+            "W_ORTOFOTO_NO_CUBRE_TERRENO",
+            format!(
+                "La imagen cubre el {:.1} % del terreno; el resto se ve con el color del terreno.",
+                100.0 * c
+            ),
+        ));
+    }
+    if outside > 0 {
+        warnings.push((
+            "W_ORTOFOTO_NO_CUBRE_RED",
+            format!(
+                "{outside} puntos de la red caen fuera de la imagen o donde es transparente ({}).",
+                outside_codes.join(", ")
+            ),
+        ));
+    }
+    for message in incoming.epoch_mix(p) {
+        warnings.push((crate::ingest::EPOCH_MIX, message));
+    }
+    warnings
 }
 
 /// One declaration, from the GeoTIFF or from `--crs`; both and different is an error, not a

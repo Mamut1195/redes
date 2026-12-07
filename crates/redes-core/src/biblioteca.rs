@@ -538,56 +538,7 @@ impl Expectativa {
 
 /// Lee un `.glb` y resume su contenido.
 pub fn leer_glb(bytes: &[u8]) -> Result<Modelo, RedesError> {
-    if bytes.len() < 20 {
-        return Err(redes_err!(GlbShort, "el archivo no tiene cabecera glTF"));
-    }
-    let magia = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
-    if magia != 0x4654_6C67 {
-        return Err(redes_err!(GlbMagic, "no es un .glb (¿un .gltf de texto?)"));
-    }
-    let version = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
-    if version != 2 {
-        return Err(redes_err!(GlbVersion, "glTF {version}, se espera 2"));
-    }
-    let total = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize;
-    if total > bytes.len() {
-        return Err(redes_err!(
-            GlbTruncated,
-            "declara {total} bytes y hay {}",
-            bytes.len()
-        ));
-    }
-    let largo_json = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) as usize;
-    if 20 + largo_json > bytes.len() {
-        return Err(redes_err!(GlbJson, "el bloque JSON se sale del archivo"));
-    }
-    let json = std::str::from_utf8(&bytes[20..20 + largo_json])
-        .map_err(|e| redes_err!(GlbJson, "{e}"))?
-        .trim_end_matches([' ', '\0'])
-        .to_string();
-    let doc: Value = serde_json::from_str(&json).map_err(|e| redes_err!(GlbJson, "{e}"))?;
-
-    // Bloque binario (opcional si todo viene en data: URIs, que no soportamos).
-    let mut bin: &[u8] = &[];
-    let offset_bin = 20 + largo_json;
-    if offset_bin + 8 <= bytes.len() {
-        let largo = u32::from_le_bytes([
-            bytes[offset_bin],
-            bytes[offset_bin + 1],
-            bytes[offset_bin + 2],
-            bytes[offset_bin + 3],
-        ]) as usize;
-        let tipo = u32::from_le_bytes([
-            bytes[offset_bin + 4],
-            bytes[offset_bin + 5],
-            bytes[offset_bin + 6],
-            bytes[offset_bin + 7],
-        ]);
-        if tipo == 0x004E_4942 && offset_bin + 8 + largo <= bytes.len() {
-            bin = &bytes[offset_bin + 8..offset_bin + 8 + largo];
-        }
-    }
-
+    let (doc, bin) = glb_chunks(bytes)?;
     let mut modelo = Modelo {
         nombre: doc
             .get("asset")
@@ -599,46 +550,17 @@ pub fn leer_glb(bytes: &[u8]) -> Result<Modelo, RedesError> {
         ..Modelo::default()
     };
 
-    // Materiales por índice.
-    let materiales: Vec<String> = doc
-        .get("materials")
-        .and_then(|m| m.as_array())
-        .map(|arr| {
-            arr.iter()
-                .enumerate()
-                .map(|(i, m)| {
-                    m.get("name")
-                        .and_then(|n| n.as_str())
-                        .map(|s| s.to_string())
-                        .unwrap_or_else(|| format!("material_{i}"))
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let materiales = material_names(&doc);
     modelo.materiales = materiales.clone();
 
     if let Some(extras) = doc.get("asset").and_then(|a| a.get("extras")) {
         leer_extras(extras, "asset", &mut modelo.extras);
     }
 
-    let escenas = doc.get("scenes").and_then(|s| s.as_array());
-    let nodos_raiz: Vec<usize> = match escenas.and_then(|s| s.first()).and_then(|s| s.get("nodes"))
-    {
-        Some(Value::Array(a)) => a
-            .iter()
-            .filter_map(|v| v.as_u64())
-            .map(|v| v as usize)
-            .collect(),
-        _ => (0..doc
-            .get("nodes")
-            .and_then(|n| n.as_array())
-            .map(|a| a.len())
-            .unwrap_or(0))
-            .collect(),
-    };
-
-    let mut pendientes: Vec<(usize, [f64; 16])> =
-        nodos_raiz.into_iter().map(|i| (i, identidad())).collect();
+    let mut pendientes: Vec<(usize, [f64; 16])> = root_nodes(&doc)
+        .into_iter()
+        .map(|i| (i, identidad()))
+        .collect();
     let mut visitados = 0usize;
 
     while let Some((indice, padre)) = pendientes.pop() {
@@ -694,6 +616,95 @@ pub fn leer_glb(bytes: &[u8]) -> Result<Modelo, RedesError> {
             .push(redes_err!(GlbNoMeshes, "el archivo no contiene triángulos").to_string());
     }
     Ok(modelo)
+}
+
+/// The JSON document of a `.glb` and its binary chunk (empty when there is none: data URIs are
+/// not supported).
+fn glb_chunks(bytes: &[u8]) -> Result<(Value, &[u8]), RedesError> {
+    if bytes.len() < 20 {
+        return Err(redes_err!(GlbShort, "el archivo no tiene cabecera glTF"));
+    }
+    let magia = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+    if magia != 0x4654_6C67 {
+        return Err(redes_err!(GlbMagic, "no es un .glb (¿un .gltf de texto?)"));
+    }
+    let version = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+    if version != 2 {
+        return Err(redes_err!(GlbVersion, "glTF {version}, se espera 2"));
+    }
+    let total = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize;
+    if total > bytes.len() {
+        return Err(redes_err!(
+            GlbTruncated,
+            "declara {total} bytes y hay {}",
+            bytes.len()
+        ));
+    }
+    let largo_json = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) as usize;
+    if 20 + largo_json > bytes.len() {
+        return Err(redes_err!(GlbJson, "el bloque JSON se sale del archivo"));
+    }
+    let json = std::str::from_utf8(&bytes[20..20 + largo_json])
+        .map_err(|e| redes_err!(GlbJson, "{e}"))?
+        .trim_end_matches([' ', '\0'])
+        .to_string();
+    let doc: Value = serde_json::from_str(&json).map_err(|e| redes_err!(GlbJson, "{e}"))?;
+    let mut bin: &[u8] = &[];
+    let offset_bin = 20 + largo_json;
+    if offset_bin + 8 <= bytes.len() {
+        let largo = u32::from_le_bytes([
+            bytes[offset_bin],
+            bytes[offset_bin + 1],
+            bytes[offset_bin + 2],
+            bytes[offset_bin + 3],
+        ]) as usize;
+        let tipo = u32::from_le_bytes([
+            bytes[offset_bin + 4],
+            bytes[offset_bin + 5],
+            bytes[offset_bin + 6],
+            bytes[offset_bin + 7],
+        ]);
+        if tipo == 0x004E_4942 && offset_bin + 8 + largo <= bytes.len() {
+            bin = &bytes[offset_bin + 8..offset_bin + 8 + largo];
+        }
+    }
+    Ok((doc, bin))
+}
+
+/// The materials by index, named `material_<i>` when they have no name.
+fn material_names(doc: &Value) -> Vec<String> {
+    doc.get("materials")
+        .and_then(|m| m.as_array())
+        .map(|arr| {
+            arr.iter()
+                .enumerate()
+                .map(|(i, m)| {
+                    m.get("name")
+                        .and_then(|n| n.as_str())
+                        .map(|s| s.to_string())
+                        .unwrap_or_else(|| format!("material_{i}"))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The nodes of the first scene; every node without scenes.
+fn root_nodes(doc: &Value) -> Vec<usize> {
+    let escenas = doc.get("scenes").and_then(|s| s.as_array());
+    match escenas.and_then(|s| s.first()).and_then(|s| s.get("nodes")) {
+        Some(Value::Array(a)) => a
+            .iter()
+            .filter_map(|v| v.as_u64())
+            .map(|v| v as usize)
+            .collect(),
+        _ => (0..doc
+            .get("nodes")
+            .and_then(|n| n.as_array())
+            .map(|a| a.len())
+            .unwrap_or(0))
+            .collect(),
+    }
 }
 
 fn leer_malla(

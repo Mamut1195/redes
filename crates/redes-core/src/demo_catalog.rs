@@ -30,8 +30,18 @@ pub fn catalogo() -> Result<Project, RedesError> {
         importado_en: "2026-11-18".into(),
         ..Default::default()
     }];
+    p.terrain = Some(platform_terrain());
+    add_manhole_row(&mut p)?;
+    add_equipment_row(&mut p)?;
+    add_complements_row(&mut p)?;
+    add_works_row(&mut p)?;
+    add_conduit_strip(&mut p)?;
+    add_tank_and_outfall(&mut p)?;
+    Ok(p)
+}
 
-    // Terreno: plataforma de 120 × 50 m con una pendiente suave.
+/// Terreno: plataforma de 120 × 50 m con una pendiente suave.
+fn platform_terrain() -> Terrain {
     let mut pts = Vec::new();
     let mut y = 0.0;
     while y <= 50.0 {
@@ -42,9 +52,11 @@ pub fn catalogo() -> Result<Project, RedesError> {
         }
         y += 4.0;
     }
-    p.terrain = Some(Terrain::build("plataforma-catalogo", pts));
+    Terrain::build("plataforma-catalogo", pts)
+}
 
-    // Hilera de pozos con sus tuberías (fila de arriba, y = 36).
+/// Hilera de pozos con sus tuberías (fila de arriba, y = 36).
+fn add_manhole_row(p: &mut Project) -> Result<(), RedesError> {
     let mut pozos = Vec::new();
     let tipos = [
         "inspeccion",
@@ -91,8 +103,8 @@ pub fn catalogo() -> Result<Project, RedesError> {
     }
     for w in pozos.windows(2) {
         let (a, b) = {
-            let a = demo_node(&p, w[0])?;
-            let b = demo_node(&p, w[1])?;
+            let a = demo_node(p, w[0])?;
+            let b = demo_node(p, w[1])?;
             (a.pos, b.pos)
         };
         p.add_link(Link {
@@ -122,8 +134,11 @@ pub fn catalogo() -> Result<Project, RedesError> {
             )),
         })?;
     }
+    Ok(())
+}
 
-    // Hilera de accesorios y equipos (fila de abajo, y = 14).
+/// Hilera de accesorios y equipos (fila de abajo, y = 14).
+fn add_equipment_row(p: &mut Project) -> Result<(), RedesError> {
     let mut fila = Vec::new();
     let equipos: [(&str, &str, u32, BTreeMap<String, Value>); 8] = [
         (
@@ -195,8 +210,11 @@ pub fn catalogo() -> Result<Project, RedesError> {
         })?;
         fila.push(id);
     }
+    Ok(())
+}
 
-    // Segunda hilera: accesorios y elementos complementarios (y = 4).
+/// Segunda hilera: accesorios y elementos complementarios (y = 4).
+fn add_complements_row(p: &mut Project) -> Result<(), RedesError> {
     let complementos: [(&str, &str, u32); 10] = [
         ("comun.accesorio", "tee", 200),
         ("comun.tapa", "ciega_circular", 600),
@@ -249,8 +267,11 @@ pub fn catalogo() -> Result<Project, RedesError> {
             sin_dato: Vec::new(),
         })?;
     }
+    Ok(())
+}
 
-    // Tercera hilera: familias de contexto y obras (y = 25).
+/// Tercera hilera: familias de contexto y obras (y = 25).
+fn add_works_row(p: &mut Project) -> Result<(), RedesError> {
     let obras: [(&str, &str); 5] = [
         ("agua.captacion", "manantial_ladera"),
         ("agua.planta", "ptap_convencional"),
@@ -293,8 +314,11 @@ pub fn catalogo() -> Result<Project, RedesError> {
             sin_dato: Vec::new(),
         })?;
     }
+    Ok(())
+}
 
-    // Cuarta hilera: una tira de conducciones, una de cada familia de arco (y = 45).
+/// Cuarta hilera: una tira de conducciones, una de cada familia de arco (y = 45).
+fn add_conduit_strip(p: &mut Project) -> Result<(), RedesError> {
     let mut cadena = Vec::new();
     for i in 0..7 {
         let x = 8.0 + i as f64 * 9.0;
@@ -333,8 +357,8 @@ pub fn catalogo() -> Result<Project, RedesError> {
     ];
     for (i, (familia, tipo, dn)) in familias_arco.iter().enumerate() {
         let (a, b) = {
-            let a = demo_node(&p, cadena[i])?;
-            let b = demo_node(&p, cadena[i + 1])?;
+            let a = demo_node(p, cadena[i])?;
+            let b = demo_node(p, cadena[i + 1])?;
             (a.pos, b.pos)
         };
         let mut attrs = BTreeMap::new();
@@ -367,8 +391,11 @@ pub fn catalogo() -> Result<Project, RedesError> {
             )),
         })?;
     }
+    Ok(())
+}
 
-    // Tanque y descarga en los extremos.
+/// Tanque y descarga en los extremos.
+fn add_tank_and_outfall(p: &mut Project) -> Result<(), RedesError> {
     let z_tanque = cota(108.0);
     p.add_node(Node {
         id: ElementId::new(0, 0),
@@ -422,8 +449,7 @@ pub fn catalogo() -> Result<Project, RedesError> {
         deleted: false,
         sin_dato: Vec::new(),
     })?;
-
-    Ok(p)
+    Ok(())
 }
 
 /// Catálogo **completo**: una muestra de cada familia del registro, en rejilla.

@@ -801,121 +801,18 @@ fn read_cloud_body(
     let (crs, given, crs_origin) = resolve_crs(&declared, given, &mut warnings)?;
     let (vertical_datum, vertical_origin) =
         resolve_vertical(&declared, options.vertical_datum, &mut warnings)?;
-    if options.step_m.is_some() {
-        let in_degrees = [crs.as_str(), given.crs.as_deref().unwrap_or("")]
-            .iter()
-            .filter(|c| !c.is_empty())
-            .filter_map(|c| Crs::parse(c).ok())
-            .any(|c| c.is_geographic());
-        if in_degrees {
-            return Err(redes_err!(
-                ArgInvalid,
-                "--paso es un lado en metros y la nube viene en grados; reproyéctela en origen o importe sin --paso"
-            ));
-        }
-    }
+    refuse_step_in_degrees(options, &crs, &given)?;
 
     let classes = options.classes();
-    let mut wanted = [false; 256];
-    for &c in &classes {
-        wanted[usize::from(c)] = true;
-    }
-    let mut by_class = [0u64; 256];
-    let mut withheld = 0u64;
-    let mut overlap = 0u64;
-    let mut overlap_left_out = 0u64;
-    let mut of_classes = 0u64;
-    let mut kept: Vec<(u64, Record)> = Vec::new();
-    let mut thinning = options.step_m.map(|step| OnePerCell {
-        step,
-        rule: options.thinning_rule,
-        cells: HashMap::new(),
-    });
-    for_each_record(&mut file, &header, |index, r| {
-        by_class[usize::from(r.class)] += 1;
-        if r.withheld {
-            withheld += 1;
-            return;
-        }
-        if r.overlap {
-            overlap += 1;
-        }
-        if !wanted[usize::from(r.class)] {
-            return;
-        }
-        if r.overlap && options.exclude_overlap {
-            overlap_left_out += 1;
-            return;
-        }
-        of_classes += 1;
-        match &mut thinning {
-            Some(cells) => cells.offer(index, r),
-            None => kept.push((index, r)),
-        }
-    })?;
-    let thinned = thinning.map(|cells| {
-        kept = cells.in_file_order();
-        Thinning {
-            paso_m: options.step_m.unwrap_or_default(),
-            regla: options.thinning_rule.describe(),
-            antes: of_classes,
-            despues: kept.len(),
-        }
-    });
-
+    let selection = select_records(&mut file, &header, options, &classes)?;
     let names: Vec<String> = classes
         .iter()
         .map(|c| format!("{c} ({})", class_name(*c)))
         .collect();
-    if kept.is_empty() {
-        let present: Vec<String> = (0..=255u8)
-            .filter(|&c| by_class[usize::from(c)] > 0)
-            .map(|c| format!("{c} ({}): {}", class_name(c), by_class[usize::from(c)]))
-            .collect();
-        return Err(redes_err!(
-            LasNoClasses,
-            "ningún punto de la clase {} entre los {} del archivo (retenidos {withheld}); el archivo trae {}. Redes no clasifica la nube: clasifíquela en origen (PDAL, LAStools) o pida otras clases con --clases",
-            names.join(", "),
-            header.count,
-            if present.is_empty() {
-                "ninguno".into()
-            } else {
-                present.join("; ")
-            }
-        ));
+    if selection.kept.is_empty() {
+        return Err(no_points_of_classes(&names, &header, &selection));
     }
-
-    let mut points = SurveyPoints::with_capacity(kept.len());
-    let mut number = String::new();
-    let descriptions: Vec<String> = (0..=255u8)
-        .map(|c| format!("LAS clase {c} ({})", class_name(c)))
-        .collect();
-    let mut extent = Extent {
-        e: [f64::INFINITY, f64::NEG_INFINITY],
-        n: [f64::INFINITY, f64::NEG_INFINITY],
-        z: [f64::INFINITY, f64::NEG_INFINITY],
-    };
-    for (index, r) in &kept {
-        number.clear();
-        let _ = write!(number, "{}", index + 1);
-        for (range, v) in [
-            (&mut extent.e, r.e),
-            (&mut extent.n, r.n),
-            (&mut extent.z, r.z),
-        ] {
-            range[0] = range[0].min(v);
-            range[1] = range[1].max(v);
-        }
-        points.push(SurveyPoint {
-            number: &number,
-            e: r.e,
-            n: r.n,
-            z: r.z,
-            description: &descriptions[usize::from(r.class)],
-            class: PointClass::Ground,
-        });
-    }
-    drop(kept);
+    let (points, extent) = survey_points(&selection.kept);
     let version = format!("{}.{}", header.version.0, header.version.1);
     let source = if header.software.is_empty() {
         format!("LAS {version}")
@@ -923,6 +820,16 @@ fn read_cloud_body(
         format!("LAS {version} ({})", header.software)
     };
     let kept_count = points.len();
+    let Selection {
+        by_class,
+        wanted,
+        withheld,
+        overlap,
+        overlap_left_out,
+        thinned,
+        kept,
+    } = selection;
+    drop(kept);
     let report = LasReport {
         version,
         formato_puntos: header.format,
@@ -968,6 +875,160 @@ fn read_cloud_body(
         report,
         warnings,
     })
+}
+
+/// `--paso` is a side in metres: a cloud in degrees cannot be thinned with it.
+fn refuse_step_in_degrees(
+    options: &LasOptions,
+    crs: &str,
+    given: &SourceCrs,
+) -> Result<(), RedesError> {
+    if options.step_m.is_none() {
+        return Ok(());
+    }
+    let in_degrees = [crs, given.crs.as_deref().unwrap_or("")]
+        .iter()
+        .filter(|c| !c.is_empty())
+        .filter_map(|c| Crs::parse(c).ok())
+        .any(|c| c.is_geographic());
+    if in_degrees {
+        return Err(redes_err!(
+            ArgInvalid,
+            "--paso es un lado en metros y la nube viene en grados; reproyéctela en origen o importe sin --paso"
+        ));
+    }
+    Ok(())
+}
+
+/// The records of the asked classes, thinned with `--paso`, and the counts of the whole file.
+struct Selection {
+    by_class: [u64; 256],
+    wanted: [bool; 256],
+    withheld: u64,
+    overlap: u64,
+    overlap_left_out: u64,
+    kept: Vec<(u64, Record)>,
+    thinned: Option<Thinning>,
+}
+
+fn select_records(
+    mut file: &mut (impl Read + Seek),
+    header: &Header,
+    options: &LasOptions,
+    classes: &[u8],
+) -> Result<Selection, RedesError> {
+    let mut wanted = [false; 256];
+    for &c in classes {
+        wanted[usize::from(c)] = true;
+    }
+    let mut by_class = [0u64; 256];
+    let mut withheld = 0u64;
+    let mut overlap = 0u64;
+    let mut overlap_left_out = 0u64;
+    let mut of_classes = 0u64;
+    let mut kept: Vec<(u64, Record)> = Vec::new();
+    let mut thinning = options.step_m.map(|step| OnePerCell {
+        step,
+        rule: options.thinning_rule,
+        cells: HashMap::new(),
+    });
+    for_each_record(&mut file, header, |index, r| {
+        by_class[usize::from(r.class)] += 1;
+        if r.withheld {
+            withheld += 1;
+            return;
+        }
+        if r.overlap {
+            overlap += 1;
+        }
+        if !wanted[usize::from(r.class)] {
+            return;
+        }
+        if r.overlap && options.exclude_overlap {
+            overlap_left_out += 1;
+            return;
+        }
+        of_classes += 1;
+        match &mut thinning {
+            Some(cells) => cells.offer(index, r),
+            None => kept.push((index, r)),
+        }
+    })?;
+    let thinned = thinning.map(|cells| {
+        kept = cells.in_file_order();
+        Thinning {
+            paso_m: options.step_m.unwrap_or_default(),
+            regla: options.thinning_rule.describe(),
+            antes: of_classes,
+            despues: kept.len(),
+        }
+    });
+    Ok(Selection {
+        by_class,
+        wanted,
+        withheld,
+        overlap,
+        overlap_left_out,
+        kept,
+        thinned,
+    })
+}
+
+/// Redes does not classify the cloud: without points of the asked classes it says which the
+/// file has.
+fn no_points_of_classes(names: &[String], header: &Header, selection: &Selection) -> RedesError {
+    let by_class = &selection.by_class;
+    let present: Vec<String> = (0..=255u8)
+        .filter(|&c| by_class[usize::from(c)] > 0)
+        .map(|c| format!("{c} ({}): {}", class_name(c), by_class[usize::from(c)]))
+        .collect();
+    redes_err!(
+        LasNoClasses,
+        "ningún punto de la clase {} entre los {} del archivo (retenidos {}); el archivo trae {}. Redes no clasifica la nube: clasifíquela en origen (PDAL, LAStools) o pida otras clases con --clases",
+        names.join(", "),
+        header.count,
+        selection.withheld,
+        if present.is_empty() {
+            "ninguno".into()
+        } else {
+            present.join("; ")
+        }
+    )
+}
+
+/// The kept records as ground points numbered by their place in the file, and their extent.
+fn survey_points(kept: &[(u64, Record)]) -> (SurveyPoints, Extent) {
+    let mut points = SurveyPoints::with_capacity(kept.len());
+    let mut number = String::new();
+    let descriptions: Vec<String> = (0..=255u8)
+        .map(|c| format!("LAS clase {c} ({})", class_name(c)))
+        .collect();
+    let mut extent = Extent {
+        e: [f64::INFINITY, f64::NEG_INFINITY],
+        n: [f64::INFINITY, f64::NEG_INFINITY],
+        z: [f64::INFINITY, f64::NEG_INFINITY],
+    };
+    for (index, r) in kept {
+        number.clear();
+        let _ = write!(number, "{}", index + 1);
+        for (range, v) in [
+            (&mut extent.e, r.e),
+            (&mut extent.n, r.n),
+            (&mut extent.z, r.z),
+        ] {
+            range[0] = range[0].min(v);
+            range[1] = range[1].max(v);
+        }
+        points.push(SurveyPoint {
+            number: &number,
+            e: r.e,
+            n: r.n,
+            z: r.z,
+            description: &descriptions[usize::from(r.class)],
+            class: PointClass::Ground,
+        });
+    }
+    (points, extent)
 }
 
 #[cfg(test)]

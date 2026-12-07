@@ -647,78 +647,18 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         &mut Default::default(),
     );
     let scene_ms = ms(t0);
-    let mut cam = app_camera(&p);
-    cam.viewport = [TARGET_SIZE.0 as f32, TARGET_SIZE.1 as f32];
-    cam.distance /= o.closer;
-    // The app's detail (F21-11): it starts where the adapter's class says and follows the orbit's
-    // frame times, unless `REDES_DETALLE` fixes it.
-    let adapter = crate::gpu_choice::AdapterSummary::of(&gpu.device);
-    let mut detail = crate::detail::Detail::with_setting(crate::detail::DetailSetting::from_env());
-    detail.start_for(adapter.class, adapter.max_buffer_size);
+    let mut cam = bench_camera(&p, o);
+    let (adapter, mut detail) = app_detail(&gpu);
     let first_level = detail.level();
     geom.set_detail(detail.current());
-    let others: Vec<crate::surface_gpu::SurfaceDraw> = p
-        .other_surfaces
-        .iter()
-        .enumerate()
-        .map(|(k, t)| crate::surface_gpu::SurfaceDraw {
-            name: t.name.clone(),
-            colour: redes_core::api::terreno::surface_colour(k),
-        })
-        .collect();
-    geom.set_surfaces(&p, true, others);
-    let t0 = Instant::now();
-    let footprints = api::escena::footprints(
-        &p,
-        Layers::default(),
-        o.works,
-        None,
-        api::escena::DEFAULT_MARGIN_M,
-        &Default::default(),
-    );
-    geom.works_window = WorksMask::build(&footprints, 4096).map(Arc::new);
-    let works_ms = ms(t0);
-    let mut contours_trace_ms = None;
-    if let Some(interval) = o.contours_m {
-        let t = p.terrain.as_ref().ok_or("sin terreno")?;
-        let set = Arc::new(
-            redes_core::api::terreno::curvas::ContourSet::new(t, interval).ok_or("sin pirámide")?,
-        );
-        let t0 = Instant::now();
-        if let Some(root) = t.pyramid().and_then(|py| py.root()) {
-            set.tile(t, root);
-        }
-        contours_trace_ms = Some(ms(t0));
-        geom.terrain_look.contours.shown = true;
-        geom.terrain_look.contours.interval_m = interval;
-        geom.contours = Some(set);
-    }
-    let mut density_report = None;
-    if let Some(max_edge_m) = o.density_m {
-        let t = p.terrain.as_ref().ok_or("sin terreno")?;
-        let t0 = Instant::now();
-        let mask = redes_core::api::terreno::calidad::SparseMask::build(
-            t,
-            redes_core::api::P2::new(p.origin.x, p.origin.y),
-            max_edge_m,
-            4096,
-        );
-        density_report = Some(json!({
-            "lado_max_m": max_edge_m,
-            "construir_ms": ms(t0),
-            "triangulos_largos": mask.long_triangles,
-            "celdas": [mask.width, mask.height],
-            "memoria_mb": mb(mask.memory_bytes() as u64),
-        }));
-        geom.density = Some(Arc::new(mask));
-    }
+    geom.set_surfaces(&p, true, other_surface_draws(&p));
+    let works = add_works_window(&p, o, &mut geom);
+    let contours_trace_ms = add_contours(&p, o, &mut geom)?;
+    let density_report = add_density_mask(&p, o, &mut geom)?;
     geom.terrain_look.photo.shown = !o.without_photo;
     geom.terrain_look.smoothing = o.smoothing;
     geom.set_camera(&cam);
     let scene = Arc::clone(&geom.scene);
-    let largest_buffer = (scene.vertices.len() as u64)
-        .max(scene.indices.len() as u64)
-        .max(scene.instance_buffer_bytes() as u64);
 
     // The first frame is a capture's: every selected tile before it is drawn. Then the window's
     // streaming, a few tiles per frame while the camera orbits.
@@ -737,55 +677,17 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     let first_smoothed = compositor.terrain_tiles().map_or(0, |t| t.drawn_smoothed());
     compositor.set_streaming(crate::terrain_gpu::Streaming::Spread);
 
-    let mut frames = Vec::with_capacity(o.frames);
-    let mut plan_ms = Vec::with_capacity(o.frames);
-    let mut triangles = 0u64;
-    let mut terrain_triangles = 0u64;
-    let mut network_triangles = 0u64;
-    let mut tiles_gpu = 0u64;
-    let mut stand_in_frames = 0usize;
-    let mut level_changes = 0usize;
-    let mut lowest_level = detail.level();
-    let mut contour_segments = 0u64;
-    let mut contour_gpu = 0u64;
-    let mut photo_frames_loading = 0usize;
-    let mut smoothed_tiles = 0usize;
-    for _ in 0..o.frames {
-        cam.orbit(360.0 / o.frames as f32, 0.0);
-        let t0 = Instant::now();
-        geom.set_camera(&cam);
-        plan_ms.push(ms(t0));
-        gpu.frame(&mut compositor, &geom)?;
-        let frame_ms = ms(t0);
-        frames.push(frame_ms);
-        if let Some(d) = detail.observe(frame_ms) {
-            geom.set_detail(d);
-            level_changes += 1;
-        }
-        lowest_level = lowest_level.min(detail.level());
-        let tiles = compositor.terrain_tiles();
-        let terrain = drawn_terrain_triangles(&compositor);
-        terrain_triangles = terrain_triangles.max(terrain);
-        network_triangles = network_triangles.max(geom.plan.triangles);
-        triangles = triangles.max(geom.plan.triangles + terrain);
-        let resident = tiles.map_or(0, |t| t.resident_bytes())
-            + compositor
-                .surface_tiles()
-                .map(|t| t.resident_bytes())
-                .sum::<u64>();
-        tiles_gpu = tiles_gpu.max(resident);
-        stand_in_frames += usize::from(
-            tiles.is_some_and(|t| t.busy()) || compositor.surface_tiles().any(|t| t.busy()),
-        );
-        if let Some(c) = compositor.contour_tiles() {
-            contour_segments = contour_segments.max(c.drawn_segments());
-            contour_gpu = contour_gpu.max(c.resident_bytes());
-        }
-        photo_frames_loading += usize::from(compositor.photo_tiles().is_some_and(|t| t.busy()));
-        smoothed_tiles = smoothed_tiles.max(tiles.map_or(0, |t| t.drawn_smoothed()));
-    }
-    let (median, p95) = median_p95(frames);
-    let (plan_median, _) = median_p95(plan_ms);
+    let mut orbit = Orbit {
+        o,
+        gpu: &gpu,
+        cam: &mut cam,
+        geom: &mut geom,
+        compositor: &mut compositor,
+        detail: &mut detail,
+    };
+    let stats = orbit.run()?;
+    let (median, p95) = median_p95(stats.frames);
+    let (plan_median, _) = median_p95(stats.plan_ms);
     let limits = gpu.adapter.limits();
     let tiles = compositor.terrain_tiles();
     let mut report = json!({
@@ -796,8 +698,8 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         "detalle_nivel_inicial": first_level,
         "detalle_triangulos_inicial": crate::detail::LEVELS[first_level].triangle_budget,
         "detalle_nivel_final": detail.level(),
-        "detalle_nivel_minimo": lowest_level,
-        "detalle_cambios": level_changes,
+        "detalle_nivel_minimo": stats.lowest_level,
+        "detalle_cambios": stats.level_changes,
         "abrir_ms": open_ms,
         "no_abre": open_error,
         "piramide_en_cache": pyramid_cached,
@@ -812,18 +714,18 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         "frame_p95_ms": p95,
         "fps_mediana": 1000.0 / median,
         "plan_mediana_ms": plan_median,
-        "triangulos_max": triangles,
-        "terreno_triangulos_max": terrain_triangles,
-        "red_triangulos_max": network_triangles,
+        "triangulos_max": stats.triangles,
+        "terreno_triangulos_max": stats.terrain_triangles,
+        "red_triangulos_max": stats.network_triangles,
         "red_niveles_ultimo_frame": crate::detail::describe_levels(&geom.plan),
-        "frames_con_teselas_en_camino": stand_in_frames,
+        "frames_con_teselas_en_camino": stats.stand_in_frames,
         "teselas_dibujadas_ultimo_frame": tiles.map_or(0, |t| t.drawn_tiles()),
-        "teselas_gpu_mb": mb(tiles_gpu),
+        "teselas_gpu_mb": mb(stats.tiles_gpu),
         "teselas_presupuesto_mb": mb(tiles.map_or(0, |t| t.budget_bytes())),
         "teselas_bufer_mayor_mb": mb(tiles.map_or(0, |t| t.largest_buffer())),
         "gpu_pedida_mb": mb(scene.requested_bytes),
-        "gpu_subida_mb": mb(scene.gpu_bytes() + tiles_gpu),
-        "bufer_mayor_mb": mb(largest_buffer),
+        "gpu_subida_mb": mb(scene.gpu_bytes() + stats.tiles_gpu),
+        "bufer_mayor_mb": mb(largest_buffer(&scene)),
         "tope_dispositivo_mb": mb(gpu.device.limits().max_buffer_size),
         "tope_adaptador_mb": mb(limits.max_buffer_size),
         "cabe_en_el_tope_del_dispositivo": scene.requested_bytes <= geom.budget,
@@ -832,12 +734,236 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     });
     report["suavizado"] = json!({
         "encendido": o.smoothing,
-        "teselas_max": smoothed_tiles,
+        "teselas_max": stats.smoothed_tiles,
         "teselas_primer_frame": first_smoothed,
     });
     report["cerca"] = json!(o.closer);
     report["superficies_visibles"] = json!(geom.visible_surfaces());
-    report["otras_superficies"] = compositor
+    report["otras_superficies"] = other_surfaces_report(&compositor);
+    report["obras_visibles"] = json!({
+        "alcance": o.works.name(),
+        "huellas": works.footprints,
+        "ventana_ms": works.ms,
+        "celdas": geom.works_window.as_ref().map(|m| [m.width, m.height]),
+    });
+    if let Some(density) = density_report {
+        report["densidad"] = density;
+    }
+    if let Some(photo) = &p.ortofoto {
+        report["ortofoto"] = orthophoto_report(photo, &compositor, o, stats.photo_frames_loading);
+    }
+    if let Some(interval) = o.contours_m {
+        report["curvas"] = json!({
+            "intervalo_m": interval,
+            "trazar_todo_ms": contours_trace_ms,
+            "memoria_mb": mb(geom.contours.as_ref().map_or(0, |c| c.memory_bytes() as u64)),
+            "segmentos_max": stats.contour_segments,
+            "gpu_mb": mb(stats.contour_gpu),
+        });
+    }
+    Ok(report)
+}
+
+/// The app's camera on the target size, `--cerca` times closer.
+fn bench_camera(p: &Project, o: &Options) -> Camera {
+    let mut cam = app_camera(p);
+    cam.viewport = [TARGET_SIZE.0 as f32, TARGET_SIZE.1 as f32];
+    cam.distance /= o.closer;
+    cam
+}
+
+/// The app's detail (F21-11): it starts where the adapter's class says and follows the orbit's
+/// frame times, unless `REDES_DETALLE` fixes it.
+fn app_detail(gpu: &Gpu) -> (crate::gpu_choice::AdapterSummary, crate::detail::Detail) {
+    let adapter = crate::gpu_choice::AdapterSummary::of(&gpu.device);
+    let mut detail = crate::detail::Detail::with_setting(crate::detail::DetailSetting::from_env());
+    detail.start_for(adapter.class, adapter.max_buffer_size);
+    (adapter, detail)
+}
+
+fn largest_buffer(scene: &api::escena::pase3d::Scene) -> u64 {
+    (scene.vertices.len() as u64)
+        .max(scene.indices.len() as u64)
+        .max(scene.instance_buffer_bytes() as u64)
+}
+
+/// The surfaces other than the reference, each in its colour.
+fn other_surface_draws(p: &Project) -> Vec<crate::surface_gpu::SurfaceDraw> {
+    p.other_surfaces
+        .iter()
+        .enumerate()
+        .map(|(k, t)| crate::surface_gpu::SurfaceDraw {
+            name: t.name.clone(),
+            colour: redes_core::api::terreno::surface_colour(k),
+        })
+        .collect()
+}
+
+/// How many footprints the works window was built from, and how long it took.
+struct WorksWindowTiming {
+    footprints: usize,
+    ms: f64,
+}
+
+fn add_works_window(
+    p: &Project,
+    o: &Options,
+    geom: &mut crate::gpu3d::Geometry,
+) -> WorksWindowTiming {
+    let t0 = Instant::now();
+    let footprints = api::escena::footprints(
+        p,
+        Layers::default(),
+        o.works,
+        None,
+        api::escena::DEFAULT_MARGIN_M,
+        &Default::default(),
+    );
+    geom.works_window = WorksMask::build(&footprints, 4096).map(Arc::new);
+    WorksWindowTiming {
+        footprints: footprints.len(),
+        ms: ms(t0),
+    }
+}
+
+/// With `--curvas`, the contours of the whole pyramid traced in place; how long they took.
+fn add_contours(
+    p: &Project,
+    o: &Options,
+    geom: &mut crate::gpu3d::Geometry,
+) -> Result<Option<f64>, String> {
+    let Some(interval) = o.contours_m else {
+        return Ok(None);
+    };
+    let t = p.terrain.as_ref().ok_or("sin terreno")?;
+    let set = Arc::new(
+        redes_core::api::terreno::curvas::ContourSet::new(t, interval).ok_or("sin pirámide")?,
+    );
+    let t0 = Instant::now();
+    if let Some(root) = t.pyramid().and_then(|py| py.root()) {
+        set.tile(t, root);
+    }
+    let trace_ms = ms(t0);
+    geom.terrain_look.contours.shown = true;
+    geom.terrain_look.contours.interval_m = interval;
+    geom.contours = Some(set);
+    Ok(Some(trace_ms))
+}
+
+/// With `--densidad`, the mask of the sparse survey and its figures.
+fn add_density_mask(
+    p: &Project,
+    o: &Options,
+    geom: &mut crate::gpu3d::Geometry,
+) -> Result<Option<Value>, String> {
+    let Some(max_edge_m) = o.density_m else {
+        return Ok(None);
+    };
+    let t = p.terrain.as_ref().ok_or("sin terreno")?;
+    let t0 = Instant::now();
+    let mask = redes_core::api::terreno::calidad::SparseMask::build(
+        t,
+        redes_core::api::P2::new(p.origin.x, p.origin.y),
+        max_edge_m,
+        4096,
+    );
+    let report = json!({
+        "lado_max_m": max_edge_m,
+        "construir_ms": ms(t0),
+        "triangulos_largos": mask.long_triangles,
+        "celdas": [mask.width, mask.height],
+        "memoria_mb": mb(mask.memory_bytes() as u64),
+    });
+    geom.density = Some(Arc::new(mask));
+    Ok(Some(report))
+}
+
+/// The camera going once round the scene, a frame per step, with the app's detail following
+/// the frame times.
+struct Orbit<'a> {
+    o: &'a Options,
+    gpu: &'a Gpu,
+    cam: &'a mut Camera,
+    geom: &'a mut crate::gpu3d::Geometry,
+    compositor: &'a mut crate::gpu3d::Compositor3d,
+    detail: &'a mut crate::detail::Detail,
+}
+
+/// What the orbit measured: frame times and the largest figures of any frame.
+#[derive(Default)]
+struct OrbitStats {
+    frames: Vec<f64>,
+    plan_ms: Vec<f64>,
+    triangles: u64,
+    terrain_triangles: u64,
+    network_triangles: u64,
+    tiles_gpu: u64,
+    stand_in_frames: usize,
+    level_changes: usize,
+    lowest_level: usize,
+    contour_segments: u64,
+    contour_gpu: u64,
+    photo_frames_loading: usize,
+    smoothed_tiles: usize,
+}
+
+impl Orbit<'_> {
+    fn run(&mut self) -> Result<OrbitStats, String> {
+        let frames = self.o.frames;
+        let mut stats = OrbitStats {
+            frames: Vec::with_capacity(frames),
+            plan_ms: Vec::with_capacity(frames),
+            lowest_level: self.detail.level(),
+            ..Default::default()
+        };
+        for _ in 0..frames {
+            self.cam.orbit(360.0 / frames as f32, 0.0);
+            let t0 = Instant::now();
+            self.geom.set_camera(self.cam);
+            stats.plan_ms.push(ms(t0));
+            self.gpu.frame(self.compositor, self.geom)?;
+            let frame_ms = ms(t0);
+            stats.frames.push(frame_ms);
+            if let Some(d) = self.detail.observe(frame_ms) {
+                self.geom.set_detail(d);
+                stats.level_changes += 1;
+            }
+            stats.lowest_level = stats.lowest_level.min(self.detail.level());
+            self.measure_frame(&mut stats);
+        }
+        Ok(stats)
+    }
+
+    fn measure_frame(&self, stats: &mut OrbitStats) {
+        let compositor = &*self.compositor;
+        let tiles = compositor.terrain_tiles();
+        let terrain = drawn_terrain_triangles(compositor);
+        stats.terrain_triangles = stats.terrain_triangles.max(terrain);
+        stats.network_triangles = stats.network_triangles.max(self.geom.plan.triangles);
+        stats.triangles = stats.triangles.max(self.geom.plan.triangles + terrain);
+        let resident = tiles.map_or(0, |t| t.resident_bytes())
+            + compositor
+                .surface_tiles()
+                .map(|t| t.resident_bytes())
+                .sum::<u64>();
+        stats.tiles_gpu = stats.tiles_gpu.max(resident);
+        stats.stand_in_frames += usize::from(
+            tiles.is_some_and(|t| t.busy()) || compositor.surface_tiles().any(|t| t.busy()),
+        );
+        if let Some(c) = compositor.contour_tiles() {
+            stats.contour_segments = stats.contour_segments.max(c.drawn_segments());
+            stats.contour_gpu = stats.contour_gpu.max(c.resident_bytes());
+        }
+        stats.photo_frames_loading +=
+            usize::from(compositor.photo_tiles().is_some_and(|t| t.busy()));
+        stats.smoothed_tiles = stats
+            .smoothed_tiles
+            .max(tiles.map_or(0, |t| t.drawn_smoothed()));
+    }
+}
+
+fn other_surfaces_report(compositor: &crate::gpu3d::Compositor3d) -> Value {
+    compositor
         .surface_tiles()
         .map(|t| {
             json!({
@@ -847,42 +973,29 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
                 "cache_presupuesto_mb": mb(t.budget_bytes()),
             })
         })
-        .collect();
-    report["obras_visibles"] = json!({
-        "alcance": o.works.name(),
-        "huellas": footprints.len(),
-        "ventana_ms": works_ms,
-        "celdas": geom.works_window.as_ref().map(|m| [m.width, m.height]),
-    });
-    if let Some(density) = density_report {
-        report["densidad"] = density;
-    }
-    if let Some(photo) = &p.ortofoto {
-        let gpu_tiles = compositor.photo_tiles();
-        report["ortofoto"] = json!({
-            "dibujada": !o.without_photo,
-            "px": [photo.width_px, photo.height_px],
-            "m_por_px": photo.metres_per_px,
-            "ranuras": gpu_tiles.map(|t| t.slots()),
-            "teselas_gpu": gpu_tiles.map(|t| t.resident()),
-            "teselas_elegidas_ultimo_frame": gpu_tiles.map(|t| t.selected),
-            "teselas_suplentes_ultimo_frame": gpu_tiles.map(|t| t.stand_ins),
-            "teselas_subidas": gpu_tiles.map(|t| t.uploaded_total),
-            "gpu_mb": mb(gpu_tiles.map_or(0, |t| t.gpu_bytes())),
-            "frames_con_teselas_en_camino": photo_frames_loading,
-            "errores_lectura": gpu_tiles.map(|t| t.read_errors.clone()),
-        });
-    }
-    if let Some(interval) = o.contours_m {
-        report["curvas"] = json!({
-            "intervalo_m": interval,
-            "trazar_todo_ms": contours_trace_ms,
-            "memoria_mb": mb(geom.contours.as_ref().map_or(0, |c| c.memory_bytes() as u64)),
-            "segmentos_max": contour_segments,
-            "gpu_mb": mb(contour_gpu),
-        });
-    }
-    Ok(report)
+        .collect()
+}
+
+fn orthophoto_report(
+    photo: &api::ortofoto::Orthophoto,
+    compositor: &crate::gpu3d::Compositor3d,
+    o: &Options,
+    frames_loading: usize,
+) -> Value {
+    let gpu_tiles = compositor.photo_tiles();
+    json!({
+        "dibujada": !o.without_photo,
+        "px": [photo.width_px, photo.height_px],
+        "m_por_px": photo.metres_per_px,
+        "ranuras": gpu_tiles.map(|t| t.slots()),
+        "teselas_gpu": gpu_tiles.map(|t| t.resident()),
+        "teselas_elegidas_ultimo_frame": gpu_tiles.map(|t| t.selected),
+        "teselas_suplentes_ultimo_frame": gpu_tiles.map(|t| t.stand_ins),
+        "teselas_subidas": gpu_tiles.map(|t| t.uploaded_total),
+        "gpu_mb": mb(gpu_tiles.map_or(0, |t| t.gpu_bytes())),
+        "frames_con_teselas_en_camino": frames_loading,
+        "errores_lectura": gpu_tiles.map(|t| t.read_errors.clone()),
+    })
 }
 
 /// Terrain triangles the last frame drew, on every visible surface.

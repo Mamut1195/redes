@@ -92,8 +92,8 @@ pub mod escena {
     pub use crate::pipe_layout::{PieceKind, PipePieces, PipeSegment, drawn_axis_local};
     pub use crate::seleccion::RejillaSeleccion;
     pub use crate::view::{
-        Camera, Layers, ModelPiece, ModelPieces, Opciones, Prim, Scene, SurfaceOverlay, build,
-        build_opts, build_with_library, distant_link_lines, etiquetas, pieza_con_detalle,
+        Camera, Etiqueta, Layers, ModelPiece, ModelPieces, Opciones, Prim, Scene, SurfaceOverlay,
+        build, build_opts, build_with_library, distant_link_lines, etiquetas, pieza_con_detalle,
     };
     pub use crate::works_window::{
         DEFAULT_MARGIN_M, EDGE_LEVEL, Footprint, MAX_MARGIN_M, PieceExtent, TRANSLUCENT_ALPHA,
@@ -168,7 +168,7 @@ pub mod ortofoto {
         PhotoView, SLOT_BYTES, index_cells, index_size, order_for_loading, photo_slots,
         select_photo_tiles,
     };
-    pub use crate::orthophoto::{OrthoReport, PhotoSettings, WARNING_CODES};
+    pub use crate::orthophoto::{OrthoReport, Orthophoto, PhotoSettings, WARNING_CODES};
 }
 
 /// What other applications deliver: plan, own DXF, survey and LAS cloud (D5, D18). They go in

@@ -81,11 +81,18 @@ pub fn ciudad() -> Result<Project, RedesError> {
             ..Default::default()
         },
     ];
+    p.terrain = Some(terreno());
+    p.entorno = Some(Entorno {
+        calles: calles(),
+        manzanas: manzanas(),
+    });
+    add_sewers(&mut p)?;
+    add_water_main(&mut p)?;
+    Ok(p)
+}
 
-    let t = terreno();
-    p.terrain = Some(t);
-
-    // --- calles ---
+/// The avenues and the cross streets.
+fn calles() -> Vec<Calle> {
     let mut calles = Vec::new();
     for (i, y) in AVENIDAS.iter().enumerate() {
         let nombre = match i {
@@ -107,8 +114,12 @@ pub fn ciudad() -> Result<Project, RedesError> {
             ancho: if i % 3 == 1 { 16.0 } else { 12.0 },
         });
     }
+    calles
+}
 
-    // --- manzanas construidas ---
+/// Built blocks: each block between streets split in 3 × 3 lots, heights and shades drawn from
+/// a fixed seed.
+fn manzanas() -> Vec<Manzana> {
     let mut manzanas = Vec::new();
     let mut semilla = 0x1234_5678u32;
     let mut azar = |lo: f64, hi: f64| -> f64 {
@@ -170,55 +181,40 @@ pub fn ciudad() -> Result<Project, RedesError> {
             }
         }
     }
+    manzanas
+}
 
-    p.entorno = Some(Entorno { calles, manzanas });
-
-    // --- alcantarillado ---
+fn add_sewers(p: &mut Project) -> Result<(), RedesError> {
     let mut pozos: BTreeMap<(i64, i64), ElementId> = BTreeMap::new();
     let mut troncal: Vec<ElementId> = Vec::new();
 
     // Troncal: Av. Central, de este a oeste (el terreno baja hacia el oeste).
     for x in TRANSVERSALES.iter().rev() {
-        let id = pozo(
-            &mut p,
-            ORIGEN_E + x,
-            ORIGEN_N + AVENIDAS[1],
-            "inspeccion",
-            1.30,
-        )?;
+        let id = pozo(p, ORIGEN_E + x, ORIGEN_N + AVENIDAS[1], "inspeccion", 1.30)?;
         troncal.push(id);
         pozos.insert(((*x * 10.0) as i64, (AVENIDAS[1] * 10.0) as i64), id);
     }
-    disenar_troncal(&mut p, &troncal, 0.006)?;
+    disenar_troncal(p, &troncal, 0.006)?;
 
     // Laterales: cada transversal baja desde la Av. Mirador (norte) y sube desde la Av. de los
     // Álamos (sur) hasta el troncal de su misma calle.
     for x in TRANSVERSALES.iter().rev() {
-        let medio_n = pozo(&mut p, ORIGEN_E + x, ORIGEN_N + 448.0, "inspeccion", 1.10)?;
-        let alto_n = pozo(
-            &mut p,
-            ORIGEN_E + x,
-            ORIGEN_N + AVENIDAS[2],
-            "inspeccion",
-            1.10,
-        )?;
-        let medio_s = pozo(&mut p, ORIGEN_E + x, ORIGEN_N + 262.0, "inspeccion", 1.10)?;
-        let alto_s = pozo(
-            &mut p,
-            ORIGEN_E + x,
-            ORIGEN_N + AVENIDAS[0],
-            "inspeccion",
-            1.10,
-        )?;
+        let medio_n = pozo(p, ORIGEN_E + x, ORIGEN_N + 448.0, "inspeccion", 1.10)?;
+        let alto_n = pozo(p, ORIGEN_E + x, ORIGEN_N + AVENIDAS[2], "inspeccion", 1.10)?;
+        let medio_s = pozo(p, ORIGEN_E + x, ORIGEN_N + 262.0, "inspeccion", 1.10)?;
+        let alto_s = pozo(p, ORIGEN_E + x, ORIGEN_N + AVENIDAS[0], "inspeccion", 1.10)?;
 
         let cruce = pozos[&(((*x * 10.0) as i64), (AVENIDAS[1] * 10.0) as i64)];
         // Norte: alto → medio → cruce
-        disenar_lateral(&mut p, &[alto_n, medio_n, cruce], 0.010)?;
+        disenar_lateral(p, &[alto_n, medio_n, cruce], 0.010)?;
         // Sur: alto → medio → cruce
-        disenar_lateral(&mut p, &[alto_s, medio_s, cruce], 0.010)?;
+        disenar_lateral(p, &[alto_s, medio_s, cruce], 0.010)?;
     }
+    Ok(())
+}
 
-    // --- agua potable ---
+/// Drinking water: the tank and the main along the Av. Mirador.
+fn add_water_main(p: &mut Project) -> Result<(), RedesError> {
     let tanque_pos = P2::new(ORIGEN_E + 862.0, ORIGEN_N + 636.0);
     let tanque_z = cota(862.0, 636.0);
     let tanque = p.add_node(Node {
@@ -284,8 +280,8 @@ pub fn ciudad() -> Result<Project, RedesError> {
     }
     for w in red_agua.windows(2) {
         let (a, b) = {
-            let a = demo_node(&p, w[0])?;
-            let b = demo_node(&p, w[1])?;
+            let a = demo_node(p, w[0])?;
+            let b = demo_node(p, w[1])?;
             ((a.pos, a.z_terrain), (b.pos, b.z_terrain))
         };
         let (pa, pb) = (a.0, b.0);
@@ -319,8 +315,7 @@ pub fn ciudad() -> Result<Project, RedesError> {
             )),
         })?;
     }
-
-    Ok(p)
+    Ok(())
 }
 
 fn eje_horizontal(y: f64) -> Vec<P3> {

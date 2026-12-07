@@ -557,8 +557,8 @@ $mutaciones = @(
     @{
         Nombre = "pieza-doble-pintor"
         Archivo = "crates/redes-core/src/view.rs"
-        Patron = 'let model = models\.get\(&n\.id\);'
-        Reemplazo = 'let model = None::<&ModelPiece>; let _ = models;'
+        Patron = 'models\.get\(&n\.id\), frame, canvas\);'
+        Reemplazo = 'None, frame, canvas); let _ = models;'
         Prueba = "a_model_piece_is_drawn_instead_of_the_parametric_one"
         Que = "dibujar sin pase 3D la pieza parametrica en vez del modelo horneado (F17-03)"
     },
@@ -1303,7 +1303,7 @@ $mutaciones = @(
     @{
         Nombre = "inspector-junta-pozo-sin-nombre"
         Archivo = "crates/redes-app/src/piece_labels.rs"
-        Patron = '"connection_seal" => "junta tubo[^"]*pozo",'
+        Patron = '\("connection_seal", "junta tubo[^"]*pozo"\),'
         Reemplazo = ''
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
         Paquete = "redes-app"
@@ -1368,7 +1368,7 @@ $mutaciones = @(
     @{
         Nombre = "inspector-boca-bomba-sin-nombre"
         Archivo = "crates/redes-app/src/piece_labels.rs"
-        Patron = '"pumper_outlet_dn_mm" => "[^"]*",'
+        Patron = '\("pumper_outlet_dn_mm", "[^"]*"\),'
         Reemplazo = ''
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
         Paquete = "redes-app"
@@ -1441,7 +1441,7 @@ $mutaciones = @(
     @{
         Nombre = "inspector-tolva-sin-nombre"
         Archivo = "crates/redes-app/src/piece_labels.rs"
-        Patron = '"hopper_length_m" => "[^"]*",'
+        Patron = '\("hopper_length_m", "[^"]*"\),'
         Reemplazo = ''
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
         Paquete = "redes-app"
@@ -1587,7 +1587,7 @@ $mutaciones = @(
     @{
         Nombre = "inspector-ventilacion-sin-nombre"
         Archivo = "crates/redes-app/src/piece_labels.rs"
-        Patron = '"vent_dn_mm" => "[^"]*",'
+        Patron = '\("vent_dn_mm", "[^"]*"\),'
         Reemplazo = ''
         Prueba = "adaptable_measures_say_whether_the_design_gave_them"
         Paquete = "redes-app"
@@ -2311,8 +2311,8 @@ $mutaciones = @(
     @{
         Nombre = "pintor-ignora-ventana"
         Archivo = "crates/redes-core/src/view.rs"
-        Patron = 'Some\(window\) => ground_pieces\(window, opts\.works_style, \[pa, pb, pc\]\),'
-        Reemplazo = 'Some(_) => vec![([pa, pb, pc], 1.0)],'
+        Patron = 'Some\(window\) => ground_pieces\(window, opts\.works_style, local\),'
+        Reemplazo = 'Some(_) => vec![(local, 1.0)],'
         Prueba = "the_painter_draws_the_window_translucent_or_as_a_hole"
         Que = "el pintor dibuja el terreno sobre las obras visibles (F21-09)"
     }

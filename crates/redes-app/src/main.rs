@@ -24,6 +24,7 @@ mod contour_gpu;
 mod detail;
 mod gpu3d;
 mod gpu_choice;
+mod inspector;
 mod modelos;
 mod observaciones;
 mod ortho_gpu;
@@ -31,6 +32,7 @@ mod perfil_panel;
 mod piece_labels;
 mod saving;
 mod sheet_link;
+mod snapshot_scenes;
 mod surface_gpu;
 mod surfaces_panel;
 mod terrain_gpu;
@@ -1599,9 +1601,43 @@ fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
 }
 
 fn view(s: &State, _cx: &mut Cx<State>) -> El {
-    // --- escena a un solo Shape (con `--gpu3d`, solo las líneas de los tubos lejanos) ---
+    col()
+        .w_full()
+        .h_full()
+        // Con el pase 3D, el fondo lo pone el compositor: si el contenedor pintara, taparía el
+        // modelo antes de que se dibujara la interfaz.
+        .fill(if s.draws_on_gpu() { TRANSPARENT } else { BG })
+        .child(header(s))
+        .child(
+            row()
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .padding(8.0)
+                .gap(8.0)
+                .child(left_panel(s))
+                .child(viewport(s))
+                .child(inspector::panel(s)),
+        )
+        .children(
+            s.perfil
+                .as_ref()
+                .map(|pf| perfil_panel::panel(pf, &s.hidden_surfaces)),
+        )
+        .child(status_bar(s))
+}
+
+const TRANSPARENT: Color = Color {
+    r: 0.0,
+    g: 0.0,
+    b: 0.0,
+    a: 0.0,
+};
+
+/// The scene in a single shape (with the 3D pass, only the lines of the far pipes).
+fn scene_shape(scene: &Scene) -> Shape {
     let mut shape = Shape::new();
-    for p in &s.scene.prims {
+    for p in &scene.prims {
         match p {
             Prim::Poly { pts, fill, .. } => {
                 if pts.len() >= 3 {
@@ -1615,7 +1651,12 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             }
         }
     }
-    let stage = canvas(shape)
+    shape
+}
+
+/// The 3D canvas and how it is driven: orbit, pan, pick and zoom.
+fn stage(s: &State) -> El {
+    canvas(scene_shape(&s.scene))
         .key("plano3d")
         .w_full()
         .h_full()
@@ -1635,135 +1676,145 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             s.cursor = [e.x, e.y];
         })
         .pointer_buttons([PointerButton::Middle, PointerButton::Secondary])
-        .on_drag(|s: &mut State, d: &mut Drag, tx: &mut Tx| {
-            let primary = tx.button() == PointerButton::Primary;
-            match d.phase {
-                Phase::Down => {
-                    s.drag_last = [0.0, 0.0];
-                }
-                Phase::Move => {
-                    // `Drag::dx/dy` son acumulados desde la pulsación: se aplica el incremento.
-                    let dx = d.dx - s.drag_last[0];
-                    let dy = d.dy - s.drag_last[1];
-                    s.drag_last = [d.dx, d.dy];
-                    if primary {
-                        s.cam.orbit(dx * 0.35, -dy * 0.28);
-                    } else {
-                        s.cam.pan(dx, dy);
-                    }
-                    s.rebuild();
-                    tx.live_only();
-                }
-                Phase::Up => {
-                    s.drag_last = [0.0, 0.0];
-                    // Un clic es una pulsación sin recorrido: selecciona en el punto soltado.
-                    if primary && d.dx.abs() + d.dy.abs() < 5.0 {
-                        s.sel = s.pick([d.x, d.y]);
-                        s.rebuild();
-                    }
-                }
-            }
-        })
+        .on_drag(drag_camera)
         .on_wheel(|s: &mut State, e: WheelEvent, _tx| {
-            // Shift + rueda: mueve el plano de corte o abre la explosión.
-            if e.mods.shift {
-                if let Some(x) = s.opts.corte_x {
-                    s.opts.corte_x = Some(x + (e.dy * 0.02));
-                } else if s.opts.explosion > 0.0 {
-                    s.opts.explosion = (s.opts.explosion + (e.dy * 0.004)).clamp(0.0, 2.5);
-                } else {
-                    s.cam.dolly(((e.dy * 0.0015).exp()) as f64);
-                }
+            wheel(s, &e);
+            true
+        })
+}
+
+fn drag_camera(s: &mut State, d: &mut Drag, tx: &mut Tx) {
+    let primary = tx.button() == PointerButton::Primary;
+    match d.phase {
+        Phase::Down => {
+            s.drag_last = [0.0, 0.0];
+        }
+        Phase::Move => {
+            // `Drag::dx/dy` son acumulados desde la pulsación: se aplica el incremento.
+            let dx = d.dx - s.drag_last[0];
+            let dy = d.dy - s.drag_last[1];
+            s.drag_last = [d.dx, d.dy];
+            if primary {
+                s.cam.orbit(dx * 0.35, -dy * 0.28);
             } else {
-                // Rueda hacia arriba (dy negativo) acerca.
-                s.cam.dolly(((e.dy * 0.0015).exp()) as f64);
+                s.cam.pan(dx, dy);
             }
             s.rebuild();
-            true
-        });
+            tx.live_only();
+        }
+        Phase::Up => {
+            s.drag_last = [0.0, 0.0];
+            // Un clic es una pulsación sin recorrido: selecciona en el punto soltado.
+            if primary && d.dx.abs() + d.dy.abs() < 5.0 {
+                s.sel = s.pick([d.x, d.y]);
+                s.rebuild();
+            }
+        }
+    }
+}
 
-    // Etiquetas: texto absoluto sobre el canvas, en coordenadas de pantalla.
-    // La capa de etiquetas se superpone al canvas (pin a los cuatro bordes).
+fn wheel(s: &mut State, e: &WheelEvent) {
+    // Shift + rueda: mueve el plano de corte o abre la explosión.
+    if e.mods.shift {
+        if let Some(x) = s.opts.corte_x {
+            s.opts.corte_x = Some(x + (e.dy * 0.02));
+        } else if s.opts.explosion > 0.0 {
+            s.opts.explosion = (s.opts.explosion + (e.dy * 0.004)).clamp(0.0, 2.5);
+        } else {
+            s.cam.dolly(((e.dy * 0.0015).exp()) as f64);
+        }
+    } else {
+        // Rueda hacia arriba (dy negativo) acerca.
+        s.cam.dolly(((e.dy * 0.0015).exp()) as f64);
+    }
+    s.rebuild();
+}
+
+/// The labels: absolute text over the canvas, in screen coordinates, on a layer pinned to its
+/// four edges.
+fn label_layer(s: &State) -> El {
     let mut capa = el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0));
     // Elevations of the index contours (F21-02), under the labels of the objects.
     for et in &s.scene.contour_labels {
-        capa = capa.child(
-            el().absolute(et.pos[0] - 16.0, et.pos[1] - 7.0)
-                .padding(1.0)
-                .radius(2.0)
-                .fill(Color {
-                    r: 0.93,
-                    g: 0.90,
-                    b: 0.84,
-                    a: 0.78,
-                })
-                .child(
-                    text(et.texto.clone())
-                        .font(type_::MONO_CAPTION)
-                        .color(Color {
-                            r: 0.16,
-                            g: 0.10,
-                            b: 0.05,
-                            a: 1.0,
-                        }),
-                ),
-        );
+        capa = capa.child(contour_label(et));
     }
     for et in s.scene.etiquetas.iter().take(28) {
-        let color_txt = if et.seleccion {
-            OK
-        } else {
-            Color {
-                r: 0.86,
-                g: 0.88,
-                b: 0.92,
-                a: 0.92,
-            }
-        };
-        capa = capa.child(
-            el().absolute(et.pos[0] + 8.0, et.pos[1] - 6.0)
-                .padding(2.0)
-                .fill(Color {
-                    r: 0.04,
-                    g: 0.045,
-                    b: 0.055,
-                    a: 0.78,
-                })
-                .child(
-                    text(et.texto.clone())
-                        .font(type_::MONO_CAPTION)
-                        .color(color_txt),
-                ),
-        );
+        capa = capa.child(object_label(et));
     }
+    capa
+}
 
-    let stage = stage;
-    let viewport = el()
-        .key("viewport")
+fn contour_label(et: &api::escena::Etiqueta) -> El {
+    el().absolute(et.pos[0] - 16.0, et.pos[1] - 7.0)
+        .padding(1.0)
+        .radius(2.0)
+        .fill(Color {
+            r: 0.93,
+            g: 0.90,
+            b: 0.84,
+            a: 0.78,
+        })
+        .child(
+            text(et.texto.clone())
+                .font(type_::MONO_CAPTION)
+                .color(Color {
+                    r: 0.16,
+                    g: 0.10,
+                    b: 0.05,
+                    a: 1.0,
+                }),
+        )
+}
+
+fn object_label(et: &api::escena::Etiqueta) -> El {
+    let color_txt = if et.seleccion {
+        OK
+    } else {
+        Color {
+            r: 0.86,
+            g: 0.88,
+            b: 0.92,
+            a: 0.92,
+        }
+    };
+    el().absolute(et.pos[0] + 8.0, et.pos[1] - 6.0)
+        .padding(2.0)
+        .fill(Color {
+            r: 0.04,
+            g: 0.045,
+            b: 0.055,
+            a: 0.78,
+        })
+        .child(
+            text(et.texto.clone())
+                .font(type_::MONO_CAPTION)
+                .color(color_txt),
+        )
+}
+
+fn viewport(s: &State) -> El {
+    el().key("viewport")
         .w_full()
         .grow(1.0)
         .min_h(0.0)
         .clip_rounded(8.0)
         .fill(if s.draws_on_gpu() {
             // Transparente: deja ver el pase 3D que se dibuja debajo de la interfaz.
-            Color {
-                r: 0.0,
-                g: 0.0,
-                b: 0.0,
-                a: 0.0,
-            }
+            TRANSPARENT
         } else {
             let [r, g, b] = gpu3d::CANVAS_BACKGROUND;
             Color { r, g, b, a: 1.0 }
         })
-        .child(stage)
-        .child(capa.children(validacion::marker(s)))
+        .child(stage(s))
+        .child(label_layer(s).children(validacion::marker(s)))
         .children(view_legend(s))
-        .children(s.no_gpu_warning().map(no_gpu_banner));
+        .children(s.no_gpu_warning().map(no_gpu_banner))
+}
 
-    // --- panel izquierdo ---
-    let (pend, ok, obs) = s.project.revision_counts();
-    let mut left = col()
+/// The left panel: review counts, layers, legend, cameras and the validation, terrain and
+/// performance sections.
+fn left_panel(s: &State) -> El {
+    let left = col()
         .w(214.0)
         .h_full()
         .padding(10.0)
@@ -1772,60 +1823,69 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
         .scroll(ScrollSpec {
             stick_bottom: false,
         });
-    left = left
-        .child(text("Revisión").font(type_::TITLE).color(INK))
-        .child(
-            row()
-                .gap(6.0)
-                .child(text(format!("{ok}")).font(type_::TITLE).color(OK))
-                .child(text("aprobados").font(type_::LABEL).color(DIM)),
-        )
-        .child(
-            row()
-                .gap(6.0)
-                .child(text(format!("{pend}")).font(type_::TITLE).color(WARN))
-                .child(text("pendientes").font(type_::LABEL).color(DIM)),
-        )
-        .child(
-            row()
-                .gap(6.0)
-                .child(text(format!("{obs}")).font(type_::TITLE).color(ERR))
-                .child(text("observados").font(type_::LABEL).color(DIM)),
-        )
+    let left = review_counts(s, left)
         .child(el().h(10.0))
         .child(text("Capas").font(type_::TITLE).color(INK))
-        .child(
-            col()
-                .gap(4.0)
-                .child(chip("Terreno", s.layers.terreno).on_press(|s: &mut State| {
-                    s.layers.terreno = !s.layers.terreno;
-                    s.rebuild();
-                }))
-                .child(
-                    chip("Alcantarillado", s.layers.alcantarillado).on_press(|s: &mut State| {
-                        s.layers.alcantarillado = !s.layers.alcantarillado;
-                        s.rebuild();
-                    }),
-                )
-                .child(
-                    chip("Agua potable", s.layers.agua).on_press(|s: &mut State| {
-                        s.layers.agua = !s.layers.agua;
-                        s.rebuild();
-                    }),
-                )
-                .child(
-                    chip("Edificios", s.layers.edificios)
-                        .key("btn-edificios")
-                        .on_press(|s: &mut State| {
-                            s.layers.edificios = !s.layers.edificios;
-                            s.rebuild();
-                        }),
-                ),
-        )
+        .child(layer_chips(s))
         .child(el().h(10.0))
         .child(text("Leyenda").font(type_::TITLE).color(INK));
+    let left = network_legend(s, left)
+        .child(el().h(10.0))
+        .child(text("Cámaras").font(type_::TITLE).color(INK));
+    camera_chips(left)
+        .child(el().h(10.0))
+        .child(validacion::seccion(s))
+        .child(el().h(10.0))
+        .child(terrain_section(s))
+        .child(el().h(10.0))
+        .child(performance_section(s))
+}
 
-    // La leyenda usa forma + texto, no solo color: se lee también sin distinguir tonos.
+fn review_counts(s: &State, left: El) -> El {
+    let (pend, ok, obs) = s.project.revision_counts();
+    let count = |n: usize, colour: Color, label: &'static str| {
+        row()
+            .gap(6.0)
+            .child(text(format!("{n}")).font(type_::TITLE).color(colour))
+            .child(text(label).font(type_::LABEL).color(DIM))
+    };
+    left.child(text("Revisión").font(type_::TITLE).color(INK))
+        .child(count(ok, OK, "aprobados"))
+        .child(count(pend, WARN, "pendientes"))
+        .child(count(obs, ERR, "observados"))
+}
+
+fn layer_chips(s: &State) -> El {
+    col()
+        .gap(4.0)
+        .child(chip("Terreno", s.layers.terreno).on_press(|s: &mut State| {
+            s.layers.terreno = !s.layers.terreno;
+            s.rebuild();
+        }))
+        .child(
+            chip("Alcantarillado", s.layers.alcantarillado).on_press(|s: &mut State| {
+                s.layers.alcantarillado = !s.layers.alcantarillado;
+                s.rebuild();
+            }),
+        )
+        .child(
+            chip("Agua potable", s.layers.agua).on_press(|s: &mut State| {
+                s.layers.agua = !s.layers.agua;
+                s.rebuild();
+            }),
+        )
+        .child(
+            chip("Edificios", s.layers.edificios)
+                .key("btn-edificios")
+                .on_press(|s: &mut State| {
+                    s.layers.edificios = !s.layers.edificios;
+                    s.rebuild();
+                }),
+        )
+}
+
+/// The legend uses shape and text, not only colour: it reads without telling hues apart.
+fn network_legend(s: &State, mut left: El) -> El {
     let (n_alc, n_agua) = contar_redes(&s.project);
     for (glifo, nombre, n, col) in [
         ("●", "Alcantarillado", n_alc, AL),
@@ -1846,11 +1906,10 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
                 ),
         );
     }
+    left
+}
 
-    left = left
-        .child(el().h(10.0))
-        .child(text("Cámaras").font(type_::TITLE).color(INK));
-
+fn camera_chips(mut left: El) -> El {
     for (label, az, ev) in [
         // Azimut -90: se mira desde el sur, así que el norte queda arriba y el este a la derecha.
         ("Planta", -90.0f32, 88.0f32),
@@ -1863,259 +1922,21 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             s.rebuild();
         }));
     }
-    left = left.child(el().h(10.0)).child(validacion::seccion(s));
-    left = left.child(el().h(10.0)).child(terrain_section(s));
-    left = left.child(el().h(10.0)).child(performance_section(s));
+    left
+}
 
-    // --- panel derecho: inspector ---
-    let mut right = col()
-        .w(292.0)
-        .h_full()
-        .padding(12.0)
-        .gap(6.0)
-        .fill(PANEL)
-        .scroll(ScrollSpec {
-            stick_bottom: false,
-        });
-    right = right.child(text("Inspector").font(type_::TITLE).color(INK));
-
-    let sel_node = s.sel.as_deref().and_then(|c| s.project.node_by_code(c));
-    let sel_link = s.sel.as_deref().and_then(|c| s.project.link_by_code(c));
-    match (sel_node, sel_link) {
-        (Some(n), _) => {
-            right = right.child(text(n.code.clone()).font(type_::TITLE).color(OK));
-            right = right.child(kv("familia", family_label(&n.family).to_string()));
-            right = right.child(kv("subtipo", n.ty.clone()));
-            right = right.child(kv("estado", n.estado.key().to_string()));
-            right = right.children(sheet_link::rows(&n.family, &n.ty));
-            if let Some(function) = flume_function_text(n) {
-                right = right.child(kv("función", function).key("aforador-funcion"));
-            }
-            {
-                let code_a = n.code.clone();
-                let code_o = n.code.clone();
-                right = right.child(
-                    row()
-                        .gap(4.0)
-                        .child(
-                            chip("Aprobar", n.estado == EstadoObjeto::Aprobado)
-                                .key("btn-aprobar")
-                                .on_press(move |s: &mut State| s.aprobar(&code_a)),
-                        )
-                        .child(
-                            chip("Observar", n.estado == EstadoObjeto::Observado)
-                                .key("btn-observar")
-                                .on_press(move |s: &mut State| s.observar(&code_o)),
-                        ),
-                );
-                right = right.child(observaciones::panel(s, &n.code, &n.observaciones));
-            }
-            right = right.child(el().h(6.0));
-            right = right.child(section("Geometría"));
-            right = right.child(kv("E", format!("{:.3}", n.pos.x)));
-            right = right.child(kv("N", format!("{:.3}", n.pos.y)));
-            right = right.children(latitude_longitude_rows(&s.project, n.pos));
-            right = right.child(kv("cota terreno", metros(n.cota_terreno(), 3)));
-            right = right.children(survey_density_row(s, n.pos));
-            right = right.child(kv("cota tapa", metros(n.cota_tapa(), 3)));
-            right = right.child(kv("cota solera", metros(n.cota_solera(), 3)));
-            right = right.child(kv("altura", metros(n.altura_dato(), 2)));
-            right = right.child(kv("diámetro", inner_diameter_text(n)));
-            right = right.children(drawing_note_rows(&s.project, n));
-            // The breakdown goes first: the catalogue's source lines are long and would push it
-            // out of view.
-            for row in breakdown_rows(s, &n.code) {
-                right = right.child(row);
-            }
-            right = right.children(library_rows(s, n.modelo.as_deref()));
-            // The only nodes a catalogue row describes: pipe fittings (D22).
-            if Family::Fitting.is(&n.family) {
-                let assigned = redes_core::api::catalogo::catalogue_of_node(&s.project, n);
-                for row in catalogue_rows(&s.project, assigned) {
-                    right = right.child(row);
-                }
-            }
-            for row in piece_source_rows(s, n.modelo.as_deref()) {
-                right = right.child(row);
-            }
-            // Modelos de la biblioteca para esta familia: se eligen aquí, sin tocar la CLI.
-            if let Some((_, bib)) = s.bib.clone() {
-                let candidatos: Vec<String> = bib
-                    .piezas
-                    .iter()
-                    .filter(|x| x.familia == n.family)
-                    .map(|x| x.id.clone())
-                    .collect();
-                if !candidatos.is_empty() {
-                    right = right.child(el().h(6.0));
-                    right = right.child(section("Modelos de la biblioteca"));
-                    for id in candidatos {
-                        let actual = n.modelo.as_deref() == Some(id.as_str());
-                        let elegido = id.clone();
-                        let etiqueta = if actual {
-                            format!("{id} *")
-                        } else {
-                            id.clone()
-                        };
-                        right = right.child(
-                            chip(&etiqueta, actual)
-                                .on_press(move |s: &mut State| s.aplicar_modelo(&elegido)),
-                        );
-                    }
-                }
-            }
-
-            // Sin controles de edición: la app no edita el diseño (D12).
-            if !n.datos.is_empty() {
-                right = right.child(el().h(6.0));
-                right = right.child(section("Datos importados (no calculados)"));
-                for (k, d) in &n.datos {
-                    right =
-                        right.child(kv(k, format!("{:.2} {} · {}", d.valor, d.unidad, d.fuente)));
-                }
-                if let Some(weight) = weight_row(n) {
-                    right = right.child(kv("peso", weight).key("inspector-peso"));
-                }
-            }
-            if let Some(def) = family(&n.family) {
-                right = right.child(el().h(6.0));
-                right = right.child(section("Atributos"));
-                for a in def.attrs.iter().take(10) {
-                    let v = n
-                        .attrs
-                        .get(a.key)
-                        .map(|v| match v {
-                            api::familias::Value::Num(x) => format!("{x:.3}"),
-                            api::familias::Value::Int(x) => x.to_string(),
-                            api::familias::Value::Bool(b) => b.to_string(),
-                            api::familias::Value::Text(t) => t.clone(),
-                        })
-                        .unwrap_or_else(|| "—".into());
-                    right = right.child(kv(a.label, format!("{v} {}", a.unit.symbol())));
-                }
-            }
-        }
-        (None, Some(l)) => {
-            right = right.child(text(l.code.clone()).font(type_::TITLE).color(OK));
-            right = right.child(kv("familia", family_label(&l.family).to_string()));
-            right = right.child(kv("subtipo", l.ty.clone()));
-            right = right.child(kv("estado", l.estado.key().to_string()));
-            right = right.children(sheet_link::rows(&l.family, &l.ty));
-            {
-                let code_a = l.code.clone();
-                let code_o = l.code.clone();
-                right = right.child(
-                    row()
-                        .gap(4.0)
-                        .child(
-                            chip("Aprobar", l.estado == EstadoObjeto::Aprobado)
-                                .key("btn-aprobar")
-                                .on_press(move |s: &mut State| s.aprobar(&code_a)),
-                        )
-                        .child(
-                            chip("Observar", l.estado == EstadoObjeto::Observado)
-                                .key("btn-observar")
-                                .on_press(move |s: &mut State| s.observar(&code_o)),
-                        ),
-                );
-                right = right.child(observaciones::panel(s, &l.code, &l.observaciones));
-            }
-            {
-                let code_p = l.code.clone();
-                right = right.child(button("Perfil").key("btn-perfil").on_press(
-                    move |s: &mut State| match perfil_panel::abrir(&s.project, &code_p) {
-                        Ok(pf) => s.perfil = Some(pf),
-                        Err(e) => s.aviso = Some(e),
-                    },
-                ));
-            }
-            right = right.child(el().h(6.0));
-            right = right.child(section("Geometría"));
-            right = right.child(kv(
-                "DN",
-                l.dn()
-                    .map(|d| format!("{d} mm"))
-                    .unwrap_or_else(|| redes_core::api::SIN_DATO.to_string()),
-            ));
-            for (label, value) in length_rows(l) {
-                right = right.child(kv(label, value));
-            }
-            right = right.child(
-                text(length_note(l))
-                    .key("inspector-longitud-nota")
-                    .font(type_::LABEL)
-                    .color(DIM)
-                    .wrap(),
-            );
-            let cotas = l.cotas_trazado();
-            right = right.child(kv("cota inicial", metros(cotas.map(|c| c.0), 3)));
-            right = right.child(kv("cota final", metros(cotas.map(|c| c.1), 3)));
-            right = right.child(kv(
-                "referencia de Z",
-                l.height_reference.as_ref().map_or_else(
-                    || redes_core::api::SIN_DATO.to_string(),
-                    |r| format!("{} · {}", r.value.key(), r.source),
-                ),
-            ));
-            if let Some(reason) = l.line_reason() {
-                right = right.child(kv("dibujo", reason.to_string()));
-            }
-            for row in breakdown_rows(s, &l.code) {
-                right = right.child(row);
-            }
-            let assigned = redes_core::api::catalogo::catalogue_of_link(&s.project, l);
-            for row in catalogue_rows(&s.project, assigned) {
-                right = right.child(row);
-            }
-            for row in piece_source_rows(s, l.modelo.as_deref()) {
-                right = right.child(row);
-            }
-            if !l.datos.is_empty() {
-                right = right.child(el().h(6.0));
-                right = right.child(section("Datos importados (no calculados)"));
-                for (k, d) in &l.datos {
-                    right =
-                        right.child(kv(k, format!("{:.2} {} · {}", d.valor, d.unidad, d.fuente)));
-                }
-            }
-        }
-        _ => {
-            right = right.child(text("Nada seleccionado").font(type_::BODY).color(DIM));
-            right = right.child(
-                text("Gire con el botón izquierdo, desplace con el derecho, acerque con la rueda.")
-                    .font(type_::LABEL)
-                    .color(DIM)
-                    .wrap(),
-            );
-            right = right.child(el().h(10.0));
-            right = right.child(section("Proyecto"));
-            right = right.child(kv("nombre", s.project.name.clone()));
-            right = right.child(kv("CRS", crs_label(&s.project).to_string()));
-            right = right.child(kv(
-                "datum de la red",
-                s.project.vertical_datum.label().to_string(),
-            ));
-            if let Some(t) = &s.project.terrain {
-                right = right.child(kv(
-                    "datum del terreno",
-                    t.vertical_datum.label().to_string(),
-                ));
-                for (label, count) in terrain_counts(t) {
-                    right = right.child(kv(label, count.to_string()));
-                }
-            }
-            right = right.child(kv("estado", s.project.estado.key().to_string()));
-            right = right.child(kv("objetos", s.project.count().to_string()));
-            right = right.child(el().h(8.0));
-            right = right.child(section("Procedencia"));
-            for f in &s.project.fuentes {
-                right = right.child(kv(&f.app, f.archivo.clone()));
-            }
-        }
+/// A header button that shows ` *` while its mode is on.
+fn mode_label(name: &str, on: bool) -> String {
+    if on {
+        format!("{name} *")
+    } else {
+        name.to_string()
     }
+}
 
-    // --- barra superior ---
-    let header = row()
+/// The top bar: project, save, framing and the inspection modes.
+fn header(s: &State) -> El {
+    let title = row()
         .w_full()
         .padding(8.0)
         .gap(8.0)
@@ -2132,66 +1953,22 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             .font(type_::LABEL)
             .color(DIM),
         )
-        .child(el().grow(1.0))
+        .child(el().grow(1.0));
+    camera_buttons(s, title)
         .child(
-            button(save_label(s))
-                .key("btn-guardar")
-                .on_press(|s: &mut State| s.save()),
+            button(&mode_label("Corte", s.opts.corte_x.is_some()))
+                .key("btn-corte")
+                .on_press(|s: &mut State| s.alternar_corte()),
         )
         .child(
-            button("Encuadrar")
-                .key("btn-encuadrar")
-                .on_press(|s: &mut State| s.fit()),
+            button(&mode_label("Rayos X", s.opts.rayos_x))
+                .key("btn-rayos-x")
+                .on_press(|s: &mut State| s.alternar_rayos_x()),
         )
         .child(
-            button("Planta")
-                .key("btn-planta")
-                .on_press(|s: &mut State| {
-                    s.cam.azimuth = -90.0;
-                    s.cam.elevation = 88.0;
-                    s.rebuild();
-                }),
-        )
-        .child(
-            button("Isométrica")
-                .key("btn-iso")
-                .on_press(|s: &mut State| {
-                    s.cam.azimuth = -55.0;
-                    s.cam.elevation = 32.0;
-                    s.rebuild();
-                }),
-        )
-        .child(
-            button("Foco")
-                .key("btn-foco")
-                .on_press(|s: &mut State| s.enfocar()),
-        )
-        .child(
-            button(if s.opts.corte_x.is_some() {
-                "Corte *"
-            } else {
-                "Corte"
-            })
-            .key("btn-corte")
-            .on_press(|s: &mut State| s.alternar_corte()),
-        )
-        .child(
-            button(if s.opts.rayos_x {
-                "Rayos X *"
-            } else {
-                "Rayos X"
-            })
-            .key("btn-rayos-x")
-            .on_press(|s: &mut State| s.alternar_rayos_x()),
-        )
-        .child(
-            button(if s.opts.explosion > 0.0 {
-                "Explosión *"
-            } else {
-                "Explosión"
-            })
-            .key("btn-explosion")
-            .on_press(|s: &mut State| s.alternar_explosion()),
+            button(&mode_label("Explosión", s.opts.explosion > 0.0))
+                .key("btn-explosion")
+                .on_press(|s: &mut State| s.alternar_explosion()),
         )
         .child(
             button("Salir")
@@ -2207,10 +1984,68 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             button("Rehacer")
                 .key("btn-rehacer")
                 .on_press(|s: &mut State| s.rehacer()),
-        );
+        )
+}
 
-    // --- barra de estado ---
-    let status = row()
+fn camera_buttons(s: &State, bar: El) -> El {
+    bar.child(
+        button(save_label(s))
+            .key("btn-guardar")
+            .on_press(|s: &mut State| s.save()),
+    )
+    .child(
+        button("Encuadrar")
+            .key("btn-encuadrar")
+            .on_press(|s: &mut State| s.fit()),
+    )
+    .child(
+        button("Planta")
+            .key("btn-planta")
+            .on_press(|s: &mut State| {
+                s.cam.azimuth = -90.0;
+                s.cam.elevation = 88.0;
+                s.rebuild();
+            }),
+    )
+    .child(
+        button("Isométrica")
+            .key("btn-iso")
+            .on_press(|s: &mut State| {
+                s.cam.azimuth = -55.0;
+                s.cam.elevation = 32.0;
+                s.rebuild();
+            }),
+    )
+    .child(
+        button("Foco")
+            .key("btn-foco")
+            .on_press(|s: &mut State| s.enfocar()),
+    )
+}
+
+/// The inspection modes in use, for the status bar.
+fn modes_text(s: &State) -> String {
+    format!(
+        "{}{}",
+        if s.opts.foco.is_some() {
+            "foco · "
+        } else {
+            ""
+        },
+        if s.opts.corte_x.is_some() {
+            "corte · "
+        } else if s.opts.explosion > 0.0 {
+            "explosión · "
+        } else {
+            ""
+        },
+    )
+}
+
+/// The status bar: camera, scene counts, modes, warnings and the review state.
+fn status_bar(s: &State) -> El {
+    let observed = obs_count(&s.project) > 0;
+    row()
         .w_full()
         .padding(6.0)
         .gap(16.0)
@@ -2236,25 +2071,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
             .color(DIM),
         )
         .child(el().grow(1.0))
-        .child(
-            text(format!(
-                "{}{}",
-                if s.opts.foco.is_some() {
-                    "foco · "
-                } else {
-                    ""
-                },
-                if s.opts.corte_x.is_some() {
-                    "corte · "
-                } else if s.opts.explosion > 0.0 {
-                    "explosión · "
-                } else {
-                    ""
-                },
-            ))
-            .font(type_::MONO_CAPTION)
-            .color(OK),
-        )
+        .child(text(modes_text(s)).font(type_::MONO_CAPTION).color(OK))
         .child(
             text(
                 s.aviso_gpu
@@ -2268,48 +2085,14 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
         )
         .child(text(unsaved_label(s)).font(type_::LABEL).color(WARN))
         .child(
-            text(if obs_count(&s.project) > 0 {
+            text(if observed {
                 "hay observaciones"
             } else {
                 "revisión al día"
             })
             .font(type_::LABEL)
-            .color(if obs_count(&s.project) > 0 { ERR } else { DIM }),
-        );
-
-    col()
-        .w_full()
-        .h_full()
-        // Con el pase 3D, el fondo lo pone el compositor: si el contenedor pintara, taparía el
-        // modelo antes de que se dibujara la interfaz.
-        .fill(if s.draws_on_gpu() {
-            Color {
-                r: 0.0,
-                g: 0.0,
-                b: 0.0,
-                a: 0.0,
-            }
-        } else {
-            BG
-        })
-        .child(header)
-        .child(
-            row()
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .padding(8.0)
-                .gap(8.0)
-                .child(left)
-                .child(viewport)
-                .child(right),
+            .color(if observed { ERR } else { DIM }),
         )
-        .children(
-            s.perfil
-                .as_ref()
-                .map(|pf| perfil_panel::panel(pf, &s.hidden_surfaces)),
-        )
-        .child(status)
 }
 
 /// Non-blocking warning across the top of the canvas: the view stays usable under it.
@@ -3167,199 +2950,7 @@ fn main() {
             let saved = s.take_finished_save();
             s.check_adapter(seconds) || saved
         }),
-        scenes: &[
-            ("iso", camara_iso as fn(&mut State)),
-            ("ptap", camara_ptap as fn(&mut State)),
-            ("ptar", camara_ptar as fn(&mut State)),
-            (
-                "planta",
-                (|s: &mut State| {
-                    s.cam.azimuth = -90.0;
-                    s.cam.elevation = 88.0;
-                    // En planta se encuadra el proyecto completo: es la vista de revisión general.
-                    s.fitted = false;
-                    s.fit();
-                    s.fitted = true;
-                }) as fn(&mut State),
-            ),
-            ("detalle", camara_detalle as fn(&mut State)),
-            ("terreno-cerca", camera_close_to_terrain as fn(&mut State)),
-            ("pueblo", camara_pueblo as fn(&mut State)),
-            (
-                "ciudad",
-                (|s: &mut State| {
-                    s.cam.azimuth = -62.0;
-                    s.cam.elevation = 26.0;
-                    s.cam.z_scale = 2.6;
-                    s.fitted = true;
-                    s.fit();
-                    s.cam.azimuth = -62.0;
-                    s.cam.elevation = 26.0;
-                    s.rebuild();
-                }) as fn(&mut State),
-            ),
-            (
-                "calle",
-                (|s: &mut State| {
-                    // Cámara a nivel de calle sobre el pozo más céntrico del troncal.
-                    let centro = s.project.bbox().center();
-                    let elegido = s
-                        .project
-                        .nodes
-                        .iter()
-                        .filter(|n| !n.deleted && Family::Manhole.is(&n.family))
-                        .min_by(|a, b| a.pos.dist(centro).total_cmp(&b.pos.dist(centro)))
-                        .map(|n| (n.code.clone(), n.pos, n.z_rim));
-                    if let Some((code, pos, z)) = elegido {
-                        s.cam.target = [pos.x - s.project.origin.x, pos.y - s.project.origin.y, z];
-                        s.cam.distance = 165.0;
-                        s.cam.azimuth = -90.0;
-                        s.cam.elevation = 27.0;
-                        s.sel = Some(code);
-                    }
-                    s.fitted = true;
-                    s.rebuild();
-                }) as fn(&mut State),
-            ),
-            (
-                "catalogo",
-                (|s: &mut State| {
-                    // Vista de catálogo: las dos hileras de piezas, cerca.
-                    // Hilera de pozos, vista amplia: seis tipos juntos.
-                    s.cam.target = [32.0, 36.0, 2502.4];
-                    s.cam.distance = 30.0;
-                    s.cam.azimuth = 118.0;
-                    s.cam.elevation = 22.0;
-                    s.fitted = true;
-                    s.rebuild();
-                }) as fn(&mut State),
-            ),
-            (
-                "vitrina",
-                (|s: &mut State| {
-                    // Las cuatro hileras del catálogo, desde arriba.
-                    s.cam.target = [32.0, 24.0, 2501.6];
-                    s.cam.distance = 52.0;
-                    s.cam.azimuth = -58.0;
-                    s.cam.elevation = 34.0;
-                    s.fitted = true;
-                    s.rebuild();
-                }) as fn(&mut State),
-            ),
-            ("pozos", camara_pozos as fn(&mut State)),
-            ("captacion", camara_captacion as fn(&mut State)),
-            ("obra", works_close_up as fn(&mut State)),
-            (
-                "pieza",
-                (|s: &mut State| {
-                    // Primer plano de una válvula: se ven cuerpo, bridas y volante.
-                    let objetivo = s
-                        .project
-                        .nodes
-                        .iter()
-                        .filter(|n| !n.deleted && Family::Valve.is(&n.family))
-                        .map(|n| (n.code.clone(), n.pos, n.z_rim))
-                        .next();
-                    if let Some((code, pos, z)) = objetivo {
-                        s.cam.target = [pos.x - s.project.origin.x, pos.y - s.project.origin.y, z];
-                        s.cam.distance = 4.5;
-                        s.cam.azimuth = -48.0;
-                        s.cam.elevation = 18.0;
-                        s.sel = Some(code);
-                    }
-                    s.fitted = true;
-                    s.rebuild();
-                }) as fn(&mut State),
-            ),
-            (
-                "foco",
-                (|s: &mut State| {
-                    s.sel = scene_object(&s.project);
-                    s.enfocar();
-                }) as fn(&mut State),
-            ),
-            (
-                "pozo-modelo",
-                (|s: &mut State| {
-                    // The sample manhole up close, without terrain or selection tint: the piece
-                    // as it was baked, with its materials, also under the ground in `--gpu3d`.
-                    s.sel = scene_object(&s.project);
-                    s.enfocar();
-                    s.layers.terreno = false;
-                    s.sel = None;
-                    s.cam.elevation = 24.0;
-                    s.rebuild();
-                }) as fn(&mut State),
-            ),
-            (
-                "codo-modelo",
-                (|s: &mut State| show_baked(s, Family::Fitting, "codo", 1.4)) as fn(&mut State),
-            ),
-            (
-                "tee-modelo",
-                (|s: &mut State| show_baked(s, Family::Fitting, "tee", 1.4)) as fn(&mut State),
-            ),
-            (
-                "reduccion-modelo",
-                (|s: &mut State| show_baked(s, Family::Fitting, "reduccion", 1.4))
-                    as fn(&mut State),
-            ),
-            (
-                "valvula-modelo",
-                (|s: &mut State| show_baked(s, Family::Valve, "", 1.8)) as fn(&mut State),
-            ),
-            (
-                "hidrante-modelo",
-                (|s: &mut State| show_baked(s, Family::Hydrant, "", 6.0)) as fn(&mut State),
-            ),
-            (
-                "corte",
-                (|s: &mut State| {
-                    s.sel = scene_object(&s.project);
-                    s.enfocar();
-                    s.alternar_corte();
-                    // Un paso de corte para que se vea el interior.
-                    if let Some(x) = s.opts.corte_x {
-                        s.opts.corte_x = Some(x + 0.15);
-                    }
-                    s.cam.azimuth = -20.0;
-                    s.cam.elevation = 12.0;
-                    s.rebuild();
-                }) as fn(&mut State),
-            ),
-            (
-                "explosion",
-                (|s: &mut State| {
-                    s.sel = scene_object(&s.project);
-                    s.enfocar();
-                    s.alternar_explosion();
-                    s.opts.explosion = 1.1;
-                    s.rebuild();
-                }) as fn(&mut State),
-            ),
-            (
-                "perfil",
-                (|s: &mut State| {
-                    s.cam.azimuth = -90.0;
-                    s.cam.elevation = 4.0;
-                    s.fitted = true;
-                    s.rebuild();
-                }) as fn(&mut State),
-            ),
-            ("perfil-colector", collector_profile as fn(&mut State)),
-            ("unidad", unit_close_up as fn(&mut State)),
-            ("unidad-corte", unit_cut as fn(&mut State)),
-            ("tubo", escena_tubo as fn(&mut State)),
-            ("fuente", source_scene as fn(&mut State)),
-            ("tubo-corte", escena_tubo_corte as fn(&mut State)),
-            ("guardando", saving_in_progress as fn(&mut State)),
-            (
-                "validar",
-                (|s: &mut State| {
-                    validacion::escena(s, &validacion::Shot::from_args(rune::extra_args()))
-                }) as fn(&mut State),
-            ),
-        ],
+        scenes: snapshot_scenes::SCENES,
         ..AppSpec::new("Redes — visor 3D", (1280.0, 800.0), State::new, view)
     };
     // Closing or quitting waits for a save in flight, so the file is never left behind.

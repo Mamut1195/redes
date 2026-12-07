@@ -211,17 +211,271 @@ fn paso_nice(min: f64) -> f64 {
     }
 }
 
+/// Left margin of the drawing (room for the table's row names).
+const ML: f64 = 140.0;
+const MR: f64 = 56.0;
+const MT: f64 = 56.0;
+/// Width of the drawing.
+const W: f64 = 1200.0;
+const ROWS_PER_MANHOLE: usize = 6;
+const ROWS_PER_LINK: usize = 4;
+
 /// Dibuja el perfil. Devuelve el SVG y la exageración vertical efectiva.
 pub fn render(pf: &Perfil, exageracion: f64) -> (String, f64) {
-    const ML: f64 = 140.0;
-    const MR: f64 = 56.0;
-    const MT: f64 = 56.0;
-    const W: f64 = 1200.0;
-    let largo = pf.longitud_total.max(1.0);
-    let sx = W / largo;
-    let mut sy = sx * exageracion;
+    let sheet = Sheet::of(pf, exageracion);
+    let mut s = String::with_capacity(64 * 1024);
+    sheet.title(&mut s, pf);
+    sheet.grid(&mut s);
+    sheet.ground_line(&mut s, pf);
+    surface_lines(&mut s, pf, &|v| sheet.x(v), &|z| sheet.y(z), ML + W);
+    sheet.pipes(&mut s, pf);
+    sheet.manholes(&mut s, pf);
+    let table = Table {
+        sheet: &sheet,
+        y0: MT + sheet.alto + 24.0,
+    };
+    table.manhole_rows(&mut s, pf);
+    table.link_rows(&mut s, pf);
+    table.footer(&mut s);
+    s.push_str("</svg>\n");
+    (s, sheet.efectiva)
+}
 
-    // Rango vertical con los datos que hay.
+/// The scales and extent of the drawing.
+struct Sheet {
+    largo: f64,
+    sx: f64,
+    sy: f64,
+    /// Grid step in elevation.
+    gz: f64,
+    zlo: f64,
+    zhi: f64,
+    /// Height of the drawing.
+    alto: f64,
+    efectiva: f64,
+    /// The table's text turns when the manholes are too close for it.
+    gira: bool,
+    /// Height of a table row.
+    rh: f64,
+}
+
+impl Sheet {
+    fn of(pf: &Perfil, exageracion: f64) -> Sheet {
+        let largo = pf.longitud_total.max(1.0);
+        let sx = W / largo;
+        let mut sy = sx * exageracion;
+        let (zmin, zmax) = vertical_range(pf);
+        let mut rango = (zmax - zmin).max(0.5);
+        if rango * sy > 900.0 {
+            sy = 900.0 / rango;
+        }
+        if rango * sy < 220.0 {
+            rango = 220.0 / sy;
+        }
+        let gz = paso_nice(30.0 / sy);
+        let zlo = (zmin / gz).floor() * gz;
+        let zhi = (zmax.max(zlo + rango) / gz).ceil() * gz;
+        let hueco_min = pf
+            .pozos
+            .windows(2)
+            .map(|w| (w[1].abscisa - w[0].abscisa) * sx)
+            .fold(f64::MAX, f64::min);
+        let gira = hueco_min < 62.0;
+        Sheet {
+            largo,
+            sx,
+            sy,
+            gz,
+            zlo,
+            zhi,
+            alto: (zhi - zlo) * sy,
+            efectiva: sy / sx,
+            gira,
+            rh: if gira { 54.0 } else { 18.0 },
+        }
+    }
+
+    fn x(&self, s: f64) -> f64 {
+        ML + s * self.sx
+    }
+
+    fn y(&self, z: f64) -> f64 {
+        MT + (self.zhi - z) * self.sy
+    }
+
+    /// The SVG header, the title and the scale line.
+    fn title(&self, s: &mut String, pf: &Perfil) {
+        let tabla = self.rh * (ROWS_PER_MANHOLE + ROWS_PER_LINK) as f64 + 14.0;
+        let ancho = ML + W + MR;
+        let total = MT + self.alto + 24.0 + tabla + 16.0;
+        let _ = writeln!(
+            s,
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{ancho:.0}\" height=\"{total:.0}\" viewBox=\"0 0 {ancho:.0} {total:.0}\" font-family=\"Arial, Helvetica, sans-serif\" font-size=\"11\">"
+        );
+        s.push_str("<rect width=\"100%\" height=\"100%\" fill=\"#ffffff\"/>\n");
+        let primero = pf.pozos.first().map_or("?", |p| p.codigo.as_str());
+        let ultimo = pf.pozos.last().map_or("?", |p| p.codigo.as_str());
+        let _ = writeln!(
+            s,
+            "<text x=\"{ML}\" y=\"24\" font-size=\"15\" font-weight=\"bold\" fill=\"#111\">Perfil longitudinal {primero} → {ultimo}</text>"
+        );
+        let _ = writeln!(
+            s,
+            "<text x=\"{ML}\" y=\"42\" fill=\"#444\">{} tramos · L = {} m · escala vertical exagerada ×{} (horizontal 1 : {:.0})</text>",
+            pf.tramos.len(),
+            fmt(pf.longitud_total, 1),
+            fmt(self.efectiva, 1),
+            1000.0 / (self.sx * 0.2646)
+        );
+    }
+
+    /// Grid and axes.
+    fn grid(&self, s: &mut String) {
+        let alto = self.alto;
+        let mut z = self.zlo;
+        while z <= self.zhi + 1e-9 {
+            let yy = self.y(z);
+            let _ = writeln!(
+                s,
+                "<line x1=\"{ML}\" y1=\"{yy:.1}\" x2=\"{:.1}\" y2=\"{yy:.1}\" stroke=\"#d9d9d9\" stroke-width=\"0.7\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"#555\">{}</text>",
+                ML + W,
+                ML - 6.0,
+                yy + 4.0,
+                fmt(z, if self.gz < 1.0 { 1 } else { 0 })
+            );
+            z += self.gz;
+        }
+        let gx = paso_nice(70.0 / self.sx);
+        let mut sa = 0.0;
+        while sa <= self.largo + 1e-9 {
+            let xx = self.x(sa);
+            let _ = writeln!(
+                s,
+                "<line x1=\"{xx:.1}\" y1=\"{MT}\" x2=\"{xx:.1}\" y2=\"{:.1}\" stroke=\"#e6e6e6\" stroke-width=\"0.7\"/><text x=\"{xx:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"#555\">{}</text>",
+                MT + alto,
+                MT + alto + 14.0,
+                fmt(sa, 0)
+            );
+            sa += gx;
+        }
+        let _ = writeln!(
+            s,
+            "<rect x=\"{ML}\" y=\"{MT}\" width=\"{W}\" height=\"{alto:.1}\" fill=\"none\" stroke=\"#888\"/>"
+        );
+        let _ = writeln!(
+            s,
+            "<text x=\"14\" y=\"{:.1}\" transform=\"rotate(-90 14 {:.1})\" text-anchor=\"middle\" fill=\"#555\">Cota (m s. n. m.)</text>",
+            MT + alto / 2.0,
+            MT + alto / 2.0
+        );
+    }
+
+    /// The ground line: continuous runs of points with a value; a gap breaks the line.
+    fn ground_line(&self, s: &mut String, pf: &Perfil) {
+        let mut serie: Vec<(f64, f64)> = Vec::new();
+        for r in &pf.rasante {
+            match r.z {
+                Some(z) => serie.push((r.abscisa, z)),
+                None => self.close_ground_run(&mut serie, s),
+            }
+        }
+        self.close_ground_run(&mut serie, s);
+    }
+
+    fn close_ground_run(&self, serie: &mut Vec<(f64, f64)>, s: &mut String) {
+        if serie.len() >= 2 {
+            let pts: String = serie
+                .iter()
+                .map(|(a, b)| format!("{:.1},{:.1}", self.x(*a), self.y(*b)))
+                .collect::<Vec<_>>()
+                .join(" ");
+            let _ = writeln!(
+                s,
+                "<polygon points=\"{pts} {:.1},{:.1} {:.1},{:.1}\" fill=\"#f1e8d8\" stroke=\"none\"/>",
+                self.x(serie[serie.len() - 1].0),
+                MT + self.alto,
+                self.x(serie[0].0),
+                MT + self.alto
+            );
+            let _ = writeln!(
+                s,
+                "<polyline points=\"{pts}\" fill=\"none\" stroke=\"#8a6232\" stroke-width=\"1.6\"/>"
+            );
+        }
+        serie.clear();
+    }
+
+    fn pipes(&self, s: &mut String, pf: &Perfil) {
+        for t in &pf.tramos {
+            self.pipe(s, t);
+        }
+    }
+
+    fn pipe(&self, s: &mut String, t: &redes_core::api::perfil::TramoPerfil) {
+        let (x0, x1) = (self.x(t.abscisa_ini), self.x(t.abscisa_fin));
+        let y = |z: f64| self.y(z);
+        if let (Some(a), Some(b)) = (t.eje_ini, t.eje_fin) {
+            declared_line(s, x0, x1, y(a), y(b), "eje");
+            return;
+        }
+        match (t.solera_ini, t.solera_fin, t.clave_ini, t.clave_fin) {
+            (Some(a), Some(b), Some(c), Some(d)) => {
+                let _ = writeln!(
+                    s,
+                    "<polygon points=\"{x0:.1},{:.1} {x1:.1},{:.1} {x1:.1},{:.1} {x0:.1},{:.1}\" fill=\"#8fbbe3\" stroke=\"#1f4e79\" stroke-width=\"1\"/>",
+                    y(a),
+                    y(b),
+                    y(d),
+                    y(c)
+                );
+            }
+            (Some(a), Some(b), _, _) => {
+                let _ = writeln!(
+                    s,
+                    "<line x1=\"{x0:.1}\" y1=\"{:.1}\" x2=\"{x1:.1}\" y2=\"{:.1}\" stroke=\"#1f4e79\" stroke-width=\"1.5\" stroke-dasharray=\"5 3\"/>",
+                    y(a),
+                    y(b)
+                );
+            }
+            // A declared axis or crown is drawn as its line, never as a pipe band (D27).
+            (None, None, Some(a), Some(b)) => declared_line(s, x0, x1, y(a), y(b), "clave"),
+            _ => {
+                let alto = self.alto;
+                let _ = writeln!(
+                    s,
+                    "<rect x=\"{x0:.1}\" y=\"{MT}\" width=\"{:.1}\" height=\"{alto:.1}\" fill=\"#fbe9e7\" fill-opacity=\"0.6\" stroke=\"#c0392b\" stroke-dasharray=\"4 3\" stroke-width=\"0.8\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"#c0392b\" font-size=\"10\">sin cota de solera</text>",
+                    (x1 - x0).max(1.0),
+                    (x0 + x1) / 2.0,
+                    MT + 14.0
+                );
+            }
+        }
+    }
+
+    /// Manholes: from the ground or the rim down to the invert, only when both are given.
+    fn manholes(&self, s: &mut String, pf: &Perfil) {
+        for pz in &pf.pozos {
+            let xx = self.x(pz.abscisa);
+            let _ = writeln!(
+                s,
+                "<line x1=\"{xx:.1}\" y1=\"{MT}\" x2=\"{xx:.1}\" y2=\"{:.1}\" stroke=\"#bbb\" stroke-dasharray=\"2 3\" stroke-width=\"0.6\"/>",
+                MT + self.alto
+            );
+            if let (Some(arriba), Some(sol)) = (pz.tapa.or(pz.terreno), pz.solera) {
+                let _ = writeln!(
+                    s,
+                    "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"8\" height=\"{:.1}\" fill=\"#e4e4e4\" stroke=\"#444\" stroke-width=\"1\"/>",
+                    xx - 4.0,
+                    self.y(arriba),
+                    (self.y(sol) - self.y(arriba)).max(0.5)
+                );
+            }
+        }
+    }
+}
+
+/// The elevations the drawing must hold, with 0.3 m of margin; 0–10 m without any.
+fn vertical_range(pf: &Perfil) -> (f64, f64) {
     let mut zs: Vec<f64> = pf.rasante.iter().filter_map(|r| r.z).collect();
     for line in &pf.superficies {
         zs.extend(line.points.iter().filter_map(|q| q.z));
@@ -246,195 +500,23 @@ pub fn render(pf: &Perfil, exageracion: f64) -> (String, f64) {
     let (zmin, zmax) = zs
         .iter()
         .fold((f64::MAX, f64::MIN), |(a, b), z| (a.min(*z), b.max(*z)));
-    let (zmin, zmax) = if zs.is_empty() {
+    if zs.is_empty() {
         (0.0, 10.0)
     } else {
         (zmin - 0.3, zmax + 0.3)
-    };
-    let mut rango = (zmax - zmin).max(0.5);
-    if rango * sy > 900.0 {
-        sy = 900.0 / rango;
     }
-    if rango * sy < 220.0 {
-        rango = 220.0 / sy;
-    }
-    let gz = paso_nice(30.0 / sy);
-    let zlo = (zmin / gz).floor() * gz;
-    let zhi = (zmax.max(zlo + rango) / gz).ceil() * gz;
-    let alto = (zhi - zlo) * sy;
-    let efectiva = sy / sx;
-    let x = |s: f64| ML + s * sx;
-    let y = |z: f64| MT + (zhi - z) * sy;
+}
 
-    // Tabla inferior: ¿hay que girar el texto?
-    let hueco_min = pf
-        .pozos
-        .windows(2)
-        .map(|w| (w[1].abscisa - w[0].abscisa) * sx)
-        .fold(f64::MAX, f64::min);
-    let gira = hueco_min < 62.0;
-    let rh = if gira { 54.0 } else { 18.0 };
-    let filas_pozo = 6;
-    let filas_tramo = 4;
-    let tabla = rh * (filas_pozo + filas_tramo) as f64 + 14.0;
-    let ancho = ML + W + MR;
-    let total = MT + alto + 24.0 + tabla + 16.0;
+/// The table of manholes and links under the drawing.
+struct Table<'a> {
+    sheet: &'a Sheet,
+    y0: f64,
+}
 
-    let mut s = String::with_capacity(64 * 1024);
-    let _ = writeln!(
-        s,
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{ancho:.0}\" height=\"{total:.0}\" viewBox=\"0 0 {ancho:.0} {total:.0}\" font-family=\"Arial, Helvetica, sans-serif\" font-size=\"11\">"
-    );
-    s.push_str("<rect width=\"100%\" height=\"100%\" fill=\"#ffffff\"/>\n");
-    let primero = pf.pozos.first().map_or("?", |p| p.codigo.as_str());
-    let ultimo = pf.pozos.last().map_or("?", |p| p.codigo.as_str());
-    let _ = writeln!(
-        s,
-        "<text x=\"{ML}\" y=\"24\" font-size=\"15\" font-weight=\"bold\" fill=\"#111\">Perfil longitudinal {primero} → {ultimo}</text>"
-    );
-    let _ = writeln!(
-        s,
-        "<text x=\"{ML}\" y=\"42\" fill=\"#444\">{} tramos · L = {} m · escala vertical exagerada ×{} (horizontal 1 : {:.0})</text>",
-        pf.tramos.len(),
-        fmt(pf.longitud_total, 1),
-        fmt(efectiva, 1),
-        1000.0 / (sx * 0.2646)
-    );
-
-    // Cuadrícula y ejes.
-    let mut z = zlo;
-    while z <= zhi + 1e-9 {
-        let yy = y(z);
-        let _ = writeln!(
-            s,
-            "<line x1=\"{ML}\" y1=\"{yy:.1}\" x2=\"{:.1}\" y2=\"{yy:.1}\" stroke=\"#d9d9d9\" stroke-width=\"0.7\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"#555\">{}</text>",
-            ML + W,
-            ML - 6.0,
-            yy + 4.0,
-            fmt(z, if gz < 1.0 { 1 } else { 0 })
-        );
-        z += gz;
-    }
-    let gx = paso_nice(70.0 / sx);
-    let mut sa = 0.0;
-    while sa <= largo + 1e-9 {
-        let xx = x(sa);
-        let _ = writeln!(
-            s,
-            "<line x1=\"{xx:.1}\" y1=\"{MT}\" x2=\"{xx:.1}\" y2=\"{:.1}\" stroke=\"#e6e6e6\" stroke-width=\"0.7\"/><text x=\"{xx:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"#555\">{}</text>",
-            MT + alto,
-            MT + alto + 14.0,
-            fmt(sa, 0)
-        );
-        sa += gx;
-    }
-    let _ = writeln!(
-        s,
-        "<rect x=\"{ML}\" y=\"{MT}\" width=\"{W}\" height=\"{alto:.1}\" fill=\"none\" stroke=\"#888\"/>"
-    );
-    let _ = writeln!(
-        s,
-        "<text x=\"14\" y=\"{:.1}\" transform=\"rotate(-90 14 {:.1})\" text-anchor=\"middle\" fill=\"#555\">Cota (m s. n. m.)</text>",
-        MT + alto / 2.0,
-        MT + alto / 2.0
-    );
-
-    // Rasante: tramos continuos de puntos con dato; el hueco rompe la línea.
-    let mut serie: Vec<(f64, f64)> = Vec::new();
-    let cierra = |serie: &mut Vec<(f64, f64)>, s: &mut String| {
-        if serie.len() >= 2 {
-            let pts: String = serie
-                .iter()
-                .map(|(a, b)| format!("{:.1},{:.1}", x(*a), y(*b)))
-                .collect::<Vec<_>>()
-                .join(" ");
-            let _ = writeln!(
-                s,
-                "<polygon points=\"{pts} {:.1},{:.1} {:.1},{:.1}\" fill=\"#f1e8d8\" stroke=\"none\"/>",
-                x(serie[serie.len() - 1].0),
-                MT + alto,
-                x(serie[0].0),
-                MT + alto
-            );
-            let _ = writeln!(
-                s,
-                "<polyline points=\"{pts}\" fill=\"none\" stroke=\"#8a6232\" stroke-width=\"1.6\"/>"
-            );
-        }
-        serie.clear();
-    };
-    for r in &pf.rasante {
-        match r.z {
-            Some(z) => serie.push((r.abscisa, z)),
-            None => cierra(&mut serie, &mut s),
-        }
-    }
-    cierra(&mut serie, &mut s);
-    surface_lines(&mut s, pf, &x, &y, ML + W);
-
-    // Tubos.
-    for t in &pf.tramos {
-        let (x0, x1) = (x(t.abscisa_ini), x(t.abscisa_fin));
-        if let (Some(a), Some(b)) = (t.eje_ini, t.eje_fin) {
-            declared_line(&mut s, x0, x1, y(a), y(b), "eje");
-            continue;
-        }
-        match (t.solera_ini, t.solera_fin, t.clave_ini, t.clave_fin) {
-            (Some(a), Some(b), Some(c), Some(d)) => {
-                let _ = writeln!(
-                    s,
-                    "<polygon points=\"{x0:.1},{:.1} {x1:.1},{:.1} {x1:.1},{:.1} {x0:.1},{:.1}\" fill=\"#8fbbe3\" stroke=\"#1f4e79\" stroke-width=\"1\"/>",
-                    y(a),
-                    y(b),
-                    y(d),
-                    y(c)
-                );
-            }
-            (Some(a), Some(b), _, _) => {
-                let _ = writeln!(
-                    s,
-                    "<line x1=\"{x0:.1}\" y1=\"{:.1}\" x2=\"{x1:.1}\" y2=\"{:.1}\" stroke=\"#1f4e79\" stroke-width=\"1.5\" stroke-dasharray=\"5 3\"/>",
-                    y(a),
-                    y(b)
-                );
-            }
-            // A declared axis or crown is drawn as its line, never as a pipe band (D27).
-            (None, None, Some(a), Some(b)) => declared_line(&mut s, x0, x1, y(a), y(b), "clave"),
-            _ => {
-                let _ = writeln!(
-                    s,
-                    "<rect x=\"{x0:.1}\" y=\"{MT}\" width=\"{:.1}\" height=\"{alto:.1}\" fill=\"#fbe9e7\" fill-opacity=\"0.6\" stroke=\"#c0392b\" stroke-dasharray=\"4 3\" stroke-width=\"0.8\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"#c0392b\" font-size=\"10\">sin cota de solera</text>",
-                    (x1 - x0).max(1.0),
-                    (x0 + x1) / 2.0,
-                    MT + 14.0
-                );
-            }
-        }
-    }
-    // Pozos: del terreno o la tapa hasta la solera, solo si hay ambos datos.
-    for pz in &pf.pozos {
-        let xx = x(pz.abscisa);
-        let _ = writeln!(
-            s,
-            "<line x1=\"{xx:.1}\" y1=\"{MT}\" x2=\"{xx:.1}\" y2=\"{:.1}\" stroke=\"#bbb\" stroke-dasharray=\"2 3\" stroke-width=\"0.6\"/>",
-            MT + alto
-        );
-        if let (Some(arriba), Some(sol)) = (pz.tapa.or(pz.terreno), pz.solera) {
-            let _ = writeln!(
-                s,
-                "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"8\" height=\"{:.1}\" fill=\"#e4e4e4\" stroke=\"#444\" stroke-width=\"1\"/>",
-                xx - 4.0,
-                y(arriba),
-                (y(sol) - y(arriba)).max(0.5)
-            );
-        }
-    }
-
-    // Tabla de pozos y de tramos.
-    let y0 = MT + alto + 24.0;
-    let mut fila = 0usize;
-    let rotulo = |s: &mut String, k: usize, txt: &str| {
-        let yy = y0 + rh * k as f64;
+impl Table<'_> {
+    fn row_name(&self, s: &mut String, k: usize, txt: &str) {
+        let rh = self.sheet.rh;
+        let yy = self.y0 + rh * k as f64;
         let _ = writeln!(
             s,
             "<line x1=\"{:.1}\" y1=\"{yy:.1}\" x2=\"{:.1}\" y2=\"{yy:.1}\" stroke=\"#ccc\" stroke-width=\"0.6\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" font-weight=\"bold\" fill=\"#333\">{txt}</text>",
@@ -443,10 +525,12 @@ pub fn render(pf: &Perfil, exageracion: f64) -> (String, f64) {
             ML - 36.0,
             yy + rh / 2.0 + 4.0
         );
-    };
-    let celda = |s: &mut String, k: usize, xx: f64, txt: &str, color: &str| {
-        let yy = y0 + rh * k as f64;
-        if gira {
+    }
+
+    fn cell(&self, s: &mut String, k: usize, xx: f64, txt: &str, color: &str) {
+        let rh = self.sheet.rh;
+        let yy = self.y0 + rh * k as f64;
+        if self.sheet.gira {
             let (cx, cy) = (xx + 4.0, yy + rh - 4.0);
             let _ = writeln!(
                 s,
@@ -459,72 +543,93 @@ pub fn render(pf: &Perfil, exageracion: f64) -> (String, f64) {
                 yy + rh / 2.0 + 4.0
             );
         }
-    };
-    let filas: [(
-        &str,
-        Box<dyn Fn(&redes_core::api::perfil::PozoPerfil) -> String>,
-    ); 6] = [
-        ("Pozo", Box::new(|p| p.codigo.clone())),
-        ("Abscisa (m)", Box::new(|p| fmt(p.abscisa, 1))),
-        ("Terreno", Box::new(|p| num(p.terreno, 2))),
-        ("Tapa", Box::new(|p| num(p.tapa, 2))),
-        ("Solera", Box::new(|p| num(p.solera, 2))),
-        ("Prof. (m)", Box::new(|p| num(p.profundidad, 2))),
-    ];
-    for (k, (nombre, f)) in filas.iter().enumerate() {
-        rotulo(&mut s, k, nombre);
-        for pz in &pf.pozos {
-            let t = f(pz);
-            let color = if t == "—" { "#c0392b" } else { "#111" };
-            celda(&mut s, k, x(pz.abscisa), &t, color);
-        }
-        fila += 1;
     }
-    let tramo_rows: [(
-        &str,
-        Box<dyn Fn(&redes_core::api::perfil::TramoPerfil) -> String>,
-    ); 4] = [
-        ("Tramo", Box::new(|t| t.codigo.clone())),
-        (
-            "DN (mm)",
-            Box::new(|t| t.dn_mm.map_or("—".into(), |d| d.to_string())),
-        ),
-        ("L (m)", Box::new(|t| fmt(t.longitud, 1))),
-        (
-            "S (%)",
-            Box::new(|t| num(t.pendiente.map(|v| v * 100.0), 2)),
-        ),
-    ];
-    for (k, (nombre, f)) in tramo_rows.iter().enumerate() {
-        rotulo(&mut s, fila + k, nombre);
-        for t in &pf.tramos {
-            let txt = f(t);
-            let color = if txt == "—" { "#c0392b" } else { "#111" };
-            let mid = x((t.abscisa_ini + t.abscisa_fin) / 2.0);
-            let ancho_t = (t.abscisa_fin - t.abscisa_ini) * sx;
-            if ancho_t < 62.0 && !gira {
-                // Sin espacio horizontal: se gira solo esta celda.
-                let (cx, cy) = (mid + 4.0, y0 + rh * (fila + k) as f64 + rh - 4.0);
-                let _ = writeln!(
-                    s,
-                    "<text x=\"{cx:.1}\" y=\"{cy:.1}\" transform=\"rotate(-90 {cx:.1} {cy:.1})\" fill=\"{color}\">{txt}</text>"
-                );
-            } else {
-                celda(&mut s, fila + k, mid, &txt, color);
+
+    fn manhole_rows(&self, s: &mut String, pf: &Perfil) {
+        let filas: [(
+            &str,
+            Box<dyn Fn(&redes_core::api::perfil::PozoPerfil) -> String>,
+        ); ROWS_PER_MANHOLE] = [
+            ("Pozo", Box::new(|p| p.codigo.clone())),
+            ("Abscisa (m)", Box::new(|p| fmt(p.abscisa, 1))),
+            ("Terreno", Box::new(|p| num(p.terreno, 2))),
+            ("Tapa", Box::new(|p| num(p.tapa, 2))),
+            ("Solera", Box::new(|p| num(p.solera, 2))),
+            ("Prof. (m)", Box::new(|p| num(p.profundidad, 2))),
+        ];
+        for (k, (nombre, f)) in filas.iter().enumerate() {
+            self.row_name(s, k, nombre);
+            for pz in &pf.pozos {
+                let t = f(pz);
+                self.cell(s, k, self.sheet.x(pz.abscisa), &t, missing_colour(&t));
             }
         }
     }
-    let yf = y0 + rh * (filas_pozo + filas_tramo) as f64;
-    let _ = writeln!(
-        s,
-        "<line x1=\"10\" y1=\"{yf:.1}\" x2=\"{:.1}\" y2=\"{yf:.1}\" stroke=\"#ccc\" stroke-width=\"0.6\"/>",
-        ML + W
-    );
-    let _ = writeln!(
-        s,
-        "<text x=\"{ML}\" y=\"{:.1}\" fill=\"#666\" font-size=\"10\">Clave = solera + diámetro interior. S = pendiente de solera en el sentido del flujo. — = el archivo no trae el dato (no se interpola).</text>",
-        yf + 14.0
-    );
-    s.push_str("</svg>\n");
-    (s, efectiva)
+
+    fn link_rows(&self, s: &mut String, pf: &Perfil) {
+        let tramo_rows: [(
+            &str,
+            Box<dyn Fn(&redes_core::api::perfil::TramoPerfil) -> String>,
+        ); ROWS_PER_LINK] = [
+            ("Tramo", Box::new(|t| t.codigo.clone())),
+            (
+                "DN (mm)",
+                Box::new(|t| t.dn_mm.map_or("—".into(), |d| d.to_string())),
+            ),
+            ("L (m)", Box::new(|t| fmt(t.longitud, 1))),
+            (
+                "S (%)",
+                Box::new(|t| num(t.pendiente.map(|v| v * 100.0), 2)),
+            ),
+        ];
+        for (k, (nombre, f)) in tramo_rows.iter().enumerate() {
+            let row = ROWS_PER_MANHOLE + k;
+            self.row_name(s, row, nombre);
+            for t in &pf.tramos {
+                self.link_cell(s, row, t, &f(t));
+            }
+        }
+    }
+
+    fn link_cell(
+        &self,
+        s: &mut String,
+        row: usize,
+        t: &redes_core::api::perfil::TramoPerfil,
+        txt: &str,
+    ) {
+        let sheet = self.sheet;
+        let color = missing_colour(txt);
+        let mid = sheet.x((t.abscisa_ini + t.abscisa_fin) / 2.0);
+        let ancho_t = (t.abscisa_fin - t.abscisa_ini) * sheet.sx;
+        if ancho_t < 62.0 && !sheet.gira {
+            // Sin espacio horizontal: se gira solo esta celda.
+            let (cx, cy) = (mid + 4.0, self.y0 + sheet.rh * row as f64 + sheet.rh - 4.0);
+            let _ = writeln!(
+                s,
+                "<text x=\"{cx:.1}\" y=\"{cy:.1}\" transform=\"rotate(-90 {cx:.1} {cy:.1})\" fill=\"{color}\">{txt}</text>"
+            );
+        } else {
+            self.cell(s, row, mid, txt, color);
+        }
+    }
+
+    fn footer(&self, s: &mut String) {
+        let yf = self.y0 + self.sheet.rh * (ROWS_PER_MANHOLE + ROWS_PER_LINK) as f64;
+        let _ = writeln!(
+            s,
+            "<line x1=\"10\" y1=\"{yf:.1}\" x2=\"{:.1}\" y2=\"{yf:.1}\" stroke=\"#ccc\" stroke-width=\"0.6\"/>",
+            ML + W
+        );
+        let _ = writeln!(
+            s,
+            "<text x=\"{ML}\" y=\"{:.1}\" fill=\"#666\" font-size=\"10\">Clave = solera + diámetro interior. S = pendiente de solera en el sentido del flujo. — = el archivo no trae el dato (no se interpola).</text>",
+            yf + 14.0
+        );
+    }
+}
+
+/// A missing value (`—`) is written in red.
+fn missing_colour(txt: &str) -> &'static str {
+    if txt == "—" { "#c0392b" } else { "#111" }
 }

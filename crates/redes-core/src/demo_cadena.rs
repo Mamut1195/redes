@@ -549,6 +549,51 @@ pub fn cadena() -> Result<Project, RedesError> {
 
 /// Intake in the eastern ravine and conveyance along its south bank down to the plant.
 fn intake_and_conveyance(p: &mut Project) -> Result<(), RedesError> {
+    let works = place_intake_works(p)?;
+    gravity_pipe(
+        p,
+        water("agua_cruda", "TB-001", 200),
+        below_top(works.intake, -0.8),
+        below_top(works.desander, -0.6),
+    )?;
+    gravity_pipe(
+        p,
+        water("agua_cruda", "TB-002", 200),
+        below_top(works.desander, -0.8),
+        below_top(works.load_chamber, -0.4),
+    )?;
+    buried_main(
+        p,
+        water("conduccion", "TB-003", 250),
+        below_top(works.load_chamber, -0.6),
+        buried(works.air_valve),
+    )?;
+    buried_main(
+        p,
+        water("conduccion", "TB-004", 250),
+        buried(works.air_valve),
+        buried(works.purge_valve),
+    )?;
+    buried_main(
+        p,
+        water("conduccion", "TB-005", 250),
+        buried(works.purge_valve),
+        below_top(works.break_chamber, -0.4),
+    )?;
+    declare_demo_intake_data(p)
+}
+
+/// The structures from the intake to the break chamber, upstream to downstream.
+struct IntakeWorks {
+    intake: ElementId,
+    desander: ElementId,
+    load_chamber: ElementId,
+    air_valve: ElementId,
+    purge_valve: ElementId,
+    break_chamber: ElementId,
+}
+
+fn place_intake_works(p: &mut Project) -> Result<IntakeWorks, RedesError> {
     let intake = place(
         p,
         Structure {
@@ -674,38 +719,14 @@ fn intake_and_conveyance(p: &mut Project) -> Result<(), RedesError> {
             ],
         },
     )?;
-
-    gravity_pipe(
-        p,
-        water("agua_cruda", "TB-001", 200),
-        below_top(intake, -0.8),
-        below_top(desander, -0.6),
-    )?;
-    gravity_pipe(
-        p,
-        water("agua_cruda", "TB-002", 200),
-        below_top(desander, -0.8),
-        below_top(load_chamber, -0.4),
-    )?;
-    buried_main(
-        p,
-        water("conduccion", "TB-003", 250),
-        below_top(load_chamber, -0.6),
-        buried(air_valve),
-    )?;
-    buried_main(
-        p,
-        water("conduccion", "TB-004", 250),
-        buried(air_valve),
-        buried(purge_valve),
-    )?;
-    buried_main(
-        p,
-        water("conduccion", "TB-005", 250),
-        buried(purge_valve),
-        below_top(break_chamber, -0.4),
-    )?;
-    declare_demo_intake_data(p)
+    Ok(IntakeWorks {
+        intake,
+        desander,
+        load_chamber,
+        air_valve,
+        purge_valve,
+        break_chamber,
+    })
 }
 
 /// The plant's line of units runs west down the step between the two ravines.
@@ -713,6 +734,70 @@ const PLANT_AXIS_N: f64 = 9_786_365.0;
 
 /// Water treatment plant: its units in a row, downstream to the west.
 fn water_treatment_plant(p: &mut Project) -> Result<(), RedesError> {
+    let units = place_plant_units(p)?;
+    place_plant_annexes(p)?;
+    let break_chamber = demo_node_by_code(p, "CA-002")?.id;
+    buried_main(
+        p,
+        water("aduccion", "TB-006", 250),
+        below_top(break_chamber, -0.6),
+        below_top(units.flume, -0.2),
+    )?;
+    for (code, ty, from, to) in [
+        (
+            "TB-007",
+            "aduccion",
+            below_top(units.flume, -0.2),
+            below_top(units.mixer, -0.4),
+        ),
+        (
+            "TB-008",
+            "aduccion",
+            below_top(units.mixer, -0.8),
+            below_top(units.flocculator, -0.6),
+        ),
+        (
+            "TB-009",
+            "aduccion",
+            below_top(units.flocculator, -0.8),
+            below_top(units.settler, -0.6),
+        ),
+        (
+            "TB-010",
+            "aduccion",
+            below_top(units.settler, -0.8),
+            below_top(units.filter, -0.6),
+        ),
+        (
+            "TB-011",
+            "conduccion",
+            below_top(units.filter, -0.7),
+            below_top(units.disinfection, -0.6),
+        ),
+        (
+            "TB-012",
+            "conduccion",
+            below_top(units.disinfection, -0.7),
+            below_top(units.contact, -0.6),
+        ),
+    ] {
+        gravity_pipe(p, water(ty, code, 250), from, to)?;
+    }
+    Ok(())
+}
+
+/// The plant's units in the order the water goes through them.
+struct PlantUnits {
+    flume: ElementId,
+    mixer: ElementId,
+    flocculator: ElementId,
+    settler: ElementId,
+    filter: ElementId,
+    disinfection: ElementId,
+    contact: ElementId,
+}
+
+fn place_plant_units(p: &mut Project) -> Result<PlantUnits, RedesError> {
     let flume = place(
         p,
         Structure {
@@ -832,6 +917,19 @@ fn water_treatment_plant(p: &mut Project) -> Result<(), RedesError> {
             levels: &[],
         },
     )?;
+    Ok(PlantUnits {
+        flume,
+        mixer,
+        flocculator,
+        settler,
+        filter,
+        disinfection,
+        contact,
+    })
+}
+
+/// The dosing and laboratory sheds and the sludge drying bed beside the units.
+fn place_plant_annexes(p: &mut Project) -> Result<(), RedesError> {
     for (code, ty, at, dims) in [
         (
             "CS-001",
@@ -880,54 +978,6 @@ fn water_treatment_plant(p: &mut Project) -> Result<(), RedesError> {
             levels: &[("cota_fondo", 0.0)],
         },
     )?;
-
-    let break_chamber = demo_node_by_code(p, "CA-002")?.id;
-    buried_main(
-        p,
-        water("aduccion", "TB-006", 250),
-        below_top(break_chamber, -0.6),
-        below_top(flume, -0.2),
-    )?;
-    for (code, ty, from, to) in [
-        (
-            "TB-007",
-            "aduccion",
-            below_top(flume, -0.2),
-            below_top(mixer, -0.4),
-        ),
-        (
-            "TB-008",
-            "aduccion",
-            below_top(mixer, -0.8),
-            below_top(flocculator, -0.6),
-        ),
-        (
-            "TB-009",
-            "aduccion",
-            below_top(flocculator, -0.8),
-            below_top(settler, -0.6),
-        ),
-        (
-            "TB-010",
-            "aduccion",
-            below_top(settler, -0.8),
-            below_top(filter, -0.6),
-        ),
-        (
-            "TB-011",
-            "conduccion",
-            below_top(filter, -0.7),
-            below_top(disinfection, -0.6),
-        ),
-        (
-            "TB-012",
-            "conduccion",
-            below_top(disinfection, -0.7),
-            below_top(contact, -0.6),
-        ),
-    ] {
-        gravity_pipe(p, water(ty, code, 250), from, to)?;
-    }
     Ok(())
 }
 
@@ -1033,6 +1083,59 @@ const WASTEWATER_AXIS_N: f64 = 9_786_975.0;
 
 /// Town sewers down to the wastewater plant on the river terrace, and its outfall.
 fn sewers_and_wastewater_plant(p: &mut Project) -> Result<(), RedesError> {
+    let trunk_end = town_trunk_sewer(p)?;
+    let plant = place_wastewater_units(p)?;
+    for (code, ty, dn, from, to) in [
+        (
+            "CL-307",
+            "colector_sanitario",
+            250,
+            below_top(trunk_end, -1.55),
+            below_top(plant.screen, -0.8),
+        ),
+        (
+            "CL-308",
+            "colector_sanitario",
+            250,
+            below_top(plant.screen, -0.8),
+            below_top(plant.grit, -0.8),
+        ),
+        (
+            "CL-309",
+            "colector_sanitario",
+            250,
+            below_top(plant.grit, -1.0),
+            below_top(plant.reactor, -0.8),
+        ),
+        (
+            "CL-310",
+            "colector_sanitario",
+            250,
+            below_top(plant.reactor, -1.0),
+            below_top(plant.clarifier, -0.6),
+        ),
+        (
+            "CL-311",
+            "emisario",
+            300,
+            below_top(plant.clarifier, -0.8),
+            below_top(plant.pond, -0.6),
+        ),
+        (
+            "CL-312",
+            "emisario",
+            300,
+            below_top(plant.pond, -1.4),
+            below_top(plant.outfall, 0.0),
+        ),
+    ] {
+        gravity_pipe(p, sewer(ty, code, dn), from, to)?;
+    }
+    Ok(())
+}
+
+/// The trunk sewer's manholes and pipes, upstream first. Returns its last manhole.
+fn town_trunk_sewer(p: &mut Project) -> Result<ElementId, RedesError> {
     let mut previous: Option<ElementId> = None;
     for k in 0..6 {
         let code = format!("PZ-3{:02}", k + 1);
@@ -1059,6 +1162,20 @@ fn sewers_and_wastewater_plant(p: &mut Project) -> Result<(), RedesError> {
         }
         previous = Some(manhole);
     }
+    previous.ok_or_else(|| redes_err!(StateNotFound, "demo: el troncal no tiene pozos"))
+}
+
+/// The wastewater plant's units in the order the water goes through them, and the outfall.
+struct WastewaterUnits {
+    screen: ElementId,
+    grit: ElementId,
+    reactor: ElementId,
+    clarifier: ElementId,
+    pond: ElementId,
+    outfall: ElementId,
+}
+
+fn place_wastewater_units(p: &mut Project) -> Result<WastewaterUnits, RedesError> {
     let screen = place(
         p,
         Structure {
@@ -1168,56 +1285,14 @@ fn sewers_and_wastewater_plant(p: &mut Project) -> Result<(), RedesError> {
             levels: &[("cota_entrega", 0.0)],
         },
     )?;
-
-    let trunk_end =
-        previous.ok_or_else(|| redes_err!(StateNotFound, "demo: el troncal no tiene pozos"))?;
-    for (code, ty, dn, from, to) in [
-        (
-            "CL-307",
-            "colector_sanitario",
-            250,
-            below_top(trunk_end, -1.55),
-            below_top(screen, -0.8),
-        ),
-        (
-            "CL-308",
-            "colector_sanitario",
-            250,
-            below_top(screen, -0.8),
-            below_top(grit, -0.8),
-        ),
-        (
-            "CL-309",
-            "colector_sanitario",
-            250,
-            below_top(grit, -1.0),
-            below_top(reactor, -0.8),
-        ),
-        (
-            "CL-310",
-            "colector_sanitario",
-            250,
-            below_top(reactor, -1.0),
-            below_top(clarifier, -0.6),
-        ),
-        (
-            "CL-311",
-            "emisario",
-            300,
-            below_top(clarifier, -0.8),
-            below_top(pond, -0.6),
-        ),
-        (
-            "CL-312",
-            "emisario",
-            300,
-            below_top(pond, -1.4),
-            below_top(outfall, 0.0),
-        ),
-    ] {
-        gravity_pipe(p, sewer(ty, code, dn), from, to)?;
-    }
-    Ok(())
+    Ok(WastewaterUnits {
+        screen,
+        grit,
+        reactor,
+        clarifier,
+        pond,
+        outfall,
+    })
 }
 
 #[cfg(test)]

@@ -1017,47 +1017,7 @@ fn plan_tin(
         boundary: Vec::new(),
         holes: Vec::with_capacity(chains.holes.len()),
     };
-
-    let mut in_breakline = vec![false; points.len()];
-    for (k, chain) in chains.breaklines.iter().enumerate() {
-        let who = chain_name("quiebre", k, chain.description);
-        let idx = resolve_chain(&who, chain.points, &by_number, points, BREAKLINE_CLASSES)?;
-        if idx.len() < 2 {
-            return Err(redes_err!(
-                TopoGeometry,
-                "{who} tiene {} punto(s); una línea de quiebre necesita al menos 2",
-                idx.len()
-            ));
-        }
-        let chain_id = names.chains.len() as u32;
-        for pair in idx.windows(2) {
-            let (a, b) = (
-                names.vertex_of_point[pair[0] as usize],
-                names.vertex_of_point[pair[1] as usize],
-            );
-            assert!(
-                a != NO_VERTEX && b != NO_VERTEX,
-                "breakline classes enter the TIN"
-            );
-            if a == b {
-                return Err(redes_err!(
-                    TopoGeometry,
-                    "{who} repite la planta entre los puntos {} y {}",
-                    points.number(pair[0] as usize),
-                    points.number(pair[1] as usize)
-                ));
-            }
-            names.add([a, b], chain_id);
-        }
-        names.chains.push(who);
-        for &i in &idx {
-            in_breakline[i as usize] = true;
-        }
-        resolved.breaklines.push(SurveyChain {
-            description: chain.description.to_string(),
-            points: idx,
-        });
-    }
+    let in_breakline = add_breaklines(chains, &by_number, points, &mut names, &mut resolved)?;
 
     let mut in_ring = vec![false; points.len()];
     let boundary = match &chains.boundary {
@@ -1108,18 +1068,13 @@ fn plan_tin(
     drop((in_breakline, in_ring));
 
     let grid_use = match grid {
-        Some(grid) => {
-            let nodes = grid_nodes(grid, &tin, &names.constraints, boundary.as_ref(), &holes)?;
-            let used = nodes.len();
-            tin.extend(nodes);
-            Some(GridUse {
-                source: grid.source.clone(),
-                cell_m: grid.cell_m,
-                rows: grid.rows,
-                cols: grid.cols,
-                nodes_used: used,
-            })
-        }
+        Some(grid) => Some(add_grid_nodes(
+            grid,
+            &mut tin,
+            &names.constraints,
+            boundary.as_ref(),
+            &holes,
+        )?),
         None => None,
     };
     if tin.len() < 3 {
@@ -1147,6 +1102,77 @@ fn plan_tin(
         },
         resolved,
     ))
+}
+
+/// Every breakline as constraint edges of the TIN. Returns which points lie on one.
+fn add_breaklines(
+    chains: &SurveyChains<'_>,
+    by_number: &NumberIndex,
+    points: &SurveyPoints,
+    names: &mut ConstraintNames,
+    resolved: &mut ResolvedChains,
+) -> Result<Vec<bool>, RedesError> {
+    let mut in_breakline = vec![false; points.len()];
+    for (k, chain) in chains.breaklines.iter().enumerate() {
+        let who = chain_name("quiebre", k, chain.description);
+        let idx = resolve_chain(&who, chain.points, by_number, points, BREAKLINE_CLASSES)?;
+        if idx.len() < 2 {
+            return Err(redes_err!(
+                TopoGeometry,
+                "{who} tiene {} punto(s); una línea de quiebre necesita al menos 2",
+                idx.len()
+            ));
+        }
+        let chain_id = names.chains.len() as u32;
+        for pair in idx.windows(2) {
+            let (a, b) = (
+                names.vertex_of_point[pair[0] as usize],
+                names.vertex_of_point[pair[1] as usize],
+            );
+            assert!(
+                a != NO_VERTEX && b != NO_VERTEX,
+                "breakline classes enter the TIN"
+            );
+            if a == b {
+                return Err(redes_err!(
+                    TopoGeometry,
+                    "{who} repite la planta entre los puntos {} y {}",
+                    points.number(pair[0] as usize),
+                    points.number(pair[1] as usize)
+                ));
+            }
+            names.add([a, b], chain_id);
+        }
+        names.chains.push(who);
+        for &i in &idx {
+            in_breakline[i as usize] = true;
+        }
+        resolved.breaklines.push(SurveyChain {
+            description: chain.description.to_string(),
+            points: idx,
+        });
+    }
+    Ok(in_breakline)
+}
+
+/// The nodes of the elevation grid that enter the TIN, appended to its vertices.
+fn add_grid_nodes(
+    grid: &ElevationGrid,
+    tin: &mut Vec<SurfacePoint>,
+    constraints: &[[u32; 2]],
+    boundary: Option<&ClipRing>,
+    holes: &[ClipRing],
+) -> Result<GridUse, RedesError> {
+    let nodes = grid_nodes(grid, tin, constraints, boundary, holes)?;
+    let used = nodes.len();
+    tin.extend(nodes);
+    Ok(GridUse {
+        source: grid.source.clone(),
+        cell_m: grid.cell_m,
+        rows: grid.rows,
+        cols: grid.cols,
+        nodes_used: used,
+    })
 }
 
 const BREAKLINE_CLASSES: &[PointClass] = &[PointClass::Breakline, PointClass::Boundary];

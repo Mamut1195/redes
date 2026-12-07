@@ -589,154 +589,206 @@ pub fn pozo(p: PozoParams) -> Mesh {
 
 /// El mismo pozo, despiezado: solera, fuste, cono, marco, tapa, escalera y accesorio del tipo.
 pub fn pozo_partes(p: PozoParams) -> Vec<Parte> {
-    let wall = p.wall.max(0.01);
-    let r_int = (p.inner_diameter * 0.5).max(0.05);
-    let r = r_int + wall;
-    let h = (p.rim - p.invert).max(0.8);
-    let mut partes: Vec<Parte> = Vec::new();
-
-    // Solera.
-    partes.push(Parte {
-        nombre: "solera",
-        mesh: cilindro(
-            r + 0.12,
-            0.16,
-            if p.lod >= 2 { 16 } else { 8 },
-            HORMIGON_OSCURO,
-        ),
-    });
-    let arranque = 0.16;
-    let caras = if p.lod >= 2 { 16 } else { 8 };
-    // Cono excéntrico de 0,6–0,9 m (F12-11): la boca queda alineada con la pared del lado −X, que
-    // sigue vertical hasta la tapa, y la escalera baja pegada a esa pared justo bajo la boca. En
-    // pozos poco profundos el cono cede altura para que quede fuste. Es lo que hace reconocible un
-    // pozo: se dibuja en todos los niveles de detalle, con la misma altura.
-    let alto_cono = (h * 0.25)
-        .clamp(ALTO_CONO_MIN, ALTO_CONO_MAX)
-        .min(h - arranque - 0.2)
-        .max(0.0);
-    let cuerpo = (h - arranque - alto_cono).max(0.2);
-    let r_boca = (RADIO_BOCA_LIBRE + wall).min(r);
-    // Centro de la boca (y de marco y tapa): desplazado hacia la escalera.
-    let x_boca = -(r - r_boca);
-
-    // Fuste hueco: con pared, la sección muestra espesor y el pozo no parece un tambor macizo.
-    partes.push(Parte {
-        nombre: "fuste",
-        mesh: tubo(r, r_int, cuerpo, caras, HORMIGON).mover([0.0, 0.0, arranque]),
-    });
-
-    // Cono de reducción hasta el marco: hueco en el detalle completo, para ver la escalera por la
-    // boca y en el corte.
-    if alto_cono > 0.05 {
+    let d = ManholeDims::of(&p);
+    let mut partes = vec![
+        Parte {
+            nombre: "solera",
+            mesh: cilindro(
+                d.r + 0.12,
+                0.16,
+                if p.lod >= 2 { 16 } else { 8 },
+                HORMIGON_OSCURO,
+            ),
+        },
+        // Hollow shaft: with a wall, the section shows thickness and the manhole does not look
+        // like a solid drum.
+        Parte {
+            nombre: "fuste",
+            mesh: tubo(d.r, d.r_int, d.cuerpo, d.caras, HORMIGON).mover([0.0, 0.0, d.arranque]),
+        },
+    ];
+    // Reducing cone up to the frame: hollow in full detail, to see the ladder through the mouth
+    // and in the cut.
+    if d.alto_cono > 0.05 {
         partes.push(Parte {
             nombre: "cono",
             mesh: tronco_excentrico(
-                r,
-                r_boca,
-                alto_cono,
-                x_boca,
-                (p.lod >= 2).then_some(wall),
-                caras,
+                d.r,
+                d.r_boca,
+                d.alto_cono,
+                d.x_boca,
+                (p.lod >= 2).then_some(d.wall),
+                d.caras,
                 HORMIGON,
             )
-            .mover([0.0, 0.0, arranque + cuerpo]),
+            .mover([0.0, 0.0, d.arranque + d.cuerpo]),
         });
     }
-
-    // Marco y tapa: el marco tiene canto (se ve en el corte) y la tapa lleva bisagra, que es lo
-    // que hace que un pozo se reconozca a 40 px.
-    let z_marco = arranque + cuerpo + alto_cono;
-    let r_tapa = if p.lod >= 2 { 0.34f32 } else { 0.30 };
-    partes.push(Parte {
-        nombre: "marco",
-        mesh: tubo(r_tapa + 0.10, r_tapa + 0.02, 0.07, 16, HIERRO).mover([
-            x_boca,
-            0.0,
-            z_marco - 0.07,
-        ]),
-    });
-    // La cara superior de la tapa queda a ras de la cota de tapa (la calle), no por encima.
-    let mut tapa = cilindro(r_tapa, 0.055, 16, HIERRO).mover([x_boca, 0.0, z_marco - 0.0275]);
+    partes.extend(manhole_frame_and_cover(&d, p.lod));
     if p.lod >= 2 {
-        // Dibujo grabado (rebajado) y bisagra del lado +X, ambos dentro del espesor de la tapa.
-        tapa.extend(cilindro(r_tapa * 0.55, 0.012, 12, HORMIGON_OSCURO).mover([
-            x_boca,
-            0.0,
-            z_marco - 0.05,
-        ]));
-        tapa.extend(caja(0.10, 0.05, 0.035, HIERRO).mover([
-            x_boca + r_tapa * 0.85,
-            0.0,
-            z_marco - 0.05,
-        ]));
-    }
-    partes.push(Parte {
-        nombre: "tapa",
-        mesh: tapa,
-    });
-
-    // Escalera de acceso (dos largueros, peldaños y anclajes a la pared) en el lado −X, separada
-    // 15 cm de la pared y bajo la boca: la pared de ese lado es vertical de la solera a la tapa,
-    // así que sube hasta 30 cm bajo el marco sin cortar el cono.
-    if p.lod >= 2 {
-        let mut esc = Mesh::default();
-        let x_pared = -r_int;
-        let x = x_pared + SEPARACION_ESCALERA;
-        // Media anchura que cabe en la boca a esa distancia del centro, con holgura.
-        let libre = r_boca - wall;
-        let dx = x - x_boca;
-        let semi = (libre * libre - dx * dx).max(0.0).sqrt();
-        let lado = 0.16f32.min(semi * 0.8);
-        let suelo_escalera = arranque + 0.3;
-        let techo_escalera = (z_marco - 0.30).max(suelo_escalera + 0.1);
-        for y in [-lado, lado] {
-            esc.extend(barra(
-                [x, y, suelo_escalera],
-                [x, y, techo_escalera],
-                0.022,
-                5,
-                HIERRO,
-            ));
-            for z in [suelo_escalera + 0.05, techo_escalera - 0.05] {
-                esc.extend(barra([x_pared, y, z], [x, y, z], 0.015, 4, HIERRO));
-            }
-        }
-        let mut z = arranque + 0.45;
-        while z < techo_escalera - 0.05 {
-            esc.extend(barra([x, -lado, z], [x, lado, z], 0.018, 5, HIERRO));
-            z += 0.3;
-        }
         partes.push(Parte {
             nombre: "escalera",
-            mesh: esc,
+            mesh: manhole_ladder(&d),
         });
     }
+    let extra = manhole_accessory(&p, &d);
+    if !extra.is_empty() {
+        partes.push(Parte {
+            nombre: "accesorio",
+            mesh: extra,
+        });
+    }
+    partes
+}
 
+/// The measures of a manhole every part is placed with.
+struct ManholeDims {
+    wall: f32,
+    r_int: f32,
+    /// Outer radius of the shaft.
+    r: f32,
+    h: f32,
+    /// Height of the shaft's start, over the base slab.
+    arranque: f32,
+    caras: usize,
+    alto_cono: f32,
+    /// Height of the shaft.
+    cuerpo: f32,
+    r_boca: f32,
+    /// Centre of the mouth (and of frame and cover): moved towards the ladder.
+    x_boca: f32,
+    z_marco: f32,
+}
+
+impl ManholeDims {
+    fn of(p: &PozoParams) -> ManholeDims {
+        let wall = p.wall.max(0.01);
+        let r_int = (p.inner_diameter * 0.5).max(0.05);
+        let r = r_int + wall;
+        let h = (p.rim - p.invert).max(0.8);
+        let arranque = 0.16;
+        // Eccentric cone of 0.6–0.9 m (F12-11): the mouth lines up with the wall on the −X side,
+        // which stays vertical up to the cover, and the ladder goes down against that wall right
+        // under the mouth. In shallow manholes the cone gives up height so there is some shaft.
+        // It is what makes a manhole recognisable: it is drawn at every level of detail, with the
+        // same height.
+        let alto_cono = (h * 0.25)
+            .clamp(ALTO_CONO_MIN, ALTO_CONO_MAX)
+            .min(h - arranque - 0.2)
+            .max(0.0);
+        let cuerpo = (h - arranque - alto_cono).max(0.2);
+        let r_boca = (RADIO_BOCA_LIBRE + wall).min(r);
+        ManholeDims {
+            wall,
+            r_int,
+            r,
+            h,
+            arranque,
+            caras: if p.lod >= 2 { 16 } else { 8 },
+            alto_cono,
+            cuerpo,
+            r_boca,
+            x_boca: -(r - r_boca),
+            z_marco: arranque + cuerpo + alto_cono,
+        }
+    }
+}
+
+/// Frame and cover: the frame has an edge (seen in the cut) and the cover a hinge, which is what
+/// makes a manhole recognisable at 40 px.
+fn manhole_frame_and_cover(d: &ManholeDims, lod: u8) -> [Parte; 2] {
+    let r_tapa = if lod >= 2 { 0.34f32 } else { 0.30 };
+    let marco = tubo(r_tapa + 0.10, r_tapa + 0.02, 0.07, 16, HIERRO).mover([
+        d.x_boca,
+        0.0,
+        d.z_marco - 0.07,
+    ]);
+    // The top face of the cover is flush with the rim height (the street), not above it.
+    let mut tapa = cilindro(r_tapa, 0.055, 16, HIERRO).mover([d.x_boca, 0.0, d.z_marco - 0.0275]);
+    if lod >= 2 {
+        // Engraved (sunk) pattern and hinge on the +X side, both within the cover's thickness.
+        tapa.extend(cilindro(r_tapa * 0.55, 0.012, 12, HORMIGON_OSCURO).mover([
+            d.x_boca,
+            0.0,
+            d.z_marco - 0.05,
+        ]));
+        tapa.extend(caja(0.10, 0.05, 0.035, HIERRO).mover([
+            d.x_boca + r_tapa * 0.85,
+            0.0,
+            d.z_marco - 0.05,
+        ]));
+    }
+    [
+        Parte {
+            nombre: "marco",
+            mesh: marco,
+        },
+        Parte {
+            nombre: "tapa",
+            mesh: tapa,
+        },
+    ]
+}
+
+/// Access ladder (two stringers, rungs and anchors to the wall) on the −X side, 15 cm off the
+/// wall and under the mouth: the wall on that side is vertical from the base to the cover, so it
+/// rises to 30 cm under the frame without cutting the cone.
+fn manhole_ladder(d: &ManholeDims) -> Mesh {
+    let mut esc = Mesh::default();
+    let x_pared = -d.r_int;
+    let x = x_pared + SEPARACION_ESCALERA;
+    // Half width that fits in the mouth at that distance from the centre, with clearance.
+    let libre = d.r_boca - d.wall;
+    let dx = x - d.x_boca;
+    let semi = (libre * libre - dx * dx).max(0.0).sqrt();
+    let lado = 0.16f32.min(semi * 0.8);
+    let suelo_escalera = d.arranque + 0.3;
+    let techo_escalera = (d.z_marco - 0.30).max(suelo_escalera + 0.1);
+    for y in [-lado, lado] {
+        esc.extend(barra(
+            [x, y, suelo_escalera],
+            [x, y, techo_escalera],
+            0.022,
+            5,
+            HIERRO,
+        ));
+        for z in [suelo_escalera + 0.05, techo_escalera - 0.05] {
+            esc.extend(barra([x_pared, y, z], [x, y, z], 0.015, 4, HIERRO));
+        }
+    }
+    let mut z = d.arranque + 0.45;
+    while z < techo_escalera - 0.05 {
+        esc.extend(barra([x, -lado, z], [x, lado, z], 0.018, 5, HIERRO));
+        z += 0.3;
+    }
+    esc
+}
+
+/// What the manhole's kind adds to it; empty for an inspection manhole.
+fn manhole_accessory(p: &PozoParams, d: &ManholeDims) -> Mesh {
     let mut extra = Mesh::default();
+    let arranque = d.arranque;
     match p.kind {
-        // Pozo de caída: tubo vertical de caída adosado al fuste.
+        // Drop manhole: a vertical drop pipe against the shaft.
         ManholeKind::Drop => {
             let r_caida = 0.10f32.max(p.inner_diameter * 0.10);
-            let h_caida = (h * 0.55).min(2.5);
+            let h_caida = (d.h * 0.55).min(2.5);
             extra.extend(tubo(r_caida + 0.02, r_caida, h_caida, 10, PVC).mover([
-                r * 0.55,
+                d.r * 0.55,
                 0.0,
                 arranque + 0.2,
             ]));
         }
-        // Pozo de resalto: resalto en la solera.
         ManholeKind::Step => {
             extra.extend(caja(0.5, 0.35, 0.20, HORMIGON_OSCURO).mover([0.0, 0.0, arranque]));
         }
-        // Pozo ciego: sin salida, con rejilla de infiltración en la solera.
+        // Blind manhole: no outlet, with an infiltration grid on the floor.
         ManholeKind::Blind => {
             for k in 0..5 {
                 let y = -0.3 + k as f32 * 0.15;
                 extra.extend(barra([-0.35, y, 0.17], [0.35, y, 0.17], 0.012, 4, HIERRO));
             }
         }
-        // Cámara de bombeo: dos bombas sumergidas.
         ManholeKind::Pumping => {
             for lado in [-0.28f32, 0.28] {
                 extra.extend(cilindro(0.13, 0.55, 10, PLASTICO).mover([lado, 0.0, arranque]));
@@ -749,11 +801,11 @@ pub fn pozo_partes(p: PozoParams) -> Vec<Parte> {
                 ));
             }
         }
-        // Pozo con arenero: cubeta de sedimentación bajo la solera.
+        // Settling pit under the floor.
         ManholeKind::GritPit => {
-            extra.extend(cilindro(r * 0.75, 0.35, 10, HORMIGON_OSCURO).mover([0.0, 0.0, -0.30]));
+            extra.extend(cilindro(d.r * 0.75, 0.35, 10, HORMIGON_OSCURO).mover([0.0, 0.0, -0.30]));
         }
-        // Pozo disipador: dado deflector en la solera.
+        // Deflector block on the floor.
         ManholeKind::Dissipator => {
             extra.extend(
                 prisma(
@@ -764,19 +816,12 @@ pub fn pozo_partes(p: PozoParams) -> Vec<Parte> {
                 .mover([0.0, 0.0, arranque]),
             );
         }
-        // Caja de revisión: tapa cuadrada.
         ManholeKind::SquareCover => {
-            extra.extend(caja(0.7, 0.7, 0.06, HIERRO).mover([0.0, 0.0, z_marco + 0.02]));
+            extra.extend(caja(0.7, 0.7, 0.06, HIERRO).mover([0.0, 0.0, d.z_marco + 0.02]));
         }
         ManholeKind::Inspection => {}
     }
-    if !extra.is_empty() {
-        partes.push(Parte {
-            nombre: "accesorio",
-            mesh: extra,
-        });
-    }
-    partes
+    extra
 }
 
 /// Válvula con cuerpo horizontal, bridas y accionamiento. Origen en el centro del cuerpo.
