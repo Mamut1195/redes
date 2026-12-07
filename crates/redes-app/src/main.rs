@@ -862,6 +862,17 @@ impl State {
         Ok(efecto)
     }
 
+    /// [`State::apply`] of a command that reads files, such as a model's library manifest.
+    fn apply_reading(
+        &mut self,
+        comando: api::Comando,
+        fuentes: &dyn api::Fuentes,
+    ) -> Result<api::Efecto, api::RedesError> {
+        let efecto = self.sesion.aplicar_con(comando, fuentes)?;
+        self.take_session_project();
+        Ok(efecto)
+    }
+
     /// The views move to the session's project after it changed.
     fn take_session_project(&mut self) {
         self.project = self.sesion.compartido();
@@ -1037,47 +1048,38 @@ impl State {
         }
     }
 
-    /// Asigna un modelo de la biblioteca al objeto seleccionado y le pasa sus medidas.
+    /// Asigna un modelo de la biblioteca al objeto seleccionado y le pasa sus medidas, por la
+    /// sesión como la CLI (`asignar_modelo`, F15-14e): sus anclas solo cambian el dibujo (D46 P1).
     fn aplicar_modelo(&mut self, modelo: &str) {
-        let Some((_, bib)) = self.bib.clone() else {
+        let Some(biblioteca) = self.project.biblioteca.clone() else {
             self.aviso = Some("El proyecto no tiene biblioteca de modelos".into());
             return;
         };
-        let Some(pieza) = bib.piezas.iter().find(|x| x.id == modelo).cloned() else {
-            return;
-        };
         let Some(code) = self.sel.clone() else { return };
-        // Until F15-14e moves `asignar_modelo` into the channel (it needs the piece library), the
-        // edit is made on a copy and handed to the session, which keeps the step to undo it.
-        let mut nuevo = self.sesion.proyecto().clone();
-        let conservados = {
-            let Some(n) = nuevo.node_by_code_mut(&code) else {
-                return;
-            };
-            redes_core::api::biblioteca::aplicar_a(n, &pieza)
-        };
-        // Los arcos que tocan el objeto entran por el puerto del modelo, si lo declara.
-        let anclados =
-            redes_core::api::biblioteca::anclar_conexiones(&mut nuevo, &code, &pieza.anclas);
-        nuevo.commit(redes_core::api::Comando::AsignarModelo {
+        let comando = api::Comando::AsignarModelo {
             modelo: Some(modelo.to_string()),
             codigos: vec![code.clone()],
             familia: None,
             subtipo: None,
-        });
-        self.sesion.sustituir(nuevo);
-        self.take_session_project();
-        self.aviso = Some(if conservados.is_empty() {
-            if anclados > 0 {
-                format!("Modelo {modelo} aplicado a {code}; {anclados} extremos anclados")
-            } else {
+            biblioteca,
+        };
+        // The project records its library relative to its own folder.
+        let folder = self
+            .path
+            .as_ref()
+            .and_then(|p| p.parent())
+            .map(|d| d.to_path_buf())
+            .unwrap_or_default();
+        let fuentes = api::FuentesEnCarpeta::new(&api::FuentesDisco, folder);
+        self.aviso = Some(match self.apply_reading(comando, &fuentes) {
+            Ok(efecto) if efecto.conservados_por_otra_fuente.is_empty() => {
                 format!("Modelo {modelo} aplicado a {code}")
             }
-        } else {
-            format!(
+            Ok(efecto) => format!(
                 "Modelo {modelo} aplicado; {} datos conservados por otra fuente",
-                conservados.len()
-            )
+                efecto.conservados_por_otra_fuente.len()
+            ),
+            Err(e) => e.message().to_string(),
         });
         self.rebuild();
     }

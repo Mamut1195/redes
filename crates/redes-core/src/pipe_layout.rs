@@ -451,7 +451,32 @@ pub fn wall_offset(p: &Project, link: &Link, node: ElementId, anchors: &NodeAnch
     });
     named_after_link
         .or_else(|| by_name.and_then(|by_name| port_anchor_offset(p, link, node, by_name)))
+        .or_else(|| by_name.and_then(|by_name| kind_anchor_offset(link, node, by_name)))
         .unwrap_or_else(|| p.node(node).map(fallback_wall_offset).unwrap_or(0.4))
+}
+
+/// A piece the user modelled names its pipe anchors by kind, not by pipe (F6-08). The kinds are
+/// the node's, as the port frame names them: a pipe leaving the node is drawn from its outlet
+/// (`salida`), one arriving into its inlet (`entrada`), and from the other kind if the piece
+/// declares only one. Only where the drawing starts: the link keeps its design vertices (D46 P1),
+/// so the `.redes`, the DXF and the quantities are untouched.
+fn kind_anchor_offset(
+    link: &Link,
+    node: ElementId,
+    by_name: &BTreeMap<String, [f32; 3]>,
+) -> Option<f64> {
+    let (first, second) = if link.from == node {
+        ("salida", "entrada")
+    } else {
+        ("entrada", "salida")
+    };
+    let of_kind = |kind: &str| {
+        by_name
+            .iter()
+            .find(|(name, _)| !name.contains("__") && name.to_lowercase().contains(kind))
+            .map(|(_, a)| plan_distance(a))
+    };
+    of_kind(first).or_else(|| of_kind(second))
 }
 
 fn plan_distance(a: &[f32; 3]) -> f64 {
@@ -766,6 +791,44 @@ mod tests {
             let offset = wall_offset(&p, l, valve.id, &anchors);
             assert!((offset - mouth).abs() < 1e-6, "{}: {offset}", port.link);
         }
+    }
+
+    #[test]
+    fn a_pipe_is_drawn_from_the_anchor_of_its_kind_on_a_user_piece() {
+        let p = crate::demo_cadena::cadena().unwrap();
+        let l = p.link_by_code("CL-303").unwrap();
+        let anchors_at = |node: ElementId, pairs: &[(&str, f32)]| {
+            NodeAnchors::from([(
+                node,
+                pairs
+                    .iter()
+                    .map(|(name, x)| (name.to_string(), [*x, 0.0f32, -1.5]))
+                    .collect::<BTreeMap<_, _>>(),
+            )])
+        };
+        let anchors = |pairs: &[(&str, f32)]| anchors_at(l.from, pairs);
+        // f32 anchors, rounded to the millimetre.
+        let kinds = |node: ElementId, pairs: &[(&str, f32)]| {
+            kind_anchor_offset(l, node, &anchors_at(node, pairs)[&node])
+                .map(|d| (d * 1000.0).round() as i64)
+        };
+        let both = [("Entrada", 0.6), ("salida", -0.9), ("solera", 0.0)];
+        assert_eq!(kinds(l.from, &both), Some(900), "leaving: the outlet");
+        assert_eq!(kinds(l.to, &both), Some(600), "arriving: the inlet");
+        assert_eq!(
+            kinds(l.from, &[("entrada", 0.7)]),
+            Some(700),
+            "the only kind"
+        );
+        assert_eq!(kinds(l.from, &[("solera", 0.7)]), None);
+        let only_inlet = anchors(&[("entrada", -0.7)]);
+        assert!(
+            (wall_offset(&p, l, l.from, &only_inlet) - 0.7).abs() < 1e-6,
+            "drawn from the only kind declared"
+        );
+        let plain = wall_offset(&p, l, l.from, &NodeAnchors::new());
+        let other_pipe = anchors(&[("entrada__CL-999", 3.0)]);
+        assert_eq!(wall_offset(&p, l, l.from, &other_pipe), plain);
     }
 
     #[test]

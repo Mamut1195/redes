@@ -51,7 +51,9 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
   completo; un `op` nuevo exige decisión del usuario y su fila en `base::COMMAND_SPECS` (lo publica `redes esquema` y
   comprueba el lote `redes aplicar --comandos`, todo o nada; F15-14f, D58). Lo nuevo entra por `api::aplicar`/`Sesion::aplicar` (F15-14a), que
   deja el proyecto intacto si falla; las importaciones, por `aplicar_con` con sus `Fuentes`, y el journal cita la huella
-  del archivo leído (F15-14d, D55); la app solo por `State::apply` y su `Sesion` (F15-14c, D53). La CLI guarda en un solo sitio, al final de `run` y solo si la revisión subió
+  del archivo leído (F15-14d, D55); los modelos y las piezas horneadas, también por `aplicar_con` (la biblioteca, relativa
+  a la carpeta del proyecto con `FuentesEnCarpeta`; F15-14e, D57), y sus anclas solo cambian el dibujo, nunca un vértice del
+  diseño (D46 P1); la app solo por `State::apply` y su `Sesion` (F15-14c, D53). La CLI guarda en un solo sitio, al final de `run` y solo si la revisión subió
   (F15-14b, D50); `--dry-run` trabaja sobre una copia que no se guarda.
 - La CLI y la app solo importan de `redes_core::api`, la fachada y capa de arriba del núcleo (F15-13, D48); lo que falte se
   reexporta en `api` elemento a elemento. `tests/facade_only.rs` de `redes-core` lo vigila, sin excepciones.

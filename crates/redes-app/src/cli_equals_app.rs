@@ -244,6 +244,123 @@ fn the_terrain_look_is_journalled_and_undone() {
     assert_eq!(rt.state.terrain_look, look);
 }
 
+/// A library whose manhole piece declares anchors, beside a saved project that names it.
+fn chain_with_a_library(dir: &Path) -> (PathBuf, String) {
+    let manhole = api::familias::Family::Manhole.key();
+    let manifest = serde_json::json!({
+        "schema": "redes.biblioteca/1",
+        "piezas": [{
+            "id": "pozo-tipo", "familia": manhole, "archivo": "pozo-tipo.glb", "escala": 1.0,
+            "triangulos": 12, "dimensiones_m": [1.2, 1.2, 2.0], "bytes": 640,
+            "volumen_m3": 2.0, "area_m2": 9.0,
+            "anclas": {"entrada": [0.6, 0.0, -1.5], "salida": [-0.6, 0.0, -1.5]}
+        }]
+    });
+    let mut p = api::demos::cadena().unwrap();
+    p.biblioteca = Some("biblioteca.json".into());
+    std::fs::write(dir.join("biblioteca.json"), manifest.to_string()).unwrap();
+    let code = p
+        .nodes
+        .iter()
+        .find(|n| n.family == manhole)
+        .unwrap()
+        .code
+        .clone();
+    (saved_at(&p, dir), code)
+}
+
+/// F15-14e, docs/25 §3: the inspector's picker and `biblioteca aplicar --codigo` leave the same
+/// project for the same piece, and neither moves a vertex of the design (D46 P1).
+#[test]
+fn the_cli_and_the_app_leave_the_same_project_for_the_same_piece() {
+    let (app_dir, cli_dir) = (tempdir("modelo-app"), tempdir("modelo-cli"));
+    let (app_path, code) = chain_with_a_library(&app_dir);
+    let (cli_path, _) = chain_with_a_library(&cli_dir);
+    let designed: Vec<_> = api::abrir(&app_path)
+        .unwrap()
+        .links
+        .iter()
+        .map(|l| l.path.clone())
+        .collect();
+
+    let mut st = State::open(api::abrir(&app_path).unwrap(), Some(app_path.clone()), None);
+    st.sel = Some(code.clone());
+    st.aplicar_modelo("pozo-tipo");
+    assert_eq!(
+        st.aviso.as_deref(),
+        Some(format!("Modelo pozo-tipo aplicado a {code}").as_str())
+    );
+    st.save();
+    st.finish_saving();
+
+    let cli = cli_path.to_str().unwrap();
+    redes(&[
+        "-p",
+        cli,
+        "biblioteca",
+        "aplicar",
+        "--modelo",
+        "pozo-tipo",
+        "--codigo",
+        &code,
+    ]);
+
+    let app_commands = last_commands(&app_path, 1);
+    assert_eq!(app_commands, last_commands(&cli_path, 1));
+    assert_eq!(
+        app_commands[0],
+        Comando::AsignarModelo {
+            modelo: Some("pozo-tipo".into()),
+            codigos: vec![code.clone()],
+            familia: None,
+            subtipo: None,
+            biblioteca: "biblioteca.json".into(),
+        }
+    );
+    assert_eq!(document(&app_path), document(&cli_path));
+    let saved = api::abrir(&app_path).unwrap();
+    assert_eq!(
+        saved.node_by_code(&code).unwrap().modelo.as_deref(),
+        Some("pozo-tipo")
+    );
+    let paths: Vec<_> = saved.links.iter().map(|l| l.path.clone()).collect();
+    assert_eq!(paths, designed, "the anchors are drawn, not saved");
+    let _ = std::fs::remove_dir_all(&app_dir);
+    let _ = std::fs::remove_dir_all(&cli_dir);
+}
+
+/// F15-14e: a model picked in the inspector is undone with the bar's button, journal included.
+#[test]
+fn assigning_a_model_and_undoing_gives_the_project_back_exactly() {
+    let dir = tempdir("modelo-deshacer");
+    let (path, code) = chain_with_a_library(&dir);
+    let opened = api::abrir(&path).unwrap();
+    let original = serde_json::to_string(&opened).unwrap();
+    let mut st = State::open(opened, Some(path.clone()), None);
+    st.sel = Some(code.clone());
+    st.rebuild();
+    let mut rt = runtime(st);
+    rt.state.aplicar_modelo("pozo-tipo");
+    assert_eq!(
+        rt.state
+            .project
+            .node_by_code(&code)
+            .unwrap()
+            .modelo
+            .as_deref(),
+        Some("pozo-tipo")
+    );
+    assert!(rt.state.dirty);
+    press(&mut rt, "btn-deshacer");
+    assert_eq!(serde_json::to_string(&*rt.state.project).unwrap(), original);
+    press(&mut rt, "btn-rehacer");
+    assert!(matches!(
+        rt.state.project.journal.last().unwrap().command,
+        Comando::AsignarModelo { .. }
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The code before its unit tests, without comments.
 fn production_code(text: &str) -> String {
     let mut code = String::new();
@@ -290,6 +407,8 @@ fn the_window_changes_the_project_only_through_the_session() {
             "reglas_validacion =",
             ".terrain_look = Some",
             "History",
+            "sustituir(",
+            "aplicar_a(",
         ] {
             assert!(!code.contains(forbidden), "{name} uses {forbidden}");
         }
@@ -297,8 +416,8 @@ fn the_window_changes_the_project_only_through_the_session() {
         assignments += code.matches("self.project = ").count();
     }
     assert_eq!(
-        commits, 1,
-        "only the model picker journals by hand, until F15-14e"
+        commits, 0,
+        "every change goes through the session (F15-14e)"
     );
     assert_eq!(
         assignments, 1,

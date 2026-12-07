@@ -17,6 +17,7 @@
 
 mod acta;
 mod aplicar;
+mod aplicar_modelo;
 mod diff;
 mod ficha;
 mod hornear;
@@ -514,18 +515,25 @@ enum BibliotecaCmd {
         #[arg(long, conflicts_with = "carpeta")]
         compartida: bool,
     },
-    /// Asigna un modelo de la biblioteca a los objetos de una familia y les pasa sus medidas.
+    /// Asigna un modelo de la biblioteca a unos objetos (por código) o a los de una familia y
+    /// les pasa sus medidas.
     ///
     /// Escribe `modelo` en cada objeto y, en `datos`, el volumen y el área que mide el `.glb`, con
     /// la fuente `modelo:<id>`; lo que el `.glb` no mide no se escribe, y no escribe peso: el
-    /// modelo no trae densidad (D26). No pisa un dato que venga de otra fuente: lo avisa.
+    /// modelo no trae densidad (D26). No pisa un dato que venga de otra fuente: lo avisa. Las
+    /// anclas del modelo solo cambian el dibujo: el tubo se ve entrar por su puerto y sus vértices
+    /// siguen siendo los del diseño (D46 P1).
     Aplicar {
         /// Identificador de la pieza en `biblioteca.json`.
         #[arg(long)]
         modelo: String,
+        /// Código de un objeto al que se aplica; se repite para varios (como el selector del
+        /// inspector).
+        #[arg(long = "codigo", conflicts_with_all = ["familia", "subtipo"])]
+        codigos: Vec<String>,
         /// Familia a la que se aplica (`agua.valvula`, `saneamiento.pozo`…).
-        #[arg(long)]
-        familia: String,
+        #[arg(long, required_unless_present = "codigos")]
+        familia: Option<String>,
         /// Restringe a un subtipo.
         #[arg(long)]
         subtipo: Option<String>,
@@ -882,75 +890,24 @@ fn run(cli: Cli, t0: Instant) -> i32 {
             cmd:
                 BibliotecaCmd::Aplicar {
                     modelo,
+                    codigos,
                     familia,
                     subtipo,
                     carpeta,
                 },
-        } => {
-            let dir = carpeta.unwrap_or_else(|| {
-                path.parent()
-                    .map(|d| d.to_path_buf())
-                    .unwrap_or_else(|| PathBuf::from("."))
-            });
-            let ruta = dir.join("biblioteca.json");
-            let bib = match redes_core::api::biblioteca::Biblioteca::cargar(&ruta) {
-                Ok(b) => b,
-                Err(e) => return emit(io_error("biblioteca.aplicar", &e), pretty, quiet),
-            };
-            match redes_core::api::biblioteca::aplicar(
-                work,
-                &bib,
-                &modelo,
-                &familia,
-                subtipo.as_deref(),
-            ) {
-                Ok(a) => {
-                    // El proyecto recuerda dónde está su biblioteca para que el visor sepa qué
-                    // .glb cargar; se guarda relativa a la carpeta del proyecto.
-                    work.biblioteca = Some(
-                        ruta.strip_prefix(dir_parent(&path))
-                            .unwrap_or(&ruta)
-                            .to_string_lossy()
-                            .to_string(),
-                    );
-                    // Si el modelo declara anclas, los arcos entran por el puerto y no por el
-                    // centro del pozo (F6-08).
-                    let mut anchored = 0usize;
-                    if let Some(pieza) = bib.piezas.iter().find(|x| x.id == modelo) {
-                        let codigos: Vec<String> = work
-                            .nodes
-                            .iter()
-                            .filter(|n| !n.deleted && n.family == familia)
-                            .filter(|n| subtipo.as_deref().is_none_or(|s| n.ty == s))
-                            .map(|n| n.code.clone())
-                            .collect();
-                        for code in codigos {
-                            anchored += redes_core::api::biblioteca::anclar_conexiones(
-                                work,
-                                &code,
-                                &pieza.anclas,
-                            );
-                        }
-                    }
-                    Envelope::ok("biblioteca.aplicar")
-                        .with_project(work, &path.display().to_string())
-                        .with_data(json!({
-                            "modelo": modelo,
-                            "familia": familia,
-                            "subtipo": subtipo,
-                            "aplicados": a.aplicados,
-                            "conservados_por_otra_fuente": a.conservados,
-                            "volumen_m3": a.volumen_m3.map(|v| round(v, 4)),
-                            "area_m2": a.area_m2.map(|v| round(v, 3)),
-                            "conexiones_ancladas": anchored,
-                            "guardado": !dry,
-                        }))
-                        .with_artifact("proyecto", &path.display().to_string())
-                        .within(elapsed(t0))
-                }
-                Err(e) => io_error("biblioteca.aplicar", &e),
-            }
-        }
+        } => aplicar_modelo::ejecutar(
+            work,
+            &path,
+            &aplicar_modelo::Pedido {
+                modelo: &modelo,
+                codigos: &codigos,
+                familia: familia.as_deref(),
+                subtipo: subtipo.as_deref(),
+                carpeta: carpeta.as_deref(),
+            },
+            dry,
+        )
+        .within(elapsed(t0)),
         Cmd::Biblioteca {
             cmd: BibliotecaCmd::Hornear(args),
         } => hornear::from_project(work, &path, &args, dry),
@@ -2586,13 +2543,6 @@ fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
             }
         }
     }
-}
-
-/// Carpeta del proyecto (o el directorio actual si no tiene).
-fn dir_parent(path: &std::path::Path) -> std::path::PathBuf {
-    path.parent()
-        .map(|d| d.to_path_buf())
-        .unwrap_or_else(|| PathBuf::from("."))
 }
 
 fn slug(s: &str) -> String {

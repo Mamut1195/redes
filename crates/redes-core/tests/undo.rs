@@ -3,8 +3,7 @@
 
 mod comun;
 
-use redes_core::base::Comando;
-use redes_core::biblioteca::{Entrada, anclar_conexiones, aplicar_a};
+use redes_core::api::{Comando, FuentesMemoria, aplicar_con};
 use redes_core::model::Project;
 use redes_core::undo::{Change, History};
 
@@ -12,26 +11,22 @@ fn serialized(p: &Project) -> String {
     serde_json::to_string(p).expect("serializes")
 }
 
-fn model_entry() -> Entrada {
-    serde_json::from_str(
-        r#"{"id":"pozo-tipo","familia":"saneamiento.pozo","archivo":"pozo.glb","escala":1.0,
-            "triangulos":12,"dimensiones_m":[1.2,1.2,2.0],"bytes":640,"volumen_m3":2.0,
-            "anclas":{"entrada":[0.6,0.0,-1.5],"salida":[-0.6,0.0,-1.5]}}"#,
-    )
-    .expect("model entry")
-}
+const MANIFEST: &str = r#"{"schema":"redes.biblioteca/1","piezas":[{"id":"pozo-tipo",
+    "familia":"saneamiento.pozo","archivo":"pozo.glb","escala":1.0,"triangulos":12,
+    "dimensiones_m":[1.2,1.2,2.0],"bytes":640,"volumen_m3":2.0,
+    "anclas":{"entrada":[0.6,0.0,-1.5],"salida":[-0.6,0.0,-1.5]}}]}"#;
 
-/// The same edit the app makes when a model is picked in the inspector (`aplicar_modelo`).
+/// The same command the app sends when a model is picked in the inspector (`aplicar_modelo`).
 fn assign_model(p: &mut Project, code: &str) {
-    let entry = model_entry();
-    aplicar_a(p.node_by_code_mut(code).expect("node"), &entry);
-    anclar_conexiones(p, code, &entry.anclas);
-    p.commit(Comando::AsignarModelo {
-        modelo: Some(entry.id.clone()),
+    let library = FuentesMemoria::new().con("biblioteca.json", MANIFEST);
+    let comando = Comando::AsignarModelo {
+        modelo: Some("pozo-tipo".into()),
         codigos: vec![code.to_string()],
         familia: None,
         subtipo: None,
-    });
+        biblioteca: "biblioteca.json".into(),
+    };
+    aplicar_con(p, comando, &library).expect("the model is assigned");
 }
 
 type Edit = fn(&mut Project);
@@ -89,23 +84,23 @@ fn undo_and_redo_restore_every_kind_of_edit_exactly() {
     }
     assert!(!history.redo(&mut p), "nothing left to redo");
 
-    let anchored = p.link_by_code("CL-1-8").expect("link leaving the node");
+    let leaving = p.link_by_code("CL-1-8").expect("link leaving the node");
     let node = p.node_by_code("PZ-1-8").unwrap();
-    assert_eq!(anchored.from, node.id, "lookups still work after redo");
+    assert_eq!(leaving.from, node.id, "lookups still work after redo");
     assert_eq!(node.modelo.as_deref(), Some("pozo-tipo"));
 }
 
-/// The model edit moves link ends: undoing it puts every vertex back.
+/// A model with anchors moves no link end (D46 P1), and undoing it gives the project back.
 #[test]
-fn undoing_a_model_puts_the_link_ends_back() {
+fn a_model_keeps_the_link_ends_and_undoing_it_gives_the_project_back() {
     let mut p = comun::proyecto(400);
     let before = p.clone();
     assign_model(&mut p, "PZ-1-8");
     let change = Change::between(&before, &p);
-    assert_ne!(
+    assert_eq!(
         p.link_by_code("CL-1-8").unwrap().path,
         before.link_by_code("CL-1-8").unwrap().path,
-        "the anchor moved the end"
+        "the anchor is drawn, not saved"
     );
     let mut history = History::default();
     history.record(&before, &p);

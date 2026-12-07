@@ -6,7 +6,8 @@
 //!
 //! The root carries the document (`Project` and its objects), the envelope, the errors, the
 //! open/save pair and the change channel (`Comando`, `aplicar`, `Efecto`, `Sesion`: F15-14a, D49)
-//! with the port the imports read their files through (`Fuentes`, `aplicar_con`: F15-14d);
+//! with the port the imports and the model assignment read their files through (`Fuentes`,
+//! `FuentesEnCarpeta`, `aplicar_con`: F15-14d, F15-14e);
 //! each submodule groups one area: reading (`validar`, `perfil`, `cantidades`,
 //! `acta`, `exportar`), drawing (`escena`, `terreno`, `ortofoto`), the delivered inputs
 //! (`importar`, `catalogo`, `reimportar`, `diferencias`, `crs`), the piece library
@@ -225,9 +226,9 @@ pub mod biblioteca {
         piece_anchors, piece_library_line, piece_origins, piece_source,
     };
     pub use crate::biblioteca::{
-        ANCLA_SOLERA, Biblioteca, Entrada, Expectativa, Gravedad, anclar_conexiones, anclas_de_glb,
-        anclas_normalizadas, aplicar, aplicar_a, cantidades_glb, color_sugerido, leer_glb,
-        mesh_objects, normalizar_glb, revisar, triangulos_de_glb,
+        ANCLA_SOLERA, Biblioteca, Entrada, Expectativa, Gravedad, anclas_de_glb,
+        anclas_normalizadas, cantidades_glb, color_sugerido, leer_glb, mesh_objects,
+        normalizar_glb, revisar, triangulos_de_glb,
     };
     pub use crate::gltf::{Vertice, glb_desde_vertices};
     pub use crate::shared_library::{

@@ -617,6 +617,17 @@ pub struct LoadedRecipe {
 impl LoadedRecipe {
     /// Reads `X.receta.json`, its script `X.py` and the shared driver next to them.
     pub fn load(contract: &Path) -> Result<LoadedRecipe, RedesError> {
+        LoadedRecipe::load_with(contract, &|path: &Path| {
+            std::fs::read(path).map_err(|e| RedesError::io_at(path, &e))
+        })
+    }
+
+    /// [`LoadedRecipe::load`] with the files read by `read`: the channel reads them through its
+    /// `Fuentes` port (F15-14e).
+    pub(crate) fn load_with(
+        contract: &Path,
+        read: &dyn Fn(&Path) -> Result<Vec<u8>, RedesError>,
+    ) -> Result<LoadedRecipe, RedesError> {
         let file_name = contract
             .file_name()
             .and_then(|s| s.to_str())
@@ -628,8 +639,7 @@ impl LoadedRecipe {
                 contract.display()
             ));
         };
-        let text =
-            std::fs::read_to_string(contract).map_err(|e| RedesError::io_at(contract, &e))?;
+        let text = String::from_utf8_lossy(&read(contract)?).into_owned();
         let recipe: Recipe = serde_json::from_str(text.trim_start_matches('\u{feff}'))
             .map_err(|e| redes_err!(RecipeInvalid, "{e}"))?;
         if recipe.schema != RECIPE_SCHEMA {
@@ -653,7 +663,6 @@ impl LoadedRecipe {
         }
         let dir = contract.parent().unwrap_or(Path::new("."));
         let script = dir.join(format!("{name}.py"));
-        let read = |path: &Path| std::fs::read(path).map_err(|e| RedesError::io_at(path, &e));
         let module_bytes = recipe
             .modules
             .iter()

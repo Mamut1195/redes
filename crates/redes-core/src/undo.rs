@@ -191,11 +191,13 @@ impl SurfaceChange {
     }
 }
 
-/// What a step may change besides objects and surfaces: the presentation and the rules.
+/// What a step may change besides objects and surfaces: the presentation, the library a model
+/// assignment names (F15-14e) and the rules.
 #[derive(Clone, Debug, PartialEq)]
 struct Settings {
     terrain_look: Option<TerrainLook>,
     rules: Option<ReglasValidacion>,
+    library: Option<String>,
 }
 
 impl Settings {
@@ -203,12 +205,14 @@ impl Settings {
         Settings {
             terrain_look: p.terrain_look,
             rules: p.reglas_validacion.clone(),
+            library: p.biblioteca.clone(),
         }
     }
 
     fn write(&self, p: &mut Project) {
         p.terrain_look = self.terrain_look;
         p.reglas_validacion = self.rules.clone();
+        p.biblioteca = self.library.clone();
     }
 }
 

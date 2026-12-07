@@ -2,11 +2,13 @@
 //!
 //! [`aplicar`] validates a [`Comando`], applies it and journals it once; when it fails the project
 //! is left as it was. The imports read their files through a [`Fuentes`] port
-//! ([`aplicar_con`], F15-14d). [`Sesion`] wraps it with the shared project the app draws and the
+//! ([`aplicar_con`], F15-14d), and so does a model assignment its library manifest (F15-14e).
+//! [`Sesion`] wraps it with the shared project the app draws and the
 //! undo history (F14-08). The facade names are Spanish, like docs/25 fixes them (D48).
 
 mod batch;
 mod imports;
+mod presentation;
 
 use std::sync::Arc;
 
@@ -46,6 +48,12 @@ pub struct Efecto {
     pub estado_proyecto: Option<EstadoProyecto>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub avisos: Vec<Diagnostic>,
+    /// How many objects a model or a baked piece was assigned to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub aplicados: Option<usize>,
+    /// `<code>:<key>` of each datum a model did not overwrite because another source wrote it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub conservados_por_otra_fuente: Vec<String>,
     /// The file an import read, with its fingerprint, as the journal cites it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub archivo: Option<ImportedFile>,
@@ -72,6 +80,8 @@ pub fn aplicar_con(
 ) -> Result<Efecto, RedesError> {
     let mut efecto = if imports::is_import(&comando) {
         imports::importar(p, comando, fuentes)?
+    } else if presentation::is_presentation(&comando) {
+        presentation::apply(p, comando, fuentes)?
     } else {
         apply_in_project(p, comando)?
     };
@@ -132,7 +142,7 @@ fn apply_in_project(p: &mut Project, comando: Comando) -> Result<Efecto, RedesEr
             p.terrain_look = Some(aspecto);
             journalled(p, Comando::AspectoTerreno { aspecto })
         }
-        other => return Err(not_in_the_channel_yet(other)),
+        other => return Err(routed_elsewhere(other)),
     })
 }
 
@@ -142,14 +152,11 @@ fn journalled(p: &mut Project, comando: Comando) -> Efecto {
     Efecto::default()
 }
 
-/// The commands journalled by their own functions until F15-14e moves them here.
-fn not_in_the_channel_yet(comando: &Comando) -> RedesError {
+/// The imports and the presentation commands, which [`aplicar_con`] sends to their own modules.
+fn routed_elsewhere(comando: &Comando) -> RedesError {
     RedesError::new(
-        ErrorCode::FormatUnsupported,
-        format!(
-            "el comando `{}` aún no pasa por el canal de cambios (F15-14e): use su orden de la CLI",
-            comando.op()
-        ),
+        ErrorCode::Internal,
+        format!("el comando `{}` no se aplica aquí", comando.op()),
     )
 }
 
@@ -242,16 +249,6 @@ impl Sesion {
                 Err(e)
             }
         }
-    }
-
-    /// Puts `editado` in place of the project and records the step to undo it; the caller has
-    /// journalled its command. Only the app's model picker uses it, until F15-14e moves
-    /// `asignar_modelo` (which needs the piece library) into [`aplicar`].
-    pub fn sustituir(&mut self, editado: Project) {
-        if let Some(historial) = self.historial.as_mut() {
-            historial.record(&self.proyecto, &editado);
-        }
-        self.proyecto = Arc::new(editado);
     }
 
     /// Takes the project back one step; `false` without history or with nothing to undo. Undo is

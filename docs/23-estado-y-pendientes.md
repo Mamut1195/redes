@@ -23,7 +23,7 @@ Documento de traspaso: qué está hecho, qué falta y por dónde seguir. Las cif
 | Limpieza del 27/11/2026 | Fuera el código muerto (11 funciones; `options`, `as_bool` y `by_category` quedan `#[cfg(test)]`), las 13 claves retiradas sin alias (`RETIRADOS`, `alias()`, `renombrados`: un plan que las use se descarta con «subtipo no existe», docs/20 §4.2), los `.glb`/`.png` sin uso, la copia `docs/demo/ciudad-san-bartolo.redes` y `spike/`. Docs corregidos (F15-11 parte): docs/01, README §Estado, docs/11 (poché, carriles, rayos X), docs/04, `vendor/LEEME.md` (no hay `vendor/parches/`), cifras de F14-01. `indice_al_dia` sigue `pub` y `#[doc(hidden)]`: lo usan las pruebas de integración (`tests/indices.rs`), que no ven `#[cfg(test)]` |
 | Inspector de solo lectura (D12) | Se retiró «Parámetros (en vivo)» (`State::ajustar`, journal `ui.parametro`, que inventaba DN 200): la app no edita el diseño |
 | Producto | plantilla, licencias de modelos, journal con fecha, paquete portable y **release 0.1.0 publicada** |
-| Documentación | 25 documentos (docs/24: propuesta de la norma del usuario, RD-M7b; docs/25: propuesta de la fachada `api` y el canal de comandos, F15-13/14, propuesta del consejo aprobada por el usuario con D46 (el anclaje de `anclar_conexiones` pasa a ser solo de dibujo)); los informes antiguos llevan aviso de cifras corregidas |
+| Documentación | 25 documentos (docs/24: propuesta de la norma del usuario, RD-M7b; docs/25: propuesta de la fachada `api` y el canal de comandos, F15-13/14, propuesta del consejo aprobada por el usuario con D46 (el anclaje pasa a ser solo de dibujo, hecho en F15-14e)); los informes antiguos llevan aviso de cifras corregidas |
 
 ## Lo que falta (por orden de valor)
 
@@ -47,7 +47,7 @@ Sin validar en CAD real: el DXF de F12-08 (no hubo `ezdxf`); abrir una demo expo
 Pendientes menores conocidos de F13 (no bloquean F14):
 
 - `redes acta` e `importar reimportar` solo están en la CLI: no tienen botón en la app.
-- Reimportar no reaplica las anclas de `biblioteca aplicar`: tras reimportar hay que volver a aplicar el modelo.
+- Reimportar no conserva el modelo de `biblioteca aplicar`: tras reimportar hay que volver a aplicarlo (F18-10; desde F15-14e las anclas son solo de dibujo y no hay vértices que reaplicar).
 - Cada reimportación añade una entrada a `fuentes` aunque la entrega sea idéntica.
 - La escena `--snap` no permite seleccionar un tramo (no se puede capturar el inspector con un objeto elegido).
 
@@ -671,7 +671,7 @@ Pendientes conocidos de F17:
 
 - F17-08 aprobado por el usuario (28/11). Los 9 objetos sin receta (RJ-001, VL-002, AF-001, DI-001, CS-001/002, TQ-002, LG-001, CR-001) pasan a F20-08b; los ajustes de escenas, piezas de respaldo, conteo del terreno en el inspector y la malla 3D del banco, a F17-14: **hecho y aprobado por el usuario (28/11)** de `out/f17-14/` (docs/familias/F17-08 §7): escena `pueblo`, `detalle` a 356 m, iso sobre la red con los tubos lejanos como líneas en `--gpu3d`, una sola pieza de respaldo para el pintor, el pase 3D y el glTF, «puntos de terreno 8400» y banco 34,3 → 32,7 MB con la causa en docs/21 §4.4.
 - El usuario aprueba las capturas de `out/f17-04…07/`, `out/f17-08/` y `out/f17-09/` y las particiones dato/forma de cada informe de `docs/familias/`.
-- `biblioteca aplicar` (`anclar_conexiones`) ignora el giro de la pieza.
+- El dibujo del tubo en el ancla de tipo (`entrada`/`salida`) de una pieza propia usa su distancia en planta y no el giro de la pieza (F15-14e).
 - Válvulas de EPANET como enlace (sin nodo) no se hornean; subtipos sin receta (5 bocatomas, 4 desarenadores, 6 cámaras, otros aforadores, otras desinfecciones y tanques, lagunas aireada y anaerobia) siguen con la pieza de respaldo (F20).
 - Discrepancias de la demo sin corregir: BC-001 `altura_barraje` 1,4 frente a cresta − fondo 1,8; CA-002 `altura_caida` frente al tubo que llega.
 - El pase 3D no corta (el corte solo sin `--gpu3d`) y el pintor ordena mal a veces caras grandes de las unidades de planta.
@@ -726,9 +726,14 @@ Por dónde seguir mañana:
    importaciones por `api::aplicar_con`/`Sesion::aplicar_con` con el puerto `sources::Fuentes`
    (disco en la CLI y la app, memoria en las pruebas), una entrada por importación con la huella del
    archivo leído, teselas de la ortofoto escritas al guardar y la ingesta sin rutas (F15-08b, parte de
-   ingesta); D55 **ratificada por el usuario (06/12)**; coste de la huella en docs/21 §4.31. Siguen
-   **14e** (`asignar_modelo`;
-   P1: el anclaje de `biblioteca::anclar_conexiones` pasa a ser solo de dibujo) y luego F15-13d.
+   ingesta); D55 **ratificada por el usuario (06/12)**; coste de la huella en docs/21 §4.31.
+   **F15-14e hecha (06/12)**: `asignar_modelo` y `asignar_piezas_horneadas` por `api::aplicar_con`
+   (`session/presentation.rs`; la biblioteca, relativa a la carpeta del proyecto, se lee con
+   `FuentesEnCarpeta`), fuera `Sesion::sustituir` y el bucle de anclas de la CLI y la app,
+   `biblioteca aplicar --codigo` y prueba CLI = app para la misma pieza; D46 P1: las anclas solo
+   cambian el dibujo y ningún vértice del diseño se mueve (`conexiones_ancladas` sale del sobre); D57
+   **pendiente de ratificar por el usuario**; capturas en `out/f15-14e/`, pendientes del consejo.
+   Sigue F15-13d.
    **F15-14f hecha (06/12)**: `redes aplicar --comandos lote.json` (`redes.comandos/1`), todo o
    nada sobre una copia, una entrada del journal por comando, rutas relativas desde la carpeta del
    lote, los 17 `op` con sus campos en `redes esquema` (`data.comandos_lote`, tabla
@@ -739,14 +744,14 @@ Por dónde seguir mañana:
    material) o la de la fila, y si no, `—`; D51 **ratificada por el usuario (06/12)**;
    follow-up F15-11d (peso en el inspector).
 2. Capturas aún pendientes del consejo: `out/rd-i2/`, `out/rd-i3-i5-i7/`, `out/rd-i8-m5-f15-11b/`,
-   `out/rd-m7/`, `out/f15-09/`, `out/rd-i7b-i7c-m10/`, `out/f15-14c/` (sus LEEME dicen «pendiente del consejo»).
+   `out/rd-m7/`, `out/f15-09/`, `out/rd-i7b-i7c-m10/`, `out/f15-14c/`, `out/f15-14e/` (sus LEEME dicen «pendiente del consejo»).
 3. Seguimientos abiertos de hoy: F15-15b (25 aristas hacia arriba), F15-16 (`redes esquema`, hecho el 06/12),
    RD-I7d, RD-I7e, RD-M10b. Luego F18 → F19 → F16 (docs/18 §Orden de fases vigente).
 4. Al cerrar cada jornada, poner al día docs/02.
 
 
 ```powershell
-cargo test --workspace                       # 1069 pruebas
+cargo test --workspace                       # 1118 pruebas
 powershell -File scripts/mutar.ps1           # ≈ 440 mutaciones (≈ 6 h en serie); por ticket, -Solo <nombre>
 powershell -File scripts/mutar.ps1 -Parte 1 -Partes 4   # un trozo, como el CI
 powershell -File scripts/mutar.ps1 -Comprobar # segundos: ¿aplican todos los patrones? (sin compilar)

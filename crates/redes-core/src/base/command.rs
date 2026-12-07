@@ -123,10 +123,14 @@ pub enum Comando {
         familia: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         subtipo: Option<String>,
+        /// The library manifest, as the project records it: relative to the project's folder.
+        biblioteca: String,
     },
-    /// Presentation: the pieces baked with Blender from a recipe (D14–D16).
+    /// Presentation: the pieces baked with Blender from a recipe (D14–D16), by the recipe's
+    /// contract (`X.receta.json`), which the channel reads with its script.
     AsignarPiezasHorneadas {
         receta: String,
+        biblioteca: String,
     },
     /// Presentation: how the terrain is drawn (D46 P7), saved as the project's `vista_terreno`.
     AspectoTerreno {
@@ -338,9 +342,11 @@ pub(super) mod tests {
                 codigos: vec!["PZ-1".into()],
                 familia: Some("familia.de_prueba".into()),
                 subtipo: Some("inspeccion".into()),
+                biblioteca: "biblioteca.json".into(),
             },
             Comando::AsignarPiezasHorneadas {
-                receta: "pozo".into(),
+                receta: "tools/blender/build_manhole.receta.json".into(),
+                biblioteca: "biblioteca.json".into(),
             },
             Comando::AspectoTerreno {
                 aspecto: TerrainLook {

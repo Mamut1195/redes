@@ -1049,10 +1049,11 @@ fn los_proyectos_de_demo_abren() {
     );
 }
 
-/// `biblioteca aplicar` says how many pipe ends now enter the piece through one of its anchors
-/// (council of 01/12 on F20-09, Q5: the count was computed and never reported).
+/// `biblioteca aplicar` with a piece that declares anchors leaves every vertex of the design where
+/// it was (D46 P1, F15-14e): the anchors only change where the pipe is drawn from, and the command
+/// no longer reports `conexiones_ancladas`.
 #[test]
-fn biblioteca_aplicar_reporta_las_conexiones_ancladas() {
+fn biblioteca_aplicar_no_mueve_los_vertices_del_diseno() {
     let d = tempdir("aplicar-anclas");
     let proyecto = d.join("p.redes");
     let proyecto = proyecto.to_str().unwrap();
@@ -1079,6 +1080,20 @@ fn biblioteca_aplicar_reporta_las_conexiones_ancladas() {
     );
     assert_eq!(importar.codigo, 0, "{}", importar.stdout);
     let id = sobre(&importar)["data"]["id"].as_str().unwrap().to_string();
+    // Every vertex of every link, to the micrometre: saving again may round the last digit of a
+    // UTM coordinate, an anchor moved an end by decimetres.
+    let links = |path: &str| -> Vec<[i64; 3]> {
+        let doc: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        doc["links"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|l| l["path"].as_array().unwrap().clone())
+            .map(|q| ["x", "y", "z"].map(|k| (q[k].as_f64().unwrap() * 1e6).round() as i64))
+            .collect()
+    };
+    let designed = links(proyecto);
     let aplicar = corre(
         &[
             "-p",
@@ -1094,10 +1109,9 @@ fn biblioteca_aplicar_reporta_las_conexiones_ancladas() {
     );
     let j = sobre(&aplicar);
     assert_eq!(aplicar.codigo, 0, "{j}");
-    let ancladas = j["data"]["conexiones_ancladas"]
-        .as_u64()
-        .unwrap_or_else(|| panic!("conexiones_ancladas: {j}"));
-    assert!(ancladas > 0, "{j}");
+    assert!(j["data"]["aplicados"].as_u64().unwrap() > 0, "{j}");
+    assert!(j["data"].get("conexiones_ancladas").is_none(), "{j}");
+    assert_eq!(links(proyecto), designed, "the design's vertices stay");
     let _ = std::fs::remove_dir_all(&d);
 }
 

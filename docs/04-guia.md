@@ -982,8 +982,10 @@ redes -p la-esperanza.redes aplicar --comandos entrega\lote.json
   estado del objeto, observación, contadores de la importación); los avisos (`W_*`) de cada
   comando van en los diagnósticos del sobre. `--dry-run` aplica el lote sobre una copia y no
   escribe nada, como toda orden (D50).
-- `asignar_modelo` y `asignar_piezas_horneadas` se aceptan en el lote cuando su orden pase por el
-  canal (F15-14e); hasta entonces el lote los rechaza con `E_FMT_UNSUPPORTED` y no escribe nada.
+- `asignar_modelo` y `asignar_piezas_horneadas` entran en el lote como los demás (F15-14e); su
+  `biblioteca` (y la `receta` de las piezas horneadas) se leen desde la carpeta del lote, como toda
+  ruta relativa del lote. Con `redes biblioteca aplicar`, la `biblioteca` es relativa a la carpeta
+  del proyecto.
 
 ### 5.4 Grabar una demo (o una prueba de interfaz)
 
@@ -1336,6 +1338,12 @@ redes biblioteca importar --glb modelo\valvula.glb --familia agua.valvula --subt
 redes -p x.redes biblioteca aplicar --modelo valvula --familia agua.valvula --subtipo compuerta
 redes -p x.redes cantidades --grupo despiece
 ```
+
+`biblioteca aplicar --codigo VL-101 --codigo VL-102` asigna la pieza solo a esos objetos, como el
+selector «Modelos de la biblioteca» del inspector; los dos anotan el mismo `asignar_modelo` en el
+journal y se deshacen igual (F15-14e). Si la pieza declara anclas `entrada`/`salida`, el tubo se
+dibuja naciendo en ellas, pero sus vértices no se mueven: el `.redes`, el DXF y las cantidades
+siguen con los del diseño (D46 P1).
 
 `importar` busca `modelo\valvula.despiece.json` (`redes.despiece/1`) y lo comprueba contra los
 objetos del `.glb`: componentes con objeto, objetos declarados, volúmenes dentro de máx(0,5 %;

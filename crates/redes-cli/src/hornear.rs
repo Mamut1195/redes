@@ -297,7 +297,6 @@ pub fn from_project(
             }
         }
         objects.push(Baked {
-            target: Target::Node,
             code: n.code.clone(),
             outcome,
             source: loaded.recipe.catalogue_source_for_node(p, n),
@@ -306,7 +305,6 @@ pub fn from_project(
     // A pipe recipe bakes one segment per DN, wall and material, not one per link (F17-04).
     for l in p.links.iter().filter(|l| loaded.recipe.applies_to_link(l)) {
         objects.push(Baked {
-            target: Target::Link,
             code: l.code.clone(),
             outcome: loaded.recipe.params_for_link(p, l).map(&mut keyed),
             source: loaded.recipe.catalogue_source_for_link(p, l),
@@ -337,7 +335,15 @@ pub fn from_project(
         })
         .collect();
 
-    if !dry && let Err(env) = record_pieces(p, project_path, &library, &loaded, &objects, &distinct)
+    if !dry
+        && let Err(env) = record_pieces(
+            p,
+            project_path,
+            &library,
+            &recipe_contract(args),
+            &loaded,
+            &distinct,
+        )
     {
         return *env;
     }
@@ -399,16 +405,8 @@ pub fn from_project(
         .with_diagnostics(warnings)
 }
 
-/// Whether a baked object is a node or a link: both point at their piece with `modelo`.
-#[derive(Clone, Copy, PartialEq)]
-enum Target {
-    Node,
-    Link,
-}
-
 /// One object the recipe draws: the key of its piece, or the data it lacks.
 struct Baked {
-    target: Target,
     code: String,
     outcome: Result<String, Vec<String>>,
     /// The catalogue row it is drawn with, or why it has none (D22); `None` if the recipe reads
@@ -440,44 +438,18 @@ fn specification_report(objects: &[Baked]) -> serde_json::Value {
     })
 }
 
+/// Records the baked pieces in the manifest and points each object at its piece through the
+/// change channel (`asignar_piezas_horneadas`, F15-14e): the core reads the recipe again and gives
+/// every object the piece its parameters bake to.
 fn record_pieces(
     p: &mut Project,
     project_path: &Path,
     library: &Path,
+    contract: &Path,
     loaded: &LoadedRecipe,
-    objects: &[Baked],
     distinct: &BTreeMap<String, ParamSet>,
 ) -> Result<(), Box<Envelope>> {
     let io = |e: RedesError| Box::new(from_core_error(&e));
-    let stale_prefix = format!("{}-", loaded.id_prefix());
-    let piece_for = |outcome: &Result<String, Vec<String>>, current: &Option<String>| {
-        match outcome {
-            Ok(key) => Some(loaded.piece_id(key)),
-            // A piece baked from older data would show a shape the data no longer supports.
-            Err(_)
-                if current
-                    .as_deref()
-                    .is_some_and(|m| m.starts_with(&stale_prefix)) =>
-            {
-                None
-            }
-            Err(_) => current.clone(),
-        }
-    };
-    for b in objects {
-        let modelo = match b.target {
-            Target::Node => p.node_by_code_mut(&b.code).map(|n| &mut n.modelo),
-            Target::Link => p
-                .links
-                .iter_mut()
-                .find(|l| !l.deleted && l.code == b.code)
-                .map(|l| &mut l.modelo),
-        };
-        if let Some(modelo) = modelo {
-            *modelo = piece_for(&b.outcome, modelo);
-        }
-    }
-
     let manifest_path = library.join("biblioteca.json");
     let mut manifest = Biblioteca::cargar(&manifest_path).map_err(io)?;
     for (key, set) in distinct {
@@ -489,6 +461,25 @@ fn record_pieces(
             api::biblioteca::baked_entry(loaded, key, set, &glb, &breakdown).map_err(io)?,
         );
     }
+
+    let project_dir = project_path.parent().unwrap_or(Path::new(""));
+    let biblioteca = manifest_path
+        .strip_prefix(project_dir)
+        .unwrap_or(&manifest_path)
+        .to_string_lossy()
+        .replace('\\', "/");
+    // The commit is the change; `run` saves it, the only place the CLI writes (F15-14b).
+    api::aplicar_con(
+        p,
+        api::Comando::AsignarPiezasHorneadas {
+            receta: contract.to_string_lossy().into_owned(),
+            biblioteca,
+        },
+        &api::FuentesDisco,
+    )
+    .map_err(io)?;
+
+    let stale_prefix = format!("{}-", loaded.id_prefix());
     let in_use: BTreeSet<&str> = p
         .nodes
         .iter()
@@ -498,21 +489,7 @@ fn record_pieces(
     manifest
         .piezas
         .retain(|e| !e.id.starts_with(&stale_prefix) || in_use.contains(e.id.as_str()));
-    manifest.guardar(&manifest_path).map_err(io)?;
-
-    let project_dir = project_path.parent().unwrap_or(Path::new(""));
-    p.biblioteca = Some(
-        manifest_path
-            .strip_prefix(project_dir)
-            .unwrap_or(&manifest_path)
-            .to_string_lossy()
-            .replace('\\', "/"),
-    );
-    // The commit is the change; `run` saves it, the only place the CLI writes (F15-14b).
-    p.commit(api::Comando::AsignarPiezasHorneadas {
-        receta: loaded.name.clone(),
-    });
-    Ok(())
+    manifest.guardar(&manifest_path).map_err(io)
 }
 
 fn read_given_sets(path: &Path) -> Result<Vec<ParamSet>, String> {

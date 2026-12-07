@@ -51,6 +51,7 @@ const fn optional(name: &'static str, kind: &'static str) -> CommandField {
 const TEXT: &str = "texto";
 const FILE: &str = "objeto {ruta}: el archivo que se lee; en un lote, relativo a su carpeta";
 const CRS: &str = "objeto {crs?, transformacion?, epoca?}: el CRS de la entrega, como --crs, --transformacion y --epoca";
+const LIBRARY: &str = "texto: ruta del biblioteca.json; relativa a la carpeta del proyecto, o a la del lote en un lote";
 const BOOL: &str = "booleano";
 const METRES: &str = "número (m)";
 
@@ -182,12 +183,19 @@ pub const COMMAND_SPECS: &[CommandSpec] = &[
             optional("codigos", "lista de códigos"),
             optional("familia", TEXT),
             optional("subtipo", TEXT),
+            required("biblioteca", LIBRARY),
         ],
     },
     CommandSpec {
         op: "asignar_piezas_horneadas",
         description: "presentación: las piezas horneadas con Blender desde una receta (redes biblioteca hornear)",
-        fields: &[required("receta", TEXT)],
+        fields: &[
+            required(
+                "receta",
+                "texto: ruta del contrato .receta.json; en un lote, relativa a su carpeta",
+            ),
+            required("biblioteca", LIBRARY),
+        ],
     },
     CommandSpec {
         op: "aspecto_terreno",

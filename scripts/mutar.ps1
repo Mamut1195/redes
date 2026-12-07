@@ -3966,14 +3966,6 @@ $mutaciones = @(
         Que = "aplicar un comando invalido (observacion vacia) y escribir el journal (F15-14a)"
     },
     @{
-        Nombre = "comando-otro-op-aceptado"
-        Archivo = "crates/redes-core/src/session.rs"
-        Patron = 'other => return Err\(not_in_the_channel_yet\(other\)\),'
-        Reemplazo = '_ => Efecto::default(),'
-        Prueba = "an_invalid_command_changes_neither_the_revision_nor_the_journal"
-        Que = "dar por aplicado un comando que aun no pasa por el canal (F15-14a)"
-    },
-    @{
         Nombre = "journal-observar-sin-ubicacion"
         Archivo = "crates/redes-core/src/revision.rs"
         Patron = 'self\.commit\(Comando::Observar \{\s*codigo,\s*texto: texto\.to_string\(\),\s*ubicacion,'
@@ -4433,6 +4425,97 @@ $mutaciones = @(
         Destino = "aplicar"
         Prueba = "the_schema_publishes_every_op_with_its_fields"
         Que = "no publicar en redes esquema los op del lote y sus campos (F15-14f)"
+    },
+    @{
+        Nombre = "modelo-codigos-y-subtipo"
+        Archivo = "crates/redes-core/src/session/presentation.rs"
+        Patron = '\(false, None\) if subtipo\.is_none\(\) =>'
+        Reemplazo = '(false, None) =>'
+        Prueba = "a_refused_assignment_leaves_the_project_as_it_was"
+        Que = "aceptar un modelo por codigos con un subtipo que nadie aplica (F15-14e)"
+    },
+    @{
+        Nombre = "modelo-de-otra-familia-por-codigo"
+        Archivo = "crates/redes-core/src/session/presentation.rs"
+        Patron = 'if n\.family != piece\.familia \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_refused_assignment_leaves_the_project_as_it_was"
+        Que = "poner a un objeto la pieza de otra familia desde el inspector (F15-14e)"
+    },
+    @{
+        Nombre = "modelo-sin-biblioteca-en-el-proyecto"
+        Archivo = "crates/redes-core/src/session/presentation.rs"
+        Patron = 'p\.biblioteca = Some\(biblioteca\.clone\(\)\);\s*let by_code'
+        Reemplazo = 'let by_code'
+        Prueba = "a_model_by_code_writes_its_data_journals_the_canonical_code_and_moves_no_vertex"
+        Que = "asignar un modelo sin que el proyecto recuerde su biblioteca: el visor no sabria que .glb cargar (F15-14e)"
+    },
+    @{
+        Nombre = "modelo-journal-con-el-codigo-tecleado"
+        Archivo = "crates/redes-core/src/session/presentation.rs"
+        Patron = 'codigos: if by_code \{ codes\.clone\(\) \}'
+        Reemplazo = 'codigos: if by_code { codigos.iter().map(|c| c.to_lowercase()).collect() }'
+        Prueba = "a_model_by_code_writes_its_data_journals_the_canonical_code_and_moves_no_vertex"
+        Que = "anotar el codigo como se tecleo y no el canonico (F15-14e, D49 c)"
+    },
+    @{
+        Nombre = "horneadas-conserva-pieza-vieja"
+        Archivo = "crates/redes-core/src/session/presentation.rs"
+        Patron = '\.is_some_and\(\|m\| m\.starts_with\(&stale_prefix\)\)'
+        Reemplazo = '.is_some_and(|_| false)'
+        Prueba = "baked_pieces_go_to_the_objects_the_recipe_draws_and_stale_ones_leave"
+        Que = "dejar a un objeto sin datos la pieza horneada con datos viejos (F15-14e)"
+    },
+    @{
+        Nombre = "ancla-por-tipo-no-se-dibuja"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = '\s*\.or_else\(\|\| by_name\.and_then\(\|by_name\| kind_anchor_offset\(link, node, by_name\)\)\)'
+        Reemplazo = ''
+        Prueba = "a_pipe_is_drawn_from_the_anchor_of_its_kind_on_a_user_piece"
+        Que = "dibujar el tubo hasta la pieza de respaldo y no hasta el ancla entrada/salida de una pieza propia (F15-14e, D46 P1)"
+    },
+    @{
+        Nombre = "ancla-por-tipo-de-otro-tubo"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = '!name\.contains\("__"\) && '
+        Reemplazo = ''
+        Prueba = "a_pipe_is_drawn_from_the_anchor_of_its_kind_on_a_user_piece"
+        Que = "recortar un tubo en el ancla de otro tubo porque su nombre contiene entrada (F15-14e)"
+    },
+    @{
+        Nombre = "ancla-por-tipo-al-reves"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = '\("salida", "entrada"\)\s*\} else \{'
+        Reemplazo = '("entrada", "salida") } else {'
+        Prueba = "a_pipe_is_drawn_from_the_anchor_of_its_kind_on_a_user_piece"
+        Que = "hacer nacer el tubo que sale del nodo en el ancla de entrada del nodo (F15-14e)"
+    },
+    @{
+        Nombre = "deshacer-modelo-sin-biblioteca"
+        Archivo = "crates/redes-core/src/undo.rs"
+        Patron = 'p\.biblioteca = self\.library\.clone\(\);'
+        Reemplazo = ''
+        Prueba = "assigning_a_model_in_a_session_is_undone_exactly"
+        Que = "deshacer un modelo sin devolver la biblioteca que el proyecto nombraba (F15-14e)"
+    },
+    @{
+        Nombre = "app-modelo-fuera-de-la-sesion"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'let efecto = self\.sesion\.aplicar_con\(comando, fuentes\)\?;\s*self\.take_session_project\(\);'
+        Reemplazo = 'let efecto = self.sesion.aplicar_con(comando, fuentes)?;'
+        Paquete = "redes-app"
+        Prueba = "assigning_a_model_and_undoing_gives_the_project_back_exactly"
+        Que = "asignar el modelo en la sesion sin que la vista lo vea (F15-14e)"
+    },
+    @{
+        Nombre = "cli-modelo-biblioteca-en-otra-carpeta"
+        Archivo = "crates/redes-cli/src/aplicar_modelo.rs"
+        Patron = 'let fuentes = api::FuentesEnCarpeta::new\(&api::FuentesDisco, &project_dir\);'
+        Reemplazo = 'let fuentes = api::FuentesEnCarpeta::new(&api::FuentesDisco, std::env::temp_dir());'
+        Paquete = "redes-cli"
+        Destino = "contrato"
+        Prueba = "biblioteca_aplicar_no_mueve_los_vertices_del_diseno"
+        Que = "leer biblioteca.json desde otra carpeta que la del proyecto en la CLI (F15-14e)"
     }
 )
 

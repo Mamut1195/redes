@@ -1478,28 +1478,6 @@ pub fn cota_base_modelo(
     }
 }
 
-/// The anchor of a kind (`entrada`, `salida`…): the one named after the link if the piece was
-/// baked for these pipes, else the first whose name contains the kind.
-fn ancla_de<'a>(
-    anclas: &'a std::collections::BTreeMap<String, [f32; 3]>,
-    tipo: &str,
-    tramo: &str,
-) -> Option<&'a [f32; 3]> {
-    anclas
-        .iter()
-        .find(|(nombre, _)| {
-            nombre
-                .rsplit_once("__")
-                .is_some_and(|(_, codigo)| codigo == tramo)
-        })
-        .or_else(|| {
-            anclas
-                .iter()
-                .find(|(nombre, _)| nombre.to_lowercase().contains(tipo))
-        })
-        .map(|(_, a)| a)
-}
-
 fn abrir_glb(bytes: &[u8]) -> Result<(Value, &[u8]), RedesError> {
     if bytes.len() < 20 {
         return Err(redes_err!(GlbShort, "el archivo no tiene cabecera glTF"));
@@ -1606,8 +1584,13 @@ impl Biblioteca {
             return Ok(Biblioteca::default());
         }
         let texto = std::fs::read_to_string(ruta).map_err(|e| RedesError::io(&e))?;
-        let b: Biblioteca =
-            serde_json::from_str(&texto).map_err(|e| redes_err!(FormatParse, "{e}"))?;
+        Biblioteca::from_text(&texto)
+    }
+
+    /// A manifest from its text, as the channel reads it through `Fuentes` (F15-14e).
+    pub fn from_text(texto: &str) -> Result<Biblioteca, RedesError> {
+        let b: Biblioteca = serde_json::from_str(texto.trim_start_matches('\u{feff}'))
+            .map_err(|e| redes_err!(FormatParse, "{e}"))?;
         if !b.schema.starts_with("redes.biblioteca/") {
             return Err(redes_err!(
                 LibrarySchema,
@@ -2093,66 +2076,6 @@ pub fn aplicar_a(n: &mut crate::model::Node, pieza: &Entrada) -> Vec<String> {
 /// Source prefix of the data a library model writes.
 const MODEL_SOURCE_PREFIX: &str = "modelo:";
 
-/// Resultado de aplicar una pieza a un proyecto.
-#[derive(Clone, Debug, Default)]
-pub struct Aplicacion {
-    pub aplicados: usize,
-    /// Objetos que ya tenían el dato con otra fuente y no se han tocado.
-    pub conservados: Vec<String>,
-    /// What the `.glb` measures; `None` when it does not.
-    pub volumen_m3: Option<f64>,
-    pub area_m2: Option<f64>,
-}
-
-/// Asigna `modelo` a los objetos de `familia` (y `subtipo`, si se indica) y les pasa las medidas.
-///
-/// La geometría manda en las cantidades: el volumen y el área salen del `.glb`, y cada dato queda
-/// marcado con su fuente (`modelo:<id>`). Un dato que venga de otra aplicación **no se pisa**.
-pub fn aplicar(
-    p: &mut crate::model::Project,
-    bib: &Biblioteca,
-    modelo: &str,
-    familia: &str,
-    subtipo: Option<&str>,
-) -> Result<Aplicacion, RedesError> {
-    let pieza =
-        bib.piezas.iter().find(|x| x.id == modelo).ok_or_else(|| {
-            redes_err!(StateNotFound, "la pieza {modelo} no está en el manifiesto")
-        })?;
-    if pieza.familia != familia {
-        return Err(redes_err!(
-            ArgInvalid,
-            "la pieza {modelo} es de {} y se aplica a {familia}",
-            pieza.familia
-        ));
-    }
-    let mut r = Aplicacion {
-        volumen_m3: pieza.volumen_m3,
-        area_m2: pieza.area_m2,
-        ..Default::default()
-    };
-
-    for n in p.nodes.iter_mut() {
-        if n.deleted || n.family != familia {
-            continue;
-        }
-        if let Some(s) = subtipo
-            && n.ty != s
-        {
-            continue;
-        }
-        r.conservados.extend(aplicar_a(n, pieza));
-        r.aplicados += 1;
-    }
-    p.commit(crate::base::Comando::AsignarModelo {
-        modelo: Some(modelo.to_string()),
-        codigos: Vec::new(),
-        familia: Some(familia.to_string()),
-        subtipo: subtipo.map(str::to_string),
-    });
-    Ok(r)
-}
-
 #[cfg(test)]
 mod tests_aplicar {
     use super::*;
@@ -2182,46 +2105,6 @@ mod tests_aplicar {
                 autor: None,
             }],
         }
-    }
-
-    #[test]
-    fn aplica_modelo_y_medidas_sin_pisar_otra_fuente() {
-        let mut p = crate::demo_catalog::catalogo().unwrap();
-        let bib = biblioteca_de_prueba();
-        // Un dato que viene de la app de origen: no se debe tocar.
-        let primero = p.nodes[0].code.clone();
-        p.nodes[0].datos.insert(
-            "volumen_m3".to_string(),
-            crate::model::Dato {
-                valor: 99.0,
-                unidad: "m3".into(),
-                fuente: "Civil 3D".into(),
-            },
-        );
-        let r = aplicar(&mut p, &bib, "pozo-tipo", "saneamiento.pozo", None).expect("aplica");
-        assert!(r.aplicados > 0);
-        assert!(
-            p.nodes
-                .iter()
-                .any(|n| n.modelo.as_deref() == Some("pozo-tipo"))
-        );
-        assert!(
-            r.conservados.iter().any(|c| c.starts_with(&primero)),
-            "el dato de Civil 3D debe conservarse: {:?}",
-            r.conservados
-        );
-        let con_modelo = p
-            .nodes
-            .iter()
-            .find(|n| n.modelo.is_some() && n.code != primero)
-            .expect("algún pozo con modelo");
-        let d = con_modelo.datos.get("volumen_m3").expect("volumen");
-        assert!(d.fuente.starts_with("modelo:"));
-        assert!((d.valor - 2.0).abs() < 1e-9);
-        assert!(
-            !con_modelo.datos.contains_key("peso_t"),
-            "a model carries no density: no weight (D26)"
-        );
     }
 
     /// F15-11b: a model writes only what its `.glb` measures, and no datum survives from a
@@ -2345,134 +2228,5 @@ mod tests_aplicar {
         assert_eq!(conservados.len(), 1);
         assert!((m.datos["volumen_m3"].valor - 9.0).abs() < 1e-9);
         assert_eq!(m.modelo.as_deref(), Some("pozo-tipo"));
-    }
-
-    #[test]
-    fn rechaza_una_pieza_de_otra_familia() {
-        let mut p = crate::demo_catalog::catalogo().unwrap();
-        let bib = biblioteca_de_prueba();
-        let err = aplicar(&mut p, &bib, "pozo-tipo", "agua.valvula", None).unwrap_err();
-        assert_eq!(err.code(), crate::error::ErrorCode::ArgInvalid, "{err}");
-    }
-}
-
-/// Mueve el extremo de cada arco que toca el objeto hasta el ancla del modelo (F6-08).
-///
-/// A link takes the anchor named after it if the piece has one (`salida__TR-1`, baked for these
-/// pipes); else `entrada` is used for links leaving the node and `salida` for those arriving, and
-/// if the model declares only one, that one. The anchor is placed like the mesh
-/// ([`cota_base_modelo`]). Never moves an end that is far from the node (more than 5 m): that
-/// would teleport geometry of another link. It is part of assigning the model and journals
-/// nothing of its own: the caller journals `asignar_modelo` once (F15-14a).
-pub fn anclar_conexiones(
-    p: &mut crate::model::Project,
-    codigo: &str,
-    anclas: &std::collections::BTreeMap<String, [f32; 3]>,
-) -> usize {
-    if anclas.is_empty() {
-        return 0;
-    }
-    let Some(nodo) = p
-        .nodes
-        .iter()
-        .find(|n| n.code == codigo && !n.deleted)
-        .cloned()
-    else {
-        return 0;
-    };
-    let base = cota_base_modelo(&nodo, anclas);
-    let punto = |a: &[f32; 3]| -> [f64; 3] {
-        [
-            nodo.pos.x + a[0] as f64,
-            nodo.pos.y + a[1] as f64,
-            base + a[2] as f64,
-        ]
-    };
-    let destino_de = |tramo: &str, primero: &str, segundo: &str| {
-        ancla_de(anclas, primero, tramo)
-            .or_else(|| ancla_de(anclas, segundo, tramo))
-            .map(punto)
-    };
-
-    let mut movidos = 0usize;
-    for l in p.links.iter_mut().filter(|l| !l.deleted) {
-        if l.from == nodo.id
-            && let Some(destino) = destino_de(&l.code, "entrada", "salida")
-            && let Some(q) = l.path.first_mut()
-            && q.p2().dist(nodo.pos) < 5.0
-        {
-            *q = crate::geom::P3::new(destino[0], destino[1], destino[2]);
-            movidos += 1;
-        }
-        if l.to == nodo.id
-            && let Some(destino) = destino_de(&l.code, "salida", "entrada")
-            && let Some(q) = l.path.last_mut()
-            && q.p2().dist(nodo.pos) < 5.0
-        {
-            *q = crate::geom::P3::new(destino[0], destino[1], destino[2]);
-            movidos += 1;
-        }
-    }
-    movidos
-}
-
-#[cfg(test)]
-mod tests_anclas {
-    use super::*;
-
-    #[test]
-    fn el_arco_entra_por_el_ancla_del_modelo() {
-        let mut p = crate::demo_catalog::catalogo().unwrap();
-        // Un pozo del catálogo con su colector.
-        let pozo = p
-            .nodes
-            .iter()
-            .find(|n| n.family == "saneamiento.pozo")
-            .cloned()
-            .expect("pozo");
-        let antes: Vec<_> = p
-            .links
-            .iter()
-            .filter(|l| l.from == pozo.id || l.to == pozo.id)
-            .map(|l| {
-                (
-                    l.code.clone(),
-                    l.path.first().copied(),
-                    l.path.last().copied(),
-                )
-            })
-            .collect();
-        if antes.is_empty() {
-            return; // el catálogo no siempre tiene un arco en ese pozo
-        }
-        let anclas = std::collections::BTreeMap::from([
-            ("entrada".to_string(), [0.5f32, 0.0, 0.2]),
-            ("salida".to_string(), [-0.5, 0.0, 0.2]),
-        ]);
-        let n = anclar_conexiones(&mut p, &pozo.code, &anclas);
-        assert!(n > 0, "debe mover al menos un extremo");
-        // El extremo movido queda en la cota del ancla respecto de la tapa del pozo.
-        let z_esperada = pozo.z_rim + 0.2;
-        for l in p
-            .links
-            .iter()
-            .filter(|l| l.from == pozo.id || l.to == pozo.id)
-        {
-            let q = if l.from == pozo.id {
-                l.path.first()
-            } else {
-                l.path.last()
-            }
-            .unwrap();
-            assert!((q.z - z_esperada).abs() < 1e-6, "cota del ancla: {q:?}");
-        }
-    }
-
-    #[test]
-    fn sin_anclas_no_toca_nada() {
-        let mut p = crate::demo_catalog::catalogo().unwrap();
-        let code = p.nodes[0].code.clone();
-        let vacio = std::collections::BTreeMap::new();
-        assert_eq!(anclar_conexiones(&mut p, &code, &vacio), 0);
     }
 }

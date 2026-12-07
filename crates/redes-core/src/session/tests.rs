@@ -24,8 +24,8 @@ fn snapshot(p: &Project) -> String {
     serde_json::to_string(p).unwrap()
 }
 
-/// Every review command with arguments the project refuses, and every command that does not go
-/// through the channel yet.
+/// Every review command with arguments the project refuses, and every command that reads files
+/// applied without them.
 fn invalid_commands(node: &str, link: &str) -> Vec<Comando> {
     let file = ImportedFile::at("plan.json");
     vec![
@@ -89,9 +89,11 @@ fn invalid_commands(node: &str, link: &str) -> Vec<Comando> {
             codigos: vec![node.into()],
             familia: None,
             subtipo: None,
+            biblioteca: "biblioteca.json".into(),
         },
         Comando::AsignarPiezasHorneadas {
-            receta: "pozo".into(),
+            receta: "pozo.receta.json".into(),
+            biblioteca: "biblioteca.json".into(),
         },
     ]
 }
@@ -158,27 +160,31 @@ fn each_refusal_carries_the_code_of_its_cause() {
         ),
         ErrorCode::ArgInvalid
     );
-    let not_yet = aplicar(
+    let without_library = aplicar(
         &mut p,
         Comando::AsignarModelo {
             modelo: Some("pozo".into()),
             codigos: vec![node.clone()],
             familia: None,
             subtipo: None,
+            biblioteca: "biblioteca.json".into(),
         },
     )
     .unwrap_err();
-    assert_eq!(not_yet.code(), ErrorCode::FormatUnsupported);
-    assert!(
-        not_yet.message().contains("asignar_modelo") && not_yet.message().contains("F15-14e"),
-        "{not_yet}"
+    assert_eq!(
+        without_library.code(),
+        ErrorCode::Internal,
+        "a model without sources: {without_library}"
     );
     let e = aplicar(
         &mut p,
-        Comando::AsignarPiezasHorneadas { receta: "x".into() },
+        Comando::AsignarPiezasHorneadas {
+            receta: "x.receta.json".into(),
+            biblioteca: "biblioteca.json".into(),
+        },
     )
     .unwrap_err();
-    assert!(e.message().contains("F15-14e"), "{e}");
+    assert_eq!(e.code(), ErrorCode::Internal, "{e}");
     let e = aplicar(&mut p, import_plan(ImportedFile::at("plan.json"))).unwrap_err();
     assert_eq!(
         e.code(),
@@ -506,28 +512,6 @@ fn the_terrain_look_and_the_rules_are_commands_that_undo() {
     assert!(s.rehacer() && s.rehacer());
     assert_eq!(s.proyecto().terrain_look, Some(kept));
     assert!(s.proyecto().reglas_validacion.is_some());
-}
-
-#[test]
-fn a_model_edit_made_outside_the_channel_still_undoes() {
-    let (p, node, _) = project();
-    let original = snapshot(&p);
-    let mut s = Sesion::con_historial(Arc::new(p), History::default());
-    let mut edited = s.proyecto().clone();
-    edited.node_by_code_mut(&node).unwrap().modelo = Some("pozo".into());
-    edited.commit(Comando::AsignarModelo {
-        modelo: Some("pozo".into()),
-        codigos: vec![node.clone()],
-        familia: None,
-        subtipo: None,
-    });
-    s.sustituir(edited);
-    assert_eq!(
-        s.proyecto().node_by_code(&node).unwrap().modelo.as_deref(),
-        Some("pozo")
-    );
-    assert!(s.deshacer());
-    assert_eq!(snapshot(s.proyecto()), original);
 }
 
 // ---------------------------------------------------------------------------------------------

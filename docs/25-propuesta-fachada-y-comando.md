@@ -266,6 +266,10 @@ sabe el modelo y sus anclas) o, si debe guardarse, en un campo de presentación 
 las cantidades no leen. Es una pregunta para el usuario (§5, P1); hasta que responda, el `Comando`
 conserva el comportamiento de hoy para no cambiar dos cosas a la vez.
 
+**Resuelto en F15-14e (06/12, D46 P1, D57):** `anclar_conexiones` ya no existe; el ancla de su
+tipo (`entrada`/`salida`) solo recorta el dibujo en `pipe_layout::wall_offset`, como las anclas con
+el código del tramo y las bocas, y `asignar_modelo` no toca `path`.
+
 Otros puntos revisados, sin conflicto: `aplicar_a` escribe volumen y área con fuente `modelo:<id>`
 y no pisa datos de otra fuente (D24, D26); `reimportar` sustituye el diseño por la entrega nueva
 (D9: es la app de origen la que cambia); `center_origin` cambia el origen local de dibujo, no las

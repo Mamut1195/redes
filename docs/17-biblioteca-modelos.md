@@ -614,15 +614,19 @@ medidas no cambian; la norma de cada usuario se conectará con `redes.norma/1` (
 - `biblioteca::anclas_de_glb` ahora lee las anclas por **nombre completo** (tres entradas dan tres
   anclas, antes una), en el marco de la malla y aplicando las transformaciones de los padres (antes
   restaba el centro en planta a la altura). `importar` las normaliza igual que los vértices
-  (`anclas_normalizadas`). `anclar_conexiones` usa primero el ancla con el código del tramo.
-  `biblioteca aplicar` devuelve en `conexiones_ancladas` cuántos extremos de tramo pasan a entrar por un ancla
-  (consejo del 01/12 sobre F20-09, Q5: se contaba y no se decía).
+  (`anclas_normalizadas`). El dibujo usa primero el ancla con el código del tramo.
+- Desde F15-14e (D46 P1, D57) las anclas **solo cambian el dibujo**: `pipe_layout::wall_offset` hace
+  nacer el tubo a la distancia en planta del ancla con su código, de la boca de su puerto o, en una
+  pieza propia, del ancla de su tipo, con los nombres del nodo como en el marco de puertos (`salida` el que sale del nodo, `entrada` el que llega, o la
+  única); ningún vértice del diseño se mueve. Antes `anclar_conexiones` reescribía en el `.redes` el
+  extremo de cada tramo (hasta 5 m, también en cota) y eso salía en el DXF; con ella se fue
+  `conexiones_ancladas` del sobre de `biblioteca aplicar`.
 
 ### 12.4 Colocación en el visor
 
 - `biblioteca::cota_base_modelo`: una pieza con ancla `solera` se coloca con su `z = 0` en
   **solera − altura del ancla** (la solera del objeto menos la losa); una sin ella, como antes, con la
-  base en la cota de tapa. Lo usan el pase 3D, el pintor, el foco y `anclar_conexiones`.
+  base en la cota de tapa. Lo usan el pase 3D, el pintor y el foco.
 - **Sustituye** a la paramétrica: en `--gpu3d`, `PlacedModel::replaces` quita la pieza de `parts.rs`
   del objeto; sin `--gpu3d`, `view::build_with_models` dibuja el modelo en su lugar por el mismo camino
   que las piezas (corte, tinte de selección, recorte y niebla). Antes el pintor dibujaba la paramétrica
