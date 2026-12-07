@@ -28,10 +28,16 @@ pub fn save(p: &Project, path: &Path) -> Result<(), RedesError> {
         .surfaces()
         .map(|(t, _)| crate::terrain_file::store(path, t))
         .collect::<Result<Vec<_>, _>>()?;
-    let photo_name = p.ortofoto.as_ref().and_then(|o| {
-        let opened_at = o.store.as_ref().map(|s| s.path.as_path());
-        crate::ortho_file::place_beside(path, &o.data, opened_at)
-    });
+    let photo_name = match p.ortofoto.as_ref() {
+        Some(o) => match &o.pending {
+            Some(built) => Some(crate::ortho_file::store(path, built)?.file),
+            None => {
+                let opened_at = o.store.as_ref().map(|s| s.path.as_path());
+                crate::ortho_file::place_beside(path, &o.data, opened_at)
+            }
+        },
+        None => None,
+    };
     let json = crate::terrain_file::citing(stored.clone(), || {
         crate::ortho_file::naming(photo_name, || serde_json::to_string_pretty(p))
     })

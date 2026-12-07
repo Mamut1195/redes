@@ -141,7 +141,10 @@ fn the_import_reports_the_photo_and_what_it_misses() {
         ["W_ORTOFOTO_NO_CUBRE_TERRENO", "W_ORTOFOTO_NO_CUBRE_RED"]
     );
     assert_eq!(dry["data"]["ortofoto"]["ancho_px"], o["ancho_px"]);
+    assert!(dry["data"]["ortofoto"]["archivo"].is_null(), "{dry}");
     assert_eq!(photo_files(&dir).len(), 1);
+    // The envelope names the tile file the save wrote beside the project (F15-14d).
+    assert_eq!(o["archivo"].as_str(), Some(photo_files(&dir)[0].as_str()));
     let (_, info) = run(&["-p", &p, "proyecto", "info"], &dir);
     let recorded = &info["data"]["ortofoto"];
     assert_eq!(recorded["fuente"], "mitad.png");

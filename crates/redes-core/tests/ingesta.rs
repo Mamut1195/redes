@@ -27,7 +27,8 @@ fn dxf_rechazado(nombre: &str, contenido: &str) -> String {
     std::fs::write(&ruta, contenido).unwrap();
     let mut p = Project::new("dxf", "EPSG:32717");
     let revision = p.revision;
-    let err = redes_core::ingest::import_dxf(&mut p, &ruta).expect_err("debe rechazarse");
+    let err = redes_core::ingest::import_dxf(&mut p, &redes_core::sources::FuentesDisco, &ruta)
+        .expect_err("debe rechazarse");
     let _ = std::fs::remove_file(&ruta);
     assert_eq!(p.count(), 0, "{nombre}: no entra nada");
     assert!(p.fuentes.is_empty(), "{nombre}: no anota fuente");
@@ -67,7 +68,12 @@ fn una_capa_redes_info_sin_objetos_legibles_se_rechaza() {
 #[test]
 fn un_plan_de_la_skill_entra_completo() {
     let mut p = Project::new("plan", "EPSG:32717");
-    let rep = redes_core::ingest::import_plan(&mut p, &fixture("plan.json")).expect("plan");
+    let rep = redes_core::ingest::import_plan(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &fixture("plan.json"),
+    )
+    .expect("plan");
     assert_eq!(rep.nodos, 2);
     assert_eq!(rep.arcos, 1);
     assert!(rep.descartados.is_empty(), "{:?}", rep.descartados);
@@ -81,7 +87,12 @@ fn un_plan_de_la_skill_entra_completo() {
 #[test]
 fn a_plan_into_an_empty_project_centres_its_origin() {
     let mut p = Project::new("plan", "EPSG:32717");
-    redes_core::ingest::import_plan(&mut p, &fixture("plan.json")).expect("plan");
+    redes_core::ingest::import_plan(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &fixture("plan.json"),
+    )
+    .expect("plan");
     assert_eq!((p.origin.x, p.origin.y), (758_025.0, 9_797_011.0));
 }
 
@@ -96,7 +107,12 @@ fn a_second_import_keeps_the_origin_the_project_already_has() {
         .find(|n| n.family == "saneamiento.pozo")
         .unwrap();
     p.add_node(manhole).unwrap();
-    redes_core::ingest::import_plan(&mut p, &fixture("plan.json")).expect("plan");
+    redes_core::ingest::import_plan(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &fixture("plan.json"),
+    )
+    .expect("plan");
     assert_eq!((p.origin.x, p.origin.y), (758_000.0, 9_797_000.0));
 }
 
@@ -116,7 +132,12 @@ fn importa_plan_descartando(
     sin_cota: &[&str],
 ) -> (Project, redes_core::ingest::ImportReport) {
     let mut p = Project::new(nombre, "EPSG:32717");
-    let rep = redes_core::ingest::import_plan(&mut p, &fixture(nombre)).expect("plan");
+    let rep = redes_core::ingest::import_plan(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &fixture(nombre),
+    )
+    .expect("plan");
     assert_eq!(
         rep.descartados.len(),
         sin_cota.len(),
@@ -253,7 +274,8 @@ fn plan_en_memoria(
     let ruta = std::env::temp_dir().join(format!("redes-{nombre}-{}-{n}.json", std::process::id()));
     std::fs::write(&ruta, plan.to_string()).unwrap();
     let mut p = Project::new(nombre, "EPSG:32717");
-    let rep = redes_core::ingest::import_plan(&mut p, &ruta).expect("importa");
+    let rep = redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &ruta)
+        .expect("importa");
     let _ = std::fs::remove_file(&ruta);
     (p, rep)
 }
@@ -356,7 +378,8 @@ fn un_nodo_sin_ninguna_cota_se_descarta_con_motivo() {
         .to_string(),
     )
     .unwrap();
-    let rep = redes_core::ingest::import_plan(&mut p, &ruta).expect("importa");
+    let rep = redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &ruta)
+        .expect("importa");
     let _ = std::fs::remove_file(&ruta);
     assert_eq!(rep.nodos, 0, "antes entraba a cota 0");
     assert!(
@@ -481,7 +504,8 @@ fn importa_en(
     ));
     std::fs::write(&ruta, plan.to_string()).unwrap();
     let (antes, revision, crs) = (p.count(), p.revision, p.crs.clone());
-    let r = redes_core::ingest::import_plan(p, &ruta).map(|_| ());
+    let r =
+        redes_core::ingest::import_plan(p, &redes_core::sources::FuentesDisco, &ruta).map(|_| ());
     let _ = std::fs::remove_file(&ruta);
     if r.is_err() {
         assert_eq!(
@@ -605,14 +629,21 @@ fn un_plan_sin_crs_usa_el_de_la_orden_y_uno_distinto_de_la_orden_da_e_crs() {
         ..Default::default()
     };
     let mut p = Project::new("orden", "EPSG:32717");
-    redes_core::ingest::import_plan_from(&mut p, &ruta, &given).expect("--crs");
+    redes_core::ingest::import_plan_from(&mut p, &redes_core::sources::FuentesDisco, &ruta, &given)
+        .expect("--crs");
     std::fs::write(
         &ruta,
         plan_crs(Some("EPSG:32718"), 760_000.0, 9_796_000.0).to_string(),
     )
     .unwrap();
     let mut q = Project::new("orden", "EPSG:32717");
-    let err = redes_core::ingest::import_plan_from(&mut q, &ruta, &given).unwrap_err();
+    let err = redes_core::ingest::import_plan_from(
+        &mut q,
+        &redes_core::sources::FuentesDisco,
+        &ruta,
+        &given,
+    )
+    .unwrap_err();
     let _ = std::fs::remove_file(&ruta);
     assert!(
         err.to_string().starts_with("E_CRS:")
@@ -654,7 +685,8 @@ fn plan_rechazado(nombre: &str, plan: serde_json::Value) -> String {
     let ruta = std::env::temp_dir().join(format!("redes-{nombre}-{}.json", std::process::id()));
     std::fs::write(&ruta, plan.to_string()).unwrap();
     let mut p = Project::new(nombre, "EPSG:32717");
-    let err = redes_core::ingest::import_plan(&mut p, &ruta).expect_err("debe rechazarse");
+    let err = redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &ruta)
+        .expect_err("debe rechazarse");
     let _ = std::fs::remove_file(&ruta);
     assert_eq!(p.count(), 0, "{nombre}: no entra nada");
     assert!(p.fuentes.is_empty());
@@ -895,7 +927,7 @@ fn un_tramo_sin_soleras_vuelve_del_dxf_sin_soleras() {
     let ruta = std::env::temp_dir().join(format!("redes-vuelta-sol-{}.dxf", std::process::id()));
     redes_core::export::export_dxf(&p, &ruta).unwrap();
     let mut d = Project::new("vuelta", "EPSG:32717");
-    redes_core::ingest::import_dxf(&mut d, &ruta).unwrap();
+    redes_core::ingest::import_dxf(&mut d, &redes_core::sources::FuentesDisco, &ruta).unwrap();
     let _ = std::fs::remove_file(&ruta);
     let c1 = tramo(&d, "C1");
     assert_eq!(c1.cotas_trazado(), None, "antes volvía con las Z de dibujo");
@@ -925,7 +957,7 @@ fn la_caida_y_los_enlaces_vuelven_del_dxf() {
     let ruta = std::env::temp_dir().join(format!("redes-vuelta-caida-{}.dxf", std::process::id()));
     redes_core::export::export_dxf(&p, &ruta).unwrap();
     let mut d = Project::new("vuelta", "EPSG:32717");
-    redes_core::ingest::import_dxf(&mut d, &ruta).unwrap();
+    redes_core::ingest::import_dxf(&mut d, &redes_core::sources::FuentesDisco, &ruta).unwrap();
     let _ = std::fs::remove_file(&ruta);
     let (a, b) = (tramo(&p, "C1"), tramo(&d, "C1"));
     assert_eq!(b.cota_solera_inicio, a.cota_solera_inicio);
@@ -986,7 +1018,8 @@ fn un_tramo_con_el_codigo_de_un_nodo_se_descarta_y_el_proyecto_abre() {
     let guardado = dir.join(format!("redes-d11-plan-{}.redes", std::process::id()));
     std::fs::write(&ruta, plan).unwrap();
     let mut p = Project::new("choque", "EPSG:32717");
-    let rep = redes_core::ingest::import_plan(&mut p, &ruta).expect("importa");
+    let rep = redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &ruta)
+        .expect("importa");
     let _ = std::fs::remove_file(&ruta);
     assert_eq!((rep.nodos, rep.arcos), (2, 0), "{:?}", rep.descartados);
     assert!(
@@ -1018,7 +1051,8 @@ fn a_retired_key_is_discarded_not_translated() {
     let ruta = std::env::temp_dir().join(format!("redes-retirada-{}.json", std::process::id()));
     std::fs::write(&ruta, plan).unwrap();
     let mut p = Project::new("retirada", "EPSG:32717");
-    let rep = redes_core::ingest::import_plan(&mut p, &ruta).expect("the plan itself is valid");
+    let rep = redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &ruta)
+        .expect("the plan itself is valid");
     let _ = std::fs::remove_file(&ruta);
     assert_eq!(rep.nodos, 0, "{:?}", rep.descartados);
     assert!(
@@ -1071,7 +1105,13 @@ fn el_dxf_en_psad56_vuelve_al_mismo_sitio_y_declara_su_crs() {
             serde_json::json!([]),
         ),
     );
-    let rep = redes_core::ingest::import_dxf_from(&mut d, &ruta, &given).unwrap();
+    let rep = redes_core::ingest::import_dxf_from(
+        &mut d,
+        &redes_core::sources::FuentesDisco,
+        &ruta,
+        &given,
+    )
+    .unwrap();
     let _ = std::fs::remove_file(&ruta);
     assert!(rep.reproyeccion.unwrap().contains("EPSG:3990"));
     let (a, b) = (
@@ -1099,13 +1139,15 @@ fn un_dxf_sin_crs_pide_crs_y_entra_con_la_orden() {
         .replace("REDES|1|CRS|EPSG:32717", "REDES|1|NOTA|sin crs");
     std::fs::write(&ruta, sin).unwrap();
     let mut d = Project::new("vuelta", "EPSG:32717");
-    let err = redes_core::ingest::import_dxf(&mut d, &ruta).unwrap_err();
+    let err = redes_core::ingest::import_dxf(&mut d, &redes_core::sources::FuentesDisco, &ruta)
+        .unwrap_err();
     assert!(err.to_string().starts_with("E_CRS:"), "{err}");
     let given = redes_core::ingest::SourceCrs {
         crs: Some("EPSG:32717".into()),
         ..Default::default()
     };
-    redes_core::ingest::import_dxf_from(&mut d, &ruta, &given).expect("--crs");
+    redes_core::ingest::import_dxf_from(&mut d, &redes_core::sources::FuentesDisco, &ruta, &given)
+        .expect("--crs");
     let _ = std::fs::remove_file(&ruta);
     assert_eq!(d.count(), p.count());
 }

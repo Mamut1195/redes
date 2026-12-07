@@ -8,7 +8,30 @@ use std::path::PathBuf;
 use redes_core::base::{Comando, Observacion};
 use redes_core::diff::Opciones;
 use redes_core::model::{EstadoObjeto, EstadoProyecto, Project};
-use redes_core::reimportar::{Formato, preparar, reimportar};
+use redes_core::reimportar::{Formato, Informe, preparar};
+
+/// `importar reimportar` through the change channel, as the CLI runs it (F15-14d).
+fn reimportar(
+    p: &mut Project,
+    fuentes: &dyn redes_core::api::Fuentes,
+    ruta: &std::path::Path,
+    formato: Formato,
+    opciones: &Opciones,
+    aceptar_bajas: bool,
+) -> Result<Informe, redes_core::api::RedesError> {
+    let comando = Comando::Reimportar {
+        archivo: redes_core::api::ImportedFile::at(ruta.to_string_lossy()),
+        formato,
+        aceptar_bajas,
+        tolerancia_pos: opciones.tolerancia_pos,
+        tolerancia_cota: opciones.tolerancia_cota,
+        crs: Default::default(),
+    };
+    match redes_core::api::aplicar_con(p, comando, fuentes)?.informe {
+        Some(redes_core::api::InformeImportacion::Reimportar(informe)) => Ok(*informe),
+        other => panic!("a reimport reports itself: {other:?}"),
+    }
+}
 
 /// Entrega base: tres pozos y dos colectores con soleras declaradas.
 fn plan(cota_cl1: f64, con_pz3: bool, fuente_caudal: &str) -> String {
@@ -57,7 +80,8 @@ fn escribir(nombre: &str, texto: &str) -> PathBuf {
 fn revisado(nombre: &str) -> Project {
     let ruta = escribir(nombre, &plan(2498.4, true, "SWMM"));
     let mut p = Project::new("Reimportar", "EPSG:32717");
-    redes_core::ingest::import_plan(&mut p, &ruta).expect("plan base");
+    redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &ruta)
+        .expect("plan base");
     let _ = std::fs::remove_file(&ruta);
     p.aprobar_objeto("PZ-1", None).unwrap();
     p.observar("PZ-2", "Tapa fuera de la calzada", None)
@@ -98,7 +122,15 @@ fn reimportar_la_misma_entrega_conserva_toda_la_revision() {
     let antes = revision_de(&p);
     let rev = p.revision;
     let ruta = escribir("misma-b", &plan(2498.4, true, "SWMM"));
-    let inf = reimportar(&mut p, &ruta, Formato::Plan, &Opciones::default(), false).unwrap();
+    let inf = reimportar(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &ruta,
+        Formato::Plan,
+        &Opciones::default(),
+        false,
+    )
+    .unwrap();
     let _ = std::fs::remove_file(&ruta);
 
     assert_eq!(
@@ -130,7 +162,15 @@ fn cambiar_la_cota_de_un_tramo_aprobado_lo_devuelve_a_pendiente_con_sus_observac
     let obs_cl1 = p.observaciones_de("CL-1").unwrap().to_vec();
     assert_eq!(obs_cl1.len(), 1);
     let ruta = escribir("cota-b", &plan(2498.1, true, "SWMM"));
-    let inf = reimportar(&mut p, &ruta, Formato::Plan, &Opciones::default(), false).unwrap();
+    let inf = reimportar(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &ruta,
+        Formato::Plan,
+        &Opciones::default(),
+        false,
+    )
+    .unwrap();
     let _ = std::fs::remove_file(&ruta);
 
     assert_eq!(estado(&p, "CL-1"), EstadoObjeto::Pendiente);
@@ -169,7 +209,15 @@ fn un_observado_cuyo_diseno_cambia_sigue_observado() {
     p.reabrir_objeto("CL-1").unwrap();
     p.observar("CL-1", "Cota de llegada dudosa", None).unwrap();
     let ruta = escribir("observado-b", &plan(2498.1, true, "SWMM"));
-    let inf = reimportar(&mut p, &ruta, Formato::Plan, &Opciones::default(), false).unwrap();
+    let inf = reimportar(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &ruta,
+        Formato::Plan,
+        &Opciones::default(),
+        false,
+    )
+    .unwrap();
     let _ = std::fs::remove_file(&ruta);
     assert_eq!(estado(&p, "CL-1"), EstadoObjeto::Observado);
     assert_eq!(p.observaciones_de("CL-1").unwrap().len(), 2);
@@ -185,7 +233,15 @@ fn las_bajas_con_revision_no_se_pierden_en_silencio() {
     let ruta = escribir("bajas-b", &plan(2498.4, false, "SWMM"));
 
     // Sin aceptar: error y el proyecto intacto.
-    let err = reimportar(&mut p, &ruta, Formato::Plan, &Opciones::default(), false).unwrap_err();
+    let err = reimportar(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &ruta,
+        Formato::Plan,
+        &Opciones::default(),
+        false,
+    )
+    .unwrap_err();
     assert!(
         err.to_string().starts_with("E_STATE_BAJAS_CON_REVISION:"),
         "{err}"
@@ -201,6 +257,7 @@ fn las_bajas_con_revision_no_se_pierden_en_silencio() {
     // El informe en seco las trae completas.
     let prep = preparar(
         &p,
+        &redes_core::sources::FuentesDisco,
         &ruta,
         Formato::Plan,
         &Opciones::default(),
@@ -219,7 +276,15 @@ fn las_bajas_con_revision_no_se_pierden_en_silencio() {
     assert!(cl2.con_revision() && !prep.informe.bajas[0].con_revision());
 
     // Aceptadas: entran las altas pendientes y salen las bajas.
-    let inf = reimportar(&mut p, &ruta, Formato::Plan, &Opciones::default(), true).unwrap();
+    let inf = reimportar(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &ruta,
+        Formato::Plan,
+        &Opciones::default(),
+        true,
+    )
+    .unwrap();
     let _ = std::fs::remove_file(&ruta);
     assert_eq!(inf.altas.len(), 1);
     assert_eq!(inf.altas[0].codigo, "PZ-4");
@@ -242,7 +307,15 @@ fn las_bajas_con_revision_no_se_pierden_en_silencio() {
 fn un_cambio_solo_de_procedencia_no_reinicia_la_aprobacion() {
     let mut p = revisado("fuente");
     let ruta = escribir("fuente-b", &plan(2498.4, true, "SWMM v2"));
-    let inf = reimportar(&mut p, &ruta, Formato::Plan, &Opciones::default(), false).unwrap();
+    let inf = reimportar(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &ruta,
+        Formato::Plan,
+        &Opciones::default(),
+        false,
+    )
+    .unwrap();
     let _ = std::fs::remove_file(&ruta);
     assert_eq!(estado(&p, "PZ-1"), EstadoObjeto::Aprobado);
     let c = inf.cambiados.iter().find(|c| c.codigo == "PZ-1").unwrap();
@@ -256,14 +329,30 @@ fn un_proyecto_aprobado_vuelve_a_revision_si_cambia_el_diseno() {
     let mut p = revisado("proyecto");
     p.estado = EstadoProyecto::Aprobado;
     let misma = escribir("proyecto-a", &plan(2498.4, true, "SWMM"));
-    reimportar(&mut p, &misma, Formato::Plan, &Opciones::default(), false).unwrap();
+    reimportar(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &misma,
+        Formato::Plan,
+        &Opciones::default(),
+        false,
+    )
+    .unwrap();
     assert_eq!(
         p.estado,
         EstadoProyecto::Aprobado,
         "sin cambios sigue aprobado"
     );
     let otra = escribir("proyecto-b", &plan(2498.1, true, "SWMM"));
-    let inf = reimportar(&mut p, &otra, Formato::Plan, &Opciones::default(), false).unwrap();
+    let inf = reimportar(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &otra,
+        Formato::Plan,
+        &Opciones::default(),
+        false,
+    )
+    .unwrap();
     let _ = std::fs::remove_file(&misma);
     let _ = std::fs::remove_file(&otra);
     assert_eq!(p.estado, EstadoProyecto::EnRevision);
@@ -281,6 +370,7 @@ fn la_vuelta_del_dxf_conserva_la_revision() {
     redes_core::export::export_dxf(&p, &dxf).expect("dxf");
     let inf = reimportar(
         &mut p,
+        &redes_core::sources::FuentesDisco,
         &dxf,
         Formato::por_extension(&dxf),
         &Opciones::default(),
@@ -299,7 +389,15 @@ fn una_entrega_ilegible_no_toca_el_proyecto() {
     let antes = revision_de(&p);
     let rev = p.revision;
     let ruta = escribir("ilegible-b", "{ no es json");
-    let err = reimportar(&mut p, &ruta, Formato::Plan, &Opciones::default(), true).unwrap_err();
+    let err = reimportar(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &ruta,
+        Formato::Plan,
+        &Opciones::default(),
+        true,
+    )
+    .unwrap_err();
     let _ = std::fs::remove_file(&ruta);
     assert!(err.to_string().starts_with("E_FMT_PARSE"), "{err}");
     assert_eq!(p.revision, rev);

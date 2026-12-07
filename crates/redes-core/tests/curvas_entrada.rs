@@ -24,6 +24,7 @@ fn import(flip_terraces: bool) -> (Project, redes_core::survey::SurveyReport) {
     };
     let report = import_survey_into(
         &mut p,
+        &redes_core::sources::FuentesDisco,
         &fixture(),
         &Default::default(),
         &Default::default(),

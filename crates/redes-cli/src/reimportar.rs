@@ -1,13 +1,16 @@
 //! `redes importar reimportar`: carga una entrega nueva sin perder la revisión (ING-10, F13-06).
 //!
-//! La lógica vive en `redes_core::reimportar` (D9); aquí solo se traduce a argumentos y al sobre.
+//! La lógica vive en `redes_core::reimportar` (D9) y entra por el canal de cambios como el comando
+//! `reimportar` (F15-14d); aquí solo se traduce a argumentos y al sobre.
 
 use std::path::PathBuf;
 
 use clap::Args;
 use redes_core::api::diferencias::Opciones;
 use redes_core::api::reimportar::{Formato, Informe, preparar};
-use redes_core::api::{Envelope, ErrorCode, Project, RedesError, redes_err};
+use redes_core::api::{
+    Comando, Envelope, ErrorCode, FuentesDisco, InformeImportacion, Project, RedesError, redes_err,
+};
 use serde_json::json;
 
 pub const CMD: &str = "importar.reimportar";
@@ -63,8 +66,20 @@ pub fn ejecutar(p: &mut Project, a: &ReimportarArgs, dry: bool) -> Envelope {
         tolerancia_pos: a.tolerancia_pos,
         ..Opciones::default()
     };
-    let prep = match preparar(p, &a.archivo, formato, &op, &a.crs.source()) {
-        Ok(x) => x,
+    let comando = Comando::Reimportar {
+        archivo: crate::imported_file(&a.archivo),
+        formato,
+        aceptar_bajas: a.aceptar_bajas,
+        tolerancia_pos: op.tolerancia_pos,
+        tolerancia_cota: op.tolerancia_cota,
+        crs: a.crs.source(),
+    };
+    let informe = match crate::apply_import(p, comando).map(|e| e.informe) {
+        Ok(Some(InformeImportacion::Reimportar(informe))) => informe,
+        Ok(_) => return crate::unexpected_report(CMD),
+        Err(e) if e.code() == ErrorCode::StateRemovalsWithReview => {
+            return removals_refused(p, a, formato, &op, e, dry);
+        }
         Err(e) => {
             let code = e.code();
             let hint = if code == ErrorCode::Crs {
@@ -75,26 +90,33 @@ pub fn ejecutar(p: &mut Project, a: &ReimportarArgs, dry: bool) -> Envelope {
             return falla(e, hint);
         }
     };
-    if let Some(e) = prep.informe.bloqueo(a.aceptar_bajas) {
-        return falla(
-            e,
-            "Revise `data.bajas` (trae su estado y sus observaciones). Si la baja es correcta, repita con `--aceptar-bajas`; si no, pida la entrega corregida.",
-        )
-        .with_data(datos(&prep.informe, &a.archivo, dry, false, p));
-    }
-    let calidad = delivered_terrain_quality(&prep.informe, &prep.proyecto, &quality);
-    let guardado = !dry;
-    let discarded = crate::discarded_warnings(&prep.informe.importacion.descartados);
-    let mut data = if dry {
-        datos(&prep.informe, &a.archivo, dry, guardado, &prep.proyecto)
-    } else {
-        let informe = prep.aplicar(p);
-        datos(&informe, &a.archivo, dry, guardado, p)
-    };
+    let calidad = delivered_terrain_quality(&informe, p, &quality);
+    let discarded = crate::discarded_warnings(&informe.importacion.descartados);
+    let mut data = datos(&informe, &a.archivo, dry, !dry, p);
     data["calidad"] = json!(calidad);
     let mut warnings = calidad.map(|q| q.warnings()).unwrap_or_default();
     warnings.extend(discarded);
     Envelope::ok(CMD).with_data(data).with_diagnostics(warnings)
+}
+
+/// The removals that would lose a review, refused: the envelope lists them with their state and
+/// remarks, read again from the delivery since the refused command left nothing behind.
+fn removals_refused(
+    p: &Project,
+    a: &ReimportarArgs,
+    formato: Formato,
+    op: &Opciones,
+    refusal: RedesError,
+    dry: bool,
+) -> Envelope {
+    let env = falla(
+        refusal,
+        "Revise `data.bajas` (trae su estado y sus observaciones). Si la baja es correcta, repita con `--aceptar-bajas`; si no, pida la entrega corregida.",
+    );
+    match preparar(p, &FuentesDisco, &a.archivo, formato, op, &a.crs.source()) {
+        Ok(prep) => env.with_data(datos(&prep.informe, &a.archivo, dry, false, p)),
+        Err(_) => env,
+    }
 }
 
 /// The quality of the terrain the delivery brings, if it brings one (a plan with `terreno`).

@@ -111,7 +111,12 @@ fn geokeys(epsg: u16) -> Vec<u8> {
 }
 
 fn read(path: &Path, options: &LasOptions) -> Result<LasCloud, RedesError> {
-    read_cloud(path, options, &SourceCrs::default())
+    read_cloud(
+        &crate::sources::FuentesDisco,
+        path,
+        options,
+        &SourceCrs::default(),
+    )
 }
 
 /// F15-08: the reader takes the bytes; no file in between.
@@ -205,7 +210,7 @@ fn a_compressed_cloud_asks_to_be_decompressed() {
         code(&read(&junk, &LasOptions::default()).unwrap_err()),
         "E_LAS_LAZ"
     );
-    assert!(is_las(&junk));
+    assert!(is_las(&crate::sources::FuentesDisco, &junk));
 }
 
 /// F15-08: the reader takes bytes; what is not a cloud is refused by its signature, and called
@@ -402,6 +407,7 @@ fn a_ground_point_with_an_impossible_height_is_e_topo_cota() {
     let mut p = crate::model::Project::new("las", "EPSG:32717");
     let err = crate::survey::import_terrain(
         &mut p,
+        &crate::sources::FuentesDisco,
         &path,
         &SourceCrs::default(),
         &Default::default(),
@@ -445,7 +451,13 @@ fn the_crs_of_the_file_and_of_the_command_line_must_agree() {
         crs: Some(WKT_32717.into()),
         ..SourceCrs::default()
     };
-    let cloud = read_cloud(&path, &LasOptions::default(), &same).unwrap();
+    let cloud = read_cloud(
+        &crate::sources::FuentesDisco,
+        &path,
+        &LasOptions::default(),
+        &same,
+    )
+    .unwrap();
     assert_eq!(cloud.crs, "EPSG:32717");
     assert_eq!(cloud.given.crs, None);
     assert_eq!(cloud.report.crs_origen, "archivo (claves GeoTIFF) = --crs");
@@ -453,12 +465,24 @@ fn the_crs_of_the_file_and_of_the_command_line_must_agree() {
         crs: Some("EPSG:32718".into()),
         ..SourceCrs::default()
     };
-    let e = read_cloud(&path, &LasOptions::default(), &other).unwrap_err();
+    let e = read_cloud(
+        &crate::sources::FuentesDisco,
+        &path,
+        &LasOptions::default(),
+        &other,
+    )
+    .unwrap_err();
     assert_eq!(code(&e), "E_CRS", "{e}");
     let mut bare = TestLas::new(2, 0, three_points());
     bare.vlr = None;
     let path = bare.write(&dir, "sin-crs.las");
-    let cloud = read_cloud(&path, &LasOptions::default(), &other).unwrap();
+    let cloud = read_cloud(
+        &crate::sources::FuentesDisco,
+        &path,
+        &LasOptions::default(),
+        &other,
+    )
+    .unwrap();
     assert_eq!(
         (cloud.crs.as_str(), cloud.report.crs_origen.as_str()),
         ("", "--crs")

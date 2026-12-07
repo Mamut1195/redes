@@ -15,17 +15,14 @@ use crate::envelope::{Diagnostic, Severity};
 use crate::geom::P2;
 use crate::terrain::{SurfacePoint, Survey, Terrain};
 
+/// The default thresholds and the options the user gives: in `base`, since
+/// `importar_topografia` carries them (F15-14d).
+pub use crate::base::{
+    DEFAULT_DENSITY_CELL_M, DEFAULT_SAME_PLACE_M, DEFAULT_SPIKE_M, QualityOptions,
+};
 /// A triangle with a side longer than [`DEFAULT_MAX_EDGE_M`] has no measured point over that
 /// span: a sparse zone. The layer's settings live in `base` with the rest of the look (F15-14c).
 pub use crate::base::{DEFAULT_MAX_EDGE_M, DensitySettings};
-/// A vertex above or below every neighbour by more than this is a possible spike (a rod height or
-/// a typed elevation gone wrong).
-pub const DEFAULT_SPIKE_M: f64 = 2.0;
-/// Two TIN vertices closer than this in plan, with different heights, are the same place shot
-/// twice (or a near-vertical face the survey should state with a breakline).
-pub const DEFAULT_SAME_PLACE_M: f64 = 0.05;
-/// Side of the density grid's cells: one hectare.
-pub const DEFAULT_DENSITY_CELL_M: f64 = 100.0;
 /// Heights closer than this are the same height (the import's rule for repeated points).
 pub const SAME_HEIGHT_M: f64 = 0.001;
 /// Locations listed per check; the count says how many there are in all.
@@ -33,30 +30,6 @@ pub const LOCATIONS: usize = 10;
 /// The density grid never has more cells than this: a larger survey gets larger cells.
 const DENSITY_CELLS_MAX: f64 = 1_000_000.0;
 const SQUARE_METRES_PER_HECTARE: f64 = 10_000.0;
-
-/// The thresholds of the checks, as the user gave them or the defaults.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
-pub struct QualityOptions {
-    #[serde(rename = "lado_max_m")]
-    pub max_edge_m: f64,
-    #[serde(rename = "espiga_m")]
-    pub spike_m: f64,
-    #[serde(rename = "tolerancia_planta_m")]
-    pub same_place_m: f64,
-    #[serde(rename = "celda_densidad_m")]
-    pub density_cell_m: f64,
-}
-
-impl Default for QualityOptions {
-    fn default() -> Self {
-        QualityOptions {
-            max_edge_m: DEFAULT_MAX_EDGE_M,
-            spike_m: DEFAULT_SPIKE_M,
-            same_place_m: DEFAULT_SAME_PLACE_M,
-            density_cell_m: DEFAULT_DENSITY_CELL_M,
-        }
-    }
-}
 
 impl QualityOptions {
     /// `Err` with an `E_ARG_INVALID` message when a threshold is not a positive number.

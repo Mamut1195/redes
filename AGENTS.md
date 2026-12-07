@@ -40,13 +40,15 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
 - Las demos (`demo*`) viven tras la feature `demos` de `redes-core`, que activan la CLI, la app y las
   pruebas del núcleo; el motor compila sin ellas (F15-07, paso «Núcleo sin demos» del CI).
 - El núcleo no lee el entorno: la CLI y la app leen `REDES_JOURNAL_USUARIO` y `REDES_BIBLIOTECA` y se
-  lo pasan (D2, F15-08). Para un adaptador nuevo, entrada en texto o bytes y la ruta solo en el envoltorio.
+  lo pasan (D2, F15-08). Las importaciones leen sus archivos por el puerto `Fuentes` (`FuentesDisco` en la CLI
+  y la app, `FuentesMemoria` en las pruebas; F15-14d, D55): un adaptador nuevo lee por ese puerto o recibe texto o bytes.
 - Los módulos de `redes-core` dependen hacia abajo (F15-15, D47): lo que `model` guarda y usa una capa de arriba vive en
   `base` (`SCHEMA_VERSION`, `ReglasValidacion`, `Observacion`); `tests/module_layers.rs` falla con un ciclo nuevo y su lista de
   aristas conocidas solo encoge (F15-15b).
 - Un cambio del proyecto es un `Comando` de la lista cerrada (`base::Comando`, D46 P2, D49) y el journal guarda el comando
   completo; un `op` nuevo exige decisión del usuario. Lo nuevo entra por `api::aplicar`/`Sesion::aplicar` (F15-14a), que
-  deja el proyecto intacto si falla; la app solo por `State::apply` y su `Sesion` (F15-14c, D53). La CLI guarda en un solo sitio, al final de `run` y solo si la revisión subió
+  deja el proyecto intacto si falla; las importaciones, por `aplicar_con` con sus `Fuentes`, y el journal cita la huella
+  del archivo leído (F15-14d, D55); la app solo por `State::apply` y su `Sesion` (F15-14c, D53). La CLI guarda en un solo sitio, al final de `run` y solo si la revisión subió
   (F15-14b, D50); `--dry-run` trabaja sobre una copia que no se guarda.
 - La CLI y la app solo importan de `redes_core::api`, la fachada y capa de arriba del núcleo (F15-13, D48); lo que falte se
   reexporta en `api` elemento a elemento. `tests/facade_only.rs` de `redes-core` lo vigila, sin excepciones.

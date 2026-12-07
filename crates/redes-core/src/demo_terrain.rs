@@ -535,7 +535,8 @@ mod tests {
         let path = dir.join("terreno.json");
         std::fs::write(&path, &bytes).unwrap();
         let mut p = crate::model::Project::new("banco", SITE_CRS);
-        let report = crate::survey::import_survey(&mut p, &path).expect("imports");
+        let report = crate::survey::import_survey(&mut p, &crate::sources::FuentesDisco, &path)
+            .expect("imports");
         assert_eq!(report.puntos, s.points.len());
         assert_eq!(report.quiebres, 7);
         let _ = std::fs::remove_dir_all(&dir);

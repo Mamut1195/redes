@@ -1115,6 +1115,26 @@ frames a 60 Hz en una acción que pide un clic. El banco vigila la fase `aplicar
 250 ms en release y 2 500 ms en depuración (`tests/banco.rs`); la de terreno es la prueba ignorada
 `banco_aplicar_con_terreno`.
 
+### 4.31 Importaciones por el canal y su huella (F15-14d)
+
+Una importación por `aplicar_con` no copia el proyecto en la CLI (sesión corta, sin historial): el
+plan y el DXF trabajan sobre una copia propia, como el plan ya hacía antes, y la topografía, el
+catálogo, la ortofoto y `reimportar` cambian el proyecto solo al final. En la app, con historial,
+la importación es un paso de deshacer y paga la copia de §4.30. Lo nuevo es la huella: el archivo
+principal se lee una vez más, entero, para su BLAKE3 (`sources::Huellas`). Medido con la hoja
+oficial más grande de la ortofoto del IGM (`ÑV-C2b-F2.tif`, 597 MB, 7746 × 7700 px, UTM 17S;
+`redes --dry-run importar ortofoto … --crs EPSG:32717` en release, archivo ya en la caché del
+sistema, 06/12/2026, el portátil de §4.30), dos rondas alternas:
+
+| Binario | Importación completa |
+|---|---:|
+| sin la pasada de huella (prueba temporal) | 1,15–1,37 s |
+| con la huella (F15-14d) | 1,32–1,40 s |
+
+La pasada de huella añade ≈ 0,05–0,17 s en 597 MB, dentro del ruido de la decodificación. Con el
+archivo frío en disco la primera lectura domina (la primera orden sobre la hoja, que se detuvo en
+`E_CRS` tras leerla, tardó 5,1 s) y la huella la deja en la caché para la decodificación que sigue.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

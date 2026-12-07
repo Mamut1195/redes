@@ -55,7 +55,14 @@ fn import(
         add,
         ..SurfaceImport::default()
     };
-    let r = import_survey_into(p, &path, &Default::default(), &Default::default(), &asked);
+    let r = import_survey_into(
+        p,
+        &redes_core::sources::FuentesDisco,
+        &path,
+        &Default::default(),
+        &Default::default(),
+        &asked,
+    );
     let _ = std::fs::remove_file(&path);
     r.map(|rep| rep.puntos)
 }

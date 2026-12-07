@@ -26,7 +26,8 @@ fn proyecto() -> Project {
     let ruta = std::env::temp_dir().join(format!("redes-cotas-{}-{k}.json", std::process::id()));
     std::fs::write(&ruta, plan).unwrap();
     let mut p = Project::new("cotas", "EPSG:32717");
-    let rep = redes_core::ingest::import_plan(&mut p, &ruta).expect("importa");
+    let rep = redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &ruta)
+        .expect("importa");
     let _ = std::fs::remove_file(&ruta);
     assert_eq!(rep.arcos, 1, "{rep:?}");
     p.origin = redes_core::geom::P2::new(761000.0, 9782000.0);

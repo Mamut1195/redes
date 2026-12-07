@@ -3,11 +3,16 @@
 //! round. Nothing here knows the project; it only depends on [`crate::geom`].
 
 mod command;
+mod delivery;
 mod observation;
 mod terrain_look;
 mod validation_rules;
 
 pub use command::{Comando, Fingerprint, ImportedFile};
+pub use delivery::{
+    DEFAULT_DENSITY_CELL_M, DEFAULT_SAME_PLACE_M, DEFAULT_SPIKE_M, DeliveryFormat, LasOptions,
+    QualityOptions, SourceCrs, ThinningRule, VerticalDatum,
+};
 pub use observation::{EstadoObservacion, Observacion, nota_vigente};
 pub use terrain_look::{
     ContourSettings, DEFAULT_ALTITUDE_DEG, DEFAULT_AZIMUTH_DEG, DEFAULT_MAX_EDGE_M,

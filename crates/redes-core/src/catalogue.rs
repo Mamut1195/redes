@@ -537,13 +537,16 @@ pub struct CatalogueReport {
 /// Reads and validates a `redes.catalogo/1` file and assigns it in the project as the delivery
 /// says: to `network` for its material, to a zone of the plan, or to some links (F20-00e). It
 /// replaces the catalogue assigned to the same thing; links named again leave their old one.
+///
+/// The file is read through `fuentes` (F15-14d); the journal entry is `aplicar`'s.
 pub fn import_catalogue(
     p: &mut Project,
+    fuentes: &dyn crate::sources::Fuentes,
     path: &Path,
     network: Network,
     assignment: Assignment,
 ) -> Result<CatalogueReport, RedesError> {
-    let text = std::fs::read_to_string(path).map_err(|e| RedesError::io(&e))?;
+    let text = fuentes.leer_texto(path)?;
     import_catalogue_text(p, &text, path, network, assignment)
 }
 
@@ -596,10 +599,6 @@ pub fn import_catalogue_text(
     });
     p.catalogos.sort_by(|a, b| {
         (a.red, &a.asignacion, a.material()).cmp(&(b.red, &b.asignacion, b.material()))
-    });
-    p.commit(crate::base::Comando::ImportarCatalogo {
-        archivo: crate::base::ImportedFile::at(origin.display().to_string()),
-        red: network.key().to_string(),
     });
     Ok(report)
 }

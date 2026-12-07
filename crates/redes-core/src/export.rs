@@ -1134,7 +1134,8 @@ mod tests {
         assert!(exportados > 0);
 
         let mut destino = crate::model::Project::new("vuelta", "EPSG:32717");
-        crate::ingest::import_dxf(&mut destino, &ruta).expect("importa");
+        crate::ingest::import_dxf(&mut destino, &crate::sources::FuentesDisco, &ruta)
+            .expect("importa");
 
         assert_eq!(
             destino.nodes.len(),
@@ -1206,7 +1207,8 @@ mod tests {
             "{heights:?}"
         );
         let mut back = crate::model::Project::new("vuelta", &original.crs);
-        crate::ingest::import_dxf(&mut back, &ruta).expect("importa");
+        crate::ingest::import_dxf(&mut back, &crate::sources::FuentesDisco, &ruta)
+            .expect("importa");
         let live = |p: &crate::model::Project| {
             (
                 p.nodes.iter().filter(|n| !n.deleted).count(),
@@ -1689,7 +1691,7 @@ mod tests {
         let ruta = std::env::temp_dir().join(format!("redes-faltas-{}.dxf", std::process::id()));
         export_dxf(&p, &ruta).unwrap();
         let mut d = crate::model::Project::new("vuelta", "EPSG:32717");
-        crate::ingest::import_dxf(&mut d, &ruta).unwrap();
+        crate::ingest::import_dxf(&mut d, &crate::sources::FuentesDisco, &ruta).unwrap();
         let _ = std::fs::remove_file(&ruta);
         let n = d.nodes.iter().find(|x| x.code == cn).unwrap();
         assert_eq!(n.cota_terreno(), None);
@@ -1745,7 +1747,7 @@ mod tests {
         let ruta = std::env::temp_dir().join(format!("redes-datos-{}.dxf", std::process::id()));
         export_dxf(&original, &ruta).unwrap();
         let mut destino = crate::model::Project::new("vuelta", "EPSG:32717");
-        crate::ingest::import_dxf(&mut destino, &ruta).unwrap();
+        crate::ingest::import_dxf(&mut destino, &crate::sources::FuentesDisco, &ruta).unwrap();
         let _ = std::fs::remove_file(&ruta);
         for n in original.nodes.iter().filter(|n| !n.deleted) {
             let otro = destino.nodes.iter().find(|x| x.code == n.code).unwrap();

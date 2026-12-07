@@ -31,7 +31,7 @@ fn import_json(
 ) -> Result<redes_core::survey::SurveyReport, redes_core::error::RedesError> {
     let path = write_temp(name, &doc.to_string());
     let (revision, terrain) = (p.revision, p.terrain.as_ref().map(|t| t.points.len()));
-    let r = import_survey(p, &path);
+    let r = import_survey(p, &redes_core::sources::FuentesDisco, &path);
     let _ = std::fs::remove_file(&path);
     if r.is_err() {
         assert_eq!(
@@ -76,9 +76,37 @@ fn point(numero: &str, e: f64, n: f64, z: f64, desc: &str, clase: &str) -> Value
     json!({ "numero": numero, "e": e, "n": n, "z": z, "descripcion": desc, "clase": clase })
 }
 
+/// `importar topografia` of a file through the change channel, as the CLI runs it (F15-14d).
+fn import_through_channel(
+    p: &mut Project,
+    path: &std::path::Path,
+) -> redes_core::survey::SurveyReport {
+    let comando = Comando::ImportarTopografia {
+        archivo: redes_core::api::ImportedFile::at(path.to_string_lossy()),
+        superficie: None,
+        agregar: false,
+        sin_terrazas: false,
+        crs: Default::default(),
+        nube: Default::default(),
+        calidad: Default::default(),
+    };
+    match redes_core::api::aplicar_con(p, comando, &redes_core::api::FuentesDisco)
+        .unwrap()
+        .informe
+    {
+        Some(redes_core::api::InformeImportacion::Topografia(report)) => *report,
+        other => panic!("a survey import reports itself: {other:?}"),
+    }
+}
+
 fn imported_ravine() -> Project {
     let mut p = Project::new("quebrada", "EPSG:32717");
-    import_survey(&mut p, &fixture("topografia_quebrada.topografia.json")).expect("fixture");
+    import_survey(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &fixture("topografia_quebrada.topografia.json"),
+    )
+    .expect("fixture");
     p
 }
 
@@ -88,7 +116,7 @@ fn imported_ravine() -> Project {
 #[test]
 fn the_translated_pnezd_survey_validates_and_keeps_every_point() {
     let mut p = Project::new("quebrada", "EPSG:32717");
-    let rep = import_survey(&mut p, &fixture("topografia_quebrada.topografia.json")).unwrap();
+    let rep = import_through_channel(&mut p, &fixture("topografia_quebrada.topografia.json"));
     assert_eq!(rep.puntos, 137);
     assert_eq!(rep.quiebres, 5);
     assert!(rep.contorno);
@@ -111,9 +139,11 @@ fn the_translated_pnezd_survey_validates_and_keeps_every_point() {
         137 - 8,
         "excluded points do not enter the TIN"
     );
+    let bytes = std::fs::read(fixture("topografia_quebrada.topografia.json")).unwrap();
     assert!(p.journal.iter().any(|j| matches!(
         &j.command,
         Comando::ImportarTopografia { archivo, .. } if archivo.path.ends_with(".json")
+            && archivo.fingerprint == Some(redes_core::api::Fingerprint::of(&bytes))
     )));
 }
 
@@ -159,7 +189,12 @@ fn the_terrain_survives_save_and_load() {
 #[test]
 fn a_raw_pnezd_file_cannot_be_misread_as_terrain() {
     let mut p = Project::new("pnezd", "EPSG:32717");
-    let err = import_survey(&mut p, &fixture("topografia_quebrada.pnezd.txt")).unwrap_err();
+    let err = import_survey(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &fixture("topografia_quebrada.pnezd.txt"),
+    )
+    .unwrap_err();
     assert!(err.to_string().starts_with("E_FMT_PARSE:"), "{err}");
     assert!(p.terrain.is_none());
 }
@@ -167,7 +202,12 @@ fn a_raw_pnezd_file_cannot_be_misread_as_terrain() {
 #[test]
 fn a_small_civil3d_landxml_translation_validates() {
     let mut p = Project::new("landxml", "EPSG:32717");
-    let rep = import_survey(&mut p, &fixture("topografia_civil3d.topografia.json")).unwrap();
+    let rep = import_survey(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &fixture("topografia_civil3d.topografia.json"),
+    )
+    .unwrap();
     assert_eq!(rep.datum_vertical, "egm2008");
     assert_eq!(rep.quiebres, 1);
     assert!(rep.contorno);
@@ -216,7 +256,7 @@ fn a_non_finite_number_cannot_enter() {
     let text = square(vec![]).to_string().replacen("2500.0", "1e999", 1);
     let path = write_temp("infinito", &text);
     let mut p = Project::new("inf", "EPSG:32717");
-    let err = import_survey(&mut p, &path).unwrap_err();
+    let err = import_survey(&mut p, &redes_core::sources::FuentesDisco, &path).unwrap_err();
     let _ = std::fs::remove_file(&path);
     assert!(err.to_string().starts_with("E_FMT_PARSE:"), "{err}");
 }
@@ -264,7 +304,7 @@ fn same_place_with_another_height_is_an_error_and_same_height_a_warning() {
     )]);
     let path = write_temp("gemelo", &twin.to_string());
     let mut p = Project::new("gemelo", "EPSG:32717");
-    let rep = import_survey(&mut p, &path).unwrap();
+    let rep = import_survey(&mut p, &redes_core::sources::FuentesDisco, &path).unwrap();
     let _ = std::fs::remove_file(&path);
     // F21-04: the repeat is a W_TOPO_DUPLICADOS of the quality report, with both numbers.
     let duplicates = &rep.calidad.duplicates;
@@ -369,7 +409,7 @@ fn a_hole_outside_the_boundary_is_an_error() {
 fn without_boundary_the_report_says_the_hull_is_interpolated() {
     let path = write_temp("casco", &square(vec![]).to_string());
     let mut p = Project::new("casco", "EPSG:32717");
-    let rep = import_survey(&mut p, &path).unwrap();
+    let rep = import_survey(&mut p, &redes_core::sources::FuentesDisco, &path).unwrap();
     let _ = std::fs::remove_file(&path);
     assert!(rep.avisos.iter().any(|a| a.contains("casco convexo")));
 }
@@ -539,7 +579,12 @@ fn plan_with_datum(datum: &str) -> PathBuf {
 #[test]
 fn a_survey_in_another_datum_than_the_network_is_e_datum() {
     let mut p = Project::new("datum", "EPSG:32717");
-    redes_core::ingest::import_plan(&mut p, &plan_with_datum("egm2008")).unwrap();
+    redes_core::ingest::import_plan(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &plan_with_datum("egm2008"),
+    )
+    .unwrap();
     assert_eq!(p.vertical_datum, VerticalDatum::Egm2008);
     let mut doc = square(vec![]);
     doc["datum_vertical"] = json!("elipsoidal");
@@ -560,7 +605,12 @@ fn a_plan_in_another_datum_than_the_terrain_is_e_datum() {
     let mut doc = square(vec![]);
     doc["datum_vertical"] = json!("egm96");
     import_json(&mut p, "egm96", &doc).unwrap();
-    let err = redes_core::ingest::import_plan(&mut p, &plan_with_datum("egm2008")).unwrap_err();
+    let err = redes_core::ingest::import_plan(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &plan_with_datum("egm2008"),
+    )
+    .unwrap_err();
     assert!(err.to_string().starts_with("E_DATUM:"), "{err}");
     assert_eq!(p.count(), 0);
 }
@@ -568,9 +618,14 @@ fn a_plan_in_another_datum_than_the_terrain_is_e_datum() {
 #[test]
 fn an_undeclared_datum_against_a_declared_one_is_a_warning() {
     let mut p = Project::new("datum", "EPSG:32717");
-    redes_core::ingest::import_plan(&mut p, &plan_with_datum("egm2008")).unwrap();
+    redes_core::ingest::import_plan(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &plan_with_datum("egm2008"),
+    )
+    .unwrap();
     let path = write_temp("sin-declarar", &square(vec![]).to_string());
-    let rep = import_survey(&mut p, &path).unwrap();
+    let rep = import_survey(&mut p, &redes_core::sources::FuentesDisco, &path).unwrap();
     let _ = std::fs::remove_file(&path);
     assert!(
         rep.avisos.iter().any(|a| a.contains("no declara datum")),
@@ -601,6 +656,7 @@ fn import_named(p: &mut Project, surface: &str, doc: &Value) -> redes_core::surv
     };
     let rep = redes_core::survey::import_survey_into(
         p,
+        &redes_core::sources::FuentesDisco,
         &path,
         &Default::default(),
         &Default::default(),
@@ -840,7 +896,8 @@ fn time_import(n: usize) -> (f64, usize) {
     let path = write_temp(&format!("grande-{n}"), &big_survey(n).to_string());
     let mut p = Project::new("grande", "EPSG:32717");
     let t0 = std::time::Instant::now();
-    let rep = import_survey(&mut p, &path).expect("synthetic survey imports");
+    let rep = import_survey(&mut p, &redes_core::sources::FuentesDisco, &path)
+        .expect("synthetic survey imports");
     let ms = t0.elapsed().as_secs_f64() * 1000.0;
     let _ = std::fs::remove_file(&path);
     (ms, rep.triangulos)
@@ -873,7 +930,8 @@ fn demo_crop() -> PathBuf {
 #[test]
 fn the_copernicus_crop_enters_as_a_grid_and_centres_an_empty_project() {
     let mut p = Project::new("cadena", "EPSG:32717");
-    let rep = import_survey(&mut p, &demo_crop()).expect("the demo crop imports");
+    let rep = import_survey(&mut p, &redes_core::sources::FuentesDisco, &demo_crop())
+        .expect("the demo crop imports");
     assert_eq!(rep.datum_vertical, "egm2008");
     assert_eq!(rep.nodos_malla, 70 * 120);
     assert_eq!(rep.puntos, 0);

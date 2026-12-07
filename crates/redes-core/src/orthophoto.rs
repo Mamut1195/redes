@@ -4,8 +4,9 @@
 //! `.wld`…), or a GeoTIFF whose tags say where it lies. Its CRS is declared (the GeoTIFF's keys
 //! or `--crs`), never assumed (D25). The import places the image north-up in the project's CRS:
 //! untouched when it already is (same CRS, no rotation), else resampled once through a grid of
-//! exactly reprojected control points. The result goes to its own file beside the `.redes`
-//! ([`crate::ortho_file`]); the views draw it over the terrain and nothing else reads it: heights,
+//! exactly reprojected control points. The import reads only through [`Fuentes`] and keeps the
+//! tiles in memory; the save writes them to their own file beside the `.redes`
+//! ([`crate::ortho_file`], F15-14d). The views draw it over the terrain and nothing else reads it: heights,
 //! the profile, `validar`, quantities and exports do not change.
 
 use crate::error::RedesError;
@@ -20,7 +21,8 @@ use crate::crs::{Crs, Reprojection};
 use crate::geom::P2;
 use crate::ingest::SourceCrs;
 use crate::model::{Fuente, Project};
-use crate::ortho_file::{self, OrthoDataRef, OrthoStore, Placement};
+use crate::ortho_file::{self, BuiltPyramid, OrthoDataRef, OrthoStore, Placement};
+use crate::sources::Fuentes;
 
 /// Largest image the import decodes, in pixels: 600 M (≈ 24 500 × 24 500) take ~4 GB while the
 /// pyramid is cut, inside the 6 GB of the reference machine.
@@ -121,7 +123,7 @@ fn image_error(what: impl std::fmt::Display) -> RedesError {
 
 /// The world file of `image`, if one sits beside it: `.pgw`/`.jgw`/`.tfw` (first and last
 /// letter of the extension and `w`), the extension plus `w` (`.pngw`, `.jpgw`), or `.wld`.
-pub fn world_file_beside(image: &Path) -> Option<PathBuf> {
+pub fn world_file_beside(fuentes: &dyn Fuentes, image: &Path) -> Option<PathBuf> {
     let ext = image.extension()?.to_string_lossy().to_ascii_lowercase();
     let mut candidates = Vec::new();
     if let (Some(first), Some(last)) = (ext.chars().next(), ext.chars().last()) {
@@ -133,7 +135,7 @@ pub fn world_file_beside(image: &Path) -> Option<PathBuf> {
         .into_iter()
         .flat_map(|c| [c.clone(), c.to_ascii_uppercase()])
         .map(|c| image.with_extension(c))
-        .find(|p| p.is_file())
+        .find(|p| fuentes.existe(p))
 }
 
 /// What a GeoTIFF says of itself: its georeference and, if it names one, its CRS.
@@ -155,10 +157,9 @@ const PIXEL_IS_POINT: u16 = 2;
 /// Reads the GeoTIFF tags of `path`: `ModelTransformation`, or `ModelPixelScale` with
 /// `ModelTiepoint`, and the EPSG code of its `GeoKeyDirectory` (a user-defined CRS gives none:
 /// declare it with `--crs`).
-pub fn read_geotiff_tags(path: &Path) -> Result<GeoTiffTags, RedesError> {
+pub fn read_geotiff_tags(fuentes: &dyn Fuentes, path: &Path) -> Result<GeoTiffTags, RedesError> {
     use tiff::tags::Tag;
-    let file = std::fs::File::open(path).map_err(|e| RedesError::io(&e))?;
-    let mut dec = tiff::decoder::Decoder::new(std::io::BufReader::new(file))
+    let mut dec = tiff::decoder::Decoder::new(fuentes.abrir(path)?)
         .map_err(|e| image_error(format!("TIFF ilegible: {e}")))?;
     let mut f64s =
         |tag: Tag| -> Option<Vec<f64>> { dec.find_tag(tag).ok().flatten()?.into_f64_vec().ok() };
@@ -322,6 +323,10 @@ pub struct Orthophoto {
     /// missing or damaged (then `problem` says why).
     #[serde(skip)]
     pub store: Option<Arc<OrthoStore>>,
+    /// The tiles of an import not saved yet: the save writes them beside the `.redes`, since the
+    /// import itself writes no file (F15-14d).
+    #[serde(skip)]
+    pub pending: Option<Arc<BuiltPyramid>>,
     #[serde(skip)]
     pub problem: Option<String>,
 }
@@ -483,17 +488,17 @@ pub const WARNING_CODES: &[(&str, &str, i32)] = &[
     ),
 ];
 
-/// Imports the orthophoto of `req` into `p`, writing its file beside `project_path` (not with
-/// `dry`). Errors: `E_ORTOFOTO`, `E_ORTOFOTO_GEORREF`, `E_ORTOFOTO_GRANDE`, `E_CRS`,
-/// `E_IO_NOT_FOUND`.
+/// Imports the orthophoto of `req` into `p`, reading the image and its world file through
+/// `fuentes`. The tiles stay in memory until the project is saved, which writes them beside the
+/// `.redes` (F15-14d); the journal entry is `aplicar`'s. Errors: `E_ORTOFOTO`,
+/// `E_ORTOFOTO_GEORREF`, `E_ORTOFOTO_GRANDE`, `E_CRS`, `E_IO_NOT_FOUND`.
 pub fn import_orthophoto(
     p: &mut Project,
-    project_path: &Path,
+    fuentes: &dyn Fuentes,
     req: &OrthoRequest,
-    dry: bool,
 ) -> Result<OrthoReport, RedesError> {
     let started = std::time::Instant::now();
-    if !req.image.is_file() {
+    if !fuentes.existe(&req.image) {
         return Err(redes_err!(
             IoNotFound,
             "no existe la imagen {}",
@@ -505,7 +510,7 @@ pub fn import_orthophoto(
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let (georef, declared_in_file, georeference) = source_georef(req)?;
+    let (georef, declared_in_file, georeference) = source_georef(fuentes, req)?;
     let given = SourceCrs {
         keep_project_crs: true,
         ..req.crs.clone()
@@ -523,11 +528,11 @@ pub fn import_orthophoto(
         "la ortofoto",
     )?;
     let nodata = if is_tiff(&req.image) {
-        read_geotiff_tags(&req.image)?.nodata
+        read_geotiff_tags(fuentes, &req.image)?.nodata
     } else {
         None
     };
-    let (source_image, nodata_px) = decode_image(&req.image, nodata)?;
+    let (source_image, nodata_px) = decode_image(fuentes, &req.image, nodata)?;
     let (source_w, source_h) = source_image.dimensions();
     let corners = image_corners(&georef, source_w, source_h);
     crate::ingest::check_area_of_use(
@@ -561,11 +566,7 @@ pub fn import_orthophoto(
     let (outside, outside_codes) = network_outside(p, &placed);
     let placement = placed.placement;
     let built = ortho_file::build_pyramid(placed.image, placement)?;
-    let data = if dry {
-        None
-    } else {
-        Some(ortho_file::store(project_path, &built)?)
-    };
+    let data = ortho_file::unsaved_ref(&built);
     let extent = built.index.extent();
     let mut warnings = Vec::new();
     if p.terrain.is_none() {
@@ -616,7 +617,7 @@ pub fn import_orthophoto(
         levels: built.index.levels.len() as u32,
         tiles: built.index.tile_count() as u32,
         file_bytes: built.file_bytes(),
-        file: data.as_ref().map(|d| d.file.clone()),
+        file: None,
         terrain_coverage: coverage,
         network_outside: outside,
         network_outside_codes: outside_codes,
@@ -624,10 +625,7 @@ pub fn import_orthophoto(
         seconds: started.elapsed().as_secs_f64(),
         warnings,
     };
-    let Some(data) = data else {
-        return Ok(report);
-    };
-    let mut photo = Orthophoto {
+    let photo = Orthophoto {
         source: source_name.clone(),
         source_format: report.source_format.clone(),
         crs: reprojection.source.id.clone(),
@@ -640,9 +638,9 @@ pub fn import_orthophoto(
         note: req.note.clone(),
         data,
         store: None,
+        pending: Some(Arc::new(built)),
         problem: None,
     };
-    photo.open_beside(project_path);
     p.fuentes.push(Fuente {
         app: "ortofoto".into(),
         archivo: source_name,
@@ -654,9 +652,6 @@ pub fn import_orthophoto(
         ..Default::default()
     });
     p.ortofoto = Some(photo);
-    p.commit(crate::base::Comando::ImportarOrtofoto {
-        archivo: crate::base::ImportedFile::at(req.image.display().to_string()),
-    });
     Ok(report)
 }
 
@@ -684,14 +679,18 @@ fn resolve_declaration(
 }
 
 /// The georeference of the delivery, the CRS its file declares and how it was read.
-fn source_georef(req: &OrthoRequest) -> Result<(Georef, Option<String>, String), RedesError> {
+fn source_georef(
+    fuentes: &dyn Fuentes,
+    req: &OrthoRequest,
+) -> Result<(Georef, Option<String>, String), RedesError> {
     let read_world = |path: &Path| -> Result<Georef, RedesError> {
-        let text = std::fs::read_to_string(path)
+        let text = fuentes
+            .leer_texto(path)
             .map_err(|e| georef_error(format!("no se pudo leer {}: {e}", path.display())))?;
         Georef::parse_world_file(&text)
     };
     let tags = if is_tiff(&req.image) {
-        Some(read_geotiff_tags(&req.image)?)
+        Some(read_geotiff_tags(fuentes, &req.image)?)
     } else {
         None
     };
@@ -707,7 +706,7 @@ fn source_georef(req: &OrthoRequest) -> Result<(Georef, Option<String>, String),
     if let Some(g) = tags.as_ref().and_then(|t| t.georef) {
         return Ok((g, file_crs, "etiquetas GeoTIFF".into()));
     }
-    if let Some(world) = world_file_beside(&req.image) {
+    if let Some(world) = world_file_beside(fuentes, &req.image) {
         let name = world.file_name().map(|n| n.to_string_lossy().into_owned());
         return Ok((
             read_world(&world)?,
@@ -736,9 +735,17 @@ fn source_format(image: &Path, georeference: &str) -> String {
 /// Decodes the delivered image to RGBA, refusing before decoding one larger than
 /// [`MAX_PIXELS`].
 /// The image as RGBA, with its `GDAL_NODATA` pixels transparent, and how many those were.
-fn decode_image(path: &Path, nodata: Option<f64>) -> Result<(RgbaImage, u64), RedesError> {
-    let reader = image::ImageReader::open(path)
-        .map_err(|e| RedesError::io(&e))?
+fn decode_image(
+    fuentes: &dyn Fuentes,
+    path: &Path,
+    nodata: Option<f64>,
+) -> Result<(RgbaImage, u64), RedesError> {
+    let open = || -> Result<_, RedesError> {
+        Ok(image::ImageReader::new(std::io::BufReader::new(
+            fuentes.abrir(path)?,
+        )))
+    };
+    let reader = open()?
         .with_guessed_format()
         .map_err(|e| image_error(format!("imagen ilegible: {e}")))?;
     if reader.format().is_none() {
@@ -751,8 +758,7 @@ fn decode_image(path: &Path, nodata: Option<f64>) -> Result<(RgbaImage, u64), Re
         .into_dimensions()
         .map_err(|e| image_error(format!("imagen ilegible: {e}")))?;
     check_size(w, h)?;
-    let mut reader = image::ImageReader::open(path)
-        .map_err(|e| RedesError::io(&e))?
+    let mut reader = open()?
         .with_guessed_format()
         .map_err(|e| image_error(format!("imagen ilegible: {e}")))?;
     reader.no_limits();

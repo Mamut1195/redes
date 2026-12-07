@@ -33,7 +33,8 @@ fn project(pipes: &str) -> (Project, redes_core::ingest::ImportReport) {
     let path = std::env::temp_dir().join(format!("redes-d27-{}-{k}.json", std::process::id()));
     std::fs::write(&path, plan).unwrap();
     let mut p = Project::new("d27", "EPSG:32717");
-    let rep = redes_core::ingest::import_plan(&mut p, &path).expect("imports");
+    let rep = redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &path)
+        .expect("imports");
     let _ = std::fs::remove_file(&path);
     p.origin = redes_core::geom::P2::new(761000.0, 9782000.0);
     (p, rep)

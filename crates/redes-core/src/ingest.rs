@@ -19,7 +19,6 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::base::{Comando, ImportedFile};
 use crate::catalogue::{Assignment, Network};
 use crate::crs::{Crs, Reprojection};
 use crate::families::Value;
@@ -28,6 +27,7 @@ use crate::model::{
     Dato, DeclaredHeightReference, ElementId, EstadoObjeto, Fuente, HeightReference, Link, Node,
     Project,
 };
+use crate::sources::Fuentes;
 use crate::terrain::{SurfacePoint, Terrain, VerticalDatum};
 use crate::zone::Zone;
 
@@ -147,18 +147,9 @@ pub struct PlanProyecto {
 // ---------------------------------------------------------------------------------------------
 // Coordinate reference system (F12-13, F21-10): declared, never guessed, reprojected once here.
 
-/// What the command line says about a delivery's CRS, for a file that does not declare it
-/// (`--crs`, `--transformacion`).
-#[derive(Clone, Debug, Default)]
-pub struct SourceCrs {
-    pub crs: Option<String>,
-    pub transformation: Option<String>,
-    /// `--epoca`: the coordinate epoch, in decimal years, when the file does not say it (RD-T10).
-    pub epoch: Option<f64>,
-    /// The delivery goes into a scratch project standing for one that has content (a reimport):
-    /// it is reprojected to that project's CRS, never adopted.
-    pub keep_project_crs: bool,
-}
+/// What the command line says about a delivery's CRS: in `base`, since the import commands carry
+/// it (F15-14d).
+pub use crate::base::SourceCrs;
 
 /// How a delivery reaches the project: the reprojection to apply to its coordinates, the CRS the
 /// project ends up in, and the warning when an empty project adopts the delivery's CRS.
@@ -972,37 +963,45 @@ fn interpolar_z(planta: &[P2], z0: f64, z1: f64) -> Vec<P3> {
 ///
 /// All or nothing: a catalogue the plan names that cannot be imported or assigned fails the whole
 /// plan with the catalogue's own error, and the project stays as it was (F20-00f).
-pub fn import_plan(p: &mut Project, path: &Path) -> Result<ImportReport, RedesError> {
-    import_plan_from(p, path, &SourceCrs::default())
+///
+/// The files are read through `fuentes` (F15-14d); the journal entry is `aplicar`'s.
+pub fn import_plan(
+    p: &mut Project,
+    fuentes: &dyn Fuentes,
+    path: &Path,
+) -> Result<ImportReport, RedesError> {
+    import_plan_from(p, fuentes, path, &SourceCrs::default())
 }
 
 /// [`import_plan`] with the command line's `--crs` and `--transformacion`.
 pub fn import_plan_from(
     p: &mut Project,
+    fuentes: &dyn Fuentes,
     path: &Path,
     given: &SourceCrs,
 ) -> Result<ImportReport, RedesError> {
-    let text = std::fs::read_to_string(path).map_err(|e| RedesError::io(&e))?;
-    import_plan_text(p, &text, path, given)
+    let text = fuentes.leer_texto(path)?;
+    import_plan_text(p, fuentes, &text, path, given)
 }
 
 /// [`import_plan_from`] of a plan already read (F15-08). `origin` names the plan in the project's
-/// sources, and its folder is where the catalogues the plan names are read from; a plan that
-/// names none opens no file.
+/// sources, and its folder is where `fuentes` gives the catalogues the plan names.
 pub fn import_plan_text(
     p: &mut Project,
+    fuentes: &dyn Fuentes,
     text: &str,
     origin: &Path,
     given: &SourceCrs,
 ) -> Result<ImportReport, RedesError> {
     let mut work = p.clone();
-    let rep = import_plan_into(&mut work, text, origin, given)?;
+    let rep = import_plan_into(&mut work, fuentes, text, origin, given)?;
     *p = work;
     Ok(rep)
 }
 
 fn import_plan_into(
     p: &mut Project,
+    fuentes: &dyn Fuentes,
     text: &str,
     path: &Path,
     given: &SourceCrs,
@@ -1480,11 +1479,8 @@ fn import_plan_into(
     if was_empty {
         p.center_origin();
     }
-    p.commit(Comando::ImportarPlan {
-        archivo: ImportedFile::at(path.display().to_string()),
-    });
     let plan_dir = path.parent().unwrap_or(Path::new(""));
-    assign_plan_catalogues(p, &plan, plan_dir, &mut rep)?;
+    assign_plan_catalogues(p, fuentes, &plan, plan_dir, &mut rep)?;
     Ok(rep)
 }
 
@@ -1493,6 +1489,7 @@ fn import_plan_into(
 /// share one assignment, as `--tramos A,B` does.
 fn assign_plan_catalogues(
     p: &mut Project,
+    fuentes: &dyn Fuentes,
     plan: &Plan,
     plan_dir: &Path,
     rep: &mut ImportReport,
@@ -1530,13 +1527,16 @@ fn assign_plan_catalogues(
     }
     for (file, network, assignment) in assignments {
         let at = assignment.label();
-        let report =
-            crate::catalogue::import_catalogue(p, &plan_dir.join(&file), network, assignment)
-                .map_err(|e| {
-                    e.map_message(|m| {
-                        format!("{m} (catálogo «{file}» que el plan nombra para {at})")
-                    })
-                })?;
+        let report = crate::catalogue::import_catalogue(
+            p,
+            fuentes,
+            &plan_dir.join(&file),
+            network,
+            assignment,
+        )
+        .map_err(|e| {
+            e.map_message(|m| format!("{m} (catálogo «{file}» que el plan nombra para {at})"))
+        })?;
         rep.catalogos += 1;
         rep.avisos.push(format!(
             "catálogo «{file}» ({} · {}) asignado a {at} de la red de {}",
@@ -1640,23 +1640,41 @@ fn default_subtype(family: &str) -> String {
 /// familia por el nombre de la capa; esa heurística se retiró (F12-09).
 ///
 /// The CRS comes from the `REDES|1|CRS|` line Redes writes (F21-10) or from `--crs`.
-pub fn import_dxf(p: &mut Project, path: &Path) -> Result<ImportReport, RedesError> {
-    import_dxf_from(p, path, &SourceCrs::default())
+pub fn import_dxf(
+    p: &mut Project,
+    fuentes: &dyn Fuentes,
+    path: &Path,
+) -> Result<ImportReport, RedesError> {
+    import_dxf_from(p, fuentes, path, &SourceCrs::default())
 }
 
 /// [`import_dxf`] with the command line's `--crs` and `--transformacion`.
 pub fn import_dxf_from(
     p: &mut Project,
+    fuentes: &dyn Fuentes,
     path: &Path,
     given: &SourceCrs,
 ) -> Result<ImportReport, RedesError> {
-    let text = std::fs::read_to_string(path).map_err(|e| RedesError::io(&e))?;
+    let text = fuentes.leer_texto(path)?;
     import_dxf_text(p, &text, path, given)
 }
 
 /// [`import_dxf_from`] of a DXF already read (F15-08): `origin` only names it in the project's
 /// sources.
+/// All or nothing, like the plan: a DXF refused half-way leaves the project as it was.
 pub fn import_dxf_text(
+    p: &mut Project,
+    text: &str,
+    origin: &Path,
+    given: &SourceCrs,
+) -> Result<ImportReport, RedesError> {
+    let mut work = p.clone();
+    let rep = import_dxf_into(&mut work, text, origin, given)?;
+    *p = work;
+    Ok(rep)
+}
+
+fn import_dxf_into(
     p: &mut Project,
     text: &str,
     origin: &Path,
@@ -1710,9 +1728,6 @@ pub fn import_dxf_text(
         reprojection: incoming.record(),
         epoch: incoming.epoch,
         ..Default::default()
-    });
-    p.commit(Comando::ImportarDxf {
-        archivo: ImportedFile::at(origin.display().to_string()),
     });
     Ok(rep)
 }
@@ -2204,7 +2219,14 @@ mod tests {
         let text = serde_json::to_string(&plan).unwrap();
         let mut p = Project::new("x", "EPSG:32717");
         let origin = Path::new("entrega/p.json");
-        let rep = import_plan_text(&mut p, &text, origin, &SourceCrs::default()).unwrap();
+        let rep = import_plan_text(
+            &mut p,
+            &crate::sources::FuentesDisco,
+            &text,
+            origin,
+            &SourceCrs::default(),
+        )
+        .unwrap();
         assert_eq!(rep.nodos, 2);
         assert_eq!(rep.arcos, 1);
         assert_eq!(rep.puntos_terreno, 3);
@@ -2231,7 +2253,7 @@ mod tests {
             });
             std::fs::write(&ruta, plan.to_string()).unwrap();
             let mut p = Project::new("x", "EPSG:32717");
-            let err = import_plan(&mut p, &ruta).unwrap_err();
+            let err = import_plan(&mut p, &crate::sources::FuentesDisco, &ruta).unwrap_err();
             assert!(err.to_string().starts_with(codigo), "{schema}: {err}");
             assert!(
                 err.to_string().contains(schema),

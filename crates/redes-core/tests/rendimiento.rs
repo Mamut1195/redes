@@ -157,7 +157,8 @@ fn measure_terrain(points: usize) -> TerrainFigures {
     ));
     std::fs::write(&plan, demo_terrain::bench_network_plan(20_000)).unwrap();
     let mut p = Project::new("Banco terreno", demo_terrain::SITE_CRS);
-    redes_core::ingest::import_plan(&mut p, &plan).expect("imports the network");
+    redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &plan)
+        .expect("imports the network");
     let _ = std::fs::remove_file(&plan);
 
     let input = demo_terrain::bench_survey(points, BENCH_SEED).tin_input();

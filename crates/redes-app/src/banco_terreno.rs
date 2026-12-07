@@ -370,18 +370,43 @@ fn record_import_stage(stage: &'static str) {
         .push(row);
 }
 
+/// `redes importar plan` of the bench network, through the change channel as the CLI does.
+fn import_network(p: &mut Project, o: &Options) -> Result<(), String> {
+    let comando = api::Comando::ImportarPlan {
+        archivo: api::ImportedFile::at(o.network_path().to_string_lossy()),
+        crs: Default::default(),
+    };
+    api::aplicar_con(p, comando, &api::FuentesDisco)
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 /// The CLI path: `redes importar plan` then `redes importar topografia`, then save.
 fn import(o: &Options) -> Result<Value, String> {
     let mut p = Project::new("Banco terreno", SITE_CRS);
     let t0 = Instant::now();
-    redes_core::api::importar::import_plan(&mut p, &o.network_path()).map_err(|e| e.to_string())?;
+    import_network(&mut p, o)?;
     let plan_ms = ms(t0);
     let _ = IMPORT_START.set(Instant::now());
     record_import_stage("red");
     redes_core::api::importar::on_import_stage(record_import_stage);
     let t0 = Instant::now();
-    let report = redes_core::api::importar::import_survey(&mut p, &o.survey_path())
-        .map_err(|e| e.to_string())?;
+    let comando = api::Comando::ImportarTopografia {
+        archivo: api::ImportedFile::at(o.survey_path().to_string_lossy()),
+        superficie: None,
+        agregar: false,
+        sin_terrazas: false,
+        crs: Default::default(),
+        nube: Default::default(),
+        calidad: Default::default(),
+    };
+    let report = match api::aplicar_con(&mut p, comando, &api::FuentesDisco)
+        .map_err(|e| e.to_string())?
+        .informe
+    {
+        Some(api::InformeImportacion::Topografia(report)) => report,
+        _ => return Err("la importación no trajo su informe".into()),
+    };
     let survey_ms = ms(t0);
     let (save_ms, bytes) = save(&p, &o.project_path())?;
     record_import_stage("guardar");
@@ -408,11 +433,25 @@ fn import(o: &Options) -> Result<Value, String> {
 /// What the journal names as the survey file: the bench builds it in memory.
 const SYNTHETIC_SURVEY: &str = "levantamiento sintético del banco";
 
+/// The journal entry of a survey the bench built in memory instead of importing: the command an
+/// import of it would be, without a fingerprint since no file was read.
+fn synthetic_survey(surface: Option<&str>) -> api::Comando {
+    api::Comando::ImportarTopografia {
+        archivo: api::ImportedFile::at(SYNTHETIC_SURVEY),
+        superficie: surface.map(str::to_string),
+        agregar: false,
+        sin_terrazas: false,
+        crs: Default::default(),
+        nube: Default::default(),
+        calidad: Default::default(),
+    }
+}
+
 /// The same project without reading the survey JSON, for sizes whose import does not finish:
 /// the TIN and the survey are built in memory as the import would build them.
 fn assemble(o: &Options) -> Result<Value, String> {
     let mut p = Project::new("Banco terreno", SITE_CRS);
-    redes_core::api::importar::import_plan(&mut p, &o.network_path()).map_err(|e| e.to_string())?;
+    import_network(&mut p, o)?;
     let survey = api::demos::bench_survey(o.points, BENCH_SEED);
     let t0 = Instant::now();
     let mut terrain = Terrain::triangulate(
@@ -425,10 +464,7 @@ fn assemble(o: &Options) -> Result<Value, String> {
     terrain.survey = Some(survey_record(&survey));
     drop(survey);
     p.terrain = Some(terrain);
-    p.commit(api::Comando::ImportarTopografia {
-        archivo: api::ImportedFile::at(SYNTHETIC_SURVEY),
-        superficie: None,
-    });
+    p.commit(synthetic_survey(None));
     let (save_ms, bytes) = save(&p, &o.project_path())?;
     Ok(json!({
         "etapa": "armar",
@@ -490,10 +526,7 @@ fn assemble_second_surface(o: &Options) -> Result<Value, String> {
     second.ensure_pyramid();
     let pyramid_ms = ms(t0);
     p.other_surfaces.push(second);
-    p.commit(api::Comando::ImportarTopografia {
-        archivo: api::ImportedFile::at(SYNTHETIC_SURVEY),
-        superficie: Some("segunda".into()),
-    });
+    p.commit(synthetic_survey(Some("segunda")));
     let (save_ms, bytes) = save(&p, &o.project_path())?;
     Ok(json!({
         "etapa": "armar-segunda",
@@ -512,7 +545,7 @@ fn open_project(o: &Options) -> Result<(Project, Option<String>), String> {
         Err(e) => e,
     };
     let mut p = Project::new("Banco terreno", SITE_CRS);
-    redes_core::api::importar::import_plan(&mut p, &o.network_path()).map_err(|e| e.to_string())?;
+    import_network(&mut p, o)?;
     let input = api::demos::bench_survey(o.points, BENCH_SEED).tin_input();
     let terrain = Terrain::triangulate("banco", VerticalDatum::Egm2008, input)
         .map_err(|c| format!("{} quiebres se cruzan", c.edges.len()))?;
@@ -885,19 +918,23 @@ fn generate_photo(o: &Options) -> Result<Value, String> {
 /// `redes importar ortofoto` of that image into the bench project, timed, and the project saved.
 fn import_photo(o: &Options) -> Result<Value, String> {
     let mut p = redes_core::api::abrir(&o.project_path()).map_err(|e| e.to_string())?;
-    let req = redes_core::api::ortofoto::OrthoRequest {
-        image: o.photo_path(),
+    let comando = api::Comando::ImportarOrtofoto {
+        archivo: api::ImportedFile::at(o.photo_path().to_string_lossy()),
         world: None,
         crs: redes_core::api::importar::SourceCrs {
             crs: Some(p.crs.clone()),
             ..Default::default()
         },
-        note: Some(redes_core::api::demos::SYNTHETIC_NOTE.into()),
+        nota: Some(redes_core::api::demos::SYNTHETIC_NOTE.into()),
     };
     let t0 = Instant::now();
-    let report =
-        redes_core::api::ortofoto::import_orthophoto(&mut p, &o.project_path(), &req, false)
-            .map_err(|e| e.to_string())?;
+    let report = match api::aplicar_con(&mut p, comando, &api::FuentesDisco)
+        .map_err(|e| e.to_string())?
+        .informe
+    {
+        Some(api::InformeImportacion::Ortofoto(report)) => report,
+        _ => return Err("la importación no trajo su informe".into()),
+    };
     let import_ms = ms(t0);
     let (save_ms, _) = save(&p, &o.project_path())?;
     Ok(json!({

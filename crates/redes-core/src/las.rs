@@ -10,63 +10,24 @@ use crate::error::RedesError;
 use crate::redes_err;
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::io::{BufReader, Read, Seek, SeekFrom};
+use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 use serde::Serialize;
 
 use crate::crs::Crs;
 use crate::ingest::SourceCrs;
+use crate::sources::Fuentes;
 use crate::survey_points::SurveyPoints;
 use crate::terrain::{PointClass, SurveyPoint, VerticalDatum};
 
 pub const GROUND_CLASS: u8 = 2;
 
-/// What the command line asks of a LAS cloud; every field `None` is the default reading.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct LasOptions {
-    /// `--clases`: the ASPRS classes kept (2 when not given).
-    pub classes: Option<Vec<u8>>,
-    /// `--paso`: keep one point of each cell of this side, in metres.
-    pub step_m: Option<f64>,
-    /// Which point of a cell `--paso` keeps (`--paso-mas-bajo` for the lowest).
-    pub thinning_rule: ThinningRule,
-    /// `--sin-solape`: leave out the points flagged «overlap» (LAS 1.4, formats 6 to 10).
-    pub exclude_overlap: bool,
-    /// `--datum-vertical`: when the file does not say it.
-    pub vertical_datum: Option<VerticalDatum>,
-}
-
-/// The point of each `--paso` cell that stays (RD-T5).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ThinningRule {
-    /// The point nearest the cell's centre: it keeps the ground as surveyed, without a bias.
-    #[default]
-    NearestCentre,
-    /// The lowest point (the `lasthin` rule for ground): only when asked, since it pulls the
-    /// surface down wherever the ground class still holds low noise.
-    Lowest,
-}
-
-impl ThinningRule {
-    /// The words `fuentes[].aligerado` and the envelope use.
-    pub fn describe(self) -> &'static str {
-        match self {
-            ThinningRule::NearestCentre => {
-                "el punto más cercano al centro de cada celda; empate, el primero del archivo"
-            }
-            ThinningRule::Lowest => {
-                "el punto más bajo de cada celda (--paso-mas-bajo); empate, el primero del archivo"
-            }
-        }
-    }
-}
+/// What the command line asks of a LAS cloud and the point of each `--paso` cell that stays: in
+/// `base`, since `importar_topografia` carries them (F15-14d).
+pub use crate::base::{LasOptions, ThinningRule};
 
 impl LasOptions {
-    pub fn is_default(&self) -> bool {
-        *self == LasOptions::default()
-    }
-
     fn classes(&self) -> Vec<u8> {
         let mut classes = self.classes.clone().unwrap_or_else(|| vec![GROUND_CLASS]);
         classes.sort_unstable();
@@ -76,19 +37,19 @@ impl LasOptions {
 }
 
 /// `true` for a `.las`/`.laz` file or one that starts with the LAS signature.
-pub fn is_las(path: &Path) -> bool {
+pub fn is_las(fuentes: &dyn Fuentes, path: &Path) -> bool {
     let by_extension = path
         .extension()
         .map(|e| e.to_string_lossy().to_ascii_lowercase())
         .is_some_and(|e| e == "las" || e == "laz");
-    by_extension || starts_with_signature(path)
+    by_extension || starts_with_signature(fuentes, path)
 }
 
-fn starts_with_signature(path: &Path) -> bool {
+fn starts_with_signature(fuentes: &dyn Fuentes, path: &Path) -> bool {
     let mut head = [0u8; 4];
-    std::fs::File::open(path)
-        .and_then(|mut f| f.read_exact(&mut head))
-        .is_ok_and(|_| &head == b"LASF")
+    fuentes
+        .abrir(path)
+        .is_ok_and(|mut f| f.read_exact(&mut head).is_ok() && &head == b"LASF")
 }
 
 /// The points kept from a cloud, in file order, ready to be a survey's points.
@@ -766,17 +727,20 @@ impl OnePerCell {
 /// Reads a LAS cloud and keeps the points of the classes asked for: each one becomes a `terreno`
 /// survey point numbered by its record in the file (1, 2, …), described by its class.
 pub fn read_cloud(
+    fuentes: &dyn Fuentes,
     path: &Path,
     options: &LasOptions,
     given: &SourceCrs,
 ) -> Result<LasCloud, RedesError> {
     check_options(options)?;
-    let file = std::fs::File::open(path).map_err(|e| RedesError::io(&e))?;
-    let file_len = file.metadata().map_err(|e| RedesError::io(&e))?.len();
+    let mut file = fuentes.abrir(path)?;
+    let file_len = file
+        .seek(SeekFrom::End(0))
+        .and_then(|len| file.seek(SeekFrom::Start(0)).map(|_| len))
+        .map_err(|e| RedesError::io(&e))?;
     let named_laz = path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("laz"));
-    let mut file = BufReader::with_capacity(1 << 20, file);
     read_cloud_from(&mut file, file_len, named_laz, options, given)
 }
 

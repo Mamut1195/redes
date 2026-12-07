@@ -259,16 +259,11 @@ fn reimportar_deja_el_indice_al_dia() {
     let ruta = temporal("reimportar.json");
     std::fs::write(&ruta, plan_sintetico(300)).unwrap();
     let mut p = Project::new("Sintetica", "EPSG:32717");
-    redes_core::ingest::import_plan(&mut p, &ruta).expect("importa");
+    redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &ruta)
+        .expect("importa");
     assert!(p.indice_al_dia());
-    redes_core::reimportar::reimportar(
-        &mut p,
-        &ruta,
-        redes_core::reimportar::Formato::Plan,
-        &redes_core::diff::Opciones::default(),
-        false,
-    )
-    .expect("reimporta");
+    comun::reimport_plan(&mut p, &ruta, &redes_core::diff::Opciones::default(), false)
+        .expect("reimporta");
     let _ = std::fs::remove_file(&ruta);
     assert!(
         p.indice_al_dia(),

@@ -705,7 +705,8 @@ fn fixture() -> PathBuf {
 #[test]
 fn el_fixture_de_validacion_da_los_hallazgos_esperados() {
     let mut p = Project::new("fixture", "EPSG:32717");
-    redes_core::ingest::import_plan(&mut p, &fixture()).expect("importa");
+    redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &fixture())
+        .expect("importa");
     let i = validar(&p, &ReglasValidacion::default(), None);
     let por_regla = |r: &str| {
         i.resumen

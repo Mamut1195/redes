@@ -88,6 +88,7 @@ pub mod scene_lod;
 pub mod seleccion;
 mod session;
 pub mod shared_library;
+pub mod sources;
 pub mod surfaces;
 pub mod survey;
 pub mod survey_points;

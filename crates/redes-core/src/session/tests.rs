@@ -1,6 +1,7 @@
 use super::*;
-use crate::base::{ImportedFile, ReglasValidacion};
+use crate::base::{DeliveryFormat, Fingerprint, ImportedFile, ReglasValidacion, SourceCrs};
 use crate::geom::P3;
+use crate::sources::FuentesMemoria;
 
 fn project() -> (Project, String, String) {
     let p = crate::demo::project().unwrap();
@@ -56,29 +57,21 @@ fn invalid_commands(node: &str, link: &str) -> Vec<Comando> {
             codigo: "NO-EXISTE".into(),
         },
         Comando::AprobarProyecto,
-        Comando::ImportarPlan {
-            archivo: file.clone(),
-        },
+        // An import applied without its sources reads nothing and changes nothing.
+        import_plan(file.clone()),
         Comando::ImportarDxf {
             archivo: file.clone(),
+            crs: SourceCrs::default(),
         },
-        Comando::ImportarTopografia {
-            archivo: file.clone(),
-            superficie: None,
-        },
+        import_survey(file.clone()),
         Comando::ImportarCatalogo {
             archivo: file.clone(),
             red: "agua".into(),
+            zona: None,
+            tramos: Vec::new(),
         },
-        Comando::ImportarOrtofoto {
-            archivo: file.clone(),
-        },
-        Comando::Reimportar {
-            archivo: file,
-            aceptar_bajas: false,
-            tolerancia_pos: 0.01,
-            tolerancia_cota: 0.01,
-        },
+        import_photo(file.clone()),
+        reimport(file),
         Comando::ElegirSuperficieReferencia {
             nombre: "NO-EXISTE".into(),
         },
@@ -180,21 +173,18 @@ fn each_refusal_carries_the_code_of_its_cause() {
         not_yet.message().contains("asignar_modelo") && not_yet.message().contains("F15-14e"),
         "{not_yet}"
     );
-    for (comando, ticket) in [
-        (
-            Comando::ImportarOrtofoto {
-                archivo: ImportedFile::at("x.png"),
-            },
-            "F15-14d",
-        ),
-        (
-            Comando::AsignarPiezasHorneadas { receta: "x".into() },
-            "F15-14e",
-        ),
-    ] {
-        let e = aplicar(&mut p, comando).unwrap_err();
-        assert!(e.message().contains(ticket), "{e}");
-    }
+    let e = aplicar(
+        &mut p,
+        Comando::AsignarPiezasHorneadas { receta: "x".into() },
+    )
+    .unwrap_err();
+    assert!(e.message().contains("F15-14e"), "{e}");
+    let e = aplicar(&mut p, import_plan(ImportedFile::at("plan.json"))).unwrap_err();
+    assert_eq!(
+        e.code(),
+        ErrorCode::Internal,
+        "an import without sources: {e}"
+    );
 }
 
 #[test]
@@ -219,14 +209,15 @@ fn a_valid_command_writes_one_entry_with_the_full_command() {
         }
     );
     assert_eq!(
-        efecto,
-        Efecto {
+        serde_json::to_value(&efecto).unwrap(),
+        serde_json::to_value(Efecto {
             revision: rev + 1,
             codigos: vec![node],
             observacion: Some(1),
             estado_objeto: Some(EstadoObjeto::Observado),
             ..Efecto::default()
-        }
+        })
+        .unwrap()
     );
 }
 
@@ -537,4 +528,305 @@ fn a_model_edit_made_outside_the_channel_still_undoes() {
     );
     assert!(s.deshacer());
     assert_eq!(snapshot(s.proyecto()), original);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Imports through the channel (F15-14d): the files come from memory, never from the disk.
+
+const PLAN: &str = include_str!("../../tests/fixtures/plan.json");
+const SURVEY: &str = include_str!("../../tests/fixtures/topografia_quebrada.topografia.json");
+const PVC: &str =
+    include_str!("../../../../demo/catalogos/pvc-plastigama-presion-ec.catalogo.json");
+
+fn import_plan(archivo: ImportedFile) -> Comando {
+    Comando::ImportarPlan {
+        archivo,
+        crs: SourceCrs::default(),
+    }
+}
+
+fn import_survey(archivo: ImportedFile) -> Comando {
+    Comando::ImportarTopografia {
+        archivo,
+        superficie: None,
+        agregar: false,
+        sin_terrazas: false,
+        crs: SourceCrs::default(),
+        nube: Default::default(),
+        calidad: Default::default(),
+    }
+}
+
+fn import_photo(archivo: ImportedFile) -> Comando {
+    Comando::ImportarOrtofoto {
+        archivo,
+        world: None,
+        crs: SourceCrs {
+            crs: Some("EPSG:32717".into()),
+            ..SourceCrs::default()
+        },
+        nota: None,
+    }
+}
+
+fn reimport(archivo: ImportedFile) -> Comando {
+    Comando::Reimportar {
+        archivo,
+        formato: DeliveryFormat::Plan,
+        aceptar_bajas: false,
+        tolerancia_pos: 0.01,
+        tolerancia_cota: 0.01,
+        crs: SourceCrs::default(),
+    }
+}
+
+fn png_bytes() -> Vec<u8> {
+    let mut png = Vec::new();
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([90, 120, 60, 255]))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    png
+}
+
+/// The DXF Redes writes of the fixture plan: built on the disk, then only its bytes are kept.
+fn dxf_bytes() -> Vec<u8> {
+    let mut p = Project::new("dxf", "EPSG:32717");
+    let plan = FuentesMemoria::new().con("plan.json", PLAN);
+    aplicar_con(&mut p, import_plan(ImportedFile::at("plan.json")), &plan).unwrap();
+    let path = std::env::temp_dir().join(format!("redes-14d-{}.dxf", std::process::id()));
+    crate::export::export_dxf(&p, &path).unwrap();
+    let bytes = std::fs::read(&path).unwrap();
+    let _ = std::fs::remove_file(&path);
+    bytes
+}
+
+/// Every kind of import: the project it goes into, its command, and the file it reads.
+fn every_import() -> Vec<(Project, Comando, &'static str, Vec<u8>)> {
+    let empty = || Project::new("memoria", "EPSG:32717");
+    let with_plan = || {
+        let mut p = empty();
+        let plan = FuentesMemoria::new().con("base/plan.json", PLAN);
+        aplicar_con(
+            &mut p,
+            import_plan(ImportedFile::at("base/plan.json")),
+            &plan,
+        )
+        .unwrap();
+        p
+    };
+    vec![
+        (
+            empty(),
+            import_plan(ImportedFile::at("e/plan.json")),
+            "e/plan.json",
+            PLAN.into(),
+        ),
+        (
+            empty(),
+            Comando::ImportarDxf {
+                archivo: ImportedFile::at("e/red.dxf"),
+                crs: SourceCrs::default(),
+            },
+            "e/red.dxf",
+            dxf_bytes(),
+        ),
+        (
+            empty(),
+            import_survey(ImportedFile::at("e/t.json")),
+            "e/t.json",
+            SURVEY.into(),
+        ),
+        (
+            crate::demo::project().unwrap(),
+            Comando::ImportarCatalogo {
+                archivo: ImportedFile::at("e/pvc.json"),
+                red: "agua".into(),
+                zona: None,
+                tramos: Vec::new(),
+            },
+            "e/pvc.json",
+            PVC.into(),
+        ),
+        (
+            empty(),
+            import_photo(ImportedFile::at("e/foto.png")),
+            "e/foto.png",
+            png_bytes(),
+        ),
+        (
+            with_plan(),
+            reimport(ImportedFile::at("e/plan2.json")),
+            "e/plan2.json",
+            PLAN.into(),
+        ),
+    ]
+}
+
+/// The orthophoto's world file sits beside it in memory too.
+fn sources_with(path: &str, bytes: Vec<u8>) -> FuentesMemoria {
+    FuentesMemoria::new()
+        .con(path, bytes)
+        .con("e/foto.pgw", "1\n0\n0\n-1\n500000.5\n9800000.5\n")
+}
+
+#[test]
+fn every_import_reads_from_memory_and_journals_the_fingerprint_of_its_bytes() {
+    for (mut p, comando, path, bytes) in every_import() {
+        let op = comando.op();
+        let fuentes = sources_with(path, bytes.clone());
+        let rev = p.revision;
+        let entries = p.journal.len();
+        let efecto =
+            aplicar_con(&mut p, comando.clone(), &fuentes).unwrap_or_else(|e| panic!("{op}: {e}"));
+        assert_eq!(p.revision, rev + 1, "{op}: one revision");
+        assert_eq!(p.journal.len(), entries + 1, "{op}: one entry");
+        assert_eq!(efecto.revision, p.revision, "{op}");
+        let mut expected = comando;
+        let file = expected.imported_file_mut().unwrap();
+        file.fingerprint = Some(Fingerprint::of(&bytes));
+        let cited = file.clone();
+        assert_eq!(p.journal.last().unwrap().command, expected, "{op}");
+        assert_eq!(efecto.archivo, Some(cited), "{op}");
+        assert!(
+            efecto.informe.is_some() && efecto.importacion.is_some(),
+            "{op}"
+        );
+    }
+}
+
+#[test]
+fn the_effect_counts_what_came_in() {
+    let mut p = Project::new("memoria", "EPSG:32717");
+    let fuentes = FuentesMemoria::new().con("plan.json", PLAN);
+    let efecto = aplicar_con(&mut p, import_plan(ImportedFile::at("plan.json")), &fuentes).unwrap();
+    let counted = efecto.importacion.unwrap();
+    assert_eq!(counted.nodos, p.nodes.iter().filter(|n| !n.deleted).count());
+    assert_eq!(counted.arcos, p.links.iter().filter(|l| !l.deleted).count());
+    assert!(counted.nodos > 0 && counted.arcos > 0);
+    let again = aplicar_con(&mut p, reimport(ImportedFile::at("plan.json")), &fuentes).unwrap();
+    let counted = again.importacion.clone().unwrap();
+    assert_eq!(
+        (counted.altas, counted.bajas, counted.reiniciados),
+        (0, 0, 0)
+    );
+    assert!(counted.nodos > 0);
+    let json = serde_json::to_value(&again).unwrap();
+    assert!(
+        json.get("informe").is_none(),
+        "the report stays out of the effect's JSON"
+    );
+    assert_eq!(json["archivo"]["huella"]["bytes"], PLAN.len());
+}
+
+#[test]
+fn a_failed_import_leaves_the_project_as_it_was() {
+    for (p, comando, path, _) in every_import() {
+        let op = comando.op();
+        for broken in [b"{".to_vec(), b"no es una entrega".to_vec(), Vec::new()] {
+            let mut q = p.clone();
+            let fuentes = sources_with(path, broken);
+            let err = aplicar_con(&mut q, comando.clone(), &fuentes);
+            assert!(err.is_err(), "{op} took a broken file");
+            assert_eq!(snapshot(&q), snapshot(&p), "{op} touched the project");
+            assert_eq!(q.revision, p.revision, "{op}");
+        }
+        let mut q = p.clone();
+        let missing = aplicar_con(&mut q, comando.clone(), &FuentesMemoria::new()).unwrap_err();
+        assert_eq!(missing.code(), ErrorCode::IoNotFound, "{op}: {missing}");
+        assert_eq!(snapshot(&q), snapshot(&p), "{op} touched the project");
+    }
+}
+
+#[test]
+fn a_plan_naming_a_catalogue_reads_it_from_the_same_sources() {
+    let mut plan: serde_json::Value = serde_json::from_str(PLAN).unwrap();
+    let link = plan["objetos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|o| o["tipo"] == "arco")
+        .unwrap();
+    plan["objetos"][link]["catalogo"] = "pvc.json".into();
+    let text = plan.to_string();
+    let without = FuentesMemoria::new().con("e/plan.json", text.clone());
+    let mut p = Project::new("memoria", "EPSG:32717");
+    let err = aplicar_con(
+        &mut p,
+        import_plan(ImportedFile::at("e/plan.json")),
+        &without,
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), ErrorCode::IoNotFound, "{err}");
+    assert!(p.journal.is_empty() && p.is_empty());
+    // With the catalogue beside the plan in memory it is read: whatever the catalogue says of
+    // that link, the file is no longer missing.
+    let with = without.con("e/pvc.json", PVC);
+    let read = aplicar_con(&mut p, import_plan(ImportedFile::at("e/plan.json")), &with);
+    assert!(
+        read.as_ref()
+            .err()
+            .is_none_or(|e| e.code() != ErrorCode::IoNotFound),
+        "{read:?}"
+    );
+}
+
+#[test]
+fn an_import_in_a_session_with_history_is_undone_like_any_command() {
+    let mut s = Sesion::con_historial(
+        Arc::new(Project::new("memoria", "EPSG:32717")),
+        History::default(),
+    );
+    let fuentes = FuentesMemoria::new().con("plan.json", PLAN);
+    s.aplicar_con(import_plan(ImportedFile::at("plan.json")), &fuentes)
+        .unwrap();
+    assert!(s.proyecto().count() > 0);
+    assert!(s.deshacer());
+    assert_eq!(s.proyecto().count(), 0);
+    assert!(s.rehacer());
+    assert!(s.proyecto().count() > 0);
+}
+
+#[test]
+fn a_catalogue_goes_to_a_zone_or_to_some_links_never_both() {
+    let mut p = crate::demo::project().unwrap();
+    let before = snapshot(&p);
+    let fuentes = FuentesMemoria::new().con("pvc.json", PVC);
+    let both = Comando::ImportarCatalogo {
+        archivo: ImportedFile::at("pvc.json"),
+        red: "agua".into(),
+        zona: Some("Norte".into()),
+        tramos: vec!["T-1".into()],
+    };
+    let err = aplicar_con(&mut p, both, &fuentes).unwrap_err();
+    assert_eq!(err.code(), ErrorCode::ArgInvalid, "{err}");
+    let unknown = Comando::ImportarCatalogo {
+        archivo: ImportedFile::at("pvc.json"),
+        red: "riego".into(),
+        zona: None,
+        tramos: Vec::new(),
+    };
+    let err = aplicar_con(&mut p, unknown, &fuentes).unwrap_err();
+    assert_eq!(err.code(), ErrorCode::ArgInvalid, "{err}");
+    assert_eq!(snapshot(&p), before);
+}
+
+#[test]
+fn a_reimport_with_a_negative_or_missing_tolerance_is_refused() {
+    let mut p = Project::new("memoria", "EPSG:32717");
+    let plan = FuentesMemoria::new().con("plan.json", PLAN);
+    aplicar_con(&mut p, import_plan(ImportedFile::at("plan.json")), &plan).unwrap();
+    let before = snapshot(&p);
+    for (pos, cota) in [(-0.01, 0.01), (0.01, f64::NAN)] {
+        let comando = Comando::Reimportar {
+            archivo: ImportedFile::at("plan.json"),
+            formato: DeliveryFormat::Plan,
+            aceptar_bajas: false,
+            tolerancia_pos: pos,
+            tolerancia_cota: cota,
+            crs: SourceCrs::default(),
+        };
+        let err = aplicar_con(&mut p, comando, &plan).unwrap_err();
+        assert_eq!(err.code(), ErrorCode::ArgInvalid, "{err}");
+    }
+    assert_eq!(snapshot(&p), before);
 }

@@ -19,6 +19,7 @@ use crate::ingest::{
 };
 use crate::las::{LasOptions, LasReport};
 use crate::model::{Fuente, Project};
+use crate::sources::Fuentes;
 use crate::surfaces::SurfaceImport;
 use crate::survey_points::{IndexTable, NumberIndex, NumberList, SurveyPoints, mix};
 use crate::terrain::{
@@ -228,44 +229,62 @@ fn stage_done(name: &'static str) {
 ///
 /// The file is parsed as it streams in, straight into the contract's types: no JSON tree of a
 /// survey of millions of points is ever held (that tree took 4.8 GB at 5 M points).
-pub fn import_survey(p: &mut Project, path: &Path) -> Result<SurveyReport, RedesError> {
-    import_survey_from(p, path, &SourceCrs::default())
+///
+/// The file is read through `fuentes` (F15-14d); the journal entry is `aplicar`'s.
+pub fn import_survey(
+    p: &mut Project,
+    fuentes: &dyn Fuentes,
+    path: &Path,
+) -> Result<SurveyReport, RedesError> {
+    import_survey_from(p, fuentes, path, &SourceCrs::default())
 }
 
 /// [`import_survey`] with the command line's `--crs` and `--transformacion`.
 pub fn import_survey_from(
     p: &mut Project,
+    fuentes: &dyn Fuentes,
     path: &Path,
     given: &SourceCrs,
 ) -> Result<SurveyReport, RedesError> {
-    import_survey_with(p, path, given, &QualityOptions::default())
+    import_survey_with(p, fuentes, path, given, &QualityOptions::default())
 }
 
 /// [`import_survey_from`] with the user's thresholds for the quality report (F21-04).
 pub fn import_survey_with(
     p: &mut Project,
+    fuentes: &dyn Fuentes,
     path: &Path,
     given: &SourceCrs,
     quality: &QualityOptions,
 ) -> Result<SurveyReport, RedesError> {
-    import_survey_into(p, path, given, quality, &SurfaceImport::default())
+    import_survey_into(p, fuentes, path, given, quality, &SurfaceImport::default())
 }
 
 /// [`import_survey_with`] into a named surface, replacing it or adding to it (F21-07).
 pub fn import_survey_into(
     p: &mut Project,
+    fuentes: &dyn Fuentes,
     path: &Path,
     given: &SourceCrs,
     quality: &QualityOptions,
     asked: &SurfaceImport,
 ) -> Result<SurveyReport, RedesError> {
-    import_terrain(p, path, given, quality, asked, &LasOptions::default())
+    import_terrain(
+        p,
+        fuentes,
+        path,
+        given,
+        quality,
+        asked,
+        &LasOptions::default(),
+    )
 }
 
 /// [`import_survey_into`] of a `redes.topografia/1` or an ASPRS LAS cloud, with what the command
 /// line asks of the cloud (F21-06d).
 pub fn import_terrain(
     p: &mut Project,
+    fuentes: &dyn Fuentes,
     path: &Path,
     given: &SourceCrs,
     quality: &QualityOptions,
@@ -277,7 +296,7 @@ pub fn import_terrain(
         (Some(name), true) => p.surface(name),
         _ => None,
     };
-    let delivery = read_delivery(path, given, las)?;
+    let delivery = read_delivery(fuentes, path, given, las)?;
     stage_done("leer");
     let was_empty = p.is_empty();
     let (mut terrain, mut report, incoming) = terrain_from(
@@ -341,10 +360,6 @@ pub fn import_terrain(
     if was_empty {
         p.center_origin();
     }
-    p.commit(crate::base::Comando::ImportarTopografia {
-        archivo: crate::base::ImportedFile::at(path.display().to_string()),
-        superficie: Some(report.superficie.clone()),
-    });
     Ok(report)
 }
 
@@ -385,9 +400,14 @@ struct Delivery {
 
 /// A LAS cloud becomes a survey of `terreno` points and nothing else (no breaklines, boundary,
 /// holes or grid); anything else is read as `redes.topografia/1`.
-fn read_delivery(path: &Path, given: &SourceCrs, las: &LasOptions) -> Result<Delivery, RedesError> {
-    if crate::las::is_las(path) {
-        let cloud = crate::las::read_cloud(path, las, given)?;
+fn read_delivery(
+    fuentes: &dyn Fuentes,
+    path: &Path,
+    given: &SourceCrs,
+    las: &LasOptions,
+) -> Result<Delivery, RedesError> {
+    if crate::las::is_las(fuentes, path) {
+        let cloud = crate::las::read_cloud(fuentes, path, las, given)?;
         let name = path
             .file_stem()
             .map(|s| s.to_string_lossy().to_string())
@@ -418,11 +438,9 @@ fn read_delivery(path: &Path, given: &SourceCrs, las: &LasOptions) -> Result<Del
             "--clases, --paso y --datum-vertical son solo para nubes LAS; un redes.topografia/1 dice la clase de cada punto y su datum_vertical en el archivo"
         ));
     }
-    let file = std::fs::File::open(path).map_err(|e| RedesError::io(&e))?;
-    let parsed = serde_json::from_reader(std::io::BufReader::with_capacity(1 << 20, file));
+    let parsed = serde_json::from_reader(fuentes.abrir(path)?);
     let survey = checked(parsed, || {
-        let file = std::fs::File::open(path).map_err(|e| RedesError::io(&e))?;
-        declared_schema(serde_json::from_reader(std::io::BufReader::new(file)))
+        declared_schema(serde_json::from_reader(fuentes.abrir(path)?))
     })?;
     Ok(Delivery {
         file: survey,

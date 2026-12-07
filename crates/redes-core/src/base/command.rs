@@ -7,14 +7,17 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{ReglasValidacion, TerrainLook};
+use std::io::Read;
+
+use super::{DeliveryFormat, LasOptions, QualityOptions, ReglasValidacion, SourceCrs, TerrainLook};
 use crate::geom::P3;
 
 /// One change to a project, serialised as `{"op": "observar", "codigo": …}`.
 ///
 /// The review group goes through `api::Sesion::aplicar` since F15-14a; the surfaces, the rules
-/// and the terrain's look since F15-14c. The imports (F15-14d) and the models (F15-14e) are
-/// journalled with their request until their ticket moves them in.
+/// and the terrain's look since F15-14c; the imports, which read their files through the
+/// `Fuentes` port, since F15-14d. The models (F15-14e) are journalled with their request until
+/// their ticket moves them in.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Comando {
@@ -44,30 +47,62 @@ pub enum Comando {
     },
     /// Approves the project: nothing pending and nothing observed.
     AprobarProyecto,
+    /// A `redes.plan/1` delivery (D5), with the catalogues it names beside it.
     ImportarPlan {
         archivo: ImportedFile,
+        #[serde(default, skip_serializing_if = "SourceCrs::is_empty")]
+        crs: SourceCrs,
     },
+    /// The DXF Redes exported (layer `REDES_INFO`).
     ImportarDxf {
         archivo: ImportedFile,
+        #[serde(default, skip_serializing_if = "SourceCrs::is_empty")]
+        crs: SourceCrs,
     },
+    /// A `redes.topografia/1` or a classified LAS cloud into a surface (D18, F21-07).
     ImportarTopografia {
         archivo: ImportedFile,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         superficie: Option<String>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        agregar: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        sin_terrazas: bool,
+        #[serde(default, skip_serializing_if = "SourceCrs::is_empty")]
+        crs: SourceCrs,
+        #[serde(default, skip_serializing_if = "LasOptions::is_default")]
+        nube: LasOptions,
+        #[serde(default, skip_serializing_if = "QualityOptions::is_default")]
+        calidad: QualityOptions,
     },
+    /// A manufacturer's catalogue (D22) for a network, a zone of the plan or some links.
     ImportarCatalogo {
         archivo: ImportedFile,
         red: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        zona: Option<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        tramos: Vec<String>,
     },
+    /// An orthophoto (F21-03); `world` is its world file when it is not beside the image.
     ImportarOrtofoto {
         archivo: ImportedFile,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        world: Option<String>,
+        #[serde(default, skip_serializing_if = "SourceCrs::is_empty")]
+        crs: SourceCrs,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        nota: Option<String>,
     },
     /// A new delivery of the same network (D9); the tolerances are the user's, in metres.
     Reimportar {
         archivo: ImportedFile,
+        formato: DeliveryFormat,
         aceptar_bajas: bool,
         tolerancia_pos: f64,
         tolerancia_cota: f64,
+        #[serde(default, skip_serializing_if = "SourceCrs::is_empty")]
+        crs: SourceCrs,
     },
     ElegirSuperficieReferencia {
         nombre: String,
@@ -100,6 +135,19 @@ pub enum Comando {
 }
 
 impl Comando {
+    /// The file an import command reads, which `aplicar` fingerprints.
+    pub fn imported_file_mut(&mut self) -> Option<&mut ImportedFile> {
+        match self {
+            Comando::ImportarPlan { archivo, .. }
+            | Comando::ImportarDxf { archivo, .. }
+            | Comando::ImportarTopografia { archivo, .. }
+            | Comando::ImportarCatalogo { archivo, .. }
+            | Comando::ImportarOrtofoto { archivo, .. }
+            | Comando::Reimportar { archivo, .. } => Some(archivo),
+            _ => None,
+        }
+    }
+
     /// The `op` key of the JSON form.
     pub fn op(&self) -> &'static str {
         match self {
@@ -129,13 +177,13 @@ impl Comando {
 pub struct ImportedFile {
     #[serde(rename = "ruta")]
     pub path: String,
-    /// `None` until the import reads through the sources port (F15-14d).
+    /// What `aplicar` read through the sources port (F15-14d); `None` in a command not applied.
     #[serde(rename = "huella", default, skip_serializing_if = "Option::is_none")]
     pub fingerprint: Option<Fingerprint>,
 }
 
 impl ImportedFile {
-    /// The path alone, before F15-14d hands the bytes to the fingerprint.
+    /// The path alone, as a command asks for it: `aplicar` adds the fingerprint of what it read.
     pub fn at(path: impl Into<String>) -> ImportedFile {
         ImportedFile {
             path: path.into(),
@@ -159,6 +207,27 @@ impl Fingerprint {
             size: bytes.len() as u64,
             blake3: blake3::hash(bytes).to_hex().to_string(),
         }
+    }
+
+    /// The fingerprint of everything `reader` holds, read once without keeping it.
+    pub fn of_reader(reader: &mut dyn Read) -> std::io::Result<Fingerprint> {
+        let mut hasher = blake3::Hasher::new();
+        let mut buffer = vec![0u8; 1 << 16];
+        let mut size = 0u64;
+        loop {
+            let n = match reader.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(n) => n,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(e),
+            };
+            hasher.update(&buffer[..n]);
+            size += n as u64;
+        }
+        Ok(Fingerprint {
+            size,
+            blake3: hasher.finalize().to_hex().to_string(),
+        })
     }
 }
 
@@ -193,22 +262,57 @@ mod tests {
                 codigo: "CL-1".into(),
             },
             Comando::AprobarProyecto,
-            Comando::ImportarPlan { archivo: file() },
-            Comando::ImportarDxf { archivo: file() },
+            Comando::ImportarPlan {
+                archivo: file(),
+                crs: SourceCrs::default(),
+            },
+            Comando::ImportarDxf {
+                archivo: file(),
+                crs: SourceCrs {
+                    crs: Some("EPSG:32717".into()),
+                    ..SourceCrs::default()
+                },
+            },
             Comando::ImportarTopografia {
                 archivo: file(),
                 superficie: Some("proyectada".into()),
+                agregar: true,
+                sin_terrazas: true,
+                crs: SourceCrs::default(),
+                nube: LasOptions {
+                    classes: Some(vec![2, 9]),
+                    step_m: Some(0.5),
+                    thinning_rule: crate::base::ThinningRule::Lowest,
+                    exclude_overlap: true,
+                    vertical_datum: Some(crate::base::VerticalDatum::Egm2008),
+                },
+                calidad: QualityOptions {
+                    spike_m: 1.5,
+                    ..QualityOptions::default()
+                },
             },
             Comando::ImportarCatalogo {
                 archivo: file(),
                 red: "agua".into(),
+                zona: Some("Norte".into()),
+                tramos: Vec::new(),
             },
-            Comando::ImportarOrtofoto { archivo: file() },
+            Comando::ImportarOrtofoto {
+                archivo: file(),
+                world: Some("foto.pgw".into()),
+                crs: SourceCrs::default(),
+                nota: None,
+            },
             Comando::Reimportar {
                 archivo: file(),
+                formato: DeliveryFormat::Dxf,
                 aceptar_bajas: true,
                 tolerancia_pos: 0.01,
                 tolerancia_cota: 0.005,
+                crs: SourceCrs {
+                    epoch: Some(2016.4),
+                    ..SourceCrs::default()
+                },
             },
             Comando::ElegirSuperficieReferencia {
                 nombre: "terreno".into(),
@@ -280,5 +384,29 @@ mod tests {
         assert_eq!(json["ruta"], "entrega/plan.json");
         assert_eq!(json["huella"]["bytes"], 4);
         assert!(ImportedFile::at("x").fingerprint.is_none());
+    }
+
+    #[test]
+    fn the_fingerprint_of_a_reader_is_the_one_of_its_bytes() {
+        let bytes: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
+        let read = Fingerprint::of_reader(&mut bytes.as_slice()).unwrap();
+        assert_eq!(read, Fingerprint::of(&bytes));
+        assert_eq!(read.size, 200_000);
+    }
+
+    #[test]
+    fn an_import_with_nothing_declared_journals_only_its_file() {
+        let c = Comando::ImportarTopografia {
+            archivo: ImportedFile::at("t.json"),
+            superficie: None,
+            agregar: false,
+            sin_terrazas: false,
+            crs: SourceCrs::default(),
+            nube: LasOptions::default(),
+            calidad: QualityOptions::default(),
+        };
+        let json = r#"{"op":"importar_topografia","archivo":{"ruta":"t.json"}}"#;
+        assert_eq!(serde_json::to_string(&c).unwrap(), json);
+        assert_eq!(serde_json::from_str::<Comando>(json).unwrap(), c);
     }
 }

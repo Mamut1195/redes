@@ -1,23 +1,29 @@
 //! The single change channel (F15-14a, docs/25 §2.2 option 1, D46).
 //!
 //! [`aplicar`] validates a [`Comando`], applies it and journals it once; when it fails the project
-//! is left as it was. [`Sesion`] wraps it with the shared project the app draws and the undo
-//! history (F14-08). The facade names are Spanish, like docs/25 fixes them (D48).
+//! is left as it was. The imports read their files through a [`Fuentes`] port
+//! ([`aplicar_con`], F15-14d). [`Sesion`] wraps it with the shared project the app draws and the
+//! undo history (F14-08). The facade names are Spanish, like docs/25 fixes them (D48).
+
+mod imports;
 
 use std::sync::Arc;
 
 use serde::Serialize;
 
-use crate::base::Comando;
+pub use imports::{Importados, InformeImportacion};
+
+use crate::base::{Comando, ImportedFile};
 use crate::envelope::Diagnostic;
 use crate::error::{ErrorCode, RedesError};
 use crate::model::{EstadoObjeto, EstadoProyecto, Project};
 use crate::redes_err;
+use crate::sources::{Fuentes, SinFuentes};
 use crate::undo::History;
 
 /// What a command did: what the CLI puts in the envelope's `data` and the app in its status bar.
-/// Only codes, ids, states and warnings: never a computed number (D4).
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+/// Only codes, ids, states, counts and warnings: never a computed number (D4).
+#[derive(Clone, Debug, Default, Serialize)]
 pub struct Efecto {
     /// The project's revision after the command.
     pub revision: u64,
@@ -38,12 +44,42 @@ pub struct Efecto {
     pub estado_proyecto: Option<EstadoProyecto>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub avisos: Vec<Diagnostic>,
+    /// The file an import read, with its fingerprint, as the journal cites it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub archivo: Option<ImportedFile>,
+    /// What an import brought in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub importacion: Option<Importados>,
+    /// The import's full report, for the CLI's envelope; not part of the effect's JSON.
+    #[serde(skip)]
+    pub informe: Option<InformeImportacion>,
 }
 
 /// Applies `comando` to `p` and journals it in one entry. On error `p` is untouched: every
-/// operation checks before it writes.
+/// operation checks before it writes. An import needs its files: [`aplicar_con`].
 pub fn aplicar(p: &mut Project, comando: Comando) -> Result<Efecto, RedesError> {
-    let mut efecto = match &comando {
+    aplicar_con(p, comando, &SinFuentes)
+}
+
+/// [`aplicar`] with the files an import reads (F15-14d): the CLI and the app pass the disk, the
+/// tests memory. The journal entry cites the fingerprint of the file read.
+pub fn aplicar_con(
+    p: &mut Project,
+    comando: Comando,
+    fuentes: &dyn Fuentes,
+) -> Result<Efecto, RedesError> {
+    let mut efecto = if imports::is_import(&comando) {
+        imports::importar(p, comando, fuentes)?
+    } else {
+        apply_in_project(p, comando)?
+    };
+    efecto.revision = p.revision;
+    Ok(efecto)
+}
+
+/// The commands that need nothing but the project.
+fn apply_in_project(p: &mut Project, comando: Comando) -> Result<Efecto, RedesError> {
+    Ok(match &comando {
         Comando::Observar {
             codigo,
             texto,
@@ -95,9 +131,7 @@ pub fn aplicar(p: &mut Project, comando: Comando) -> Result<Efecto, RedesError> 
             journalled(p, Comando::AspectoTerreno { aspecto })
         }
         other => return Err(not_in_the_channel_yet(other)),
-    };
-    efecto.revision = p.revision;
-    Ok(efecto)
+    })
 }
 
 /// Journals a command whose arm already changed the project; it touched no object.
@@ -106,16 +140,12 @@ fn journalled(p: &mut Project, comando: Comando) -> Efecto {
     Efecto::default()
 }
 
-/// The commands journalled by their own functions until their ticket moves them here.
+/// The commands journalled by their own functions until F15-14e moves them here.
 fn not_in_the_channel_yet(comando: &Comando) -> RedesError {
-    let ticket = match comando {
-        Comando::AsignarModelo { .. } | Comando::AsignarPiezasHorneadas { .. } => "F15-14e",
-        _ => "F15-14d",
-    };
     RedesError::new(
         ErrorCode::FormatUnsupported,
         format!(
-            "el comando `{}` aún no pasa por el canal de cambios ({ticket}): use su orden de la CLI",
+            "el comando `{}` aún no pasa por el canal de cambios (F15-14e): use su orden de la CLI",
             comando.op()
         ),
     )
@@ -187,11 +217,20 @@ impl Sesion {
     /// is changed in place unless the views share it; with history it is copied, because the step
     /// is the difference against the version before (F14-08), and a refusal puts that version back.
     pub fn aplicar(&mut self, comando: Comando) -> Result<Efecto, RedesError> {
+        self.aplicar_con(comando, &SinFuentes)
+    }
+
+    /// [`Sesion::aplicar`] of a command that reads files, such as an import (F15-14d).
+    pub fn aplicar_con(
+        &mut self,
+        comando: Comando,
+        fuentes: &dyn Fuentes,
+    ) -> Result<Efecto, RedesError> {
         let Some(historial) = self.historial.as_mut() else {
-            return aplicar(Arc::make_mut(&mut self.proyecto), comando);
+            return aplicar_con(Arc::make_mut(&mut self.proyecto), comando, fuentes);
         };
         let before = Arc::clone(&self.proyecto);
-        match aplicar(Arc::make_mut(&mut self.proyecto), comando) {
+        match aplicar_con(Arc::make_mut(&mut self.proyecto), comando, fuentes) {
             Ok(efecto) => {
                 historial.record(&before, &self.proyecto);
                 Ok(efecto)

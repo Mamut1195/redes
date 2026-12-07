@@ -30,7 +30,6 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use clap::{Args, CommandFactory, Parser, Subcommand};
-use redes_core::api::catalogo::Assignment;
 use redes_core::api::escena::{Camera, Layers};
 use redes_core::api::familias::caps;
 use redes_core::api::{
@@ -1915,17 +1914,42 @@ pub(crate) fn discarded_warnings(discarded: &[String]) -> Vec<Diagnostic> {
         .collect()
 }
 
+/// The file a command line names, as the import command carries it.
+pub fn imported_file(path: &Path) -> api::ImportedFile {
+    api::ImportedFile::at(path.to_string_lossy())
+}
+
+/// An import through the change channel, reading the delivery from the disk (F15-14d).
+pub fn apply_import(p: &mut Project, comando: api::Comando) -> Result<api::Efecto, RedesError> {
+    api::aplicar_con(p, comando, &api::FuentesDisco)
+}
+
+/// An import that applied but did not report what its command reads: a bug, not the user's.
+pub fn unexpected_report(command: &str) -> Envelope {
+    Envelope::from_error(
+        command,
+        &redes_err!(Internal, "la importación no trajo su informe"),
+        "Repórtelo con la salida completa.",
+    )
+}
+
 /// With `--dry-run` the import is real but `p` is the copy `run` does not save (F12-15, F15-14b):
 /// the report (additions, discards with their reason, warnings, errors) is the same.
 fn importar(p: &mut Project, path: &Path, cmd: ImportarCmd, dry: bool) -> Envelope {
-    let (command, result) = match cmd {
+    let (command, comando) = match cmd {
         ImportarCmd::Plan { archivo, crs } => (
             "importar.plan",
-            api::importar::import_plan_from(p, &archivo, &crs.source()),
+            api::Comando::ImportarPlan {
+                archivo: imported_file(&archivo),
+                crs: crs.source(),
+            },
         ),
         ImportarCmd::Dxf { archivo, crs } => (
             "importar.dxf",
-            api::importar::import_dxf_from(p, &archivo, &crs.source()),
+            api::Comando::ImportarDxf {
+                archivo: imported_file(&archivo),
+                crs: crs.source(),
+            },
         ),
         ImportarCmd::Topografia {
             archivo,
@@ -1936,12 +1960,19 @@ fn importar(p: &mut Project, path: &Path, cmd: ImportarCmd, dry: bool) -> Envelo
             agregar,
             sin_terrazas,
         } => {
-            let asked = redes_core::api::terreno::SurfaceImport {
-                name: superficie,
-                add: agregar,
-                flip_terraces: sin_terrazas,
-            };
-            return import_survey(p, &archivo, &crs.source(), &calidad, &nube, &asked, dry);
+            return import_survey(
+                p,
+                &archivo,
+                &crs.source(),
+                &calidad,
+                &nube,
+                SurveyTarget {
+                    superficie,
+                    agregar,
+                    sin_terrazas,
+                },
+                dry,
+            );
         }
         ImportarCmd::Catalogo {
             archivo,
@@ -1949,49 +1980,61 @@ fn importar(p: &mut Project, path: &Path, cmd: ImportarCmd, dry: bool) -> Envelo
             zona,
             tramos,
         } => {
-            let assignment = match (zona, tramos.is_empty()) {
-                (Some(zona), _) => Assignment::Zona { zona },
-                (None, false) => Assignment::Tramos { codigos: tramos },
-                (None, true) => Assignment::Red,
+            let comando = api::Comando::ImportarCatalogo {
+                archivo: imported_file(&archivo),
+                red: red.clone(),
+                zona,
+                tramos,
             };
-            return import_catalogue(p, &archivo, &red, assignment, dry);
+            return import_catalogue(p, comando, &red, dry);
         }
         ImportarCmd::Reimportar(a) => return reimportar::ejecutar(p, &a, dry),
         ImportarCmd::Ortofoto {
             archivo,
             world,
             crs,
-        } => return import_orthophoto(p, path, archivo, world, &crs, dry),
+        } => {
+            let comando = api::Comando::ImportarOrtofoto {
+                archivo: imported_file(&archivo),
+                world: world.map(|w| w.to_string_lossy().into_owned()),
+                crs: crs.source(),
+                nota: None,
+            };
+            return import_orthophoto(p, path, comando, dry);
+        }
     };
-    match result {
-        Ok(rep) => Envelope::ok(command)
-            .with_diagnostics(
-                discarded_warnings(&rep.descartados)
-                    .into_iter()
-                    .chain(epoch_warnings(&rep.epoch_warnings))
-                    .collect(),
-            )
-            .with_data(json!({
-                "formato": rep.formato,
-                "nodos": rep.nodos,
-                "arcos": rep.arcos,
-                "puntos_terreno": rep.puntos_terreno,
-                "catalogos": rep.catalogos,
-                "crs": p.crs,
-                "reproyeccion": rep.reproyeccion,
-                "descartados": rep.descartados.len(),
-                "detalle_descartes": rep.descartados,
-                "avisos": rep.avisos.len(),
-                "detalle_avisos": rep.avisos,
-                "objetos_totales": p.count(),
-                "dry_run": dry,
-                "guardado": !dry,
-                "siguiente": if dry {
-                    "sin --dry-run para importar"
-                } else {
-                    "redes vista --salida vista.svg"
-                }
-            })),
+    match apply_import(p, comando).map(|e| e.informe) {
+        Ok(Some(api::InformeImportacion::Plan(rep) | api::InformeImportacion::Dxf(rep))) => {
+            Envelope::ok(command)
+                .with_diagnostics(
+                    discarded_warnings(&rep.descartados)
+                        .into_iter()
+                        .chain(epoch_warnings(&rep.epoch_warnings))
+                        .collect(),
+                )
+                .with_data(json!({
+                    "formato": rep.formato,
+                    "nodos": rep.nodos,
+                    "arcos": rep.arcos,
+                    "puntos_terreno": rep.puntos_terreno,
+                    "catalogos": rep.catalogos,
+                    "crs": p.crs,
+                    "reproyeccion": rep.reproyeccion,
+                    "descartados": rep.descartados.len(),
+                    "detalle_descartes": rep.descartados,
+                    "avisos": rep.avisos.len(),
+                    "detalle_avisos": rep.avisos,
+                    "objetos_totales": p.count(),
+                    "dry_run": dry,
+                    "guardado": !dry,
+                    "siguiente": if dry {
+                        "sin --dry-run para importar"
+                    } else {
+                        "redes vista --salida vista.svg"
+                    }
+                }))
+        }
+        Ok(_) => unexpected_report(command),
         Err(e) => {
             let code = e.code();
             let pista = match code {
@@ -2034,13 +2077,20 @@ const DATUM_HINT: &str = "Declare el mismo datum vertical (`datum_vertical`: egm
 
 const CLOUD_HINT: &str = "--clases, --paso y --datum-vertical son solo para nubes LAS: clases ASPRS de 0 a 255 separadas por comas, --paso en metros mayor que 0 sobre una nube en un CRS proyectado (docs/04).";
 
+/// The surface `importar topografia` writes and how.
+struct SurveyTarget {
+    superficie: Option<String>,
+    agregar: bool,
+    sin_terrazas: bool,
+}
+
 fn import_survey(
     p: &mut Project,
     archivo: &Path,
     given: &api::importar::SourceCrs,
     calidad: &QualityArgs,
     nube: &CloudArgs,
-    asked: &redes_core::api::terreno::SurfaceImport,
+    target: SurveyTarget,
     dry: bool,
 ) -> Envelope {
     const COMMAND: &str = "importar.topografia";
@@ -2063,8 +2113,18 @@ fn import_survey(
             );
         }
     };
-    match redes_core::api::importar::import_terrain(p, archivo, given, &options, asked, &cloud) {
-        Ok(rep) => Envelope::ok(COMMAND)
+    let adding = target.agregar;
+    let comando = api::Comando::ImportarTopografia {
+        archivo: imported_file(archivo),
+        superficie: target.superficie,
+        agregar: target.agregar,
+        sin_terrazas: target.sin_terrazas,
+        crs: given.clone(),
+        nube: cloud,
+        calidad: options,
+    };
+    match apply_import(p, comando).map(|e| e.informe) {
+        Ok(Some(api::InformeImportacion::Topografia(rep))) => Envelope::ok(COMMAND)
             .with_data(json!({
                 "topografia": rep,
                 "calidad": rep.calidad,
@@ -2091,6 +2151,7 @@ fn import_survey(
                     }))
                     .collect(),
             ),
+        Ok(_) => unexpected_report(COMMAND),
         Err(e) => {
             let code = e.code();
             let pista = match code {
@@ -2108,7 +2169,7 @@ fn import_survey(
                 ErrorCode::SurfaceMerge => {
                     "Importe la superficie entera de nuevo (sin --agregar) con todos sus puntos, o junte los dos levantamientos en un solo redes.topografia/1 con la skill (references/topografia.md)."
                 }
-                ErrorCode::TopoPoint if asked.add => {
+                ErrorCode::TopoPoint if adding => {
                     "Con --agregar, los números de punto del archivo no pueden repetir los de la superficie: renumere la ampliación en la traducción (references/topografia.md)."
                 }
                 ErrorCode::LasCompressed => {
@@ -2130,25 +2191,18 @@ fn import_survey(
     }
 }
 
-/// `redes importar ortofoto`: the image goes in through `redes_core::orthophoto`; with
-/// `--dry-run` nothing is written and the report is the same.
-fn import_orthophoto(
-    p: &mut Project,
-    path: &Path,
-    archivo: PathBuf,
-    world: Option<PathBuf>,
-    crs: &SourceCrsArgs,
-    dry: bool,
-) -> Envelope {
+/// `redes importar ortofoto`: the image goes in through `importar_ortofoto`, and the save at the
+/// end of `run` writes its tiles beside the project; with `--dry-run` nothing is written and the
+/// report is the same.
+fn import_orthophoto(p: &mut Project, path: &Path, comando: api::Comando, dry: bool) -> Envelope {
     const COMMAND: &str = "importar.ortofoto";
-    let req = redes_core::api::ortofoto::OrthoRequest {
-        image: archivo,
-        world,
-        crs: crs.source(),
-        note: None,
-    };
-    match redes_core::api::ortofoto::import_orthophoto(p, path, &req, dry) {
-        Ok(rep) => {
+    match apply_import(p, comando).map(|e| e.informe) {
+        Ok(Some(api::InformeImportacion::Ortofoto(mut rep))) => {
+            rep.file = p
+                .ortofoto
+                .as_ref()
+                .filter(|_| !dry)
+                .map(|o| api::ortofoto::file_name(path, &o.data.blake3));
             let warnings = rep
                 .warnings
                 .iter()
@@ -2174,6 +2228,7 @@ fn import_orthophoto(
                 }))
                 .with_diagnostics(warnings)
         }
+        Ok(_) => unexpected_report(COMMAND),
         Err(e) => {
             let code = e.code();
             let hint = match code {
@@ -2209,28 +2264,22 @@ fn add_synthetic_orthophoto(p: &mut Project, project: &Path, m_px: f64) -> Resul
         .unwrap_or_else(|| "proyecto".into());
     let png = project.with_file_name(format!("{stem}.ortofoto-sintetica.png"));
     redes_core::api::demos::write_synthetic(p, &png, m_px)?;
-    let req = redes_core::api::ortofoto::OrthoRequest {
-        image: png,
+    let comando = api::Comando::ImportarOrtofoto {
+        archivo: imported_file(&png),
         world: None,
         crs: api::importar::SourceCrs {
             crs: Some(p.crs.clone()),
             ..Default::default()
         },
-        note: Some(redes_core::api::demos::SYNTHETIC_NOTE.into()),
+        nota: Some(redes_core::api::demos::SYNTHETIC_NOTE.into()),
     };
-    redes_core::api::ortofoto::import_orthophoto(p, project, &req, false).map(|_| ())
+    apply_import(p, comando).map(|_| ())
 }
 
 /// `p` is already the in-memory copy when `dry` (see `run`).
-fn import_catalogue(
-    p: &mut Project,
-    archivo: &Path,
-    red: &str,
-    assignment: Assignment,
-    dry: bool,
-) -> Envelope {
+fn import_catalogue(p: &mut Project, comando: api::Comando, red: &str, dry: bool) -> Envelope {
     const COMMAND: &str = "importar.catalogo";
-    let Some(network) = redes_core::api::catalogo::Network::parse(red) else {
+    if redes_core::api::catalogo::Network::parse(red).is_none() {
         return Envelope::fail(
             COMMAND,
             vec![
@@ -2242,18 +2291,21 @@ fn import_catalogue(
                 .hint("El ingeniero dice qué red usa el catálogo; no se adivina por el material."),
             ],
         );
-    };
-    match redes_core::api::catalogo::import_catalogue(p, archivo, network, assignment) {
-        Ok(rep) => Envelope::ok(COMMAND).with_data(json!({
-            "catalogo": rep,
-            "dry_run": dry,
-            "guardado": !dry,
-            "siguiente": if dry {
-                "sin --dry-run para importar"
-            } else {
-                "redes proyecto info"
-            }
-        })),
+    }
+    match apply_import(p, comando).map(|e| e.informe) {
+        Ok(Some(api::InformeImportacion::Catalogo(rep))) => {
+            Envelope::ok(COMMAND).with_data(json!({
+                "catalogo": rep,
+                "dry_run": dry,
+                "guardado": !dry,
+                "siguiente": if dry {
+                    "sin --dry-run para importar"
+                } else {
+                    "redes proyecto info"
+                }
+            }))
+        }
+        Ok(_) => unexpected_report(COMMAND),
         Err(e) => {
             let code = e.code();
             let hint = if code == ErrorCode::CatalogueAssignment {

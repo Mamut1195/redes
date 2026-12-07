@@ -14,8 +14,8 @@
 //! - **baja** → desaparece del modelo; si tenía revisión (aprobado, observado u observaciones) no
 //!   se pierde en silencio: el informe la trae completa y [`Informe::bloqueo`] exige aceptarla.
 //!
-//! [`preparar`] no toca el proyecto (sirve al `--dry-run`); [`Preparado::aplicar`] lo sustituye y
-//! anota un único `commit` en el journal.
+//! [`preparar`] no toca el proyecto; [`Preparado::aplicar`] lo sustituye. El journal lo anota
+//! `aplicar` con el comando `reimportar` y la huella de la entrega (F15-14d).
 
 use crate::error::RedesError;
 use crate::redes_err;
@@ -23,36 +23,14 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use crate::base::{Comando, ImportedFile, Observacion};
+use crate::base::Observacion;
 use crate::diff::{self, Cambio, Clase, Presencia};
 use crate::ingest::{self, ImportReport};
 use crate::model::{Dato, EstadoObjeto, EstadoProyecto, Project};
+use crate::sources::Fuentes;
 
-/// Qué se reimporta.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Formato {
-    /// `redes.plan/1`.
-    Plan,
-    /// DXF exportado por Redes (capa `REDES_INFO`).
-    Dxf,
-}
-
-impl Formato {
-    pub fn key(self) -> &'static str {
-        match self {
-            Formato::Plan => "plan",
-            Formato::Dxf => "dxf",
-        }
-    }
-
-    /// Por la extensión del archivo: `.dxf` es DXF; lo demás, plan.
-    pub fn por_extension(archivo: &Path) -> Formato {
-        match archivo.extension().and_then(|e| e.to_str()) {
-            Some(e) if e.eq_ignore_ascii_case("dxf") => Formato::Dxf,
-            _ => Formato::Plan,
-        }
-    }
-}
+/// Qué se reimporta: en `base`, porque `reimportar` lo lleva en su comando (F15-14d).
+pub use crate::base::DeliveryFormat as Formato;
 
 /// Objeto emparejado por código cuyo diseño cambió.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -141,22 +119,12 @@ impl Informe {
 pub struct Preparado {
     pub proyecto: Project,
     pub informe: Informe,
-    archivo: ImportedFile,
-    tolerancias: diff::Opciones,
 }
 
 impl Preparado {
-    /// Sustituye el proyecto por la entrega con la revisión trasladada y anota el journal.
+    /// Sustituye el proyecto por la entrega con la revisión trasladada.
     pub fn aplicar(self, p: &mut Project) -> Informe {
-        let mut nuevo = self.proyecto;
-        nuevo.commit(Comando::Reimportar {
-            archivo: self.archivo,
-            // Applied with removals that carried a review: they were accepted.
-            aceptar_bajas: self.informe.bloqueo(false).is_some(),
-            tolerancia_pos: self.tolerancias.tolerancia_pos,
-            tolerancia_cota: self.tolerancias.tolerancia_cota,
-        });
-        *p = nuevo;
+        *p = self.proyecto;
         self.informe
     }
 }
@@ -165,6 +133,7 @@ impl Preparado {
 /// revisión. No modifica `p`.
 pub fn preparar(
     p: &Project,
+    fuentes: &dyn Fuentes,
     archivo: &Path,
     formato: Formato,
     tolerancias: &diff::Opciones,
@@ -181,8 +150,8 @@ pub fn preparar(
         ..given.clone()
     };
     let importacion = match formato {
-        Formato::Plan => ingest::import_plan_from(&mut entrega, archivo, &given)?,
-        Formato::Dxf => ingest::import_dxf_from(&mut entrega, archivo, &given)?,
+        Formato::Plan => ingest::import_plan_from(&mut entrega, fuentes, archivo, &given)?,
+        Formato::Dxf => ingest::import_dxf_from(&mut entrega, fuentes, archivo, &given)?,
     };
     conservar_biblioteca(p, &mut entrega);
 
@@ -306,31 +275,7 @@ pub fn preparar(
     Ok(Preparado {
         proyecto: nuevo,
         informe,
-        archivo: ImportedFile::at(archivo.display().to_string()),
-        tolerancias: *tolerancias,
     })
-}
-
-/// Reimporta y aplica en un paso. Error si la ingesta falla o si hay bajas con revisión y no se
-/// aceptan; en ambos casos `p` queda intacto.
-pub fn reimportar(
-    p: &mut Project,
-    archivo: &Path,
-    formato: Formato,
-    tolerancias: &diff::Opciones,
-    aceptar_bajas: bool,
-) -> Result<Informe, RedesError> {
-    let prep = preparar(
-        p,
-        archivo,
-        formato,
-        tolerancias,
-        &ingest::SourceCrs::default(),
-    )?;
-    if let Some(e) = prep.informe.bloqueo(aceptar_bajas) {
-        return Err(e);
-    }
-    Ok(prep.aplicar(p))
 }
 
 /// Estado que conserva un objeto emparejado y, si cambió su diseño, su entrada del informe.

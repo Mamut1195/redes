@@ -316,6 +316,7 @@ fn every_fitting_of_the_showcase_bakes() {
     let mut p = Project::new("vitrina", "EPSG:32717");
     redes_core::ingest::import_plan(
         &mut p,
+        &redes_core::sources::FuentesDisco,
         &repo().join("tools/blender/piloto/fittings/vitrina.plan.json"),
     )
     .unwrap();

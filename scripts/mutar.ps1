@@ -826,7 +826,7 @@ $mutaciones = @(
     @{
         Nombre = "plan-sin-catalogos"
         Archivo = "crates/redes-core/src/ingest.rs"
-        Patron = 'assign_plan_catalogues\(p, &plan, plan_dir, &mut rep\)\?;'
+        Patron = 'assign_plan_catalogues\(p, fuentes, &plan, plan_dir, &mut rep\)\?;'
         Reemplazo = 'let _ = plan_dir;'
         Destino = "catalogo"
         Prueba = "a_plan_naming_catalogues_gives_the_project_the_cli_would"
@@ -835,8 +835,8 @@ $mutaciones = @(
     @{
         Nombre = "plan-a-medias"
         Archivo = "crates/redes-core/src/ingest.rs"
-        Patron = 'let rep = import_plan_into\(&mut work, text, origin, given\)\?;'
-        Reemplazo = 'let rep = import_plan_into(p, text, origin, given)?;'
+        Patron = 'let rep = import_plan_into\(&mut work, fuentes, text, origin, given\)\?;'
+        Reemplazo = 'let rep = import_plan_into(p, fuentes, text, origin, given)?;'
         Destino = "catalogo"
         Prueba = "a_catalogue_the_plan_cannot_use_fails_the_plan_and_imports_nothing"
         Que = "dejar el plan importado a medias cuando falla un catalogo (F20-00f)"
@@ -2917,8 +2917,8 @@ $mutaciones = @(
     }
     @{
         Nombre = "terrazas-sin-bandera"
-        Archivo = "crates/redes-cli/src/main.rs"
-        Patron = 'flip_terraces: sin_terrazas,'
+        Archivo = "crates/redes-core/src/session/imports.rs"
+        Patron = 'flip_terraces: \*sin_terrazas,'
         Reemplazo = 'flip_terraces: false,'
         Prueba = "without_terraces_the_flips_are_reported_and_kept_in_the_sources"
         Paquete = "redes-cli"
@@ -3427,7 +3427,7 @@ $mutaciones = @(
     }
     @{
         Nombre = "nivelacion-igm-otra-clave"
-        Archivo = "crates/redes-core/src/terrain.rs"
+        Archivo = "crates/redes-core/src/base/delivery.rs"
         Patron = '#\[serde\(rename = "nivelacion_igm"\)\]'
         Reemplazo = '#[serde(rename = "nivelacion-igm")]'
         Destino = "topografia"
@@ -4038,13 +4038,13 @@ $mutaciones = @(
         Que = "aplicar un comando sin anotar el paso para deshacerlo (F15-14a)"
     },
     @{
-        Nombre = "reimportar-bajas-no-anotadas"
-        Archivo = "crates/redes-core/src/reimportar.rs"
-        Patron = 'aceptar_bajas: self\.informe\.bloqueo\(false\)\.is_some\(\),'
-        Reemplazo = 'aceptar_bajas: false,'
+        Nombre = "reimportar-bajas-sin-bloqueo"
+        Archivo = "crates/redes-core/src/session/imports.rs"
+        Patron = 'prepared\.informe\.bloqueo\(accept_removals\)'
+        Reemplazo = 'prepared.informe.bloqueo(true)'
         Destino = "reimportar"
         Prueba = "las_bajas_con_revision_no_se_pierden_en_silencio"
-        Que = "no anotar en el journal que se aceptaron bajas con revision (F15-14a)"
+        Que = "reimportar bajas con revision sin aceptar_bajas (F15-14a, F15-14d)"
     },
     @{
         Nombre = "huella-sin-tamano"
@@ -4053,6 +4053,54 @@ $mutaciones = @(
         Reemplazo = 'size: 0,'
         Prueba = "the_fingerprint_is_the_size_and_the_blake3_of_the_bytes"
         Que = "guardar la huella de un archivo importado sin su tamano (F15-14a, D46 P4)"
+    },
+    @{
+        Nombre = "importacion-sin-huella"
+        Archivo = "crates/redes-core/src/session/imports.rs"
+        Patron = 'archivo\.fingerprint = huellas\.of\(Path::new\(&archivo\.path\)\);'
+        Reemplazo = 'archivo.fingerprint = None;'
+        Prueba = "every_import_reads_from_memory_and_journals_the_fingerprint_of_its_bytes"
+        Que = "anotar una importacion sin la huella del archivo que leyo (F15-14d, D46 P4)"
+    },
+    @{
+        Nombre = "huella-de-otra-lectura"
+        Archivo = "crates/redes-core/src/sources.rs"
+        Patron = 'Fingerprint::of_reader\(&mut reader\)\.map_err'
+        Reemplazo = 'Fingerprint::of_reader(&mut std::io::empty()).map_err'
+        Prueba = "every_import_reads_from_memory_and_journals_the_fingerprint_of_its_bytes"
+        Que = "anotar la huella de algo que no es el archivo importado (F15-14d, D46 P4)"
+    },
+    @{
+        Nombre = "importacion-sin-contadores"
+        Archivo = "crates/redes-core/src/session/imports.rs"
+        Patron = 'importacion: Some\(counts\(&informe\)\),'
+        Reemplazo = 'importacion: None,'
+        Prueba = "the_effect_counts_what_came_in"
+        Que = "devolver el efecto de una importacion sin lo que entro (F15-14d)"
+    },
+    @{
+        Nombre = "catalogo-zona-y-tramos"
+        Archivo = "crates/redes-core/src/session/imports.rs"
+        Patron = 'match \(zona, tramos\.is_empty\(\)\) \{'
+        Reemplazo = 'match (zona, zona.is_some() || tramos.is_empty()) {'
+        Prueba = "a_catalogue_goes_to_a_zone_or_to_some_links_never_both"
+        Que = "asignar un catalogo a una zona y callar los tramos pedidos a la vez (F15-14d)"
+    },
+    @{
+        Nombre = "reimportar-tolerancia-negativa"
+        Archivo = "crates/redes-core/src/session/imports.rs"
+        Patron = 'if !\(v\.is_finite\(\) && v >= 0\.0\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_reimport_with_a_negative_or_missing_tolerance_is_refused"
+        Que = "reimportar con una tolerancia negativa o sin numero (F15-14d)"
+    },
+    @{
+        Nombre = "ortofoto-pendiente-sin-escribir"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'Some\(crate::ortho_file::store\(path, built\)\?\.file\)'
+        Reemplazo = '{ let _ = built; Some(o.data.file.clone()) }'
+        Prueba = "the_save_writes_the_tiles_an_import_left_in_memory"
+        Que = "guardar el proyecto sin escribir las teselas de la ortofoto importada (F15-14d)"
     },
     @{
         Nombre = "cli-aprobar-dry-como-aprobado"

@@ -5,7 +5,8 @@
 //! layer: it names the others and none of them names it (`tests/module_layers.rs`, D47).
 //!
 //! The root carries the document (`Project` and its objects), the envelope, the errors, the
-//! open/save pair and the change channel (`Comando`, `aplicar`, `Efecto`, `Sesion`: F15-14a, D49);
+//! open/save pair and the change channel (`Comando`, `aplicar`, `Efecto`, `Sesion`: F15-14a, D49)
+//! with the port the imports read their files through (`Fuentes`, `aplicar_con`: F15-14d);
 //! each submodule groups one area: reading (`validar`, `perfil`, `cantidades`,
 //! `acta`, `exportar`), drawing (`escena`, `terreno`, `ortofoto`), the delivered inputs
 //! (`importar`, `catalogo`, `reimportar`, `diferencias`, `crs`), the piece library
@@ -14,7 +15,9 @@
 //! keep their own names (D48).
 
 pub use crate::VERSION;
-pub use crate::base::{Comando, Fingerprint, ImportedFile, Observacion, ReglasValidacion};
+pub use crate::base::{
+    Comando, DeliveryFormat, Fingerprint, ImportedFile, Observacion, ReglasValidacion,
+};
 pub use crate::envelope::{
     Diagnostic, ENGINE_VERSION, ENVELOPE_SCHEMA, Envelope, Severity, exit, exit_for,
 };
@@ -28,7 +31,8 @@ pub use crate::model::{
 pub use crate::project_io::{find_upwards, load as abrir, save as guardar, store_pyramid_cache};
 pub use crate::redes_err;
 pub use crate::revision::ErrorRevision;
-pub use crate::session::{Efecto, Sesion, aplicar};
+pub use crate::session::{Efecto, Importados, InformeImportacion, Sesion, aplicar, aplicar_con};
+pub use crate::sources::{Fuentes, FuentesDisco, FuentesMemoria, Lectura};
 pub use crate::undo::History;
 
 /// The project's own checks against the rules the user brings (D4: nothing is computed).
@@ -154,28 +158,33 @@ pub mod terreno {
     }
 }
 
-/// The orthophoto: import, tile file and selection by distance (F21-03).
+/// The orthophoto: its report, tile file and selection by distance (F21-03); it is imported with
+/// `Comando::ImportarOrtofoto`.
 pub mod ortofoto {
-    pub use crate::ortho_file::{OrthoStore, PhotoTile, Rgba, RgbaImage, SLOT_PX, halve};
+    pub use crate::ortho_file::{
+        OrthoStore, PhotoTile, Rgba, RgbaImage, SLOT_PX, file_name, halve,
+    };
     pub use crate::ortho_lod::{
         PhotoView, SLOT_BYTES, index_cells, index_size, order_for_loading, photo_slots,
         select_photo_tiles,
     };
-    pub use crate::orthophoto::{OrthoRequest, PhotoSettings, WARNING_CODES, import_orthophoto};
+    pub use crate::orthophoto::{OrthoReport, PhotoSettings, WARNING_CODES};
 }
 
-/// What other applications deliver: plan, own DXF, survey and LAS cloud (D5, D18).
+/// What other applications deliver: plan, own DXF, survey and LAS cloud (D5, D18). They go in
+/// as `Comando`s through `aplicar_con` (F15-14d); this module carries what those commands ask.
 pub mod importar {
-    pub use crate::ingest::{EPOCH_MIX, SourceCrs, import_dxf_from, import_plan, import_plan_from};
+    pub use crate::ingest::{EPOCH_MIX, ImportReport, SourceCrs};
     pub use crate::las::{LasOptions, ThinningRule};
-    pub use crate::survey::{WARNING_CODES, import_survey, import_terrain, on_import_stage};
+    pub use crate::survey::{SurveyReport, WARNING_CODES, on_import_stage};
 }
 
-/// The manufacturer's catalogue `redes.catalogo/1` (D22).
+/// The manufacturer's catalogue `redes.catalogo/1` (D22), imported with
+/// `Comando::ImportarCatalogo`.
 pub mod catalogo {
     pub use crate::catalogue::{
-        AssignedCatalogue, Assignment, NO_MANUFACTURER_SPEC, Network, catalogue_of_link,
-        catalogue_of_node, check_declared_network, import_catalogue, parse_catalogue,
+        AssignedCatalogue, Assignment, CatalogueReport, NO_MANUFACTURER_SPEC, Network,
+        catalogue_of_link, catalogue_of_node, check_declared_network, parse_catalogue,
     };
 }
 

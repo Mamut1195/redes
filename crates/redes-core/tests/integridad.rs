@@ -31,7 +31,8 @@ fn project(objects: Vec<Value>, name: &str) -> Project {
     let path = scratch(&format!("{name}.plan.json"));
     std::fs::write(&path, plan.to_string()).unwrap();
     let mut p = Project::new(name, "EPSG:32717");
-    let rep = redes_core::ingest::import_plan(&mut p, &path).unwrap();
+    let rep =
+        redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &path).unwrap();
     assert!(rep.descartados.is_empty(), "{:?}", rep.descartados);
     p
 }
@@ -321,7 +322,14 @@ fn a_change_of_slope_is_judged_like_a_turn_in_plan() {
         ],
         "vertical",
     );
-    import_catalogue(&mut p, &pvc_catalogue(), Network::Agua, Assignment::Red).unwrap();
+    import_catalogue(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &pvc_catalogue(),
+        Network::Agua,
+        Assignment::Red,
+    )
+    .unwrap();
     let found = findings(&p, "cambio_direccion");
     assert_eq!(found.len(), 1, "{found:?}");
     let h = &found[0];
@@ -385,9 +393,17 @@ fn a_turn_at_a_valve_is_judged_and_one_inside_a_manhole_is_not() {
         ],
         "valvula",
     );
-    import_catalogue(&mut p, &pvc_catalogue(), Network::Agua, Assignment::Red).unwrap();
     import_catalogue(
         &mut p,
+        &redes_core::sources::FuentesDisco,
+        &pvc_catalogue(),
+        Network::Agua,
+        Assignment::Red,
+    )
+    .unwrap();
+    import_catalogue(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
         &pvc_catalogue(),
         Network::Saneamiento,
         Assignment::Red,

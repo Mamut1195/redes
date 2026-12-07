@@ -39,64 +39,9 @@ impl HasPosition for SurfacePoint {
     }
 }
 
-/// Reference surface of the heights (F17-12). Redes never converts between them.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum VerticalDatum {
-    #[serde(rename = "egm2008")]
-    Egm2008,
-    #[serde(rename = "egm96")]
-    Egm96,
-    #[serde(rename = "elipsoidal")]
-    Ellipsoidal,
-    /// Ecuador's national levelling network (IGM, La Libertad tide gauge), D29.
-    #[serde(rename = "nivelacion_igm")]
-    IgmLevelling,
-    #[default]
-    #[serde(rename = "no_declarado")]
-    Undeclared,
-}
-
-impl VerticalDatum {
-    /// Every datum, in the order the schema and the skill list them.
-    pub const ALL: [VerticalDatum; 5] = [
-        VerticalDatum::Egm2008,
-        VerticalDatum::Egm96,
-        VerticalDatum::Ellipsoidal,
-        VerticalDatum::IgmLevelling,
-        VerticalDatum::Undeclared,
-    ];
-
-    pub fn key(self) -> &'static str {
-        match self {
-            VerticalDatum::Egm2008 => "egm2008",
-            VerticalDatum::Egm96 => "egm96",
-            VerticalDatum::Ellipsoidal => "elipsoidal",
-            VerticalDatum::IgmLevelling => "nivelacion_igm",
-            VerticalDatum::Undeclared => "no_declarado",
-        }
-    }
-    pub fn label(self) -> &'static str {
-        match self {
-            VerticalDatum::Egm2008 => "ortométrico EGM2008",
-            VerticalDatum::Egm96 => "ortométrico EGM96",
-            VerticalDatum::Ellipsoidal => "elipsoidal WGS 84",
-            VerticalDatum::IgmLevelling => "nivelación IGM (La Libertad)",
-            VerticalDatum::Undeclared => "no declarado",
-        }
-    }
-    pub fn is_declared(self) -> bool {
-        self != VerticalDatum::Undeclared
-    }
-
-    /// The keys as messages list them: `egm2008, …, nivelacion_igm o no_declarado`.
-    pub fn keys_listed() -> String {
-        let keys: Vec<&str> = Self::ALL.iter().map(|d| d.key()).collect();
-        match keys.split_last() {
-            Some((last, rest)) => format!("{} o {last}", rest.join(", ")),
-            None => String::new(),
-        }
-    }
-}
+/// Reference surface of the heights (F17-12): in `base`, since an import command carries it
+/// (F15-14d).
+pub use crate::base::VerticalDatum;
 
 /// What a survey point is for. The class comes from the translation (D18): the app never
 /// reclassifies a point.

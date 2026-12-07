@@ -738,9 +738,10 @@ y después, `revision: conservada|reiniciada` y los `cambios` por campo, como en
 `--dry-run` hace todo en memoria y devuelve el mismo informe (con la revisión como quedaría) sin
 escribir. Un error de la entrega (`E_FMT_*`, `E_CRS`) no toca el proyecto.
 
-Se anota una única entrada en el journal con el pedido: `{"op": "reimportar", "archivo": {"ruta":
-"plan-v2.json"}, "aceptar_bajas": false, "tolerancia_pos": 0.01, "tolerancia_cota": 0.001}`, y la
-revisión del proyecto sube en uno; las altas, bajas, cambiados y reiniciados van en el sobre. Un proyecto
+Se anota una única entrada en el journal con el pedido y la huella de la entrega leída (F15-14d,
+D55): `{"op": "reimportar", "archivo": {"ruta": "plan-v2.json", "huella": {"bytes": 2310,
+"blake3": "…"}}, "formato": "plan", "aceptar_bajas": false, "tolerancia_pos": 0.01,
+"tolerancia_cota": 0.001}`, y la revisión del proyecto sube en uno; las altas, bajas, cambiados y reiniciados van en el sobre. Un proyecto
 **aprobado** pasa a `en_revision` si cambió el diseño. Se conservan el terreno (salvo que la entrega
 traiga uno), el entorno, la biblioteca y el modelo 3D asignado con `biblioteca aplicar` (y sus datos
 con fuente `modelo:<id>`); si el modelo movía los extremos de los tramos a sus anclas, vuelva a
@@ -774,6 +775,13 @@ el texto es obligatorio (`E_ARG_MISSING`).
   `--cerrar-todas "texto"` se cierran todas en el mismo comando y se aprueba. `reabrir` con
   abiertas también falla. Cerrar una ya cerrada da `E_STATE_OBS_CERRADA`; un id que no existe,
   `E_STATE_NOT_FOUND`.
+- Cada `redes importar …` es también un comando del canal (F15-14d, D55): el journal guarda una
+  entrada por importación con lo que pidió la orden (`--crs`, `--superficie`, `--zona`…; lo que va
+  por omisión no se escribe) y la huella del archivo leído, su tamaño y su BLAKE3:
+  `{"op": "importar_plan", "archivo": {"ruta": "plan.json", "huella": {"bytes": 18234, "blake3":
+  "…"}}}`. Así se puede decir de qué entrega sale un `.redes`. Un plan que nombra catálogos es
+  una sola entrada. La ortofoto se divide en teselas en memoria y las teselas se escriben al guardar, junto al
+  `.redes`; con `--dry-run` no se escribe nada.
 - El journal guarda el comando completo (`redes.project/9`, F15-14a): `{"op": "observar",
   "codigo": "CL-014", "texto": "…", "ubicacion": {…}}`, `{"op": "cerrar_observacion", "codigo":
   "CL-014", "id": 1, "texto": "…"}`, `{"op": "aprobar_objeto", "codigo": "CL-014",

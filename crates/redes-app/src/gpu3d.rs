@@ -2627,7 +2627,6 @@ mod tests {
 
     /// The hill with an orthophoto at 1 m/px over all of it: red west of x = 100, blue east.
     fn photographed_hill(name: &str) -> std::sync::Arc<redes_core::api::Project> {
-        use redes_core::api::ortofoto::{OrthoRequest, import_orthophoto};
         let dir =
             std::env::temp_dir().join(format!("redes-gpu-orto-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -2648,17 +2647,20 @@ mod tests {
         const LOCAL_UTM: &str = "+proj=utm +zone=17 +south +datum=WGS84";
         let mut p = (*hill()).clone();
         p.crs = LOCAL_UTM.into();
-        let req = OrthoRequest {
-            image: png,
+        let comando = redes_core::api::Comando::ImportarOrtofoto {
+            archivo: redes_core::api::ImportedFile::at(png.to_string_lossy()),
             world: None,
             crs: redes_core::api::importar::SourceCrs {
                 crs: Some(LOCAL_UTM.into()),
                 ..Default::default()
             },
-            note: None,
+            nota: None,
         };
-        import_orthophoto(&mut p, &dir.join("colina.redes"), &req, false).unwrap();
-        std::sync::Arc::new(p)
+        redes_core::api::aplicar_con(&mut p, comando, &redes_core::api::FuentesDisco).unwrap();
+        // The tiles are written by the save; the views read them from the file it opens.
+        let path = dir.join("colina.redes");
+        redes_core::api::guardar(&p, &path).unwrap();
+        std::sync::Arc::new(redes_core::api::abrir(&path).unwrap())
     }
 
     /// F21-03: the photo lies on the terrain where its world file says, over the terrain's

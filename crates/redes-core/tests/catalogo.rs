@@ -212,12 +212,33 @@ fn foreign_fields_and_other_versions_are_refused() {
 #[test]
 fn the_project_keeps_one_catalogue_per_network_and_material_with_its_source() {
     let mut p = Project::new("t", "EPSG:32717");
-    let rep = import_catalogue(&mut p, &demo(PVC), Network::Agua, Assignment::Red).unwrap();
+    let rep = import_catalogue(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &demo(PVC),
+        Network::Agua,
+        Assignment::Red,
+    )
+    .unwrap();
     assert!(!rep.reemplaza);
     assert_eq!(rep.tubos, 16);
     assert_eq!(rep.sin_dato["sdr"], 16, "declared gaps are reported");
-    import_catalogue(&mut p, &demo(PEAD), Network::Agua, Assignment::Red).unwrap();
-    import_catalogue(&mut p, &demo(PVC), Network::Saneamiento, Assignment::Red).unwrap();
+    import_catalogue(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &demo(PEAD),
+        Network::Agua,
+        Assignment::Red,
+    )
+    .unwrap();
+    import_catalogue(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &demo(PVC),
+        Network::Saneamiento,
+        Assignment::Red,
+    )
+    .unwrap();
     assert_eq!(p.catalogos.len(), 3);
     assert_eq!(
         p.fuentes.iter().filter(|f| f.formato == "catalogo").count(),
@@ -266,6 +287,7 @@ fn a_rejected_catalogue_leaves_the_project_untouched() {
     assert!(
         import_catalogue(
             &mut p,
+            &redes_core::sources::FuentesDisco,
             &tempfile("roto.json", &v),
             Network::Agua,
             Assignment::Red
@@ -330,7 +352,8 @@ fn row_of_links(zones: Value) -> Project {
     });
     let mut p = Project::new("fila", "EPSG:32717");
     let path = tempfile(&format!("plan-{}.json", unique()), &plan);
-    let rep = redes_core::ingest::import_plan(&mut p, &path).unwrap();
+    let rep =
+        redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &path).unwrap();
     assert!(rep.descartados.is_empty(), "{:?}", rep.descartados);
     p
 }
@@ -352,7 +375,14 @@ fn pvc_by(manufacturer: &str) -> PathBuf {
 }
 
 fn assign(p: &mut Project, file: &Path, assignment: Assignment) {
-    import_catalogue(p, file, Network::Agua, assignment).unwrap();
+    import_catalogue(
+        p,
+        &redes_core::sources::FuentesDisco,
+        file,
+        Network::Agua,
+        assignment,
+    )
+    .unwrap();
 }
 
 fn tramos(codes: &[&str]) -> Assignment {
@@ -506,7 +536,14 @@ fn an_assignment_that_does_not_fit_the_project_is_refused() {
     let mut p = row_of_links(json!([{ "nombre": "Alta", "codigos": ["TB-03"] }]));
     let refused = |p: &mut Project, file: &Path, a: Assignment| {
         let before = p.revision;
-        let err = import_catalogue(p, file, Network::Agua, a).unwrap_err();
+        let err = import_catalogue(
+            p,
+            &redes_core::sources::FuentesDisco,
+            file,
+            Network::Agua,
+            a,
+        )
+        .unwrap_err();
         assert!(
             err.to_string().starts_with("E_CATALOGO_ASIGNACION:"),
             "{err}"
@@ -529,8 +566,14 @@ fn an_assignment_that_does_not_fit_the_project_is_refused() {
             .to_string()
             .contains("TB-99 no existe")
     );
-    let err =
-        import_catalogue(&mut p, &demo(PVC), Network::Saneamiento, tramos(&["TB-01"])).unwrap_err();
+    let err = import_catalogue(
+        &mut p,
+        &redes_core::sources::FuentesDisco,
+        &demo(PVC),
+        Network::Saneamiento,
+        tramos(&["TB-01"]),
+    )
+    .unwrap_err();
     assert!(
         err.to_string().contains("no es de la red de saneamiento"),
         "{err}"
@@ -597,7 +640,9 @@ fn a_plan_naming_catalogues_gives_the_project_the_cli_would() {
     ]);
     let plan = plan_naming_catalogues(zones.clone(), &[("TB-02", &pead), ("U3", &pead)]);
     let mut by_plan = Project::new("fila", "EPSG:32717");
-    let rep = redes_core::ingest::import_plan(&mut by_plan, &plan).unwrap();
+    let rep =
+        redes_core::ingest::import_plan(&mut by_plan, &redes_core::sources::FuentesDisco, &plan)
+            .unwrap();
     assert_eq!(rep.catalogos, 2, "{:?}", rep.avisos);
 
     let bare = zones
@@ -609,11 +654,20 @@ fn a_plan_naming_catalogues_gives_the_project_the_cli_would() {
     let plain = plan_naming_catalogues(json!(bare), &[]);
     // The codes go in the order the plan lists its objects (U3, a node, before TB-02).
     let mut by_cli = Project::new("fila", "EPSG:32717");
-    redes_core::ingest::import_plan(&mut by_cli, &plain).unwrap();
+    redes_core::ingest::import_plan(&mut by_cli, &redes_core::sources::FuentesDisco, &plain)
+        .unwrap();
     let dir = plan.parent().unwrap();
-    import_catalogue(&mut by_cli, &dir.join(&pvc), Network::Agua, zona("Alta")).unwrap();
     import_catalogue(
         &mut by_cli,
+        &redes_core::sources::FuentesDisco,
+        &dir.join(&pvc),
+        Network::Agua,
+        zona("Alta"),
+    )
+    .unwrap();
+    import_catalogue(
+        &mut by_cli,
+        &redes_core::sources::FuentesDisco,
         &dir.join(&pead),
         Network::Agua,
         tramos(&["U3", "TB-02"]),
@@ -658,7 +712,9 @@ fn a_catalogue_the_plan_cannot_use_fails_the_plan_and_imports_nothing() {
         let plan = plan_naming_catalogues(zones, &named);
         let mut p = Project::new("fila", "EPSG:32717");
         let before = serde_json::to_value(&p).unwrap();
-        let err = redes_core::ingest::import_plan(&mut p, &plan).unwrap_err();
+        let err =
+            redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &plan)
+                .unwrap_err();
         assert!(err.to_string().starts_with(code), "{code}: {err}");
         assert_eq!(
             serde_json::to_value(&p).unwrap(),
@@ -687,7 +743,8 @@ fn zones_travel_in_the_dxf_and_come_back_the_same() {
     ));
     redes_core::export::export_dxf(&p, &dxf).unwrap();
     let mut back = Project::new("vuelta", "EPSG:32717");
-    let rep = redes_core::ingest::import_dxf(&mut back, &dxf).unwrap();
+    let rep = redes_core::ingest::import_dxf(&mut back, &redes_core::sources::FuentesDisco, &dxf)
+        .unwrap();
     assert!(rep.descartados.is_empty(), "{:?}", rep.descartados);
     assert_eq!(back.zonas, p.zonas);
 }
@@ -751,7 +808,8 @@ fn the_plan_declares_zones_by_codes_or_polygon_and_never_both() {
         });
         let mut p = Project::new("z", "EPSG:32717");
         let path = tempfile(&format!("zonas-{}.json", unique()), &v);
-        redes_core::ingest::import_plan(&mut p, &path).map(|rep| (p, rep))
+        redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &path)
+            .map(|rep| (p, rep))
     };
     let both = plan(
         json!([{ "nombre": "X", "codigos": ["A"], "poligono": [[E0, N0], [E0 + 1.0, N0], [E0, N0 + 1.0]] }]),

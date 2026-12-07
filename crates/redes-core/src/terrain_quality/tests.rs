@@ -91,7 +91,13 @@ impl Fixture {
             std::env::temp_dir().join(format!("redes-calidad-{tag}-{}.json", std::process::id()));
         std::fs::write(&path, self.json()).unwrap();
         let mut p = Project::new("calidad", "EPSG:32717");
-        let report = crate::survey::import_survey_with(&mut p, &path, &Default::default(), opts);
+        let report = crate::survey::import_survey_with(
+            &mut p,
+            &crate::sources::FuentesDisco,
+            &path,
+            &Default::default(),
+            opts,
+        );
         let _ = std::fs::remove_file(&path);
         report.expect("the fixture imports")
     }

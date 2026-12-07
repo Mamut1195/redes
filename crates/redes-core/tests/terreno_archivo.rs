@@ -19,7 +19,8 @@ fn bench_project(points: usize, links: usize, dir: &std::path::Path) -> Project 
     let plan = dir.join("red.json");
     std::fs::write(&plan, demo_terrain::bench_network_plan(links)).unwrap();
     let mut p = Project::new("Banco terreno", SITE_CRS);
-    redes_core::ingest::import_plan(&mut p, &plan).expect("imports the network");
+    redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &plan)
+        .expect("imports the network");
     let input = demo_terrain::bench_survey(points, BENCH_SEED).tin_input();
     p.terrain = Some(
         Terrain::triangulate("banco", VerticalDatum::Egm2008, input)

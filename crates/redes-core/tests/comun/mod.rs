@@ -11,6 +11,28 @@ use redes_core::api::{Comando, History, Sesion};
 use redes_core::model::Project;
 use redes_core::view::{Camera, Layers, Opciones, build_opts};
 
+/// A new delivery through the change channel, read from the disk, as `importar reimportar` does
+/// (F15-14d): one journal entry with the fingerprint of the file.
+pub fn reimport_plan(
+    p: &mut Project,
+    ruta: &std::path::Path,
+    opciones: &redes_core::diff::Opciones,
+    aceptar_bajas: bool,
+) -> Result<redes_core::reimportar::Informe, redes_core::api::RedesError> {
+    let comando = Comando::Reimportar {
+        archivo: redes_core::api::ImportedFile::at(ruta.to_string_lossy()),
+        formato: redes_core::api::DeliveryFormat::Plan,
+        aceptar_bajas,
+        tolerancia_pos: opciones.tolerancia_pos,
+        tolerancia_cota: opciones.tolerancia_cota,
+        crs: Default::default(),
+    };
+    match redes_core::api::aplicar_con(p, comando, &redes_core::api::FuentesDisco)?.informe {
+        Some(redes_core::api::InformeImportacion::Reimportar(informe)) => Ok(*informe),
+        other => panic!("a reimport reports itself: {other:?}"),
+    }
+}
+
 /// Plan `redes.plan/1` de una red en peine: filas de 200 pozos unidas por colectores, con soleras
 /// declaradas. `tramos` es aproximado (se redondea a filas completas). No hay azar: el mismo
 /// `tramos` da siempre los mismos bytes, así que el banco es reproducible entre máquinas.
@@ -59,7 +81,8 @@ pub fn proyecto(tramos: usize) -> Project {
     let ruta = temporal(&format!("plan-p-{tramos}-{call}.json"));
     std::fs::write(&ruta, plan_sintetico(tramos)).unwrap();
     let mut p = Project::new("Sintetica", "EPSG:32717");
-    redes_core::ingest::import_plan(&mut p, &ruta).expect("importa");
+    redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &ruta)
+        .expect("importa");
     let _ = std::fs::remove_file(&ruta);
     p
 }
@@ -168,7 +191,8 @@ pub fn banco(tramos: usize) -> (BTreeMap<&'static str, f64>, GpuMesh) {
 
     let mut p = Project::new("Sintetica", "EPSG:32717");
     let t0 = Instant::now();
-    let rep = redes_core::ingest::import_plan(&mut p, &ruta).expect("importa");
+    let rep = redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &ruta)
+        .expect("importa");
     t.insert("ingesta", ms(t0));
     assert!(rep.descartados.is_empty(), "{:?}", rep.descartados);
     let vivos = p.links.iter().filter(|l| !l.deleted).count();
@@ -202,14 +226,7 @@ pub fn banco(tramos: usize) -> (BTreeMap<&'static str, f64>, GpuMesh) {
     assert_eq!(abierto.links.len(), p.links.len());
 
     let t0 = Instant::now();
-    redes_core::reimportar::reimportar(
-        &mut p,
-        &ruta,
-        redes_core::reimportar::Formato::Plan,
-        &redes_core::diff::Opciones::default(),
-        false,
-    )
-    .expect("reimporta");
+    reimport_plan(&mut p, &ruta, &redes_core::diff::Opciones::default(), false).expect("reimporta");
     t.insert("reimportar", ms(t0));
 
     t.insert("copia", copy_ms(&p, 9));

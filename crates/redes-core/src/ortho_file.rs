@@ -440,6 +440,15 @@ pub struct BuiltPyramid {
     pub hash: blake3::Hash,
 }
 
+impl std::fmt::Debug for BuiltPyramid {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BuiltPyramid")
+            .field("hash", &self.hash.to_hex().as_str())
+            .field("tiles", &self.payloads.len())
+            .finish()
+    }
+}
+
 impl BuiltPyramid {
     pub fn file_bytes(&self) -> u64 {
         (HEADER_BYTES + self.index.to_bytes().len()) as u64
@@ -619,6 +628,20 @@ pub fn halve(image: &RgbaImage) -> RgbaImage {
         }
     }
     out
+}
+
+/// What the project cites of a pyramid not saved yet: the save names its file after the
+/// `.redes` it writes.
+pub fn unsaved_ref(built: &BuiltPyramid) -> OrthoDataRef {
+    let hex = built.hash.to_hex().to_string();
+    OrthoDataRef {
+        format: ORTHO_FORMAT.into(),
+        file: file_name(Path::new(""), &hex),
+        blake3: hex,
+        levels: built.index.levels.len() as u32,
+        tiles: built.index.tile_count() as u32,
+        bytes: built.file_bytes(),
+    }
 }
 
 /// Writes the pyramid beside `project` (unless that content is there already) and returns what

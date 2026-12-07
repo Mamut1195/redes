@@ -38,7 +38,8 @@ fn project(objects: Vec<Value>, name: &str) -> Project {
     let path = scratch(&format!("{name}.plan.json"));
     std::fs::write(&path, plan.to_string()).unwrap();
     let mut p = Project::new(name, "EPSG:32717");
-    let rep = redes_core::ingest::import_plan(&mut p, &path).unwrap();
+    let rep =
+        redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &path).unwrap();
     assert!(rep.descartados.is_empty(), "{:?}", rep.descartados);
     p
 }
@@ -72,7 +73,14 @@ fn findings(p: &Project) -> Vec<Hallazgo> {
 }
 
 fn assign(p: &mut Project, file: &Path) {
-    import_catalogue(p, file, Network::Agua, Assignment::Red).unwrap();
+    import_catalogue(
+        p,
+        &redes_core::sources::FuentesDisco,
+        file,
+        Network::Agua,
+        Assignment::Red,
+    )
+    .unwrap();
 }
 
 /// The PVC demo catalogue with a joint deflection declared for the fixture (the real sheet does

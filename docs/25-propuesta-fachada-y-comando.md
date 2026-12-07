@@ -186,6 +186,12 @@ Una importación lee archivos (hasta 50 M puntos o 600 MP de ortofoto). Dos mane
 El consejo recomienda **a)**: deja el journal legible y cierra F15-08b solo para los adaptadores que
 lo necesitan (topografía, ortofoto, LAS).
 
+**Hecho en F15-14d (06/12, D55):** a) con `api::aplicar_con(proyecto, comando, fuentes)`. El trait
+`Fuentes` abre un archivo desde el principio (`abrir`, con `Seek` para LAS y TIFF) y dice si existe
+(`existe`, para el world file junto a la imagen); la huella del archivo principal se toma al abrirlo.
+Cada comando lleva todo lo que pide su orden, sin `op` nuevos. La ortofoto ya no escribe al
+importarse: sus teselas las escribe el guardado.
+
 ---
 
 ## 3. Plan de migración

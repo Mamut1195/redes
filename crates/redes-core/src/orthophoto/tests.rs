@@ -1,4 +1,86 @@
 use super::*;
+use crate::sources::{FuentesDisco, FuentesMemoria};
+
+/// The import as the CLI runs it: read from the disk and, unless `dry`, its tiles written beside
+/// `project` as the save does, then opened from there.
+fn import_orthophoto(
+    p: &mut Project,
+    project: &Path,
+    req: &OrthoRequest,
+    dry: bool,
+) -> Result<OrthoReport, RedesError> {
+    if dry {
+        return super::import_orthophoto(&mut p.clone(), &FuentesDisco, req);
+    }
+    let mut report = super::import_orthophoto(p, &FuentesDisco, req)?;
+    let photo = p.ortofoto.as_mut().expect("imported");
+    let built = photo.pending.take().expect("tiles not saved yet");
+    photo.data = ortho_file::store(project, &built)?;
+    photo.open_beside(project);
+    report.file = Some(photo.data.file.clone());
+    Ok(report)
+}
+
+fn world_file_beside(image: &Path) -> Option<PathBuf> {
+    super::world_file_beside(&FuentesDisco, image)
+}
+
+fn read_geotiff_tags(path: &Path) -> Result<GeoTiffTags, RedesError> {
+    super::read_geotiff_tags(&FuentesDisco, path)
+}
+
+#[test]
+fn an_orthophoto_imports_from_memory_without_the_disk() {
+    let mut png = Vec::new();
+    image::RgbaImage::from_pixel(4, 4, image::Rgba([10, 20, 30, 255]))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    let fuentes = FuentesMemoria::new()
+        .con("entrega/foto.png", png)
+        .con("entrega/foto.pgw", "1\n0\n0\n-1\n500000.5\n9800000.5\n");
+    let mut p = Project::new("orto", "EPSG:32717");
+    let req = request(Path::new("entrega/foto.png"), Some("EPSG:32717"));
+    let report = super::import_orthophoto(&mut p, &fuentes, &req).unwrap();
+    assert_eq!((report.width_px, report.height_px), (4, 4));
+    assert_eq!(report.georeference, "world file foto.pgw");
+    assert!(report.file.is_none(), "nothing is written by the import");
+    let photo = p.ortofoto.as_ref().unwrap();
+    assert!(photo.pending.is_some() && photo.store.is_none());
+    assert_eq!(photo.data.blake3.len(), 64);
+}
+
+#[test]
+fn the_save_writes_the_tiles_an_import_left_in_memory() {
+    let mut png = Vec::new();
+    image::RgbaImage::from_pixel(4, 4, image::Rgba([10, 20, 30, 255]))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    let fuentes = FuentesMemoria::new()
+        .con("foto.png", png)
+        .con("foto.pgw", "1\n0\n0\n-1\n500000.5\n9800000.5\n");
+    let mut p = Project::new("orto", "EPSG:32717");
+    super::import_orthophoto(
+        &mut p,
+        &fuentes,
+        &request(Path::new("foto.png"), Some("EPSG:32717")),
+    )
+    .unwrap();
+    let path = temp_dir("guardar-pendiente").join("p.redes");
+    crate::project_io::save(&p, &path).unwrap();
+    let hash = p.ortofoto.as_ref().unwrap().data.blake3.clone();
+    assert!(
+        ortho_file::path_beside(&path, &hash).is_file(),
+        "the save wrote the tiles"
+    );
+    let opened = crate::project_io::load(&path).unwrap();
+    let photo = opened.ortofoto.as_ref().unwrap();
+    assert!(
+        photo.store.is_some() && photo.problem.is_none(),
+        "{:?}",
+        photo.problem
+    );
+    assert_eq!(photo.data.file, ortho_file::file_name(&path, &hash));
+}
 
 fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("redes-ortofoto-{name}-{}", std::process::id()));
