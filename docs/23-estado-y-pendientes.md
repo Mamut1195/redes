@@ -726,7 +726,7 @@ Por dónde seguir mañana:
    importaciones por `api::aplicar_con`/`Sesion::aplicar_con` con el puerto `sources::Fuentes`
    (disco en la CLI y la app, memoria en las pruebas), una entrada por importación con la huella del
    archivo leído, teselas de la ortofoto escritas al guardar y la ingesta sin rutas (F15-08b, parte de
-   ingesta); D55 **pendiente de ratificar por el usuario**; coste de la huella en docs/21 §4.31. Siguen
+   ingesta); D55 **ratificada por el usuario (06/12)**; coste de la huella en docs/21 §4.31. Siguen
    **14e** (`asignar_modelo`;
    P1: el anclaje de `biblioteca::anclar_conexiones` pasa a ser solo de dibujo) y **14f** (lote
    `redes aplicar --comandos`), y luego F15-13d. **F15-11c hecho (06/12)**: `densidad` opcional
