@@ -943,7 +943,7 @@ pone la cámara encima o al costado del tubo y `--distancia 25` la aleja o acerc
 Un agente que revisa cuarenta pozos no hace cuarenta llamadas: escribe un lote `redes.comandos/1`
 y lo aplica de una vez. El lote es **todo o nada**: los comandos se aplican en orden sobre una
 copia y, si uno falla, no se escribe nada (el `.redes` queda idéntico, byte a byte, con su
-revisión) y el sobre dice cuál falló y por qué (D58, pendiente de ratificar).
+revisión) y el sobre dice cuál falló y por qué (D58, ratificada por el usuario (07/12)).
 
 ```json
 {
