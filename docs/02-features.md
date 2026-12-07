@@ -40,7 +40,7 @@ se apoya. El catálogo completo de códigos está en §12.3.
 | Salida | DXF, GeoJSON, glTF, perfil, vista SVG, acta, comparar entregas | 7 formatos | [§11](#11-salida) |
 | CLI para agentes | sobre JSON, `esquema`, órdenes, códigos, variables de entorno | 43 órdenes · 102 códigos (79 `E_*`, 23 `W_*`) | [§12](#12-cli-para-agentes) |
 | Skills | `redes-ingesta`, `redes-catalogo`, `redes-modelado` | 3 | [§13](#13-skills) |
-| Proyecto y calidad | formato `.redes`, demos, paquete, journal, rendimiento, pruebas, capas internas | 1042 pruebas · 451 mutaciones | [§14](#14-proyecto-paquete-calidad-y-arquitectura) |
+| Proyecto y calidad | formato `.redes`, demos, paquete, journal, rendimiento, pruebas, capas internas | 1118 pruebas · 515 mutaciones | [§14](#14-proyecto-paquete-calidad-y-arquitectura) |
 | Lo que NO hace | los límites duros | — | [§15](#15-lo-que-no-hace-por-decisión) |
 | Lo que falta | tickets abiertos por área | — | [§16](#16-lo-que-falta) |
 
@@ -367,7 +367,9 @@ registro (RD-I5).
 | **Sin pánicos en producción**: clippy niega `unwrap`, `expect` y `panic!` fuera de pruebas en el núcleo, la CLI, la app y las demos; las entradas malformadas dan un error, no un cierre; tampoco hay `unreachable!` (clippy `unreachable`): un caso imposible del despacho da `E_INTERNO` | hecho | — | — | F15-10, F15-07, F15-10b |
 | **Capas sin ciclos en `redes-core`** (interno): `base` (versión del formato, umbrales de `validar`, observaciones), `model::indice`, `family_schema`; la prueba `tests/module_layers.rs` vigila que la capa baja no crezca y que las aristas quitadas no vuelvan | usuario (D47) | — | quedan 25 aristas hacia arriba que solo pueden encoger (F15-15b); no cambia nada para el usuario | F15-15, D47 |
 | **Una clave de familia, un sitio** (interno): el código distingue familias por el `enum` `Family` (`redes_core::family_key`, igual al registro por prueba), y la pieza paramétrica de cada familia es una fila de `GEOMETRY` (`view.rs`); la prueba `tests/family_keys.rs` falla con una clave literal fuera de la tabla | usuario (D56) | — | las demos escriben sus planes con claves literales (son datos, quedan fuera de la regla); no cambia nada para el usuario | F15-04, D56 |
-| Pruebas y mutación | hecho | `cargo test --workspace` (1042 pruebas en 59 binarios, 9 ignoradas, 06/12 tras F15-14a); `scripts/mutar.ps1` (451 patrones; pasada completa en verde el 04/12) | las de Blender se saltan sin Blender | docs/18 (definición de terminado), docs/21 |
+| **Funciones cortas** (interno) | parcial | ninguna función de más de 150 líneas en `crates/*/src`; la prueba `tests/function_length.rs` lo vigila con una lista `KNOWN_LONG_FUNCTIONS` que solo encoge | quedan 4 en la lista (`run` y `exportar` de la CLI, `import_plan_into` e `importar_de_capa_info`); no cambia nada para el usuario (capturas, árboles, demos y SVG idénticos) | F15-05, F15-05b |
+| **Idiomas** | planeado | hoy todo lo que se muestra está en español; F22 traduce la app, los mensajes, las descripciones de `redes esquema`, el CSV de cantidades y el acta a inglés y portugués | las órdenes, opciones, códigos `E_*`/`W_*`, claves JSON y formatos siguen en español | F22, D54 |
+| Pruebas y mutación | hecho | `cargo test --workspace` (1118 pruebas en 64 binarios, 10 ignoradas, 06/12 tras F15-14e); `scripts/mutar.ps1` (515 patrones; `-Comprobar` mira sin compilar que todos aplican; pasada completa en verde el 04/12, la del bloque F15 pendiente) | las de Blender se saltan sin Blender | docs/18 (definición de terminado), docs/21 |
 
 ## 15. Lo que NO hace, por decisión
 

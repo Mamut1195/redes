@@ -709,45 +709,53 @@ Pendientes conocidos de F14 (fase cerrada; no bloquean F17):
 
 ## Cómo retomar
 
-**Traspaso del 04/12 (noche).** `main` = `origin/main`, CI en verde completo (pruebas y los 4 trozos
-de mutación). Hecho hoy: RD-I7b/I7c/M10 (D45), respuestas del usuario a P1–P7 de docs/25 (D46),
-F15-15 (D47), docs/02 puesto al día, mutación del CI en 4 trabajos. Ratificadas por el usuario:
-D32 (capturas aprobadas por el consejo hasta el 03/12), D35–D39 y D41–D47.
+**Traspaso del 06/12 (noche).** `main` = 11509b7, **sin subir** (`origin/main` = b11a5c1 del 04/12;
+nada se sube sin «sube»). `cargo test --workspace` en verde: 1118 pruebas, 64 binarios (tras
+F15-14e; `main` con F15-05 y F15-14f verificado aparte con los fuentes tocados: 1114). `mutar.ps1
+-Comprobar`: 515 patrones aplican. **Falta la pasada completa de mutación del bloque F15** (≈ 60
+mutaciones de archivos tocados por F15-14d no se corrieron con `-Solo`): correrla, o dejar que la
+haga el CI al subir.
 
-Por dónde seguir mañana:
+Hecho el 06/12 (todo en `main`), F15:
+- Canal único de cambios cerrado: F15-14a (Comando, Efecto, Sesion), 14b (CLI, un solo guardado,
+  D50), 14c (la app por su `Sesion`, D53), 14d (importaciones con el puerto `Fuentes` y la huella en
+  el journal, D55), 14e (`asignar_modelo` y `asignar_piezas_horneadas` por el canal; el anclaje solo
+  cambia el dibujo, D46 P1; D57), 14f (`redes aplicar --comandos lote.json`, D58).
+- Fachada `api` (F15-13a–c, D48), sin `unreachable!` (F15-10b), densidad del catálogo (F15-11c,
+  D51), familias como datos en `familias.json` (F15-03, 03b, D52), `mutar.ps1` en UTF-8 con
+  `-Comprobar` (F15-03c), claves de familia en una sola tabla `Family` (F15-04, D56), funciones
+  ≤ 150 líneas salvo 4 en lista que solo encoge (F15-05 parcial), `redes esquema` al día (F15-16).
+- Idiomas: D54 (app y mensajes en inglés y portugués; órdenes y códigos en español), fase F22
+  antes de la v1.
+- Ratificadas por el usuario el 06/12: D48–D56. **Pendientes de ratificar: D57 (F15-14e) y D58
+  (F15-14f)**; conviene ratificarlas juntas, porque fijan desde dónde se leen las rutas relativas
+  (`biblioteca` desde la carpeta del proyecto en la orden suelta y desde la del lote en un lote; el
+  journal guarda la misma cadena).
 
-1. **F15-13a–c hechas (06/12)**: fachada `redes_core::api`; la CLI y la app solo importan de ahí
-   (`tests/facade_only.rs`); D48 (forma y nombres de la fachada) **ratificada el 06/12**.
-   **F15-14a hecha (06/12)**: `Comando`, `Efecto`, `Sesion`, revisión y aprobación del proyecto en
-   el núcleo, journal con el comando en `redes.project/9`; D49 (forma del canal) **ratificada el
-   06/12**. **F15-14b hecha (06/12)**: la revisión de la CLI por `api::aplicar`, un solo guardado
-   (cuando sube la revisión), `fn mutates` fuera, `--dry-run` sobre una copia
-   (`redes-cli/tests/canal.rs`); D50 **ratificada por el usuario (06/12)**. **F15-14c hecha (06/12)**: la app por `State::apply` y su `Sesion` (deshacer y journal de la superficie de referencia y del aspecto del terreno, `aspecto_terreno`, superficies y reglas en `aplicar`, prueba CLI = app en `redes-app/src/cli_equals_app.rs`); D53 **ratificada por el usuario (06/12)**; capturas en `out/f15-14c/` pendientes del consejo. **F15-14d hecha (06/12)**: las seis
-   importaciones por `api::aplicar_con`/`Sesion::aplicar_con` con el puerto `sources::Fuentes`
-   (disco en la CLI y la app, memoria en las pruebas), una entrada por importación con la huella del
-   archivo leído, teselas de la ortofoto escritas al guardar y la ingesta sin rutas (F15-08b, parte de
-   ingesta); D55 **ratificada por el usuario (06/12)**; coste de la huella en docs/21 §4.31.
-   **F15-14e hecha (06/12)**: `asignar_modelo` y `asignar_piezas_horneadas` por `api::aplicar_con`
-   (`session/presentation.rs`; la biblioteca, relativa a la carpeta del proyecto, se lee con
-   `FuentesEnCarpeta`), fuera `Sesion::sustituir` y el bucle de anclas de la CLI y la app,
-   `biblioteca aplicar --codigo` y prueba CLI = app para la misma pieza; D46 P1: las anclas solo
-   cambian el dibujo y ningún vértice del diseño se mueve (`conexiones_ancladas` sale del sobre); D57
-   **pendiente de ratificar por el usuario**; capturas en `out/f15-14e/`, pendientes del consejo.
-   Sigue F15-13d.
-   **F15-14f hecha (06/12)**: `redes aplicar --comandos lote.json` (`redes.comandos/1`), todo o
-   nada sobre una copia, una entrada del journal por comando, rutas relativas desde la carpeta del
-   lote, los 17 `op` con sus campos en `redes esquema` (`data.comandos_lote`, tabla
-   `base::COMMAND_SPECS` igual a serde por prueba); contratos en `redes-cli/tests/aplicar.rs`;
-   D58 **pendiente de ratificar por el usuario**. **F15-11c hecho (06/12)**: `densidad` opcional
-   en `redes.catalogo/1` y en las filas de volumen del despiece de una pieza propia; la lista de
-   materiales pesa cada fila con la del catálogo (piezas horneadas con él, componentes de su
-   material) o la de la fila, y si no, `—`; D51 **ratificada por el usuario (06/12)**;
-   follow-up F15-11d (peso en el inspector).
-2. Capturas aún pendientes del consejo: `out/rd-i2/`, `out/rd-i3-i5-i7/`, `out/rd-i8-m5-f15-11b/`,
-   `out/rd-m7/`, `out/f15-09/`, `out/rd-i7b-i7c-m10/`, `out/f15-14c/`, `out/f15-14e/` (sus LEEME dicen «pendiente del consejo»).
-3. Seguimientos abiertos de hoy: F15-15b (25 aristas hacia arriba), F15-16 (`redes esquema`, hecho el 06/12),
-   RD-I7d, RD-I7e, RD-M10b. Luego F18 → F19 → F16 (docs/18 §Orden de fases vigente).
-4. Al cerrar cada jornada, poner al día docs/02.
+Lección de orquestación (06/12): con agentes en paralelo cada worktree compila con su propio
+`target/` (con uno compartido, cargo reutiliza el `redes-core` de otro worktree, porque el hash de la
+ruta es relativo al workspace) y lo borra al terminar; antes de la verificación final se tocan los
+fuentes de `crates/`. Los worktrees nacen del commit subido, no de `main`: el primer paso de cada
+agente es `git rebase main`.
+
+Por dónde seguir:
+
+1. Ratificar D57 y D58; correr la mutación completa del bloque (o «sube» y dejar los 4 trozos al CI).
+2. Lo que queda de F15: F15-05b (`run`/`exportar` de la CLI e `import_plan_into`/
+   `importar_de_capa_info`), F15-13d (cerrar módulos a `pub(crate)`), F15-15b (25 aristas hacia
+   arriba), F15-02 (encapsular el agregado `Project`), F15-08b (lo que no es ingesta: exportadores,
+   persistencia, biblioteca, reloj), F15-11d (peso en el inspector). Con 3 agentes en paralelo,
+   repartir por archivos: 05b toca la CLI y la ingesta; 13d y 02 tocan casi todo el núcleo (mejor
+   solos y al final).
+3. Capturas pendientes del consejo: `out/rd-i2/`, `out/rd-i3-i5-i7/`, `out/rd-i8-m5-f15-11b/`,
+   `out/rd-m7/`, `out/f15-09/`, `out/rd-i7b-i7c-m10/`, `out/f15-14c/`, `out/f15-14e/` (sus LEEME dicen
+   «pendiente del consejo»; en `f15-14e` decidir si el pozo piloto necesita anclas genéricas
+   `entrada`/`salida`).
+4. Seguimientos: RD-I7d, RD-I7e, RD-M10b; `W_GLB_PESADO` aún recomienda `--gpu3d`; los avisos
+   `W_TOPO_*` no llegan a los diagnósticos de un lote; pruebas inestables con la máquina cargada
+   (`banco_20k_tramos_dentro_del_umbral`, `concurrent_publishers_keep_each_others_pieces`).
+5. Después de F15: F18 → F19 → F22 → F16 (docs/18 §Orden de fases vigente).
+6. Al cerrar cada jornada, poner al día docs/02.
 
 
 ```powershell
