@@ -325,6 +325,123 @@ mod tests {
         })
     }
 
+    /// The canonical form of `data/familias.json` (F15-03b): one family per block and one
+    /// attribute or subtype per line, so a diff reads per family.
+    fn canonical_text(file: &RegistryFile) -> String {
+        let families: Vec<String> = file.families.iter().map(family_block).collect();
+        format!(
+            "{{\n  \"esquema\": {},\n  \"familias\": [\n{}\n  ]\n}}\n",
+            one_line(&file.schema),
+            families.join(",\n")
+        )
+    }
+
+    fn family_block(f: &FamilyEntry) -> String {
+        let fields = [
+            format!("\"clave\": {}", one_line(&f.key)),
+            format!("\"etiqueta\": {}", one_line(&f.label)),
+            format!("\"prefijo\": {}", one_line(&f.code_prefix)),
+            format!("\"categoria\": {}", one_line(&f.category)),
+            format!("\"rol\": {}", one_line(&f.topo)),
+            format!("\"geometria\": {}", one_line(&f.geom)),
+            format!("\"capacidades\": {}", one_line(&f.caps)),
+            format!("\"atributos\": {}", one_per_line(&f.attrs)),
+            format!("\"subtipos\": {}", one_per_line(&f.types)),
+        ];
+        let lines: Vec<String> = fields.iter().map(|l| format!("      {l}")).collect();
+        format!("    {{\n{}\n    }}", lines.join(",\n"))
+    }
+
+    fn one_per_line<T: Serialize>(items: &[T]) -> String {
+        if items.is_empty() {
+            return "[]".to_string();
+        }
+        let lines: Vec<String> = items
+            .iter()
+            .map(|i| format!("        {}", one_line(i)))
+            .collect();
+        format!("[\n{}\n      ]", lines.join(",\n"))
+    }
+
+    fn one_line(value: &impl Serialize) -> String {
+        let mut out = Vec::new();
+        let mut ser = serde_json::Serializer::with_formatter(&mut out, OneLine);
+        value.serialize(&mut ser).unwrap();
+        String::from_utf8(out).unwrap()
+    }
+
+    /// Compact JSON with the file's spacing: `", "` between items and `": "` after a key.
+    struct OneLine;
+
+    impl serde_json::ser::Formatter for OneLine {
+        fn begin_array_value<W: ?Sized + std::io::Write>(
+            &mut self,
+            writer: &mut W,
+            first: bool,
+        ) -> std::io::Result<()> {
+            if first {
+                Ok(())
+            } else {
+                writer.write_all(b", ")
+            }
+        }
+
+        fn begin_object_key<W: ?Sized + std::io::Write>(
+            &mut self,
+            writer: &mut W,
+            first: bool,
+        ) -> std::io::Result<()> {
+            if first {
+                Ok(())
+            } else {
+                writer.write_all(b", ")
+            }
+        }
+
+        fn begin_object_value<W: ?Sized + std::io::Write>(
+            &mut self,
+            writer: &mut W,
+        ) -> std::io::Result<()> {
+            writer.write_all(b": ")
+        }
+    }
+
+    fn registry_path() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/familias.json")
+    }
+
+    #[test]
+    fn the_registry_file_is_in_its_canonical_form() {
+        let file: RegistryFile = serde_json::from_str(EMBEDDED).unwrap();
+        let canonical = canonical_text(&file);
+        if let Some((n, (found, expected))) = EMBEDDED
+            .lines()
+            .zip(canonical.lines())
+            .enumerate()
+            .find(|(_, (a, b))| a != b)
+        {
+            panic!(
+                "data/familias.json no está en su forma canónica en la línea {}:\n  hay:    {found}\n  espera: {expected}\nregenérala con `cargo test -p redes-core --lib regenerate_the_canonical_registry_file -- --ignored`",
+                n + 1
+            );
+        }
+        assert!(
+            canonical == EMBEDDED,
+            "data/familias.json difiere de su forma canónica al final del archivo"
+        );
+    }
+
+    /// Rewrites `data/familias.json` in its canonical form, keeping its content.
+    #[test]
+    #[ignore = "reescribe data/familias.json; se lanza a mano"]
+    fn regenerate_the_canonical_registry_file() {
+        let path = registry_path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        parse_registry(&text).unwrap();
+        let file: RegistryFile = serde_json::from_str(&text).unwrap();
+        std::fs::write(&path, canonical_text(&file)).unwrap();
+    }
+
     fn rejected(text: &str) -> RedesError {
         match parse_registry(text) {
             Ok(_) => panic!("accepted: {text}"),

@@ -11,9 +11,11 @@
 | Alcance | familias y subtipos que faltan entre la captación y la planta, y en la salida del alcantarillado; atributos, capacidades, pieza paramétrica y claves retiradas |
 | Fuera de alcance | hidráulica, hidrología, dosificación, dimensionamiento, cumplimiento normativo, automatización |
 
-**Dónde vive hoy el registro.** Desde F15-03 (D52) las familias no están en código: están en `crates/redes-core/data/familias.json` (`redes.familias/1`), con los huecos de §4 y §5 ya dentro (`families_extra.rs` ya no existe). Las referencias `families.rs:NNNN` de este documento son de la versión en código; la clave se busca en el JSON.
+**Dónde vive hoy el registro.** Desde F15-03 (D52) las familias no están en código: están en `crates/redes-core/data/familias.json` (`redes.familias/1`), con los huecos de §4 y §5 ya dentro (`families_extra.rs` ya no existe). Las evidencias de §0.4 nombran la familia y el atributo en el JSON, sin número de línea; las que nombran `family_schema.rs` (`caps`, `Unit`) siguen en código.
 
-**Cómo leer este documento.** La §1 dice qué hay hoy, con la clave exacta y el conteo verificado en `crates/redes-core/src/families.rs` (a la fecha del documento). La §2 fija las convenciones con las que se propone lo nuevo. Las §3–§7 son el entregable en el orden pedido: **familias nuevas**, **huecos en familias existentes**, **atributos nuevos**, **qué no debe entrar** y **referencias**. La §8 son los anexos que hacen la propuesta ejecutable (correspondencias de las claves retiradas y checklist de pruebas).
+**Forma canónica del JSON (F15-03b).** Una familia por bloque y un atributo o subtipo por línea, para que el diff se lea por familia. La prueba `the_registry_file_is_in_its_canonical_form` (`crates/redes-core/src/families/registry_file.rs`) vuelve a escribir el archivo en esa forma y falla si cambia un solo byte, con la línea que difiere. Tras editarlo a mano, se regenera con `cargo test -p redes-core --lib regenerate_the_canonical_registry_file -- --ignored`, que lo comprueba como registro y lo reescribe sin tocar su contenido.
+
+**Cómo leer este documento.** La §1 dice qué hay hoy, con la clave exacta y el conteo verificado en el registro (entonces en `crates/redes-core/src/families.rs`, hoy en `data/familias.json`) a la fecha del documento. La §2 fija las convenciones con las que se propone lo nuevo. Las §3–§7 son el entregable en el orden pedido: **familias nuevas**, **huecos en familias existentes**, **atributos nuevos**, **qué no debe entrar** y **referencias**. La §8 son los anexos que hacen la propuesta ejecutable (correspondencias de las claves retiradas y checklist de pruebas).
 
 **Regla dura.** El producto **no calcula**. Un número entra al catálogo solo si (a) cambia la forma de algo o (b) hay que verlo y compararlo en la revisión; en el segundo caso se marca **▣ dato** y el dibujo no depende de él. No se añade ni un atributo `Derived` hidráulico.
 
@@ -88,19 +90,19 @@ Lo «lineal» se expresa con `TopoRole::Link` + `GeomKind::Polyline`, que ya exi
 
 | # | Hallazgo | Evidencia | Consecuencia |
 |---|---|---|---|
-| H1 | No existe la capacidad `LINEAL` | `families.rs:329-357` | §0.3 |
-| H2 | `Unit` no tiene kW, mg/L, h, m³/h ni UNT | `families.rs:20-34` | `potencia_instalada` está en `Unit::None` (`families.rs:3353-3360`) |
-| H3 | Hay claves de atributo **duplicadas** dentro de una misma familia | `agua.tuberia` declara `diametro_nominal` y `clase_presion` dos veces (`families.rs:1058` vs `1164`, `1086` vs `1172`); `saneamiento.tuberia` declara `diametro_nominal` y `material` dos veces (`946` vs `964`, `859` vs `988`) | `FamilyDef::attr()` devuelve la primera: la segunda es código muerto y contradice tipo y unidad |
-| H4 | `agua.planta` mezcla escala planta y escala unidad | subtipos `cloracion`, `lecho_secado`, `espesador` (`families.rs:3307-3321`) | §3.5, §3.7, §4 |
-| H5 | `saneamiento.camara` aloja cámaras de **conducción de agua potable** | subtipos `carga` y `quiebre` (`families.rs:2552-2561`) | §3.3 |
-| H6 | `saneamiento.bombeo` declara `SOURCE` y es el único hogar de estaciones de impulsión de AP | `families.rs:3331-3335` | D10 |
-| H7 | `agua.tuberia` no tiene cota de clave final | solo `cota_clave` (`families.rs:1115`) | no se puede revisar un perfil sin recalcular |
-| H8 | `material()` y `estado()` son texto libre | `families.rs:403-413`, `450-460` | «PVC», «pvc» y «PVC-U» conviven |
-| H9 | `agua.captacion` no tiene caudal disponible ni niveles de pozo | `families.rs:2992-3131` | no se puede revisar una captación real |
-| H10 | `agua.tanque` no tiene cota de rebose ni de desagüe | `families.rs:1950-2081` | el rebose es lo que más se observa en inspección |
+| H1 | No existe la capacidad `LINEAL` | `caps` en `family_schema.rs` | §0.3 |
+| H2 | `Unit` no tiene kW, mg/L, h, m³/h ni UNT | `Unit` en `family_schema.rs` | `potencia_instalada` estaba en `Unit::None` (`familias.json`, `saneamiento.bombeo` → `potencia_instalada`) |
+| H3 | Hay claves de atributo **duplicadas** dentro de una misma familia | `agua.tuberia` declara `diametro_nominal` y `clase_presion` dos veces; `saneamiento.tuberia` declara `diametro_nominal` y `material` dos veces | `FamilyDef::attr()` devuelve la primera: la segunda es código muerto y contradice tipo y unidad |
+| H4 | `agua.planta` mezcla escala planta y escala unidad | subtipos `cloracion`, `lecho_secado`, `espesador` de `agua.planta` en `familias.json` | §3.5, §3.7, §4 |
+| H5 | `saneamiento.camara` aloja cámaras de **conducción de agua potable** | subtipos `carga` y `quiebre` de `saneamiento.camara` en `familias.json` | §3.3 |
+| H6 | `saneamiento.bombeo` declara `SOURCE` y es el único hogar de estaciones de impulsión de AP | `familias.json`, `saneamiento.bombeo` → `capacidades` | D10 |
+| H7 | `agua.tuberia` no tiene cota de clave final | solo `cota_clave` (`familias.json`, `agua.tuberia` → `cota_clave`) | no se puede revisar un perfil sin recalcular |
+| H8 | `material()` y `estado()` son texto libre | `familias.json`: `material` y `estado` con `"tipo": "text"` | «PVC», «pvc» y «PVC-U» conviven |
+| H9 | `agua.captacion` no tiene caudal disponible ni niveles de pozo | `familias.json`, `agua.captacion` → `atributos` | no se puede revisar una captación real |
+| H10 | `agua.tanque` no tiene cota de rebose ni de desagüe | `familias.json`, `agua.tanque` → `atributos` | el rebose es lo que más se observa en inspección |
 | H11 | No hay primitiva de plano inclinado ni de marco rectangular | `parts.rs:151-1095` (11 primitivas) | placas de sedimentador, taludes y marcos de compuerta no se pueden dibujar |
-| H12 | El registro exige ≥ 4 subtipos por familia y prefijo único | tests `el_catalogo_tiene_la_escala_del_consejo`, `claves_y_prefijos_unicos` (`families.rs:4928-5012`) | restricción de diseño para las 17 familias nuevas |
-| H13 | `agua.captacion` y `agua.planta` no declaran `EXCAVATABLE` aunque son estructuras enterradas | `families.rs:2991`, `3182` | no se emite excavación para ellas, y sí para un pozo de 1,2 m |
+| H12 | El registro exige ≥ 4 subtipos por familia y prefijo único | tests `el_catalogo_tiene_la_escala_del_consejo`, `claves_y_prefijos_unicos` (en `families.rs`) | restricción de diseño para las 17 familias nuevas |
+| H13 | `agua.captacion` y `agua.planta` no declaran `EXCAVATABLE` aunque son estructuras enterradas | `familias.json`, `agua.captacion` y `agua.planta` → `capacidades` | no se emite excavación para ellas, y sí para un pozo de 1,2 m |
 | H14 | Hay **6 atributos hidráulicos marcados `Derived`** que el motor nunca podrá llenar | `saneamiento.tuberia`: `caudal_diseno`, `tirante`, `velocidad`; `agua.tuberia`: `caudal_diseno`, `presion_servicio`, `perdida_carga` | contradicen la regla «el producto no calcula»: hay que decidir si se vuelven ▣ dato o se retiran |
 
 H14 es el hallazgo que más afecta a este documento: si se añaden familias con caudales, cargas y dosis, la tentación es repetir el patrón `Derived`. **No se hace**: todos los números nuevos son ▣ dato.

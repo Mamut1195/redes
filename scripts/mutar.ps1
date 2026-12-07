@@ -1517,6 +1517,24 @@ $mutaciones = @(
         Que = "perder el acceso derivado de un atributo del registro (F15-03)"
     },
     @{
+        Nombre = "registro-forma-no-canonica"
+        Archivo = "crates/redes-core/data/familias.json"
+        Patron = '\{"clave": "diametro_interior", "etiqueta"'
+        Reemplazo = '{ "clave": "diametro_interior",  "etiqueta"'
+        Prueba = "the_registry_file_is_in_its_canonical_form"
+        Paquete = "redes-core"
+        Que = "dejar data/familias.json fuera de su forma canonica, con otro espaciado en un atributo (F15-03b)"
+    },
+    @{
+        Nombre = "registro-canonico-sin-espacio"
+        Archivo = "crates/redes-core/src/families/registry_file.rs"
+        Patron = 'writer\.write_all\(b": "\)'
+        Reemplazo = 'writer.write_all(b":")'
+        Prueba = "the_registry_file_is_in_its_canonical_form"
+        Paquete = "redes-core"
+        Que = "escribir la forma canonica del registro sin el espacio tras la clave (F15-03b)"
+    },
+    @{
         Nombre = "tanque-rebose-sin-motivo"
         Archivo = "tools/blender/build_tank.receta.json"
         Patron = 'no declara el rebose \(dn_rebose\)'
