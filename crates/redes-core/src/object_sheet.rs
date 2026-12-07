@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::families::{AttrDef, Value, family};
-use crate::model::{Dato, Link, Node, Project, SIN_DATO};
+use crate::model::{DECLARED_LENGTH_KEY, Dato, LENGTH_KEY, Link, Node, Project, SIN_DATO};
 
 /// One line of the sheet. `value` carries its unit; `None` when the delivery did not bring it.
 #[derive(Clone, Debug, PartialEq)]
@@ -39,10 +39,10 @@ pub const DECLARED_LENGTH: &str = "longitud declarada";
 
 /// The inputs that are not a network: a survey, a cloud, a catalogue or an orthophoto.
 const NOT_A_NETWORK: [&str; 4] = ["topografia", "las", "catalogo", "ortofoto"];
-/// Where a delivery may declare a link's length: its family attribute and two data keys
-/// (`skills/redes-ingesta/references/plan.md`: `datos.longitud_origen`).
-const DECLARED_LENGTH_DATA: [&str; 2] = ["longitud", "longitud_origen"];
-const LENGTH_ATTRIBUTE: &str = "longitud";
+/// Where a delivery may declare a link's length: its family attribute and two data keys, the same
+/// places `redes validar` reads ([`Link::declared_length`]).
+const DECLARED_LENGTH_DATA: [&str; 2] = [LENGTH_KEY, DECLARED_LENGTH_KEY];
+const LENGTH_ATTRIBUTE: &str = LENGTH_KEY;
 
 /// The delivery a declared attribute came from (D63): the only network delivery of the project,
 /// as `App (archivo)` like a `Dato` source, or [`SOME_DELIVERY`] when there are several or none.

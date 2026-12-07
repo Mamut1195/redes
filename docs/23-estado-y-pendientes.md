@@ -759,10 +759,10 @@ Por dónde seguir:
 5. Después de F15: F18 → F19 → F22 → F16 (docs/18 §Orden de fases vigente).
    F18-03 (inspector completo) se hizo por adelantado el 07/12: todos los atributos de la familia con
    unidad y fuente, longitudes del tramo con su origen y la declarada al lado, filas en
-   pi::inspector para el inspector flotante de F18-17; cierra también F21-13. **D63 pendiente de
-   ratificar** (la fuente de un atributo es la entrega de red, la única que haya). Seguimiento:
-   edes validar (regla longitud) no lee datos.longitud_origen, la clave que pide la skill de
-   ingesta (ticket F18-03b en docs/18).
+   `api::inspector` para el inspector flotante de F18-17; cierra también F21-13. **D63 pendiente de
+   ratificar** (la fuente de un atributo es la entrega de red, la única que haya). La regla `longitud` de
+   `redes validar` ya lee `datos.longitud_origen`, la clave que escribe la skill de ingesta (F18-03b,
+   07/12).
 6. Al cerrar cada jornada, poner al día docs/02.
 
 

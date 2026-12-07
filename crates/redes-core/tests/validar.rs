@@ -9,8 +9,8 @@ use redes_core::base::ReglasValidacion;
 use redes_core::families::Value;
 use redes_core::geom::{P2, P3};
 use redes_core::model::{
-    COTA_SOLERA, COTA_TAPA, COTA_TERRENO, DIAMETRO_NOMINAL, ElementId, EstadoObjeto, Link, Node,
-    Project,
+    COTA_SOLERA, COTA_TAPA, COTA_TERRENO, DIAMETRO_NOMINAL, Dato, ElementId, EstadoObjeto, Link,
+    Node, Project,
 };
 use redes_core::validar::{Informe, Severidad, validar};
 
@@ -815,6 +815,50 @@ fn longitud_declarada_contra_medida() {
     assert!((i.hallazgos[0].medido.unwrap() - 50.0025).abs() < 1e-3);
     // Sin longitud declarada no hay con qué comparar.
     assert_eq!(cuenta(&corre(&base(), "longitud")), (0, 0, 1));
+}
+
+fn declare_source_length(p: &mut Project, valor: f64, unidad: &str) {
+    link_mut(p, "CL-1").datos.insert(
+        "longitud_origen".into(),
+        Dato {
+            valor,
+            unidad: unidad.into(),
+            fuente: "SWMM (cedros.inp)".into(),
+        },
+    );
+}
+
+#[test]
+fn the_length_the_ingestion_skill_writes_is_evaluated() {
+    let mut p = base();
+    declare_source_length(&mut p, 50.2, "m");
+    assert_eq!(cuenta(&corre(&p, "longitud")), (1, 0, 0));
+    declare_source_length(&mut p, 53.0, "m");
+    let i = corre(&p, "longitud");
+    assert_eq!(cuenta(&i), (1, 1, 0));
+    assert!(i.hallazgos[0].mensaje.contains("declarada 53.00 m"));
+}
+
+#[test]
+fn the_source_length_wins_over_the_attribute() {
+    let mut p = base();
+    link_mut(&mut p, "CL-1")
+        .attrs
+        .insert("longitud".into(), Value::Num(50.2));
+    declare_source_length(&mut p, 53.0, "m");
+    assert_eq!(cuenta(&corre(&p, "longitud")), (1, 1, 0));
+}
+
+#[test]
+fn a_declared_length_in_another_unit_is_not_converted() {
+    let mut p = base();
+    declare_source_length(&mut p, 164.0, "ft");
+    let i = corre(&p, "longitud");
+    assert_eq!(cuenta(&i), (0, 0, 1));
+    assert_eq!(
+        i.hallazgos[0].falta.as_deref(),
+        Some("longitud declarada en m")
+    );
 }
 
 // --- conjunto --------------------------------------------------------------------------------

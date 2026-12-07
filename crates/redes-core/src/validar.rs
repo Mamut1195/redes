@@ -1248,18 +1248,12 @@ fn nodo_aislado(p: &Project, topo: &Topology, cx: &mut Cx) {
 fn longitud(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
     const R: &str = "longitud";
     for l in p.links.iter().filter(|l| !l.deleted) {
-        let declarada = l
-            .num("longitud")
-            .or_else(|| l.datos.get("longitud").map(|d| d.valor))
-            .filter(|v| v.is_finite() && *v > 0.0);
-        let Some(declarada) = declarada else {
-            cx.no_evaluable(
-                R,
-                vec![l.code.clone()],
-                "longitud declarada",
-                punto_medio(l),
-            );
-            continue;
+        let declarada = match declared_length_m(l) {
+            Ok(v) => v,
+            Err(falta) => {
+                cx.no_evaluable(R, vec![l.code.clone()], falta, punto_medio(l));
+                continue;
+            }
         };
         if l.path.len() < 2 {
             cx.no_evaluable(R, vec![l.code.clone()], "trazado", None);
@@ -1297,6 +1291,19 @@ fn longitud(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
             cx.cumple(R);
         }
     }
+}
+
+/// The declared length in m, or what the rule lacks: a length in another unit is not converted
+/// (the contract writes lengths in m; another unit is a translation slip to report, D4).
+fn declared_length_m(l: &Link) -> Result<f64, &'static str> {
+    const MISSING: &str = "longitud declarada";
+    let (value, unit) = l.declared_length().ok_or(MISSING)?;
+    if unit != "m" {
+        return Err("longitud declarada en m");
+    }
+    Some(value)
+        .filter(|v| v.is_finite() && *v > 0.0)
+        .ok_or(MISSING)
 }
 
 // --- zonas (F20-00f): informan, no reparten ni corrigen (D6) -----------------------------------

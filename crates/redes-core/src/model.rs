@@ -521,7 +521,22 @@ impl Link {
     pub fn nota_vigente(&self) -> Option<&str> {
         nota_vigente(&self.observaciones)
     }
+    /// The length the delivery declared for this link, with its unit, as it came: never the
+    /// measured one and never converted. `datos.longitud_origen` first, the key the ingestion
+    /// skill writes (`skills/redes-ingesta/references/plan.md`, F18-03b); then the family
+    /// attribute `longitud` (in m) and `datos.longitud`.
+    pub fn declared_length(&self) -> Option<(f64, &str)> {
+        let datum = |key: &str| self.datos.get(key).map(|d| (d.valor, d.unidad.as_str()));
+        datum(DECLARED_LENGTH_KEY)
+            .or_else(|| self.num(LENGTH_KEY).map(|v| (v, "m")))
+            .or_else(|| datum(LENGTH_KEY))
+    }
 }
+
+/// Data key where the ingestion skill writes the length the source declares (F18-03b).
+pub const DECLARED_LENGTH_KEY: &str = "longitud_origen";
+/// The family attribute and the data key of the same name where a delivery may also declare it.
+pub const LENGTH_KEY: &str = "longitud";
 
 /// One change of the project: the full command, readable back as a [`Comando`] (F15-14a).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

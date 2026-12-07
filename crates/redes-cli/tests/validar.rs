@@ -71,6 +71,47 @@ fn regla<'a>(j: &'a serde_json::Value, r: &str) -> &'a serde_json::Value {
         .unwrap_or_else(|| panic!("sin regla {r}"))
 }
 
+/// The skill's worked SWMM example declares every conduit's length as `datos.longitud_origen`
+/// (`skills/redes-ingesta/references/plan.md` §7): the rule reads it on all of them (F18-03b).
+#[test]
+fn the_length_rule_reads_the_length_the_ingestion_skill_writes() {
+    let d = tempdir("longitud-origen");
+    let r = d.join("s.redes").to_str().unwrap().to_string();
+    let (c, j) = corre(
+        &[
+            "proyecto",
+            "nuevo",
+            "--nombre",
+            "s",
+            "--crs",
+            "EPSG:32717",
+            "--salida",
+            &r,
+        ],
+        &d,
+    );
+    assert_eq!(c, 0, "{j}");
+    let plan = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../redes-core/tests/fixtures/swmm_si_cms.plan.json");
+    let (c, j) = corre(
+        &[
+            "-p",
+            &r,
+            "importar",
+            "plan",
+            "--archivo",
+            plan.to_str().unwrap(),
+        ],
+        &d,
+    );
+    assert_eq!(c, 0, "{j}");
+    let (c, j) = corre(&["-p", &r, "validar", "--solo", "longitud"], &d);
+    assert_eq!(c, 0, "{j}");
+    let rule = regla(&j, "longitud");
+    assert_eq!(rule["evaluados"], 4, "{j}");
+    assert_eq!(rule["no_evaluables"], 0, "{j}");
+}
+
 #[test]
 fn validar_es_un_informe_con_resumen_y_hallazgos() {
     let d = tempdir("informe");

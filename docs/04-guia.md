@@ -242,7 +242,7 @@ dato en el origen», los que no trajo, con —. Las cotas de terreno, tapa y sol
 del mismo dato que «Geometría». El tramo da además sus extremos (desde, hasta), sus vértices y las
 soleras que declara en cada extremo, y sus longitudes con su origen: la 3D «de los vértices
 declarados» (o — y por qué), la de planta y, al lado, cada longitud que declara la entrega
-(datos.longitud_origen…) con su fuente. Ninguna se corrige; compararlas es de edes validar.
+(`datos.longitud_origen`…) con su fuente. Ninguna se corrige; compararlas es de `redes validar`.
 
 **City context:** cuando el proyecto trae `entorno` (calles y manzanas), la capa **Edificios**
 permite apagarlo para ver las redes bajo la ciudad. Los pozos se dibujan como rombos de tamaño
@@ -902,7 +902,7 @@ con un campo que no existe (`E_FMT_CAMPO`) o con un umbral sin sentido (`E_FMT_P
 | `dn_aguas_abajo` | DN de salida de un nodo menor que el de una llegada en gravedad | — |
 | `tramo_huerfano` | tramo con un extremo inexistente o borrado (grave) | — |
 | `nodo_aislado` | nodo de red sin tramos ni enlaces | — |
-| `longitud` | longitud declarada (`attrs.longitud` o `datos.longitud`) contra la medida en planta o 3D (la más próxima) | máx(0,5 m; 1 %) |
+| `longitud` | longitud declarada contra la medida en planta o 3D (la más próxima). Se lee de `datos.longitud_origen` (la que escribe la skill de ingesta), si no de `attrs.longitud` o `datos.longitud`; un dato en otra unidad que m no se convierte: «no evaluable (falta longitud declarada en m)» | máx(0,5 m; 1 %) |
 | `cambio_direccion` | cambio de dirección en planta (vértice de un tramo o accesorio con dos tramos) que el catálogo del tramo (tramo → zona → red) no cubre: en un sistema `flexible`, radio dibujado < radio mínimo de curvatura; en uno `rigido`, giro > deflexión de junta sin codo del catálogo a ese ángulo (F20-00d). Un giro que no casa con un codo del catálogo se acepta si la diferencia con el codo de ángulo más próximo cabe en la deflexión de junta de sus tramos: sale como `informativo`, no como incumplimiento (47° con codo de 45° y 2° de junta) | el del catálogo |
 | `zona_catalogo_doble` | tramo o accesorio en dos zonas que tienen catálogo del mismo material de su red (F20-00f) | — |
 | `zona_borde` | tramo que cruza el borde de una zona de polígono con parte del trazado dentro; ubicación en el cruce (F20-00f) | — |

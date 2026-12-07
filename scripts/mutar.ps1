@@ -189,6 +189,43 @@ $mutaciones = @(
         Que = "ignorar la separacion vertical entre agua y alcantarillado"
     },
     @{
+        Nombre = "validar-longitud-sin-la-de-la-skill"
+        Archivo = "crates/redes-core/src/model.rs"
+        Patron = 'datum\(DECLARED_LENGTH_KEY\)'
+        Reemplazo = 'datum("longitud_declarada")'
+        Destino = "validar"
+        Prueba = "the_length_the_ingestion_skill_writes_is_evaluated"
+        Que = "no leer datos.longitud_origen, la longitud que escribe la skill de ingesta (F18-03b)"
+    },
+    @{
+        Nombre = "validar-longitud-sin-la-de-la-skill-cli"
+        Archivo = "crates/redes-core/src/model.rs"
+        Patron = 'datum\(DECLARED_LENGTH_KEY\)'
+        Reemplazo = 'datum("longitud_declarada")'
+        Paquete = "redes-cli"
+        Destino = "validar"
+        Prueba = "the_length_rule_reads_the_length_the_ingestion_skill_writes"
+        Que = "con el binario: el plan de la skill deja la regla longitud sin evaluar (F18-03b)"
+    },
+    @{
+        Nombre = "validar-longitud-atributo-primero"
+        Archivo = "crates/redes-core/src/model.rs"
+        Patron = 'datum\(DECLARED_LENGTH_KEY\)'
+        Reemplazo = 'self.num(LENGTH_KEY).map(|v| (v, "m")).or_else(|| datum(DECLARED_LENGTH_KEY))'
+        Destino = "validar"
+        Prueba = "the_source_length_wins_over_the_attribute"
+        Que = "preferir attrs.longitud a datos.longitud_origen (F18-03b)"
+    },
+    @{
+        Nombre = "validar-longitud-otra-unidad"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'if unit != "m" \{'
+        Reemplazo = 'if false {'
+        Destino = "validar"
+        Prueba = "a_declared_length_in_another_unit_is_not_converted"
+        Que = "comparar como metros una longitud declarada en otra unidad (F18-03b)"
+    },
+    @{
         Nombre = "obs-estado-derivado"
         Archivo = "crates/redes-core/src/revision.rs"
         Patron = 'if obs\.iter\(\)\.any\(Observacion::abierta\) \{'
