@@ -46,7 +46,7 @@ resume lo imprescindible y no la sustituye; si se contradicen, manda `CLAUDE.md`
   `base` (`SCHEMA_VERSION`, `ReglasValidacion`, `Observacion`); `tests/module_layers.rs` falla con un ciclo nuevo y su lista de
   aristas conocidas solo encoge (F15-15b).
 - Ninguna función de `crates/*/src` pasa de 150 líneas (F15-05): `redes-core/tests/function_length.rs` las mide y falla con una nueva;
-  su lista `KNOWN_LONG_FUNCTIONS` (`run`/`exportar` de la CLI e importaciones, hasta F15-05b) solo encoge. Una función larga se parte en pasos con nombre.
+  su lista `KNOWN_LONG_FUNCTIONS` está vacía desde F15-05b y no admite entradas. Una función larga se parte en pasos con nombre.
 - Un cambio del proyecto es un `Comando` de la lista cerrada (`base::Comando`, D46 P2, D49) y el journal guarda el comando
   completo; un `op` nuevo exige decisión del usuario y su fila en `base::COMMAND_SPECS` (lo publica `redes esquema` y
   comprueba el lote `redes aplicar --comandos`, todo o nada; F15-14f, D58). Lo nuevo entra por `api::aplicar`/`Sesion::aplicar` (F15-14a), que

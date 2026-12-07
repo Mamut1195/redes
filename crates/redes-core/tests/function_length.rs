@@ -3,24 +3,12 @@
 //! Reads the sources of the three crates, blanks out comments, strings and character literals,
 //! and measures each `fn` with a body from the line of its `fn` keyword to the line of its closing
 //! brace. The unit tests (`tests.rs` files and the trailing `#[cfg(test)] mod`) are left out, as in
-//! `module_layers.rs`. Functions still over the limit are listed in [`KNOWN_LONG_FUNCTIONS`], which
-//! can only shrink: every entry must still exist and still be too long.
+//! `module_layers.rs`. There is no list of exceptions: the last long functions were split in
+//! F15-05b, and a new one is split into named steps too.
 
 use std::path::{Path, PathBuf};
 
 const MAX_LINES: usize = 150;
-
-/// Functions still over [`MAX_LINES`] (debt, F15-05). Remove an entry when its function is split;
-/// never add one: split the new function instead.
-///
-/// Each one is `(file relative to crates/, function name)`. They wait for F15-05b: the CLI's, until
-/// F15-14e–f stop rewriting `main.rs`; the plan and DXF imports, to be split with their own tests.
-const KNOWN_LONG_FUNCTIONS: &[(&str, &str)] = &[
-    ("redes-cli/src/main.rs", "run"),
-    ("redes-cli/src/main.rs", "exportar"),
-    ("redes-core/src/ingest.rs", "import_plan_into"),
-    ("redes-core/src/ingest.rs", "importar_de_capa_info"),
-];
 
 struct LongFunction {
     file: String,
@@ -296,35 +284,12 @@ fn long_functions() -> Vec<LongFunction> {
     long
 }
 
-fn is_known(f: &LongFunction) -> bool {
-    KNOWN_LONG_FUNCTIONS
-        .iter()
-        .any(|(file, name)| f.file == *file && f.name == *name)
-}
-
 #[test]
 fn no_function_exceeds_the_limit() {
-    let new: Vec<_> = long_functions()
-        .into_iter()
-        .filter(|f| !is_known(f))
-        .collect();
-    assert!(
-        new.is_empty(),
-        "functions over {MAX_LINES} lines (split them into named steps): {new:#?}"
-    );
-}
-
-#[test]
-fn known_long_functions_are_still_long() {
     let long = long_functions();
-    let gone: Vec<_> = KNOWN_LONG_FUNCTIONS
-        .iter()
-        .filter(|(file, name)| !long.iter().any(|f| f.file == *file && f.name == *name))
-        .collect();
     assert!(
-        gone.is_empty(),
-        "these functions are no longer over {MAX_LINES} lines: remove them from \
-         KNOWN_LONG_FUNCTIONS {gone:?}"
+        long.is_empty(),
+        "functions over {MAX_LINES} lines (split them into named steps): {long:#?}"
     );
 }
 

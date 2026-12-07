@@ -1006,12 +1006,37 @@ fn import_plan_into(
     path: &Path,
     given: &SourceCrs,
 ) -> Result<ImportReport, RedesError> {
+    let mut plan = read_plan(text)?;
+    let incoming = plan_crs(p, &mut plan, given)?;
+    let was_empty = p.is_empty();
+    let zones: Vec<Zone> = plan.zonas.iter().map(|z| z.zone.clone()).collect();
+    check_zones(&zones)?;
+    let mut rep = plan_report(p, &plan, &incoming)?;
+    let fuente_plan = plan_source(&plan.proyecto);
+    import_plan_terrain(p, &plan, &mut rep);
+    let codes = import_plan_nodes(p, &plan, &fuente_plan, &mut rep);
+    import_plan_links(p, &plan, &codes, &fuente_plan, &mut rep);
+    store_zones(p, &zones, &mut rep);
+    record_plan_source(p, &plan.proyecto, path, &incoming);
+    adopt_plan_project(p, &plan.proyecto, &incoming, was_empty);
+    let plan_dir = path.parent().unwrap_or(Path::new(""));
+    assign_plan_catalogues(p, fuentes, &plan, plan_dir, &mut rep)?;
+    Ok(rep)
+}
+
+/// The plan read and checked against the contract: its version and its field names, before
+/// anything is touched.
+fn read_plan(text: &str) -> Result<Plan, RedesError> {
     let crudo: serde_json::Value =
         serde_json::from_str(text).map_err(|e| redes_err!(FormatParse, "{e}"))?;
     comprobar_version_plan(&crudo)?;
     revisar_campos(&crudo)?;
-    let mut plan: Plan = serde_json::from_str(text).map_err(|e| redes_err!(FormatParse, "{e}"))?;
-    // F12-13: the CRS is checked before anything is touched.
+    serde_json::from_str(text).map_err(|e| redes_err!(FormatParse, "{e}"))
+}
+
+/// The plan's CRS checked against the project's and its coordinates moved to it (F12-13): the
+/// CRS is checked before anything is touched.
+fn plan_crs(p: &Project, plan: &mut Plan, given: &SourceCrs) -> Result<IncomingCrs, RedesError> {
     let incoming = incoming_crs(
         p,
         &plan.proyecto.crs,
@@ -1022,19 +1047,25 @@ fn import_plan_into(
     )?;
     check_coordinates(
         &incoming.reprojection.source,
-        plan_coordinates(&plan),
+        plan_coordinates(plan),
         "el plan",
     )?;
     check_area_of_use(
         &incoming.reprojection.source,
-        || plan_coordinates(&plan),
+        || plan_coordinates(plan),
         "el plan",
     )?;
-    reproject_plan(&mut plan, &incoming);
-    let was_empty = p.is_empty();
-    let zones: Vec<Zone> = plan.zonas.iter().map(|z| z.zone.clone()).collect();
-    check_zones(&zones)?;
-    let datum = plan.proyecto.datum_vertical;
+    reproject_plan(plan, &incoming);
+    Ok(incoming)
+}
+
+/// The report a plan import starts with: its epochs, its vertical datum against the project's and
+/// the CRS it was adopted or reprojected from.
+fn plan_report(
+    p: &Project,
+    plan: &Plan,
+    incoming: &IncomingCrs,
+) -> Result<ImportReport, RedesError> {
     let mut rep = ImportReport {
         formato: "plan".into(),
         epoch_warnings: incoming.epoch_mix(p),
@@ -1049,166 +1080,277 @@ fn import_plan_into(
     rep.avisos.extend(check_vertical_datum(
         p.vertical_datum,
         kept_terrain,
-        datum,
+        plan.proyecto.datum_vertical,
         "el plan",
     )?);
     rep.avisos.extend(incoming.adopted.clone());
     rep.reproyeccion = incoming.record();
-    // Fuente de los `datos` que salen de un campo del plan (cota_eje, alto_m…).
-    let fuente_plan = {
-        let app = if plan.proyecto.fuente_app.is_empty() {
-            "plan"
-        } else {
-            plan.proyecto.fuente_app.as_str()
-        };
-        if plan.proyecto.fuente_archivo.is_empty() {
-            app.to_string()
-        } else {
-            format!("{app} ({})", plan.proyecto.fuente_archivo)
-        }
+    Ok(rep)
+}
+
+/// Fuente de los `datos` que salen de un campo del plan (cota_eje, alto_m…).
+fn plan_source(proyecto: &PlanProyecto) -> String {
+    let app = if proyecto.fuente_app.is_empty() {
+        "plan"
+    } else {
+        proyecto.fuente_app.as_str()
     };
-    let dato_m = |valor: f64| Dato {
+    if proyecto.fuente_archivo.is_empty() {
+        app.to_string()
+    } else {
+        format!("{app} ({})", proyecto.fuente_archivo)
+    }
+}
+
+/// A length in metres the plan declared, with the plan as its source.
+fn dato_m(valor: f64, fuente_plan: &str) -> Dato {
+    Dato {
         valor,
         unidad: "m".into(),
-        fuente: fuente_plan.clone(),
-    };
-
-    if !plan.terreno.is_empty() {
-        let pts = plan
-            .terreno
-            .iter()
-            .map(|v| SurfacePoint::new(v[0], v[1], v[2]))
-            .collect::<Vec<_>>();
-        rep.puntos_terreno = pts.len();
-        let mut tin = Terrain::build(&plan.proyecto.nombre, pts);
-        tin.vertical_datum = datum;
-        p.replace_reference(tin);
+        fuente: fuente_plan.to_string(),
     }
+}
 
-    // Índice de códigos para resolver `desde`/`hasta`.
+/// The plan's own terrain replaces the project's reference surface.
+fn import_plan_terrain(p: &mut Project, plan: &Plan, rep: &mut ImportReport) {
+    if plan.terreno.is_empty() {
+        return;
+    }
+    let pts = plan
+        .terreno
+        .iter()
+        .map(|v| SurfacePoint::new(v[0], v[1], v[2]))
+        .collect::<Vec<_>>();
+    rep.puntos_terreno = pts.len();
+    let mut tin = Terrain::build(&plan.proyecto.nombre, pts);
+    tin.vertical_datum = plan.proyecto.datum_vertical;
+    p.replace_reference(tin);
+}
+
+/// A link device of the plan (F12-15) waiting for every node: its id, code and the codes of the
+/// nodes it joins.
+type PendingDevice = (ElementId, String, Option<String>, Option<String>);
+
+/// The plan's nodes, then the link devices among them. Gives the index of codes the links
+/// resolve `desde`/`hasta` with.
+fn import_plan_nodes(
+    p: &mut Project,
+    plan: &Plan,
+    fuente_plan: &str,
+    rep: &mut ImportReport,
+) -> BTreeMap<String, ElementId> {
     let mut codes: BTreeMap<String, ElementId> = BTreeMap::new();
-    // Dispositivos de enlace por resolver cuando estén todos los nodos.
-    let mut por_enlazar: Vec<(ElementId, String, Option<String>, Option<String>)> = Vec::new();
+    let mut devices: Vec<PendingDevice> = Vec::new();
     for o in &plan.objetos {
-        if let PlanObjeto::Nodo {
-            codigo,
-            familia,
-            subtipo,
-            e,
-            n,
-            cota,
-            cota_terreno,
-            cota_tapa,
-            cota_eje,
-            diametro,
-            desde,
-            hasta,
-            attrs,
-            datos,
-            extremo_libre,
-            ..
-        } = o
-        {
-            // F12-03: nada se rellena. La cota de terreno puede salir del TIN que trae el mismo
-            // plan (es un dato del origen, y se avisa); la solera y la tapa, solo del plan.
-            let del_tin = cota_terreno
-                .is_none()
-                .then(|| p.terrain.as_ref().and_then(|t| t.z_at(P2::new(*e, *n))))
-                .flatten();
-            let zt = cota_terreno.or(del_tin);
-            let (zs, zr) = (*cota, *cota_tapa);
-            // La cota del eje (red a presión) solo ubica el nodo cuando no hay otra: no es
-            // solera, ni terreno, ni tapa (F12-15).
-            let Some(dibujo) = zr.or(zt).or(zs).or(*cota_eje) else {
-                rep.descartados.push(format!(
-                    "nodo {codigo}: sin ninguna cota (solera, tapa, terreno ni eje, y sin TIN en su planta): no se puede ubicar en altura"
-                ));
-                continue;
-            };
-            let mut sin_dato = Vec::new();
-            for (falta, clave) in [
-                (zt.is_none(), crate::model::COTA_TERRENO),
-                (zr.is_none(), crate::model::COTA_TAPA),
-                (zs.is_none(), crate::model::COTA_SOLERA),
-            ] {
-                if falta {
-                    sin_dato.push(clave.to_string());
+        let Some(read) = plan_node(p, o, fuente_plan, rep) else {
+            continue;
+        };
+        let code = read.node.code.clone();
+        match p.add_node(read.node) {
+            Ok(id) => {
+                codes.insert(code.clone(), id);
+                rep.nodos += 1;
+                if read.desde.is_some() || read.hasta.is_some() {
+                    devices.push((id, code, read.desde.clone(), read.hasta.clone()));
                 }
             }
-            if del_tin.is_some() {
-                rep.avisos.push(format!(
-                    "nodo {codigo}: cota_terreno tomada del TIN del plan"
-                ));
-            }
-            if !sin_dato.is_empty() {
-                let plano = zs.is_none() || (zt.is_none() && zr.is_none());
-                rep.avisos.push(format!(
-                    "nodo {codigo}: sin {} (se muestra «—»{})",
-                    sin_dato.join(", "),
-                    match (plano, zr.or(zt).or(zs).is_none()) {
-                        (true, true) => "; se dibuja plano, a la cota del eje",
-                        (true, false) => "; se dibuja plano, sin altura",
-                        _ => "",
-                    }
-                ));
-            }
-            let mut a = attrs.clone();
-            if *extremo_libre {
-                a.insert(crate::validar::FREE_END.to_string(), Value::Bool(true));
-            }
-            if let Some(d) = diametro {
-                aviso_diametro_nodo(&mut rep, codigo, "diametro", *d);
-                a.insert("diametro_interior".to_string(), Value::Num(*d));
-            } else if let Some(d) = a.get("diametro_interior").and_then(Value::as_f64) {
-                aviso_diametro_nodo(&mut rep, codigo, "attrs.diametro_interior", d);
-            }
-            let mut ds = to_datos(datos);
-            if let Some(z) = cota_eje {
-                ds.insert("cota_eje".to_string(), dato_m(*z));
-            }
-            let code = if codigo.is_empty() {
-                p.next_code(familia)
-            } else {
-                codigo.clone()
-            };
-            let node = Node {
-                id: ElementId::new(0, 0),
-                family: familia.clone(),
-                ty: if subtipo.is_empty() {
-                    default_subtype(familia)
-                } else {
-                    subtipo.clone()
-                },
-                code: code.clone(),
-                pos: P2::new(*e, *n),
-                // Lo ausente guarda solo un valor de dibujo (la cota de arriba que sí hay, o la
-                // solera): la pieza queda plana y `sin_dato` impide mostrarlo como dato.
-                z_terrain: zt.unwrap_or(dibujo),
-                z_rim: zr.unwrap_or(dibujo),
-                z_invert: zs.unwrap_or(dibujo),
-                attrs: a,
-                datos: ds,
-                estado: EstadoObjeto::Pendiente,
-                observaciones: Vec::new(),
-                modelo: None,
-                deleted: false,
-                sin_dato,
-            };
-            match p.add_node(node) {
-                Ok(id) => {
-                    codes.insert(code.clone(), id);
-                    rep.nodos += 1;
-                    if desde.is_some() || hasta.is_some() {
-                        por_enlazar.push((id, code, desde.clone(), hasta.clone()));
-                    }
-                }
-                Err(e) => rep.descartados.push(format!("nodo {codigo}: {e}")),
-            }
+            Err(e) => rep.descartados.push(format!("nodo {}: {e}", read.codigo)),
         }
     }
+    link_plan_devices(p, devices, &codes, rep);
+    codes
+}
 
-    // Dispositivos de enlace (F12-15): la bomba o la válvula une sus nodos sin tramo inventado.
-    for (id, code, desde, hasta) in por_enlazar {
+/// A plan node ready to add, with the code the plan gave and the nodes it joins as a device.
+struct PlanNodeRead<'a> {
+    node: Node,
+    codigo: &'a str,
+    desde: &'a Option<String>,
+    hasta: &'a Option<String>,
+}
+
+/// The node `o` describes, if it is a node that can be placed in height.
+fn plan_node<'a>(
+    p: &Project,
+    o: &'a PlanObjeto,
+    fuente_plan: &str,
+    rep: &mut ImportReport,
+) -> Option<PlanNodeRead<'a>> {
+    let PlanObjeto::Nodo {
+        codigo,
+        familia,
+        subtipo,
+        e,
+        n,
+        cota,
+        cota_terreno,
+        cota_tapa,
+        cota_eje,
+        diametro,
+        desde,
+        hasta,
+        attrs,
+        datos,
+        extremo_libre,
+        ..
+    } = o
+    else {
+        return None;
+    };
+    let declared = DeclaredNodeHeights {
+        solera: *cota,
+        terreno: *cota_terreno,
+        tapa: *cota_tapa,
+        eje: *cota_eje,
+    };
+    let heights = node_heights(p, codigo, P2::new(*e, *n), declared, rep)?;
+    let mut ds = to_datos(datos);
+    if let Some(z) = cota_eje {
+        ds.insert("cota_eje".to_string(), dato_m(*z, fuente_plan));
+    }
+    let node = Node {
+        id: ElementId::new(0, 0),
+        family: familia.clone(),
+        ty: if subtipo.is_empty() {
+            default_subtype(familia)
+        } else {
+            subtipo.clone()
+        },
+        code: if codigo.is_empty() {
+            p.next_code(familia)
+        } else {
+            codigo.clone()
+        },
+        pos: P2::new(*e, *n),
+        // Lo ausente guarda solo un valor de dibujo (la cota de arriba que sí hay, o la
+        // solera): la pieza queda plana y `sin_dato` impide mostrarlo como dato.
+        z_terrain: heights.terreno.unwrap_or(heights.dibujo),
+        z_rim: heights.tapa.unwrap_or(heights.dibujo),
+        z_invert: heights.solera.unwrap_or(heights.dibujo),
+        attrs: node_attrs(attrs, *extremo_libre, *diametro, codigo, rep),
+        datos: ds,
+        estado: EstadoObjeto::Pendiente,
+        observaciones: Vec::new(),
+        modelo: None,
+        deleted: false,
+        sin_dato: heights.sin_dato,
+    };
+    Some(PlanNodeRead {
+        node,
+        codigo,
+        desde,
+        hasta,
+    })
+}
+
+/// The heights a plan node declares.
+struct DeclaredNodeHeights {
+    solera: Option<f64>,
+    terreno: Option<f64>,
+    tapa: Option<f64>,
+    eje: Option<f64>,
+}
+
+/// A node's heights as data, the height it is drawn at and the data it lacks.
+struct NodeHeights {
+    solera: Option<f64>,
+    terreno: Option<f64>,
+    tapa: Option<f64>,
+    dibujo: f64,
+    sin_dato: Vec<String>,
+}
+
+/// F12-03: nada se rellena. La cota de terreno puede salir del TIN que trae el mismo plan (es un
+/// dato del origen, y se avisa); la solera y la tapa, solo del plan. `None`, with the node
+/// discarded, when there is no height at all to place it.
+fn node_heights(
+    p: &Project,
+    codigo: &str,
+    planta: P2,
+    declared: DeclaredNodeHeights,
+    rep: &mut ImportReport,
+) -> Option<NodeHeights> {
+    let cota_terreno = declared.terreno;
+    let del_tin = cota_terreno
+        .is_none()
+        .then(|| p.terrain.as_ref().and_then(|t| t.z_at(planta)))
+        .flatten();
+    let zt = cota_terreno.or(del_tin);
+    let (zs, zr) = (declared.solera, declared.tapa);
+    // La cota del eje (red a presión) solo ubica el nodo cuando no hay otra: no es
+    // solera, ni terreno, ni tapa (F12-15).
+    let Some(dibujo) = zr.or(zt).or(zs).or(declared.eje) else {
+        rep.descartados.push(format!(
+            "nodo {codigo}: sin ninguna cota (solera, tapa, terreno ni eje, y sin TIN en su planta): no se puede ubicar en altura"
+        ));
+        return None;
+    };
+    let mut sin_dato = Vec::new();
+    for (falta, clave) in [
+        (zt.is_none(), crate::model::COTA_TERRENO),
+        (zr.is_none(), crate::model::COTA_TAPA),
+        (zs.is_none(), crate::model::COTA_SOLERA),
+    ] {
+        if falta {
+            sin_dato.push(clave.to_string());
+        }
+    }
+    if del_tin.is_some() {
+        rep.avisos.push(format!(
+            "nodo {codigo}: cota_terreno tomada del TIN del plan"
+        ));
+    }
+    if !sin_dato.is_empty() {
+        let plano = zs.is_none() || (zt.is_none() && zr.is_none());
+        rep.avisos.push(format!(
+            "nodo {codigo}: sin {} (se muestra «—»{})",
+            sin_dato.join(", "),
+            match (plano, zr.or(zt).or(zs).is_none()) {
+                (true, true) => "; se dibuja plano, a la cota del eje",
+                (true, false) => "; se dibuja plano, sin altura",
+                _ => "",
+            }
+        ));
+    }
+    Some(NodeHeights {
+        solera: zs,
+        terreno: zt,
+        tapa: zr,
+        dibujo,
+        sin_dato,
+    })
+}
+
+/// A plan node's attributes: the declared ones, `extremo_libre` (F20-12) and the inner diameter,
+/// whose size is checked.
+fn node_attrs(
+    attrs: &BTreeMap<String, Value>,
+    extremo_libre: bool,
+    diametro: Option<f64>,
+    codigo: &str,
+    rep: &mut ImportReport,
+) -> BTreeMap<String, Value> {
+    let mut a = attrs.clone();
+    if extremo_libre {
+        a.insert(crate::validar::FREE_END.to_string(), Value::Bool(true));
+    }
+    if let Some(d) = diametro {
+        aviso_diametro_nodo(rep, codigo, "diametro", d);
+        a.insert("diametro_interior".to_string(), Value::Num(d));
+    } else if let Some(d) = a.get("diametro_interior").and_then(Value::as_f64) {
+        aviso_diametro_nodo(rep, codigo, "attrs.diametro_interior", d);
+    }
+    a
+}
+
+/// Dispositivos de enlace (F12-15): la bomba o la válvula une sus nodos sin tramo inventado.
+fn link_plan_devices(
+    p: &mut Project,
+    devices: Vec<PendingDevice>,
+    codes: &BTreeMap<String, ElementId>,
+    rep: &mut ImportReport,
+) {
+    for (id, code, desde, hasta) in devices {
         let mut resuelve = |lado: &str, c: Option<String>| -> Option<ElementId> {
             let c = c?;
             let otro = codes
@@ -1240,227 +1382,342 @@ fn import_plan_into(
             });
         }
     }
+}
 
+/// The plan's links, each between two nodes already imported.
+fn import_plan_links(
+    p: &mut Project,
+    plan: &Plan,
+    codes: &BTreeMap<String, ElementId>,
+    fuente_plan: &str,
+    rep: &mut ImportReport,
+) {
     for o in &plan.objetos {
-        if let PlanObjeto::Arco {
+        let Some((codigo, built)) = plan_link(p, o, codes, fuente_plan, rep) else {
+            continue;
+        };
+        match built.map(|link| p.add_link(link)) {
+            Ok(Ok(_)) => rep.arcos += 1,
+            Ok(Err(e)) => rep.descartados.push(format!("arco {codigo}: {e}")),
+            Err(why) => rep.descartados.push(format!("arco {codigo}: {why}")),
+        }
+    }
+}
+
+/// The link `o` describes, if it is a link, with the code the plan gave: built, or why it is
+/// left out.
+fn plan_link<'a>(
+    p: &Project,
+    o: &'a PlanObjeto,
+    codes: &BTreeMap<String, ElementId>,
+    fuente_plan: &str,
+    rep: &mut ImportReport,
+) -> Option<(&'a str, Result<Link, String>)> {
+    let PlanObjeto::Arco {
+        codigo,
+        familia,
+        subtipo,
+        desde,
+        hasta,
+        diametro_mm,
+        diametro_interior_mm,
+        seccion,
+        alto_m,
+        ancho_m,
+        cota_solera_inicio,
+        cota_solera_fin,
+        referencia_z,
+        vertices,
+        attrs,
+        datos,
+        ..
+    } = o
+    else {
+        return None;
+    };
+    let built = (|| {
+        let missing_end = || format!("extremo inexistente ({desde} → {hasta})");
+        let (Some(&from), Some(&to)) = (codes.get(desde), codes.get(hasta)) else {
+            return Err(missing_end());
+        };
+        let verts = leer_vertices(vertices)?;
+        let mut a_attrs = section_attrs(familia, attrs, seccion.as_deref())?;
+        let (Some(a), Some(b)) = (p.node(from), p.node(to)) else {
+            return Err(missing_end());
+        };
+        let ty = if subtipo.is_empty() {
+            default_subtype(familia)
+        } else {
+            subtipo.clone()
+        };
+        let reference = link_height_reference(LinkHeights {
+            declared: referencia_z.as_deref(),
+            pressure: crate::topology::es_a_presion(familia, &ty),
+            declares_inverts: cota_solera_inicio.is_some() || cota_solera_fin.is_some(),
+            vertices_have_z: matches!(&verts, Vertices::Con(v) if v.len() >= 2),
+            ends_on_axis: axis_height(a).is_some() && axis_height(b).is_some(),
+        })?;
+        let ends = LinkEnds::new(a, b, reference, (*cota_solera_inicio, *cota_solera_fin));
+        let mut sin_dato = Vec::new();
+        let path = link_path(
+            verts,
+            &ends,
+            reference.is_some(),
             codigo,
-            familia,
-            subtipo,
-            desde,
-            hasta,
-            diametro_mm,
-            diametro_interior_mm,
-            seccion,
-            alto_m,
-            ancho_m,
-            cota_solera_inicio,
-            cota_solera_fin,
-            referencia_z,
-            vertices,
-            attrs,
-            datos,
-            ..
-        } = o
-        {
-            let (Some(&from), Some(&to)) = (codes.get(desde), codes.get(hasta)) else {
-                rep.descartados.push(format!(
-                    "arco {codigo}: extremo inexistente ({desde} → {hasta})"
-                ));
-                continue;
-            };
-            let verts = match leer_vertices(vertices) {
-                Ok(v) => v,
-                Err(e) => {
-                    rep.descartados.push(format!("arco {codigo}: {e}"));
-                    continue;
-                }
-            };
-            let mut a_attrs = attrs.clone();
-            if let Some(s) = seccion {
-                match opciones(familia, "seccion") {
-                    Some(lista) if lista.contains(&s.as_str()) => {
-                        a_attrs.insert("seccion".into(), Value::Text(s.clone()));
-                    }
-                    Some(lista) => {
-                        rep.descartados.push(format!(
-                            "arco {codigo}: seccion «{s}» no está en la lista de {familia}: {}",
-                            lista.join(", ")
-                        ));
-                        continue;
-                    }
-                    None => {
-                        rep.descartados.push(format!(
-                            "arco {codigo}: la familia {familia} no tiene atributo «seccion»"
-                        ));
-                        continue;
-                    }
-                }
-            }
-            let (Some(a), Some(b)) = (p.node(from), p.node(to)) else {
-                rep.descartados.push(format!(
-                    "arco {codigo}: extremo inexistente ({desde} → {hasta})"
-                ));
-                continue;
-            };
-            let mut sin_dato = Vec::new();
-            let ty = if subtipo.is_empty() {
-                default_subtype(familia)
-            } else {
-                subtipo.clone()
-            };
-            let reference = match link_height_reference(LinkHeights {
-                declared: referencia_z.as_deref(),
-                pressure: crate::topology::es_a_presion(familia, &ty),
-                declares_inverts: cota_solera_inicio.is_some() || cota_solera_fin.is_some(),
-                vertices_have_z: matches!(&verts, Vertices::Con(v) if v.len() >= 2),
-                ends_on_axis: axis_height(a).is_some() && axis_height(b).is_some(),
-            }) {
-                Ok(r) => r,
-                Err(e) => {
-                    rep.descartados.push(format!("arco {codigo}: {e}"));
-                    continue;
-                }
-            };
-            // The link's own invert wins over the manhole's (F12-02); an axis comes from the
-            // ends' `cota_eje`. Without them the path goes to the node's drawing height, marked.
-            let end_height = |n: &Node, own: Option<f64>| match reference.map(|r| r.0) {
-                Some(HeightReference::Solera) => own.or(n.cota_solera()),
-                Some(HeightReference::Eje) => axis_height(n),
-                Some(HeightReference::Clave) | None => None,
-            };
-            let z0 = end_height(a, *cota_solera_inicio);
-            let z1 = end_height(b, *cota_solera_fin);
-            let (za, zb) = (z0.unwrap_or(a.z_invert), z1.unwrap_or(b.z_invert));
-            let path = match verts {
-                Vertices::Con(v) if v.len() >= 2 => {
-                    if reference.is_none() {
-                        rep.avisos.push(format!(
-                            "arco {codigo}: Z de los vértices sin referencia_z (eje, solera o clave): se dibuja como línea a esa cota y lo que necesita la referencia sale «—» (D27)"
-                        ));
-                    }
-                    v
-                }
-                Vertices::SinZ(planta) if planta.len() >= 2 => {
-                    // F12-15: la Z de los vértices se interpola por longitud entre las soleras de
-                    // los extremos. Es geometría de dibujo, no dato.
-                    if z0.is_none() || z1.is_none() {
-                        sin_dato.push(crate::model::COTA_SOLERA.to_string());
-                    } else if planta.len() > 2 {
-                        sin_dato.push(crate::model::COTA_VERTICES.to_string());
-                        rep.avisos.push(format!(
-                            "arco {codigo}: Z de {} vértices intermedios interpolada por longitud entre las soleras (dibujo, no dato)",
-                            planta.len() - 2
-                        ));
-                    }
-                    interpolar_z(&planta, za, zb)
-                }
-                _ => {
-                    if z0.is_none() || z1.is_none() {
-                        sin_dato.push(crate::model::COTA_SOLERA.to_string());
-                    }
-                    vec![P3::new(a.pos.x, a.pos.y, za), P3::new(b.pos.x, b.pos.y, zb)]
-                }
-            };
-            let dn = diametro_mm.filter(|d| *d > 0);
-            if dn.is_none() {
-                sin_dato.push(crate::model::DIAMETRO_NOMINAL.to_string());
-            }
-            if let Some(d) = dn {
-                aviso_diametro_tubo(&mut rep, codigo, "diametro_mm", d as f64);
-            }
-            if let Some(di) = diametro_interior_mm {
-                aviso_diametro_tubo(&mut rep, codigo, "diametro_interior_mm", *di);
-                if let Some(otro) = attrs.get("diametro_interior").and_then(Value::as_f64)
-                    && (otro - di).abs() > 1e-9
-                {
-                    rep.avisos.push(format!(
-                        "arco {codigo}: diametro_interior_mm ({di}) y attrs.diametro_interior ({otro}) no coinciden; se usa diametro_interior_mm"
-                    ));
-                }
-                a_attrs.insert("diametro_interior".into(), Value::Num(*di));
-            } else if let Some(di) = attrs.get("diametro_interior").and_then(Value::as_f64) {
-                aviso_diametro_tubo(&mut rep, codigo, "attrs.diametro_interior", di);
-            }
-            let mut ds = to_datos(datos);
-            for (campo, clave, v) in [
-                ("alto_m", "altura_seccion", alto_m),
-                ("ancho_m", "ancho_seccion", ancho_m),
-            ] {
-                if let Some(v) = v {
-                    if *v > SECCION_MAX_M {
-                        rep.avisos.push(format!(
-                            "arco {codigo}: {campo} = {v} m es mayor que {SECCION_MAX_M} m; ¿está en mm? (se importa tal cual)"
-                        ));
-                    }
-                    ds.insert(clave.to_string(), dato_m(*v));
-                }
-            }
-            if !sin_dato.is_empty() {
-                let de_dato: Vec<&str> = sin_dato
-                    .iter()
-                    .map(String::as_str)
-                    .filter(|k| *k != crate::model::COTA_VERTICES)
-                    .collect();
-                if !de_dato.is_empty() {
-                    rep.avisos.push(format!(
-                        "arco {codigo}: sin {} (se muestra «—» y se dibuja como línea sin dato)",
-                        de_dato.join(", ")
-                    ));
-                }
-            }
-            let code = if codigo.is_empty() {
+            &mut sin_dato,
+            rep,
+        );
+        let dn = diametro_mm.filter(|d| *d > 0);
+        if dn.is_none() {
+            sin_dato.push(crate::model::DIAMETRO_NOMINAL.to_string());
+        }
+        link_diameters(dn, *diametro_interior_mm, attrs, &mut a_attrs, codigo, rep);
+        let ds = section_datos(datos, *alto_m, *ancho_m, fuente_plan, codigo, rep);
+        warn_missing_link_data(&sin_dato, codigo, rep);
+        Ok(Link {
+            id: ElementId::new(0, 0),
+            family: familia.clone(),
+            ty,
+            code: if codigo.is_empty() {
                 p.next_code(familia)
             } else {
                 codigo.clone()
-            };
-            let link = Link {
-                id: ElementId::new(0, 0),
-                family: familia.clone(),
-                ty,
-                code,
-                from,
-                to,
-                path,
-                // Sin DN declarado queda 0 («sin dato»), no 200 (F12-03).
-                d_mm: dn.unwrap_or(0),
-                attrs: a_attrs,
-                datos: ds,
-                estado: EstadoObjeto::Pendiente,
-                observaciones: Vec::new(),
-                cota_solera_inicio: *cota_solera_inicio,
-                cota_solera_fin: *cota_solera_fin,
-                deleted: false,
-                sin_dato,
-                modelo: None,
-                height_reference: reference.map(|(r, how)| {
-                    DeclaredHeightReference::new(
-                        r,
-                        match how {
-                            Some(how) => format!("{fuente_plan}: {how}"),
-                            None => fuente_plan.clone(),
-                        },
-                    )
-                }),
-            };
-            match p.add_link(link) {
-                Ok(_) => rep.arcos += 1,
-                Err(e) => rep.descartados.push(format!("arco {codigo}: {e}")),
-            }
+            },
+            from,
+            to,
+            path,
+            // Sin DN declarado queda 0 («sin dato»), no 200 (F12-03).
+            d_mm: dn.unwrap_or(0),
+            attrs: a_attrs,
+            datos: ds,
+            estado: EstadoObjeto::Pendiente,
+            observaciones: Vec::new(),
+            cota_solera_inicio: *cota_solera_inicio,
+            cota_solera_fin: *cota_solera_fin,
+            deleted: false,
+            sin_dato,
+            modelo: None,
+            height_reference: declared_reference(reference, fuente_plan),
+        })
+    })();
+    Some((codigo, built))
+}
+
+/// The link's attributes with its section shape, which must be in the family's `seccion` list.
+fn section_attrs(
+    familia: &str,
+    attrs: &BTreeMap<String, Value>,
+    seccion: Option<&str>,
+) -> Result<BTreeMap<String, Value>, String> {
+    let mut a_attrs = attrs.clone();
+    let Some(s) = seccion else {
+        return Ok(a_attrs);
+    };
+    match opciones(familia, "seccion") {
+        Some(lista) if lista.contains(&s) => {
+            a_attrs.insert("seccion".into(), Value::Text(s.to_string()));
+            Ok(a_attrs)
+        }
+        Some(lista) => Err(format!(
+            "seccion «{s}» no está en la lista de {familia}: {}",
+            lista.join(", ")
+        )),
+        None => Err(format!("la familia {familia} no tiene atributo «seccion»")),
+    }
+}
+
+/// The two end nodes of a link and the heights of its path there, when they are data.
+struct LinkEnds<'a> {
+    a: &'a Node,
+    b: &'a Node,
+    z0: Option<f64>,
+    z1: Option<f64>,
+}
+
+impl<'a> LinkEnds<'a> {
+    /// The link's own invert wins over the manhole's (F12-02); an axis comes from the ends'
+    /// `cota_eje`. Without them the path goes to the node's drawing height, marked.
+    fn new(
+        a: &'a Node,
+        b: &'a Node,
+        reference: Option<(HeightReference, Option<&'static str>)>,
+        (own_start, own_end): (Option<f64>, Option<f64>),
+    ) -> Self {
+        let end_height = |n: &Node, own: Option<f64>| match reference.map(|r| r.0) {
+            Some(HeightReference::Solera) => own.or(n.cota_solera()),
+            Some(HeightReference::Eje) => axis_height(n),
+            Some(HeightReference::Clave) | None => None,
+        };
+        LinkEnds {
+            a,
+            b,
+            z0: end_height(a, own_start),
+            z1: end_height(b, own_end),
         }
     }
 
-    store_zones(p, &zones, &mut rep);
+    /// The heights the path is drawn at: the data, or the nodes' inverts.
+    fn drawn(&self) -> (f64, f64) {
+        (
+            self.z0.unwrap_or(self.a.z_invert),
+            self.z1.unwrap_or(self.b.z_invert),
+        )
+    }
 
+    fn lack_a_height(&self) -> bool {
+        self.z0.is_none() || self.z1.is_none()
+    }
+}
+
+/// The link's path: the plan's vertices with Z, or interpolated between the ends, or the straight
+/// line between the nodes.
+fn link_path(
+    verts: Vertices,
+    ends: &LinkEnds,
+    has_reference: bool,
+    codigo: &str,
+    sin_dato: &mut Vec<String>,
+    rep: &mut ImportReport,
+) -> Vec<P3> {
+    let (za, zb) = ends.drawn();
+    match verts {
+        Vertices::Con(v) if v.len() >= 2 => {
+            if !has_reference {
+                rep.avisos.push(format!(
+                    "arco {codigo}: Z de los vértices sin referencia_z (eje, solera o clave): se dibuja como línea a esa cota y lo que necesita la referencia sale «—» (D27)"
+                ));
+            }
+            v
+        }
+        Vertices::SinZ(planta) if planta.len() >= 2 => {
+            // F12-15: la Z de los vértices se interpola por longitud entre las soleras de
+            // los extremos. Es geometría de dibujo, no dato.
+            if ends.lack_a_height() {
+                sin_dato.push(crate::model::COTA_SOLERA.to_string());
+            } else if planta.len() > 2 {
+                sin_dato.push(crate::model::COTA_VERTICES.to_string());
+                rep.avisos.push(format!(
+                    "arco {codigo}: Z de {} vértices intermedios interpolada por longitud entre las soleras (dibujo, no dato)",
+                    planta.len() - 2
+                ));
+            }
+            interpolar_z(&planta, za, zb)
+        }
+        _ => {
+            if ends.lack_a_height() {
+                sin_dato.push(crate::model::COTA_SOLERA.to_string());
+            }
+            vec![
+                P3::new(ends.a.pos.x, ends.a.pos.y, za),
+                P3::new(ends.b.pos.x, ends.b.pos.y, zb),
+            ]
+        }
+    }
+}
+
+/// Checks the size of the link's diameters and puts the inner one in its attributes.
+fn link_diameters(
+    dn: Option<u32>,
+    diametro_interior_mm: Option<f64>,
+    attrs: &BTreeMap<String, Value>,
+    a_attrs: &mut BTreeMap<String, Value>,
+    codigo: &str,
+    rep: &mut ImportReport,
+) {
+    if let Some(d) = dn {
+        aviso_diametro_tubo(rep, codigo, "diametro_mm", d as f64);
+    }
+    if let Some(di) = diametro_interior_mm {
+        aviso_diametro_tubo(rep, codigo, "diametro_interior_mm", di);
+        if let Some(otro) = attrs.get("diametro_interior").and_then(Value::as_f64)
+            && (otro - di).abs() > 1e-9
+        {
+            rep.avisos.push(format!(
+                "arco {codigo}: diametro_interior_mm ({di}) y attrs.diametro_interior ({otro}) no coinciden; se usa diametro_interior_mm"
+            ));
+        }
+        a_attrs.insert("diametro_interior".into(), Value::Num(di));
+    } else if let Some(di) = attrs.get("diametro_interior").and_then(Value::as_f64) {
+        aviso_diametro_tubo(rep, codigo, "attrs.diametro_interior", di);
+    }
+}
+
+/// The link's `datos` with the inner height and width of a non-circular section, never turned
+/// into a DN.
+fn section_datos(
+    datos: &BTreeMap<String, PlanDato>,
+    alto_m: Option<f64>,
+    ancho_m: Option<f64>,
+    fuente_plan: &str,
+    codigo: &str,
+    rep: &mut ImportReport,
+) -> BTreeMap<String, Dato> {
+    let mut ds = to_datos(datos);
+    for (campo, clave, v) in [
+        ("alto_m", "altura_seccion", alto_m),
+        ("ancho_m", "ancho_seccion", ancho_m),
+    ] {
+        if let Some(v) = v {
+            if v > SECCION_MAX_M {
+                rep.avisos.push(format!(
+                    "arco {codigo}: {campo} = {v} m es mayor que {SECCION_MAX_M} m; ¿está en mm? (se importa tal cual)"
+                ));
+            }
+            ds.insert(clave.to_string(), dato_m(v, fuente_plan));
+        }
+    }
+    ds
+}
+
+/// Warns of the data a link lacks; interpolated vertices are drawing, not missing data.
+fn warn_missing_link_data(sin_dato: &[String], codigo: &str, rep: &mut ImportReport) {
+    let de_dato: Vec<&str> = sin_dato
+        .iter()
+        .map(String::as_str)
+        .filter(|k| *k != crate::model::COTA_VERTICES)
+        .collect();
+    if !de_dato.is_empty() {
+        rep.avisos.push(format!(
+            "arco {codigo}: sin {} (se muestra «—» y se dibuja como línea sin dato)",
+            de_dato.join(", ")
+        ));
+    }
+}
+
+/// The link's height reference with its source: the plan, and the field that told it when the
+/// plan did not write `referencia_z` (D27).
+fn declared_reference(
+    reference: Option<(HeightReference, Option<&'static str>)>,
+    fuente_plan: &str,
+) -> Option<DeclaredHeightReference> {
+    reference.map(|(r, how)| {
+        DeclaredHeightReference::new(
+            r,
+            match how {
+                Some(how) => format!("{fuente_plan}: {how}"),
+                None => fuente_plan.to_string(),
+            },
+        )
+    })
+}
+
+/// The plan in the project's sources, with the CRS it came in.
+fn record_plan_source(
+    p: &mut Project,
+    proyecto: &PlanProyecto,
+    path: &Path,
+    incoming: &IncomingCrs,
+) {
     p.fuentes.push(Fuente {
-        app: if plan.proyecto.fuente_app.is_empty() {
+        app: if proyecto.fuente_app.is_empty() {
             "plan".into()
         } else {
-            plan.proyecto.fuente_app.clone()
+            proyecto.fuente_app.clone()
         },
-        archivo: if plan.proyecto.fuente_archivo.is_empty() {
+        archivo: if proyecto.fuente_archivo.is_empty() {
             path.display().to_string()
         } else {
-            plan.proyecto.fuente_archivo.clone()
+            proyecto.fuente_archivo.clone()
         },
         formato: "plan".into(),
         importado_en: today(),
@@ -1469,19 +1726,26 @@ fn import_plan_into(
         epoch: incoming.epoch,
         ..Default::default()
     });
-    if !plan.proyecto.nombre.is_empty() {
-        p.name = plan.proyecto.nombre.clone();
+}
+
+/// What the plan says of the project itself: its name, its CRS and vertical datum; a project
+/// that was empty is centred on what came in.
+fn adopt_plan_project(
+    p: &mut Project,
+    proyecto: &PlanProyecto,
+    incoming: &IncomingCrs,
+    was_empty: bool,
+) {
+    if !proyecto.nombre.is_empty() {
+        p.name = proyecto.nombre.clone();
     }
     p.crs = incoming.project_crs.clone();
-    if datum.is_declared() {
-        p.vertical_datum = datum;
+    if proyecto.datum_vertical.is_declared() {
+        p.vertical_datum = proyecto.datum_vertical;
     }
     if was_empty {
         p.center_origin();
     }
-    let plan_dir = path.parent().unwrap_or(Path::new(""));
-    assign_plan_catalogues(p, fuentes, &plan, plan_dir, &mut rep)?;
-    Ok(rep)
 }
 
 /// The catalogues the plan names, imported and assigned exactly as `importar catalogo --zona` and
@@ -1711,7 +1975,7 @@ fn import_dxf_into(
     rep.avisos.extend(incoming.adopted.clone());
     rep.epoch_warnings = incoming.epoch_mix(p);
     let was_empty = p.is_empty();
-    importar_de_capa_info(p, &textos, &incoming, &mut rep)?;
+    import_info_layer(p, &textos, &incoming, &mut rep)?;
     p.crs = incoming.project_crs.clone();
     if was_empty {
         p.center_origin();
@@ -1762,7 +2026,7 @@ fn textos_redes_info(pairs: &[(String, String)]) -> Vec<String> {
 }
 
 /// A `REDES|1|N` line with its fields and a legible plan position, or a `REDES|1|L` line with its
-/// fields: what [`importar_de_capa_info`] can turn into an object.
+/// fields: what [`import_info_layer`] can turn into an object.
 fn is_readable_object(text: &str) -> bool {
     let Some(rest) = text.strip_prefix("REDES|1|") else {
         return false;
@@ -1801,125 +2065,134 @@ fn no_objects_in_info() -> RedesError {
 /// Reconstruye el proyecto desde los textos de `REDES_INFO`.
 ///
 /// Si la capa no trae ni un objeto legible devuelve `E_FMT_NOT_REDES` sin tocar el proyecto.
-fn importar_de_capa_info(
+fn import_info_layer(
     p: &mut Project,
     textos: &[String],
     incoming: &IncomingCrs,
     rep: &mut ImportReport,
 ) -> Result<(), RedesError> {
-    let mut attrs: std::collections::BTreeMap<String, std::collections::BTreeMap<String, Value>> =
-        Default::default();
-    let mut datos: std::collections::BTreeMap<String, std::collections::BTreeMap<String, Dato>> =
-        Default::default();
-    for t in textos {
-        if let Some(resto) = t.strip_prefix("ATTRS|") {
-            let mut it = resto.splitn(2, '|');
-            let (Some(code), Some(cuerpo)) = (it.next(), it.next()) else {
-                continue;
-            };
-            let mut m = std::collections::BTreeMap::new();
-            for par in cuerpo.split(';').filter(|s| !s.is_empty()) {
-                if let Some((k, v)) = par.split_once('=') {
-                    m.insert(k.to_string(), parse_valor(v));
-                }
+    let carried = CarriedData::read(textos);
+    let (ids, nodos_creados) = import_info_nodes(p, textos, &carried, incoming, rep);
+    let arcos_creados = import_info_links(p, textos, &ids, &carried, incoming, rep);
+    link_info_devices(p, textos, &ids);
+    let mut zones = zones_of_info(textos, rep);
+    for v in zones.iter_mut().flat_map(|z| z.polygon.iter_mut()) {
+        let (x, y) = incoming.apply(v[0], v[1]);
+        *v = [x, y];
+    }
+    store_zones(p, &zones, rep);
+
+    if nodos_creados == 0 && arcos_creados == 0 {
+        return Err(no_objects_in_info());
+    }
+    rep.nodos = nodos_creados;
+    rep.arcos = arcos_creados;
+    Ok(())
+}
+
+/// The attributes (`ATTRS|`) and data with their source (`DATOS|`) that `REDES_INFO` carries,
+/// by object code.
+#[derive(Default)]
+struct CarriedData {
+    attrs: BTreeMap<String, BTreeMap<String, Value>>,
+    datos: BTreeMap<String, BTreeMap<String, Dato>>,
+}
+
+impl CarriedData {
+    fn read(textos: &[String]) -> Self {
+        let mut carried = CarriedData::default();
+        for t in textos {
+            if let Some((code, cuerpo)) = t.strip_prefix("ATTRS|").and_then(code_and_body) {
+                carried
+                    .attrs
+                    .insert(code.to_string(), attrs_of_info(cuerpo));
+            } else if let Some((code, cuerpo)) = t.strip_prefix("DATOS|").and_then(code_and_body) {
+                carried
+                    .datos
+                    .insert(code.to_string(), datos_of_info(cuerpo));
             }
-            attrs.insert(code.to_string(), m);
-        } else if let Some(resto) = t.strip_prefix("DATOS|") {
-            let mut it = resto.splitn(2, '|');
-            let (Some(code), Some(cuerpo)) = (it.next(), it.next()) else {
-                continue;
-            };
-            let mut m = std::collections::BTreeMap::new();
-            for trozo in cuerpo.split(';').filter(|s| !s.is_empty()) {
-                let partes: Vec<&str> = trozo.split('=').collect();
-                if partes.len() < 4 {
-                    continue;
-                }
-                let valor = partes[1].parse::<f64>().unwrap_or(f64::NAN);
-                if !valor.is_finite() {
-                    continue;
-                }
-                m.insert(
-                    partes[0].to_string(),
-                    Dato {
-                        valor,
-                        unidad: partes[2].to_string(),
-                        fuente: partes[3..].join("="),
-                    },
-                );
-            }
-            datos.insert(code.to_string(), m);
         }
+        carried
     }
 
-    let mut ids: std::collections::BTreeMap<String, ElementId> = Default::default();
-    let mut nodos_creados = 0usize;
-    for t in textos {
-        let Some(resto) = t.strip_prefix("REDES|1|") else {
-            continue;
-        };
-        let campos: Vec<&str> = resto.split('|').collect();
-        if campos.first() != Some(&"N") {
+    fn attrs(&self, code: &str) -> BTreeMap<String, Value> {
+        self.attrs.get(code).cloned().unwrap_or_default()
+    }
+
+    fn datos(&self, code: &str) -> BTreeMap<String, Dato> {
+        self.datos.get(code).cloned().unwrap_or_default()
+    }
+}
+
+/// `code|body` of an `ATTRS|` or `DATOS|` line.
+fn code_and_body(resto: &str) -> Option<(&str, &str)> {
+    let mut it = resto.splitn(2, '|');
+    Some((it.next()?, it.next()?))
+}
+
+/// `clave=valor;…`: each value read as a number, a boolean or a text.
+fn attrs_of_info(cuerpo: &str) -> BTreeMap<String, Value> {
+    let mut m = BTreeMap::new();
+    for par in cuerpo.split(';').filter(|s| !s.is_empty()) {
+        if let Some((k, v)) = par.split_once('=') {
+            m.insert(k.to_string(), parse_valor(v));
+        }
+    }
+    m
+}
+
+/// `clave=valor=unidad=fuente;…`: the source may hold `=`; a value that is not a finite number
+/// is left out.
+fn datos_of_info(cuerpo: &str) -> BTreeMap<String, Dato> {
+    let mut m = BTreeMap::new();
+    for trozo in cuerpo.split(';').filter(|s| !s.is_empty()) {
+        let partes: Vec<&str> = trozo.split('=').collect();
+        if partes.len() < 4 {
             continue;
         }
-        if !is_readable_object(t) {
-            rep.descartados.push(format!(
-                "nodo {}: línea REDES|1|N incompleta o sin planta legible",
-                campos.get(3).copied().unwrap_or("?")
-            ));
+        let valor = partes[1].parse::<f64>().unwrap_or(f64::NAN);
+        if !valor.is_finite() {
             continue;
         }
-        let (familia, subtipo) = (campos[1], campos[2]);
-        let code = campos[3].to_string();
-        let (Ok(x), Ok(y)) = (campos[5].parse::<f64>(), campos[6].parse::<f64>()) else {
-            continue;
-        };
-        let (x, y) = incoming.apply(x, y);
-        let node_datos = datos.get(&code).cloned().unwrap_or_default();
-        // Una cota vacía o ilegible queda ausente (F12-03): ni 0 ni «tapa − 1». Como en el plan,
-        // la del eje (red a presión) solo ubica el nodo cuando no hay otra (RD-B1).
-        let cota = |s: &str| s.trim().parse::<f64>().ok().filter(|v| v.is_finite());
-        let (zr, zs, zt) = (cota(campos[7]), cota(campos[8]), cota(campos[9]));
-        let eje = node_datos
-            .get("cota_eje")
-            .map(|d| d.valor)
-            .filter(|v| v.is_finite());
-        let Some(dibujo) = zr.or(zt).or(zs).or(eje) else {
-            rep.descartados.push(format!(
-                "nodo {code}: sin ninguna cota legible (solera, tapa, terreno ni eje)"
-            ));
-            continue;
-        };
-        let sin_dato: Vec<String> = [
-            (zt.is_none(), crate::model::COTA_TERRENO),
-            (zr.is_none(), crate::model::COTA_TAPA),
-            (zs.is_none(), crate::model::COTA_SOLERA),
-        ]
+        m.insert(
+            partes[0].to_string(),
+            Dato {
+                valor,
+                unidad: partes[2].to_string(),
+                fuente: partes[3..].join("="),
+            },
+        );
+    }
+    m
+}
+
+/// The `REDES|1|<kind>|…` lines with their fields after the prefix, `kind` included.
+fn info_lines<'a>(
+    textos: &'a [String],
+    kind: &'a str,
+) -> impl Iterator<Item = (&'a str, Vec<&'a str>)> {
+    textos
         .iter()
-        .filter(|(falta, _)| *falta)
-        .map(|(_, k)| k.to_string())
-        .collect();
-        if !sin_dato.is_empty() {
-            rep.avisos
-                .push(format!("nodo {code}: sin {}", sin_dato.join(", ")));
-        }
-        let node = Node {
-            id: ElementId::new(0, 0),
-            family: familia.to_string(),
-            ty: subtipo.to_string(),
-            code: code.clone(),
-            pos: P2::new(x, y),
-            z_terrain: zt.unwrap_or(dibujo),
-            z_rim: zr.unwrap_or(dibujo),
-            z_invert: zs.unwrap_or(dibujo),
-            attrs: attrs.get(&code).cloned().unwrap_or_default(),
-            datos: node_datos,
-            estado: EstadoObjeto::Pendiente,
-            observaciones: Vec::new(),
-            modelo: None,
-            deleted: false,
-            sin_dato,
+        .filter_map(|t| Some((t.as_str(), t.strip_prefix("REDES|1|")?)))
+        .map(|(t, resto)| (t, resto.split('|').collect::<Vec<&str>>()))
+        .filter(move |(_, campos)| campos.first() == Some(&kind))
+}
+
+/// The `REDES|1|N` nodes: the index of their codes and how many were created.
+fn import_info_nodes(
+    p: &mut Project,
+    textos: &[String],
+    carried: &CarriedData,
+    incoming: &IncomingCrs,
+    rep: &mut ImportReport,
+) -> (BTreeMap<String, ElementId>, usize) {
+    let mut ids: BTreeMap<String, ElementId> = Default::default();
+    let mut nodos_creados = 0usize;
+    for (t, campos) in info_lines(textos, "N") {
+        let Some(node) = info_node(t, &campos, carried, incoming, rep) else {
+            continue;
         };
+        let code = node.code.clone();
         match p.add_node(node) {
             Ok(id) => {
                 ids.insert(code, id);
@@ -1928,118 +2201,210 @@ fn importar_de_capa_info(
             Err(e) => rep.descartados.push(format!("nodo {code}: {e}")),
         }
     }
+    (ids, nodos_creados)
+}
 
+/// The node of a `REDES|1|N` line, or `None` with the reason in the report.
+fn info_node(
+    t: &str,
+    campos: &[&str],
+    carried: &CarriedData,
+    incoming: &IncomingCrs,
+    rep: &mut ImportReport,
+) -> Option<Node> {
+    if !is_readable_object(t) {
+        rep.descartados.push(format!(
+            "nodo {}: línea REDES|1|N incompleta o sin planta legible",
+            campos.get(3).copied().unwrap_or("?")
+        ));
+        return None;
+    }
+    let (familia, subtipo) = (campos[1], campos[2]);
+    let code = campos[3].to_string();
+    let (Ok(x), Ok(y)) = (campos[5].parse::<f64>(), campos[6].parse::<f64>()) else {
+        return None;
+    };
+    let (x, y) = incoming.apply(x, y);
+    let node_datos = carried.datos(&code);
+    // Una cota vacía o ilegible queda ausente (F12-03): ni 0 ni «tapa − 1». Como en el plan,
+    // la del eje (red a presión) solo ubica el nodo cuando no hay otra (RD-B1).
+    let cota = |s: &str| s.trim().parse::<f64>().ok().filter(|v| v.is_finite());
+    let (zr, zs, zt) = (cota(campos[7]), cota(campos[8]), cota(campos[9]));
+    let eje = node_datos
+        .get("cota_eje")
+        .map(|d| d.valor)
+        .filter(|v| v.is_finite());
+    let Some(dibujo) = zr.or(zt).or(zs).or(eje) else {
+        rep.descartados.push(format!(
+            "nodo {code}: sin ninguna cota legible (solera, tapa, terreno ni eje)"
+        ));
+        return None;
+    };
+    let sin_dato: Vec<String> = [
+        (zt.is_none(), crate::model::COTA_TERRENO),
+        (zr.is_none(), crate::model::COTA_TAPA),
+        (zs.is_none(), crate::model::COTA_SOLERA),
+    ]
+    .iter()
+    .filter(|(falta, _)| *falta)
+    .map(|(_, k)| k.to_string())
+    .collect();
+    if !sin_dato.is_empty() {
+        rep.avisos
+            .push(format!("nodo {code}: sin {}", sin_dato.join(", ")));
+    }
+    Some(Node {
+        id: ElementId::new(0, 0),
+        family: familia.to_string(),
+        ty: subtipo.to_string(),
+        attrs: carried.attrs(&code),
+        code,
+        pos: P2::new(x, y),
+        z_terrain: zt.unwrap_or(dibujo),
+        z_rim: zr.unwrap_or(dibujo),
+        z_invert: zs.unwrap_or(dibujo),
+        datos: node_datos,
+        estado: EstadoObjeto::Pendiente,
+        observaciones: Vec::new(),
+        modelo: None,
+        deleted: false,
+        sin_dato,
+    })
+}
+
+/// The `REDES|1|L` links between the nodes already read; gives how many were created.
+fn import_info_links(
+    p: &mut Project,
+    textos: &[String],
+    ids: &BTreeMap<String, ElementId>,
+    carried: &CarriedData,
+    incoming: &IncomingCrs,
+    rep: &mut ImportReport,
+) -> usize {
     let mut arcos_creados = 0usize;
-    for t in textos {
-        let Some(resto) = t.strip_prefix("REDES|1|") else {
-            continue;
-        };
-        let campos: Vec<&str> = resto.split('|').collect();
-        if campos.first() != Some(&"L") {
-            continue;
-        }
-        let code = campos.get(3).copied().unwrap_or("?").to_string();
-        if campos.len() < LINK_INFO_FIELDS {
-            rep.descartados.push(format!(
-                "arco {code}: línea REDES|1|L incompleta (sin los códigos de sus extremos o la referencia de sus cotas); reexporte el DXF con esta versión"
-            ));
-            continue;
-        }
-        let (familia, subtipo) = (campos[1], campos[2]);
-        // DN vacío, ilegible o 0: ausente, no 200 (F12-03).
-        let dn = campos[5].trim().parse::<u32>().ok().filter(|d| *d > 0);
-        let trazado: Vec<P3> = campos[6]
-            .split(';')
-            .filter_map(|v| {
-                let c: Vec<f64> = v.split(',').filter_map(|n| n.parse().ok()).collect();
-                (c.len() == 3).then(|| {
-                    let (x, y) = incoming.apply(c[0], c[1]);
-                    P3::new(x, y, c[2])
-                })
-            })
-            .collect();
-        if trazado.len() < 2 {
-            rep.descartados.push(format!(
-                "arco {code}: trazado ilegible (menos de dos vértices x,y,z)"
-            ));
-            continue;
-        }
-        // Extremos por el código del nodo, nunca por cercanía (RD-B1): un extremo que no vino en
-        // el DXF descarta el tramo con su motivo.
-        let (desde_code, hasta_code) = (campos[9].trim(), campos[10].trim());
-        let (Some(&desde), Some(&hasta)) = (ids.get(desde_code), ids.get(hasta_code)) else {
-            rep.descartados.push(format!(
-                "arco {code}: extremo que no está en el DXF ({desde_code} → {hasta_code})"
-            ));
-            continue;
-        };
-        // Soleras del tramo: campos 7 y 8 si la línea los trae (vacío = ausente); si no, la regla
-        // del plan: la del pozo del extremo. Sin ninguna de las dos, las Z del trazado son de
-        // dibujo y el tramo vuelve sin cotas de dato, como salió (F12-15).
-        let solera = |i: usize| {
-            campos
-                .get(i)
-                .and_then(|s| s.trim().parse::<f64>().ok())
-                .filter(|v| v.is_finite())
-        };
-        let (si, sf) = (solera(7), solera(8));
-        let reference = HeightReference::parse(campos[12])
-            .map(|r| DeclaredHeightReference::new(r, campos[13..].join("|").trim()));
-        // Only inverts fall back on the manhole's (D27); other heights are data unless the line
-        // carried them as missing.
-        let de_pozo = |id: ElementId| p.node(id).and_then(|n| n.cota_solera());
-        let sin_solera = reference
-            .as_ref()
-            .is_some_and(|r| r.value == HeightReference::Solera)
-            && (si.or(de_pozo(desde)).is_none() || sf.or(de_pozo(hasta)).is_none());
-        // The carried `sin_dato` comes back as it left (RD-I1); what the line itself lacks is
-        // added, so a datum never turns from missing into data.
-        let mut sin_dato: Vec<String> = campos[11]
-            .split(',')
-            .map(str::trim)
-            .filter(|k| LINK_MISSING_KEYS.contains(k))
-            .map(String::from)
-            .collect();
-        for (falta, clave) in [
-            (sin_solera, crate::model::COTA_SOLERA),
-            (dn.is_none(), crate::model::DIAMETRO_NOMINAL),
-        ] {
-            if falta && !sin_dato.iter().any(|k| k == clave) {
-                sin_dato.push(clave.to_string());
-            }
-        }
-        if !sin_dato.is_empty() {
-            rep.avisos
-                .push(format!("arco {code}: sin {}", sin_dato.join(", ")));
-        }
-        let link = Link {
-            id: ElementId::new(0, 0),
-            family: familia.to_string(),
-            ty: subtipo.to_string(),
-            code: code.clone(),
-            from: desde,
-            to: hasta,
-            path: trazado,
-            d_mm: dn.unwrap_or(0),
-            attrs: attrs.get(&code).cloned().unwrap_or_default(),
-            datos: datos.get(&code).cloned().unwrap_or_default(),
-            estado: EstadoObjeto::Pendiente,
-            observaciones: Vec::new(),
-            cota_solera_inicio: si,
-            cota_solera_fin: sf,
-            deleted: false,
-            sin_dato,
-            modelo: None,
-            height_reference: reference,
-        };
-        match p.add_link(link) {
-            Ok(_) => arcos_creados += 1,
-            Err(e) => rep.descartados.push(format!("arco {code}: {e}")),
+    for (_, campos) in info_lines(textos, "L") {
+        let code = campos.get(3).copied().unwrap_or("?");
+        match info_link(p, &campos, ids, carried, incoming, rep).map(|link| p.add_link(link)) {
+            Ok(Ok(_)) => arcos_creados += 1,
+            Ok(Err(e)) => rep.descartados.push(format!("arco {code}: {e}")),
+            Err(why) => rep.descartados.push(format!("arco {code}: {why}")),
         }
     }
+    arcos_creados
+}
 
-    // Dispositivos de enlace (F12-15): `REDES|1|E|dispositivo|desde|hasta`. Un DXF anterior no
-    // trae estas líneas y abre igual.
+/// The link of a `REDES|1|L` line, or why it is left out.
+fn info_link(
+    p: &Project,
+    campos: &[&str],
+    ids: &BTreeMap<String, ElementId>,
+    carried: &CarriedData,
+    incoming: &IncomingCrs,
+    rep: &mut ImportReport,
+) -> Result<Link, String> {
+    let code = campos.get(3).copied().unwrap_or("?").to_string();
+    if campos.len() < LINK_INFO_FIELDS {
+        return Err("línea REDES|1|L incompleta (sin los códigos de sus extremos o la referencia de sus cotas); reexporte el DXF con esta versión".into());
+    }
+    let (familia, subtipo) = (campos[1], campos[2]);
+    // DN vacío, ilegible o 0: ausente, no 200 (F12-03).
+    let dn = campos[5].trim().parse::<u32>().ok().filter(|d| *d > 0);
+    let trazado = info_path(campos[6], incoming);
+    if trazado.len() < 2 {
+        return Err("trazado ilegible (menos de dos vértices x,y,z)".into());
+    }
+    // Extremos por el código del nodo, nunca por cercanía (RD-B1): un extremo que no vino en
+    // el DXF descarta el tramo con su motivo.
+    let (desde_code, hasta_code) = (campos[9].trim(), campos[10].trim());
+    let (Some(&desde), Some(&hasta)) = (ids.get(desde_code), ids.get(hasta_code)) else {
+        return Err(format!(
+            "extremo que no está en el DXF ({desde_code} → {hasta_code})"
+        ));
+    };
+    // Soleras del tramo: campos 7 y 8 si la línea los trae (vacío = ausente); si no, la regla
+    // del plan: la del pozo del extremo. Sin ninguna de las dos, las Z del trazado son de
+    // dibujo y el tramo vuelve sin cotas de dato, como salió (F12-15).
+    let solera = |i: usize| {
+        campos
+            .get(i)
+            .and_then(|s| s.trim().parse::<f64>().ok())
+            .filter(|v| v.is_finite())
+    };
+    let (si, sf) = (solera(7), solera(8));
+    let reference = HeightReference::parse(campos[12])
+        .map(|r| DeclaredHeightReference::new(r, campos[13..].join("|").trim()));
+    // Only inverts fall back on the manhole's (D27); other heights are data unless the line
+    // carried them as missing.
+    let de_pozo = |id: ElementId| p.node(id).and_then(|n| n.cota_solera());
+    let sin_solera = reference
+        .as_ref()
+        .is_some_and(|r| r.value == HeightReference::Solera)
+        && (si.or(de_pozo(desde)).is_none() || sf.or(de_pozo(hasta)).is_none());
+    let sin_dato = info_link_missing(campos[11], sin_solera, dn.is_none());
+    if !sin_dato.is_empty() {
+        rep.avisos
+            .push(format!("arco {code}: sin {}", sin_dato.join(", ")));
+    }
+    let (attrs, datos) = (carried.attrs(&code), carried.datos(&code));
+    Ok(Link {
+        id: ElementId::new(0, 0),
+        family: familia.to_string(),
+        ty: subtipo.to_string(),
+        code,
+        from: desde,
+        to: hasta,
+        path: trazado,
+        d_mm: dn.unwrap_or(0),
+        attrs,
+        datos,
+        estado: EstadoObjeto::Pendiente,
+        observaciones: Vec::new(),
+        cota_solera_inicio: si,
+        cota_solera_fin: sf,
+        deleted: false,
+        sin_dato,
+        modelo: None,
+        height_reference: reference,
+    })
+}
+
+/// `x,y,z;…` moved to the project's CRS; a vertex without its three numbers is left out.
+fn info_path(field: &str, incoming: &IncomingCrs) -> Vec<P3> {
+    field
+        .split(';')
+        .filter_map(|v| {
+            let c: Vec<f64> = v.split(',').filter_map(|n| n.parse().ok()).collect();
+            (c.len() == 3).then(|| {
+                let (x, y) = incoming.apply(c[0], c[1]);
+                P3::new(x, y, c[2])
+            })
+        })
+        .collect()
+}
+
+/// The carried `sin_dato` comes back as it left (RD-I1); what the line itself lacks is added, so
+/// a datum never turns from missing into data.
+fn info_link_missing(field: &str, sin_solera: bool, sin_dn: bool) -> Vec<String> {
+    let mut sin_dato: Vec<String> = field
+        .split(',')
+        .map(str::trim)
+        .filter(|k| LINK_MISSING_KEYS.contains(k))
+        .map(String::from)
+        .collect();
+    for (falta, clave) in [
+        (sin_solera, crate::model::COTA_SOLERA),
+        (sin_dn, crate::model::DIAMETRO_NOMINAL),
+    ] {
+        if falta && !sin_dato.iter().any(|k| k == clave) {
+            sin_dato.push(clave.to_string());
+        }
+    }
+    sin_dato
+}
+
+/// Dispositivos de enlace (F12-15): `REDES|1|E|dispositivo|desde|hasta`. Un DXF anterior no
+/// trae estas líneas y abre igual.
+fn link_info_devices(p: &mut Project, textos: &[String], ids: &BTreeMap<String, ElementId>) {
     for t in textos {
         let Some(resto) = t.strip_prefix("REDES|1|E|") else {
             continue;
@@ -2058,20 +2423,6 @@ fn importar_de_capa_info(
             });
         }
     }
-
-    let mut zones = zones_of_info(textos, rep);
-    for v in zones.iter_mut().flat_map(|z| z.polygon.iter_mut()) {
-        let (x, y) = incoming.apply(v[0], v[1]);
-        *v = [x, y];
-    }
-    store_zones(p, &zones, rep);
-
-    if nodos_creados == 0 && arcos_creados == 0 {
-        return Err(no_objects_in_info());
-    }
-    rep.nodos = nodos_creados;
-    rep.arcos = arcos_creados;
-    Ok(())
 }
 
 /// The zones `REDES_INFO` carries (F20-00f). One that cannot be read, or would not be accepted
@@ -2403,5 +2754,67 @@ mod tests {
         let d = today();
         assert_eq!(d.len(), 10);
         assert_eq!(&d[4..5], "-");
+    }
+
+    /// F15-05b: the `DATOS|` body keeps a source that holds `=`, and leaves out a value that is
+    /// not a finite number or a piece without its four parts, instead of inventing one.
+    #[test]
+    fn carried_data_keeps_its_source_and_leaves_out_what_it_cannot_read() {
+        let textos = [
+            "ATTRS|P1|material=PVC;profundo=true;n=3".to_string(),
+            "DATOS|P1|caudal=12.5=L/s=SWMM (q=1);mal=NaN=m=x;corto=1=m".to_string(),
+            "ATTRS|sin-cuerpo".to_string(),
+        ];
+        let carried = CarriedData::read(&textos);
+        let datos = carried.datos("P1");
+        assert_eq!(datos.len(), 1, "{datos:?}");
+        assert_eq!(datos["caudal"].valor, 12.5);
+        assert_eq!(datos["caudal"].unidad, "L/s");
+        assert_eq!(datos["caudal"].fuente, "SWMM (q=1)");
+        let attrs = carried.attrs("P1");
+        assert_eq!(attrs["material"], Value::Text("PVC".into()));
+        assert_eq!(attrs["profundo"], Value::Bool(true));
+        assert_eq!(attrs["n"], Value::Num(3.0));
+        assert!(carried.attrs("sin-cuerpo").is_empty());
+        assert!(carried.datos("P2").is_empty());
+    }
+
+    /// F15-05b: a link's carried `sin_dato` keeps only the keys a link can lack, and what the
+    /// line itself lacks is added once.
+    #[test]
+    fn a_link_lacks_what_it_carried_and_what_its_line_lacks() {
+        let carried = format!("{},otra,", crate::model::COTA_VERTICES);
+        assert_eq!(
+            info_link_missing(&carried, false, false),
+            vec![crate::model::COTA_VERTICES.to_string()]
+        );
+        let carried = crate::model::COTA_SOLERA.to_string();
+        assert_eq!(
+            info_link_missing(&carried, true, true),
+            vec![
+                crate::model::COTA_SOLERA.to_string(),
+                crate::model::DIAMETRO_NOMINAL.to_string()
+            ]
+        );
+    }
+
+    /// F15-05b: a section shape enters the attributes only from the family's list.
+    #[test]
+    fn a_section_shape_comes_from_the_family_list() {
+        let attrs = BTreeMap::new();
+        let ok = section_attrs("saneamiento.tuberia", &attrs, Some("ovoide")).unwrap();
+        assert_eq!(ok["seccion"], Value::Text("ovoide".into()));
+        assert!(
+            section_attrs("saneamiento.tuberia", &attrs, None)
+                .unwrap()
+                .is_empty()
+        );
+        let err = section_attrs("saneamiento.tuberia", &attrs, Some("estrella")).unwrap_err();
+        assert!(
+            err.starts_with("seccion «estrella» no está en la lista"),
+            "{err}"
+        );
+        let err = section_attrs("saneamiento.pozo", &attrs, Some("ovoide")).unwrap_err();
+        assert!(err.contains("no tiene atributo «seccion»"), "{err}");
     }
 }

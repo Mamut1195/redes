@@ -18,7 +18,10 @@
 mod acta;
 mod aplicar;
 mod aplicar_modelo;
+mod cantidades;
+mod crear;
 mod diff;
+mod exportar;
 mod ficha;
 mod hornear;
 mod observaciones;
@@ -27,12 +30,12 @@ mod reimportar;
 mod superficie;
 mod svg;
 mod validar;
+mod vista;
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use clap::{Args, CommandFactory, Parser, Subcommand};
-use redes_core::api::escena::{Camera, Layers};
 use redes_core::api::familias::caps;
 use redes_core::api::{
     self, Comando, Diagnostic, ENGINE_VERSION, ENVELOPE_SCHEMA, Envelope, ErrorCode, Project,
@@ -111,7 +114,7 @@ enum Cmd {
     /// Salida hacia CAD y SIG.
     Exportar {
         #[command(subcommand)]
-        cmd: ExportarCmd,
+        cmd: exportar::ExportarCmd,
     },
     /// Biblioteca de modelos 3D (piezas hechas en Blender).
     Biblioteca {
@@ -121,38 +124,13 @@ enum Cmd {
     /// Listado de cantidades: objetos, longitudes, volúmenes y pesos, con su procedencia.
     ///
     /// No valora: emite cantidades. La hoja de precios es de otra aplicación.
-    Cantidades {
-        /// `familia`, `longitud`, `volumen`, `area`, `peso`, `todo` o `despiece` (lista de
-        /// materiales: los componentes de las piezas horneadas sumados, D24).
-        #[arg(long, default_value = "todo")]
-        grupo: String,
-        /// Escribe el listado en CSV (Excel lo abre con acentos).
-        #[arg(long)]
-        csv: Option<PathBuf>,
-        /// Umbral de discrepancia declarado/medido, en porcentaje.
-        #[arg(long, default_value_t = 10.0)]
-        tolerancia: f64,
-    },
+    Cantidades(cantidades::CantidadesArgs),
     /// Perfil longitudinal de un colector (SVG y JSON): rasante, solera, clave, pozos, DN y pendiente.
     Perfil(perfil::PerfilArgs),
     /// Acta de revisión: estados y observaciones en CSV (Excel) o HTML imprimible (F13-04).
     Acta(acta::ActaArgs),
     /// Vista 3D del modelo en SVG (sin GPU, apta para agentes).
-    Vista {
-        #[arg(long)]
-        salida: PathBuf,
-        #[arg(long, default_value_t = -55.0)]
-        azimut: f32,
-        #[arg(long, default_value_t = 32.0)]
-        elevacion: f32,
-        /// Distancia de la cámara (0 = encuadrar automáticamente).
-        #[arg(long, default_value_t = 0.0)]
-        distancia: f64,
-        #[arg(long, default_value_t = 1200.0)]
-        ancho: f32,
-        #[arg(long, default_value_t = 760.0)]
-        alto: f32,
-    },
+    Vista(vista::VistaArgs),
     /// Validación geométrica de la red importada: informe de hallazgos (no es hidráulica ni norma).
     Validar(validar::ValidarArgs),
     /// Superficies del proyecto (F21-07): terreno existente, proyectado, ampliaciones. Una es la
@@ -543,54 +521,6 @@ enum BibliotecaCmd {
     },
 }
 
-/// The CRS an export is written in, when it is not the project's (F21-10).
-#[derive(clap::Args, Clone, Default)]
-struct TargetCrsArgs {
-    /// CRS de la salida: código EPSG, cadena PROJ o WKT; por defecto, el del proyecto.
-    #[arg(long)]
-    crs: Option<String>,
-    /// Transformación de datum publicada (EPSG:3990…), obligatoria hacia o desde PSAD56.
-    #[arg(long, requires = "crs")]
-    transformacion: Option<String>,
-}
-
-#[derive(Subcommand)]
-enum ExportarCmd {
-    /// DXF con una capa por familia (para el detallado en CAD). Con --crs, en otro CRS proyectado.
-    Dxf {
-        #[arg(long)]
-        salida: PathBuf,
-        /// Entrega solo los objetos aprobados.
-        #[arg(long)]
-        solo_aprobados: bool,
-        #[command(flatten)]
-        crs: TargetCrsArgs,
-        /// Añade las curvas de nivel del terreno a este intervalo en metros (capas
-        /// CURVAS_MAESTRAS y CURVAS_INTERMEDIAS, polilíneas 3D a su cota). Solo presentación (D21).
-        #[arg(long)]
-        curvas: Option<f64>,
-        /// Cada cuántas curvas va una maestra (con --curvas).
-        #[arg(long, default_value_t = 5)]
-        curvas_maestra: u32,
-    },
-    /// GeoJSON con los datos importados como propiedades. Admite un CRS geográfico (--crs
-    /// EPSG:4326: longitud y latitud en grados); las longitudes siguen en metros del proyecto.
-    Geojson {
-        #[arg(long)]
-        salida: PathBuf,
-        #[command(flatten)]
-        crs: TargetCrsArgs,
-    },
-    /// glTF binario (.glb) para verlo en Blender, three.js o cualquier visor estándar.
-    Gltf {
-        #[arg(long)]
-        salida: PathBuf,
-        /// No incluir el terreno.
-        #[arg(long)]
-        sin_terreno: bool,
-    },
-}
-
 fn main() {
     let cli = Cli::parse();
     let t0 = Instant::now();
@@ -600,184 +530,10 @@ fn main() {
 
 fn run(cli: Cli, t0: Instant) -> i32 {
     let (pretty, quiet, dry) = (cli.pretty, cli.quiet, cli.dry_run);
+    if let Some(answer) = run_without_project(&cli, dry) {
+        return emit(answer.timed(t0), pretty, quiet);
+    }
     let cmd_name = command_id(&cli.cmd).to_string();
-
-    // `biblioteca` no necesita proyecto: revisa un .glb suelto.
-    if let Cmd::Biblioteca {
-        cmd: BibliotecaCmd::Hornear(args),
-    } = &cli.cmd
-    {
-        let without_project = match (&args.catalogo, &args.parametros) {
-            (Some(catalogue), _) => Some(hornear::from_catalogue(args, catalogue, dry)),
-            (None, Some(params)) => Some(hornear::from_given_params(args, params, dry)),
-            (None, None) => None,
-        };
-        if let Some(env) = without_project {
-            return emit(env.within(elapsed(t0)), pretty, quiet);
-        }
-    }
-    if let Cmd::Biblioteca { cmd } = &cli.cmd
-        && !matches!(
-            cmd,
-            BibliotecaCmd::Aplicar { .. } | BibliotecaCmd::Hornear(_)
-        )
-    {
-        return emit(biblioteca(cmd).within(elapsed(t0)), pretty, quiet);
-    }
-
-    match &cli.cmd {
-        Cmd::Esquema { familia } => {
-            return emit(
-                esquema(familia.as_deref()).within(elapsed(t0)),
-                pretty,
-                quiet,
-            );
-        }
-        Cmd::Capacidades => return emit(esquema(None).within(elapsed(t0)), pretty, quiet),
-        Cmd::Ficha {
-            familia,
-            subtipo,
-            fichas,
-        } => {
-            let env = ficha::ejecutar(familia, subtipo.as_deref(), fichas.as_deref());
-            return emit(env.within(elapsed(t0)), pretty, quiet);
-        }
-        Cmd::Proyecto { cmd } => match cmd {
-            ProyectoCmd::Diff {
-                a,
-                b,
-                tolerancia_pos,
-                solo,
-                salida,
-            } => {
-                let env = diff::ejecutar(
-                    a,
-                    b,
-                    *tolerancia_pos,
-                    solo.as_deref(),
-                    salida.as_deref(),
-                    dry,
-                );
-                return emit(env.within(elapsed(t0)), pretty, quiet);
-            }
-            ProyectoCmd::Nuevo {
-                nombre,
-                crs,
-                salida,
-            } => {
-                let crs = match declared_project_crs(crs.as_deref()) {
-                    Ok(c) => c,
-                    Err(e) => {
-                        let env = new_project_crs_failure(&e);
-                        return emit(env.within(elapsed(t0)), pretty, quiet);
-                    }
-                };
-                let mut p = Project::new(nombre, &crs);
-                p.set_journal_user(journal_identity(|k| std::env::var(k).ok()));
-                let path = salida
-                    .clone()
-                    .unwrap_or_else(|| PathBuf::from(format!("{}.redes", slug(nombre))));
-                if !dry && let Some(failed) = save(&p, &path, "proyecto.nuevo") {
-                    return emit(failed, pretty, quiet);
-                }
-                let env = Envelope::ok("proyecto.nuevo")
-                    .with_project(&p, &path.display().to_string())
-                    .with_data(json!({ "nombre": p.name, "crs": p.crs, "archivo": path.display().to_string() }))
-                    .with_artifact("proyecto", &path.display().to_string())
-                    .within(elapsed(t0));
-                return emit(env, pretty, quiet);
-            }
-            ProyectoCmd::Demo { salida }
-            | ProyectoCmd::Plantilla { salida }
-            | ProyectoCmd::Ciudad { salida }
-            | ProyectoCmd::Cadena { salida, .. }
-            | ProyectoCmd::CatalogoTotal { salida }
-            | ProyectoCmd::Catalogo { salida } => {
-                let nombre = match &cmd {
-                    ProyectoCmd::Plantilla { .. } => "proyecto.plantilla",
-                    ProyectoCmd::Cadena { .. } => "proyecto.cadena",
-                    ProyectoCmd::Ciudad { .. } => "proyecto.ciudad",
-                    ProyectoCmd::CatalogoTotal { .. } => "proyecto.catalogo_total",
-                    ProyectoCmd::Catalogo { .. } => "proyecto.catalogo",
-                    _ => "proyecto.demo",
-                };
-                let es_ciudad = matches!(cmd, ProyectoCmd::Ciudad { .. });
-                let es_catalogo = matches!(
-                    cmd,
-                    ProyectoCmd::Catalogo { .. } | ProyectoCmd::CatalogoTotal { .. }
-                );
-                let es_plantilla = matches!(cmd, ProyectoCmd::Plantilla { .. });
-                let es_cadena = matches!(cmd, ProyectoCmd::Cadena { .. });
-                let total = matches!(cmd, ProyectoCmd::CatalogoTotal { .. });
-                let built = if es_plantilla {
-                    redes_core::api::demos::plantilla()
-                } else if es_cadena {
-                    redes_core::api::demos::cadena()
-                } else if es_ciudad {
-                    redes_core::api::demos::ciudad()
-                } else if total {
-                    redes_core::api::demos::catalogo_completo()
-                } else if es_catalogo {
-                    redes_core::api::demos::catalogo()
-                } else {
-                    redes_core::api::demos::project()
-                };
-                let mut p = match built {
-                    Ok(p) => p,
-                    Err(e) => return emit(demo_failure(nombre, &e), pretty, quiet),
-                };
-                let por_defecto = if es_plantilla {
-                    "proyecto-nuevo.redes"
-                } else if es_cadena {
-                    "cadena-completa.redes"
-                } else if es_ciudad {
-                    "ciudad-san-bartolo.redes"
-                } else if total {
-                    "catalogo-total.redes"
-                } else if es_catalogo {
-                    "catalogo.redes"
-                } else {
-                    "la-esperanza.redes"
-                };
-                let path = salida.clone().unwrap_or_else(|| PathBuf::from(por_defecto));
-                if let ProyectoCmd::Cadena {
-                    superficie_proyectada_sintetica: true,
-                    ..
-                } = &cmd
-                    && let Err(e) = redes_core::api::demos::add_proposed_surface(&mut p)
-                {
-                    return emit(demo_failure(nombre, &e), pretty, quiet);
-                }
-                if let ProyectoCmd::Cadena {
-                    ortofoto_sintetica: Some(m_px),
-                    ..
-                } = &cmd
-                    && !dry
-                    && let Err(e) = add_synthetic_orthophoto(&mut p, &path, *m_px)
-                {
-                    return emit(io_error(nombre, &e), pretty, quiet);
-                }
-                if !dry && let Some(failed) = save(&p, &path, nombre) {
-                    return emit(failed, pretty, quiet);
-                }
-                let (pnd, ok, obs) = p.revision_counts();
-                let env = Envelope::ok(nombre)
-                    .with_project(&p, &path.display().to_string())
-                    .with_data(json!({
-                        "nombre": p.name,
-                        "objetos": p.count(),
-                        "revision": { "pendientes": pnd, "aprobados": ok, "observados": obs },
-                        "archivo": path.display().to_string()
-                    }))
-                    .with_artifact("proyecto", &path.display().to_string())
-                    .within(elapsed(t0));
-                return emit(env, pretty, quiet);
-            }
-            _ => {}
-        },
-        _ => {}
-    }
-
     let (mut p, path) = match open_project(&cli) {
         Ok(v) => v,
         Err(env) => return emit(env.within(elapsed(t0)), pretty, quiet),
@@ -793,198 +549,9 @@ fn run(cli: Cli, t0: Instant) -> i32 {
     } else {
         &mut p
     };
-    let mut env = match cli.cmd {
-        Cmd::Cantidades { grupo, csv, .. } if grupo == "despiece" => {
-            let bib = project_library(work, &path);
-            let mut env = bill_envelope(work, &path, bib.as_ref()).within(elapsed(t0));
-            if let Some(destino) = csv {
-                let bill = redes_core::api::cantidades::project_bill(work, bib.as_ref());
-                let texto = redes_core::api::cantidades::bill_csv(&bill);
-                if !dry && let Err(e) = std::fs::write(&destino, texto) {
-                    let e = RedesError::io_at(&destino, &e);
-                    return emit(io_error("cantidades", &e), pretty, quiet);
-                }
-                env = env.with_artifact("csv", &destino.display().to_string());
-            }
-            env
-        }
-        Cmd::Cantidades {
-            grupo,
-            csv,
-            tolerancia,
-        } => {
-            let mut filas = Vec::new();
-            let todo = grupo == "todo" || grupo.is_empty();
-            if todo || grupo == "familia" {
-                filas.extend(redes_core::api::cantidades::por_familia(work));
-            }
-            if todo || grupo == "longitud" || grupo == "longitudes" {
-                filas.extend(redes_core::api::cantidades::longitudes(work));
-            }
-            if todo || grupo == "volumen" || grupo == "area" {
-                filas.extend(redes_core::api::cantidades::de_modelos(work));
-            }
-            if todo || grupo == "peso" {
-                filas.extend(redes_core::api::cantidades::pesos(work));
-            }
-            // La biblioteca del proyecto permite comparar lo declarado con lo medido.
-            let bib = project_library(work, &path);
-            let discrepancias =
-                redes_core::api::cantidades::discrepancias(work, bib.as_ref(), tolerancia);
-            let totales: Vec<_> = redes_core::api::cantidades::totales(&filas)
-                .into_iter()
-                .map(|t| {
-                    json!({
-                        "grupo": t.grupo,
-                        "unidad": t.unidad,
-                        "medida": t.medida,
-                        "cantidad": round(t.cantidad, 3),
-                        "cantidad_planta": t.cantidad_planta.map(|v| round(v, 3)),
-                    })
-                })
-                .collect();
-            let without_weight: Vec<_> = if todo || grupo == "peso" {
-                redes_core::api::cantidades::sin_peso(work)
-                    .into_iter()
-                    .map(|(code, why)| json!({ "objeto": code, "peso": "—", "motivo": why }))
-                    .collect()
-            } else {
-                Vec::new()
-            };
-            let mut env = Envelope::ok("cantidades")
-                .with_project(work, &path.display().to_string())
-                .with_data(json!({
-                    "filas": filas.iter().map(|f| json!({
-                        "grupo": f.grupo,
-                        "clave": f.clave,
-                        "unidad": f.unidad,
-                        "cantidad": round(f.cantidad, 3),
-                        "fuente": f.fuente,
-                        "medida": f.medida.map(|m| m.label()),
-                        "cantidad_planta": f.cantidad_planta.map(|v| round(v, 3)),
-                    })).collect::<Vec<_>>(),
-                    "totales": totales,
-                    "sin_peso": without_weight,
-                    "nota_longitudes": "longitud principal 3D cuando las cotas del tramo son dato, en planta si no (dicho en `medida`); medida en la cuadrícula del CRS del proyecto, sin factor de escala ni de elevación (D30)",
-                    "discrepancias": discrepancias.iter().map(|d| json!({
-                        "objeto": d.codigo,
-                        "familia": d.familia,
-                        "declarado": round(d.declarado, 4),
-                        "medido": round(d.medido, 4),
-                        "desvio_pct": round(d.desvio_pct, 2),
-                    })).collect::<Vec<_>>(),
-                    "precios": "fuera de alcance: la app emite cantidades, no valoraciones",
-                }))
-                .within(elapsed(t0));
-            if let Some(destino) = csv {
-                let texto = redes_core::api::cantidades::a_csv(&filas);
-                if !dry && let Err(e) = std::fs::write(&destino, texto) {
-                    let e = RedesError::io_at(&destino, &e);
-                    return emit(io_error("cantidades", &e), pretty, quiet);
-                }
-                env = env.with_artifact("csv", &destino.display().to_string());
-            }
-            env
-        }
-        Cmd::Biblioteca {
-            cmd:
-                BibliotecaCmd::Aplicar {
-                    modelo,
-                    codigos,
-                    familia,
-                    subtipo,
-                    carpeta,
-                },
-        } => aplicar_modelo::ejecutar(
-            work,
-            &path,
-            &aplicar_modelo::Pedido {
-                modelo: &modelo,
-                codigos: &codigos,
-                familia: familia.as_deref(),
-                subtipo: subtipo.as_deref(),
-                carpeta: carpeta.as_deref(),
-            },
-            dry,
-        )
-        .within(elapsed(t0)),
-        Cmd::Biblioteca {
-            cmd: BibliotecaCmd::Hornear(args),
-        } => hornear::from_project(work, &path, &args, dry),
-        Cmd::Proyecto {
-            cmd: ProyectoCmd::Info,
-        } => project_info(work, &path),
-        Cmd::Proyecto {
-            cmd: ProyectoCmd::Aprobar,
-        } => {
-            // The rule lives in the core (F15-14a); the CLI only picks the hint for each refusal.
-            match api::aplicar(work, Comando::AprobarProyecto) {
-                Ok(_) if dry => {
-                    Envelope::ok("proyecto.aprobar").with_data(json!({ "dry_run": true }))
-                }
-                Ok(efecto) => Envelope::ok("proyecto.aprobar")
-                    .with_data(json!({ "estado": efecto.estado_proyecto.map(|e| e.key()) })),
-                Err(e) => Envelope::from_error("proyecto.aprobar", &e, approval_hint(e.code())),
-            }
-        }
-        Cmd::Importar { cmd } => importar(work, &path, cmd, dry),
-        Cmd::Aplicar(a) => aplicar::ejecutar(work, &a, dry),
-        Cmd::Objeto { cmd } => objeto(work, cmd, dry),
-        Cmd::Exportar { cmd } => exportar(work, cmd, dry),
-        Cmd::Biblioteca { cmd } => biblioteca(&cmd),
-        Cmd::Perfil(a) => perfil::ejecutar(work, &a, dry),
-        Cmd::Acta(a) => acta::ejecutar(work, &a, dry),
-        Cmd::Validar(args) => validar::ejecutar(work, &args, dry),
-        Cmd::Superficie { cmd } => superficie::ejecutar(work, &cmd, dry),
-        Cmd::Vista {
-            salida,
-            azimut,
-            elevacion,
-            distancia,
-            ancho,
-            alto,
-        } => {
-            if dry {
-                let env = Envelope::ok("vista").with_data(json!({
-                    "dry_run": true,
-                    "salida": salida.display().to_string(),
-                }));
-                return emit(env, pretty, quiet);
-            }
-            let mut cam = Camera::default();
-            cam.viewport = [ancho, alto];
-            cam.fit(work);
-            cam.azimuth = azimut;
-            cam.elevation = elevacion;
-            if distancia > 0.0 {
-                cam.distance = distancia;
-            }
-            let scene = api::escena::build(work, &cam, Layers::default(), None);
-            let text = svg::render(&scene, cam.viewport);
-            if let Some(dir) = salida.parent()
-                && !dir.as_os_str().is_empty()
-            {
-                let _ = std::fs::create_dir_all(dir);
-            }
-            match std::fs::write(&salida, text) {
-                Ok(()) => Envelope::ok("vista")
-                    .with_data(json!({
-                        "salida": salida.display().to_string(),
-                        "primitivas": scene.prims.len(),
-                        "triangulos": scene.tri_count,
-                        "lineas": scene.line_count,
-                        "camara": { "azimut": cam.azimuth, "elevacion": cam.elevation, "distancia": cam.distance }
-                    }))
-                    .with_artifact("vista", &salida.display().to_string()),
-                Err(e) => io_error("vista", &RedesError::io_at(&salida, &e)),
-            }
-        }
-        // Commands without a project returned above; reaching here is a dispatch bug (F15-10b).
-        _ => Envelope::from_error(
-            &cmd_name,
-            &redes_err!(Internal, "{cmd_name} no se despacha con proyecto abierto"),
-            "",
-        ),
+    let mut env = match run_on_project(cli.cmd, work, &path, dry) {
+        Answer::Report(env) => env,
+        Answer::AsIs(env) => return emit(env, pretty, quiet),
     };
     env.command = cmd_name;
     env = env.with_project(&p, &path.display().to_string());
@@ -998,6 +565,155 @@ fn run(cli: Cli, t0: Instant) -> i32 {
         return emit(failed, pretty, quiet);
     }
     emit(env.within(elapsed(t0)), pretty, quiet)
+}
+
+/// What a command answers before `run` emits it.
+enum Answer {
+    /// The report: `run` times it and, on an opened project, names the project and saves it if
+    /// the revision moved.
+    Report(Envelope),
+    /// Goes out as it is, untimed and unsaved: a write that failed, or the echo of a dry run.
+    AsIs(Envelope),
+}
+
+impl Answer {
+    fn timed(self, t0: Instant) -> Envelope {
+        match self {
+            Answer::Report(env) => env.within(elapsed(t0)),
+            Answer::AsIs(env) => env,
+        }
+    }
+}
+
+/// The commands that need no project: `biblioteca` on a loose `.glb` or a catalogue, `esquema`,
+/// `ficha`, `proyecto diff` and the commands that create a project. `None` for the rest.
+fn run_without_project(cli: &Cli, dry: bool) -> Option<Answer> {
+    let env = match &cli.cmd {
+        Cmd::Biblioteca {
+            cmd: BibliotecaCmd::Hornear(args),
+        } => match (&args.catalogo, &args.parametros) {
+            (Some(catalogue), _) => hornear::from_catalogue(args, catalogue, dry),
+            (None, Some(params)) => hornear::from_given_params(args, params, dry),
+            (None, None) => return None,
+        },
+        Cmd::Biblioteca {
+            cmd: BibliotecaCmd::Aplicar { .. },
+        } => return None,
+        Cmd::Biblioteca { cmd } => biblioteca(cmd),
+        Cmd::Esquema { familia } => esquema(familia.as_deref()),
+        Cmd::Capacidades => esquema(None),
+        Cmd::Ficha {
+            familia,
+            subtipo,
+            fichas,
+        } => ficha::ejecutar(familia, subtipo.as_deref(), fichas.as_deref()),
+        Cmd::Proyecto { cmd } => return run_project_without_one(cmd, dry),
+        _ => return None,
+    };
+    Some(Answer::Report(env))
+}
+
+/// `proyecto diff` and the `proyecto` commands that create one.
+fn run_project_without_one(cmd: &ProyectoCmd, dry: bool) -> Option<Answer> {
+    if let Some(demo) = crear::demo_of(cmd) {
+        return Some(crear::write_demo(&demo, cmd, dry));
+    }
+    match cmd {
+        ProyectoCmd::Diff {
+            a,
+            b,
+            tolerancia_pos,
+            solo,
+            salida,
+        } => Some(Answer::Report(diff::ejecutar(
+            a,
+            b,
+            *tolerancia_pos,
+            solo.as_deref(),
+            salida.as_deref(),
+            dry,
+        ))),
+        ProyectoCmd::Nuevo {
+            nombre,
+            crs,
+            salida,
+        } => Some(crear::new_project(
+            nombre,
+            crs.as_deref(),
+            salida.as_deref(),
+            dry,
+        )),
+        _ => None,
+    }
+}
+
+/// The commands on an opened project; `p` is already the in-memory copy when `dry`.
+fn run_on_project(cmd: Cmd, p: &mut Project, path: &Path, dry: bool) -> Answer {
+    let env = match cmd {
+        Cmd::Cantidades(args) => return cantidades::report(p, path, &args, dry),
+        Cmd::Vista(args) => return vista::render(p, &args, dry),
+        Cmd::Biblioteca {
+            cmd:
+                BibliotecaCmd::Aplicar {
+                    modelo,
+                    codigos,
+                    familia,
+                    subtipo,
+                    carpeta,
+                },
+        } => aplicar_modelo::ejecutar(
+            p,
+            path,
+            &aplicar_modelo::Pedido {
+                modelo: &modelo,
+                codigos: &codigos,
+                familia: familia.as_deref(),
+                subtipo: subtipo.as_deref(),
+                carpeta: carpeta.as_deref(),
+            },
+            dry,
+        ),
+        Cmd::Biblioteca {
+            cmd: BibliotecaCmd::Hornear(args),
+        } => hornear::from_project(p, path, &args, dry),
+        Cmd::Proyecto {
+            cmd: ProyectoCmd::Info,
+        } => project_info(p, path),
+        Cmd::Proyecto {
+            cmd: ProyectoCmd::Aprobar,
+        } => approve_project(p, dry),
+        Cmd::Importar { cmd } => importar(p, path, cmd, dry),
+        Cmd::Aplicar(a) => aplicar::ejecutar(p, &a, dry),
+        Cmd::Objeto { cmd } => objeto(p, cmd, dry),
+        Cmd::Exportar { cmd } => exportar::export(p, cmd, dry),
+        Cmd::Biblioteca { cmd } => biblioteca(&cmd),
+        Cmd::Perfil(a) => perfil::ejecutar(p, &a, dry),
+        Cmd::Acta(a) => acta::ejecutar(p, &a, dry),
+        Cmd::Validar(args) => validar::ejecutar(p, &args, dry),
+        Cmd::Superficie { cmd } => superficie::ejecutar(p, &cmd, dry),
+        // Commands without a project returned in `run_without_project`; reaching here is a
+        // dispatch bug (F15-10b).
+        other => {
+            let name = command_id(&other);
+            Envelope::from_error(
+                name,
+                &redes_err!(Internal, "{name} no se despacha con proyecto abierto"),
+                "",
+            )
+        }
+    };
+    Answer::Report(env)
+}
+
+/// `proyecto aprobar`: the rule lives in the core (F15-14a); the CLI only picks the hint for each
+/// refusal.
+fn approve_project(p: &mut Project, dry: bool) -> Envelope {
+    match api::aplicar(p, Comando::AprobarProyecto) {
+        Ok(_) if dry => Envelope::ok("proyecto.aprobar").with_data(json!({ "dry_run": true })),
+        Ok(efecto) => Envelope::ok("proyecto.aprobar")
+            .with_data(json!({ "estado": efecto.estado_proyecto.map(|e| e.key()) })),
+        Err(e) => Envelope::from_error("proyecto.aprobar", &e, approval_hint(e.code())),
+    }
 }
 
 /// The only place the CLI writes a project (F15-14b, D50): the end of `run` for an opened one, and
@@ -1564,15 +1280,11 @@ fn command_id(c: &Cmd) -> &'static str {
             ObjetoCmd::Lista { .. } => "objeto.lista",
             ObjetoCmd::Revision(c) => c.id(),
         },
-        Cmd::Exportar { cmd } => match cmd {
-            ExportarCmd::Dxf { .. } => "exportar.dxf",
-            ExportarCmd::Geojson { .. } => "exportar.geojson",
-            ExportarCmd::Gltf { .. } => "exportar.gltf",
-        },
-        Cmd::Cantidades { .. } => "cantidades",
+        Cmd::Exportar { cmd } => cmd.id(),
+        Cmd::Cantidades(_) => "cantidades",
         Cmd::Perfil(_) => "perfil",
         Cmd::Acta(_) => "acta",
-        Cmd::Vista { .. } => "vista",
+        Cmd::Vista(_) => "vista",
         Cmd::Validar(_) => "validar",
         Cmd::Superficie { cmd } => superficie::id(cmd),
         Cmd::Biblioteca { cmd } => match cmd {
@@ -2228,33 +1940,6 @@ fn import_orthophoto(p: &mut Project, path: &Path, comando: api::Comando, dry: b
     }
 }
 
-/// `proyecto cadena --ortofoto-sintetica`: paints the demo's synthetic orthophoto beside the
-/// project and imports it like any delivery, saying it is synthetic.
-fn add_synthetic_orthophoto(p: &mut Project, project: &Path, m_px: f64) -> Result<(), RedesError> {
-    if !(m_px.is_finite() && m_px > 0.0) {
-        return Err(redes_err!(
-            ArgInvalid,
-            "--ortofoto-sintetica {m_px}: se esperan metros por píxel mayores que 0"
-        ));
-    }
-    let stem = project
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "proyecto".into());
-    let png = project.with_file_name(format!("{stem}.ortofoto-sintetica.png"));
-    redes_core::api::demos::write_synthetic(p, &png, m_px)?;
-    let comando = api::Comando::ImportarOrtofoto {
-        archivo: imported_file(&png),
-        world: None,
-        crs: api::importar::SourceCrs {
-            crs: Some(p.crs.clone()),
-            ..Default::default()
-        },
-        nota: Some(redes_core::api::demos::SYNTHETIC_NOTE.into()),
-    };
-    apply_import(p, comando).map(|_| ())
-}
-
 /// `p` is already the in-memory copy when `dry` (see `run`).
 fn import_catalogue(p: &mut Project, comando: api::Comando, red: &str, dry: bool) -> Envelope {
     const COMMAND: &str = "importar.catalogo";
@@ -2341,207 +2026,6 @@ fn objeto(p: &mut Project, cmd: ObjetoCmd, dry: bool) -> Envelope {
             Envelope::ok("objeto.lista").with_data(json!({ "total": items.len(), "items": items }))
         }
         ObjetoCmd::Revision(c) => observaciones::ejecutar(p, c, dry),
-    }
-}
-
-/// The reprojection an export asks for with `--crs`; `None` keeps the project's CRS.
-fn export_target(
-    p: &Project,
-    args: &TargetCrsArgs,
-    projected_only: bool,
-) -> Result<Option<redes_core::api::crs::Reprojection>, RedesError> {
-    let Some(asked) = &args.crs else {
-        return Ok(None);
-    };
-    redes_core::api::crs::export_reprojection(
-        &p.crs,
-        asked,
-        args.transformacion.as_deref(),
-        projected_only,
-    )
-    .map(Some)
-}
-
-const NEW_PROJECT_CRS_HINT: &str = "Diga el CRS del proyecto con --crs: un código EPSG de la tabla (p. ej. EPSG:32717 para WGS 84 / UTM 17S, EPSG:31977 para SIRGAS 2000 / UTM 17S, EPSG:24877 para PSAD56 / UTM 17S), una cadena PROJ o un WKT. Si no lo sabe, pregunte a quien hizo el diseño. SIRGAS-ECU no tiene código EPSG: confirme con quien lo entregó antes de usar EPSG:31977. TMQ (Quito) solo entra como cadena PROJ o WKT completa que dé el usuario. Lista completa: `redes esquema` (crs.admitidos).";
-
-/// The project's CRS is never assumed (D25): without `--crs` there is no project.
-fn declared_project_crs(flag: Option<&str>) -> Result<String, RedesError> {
-    let Some(flag) = flag.filter(|f| !f.trim().is_empty()) else {
-        return Err(redes_err!(
-            Crs,
-            "proyecto nuevo necesita --crs: Redes no supone el sistema de coordenadas del proyecto"
-        ));
-    };
-    redes_core::api::crs::Crs::parse_projected(flag).map(|c| c.id)
-}
-
-fn new_project_crs_failure(e: &RedesError) -> Envelope {
-    Envelope::from_error("proyecto.nuevo", e, NEW_PROJECT_CRS_HINT)
-}
-
-fn crs_failure(command: &str, e: &RedesError) -> Envelope {
-    Envelope::from_error(command, e, CRS_HINT)
-}
-
-fn exportar(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
-    match cmd {
-        ExportarCmd::Dxf {
-            salida,
-            solo_aprobados,
-            crs,
-            curvas,
-            curvas_maestra,
-        } => {
-            let to = match export_target(p, &crs, true) {
-                Ok(to) => to,
-                Err(e) => return crs_failure("exportar.dxf", &e),
-            };
-            let out_crs = to.as_ref().map_or(p.crs.clone(), |r| r.target.id.clone());
-            let reprojection = to
-                .as_ref()
-                .and_then(|r| (!r.is_identity()).then(|| r.description.clone()));
-            let contours = match curvas {
-                Some(m) if !(m.is_finite() && m >= api::terreno::curvas::MIN_INTERVAL_M) => {
-                    return Envelope::fail(
-                        "exportar.dxf",
-                        vec![Diagnostic::new(
-                            "E_ARG_INVALID",
-                            Severity::Error,
-                            format!(
-                                "--curvas {m}: el intervalo va en metros, desde {}",
-                                api::terreno::curvas::MIN_INTERVAL_M
-                            ),
-                        )],
-                    );
-                }
-                Some(_) if p.terrain.is_none() => {
-                    return Envelope::fail(
-                        "exportar.dxf",
-                        vec![
-                            Diagnostic::new(
-                                "E_ARG_INVALID",
-                                Severity::Error,
-                                "--curvas: el proyecto no tiene terreno".to_string(),
-                            )
-                            .hint("Importe la topografía con `redes importar topografia`."),
-                        ],
-                    );
-                }
-                Some(m) => Some(api::terreno::curvas::ContourSettings {
-                    shown: true,
-                    interval_m: m,
-                    index_every: curvas_maestra,
-                    labels: false,
-                }),
-                None => None,
-            };
-            if dry {
-                return Envelope::ok("exportar.dxf").with_data(json!({
-                    "dry_run": true,
-                    "salida": salida.display().to_string(),
-                    "solo_aprobados": solo_aprobados,
-                    "crs": out_crs,
-                    "reproyeccion": reprojection,
-                    "curvas_intervalo_m": curvas,
-                }));
-            }
-            let written = match &contours {
-                Some(c) => api::exportar::export_dxf_with_contours(
-                    p,
-                    &salida,
-                    solo_aprobados,
-                    to.as_ref(),
-                    c,
-                )
-                .map(|(n, lines)| (n, Some(lines))),
-                None => api::exportar::export_dxf_in(p, &salida, solo_aprobados, to.as_ref())
-                    .map(|n| (n, None)),
-            };
-            match written {
-                Ok((n, lines)) => Envelope::ok("exportar.dxf")
-                    .with_data(json!({
-                        "salida": salida.display().to_string(),
-                        "entidades": n,
-                        "curvas": lines.map(|l| json!({
-                            "lineas": l,
-                            "intervalo_m": curvas,
-                            "maestra_cada": curvas_maestra,
-                            "capas": [api::exportar::CONTOUR_INDEX_LAYER, api::exportar::CONTOUR_INTERMEDIATE_LAYER],
-                        })),
-                        "capas": "una por familia",
-                        "crs": out_crs,
-                        "reproyeccion": reprojection,
-                        "solo_aprobados": solo_aprobados,
-                        "omitidos": if solo_aprobados {
-                            let (pend, _, obs) = redes_core::api::revision_summary(p);
-                            serde_json::json!(pend + obs)
-                        } else {
-                            serde_json::json!(0)
-                        }
-                    }))
-                    .with_artifact("dxf", &salida.display().to_string()),
-                Err(e) => io_error("exportar.dxf", &e),
-            }
-        }
-        ExportarCmd::Gltf {
-            salida,
-            sin_terreno,
-        } => {
-            let opts = redes_core::api::exportar::OpcionesGltf {
-                con_terreno: !sin_terreno,
-            };
-            let bytes = match redes_core::api::exportar::exportar_glb(p, opts) {
-                Ok(bytes) => bytes,
-                Err(e) => return io_error("exportar.gltf", &redes_err!(IoTooLarge, "{e}")),
-            };
-            if dry {
-                return Envelope::ok("exportar.gltf").with_data(json!({
-                    "dry_run": true,
-                    "salida": salida.display().to_string(),
-                    "bytes": bytes.len(),
-                    "primitivas": redes_core::api::exportar::contar_primitivas(p, !sin_terreno),
-                }));
-            }
-            match std::fs::write(&salida, &bytes) {
-                Ok(()) => Envelope::ok("exportar.gltf")
-                    .with_data(json!({
-                        "salida": salida.display().to_string(),
-                        "bytes": bytes.len(),
-                        "primitivas": redes_core::api::exportar::contar_primitivas(p, !sin_terreno),
-                    }))
-                    .with_artifact("glb", &salida.display().to_string()),
-                Err(e) => io_error("exportar.gltf", &RedesError::io_at(&salida, &e)),
-            }
-        }
-        ExportarCmd::Geojson { salida, crs } => {
-            let to = match export_target(p, &crs, false) {
-                Ok(to) => to,
-                Err(e) => return crs_failure("exportar.geojson", &e),
-            };
-            let out_crs = to.as_ref().map_or(p.crs.clone(), |r| r.target.id.clone());
-            let reprojection = to
-                .as_ref()
-                .and_then(|r| (!r.is_identity()).then(|| r.description.clone()));
-            if dry {
-                return Envelope::ok("exportar.geojson").with_data(json!({
-                    "dry_run": true,
-                    "salida": salida.display().to_string(),
-                    "crs": out_crs,
-                    "reproyeccion": reprojection,
-                }));
-            }
-            match api::exportar::export_geojson_in(p, &salida, to.as_ref()) {
-                Ok(n) => Envelope::ok("exportar.geojson")
-                    .with_data(json!({
-                        "salida": salida.display().to_string(),
-                        "features": n,
-                        "crs": out_crs,
-                        "reproyeccion": reprojection,
-                    }))
-                    .with_artifact("geojson", &salida.display().to_string()),
-                Err(e) => io_error("exportar.geojson", &e),
-            }
-        }
     }
 }
 

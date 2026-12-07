@@ -2166,7 +2166,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "proyecto-nuevo-supone-crs"
-        Archivo = "crates/redes-cli/src/main.rs"
+        Archivo = "crates/redes-cli/src/crear.rs"
         Patron = 'let Some\(flag\) = flag\.filter\(\|f\| !f\.trim\(\)\.is_empty\(\)\) else \{'
         Reemplazo = 'let Some(flag) = flag.filter(|f| !f.trim().is_empty()).or(Some("EPSG:32717")) else {'
         Prueba = "a_new_project_without_crs_is_e_crs_and_writes_nothing"
@@ -3141,8 +3141,8 @@ $mutaciones = @(
     @{
         Nombre = "hornear-parametros-sin-ruta"
         Archivo = "crates/redes-cli/src/main.rs"
-        Patron = '\(None, Some\(params\)\) => Some\(hornear::from_given_params\(args, params, dry\)\),'
-        Reemplazo = '(None, Some(_)) => None,'
+        Patron = '\(None, Some\(params\)\) => hornear::from_given_params\(args, params, dry\),'
+        Reemplazo = '(None, Some(_)) => return None,'
         Prueba = "given_sets_without_every_datum_are_refused"
         Paquete = "redes-cli"
         Destino = "hornear"
@@ -4097,8 +4097,8 @@ $mutaciones = @(
     @{
         Nombre = "cli-aprobar-dry-como-aprobado"
         Archivo = "crates/redes-cli/src/main.rs"
-        Patron = 'Ok\(_\) if dry => \{'
-        Reemplazo = 'Ok(_) if false => {'
+        Patron = 'Ok\(_\) if dry => Envelope::ok\("proyecto\.aprobar"\)'
+        Reemplazo = 'Ok(_) if false => Envelope::ok("proyecto.aprobar")'
         Paquete = "redes-cli"
         Destino = "contrato"
         Prueba = "aprobar_el_proyecto_con_observados_devuelve_e_state_observed"
