@@ -188,6 +188,16 @@ mod tests {
         crate::demo::project().unwrap()
     }
 
+    /// A demo whose remarks are stamped with one fixed time: the batch and its commands one by one
+    /// must leave the same nodes, stamps included, however long apart they run. With a clock that
+    /// reads the wall time (the core's own before F15-08b), a second ticking between the two runs
+    /// made them differ under load.
+    fn demo_stamped() -> Project {
+        let mut p = demo();
+        p.set_clock(crate::base::Clock::Fixed(1_796_651_109));
+        p
+    }
+
     fn first_node(p: &Project) -> String {
         p.nodes.iter().find(|n| !n.deleted).unwrap().code.clone()
     }
@@ -278,7 +288,7 @@ mod tests {
 
     #[test]
     fn a_batch_applies_every_command_each_in_its_journal_entry() {
-        let mut p = demo();
+        let mut p = demo_stamped();
         let code = first_node(&p);
         let revision = p.revision;
         let commands = vec![
@@ -311,7 +321,10 @@ mod tests {
             .collect();
         assert_eq!(journalled, commands);
 
-        let mut one_by_one = demo();
+        let stamped = &p.node_by_code(&code).unwrap().observaciones[0];
+        assert!(stamped.fecha_utc.is_some() && stamped.cerrada_utc.is_some());
+
+        let mut one_by_one = demo_stamped();
         for c in commands {
             aplicar_con(&mut one_by_one, c, &SinFuentes).unwrap();
         }

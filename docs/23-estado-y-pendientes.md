@@ -755,7 +755,12 @@ Por dónde seguir:
    `entrada`/`salida`).
 4. Seguimientos: RD-I7d, RD-I7e, RD-M10b; `W_GLB_PESADO` aún recomienda `--gpu3d`; los avisos
    `W_TOPO_*` no llegan a los diagnósticos de un lote; pruebas inestables con la máquina cargada
-   (`banco_20k_tramos_dentro_del_umbral`, `concurrent_publishers_keep_each_others_pieces`).
+   (`banco_20k_tramos_dentro_del_umbral`, `concurrent_publishers_keep_each_others_pieces`,
+   `rendimiento`). Salió de la lista `session::batch::tests::a_batch_applies_every_command_each_in_its_journal_entry`
+   (07/12): comparaba los nodos del lote con los de sus comandos uno a uno, y las observaciones llevaban
+   la hora de pared al segundo (`fecha_utc`, `cerrada_utc`; antes de F15-08b la leía el núcleo); con
+   la máquina cargada un segundo pasaba entre las dos corridas. Reproducido con un reloj de pared y
+   1,1 s entre las corridas; la prueba da a las dos la misma hora fija y comprueba que se sellan.
 5. Después de F15: F18 → F19 → F22 → F16 (docs/18 §Orden de fases vigente).
    F18-03 (inspector completo) se hizo por adelantado el 07/12: todos los atributos de la familia con
    unidad y fuente, longitudes del tramo con su origen y la declarada al lado, filas en
