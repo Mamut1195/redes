@@ -424,15 +424,16 @@ giro) en [docs/22](22-decisiones.md).
 | Terreno | terrazas en la vista y al reimportar; vista suavizada en el pintor y hoja que no cabe; ortofoto en el pintor, fundido, sin remuestreo en la identidad, de cerca, ruta en `fuentes`; ortofotos de 16 bits y JPEG-YCbCr | F21-08b, F21-08c, F21-05b…d, F21-03c…l, RD-T8 |
 | Terreno | varias superficies: visibilidad guardada, sombreado y curvas en otra superficie, manchas, RAM, pintor; leyenda que no tape | F21-07b…i, F21-04c, F21-14 |
 | Coordenadas | verificar TMQ; área de los orígenes MAGNA-SIRGAS y geográficos; `towgs84` sin exactitud publicada; altura 0 en el cambio de datum; WKT2 compuesto en LAS; diagonal de la malla en la procedencia; `crs.rs` contra PROJ de mamut-topo; referencia de la skill para su salida | F21-10b, RD-T4b, RD-T9, RD-T11, RD-T12, RD-T13, RD-T14, RD-T15 |
-| CLI | ayuda coherente (`proyecto aprobar --help`) | F18-11 |
 | Release | fixtures reales, cobertura, CI de publicación, instalador, CHANGELOG, licencias; dos proyectos vitrina | F16, F16-14 |
 | Salidas BIM | escena de Blender, IFC 4.3, planta y perfiles en DXF | F19 |
 
 ## 17. Contradicciones encontradas al verificar
 
 - (F18-05) El aviso del foco dice «Flechas para girar», pero la app no atiende el teclado.
-- (F18-11) `redes proyecto aprobar --help` y su descripción en `redes esquema` dicen que exige «que no
-  queden objetos pendientes»; también exige que no queden observados (`E_STATE_OBSERVED`).
+- (corregido el 07/12, F18-11) `redes proyecto aprobar --help` y su descripción en `redes esquema` dicen que exige «que no
+  queden objetos pendientes»; también exige que no queden observados (`E_STATE_OBSERVED`). Ahora la
+  ayuda nombra los dos códigos, y la de `objeto reabrir` e `importar reimportar --aceptar-bajas`
+  los suyos; `redes-cli/tests/esquema.rs` provoca cada negativa y exige que su ayuda la nombre.
 - (corregido el 06/12, F15-16) `redes esquema` no traía los `argumentos` de las órdenes de primer
   nivel, citaba `csv(E,N,Z)` en `formatos.entrada` (retirado en F17-11) y le faltaban
   `W_PARAMETRO_FALTANTE`, `W_SIN_ANCLA` y `W_GLB_PESADO`.

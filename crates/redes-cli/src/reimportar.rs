@@ -23,7 +23,8 @@ pub struct ReimportarArgs {
     /// `plan` o `dxf`; por defecto, por la extensión del archivo.
     #[arg(long)]
     pub formato: Option<String>,
-    /// Acepta dar de baja objetos que tenían revisión (aprobado, observado u observaciones).
+    /// Acepta dar de baja objetos que tenían revisión (aprobado, observado u observaciones); sin
+    /// ella la reimportación falla con `E_STATE_BAJAS_CON_REVISION` y no cambia nada.
     #[arg(long)]
     pub aceptar_bajas: bool,
     /// Movimiento en planta que no cuenta como cambio de diseño (m).

@@ -4542,6 +4542,26 @@ $mutaciones = @(
         Destino = "esquema"
         Que = "dejar fuera del catalogo los avisos que emite biblioteca hornear (F15-16)"
     },    @{
+        Nombre = "ayuda-aprobar-sin-observados"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = ' u\s*/// observados sin resolver \(`E_STATE_OBSERVED`\)\.'
+        Reemplazo = '.'
+        Prueba = "the_help_names_the_refusals_the_command_makes"
+        Paquete = "redes-cli"
+        Destino = "esquema"
+        Que = "volver a decir en la ayuda de proyecto aprobar que solo bloquean los pendientes (F18-11)"
+    },
+    @{
+        Nombre = "ayuda-reabrir-sin-codigo"
+        Archivo = "crates/redes-cli/src/observaciones.rs"
+        Patron = '\(`E_STATE_OBS_ABIERTAS`\): se cierran'
+        Reemplazo = 'se cierran'
+        Prueba = "the_help_names_the_refusals_the_command_makes"
+        Paquete = "redes-cli"
+        Destino = "esquema"
+        Que = "callar en la ayuda de objeto reabrir el codigo con que se niega (F18-11)"
+    },
+    @{
         Nombre = "deshacer-sin-superficies"
         Archivo = "crates/redes-core/src/undo.rs"
         Patron = 'surfaces\.put\(p, side\);'

@@ -295,7 +295,11 @@ inválida, archivo en uso); los tres salen con 7.
 `redes esquema` también lista cada orden que corre (`comandos`, con sus `argumentos`: nombre,
 requerido y ayuda), las opciones globales (`opciones_globales`) y todos los avisos `W_*`, que salen
 con 0. Una prueba de contrato con el binario real (F15-16) vigila que coincida con el `-h` de cada
-orden y con todo código que el programa puede emitir.
+orden y con todo código que el programa puede emitir. La ayuda (`--help`) de las órdenes de revisión
+nombra los códigos con que se niegan (`proyecto aprobar`: `E_STATE_PENDING` y `E_STATE_OBSERVED`;
+`objeto aprobar` y `objeto reabrir`: `E_STATE_OBS_ABIERTAS`; `importar reimportar`:
+`E_STATE_BAJAS_CON_REVISION`), y otra prueba (F18-11) provoca cada negativa con el binario y
+exige que su ayuda la nombre; todo código que nombre una ayuda está en `codigos_error`.
 
 **Ficha de una familia** (F20-09), sin proyecto:
 

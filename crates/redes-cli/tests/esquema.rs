@@ -225,3 +225,147 @@ fn the_literal_scan_skips_prefixes_and_the_test_module() {
         BTreeSet::from(["W_UNO".to_string()])
     );
 }
+
+/// Runs the binary in `dir` and returns the code of its first diagnostic when it refuses.
+fn refusal(args: &[&str], dir: &Path) -> Option<String> {
+    let out = Command::new(env!("CARGO_BIN_EXE_redes"))
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .expect("runs the binary");
+    let v: Value = serde_json::from_slice(&out.stdout).expect("an envelope");
+    (v["ok"] == false).then(|| {
+        v["diagnostics"][0]["code"]
+            .as_str()
+            .unwrap_or("")
+            .to_string()
+    })
+}
+
+/// Every whole code a text names, `E_X` or `W_X`, with or without backticks; `W_TOPO_*` is a
+/// family of codes, not one.
+fn codes_named(text: &str) -> BTreeSet<String> {
+    text.split(|c: char| !(c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'))
+        .filter(|w| {
+            (w.starts_with("E_") || w.starts_with("W_")) && w.len() > 2 && !w.ends_with('_')
+        })
+        .map(str::to_string)
+        .collect()
+}
+
+fn long_help(path: &[&str]) -> String {
+    let args: Vec<&str> = path.iter().copied().chain(["--help"]).collect();
+    run(&args)
+}
+
+/// F18-11: a help that names a code names one the catalogue has.
+#[test]
+fn every_code_a_help_names_is_in_the_catalogue() {
+    let catalogue = codes_named(&schema()["data"]["codigos_error"].to_string());
+    let mut binary = Vec::new();
+    leaves(Vec::new(), &mut binary);
+    let mut unknown = Vec::new();
+    for path in &binary {
+        let path: Vec<&str> = path.iter().map(String::as_str).collect();
+        for code in codes_named(&long_help(&path)) {
+            if !catalogue.contains(&code) {
+                unknown.push(format!("{code} ({})", path.join(" ")));
+            }
+        }
+    }
+    assert!(unknown.is_empty(), "{unknown:#?}");
+}
+
+/// F18-11: each refusal of the review commands is named by the help of the command that refuses,
+/// and `proyecto aprobar` names both of its own in `redes esquema` too. The codes come from the
+/// binary refusing, not from a list: a new refusal without its line in the help fails here.
+#[test]
+fn the_help_names_the_refusals_the_command_makes() {
+    let dir = std::env::temp_dir().join(format!("redes-cli-ayuda-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let node = |code: &str, e: f64| {
+        format!(
+            r#"{{ "tipo": "nodo", "codigo": "{code}", "familia": "saneamiento.pozo", "subtipo": "inspeccion",
+              "e": {e}, "n": 9797010.0, "cota": 2498.4, "cota_terreno": 2500.1 }}"#
+        )
+    };
+    let plan = |nodes: &[String]| {
+        format!(
+            r#"{{ "schema": "redes.plan/1", "proyecto": {{ "nombre": "A", "crs": "EPSG:32717" }},
+              "objetos": [{}] }}"#,
+            nodes.join(",")
+        )
+    };
+    let both = plan(&[node("PZ-1", 758010.0), node("PZ-2", 758040.0)]);
+    std::fs::write(dir.join("v1.json"), both).unwrap();
+    std::fs::write(dir.join("v2.json"), plan(&[node("PZ-1", 758010.0)])).unwrap();
+    let p = |args: &[&str]| -> Option<String> {
+        let all: Vec<&str> = ["-p", "p.redes"].iter().chain(args).copied().collect();
+        refusal(&all, &dir)
+    };
+    let nuevo = [
+        "proyecto",
+        "nuevo",
+        "--nombre",
+        "A",
+        "--crs",
+        "EPSG:32717",
+        "--salida",
+        "p.redes",
+    ];
+    assert_eq!(refusal(&nuevo, &dir), None);
+    assert_eq!(p(&["importar", "plan", "--archivo", "v1.json"]), None);
+
+    let mut refusals: Vec<(&[&str], String)> = Vec::new();
+    let aprobar_proyecto: &[&str] = &["proyecto", "aprobar"];
+    refusals.extend(p(aprobar_proyecto).map(|c| (aprobar_proyecto, c)));
+    assert_eq!(p(&["objeto", "aprobar", "--codigo", "PZ-1"]), None);
+    assert_eq!(
+        p(&["objeto", "observar", "--codigo", "PZ-2", "--texto", "Tapa"]),
+        None
+    );
+    for (path, extra) in [
+        (&["objeto", "aprobar"][..], &["--codigo", "PZ-2"][..]),
+        (&["objeto", "reabrir"][..], &["--codigo", "PZ-2"][..]),
+        (aprobar_proyecto, &[][..]),
+        (
+            &["importar", "reimportar"][..],
+            &["--archivo", "v2.json"][..],
+        ),
+    ] {
+        let args: Vec<&str> = path.iter().chain(extra).copied().collect();
+        let code = p(&args).unwrap_or_else(|| panic!("`{}` should refuse", path.join(" ")));
+        refusals.push((path, code));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let codes: BTreeSet<&str> = refusals.iter().map(|(_, c)| c.as_str()).collect();
+    assert_eq!(
+        codes,
+        BTreeSet::from([
+            "E_STATE_PENDING",
+            "E_STATE_OBSERVED",
+            "E_STATE_OBS_ABIERTAS",
+            "E_STATE_BAJAS_CON_REVISION"
+        ]),
+        "{refusals:?}"
+    );
+    for (path, code) in &refusals {
+        assert!(
+            codes_named(&long_help(path)).contains(code),
+            "`{} --help` does not say it refuses with {code}",
+            path.join(" ")
+        );
+    }
+    let published = schema()["data"]["comandos"]
+        .as_array()
+        .expect("comandos")
+        .iter()
+        .find(|c| c["nombre"] == "proyecto aprobar")
+        .expect("proyecto aprobar")["descripcion"]
+        .to_string();
+    for code in ["E_STATE_PENDING", "E_STATE_OBSERVED"] {
+        assert!(codes_named(&published).contains(code), "{published}");
+    }
+}

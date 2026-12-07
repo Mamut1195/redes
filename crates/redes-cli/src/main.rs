@@ -215,7 +215,8 @@ enum ProyectoCmd {
         #[arg(long)]
         salida: Option<PathBuf>,
     },
-    /// Cierra la revisión: exige que no queden objetos pendientes.
+    /// Cierra la revisión del proyecto: falla si quedan objetos pendientes (`E_STATE_PENDING`) u
+    /// observados sin resolver (`E_STATE_OBSERVED`).
     Aprobar,
 }
 

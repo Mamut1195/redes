@@ -49,7 +49,8 @@ pub enum RevisionCmd {
         #[arg(long)]
         codigo: String,
     },
-    /// Devuelve un objeto aprobado a pendiente (con observaciones abiertas falla).
+    /// Devuelve un objeto aprobado a pendiente; con observaciones abiertas falla
+    /// (`E_STATE_OBS_ABIERTAS`): se cierran antes con `objeto cerrar-observacion`.
     Reabrir {
         #[arg(long)]
         codigo: String,
