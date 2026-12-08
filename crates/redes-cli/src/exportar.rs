@@ -100,6 +100,11 @@ pub enum ExportarCmd {
         #[arg(long)]
         sin_terreno: bool,
     },
+    /// Escena de Blender (.blend) armada con Blender sin ventana: terreno, piezas horneadas
+    /// colocadas (o su respaldo paramétrico, dicho en el objeto), materiales, colecciones por
+    /// red, familia y estado, cámaras iso, planta y foco, una luz y las propiedades `redes_*`
+    /// con cada dato y su fuente. Coordenadas locales; el origen va en la escena (D75).
+    Blender(crate::exportar_blender::BlenderArgs),
 }
 
 /// What `exportar perfiles` is asked for (F19-05, D73).
@@ -140,6 +145,7 @@ impl ExportarCmd {
             ExportarCmd::Planta { .. } => "exportar.planta",
             ExportarCmd::Perfiles(_) => "exportar.perfiles",
             ExportarCmd::Gltf { .. } => "exportar.gltf",
+            ExportarCmd::Blender(_) => crate::exportar_blender::CMD,
         }
     }
 }
@@ -185,6 +191,8 @@ pub fn export(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
             salida,
             sin_terreno,
         } => export_gltf(p, &salida, sin_terreno, dry),
+        // It reads the project's folder: `run_on_project` sends it to `exportar_blender::run`.
+        ExportarCmd::Blender(_) => crate::exportar_blender::dispatch_bug(),
         ExportarCmd::Geojson {
             salida,
             alcance,

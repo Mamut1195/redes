@@ -874,3 +874,14 @@ la deriva la app al cargar la pieza, una vez por id, agrupando los vértices en 
 (`redes_core::scene_lod::reduced_model`, determinista). Una pieza de 64 triángulos o menos se queda
 con su malla. Las cantidades, el despiece y las exportaciones leen siempre la malla completa. Los
 niveles horneados en Blender por receta quedan para F21-12b (docs/16 §F21-12, D21).
+
+## 17. F19-01: las piezas en la escena de Blender
+
+`redes exportar blender` (D75, docs/16 §F19-01) devuelve las piezas horneadas a Blender tal como el
+visor las coloca: cada `.glb` de la biblioteca se importa una vez (colección `plantillas`, excluida)
+y cada objeto que lo usa recibe copias de sus mallas con malla compartida, con su `redes_parte` y
+el `redes_codigo` del objeto. Los materiales de la receta se unen por nombre con los de la escena
+(un `hormigon` para todo el proyecto). Un objeto sin pieza, o con el `.glb` ausente, sale con su
+respaldo paramétrico y lo dice en `redes_respaldo`; el `.blend` de revisión de cada pieza
+(`<clave>.blend`, D16) no se usa. El formato `.glb`, las anclas, el despiece y la clave de la caché
+no cambian.

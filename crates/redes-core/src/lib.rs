@@ -34,6 +34,7 @@ pub mod atomic_file;
 pub mod bake;
 pub mod base;
 pub mod biblioteca;
+pub mod blender_scene;
 pub mod breakdown;
 pub mod cantidades;
 pub mod catalogue;

@@ -3322,6 +3322,64 @@ $mutaciones = @(
         Que = "hornear --parametros sin pasar la ruta de los juegos: cae al modo con proyecto (F15-10)"
     }
     @{
+        Nombre = "escena-blender-origen-sin-restar"
+        Archivo = "crates/redes-core/src/blender_scene.rs"
+        Patron = 'round_to\(n\.pos\.x - p\.origin\.x, 1e4\),'
+        Reemplazo = 'round_to(n.pos.x, 1e4),'
+        Prueba = "the_origin_is_kept_and_positions_are_local"
+        Que = "la escena de Blender con la E absoluta en f32: sin restar el origen (F19-01)"
+    }
+    @{
+        Nombre = "escena-blender-sin-terreno"
+        Archivo = "crates/redes-core/src/blender_scene.rs"
+        Patron = 'terreno: terrain_mesh\(p\),'
+        Reemplazo = 'terreno: None,'
+        Prueba = "the_origin_is_kept_and_positions_are_local"
+        Que = "la escena de Blender sin el TIN del proyecto (F19-01)"
+    }
+    @{
+        Nombre = "escena-blender-respaldo-callado"
+        Archivo = "crates/redes-core/src/blender_scene.rs"
+        Patron = 'object\.propiedades\.insert\("redes_respaldo"\.into\(\), why\);'
+        Reemplazo = 'let _ = why;'
+        Prueba = "an_object_without_a_baked_piece_says_it_is_the_fallback"
+        Que = "el respaldo parametrico de la escena sin decir por que (F19-01, D75)"
+    }
+    @{
+        Nombre = "escena-blender-pieza-sin-archivo"
+        Archivo = "crates/redes-core/src/blender_scene.rs"
+        Patron = 'if !self\.storage\.is_file\(&path\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_piece_whose_file_is_missing_falls_back_and_says_so"
+        Que = "la escena pide a Blender un .glb que no existe en lugar del respaldo (F19-01)"
+    }
+    @{
+        Nombre = "escena-blender-dato-sin-fuente"
+        Archivo = "crates/redes-core/src/blender_scene.rs"
+        Patron = 'props\.insert\(format!\("\{name\}_fuente"\), source\.clone\(\)\);'
+        Reemplazo = 'let _ = source;'
+        Prueba = "properties_carry_each_value_with_its_source"
+        Que = "las propiedades redes_* de la escena sin la fuente de cada valor (F19-01)"
+    }
+    @{
+        Nombre = "escena-blender-estado-fijo"
+        Archivo = "crates/redes-core/src/blender_scene.rs"
+        Patron = 'estado: n\.estado\.key\(\),'
+        Reemplazo = 'estado: "pendiente",'
+        Prueba = "every_object_goes_to_a_network_a_family_and_a_review_state"
+        Que = "la coleccion de estado de la escena ignora la revision del nodo (F19-01)"
+    }
+    @{
+        Nombre = "exportar-blender-ensayo-lanza-blender"
+        Archivo = "crates/redes-cli/src/exportar_blender.rs"
+        Patron = '    if dry \{'
+        Reemplazo = '    if false {'
+        Prueba = "a_dry_run_says_what_the_scene_holds_and_writes_nothing"
+        Paquete = "redes-cli"
+        Destino = "exportar_blender"
+        Que = "exportar blender --dry-run busca Blender y escribe la escena (F19-01)"
+    }
+    @{
         Nombre = "dxf-nodo-sin-eje"
         Archivo = "crates/redes-core/src/ingest.rs"
         Patron = 'zr\.or\(zt\)\.or\(zs\)\.or\(eje\)'

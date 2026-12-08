@@ -1266,6 +1266,32 @@ redes exportar perfiles --todos --escala-h 500 --escala-v 50 --salida perfiles.d
   Los dos juntos, el alcance con `--colector`, una escala ≤ 0 o un alcance sin colectores:
   `E_ARG_INVALID`. Nada se escribe si se niega; `--dry-run` lista los colectores sin escribir.
 
+**Escena de Blender del proyecto (F19-01, D75).**
+
+```powershell
+redes -p cadena.redes exportar blender --salida out\cadena.blend [--foco PZ-001] [--recetas tools\blender] [--blender <blender.exe>]
+```
+
+- Blender 5.1 sin ventana (`--blender`, `$REDES_BLENDER`, la instalación estándar o el PATH, como
+  `biblioteca hornear`) corre `tools/blender/build_scene.py` sobre el texto de la escena que arma el
+  núcleo, que queda junto al `.blend` (`cadena.escena.json`, `redes.escena_blender/1`): dos
+  exportaciones del mismo proyecto dan el mismo texto.
+- La escena trae el terreno (el TIN de la superficie de referencia), cada pieza horneada colocada
+  como en el visor (los `.glb` de la biblioteca, una malla compartida por pieza) y, donde no hay pieza
+  o falta su `.glb`, la pieza paramétrica de respaldo con el motivo en `redes_respaldo`; un material
+  por material declarado (`sin_material` si el objeto no lo declara); colecciones anidadas por red,
+  familia y estado de revisión; cámaras `iso` (la del render), `planta` y `foco`; un sol, y Eevee a
+  1280 × 720, así que `blender -b cadena.blend -o //cadena -F PNG -f 1` la renderiza sin tocar nada.
+- Cada objeto lleva sus propiedades `redes_*`: código, familia, subtipo, red, estado, material, cómo
+  se dibuja y cada atributo y dato con su fuente (`redes_atributo_<clave>`/`_fuente`,
+  `redes_dato_<clave>`/`_fuente`, `redes_tramo_<clave>`). Coordenadas locales: E y N menos el
+  origen, que va en la escena (`redes_origen_e`, `redes_origen_n`, `redes_crs`); Z es la cota.
+- Sin Blender: `E_BLENDER_NO_ENCONTRADO` y no se escribe nada. Si Blender falla:
+  `E_HORNEADO_FALLIDO` y el `.blend` anterior queda. `--dry-run` dice qué tendría la escena
+  (`resumen`: objetos, horneados, respaldo, segmentos, terreno, foco) sin Blender y sin escribir.
+  Un `--foco` que no existe: `E_ARG_INVALID`. Sin receta (`--recetas` o `tools/blender` junto a
+  `redes.exe`): `E_IO_NOT_FOUND`.
+
 ### 5.7 Hornear piezas de Blender (F17-02, D16)
 
 Cada familia dibujada con Blender es una receta en `tools/blender/`: el guion `X.py` y su contrato

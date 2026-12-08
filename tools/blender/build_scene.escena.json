@@ -1,0 +1,10 @@
+{
+  "schema": "redes.escena_receta/1",
+  "descripcion": "Arma la escena de Blender del proyecto (F19-01, D75) desde el texto redes.escena_blender/1 que escribe redes exportar blender: terreno, piezas horneadas colocadas o su respaldo paramétrico, materiales, colecciones por red, familia y estado, cámaras iso, planta y foco, una luz y las propiedades redes_* de cada objeto.",
+  "parametros": {
+    "escena": { "desde": "escena", "descripcion": "ruta del texto redes.escena_blender/1 (lo escribe el núcleo; nada se calcula aquí)" }
+  },
+  "salidas": {
+    "output": "el .blend de la escena"
+  }
+}

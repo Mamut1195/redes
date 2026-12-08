@@ -263,6 +263,15 @@ pub mod biblioteca {
     };
 }
 
+/// The project as a Blender scene (F19-01, D75): the scene text `build_scene.py` builds a
+/// `.blend` from.
+pub mod escena_blender {
+    pub use crate::blender_scene::{
+        BLENDER_SCENE_SCHEMA, BlenderScene, BlenderSceneRequest, SCENE_CONTRACT, SCENE_SCRIPT,
+        SceneSummary, blender_scene,
+    };
+}
+
 /// Demonstration projects and synthetic benches (feature `demos`, F15-07).
 #[cfg(feature = "demos")]
 pub mod demos {

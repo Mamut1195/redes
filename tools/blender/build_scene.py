@@ -1,0 +1,333 @@
+"""Build the project's Blender scene (F19-01, D75) from the scene text Redes writes.
+
+Usage (what `redes exportar blender` runs):
+    blender -b --factory-startup --python-exit-code 1 --python tools/blender/build_scene.py -- params.json
+
+params.json is `{"escena": <redes.escena_blender/1 file>, "output": <file.blend>}`, as the
+contract `build_scene.escena.json` lists it (not a `.receta.json`: those are piece recipes).
+
+The scene text already says everything: where each object goes in local coordinates (the origin
+of the project is a property of the scene), which baked `.glb` draws it or the fallback mesh, its
+material, network, family and review state, the cameras, the light and the render. This script
+only turns it into Blender data; nothing is computed, defaulted or corrected here (D16). Meshes
+are built from explicit vertices and faces, without bmesh operators that merge or reorder (D15).
+
+Collections nest by network, family and review state (`agua`, `agua · agua.tuberia`,
+`agua · agua.tuberia · aprobado`), so hiding a network hides all of it. Baked pieces are imported
+once into the excluded collection `plantillas` and every object that uses one gets linked copies
+of its meshes, so a thousand equal manholes share one mesh.
+"""
+
+import json
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
+
+import redes_mallas  # noqa: E402
+from redes_bake import check_names, read_jobs  # noqa: E402
+
+SCENE_SCHEMA = "redes.escena_blender/1"
+CONTRACT_SUFFIX = ".escena.json"
+TEMPLATES = "plantillas"
+TERRAIN = "terreno"
+CAMERAS = "cámaras y luz"
+SEPARATOR = " · "
+EEVEE_ENGINES = ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT")
+
+
+def contract_names():
+    path = os.path.splitext(os.path.abspath(__file__))[0] + CONTRACT_SUFFIX
+    with open(path, encoding="utf-8") as f:
+        return set(json.load(f)["parametros"])
+
+
+def read_scene(path):
+    with open(path, encoding="utf-8") as f:
+        doc = json.load(f)
+    if doc.get("schema") != SCENE_SCHEMA:
+        sys.exit(f"{path} is not {SCENE_SCHEMA}")
+    return doc
+
+
+def main():
+    jobs = read_jobs(sys.argv)
+    if len(jobs) != 1:
+        sys.exit("expected one scene per process")
+    job = jobs[0]
+    check_names(job, contract_names())
+    doc = read_scene(job["escena"])
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    build(doc)
+    bpy.ops.wm.save_as_mainfile(filepath=job["output"], check_existing=False, compress=False)
+
+
+def build(doc):
+    scene = bpy.context.scene
+    scene_properties(scene, doc)
+    for name in doc["materiales"]:
+        redes_mallas.material(name)
+    templates = import_templates(scene, doc["piezas"])
+    if doc["terreno"] is not None:
+        terrain(scene, doc["terreno"])
+    for o in doc["objetos"]:
+        place_object(scene, o, templates, doc["piezas"])
+    cameras(scene, doc["camaras"])
+    sun(scene, doc["luz"])
+    world(scene, doc["mundo"])
+    render(scene, doc["render"])
+
+
+def scene_properties(scene, doc):
+    scene.name = doc["propiedades"].get("redes_proyecto") or scene.name
+    for key, value in doc["propiedades"].items():
+        scene[key] = value
+    # The origin as doubles too: Blender keeps a float property in double precision.
+    scene["redes_origen"] = [float(doc["origen"][0]), float(doc["origen"][1])]
+    scene.unit_settings.system = "METRIC"
+    scene.unit_settings.scale_length = 1.0
+
+
+# Collections
+
+
+def child_collection(parent, name):
+    found = bpy.data.collections.get(name)
+    if found is None:
+        found = bpy.data.collections.new(name)
+        parent.children.link(found)
+    return found
+
+
+def object_collection(scene, o):
+    network = child_collection(scene.collection, o["red"])
+    family = child_collection(network, o["red"] + SEPARATOR + o["familia"])
+    return child_collection(family, family.name + SEPARATOR + o["estado"])
+
+
+def exclude(scene, collection):
+    collection.hide_render = True
+    for layer in scene.view_layers:
+        found = find_layer_collection(layer.layer_collection, collection.name)
+        if found is not None:
+            found.exclude = True
+
+
+def find_layer_collection(layer, name):
+    if layer.name == name:
+        return layer
+    for child in layer.children:
+        found = find_layer_collection(child, name)
+        if found is not None:
+            return found
+    return None
+
+
+# Baked pieces
+
+
+def import_templates(scene, pieces):
+    """Each baked `.glb` imported once into `plantillas`: its mesh objects by id."""
+    holder = child_collection(scene.collection, TEMPLATES)
+    templates = {}
+    for piece_id in sorted(pieces):
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=pieces[piece_id]["glb"])
+        new = sorted(set(bpy.data.objects) - before, key=lambda ob: ob.name)
+        for ob in new:
+            for c in list(ob.users_collection):
+                c.objects.unlink(ob)
+            holder.objects.link(ob)
+            ob.name = piece_id + SEPARATOR + ob.name
+            shared_materials(ob)
+        templates[piece_id] = [ob for ob in new if ob.type == "MESH"]
+    # The copies take each template's world matrix: evaluate it before the collection is excluded.
+    bpy.context.view_layer.update()
+    exclude(scene, holder)
+    return templates
+
+
+def shared_materials(ob):
+    """A material the piece imports as `hormigon.001` is the scene's `hormigon`: one per material."""
+    if ob.type != "MESH":
+        return
+    for slot in ob.material_slots:
+        mat = slot.material
+        if mat is None:
+            continue
+        base, _, suffix = mat.name.rpartition(".")
+        if not (base and suffix.isdigit()):
+            continue
+        target = bpy.data.materials.get(base)
+        if target is None:
+            mat.name = base
+        elif target is not mat:
+            slot.material = target
+
+
+def copy_parts(parts, parent, collection, code):
+    for template in parts:
+        part = template.copy()
+        part.name = code + SEPARATOR + template.name.split(SEPARATOR, 1)[-1]
+        collection.objects.link(part)
+        part.parent = parent
+        part.matrix_parent_inverse = Matrix.Identity(4)
+        part.matrix_basis = template.matrix_world.copy()
+        part["redes_codigo"] = code
+
+
+def laid_holder(code, index, laid, root, collection):
+    """An empty that stretches, tilts and turns one commercial segment, as the viewer lays it."""
+    holder = bpy.data.objects.new(f"{code}{SEPARATOR}{index:03d}", None)
+    holder.empty_display_size = 0.1
+    collection.objects.link(holder)
+    holder.parent = root
+    holder.location = laid["inicio"]
+    holder.rotation_mode = "XYZ"
+    holder.rotation_euler = (0.0, -math.radians(laid["inclinacion_deg"]), math.radians(laid["giro_deg"]))
+    holder.scale = (laid["escala_x"], 1.0, 1.0)
+    return holder
+
+
+def is_barrel(ob, barrel_part):
+    return ob.get("redes_parte") == barrel_part
+
+
+# Objects
+
+
+def place_object(scene, o, templates, pieces):
+    collection = object_collection(scene, o)
+    drawing = o["dibujo"]
+    kind = drawing["tipo"]
+    if kind == "malla":
+        root = fallback_mesh(o, drawing["vertices"])
+    else:
+        root = bpy.data.objects.new(o["nombre"], None)
+        root.empty_display_size = 0.25
+    collection.objects.link(root)
+    root.location = o["ubicacion"]
+    root.rotation_euler = (0.0, 0.0, math.radians(o["giro_deg"]))
+    for key, value in o["propiedades"].items():
+        root[key] = value
+    if kind == "pieza":
+        copy_parts(templates[drawing["pieza"]], root, collection, o["nombre"])
+    elif kind == "segmentos":
+        parts = templates[drawing["pieza"]]
+        barrel_part = pieces[drawing["pieza"]]["parte_cuerpo"]
+        barrel = [ob for ob in parts if is_barrel(ob, barrel_part)]
+        for index, laid in enumerate(drawing["colocados"], start=1):
+            holder = laid_holder(o["nombre"], index, laid, root, collection)
+            copy_parts(barrel if laid["solo_cuerpo"] else parts, holder, collection, o["nombre"])
+
+
+def fallback_mesh(o, flat):
+    vertices = [tuple(flat[i:i + 3]) for i in range(0, len(flat), 3)]
+    faces = [(i, i + 1, i + 2) for i in range(0, len(vertices), 3)]
+    mesh = bpy.data.meshes.new(o["nombre"])
+    mesh.from_pydata(vertices, [], faces)
+    mesh.materials.append(bpy.data.materials[o["material"]])
+    mesh.update()
+    return bpy.data.objects.new(o["nombre"], mesh)
+
+
+def terrain(scene, t):
+    flat = t["vertices"]
+    vertices = [tuple(flat[i:i + 3]) for i in range(0, len(flat), 3)]
+    tris = t["triangulos"]
+    faces = [tuple(tris[i:i + 3]) for i in range(0, len(tris), 3)]
+    mesh = bpy.data.meshes.new(TERRAIN)
+    mesh.from_pydata(vertices, [], faces)
+    mat = bpy.data.materials.get(TERRAIN) or bpy.data.materials.new(TERRAIN)
+    paint(mat, t["color"])
+    see_through(mat, t["opacidad"])
+    mesh.materials.append(mat)
+    mesh.update()
+    ob = bpy.data.objects.new(f"{TERRAIN} {t['nombre']}", mesh)
+    child_collection(scene.collection, TERRAIN).objects.link(ob)
+    for key, value in t["propiedades"].items():
+        ob[key] = value
+
+
+def paint(mat, colour):
+    mat.diffuse_color = (*colour, 1.0)
+    principled = mat.node_tree.nodes.get("Principled BSDF") if mat.node_tree else None
+    if principled is not None:
+        principled.inputs["Base Color"].default_value = (*colour, 1.0)
+
+
+def see_through(mat, opacity):
+    """Partial opacity, so the buried pipes and manholes show through the terrain in the render."""
+    principled = mat.node_tree.nodes.get("Principled BSDF") if mat.node_tree else None
+    if principled is not None:
+        principled.inputs["Alpha"].default_value = opacity
+    if hasattr(mat, "surface_render_method"):
+        mat.surface_render_method = "BLENDED"
+    elif hasattr(mat, "blend_method"):
+        mat.blend_method = "BLEND"
+    mat.diffuse_color = (*mat.diffuse_color[:3], opacity)
+
+
+# Cameras, light, world and render
+
+
+def cameras(scene, specs):
+    holder = child_collection(scene.collection, CAMERAS)
+    for spec in specs:
+        data = bpy.data.cameras.new(spec["nombre"])
+        if spec["ortografica"]:
+            data.type = "ORTHO"
+            data.ortho_scale = spec["escala_orto"]
+        else:
+            data.lens = spec["lente_mm"]
+        data.clip_start = 0.05
+        data.clip_end = spec["recorte_fin"]
+        cam = bpy.data.objects.new(spec["nombre"], data)
+        holder.objects.link(cam)
+        cam.location = spec["posicion"]
+        direction = Vector(spec["objetivo"]) - Vector(spec["posicion"])
+        cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+
+
+def sun(scene, spec):
+    data = bpy.data.lights.new("sol", type="SUN")
+    data.energy = spec["energia"]
+    ob = bpy.data.objects.new("sol", data)
+    child_collection(scene.collection, CAMERAS).objects.link(ob)
+    ob.rotation_euler = tuple(math.radians(a) for a in spec["rotacion_deg"])
+
+
+def world(scene, colour):
+    w = bpy.data.worlds.new("redes")
+    w.color = colour
+    if w.node_tree is None and hasattr(w, "use_nodes"):
+        w.use_nodes = True
+    background = w.node_tree.nodes.get("Background") if w.node_tree else None
+    if background is not None:
+        background.inputs["Color"].default_value = (*colour, 1.0)
+    scene.world = w
+
+
+def render(scene, spec):
+    scene.camera = bpy.data.objects[spec["camara"]]
+    scene.render.resolution_x, scene.render.resolution_y = spec["resolucion"]
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.engine = render_engine(spec["motor"])
+    scene.view_settings.view_transform = spec["vista"]
+
+
+def render_engine(name):
+    """The engine id the scene asks for in this Blender: Eevee was `BLENDER_EEVEE_NEXT` in 4.2–4.4."""
+    available = {item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
+    wanted = EEVEE_ENGINES if name == "eevee" else (name,)
+    for engine in wanted:
+        if engine in available:
+            return engine
+    sys.exit(f"render engine {name} is not in this Blender: {sorted(available)}")
+
+
+main()

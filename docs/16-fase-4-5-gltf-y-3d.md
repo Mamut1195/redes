@@ -985,6 +985,32 @@ con la rejilla de cajas ocupadas), con su propio estilo.
   `redes-cli/tests/perfiles.rs` (capas, estilo, la guitarra contra `redes perfil --json`, `--todos
   --red`, negativas y `--dry-run`) y `esquema.rs`. Abrirlo en AutoCAD/BricsCAD es F18-09.
 
+## F19-01 — Escena de Blender del proyecto (D75)
+
+`redes exportar blender --salida x.blend` (`blender_scene`, en `api::escena_blender`) escribe el
+texto `redes.escena_blender/1` (junto al `.blend`, `x.escena.json`) y Blender sin ventana lo convierte
+con `tools/blender/build_scene.py` (contrato `build_scene.escena.json`, lanzado como `hornear`).
+
+- **Qué lee.** El proyecto y su biblioteca por el puerto `Storage` (la CLI le da `DiskStorage`): el
+  núcleo no abre archivos ni lanza Blender. El mismo proyecto da el mismo texto byte a byte
+  (`BTreeMap` en todo, números redondeados a 0,1 mm, ángulos a 1e-6°).
+- **Coordenadas.** Como el visor: E y N menos el origen en `f64` (docs/15) y la cota absoluta en Z.
+  El origen, el CRS, el datum vertical y la procedencia son propiedades de la escena.
+- **Piezas.** Un nodo con su `.glb` va con `model_placement` (giro y cota de su z = 0); un tramo con
+  segmento horneado, con un vacío por segmento comercial que estira, inclina y gira como
+  `LaidPiece::place` (`escala_x`, `inclinacion_deg` sobre −Y, `giro_deg` sobre Z), y solo el cuerpo
+  en el tramo cortado. Las anclas de los nodos horneados recortan el eje de los tramos igual que en
+  el visor. Cada `.glb` se importa una vez en `plantillas` (excluida) y se copia con malla compartida.
+- **Respaldo.** Sin pieza, con el `.glb` ausente o con un segmento que no se tiende, el objeto lleva la
+  malla paramétrica del visor (la de `CachePiezas` a detalle 2, o `tuberia_de_material` por el eje
+  dibujado) y `redes_respaldo` dice por qué.
+- **Pruebas.** `blender_scene::tests` (determinismo, colecciones, origen y posiciones locales, terreno,
+  propiedades con fuente, respaldo y su motivo, pieza horneada colocada como el visor, `.glb` ausente,
+  segmento que no se tiende, cámaras, foco inexistente, materiales) y con el binario
+  `redes-cli/tests/exportar_blender.rs` (sin Blender, `--dry-run`, foco inexistente y, con Blender 5.1
+  instalado, la escena de la demo dos veces con el mismo texto y el `.blend` abierto sin ventana) y
+  `esquema.rs`.
+
 ## Estado final de las cinco fases
 
 | Fase | Estado |

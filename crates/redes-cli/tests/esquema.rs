@@ -178,6 +178,22 @@ fn the_profile_export_is_published() {
     }
 }
 
+/// F19-01: the Blender scene export is published with its focus, recipes and Blender options.
+#[test]
+fn the_blender_scene_export_is_published() {
+    let schema = schema();
+    let blender = schema["data"]["comandos"]
+        .as_array()
+        .expect("comandos")
+        .iter()
+        .find(|c| c["nombre"] == "exportar blender")
+        .expect("exportar blender");
+    let args = names(&blender["argumentos"]);
+    for arg in ["salida", "foco", "recetas", "blender"] {
+        assert!(args.contains(arg), "{arg} in {args:?}");
+    }
+}
+
 #[test]
 fn the_input_formats_are_the_ones_the_binary_imports() {
     let entrada = schema()["data"]["formatos"]["entrada"].to_string();
