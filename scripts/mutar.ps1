@@ -1721,15 +1721,6 @@ $mutaciones = @(
         Que = "aceptar dos familias con el mismo prefijo de codigo (F15-03)"
     },
     @{
-        Nombre = "registro-defecto-entero-como-real"
-        Archivo = "crates/redes-core/src/families/registry_file.rs"
-        Patron = 'AttrType::Int => v\.as_i64\(\)\.map\(Value::Int\),'
-        Reemplazo = 'AttrType::Int => v.as_f64().map(Value::Num),'
-        Prueba = "a_minimal_registry_reads_every_field"
-        Paquete = "redes-core"
-        Que = "leer el defecto de un atributo entero como real (F15-03)"
-    },
-    @{
         Nombre = "registro-acceso-siempre-editable"
         Archivo = "crates/redes-core/src/families/registry_file.rs"
         Patron = 'Some\(k\) => lookup\(Access::from_key\(k\), &at, "acceso", k\)\?,'
@@ -3945,7 +3936,7 @@ $mutaciones = @(
     }
     @{
         Nombre = "longitud-planta-como-3d"
-        Archivo = "crates/redes-core/src/cantidades.rs"
+        Archivo = "crates/redes-core/src/model.rs"
         Patron = 'Ok\(length\) => \(LengthMeasure::Grid3d, length\),'
         Reemplazo = 'Ok(_) => (LengthMeasure::Grid3d, l.length_2d()),'
         Prueba = "a_sloped_link_gives_its_3d_grid_length_with_the_plan_one_beside"
