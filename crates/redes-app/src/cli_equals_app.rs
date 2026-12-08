@@ -697,7 +697,12 @@ fn the_inspector_lists_every_attribute_of_a_manhole_and_a_pipe_like_the_cli() {
     let row = cli(&pipe);
     assert_eq!(
         shown(&rt, "longitud-longitud_planta"),
-        format!("{:.2} m", row["longitud_m"].as_f64().unwrap())
+        format!("{:.2} m", row["longitud_planta_m"].as_f64().unwrap())
+    );
+    assert_eq!(
+        shown(&rt, "longitud-longitud_3d"),
+        format!("{:.2} m", row["longitud_m"].as_f64().unwrap()),
+        "the CLI's main length is the inspector's 3D one (D30)"
     );
     let from = p.node(l.from).unwrap();
     assert_eq!(shown(&rt, "tramo-desde"), from.code);
