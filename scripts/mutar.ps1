@@ -5228,6 +5228,15 @@ $mutaciones = @(
         Paquete = "redes-core"
         Destino = "validar"
         Que = "leer en m el diametro exterior del tubo, que el registro da en mm (RD-M2)"
+    },
+    @{
+        Nombre = "registro-con-valor-por-omision"
+        Archivo = "crates/redes-core/data/familias.json"
+        Patron = '"requerido": true, "grupo": "estructural", "restricciones": \[\{"min": 0\.6\}'
+        Reemplazo = '"requerido": true, "grupo": "estructural", "defecto": 1.2, "restricciones": [{"min": 0.6}'
+        Prueba = "the_registry_brings_no_default_design_value"
+        Paquete = "redes-core"
+        Que = "devolver al registro el diametro interior por omision del pozo (RD-M3)"
     }
 )
 

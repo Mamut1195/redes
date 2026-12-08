@@ -93,7 +93,11 @@ mod tests {
         let mut wrong = Vec::new();
         for f in families() {
             let is_pipe = f.topo == TopoRole::Link && f.attr("diametro_nominal").is_some();
-            for a in f.attrs.iter().filter(|a| matches!(a.ty, AttrType::Num | AttrType::Int)) {
+            for a in f
+                .attrs
+                .iter()
+                .filter(|a| matches!(a.ty, AttrType::Num | AttrType::Int))
+            {
                 let first = a.key.split('_').next().unwrap_or_default();
                 if LENGTH_WORDS.contains(&first) && !matches!(a.unit, Unit::M | Unit::Mm) {
                     wrong.push(format!("{}.{} sin unidad de longitud", f.key, a.key));
@@ -138,7 +142,9 @@ mod tests {
             "listas que no casan con los subtipos: {mismatched:?}"
         );
         assert_eq!(
-            family("agua.valvula").and_then(|f| f.kind_attr()).map(|a| a.key),
+            family("agua.valvula")
+                .and_then(|f| f.kind_attr())
+                .map(|a| a.key),
             Some("tipo_valvula")
         );
     }
@@ -221,34 +227,12 @@ mod tests {
         }
     }
 
+    /// RD-M3, D71: no design value comes from the registry. Its file has no `defecto` (73
+    /// attributes had one, read by nothing), and the reader refuses one
+    /// (`a_malformed_registry_fails_with_a_typed_error`).
     #[test]
-    fn los_defaults_respetan_su_tipo() {
-        for f in families() {
-            for a in &f.attrs {
-                if let Some(v) = &a.default {
-                    match a.ty {
-                        AttrType::Num => assert!(
-                            v.as_f64().is_some(),
-                            "{}.{} default no numérico",
-                            f.key,
-                            a.key
-                        ),
-                        AttrType::Int => assert!(
-                            matches!(v, Value::Int(_)),
-                            "{}.{} default no entero",
-                            f.key,
-                            a.key
-                        ),
-                        AttrType::Bool => {
-                            assert!(v.as_bool().is_some(), "{}.{} default no bool", f.key, a.key)
-                        }
-                        AttrType::Text | AttrType::Enum(_) => {
-                            assert!(v.as_str().is_some(), "{}.{} default no texto", f.key, a.key)
-                        }
-                    }
-                }
-            }
-        }
+    fn the_registry_brings_no_default_design_value() {
+        assert!(!registry_file::EMBEDDED.contains("\"defecto\""));
     }
 
     #[test]

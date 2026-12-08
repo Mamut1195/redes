@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{ErrorCode, RedesError};
 use crate::family_schema::{
     Access, AttrDef, AttrType, Category, Constraint, FamilyDef, GeomKind, Group, TopoRole, TypeDef,
-    Unit, Value, caps,
+    Unit, caps,
 };
 
 pub(crate) const SCHEMA: &str = "redes.familias/1";
@@ -65,9 +65,6 @@ pub(crate) struct AttrEntry {
     pub required: bool,
     #[serde(rename = "grupo")]
     pub group: String,
-    /// Written as the attribute's own type: a number, an integer, a boolean or a text.
-    #[serde(rename = "defecto", default, skip_serializing_if = "Option::is_none")]
-    pub default: Option<serde_json::Value>,
     #[serde(
         rename = "restricciones",
         default,
@@ -217,7 +214,6 @@ fn family_def(entry: FamilyEntry) -> Result<FamilyDef, RedesError> {
             key: leak(t.key),
             label: leak(t.label),
             required: t.required.into_iter().map(leak).collect(),
-            presets: Vec::new(),
         });
     }
     Ok(FamilyDef {
@@ -242,7 +238,6 @@ fn attr_def(family: &str, a: AttrEntry) -> Result<AttrDef, RedesError> {
         Some(k) => lookup(Access::from_key(k), &at, "acceso", k)?,
     };
     let ty = attr_type(&at, &a.ty, a.options)?;
-    let default = a.default.map(|v| default_value(&at, ty, v)).transpose()?;
     let constraints = a
         .constraints
         .into_iter()
@@ -259,7 +254,6 @@ fn attr_def(family: &str, a: AttrEntry) -> Result<AttrDef, RedesError> {
         label: leak(a.label),
         unit,
         ty,
-        default,
         required: a.required,
         constraints,
         group,
@@ -287,16 +281,6 @@ fn attr_type(at: &str, key: &str, options: Option<Vec<String>>) -> Result<AttrTy
     Ok(ty)
 }
 
-fn default_value(at: &str, ty: AttrType, v: serde_json::Value) -> Result<Value, RedesError> {
-    let value = match ty {
-        AttrType::Num => v.as_f64().map(Value::Num),
-        AttrType::Int => v.as_i64().map(Value::Int),
-        AttrType::Bool => v.as_bool().map(Value::Bool),
-        AttrType::Text | AttrType::Enum(_) => v.as_str().map(|s| Value::Text(s.to_string())),
-    };
-    value.ok_or_else(|| invalid(format!("{at}: defecto {v} no es del tipo {}", ty.key())))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -315,7 +299,7 @@ mod tests {
                 "capacidades": ["reportable"],
                 "atributos": [
                     {"clave": "diametro_nominal", "etiqueta": "DN", "unidad": "mm", "tipo": "int",
-                     "requerido": true, "grupo": "hidraulico", "defecto": 200,
+                     "requerido": true, "grupo": "hidraulico",
                      "restricciones": [{"min": 50.0}, {"max": 3000.0}]},
                     {"clave": "forma", "etiqueta": "Forma", "unidad": "none", "tipo": "enum",
                      "valores": ["a", "b"], "grupo": "general", "acceso": "derived"}
@@ -522,7 +506,6 @@ mod tests {
         let pozo = &families[0];
         assert_eq!((pozo.key, pozo.code_prefix), ("saneamiento.pozo", "PZ"));
         let di = pozo.attr("diametro_interior").unwrap();
-        assert_eq!(di.default, Some(Value::Num(1.2)));
         assert_eq!(
             di.constraints,
             vec![Constraint::Min(0.6), Constraint::Max(6.0)]
@@ -545,7 +528,6 @@ mod tests {
             (dn.unit, dn.ty, dn.group),
             (Unit::Mm, AttrType::Int, Group::Hidraulico)
         );
-        assert_eq!(dn.default, Some(Value::Int(200)));
         assert!(dn.required);
         assert_eq!(dn.access, Access::Editable);
         let forma = f.attr("forma").unwrap();
@@ -613,9 +595,10 @@ mod tests {
                 }),
             ),
             (
-                "default of another type",
+                // RD-M3, D71: no design value comes from the registry.
+                "a default value",
                 with(|v| {
-                    v["familias"][0]["atributos"][0]["defecto"] = json!(200.5);
+                    v["familias"][0]["atributos"][0]["defecto"] = json!(200);
                 }),
             ),
             (

@@ -295,7 +295,10 @@ fn add_works_row(p: &mut Project) -> Result<(), RedesError> {
             "tipo_captacion".to_string(),
             Value::Text("manantial_ladera".into()),
         );
-        attrs.insert("tipo_planta".to_string(), Value::Text("ptap_convencional".into()));
+        attrs.insert(
+            "tipo_planta".to_string(),
+            Value::Text("ptap_convencional".into()),
+        );
         p.add_node(Node {
             id: ElementId::new(0, 0),
             family: (*familia).into(),

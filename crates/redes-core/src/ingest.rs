@@ -2636,7 +2636,9 @@ mod tests {
             about("V3")
         );
         assert!(
-            about("V4").iter().any(|a| a.contains("attrs.estado_operacion")),
+            about("V4")
+                .iter()
+                .any(|a| a.contains("attrs.estado_operacion")),
             "{:?}",
             about("V4")
         );

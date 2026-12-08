@@ -142,7 +142,7 @@ impl AttrType {
     }
 }
 
-/// Valor de un atributo, tanto el default del esquema como el valor de una instancia.
+/// Valor de un atributo de una instancia.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Value {
@@ -163,13 +163,6 @@ impl Value {
     pub fn as_str(&self) -> Option<&str> {
         match self {
             Value::Text(s) => Some(s),
-            _ => None,
-        }
-    }
-    #[cfg(test)]
-    pub fn as_bool(&self) -> Option<bool> {
-        match self {
-            Value::Bool(b) => Some(*b),
             _ => None,
         }
     }
@@ -253,7 +246,6 @@ pub struct AttrDef {
     pub label: &'static str,
     pub unit: Unit,
     pub ty: AttrType,
-    pub default: Option<Value>,
     pub required: bool,
     pub constraints: Vec<Constraint>,
     pub group: Group,
@@ -347,13 +339,12 @@ impl Category {
     }
 }
 
-/// Un subtipo de catálogo: atributos obligatorios y presets propios (MOD-02).
+/// Un subtipo de catálogo y los atributos que pide. No trae valores: el registro no da diseño (D71).
 #[derive(Clone, Debug)]
 pub struct TypeDef {
     pub key: &'static str,
     pub label: &'static str,
     pub required: Vec<&'static str>,
-    pub presets: Vec<(&'static str, Value)>,
 }
 
 /// Capacidades declaradas (bits; sin dependencia de `bitflags`).

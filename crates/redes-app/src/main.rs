@@ -3663,7 +3663,7 @@ mod tests {
         assert_eq!(super::flume_function_text(tank), None);
 
         let declared = family("comun.aforador").unwrap().attr("funcion").unwrap();
-        assert!(!declared.required && declared.default.is_none());
+        assert!(!declared.required);
         assert!(matches!(
             declared.ty,
             api::familias::AttrType::Enum(options) if options == ["aforo", "mezcla"]
