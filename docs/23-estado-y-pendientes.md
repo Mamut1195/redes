@@ -60,7 +60,7 @@ Traspaso del 29/11/2026:
   (`tipo_valvula`, `tipo_accesorio`, `tipo_tanque`…) listan exactamente los subtipos de su familia
   (antes `tipo_valvula` no tenía valor para `reguladora_caudal` y `tipo_accesorio` ofrecía
   `valvula_aire`); `importar plan` compara todo atributo de lista con su lista y el de clase con el
-  subtipo, y lo que no casa se importa tal cual con aviso. D71 (a), pendiente de ratificar.
+  subtipo, y lo que no casa se importa tal cual con aviso. D71 (a) ratificada por el usuario el 08/12.
 - **RD-M2 hecho (08/12).** Toda medida del registro tiene unidad y los tamaños de tubo de un
   objeto van en mm como su DN (los `dn_*` no tenían unidad; el `diametro_exterior` de un tubo
   estaba en m junto al interior en mm): 23 unidades, ninguna clave. D71 (b).
