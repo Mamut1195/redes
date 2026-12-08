@@ -3380,6 +3380,82 @@ $mutaciones = @(
         Que = "exportar blender --dry-run busca Blender y escribe la escena (F19-01)"
     }
     @{
+        Nombre = "ifc-pozo-sin-tipo"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'F::Manhole => \("IfcDistributionChamberElement", "MANHOLE"\),'
+        Reemplazo = 'F::Manhole => ("IfcDistributionChamberElement", USER_DEFINED),'
+        Prueba = "a_manhole_is_a_chamber_and_a_pipe_a_segment_with_its_subtype"
+        Que = "el pozo sale en el IFC sin su tipo MANHOLE (F19-02, D77)"
+    }
+    @{
+        Nombre = "ifc-subtipo-ignorado"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = '"retencion" => "CHECK",'
+        Reemplazo = '"retencion" => USER_DEFINED,'
+        Prueba = "subtypes_pick_the_predefined_type_ifc_names"
+        Que = "la valvula de retencion sale sin su tipo CHECK del IFC (F19-02, D77)"
+    }
+    @{
+        Nombre = "ifc-respaldo-callado"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'respaldo: Some\(format!\("\{family\}: \{why\}; se exporta como \{PROXY_ENTITY\}"\)\),'
+        Reemplazo = 'respaldo: None,'
+        Prueba = "a_family_without_an_ifc_class_is_a_proxy_that_says_why"
+        Que = "el IfcBuildingElementProxy de respaldo sin decir por que (F19-02, D77)"
+    }
+    @{
+        Nombre = "ifc-origen-perdido"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'este: p\.origin\.x,'
+        Reemplazo = 'este: 0.0,'
+        Prueba = "the_georeference_is_the_project_crs_with_the_origin_as_map_conversion"
+        Que = "el IfcMapConversion sin el este del origen local (F19-02)"
+    }
+    @{
+        Nombre = "ifc-crs-supuesto"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'let crs = Crs::parse_projected\(&p\.crs\)\?;'
+        Reemplazo = 'let crs = Crs::parse_projected(&p.crs).or_else(|_| Crs::from_epsg(32717))?;'
+        Prueba = "an_unreadable_crs_is_not_assumed"
+        Que = "el IFC se georreferencia con un CRS supuesto si el del proyecto no se lee (F19-02, D25)"
+    }
+    @{
+        Nombre = "ifc-datum-vertical-inventado"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'VerticalDatum::Undeclared => None,'
+        Reemplazo = 'VerticalDatum::Undeclared => Some(String::new()),'
+        Prueba = "the_vertical_datum_goes_only_when_declared"
+        Que = "el IfcProjectedCRS lleva un datum vertical que no se declaro (F19-02)"
+    }
+    @{
+        Nombre = "ifc-sistema-sin-objetos"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = '        if present \{'
+        Reemplazo = '        if true {'
+        Prueba = "a_network_without_objects_has_no_system"
+        Que = "un IfcDistributionSystem para una red sin objetos (F19-02)"
+    }
+    @{
+        Nombre = "exportar-ifc-sin-ifcopenshell-generico"
+        Archivo = "crates/redes-cli/src/exportar_ifc.rs"
+        Patron = 'if said\(MISSING_MARKER\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "without_ifcopenshell_it_fails_with_its_own_error_and_writes_nothing"
+        Paquete = "redes-cli"
+        Destino = "exportar_ifc"
+        Que = "sin IfcOpenShell exportar ifc da un fallo generico y no E_IFCOPENSHELL_NO_ENCONTRADO (F19-02)"
+    }
+    @{
+        Nombre = "exportar-ifc-ensayo-lanza-blender"
+        Archivo = "crates/redes-cli/src/exportar_ifc.rs"
+        Patron = '    if dry \{'
+        Reemplazo = '    if false {'
+        Prueba = "a_dry_run_says_what_the_model_holds_and_writes_nothing"
+        Paquete = "redes-cli"
+        Destino = "exportar_ifc"
+        Que = "exportar ifc --dry-run busca Blender y escribe el texto (F19-02)"
+    }
+    @{
         Nombre = "dxf-nodo-sin-eje"
         Archivo = "crates/redes-core/src/ingest.rs"
         Patron = 'zr\.or\(zt\)\.or\(zs\)\.or\(eje\)'

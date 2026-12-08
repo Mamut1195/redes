@@ -137,7 +137,10 @@ fn report(
 
 /// The project's library manifest and its folder as an absolute path, so Blender finds every
 /// `.glb` wherever it runs from. A manifest the project names and cannot be read is an error.
-fn project_library(p: &Project, path: &Path) -> Result<Option<(Biblioteca, PathBuf)>, RedesError> {
+pub(crate) fn project_library(
+    p: &Project,
+    path: &Path,
+) -> Result<Option<(Biblioteca, PathBuf)>, RedesError> {
     let Some(name) = p.biblioteca.as_ref() else {
         return Ok(None);
     };
@@ -221,13 +224,13 @@ fn build_blend(
     Ok(seconds)
 }
 
-fn tail(stderr: &[u8], stdout: &[u8]) -> String {
+pub(crate) fn tail(stderr: &[u8], stdout: &[u8]) -> String {
     let text = String::from_utf8_lossy(if stderr.is_empty() { stdout } else { stderr });
     let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
     lines[lines.len().saturating_sub(6)..].join(" | ")
 }
 
-fn absolute(path: &Path) -> PathBuf {
+pub(crate) fn absolute(path: &Path) -> PathBuf {
     std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf())
 }
 

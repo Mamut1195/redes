@@ -23,6 +23,7 @@ mod crear;
 mod diff;
 mod exportar;
 mod exportar_blender;
+mod exportar_ifc;
 mod ficha;
 mod hornear;
 mod observaciones;
@@ -693,6 +694,9 @@ fn run_on_project(cmd: Cmd, p: &mut Project, path: &Path, dry: bool) -> Answer {
         Cmd::Exportar {
             cmd: exportar::ExportarCmd::Blender(args),
         } => exportar_blender::run(p, path, &args, dry),
+        Cmd::Exportar {
+            cmd: exportar::ExportarCmd::Ifc(args),
+        } => exportar_ifc::run(p, path, &args, dry),
         Cmd::Exportar { cmd } => exportar::export(p, cmd, dry),
         Cmd::Biblioteca { cmd } => biblioteca(&cmd),
         Cmd::Perfil(a) => perfil::ejecutar(p, &a, dry),

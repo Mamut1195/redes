@@ -105,6 +105,12 @@ pub enum ExportarCmd {
     /// red, familia y estado, cámaras iso, planta y foco, una luz y las propiedades `redes_*`
     /// con cada dato y su fuente. Coordenadas locales; el origen va en la escena (D75).
     Blender(crate::exportar_blender::BlenderArgs),
+    /// IFC 4.3 para Bonsai, escrito con IfcOpenShell en Blender sin ventana: proyecto
+    /// georreferenciado (IfcProjectedCRS + IfcMapConversion con el origen), un elemento por
+    /// objeto con su clase IFC por familia (IfcBuildingElementProxy si no la hay, dicho en sus
+    /// propiedades), piezas horneadas como tipos con geometría, terreno, materiales declarados, un
+    /// sistema por red y los conjuntos Redes_* con cada dato y su fuente (D77).
+    Ifc(crate::exportar_ifc::IfcArgs),
 }
 
 /// What `exportar perfiles` is asked for (F19-05, D73).
@@ -146,6 +152,7 @@ impl ExportarCmd {
             ExportarCmd::Perfiles(_) => "exportar.perfiles",
             ExportarCmd::Gltf { .. } => "exportar.gltf",
             ExportarCmd::Blender(_) => crate::exportar_blender::CMD,
+            ExportarCmd::Ifc(_) => crate::exportar_ifc::CMD,
         }
     }
 }
@@ -193,6 +200,7 @@ pub fn export(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
         } => export_gltf(p, &salida, sin_terreno, dry),
         // It reads the project's folder: `run_on_project` sends it to `exportar_blender::run`.
         ExportarCmd::Blender(_) => crate::exportar_blender::dispatch_bug(),
+        ExportarCmd::Ifc(_) => crate::exportar_ifc::dispatch_bug(),
         ExportarCmd::Geojson {
             salida,
             alcance,

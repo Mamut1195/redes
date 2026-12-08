@@ -1011,6 +1011,63 @@ con `tools/blender/build_scene.py` (contrato `build_scene.escena.json`, lanzado 
   instalado, la escena de la demo dos veces con el mismo texto y el `.blend` abierto sin ventana) y
   `esquema.rs`.
 
+## F19-02 — IFC 4.3 para Bonsai (D77, pendiente de ratificar)
+
+`redes exportar ifc --salida x.ifc` (`ifc_scene`, en `api::ifc`) escribe el texto
+`redes.escena_ifc/1` (junto al `.ifc`, `x.ifc.json`) y `tools/blender/export_ifc.py` (contrato
+`export_ifc.escena.json`) lo convierte con IfcOpenShell dentro de Blender sin ventana.
+
+- **Sin duplicar la escena.** El texto lleva dentro la escena de F19-01 tal cual (`escena`:
+  objetos, colocación, piezas horneadas y segmentos tendidos, respaldo paramétrico, terreno,
+  propiedades con su fuente) y añade `ifc`: la clase de cada objeto en el mismo orden, los sistemas y
+  la georreferencia. Nada se coloca dos veces; Blender solo importa los `.glb` (como
+  `build_scene.py`) para leer sus mallas.
+- **Georreferencia.** `IfcProjectedCRS` con `Name` = `EPSG:<código>` (o el nombre del CRS si se
+  declaró por PROJ o WKT, que va completo en `Description`), el datum geodésico de `crs` y el vertical
+  del proyecto solo si se declaró; `IfcMapConversion` de la representación `Model` al CRS con
+  `Eastings`/`Northings` = el origen local en `f64`, `OrthogonalHeight` 0 (Z es la cota),
+  `XAxisAbscissa` 1, `XAxisOrdinate` 0 y `Scale` 1. Un CRS que no se lee es `E_CRS`.
+- **Clase por familia** (`ifc_class`, un `match` exhaustivo sobre `Family`, así que una familia
+  nueva no compila sin su fila):
+
+  | Familias | Entidad IFC 4.3 | `PredefinedType` |
+  |---|---|---|
+  | tuberías de agua y alcantarillado, acometidas, canal, sifón | `IfcPipeSegment` | `USERDEFINED` (subtipo en `ObjectType`) |
+  | accesorio | `IfcPipeFitting` | codo/curva `BEND`, tee/cruz `JUNCTION`, reducción/ampliación `TRANSITION`, unión/brida `CONNECTOR`, tapón `OBSTRUCTION`; si no, `USERDEFINED` |
+  | pozo | `IfcDistributionChamberElement` | `MANHOLE` |
+  | caja de revisión | `IfcDistributionChamberElement` | `INSPECTIONCHAMBER` |
+  | cámara de alcantarillado, arqueta, cámara de conducción | `IfcDistributionChamberElement` | medidor `METERCHAMBER`, válvula(s) `VALVECHAMBER`, inspección `INSPECTIONCHAMBER`; si no, `USERDEFINED` |
+  | válvula, llave | `IfcValve` | compuerta `ISOLATING`, retención `CHECK`, aire `AIRRELEASE`, reducción de presión `PRESSUREREDUCING`, alivio `PRESSURERELIEF`, reguladora de caudal `REGULATING`, corporación/banqueta `STOPCOCK`; si no, `USERDEFINED` |
+  | tanque | `IfcTank` | `STORAGE` |
+  | medidor / aforador | `IfcFlowMeter` | `WATERMETER` / `USERDEFINED` |
+  | hidrante | `IfcFireSuppressionTerminal` | `FIREHYDRANT` |
+  | sumidero | `IfcWasteTerminal` | `GULLYSUMP` |
+  | trampa de grasa / arenero | `IfcInterceptor` | `GREASE` (separador de aceites `OIL`) / `USERDEFINED` |
+  | filtro / reja | `IfcFilter` | `WATERFILTER` / `STRAINER` |
+  | cuerpo receptor | `IfcGeographicElement` | `USERDEFINED` |
+  | descarga, captación, bocatoma, planta, bombeos, tapa, escalera, dado de anclaje, cruce, hito, mezcla, floculador, sedimentadores, reactor, laguna, desarenador, desinfección, compuerta, lecho de secado, caseta (22) | `IfcBuildingElementProxy` | `USERDEFINED`, con `Redes_Objeto.clase_ifc_respaldo` que dice por qué |
+
+- **Geometría.** Cada pieza horneada es un `IfcRepresentationMap` (una `IfcTriangulatedFaceSet` por
+  parte, con el estilo de su material) y un tipo (`<Entidad>Type`, nombre = id de la pieza) que
+  comparten sus ocurrencias por `IfcMappedItem`; un tubo lleva un `IfcMappedItem` por segmento
+  comercial con `IfcCartesianTransformationOperator3DnonUniform` (el estirado `escala_x` y el giro e
+  inclinación de `LaidPiece`), y solo el cuerpo en el tramo cortado. El respaldo paramétrico es una
+  malla indexada; el terreno, un `IfcGeographicElement` `TERRAIN` con su TIN.
+- **Propiedades.** `Redes_Proyecto` en el `IfcProject` (CRS, origen en texto, revisión, fuentes),
+  y en cada objeto `Redes_Objeto` (código, clase, familia, subtipo, red, estado, material, dibujo,
+  respaldo), `Redes_Atributos`, `Redes_Datos`, `Redes_Tramo` y `Redes_Observaciones`, cada valor como
+  lo escribe el inspector y con su `_fuente`. No se usa `Pset_`: ese prefijo es de buildingSMART.
+- **Identidad.** El `GlobalId` de un objeto es un UUID v5 del id del proyecto y de su clase y código;
+  el de las relaciones, del orden en que se crean, que es determinista.
+- **Pruebas.** `ifc_scene::tests` (determinismo, la escena embebida igual a la de F19-01, una clase
+  por objeto en su orden, tabla y subtipos, proxy que dice por qué, georreferencia con y sin EPSG,
+  datum vertical solo si se declaró, CRS ilegible, sistemas), con el binario
+  `redes-cli/tests/exportar_ifc.rs` (sin Blender, sin IfcOpenShell con un Blender de mentira,
+  `--dry-run` y, si Blender importa IfcOpenShell, la demo exportada dos veces y releída: esquema,
+  CRS, origen, entidades, sistemas, cero errores de validación y `GlobalId` estables) y `esquema.rs`.
+- **Fuera de F19-02.** Puertos y conexiones (`IfcDistributionPort`, `IfcRelConnectsPorts`), etapas
+  4D (F19-03), alineamientos `IfcAlignment` y otras superficies u ortofoto.
+
 ## Estado final de las cinco fases
 
 | Fase | Estado |

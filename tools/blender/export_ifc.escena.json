@@ -1,0 +1,12 @@
+{
+  "schema": "redes.escena_receta/1",
+  "descripcion": "Escribe el IFC 4.3 del proyecto (F19-02, D77) con IfcOpenShell desde el texto redes.escena_ifc/1 que escribe redes exportar ifc: proyecto georreferenciado (IfcProjectedCRS + IfcMapConversion), sitio, un elemento por objeto con su clase IFC por familia (IfcBuildingElementProxy si no la hay, dicho en Redes_Objeto), las piezas horneadas como tipos con su geometría o el respaldo paramétrico, terreno como IfcGeographicElement, materiales declarados, un IfcDistributionSystem por red y los Redes_* con cada dato y su fuente. Blender solo lee los .glb.",
+  "parametros": {
+    "escena": { "desde": "escena", "descripcion": "ruta del texto redes.escena_ifc/1 (lo escribe el núcleo; nada se calcula aquí)" },
+    "ifcopenshell": { "desde": "cli", "descripcion": "carpeta donde buscar IfcOpenShell antes que en el Python de Blender (--ifcopenshell, $REDES_IFCOPENSHELL); vacío: solo el de Blender (extensión Bonsai)" },
+    "resumen": { "desde": "cli", "descripcion": "archivo donde se escribe lo que IfcOpenShell lee de vuelta del .ifc: entidades, sistemas, CRS y errores de validación" }
+  },
+  "salidas": {
+    "output": "el .ifc (IFC4X3_ADD2)"
+  }
+}

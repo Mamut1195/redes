@@ -119,8 +119,9 @@ error_codes! {
     LibrarySchema => "E_BIB_SCHEMA", ERROR, "el biblioteca.json no es redes.biblioteca/1";
     RecipeInvalid => "E_RECETA_INVALIDA", ERROR, "la receta no es redes.receta/1, no se llama X.receta.json o le falta su guion X.py";
     ParameterMissing => "E_PARAMETRO_FALTANTE", ERROR, "un juego de parámetros no trae todos los datos de la receta: no se hornea ni se rellena";
-    BlenderNotFound => "E_BLENDER_NO_ENCONTRADO", ERROR, "hacía falta Blender (piezas sin hornear, o la escena de exportar blender) y no se encontró (--blender, $REDES_BLENDER, instalación estándar o PATH); no se escribió nada";
-    BakeFailed => "E_HORNEADO_FALLIDO", ERROR, "Blender salió con error o no escribió todo (las piezas de hornear o el .blend de exportar blender); la caché y la salida quedan como estaban";
+    BlenderNotFound => "E_BLENDER_NO_ENCONTRADO", ERROR, "hacía falta Blender (piezas sin hornear, la escena de exportar blender o el IFC de exportar ifc) y no se encontró (--blender, $REDES_BLENDER, instalación estándar o PATH); no se escribió nada";
+    BakeFailed => "E_HORNEADO_FALLIDO", ERROR, "Blender salió con error o no escribió todo (las piezas de hornear, el .blend de exportar blender o el .ifc de exportar ifc); la caché y la salida quedan como estaban";
+    IfcOpenShellNotFound => "E_IFCOPENSHELL_NO_ENCONTRADO", ERROR, "exportar ifc: el Python de Blender no importa IfcOpenShell (ni el de la extensión Bonsai ni el de --ifcopenshell / $REDES_IFCOPENSHELL); no se escribió nada";
     BreakdownInvalid => "E_DESPIECE_INVALIDO", ERROR, "el despiece que escribió la receta no cumple su contrato (componente sin declarar, otra unidad o cantidad imposible)";
     GlbInvalid => "E_GLB_INVALIDO", ERROR, "el .glb no se puede medir o leer como modelo de Redes";
     GlbShort => "E_GLB_CORTO", ERROR, "el .glb es más corto que su cabecera";

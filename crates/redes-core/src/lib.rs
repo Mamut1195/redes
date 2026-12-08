@@ -68,6 +68,7 @@ pub mod geom;
 pub mod glb;
 pub mod gltf;
 pub mod grid_tin;
+pub mod ifc_scene;
 pub mod ingest;
 pub mod las;
 pub mod mallas;

@@ -273,6 +273,15 @@ pub mod escena_blender {
     };
 }
 
+/// The project as IFC 4.3 for Bonsai (F19-02, D77): the text `export_ifc.py` writes the `.ifc`
+/// from, with IfcOpenShell.
+pub mod ifc {
+    pub use crate::ifc_scene::{
+        IFC_CONTRACT, IFC_RELEASE, IFC_SCENE_SCHEMA, IFC_SCRIPT, IfcClass, IfcScene, IfcSummary,
+        PROXY_ENTITY, ifc_class, ifc_scene,
+    };
+}
+
 /// Demonstration projects and synthetic benches (feature `demos`, F15-07).
 #[cfg(feature = "demos")]
 pub mod demos {

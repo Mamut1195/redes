@@ -1303,6 +1303,43 @@ redes -p cadena.redes exportar blender --salida out\cadena.blend [--foco PZ-001]
   Un `--foco` que no existe: `E_ARG_INVALID`. Sin receta (`--recetas` o `tools/blender` junto a
   `redes.exe`): `E_IO_NOT_FOUND`.
 
+**IFC 4.3 para Bonsai (F19-02, D77, pendiente de ratificar).**
+
+```powershell
+redes -p cadena.redes exportar ifc --salida out\cadena.ifc [--ifcopenshell <carpeta>] [--recetas tools\blender] [--blender <blender.exe>]
+```
+
+- El núcleo arma el texto `cadena.ifc.json` (`redes.escena_ifc/1`, junto al `.ifc` y determinista):
+  la misma escena de `exportar blender` (objetos, colocación, piezas horneadas o respaldo, cada
+  propiedad con su fuente) más la clase IFC de cada objeto, los sistemas y la georreferencia.
+  `tools/blender/export_ifc.py` lo escribe con **IfcOpenShell** dentro de Blender 5.1 sin ventana
+  (Blender solo lee los `.glb`), lo vuelve a abrir con IfcOpenShell, lo valida contra el esquema y
+  devuelve lo que leyó en `data.releido` (entidades, tipos, sistemas, materiales, CRS, este y norte
+  del origen, errores de validación).
+- Dónde se busca IfcOpenShell: primero en `--ifcopenshell <carpeta>` / `$REDES_IFCOPENSHELL` (una
+  carpeta con el paquete para el Python 3.13 de Blender 5.1, p. ej. `pip install --target`), luego
+  en el Python de Blender, donde lo deja la extensión **Bonsai** (`extensions\.local\lib\
+  python3.13\site-packages`, que Blender carga aun con `--factory-startup`). Si Bonsai está
+  habilitado pero sus wheels no se desplegaron (`import ifcopenshell` falla también en la consola de
+  Blender), reinstale la extensión desde Blender.
+- Qué trae el `.ifc` (IFC4X3_ADD2): `IfcProject` con unidades SI y georreferencia (`IfcProjectedCRS`
+  con el EPSG o el nombre del CRS declarado, el datum geodésico y el vertical si se declaró;
+  `IfcMapConversion` con el origen local como este y norte, altura 0, sin giro ni escala), `IfcSite`,
+  un elemento por objeto con su clase por familia (tabla de D77 y de docs/16; lo que IFC 4.3 no
+  cubre es `IfcBuildingElementProxy` con `Redes_Objeto.clase_ifc_respaldo`), las piezas horneadas
+  como tipos (`IfcPipeSegmentType`…) con su geometría compartida (`IfcRepresentationMap`; los tubos,
+  un `IfcMappedItem` por segmento comercial), el respaldo paramétrico como malla, el terreno como
+  `IfcGeographicElement` `TERRAIN`, un `IfcMaterial` por material declarado (`sin_material`: ninguno),
+  un `IfcDistributionSystem` por red (`WATERSUPPLY`, `SEWAGE`) y los conjuntos `Redes_Objeto`,
+  `Redes_Atributos`, `Redes_Datos`, `Redes_Tramo`, `Redes_Observaciones` con cada valor y su fuente
+  como los escribe el inspector. Coordenadas locales como el visor; Z es la cota.
+- El `GlobalId` de cada objeto sale del id del proyecto y de su código: reexportar conserva la
+  identidad en Bonsai.
+- Sin Blender: `E_BLENDER_NO_ENCONTRADO`. Sin IfcOpenShell en su Python:
+  `E_IFCOPENSHELL_NO_ENCONTRADO`. En los dos casos no se escribe nada. Si el guion falla:
+  `E_HORNEADO_FALLIDO` y el `.ifc` anterior queda. Un CRS que no se lee: `E_CRS` (no se supone).
+  `--dry-run` dice las entidades, el CRS y los sistemas sin Blender y sin escribir.
+
 ### 5.7 Hornear piezas de Blender (F17-02, D16)
 
 Cada familia dibujada con Blender es una receta en `tools/blender/`: el guion `X.py` y su contrato

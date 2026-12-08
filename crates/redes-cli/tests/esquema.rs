@@ -194,6 +194,29 @@ fn the_blender_scene_export_is_published() {
     }
 }
 
+/// F19-02: the IFC export is published with its IfcOpenShell, recipes and Blender options, and
+/// its missing-IfcOpenShell error with the others.
+#[test]
+fn the_ifc_export_is_published() {
+    let schema = schema();
+    let ifc = schema["data"]["comandos"]
+        .as_array()
+        .expect("comandos")
+        .iter()
+        .find(|c| c["nombre"] == "exportar ifc")
+        .expect("exportar ifc");
+    let args = names(&ifc["argumentos"]);
+    for arg in ["salida", "ifcopenshell", "recetas", "blender"] {
+        assert!(args.contains(arg), "{arg} in {args:?}");
+    }
+    assert!(
+        schema["data"]
+            .to_string()
+            .contains("E_IFCOPENSHELL_NO_ENCONTRADO"),
+        "the error is listed"
+    );
+}
+
 #[test]
 fn the_input_formats_are_the_ones_the_binary_imports() {
     let entrada = schema()["data"]["formatos"]["entrada"].to_string();
