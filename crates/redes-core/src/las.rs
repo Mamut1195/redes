@@ -492,25 +492,56 @@ fn declared(h: &Header, r: &Records) -> Declared {
     found.unwrap_or_default()
 }
 
-/// A `COMPD_CS` WKT 1 split into its horizontal CRS and the EPSG code of its `VERT_CS`; any other
-/// WKT is horizontal as it is.
+const COMPOUND_KEYWORDS: [&str; 2] = ["COMPD_CS", "COMPOUNDCRS"];
+const HORIZONTAL_KEYWORDS: [&str; 8] = [
+    "PROJCS",
+    "GEOGCS",
+    "PROJCRS",
+    "PROJECTEDCRS",
+    "GEOGCRS",
+    "GEOGRAPHICCRS",
+    "GEODCRS",
+    "GEODETICCRS",
+];
+const VERTICAL_KEYWORDS: [&str; 3] = ["VERT_CS", "VERTCRS", "VERTICALCRS"];
+
+/// A compound WKT, `COMPD_CS` (WKT 1) or `COMPOUNDCRS` (WKT 2, RD-T12), split into its horizontal
+/// CRS and the EPSG code of its vertical CRS; any other WKT is horizontal as it is.
 fn split_compound(wkt: &str) -> (Option<String>, Option<u32>) {
     let trimmed = wkt.trim();
-    if !trimmed.to_ascii_uppercase().starts_with("COMPD_CS") {
+    let upper = trimmed.to_ascii_uppercase();
+    if !COMPOUND_KEYWORDS.iter().any(|k| upper.starts_with(k)) {
         return (Some(trimmed.to_string()), None);
     }
-    let upper = trimmed.to_ascii_uppercase();
-    let horizontal = ["PROJCS[", "GEOGCS["]
-        .iter()
-        .filter_map(|k| upper.find(k))
-        .min()
+    let first_of = |keywords: &[&str]| {
+        keywords
+            .iter()
+            .filter_map(|k| keyword_positions(&upper, k).first().copied())
+            .min()
+    };
+    let horizontal = first_of(&HORIZONTAL_KEYWORDS)
         .and_then(|start| bracketed(trimmed, start))
         .map(str::to_string);
-    let vertical = upper
-        .find("VERT_CS[")
+    let vertical = first_of(&VERTICAL_KEYWORDS)
         .and_then(|start| bracketed(trimmed, start))
-        .and_then(last_epsg_authority);
+        .and_then(last_epsg_id);
     (horizontal, vertical)
+}
+
+/// Where the WKT keyword `keyword[` starts as a whole word: `GEOGCRS` inside `BASEGEOGCRS`, or
+/// `ID` inside `GRID`, is not it.
+fn keyword_positions(upper: &str, keyword: &str) -> Vec<usize> {
+    let pattern = format!("{keyword}[");
+    upper
+        .match_indices(&pattern)
+        .map(|(i, _)| i)
+        .filter(|&i| {
+            !upper[..i]
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_')
+        })
+        .collect()
 }
 
 /// The keyword at `start` with its bracketed body, brackets balanced.
@@ -532,13 +563,21 @@ fn bracketed(text: &str, start: usize) -> Option<&str> {
     None
 }
 
-/// The code of the last `AUTHORITY["EPSG","…"]` of a WKT node: its own, after its children's.
-fn last_epsg_authority(node: &str) -> Option<u32> {
-    let at = node.to_ascii_uppercase().rfind("AUTHORITY[")?;
+/// The code of the last EPSG identifier of a WKT node, `AUTHORITY["EPSG","…"]` (WKT 1) or
+/// `ID["EPSG",…]` (WKT 2, the code unquoted): its own, after its children's.
+fn last_epsg_id(node: &str) -> Option<u32> {
+    let upper = node.to_ascii_uppercase();
+    let at = ["AUTHORITY", "ID"]
+        .iter()
+        .filter_map(|k| keyword_positions(&upper, k).last().copied())
+        .max()?;
     let body = bracketed(node, at)?;
-    let quoted: Vec<&str> = body.split('"').skip(1).step_by(2).collect();
-    match quoted.as_slice() {
-        [authority, code, ..] if authority.eq_ignore_ascii_case("EPSG") => code.parse().ok(),
+    let inner = body.get(body.find('[')? + 1..body.len() - 1)?;
+    let mut fields = inner.split(',').map(|f| f.trim().trim_matches('"'));
+    match (fields.next(), fields.next()) {
+        (Some(authority), Some(code)) if authority.eq_ignore_ascii_case("EPSG") => {
+            code.parse().ok()
+        }
         _ => None,
     }
 }

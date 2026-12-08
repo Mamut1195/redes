@@ -520,6 +520,59 @@ fn a_compound_wkt_splits_into_horizontal_and_vertical() {
     assert_eq!(split_compound(WKT_32717), (Some(WKT_32717.into()), None));
 }
 
+/// WGS 84 / UTM 17S + EGM2008 height as WKT 2 (ISO 19162:2019), the way PDAL and LAStools write
+/// it in LAS 1.4: the vertical datum carries its own ID before the vertical CRS's.
+const WKT2_COMPOUND: &str = r#"COMPOUNDCRS["WGS 84 / UTM zone 17S + EGM2008 height",
+    PROJCRS["WGS 84 / UTM zone 17S",
+        BASEGEOGCRS["WGS 84",DATUM["World Geodetic System 1984",ELLIPSOID["WGS 84",6378137,298.257223563,LENGTHUNIT["metre",1]]],PRIMEM["Greenwich",0,ANGLEUNIT["degree",0.0174532925199433]],ID["EPSG",4326]],
+        CONVERSION["UTM zone 17S",METHOD["Transverse Mercator",ID["EPSG",9807]],PARAMETER["Longitude of natural origin",-81,ANGLEUNIT["degree",0.0174532925199433],ID["EPSG",8802]]],
+        CS[Cartesian,2],AXIS["(E)",east,ORDER[1],LENGTHUNIT["metre",1]],AXIS["(N)",north,ORDER[2],LENGTHUNIT["metre",1]],
+        ID["EPSG",32717]],
+    VERTCRS["EGM2008 height",
+        VDATUM["EGM2008 geoid",ID["EPSG",1027]],
+        CS[vertical,1],AXIS["gravity-related height (H)",up,LENGTHUNIT["metre",1]],
+        ID["EPSG",3855]],
+    ID["EPSG",9518]]"#;
+
+/// RD-T12: a WKT 2 `COMPOUNDCRS` gives its horizontal CRS and the vertical datum of its `VERTCRS`.
+#[test]
+fn a_wkt2_compound_crs_splits_into_horizontal_and_vertical() {
+    let (h, v) = split_compound(WKT2_COMPOUND);
+    let h = h.unwrap();
+    assert!(
+        h.starts_with("PROJCRS[") && h.ends_with("ID[\"EPSG\",32717]]"),
+        "{h}"
+    );
+    assert_eq!(Crs::parse(&h).unwrap().id, "EPSG:32717");
+    assert_eq!(v, Some(3855));
+    assert_eq!(
+        keyword_positions(r#"BASEGEOGCRS["A"],GEOGCRS["B"]"#, "GEOGCRS"),
+        vec![17],
+        "a keyword inside another is not it"
+    );
+    assert_eq!(
+        last_epsg_id(r#"VERTCRS["x",VDATUM["y",ID["EPSG",1027]],ID["EPSG",5773]]"#),
+        Some(5773)
+    );
+    assert_eq!(last_epsg_id(r#"VERTCRS["x",ID["ESRI",5773]]"#), None);
+}
+
+/// RD-T12: a LAS 1.4 cloud in memory whose WKT record is a WKT 2 compound CRS enters in that
+/// CRS and on EGM2008.
+#[test]
+fn a_cloud_with_a_wkt2_compound_crs_gives_crs_and_vertical_datum() {
+    let mut las = TestLas::new(4, 6, three_points());
+    las.vlr = Some((WKT_RECORD, WKT2_COMPOUND.as_bytes().to_vec()));
+    let cloud = read_bytes(&las.bytes(), &LasOptions::default()).unwrap();
+    assert_eq!(Crs::parse(&cloud.crs).unwrap().id, "EPSG:32717");
+    assert_eq!(cloud.report.crs_origen, "archivo (WKT)");
+    assert_eq!(cloud.vertical_datum, VerticalDatum::Egm2008);
+    assert_eq!(
+        cloud.report.datum_vertical_origen,
+        "archivo (WKT) EPSG:3855"
+    );
+}
+
 /// The synthetic site: the cloud keeps exactly the ground returns that are not withheld, and
 /// none of them is a withheld one 30 m up, a roof or a low noise point.
 #[test]

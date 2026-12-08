@@ -813,8 +813,10 @@ Una nube LiDAR clasificada y una malla de millones de celdas entran como terreno
   en memoria. LAZ (bit de compresión en el formato o el registro `laszip encoded`) da `E_LAS_LAZ`
   con la orden para descomprimirla: no hay un decodificador LAZ en el workspace y no se añade
   ninguna dependencia (la skill descomprime con PDAL, LAStools o `laspy`).
-- **CRS y datum vertical** de la nube: el WKT (también `COMPD_CS`, cuyo `VERT_CS` da el datum:
-  EPSG 3855 = egm2008, 5773 = egm96) o las claves GeoTIFF (3072, 2048 con 1024 = 2, y 4096);
+- **CRS y datum vertical** de la nube: el WKT (también el compuesto: `COMPD_CS` de WKT 1, cuyo
+  `VERT_CS` da el datum, o `COMPOUNDCRS` de WKT 2, cuyo `VERTCRS` lo da por su `ID["EPSG",…]`,
+  RD-T12; EPSG 3855 = egm2008, 5773 = egm96; el CRS horizontal de un WKT 2 se lee por su
+  `ID["EPSG",…]`) o las claves GeoTIFF (3072, 2048 con 1024 = 2, y 4096);
   si no, `--crs` y `--datum-vertical`. Nube y orden distintos → `E_CRS` o `E_DATUM`; iguales (el
   mismo sistema aunque uno sea WKT y el otro un código) cuentan como una declaración. Luego la
   reproyección de siempre (D25).

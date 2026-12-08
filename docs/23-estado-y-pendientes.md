@@ -145,7 +145,9 @@ Traspaso del 29/11/2026:
   en `fuentes[].reproyeccion`, y la exactitud total de la reproyección queda sin cifra en vez de
   sumar solo la de los otros pasos. RD-T11: el cambio de datum va a altura elipsoidal 0, dicho en
   docs/04 con su efecto medido por una prueba (a 3000 m en UTM 17S: 0,013 m con EPSG:3990,
-  0,21 m con EPSG:1206).
+  0,21 m con EPSG:1206). RD-T12: una nube LAS cuyo WKT es un `COMPOUNDCRS` de WKT 2 entra con su
+  CRS horizontal y su datum vertical (`VERTCRS` con `ID["EPSG",3855]` → egm2008), como ya lo hacía
+  un `COMPD_CS` de WKT 1.
 - **RD-M7 hecho (03/12), reorientado por el usuario.** Cada fila del despiece y de la lista de
   materiales dice de dónde sale lo que fija la receta: «receta según <documento>» o «fuente: receta»
   (campo `forma` por componente del contrato `despiece`, `breakdown::cite_recipe_shapes` al guardar

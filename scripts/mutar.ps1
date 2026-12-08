@@ -3895,6 +3895,30 @@ $mutaciones = @(
         Que = "cambiar de datum a otra altura que la documentada, 0 m (RD-T11)"
     }
     @{
+        Nombre = "wkt2-compuesto-sin-leer"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = 'const COMPOUND_KEYWORDS: \[&str; 2\] = \["COMPD_CS", "COMPOUNDCRS"\];'
+        Reemplazo = 'const COMPOUND_KEYWORDS: [&str; 2] = ["COMPD_CS", "COMPD_CS"];'
+        Prueba = "a_cloud_with_a_wkt2_compound_crs_gives_crs_and_vertical_datum"
+        Que = "tomar un COMPOUNDCRS de WKT 2 por un CRS horizontal y perder su datum vertical (RD-T12)"
+    }
+    @{
+        Nombre = "wkt2-id-sin-leer"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = 'let at = \["AUTHORITY", "ID"\]'
+        Reemplazo = 'let at = ["AUTHORITY", "AUTHORITY"]'
+        Prueba = "a_cloud_with_a_wkt2_compound_crs_gives_crs_and_vertical_datum"
+        Que = "no leer el ID[""EPSG"",...] de WKT 2 del CRS vertical (RD-T12)"
+    }
+    @{
+        Nombre = "wkt-palabra-dentro-de-otra"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = '\.is_some_and\(\|c\| c\.is_ascii_alphanumeric\(\) \|\| c == ''_''\)'
+        Reemplazo = '.is_some_and(|_| false)'
+        Prueba = "a_wkt2_compound_crs_splits_into_horizontal_and_vertical"
+        Que = "tomar GEOGCRS dentro de BASEGEOGCRS por la palabra clave (RD-T12)"
+    }
+    @{
         Nombre = "epoca-sin-guardar"
         Archivo = "crates/redes-core/src/survey.rs"
         Patron = 'epoch: incoming\.epoch,'
