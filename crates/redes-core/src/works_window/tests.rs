@@ -255,6 +255,7 @@ fn terrain_only() -> Layers {
         agua: false,
         nodos: false,
         edificios: false,
+        filter: Default::default(),
     }
 }
 

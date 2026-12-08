@@ -296,11 +296,12 @@ impl Scene {
         let replaced: std::collections::HashSet<_> =
             models.iter().filter_map(|m| m.replaces).collect();
         b.add_pieces(p, layers, pieces, &replaced);
-        b.add_models(models);
-        let laid = b.add_pipes(p, layers, pipes);
+        b.add_models(&filtered_in_models(p, layers, models));
+        let mut left_out = b.add_pipes(p, layers, pipes);
+        left_out.extend(filtered_out_links(p, layers));
         let fixed =
-            crate::gltf::static_triangles_around(p, layers.terreno, &laid, &pipes.node_anchors);
-        let coarse_pipes = crate::gltf::coarse_static_pipes(p, &laid, &pipes.node_anchors);
+            crate::gltf::static_triangles_around(p, layers.terreno, &left_out, &pipes.node_anchors);
+        let coarse_pipes = crate::gltf::coarse_static_pipes(p, &left_out, &pipes.node_anchors);
         let pipe_families: std::collections::HashSet<&str> =
             coarse_pipes.familias.iter().map(String::as_str).collect();
         let visible_in = |m: &crate::gltf::Malla| -> Vec<bool> {
@@ -329,7 +330,7 @@ impl Scene {
             )
             .collect();
         b.add_batches(&tris, &coarse);
-        b.batch_pipe_radius = static_pipe_radius(p, layers, &laid);
+        b.batch_pipe_radius = static_pipe_radius(p, layers, &left_out);
         b.finish(budget)
     }
 
@@ -390,6 +391,33 @@ pub fn family_visible(name: &str, layers: Layers) -> bool {
         return layers.alcantarillado;
     }
     name == "terreno" || layers.edificios
+}
+
+/// The placed models whose node the review filter leaves in the view (F18-01).
+fn filtered_in_models<'a>(
+    p: &Project,
+    layers: Layers,
+    models: &'a [PlacedModel],
+) -> Vec<&'a PlacedModel> {
+    models
+        .iter()
+        .filter(|m| {
+            m.replaces
+                .and_then(|id| p.node(id))
+                .is_none_or(|n| layers.filter.admits_node(n))
+        })
+        .collect()
+}
+
+/// The links the review filter takes out of the view (F18-01).
+fn filtered_out_links(
+    p: &Project,
+    layers: Layers,
+) -> impl Iterator<Item = crate::model::ElementId> + '_ {
+    p.links
+        .iter()
+        .filter(move |l| !layers.filter.admits_link(l))
+        .map(|l| l.id)
 }
 
 /// The outer radius of the thickest pipe the static batches draw.
@@ -518,7 +546,7 @@ impl Builder {
             .iter()
             .filter(|n| !n.deleted && !replaced.contains(&n.id))
         {
-            if !family_visible(&n.family, layers) {
+            if !family_visible(&n.family, layers) || !layers.filter.admits_node(n) {
                 continue;
             }
             let full = pieces.pieza(p, n, LOD_FULL as u8);
@@ -579,7 +607,7 @@ impl Builder {
 
     /// Three prototypes per library mesh (full, reduced and its box) and three instances per
     /// placement: a model goes down in detail like a parametric piece (F21-12).
-    fn add_models(&mut self, models: &[PlacedModel]) {
+    fn add_models(&mut self, models: &[&PlacedModel]) {
         let mut by_mesh: HashMap<usize, Option<ModelPrototypes>> = HashMap::new();
         for m in models {
             let Some(protos) = *by_mesh
@@ -657,7 +685,7 @@ impl Builder {
             let Some(seg) = pipes.by_link.get(&l.id) else {
                 continue;
             };
-            if !family_visible(&l.family, layers) {
+            if !family_visible(&l.family, layers) || !layers.filter.admits_link(l) {
                 continue;
             }
             let axis = crate::pipe_layout::drawn_axis_local(p, l, &pipes.node_anchors);

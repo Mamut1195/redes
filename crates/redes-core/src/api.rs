@@ -121,8 +121,9 @@ pub mod escena {
     pub use crate::section_plane::SectionPlane;
     pub use crate::seleccion::RejillaSeleccion;
     pub use crate::view::{
-        Camera, Etiqueta, Layers, ModelPiece, ModelPieces, Opciones, Prim, Scene, SurfaceOverlay,
-        build, build_opts, build_with_library, distant_link_lines, etiquetas, pieza_con_detalle,
+        Camera, Etiqueta, Layers, ModelPiece, ModelPieces, Opciones, Prim, ReviewFilter, Scene,
+        SurfaceOverlay, build, build_opts, build_with_library, distant_link_lines, etiquetas,
+        pieza_con_detalle,
     };
     pub use crate::works_footprints::footprints;
     pub use crate::works_window::{

@@ -528,4 +528,4 @@ fn run_heading(points: &[[f64; 3]]) -> f64 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

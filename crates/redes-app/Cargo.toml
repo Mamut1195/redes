@@ -20,9 +20,10 @@ rune = { path = "../../vendor/rune/crates/rune", features = ["tooling"] }
 wgpu = { version = "~30.0.1", default-features = false }
 # El banco de terreno (F21-00) pide su propio adaptador sin ventana; ya lo trae Rune.
 pollster = "1"
-
-# Solo para el prototipo de rediseño (`--example rediseno`): componentes y luz de Rune. La app
-# publicada no los enlaza.
-[dev-dependencies]
+# The search (Ctrl K) and the family filter are rune-kit comboboxes (F18-21).
 rune-kit = { path = "../../vendor/rune/crates/rune-kit" }
+
+# Solo para el prototipo de rediseño (`--example rediseno`): la luz de Rune. La app publicada no
+# la enlaza.
+[dev-dependencies]
 rune-light = { path = "../../vendor/rune/crates/rune-light" }

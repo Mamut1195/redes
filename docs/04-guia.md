@@ -58,6 +58,8 @@ Dentro del visor:
 | Girar | Arrastrar con el botón izquierdo |
 | Girar con el teclado | Flechas ← y → (15° alrededor del eje vertical por pulsación), ↑ y ↓ (5° de elevación, entre 2° y 88°), sin modificadores; mientras se escribe en un campo, las flechas son del campo (F18-05). Con `F` (sin modificadores) hace lo que el botón **Foco** (F18-22); son las únicas teclas de la vista: el aviso de **Foco** («rueda para acercar, flechas para girar») dice solo lo que hacen |
 | Revisar un objeto | Clic para seleccionarlo (la cámara no se mueve: se leen sus datos sin perder la vista) y **Foco** o `F` para su **vista de revisión**: un nodo o unidad de planta de cerca en isométrica con los tramos que llegan y salen; un tramo entero desde detrás de su primer extremo, con los pozos de sus dos lados; si «Obras visibles» estaba en «no», pasa a «selección» y el terreno se vuelve translúcido sobre lo enterrado (F18-22, D69, docs/11) |
+| Buscar un objeto | `Ctrl K` o el campo **Buscar** arriba del panel izquierdo: lista por código (los que empiezan por lo escrito: «PZ-2» da PZ-201, PZ-202…, en orden natural), por familia («pozo») y por red («agua», «alcantarillado»), hasta 60 resultados; flechas y Enter o clic eligen, `Esc` cierra. Elegir **selecciona** el objeto y lo **encuadra con su vista de revisión**, como **Foco**; si el filtro lo ocultaba, quita el filtro y lo avisa (F18-21) |
+| Filtrar | Panel izquierdo → **Filtro**: Todos, Pendientes, Aprobados u Observados, y una familia de las que tiene el proyecto. Lo que el filtro deja fuera **se oculta** en la vista (pintor y GPU, etiquetas incluidas) y no se puede seleccionar con un clic; la leyenda de la vista dice el filtro y cuántos objetos quedan a la vista. Es solo de la vista: no es un comando ni entra en el journal (F18-01, D74) |
 | Desplazar | Arrastrar con el botón derecho (o central) |
 | Acercar / alejar | Rueda del ratón |
 | Encuadrar todo | Botón **Encuadrar** |
@@ -67,7 +69,7 @@ Dentro del visor:
 | Detalle del terreno | Panel izquierdo → **Rendimiento**: automático, bajo, medio o alto (`REDES_DETALLE`) |
 | Aspecto del terreno | Panel izquierdo → **Terreno**: sombreado, luz (azimut y altura), rampa por cota, cotas mínima y máxima, opacidad, obras visibles y su margen (ver abajo) |
 | Vistas fijas | **Planta**, **Isométrica**, botón *Perfil* en el panel izquierdo |
-| Apagar una capa | Panel izquierdo → **Capas** |
+| Apagar una capa | Panel izquierdo → **Capas**: Terreno, Alcantarillado, Agua potable, Nodos (las piezas de los nodos y sus etiquetas; los tramos quedan) y Edificios |
 | Seleccionar un objeto | Clic sobre el pozo o la tubería |
 | Leer su ficha | Panel derecho (**Inspector**) |
 | Aprobar / observar | Botones del inspector cuando hay algo seleccionado |
@@ -1055,6 +1057,15 @@ cargo run -p redes-app --release -- --scene detalle `
   escena y de `--seleccion`, en ese orden; un tramo que no existe o un valor que no se lee cortan la
   app con el motivo y salida 2, sin captura (F18-04):
   `--snap out\corte.png --scene iso --corte-tramo CL-302 --exageracion 5`.
+- `--filtro-estado pendiente|aprobado|observado` y `--filtro-familia <clave>` (p. ej.
+  `saneamiento.pozo`) arrancan con ese filtro, después de la escena y de `--seleccion`; un valor que
+  no se lee corta la app con el motivo y salida 2 (F18-01):
+  `--snap out\observados.png --scene iso --filtro-estado observado`.
+- La búsqueda se captura con `--script`: el texto del campo es del combobox de rune-kit y no hay
+  opción que lo llene. `[{"t":0.2,"type":"key","name":"k","cmd":true},{"t":0.4,"type":"type","text":"PZ-2"}]`
+  abre la lista con «PZ-2» (`"cmd": true` es Ctrl en Windows; `"mods"` no vale para una tecla); con `{"t":0.8,"type":"key","name":"Enter"}` al final elige el primero
+  y la captura muestra su vista de revisión (F18-21):
+  `--snap out\buscar.png --script buscar.json --at 1.5`.
 - `--objeto <código>` elige el objeto de las escenas `foco`, `corte`, `explosion` y `pozo-modelo`
   (sin él, el pozo de muestra); así se revisa de cerca cualquier pieza horneada, p. ej.
   `--snap out\dz.png --scene corte --objeto DZ-001`. La escena `captacion` encuadra las obras

@@ -806,6 +806,14 @@ Por dónde seguir:
    la pasa a «selección» para ver lo enterrado. **D69 pendiente de ratificar**; capturas en
    `out/f18-22/` pendientes del consejo. Queda F18-22b: la válvula VL-103 y su tubo de agua casi no se
    ven en la zanja abierta.
+   F18-01 y F18-21 (buscar y filtrar) hechos el 08/12: `Ctrl K` o el campo **Buscar** del panel
+   izquierdo abren un `Combobox` de rune-kit (ahora dependencia de la app) por código, familia y red;
+   elegir selecciona y encuadra con la vista de revisión de F18-22. El panel **Filtro** (estado de
+   revisión y familia) oculta lo demás en el pintor y en la GPU (`api::escena::ReviewFilter` dentro de
+   `Layers`), la leyenda lo dice y un clic no elige lo oculto; chip **Nodos**; `--filtro-estado` y
+   `--filtro-familia` en las capturas, la búsqueda con `--script`. **D74 pendiente de ratificar**
+   (ocultar y no atenuar); capturas en `out/f18-21/` pendientes del consejo. El campo se muda a la
+   barra lateral con F18-14.
    F18-03d (07/12): una cota se escribe igual en todo el inspector, al milímetro (`3028.570 m`,
    `api::inspector::elevation`); los demás números, como se declararon. **D65 ratificada el 08/12**.
    F18-03e (07/12): las etiquetas de `familias.json` llevan sus tildes («Número entradas», «Tipo

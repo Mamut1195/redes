@@ -566,7 +566,8 @@ mod tests {
         let mut rt = Runtime::new(
             st,
             view,
-            (1280.0, 800.0),
+            // Tall enough for the findings under the left panel's search and filter (F18-21).
+            (1280.0, 1100.0),
             Env {
                 system_dark: true,
                 scale: 1.0,

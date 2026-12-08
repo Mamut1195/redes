@@ -40,9 +40,14 @@ fn works_in_scope<'a>(
     scope: WorksVisible,
     selected: Option<&str>,
 ) -> (Vec<&'a Node>, Vec<&'a Link>) {
-    let node_shown =
-        |n: &Node| !n.deleted && layers.nodos && crate::scene3d::family_visible(&n.family, layers);
-    let link_shown = |l: &Link| !l.deleted && link_layer_on(l, layers);
+    let node_shown = |n: &Node| {
+        !n.deleted
+            && layers.nodos
+            && crate::scene3d::family_visible(&n.family, layers)
+            && layers.filter.admits_node(n)
+    };
+    let link_shown =
+        |l: &Link| !l.deleted && link_layer_on(l, layers) && layers.filter.admits_link(l);
     match scope {
         WorksVisible::None => (Vec::new(), Vec::new()),
         WorksVisible::All => (

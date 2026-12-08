@@ -41,6 +41,11 @@ Un **clic** en la vista solo selecciona: la cámara se queda donde el usuario la
 los datos de otro objeto sin perder la vista (D69). `--seleccion <código>` en una captura sí
 encuadra como el foco, porque la captura muestra lo que ve el usuario al revisar ese objeto.
 
+**Buscar** (`Ctrl K` o el campo del panel izquierdo, F18-21) es el otro camino al foco: elegir un
+resultado selecciona el objeto y llama a esta misma vista de revisión. El **filtro** por estado de
+revisión y por familia (F18-01, D74) oculta lo que deja fuera en la vista, en el pintor y en la GPU,
+y la leyenda lo dice; el foco de un objeto oculto quita antes el filtro (`crates/redes-app/src/search.rs`).
+
 `Salir` vuelve al encuadre general y restaura `z_scale` (2,0 o 2,6 con ciudad).
 
 ## 2. Corte

@@ -16,9 +16,14 @@ pub(crate) const ELEVATION_STEP_DEG: f32 = 5.0;
 /// The key that does what the Foco button does (F18-22): the review view of the selection.
 pub(crate) const FOCUS_KEY: &str = "f";
 
-/// The window's `on_key`: an arrow without modifiers turns the view and `F` frames the selection
-/// for review; any other key is left to Rune (focus navigation, shortcuts).
-pub(crate) fn on_key(s: &mut State, ev: &KeyEvent, _tx: &mut Tx) -> bool {
+/// The window's `on_key`: `Ctrl K` opens and closes the search (F18-21), an arrow without
+/// modifiers turns the view and `F` frames the selection for review; any other key is left to
+/// Rune (focus navigation, shortcuts).
+pub(crate) fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    if crate::search::is_search_chord(ev) {
+        s.toggle_search(tx);
+        return true;
+    }
     if ev.mods != Mods::default() {
         return false;
     }

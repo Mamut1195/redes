@@ -4324,6 +4324,87 @@ $mutaciones = @(
         Que = "no marcar como enfocado un tramo (F18-22)"
     }
     @{
+        Nombre = "buscar-sin-codigo"
+        Archivo = "crates/redes-app/src/search.rs"
+        Patron = 'if hit\.code\.to_lowercase\(\)\.starts_with\(query\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_code_prefix_lists_the_codes_that_start_with_it_in_natural_order"
+        Paquete = "redes-app"
+        Que = "no buscar por el principio del código (F18-21)"
+    }
+    @{
+        Nombre = "buscar-sin-familia"
+        Archivo = "crates/redes-app/src/search.rs"
+        Patron = '\} else if hit\.family_label\.to_lowercase\(\)\.contains\(query\) \{'
+        Reemplazo = '} else if false {'
+        Prueba = "a_family_name_lists_its_objects_after_the_codes"
+        Paquete = "redes-app"
+        Que = "no buscar por el nombre de la familia (F18-21)"
+    }
+    @{
+        Nombre = "buscar-sin-tope"
+        Archivo = "crates/redes-app/src/search.rs"
+        Patron = '\.take\(MAX_RESULTS\)'
+        Reemplazo = '.take(usize::MAX)'
+        Prueba = "the_list_never_passes_its_cap"
+        Paquete = "redes-app"
+        Que = "listar todos los objetos de un proyecto grande (F18-21)"
+    }
+    @{
+        Nombre = "buscar-elegir-sin-encuadrar"
+        Archivo = "crates/redes-app/src/search.rs"
+        Patron = 'self\.enfocar\(\);'
+        Reemplazo = ''
+        Prueba = "choosing_a_result_selects_it_and_frames_it_for_review"
+        Paquete = "redes-app"
+        Que = "seleccionar el resultado sin llevarlo a su vista de revisión (F18-21)"
+    }
+    @{
+        Nombre = "buscar-sin-atajo"
+        Archivo = "crates/redes-app/src/search.rs"
+        Patron = "Key::Command\(c\) => c\.eq_ignore_ascii_case\(&'k'\),"
+        Reemplazo = 'Key::Command(_) => false,'
+        Prueba = "choosing_a_result_selects_it_and_frames_it_for_review"
+        Paquete = "redes-app"
+        Que = "que Ctrl K no abra la búsqueda (F18-21)"
+    }
+    @{
+        Nombre = "filtro-pintor-sin-nodos"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'if !layers\.filter\.admits_node\(n\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "the_review_filter_hides_what_it_leaves_out"
+        Paquete = "redes-core"
+        Que = "dibujar en el pintor los nodos que el filtro deja fuera (F18-01)"
+    }
+    @{
+        Nombre = "filtro-lineas-lejanas"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = '\|\| !layers\.filter\.admits_link\(l\)'
+        Reemplazo = ''
+        Prueba = "the_review_filter_hides_what_it_leaves_out"
+        Paquete = "redes-core"
+        Que = "dibujar como línea lejana los tramos que el filtro deja fuera (F18-01)"
+    }
+    @{
+        Nombre = "filtro-gpu-sin-piezas"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = 'if !family_visible\(&n\.family, layers\) \|\| !layers\.filter\.admits_node\(n\) \{'
+        Reemplazo = 'if !family_visible(&n.family, layers) {'
+        Prueba = "the_observed_filter_leaves_only_those_in_view"
+        Paquete = "redes-app"
+        Que = "subir a la GPU las piezas que el filtro deja fuera (F18-01)"
+    }
+    @{
+        Nombre = "filtro-sin-leyenda"
+        Archivo = "crates/redes-app/src/search.rs"
+        Patron = 'if !filter\.is_active\(\) \{\n        return None;'
+        Reemplazo = "if true {`n        return None;"
+        Prueba = "the_observed_filter_leaves_only_those_in_view"
+        Paquete = "redes-app"
+        Que = "filtrar sin que la leyenda lo diga (F18-01)"
+    }
+    @{
         Nombre = "inspector-cota-sin-ceros"
         Archivo = "crates/redes-core/src/object_sheet.rs"
         Patron = 'if is_elevation\(a\) \{'

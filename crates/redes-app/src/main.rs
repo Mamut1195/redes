@@ -33,6 +33,7 @@ mod perfil_panel;
 mod piece_labels;
 mod review_view;
 mod saving;
+mod search;
 mod section_view;
 mod sheet_link;
 mod snapshot_scenes;
@@ -45,7 +46,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use redes_core::api::escena::{
-    Camera, Layers, Opciones, Prim, RejillaSeleccion, Scene, WorksMask, WorksStyle, WorksVisible,
+    Camera, Layers, Opciones, Prim, RejillaSeleccion, ReviewFilter, Scene, WorksMask, WorksStyle,
+    WorksVisible,
 };
 use redes_core::api::familias::{Family, family};
 use redes_core::api::terreno::calidad::SparseMask;
@@ -226,6 +228,9 @@ struct State {
     hidden_surfaces: std::collections::BTreeSet<String>,
     /// The painter's cut of each shown surface and whether it came from its pyramid.
     surface_displays: HashMap<String, (bool, Arc<Terrain>)>,
+    /// The search's list and field (`Ctrl K`, F18-21) and the family filter's (F18-01).
+    search: rune_kit::ComboboxState,
+    family_pick: rune_kit::ComboboxState,
 }
 
 /// What the works window depends on.
@@ -240,6 +245,7 @@ struct WorksKey {
     agua: bool,
     alcantarillado: bool,
     edificios: bool,
+    filter: ReviewFilter,
     library: bool,
 }
 
@@ -257,6 +263,7 @@ impl WorksKey {
             agua: s.layers.agua,
             alcantarillado: s.layers.alcantarillado,
             edificios: s.layers.edificios,
+            filter: s.layers.filter,
             library: s.bib.is_some(),
         }
     }
@@ -280,6 +287,7 @@ struct ClaveMalla {
     agua: bool,
     alcantarillado: bool,
     edificios: bool,
+    filter: ReviewFilter,
     /// La biblioteca se resuelve al primer `rebuild`: al llegar hay que añadir sus modelos.
     biblioteca: bool,
 }
@@ -293,6 +301,7 @@ impl ClaveMalla {
             agua: s.layers.agua,
             alcantarillado: s.layers.alcantarillado,
             edificios: s.layers.edificios,
+            filter: s.layers.filter,
             biblioteca: s.bib.is_some(),
         }
     }
@@ -389,6 +398,8 @@ impl State {
             sparse_mask: None,
             hidden_surfaces: surfaces_panel::hidden_from_args(rune::extra_args()),
             surface_displays: HashMap::new(),
+            search: Default::default(),
+            family_pick: Default::default(),
         };
         estado.terrain_heights = estado.project.terrain.as_ref().map(terrain_height_range);
         estado.terrain_look =
@@ -1114,7 +1125,9 @@ impl State {
         let rejilla = self
             .rejilla
             .get_or_insert_with(|| RejillaSeleccion::nueva(&self.project, &self.cam));
-        rejilla.elegir(at).map(str::to_string)
+        let code = rejilla.elegir(at)?.to_string();
+        // What the review filter hides cannot be picked: the click would select nothing seen.
+        self.filter_admits(&code).then_some(code)
     }
 }
 /// `--sin-terreno` starts with the terrain layer off: with `--gpu3d` the ground hides the buried
@@ -1554,7 +1567,9 @@ fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
 }
 
 fn view(s: &State, _cx: &mut Cx<State>) -> El {
-    col()
+    let kit = rune_kit::Kit::neutral(true);
+    let mut layer = Vec::new();
+    let window = col()
         .w_full()
         .h_full()
         // Con el pase 3D, el fondo lo pone el compositor: si el contenedor pintara, taparía el
@@ -1568,7 +1583,7 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
                 .min_h(0.0)
                 .padding(8.0)
                 .gap(8.0)
-                .child(left_panel(s))
+                .child(left_panel(s, &kit, &mut layer))
                 .child(viewport(s))
                 .child(inspector::panel(s)),
         )
@@ -1577,7 +1592,8 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
                 .as_ref()
                 .map(|pf| perfil_panel::panel(pf, &s.hidden_surfaces)),
         )
-        .child(status_bar(s))
+        .child(status_bar(s));
+    rune_kit::root(window, layer)
 }
 
 const TRANSPARENT: Color = Color {
@@ -1763,7 +1779,7 @@ fn viewport(s: &State) -> El {
 
 /// The left panel: review counts, layers, legend, cameras and the validation, terrain and
 /// performance sections.
-fn left_panel(s: &State) -> El {
+fn left_panel(s: &State, kit: &rune_kit::Kit, layer: &mut Vec<El>) -> El {
     let left = col()
         .w(214.0)
         .h_full()
@@ -1773,7 +1789,11 @@ fn left_panel(s: &State) -> El {
         .scroll(ScrollSpec {
             stick_bottom: false,
         });
+    let left = left
+        .child(search::search_box(s, kit, layer))
+        .child(el().h(10.0));
     let left = review_counts(s, left)
+        .child(search::family_picker(s, kit, layer))
         .child(el().h(10.0))
         .child(text("Capas").font(type_::TITLE).color(INK))
         .child(layer_chips(s))
@@ -1791,18 +1811,17 @@ fn left_panel(s: &State) -> El {
         .child(performance_section(s))
 }
 
+/// The review counts; pressing one filters the view by that state and pressing it again shows
+/// every state (F18-01).
 fn review_counts(s: &State, left: El) -> El {
     let (pend, ok, obs) = s.project.revision_counts();
-    let count = |n: usize, colour: Color, label: &'static str| {
-        row()
-            .gap(6.0)
-            .child(text(format!("{n}")).font(type_::TITLE).color(colour))
-            .child(text(label).font(type_::LABEL).color(DIM))
+    let count = |n: usize, colour: Color, state: EstadoObjeto, label: &'static str| {
+        search::state_filter_row(s, state, n, colour, label)
     };
     left.child(text("Revisión").font(type_::TITLE).color(INK))
-        .child(count(ok, OK, "aprobados"))
-        .child(count(pend, WARN, "pendientes"))
-        .child(count(obs, ERR, "observados"))
+        .child(count(ok, OK, EstadoObjeto::Aprobado, "aprobados"))
+        .child(count(pend, WARN, EstadoObjeto::Pendiente, "pendientes"))
+        .child(count(obs, ERR, EstadoObjeto::Observado, "observados"))
 }
 
 fn layer_chips(s: &State) -> El {
@@ -1823,6 +1842,14 @@ fn layer_chips(s: &State) -> El {
                 s.layers.agua = !s.layers.agua;
                 s.rebuild();
             }),
+        )
+        .child(
+            chip("Nodos", s.layers.nodos)
+                .key("btn-nodos")
+                .on_press(|s: &mut State| {
+                    s.layers.nodos = !s.layers.nodos;
+                    s.rebuild();
+                }),
         )
         .child(
             chip("Edificios", s.layers.edificios)
@@ -2628,6 +2655,7 @@ fn view_legend(s: &State) -> Option<El> {
     let terrain = s.layers.terreno;
     let shown = |part: fn(&State) -> Option<El>| terrain.then(|| part(s)).flatten();
     let mut parts = [
+        search::filter_legend(s),
         shown(ramp_legend),
         shown(photo_legend),
         shown(density_legend),
@@ -2920,6 +2948,7 @@ fn app_spec() -> AppSpec<State> {
         setup: Some(|s: &mut State, wake: rune::Waker| {
             snapshot_scenes::select_requested_or_exit(s);
             section_view::apply_args_or_exit(s);
+            search::apply_filter_args_or_exit(s);
             s.saver.set_waker(Arc::clone(&wake));
             wake_when_no_adapter_came(s, wake);
         }),
@@ -3980,7 +4009,7 @@ mod tests {
             st,
             view,
             // Tall enough for the whole left panel: a button below its fold takes no press.
-            (1280.0, 1400.0),
+            (1280.0, 1600.0),
             Env {
                 system_dark: true,
                 scale: 1.0,

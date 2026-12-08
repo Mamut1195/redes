@@ -25,7 +25,7 @@ fn codes(p: &Project) -> Vec<String> {
 }
 
 /// The projected box of `points` with the current camera, or why it is not on the canvas.
-fn on_canvas(st: &State, points: &[[f64; 3]]) -> Result<([f32; 2], [f32; 2]), String> {
+pub(crate) fn on_canvas(st: &State, points: &[[f64; 3]]) -> Result<([f32; 2], [f32; 2]), String> {
     let projector = st.cam.proyector();
     let [w, h] = st.cam.viewport;
     let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);

@@ -38,6 +38,8 @@ pub struct Layers {
     pub nodos: bool,
     /// Edificios y calles (contexto urbano). Apagarlo deja ver la red bajo la ciudad.
     pub edificios: bool,
+    /// The network objects the review filter leaves in the view (F18-01, D74).
+    pub filter: ReviewFilter,
 }
 
 impl Default for Layers {
@@ -48,7 +50,35 @@ impl Default for Layers {
             agua: true,
             nodos: true,
             edificios: true,
+            filter: ReviewFilter::default(),
         }
+    }
+}
+
+/// Which network objects a view shows by their review state and family (F18-01). Presentation
+/// only: the view hides what it leaves out (D74) and the project does not change.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ReviewFilter {
+    pub state: Option<EstadoObjeto>,
+    pub family: Option<Family>,
+}
+
+impl ReviewFilter {
+    pub fn is_active(self) -> bool {
+        self.state.is_some() || self.family.is_some()
+    }
+
+    /// Whether an object of `family` in `state` stays in the view.
+    pub fn admits(self, family: &str, state: EstadoObjeto) -> bool {
+        self.state.is_none_or(|s| s == state) && self.family.is_none_or(|f| f.is(family))
+    }
+
+    pub fn admits_node(self, n: &crate::model::Node) -> bool {
+        self.admits(&n.family, n.estado)
+    }
+
+    pub fn admits_link(self, l: &crate::model::Link) -> bool {
+        self.admits(&l.family, l.estado)
     }
 }
 
@@ -995,20 +1025,7 @@ enum Clase<'a> {
 fn clasificar_nodos<'a>(nodes: &'a [crate::model::Node], cx: &Contexto) -> Vec<Clase<'a>> {
     let mut out = Vec::new();
     for n in nodes.iter().filter(|n| !n.deleted) {
-        let Some(def) = family(&n.family) else {
-            continue;
-        };
-        // Se dibuja lo que tiene forma: nodos hidráulicos, acometidas y también el resto de
-        // familias con geometría propia (accesorios, tapas, hitos, cruces…).
-        if !def.can(caps::HYDRAULIC_NODE)
-            && !def.can(caps::ATTACHABLE)
-            && !def.can(caps::REPORTABLE)
-            && !def.can(caps::STRUCTURAL)
-        {
-            continue;
-        }
-        let es_agua = n.family.starts_with("agua");
-        if (es_agua && !cx.layers.agua) || (!es_agua && !cx.layers.alcantarillado) {
+        if !nodo_dibujable(n, cx.layers) {
             continue;
         }
         let sel = cx.selected.map(|s| s == n.code).unwrap_or(false);
@@ -1038,7 +1055,7 @@ fn clasificar_nodos<'a>(nodes: &'a [crate::model::Node], cx: &Contexto) -> Vec<C
                 out.push(Clase::Fuera);
                 continue;
             }
-            let base: [f32; 3] = if es_agua {
+            let base: [f32; 3] = if n.family.starts_with("agua") {
                 [0.33, 0.63, 0.96]
             } else {
                 [0.87, 0.60, 0.31]
@@ -1083,7 +1100,10 @@ fn dibujar_tramos(links: &[crate::model::Link], cx: &Contexto) -> Salida {
 /// Tubo paramétrico si se ve grande; si no, línea.
 fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out: &mut Salida) {
     let es_agua = l.family.starts_with("agua");
-    if (es_agua && !cx.layers.agua) || (!es_agua && !cx.layers.alcantarillado) {
+    if (es_agua && !cx.layers.agua)
+        || (!es_agua && !cx.layers.alcantarillado)
+        || !cx.layers.filter.admits_link(l)
+    {
         return;
     }
     if l.path.len() < 2 {
@@ -1452,7 +1472,10 @@ pub fn distant_link_lines(
     let mut lines = Vec::new();
     for l in p.links.iter().filter(|l| !l.deleted && l.path.len() >= 2) {
         let water = l.family.starts_with("agua");
-        if (water && !layers.agua) || (!water && !layers.alcantarillado) {
+        if (water && !layers.agua)
+            || (!water && !layers.alcantarillado)
+            || !layers.filter.admits_link(l)
+        {
             continue;
         }
         let sel = selected == Some(l.code.as_str());
@@ -1495,8 +1518,11 @@ pub fn distant_link_lines(
     lines
 }
 
-/// ¿El nodo tiene forma que dibujar con estas capas?
+/// ¿El nodo tiene forma que dibujar con estas capas y pasa el filtro de revisión?
 fn nodo_dibujable(n: &crate::model::Node, layers: Layers) -> bool {
+    if !layers.filter.admits_node(n) {
+        return false;
+    }
     let Some(def) = family(&n.family) else {
         return false;
     };
@@ -2362,6 +2388,7 @@ mod tests {
             agua: false,
             nodos: false,
             edificios: false,
+            filter: Default::default(),
         };
         let translucent = |scene: &Scene| {
             scene
@@ -2404,6 +2431,7 @@ mod tests {
             agua: false,
             nodos: false,
             edificios: false,
+            filter: Default::default(),
         };
         let scene = build(&p, &cam, only_terrain, None);
         let centre = [450.0f32, 300.0];
@@ -2479,6 +2507,7 @@ mod tests {
             agua: false,
             nodos: false,
             edificios: false,
+            filter: Default::default(),
         };
         let scene = build(&p, &cam, only_terrain, None);
         let ([nw, ne, sw, se], all) = quadrant_luminance(&scene, [400.0, 400.0]);
@@ -2540,6 +2569,7 @@ mod tests {
             agua: true,
             nodos: false,
             edificios: false,
+            filter: Default::default(),
         };
         let scene = build(&p, &cam, only_water, None);
         let tube_faces = scene
@@ -3204,6 +3234,46 @@ mod tests {
         assert!(casos > 0, "la prueba debe comparar etiquetas reales");
     }
 
+    /// F18-01: the review filter takes out of the painter's scene, its labels and its distant
+    /// lines every object it does not admit; with it off, nothing changes.
+    #[test]
+    fn the_review_filter_hides_what_it_leaves_out() {
+        let mut p = crate::demo_catalog::catalogo().unwrap();
+        let observed = p.nodes.iter().position(|n| !n.deleted).unwrap();
+        p.nodes[observed].estado = EstadoObjeto::Observado;
+        let code = p.nodes[observed].code.clone();
+        let mut cam = Camera {
+            viewport: [900.0, 600.0],
+            ..Default::default()
+        };
+        cam.fit(&p);
+        let only_observed = Layers {
+            terreno: false,
+            filter: ReviewFilter {
+                state: Some(EstadoObjeto::Observado),
+                family: None,
+            },
+            ..Layers::default()
+        };
+        let all = Layers {
+            filter: ReviewFilter::default(),
+            ..only_observed
+        };
+        let whole = build_opts(&p, None, &cam, all, None, &Opciones::default());
+        let filtered = build_opts(&p, None, &cam, only_observed, None, &Opciones::default());
+        assert!(filtered.prims.len() < whole.prims.len());
+        assert!(filtered.etiquetas.iter().all(|e| e.texto == code));
+        assert!(distant_link_lines(&p, &cam, only_observed, None).is_empty());
+        assert!(!distant_link_lines(&p, &cam, all, None).is_empty());
+        let family_only = ReviewFilter {
+            state: None,
+            family: Some(Family::Manhole),
+        };
+        assert!(family_only.admits(Family::Manhole.key(), EstadoObjeto::Aprobado));
+        assert!(!family_only.admits(Family::Valve.key(), EstadoObjeto::Aprobado));
+        assert!(!ReviewFilter::default().is_active());
+    }
+
     /// El corte debe seccionar también las tuberías. Se aísla la red (sin piezas de nodo) y se
     /// cuentan las aristas de corte (amarillas): sin corte no debe haber ninguna.
     #[test]
@@ -3222,6 +3292,7 @@ mod tests {
             agua: true,
             nodos: false,
             edificios: false,
+            filter: Default::default(),
         };
 
         let contar_cortes = |s: &Scene| -> usize {
@@ -3278,6 +3349,7 @@ mod tests {
             agua: false,
             nodos: false,
             edificios: false,
+            filter: Default::default(),
         };
         let whole = build_opts(&p, Some(t), &cam, only_ground, None, &Opciones::default());
         let section = crate::section_plane::SectionPlane::new([cam.target[0], cam.target[1]], 30.0);
