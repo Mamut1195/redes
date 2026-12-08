@@ -19,6 +19,6 @@
   "despiece": {
     "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño"]},
     "muros": {"medida": "volumen", "descripcion": "muros", "fuente": ["diseño"]},
-    "bafles": {"medida": "volumen", "descripcion": "bafles (pantallas de recorrido)", "fuente": ["diseño", "receta"]}
+    "bafles": {"medida": "volumen", "descripcion": "bafles (pantallas de recorrido)", "fuente": ["diseño", "receta"], "forma": ["baffle_thickness_m", "baffle_gap_m"]}
   }
 }

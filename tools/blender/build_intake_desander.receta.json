@@ -20,8 +20,8 @@
     "origins": { "desde": "origenes" }
   },
   "despiece": {
-    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"]},
-    "muros": {"medida": "volumen", "descripcion": "muros", "fuente": ["diseño", "receta"]},
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"], "forma": ["slab_thickness_m"]},
+    "muros": {"medida": "volumen", "descripcion": "muros", "fuente": ["diseño"]},
     "purga": {"medida": "piezas", "descripcion": "tubo de purga", "fuente": ["diseño"]},
     "agua": {"medida": "no_se_cuenta", "descripcion": "lámina de agua", "motivo": "se dibuja para revisar el tirante: no es material"}
   }

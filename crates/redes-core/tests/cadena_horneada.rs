@@ -11,8 +11,9 @@ use std::path::{Path, PathBuf};
 
 use redes_core::bake::{LoadedRecipe, ParamSet};
 use redes_core::biblioteca::{self, ANCLA_SOLERA};
-use redes_core::breakdown::{self, Component};
+use redes_core::breakdown::{self, Component, Measure, SourceKind, SourceTerm};
 use redes_core::demo_cadena::cadena;
+use redes_core::recipe_params::{ORIGIN_RECIPE_CITED, ParamSource};
 use serde_json::Value as Json;
 
 /// Pilot parameter file, its recipe, the parts the piece draws and the demo objects it bakes.
@@ -244,6 +245,67 @@ fn every_pilot_has_its_floor_anchor_and_one_anchor_per_pipe() {
             assert!(anchors.contains_key(name), "{file}: no anchor {name}");
         }
     }
+}
+
+/// RD-M7c (D31): every recipe that lists where its shapes come from names, on each component it
+/// measures, the shapes behind that measure; a component whose measure is all design data no
+/// longer cites the recipe.
+#[test]
+fn every_measured_recipe_component_names_its_shapes() {
+    let mut named = 0;
+    for loaded in all_recipes() {
+        let r = &loaded.recipe;
+        if !r.params.values().any(|s| matches!(s, ParamSource::Origins)) {
+            continue;
+        }
+        for (name, item) in &r.breakdown {
+            let measured = matches!(item.measure, Measure::Volume | Measure::Pieces);
+            if measured
+                && item
+                    .sources
+                    .contains(&SourceTerm::Named(SourceKind::Recipe))
+            {
+                assert!(!item.shape_params.is_empty(), "{}: {name}", r.family);
+                named += 1;
+            }
+        }
+    }
+    assert!(named >= 46, "{named} components name their shapes");
+}
+
+/// RD-M7c: a pilot's row cites the documents of its recipe's shapes instead of «fuente: receta»
+/// when one of them has a source.
+#[test]
+fn a_pilot_row_cites_the_documents_behind_its_shapes() {
+    let mut cited = 0;
+    for (file, recipe_name, _, _) in PILOTS {
+        let loaded = recipe(recipe_name);
+        let Pilot { set, mut rows, .. } = pilot(file, recipe_name);
+        let origins = set.get("origins").and_then(Json::as_object);
+        breakdown::cite_recipe_shapes(&mut rows, &loaded.recipe.breakdown, origins);
+        for r in &rows {
+            let (Some(item), Some(source)) =
+                (loaded.recipe.breakdown.get(&r.name), r.source.as_deref())
+            else {
+                continue;
+            };
+            let has_cited_shape = item.shape_params.iter().any(|s| {
+                origins
+                    .and_then(|o| o.get(s))
+                    .and_then(Json::as_str)
+                    .is_some_and(|o| o.starts_with(ORIGIN_RECIPE_CITED))
+            });
+            if has_cited_shape {
+                assert!(
+                    source.contains(breakdown::RECIPE_CITED_LABEL),
+                    "{file} {}: {source}",
+                    r.name
+                );
+                cited += 1;
+            }
+        }
+    }
+    assert!(cited > 0, "some pilot row cites a document");
 }
 
 #[test]

@@ -24,7 +24,7 @@
   "despiece": {
     "losa": {"medida": "volumen", "descripcion": "losa de apoyo", "fuente": ["diseño"]},
     "tanque": {"medida": "piezas", "descripcion": "tanque de solución", "fuente": ["diseño"]},
-    "bombas": {"medida": "piezas", "descripcion": "bombas dosificadoras (forma genérica, sin ficha del fabricante)", "fuente": ["diseño", "receta"]},
+    "bombas": {"medida": "piezas", "descripcion": "bombas dosificadoras (forma genérica, sin ficha del fabricante)", "fuente": ["diseño", "receta"], "forma": ["pump_length_m", "pump_width_m", "pump_height_m"]},
     "linea_dosificacion": {"medida": "sin_dato", "unidad": "m", "descripcion": "línea de dosificación al punto de inyección", "motivo": "el diseño no da el trazado ni el diámetro de la línea de dosificación"}
   }
 }

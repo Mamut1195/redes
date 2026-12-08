@@ -26,9 +26,9 @@
     "segments": { "desde": "forma", "valor": 32, "dibujo": true }
   },
   "despiece": {
-    "zapata_y_tubo": {"medida": "piezas", "descripcion": "codo de pie (zapata) y tubo enterrado", "fuente": ["diseño", "receta"]},
-    "columna": {"medida": "piezas", "descripcion": "columna con sus bocas", "fuente": ["diseño", "receta"]},
+    "zapata_y_tubo": {"medida": "piezas", "descripcion": "codo de pie (zapata) y tubo enterrado", "fuente": ["diseño", "receta"], "forma": ["inlet_length_dn", "shoe_radius_dn", "pipe_od_dn", "buried_material"]},
+    "columna": {"medida": "piezas", "descripcion": "columna con sus bocas", "fuente": ["diseño", "receta"], "forma": ["column_od_dn", "flange_thickness_m", "outlet_dn_mm", "outlet_length_m", "outlet_height_ratio", "paint_material"]},
     "tapas": {"medida": "piezas", "descripcion": "tapas de las bocas", "fuente": ["diseño"]},
-    "cuadradillo": {"medida": "piezas", "descripcion": "cuadradillo de maniobra", "fuente": ["receta"]}
+    "cuadradillo": {"medida": "piezas", "descripcion": "cuadradillo de maniobra", "fuente": ["receta"], "forma": ["fittings_material"]}
   }
 }

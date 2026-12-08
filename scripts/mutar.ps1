@@ -3456,6 +3456,14 @@ $mutaciones = @(
         Que = "exportar ifc --dry-run busca Blender y escribe el texto (F19-02)"
     }
     @{
+        Nombre = "despiece-receta-sin-forma"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'if lists_origins && measured && cites_recipe && item\.shape_params\.is_empty\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_measured_recipe_component_without_its_shapes_is_refused"
+        Que = "una receta con origenes mide un componente con receta sin nombrar sus formas: la fila dice fuente: receta aunque su forma tenga fuente (RD-M7c)"
+    }
+    @{
         Nombre = "dxf-nodo-sin-eje"
         Archivo = "crates/redes-core/src/ingest.rs"
         Patron = 'zr\.or\(zt\)\.or\(zs\)\.or\(eje\)'

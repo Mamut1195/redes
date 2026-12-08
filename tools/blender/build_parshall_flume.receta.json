@@ -20,7 +20,7 @@
     "floor_thickness_m": { "desde": "forma", "valor": 0.25, "unidad": "m", "sin_fuente": true }
   },
   "despiece": {
-    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo (convergente, garganta y divergente)", "fuente": ["diseño", "receta"]},
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo (convergente, garganta y divergente)", "fuente": ["diseño", "receta"], "forma": ["floor_thickness_m"]},
     "muros": {"medida": "volumen", "descripcion": "muros de la canaleta", "fuente": ["diseño"]},
     "canal_llegada": {"medida": "sin_dato", "unidad": "m3", "descripcion": "canal de llegada y transición al ancho D", "motivo": "el diseño no da la longitud del canal de llegada ni de su transición"},
     "limnimetro": {"medida": "sin_dato", "unidad": "u", "descripcion": "regla limnimétrica o pozo de medición a 2/3 A", "motivo": "el diseño no declara la regla ni el pozo, ni la longitud A del muro convergente"}

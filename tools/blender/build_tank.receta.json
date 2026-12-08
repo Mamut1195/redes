@@ -38,13 +38,13 @@
     "vent_reach_m": { "desde": "forma", "valor": 0.3, "unidad": "m", "sin_fuente": true }
   },
   "despiece": {
-    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"]},
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"], "forma": ["floor_thickness_m"]},
     "muro": {"medida": "volumen", "descripcion": "muro cilíndrico", "fuente": ["diseño"]},
     "cubierta": {"medida": "volumen", "descripcion": "losa de cubierta", "fuente": ["diseño"]},
-    "escalera": {"medida": "piezas", "descripcion": "escalera exterior", "fuente": ["diseño", "receta"], "opcional": true, "motivo": "el diseño no declara la escalera (material_escalera)"},
-    "brocal": {"medida": "volumen", "descripcion": "brocal de la tapa de acceso", "fuente": ["diseño", "receta"], "opcional": true, "motivo": "el diseño no declara la tapa de acceso (lado_tapa_acceso)"},
-    "tapa_acceso": {"medida": "piezas", "descripcion": "tapa de acceso", "fuente": ["diseño", "receta"], "opcional": true, "motivo": "el diseño no declara la tapa de acceso (lado_tapa_acceso)"},
-    "ventilacion": {"medida": "piezas", "descripcion": "tubo de ventilación", "fuente": ["diseño", "receta"], "opcional": true, "motivo": "el diseño no declara la ventilación (dn_ventilacion)"},
+    "escalera": {"medida": "piezas", "descripcion": "escalera exterior", "fuente": ["diseño", "receta"], "opcional": true, "motivo": "el diseño no declara la escalera (material_escalera)", "forma": ["ladder_width_m", "ladder_standoff_m", "ladder_rail_m", "rung_spacing_m", "rung_bar_m", "ladder_above_roof_m"]},
+    "brocal": {"medida": "volumen", "descripcion": "brocal de la tapa de acceso", "fuente": ["diseño", "receta"], "opcional": true, "motivo": "el diseño no declara la tapa de acceso (lado_tapa_acceso)", "forma": ["hatch_curb_height_m", "hatch_curb_wall_m"]},
+    "tapa_acceso": {"medida": "piezas", "descripcion": "tapa de acceso", "fuente": ["diseño", "receta"], "opcional": true, "motivo": "el diseño no declara la tapa de acceso (lado_tapa_acceso)", "forma": ["hatch_curb_wall_m", "hatch_cover_m"]},
+    "ventilacion": {"medida": "piezas", "descripcion": "tubo de ventilación", "fuente": ["diseño", "receta"], "opcional": true, "motivo": "el diseño no declara la ventilación (dn_ventilacion)", "forma": ["vent_above_roof_m", "vent_reach_m"]},
     "rebose": {"medida": "piezas", "descripcion": "tubo de rebose", "fuente": ["diseño"], "opcional": true, "motivo": "el diseño no declara el rebose (dn_rebose)"},
     "desague": {"medida": "piezas", "descripcion": "tubo de desagüe o limpia", "fuente": ["diseño"], "opcional": true, "motivo": "el diseño no declara el desagüe (dn_desague)"},
     "indicador_nivel": {"medida": "piezas", "descripcion": "indicador de nivel (se cuenta, no se dibuja)", "fuente": ["diseño"], "opcional": true, "motivo": "el diseño no declara el indicador de nivel (indicador_nivel)"}

@@ -27,7 +27,7 @@
     "losa_fondo": {"medida": "volumen", "descripcion": "losa del canal", "fuente": ["diseño"]},
     "muros": {"medida": "volumen", "descripcion": "muros del canal", "fuente": ["diseño"]},
     "barras": {"medida": "piezas", "descripcion": "barras de la reja", "fuente": ["diseño"]},
-    "rastrillo": {"medida": "piezas", "opcional": true, "descripcion": "rastrillo mecánico y su carcasa (reja mecánica)", "fuente": ["diseño", "receta"]},
-    "plataforma": {"medida": "piezas", "opcional": true, "descripcion": "plataforma de escurrido (reja manual)", "fuente": ["diseño", "receta"]}
+    "rastrillo": {"medida": "piezas", "opcional": true, "descripcion": "rastrillo mecánico y su carcasa (reja mecánica)", "fuente": ["diseño", "receta"], "forma": ["housing_depth_m", "housing_height_m"]},
+    "plataforma": {"medida": "piezas", "opcional": true, "descripcion": "plataforma de escurrido (reja manual)", "fuente": ["diseño", "receta"], "forma": ["platform_depth_m", "platform_thickness_m"]}
   }
 }

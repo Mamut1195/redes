@@ -61,10 +61,10 @@
   },
   "despiece": {
     "cuerpo": {"medida": "piezas", "descripcion": "cuerpo de la válvula", "fuente": ["diseño"]},
-    "bridas": {"medida": "piezas", "descripcion": "bridas de la válvula", "fuente": ["diseño", "receta"]},
-    "accionamiento": {"medida": "piezas", "descripcion": "volante o actuador; con caja, dado de maniobra", "fuente": ["receta"]},
+    "bridas": {"medida": "piezas", "descripcion": "bridas de la válvula", "fuente": ["diseño", "receta"], "forma": ["flange_od_dn", "flange_od_extra_m", "flange_thickness_m"]},
+    "accionamiento": {"medida": "piezas", "descripcion": "volante o actuador; con caja, dado de maniobra", "fuente": ["receta"], "forma": ["gate", "butterfly", "check", "operating_nut_m", "operator_material"]},
     "caja_valvula": {"medida": "piezas", "descripcion": "caja de válvula (cubre válvulas y tapa)", "fuente": ["diseño"], "opcional": true, "motivo": "caja declarada; la retención va en cámara, no se dibuja"},
-    "tubo_guia": {"medida": "piezas", "descripcion": "tubo guía de la caja hasta la válvula", "fuente": ["diseño", "receta"], "opcional": true},
+    "tubo_guia": {"medida": "piezas", "descripcion": "tubo guía de la caja hasta la válvula", "fuente": ["diseño", "receta"], "opcional": true, "forma": ["guide_pipe_od_m", "guide_pipe_wall_m", "guide_pipe_material", "box_barrel_height_m", "gate", "butterfly"]},
     "pernos": {"medida": "sin_dato", "unidad": "u", "descripcion": "pernos de las bridas", "dn_de": "dn_mm", "motivo": "el número y el diámetro de los pernos son del catálogo de bridas, que el proyecto no trae"},
     "empaques": {"medida": "sin_dato", "unidad": "u", "descripcion": "empaques de las bridas", "dn_de": "dn_mm", "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"}
   }

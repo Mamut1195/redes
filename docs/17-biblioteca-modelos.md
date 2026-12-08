@@ -576,6 +576,17 @@ las que tienen `fuente` y «fuente: receta» si alguna no la tiene: la tapa del 
 según CONAGUA, MAPAS…; ESSMAR…; MAPAS… + fuente: receta»; la banqueta, «diseño + fuente: receta». Las
 medidas no cambian; la norma de cada usuario se conectará con `redes.norma/1` (docs/24, RD-M7b).
 
+**Todas las recetas (RD-M7c).** Las demás recetas nombran también sus formas, componente por
+componente, sin cambiar medidas ni claves (la clave de horneado no lee el `despiece`): el escalón del
+tanque nombra `rung_spacing_m` y `rung_bar_m` (OPS/CEPIS) y su fila dice «diseño + receta según
+OPS/CEPIS/04.108… + fuente: receta»; la tapa de la cámara rompe presión, `opening_size_mm`,
+`cover_thickness_m` y `cover_clearance_m`. Un componente cuya medida es todo dato del diseño deja
+de citar la receta: la losa de fondo y los muros de las cámaras rompe presión y de carga y los muros
+del desarenador dicen «diseño». Una receta con parámetro `origenes` que mide un componente con
+`receta` entre sus fuentes y no nombra su `forma` no se carga (`E_RECETA_INVALIDA`: «fuente receta
+sin forma»); 46 componentes de 17 recetas nombran sus formas. Las recetas sin `origenes` (descarga,
+laguna, caseta) no miden nada con `receta`.
+
 ### 12.2 Partes y marco de la pieza
 
 - Marco: Z arriba, metros, origen en el centro de la **cara inferior de la losa**. La solera (fondo del

@@ -31,9 +31,9 @@
     "segments": { "desde": "forma", "valor": 32, "dibujo": true }
   },
   "despiece": {
-    "te": {"medida": "piezas", "descripcion": "te de derivación al pie de la línea", "fuente": ["diseño", "receta"]},
+    "te": {"medida": "piezas", "descripcion": "te de derivación al pie de la línea", "fuente": ["diseño", "receta"], "forma": ["tee_od_main", "tee_length_dn", "branch_m", "tee_material"]},
     "cuerpo": {"medida": "piezas", "descripcion": "válvula de compuerta de purga (cuerpo y bridas)", "fuente": ["diseño"]},
-    "accionamiento": {"medida": "piezas", "descripcion": "vástago y dado de maniobra", "fuente": ["receta"]},
+    "accionamiento": {"medida": "piezas", "descripcion": "vástago y dado de maniobra", "fuente": ["receta"], "forma": ["stem_height_m", "stem_diameter_m", "nut_m", "operator_material"]},
     "pernos": {"medida": "sin_dato", "unidad": "u", "descripcion": "pernos de las bridas", "dn_de": "dn_mm", "motivo": "el número y el diámetro de los pernos son del catálogo de bridas, que el proyecto no trae"},
     "empaques": {"medida": "sin_dato", "unidad": "u", "descripcion": "empaques de las bridas", "dn_de": "dn_mm", "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"},
     "tuberia_desague": {"medida": "sin_dato", "unidad": "m", "descripcion": "tubería de desagüe y su cámara", "dn_de": "dn_mm", "motivo": "el diseño no trae la tubería de desagüe ni la cámara de la purga"}

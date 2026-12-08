@@ -120,8 +120,17 @@ pub fn contract_problems(
     let has_specification = params
         .values()
         .any(|s| matches!(s, ParamSource::Specification));
+    let lists_origins = params.values().any(|s| matches!(s, ParamSource::Origins));
     for (name, item) in contract {
         let measured = item.measure.unit().is_some();
+        let cites_recipe = item
+            .sources
+            .contains(&SourceTerm::Named(SourceKind::Recipe));
+        if lists_origins && measured && cites_recipe && item.shape_params.is_empty() {
+            out.push(format!(
+                "{name}: fuente receta sin forma (RD-M7c: nombra las formas que fijan su medida)"
+            ));
+        }
         if item.description.trim().is_empty() {
             out.push(format!("{name}: sin descripcion"));
         }
@@ -1393,6 +1402,36 @@ mod tests {
             contract_problems(&good, &without_origins),
             vec!["tapa: forma sin parámetro origenes"]
         );
+    }
+
+    /// RD-M7c: a recipe that lists where its shapes come from names them on every component it
+    /// measures; one without `forma` would read «fuente: receta» even when its shapes are cited.
+    #[test]
+    fn a_measured_recipe_component_without_its_shapes_is_refused() {
+        let params = shaped_params();
+        let unnamed = Contract::from([
+            (
+                "tapa".to_string(),
+                item(
+                    serde_json::json!({"medida": "piezas", "descripcion": "tapa",
+                    "fuente": ["diseño", "receta"]}),
+                ),
+            ),
+            (
+                "agua".to_string(),
+                item(
+                    serde_json::json!({"medida": "no_se_cuenta", "descripcion": "agua",
+                    "fuente": ["receta"], "motivo": "no es material"}),
+                ),
+            ),
+        ]);
+        assert_eq!(
+            contract_problems(&unnamed, &params),
+            vec!["tapa: fuente receta sin forma (RD-M7c: nombra las formas que fijan su medida)"]
+        );
+        let mut without_origins = params.clone();
+        without_origins.remove("origins");
+        assert!(contract_problems(&unnamed, &without_origins).is_empty());
     }
 
     fn origins(pairs: &[(&str, &str)]) -> serde_json::Map<String, serde_json::Value> {

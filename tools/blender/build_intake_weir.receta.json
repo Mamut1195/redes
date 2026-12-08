@@ -24,8 +24,8 @@
     "origins": { "desde": "origenes" }
   },
   "despiece": {
-    "azud": {"medida": "volumen", "descripcion": "azud (barraje) con su zampeado", "fuente": ["diseño", "receta"]},
-    "muros": {"medida": "volumen", "descripcion": "muros de encauzamiento", "fuente": ["diseño", "receta"]},
-    "toma": {"medida": "volumen", "descripcion": "caja de toma tras la ventana", "fuente": ["diseño", "receta"]}
+    "azud": {"medida": "volumen", "descripcion": "azud (barraje) con su zampeado", "fuente": ["diseño", "receta"], "forma": ["crest_width_m", "downstream_slope_h_per_v", "foundation_depth_m", "apron_length_m", "apron_thickness_m"]},
+    "muros": {"medida": "volumen", "descripcion": "muros de encauzamiento", "fuente": ["diseño", "receta"], "forma": ["crest_width_m", "downstream_slope_h_per_v", "foundation_depth_m", "apron_length_m", "wall_freeboard_m", "window_offset_m", "wall_upstream_m"]},
+    "toma": {"medida": "volumen", "descripcion": "caja de toma tras la ventana", "fuente": ["diseño", "receta"], "forma": ["wall_freeboard_m", "intake_box_length_m"]}
   }
 }

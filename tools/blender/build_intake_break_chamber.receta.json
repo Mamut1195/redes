@@ -29,11 +29,11 @@
     "origins": { "desde": "origenes" }
   },
   "despiece": {
-    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"]},
-    "muros": {"medida": "volumen", "descripcion": "muros", "fuente": ["diseño", "receta"]},
-    "losa_superior": {"medida": "volumen", "descripcion": "losa superior con su abertura de acceso", "fuente": ["diseño", "receta"]},
-    "tapa": {"medida": "piezas", "descripcion": "tapa de acceso", "fuente": ["diseño", "receta"]},
-    "escalones": {"medida": "piezas", "descripcion": "escalones de acceso", "fuente": ["diseño", "receta"], "opcional": true},
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño"]},
+    "muros": {"medida": "volumen", "descripcion": "muros", "fuente": ["diseño"]},
+    "losa_superior": {"medida": "volumen", "descripcion": "losa superior con su abertura de acceso", "fuente": ["diseño", "receta"], "forma": ["opening_size_mm"]},
+    "tapa": {"medida": "piezas", "descripcion": "tapa de acceso", "fuente": ["diseño", "receta"], "forma": ["opening_size_mm", "cover_thickness_m", "cover_clearance_m"]},
+    "escalones": {"medida": "piezas", "descripcion": "escalones de acceso", "fuente": ["diseño", "receta"], "opcional": true, "forma": ["step_first_height_m", "step_spacing_m", "step_top_clearance_m", "step_width_m", "step_projection_m", "step_embed_m", "step_bar_m"]},
     "agua": {"medida": "no_se_cuenta", "descripcion": "lámina de agua", "motivo": "se dibuja para revisar el nivel: no es material"}
   }
 }
