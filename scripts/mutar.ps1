@@ -4057,6 +4057,24 @@ $mutaciones = @(
         Que = "guardar la pared del pozo demo como dato y no como atributo de su familia (F18-03f)"
     }
     @{
+        Nombre = "demo-solera-final-del-inicio"
+        Archivo = "crates/redes-core/src/demo_cadena.rs"
+        Patron = '=> \(Some\(a\.z\), Some\(b\.z\)\),'
+        Reemplazo = '=> (Some(a.z), Some(a.z)),'
+        Prueba = "a_demo_sewer_declares_the_inverts_of_its_ends_and_a_water_main_none"
+        Paquete = "redes-core"
+        Que = "declarar en el colector demo la solera de un extremo en el otro (F18-03c)"
+    }
+    @{
+        Nombre = "inspector-referencia-sin-fuente"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = 'source: l\.height_reference\.as_ref\(\)\.map\(\|r\| r\.source\.clone\(\)\),'
+        Reemplazo = 'source: None,'
+        Prueba = "the_inspector_lists_every_attribute_of_a_manhole_and_a_pipe_like_the_cli"
+        Paquete = "redes-app"
+        Que = "callar la fuente de la referencia de Z del tramo (F18-03c)"
+    }
+    @{
         Nombre = "peso-sin-fuente-de-densidad"
         Archivo = "crates/redes-core/src/cantidades.rs"
         Patron = 'if d\.fuente\.trim\(\)\.is_empty\(\) \{'

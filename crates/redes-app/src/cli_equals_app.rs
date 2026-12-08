@@ -701,5 +701,12 @@ fn the_inspector_lists_every_attribute_of_a_manhole_and_a_pipe_like_the_cli() {
     );
     let from = p.node(l.from).unwrap();
     assert_eq!(shown(&rt, "tramo-desde"), from.code);
+    let reference = l.height_reference.as_ref().unwrap();
+    assert_eq!(shown(&rt, "tramo-referencia_z"), reference.value.key());
+    assert_eq!(
+        shown(&rt, "tramo-fuente-referencia_z"),
+        format!("fuente: {}", reference.source),
+        "the long source on a line of its own (F18-03c)"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

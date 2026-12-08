@@ -2209,6 +2209,8 @@ mod tests {
         let id = p.node_by_code("PZ-302").unwrap().id;
         for l in p.links.iter_mut().filter(|l| l.to == id) {
             l.sin_dato.push(COTA_SOLERA.into());
+            l.cota_solera_inicio = None;
+            l.cota_solera_fin = None;
         }
         let c = node_connections(&p, p.node_by_code("PZ-302").unwrap());
         assert_eq!(c.anchored.len(), 1);

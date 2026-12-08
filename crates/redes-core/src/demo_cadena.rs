@@ -206,6 +206,8 @@ fn add_pipe(
     to: ElementId,
     path: Vec<P3>,
 ) -> Result<ElementId, RedesError> {
+    let reference = declared_reference(pipe.family);
+    let (start_invert, end_invert) = declared_inverts(reference, &path);
     p.add_link(Link {
         id: ElementId::new(0, 0),
         family: pipe.family.into(),
@@ -228,17 +230,23 @@ fn add_pipe(
         )]),
         estado: EstadoObjeto::Pendiente,
         observaciones: Vec::new(),
-        cota_solera_inicio: None,
-        cota_solera_fin: None,
+        cota_solera_inicio: start_invert,
+        cota_solera_fin: end_invert,
         deleted: false,
         sin_dato: Vec::new(),
         modelo: None,
-        height_reference: Some(DeclaredHeightReference::new(
-            declared_reference(pipe.family),
-            DEMO_SOURCE,
-        )),
+        height_reference: Some(DeclaredHeightReference::new(reference, DEMO_SOURCE)),
     })
     .map_err(|e| e.context(pipe.code))
+}
+
+/// A sewer declares the invert at each end, as a plan with `cota_solera_inicio/fin` does: the
+/// first and last heights of its path (F18-03c). A path on the axis declares no invert (D27).
+fn declared_inverts(reference: HeightReference, path: &[P3]) -> (Option<f64>, Option<f64>) {
+    match (reference, path.first(), path.last()) {
+        (HeightReference::Solera, Some(a), Some(b)) => (Some(a.z), Some(b.z)),
+        _ => (None, None),
+    }
 }
 
 /// Water pipes declare the height of their axis and sewers that of their invert, each as its
@@ -1315,6 +1323,34 @@ mod tests {
         let rows = crate::object_sheet::node_attributes(&p, manhole);
         let wall = rows.iter().find(|r| r.key == "espesor_pared").unwrap();
         assert_eq!(wall.value.as_deref(), Some("0.15 m"));
+    }
+
+    #[test]
+    fn a_demo_sewer_declares_the_inverts_of_its_ends_and_a_water_main_none() {
+        let p = cadena().unwrap();
+        let sewer = p.link_by_code("CL-302").unwrap();
+        let (start, end) = sewer.cotas_trazado().unwrap();
+        assert_eq!(sewer.cota_solera_inicio, Some(start));
+        assert_eq!(sewer.cota_solera_fin, Some(end));
+        let rows = crate::object_sheet::link_fields(&p, sewer);
+        let invert = rows.iter().find(|r| r.key == "cota_solera_inicio").unwrap();
+        assert_eq!(invert.value, Some(crate::object_sheet::elevation(start)));
+        let water = p
+            .links
+            .iter()
+            .find(|l| l.height_reference() == Some(HeightReference::Eje))
+            .unwrap();
+        assert_eq!(
+            (water.cota_solera_inicio, water.cota_solera_fin),
+            (None, None)
+        );
+        let axis = [P3::new(0.0, 0.0, 10.0), P3::new(1.0, 0.0, 9.0)];
+        assert_eq!(
+            declared_inverts(HeightReference::Solera, &axis),
+            (Some(10.0), Some(9.0))
+        );
+        assert_eq!(declared_inverts(HeightReference::Eje, &axis), (None, None));
+        assert_eq!(declared_inverts(HeightReference::Solera, &[]), (None, None));
     }
 
     #[test]

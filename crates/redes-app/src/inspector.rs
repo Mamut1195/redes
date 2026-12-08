@@ -263,13 +263,7 @@ fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
         )
         .child(kv("cota inicial", elevation(cotas.map(|c| c.0))))
         .child(kv("cota final", elevation(cotas.map(|c| c.1))))
-        .child(kv(
-            "referencia de Z",
-            l.height_reference.as_ref().map_or_else(
-                || redes_core::api::SIN_DATO.to_string(),
-                |r| format!("{} · {}", r.value.key(), r.source),
-            ),
-        ))
+        .children(sheet_rows(&[height_reference_row(l)], LINK_FIELD))
         .children(sheet_rows(
             &api::inspector::link_fields(&s.project, l),
             LINK_FIELD,
@@ -286,6 +280,20 @@ fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
         right = imported_data_rows(&l.datos, right);
     }
     attribute_rows(api::inspector::link_attributes(&s.project, l), right)
+}
+
+/// What the heights of the path are (D27), with its source on a line of its own like the other
+/// rows: a long source no longer cuts the value (F18-03c).
+fn height_reference_row(l: &api::Link) -> SheetRow {
+    SheetRow {
+        key: "referencia_z".into(),
+        label: "referencia de Z".into(),
+        value: l
+            .height_reference
+            .as_ref()
+            .map(|r| r.value.key().to_string()),
+        source: l.height_reference.as_ref().map(|r| r.source.clone()),
+    }
 }
 
 /// With nothing selected: how to move around, and the project with its provenance.

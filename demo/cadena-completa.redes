@@ -3892,6 +3892,8 @@
       },
       "estado": "pendiente",
       "deleted": false,
+      "cota_solera_inicio": 3030.83,
+      "cota_solera_fin": 3028.39,
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -3944,6 +3946,8 @@
       },
       "estado": "pendiente",
       "deleted": false,
+      "cota_solera_inicio": 3028.39,
+      "cota_solera_fin": 3027.01,
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -3996,6 +4000,8 @@
       },
       "estado": "pendiente",
       "deleted": false,
+      "cota_solera_inicio": 3027.01,
+      "cota_solera_fin": 3025.17,
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4048,6 +4054,8 @@
       },
       "estado": "pendiente",
       "deleted": false,
+      "cota_solera_inicio": 3025.17,
+      "cota_solera_fin": 3021.96,
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4100,6 +4108,8 @@
       },
       "estado": "pendiente",
       "deleted": false,
+      "cota_solera_inicio": 3021.96,
+      "cota_solera_fin": 3019.54,
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4152,6 +4162,8 @@
       },
       "estado": "pendiente",
       "deleted": false,
+      "cota_solera_inicio": 3019.54,
+      "cota_solera_fin": 3017.04,
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4204,6 +4216,8 @@
       },
       "estado": "pendiente",
       "deleted": false,
+      "cota_solera_inicio": 3017.04,
+      "cota_solera_fin": 3016.66,
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4256,6 +4270,8 @@
       },
       "estado": "pendiente",
       "deleted": false,
+      "cota_solera_inicio": 3016.46,
+      "cota_solera_fin": 3016.14,
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4308,6 +4324,8 @@
       },
       "estado": "pendiente",
       "deleted": false,
+      "cota_solera_inicio": 3015.94,
+      "cota_solera_fin": 3015.7,
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4360,6 +4378,8 @@
       },
       "estado": "pendiente",
       "deleted": false,
+      "cota_solera_inicio": 3015.5,
+      "cota_solera_fin": 3013.64,
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
@@ -4412,6 +4432,8 @@
       },
       "estado": "pendiente",
       "deleted": false,
+      "cota_solera_inicio": 3012.84,
+      "cota_solera_fin": 2990.27,
       "referencia_z": {
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"

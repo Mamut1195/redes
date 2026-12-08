@@ -776,6 +776,9 @@ Por dónde seguir:
    F18-03f (07/12): el pozo de la cadena demo declara `espesor_pared` como atributo (antes `Dato`), así
    que ya no da nota de dibujo; los tramos y las unidades de planta siguen con datos de demo que su
    familia lista como atributo (F18-03g, por decidir).
+   F18-03c (07/12): los colectores de la cadena demo declaran la solera de sus extremos (primera y
+   última Z del trazado), y la fuente de la «referencia de Z» va en su propia línea; capturas en
+   `out/f18-03/despues-2/` pendientes del consejo.
 6. Al cerrar cada jornada, poner al día docs/02.
 
 
