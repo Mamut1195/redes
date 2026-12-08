@@ -56,6 +56,11 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 Traspaso del 29/11/2026:
 
+- **RD-M1 hecho (08/12).** Las 14 listas del registro que nombran la clase del objeto
+  (`tipo_valvula`, `tipo_accesorio`, `tipo_tanque`…) listan exactamente los subtipos de su familia
+  (antes `tipo_valvula` no tenía valor para `reguladora_caudal` y `tipo_accesorio` ofrecía
+  `valvula_aire`); `importar plan` compara todo atributo de lista con su lista y el de clase con el
+  subtipo, y lo que no casa se importa tal cual con aviso. D71 (a), pendiente de ratificar.
 - **RD-B1 y RD-I1 hechos (03/12).** La vuelta del DXF propio ya no pierde la red a presión: el nudo
   con solo `cota_eje` vuelve (y el DXF lo inserta a esa cota, rótulo `CE`), los tramos se unen a sus
   extremos por código (`REDES|1|L` campos 9 y 10) y nunca por cercanía, el `sin_dato` del tramo viaja

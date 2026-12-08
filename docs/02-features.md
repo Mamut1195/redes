@@ -410,7 +410,7 @@ giro) en [docs/22](22-decisiones.md).
 | Despiece | `forma` por componente en las otras 28 recetas; citas largas en el inspector; densidad del catálogo en objetos sin pieza horneada (decisión del usuario) | RD-M7c, RD-M7d, F15-11d |
 | Piezas de respaldo | discrepancia `angulo` ↔ desviación del codo; medidas de dibujo que quedan; escenas que no muestran el respaldo | RD-I7d, RD-M10b, RD-I7e |
 | Piezas horneadas | revisión de cerca «¿se ve como SolidWorks?» de todas las piezas; niveles horneados por receta | RD-V1, F21-12b |
-| Registro | enumerados y unidades que no casan, valores por omisión muertos, familias que faltan | RD-M1, RD-M2, RD-M3, RD-M9 |
+| Registro | unidades que no casan, valores por omisión muertos, familias que faltan | RD-M2, RD-M3, RD-M9 |
 | Revisión en 3D | buscar por código, filtrar por estado y familia, chip `nodos`, Ctrl K | F18-01, F18-21 |
 | Revisión en 3D | botones de acta, reimportar, exportar, reabrir y aprobar el proyecto | F18-02 |
 | Revisión en 3D | rediseño de la pantalla (tema, árbol de la red, barra, inspector flotante, perfil fijo, brillo de selección) | F18-13…F18-20 |

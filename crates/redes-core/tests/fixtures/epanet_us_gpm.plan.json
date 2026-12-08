@@ -170,7 +170,7 @@
       "hasta": "J50",
       "cota_eje": 210.312,
       "attrs": {
-        "tipo_valvula": "reguladora",
+        "tipo_valvula": "reguladora_caudal",
         "diametro_nominal": 102,
         "consigna_caudal": 6.309
       }

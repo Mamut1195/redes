@@ -421,4 +421,15 @@ impl FamilyDef {
     pub fn can(&self, cap: u32) -> bool {
         self.caps & cap != 0
     }
+    /// The list attribute that names the object's kind (`tipo_valvula`…), which lists exactly
+    /// the family's subtypes (D71), so its value can be set against the subtype.
+    pub fn kind_attr(&self) -> Option<&AttrDef> {
+        self.attrs.iter().find(|a| match a.ty {
+            AttrType::Enum(values) => {
+                values.len() == self.types.len()
+                    && self.types.iter().all(|t| values.contains(&t.key))
+            }
+            _ => false,
+        })
+    }
 }

@@ -245,7 +245,7 @@
       "geometria": "point",
       "capacidades": ["hydraulic_edge", "attachable", "reportable"],
       "atributos": [
-        {"clave": "tipo_valvula", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["compuerta", "mariposa", "retencion", "aire", "purga", "reduccion_presion", "reguladora", "alivio", "flotador", "pie"], "requerido": true, "grupo": "general"},
+        {"clave": "tipo_valvula", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["compuerta", "mariposa", "retencion", "aire", "purga", "reduccion_presion", "sostenedora", "reguladora_caudal", "alivio", "flotador", "pie", "altitud", "guillotina", "pinch"], "requerido": true, "grupo": "general"},
         {"clave": "diametro_nominal", "etiqueta": "Diámetro nominal", "unidad": "mm", "tipo": "int", "requerido": true, "grupo": "hidraulico", "defecto": 200, "restricciones": [{"min": 50.0}, {"max": 3000.0}]},
         {"clave": "material", "etiqueta": "Material", "unidad": "none", "tipo": "text", "requerido": true, "grupo": "material", "defecto": "PVC"},
         {"clave": "presion_nominal", "etiqueta": "Presión nominal", "unidad": "mca", "tipo": "num", "grupo": "hidraulico", "defecto": 100.0},
@@ -303,7 +303,7 @@
       "geometria": "point",
       "capacidades": ["attachable", "reportable", "consumes_flow"],
       "atributos": [
-        {"clave": "tipo_llave", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["corporacion", "banqueta", "hidrante", "tapon"], "requerido": true, "grupo": "general"},
+        {"clave": "tipo_llave", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["corporacion", "banqueta", "pase", "tapon"], "requerido": true, "grupo": "general"},
         {"clave": "diametro_nominal", "etiqueta": "Diámetro nominal", "unidad": "mm", "tipo": "int", "requerido": true, "grupo": "hidraulico", "defecto": 200, "restricciones": [{"min": 50.0}, {"max": 3000.0}]},
         {"clave": "caudal_consumo", "etiqueta": "Caudal de consumo", "unidad": "lps", "tipo": "num", "grupo": "hidraulico"},
         {"clave": "presion_servicio", "etiqueta": "Presión de servicio", "unidad": "mca", "tipo": "num", "grupo": "hidraulico"},
@@ -331,7 +331,7 @@
       "geometria": "polygon",
       "capacidades": ["hydraulic_node", "structural", "reportable", "source"],
       "atributos": [
-        {"clave": "tipo_tanque", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["apoyado", "elevado", "enterrado", "cisterna", "contacto"], "requerido": true, "grupo": "general"},
+        {"clave": "tipo_tanque", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["apoyado_cilindrico", "apoyado_rectangular", "elevado", "enterrado", "semienterrado", "cisterna", "contacto", "crudo", "succion", "elevado_domiciliario"], "requerido": true, "grupo": "general"},
         {"clave": "volumen_util", "etiqueta": "Volumen útil", "unidad": "m3", "tipo": "num", "requerido": true, "grupo": "hidraulico", "restricciones": ["positivo"]},
         {"clave": "cota_piso", "etiqueta": "Cota de piso", "unidad": "m", "tipo": "num", "requerido": true, "grupo": "geometrico"},
         {"clave": "cota_nivel_max", "etiqueta": "Cota de nivel máximo", "unidad": "m", "tipo": "num", "requerido": true, "grupo": "hidraulico"},
@@ -390,7 +390,7 @@
       "capacidades": ["attachable", "reportable", "consumes_flow"],
       "atributos": [
         {"clave": "diametro_nominal", "etiqueta": "Diámetro nominal", "unidad": "mm", "tipo": "int", "requerido": true, "grupo": "hidraulico", "defecto": 200, "restricciones": [{"min": 50.0}, {"max": 3000.0}]},
-        {"clave": "tipo_medidor", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["domiciliario", "macromedidor", "electromagnetico", "ultrasonico"], "requerido": true, "grupo": "general"},
+        {"clave": "tipo_medidor", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["chorro_multiple", "volumetrico", "woltman", "electromagnetico", "ultrasonico", "insercion", "compuesto"], "requerido": true, "grupo": "general"},
         {"clave": "caudal_nominal", "etiqueta": "Caudal nominal", "unidad": "lps", "tipo": "num", "grupo": "hidraulico"},
         {"clave": "estado", "etiqueta": "Estado", "unidad": "none", "tipo": "text", "grupo": "operacion", "defecto": "proyecto"},
         {"clave": "longitud_total", "etiqueta": "Longitud total", "unidad": "m", "tipo": "num", "grupo": "general"},
@@ -451,7 +451,7 @@
       "geometria": "point",
       "capacidades": ["hydraulic_node", "excavatable", "structural", "reportable"],
       "atributos": [
-        {"clave": "tipo_camara", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["desarenadora", "reunion", "carga", "quiebre", "valvulas", "medicion"], "requerido": true, "grupo": "general"},
+        {"clave": "tipo_camara", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["desarenadora", "reunion", "inspeccion_rectangular", "bombeo_seco", "tanque_tormenta"], "requerido": true, "grupo": "general"},
         {"clave": "diametro_interior", "etiqueta": "Diámetro interior", "unidad": "m", "tipo": "num", "requerido": true, "grupo": "estructural", "defecto": 1.5},
         {"clave": "cota_solera", "etiqueta": "Cota de solera", "unidad": "m", "tipo": "num", "requerido": true, "grupo": "geometrico"},
         {"clave": "estado", "etiqueta": "Estado", "unidad": "none", "tipo": "text", "grupo": "operacion", "defecto": "proyecto"},
@@ -570,7 +570,7 @@
       "capacidades": ["hydraulic_edge", "excavatable", "reportable"],
       "atributos": [
         {"clave": "diametro_nominal", "etiqueta": "Diámetro nominal", "unidad": "mm", "tipo": "int", "requerido": true, "grupo": "hidraulico", "defecto": 200, "restricciones": [{"min": 50.0}, {"max": 3000.0}]},
-        {"clave": "tipo_sifon", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["invertido", "normal", "cruce"], "requerido": true, "grupo": "general"},
+        {"clave": "tipo_sifon", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["invertido", "normal", "cruce", "lavador"], "requerido": true, "grupo": "general"},
         {"clave": "desnivel", "etiqueta": "Desnivel", "unidad": "m", "tipo": "num", "grupo": "hidraulico"},
         {"clave": "estado", "etiqueta": "Estado", "unidad": "none", "tipo": "text", "grupo": "operacion", "defecto": "proyecto"},
         {"clave": "numero_conductos", "etiqueta": "Número conductos", "unidad": "none", "tipo": "int", "grupo": "general"},
@@ -596,7 +596,7 @@
       "geometria": "point",
       "capacidades": ["hydraulic_node", "structural", "reportable", "source"],
       "atributos": [
-        {"clave": "tipo_captacion", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["manantial", "pozo_profundo", "galeria", "toma_rio"], "requerido": true, "grupo": "general"},
+        {"clave": "tipo_captacion", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["manantial_ladera", "manantial_fondo", "pozo_profundo", "pozo_somero", "galeria_filtrante", "toma_directa", "toma_flotante", "pozo_radial"], "requerido": true, "grupo": "general"},
         {"clave": "caudal_concesionado", "etiqueta": "Caudal concesionado", "unidad": "lps", "tipo": "num", "requerido": true, "grupo": "hidraulico", "restricciones": ["positivo"]},
         {"clave": "cota", "etiqueta": "Cota", "unidad": "m", "tipo": "num", "requerido": true, "grupo": "geometrico"},
         {"clave": "estado", "etiqueta": "Estado", "unidad": "none", "tipo": "text", "grupo": "operacion", "defecto": "proyecto"},
@@ -655,7 +655,7 @@
       "geometria": "polygon",
       "capacidades": ["hydraulic_node", "structural", "reportable", "source"],
       "atributos": [
-        {"clave": "tipo_planta", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["ptap", "ptar", "laguna", "desalinizadora"], "requerido": true, "grupo": "general"},
+        {"clave": "tipo_planta", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["ptap_convencional", "ptap_compacta", "ptap_filtracion_directa", "ptar_lodos_activos", "ptar_laguna", "ptar_uasb", "desalinizadora", "ptap_remocion_hierro_manganeso", "ptap_ablandamiento", "ptar_primario"], "requerido": true, "grupo": "general"},
         {"clave": "caudal_diseno", "etiqueta": "Caudal de diseño", "unidad": "lps", "tipo": "num", "requerido": true, "grupo": "hidraulico"},
         {"clave": "estado", "etiqueta": "Estado", "unidad": "none", "tipo": "text", "grupo": "operacion", "defecto": "proyecto"},
         {"clave": "numero_unidades", "etiqueta": "Número unidades", "unidad": "none", "tipo": "int", "grupo": "general"},
@@ -732,7 +732,7 @@
       "atributos": [
         {"clave": "diametro_nominal", "etiqueta": "Diámetro nominal", "unidad": "mm", "tipo": "int", "requerido": true, "grupo": "hidraulico", "defecto": 200, "restricciones": [{"min": 50.0}, {"max": 3000.0}]},
         {"clave": "material", "etiqueta": "Material", "unidad": "none", "tipo": "text", "requerido": true, "grupo": "material", "defecto": "PVC"},
-        {"clave": "tipo_accesorio", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["codo", "tee", "reduccion", "union", "tapon", "cruz", "valvula_aire"], "requerido": true, "grupo": "general"},
+        {"clave": "tipo_accesorio", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["codo", "curva", "tee", "cruz", "reduccion", "ampliacion", "union", "tapon", "brida", "collarin", "silla"], "requerido": true, "grupo": "general"},
         {"clave": "angulo", "etiqueta": "Ángulo", "unidad": "deg", "tipo": "num", "grupo": "general", "defecto": 90.0},
         {"clave": "perdida_local_k", "etiqueta": "Coef. de pérdida local K", "unidad": "none", "tipo": "num", "grupo": "hidraulico"},
         {"clave": "estado", "etiqueta": "Estado", "unidad": "none", "tipo": "text", "grupo": "operacion", "defecto": "proyecto"},
@@ -982,7 +982,7 @@
       "geometria": "point",
       "capacidades": ["reportable"],
       "atributos": [
-        {"clave": "tipo_receptor", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["rio", "quebrada", "lago", "mar", "canal", "terreno"], "requerido": true, "grupo": "general"},
+        {"clave": "tipo_receptor", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["rio", "quebrada", "estero", "mar", "lago", "canal", "terreno"], "requerido": true, "grupo": "general"},
         {"clave": "nombre", "etiqueta": "Nombre", "unidad": "none", "tipo": "text", "grupo": "general"},
         {"clave": "cota_media", "etiqueta": "Cota media del agua", "unidad": "m", "tipo": "num", "grupo": "geometrico"},
         {"clave": "ancho", "etiqueta": "Ancho", "unidad": "m", "tipo": "num", "grupo": "general"},
@@ -1013,7 +1013,7 @@
       "atributos": [
         {"clave": "diametro_nominal", "etiqueta": "Diámetro nominal", "unidad": "mm", "tipo": "int", "requerido": true, "grupo": "hidraulico", "defecto": 200, "restricciones": [{"min": 50.0}, {"max": 3000.0}]},
         {"clave": "volumen_hormigon", "etiqueta": "Volumen de hormigón", "unidad": "m3", "tipo": "num", "grupo": "estructural"},
-        {"clave": "tipo_anclaje", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["codo", "tee", "terminal", "reduccion"], "grupo": "general"},
+        {"clave": "tipo_anclaje", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["codo", "tee", "tapon", "reduccion"], "grupo": "general"},
         {"clave": "angulo", "etiqueta": "Ángulo", "unidad": "deg", "tipo": "num", "grupo": "general"},
         {"clave": "largo", "etiqueta": "Largo", "unidad": "m", "tipo": "num", "grupo": "general"},
         {"clave": "dn_salida", "etiqueta": "Dn salida", "unidad": "none", "tipo": "num", "grupo": "general"}
@@ -1060,7 +1060,7 @@
       "geometria": "point",
       "capacidades": ["reportable"],
       "atributos": [
-        {"clave": "tipo_cruce", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["rio", "via", "otra_red", "aereo", "subfluvial"], "requerido": true, "grupo": "general"},
+        {"clave": "tipo_cruce", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["rio", "quebrada", "via", "ferrocarril", "otra_red", "electrica", "telecom", "gas", "aereo", "subfluvial", "hinca"], "requerido": true, "grupo": "general"},
         {"clave": "longitud_cruce", "etiqueta": "Longitud del cruce", "unidad": "m", "tipo": "num", "grupo": "geometrico"},
         {"clave": "requiere_encamisado", "etiqueta": "Requiere encamisado", "unidad": "none", "tipo": "bool", "grupo": "estructural"},
         {"clave": "profundidad_minima", "etiqueta": "Profundidad mínima", "unidad": "m", "tipo": "num", "grupo": "general"},
@@ -1097,7 +1097,7 @@
       "capacidades": ["reportable"],
       "atributos": [
         {"clave": "cota", "etiqueta": "Cota", "unidad": "m", "tipo": "num", "requerido": true, "grupo": "geometrico"},
-        {"clave": "tipo_hito", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["bm", "punto_control", "sondeo"], "grupo": "general"},
+        {"clave": "tipo_hito", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["bm", "punto_control", "sondeo", "calicata", "aforo", "senalizacion"], "grupo": "general"},
         {"clave": "descripcion", "etiqueta": "Descripción", "unidad": "none", "tipo": "text", "grupo": "general"},
         {"clave": "altura", "etiqueta": "Altura", "unidad": "m", "tipo": "num", "grupo": "general"},
         {"clave": "lado_placa", "etiqueta": "Lado placa", "unidad": "mm", "tipo": "num", "grupo": "general"},
@@ -1396,7 +1396,7 @@
       "geometria": "point",
       "capacidades": ["hydraulic_edge", "attachable", "reportable"],
       "atributos": [
-        {"clave": "tipo_desinfectante", "etiqueta": "Desinfectante", "unidad": "none", "tipo": "enum", "valores": ["hipoclorito_sodio", "hipoclorito_calcio", "cloro_gas", "uv", "ozono"], "requerido": true, "grupo": "general"},
+        {"clave": "tipo_desinfectante", "etiqueta": "Desinfectante", "unidad": "none", "tipo": "enum", "valores": ["hipoclorito_sodio", "hipoclorito_calcio", "cloro_gas", "electrocloracion", "uv", "ozono"], "requerido": true, "grupo": "general"},
         {"clave": "diametro_conexion", "etiqueta": "Diámetro de conexión", "unidad": "mm", "tipo": "num", "requerido": true, "grupo": "hidraulico"},
         {"clave": "capacidad_tanque", "etiqueta": "Capacidad del tanque", "unidad": "m3", "tipo": "num", "grupo": "geometrico"},
         {"clave": "numero_bombas", "etiqueta": "Número de bombas", "unidad": "none", "tipo": "int", "grupo": "general"},

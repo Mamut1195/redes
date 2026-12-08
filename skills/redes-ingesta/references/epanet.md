@@ -50,7 +50,7 @@ plan, lee `plan.md`.
 | `PUMP` | `agua.bombeo:booster_en_linea` (o la estación que diga el usuario), en la planta de `Node1` | la cota de `Node1` en el mismo campo (`cota_eje`) si la tiene; `attrs.potencia_unitaria` (kW) si hay `POWER`; `desde = Node1`, `hasta = Node2`. Sin arco |
 | `VALVE` `PRV` | `agua.valvula:reduccion_presion`, en `Node1` | `cota_eje` de `Node1`, `desde = Node1`, `hasta = Node2`, `attrs.tipo_valvula = "reduccion_presion"`, `diametro_nominal` (mm), `consigna_presion` (m) |
 | `VALVE` `PSV` | `agua.valvula:sostenedora` | `consigna_presion` |
-| `VALVE` `FCV` | `agua.valvula:reguladora_caudal` | `tipo_valvula = "reguladora"`, `consigna_caudal` (L/s) |
+| `VALVE` `FCV` | `agua.valvula:reguladora_caudal` | `tipo_valvula = "reguladora_caudal"`, `consigna_caudal` (L/s) |
 | `VALVE` `TCV`, `PBV`, `GPV`, `PCV` | sin equivalente directo: pregunta (una `TCV` suele ser una compuerta o mariposa estrangulada) | — |
 
 **Dispositivos de enlace.** Bombas y válvulas son enlaces en EPANET y nodos en Redes: se ubican

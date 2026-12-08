@@ -5182,6 +5182,33 @@ $mutaciones = @(
         Destino = "contrato"
         Prueba = "biblioteca_aplicar_no_mueve_los_vertices_del_diseno"
         Que = "leer biblioteca.json desde otra carpeta que la del proyecto en la CLI (F15-14e)"
+    },
+    @{
+        Nombre = "registro-tipo-valvula-sin-un-subtipo"
+        Archivo = "crates/redes-core/data/familias.json"
+        Patron = '"altitud", "guillotina", "pinch"\], "requerido": true'
+        Reemplazo = '"altitud", "guillotina"], "requerido": true'
+        Prueba = "every_list_naming_the_kind_lists_exactly_the_subtypes"
+        Paquete = "redes-core"
+        Que = "dejar tipo_valvula sin el subtipo pinch (RD-M1)"
+    },
+    @{
+        Nombre = "ingesta-lista-sin-comprobar"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'if !lista\.contains\(&text\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "list_attributes_are_checked_against_the_registry_and_the_subtype"
+        Paquete = "redes-core"
+        Que = "importar un valor fuera de la lista de la familia sin avisar (RD-M1)"
+    },
+    @{
+        Nombre = "ingesta-tipo-sin-contrastar-con-subtipo"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = '\} else if kind == Some\(key\.as_str\(\)\) && text != subtipo \{'
+        Reemplazo = '} else if false {'
+        Prueba = "list_attributes_are_checked_against_the_registry_and_the_subtype"
+        Paquete = "redes-core"
+        Que = "no avisar cuando el tipo declarado contradice el subtipo (RD-M1)"
     }
 )
 

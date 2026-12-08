@@ -62,6 +62,40 @@ mod tests {
         assert!(repetidos.is_empty(), "atributos repetidos: {repetidos:?}");
     }
 
+    /// Lists that name something other than the kind, though some values look like subtypes:
+    /// the section shape and the network a connection serves (D71).
+    const LISTS_THAT_ARE_NOT_THE_KIND: [&str; 2] = ["seccion", "tipo_acometida"];
+
+    /// RD-M1, D71: a list that shares a value with the family's subtypes names the object's kind,
+    /// so it lists exactly those subtypes; before, `tipo_valvula` had no value for a
+    /// `reguladora_caudal` valve and `tipo_accesorio` offered a `valvula_aire` no subtype draws.
+    #[test]
+    fn every_list_naming_the_kind_lists_exactly_the_subtypes() {
+        let mut mismatched = Vec::new();
+        for f in families() {
+            for a in &f.attrs {
+                let AttrType::Enum(values) = a.ty else {
+                    continue;
+                };
+                let names_a_subtype = values.iter().any(|v| f.ty(v).is_some());
+                if !names_a_subtype || LISTS_THAT_ARE_NOT_THE_KIND.contains(&a.key) {
+                    continue;
+                }
+                if f.kind_attr().map(|k| k.key) != Some(a.key) {
+                    mismatched.push(format!("{}.{}", f.key, a.key));
+                }
+            }
+        }
+        assert!(
+            mismatched.is_empty(),
+            "listas que no casan con los subtipos: {mismatched:?}"
+        );
+        assert_eq!(
+            family("agua.valvula").and_then(|f| f.kind_attr()).map(|a| a.key),
+            Some("tipo_valvula")
+        );
+    }
+
     #[test]
     fn las_tuberias_declaran_di_de_espesor_y_sdr() {
         for k in ["saneamiento.tuberia", "agua.tuberia"] {

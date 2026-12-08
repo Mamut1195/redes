@@ -867,7 +867,39 @@ fn opciones(familia: &str, attr: &str) -> Option<&'static [&'static str]> {
     }
 }
 
-/// Vértices del plan: todos `[E,N,Z]`, todos `[E,N]` o error.
+/// RD-M1, D71: every list attribute the plan declares is checked against the family's list, and
+/// the one naming the kind against the subtype. What does not match is kept as declared and
+/// reported: it is a discrepancy of the source, not something to correct.
+fn warn_list_attrs(
+    object: &str,
+    familia: &str,
+    subtipo: &str,
+    attrs: &BTreeMap<String, Value>,
+    rep: &mut ImportReport,
+) {
+    let Some(def) = crate::families::family(familia) else {
+        return;
+    };
+    let kind = def.kind_attr().map(|a| a.key);
+    for (key, value) in attrs {
+        let Some(lista) = opciones(familia, key) else {
+            continue;
+        };
+        let text = value.as_str().unwrap_or_default();
+        if !lista.contains(&text) {
+            rep.avisos.push(format!(
+                "{object}: attrs.{key} = {} no está en la lista de {familia} ({}); se importa tal cual",
+                serde_json::to_string(value).unwrap_or_default(),
+                lista.join(", ")
+            ));
+        } else if kind == Some(key.as_str()) && text != subtipo {
+            rep.avisos.push(format!(
+                "{object}: attrs.{key} = «{text}» y el subtipo «{subtipo}» no dicen lo mismo; se importan tal cual"
+            ));
+        }
+    }
+}
+
 /// Where a plan link's heights come from, to tell their reference (D27).
 struct LinkHeights<'a> {
     declared: Option<&'a str>,
@@ -1208,14 +1240,16 @@ fn plan_node<'a>(
     if let Some(z) = cota_eje {
         ds.insert("cota_eje".to_string(), dato_m(*z, fuente_plan));
     }
+    let ty = if subtipo.is_empty() {
+        default_subtype(familia)
+    } else {
+        subtipo.clone()
+    };
+    warn_list_attrs(&format!("nodo {codigo}"), familia, &ty, attrs, rep);
     let node = Node {
         id: ElementId::new(0, 0),
         family: familia.clone(),
-        ty: if subtipo.is_empty() {
-            default_subtype(familia)
-        } else {
-            subtipo.clone()
-        },
+        ty,
         code: if codigo.is_empty() {
             p.next_code(familia)
         } else {
@@ -1450,6 +1484,7 @@ fn plan_link<'a>(
         } else {
             subtipo.clone()
         };
+        warn_list_attrs(&format!("arco {codigo}"), familia, &ty, attrs, rep);
         let reference = link_height_reference(LinkHeights {
             declared: referencia_z.as_deref(),
             pressure: crate::topology::es_a_presion(familia, &ty),
@@ -2547,6 +2582,66 @@ mod tests {
             p.fuentes[0].importado_en, "2026-12-07",
             "the caller's clock"
         );
+    }
+
+    /// RD-M1, D71: a list value outside the family's list, and a kind that contradicts the
+    /// subtype, are reported and kept as declared; one that matches says nothing.
+    #[test]
+    fn list_attributes_are_checked_against_the_registry_and_the_subtype() {
+        let valve = |code: &str, attrs: serde_json::Value| {
+            serde_json::json!({ "tipo": "nodo", "codigo": code, "familia": "agua.valvula",
+                "subtipo": "reguladora_caudal", "e": 760000.0, "n": 9796000.0, "cota": 2498.5,
+                "attrs": attrs })
+        };
+        let plan = serde_json::json!({
+            "schema": "redes.plan/1",
+            "proyecto": { "nombre": "Prueba", "crs": "EPSG:32717" },
+            "objetos": [
+                valve("V1", serde_json::json!({ "tipo_valvula": "reguladora_caudal" })),
+                valve("V2", serde_json::json!({ "tipo_valvula": "reguladora" })),
+                valve("V3", serde_json::json!({ "tipo_valvula": "compuerta" })),
+                valve("V4", serde_json::json!({ "estado_operacion": "entreabierta" })),
+            ]
+        });
+        let mut p = Project::new("x", "EPSG:32717");
+        let rep = import_plan_text(
+            &mut p,
+            &crate::sources::FuentesMemoria::default(),
+            &plan.to_string(),
+            Path::new("p.json"),
+            &SourceCrs::default(),
+        )
+        .unwrap();
+        assert_eq!(rep.nodos, 4, "nothing is left out: {:?}", rep.descartados);
+        let about = |code: &str| {
+            rep.avisos
+                .iter()
+                .filter(|a| a.starts_with(&format!("nodo {code}: attrs.")))
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        assert!(about("V1").is_empty(), "{:?}", about("V1"));
+        assert!(
+            about("V2")
+                .iter()
+                .any(|a| a.contains("attrs.tipo_valvula = \"reguladora\" no está en la lista")),
+            "{:?}",
+            about("V2")
+        );
+        assert!(
+            about("V3")
+                .iter()
+                .any(|a| a.contains("y el subtipo «reguladora_caudal» no dicen lo mismo")),
+            "{:?}",
+            about("V3")
+        );
+        assert!(
+            about("V4").iter().any(|a| a.contains("attrs.estado_operacion")),
+            "{:?}",
+            about("V4")
+        );
+        let v2 = p.node_by_code("V2").unwrap();
+        assert_eq!(v2.attrs["tipo_valvula"], Value::Text("reguladora".into()));
     }
 
     /// D10: solo `redes.plan/1`. Un `/2` o uno futuro dan `E_FMT_VERSION` y no tocan el proyecto;
