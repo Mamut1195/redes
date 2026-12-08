@@ -769,6 +769,8 @@ Por dónde seguir:
    ↑ ↓ 5°) y el aviso de Foco lo dice con la misma constante; `--seleccion <código>` selecciona un
    nodo o tramo en cualquier escena (después de ella) y un código que no existe corta con salida 2
    sin captura. Sin decisión nueva (D66 sigue libre).
+   F18-03d (07/12): una cota se escribe igual en todo el inspector, al milímetro (`3028.570 m`,
+   `api::inspector::elevation`); los demás números, como se declararon. **D65 pendiente de ratificar**.
 6. Al cerrar cada jornada, poner al día docs/02.
 
 

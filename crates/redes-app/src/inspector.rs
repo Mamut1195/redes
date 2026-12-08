@@ -50,10 +50,10 @@ fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
         .child(kv("E", format!("{:.3}", n.pos.x)))
         .child(kv("N", format!("{:.3}", n.pos.y)))
         .children(latitude_longitude_rows(&s.project, n.pos))
-        .child(kv("cota terreno", metros(n.cota_terreno(), 3)))
+        .child(kv("cota terreno", elevation(n.cota_terreno())))
         .children(survey_density_row(s, n.pos))
-        .child(kv("cota tapa", metros(n.cota_tapa(), 3)))
-        .child(kv("cota solera", metros(n.cota_solera(), 3)))
+        .child(kv("cota tapa", elevation(n.cota_tapa())))
+        .child(kv("cota solera", elevation(n.cota_solera())))
         .child(kv("altura", metros(n.altura_dato(), 2)))
         .child(kv("diámetro", inner_diameter_text(n)))
         .children(drawing_note_rows(&s.project, n))
@@ -75,6 +75,12 @@ fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
         }
     }
     attribute_rows(api::inspector::node_attributes(&s.project, n), right)
+}
+
+/// An elevation as the inspector writes it everywhere (D65), or `—`.
+fn elevation(z: Option<f64>) -> String {
+    z.map(api::inspector::elevation)
+        .unwrap_or_else(|| redes_core::api::SIN_DATO.to_string())
 }
 
 /// Approve and observe buttons, and nothing else: the review does not edit the design.
@@ -255,8 +261,8 @@ fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
                 .color(DIM)
                 .wrap(),
         )
-        .child(kv("cota inicial", metros(cotas.map(|c| c.0), 3)))
-        .child(kv("cota final", metros(cotas.map(|c| c.1), 3)))
+        .child(kv("cota inicial", elevation(cotas.map(|c| c.0))))
+        .child(kv("cota final", elevation(cotas.map(|c| c.1))))
         .child(kv(
             "referencia de Z",
             l.height_reference.as_ref().map_or_else(

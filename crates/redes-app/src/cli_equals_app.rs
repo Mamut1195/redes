@@ -673,7 +673,8 @@ fn the_inspector_lists_every_attribute_of_a_manhole_and_a_pipe_like_the_cli() {
     );
     let row = cli(&manhole);
     let invert = row["cota_solera"].as_f64().unwrap();
-    assert_eq!(shown(&rt, "attr-cota_solera"), format!("{invert} m"));
+    let geometry_text = api::inspector::elevation(invert);
+    assert_eq!(shown(&rt, "attr-cota_solera"), geometry_text);
 
     let rt = inspector_of(&path, &pipe);
     let l = p.link_by_code(&pipe).unwrap();

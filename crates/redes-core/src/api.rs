@@ -80,7 +80,8 @@ pub mod cantidades {
 pub mod inspector {
     pub use crate::object_sheet::{
         DECLARED_LENGTH, FROM_DECLARED_VERTICES_3D, FROM_DECLARED_VERTICES_PLAN, SOME_DELIVERY,
-        SheetRow, delivery_source, link_attributes, link_fields, link_lengths, node_attributes,
+        SheetRow, delivery_source, elevation, link_attributes, link_fields, link_lengths,
+        node_attributes,
     };
 }
 

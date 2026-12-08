@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use crate::families::{AttrDef, Value, family};
+use crate::families::{AttrDef, Unit, Value, family};
 use crate::model::{DECLARED_LENGTH_KEY, Dato, LENGTH_KEY, Link, Node, Project, SIN_DATO};
 
 /// One line of the sheet. `value` carries its unit; `None` when the delivery did not bring it.
@@ -102,7 +102,7 @@ fn attribute_rows(
         .iter()
         .map(|a| {
             let value = match field(a.key) {
-                Some(stored) => stored.map(|v| with_unit(&number(v), a)),
+                Some(stored) => stored.map(|v| number_with_unit(v, a)),
                 None => attrs.get(a.key).map(|v| value_with_unit(v, a)),
             };
             row(a.key, a.label, value, &source)
@@ -129,9 +129,30 @@ fn row(key: &str, label: &str, value: Option<String>, source: &str) -> SheetRow 
 
 fn value_with_unit(v: &Value, a: &AttrDef) -> String {
     match v {
-        Value::Num(_) | Value::Int(_) => with_unit(&plain(v), a),
+        Value::Num(x) => number_with_unit(*x, a),
+        Value::Int(i) if is_elevation(a) => elevation(*i as f64),
+        Value::Int(_) => with_unit(&plain(v), a),
         _ => plain(v),
     }
+}
+
+fn number_with_unit(x: f64, a: &AttrDef) -> String {
+    if is_elevation(a) {
+        elevation(x)
+    } else {
+        with_unit(&number(x), a)
+    }
+}
+
+/// An attribute that is an elevation: a `cota…` in metres (D65).
+fn is_elevation(a: &AttrDef) -> bool {
+    a.unit == Unit::M && a.key.starts_with("cota")
+}
+
+/// An elevation to the millimetre, `3028.570 m`: the one form the inspector writes an elevation
+/// in, in «Geometría», in «Atributos» and in the link's inverts (D65).
+pub fn elevation(z: f64) -> String {
+    format!("{z:.3} m")
 }
 
 fn with_unit(number: &str, a: &AttrDef) -> String {
@@ -163,7 +184,7 @@ fn number(x: f64) -> String {
 pub fn link_fields(p: &Project, l: &Link) -> Vec<SheetRow> {
     let source = delivery_source(p);
     let code_of = |id| p.node(id).map(|n| n.code.clone());
-    let metres = |z: Option<f64>| z.map(|z| format!("{z:.3} m"));
+    let metres = |z: Option<f64>| z.map(elevation);
     [
         ("desde", "desde", code_of(l.from)),
         ("hasta", "hasta", code_of(l.to)),
@@ -376,6 +397,30 @@ mod tests {
         assert_eq!(rows[3].value.as_deref(), Some("2500.500 m"));
         assert_eq!(rows[4].value, None);
         assert_eq!(rows[4].source, None);
+    }
+
+    #[test]
+    fn an_elevation_is_written_to_the_millimetre_like_the_geometry_and_other_numbers_as_declared() {
+        let p = chain();
+        let mut n = a_manhole(&p);
+        n.z_invert = 3028.57;
+        n.attrs.insert("espesor_pared".into(), Value::Num(0.15));
+        let rows = node_attributes(&p, &n);
+        let by_key = |k: &str| rows.iter().find(|r| r.key == k).unwrap();
+        assert_eq!(by_key("cota_solera").value.as_deref(), Some("3028.570 m"));
+        assert_eq!(
+            by_key("cota_solera").value,
+            n.cota_solera().map(elevation),
+            "the same text as «Geometría»"
+        );
+        assert_eq!(by_key("espesor_pared").value.as_deref(), Some("0.15 m"));
+        let def = family(&n.family).unwrap();
+        let tapa = def.attr("cota_tapa").unwrap();
+        assert_eq!(value_with_unit(&Value::Int(3027), tapa), "3027.000 m");
+        assert_eq!(value_with_unit(&Value::Num(3030.5), tapa), "3030.500 m");
+        let wall = def.attr("espesor_pared").unwrap();
+        assert_eq!(value_with_unit(&Value::Int(2), wall), "2 m");
+        assert_eq!(elevation(2.0), "2.000 m");
     }
 
     #[test]

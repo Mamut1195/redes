@@ -4021,6 +4021,24 @@ $mutaciones = @(
         Que = "quitar al título del inspector la clave que busca --tree (F18-05)"
     }
     @{
+        Nombre = "inspector-cota-sin-ceros"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
+        Patron = 'if is_elevation\(a\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "an_elevation_is_written_to_the_millimetre_like_the_geometry_and_other_numbers_as_declared"
+        Paquete = "redes-core"
+        Que = "escribir una cota en «Atributos» sin los ceros que lleva en «Geometría» (F18-03d, D65)"
+    }
+    @{
+        Nombre = "inspector-todo-metro-es-cota"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
+        Patron = 'a\.unit == Unit::M && a\.key\.starts_with\("cota"\)'
+        Reemplazo = 'a.unit == Unit::M'
+        Prueba = "an_elevation_is_written_to_the_millimetre_like_the_geometry_and_other_numbers_as_declared"
+        Paquete = "redes-core"
+        Que = "escribir al milímetro cualquier medida en metros, no solo las cotas (F18-03d, D65)"
+    }
+    @{
         Nombre = "peso-sin-fuente-de-densidad"
         Archivo = "crates/redes-core/src/cantidades.rs"
         Patron = 'if d\.fuente\.trim\(\)\.is_empty\(\) \{'
