@@ -346,9 +346,7 @@ fn every_intake_structure_of_the_chain_demo_has_the_data_to_bake() {
                 .recipe
                 .params_for_node(&p, n)
                 .unwrap_or_else(|m| panic!("{} {}: missing {m:?}", pilot.recipe, n.code));
-            for d in n.datos.values() {
-                assert_eq!(d.fuente, redes_core::demo_cadena::DEMO_SOURCE, "{}", n.code);
-            }
+            assert!(n.datos.is_empty(), "{}: {:?}", n.code, n.datos.keys());
         }
     }
     let intake = p.node_by_code("BC-001").unwrap();
@@ -371,7 +369,7 @@ fn a_level_without_the_object_invert_is_missing_not_filled_in() {
     );
     let mut intake = p.node_by_code("BC-001").unwrap().clone();
     intake.attrs.remove("cota_cresta");
-    intake.datos.remove("altura_ventana");
+    intake.attrs.remove("altura_ventana");
     assert_eq!(
         weir.recipe.params_for_node(&p, &intake).unwrap_err(),
         vec!["altura_ventana".to_string(), "cota_cresta".to_string()]

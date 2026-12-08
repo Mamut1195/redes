@@ -2243,7 +2243,7 @@ mod tests {
         assert_eq!(set["system"], Json::from("saneamiento"));
         assert_eq!(
             set["wall_thickness_m"],
-            Json::from(sewer.datos["espesor_pared"].valor)
+            Json::from(sewer.num("espesor_pared").unwrap())
         );
         let water = p.link_by_code("TB-003").unwrap();
         assert!(r.recipe.applies_to_link(water), "otras_familias");
@@ -2267,7 +2267,7 @@ mod tests {
             "declared, in mm"
         );
 
-        l.datos.remove("espesor_pared");
+        l.attrs.remove("espesor_pared");
         l.sin_dato.push(DIAMETRO_NOMINAL.into());
         l.d_mm = 0;
         l.attrs.remove("diametro_interior");
@@ -3410,7 +3410,7 @@ mod tests {
         );
         assert_eq!(
             set["wall_thickness_m"],
-            Json::from(l.datos["espesor_pared"].valor)
+            Json::from(l.num("espesor_pared").unwrap())
         );
         assert!(set["segment_length_m"].is_object(), "the shape table");
         let spec = &set["specification"];

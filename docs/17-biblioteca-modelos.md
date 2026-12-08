@@ -652,8 +652,9 @@ medidas no cambian; la norma de cada usuario se conectará con `redes.norma/1` (
 
 ### 12.6 Demo y pruebas
 
-- `redes proyecto cadena`: los 18 pozos declaran `espesor_pared` = 0,15 m como `Dato` con fuente
-  «demo: dato de ejemplo, no de un diseño» y `material` = `hormigon`, así que se hornean todos. Los
+- `redes proyecto cadena`: los 18 pozos declaran `espesor_pared` = 0,15 m y `material` = `hormigon`
+  como atributos de su familia (F18-03f; los tramos y las unidades de planta, también, F18-03g), así
+  que se hornean todos. Los
   12 pozos de la zona de agua no tienen tramos (sin anclas, avisado); los 6 del colector llevan su
   entrada y su salida.
 - Pieza piloto versionada: `tools/blender/piloto/piloto.json` (tres tramos: dos entradas DN 200 y 160 y

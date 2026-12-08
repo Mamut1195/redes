@@ -14,8 +14,8 @@ use crate::error::RedesError;
 use crate::families::Value;
 use crate::geom::{P2, P3};
 use crate::model::{
-    Dato, DeclaredHeightReference, ElementId, EstadoObjeto, EstadoProyecto, Fuente,
-    HeightReference, Link, Node, Project,
+    DeclaredHeightReference, ElementId, EstadoObjeto, EstadoProyecto, Fuente, HeightReference,
+    Link, Node, Project,
 };
 use crate::redes_err;
 use crate::terrain::{Terrain, VerticalDatum};
@@ -223,11 +223,12 @@ fn add_pipe(
                 "material".to_string(),
                 Value::Text(pipe.material.to_string()),
             ),
+            (
+                "espesor_pared".to_string(),
+                Value::Num(demo_pipe_wall_m(pipe.material, pipe.dn)),
+            ),
         ]),
-        datos: BTreeMap::from([(
-            "espesor_pared".to_string(),
-            demo_datum(demo_pipe_wall_m(pipe.material, pipe.dn), "m"),
-        )]),
+        datos: BTreeMap::new(),
         estado: EstadoObjeto::Pendiente,
         observaciones: Vec::new(),
         cota_solera_inicio: start_invert,
@@ -304,7 +305,7 @@ fn declare_demo_manhole_wall(p: &mut Project, code: &str) -> Result<(), RedesErr
 }
 
 /// The intake numbers the recipes take as design data (F17-06) and the demo plan lacks: window
-/// height, wall and slab thickness and material. Each one says it is demo data.
+/// height, wall and slab thickness, in metres like their family attributes.
 const DEMO_INTAKE_DATA: &[(&str, &[(&str, f64)])] = &[
     ("BC-001", &[("altura_ventana", 0.5), ("espesor_muro", 0.3)]),
     ("DZ-001", &[("espesor_muro", 0.25)]),
@@ -316,7 +317,7 @@ fn declare_demo_intake_data(p: &mut Project) -> Result<(), RedesError> {
     for (code, data) in DEMO_INTAKE_DATA {
         let n = demo_node_by_code(p, code)?;
         for (key, value) in *data {
-            n.datos.insert((*key).into(), demo_datum(*value, "m"));
+            n.attrs.insert((*key).into(), Value::Num(*value));
         }
         n.attrs
             .insert("material".into(), Value::Text("hormigon".into()));
@@ -324,34 +325,26 @@ fn declare_demo_intake_data(p: &mut Project) -> Result<(), RedesError> {
     Ok(())
 }
 
-/// A demo number a recipe needs and the demo did not declare (F17-07): it says it is demo data.
-fn demo_datum(valor: f64, unidad: &str) -> Dato {
-    Dato {
-        valor,
-        unidad: unidad.into(),
-        fuente: DEMO_SOURCE.into(),
-    }
-}
-
 /// Makes a demo treatment unit bakeable by its plant recipe (F17-07): its invert is its declared
 /// floor (`floor_key`, as a plan import reads `cota_fondo`), its wall thickness and material are
-/// declared, and `extra` adds the other design data the recipe asks for.
+/// declared, and `extra` adds the other design data the recipe asks for. Each number is an
+/// attribute of the unit's family in the registry's unit, where a delivery declares it and the
+/// inspector shows it (F18-03g): as a `Dato` it showed as imported data and `—` as attribute.
 fn declare_demo_plant_unit(
     p: &mut Project,
     code: &str,
     floor_key: &str,
     wall_thickness_m: f64,
-    extra: &[(&str, f64, &str)],
+    extra: &[(&str, Value)],
 ) -> Result<(), RedesError> {
     let n = demo_node_by_code(p, code)?;
-    n.datos
-        .insert("espesor_pared".into(), demo_datum(wall_thickness_m, "m"));
-    for (key, valor, unidad) in extra {
-        n.datos.insert((*key).into(), demo_datum(*valor, unidad));
+    n.attrs
+        .insert("espesor_pared".into(), Value::Num(wall_thickness_m));
+    for (key, value) in extra {
+        n.attrs.insert((*key).into(), value.clone());
     }
     n.z_invert = n
         .num(floor_key)
-        .or_else(|| n.datos.get(floor_key).map(|d| d.valor))
         .ok_or_else(|| redes_err!(StateNotFound, "demo: {code} sin {floor_key}"))?;
     n.attrs
         .insert("material".into(), Value::Text("hormigon".into()));
@@ -378,11 +371,11 @@ fn declare_demo_plant_units(p: &mut Project) -> Result<(), RedesError> {
         "cota_piso",
         0.20,
         &[
-            ("cota_piso", contact_floor, "m"),
-            ("largo", 6.0, "m"),
-            ("ancho", 3.0, "m"),
-            ("altura_util", 2.8, "m"),
-            ("numero_bafles", 4.0, ""),
+            ("cota_piso", Value::Num(contact_floor)),
+            ("largo", Value::Num(6.0)),
+            ("ancho", Value::Num(3.0)),
+            ("altura_util", Value::Num(2.8)),
+            ("numero_bafles", Value::Int(4)),
         ],
     )?;
     declare_demo_plant_unit(
@@ -390,14 +383,14 @@ fn declare_demo_plant_units(p: &mut Project) -> Result<(), RedesError> {
         "LS-001",
         "cota_fondo",
         0.20,
-        &[("diametro_dren", 100.0, "mm")],
+        &[("diametro_dren", Value::Num(100.0))],
     )?;
     declare_demo_plant_unit(
         p,
         "RJ-002",
         "cota_umbral",
         0.20,
-        &[("espesor_barra", 10.0, "mm")],
+        &[("espesor_barra", Value::Num(10.0))],
     )?;
     declare_demo_plant_unit(p, "DZ-002", "cota_fondo", 0.25, &[])?;
     declare_demo_chain_structures(p)?;
@@ -407,15 +400,12 @@ fn declare_demo_plant_units(p: &mut Project) -> Result<(), RedesError> {
         "SE-001",
         "cota_fondo",
         0.30,
-        &[("altura_util", 3.0, "m")],
+        &[("altura_util", Value::Num(3.0))],
     )
 }
 
-/// Source of the demo Parshall sizes: one row of the standard table, declared, never worked out.
-pub const PARSHALL_TABLE_SOURCE: &str =
-    "demo: fila W = 1 pie (0,305 m) de la tabla normalizada de la Parshall, no de un diseño";
-
-/// The row W = 1 ft of the standard Parshall table, in metres: D, C, B, G, E, N and K.
+/// The row W = 1 ft (0.305 m) of the standard Parshall table, in metres: D, C, B, G, E, N and K.
+/// The demo declares the row as it is published, never worked out.
 const DEMO_PARSHALL_ROW: &[(&str, f64)] = &[
     ("ancho_entrada", 0.845),
     ("ancho_salida", 0.61),
@@ -427,39 +417,32 @@ const DEMO_PARSHALL_ROW: &[(&str, f64)] = &[
 ];
 
 /// The design data the recipes of the chain's last nine objects draw with (F20-08b): sizes,
-/// thicknesses and materials a real design would bring, each a `Dato` that says it is demo data.
+/// thicknesses and materials a real design would bring, as attributes of their families.
 fn declare_demo_chain_structures(p: &mut Project) -> Result<(), RedesError> {
     declare_demo_plant_unit(
         p,
         "RJ-001",
         "cota_umbral",
         0.20,
-        &[("espesor_barra", 10.0, "mm")],
+        &[("espesor_barra", Value::Num(10.0))],
     )?;
     declare_demo_valve_material(p, "VL-002")?;
 
     declare_demo_plant_unit(p, "AF-001", "cota_umbral", 0.15, &[])?;
     let flume = demo_node_by_code(p, "AF-001")?;
     for (key, value) in DEMO_PARSHALL_ROW {
-        flume.datos.insert(
-            (*key).into(),
-            Dato {
-                valor: *value,
-                unidad: "m".into(),
-                fuente: PARSHALL_TABLE_SOURCE.into(),
-            },
-        );
+        flume.attrs.insert((*key).into(), Value::Num(*value));
     }
 
     declare_demo_data(
         p,
         "DI-001",
         &[
-            ("largo", 3.0, "m"),
-            ("ancho", 2.0, "m"),
-            ("espesor_losa", 0.15, "m"),
-            ("diametro_tanque", 1.1, "m"),
-            ("altura_tanque", 1.4, "m"),
+            ("largo", 3.0),
+            ("ancho", 2.0),
+            ("espesor_losa", 0.15),
+            ("diametro_tanque", 1.1),
+            ("altura_tanque", 1.4),
         ],
         &[("material", "hormigon"), ("material_tanque", "polietileno")],
     )?;
@@ -469,25 +452,25 @@ fn declare_demo_chain_structures(p: &mut Project) -> Result<(), RedesError> {
         declare_demo_data(
             p,
             code,
-            &[("espesor_pared", 0.15, "m"), ("espesor_losa", 0.15, "m")],
+            &[("espesor_pared", 0.15), ("espesor_losa", 0.15)],
             &[("material", "hormigon")],
         )?;
     }
     declare_demo_data(
         p,
         "TQ-002",
-        &[("espesor_pared", 0.25, "m"), ("espesor_losa", 0.20, "m")],
+        &[("espesor_pared", 0.25), ("espesor_losa", 0.20)],
         &[("material", "hormigon")],
     )?;
     declare_demo_data(
         p,
         "DS-001",
         &[
-            ("ancho_cabezal", 1.6, "m"),
-            ("altura_muro", 1.2, "m"),
-            ("espesor_cabezal", 0.25, "m"),
-            ("longitud_zampeado", 1.5, "m"),
-            ("espesor_zampeado", 0.2, "m"),
+            ("ancho_cabezal", 1.6),
+            ("altura_muro", 1.2),
+            ("espesor_cabezal", 0.25),
+            ("longitud_zampeado", 1.5),
+            ("espesor_zampeado", 0.2),
         ],
         &[
             ("material", "hormigon"),
@@ -499,16 +482,16 @@ fn declare_demo_chain_structures(p: &mut Project) -> Result<(), RedesError> {
     stand_on_ground(p, "DS-001")
 }
 
-/// Demo numbers (each a `Dato` that says it is demo data) and text attributes of one object.
+/// Demo numbers, in metres like the family attributes they are, and text attributes of one object.
 fn declare_demo_data(
     p: &mut Project,
     code: &str,
-    numbers: &[(&str, f64, &str)],
+    metres: &[(&str, f64)],
     texts: &[(&str, &str)],
 ) -> Result<(), RedesError> {
     let n = demo_node_by_code(p, code)?;
-    for (key, valor, unidad) in numbers {
-        n.datos.insert((*key).into(), demo_datum(*valor, unidad));
+    for (key, value) in metres {
+        n.attrs.insert((*key).into(), Value::Num(*value));
     }
     for (key, value) in texts {
         n.attrs.insert((*key).into(), Value::Text((*value).into()));
@@ -1351,6 +1334,34 @@ mod tests {
         );
         assert_eq!(declared_inverts(HeightReference::Eje, &axis), (None, None));
         assert_eq!(declared_inverts(HeightReference::Solera, &[]), (None, None));
+    }
+
+    #[test]
+    fn no_value_of_the_chain_demo_is_a_datum_that_its_family_lists_as_attribute() {
+        let p = cadena().unwrap();
+        let listed = |family: &str, key: &str| {
+            crate::families::family(family).is_some_and(|f| f.attrs.iter().any(|a| a.key == key))
+        };
+        let objects = p
+            .nodes
+            .iter()
+            .map(|n| (&n.code, &n.family, &n.datos))
+            .chain(p.links.iter().map(|l| (&l.code, &l.family, &l.datos)));
+        for (code, family, datos) in objects {
+            for key in datos.keys() {
+                assert!(
+                    !listed(family, key),
+                    "{code}: {key} is an attribute of {family}"
+                );
+            }
+        }
+        let sewer = p.link_by_code("CL-302").unwrap();
+        assert_eq!(sewer.num("espesor_pared"), Some(0.0367));
+        let contact = p.node_by_code("TQ-001").unwrap();
+        assert_eq!(contact.get("numero_bafles"), Some(&Value::Int(4)));
+        assert_eq!(contact.num("cota_piso"), Some(contact.z_invert));
+        let flume = p.node_by_code("AF-001").unwrap();
+        assert_eq!(flume.num("longitud_convergente"), Some(1.343));
     }
 
     #[test]

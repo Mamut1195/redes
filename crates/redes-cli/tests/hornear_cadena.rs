@@ -46,7 +46,6 @@ fn a_tank_without_overflow_level_warns_with_the_key_it_lacks() {
     let mut p = redes_core::demo_cadena::cadena().unwrap();
     let tank = p.node_by_code_mut("TQ-002").unwrap();
     tank.attrs.remove("cota_rebose");
-    tank.datos.remove("cota_rebose");
     let project = dir.join("cadena.redes");
     redes_core::project_io::save(&p, &project).unwrap();
 

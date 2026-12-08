@@ -454,7 +454,7 @@ fn a_pipe_without_wall_thickness_is_reported_and_keeps_the_fallback() {
     let project = chain_project(&dir);
     let mut p = redes_core::project_io::load(&project).unwrap();
     let link = p.links.iter_mut().find(|l| l.code == "CL-303").unwrap();
-    link.datos.remove("espesor_pared");
+    link.attrs.remove("espesor_pared");
     redes_core::project_io::save(&p, &project).unwrap();
     let recipe = pipe_recipe_path();
     let (code, v) = run(

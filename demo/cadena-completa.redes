@@ -61,25 +61,16 @@
       "z_invert": 3226.9,
       "attrs": {
         "altura_barraje": 1.4,
+        "altura_ventana": 0.5,
         "ancho_ventana": 1.2,
         "cota_cresta": 3228.7,
         "cota_fondo": 3226.9,
         "cota_umbral": 3227.9,
+        "espesor_muro": 0.3,
         "largo_barraje": 8.0,
         "material": "hormigon"
       },
-      "datos": {
-        "altura_ventana": {
-          "valor": 0.5,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "espesor_muro": {
-          "valor": 0.3,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -103,21 +94,12 @@
         "altura": 1.0,
         "ancho": 1.2,
         "cota_umbral": 3224.21,
+        "espesor_barra": 10.0,
+        "espesor_pared": 0.2,
         "inclinacion": 70.0,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_barra": {
-          "valor": 10.0,
-          "unidad": "mm",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "espesor_pared": {
-          "valor": 0.2,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -142,18 +124,13 @@
         "cota_agua": 3223.05,
         "cota_fondo": 3222.05,
         "diametro_purga": 200.0,
+        "espesor_muro": 0.25,
         "largo": 9.0,
         "material": "hormigon",
         "tipo_limpieza": 0.0,
         "tirante": 1.0
       },
-      "datos": {
-        "espesor_muro": {
-          "valor": 0.25,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -179,22 +156,13 @@
         "cota_cresta": 3221.77,
         "cota_fondo": 3220.17,
         "cota_tapa": 3222.17,
+        "espesor_losa": 0.2,
+        "espesor_muro": 0.2,
         "largo": 3.0,
         "longitud_vertedero": 1.6,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_losa": {
-          "valor": 0.2,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "espesor_muro": {
-          "valor": 0.2,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -266,21 +234,12 @@
         "cota_agua": 3151.43,
         "cota_fondo": 3150.03,
         "cota_tapa": 3151.83,
+        "espesor_losa": 0.2,
+        "espesor_muro": 0.2,
         "largo": 3.0,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_losa": {
-          "valor": 0.2,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "espesor_muro": {
-          "valor": 0.2,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -300,54 +259,21 @@
       "z_rim": 3100.66,
       "z_invert": 3099.74,
       "attrs": {
+        "altura_muro": 0.915,
         "ancho_canal": 1.6,
+        "ancho_entrada": 0.845,
         "ancho_garganta": 0.305,
+        "ancho_salida": 0.61,
         "cota_umbral": 3099.74,
+        "depresion_garganta": 0.229,
+        "desnivel_salida": 0.076,
+        "espesor_pared": 0.15,
+        "longitud_convergente": 1.343,
+        "longitud_divergente": 0.915,
         "longitud_garganta": 0.61,
         "material": "hormigon"
       },
-      "datos": {
-        "altura_muro": {
-          "valor": 0.915,
-          "unidad": "m",
-          "fuente": "demo: fila W = 1 pie (0,305 m) de la tabla normalizada de la Parshall, no de un diseño"
-        },
-        "ancho_entrada": {
-          "valor": 0.845,
-          "unidad": "m",
-          "fuente": "demo: fila W = 1 pie (0,305 m) de la tabla normalizada de la Parshall, no de un diseño"
-        },
-        "ancho_salida": {
-          "valor": 0.61,
-          "unidad": "m",
-          "fuente": "demo: fila W = 1 pie (0,305 m) de la tabla normalizada de la Parshall, no de un diseño"
-        },
-        "depresion_garganta": {
-          "valor": 0.229,
-          "unidad": "m",
-          "fuente": "demo: fila W = 1 pie (0,305 m) de la tabla normalizada de la Parshall, no de un diseño"
-        },
-        "desnivel_salida": {
-          "valor": 0.076,
-          "unidad": "m",
-          "fuente": "demo: fila W = 1 pie (0,305 m) de la tabla normalizada de la Parshall, no de un diseño"
-        },
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "longitud_convergente": {
-          "valor": 1.343,
-          "unidad": "m",
-          "fuente": "demo: fila W = 1 pie (0,305 m) de la tabla normalizada de la Parshall, no de un diseño"
-        },
-        "longitud_divergente": {
-          "valor": 0.915,
-          "unidad": "m",
-          "fuente": "demo: fila W = 1 pie (0,305 m) de la tabla normalizada de la Parshall, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -371,17 +297,12 @@
         "altura_util": 1.6,
         "ancho": 2.4,
         "cota_fondo": 3096.87,
+        "espesor_pared": 0.2,
         "largo": 3.0,
         "longitud_resalto": 2.0,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.2,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -404,19 +325,14 @@
         "altura_util": 2.8,
         "ancho": 5.0,
         "cota_fondo": 3092.06,
+        "espesor_pared": 0.25,
         "largo": 9.0,
         "material": "hormigon",
         "numero_camaras": 3.0,
         "numero_pantallas": 6.0,
         "separacion_pantallas": 0.8
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.25,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -441,17 +357,12 @@
         "cota_agua": 3091.35,
         "cota_fondo": 3088.95,
         "diametro_purga": 200.0,
+        "espesor_pared": 0.3,
         "largo": 11.0,
         "material": "hormigon",
         "tirante": 2.4
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.3,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -476,18 +387,13 @@
         "altura_total": 3.2,
         "ancho": 6.0,
         "cota_fondo": 3085.93,
+        "espesor_pared": 0.3,
         "largo": 8.0,
         "material": "hormigon",
         "numero_celdas": 3.0,
         "tipo_lecho": "arena"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.3,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -507,39 +413,18 @@
       "z_rim": 3088.29,
       "z_invert": 3087.99,
       "attrs": {
+        "altura_tanque": 1.4,
+        "ancho": 2.0,
         "capacidad_tanque": 1.2,
         "diametro_conexion": 200.0,
+        "diametro_tanque": 1.1,
+        "espesor_losa": 0.15,
+        "largo": 3.0,
         "material": "hormigon",
         "material_tanque": "polietileno",
         "numero_bombas": 2.0
       },
-      "datos": {
-        "altura_tanque": {
-          "valor": 1.4,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "ancho": {
-          "valor": 2.0,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "diametro_tanque": {
-          "valor": 1.1,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "espesor_losa": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "largo": {
-          "valor": 3.0,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -559,41 +444,16 @@
       "z_rim": 3087.64,
       "z_invert": 3084.84,
       "attrs": {
+        "altura_util": 2.8,
+        "ancho": 3.0,
+        "cota_piso": 3084.84,
+        "espesor_pared": 0.2,
+        "largo": 6.0,
         "material": "hormigon",
+        "numero_bafles": 4,
         "volumen_util": 50.0
       },
-      "datos": {
-        "altura_util": {
-          "valor": 2.8,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "ancho": {
-          "valor": 3.0,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "cota_piso": {
-          "valor": 3084.84,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "espesor_pared": {
-          "valor": 0.2,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "largo": {
-          "valor": 6.0,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "numero_bafles": {
-          "valor": 4.0,
-          "unidad": "",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -616,21 +476,12 @@
         "altura": 3.0,
         "ancho": 4.0,
         "cota_piso": 3097.09,
+        "espesor_losa": 0.15,
+        "espesor_pared": 0.15,
         "largo": 5.0,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_losa": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -653,21 +504,12 @@
         "altura": 3.0,
         "ancho": 4.5,
         "cota_piso": 3091.14,
+        "espesor_losa": 0.15,
+        "espesor_pared": 0.15,
         "largo": 6.0,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_losa": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -690,25 +532,16 @@
         "altura_muro": 1.0,
         "ancho": 8.0,
         "cota_fondo": 3091.93,
+        "diametro_dren": 100.0,
         "espesor_arena": 0.3,
         "espesor_grava": 0.25,
+        "espesor_pared": 0.2,
         "largo": 12.0,
         "material": "hormigon",
         "numero_celdas": 3.0,
         "pendiente_fondo": 0.01
       },
-      "datos": {
-        "diametro_dren": {
-          "valor": 100.0,
-          "unidad": "mm",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "espesor_pared": {
-          "valor": 0.2,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -730,21 +563,12 @@
       "attrs": {
         "cota_rebose": 3085.61,
         "diametro_interior": 10.0,
+        "espesor_losa": 0.2,
+        "espesor_pared": 0.25,
         "material": "hormigon",
         "volumen_util": 400.0
       },
-      "datos": {
-        "espesor_losa": {
-          "valor": 0.2,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "espesor_pared": {
-          "valor": 0.25,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1477,21 +1301,12 @@
         "altura": 1.2,
         "ancho": 1.6,
         "cota_umbral": 3017.04,
+        "espesor_barra": 10.0,
+        "espesor_pared": 0.2,
         "inclinacion": 75.0,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_barra": {
-          "valor": 10.0,
-          "unidad": "mm",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "espesor_pared": {
-          "valor": 0.2,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1516,19 +1331,14 @@
         "cota_agua": 3016.86,
         "cota_fondo": 3015.66,
         "diametro_purga": 200.0,
+        "espesor_pared": 0.25,
         "largo": 10.0,
         "material": "hormigon",
         "numero_compuertas": 2.0,
         "numero_naves": 2.0,
         "tirante": 1.2
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.25,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1552,19 +1362,14 @@
         "ancho": 8.0,
         "cota_agua": 3016.34,
         "cota_fondo": 3012.34,
+        "espesor_pared": 0.3,
         "largo": 12.0,
         "material": "hormigon",
         "numero_camaras": 2.0,
         "numero_difusores": 6.0,
         "tirante": 4.0
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.3,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1584,26 +1389,17 @@
       "z_rim": 3016.3,
       "z_invert": 3013.3,
       "attrs": {
+        "altura_util": 3.0,
         "cota_agua": 3015.9,
         "cota_cresta": 3015.9,
         "cota_fondo": 3013.3,
         "diametro_interior": 9.0,
         "diametro_purga": 200.0,
+        "espesor_pared": 0.3,
         "material": "hormigon",
         "tirante": 2.6
       },
-      "datos": {
-        "altura_util": {
-          "valor": 3.0,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "espesor_pared": {
-          "valor": 0.3,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1652,39 +1448,18 @@
       "z_rim": 2990.27,
       "z_invert": 2990.27,
       "attrs": {
+        "altura_muro": 1.2,
+        "ancho_cabezal": 1.6,
         "cota_entrega": 2990.27,
         "cuerpo_receptor": "río",
         "diametro": 300.0,
+        "espesor_cabezal": 0.25,
+        "espesor_zampeado": 0.2,
+        "longitud_zampeado": 1.5,
         "material": "hormigon",
         "tipo_descarga": "emisario"
       },
-      "datos": {
-        "altura_muro": {
-          "valor": 1.2,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "ancho_cabezal": {
-          "valor": 1.6,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "espesor_cabezal": {
-          "valor": 0.25,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "espesor_zampeado": {
-          "valor": 0.2,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        },
-        "longitud_zampeado": {
-          "valor": 1.5,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     }
@@ -1726,15 +1501,10 @@
       "d_mm": 200,
       "attrs": {
         "diametro_nominal": 200.0,
+        "espesor_pared": 0.0049,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0049,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -1778,15 +1548,10 @@
       "d_mm": 200,
       "attrs": {
         "diametro_nominal": 200.0,
+        "espesor_pared": 0.0049,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0049,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -1880,15 +1645,10 @@
       "d_mm": 250,
       "attrs": {
         "diametro_nominal": 250.0,
+        "espesor_pared": 0.0061,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0061,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -1987,15 +1747,10 @@
       "d_mm": 250,
       "attrs": {
         "diametro_nominal": 250.0,
+        "espesor_pared": 0.0061,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0061,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -2074,15 +1829,10 @@
       "d_mm": 250,
       "attrs": {
         "diametro_nominal": 250.0,
+        "espesor_pared": 0.0061,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0061,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -2216,15 +1966,10 @@
       "d_mm": 250,
       "attrs": {
         "diametro_nominal": 250.0,
+        "espesor_pared": 0.0061,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0061,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -2268,15 +2013,10 @@
       "d_mm": 250,
       "attrs": {
         "diametro_nominal": 250.0,
+        "espesor_pared": 0.0061,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0061,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -2320,15 +2060,10 @@
       "d_mm": 250,
       "attrs": {
         "diametro_nominal": 250.0,
+        "espesor_pared": 0.0061,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0061,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -2372,15 +2107,10 @@
       "d_mm": 250,
       "attrs": {
         "diametro_nominal": 250.0,
+        "espesor_pared": 0.0061,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0061,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -2424,15 +2154,10 @@
       "d_mm": 250,
       "attrs": {
         "diametro_nominal": 250.0,
+        "espesor_pared": 0.0061,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0061,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -2476,15 +2201,10 @@
       "d_mm": 250,
       "attrs": {
         "diametro_nominal": 250.0,
+        "espesor_pared": 0.0061,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0061,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -2528,15 +2248,10 @@
       "d_mm": 250,
       "attrs": {
         "diametro_nominal": 250.0,
+        "espesor_pared": 0.0061,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0061,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -2635,15 +2350,10 @@
       "d_mm": 250,
       "attrs": {
         "diametro_nominal": 250.0,
+        "espesor_pared": 0.0061,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0061,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -2927,15 +2637,10 @@
       "d_mm": 150,
       "attrs": {
         "diametro_nominal": 150.0,
+        "espesor_pared": 0.0037,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0037,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -3009,15 +2714,10 @@
       "d_mm": 150,
       "attrs": {
         "diametro_nominal": 150.0,
+        "espesor_pared": 0.0037,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0037,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -3091,15 +2791,10 @@
       "d_mm": 150,
       "attrs": {
         "diametro_nominal": 150.0,
+        "espesor_pared": 0.0037,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0037,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -3173,15 +2868,10 @@
       "d_mm": 150,
       "attrs": {
         "diametro_nominal": 150.0,
+        "espesor_pared": 0.0037,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0037,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -3255,15 +2945,10 @@
       "d_mm": 150,
       "attrs": {
         "diametro_nominal": 150.0,
+        "espesor_pared": 0.0037,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0037,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -3337,15 +3022,10 @@
       "d_mm": 150,
       "attrs": {
         "diametro_nominal": 150.0,
+        "espesor_pared": 0.0037,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0037,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -3419,15 +3099,10 @@
       "d_mm": 150,
       "attrs": {
         "diametro_nominal": 150.0,
+        "espesor_pared": 0.0037,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0037,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -3501,15 +3176,10 @@
       "d_mm": 150,
       "attrs": {
         "diametro_nominal": 150.0,
+        "espesor_pared": 0.0037,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0037,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -3583,15 +3253,10 @@
       "d_mm": 150,
       "attrs": {
         "diametro_nominal": 150.0,
+        "espesor_pared": 0.0037,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0037,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -3665,15 +3330,10 @@
       "d_mm": 150,
       "attrs": {
         "diametro_nominal": 150.0,
+        "espesor_pared": 0.0037,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0037,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -3747,15 +3407,10 @@
       "d_mm": 150,
       "attrs": {
         "diametro_nominal": 150.0,
+        "espesor_pared": 0.0037,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0037,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -3829,15 +3484,10 @@
       "d_mm": 150,
       "attrs": {
         "diametro_nominal": 150.0,
+        "espesor_pared": 0.0037,
         "material": "PVC"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0037,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "referencia_z": {
@@ -3881,15 +3531,10 @@
       "d_mm": 200,
       "attrs": {
         "diametro_nominal": 200.0,
+        "espesor_pared": 0.0367,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0367,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "cota_solera_inicio": 3030.83,
@@ -3935,15 +3580,10 @@
       "d_mm": 200,
       "attrs": {
         "diametro_nominal": 200.0,
+        "espesor_pared": 0.0367,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0367,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "cota_solera_inicio": 3028.39,
@@ -3989,15 +3629,10 @@
       "d_mm": 200,
       "attrs": {
         "diametro_nominal": 200.0,
+        "espesor_pared": 0.0367,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0367,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "cota_solera_inicio": 3027.01,
@@ -4043,15 +3678,10 @@
       "d_mm": 200,
       "attrs": {
         "diametro_nominal": 200.0,
+        "espesor_pared": 0.0367,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0367,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "cota_solera_inicio": 3025.17,
@@ -4097,15 +3727,10 @@
       "d_mm": 200,
       "attrs": {
         "diametro_nominal": 200.0,
+        "espesor_pared": 0.0367,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0367,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "cota_solera_inicio": 3021.96,
@@ -4151,15 +3776,10 @@
       "d_mm": 250,
       "attrs": {
         "diametro_nominal": 250.0,
+        "espesor_pared": 0.0408,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0408,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "cota_solera_inicio": 3019.54,
@@ -4205,15 +3825,10 @@
       "d_mm": 250,
       "attrs": {
         "diametro_nominal": 250.0,
+        "espesor_pared": 0.0408,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0408,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "cota_solera_inicio": 3017.04,
@@ -4259,15 +3874,10 @@
       "d_mm": 250,
       "attrs": {
         "diametro_nominal": 250.0,
+        "espesor_pared": 0.0408,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0408,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "cota_solera_inicio": 3016.46,
@@ -4313,15 +3923,10 @@
       "d_mm": 250,
       "attrs": {
         "diametro_nominal": 250.0,
+        "espesor_pared": 0.0408,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.0408,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "cota_solera_inicio": 3015.94,
@@ -4367,15 +3972,10 @@
       "d_mm": 300,
       "attrs": {
         "diametro_nominal": 300.0,
+        "espesor_pared": 0.045,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.045,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "cota_solera_inicio": 3015.5,
@@ -4421,15 +4021,10 @@
       "d_mm": 300,
       "attrs": {
         "diametro_nominal": 300.0,
+        "espesor_pared": 0.045,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.045,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false,
       "cota_solera_inicio": 3012.84,

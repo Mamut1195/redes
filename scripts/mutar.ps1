@@ -4296,10 +4296,37 @@ $mutaciones = @(
         Nombre = "demo-pared-del-pozo-como-dato"
         Archivo = "crates/redes-core/src/demo_cadena.rs"
         Patron = 'n\.attrs\.insert\("espesor_pared"\.into\(\), Value::Num\(0\.15\)\);'
-        Reemplazo = 'n.datos.insert("espesor_pared".into(), demo_datum(0.15, "m"));'
+        Reemplazo = 'n.datos.insert("espesor_pared".into(), crate::model::Dato { valor: 0.15, unidad: "m".into(), fuente: DEMO_SOURCE.into() });'
         Prueba = "a_demo_manhole_declares_its_wall_as_an_attribute_and_draws_no_presentation_wall"
         Paquete = "redes-core"
         Que = "guardar la pared del pozo demo como dato y no como atributo de su familia (F18-03f)"
+    }
+    @{
+        Nombre = "demo-pared-del-tubo-como-dato"
+        Archivo = "crates/redes-core/src/demo_cadena.rs"
+        Patron = 'datos: BTreeMap::new\(\),(\s+)estado: EstadoObjeto::Pendiente,(\s+)observaciones: Vec::new\(\),(\s+)cota_solera_inicio'
+        Reemplazo = 'datos: BTreeMap::from([("espesor_pared".to_string(), crate::model::Dato { valor: demo_pipe_wall_m(pipe.material, pipe.dn), unidad: "m".into(), fuente: DEMO_SOURCE.into() })]),$1estado: EstadoObjeto::Pendiente,$2observaciones: Vec::new(),$3cota_solera_inicio'
+        Prueba = "no_value_of_the_chain_demo_is_a_datum_that_its_family_lists_as_attribute"
+        Paquete = "redes-core"
+        Que = "guardar la pared de los tubos demo también como dato que su familia lista como atributo (F18-03g)"
+    }
+    @{
+        Nombre = "demo-pared-de-planta-como-dato"
+        Archivo = "crates/redes-core/src/demo_cadena.rs"
+        Patron = 'n\.attrs\s+\.insert\("espesor_pared"\.into\(\), Value::Num\(wall_thickness_m\)\);'
+        Reemplazo = 'n.datos.insert("espesor_pared".into(), crate::model::Dato { valor: wall_thickness_m, unidad: "m".into(), fuente: DEMO_SOURCE.into() });'
+        Prueba = "no_value_of_the_chain_demo_is_a_datum_that_its_family_lists_as_attribute"
+        Paquete = "redes-core"
+        Que = "guardar la pared de las unidades de planta demo como dato y no como atributo (F18-03g)"
+    }
+    @{
+        Nombre = "demo-bafles-sin-tipo-entero"
+        Archivo = "crates/redes-core/src/demo_cadena.rs"
+        Patron = '\("numero_bafles", Value::Int\(4\)\)'
+        Reemplazo = '("numero_bafles", Value::Num(4.0))'
+        Prueba = "no_value_of_the_chain_demo_is_a_datum_that_its_family_lists_as_attribute"
+        Paquete = "redes-core"
+        Que = "declarar los bafles en otro tipo que el entero del registro (F18-03g)"
     }
     @{
         Nombre = "demo-solera-final-del-inicio"

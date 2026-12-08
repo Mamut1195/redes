@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use redes_core::bake::{LoadedRecipe, ParamSet};
 use redes_core::biblioteca::{self, ANCLA_SOLERA};
 use redes_core::breakdown::{self, Component};
-use redes_core::demo_cadena::{DEMO_SOURCE, PARSHALL_TABLE_SOURCE, cadena};
+use redes_core::demo_cadena::cadena;
 use serde_json::Value as Json;
 
 /// Pilot parameter file, its recipe, the parts the piece draws and the demo objects it bakes.
@@ -259,7 +259,7 @@ fn every_new_recipe_agrees_with_the_registry() {
 }
 
 #[test]
-fn every_demo_object_of_a_new_recipe_has_its_data_as_demo_data() {
+fn every_demo_object_of_a_new_recipe_has_its_data_as_attributes() {
     let p = cadena().unwrap();
     for (file, recipe_name, _, codes) in PILOTS {
         let r = recipe(recipe_name);
@@ -269,13 +269,7 @@ fn every_demo_object_of_a_new_recipe_has_its_data_as_demo_data() {
             r.recipe
                 .params_for_node(&p, n)
                 .unwrap_or_else(|m| panic!("{code}: missing {m:?}"));
-            for (key, d) in &n.datos {
-                assert!(
-                    d.fuente == DEMO_SOURCE || d.fuente == PARSHALL_TABLE_SOURCE,
-                    "{code}.{key}: {}",
-                    d.fuente
-                );
-            }
+            assert!(n.datos.is_empty(), "{code}: {:?}", n.datos.keys());
         }
     }
 }
@@ -285,14 +279,11 @@ fn the_parshall_takes_its_table_row_as_declared_and_never_works_it_out() {
     let mut p = cadena().unwrap();
     let r = recipe("build_parshall_flume");
     let flume = p.node_by_code("AF-001").unwrap();
-    assert_eq!(
-        flume.datos["longitud_convergente"].fuente,
-        PARSHALL_TABLE_SOURCE
-    );
+    assert_eq!(flume.num("longitud_convergente"), Some(1.343));
     assert_eq!(flume.num("cota_umbral"), Some(flume.z_invert));
     p.node_by_code_mut("AF-001")
         .unwrap()
-        .datos
+        .attrs
         .remove("desnivel_salida");
     let flume = p.node_by_code("AF-001").unwrap();
     assert_eq!(
@@ -327,8 +318,8 @@ fn the_disinfection_unit_is_never_sized_from_its_capacity() {
     let mut p = cadena().unwrap();
     let r = recipe("build_disinfection");
     let n = p.node_by_code_mut("DI-001").unwrap();
-    n.datos.remove("diametro_tanque");
-    n.datos.remove("altura_tanque");
+    n.attrs.remove("diametro_tanque");
+    n.attrs.remove("altura_tanque");
     assert!(n.num("capacidad_tanque").is_some(), "the capacity stays");
     let n = p.node_by_code("DI-001").unwrap();
     assert_eq!(
@@ -424,7 +415,6 @@ fn a_tank_without_its_overflow_level_is_not_baked_and_names_the_key() {
     let r = recipe("build_tank");
     let n = p.node_by_code_mut("TQ-002").unwrap();
     n.attrs.remove("cota_rebose");
-    n.datos.remove("cota_rebose");
     let n = p.node_by_code("TQ-002").unwrap();
     assert_eq!(
         r.recipe.params_for_node(&p, n).unwrap_err(),

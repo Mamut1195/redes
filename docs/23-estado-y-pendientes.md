@@ -811,6 +811,10 @@ Por dónde seguir:
    F18-03f (07/12): el pozo de la cadena demo declara `espesor_pared` como atributo (antes `Dato`), así
    que ya no da nota de dibujo; los tramos y las unidades de planta siguen con datos de demo que su
    familia lista como atributo (F18-03g, por decidir).
+   F18-03g (08/12, decidido por el usuario): los tramos y las 21 estructuras y unidades de planta de la
+   cadena demo declaran sus 87 valores de diseño (paredes, losas, muros, medidas, fila Parshall) como
+   atributos de su familia en la unidad del registro; la cadena ya no lleva ningún `Dato` y las recetas
+   hornean igual; `demo/cadena-completa.redes` regenerado.
    F18-03c (07/12): los colectores de la cadena demo declaran la solera de sus extremos (primera y
    última Z del trazado), y la fuente de la «referencia de Z» va en su propia línea; capturas en
    `out/f18-03/despues-2/` pendientes del consejo.

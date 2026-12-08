@@ -294,16 +294,12 @@ fn every_demo_treatment_unit_has_the_data_to_bake_on_its_floor() {
             r.recipe
                 .params_for_node(&p, n)
                 .unwrap_or_else(|m| panic!("{}: missing {m:?}", n.code));
-            assert_eq!(
-                n.datos["espesor_pared"].fuente,
-                redes_core::demo_cadena::DEMO_SOURCE,
-                "{}: the thickness says it is demo data",
-                n.code
-            );
+            assert!(n.num("espesor_pared").is_some(), "{}", n.code);
+            assert!(n.datos.is_empty(), "{}: {:?}", n.code, n.datos.keys());
             let floor = n
                 .num("cota_fondo")
                 .or(n.num("cota_umbral"))
-                .or(n.datos.get("cota_piso").map(|d| d.valor))
+                .or(n.num("cota_piso"))
                 .unwrap();
             assert_eq!(n.z_invert, floor, "{}: the piece sits on the floor", n.code);
         }
@@ -315,7 +311,7 @@ fn a_unit_without_a_datum_is_not_baked_and_says_what_it_lacks() {
     let mut p = redes_core::demo_cadena::cadena().unwrap();
     let r = recipe("build_plant_sedimentator");
     let n = p.node_by_code_mut("SD-001").unwrap();
-    n.datos.remove("espesor_pared");
+    n.attrs.remove("espesor_pared");
     n.attrs.remove("tirante");
     let n = p.node_by_code("SD-001").unwrap();
     assert_eq!(
