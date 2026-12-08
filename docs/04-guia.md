@@ -378,7 +378,11 @@ nulas de EPSG (1 m). **PSAD56 exige la transformación** (`proyecto.transformaci
 1206 (DMA Ecuador, 7 m), 1208 (Perú, 16 m), 1205 (Colombia, 26 m) o 1201 (media, 42 m). Sin ella,
 `E_CRS` con las opciones: Redes no elige. Un `+towgs84`/`TOWGS84` que declara el usuario no tiene
 exactitud publicada: `reproyeccion` lo dice («exactitud no publicada», RD-T9) y no suma una
-exactitud parcial con los demás pasos. Coordenadas en grados entran si se declaran con un CRS
+exactitud parcial con los demás pasos. El cambio de datum se hace a **altura elipsoidal 0**
+(RD-T11): las cotas conservan su datum vertical y no entran en la transformación. Medido con el
+propio `crs.rs` en un punto a 3000 m de los Andes ecuatorianos (PSAD56 / UTM 17S → WGS 84 / UTM
+17S, E 722 000, N 9 680 000): 0,013 m con EPSG:3990 y 0,21 m con EPSG:1206, dentro de sus 5 m y
+7 m publicados; las transformaciones nulas de SIRGAS no mueven nada. Coordenadas en grados entran si se declaran con un CRS
 geográfico (`e` = longitud, `n` = latitud). Devuelven `E_CRS` sin tocar el proyecto: CRS ausente,
 ilegible o fuera de la tabla; grados bajo un CRS proyectado (|E| ≤ 180 y |N| ≤ 90) o metros bajo
 uno geográfico; PSAD56 sin transformación o una transformación que sobra; `crs` del archivo y

@@ -1280,6 +1280,9 @@ impl Reprojection {
                 helmert,
                 reverse,
             } = step;
+            // At ellipsoidal height 0 (RD-T11): the heights keep their own vertical datum and
+            // do not enter. At 3000 m in Ecuador that moves the point 0.013 m with EPSG:3990
+            // and 0.21 m with EPSG:1206, well inside their published 5 m and 7 m.
             let shifted = helmert.apply(geocentric(*from, lon, lat, 0.0), *reverse);
             let (lo, la, _) = geographic(*to, shifted);
             (lon, lat) = (lo, la);

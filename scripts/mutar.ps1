@@ -3887,6 +3887,14 @@ $mutaciones = @(
         Que = "dar por exactitud total la de los otros pasos cuando un towgs84 no tiene la suya (RD-T9)"
     }
     @{
+        Nombre = "datum-a-otra-altura"
+        Archivo = "crates/redes-core/src/crs.rs"
+        Patron = 'helmert\.apply\(geocentric\(\*from, lon, lat, 0\.0\), \*reverse\)'
+        Reemplazo = 'helmert.apply(geocentric(*from, lon, lat, 3000.0), *reverse)'
+        Prueba = "the_datum_shift_at_height_zero_against_3000_m_in_ecuador"
+        Que = "cambiar de datum a otra altura que la documentada, 0 m (RD-T11)"
+    }
+    @{
         Nombre = "epoca-sin-guardar"
         Archivo = "crates/redes-core/src/survey.rs"
         Patron = 'epoch: incoming\.epoch,'

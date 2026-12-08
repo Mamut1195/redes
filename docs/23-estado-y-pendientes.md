@@ -143,7 +143,9 @@ Traspaso del 29/11/2026:
   propio y en el WKT2 de una nube).
 - **Lote RD-T (08/12).** RD-T9: un `towgs84` que declara el usuario dice «exactitud no publicada»
   en `fuentes[].reproyeccion`, y la exactitud total de la reproyección queda sin cifra en vez de
-  sumar solo la de los otros pasos.
+  sumar solo la de los otros pasos. RD-T11: el cambio de datum va a altura elipsoidal 0, dicho en
+  docs/04 con su efecto medido por una prueba (a 3000 m en UTM 17S: 0,013 m con EPSG:3990,
+  0,21 m con EPSG:1206).
 - **RD-M7 hecho (03/12), reorientado por el usuario.** Cada fila del despiece y de la lista de
   materiales dice de dónde sale lo que fija la receta: «receta según <documento>» o «fuente: receta»
   (campo `forma` por componente del contrato `despiece`, `breakdown::cite_recipe_shapes` al guardar

@@ -473,3 +473,41 @@ fn the_margin_widens_the_band_and_the_equator_side_but_not_the_pole() {
     );
     assert!(!zone_one.contains_with_margin(170.0, 10.0, 6.0));
 }
+
+/// Where a datum shift sends a projected point when the shift runs at ellipsoidal height `h`.
+fn shifted_at_height(t: &Transformation, (e, n): (f64, f64), h: f64) -> (f64, f64) {
+    let (from, to) = (
+        Crs::from_epsg(24877).unwrap(),
+        Crs::from_epsg(32717).unwrap(),
+    );
+    let (lon, lat) = from.to_geographic(e, n);
+    let moved = t
+        .helmert
+        .apply(geocentric(t.from.ellipsoid(), lon, lat, h), false);
+    let (lon, lat, _) = geographic(t.to.ellipsoid(), moved);
+    to.from_geographic(lon, lat)
+}
+
+/// RD-T11: `Reprojection::apply` shifts the datum at ellipsoidal height 0 (the delivery's heights
+/// keep their own vertical datum and do not enter the shift). This measures what that costs a
+/// point at 3000 m in the Ecuadorian Andes (PSAD56 / UTM 17S → WGS 84 / UTM 17S, E 722 000,
+/// N 9 680 000): the figure docs/04 quotes.
+#[test]
+fn the_datum_shift_at_height_zero_against_3000_m_in_ecuador() {
+    let point = (722_000.0, 9_680_000.0);
+    let psad = Crs::from_epsg(24877).unwrap();
+    let wgs = Crs::from_epsg(32717).unwrap();
+    // Measured: 0.0131 m with EPSG:3990 and 0.2078 m with EPSG:1206, against 5 m and 7 m of
+    // published accuracy.
+    for (code, measured) in [("EPSG:3990", 0.0131), ("EPSG:1206", 0.2078)] {
+        let t = lookup_transformation(code).unwrap();
+        let at_zero = shifted_at_height(&t, point, 0.0);
+        let at_3000 = shifted_at_height(&t, point, 3000.0);
+        let applied = Reprojection::new(&psad, &wgs, Some(code))
+            .unwrap()
+            .apply(point.0, point.1);
+        close(applied, at_zero, 1e-6);
+        let apart = (at_zero.0 - at_3000.0).hypot(at_zero.1 - at_3000.1);
+        assert!((apart - measured).abs() < 0.000_5, "{code}: {apart} m");
+    }
+}
