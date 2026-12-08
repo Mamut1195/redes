@@ -4048,6 +4048,15 @@ $mutaciones = @(
         Que = "volver a rotular el registro sin tilde (F18-03e)"
     }
     @{
+        Nombre = "demo-pared-del-pozo-como-dato"
+        Archivo = "crates/redes-core/src/demo_cadena.rs"
+        Patron = 'n\.attrs\.insert\("espesor_pared"\.into\(\), Value::Num\(0\.15\)\);'
+        Reemplazo = 'n.datos.insert("espesor_pared".into(), demo_datum(0.15, "m"));'
+        Prueba = "a_demo_manhole_declares_its_wall_as_an_attribute_and_draws_no_presentation_wall"
+        Paquete = "redes-core"
+        Que = "guardar la pared del pozo demo como dato y no como atributo de su familia (F18-03f)"
+    }
+    @{
         Nombre = "peso-sin-fuente-de-densidad"
         Archivo = "crates/redes-core/src/cantidades.rs"
         Patron = 'if d\.fuente\.trim\(\)\.is_empty\(\) \{'

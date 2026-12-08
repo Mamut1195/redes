@@ -284,11 +284,12 @@ fn demo_pipe_wall_m(material: &str, dn: u32) -> f64 {
 }
 
 /// Wall thickness and material of a demo manhole, so the manhole recipe can bake it (D17: they
-/// are design data). The thickness is a `Dato` that says it is demo data.
+/// are design data). Both are attributes of the manhole family, where a delivery declares them
+/// and the inspector and the drawing read them (F18-03f): as a `Dato` the inspector showed the
+/// wall as imported data, `—` as attribute and a presentation wall at once.
 fn declare_demo_manhole_wall(p: &mut Project, code: &str) -> Result<(), RedesError> {
     let n = demo_node_by_code(p, code)?;
-    n.datos
-        .insert("espesor_pared".into(), demo_datum(0.15, "m"));
+    n.attrs.insert("espesor_pared".into(), Value::Num(0.15));
     n.attrs
         .insert("material".into(), Value::Text("hormigon".into()));
     Ok(())
@@ -1298,6 +1299,23 @@ fn place_wastewater_units(p: &mut Project) -> Result<WastewaterUnits, RedesError
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_demo_manhole_declares_its_wall_as_an_attribute_and_draws_no_presentation_wall() {
+        let p = cadena().unwrap();
+        let manhole = p.node_by_code("PZ-203").unwrap();
+        assert!(crate::family_key::Family::Manhole.is(&manhole.family));
+        assert_eq!(manhole.num("espesor_pared"), Some(0.15));
+        assert!(!manhole.datos.contains_key("espesor_pared"));
+        let notes = crate::piece_inputs::fallback_drawing_notes(&p, manhole);
+        assert!(
+            notes.iter().all(|n| !n.contains("espesor de pared")),
+            "{notes:?}"
+        );
+        let rows = crate::object_sheet::node_attributes(&p, manhole);
+        let wall = rows.iter().find(|r| r.key == "espesor_pared").unwrap();
+        assert_eq!(wall.value.as_deref(), Some("0.15 m"));
+    }
 
     #[test]
     fn la_cadena_cubre_las_etapas() {

@@ -773,6 +773,9 @@ Por dónde seguir:
    `api::inspector::elevation`); los demás números, como se declararon. **D65 pendiente de ratificar**.
    F18-03e (07/12): las etiquetas de `familias.json` llevan sus tildes («Número entradas», «Tipo
    válvula»); las claves no cambian y una prueba vigila las 27 palabras que se escribían sin tilde.
+   F18-03f (07/12): el pozo de la cadena demo declara `espesor_pared` como atributo (antes `Dato`), así
+   que ya no da nota de dibujo; los tramos y las unidades de planta siguen con datos de demo que su
+   familia lista como atributo (F18-03g, por decidir).
 6. Al cerrar cada jornada, poner al día docs/02.
 
 

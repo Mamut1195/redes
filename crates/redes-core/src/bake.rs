@@ -2151,11 +2151,8 @@ mod tests {
                 panic!("{}: missing {m:?}", n.code);
             });
             assert_eq!(set["wall_thickness_m"], Json::from(0.15), "{}", n.code);
-            assert_eq!(
-                n.datos["espesor_pared"].fuente,
-                crate::demo_cadena::DEMO_SOURCE,
-                "the thickness says it is demo data"
-            );
+            assert_eq!(n.num("espesor_pared"), Some(0.15), "{}", n.code);
+            assert!(!n.datos.contains_key("espesor_pared"), "{}", n.code);
         }
     }
 

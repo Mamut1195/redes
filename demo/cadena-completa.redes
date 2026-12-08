@@ -765,15 +765,10 @@
       "z_invert": 3032.39,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -817,15 +812,10 @@
       "z_invert": 3028.74,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -869,15 +859,10 @@
       "z_invert": 3026.77,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -921,15 +906,10 @@
       "z_invert": 3025.07,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -973,15 +953,10 @@
       "z_invert": 3022.98,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1025,15 +1000,10 @@
       "z_invert": 3023.37,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1077,15 +1047,10 @@
       "z_invert": 3024.58,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1129,15 +1094,10 @@
       "z_invert": 3027.16,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1181,15 +1141,10 @@
       "z_invert": 3023.19,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1233,15 +1188,10 @@
       "z_invert": 3020.69,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1285,15 +1235,10 @@
       "z_invert": 3020.37,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1337,15 +1282,10 @@
       "z_invert": 3022.48,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1390,15 +1330,10 @@
       "z_invert": 3030.58,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1419,15 +1354,10 @@
       "z_invert": 3028.14,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1448,15 +1378,10 @@
       "z_invert": 3026.76,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1477,15 +1402,10 @@
       "z_invert": 3024.92,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1506,15 +1426,10 @@
       "z_invert": 3021.71,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
@@ -1535,15 +1450,10 @@
       "z_invert": 3019.29,
       "attrs": {
         "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
         "material": "hormigon"
       },
-      "datos": {
-        "espesor_pared": {
-          "valor": 0.15,
-          "unidad": "m",
-          "fuente": "demo: dato de ejemplo, no de un diseño"
-        }
-      },
+      "datos": {},
       "estado": "pendiente",
       "deleted": false
     },
