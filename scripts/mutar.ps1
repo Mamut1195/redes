@@ -5237,6 +5237,16 @@ $mutaciones = @(
         Prueba = "the_registry_brings_no_default_design_value"
         Paquete = "redes-core"
         Que = "devolver al registro el diametro interior por omision del pozo (RD-M3)"
+    },
+    @{
+        Nombre = "validar-separacion-sin-decir-ejes"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'm de \{\} entre ejes en planta \(mín'
+        Reemplazo = 'm en planta de {} (mín'
+        Prueba = "separacion_agua_alcantarillado"
+        Paquete = "redes-core"
+        Destino = "validar"
+        Que = "no decir que la separacion se mide entre ejes en planta (RD-M6)"
     }
 )
 

@@ -900,7 +900,7 @@ con un campo que no existe (`E_FMT_CAMPO`) o con un umbral sin sentido (`E_FMT_P
 | `profundidad_pozo` | tapa (o terreno si no hay tapa) − solera | 5,0 m |
 | `tapa_terreno` | rasante declarada del nodo (`cota_terreno`; sin ella, la `cota_tapa`) − cota de la superficie de referencia en su planta, en valor absoluto, mayor que la tolerancia; `medido` lleva el signo (negativo = bajo el TIN). La rasante va primero porque una tapa puede quedar sobre el terreno por diseño (la cubierta de un tanque). Sin rasante ni tapa, o sin TIN bajo el nodo → `no_evaluable` (F18-07, D62) | `tapa_terreno_tolerancia_m` (sin referencia) |
 | `fuera_terreno` | nodo, o tramo con algún vértice o punto cada 1 m de abscisa, sin superficie de referencia debajo; el hallazgo de un tramo da la abscisa del primer punto fuera y cuántos lo están (F18-07, D62) | — |
-| `separacion` | agua potable a menos de la horizontal de un colector: se exige el agua por encima con la vertical mínima (fondo exterior del agua − clave exterior del colector); agua por debajo = grave | 3,0 m y 0,30 m |
+| `separacion` | agua potable a menos de la horizontal de un colector, medida **entre ejes en planta** (no entre paredes; el hallazgo lo dice): se exige el agua por encima con la vertical mínima (fondo exterior del agua − clave exterior del colector); agua por debajo = grave | 3,0 m y 0,30 m |
 | `dn_aguas_abajo` | DN de salida de un nodo menor que el de una llegada en gravedad | — |
 | `tramo_huerfano` | tramo con un extremo inexistente o borrado (grave) | — |
 | `nodo_aislado` | nodo de red sin tramos ni enlaces | — |

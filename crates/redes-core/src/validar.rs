@@ -1071,7 +1071,7 @@ fn separacion(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
                         format!("el agua queda {h:.2} m por encima")
                     };
                     let mut msg = format!(
-                        "{} a {:.2} m en planta de {} (mín. {:.2} m) y {posicion} (mín. {:.2} m)",
+                        "{} a {:.2} m de {} entre ejes en planta (mín. {:.2} m) y {posicion} (mín. {:.2} m)",
                         agua.code, par.d_min, alc.code, sep_h, sep_v
                     );
                     if !par.exacta {
@@ -1104,7 +1104,7 @@ fn separacion(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
                     R,
                     objetos,
                     &format!(
-                        "{} para la separación vertical (en planta {:.2} m < {:.2} m)",
+                        "{} para la separación vertical (entre ejes en planta {:.2} m < {:.2} m)",
                         faltas_texto(&par.faltas),
                         par.d_min,
                         sep_h

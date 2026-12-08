@@ -66,6 +66,7 @@ Traspaso del 29/11/2026:
   estaba en m junto al interior en mm): 23 unidades, ninguna clave. D71 (b).
 - **RD-M3 hecho (08/12).** El registro ya no trae valores por omisión (73 `defecto` que nada leía)
   ni preajustes de subtipo, y el lector rechaza uno. D71 (c).
+- **RD-M6 hecho (08/12).** La separación de `validar` dice que se mide entre ejes en planta. D71 (d).
 - **RD-B1 y RD-I1 hechos (03/12).** La vuelta del DXF propio ya no pierde la red a presión: el nudo
   con solo `cota_eje` vuelve (y el DXF lo inserta a esa cota, rótulo `CE`), los tramos se unen a sus
   extremos por código (`REDES|1|L` campos 9 y 10) y nunca por cercanía, el `sin_dato` del tramo viaja

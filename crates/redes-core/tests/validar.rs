@@ -687,7 +687,13 @@ fn separacion_agua_alcantarillado() {
     );
     let i = corre(&p, "separacion");
     assert_eq!(cuenta(&i), (1, 1, 0));
-    assert!((i.hallazgos[0].mensaje.contains("2.00 m en planta")));
+    assert!(
+        i.hallazgos[0]
+            .mensaje
+            .contains("a 2.00 m de CL-1 entre ejes en planta"),
+        "{}",
+        i.hallazgos[0].mensaje
+    );
 
     // Sin espesor del agua y holgura suficiente sin él: no evaluable.
     let mut p = con_agua(100.5, 25.0);
