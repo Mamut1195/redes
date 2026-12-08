@@ -27,7 +27,7 @@ pub const SURVEY_EDGE_LAYER: &str = "LEVANTAMIENTO_BORDE";
 pub const CONTOUR_LABEL_LAYER: &str = "CURVAS_ROTULOS";
 
 /// Width of a character of [`PLAN_TEXT_STYLE`] as a share of its height (romans.shx, generous).
-const CHAR_WIDTH: f64 = 0.8;
+pub(super) const CHAR_WIDTH: f64 = 0.8;
 
 /// The block a node is drawn with in plan.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -235,7 +235,7 @@ pub fn plan_text(
 
 /// An axis-aligned box in plan.
 #[derive(Clone, Copy, Debug)]
-struct Rect {
+pub(super) struct Rect {
     lo: [f64; 2],
     hi: [f64; 2],
 }
@@ -248,10 +248,9 @@ impl Rect {
         }
     }
 
-    /// The box of a one-line text centred on `c`, turned `angle_deg`.
-    fn of_text(c: [f64; 2], content: &str, angle_deg: f64) -> Rect {
-        let w = content.chars().count() as f64 * CHAR_WIDTH * ALTO_TEXTO_DXF;
-        let h = ALTO_TEXTO_DXF;
+    /// The box of a one-line text of height `h` centred on `c`, turned `angle_deg`.
+    pub(super) fn of_text(c: [f64; 2], content: &str, angle_deg: f64, h: f64) -> Rect {
+        let w = content.chars().count() as f64 * CHAR_WIDTH * h;
         let (sn, cs) = angle_deg.to_radians().sin_cos();
         let half = [
             0.5 * (w * cs.abs() + h * sn.abs()),
@@ -305,30 +304,40 @@ impl Taken {
 }
 
 /// One line of a label: where its centre goes, its angle and what it says.
-struct LabelLine {
-    at: [f64; 2],
-    angle_deg: f64,
-    content: String,
+pub(super) struct LabelLine {
+    pub(super) at: [f64; 2],
+    pub(super) angle_deg: f64,
+    pub(super) content: String,
 }
 
-/// The drawing being written; the header, tables and blocks are composed at the end.
-struct Sheet {
+/// The drawing being written; the header, tables and blocks are composed at the end. The profiles
+/// (F19-05) draw on it too, with their own text style and height.
+pub(super) struct Sheet {
     ent: String,
+    text_style: &'static str,
+    text_height: f64,
     layers: BTreeMap<String, i16>,
     blocks: BTreeSet<PlanSymbol>,
     lo: [f64; 2],
     hi: [f64; 2],
     taken: Taken,
-    labels: usize,
-    crowded: usize,
+    pub(super) labels: usize,
+    pub(super) crowded: usize,
 }
 
 impl Sheet {
     fn new() -> Sheet {
+        Sheet::with_text(PLAN_TEXT_STYLE, ALTO_TEXTO_DXF)
+    }
+
+    /// An empty drawing whose labels go in `style`, `height` metres high.
+    pub(super) fn with_text(style: &'static str, height: f64) -> Sheet {
         let mut layers = BTreeMap::new();
         layers.insert("0".to_string(), 7);
         Sheet {
             ent: String::with_capacity(64 * 1024),
+            text_style: style,
+            text_height: height,
             layers,
             blocks: BTreeSet::new(),
             lo: [f64::INFINITY; 2],
@@ -339,12 +348,16 @@ impl Sheet {
         }
     }
 
-    fn layer(&mut self, name: &str, colour: i16) -> String {
+    pub(super) fn layer(&mut self, name: &str, colour: i16) -> String {
         self.layers.entry(name.to_string()).or_insert(colour);
         name.to_string()
     }
 
-    fn extend(&mut self, x: f64, y: f64) {
+    pub(super) fn layer_names(&self) -> Vec<String> {
+        self.layers.keys().cloned().collect()
+    }
+
+    pub(super) fn extend(&mut self, x: f64, y: f64) {
         if x.is_finite() && y.is_finite() {
             self.lo = [self.lo[0].min(x), self.lo[1].min(y)];
             self.hi = [self.hi[0].max(x), self.hi[1].max(y)];
@@ -384,7 +397,12 @@ impl Sheet {
         self.polyline(&layer, link.path.iter().map(|v| [v.x, v.y]), false);
     }
 
-    fn polyline(&mut self, layer: &str, points: impl Iterator<Item = [f64; 2]>, closed: bool) {
+    pub(super) fn polyline(
+        &mut self,
+        layer: &str,
+        points: impl Iterator<Item = [f64; 2]>,
+        closed: bool,
+    ) {
         write!(
             self.ent,
             "0\nPOLYLINE\n8\n{layer}\n66\n1\n10\n0.0\n20\n0.0\n30\n0.0\n70\n{}\n",
@@ -460,12 +478,13 @@ impl Sheet {
 
     /// Writes the first candidate whose lines touch no taken box; if every one does, the one that
     /// touches the fewest when `always`, or none.
-    fn place(&mut self, layer: &str, candidates: Vec<Vec<LabelLine>>, always: bool) {
+    pub(super) fn place(&mut self, layer: &str, candidates: Vec<Vec<LabelLine>>, always: bool) {
+        let h = self.text_height;
         let hits = |c: &[LabelLine]| -> usize {
             c.iter()
                 .map(|l| {
                     self.taken
-                        .hits(&Rect::of_text(l.at, &l.content, l.angle_deg))
+                        .hits(&Rect::of_text(l.at, &l.content, l.angle_deg, h))
                 })
                 .sum()
         };
@@ -485,18 +504,19 @@ impl Sheet {
         }
         for line in candidates.into_iter().nth(best).into_iter().flatten() {
             self.taken
-                .take(Rect::of_text(line.at, &line.content, line.angle_deg));
+                .take(Rect::of_text(line.at, &line.content, line.angle_deg, h));
             self.text(layer, &line);
             self.labels += 1;
         }
     }
 
-    /// TEXT in the plan's style, centred (72 = 1, 73 = 2) on its point.
+    /// TEXT in the sheet's style, centred (72 = 1, 73 = 2) on its point.
     fn text(&mut self, layer: &str, line: &LabelLine) {
         let [x, y] = line.at;
+        let (h, style) = (self.text_height, self.text_style);
         write!(
             self.ent,
-            "0\nTEXT\n8\n{layer}\n10\n{x:.4}\n20\n{y:.4}\n30\n0.0\n40\n{ALTO_TEXTO_DXF:.3}\n1\n{}\n50\n{:.3}\n7\n{PLAN_TEXT_STYLE}\n72\n1\n11\n{x:.4}\n21\n{y:.4}\n31\n0.0\n73\n2\n",
+            "0\nTEXT\n8\n{layer}\n10\n{x:.4}\n20\n{y:.4}\n30\n0.0\n40\n{h:.3}\n1\n{}\n50\n{:.3}\n7\n{style}\n72\n1\n11\n{x:.4}\n21\n{y:.4}\n31\n0.0\n73\n2\n",
             texto_dxf(&line.content),
             line.angle_deg
         )
@@ -553,7 +573,7 @@ impl Sheet {
         rings.len()
     }
 
-    fn document(&self) -> String {
+    pub(super) fn document(&self) -> String {
         let mut s = String::with_capacity(self.ent.len() + 16 * 1024);
         self.header(&mut s);
         self.tables(&mut s);
@@ -578,10 +598,15 @@ impl Sheet {
 9\n$INSUNITS\n70\n6\n\
 9\n$EXTMIN\n10\n{:.4}\n20\n{:.4}\n30\n0.0\n\
 9\n$EXTMAX\n10\n{:.4}\n20\n{:.4}\n30\n0.0\n\
-9\n$TEXTSTYLE\n7\n{PLAN_TEXT_STYLE}\n\
-9\n$TEXTSIZE\n40\n{ALTO_TEXTO_DXF:.3}\n\
+9\n$TEXTSTYLE\n7\n{style}\n\
+9\n$TEXTSIZE\n40\n{h:.3}\n\
 0\nENDSEC\n",
-            lo[0], lo[1], hi[0], hi[1]
+            lo[0],
+            lo[1],
+            hi[0],
+            hi[1],
+            style = self.text_style,
+            h = self.text_height,
         )
         .ok();
     }
@@ -606,8 +631,10 @@ impl Sheet {
             s,
             "0\nTABLE\n2\nSTYLE\n70\n2\n\
 0\nSTYLE\n2\nSTANDARD\n70\n0\n40\n0.0\n41\n1.0\n50\n0.0\n71\n0\n42\n1.0\n3\ntxt\n4\n\n\
-0\nSTYLE\n2\n{PLAN_TEXT_STYLE}\n70\n0\n40\n0.0\n41\n1.0\n50\n0.0\n71\n0\n42\n{ALTO_TEXTO_DXF:.3}\n3\nromans.shx\n4\n\n\
-0\nENDTAB\n"
+0\nSTYLE\n2\n{style}\n70\n0\n40\n0.0\n41\n1.0\n50\n0.0\n71\n0\n42\n{h:.3}\n3\nromans.shx\n4\n\n\
+0\nENDTAB\n",
+            style = self.text_style,
+            h = self.text_height,
         )
         .ok();
         s.push_str("0\nENDSEC\n");
@@ -738,14 +765,20 @@ fn link_label_lines(link: &Link) -> (String, String) {
 }
 
 fn declared_slope(link: &Link) -> Option<String> {
+    declared_slope_value(link).map(|i| format!("i={i}"))
+}
+
+/// The declared slope as it is written: the attribute `pendiente` (m/m) as a percentage, or a
+/// `pendiente` datum with its unit; never derived from the inverts.
+pub(super) fn declared_slope_value(link: &Link) -> Option<String> {
     if let Some(i) = link.num("pendiente").filter(|i| i.is_finite()) {
-        return Some(format!("i={:.2} %", i * 100.0));
+        return Some(format!("{:.2} %", i * 100.0));
     }
     link.datos
         .get("pendiente")
         .filter(|d| d.valor.is_finite())
         .map(|d| {
-            format!("i={:.2} {}", d.valor, d.unidad)
+            format!("{:.2} {}", d.valor, d.unidad)
                 .trim_end()
                 .to_string()
         })

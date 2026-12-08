@@ -80,12 +80,18 @@ fn dn_mm(link: &Link) -> Option<u32> {
 }
 
 mod plan_view;
+mod profile_view;
 mod scope;
 mod terrain_mesh;
 
 pub use plan_view::{
     CONTOUR_LABEL_LAYER, PLAN_TEXT_STYLE, PlanExport, PlanSymbol, PlanWritten, SURVEY_EDGE_LAYER,
     export_plan_as, plan_text,
+};
+pub use profile_view::{
+    DrawnProfile, PROFILE_GRID_LAYER, PROFILE_GROUND_LAYER, PROFILE_TABLE_LAYER,
+    PROFILE_TEXT_STYLE, PROFILE_TITLE_LAYER, ProfileExport, ProfileScales, ProfilesWritten,
+    collector_of, collectors, export_profiles_as, profiles_text,
 };
 pub use scope::ExportScope;
 pub use terrain_mesh::{Face, TERRAIN_LAYER, TerrainMesh};

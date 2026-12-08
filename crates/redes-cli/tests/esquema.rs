@@ -152,6 +152,32 @@ fn the_plan_export_is_published() {
     }
 }
 
+/// F19-05: the profile export is published with its choice of collectors, scope and scales.
+#[test]
+fn the_profile_export_is_published() {
+    let schema = schema();
+    let perfiles = schema["data"]["comandos"]
+        .as_array()
+        .expect("comandos")
+        .iter()
+        .find(|c| c["nombre"] == "exportar perfiles")
+        .expect("exportar perfiles");
+    let args = names(&perfiles["argumentos"]);
+    for arg in [
+        "salida",
+        "colector",
+        "todos",
+        "solo-aprobados",
+        "red",
+        "escala-h",
+        "escala-v",
+        "separacion",
+        "paso",
+    ] {
+        assert!(args.contains(arg), "{arg} in {args:?}");
+    }
+}
+
 #[test]
 fn the_input_formats_are_the_ones_the_binary_imports() {
     let entrada = schema()["data"]["formatos"]["entrada"].to_string();

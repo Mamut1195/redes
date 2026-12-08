@@ -87,6 +87,11 @@ pub enum ExportarCmd {
         #[arg(long, default_value_t = 5)]
         curvas_maestra: u32,
     },
+    /// Perfiles longitudinales en DXF para armar los planos en CAD (Z = 0, sin cajetín): por
+    /// colector, la línea de terreno del TIN, el tubo por su solera y su clave, los pozos de la
+    /// tapa al fondo, la retícula de cotas y la guitarra con lo declarado (cotas, DN, longitud y
+    /// pendiente declaradas; `—` si falta). Uno junto a otro, cada uno con su título y sus escalas.
+    Perfiles(PerfilesArgs),
     /// glTF binario (.glb) para verlo en Blender, three.js o cualquier visor estándar.
     Gltf {
         #[arg(long)]
@@ -97,12 +102,43 @@ pub enum ExportarCmd {
     },
 }
 
+/// What `exportar perfiles` is asked for (F19-05, D73).
+#[derive(clap::Args)]
+pub struct PerfilesArgs {
+    #[arg(long)]
+    salida: PathBuf,
+    /// Código de un tramo: se dibuja el colector que lo contiene, de la cabecera a la descarga,
+    /// como lo sigue `redes perfil`. Se repite o va con comas para varios.
+    #[arg(long, value_delimiter = ',')]
+    colector: Vec<String>,
+    /// Todos los colectores y conducciones (sin acometidas), cada tramo una vez: un ramal acaba
+    /// en el pozo donde llega al colector ya dibujado.
+    #[arg(long)]
+    todos: bool,
+    /// Con --todos: el alcance (un tramo que queda fuera corta el colector en dos perfiles).
+    #[command(flatten)]
+    alcance: ScopeArgs,
+    /// Escala horizontal 1:N; el dibujo va en metros y se imprime a esta escala.
+    #[arg(long, default_value_t = 1000.0)]
+    escala_h: f64,
+    /// Escala vertical 1:N; las cotas se dibujan multiplicadas por escala-h / escala-v.
+    #[arg(long, default_value_t = 100.0)]
+    escala_v: f64,
+    /// Separación entre perfiles en metros de dibujo; por defecto, 10 cm de papel (escala-h / 10).
+    #[arg(long)]
+    separacion: Option<f64>,
+    /// Separación (m) del muestreo del terreno entre pozos; 0 = solo los pozos.
+    #[arg(long, default_value_t = 5.0)]
+    paso: f64,
+}
+
 impl ExportarCmd {
     pub fn id(&self) -> &'static str {
         match self {
             ExportarCmd::Dxf { .. } => "exportar.dxf",
             ExportarCmd::Geojson { .. } => "exportar.geojson",
             ExportarCmd::Planta { .. } => "exportar.planta",
+            ExportarCmd::Perfiles(_) => "exportar.perfiles",
             ExportarCmd::Gltf { .. } => "exportar.gltf",
         }
     }
@@ -144,6 +180,7 @@ pub fn export(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
             },
             dry,
         ),
+        ExportarCmd::Perfiles(args) => export_profiles(p, &args, dry),
         ExportarCmd::Gltf {
             salida,
             sin_terreno,
@@ -402,6 +439,138 @@ fn export_plan(p: &Project, req: &PlanRequest, dry: bool) -> Envelope {
             }))
             .with_artifact("dxf", &salida),
         Err(e) => io_error("exportar.planta", &e),
+    }
+}
+
+fn refused(code: &str, message: String) -> Box<Diagnostic> {
+    Box::new(Diagnostic::new(code, Severity::Error, message))
+}
+
+/// The runs of links to draw, or why they are refused: one of `--colector` and `--todos`, the
+/// scope only with `--todos`, a code that names no link.
+fn profile_runs(p: &Project, a: &PerfilesArgs) -> Result<Vec<Vec<String>>, Box<Diagnostic>> {
+    let scope = a.alcance.scope()?;
+    match (a.colector.is_empty(), a.todos) {
+        (true, false) => Err(refused(
+            "E_ARG_MISSING",
+            "indique `--colector <tramo>` o `--todos`".into(),
+        )),
+        (false, true) => Err(refused(
+            "E_ARG_INVALID",
+            "--colector y --todos no van juntos".into(),
+        )),
+        (false, false) if scope != ExportScope::default() => Err(refused(
+            "E_ARG_INVALID",
+            "--solo-aprobados y --red eligen colectores con --todos; con --colector se dibuja el colector entero".into(),
+        )),
+        (false, false) => a
+            .colector
+            .iter()
+            .map(|code| api::exportar::collector_of(p, code))
+            .collect::<Result<_, _>>()
+            .map_err(|e| Box::new(Diagnostic::from(&e))),
+        (true, true) => match api::exportar::collectors(p, &scope) {
+            Ok(runs) if runs.is_empty() => Err(refused(
+                "E_ARG_INVALID",
+                "--todos: no queda ningún colector con ese alcance".into(),
+            )),
+            Ok(runs) => Ok(runs),
+            Err(e) => Err(Box::new(Diagnostic::from(&e))),
+        },
+    }
+}
+
+/// The profile export asked for, or why its numbers are refused.
+fn profile_request<'a>(
+    a: &PerfilesArgs,
+    runs: &'a [Vec<String>],
+) -> Result<api::exportar::ProfileExport<'a>, Box<Diagnostic>> {
+    let scales = api::exportar::ProfileScales {
+        horizontal: a.escala_h,
+        vertical: a.escala_v,
+    };
+    if !scales.valid() {
+        return Err(refused(
+            "E_ARG_INVALID",
+            format!(
+                "--escala-h {} --escala-v {}: las escalas son números mayores que 0 (1:N)",
+                a.escala_h, a.escala_v
+            ),
+        ));
+    }
+    let spacing = a.separacion.unwrap_or(scales.default_spacing());
+    let metres = |v: f64| v.is_finite() && v >= 0.0;
+    if !(metres(spacing) && metres(a.paso)) {
+        return Err(refused(
+            "E_ARG_INVALID",
+            "--separacion y --paso van en metros, desde 0".into(),
+        ));
+    }
+    Ok(api::exportar::ProfileExport {
+        runs,
+        scales,
+        spacing_m: spacing,
+        step_m: a.paso,
+    })
+}
+
+fn profiles_report(w: &api::exportar::ProfilesWritten) -> serde_json::Value {
+    json!(
+        w.profiles
+            .iter()
+            .map(|d| json!({
+                "tramos": d.links,
+                "desde": d.from,
+                "hasta": d.to,
+                "abscisa_final_m": (d.length_m * 1e3).round() / 1e3,
+                "origen_x": (d.origin_x * 1e3).round() / 1e3,
+                "cota_base": d.datum,
+            }))
+            .collect::<Vec<_>>()
+    )
+}
+
+fn export_profiles(p: &Project, a: &PerfilesArgs, dry: bool) -> Envelope {
+    const ID: &str = "exportar.perfiles";
+    let runs = match profile_runs(p, a) {
+        Ok(runs) => runs,
+        Err(refused) => return Envelope::fail(ID, vec![*refused]),
+    };
+    let req = match profile_request(a, &runs) {
+        Ok(req) => req,
+        Err(refused) => return Envelope::fail(ID, vec![*refused]),
+    };
+    let salida = a.salida.display().to_string();
+    let scales = json!({
+        "horizontal": req.scales.horizontal,
+        "vertical": req.scales.vertical,
+        "exageracion": req.scales.exaggeration(),
+    });
+    if dry {
+        return Envelope::ok(ID).with_data(json!({
+            "dry_run": true,
+            "salida": salida,
+            "colectores": runs,
+            "escalas": scales,
+            "alcance": scope_report(&a.alcance.scope().unwrap_or_default()),
+        }));
+    }
+    match api::exportar::export_profiles_as(p, &a.salida, &req) {
+        Ok(w) => Envelope::ok(ID)
+            .with_data(json!({
+                "salida": salida,
+                "perfiles": profiles_report(&w),
+                "escalas": scales,
+                "separacion_m": req.spacing_m,
+                "paso_m": req.step_m,
+                "rotulos": w.labels,
+                "rotulos_apretados": w.crowded_labels,
+                "capas": w.layers,
+                "estilo_texto": api::exportar::PROFILE_TEXT_STYLE,
+                "alcance": scope_report(&a.alcance.scope().unwrap_or_default()),
+            }))
+            .with_artifact("dxf", &salida),
+        Err(e) => io_error(ID, &e),
     }
 }
 

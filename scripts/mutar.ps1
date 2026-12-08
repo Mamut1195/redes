@@ -4943,6 +4943,72 @@ $mutaciones = @(
         Que = "la planta con --solo-aprobados entrega los nodos pendientes (F19-04)"
     },
     @{
+        Nombre = "perfiles-longitud-medida"
+        Archivo = "crates/redes-core/src/export/profile_view.rs"
+        Patron = 'along\("Longitud", &\|t\| declared\(t, &declared_length_text\)\)'
+        Reemplazo = 'along("Longitud", &|t| format!("{:.2} m", t.longitud))'
+        Prueba = "the_length_and_slope_of_the_table_are_only_the_declared_ones"
+        Que = "la guitarra escribe la longitud medida en planta en lugar de la declarada (F19-05, D73)"
+    },
+    @{
+        Nombre = "perfiles-pendiente-derivada"
+        Archivo = "crates/redes-core/src/export/profile_view.rs"
+        Patron = 'along\("Pendiente", &\|t\| declared\(t, &declared_slope_value\)\)'
+        Reemplazo = 'along("Pendiente", &|t| t.pendiente.map_or(MISSING.into(), |i| format!("{:.2} %", i * 100.0)))'
+        Prueba = "the_length_and_slope_of_the_table_are_only_the_declared_ones"
+        Que = "la guitarra deriva la pendiente de las soleras en lugar de la declarada (F19-05, D73)"
+    },
+    @{
+        Nombre = "perfiles-solera-por-tapa"
+        Archivo = "crates/redes-core/src/export/profile_view.rs"
+        Patron = 'at_manholes\("Cota solera", &\|z\| height\(z\.solera\)\)'
+        Reemplazo = 'at_manholes("Cota solera", &|z| height(z.tapa))'
+        Prueba = "the_table_reads_the_same_heights_as_redes_perfil"
+        Que = "la guitarra escribe otra cota en la fila de la solera (F19-05)"
+    },
+    @{
+        Nombre = "perfiles-sin-exageracion"
+        Archivo = "crates/redes-core/src/export/profile_view.rs"
+        Patron = 'z \* self\.exaggeration'
+        Reemplazo = 'z'
+        Prueba = "heights_are_drawn_exaggerated_and_everything_lies_at_z_zero"
+        Que = "el perfil dibuja las cotas sin la exageracion de su titulo (F19-05, D73)"
+    },
+    @{
+        Nombre = "perfiles-tramo-repetido"
+        Archivo = "crates/redes-core/src/export/profile_view.rs"
+        Patron = '!drawn\.contains\(code\) && p\.link_by_code'
+        Reemplazo = 'p.link_by_code'
+        Prueba = "every_main_is_drawn_once_and_profiles_go_side_by_side"
+        Que = "con --todos un ramal repite el colector ya dibujado (F19-05, D73)"
+    },
+    @{
+        Nombre = "perfiles-con-acometidas"
+        Archivo = "crates/redes-core/src/export/profile_view.rs"
+        Patron = '&& !Family::SewerConnection\.is\(&l\.family\)'
+        Reemplazo = ''
+        Prueba = "service_connections_get_no_profile"
+        Que = "con --todos sale un perfil por acometida (F19-05, D73)"
+    },
+    @{
+        Nombre = "perfiles-alcance-ignorado"
+        Archivo = "crates/redes-core/src/export/profile_view.rs"
+        Patron = '&& scope\.keeps_link\(l\)'
+        Reemplazo = ''
+        Prueba = "a_link_left_out_by_the_scope_cuts_the_collector"
+        Que = "con --solo-aprobados el perfil dibuja los tramos pendientes (F19-05, D73)"
+    },
+    @{
+        Nombre = "perfiles-alcance-con-colector"
+        Archivo = "crates/redes-cli/src/exportar.rs"
+        Patron = '\(false, false\) if scope != ExportScope::default\(\) =>'
+        Reemplazo = '(false, false) if false =>'
+        Paquete = "redes-cli"
+        Destino = "perfiles"
+        Prueba = "the_profiles_refuse_what_they_cannot_draw"
+        Que = "exportar perfiles --colector acepta un alcance que no aplica (F19-05, D73)"
+    },
+    @{
         Nombre = "ortofoto-pendiente-sin-escribir"
         Archivo = "crates/redes-core/src/project_io.rs"
         Patron = 'Some\(crate::ortho_file::store\(storage, path, built\)\?\.file\)'

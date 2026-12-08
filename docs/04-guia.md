@@ -1234,6 +1234,38 @@ redes exportar planta --salida sitio.dxf --curvas 1 --curvas-maestra 5
 - `data` lista `capas`, `bloques`, `simbolos`, `rotulos`, `curvas` y `bordes_levantamiento`.
   `--red` desconocida o `--curvas` sin terreno: `E_ARG_INVALID` sin escribir nada.
 
+**Perfiles para planos (F19-05, D73).** `redes perfil` da el perfil en SVG y JSON para revisar;
+`exportar perfiles` lo dibuja en DXF para armar las láminas en AutoCAD (sin cajetín):
+
+```powershell
+redes exportar perfiles --colector CL-305 --salida perfil.dxf       # el colector de ese tramo
+redes exportar perfiles --colector CL-101,CL-305 --salida dos.dxf    # varios, uno junto a otro
+redes exportar perfiles --todos --red saneamiento --salida perfiles.dxf
+redes exportar perfiles --todos --escala-h 500 --escala-v 50 --salida perfiles.dxf
+```
+
+- `--colector` recibe el código de **un tramo** y dibuja el colector que lo contiene, de la cabecera
+  a la descarga, como lo sigue `redes perfil` (misma familia; en una bifurcación, el de mayor DN).
+  `--todos` dibuja cada tramo una vez, sin acometidas; un ramal acaba donde llega al colector ya
+  dibujado. `--solo-aprobados` y `--red` van solo con `--todos`: un tramo que queda fuera corta el
+  colector en dos perfiles.
+- **Escalas**: horizontal 1:1000 y vertical 1:100 por omisión. El dibujo va en metros a lo largo
+  (abscisa en planta) y en **cota × exageración** en vertical (×10 por omisión): una cota se lee como
+  Y / 10. Se imprime a la escala horizontal; el título de cada perfil la dice, con la vertical y la
+  exageración. Los textos (estilo `REDES_PERFIL`) miden 2 mm de papel a esa escala.
+- Cada perfil: rasante del terreno (`PERFIL_TERRENO`: la cota del pozo o el TIN cada `--paso` m),
+  tubo por su solera y su clave (`SAN_PERFIL_TUBO`; el eje en un tramo a presión), pozos de la tapa
+  al fondo (`SAN_PERFIL_POZO`) con su código encima, retícula de cotas (`PERFIL_RETICULA`) y la
+  guitarra (`PERFIL_GUITARRA`): por pozo abscisa, cota de terreno, de tapa y de solera y
+  profundidad (las mismas de `redes perfil --json`); por tramo código, DN, **longitud y pendiente
+  declaradas**. Lo que el archivo no trae sale `—`: nunca se mide la longitud del dibujo ni se deriva
+  la pendiente de las soleras.
+- Van uno junto a otro desde X = 0, separados por `--separacion` (10 cm de papel por omisión).
+  `data.perfiles` dice de cada uno sus tramos, pozos extremos, abscisa final y origen en X.
+- Un tramo que no existe: `E_STATE_NOT_FOUND`. Sin `--colector` ni `--todos`: `E_ARG_MISSING`.
+  Los dos juntos, el alcance con `--colector`, una escala ≤ 0 o un alcance sin colectores:
+  `E_ARG_INVALID`. Nada se escribe si se niega; `--dry-run` lista los colectores sin escribir.
+
 ### 5.7 Hornear piezas de Blender (F17-02, D16)
 
 Cada familia dibujada con Blender es una receta en `tools/blender/`: el guion `X.py` y su contrato

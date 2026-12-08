@@ -950,6 +950,41 @@ arman las láminas en AutoCAD, sin cajetín.
   la tabla, bloques insertados, textos con su estilo, Z = 0 y negativas) y `esquema.rs`. Abrirlo en
   AutoCAD/BricsCAD es F18-09.
 
+## F19-05 — Perfiles longitudinales en DXF (D73)
+
+`redes exportar perfiles` (`export::profile_view`, en `api::exportar` como `ProfileExport`,
+`ProfileScales`, `ProfilesWritten`, `DrawnProfile`, `collectors`, `collector_of`, `profiles_text`,
+`export_profiles_as`) dibuja el perfil que ya arma el núcleo para `redes perfil` y la app
+(`perfil::desde_tramos`) sobre el mismo `Sheet` de la planta (capas, `TEXT` centrado, colocación
+con la rejilla de cajas ocupadas), con su propio estilo.
+
+- **Qué colectores.** `--colector <tramo>` toma el colector que `redes perfil` sigue desde ese tramo
+  (`perfil::colector_de`); `--todos` recorre los tramos en el orden del proyecto y dibuja cada uno una
+  vez, sin acometidas: un ramal acaba en el pozo donde llega al colector ya dibujado, y un tramo que
+  `--solo-aprobados` o `--red` dejan fuera corta el colector (`collectors`).
+- **Geometría.** Todo a Z = 0. X = origen del perfil + abscisa (planta, por los vértices declarados);
+  Y = cota × exageración (`escala-h / escala-v`, ×10 por omisión), así que la cota se lee como
+  Y / exageración. Los perfiles van uno junto a otro desde X = 0, separados por `--separacion`
+  (10 cm de papel por omisión) más la columna de títulos de la guitarra.
+- **Capas.** `PERFIL_TERRENO` (la rasante: cota de terreno del pozo o muestreo del TIN cada
+  `--paso`, cortada donde no hay ninguna), `PERFIL_RETICULA` (horizontales cada 1 cm de papel a la
+  escala vertical, redondeado a 1-2-5, con su cota a la izquierda, y una vertical por pozo),
+  `PERFIL_GUITARRA`, `PERFIL_TITULO`, y por sistema `<sigla>_PERFIL_TUBO` (solera y clave, o el eje
+  declarado de un tramo a presión, D27), `<sigla>_PERFIL_POZO` (rectángulo de la tapa al fondo con
+  el ancho del diámetro interior declarado o 1 m) y `<sigla>_PERFIL_ROTULOS` (código del pozo).
+- **Guitarra.** Por pozo, en vertical: abscisa `k+mmm.mm`, cota de terreno, de tapa y de solera,
+  profundidad (las de `redes perfil --json`) y la cota del eje si algún tramo la declara; por tramo,
+  centrados: código, DN, longitud declarada (`Link::declared_length`) y pendiente declarada (atributo
+  `pendiente` o dato). Lo que falta, `—`. Nunca la longitud medida ni la pendiente entre soleras.
+- **Texto.** Estilo `REDES_PERFIL` (romans.shx), alto `escala-h` × 0,002 m (2 mm de papel). El título
+  dice el colector (pozos y tramos de los extremos) y `ESCALA H 1:1000 V 1:100 (EXAGERACIÓN
+  VERTICAL ×10)`.
+- **Pruebas**: `export::profile_view::tests` (guitarra igual al perfil, longitud y pendiente solo
+  declaradas, cota × exageración y Z = 0, rasante, cada tramo una vez y perfiles uno junto a otro,
+  corte por alcance, negativas, paso de la retícula) y contrato con el binario en
+  `redes-cli/tests/perfiles.rs` (capas, estilo, la guitarra contra `redes perfil --json`, `--todos
+  --red`, negativas y `--dry-run`) y `esquema.rs`. Abrirlo en AutoCAD/BricsCAD es F18-09.
+
 ## Estado final de las cinco fases
 
 | Fase | Estado |
