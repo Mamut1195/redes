@@ -5247,6 +5247,35 @@ $mutaciones = @(
         Paquete = "redes-core"
         Destino = "validar"
         Que = "no decir que la separacion se mide entre ejes en planta (RD-M6)"
+    },
+    @{
+        Nombre = "validar-longitud-3d-con-z-de-dibujo"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'match l\.length_3d_from_data\(\) \{'
+        Reemplazo = 'match Ok::<f64, &''static str>(l.length_3d()) {'
+        Prueba = "a_link_without_heights_as_data_is_measured_in_plan_only"
+        Paquete = "redes-core"
+        Destino = "validar"
+        Que = "comparar la longitud declarada con la 3D aunque la Z sea de dibujo (RD-M5b)"
+    },
+    @{
+        Nombre = "geojson-longitud-siempre-en-planta"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = '"longitud_m": length,'
+        Reemplazo = '"longitud_m": l.length_2d(),'
+        Prueba = "the_geojson_says_what_each_length_measures"
+        Paquete = "redes-core"
+        Que = "dar en el GeoJSON la longitud en planta como principal aunque las cotas sean dato (RD-M5b)"
+    },
+    @{
+        Nombre = "cli-lista-longitud-siempre-en-planta"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '"longitud_m": round\(longitud, 2\)'
+        Reemplazo = '"longitud_m": round(l.length_2d(), 2)'
+        Prueba = "the_object_list_says_what_each_length_measures"
+        Paquete = "redes-cli"
+        Destino = "contrato"
+        Que = "dar en objeto lista la longitud en planta como principal aunque las cotas sean dato (RD-M5b)"
     }
 )
 

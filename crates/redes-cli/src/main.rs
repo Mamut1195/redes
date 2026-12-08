@@ -2032,10 +2032,12 @@ fn objeto(p: &mut Project, cmd: ObjetoCmd, dry: bool) -> Envelope {
                 {
                     continue;
                 }
+                let (medida, longitud) = api::cantidades::LengthMeasure::of(l);
                 items.push(json!({
                     "codigo": l.code, "familia": l.family, "subtipo": l.ty,
                     "estado": l.estado.key(), "diametro_mm": l.dn(), "nota": l.nota_vigente(),
-                    "longitud_m": round(l.length_2d(), 2),
+                    "longitud_m": round(longitud, 2), "longitud_medida": medida.label(),
+                    "longitud_planta_m": round(l.length_2d(), 2),
                     "referencia_z": l.height_reference().map(|r| r.key()),
                     "dibujo_como_linea": l.line_reason()
                 }));

@@ -25,7 +25,7 @@ use std::path::Path;
 
 use crate::families::{Category, Value, family};
 use crate::geom::P3;
-use crate::model::{EstadoObjeto, Link, Node, Project};
+use crate::model::{EstadoObjeto, LengthMeasure, Link, Node, Project};
 
 /// Altura del texto de rotulación (m de modelo): 2 mm de papel a 1:500.
 pub const ALTO_TEXTO_DXF: f64 = 1.0;
@@ -1120,12 +1120,15 @@ fn node_feature(n: &Node, xy: impl Fn(f64, f64) -> (f64, f64)) -> serde_json::Va
 }
 
 fn link_feature(l: &Link, xy: impl Fn(f64, f64) -> (f64, f64)) -> serde_json::Value {
+    let (measure, length) = LengthMeasure::of(l);
     let mut props = serde_json::json!({
         "codigo": l.code,
         "familia": l.family,
         "subtipo": l.ty,
         "diametro_mm": dn_mm(l),
-        "longitud_m": l.length_2d(),
+        "longitud_m": length,
+        "longitud_medida": measure.label(),
+        "longitud_planta_m": l.length_2d(),
         "estado": l.estado.key(),
         "nota": l.nota_vigente(),
     });
@@ -2042,6 +2045,32 @@ mod tests {
         let n = export_geojson(&p, &path).unwrap();
         assert_eq!(n, p.count());
         let _ = std::fs::remove_file(&path);
+    }
+
+    /// RD-M5b, D30: a link's `longitud_m` is the 3D one when its heights are data and the plan
+    /// one otherwise, `longitud_medida` says which, and the plan one goes beside it.
+    #[test]
+    fn the_geojson_says_what_each_length_measures() {
+        let mut p = crate::demo::project().unwrap();
+        p.links[0].sin_dato.push(crate::model::COTA_SOLERA.into());
+        let (text, _) = geojson_text(&p, &GeojsonExport::default());
+        let fc: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let mut seen = (0, 0);
+        for f in fc["features"].as_array().unwrap() {
+            let props = &f["properties"];
+            let Some(l) = p.links.iter().find(|l| props["codigo"] == l.code.as_str()) else {
+                continue;
+            };
+            let (measure, length) = LengthMeasure::of(l);
+            assert_eq!(props["longitud_m"].as_f64(), Some(length), "{}", l.code);
+            assert_eq!(props["longitud_planta_m"].as_f64(), Some(l.length_2d()));
+            assert_eq!(props["longitud_medida"], measure.label().as_str());
+            match measure {
+                LengthMeasure::Grid3d => seen.0 += 1,
+                LengthMeasure::GridPlan { .. } => seen.1 += 1,
+            }
+        }
+        assert!(seen.0 > 0 && seen.1 > 0, "{seen:?}");
     }
 
     /// El GeoJSON escribe la solera del nodo como `cota_solera`, nunca como `cota_clave` (F12-01).

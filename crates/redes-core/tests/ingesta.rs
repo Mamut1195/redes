@@ -1182,5 +1182,5 @@ fn el_geojson_en_grados_lleva_lon_lat_y_longitudes_en_metros() {
         .iter()
         .find(|f| f["properties"]["codigo"] == "C1")
         .unwrap();
-    assert!((tramo["properties"]["longitud_m"].as_f64().unwrap() - 50.0).abs() < 1e-9);
+    assert!((tramo["properties"]["longitud_planta_m"].as_f64().unwrap() - 50.0).abs() < 1e-9);
 }

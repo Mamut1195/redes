@@ -565,6 +565,43 @@ fn importar_plan_en_seco_da_el_informe_completo_sin_escribir() {
     assert_eq!(s.codigo, 7);
 }
 
+/// RD-M5b, D30: `objeto lista` says what each link length measures, with the plan one beside.
+#[test]
+fn the_object_list_says_what_each_length_measures() {
+    let d = tempdir("lista-longitudes");
+    let ruta = d.join("cad.redes");
+    let r = ruta.to_str().unwrap();
+    corre(&["proyecto", "cadena", "--salida", r, "--quiet"], &d);
+    let lista = sobre(&corre(&["-p", r, "objeto", "lista"], &d));
+    let links: Vec<&serde_json::Value> = lista["data"]["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .filter(|i| i.get("longitud_m").is_some())
+        .collect();
+    assert!(!links.is_empty());
+    let along_slope = links.iter().any(|l| {
+        l["longitud_medida"]
+            .as_str()
+            .is_some_and(|m| m.starts_with("3D"))
+            && l["longitud_m"].as_f64() > l["longitud_planta_m"].as_f64()
+    });
+    assert!(along_slope, "the chain demo has links in slope");
+    for l in links {
+        let measure = l["longitud_medida"].as_str().unwrap_or_default();
+        assert!(
+            measure.starts_with("3D de cuadrícula")
+                || measure.starts_with("en planta de cuadrícula"),
+            "{l}"
+        );
+        let (main, plan) = (l["longitud_m"].as_f64(), l["longitud_planta_m"].as_f64());
+        assert!(main.is_some() && plan.is_some(), "{l}");
+        if measure.starts_with("en planta") {
+            assert_eq!(main, plan, "{l}");
+        }
+    }
+}
+
 #[test]
 fn aprobar_el_proyecto_con_observados_devuelve_e_state_observed() {
     let d = tempdir("aprobar-obs");

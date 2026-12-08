@@ -70,8 +70,8 @@ pub mod cantidades {
         BREAKDOWN_SUFFIX, Component, bill_csv, object_breakdown, project_bill, quantity_text,
     };
     pub use crate::cantidades::{
-        Fila, GRID_OF_PROJECT_CRS, NO_DECLARED_DENSITY, Weight, a_csv, de_modelos, discrepancias,
-        longitudes, node_weight, pesos, por_familia, sin_peso, totales,
+        Fila, GRID_OF_PROJECT_CRS, LengthMeasure, NO_DECLARED_DENSITY, Weight, a_csv, de_modelos,
+        discrepancias, longitudes, node_weight, pesos, por_familia, sin_peso, totales,
     };
 }
 

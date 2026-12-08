@@ -837,6 +837,38 @@ fn longitud_declarada_contra_medida() {
     assert_eq!(cuenta(&corre(&base(), "longitud")), (0, 0, 1));
 }
 
+/// RD-M5b, D30: the 3D length only counts when the heights are data. A link 10 m down over 50 m
+/// in plan measures 50.99 m in 3D; without heights as data its Z is a drawing one, so the
+/// declared 50.99 m is set against the plan length, and the finding says why.
+#[test]
+fn a_link_without_heights_as_data_is_measured_in_plan_only() {
+    let steep = |heights_are_data: bool| {
+        let mut p = base();
+        let l = link_mut(&mut p, "CL-1");
+        let top = l.path[0].z;
+        let last = l.path.len() - 1;
+        l.path[last].z = top - 10.0;
+        l.cota_solera_inicio = None;
+        l.cota_solera_fin = None;
+        if !heights_are_data {
+            l.sin_dato.push(COTA_SOLERA.into());
+        }
+        l.attrs.insert("longitud".into(), Value::Num(50.99));
+        corre(&p, "longitud")
+    };
+    assert_eq!(cuenta(&steep(true)), (1, 0, 0));
+    let i = steep(false);
+    assert_eq!(cuenta(&i), (1, 1, 0));
+    assert!((i.hallazgos[0].medido.unwrap() - 50.0).abs() < 1e-3);
+    assert!(
+        i.hallazgos[0]
+            .mensaje
+            .contains("en planta de cuadrícula (CRS del proyecto); sin 3D: el tramo no trae cotas"),
+        "{}",
+        i.hallazgos[0].mensaje
+    );
+}
+
 fn declare_source_length(p: &mut Project, valor: f64, unidad: &str) {
     link_mut(p, "CL-1").datos.insert(
         "longitud_origen".into(),

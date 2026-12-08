@@ -19,7 +19,7 @@ use crate::catalogue::{Assignment, Material, Network, network_of_link, network_o
 use crate::families::{Category, caps, family};
 use crate::family_key::Family;
 use crate::geom::{P2, closest_on_segment};
-use crate::model::{COTA_SOLERA, COTA_VERTICES, Link, Node, Project};
+use crate::model::{COTA_SOLERA, COTA_VERTICES, LengthMeasure, Link, Node, Project};
 use crate::routing::Verdict;
 use crate::topology::{Topology, es_a_presion};
 use crate::zone::Member;
@@ -1262,13 +1262,7 @@ fn longitud(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
             cx.no_evaluable(R, vec![l.code.clone()], "trazado", None);
             continue;
         }
-        let (l2, l3) = (l.length_2d(), l.length_3d());
-        // La declarada puede ser en planta o inclinada: se compara con la más próxima.
-        let (medida, cual) = if (declarada - l2).abs() <= (declarada - l3).abs() {
-            (l2, "en planta")
-        } else {
-            (l3, "3D")
-        };
+        let (medida, cual) = measured_length_like(l, declarada);
         let tol = r
             .longitud_tolerancia_m
             .max(r.longitud_tolerancia_rel * medida);
@@ -1284,7 +1278,7 @@ fn longitud(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
                     tol,
                     "m",
                     format!(
-                        "{}: longitud declarada {:.2} m, medida {:.2} m {cual} (desvío {:+.2} m > tolerancia {:.2} m)",
+                        "{}: longitud declarada {:.2} m, medida {:.2} m {cual}: desvío {:+.2} m > tolerancia {:.2} m",
                         l.code, declarada, medida, desvio, tol
                     ),
                     punto_medio(l),
@@ -1293,6 +1287,20 @@ fn longitud(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
         } else {
             cx.cumple(R);
         }
+    }
+}
+
+/// The measured length the declared one is compared with, and what it measures (D30). A declared
+/// length may be in plan or along the slope, so the nearer of the two is taken; but the 3D one
+/// only when the heights are data (RD-M5b): a drawing Z would make up a slope.
+fn measured_length_like(l: &Link, declarada: f64) -> (f64, String) {
+    let plan = l.length_2d();
+    match l.length_3d_from_data() {
+        Ok(l3) if (declarada - l3).abs() < (declarada - plan).abs() => {
+            (l3, LengthMeasure::Grid3d.label())
+        }
+        Ok(_) => (plan, LengthMeasure::GridPlan { why: "" }.kind().to_string()),
+        Err(why) => (plan, LengthMeasure::GridPlan { why }.label()),
     }
 }
 

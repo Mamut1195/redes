@@ -207,6 +207,42 @@ pub const NO_DECLARED_HEIGHTS: &str = "el tramo no trae cotas que sean dato";
 pub const INTERPOLATED_VERTEX_HEIGHTS: &str =
     "las cotas de los vértices intermedios se interpolaron para dibujar: no son dato";
 
+/// Every length is measured on the grid of the project's CRS: Redes applies no scale or elevation
+/// factor (that would be a calculation, D4), and says so (D30).
+pub const GRID_OF_PROJECT_CRS: &str = "de cuadrícula (CRS del proyecto)";
+
+/// What the main figure of a length row is (D30).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum LengthMeasure {
+    /// Along the declared heights.
+    Grid3d,
+    /// In plan, because the heights are not data, and why.
+    GridPlan { why: &'static str },
+}
+
+impl LengthMeasure {
+    pub fn label(self) -> String {
+        match self {
+            LengthMeasure::Grid3d => self.kind().to_string(),
+            LengthMeasure::GridPlan { why } => format!("{}; sin 3D: {why}", self.kind()),
+        }
+    }
+    /// The label without the reason, to total the rows of one kind.
+    pub fn kind(self) -> &'static str {
+        match self {
+            LengthMeasure::Grid3d => "3D de cuadrícula (CRS del proyecto)",
+            LengthMeasure::GridPlan { .. } => "en planta de cuadrícula (CRS del proyecto)",
+        }
+    }
+    /// The main length of a link and what it measures.
+    pub fn of(l: &Link) -> (LengthMeasure, f64) {
+        match l.length_3d_from_data() {
+            Ok(length) => (LengthMeasure::Grid3d, length),
+            Err(why) => (LengthMeasure::GridPlan { why }, l.length_2d()),
+        }
+    }
+}
+
 fn estado_pendiente() -> EstadoObjeto {
     EstadoObjeto::Pendiente
 }

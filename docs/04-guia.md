@@ -768,6 +768,8 @@ pierde, y una pieza horneada cuyo parámetro cambió se apunta de nuevo con `bib
 
 ```powershell
 redes objeto lista --estado pendiente
+# cada tramo: longitud_m (la principal de D30), longitud_medida («3D de cuadrícula (CRS del proyecto)»
+# o «en planta de cuadrícula (CRS del proyecto); sin 3D: <motivo>») y longitud_planta_m; el GeoJSON igual
 redes objeto aprobar --codigo PZ-001
 redes objeto observar --codigo CL-014 --texto "Revisar cota de salida en campo" [--ubicacion E,N,Z]
 redes objeto observaciones --codigo CL-014            # historial: abiertas y cerradas
@@ -904,7 +906,7 @@ con un campo que no existe (`E_FMT_CAMPO`) o con un umbral sin sentido (`E_FMT_P
 | `dn_aguas_abajo` | DN de salida de un nodo menor que el de una llegada en gravedad | — |
 | `tramo_huerfano` | tramo con un extremo inexistente o borrado (grave) | — |
 | `nodo_aislado` | nodo de red sin tramos ni enlaces | — |
-| `longitud` | longitud declarada contra la medida en planta o 3D (la más próxima). Se lee de `datos.longitud_origen` (la que escribe la skill de ingesta), si no de `attrs.longitud` o `datos.longitud`; un dato en otra unidad que m no se convierte: «no evaluable (falta longitud declarada en m)» | máx(0,5 m; 1 %) |
+| `longitud` | longitud declarada contra la medida en planta o 3D (la más próxima); la 3D solo si las cotas del tramo son dato (D30): sin cotas o con vértices interpolados se compara solo con la de planta y el hallazgo dice por qué. Se lee de `datos.longitud_origen` (la que escribe la skill de ingesta), si no de `attrs.longitud` o `datos.longitud`; un dato en otra unidad que m no se convierte: «no evaluable (falta longitud declarada en m)» | máx(0,5 m; 1 %) |
 | `cambio_direccion` | cambio de dirección en planta (vértice de un tramo o accesorio con dos tramos) que el catálogo del tramo (tramo → zona → red) no cubre: en un sistema `flexible`, radio dibujado < radio mínimo de curvatura; en uno `rigido`, giro > deflexión de junta sin codo del catálogo a ese ángulo (F20-00d). Un giro que no casa con un codo del catálogo se acepta si la diferencia con el codo de ángulo más próximo cabe en la deflexión de junta de sus tramos: sale como `informativo`, no como incumplimiento (47° con codo de 45° y 2° de junta) | el del catálogo |
 | `zona_catalogo_doble` | tramo o accesorio en dos zonas que tienen catálogo del mismo material de su red (F20-00f) | — |
 | `zona_borde` | tramo que cruza el borde de una zona de polígono con parte del trazado dentro; ubicación en el cruce (F20-00f) | — |
