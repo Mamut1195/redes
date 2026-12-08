@@ -683,7 +683,7 @@ fn the_inspector_lists_every_attribute_of_a_manhole_and_a_pipe_like_the_cli() {
         assert!(rt.find(&key).is_some(), "{key} of the pipe");
     }
     assert_eq!(shown(&rt, "attr-material"), "PVC");
-    assert_eq!(shown(&rt, "attr-espesor_pared"), "0.013 m");
+    assert_eq!(shown(&rt, "attr-espesor_pared"), "0.0127 m");
     assert_eq!(shown(&rt, "longitud-longitud_3d"), "30.27 m");
     assert_eq!(
         shown(&rt, "longitud-fuente-longitud_3d"),

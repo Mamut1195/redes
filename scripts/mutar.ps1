@@ -4329,6 +4329,42 @@ $mutaciones = @(
         Que = "declarar los bafles en otro tipo que el entero del registro (F18-03g)"
     }
     @{
+        Nombre = "inspector-dato-con-dos-decimales"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
+        Patron = 'value: Some\(datum_with_unit\(key, d\)\),'
+        Reemplazo = 'value: Some(format!("{:.2} {}", d.valor, d.unidad)),'
+        Prueba = "imported_data_are_written_like_attributes_and_elevations_to_the_millimetre"
+        Paquete = "redes-core"
+        Que = "volver a escribir cada dato importado con dos decimales fijos (F18-03h)"
+    }
+    @{
+        Nombre = "inspector-dato-cota-sin-milimetro"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
+        Patron = 'if d\.unidad == Unit::M\.symbol\(\) && key\.starts_with\("cota"\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "imported_data_are_written_like_attributes_and_elevations_to_the_millimetre"
+        Paquete = "redes-core"
+        Que = "escribir una cota importada sin sus milímetros (F18-03h, D65)"
+    }
+    @{
+        Nombre = "inspector-dato-sin-unidad"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
+        Patron = 'unit => format!\("\{\} \{unit\}", number\(d\.valor\)\),'
+        Reemplazo = 'unit => number(d.valor),'
+        Prueba = "imported_data_are_written_like_attributes_and_elevations_to_the_millimetre"
+        Paquete = "redes-core"
+        Que = "escribir un dato importado sin su unidad (F18-03h)"
+    }
+    @{
+        Nombre = "inspector-numero-a-tres-decimales"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
+        Patron = 'let text = format!\("\{x:\.6\}"\);'
+        Reemplazo = 'let text = format!("{x:.3}");'
+        Prueba = "imported_data_are_written_like_attributes_and_elevations_to_the_millimetre"
+        Paquete = "redes-core"
+        Que = "recortar a tres decimales un número declarado con más (F18-03h, D72)"
+    }
+    @{
         Nombre = "demo-solera-final-del-inicio"
         Archivo = "crates/redes-core/src/demo_cadena.rs"
         Patron = '=> \(Some\(a\.z\), Some\(b\.z\)\),'

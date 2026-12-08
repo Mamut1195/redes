@@ -137,16 +137,10 @@ fn imported_data_rows(datos: &std::collections::BTreeMap<String, api::Dato>, mut
     right = right
         .child(el().h(6.0))
         .child(section("Datos importados (no calculados)"));
-    let rows: Vec<SheetRow> = datos
-        .iter()
-        .map(|(k, d)| SheetRow {
-            key: k.clone(),
-            label: k.clone(),
-            value: Some(format!("{:.2} {}", d.valor, d.unidad)),
-            source: Some(d.fuente.clone()),
-        })
-        .collect();
-    right.children(sheet_rows(&rows, IMPORTED_DATUM))
+    right.children(sheet_rows(
+        &api::inspector::imported_data(datos),
+        IMPORTED_DATUM,
+    ))
 }
 
 /// Prefix of the keys of the imported data rows.

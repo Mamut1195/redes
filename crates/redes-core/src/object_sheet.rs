@@ -196,9 +196,35 @@ fn plain(v: &Value) -> String {
     }
 }
 
-/// Up to three decimals, without trailing zeros: the value as declared, not rounded to a step.
+/// The imported data of an object, each with its own source and written like an attribute
+/// (F18-03h): an elevation to the millimetre (D65) and any other number as declared (D72);
+/// before, two fixed decimals wrote a 0.0367 m wall as «0.04 m».
+pub fn imported_data(datos: &BTreeMap<String, Dato>) -> Vec<SheetRow> {
+    datos
+        .iter()
+        .map(|(key, d)| SheetRow {
+            key: key.clone(),
+            label: key.clone(),
+            value: Some(datum_with_unit(key, d)),
+            source: Some(d.fuente.clone()),
+        })
+        .collect()
+}
+
+fn datum_with_unit(key: &str, d: &Dato) -> String {
+    if d.unidad == Unit::M.symbol() && key.starts_with("cota") {
+        return elevation(d.valor);
+    }
+    match d.unidad.as_str() {
+        "" => number(d.valor),
+        unit => format!("{} {unit}", number(d.valor)),
+    }
+}
+
+/// The value as declared, without trailing zeros, to the micrometre so float noise never shows
+/// (D72): three decimals wrote a declared 0.0367 m wall as 0.037 m.
 fn number(x: f64) -> String {
-    let text = format!("{x:.3}");
+    let text = format!("{x:.6}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
     if text == "-0" { "0" } else { text }.to_string()
 }
@@ -295,6 +321,38 @@ mod tests {
 
     fn a_link(p: &Project) -> Link {
         p.links.iter().find(|l| !l.deleted).unwrap().clone()
+    }
+
+    #[test]
+    fn imported_data_are_written_like_attributes_and_elevations_to_the_millimetre() {
+        let datum = |valor: f64, unidad: &str| Dato {
+            valor,
+            unidad: unidad.into(),
+            fuente: "SWMM (red.inp)".into(),
+        };
+        let datos = BTreeMap::from([
+            ("espesor_pared".to_string(), datum(0.0367, "m")),
+            ("cota_rebose".to_string(), datum(3028.57, "m")),
+            ("caudal_diseno".to_string(), datum(12.0, "L/s")),
+            ("numero_bombas".to_string(), datum(2.0, "")),
+            ("tirante".to_string(), datum(0.1 + 0.2, "m")),
+        ]);
+        let rows = imported_data(&datos);
+        let value = |key: &str| {
+            rows.iter()
+                .find(|r| r.key == key)
+                .and_then(|r| r.value.clone())
+                .unwrap()
+        };
+        assert_eq!(value("espesor_pared"), "0.0367 m");
+        assert_eq!(value("cota_rebose"), "3028.570 m");
+        assert_eq!(value("caudal_diseno"), "12 L/s");
+        assert_eq!(value("tirante"), "0.3 m", "no float noise");
+        assert_eq!(value("numero_bombas"), "2");
+        assert!(
+            rows.iter()
+                .all(|r| r.source.as_deref() == Some("SWMM (red.inp)") && r.label == r.key)
+        );
     }
 
     #[test]
@@ -477,11 +535,12 @@ mod tests {
     }
 
     #[test]
-    fn numbers_keep_three_decimals_at_most_without_trailing_zeros() {
+    fn numbers_are_written_as_declared_to_the_micrometre_without_trailing_zeros() {
         assert_eq!(number(1.2), "1.2");
         assert_eq!(number(160.0), "160");
-        assert_eq!(number(0.0004), "0");
-        assert_eq!(number(-0.0001), "0");
-        assert_eq!(number(2.12345), "2.123");
+        assert_eq!(number(0.0004), "0.0004");
+        assert_eq!(number(-0.0000001), "0");
+        assert_eq!(number(2.12345), "2.12345");
+        assert_eq!(number(0.1 + 0.2), "0.3");
     }
 }

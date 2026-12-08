@@ -815,6 +815,10 @@ Por dónde seguir:
    cadena demo declaran sus 87 valores de diseño (paredes, losas, muros, medidas, fila Parshall) como
    atributos de su familia en la unidad del registro; la cadena ya no lleva ningún `Dato` y las recetas
    hornean igual; `demo/cadena-completa.redes` regenerado.
+   F18-03h (08/12): «Datos importados» escribe cada `Dato` como los atributos (filas del núcleo,
+   `api::inspector::imported_data`): la cota al milímetro y los demás números como se declararon; la
+   regla de los números pasa de tres decimales a «sin ceros de sobra, al micrómetro», así que la pared
+   de 0,0367 m sale completa también en «Atributos». **D72 pendiente de ratificar**.
    F18-03c (07/12): los colectores de la cadena demo declaran la solera de sus extremos (primera y
    última Z del trazado), y la fuente de la «referencia de Z» va en su propia línea; capturas en
    `out/f18-03/despues-2/` pendientes del consejo.
