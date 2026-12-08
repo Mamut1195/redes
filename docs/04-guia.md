@@ -1190,6 +1190,36 @@ El DXF es el que se abre en AutoCAD/Civil 3D/BricsCAD para el **detallado y el D
   que el CAD muestra como «í». Solo la carga de `REDES_INFO` va en UTF-8 tal cual (es para el
   importador; en el CAD puede verse con caracteres raros, como `mÂ³`).
 
+**Planta para planos (F19-04, D68).** `exportar dxf` es el modelo 3D con su ida y vuelta;
+`exportar planta` es el dibujo en planta sobre el que se arman las láminas en AutoCAD (sin
+cajetín):
+
+```powershell
+redes exportar planta --salida planta.dxf                          # toda la red, a Z = 0
+redes exportar planta --salida agua.dxf --red agua --solo-aprobados
+redes exportar planta --salida sitio.dxf --curvas 1 --curvas-maestra 5
+```
+
+- **Todo a Z = 0**, en las coordenadas UTM del proyecto (sin `--crs` por ahora). No lleva
+  `REDES_INFO`: no se reimporta.
+- **Capas** `<red>_<familia>_<ESTADO>` para los nodos y `<red>_<familia>_DN<dn>_<ESTADO>` para los
+  tramos (`SAN_CL_TUBERIA_DN200_APROBADO`, `AP_PZ_…_PENDIENTE`); sin DN declarado, sin la parte
+  `_DN`. Rótulos en `<red>_ROTULOS`, curvas en `CURVAS_MAESTRAS`/`CURVAS_INTERMEDIAS` con la cota
+  de las maestras en `CURVAS_ROTULOS`, y el borde y los huecos declarados del levantamiento en
+  `LEVANTAMIENTO_BORDE` (solo si el terreno los trae; nunca se deriva un contorno).
+- **Bloques**: `REDES_POZO` (círculo al diámetro interior declarado), `REDES_VALVULA` (corbatín a lo
+  largo de su tubo), `REDES_HIDRANTE`, `REDES_UNIDAD` (unidades de planta, tanques, captaciones y
+  estructuras: rectángulo a `largo` × `ancho` declarados, girado por `giro`) y `REDES_NODO` para lo
+  demás. Sin la medida declarada, el símbolo sale a 1 m: es un signo, no un tamaño.
+- **Rótulos** con estilo `REDES_PLANTA` (romans.shx, 1 m): el código junto a cada nodo; en cada
+  tramo, `código DN200 PVC` encima y `L=45.20 m i=0.50 %` debajo, con la longitud **declarada**
+  (`longitud_origen`, el atributo `longitud` o `datos.longitud`, con su unidad) y la pendiente
+  declarada. Lo que falta no se escribe: la planta no mide el trazado ni deriva la pendiente de las
+  soleras. Cada rótulo busca un sitio libre de símbolos y otros rótulos; si no hay, va donde menos
+  toca y `data.rotulos_apretados` lo cuenta.
+- `data` lista `capas`, `bloques`, `simbolos`, `rotulos`, `curvas` y `bordes_levantamiento`.
+  `--red` desconocida o `--curvas` sin terreno: `E_ARG_INVALID` sin escribir nada.
+
 ### 5.7 Hornear piezas de Blender (F17-02, D16)
 
 Cada familia dibujada con Blender es una receta en `tools/blender/`: el guion `X.py` y su contrato

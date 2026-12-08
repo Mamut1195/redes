@@ -1403,6 +1403,7 @@ fn esquema(filtro: Option<&str>) -> Envelope {
             "entrada": ["redes.plan/1", "redes.comandos/1 (redes aplicar)", "redes.topografia/1", "LAS 1.2–1.4 (ASPRS, clasificada; LAZ descomprimida fuera)", "redes.catalogo/1", "dxf (exportado por Redes, capa REDES_INFO)", "ortofoto: png/jpg + world file, geotiff", "glb (biblioteca importar, con <pieza>.despiece.json)"],
             "salida": [
                 "dxf",
+                "dxf (planta 2D)",
                 "geojson",
                 "glb",
                 "svg",

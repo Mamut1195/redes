@@ -79,9 +79,14 @@ fn dn_mm(link: &Link) -> Option<u32> {
     link.dn()
 }
 
+mod plan_view;
 mod scope;
 mod terrain_mesh;
 
+pub use plan_view::{
+    CONTOUR_LABEL_LAYER, PLAN_TEXT_STYLE, PlanExport, PlanSymbol, PlanWritten, SURVEY_EDGE_LAYER,
+    export_plan_as, plan_text,
+};
 pub use scope::ExportScope;
 pub use terrain_mesh::{Face, TERRAIN_LAYER, TerrainMesh};
 

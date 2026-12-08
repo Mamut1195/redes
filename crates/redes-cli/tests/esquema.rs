@@ -130,6 +130,28 @@ fn a_command_without_subcommands_lists_its_arguments() {
     );
 }
 
+/// F19-04: the plan export is published with its scope and contour options.
+#[test]
+fn the_plan_export_is_published() {
+    let schema = schema();
+    let planta = schema["data"]["comandos"]
+        .as_array()
+        .expect("comandos")
+        .iter()
+        .find(|c| c["nombre"] == "exportar planta")
+        .expect("exportar planta");
+    let args = names(&planta["argumentos"]);
+    for arg in [
+        "salida",
+        "solo-aprobados",
+        "red",
+        "curvas",
+        "curvas-maestra",
+    ] {
+        assert!(args.contains(arg), "{arg} in {args:?}");
+    }
+}
+
 #[test]
 fn the_input_formats_are_the_ones_the_binary_imports() {
     let entrada = schema()["data"]["formatos"]["entrada"].to_string();

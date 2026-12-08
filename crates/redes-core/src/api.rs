@@ -94,9 +94,10 @@ pub mod acta {
 pub mod exportar {
     pub use crate::base::catalogue::Network;
     pub use crate::export::{
-        CONTOUR_INDEX_LAYER, CONTOUR_INTERMEDIATE_LAYER, DxfExport, DxfExtras, DxfWritten,
-        ExportScope, GeojsonExport, GeojsonWritten, TERRAIN_LAYER, TerrainMesh, dxf_text,
-        export_dxf_as, export_geojson_as, geojson_text,
+        CONTOUR_INDEX_LAYER, CONTOUR_INTERMEDIATE_LAYER, CONTOUR_LABEL_LAYER, DxfExport, DxfExtras,
+        DxfWritten, ExportScope, GeojsonExport, GeojsonWritten, PLAN_TEXT_STYLE, PlanExport,
+        PlanSymbol, PlanWritten, SURVEY_EDGE_LAYER, TERRAIN_LAYER, TerrainMesh, dxf_text,
+        export_dxf_as, export_geojson_as, export_plan_as, geojson_text, plan_text,
     };
     pub use crate::gltf::{OpcionesGltf, contar_primitivas, exportar_glb};
 }

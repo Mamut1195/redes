@@ -70,6 +70,23 @@ pub enum ExportarCmd {
         #[arg(long)]
         terreno: bool,
     },
+    /// Planta 2D en DXF para armar los planos en CAD (Z = 0, sin cajetín): capas por red,
+    /// familia, DN y estado; pozos, válvulas, hidrantes y unidades de planta como bloques;
+    /// rótulos con código, DN, material y la longitud y pendiente declaradas (nunca medidas).
+    /// Lleva los bordes del levantamiento si el terreno los tiene.
+    Planta {
+        #[arg(long)]
+        salida: PathBuf,
+        #[command(flatten)]
+        alcance: ScopeArgs,
+        /// Añade las curvas de nivel del terreno a este intervalo en metros, a Z = 0, con la cota
+        /// rotulada en las maestras. Solo presentación (D21). Sin terreno: E_ARG_INVALID.
+        #[arg(long)]
+        curvas: Option<f64>,
+        /// Cada cuántas curvas va una maestra (con --curvas).
+        #[arg(long, default_value_t = 5)]
+        curvas_maestra: u32,
+    },
     /// glTF binario (.glb) para verlo en Blender, three.js o cualquier visor estándar.
     Gltf {
         #[arg(long)]
@@ -85,6 +102,7 @@ impl ExportarCmd {
         match self {
             ExportarCmd::Dxf { .. } => "exportar.dxf",
             ExportarCmd::Geojson { .. } => "exportar.geojson",
+            ExportarCmd::Planta { .. } => "exportar.planta",
             ExportarCmd::Gltf { .. } => "exportar.gltf",
         }
     }
@@ -108,6 +126,21 @@ pub fn export(p: &Project, cmd: ExportarCmd, dry: bool) -> Envelope {
                 curvas,
                 curvas_maestra,
                 terreno,
+            },
+            dry,
+        ),
+        ExportarCmd::Planta {
+            salida,
+            alcance,
+            curvas,
+            curvas_maestra,
+        } => export_plan(
+            p,
+            &PlanRequest {
+                salida: &salida,
+                alcance: &alcance,
+                curvas,
+                curvas_maestra,
             },
             dry,
         ),
@@ -313,6 +346,62 @@ fn export_dxf(p: &Project, req: &DxfRequest, dry: bool) -> Envelope {
             }))
             .with_artifact("dxf", &salida),
         Err(e) => io_error("exportar.dxf", &e),
+    }
+}
+
+/// What `exportar planta` was asked for.
+struct PlanRequest<'a> {
+    salida: &'a Path,
+    alcance: &'a ScopeArgs,
+    curvas: Option<f64>,
+    curvas_maestra: u32,
+}
+
+fn export_plan(p: &Project, req: &PlanRequest, dry: bool) -> Envelope {
+    let scope = match scope_or_refusal(p, req.alcance, false) {
+        Ok(scope) => scope,
+        Err(refused) => return Envelope::fail("exportar.planta", vec![*refused]),
+    };
+    if let Some(refused) = contour_refusal(p, req.curvas) {
+        return Envelope::fail("exportar.planta", vec![refused]);
+    }
+    let salida = req.salida.display().to_string();
+    if dry {
+        return Envelope::ok("exportar.planta").with_data(json!({
+            "dry_run": true,
+            "salida": salida,
+            "alcance": scope_report(&scope),
+            "curvas_intervalo_m": req.curvas,
+        }));
+    }
+    let contours = contour_settings(req.curvas, req.curvas_maestra);
+    let export = api::exportar::PlanExport {
+        scope,
+        contours: contours.as_ref(),
+    };
+    match api::exportar::export_plan_as(p, req.salida, &export) {
+        Ok(w) => Envelope::ok("exportar.planta")
+            .with_data(json!({
+                "salida": salida,
+                "objetos": w.objects,
+                "simbolos": w.symbols,
+                "rotulos": w.labels,
+                "rotulos_apretados": w.crowded_labels,
+                "curvas": w.contour_lines.map(|l| json!({
+                    "lineas": l,
+                    "intervalo_m": req.curvas,
+                    "maestra_cada": req.curvas_maestra,
+                })),
+                "bordes_levantamiento": w.survey_edges,
+                "capas": w.layers,
+                "bloques": w.blocks,
+                "estilo_texto": api::exportar::PLAN_TEXT_STYLE,
+                "crs": p.crs,
+                "alcance": scope_report(&scope),
+                "omitidos": left_out(p, &scope, w.objects),
+            }))
+            .with_artifact("dxf", &salida),
+        Err(e) => io_error("exportar.planta", &e),
     }
 }
 

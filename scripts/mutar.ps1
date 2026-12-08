@@ -4663,6 +4663,70 @@ $mutaciones = @(
         Que = "exportar --terreno sin terreno en el proyecto sin negarse (F18-08)"
     },
     @{
+        Nombre = "planta-longitud-medida"
+        Archivo = "crates/redes-core/src/export/plan_view.rs"
+        Patron = 'if let Some\(\(v, unit\)\) = link\.declared_length\(\)\.filter'
+        Reemplazo = 'if let Some((v, unit)) = Some((link.length_2d(), "m")).filter'
+        Prueba = "a_link_label_writes_only_what_was_declared"
+        Que = "la planta rotula la longitud medida del trazado en lugar de la declarada (F19-04, D68)"
+    },
+    @{
+        Nombre = "planta-capa-sin-estado"
+        Archivo = "crates/redes-core/src/export/plan_view.rs"
+        Patron = 'layer_name\(&link\.family\),\r?\n\s*state_key\(link\.estado\)'
+        Reemplazo = 'layer_name(&link.family), "TODOS"'
+        Prueba = "layers_go_by_network_family_dn_and_state"
+        Que = "las capas de los tramos de la planta sin su estado de revision (F19-04, D68)"
+    },
+    @{
+        Nombre = "planta-capa-sin-dn"
+        Archivo = "crates/redes-core/src/export/plan_view.rs"
+        Patron = 'map_or\(String::new\(\), \|dn\| format!\("_DN\{dn\}"\)\)'
+        Reemplazo = 'map_or(String::new(), |_| String::new())'
+        Prueba = "layers_go_by_network_family_dn_and_state"
+        Que = "las capas de los tramos de la planta sin su DN (F19-04, D68)"
+    },
+    @{
+        Nombre = "planta-valvula-como-nodo"
+        Archivo = "crates/redes-core/src/export/plan_view.rs"
+        Patron = 'Some\(Family::Valve \| Family::Cock\) => PlanSymbol::Valve,'
+        Reemplazo = 'Some(Family::Cock) => PlanSymbol::Valve,'
+        Prueba = "symbols_are_blocks_inserted_by_family"
+        Que = "la valvula de la planta sale con el simbolo de un nodo cualquiera (F19-04, D68)"
+    },
+    @{
+        Nombre = "planta-unidad-sin-ancho"
+        Archivo = "crates/redes-core/src/export/plan_view.rs"
+        Patron = '\.zip\(declared_m\(node, "ancho"\)\)'
+        Reemplazo = '.map(|l| (l, l))'
+        Prueba = "a_plant_unit_takes_its_declared_footprint_and_turn"
+        Que = "la unidad de planta sale cuadrada sin su ancho declarado (F19-04, D68)"
+    },
+    @{
+        Nombre = "planta-rotulo-apretado"
+        Archivo = "crates/redes-core/src/export/plan_view.rs"
+        Patron = 'let Some\(&\(least, best\)\) = scored\.iter\(\)\.min\(\) else'
+        Reemplazo = 'let Some(&(least, best)) = scored.iter().max() else'
+        Prueba = "a_free_place_is_taken_before_a_crowded_one"
+        Que = "el rotulo de la planta toma el sitio mas ocupado (F19-04, D68)"
+    },
+    @{
+        Nombre = "planta-sin-bordes"
+        Archivo = "crates/redes-core/src/export/plan_view.rs"
+        Patron = 'let survey_edges = p\.terrain\.as_ref\(\)\.map_or\(0, \|t\| sheet\.survey_edges\(t\)\);'
+        Reemplazo = 'let survey_edges = 0;'
+        Prueba = "the_survey_edges_are_drawn_when_the_terrain_has_them"
+        Que = "la planta sin los bordes declarados del levantamiento (F19-04)"
+    },
+    @{
+        Nombre = "planta-alcance-ignorado"
+        Archivo = "crates/redes-core/src/export/plan_view.rs"
+        Patron = '\.filter\(\|n\| scope\.keeps_node\(p, n\)\)'
+        Reemplazo = '.filter(|n| !n.deleted)'
+        Prueba = "the_scope_leaves_out_what_it_does_not_keep"
+        Que = "la planta con --solo-aprobados entrega los nodos pendientes (F19-04)"
+    },
+    @{
         Nombre = "ortofoto-pendiente-sin-escribir"
         Archivo = "crates/redes-core/src/project_io.rs"
         Patron = 'Some\(crate::ortho_file::store\(storage, path, built\)\?\.file\)'

@@ -914,6 +914,39 @@ diámetro (`LineReason`, que el inspector y la leyenda «Tuberías como línea»
 de siempre si no hay cotas. La boca de una estructura horneada y el accesorio en línea se ponen
 donde llega ese tubo dibujado (`bake::drawn_invert_at`). Pruebas: `tests/referencia_z.rs`.
 
+## F19-04 — Planta 2D en DXF para planos (D68)
+
+`redes exportar planta` (`export::plan_view`, en `api::exportar` como `PlanExport`,
+`export_plan_as`, `plan_text`, `PlanSymbol`, `PlanWritten`) escribe un DXF R12 aparte del de la ida y
+vuelta: el modelo 3D sigue saliendo por `exportar dxf`, y la planta es el dibujo sobre el que se
+arman las láminas en AutoCAD, sin cajetín.
+
+- **Plano Z = 0.** Inserciones, polilíneas 2D, textos y curvas a Z = 0, con las coordenadas en UTM
+  absoluto (`f64`, `{:.4}`) como el otro DXF. Sin `REDES_INFO` ni `OBSERVACIONES`: el estado va en
+  el nombre de la capa.
+- **Capas** `<AP|SAN|PLU|COMB|COM>_<familia>_<ESTADO>` (nodos) y `…_<familia>_DN<dn>_<ESTADO>`
+  (tramos con DN declarado), con el color ACI del sistema; rótulos en `<sistema>_ROTULOS` con su
+  tono claro; `CURVAS_MAESTRAS`, `CURVAS_INTERMEDIAS`, `CURVAS_ROTULOS` y `LEVANTAMIENTO_BORDE`.
+- **Bloques** de geometría unitaria en la capa 0 (toman la capa del `INSERT`): `REDES_POZO`,
+  `REDES_VALVULA`, `REDES_HIDRANTE`, `REDES_UNIDAD`, `REDES_NODO`. La familia elige el símbolo por
+  `Family` (`PlanSymbol::of`). El pozo se escala a su diámetro interior declarado, la unidad de
+  planta a `largo` × `ancho` (o su diámetro) y gira por `giro`; la válvula se alinea con su primer
+  tramo. Sin medida declarada, escala 1.
+- **Rótulos** con estilo `REDES_PLANTA` (romans.shx, alto 1 m), centrados (72 = 1, 73 = 2). Del
+  tramo, código, DN y material encima del eje y longitud y pendiente **declaradas** debajo
+  (`Link::declared_length`, atributo `pendiente`); nada medido ni derivado. Colocación: cada rótulo
+  prueba sus sitios (nodo: cuatro lados; tramo: 50, 35, 65, 20 y 80 % de su longitud) contra una
+  rejilla de 10 m de cajas ya ocupadas (símbolos y rótulos) y toma el primero libre o, si no hay, el
+  que menos toca (`crowded_labels`, `data.rotulos_apretados`); la cota de una maestra que no cabe se
+  omite.
+- **Bordes del levantamiento**: el anillo exterior y los huecos de `Terrain::boundary`/`holes` como
+  polilíneas cerradas, solo si el terreno los declara.
+- **Pruebas**: `export::plan_view::tests` (Z = 0 en todo, capas por red/familia/DN/estado, bloques
+  por familia, huella de una unidad de planta, rótulos solo con lo declarado, colocación libre antes
+  que apretada, bordes, alcance) y contrato con el binario en `redes-cli/tests/planta.rs` (capas de
+  la tabla, bloques insertados, textos con su estilo, Z = 0 y negativas) y `esquema.rs`. Abrirlo en
+  AutoCAD/BricsCAD es F18-09.
+
 ## Estado final de las cinco fases
 
 | Fase | Estado |
