@@ -1293,6 +1293,12 @@ redes -p cadena.redes exportar blender --salida out\cadena.blend [--foco PZ-001]
   por material declarado (`sin_material` si el objeto no lo declara); colecciones anidadas por red,
   familia y estado de revisión; cámaras `iso` (la del render), `planta` y `foco`; un sol, y Eevee a
   1280 × 720, así que `blender -b cadena.blend -o //cadena -F PNG -f 1` la renderiza sin tocar nada.
+- El render se lee como una red (F19-01b, D76): la cámara `iso` encuadra la red, no el terreno, y
+  el terreno se recorta alrededor de ella; cada tramo lleva una línea de revisión `eje · <código>`
+  (colección `ejes de revisión`), emisiva y del color de su red, de 4 px en cada cámara y que de
+  cerca queda dentro del tubo (solo presentación: el tubo conserva su DN). Hay además una cámara
+  `obra · <código>` por unidad de planta, captación o estructura; cada cámara tiene su fotograma con
+  un marcador, así que `-a` en lugar de `-f 1` las renderiza todas.
 - Cada objeto lleva sus propiedades `redes_*`: código, familia, subtipo, red, estado, material, cómo
   se dibuja y cada atributo y dato con su fuente (`redes_atributo_<clave>`/`_fuente`,
   `redes_dato_<clave>`/`_fuente`, `redes_tramo_<clave>`). Coordenadas locales: E y N menos el

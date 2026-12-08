@@ -3332,7 +3332,7 @@ $mutaciones = @(
     @{
         Nombre = "escena-blender-sin-terreno"
         Archivo = "crates/redes-core/src/blender_scene.rs"
-        Patron = 'terreno: terrain_mesh\(p\),'
+        Patron = 'terreno: terrain_mesh\(p, &frame, extent\),'
         Reemplazo = 'terreno: None,'
         Prueba = "the_origin_is_kept_and_positions_are_local"
         Que = "la escena de Blender sin el TIN del proyecto (F19-01)"
@@ -3454,6 +3454,38 @@ $mutaciones = @(
         Paquete = "redes-cli"
         Destino = "exportar_ifc"
         Que = "exportar ifc --dry-run busca Blender y escribe el texto (F19-02)"
+    }
+    @{
+        Nombre = "escena-blender-iso-a-ojo"
+        Archivo = "crates/redes-core/src/blender_scene.rs"
+        Patron = 'let iso = iso_distance\(frame, centre\);'
+        Reemplazo = 'let iso = extent * 3.0;'
+        Prueba = "the_iso_camera_frames_the_network_not_the_terrain"
+        Que = "la camara iso de la escena no encuadra la red: la red queda pequena en el render (F19-01b, D76)"
+    }
+    @{
+        Nombre = "escena-blender-terreno-entero"
+        Archivo = "crates/redes-core/src/blender_scene.rs"
+        Patron = '\.is_some_and\(\|q\| frame\.holds_plan\(\*q, margin\)\)'
+        Reemplazo = '.is_some()'
+        Prueba = "the_terrain_is_cut_around_the_network"
+        Que = "la escena lleva el levantamiento entero y no el terreno alrededor de la red (F19-01b, D76)"
+    }
+    @{
+        Nombre = "escena-blender-ejes-sin-grosor"
+        Archivo = "crates/redes-core/src/blender_scene.rs"
+        Patron = 'radio_eje_m: line_radius\(perspective_pixel_m\(iso, ISO_LENS_MM\)\),'
+        Reemplazo = 'radio_eje_m: 0.0,'
+        Prueba = "every_link_has_a_review_line_a_few_pixels_wide_in_every_camera"
+        Que = "las lineas de revision de la camara iso sin grosor de pantalla: los tubos no se leen (F19-01b, D76)"
+    }
+    @{
+        Nombre = "escena-blender-sin-camaras-de-obra"
+        Archivo = "crates/redes-core/src/blender_scene.rs"
+        Patron = '    for w in works \{'
+        Reemplazo = '    for w in works.iter().take(0) {'
+        Prueba = "every_works_gets_its_camera_and_every_camera_its_frame"
+        Que = "la escena sin una camara por obra (F19-01b)"
     }
     @{
         Nombre = "despiece-receta-sin-forma"

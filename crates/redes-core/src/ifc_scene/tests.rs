@@ -26,7 +26,7 @@ fn the_objects_and_their_placement_are_the_blender_scene_ones() {
     let p = demo();
     let storage = MemoryStorage::new();
     let (d, _) = doc(&p);
-    let scene = blender_scene(&p, &BlenderSceneRequest::default(), &storage).unwrap();
+    let scene = blender_scene_whole_terrain(&p, &BlenderSceneRequest::default(), &storage).unwrap();
     let scene: Json = serde_json::from_str(&scene.text).unwrap();
     assert_eq!(d["escena"], scene);
     assert_eq!(d["ifc"]["version"], "IFC4X3_ADD2");

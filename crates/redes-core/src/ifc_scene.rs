@@ -16,7 +16,7 @@ use serde_json::Value as Json;
 
 use crate::base::VerticalDatum;
 use crate::base::catalogue::Network;
-use crate::blender_scene::{BlenderSceneRequest, SceneSummary, blender_scene};
+use crate::blender_scene::{BlenderSceneRequest, SceneSummary, blender_scene_whole_terrain};
 use crate::crs::Crs;
 use crate::error::RedesError;
 use crate::family_key::Family;
@@ -120,7 +120,7 @@ pub fn ifc_scene(
     req: &BlenderSceneRequest,
     storage: &dyn Storage,
 ) -> Result<IfcScene, RedesError> {
-    let scene = blender_scene(p, req, storage)?;
+    let scene = blender_scene_whole_terrain(p, req, storage)?;
     let escena: Json = serde_json::from_str(&scene.text)
         .map_err(|e| redes_err!(Internal, "escena para IFC: {e}"))?;
     let clases = object_classes(&escena);

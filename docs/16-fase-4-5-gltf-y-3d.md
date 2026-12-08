@@ -1011,6 +1011,36 @@ con `tools/blender/build_scene.py` (contrato `build_scene.escena.json`, lanzado 
   instalado, la escena de la demo dos veces con el mismo texto y el `.blend` abierto sin ventana) y
   `esquema.rs`.
 
+### F19-01b — El render se lee como una red (D76)
+
+A ~2 km un tubo DN 200 es menos de un píxel: el render iso de F19-01 mostraba terreno. Ahora:
+
+- **La cámara iso encuadra la red.** `iso_distance` pone la cámara, desde la misma dirección
+  suroeste, a la distancia en la que las ocho esquinas de la caja de la red (nodos, ubicaciones y
+  ejes dibujados de los tramos) caben en el cuadro con un 15 % de margen (sensor de 36 mm ajustado
+  al ancho, que la escena fija en Blender con `sensor_mm`). El tamaño del terreno no cuenta.
+- **El terreno se recorta.** Solo quedan los triángulos con algún vértice dentro de la caja de la red
+  más un margen del 25 % de su lado mayor (50 m como mínimo); los vértices conservan su orden. El
+  terreno dice su recorte en `redes_recorte` y los triángulos del levantamiento en
+  `redes_triangulos_superficie`. El IFC (F19-02) lee la misma escena con el terreno entero (`blender_scene_whole_terrain`).
+- **Líneas de revisión.** Un objeto `eje · <código>` por tramo en la colección `ejes de revisión`: una
+  curva por el eje dibujado (el de `drawn_axis_local`, recortado por las anclas como el tubo), con un
+  material emisivo por red (agua azul, saneamiento naranja, común gris) y un grosor de pantalla de
+  4 px. El grosor es por cámara: cada cámara lleva `radio_eje_m` (el ancho de un píxel a la distancia
+  de su objetivo, o la escala ortográfica entre el ancho del render, por 2) y la curva lo tiene como
+  clave en el fotograma de esa cámara; de cerca la línea queda dentro del tubo. Son presentación: la
+  geometría verdadera sigue en los tubos, y cada curva lo dice (`redes_presentacion`, `redes_eje_de`).
+- **Cámaras por obra.** Además de iso, planta y foco, una cámara `obra · <código>` por cada nodo que la
+  planta dibuja como unidad (`PlanSymbol::PlantUnit`: unidades de tratamiento, captación y estructuras
+  con huella), desde la dirección iso a 3,5 veces su tamaño (el de su pieza horneada o el de su malla
+  de respaldo). Cada cámara tiene su fotograma con un marcador que la activa: `-f 1` renderiza la iso
+  y `-a` todas, sin guion.
+- **Pruebas.** `the_iso_camera_frames_the_network_not_the_terrain` (sobre la demo con el terreno
+  estirado diez veces: cada nodo cae en el cuadro, la red llena más del 60 % y el levantamiento se sale),
+  `the_terrain_is_cut_around_the_network`, `every_link_has_a_review_line_a_few_pixels_wide_in_every_camera`,
+  `every_works_gets_its_camera_and_every_camera_its_frame` y, con Blender 5.1, el `.blend` de la demo con
+  una curva por tramo, un marcador por cámara y el radio de la curva en los fotogramas iso y planta.
+
 ## F19-02 — IFC 4.3 para Bonsai (D77 ratificada por el usuario el 08/12)
 
 `redes exportar ifc --salida x.ifc` (`ifc_scene`, en `api::ifc`) escribe el texto

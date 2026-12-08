@@ -203,7 +203,13 @@ fn blender_builds_the_scene_and_the_same_project_gives_the_same_text() {
             "--python-expr",
             "import bpy; s = bpy.context.scene; \
              print('REDES', s['redes_origen_e'], s.camera.name, \
-             len([o for o in s.objects if 'redes_codigo' in o and o.parent is None]))",
+             len([o for o in s.objects if 'redes_codigo' in o and o.parent is None])); \
+             ejes = [o for o in s.objects if 'redes_eje_de' in o]; \
+             s.frame_set(s.timeline_markers['planta'].frame); \
+             planta = (s.camera.name, round(ejes[0].data.bevel_depth, 4)); \
+             s.frame_set(s.timeline_markers['iso'].frame); \
+             print('EJES', len(ejes), s.frame_end == len(s.timeline_markers), \
+             s.camera.name, round(ejes[0].data.bevel_depth, 4), *planta)",
         ])
         .output()
         .unwrap();
@@ -217,6 +223,35 @@ fn blender_builds_the_scene_and_the_same_project_gives_the_same_text() {
     assert_eq!(
         line,
         format!("REDES {} iso {objects}", demo.origin.x),
+        "{text}"
+    );
+    // F19-01b (D76): a review line per link, a marker per camera, and the line keeps a few
+    // pixels of width in each camera.
+    let scene: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("a.escena.json")).unwrap()).unwrap();
+    let radius = |name: &str| {
+        scene["camaras"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["nombre"] == name)
+            .unwrap()["radio_eje_m"]
+            .as_f64()
+            .unwrap()
+    };
+    let lines = scene["revision"]["ejes"].as_array().unwrap().len();
+    let ejes = text
+        .lines()
+        .find(|l| l.starts_with("EJES "))
+        .unwrap_or_else(|| panic!("{text}"));
+    let round4 = |x: f64| format!("{}", (x * 1e4).round() / 1e4);
+    assert_eq!(
+        ejes,
+        format!(
+            "EJES {lines} True iso {} planta {}",
+            round4(radius("iso")),
+            round4(radius("planta"))
+        ),
         "{text}"
     );
 }

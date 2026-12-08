@@ -285,7 +285,12 @@ fn the_scene_has_iso_plan_and_focus_cameras_a_sun_and_its_render() {
         .iter()
         .map(|c| c["nombre"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["iso", "planta", "foco"]);
+    assert_eq!(names[..3], ["iso", "planta", "foco"]);
+    assert!(
+        names[3..]
+            .iter()
+            .all(|n| n.starts_with(WORKS_CAMERA_PREFIX))
+    );
     let plan = &doc["camaras"][1];
     assert_eq!(plan["ortografica"], true);
     assert_eq!(plan["posicion"][0], plan["objetivo"][0]);
@@ -293,6 +298,207 @@ fn the_scene_has_iso_plan_and_focus_cameras_a_sun_and_its_render() {
     assert_eq!(doc["luz"]["tipo"], "sol");
     assert_eq!(doc["render"]["camara"], "iso");
     assert_eq!(doc["render"]["resolucion"], json!(RENDER_SIZE));
+}
+
+fn camera<'a>(doc: &'a Json, name: &str) -> &'a Json {
+    doc["camaras"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["nombre"] == name)
+        .unwrap_or_else(|| panic!("no camera {name}"))
+}
+
+fn xyz(v: &Json) -> [f64; 3] {
+    [0, 1, 2].map(|k| v[k].as_f64().unwrap())
+}
+
+/// Where a point falls in the picture of a perspective camera, as a share of the half width and
+/// the half height: inside the render when both are within ±1.
+fn in_picture(cam: &Json, q: [f64; 3]) -> [f64; 2] {
+    let pos = xyz(&cam["posicion"]);
+    let forward = unit([0, 1, 2].map(|k| xyz(&cam["objetivo"])[k] - pos[k]));
+    let right = unit(cross(forward, [0.0, 0.0, 1.0]));
+    let up = cross(right, forward);
+    let rel = [0, 1, 2].map(|k| q[k] - pos[k]);
+    let depth = dot(rel, forward);
+    let [tan_x, tan_y] = half_view_tangents(cam["lente_mm"].as_f64().unwrap());
+    [
+        dot(rel, right) / depth / tan_x,
+        dot(rel, up) / depth / tan_y,
+    ]
+}
+
+/// The demo with its terrain stretched ten times around the network: a survey much larger than
+/// what is reviewed.
+fn demo_on_a_wide_survey() -> Project {
+    let mut p = demo();
+    let [ce, cn] = {
+        let live: Vec<&Node> = p.nodes.iter().filter(|n| !n.deleted).collect();
+        let k = live.len() as f64;
+        [
+            live.iter().map(|n| n.pos.x).sum::<f64>() / k,
+            live.iter().map(|n| n.pos.y).sum::<f64>() / k,
+        ]
+    };
+    for q in &mut p.terrain.as_mut().unwrap().points {
+        q.e = ce + (q.e - ce) * 10.0;
+        q.n = cn + (q.n - cn) * 10.0;
+    }
+    p
+}
+
+#[test]
+fn the_iso_camera_frames_the_network_not_the_terrain() {
+    let p = demo_on_a_wide_survey();
+    let (doc, _) = scene(&p, &BlenderSceneRequest::default(), &MemoryStorage::new());
+    let iso = camera(&doc, "iso");
+    let mut widest: f64 = 0.0;
+    for n in p.nodes.iter().filter(|n| !n.deleted) {
+        let q = [n.pos.x - p.origin.x, n.pos.y - p.origin.y, n.z_invert];
+        let [x, y] = in_picture(iso, q);
+        assert!(x.abs() <= 1.0 && y.abs() <= 1.0, "{} out: {x} {y}", n.code);
+        widest = widest.max(x.abs()).max(y.abs());
+    }
+    assert!(widest > 0.6, "the network fills the picture: {widest}");
+    let t = p.terrain.as_ref().unwrap();
+    let outside = t.points.iter().any(|s| {
+        let [x, y] = in_picture(iso, [s.e - p.origin.x, s.n - p.origin.y, s.z]);
+        x.abs() > 1.0 || y.abs() > 1.0
+    });
+    assert!(outside, "the iso camera frames the survey, not the network");
+}
+
+#[test]
+fn the_terrain_is_cut_around_the_network() {
+    let p = demo_on_a_wide_survey();
+    let (doc, summary) = scene(&p, &BlenderSceneRequest::default(), &MemoryStorage::new());
+    let t = p.terrain.as_ref().unwrap();
+    assert!(summary.triangulos_terreno > 0);
+    assert!(summary.triangulos_terreno < t.tris.len());
+    let terrain = &doc["terreno"];
+    assert_eq!(
+        terrain["propiedades"]["redes_triangulos_superficie"],
+        t.tris.len().to_string()
+    );
+    let vertices: Vec<f64> = terrain["vertices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect();
+    let tris: Vec<usize> = terrain["triangulos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_u64().unwrap() as usize)
+        .collect();
+    assert_eq!(tris.len(), summary.triangulos_terreno * 3);
+    let whole =
+        blender_scene_whole_terrain(&p, &BlenderSceneRequest::default(), &MemoryStorage::new())
+            .unwrap();
+    assert_eq!(
+        whole.summary.triangulos_terreno,
+        t.tris.len(),
+        "the IFC keeps the survey"
+    );
+    assert!(tris.iter().all(|&i| i * 3 + 2 < vertices.len()));
+    let live: Vec<&Node> = p.nodes.iter().filter(|n| !n.deleted).collect();
+    let (lo, hi) = [0usize, 1]
+        .iter()
+        .fold(([0.0; 2], [0.0; 2]), |(mut lo, mut hi), &k| {
+            let along = |n: &&Node| {
+                if k == 0 {
+                    n.pos.x - p.origin.x
+                } else {
+                    n.pos.y - p.origin.y
+                }
+            };
+            lo[k] = live.iter().map(along).fold(f64::INFINITY, f64::min);
+            hi[k] = live.iter().map(along).fold(f64::NEG_INFINITY, f64::max);
+            (lo, hi)
+        });
+    let reach = (hi[0] - lo[0]).max(hi[1] - lo[1]) * 2.0 + 200.0;
+    for tri in tris.chunks(3) {
+        let near = tri.iter().any(|&i| {
+            let q = [vertices[i * 3], vertices[i * 3 + 1]];
+            (0..2).all(|k| q[k] > lo[k] - reach && q[k] < hi[k] + reach)
+        });
+        assert!(near, "a kept triangle far from the network");
+    }
+}
+
+#[test]
+fn every_link_has_a_review_line_a_few_pixels_wide_in_every_camera() {
+    let p = demo();
+    let (doc, _) = scene(&p, &BlenderSceneRequest::default(), &MemoryStorage::new());
+    let review = &doc["revision"];
+    let lines = review["ejes"].as_array().unwrap();
+    let live: Vec<&Link> = p.links.iter().filter(|l| !l.deleted).collect();
+    assert_eq!(lines.len(), live.len());
+    for (line, l) in lines.iter().zip(&live) {
+        assert_eq!(line["codigo"], l.code);
+        assert_eq!(line["red"], object(&doc, &l.code)["red"]);
+        assert!(
+            review["colores"]
+                .get(line["red"].as_str().unwrap())
+                .is_some()
+        );
+        let first = &line["puntos"][0];
+        assert_eq!(first, &object(&doc, &l.code)["ubicacion"]);
+        assert!(line["puntos"].as_array().unwrap().len() >= 2);
+    }
+    let iso = camera(&doc, "iso");
+    let distance = {
+        let [a, b] = [xyz(&iso["posicion"]), xyz(&iso["objetivo"])];
+        dot(
+            [0, 1, 2].map(|k| a[k] - b[k]),
+            [0, 1, 2].map(|k| a[k] - b[k]),
+        )
+        .sqrt()
+    };
+    let pixel = 2.0 * distance * half_view_tangents(ISO_LENS_MM)[0] / RENDER_SIZE[0] as f64;
+    let radius = iso["radio_eje_m"].as_f64().unwrap();
+    assert!(
+        (radius - pixel * REVIEW_LINE_PIXELS / 2.0).abs() < 1e-3,
+        "{radius} {pixel}"
+    );
+    let plan = camera(&doc, "planta");
+    let plan_pixel = plan["escala_orto"].as_f64().unwrap() / RENDER_SIZE[0] as f64;
+    assert!((plan["radio_eje_m"].as_f64().unwrap() - plan_pixel * 2.0).abs() < 1e-3);
+    let foco = camera(&doc, "foco");
+    assert!(foco["radio_eje_m"].as_f64().unwrap() < radius / 10.0);
+}
+
+#[test]
+fn every_works_gets_its_camera_and_every_camera_its_frame() {
+    let p = demo();
+    let (doc, _) = scene(&p, &BlenderSceneRequest::default(), &MemoryStorage::new());
+    let works: Vec<String> = p
+        .nodes
+        .iter()
+        .filter(|n| !n.deleted && PlanSymbol::of(&n.family) == PlanSymbol::PlantUnit)
+        .map(|n| format!("{WORKS_CAMERA_PREFIX}{}", n.code))
+        .collect();
+    assert!(!works.is_empty(), "the demo has works");
+    let cams = doc["camaras"].as_array().unwrap();
+    let names: Vec<String> = cams[3..]
+        .iter()
+        .map(|c| c["nombre"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(names, works);
+    for (i, c) in cams.iter().enumerate() {
+        assert_eq!(c["fotograma"], i + 1);
+        assert_eq!(c["sensor_mm"], SENSOR_WIDTH_MM);
+    }
+    assert_eq!(doc["render"]["fotogramas"], cams.len());
+    let first = &cams[3];
+    let code = first["nombre"]
+        .as_str()
+        .unwrap()
+        .trim_start_matches(WORKS_CAMERA_PREFIX);
+    let at = &object(&doc, code)["ubicacion"];
+    assert_eq!(first["objetivo"][0], round_to(at[0].as_f64().unwrap(), 1e3));
 }
 
 #[test]

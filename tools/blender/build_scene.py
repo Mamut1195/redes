@@ -16,6 +16,11 @@ Collections nest by network, family and review state (`agua`, `agua · agua.tube
 `agua · agua.tuberia · aprobado`), so hiding a network hides all of it. Baked pieces are imported
 once into the excluded collection `plantillas` and every object that uses one gets linked copies
 of its meshes, so a thousand equal manholes share one mesh.
+
+The render reads as a network (F19-01b, D76): every link also gets an emissive review curve along
+its drawn axis, a few pixels wide in every camera (its radius is keyed on each camera's frame), and
+every camera has a frame and a marker, so `-f 1` renders the iso view and `-a` all of them. The
+curves are presentation only: the pipes keep their true geometry.
 """
 
 import json
@@ -76,6 +81,7 @@ def build(doc):
     for o in doc["objetos"]:
         place_object(scene, o, templates, doc["piezas"])
     cameras(scene, doc["camaras"])
+    review_lines(scene, doc["revision"], doc["camaras"])
     sun(scene, doc["luz"])
     world(scene, doc["mundo"])
     render(scene, doc["render"])
@@ -275,6 +281,7 @@ def see_through(mat, opacity):
 
 
 def cameras(scene, specs):
+    """Each camera with a marker on its frame, so `-f N` renders camera N and `-a` all of them."""
     holder = child_collection(scene.collection, CAMERAS)
     for spec in specs:
         data = bpy.data.cameras.new(spec["nombre"])
@@ -283,6 +290,8 @@ def cameras(scene, specs):
             data.ortho_scale = spec["escala_orto"]
         else:
             data.lens = spec["lente_mm"]
+        data.sensor_fit = "HORIZONTAL"
+        data.sensor_width = spec["sensor_mm"]
         data.clip_start = 0.05
         data.clip_end = spec["recorte_fin"]
         cam = bpy.data.objects.new(spec["nombre"], data)
@@ -290,6 +299,55 @@ def cameras(scene, specs):
         cam.location = spec["posicion"]
         direction = Vector(spec["objetivo"]) - Vector(spec["posicion"])
         cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+        marker = scene.timeline_markers.new(spec["nombre"], frame=spec["fotograma"])
+        marker.camera = cam
+
+
+def review_lines(scene, review, camera_specs):
+    """The drawn axis of every link as an emissive curve, a few pixels wide in every camera (D76).
+
+    Presentation only: the pipes keep their true geometry. The radius is keyed on each camera's
+    frame, so the lines read at the scale of the network and hide inside the pipe up close.
+    """
+    holder = child_collection(scene.collection, review["coleccion"])
+    holder["redes_presentacion"] = review["nota"]
+    materials = {
+        network: line_material(review["coleccion"] + SEPARATOR + network, colour, review["emision"])
+        for network, colour in sorted(review["colores"].items())
+    }
+    for line in review["ejes"]:
+        curve = bpy.data.curves.new(line["codigo"], "CURVE")
+        curve.dimensions = "3D"
+        curve.bevel_resolution = 2
+        curve.use_fill_caps = True
+        spline = curve.splines.new("POLY")
+        spline.points.add(len(line["puntos"]) - 1)
+        for point, q in zip(spline.points, line["puntos"]):
+            point.co = (q[0], q[1], q[2], 1.0)
+        curve.materials.append(materials[line["red"]])
+        for spec in camera_specs:
+            curve.bevel_depth = spec["radio_eje_m"]
+            curve.keyframe_insert("bevel_depth", frame=spec["fotograma"])
+        ob = bpy.data.objects.new("eje" + SEPARATOR + line["codigo"], curve)
+        holder.objects.link(ob)
+        ob["redes_eje_de"] = line["codigo"]
+        ob["redes_red"] = line["red"]
+        ob["redes_presentacion"] = review["nota"]
+
+
+def line_material(name, colour, strength):
+    mat = bpy.data.materials.new(name)
+    if mat.node_tree is None and hasattr(mat, "use_nodes"):
+        mat.use_nodes = True
+    nodes = mat.node_tree.nodes
+    nodes.clear()
+    emission = nodes.new("ShaderNodeEmission")
+    emission.inputs["Color"].default_value = (*colour, 1.0)
+    emission.inputs["Strength"].default_value = strength
+    output = nodes.new("ShaderNodeOutputMaterial")
+    mat.node_tree.links.new(emission.outputs["Emission"], output.inputs["Surface"])
+    mat.diffuse_color = (*colour, 1.0)
+    return mat
 
 
 def sun(scene, spec):
@@ -313,6 +371,9 @@ def world(scene, colour):
 
 def render(scene, spec):
     scene.camera = bpy.data.objects[spec["camara"]]
+    scene.frame_start = 1
+    scene.frame_end = spec["fotogramas"]
+    scene.frame_set(scene.timeline_markers[spec["camara"]].frame)
     scene.render.resolution_x, scene.render.resolution_y = spec["resolucion"]
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
