@@ -12,12 +12,34 @@
 
 ## 1. Foco
 
-`Foco` (botón) lleva la cámara a la pieza seleccionada:
+`Foco` (botón, o la tecla `F` sin modificadores) lleva la cámara a la **vista de revisión** del
+objeto seleccionado (F18-22, D69; `crates/redes-app/src/review_view.rs`):
 
-- encuadre por tamaño de la pieza: `distancia = 3,4 × max(diámetro, altura)`, entre 2,5 y 60 m;
+- **nodo** (pozo, accesorio, unidad de planta): isométrica cercana (acimut −55°, elevación 30°) de
+  la caja entera de lo que se dibuja (el modelo horneado tal como se coloca, o la pieza
+  paramétrica de la solera a la tapa), con los tramos que llegan y salen hasta 4 m más allá de la
+  pieza y el terreno alrededor; una unidad de planta entra con su huella;
+- **tramo**: desde detrás de su primer extremo, mirando a lo largo del tubo, que se aleja de la
+  cámara hasta el nodo del otro extremo. Se prueban como objetivo el nodo del primer extremo y los
+  puntos al 20 % y al 40 % del tramo, fuera del eje de 12° a 48° a uno u otro lado y a 20°, 30° o
+  40° de elevación más lo que el tramo baja (entre 10° y 70°), y gana la vista en la que el tubo se
+  ve **más grueso**: en la cadena demo el diámetro exterior del extremo cercano ocupa de 8 a 77
+  puntos, también en los 110 m de CL-302. De cada nodo extremo entra la parte a 4 m de la junta: un
+  pozo entero, de una laguna solo la entrada;
+- la distancia es la **menor que deja todos los puntos del encuadre dentro del lienzo** (8 % de
+  margen por lado), medida con el mismo proyector que dibuja (`Camera::proyector`), y con el ojo
+  al menos 1,5 m sobre la tapa más alta a 15 m del objetivo, para que el terreno de delante no tape
+  el objeto: siempre finita, nunca la vista vacía de RD-M5c. Un tramo sin cotas se encuadra a la
+  altura media de lo que sí la tiene;
+- **lo enterrado se ve**: si «Obras visibles» está en «no», el foco la pasa a «selección», que abre
+  el terreno (translúcido por omisión, F21-09) sobre el objeto y sus tramos; si el usuario eligió
+  otra cosa, se respeta;
 - **`z_scale = 1`** dentro del foco: se dibuja a escala real, sin la exageración vertical de la
-  vista general (allí un pozo de 4 m se ve como uno de 10);
-- conserva acimut/elevación de la vista general, así el usuario no se desorienta.
+  vista general (allí un pozo de 4 m se ve como uno de 10).
+
+Un **clic** en la vista solo selecciona: la cámara se queda donde el usuario la tenía, para mirar
+los datos de otro objeto sin perder la vista (D69). `--seleccion <código>` en una captura sí
+encuadra como el foco, porque la captura muestra lo que ve el usuario al revisar ese objeto.
 
 `Salir` vuelve al encuadre general y restaura `z_scale` (2,0 o 2,6 con ciudad).
 

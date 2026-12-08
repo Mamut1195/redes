@@ -31,6 +31,7 @@ mod observaciones;
 mod ortho_gpu;
 mod perfil_panel;
 mod piece_labels;
+mod review_view;
 mod saving;
 mod section_view;
 mod sheet_link;
@@ -897,65 +898,23 @@ impl State {
         }
     }
 
-    /// Enfoca el objeto seleccionado: cámara encuadrada y modo foco.
+    /// Foco (F18-22, D69): the review view of the selected node or link, marked as focused.
     fn enfocar(&mut self) {
         let Some(code) = self.sel.clone() else {
             self.aviso = Some("Selecciona un objeto para enfocar".into());
             return;
         };
-        let Some(n) = self.project.node_by_code(&code) else {
+        if !self.frame_for_review(&code) {
+            self.aviso = Some(format!("{code}: no hay nada que encuadrar"));
             return;
-        };
-        let (pos, rim, inv, diam) = (n.pos, n.z_rim, n.z_invert, n.drawing_diameter_m());
-        let id = n.id;
-        let modelo_id = n.modelo.clone();
-        let alto = (rim - inv).max(0.4);
-        let tam = diam.max(alto);
-
-        // Si el objeto tiene modelo, se encuadra el modelo, no la pieza paramétrica: una tapa
-        // modelada de 3 m no cabe con el encuadre de un pozo de 1,2 m.
-        let mut centro = [
-            pos.x - self.project.origin.x,
-            pos.y - self.project.origin.y,
-            rim,
-        ];
-        let mut tamano = tam;
-        if let (Some(modelo_id), Some((carpeta, bib))) = (modelo_id, self.bib.clone())
-            && let Some(pieza) = bib.piezas.iter().find(|x| x.id == modelo_id).cloned()
-            && let Some(malla) = self.modelos.malla(&carpeta, &pieza)
-            && let Some(n) = self.project.node_by_code(&code)
-        {
-            let at = redes_core::api::biblioteca::model_placement(&self.project, n, &pieza);
-            let (mut min, mut max) = ([f32::MAX; 3], [f32::MIN; 3]);
-            for v in malla.iter() {
-                for k in 0..3 {
-                    min[k] = min[k].min(v.pos[k]);
-                    max[k] = max[k].max(v.pos[k]);
-                }
-            }
-            if min[0] < max[0] {
-                let (cx, cy) = (
-                    ((min[0] + max[0]) * 0.5) as f64,
-                    ((min[1] + max[1]) * 0.5) as f64,
-                );
-                let (sin, cos) = at.rotation_deg.to_radians().sin_cos();
-                centro = [
-                    (pos.x - self.project.origin.x) + cx * cos - cy * sin,
-                    (pos.y - self.project.origin.y) + cx * sin + cy * cos,
-                    at.base_m + ((min[2] + max[2]) * 0.5) as f64,
-                ];
-                tamano = ((max[0] - min[0]).hypot(max[1] - min[1])).max(max[2]) as f64;
-            }
         }
-        self.cam.target = centro;
-        self.cam.distance = (tamano * 3.4).clamp(2.5, 400.0);
-        self.cam.azimuth = -48.0;
-        self.cam.elevation = 16.0;
-        self.cam.z_scale = 1.0;
-        self.opts.foco = Some(id);
+        self.opts.foco = self
+            .project
+            .node_by_code(&code)
+            .map(|n| n.id)
+            .or_else(|| self.project.link_by_code(&code).map(|l| l.id));
         self.opts.explosion = 0.0;
         self.opts.section = None;
-        self.fitted = true;
         self.aviso = Some(format!(
             "Foco: rueda para acercar, {}",
             keyboard::ARROWS_HINT
@@ -3013,28 +2972,26 @@ fn scene_object(p: &Project) -> Option<String> {
     requested_object(p, rune::extra_args()).or_else(|| sample_manhole(p))
 }
 
-/// Scene `fuente`: the node or link named with `--objeto`, selected and framed with what lies
-/// within 10 m, so the inspector shows where its baked piece takes its measures (F20-00c).
+/// Scene `fuente`: the node or link named with `--objeto`, selected and in its review view
+/// without terrain, so the inspector shows where its baked piece takes its measures (F20-00c).
+/// A long link once framed only the nodes near its middle: none, and the view was empty (RD-M5c).
 fn source_scene(s: &mut State) {
     let code = rune::extra_args()
         .iter()
         .skip_while(|a| *a != "--objeto")
         .nth(1)
         .cloned();
-    let centre = code.as_deref().and_then(|c| {
-        let p = &s.project;
-        p.node_by_code(c).map(|n| n.pos).or_else(|| {
-            let l = p.link_by_code(c)?;
-            let (a, b) = (l.path.first()?.p2(), l.path.last()?.p2());
-            Some(redes_core::api::P2::new(
-                (a.x + b.x) / 2.0,
-                (a.y + b.y) / 2.0,
-            ))
-        })
-    });
-    s.sel = code;
+    show_source_of(s, code);
+}
+
+fn show_source_of(s: &mut State, code: Option<String>) {
     s.layers.terreno = false;
-    frame_around(s, centre, 10.0);
+    if let Some(code) = &code {
+        s.frame_for_review(code);
+    }
+    s.sel = code;
+    s.fitted = true;
+    s.rebuild();
 }
 
 fn requested_object(p: &Project, args: &[String]) -> Option<String> {
@@ -3134,6 +3091,12 @@ fn frame_around(s: &mut State, centre: Option<redes_core::api::P2>, reach_m: f64
                 lo[k] = lo[k].min(a);
                 hi[k] = hi[k].max(b);
             }
+        }
+        if near.is_empty() {
+            // Nothing within reach: the box would be empty and the distance infinite (RD-M5c).
+            s.fitted = true;
+            s.rebuild();
+            return;
         }
         s.cam.target = [0, 1, 2].map(|k| (lo[k] + hi[k]) * 0.5);
         s.cam.distance = ((hi[0] - lo[0]).hypot(hi[1] - lo[1]) * FRAME_MARGIN).max(20.0);
@@ -3239,9 +3202,6 @@ fn sample_unit(p: &Project) -> Option<String> {
     .map(|n| n.code.clone())
 }
 
-/// The focus frames a whole unit with room for its pipes; a review wants the unit to fill the view.
-const CLOSE_UP_ZOOM: f64 = 0.65;
-
 /// Scene `guardando`: the window while a save is in flight (F15-09). The capture's writer holds
 /// for a few seconds and writes nothing, so the frame always catches «guardando…».
 fn saving_in_progress(s: &mut State) {
@@ -3261,8 +3221,6 @@ fn unit_close_up(s: &mut State) {
     s.enfocar();
     s.layers.terreno = false;
     s.sel = None;
-    s.cam.distance *= CLOSE_UP_ZOOM;
-    s.cam.elevation = 30.0;
     s.rebuild();
 }
 
@@ -3271,12 +3229,12 @@ fn unit_close_up(s: &mut State) {
 fn unit_cut(s: &mut State) {
     s.sel = sample_unit(&s.project);
     s.enfocar();
+    if let Some(code) = s.sel.clone() {
+        s.frame_for_review_from(&code, Some((-25.0, 18.0)));
+    }
     s.layers.terreno = false;
     s.toggle_section();
     s.sel = None;
-    s.cam.distance *= CLOSE_UP_ZOOM;
-    s.cam.azimuth = -25.0;
-    s.cam.elevation = 18.0;
     s.rebuild();
 }
 

@@ -4104,6 +4104,87 @@ $mutaciones = @(
         Que = "quitar al título del inspector la clave que busca --tree (F18-05)"
     }
     @{
+        Nombre = "revision-distancia-sin-ajustar"
+        Archivo = "crates/redes-app/src/review_view.rs"
+        Patron = 'view\.distance = fitting_distance\(&view, &points, eye_over\(&view, ground\)\);'
+        Reemplazo = 'view.distance = MAX_DISTANCE_M;'
+        Prueba = "every_object_of_the_chain_has_a_finite_view_that_shows_it"
+        Paquete = "redes-app"
+        Que = "encuadrar desde lejos sin ajustar la distancia al objeto (F18-22)"
+    }
+    @{
+        Nombre = "revision-tramo-de-costado"
+        Archivo = "crates/redes-app/src/review_view.rs"
+        Patron = 'azimuths_deg: off_axis_azimuths\(heading\),'
+        Reemplazo = 'azimuths_deg: vec![(heading + 90.0) as f32],'
+        Prueba = "a_framed_link_reads_as_a_tube_and_not_a_line"
+        Paquete = "redes-app"
+        Que = "mirar el tramo de costado, donde un colector largo es una línea (F18-22)"
+    }
+    @{
+        Nombre = "revision-nodo-sin-tramos"
+        Archivo = "crates/redes-app/src/review_view.rs"
+        Patron = 'points\.extend\(axis_near\(&axis, centre, reach\)\);'
+        Reemplazo = ''
+        Prueba = "a_manhole_is_framed_with_the_pipes_that_reach_it"
+        Paquete = "redes-app"
+        Que = "encuadrar el pozo sin los tramos que llegan y salen (F18-22)"
+    }
+    @{
+        Nombre = "revision-cotas-sin-dato"
+        Archivo = "crates/redes-app/src/review_view.rs"
+        Patron = '\.map\(\|\[x, y, z\]\| \[x, y, if z\.is_finite\(\) \{ z \} else \{ fallback \}\]\)'
+        Reemplazo = '.map(|q| q)'
+        Prueba = "a_link_without_heights_is_framed_at_a_finite_distance"
+        Paquete = "redes-app"
+        Que = "encuadrar un tramo sin cotas con alturas NaN (RD-M5c, F18-22)"
+    }
+    @{
+        Nombre = "revision-sin-abrir-terreno"
+        Archivo = "crates/redes-app/src/review_view.rs"
+        Patron = 'self\.works_visible = api::escena::WorksVisible::AroundSelection;'
+        Reemplazo = ''
+        Prueba = "the_review_view_opens_the_ground_around_the_object_unless_the_user_chose"
+        Paquete = "redes-app"
+        Que = "dejar lo enterrado tapado por el terreno en la vista de revisión (F18-22)"
+    }
+    @{
+        Nombre = "revision-seleccion-sin-encuadre"
+        Archivo = "crates/redes-app/src/snapshot_scenes.rs"
+        Patron = 's\.frame_for_review\(&code\);'
+        Reemplazo = ''
+        Prueba = "the_selection_of_a_capture_is_framed_for_review"
+        Paquete = "redes-app"
+        Que = "capturar con --seleccion sin encuadrar el objeto (F18-22)"
+    }
+    @{
+        Nombre = "revision-fuente-vacia"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 's\.frame_for_review\(code\);'
+        Reemplazo = ''
+        Prueba = "the_source_scene_of_a_long_link_is_not_empty"
+        Paquete = "redes-app"
+        Que = "la escena fuente de un tramo largo sin encuadrarlo (RD-M5c)"
+    }
+    @{
+        Nombre = "revision-tecla-f-sin-foco"
+        Archivo = "crates/redes-app/src/keyboard.rs"
+        Patron = 'if is_focus_key\(&ev\.key\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "the_focus_key_frames_the_selection_for_review"
+        Paquete = "redes-app"
+        Que = "que la tecla F no haga lo que el botón Foco (F18-22)"
+    }
+    @{
+        Nombre = "revision-foco-solo-nodos"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = '\.or_else\(\|\| self\.project\.link_by_code\(&code\)\.map\(\|l\| l\.id\)\);'
+        Reemplazo = ';'
+        Prueba = "the_focus_key_frames_the_selection_for_review"
+        Paquete = "redes-app"
+        Que = "no marcar como enfocado un tramo (F18-22)"
+    }
+    @{
         Nombre = "inspector-cota-sin-ceros"
         Archivo = "crates/redes-core/src/object_sheet.rs"
         Patron = 'if is_elevation\(a\) \{'

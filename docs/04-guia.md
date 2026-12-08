@@ -56,7 +56,8 @@ Dentro del visor:
 | Acción | Cómo |
 |---|---|
 | Girar | Arrastrar con el botón izquierdo |
-| Girar con el teclado | Flechas ← y → (15° alrededor del eje vertical por pulsación), ↑ y ↓ (5° de elevación, entre 2° y 88°), sin modificadores; mientras se escribe en un campo, las flechas son del campo (F18-05). Son las únicas teclas de la vista: el aviso de **Foco** («rueda para acercar, flechas para girar») dice solo lo que hacen |
+| Girar con el teclado | Flechas ← y → (15° alrededor del eje vertical por pulsación), ↑ y ↓ (5° de elevación, entre 2° y 88°), sin modificadores; mientras se escribe en un campo, las flechas son del campo (F18-05). Con `F` (sin modificadores) hace lo que el botón **Foco** (F18-22); son las únicas teclas de la vista: el aviso de **Foco** («rueda para acercar, flechas para girar») dice solo lo que hacen |
+| Revisar un objeto | Clic para seleccionarlo (la cámara no se mueve: se leen sus datos sin perder la vista) y **Foco** o `F` para su **vista de revisión**: un nodo o unidad de planta de cerca en isométrica con los tramos que llegan y salen; un tramo entero desde detrás de su primer extremo, con los pozos de sus dos lados; si «Obras visibles» estaba en «no», pasa a «selección» y el terreno se vuelve translúcido sobre lo enterrado (F18-22, D69, docs/11) |
 | Desplazar | Arrastrar con el botón derecho (o central) |
 | Acercar / alejar | Rueda del ratón |
 | Encuadrar todo | Botón **Encuadrar** |
@@ -1031,8 +1032,9 @@ cargo run -p redes-app --release -- --scene detalle `
 - `--seleccion <código>` selecciona ese nodo o tramo **en cualquier escena** (o sin `--scene`) y
   el inspector muestra su ficha, también en el árbol de `--tree` (clave `inspector-codigo`); se
   aplica después de la escena, así que manda sobre lo que ella eligió (p. ej. `--scene unidad`,
-  que deja la unidad sin selección). No mueve la cámara: para encuadrar el objeto, `--scene fuente`
-  u `obra` con `--objeto`. Un código que el proyecto no tiene corta la app con
+  que deja la unidad sin selección). Pone la cámara en la **vista de revisión** del objeto, como
+  **Foco**, sin cambiar los modos de la escena: la captura muestra lo que ve el usuario al revisarlo
+  (F18-22, D69). Un código que el proyecto no tiene corta la app con
   `redes-app: --seleccion X: el proyecto no tiene ningún nodo ni tramo con ese código` y salida 2,
   sin escribir la captura (F18-05):
   `--snap out\tramo.png --scene iso --seleccion CL-302`.

@@ -95,7 +95,7 @@ suya (D40). Arquitectura: [docs/01](01-arquitectura.md). Uso paso a paso: [docs/
 | Capas | parcial | chips **Terreno**, **Alcantarillado**, **Agua potable**, **Edificios** | la capa `nodos` del núcleo no tiene chip (F18-01) | [docs/11](11-modos-inspeccion.md) |
 | Leyenda por forma y color con conteos (red y estado de revisión) | hecho | panel izquierdo | — | — |
 | Selección por clic con rejilla espacial | hecho | clic sin arrastrar | sin buscar por código ni filtrar (F18-01, F18-21) | F14-07 |
-| Foco sobre el objeto (encuadra la caja del modelo si lo tiene) | hecho | **Foco**; **Salir** vuelve a la vista general | — (desde F18-05 el aviso «rueda para acercar, flechas para girar» dice lo que hacen las teclas) | F6-07, [docs/11](11-modos-inspeccion.md) |
+| Foco: vista de revisión del objeto seleccionado (nodo o unidad de cerca en isométrica con sus tramos; tramo entero desde detrás de su primer extremo con grosor visible; distancia siempre finita; abre el terreno sobre lo enterrado) | hecho (capturas en `out/f18-22/` pendientes del consejo; D69 pendiente de ratificar) | **Foco** o tecla `F`; el clic solo selecciona y no mueve la cámara; `--seleccion <código>` encuadra igual en las capturas; **Salir** vuelve a la vista general | — (desde F18-05 el aviso «rueda para acercar, flechas para girar» dice lo que hacen las teclas) | F6-07, F18-22, D69, [docs/11](11-modos-inspeccion.md) |
 | Corte vertical orientable con poché: a lo largo del tramo seleccionado, a través del E local por un nodo o por el objetivo; quita el lado de la cámara; recorta también el terreno y dibuja la línea de terreno | hecho (captura en `out/f18-04/` pendiente del consejo; D66 ratificada el 08/12) | **Corte**; **Girar corte** (15°) o Alt + rueda lo gira; Shift + rueda lo desplaza; la barra dice la traza (`corte 90° ·`); `--corte-tramo <código>` y `--corte-angulo <grados>` en las capturas | un tramo con quiebres se corta por su cuerda; solo lo dibuja el pintor | F10-02, F18-04, D66 |
 | Rayos X (lo enterrado translúcido) | hecho | **Rayos X** o `--rayos-x`; en la vista GPU también **Terreno → Obras visibles**, apagar Terreno o `--sin-terreno` | — | F10-04, F21-09 |
 | Explosión de la pieza enfocada | hecho | **Explosión**; Shift + rueda la abre | — | [docs/11](11-modos-inspeccion.md) |
@@ -417,7 +417,7 @@ giro) en [docs/22](22-decisiones.md).
 | Revisión en 3D | el pintor con la regla de `scene_lod`; fundido entre niveles; nivel en la barra de estado; capturas que prueben el cambio de nivel | F21-12c, F21-12d, F21-12e, F21-12f |
 | Inspector | procedencia larga; inspector flotante del rediseño | F21-03h, F18-17 |
 | Validar | recubrimiento exacto en las aristas del TIN; abscisa en el panel | RD-I4b, RD-I4c |
-| Capturas | `--scene fuente` de un tramo sin cotas; `validar --vista perfil` sin hallazgos; escenas cercanas y redes realistas en capturas | RD-M5c, RD-I8b, F21-05e, F21-06k, F21-06l, F21-06m |
+| Capturas | `validar --vista perfil` sin hallazgos; escenas cercanas y redes realistas en capturas | RD-I8b, F21-05e, F21-06k, F21-06l, F21-06m |
 | Salida | DXF abierto en un CAD real; época en el DXF propio | F18-09, RD-T10b |
 | Entrada | importar desde la app | F18-02 |
 | Biblioteca | codos y tees en la cadena demo, limpieza de la compartida, qué catálogo manda; recetas de PTAR que faltan (séptico, FAFA, Imhoff, filtro percolador) | F20-13b, F20-13c, F20-13d, F20-07b |

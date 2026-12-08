@@ -784,6 +784,14 @@ Por dónde seguir:
    ↑ ↓ 5°) y el aviso de Foco lo dice con la misma constante; `--seleccion <código>` selecciona un
    nodo o tramo en cualquier escena (después de ella) y un código que no existe corta con salida 2
    sin captura. Sin decisión nueva.
+   F18-22 (vista de revisión al seleccionar, pedido del usuario el 08/12) hecho el 08/12: **Foco**
+   (botón o tecla `F`) y `--seleccion` ponen la cámara en la vista de revisión del objeto (nodo o
+   unidad de cerca en isométrica con sus tramos; tramo entero desde detrás de su primer extremo,
+   con grosor); el clic solo selecciona. La distancia es la menor que deja todo en el lienzo, siempre
+   finita: cierra RD-M5c («d inf m» de la escena `fuente`). Si «Obras visibles» está en «no», el foco
+   la pasa a «selección» para ver lo enterrado. **D69 pendiente de ratificar**; capturas en
+   `out/f18-22/` pendientes del consejo. Queda F18-22b: la válvula VL-103 y su tubo de agua casi no se
+   ven en la zanja abierta.
    F18-03d (07/12): una cota se escribe igual en todo el inspector, al milímetro (`3028.570 m`,
    `api::inspector::elevation`); los demás números, como se declararon. **D65 ratificada el 08/12**.
    F18-03e (07/12): las etiquetas de `familias.json` llevan sus tildes («Número entradas», «Tipo

@@ -51,8 +51,9 @@ pub(crate) const SCENES: &[(&str, SceneSetup)] = &[
 ];
 
 /// `--seleccion <código>` selects that node or link over whatever the scene chose, so a capture
-/// shows its inspector (F18-05). A code the project lacks stops the app with the reason: a
-/// capture without the object would look right and say nothing.
+/// shows its inspector (F18-05), and puts the camera on its review view, as Foco would: a capture
+/// shows what the user sees when reviewing it (F18-22, D69). A code the project lacks stops the
+/// app with the reason: a capture without the object would look right and say nothing.
 pub(crate) fn select_requested_or_exit(s: &mut State) {
     if let Err(reason) = select_requested(s, rune::extra_args()) {
         eprintln!("redes-app: {reason}");
@@ -60,8 +61,9 @@ pub(crate) fn select_requested_or_exit(s: &mut State) {
     }
 }
 
-fn select_requested(s: &mut State, args: &[String]) -> Result<(), String> {
+pub(crate) fn select_requested(s: &mut State, args: &[String]) -> Result<(), String> {
     if let Some(code) = requested_selection(&s.project, args)? {
+        s.frame_for_review(&code);
         s.sel = Some(code);
         s.rebuild();
     }
