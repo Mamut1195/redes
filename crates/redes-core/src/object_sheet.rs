@@ -57,6 +57,30 @@ pub fn delivery_source(p: &Project) -> String {
     }
 }
 
+/// What the inspector's «Procedencia» lists (RD-T13): each delivery's file under its app and,
+/// below it, how its surface was triangulated when the import says so (a grid alone: two
+/// triangles per cell, split by the fixed north-west–south-east diagonal).
+pub fn provenance_rows(p: &Project) -> Vec<SheetRow> {
+    p.fuentes
+        .iter()
+        .flat_map(|f| {
+            let file = SheetRow {
+                key: "fuente".into(),
+                label: f.app.clone(),
+                value: Some(f.archivo.clone()),
+                source: None,
+            };
+            let triangulation = f.triangulation.as_ref().map(|t| SheetRow {
+                key: "triangulacion".into(),
+                label: "triangulación".into(),
+                value: Some(t.clone()),
+                source: Some(f.app.clone()),
+            });
+            std::iter::once(file).chain(triangulation)
+        })
+        .collect()
+}
+
 fn file_name(path: &str) -> String {
     Path::new(path)
         .file_name()
@@ -421,6 +445,35 @@ mod tests {
         let wall = def.attr("espesor_pared").unwrap();
         assert_eq!(value_with_unit(&Value::Int(2), wall), "2 m");
         assert_eq!(elevation(2.0), "2.000 m");
+    }
+
+    /// RD-T13: a grid alone says, under its file, the diagonal its cells were split by.
+    #[test]
+    fn the_provenance_names_the_grid_diagonal_under_its_file() {
+        let mut p = chain();
+        p.fuentes.push(Fuente {
+            app: "topografía".into(),
+            archivo: "malla.topografia.json".into(),
+            formato: "topografia".into(),
+            triangulation: Some(
+                "malla: dos triángulos por celda, diagonal noroeste–sureste".into(),
+            ),
+            ..Default::default()
+        });
+        let rows = provenance_rows(&p);
+        assert_eq!(rows.len(), p.fuentes.len() + 1);
+        let at = rows
+            .iter()
+            .position(|r| r.value.as_deref() == Some("malla.topografia.json"))
+            .unwrap();
+        assert_eq!(rows[at].label, "topografía");
+        let diagonal = &rows[at + 1];
+        assert_eq!(diagonal.key, "triangulacion");
+        assert_eq!(
+            diagonal.value.as_deref(),
+            Some("malla: dos triángulos por celda, diagonal noroeste–sureste")
+        );
+        assert_eq!(diagonal.source.as_deref(), Some("topografía"));
     }
 
     #[test]

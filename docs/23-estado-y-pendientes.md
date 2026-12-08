@@ -151,6 +151,8 @@ Traspaso del 29/11/2026:
   escribe con `PHOTOMETRIC=YCBCR`) entra pasada a RGB; PNG y TIFF de 16 bits entran llevados a 8
   a escala completa (valor / 257, sin estirar el histograma: una de 12 bits útiles se verá
   oscura); `formato_origen` dice la conversión; otro YCbCr da `E_ORTOFOTO` con la orden de GDAL.
+  RD-T13: `fuentes[].triangulacion` ya decía la diagonal fija de una malla sola; la Procedencia
+  del inspector (sin selección) la lista ahora bajo su archivo (`api::inspector::provenance_rows`).
 - **RD-M7 hecho (03/12), reorientado por el usuario.** Cada fila del despiece y de la lista de
   materiales dice de dónde sale lo que fija la receta: «receta según <documento>» o «fuente: receta»
   (campo `forma` por componente del contrato `despiece`, `breakdown::cite_recipe_shapes` al guardar

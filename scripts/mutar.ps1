@@ -3943,6 +3943,14 @@ $mutaciones = @(
         Que = "llevar una ortofoto de 16 bits a 8 sin decirlo en formato_origen (RD-T8)"
     }
     @{
+        Nombre = "procedencia-sin-diagonal"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
+        Patron = 'std::iter::once\(file\)\.chain\(triangulation\)'
+        Reemplazo = 'std::iter::once(file).chain(triangulation.filter(|_| false))'
+        Prueba = "the_provenance_names_the_grid_diagonal_under_its_file"
+        Que = "callar en la Procedencia del inspector la diagonal fija de la malla (RD-T13)"
+    }
+    @{
         Nombre = "epoca-sin-guardar"
         Archivo = "crates/redes-core/src/survey.rs"
         Patron = 'epoch: incoming\.epoch,'

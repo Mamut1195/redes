@@ -328,8 +328,8 @@ fn project_rows(s: &State, mut right: El) -> El {
         .child(kv("objetos", s.project.count().to_string()))
         .child(el().h(8.0))
         .child(section("Procedencia"));
-    for f in &s.project.fuentes {
-        right = right.child(kv(&f.app, f.archivo.clone()));
+    for r in redes_core::api::inspector::provenance_rows(&s.project) {
+        right = right.child(kv(&r.label, r.value_text()));
     }
     right
 }

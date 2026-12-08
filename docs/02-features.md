@@ -135,7 +135,7 @@ Panel derecho de la app; lo mismo sale por la CLI en `proyecto info`, `objeto li
 | Datos importados (no calculados) | hecho | cada `Dato` con valor, unidad y fuente | — | D4 |
 | **Peso** | hecho (capturas pendientes del consejo; D26 y D39 ratificadas) | con volumen: volumen × `densidad` declarada con su fuente (t/m³ o kg/m³), o «— (sin densidad declarada con fuente)» | Redes no tiene tabla de densidades | D26, D39, F15-11b |
 | **Atributos** del nodo y del tramo | hecho (capturas en `out/f18-03/` pendientes del consejo; D63 ratificada el 07/12) | «Atributos (N de M declarados)»: todos los del registro de la familia, con la etiqueta del registro (con tildes, F18-03e) y los que la entrega trajo fuera de él, primero los declarados con su unidad y, tras cada tramo de filas de una misma fuente, «fuente: App (archivo)» una vez; luego «sin dato en el origen» con `—` sin unidad. Las cotas de terreno, tapa y solera y el DN salen del mismo campo que «Geometría»; toda cota se escribe al milímetro (`3028.570 m`) como en «Geometría» y los demás números como se declararon (D65) | el modelo no guarda la fuente de cada atributo: con varias entregas de red, «la entrega (ver Procedencia del proyecto)» | D63, D65, F18-03, F18-03d, F18-03e, F21-13 |
-| Sin selección: proyecto | hecho | nombre, CRS (`—` si no hay), datum de la red y del terreno, puntos de terreno (y nodos de malla), estado, objetos, **Procedencia** (`fuentes`) | la procedencia larga se corta (F21-03h) | F17-12, F21-10 |
+| Sin selección: proyecto | hecho | nombre, CRS (`—` si no hay), datum de la red y del terreno, puntos de terreno (y nodos de malla), estado, objetos, **Procedencia** (`fuentes`; bajo una malla sola, su «triangulación»: dos triángulos por celda, diagonal noroeste–sureste, RD-T13) | la procedencia larga se corta (F21-03h) | F17-12, F21-10 |
 
 ## 5. Piezas de respaldo: dibujar solo lo declarado
 
@@ -424,7 +424,7 @@ giro) en [docs/22](22-decisiones.md).
 | Terreno | LAZ nativo; `--sin-terrazas` a 20 M en 6 GB; pirámide sin pico; bordes sin suelo y dos nubes en una superficie; teselas en toda la órbita | F21-06g, F21-06e, F21-06f, F21-06h, F21-06i, F21-06j |
 | Terreno | terrazas en la vista y al reimportar; vista suavizada en el pintor y hoja que no cabe; ortofoto en el pintor, fundido, sin remuestreo en la identidad, de cerca, ruta en `fuentes` | F21-08b, F21-08c, F21-05b…d, F21-03c…l |
 | Terreno | varias superficies: visibilidad guardada, sombreado y curvas en otra superficie, manchas, RAM, pintor; leyenda que no tape | F21-07b…i, F21-04c, F21-14 |
-| Coordenadas | verificar TMQ; área de los orígenes MAGNA-SIRGAS y geográficos; diagonal de la malla en la procedencia; `crs.rs` contra PROJ de mamut-topo; referencia de la skill para su salida | F21-10b, RD-T4b, RD-T13, RD-T14, RD-T15 |
+| Coordenadas | verificar TMQ; área de los orígenes MAGNA-SIRGAS y geográficos; `crs.rs` contra PROJ de mamut-topo; referencia de la skill para su salida | F21-10b, RD-T4b, RD-T14, RD-T15 |
 | Release | fixtures reales, cobertura, CI de publicación, instalador, CHANGELOG, licencias; dos proyectos vitrina | F16, F16-14 |
 | Salidas BIM | escena de Blender, IFC 4.3, planta y perfiles en DXF | F19 |
 
