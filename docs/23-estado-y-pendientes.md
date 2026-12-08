@@ -147,7 +147,10 @@ Traspaso del 29/11/2026:
   docs/04 con su efecto medido por una prueba (a 3000 m en UTM 17S: 0,013 m con EPSG:3990,
   0,21 m con EPSG:1206). RD-T12: una nube LAS cuyo WKT es un `COMPOUNDCRS` de WKT 2 entra con su
   CRS horizontal y su datum vertical (`VERTCRS` con `ID["EPSG",3855]` → egm2008), como ya lo hacía
-  un `COMPD_CS` de WKT 1.
+  un `COMPD_CS` de WKT 1. RD-T8: la ortofoto en GeoTIFF YCbCr con compresión JPEG (la que GDAL
+  escribe con `PHOTOMETRIC=YCBCR`) entra pasada a RGB; PNG y TIFF de 16 bits entran llevados a 8
+  a escala completa (valor / 257, sin estirar el histograma: una de 12 bits útiles se verá
+  oscura); `formato_origen` dice la conversión; otro YCbCr da `E_ORTOFOTO` con la orden de GDAL.
 - **RD-M7 hecho (03/12), reorientado por el usuario.** Cada fila del despiece y de la lista de
   materiales dice de dónde sale lo que fija la receta: «receta según <documento>» o «fuente: receta»
   (campo `forma` por componente del contrato `despiece`, `breakdown::cite_recipe_shapes` al guardar

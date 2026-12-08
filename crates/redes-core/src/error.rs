@@ -106,7 +106,7 @@ error_codes! {
     CatalogueNetwork => "E_CATALOGO_RED", ERROR, "catálogo: declara \"red\" y --red pide otra (importar catalogo, biblioteca hornear --catalogo; --red es agua por defecto en hornear)";
     CatalogueAssignment => "E_CATALOGO_ASIGNACION", ERROR, "catálogo: la zona no está declarada en el plan, o un tramo o accesorio de --tramos (o que nombra su catálogo en el plan) no existe, es de otra red o declara otro material";
     CatalogueInvalid => "E_CATALOGO_INVALIDO", ERROR, "el archivo de --catalogo no es un redes.catalogo/1 válido, o --red no es agua ni saneamiento";
-    Orthophoto => "E_ORTOFOTO", ERROR, "importar ortofoto: la imagen no se lee (no es PNG, JPEG ni TIFF de 8 bits por canal, o está dañada); conviértala fuera de la app (gdal_translate)";
+    Orthophoto => "E_ORTOFOTO", ERROR, "importar ortofoto: la imagen no se lee (no es PNG, JPEG ni TIFF de 8 o 16 bits por canal, un TIFF YCbCr que no es de 8 bits con compresión JPEG, o está dañada); conviértala fuera de la app (gdal_translate)";
     OrthophotoGeoref => "E_ORTOFOTO_GEORREF", ERROR, "importar ortofoto: sin georreferencia (ni world file junto a la imagen o en --world, ni etiquetas GeoTIFF) o con una ilegible o degenerada; no se supone";
     OrthophotoTooLarge => "E_ORTOFOTO_GRANDE", ERROR, "importar ortofoto: la imagen (o su remuestreo al CRS del proyecto) pasa de 600 millones de píxeles; pártala en hojas o bájele la resolución en origen";
     OrthophotoInvalid => "E_ORTOFOTO_INVALIDA", ERROR, "el archivo de la ortofoto junto al .redes (redes.ortofoto/1) falta, está dañado o es de otra; el proyecto abre sin ella y se vuelve a importar";

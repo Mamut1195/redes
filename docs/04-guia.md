@@ -552,7 +552,11 @@ oscuro, son falta de imagen; el sobre da el valor (`sin_dato`) y cuántos píxel
 un valor que no es un número da `E_ORTOFOTO` (RD-T7). El sobre (`data.ortofoto`) da tamaño, m/px, extensión, niveles,
 cobertura del terreno y puntos de la red fuera, con `W_ORTOFOTO_NO_CUBRE_TERRENO`,
 `W_ORTOFOTO_NO_CUBRE_RED` o `W_ORTOFOTO_SIN_TERRENO`. Hasta 600 millones de píxeles
-(`E_ORTOFOTO_GRANDE`); ECW, JPEG 2000 o TIFF de 16 bits se convierten antes con GDAL
+(`E_ORTOFOTO_GRANDE`). PNG y TIFF de 16 bits por canal entran llevados a 8 a escala completa
+(valor / 257, sin estirar: una de 12 bits útiles se ve oscura y se estira en origen con
+`gdal_translate -ot Byte -scale`), y el GeoTIFF YCbCr con compresión JPEG de GDAL entra pasado a
+RGB; `formato_origen` dice la conversión (RD-T8, D70). Otro YCbCr da `E_ORTOFOTO` con la orden
+`gdal_translate -co PHOTOMETRIC=RGB`. ECW y JPEG 2000 se convierten antes con GDAL
 (`skills/redes-ingesta/references/ortofoto.md`). La foto va en `<nombre>.<hash>.redes-ortofoto`
 junto al `.redes`: **cópielo también**; sin él el proyecto abre sin foto y `proyecto info` →
 `ortofoto.problema` lo dice. Para ver la demo con una foto **sintética**: `redes proyecto cadena

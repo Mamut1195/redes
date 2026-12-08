@@ -731,3 +731,140 @@ fn the_photo_survives_save_load_and_a_copy_elsewhere() {
     let problem = orphan.ortofoto.as_ref().unwrap().problem.clone().unwrap();
     assert!(problem.starts_with("E_ORTOFOTO_INVALIDA"), "{problem}");
 }
+
+/// A one-strip YCbCr TIFF of one colour, written by hand as GDAL writes `PHOTOMETRIC=YCBCR`:
+/// compression 7 (JPEG) holds a JFIF stream, with the default 2 × 2 chroma subsampling.
+fn ycbcr_tiff(w: u32, h: u32, rgb: [u8; 3], compression: u16) -> Vec<u8> {
+    let pixels: Vec<u8> = (0..w * h).flat_map(|_| rgb).collect();
+    let mut strip = Vec::new();
+    if compression == 7 {
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut strip, 100)
+            .encode(&pixels, w, h, image::ExtendedColorType::Rgb8)
+            .unwrap();
+    } else {
+        strip = pixels;
+    }
+    let entries: [(u16, u16, u32, u32); 11] = [
+        (256, 4, 1, w),
+        (257, 4, 1, h),
+        (258, 3, 3, 0),
+        (259, 3, 1, u32::from(compression)),
+        (262, 3, 1, 6),
+        (273, 4, 1, 0),
+        (277, 3, 1, 3),
+        (278, 4, 1, h),
+        (279, 4, 1, strip.len() as u32),
+        (284, 3, 1, 1),
+        (530, 3, 2, 2 | (2 << 16)),
+    ];
+    let bits_at = 8 + 2 + 12 * entries.len() as u32 + 4;
+    let strip_at = bits_at + 6;
+    let mut out = b"II*\0".to_vec();
+    out.extend(8u32.to_le_bytes());
+    out.extend((entries.len() as u16).to_le_bytes());
+    for (tag, kind, count, value) in entries {
+        let value = match tag {
+            258 => bits_at,
+            273 => strip_at,
+            _ => value,
+        };
+        out.extend(tag.to_le_bytes());
+        out.extend(kind.to_le_bytes());
+        out.extend(count.to_le_bytes());
+        out.extend(value.to_le_bytes());
+    }
+    out.extend(0u32.to_le_bytes());
+    out.extend([8u16, 8, 8].iter().flat_map(|b| b.to_le_bytes()));
+    out.extend(strip);
+    out
+}
+
+const WORLD: &str = "1\n0\n0\n-1\n500000.5\n9800000.5\n";
+
+/// RD-T8: the JPEG-YCbCr GeoTIFF GDAL writes enters as RGB and says so; a YCbCr TIFF without
+/// JPEG is refused with the way out.
+#[test]
+fn a_jpeg_ycbcr_tiff_enters_as_rgb_and_other_ycbcr_is_refused_clearly() {
+    let colour = [200u8, 100, 50];
+    let fuentes = FuentesMemoria::new()
+        .con("orto.tif", ycbcr_tiff(32, 24, colour, 7))
+        .con("orto.tfw", WORLD)
+        .con("cruda.tif", ycbcr_tiff(32, 24, colour, 1));
+    let (rgba, _, conversion) = decode_image(&fuentes, Path::new("orto.tif"), None).unwrap();
+    assert_eq!(rgba.dimensions(), (32, 24));
+    assert_eq!(conversion, Some(FROM_JPEG_YCBCR));
+    for px in [rgba.get_pixel(0, 0), rgba.get_pixel(17, 13)] {
+        for k in 0..3 {
+            assert!(px.0[k].abs_diff(colour[k]) <= 3, "{px:?} vs {colour:?}");
+        }
+        assert_eq!(px.0[3], 255);
+    }
+    let mut p = Project::new("orto", "EPSG:32717");
+    let report = super::import_orthophoto(
+        &mut p,
+        &fuentes,
+        &request(Path::new("orto.tif"), Some("EPSG:32717")),
+    )
+    .unwrap();
+    assert_eq!(
+        report.source_format,
+        format!("tif + world file; {FROM_JPEG_YCBCR}")
+    );
+    let e = decode_image(&fuentes, Path::new("cruda.tif"), None).unwrap_err();
+    assert_eq!(e.code().as_str(), "E_ORTOFOTO");
+    assert!(
+        e.to_string().contains("sin compresión JPEG") && e.to_string().contains("PHOTOMETRIC=RGB"),
+        "{e}"
+    );
+}
+
+/// RD-T8: a 16-bit PNG or TIFF enters, each channel brought to 8 bits over its full range (no
+/// stretch), and the source format says so.
+#[test]
+fn a_16_bit_photo_enters_at_full_scale_and_says_so() {
+    let image = image::ImageBuffer::<image::Rgb<u16>, Vec<u16>>::from_pixel(
+        6,
+        4,
+        image::Rgb([51_400, 25_700, 12_850]),
+    );
+    let encoded = |format| {
+        let mut bytes = Vec::new();
+        image
+            .write_to(&mut std::io::Cursor::new(&mut bytes), format)
+            .unwrap();
+        bytes
+    };
+    let fuentes = FuentesMemoria::new()
+        .con("orto16.png", encoded(image::ImageFormat::Png))
+        .con("orto16.pgw", WORLD)
+        .con("orto16.tif", encoded(image::ImageFormat::Tiff));
+    for name in ["orto16.png", "orto16.tif"] {
+        let (rgba, _, conversion) = decode_image(&fuentes, Path::new(name), None).unwrap();
+        assert_eq!(rgba.get_pixel(3, 2).0, [200, 100, 50, 255], "{name}");
+        assert_eq!(conversion, Some(FROM_16_BITS), "{name}");
+    }
+    let mut p = Project::new("orto", "EPSG:32717");
+    let report = super::import_orthophoto(
+        &mut p,
+        &fuentes,
+        &request(Path::new("orto16.png"), Some("EPSG:32717")),
+    )
+    .unwrap();
+    assert!(
+        report.source_format.ends_with(FROM_16_BITS),
+        "{}",
+        report.source_format
+    );
+    let eight = FuentesMemoria::new().con("ocho.png", {
+        let mut bytes = Vec::new();
+        image::RgbImage::from_pixel(2, 2, image::Rgb([200, 100, 50]))
+            .write_to(
+                &mut std::io::Cursor::new(&mut bytes),
+                image::ImageFormat::Png,
+            )
+            .unwrap();
+        bytes
+    });
+    let (_, _, conversion) = decode_image(&eight, Path::new("ocho.png"), None).unwrap();
+    assert_eq!(conversion, None, "8 bits are not converted");
+}

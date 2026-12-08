@@ -3919,6 +3919,30 @@ $mutaciones = @(
         Que = "tomar GEOGCRS dentro de BASEGEOGCRS por la palabra clave (RD-T12)"
     }
     @{
+        Nombre = "ortofoto-ycbcr-sin-leer"
+        Archivo = "crates/redes-core/src/orthophoto.rs"
+        Patron = 'if is_tiff\(path\)\s+&& let Some\(rgb\)'
+        Reemplazo = 'if false && let Some(rgb)'
+        Prueba = "a_jpeg_ycbcr_tiff_enters_as_rgb_and_other_ycbcr_is_refused_clearly"
+        Que = "dejar el TIFF JPEG-YCbCr de GDAL al crate image, que no lo lee (RD-T8)"
+    }
+    @{
+        Nombre = "ortofoto-ycbcr-sin-coeficiente"
+        Archivo = "crates/redes-core/src/orthophoto.rs"
+        Patron = 'channel\(y \+ 1\.402 \* cr\)'
+        Reemplazo = 'channel(y + cr)'
+        Prueba = "a_jpeg_ycbcr_tiff_enters_as_rgb_and_other_ycbcr_is_refused_clearly"
+        Que = "pasar YCbCr a RGB sin el coeficiente JFIF del rojo (RD-T8)"
+    }
+    @{
+        Nombre = "ortofoto-16-bits-callados"
+        Archivo = "crates/redes-core/src/orthophoto.rs"
+        Patron = '\.then_some\(FROM_16_BITS\);'
+        Reemplazo = '.then_some(FROM_16_BITS).filter(|_| false);'
+        Prueba = "a_16_bit_photo_enters_at_full_scale_and_says_so"
+        Que = "llevar una ortofoto de 16 bits a 8 sin decirlo en formato_origen (RD-T8)"
+    }
+    @{
         Nombre = "epoca-sin-guardar"
         Archivo = "crates/redes-core/src/survey.rs"
         Patron = 'epoch: incoming\.epoch,'

@@ -10,8 +10,8 @@ la hizo; el agente no la georreferencia a ojo ni la ajusta a la red.
 |---|---|---|
 | PNG o JPEG + world file (`.pgw`, `.jgw`, `.wld`, `.pngw`, `.jpgw`) | El world file junto a la imagen, con el mismo nombre | Pasa `--crs` (el world file no dice el CRS) |
 | TIFF + `.tfw` | Igual que la anterior | Pasa `--crs` |
-| GeoTIFF (RGB o RGBA de 8 bits) | Sus etiquetas `ModelPixelScale` + `ModelTiepoint` o `ModelTransformation`, y su CRS si trae un EPSG en `GeoKeyDirectory` | Nada más; si el CRS es «definido por el usuario», pasa `--crs` |
-| ECW, JPEG 2000, MrSID, TIFF de 16 bits o en paleta, mosaicos (`.vrt`) | No entran | Convierte con GDAL (§3) |
+| GeoTIFF (RGB o RGBA de 8 o 16 bits, o YCbCr de 8 bits con compresión JPEG) | Sus etiquetas `ModelPixelScale` + `ModelTiepoint` o `ModelTransformation`, y su CRS si trae un EPSG en `GeoKeyDirectory` | Nada más; si el CRS es «definido por el usuario», pasa `--crs`. Los 16 bits se llevan a 8 a escala completa, sin estirar: si la imagen usa solo 12 bits se verá oscura; entonces conviértela con `-scale` (§3) |
+| ECW, JPEG 2000, MrSID, TIFF en paleta u otro YCbCr, mosaicos (`.vrt`) | No entran | Convierte con GDAL (§3) |
 
 El **world file** son seis números, uno por línea: A (tamaño del píxel en X), D, B (giros), E
 (tamaño en Y, negativo), C y F (centro del píxel superior izquierdo). Si `A·E − B·D = 0` o no
@@ -57,7 +57,7 @@ Entregas reales por hojas (probado con hojas oficiales de 0,30 m/px, docs/21 §4
 ## 3. Convertir con GDAL (fuera de la app)
 
 ```
-# ECW/JP2/MrSID o TIFF de 16 bits → PNG de 8 bits con su world file
+# ECW/JP2/MrSID, o 16 bits con pocos bits útiles → PNG de 8 bits con su world file
 gdal_translate -of PNG -ot Byte -scale -co WORLDFILE=YES entrada.ecw ortofoto.png
 
 # Solo la zona de la obra (en el CRS de la imagen)

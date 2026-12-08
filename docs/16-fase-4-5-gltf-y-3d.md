@@ -518,7 +518,8 @@ que sin ella, y el DXF no la lleva (`redes-cli/tests/ortofoto.rs` lo comprueba c
 
 - **Entrada.** `redes importar ortofoto <imagen> [--world <archivo>] --crs <EPSG|PROJ|WKT>
   [--transformacion …]`: PNG o JPEG con su world file (`.pgw`, `.jgw`, `.tfw`, `.wld`, extensión +
-  `w`, junto a la imagen o en `--world`) o GeoTIFF RGB(A) de 8 bits (`ModelTransformation`, o
+  `w`, junto a la imagen o en `--world`) o GeoTIFF RGB(A) de 8 o 16 bits, o YCbCr de 8 bits con compresión JPEG (RD-T8, D70: 16 bits
+  a 8 por valor / 257, YCbCr a RGB por JFIF, dicho en `formato_origen`) (`ModelTransformation`, o
   `ModelPixelScale` + `ModelTiepoint`, con `PixelIsPoint` respetado) con los códecs que ya trae Rune
   (`image` 0.25 y `tiff` 0.11, sin crates nuevos). El CRS sale del `GeoKeyDirectory` (EPSG
   proyectado o geográfico; «definido por el usuario» no cuenta) o de `--crs`; ninguno es `E_CRS`

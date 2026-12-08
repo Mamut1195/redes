@@ -470,7 +470,7 @@ pub fn import_orthophoto(
     } else {
         None
     };
-    let (source_image, nodata_px) = decode_image(fuentes, &req.image, nodata)?;
+    let (source_image, nodata_px, conversion) = decode_image(fuentes, &req.image, nodata)?;
     let (source_w, source_h) = source_image.dimensions();
     let corners = image_corners(&georef, source_w, source_h);
     crate::ingest::check_area_of_use(
@@ -491,7 +491,7 @@ pub fn import_orthophoto(
     let resolution = [placement.px_x, placement.px_y];
     let report = OrthoReport {
         source: source_name.clone(),
-        source_format: source_format(&req.image, &georeference),
+        source_format: source_format(&req.image, &georeference, conversion),
         georeference,
         declared_crs: reprojection.source.id.clone(),
         project_crs: incoming.project_crs.clone(),
@@ -680,26 +680,130 @@ fn source_georef(
     )))
 }
 
-fn source_format(image: &Path, georeference: &str) -> String {
+fn source_format(image: &Path, georeference: &str, conversion: Option<&str>) -> String {
     let ext = image
         .extension()
         .map(|e| e.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
-    if georeference.starts_with("etiquetas") {
+    let format = if georeference.starts_with("etiquetas") {
         "geotiff".into()
     } else {
         format!("{ext} + world file")
+    };
+    match conversion {
+        Some(c) => format!("{format}; {c}"),
+        None => format,
     }
 }
 
-/// Decodes the delivered image to RGBA, refusing before decoding one larger than
-/// [`MAX_PIXELS`].
-/// The image as RGBA, with its `GDAL_NODATA` pixels transparent, and how many those were.
+/// What the import did to the delivered pixels to make them 8-bit RGB (RD-T8): said in the
+/// source format, never silent.
+const FROM_JPEG_YCBCR: &str = "YCbCr con compresión JPEG, pasado a RGB (JFIF, ITU-T T.871)";
+const FROM_16_BITS: &str =
+    "16 bits por canal, llevados a 8 a escala completa (valor / 257), sin estirar";
+
+/// The delivered image as RGBA, with its `GDAL_NODATA` pixels transparent, how many those were
+/// and how its pixels were converted, if they were. One larger than [`MAX_PIXELS`] is refused
+/// before decoding.
 fn decode_image(
     fuentes: &dyn Fuentes,
     path: &Path,
     nodata: Option<f64>,
-) -> Result<(RgbaImage, u64), RedesError> {
+) -> Result<(RgbaImage, u64, Option<&'static str>), RedesError> {
+    if is_tiff(path)
+        && let Some(rgb) = decode_jpeg_ycbcr_tiff(fuentes, path)?
+    {
+        let (rgba, cleared) = to_rgba(image::DynamicImage::ImageRgb8(rgb), nodata);
+        return Ok((rgba, cleared, Some(FROM_JPEG_YCBCR)));
+    }
+    let decoded = decode_with_image_crate(fuentes, path)?;
+    let conversion = (decoded.color().bytes_per_pixel() == 2 * decoded.color().channel_count())
+        .then_some(FROM_16_BITS);
+    let (rgba, cleared) = to_rgba(decoded, nodata);
+    Ok((rgba, cleared, conversion))
+}
+
+fn to_rgba(decoded: image::DynamicImage, nodata: Option<f64>) -> (RgbaImage, u64) {
+    let Some(nodata) = nodata else {
+        return (decoded.into_rgba8(), 0);
+    };
+    let mut rgba = decoded.to_rgba8();
+    let cleared = clear_nodata(&decoded, &mut rgba, nodata);
+    (rgba, cleared)
+}
+
+/// A TIFF in YCbCr, which the `image` crate does not read: the 8-bit JPEG-compressed one GDAL
+/// writes with `PHOTOMETRIC=YCBCR` is decoded here and turned into RGB; any other YCbCr is
+/// refused with the way out. `None` when the TIFF is not YCbCr.
+fn decode_jpeg_ycbcr_tiff(
+    fuentes: &dyn Fuentes,
+    path: &Path,
+) -> Result<Option<image::RgbImage>, RedesError> {
+    use tiff::tags::Tag;
+    let unreadable = |e: tiff::TiffError| image_error(format!("TIFF ilegible: {e}"));
+    let mut dec = tiff::decoder::Decoder::new(std::io::BufReader::new(fuentes.abrir(path)?))
+        .map_err(unreadable)?;
+    let tiff::ColorType::YCbCr(bits) = dec.colortype().map_err(unreadable)? else {
+        return Ok(None);
+    };
+    let jpeg = dec
+        .find_tag_unsigned::<u16>(Tag::Compression)
+        .ok()
+        .flatten()
+        == Some(JPEG_COMPRESSION);
+    if bits != 8 || !jpeg {
+        return Err(image_error(format!(
+            "{} es un TIFF YCbCr de {bits} bits por canal {}; Redes lee el YCbCr de 8 bits con compresión JPEG (el de GDAL con PHOTOMETRIC=YCBCR). Pásela a RGB fuera de la app: gdal_translate -co PHOTOMETRIC=RGB",
+            path.display(),
+            if jpeg {
+                "con compresión JPEG"
+            } else {
+                "sin compresión JPEG"
+            }
+        )));
+    }
+    let (w, h) = dec.dimensions().map_err(unreadable)?;
+    check_size(w, h)?;
+    let mut dec = dec.with_limits(tiff::decoder::Limits::unlimited());
+    let tiff::decoder::DecodingResult::U8(samples) = dec.read_image().map_err(unreadable)? else {
+        return Err(image_error(format!(
+            "{}: el TIFF YCbCr no dio muestras de 8 bits",
+            path.display()
+        )));
+    };
+    let rgb = samples.chunks_exact(3).flat_map(ycbcr_to_rgb).collect();
+    image::RgbImage::from_raw(w, h, rgb)
+        .map(Some)
+        .ok_or_else(|| {
+            image_error(format!(
+                "{}: el TIFF YCbCr no trae {w} × {h} píxeles",
+                path.display()
+            ))
+        })
+}
+
+/// TIFF compression 7, «new-style» JPEG.
+const JPEG_COMPRESSION: u16 = 7;
+
+/// Full-range YCbCr to RGB as JFIF defines it (ITU-T T.871 §7): what a JPEG stream holds.
+fn ycbcr_to_rgb(p: &[u8]) -> [u8; 3] {
+    let (y, cb, cr) = (
+        f64::from(p[0]),
+        f64::from(p[1]) - 128.0,
+        f64::from(p[2]) - 128.0,
+    );
+    let channel = |v: f64| v.round().clamp(0.0, 255.0) as u8;
+    [
+        channel(y + 1.402 * cr),
+        channel(y - 0.344_136 * cb - 0.714_136 * cr),
+        channel(y + 1.772 * cb),
+    ]
+}
+
+fn decode_with_image_crate(
+    fuentes: &dyn Fuentes,
+    path: &Path,
+) -> Result<image::DynamicImage, RedesError> {
     let open = || -> Result<_, RedesError> {
         Ok(image::ImageReader::new(std::io::BufReader::new(
             fuentes.abrir(path)?,
@@ -722,17 +826,11 @@ fn decode_image(
         .with_guessed_format()
         .map_err(|e| image_error(format!("imagen ilegible: {e}")))?;
     reader.no_limits();
-    let decoded = reader.decode().map_err(|e| {
+    reader.decode().map_err(|e| {
         image_error(format!(
-            "imagen ilegible o en un formato de píxel no admitido: {e}"
+            "imagen ilegible o en un formato de píxel no admitido (PNG, JPEG o TIFF de 8 o 16 bits por canal): {e}"
         ))
-    })?;
-    let Some(nodata) = nodata else {
-        return Ok((decoded.into_rgba8(), 0));
-    };
-    let mut rgba = decoded.to_rgba8();
-    let cleared = clear_nodata(&decoded, &mut rgba, nodata);
-    Ok((rgba, cleared))
+    })
 }
 
 fn check_size(w: u32, h: u32) -> Result<(), RedesError> {
