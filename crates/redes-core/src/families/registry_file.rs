@@ -442,6 +442,65 @@ mod tests {
         std::fs::write(&path, canonical_text(&file)).unwrap();
     }
 
+    /// Words the registry once wrote without their accent (F18-03e): the inspector shows every
+    /// label, so «Numero entradas» reads as a typo.
+    const WITHOUT_ACCENT: [&str; 27] = [
+        "angulo",
+        "area",
+        "caida",
+        "camara",
+        "camaras",
+        "collarin",
+        "conexion",
+        "derivacion",
+        "diametro",
+        "escalon",
+        "galeria",
+        "minima",
+        "numero",
+        "peldanos",
+        "presion",
+        "proteccion",
+        "seccion",
+        "separacion",
+        "sifon",
+        "subacuatica",
+        "tapon",
+        "tuberia",
+        "util",
+        "valvula",
+        "valvulas",
+        "vastago",
+        "ventilacion",
+    ];
+
+    fn words_without_accent(label: &str) -> Vec<String> {
+        label
+            .split(|c: char| !c.is_alphabetic())
+            .map(str::to_lowercase)
+            .filter(|w| WITHOUT_ACCENT.contains(&w.as_str()))
+            .collect()
+    }
+
+    #[test]
+    fn no_label_of_the_registry_writes_a_known_word_without_its_accent() {
+        assert_eq!(words_without_accent("Numero entradas"), ["numero"]);
+        assert_eq!(
+            words_without_accent("Tipo válvula (utilidad)"),
+            [] as [&str; 0]
+        );
+        let file: RegistryFile = serde_json::from_str(EMBEDDED).unwrap();
+        let labels = file.families.iter().flat_map(|f| {
+            std::iter::once(&f.label)
+                .chain(f.attrs.iter().map(|a| &a.label))
+                .chain(f.types.iter().map(|t| &t.label))
+        });
+        let wrong: Vec<&String> = labels
+            .filter(|l| !words_without_accent(l).is_empty())
+            .collect();
+        assert!(wrong.is_empty(), "etiquetas sin tilde: {wrong:?}");
+    }
+
     fn rejected(text: &str) -> RedesError {
         match parse_registry(text) {
             Ok(_) => panic!("accepted: {text}"),

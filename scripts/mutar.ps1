@@ -4039,6 +4039,15 @@ $mutaciones = @(
         Que = "escribir al milímetro cualquier medida en metros, no solo las cotas (F18-03d, D65)"
     }
     @{
+        Nombre = "registro-etiqueta-sin-tilde"
+        Archivo = "crates/redes-core/data/familias.json"
+        Patron = '"etiqueta": "Número entradas"'
+        Reemplazo = '"etiqueta": "Numero entradas"'
+        Prueba = "no_label_of_the_registry_writes_a_known_word_without_its_accent"
+        Paquete = "redes-core"
+        Que = "volver a rotular el registro sin tilde (F18-03e)"
+    }
+    @{
         Nombre = "peso-sin-fuente-de-densidad"
         Archivo = "crates/redes-core/src/cantidades.rs"
         Patron = 'if d\.fuente\.trim\(\)\.is_empty\(\) \{'

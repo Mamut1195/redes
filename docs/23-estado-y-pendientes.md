@@ -771,6 +771,8 @@ Por dónde seguir:
    sin captura. Sin decisión nueva (D66 sigue libre).
    F18-03d (07/12): una cota se escribe igual en todo el inspector, al milímetro (`3028.570 m`,
    `api::inspector::elevation`); los demás números, como se declararon. **D65 pendiente de ratificar**.
+   F18-03e (07/12): las etiquetas de `familias.json` llevan sus tildes («Número entradas», «Tipo
+   válvula»); las claves no cambian y una prueba vigila las 27 palabras que se escribían sin tilde.
 6. Al cerrar cada jornada, poner al día docs/02.
 
 
