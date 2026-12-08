@@ -62,6 +62,53 @@ mod tests {
         assert!(repetidos.is_empty(), "atributos repetidos: {repetidos:?}");
     }
 
+    /// First words of an attribute key that name a length or a size.
+    const LENGTH_WORDS: [&str; 18] = [
+        "dn",
+        "diametro",
+        "espesor",
+        "altura",
+        "ancho",
+        "largo",
+        "longitud",
+        "lado",
+        "luz",
+        "profundidad",
+        "cota",
+        "tirante",
+        "abertura",
+        "base",
+        "radio",
+        "separacion",
+        "distancia",
+        "recubrimiento",
+    ];
+
+    /// RD-M2, D71: every numeric attribute that names a length has a length unit, and the pipe
+    /// sizes of an object (`dn_*`, and the diameters of a pipe) share the unit of its DN, mm;
+    /// before, `dn_ramal` had none and a pipe's outside diameter was in m beside its inside one
+    /// in mm.
+    #[test]
+    fn every_length_has_a_unit_and_pipe_sizes_share_the_dn_unit() {
+        let mut wrong = Vec::new();
+        for f in families() {
+            let is_pipe = f.topo == TopoRole::Link && f.attr("diametro_nominal").is_some();
+            for a in f.attrs.iter().filter(|a| matches!(a.ty, AttrType::Num | AttrType::Int)) {
+                let first = a.key.split('_').next().unwrap_or_default();
+                if LENGTH_WORDS.contains(&first) && !matches!(a.unit, Unit::M | Unit::Mm) {
+                    wrong.push(format!("{}.{} sin unidad de longitud", f.key, a.key));
+                }
+                let pipe_size = a.key.starts_with("dn_")
+                    || a.key == "diametro_nominal"
+                    || (is_pipe && a.key.starts_with("diametro_"));
+                if pipe_size && a.unit != Unit::Mm {
+                    wrong.push(format!("{}.{} no está en mm", f.key, a.key));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
     /// Lists that name something other than the kind, though some values look like subtypes:
     /// the section shape and the network a connection serves (D71).
     const LISTS_THAT_ARE_NOT_THE_KIND: [&str; 2] = ["seccion", "tipo_acometida"];

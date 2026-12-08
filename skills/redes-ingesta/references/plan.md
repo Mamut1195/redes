@@ -259,6 +259,12 @@ y `subtipos[]` (`clave`,
 - Familias con `rol: link` van como `arco`; las demás (`node`, `device`, `support`) como `nodo`.
 - Un atributo `requerido` que el origen no trae **queda ausente**: se lista, no se rellena.
 - No inventes claves de atributo: si el dato no tiene atributo, va a `datos`.
+- Cada `attrs` va en la `unidad` que da `esquema`, sin convertir a otra: los tamaños de tubo
+  (`diametro_nominal`, `dn_*`, y `diametro_interior`/`diametro_exterior` de un tubo) en **mm**;
+  las medidas de las estructuras (el `diametro_interior` de un pozo, `largo`, `tirante`…) en **m**.
+- Un atributo de lista se escribe con uno de sus `valores`. El que nombra la clase del objeto
+  (`tipo_valvula`, `tipo_accesorio`, `tipo_tanque`…) lista los subtipos de la familia y lleva el
+  mismo que `subtipo`; si no casa, la CLI avisa y lo importa tal cual (D71).
 
 ## 6. Validar e importar
 

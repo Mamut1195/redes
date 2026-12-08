@@ -703,6 +703,20 @@ fn separacion_agua_alcantarillado() {
     );
 }
 
+/// RD-M2, D71: the wall comes from the outside and inside diameters, both in mm like the DN.
+/// Before, the outside one was read in m, and 120 mm made a wall of 60 m.
+#[test]
+fn the_wall_from_the_outside_diameter_reads_it_in_mm() {
+    let mut p = con_agua(100.5, 25.0);
+    let water = link_mut(&mut p, "TB-1");
+    water.attrs.remove("espesor_pared");
+    water
+        .attrs
+        .insert("diametro_exterior".to_string(), Value::Num(120.0));
+    // Fondo exterior 100,5 − 0,01 = 100,49 − clave 99,96 = 0,53 ≥ 0,30.
+    assert_eq!(cuenta(&corre(&p, "separacion")), (1, 0, 0));
+}
+
 /// La rejilla no compara todos los pares: dos redes lejanas no generan pares.
 #[test]
 fn separacion_solo_mira_los_cercanos() {

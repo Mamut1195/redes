@@ -61,6 +61,9 @@ Traspaso del 29/11/2026:
   (antes `tipo_valvula` no tenía valor para `reguladora_caudal` y `tipo_accesorio` ofrecía
   `valvula_aire`); `importar plan` compara todo atributo de lista con su lista y el de clase con el
   subtipo, y lo que no casa se importa tal cual con aviso. D71 (a), pendiente de ratificar.
+- **RD-M2 hecho (08/12).** Toda medida del registro tiene unidad y los tamaños de tubo de un
+  objeto van en mm como su DN (los `dn_*` no tenían unidad; el `diametro_exterior` de un tubo
+  estaba en m junto al interior en mm): 23 unidades, ninguna clave. D71 (b).
 - **RD-B1 y RD-I1 hechos (03/12).** La vuelta del DXF propio ya no pierde la red a presión: el nudo
   con solo `cota_eje` vuelve (y el DXF lo inserta a esa cota, rótulo `CE`), los tramos se unen a sus
   extremos por código (`REDES|1|L` campos 9 y 10) y nunca por cercanía, el `sin_dato` del tramo viaja

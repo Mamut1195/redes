@@ -7,7 +7,7 @@
   "parametros": {
     "origins": { "desde": "origenes" },
     "dn_mm": { "desde": "atributo", "clave": "diametro_nominal", "unidad": "mm" },
-    "outlet_dn_mm": { "desde": "atributo", "clave": "dn_salida" },
+    "outlet_dn_mm": { "desde": "atributo", "clave": "dn_salida", "unidad": "mm" },
     "material": { "desde": "atributo", "clave": "material" },
     "ports": { "desde": "puertos", "por_subtipo": { "reduccion": 2 }, "paso_angulo_deg": 1.0, "recto": true },
     "insertion_m": {

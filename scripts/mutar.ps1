@@ -5209,6 +5209,25 @@ $mutaciones = @(
         Prueba = "list_attributes_are_checked_against_the_registry_and_the_subtype"
         Paquete = "redes-core"
         Que = "no avisar cuando el tipo declarado contradice el subtipo (RD-M1)"
+    },
+    @{
+        Nombre = "registro-dn-ramal-sin-unidad"
+        Archivo = "crates/redes-core/data/familias.json"
+        Patron = '\{"clave": "dn_ramal", "etiqueta": "Dn ramal", "unidad": "mm"'
+        Reemplazo = '{"clave": "dn_ramal", "etiqueta": "Dn ramal", "unidad": "none"'
+        Prueba = "every_length_has_a_unit_and_pipe_sizes_share_the_dn_unit"
+        Paquete = "redes-core"
+        Que = "dejar el DN del ramal sin unidad en el registro (RD-M2)"
+    },
+    @{
+        Nombre = "validar-diametro-exterior-en-m"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = '\.filter\(\|d\| \*d > 0\.0\)\s*\.map\(\|d\| d / 1000\.0\)\?;'
+        Reemplazo = '.filter(|d| *d > 0.0)?;'
+        Prueba = "the_wall_from_the_outside_diameter_reads_it_in_mm"
+        Paquete = "redes-core"
+        Destino = "validar"
+        Que = "leer en m el diametro exterior del tubo, que el registro da en mm (RD-M2)"
     }
 )
 

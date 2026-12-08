@@ -482,12 +482,15 @@ fn di_m(l: &Link) -> Option<f64> {
         .map(|d| d / 1000.0)
 }
 
-/// Espesor de pared declarado (m), o derivado de DE y DI declarados.
+/// Espesor de pared declarado (m), o derivado de DE y DI declarados, los dos en mm (D71).
 fn espesor_m(l: &Link) -> Option<f64> {
     l.num("espesor_pared")
         .filter(|e| e.is_finite() && *e > 0.0)
         .or_else(|| {
-            let de = l.num("diametro_exterior").filter(|d| *d > 0.0)?;
+            let de = l
+                .num("diametro_exterior")
+                .filter(|d| *d > 0.0)
+                .map(|d| d / 1000.0)?;
             let e = (de - di_m(l)?) * 0.5;
             (e > 0.0).then_some(e)
         })
