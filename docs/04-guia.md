@@ -376,7 +376,9 @@ sobre); las cotas no cambian. Los datums SIRGAS y MAGNA pasan a WGS 84 por las t
 nulas de EPSG (1 m). **PSAD56 exige la transformación** (`proyecto.transformacion`,
 `transformacion` o `--transformacion`): EPSG:3990 o 3971 (IGM Ecuador, 7 parámetros, 5 m),
 1206 (DMA Ecuador, 7 m), 1208 (Perú, 16 m), 1205 (Colombia, 26 m) o 1201 (media, 42 m). Sin ella,
-`E_CRS` con las opciones: Redes no elige. Coordenadas en grados entran si se declaran con un CRS
+`E_CRS` con las opciones: Redes no elige. Un `+towgs84`/`TOWGS84` que declara el usuario no tiene
+exactitud publicada: `reproyeccion` lo dice («exactitud no publicada», RD-T9) y no suma una
+exactitud parcial con los demás pasos. Coordenadas en grados entran si se declaran con un CRS
 geográfico (`e` = longitud, `n` = latitud). Devuelven `E_CRS` sin tocar el proyecto: CRS ausente,
 ilegible o fuera de la tabla; grados bajo un CRS proyectado (|E| ≤ 180 y |N| ≤ 90) o metros bajo
 uno geográfico; PSAD56 sin transformación o una transformación que sobra; `crs` del archivo y

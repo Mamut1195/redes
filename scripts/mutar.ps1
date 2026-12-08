@@ -3870,6 +3870,23 @@ $mutaciones = @(
         Que = "no avisar de una entrega en otra epoca (RD-T10)"
     }
     @{
+        Nombre = "towgs84-sin-no-publicada"
+        Archivo = "crates/redes-core/src/crs.rs"
+        Patron = '; exactitud no publicada\)",'
+        Reemplazo = ')",'
+        Destino = "ingesta"
+        Prueba = "a_declared_towgs84_says_its_accuracy_is_not_published"
+        Que = "callar que un towgs84 del usuario no tiene exactitud publicada (RD-T9)"
+    }
+    @{
+        Nombre = "towgs84-exactitud-parcial"
+        Archivo = "crates/redes-core/src/crs.rs"
+        Patron = 'accuracy_m: plan\.accuracy_m\.filter\(\|_\| !plan\.unpublished_accuracy\),'
+        Reemplazo = 'accuracy_m: plan.accuracy_m,'
+        Prueba = "proj_strings_need_a_datum_that_reaches_wgs84"
+        Que = "dar por exactitud total la de los otros pasos cuando un towgs84 no tiene la suya (RD-T9)"
+    }
+    @{
         Nombre = "epoca-sin-guardar"
         Archivo = "crates/redes-core/src/survey.rs"
         Patron = 'epoch: incoming\.epoch,'

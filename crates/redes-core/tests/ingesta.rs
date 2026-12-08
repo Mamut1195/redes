@@ -594,6 +594,25 @@ fn un_plan_en_psad56_se_reproyecta_con_la_transformacion_que_nombra() {
     );
 }
 
+/// RD-T9: a `towgs84` the user declares comes with no published accuracy, and `fuentes` says so.
+#[test]
+fn a_declared_towgs84_says_its_accuracy_is_not_published() {
+    let mut p = proyecto_17s_con_objetos();
+    let mut plan = plan_crs(
+        Some("+proj=utm +zone=17 +south +ellps=intl +towgs84=-278,171,-367 +units=m"),
+        721_999.0,
+        9_679_999.0,
+    );
+    plan["objetos"][0]["codigo"] = serde_json::json!("P2");
+    plan["terreno"] = serde_json::json!([]);
+    importa_en(&mut p, "towgs84", plan).expect("towgs84");
+    let record = p.fuentes.last().unwrap().reprojection.as_deref().unwrap();
+    assert!(
+        record.contains("TOWGS84 declarado") && record.contains("exactitud no publicada"),
+        "{record}"
+    );
+}
+
 #[test]
 fn un_plan_en_psad56_sin_transformacion_se_detiene_y_pregunta() {
     let mut p = proyecto_17s_con_objetos();

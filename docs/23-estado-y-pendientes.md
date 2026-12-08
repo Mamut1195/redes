@@ -141,6 +141,9 @@ Traspaso del 29/11/2026:
   abscisa y la regla nueva en el panel Validación): sin captura nueva. Tickets nuevos RD-I4b
   (mínimo exacto en las aristas del TIN), RD-I4c (abscisa en el panel) y RD-T10b (época en el DXF
   propio y en el WKT2 de una nube).
+- **Lote RD-T (08/12).** RD-T9: un `towgs84` que declara el usuario dice «exactitud no publicada»
+  en `fuentes[].reproyeccion`, y la exactitud total de la reproyección queda sin cifra en vez de
+  sumar solo la de los otros pasos.
 - **RD-M7 hecho (03/12), reorientado por el usuario.** Cada fila del despiece y de la lista de
   materiales dice de dónde sale lo que fija la receta: «receta según <documento>» o «fuente: receta»
   (campo `forma` por componente del contrato `despiece`, `breakdown::cite_recipe_shapes` al guardar

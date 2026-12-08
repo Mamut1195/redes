@@ -310,6 +310,18 @@ fn proj_strings_need_a_datum_that_reaches_wgs84() {
         (721_750.282_2, 9_679_635.344_9),
         0.001,
     );
+    assert_eq!(
+        r.accuracy_m, None,
+        "a declared towgs84 has no published accuracy"
+    );
+    let to_sirgas = Reprojection::new(&shifted, &Crs::from_epsg(31977).unwrap(), None).unwrap();
+    assert!(
+        to_sirgas.description.contains("EPSG:15894")
+            && to_sirgas.description.contains("exactitud no publicada"),
+        "{}",
+        to_sirgas.description
+    );
+    assert_eq!(to_sirgas.accuracy_m, None, "not the null link's 1 m alone");
     assert!(Crs::parse("+proj=merc +datum=WGS84").is_err());
     assert!(Crs::parse("+proj=utm +zone=17 +datum=WGS84 +units=ft").is_err());
 }

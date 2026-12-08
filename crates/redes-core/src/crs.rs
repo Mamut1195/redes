@@ -1226,7 +1226,8 @@ pub struct Reprojection {
     steps: Vec<DatumStep>,
     /// What was done, for `fuentes` and the report; empty when nothing changes.
     pub description: String,
-    /// The published accuracy of the datum shift, metres; `None` when there is no shift.
+    /// The published accuracy of the datum shift, metres; `None` when there is no shift or a
+    /// step has none published (a declared `towgs84`, RD-T9).
     pub accuracy_m: Option<f64>,
 }
 
@@ -1259,7 +1260,7 @@ impl Reprojection {
             target: target.clone(),
             steps: plan.steps,
             description,
-            accuracy_m: plan.accuracy_m,
+            accuracy_m: plan.accuracy_m.filter(|_| !plan.unpublished_accuracy),
         })
     }
 
@@ -1329,6 +1330,7 @@ struct DatumPlan {
     steps: Vec<DatumStep>,
     notes: Vec<String>,
     accuracy_m: Option<f64>,
+    unpublished_accuracy: bool,
 }
 
 impl DatumPlan {
@@ -1392,6 +1394,7 @@ fn datum_plan(
         steps: Vec::new(),
         notes: Vec::new(),
         accuracy_m: None,
+        unpublished_accuracy: false,
     };
     if source == target {
         if let Some(t) = declared {
@@ -1494,8 +1497,9 @@ fn to_hub(
                 helmert,
                 reverse,
             });
+            plan.unpublished_accuracy = true;
             plan.notes.push(format!(
-                "{}TOWGS84 declarado en el CRS ({}, {}, {}, {}, {}, {}, {})",
+                "{}TOWGS84 declarado en el CRS ({}, {}, {}, {}, {}, {}, {}; exactitud no publicada)",
                 if reverse { "inversa del " } else { "" },
                 helmert.tx,
                 helmert.ty,
