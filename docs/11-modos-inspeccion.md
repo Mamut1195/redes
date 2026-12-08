@@ -23,13 +23,34 @@
 
 ## 2. Corte
 
-`Corte` activa un **plano vertical** por el centro del objeto seleccionado. No es transparencia:
-se recorta la geometría contra el semiplano y se dibuja la **arista de corte** en amarillo.
+`Corte` activa un **plano vertical** según la selección. No es transparencia: se recorta la
+geometría contra el semiplano y se dibuja la **arista de corte** en amarillo.
 
-- `Shift + rueda` desplaza el plano (2 cm por punto de rueda).
+- **Orientación** (F18-04, D66): con un **tramo** seleccionado el plano va **a lo largo** del tramo
+  (por los extremos de su eje dibujado), así se ve el colector abierto por la mitad con los pozos
+  de sus extremos; con un **nodo**, cruza el eje E local por su centro (traza sur-norte, como en
+  F10-02); sin selección, por el objetivo de la cámara. Se quita el lado donde está la cámara, para
+  mirar la cara de corte y no la espalda de lo que queda.
+- `Girar corte` (botón de la barra superior, clave `btn-corte-girar`; sin corte activo solo lo avisa) gira la traza 15°
+  en planta alrededor de su punto; `Alt + rueda` la gira 0,05° por punto de rueda. La barra de
+  estado dice la traza: `corte 90° ·` (grados desde el E local, antihorario).
+- `Shift + rueda` desplaza el plano a lo largo de su normal (2 cm por punto de rueda).
 - Sirve para ver el interior real del pozo: espesor de pared, escalera, banqueo, tubos entrando.
-- El recorte es por triángulo (Sutherland-Hodgman en el semiplano), así que también corta tubos.
+- El recorte es por triángulo (Sutherland-Hodgman en el semiplano), así que también corta tubos y
+  el terreno, que deja su **línea de terreno** sobre el plano (ocre, bajo la red): un colector se lee
+  bajo el suelo en que va enterrado (F18-04).
 - La cara de corte lleva **poché**: una trama de rayitas que la hace leer como sección (F10-02).
+- El plano es vertical: la exageración vertical no lo mueve (con ×1 y ×5 corta lo mismo en planta).
+- Para capturas: `--corte-tramo <código>` corta a lo largo de ese tramo, lo selecciona y pone la
+  cámara de frente a la cara de corte; `--corte-angulo <grados>` fija la traza (docs/04).
+
+## 2.0 Exageración vertical
+
+`Vertical ×N` (botón de la barra superior, clave `btn-exageracion`) pasa la exageración vertical
+por ×1, ×2, ×5 y ×10 y vuelve a ×1 (F18-04). Solo cambia el **dibujo**: estira las cotas alrededor
+de la del objetivo de la cámara. Las cotas que muestran el inspector y el perfil son las
+**declaradas**, nunca escaladas (D66). Por omisión la vista general usa ×2 (×2,6 con ciudad) y
+`Foco` ×1. Para capturas, `--exageracion <k>` (mayor que 0 y hasta 50).
 
 ## 2.1 Rayos X
 
@@ -112,8 +133,14 @@ Pruebas automáticas que sostienen estos modos:
 
 | Prueba | Qué comprueba |
 |---|---|
-| `el_corte_parte_un_triangulo_en_dos` | el recorte devuelve 2 triángulos y una arista |
-| `el_corte_descarta_lo_que_queda_entero_al_otro_lado` | nada sobrevive al otro lado del plano |
+| `a_triangle_across_the_plane_splits_in_two_with_the_edge_on_the_plane` | el recorte devuelve 2 triángulos y una arista sobre el plano |
+| `what_lies_wholly_past_the_plane_goes_and_what_lies_before_stays_whole` | nada sobrevive al otro lado del plano |
+| `along_a_run_the_plane_holds_its_axis` | el corte a lo largo de un tramo contiene su eje (F18-04) |
+| `a_chosen_orientation_turns_the_plane_about_its_point` | la orientación elegida gira la traza y el lado que queda |
+| `the_vertical_exaggeration_does_not_move_the_cut` | la arista de corte con ×5 es la de ×1 con la cota estirada |
+| `the_section_cuts_the_terrain_and_draws_the_ground_line` | el corte recorta el terreno y deja su línea de terreno |
+| `the_exaggeration_does_not_change_the_values_shown` | la ventana muestra los mismos textos con ×1 y ×5 |
+| `the_capture_options_set_the_section_and_the_exaggeration` | `--corte-tramo`, `--corte-angulo` y `--exageracion` |
 | `el_corte_reduce_la_geometria_dibujada` | la escena cortada tiene menos triángulos |
 | `la_explosion_separa_las_partes_del_objeto_enfocado` | mismos triángulos, geometría desplazada |
 | `las_etiquetas_son_pocas_y_tienen_texto` | ≤ 28 etiquetas, texto y posición finitos |
@@ -124,7 +151,7 @@ Pruebas automáticas que sostienen estos modos:
 | `salir_del_modo_vuelve_a_la_vista_general` | cámara y opciones limpias |
 
 Escenas headless para revisar sin tocar el ratón: `--scene foco`, `--scene corte`,
-`--scene explosion`.
+`--scene explosion`; el corte por un colector, con `--corte-tramo <código>` sobre cualquier escena.
 
 ## 9. Lo que sigue
 

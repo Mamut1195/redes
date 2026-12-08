@@ -132,10 +132,102 @@ $mutaciones = @(
     @{
         Nombre = "corte-tubos"
         Archivo = "crates/redes-core/src/view.rs"
-        Patron = 'Some\(xc\) => cortar_tri\(verts, xc\),'
-        Reemplazo = 'Some(_) => (Trozos::uno(verts), None),'
+        Patron = 'let \(trozos, arista\) = cut_or_whole\(cx\.section\.as_ref\(\), verts\);'
+        Reemplazo = 'let (trozos, arista) = cut_or_whole(None, verts);'
         Prueba = "el_corte_secciona_las_tuberias"
         Que = "dejar de seccionar las tuberias en el corte"
+    },
+    @{
+        Nombre = "corte-piezas"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'let \(trozos, corte\) = cut_or_whole\(opts\.section\.as_ref\(\), tri_local\);'
+        Reemplazo = 'let (trozos, corte) = cut_or_whole(None, tri_local);'
+        Prueba = "el_corte_reduce_la_geometria_dibujada"
+        Que = "dejar de cortar las piezas de los nodos (F18-04)"
+    },
+    @{
+        Nombre = "corte-terreno"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'let \(kept, edge\) = cut_or_whole\(opts\.section\.as_ref\(\), piece\);'
+        Reemplazo = 'let (kept, edge) = cut_or_whole(None, piece);'
+        Prueba = "the_section_cuts_the_terrain_and_draws_the_ground_line"
+        Que = "dejar el terreno entero y sin linea de terreno en el corte (F18-04)"
+    },
+    @{
+        Nombre = "corte-normal"
+        Archivo = "crates/redes-core/src/section_plane.rs"
+        Patron = '\[sin, -cos\]'
+        Reemplazo = '[sin, cos]'
+        Prueba = "along_a_run_the_plane_holds_its_axis"
+        Que = "girar la normal del plano de corte hacia el otro lado de la traza (F18-04)"
+    },
+    @{
+        Nombre = "corte-arista"
+        Archivo = "crates/redes-core/src/section_plane.rs"
+        Patron = 'let t = \(d\[i\] / \(d\[i\] - d\[j\]\)\)\.clamp\(0\.0, 1\.0\);'
+        Reemplazo = 'let t = 0.5;'
+        Prueba = "a_triangle_across_the_plane_splits_in_two_with_the_edge_on_the_plane"
+        Que = "poner la arista de corte a mitad de lado y no sobre el plano (F18-04)"
+    },
+    @{
+        Nombre = "corte-traza"
+        Archivo = "crates/redes-core/src/section_plane.rs"
+        Patron = 'dy\.atan2\(dx\)\.to_degrees\(\)'
+        Reemplazo = 'dx.atan2(dy).to_degrees()'
+        Prueba = "along_a_run_the_plane_holds_its_axis"
+        Que = "cortar un tramo con la traza simetrica y no a lo largo de su eje (F18-04)"
+    },
+    @{
+        Nombre = "corte-de-frente"
+        Archivo = "crates/redes-core/src/section_plane.rs"
+        Patron = 'if self\.signed_distance\(\[eye\[0\], eye\[1\], 0\.0\]\) < 0\.0 \{'
+        Reemplazo = 'if false {'
+        Prueba = "facing_puts_the_removed_side_toward_the_eye"
+        Que = "dejar la cara de corte de espaldas a la camara (F18-04)"
+    },
+    @{
+        Nombre = "corte-azimut"
+        Archivo = "crates/redes-core/src/section_plane.rs"
+        Patron = 'normalized_deg\(self\.trace_deg - 90\.0\)'
+        Reemplazo = 'normalized_deg(self.trace_deg + 90.0)'
+        Prueba = "the_facing_azimuth_looks_straight_at_the_cut_face"
+        Que = "mirar el corte desde el lado que queda (F18-04)"
+    },
+    @{
+        Nombre = "corte-tramo-seleccionado"
+        Archivo = "crates/redes-app/src/section_view.rs"
+        Patron = 'return along_link\(p, link\)\.unwrap_or\(through_target\);'
+        Reemplazo = 'return through_target;'
+        Prueba = "the_section_follows_the_selection"
+        Paquete = "redes-app"
+        Que = "cortar por el objetivo y no a lo largo del tramo seleccionado (F18-04)"
+    },
+    @{
+        Nombre = "corte-cara-a-la-camara"
+        Archivo = "crates/redes-app/src/section_view.rs"
+        Patron = 'self\.opts\.section = Some\(section\.facing\(\[eye\[0\], eye\[1\]\]\)\);'
+        Reemplazo = 'self.opts.section = Some(section);'
+        Prueba = "the_section_faces_the_camera_and_turns_and_moves"
+        Paquete = "redes-app"
+        Que = "activar el corte sin quitar el lado de la camara (F18-04)"
+    },
+    @{
+        Nombre = "exageracion-siguiente"
+        Archivo = "crates/redes-app/src/section_view.rs"
+        Patron = '\.find\(\|&step\| step > k \+ 1e-9\)'
+        Reemplazo = '.find(|&step| step >= k)'
+        Prueba = "the_button_steps_through_the_exaggerations_and_back_to_one"
+        Paquete = "redes-app"
+        Que = "quedarse en el mismo paso de exageracion al pulsar (F18-04)"
+    },
+    @{
+        Nombre = "exageracion-tope"
+        Archivo = "crates/redes-app/src/section_view.rs"
+        Patron = 'if !\(k > 0\.0 && k <= MAX_EXAGGERATION\) \{'
+        Reemplazo = 'if !(k > 0.0) {'
+        Prueba = "wrong_capture_options_are_clear_errors"
+        Paquete = "redes-app"
+        Que = "aceptar cualquier exageracion en las capturas (F18-04)"
     },
     @{
         Nombre = "terreno-plano"

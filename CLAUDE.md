@@ -34,7 +34,7 @@
 - Paquete portable: `powershell -File scripts/empaquetar.ps1` (`-SinCompilar` para no recompilar).
 - Proyecto demo: `cargo run -p redes-cli -- proyecto demo --salida out\la-esperanza.redes` (también `ciudad`, `catalogo`, `cadena`).
 - Abrir la app: `$env:REDES_PROJECT = "out\x.redes"; cargo run -p redes-app --release` (vista GPU por omisión; `--cpu` fuerza el pintor).
-- Verificar la UI sin ventana: `cargo run -p redes-app -- --snap out\vista.png --scene iso`; `--tree out\arbol.json`; `--seleccion <código>` selecciona un nodo o tramo en cualquier escena para capturar su inspector (un código que no existe sale con 2, sin captura).
+- Verificar la UI sin ventana: `cargo run -p redes-app -- --snap out\vista.png --scene iso`; `--tree out\arbol.json`; `--seleccion <código>` selecciona un nodo o tramo en cualquier escena para capturar su inspector (un código que no existe sale con 2, sin captura); `--corte-tramo <código>` corta a lo largo de un tramo y mira la cara de corte, `--corte-angulo <grados>` fija la traza y `--exageracion <k>` la exageración vertical (F18-04, docs/04).
 - CLI: `redes esquema` lista los comandos y los códigos de error. Opciones globales: `-p/--project`, `--pretty`, `--dry-run`, `--quiet`.
 - Variables de entorno: `REDES_PROJECT`, `REDES_GPU3D` (=0 equivale a `--cpu`), `REDES_DETALLE` (automatico/bajo/medio/alto), `REDES_JOURNAL_USUARIO`, `REDES_BLENDER`, `REDES_RECETAS`, `REDES_BIBLIOTECA` (biblioteca compartida, F20-13), `REDES_OBJETO` (escenas `unidad` de `--snap`). `REDES_INFO` no es una variable: es la capa de datos del DXF.
 

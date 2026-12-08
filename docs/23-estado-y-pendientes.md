@@ -743,11 +743,11 @@ agente es `git rebase main`.
 Por dónde seguir:
 
 1. D60–D64 ratificadas por el usuario el 07/12; F15-11d cerrada (la pieza de respaldo no pesa: decisión del usuario, opción a). Subido el 07/12 con la mutación completa del bloque en los 4 trozos del CI.
-2. Lo que queda de F15: F15-13d (cerrar módulos a pub(crate)) y F15-02 (encapsular el agregado Project); hechas el 07/12 F15-05b, F15-15b, F15-08b y F15-11d. A medias en worktrees al cortar el 07/12: F18-08 (commit 977dc67 sin revisar), F18-03c–f y F18-04 (sin commit). Con 3 agentes en paralelo,
+2. Lo que queda de F15: F15-13d (cerrar módulos a pub(crate)) y F15-02 (encapsular el agregado Project); hechas el 07/12 F15-05b, F15-15b, F15-08b y F15-11d. A medias en worktrees al cortar el 07/12: F18-08 (commit 977dc67 sin revisar) y F18-03c–f (sin commit); F18-04 cerrado. Con 3 agentes en paralelo,
    repartir por archivos: 05b toca la CLI y la ingesta; 13d y 02 tocan casi todo el núcleo (mejor
    solos y al final).
 3. Capturas pendientes del consejo: `out/rd-i2/`, `out/rd-i3-i5-i7/`, `out/rd-i8-m5-f15-11b/`,
-   `out/rd-m7/`, `out/f15-09/`, `out/rd-i7b-i7c-m10/`, `out/f15-14c/`, `out/f15-14e/`, `out/f15-11d/`, `out/f18-03/`, `out/f18-05/` (sus LEEME dicen
+   `out/rd-m7/`, `out/f15-09/`, `out/rd-i7b-i7c-m10/`, `out/f15-14c/`, `out/f15-14e/`, `out/f15-11d/`, `out/f18-03/`, `out/f18-05/`, `out/f18-04/` (sus LEEME dicen
    «pendiente del consejo»; en `f15-14e` decidir si el pozo piloto necesita anclas genéricas
    `entrada`/`salida`).
 4. Seguimientos: RD-I7d, RD-I7e, RD-M10b; `W_GLB_PESADO` aún recomienda `--gpu3d`; los avisos
@@ -768,7 +768,7 @@ Por dónde seguir:
    F18-05 (teclado y capturas con selección) hecho el 07/12: las flechas giran la vista (← → 15°,
    ↑ ↓ 5°) y el aviso de Foco lo dice con la misma constante; `--seleccion <código>` selecciona un
    nodo o tramo en cualquier escena (después de ella) y un código que no existe corta con salida 2
-   sin captura. Sin decisión nueva (D66 sigue libre).
+   sin captura. Sin decisión nueva.
    F18-03d (07/12): una cota se escribe igual en todo el inspector, al milímetro (`3028.570 m`,
    `api::inspector::elevation`); los demás números, como se declararon. **D65 pendiente de ratificar**.
    F18-03e (07/12): las etiquetas de `familias.json` llevan sus tildes («Número entradas», «Tipo
@@ -779,6 +779,13 @@ Por dónde seguir:
    F18-03c (07/12): los colectores de la cadena demo declaran la solera de sus extremos (primera y
    última Z del trazado), y la fuente de la «referencia de Z» va en su propia línea; capturas en
    `out/f18-03/despues-2/` pendientes del consejo.
+   F18-04 (corte orientable y exageración vertical) hecho el 07/12: el corte es un plano vertical
+   (`api::escena::SectionPlane`, módulo `section_plane`) a lo largo del tramo seleccionado, a través
+   del E local por un nodo o por el objetivo, que quita el lado de la cámara; **Girar corte** (15°),
+   `Alt + rueda` y `Shift + rueda` lo giran y lo desplazan; **Vertical ×N** pasa por ×1, ×2, ×5 y ×10
+   (solo el dibujo; las cotas mostradas son las declaradas); `--corte-tramo`, `--corte-angulo` y
+   `--exageracion` en las capturas. **D66 pendiente de ratificar**; capturas en `out/f18-04/`,
+   pendientes del consejo.
 6. Al cerrar cada jornada, poner al día docs/02.
 
 

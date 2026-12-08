@@ -42,7 +42,9 @@ fn la_ciudad_y_el_corte_caben_en_el_presupuesto() {
         &p,
         &cam,
         Opciones {
-            corte_x: Some(320.0),
+            section: Some(redes_core::section_plane::SectionPlane::across_east([
+                320.0, 0.0,
+            ])),
             ..Opciones::default()
         },
         15,

@@ -90,6 +90,7 @@ pub mod routing;
 pub mod scene3d;
 pub mod scene_lod;
 pub mod screen;
+pub mod section_plane;
 pub mod seleccion;
 mod session;
 pub mod shared_library;

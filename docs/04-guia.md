@@ -60,7 +60,8 @@ Dentro del visor:
 | Desplazar | Arrastrar con el botón derecho (o central) |
 | Acercar / alejar | Rueda del ratón |
 | Encuadrar todo | Botón **Encuadrar** |
-| Ver por dentro | **Foco**, **Corte** y **Explosión** sobre el objeto seleccionado (docs/11) |
+| Ver por dentro | **Foco**, **Corte** y **Explosión** sobre el objeto seleccionado (docs/11); con un tramo seleccionado, **Corte** lo abre a lo largo; **Girar corte** (o `Alt + rueda`) gira el plano en planta y `Shift + rueda` lo desplaza |
+| Exageración vertical | Botón **Vertical ×N**: ×1, ×2, ×5, ×10 y vuelta a ×1; solo el dibujo, las cotas del inspector y del perfil son las declaradas (F18-04) |
 | Ver lo enterrado | Botón **Rayos X** (o `--rayos-x` al arrancar): solera, fuste y escalera translúcidos (lo dibuja el pintor); **Terreno → Obras visibles** abre el terreno alrededor de la selección o de todas las obras (ver abajo); o apagar la capa Terreno (`--sin-terreno` al arrancar) |
 | Detalle del terreno | Panel izquierdo → **Rendimiento**: automático, bajo, medio o alto (`REDES_DETALLE`) |
 | Aspecto del terreno | Panel izquierdo → **Terreno**: sombreado, luz (azimut y altura), rampa por cota, cotas mínima y máxima, opacidad, obras visibles y su margen (ver abajo) |
@@ -1032,7 +1033,14 @@ cargo run -p redes-app --release -- --scene detalle `
   u `obra` con `--objeto`. Un código que el proyecto no tiene corta la app con
   `redes-app: --seleccion X: el proyecto no tiene ningún nodo ni tramo con ese código` y salida 2,
   sin escribir la captura (F18-05):
-  `--snap out	ramo.png --scene iso --seleccion CL-302`.
+  `--snap out\tramo.png --scene iso --seleccion CL-302`.
+- `--corte-tramo <código>` corta a lo largo de ese tramo, lo selecciona y pone la cámara de frente a
+  la cara de corte, encuadrando el tramo; `--corte-angulo <grados>` fija la traza del corte en planta
+  (grados desde el E local, antihorario; sin corte activo, por el objetivo de la cámara) y
+  `--exageracion <k>` la exageración vertical (mayor que 0 y hasta 50). Se aplican después de la
+  escena y de `--seleccion`, en ese orden; un tramo que no existe o un valor que no se lee cortan la
+  app con el motivo y salida 2, sin captura (F18-04):
+  `--snap out\corte.png --scene iso --corte-tramo CL-302 --exageracion 5`.
 - `--objeto <código>` elige el objeto de las escenas `foco`, `corte`, `explosion` y `pozo-modelo`
   (sin él, el pozo de muestra); así se revisa de cerca cualquier pieza horneada, p. ej.
   `--snap out\dz.png --scene corte --objeto DZ-001`. La escena `captacion` encuadra las obras

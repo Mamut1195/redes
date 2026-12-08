@@ -183,10 +183,10 @@ fn baked_manhole(s: &mut State) {
 
 fn cut_view(s: &mut State) {
     focus_on_scene_object(s);
-    s.alternar_corte();
-    // Un paso de corte para que se vea el interior.
-    if let Some(x) = s.opts.corte_x {
-        s.opts.corte_x = Some(x + 0.15);
+    s.toggle_section();
+    // One step of the section so the inside shows.
+    if let Some(section) = s.opts.section {
+        s.opts.section = Some(section.shifted(0.15));
     }
     s.cam.azimuth = -20.0;
     s.cam.elevation = 12.0;

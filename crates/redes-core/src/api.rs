@@ -114,6 +114,7 @@ pub mod escena {
     pub use crate::parts::{Material, Mesh, Parte};
     pub use crate::piece_inputs::fallback_drawing_notes;
     pub use crate::pipe_layout::{PieceKind, PipePieces, PipeSegment, drawn_axis_local};
+    pub use crate::section_plane::SectionPlane;
     pub use crate::seleccion::RejillaSeleccion;
     pub use crate::view::{
         Camera, Etiqueta, Layers, ModelPiece, ModelPieces, Opciones, Prim, Scene, SurfaceOverlay,

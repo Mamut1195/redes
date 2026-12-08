@@ -13,6 +13,7 @@ mod city_painter;
 
 pub use crate::screen::{Camera, Etiqueta, Prim, Proyector};
 use crate::screen::{cross, expand, normalize};
+use crate::section_plane::{TrianglePieces, cut_or_whole};
 
 impl Camera {
     /// Encuadra un proyecto: centro en planta, distancia según el tamaño.
@@ -54,8 +55,8 @@ impl Default for Layers {
 /// Modos de inspección de detalle (fase 2): corte, explosión y foco.
 #[derive(Clone, Debug, Default)]
 pub struct Opciones {
-    /// Plano de corte vertical en coordenadas locales (`x`), o `None`.
-    pub corte_x: Option<f32>,
+    /// The vertical section plane, in the local frame (F18-04), or `None`.
+    pub section: Option<crate::section_plane::SectionPlane>,
     /// Explosión 0..2.5 aplicada a las piezas del objeto enfocado.
     pub explosion: f32,
     /// Objeto enfocado (explosión y etiqueta destacada).
@@ -336,7 +337,7 @@ fn construir(
         pantalla: frame.pantalla,
         layers,
         selected,
-        corte_x: opts.corte_x,
+        section: opts.section,
         zr: frame.zr,
         k: frame.k,
         distancia: frame.distance,
@@ -487,7 +488,11 @@ fn paint_terrain(
             None => vec![(local, 1.0)],
         };
         for (piece, alpha) in pieces {
-            paint_ground_piece(piece, colour, alpha, frame, canvas);
+            let (kept, edge) = cut_or_whole(opts.section.as_ref(), piece);
+            for part in kept.iter() {
+                paint_ground_piece(*part, colour, alpha, frame, canvas);
+            }
+            paint_ground_cut_edge(edge, frame, canvas);
         }
     }
     if let Some(overlay) = &opts.contours {
@@ -564,6 +569,32 @@ fn paint_ground_piece(
     });
     canvas.tri_count += 1;
 }
+
+/// The ground line a vertical section leaves on the terrain (F18-04): over the ground like the
+/// streets, under the network, so a collector reads below the ground it is buried in.
+fn paint_ground_cut_edge(edge: Option<([f64; 3], [f64; 3])>, frame: &Frame, canvas: &mut Canvas) {
+    let Some((a, b)) = edge else { return };
+    let (Some((sa, da)), Some((sb, db))) = (frame.pr.proyectar(a), frame.pr.proyectar(b)) else {
+        return;
+    };
+    if frame.pantalla.ve_linea(sa, sb, GROUND_CUT_WIDTH) {
+        canvas.roads.push(Prim::Line {
+            a: sa,
+            b: sb,
+            w: GROUND_CUT_WIDTH,
+            color: GROUND_CUT_COLOUR,
+            depth: ((da + db) * 0.5) as f32,
+        });
+        canvas.line_count += 1;
+    } else {
+        canvas.dropped += 1;
+    }
+}
+
+/// The ground line of a section: the cut edge's yellow, a little darker, so it reads as the same
+/// cut on another material.
+const GROUND_CUT_COLOUR: [f32; 4] = [0.86, 0.66, 0.30, 1.0];
+const GROUND_CUT_WIDTH: f32 = 2.0;
 
 /// Every surface other than the reference, translucent over the terrain (F21-07).
 fn paint_other_surfaces(
@@ -773,10 +804,7 @@ fn paint_piece_triangle(
     frame: &Frame,
     canvas: &mut Canvas,
 ) {
-    let (trozos, corte) = match opts.corte_x {
-        Some(xc) => cortar_tri(tri_local, xc),
-        None => (Trozos::uno(tri_local), None),
-    };
+    let (trozos, corte) = cut_or_whole(opts.section.as_ref(), tri_local);
     if let Some((a, b)) = corte
         && let (Some((sa, da)), Some((sb, db))) = (frame.pr.proyectar(a), frame.pr.proyectar(b))
     {
@@ -903,7 +931,7 @@ struct Contexto<'a> {
     pantalla: Pantalla,
     layers: Layers,
     selected: Option<&'a str>,
-    corte_x: Option<f32>,
+    section: Option<crate::section_plane::SectionPlane>,
     zr: f64,
     k: f64,
     distancia: f32,
@@ -1175,10 +1203,7 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
                 ],
             ];
             // El corte secciona también las tuberías.
-            let (trozos, arista) = match cx.corte_x {
-                Some(xc) => cortar_tri(verts, xc),
-                None => (Trozos::uno(verts), None),
-            };
+            let (trozos, arista) = cut_or_whole(cx.section.as_ref(), verts);
             push_cut_edge(arista, cx, out);
             push_pipe_pieces(
                 &trozos,
@@ -1215,7 +1240,13 @@ const PIPE_BELLS_PX: f32 = 6.0;
 const NEAR_PIECE_M: f64 = 0.06;
 
 /// The pieces of a cut pipe triangle, projected, fogged and tinted if selected.
-fn push_pipe_pieces(trozos: &Trozos, color: [f32; 3], sel: bool, cx: &Contexto, out: &mut Salida) {
+fn push_pipe_pieces(
+    trozos: &TrianglePieces,
+    color: [f32; 3],
+    sel: bool,
+    cx: &Contexto,
+    out: &mut Salida,
+) {
     for trozo in trozos.iter() {
         let (Some((s0, d0)), Some((s1, d1)), Some((s2, d2))) = (
             cx.pr.proyectar(trozo[0]),
@@ -1354,10 +1385,7 @@ fn draw_baked_pipe(
             );
             let lit = shading.tris[0].color;
             let verts = placed.map(exaggerate);
-            let (trozos, arista) = match cx.corte_x {
-                Some(xc) => cortar_tri(verts, xc),
-                None => (Trozos::uno(verts), None),
-            };
+            let (trozos, arista) = cut_or_whole(cx.section.as_ref(), verts);
             push_cut_edge(arista, cx, out);
             push_pipe_pieces(&trozos, [lit[0], lit[1], lit[2]], false, cx, out);
         }
@@ -1853,97 +1881,6 @@ fn colocador(model: Option<&ModelPiece>) -> impl Fn([f32; 3]) -> [f64; 3] {
 fn fog(depth: f32, distance: f32) -> f32 {
     let t = (depth / (distance * 2.2).max(1.0)).clamp(0.0, 0.55);
     1.0 - t
-}
-
-/// Triángulos que quedan de uno al cortarlo (cero, uno o dos), en la pila (F14-04).
-#[derive(Clone, Copy, Debug)]
-struct Trozos {
-    tris: [[[f64; 3]; 3]; 2],
-    n: usize,
-}
-
-impl Trozos {
-    fn ninguno() -> Trozos {
-        Trozos {
-            tris: [[[0.0; 3]; 3]; 2],
-            n: 0,
-        }
-    }
-
-    fn uno(t: [[f64; 3]; 3]) -> Trozos {
-        Trozos {
-            tris: [t, [[0.0; 3]; 3]],
-            n: 1,
-        }
-    }
-
-    fn iter(&self) -> std::slice::Iter<'_, [[f64; 3]; 3]> {
-        self.tris[..self.n].iter()
-    }
-
-    #[cfg(test)]
-    fn len(&self) -> usize {
-        self.n
-    }
-
-    #[cfg(test)]
-    fn is_empty(&self) -> bool {
-        self.n == 0
-    }
-}
-
-/// Trozos de un triángulo al cortarlo y, si el plano lo atraviesa, la arista de corte.
-type Corte = (Trozos, Option<([f64; 3], [f64; 3])>);
-
-/// Recorta un triángulo contra el semiespacio `x <= xc` y devuelve los trozos que quedan
-/// más la arista de corte (si el plano lo atraviesa).
-fn cortar_tri(tri: [[f64; 3]; 3], xc: f32) -> Corte {
-    let xc = xc as f64;
-    let dentro = |p: [f64; 3]| p[0] <= xc;
-    let n_dentro = tri.iter().filter(|p| dentro(**p)).count();
-    if n_dentro == 0 {
-        return (Trozos::ninguno(), None);
-    }
-    if n_dentro == 3 {
-        return (Trozos::uno(tri), None);
-    }
-
-    let mut poligono = [[0.0f64; 3]; 4];
-    let mut lados = 0usize;
-    let mut arista: Option<([f64; 3], [f64; 3])> = None;
-    for i in 0..3 {
-        let a = tri[i];
-        let b = tri[(i + 1) % 3];
-        let (da, db) = (dentro(a), dentro(b));
-        if da {
-            poligono[lados] = a;
-            lados += 1;
-        }
-        if da != db {
-            let t =
-                (xc - a[0]) / (b[0] - a[0]).abs().max(1e-9) * if b[0] > a[0] { 1.0 } else { -1.0 };
-            let t = t.clamp(0.0, 1.0);
-            let p = [xc, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-            poligono[lados] = p;
-            lados += 1;
-            arista = match arista {
-                None => Some((p, p)),
-                Some((p0, _)) => Some((p0, p)),
-            };
-        }
-    }
-
-    // Con uno o dos vértices dentro, el polígono recortado tiene tres o cuatro lados.
-    let mut trozos = Trozos::ninguno();
-    if lados >= 3 {
-        trozos.tris[0] = [poligono[0], poligono[1], poligono[2]];
-        trozos.n = 1;
-        if lados == 4 {
-            trozos.tris[1] = [poligono[0], poligono[2], poligono[3]];
-            trozos.n = 2;
-        }
-    }
-    (trozos, arista)
 }
 
 /// Malla completa de una pieza para exportadores (glTF, DXF de sólidos).
@@ -2983,31 +2920,6 @@ mod tests {
     }
 
     #[test]
-    fn el_corte_parte_un_triangulo_en_dos() {
-        // Triángulo que cruza el plano x = 1: queda un cuadrilátero (2 triángulos) y una arista.
-        let tri = [[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]];
-        let (trozos, arista) = cortar_tri(tri, 1.0);
-        assert_eq!(trozos.len(), 2, "el recorte debe dar dos triángulos");
-        assert!(arista.is_some(), "el plano atraviesa el triángulo");
-        for tri in trozos.iter() {
-            for v in tri.iter() {
-                assert!(
-                    v[0] <= 1.0 + 1e-9,
-                    "no debe quedar nada al otro lado del plano"
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn el_corte_descarta_lo_que_queda_entero_al_otro_lado() {
-        let tri = [[2.0, 0.0, 0.0], [3.0, 0.0, 0.0], [2.0, 1.0, 0.0]];
-        let (trozos, arista) = cortar_tri(tri, 1.0);
-        assert!(trozos.is_empty());
-        assert!(arista.is_none());
-    }
-
-    #[test]
     fn el_corte_reduce_la_geometria_dibujada() {
         let p = crate::demo_catalog::catalogo().unwrap();
         let mut cam = Camera::default();
@@ -3028,7 +2940,7 @@ mod tests {
             Layers::default(),
             None,
             &Opciones {
-                corte_x: Some(32.0),
+                section: Some(crate::section_plane::SectionPlane::across_east([32.0, 0.0])),
                 ..Opciones::default()
             },
         );
@@ -3332,7 +3244,7 @@ mod tests {
             solo_red,
             None,
             &Opciones {
-                corte_x: Some(30.0),
+                section: Some(crate::section_plane::SectionPlane::across_east([30.0, 0.0])),
                 ..Opciones::default()
             },
         );
@@ -3344,6 +3256,47 @@ mod tests {
         assert!(
             contar_cortes(&con) > 0,
             "el corte no seccionó ninguna tubería"
+        );
+    }
+
+    /// A section cuts the terrain too and leaves its ground line, so a buried collector reads
+    /// under the ground it lies in (F18-04); without a section there is no ground line.
+    #[test]
+    fn the_section_cuts_the_terrain_and_draws_the_ground_line() {
+        let p = crate::demo::project().unwrap();
+        let t = p.terrain.as_ref().expect("the demo has terrain");
+        let cam = demo_cam();
+        let ground_lines = |s: &Scene| {
+            s.prims
+                .iter()
+                .filter(|p| matches!(p, Prim::Line { color, .. } if *color == GROUND_CUT_COLOUR))
+                .count()
+        };
+        let only_ground = Layers {
+            terreno: true,
+            alcantarillado: false,
+            agua: false,
+            nodos: false,
+            edificios: false,
+        };
+        let whole = build_opts(&p, Some(t), &cam, only_ground, None, &Opciones::default());
+        let section = crate::section_plane::SectionPlane::new([cam.target[0], cam.target[1]], 30.0);
+        let cut = build_opts(
+            &p,
+            Some(t),
+            &cam,
+            only_ground,
+            None,
+            &Opciones {
+                section: Some(section),
+                ..Opciones::default()
+            },
+        );
+        assert_eq!(ground_lines(&whole), 0);
+        assert!(ground_lines(&cut) > 0, "the section left no ground line");
+        assert!(
+            cut.tri_count < whole.tri_count,
+            "half of the ground is gone"
         );
     }
 
@@ -3578,14 +3531,14 @@ mod tests {
             let cerca = de_cerca(&p);
             let mut con_corte = cerca.clone();
             con_corte.distance = 12.0;
-            let xc = con_corte.target[0] as f32;
+            let xc = con_corte.target[0];
             for (cam, opts) in [
                 (demo_cam(), Opciones::default()),
                 (cerca, Opciones::default()),
                 (
                     con_corte,
                     Opciones {
-                        corte_x: Some(xc),
+                        section: Some(crate::section_plane::SectionPlane::across_east([xc, 0.0])),
                         ..Opciones::default()
                     },
                 ),

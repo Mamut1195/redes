@@ -32,6 +32,7 @@ mod ortho_gpu;
 mod perfil_panel;
 mod piece_labels;
 mod saving;
+mod section_view;
 mod sheet_link;
 mod snapshot_scenes;
 mod surface_gpu;
@@ -953,7 +954,7 @@ impl State {
         self.cam.z_scale = 1.0;
         self.opts.foco = Some(id);
         self.opts.explosion = 0.0;
-        self.opts.corte_x = None;
+        self.opts.section = None;
         self.fitted = true;
         self.aviso = Some(format!(
             "Foco: rueda para acercar, {}",
@@ -1000,7 +1001,7 @@ impl State {
     /// Sale de foco/corte/explosión.
     fn salir_modo(&mut self) {
         let habia =
-            self.opts.foco.is_some() || self.opts.corte_x.is_some() || self.opts.explosion > 0.0;
+            self.opts.foco.is_some() || self.opts.section.is_some() || self.opts.explosion > 0.0;
         self.opts = Opciones::default();
         self.cam.z_scale = if self.project.entorno.is_some() {
             2.6
@@ -1011,24 +1012,6 @@ impl State {
             self.fit();
             self.aviso = Some("Modo normal".into());
         }
-    }
-
-    /// Activa o desactiva el corte vertical por el centro del objeto seleccionado.
-    fn alternar_corte(&mut self) {
-        if self.opts.corte_x.is_some() {
-            self.opts.corte_x = None;
-            self.aviso = Some("Corte desactivado".into());
-        } else {
-            let x = self
-                .sel
-                .as_deref()
-                .and_then(|c| self.project.node_by_code(c))
-                .map(|n| (n.pos.x - self.project.origin.x) as f32)
-                .unwrap_or(self.cam.target[0] as f32);
-            self.opts.corte_x = Some(x);
-            self.aviso = Some("Corte activo: Shift + rueda lo desplaza".into());
-        }
-        self.rebuild();
     }
 
     /// The library models the painter draws in place of the parametric pieces (no `--gpu3d`).
@@ -1183,7 +1166,7 @@ fn terrain_hidden_by(args: &[String]) -> bool {
 
 /// Modes the 3D pass does not draw: while one is on, the painter draws (F21-11).
 fn needs_painter(opts: &Opciones) -> bool {
-    opts.corte_x.is_some() || opts.explosion > 0.0 || opts.rayos_x
+    opts.section.is_some() || opts.explosion > 0.0 || opts.rayos_x
 }
 
 /// The system's clock for the journal, the remarks and the imports: the core reads none
@@ -1725,17 +1708,14 @@ fn drag_camera(s: &mut State, d: &mut Drag, tx: &mut Tx) {
 }
 
 fn wheel(s: &mut State, e: &WheelEvent) {
-    // Shift + rueda: mueve el plano de corte o abre la explosión.
-    if e.mods.shift {
-        if let Some(x) = s.opts.corte_x {
-            s.opts.corte_x = Some(x + (e.dy * 0.02));
-        } else if s.opts.explosion > 0.0 {
-            s.opts.explosion = (s.opts.explosion + (e.dy * 0.004)).clamp(0.0, 2.5);
-        } else {
-            s.cam.dolly(((e.dy * 0.0015).exp()) as f64);
-        }
+    // Shift + wheel moves the section and Alt + wheel turns it (F18-04); Shift opens the explosion.
+    let moved_section = (e.mods.shift || e.mods.alt) && s.wheel_section(e.dy, e.mods.alt);
+    if moved_section {
+        // Already applied.
+    } else if e.mods.shift && s.opts.explosion > 0.0 {
+        s.opts.explosion = (s.opts.explosion + (e.dy * 0.004)).clamp(0.0, 2.5);
     } else {
-        // Rueda hacia arriba (dy negativo) acerca.
+        // Wheel up (negative dy) zooms in.
         s.cam.dolly(((e.dy * 0.0015).exp()) as f64);
     }
     s.rebuild();
@@ -1967,9 +1947,22 @@ fn header(s: &State) -> El {
         .child(el().grow(1.0));
     camera_buttons(s, title)
         .child(
-            button(&mode_label("Corte", s.opts.corte_x.is_some()))
+            button(&mode_label("Corte", s.opts.section.is_some()))
                 .key("btn-corte")
-                .on_press(|s: &mut State| s.alternar_corte()),
+                .on_press(|s: &mut State| s.toggle_section()),
+        )
+        .child(
+            button("Girar corte")
+                .key("btn-corte-girar")
+                .on_press(|s: &mut State| s.turn_section(section_view::TURN_STEP_DEG)),
+        )
+        .child(
+            button(&format!(
+                "Vertical {}",
+                section_view::exaggeration_text(s.cam.z_scale)
+            ))
+            .key("btn-exageracion")
+            .on_press(|s: &mut State| s.cycle_exaggeration()),
         )
         .child(
             button(&mode_label("Rayos X", s.opts.rayos_x))
@@ -2043,12 +2036,10 @@ fn modes_text(s: &State) -> String {
         } else {
             ""
         },
-        if s.opts.corte_x.is_some() {
-            "corte · "
-        } else if s.opts.explosion > 0.0 {
-            "explosión · "
-        } else {
-            ""
+        match &s.opts.section {
+            Some(section) => format!("corte {} · ", section_view::trace_text(section)),
+            None if s.opts.explosion > 0.0 => "explosión · ".to_string(),
+            None => String::new(),
         },
     )
 }
@@ -2969,6 +2960,7 @@ fn app_spec() -> AppSpec<State> {
         // Runs after the `--scene`, so `--seleccion` selects in any scene (F18-05).
         setup: Some(|s: &mut State, wake: rune::Waker| {
             snapshot_scenes::select_requested_or_exit(s);
+            section_view::apply_args_or_exit(s);
             s.saver.set_waker(Arc::clone(&wake));
             wake_when_no_adapter_came(s, wake);
         }),
@@ -3280,7 +3272,7 @@ fn unit_cut(s: &mut State) {
     s.sel = sample_unit(&s.project);
     s.enfocar();
     s.layers.terreno = false;
-    s.alternar_corte();
+    s.toggle_section();
     s.sel = None;
     s.cam.distance *= CLOSE_UP_ZOOM;
     s.cam.azimuth = -25.0;
@@ -3328,7 +3320,9 @@ fn escena_tubo(s: &mut State) {
 fn escena_tubo_corte(s: &mut State) {
     escena_tubo(s);
     if let Some((target, heading)) = last_joint_ring(s) {
-        s.opts.corte_x = Some(target[0] as f32);
+        s.opts.section = Some(api::escena::SectionPlane::across_east([
+            target[0], target[1],
+        ]));
         s.cam.target = target;
         s.cam.distance = 1.6;
         s.cam.azimuth = (heading - 200.0) as f32;
@@ -3889,11 +3883,11 @@ mod tests {
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
         rt.frame(1.0 / 60.0);
-        assert!(rt.state.opts.corte_x.is_some(), "el corte queda activo");
+        assert!(rt.state.opts.section.is_some(), "el corte queda activo");
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
         rt.frame(1.0 / 60.0);
-        assert!(rt.state.opts.corte_x.is_none(), "el segundo clic lo apaga");
+        assert!(rt.state.opts.section.is_none(), "el segundo clic lo apaga");
     }
 
     /// Explosión: las piezas del objeto enfocado se separan.
@@ -3982,7 +3976,7 @@ mod tests {
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
         rt.frame(1.0 / 60.0);
-        assert!(rt.state.opts.corte_x.is_none());
+        assert!(rt.state.opts.section.is_none());
         assert!(rt.state.opts.foco.is_none());
         assert!(rt.state.cam.distance > 20.0, "vuelve al encuadre general");
     }
