@@ -554,18 +554,31 @@ fn place_image(
     reprojection: &Reprojection,
     req: &OrthoRequest,
 ) -> Result<Placed, RedesError> {
-    if reprojection.is_identity() && georef.is_north_up() {
-        return Ok(Placed {
-            image: source_image,
-            placement: Placement {
-                west: georef.c - georef.a * 0.5,
-                north: georef.f - georef.e * 0.5,
-                px_x: georef.a,
-                px_y: -georef.e,
-            },
-            resampling: "ninguno: la imagen ya está al norte en el CRS del proyecto".into(),
-            error_px: None,
-        });
+    if georef.is_north_up() {
+        let placement = Placement {
+            west: georef.c - georef.a * 0.5,
+            north: georef.f - georef.e * 0.5,
+            px_x: georef.a,
+            px_y: -georef.e,
+        };
+        if reprojection.is_identity() {
+            return Ok(Placed {
+                image: source_image,
+                placement,
+                resampling: "ninguno: la imagen ya está al norte en el CRS del proyecto".into(),
+                error_px: None,
+            });
+        }
+        if let Some(shift_px) = invisible_shift_px(&source_image, georef, reprojection) {
+            return Ok(Placed {
+                image: source_image,
+                placement,
+                resampling: format!(
+                    "ninguno: la reproyección al CRS del proyecto mueve la imagen {shift_px:.1e} px como mucho (en sus esquinas, los medios de sus lados y su centro)"
+                ),
+                error_px: None,
+            });
+        }
     }
     let inverse = Reprojection::new(
         &reprojection.target,
@@ -573,6 +586,32 @@ fn place_image(
         req.crs.transformation.as_deref(),
     )?;
     resample(&source_image, georef, reprojection, &inverse)
+}
+
+/// The most a pixel may move for the image to go in as delivered: resampling it would blur it
+/// for a shift nobody can see.
+const NULL_SHIFT_TOLERANCE_PX: f64 = 0.01;
+
+/// How far, in pixels, the reprojection moves the image's corners, edge midpoints and centre,
+/// when that is under [`NULL_SHIFT_TOLERANCE_PX`]: only a null transformation between datums of
+/// the WGS 84 family in the same projection does (F21-03g). `None` otherwise.
+fn invisible_shift_px(
+    image: &RgbaImage,
+    georef: &Georef,
+    reprojection: &Reprojection,
+) -> Option<f64> {
+    let (w, h) = (f64::from(image.width()), f64::from(image.height()));
+    let px = georef.a.abs().min(georef.e.abs());
+    let shift_px = [0.0, 0.5, 1.0]
+        .into_iter()
+        .flat_map(|s| [0.0, 0.5, 1.0].map(|t| (s * w, t * h)))
+        .map(|(u, v)| {
+            let (x, y) = georef.to_map(u, v);
+            let (moved_x, moved_y) = reprojection.apply(x, y);
+            (moved_x - x).hypot(moved_y - y) / px
+        })
+        .fold(0.0f64, f64::max);
+    (shift_px.is_finite() && shift_px < NULL_SHIFT_TOLERANCE_PX).then_some(shift_px)
 }
 
 /// What the engineer should know about the image: no terrain to drape it on, terrain or network

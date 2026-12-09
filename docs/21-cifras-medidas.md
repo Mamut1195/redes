@@ -1151,6 +1151,25 @@ rejilla de 0,5 m de 200 × 200 m (160 801 puntos, 320 000 triángulos) y 50 tram
 Los cruces cuestan unas cinco veces las muestras, en absoluto 0,27 ms por tramo de 280 m sobre
 una nube de 0,5 m: mil tramos así añaden ≈ 0,3 s a `validar`.
 
+### 4.33 Ortofoto en WGS 84 sobre un proyecto SIRGAS 2000 sin remuestrear (F21-03g)
+
+Una hoja real de la prueba de §4.28 (GeoTIFF RGB de 7 742 × 7 699 px a 0,30 m/px, etiquetas en
+`EPSG:32717`), importada con `redes importar ortofoto` (release, 09/12, máquina cargada con otras
+compilaciones) en un proyecto `EPSG:31977` y en uno `EPSG:32717`:
+
+| | proyecto 31977 | proyecto 32717 |
+|---|---|---|
+| `remuestreo` | «ninguno: … mueve la imagen 3,2·10⁻⁵ px como mucho» | «ninguno: la imagen ya está al norte…» |
+| `reproyeccion` | inversa de EPSG:15894 (nula, 1 m) | — |
+| tamaño colocado | 7 742 × 7 699 px (antes 1 px más por lado) | 7 742 × 7 699 px |
+| archivo de teselas | `…052990e6b2d1c56d.redes-ortofoto`, 56 770 467 B, 1 302 teselas | el mismo hash y los mismos bytes |
+| tiempo (archivo en caché) | 1,69 s | 1,65 s |
+| pico de memoria del proceso | 404 MB (antes 625 MB, §4.28) | 404 MB |
+
+El desplazamiento se mide reproyectando esquinas, medios de los lados y centro (WGS 84 y GRS80 solo
+difieren en el aplanamiento); el tope es 0,01 px (`NULL_SHIFT_TOLERANCE_PX`). En frío, la primera
+lectura del TIFF desde el disco D: tardó 8,9 s.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

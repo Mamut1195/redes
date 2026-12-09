@@ -221,6 +221,45 @@ fn a_north_up_image_in_the_projects_crs_goes_in_untouched() {
     );
 }
 
+/// The usual Ecuadorian delivery, a photo in WGS 84 / UTM 17S on a project in SIRGAS 2000 /
+/// UTM 17S: only EPSG's null transformations between them, so the pixels go in as delivered and
+/// the tiles are the same as in a WGS 84 project (F21-03g).
+#[test]
+fn a_photo_across_a_null_transformation_goes_in_untouched() {
+    let image = RgbaImage::from_fn(64, 48, |x, y| {
+        image::Rgba([(x * 4) as u8, (y * 5) as u8, 90, 255])
+    });
+    let mut png = Vec::new();
+    image
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    let fuentes = FuentesMemoria::new()
+        .con("foto.png", png)
+        .con("foto.pgw", "0.3\n0\n0\n-0.3\n758000.15\n9797999.85\n");
+    let import_into = |crs: &str| {
+        let mut p = Project::new("orto", crs);
+        let report = super::import_orthophoto(
+            &mut p,
+            &fuentes,
+            &request(Path::new("foto.png"), Some("EPSG:32717")),
+        )
+        .unwrap();
+        (report, p.ortofoto.unwrap().data.blake3)
+    };
+    let (sirgas, sirgas_tiles) = import_into("EPSG:31977");
+    let (wgs84, wgs84_tiles) = import_into("EPSG:32717");
+    assert!(sirgas.reprojection.is_some(), "the null step is recorded");
+    assert!(
+        sirgas.resampling.starts_with("ninguno"),
+        "{}",
+        sirgas.resampling
+    );
+    assert_eq!(sirgas.resampling_error_px, None);
+    assert_eq!((sirgas.width_px, sirgas.height_px), (64, 48));
+    assert_eq!(sirgas.extent, wgs84.extent);
+    assert_eq!(sirgas_tiles, wgs84_tiles, "the same tiles byte for byte");
+}
+
 /// Another CRS: resampled through the control grid within a hundredth of a pixel, and the
 /// checkerboard lands on the project's coordinates.
 #[test]

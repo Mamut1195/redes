@@ -72,7 +72,9 @@ gdalbuildvrt mosaico.vrt hoja_*.tif && gdal_translate -co WORLDFILE=YES mosaico.
 
 No reproyectes tú con `gdalwarp` salvo que lo pida el usuario: Redes ya la lleva al CRS del
 proyecto (si viene en otro, o girada, la remuestrea con una rejilla de control reproyectada cada
-16 px e informa el error, normalmente centésimas de píxel).
+16 px e informa el error, normalmente centésimas de píxel). Si la reproyección no la mueve ni 0,01 px
+(una hoja en WGS 84 / UTM 17S sobre un proyecto en SIRGAS 2000 / UTM 17S), entra sin
+remuestrear y `remuestreo` dice «ninguno»: no la conviertas tú a 31977 antes.
 
 ## 4. Importar
 

@@ -533,6 +533,14 @@ que sin ella, y el DXF no la lleva (`redes-cli/tests/ortofoto.rs` lo comprueba c
   rejilla de control reproyectada exactamente cada 16 px (`CONTROL_STEP_PX`). El sobre dice el
   error máximo de esa rejilla frente a la reproyección exacta en el centro de sus celdas (centésimas
   de píxel entre dos husos UTM: la prueba exige < 0,01 px). Fuera de la imagen, transparente.
+  **Sin remuestreo si la reproyección no mueve la imagen** (F21-03g): una foto al norte cuya
+  reproyección desplaza sus esquinas, los medios de sus lados y su centro menos de 0,01 px
+  (`NULL_SHIFT_TOLERANCE_PX`) entra tal cual, y `remuestreo` lo dice con el desplazamiento medido.
+  Es la entrega habitual en Ecuador: foto en WGS 84 / UTM 17S sobre un proyecto en SIRGAS 2000 /
+  UTM 17S, con la transformación nula de EPSG entre los datums (solo cambia el elipsoide, de WGS 84
+  a GRS80). Antes se remuestreaba con error de 10⁻⁸ px, +2 s, +630 MB de pico y 1 px más por lado
+  (docs/21 §4.28); ahora el archivo de teselas es el mismo, byte a byte, que en un proyecto 32717
+  (prueba `a_photo_across_a_null_transformation_goes_in_untouched`).
 - **Archivo `redes.ortofoto/1`** (`ortho_file`): `<nombre>.<hash16>.redes-ortofoto` junto al
   `.redes`, escrito atómico en flujo. Cabecera `REDESORT` + versión + índice (colocación, niveles,
   por tesela desplazamiento, largo, códec y hash de 16 bytes) con su blake3 (el `.redes` cita ese
@@ -582,7 +590,9 @@ que sin ella, y el DXF no la lleva (`redes-cli/tests/ortofoto.rs` lo comprueba c
 - **Demo.** `redes proyecto cadena --ortofoto-sintetica <m/px>` pinta con
   `demo_orthophoto` una imagen **sintética** (cobertura por cota y pendiente, parcelas, sol de media
   mañana, caminos sobre los tramos y explanadas bajo las obras), la escribe con su `.pgw` junto al
-  proyecto y la importa como cualquier entrega; el proyecto lo dice en `ortofoto.nota`.
+  proyecto y la importa como cualquier entrega; el proyecto lo dice en `ortofoto.nota`. **No sirve
+  para juzgar la alineación foto–red** (F21-03j): sus caminos y explanadas salen de la propia red,
+  así que siempre «casan» con ella. La alineación se juzga con una ortofoto real (docs/21 §4.28).
 - **Pruebas.** `ortho_file::tests` (pirámide, bordes exactos, JPEG/PNG/vacía, mitades por alfa,
   hash dañado o ajeno, copia y limpieza), `ortho_lod::tests` (raíz de lejos y nivel 0 bajo el ojo,
   ranuras, pivote, histéresis, suplente, transparentes, ranuras por presupuesto, orden de carga),
