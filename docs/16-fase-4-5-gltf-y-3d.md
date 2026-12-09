@@ -1098,6 +1098,35 @@ A ~2 km un tubo DN 200 es menos de un píxel: el render iso de F19-01 mostraba t
 - **Fuera de F19-02.** Puertos y conexiones (`IfcDistributionPort`, `IfcRelConnectsPorts`), etapas
   4D (F19-03), alineamientos `IfcAlignment` y otras superficies u ortofoto.
 
+## F19-03 — IFC preparado para 4D (D79, pendiente de ratificar)
+
+El IFC agrupa los objetos por la **etapa constructiva que declara la entrega**, para que el
+cronograma (`IfcWorkSchedule`, `IfcTask`, `IfcRelAssignsToProcess`) se arme en Bonsai. Redes no
+planifica: ni tareas, ni fechas, ni duraciones, ni etapas deducidas.
+
+- **De dónde sale.** El atributo común `etapa` (texto, sin unidad, opcional y sin valor por
+  omisión, D71 c): el registro lo declara una vez en `atributos_comunes` de `familias.json` y cada
+  familia lo tiene al leerse (una familia que lo declare por su cuenta es `E_REGISTRO_FAMILIAS`).
+  La ingesta lo escribe en `attrs.etapa` solo si el origen lo da (`skills/redes-ingesta/references/plan.md`
+  §5). El inspector lo lista en «Atributos» como cualquier otro (`—` si falta).
+- **En el texto.** `redes.escena_ifc/1` lleva `ifc.etapas`: una entrada por etapa, en orden de
+  nombre, con `nombre` (el texto declarado, sin los blancos de los extremos), `entidad`
+  (`IfcGroup`) y `miembros` (índices de `escena.objetos`). Un texto en blanco, un número con
+  decimales o un booleano no son etapa; un entero se toma como su texto. Un objeto sin etapa no
+  está en ningún grupo; el resumen da `etapas` (objetos por etapa) y `sin_etapa`.
+- **En el `.ifc`.** Un `IfcGroup` por etapa (`Name` = la etapa, `ObjectType` =
+  `ETAPA_CONSTRUCTIVA`, `Redes_Etapa` con la etapa y su fuente) con sus objetos por
+  `IfcRelAssignsToGroup`, y `GlobalId` estable a partir de su nombre. Por qué `IfcGroup` (D79):
+  `IfcZone` en IFC 4.3 agrupa solo espacios y zonas (`IfcSpace`, `IfcSpatialZone`, `IfcZone`), y
+  `IfcBuiltSystem` (antes `IfcBuildingSystem`) es un sistema funcional de elementos construidos, no
+  una fase de obra; los objetos ya van en su `IfcDistributionSystem` por red. En Bonsai se
+  selecciona el grupo y se asignan sus objetos como salidas de la tarea.
+- **Pruebas.** `ifc_scene::tests` (grupos por etapa con sus miembros y clase, sin etapas no hay
+  grupos, una etapa en blanco, booleana o de un objeto borrado no se inventa),
+  `families::registry_file` (cada familia tiene `etapa`; una familia no repite un atributo común) y,
+  con IfcOpenShell, `exportar_ifc.rs` relee el `.ifc` de la demo con dos etapas: dos `IfcGroup` con
+  2 y 1 objetos y `GlobalId` estables.
+
 ## Estado final de las cinco fases
 
 | Fase | Estado |

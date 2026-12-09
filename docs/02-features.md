@@ -254,7 +254,7 @@ presentación: no cambia ningún dato, ni el DXF, ni las cantidades.
 | Acta de revisión CSV (Excel, BOM y «;») o HTML imprimible | hecho | `redes acta [--salida acta.html] [--formato csv\|html]` | sin autor salvo `REDES_JOURNAL_USUARIO=1` (D2); sin botón en la app (F18-02) | F13-04, D2 |
 | Comparar dos entregas por código (diseño y revisión) | hecho | `redes proyecto diff --a a.redes --b b.redes [--solo diseno\|revision] [--tolerancia-pos m] [--salida d.csv]` | CRS distintos → `E_STATE_CRS_DISTINTO` | F13-05 |
 | Cantidades y lista de materiales en CSV | usuario | §7 | — | F7, F20-11 |
-| IFC preparado para 4D (etapas constructivas declaradas) | ticket | — | — | D19, F19-03 |
+| **IFC preparado para 4D** (F19-03): un `IfcGroup` por etapa constructiva declarada (atributo común `etapa` de todas las familias, texto, solo si la entrega lo trae), con su nombre tal cual y sus objetos, para armar el cronograma (`IfcWorkSchedule`/`IfcTask`) en Bonsai; el resumen da objetos por etapa y `sin_etapa` | hecho (pendiente del consejo; D79 por ratificar) | `redes exportar ifc --salida x.ifc` (las etapas salen solas si el plan declara `attrs.etapa`) | Redes no planifica: ni tareas, ni fechas, ni duraciones, ni etapas deducidas; un objeto sin etapa no está en ningún grupo | D19, D79, F19-03 |
 
 ## 12. CLI para agentes
 
@@ -434,7 +434,7 @@ giro) en [docs/22](22-decisiones.md).
 | Terreno | varias superficies: visibilidad guardada, sombreado y curvas en otra superficie, manchas, RAM, pintor; leyenda que no tape | F21-07b…i, F21-04c, F21-14 |
 | Coordenadas | verificar TMQ; área de los orígenes MAGNA-SIRGAS y geográficos; `crs.rs` contra PROJ de mamut-topo; referencia de la skill para su salida | F21-10b, RD-T4b, RD-T14, RD-T15 |
 | Release | fixtures reales, cobertura, CI de publicación, instalador, CHANGELOG, licencias; dos proyectos vitrina | F16, F16-14 |
-| Salidas BIM | IFC preparado para 4D; puertos y conexiones en el IFC; abrir el IFC en Bonsai con ventana (consejo) | F19-03, F19-02 |
+| Salidas BIM | puertos y conexiones en el IFC; abrir el IFC en Bonsai con ventana y armar el cronograma con sus etapas (consejo) | F19-02, F19-03 |
 
 ## 17. Contradicciones encontradas al verificar
 

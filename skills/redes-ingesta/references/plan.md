@@ -266,6 +266,26 @@ y `subtipos[]` (`clave`,
   (`tipo_valvula`, `tipo_accesorio`, `tipo_tanque`…) lista los subtipos de la familia y lleva el
   mismo que `subtipo`; si no casa, la CLI avisa y lo importa tal cual (D71).
 
+### Etapa constructiva (`attrs.etapa`, F19-03)
+
+Todas las familias tienen el atributo común opcional `etapa` (texto, sin unidad; `esquema` lo da
+en cada familia). Es la etapa de obra **que declara la entrega**:
+
+```json
+{ "tipo": "nodo", "codigo": "PZ-1", "familia": "saneamiento.pozo", "subtipo": "inspeccion",
+  "x": 0, "y": 0, "cota": 2510.0, "attrs": { "etapa": "Etapa 1 captación" } }
+```
+
+- Solo si el origen la dice (un campo de fase o etapa en Civil 3D, una columna del Excel, la
+  memoria o el cronograma de obra). Escribe el nombre **tal cual** lo da el origen: dos objetos
+  con el mismo texto son la misma etapa; `"Etapa 1"` y `"etapa 1"` serían dos.
+- **No la deduzcas** (ni por red, ni por zona, ni por orden) y no la rellenes: un objeto sin
+  `etapa` queda fuera de toda etapa. Redes no planifica.
+- `redes exportar ifc` hace un `IfcGroup` por etapa con sus objetos, para armar el cronograma
+  (`IfcWorkSchedule`/`IfcTask`) en Bonsai (D79). Sin etapas declaradas no hay grupos.
+- Si el proyecto ya se importó sin etapas, añade `etapa` al plan e impórtalo en un proyecto nuevo
+  (trampa 5: reimportar sobre el mismo duplica códigos).
+
 ## 6. Validar e importar
 
 ```powershell

@@ -20,6 +20,13 @@ pub(crate) const EMBEDDED: &str = include_str!("../../data/familias.json");
 pub(crate) struct RegistryFile {
     #[serde(rename = "esquema")]
     pub schema: String,
+    /// Attributes every family declares (F19-03): one line here instead of one per family.
+    #[serde(
+        rename = "atributos_comunes",
+        default,
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub common_attrs: Vec<AttrEntry>,
     #[serde(rename = "familias")]
     pub families: Vec<FamilyEntry>,
 }
@@ -138,10 +145,15 @@ pub(crate) fn parse_registry(text: &str) -> Result<Vec<FamilyDef>, RedesError> {
             file.schema
         )));
     }
+    let common = file
+        .common_attrs
+        .into_iter()
+        .map(|a| attr_def(COMMON, a))
+        .collect::<Result<Vec<_>, _>>()?;
     let families = file
         .families
         .into_iter()
-        .map(family_def)
+        .map(|f| family_def(f, &common))
         .collect::<Result<Vec<_>, _>>()?;
     check_unique_identities(&families)?;
     Ok(families)
@@ -168,7 +180,10 @@ fn lookup<T>(found: Option<T>, family: &str, what: &str, value: &str) -> Result<
     found.ok_or_else(|| invalid(format!("{family}: {what} «{value}» desconocido")))
 }
 
-fn family_def(entry: FamilyEntry) -> Result<FamilyDef, RedesError> {
+/// How a reading error names the common attributes.
+const COMMON: &str = "atributos_comunes";
+
+fn family_def(entry: FamilyEntry, common: &[AttrDef]) -> Result<FamilyDef, RedesError> {
     let key = entry.key;
     let category = lookup(
         Category::from_key(&entry.category),
@@ -194,6 +209,15 @@ fn family_def(entry: FamilyEntry) -> Result<FamilyDef, RedesError> {
             return Err(invalid(format!("{key}: atributo {} repetido", def.key)));
         }
         attrs.push(def);
+    }
+    for c in common {
+        if attrs.iter().any(|seen| seen.key == c.key) {
+            return Err(invalid(format!(
+                "{key}: declara {}, que ya es de {COMMON}",
+                c.key
+            )));
+        }
+        attrs.push(c.clone());
     }
     let mut types: Vec<TypeDef> = Vec::with_capacity(entry.types.len());
     for t in entry.types {
@@ -313,8 +337,15 @@ mod tests {
     /// attribute or subtype per line, so a diff reads per family.
     fn canonical_text(file: &RegistryFile) -> String {
         let families: Vec<String> = file.families.iter().map(family_block).collect();
+        let common = match file.common_attrs.as_slice() {
+            [] => String::new(),
+            attrs => format!(
+                "  \"atributos_comunes\": {},\n",
+                one_per_line(attrs).replace("\n    ", "\n")
+            ),
+        };
         format!(
-            "{{\n  \"esquema\": {},\n  \"familias\": [\n{}\n  ]\n}}\n",
+            "{{\n  \"esquema\": {},\n{common}  \"familias\": [\n{}\n  ]\n}}\n",
             one_line(&file.schema),
             families.join(",\n")
         )
@@ -512,6 +543,31 @@ mod tests {
         );
         assert_eq!(pozo.attr("profundidad").unwrap().access, Access::Derived);
         assert!(pozo.can(caps::EXCAVATABLE) && !pozo.can(caps::SOURCE));
+    }
+
+    /// F19-03: the construction stage is declared once and every family has it, optional and as
+    /// text, with no default (D71 c).
+    #[test]
+    fn every_family_has_the_common_construction_stage() {
+        let families = parse_registry(EMBEDDED).unwrap();
+        for f in &families {
+            let stage = f.attr("etapa").unwrap_or_else(|| panic!("{}", f.key));
+            assert_eq!((stage.ty, stage.unit), (AttrType::Text, Unit::None));
+            assert!(!stage.required, "{}", f.key);
+        }
+    }
+
+    #[test]
+    fn a_family_cannot_redeclare_a_common_attribute() {
+        let common = json!([{"clave": "forma", "etiqueta": "Forma", "unidad": "none",
+                             "tipo": "text", "grupo": "general"}]);
+        let e = rejected(&with(|v| v["atributos_comunes"] = common));
+        assert_eq!(e.code(), ErrorCode::FamilyRegistry);
+        assert!(e.message().contains("atributos_comunes"), "{e:?}");
+        let fine = json!([{"clave": "etapa", "etiqueta": "Etapa", "unidad": "none",
+                           "tipo": "text", "grupo": "general"}]);
+        let families = parse_registry(&with(|v| v["atributos_comunes"] = fine)).unwrap();
+        assert_eq!(families[0].attrs.last().map(|a| a.key), Some("etapa"));
     }
 
     #[test]

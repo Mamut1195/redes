@@ -234,3 +234,64 @@ fn a_network_without_objects_has_no_system() {
     assert!(d["ifc"]["sistemas"].get("agua").is_none(), "{summary:?}");
     assert_eq!(summary.sistemas, ["saneamiento"]);
 }
+
+fn declare_stage(attrs: &mut BTreeMap<String, Value>, stage: Value) {
+    attrs.insert(STAGE_KEY.into(), stage);
+}
+
+#[test]
+fn objects_are_grouped_by_their_declared_stage() {
+    let mut p = demo();
+    let first = Value::Text("Etapa 1 colectores".into());
+    declare_stage(&mut p.nodes[0].attrs, first.clone());
+    declare_stage(&mut p.nodes[1].attrs, first);
+    declare_stage(&mut p.links[0].attrs, Value::Text(" Etapa 2 ".into()));
+    let (d, summary) = doc(&p);
+    let objects = d["escena"]["objetos"].as_array().unwrap();
+    let stages = d["ifc"]["etapas"].as_array().unwrap();
+    assert_eq!(stages.len(), 2, "{stages:?}");
+    assert_eq!(stages[0]["nombre"], "Etapa 1 colectores");
+    assert_eq!(stages[0]["entidad"], "IfcGroup");
+    assert_eq!(stages[1]["nombre"], "Etapa 2");
+    let member = |s: &Json, k: usize| &objects[s["miembros"][k].as_u64().unwrap() as usize];
+    let names = |s: &Json| -> Vec<String> {
+        (0..s["miembros"].as_array().unwrap().len())
+            .map(|k| member(s, k)["nombre"].as_str().unwrap().to_string())
+            .collect()
+    };
+    assert_eq!(
+        names(&stages[0]),
+        [p.nodes[0].code.clone(), p.nodes[1].code.clone()]
+    );
+    assert_eq!(names(&stages[1]), [p.links[0].code.clone()]);
+    assert_eq!(member(&stages[1], 0)["propiedades"]["redes_clase"], "tramo");
+    assert_eq!(summary.etapas["Etapa 1 colectores"], 2);
+    assert_eq!(summary.etapas["Etapa 2"], 1);
+    assert_eq!(summary.sin_etapa, objects.len() - 3);
+}
+
+#[test]
+fn without_a_declared_stage_there_is_no_group() {
+    let p = demo();
+    let (d, summary) = doc(&p);
+    assert_eq!(d["ifc"]["etapas"], serde_json::json!([]));
+    assert!(summary.etapas.is_empty());
+    assert_eq!(summary.sin_etapa, p.nodes.len() + p.links.len());
+}
+
+#[test]
+fn a_stage_is_never_invented() {
+    let mut p = demo();
+    declare_stage(&mut p.nodes[0].attrs, Value::Text("   ".into()));
+    declare_stage(&mut p.nodes[1].attrs, Value::Bool(true));
+    declare_stage(&mut p.nodes[2].attrs, Value::Int(3));
+    p.links[0].deleted = true;
+    declare_stage(&mut p.links[0].attrs, Value::Text("Etapa borrada".into()));
+    let (_, summary) = doc(&p);
+    assert_eq!(
+        summary.etapas.keys().collect::<Vec<_>>(),
+        ["3"],
+        "{summary:?}"
+    );
+    assert_eq!(summary.sin_etapa, p.nodes.len() + p.links.len() - 2);
+}

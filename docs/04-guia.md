@@ -1342,6 +1342,13 @@ redes -p cadena.redes exportar ifc --salida out\cadena.ifc [--ifcopenshell <carp
   como los escribe el inspector. Coordenadas locales como el visor; Z es la cota.
 - El `GlobalId` de cada objeto sale del id del proyecto y de su código: reexportar conserva la
   identidad en Bonsai.
+- **Etapas para 4D (F19-03, D79 pendiente de ratificar).** Si la entrega declara la etapa
+  constructiva de cada objeto (el atributo común `etapa`, texto; ver la skill de ingesta), el `.ifc`
+  lleva un `IfcGroup` por etapa (`Name` = la etapa tal cual, `ObjectType` `ETAPA_CONSTRUCTIVA`) con
+  sus objetos; `resumen.etapas` y `data.releido.etapas` cuentan los objetos de cada una y
+  `resumen.sin_etapa` los que no tienen. En Bonsai el cronograma (`IfcWorkSchedule`, tareas,
+  fechas) se arma a mano seleccionando el grupo y asignando sus objetos a la tarea: Redes no
+  planifica ni deduce etapas, y un objeto sin etapa no está en ningún grupo.
 - Sin Blender: `E_BLENDER_NO_ENCONTRADO`. Sin IfcOpenShell en su Python:
   `E_IFCOPENSHELL_NO_ENCONTRADO`. En los dos casos no se escribe nada. Si el guion falla:
   `E_HORNEADO_FALLIDO` y el `.ifc` anterior queda. Un CRS que no se lee: `E_CRS` (no se supone).

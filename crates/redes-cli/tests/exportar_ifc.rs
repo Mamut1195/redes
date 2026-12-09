@@ -58,6 +58,18 @@ fn demo_project(dir: &Path) -> PathBuf {
     project
 }
 
+/// The demo with two declared construction stages (F19-03): the first two nodes and the first
+/// link. The rest declare none.
+fn staged_demo() -> redes_core::model::Project {
+    use redes_core::families::Value;
+    let mut p = redes_core::demo::project().unwrap();
+    let stage = |s: &str| Value::Text(s.into());
+    p.nodes[0].attrs.insert("etapa".into(), stage("Etapa 1"));
+    p.nodes[1].attrs.insert("etapa".into(), stage("Etapa 1"));
+    p.links[0].attrs.insert("etapa".into(), stage("Etapa 2"));
+    p
+}
+
 fn installed_blender() -> Option<PathBuf> {
     let candidates = std::env::var_os("REDES_BLENDER")
         .map(PathBuf::from)
@@ -208,7 +220,9 @@ fn ifcopenshell_writes_the_model_and_reads_it_back() {
         return;
     };
     let dir = tempdir("ifc");
-    let p = demo_project(&dir).display().to_string();
+    let project = dir.join("demo.redes");
+    redes_core::project_io::save(&staged_demo(), &project).unwrap();
+    let p = project.display().to_string();
     let exe = blender.display().to_string();
     let export = |name: &str| {
         run_with(
@@ -258,10 +272,19 @@ fn ifcopenshell_writes_the_model_and_reads_it_back() {
         (expected["IfcGeographicElement"].as_u64().unwrap_or(0) + 1).into();
     assert_eq!(back["entidades"], expected);
     assert!(back["sistemas"].as_object().unwrap().len() == 2, "{back}");
+    assert_eq!(
+        back["etapas"],
+        serde_json::json!({"Etapa 1": 2, "Etapa 2": 1}),
+        "one IfcGroup per declared stage with its members (F19-03)"
+    );
+    assert_eq!(back["etapas"], v["data"]["resumen"]["etapas"]);
 
     let a = std::fs::read_to_string(dir.join("a.ifc")).unwrap();
     let b = std::fs::read_to_string(dir.join("b.ifc")).unwrap();
     assert!(a.contains("FILE_SCHEMA(('IFC4X3_ADD2'))"));
+    let groups = step_ids(&a, "IFCGROUP");
+    assert_eq!(groups.len(), 2, "the stage groups, systems apart");
+    assert_eq!(groups, step_ids(&b, "IFCGROUP"), "stable stage GlobalIds");
     let segments = step_ids(&a, "IFCPIPESEGMENT");
     assert_eq!(
         segments.len() as u64,

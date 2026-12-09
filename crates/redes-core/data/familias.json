@@ -1,5 +1,8 @@
 {
   "esquema": "redes.familias/1",
+  "atributos_comunes": [
+    {"clave": "etapa", "etiqueta": "Etapa constructiva", "unidad": "none", "tipo": "text", "grupo": "general"}
+  ],
   "familias": [
     {
       "clave": "saneamiento.pozo",

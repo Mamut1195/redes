@@ -3436,6 +3436,38 @@ $mutaciones = @(
         Que = "un IfcDistributionSystem para una red sin objetos (F19-02)"
     }
     @{
+        Nombre = "ifc-etapa-sin-miembros"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'members\.entry\(stage\.clone\(\)\)\.or_default\(\)\.push\(i\);'
+        Reemplazo = 'members.entry(stage.clone()).or_default();'
+        Prueba = "objects_are_grouped_by_their_declared_stage"
+        Que = "la etapa declarada sale en el IFC sin sus objetos (F19-03, D79)"
+    }
+    @{
+        Nombre = "ifc-etapa-en-blanco"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = '\(!name\.is_empty\(\)\)\.then_some\(name\)'
+        Reemplazo = 'Some(name)'
+        Prueba = "a_stage_is_never_invented"
+        Que = "una etapa en blanco se vuelve un IfcGroup sin nombre (F19-03, D79)"
+    }
+    @{
+        Nombre = "ifc-etapa-inventada"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'Value::Num\(_\) \| Value::Bool\(_\) => return None,'
+        Reemplazo = 'Value::Num(_) | Value::Bool(_) => "1".to_string(),'
+        Prueba = "a_stage_is_never_invented"
+        Que = "un booleano o un decimal se toman como etapa (F19-03, D79)"
+    }
+    @{
+        Nombre = "registro-atributo-comun-perdido"
+        Archivo = "crates/redes-core/src/families/registry_file.rs"
+        Patron = '        attrs\.push\(c\.clone\(\)\);'
+        Reemplazo = '        let _ = c;'
+        Prueba = "every_family_has_the_common_construction_stage"
+        Que = "las familias no reciben el atributo comun etapa (F19-03)"
+    }
+    @{
         Nombre = "exportar-ifc-sin-ifcopenshell-generico"
         Archivo = "crates/redes-cli/src/exportar_ifc.rs"
         Patron = 'if said\(MISSING_MARKER\) \{'

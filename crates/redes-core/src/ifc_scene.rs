@@ -8,6 +8,10 @@
 //! subtype, [`ifc_class`]), the systems, and the georeferencing of the project CRS with the local
 //! origin as the map conversion. Nothing is computed or filled in: a family without an IFC 4.3
 //! class is an `IfcBuildingElementProxy` that says so.
+//!
+//! For 4D (F19-03, D79) the objects whose delivery declares a construction stage (the common
+//! attribute `etapa`) are grouped by it, one `IfcGroup` per stage with its declared name, so the
+//! schedule is built in Bonsai. An object without one is in no stage: Redes does not plan.
 
 use std::collections::BTreeMap;
 
@@ -19,6 +23,7 @@ use crate::base::catalogue::Network;
 use crate::blender_scene::{BlenderSceneRequest, SceneSummary, blender_scene_whole_terrain};
 use crate::crs::Crs;
 use crate::error::RedesError;
+use crate::families::Value;
 use crate::family_key::Family;
 use crate::model::Project;
 use crate::redes_err;
@@ -34,6 +39,10 @@ pub const IFC_CONTRACT: &str = "export_ifc.escena.json";
 pub const IFC_RELEASE: &str = "IFC4X3_ADD2";
 /// The entity of an object whose family has no IFC 4.3 class (D77).
 pub const PROXY_ENTITY: &str = "IfcBuildingElementProxy";
+/// The common attribute that names an object's construction stage (F19-03).
+pub const STAGE_KEY: &str = "etapa";
+/// The entity of a construction stage (D79).
+pub const STAGE_ENTITY: &str = "IfcGroup";
 
 const USER_DEFINED: &str = "USERDEFINED";
 
@@ -65,6 +74,10 @@ pub struct IfcSummary {
     pub respaldo_ifc: usize,
     pub sistemas: Vec<String>,
     pub crs: String,
+    /// Objects per declared construction stage.
+    pub etapas: BTreeMap<String, usize>,
+    /// Objects whose delivery declares no stage: in no group.
+    pub sin_etapa: usize,
 }
 
 #[derive(Serialize)]
@@ -82,6 +95,16 @@ struct IfcPart {
     /// One per object of `escena.objetos`, in the same order.
     clases: Vec<IfcClass>,
     sistemas: BTreeMap<String, SystemSpec>,
+    /// One group per declared stage, in name order.
+    etapas: Vec<StageGroup>,
+}
+
+/// A construction stage as declared: its name and its members, as indices of `escena.objetos`.
+#[derive(Serialize)]
+struct StageGroup {
+    nombre: String,
+    entidad: &'static str,
+    miembros: Vec<usize>,
 }
 
 #[derive(Serialize)]
@@ -126,12 +149,19 @@ pub fn ifc_scene(
     let clases = object_classes(&escena);
     let sistemas = systems(&escena);
     let georreferencia = georeference(p)?;
+    let etapas = stage_groups(p, &escena);
+    let staged: usize = etapas.iter().map(|g| g.miembros.len()).sum();
     let summary = IfcSummary {
         escena: scene.summary,
         entidades: count_entities(&clases),
         respaldo_ifc: clases.iter().filter(|c| c.respaldo.is_some()).count(),
         sistemas: sistemas.keys().cloned().collect(),
         crs: georreferencia.nombre.clone(),
+        etapas: etapas
+            .iter()
+            .map(|g| (g.nombre.clone(), g.miembros.len()))
+            .collect(),
+        sin_etapa: clases.len() - staged,
     };
     let doc = IfcDoc {
         schema: IFC_SCENE_SCHEMA,
@@ -144,6 +174,7 @@ pub fn ifc_scene(
             georreferencia,
             clases,
             sistemas,
+            etapas,
         },
         escena,
     };
@@ -201,6 +232,44 @@ fn system_of(network: Network) -> SystemSpec {
             tipo_predefinido: "SEWAGE",
         },
     }
+}
+
+/// The objects of each declared stage. The scene names each object by its class and code.
+fn stage_groups(p: &Project, escena: &Json) -> Vec<StageGroup> {
+    let nodes = p.nodes.iter().filter(|n| !n.deleted);
+    let links = p.links.iter().filter(|l| !l.deleted);
+    let declared: BTreeMap<(&str, &str), String> = nodes
+        .filter_map(|n| Some((("nodo", n.code.as_str()), stage_of(n.get(STAGE_KEY))?)))
+        .chain(
+            links.filter_map(|l| Some((("tramo", l.code.as_str()), stage_of(l.get(STAGE_KEY))?))),
+        )
+        .collect();
+    let mut members: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for (i, o) in scene_objects(escena).iter().enumerate() {
+        let class = o["propiedades"]["redes_clase"].as_str().unwrap_or_default();
+        let code = o["nombre"].as_str().unwrap_or_default();
+        if let Some(stage) = declared.get(&(class, code)) {
+            members.entry(stage.clone()).or_default().push(i);
+        }
+    }
+    members
+        .into_iter()
+        .map(|(nombre, miembros)| StageGroup {
+            nombre,
+            entidad: STAGE_ENTITY,
+            miembros,
+        })
+        .collect()
+}
+
+/// The stage as declared: a text, or a whole number written as one. Blank is no stage.
+fn stage_of(value: Option<&Value>) -> Option<String> {
+    let name = match value? {
+        Value::Text(t) => t.trim().to_string(),
+        Value::Int(i) => i.to_string(),
+        Value::Num(_) | Value::Bool(_) => return None,
+    };
+    (!name.is_empty()).then_some(name)
 }
 
 fn georeference(p: &Project) -> Result<Georeference, RedesError> {

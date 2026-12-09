@@ -38,7 +38,8 @@ metía un PNEZD mal sin avisar) ya no existe; todo levantamiento entra como `red
    Lee el archivo de origen entero, sección por sección; si es grande, pártelo con un script de
    usar y tirar que **solo lea**. El mapeo lo decides tú con la referencia.
 3. **Consulta el registro** de familias: `redes esquema --familia <clave> --pretty`. Usa solo
-   familias, subtipos y atributos que existan.
+   familias, subtipos y atributos que existan. Si el origen declara etapas de obra, van en el
+   atributo común `etapa`, tal cual y nunca deducidas (`references/plan.md` §5, F19-03).
 4. **Elige familia y subtipo con la ficha** (`references/fichas-familia.md`): `redes ficha <familia>`
    da la ruta de su ficha; lee «Cuándo se usa y cuándo no» y «Cómo lo distingue el agente de
    ingesta». Si las pistas del origen no deciden entre dos subtipos, **pregunta**; no elijas por

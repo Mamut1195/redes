@@ -10,7 +10,8 @@ The text already says everything. Its `escena` is the Blender scene of `exportar
 where each object goes in local coordinates, which baked `.glb` draws it or its fallback mesh, its
 material, network, review state and every property with its source. Its `ifc` part adds the IFC
 class of each object, the systems and the georeference (the project CRS and the local origin as
-the map conversion). Blender is here only to read the `.glb` pieces; IfcOpenShell writes the file.
+the map conversion) and the declared construction stages (F19-03): one `IfcGroup` per stage, with
+its objects, for the 4D schedule built in Bonsai. Blender is here only to read the `.glb` pieces; IfcOpenShell writes the file.
 Nothing is computed, defaulted or corrected (D16).
 
 IfcOpenShell is looked for in the folder of `ifcopenshell` first, then in Blender's own Python,
@@ -48,6 +49,8 @@ PSET_BY_PREFIX = (
     ("redes_observacion_", "Redes_Observaciones"),
 )
 OBJECT_PSET = "Redes_Objeto"
+STAGE_OBJECT_TYPE = "ETAPA_CONSTRUCTIVA"
+STAGE_SOURCE = "atributo etapa declarado en la entrega"
 
 
 def contract_names():
@@ -63,6 +66,7 @@ def import_ifcopenshell(folder):
         import ifcopenshell  # noqa: F401
         import ifcopenshell.api.aggregate  # noqa: F401
         import ifcopenshell.api.context  # noqa: F401
+        import ifcopenshell.api.group  # noqa: F401
         import ifcopenshell.api.material  # noqa: F401
         import ifcopenshell.api.project  # noqa: F401
         import ifcopenshell.api.pset  # noqa: F401
@@ -130,6 +134,7 @@ class Writer:
         elements = self.objects()
         self.terrain()
         self.systems(elements)
+        self.stages(elements)
         self.stable_guids(elements)
 
     # Project, site, units, contexts
@@ -375,9 +380,23 @@ class Writer:
             self.add_psets(system, {"redes_red": network, "redes_fuera_del_sistema": str(len(members) - len(assignable))}, "Redes_Sistema")
             self.system_members[network] = (system, assignable)
 
+    def stages(self, elements):
+        """One group per declared construction stage (F19-03, D79), for the 4D schedule in Bonsai."""
+        f = self.file
+        self.stage_groups = {}
+        for stage in self.ifc.get("etapas", []):
+            group = self.api.root.create_entity(f, ifc_class=stage["entidad"], name=stage["nombre"])
+            group.ObjectType = STAGE_OBJECT_TYPE
+            members = [elements[i][1] for i in stage["miembros"]]
+            self.api.group.assign_group(f, products=members, group=group)
+            self.add_psets(group, {"redes_etapa": stage["nombre"], "redes_fuente": STAGE_SOURCE}, "Redes_Etapa")
+            self.stage_groups[stage["nombre"]] = group
+
     def stable_guids(self, elements):
         """The same object keeps its GlobalId export after export: from the project id and its code."""
         named = {}
+        for name, group in self.stage_groups.items():
+            named[group.id()] = f"etapa:{name}"
         for o, e in elements:
             named[e.id()] = f"{o['propiedades'].get('redes_clase', '')}:{o['nombre']}"
         for i, root in enumerate(self.file.by_type("IfcRoot")):
@@ -466,6 +485,10 @@ def check(ios, path, doc):
     systems = {}
     for s in g.by_type("IfcDistributionSystem"):
         systems[s.Name] = sum(len(r.RelatedObjects) for r in s.IsGroupedBy)
+    stages = {}
+    for s in g.by_type("IfcGroup"):
+        if s.is_a() == "IfcGroup" and s.ObjectType == STAGE_OBJECT_TYPE:
+            stages[s.Name] = sum(len(r.RelatedObjects) for r in s.IsGroupedBy)
     logger = ValidationLog()
     ios.validate.validate(g, logger)
     return {
@@ -474,6 +497,7 @@ def check(ios, path, doc):
         "elementos": sum(entities.values()),
         "tipos": len(g.by_type("IfcTypeObject")),
         "sistemas": systems,
+        "etapas": stages,
         "materiales": sorted(m.Name for m in g.by_type("IfcMaterial")),
         "crs": crs[0].Name if crs else None,
         "este": conversion[0].Eastings if conversion else None,
