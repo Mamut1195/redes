@@ -1,0 +1,158 @@
+{
+ "oraculo": "PROJ 9.9.0 (Rel. 9.9.0, September 15th, 2026), por la CLI topo 0.1.0 de mamut-topo (dist/mamut-topo-0.1.0, commit a62c70e), que crea la transformación con proj_create_crs_to_crs y normaliza el orden de ejes (lon, lat)",
+ "como_se_genero": "Para cada caso: topo crs --from <desde> --to <hasta> --point x,y [--point x,y ...]; cada punto es [x, y, x_proj, y_proj] con «from» y «to» del JSON que devuelve, sin redondear. PROJ elige la operación por área de uso y exactitud; «transformacion» es la que Redes debe declarar para reproducir la que PROJ eligió (en PSAD56, EPSG:3990 en Ecuador). Se regenera fuera de línea con el mismo binario; Redes no enlaza PROJ (D25).",
+ "tolerancia_m": 0.001,
+ "tolerancia_grados": 1e-08,
+ "casos": [
+  {
+   "desde": "EPSG:4326",
+   "hasta": "EPSG:32717",
+   "transformacion": null,
+   "nota": "WGS 84 a UTM 17S: Ecuador a ambos lados del ecuador, meridiano central, bordes de zona (84 y 78 O) y fuera de zona hasta 5,5 grados del meridiano",
+   "puntos": [
+    [-81.0, 0.0, 500000.0, 10000000.0],
+    [-78.5, -0.2, 778274.6306547939, 9977872.787841646],
+    [-79.9, -2.2, 622320.3846291346, 9756787.620043317],
+    [-80.0, 0.9, 611267.0115533357, 10099492.376446893],
+    [-84.0, -1.0, 166072.06290367513, 9889317.16224121],
+    [-78.0, -4.5, 832953.9845927658, 9501920.155104043],
+    [-78.0, 1.2, 833905.6651529489, 10132819.448482202],
+    [-75.5, 1.4, 1112777.8718833919, 10155462.640373942],
+    [-75.5, -4.9, 1110721.6369687812, 9455879.89928134],
+    [-80.6, -5.2, 544328.3752026369, 9425213.91521519]
+   ]
+  },
+  {
+   "desde": "EPSG:4326",
+   "hasta": "EPSG:32617",
+   "transformacion": null,
+   "nota": "WGS 84 a UTM 17N: al norte y al sur del ecuador (norte negativo)",
+   "puntos": [
+    [-80.0, 0.9, 611267.0115533357, 99492.37644689338],
+    [-78.0, 1.2, 833905.6651529489, 132819.44848220193],
+    [-81.0, -0.5, 500000.0, -55265.037142649104],
+    [-84.0, -1.0, 166072.06290367513, -110682.83775879144]
+   ]
+  },
+  {
+   "desde": "EPSG:4326",
+   "hasta": "EPSG:32718",
+   "transformacion": null,
+   "nota": "WGS 84 a UTM 18S: Amazonía ecuatoriana y Lima; bordes 78 y 72 O",
+   "puntos": [
+    [-77.0, -1.0, 277438.2635211358, 9889402.027476186],
+    [-78.0, -0.5, 166034.0982667962, 9944658.611784445],
+    [-72.0, -3.0, 833523.0670075974, 9667949.525252149],
+    [-77.0, -12.0, 282241.1453123374, 8672655.935809415],
+    [-75.3, 0.3, 466617.81208466674, 10033159.474473117]
+   ]
+  },
+  {
+   "desde": "EPSG:32717",
+   "hasta": "EPSG:4326",
+   "transformacion": null,
+   "nota": "UTM 17S a WGS 84: inverso, también lejos del meridiano",
+   "puntos": [
+    [500000.0, 10000000.0, -81.0, 0.0],
+    [778274.0, 9977872.0, -78.50000566106104, -0.20000712188856473],
+    [166021.0, 9889000.0, -84.0004609334737, -1.0028650752734263],
+    [1112777.0, 10155462.0, -75.50000781487388, 1.399994251695825],
+    [722000.0, 9680000.0, -79.0028178010986, -2.893348175871262]
+   ]
+  },
+  {
+   "desde": "EPSG:32717",
+   "hasta": "EPSG:32718",
+   "transformacion": null,
+   "nota": "Cambio de zona 17S a 18S en el borde de 78 O",
+   "puntos": [
+    [833978.0, 9502000.0, 168069.33099393512, 9502008.417089636],
+    [778274.0, 9977872.0, 110295.28266906511, 9977851.613009736]
+   ]
+  },
+  {
+   "desde": "EPSG:4674",
+   "hasta": "EPSG:31977",
+   "transformacion": null,
+   "nota": "SIRGAS 2000 a SIRGAS 2000 / UTM 17S",
+   "puntos": [
+    [-78.5, -0.2, 778274.630654797, 9977872.787842376],
+    [-80.0, 0.9, 611267.0115533363, 10099492.376443613],
+    [-84.0, -1.0, 166072.06290366856, 9889317.162244853]
+   ]
+  },
+  {
+   "desde": "EPSG:4674",
+   "hasta": "EPSG:31978",
+   "transformacion": null,
+   "nota": "SIRGAS 2000 a SIRGAS 2000 / UTM 18S",
+   "puntos": [
+    [-77.0, -1.0, 277438.2635211331, 9889402.027479831],
+    [-72.0, -3.0, 833523.0670076174, 9667949.52526307]
+   ]
+  },
+  {
+   "desde": "EPSG:31977",
+   "hasta": "EPSG:32717",
+   "transformacion": null,
+   "nota": "SIRGAS 2000 / UTM 17S a WGS 84 / UTM 17S: transformación nula publicada",
+   "puntos": [
+    [778274.0, 9977872.0, 778273.9999999972, 9977871.999999272],
+    [500000.0, 9978000.0, 500000.0, 9977999.999999274]
+   ]
+  },
+  {
+   "desde": "EPSG:31992",
+   "hasta": "EPSG:32717",
+   "transformacion": null,
+   "nota": "SIRGAS 1995 / UTM 17S a WGS 84 / UTM 17S: transformación nula publicada",
+   "puntos": [
+    [722000.0, 9680000.0, 721999.9999999893, 9679999.999989467]
+   ]
+  },
+  {
+   "desde": "EPSG:24877",
+   "hasta": "EPSG:32717",
+   "transformacion": "EPSG:3990",
+   "nota": "PSAD56 / UTM 17S a WGS 84 / UTM 17S en Ecuador: PROJ elige EPSG:3990 (IGM Ecuador, 5 m)",
+   "puntos": [
+    [500000.0, 9978000.0, 499750.9114958333, 9977636.577106727],
+    [722000.0, 9680000.0, 721748.580233931, 9679634.981953995],
+    [780000.0, 9978000.0, 779750.7539131474, 9977634.221464118],
+    [620000.0, 10050000.0, 619751.5192097594, 10049635.52688187],
+    [650000.0, 9560000.0, 649747.8595126048, 9559635.512315236]
+   ]
+  },
+  {
+   "desde": "EPSG:32717",
+   "hasta": "EPSG:24877",
+   "transformacion": "EPSG:3990",
+   "nota": "WGS 84 / UTM 17S a PSAD56 / UTM 17S en Ecuador: inverso de EPSG:3990",
+   "puntos": [
+    [721748.580233931, 9679634.981953995, 722000.0018495264, 9679999.998935832],
+    [780000.0, 9978000.0, 780249.2456754008, 9978365.77977959]
+   ],
+   "tolerancia_m": 0.004,
+   "motivo_tolerancia": "El inverso de EPSG:3990 en PROJ no es el inverso exacto de su directo: su ida y vuelta deja 1,8 mm en E y 1,1 mm en N (primer punto). Redes resuelve el mismo sistema lineal del directo (ida y vuelta < 0,1 mm) y queda a 3,2 mm y 2,6 mm de PROJ en los dos puntos (cada componente ≤ 2,7 mm), muy dentro de los 5 m publicados para EPSG:3990. El directo coincide al milímetro."
+  },
+  {
+   "desde": "EPSG:24878",
+   "hasta": "EPSG:32718",
+   "transformacion": "EPSG:3990",
+   "nota": "PSAD56 / UTM 18S a WGS 84 / UTM 18S en la Amazonía ecuatoriana",
+   "puntos": [
+    [280000.0, 9890000.0, 279777.15459518466, 9889633.292588921]
+   ]
+  },
+  {
+   "desde": "EPSG:4248",
+   "hasta": "EPSG:4326",
+   "transformacion": "EPSG:3990",
+   "nota": "PSAD56 geográfico a WGS 84 en Ecuador",
+   "puntos": [
+    [-78.5, -0.2, -78.50213892172863, -0.2033085246041357],
+    [-79.9, -2.2, -79.90220963794633, -2.2033215408055034]
+   ]
+  }
+ ]
+}

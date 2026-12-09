@@ -2261,6 +2261,14 @@ $mutaciones = @(
         Que = "cortar la serie de Kruger al primer termino (F21-10)"
     },
     @{
+        Nombre = "kruger-dos-terminos"
+        Archivo = "crates/redes-core/src/crs.rs"
+        Patron = 'for \(j, a\) in self\.alpha\.iter\(\)\.enumerate\(\) \{'
+        Reemplazo = 'for (j, a) in self.alpha.iter().enumerate().take(2) {'
+        Prueba = "every_sample_point_matches_proj_within_the_oracle_tolerance"
+        Que = "cortar la serie de Kruger a dos terminos: lejos del meridiano central se nota contra PROJ (RD-T14)"
+    },
+    @{
         Nombre = "latitud-de-origen-cero"
         Archivo = "crates/redes-core/src/crs.rs"
         Patron = 't\.xi0 = t\.xi_eta\(chi0, 0\.0\)\.0;'

@@ -511,3 +511,52 @@ fn the_datum_shift_at_height_zero_against_3000_m_in_ecuador() {
         assert!((apart - measured).abs() < 0.000_5, "{code}: {apart} m");
     }
 }
+
+/// RD-T14: sample points run through PROJ 9.9 by the `topo crs` CLI of the sibling repo
+/// mamut-topo, offline (D25 keeps PROJ out of Redes). The fixture says how it was generated.
+const PROJ_ORACLE: &str = include_str!("../../tests/fixtures/crs_proj.oraculo.json");
+
+/// Every point of the oracle where Redes lands farther than the fixture's tolerance.
+fn oracle_misses() -> (usize, Vec<String>) {
+    let oracle: serde_json::Value = serde_json::from_str(PROJ_ORACLE).unwrap();
+    let metres = oracle["tolerancia_m"].as_f64().unwrap();
+    let degrees = oracle["tolerancia_grados"].as_f64().unwrap();
+    let (mut checked, mut misses) = (0, Vec::new());
+    for case in oracle["casos"].as_array().unwrap() {
+        let from = case["desde"].as_str().unwrap();
+        let to = case["hasta"].as_str().unwrap();
+        let target = Crs::parse(to).unwrap();
+        let tol = if target.is_geographic() {
+            degrees
+        } else {
+            case["tolerancia_m"].as_f64().unwrap_or(metres)
+        };
+        let source = Crs::parse(from).unwrap();
+        let reprojection =
+            Reprojection::new(&source, &target, case["transformacion"].as_str()).unwrap();
+        for point in case["puntos"].as_array().unwrap() {
+            let v: Vec<f64> = point
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|c| c.as_f64().unwrap())
+                .collect();
+            let got = reprojection.apply(v[0], v[1]);
+            checked += 1;
+            if (got.0 - v[2]).abs() > tol || (got.1 - v[3]).abs() > tol {
+                misses.push(format!(
+                    "{from} → {to} at ({}, {}): got ({:.9}, {:.9}), PROJ ({:.9}, {:.9})",
+                    v[0], v[1], got.0, got.1, v[2], v[3]
+                ));
+            }
+        }
+    }
+    (checked, misses)
+}
+
+#[test]
+fn every_sample_point_matches_proj_within_the_oracle_tolerance() {
+    let (checked, misses) = oracle_misses();
+    assert!(checked >= 40, "the oracle table lost points: {checked}");
+    assert!(misses.is_empty(), "{}", misses.join("\n"));
+}
