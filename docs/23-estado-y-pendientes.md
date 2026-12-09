@@ -46,7 +46,7 @@ Sin validar en CAD real: el DXF de F12-08 (no hubo `ezdxf`); abrir una demo expo
 
 Pendientes menores conocidos de F13 (no bloquean F14):
 
-- `redes acta` e `importar reimportar` solo están en la CLI: no tienen botón en la app.
+- (hecho 08/12, F18-02, D78 pendiente de ratificar por el usuario) Acciones de revisión en la app: sección **Proyecto** (Aprobar proyecto, Reimportar…, Acta HTML/CSV y Exportar DXF, GeoJSON, glTF, Cantidades CSV, Planta DXF, Perfiles DXF) y **Reabrir** en el inspector, con la misma función del núcleo que cada orden (`redes_core::deliverables`), el mismo archivo, el mismo `E_*` y la misma entrada de journal (pruebas «cli = app» con el binario real); diálogo de archivos de Rune y, sin él, el archivo junto al proyecto. Pendiente: ratificar D78, que el consejo mire `out/f18-02/`, y llevar la sección a la barra lateral de F18-14; Blender e IFC siguen solo en la CLI.
 - (hecho 07/12, F18-10, D64 ratificada el 07/12) Reimportar conserva el modelo de `biblioteca aplicar`/`hornear` y sus datos `modelo:<id>` en cada objeto que sigue con la misma familia; `biblioteca aplicar --codigo` con el código de un tramo da `E_ARG_INVALID` en vez de `E_STATE_NOT_FOUND`.
 - Cada reimportación añade una entrada a `fuentes` aunque la entrega sea idéntica.
 - (hecho 07/12, F18-11) La ayuda de `proyecto aprobar` decía que solo bloquean los pendientes; ahora nombra `E_STATE_PENDING` y `E_STATE_OBSERVED`, y una prueba con el binario exige que cada negativa de las órdenes de revisión esté nombrada en su `--help`.

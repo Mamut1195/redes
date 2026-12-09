@@ -152,6 +152,19 @@ impl Comando {
         }
     }
 
+    /// Whether it imports a file: it may replace the design, a surface and the sources at once.
+    pub fn imports(&self) -> bool {
+        matches!(
+            self,
+            Comando::ImportarPlan { .. }
+                | Comando::ImportarDxf { .. }
+                | Comando::ImportarTopografia { .. }
+                | Comando::ImportarCatalogo { .. }
+                | Comando::ImportarOrtofoto { .. }
+                | Comando::Reimportar { .. }
+        )
+    }
+
     /// The `op` key of the JSON form.
     pub fn op(&self) -> &'static str {
         match self {

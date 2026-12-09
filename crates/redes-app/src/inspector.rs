@@ -83,10 +83,11 @@ fn elevation(z: Option<f64>) -> String {
         .unwrap_or_else(|| redes_core::api::SIN_DATO.to_string())
 }
 
-/// Approve and observe buttons, and nothing else: the review does not edit the design.
+/// Approve, observe and reopen, and nothing else: the review does not edit the design.
 fn review_buttons(code: &str, estado: EstadoObjeto) -> El {
     let code_a = code.to_string();
     let code_o = code.to_string();
+    let code_r = code.to_string();
     row()
         .gap(4.0)
         .child(
@@ -98,6 +99,11 @@ fn review_buttons(code: &str, estado: EstadoObjeto) -> El {
             chip("Observar", estado == EstadoObjeto::Observado)
                 .key("btn-observar")
                 .on_press(move |s: &mut State| s.observar(&code_o)),
+        )
+        .child(
+            chip("Reabrir", false)
+                .key("btn-reabrir")
+                .on_press(move |s: &mut State| s.reopen(&code_r)),
         )
 }
 

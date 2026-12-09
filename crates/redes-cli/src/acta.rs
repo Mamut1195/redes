@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use redes_core::api::acta::Acta;
+use redes_core::api::acta::{ActaFormat, acta_now, write_acta};
 use redes_core::api::{Diagnostic, Envelope, Project, Severity};
 use serde_json::json;
 
@@ -31,55 +31,49 @@ pub fn ejecutar(p: &Project, a: &ActaArgs, dry: bool) -> Envelope {
         a.salida
             .as_ref()
             .and_then(|s| s.extension())
-            .map(|e| e.to_string_lossy().to_lowercase())
-            .map(|e| if e == "htm" { "html".into() } else { e })
+            .map(|e| e.to_string_lossy().to_string())
     });
-    let formato = match formato.as_deref() {
+    let formato = match formato.as_deref().map(|f| (f, ActaFormat::parse(f))) {
         None if a.salida.is_none() => None,
-        Some(f @ ("csv" | "html")) => Some(f),
+        Some((_, Some(f))) => Some(f),
         otro => {
             return falla(
                 "E_ARG_INVALID",
                 format!(
                     "formato de acta no admitido: {}",
-                    otro.unwrap_or("(sin extensión)")
+                    otro.map_or("(sin extensión)", |(f, _)| f)
                 ),
                 "Use `--formato csv` o `--formato html`, o una salida `.csv` / `.html`.",
             );
         }
     };
 
-    let acta = Acta::de(p, p.clock().utc_timestamp());
     let mut env = Envelope::ok("acta");
     let mut escrito = None;
-    if let (Some(salida), Some(f)) = (&a.salida, formato) {
-        if dry {
+    let acta = match (&a.salida, formato) {
+        (Some(_), Some(_)) if dry => {
             escrito = Some(false);
-        } else {
-            let texto = if f == "csv" {
-                acta.a_csv()
-            } else {
-                acta.a_html()
-            };
-            if let Some(dir) = salida.parent()
-                && !dir.as_os_str().is_empty()
-            {
-                let _ = std::fs::create_dir_all(dir);
+            acta_now(p)
+        }
+        (Some(salida), Some(f)) => match write_acta(p, salida, f) {
+            Ok(acta) => {
+                env = env.with_artifact(f.key(), &salida.display().to_string());
+                escrito = Some(true);
+                acta
             }
-            if let Err(e) = std::fs::write(salida, texto) {
-                return falla(
-                    "E_IO_PERMISSION",
-                    format!("no se pudo escribir {}: {e}", salida.display()),
+            Err(e) => {
+                return Envelope::from_error(
+                    "acta",
+                    &e,
                     "Compruebe que la carpeta existe y que el archivo no está abierto en Excel.",
                 );
             }
-            env = env.with_artifact(f, &salida.display().to_string());
-            escrito = Some(true);
-        }
-    }
+        },
+        _ => acta_now(p),
+    };
     let r = acta.resumen;
     env.with_data(json!({
-        "formato": formato,
+        "formato": formato.map(ActaFormat::key),
         "salida": a.salida.as_ref().map(|s| s.display().to_string()),
         "escrito": escrito,
         "emitida_utc": acta.emitida_utc,

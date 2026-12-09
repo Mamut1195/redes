@@ -152,8 +152,12 @@ observación y se corrige en la aplicación de origen. Prueba:
 
 `Deshacer` recupera el proyecto anterior de una pila de **20 pasos** y `Rehacer` vuelve a aplicar
 lo deshecho (un cambio nuevo vacía lo que se podía rehacer). Cubre la revisión hecha en el
-inspector (observar, cerrar una observación, aprobar) y el modelo de biblioteca elegido, con los
-extremos de tramo que ancla.
+inspector (observar, cerrar una observación, aprobar, **reabrir**), el modelo de biblioteca elegido,
+con los extremos de tramo que ancla, y las acciones de la sección **Proyecto** que cambian el
+proyecto: **Aprobar proyecto** y **Reimportar…** (F18-02, D78). El acta y las exportaciones de esa
+sección no cambian el proyecto y no dejan paso que deshacer. Una importación (reimportar) cambia
+más de lo que siguen las diferencias (fuentes, nombre, CRS, zonas, superficie): su paso guarda los
+dos proyectos enteros, compartidos con la sesión, y deshacer lo devuelve idéntico (D78 f).
 
 Cada paso guarda **solo lo que cambió** (`redes_core::undo`, F14-08): los nodos, tramos y entradas
 del journal distintos, antes y después, y la revisión y el estado del proyecto. Deshacer deja el

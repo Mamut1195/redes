@@ -7,9 +7,9 @@ use std::path::PathBuf;
 
 use clap::Args;
 use redes_core::api::diferencias::Opciones;
-use redes_core::api::reimportar::{Formato, Informe, preparar};
+use redes_core::api::reimportar::{Formato, Informe, preparar, reimport_command};
 use redes_core::api::{
-    Comando, Envelope, ErrorCode, FuentesDisco, InformeImportacion, Project, RedesError, redes_err,
+    Envelope, ErrorCode, FuentesDisco, InformeImportacion, Project, RedesError, redes_err,
 };
 use serde_json::json;
 
@@ -67,14 +67,13 @@ pub fn ejecutar(p: &mut Project, a: &ReimportarArgs, dry: bool) -> Envelope {
         tolerancia_pos: a.tolerancia_pos,
         ..Opciones::default()
     };
-    let comando = Comando::Reimportar {
-        archivo: crate::imported_file(&a.archivo),
+    let comando = reimport_command(
+        crate::imported_file(&a.archivo),
         formato,
-        aceptar_bajas: a.aceptar_bajas,
-        tolerancia_pos: op.tolerancia_pos,
-        tolerancia_cota: op.tolerancia_cota,
-        crs: a.crs.source(),
-    };
+        a.aceptar_bajas,
+        &op,
+        a.crs.source(),
+    );
     let informe = match crate::apply_import(p, comando).map(|e| e.informe) {
         Ok(Some(InformeImportacion::Reimportar(informe))) => informe,
         Ok(_) => return crate::unexpected_report(CMD),

@@ -73,6 +73,7 @@ pub mod cantidades {
         Fila, GRID_OF_PROJECT_CRS, LengthMeasure, NO_DECLARED_DENSITY, Weight, a_csv, de_modelos,
         discrepancias, longitudes, node_weight, pesos, por_familia, sin_peso, totales,
     };
+    pub use crate::deliverables::{ALL_QUANTITIES, quantity_rows, write_quantities_csv};
 }
 
 /// What the inspector lists of one object: its attributes, fields and lengths with their source
@@ -88,11 +89,15 @@ pub mod inspector {
 /// The review record (D2, D43).
 pub mod acta {
     pub use crate::acta::Acta;
+    pub use crate::deliverables::{ActaFormat, acta_now, write_acta};
 }
 
 /// Back to the CAD and to other viewers: DXF, GeoJSON and glTF.
 pub mod exportar {
     pub use crate::base::catalogue::Network;
+    pub use crate::deliverables::{
+        DEFAULT_PROFILE_STEP_M, GlbWritten, glb_bytes, write_all_profiles, write_file, write_glb,
+    };
     pub use crate::export::{
         CONTOUR_INDEX_LAYER, CONTOUR_INTERMEDIATE_LAYER, CONTOUR_LABEL_LAYER, DrawnProfile,
         DxfExport, DxfExtras, DxfWritten, ExportScope, GeojsonExport, GeojsonWritten,
@@ -221,6 +226,7 @@ pub mod catalogo {
 
 /// A new delivery of the same network over the project (D9).
 pub mod reimportar {
+    pub use crate::deliverables::reimport_command;
     pub use crate::reimportar::{Formato, Informe, preparar};
 }
 

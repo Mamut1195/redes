@@ -8,6 +8,7 @@ use std::process::Command;
 use redes_core::api::{self, Comando, Project};
 use rune::{Env, Runtime};
 
+use crate::project_actions::{Outcome, Output};
 use crate::{State, view};
 
 fn runtime(st: State) -> Runtime<State> {
@@ -713,5 +714,262 @@ fn the_inspector_lists_every_attribute_of_a_manhole_and_a_pipe_like_the_cli() {
         format!("fuente: {}", reference.source),
         "the long source on a line of its own (F18-03c)"
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Runs the CLI, successful or not, and returns whether it was and its envelope.
+fn redes_any(args: &[&str]) -> (bool, serde_json::Value) {
+    let out = Command::new(redes_binary()).args(args).output().unwrap();
+    let env: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        out.status.success(),
+        env["ok"] == true,
+        "ok:false ⇔ exit ≠ 0: {env}"
+    );
+    (out.status.success(), env)
+}
+
+/// The first diagnostic's code of a failed envelope.
+fn failure_code(env: &serde_json::Value) -> String {
+    env["diagnostics"][0]["code"].as_str().unwrap().to_string()
+}
+
+/// Presses an action's button and answers its file dialog with `path`.
+fn press_and_answer(rt: &mut Runtime<State>, key: &str, path: &Path) {
+    press(rt, key);
+    assert!(rt.file_dialog().is_some(), "{key} asks where");
+    rt.resolve_file_dialog(Some(path.to_path_buf())).unwrap();
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+}
+
+/// The CLI command each window action is.
+fn cli_command(output: Output, salida: &str) -> Vec<String> {
+    let words: &[&str] = match output {
+        Output::ActaHtml | Output::ActaCsv => &["acta", "--salida"],
+        Output::Dxf => &["exportar", "dxf", "--salida"],
+        Output::Geojson => &["exportar", "geojson", "--salida"],
+        Output::Gltf => &["exportar", "gltf", "--salida"],
+        Output::QuantitiesCsv => &["cantidades", "--csv"],
+        Output::Plan => &["exportar", "planta", "--salida"],
+        Output::Profiles => &["exportar", "perfiles", "--todos", "--salida"],
+    };
+    words
+        .iter()
+        .map(|w| w.to_string())
+        .chain([salida.to_string()])
+        .collect()
+}
+
+/// A record's text with its issue time replaced: the one thing two runs may differ in.
+fn without_issue_time(bytes: Vec<u8>, issued: &str) -> Vec<u8> {
+    String::from_utf8(bytes)
+        .unwrap()
+        .replace(issued, "EMITIDA")
+        .into_bytes()
+}
+
+/// F18-02: each file the «Proyecto» section writes is the file of its CLI command, byte for byte
+/// (the record's issue time aside), and writing it changes nothing in the project.
+#[test]
+fn the_cli_and_the_app_write_the_same_files() {
+    let p = chain_with_two_surfaces();
+    let (app_dir, cli_dir) = (tempdir("salidas-app"), tempdir("salidas-cli"));
+    let (app_path, cli_path) = (saved_at(&p, &app_dir), saved_at(&p, &cli_dir));
+    let opened = api::abrir(&app_path).unwrap();
+    let mut rt = runtime(State::open(opened, Some(app_path.clone()), None));
+    let (revision, journal) = (rt.state.project.revision, rt.state.project.journal.len());
+    for output in [Output::ActaHtml, Output::ActaCsv]
+        .into_iter()
+        .chain(Output::EXPORTS)
+    {
+        let name = format!("salida{}", output.suffix());
+        let (app_file, cli_file) = (app_dir.join(&name), cli_dir.join(&name));
+        press_and_answer(&mut rt, output.key(), &app_file);
+        let mut args = vec!["-p".to_string(), cli_path.to_str().unwrap().to_string()];
+        args.extend(cli_command(output, cli_file.to_str().unwrap()));
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let env = redes(&args);
+        let mut app_bytes = std::fs::read(&app_file).unwrap();
+        let mut cli_bytes = std::fs::read(&cli_file).unwrap();
+        if let Some(Outcome::Acta { acta, .. }) = &rt.state.actions.outcome
+            && matches!(output, Output::ActaHtml | Output::ActaCsv)
+        {
+            app_bytes = without_issue_time(app_bytes, acta.emitida_utc.as_deref().unwrap());
+            let issued = env["data"]["emitida_utc"].as_str().unwrap();
+            cli_bytes = without_issue_time(cli_bytes, issued);
+        }
+        assert!(!app_bytes.is_empty(), "{name} written");
+        assert!(
+            app_bytes == cli_bytes,
+            "{name}: the app's and the CLI's differ"
+        );
+    }
+    assert_eq!(
+        rt.state.project.revision, revision,
+        "writing changes nothing"
+    );
+    assert_eq!(rt.state.project.journal.len(), journal);
+    assert!(!rt.state.dirty);
+    let _ = std::fs::remove_dir_all(&app_dir);
+    let _ = std::fs::remove_dir_all(&cli_dir);
+}
+
+/// The chain with every object approved: the project can be approved.
+fn chain_all_approved() -> Project {
+    let mut p = chain_with_two_surfaces();
+    let nodes = p
+        .nodes
+        .iter()
+        .filter(|n| !n.deleted)
+        .map(|n| n.code.clone());
+    let links = p
+        .links
+        .iter()
+        .filter(|l| !l.deleted)
+        .map(|l| l.code.clone());
+    let codes: Vec<String> = nodes.chain(links).collect();
+    for codigo in codes {
+        let approve = Comando::AprobarObjeto {
+            codigo,
+            cerrar_todas: None,
+        };
+        api::aplicar(&mut p, approve).unwrap();
+    }
+    p
+}
+
+/// F18-02: approving the project and reopening an object from the window leave the CLI's journal
+/// entries and the same project; refused, the window tells the CLI's code.
+#[test]
+fn the_cli_and_the_app_approve_the_project_and_reopen_alike() {
+    let refused = tempdir("aprobar-negado");
+    let pending = saved_at(&chain_with_two_surfaces(), &refused);
+    let (ok, env) = redes_any(&["-p", pending.to_str().unwrap(), "proyecto", "aprobar"]);
+    assert!(!ok);
+    assert_eq!(failure_code(&env), "E_STATE_PENDING");
+    let opened = api::abrir(&pending).unwrap();
+    let mut rt = runtime(State::open(opened, Some(pending), None));
+    press(&mut rt, "btn-aprobar-proyecto");
+    let notice = rt.state.aviso.clone().unwrap();
+    assert!(notice.starts_with("E_STATE_PENDING: "), "{notice}");
+    assert!(rt.find("aviso-accion").is_some(), "the refusal on screen");
+
+    let p = chain_all_approved();
+    let code = p.nodes[0].code.clone();
+    let (app_dir, cli_dir) = (tempdir("aprobar-app"), tempdir("aprobar-cli"));
+    let (app_path, cli_path) = (saved_at(&p, &app_dir), saved_at(&p, &cli_dir));
+    let mut st = State::open(api::abrir(&app_path).unwrap(), Some(app_path.clone()), None);
+    st.sel = Some(code.clone());
+    st.rebuild();
+    let mut rt = runtime(st);
+    press(&mut rt, "btn-aprobar-proyecto");
+    assert_eq!(rt.state.aviso.as_deref(), Some("Proyecto aprobado"));
+    press(&mut rt, "btn-reabrir");
+    rt.state.save();
+    rt.state.finish_saving();
+
+    let cli = cli_path.to_str().unwrap();
+    redes(&["-p", cli, "proyecto", "aprobar"]);
+    redes(&["-p", cli, "objeto", "reabrir", "--codigo", &code]);
+    let app_commands = last_commands(&app_path, 2);
+    assert_eq!(app_commands, last_commands(&cli_path, 2));
+    assert_eq!(app_commands[0], Comando::AprobarProyecto);
+    assert_eq!(document(&app_path), document(&cli_path));
+
+    press(&mut rt, "btn-anadir-obs");
+    press(&mut rt, "btn-reabrir");
+    let texto = crate::observaciones::TEXTO_POR_DEFECTO;
+    redes(&[
+        "-p", cli, "objeto", "observar", "--codigo", &code, "--texto", texto,
+    ]);
+    let (ok, env) = redes_any(&["-p", cli, "objeto", "reabrir", "--codigo", &code]);
+    assert!(!ok);
+    assert_eq!(failure_code(&env), "E_STATE_OBS_ABIERTAS");
+    let notice = rt.state.aviso.clone().unwrap();
+    assert!(
+        notice.starts_with(&failure_code(&env)),
+        "{notice} against {env}"
+    );
+    for dir in [refused, app_dir, cli_dir] {
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// F18-02: reimporting a delivery from the window is `importar reimportar`: the same journal
+/// entry, the same project, undone like the review; a delivery that does not read gives the CLI's
+/// code.
+#[test]
+fn the_cli_and_the_app_reimport_alike() {
+    let p = chain_with_two_surfaces();
+    let (app_dir, cli_dir) = (tempdir("reimportar-app"), tempdir("reimportar-cli"));
+    let (app_path, cli_path) = (saved_at(&p, &app_dir), saved_at(&p, &cli_dir));
+    let cli = cli_path.to_str().unwrap();
+    let delivery = cli_dir.join("entrega.dxf");
+    let delivered = delivery.to_str().unwrap();
+    redes(&["-p", cli, "exportar", "dxf", "--salida", delivered]);
+
+    let opened = api::abrir(&app_path).unwrap();
+    let original = serde_json::to_string(&opened).unwrap();
+    let mut rt = runtime(State::open(opened, Some(app_path.clone()), None));
+    press_and_answer(&mut rt, "btn-reimportar", &delivery);
+    let notice = rt.state.aviso.clone().unwrap();
+    assert!(notice.starts_with("Reimportado"), "{notice}");
+    rt.state.save();
+    rt.state.finish_saving();
+    redes(&["-p", cli, "importar", "reimportar", "--archivo", delivered]);
+    let app_commands = last_commands(&app_path, 1);
+    assert_eq!(app_commands, last_commands(&cli_path, 1));
+    assert!(matches!(app_commands[0], Comando::Reimportar { .. }));
+    assert_eq!(document(&app_path), document(&cli_path));
+    press(&mut rt, "btn-deshacer");
+    assert_eq!(serde_json::to_string(&*rt.state.project).unwrap(), original);
+
+    let broken = cli_dir.join("rota.json");
+    std::fs::write(&broken, "{ no es un plan").unwrap();
+    press_and_answer(&mut rt, "btn-reimportar", &broken);
+    let broken = broken.to_str().unwrap();
+    let (ok, env) = redes_any(&["-p", cli, "importar", "reimportar", "--archivo", broken]);
+    assert!(!ok);
+    let notice = rt.state.aviso.clone().unwrap();
+    assert!(
+        notice.starts_with(&failure_code(&env)),
+        "{notice} against {env}"
+    );
+    let _ = std::fs::remove_dir_all(&app_dir);
+    let _ = std::fs::remove_dir_all(&cli_dir);
+}
+
+/// F18-02: an export that cannot be written gives the CLI's `E_*` code on screen, never a panic;
+/// without a file dialog the file goes beside the project under its name by default (D78).
+#[test]
+fn a_failed_export_tells_the_cli_code_and_without_a_dialog_it_goes_beside_the_project() {
+    let dir = tempdir("exportar-fallo");
+    let path = saved_at(&chain_with_two_surfaces(), &dir);
+    let occupied = dir.join("ocupado.dxf");
+    std::fs::create_dir_all(&occupied).unwrap();
+    let opened = api::abrir(&path).unwrap();
+    let mut rt = runtime(State::open(opened, Some(path.clone()), None));
+    press_and_answer(&mut rt, Output::Dxf.key(), &occupied);
+    let project = path.to_str().unwrap();
+    let salida = occupied.to_str().unwrap();
+    let (ok, env) = redes_any(&["-p", project, "exportar", "dxf", "--salida", salida]);
+    assert!(!ok);
+    let notice = rt.state.aviso.clone().unwrap();
+    assert!(
+        notice.starts_with(&failure_code(&env)),
+        "{notice} against {env}"
+    );
+    assert!(rt.find("aviso-accion").is_some());
+
+    let no_dialog = rune::FileDialogError("sin diálogo".into());
+    rt.state.write_answered(Output::Gltf, Err(no_dialog));
+    let beside = dir.join("p.glb");
+    assert_eq!(
+        rt.state.default_output_path(Output::Gltf),
+        Some(beside.clone())
+    );
+    assert!(beside.is_file(), "written beside the project");
+    assert!(rt.state.aviso.as_deref().unwrap().contains("sin diálogo"));
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -5961,6 +5961,60 @@ $mutaciones = @(
         Paquete = "redes-cli"
         Destino = "contrato"
         Que = "dar en objeto lista la longitud en planta como principal aunque las cotas sean dato (RD-M5b)"
+    },
+    @{
+        Nombre = "acciones-aprobar-otro-comando"
+        Archivo = "crates/redes-app/src/project_actions.rs"
+        Patron = 'match self\.apply\(Comando::AprobarProyecto\) \{'
+        Reemplazo = 'match self.apply(Comando::ReabrirObjeto { codigo: String::new() }) {'
+        Paquete = "redes-app"
+        Prueba = "the_cli_and_the_app_approve_the_project_and_reopen_alike"
+        Que = "el boton Aprobar proyecto no manda proyecto aprobar (F18-02)"
+    },
+    @{
+        Nombre = "acciones-error-sin-codigo"
+        Archivo = "crates/redes-app/src/project_actions.rs"
+        Patron = 'format!\("\{\}: \{\}", e\.code\(\)\.as_str\(\), e\.message\(\)\)'
+        Reemplazo = 'e.message()'
+        Paquete = "redes-app"
+        Prueba = "a_failed_export_tells_the_cli_code"
+        Que = "el aviso de una accion fallida sin su codigo E_* (F18-02)"
+    },
+    @{
+        Nombre = "acciones-reimportar-siempre-acepta-bajas"
+        Archivo = "crates/redes-app/src/project_actions.rs"
+        Patron = 'Formato::por_extension\(path\),\s*accept_removals,'
+        Reemplazo = 'Formato::por_extension(path), true,'
+        Paquete = "redes-app"
+        Prueba = "the_cli_and_the_app_reimport_alike"
+        Que = "reimportar desde la app aceptando bajas sin que se pida (F18-02)"
+    },
+    @{
+        Nombre = "acciones-gltf-sin-terreno"
+        Archivo = "crates/redes-app/src/project_actions.rs"
+        Patron = 'OpcionesGltf \{ con_terreno: true \}'
+        Reemplazo = 'OpcionesGltf { con_terreno: false }'
+        Paquete = "redes-app"
+        Prueba = "the_cli_and_the_app_write_the_same_files"
+        Que = "el glTF de la app sin el terreno que lleva exportar gltf (F18-02)"
+    },
+    @{
+        Nombre = "acciones-sin-dialogo-no-escribe"
+        Archivo = "crates/redes-app/src/project_actions.rs"
+        Patron = 'Some\(path\) => \{\s*self\.write_output\(output, &path\);'
+        Reemplazo = 'Some(_path) => {'
+        Paquete = "redes-app"
+        Prueba = "a_failed_export_tells_the_cli_code"
+        Que = "sin dialogo de archivos no se escribe junto al proyecto (F18-02, D78)"
+    },
+    @{
+        Nombre = "deshacer-importacion-por-diferencias"
+        Archivo = "crates/redes-core/src/session.rs"
+        Patron = 'Ok\(efecto\) if imports => \{'
+        Reemplazo = 'Ok(efecto) if imports && false => {'
+        Paquete = "redes-app"
+        Prueba = "the_cli_and_the_app_reimport_alike"
+        Que = "deshacer una reimportacion solo por diferencias: quedan sus fuentes (F18-02)"
     }
 )
 

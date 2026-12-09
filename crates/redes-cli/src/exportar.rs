@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use clap::Subcommand;
 use redes_core::api::exportar::{ExportScope, Network};
 use redes_core::api::terreno::curvas::{ContourSettings, MIN_INTERVAL_M};
-use redes_core::api::{self, Diagnostic, Envelope, Project, RedesError, Severity, redes_err};
+use redes_core::api::{self, Diagnostic, Envelope, Project, RedesError, Severity};
 use serde_json::json;
 
 use crate::io_error;
@@ -139,7 +139,7 @@ pub struct PerfilesArgs {
     #[arg(long)]
     separacion: Option<f64>,
     /// Separación (m) del muestreo del terreno entre pozos; 0 = solo los pozos.
-    #[arg(long, default_value_t = 5.0)]
+    #[arg(long, default_value_t = api::exportar::DEFAULT_PROFILE_STEP_M)]
     paso: f64,
 }
 
@@ -625,27 +625,26 @@ fn export_gltf(p: &Project, salida: &Path, sin_terreno: bool, dry: bool) -> Enve
     let opts = api::exportar::OpcionesGltf {
         con_terreno: !sin_terreno,
     };
-    let bytes = match api::exportar::exportar_glb(p, opts) {
-        Ok(bytes) => bytes,
-        Err(e) => return io_error("exportar.gltf", &redes_err!(IoTooLarge, "{e}")),
-    };
     if dry {
-        return Envelope::ok("exportar.gltf").with_data(json!({
-            "dry_run": true,
-            "salida": salida.display().to_string(),
-            "bytes": bytes.len(),
-            "primitivas": api::exportar::contar_primitivas(p, !sin_terreno),
-        }));
-    }
-    match std::fs::write(salida, &bytes) {
-        Ok(()) => Envelope::ok("exportar.gltf")
-            .with_data(json!({
+        return match api::exportar::glb_bytes(p, opts) {
+            Ok(bytes) => Envelope::ok("exportar.gltf").with_data(json!({
+                "dry_run": true,
                 "salida": salida.display().to_string(),
                 "bytes": bytes.len(),
                 "primitivas": api::exportar::contar_primitivas(p, !sin_terreno),
+            })),
+            Err(e) => io_error("exportar.gltf", &e),
+        };
+    }
+    match api::exportar::write_glb(p, salida, opts) {
+        Ok(w) => Envelope::ok("exportar.gltf")
+            .with_data(json!({
+                "salida": salida.display().to_string(),
+                "bytes": w.bytes,
+                "primitivas": w.primitives,
             }))
             .with_artifact("glb", &salida.display().to_string()),
-        Err(e) => io_error("exportar.gltf", &RedesError::io_at(salida, &e)),
+        Err(e) => io_error("exportar.gltf", &e),
     }
 }
 

@@ -239,7 +239,12 @@ impl Sesion {
             return aplicar_con(Arc::make_mut(&mut self.proyecto), comando, fuentes);
         };
         let before = Arc::clone(&self.proyecto);
+        let imports = comando.imports();
         match aplicar_con(Arc::make_mut(&mut self.proyecto), comando, fuentes) {
+            Ok(efecto) if imports => {
+                historial.record_whole(before, Arc::clone(&self.proyecto));
+                Ok(efecto)
+            }
             Ok(efecto) => {
                 historial.record(&before, &self.proyecto);
                 Ok(efecto)

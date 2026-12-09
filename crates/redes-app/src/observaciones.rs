@@ -21,7 +21,7 @@ impl State {
                 self.aviso = None;
                 self.rebuild();
             }
-            Err(e) => self.aviso = Some(e.message().to_string()),
+            Err(e) => self.aviso = Some(crate::project_actions::error_text(&e)),
         }
     }
 

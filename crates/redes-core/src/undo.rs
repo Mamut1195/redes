@@ -8,9 +8,11 @@
 //! validation rules and set the terrain's look (F15-14c, D46 P7): a step keeps the surfaces'
 //! arrangement by name, copies only a surface that one side lacks, and both sides of the look and
 //! the rules when they changed. The points of a surface kept on both sides, the city context and
-//! the sources are not tracked: no command of the app changes them (imports are F15-14d).
+//! the sources are not tracked by differences: an import replaces the design, the surface and the
+//! sources at once, so its step keeps both whole projects, shared (F18-02).
 
 use std::collections::VecDeque;
+use std::sync::Arc;
 
 use crate::base::{ReglasValidacion, TerrainLook};
 use crate::model::{EstadoProyecto, JournalEntry, Link, Node, Project};
@@ -300,11 +302,39 @@ impl Change {
     }
 }
 
+/// One step of the history: the differences of an edit, or both projects of an import.
+#[derive(Clone, Debug)]
+enum Step {
+    Diff(Box<Change>),
+    Whole {
+        before: Arc<Project>,
+        after: Arc<Project>,
+    },
+}
+
+impl Step {
+    fn put(&self, p: &mut Project, side: Side) {
+        match (self, side) {
+            (Step::Diff(change), side) => change.put(p, side),
+            (Step::Whole { before, .. }, Side::Before) => *p = Project::clone(before),
+            (Step::Whole { after, .. }, Side::After) => *p = Project::clone(after),
+        }
+    }
+
+    /// The projects of a whole step are shared with the views and the session: they add nothing.
+    fn estimated_bytes(&self) -> usize {
+        match self {
+            Step::Diff(change) => change.estimated_bytes(),
+            Step::Whole { .. } => 0,
+        }
+    }
+}
+
 /// Undo and redo stacks of bounded length.
 #[derive(Clone, Debug)]
 pub struct History {
-    undo: VecDeque<Change>,
-    redo: Vec<Change>,
+    undo: VecDeque<Step>,
+    redo: Vec<Step>,
     limit: usize,
 }
 
@@ -325,7 +355,16 @@ impl History {
 
     /// Records the edit from `before` to `after`. A new edit discards what could be redone.
     pub fn record(&mut self, before: &Project, after: &Project) {
-        self.undo.push_back(Change::between(before, after));
+        self.push(Step::Diff(Box::new(Change::between(before, after))));
+    }
+
+    /// Records an import, which replaces more than differences track (F18-02): both projects.
+    pub fn record_whole(&mut self, before: Arc<Project>, after: Arc<Project>) {
+        self.push(Step::Whole { before, after });
+    }
+
+    fn push(&mut self, step: Step) {
+        self.undo.push_back(step);
         if self.undo.len() > self.limit {
             self.undo.pop_front();
         }
@@ -365,7 +404,7 @@ impl History {
         self.undo
             .iter()
             .chain(&self.redo)
-            .map(Change::estimated_bytes)
+            .map(Step::estimated_bytes)
             .sum()
     }
 }

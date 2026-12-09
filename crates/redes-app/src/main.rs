@@ -31,6 +31,7 @@ mod observaciones;
 mod ortho_gpu;
 mod perfil_panel;
 mod piece_labels;
+mod project_actions;
 mod review_view;
 mod saving;
 mod search;
@@ -231,6 +232,8 @@ struct State {
     /// The search's list and field (`Ctrl K`, F18-21) and the family filter's (F18-01).
     search: rune_kit::ComboboxState,
     family_pick: rune_kit::ComboboxState,
+    /// The project actions' last outcome and a reimport to retry accepting removals (F18-02).
+    actions: project_actions::Actions,
 }
 
 /// What the works window depends on.
@@ -400,6 +403,7 @@ impl State {
             surface_displays: HashMap::new(),
             search: Default::default(),
             family_pick: Default::default(),
+            actions: Default::default(),
         };
         estado.terrain_heights = estado.project.terrain.as_ref().map(terrain_height_range);
         estado.terrain_look =
@@ -1794,6 +1798,8 @@ fn left_panel(s: &State, kit: &rune_kit::Kit, layer: &mut Vec<El>) -> El {
         .child(el().h(10.0));
     let left = review_counts(s, left)
         .child(search::family_picker(s, kit, layer))
+        .child(el().h(10.0))
+        .child(project_actions::section(s))
         .child(el().h(10.0))
         .child(text("Capas").font(type_::TITLE).color(INK))
         .child(layer_chips(s))
@@ -4009,7 +4015,7 @@ mod tests {
             st,
             view,
             // Tall enough for the whole left panel: a button below its fold takes no press.
-            (1280.0, 1600.0),
+            (1280.0, 2000.0),
             Env {
                 system_dark: true,
                 scale: 1.0,

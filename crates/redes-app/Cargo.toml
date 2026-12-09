@@ -15,7 +15,8 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 # `tooling` deja que la app publicada se verifique headless (--snap/--tree/--script):
 # es la misma superficie que usan las pruebas y los agentes.
-rune = { path = "../../vendor/rune/crates/rune", features = ["tooling"] }
+# `native-file-dialog`: the review actions save and open with the system's dialog (F18-02, D78).
+rune = { path = "../../vendor/rune/crates/rune", features = ["tooling", "native-file-dialog"] }
 # Misma versión que usa Rune: el pase 3D comparte su dispositivo y su target.
 wgpu = { version = "~30.0.1", default-features = false }
 # El banco de terreno (F21-00) pide su propio adaptador sin ventana; ya lo trae Rune.

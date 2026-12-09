@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use clap::Args;
 use redes_core::api::cantidades::Fila;
-use redes_core::api::{Envelope, Project, RedesError};
+use redes_core::api::{Envelope, Project};
 use serde_json::json;
 
 use crate::{Answer, bill_envelope, io_error, project_library, round};
@@ -52,8 +52,8 @@ fn bill(p: &Project, path: &Path, csv: Option<&Path>, dry: bool) -> Answer {
 /// quantities that differ from the measured ones.
 fn quantities(p: &Project, path: &Path, args: &CantidadesArgs, dry: bool) -> Answer {
     let grupo = args.grupo.as_str();
-    let todo = grupo == "todo" || grupo.is_empty();
-    let filas = rows(p, grupo, todo);
+    let todo = grupo == redes_core::api::cantidades::ALL_QUANTITIES || grupo.is_empty();
+    let filas = redes_core::api::cantidades::quantity_rows(p, grupo);
     // La biblioteca del proyecto permite comparar lo declarado con lo medido.
     let bib = project_library(p, path);
     let discrepancias =
@@ -101,24 +101,6 @@ fn quantities(p: &Project, path: &Path, args: &CantidadesArgs, dry: bool) -> Ans
     }
 }
 
-/// The rows of the asked group, or of every group with `todo`.
-fn rows(p: &Project, grupo: &str, todo: bool) -> Vec<Fila> {
-    let mut filas = Vec::new();
-    if todo || grupo == "familia" {
-        filas.extend(redes_core::api::cantidades::por_familia(p));
-    }
-    if todo || grupo == "longitud" || grupo == "longitudes" {
-        filas.extend(redes_core::api::cantidades::longitudes(p));
-    }
-    if todo || grupo == "volumen" || grupo == "area" {
-        filas.extend(redes_core::api::cantidades::de_modelos(p));
-    }
-    if todo || grupo == "peso" {
-        filas.extend(redes_core::api::cantidades::pesos(p));
-    }
-    filas
-}
-
 fn totals(filas: &[Fila]) -> Vec<serde_json::Value> {
     redes_core::api::cantidades::totales(filas)
         .into_iter()
@@ -137,8 +119,7 @@ fn totals(filas: &[Fila]) -> Vec<serde_json::Value> {
 /// The report with its CSV written next to it; a CSV that cannot be written fails the command
 /// before anything is saved. A dry run names the CSV without writing it.
 fn with_csv(env: Envelope, destino: &Path, texto: String, dry: bool) -> Answer {
-    if !dry && let Err(e) = std::fs::write(destino, texto) {
-        let e = RedesError::io_at(destino, &e);
+    if !dry && let Err(e) = redes_core::api::exportar::write_file(destino, texto.as_bytes()) {
         return Answer::AsIs(io_error("cantidades", &e));
     }
     Answer::Report(env.with_artifact("csv", &destino.display().to_string()))

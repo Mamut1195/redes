@@ -40,6 +40,7 @@ pub mod cantidades;
 pub mod catalogue;
 pub mod city;
 pub mod crs;
+pub mod deliverables;
 #[cfg(feature = "demos")]
 pub mod demo;
 #[cfg(feature = "demos")]

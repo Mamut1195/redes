@@ -249,6 +249,28 @@ soleras que declara en cada extremo, y sus longitudes con su origen: la 3D «de 
 declarados» (o — y por qué), la de planta y, al lado, cada longitud que declara la entrega
 (`datos.longitud_origen`…) con su fuente. Ninguna se corrige; compararlas es de `redes validar`.
 
+**Acciones del proyecto** (F18-02, D78 pendiente de ratificar): la sección **Proyecto** del panel
+izquierdo, bajo «Revisión», hace desde la ventana lo que estas órdenes hacen en la CLI, con la
+misma función del núcleo, el mismo archivo, el mismo código `E_*` y la misma entrada de journal:
+
+| Botón | Orden de la CLI |
+|---|---|
+| **Aprobar proyecto** | `redes proyecto aprobar` (falla con `E_STATE_PENDING` o `E_STATE_OBSERVED`) |
+| **Reabrir** (inspector) | `redes objeto reabrir --codigo <selección>` (falla con `E_STATE_OBS_ABIERTAS`) |
+| **Reimportar…** | `redes importar reimportar --archivo <elegido>`; negada por `E_STATE_BAJAS_CON_REVISION`, aparece **Reimportar aceptando bajas** (`--aceptar-bajas`) |
+| **Acta HTML**, **Acta CSV** | `redes acta --salida <proyecto>.acta.html` / `.acta.csv` |
+| **DXF**, **GeoJSON**, **glTF** | `redes exportar dxf\|geojson\|gltf --salida <proyecto>.dxf\|.geojson\|.glb` |
+| **Cantidades CSV** | `redes cantidades --csv <proyecto>.cantidades.csv` |
+| **Planta DXF**, **Perfiles DXF** | `redes exportar planta --salida …` / `redes exportar perfiles --todos --salida …` |
+
+Cada archivo se guarda donde diga el diálogo del sistema, que abre en la carpeta del proyecto con
+el nombre de la tabla; si no hay diálogo, se escribe junto al proyecto con ese nombre y el aviso lo
+dice; cancelar no escribe nada. Las opciones (`--solo-aprobados`, `--red`, `--crs`, `--curvas`,
+`--terreno`), Blender e IFC siguen en la CLI. Aprobar, reabrir y reimportar se deshacen con
+**Deshacer**; el acta y las exportaciones no cambian el proyecto. Un error sale como
+`E_*: mensaje` en rojo en la tarjeta de la sección y en la barra de estado; tras un acta la tarjeta
+resume revisión, estado del proyecto, emisión, objetos por estado y observaciones.
+
 **City context:** cuando el proyecto trae `entorno` (calles y manzanas), la capa **Edificios**
 permite apagarlo para ver las redes bajo la ciudad. Los pozos se dibujan como rombos de tamaño
 fijo para que sigan visibles en planta general.
