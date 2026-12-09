@@ -2846,7 +2846,7 @@ $mutaciones = @(
     @{
         Nombre = "fondo-gpu-sin-codificar"
         Archivo = "crates/redes-app/src/gpu3d.rs"
-        Patron = 'if target_needs_encoding\(format\) \{'
+        Patron = 'if encoded \{'
         Reemplazo = 'if false {'
         Prueba = "the_gpu_pass_shows_the_colours_of_the_painter"
         Paquete = "redes-app"
@@ -7298,6 +7298,96 @@ $mutaciones = @(
         Paquete = "redes-app"
         Prueba = "what_is_under_the_card_s_fold_scrolls_into_it"
         Que = "lo que queda bajo el pliegue de la tarjeta no se puede desplazar a la vista (F18-17b)"
+    },
+    @{
+        Nombre = "luz-siempre-apagada"
+        Archivo = "crates/redes-app/src/lighting.rs"
+        Patron = 'DetailSetting::Auto => class == DeviceClass::Discrete,'
+        Reemplazo = 'DetailSetting::Auto => false,'
+        Paquete = "redes-app"
+        Prueba = "the_light_is_on_by_itself_only_on_a_dedicated_card"
+        Que = "la luz del redisenio no se enciende sola en una tarjeta dedicada (F18-19)"
+    },
+    @{
+        Nombre = "luz-sin-lampara"
+        Archivo = "crates/redes-app/src/lighting.rs"
+        Patron = 'if let Some\(Lamp \{ at: \[x, y\], tone \}\) = lamp \{'
+        Reemplazo = 'if let Some(Lamp { at: [x, y], tone }) = None::<Lamp> {'
+        Paquete = "redes-app"
+        Prueba = "a_cool_light_always_and_a_warm_one_over_the_selection_in_its_tone"
+        Que = "no cuelga la luz calida sobre la seleccion (F18-20)"
+    },
+    @{
+        Nombre = "luz-severo-como-seleccion"
+        Archivo = "crates/redes-app/src/lighting.rs"
+        Patron = 'Tone::Severe => \[1\.0, 0\.34, 0\.28\]'
+        Reemplazo = 'Tone::Severe => [1.0, 0.66, 0.36]'
+        Paquete = "redes-app"
+        Prueba = "a_cool_light_always_and_a_warm_one_over_the_selection_in_its_tone"
+        Que = "un hallazgo grave no tine de rojo la luz (F18-20)"
+    },
+    @{
+        Nombre = "luz-panel-por-cada-fila"
+        Archivo = "crates/redes-app/src/lighting.rs"
+        Patron = 'out\.prims\.push\(panel_prim\(ins, scale\)\);\s+waiting_for_background = false;'
+        Reemplazo = 'out.prims.push(panel_prim(ins, scale));'
+        Paquete = "redes-app"
+        Prueba = "each_marked_panel_casts_from_its_background_and_text_is_lit_apart"
+        Que = "cada fila de un panel proyecta sombra, no solo su fondo (F18-19)"
+    },
+    @{
+        Nombre = "luz-texto-sale-de-su-capa"
+        Archivo = "crates/redes-app/src/lighting.rs"
+        Patron = 'if is_glyph\(ins\) && depth == 0 \{'
+        Reemplazo = 'if is_glyph(ins) {'
+        Paquete = "redes-app"
+        Prueba = "each_marked_panel_casts_from_its_background_and_text_is_lit_apart"
+        Que = "el texto de una capa aislada sale de ella al iluminarlo (F18-19)"
+    },
+    @{
+        Nombre = "luz-3d-codificado-en-hdr"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'srgb_blend\.unwrap_or_else\(\|\| target_needs_encoding\(format\)\)'
+        Reemplazo = 'target_needs_encoding(format)'
+        Paquete = "redes-app"
+        Prueba = "the_3d_pass_writes_the_lit_frame_linear"
+        Que = "el pase 3D escribe sRGB en el cuadro lineal de la luz y se ve lavado (F18-19)"
+    },
+    @{
+        Nombre = "halo-tono-mas-leve"
+        Archivo = "crates/redes-app/src/selection_glow.rs"
+        Patron = '\.map\(\|h\| h\.severidad\)\s+\.min\(\)'
+        Reemplazo = '.map(|h| h.severidad).max()'
+        Paquete = "redes-app"
+        Prueba = "the_light_takes_the_gravest_finding_of_the_selected_object"
+        Que = "el halo toma el hallazgo mas leve del objeto y no el mas grave (F18-20)"
+    },
+    @{
+        Nombre = "halo-luz-en-la-esquina"
+        Archivo = "crates/redes-app/src/selection_glow.rs"
+        Patron = 'at: \[\(r\[0\] \+ r\[2\] \* 0\.5\) \* scale'
+        Reemplazo = 'at: [r[0] * scale'
+        Paquete = "redes-app"
+        Prueba = "the_selection_glows_on_the_view_and_the_light_hangs_over_it"
+        Que = "la luz calida cuelga de la esquina del halo y no de su medio (F18-20)"
+    },
+    @{
+        Nombre = "etiqueta-cruza-anillo"
+        Archivo = "crates/redes-app/src/validacion.rs"
+        Patron = 'if !crosses \{'
+        Reemplazo = 'if true {'
+        Paquete = "redes-app"
+        Prueba = "a_label_on_the_ring_moves_off_it_sideways"
+        Que = "la etiqueta del objeto anillado vuelve a cruzar el anillo (F18-16d)"
+    },
+    @{
+        Nombre = "halo-tubo-largo-sin-anillo"
+        Archivo = "crates/redes-app/src/selection_glow.rs"
+        Patron = 'ringed\s+\.and_then\(shown\)'
+        Reemplazo = 'ringed.and_then(|_| None::<[f32; 2]>)'
+        Paquete = "redes-app"
+        Prueba = "a_long_pipe_glows_at_its_finding_s_ring"
+        Que = "un tubo largo pierde su halo cuando su medio queda fuera de la vista de su hallazgo (F18-20)"
     }
 )
 

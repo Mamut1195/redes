@@ -23,8 +23,5 @@ wgpu = { version = "~30.0.1", default-features = false }
 pollster = "1"
 # The search (Ctrl K) and the family filter are rune-kit comboboxes (F18-21).
 rune-kit = { path = "../../vendor/rune/crates/rune-kit" }
-
-# Solo para el prototipo de rediseño (`--example rediseno`): la luz de Rune. La app publicada no
-# la enlaza.
-[dev-dependencies]
+# The redesign's light over the 3D view and the interface (F18-19, F18-20, D88).
 rune-light = { path = "../../vendor/rune/crates/rune-light" }

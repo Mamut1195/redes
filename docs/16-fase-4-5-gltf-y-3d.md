@@ -1194,6 +1194,53 @@ planifica: ni tareas, ni fechas, ni duraciones, ni etapas deducidas.
   con IfcOpenShell, `exportar_ifc.rs` relee el `.ifc` de la demo con dos etapas: dos `IfcGroup` con
   2 y 1 objetos y `GlobalId` estables.
 
+## F18-19 y F18-20 — La luz del rediseño sobre el cuadro real (D88 h)
+
+El prototipo aprobado (`out/rediseno/`) se iluminaba con rune-light sobre un dibujo 2D de la vista.
+En la app la vista es el pase 3D con profundidad, así que el orden es: **3D primero, interfaz
+encima, luz al final**.
+
+- **Cuadro lineal.** Con la luz encendida, `Compositor3d` dibuja el pase 3D en un `Rgba16Float`
+  del tamaño de la ventana (`lighting::FrameLight`). Codifica a sRGB igual que la interfaz
+  (`scene_encodes` sigue a `Frame::srgb_blend`, no al formato: un `Rgba16Float` no es sRGB, pero
+  Rune mezcla en sRGB por omisión y escribe colores codificados). La interfaz se dibuja encima con
+  `LoadOp::Load` y los glifos de primer nivel en un segundo objetivo, para que rune-light los
+  ilumine sin bajarlos de su color de diseño (`TextPolicy`). Un pase propio (`lighting::Decode`)
+  quita el premultiplicado, decodifica a lineal y vuelve a premultiplicar las dos copias, porque
+  rune-light espera luz lineal; rune-light escribe el resultado (codificado) en el objetivo de la
+  ventana o de `--snap`.
+- **Luces.** Una fría y alta sobre la esquina de arriba a la izquierda y una cálida a 90 px
+  (de dispositivo, × escala) sobre el centro del halo de la selección (`selection_glow`, clave
+  `luz-seleccion`): acento sin hallazgo, ámbar con un aviso, rojo con uno grave de la última
+  validación. Ambiente 0,86 (oscuro) o 0,94 (claro), sin iluminación global.
+- **Paneles.** La barra de vidrio, la tarjeta del inspector y la leyenda llevan su `mark`; el fondo
+  de cada uno (el primer rectángulo de su tramo marcado) es un panel flotante que proyecta sombra
+  suave sobre la vista. Lo que contienen hereda la marca y no proyecta.
+- **Sin cambiar el modelo.** La luz solo sombrea píxeles que el pase ya escribió; la profundidad,
+  las cotas y la geometría de las piezas y del terreno son las de siempre.
+- **Intensidad.** La mitad de la del prototipo y escalada con el cuadrado de la escala (la
+  intensidad de rune-light es irradiancia 1 a 200 px de dispositivo), para que 1280 × 800 y
+  2560 × 1600 se vean igual; los paneles flotan 4–12 px (el prototipo, 10–26) para que la sombra
+  de la tarjeta no caiga sobre el perfil.
+- **Con el marco de RD-I7f (D91 a).** Conviven: las esquinas verdes dicen qué pieza está
+  seleccionada y cuánto ocupa; el halo y la luz cálida dicen dónde mirar y, con su tono, si tiene
+  un hallazgo. Ninguno sustituye al otro.
+- **Cuándo no.** La luz se enciende con el detalle **Alto** y, con **Automático**, solo en una
+  tarjeta dedicada (`lighting::wanted` con la clase del adaptador, leída una vez): en la integrada
+  de referencia cuesta 5,2 / 17,3 ms por cuadro a 1280 × 800 / 2560 × 1600, muy por encima de los
+  1–3 ms del ticket. Con **Medio**, **Bajo** o Automático en una integrada o en WARP el compositor dibuja como antes y suelta los objetivos de la luz. Con el pintor (`--cpu`, corte,
+  rayos X, explosión) la interfaz que pinta la vista recibe la misma luz encima.
+- **Coste.** `--banco-terreno gpu` mide, tras la órbita, pares alternos del pase 3D solo y con la
+  luz encima a la cámara del último cuadro, a 1280 × 800 y a 2560 × 1600 (`luz` en el informe;
+  cifras en docs/21 §4.36).
+- **Pruebas.** `lighting::tests` (cuándo se enciende; luz fría siempre y cálida en su tono; un
+  panel proyecta desde su fondo y el texto de una capa aislada se queda en ella; en WARP la luz
+  calienta y aclara el cuadro bajo la selección y lo tiñe de rojo con un hallazgo grave, y un
+  cuadro codificado en sRGB sale igual que uno lineal),
+  `selection_glow::tests` (el hallazgo más grave del objeto da el tono; el medio de un tubo; la
+  luz cuelga del centro del halo en la ventana a escala 2) y
+  `gpu3d::tests::the_3d_pass_writes_the_lit_frame_linear`.
+
 ## Estado final de las cinco fases
 
 | Fase | Estado |

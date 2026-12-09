@@ -753,6 +753,10 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
     if let Some(photo) = &p.ortofoto {
         report["ortofoto"] = orthophoto_report(photo, &compositor, o, stats.photo_frames_loading);
     }
+    report["luz"] = json!([
+        light_cost(&gpu, &mut compositor, &geom, &scene, TARGET_SIZE, o.frames)?,
+        light_cost(&gpu, &mut compositor, &geom, &scene, (2560, 1600), o.frames)?,
+    ]);
     if let Some(interval) = o.contours_m {
         report["curvas"] = json!({
             "intervalo_m": interval,
@@ -763,6 +767,103 @@ fn open_gpu(o: &Options) -> Result<Value, String> {
         });
     }
     Ok(report)
+}
+
+/// What the redesign's light adds to a frame of `size` device pixels (F18-19): the 3D pass into
+/// the light's HDR frame alone, then with the light over it (a warm light in the middle, the cool
+/// one and two floating panels, as the window), in alternating pairs at the last orbit's camera;
+/// medians of `frames` pairs, each waited for.
+fn light_cost(
+    gpu: &Gpu,
+    compositor: &mut crate::gpu3d::Compositor3d,
+    geom: &crate::gpu3d::Geometry,
+    scene: &api::escena::pase3d::Scene,
+    size: (u32, u32),
+    frames: usize,
+) -> Result<Value, String> {
+    use crate::lighting::{FrameLight, Lamp, Tone, lights};
+    let target = gpu
+        .device
+        .create_texture(&wgpu::TextureDescriptor {
+            label: Some("banco-luz-destino"),
+            size: wgpu::Extent3d {
+                width: size.0,
+                height: size.1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: gpu.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        })
+        .create_view(&Default::default());
+    compositor.set_srgb_blend(Some(true));
+    compositor.ensure(&gpu.device, &gpu.queue, size, crate::lighting::HDR);
+    compositor.upload_scene(&gpu.device, &gpu.queue, scene);
+    compositor.upload_plan(&gpu.queue, &geom.plan);
+    let mut light = FrameLight::default();
+    light.ensure(&gpu.device, &gpu.queue, None, size, gpu.format, true);
+    let (w, h) = (size.0 as f32, size.1 as f32);
+    let lamp = Lamp {
+        at: [w * 0.5, h * 0.5],
+        tone: Tone::Selection,
+    };
+    let scale = w / TARGET_SIZE.0 as f32;
+    let lit = lights(Some(lamp), true, scale);
+    let panels = [
+        rune_light::Prim::rect(w * 0.70, h * 0.05, w * 0.27, h * 0.8)
+            .radius(14.0 * scale)
+            .floating(10.0 * scale, 26.0 * scale),
+        rune_light::Prim::rect(w * 0.02, h * 0.02, w * 0.5, 40.0 * scale)
+            .radius(10.0 * scale)
+            .floating(10.0 * scale, 26.0 * scale),
+    ];
+    let mut plain = Vec::with_capacity(frames);
+    let mut with_light = Vec::with_capacity(frames);
+    for _ in 0..frames.max(1) {
+        for lit_frame in [false, true] {
+            let t0 = Instant::now();
+            let mut encoder = gpu.device.create_command_encoder(&Default::default());
+            if let Some(base) = light.base() {
+                compositor.draw_scene(
+                    &gpu.queue,
+                    &mut encoder,
+                    base,
+                    [0, 0, size.0, size.1],
+                    &geom.view_proj,
+                    &geom.plan,
+                );
+            }
+            if lit_frame {
+                light.light(
+                    &gpu.device,
+                    &gpu.queue,
+                    &mut encoder,
+                    &target,
+                    &crate::lighting::scene(&panels, &lit, true),
+                );
+            }
+            gpu.queue.submit([encoder.finish()]);
+            gpu.wait()?;
+            if lit_frame {
+                with_light.push(ms(t0));
+            } else {
+                plain.push(ms(t0));
+            }
+        }
+    }
+    compositor.set_srgb_blend(None);
+    let (plain_median, _) = median_p95(plain);
+    let (lit_median, lit_p95) = median_p95(with_light);
+    Ok(json!({
+        "px": [size.0, size.1],
+        "frame_sin_luz_mediana_ms": plain_median,
+        "frame_con_luz_mediana_ms": lit_median,
+        "frame_con_luz_p95_ms": lit_p95,
+        "luz_mediana_ms": lit_median - plain_median,
+    }))
 }
 
 /// The app's camera on the target size, `--cerca` times closer.

@@ -26,6 +26,7 @@ mod gpu3d;
 mod gpu_choice;
 mod inspector;
 mod keyboard;
+mod lighting;
 mod look;
 mod modelos;
 mod network_tree;
@@ -43,6 +44,7 @@ mod saving;
 mod scratch;
 mod search;
 mod section_view;
+mod selection_glow;
 mod sheet_link;
 mod sidebar;
 mod snapshot_scenes;
@@ -1877,8 +1879,9 @@ fn label_layer(s: &State) -> El {
     for et in &s.scene.contour_labels {
         capa = capa.child(contour_label(et));
     }
+    let ring = validacion::marker_centre(s);
     for et in s.scene.etiquetas.iter().take(28) {
-        capa = capa.children(object_label(et, view_room::clear_area(s.viewport)));
+        capa = capa.children(object_label(et, view_room::clear_area(s.viewport), ring));
     }
     capa
 }
@@ -1939,8 +1942,14 @@ fn contour_label(et: &api::escena::Etiqueta) -> El {
         )
 }
 
-fn object_label(et: &api::escena::Etiqueta, clear: [f32; 4]) -> Option<El> {
-    let [x, y] = label_origin(et.pos, object_label_size(&et.texto), clear)?;
+/// An object's label, off the finding's `ring` when there is one.
+fn object_label(et: &api::escena::Etiqueta, clear: [f32; 4], ring: Option<[f32; 2]>) -> Option<El> {
+    let size = object_label_size(&et.texto);
+    let origin = label_origin(et.pos, size, clear)?;
+    let [x, y] = match ring {
+        Some(centre) => validacion::off_the_ring(origin, size, centre, clear),
+        None => origin,
+    };
     let color_txt = if et.seleccion {
         pal::approved()
     } else {
@@ -1986,7 +1995,7 @@ fn viewport(s: &State) -> El {
         })
         .child(stage(s))
         .children(look::over_the_view(|| over_the_canvas(s)))
-        .child(inspector::card(s))
+        .child(inspector::card(s).mark(lighting::mark::INSPECTOR))
         .children(s.actions.outcome.as_ref().map(|o| {
             el().pin(
                 None,
@@ -1999,13 +2008,16 @@ fn viewport(s: &State) -> El {
         }))
 }
 
-/// What is drawn on the view itself: the labels and the finding's ring, the legend, the warning
-/// without a GPU and the bar of keys (F18-16).
+/// What is drawn on the view itself: the selection's glow (F18-20), the labels and the finding's
+/// ring, the legend, the warning without a GPU and the bar of keys (F18-16).
 fn over_the_canvas(s: &State) -> Vec<El> {
-    let mut over = vec![label_layer(s).children(validacion::marker(s))];
+    let glow = el()
+        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+        .children(selection_glow::glow(s));
+    let mut over = vec![glow, label_layer(s).children(validacion::marker(s))];
     over.extend(view_legend(s));
     over.extend(s.no_gpu_warning().map(no_gpu_banner));
-    over.push(ribbon::glass_bar(s));
+    over.push(ribbon::glass_bar(s).mark(lighting::mark::GLASS_BAR));
     over
 }
 
@@ -2860,6 +2872,7 @@ fn smoothing_legend(s: &State) -> Option<El> {
 
 fn legend_panel(content: El) -> El {
     col()
+        .mark(lighting::mark::LEGEND)
         .pin(Some(10.0), None, None, Some(10.0))
         .padding(6.0)
         .gap(4.0)

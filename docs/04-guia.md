@@ -282,8 +282,20 @@ vistas y los modos más usados: **Planta**, **Isométrica**, **Perfil** · **Foc
 **Rayos X**, **Explosión**; cada tecla es el botón de la pestaña **Vista** con la misma clave y llama
 a su función, y la que está en vigor va encendida. Lo que se dibuja sobre la vista (la barra, la
 leyenda, las etiquetas, el anillo de un hallazgo) lleva los colores del tema oscuro también en el
-claro, porque la vista sigue oscura (F18-14c). La luz de rune-light (F18-19, F18-20) llega en su
-ticket.
+claro, porque la vista sigue oscura (F18-14c).
+
+**La luz** (F18-19, F18-20, D88 h). La vista y la interfaz se dibujan en un cuadro lineal y
+rune-light las ilumina como en el prototipo: una luz fría tenue sobre la ventana, una cálida
+colgada sobre la selección y la sombra suave de la barra de vidrio, la tarjeta del inspector y la
+leyenda sobre la vista. Alrededor de lo seleccionado hay un **halo** y un anillo en el color del
+acento; si la última validación encontró al objeto incumpliendo, el halo y la luz van en **ámbar**
+(aviso) o **rojo** (grave). La luz solo sombrea lo que el pase ya dibujó: no cambia ninguna cota ni
+la geometría. La luz se enciende sola en una tarjeta dedicada; en una integrada (donde costaría
+5–17 ms por cuadro) hay que pedirla con el detalle **Alto** (`REDES_DETALLE=alto`). Con **Medio**
+o **Bajo** se apaga y el cuadro se dibuja como antes; el halo sigue diciendo dónde está la
+selección. Con `--cpu` el pintor recibe la misma
+luz encima. En `--scene validar` la etiqueta del objeto anillado se aparta del anillo, a su derecha
+(o a su izquierda junto al borde, F18-16d).
 
 El **inspector** es una tarjeta que flota sobre la derecha de la vista (F18-17), con el tema de la
 ventana: arriba, si la última validación encontró al objeto incumpliendo, la tarjeta del

@@ -165,7 +165,7 @@ fn node_height(p: &Project, n: &redes_core::api::Node) -> f64 {
         .map_or(n.z_invert, |q| q.z)
 }
 /// Screen point of a place in UTM, with the same vertical exaggeration the scene uses.
-fn on_screen(p: &Project, cam: &Camera, at: P3) -> Option<[f32; 2]> {
+pub(crate) fn on_screen(p: &Project, cam: &Camera, at: P3) -> Option<[f32; 2]> {
     let zr = cam.target[2];
     cam.project([
         at.x - p.origin.x,
@@ -178,19 +178,47 @@ fn on_screen(p: &Project, cam: &Camera, at: P3) -> Option<[f32; 2]> {
 /// piece seen up close, small enough not to hide its neighbours.
 pub const MARKER_PX: f32 = 46.0;
 
+/// Where the chosen finding's ring is on the canvas, in points, when it is drawn: in the part no
+/// panel covers.
+pub fn marker_centre(s: &State) -> Option<[f32; 2]> {
+    let marker = s.validacion.marker.as_ref()?;
+    let xy = on_screen(&s.project, &s.cam, marker.at)?;
+    crate::view_room::is_clear(xy, crate::view_room::clear_area(s.viewport)).then_some(xy)
+}
+
+/// A label box at `origin` of `size` moved sideways off the ring at `centre` (F18-16d: the
+/// label of the ringed object was drawn across the ring): to the ring's right, or to its left
+/// when the right side has no room in `clear`.
+pub fn off_the_ring(
+    origin: [f32; 2],
+    size: [f32; 2],
+    centre: [f32; 2],
+    clear: [f32; 4],
+) -> [f32; 2] {
+    let r = MARKER_PX * 0.5 + 4.0;
+    let crosses = origin[0] < centre[0] + r
+        && origin[0] + size[0] > centre[0] - r
+        && origin[1] < centre[1] + r
+        && origin[1] + size[1] > centre[1] - r;
+    if !crosses {
+        return origin;
+    }
+    let right = centre[0] + r;
+    let x = if right + size[0] <= clear[0] + clear[2] {
+        right
+    } else {
+        centre[0] - r - size[0]
+    };
+    [x, origin[1]]
+}
+
 /// The ring around the chosen finding, laid over the view (CPU painter and 3D pass alike), so it
 /// shows through the ground and through the piece it points at. What the finding says is in the
 /// inspector's card (F18-17), not over the view where it hid the network; nothing under a panel.
 pub fn marker(s: &State) -> Vec<El> {
-    let Some(marker) = s.validacion.marker.as_ref() else {
+    let Some([x, y]) = marker_centre(s) else {
         return Vec::new();
     };
-    let Some([x, y]) = on_screen(&s.project, &s.cam, marker.at) else {
-        return Vec::new();
-    };
-    if !crate::view_room::is_clear([x, y], crate::view_room::clear_area(s.viewport)) {
-        return Vec::new();
-    }
     let ring = |key: &'static str, size: f32, width: f32, colour: rune::Color| {
         el().key(key)
             .absolute(x - size * 0.5, y - size * 0.5)
@@ -681,6 +709,35 @@ mod tests {
         assert!(
             (x - middle[0]).abs() < 2.0 && (y - middle[1]).abs() < 2.0,
             "ring ({x}, {y}), middle {middle:?}"
+        );
+    }
+
+    /// F18-16d: in `--scene validar` the ringed object's label went across the ring; it now
+    /// starts past the ring's right side, or ends before its left one near the view's edge.
+    #[test]
+    fn a_label_on_the_ring_moves_off_it_sideways() {
+        let clear = [0.0, 0.0, 800.0, 600.0];
+        let centre = [400.0, 300.0];
+        let size = [120.0, 16.0];
+        let r = MARKER_PX * 0.5 + 4.0;
+        assert_eq!(
+            off_the_ring([408.0, 294.0], size, centre, clear),
+            [400.0 + r, 294.0]
+        );
+        let near_edge = [760.0, 300.0];
+        assert_eq!(
+            off_the_ring([700.0, 294.0], size, near_edge, clear),
+            [760.0 - r - 120.0, 294.0]
+        );
+        assert_eq!(
+            off_the_ring([100.0, 294.0], size, centre, clear),
+            [100.0, 294.0],
+            "a label away from the ring stays"
+        );
+        assert_eq!(
+            off_the_ring([408.0, 340.0], size, centre, clear),
+            [408.0, 340.0],
+            "nor one below it"
         );
     }
 

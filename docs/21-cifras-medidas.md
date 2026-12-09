@@ -1210,6 +1210,26 @@ suelo bajo la vista: las laderas a los lados del primer plano pasan del nivel 1 
 (un recorte 1:1 del GeoTIFF se ve igual de suave) estirada por la ladera y la exageración. La
 pasada por los 1,19 M triángulos para `TileHeights` no se nota en el tiempo de la captura
 (1,2–1,8 s antes y 1,3–1,5 s después, con la máquina cargada).
+### 4.36 La luz del rediseño (F18-19, F18-20)
+
+`--banco-terreno gpu` (terreno de 1 M de puntos y la red en peine de 20k tramos, release, 09/12)
+mide tras la órbita pares alternos a la cámara del último cuadro: el pase 3D solo sobre el
+`Rgba16Float` de la luz, y el mismo pase más la decodificación a lineal y rune-light con la lámpara
+en el centro y dos paneles (`luz` en el informe). Mediana de 60 pares; «+ luz» es la diferencia.
+
+| Adaptador | 1280 × 800: sin luz / con luz (p95) / + luz | 2560 × 1600: sin luz / con luz (p95) / + luz |
+|---|---|---|
+| AMD Radeon integrada (Vulkan; la de referencia) | 2,86 / 8,10 (12,2) / **+5,2 ms** | 2,82 / 20,1 (23,9) / **+17,3 ms** |
+| AMD, segunda pasada | 2,80 / 7,99 (17,8) / +5,2 ms | — |
+| NVIDIA RTX 3060 Laptop (Vulkan) | 0,84 / 1,26 (1,37) / **+0,42 ms** | 0,95 / 2,38 (2,58) / **+1,44 ms** |
+| NVIDIA, otras dos pasadas | 0,82 / 1,25 (1,37) / +0,43 ms · 0,83 / 1,23 (1,47) / +0,41 ms | — |
+
+En la NVIDIA la luz cabe en los 1–3 ms del ticket; en la integrada de referencia no: cuesta lo que
+recorre rune-light por píxel (4 M de píxeles a 2560 × 1600). Por eso con el detalle **Automático**
+solo se enciende en una tarjeta dedicada, y en una integrada hay que pedirla con **Alto** (D88 h3).
+La órbita del banco no lleva luz (13,9 ms de mediana en la AMD y 3,0 ms en la NVIDIA en esta
+pasada); en la segunda pasada de cada tarjeta solo se leyó el par de 1280 × 800.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

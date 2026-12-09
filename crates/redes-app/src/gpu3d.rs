@@ -28,7 +28,7 @@ use rune::compose::{Compositor, Frame};
 use rune::render::EffectSite;
 
 use crate::contour_gpu::ContourTiles;
-use crate::detail::TerrainDetail;
+use crate::detail::{DeviceClass, TerrainDetail};
 use crate::ortho_gpu::{self, PhotoTiles};
 use crate::surface_gpu::{SurfaceDraw, SurfaceFrame, SurfaceTiles};
 use crate::terrain_gpu::{self, Streaming, SurfaceRef, TerrainTiles};
@@ -755,6 +755,13 @@ pub struct Compositor3d {
     /// The terrain's vertical exaggeration and look, as the shader reads them.
     terrain_uniform: [f32; 4 + GPU_UNIFORM_FLOATS],
     adapter_just_found: bool,
+    /// The redesign's light over the frame (F18-19, F18-20).
+    light: crate::lighting::FrameLight,
+    /// The frame's encoding as Rune blends it (`Frame::srgb_blend`); `None` outside a window
+    /// frame (the bench, the tests): then the target's format says.
+    srgb_blend: Option<bool>,
+    /// The card's class, read once: the light is on by itself only on a dedicated one.
+    light_class: Option<DeviceClass>,
 }
 
 /// Bytes of the shared uniform: matrix, light, exaggeration, the terrain's look, the works window
@@ -845,11 +852,20 @@ impl Compositor3d {
             waiting_for_pyramid: false,
             terrain_uniform: [0.0; 4 + GPU_UNIFORM_FLOATS],
             adapter_just_found: false,
+            light: crate::lighting::FrameLight::default(),
+            srgb_blend: None,
+            light_class: None,
         }
     }
 
     pub fn set_streaming(&mut self, streaming: Streaming) {
         self.streaming = streaming;
+    }
+
+    /// How the target blends (Frame::srgb_blend) for a pass drawn outside a window frame: the
+    /// bench draws into the light's linear frame (F18-19).
+    pub(crate) fn set_srgb_blend(&mut self, srgb_blend: Option<bool>) {
+        self.srgb_blend = srgb_blend;
     }
 
     /// The window's scale: device pixels per layout point.
@@ -1349,8 +1365,9 @@ impl Compositor<crate::State> for Compositor3d {
     fn render(&mut self, f: &mut Frame<'_, crate::State>) {
         let (device, queue, size, format) = (f.device, f.queue, f.size, f.format);
         self.adapter_just_found = f.rt.state.on_gpu_frame(device, f.dt);
+        let lit = self.prepare_light(f);
         if !f.rt.state.draws_on_gpu() {
-            f.draw_ui();
+            self.draw_ui(f, lit);
             return;
         }
         Self::apply_device_budget(f);
@@ -1358,14 +1375,19 @@ impl Compositor<crate::State> for Compositor3d {
         // de la escena viene solo si hay una generación nueva que subir (F14-03).
         let geom = f.rt.state.geom.clone();
         let Ok(snap) = geom.lock().map(|g| g.take(self.uploaded_generation)) else {
-            f.draw_ui();
+            self.draw_ui(f, lit);
             return;
         };
         if snap.generation == 0 {
-            f.draw_ui();
+            self.draw_ui(f, lit);
             return;
         }
-        self.ensure(device, queue, size, format);
+        self.ensure(
+            device,
+            queue,
+            size,
+            if lit { crate::lighting::HDR } else { format },
+        );
         if let Some(scene) = &snap.upload {
             self.upload_scene(device, queue, scene);
             self.uploaded_generation = snap.generation;
@@ -1401,7 +1423,7 @@ impl Compositor<crate::State> for Compositor3d {
             f.rt.state.refresh_contour_labels();
         }
         if self.resources.is_none() {
-            f.draw_ui();
+            self.draw_ui(f, lit);
             return;
         }
 
@@ -1421,14 +1443,21 @@ impl Compositor<crate::State> for Compositor3d {
         );
         let vw = vw.min(size.0.saturating_sub(vx)).max(1);
         let vh = vh.min(size.1.saturating_sub(vy)).max(1);
+        let scene_target = match self.light.base() {
+            Some(base) if lit => base,
+            _ => f.target,
+        };
         self.draw_scene(
             queue,
             f.encoder,
-            f.target,
+            scene_target,
             [vx, vy, vw, vh],
             &snap.view_proj,
             &snap.plan,
         );
+        if lit && self.lit_ui(f, false) {
+            return;
+        }
 
         // La interfaz se dibuja encima, reabriendo el pase sin limpiar el color.
         let count = f.rt.instances.len() as u32;
@@ -1472,6 +1501,89 @@ impl Compositor<crate::State> for Compositor3d {
 }
 
 impl Compositor3d {
+    /// Whether this frame is lit (F18-19), with the light's targets made for it or let go.
+    fn prepare_light(&mut self, f: &mut Frame<'_, crate::State>) -> bool {
+        let srgb_blend = f.srgb_blend();
+        self.srgb_blend = Some(srgb_blend);
+        let class = *self
+            .light_class
+            .get_or_insert_with(|| DeviceClass::of(f.device.adapter_info().device_type));
+        let lit = crate::lighting::wanted(f.rt.state.detail.setting(), class);
+        if lit {
+            f.ui.add_format(f.device, crate::lighting::HDR);
+            self.light.ensure(
+                f.device,
+                f.queue,
+                Some(f.device_key()),
+                f.size,
+                f.format,
+                srgb_blend,
+            );
+        } else {
+            self.light.release();
+        }
+        lit
+    }
+
+    /// The interface alone (the painter, or nothing to draw in 3D yet), lit when the frame is.
+    fn draw_ui(&mut self, f: &mut Frame<'_, crate::State>, lit: bool) {
+        if !(lit && self.lit_ui(f, true)) {
+            f.draw_ui();
+        }
+    }
+
+    /// The interface over the light's base (cleared first with `clear_base`, else over the 3D
+    /// pass already in it), the text apart, and the light into the target. False when nothing
+    /// was recorded into the target.
+    fn lit_ui(&mut self, f: &mut Frame<'_, crate::State>, clear_base: bool) -> bool {
+        let scale = f.rt.env.scale.max(0.1);
+        let parts = crate::lighting::split(&f.rt.instances, &f.rt.marks, scale);
+        let (Some(base), Some(text)) = (self.light.base(), self.light.text()) else {
+            return false;
+        };
+        let ranges = f.ui.prepare_lists(
+            f.device,
+            f.queue,
+            &mut f.rt.text.atlas,
+            &[&parts.base, &parts.text],
+            f.size,
+        );
+        f.ui.encode_layers(f.encoder);
+        let load = if clear_base {
+            let [r, g, b, a] = f.rt.clear_color().map(f64::from);
+            wgpu::LoadOp::Clear(wgpu::Color { r, g, b, a })
+        } else {
+            wgpu::LoadOp::Load
+        };
+        let mut no_effects = |_: rune::render::EffectPhase<'_, '_>, _: &EffectSite<'_>| {};
+        f.ui.draw_target_range_with(
+            f.encoder,
+            base,
+            crate::lighting::HDR,
+            load,
+            ranges[0].clone(),
+            &mut no_effects,
+        );
+        f.ui.draw_target_range_with(
+            f.encoder,
+            text,
+            crate::lighting::HDR,
+            wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+            ranges[1].clone(),
+            &mut no_effects,
+        );
+        let dark = f.rt.state.look(f.rt.env.system_dark).theme == crate::look::Theme::Dark;
+        let lamp = crate::selection_glow::lamp(f.rt, scale);
+        let lights = crate::lighting::lights(lamp, dark, scale);
+        self.light.light(
+            f.device,
+            f.queue,
+            f.encoder,
+            f.target,
+            &crate::lighting::scene(&parts.prims, &lights, dark),
+        )
+    }
+
     /// The depth pass over `viewport` (x, y, width, height in device pixels) of `target`. Shared
     /// by the window and the headless terrain bench (F21-00), so the bench times this very pass.
     pub(crate) fn draw_scene(
@@ -1490,7 +1602,7 @@ impl Compositor3d {
         let mut uniform = [0f32; UNIFORM_BYTES as usize / 4];
         uniform[..16].copy_from_slice(view_proj);
         uniform[16..19].copy_from_slice(&[0.45, 0.52, 0.72]);
-        let encode = target_needs_encoding(r.format);
+        let encode = scene_encodes(self.srgb_blend, r.format);
         uniform[19] = if encode { 1.0 } else { 0.0 };
         uniform[20..WINDOW_SLOT].copy_from_slice(&self.terrain_uniform);
         if let Some((mask, _)) = &r.works {
@@ -1514,7 +1626,7 @@ impl Compositor3d {
             1.0,
         ]);
         queue.write_buffer(&r.uniform, 0, bytemap(&uniform));
-        let [cr, cg, cb] = clear_colour(r.format);
+        let [cr, cg, cb] = clear_colour(encode);
 
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("redes-3d"),
@@ -1617,17 +1729,24 @@ fn surface_cache_budget(max_buffer: u64, visible_surfaces: usize) -> u64 {
 /// with it and the 3D pass clears to it.
 pub const CANVAS_BACKGROUND: [f32; 3] = [0.050, 0.055, 0.066];
 
+/// Whether the 3D pass writes sRGB-encoded values: as the frame blends (srgb_blend) when it is
+/// drawn in a window frame, so the lit HDR frame (linear) takes linear values (F18-19); else as
+/// the target's format says.
+fn scene_encodes(srgb_blend: Option<bool>, format: wgpu::TextureFormat) -> bool {
+    srgb_blend.unwrap_or_else(|| target_needs_encoding(format))
+}
+
 /// A non-sRGB view takes sRGB-encoded values (Rune's sRGB blending); an `*Srgb` one encodes on
 /// write.
 fn target_needs_encoding(format: wgpu::TextureFormat) -> bool {
     !format.is_srgb()
 }
 
-/// The clear colour for `format`: wgpu writes it as given into a non-sRGB view.
-fn clear_colour(format: wgpu::TextureFormat) -> [f64; 3] {
+/// The clear colour for a target that takes `encoded` values: wgpu writes it as given.
+fn clear_colour(encoded: bool) -> [f64; 3] {
     CANVAS_BACKGROUND.map(|c| {
         let c = f64::from(c);
-        if target_needs_encoding(format) {
+        if encoded {
             f64::from(rune::color::srgb_encode(c as f32))
         } else {
             c
@@ -2034,6 +2153,27 @@ mod tests {
     const MB: u64 = 1024 * 1024;
     use redes_core::api::escena::Layers;
     use redes_core::api::escena::pase3d::{GPU_BUDGET, Scene};
+
+    /// F18-19: the lit frame is linear HDR; the 3D pass writes it linear like the interface over
+    /// it, not sRGB-encoded as a non-sRGB format alone would say. Without a frame (the bench) the
+    /// format still decides.
+    #[test]
+    fn the_3d_pass_writes_the_lit_frame_linear() {
+        use super::scene_encodes;
+        let hdr = crate::lighting::HDR;
+        assert!(!scene_encodes(Some(false), hdr));
+        assert!(scene_encodes(Some(true), wgpu::TextureFormat::Bgra8Unorm));
+        assert!(!scene_encodes(
+            Some(false),
+            wgpu::TextureFormat::Bgra8UnormSrgb
+        ));
+        assert!(scene_encodes(None, wgpu::TextureFormat::Rgba8Unorm));
+        assert!(!scene_encodes(None, wgpu::TextureFormat::Rgba8UnormSrgb));
+        assert_eq!(
+            super::clear_colour(false),
+            super::CANVAS_BACKGROUND.map(f64::from)
+        );
+    }
 
     /// The budget comes from the device (P0): with `max_buffer_size` = 256 MB no buffer goes
     /// over 256 MB, and a scene over that budget is trimmed with a warning. The budget used to be
