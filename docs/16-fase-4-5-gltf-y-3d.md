@@ -999,6 +999,10 @@ arman las láminas en AutoCAD, sin cajetín.
 - **Capas** `<AP|SAN|PLU|COMB|COM>_<familia>_<ESTADO>` (nodos) y `…_<familia>_DN<dn>_<ESTADO>`
   (tramos con DN declarado), con el color ACI del sistema; rótulos en `<sistema>_ROTULOS` con su
   tono claro; `CURVAS_MAESTRAS`, `CURVAS_INTERMEDIAS`, `CURVAS_ROTULOS` y `LEVANTAMIENTO_BORDE`.
+  Cada nombre pasa por `export::r12::SymbolNames` (F19-06, D94): mayúsculas sin tildes, solo
+  `A–Z 0–9 $ - _` y ≤ 31 caracteres, acortado sin palabras de relleno y recortando las palabras
+  más largas sin cifras (`AP_TB_TUBE_AGUA_POTA_DN200_PEND`), con 4 cifras de hash si aun así no
+  cabe o choca; lo mismo en `exportar dxf` (capa y bloque de nodo) y `exportar perfiles`.
 - **Bloques** de geometría unitaria en la capa 0 (toman la capa del `INSERT`): `REDES_POZO`,
   `REDES_VALVULA`, `REDES_HIDRANTE`, `REDES_UNIDAD`, `REDES_NODO`. La familia elige el símbolo por
   `Family` (`PlanSymbol::of`). El pozo se escala a su diámetro interior declarado, la unidad de
@@ -1016,8 +1020,9 @@ arman las láminas en AutoCAD, sin cajetín.
 - **Pruebas**: `export::plan_view::tests` (Z = 0 en todo, capas por red/familia/DN/estado, bloques
   por familia, huella de una unidad de planta, rótulos solo con lo declarado, colocación libre antes
   que apretada, bordes, alcance) y contrato con el binario en `redes-cli/tests/planta.rs` (capas de
-  la tabla, bloques insertados, textos con su estilo, Z = 0 y negativas) y `esquema.rs`. Abrirlo en
-  AutoCAD/BricsCAD es F18-09.
+  la tabla, bloques insertados, textos con su estilo, Z = 0 y negativas) y `esquema.rs`. El
+  validador R12 de `redes-cli/tests/r12` (F19-06) pasa por la planta, el DXF de ida y vuelta y los
+  perfiles de `cadena` y `ciudad` (`dxf_r12.rs`). Abrirlo en AutoCAD/BricsCAD es F18-09.
 
 ## F19-05 — Perfiles longitudinales en DXF (D73)
 
@@ -1063,8 +1068,23 @@ con `tools/blender/build_scene.py` (contrato `build_scene.escena.json`, lanzado 
 - **Qué lee.** El proyecto y su biblioteca por el puerto `Storage` (la CLI le da `DiskStorage`): el
   núcleo no abre archivos ni lanza Blender. El mismo proyecto da el mismo texto byte a byte
   (`BTreeMap` en todo, números redondeados a 0,1 mm, ángulos a 1e-6°).
-- **Coordenadas.** Como el visor: E y N menos el origen en `f64` (docs/15) y la cota absoluta en Z.
-  El origen, el CRS, el datum vertical y la procedencia son propiedades de la escena.
+- **Coordenadas.** E y N menos el origen en `f64` (docs/15) y, desde F19-01c (D95), la cota menos
+  un origen de cota: el metro entero bajo el punto más bajo de la caja de la red (`LocalCoordinates`,
+  `blender_scene/local_view.rs`), restado al final a objetos, terreno, ejes, cámaras y vista
+  (`SceneDoc::lower_heights`). El texto lo lleva en `coordenadas_locales` (`origen` [E, N, Z],
+  `aviso`, `rotulo`); las propiedades `redes_*` de los objetos guardan las cotas reales. El origen,
+  el CRS, el datum vertical y la procedencia son propiedades de la escena (`redes_origen` =
+  [E, N, Z], `redes_origen_z`, `redes_coordenadas` con el aviso), que además escribe el texto
+  `LEEME` (abierto en los editores de texto) y un vacío «Coordenadas locales: …» en «cámaras y luz»;
+  el sobre de la CLI trae `origen` y `W_ESCENA_COTA_LOCAL`. La escena del IFC
+  (`blender_scene_whole_terrain`) no resta la cota ni lleva `coordenadas_locales` ni `vista`.
+- **Vista al abrir (F19-01c).** `vista` en el texto (objetivo en el centro de la caja, posición
+  desde la dirección iso a la distancia que la abarca con 50 mm, recorte 0,1 m a distancia + 1,5
+  diagonales) y `build_scene.py` la aplica a toda `SpaceView3D` de todas las pantallas
+  (`lens`, `clip_start`, `clip_end`, `region_3d` en perspectiva). Sin ella el `.blend` guardaba las
+  vistas de fábrica, mirando al origen con 1000 m de recorte, y la red de 3 000 m no se veía.
+  `redes-cli/tests/fixtures/blender_vista/comprobar_vista.py` relee el `.blend` con Blender y dice,
+  por vista, el recorte y si el centro de la red cae dentro de su cono.
 - **Piezas.** Un nodo con su `.glb` va con `model_placement` (giro y cota de su z = 0); un tramo con
   segmento horneado, con un vacío por segmento comercial que estira, inclina y gira como
   `LaidPiece::place` (`escala_x`, `inclinacion_deg` sobre −Y, `giro_deg` sobre Z), y solo el cuerpo

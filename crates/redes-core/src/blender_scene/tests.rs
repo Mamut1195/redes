@@ -120,7 +120,7 @@ fn the_origin_is_kept_and_positions_are_local() {
     let at = &object(&doc, &n.code)["ubicacion"];
     assert_eq!(at[0], round_to(n.pos.x - p.origin.x, 1e4));
     assert_eq!(at[1], round_to(n.pos.y - p.origin.y, 1e4));
-    assert_eq!(at[2], round_to(n.z_invert, 1e4));
+    assert_eq!(at[2], round_to(n.z_invert - height_origin(&doc), 1e4));
     let t = p.terrain.as_ref().unwrap();
     let vertices = doc["terreno"]["vertices"].as_array().unwrap();
     assert_eq!(vertices.len(), t.points.len() * 3);
@@ -205,7 +205,10 @@ fn a_baked_piece_is_placed_like_the_viewer_places_it() {
     let o = object(&doc, &n.code);
     assert_eq!(o["dibujo"], json!({"tipo": "pieza", "pieza": "pozo-cubo"}));
     let at = model_placement(&p, &p.nodes[i], &library.piezas[0]);
-    assert_eq!(o["ubicacion"][2], round_to(at.base_m, 1e4));
+    assert_eq!(
+        o["ubicacion"][2],
+        round_to(at.base_m - height_origin(&doc), 1e4)
+    );
     assert_eq!(o["giro_deg"], round_to(at.rotation_deg, 1e6));
     assert_eq!(o["propiedades"]["redes_dibujo"], "pieza horneada pozo-cubo");
     assert!(o["propiedades"].get("redes_respaldo").is_none());
@@ -353,9 +356,10 @@ fn the_iso_camera_frames_the_network_not_the_terrain() {
     let p = demo_on_a_wide_survey();
     let (doc, _) = scene(&p, &BlenderSceneRequest::default(), &MemoryStorage::new());
     let iso = camera(&doc, "iso");
+    let z0 = height_origin(&doc);
     let mut widest: f64 = 0.0;
     for n in p.nodes.iter().filter(|n| !n.deleted) {
-        let q = [n.pos.x - p.origin.x, n.pos.y - p.origin.y, n.z_invert];
+        let q = [n.pos.x - p.origin.x, n.pos.y - p.origin.y, n.z_invert - z0];
         let [x, y] = in_picture(iso, q);
         assert!(x.abs() <= 1.0 && y.abs() <= 1.0, "{} out: {x} {y}", n.code);
         widest = widest.max(x.abs()).max(y.abs());
@@ -363,7 +367,7 @@ fn the_iso_camera_frames_the_network_not_the_terrain() {
     assert!(widest > 0.6, "the network fills the picture: {widest}");
     let t = p.terrain.as_ref().unwrap();
     let outside = t.points.iter().any(|s| {
-        let [x, y] = in_picture(iso, [s.e - p.origin.x, s.n - p.origin.y, s.z]);
+        let [x, y] = in_picture(iso, [s.e - p.origin.x, s.n - p.origin.y, s.z - z0]);
         x.abs() > 1.0 || y.abs() > 1.0
     });
     assert!(outside, "the iso camera frames the survey, not the network");
@@ -542,4 +546,96 @@ fn a_material_is_the_declared_one_or_none() {
                 .contains(&o["material"])
         );
     }
+}
+
+fn height_origin(doc: &Json) -> f64 {
+    doc["coordenadas_locales"]["origen"][2].as_f64().unwrap()
+}
+
+/// F19-01c (D95): the scene's heights start at the whole metre under the network, said in the
+/// scene, its properties and its notice; the data keep the true heights.
+#[test]
+fn the_scene_takes_away_a_declared_height_origin() {
+    let p = demo();
+    let (doc, _) = scene(&p, &BlenderSceneRequest::default(), &MemoryStorage::new());
+    let z0 = height_origin(&doc);
+    assert!(z0 > 1000.0, "the demo is in the mountains: {z0}");
+    assert_eq!(z0, z0.floor());
+    let lowest = doc["objetos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["ubicacion"][2].as_f64().unwrap())
+        .fold(f64::INFINITY, f64::min);
+    assert!(
+        (0.0..10.0).contains(&lowest),
+        "the lowest object at {lowest}"
+    );
+    let local = &doc["coordenadas_locales"];
+    assert_eq!(local["origen"], json!([p.origin.x, p.origin.y, z0]));
+    assert!(
+        local["aviso"]
+            .as_str()
+            .unwrap()
+            .contains(&format!("cota − {z0} m"))
+    );
+    assert!(local["rotulo"].as_str().unwrap().len() <= 63);
+    assert_eq!(doc["propiedades"]["redes_origen_z"], format!("{z0}"));
+    assert_eq!(doc["propiedades"]["redes_coordenadas"], local["aviso"]);
+    let n = first_manhole(&p);
+    assert_eq!(
+        object(&doc, &n.code)["propiedades"]["redes_atributo_cota_solera"],
+        json!(crate::object_sheet::elevation(n.z_invert)),
+        "the data keep the true height"
+    );
+    let zs = doc["terreno"]["vertices"].as_array().unwrap();
+    let t = p.terrain.as_ref().unwrap();
+    assert_eq!(zs[2], round_to(round_to(t.points[0].z, 1e3) - z0, 1e4));
+}
+
+/// F19-01c: the `.blend` opens on the network: the view looks at the centre of its box from the
+/// iso direction, with a 50 mm lens, clipped from 0.1 m to past one and a half diagonals.
+#[test]
+fn the_view_opens_on_the_network_and_clips_to_its_size() {
+    let p = demo();
+    let (doc, _) = scene(&p, &BlenderSceneRequest::default(), &MemoryStorage::new());
+    let view = &doc["vista"];
+    assert_eq!(view["objetivo"], camera(&doc, "iso")["objetivo"]);
+    assert_eq!(view["lente_mm"], 50.0);
+    assert_eq!(view["recorte_inicio"], 0.1);
+    let target = xyz(&view["objetivo"]);
+    let back = [0, 1, 2].map(|k| xyz(&view["posicion"])[k] - target[k]);
+    let distance = dot(back, back).sqrt();
+    assert!((dot(unit(back), unit(ISO_DIRECTION)) - 1.0).abs() < 1e-6);
+    let at = |o: &Json| xyz(&o["ubicacion"]);
+    let objects: Vec<[f64; 3]> = doc["objetos"].as_array().unwrap().iter().map(at).collect();
+    let span = |k: usize| {
+        let v = objects.iter().map(|q| q[k]);
+        v.clone().fold(f64::NEG_INFINITY, f64::max) - v.fold(f64::INFINITY, f64::min)
+    };
+    let diagonal = (span(0).powi(2) + span(1).powi(2) + span(2).powi(2)).sqrt();
+    let clip_end = view["recorte_fin"].as_f64().unwrap();
+    assert!(
+        clip_end >= distance + 1.5 * diagonal,
+        "{clip_end} vs {distance} + 1.5 × {diagonal}"
+    );
+    assert!(distance > 0.5 * diagonal, "{distance} holds {diagonal}");
+    assert!(target[2].abs() < 500.0, "near Z = 0: {}", target[2]);
+}
+
+/// D95 does not reach the IFC: its scene keeps absolute heights and carries no local origin.
+#[test]
+fn the_ifc_scene_keeps_absolute_heights() {
+    let p = demo();
+    let s = blender_scene_whole_terrain(&p, &BlenderSceneRequest::default(), &MemoryStorage::new())
+        .unwrap();
+    assert!(s.local.is_none());
+    let doc: Json = serde_json::from_str(&s.text).unwrap();
+    assert!(doc.get("coordenadas_locales").is_none() && doc.get("vista").is_none());
+    assert!(doc["propiedades"].get("redes_origen_z").is_none());
+    let n = first_manhole(&p);
+    assert_eq!(
+        object(&doc, &n.code)["ubicacion"][2],
+        round_to(n.z_invert, 1e4)
+    );
 }

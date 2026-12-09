@@ -1365,7 +1365,15 @@ El DXF es el que se abre en AutoCAD/Civil 3D/BricsCAD para el **detallado y el D
 (R12 ASCII, `$INSUNITS = 6` metros, `$DWGCODEPAGE = ANSI_1252`, extensión declarada para que
 «Zoom extensión» encuadre la red):
 
-- **Capas** declaradas en la tabla LAYER, una por familia y sin tildes (`PZ_POZO`, `CL_TUBERIA`,
+- **Nombres R12 (F19-06, D94)**: toda capa y todo bloque de los tres DXF (`dxf`, `planta`,
+  `perfiles`) sale en mayúsculas, sin tildes, solo con `A–Z 0–9 $ - _` y en 31 caracteres como
+  mucho, que es lo que AutoCAD admite en un R12. Un nombre largo pierde primero las palabras de
+  relleno (`DE`, `LA`, `Y`…) y después letras de sus palabras más largas, nunca de un DN ni de un
+  número: `AP_TB_TUBERIA_DE_AGUA_POTABLE_DN200_PENDIENTE` → `AP_TB_TUBE_AGUA_POTA_DN200_PEND`; un
+  paréntesis o una barra pasan a `_` (`SD_SEDIMENTADOR_AGUA_POTABLE`, `TQ_TANQUE_RESERVORIO`). El
+  acortado es siempre el mismo y dos capas distintas nunca acaban con el mismo nombre (la segunda
+  lleva 4 cifras de un hash). El archivo entero es ASCII y ninguna cadena pasa de 255 bytes.
+- **Capas** declaradas en la tabla LAYER, una por familia (`PZ_POZO`, `CL_TUBERIA`,
   `TB_TUBERIA_DE_AGUA_POTABLE`…), con color ACI por sistema: agua potable 5 (azul), sanitario 30
   (naranja), pluvial 3 (verde, sufijo `_PLU` cuando la familia es de saneamiento), combinado 6,
   común 8. Rotulación aparte en `ROT_<AP|SAN|PLU|COMB|COM>_TRAMOS` y `ROT_…_NODOS`.
@@ -1393,9 +1401,11 @@ El DXF es el que se abre en AutoCAD/Civil 3D/BricsCAD para el **detallado y el D
   de otra versión) sale como aviso `W_OBJETO_DESCARTADO` con su motivo, uno por objeto;
   `data.descartados` los cuenta y el resto se importa (`ok:true`). Lo mismo en `importar plan` y
   `reimportar`.
-- Texto de 1,0 m (2 mm a 1:500). Lo visible es ASCII: las tildes de los textos van como `\U+00ED`,
-  que el CAD muestra como «í». Solo la carga de `REDES_INFO` va en UTF-8 tal cual (es para el
-  importador; en el CAD puede verse con caracteres raros, como `mÂ³`).
+- Texto de 1,0 m (2 mm a 1:500). Todo es ASCII: las tildes van como `\U+00ED`, que el CAD muestra
+  como «í», también en la carga de `REDES_INFO` (`m\U+00B3`), que `importar dxf` decodifica. Una
+  carga de más de 255 bytes va en trozos `REDES|1|+|<carga>|<trozo>|<trozos>|…` en el mismo punto, y
+  la vuelta los junta; si falta un trozo, ese objeto no vuelve y la importación lo dice. La vuelta
+  nunca lee el nombre de la capa, así que el acortado de D94 no le quita nada.
 
 **Planta para planos (F19-04, D68).** `exportar dxf` es el modelo 3D con su ida y vuelta;
 `exportar planta` es el dibujo en planta sobre el que se arman las láminas en AutoCAD (sin
@@ -1411,7 +1421,8 @@ redes exportar planta --salida sitio.dxf --curvas 1 --curvas-maestra 5
   `REDES_INFO`: no se reimporta.
 - **Capas** `<red>_<familia>_<ESTADO>` para los nodos y `<red>_<familia>_DN<dn>_<ESTADO>` para los
   tramos (`SAN_CL_TUBERIA_DN200_APROBADO`, `AP_PZ_…_PENDIENTE`); sin DN declarado, sin la parte
-  `_DN`. Rótulos en `<red>_ROTULOS`, curvas en `CURVAS_MAESTRAS`/`CURVAS_INTERMEDIAS` con la cota
+  `_DN`. Un nombre de más de 31 caracteres se acorta como dice D94
+  (`AP_TB_TUBE_AGUA_POTA_DN200_PEND`): `data.capas` trae los nombres tal como quedan en el archivo. Rótulos en `<red>_ROTULOS`, curvas en `CURVAS_MAESTRAS`/`CURVAS_INTERMEDIAS` con la cota
   de las maestras en `CURVAS_ROTULOS`, y el borde y los huecos declarados del levantamiento en
   `LEVANTAMIENTO_BORDE` (solo si el terreno los trae; nunca se deriva un contorno).
 - **Bloques**: `REDES_POZO` (círculo al diámetro interior declarado), `REDES_VALVULA` (corbatín a lo
@@ -1483,8 +1494,20 @@ redes -p cadena.redes exportar blender --salida out\cadena.blend [--foco PZ-001]
   un marcador, así que `-a` en lugar de `-f 1` las renderiza todas.
 - Cada objeto lleva sus propiedades `redes_*`: código, familia, subtipo, red, estado, material, cómo
   se dibuja y cada atributo y dato con su fuente (`redes_atributo_<clave>`/`_fuente`,
-  `redes_dato_<clave>`/`_fuente`, `redes_tramo_<clave>`). Coordenadas locales: E y N menos el
-  origen, que va en la escena (`redes_origen_e`, `redes_origen_n`, `redes_crs`); Z es la cota.
+  `redes_dato_<clave>`/`_fuente`, `redes_tramo_<clave>`).
+- **Coordenadas locales (F19-01c, D95)**: en Blender, la posición es E, N **y cota** menos un
+  origen; el de cota es el metro entero bajo el punto más bajo de la red (en la cadena demo,
+  2 990 m), así que la red queda cerca de Z = 0. Una Z de Blender **no es una cota**: súmele el
+  origen. Las propiedades `redes_*` sí guardan las cotas reales con su fuente. El origen está en la
+  escena (`redes_origen` = [E, N, Z], `redes_origen_e`, `redes_origen_n`, `redes_origen_z`,
+  `redes_crs`), en el texto `LEEME` que abre el editor de texto (pestaña Scripting), en un vacío
+  «Coordenadas locales: E-… N-… Z-… m» de la colección «cámaras y luz» y en el sobre del comando
+  (`data.origen` = {e, n, z} y el aviso `W_ESCENA_COTA_LOCAL`, también con `--dry-run`). El IFC no
+  resta la cota: va georreferenciado en cotas reales (D77).
+- **El `.blend` abre mirando la red**: toda vista 3D del archivo está en perspectiva desde la
+  dirección iso sobre el centro de la red, con lente de 50 mm y recorte de 0,1 m hasta más allá de
+  la red (la distancia más 1,5 diagonales); antes abría en el origen con 1000 m de recorte y no se
+  veía nada.
 - Sin Blender: `E_BLENDER_NO_ENCONTRADO` y no se escribe nada. Si Blender falla:
   `E_HORNEADO_FALLIDO` y el `.blend` anterior queda. `--dry-run` dice qué tendría la escena
   (`resumen`: objetos, horneados, respaldo, segmentos, terreno, foco) sin Blender y sin escribir.

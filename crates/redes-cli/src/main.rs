@@ -1579,6 +1579,11 @@ const WARNING_CODES: &[(&str, &str, i32)] = &[
         0,
     ),
     (
+        "W_ESCENA_COTA_LOCAL",
+        "exportar blender: la escena está en coordenadas locales, E, N y cota menos el origen que da `origen` (D95); las propiedades redes_* guardan las cotas reales",
+        0,
+    ),
+    (
         "W_EPOCA_DISTINTA",
         "importar plan, DXF, topografía u ortofoto: la entrega declara otra época de coordenadas (`epoca`, --epoca) que otra entrega del proyecto; entra, pero Redes no traslada coordenadas entre épocas",
         0,

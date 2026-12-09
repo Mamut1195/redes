@@ -12,11 +12,12 @@
 //! - tramos como polilínea 3D con su rótulo (DN, material, longitud, pendiente);
 //! - solo se rotula lo que existe: un dato ausente no se escribe.
 //!
-//! Codificación: R12 no admite UTF-8 y su texto se interpreta con `$DWGCODEPAGE`. Para que el
-//! archivo se lea igual en cualquier CAD, todo lo que ve el dibujante es ASCII: los nombres de capa
-//! se escriben sin tildes (`CL_TUBERIA`) y los textos llevan los caracteres no ASCII como `\U+XXXX`,
-//! que AutoCAD, BricsCAD y ezdxf decodifican. La capa `REDES_INFO` conserva su carga tal cual
-//! (UTF-8) porque es la que lee `importar dxf` en la ida y vuelta (D1).
+//! Codificación y nombres (F19-06, D94): R12 no admite UTF-8 y su texto se interpreta con
+//! `$DWGCODEPAGE`, así que el archivo entero es ASCII: los caracteres no ASCII van como `\U+XXXX`
+//! (también en `REDES_INFO`, que `importar dxf` decodifica) y cada nombre de capa o bloque pasa por
+//! [`r12::SymbolNames`]: mayúsculas sin tildes, solo `A–Z 0–9 $ - _` y hasta 31 caracteres. Una
+//! carga de `REDES_INFO` más larga que una cadena R12 (255) va en trozos numerados que la vuelta
+//! junta.
 
 use crate::error::RedesError;
 use std::collections::BTreeMap;
@@ -81,6 +82,7 @@ fn dn_mm(link: &Link) -> Option<u32> {
 
 mod plan_view;
 mod profile_view;
+pub(crate) mod r12;
 mod scope;
 mod terrain_mesh;
 
@@ -191,6 +193,10 @@ struct Dibujo {
     capas: BTreeMap<String, i16>,
     /// Bloques de nodo (nombre = capa).
     bloques: std::collections::BTreeSet<String>,
+    /// Los nombres R12 de capas y bloques (D94).
+    names: r12::SymbolNames,
+    /// Cargas de `REDES_INFO` escritas: numeran las que van en trozos.
+    info_payloads: usize,
     lo: [f64; 3],
     hi: [f64; 3],
 }
@@ -205,13 +211,18 @@ impl Dibujo {
             ent: String::with_capacity(64 * 1024),
             capas,
             bloques: Default::default(),
+            names: r12::SymbolNames::default(),
+            info_payloads: 0,
             lo: [f64::INFINITY; 3],
             hi: [f64::NEG_INFINITY; 3],
         }
     }
 
-    fn capa(&mut self, nombre: &str, color: i16) {
-        self.capas.entry(nombre.to_string()).or_insert(color);
+    /// Declares the layer `wanted` and returns its R12 name, the one every entity must use.
+    fn capa(&mut self, wanted: &str, color: i16) -> String {
+        let name = self.names.name(wanted);
+        self.capas.entry(name.clone()).or_insert(color);
+        name
     }
 
     fn extension(&mut self, x: f64, y: f64, z: f64) {
@@ -238,7 +249,7 @@ impl Dibujo {
         write!(
             self.ent,
             "0\nTEXT\n8\n{capa}\n10\n{x:.4}\n20\n{y:.4}\n30\n{z:.4}\n40\n{alto:.3}\n1\n{}\n50\n{giro_grados:.3}\n",
-            texto_dxf(contenido)
+            r12::r12_text(contenido)
         )
         .ok();
         if centrado {
@@ -246,17 +257,18 @@ impl Dibujo {
         }
     }
 
-    /// TEXT de la capa de datos: la carga va tal cual (la lee el importador).
+    /// TEXT de la capa de datos, que lee el importador: la carga escapada a ASCII y, si no cabe en
+    /// una cadena R12, en trozos numerados en el mismo punto (D94).
     fn info(&mut self, q: [f64; 3], carga: &str) {
-        write!(
-            self.ent,
-            "0\nTEXT\n8\n{CAPA_INFO}\n10\n{:.4}\n20\n{:.4}\n30\n{:.4}\n40\n0.200\n1\n{}\n",
-            q[0],
-            q[1],
-            q[2],
-            carga.replace(['\r', '\n'], " ")
-        )
-        .ok();
+        self.info_payloads += 1;
+        for line in r12::info_lines(carga, self.info_payloads) {
+            write!(
+                self.ent,
+                "0\nTEXT\n8\n{CAPA_INFO}\n10\n{:.4}\n20\n{:.4}\n30\n{:.4}\n40\n0.200\n1\n{line}\n",
+                q[0], q[1], q[2],
+            )
+            .ok();
+        }
     }
 
     fn circulo(&mut self, capa: &str, q: [f64; 3], r: f64) {
@@ -557,7 +569,7 @@ fn bloques(s: &mut String, d: &Dibujo) {
             write!(
                 s,
                 "0\nATTDEF\n8\n0\n10\n0.6\n20\n{:.2}\n30\n0.0\n40\n0.25\n1\n\n3\n{etiqueta}\n2\n{etiqueta}\n70\n1\n",
-                -(i as f64) * 0.35
+                0.0 - (i as f64) * 0.35
             )
             .ok();
         }
@@ -568,9 +580,8 @@ fn bloques(s: &mut String, d: &Dibujo) {
 
 fn escribe_nodo(d: &mut Dibujo, node: &Node) {
     let (capa, sis) = capa_objeto(&node.family, &node.ty, &node.attrs);
-    let rot = format!("ROT_{}_NODOS", sis.sigla());
-    d.capa(&capa, sis.color());
-    d.capa(&rot, sis.color_rotulo());
+    let capa = d.capa(&capa, sis.color());
+    let rot = d.capa(&format!("ROT_{}_NODOS", sis.sigla()), sis.color_rotulo());
     d.bloques.insert(capa.clone());
     let (x, y) = (node.pos.x, node.pos.y);
     let tapa = cota_tapa(node);
@@ -608,7 +619,7 @@ fn escribe_nodo(d: &mut Dibujo, node: &Node) {
             "0\nATTRIB\n8\n{capa}\n10\n{:.4}\n20\n{:.4}\n30\n{z:.4}\n40\n0.25\n1\n{}\n2\n{etiqueta}\n70\n1\n",
             x + 0.6 * di,
             y - (i as f64) * 0.35 * di,
-            texto_dxf(&valor)
+            r12::r12_text(&valor)
         )
         .ok();
     }
@@ -670,7 +681,7 @@ fn write_contour(d: &mut Dibujo, z: f64, index: bool, points: &[[f64; 2]]) {
     } else {
         (CONTOUR_INTERMEDIATE_LAYER, 41)
     };
-    d.capa(layer, colour);
+    let layer = d.capa(layer, colour);
     write!(d.ent, "0\nPOLYLINE\n8\n{layer}\n66\n1\n70\n8\n").ok();
     for q in points {
         d.extension(q[0], q[1], z);
@@ -686,9 +697,8 @@ fn write_contour(d: &mut Dibujo, z: f64, index: bool, points: &[[f64; 2]]) {
 
 fn escribe_tramo(d: &mut Dibujo, link: &Link) {
     let (capa, sis) = capa_objeto(&link.family, &link.ty, &link.attrs);
-    let rot = format!("ROT_{}_TRAMOS", sis.sigla());
-    d.capa(&capa, sis.color());
-    d.capa(&rot, sis.color_rotulo());
+    let capa = d.capa(&capa, sis.color());
+    let rot = d.capa(&format!("ROT_{}_TRAMOS", sis.sigla()), sis.color_rotulo());
 
     let flat = drawing_only_z(link);
     if flat {
@@ -969,47 +979,13 @@ fn info_attrs_datos(
     }
 }
 
-/// Texto visible en ASCII: los caracteres no ASCII van como `\U+XXXX` (lo decodifican AutoCAD,
-/// BricsCAD y ezdxf en cualquier versión de DXF) y los saltos de línea pasan a espacios (un valor
-/// DXF ocupa una sola línea).
-fn texto_dxf(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        match c {
-            '\r' | '\n' | '\t' => out.push(' '),
-            ' '..='~' => out.push(c),
-            c if (c as u32) <= 0xFFFF => {
-                write!(out, "\\U+{:04X}", c as u32).ok();
-            }
-            _ => out.push('?'),
-        }
-    }
-    out
-}
-
-/// Nombre de capa en ASCII y sin caracteres prohibidos por AutoCAD (`<>/\":;?*|,=` y comilla
-/// invertida): `Tubería de agua potable` → `TB_TUBERIA_DE_AGUA_POTABLE`.
+/// The family's layer as it is wanted, `<prefijo>_<nombre>`; [`r12::SymbolNames`] makes it a valid
+/// R12 name (`Sedimentador (agua potable)` → `SD_SEDIMENTADOR_AGUA_POTABLE`, D94).
 fn layer_name(family_key: &str) -> String {
     let Some(f) = family(family_key) else {
         return "REDES".into();
     };
-    let crudo = format!("{}_{}", f.code_prefix, f.label).to_uppercase();
-    crudo
-        .chars()
-        .map(|c| match c {
-            'Á' | 'À' | 'Ä' | 'Â' => 'A',
-            'É' | 'È' | 'Ë' | 'Ê' => 'E',
-            'Í' | 'Ì' | 'Ï' | 'Î' => 'I',
-            'Ó' | 'Ò' | 'Ö' | 'Ô' => 'O',
-            'Ú' | 'Ù' | 'Ü' | 'Û' => 'U',
-            'Ñ' => 'N',
-            'Ç' => 'C',
-            ' ' => '_',
-            '<' | '>' | '/' | '\\' | '"' | ':' | ';' | '?' | '*' | '|' | ',' | '=' | '`' => '_',
-            c if c.is_ascii() => c,
-            _ => '_',
-        })
-        .collect()
+    format!("{}_{}", f.code_prefix, f.label)
 }
 
 /// Valor de atributo como texto estable para el DXF (`numo`, `int`, `bool`, `texto`).
@@ -1287,6 +1263,66 @@ mod tests {
             assert!((otro.pos.x - n.pos.x).abs() < 1e-3, "x de {}", n.code);
             assert!((otro.z_rim - n.z_rim).abs() < 1e-3, "cota de {}", n.code);
         }
+    }
+
+    /// F19-06 (D94): the chain and the city come back with every attribute and datum as they left,
+    /// a unit like `m³` and a payload longer than an R12 string included, from a file that is
+    /// ASCII only, with no string past 255 bytes and every layer and block name valid for R12.
+    #[test]
+    fn the_demos_come_back_whole_from_an_r12_file() {
+        let mut pieces = false;
+        for original in [
+            crate::demo_cadena::cadena().unwrap(),
+            crate::demo_city::ciudad().unwrap(),
+        ] {
+            let (text, _) = dxf_text(&original, &ExportScope::default(), &DxfExtras::default());
+            assert!(text.is_ascii(), "{}: a byte past ASCII", original.name);
+            assert!(text.lines().all(|l| l.len() <= r12::MAX_TEXT_BYTES));
+            pieces |= text.contains(r12::INFO_PIECE_PREFIX);
+            let lines: Vec<&str> = text.lines().collect();
+            for pair in lines.chunks(2) {
+                if let ["8", name] = pair {
+                    assert_eq!(r12::r12_name(name), *name, "layer {name}");
+                }
+            }
+            let mut back = crate::model::Project::new("vuelta", "EPSG:32717");
+            crate::ingest::import_dxf_text(
+                &mut back,
+                &text,
+                Path::new("r12.dxf"),
+                &crate::ingest::SourceCrs::default(),
+            )
+            .expect("reads back");
+            // An attribute travels as text: `Int(4)` comes back as `Num(4.0)`, the same value.
+            let as_text = |attrs: &BTreeMap<String, Value>| -> BTreeMap<String, String> {
+                attrs
+                    .iter()
+                    .map(|(k, v)| (k.clone(), valor_a_texto(v)))
+                    .collect()
+            };
+            for n in original.nodes.iter().filter(|n| !n.deleted) {
+                let other = back.node_by_code(&n.code).expect("node back");
+                assert_eq!(
+                    as_text(&other.attrs),
+                    as_text(&n.attrs),
+                    "attrs of {}",
+                    n.code
+                );
+                assert_eq!(other.datos, n.datos, "datos of {}", n.code);
+            }
+            for l in original.links.iter().filter(|l| !l.deleted) {
+                let other = back.link_by_code(&l.code).expect("link back");
+                assert_eq!(
+                    as_text(&other.attrs),
+                    as_text(&l.attrs),
+                    "attrs of {}",
+                    l.code
+                );
+                assert_eq!(other.datos, l.datos, "datos of {}", l.code);
+                assert_eq!(other.path.len(), l.path.len(), "path of {}", l.code);
+            }
+        }
+        assert!(pieces, "a payload longer than an R12 string goes in pieces");
     }
 
     /// F21-02: the contours go to their two layers as 3D polylines at their elevation, every

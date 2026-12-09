@@ -2086,8 +2086,13 @@ fn dxf_epoch(textos: &[String]) -> Result<Option<f64>, RedesError> {
     })
 }
 
-/// Contenido de los `TEXT` de la capa `REDES_INFO`.
+/// The payloads of the `TEXT` of layer `REDES_INFO`, decoded and with the pieces of a long one put
+/// back together (F19-06, D94).
 fn textos_redes_info(pairs: &[(String, String)]) -> Vec<String> {
+    crate::export::r12::read_info_lines(&raw_info_texts(pairs))
+}
+
+fn raw_info_texts(pairs: &[(String, String)]) -> Vec<String> {
     // Un TEXT es: código 8 (capa), 10/20/30 (posición) y 1 (contenido).
     let mut textos: Vec<String> = Vec::new();
     let mut i = 0;

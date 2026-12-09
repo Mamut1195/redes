@@ -12,7 +12,7 @@ use std::path::Path;
 
 use super::{
     ALTO_TEXTO_DXF, CONTOUR_INDEX_LAYER, CONTOUR_INTERMEDIATE_LAYER, DxfContour, ExportScope,
-    Sistema, diametro_pozo, dn_mm, dxf_contours, layer_name, sistema, texto_dxf, write_output,
+    Sistema, diametro_pozo, dn_mm, dxf_contours, layer_name, r12, sistema, write_output,
 };
 use crate::error::RedesError;
 use crate::family_key::Family;
@@ -318,6 +318,7 @@ pub(super) struct Sheet {
     text_style: &'static str,
     text_height: f64,
     layers: BTreeMap<String, i16>,
+    names: r12::SymbolNames,
     blocks: BTreeSet<PlanSymbol>,
     lo: [f64; 2],
     hi: [f64; 2],
@@ -340,6 +341,7 @@ impl Sheet {
             text_style: style,
             text_height: height,
             layers,
+            names: r12::SymbolNames::default(),
             blocks: BTreeSet::new(),
             lo: [f64::INFINITY; 2],
             hi: [f64::NEG_INFINITY; 2],
@@ -349,9 +351,11 @@ impl Sheet {
         }
     }
 
-    pub(super) fn layer(&mut self, name: &str, colour: i16) -> String {
-        self.layers.entry(name.to_string()).or_insert(colour);
-        name.to_string()
+    /// Declares the layer `wanted` and returns its R12 name (D94), the one entities must use.
+    pub(super) fn layer(&mut self, wanted: &str, colour: i16) -> String {
+        let name = self.names.name(wanted);
+        self.layers.entry(name.clone()).or_insert(colour);
+        name
     }
 
     pub(super) fn layer_names(&self) -> Vec<String> {
@@ -518,7 +522,7 @@ impl Sheet {
         write!(
             self.ent,
             "0\nTEXT\n8\n{layer}\n10\n{x:.4}\n20\n{y:.4}\n30\n0.0\n40\n{h:.3}\n1\n{}\n50\n{:.3}\n7\n{style}\n72\n1\n11\n{x:.4}\n21\n{y:.4}\n31\n0.0\n73\n2\n",
-            texto_dxf(&line.content),
+            r12::r12_text(&line.content),
             line.angle_deg
         )
         .ok();
@@ -551,8 +555,8 @@ impl Sheet {
                 }]
             })
             .collect();
-        self.layer(CONTOUR_LABEL_LAYER, 33);
-        self.place(CONTOUR_LABEL_LAYER, candidates, false);
+        let labels = self.layer(CONTOUR_LABEL_LAYER, 33);
+        self.place(&labels, candidates, false);
     }
 
     /// The survey's boundary and holes as closed polylines, if the terrain has them.
@@ -661,7 +665,8 @@ fn state_key(estado: crate::model::EstadoObjeto) -> String {
     estado.key().to_uppercase()
 }
 
-/// `<network>_<family>_<STATE>`: `SAN_PZ_POZO_DE_REVISION_APROBADO`.
+/// `<network>_<family>_<STATE>` as wanted: `SAN_PZ_Pozo de revisión_APROBADO`, which the sheet
+/// writes as the R12 name `SAN_PZ_POZO_REVISION_APROBADO` (D94).
 fn node_layer(node: &Node, sis: Sistema) -> String {
     format!(
         "{}_{}_{}",
@@ -882,11 +887,11 @@ mod tests {
         link.estado = EstadoObjeto::Aprobado;
         let (code, dn) = (link.code.clone(), dn_mm(link).unwrap());
         let sis = sistema(&link.family, &link.ty, &link.attrs);
-        let expected = format!(
+        let expected = r12::r12_name(&format!(
             "{}_{}_DN{dn}_APROBADO",
             sis.sigla(),
             layer_name(&link.family)
-        );
+        ));
         let (dxf, w) = plan_text(&p, &ExportScope::default(), None);
         assert!(w.layers.contains(&expected), "{expected} in {:?}", w.layers);
         assert!(dxf.contains(&format!("0\nLAYER\n2\n{expected}\n")));

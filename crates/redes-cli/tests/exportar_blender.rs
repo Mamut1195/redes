@@ -120,6 +120,17 @@ fn a_dry_run_says_what_the_scene_holds_and_writes_nothing() {
     assert_eq!(data["resumen"]["horneados"], 0);
     assert!(data["resumen"]["triangulos_terreno"].as_u64().unwrap() > 0);
     assert!(data["bytes_escena"].as_u64().unwrap() > 0);
+    // D95: the envelope says the origin the scene's coordinates start from, height included.
+    assert_eq!(data["origen"]["e"], p.origin.x, "{v}");
+    assert!(data["origen"]["z"].as_f64().unwrap() > 1000.0, "{v}");
+    assert!(
+        v["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w["code"] == "W_ESCENA_COTA_LOCAL"),
+        "{v}"
+    );
     assert!(!dir.join("x.blend").exists());
     assert!(!dir.join("x.escena.json").exists());
     assert_eq!(
@@ -150,6 +161,114 @@ fn a_focus_that_names_no_object_is_an_invalid_argument() {
     );
     assert_ne!(code, 0);
     assert_eq!(v["error"]["code"], "E_ARG_INVALID", "{v}");
+}
+
+/// The lines `<TAG> <json>` a Blender probe printed.
+fn probe_lines(stdout: &str, tag: &str) -> Vec<serde_json::Value> {
+    let prefix = format!("{tag} ");
+    stdout
+        .lines()
+        .filter_map(|l| l.strip_prefix(&prefix))
+        .map(|j| serde_json::from_str(j).unwrap_or_else(|e| panic!("{tag} ({e}): {j}")))
+        .collect()
+}
+
+/// F19-01c (D95): the `.blend` opens looking at the network, near Z = 0, every 3D view clipped to
+/// its size, and the scene, its `LEEME` and the envelope say which origin was taken away.
+#[test]
+fn the_blend_opens_on_the_network_and_says_its_local_origin() {
+    let Some(blender) = installed_blender() else {
+        eprintln!("skipped: Blender 5.1 is not installed (set REDES_BLENDER to run it)");
+        return;
+    };
+    let dir = scratch_dir("blender-vista");
+    let project = demo_project(&dir);
+    let (code, v) = run(
+        &[
+            "-p",
+            &project.display().to_string(),
+            "exportar",
+            "blender",
+            "--salida",
+            "vista.blend",
+            "--blender",
+            &blender.display().to_string(),
+            "--recetas",
+            &recipes(),
+        ],
+        &dir,
+    );
+    assert_eq!(code, 0, "{v}");
+    let origin = &v["data"]["origen"];
+    let z0 = origin["z"].as_f64().expect("origen.z");
+    let demo = redes_core::demo::project().unwrap();
+    assert_eq!(origin["e"], demo.origin.x);
+    assert!(z0 > 1000.0 && z0 == z0.floor(), "{origin}");
+    let warning = v["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["code"] == "W_ESCENA_COTA_LOCAL")
+        .unwrap_or_else(|| panic!("no W_ESCENA_COTA_LOCAL: {v}"));
+    assert!(
+        warning["message"]
+            .as_str()
+            .unwrap()
+            .contains(&format!("{z0}"))
+    );
+
+    let probe_script = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/blender_vista/comprobar_vista.py");
+    let probe = Command::new(&blender)
+        .args(["-b", "--factory-startup"])
+        .arg(dir.join("vista.blend"))
+        .args(["--python-exit-code", "1", "--python"])
+        .arg(&probe_script)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&probe.stdout);
+    assert!(probe.status.success(), "{text}");
+    let boxes = probe_lines(&text, "CAJA");
+    let scene_box = boxes.first().unwrap_or_else(|| panic!("{text}"));
+    let diagonal = scene_box["diagonal"].as_f64().unwrap();
+    let centre_z = scene_box["centro"][2].as_f64().unwrap();
+    assert!(
+        centre_z.abs() < 500.0,
+        "the network near Z = 0: {scene_box}"
+    );
+    let views = probe_lines(&text, "VISTA");
+    assert!(!views.is_empty(), "{text}");
+    for view in &views {
+        assert_eq!(view["ve_el_centro"], true, "{view}");
+        assert!(
+            view["recorte_inicio"].as_f64().unwrap() <= 0.1 + 1e-6,
+            "{view}"
+        );
+        assert!(
+            view["recorte_fin"].as_f64().unwrap() >= 1.5 * diagonal,
+            "{view}"
+        );
+        assert_eq!(view["lente_mm"], 50.0, "{view}");
+    }
+    let notice = &probe_lines(&text, "AVISO")[0];
+    assert_eq!(notice["redes_origen"][2].as_f64(), Some(z0), "{notice}");
+    assert_eq!(notice["redes_origen_z"], format!("{z0}"), "{notice}");
+    assert!(
+        notice["leeme"]
+            .as_str()
+            .unwrap()
+            .contains("Coordenadas locales")
+    );
+    assert_eq!(notice["marcas"].as_array().unwrap().len(), 1, "{notice}");
+    assert!(
+        notice["editores_de_texto"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|t| t == "LEEME"),
+        "{notice}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

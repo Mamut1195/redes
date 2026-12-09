@@ -279,8 +279,8 @@ pub mod biblioteca {
 /// `.blend` from.
 pub mod escena_blender {
     pub use crate::blender_scene::{
-        BLENDER_SCENE_SCHEMA, BlenderScene, BlenderSceneRequest, SCENE_CONTRACT, SCENE_SCRIPT,
-        SceneSummary, blender_scene,
+        BLENDER_SCENE_SCHEMA, BlenderScene, BlenderSceneRequest, LOCAL_HEIGHTS_WARNING,
+        LocalCoordinates, SCENE_CONTRACT, SCENE_SCRIPT, SceneSummary, blender_scene,
     };
 }
 

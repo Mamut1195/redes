@@ -7488,6 +7488,112 @@ $mutaciones = @(
         Paquete = "redes-app"
         Prueba = "a_glb_mesh_keeps_the_normals_it_was_baked_with"
         Que = "el visor vuelve a ignorar las normales del .glb (F20-07e)"
+    },
+    @{
+        Nombre = "r12-nombre-sin-acortar"
+        Archivo = "crates/redes-core/src/export/r12.rs"
+        Patron = 'if clean\.len\(\) <= MAX_NAME_CHARS \{'
+        Reemplazo = 'if true {'
+        Prueba = "a_long_name_drops_filler_words_then_trims_the_longest_ones"
+        Que = "un nombre de capa de mas de 31 caracteres sale tal cual y AutoCAD no abre el DXF (F19-06, D94)"
+    },
+    @{
+        Nombre = "r12-nombre-con-parentesis"
+        Archivo = "crates/redes-core/src/export/r12.rs"
+        Patron = 'if c\.is_ascii_uppercase\(\) \|\| c\.is_ascii_digit\(\) \|\| matches!\(c, ''\$'' \| ''-''\) \{'
+        Reemplazo = "if c != ' ' {"
+        Prueba = "accents_and_forbidden_characters_become_valid"
+        Que = "un nombre de capa con parentesis o tildes, que R12 no admite (F19-06, D94)"
+    },
+    @{
+        Nombre = "r12-nombres-que-chocan"
+        Archivo = "crates/redes-core/src/export/r12.rs"
+        Patron = 'while self\.owner\.get\(&name\)\.is_some_and\(\|w\| w != wanted\) \{'
+        Reemplazo = 'while false {'
+        Prueba = "two_wanted_names_never_share_a_short_one"
+        Que = "dos capas distintas acortadas al mismo nombre: se funden en el CAD (F19-06, D94)"
+    },
+    @{
+        Nombre = "r12-texto-utf8"
+        Archivo = "crates/redes-core/src/export/r12.rs"
+        Patron = "' '\.\.='~' => out\.push\(c\),"
+        Reemplazo = "c if !c.is_control() => out.push(c),"
+        Prueba = "a_visible_text_is_ascii_and_fits"
+        Que = "un texto con tildes o m3 en UTF-8 bajo un DXF que declara ANSI_1252 (F19-06)"
+    },
+    @{
+        Nombre = "r12-info-sin-trozos"
+        Archivo = "crates/redes-core/src/export/r12.rs"
+        Patron = 'if whole\.len\(\) <= MAX_TEXT_BYTES \{'
+        Reemplazo = 'if true {'
+        Prueba = "an_info_payload_comes_back_whole_from_its_pieces"
+        Que = "una carga de REDES_INFO de mas de 255 bytes en una sola cadena R12 (F19-06)"
+    },
+    @{
+        Nombre = "r12-info-trozo-perdido"
+        Archivo = "crates/redes-core/src/export/r12.rs"
+        Patron = 'let complete = parts\.len\(\) == count && '
+        Reemplazo = 'let complete = true || '
+        Prueba = "a_payload_with_a_piece_missing_is_left_out"
+        Que = "la vuelta junta una carga a la que le falta un trozo y lee un objeto a medias (F19-06)"
+    },
+    @{
+        Nombre = "importar-dxf-sin-juntar-trozos"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'crate::export::r12::read_info_lines\(&raw_info_texts\(pairs\)\)'
+        Reemplazo = 'raw_info_texts(pairs)'
+        Prueba = "the_demos_come_back_whole_from_an_r12_file"
+        Que = "importar dxf no junta los trozos ni decodifica \U+XXXX: la vuelta pierde datos (F19-06)"
+    },
+    @{
+        Nombre = "dxf-capa-sin-nombre-r12"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = 'let name = self\.names\.name\(wanted\);'
+        Reemplazo = 'let name = wanted.to_string();'
+        Prueba = "the_demos_come_back_whole_from_an_r12_file"
+        Que = "el DXF de ida y vuelta escribe la capa de la familia sin pasarla a R12 (F19-06, D94)"
+    },
+    @{
+        Nombre = "planta-capa-sin-nombre-r12"
+        Archivo = "crates/redes-core/src/export/plan_view.rs"
+        Patron = 'let name = self\.names\.name\(wanted\);'
+        Reemplazo = 'let name = wanted.to_string();'
+        Prueba = "layers_go_by_network_family_dn_and_state"
+        Que = "la planta y los perfiles escriben capas de mas de 31 caracteres (F19-06, D94)"
+    },
+    @{
+        Nombre = "escena-blender-cota-sin-restar"
+        Archivo = "crates/redes-core/src/blender_scene.rs"
+        Patron = 'doc\.lower_heights\(l\.height_origin\(\)\);'
+        Reemplazo = 'let _ = l;'
+        Prueba = "the_scene_takes_away_a_declared_height_origin"
+        Que = "la escena de Blender con la cota absoluta: miles de metros sobre el origen (F19-01c, D95)"
+    },
+    @{
+        Nombre = "escena-blender-recorte-corto"
+        Archivo = "crates/redes-core/src/blender_scene/local_view.rs"
+        Patron = 'recorte_fin: round_to\(distance \+ VIEWPORT_CLIP_DIAGONALS \* diagonal, 1\.0\)\.ceil\(\),'
+        Reemplazo = 'recorte_fin: 1000.0,'
+        Prueba = "the_view_opens_on_the_network_and_clips_to_its_size"
+        Que = "la vista del .blend recorta a 1000 m y no ve la red (F19-01c)"
+    },
+    @{
+        Nombre = "escena-ifc-con-cota-local"
+        Archivo = "crates/redes-core/src/blender_scene.rs"
+        Patron = 'TerrainExtent::Whole => None,'
+        Reemplazo = 'TerrainExtent::Whole => Some(LocalCoordinates::of(p, &frame)),'
+        Prueba = "the_ifc_scene_keeps_absolute_heights"
+        Que = "el IFC hereda el origen de cota de la escena de Blender (D95 no lo alcanza)"
+    },
+    @{
+        Nombre = "exportar-blender-sin-origen-z"
+        Archivo = "crates/redes-cli/src/exportar_blender.rs"
+        Patron = 'json!\(\{ "e": l\.origen\[0\], "n": l\.origen\[1\], "z": l\.origen\[2\] \}\)'
+        Reemplazo = 'json!({ "e": l.origen[0], "n": l.origen[1] })'
+        Paquete = "redes-cli"
+        Destino = "exportar_blender"
+        Prueba = "a_dry_run_says_what_the_scene_holds_and_writes_nothing"
+        Que = "el sobre de exportar blender calla el origen de cota de la escena (D95)"
     }
 )
 

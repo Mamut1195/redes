@@ -21,6 +21,10 @@ The render reads as a network (F19-01b, D76): every link also gets an emissive r
 its drawn axis, a few pixels wide in every camera (its radius is keyed on each camera's frame), and
 every camera has a frame and a marker, so `-f 1` renders the iso view and `-a` all of them. The
 curves are presentation only: the pipes keep their true geometry.
+
+The scene's heights are measured from a height origin too (F19-01c, D95), so the network sits near
+Z = 0: the scene text gives it with its notice, which goes to a `LEEME` text, an empty next to the
+cameras and the scene's properties, and the view every 3D window of the file opens with.
 """
 
 import json
@@ -41,6 +45,7 @@ TEMPLATES = "plantillas"
 TERRAIN = "terreno"
 CAMERAS = "cámaras y luz"
 SEPARATOR = " · "
+NOTICE_TEXT = "LEEME"
 EEVEE_ENGINES = ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT")
 
 
@@ -85,16 +90,64 @@ def build(doc):
     sun(scene, doc["luz"])
     world(scene, doc["mundo"])
     render(scene, doc["render"])
+    if doc.get("coordenadas_locales"):
+        local_notice(scene, doc["coordenadas_locales"])
+    if doc.get("vista"):
+        frame_views(doc["vista"])
 
 
 def scene_properties(scene, doc):
     scene.name = doc["propiedades"].get("redes_proyecto") or scene.name
     for key, value in doc["propiedades"].items():
         scene[key] = value
-    # The origin as doubles too: Blender keeps a float property in double precision.
-    scene["redes_origen"] = [float(doc["origen"][0]), float(doc["origen"][1])]
+    # The origin as doubles too: Blender keeps a float property in double precision. With a height
+    # origin (D95) it is E, N and Z.
+    local = doc.get("coordenadas_locales")
+    origin = local["origen"] if local else doc["origen"]
+    scene["redes_origen"] = [float(v) for v in origin]
     scene.unit_settings.system = "METRIC"
     scene.unit_settings.scale_length = 1.0
+
+
+# Local coordinates and the window (F19-01c, D95)
+
+
+def local_notice(scene, local):
+    """Says where the scene's coordinates start, where the user looks: a `LEEME` text the
+    Scripting workspace opens, an empty named with it next to the cameras, and the scene property."""
+    note = bpy.data.texts.new(NOTICE_TEXT)
+    note.write(local["aviso"] + "\n")
+    marker = bpy.data.objects.new(local["rotulo"], None)
+    marker.empty_display_size = 0.01
+    marker.hide_render = True
+    marker["redes_aviso"] = local["aviso"]
+    child_collection(scene.collection, CAMERAS).objects.link(marker)
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == "TEXT_EDITOR":
+                    space.text = note
+
+
+def frame_views(view):
+    """Every 3D view of the file opens on the network from the iso direction, clipped to its size:
+    the default view looks at the origin and clips at 1000 m (F19-01c)."""
+    target = Vector(view["objetivo"])
+    direction = target - Vector(view["posicion"])
+    rotation = direction.to_track_quat("-Z", "Y")
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type != "VIEW_3D":
+                    continue
+                space.lens = view["lente_mm"]
+                space.clip_start = view["recorte_inicio"]
+                space.clip_end = view["recorte_fin"]
+                r3d = space.region_3d
+                r3d.view_perspective = "PERSP"
+                r3d.view_location = target
+                r3d.view_rotation = rotation
+                r3d.view_distance = direction.length
 
 
 # Collections

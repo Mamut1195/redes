@@ -12,9 +12,12 @@ use std::time::Instant;
 
 use redes_core::api::biblioteca::Biblioteca;
 use redes_core::api::escena_blender::{
-    BlenderScene, BlenderSceneRequest, SCENE_CONTRACT, SCENE_SCRIPT, blender_scene,
+    BlenderScene, BlenderSceneRequest, LOCAL_HEIGHTS_WARNING, SCENE_CONTRACT, SCENE_SCRIPT,
+    blender_scene,
 };
-use redes_core::api::{DiskStorage, Envelope, ErrorCode, Project, RedesError, Storage, redes_err};
+use redes_core::api::{
+    Diagnostic, DiskStorage, Envelope, ErrorCode, Project, RedesError, Severity, Storage, redes_err,
+};
 use serde_json::json;
 
 pub const CMD: &str = "exportar.blender";
@@ -89,15 +92,18 @@ fn export(p: &Project, path: &Path, args: &BlenderArgs, dry: bool) -> Result<Env
     let recipe = scene_recipe(args.recetas.as_deref());
     let scene_file = scene_text_path(&args.salida);
     if dry {
-        return Ok(Envelope::ok(CMD).with_data(json!({
-            "dry_run": true,
-            "salida": args.salida.display().to_string(),
-            "escena": scene_file.display().to_string(),
-            "bytes_escena": scene.text.len(),
-            "blender": blender.map(|b| b.display().to_string()),
-            "receta": recipe.map(|r| r.display().to_string()),
-            "resumen": scene.summary,
-        })));
+        return Ok(Envelope::ok(CMD)
+            .with_data(json!({
+                "dry_run": true,
+                "salida": args.salida.display().to_string(),
+                "escena": scene_file.display().to_string(),
+                "bytes_escena": scene.text.len(),
+                "blender": blender.map(|b| b.display().to_string()),
+                "receta": recipe.map(|r| r.display().to_string()),
+                "resumen": scene.summary,
+                "origen": origin_json(&scene),
+            }))
+            .with_diagnostics(local_heights_warning(&scene)));
     }
     let blender = blender.ok_or_else(|| {
         redes_err!(
@@ -115,7 +121,29 @@ fn export(p: &Project, path: &Path, args: &BlenderArgs, dry: bool) -> Result<Env
         .write(&scene_file, scene.text.as_bytes())
         .map_err(|e| RedesError::io_at(&scene_file, &e))?;
     let seconds = build_blend(&blender, &recipe, &scene_file, &args.salida)?;
-    Ok(Envelope::ok(CMD).with_data(report(&scene, args, &scene_file, &blender, seconds)))
+    Ok(Envelope::ok(CMD)
+        .with_data(report(&scene, args, &scene_file, &blender, seconds))
+        .with_diagnostics(local_heights_warning(&scene)))
+}
+
+/// The origin the scene's coordinates start from (D95), so nobody reads a Blender Z as a height.
+fn origin_json(scene: &BlenderScene) -> serde_json::Value {
+    scene.local.as_ref().map_or(
+        serde_json::Value::Null,
+        |l| json!({ "e": l.origen[0], "n": l.origen[1], "z": l.origen[2] }),
+    )
+}
+
+fn local_heights_warning(scene: &BlenderScene) -> Vec<Diagnostic> {
+    scene
+        .local
+        .iter()
+        .map(|l| {
+            Diagnostic::new(LOCAL_HEIGHTS_WARNING, Severity::Warning, l.aviso.clone()).hint(
+                "En Blender, sume redes_origen (E, N, Z) de la escena para volver a coordenadas del proyecto; el texto LEEME y el vacío «Coordenadas locales» de «cámaras y luz» lo repiten.",
+            )
+        })
+        .collect()
 }
 
 fn report(
@@ -132,6 +160,7 @@ fn report(
         "blender": blender.display().to_string(),
         "segundos_blender": (seconds * 1000.0).round() / 1000.0,
         "resumen": scene.summary,
+        "origen": origin_json(scene),
     })
 }
 

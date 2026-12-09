@@ -5,8 +5,10 @@
 //! declares with their source, the baked pieces go where the viewer puts them
 //! ([`model_placement`], the laid pipe segments of [`crate::pipe_layout`]) and an object without
 //! a baked piece is drawn with its parametric fallback, saying why. Coordinates are local: the
-//! origin is subtracted in `f64` (docs/15) and kept as a property of the scene; elevations stay
-//! absolute, as in the viewer.
+//! origin is subtracted in `f64` (docs/15) and kept as a property of the scene. The Blender scene
+//! subtracts a height origin too, the whole metre under the network, so it sits near Z = 0 where
+//! Blender's view and clipping work (F19-01c, D95); the `redes_*` properties keep the true heights
+//! and the scene says so where the user looks. The IFC's scene keeps absolute heights (D77).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -31,6 +33,10 @@ use crate::pipe_layout::{
 };
 use crate::redes_err;
 use crate::storage::Storage;
+
+mod local_view;
+use local_view::Viewport;
+pub use local_view::{LOCAL_HEIGHTS_WARNING, LocalCoordinates};
 
 /// Schema of the scene text `build_scene.py` reads.
 pub const BLENDER_SCENE_SCHEMA: &str = "redes.escena_blender/1";
@@ -102,6 +108,9 @@ pub struct BlenderSceneRequest<'a> {
 pub struct BlenderScene {
     pub text: String,
     pub summary: SceneSummary,
+    /// The local coordinates of the Blender scene (D95); `None` for the IFC's, which keeps its
+    /// absolute heights.
+    pub local: Option<LocalCoordinates>,
 }
 
 /// How many objects the scene holds and how each one is drawn.
@@ -131,6 +140,10 @@ struct SceneDoc {
     luz: Light,
     mundo: [f64; 3],
     render: Render,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    coordenadas_locales: Option<LocalCoordinates>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    vista: Option<Viewport>,
 }
 
 #[derive(Default, Serialize)]
@@ -291,9 +304,13 @@ fn scene_with_terrain(
     let works = b.works_targets();
     let summary = b.summary(focus.as_ref().map(|f| f.code.clone()));
     let camaras = cameras(&frame, focus.as_ref(), &works);
-    let doc = SceneDoc {
+    let local = match extent {
+        TerrainExtent::AroundNetwork => Some(LocalCoordinates::of(p, &frame)),
+        TerrainExtent::Whole => None,
+    };
+    let mut doc = SceneDoc {
         schema: BLENDER_SCENE_SCHEMA,
-        propiedades: scene_properties(p),
+        propiedades: scene_properties(p, local.as_ref()),
         origen: [p.origin.x, p.origin.y],
         materiales: b.materials,
         colecciones: b.collections,
@@ -315,11 +332,20 @@ fn scene_with_terrain(
             energia: SUN_ENERGY,
         },
         mundo: WORLD_COLOUR,
+        vista: local.as_ref().map(|_| Viewport::of(&frame)),
+        coordenadas_locales: local.clone(),
     };
+    if let Some(l) = &local {
+        doc.lower_heights(l.height_origin());
+    }
     let mut summary = summary;
     summary.triangulos_terreno = doc.terreno.as_ref().map_or(0, |t| t.triangulos.len() / 3);
     let text = serde_json::to_string(&doc).map_err(|e| redes_err!(Internal, "escena: {e}"))?;
-    Ok(BlenderScene { text, summary })
+    Ok(BlenderScene {
+        text,
+        summary,
+        local,
+    })
 }
 
 /// Collects the objects, the templates they use and the collections they go to.
@@ -791,7 +817,7 @@ fn network_name(water: bool, sewer: bool) -> String {
 
 /// What the scene says of the project: its origin (in `f64`, as text too so no digit is lost),
 /// CRS, vertical datum and deliveries.
-fn scene_properties(p: &Project) -> BTreeMap<String, String> {
+fn scene_properties(p: &Project, local: Option<&LocalCoordinates>) -> BTreeMap<String, String> {
     let datum = serde_json::to_value(p.vertical_datum)
         .ok()
         .and_then(|v| v.as_str().map(str::to_string))
@@ -800,7 +826,7 @@ fn scene_properties(p: &Project) -> BTreeMap<String, String> {
         .iter()
         .map(|r| format!("{}: {}", r.label, r.value_text()))
         .collect();
-    BTreeMap::from([
+    let mut props = BTreeMap::from([
         ("redes_esquema".into(), BLENDER_SCENE_SCHEMA.into()),
         ("redes_proyecto".into(), p.name.clone()),
         ("redes_proyecto_id".into(), p.id.clone()),
@@ -814,7 +840,12 @@ fn scene_properties(p: &Project) -> BTreeMap<String, String> {
             "locales: E y N menos el origen (redes_origen_e, redes_origen_n); Z es la cota".into(),
         ),
         ("redes_fuentes".into(), sources.join("; ")),
-    ])
+    ]);
+    if let Some(l) = local {
+        props.insert("redes_origen_z".into(), format!("{}", l.height_origin()));
+        props.insert("redes_coordenadas".into(), l.aviso.clone());
+    }
+    props
 }
 
 /// The reference surface as one mesh, in local coordinates: whole, or cut to the triangles that
@@ -1047,8 +1078,13 @@ fn half_view_tangents(lens_mm: f64) -> [f64; 2] {
 /// How far from `centre` the iso camera stands so every corner of the network's box is in the
 /// picture with the margin: the network fills the render, whatever the size of the terrain.
 fn iso_distance(frame: &Frame, centre: [f64; 3]) -> f64 {
+    framing_distance(frame, centre, half_view_tangents(ISO_LENS_MM))
+}
+
+/// How far from `centre`, along the iso direction, a view with these half-view tangents stands to
+/// hold every corner of the network's box with the margin.
+fn framing_distance(frame: &Frame, centre: [f64; 3], [tan_x, tan_y]: [f64; 2]) -> f64 {
     let basis = IsoBasis::new();
-    let [tan_x, tan_y] = half_view_tangents(ISO_LENS_MM);
     frame
         .corners()
         .iter()

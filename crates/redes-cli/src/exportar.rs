@@ -103,7 +103,10 @@ pub enum ExportarCmd {
     /// Escena de Blender (.blend) armada con Blender sin ventana: terreno, piezas horneadas
     /// colocadas (o su respaldo paramétrico, dicho en el objeto), materiales, colecciones por
     /// red, familia y estado, cámaras iso, planta y foco, una luz y las propiedades `redes_*`
-    /// con cada dato y su fuente. Coordenadas locales; el origen va en la escena (D75).
+    /// con cada dato y su fuente. Coordenadas locales: E, N y también la cota menos un origen (el
+    /// metro entero bajo la red, D95), que van en la escena (`redes_origen`), en su texto LEEME y
+    /// en el sobre (`origen`, aviso W_ESCENA_COTA_LOCAL); las propiedades `redes_*` guardan las
+    /// cotas reales. El .blend abre mirando la red, con el recorte a su tamaño (F19-01c).
     Blender(crate::exportar_blender::BlenderArgs),
     /// IFC 4.3 para Bonsai, escrito con IfcOpenShell en Blender sin ventana: proyecto
     /// georreferenciado (IfcProjectedCRS + IfcMapConversion con el origen), un elemento por
