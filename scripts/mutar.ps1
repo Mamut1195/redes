@@ -124,7 +124,7 @@ $mutaciones = @(
     @{
         Nombre = "etiquetas"
         Archivo = "crates/redes-core/src/view.rs"
-        Patron = 'if \(r_px > 9\.0 \|\| sel\)'
+        Patron = 'if \(r_px > 9\.0 \|\| sel \|\| filtered\)'
         Reemplazo = 'if false'
         Prueba = "las_etiquetas_aparecen_al_acercarse"
         Que = "dejar de generar etiquetas"
@@ -4528,6 +4528,33 @@ $mutaciones = @(
         Prueba = "the_section_along_a_link_frames_its_end_up_close"
         Paquete = "redes-app"
         Que = "encuadrar el tramo entero en el corte, donde el tubo es una línea (F18-04b)"
+    }
+    @{
+        Nombre = "filtro-sin-encuadre"
+        Archivo = "crates/redes-app/src/search.rs"
+        Patron = '            self\.frame_filtered\(\);'
+        Reemplazo = ''
+        Prueba = "a_filter_frames_what_it_leaves_in_view"
+        Paquete = "redes-app"
+        Que = "filtrar sin encuadrar lo que queda a la vista (F18-21b)"
+    }
+    @{
+        Nombre = "filtro-lejos-sin-nombre"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'if r_px < 3\.0 && top_px\.is_some\(\) && !filtered \{'
+        Reemplazo = 'if r_px < 3.0 && top_px.is_some() {'
+        Prueba = "what_a_filter_leaves_is_named_from_afar"
+        Paquete = "redes-app"
+        Que = "callar de lejos el nombre de lo que el filtro deja a la vista (F18-21b)"
+    }
+    @{
+        Nombre = "filtro-encuadrar-todo"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = '\.on_press\(\|s: &mut State\| s\.frame_shown\(\)\),'
+        Reemplazo = '.on_press(|s: &mut State| s.fit()),'
+        Prueba = "a_filter_frames_what_it_leaves_in_view"
+        Paquete = "redes-app"
+        Que = "que «Encuadrar» con filtro encuadre la red entera (F18-21b)"
     }
     @{
         Nombre = "filtro-pintor-sin-nodos"

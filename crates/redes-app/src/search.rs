@@ -6,7 +6,7 @@
 //! - **Filter**: by review state and by family. The view hides what the filter leaves out (D74)
 //!   and the legend says which filter is on. Both are the view's own: no command, no journal.
 
-use redes_core::api::escena::ReviewFilter;
+use redes_core::api::escena::{ReviewFilter, drawn_axis_local};
 use redes_core::api::familias::{Family, family};
 use redes_core::api::{EstadoObjeto, Project};
 use rune::tok::type_;
@@ -16,6 +16,7 @@ use rune_kit::{Combobox, ComboboxEffect, ComboboxEvent, ComboboxOption, Kit};
 use rune::Color;
 
 use super::{DIM, INK, LINE, PANEL_HI, State, TRANSPARENT};
+use crate::review_view::{ReviewShot, frame};
 
 /// The longest list the search shows: past it the user types more, and a 20 000-link project
 /// never builds 20 000 rows.
@@ -166,6 +167,7 @@ pub(crate) fn filter_from_args(args: &[String]) -> Result<ReviewFilter, String> 
 /// Applies `--filtro-estado` and `--filtro-familia`; a wrong value stops the app with the reason.
 pub(crate) fn apply_filter_args_or_exit(s: &mut State) {
     match filter_from_args(rune::extra_args()) {
+        Ok(filter) if filter.is_active() && s.sel.is_some() => s.show_filter(filter),
         Ok(filter) if filter.is_active() => s.set_filter(filter),
         Ok(_) => {}
         Err(reason) => {
@@ -239,7 +241,18 @@ impl State {
             .is_none_or(|l| filter.admits_link(l))
     }
 
+    /// Turns `filter` on (or off) and, when it is on, frames what it leaves in view (F18-21b):
+    /// in the view of the whole network a few objects were pixels and it looked like terrain.
     pub(crate) fn set_filter(&mut self, filter: ReviewFilter) {
+        self.show_filter(filter);
+        if filter.is_active() {
+            self.frame_filtered();
+        }
+    }
+
+    /// [`State::set_filter`] without moving the camera: a capture that also selects an object
+    /// keeps its review view.
+    pub(crate) fn show_filter(&mut self, filter: ReviewFilter) {
         self.layers.filter = filter;
         self.aviso = Some(if filter.is_active() {
             format!("Filtro: {}", filter_text(filter))
@@ -248,6 +261,56 @@ impl State {
         });
         self.rebuild();
     }
+
+    /// «Encuadrar»: what the filter leaves in view when one is on, else the whole network.
+    pub(crate) fn frame_shown(&mut self) {
+        if !self.layers.filter.is_active() || !self.frame_filtered() {
+            self.fit();
+        }
+    }
+
+    /// Frames every object the filter admits, from the current angles, as close as keeps them
+    /// all on the canvas. `false` when it admits none: the camera stays.
+    fn frame_filtered(&mut self) -> bool {
+        let points = filtered_points(&self.project, self.layers.filter);
+        let shot = ReviewShot {
+            points,
+            targets: Vec::new(),
+            azimuths_deg: vec![self.cam.azimuth],
+            elevations_deg: vec![self.cam.elevation],
+            legible: Vec::new(),
+        };
+        self.cam.viewport = self.viewport;
+        if !frame(&mut self.cam, &shot) {
+            return false;
+        }
+        self.fitted = true;
+        self.rebuild();
+        true
+    }
+}
+
+/// The points that bound what `filter` leaves in view, in the local frame (origin taken off in
+/// `f64`): each admitted node from its invert to its rim and across its drawing diameter, and
+/// each admitted link's drawn axis.
+fn filtered_points(p: &Project, filter: ReviewFilter) -> Vec<[f64; 3]> {
+    let (ox, oy) = (p.origin.x, p.origin.y);
+    let nodes = p
+        .nodes
+        .iter()
+        .filter(|n| !n.deleted && filter.admits_node(n))
+        .flat_map(|n| {
+            let (x, y, r) = (n.pos.x - ox, n.pos.y - oy, n.drawing_diameter_m() * 0.5);
+            [n.z_rim, n.z_invert]
+                .into_iter()
+                .flat_map(move |z| [[x - r, y - r, z], [x + r, y + r, z]])
+        });
+    let links = p
+        .links
+        .iter()
+        .filter(|l| !l.deleted && filter.admits_link(l))
+        .flat_map(|l| drawn_axis_local(p, l, &Default::default()));
+    nodes.chain(links).collect()
 }
 
 /// The search field of the left panel: pressing it, or `Ctrl K`, opens the list.

@@ -682,8 +682,9 @@ fn paint_nodes(
     let clases = en_bloques(&cx.p.nodes, |bloque| clasificar_nodos(bloque, cx));
     for clase in clases.into_iter().flatten() {
         match clase {
-            Clase::Rombo(prim) => {
+            Clase::Rombo(prim, label) => {
                 canvas.net.push(prim);
+                canvas.labels.extend(label);
                 canvas.tri_count += 1;
             }
             Clase::Fuera => canvas.dropped += 1,
@@ -699,6 +700,7 @@ fn paint_nodes(
                     top,
                     r_px,
                     sel,
+                    filtered: cx.layers.filter.is_active(),
                     tinte,
                 };
                 paint_node_piece(cx.p, &shown, opts, models.get(&n.id), frame, canvas);
@@ -713,12 +715,14 @@ struct ShownNode<'a> {
     top: [f64; 3],
     r_px: f32,
     sel: bool,
+    /// A review filter is on: what it leaves in view is named however small (F18-21b).
+    filtered: bool,
     tinte: Option<[f32; 3]>,
 }
 
 impl ShownNode<'_> {
     fn label(&self, pr: &Proyector) -> Option<Etiqueta> {
-        etiqueta_de(self.n, pr, self.top, self.r_px, self.sel)
+        etiqueta_de(self.n, pr, self.top, self.r_px, self.sel, self.filtered)
     }
 }
 
@@ -1014,8 +1018,9 @@ fn en_bloques<'a, T: Sync, R: Send>(items: &'a [T], f: impl Fn(&'a [T]) -> R + S
 
 /// Qué hacer con un nodo dibujable.
 enum Clase<'a> {
-    /// Rombo de un nodo lejano, ya proyectado.
-    Rombo(Prim),
+    /// Rombo de un nodo lejano, ya proyectado, con su etiqueta si un filtro de revisión lo deja
+    /// a la vista (F18-21b).
+    Rombo(Prim, Option<Etiqueta>),
     /// Rombo de un nodo lejano que cae fuera de pantalla.
     Fuera,
     /// Pieza con malla: se tesela después, en orden.
@@ -1068,11 +1073,18 @@ fn clasificar_nodos<'a>(nodes: &'a [crate::model::Node], cx: &Contexto) -> Vec<C
                 [0.87, 0.60, 0.31]
             };
             let col = tinte.unwrap_or(base);
-            out.push(Clase::Rombo(Prim::Poly {
-                pts: rombo.to_vec(),
-                fill: [col[0], col[1], col[2], 1.0],
-                depth: d as f32,
-            }));
+            let filtered = cx.layers.filter.is_active();
+            let label = filtered
+                .then(|| etiqueta_de(n, &cx.pr, top, r_px, sel, filtered))
+                .flatten();
+            out.push(Clase::Rombo(
+                Prim::Poly {
+                    pts: rombo.to_vec(),
+                    fill: [col[0], col[1], col[2], 1.0],
+                    depth: d as f32,
+                },
+                label,
+            ));
             continue;
         }
         out.push(Clase::Pieza {
@@ -1439,17 +1451,18 @@ pub fn etiquetas(
     let to_local = move |q: P3| [q.x - o.x, q.y - o.y, (q.z - zr) * k + zr];
     let pr = cam.proyector();
     let mut etiquetas = Vec::new();
+    let filtered = layers.filter.is_active();
     for n in p.nodes.iter().filter(|n| !n.deleted) {
         if !nodo_dibujable(n, layers) {
             continue;
         }
         let sel = selected.map(|s| s == n.code).unwrap_or(false);
         let (top, r_px, top_px) = nodo_en_pantalla(n, &pr, &to_local);
-        // Mismos descartes que la escena: lejos es un símbolo y sin pieza no hay etiqueta.
-        if r_px < 3.0 && top_px.is_some() {
+        // Same as the scene: far off a node is a symbol without a label, unless a filter left it.
+        if r_px < 3.0 && top_px.is_some() && !filtered {
             continue;
         }
-        let Some(e) = etiqueta_de(n, &pr, top, r_px, sel) else {
+        let Some(e) = etiqueta_de(n, &pr, top, r_px, sel, filtered) else {
             continue;
         };
         if pieza_partes(n, crate::piece_inputs::connected_pipes(p, n), 1).is_empty() {
@@ -1618,15 +1631,17 @@ fn nodo_en_pantalla(
     (top, r_px, top_px)
 }
 
-/// The node's label: only when its piece already reads or it is selected.
+/// The node's label: only when its piece already reads, it is selected or a review filter left it
+/// in view (F18-21b: three observed objects far apart were pixels without a name).
 fn etiqueta_de(
     n: &crate::model::Node,
     pr: &Proyector,
     top: [f64; 3],
     r_px: f32,
     sel: bool,
+    filtered: bool,
 ) -> Option<Etiqueta> {
-    if (r_px > 9.0 || sel)
+    if (r_px > 9.0 || sel || filtered)
         && let Some((c, d)) = pr.proyectar(top)
     {
         return Some(Etiqueta {
@@ -3325,7 +3340,12 @@ mod tests {
         let whole = build_opts(&p, None, &cam, all, None, &Opciones::default());
         let filtered = build_opts(&p, None, &cam, only_observed, None, &Opciones::default());
         assert!(filtered.prims.len() < whole.prims.len());
-        assert!(filtered.etiquetas.iter().all(|e| e.texto == code));
+        let named = |e: &Etiqueta| e.texto.starts_with(&format!("{code} "));
+        assert!(
+            !filtered.etiquetas.is_empty(),
+            "what the filter leaves is named (F18-21b)"
+        );
+        assert!(filtered.etiquetas.iter().all(named));
         assert!(distant_link_lines(&p, &cam, only_observed, None).is_empty());
         assert!(!distant_link_lines(&p, &cam, all, None).is_empty());
         let family_only = ReviewFilter {

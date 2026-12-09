@@ -59,10 +59,10 @@ Dentro del visor:
 | Girar con el teclado | Flechas ← y → (15° alrededor del eje vertical por pulsación), ↑ y ↓ (5° de elevación, entre 2° y 88°), sin modificadores; mientras se escribe en un campo, las flechas son del campo (F18-05). Con `F` (sin modificadores) hace lo que el botón **Foco** (F18-22); son las únicas teclas de la vista: el aviso de **Foco** («rueda para acercar, flechas para girar») dice solo lo que hacen |
 | Revisar un objeto | Clic para seleccionarlo (la cámara no se mueve: se leen sus datos sin perder la vista) y **Foco** o `F` para su **vista de revisión**: un nodo o unidad de planta de cerca en isométrica con los tramos que llegan y salen; un tramo entero desde detrás de su primer extremo, con los pozos de sus dos lados; si «Obras visibles» estaba en «no», pasa a «selección» y el terreno se vuelve translúcido sobre lo enterrado; la elevación sube lo justo para que el borde de la zanja no tape lo enterrado y la etiqueta del objeto, también la de un tramo, siempre se ve (F18-22, F18-22b, D69, docs/11) |
 | Buscar un objeto | `Ctrl K` o el campo **Buscar** arriba del panel izquierdo: lista por código (los que empiezan por lo escrito: «PZ-2» da PZ-201, PZ-202…, en orden natural), por familia («pozo») y por red («agua», «alcantarillado»), hasta 60 resultados; flechas y Enter o clic eligen, `Esc` cierra. Elegir **selecciona** el objeto y lo **encuadra con su vista de revisión**, como **Foco**; si el filtro lo ocultaba, quita el filtro y lo avisa (F18-21) |
-| Filtrar | Panel izquierdo → **Filtro**: Todos, Pendientes, Aprobados u Observados, y una familia de las que tiene el proyecto. Lo que el filtro deja fuera **se oculta** en la vista (pintor y GPU, etiquetas incluidas) y no se puede seleccionar con un clic; la leyenda de la vista dice el filtro y cuántos objetos quedan a la vista. Es solo de la vista: no es un comando ni entra en el journal (F18-01, D74) |
+| Filtrar | Panel izquierdo → **Filtro**: Todos, Pendientes, Aprobados u Observados, y una familia de las que tiene el proyecto. Lo que el filtro deja fuera **se oculta** en la vista (pintor y GPU, etiquetas incluidas) y no se puede seleccionar con un clic; la leyenda de la vista dice el filtro y cuántos objetos quedan a la vista. Al activarlo, la cámara encuadra lo que queda y cada objeto lleva su etiqueta aunque esté lejos (F18-21b). Es solo de la vista: no es un comando ni entra en el journal (F18-01, D74) |
 | Desplazar | Arrastrar con el botón derecho (o central) |
 | Acercar / alejar | Rueda del ratón |
-| Encuadrar todo | Botón **Encuadrar** |
+| Encuadrar todo | Botón **Encuadrar**; con un filtro activo, encuadra lo que el filtro deja a la vista (F18-21b) |
 | Ver por dentro | **Foco**, **Corte** y **Explosión** sobre el objeto seleccionado (docs/11); con un tramo seleccionado, **Corte** lo abre a lo largo; **Girar corte** (o `Alt + rueda`) gira el plano en planta y `Shift + rueda` lo desplaza |
 | Exageración vertical | Botón **Vertical ×N**: ×1, ×2, ×5, ×10 y vuelta a ×1; solo el dibujo, las cotas del inspector y del perfil son las declaradas (F18-04) |
 | Ver lo enterrado | Botón **Rayos X** (o `--rayos-x` al arrancar): solera, fuste y escalera translúcidos (lo dibuja el pintor); **Terreno → Obras visibles** abre el terreno alrededor de la selección o de todas las obras (ver abajo); o apagar la capa Terreno (`--sin-terreno` al arrancar) |
@@ -1058,7 +1058,8 @@ cargo run -p redes-app --release -- --scene detalle `
   app con el motivo y salida 2, sin captura (F18-04):
   `--snap out\corte.png --scene iso --corte-tramo CL-302 --exageracion 5`.
 - `--filtro-estado pendiente|aprobado|observado` y `--filtro-familia <clave>` (p. ej.
-  `saneamiento.pozo`) arrancan con ese filtro, después de la escena y de `--seleccion`; un valor que
+  `saneamiento.pozo`) arrancan con ese filtro, después de la escena y de `--seleccion`, y encuadran lo que deja a la vista
+  (con `--seleccion`, la vista de revisión del objeto se queda; F18-21b); un valor que
   no se lee corta la app con el motivo y salida 2 (F18-01):
   `--snap out\observados.png --scene iso --filtro-estado observado`.
 - La búsqueda se captura con `--script`: el texto del campo es del combobox de rune-kit y no hay

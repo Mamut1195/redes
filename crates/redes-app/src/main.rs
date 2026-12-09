@@ -1986,7 +1986,7 @@ fn camera_buttons(s: &State, bar: El) -> El {
     .child(
         button("Encuadrar")
             .key("btn-encuadrar")
-            .on_press(|s: &mut State| s.fit()),
+            .on_press(|s: &mut State| s.frame_shown()),
     )
     .child(
         button("Planta")

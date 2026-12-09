@@ -158,10 +158,9 @@ fn the_observed_filter_leaves_only_those_in_view() {
     });
     assert!(st.scene.prims.len() < all_prims);
     assert!(
-        st.scene
-            .etiquetas
+        st.scene.etiquetas.iter().all(|e| observed
             .iter()
-            .all(|e| observed.contains(&e.texto)),
+            .any(|c| e.texto.starts_with(&format!("{c} ")))),
         "{:?}",
         st.scene
             .etiquetas
@@ -182,6 +181,71 @@ fn the_observed_filter_leaves_only_those_in_view() {
     let rt = window(st);
     let legend = rt.find("leyenda-filtro");
     assert!(legend.is_some(), "the legend says the filter is on");
+}
+
+/// F18-21b: turning a filter on frames what it leaves in view, closer than the whole network, and
+/// «Encuadrar» with a filter on does the same; without a filter it frames the whole network.
+#[test]
+fn a_filter_frames_what_it_leaves_in_view() {
+    let (st, observed) = chain_with_remarks();
+    let mut rt = window(st);
+    rt.state.fit();
+    let whole = rt.state.cam.distance;
+    rt.state.set_filter(ReviewFilter {
+        state: Some(EstadoObjeto::Observado),
+        family: None,
+    });
+    let framed = rt.state.cam.distance;
+    assert!(framed < whole * 0.8, "{framed} m against {whole} m");
+    let in_view = |st: &mut State| {
+        for code in &observed {
+            let points = st.object_points(code);
+            crate::review_view::tests::on_canvas(st, &points)
+                .unwrap_or_else(|e| panic!("{code}: {e}"));
+        }
+    };
+    in_view(&mut rt.state);
+    rt.state.cam.target = [0.0; 3];
+    rt.state.cam.distance = whole * 3.0;
+    let (x, y) = rt.find("btn-encuadrar").expect("the Encuadrar button");
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(1.0 / 60.0);
+    assert!((rt.state.cam.distance - framed).abs() < 1e-6 * framed);
+    in_view(&mut rt.state);
+    rt.state.set_filter(ReviewFilter::default());
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(1.0 / 60.0);
+    assert!((rt.state.cam.distance - whole).abs() < 1e-6 * whole);
+}
+
+/// F18-21b: what a filter leaves in view is named however far it is, by the painter and by the
+/// 3D pass: two observed manholes 1.7 km apart were pixels without a name.
+#[test]
+fn what_a_filter_leaves_is_named_from_afar() {
+    let (mut st, observed) = chain_with_remarks();
+    st.set_filter(ReviewFilter {
+        state: Some(EstadoObjeto::Observado),
+        family: None,
+    });
+    st.cam.distance = 5_000.0;
+    st.rebuild();
+    let gpu = api::escena::etiquetas(&st.project, &st.cam, st.layers, None);
+    let manholes: Vec<&String> = observed
+        .iter()
+        .filter(|c| st.project.node_by_code(c).is_some())
+        .collect();
+    assert_eq!(manholes.len(), 2);
+    for code in manholes {
+        let named = |labels: &[api::escena::Etiqueta]| {
+            labels
+                .iter()
+                .any(|e| e.texto.starts_with(&format!("{code} ")))
+        };
+        assert!(named(&st.scene.etiquetas), "{code} by the painter");
+        assert!(named(&gpu), "{code} by the 3D pass");
+    }
 }
 
 /// A click on an object the filter hides selects nothing; choosing it in the search takes the
