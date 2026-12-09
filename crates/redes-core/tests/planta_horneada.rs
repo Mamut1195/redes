@@ -135,14 +135,6 @@ const RECIPES: &[(&str, &[&str], bool)] = &[
     ),
 ];
 
-/// Recipes with no unit in the cadena demo: adding one changes the demo's geometry, which is a
-/// round of its own (F20-07b); their pilot is checked like the others.
-const NOT_IN_THE_DEMO: &[&str] = &[
-    "build_plant_septic_tank",
-    "build_plant_septic_filter",
-    "build_plant_imhoff_tank",
-];
-
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -326,10 +318,8 @@ fn every_plant_recipe_agrees_with_the_registry() {
 #[test]
 fn every_demo_treatment_unit_has_the_data_to_bake_on_its_floor() {
     let p = redes_core::demo_cadena::cadena().unwrap();
+    // F20-13b: every plant recipe has a unit in the demo, the hamlets' septic, FAFA and Imhoff too.
     for (name, _, _) in RECIPES {
-        if NOT_IN_THE_DEMO.contains(name) {
-            continue;
-        }
         let r = recipe(name);
         let units: Vec<_> = p.nodes.iter().filter(|n| r.recipe.applies_to(n)).collect();
         assert!(!units.is_empty(), "{name}: a unit of the demo");

@@ -4308,12 +4308,13 @@ mod tests {
     }
 
     /// F18-13: water, sewer and the structures both share are three layers with their count; the
-    /// chain has 8 shared structures, and their chip turns them off alone.
+    /// chain has 11 shared structures (8, and the 3 fittings of its northern branch since
+    /// F20-13b), and their chip turns them off alone.
     #[test]
     fn the_shared_structures_are_a_layer_with_their_count() {
         let p = redes_core::api::demos::cadena().unwrap();
         let counts = network_counts(&p);
-        assert_eq!(counts[NetworkLayer::Shared as usize], 8, "{counts:?}");
+        assert_eq!(counts[NetworkLayer::Shared as usize], 11, "{counts:?}");
         assert_eq!(counts.iter().sum::<usize>(), p.count());
         let path = crate::scratch::scratch_dir("capas").join("cadena.redes");
         api::guardar(&p, &path).unwrap();
@@ -4326,7 +4327,7 @@ mod tests {
             .into_iter()
             .find(|e| e.key.as_deref() == Some("capa-comunes-cuenta"))
             .and_then(|e| e.text);
-        assert_eq!(count.as_deref(), Some("8"));
+        assert_eq!(count.as_deref(), Some("11"));
         assert!(
             rt.elements()
                 .into_iter()

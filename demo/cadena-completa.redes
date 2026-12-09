@@ -22,6 +22,12 @@
       "archivo": "demo/topografia/guamote-glo30.topografia.json",
       "formato": "topografia",
       "importado_en": "2026-11-28"
+    },
+    {
+      "app": "Plastigama Wavin (Orbia), Ecuador",
+      "archivo": "pvc-plastigama-presion-ec.catalogo.json",
+      "formato": "catalogo",
+      "importado_en": "2026-11-28"
     }
   ],
   "terrain": {
@@ -43,6 +49,599 @@
     }
   },
   "entorno": null,
+  "catalogos": [
+    {
+      "red": "agua",
+      "asignacion": {
+        "nivel": "tramos",
+        "codigos": [
+          "TB-201",
+          "TB-202",
+          "TB-203",
+          "TB-204",
+          "TB-205",
+          "AX-001",
+          "AX-002",
+          "AX-003"
+        ]
+      },
+      "archivo": "pvc-plastigama-presion-ec.catalogo.json",
+      "catalogo": {
+        "schema": "redes.catalogo/1",
+        "fabricante": "Plastigama Wavin (Orbia), Ecuador",
+        "linea": "Presión Espigo Campana (E/C): tubería de PVC a presión con junta por cementado solvente",
+        "norma": "NTE INEN 1373",
+        "material": "pvc",
+        "trazado": "rigido",
+        "unidad_dn": "mm",
+        "fuente": {
+          "documento": "Plastigama Wavin, Ficha técnica «Presión Espigo Campana (E/C)», 2 págs.",
+          "edicion": "Rev.: 2021-11-07",
+          "url": "https://mediahub.wavin.com/m/ae8fd19c04227a29/original/Ficha-Tecnica-Presion-Espigo-Campana.pdf"
+        },
+        "tubos": [
+          {
+            "dn": 63.0,
+            "clase": "S 20 (0,63 MPa)",
+            "diametro_exterior_mm": 63.0,
+            "diametro_interior_mm": 59.8,
+            "espesor_mm": 1.6,
+            "sdr": "no_publicado",
+            "serie_s": 20.0,
+            "pn_bar": 6.3,
+            "longitud_m": 6.0,
+            "juntas": [
+              "cementada"
+            ],
+            "deflexion_junta_grados": "no_publicado",
+            "radio_curvatura_min": "no_publicado",
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+          },
+          {
+            "dn": 63.0,
+            "clase": "S 16 (0,80 MPa)",
+            "diametro_exterior_mm": 63.0,
+            "diametro_interior_mm": 59.0,
+            "espesor_mm": 2.0,
+            "sdr": "no_publicado",
+            "serie_s": 16.0,
+            "pn_bar": 8.0,
+            "longitud_m": 6.0,
+            "juntas": [
+              "cementada"
+            ],
+            "deflexion_junta_grados": "no_publicado",
+            "radio_curvatura_min": "no_publicado",
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+          },
+          {
+            "dn": 63.0,
+            "clase": "S 12,5 (1,00 MPa)",
+            "diametro_exterior_mm": 63.0,
+            "diametro_interior_mm": 58.0,
+            "espesor_mm": 2.5,
+            "sdr": "no_publicado",
+            "serie_s": 12.5,
+            "pn_bar": 10.0,
+            "longitud_m": 6.0,
+            "juntas": [
+              "cementada"
+            ],
+            "deflexion_junta_grados": "no_publicado",
+            "radio_curvatura_min": "no_publicado",
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+          },
+          {
+            "dn": 63.0,
+            "clase": "S 10 (1,25 MPa)",
+            "diametro_exterior_mm": 63.0,
+            "diametro_interior_mm": 57.0,
+            "espesor_mm": 3.0,
+            "sdr": "no_publicado",
+            "serie_s": 10.0,
+            "pn_bar": 12.5,
+            "longitud_m": 6.0,
+            "juntas": [
+              "cementada"
+            ],
+            "deflexion_junta_grados": "no_publicado",
+            "radio_curvatura_min": "no_publicado",
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+          },
+          {
+            "dn": 90.0,
+            "clase": "S 20 (0,63 MPa)",
+            "diametro_exterior_mm": 90.0,
+            "diametro_interior_mm": 85.6,
+            "espesor_mm": 2.2,
+            "sdr": "no_publicado",
+            "serie_s": 20.0,
+            "pn_bar": 6.3,
+            "longitud_m": 6.0,
+            "juntas": [
+              "cementada"
+            ],
+            "deflexion_junta_grados": "no_publicado",
+            "radio_curvatura_min": "no_publicado",
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+          },
+          {
+            "dn": 90.0,
+            "clase": "S 16 (0,80 MPa)",
+            "diametro_exterior_mm": 90.0,
+            "diametro_interior_mm": 84.4,
+            "espesor_mm": 2.8,
+            "sdr": "no_publicado",
+            "serie_s": 16.0,
+            "pn_bar": 8.0,
+            "longitud_m": 6.0,
+            "juntas": [
+              "cementada"
+            ],
+            "deflexion_junta_grados": "no_publicado",
+            "radio_curvatura_min": "no_publicado",
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+          },
+          {
+            "dn": 90.0,
+            "clase": "S 12,5 (1,00 MPa)",
+            "diametro_exterior_mm": 90.0,
+            "diametro_interior_mm": 83.0,
+            "espesor_mm": 3.5,
+            "sdr": "no_publicado",
+            "serie_s": 12.5,
+            "pn_bar": 10.0,
+            "longitud_m": 6.0,
+            "juntas": [
+              "cementada"
+            ],
+            "deflexion_junta_grados": "no_publicado",
+            "radio_curvatura_min": "no_publicado",
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+          },
+          {
+            "dn": 90.0,
+            "clase": "S 10 (1,25 MPa)",
+            "diametro_exterior_mm": 90.0,
+            "diametro_interior_mm": 81.4,
+            "espesor_mm": 4.3,
+            "sdr": "no_publicado",
+            "serie_s": 10.0,
+            "pn_bar": 12.5,
+            "longitud_m": 6.0,
+            "juntas": [
+              "cementada"
+            ],
+            "deflexion_junta_grados": "no_publicado",
+            "radio_curvatura_min": "no_publicado",
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+          },
+          {
+            "dn": 110.0,
+            "clase": "S 20 (0,63 MPa)",
+            "diametro_exterior_mm": 110.0,
+            "diametro_interior_mm": 104.6,
+            "espesor_mm": 2.7,
+            "sdr": "no_publicado",
+            "serie_s": 20.0,
+            "pn_bar": 6.3,
+            "longitud_m": 6.0,
+            "juntas": [
+              "cementada"
+            ],
+            "deflexion_junta_grados": "no_publicado",
+            "radio_curvatura_min": "no_publicado",
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+          },
+          {
+            "dn": 110.0,
+            "clase": "S 16 (0,80 MPa)",
+            "diametro_exterior_mm": 110.0,
+            "diametro_interior_mm": 103.2,
+            "espesor_mm": 3.4,
+            "sdr": "no_publicado",
+            "serie_s": 16.0,
+            "pn_bar": 8.0,
+            "longitud_m": 6.0,
+            "juntas": [
+              "cementada"
+            ],
+            "deflexion_junta_grados": "no_publicado",
+            "radio_curvatura_min": "no_publicado",
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+          },
+          {
+            "dn": 110.0,
+            "clase": "S 12,5 (1,00 MPa)",
+            "diametro_exterior_mm": 110.0,
+            "diametro_interior_mm": 101.6,
+            "espesor_mm": 4.2,
+            "sdr": "no_publicado",
+            "serie_s": 12.5,
+            "pn_bar": 10.0,
+            "longitud_m": 6.0,
+            "juntas": [
+              "cementada"
+            ],
+            "deflexion_junta_grados": "no_publicado",
+            "radio_curvatura_min": "no_publicado",
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+          },
+          {
+            "dn": 110.0,
+            "clase": "S 10 (1,25 MPa)",
+            "diametro_exterior_mm": 110.0,
+            "diametro_interior_mm": 99.4,
+            "espesor_mm": 5.3,
+            "sdr": "no_publicado",
+            "serie_s": 10.0,
+            "pn_bar": 12.5,
+            "longitud_m": 6.0,
+            "juntas": [
+              "cementada"
+            ],
+            "deflexion_junta_grados": "no_publicado",
+            "radio_curvatura_min": "no_publicado",
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+          },
+          {
+            "dn": 160.0,
+            "clase": "S 20 (0,63 MPa)",
+            "diametro_exterior_mm": 160.0,
+            "diametro_interior_mm": 152.0,
+            "espesor_mm": 4.0,
+            "sdr": "no_publicado",
+            "serie_s": 20.0,
+            "pn_bar": 6.3,
+            "longitud_m": 6.0,
+            "juntas": [
+              "cementada"
+            ],
+            "deflexion_junta_grados": "no_publicado",
+            "radio_curvatura_min": "no_publicado",
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+          },
+          {
+            "dn": 160.0,
+            "clase": "S 16 (0,80 MPa)",
+            "diametro_exterior_mm": 160.0,
+            "diametro_interior_mm": 150.2,
+            "espesor_mm": 4.9,
+            "sdr": "no_publicado",
+            "serie_s": 16.0,
+            "pn_bar": 8.0,
+            "longitud_m": 6.0,
+            "juntas": [
+              "cementada"
+            ],
+            "deflexion_junta_grados": "no_publicado",
+            "radio_curvatura_min": "no_publicado",
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+          },
+          {
+            "dn": 160.0,
+            "clase": "S 12,5 (1,00 MPa)",
+            "diametro_exterior_mm": 160.0,
+            "diametro_interior_mm": 147.6,
+            "espesor_mm": 6.2,
+            "sdr": "no_publicado",
+            "serie_s": 12.5,
+            "pn_bar": 10.0,
+            "longitud_m": 6.0,
+            "juntas": [
+              "cementada"
+            ],
+            "deflexion_junta_grados": "no_publicado",
+            "radio_curvatura_min": "no_publicado",
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+          },
+          {
+            "dn": 160.0,
+            "clase": "S 10 (1,25 MPa)",
+            "diametro_exterior_mm": 160.0,
+            "diametro_interior_mm": 144.6,
+            "espesor_mm": 7.7,
+            "sdr": "no_publicado",
+            "serie_s": 10.0,
+            "pn_bar": 12.5,
+            "longitud_m": 6.0,
+            "juntas": [
+              "cementada"
+            ],
+            "deflexion_junta_grados": "no_publicado",
+            "radio_curvatura_min": "no_publicado",
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 2, tabla «Especificaciones Técnicas»; longitud: pág. 2, «Ventajas» (6 m más la campana); diámetro exterior: la columna «Diámetro Nominal» es el exterior (serie métrica de NTE INEN 1373; en la tabla, interior + 2 × espesor = nominal)"
+          }
+        ],
+        "accesorios": [
+          {
+            "tipo": "codo",
+            "angulo_grados": 45.0,
+            "bocas": [
+              {
+                "dn": 63.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 63.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              }
+            ],
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 45°»"
+          },
+          {
+            "tipo": "codo",
+            "angulo_grados": 90.0,
+            "bocas": [
+              {
+                "dn": 63.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 63.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              }
+            ],
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 90°»"
+          },
+          {
+            "tipo": "tee",
+            "bocas": [
+              {
+                "dn": 63.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 63.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 63.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              }
+            ],
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Tee E/C»"
+          },
+          {
+            "tipo": "union",
+            "bocas": [
+              {
+                "dn": 63.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 63.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              }
+            ],
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Unión CC E/C»"
+          },
+          {
+            "tipo": "codo",
+            "angulo_grados": 45.0,
+            "bocas": [
+              {
+                "dn": 90.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 90.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              }
+            ],
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 45°»"
+          },
+          {
+            "tipo": "codo",
+            "angulo_grados": 90.0,
+            "bocas": [
+              {
+                "dn": 90.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 90.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              }
+            ],
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 90°»"
+          },
+          {
+            "tipo": "tee",
+            "bocas": [
+              {
+                "dn": 90.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 90.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 90.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              }
+            ],
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Tee E/C»"
+          },
+          {
+            "tipo": "union",
+            "bocas": [
+              {
+                "dn": 90.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 90.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              }
+            ],
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Unión CC E/C»"
+          },
+          {
+            "tipo": "codo",
+            "angulo_grados": 45.0,
+            "bocas": [
+              {
+                "dn": 110.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 110.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              }
+            ],
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 45°»"
+          },
+          {
+            "tipo": "codo",
+            "angulo_grados": 90.0,
+            "bocas": [
+              {
+                "dn": 110.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 110.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              }
+            ],
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 90°»"
+          },
+          {
+            "tipo": "tee",
+            "bocas": [
+              {
+                "dn": 110.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 110.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 110.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              }
+            ],
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Tee E/C»"
+          },
+          {
+            "tipo": "union",
+            "bocas": [
+              {
+                "dn": 110.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 110.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              }
+            ],
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Unión CC E/C»"
+          },
+          {
+            "tipo": "codo",
+            "angulo_grados": 45.0,
+            "bocas": [
+              {
+                "dn": 160.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 160.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              }
+            ],
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 45°»"
+          },
+          {
+            "tipo": "codo",
+            "angulo_grados": 90.0,
+            "bocas": [
+              {
+                "dn": 160.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 160.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              }
+            ],
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Codo E/C 90°»"
+          },
+          {
+            "tipo": "tee",
+            "bocas": [
+              {
+                "dn": 160.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 160.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 160.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              }
+            ],
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Tee E/C»"
+          },
+          {
+            "tipo": "union",
+            "bocas": [
+              {
+                "dn": 160.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              },
+              {
+                "dn": 160.0,
+                "junta": "cementada",
+                "insercion_mm": "no_publicado"
+              }
+            ],
+            "referencia": "Ficha técnica Presión Espigo Campana (E/C), pág. 1, «Unión CC E/C»"
+          }
+        ]
+      }
+    }
+  ],
   "nodes": [
     {
       "id": {
@@ -1142,6 +1741,132 @@
         "slot": 68,
         "generation": 1
       },
+      "family": "comun.accesorio",
+      "ty": "codo",
+      "code": "AX-001",
+      "pos": {
+        "x": 756820.0,
+        "y": 9786490.0
+      },
+      "z_terrain": 3077.58,
+      "z_rim": 3077.58,
+      "z_invert": 3075.78,
+      "attrs": {
+        "angulo": 90.0,
+        "diametro_nominal": 160,
+        "material": "PVC",
+        "radio_curvatura": 0.16,
+        "tipo_accesorio": "codo"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false
+    },
+    {
+      "id": {
+        "slot": 69,
+        "generation": 1
+      },
+      "family": "comun.accesorio",
+      "ty": "tee",
+      "code": "AX-002",
+      "pos": {
+        "x": 756595.0,
+        "y": 9786490.0
+      },
+      "z_terrain": 3055.55,
+      "z_rim": 3055.55,
+      "z_invert": 3053.75,
+      "attrs": {
+        "angulo_ramal": 90.0,
+        "diametro_nominal": 160,
+        "dn_ramal": 160.0,
+        "material": "PVC",
+        "tipo_accesorio": "tee"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false
+    },
+    {
+      "id": {
+        "slot": 70,
+        "generation": 1
+      },
+      "family": "comun.accesorio",
+      "ty": "codo",
+      "code": "AX-003",
+      "pos": {
+        "x": 756595.0,
+        "y": 9786595.0
+      },
+      "z_terrain": 3050.21,
+      "z_rim": 3050.21,
+      "z_invert": 3048.41,
+      "attrs": {
+        "angulo": 45.0,
+        "diametro_nominal": 160,
+        "material": "PVC",
+        "radio_curvatura": 0.16,
+        "tipo_accesorio": "codo"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false
+    },
+    {
+      "id": {
+        "slot": 71,
+        "generation": 1
+      },
+      "family": "agua.valvula",
+      "ty": "compuerta",
+      "code": "VL-201",
+      "pos": {
+        "x": 756415.0,
+        "y": 9786490.0
+      },
+      "z_terrain": 3038.81,
+      "z_rim": 3038.81,
+      "z_invert": 3037.01,
+      "attrs": {
+        "diametro_nominal": 160.0,
+        "extremo_libre": true,
+        "material": "hierro_ductil"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false
+    },
+    {
+      "id": {
+        "slot": 72,
+        "generation": 1
+      },
+      "family": "agua.valvula",
+      "ty": "compuerta",
+      "code": "VL-202",
+      "pos": {
+        "x": 756535.0,
+        "y": 9786655.0
+      },
+      "z_terrain": 3044.09,
+      "z_rim": 3044.09,
+      "z_invert": 3042.29,
+      "attrs": {
+        "diametro_nominal": 160.0,
+        "extremo_libre": true,
+        "material": "hierro_ductil"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false
+    },
+    {
+      "id": {
+        "slot": 78,
+        "generation": 1
+      },
       "family": "saneamiento.pozo",
       "ty": "inspeccion",
       "code": "PZ-301",
@@ -1163,7 +1888,7 @@
     },
     {
       "id": {
-        "slot": 69,
+        "slot": 79,
         "generation": 1
       },
       "family": "saneamiento.pozo",
@@ -1187,7 +1912,7 @@
     },
     {
       "id": {
-        "slot": 71,
+        "slot": 81,
         "generation": 1
       },
       "family": "saneamiento.pozo",
@@ -1211,7 +1936,7 @@
     },
     {
       "id": {
-        "slot": 73,
+        "slot": 83,
         "generation": 1
       },
       "family": "saneamiento.pozo",
@@ -1235,7 +1960,7 @@
     },
     {
       "id": {
-        "slot": 75,
+        "slot": 85,
         "generation": 1
       },
       "family": "saneamiento.pozo",
@@ -1259,7 +1984,7 @@
     },
     {
       "id": {
-        "slot": 77,
+        "slot": 87,
         "generation": 1
       },
       "family": "saneamiento.pozo",
@@ -1283,7 +2008,7 @@
     },
     {
       "id": {
-        "slot": 79,
+        "slot": 89,
         "generation": 1
       },
       "family": "comun.reja",
@@ -1312,7 +2037,7 @@
     },
     {
       "id": {
-        "slot": 80,
+        "slot": 90,
         "generation": 1
       },
       "family": "comun.desarenador",
@@ -1344,7 +2069,7 @@
     },
     {
       "id": {
-        "slot": 81,
+        "slot": 91,
         "generation": 1
       },
       "family": "saneamiento.reactor",
@@ -1375,7 +2100,7 @@
     },
     {
       "id": {
-        "slot": 82,
+        "slot": 92,
         "generation": 1
       },
       "family": "saneamiento.sedimentador",
@@ -1405,7 +2130,7 @@
     },
     {
       "id": {
-        "slot": 83,
+        "slot": 93,
         "generation": 1
       },
       "family": "saneamiento.laguna",
@@ -1434,7 +2159,7 @@
     },
     {
       "id": {
-        "slot": 84,
+        "slot": 94,
         "generation": 1
       },
       "family": "saneamiento.descarga",
@@ -1458,6 +2183,247 @@
         "longitud_zampeado": 1.5,
         "material": "hormigon",
         "tipo_descarga": "emisario"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false
+    },
+    {
+      "id": {
+        "slot": 101,
+        "generation": 1
+      },
+      "family": "saneamiento.sedimentador",
+      "ty": "septico",
+      "code": "TS-001",
+      "pos": {
+        "x": 756530.0,
+        "y": 9785900.0
+      },
+      "z_terrain": 3081.58,
+      "z_rim": 3081.73,
+      "z_invert": 3079.58,
+      "attrs": {
+        "altura_util": 2.0,
+        "ancho": 1.2,
+        "cota_agua": 3081.18,
+        "cota_fondo": 3079.58,
+        "diametro_purga": 150.0,
+        "espesor_pared": 0.2,
+        "largo": 3.6,
+        "material": "hormigon",
+        "numero_camaras": 2,
+        "profundidad": 1.6,
+        "tirante": 1.6
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false
+    },
+    {
+      "id": {
+        "slot": 102,
+        "generation": 1
+      },
+      "family": "saneamiento.pozo",
+      "ty": "inspeccion",
+      "code": "PZ-401",
+      "pos": {
+        "x": 756570.0,
+        "y": 9785900.0
+      },
+      "z_terrain": 3086.38,
+      "z_rim": 3086.43,
+      "z_invert": 3084.63,
+      "attrs": {
+        "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
+        "material": "hormigon"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false
+    },
+    {
+      "id": {
+        "slot": 103,
+        "generation": 1
+      },
+      "family": "saneamiento.pozo",
+      "ty": "inspeccion",
+      "code": "PZ-402",
+      "pos": {
+        "x": 756490.0,
+        "y": 9785900.0
+      },
+      "z_terrain": 3076.98,
+      "z_rim": 3077.03,
+      "z_invert": 3075.23,
+      "attrs": {
+        "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
+        "material": "hormigon"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false
+    },
+    {
+      "id": {
+        "slot": 106,
+        "generation": 1
+      },
+      "family": "saneamiento.sedimentador",
+      "ty": "septico_con_filtro",
+      "code": "TF-001",
+      "pos": {
+        "x": 756530.0,
+        "y": 9785800.0
+      },
+      "z_terrain": 3093.79,
+      "z_rim": 3093.94,
+      "z_invert": 3091.79,
+      "attrs": {
+        "altura_filtro": 1.5,
+        "altura_util": 2.0,
+        "ancho": 1.2,
+        "cota_agua": 3093.39,
+        "cota_fondo": 3091.79,
+        "diametro_purga": 150.0,
+        "espesor_pared": 0.2,
+        "largo": 5.4,
+        "largo_filtro": 1.5,
+        "material": "hormigon",
+        "numero_camaras": 2,
+        "tirante": 1.6
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false
+    },
+    {
+      "id": {
+        "slot": 107,
+        "generation": 1
+      },
+      "family": "saneamiento.pozo",
+      "ty": "inspeccion",
+      "code": "PZ-403",
+      "pos": {
+        "x": 756570.0,
+        "y": 9785800.0
+      },
+      "z_terrain": 3097.87,
+      "z_rim": 3097.92,
+      "z_invert": 3096.12,
+      "attrs": {
+        "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
+        "material": "hormigon"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false
+    },
+    {
+      "id": {
+        "slot": 108,
+        "generation": 1
+      },
+      "family": "saneamiento.pozo",
+      "ty": "inspeccion",
+      "code": "PZ-404",
+      "pos": {
+        "x": 756490.0,
+        "y": 9785800.0
+      },
+      "z_terrain": 3090.22,
+      "z_rim": 3090.27,
+      "z_invert": 3088.47,
+      "attrs": {
+        "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
+        "material": "hormigon"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false
+    },
+    {
+      "id": {
+        "slot": 111,
+        "generation": 1
+      },
+      "family": "saneamiento.sedimentador",
+      "ty": "imhoff",
+      "code": "TI-001",
+      "pos": {
+        "x": 756530.0,
+        "y": 9785700.0
+      },
+      "z_terrain": 3102.39,
+      "z_rim": 3102.69,
+      "z_invert": 3095.19,
+      "attrs": {
+        "altura_util": 7.5,
+        "ancho": 4.6,
+        "cota_agua": 3102.39,
+        "cota_fondo": 3095.19,
+        "diametro_purga": 200.0,
+        "espesor_pared": 0.25,
+        "largo": 6.0,
+        "material": "hormigon",
+        "numero_camaras": 3,
+        "tirante": 7.2,
+        "volumen_digestion": 60.0
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false
+    },
+    {
+      "id": {
+        "slot": 112,
+        "generation": 1
+      },
+      "family": "saneamiento.pozo",
+      "ty": "inspeccion",
+      "code": "PZ-405",
+      "pos": {
+        "x": 756570.0,
+        "y": 9785700.0
+      },
+      "z_terrain": 3106.26,
+      "z_rim": 3106.31,
+      "z_invert": 3104.51,
+      "attrs": {
+        "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
+        "material": "hormigon"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false
+    },
+    {
+      "id": {
+        "slot": 113,
+        "generation": 1
+      },
+      "family": "saneamiento.pozo",
+      "ty": "inspeccion",
+      "code": "PZ-406",
+      "pos": {
+        "x": 756490.0,
+        "y": 9785700.0
+      },
+      "z_terrain": 3097.61,
+      "z_rim": 3097.66,
+      "z_invert": 3095.86,
+      "attrs": {
+        "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
+        "material": "hormigon"
       },
       "datos": {},
       "estado": "pendiente",
@@ -3497,18 +4463,458 @@
     },
     {
       "id": {
-        "slot": 70,
+        "slot": 73,
         "generation": 1
       },
-      "family": "saneamiento.tuberia",
-      "ty": "colector_sanitario",
-      "code": "CL-302",
+      "family": "agua.tuberia",
+      "ty": "distribucion_secundaria",
+      "code": "TB-201",
+      "from": {
+        "slot": 30,
+        "generation": 1
+      },
+      "to": {
+        "slot": 68,
+        "generation": 1
+      },
+      "path": [
+        {
+          "x": 756820.0,
+          "y": 9786340.0,
+          "z": 3080.81
+        },
+        {
+          "x": 756820.0,
+          "y": 9786355.0,
+          "z": 3078.87
+        },
+        {
+          "x": 756820.0,
+          "y": 9786370.0,
+          "z": 3076.28
+        },
+        {
+          "x": 756820.0,
+          "y": 9786385.0,
+          "z": 3074.44
+        },
+        {
+          "x": 756820.0,
+          "y": 9786400.0,
+          "z": 3072.88
+        },
+        {
+          "x": 756820.0,
+          "y": 9786415.0,
+          "z": 3071.05
+        },
+        {
+          "x": 756820.0,
+          "y": 9786430.0,
+          "z": 3068.9
+        },
+        {
+          "x": 756820.0,
+          "y": 9786445.0,
+          "z": 3069.57
+        },
+        {
+          "x": 756820.0,
+          "y": 9786460.0,
+          "z": 3072.21
+        },
+        {
+          "x": 756820.0,
+          "y": 9786475.0,
+          "z": 3074.45
+        },
+        {
+          "x": 756820.0,
+          "y": 9786490.0,
+          "z": 3076.38
+        }
+      ],
+      "d_mm": 160,
+      "attrs": {
+        "clase_tuberia": "S 12,5 (1,00 MPa)",
+        "diametro_nominal": 160.0,
+        "espesor_pared": 0.0062,
+        "material": "PVC"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
+    },
+    {
+      "id": {
+        "slot": 74,
+        "generation": 1
+      },
+      "family": "agua.tuberia",
+      "ty": "distribucion_secundaria",
+      "code": "TB-202",
       "from": {
         "slot": 68,
         "generation": 1
       },
       "to": {
         "slot": 69,
+        "generation": 1
+      },
+      "path": [
+        {
+          "x": 756820.0,
+          "y": 9786490.0,
+          "z": 3076.38
+        },
+        {
+          "x": 756805.0,
+          "y": 9786490.0,
+          "z": 3073.73
+        },
+        {
+          "x": 756790.0,
+          "y": 9786490.0,
+          "z": 3071.14
+        },
+        {
+          "x": 756775.0,
+          "y": 9786490.0,
+          "z": 3068.87
+        },
+        {
+          "x": 756760.0,
+          "y": 9786490.0,
+          "z": 3066.56
+        },
+        {
+          "x": 756745.0,
+          "y": 9786490.0,
+          "z": 3063.59
+        },
+        {
+          "x": 756730.0,
+          "y": 9786490.0,
+          "z": 3061.19
+        },
+        {
+          "x": 756715.0,
+          "y": 9786490.0,
+          "z": 3058.9
+        },
+        {
+          "x": 756700.0,
+          "y": 9786490.0,
+          "z": 3058.35
+        },
+        {
+          "x": 756685.0,
+          "y": 9786490.0,
+          "z": 3059.54
+        },
+        {
+          "x": 756670.0,
+          "y": 9786490.0,
+          "z": 3060.53
+        },
+        {
+          "x": 756655.0,
+          "y": 9786490.0,
+          "z": 3060.59
+        },
+        {
+          "x": 756640.0,
+          "y": 9786490.0,
+          "z": 3059.79
+        },
+        {
+          "x": 756625.0,
+          "y": 9786490.0,
+          "z": 3058.49
+        },
+        {
+          "x": 756610.0,
+          "y": 9786490.0,
+          "z": 3056.42
+        },
+        {
+          "x": 756595.0,
+          "y": 9786490.0,
+          "z": 3054.35
+        }
+      ],
+      "d_mm": 160,
+      "attrs": {
+        "clase_tuberia": "S 12,5 (1,00 MPa)",
+        "diametro_nominal": 160.0,
+        "espesor_pared": 0.0062,
+        "material": "PVC"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
+    },
+    {
+      "id": {
+        "slot": 75,
+        "generation": 1
+      },
+      "family": "agua.tuberia",
+      "ty": "distribucion_secundaria",
+      "code": "TB-203",
+      "from": {
+        "slot": 69,
+        "generation": 1
+      },
+      "to": {
+        "slot": 71,
+        "generation": 1
+      },
+      "path": [
+        {
+          "x": 756595.0,
+          "y": 9786490.0,
+          "z": 3054.35
+        },
+        {
+          "x": 756580.0,
+          "y": 9786490.0,
+          "z": 3052.43
+        },
+        {
+          "x": 756565.0,
+          "y": 9786490.0,
+          "z": 3050.46
+        },
+        {
+          "x": 756550.0,
+          "y": 9786490.0,
+          "z": 3048.92
+        },
+        {
+          "x": 756535.0,
+          "y": 9786490.0,
+          "z": 3047.74
+        },
+        {
+          "x": 756520.0,
+          "y": 9786490.0,
+          "z": 3046.61
+        },
+        {
+          "x": 756505.0,
+          "y": 9786490.0,
+          "z": 3045.3
+        },
+        {
+          "x": 756490.0,
+          "y": 9786490.0,
+          "z": 3043.98
+        },
+        {
+          "x": 756475.0,
+          "y": 9786490.0,
+          "z": 3042.62
+        },
+        {
+          "x": 756460.0,
+          "y": 9786490.0,
+          "z": 3041.22
+        },
+        {
+          "x": 756445.0,
+          "y": 9786490.0,
+          "z": 3039.83
+        },
+        {
+          "x": 756430.0,
+          "y": 9786490.0,
+          "z": 3038.62
+        },
+        {
+          "x": 756415.0,
+          "y": 9786490.0,
+          "z": 3037.61
+        }
+      ],
+      "d_mm": 160,
+      "attrs": {
+        "clase_tuberia": "S 12,5 (1,00 MPa)",
+        "diametro_nominal": 160.0,
+        "espesor_pared": 0.0062,
+        "material": "PVC"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
+    },
+    {
+      "id": {
+        "slot": 76,
+        "generation": 1
+      },
+      "family": "agua.tuberia",
+      "ty": "distribucion_secundaria",
+      "code": "TB-204",
+      "from": {
+        "slot": 69,
+        "generation": 1
+      },
+      "to": {
+        "slot": 70,
+        "generation": 1
+      },
+      "path": [
+        {
+          "x": 756595.0,
+          "y": 9786490.0,
+          "z": 3054.35
+        },
+        {
+          "x": 756595.0,
+          "y": 9786505.0,
+          "z": 3054.36
+        },
+        {
+          "x": 756595.0,
+          "y": 9786520.0,
+          "z": 3053.66
+        },
+        {
+          "x": 756595.0,
+          "y": 9786535.0,
+          "z": 3052.76
+        },
+        {
+          "x": 756595.0,
+          "y": 9786550.0,
+          "z": 3051.73
+        },
+        {
+          "x": 756595.0,
+          "y": 9786565.0,
+          "z": 3050.8
+        },
+        {
+          "x": 756595.0,
+          "y": 9786580.0,
+          "z": 3050.06
+        },
+        {
+          "x": 756595.0,
+          "y": 9786595.0,
+          "z": 3049.01
+        }
+      ],
+      "d_mm": 160,
+      "attrs": {
+        "clase_tuberia": "S 12,5 (1,00 MPa)",
+        "diametro_nominal": 160.0,
+        "espesor_pared": 0.0062,
+        "material": "PVC"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
+    },
+    {
+      "id": {
+        "slot": 77,
+        "generation": 1
+      },
+      "family": "agua.tuberia",
+      "ty": "distribucion_secundaria",
+      "code": "TB-205",
+      "from": {
+        "slot": 70,
+        "generation": 1
+      },
+      "to": {
+        "slot": 72,
+        "generation": 1
+      },
+      "path": [
+        {
+          "x": 756595.0,
+          "y": 9786595.0,
+          "z": 3049.01
+        },
+        {
+          "x": 756585.0,
+          "y": 9786605.0,
+          "z": 3047.85
+        },
+        {
+          "x": 756575.0,
+          "y": 9786615.0,
+          "z": 3046.33
+        },
+        {
+          "x": 756565.0,
+          "y": 9786625.0,
+          "z": 3045.42
+        },
+        {
+          "x": 756555.0,
+          "y": 9786635.0,
+          "z": 3044.51
+        },
+        {
+          "x": 756545.0,
+          "y": 9786645.0,
+          "z": 3043.83
+        },
+        {
+          "x": 756535.0,
+          "y": 9786655.0,
+          "z": 3042.89
+        }
+      ],
+      "d_mm": 160,
+      "attrs": {
+        "clase_tuberia": "S 12,5 (1,00 MPa)",
+        "diametro_nominal": 160.0,
+        "espesor_pared": 0.0062,
+        "material": "PVC"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false,
+      "referencia_z": {
+        "valor": "eje",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
+    },
+    {
+      "id": {
+        "slot": 80,
+        "generation": 1
+      },
+      "family": "saneamiento.tuberia",
+      "ty": "colector_sanitario",
+      "code": "CL-302",
+      "from": {
+        "slot": 78,
+        "generation": 1
+      },
+      "to": {
+        "slot": 79,
         "generation": 1
       },
       "path": [
@@ -3546,18 +4952,18 @@
     },
     {
       "id": {
-        "slot": 72,
+        "slot": 82,
         "generation": 1
       },
       "family": "saneamiento.tuberia",
       "ty": "colector_sanitario",
       "code": "CL-303",
       "from": {
-        "slot": 69,
+        "slot": 79,
         "generation": 1
       },
       "to": {
-        "slot": 71,
+        "slot": 81,
         "generation": 1
       },
       "path": [
@@ -3595,18 +5001,18 @@
     },
     {
       "id": {
-        "slot": 74,
+        "slot": 84,
         "generation": 1
       },
       "family": "saneamiento.tuberia",
       "ty": "colector_sanitario",
       "code": "CL-304",
       "from": {
-        "slot": 71,
+        "slot": 81,
         "generation": 1
       },
       "to": {
-        "slot": 73,
+        "slot": 83,
         "generation": 1
       },
       "path": [
@@ -3644,18 +5050,18 @@
     },
     {
       "id": {
-        "slot": 76,
+        "slot": 86,
         "generation": 1
       },
       "family": "saneamiento.tuberia",
       "ty": "colector_sanitario",
       "code": "CL-305",
       "from": {
-        "slot": 73,
+        "slot": 83,
         "generation": 1
       },
       "to": {
-        "slot": 75,
+        "slot": 85,
         "generation": 1
       },
       "path": [
@@ -3693,18 +5099,18 @@
     },
     {
       "id": {
-        "slot": 78,
+        "slot": 88,
         "generation": 1
       },
       "family": "saneamiento.tuberia",
       "ty": "colector_sanitario",
       "code": "CL-306",
       "from": {
-        "slot": 75,
+        "slot": 85,
         "generation": 1
       },
       "to": {
-        "slot": 77,
+        "slot": 87,
         "generation": 1
       },
       "path": [
@@ -3742,18 +5148,18 @@
     },
     {
       "id": {
-        "slot": 85,
+        "slot": 95,
         "generation": 1
       },
       "family": "saneamiento.tuberia",
       "ty": "colector_sanitario",
       "code": "CL-307",
       "from": {
-        "slot": 77,
+        "slot": 87,
         "generation": 1
       },
       "to": {
-        "slot": 79,
+        "slot": 89,
         "generation": 1
       },
       "path": [
@@ -3791,18 +5197,18 @@
     },
     {
       "id": {
-        "slot": 86,
+        "slot": 96,
         "generation": 1
       },
       "family": "saneamiento.tuberia",
       "ty": "colector_sanitario",
       "code": "CL-308",
       "from": {
-        "slot": 79,
+        "slot": 89,
         "generation": 1
       },
       "to": {
-        "slot": 80,
+        "slot": 90,
         "generation": 1
       },
       "path": [
@@ -3840,18 +5246,18 @@
     },
     {
       "id": {
-        "slot": 87,
+        "slot": 97,
         "generation": 1
       },
       "family": "saneamiento.tuberia",
       "ty": "colector_sanitario",
       "code": "CL-309",
       "from": {
-        "slot": 80,
+        "slot": 90,
         "generation": 1
       },
       "to": {
-        "slot": 81,
+        "slot": 91,
         "generation": 1
       },
       "path": [
@@ -3889,18 +5295,18 @@
     },
     {
       "id": {
-        "slot": 88,
+        "slot": 98,
         "generation": 1
       },
       "family": "saneamiento.tuberia",
       "ty": "colector_sanitario",
       "code": "CL-310",
       "from": {
-        "slot": 81,
+        "slot": 91,
         "generation": 1
       },
       "to": {
-        "slot": 82,
+        "slot": 92,
         "generation": 1
       },
       "path": [
@@ -3938,18 +5344,18 @@
     },
     {
       "id": {
-        "slot": 89,
+        "slot": 99,
         "generation": 1
       },
       "family": "saneamiento.tuberia",
       "ty": "emisario",
       "code": "CL-311",
       "from": {
-        "slot": 82,
+        "slot": 92,
         "generation": 1
       },
       "to": {
-        "slot": 83,
+        "slot": 93,
         "generation": 1
       },
       "path": [
@@ -3987,18 +5393,18 @@
     },
     {
       "id": {
-        "slot": 90,
+        "slot": 100,
         "generation": 1
       },
       "family": "saneamiento.tuberia",
       "ty": "emisario",
       "code": "CL-312",
       "from": {
-        "slot": 83,
+        "slot": 93,
         "generation": 1
       },
       "to": {
-        "slot": 84,
+        "slot": 94,
         "generation": 1
       },
       "path": [
@@ -4033,8 +5439,302 @@
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
       }
+    },
+    {
+      "id": {
+        "slot": 104,
+        "generation": 1
+      },
+      "family": "saneamiento.tuberia",
+      "ty": "colector_sanitario",
+      "code": "CL-401",
+      "from": {
+        "slot": 102,
+        "generation": 1
+      },
+      "to": {
+        "slot": 101,
+        "generation": 1
+      },
+      "path": [
+        {
+          "x": 756570.0,
+          "y": 9785900.0,
+          "z": 3084.88
+        },
+        {
+          "x": 756550.0,
+          "y": 9785900.0,
+          "z": 3083.06
+        },
+        {
+          "x": 756530.0,
+          "y": 9785900.0,
+          "z": 3081.23
+        }
+      ],
+      "d_mm": 160,
+      "attrs": {
+        "diametro_nominal": 160.0,
+        "espesor_pared": 0.0039,
+        "material": "PVC"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false,
+      "cota_solera_inicio": 3084.88,
+      "cota_solera_fin": 3081.23,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
+    },
+    {
+      "id": {
+        "slot": 105,
+        "generation": 1
+      },
+      "family": "saneamiento.tuberia",
+      "ty": "colector_sanitario",
+      "code": "CL-402",
+      "from": {
+        "slot": 101,
+        "generation": 1
+      },
+      "to": {
+        "slot": 103,
+        "generation": 1
+      },
+      "path": [
+        {
+          "x": 756530.0,
+          "y": 9785900.0,
+          "z": 3081.18
+        },
+        {
+          "x": 756510.0,
+          "y": 9785900.0,
+          "z": 3078.33
+        },
+        {
+          "x": 756490.0,
+          "y": 9785900.0,
+          "z": 3075.48
+        }
+      ],
+      "d_mm": 160,
+      "attrs": {
+        "diametro_nominal": 160.0,
+        "espesor_pared": 0.0039,
+        "material": "PVC"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false,
+      "cota_solera_inicio": 3081.18,
+      "cota_solera_fin": 3075.48,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
+    },
+    {
+      "id": {
+        "slot": 109,
+        "generation": 1
+      },
+      "family": "saneamiento.tuberia",
+      "ty": "colector_sanitario",
+      "code": "CL-403",
+      "from": {
+        "slot": 107,
+        "generation": 1
+      },
+      "to": {
+        "slot": 106,
+        "generation": 1
+      },
+      "path": [
+        {
+          "x": 756570.0,
+          "y": 9785800.0,
+          "z": 3096.37
+        },
+        {
+          "x": 756550.0,
+          "y": 9785800.0,
+          "z": 3094.91
+        },
+        {
+          "x": 756530.0,
+          "y": 9785800.0,
+          "z": 3093.44
+        }
+      ],
+      "d_mm": 160,
+      "attrs": {
+        "diametro_nominal": 160.0,
+        "espesor_pared": 0.0039,
+        "material": "PVC"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false,
+      "cota_solera_inicio": 3096.37,
+      "cota_solera_fin": 3093.44,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
+    },
+    {
+      "id": {
+        "slot": 110,
+        "generation": 1
+      },
+      "family": "saneamiento.tuberia",
+      "ty": "colector_sanitario",
+      "code": "CL-404",
+      "from": {
+        "slot": 106,
+        "generation": 1
+      },
+      "to": {
+        "slot": 108,
+        "generation": 1
+      },
+      "path": [
+        {
+          "x": 756530.0,
+          "y": 9785800.0,
+          "z": 3093.34
+        },
+        {
+          "x": 756510.0,
+          "y": 9785800.0,
+          "z": 3091.03
+        },
+        {
+          "x": 756490.0,
+          "y": 9785800.0,
+          "z": 3088.72
+        }
+      ],
+      "d_mm": 160,
+      "attrs": {
+        "diametro_nominal": 160.0,
+        "espesor_pared": 0.0039,
+        "material": "PVC"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false,
+      "cota_solera_inicio": 3093.34,
+      "cota_solera_fin": 3088.72,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
+    },
+    {
+      "id": {
+        "slot": 114,
+        "generation": 1
+      },
+      "family": "saneamiento.tuberia",
+      "ty": "colector_sanitario",
+      "code": "CL-405",
+      "from": {
+        "slot": 112,
+        "generation": 1
+      },
+      "to": {
+        "slot": 111,
+        "generation": 1
+      },
+      "path": [
+        {
+          "x": 756570.0,
+          "y": 9785700.0,
+          "z": 3104.76
+        },
+        {
+          "x": 756550.0,
+          "y": 9785700.0,
+          "z": 3103.43
+        },
+        {
+          "x": 756530.0,
+          "y": 9785700.0,
+          "z": 3102.09
+        }
+      ],
+      "d_mm": 200,
+      "attrs": {
+        "diametro_nominal": 200.0,
+        "espesor_pared": 0.0049,
+        "material": "PVC"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false,
+      "cota_solera_inicio": 3104.76,
+      "cota_solera_fin": 3102.09,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
+    },
+    {
+      "id": {
+        "slot": 115,
+        "generation": 1
+      },
+      "family": "saneamiento.tuberia",
+      "ty": "colector_sanitario",
+      "code": "CL-406",
+      "from": {
+        "slot": 111,
+        "generation": 1
+      },
+      "to": {
+        "slot": 113,
+        "generation": 1
+      },
+      "path": [
+        {
+          "x": 756530.0,
+          "y": 9785700.0,
+          "z": 3102.04
+        },
+        {
+          "x": 756510.0,
+          "y": 9785700.0,
+          "z": 3099.08
+        },
+        {
+          "x": 756490.0,
+          "y": 9785700.0,
+          "z": 3096.11
+        }
+      ],
+      "d_mm": 200,
+      "attrs": {
+        "diametro_nominal": 200.0,
+        "espesor_pared": 0.0049,
+        "material": "PVC"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false,
+      "cota_solera_inicio": 3102.04,
+      "cota_solera_fin": 3096.11,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     }
   ],
-  "next_slot": 91,
+  "next_slot": 116,
   "journal": []
 }

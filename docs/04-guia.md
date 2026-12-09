@@ -232,7 +232,7 @@ Desde F18-14 (D84) la ventana sigue el rediseño aprobado (`out/rediseno/princip
 │ ▾ Alcant. 33 │                                          │                 │
 │   ▸ Pozo 12  │                                          │                 │
 │     PZ-302 ● ├──────────────────────────────────────────┴─────────────────┤
-│              │ az -55° el 32° d 884 m · 90 objetos …   revisión al día     │
+│              │ az -55° el 32° d 884 m · 115 objetos …  revisión al día     │
 └──────────────┴────────────────────────────────────────────────────────────┘
 ```
 

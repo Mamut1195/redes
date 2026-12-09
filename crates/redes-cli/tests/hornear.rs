@@ -434,8 +434,12 @@ fn the_pipe_recipe_bakes_one_segment_per_pipe_kind_not_per_link() {
         v["data"]["con_pieza"], links,
         "every demo pipe has its data"
     );
-    let kinds: std::collections::BTreeSet<(u32, String)> =
-        p.links.iter().map(|l| (l.d_mm, l.family.clone())).collect();
+    // A kind is also its material: the trunk's DN 200 is concrete and the hamlets' is PVC (F20-13b).
+    let kinds: std::collections::BTreeSet<(u32, String, String)> = p
+        .links
+        .iter()
+        .map(|l| (l.d_mm, l.family.clone(), format!("{:?}", l.get("material"))))
+        .collect();
     assert_eq!(v["data"]["piezas_distintas"], kinds.len(), "{v}");
     assert!(
         kinds.len() < links / 4,
@@ -530,10 +534,14 @@ fn the_bake_says_which_pipes_follow_the_catalogue_and_labels_the_rest() {
     );
     assert_eq!(code, 0, "{v}");
     let spec = &v["data"]["especificacion"];
-    assert_eq!(spec["de_catalogo"], 1, "TB-003 alone has its row: {spec}");
+    // TB-003 and the five pipes of the demo's northern branch, whose class it declares (F20-13b).
+    assert_eq!(
+        spec["de_catalogo"], 6,
+        "TB-003 and TB-201..205 have their row: {spec}"
+    );
     let labelled = spec["sin_especificacion"].as_array().unwrap();
     assert_eq!(
-        labelled.len() + 1,
+        labelled.len() + 6,
         v["data"]["con_pieza"].as_u64().unwrap() as usize,
         "{spec}"
     );

@@ -3442,10 +3442,11 @@ mod tests {
             }
         }
         assert!(lacking.is_empty(), "{lacking:?}");
+        // F20-13b: the two DN 160 valves that close the northern branch are one more piece.
         assert_eq!(
             keys.len(),
-            2,
-            "eleven in-line valves and the end of the line"
+            3,
+            "eleven in-line valves, the end of the line and the branch's two ends"
         );
         let air = recipe("build_air_valve");
         let vl001 = p.node_by_code("VL-001").unwrap();

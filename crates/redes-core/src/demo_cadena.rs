@@ -534,8 +534,10 @@ pub fn cadena() -> Result<Project, RedesError> {
     intake_and_conveyance(&mut p)?;
     water_treatment_plant(&mut p)?;
     reservoir_and_distribution(&mut p)?;
+    northern_branch(&mut p)?;
     sewers_and_wastewater_plant(&mut p)?;
     declare_demo_plant_units(&mut p)?;
+    hamlet_treatment_units(&mut p)?;
     Ok(p)
 }
 
@@ -1066,6 +1068,145 @@ fn declare_end_of_line(p: &mut Project, code: &str) -> Result<(), RedesError> {
     Ok(())
 }
 
+/// The manufacturer's catalogue of the northern branch (F20-13b): the PVC pressure sheet an agent
+/// wrote with the `redes-catalogo` skill, so its elbows and tee bake from a published row.
+const BRANCH_CATALOGUE_PATH: &str = "demo/catalogos/pvc-plastigama-presion-ec.catalogo.json";
+const BRANCH_CATALOGUE: &str =
+    include_str!("../../../demo/catalogos/pvc-plastigama-presion-ec.catalogo.json");
+/// The branch is PVC of 160 mm, the largest size of that sheet, so each fitting has its row.
+const BRANCH_DN_MM: u32 = 160;
+/// A class the sheet publishes for 160 mm, with the wall thickness of its row.
+const BRANCH_PIPE_CLASS: &str = "S 12,5 (1,00 MPa)";
+const BRANCH_PIPE_WALL_M: f64 = 0.0062;
+
+/// A second outlet of the reservoir to the slope north of it (F20-13b): north, a 90° elbow to the
+/// west, a tee whose run ends at a valve and whose branch turns 45° at an elbow to another valve.
+/// Every turn is a fitting of the catalogue, so the demo shows elbows and tees from the library.
+/// Each leg is a whole number of the main's 15 m vertex spacing (60 m a side on the diagonal), so
+/// its vertices fall on whole metres and the saved file reads back the same numbers.
+fn northern_branch(p: &mut Project) -> Result<(), RedesError> {
+    let reservoir = demo_node_by_code(p, "TQ-002")?.id;
+    let elbow_90 = place_fitting(p, "codo", "AX-001", (756_820.0, 9_786_490.0), 90.0)?;
+    let tee = place_fitting(p, "tee", "AX-002", (756_595.0, 9_786_490.0), 90.0)?;
+    let elbow_45 = place_fitting(p, "codo", "AX-003", (756_595.0, 9_786_595.0), 45.0)?;
+    let run_end = place_branch_end_valve(p, "VL-201", (756_415.0, 9_786_490.0))?;
+    let branch_end = place_branch_end_valve(p, "VL-202", (756_535.0, 9_786_655.0))?;
+    for (code, from, to) in [
+        ("TB-201", reservoir, elbow_90),
+        ("TB-202", elbow_90, tee),
+        ("TB-203", tee, run_end),
+        ("TB-204", tee, elbow_45),
+        ("TB-205", elbow_45, branch_end),
+    ] {
+        let id = buried_main(
+            p,
+            water("distribucion_secundaria", code, BRANCH_DN_MM),
+            buried(from),
+            buried(to),
+        )?;
+        declare_branch_pipe_class(p, id)?;
+    }
+    assign_branch_catalogue(p)
+}
+
+/// An elbow or a tee of the branch, buried at the main's axis like a valve.
+fn place_fitting(
+    p: &mut Project,
+    ty: &str,
+    code: &str,
+    at: Utm,
+    angle_deg: f64,
+) -> Result<ElementId, RedesError> {
+    let id = place(
+        p,
+        Structure {
+            family: "comun.accesorio",
+            ty,
+            code,
+            at,
+            top_above_ground_m: 0.0,
+            dims: &[],
+            levels: &[],
+        },
+    )?;
+    let n = demo_node_by_code(p, code)?;
+    n.attrs.insert(
+        "diametro_nominal".into(),
+        Value::Int(i64::from(BRANCH_DN_MM)),
+    );
+    n.attrs.insert("material".into(), Value::Text("PVC".into()));
+    n.attrs
+        .insert("tipo_accesorio".into(), Value::Text(ty.into()));
+    if ty == "tee" {
+        n.attrs
+            .insert("dn_ramal".into(), Value::Num(f64::from(BRANCH_DN_MM)));
+        n.attrs.insert("angulo_ramal".into(), Value::Num(angle_deg));
+    } else {
+        n.attrs.insert("angulo".into(), Value::Num(angle_deg));
+        // The sheet publishes no bend radius: the demo declares the one the recipe draws (1 DN).
+        n.attrs.insert(
+            "radio_curvatura".into(),
+            Value::Num(f64::from(BRANCH_DN_MM) / 1000.0),
+        );
+    }
+    Ok(id)
+}
+
+/// A gate valve that closes one end of the branch on purpose, like the serpentine's last one.
+fn place_branch_end_valve(p: &mut Project, code: &str, at: Utm) -> Result<ElementId, RedesError> {
+    let id = place(
+        p,
+        Structure {
+            family: "agua.valvula",
+            ty: "compuerta",
+            code,
+            at,
+            top_above_ground_m: 0.0,
+            dims: &[("diametro_nominal", f64::from(BRANCH_DN_MM))],
+            levels: &[],
+        },
+    )?;
+    declare_demo_valve_material(p, code)?;
+    declare_end_of_line(p, code)?;
+    Ok(id)
+}
+
+fn declare_branch_pipe_class(p: &mut Project, id: ElementId) -> Result<(), RedesError> {
+    let link = p
+        .links
+        .iter_mut()
+        .find(|l| l.id == id)
+        .ok_or_else(|| redes_err!(StateNotFound, "demo: falta un tramo del ramal norte"))?;
+    link.attrs.insert(
+        "clase_tuberia".into(),
+        Value::Text(BRANCH_PIPE_CLASS.into()),
+    );
+    link.attrs
+        .insert("espesor_pared".into(), Value::Num(BRANCH_PIPE_WALL_M));
+    Ok(())
+}
+
+/// The catalogue goes to the branch's pipes and fittings only (F20-00e): the rest of the water
+/// network keeps the DN it declares, which the sheet does not publish.
+fn assign_branch_catalogue(p: &mut Project) -> Result<(), RedesError> {
+    let codigos = [
+        "TB-201", "TB-202", "TB-203", "TB-204", "TB-205", "AX-001", "AX-002", "AX-003",
+    ]
+    .map(String::from)
+    .to_vec();
+    crate::catalogue::import_catalogue_text(
+        p,
+        BRANCH_CATALOGUE,
+        Path::new(BRANCH_CATALOGUE_PATH),
+        crate::catalogue::Network::Agua,
+        crate::catalogue::Assignment::Tramos { codigos },
+    )?;
+    for source in p.fuentes.iter_mut().filter(|f| f.formato == "catalogo") {
+        source.importado_en = DEMO_DATE.into();
+    }
+    Ok(())
+}
+
 /// The trunk sewer runs north through the town, between the blocks and the plant's road.
 const TRUNK_E: f64 = 756_200.0;
 const TRUNK_FIRST_N: f64 = 9_786_150.0;
@@ -1287,6 +1428,175 @@ fn place_wastewater_units(p: &mut Project) -> Result<WastewaterUnits, RedesError
     })
 }
 
+/// One hamlet's sewer on the slope south-east of the town, running west down it: a manhole, the
+/// treatment unit and the manhole its effluent reaches (F20-13b). `inlet_m` and `outlet_m` are
+/// the pipe inverts under the unit's top, as its design would declare them.
+struct Hamlet<'a> {
+    unit: Structure<'a>,
+    manholes: [&'a str; 2],
+    pipes: [&'a str; 2],
+    dn: u32,
+    inlet_m: f64,
+    outlet_m: f64,
+    extra: &'a [(&'a str, Value)],
+}
+
+/// The units the town's plant does not have, one hamlet each: a septic tank, a septic tank with
+/// an anaerobic filter and an Imhoff tank (F20-07b), with demo data that keeps their recipes'
+/// proportions: the water depth under the walls, inlet above outlet and over the water line.
+fn hamlet_treatment_units(p: &mut Project) -> Result<(), RedesError> {
+    let two = [("numero_camaras", Value::Int(2))];
+    for hamlet in [
+        Hamlet {
+            unit: septic_structure(
+                "septico",
+                "TS-001",
+                9_785_900.0,
+                &[("largo", 3.6), ("profundidad", 1.6)],
+            ),
+            manholes: ["PZ-401", "PZ-402"],
+            pipes: ["CL-401", "CL-402"],
+            dn: 160,
+            inlet_m: -0.5,
+            outlet_m: -0.55,
+            extra: &two,
+        },
+        Hamlet {
+            unit: septic_structure(
+                "septico_con_filtro",
+                "TF-001",
+                9_785_800.0,
+                &[
+                    ("largo", 5.4),
+                    ("largo_filtro", 1.5),
+                    ("altura_filtro", 1.5),
+                ],
+            ),
+            manholes: ["PZ-403", "PZ-404"],
+            pipes: ["CL-403", "CL-404"],
+            dn: 160,
+            inlet_m: -0.5,
+            outlet_m: -0.6,
+            extra: &two,
+        },
+        Hamlet {
+            unit: imhoff_structure(),
+            manholes: ["PZ-405", "PZ-406"],
+            pipes: ["CL-405", "CL-406"],
+            dn: 200,
+            inlet_m: -0.6,
+            outlet_m: -0.65,
+            extra: &[
+                ("numero_camaras", Value::Int(3)),
+                ("volumen_digestion", Value::Num(60.0)),
+            ],
+        },
+    ] {
+        place_hamlet(p, hamlet)?;
+    }
+    Ok(())
+}
+
+/// A buried septic tank, its cover slab flush with the top; 1.2 m wide, 2 m deep and 1.6 m of
+/// water, as the example plans of F20-07b declare.
+fn septic_structure<'a>(
+    ty: &'a str,
+    code: &'a str,
+    north: f64,
+    dims: &'a [(&'a str, f64)],
+) -> Structure<'a> {
+    Structure {
+        family: "saneamiento.sedimentador",
+        ty,
+        code,
+        at: (756_530.0, north),
+        top_above_ground_m: 0.15,
+        dims,
+        levels: &[("cota_fondo", -2.15), ("cota_agua", -0.55)],
+    }
+}
+
+/// An open Imhoff tank, its walls 0.3 m over the ground and 7.5 m deep.
+fn imhoff_structure() -> Structure<'static> {
+    Structure {
+        family: "saneamiento.sedimentador",
+        ty: "imhoff",
+        code: "TI-001",
+        at: (756_530.0, 9_785_700.0),
+        top_above_ground_m: 0.3,
+        dims: &[
+            ("largo", 6.0),
+            ("ancho", 4.6),
+            ("altura_util", 7.5),
+            ("tirante", 7.2),
+        ],
+        levels: &[("cota_fondo", -7.5), ("cota_agua", -0.3)],
+    }
+}
+
+fn place_hamlet(p: &mut Project, h: Hamlet) -> Result<(), RedesError> {
+    let (east, north) = h.unit.at;
+    let code = h.unit.code;
+    let is_septic = h.unit.ty != "imhoff";
+    let unit = place(p, h.unit)?;
+    let mut extra: Vec<(&str, Value)> = h.extra.to_vec();
+    // The septic tanks share their section and their purge; the Imhoff declares its own.
+    if is_septic {
+        extra.extend([
+            ("ancho", Value::Num(1.2)),
+            ("altura_util", Value::Num(2.0)),
+            ("tirante", Value::Num(1.6)),
+            ("diametro_purga", Value::Num(150.0)),
+        ]);
+    } else {
+        extra.push(("diametro_purga", Value::Num(200.0)));
+    }
+    let wall = if is_septic { 0.20 } else { 0.25 };
+    declare_demo_plant_unit(p, code, "cota_fondo", wall, &extra)?;
+
+    let mut ends = Vec::new();
+    for (manhole, at) in h.manholes.iter().zip([east + 40.0, east - 40.0]) {
+        ends.push(place_hamlet_manhole(p, manhole, (at, north))?);
+    }
+    let pipe = |code| Pipe {
+        family: "saneamiento.tuberia",
+        ty: "colector_sanitario",
+        code,
+        dn: h.dn,
+        material: "PVC",
+    };
+    gravity_pipe(
+        p,
+        pipe(h.pipes[0]),
+        below_top(ends[0], -1.55),
+        below_top(unit, h.inlet_m),
+    )?;
+    gravity_pipe(
+        p,
+        pipe(h.pipes[1]),
+        below_top(unit, h.outlet_m),
+        below_top(ends[1], -1.55),
+    )?;
+    Ok(())
+}
+
+fn place_hamlet_manhole(p: &mut Project, code: &str, at: Utm) -> Result<ElementId, RedesError> {
+    let id = place(
+        p,
+        Structure {
+            family: "saneamiento.pozo",
+            ty: "inspeccion",
+            code,
+            at,
+            top_above_ground_m: 0.05,
+            dims: &[("diametro_interior", 1.2)],
+            levels: &[],
+        },
+    )?;
+    declare_demo_manhole_wall(p, code)?;
+    Ok(id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1451,6 +1761,23 @@ mod tests {
         for l in &p.links {
             for q in &l.path {
                 assert!(t.z_at(q.p2()).is_some(), "{} leaves the terrain", l.code);
+            }
+        }
+    }
+
+    /// F20-13b: like the pilots of their recipes, each hamlet's unit takes its sewage in above the
+    /// pipe its effluent leaves by, and both pipes meet it inside its walls, over its floor.
+    #[test]
+    fn a_hamlet_unit_takes_its_inlet_above_its_outlet() {
+        let p = cadena().unwrap();
+        for code in ["TS-001", "TF-001", "TI-001"] {
+            let unit = p.node_by_code(code).unwrap();
+            let inlet = p.links.iter().find(|l| l.to == unit.id).unwrap();
+            let outlet = p.links.iter().find(|l| l.from == unit.id).unwrap();
+            let (inlet_z, outlet_z) = (inlet.path.last().unwrap().z, outlet.path[0].z);
+            assert!(inlet_z > outlet_z, "{code}: {inlet_z} -> {outlet_z}");
+            for z in [inlet_z, outlet_z] {
+                assert!(z > unit.z_invert && z < unit.z_rim, "{code}: {z}");
             }
         }
     }

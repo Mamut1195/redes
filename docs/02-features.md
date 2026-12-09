@@ -378,7 +378,7 @@ registro (RD-I5).
 |---|---|---|---|---|
 | Archivo `*.redes` JSON `redes.project/9` con cada superficie del terreno en su `.redes-terreno` y la ortofoto en sus teselas; solo se abre la versión vigente | hecho | `redes proyecto nuevo --crs X`, `proyecto info` | otra versión → `E_PROJ_SCHEMA` con pista para regenerar; sin migraciones antes de v1 (D10); un número no finito no se escribe (`E_VALOR_NO_FINITO`); `redes.project/9` desde F15-14a: el journal guarda el comando completo (D46 P5, D49) | D10, F15-01, F21-06, F21-10 |
 | Proyectos de demostración, cada uno con su CRS declarado (EPSG:32717) y sus datos de ejemplo rotulados | usuario (D42 ratificada) | `redes proyecto demo\|ciudad\|plantilla\|cadena\|catalogo\|catalogo-total --salida …`; `demo/` trae la cadena, la ciudad, la plantilla y el catálogo de piezas | datos de demostración; las demos viven tras la feature `demos` de `redes-core` (la activan la CLI y la app; el núcleo compila sin ellas y el CI lo comprueba) y devuelven `RedesError`, sin pánicos | F11-04, F17-08, F15-07, D42 |
-| Cadena completa dibujada solo con piezas de Blender, con despiece; biblioteca horneada en el paquete | usuario (F17-08, F20-08b) | `redes proyecto cadena` (90 objetos: 54 nodos, 36 tramos); el paquete abre sin Blender | — | F17-08, F17-10, F20-08b |
+| Cadena completa dibujada solo con piezas de Blender, con despiece; biblioteca horneada en el paquete | usuario (F17-08, F20-08b) | `redes proyecto cadena` (115 objetos: 68 nodos, 47 tramos, con el ramal norte de codos y tee de catálogo y los caseríos con séptico, FAFA e Imhoff, F20-13b); el paquete abre sin Blender | — | F17-08, F17-10, F20-08b |
 | Paquete portable (zip con binarios, demos, recetas, pilotos, fichas, skills y lanzadores) | hecho | `powershell -File scripts/empaquetar.ps1` | instalador MSI/winget firmado: F16-06 | F11-03, F17-10 |
 | **Journal** con revisión, **comando completo** (`comando`: un `Comando` con su `op` y sus campos, que se lee de vuelta tal cual; F15-14a) y fecha UTC; sin identidad salvo `REDES_JOURNAL_USUARIO=1`, que la CLI y la app inyectan al núcleo | usuario (D43 ratificada); forma: orquestador (D49, ratificada el 06/12) | automático | el núcleo no lee el entorno; guarda el pedido (código canónico, textos, ruta del archivo importado, opciones), no el resultado; crear un proyecto no anota nada; cada importación es una entrada con la huella (`bytes`, `blake3`) del archivo que leyó (D46 P4, F15-14d, D55) | D2, D43, F15-08 |
 | Índices por id, código y nodo → tramos; red de 20k tramos fluida con banco y umbrales en el CI | hecho | `cargo test --release -p redes-core --test banco -- --include-ignored` | — | F14-01…10 |
@@ -432,7 +432,7 @@ giro) en [docs/22](22-decisiones.md).
 | Validar | el panel Validación bajo el pliegue a 1280 × 800 | RD-I4d |
 | Capturas | `validar --vista perfil` sin hallazgos; escenas cercanas y redes realistas en capturas | RD-I8b, F21-05e, F21-06k, F21-06l, F21-06m |
 | Salida | DXF abierto en un CAD real | F18-09 |
-| Biblioteca | codos y tees en la cadena demo; recetas de PTAR que faltan (filtro percolador, que pide su familia; el séptico, el FAFA y el Imhoff tienen receta desde el 09/12 pero ninguna red demo los trae) | F20-13b, F20-07b |
+| Biblioteca | recetas de PTAR que faltan (filtro percolador, que pide su familia; el séptico, el FAFA y el Imhoff tienen receta y unidad en la cadena demo desde el 09/12, F20-13b) | F20-07b |
 | Terreno | LAZ nativo; medir `--sin-terrazas` a 20 M con curvas; pirámide sin pico; bordes sin suelo y dos nubes en una superficie; teselas en toda la órbita | F21-06g, F21-06e, F21-06f, F21-06h, F21-06i, F21-06j |
 | Terreno | terrazas en la vista; vista suavizada en el pintor y hoja que no cabe; ortofoto en el pintor, fundido, de cerca, procedencia repetida | F21-08b, F21-05b…d, F21-03c…f, F21-03h, F21-03k, F21-03l |
 | Terreno | varias superficies: visibilidad guardada, sombreado y curvas en otra superficie, manchas, RAM, pintor; leyenda que no tape | F21-07b…i, F21-04c, F21-14 |
@@ -469,7 +469,7 @@ De [docs/21](21-cifras-medidas.md) y docs/23, que mandan sobre cualquier cifra:
 | Reglas de `validar` | 20 |
 | Órdenes de la CLI / códigos (`E_*` + `W_*`) | 43 / 102 (79 + 23) |
 | Escenas de `--snap` | 33 |
-| Cadena completa (`redes proyecto cadena`) | 90 objetos |
+| Cadena completa (`redes proyecto cadena`) | 115 objetos |
 | 20k tramos, release: ingesta / escena / abrir / reimportar | 182 ms / 7,0 ms / 115 ms / 349 ms |
 | Guardar 20k tramos + 1 M puntos: hilo de UI antes / después | 300 ms / 2 ms |
 | Terreno de 5 M puntos con la red: fps en la AMD integrada / NVIDIA / WARP | 333 / 594 / 9 |

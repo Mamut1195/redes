@@ -1411,6 +1411,51 @@ $mutaciones = @(
         Que = "dejar sin datos de ejemplo los nueve objetos de la cadena que faltaban (F20-08b)"
     },
     @{
+        Nombre = "cadena-ramal-sin-catalogo"
+        Archivo = "crates/redes-core/src/demo_cadena.rs"
+        Patron = '"AX-001", "AX-002", "AX-003",'
+        Reemplazo = ''
+        Prueba = "the_northern_branch_turns_with_fittings_of_its_catalogue"
+        Destino = "cadena_horneada"
+        Que = "dejar el ramal norte de la cadena sin su catalogo: codos y tee sin fila del fabricante (F20-13b)"
+    },
+    @{
+        Nombre = "cadena-codo-fuera-de-catalogo"
+        Archivo = "crates/redes-core/src/demo_cadena.rs"
+        Patron = '"VL-202", \(756_535\.0, 9_786_655\.0\)'
+        Reemplazo = '"VL-202", (756_505.0, 9_786_655.0)'
+        Prueba = "the_northern_branch_turns_with_fittings_of_its_catalogue"
+        Destino = "cadena_horneada"
+        Que = "torcer el ramal del codo AX-003 a un angulo que el catalogo no publica (F20-13b)"
+    },
+    @{
+        Nombre = "cadena-ramal-sin-clase"
+        Archivo = "crates/redes-core/src/demo_cadena.rs"
+        Patron = '        declare_branch_pipe_class\(p, id\)\?;'
+        Reemplazo = '        let _ = id;'
+        Prueba = "the_northern_branch_turns_with_fittings_of_its_catalogue"
+        Destino = "cadena_horneada"
+        Que = "dejar los tubos del ramal norte sin clase: el catalogo no les da fila (F20-13b)"
+    },
+    @{
+        Nombre = "cadena-sin-caserios"
+        Archivo = "crates/redes-core/src/demo_cadena.rs"
+        Patron = '    hamlet_treatment_units\(&mut p\)\?;'
+        Reemplazo = ''
+        Prueba = "every_demo_treatment_unit_has_the_data_to_bake_on_its_floor"
+        Destino = "planta_horneada"
+        Que = "quitar de la cadena el septico, el FAFA y el Imhoff de los caserios (F20-13b)"
+    },
+    @{
+        Nombre = "caserio-entrada-bajo-la-salida"
+        Archivo = "crates/redes-core/src/demo_cadena.rs"
+        Patron = 'below_top\(unit, h\.inlet_m\)'
+        Reemplazo = 'below_top(unit, h.outlet_m - 0.5)'
+        Prueba = "a_hamlet_unit_takes_its_inlet_above_its_outlet"
+        Paquete = "redes-core"
+        Que = "bajar la entrada de los caserios por debajo de su salida (F20-13b)"
+    },
+    @{
         Nombre = "parshall-sin-k"
         Archivo = "crates/redes-core/data/familias.json"
         Patron = '"clave": "desnivel_salida"'

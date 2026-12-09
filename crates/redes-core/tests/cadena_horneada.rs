@@ -181,7 +181,8 @@ fn every_object_of_the_chain_demo_has_a_recipe_with_its_data() {
         }
     }
     assert!(left_out.is_empty(), "{left_out:?}");
-    assert_eq!(drawn, 90);
+    // 90 objects up to F20-08b; F20-13b adds the northern branch (10) and the hamlets (15).
+    assert_eq!(drawn, 115);
 }
 
 #[test]
@@ -630,4 +631,46 @@ fn tank_accessories_appear_only_when_the_design_declares_them() {
     for unsourced in ["tapa_acceso", "ventilacion", "rebose", "desague"] {
         assert_eq!(row(&rows, unsourced).material, None, "{unsourced}");
     }
+}
+
+/// F20-13b: the chain demo turns its northern branch with elbows and a tee of the manufacturer's
+/// catalogue, so each one bakes from a published row (the angle of the elbow included) and its
+/// pipes from the row of their class; the rest of the water network keeps its own DN, with none.
+#[test]
+fn the_northern_branch_turns_with_fittings_of_its_catalogue() {
+    let p = cadena().unwrap();
+    let elbow = recipe("build_elbow");
+    let tee = recipe("build_tee");
+    for (code, r, angle) in [
+        ("AX-001", &elbow, Some(90.0)),
+        ("AX-002", &tee, None),
+        ("AX-003", &elbow, Some(45.0)),
+    ] {
+        let n = p.node_by_code(code).unwrap();
+        assert!(r.recipe.applies_to(n), "{code}");
+        let line = r.recipe.catalogue_source_for_node(&p, n).unwrap();
+        assert!(
+            line.as_ref().is_ok_and(|l| l.contains("Plastigama")),
+            "{code}: {line:?}"
+        );
+        let set = r.recipe.params_for_node(&p, n).unwrap();
+        if let Some(angle) = angle {
+            assert_eq!(set["angle_deg"], Json::from(angle), "{code}");
+        }
+    }
+    let pipe = recipe("build_pipe");
+    for code in ["TB-201", "TB-202", "TB-203", "TB-204", "TB-205"] {
+        let l = p.link_by_code(code).unwrap();
+        let line = pipe.recipe.catalogue_source_for_link(&p, l).unwrap();
+        assert!(line.is_ok(), "{code}: {line:?}");
+        let set = pipe.recipe.params_for_link(&p, l).unwrap();
+        assert_eq!(set["wall_thickness_m"], Json::from(0.0062), "{code}");
+    }
+    let main = p.link_by_code("TB-101").unwrap();
+    assert!(
+        pipe.recipe
+            .catalogue_source_for_link(&p, main)
+            .unwrap()
+            .is_err()
+    );
 }

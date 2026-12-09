@@ -42,7 +42,7 @@ triángulos», «1,1 MB») corresponden a una versión anterior del exportador.
 | Proyecto | Objetos | Arcos | Red (m) | Familias distintas |
 |---|---:|---:|---:|---:|
 | `demo/ciudad-san-bartolo.redes` | 43 | 37 | — | 8 |
-| `demo/cadena-completa.redes` (terreno Copernicus, F17-09) | **90** | **36** | **4 396,9** | 31 |
+| `demo/cadena-completa.redes` (terreno Copernicus, F17-09; ramal norte y caseríos, F20-13b) | **115** | **47** | **5 381,7** | 32 |
 | `demo/catalogo-piezas.redes` | 49 | 8 | — | 12 |
 | `demo/plantilla.redes` | 3 | 2 | 50,0 | 2 |
 
@@ -267,8 +267,9 @@ Binarios release, Windows 11, 28/11/2026 (detalle en docs/familias/F17-09-ejempl
 | TIN | 8 400 vértices, 16 422 triángulos |
 | `redes importar topografia` en un proyecto vacío | 41 ms |
 | `demo/cadena-completa.redes` | 1,7 MB (antes 0,28 MB) |
-| Objetos de la cadena con pieza horneada (22 recetas) | 80 de 81; **81 de 81** desde F17-08 (VL-112 con brida libre); 9 de los 90 sin receta |
+| Objetos de la cadena con pieza horneada (22 recetas) | 80 de 81; **81 de 81** desde F17-08 (VL-112 con brida libre); 9 de los 90 sin receta; desde F20-13b, 115 de 115 (ramal norte con codos y tee de catálogo y los caseríos con séptico, FAFA e Imhoff) |
 | Horneado de la cadena entera, caché vacía (F17-08) | 22 llamadas, 45,9 s (18 con Blender, ~2,2 s cada una; pozo 7,5 s) |
+| Horneado de la cadena entera, caché vacía (F20-13b, 115 objetos) | 35 llamadas (todas las recetas, como `empaquetar.ps1`), 111,6 s con Blender 5.1 |
 | Recorrido de capturas F17-08 (30 PNG y 2 SVG) | 11 s; primer frame 20–23 ms en el pintor y 40–78 ms con `--gpu3d` |
 
 ### 4.10 Paquete portable con la cadena horneada (F17-10)
