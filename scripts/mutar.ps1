@@ -4379,7 +4379,7 @@ $mutaciones = @(
     @{
         Nombre = "revision-nodo-sin-tramos"
         Archivo = "crates/redes-app/src/review_view.rs"
-        Patron = 'points\.extend\(axis_near\(&axis, centre, reach\)\);'
+        Patron = 'points\.extend\(near\);'
         Reemplazo = ''
         Prueba = "a_manhole_is_framed_with_the_pipes_that_reach_it"
         Paquete = "redes-app"
@@ -4483,6 +4483,42 @@ $mutaciones = @(
         Prueba = "choosing_a_result_selects_it_and_frames_it_for_review"
         Paquete = "redes-app"
         Que = "que Ctrl K no abra la búsqueda (F18-21)"
+    }
+    @{
+        Nombre = "revision-etiqueta-sin-tramo"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'etiquetas\.extend\(selected_link_label\(p, &pr, &to_local, layers, selected\)\);'
+        Reemplazo = ''
+        Prueba = "the_label_of_the_reviewed_object_is_always_drawn"
+        Paquete = "redes-app"
+        Que = "que el pase 3D no dé la etiqueta del tramo seleccionado (F18-22b)"
+    }
+    @{
+        Nombre = "revision-pieza-hasta-la-tapa"
+        Archivo = "crates/redes-app/src/review_view.rs"
+        Patron = 'if lo\[2\] <= hi\[2\] && n\.z_invert\.is_finite\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_buried_valve_fills_its_review_view"
+        Paquete = "redes-app"
+        Que = "encuadrar una válvula enterrada con la columna hasta la tapa (F18-22b)"
+    }
+    @{
+        Nombre = "revision-tubos-de-4-m"
+        Archivo = "crates/redes-app/src/review_view.rs"
+        Patron = 'let reach = radius \+ pipe_reach\(radius\);'
+        Reemplazo = 'let reach = radius + PIPE_REACH_BEYOND_PIECE_M;'
+        Prueba = "a_buried_valve_fills_its_review_view"
+        Paquete = "redes-app"
+        Que = "mostrar 4 m de tubo a cada lado de una válvula pequeña (F18-22b)"
+    }
+    @{
+        Nombre = "revision-zanja-desde-30"
+        Archivo = "crates/redes-app/src/review_view.rs"
+        Patron = 'elevations_deg: vec!\[window_elevation\(&buried, NODE_AZIMUTH_DEG\)\],'
+        Reemplazo = 'elevations_deg: vec![NODE_ELEVATION_DEG],'
+        Prueba = "the_buried_pipes_of_a_node_show_through_the_works_window"
+        Paquete = "redes-app"
+        Que = "mirar un nodo siempre desde 30°, donde el borde de la zanja tapa lo enterrado (F18-22b)"
     }
     @{
         Nombre = "filtro-pintor-sin-nodos"

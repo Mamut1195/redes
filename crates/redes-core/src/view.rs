@@ -374,6 +374,13 @@ fn construir(
         pipes,
     };
     paint_links(&cx, &mut canvas);
+    canvas.labels.extend(selected_link_label(
+        p,
+        &frame.pr,
+        &|q| frame.to_local(q),
+        layers,
+        selected,
+    ));
     if layers.nodos {
         paint_nodes(&cx, opts, models, &frame, &mut canvas);
     }
@@ -1450,8 +1457,59 @@ pub fn etiquetas(
         }
         etiquetas.push(e);
     }
+    etiquetas.extend(selected_link_label(p, &pr, &to_local, layers, selected));
     // Las líneas guía no se usan: en el pase 3D no hay pintor que las dibuje.
     ordenar_etiquetas(etiquetas, &mut Vec::new())
+}
+
+/// Plan samples per segment of a link's axis where its label may go.
+const LINK_LABEL_SAMPLES: usize = 32;
+
+/// The label of the selected link (F18-22b): on its drawn axis, at the sample on the canvas that
+/// comes nearest its middle. Without it the review view of a link named only its end nodes.
+fn selected_link_label(
+    p: &Project,
+    pr: &Proyector,
+    to_local: &impl Fn(P3) -> [f64; 3],
+    layers: Layers,
+    selected: Option<&str>,
+) -> Option<Etiqueta> {
+    let code = selected?;
+    let l = p.links.iter().find(|l| !l.deleted && l.code == code)?;
+    let water = l.family.starts_with("agua");
+    if (water && !layers.agua)
+        || (!water && !layers.alcantarillado)
+        || !layers.filter.admits_link(l)
+    {
+        return None;
+    }
+    let mut axis = Vec::new();
+    crate::pipe_layout::drawn_axis(p, l, &Default::default(), &mut axis);
+    let [w, h] = pr.viewport();
+    let middle = [w * 0.5, h * 0.5];
+    let samples = axis.windows(2).flat_map(|s| {
+        (0..=LINK_LABEL_SAMPLES).map(move |i| {
+            let t = i as f64 / LINK_LABEL_SAMPLES as f64;
+            P3::new(
+                s[0].x + (s[1].x - s[0].x) * t,
+                s[0].y + (s[1].y - s[0].y) * t,
+                s[0].z + (s[1].z - s[0].z) * t,
+            )
+        })
+    });
+    let (at, depth) = samples
+        .filter_map(|q| pr.proyectar(to_local(q)))
+        .filter(|(c, _)| (0.0..=w).contains(&c[0]) && (0.0..=h).contains(&c[1]))
+        .min_by(|(a, _), (b, _)| {
+            let off = |c: &[f32; 2]| (c[0] - middle[0]).hypot(c[1] - middle[1]);
+            off(a).total_cmp(&off(b))
+        })?;
+    Some(Etiqueta {
+        pos: [at[0], at[1] - 10.0],
+        texto: format!("{} · {}", l.code, l.ty.replace('_', " ")),
+        seleccion: true,
+        depth: depth as f32,
+    })
 }
 
 /// The links the 3D pass would draw thinner than [`PIPE_LINE_PX`], as the painter draws them
@@ -1560,7 +1618,7 @@ fn nodo_en_pantalla(
     (top, r_px, top_px)
 }
 
-/// Etiqueta del nodo: solo cuando la pieza ya se distingue o está seleccionada.
+/// The node's label: only when its piece already reads or it is selected.
 fn etiqueta_de(
     n: &crate::model::Node,
     pr: &Proyector,
@@ -1616,8 +1674,13 @@ fn acomodar_etiquetas(mut etiquetas: Vec<Etiqueta>, net: &mut Vec<Prim>) -> Vec<
         -3.0 * ALTO,
         3.0 * ALTO,
     ];
-    // Se acomodan las más cercanas primero: son las que el usuario está mirando.
-    etiquetas.sort_by(|a, b| a.depth.total_cmp(&b.depth));
+    // The selected object's label is placed first so no other takes its lane (F18-22b); then the
+    // nearest ones, which are those the user is looking at.
+    etiquetas.sort_by(|a, b| {
+        b.seleccion
+            .cmp(&a.seleccion)
+            .then(a.depth.total_cmp(&b.depth))
+    });
 
     let mut ocupados: Vec<[f32; 4]> = Vec::new();
     let mut salida: Vec<Etiqueta> = Vec::new();

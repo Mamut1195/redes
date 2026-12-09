@@ -807,8 +807,8 @@ Por dónde seguir:
    con grosor); el clic solo selecciona. La distancia es la menor que deja todo en el lienzo, siempre
    finita: cierra RD-M5c («d inf m» de la escena `fuente`). Si «Obras visibles» está en «no», el foco
    la pasa a «selección» para ver lo enterrado. **D69 ratificada por el usuario el 08/12**; capturas en
-   `out/f18-22/` pendientes del consejo. Queda F18-22b: la válvula VL-103 y su tubo de agua casi no se
-   ven en la zanja abierta.
+   `out/f18-22/` pendientes del consejo. F18-22b lo enterrado de agua y las
+   etiquetas (abajo).
    F18-01 y F18-21 (buscar y filtrar) hechos el 08/12: `Ctrl K` o el campo **Buscar** del panel
    izquierdo abren un `Combobox` de rune-kit (ahora dependencia de la app) por código, familia y red;
    elegir selecciona y encuadra con la vista de revisión de F18-22. El panel **Filtro** (estado de
@@ -817,6 +817,12 @@ Por dónde seguir:
    `--filtro-familia` en las capturas, la búsqueda con `--script`. **D74 ratificada por el usuario el 08/12**
    (ocultar y no atenuar); capturas en `out/f18-21/` pendientes del consejo. El campo se muda a la
    barra lateral con F18-14.
+   F18-22b (08/12): la vista de revisión de un nodo sube la elevación desde 30° lo justo para ver lo
+   enterrado por la ventana de obras (en la GPU el borde de la zanja tapaba la válvula VL-103 y su
+   tubo, y el colector que llega a PZ-302), encuadra la pieza tal como se dibuja con su tapa y los
+   tramos cercanos, y la etiqueta del objeto seleccionado (también la de un tramo, sobre su eje)
+   siempre se dibuja. D69 (g) pendiente de ratificar; capturas en `out/f18-22b/` pendientes del
+   consejo. Sale F18-22c: la etiqueta de CL-302 cae sobre el terreno, lejos del tubo visible.
    F18-03d (07/12): una cota se escribe igual en todo el inspector, al milímetro (`3028.570 m`,
    `api::inspector::elevation`); los demás números, como se declararon. **D65 ratificada el 08/12**.
    F18-03e (07/12): las etiquetas de `familias.json` llevan sus tildes («Número entradas», «Tipo

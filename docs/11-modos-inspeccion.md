@@ -34,6 +34,12 @@ objeto seleccionado (F18-22, D69; `crates/redes-app/src/review_view.rs`):
 - **lo enterrado se ve**: si «Obras visibles» está en «no», el foco la pasa a «selección», que abre
   el terreno (translúcido por omisión, F21-09) sobre el objeto y sus tramos; si el usuario eligió
   otra cosa, se respeta;
+- **lo enterrado no queda tras el borde de la zanja** (F18-22b): la elevación de un nodo sube desde
+  30° (hasta 75°) lo justo para que la línea de visión a la pieza y a la clave de sus tramos cercanos
+  salga a la superficie dentro de la mitad de la ventana de obras; la caja de un nodo es la de su
+  pieza tal como se dibuja, sobre la solera, con su tapa, y sus tramos entran 3 veces el ancho de la
+  pieza más allá de ella (entre 1 y 4 m). La etiqueta del objeto seleccionado se acomoda primero y
+  siempre se dibuja; un tramo seleccionado lleva la suya sobre su eje;
 - **`z_scale = 1`** dentro del foco: se dibuja a escala real, sin la exageración vertical de la
   vista general (allí un pozo de 4 m se ve como uno de 10).
 

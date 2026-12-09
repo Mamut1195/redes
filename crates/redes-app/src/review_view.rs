@@ -12,12 +12,18 @@
 //! with the same projector the view draws with: it is always finite.
 
 use redes_core::api::escena::{Camera, drawn_axis_local, pieza_con_detalle};
-use redes_core::api::{self, Link};
+use redes_core::api::{self, Link, Node, Project};
 
 use super::State;
 
 const NODE_AZIMUTH_DEG: f32 = -55.0;
 const NODE_ELEVATION_DEG: f32 = 30.0;
+/// The steepest a node is seen from to look into its works window: the camera keeps 88°.
+const MAX_NODE_ELEVATION_DEG: f32 = 75.0;
+/// A works window without margin is still this wide on each side of a pipe's crown.
+const MIN_WINDOW_HALF_WIDTH_M: f64 = 0.1;
+/// The share of the works window the line of sight may use, so it does not graze its edge.
+const WINDOW_SHARE: f64 = 0.5;
 /// How far off its axis a link may be seen from, on either side: along it the far end hides
 /// behind the near one, square to it a long run is a line.
 const LINK_OFF_AXIS_DEG: [f64; 4] = [12.0, 24.0, 36.0, 48.0];
@@ -39,6 +45,9 @@ const END_NODE_REACH_M: f64 = 4.0;
 /// The pipes shown at a node: this far beyond its plan radius, so a 1.2 m manhole and a 9 m unit
 /// both show the first metres of what reaches them without the pipes shrinking the unit.
 const PIPE_REACH_BEYOND_PIECE_M: f64 = 4.0;
+/// A small piece shows its pipes this many times its own width, at least [`MIN_PIPE_REACH_M`].
+const PIPE_REACH_PER_PIECE_WIDTH: f64 = 3.0;
+const MIN_PIPE_REACH_M: f64 = 1.0;
 /// Room left between the shot and each edge of the canvas, as a fraction of its side.
 const CANVAS_MARGIN: f32 = 0.08;
 const MIN_DISTANCE_M: f64 = 1.0;
@@ -289,20 +298,41 @@ impl State {
         let (lo, hi) = piece;
         let centre = [(lo[0] + hi[0]) * 0.5, (lo[1] + hi[1]) * 0.5];
         let radius = (hi[0] - lo[0]).hypot(hi[1] - lo[1]) * 0.5;
-        let reach = radius + PIPE_REACH_BEYOND_PIECE_M;
+        let reach = radius + pipe_reach(radius);
         let mut points = Vec::from(corners(piece));
+        let margin = self.works_margin_m;
+        let mut buried = Vec::new();
         let p = &self.project;
         if let Some(n) = p.node_by_code(code) {
+            points.extend(rim_point(p, n));
+            let ground = n.z_rim;
+            buried.push(Buried {
+                depth: ground - hi[2],
+                heading: None,
+                half_width: radius + margin,
+            });
             for l in p.tramos_de(n.id) {
                 let axis = drawn_axis_local(p, l, &Default::default());
-                points.extend(axis_near(&axis, centre, reach));
+                let near = axis_near(&axis, centre, reach);
+                let crown = if l.drawn_as_line() {
+                    0.0
+                } else {
+                    l.diametro_exterior_m()
+                };
+                let heading = heading_away(&near, centre);
+                buried.extend(near.iter().map(|q| Buried {
+                    depth: ground - (q[2] + crown),
+                    heading,
+                    half_width: margin,
+                }));
+                points.extend(near);
             }
         }
         Some(ReviewShot {
             points,
             targets: Vec::new(),
             azimuths_deg: vec![NODE_AZIMUTH_DEG],
-            elevations_deg: vec![NODE_ELEVATION_DEG],
+            elevations_deg: vec![window_elevation(&buried, NODE_AZIMUTH_DEG)],
             legible: Vec::new(),
         })
     }
@@ -334,6 +364,12 @@ impl State {
             .map(|b| near_the_joint(b, axis.last()));
         for b in [first_box, last_box].into_iter().flatten() {
             points.extend(corners(b));
+        }
+        let p = &self.project;
+        for id in [link.from, link.to] {
+            if let Some(n) = p.nodes.iter().find(|n| n.id == id && !n.deleted) {
+                points.extend(rim_point(p, n));
+            }
         }
         let heading = run_heading(&points_or_axis(&axis, &points));
         let near_end = first_box.map(|(lo, hi)| [0, 1, 2].map(|k| (lo[k] + hi[k]) * 0.5));
@@ -377,6 +413,12 @@ impl State {
         } else {
             n.drawing_diameter_m() * 0.5
         };
+        if lo[2] <= hi[2] && n.z_invert.is_finite() {
+            // The piece as the view draws it, set on the invert: a buried valve is its body, not
+            // the column up to the ground that made it a speck in its own view (F18-22b).
+            let (bottom, top) = (n.z_invert + f64::from(lo[2]), n.z_invert + f64::from(hi[2]));
+            return Some(([x - r, y - r, bottom], [x + r, y + r, top]));
+        }
         let height = if lo[2] <= hi[2] {
             f64::from(hi[2] - lo[2])
         } else {
@@ -454,6 +496,62 @@ fn near_the_joint((lo, hi): Box3, joint: Option<&[f64; 3]>) -> Box3 {
     };
     let ((x0, x1), (y0, y1)) = (clip(0), clip(1));
     ([x0, y0, lo[2]], [x1, y1, hi[2]])
+}
+
+/// How far beyond a node's piece its pipes are shown: [`PIPE_REACH_PER_PIECE_WIDTH`] times its
+/// width, from [`MIN_PIPE_REACH_M`] up to [`PIPE_REACH_BEYOND_PIECE_M`]. A buried valve with
+/// 4 m of pipe on each side was a speck in its own view (F18-22b).
+fn pipe_reach(piece_radius: f64) -> f64 {
+    (2.0 * piece_radius * PIPE_REACH_PER_PIECE_WIDTH)
+        .clamp(MIN_PIPE_REACH_M, PIPE_REACH_BEYOND_PIECE_M)
+}
+
+/// The node's rim (the ground over a buried piece), local: the shot keeps it in view, where the
+/// node's label stands, and the eye over it.
+fn rim_point(p: &Project, n: &Node) -> Option<[f64; 3]> {
+    n.z_rim
+        .is_finite()
+        .then_some([n.pos.x - p.origin.x, n.pos.y - p.origin.y, n.z_rim])
+}
+
+/// Plan heading (degrees) from `centre` to the farthest of a pipe's samples near a node: where the
+/// pipe leaves it. `None` for a pipe with no sample off the centre.
+fn heading_away(samples: &[[f64; 3]], centre: [f64; 2]) -> Option<f64> {
+    let far = samples
+        .iter()
+        .map(|q| (q[0] - centre[0], q[1] - centre[1]))
+        .filter(|(dx, dy)| dx.hypot(*dy) > 1e-6)
+        .max_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1)))?;
+    Some(far.1.atan2(far.0).to_degrees())
+}
+
+/// Something buried near a node: how deep under the ground it lies, which way its pipe runs (in
+/// plan; `None`: every way, the piece itself) and the half width of the works window over it.
+struct Buried {
+    depth: f64,
+    heading: Option<f64>,
+    half_width: f64,
+}
+
+/// The node's elevation (F18-22b): the usual one unless, from it, the ground at the edge of the
+/// works window (F21-09) hides something buried. From the eye, the line of sight to a point
+/// `depth` under the ground meets the ground `depth / tan(elevation)` further back, and that
+/// across the pipe must stay within the window: from 30° the edge hid the water pipe and valve of
+/// VL-103 and the pipe coming into PZ-302. At most [`MAX_NODE_ELEVATION_DEG`].
+fn window_elevation(buried: &[Buried], azimuth_deg: f32) -> f32 {
+    let steepest = buried
+        .iter()
+        .filter(|b| b.depth > 0.0 && b.depth.is_finite())
+        .map(|b| {
+            let across = b.heading.map_or(1.0, |h| {
+                (h - f64::from(azimuth_deg)).to_radians().sin().abs()
+            });
+            (b.depth * across / (WINDOW_SHARE * b.half_width).max(MIN_WINDOW_HALF_WIDTH_M))
+                .atan()
+                .to_degrees()
+        })
+        .fold(f64::from(NODE_ELEVATION_DEG), f64::max);
+    (steepest as f32).min(MAX_NODE_ELEVATION_DEG)
 }
 
 /// The azimuths behind the first end of a run heading `heading` (degrees), off its axis by each of

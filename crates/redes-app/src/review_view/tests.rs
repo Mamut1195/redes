@@ -68,6 +68,32 @@ fn check_review_view(st: &mut State, code: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// F18-22b: in the review view of any object of the chain its own label is drawn, on the canvas,
+/// by the painter and by the 3D pass; the view of CL-302 named only PZ-301.
+#[test]
+fn the_label_of_the_reviewed_object_is_always_drawn() {
+    let mut st = state(api::demos::cadena().unwrap());
+    let mut missing = Vec::new();
+    for code in codes(&st.project) {
+        st.sel = Some(code.clone());
+        st.enfocar();
+        let [w, h] = st.cam.viewport;
+        let shows = |labels: &[api::escena::Etiqueta]| {
+            labels.iter().any(|e| {
+                e.seleccion
+                    && e.texto.starts_with(&format!("{code} "))
+                    && (0.0..=w).contains(&e.pos[0])
+                    && (0.0..=h).contains(&e.pos[1])
+            })
+        };
+        let gpu = api::escena::etiquetas(&st.project, &st.cam, st.layers, Some(&code));
+        if !shows(&st.scene.etiquetas) || !shows(&gpu) {
+            missing.push(code);
+        }
+    }
+    assert!(missing.is_empty(), "{missing:?}");
+}
+
 #[test]
 fn every_object_of_the_chain_has_a_finite_view_that_shows_it() {
     let mut st = state(api::demos::cadena().unwrap());
@@ -203,7 +229,90 @@ fn a_manhole_is_framed_with_the_pipes_that_reach_it() {
         farthest < 30.0,
         "only the first metres of each pipe: {farthest}"
     );
-    assert_eq!(shot.azimuths_deg, vec![NODE_AZIMUTH_DEG]);
+    assert_eq!(shot.azimuths_deg.len(), 1, "one isometric view");
+}
+
+/// F18-22b: the buried water valve VL-103 is its body in its review view, not a speck at the
+/// foot of a column up to the ground: the piece as drawn (on its invert) spans a good part of the
+/// canvas, with the ground over it and the eye above that ground.
+#[test]
+fn a_buried_valve_fills_its_review_view() {
+    let mut st = state(api::demos::cadena().unwrap());
+    let n = st.project.node_by_code("VL-103").unwrap().clone();
+    let (lo, hi) = pieza_con_detalle(&st.project, &n, 1).bbox();
+    assert!(lo[2] <= hi[2], "the valve has a piece");
+    let (x, y) = (n.pos.x - st.project.origin.x, n.pos.y - st.project.origin.y);
+    let piece: Vec<[f64; 3]> = corners((
+        [0, 1, 2].map(|k| [x, y, n.z_invert][k] + f64::from(lo[k])),
+        [0, 1, 2].map(|k| [x, y, n.z_invert][k] + f64::from(hi[k])),
+    ))
+    .into();
+    let (_, top) = st.node_box("VL-103").unwrap();
+    assert!(
+        (top[2] - (n.z_invert + f64::from(hi[2]))).abs() < 1e-3,
+        "the framed box is the piece as drawn, not a column up to the rim"
+    );
+    assert!(st.frame_for_review("VL-103"));
+    let (a, b) = on_canvas(&st, &piece).unwrap();
+    let share = (b[1] - a[1]).max(b[0] - a[0]) / st.cam.viewport[1];
+    assert!(
+        share >= 0.15,
+        "the valve spans {:.0} % of the height",
+        share * 100.0
+    );
+    on_canvas(&st, &[[x, y, n.z_rim]]).expect("the ground over it is in view");
+    assert!(st.cam.eye()[2] > n.z_rim, "the eye is over the ground");
+}
+
+/// Plan distance from `p` to the polyline `axis`.
+fn plan_distance_to(axis: &[[f64; 3]], p: [f64; 2]) -> f64 {
+    axis.windows(2)
+        .map(|w| {
+            let (a, b) = (w[0], w[1]);
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            let len2 = dx * dx + dy * dy;
+            let t = if len2 > 0.0 {
+                (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            (p[0] - a[0] - t * dx).hypot(p[1] - a[1] - t * dy)
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
+/// F18-22b: in a node's review view the eye sees the buried pipes that reach it through the
+/// works window: the line of sight from each pipe's crown, near the node, comes up to the ground
+/// (the node's rim) within the window's margin of the pipe. From 30° the window's edge hid the
+/// water pipe of VL-103 and the pipe coming into PZ-302.
+#[test]
+fn the_buried_pipes_of_a_node_show_through_the_works_window() {
+    let mut st = state(api::demos::cadena().unwrap());
+    let p = st.project.clone();
+    let margin = st.works_margin_m;
+    let mut hidden = Vec::new();
+    for n in p.nodes.iter().filter(|n| !n.deleted && n.z_rim.is_finite()) {
+        assert!(st.frame_for_review(&n.code), "{}", n.code);
+        let eye = st.cam.eye();
+        let centre = [n.pos.x - p.origin.x, n.pos.y - p.origin.y];
+        for l in p.tramos_de(n.id).filter(|l| !l.drawn_as_line()) {
+            let axis = drawn_axis_local(&p, l, &Default::default());
+            for q in axis_near(&axis, centre, 1.0) {
+                let crown = q[2] + l.diametro_exterior_m();
+                if crown >= n.z_rim {
+                    continue;
+                }
+                let t = (n.z_rim - crown) / (eye[2] - crown);
+                let up = [q[0] + t * (eye[0] - q[0]), q[1] + t * (eye[1] - q[1])];
+                let off = plan_distance_to(&axis, up);
+                if off > margin + 1e-6 {
+                    hidden.push(format!("{} by {}: {off:.2} m off the pipe", l.code, n.code));
+                    break;
+                }
+            }
+        }
+    }
+    assert!(hidden.is_empty(), "{hidden:#?}");
 }
 
 /// A link is seen from behind its first end, off its axis.
