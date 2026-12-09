@@ -17,8 +17,8 @@
     "drop_run_m": { "desde": "forma", "valor": 0.4, "unidad": "m", "sin_fuente": true }
   },
   "despiece": {
-    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño"]},
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"], "forma": ["floor_thickness_m"]},
     "muros": {"medida": "volumen", "descripcion": "muros", "fuente": ["diseño"]},
-    "caida": {"medida": "volumen", "descripcion": "rampa de caída", "fuente": ["diseño"]}
+    "caida": {"medida": "volumen", "descripcion": "rampa de caída", "fuente": ["diseño", "receta"], "forma": ["drop_run_m"]}
   }
 }

@@ -17,7 +17,7 @@
     "baffle_gap_m": { "desde": "forma", "valor": 0.6, "unidad": "m", "sin_fuente": true }
   },
   "despiece": {
-    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño"]},
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"], "forma": ["floor_thickness_m"]},
     "muros": {"medida": "volumen", "descripcion": "muros", "fuente": ["diseño"]},
     "bafles": {"medida": "volumen", "descripcion": "bafles (pantallas de recorrido)", "fuente": ["diseño", "receta"], "forma": ["baffle_thickness_m", "baffle_gap_m"]}
   }

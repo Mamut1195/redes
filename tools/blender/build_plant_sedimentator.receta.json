@@ -33,11 +33,11 @@
     "segments": { "desde": "forma", "valor": 24, "dibujo": true }
   },
   "despiece": {
-    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño"]},
-    "tolva": {"medida": "volumen", "descripcion": "tolva de lodos", "fuente": ["diseño"]},
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"], "forma": ["floor_thickness_m", "hopper_length_m"]},
+    "tolva": {"medida": "volumen", "descripcion": "tolva de lodos", "fuente": ["diseño", "receta"], "forma": ["floor_thickness_m", "hopper_length_m", "hopper_depth_m", "hopper_bottom_m"]},
     "muros": {"medida": "volumen", "descripcion": "muros", "fuente": ["diseño"]},
     "pantalla_difusora": {"medida": "piezas", "descripcion": "pantalla difusora", "fuente": ["diseño"]},
-    "canaletas": {"medida": "piezas", "descripcion": "canaletas de recolección", "fuente": ["diseño"]},
+    "canaletas": {"medida": "piezas", "descripcion": "canaletas de recolección", "fuente": ["diseño", "receta"], "forma": ["launder_count"]},
     "purga": {"medida": "piezas", "descripcion": "tubo de purga de lodos", "fuente": ["diseño"]}
   }
 }

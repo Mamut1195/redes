@@ -270,7 +270,7 @@ fn every_measured_recipe_component_names_its_shapes() {
             }
         }
     }
-    assert!(named >= 46, "{named} components name their shapes");
+    assert!(named >= 62, "{named} components name their shapes");
 }
 
 /// RD-M7c: a pilot's row cites the documents of its recipe's shapes instead of «fuente: receta»
@@ -306,6 +306,89 @@ fn a_pilot_row_cites_the_documents_behind_its_shapes() {
         }
     }
     assert!(cited > 0, "some pilot row cites a document");
+}
+
+/// RD-M7e: the floor slab of a unit is a box `floor_thickness_m` thick, a shape of its recipe
+/// (`plant_units.box(…, 0, ft)` in every builder); its row names that shape and cites the recipe
+/// instead of saying the design gave it. The settler's slab is also cut around its hopper.
+#[test]
+fn a_slab_whose_thickness_is_a_recipe_shape_names_it() {
+    let mut slabs = 0;
+    for loaded in all_recipes() {
+        let r = &loaded.recipe;
+        let thickness_is_shape = matches!(
+            r.params.get("floor_thickness_m"),
+            Some(ParamSource::Shape { .. })
+        );
+        let Some(slab) = r.breakdown.get("losa_fondo") else {
+            continue;
+        };
+        if !thickness_is_shape {
+            continue;
+        }
+        assert!(
+            slab.sources
+                .contains(&SourceTerm::Named(SourceKind::Recipe)),
+            "{}: losa_fondo cites only the design",
+            r.family
+        );
+        assert!(
+            slab.shape_params.iter().any(|s| s == "floor_thickness_m"),
+            "{}: losa_fondo does not name floor_thickness_m",
+            r.family
+        );
+        slabs += 1;
+    }
+    assert!(slabs >= 12, "{slabs} slabs read floor_thickness_m");
+}
+
+/// RD-M7e: the other plant components whose volume or count a recipe shape fixes, read in their
+/// builders: the settler's slab is cut around its hopper and the hopper is all shapes; the
+/// settler's launders, the UASB's separators and the filter's troughs are as many as a shape
+/// says; the false floor, the weirs and the drop ramp are as thick or as long as one.
+#[test]
+fn a_plant_component_whose_measure_a_recipe_shape_fixes_names_it() {
+    let expected: [(&str, &str, &[&str]); 8] = [
+        (
+            "build_plant_sedimentator",
+            "losa_fondo",
+            &["floor_thickness_m", "hopper_length_m"],
+        ),
+        (
+            "build_plant_sedimentator",
+            "tolva",
+            &[
+                "floor_thickness_m",
+                "hopper_length_m",
+                "hopper_depth_m",
+                "hopper_bottom_m",
+            ],
+        ),
+        ("build_plant_sedimentator", "canaletas", &["launder_count"]),
+        ("build_plant_uasb", "separadores", &["hoods_per_chamber"]),
+        (
+            "build_plant_filter",
+            "falso_fondo",
+            &["false_floor_thickness_m"],
+        ),
+        ("build_plant_filter", "canaletas", &["troughs_per_cell"]),
+        (
+            "build_plant_grit_chamber",
+            "vertederos",
+            &["weir_thickness_m"],
+        ),
+        ("build_plant_mixer", "caida", &["drop_run_m"]),
+    ];
+    for (name, component, shapes) in expected {
+        let loaded = recipe(name);
+        let item = &loaded.recipe.breakdown[component];
+        assert_eq!(item.shape_params, shapes, "{name} {component}");
+        assert!(
+            item.sources
+                .contains(&SourceTerm::Named(SourceKind::Recipe)),
+            "{name} {component}: cites only the design"
+        );
+    }
 }
 
 #[test]

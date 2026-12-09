@@ -587,6 +587,17 @@ del desarenador dicen «diseño». Una receta con parámetro `origenes` que mide
 sin forma»); 46 componentes de 17 recetas nombran sus formas. Las recetas sin `origenes` (descarga,
 laguna, caseta) no miden nada con `receta`.
 
+**Losas y componentes de planta (RD-M7e).** Las losas de fondo de las unidades de planta (tanque de
+contacto, desarenador, floculador, filtro, mezcla, reja, sedimentador, UASB y lecho de secado) son
+una caja de `floor_thickness_m` de espesor, forma de la receta: su fila dice «diseño + receta» y
+nombra la forma (la del sedimentador, también `hopper_length_m`, porque se recorta alrededor de la
+tolva). Igual los componentes cuyo volumen o número fija una forma: la tolva del sedimentador y
+sus canaletas (`launder_count`), los separadores del UASB (`hoods_per_chamber`), el falso fondo y
+las canaletas del filtro (`false_floor_thickness_m`, `troughs_per_cell`), los vertederos del
+desarenador (`weir_thickness_m`) y la rampa de la mezcla (`drop_run_m`). Lo que tiene una sola pieza
+o se cuenta por un atributo del diseño (las pantallas del floculador, `numero_pantallas`) sigue
+diciendo «diseño». 62 componentes de 22 recetas nombran sus formas.
+
 ### 12.2 Partes y marco de la pieza
 
 - Marco: Z arriba, metros, origen en el centro de la **cara inferior de la losa**. La solera (fondo del

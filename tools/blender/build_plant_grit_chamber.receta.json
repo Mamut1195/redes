@@ -29,9 +29,9 @@
     "segments": { "desde": "forma", "valor": 16, "dibujo": true }
   },
   "despiece": {
-    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño"]},
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"], "forma": ["floor_thickness_m"]},
     "muros": {"medida": "volumen", "descripcion": "muros perimetrales y divisorios", "fuente": ["diseño"]},
-    "vertederos": {"medida": "volumen", "descripcion": "vertederos de control", "fuente": ["diseño"]},
+    "vertederos": {"medida": "volumen", "descripcion": "vertederos de control", "fuente": ["diseño", "receta"], "forma": ["weir_thickness_m"]},
     "banquetas": {"medida": "volumen", "descripcion": "banquetas del canal", "fuente": ["diseño", "receta"], "forma": ["gutter_width_m", "bench_rise_m", "weir_offset_m", "weir_thickness_m"]},
     "compuertas": {"medida": "piezas", "descripcion": "compuertas de canal", "fuente": ["diseño"]},
     "purga": {"medida": "piezas", "descripcion": "tubos de purga", "fuente": ["diseño"]}

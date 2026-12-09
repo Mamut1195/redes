@@ -3554,6 +3554,15 @@ $mutaciones = @(
         Que = "una receta con origenes mide un componente con receta sin nombrar sus formas: la fila dice fuente: receta aunque su forma tenga fuente (RD-M7c)"
     }
     @{
+        Nombre = "despiece-losa-solo-diseno"
+        Archivo = "tools/blender/build_plant_uasb.receta.json"
+        Patron = '"descripcion": "losa de fondo", "fuente": \["diseño", "receta"\], "forma": \["floor_thickness_m"\]\}'
+        Reemplazo = '"descripcion": "losa de fondo", "fuente": ["diseño"]}'
+        Destino = "cadena_horneada"
+        Prueba = "a_slab_whose_thickness_is_a_recipe_shape_names_it"
+        Que = "la losa del UASB, de espesor floor_thickness_m (forma de la receta), vuelve a decir que su medida es solo del diseño (RD-M7e)"
+    }
+    @{
         Nombre = "dxf-nodo-sin-eje"
         Archivo = "crates/redes-core/src/ingest.rs"
         Patron = 'zr\.or\(zt\)\.or\(zs\)\.or\(eje\)'

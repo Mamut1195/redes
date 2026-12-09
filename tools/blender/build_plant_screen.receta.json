@@ -24,7 +24,7 @@
     "platform_thickness_m": { "desde": "forma", "valor": 0.05, "unidad": "m", "sin_fuente": true }
   },
   "despiece": {
-    "losa_fondo": {"medida": "volumen", "descripcion": "losa del canal", "fuente": ["diseño"]},
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa del canal", "fuente": ["diseño", "receta"], "forma": ["floor_thickness_m"]},
     "muros": {"medida": "volumen", "descripcion": "muros del canal", "fuente": ["diseño"]},
     "barras": {"medida": "piezas", "descripcion": "barras de la reja", "fuente": ["diseño"]},
     "rastrillo": {"medida": "piezas", "opcional": true, "descripcion": "rastrillo mecánico y su carcasa (reja mecánica)", "fuente": ["diseño", "receta"], "forma": ["housing_depth_m", "housing_height_m"]},

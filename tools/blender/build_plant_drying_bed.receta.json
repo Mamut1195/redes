@@ -22,7 +22,7 @@
     "segments": { "desde": "forma", "valor": 16, "dibujo": true }
   },
   "despiece": {
-    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño"]},
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"], "forma": ["floor_thickness_m"]},
     "muros": {"medida": "volumen", "descripcion": "muros perimetrales y divisorios", "fuente": ["diseño"]},
     "grava": {"medida": "volumen", "descripcion": "capa de grava", "fuente": ["diseño"]},
     "arena": {"medida": "volumen", "descripcion": "capa de arena", "fuente": ["diseño"]},

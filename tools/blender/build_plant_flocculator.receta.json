@@ -20,7 +20,7 @@
     "baffle_material": { "desde": "sin_dato" }
   },
   "despiece": {
-    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño"]},
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"], "forma": ["floor_thickness_m"]},
     "muros": {"medida": "volumen", "descripcion": "muros perimetrales y divisorios", "fuente": ["diseño"]},
     "pantallas": {"medida": "piezas", "descripcion": "pantallas (tabiques) del floculador", "fuente": ["diseño"]}
   }
