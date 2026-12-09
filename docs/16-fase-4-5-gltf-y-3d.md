@@ -1098,7 +1098,7 @@ A ~2 km un tubo DN 200 es menos de un píxel: el render iso de F19-01 mostraba t
 - **Fuera de F19-02.** Puertos y conexiones (`IfcDistributionPort`, `IfcRelConnectsPorts`), etapas
   4D (F19-03), alineamientos `IfcAlignment` y otras superficies u ortofoto.
 
-## F19-03 — IFC preparado para 4D (D79, pendiente de ratificar)
+## F19-03 — IFC preparado para 4D (D79, ratificada por el usuario el 09/12)
 
 El IFC agrupa los objetos por la **etapa constructiva que declara la entrega**, para que el
 cronograma (`IfcWorkSchedule`, `IfcTask`, `IfcRelAssignsToProcess`) se arme en Bonsai. Redes no

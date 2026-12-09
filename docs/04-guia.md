@@ -249,7 +249,7 @@ soleras que declara en cada extremo, y sus longitudes con su origen: la 3D «de 
 declarados» (o — y por qué), la de planta y, al lado, cada longitud que declara la entrega
 (`datos.longitud_origen`…) con su fuente. Ninguna se corrige; compararlas es de `redes validar`.
 
-**Acciones del proyecto** (F18-02, D78 pendiente de ratificar): la sección **Proyecto** del panel
+**Acciones del proyecto** (F18-02, D78 ratificada por el usuario el 09/12): la sección **Proyecto** del panel
 izquierdo, bajo «Revisión», hace desde la ventana lo que estas órdenes hacen en la CLI, con la
 misma función del núcleo, el mismo archivo, el mismo código `E_*` y la misma entrada de journal:
 
@@ -1377,7 +1377,7 @@ redes -p cadena.redes exportar ifc --salida out\cadena.ifc [--ifcopenshell <carp
   como los escribe el inspector. Coordenadas locales como el visor; Z es la cota.
 - El `GlobalId` de cada objeto sale del id del proyecto y de su código: reexportar conserva la
   identidad en Bonsai.
-- **Etapas para 4D (F19-03, D79 pendiente de ratificar).** Si la entrega declara la etapa
+- **Etapas para 4D (F19-03, D79 ratificada por el usuario el 09/12).** Si la entrega declara la etapa
   constructiva de cada objeto (el atributo común `etapa`, texto; ver la skill de ingesta), el `.ifc`
   lleva un `IfcGroup` por etapa (`Name` = la etapa tal cual, `ObjectType` `ETAPA_CONSTRUCTIVA`) con
   sus objetos; `resumen.etapas` y `data.releido.etapas` cuentan los objetos de cada una y
