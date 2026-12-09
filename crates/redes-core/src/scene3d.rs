@@ -381,14 +381,11 @@ fn as_usize(r: &Range<u32>) -> Range<usize> {
     r.start as usize..r.end as usize
 }
 
-/// Same layer rules as the painter: water, sewer and terrain by their layer, everything else
-/// (urban context and shared pieces) under «edificios».
+/// Same layer rules as the painter: each registered family by its network layer, the terrain by
+/// its own and the urban context under «edificios».
 pub fn family_visible(name: &str, layers: Layers) -> bool {
-    if name.starts_with("agua.") {
-        return layers.agua;
-    }
-    if name.starts_with("saneamiento.") {
-        return layers.alcantarillado;
+    if crate::families::family(name).is_some() {
+        return layers.shows_network_of(name);
     }
     name == "terreno" || layers.edificios
 }

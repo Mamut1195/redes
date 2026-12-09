@@ -6,6 +6,7 @@
 //! - **Filter**: by review state and by family. The view hides what the filter leaves out (D74)
 //!   and the legend says which filter is on. Both are the view's own: no command, no journal.
 
+use crate::look::pal;
 use redes_core::api::escena::{ReviewFilter, drawn_axis_local};
 use redes_core::api::familias::{Family, family};
 use redes_core::api::{EstadoObjeto, Project};
@@ -15,7 +16,7 @@ use rune_kit::{Combobox, ComboboxEffect, ComboboxEvent, ComboboxOption, Kit};
 
 use rune::Color;
 
-use super::{DIM, INK, LINE, PANEL_HI, State, TRANSPARENT};
+use super::{State, TRANSPARENT};
 use crate::review_view::{ReviewShot, frame};
 
 /// The longest list the search shows: past it the user types more, and a 20 000-link project
@@ -334,16 +335,16 @@ pub(crate) fn search_box(s: &State, kit: &Kit, layer: &mut Vec<El>) -> El {
         .gap(6.0)
         .items_center()
         .radius(6.0)
-        .fill(PANEL_HI)
-        .border(1.0, LINE)
+        .fill(pal::raised())
+        .border(1.0, pal::edge())
         .cursor(rune::Cursor::Pointer)
         .child(
             text("Buscar código, familia…")
                 .font(type_::LABEL)
-                .color(DIM),
+                .color(pal::muted()),
         )
         .child(el().grow(1.0))
-        .child(text("Ctrl K").font(type_::MONO_CAPTION).color(DIM));
+        .child(text("Ctrl K").font(type_::MONO_CAPTION).color(pal::muted()));
     Combobox::new(SEARCH_POPOVER, &s.search, &options, |s: &mut State| {
         &mut s.search
     })
@@ -377,8 +378,8 @@ pub(crate) fn state_filter_row(
         .gap(6.0)
         .padding(2.0)
         .radius(4.0)
-        .fill(if on { PANEL_HI } else { TRANSPARENT })
-        .border(1.0, if on { LINE } else { TRANSPARENT })
+        .fill(if on { pal::raised() } else { TRANSPARENT })
+        .border(1.0, if on { pal::edge() } else { TRANSPARENT })
         .cursor(rune::Cursor::Pointer)
         .child(text(format!("{n}")).font(type_::TITLE).color(colour))
         .child(
@@ -388,7 +389,7 @@ pub(crate) fn state_filter_row(
                 label.to_string()
             })
             .font(type_::LABEL)
-            .color(if on { INK } else { DIM }),
+            .color(if on { pal::ink() } else { pal::muted() }),
         )
         .on_press(move |s: &mut State| {
             let state = (s.layers.filter.state != Some(state)).then_some(state);
@@ -466,14 +467,14 @@ pub(crate) fn filter_legend(s: &State) -> Option<El> {
             .child(
                 text(format!("Filtro: {}", filter_text(filter)))
                     .font(type_::LABEL)
-                    .color(INK),
+                    .color(pal::ink()),
             )
             .child(
                 text(format!(
                     "{shown} de {all} objetos a la vista; el resto, oculto"
                 ))
                 .font(type_::MONO_CAPTION)
-                .color(DIM),
+                .color(pal::muted()),
             ),
     )
 }

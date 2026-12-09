@@ -6407,6 +6407,51 @@ $mutaciones = @(
         Paquete = "redes-cli"
         Destino = "topografia"
         Que = "guardar en fuentes la ruta absoluta de la topografía (F21-03i, D86)"
+    },
+    @{
+        Nombre = "capas-comunes-con-alcantarillado"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'NetworkLayer::Shared => self\.comunes,'
+        Reemplazo = 'NetworkLayer::Shared => self.alcantarillado,'
+        Paquete = "redes-core"
+        Prueba = "the_shared_structures_have_a_layer_of_their_own"
+        Que = "las estructuras comunes se apagan con el alcantarillado y no con su capa (F18-13)"
+    },
+    @{
+        Nombre = "capas-comun-es-alcantarillado"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = '_ => NetworkLayer::Shared,'
+        Reemplazo = '_ => NetworkLayer::Sewer,'
+        Paquete = "redes-app"
+        Prueba = "the_shared_structures_are_a_layer_with_their_count"
+        Que = "las familias comun.* cuentan como alcantarillado (F18-13)"
+    },
+    @{
+        Nombre = "tema-no-cambia"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'self\.theme = Some\(theme\);'
+        Reemplazo = 'let _ = theme;'
+        Paquete = "redes-app"
+        Prueba = "the_theme_changes_the_look"
+        Que = "los botones Oscuro y Claro no cambian el aspecto (F18-13)"
+    },
+    @{
+        Nombre = "cifras-sin-alinear"
+        Archivo = "crates/redes-app/src/look.rs"
+        Patron = '\(widest - own\)\.max\(0\.0\)'
+        Reemplazo = '0.0 * (widest - own)'
+        Paquete = "redes-app"
+        Prueba = "values_line_up_by_their_decimal_point"
+        Que = "los valores no se alinean por el punto decimal (F18-13)"
+    },
+    @{
+        Nombre = "cifras-proporcionales"
+        Archivo = "crates/redes-app/src/look.rs"
+        Patron = 'features: TABULAR,'
+        Reemplazo = 'features: "",'
+        Paquete = "redes-app"
+        Prueba = "the_figures_are_all_one_width"
+        Que = "las cifras sin tnum: cada digito con su ancho (F18-13)"
     }
 )
 

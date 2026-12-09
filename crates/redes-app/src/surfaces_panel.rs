@@ -12,8 +12,9 @@ use redes_core::api::{Comando, Project};
 use rune::tok::type_;
 use rune::{El, col, row, text};
 
+use crate::look::pal;
 use crate::surface_gpu::SurfaceDraw;
-use crate::{DIM, INK, State, chip};
+use crate::{State, chip};
 
 /// `--superficies-ocultas a,b`: surfaces a capture or the bench starts with hidden.
 pub fn hidden_from_args(args: &[String]) -> BTreeSet<String> {
@@ -167,12 +168,12 @@ pub fn section(s: &State) -> Option<El> {
     let mut block = col()
         .gap(3.0)
         .key("superficies")
-        .child(text("Superficies").font(type_::LABEL).color(DIM));
+        .child(text("Superficies").font(type_::LABEL).color(pal::muted()));
     if p.reference_unchosen() {
         block = block.child(
             text("Ninguna es la de referencia: ninguna cota se lee del terreno.")
                 .font(type_::MONO_CAPTION)
-                .color(DIM)
+                .color(pal::muted())
                 .key("superficies-sin-referencia"),
         );
     }
@@ -184,11 +185,11 @@ pub fn section(s: &State) -> Option<El> {
                 .gap(4.0)
                 .items_center()
                 .child(swatch(redes_core::api::terreno::SINGLE_COLOUR))
-                .child(text(name.clone()).font(type_::LABEL).color(INK))
+                .child(text(name.clone()).font(type_::LABEL).color(pal::ink()))
                 .child(
                     text("referencia · sombreada")
                         .font(type_::MONO_CAPTION)
-                        .color(DIM),
+                        .color(pal::muted()),
                 )
         } else {
             let place = k - usize::from(p.terrain.is_some());
@@ -198,7 +199,7 @@ pub fn section(s: &State) -> Option<El> {
                 .gap(4.0)
                 .items_center()
                 .child(swatch(surface_colour(place)))
-                .child(text(name.clone()).font(type_::LABEL).color(INK))
+                .child(text(name.clone()).font(type_::LABEL).color(pal::ink()))
                 .child(
                     chip(if shown { "Visible" } else { "Oculta" }, shown)
                         .key(format!("superficie-ver-{name}"))

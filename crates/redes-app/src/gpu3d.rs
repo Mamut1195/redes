@@ -2041,6 +2041,7 @@ mod tests {
         assert!(all.plan.triangles > 0);
         let no_sewer = Layers {
             alcantarillado: false,
+            comunes: false,
             ..Default::default()
         };
         let mut part = Geometry::default();

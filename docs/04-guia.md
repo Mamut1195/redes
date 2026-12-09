@@ -69,7 +69,8 @@ Dentro del visor:
 | Detalle del terreno | Panel izquierdo → **Rendimiento**: automático, bajo, medio o alto (`REDES_DETALLE`) |
 | Aspecto del terreno | Panel izquierdo → **Terreno**: sombreado, luz (azimut y altura), rampa por cota, cotas mínima y máxima, opacidad, obras visibles y su margen (ver abajo) |
 | Vistas fijas | **Planta**, **Isométrica**, botón *Perfil* en el panel izquierdo |
-| Apagar una capa | Panel izquierdo → **Capas**: Terreno, Alcantarillado, Agua potable, Nodos (las piezas de los nodos y sus etiquetas; los tramos quedan) y Edificios |
+| Apagar una capa | Panel izquierdo → **Capas**: Terreno, Agua potable, Alcantarillado y Estructuras comunes (las familias `comun.*`: rejas, desarenadores, aforadores, tapas, accesorios…), cada una con cuántos objetos tiene; Nodos (las piezas de los nodos y sus etiquetas; los tramos quedan) y Edificios (F18-13) |
+| Tema oscuro o claro | Panel izquierdo → **Tema**: **Oscuro** o **Claro**; sin elegir, el del sistema; para capturas, `--tema oscuro\|claro`. Los valores del inspector van en cifras tabulares y alineados por el punto decimal; la vista 3D mantiene su fondo oscuro en los dos (F18-13) |
 | Seleccionar un objeto | Clic sobre el pozo o la tubería |
 | Leer su ficha | Panel derecho (**Inspector**) |
 | Aprobar / observar | Botones del inspector cuando hay algo seleccionado |

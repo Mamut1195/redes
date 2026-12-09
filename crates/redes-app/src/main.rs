@@ -26,6 +26,7 @@ mod gpu3d;
 mod gpu_choice;
 mod inspector;
 mod keyboard;
+mod look;
 mod modelos;
 mod observaciones;
 mod ortho_gpu;
@@ -49,9 +50,10 @@ mod validacion;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use look::pal;
 use redes_core::api::escena::{
-    Camera, Layers, Opciones, Prim, RejillaSeleccion, ReviewFilter, Scene, WorksMask, WorksStyle,
-    WorksVisible,
+    Camera, Layers, NetworkLayer, Opciones, Prim, RejillaSeleccion, ReviewFilter, Scene, WorksMask,
+    WorksStyle, WorksVisible,
 };
 use redes_core::api::familias::{Family, family};
 use redes_core::api::terreno::calidad::SparseMask;
@@ -64,76 +66,6 @@ use rune::{
     canvas, col, el, row, text,
 };
 use std::path::PathBuf;
-
-// ---------------------------------------------------------------------------------------------
-// Paleta
-
-const BG: Color = Color {
-    r: 0.062,
-    g: 0.068,
-    b: 0.082,
-    a: 1.0,
-};
-const AL: Color = Color {
-    r: 0.87,
-    g: 0.60,
-    b: 0.31,
-    a: 1.0,
-};
-const AP: Color = Color {
-    r: 0.33,
-    g: 0.63,
-    b: 0.96,
-    a: 1.0,
-};
-const PANEL: Color = Color {
-    r: 0.100,
-    g: 0.107,
-    b: 0.124,
-    a: 1.0,
-};
-const PANEL_HI: Color = Color {
-    r: 0.145,
-    g: 0.152,
-    b: 0.174,
-    a: 1.0,
-};
-const LINE: Color = Color {
-    r: 0.185,
-    g: 0.194,
-    b: 0.220,
-    a: 1.0,
-};
-const INK: Color = Color {
-    r: 0.910,
-    g: 0.920,
-    b: 0.945,
-    a: 1.0,
-};
-const DIM: Color = Color {
-    r: 0.560,
-    g: 0.588,
-    b: 0.645,
-    a: 1.0,
-};
-const OK: Color = Color {
-    r: 0.360,
-    g: 0.900,
-    b: 0.560,
-    a: 1.0,
-};
-const WARN: Color = Color {
-    r: 0.980,
-    g: 0.760,
-    b: 0.300,
-    a: 1.0,
-};
-const ERR: Color = Color {
-    r: 0.980,
-    g: 0.420,
-    b: 0.400,
-    a: 1.0,
-};
 
 // ---------------------------------------------------------------------------------------------
 // Estado
@@ -237,6 +169,8 @@ struct State {
     family_pick: rune_kit::ComboboxState,
     /// The project actions' last outcome and a reimport to retry accepting removals (F18-02).
     actions: project_actions::Actions,
+    /// The theme chosen in the window or with `--tema`; without one, the system's (F18-13).
+    theme: Option<look::Theme>,
 }
 
 /// What the works window depends on.
@@ -250,6 +184,7 @@ struct WorksKey {
     nodes: bool,
     agua: bool,
     alcantarillado: bool,
+    comunes: bool,
     edificios: bool,
     filter: ReviewFilter,
     library: bool,
@@ -268,6 +203,7 @@ impl WorksKey {
             nodes: s.layers.nodos,
             agua: s.layers.agua,
             alcantarillado: s.layers.alcantarillado,
+            comunes: s.layers.comunes,
             edificios: s.layers.edificios,
             filter: s.layers.filter,
             library: s.bib.is_some(),
@@ -292,6 +228,7 @@ struct ClaveMalla {
     terreno: bool,
     agua: bool,
     alcantarillado: bool,
+    comunes: bool,
     edificios: bool,
     filter: ReviewFilter,
     /// La biblioteca se resuelve al primer `rebuild`: al llegar hay que añadir sus modelos.
@@ -306,6 +243,7 @@ impl ClaveMalla {
             terreno: s.layers.terreno,
             agua: s.layers.agua,
             alcantarillado: s.layers.alcantarillado,
+            comunes: s.layers.comunes,
             edificios: s.layers.edificios,
             filter: s.layers.filter,
             biblioteca: s.bib.is_some(),
@@ -407,6 +345,7 @@ impl State {
             search: Default::default(),
             family_pick: Default::default(),
             actions: Default::default(),
+            theme: look::Theme::from_args(rune::extra_args()),
         };
         estado.terrain_heights = estado.project.terrain.as_ref().map(terrain_height_range);
         estado.terrain_look =
@@ -1146,6 +1085,31 @@ impl State {
 }
 /// `--sin-terreno` starts with the terrain layer off: with `--gpu3d` the ground hides the buried
 /// network, and a capture of any scene can show it (F17-08) until F21-09 cuts the excavations.
+impl State {
+    /// The look the window wears: the theme chosen, else the system's.
+    fn look(&self, system_dark: bool) -> look::Look {
+        look::Look::new(
+            self.theme
+                .unwrap_or_else(|| look::Theme::of_system(system_dark)),
+        )
+    }
+
+    fn choose_theme(&mut self, theme: look::Theme) {
+        self.theme = Some(theme);
+    }
+
+    /// Turns a network layer of the left panel on or off.
+    fn toggle_network(&mut self, network: NetworkLayer) {
+        let on = match network {
+            NetworkLayer::Water => &mut self.layers.agua,
+            NetworkLayer::Sewer => &mut self.layers.alcantarillado,
+            NetworkLayer::Shared => &mut self.layers.comunes,
+        };
+        *on = !*on;
+        self.rebuild();
+    }
+}
+
 fn terrain_hidden_by(args: &[String]) -> bool {
     args.iter().any(|a| a == "--sin-terreno")
 }
@@ -1293,24 +1257,34 @@ fn color(c: [f32; 4]) -> Color {
 // Vista
 
 fn button(label: &str) -> El {
+    let lk = look::now();
     el().padding(6.0)
-        .radius(6.0)
-        .fill(PANEL_HI)
-        .border(1.0, LINE)
+        .radius(7.0)
+        .fill(lk.key_top)
+        .border(1.0, lk.key_edge)
         .cursor(rune::Cursor::Pointer)
-        .child(text(label).font(type_::LABEL).color(INK))
+        .child(text(label).font(look::sans(12.0, 540.0)).color(lk.ink))
 }
 
+/// A choice that stays lit while it is on, in the accent of the redesign.
 fn chip(label: &str, on: bool) -> El {
+    let lk = look::now();
     el().padding(5.0)
-        .radius(5.0)
-        .fill(if on { PANEL_HI } else { PANEL })
-        .border(1.0, LINE)
+        .radius(6.0)
+        .fill(if on { lk.accent.alpha(0.16) } else { lk.card })
+        .border(
+            1.0,
+            if on {
+                lk.accent.alpha(0.45)
+            } else {
+                lk.card_edge
+            },
+        )
         .cursor(rune::Cursor::Pointer)
         .child(
             text(label)
-                .font(type_::LABEL)
-                .color(if on { INK } else { DIM }),
+                .font(look::sans(12.0, 500.0))
+                .color(if on { lk.ink } else { lk.muted }),
         )
 }
 
@@ -1335,7 +1309,7 @@ fn drawing_note_rows(p: &Project, n: &redes_core::api::Node) -> Vec<El> {
             text(format!("dibujo: {note}"))
                 .key(format!("dibujo-nota-{i}"))
                 .font(type_::LABEL)
-                .color(WARN)
+                .color(pal::pending())
                 .wrap()
         })
         .collect()
@@ -1373,8 +1347,16 @@ fn kv(k: &str, v: String) -> El {
         .w_full()
         .justify_between()
         .gap(8.0)
-        .child(text(k).font(type_::LABEL).color(DIM))
-        .child(text(v).font(type_::MONO_CAPTION).color(INK))
+        .child(text(k).font(type_::LABEL).color(pal::muted()))
+        .child(figure(v))
+}
+
+/// A value of the inspector in tabular figures, padded so the decimal points of a column line up
+/// (F18-13).
+fn figure(v: String) -> El {
+    let style = look::value_style();
+    let pad = look::decimal_pad(&v, style);
+    text(v).font(style).color(pal::ink()).pr(pad)
 }
 
 /// The weight of a node with a volume (D26): from its declared density, naming its source, or
@@ -1397,7 +1379,10 @@ fn length_note() -> String {
 }
 
 fn section(t: &str) -> El {
-    text(t).font(type_::SECTION).color(DIM).padding(4.0)
+    text(t)
+        .font(type_::SECTION)
+        .color(pal::muted())
+        .padding(4.0)
 }
 
 /// Which manufacturer's catalogue an object is drawn with and at which level the delivery assigned
@@ -1417,7 +1402,7 @@ fn catalogue_rows(
                 text(format!("catálogo: {}", c.title()))
                     .key("catalogo-titulo")
                     .font(type_::LABEL)
-                    .color(INK)
+                    .color(pal::ink())
                     .wrap(),
             );
             rows.push(kv("asignado por", c.asignacion.label()).key("catalogo-nivel"));
@@ -1426,7 +1411,7 @@ fn catalogue_rows(
             text(format!("sin catálogo: {why}"))
                 .key("catalogo-nivel")
                 .font(type_::LABEL)
-                .color(WARN)
+                .color(pal::pending())
                 .wrap(),
         ),
     }
@@ -1452,7 +1437,11 @@ fn piece_source_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
         rows.push(
             text(value.text)
                 .font(type_::LABEL)
-                .color(if value.generic { WARN } else { DIM })
+                .color(if value.generic {
+                    pal::pending()
+                } else {
+                    pal::muted()
+                })
                 .wrap(),
         );
     }
@@ -1460,7 +1449,11 @@ fn piece_source_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
         text(format!("fuente: {line}"))
             .key("pieza-fuente")
             .font(type_::LABEL)
-            .color(if generic(&line) { WARN } else { INK })
+            .color(if generic(&line) {
+                pal::pending()
+            } else {
+                pal::ink()
+            })
             .wrap(),
     );
     rows
@@ -1477,7 +1470,11 @@ fn adaptable_rows(lines: Vec<piece_labels::PieceLine>) -> Vec<El> {
         rows.push(
             text(line.text)
                 .font(type_::LABEL)
-                .color(if line.generic { WARN } else { DIM })
+                .color(if line.generic {
+                    pal::pending()
+                } else {
+                    pal::muted()
+                })
                 .wrap(),
         );
     }
@@ -1526,7 +1523,7 @@ fn library_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
                 text(line)
                     .key("pieza-biblioteca")
                     .font(type_::LABEL)
-                    .color(DIM)
+                    .color(pal::muted())
                     .wrap(),
             ]
         })
@@ -1551,7 +1548,7 @@ fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
                 text(line)
                     .key("despiece-sin")
                     .font(type_::LABEL)
-                    .color(WARN)
+                    .color(pal::pending())
                     .wrap(),
             );
             return out;
@@ -1564,7 +1561,11 @@ fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
             text(piece_labels::breakdown_line(&row))
                 .key(format!("despiece-{}", row.name))
                 .font(type_::LABEL)
-                .color(if missing { WARN } else { DIM })
+                .color(if missing {
+                    pal::pending()
+                } else {
+                    pal::muted()
+                })
                 .wrap(),
         );
         if let Some(weight) = piece_labels::breakdown_weight_line(&row) {
@@ -1572,7 +1573,11 @@ fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
                 text(weight.text)
                     .key(format!("despiece-peso-{}", row.name))
                     .font(type_::LABEL)
-                    .color(if weight.missing { WARN } else { DIM })
+                    .color(if weight.missing {
+                        pal::pending()
+                    } else {
+                        pal::muted()
+                    })
                     .wrap(),
             );
         }
@@ -1580,15 +1585,21 @@ fn breakdown_rows(s: &State, code: &str) -> Vec<El> {
     out
 }
 
-fn view(s: &State, _cx: &mut Cx<State>) -> El {
-    let kit = rune_kit::Kit::neutral(true);
+fn view(s: &State, cx: &mut Cx<State>) -> El {
+    let look = s.look(cx.system_dark());
+    look::wear(look);
+    let kit = rune_kit::Kit::neutral(look.theme == look::Theme::Dark);
     let mut layer = Vec::new();
     let window = col()
         .w_full()
         .h_full()
         // Con el pase 3D, el fondo lo pone el compositor: si el contenedor pintara, taparía el
         // modelo antes de que se dibujara la interfaz.
-        .fill(if s.draws_on_gpu() { TRANSPARENT } else { BG })
+        .fill(if s.draws_on_gpu() {
+            TRANSPARENT
+        } else {
+            pal::page()
+        })
         .child(header(s))
         .child(
             row()
@@ -1780,7 +1791,7 @@ fn contour_label(et: &api::escena::Etiqueta) -> El {
 fn object_label(et: &api::escena::Etiqueta, canvas: [f32; 2]) -> Option<El> {
     let [x, y] = label_origin(et.pos, object_label_size(&et.texto), canvas)?;
     let color_txt = if et.seleccion {
-        OK
+        pal::approved()
     } else {
         Color {
             r: 0.86,
@@ -1833,32 +1844,35 @@ fn left_panel(s: &State, kit: &rune_kit::Kit, layer: &mut Vec<El>) -> El {
         .h_full()
         .padding(10.0)
         .gap(3.0)
-        .fill(PANEL)
+        .fill(pal::panel())
         .scroll(ScrollSpec {
             stick_bottom: false,
         });
     let left = left
         .child(search::search_box(s, kit, layer))
-        .child(el().h(10.0));
+        .child(el().h(4.0));
     let left = review_counts(s, left)
         .child(search::family_picker(s, kit, layer))
-        .child(el().h(10.0))
+        .child(el().h(4.0))
         .child(project_actions::section(s))
-        .child(el().h(10.0))
-        .child(text("Capas").font(type_::TITLE).color(INK))
+        .child(el().h(4.0))
+        .child(text("Capas").font(type_::TITLE).color(pal::ink()))
         .child(layer_chips(s))
-        .child(el().h(10.0))
-        .child(text("Leyenda").font(type_::TITLE).color(INK));
+        .child(el().h(4.0))
+        .child(text("Leyenda").font(type_::TITLE).color(pal::ink()));
     let left = network_legend(s, left)
-        .child(el().h(10.0))
-        .child(text("Cámaras").font(type_::TITLE).color(INK));
+        .child(el().h(4.0))
+        .child(text("Cámaras").font(type_::TITLE).color(pal::ink()));
     camera_chips(left)
-        .child(el().h(10.0))
+        .child(el().h(4.0))
         .child(validacion::seccion(s))
-        .child(el().h(10.0))
+        .child(el().h(4.0))
         .child(terrain_section(s))
-        .child(el().h(10.0))
+        .child(el().h(4.0))
         .child(performance_section(s))
+        .child(el().h(4.0))
+        .child(text("Tema").font(type_::TITLE).color(pal::ink()))
+        .child(theme_chips())
 }
 
 /// The review counts; pressing one filters the view by that state and pressing it again shows
@@ -1868,10 +1882,46 @@ fn review_counts(s: &State, left: El) -> El {
     let count = |n: usize, colour: Color, state: EstadoObjeto, label: &'static str| {
         search::state_filter_row(s, state, n, colour, label)
     };
-    left.child(text("Revisión").font(type_::TITLE).color(INK))
-        .child(count(ok, OK, EstadoObjeto::Aprobado, "aprobados"))
-        .child(count(pend, WARN, EstadoObjeto::Pendiente, "pendientes"))
-        .child(count(obs, ERR, EstadoObjeto::Observado, "observados"))
+    left.child(text("Revisión").font(type_::TITLE).color(pal::ink()))
+        .child(count(
+            ok,
+            pal::approved(),
+            EstadoObjeto::Aprobado,
+            "aprobados",
+        ))
+        .child(count(
+            pend,
+            pal::pending(),
+            EstadoObjeto::Pendiente,
+            "pendientes",
+        ))
+        .child(count(
+            obs,
+            pal::observed(),
+            EstadoObjeto::Observado,
+            "observados",
+        ))
+}
+
+/// Dark or light (F18-13); the 3D view keeps its dark stage in both, as in the prototype.
+fn theme_chips() -> El {
+    let worn = look::now().theme;
+    let mut chips = row().gap(4.0);
+    for theme in [look::Theme::Dark, look::Theme::Light] {
+        chips = chips.child(
+            chip(theme.label(), worn == theme)
+                .key(theme_key(theme))
+                .on_press(move |s: &mut State| s.choose_theme(theme)),
+        );
+    }
+    chips
+}
+
+fn theme_key(theme: look::Theme) -> &'static str {
+    match theme {
+        look::Theme::Dark => "btn-tema-oscuro",
+        look::Theme::Light => "btn-tema-claro",
+    }
 }
 
 fn layer_chips(s: &State) -> El {
@@ -1881,18 +1931,7 @@ fn layer_chips(s: &State) -> El {
             s.layers.terreno = !s.layers.terreno;
             s.rebuild();
         }))
-        .child(
-            chip("Alcantarillado", s.layers.alcantarillado).on_press(|s: &mut State| {
-                s.layers.alcantarillado = !s.layers.alcantarillado;
-                s.rebuild();
-            }),
-        )
-        .child(
-            chip("Agua potable", s.layers.agua).on_press(|s: &mut State| {
-                s.layers.agua = !s.layers.agua;
-                s.rebuild();
-            }),
-        )
+        .children(network_layer_chips(s))
         .child(
             chip("Nodos", s.layers.nodos)
                 .key("btn-nodos")
@@ -1911,15 +1950,87 @@ fn layer_chips(s: &State) -> El {
         )
 }
 
+/// The layers of the three networks, each with how many objects it holds (F18-13).
+fn network_layer_chips(s: &State) -> Vec<El> {
+    let counts = network_counts(&s.project);
+    NetworkLayer::ALL
+        .into_iter()
+        .map(|network| {
+            chip(
+                &format!("{} · {}", network.label(), counts[network as usize]),
+                network_on(s.layers, network),
+            )
+            .key(network_key(network))
+            .on_press(move |s: &mut State| s.toggle_network(network))
+        })
+        .collect()
+}
+
+fn network_on(layers: Layers, network: NetworkLayer) -> bool {
+    match network {
+        NetworkLayer::Water => layers.agua,
+        NetworkLayer::Sewer => layers.alcantarillado,
+        NetworkLayer::Shared => layers.comunes,
+    }
+}
+
+fn network_key(network: NetworkLayer) -> &'static str {
+    match network {
+        NetworkLayer::Water => "capa-agua",
+        NetworkLayer::Sewer => "capa-alcantarillado",
+        NetworkLayer::Shared => "capa-comunes",
+    }
+}
+
+fn network_colour(network: NetworkLayer) -> Color {
+    let lk = look::now();
+    match network {
+        NetworkLayer::Water => lk.water,
+        NetworkLayer::Sewer => lk.sewer,
+        NetworkLayer::Shared => lk.shared,
+    }
+}
+
 /// The legend uses shape and text, not only colour: it reads without telling hues apart.
 fn network_legend(s: &State, mut left: El) -> El {
-    let (n_alc, n_agua) = contar_redes(&s.project);
+    let counts = network_counts(&s.project);
     for (glifo, nombre, n, col) in [
-        ("●", "Alcantarillado", n_alc, AL),
-        ("◆", "Agua potable", n_agua, AP),
-        ("◇", "Aprobado", s.project.revision_counts().1, OK),
-        ("○", "Pendiente", s.project.revision_counts().0, WARN),
-        ("✕", "Observado", s.project.revision_counts().2, ERR),
+        (
+            "●",
+            "Alcantarillado",
+            counts[NetworkLayer::Sewer as usize],
+            pal::sewer(),
+        ),
+        (
+            "◆",
+            "Agua potable",
+            counts[NetworkLayer::Water as usize],
+            pal::water(),
+        ),
+        (
+            "■",
+            "Estructuras comunes",
+            counts[NetworkLayer::Shared as usize],
+            network_colour(NetworkLayer::Shared),
+        ),
+        (
+            "◇",
+            "Aprobado",
+            s.project.revision_counts().1,
+            pal::approved(),
+        ),
+        (
+            "○",
+            "Pendiente",
+            s.project.revision_counts().0,
+            pal::pending(),
+        ),
+        (
+            "✕",
+            "Observado",
+            s.project.revision_counts().2,
+            pal::observed(),
+        ),
     ] {
         left = left.child(
             row()
@@ -1929,7 +2040,7 @@ fn network_legend(s: &State, mut left: El) -> El {
                 .child(
                     text(format!("{nombre} · {n}"))
                         .font(type_::LABEL)
-                        .color(DIM),
+                        .color(pal::muted()),
                 ),
         );
     }
@@ -1968,9 +2079,13 @@ fn header(s: &State) -> El {
         .padding(8.0)
         .gap(8.0)
         .items_center()
-        .fill(PANEL)
-        .child(text("Redes").font(type_::TITLE).color(INK))
-        .child(text(s.project.name.clone()).font(type_::LABEL).color(DIM))
+        .fill(pal::panel())
+        .child(text("Redes").font(type_::TITLE).color(pal::ink()))
+        .child(
+            text(s.project.name.clone())
+                .font(type_::LABEL)
+                .color(pal::muted()),
+        )
         .child(
             text(format!(
                 "· {} · {}",
@@ -1978,7 +2093,7 @@ fn header(s: &State) -> El {
                 s.project.estado.key()
             ))
             .font(type_::LABEL)
-            .color(DIM),
+            .color(pal::muted()),
         )
         .child(el().grow(1.0));
     camera_buttons(s, title)
@@ -2088,14 +2203,14 @@ fn status_bar(s: &State) -> El {
         .padding(6.0)
         .gap(16.0)
         .items_center()
-        .fill(PANEL)
+        .fill(pal::panel())
         .child(
             text(format!(
                 "az {:.0}°  el {:.0}°  d {:.0} m",
                 s.cam.azimuth, s.cam.elevation, s.cam.distance
             ))
             .font(type_::MONO_CAPTION)
-            .color(DIM),
+            .color(pal::muted()),
         )
         .child(
             text(format!(
@@ -2106,10 +2221,14 @@ fn status_bar(s: &State) -> El {
                 s.scene.etiquetas.len()
             ))
             .font(type_::MONO_CAPTION)
-            .color(DIM),
+            .color(pal::muted()),
         )
         .child(el().grow(1.0))
-        .child(text(modes_text(s)).font(type_::MONO_CAPTION).color(OK))
+        .child(
+            text(modes_text(s))
+                .font(type_::MONO_CAPTION)
+                .color(pal::approved()),
+        )
         .child(
             text(
                 s.aviso_gpu
@@ -2119,9 +2238,13 @@ fn status_bar(s: &State) -> El {
                     .unwrap_or_default(),
             )
             .font(type_::LABEL)
-            .color(DIM),
+            .color(pal::muted()),
         )
-        .child(text(unsaved_label(s)).font(type_::LABEL).color(WARN))
+        .child(
+            text(unsaved_label(s))
+                .font(type_::LABEL)
+                .color(pal::pending()),
+        )
         .child(
             text(if observed {
                 "hay observaciones"
@@ -2129,7 +2252,11 @@ fn status_bar(s: &State) -> El {
                 "revisión al día"
             })
             .font(type_::LABEL)
-            .color(if observed { ERR } else { DIM }),
+            .color(if observed {
+                pal::observed()
+            } else {
+                pal::muted()
+            }),
         )
 }
 
@@ -2148,10 +2275,10 @@ fn no_gpu_banner(message: &'static str) -> El {
             b: 0.05,
             a: 0.94,
         })
-        .border(1.0, WARN)
+        .border(1.0, pal::pending())
         .child(
             el().grow(1.0)
-                .child(text(message).font(type_::LABEL).color(WARN)),
+                .child(text(message).font(type_::LABEL).color(pal::pending())),
         )
         .child(
             button("Entendido")
@@ -2309,12 +2436,12 @@ fn small_button(label: &str, key: &str) -> El {
     el().padding(2.0)
         .w(22.0)
         .radius(4.0)
-        .fill(PANEL_HI)
-        .border(1.0, LINE)
+        .fill(pal::raised())
+        .border(1.0, pal::edge())
         .cursor(rune::Cursor::Pointer)
         .items_center()
         .key(key)
-        .child(text(label).font(type_::LABEL).color(INK))
+        .child(text(label).font(type_::LABEL).color(pal::ink()))
 }
 
 /// A setting with «−» and «+»: `step` is called with -1 or +1.
@@ -2324,7 +2451,7 @@ fn stepper(label: &str, value: String, key: &'static str, step: fn(&mut State, f
         .justify_between()
         .items_center()
         .gap(4.0)
-        .child(text(label).font(type_::LABEL).color(DIM))
+        .child(text(label).font(type_::LABEL).color(pal::muted()))
         .child(
             row()
                 .gap(3.0)
@@ -2337,7 +2464,7 @@ fn stepper(label: &str, value: String, key: &'static str, step: fn(&mut State, f
                     text(value)
                         .key(format!("{key}-valor"))
                         .font(type_::MONO_CAPTION)
-                        .color(INK),
+                        .color(pal::ink()),
                 )
                 .child(
                     small_button("+", &format!("{key}-mas"))
@@ -2367,7 +2494,7 @@ fn terrain_section(s: &State) -> El {
         |v: f64, own: Option<f64>| format!("{v:.1} m{}", if own.is_some() { "" } else { " ·auto" });
     let mut section = col()
         .gap(4.0)
-        .child(text("Terreno").font(type_::TITLE).color(INK))
+        .child(text("Terreno").font(type_::TITLE).color(pal::ink()))
         .children(surfaces_panel::section(s))
         .child(
             chip("Sombreado", look.shading)
@@ -2386,7 +2513,11 @@ fn terrain_section(s: &State) -> El {
             "luz-altura",
             |s, d| s.change_terrain_look(|l, _| l.light_altitude_deg += 5.0 * d),
         ))
-        .child(text("Rampa por cota").font(type_::LABEL).color(DIM))
+        .child(
+            text("Rampa por cota")
+                .font(type_::LABEL)
+                .color(pal::muted()),
+        )
         .child(ramps);
     if look.ramp != Ramp::None {
         section = section
@@ -2445,7 +2576,11 @@ fn smoothing_controls(s: &State) -> El {
     let on = s.terrain_look.smoothing;
     let mut controls = col()
         .gap(3.0)
-        .child(text("Vista suavizada").font(type_::LABEL).color(DIM))
+        .child(
+            text("Vista suavizada")
+                .font(type_::LABEL)
+                .color(pal::muted()),
+        )
         .child(
             row()
                 .gap(3.0)
@@ -2467,7 +2602,7 @@ fn smoothing_controls(s: &State) -> El {
             text(smoothing_note(s))
                 .key("suavizado-nota")
                 .font(type_::MONO_CAPTION)
-                .color(DIM)
+                .color(pal::muted())
                 .wrap(),
         );
     }
@@ -2495,13 +2630,13 @@ fn photo_controls(s: &State) -> Option<El> {
     let settings = s.terrain_look.photo;
     let mut controls = col()
         .gap(3.0)
-        .child(text("Ortofoto").font(type_::LABEL).color(DIM));
+        .child(text("Ortofoto").font(type_::LABEL).color(pal::muted()));
     if let Some(problem) = &photo.problem {
         return Some(
             controls.child(
                 text(format!("No se puede dibujar: {problem}"))
                     .font(type_::MONO_CAPTION)
-                    .color(DIM)
+                    .color(pal::muted())
                     .key("ortofoto-problema"),
             ),
         );
@@ -2559,7 +2694,7 @@ fn density_controls(s: &State) -> El {
         .child(
             text("Densidad del levantamiento")
                 .font(type_::LABEL)
-                .color(DIM),
+                .color(pal::muted()),
         )
         .child(
             row()
@@ -2604,7 +2739,11 @@ fn contour_controls(s: &State) -> El {
     let c = s.terrain_look.contours;
     let mut controls = col()
         .gap(3.0)
-        .child(text("Curvas de nivel").font(type_::LABEL).color(DIM))
+        .child(
+            text("Curvas de nivel")
+                .font(type_::LABEL)
+                .color(pal::muted()),
+        )
         .child(
             row()
                 .gap(3.0)
@@ -2677,7 +2816,11 @@ fn works_controls(s: &State) -> El {
     }
     let mut controls = col()
         .gap(3.0)
-        .child(text("Obras visibles").font(type_::LABEL).color(DIM))
+        .child(
+            text("Obras visibles")
+                .font(type_::LABEL)
+                .color(pal::muted()),
+        )
         .child(scopes);
     if s.works_visible != WorksVisible::None {
         let mut styles = row().gap(3.0);
@@ -2733,13 +2876,17 @@ fn pipe_line_legend(s: &State) -> Option<El> {
     let lines = by_reason.into_iter().map(|(reason, n)| {
         text(format!("{n} · {reason}"))
             .font(type_::MONO_CAPTION)
-            .color(DIM)
+            .color(pal::muted())
     });
     Some(
         col()
             .key("leyenda-tubos-linea")
             .gap(2.0)
-            .child(text("Tuberías como línea").font(type_::LABEL).color(INK))
+            .child(
+                text("Tuberías como línea")
+                    .font(type_::LABEL)
+                    .color(pal::ink()),
+            )
             .children(lines),
     )
 }
@@ -2753,15 +2900,19 @@ fn photo_legend(s: &State) -> Option<El> {
     let mut panel = col()
         .key("leyenda-ortofoto")
         .gap(2.0)
-        .child(text("Ortofoto").font(type_::LABEL).color(DIM))
-        .child(text(photo.summary()).font(type_::MONO_CAPTION).color(INK));
+        .child(text("Ortofoto").font(type_::LABEL).color(pal::muted()))
+        .child(
+            text(photo.summary())
+                .font(type_::MONO_CAPTION)
+                .color(pal::ink()),
+        );
     if let Some(note) = &photo.note {
         let shown = if note.starts_with("sintética") {
             "Sintética: no es una fotografía".to_string()
         } else {
             note.clone()
         };
-        panel = panel.child(text(shown).font(type_::MONO_CAPTION).color(DIM));
+        panel = panel.child(text(shown).font(type_::MONO_CAPTION).color(pal::muted()));
     }
     Some(panel)
 }
@@ -2780,8 +2931,8 @@ fn smoothing_legend(s: &State) -> Option<El> {
         col()
             .key("leyenda-suavizado")
             .gap(2.0)
-            .child(text("Vista suavizada").font(type_::LABEL).color(INK))
-            .child(text(sub).font(type_::MONO_CAPTION).color(DIM)),
+            .child(text("Vista suavizada").font(type_::LABEL).color(pal::ink()))
+            .child(text(sub).font(type_::MONO_CAPTION).color(pal::muted())),
     )
 }
 
@@ -2821,7 +2972,7 @@ fn density_legend(s: &State) -> Option<El> {
                     .child(
                         text(format!("Pocos puntos: lado > {} m", mask.max_edge_m))
                             .font(type_::LABEL)
-                            .color(INK),
+                            .color(pal::ink()),
                     ),
             )
             .child(
@@ -2830,7 +2981,7 @@ fn density_legend(s: &State) -> Option<El> {
                     mask.long_triangles
                 ))
                 .font(type_::MONO_CAPTION)
-                .color(DIM),
+                .color(pal::muted()),
             ),
     )
 }
@@ -2840,10 +2991,11 @@ fn ramp_legend(s: &State) -> Option<El> {
     if legend.is_empty() {
         return None;
     }
-    let mut panel = col()
-        .key("leyenda-rampa")
-        .gap(2.0)
-        .child(text("Cota del terreno").font(type_::LABEL).color(DIM));
+    let mut panel = col().key("leyenda-rampa").gap(2.0).child(
+        text("Cota del terreno")
+            .font(type_::LABEL)
+            .color(pal::muted()),
+    );
     for (z, c) in legend {
         panel = panel.child(
             row()
@@ -2858,7 +3010,7 @@ fn ramp_legend(s: &State) -> Option<El> {
                 .child(
                     text(format!("{z:.1} m"))
                         .font(type_::MONO_CAPTION)
-                        .color(INK),
+                        .color(pal::ink()),
                 ),
         );
     }
@@ -2869,12 +3021,12 @@ fn ramp_legend(s: &State) -> Option<El> {
 fn performance_section(s: &State) -> El {
     let mut section = col()
         .gap(4.0)
-        .child(text("Rendimiento").font(type_::TITLE).color(INK))
+        .child(text("Rendimiento").font(type_::TITLE).color(pal::ink()))
         .child(
             text(s.adapter.line())
                 .key("rendimiento-gpu")
                 .font(type_::LABEL)
-                .color(DIM)
+                .color(pal::muted())
                 .wrap(),
         );
     if !s.gpu3d {
@@ -2885,14 +3037,14 @@ fn performance_section(s: &State) -> El {
             text(format!("Detalle {}", s.detail.describe()))
                 .key("rendimiento-detalle")
                 .font(type_::LABEL)
-                .color(DIM)
+                .color(pal::muted())
                 .wrap(),
         )
         .child(
             text(s.levels_line.clone())
                 .key("rendimiento-niveles")
                 .font(type_::LABEL)
-                .color(DIM)
+                .color(pal::muted())
                 .wrap(),
         );
     if s.terrain_look.smoothing {
@@ -2902,7 +3054,7 @@ fn performance_section(s: &State) -> El {
             )
             .key("rendimiento-suavizado")
             .font(type_::LABEL)
-            .color(DIM)
+            .color(pal::muted())
             .wrap(),
         );
     }
@@ -2918,19 +3070,24 @@ fn performance_section(s: &State) -> El {
 }
 
 /// Cuenta objetos por red (para la leyenda).
-fn contar_redes(p: &Project) -> (usize, usize) {
-    let n = p.nodes.iter().filter(|n| !n.deleted).count();
-    let l = p.links.iter().filter(|l| !l.deleted).count();
-    let agua = p
+/// How many objects each network layer holds, indexed by `NetworkLayer as usize`.
+fn network_counts(p: &Project) -> [usize; 3] {
+    let mut counts = [0; 3];
+    let families = p
         .nodes
         .iter()
-        .filter(|n| !n.deleted && n.family.starts_with("agua"))
-        .count()
-        + p.links
-            .iter()
-            .filter(|l| !l.deleted && l.family.starts_with("agua"))
-            .count();
-    (n + l - agua, agua)
+        .filter(|n| !n.deleted)
+        .map(|n| n.family.as_str())
+        .chain(
+            p.links
+                .iter()
+                .filter(|l| !l.deleted)
+                .map(|l| l.family.as_str()),
+        );
+    for family in families {
+        counts[NetworkLayer::of(family) as usize] += 1;
+    }
+    counts
 }
 
 fn saving_notice(path: &std::path::Path) -> String {
@@ -3008,9 +3165,22 @@ fn app_spec() -> AppSpec<State> {
         }),
         on_key: Some(keyboard::on_key),
         scenes: snapshot_scenes::SCENES,
+        fonts: &[INTER_REGULAR, INTER_MEDIUM, INTER_SEMIBOLD, PLEX_MONO],
+        families: ("Inter", "IBM Plex Mono"),
         ..AppSpec::new("Redes — visor 3D", (1280.0, 800.0), State::new, view)
     }
 }
+
+// The type of the redesign (F18-13): Inter for the panels, with its tabular figures, and IBM Plex
+// Mono for codes, as Rune ships them.
+const INTER_REGULAR: &[u8] =
+    include_bytes!("../../../vendor/rune/crates/rune/assets/Inter-Regular.ttf");
+const INTER_MEDIUM: &[u8] =
+    include_bytes!("../../../vendor/rune/crates/rune/assets/Inter-Medium.ttf");
+const INTER_SEMIBOLD: &[u8] =
+    include_bytes!("../../../vendor/rune/crates/rune/assets/Inter-SemiBold.ttf");
+const PLEX_MONO: &[u8] =
+    include_bytes!("../../../vendor/rune/crates/rune/assets/IBMPlexMono-Regular.ttf");
 
 /// An idle window draws no frames: once the wait for an adapter is over, a frame is asked for so
 /// `check_adapter` can hand the view to the painter. A capture has its GPU on the first frame.
@@ -4106,6 +4276,50 @@ mod tests {
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
         rt.frame(1.0 / 60.0);
+    }
+
+    /// F18-13: the dark and the light theme change what the window wears, from its own button or
+    /// from `--tema`; without a choice it follows the system.
+    #[test]
+    fn the_theme_changes_the_look() {
+        let mut rt = runtime(State::new());
+        let (dark, light) = (
+            look::Look::new(look::Theme::Dark),
+            look::Look::new(look::Theme::Light),
+        );
+        assert_eq!(look::now(), dark, "the system is dark");
+        press(&mut rt, "btn-tema-claro");
+        rt.frame(1.0 / 60.0);
+        assert_eq!(rt.state.theme, Some(look::Theme::Light));
+        assert_eq!(look::now(), light);
+        assert_eq!(rt.state.look(true).page, light.page);
+        press(&mut rt, "btn-tema-oscuro");
+        rt.frame(1.0 / 60.0);
+        assert_eq!(look::now(), dark);
+        let st = State::new();
+        assert_eq!(st.look(false), light, "no choice: the system's");
+    }
+
+    /// F18-13: water, sewer and the structures both share are three layers with their count; the
+    /// chain has 8 shared structures, and their chip turns them off alone.
+    #[test]
+    fn the_shared_structures_are_a_layer_with_their_count() {
+        let p = redes_core::api::demos::cadena().unwrap();
+        let counts = network_counts(&p);
+        assert_eq!(counts[NetworkLayer::Shared as usize], 8, "{counts:?}");
+        assert_eq!(counts.iter().sum::<usize>(), p.count());
+        let path = crate::scratch::scratch_dir("capas").join("cadena.redes");
+        api::guardar(&p, &path).unwrap();
+        let mut rt = runtime(State::open(api::abrir(&path).unwrap(), Some(path), None));
+        press(&mut rt, "capa-comunes");
+        let layers = rt.state.layers;
+        assert!(!layers.comunes && layers.agua && layers.alcantarillado);
+        let label = rt
+            .elements()
+            .into_iter()
+            .filter_map(|e| e.text)
+            .find(|t| t.starts_with("Estructuras comunes · "));
+        assert_eq!(label.as_deref(), Some("Estructuras comunes · 8"));
     }
 
     /// The GPU view waiting for Rune's device, as a window opens (F21-11).

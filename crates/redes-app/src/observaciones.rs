@@ -8,7 +8,8 @@ use redes_core::api::{Comando, Observacion};
 use rune::tok::type_;
 use rune::{El, TextEdit, col, row, text, text_input};
 
-use crate::{DIM, INK, LINE, OK, PANEL, State, WARN, chip, section};
+use crate::look::pal;
+use crate::{State, chip, section};
 
 /// Texto con que se observa si el campo está vacío (el chip «Observar» del inspector).
 pub const TEXTO_POR_DEFECTO: &str = "Observado en revisión";
@@ -65,7 +66,11 @@ impl State {
 pub fn panel(s: &State, code: &str, obs: &[Observacion]) -> El {
     let mut c = col().w_full().gap(4.0).child(section("Observaciones"));
     if obs.is_empty() {
-        c = c.child(text("Sin observaciones").font(type_::LABEL).color(DIM));
+        c = c.child(
+            text("Sin observaciones")
+                .font(type_::LABEL)
+                .color(pal::muted()),
+        );
     }
     for o in obs.iter().rev() {
         let cab = format!(
@@ -78,11 +83,16 @@ pub fn panel(s: &State, code: &str, obs: &[Observacion]) -> El {
                 .map(|f| format!(" · {}", &f[..f.len().min(10)]))
                 .unwrap_or_default()
         );
-        let mut fila = row().w_full().justify_between().gap(4.0).child(
-            text(cab)
-                .font(type_::LABEL)
-                .color(if o.abierta() { WARN } else { DIM }),
-        );
+        let mut fila =
+            row()
+                .w_full()
+                .justify_between()
+                .gap(4.0)
+                .child(text(cab).font(type_::LABEL).color(if o.abierta() {
+                    pal::pending()
+                } else {
+                    pal::muted()
+                }));
         if o.abierta() {
             let (cc, id) = (code.to_string(), o.id);
             fila = fila.child(
@@ -96,19 +106,23 @@ pub fn panel(s: &State, code: &str, obs: &[Observacion]) -> El {
             .gap(2.0)
             .padding(4.0)
             .radius(4.0)
-            .border(1.0, LINE)
+            .border(1.0, pal::edge())
             .child(fila)
             .child(
                 text(o.texto.clone())
                     .font(type_::LABEL)
-                    .color(if o.abierta() { INK } else { DIM })
+                    .color(if o.abierta() {
+                        pal::ink()
+                    } else {
+                        pal::muted()
+                    })
                     .wrap(),
             );
         if let Some(cierre) = &o.cierre {
             item = item.child(
                 text(format!("Cierre: {cierre}"))
                     .font(type_::LABEL)
-                    .color(OK)
+                    .color(pal::approved())
                     .wrap(),
             );
         }
@@ -122,9 +136,9 @@ pub fn panel(s: &State, code: &str, obs: &[Observacion]) -> El {
             .w_full()
             .padding(4.0)
             .radius(4.0)
-            .fill(PANEL)
-            .border(1.0, LINE)
-            .placeholder("Texto de la observación o del cierre", DIM)
+            .fill(pal::panel())
+            .border(1.0, pal::edge())
+            .placeholder("Texto de la observación o del cierre", pal::muted())
             .on_edit(|s: &mut State| &mut s.obs_texto),
     )
     .child(

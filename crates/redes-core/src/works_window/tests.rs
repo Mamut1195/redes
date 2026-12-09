@@ -57,6 +57,7 @@ fn a_node_footprint_is_its_piece_grown_by_the_margin() {
     let layers_off = Layers {
         agua: false,
         alcantarillado: false,
+        comunes: false,
         ..Layers::default()
     };
     let hidden = footprints(
@@ -252,6 +253,7 @@ fn terrain_only() -> Layers {
     Layers {
         terreno: true,
         alcantarillado: false,
+        comunes: false,
         agua: false,
         nodos: false,
         edificios: false,

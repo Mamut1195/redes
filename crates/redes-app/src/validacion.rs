@@ -8,7 +8,8 @@ use redes_core::api::{self, P2, P3, Project, closest_on_segment};
 use rune::tok::type_;
 use rune::{El, col, el, row, text};
 
-use crate::{DIM, ERR, INK, OK, State, WARN, button};
+use crate::look::pal;
+use crate::{State, button};
 
 /// Cuántos hallazgos se listan como mucho (el resto se ve con la CLI).
 const MAX_LISTA: usize = 60;
@@ -180,7 +181,7 @@ pub fn marker(s: &State) -> Vec<El> {
         .child(
             text(format!("▲ {}", marker.message))
                 .font(type_::LABEL)
-                .color(INK)
+                .color(pal::ink())
                 .w(TAG_W - 10.0)
                 .wrap()
                 .max_lines(TAG_MAX_LINES),
@@ -394,10 +395,10 @@ fn side_azimuth(s: &State, finding: usize) -> Option<f32> {
 
 fn glifo(s: Severidad) -> (&'static str, rune::Color) {
     match s {
-        Severidad::Grave => ("✕", ERR),
-        Severidad::Aviso => ("▲", WARN),
-        Severidad::Informativo => ("i", OK),
-        Severidad::NoEvaluable => ("?", DIM),
+        Severidad::Grave => ("✕", pal::observed()),
+        Severidad::Aviso => ("▲", pal::pending()),
+        Severidad::Informativo => ("i", pal::approved()),
+        Severidad::NoEvaluable => ("?", pal::muted()),
     }
 }
 
@@ -405,7 +406,7 @@ fn glifo(s: Severidad) -> (&'static str, rune::Color) {
 pub fn seccion(s: &State) -> El {
     let mut c = col()
         .gap(3.0)
-        .child(text("Validación").font(type_::TITLE).color(INK))
+        .child(text("Validación").font(type_::TITLE).color(pal::ink()))
         .child(
             button("Validar")
                 .key("btn-validar")
@@ -415,7 +416,7 @@ pub fn seccion(s: &State) -> El {
         return c.child(
             text("Comprobaciones geométricas; umbrales del proyecto o de referencia")
                 .font(type_::LABEL)
-                .color(DIM)
+                .color(pal::muted())
                 .wrap(),
         );
     };
@@ -423,22 +424,26 @@ pub fn seccion(s: &State) -> El {
     c = c.child(
         row()
             .gap(6.0)
-            .child(
-                text(format!("{inc}"))
-                    .font(type_::TITLE)
-                    .color(if inc > 0 { WARN } else { OK }),
-            )
-            .child(text("incumplen").font(type_::LABEL).color(DIM))
-            .child(text(format!("{ne}")).font(type_::TITLE).color(DIM))
-            .child(text("sin dato").font(type_::LABEL).color(DIM)),
+            .child(text(format!("{inc}")).font(type_::TITLE).color(if inc > 0 {
+                pal::pending()
+            } else {
+                pal::approved()
+            }))
+            .child(text("incumplen").font(type_::LABEL).color(pal::muted()))
+            .child(text(format!("{ne}")).font(type_::TITLE).color(pal::muted()))
+            .child(text("sin dato").font(type_::LABEL).color(pal::muted())),
     );
     let notices = inf.informativos();
     if notices > 0 {
         c = c.child(
             row()
                 .gap(6.0)
-                .child(text(format!("{notices}")).font(type_::TITLE).color(OK))
-                .child(text("informativos").font(type_::LABEL).color(DIM)),
+                .child(
+                    text(format!("{notices}"))
+                        .font(type_::TITLE)
+                        .color(pal::approved()),
+                )
+                .child(text("informativos").font(type_::LABEL).color(pal::muted())),
         );
     }
     let chosen = s.validacion.chosen;
@@ -458,7 +463,7 @@ pub fn seccion(s: &State) -> El {
         let mut lines = col().gap(1.0).grow(1.0).min_w(0.0).child(
             text(message)
                 .font(type_::LABEL)
-                .color(if elegido { INK } else { DIM })
+                .color(if elegido { pal::ink() } else { pal::muted() })
                 .wrap()
                 .max_lines(3),
         );
@@ -467,14 +472,14 @@ pub fn seccion(s: &State) -> El {
                 text(chainage)
                     .key(format!("hallazgo-{i}-abscisa"))
                     .font(type_::LABEL)
-                    .color(if elegido { INK } else { DIM }),
+                    .color(if elegido { pal::ink() } else { pal::muted() }),
             );
         }
         lines = lines.child(
             text(threshold_line(h))
                 .key(format!("hallazgo-{i}-fuente"))
                 .font(type_::LABEL)
-                .color(DIM)
+                .color(pal::muted())
                 .wrap()
                 .max_lines(2),
         );
@@ -485,11 +490,7 @@ pub fn seccion(s: &State) -> El {
                 .gap(5.0)
                 .padding(3.0)
                 .radius(4.0)
-                .fill(if elegido {
-                    crate::PANEL_HI
-                } else {
-                    crate::PANEL
-                })
+                .fill(if elegido { pal::raised() } else { pal::panel() })
                 .cursor(rune::Cursor::Pointer)
                 .child(text(g).font(type_::LABEL).color(color))
                 .child(lines)
@@ -503,7 +504,7 @@ pub fn seccion(s: &State) -> El {
                 rows.len() - MAX_LISTA
             ))
             .font(type_::LABEL)
-            .color(DIM),
+            .color(pal::muted()),
         );
     }
     c.child(el().h(4.0))

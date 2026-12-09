@@ -3,6 +3,7 @@
 //! El cálculo es `redes_core::perfil` (el mismo de `redes perfil`); aquí solo se dibuja con las
 //! cotas que trae el archivo. Lo que falta se rotula `—` y queda en hueco.
 
+use crate::look::pal;
 use std::collections::BTreeSet;
 
 use redes_core::api::perfil::Perfil;
@@ -10,7 +11,7 @@ use redes_core::api::{self, Project, SIN_DATO};
 use rune::tok::type_;
 use rune::{LineCap, Shape, canvas, col, el, row, text};
 
-use crate::{AL, AP, DIM, ERR, INK, PANEL, State, button};
+use crate::{State, button};
 
 fn color_rgb(r: f32, g: f32, b: f32, a: f32) -> rune::Color {
     rune::Color { r, g, b, a }
@@ -89,7 +90,7 @@ fn dibujo(pf: &Perfil, hidden: &BTreeSet<String>) -> Shape {
             poly.push([serie[0][0], base]);
             sh = sh.fill(poly, color_rgb(0.87, 0.60, 0.31, 0.18));
             for w in serie.windows(2) {
-                sh = sh.line(w[0], w[1], 1.5, LineCap::Round, AL);
+                sh = sh.line(w[0], w[1], 1.5, LineCap::Round, pal::sewer());
             }
         }
         serie.clear();
@@ -129,21 +130,21 @@ fn dibujo(pf: &Perfil, hidden: &BTreeSet<String>) -> Shape {
                     vec![[x0, y(a)], [x1, y(b)], [x1, y(d)], [x0, y(c)]],
                     color_rgb(0.33, 0.63, 0.96, 0.85),
                 );
-                sh = sh.line([x0, y(a)], [x1, y(b)], 1.2, LineCap::Round, AP);
+                sh = sh.line([x0, y(a)], [x1, y(b)], 1.2, LineCap::Round, pal::water());
             }
             (Some(a), Some(b), _, _) => {
-                sh = sh.line([x0, y(a)], [x1, y(b)], 1.2, LineCap::Round, AP);
+                sh = sh.line([x0, y(a)], [x1, y(b)], 1.2, LineCap::Round, pal::water());
             }
             // A declared axis or crown is its own line, never turned into a pipe band (D27).
             (None, None, Some(a), Some(b)) => {
-                sh = sh.line([x0, y(a)], [x1, y(b)], 1.2, LineCap::Round, AP);
+                sh = sh.line([x0, y(a)], [x1, y(b)], 1.2, LineCap::Round, pal::water());
             }
             _ => match (t.eje_ini, t.eje_fin) {
                 (Some(a), Some(b)) => {
-                    sh = sh.line([x0, y(a)], [x1, y(b)], 1.2, LineCap::Round, AP);
+                    sh = sh.line([x0, y(a)], [x1, y(b)], 1.2, LineCap::Round, pal::water());
                 }
                 // Sin cotas: hueco, con una marca roja al pie.
-                _ => sh = sh.line([x0, base], [x1, base], 2.0, LineCap::Butt, ERR),
+                _ => sh = sh.line([x0, base], [x1, base], 2.0, LineCap::Butt, pal::observed()),
             },
         }
     }
@@ -154,7 +155,7 @@ fn dibujo(pf: &Perfil, hidden: &BTreeSet<String>) -> Shape {
                 [x(pz.abscisa), y(s)],
                 3.0,
                 LineCap::Butt,
-                INK,
+                pal::ink(),
             );
         }
     }
@@ -165,11 +166,11 @@ fn dibujo(pf: &Perfil, hidden: &BTreeSet<String>) -> Shape {
 fn legend(pf: &Perfil, hidden: &BTreeSet<String>) -> Option<rune::El> {
     let mut entries = shown_lines(pf, hidden).peekable();
     entries.peek()?;
-    let mut line = row()
-        .gap(8.0)
-        .items_center()
-        .key("perfil-leyenda")
-        .child(text("— Rasante (referencia)").font(type_::LABEL).color(AL));
+    let mut line = row().gap(8.0).items_center().key("perfil-leyenda").child(
+        text("— Rasante (referencia)")
+            .font(type_::LABEL)
+            .color(pal::sewer()),
+    );
     for (k, l) in entries {
         line = line.child(
             text(format!("— {}", l.name))
@@ -191,7 +192,7 @@ pub fn panel(pf: &Perfil, hidden: &BTreeSet<String>) -> rune::El {
         .child(
             text(format!("Perfil {primero} → {ultimo}"))
                 .font(type_::TITLE)
-                .color(INK),
+                .color(pal::ink()),
         )
         .child(
             text(format!(
@@ -200,7 +201,7 @@ pub fn panel(pf: &Perfil, hidden: &BTreeSet<String>) -> rune::El {
                 pf.longitud_total
             ))
             .font(type_::LABEL)
-            .color(DIM),
+            .color(pal::muted()),
         )
         .child(el().grow(1.0))
         .child(
@@ -212,7 +213,7 @@ pub fn panel(pf: &Perfil, hidden: &BTreeSet<String>) -> rune::El {
     filas = filas.child(
         text("pozo · abscisa · terreno · tapa · solera · prof.")
             .font(type_::LABEL)
-            .color(DIM),
+            .color(pal::muted()),
     );
     for pz in &pf.pozos {
         filas = filas.child(
@@ -226,10 +227,14 @@ pub fn panel(pf: &Perfil, hidden: &BTreeSet<String>) -> rune::El {
                 num(pz.profundidad, 2)
             ))
             .font(type_::MONO_CAPTION)
-            .color(INK),
+            .color(pal::ink()),
         );
     }
-    filas = filas.child(text("tramo · DN · L · S").font(type_::LABEL).color(DIM));
+    filas = filas.child(
+        text("tramo · DN · L · S")
+            .font(type_::LABEL)
+            .color(pal::muted()),
+    );
     for t in &pf.tramos {
         filas = filas.child(
             text(format!(
@@ -240,7 +245,7 @@ pub fn panel(pf: &Perfil, hidden: &BTreeSet<String>) -> rune::El {
                 num(t.pendiente.map(|v| v * 100.0), 2)
             ))
             .font(type_::MONO_CAPTION)
-            .color(INK),
+            .color(pal::ink()),
         );
     }
     col()
@@ -249,7 +254,7 @@ pub fn panel(pf: &Perfil, hidden: &BTreeSet<String>) -> rune::El {
         .h(300.0)
         .padding(8.0)
         .gap(6.0)
-        .fill(PANEL)
+        .fill(pal::panel())
         .child(cab)
         .children(legend(pf, hidden))
         .child(

@@ -10,11 +10,11 @@ pub(crate) fn panel(s: &State) -> El {
         .h_full()
         .padding(12.0)
         .gap(6.0)
-        .fill(PANEL)
+        .fill(pal::panel())
         .scroll(ScrollSpec {
             stick_bottom: false,
         })
-        .child(text("Inspector").font(type_::TITLE).color(INK));
+        .child(text("Inspector").font(type_::TITLE).color(pal::ink()));
     let sel_node = s.sel.as_deref().and_then(|c| s.project.node_by_code(c));
     let sel_link = s.sel.as_deref().and_then(|c| s.project.link_by_code(c));
     match (sel_node, sel_link) {
@@ -28,7 +28,7 @@ pub(crate) fn panel(s: &State) -> El {
 fn selected_code(code: &str) -> El {
     text(code.to_string())
         .font(type_::TITLE)
-        .color(OK)
+        .color(pal::approved())
         .key("inspector-codigo")
 }
 
@@ -173,7 +173,7 @@ fn attribute_rows(rows: Vec<SheetRow>, mut right: El) -> El {
                 text("sin dato en el origen")
                     .key("attr-sin-dato")
                     .font(type_::LABEL)
-                    .color(DIM),
+                    .color(pal::muted()),
             )
             .children(sheet_rows(without_value, ATTRIBUTE));
     }
@@ -198,13 +198,8 @@ fn sheet_rows(rows: &[SheetRow], prefix: &str) -> Vec<El> {
                 .w_full()
                 .justify_between()
                 .gap(8.0)
-                .child(text(r.label.clone()).font(type_::LABEL).color(DIM))
-                .child(
-                    text(r.value_text())
-                        .key(format!("{prefix}-{}", r.key))
-                        .font(type_::MONO_CAPTION)
-                        .color(INK),
-                ),
+                .child(text(r.label.clone()).font(type_::LABEL).color(pal::muted()))
+                .child(figure(r.value_text()).key(format!("{prefix}-{}", r.key))),
         );
         let next_source = rows.get(i + 1).and_then(|n| n.source.as_deref());
         if let Some(source) = r.source.as_deref().filter(|s| Some(*s) != next_source) {
@@ -212,7 +207,7 @@ fn sheet_rows(rows: &[SheetRow], prefix: &str) -> Vec<El> {
                 text(format!("fuente: {source}"))
                     .key(format!("{prefix}-fuente-{}", r.key))
                     .font(type_::LABEL)
-                    .color(DIM)
+                    .color(pal::muted())
                     .wrap(),
             );
         }
@@ -258,7 +253,7 @@ fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
             text(length_note())
                 .key("inspector-longitud-nota")
                 .font(type_::LABEL)
-                .color(DIM)
+                .color(pal::muted())
                 .wrap(),
         )
         .child(kv("cota inicial", elevation(cotas.map(|c| c.0))))
@@ -299,11 +294,15 @@ fn height_reference_row(l: &api::Link) -> SheetRow {
 /// With nothing selected: how to move around, and the project with its provenance.
 fn project_rows(s: &State, mut right: El) -> El {
     right = right
-        .child(text("Nada seleccionado").font(type_::BODY).color(DIM))
+        .child(
+            text("Nada seleccionado")
+                .font(type_::BODY)
+                .color(pal::muted()),
+        )
         .child(
             text("Gire con el botón izquierdo, desplace con el derecho, acerque con la rueda.")
                 .font(type_::LABEL)
-                .color(DIM)
+                .color(pal::muted())
                 .wrap(),
         )
         .child(el().h(10.0))

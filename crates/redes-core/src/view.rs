@@ -35,6 +35,8 @@ pub struct Layers {
     pub terreno: bool,
     pub alcantarillado: bool,
     pub agua: bool,
+    /// The structures both networks share, the `comun.*` families (F18-13).
+    pub comunes: bool,
     pub nodos: bool,
     /// Edificios y calles (contexto urbano). Apagarlo deja ver la red bajo la ciudad.
     pub edificios: bool,
@@ -48,9 +50,55 @@ impl Default for Layers {
             terreno: true,
             alcantarillado: true,
             agua: true,
+            comunes: true,
             nodos: true,
             edificios: true,
             filter: ReviewFilter::default(),
+        }
+    }
+}
+
+impl Layers {
+    /// Whether the network layer of `family` is on.
+    pub fn shows_network_of(&self, family: &str) -> bool {
+        match NetworkLayer::of(family) {
+            NetworkLayer::Water => self.agua,
+            NetworkLayer::Sewer => self.alcantarillado,
+            NetworkLayer::Shared => self.comunes,
+        }
+    }
+}
+
+/// The network layer an object is drawn on (F18-13): by its family's category in the registry,
+/// so the structures both networks share (`comun.*`) have a layer of their own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum NetworkLayer {
+    Water,
+    Sewer,
+    Shared,
+}
+
+impl NetworkLayer {
+    pub const ALL: [NetworkLayer; 3] = [
+        NetworkLayer::Water,
+        NetworkLayer::Sewer,
+        NetworkLayer::Shared,
+    ];
+
+    pub fn of(family: &str) -> NetworkLayer {
+        use crate::family_schema::Category;
+        match crate::families::family(family).map(|f| f.category) {
+            Some(Category::Agua) => NetworkLayer::Water,
+            Some(Category::Saneamiento) => NetworkLayer::Sewer,
+            _ => NetworkLayer::Shared,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            NetworkLayer::Water => "Agua potable",
+            NetworkLayer::Sewer => "Alcantarillado",
+            NetworkLayer::Shared => "Estructuras comunes",
         }
     }
 }
@@ -1191,16 +1239,13 @@ fn dibujar_tramos(links: &[crate::model::Link], cx: &Contexto) -> Salida {
 
 /// Tubo paramétrico si se ve grande; si no, línea.
 fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out: &mut Salida) {
-    let es_agua = l.family.starts_with("agua");
-    if (es_agua && !cx.layers.agua)
-        || (!es_agua && !cx.layers.alcantarillado)
-        || !cx.layers.filter.admits_link(l)
-    {
+    if !cx.layers.shows_network_of(&l.family) || !cx.layers.filter.admits_link(l) {
         return;
     }
     if l.path.len() < 2 {
         return;
     }
+    let es_agua = l.family.starts_with("agua");
     let sel = cx.selected.map(|s| s == l.code).unwrap_or(false);
     let (lr, lg, lb): (f32, f32, f32) = if es_agua {
         (0.33, 0.63, 0.96)
@@ -1562,11 +1607,7 @@ fn selected_link_label(
 ) -> Option<Etiqueta> {
     let code = selected?;
     let l = p.links.iter().find(|l| !l.deleted && l.code == code)?;
-    let water = l.family.starts_with("agua");
-    if (water && !layers.agua)
-        || (!water && !layers.alcantarillado)
-        || !layers.filter.admits_link(l)
-    {
+    if !layers.shows_network_of(&l.family) || !layers.filter.admits_link(l) {
         return None;
     }
     let mut axis = Vec::new();
@@ -1675,18 +1716,14 @@ pub fn distant_link_lines(
     let pr = cam.proyector();
     let mut lines = Vec::new();
     for l in p.links.iter().filter(|l| !l.deleted && l.path.len() >= 2) {
-        let water = l.family.starts_with("agua");
-        if (water && !layers.agua)
-            || (!water && !layers.alcantarillado)
-            || !layers.filter.admits_link(l)
-        {
+        if !layers.shows_network_of(&l.family) || !layers.filter.admits_link(l) {
             continue;
         }
         let sel = selected == Some(l.code.as_str());
         let without_data = l.drawn_as_line();
         let colour = if l.drawing() == crate::model::PipeDrawing::WithoutHeights {
             COLOR_SIN_DATO
-        } else if water {
+        } else if l.family.starts_with("agua") {
             [0.33, 0.63, 0.96]
         } else {
             [0.87, 0.60, 0.31]
@@ -1739,8 +1776,7 @@ fn nodo_dibujable(n: &crate::model::Node, layers: Layers) -> bool {
     {
         return false;
     }
-    let es_agua = n.family.starts_with("agua");
-    !((es_agua && !layers.agua) || (!es_agua && !layers.alcantarillado))
+    layers.shows_network_of(&n.family)
 }
 
 /// Punto proyectado en pantalla con su profundidad.
@@ -2633,6 +2669,66 @@ fn water_tank_piece(n: &crate::model::Node, lod: u8) -> Option<crate::parts::Mes
 mod tests {
     use super::*;
 
+    /// F18-13: the structures both networks share have their own layer; turning it off leaves
+    /// water and sewer drawn, and turning sewer off no longer hides them.
+    #[test]
+    fn the_shared_structures_have_a_layer_of_their_own() {
+        let p = crate::demo_cadena::cadena().unwrap();
+        // Close to the screen of the sewer collector, where shared and sewer objects meet.
+        let screen = p.node_by_code("RJ-002").unwrap();
+        let mut cam = Camera {
+            viewport: [1400.0, 900.0],
+            target: [
+                screen.pos.x - p.origin.x,
+                screen.pos.y - p.origin.y,
+                screen.z_rim,
+            ],
+            distance: 60.0,
+            ..Camera::default()
+        };
+        cam.z_scale = 1.0;
+        let codes_of = |network: NetworkLayer| -> Vec<String> {
+            p.nodes
+                .iter()
+                .filter(|n| !n.deleted && NetworkLayer::of(&n.family) == network)
+                .map(|n| n.code.clone())
+                .collect()
+        };
+        let labelled = |layers: Layers, codes: &[String]| {
+            build(&p, &cam, layers, None)
+                .etiquetas
+                .iter()
+                .filter(|e| codes.iter().any(|c| e.texto.starts_with(c.as_str())))
+                .count()
+        };
+        let (shared, sewer) = (
+            codes_of(NetworkLayer::Shared),
+            codes_of(NetworkLayer::Sewer),
+        );
+        let all = Layers::default();
+        assert!(labelled(all, &shared) > 0, "{shared:?}");
+        let no_shared = Layers {
+            comunes: false,
+            ..all
+        };
+        assert_eq!(labelled(no_shared, &shared), 0);
+        assert!(labelled(no_shared, &sewer) > 0);
+        let no_sewer = Layers {
+            alcantarillado: false,
+            ..all
+        };
+        assert!(
+            labelled(no_sewer, &shared) > 0,
+            "sewer no longer hides them"
+        );
+        assert!(!crate::scene3d::family_visible("comun.tapa", no_shared));
+        let no_context = Layers {
+            edificios: false,
+            ..all
+        };
+        assert!(crate::scene3d::family_visible("comun.tapa", no_context));
+    }
+
     fn demo_cam() -> Camera {
         let p = crate::demo::project().unwrap();
         let mut c = Camera::default();
@@ -2699,6 +2795,7 @@ mod tests {
         let only_terrain = Layers {
             terreno: true,
             alcantarillado: false,
+            comunes: false,
             agua: false,
             nodos: false,
             edificios: false,
@@ -2742,6 +2839,7 @@ mod tests {
         let only_terrain = Layers {
             terreno: true,
             alcantarillado: false,
+            comunes: false,
             agua: false,
             nodos: false,
             edificios: false,
@@ -2818,6 +2916,7 @@ mod tests {
         let only_terrain = Layers {
             terreno: true,
             alcantarillado: false,
+            comunes: false,
             agua: false,
             nodos: false,
             edificios: false,
@@ -2880,6 +2979,7 @@ mod tests {
         let only_water = Layers {
             terreno: false,
             alcantarillado: false,
+            comunes: false,
             agua: true,
             nodos: false,
             edificios: false,
@@ -2969,6 +3069,7 @@ mod tests {
         let layers = Layers {
             terreno: false,
             alcantarillado: false,
+            comunes: false,
             nodos: false,
             edificios: false,
             ..Layers::default()
@@ -3665,6 +3766,7 @@ mod tests {
         let solo_red = Layers {
             terreno: false,
             alcantarillado: true,
+            comunes: true,
             agua: true,
             nodos: false,
             edificios: false,
@@ -3722,6 +3824,7 @@ mod tests {
         let only_ground = Layers {
             terreno: true,
             alcantarillado: false,
+            comunes: false,
             agua: false,
             nodos: false,
             edificios: false,

@@ -80,13 +80,9 @@ fn works_in_scope<'a>(
     }
 }
 
-/// The painter's layer rule for pipes: water under «agua», the rest under «alcantarillado».
+/// The painter's layer rule for pipes: by their network layer.
 fn link_layer_on(l: &Link, layers: Layers) -> bool {
-    if l.family.starts_with("agua") {
-        layers.agua
-    } else {
-        layers.alcantarillado
-    }
+    layers.shows_network_of(&l.family)
 }
 
 fn node_footprint(

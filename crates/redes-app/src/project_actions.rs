@@ -7,6 +7,7 @@
 //! name by default; without a dialog the file goes beside the project under that name, and the
 //! notice says where (D78).
 
+use crate::look::pal;
 use std::path::{Path, PathBuf};
 
 use redes_core::api::acta::{Acta, ActaFormat};
@@ -16,7 +17,7 @@ use redes_core::api::{self, Comando, ErrorCode, InformeImportacion, RedesError};
 use rune::tok::type_;
 use rune::{El, FileDialogOptions, FileDialogResult, Tx, col, el, row, text};
 
-use crate::{DIM, ERR, INK, LINE, OK, State, chip};
+use crate::{State, chip};
 
 /// What the window writes from the project, each one as a CLI command does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -370,12 +371,12 @@ pub fn section(s: &State) -> El {
             .key("acciones-proyecto")
             .w_full()
             .gap(4.0)
-            .child(text("Proyecto").font(type_::TITLE).color(INK))
+            .child(text("Proyecto").font(type_::TITLE).color(pal::ink()))
             .child(
                 text(format!("estado: {}", s.project.estado.key()))
                     .key("estado-proyecto")
                     .font(type_::LABEL)
-                    .color(DIM),
+                    .color(pal::muted()),
             )
             .child(
                 row()
@@ -401,7 +402,7 @@ pub fn section(s: &State) -> El {
                         |s: &mut State, tx: &mut Tx| s.ask_where(Output::ActaCsv, tx),
                     )),
             )
-            .child(text("Exportar").font(type_::LABEL).color(DIM))
+            .child(text("Exportar").font(type_::LABEL).color(pal::muted()))
             .child(exports);
     if let Some(path) = s.actions.refused_reimport.clone() {
         c = c.child(
@@ -419,16 +420,21 @@ fn outcome_card(outcome: &Outcome) -> El {
         .gap(2.0)
         .padding(6.0)
         .radius(4.0)
-        .border(1.0, LINE);
+        .border(1.0, pal::edge());
     let card = match outcome {
         Outcome::Acta { acta, path, format } => acta_lines(card, acta, path, *format),
-        Outcome::Done(notice) => {
-            card.child(text(notice.clone()).font(type_::LABEL).color(OK).wrap())
-        }
-        Outcome::Refused(notice) => card
-            .key("aviso-accion")
-            .border(1.0, ERR)
-            .child(text(notice.clone()).font(type_::LABEL).color(ERR).wrap()),
+        Outcome::Done(notice) => card.child(
+            text(notice.clone())
+                .font(type_::LABEL)
+                .color(pal::approved())
+                .wrap(),
+        ),
+        Outcome::Refused(notice) => card.key("aviso-accion").border(1.0, pal::observed()).child(
+            text(notice.clone())
+                .font(type_::LABEL)
+                .color(pal::observed())
+                .wrap(),
+        ),
     };
     card.child(
         el().child(
@@ -442,12 +448,12 @@ fn outcome_card(outcome: &Outcome) -> El {
 /// The record's summary as `redes acta` gives it in its envelope.
 fn acta_lines(card: El, acta: &Acta, path: &Path, format: ActaFormat) -> El {
     let r = acta.resumen;
-    let line = |t: String| text(t).font(type_::LABEL).color(INK).wrap();
+    let line = |t: String| text(t).font(type_::LABEL).color(pal::ink()).wrap();
     card.child(
         text(format!("Acta {} escrita", format.key().to_uppercase()))
             .key("acta-titulo")
             .font(type_::LABEL)
-            .color(OK),
+            .color(pal::approved()),
     )
     .child(line(format!(
         "revisión {} · proyecto {}",
@@ -469,7 +475,7 @@ fn acta_lines(card: El, acta: &Acta, path: &Path, format: ActaFormat) -> El {
         col().key("acta-ruta").children(
             path_lines(&path.display().to_string(), fits_in_the_card)
                 .into_iter()
-                .map(|l| text(l).font(type_::MONO_CAPTION).color(DIM).wrap_anywhere()),
+                .map(|l| text(l).font(type_::MONO_CAPTION).color(pal::muted()).wrap_anywhere()),
         ),
     )
 }

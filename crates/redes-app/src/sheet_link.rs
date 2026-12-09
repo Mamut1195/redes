@@ -11,7 +11,8 @@ use redes_core::api::familias::{NO_SHEET, Sheet};
 use rune::tok::type_;
 use rune::{El, row, text};
 
-use super::{INK, State, button, kv};
+use super::look::pal;
+use super::{State, button, kv};
 
 /// What the inspector says of the sheet of a family and subtype.
 #[derive(Clone, Debug, PartialEq)]
@@ -63,7 +64,7 @@ pub fn rows(family: &str, subtype: &str) -> Vec<El> {
                 text(SheetLine::Found(sheet).text())
                     .key("ficha-archivo")
                     .font(type_::LABEL)
-                    .color(INK)
+                    .color(pal::ink())
                     .wrap(),
             ]
         }
