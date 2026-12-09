@@ -141,6 +141,17 @@ pub fn now() -> Look {
     IN_FORCE.with(Cell::get)
 }
 
+/// Builds what is drawn over the 3D view in the dark theme's colours: the view stays dark in
+/// both themes, and in the light one the legend and the labels took its dark ink on their dark
+/// plates (F18-14c).
+pub fn over_the_view<T>(build: impl FnOnce() -> T) -> T {
+    let page = now();
+    wear(Look::new(Theme::Dark));
+    let built = build();
+    wear(page);
+    built
+}
+
 /// The panels' colours by role, in the theme in force.
 pub mod pal {
     use super::now;

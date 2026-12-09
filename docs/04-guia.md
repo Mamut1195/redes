@@ -66,9 +66,9 @@ Dentro del visor:
 | Ver por dentro | **Foco**, **Corte** y **Explosión** sobre el objeto seleccionado (docs/11); con un tramo seleccionado, **Corte** lo abre a lo largo; **Girar corte** (o `Alt + rueda`) gira el plano en planta y `Shift + rueda` lo desplaza |
 | Exageración vertical | Botón **Vertical ×N**: ×1, ×2, ×5, ×10 y vuelta a ×1; solo el dibujo, las cotas del inspector y del perfil son las declaradas (F18-04) |
 | Ver lo enterrado | Botón **Rayos X** (o `--rayos-x` al arrancar): solera, fuste y escalera translúcidos (lo dibuja el pintor); **Terreno → Obras visibles** abre el terreno alrededor de la selección o de todas las obras (ver abajo); o apagar la capa Terreno (`--sin-terreno` al arrancar) |
-| Detalle del terreno | Cinta → **Vista** → **Rendimiento**: automático, bajo, medio o alto (`REDES_DETALLE`) |
-| Aspecto del terreno | Cinta → **Terreno** (superficies, sombreado y luz, rampa por cota, ortofoto, curvas de nivel, densidad, vista suavizada y obras visibles; la pestaña se desplaza a los lados si no cabe): sombreado, luz (azimut y altura), rampa por cota, cotas mínima y máxima, opacidad, obras visibles y su margen (ver abajo) |
-| Vistas fijas | Cinta → **Vista** → **Cámara**: **Planta**, **Isométrica**, **Perfil**, **Encuadrar** y **Foco** |
+| Detalle del terreno | Cinta → **Vista** → **Rendimiento** → **Detalle … ⌄**: automático, bajo, medio o alto (`REDES_DETALLE`) |
+| Aspecto del terreno | Cinta → **Terreno** (superficies, luz, rampa, ortofoto, curvas, densidad, suavizado y obras visibles; cada grupo muestra sus opciones y sus ajustes caen de su **⌄**, y la pestaña cabe entera a 1280 px, F18-14b): sombreado, luz (azimut y altura), rampa por cota, cotas mínima y máxima, opacidad, obras visibles y su margen (ver abajo) |
+| Vistas fijas | La **barra de vidrio** arriba a la izquierda de la vista (F18-16): **Planta**, **Isométrica**, **Perfil** · **Foco**, **Corte**, **Rayos X**, **Explosión**, con la tecla en vigor encendida (la de la cámara, mientras no se gire); o cinta → **Vista** → **Cámara** (también **Encuadrar**) e **Inspección**. Las dos llaman a la misma función |
 | Apagar una capa | Barra lateral → **Capas** (clic en la fila; el ojo dice si se ve): Agua potable, Alcantarillado, Estructuras comunes y Terreno (las familias `comun.*`: rejas, desarenadores, aforadores, tapas, accesorios…), cada una con cuántos objetos tiene (el terreno, con sus puntos); cinta → **Vista** → **Capas**: Nodos (las piezas de los nodos y sus etiquetas; los tramos quedan) y Edificios (F18-13, F18-14) |
 | Tema oscuro o claro | Cinta → **Vista** → **Tema**: **Oscuro** o **Claro**; sin elegir, el del sistema; para capturas, `--tema oscuro\|claro`. Los valores del inspector van en cifras tabulares y alineados por el punto decimal; la vista 3D mantiene su fondo oscuro en los dos (F18-13) |
 | Seleccionar un objeto | Clic sobre el pozo o la tubería |
@@ -92,7 +92,7 @@ integrada o ninguna. Antes había que pedirla con `--gpu3d`; ahora es la de siem
   (p. ej. `AMD`, `NVIDIA` o `Microsoft Basic Render` para el adaptador por software) o
   `WGPU_POWER_PREF=low`. Solo hay DX12 (Rune lo fija en Windows); sin tarjeta, DX12 trae WARP, su
   adaptador por software.
-- **Rendimiento** (cinta → **Vista**): nombre del adaptador, clase (dedicada, integrada o
+- **Rendimiento** (cinta → **Vista** → **Detalle … ⌄**): nombre del adaptador, clase (dedicada, integrada o
   «sin tarjeta gráfica»), backend y límites (búfer y textura mayores), y el detalle del terreno
   con sus botones **automático / bajo / medio / alto** (también `REDES_DETALLE=automatico|bajo|medio|alto`).
   Bajo dibuja hasta 200 000 triángulos de terreno (3 px de error en pantalla), medio 1 M (1,5 px,
@@ -113,7 +113,7 @@ integrada o ninguna. Antes había que pedirla con `--gpu3d`; ahora es la de siem
 
 El terreno se dibuja con **sombreado** (luz rasante, como el *hillshade* de un mapa) y una
 **rampa de color por cota**. Es solo presentación: no cambia ninguna cota, ni el perfil, ni
-`validar` (D21). Cinta → pestaña **Terreno**:
+`validar` (D21). Cinta → pestaña **Terreno** (los ajustes de cada grupo caen de su **⌄**):
 
 - **Sombreado**: encendido o apagado (apagado, el relieve solo se lee por la rampa).
 - **Luz, azimut** (de 15° en 15°, desde el norte en sentido horario) y **Luz, altura** (de 5° en 5°,
@@ -217,9 +217,9 @@ Desde F18-14 (D84) la ventana sigue el rediseño aprobado (`out/rediseno/princip
 │ Redes        │ ● Alcantarillado › Pozo de inspección › PZ-302   Validar  Exportar DXF │
 │ <proyecto>   ├────────────────────────────────────────────────────────────┤
 │ CRS · datum  │ Revisión │ Vista │ Terreno │ Proyecto          (la cinta)   │
-│ [Buscar ⌘K]  │ [Objeto] [Proyecto] [Filtro] [Validación]                  │
+│ [Buscar ⌘K]  │ [Objeto] [Proyecto] [Validación] [Filtro]   (alto fijo)    │
 │              ├──────────────────────────────────────────┬─────────────────┤
-│ Revisión     │                                          │ Inspector       │
+│ Revisión     │ [Planta|Isom.|Perfil ‖ Foco|Corte|RX|Ex] │ Inspector       │
 │ ▓▓▓▓░░ 31 %  │            vista 3D                      │  código         │
 │ aprob. pend. │                                          │  familia/tipo   │
 │ observ.      │                                          │  estado …       │
@@ -227,32 +227,44 @@ Desde F18-14 (D84) la ventana sigue el rediseño aprobado (`out/rediseno/princip
 │ ● Agua    👁 │                                          │                 │
 │ ● Alcant. 👁 │                                          │                 │
 │ ● Comunes 👁 │                                          │                 │
-│ ● Terreno 👁 ├──────────────────────────────────────────┴─────────────────┤
+│ ● Terreno 👁 │                                          │                 │
+│ RED  90 obj. │                                          │                 │
+│ ▾ Alcant. 33 │                                          │                 │
+│   ▸ Pozo 12  │                                          │                 │
+│     PZ-302 ● ├──────────────────────────────────────────┴─────────────────┤
 │              │ az -55° el 32° d 884 m · 90 objetos …   revisión al día     │
 └──────────────┴────────────────────────────────────────────────────────────┘
 ```
 
 - **Barra lateral**: la marca y el estado del proyecto, su nombre, el CRS y el datum, **Buscar**
-  (`Ctrl K`), la tarjeta **Revisión** (barra de avance y los tres contadores, que filtran) y las
-  **Capas** con su conteo y su ojo.
+  (`Ctrl K`), la tarjeta **Revisión** (barra de avance y los tres contadores, que filtran), las
+  **Capas** con su conteo y su ojo, y el **árbol de la red** (F18-15) en lo que queda: red › familia
+  › objeto, cada red y familia con cuántos objetos tiene y cada objeto con el punto de su estado de
+  revisión y un ▲ si la última validación lo encontró incumpliendo (no por un dato que falta). Elegir
+  un objeto en el árbol lo selecciona y lo encuadra como la búsqueda; lo que se selecciona en la
+  vista, la búsqueda o un hallazgo se revela en el árbol (abre su familia y lleva su fila a la
+  vista, sin dejar cortada la de arriba). Las flechas recorren el árbol y escribir salta a un código.
 - **Cabecera del panel principal**: la ruta de la selección (red › familia › código; sin selección,
   el nombre del proyecto), lo que encontró la última validación, **Validar** y **Exportar DXF**, que
   llaman a la misma función que su botón de la cinta.
 - **La cinta** (F18-14, D84), con una pestaña por lo que se quiere hacer; pulsar la pestaña abierta
-  la pliega y pulsarla otra vez la despliega; para capturas, `--pestana revision|vista|terreno|proyecto`:
+  la pliega y pulsarla otra vez la despliega; para capturas, `--pestana revision|vista|terreno|proyecto`
+  y `--cinta-plegada`. Tiene el mismo alto en todas las pestañas (dos filas de botones y el rótulo
+  del grupo): lo que no cabe cae de la **⌄** de su grupo, como en la cinta de Civil 3D, y la vista
+  ocupa siempre todo el alto que deja, abierta o plegada (F18-14b, F18-14d, F18-14e):
 
 | Pestaña | Grupo | Acciones |
 |---|---|---|
 | **Revisión** | Objeto | Aprobar, Observar, Reabrir (sobre lo seleccionado, como el inspector) |
 | | Proyecto | Aprobar proyecto |
+| | Validación | Validar y el recuento; tras validar, **Hallazgos ⌄** con la lista |
 | | Filtro | aprobados, pendientes, observados y la familia |
-| | Validación | Validar, el recuento y la lista de hallazgos |
 | **Vista** | Cámara | Planta, Isométrica, Perfil, Encuadrar, Foco |
 | | Inspección | Corte, Girar corte, Vertical ×N, Rayos X, Explosión, Salir del modo |
 | | Capas | Nodos, Edificios |
 | | Tema | Oscuro, Claro |
-| | Rendimiento | adaptador, detalle automático / bajo / medio / alto, piezas |
-| **Terreno** | Superficies, Sombreado y luz, Rampa por cota, Ortofoto, Curvas de nivel, Densidad del levantamiento, Vista suavizada, Obras visibles | los controles de §3 |
+| | Rendimiento | **Detalle … ⌄**: adaptador, detalle automático / bajo / medio / alto, piezas |
+| **Terreno** | Superficies ⌄, Luz (Sombreado y ⌄ azimut y altura), Rampa (⌄ rampa, cotas y opacidad), Ortofoto, Curvas, Densidad, Suavizado (No / Sí y, encendidos, su ⌄), Obras visibles (alcance y ⌄ estilo y margen) | los controles de §3 |
 | **Proyecto** | Archivo | Guardar, Deshacer, Rehacer |
 | | Entrega | Reimportar… (y Reimportar aceptando bajas si se negó por bajas) |
 | | Acta | Acta HTML, Acta CSV |
@@ -263,8 +275,13 @@ cabecera, una tecla), los dos llaman a la misma función. La tarjeta con el resu
 acción (acta, exportación, error) flota arriba a la derecha de la vista, sea cual sea la pestaña
 abierta. La barra de estado acorta por el medio un aviso largo, como la ruta de un acta, con el nombre
 del archivo entero, y «revisión al día» u «hay observaciones» quedan siempre a la vista (F18-02f).
-El árbol de la red (F18-15), la barra de teclas de vidrio (F18-16), el inspector flotante (F18-17),
-el perfil fijo abajo (F18-18) y la luz de rune-light (F18-19, F18-20) llegan en sus tickets.
+Sobre la vista, arriba a la izquierda, la **barra de vidrio** (F18-16) repite con teclas las
+vistas y los modos más usados: **Planta**, **Isométrica**, **Perfil** · **Foco**, **Corte**,
+**Rayos X**, **Explosión**; cada tecla es el botón de la pestaña **Vista** con la misma clave y llama
+a su función, y la que está en vigor va encendida. Lo que se dibuja sobre la vista (la barra, la
+leyenda, las etiquetas, el anillo de un hallazgo) lleva los colores del tema oscuro también en el
+claro, porque la vista sigue oscura (F18-14c). El inspector flotante (F18-17), el perfil fijo abajo
+(F18-18) y la luz de rune-light (F18-19, F18-20) llegan en sus tickets.
 
 **Colores:** naranja = alcantarillado; azul = agua potable; verde = objeto seleccionado; rojo =
 objeto con observación. El terreno se colorea por cota y se sombrea por pendiente; la exageración
@@ -1050,8 +1067,8 @@ hallazgo que cae a lo largo de un tramo lleva además su abscisa en una línea a
 `informativo` no es un incumplimiento: la regla se cumple, pero de un modo que conviene saber. La separación busca los pares cercanos
 con una rejilla (no compara todos los tramos entre sí).
 
-En la app, **Validar** está en la cabecera del panel principal y en la cinta → **Revisión** → **Validación** (los dos hacen lo mismo): muestra el recuento y la lista de
-hallazgos (✕ grave, ▲ aviso, i informativo, ? sin dato; los sin dato, agrupados por regla); un clic
+En la app, **Validar** está en la cabecera del panel principal y en la cinta → **Revisión** → **Validación** (los dos hacen lo mismo): muestra el recuento, y la lista de
+hallazgos cae de **Hallazgos ⌄** sin alargar la cinta (F18-14d) (✕ grave, ▲ aviso, i informativo, ? sin dato; los sin dato, agrupados por regla); un clic
 selecciona el objeto y lleva la cámara a la ubicación, más cerca cuanto más pequeño es lo implicado,
 y rodea el punto del hallazgo con un **anillo magenta** a la altura del objeto (sobre la vista, con
 y en la vista GPU: se ve aunque el tubo esté enterrado o dentro de otra pieza; F20-12).

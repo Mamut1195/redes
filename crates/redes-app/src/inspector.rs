@@ -4,9 +4,11 @@
 use super::*;
 use redes_core::api::inspector::SheetRow;
 
+pub(crate) const INSPECTOR_W: f32 = 292.0;
+
 pub(crate) fn panel(s: &State) -> El {
     let right = col()
-        .w(292.0)
+        .w(INSPECTOR_W)
         .h_full()
         .padding(12.0)
         .gap(6.0)

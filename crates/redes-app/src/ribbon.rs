@@ -12,13 +12,27 @@
 //! - **Proyecto**: save, undo and redo, reimport, the record and the exports.
 //!
 //! Pressing the open tab folds the ribbon away, and pressing a tab opens it again.
+//!
+//! The ribbon is as tall on every tab (F18-14d, F18-14e): what does not fit in two rows of a
+//! group drops from a «⌄» under it, as Civil 3D's ribbon does, so the view below never changes
+//! height with the tab.
 
-use rune::{El, Tx, col, el, row, text};
-use rune_kit::Kit;
+use rune::{El, Tx, col, el, icon, row, text};
+use rune_kit::{Kit, Placement, Popover};
 
 use crate::look::{self, pal};
 use crate::project_actions::Output;
 use crate::{State, chip, section_view};
+
+/// The tab strip's height.
+pub(crate) const STRIP_H: f32 = 36.0;
+/// The open tab's height: two rows of buttons and the groups' captions.
+pub(crate) const PANEL_H: f32 = 94.0;
+
+/// What the ribbon takes from the height of the main frame, open or folded, with its rule.
+pub(crate) fn height(open: bool) -> f32 {
+    STRIP_H + if open { PANEL_H } else { 0.0 } + 1.0
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Tab {
@@ -50,24 +64,31 @@ impl Tab {
     }
 }
 
-/// Which tab is open, and whether the ribbon shows it or is folded.
+/// Which tab is open, whether the ribbon shows it or is folded, and which group's «⌄» is down.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Ribbon {
     pub(crate) tab: Tab,
     pub(crate) open: bool,
+    pub(crate) dropped: Option<&'static str>,
 }
 
 impl Default for Ribbon {
     fn default() -> Ribbon {
-        Ribbon {
-            tab: Tab::Review,
-            open: true,
-        }
+        Ribbon::showing(Tab::Review)
     }
 }
 
 impl Ribbon {
-    /// `--pestana revision|vista|terreno|proyecto` opens that tab for a capture.
+    pub(crate) fn showing(tab: Tab) -> Ribbon {
+        Ribbon {
+            tab,
+            open: true,
+            dropped: None,
+        }
+    }
+
+    /// `--pestana revision|vista|terreno|proyecto` opens that tab for a capture, and
+    /// `--cinta-plegada` folds the ribbon.
     pub(crate) fn from_args(args: &[String]) -> Ribbon {
         let named = args
             .iter()
@@ -79,10 +100,81 @@ impl Ribbon {
                     .find(|t| t.key().strip_prefix("pestana-") == Some(name.as_str()))
             });
         Ribbon {
-            tab: named.unwrap_or(Tab::Review),
-            open: true,
+            open: !args.iter().any(|a| a == "--cinta-plegada"),
+            ..Ribbon::showing(named.unwrap_or(Tab::Review))
         }
     }
+}
+
+/// Every «⌄» of the ribbon, by the tab it is on: what drops from each is in its group.
+#[cfg(test)]
+pub(crate) const DROPS: &[(Tab, &str)] = &[
+    (Tab::Review, "cinta-hallazgos"),
+    (Tab::View, "cinta-rendimiento"),
+    (Tab::Terrain, "cinta-superficies"),
+    (Tab::Terrain, "cinta-luz"),
+    (Tab::Terrain, "cinta-rampa"),
+    (Tab::Terrain, "cinta-ortofoto"),
+    (Tab::Terrain, "cinta-curvas"),
+    (Tab::Terrain, "cinta-densidad"),
+    (Tab::Terrain, "cinta-suavizado"),
+    (Tab::Terrain, "cinta-obras"),
+];
+
+/// A «⌄» that drops `body` under it, titled `title`; `label` goes before the chevron when the
+/// group has room for a word. One is down at a time; pressing outside or the cross folds it.
+pub(crate) fn drop_down(
+    s: &State,
+    kit: &Kit,
+    layer: &mut Vec<El>,
+    key: &'static str,
+    label: Option<&str>,
+    title: &str,
+    body: impl FnOnce() -> El,
+) -> El {
+    let down = s.ribbon.dropped == Some(key);
+    let lk = look::now();
+    let mut face = row().gap(4.0).items_center();
+    if let Some(label) = label {
+        face = face.child(
+            text(label.to_string())
+                .font(look::sans(12.0, 500.0))
+                .color(if down { lk.ink } else { lk.muted }),
+        );
+    }
+    let face = face.child(icon(kit.glyph.chevron_down, 13.0).color(lk.muted));
+    let trigger = chip_around(face, down)
+        .key(key)
+        .help(title.to_string())
+        .on_press(move |s: &mut State| s.toggle_drop(key));
+    let mut panel = Popover::new(format!("{key}-panel"))
+        .trigger(trigger)
+        .title(title.to_string())
+        .open(down)
+        .placement(Placement::BottomStart)
+        .on_close(|s: &mut State| s.ribbon.dropped = None);
+    if down {
+        panel = panel.child(body());
+    }
+    panel.build(kit, layer)
+}
+
+/// A chip whose face is any element (`chip` takes a word).
+fn chip_around(face: El, on: bool) -> El {
+    let lk = look::now();
+    el().padding(5.0)
+        .radius(6.0)
+        .fill(if on { lk.accent.alpha(0.16) } else { lk.card })
+        .border(
+            1.0,
+            if on {
+                lk.accent.alpha(0.45)
+            } else {
+                lk.card_edge
+            },
+        )
+        .cursor(rune::Cursor::Pointer)
+        .child(face)
 }
 
 /// What a button does when pressed.
@@ -126,24 +218,37 @@ fn off(_: &State) -> bool {
     false
 }
 
-/// The view's camera from a fixed direction: azimuth −90° looks from the south, so north is up and
-/// east to the right.
-fn look_from(s: &mut State, azimuth: f32, elevation: f32) {
+/// A direction the camera looks from: azimuth and elevation in degrees. Azimuth −90° looks from
+/// the south, so north is up and east to the right.
+type Direction = (f32, f32);
+
+const PLAN: Direction = (-90.0, 88.0);
+const ISO: Direction = (-55.0, 32.0);
+const PROFILE: Direction = (-90.0, 4.0);
+
+fn look_from(s: &mut State, (azimuth, elevation): Direction) {
     s.cam.azimuth = azimuth;
     s.cam.elevation = elevation;
     s.rebuild();
 }
 
+/// Whether the camera looks from `direction` (the key that put it there stays lit until the
+/// user orbits away).
+fn looks_from(s: &State, (azimuth, elevation): Direction) -> bool {
+    let turn = (s.cam.azimuth - azimuth).rem_euclid(360.0);
+    turn.min(360.0 - turn) < 0.5 && (s.cam.elevation - elevation).abs() < 0.5
+}
+
 pub(crate) fn plan_view(s: &mut State) {
-    look_from(s, -90.0, 88.0);
+    look_from(s, PLAN);
 }
 
 pub(crate) fn iso_view(s: &mut State) {
-    look_from(s, -55.0, 32.0);
+    look_from(s, ISO);
 }
 
 pub(crate) fn profile_view(s: &mut State) {
-    look_from(s, -90.0, 4.0);
+    look_from(s, PROFILE);
 }
 
 /// Approve, observe or reopen what is selected, as the inspector's buttons do.
@@ -240,7 +345,7 @@ fn camera_actions() -> Vec<Action> {
             tab: Tab::View,
             group: "Cámara",
             label: Label::Fixed("Planta"),
-            lit: off,
+            lit: |s| looks_from(s, PLAN),
             run: Run::Plain(plan_view),
         },
         Action {
@@ -248,7 +353,7 @@ fn camera_actions() -> Vec<Action> {
             tab: Tab::View,
             group: "Cámara",
             label: Label::Fixed("Isométrica"),
-            lit: off,
+            lit: |s| looks_from(s, ISO),
             run: Run::Plain(iso_view),
         },
         Action {
@@ -256,7 +361,7 @@ fn camera_actions() -> Vec<Action> {
             tab: Tab::View,
             group: "Cámara",
             label: Label::Fixed("Perfil"),
-            lit: off,
+            lit: |s| looks_from(s, PROFILE),
             run: Run::Plain(profile_view),
         },
         Action {
@@ -426,12 +531,28 @@ pub(crate) type Rich = fn(&State, &Kit, &mut Vec<El>) -> Option<El>;
 fn rich_groups(tab: Tab) -> Vec<(&'static str, Rich)> {
     match tab {
         Tab::Review => vec![
+            ("Validación", |s, kit, layer| {
+                Some(crate::validacion::ribbon_group(s, kit, layer))
+            }),
             ("Filtro", |s, kit, layer| Some(filter_group(s, kit, layer))),
-            ("Validación", |s, _, _| Some(crate::validacion::summary(s))),
         ],
-        Tab::View => vec![("Rendimiento", |s, _, _| Some(crate::performance_section(s)))],
+        Tab::View => vec![("Rendimiento", |s, kit, layer| {
+            Some(crate::performance_group(s, kit, layer))
+        })],
         Tab::Terrain => crate::terrain_groups(),
         Tab::Project => vec![("Entrega", |s, _, _| reimport_with_removals(s))],
+    }
+}
+
+/// How wide a group's row of buttons runs before it wraps to the second: the narrow ones stack
+/// their two choices so every tab fits a window of 1280 points (F18-14b).
+fn line_width(group: &str) -> f32 {
+    match group {
+        "Capas" | "Tema" => 96.0,
+        "Objeto" | "Archivo" => 220.0,
+        "Cámara" => 236.0,
+        "Inspección" => 290.0,
+        _ => 330.0,
     }
 }
 
@@ -441,6 +562,8 @@ fn filter_group(s: &State, kit: &Kit, layer: &mut Vec<El>) -> El {
     let lk = look::now();
     row()
         .gap(6.0)
+        .max_w(line_width("Filtro"))
+        .flex_wrap()
         .items_center()
         .child(crate::search::state_filter_row(
             s,
@@ -486,7 +609,7 @@ fn press(action: &Action) -> impl Fn(&mut State, &mut Tx) + 'static {
 
 fn tab_strip(s: &State) -> El {
     let lk = look::now();
-    let mut strip = row().gap(2.0).items_end().px(14.0).pt(4.0);
+    let mut strip = row().w_full().h(STRIP_H).gap(2.0).items_end().px(14.0);
     for tab in Tab::ALL {
         let chosen = s.ribbon.tab == tab;
         let shown = chosen && s.ribbon.open;
@@ -518,19 +641,27 @@ fn tab_strip(s: &State) -> El {
     strip
 }
 
+/// A group: its body on top, its caption at the foot, as the captions of a ribbon line up.
 fn group(caption: &'static str, body: El) -> El {
-    col().px(10.0).gap(6.0).child(body).child(
-        text(caption)
-            .font(look::sans(10.5, 520.0))
-            .color(pal::muted()),
-    )
+    col()
+        .key(format!("grupo-{caption}"))
+        .h_full()
+        .px(10.0)
+        .gap(4.0)
+        .child(body)
+        .child(el().grow(1.0))
+        .child(
+            text(caption)
+                .font(look::sans(10.5, 520.0))
+                .color(pal::muted()),
+        )
 }
 
 fn rule() -> El {
     el().w(1.0).h_full().fill(look::now().rule)
 }
 
-/// The open tab's groups: its buttons, then what each rich group draws.
+/// The open tab's groups: its buttons, then what each rich group draws, in rows that wrap.
 fn tab_panel(s: &State, kit: &Kit, layer: &mut Vec<El>) -> El {
     let tab = s.ribbon.tab;
     let all = actions();
@@ -545,6 +676,7 @@ fn tab_panel(s: &State, kit: &Kit, layer: &mut Vec<El>) -> El {
     let mut panel = row()
         .key("cinta-panel")
         .w_full()
+        .h(PANEL_H)
         .py(8.0)
         .px(6.0)
         .gap(2.0)
@@ -553,7 +685,11 @@ fn tab_panel(s: &State, kit: &Kit, layer: &mut Vec<El>) -> El {
         .fill(look::now().card);
     let mut first = true;
     for (name, buttons) in &groups {
-        let mut line = row().gap(4.0).flex_wrap().items_center();
+        let mut line = row()
+            .gap(4.0)
+            .max_w(line_width(name))
+            .flex_wrap()
+            .items_center();
         for a in buttons {
             line = line.child(
                 chip(&a.label.text(s), (a.lit)(s))
@@ -565,7 +701,7 @@ fn tab_panel(s: &State, kit: &Kit, layer: &mut Vec<El>) -> El {
             .iter()
             .filter(|(g, _)| g == name)
             .filter_map(|(_, draw)| draw(s, kit, layer));
-        let body = col().gap(6.0).child(line).children(extra);
+        let body = line.children(extra);
         if !first {
             panel = panel.child(rule());
         }
@@ -602,14 +738,91 @@ pub(crate) fn ribbon(s: &State, kit: &Kit, layer: &mut Vec<El>) -> El {
     ribbon.child(el().w_full().h(1.0).fill(lk.rule))
 }
 
+/// The keys of the glass bar over the view (F18-16), as the prototype has them: the camera's three
+/// directions, then the four ways to look inside. Each is the ribbon's button of that key, drawn
+/// as a key: the bar has no action of its own.
+pub(crate) const GLASS_KEYS: [&str; 7] = [
+    "btn-planta",
+    "btn-iso",
+    "btn-vista-perfil",
+    "btn-foco",
+    "btn-corte",
+    "btn-rayos-x",
+    "btn-explosion",
+];
+/// How many of [`GLASS_KEYS`] move the camera; the bar parts them from the modes.
+const GLASS_CAMERA_KEYS: usize = 3;
+
+/// The key of the glass bar that does what the ribbon's `action_key` does.
+pub(crate) fn glass_key(action_key: &str) -> String {
+    format!("vidrio-{action_key}")
+}
+
+/// One key of the bar: raised, lit in the accent while its view or mode is the current one.
+fn glass_button(s: &State, action: &Action) -> El {
+    let lk = look::now();
+    let lit = (action.lit)(s);
+    el().key(glass_key(action.key))
+        .h(30.0)
+        .px(12.0)
+        .center()
+        .radius(8.0)
+        .fill(if lit { lk.accent } else { lk.key_top })
+        .border(1.0, if lit { lk.accent_deep } else { lk.key_edge })
+        .box_shadow(rune::Shadow {
+            y: 2.0,
+            blur: 0.0,
+            color: rune::Color::BLACK.alpha(0.35),
+            ..rune::Shadow::default()
+        })
+        .cursor(rune::Cursor::Pointer)
+        .child(
+            text(action.label.text(s))
+                .font(look::sans(12.5, 580.0))
+                .color(if lit { lk.accent_ink } else { lk.ink }),
+        )
+        .on_press_tx(press(action))
+}
+
+/// The frosted bar of keys over the top left of the view (F18-16).
+pub(crate) fn glass_bar(s: &State) -> El {
+    let all = actions();
+    let keys = GLASS_KEYS
+        .iter()
+        .filter_map(|key| all.iter().find(|a| a.key == *key));
+    let mut bar = row()
+        .key("barra-vidrio")
+        .pin(Some(14.0), Some(14.0), None, None)
+        .padding(5.0)
+        .gap(6.0)
+        .items_center()
+        .radius(12.0)
+        .fill(rune::Color::BLACK.alpha(0.38))
+        .border(1.0, rune::Color::WHITE.alpha(0.08))
+        .backdrop_blur(12.0);
+    for (i, action) in keys.enumerate() {
+        if i == GLASS_CAMERA_KEYS {
+            bar = bar.child(el().w(1.0).h(20.0).fill(rune::Color::WHITE.alpha(0.12)));
+        }
+        bar = bar.child(glass_button(s, action));
+    }
+    bar
+}
+
 impl State {
     /// Opens `tab`; pressing the open one folds the ribbon, and pressing it again unfolds it.
     pub(crate) fn choose_tab(&mut self, tab: Tab) {
         if self.ribbon.tab == tab {
             self.ribbon.open = !self.ribbon.open;
+            self.ribbon.dropped = None;
         } else {
-            self.ribbon = Ribbon { tab, open: true };
+            self.ribbon = Ribbon::showing(tab);
         }
+    }
+
+    /// Drops what is under the «⌄» `key`, or folds it back when it is down.
+    pub(crate) fn toggle_drop(&mut self, key: &'static str) {
+        self.ribbon.dropped = (self.ribbon.dropped != Some(key)).then_some(key);
     }
 }
 
@@ -637,17 +850,41 @@ pub(crate) mod testing {
         true
     }
 
-    /// Opens tab after tab until `key` is mounted, scrolls it into view (a wide tab scrolls
-    /// sideways) and returns where; the tab stays open.
+    fn show(rt: &mut Runtime<State>, ribbon: Ribbon) {
+        rt.state.ribbon = ribbon;
+        rt.invalidate();
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+    }
+
+    /// Opens tab after tab, then «⌄» after «⌄», until `key` is mounted, scrolls it into view (a
+    /// narrow window scrolls the tab sideways) and returns where; the tab and the drop stay open.
+    /// A drop left open by the last search is closed first: a click outside it only closes it.
     pub(crate) fn find(rt: &mut Runtime<State>, key: &str) -> Option<(f32, f32)> {
+        if rt.state.ribbon.dropped.is_some() {
+            let closed = Ribbon {
+                dropped: None,
+                ..rt.state.ribbon
+            };
+            show(rt, closed);
+        }
         for tab in Tab::ALL {
             if rt.find(key).is_some() {
                 break;
             }
-            rt.state.ribbon = Ribbon { tab, open: true };
-            rt.invalidate();
-            rt.frame(1.0 / 60.0);
-            rt.frame(1.0 / 60.0);
+            show(rt, Ribbon::showing(tab));
+        }
+        for &(tab, drop) in DROPS {
+            if rt.find(key).is_some() {
+                break;
+            }
+            show(
+                rt,
+                Ribbon {
+                    dropped: Some(drop),
+                    ..Ribbon::showing(tab)
+                },
+            );
         }
         rt.find(key)?;
         let wanted = key.to_string();
@@ -784,7 +1021,7 @@ mod tests {
     fn each_button_is_on_its_tab() {
         let mut rt = runtime(chain());
         for tab in Tab::ALL {
-            rt.state.ribbon = Ribbon { tab, open: true };
+            rt.state.ribbon = Ribbon::showing(tab);
             rt.invalidate();
             rt.frame(1.0 / 60.0);
             for a in actions() {
@@ -826,6 +1063,127 @@ mod tests {
             Ribbon::from_args(&args(&["--pestana", "x"])).tab,
             Tab::Review
         );
+        assert!(Ribbon::from_args(&args(&["--pestana", "vista"])).open);
+        assert!(!Ribbon::from_args(&args(&["--cinta-plegada"])).open);
+    }
+
+    fn rect(rt: &Runtime<State>, key: &str) -> [f32; 4] {
+        rt.presented(key).unwrap_or_else(|| panic!("{key} drawn")).0
+    }
+
+    /// F18-14b, F18-14d, F18-14e: at 1280 × 800 every group of every tab fits the ribbon, which
+    /// is as tall on each tab, before and after validating, and the view below keeps its height.
+    #[test]
+    fn every_tab_fits_the_window_and_the_view_keeps_its_height() {
+        let mut rt = runtime(chain());
+        let mut view_heights = Vec::new();
+        let mut too_wide = Vec::new();
+        for validated in [false, true] {
+            if validated {
+                rt.state.validar();
+            }
+            for tab in Tab::ALL {
+                rt.state.ribbon = Ribbon::showing(tab);
+                rt.invalidate();
+                rt.frame(1.0 / 60.0);
+                rt.frame(1.0);
+                let panel = rect(&rt, "cinta-panel");
+                assert_eq!(panel[3], PANEL_H, "{tab:?}");
+                for name in group_names(tab) {
+                    let Some((g, _)) = rt.presented(&format!("grupo-{name}")) else {
+                        continue;
+                    };
+                    if g[0] + g[2] > panel[0] + panel[2] + 0.5 || g[1] + g[3] > panel[1] + PANEL_H {
+                        too_wide.push(format!("{tab:?} › {name} at {g:?} in {panel:?}"));
+                    }
+                }
+                view_heights.push(rect(&rt, crate::VIEW_KEY)[3]);
+            }
+        }
+        assert!(too_wide.is_empty(), "{too_wide:#?}");
+        assert!(
+            view_heights
+                .iter()
+                .all(|h| (h - view_heights[0]).abs() < 0.5),
+            "{view_heights:?}"
+        );
+        click(&mut rt, "pestana-proyecto");
+        rt.frame(1.0);
+        rt.frame(1.0);
+        let folded = rect(&rt, crate::VIEW_KEY)[3];
+        assert!(
+            (folded - view_heights[0] - PANEL_H).abs() < 0.5,
+            "folded, the view takes the panel's height: {folded} against {}",
+            view_heights[0]
+        );
+    }
+
+    /// The captions of `tab`'s groups, buttons and rich ones.
+    fn group_names(tab: Tab) -> Vec<&'static str> {
+        let mut names: Vec<&'static str> = actions()
+            .into_iter()
+            .filter(|a| a.tab == tab)
+            .map(|a| a.group)
+            .collect();
+        names.extend(rich_groups(tab).into_iter().map(|(name, _)| name));
+        names.dedup();
+        names
+    }
+
+    /// F18-14d: the findings drop from «Hallazgos ⌄» instead of lengthening the ribbon, and
+    /// choosing one goes to it as the list of before did.
+    #[test]
+    fn the_findings_drop_under_the_validation_group() {
+        let mut rt = runtime(chain());
+        assert!(
+            rt.find("cinta-hallazgos").is_none(),
+            "nothing to drop before validating"
+        );
+        click(&mut rt, "btn-validar");
+        assert!(rt.find("hallazgo-0").is_none(), "the list is folded");
+        click(&mut rt, "cinta-hallazgos");
+        assert_eq!(rt.state.ribbon.dropped, Some("cinta-hallazgos"));
+        click(&mut rt, "hallazgo-0");
+        assert_eq!(rt.state.validacion.chosen, Some(0));
+        assert!(rt.state.sel.is_some());
+        click(&mut rt, "cinta-hallazgos");
+        assert_eq!(rt.state.ribbon.dropped, None, "pressed again, it folds");
+    }
+
+    /// F18-16: each key of the glass bar is the ribbon's button of its key: pressed, it leaves the
+    /// camera and the modes as the ribbon's leaves them, and the one in force is lit.
+    #[test]
+    fn the_glass_bar_and_the_view_tab_do_the_same() {
+        let all = actions();
+        for key in GLASS_KEYS {
+            let action = all.iter().find(|a| a.key == key).unwrap();
+            assert_eq!(action.tab, Tab::View, "{key}");
+            let mut by_ribbon = chain();
+            by_ribbon.sel = Some("PZ-302".into());
+            let mut by_bar = chain();
+            by_bar.sel = Some("PZ-302".into());
+            let (mut a, mut b) = (runtime(by_ribbon), runtime(by_bar));
+            find(&mut a, key);
+            click(&mut a, key);
+            click(&mut b, &glass_key(key));
+            let seen = |s: &State| {
+                (
+                    s.cam.azimuth,
+                    s.cam.elevation,
+                    s.opts.foco.is_some(),
+                    s.opts.section.is_some(),
+                    s.opts.rayos_x,
+                    s.opts.explosion > 0.0,
+                )
+            };
+            assert_eq!(seen(&a.state), seen(&b.state), "{key}");
+            assert!((action.lit)(&b.state), "{key} lit once pressed");
+        }
+        let mut rt = runtime(chain());
+        click(&mut rt, &glass_key("btn-planta"));
+        assert!(looks_from(&rt.state, PLAN) && !looks_from(&rt.state, ISO));
+        rt.state.cam.orbit(20.0, 0.0);
+        assert!(!looks_from(&rt.state, PLAN), "orbiting away puts it out");
     }
 
     /// The last command the window journalled.

@@ -1170,6 +1170,22 @@ El desplazamiento se mide reproyectando esquinas, medios de los lados y centro (
 difieren en el aplanamiento); el tope es 0,01 px (`NULL_SHIFT_TOLERANCE_PX`). En frío, la primera
 lectura del TIFF desde el disco D: tardó 8,9 s.
 
+### 4.34 Árbol de la red con 20 000 tramos (F18-15)
+
+El proyecto del banco de 20k tramos (`api::demos::bench_network_plan(20_000)`, sin terreno: 40 299
+objetos) en la ventana de 1280 × 800, prueba `the_tree_of_twenty_thousand_links_stays_fluid`
+(`cargo test -p redes-app`, perfil de pruebas **sin optimizar**, 09/12, máquina cargada con otras
+compilaciones):
+
+| | valor |
+|---|---:|
+| armado del modelo (red › familia › objeto, códigos en orden natural) | 91,6 ms |
+| cuadro que revela otro tramo (abre su familia y lo lleva a la vista) | 62,3 ms |
+| filas dibujadas | 41 de 40 299 |
+
+El árbol se arma una vez por cambio del proyecto (revisión, número de validaciones), no por
+cuadro, y solo monta las filas a la vista (`virtual_rows` de rune-kit). Las cifras son de un
+binario de pruebas sin optimizar: en release serán menores; no se midió aparte.
 ## 5. Pruebas
 
 | Suite | Pruebas |

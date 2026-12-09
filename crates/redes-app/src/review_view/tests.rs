@@ -99,10 +99,25 @@ fn the_label_of_the_reviewed_object_is_always_drawn() {
 /// behind the manhole.
 #[test]
 fn the_label_of_a_reviewed_link_is_not_where_its_end_nodes_hide_the_pipe() {
-    let mut st = state(api::demos::cadena().unwrap());
-    // The canvas this was measured on before the ribbon (F18-14) took height from it: on the
-    // smaller one TB-003's review view leaves its pipe behind CA-001 (ticket F18-22e).
-    st.viewport = [742.0, 714.0];
+    // F18-22e: on the canvas the window lays out, not on a size written here: with the ribbon's
+    // smaller one TB-003's label fell behind CA-001 while the test still measured the old one.
+    let mut rt = rune::Runtime::new(
+        state(api::demos::cadena().unwrap()),
+        crate::view,
+        (1280.0, 800.0),
+        rune::Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    rt.frame(0.0);
+    rt.frame(1.0);
+    let st = &mut rt.state;
+    assert_eq!(
+        st.viewport,
+        [st.canvas_rect[2], st.canvas_rect[3]],
+        "the canvas the layout reported"
+    );
     let links: Vec<String> = st
         .project
         .links
@@ -130,7 +145,7 @@ fn the_label_of_a_reviewed_link_is_not_where_its_end_nodes_hide_the_pipe() {
             let Some(b) = st.node_box(&end) else {
                 continue;
             };
-            let Ok((lo, hi)) = on_canvas(&st, &corners(b)) else {
+            let Ok((lo, hi)) = on_canvas(st, &corners(b)) else {
                 continue;
             };
             let n = st.project.node_by_code(&end).unwrap();

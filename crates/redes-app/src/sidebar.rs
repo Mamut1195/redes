@@ -1,7 +1,7 @@
 //! The left side of the window (F18-14), as the approved redesign draws it: the brand and the
 //! review state of the project, its name and CRS, the search (`Ctrl K`), the review card with its
-//! progress and its three counts, and the layers with how much each holds. The network tree of
-//! F18-15 will take the room left below.
+//! progress and its three counts, the layers with how much each holds, and the network tree in
+//! the room left below (F18-15).
 
 use redes_core::api::escena::{NetworkLayer, ReviewFilter};
 use redes_core::api::{EstadoObjeto, EstadoProyecto, SIN_DATO};
@@ -29,7 +29,7 @@ pub(crate) fn sidebar(s: &State, kit: &Kit, layer: &mut Vec<El>) -> El {
         .child(crate::search::search_box(s, kit, layer))
         .child(review_card(s, &lk))
         .child(layers(s, &lk))
-        .child(el().grow(1.0))
+        .child(crate::network_tree::section(s, kit))
 }
 
 fn project_state_label(state: EstadoProyecto) -> &'static str {

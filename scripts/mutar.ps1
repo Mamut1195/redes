@@ -6509,9 +6509,99 @@ $mutaciones = @(
         Que = "las cifras sin tnum: cada digito con su ancho (F18-13)"
     },
     @{
+        Nombre = "cinta-alto-sin-panel"
+        Archivo = "crates/redes-app/src/ribbon.rs"
+        Patron = 'STRIP_H \+ if open \{ PANEL_H \}'
+        Reemplazo = 'STRIP_H + if open { 0.0 }'
+        Paquete = "redes-app"
+        Prueba = "the_first_canvas_is_the_laid_out_one"
+        Que = "el primer lienzo no descuenta el panel de la cinta y deja una franja (F18-14e)"
+    },
+    @{
+        Nombre = "cinta-filtro-sin-ancho"
+        Archivo = "crates/redes-app/src/ribbon.rs"
+        Patron = '\.max_w\(line_width\("Filtro"\)\)'
+        Reemplazo = '.max_w(2000.0)'
+        Paquete = "redes-app"
+        Prueba = "every_tab_fits_the_window_and_the_view_keeps_its_height"
+        Que = "el filtro de la cinta se sale de la ventana (F18-14d)"
+    },
+    @{
+        Nombre = "cinta-desplegable-no-abre"
+        Archivo = "crates/redes-app/src/ribbon.rs"
+        Patron = 'self\.ribbon\.dropped = \(self\.ribbon\.dropped != Some\(key\)\)\.then_some\(key\);'
+        Reemplazo = 'self.ribbon.dropped = None;'
+        Paquete = "redes-app"
+        Prueba = "the_findings_drop_under_the_validation_group"
+        Que = "la flecha de un grupo de la cinta no despliega nada (F18-14d)"
+    },
+    @{
+        Nombre = "vista-tinta-del-tema"
+        Archivo = "crates/redes-app/src/look.rs"
+        Patron = '    wear\(Look::new\(Theme::Dark\)\);\n    let built = build\(\);'
+        Reemplazo = '    let built = build();'
+        Paquete = "redes-app"
+        Prueba = "the_view_keeps_the_dark_ink_in_the_light_theme"
+        Que = "lo dibujado sobre la vista toma la tinta del tema claro (F18-14c)"
+    },
+    @{
+        Nombre = "vidrio-tecla-muda"
+        Archivo = "crates/redes-app/src/ribbon.rs"
+        Patron = '        \.on_press_tx\(press\(action\)\)'
+        Reemplazo = '        .on_press_tx(|_: &mut State, _: &mut Tx| {})'
+        Paquete = "redes-app"
+        Prueba = "the_glass_bar_and_the_view_tab_do_the_same"
+        Que = "una tecla de la barra de vidrio no hace nada (F18-16)"
+    },
+    @{
+        Nombre = "vidrio-camara-siempre-encendida"
+        Archivo = "crates/redes-app/src/ribbon.rs"
+        Patron = 'turn\.min\(360\.0 - turn\) < 0\.5 && '
+        Reemplazo = 'true || '
+        Paquete = "redes-app"
+        Prueba = "the_glass_bar_and_the_view_tab_do_the_same"
+        Que = "la tecla de una vista sigue encendida al girar la camara (F18-16)"
+    },
+    @{
+        Nombre = "arbol-sin-avisos"
+        Archivo = "crates/redes-app/src/network_tree.rs"
+        Patron = '\.filter\(\|h\| matches!\(h\.severidad, Severidad::Grave \| Severidad::Aviso\)\)'
+        Reemplazo = '.filter(|_| false)'
+        Paquete = "redes-app"
+        Prueba = "a_row_wears_its_state_and_the_failures_of_the_last_validation"
+        Que = "el arbol no marca lo que la validacion encontro incumpliendo (F18-15)"
+    },
+    @{
+        Nombre = "arbol-no-revela"
+        Archivo = "crates/redes-app/src/network_tree.rs"
+        Patron = '                self\.tree\.model\.reveal\(&code, tx\);'
+        Reemplazo = '                let _ = (&code, &tx);'
+        Paquete = "redes-app"
+        Prueba = "the_selection_goes_from_the_tree_to_the_view_and_back"
+        Que = "lo seleccionado en la vista no se revela en el arbol (F18-15)"
+    },
+    @{
+        Nombre = "arbol-no-selecciona"
+        Archivo = "crates/redes-app/src/network_tree.rs"
+        Patron = '        self\.choose_search_result\(id\);'
+        Reemplazo = '        let _ = id;'
+        Paquete = "redes-app"
+        Prueba = "the_selection_goes_from_the_tree_to_the_view_and_back"
+        Que = "elegir un objeto en el arbol no lo selecciona (F18-15)"
+    },
+    @{
+        Nombre = "arbol-fila-cortada"
+        Archivo = "crates/redes-app/src/network_tree.rs"
+        Patron = '\(room / ROW_H\)\.floor\(\)\.max\(0\.0\) \* ROW_H'
+        Reemplazo = 'room.max(0.0)'
+        Paquete = "redes-app"
+        Prueba = "the_selection_goes_from_the_tree_to_the_view_and_back"
+        Que = "el arbol no mide filas enteras y la de arriba queda cortada (F18-15)"
+    },
+    @{
         Nombre = "cinta-pestana-no-cambia"
         Archivo = "crates/redes-app/src/ribbon.rs"
-        Patron = 'self\.ribbon = Ribbon \{ tab, open: true \};'
+        Patron = 'self\.ribbon = Ribbon::showing\(tab\);'
         Reemplazo = 'self.ribbon.open = true;'
         Paquete = "redes-app"
         Prueba = "the_ribbon_changes_tab_and_folds"
@@ -6556,8 +6646,8 @@ $mutaciones = @(
     @{
         Nombre = "cinta-planta-isometrica"
         Archivo = "crates/redes-app/src/ribbon.rs"
-        Patron = 'look_from\(s, -90\.0, 88\.0\);'
-        Reemplazo = 'look_from(s, -55.0, 32.0);'
+        Patron = 'look_from\(s, PLAN\);'
+        Reemplazo = 'look_from(s, ISO);'
         Paquete = "redes-app"
         Prueba = "the_header_and_the_view_tab_do_what_they_did"
         Que = "Planta de la cinta mira desde la isometrica (F18-14)"

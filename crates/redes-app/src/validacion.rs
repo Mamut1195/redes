@@ -34,6 +34,8 @@ pub struct Panel {
     /// The tag goes over the ring instead of under it: in a profile the defect (a dip) often lies
     /// under its first vertex, where the tag would hide it.
     pub tag_above: bool,
+    /// How many times it ran: the network tree marks the failing objects of the last run.
+    pub runs: u64,
 }
 
 impl State {
@@ -47,6 +49,7 @@ impl State {
             informe.no_evaluables()
         ));
         self.validacion.informe = Some(informe);
+        self.validacion.runs += 1;
         self.validacion.marker = None;
         self.validacion.chosen = None;
     }
@@ -402,50 +405,66 @@ fn glifo(s: Severidad) -> (&'static str, rune::Color) {
     }
 }
 
-/// The ribbon's «Validación» group under its «Validar» button (F18-14): the counts and the
-/// findings to go to, in a list of its own height.
-pub fn summary(s: &State) -> El {
+/// What the ribbon's «Validación» group shows after its «Validar» (F18-14d): the «⌄» with the
+/// findings to go to and the counts on one line, so the ribbon keeps its height.
+pub fn ribbon_group(s: &State, kit: &rune_kit::Kit, layer: &mut Vec<El>) -> El {
+    let Some(inf) = s.validacion.informe.as_ref() else {
+        return text("Sin validar")
+            .key("validacion-cuenta")
+            .help("Comprobaciones geométricas; umbrales del proyecto o de referencia")
+            .font(type_::LABEL)
+            .color(pal::muted());
+    };
+    let findings = crate::ribbon::drop_down(
+        s,
+        kit,
+        layer,
+        "cinta-hallazgos",
+        Some("Hallazgos"),
+        "Hallazgos de la validación",
+        || findings_list(s),
+    );
+    let (inc, ne) = (inf.incumplen(), inf.no_evaluables());
+    let mut counts = row()
+        .key("validacion-cuenta")
+        .gap(5.0)
+        .items_center()
+        .child(text(format!("{inc}")).font(type_::LABEL).color(if inc > 0 {
+            pal::pending()
+        } else {
+            pal::approved()
+        }))
+        .child(text("incumplen").font(type_::LABEL).color(pal::muted()))
+        .child(text(format!("{ne}")).font(type_::LABEL).color(pal::ink()))
+        .child(text("sin dato").font(type_::LABEL).color(pal::muted()));
+    let notices = inf.informativos();
+    if notices > 0 {
+        counts = counts
+            .child(
+                text(format!("{notices}"))
+                    .font(type_::LABEL)
+                    .color(pal::approved()),
+            )
+            .child(text("informativos").font(type_::LABEL).color(pal::muted()));
+    }
+    col().gap(4.0).child(findings).child(counts)
+}
+
+/// The findings to go to, in a list of its own height, under the ribbon's «Hallazgos ⌄».
+fn findings_list(s: &State) -> El {
     let mut c = col()
-        .w(360.0)
-        .max_h(150.0)
+        .key("hallazgos")
+        .w(296.0)
+        .max_h(420.0)
+        .shrink()
+        .min_h(0.0)
         .gap(3.0)
         .scroll(rune::ScrollSpec {
             stick_bottom: false,
         });
     let Some(inf) = s.validacion.informe.as_ref() else {
-        return c.child(
-            text("Comprobaciones geométricas; umbrales del proyecto o de referencia")
-                .font(type_::LABEL)
-                .color(pal::muted())
-                .wrap(),
-        );
+        return c;
     };
-    let (inc, ne) = (inf.incumplen(), inf.no_evaluables());
-    c = c.child(
-        row()
-            .gap(6.0)
-            .child(text(format!("{inc}")).font(type_::TITLE).color(if inc > 0 {
-                pal::pending()
-            } else {
-                pal::approved()
-            }))
-            .child(text("incumplen").font(type_::LABEL).color(pal::muted()))
-            .child(text(format!("{ne}")).font(type_::TITLE).color(pal::muted()))
-            .child(text("sin dato").font(type_::LABEL).color(pal::muted())),
-    );
-    let notices = inf.informativos();
-    if notices > 0 {
-        c = c.child(
-            row()
-                .gap(6.0)
-                .child(
-                    text(format!("{notices}"))
-                        .font(type_::TITLE)
-                        .color(pal::approved()),
-                )
-                .child(text("informativos").font(type_::LABEL).color(pal::muted())),
-        );
-    }
     let chosen = s.validacion.chosen;
     let rows = chosen_first(listed_findings(inf), chosen);
     for &(i, gathered) in rows.iter().take(MAX_LISTA) {
@@ -621,7 +640,7 @@ mod tests {
         assert_eq!(marker.message, inf.hallazgos[0].mensaje);
         rt.frame(1.0 / 60.0);
         let (x, y) = rt.find("marca-hallazgo").expect("ring laid over the view");
-        let (vx, vy) = rt.find("viewport").expect("viewport");
+        let (vx, vy) = rt.find(crate::VIEW_KEY).expect("the view");
         assert!(
             (x - vx).abs() < 2.0 && (y - vy).abs() < 2.0,
             "the camera looks at the finding, so its ring sits at the centre of the view: ring ({x}, {y}), view ({vx}, {vy})"
@@ -821,7 +840,7 @@ mod tests {
             },
         );
         rt.frame(0.0);
-        assert!(rt.find("hallazgo-1-abscisa").is_some());
+        assert!(crate::ribbon::testing::find(&mut rt, "hallazgo-1-abscisa").is_some());
         assert!(rt.find("hallazgo-0-abscisa").is_none());
     }
 
@@ -894,8 +913,7 @@ mod tests {
     #[test]
     fn going_to_a_finding_puts_it_first_in_the_panel() {
         let (mut rt, last) = at_last_failure(false);
-        let (_, chosen_y) = rt
-            .find(&format!("hallazgo-{last}"))
+        let (_, chosen_y) = crate::ribbon::testing::find(&mut rt, &format!("hallazgo-{last}"))
             .expect("the chosen finding is listed");
         let (_, first_y) = crate::ribbon::testing::find(&mut rt, "hallazgo-0")
             .expect("the first finding is listed");

@@ -28,6 +28,7 @@ mod inspector;
 mod keyboard;
 mod look;
 mod modelos;
+mod network_tree;
 mod observaciones;
 mod ortho_gpu;
 mod perfil_panel;
@@ -175,6 +176,8 @@ struct State {
     theme: Option<look::Theme>,
     /// The open tab of the ribbon (F18-14, D84).
     ribbon: ribbon::Ribbon,
+    /// The network tree of the sidebar (F18-15).
+    tree: network_tree::NetworkTree,
 }
 
 /// What the works window depends on.
@@ -266,10 +269,12 @@ impl State {
         // F15-08: the core reads no environment; D2 decides here whether the journal names anyone.
         project.set_journal_user(redes_core::api::journal_identity(|k| std::env::var(k).ok()));
         project.set_clock(system_clock());
+        let ribbon = ribbon::Ribbon::from_args(rune::extra_args());
+        let canvas = first_canvas(ribbon);
         let mut cam = Camera::default();
-        // Coherente con `canvas_rect` inicial: si no, el primer frame (y cualquier `--snap`)
-        // sale con el aspecto de la ventana y el modelo estirado.
-        cam.viewport = [FIRST_CANVAS_GUESS[2], FIRST_CANVAS_GUESS[3]];
+        // The camera's aspect is the first canvas's, or the first frame (and any `--snap`) comes
+        // out stretched.
+        cam.viewport = [canvas[2], canvas[3]];
         cam.fit(&project);
         if let Some(t) = &project.terrain
             && t.tris.len() <= TERRAIN_BUILT_IN_PLACE
@@ -303,7 +308,7 @@ impl State {
             layers: Layers::default(),
             sel: None,
             cursor: [0.0, 0.0],
-            viewport: [FIRST_CANVAS_GUESS[2], FIRST_CANVAS_GUESS[3]],
+            viewport: [canvas[2], canvas[3]],
             fitted: false,
             path,
             dirty: false,
@@ -323,7 +328,7 @@ impl State {
             aviso: error_carga,
             geom: Arc::new(Mutex::new(geometry)),
             clave_malla: None,
-            canvas_rect: FIRST_CANVAS_GUESS,
+            canvas_rect: canvas,
             modelos: modelos::Cache::default(),
             piezas: Default::default(),
             bib: None,
@@ -348,7 +353,8 @@ impl State {
             family_pick: Default::default(),
             actions: Default::default(),
             theme: look::Theme::from_args(rune::extra_args()),
-            ribbon: ribbon::Ribbon::from_args(rune::extra_args()),
+            ribbon,
+            tree: Default::default(),
         };
         estado.terrain_heights = estado.project.terrain.as_ref().map(terrain_height_range);
         estado.terrain_look =
@@ -468,6 +474,7 @@ impl State {
     /// y la malla se regenera únicamente si cambió lo que la define (F14-02).
     fn rebuild(&mut self) {
         self.take_ready_pyramid();
+        self.refresh_tree();
         self.cam.viewport = self.viewport;
         // La selección se proyecta con esta cámara y este proyecto: se rehace al primer clic.
         self.rejilla = None;
@@ -1608,12 +1615,29 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
     rune_kit::root(window, layer)
 }
 
-/// Where the canvas is before the first layout (1280 × 800, the «Revisión» tab open): right of
-/// the sidebar, under the frame's header and the ribbon, left of the inspector. `on_layout` replaces it with the real one.
-const FIRST_CANVAS_GUESS: [f32; 4] = [296.0, 197.75, 684.0, 567.25];
+/// The window a capture and a first launch open (`app_spec`).
+const WINDOW_SIZE: (f32, f32) = (1280.0, 800.0);
 /// The page left around the main frame.
 const FRAME_INSET: f32 = 8.0;
 const FRAME_RADIUS: f32 = 14.0;
+const HEADER_H: f32 = 52.0;
+const STATUS_H: f32 = 27.0;
+
+/// Where the canvas is before the first layout, in a window of [`WINDOW_SIZE`]: right of the
+/// sidebar, under the frame's header and the ribbon, left of the inspector and over the status
+/// bar. A `--snap` is that first frame, so it must be right for the ribbon it opens with
+/// (F18-14e: folded, the 3D pass was drawn where the open ribbon left it, under a grey strip);
+/// `on_layout` replaces it with the real one afterwards.
+fn first_canvas(ribbon: ribbon::Ribbon) -> [f32; 4] {
+    let (w, h) = WINDOW_SIZE;
+    let top = FRAME_INSET + HEADER_H + ribbon::height(ribbon.open);
+    [
+        sidebar::SIDEBAR_W,
+        top,
+        w - sidebar::SIDEBAR_W - FRAME_INSET - inspector::INSPECTOR_W,
+        h - top - STATUS_H - FRAME_INSET,
+    ]
+}
 
 fn page_strip() -> El {
     el().fill(look::now().page)
@@ -1745,7 +1769,7 @@ fn frame_header(s: &State) -> El {
     row()
         .key("cabecera")
         .w_full()
-        .h(52.0)
+        .h(HEADER_H)
         .px(18.0)
         .gap(9.0)
         .items_center()
@@ -1959,8 +1983,11 @@ fn object_label(et: &api::escena::Etiqueta, canvas: [f32; 2]) -> Option<El> {
     )
 }
 
+/// The key of the 3D view's element. Not `viewport`: rune-kit's `Tree` keys its own scroller so.
+pub(crate) const VIEW_KEY: &str = "vista-3d";
+
 fn viewport(s: &State) -> El {
-    el().key("viewport")
+    el().key(VIEW_KEY)
         .w_full()
         .grow(1.0)
         .min_h(0.0)
@@ -1973,14 +2000,22 @@ fn viewport(s: &State) -> El {
             Color { r, g, b, a: 1.0 }
         })
         .child(stage(s))
-        .child(label_layer(s).children(validacion::marker(s)))
-        .children(view_legend(s))
-        .children(s.no_gpu_warning().map(no_gpu_banner))
+        .children(look::over_the_view(|| over_the_canvas(s)))
         .children(s.actions.outcome.as_ref().map(|o| {
             el().pin(None, Some(10.0), Some(10.0), None)
                 .w(320.0)
                 .child(project_actions::outcome_card(o))
         }))
+}
+
+/// What is drawn on the view itself: the labels and the finding's ring, the legend, the warning
+/// without a GPU and the bar of keys (F18-16).
+fn over_the_canvas(s: &State) -> Vec<El> {
+    let mut over = vec![label_layer(s).children(validacion::marker(s))];
+    over.extend(view_legend(s));
+    over.extend(s.no_gpu_warning().map(no_gpu_banner));
+    over.push(ribbon::glass_bar(s));
+    over
 }
 
 fn network_on(layers: Layers, network: NetworkLayer) -> bool {
@@ -2030,7 +2065,8 @@ fn status_bar(s: &State) -> El {
     let observed = obs_count(&s.project) > 0;
     row()
         .w_full()
-        .padding(6.0)
+        .h(STATUS_H)
+        .px(6.0)
         .gap(16.0)
         .items_center()
         .fill(pal::panel())
@@ -2307,52 +2343,122 @@ fn stepper(label: &str, value: String, key: &'static str, step: fn(&mut State, f
         )
 }
 
-/// The width of a group of the «Terreno» tab: its steppers line up inside it.
-const TERRAIN_GROUP_W: f32 = 196.0;
+/// The width of what drops from a group of the «Terreno» tab: its steppers line up inside it.
+const TERRAIN_DROP_W: f32 = 210.0;
 
-fn terrain_group(body: El) -> El {
-    col().w(TERRAIN_GROUP_W).gap(3.0).child(body)
+fn terrain_drop(body: El) -> El {
+    col().w(TERRAIN_DROP_W).gap(4.0).child(body)
 }
 
-/// The groups of the ribbon's «Terreno» tab (F18-14): what was the «Terreno» section of the left
-/// panel, presentation only (F21-01…F21-09, D21).
+/// A group of the «Terreno» tab: its choices, and its settings under a «⌄» while it is on.
+fn terrain_group(choices: El, settings: Option<El>) -> El {
+    row()
+        .gap(4.0)
+        .items_center()
+        .child(choices)
+        .children(settings)
+}
+
+/// The groups of the ribbon's «Terreno» tab (F18-14, F18-14b): what was the «Terreno» section of
+/// the left panel, presentation only (F21-01…F21-09, D21). Each shows its choices and drops its
+/// settings, so the eight fit the tab at 1280 points.
 fn terrain_groups() -> Vec<(&'static str, ribbon::Rich)> {
     vec![
-        ("Superficies", |s, _, _| {
-            surfaces_panel::section(s).map(terrain_group)
+        ("Superficies", |s, kit, layer| {
+            let section = surfaces_panel::section(s)?;
+            Some(ribbon::drop_down(
+                s,
+                kit,
+                layer,
+                "cinta-superficies",
+                Some("Superficies"),
+                "Superficies",
+                || terrain_drop(section),
+            ))
         }),
-        ("Sombreado y luz", |s, _, _| {
-            Some(terrain_group(shading_controls(s)))
+        ("Luz", |s, kit, layer| {
+            let settings =
+                ribbon::drop_down(s, kit, layer, "cinta-luz", None, "Sombreado y luz", || {
+                    terrain_drop(light_controls(s))
+                });
+            Some(terrain_group(shading_choice(s), Some(settings)))
         }),
-        ("Rampa por cota", |s, _, _| {
-            Some(terrain_group(ramp_controls(s)))
+        ("Rampa", |s, kit, layer| {
+            Some(ribbon::drop_down(
+                s,
+                kit,
+                layer,
+                "cinta-rampa",
+                Some(s.terrain_look.ramp.label()),
+                "Rampa por cota",
+                || terrain_drop(ramp_controls(s)),
+            ))
         }),
-        ("Ortofoto", |s, _, _| photo_controls(s).map(terrain_group)),
-        ("Curvas de nivel", |s, _, _| {
-            Some(terrain_group(contour_controls(s)))
+        ("Ortofoto", |s, kit, layer| photo_group(s, kit, layer)),
+        ("Curvas", |s, kit, layer| {
+            let settings = s.terrain_look.contours.shown.then(|| {
+                ribbon::drop_down(
+                    s,
+                    kit,
+                    layer,
+                    "cinta-curvas",
+                    None,
+                    "Curvas de nivel",
+                    || terrain_drop(contour_settings(s)),
+                )
+            });
+            Some(terrain_group(contour_choice(s), settings))
         }),
-        ("Densidad del levantamiento", |s, _, _| {
-            Some(terrain_group(density_controls(s)))
+        ("Densidad", |s, kit, layer| {
+            let settings = s.terrain_look.density.shown.then(|| {
+                ribbon::drop_down(
+                    s,
+                    kit,
+                    layer,
+                    "cinta-densidad",
+                    None,
+                    "Densidad del levantamiento",
+                    || terrain_drop(density_settings(s)),
+                )
+            });
+            Some(terrain_group(density_choice(s), settings))
         }),
-        ("Vista suavizada", |s, _, _| {
-            Some(terrain_group(smoothing_controls(s)))
+        ("Suavizado", |s, kit, layer| {
+            let settings = s.terrain_look.smoothing.then(|| {
+                ribbon::drop_down(
+                    s,
+                    kit,
+                    layer,
+                    "cinta-suavizado",
+                    None,
+                    "Vista suavizada",
+                    || terrain_drop(smoothing_settings(s)),
+                )
+            });
+            Some(terrain_group(smoothing_choice(s), settings))
         }),
-        ("Obras visibles", |s, _, _| {
-            Some(terrain_group(works_controls(s)))
+        ("Obras visibles", |s, kit, layer| {
+            let settings = (s.works_visible != WorksVisible::None).then(|| {
+                ribbon::drop_down(s, kit, layer, "cinta-obras", None, "Obras visibles", || {
+                    terrain_drop(works_settings(s))
+                })
+            });
+            Some(terrain_group(works_choice(s), settings))
         }),
     ]
 }
 
-/// The hillshade and where its light comes from (F21-01).
-fn shading_controls(s: &State) -> El {
+fn shading_choice(s: &State) -> El {
+    chip("Sombreado", s.terrain_look.shading)
+        .key("btn-sombreado")
+        .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.shading = !l.shading))
+}
+
+/// Where the hillshade's light comes from (F21-01).
+fn light_controls(s: &State) -> El {
     let look = s.terrain_look;
     col()
         .gap(4.0)
-        .child(
-            chip("Sombreado", look.shading)
-                .key("btn-sombreado")
-                .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.shading = !l.shading)),
-        )
         .child(stepper(
             "Luz, azimut",
             format!("{:.0}°", look.light_azimuth_deg),
@@ -2435,32 +2541,28 @@ fn ramp_controls(s: &State) -> El {
 
 /// «Vista suavizada» (F21-05): the near tiles of a sparse survey drawn smoother, only in the GPU
 /// view and labelled. Presentation only: no height, profile or output reads it (D4, D21).
-fn smoothing_controls(s: &State) -> El {
+fn smoothing_choice(s: &State) -> El {
     let on = s.terrain_look.smoothing;
-    let mut controls = col().gap(3.0).child(
-        row()
-            .gap(3.0)
-            .child(
-                chip("No", !on)
-                    .key("suavizado-no")
-                    .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.smoothing = false)),
-            )
-            .child(
-                chip("Sí", on)
-                    .key("suavizado-si")
-                    .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.smoothing = true)),
-            ),
-    );
-    if on {
-        controls = controls.child(
-            text(smoothing_note(s))
-                .key("suavizado-nota")
-                .font(type_::MONO_CAPTION)
-                .color(pal::muted())
-                .wrap(),
-        );
-    }
-    controls
+    row()
+        .gap(3.0)
+        .child(
+            chip("No", !on)
+                .key("suavizado-no")
+                .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.smoothing = false)),
+        )
+        .child(
+            chip("Sí", on)
+                .key("suavizado-si")
+                .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.smoothing = true)),
+        )
+}
+
+fn smoothing_settings(s: &State) -> El {
+    text(smoothing_note(s))
+        .key("suavizado-nota")
+        .font(type_::MONO_CAPTION)
+        .color(pal::muted())
+        .wrap()
 }
 
 /// What «Vista suavizada» does, or why this view does not show it.
@@ -2479,169 +2581,163 @@ fn smoothing_note(s: &State) -> String {
 
 /// «Ortofoto» (F21-03): on or off, its opacity and whether the hillshade goes over it. Only with
 /// an orthophoto imported; one whose file is missing says so. Presentation only (D21).
-fn photo_controls(s: &State) -> Option<El> {
+fn photo_group(s: &State, kit: &rune_kit::Kit, layer: &mut Vec<El>) -> Option<El> {
     let photo = s.project.ortofoto.as_ref()?;
     let settings = s.terrain_look.photo;
-    let mut controls = col().gap(3.0);
     if let Some(problem) = &photo.problem {
         return Some(
-            controls.child(
-                text(format!("No se puede dibujar: {problem}"))
-                    .font(type_::MONO_CAPTION)
-                    .color(pal::muted())
-                    .key("ortofoto-problema"),
-            ),
+            text("No se puede dibujar")
+                .help(format!("No se puede dibujar: {problem}"))
+                .font(type_::MONO_CAPTION)
+                .color(pal::muted())
+                .key("ortofoto-problema"),
         );
     }
-    controls = controls.child(
-        row()
-            .gap(3.0)
-            .child(
-                chip("No", !settings.shown)
-                    .key("ortofoto-no")
-                    .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.photo.shown = false)),
-            )
-            .child(
-                chip("Sí", settings.shown)
-                    .key("ortofoto-si")
-                    .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.photo.shown = true)),
-            ),
-    );
-    if settings.shown {
-        controls = controls
-            .child(stepper(
-                "Opacidad",
-                format!("{:.0} %", settings.opacity * 100.0),
-                "ortofoto-opacidad",
-                |s, d| s.change_terrain_look(|l, _| l.photo.opacity += 0.1 * d),
-            ))
-            .child(
-                row()
-                    .gap(3.0)
-                    .child(
-                        chip("Sola", !settings.shading)
-                            .key("ortofoto-sola")
-                            .on_press(|s: &mut State| {
-                                s.change_terrain_look(|l, _| l.photo.shading = false)
-                            }),
-                    )
-                    .child(
-                        chip("Con sombreado", settings.shading)
-                            .key("ortofoto-sombreado")
-                            .on_press(|s: &mut State| {
-                                s.change_terrain_look(|l, _| l.photo.shading = true)
-                            }),
-                    ),
-            );
-    }
-    Some(controls)
+    let choice = row()
+        .gap(3.0)
+        .child(
+            chip("No", !settings.shown)
+                .key("ortofoto-no")
+                .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.photo.shown = false)),
+        )
+        .child(
+            chip("Sí", settings.shown)
+                .key("ortofoto-si")
+                .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.photo.shown = true)),
+        );
+    let more = settings.shown.then(|| {
+        ribbon::drop_down(s, kit, layer, "cinta-ortofoto", None, "Ortofoto", || {
+            terrain_drop(photo_settings(s))
+        })
+    });
+    Some(terrain_group(choice, more))
+}
+
+/// The orthophoto's opacity and whether the hillshade goes over it (F21-03).
+fn photo_settings(s: &State) -> El {
+    let settings = s.terrain_look.photo;
+    col()
+        .gap(3.0)
+        .child(stepper(
+            "Opacidad",
+            format!("{:.0} %", settings.opacity * 100.0),
+            "ortofoto-opacidad",
+            |s, d| s.change_terrain_look(|l, _| l.photo.opacity += 0.1 * d),
+        ))
+        .child(
+            row()
+                .gap(3.0)
+                .child(
+                    chip("Sola", !settings.shading)
+                        .key("ortofoto-sola")
+                        .on_press(|s: &mut State| {
+                            s.change_terrain_look(|l, _| l.photo.shading = false)
+                        }),
+                )
+                .child(
+                    chip("Con sombreado", settings.shading)
+                        .key("ortofoto-sombreado")
+                        .on_press(|s: &mut State| {
+                            s.change_terrain_look(|l, _| l.photo.shading = true)
+                        }),
+                ),
+        )
 }
 
 /// «Densidad del levantamiento»: marks the triangles longer than the user's threshold, the
 /// zones with few points (F21-04). It marks, never fills or smooths (D4, D21).
-fn density_controls(s: &State) -> El {
-    let d = s.terrain_look.density;
-    let mut controls = col().gap(3.0).child(
-        row()
-            .gap(3.0)
-            .child(
-                chip("No", !d.shown)
-                    .key("densidad-no")
-                    .on_press(|s: &mut State| {
-                        s.change_terrain_look(|l, _| l.density.shown = false)
-                    }),
-            )
-            .child(
-                chip("Sí", d.shown)
-                    .key("densidad-si")
-                    .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.density.shown = true)),
-            ),
-    );
-    if d.shown {
-        controls = controls.child(stepper(
-            "Lado máximo",
-            format!("{} m", d.max_edge_m),
-            "densidad-lado",
-            |s, step| {
-                s.change_terrain_look(|l, _| {
-                    l.density.max_edge_m = step_through(
-                        &api::terreno::calidad::MAX_EDGE_STEPS_M,
-                        l.density.max_edge_m,
-                        step,
-                    )
-                })
-            },
-        ));
-    }
-    controls
+fn density_choice(s: &State) -> El {
+    let shown = s.terrain_look.density.shown;
+    row()
+        .gap(3.0)
+        .child(
+            chip("No", !shown)
+                .key("densidad-no")
+                .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.density.shown = false)),
+        )
+        .child(
+            chip("Sí", shown)
+                .key("densidad-si")
+                .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.density.shown = true)),
+        )
+}
+
+fn density_settings(s: &State) -> El {
+    stepper(
+        "Lado máximo",
+        format!("{} m", s.terrain_look.density.max_edge_m),
+        "densidad-lado",
+        |s, step| {
+            s.change_terrain_look(|l, _| {
+                l.density.max_edge_m = step_through(
+                    &api::terreno::calidad::MAX_EDGE_STEPS_M,
+                    l.density.max_edge_m,
+                    step,
+                )
+            })
+        },
+    )
 }
 
 /// «Curvas de nivel»: on or off, the interval, every how many an index line and its labels
 /// (F21-02). Presentation only (D21).
-fn contour_controls(s: &State) -> El {
+fn contour_choice(s: &State) -> El {
+    let shown = s.terrain_look.contours.shown;
+    row()
+        .gap(3.0)
+        .child(
+            chip("No", !shown)
+                .key("curvas-no")
+                .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.contours.shown = false)),
+        )
+        .child(
+            chip("Sí", shown)
+                .key("curvas-si")
+                .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.contours.shown = true)),
+        )
+}
+
+fn contour_settings(s: &State) -> El {
     let c = s.terrain_look.contours;
-    let mut controls = col().gap(3.0).child(
-        row()
-            .gap(3.0)
-            .child(
-                chip("No", !c.shown)
-                    .key("curvas-no")
-                    .on_press(|s: &mut State| {
-                        s.change_terrain_look(|l, _| l.contours.shown = false)
-                    }),
-            )
-            .child(
-                chip("Sí", c.shown)
-                    .key("curvas-si")
-                    .on_press(|s: &mut State| {
-                        s.change_terrain_look(|l, _| l.contours.shown = true)
-                    }),
-            ),
-    );
-    if c.shown {
-        controls = controls
-            .child(stepper(
-                "Intervalo",
-                format!("{} m", c.interval_m),
-                "curvas-intervalo",
-                |s, d| {
-                    s.change_terrain_look(|l, _| {
-                        l.contours.interval_m = step_through(
-                            &api::terreno::curvas::INTERVALS_M,
-                            l.contours.interval_m,
-                            d,
-                        )
-                    })
-                },
-            ))
-            .child(stepper(
-                "Maestra cada",
-                format!("{}", c.index_every),
-                "curvas-maestra",
-                |s, d| {
-                    s.change_terrain_look(|l, _| {
-                        l.contours.index_every = step_through(
-                            &api::terreno::curvas::INDEX_EVERY,
-                            l.contours.index_every,
-                            d,
-                        )
-                    })
-                },
-            ))
-            .child(
-                chip("Rótulos de cota", c.labels)
-                    .key("curvas-rotulos")
-                    .on_press(|s: &mut State| {
-                        s.change_terrain_look(|l, _| l.contours.labels = !l.contours.labels)
-                    }),
-            );
-    }
-    controls
+    col()
+        .gap(3.0)
+        .child(stepper(
+            "Intervalo",
+            format!("{} m", c.interval_m),
+            "curvas-intervalo",
+            |s, d| {
+                s.change_terrain_look(|l, _| {
+                    l.contours.interval_m =
+                        step_through(&api::terreno::curvas::INTERVALS_M, l.contours.interval_m, d)
+                })
+            },
+        ))
+        .child(stepper(
+            "Maestra cada",
+            format!("{}", c.index_every),
+            "curvas-maestra",
+            |s, d| {
+                s.change_terrain_look(|l, _| {
+                    l.contours.index_every = step_through(
+                        &api::terreno::curvas::INDEX_EVERY,
+                        l.contours.index_every,
+                        d,
+                    )
+                })
+            },
+        ))
+        .child(
+            chip("Rótulos de cota", c.labels)
+                .key("curvas-rotulos")
+                .on_press(|s: &mut State| {
+                    s.change_terrain_look(|l, _| l.contours.labels = !l.contours.labels)
+                }),
+        )
 }
 
 /// «Obras visibles»: the terrain left out around the works, so buried ones show (F21-09).
 /// Presentation only: heights, profile and `validar` stay (D4, D21).
-fn works_controls(s: &State) -> El {
+fn works_choice(s: &State) -> El {
     let mut scopes = row().gap(3.0);
     for scope in WorksVisible::ALL {
         scopes = scopes.child(
@@ -2650,25 +2746,25 @@ fn works_controls(s: &State) -> El {
                 .on_press(move |s: &mut State| s.choose_works_visible(scope)),
         );
     }
-    let mut controls = col().gap(3.0).child(scopes);
-    if s.works_visible != WorksVisible::None {
-        let mut styles = row().gap(3.0);
-        for style in WorksStyle::ALL {
-            styles = styles.child(
-                chip(style.label(), s.works_style == style)
-                    .key(format!("obras-{}", style.name()))
-                    .on_press(move |s: &mut State| s.choose_works_style(style)),
-            );
-        }
-        controls = controls.child(styles);
-        controls = controls.child(stepper(
-            "Margen",
-            format!("{:.1} m", s.works_margin_m),
-            "obras-margen",
-            |s, d| s.change_works_margin(0.5 * d),
-        ));
+    scopes
+}
+
+/// How the works window draws its edge, and how far round the works it reaches.
+fn works_settings(s: &State) -> El {
+    let mut styles = row().gap(3.0);
+    for style in WorksStyle::ALL {
+        styles = styles.child(
+            chip(style.label(), s.works_style == style)
+                .key(format!("obras-{}", style.name()))
+                .on_press(move |s: &mut State| s.choose_works_style(style)),
+        );
     }
-    controls
+    col().gap(3.0).child(styles).child(stepper(
+        "Margen",
+        format!("{:.1} m", s.works_margin_m),
+        "obras-margen",
+        |s, d| s.change_works_margin(0.5 * d),
+    ))
 }
 
 /// The legend over the view, bottom left: while the terrain shows, the ramp's heights from the top
@@ -2846,6 +2942,20 @@ fn ramp_legend(s: &State) -> Option<El> {
     Some(panel)
 }
 
+/// The ribbon's «Rendimiento» group: the detail in force, and under its «⌄» the adapter that
+/// draws, the levels and the manual override.
+fn performance_group(s: &State, kit: &rune_kit::Kit, layer: &mut Vec<El>) -> El {
+    ribbon::drop_down(
+        s,
+        kit,
+        layer,
+        "cinta-rendimiento",
+        Some(&format!("Detalle {}", s.detail.setting().label())),
+        "Rendimiento",
+        || performance_section(s),
+    )
+}
+
 /// «Rendimiento»: the adapter that draws and the terrain detail, with the manual override.
 fn performance_section(s: &State) -> El {
     let mut section = col().w(260.0).gap(4.0).child(
@@ -3003,15 +3113,16 @@ fn app_spec() -> AppSpec<State> {
             s.saver.set_waker(Arc::clone(&wake));
             wake_when_no_adapter_came(s, wake);
         }),
-        poll: Some(|s: &mut State, seconds: f64, _tx: &mut Tx| {
+        poll: Some(|s: &mut State, seconds: f64, tx: &mut Tx| {
             let saved = s.take_finished_save();
-            s.check_adapter(seconds) || saved
+            let followed = s.follow_selection_in_tree(tx);
+            s.check_adapter(seconds) || saved || followed
         }),
         on_key: Some(keyboard::on_key),
         scenes: snapshot_scenes::SCENES,
         fonts: &[INTER_REGULAR, INTER_MEDIUM, INTER_SEMIBOLD, PLEX_MONO],
         families: ("Inter", "IBM Plex Mono"),
-        ..AppSpec::new("Redes — visor 3D", (1280.0, 800.0), State::new, view)
+        ..AppSpec::new("Redes — visor 3D", WINDOW_SIZE, State::new, view)
     }
 }
 
@@ -4593,6 +4704,72 @@ mod tests {
         assert_eq!(
             st.geom.lock().unwrap().detail,
             detail::LEVELS[detail::F21_06_LEVEL]
+        );
+    }
+
+    fn laid_out(ribbon: ribbon::Ribbon, theme: look::Theme) -> rune::Runtime<State> {
+        let mut st = State::open(api::demos::cadena().unwrap(), None, None);
+        st.ribbon = ribbon;
+        st.theme = Some(theme);
+        st.sel = Some("PZ-302".into());
+        st.rebuild();
+        let mut rt = rune::Runtime::new(
+            st,
+            view,
+            WINDOW_SIZE,
+            rune::Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        rt.frame(0.0);
+        rt.frame(1.0);
+        rt
+    }
+
+    /// F18-14e: a capture is the first frame, drawn before `on_layout` reports the canvas: the
+    /// first canvas is where the layout puts it, ribbon open or folded.
+    #[test]
+    fn the_first_canvas_is_the_laid_out_one() {
+        for open in [true, false] {
+            let ribbon = ribbon::Ribbon {
+                open,
+                ..ribbon::Ribbon::default()
+            };
+            let rt = laid_out(ribbon, look::Theme::Dark);
+            let (drawn, _) = rt.presented("plano3d").unwrap();
+            let guess = first_canvas(ribbon);
+            for k in 0..4 {
+                assert!(
+                    (drawn[k] - guess[k]).abs() < 0.5,
+                    "open {open}: guessed {guess:?}, laid out {drawn:?}"
+                );
+            }
+            assert_eq!(rt.state.canvas_rect, drawn);
+        }
+    }
+
+    /// F18-14c: in the light theme what is drawn over the view (still dark) keeps the dark theme's
+    /// ink: the legend and the labels read on their dark plates.
+    #[test]
+    fn the_view_keeps_the_dark_ink_in_the_light_theme() {
+        let rt = laid_out(ribbon::Ribbon::default(), look::Theme::Light);
+        let dark = look::Look::new(look::Theme::Dark);
+        let elements = rt.elements();
+        let ink_of = |words: &str| {
+            elements
+                .iter()
+                .find(|e| e.text.as_deref() == Some(words))
+                .and_then(|e| e.text_color)
+                .unwrap_or_else(|| panic!("«{words}» drawn"))
+        };
+        assert_eq!(ink_of("Cota del terreno"), dark.muted);
+        assert_eq!(ink_of("Planta"), dark.ink, "the glass bar too");
+        let light = look::Look::new(look::Theme::Light);
+        assert_eq!(
+            ink_of("Capas".to_uppercase().as_str()),
+            light.faint,
+            "the panels follow the theme"
         );
     }
 }
