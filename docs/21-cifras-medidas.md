@@ -1230,6 +1230,51 @@ solo se enciende en una tarjeta dedicada, y en una integrada hay que pedirla con
 La órbita del banco no lleva luz (13,9 ms de mediana en la AMD y 3,0 ms en la NVIDIA en esta
 pasada); en la segunda pasada de cada tarjeta solo se leyó el par de 1280 × 800.
 
+### 4.37 Ranuras de la ortofoto en una vista cercana de montaña (F21-03m)
+
+La hoja real de §4.35 (`NV-D4c-F4`: MDT de 3 m, 3 942–4 435 m, y foto de 0,30 m/px, el mismo
+archivo de teselas de §4.33) y la cadena con foto sintética de 0,30 m/px, release, 09/12, con el
+número de ranuras forzado por una instrumentación temporal que no quedó en el código (las teselas
+que pediría la selección sin tope salen de la misma `select_photo_tiles` con un tope enorme).
+Capturas `--snap` a 2560 × 1600 (escala 2) en la NVIDIA RTX 3060 Laptop. «Visibles» son las
+teselas elegidas que la cámara ve, por nivel (0 = 0,30 m/px, 1 = 0,60, 2 = 1,2, 3 = 2,4); «lo más
+grueso a la vista» es el nivel más grueso entre ellas: las laderas y crestas del fondo.
+
+| Vista | ranuras | MB de GPU | elegidas | visibles (0 / 1 / 2 / 3) | lo más grueso a la vista | captura |
+|---|---:|---:|---:|---|---:|---:|
+| hoja, `terreno-cerca` (400 m) | 91 (antes) | 31,8 | 88 | 29 / 19 / 7 / 3 | 2,4 m/px | 4,4 s |
+| | 128 | 44,7 | 127 | 59 / 14 / 18 / 0 | 1,2 m/px | 3,7 s |
+| | 192 | 67,0 | 190 | 98 / 37 / 8 / 0 | 1,2 m/px | 3,6 s |
+| | **256 (después)** | **89,3** | **235** | **123 / 60 / 0 / 0** | **0,60 m/px** | 3,8 s |
+| | sin tope | — | 235 | 123 / 60 / 0 / 0 | 0,60 m/px | — |
+| cadena, `VL-002` a 400 m | 91 | 31,8 | 90 | 25 / 19 / 7 / 2 (+1 de 4,8 m/px) | 4,8 m/px | 4,9 s |
+| | 128 / 192 | 44,7 / 67,0 | 126 / 189 | 53 / 15 / 14 / 4 · 99 / 26 / 16 / 2 | 2,4 m/px | 4,5 / 4,6 s |
+| | **256** | **89,3** | **252** | **125 / 62 / 10 / 0** | **1,2 m/px** | 4,8 s |
+| | sin tope | — | 252 | 125 / 62 / 10 / 0 | 1,2 m/px | — |
+| cadena, `VL-002` a 60 m | 91 | 31,8 | 90 | 25 / 19 / 9 / 3 | 2,4 m/px | 4,3 s |
+| | 192 | 67,0 | 189 | 89 / 39 / 7 / 0 | 1,2 m/px | 4,8 s |
+| | **256** | **89,3** | **195** | **93 / 42 / 6 / 0** | **1,2 m/px** | 4,3 s |
+
+Con 256 ranuras la selección cabe entera en las tres vistas (lo que pediría sin tope). Más allá de
+256 no se puede con los límites de Rune: `max_texture_array_layers` es 256 (`using_resolution` solo
+copia las dimensiones del adaptador). El tiempo de la captura no depende de las ranuras (la lectura
+de las teselas manda: 3,6–4,9 s con la máquina libre).
+
+**Tiempo de cuadro** (`--banco-terreno gpu --proyecto <hoja> --cerca 8`, la órbita de 120 cuadros
+ocho veces más cerca que la vista de toda la hoja, 1280 × 800 sin luz; mediana · p95 en ms, teselas residentes por
+nivel al final):
+
+| Adaptador | 91 ranuras | 256 ranuras |
+|---|---|---|
+| NVIDIA RTX 3060 Laptop | 0,92 · 1,91 (21 / 35 / 22 / 12) | 1,02 · 2,03 (101 / 102 / 40 / 12) |
+| AMD Radeon integrada | 1,89 · 3,76 (28 / 26 / 24 / 12) | 1,19 · 2,55 (100 / 104 / 39 / 12) |
+| WARP (30 cuadros) | 190 · 367 | 178 · 392 |
+
+En la NVIDIA 128 y 192 dan 1,14 y 1,09 ms; con la vista de toda la hoja (`--cerca 1`) la selección
+pide 16–22 teselas y las ranuras no se usan (1,07 ms con 91, 1,21 con 256). Las diferencias son
+ruido de la órbita (las teselas siguen llegando 6 por cuadro mientras la cámara gira); la RAM pico
+del proceso sube de 499 a 526 MB. Decisión D93.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

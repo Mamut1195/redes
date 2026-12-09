@@ -287,11 +287,13 @@ pub const SLOT_BYTES: u64 = {
     4 * (side * side + (side / 2) * (side / 2) + (side / 4) * (side / 4))
 };
 
-/// Slots the photo keeps on the GPU: a quarter of the terrain's tile cache for a device whose
-/// largest buffer is `max_buffer_size` (64 MB to 256 MB, so 43 to 172 slots), within the array
-/// layers it allows.
+/// Slots the photo keeps on the GPU: as many bytes as the terrain's tile cache for a device whose
+/// largest buffer is `max_buffer_size` (64 MB to 256 MB, so 183 to 733 slots), within the array
+/// layers it allows: 256 with Rune's limits, 89 MB. A quarter of the cache (91 slots) left the
+/// far slopes of a close mountain view at 2.4 m/px where the delivered 0.30 m/px asked for 235
+/// tiles; more slots did not slow the frame (F21-03m, D93, docs/21 §4.37).
 pub fn photo_slots(max_buffer_size: u64, max_layers: u32) -> usize {
-    let budget = crate::terrain_tiles::tile_cache_budget(max_buffer_size) / 4;
+    let budget = crate::terrain_tiles::tile_cache_budget(max_buffer_size);
     ((budget / SLOT_BYTES) as usize).clamp(8, max_layers.max(8) as usize)
 }
 

@@ -331,10 +331,18 @@ fn the_photo_view_counts_device_pixels() {
 }
 
 #[test]
-fn the_photo_takes_a_quarter_of_the_terrain_cache_within_the_layers() {
+fn the_photo_takes_as_much_as_the_terrain_cache_within_the_layers() {
     const MB: u64 = 1 << 20;
-    assert_eq!(photo_slots(0, 256), (16 * MB / SLOT_BYTES) as usize);
-    assert_eq!(photo_slots(u64::MAX, 2048), (64 * MB / SLOT_BYTES) as usize);
+    assert_eq!(photo_slots(0, 2048), (64 * MB / SLOT_BYTES) as usize);
+    assert_eq!(
+        photo_slots(u64::MAX, 2048),
+        (256 * MB / SLOT_BYTES) as usize
+    );
+    assert_eq!(
+        photo_slots(256 * MB, 256),
+        256,
+        "Rune's device: every layer, the 235 tiles a close mountain view asks for (F21-03m)"
+    );
     assert_eq!(
         photo_slots(u64::MAX, 100),
         100,

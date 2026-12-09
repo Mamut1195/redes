@@ -571,8 +571,10 @@ que sin ella, y el DXF no la lleva (`redes-cli/tests/ortofoto.rs` lo comprueba c
   264 × 264 con dos mips (132 y 66) y un índice `R32Uint` con una celda por tesela del nivel 0 que
   dice `ranura | nivel << 16` de quien la dibuja: la elegida si ya está en la GPU, si no su
   antecesora residente más cercana (la raíz queda fija): lo grueso se queda hasta que llega lo fino,
-  sin huecos ni saltos. Ranuras: un cuarto de la caché de teselas del terreno (`photo_slots`: 43 a
-  172, ≤ capas del dispositivo), LRU por frame en que se dibujaron (las antecesoras que suplen ceden
+  sin huecos ni saltos. Ranuras: tantos bytes como la caché de teselas del terreno, dentro de las
+  capas del dispositivo (`photo_slots`: 256 ranuras, 89 MB, con los límites de Rune; **F21-03m**,
+  D93: con un cuarto, 91 ranuras, una vista cercana de montaña dejaba las laderas lejanas a 2,4 m/px
+  y pedía 235 teselas; más ranuras no cambian el tiempo de cuadro, docs/21 §4.37), LRU por frame en que se dibujaron (las antecesoras que suplen ceden
   la ranura a una elegida que llega). Dos hilos leen y reducen teselas (12 en camino), se suben 6 por
   frame en el orden de carga (niveles gruesos primero, luego pivote); `--snap` las lee todas antes
   del frame. Los *pipelines* de terreno (`fs_terrain`, `_cut`, `_window`) llevan el grupo 1 de la

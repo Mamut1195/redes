@@ -455,6 +455,13 @@ Traspaso del 29/11/2026:
   emborronaba el píxel entregado (`crisp_texel`). Sin remuestrear la foto ni tocar su archivo.
   Cifras en docs/21 §4.35; capturas en `out/f21-03k/`. Ticket nuevo F21-03m (las 91 ranuras se
   llenan en esa vista).
+- **F21-03m hecho (09/12, D93 pendiente de ratificar, capturas pendientes del consejo).** Medido
+  con la hoja real y la cadena: sin tope la selección pide 235 y 252 teselas, y con las 91 ranuras
+  de antes las laderas del fondo quedaban a 2,4 m/px (4,8 en la cadena). La foto toma ahora tantos
+  bytes como la caché del terreno dentro de las capas del dispositivo (`photo_slots`): 256 ranuras,
+  89 MB, el tope de capas de Rune; caben las dos selecciones enteras y lo más grueso a la vista
+  queda a 0,60 m/px (1,2 en la cadena). El cuadro no cambia en NVIDIA, AMD integrada ni WARP.
+  Cifras en docs/21 §4.37; capturas en `out/f21-03m/`.
 - **Lote F21 del 09/12 (núcleo y CLI).** F21-03g: la foto en WGS 84 sobre un proyecto SIRGAS 2000
   (UTM 17S) entra sin remuestrear (la hoja real: 3,2·10⁻⁵ px, mismas teselas que en 32717, pico 404 MB,
   docs/21 §4.33). F21-03i: el `.redes` guarda de cada entrega solo el nombre de su archivo, en

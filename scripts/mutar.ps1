@@ -3208,6 +3208,22 @@ $mutaciones = @(
         Que = "contar un triángulo solo en la primera fila de teselas que toca (F21-03k)"
     }
     @{
+        Nombre = "ortofoto-un-cuarto-de-la-cache"
+        Archivo = "crates/redes-core/src/ortho_lod.rs"
+        Patron = 'tile_cache_budget\(max_buffer_size\);'
+        Reemplazo = 'tile_cache_budget(max_buffer_size) / 4;'
+        Prueba = "the_photo_takes_as_much_as_the_terrain_cache_within_the_layers"
+        Que = "volver a dar a la ortofoto un cuarto de la caché del terreno (91 ranuras): una vista cercana de montaña deja las laderas a 2,4 m/px (F21-03m)"
+    }
+    @{
+        Nombre = "ortofoto-sin-tope-de-capas"
+        Archivo = "crates/redes-core/src/ortho_lod.rs"
+        Patron = '\.clamp\(8, max_layers\.max\(8\) as usize\)'
+        Reemplazo = '.max(8)'
+        Prueba = "the_photo_takes_as_much_as_the_terrain_cache_within_the_layers"
+        Que = "pedir más ranuras de la ortofoto que capas tiene el dispositivo (F21-03m)"
+    }
+    @{
         Nombre = "ortofoto-alturas-sin-juntar-hijas"
         Archivo = "crates/redes-core/src/ortho_lod.rs"
         Patron = '\*cell = Some\(join\(\*cell, range\)\);'
