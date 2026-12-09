@@ -89,6 +89,11 @@ Ofrece `--sin-terrazas` al usuario cuando `W_TOPO_TERRAZAS` cuente muchos trián
 **no lo pongas por tu cuenta**. Con `--agregar` la unión se triangula de nuevo y vale lo que diga
 ese comando.
 
+Si las curvas llegan como `terreno` de un `redes.plan/1`, `importar plan` e `importar reimportar`
+aceptan el mismo `--sin-terrazas` (F21-08c): el sobre lo dice en `sin_terrazas` (en `reimportar`,
+`importacion.sin_terrazas`) y `fuentes` lo guarda igual. Ese `terreno` no lleva líneas de quiebre:
+si las curvas importan como restricción, mejor una `redes.topografia/1` aparte.
+
 ## 5. Preguntar (en un solo mensaje, con tu propuesta)
 
 - **Intervalo** de las curvas (1 m, 2 m, 5 m) y cada cuánto va la maestra; las cotas que no caen

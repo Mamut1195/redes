@@ -114,6 +114,112 @@ fn without_terraces_the_flips_are_reported_and_kept_in_the_sources() {
     );
 }
 
+/// A `redes.plan/1` whose `terreno` is the fixture's contour points, with one manhole.
+fn contour_plan(dir: &Path, name: &str) -> PathBuf {
+    let survey: Value = serde_json::from_str(
+        &std::fs::read_to_string(fixtures().join("curvas_civil3d.topografia.json")).unwrap(),
+    )
+    .unwrap();
+    let points = survey["puntos"].as_array().unwrap();
+    let terreno: Vec<Value> = points
+        .iter()
+        .map(|p| serde_json::json!([p["e"], p["n"], p["z"]]))
+        .collect();
+    let (e, n) = (&points[0]["e"], &points[0]["n"]);
+    let plan = serde_json::json!({
+        "schema": "redes.plan/1",
+        "proyecto": { "nombre": "curvas", "crs": "EPSG:32717" },
+        "objetos": [{ "tipo": "nodo", "codigo": "P1", "familia": "saneamiento.pozo",
+                      "e": e, "n": n, "cota": 2480.0 }],
+        "terreno": terreno
+    });
+    let path = dir.join(name);
+    std::fs::write(&path, plan.to_string()).unwrap();
+    path
+}
+
+/// F21-08c: a plan delivery with contour terrain flips its false terraces on `importar plan` and
+/// on `reimportar` with `--sin-terrazas`, in the envelope, in the quality report and in the
+/// project's sources; without the flag the terraces are only warned.
+#[test]
+fn a_reimported_plan_flips_its_terraces_when_asked() {
+    let d = scratch_dir("reimportar-sin-terrazas");
+    let project = d.join("p.redes").to_str().unwrap().to_string();
+    let (code, j) = run(
+        &[
+            "proyecto",
+            "nuevo",
+            "--nombre",
+            "curvas",
+            "--crs",
+            "EPSG:32717",
+            "--salida",
+            &project,
+        ],
+        &d,
+    );
+    assert_eq!(code, 0, "{j}");
+    let plan = contour_plan(&d, "plan.json");
+    let plan = plan.to_str().unwrap();
+    let (code, j) = run(
+        &[
+            "-p",
+            &project,
+            "importar",
+            "plan",
+            "--archivo",
+            plan,
+            "--sin-terrazas",
+        ],
+        &d,
+    );
+    assert_eq!(code, 0, "{j}");
+    let flips = &j["data"]["sin_terrazas"];
+    assert!(flips["aristas_volteadas"].as_u64().unwrap() > 0, "{j}");
+
+    let (code, j) = run(
+        &["-p", &project, "importar", "reimportar", "--archivo", plan],
+        &d,
+    );
+    assert_eq!(code, 0, "{j}");
+    let terraces = j["data"]["calidad"]["terrazas"]["total"].as_u64().unwrap();
+    assert!(warning(&j, "W_TOPO_TERRAZAS").is_some(), "{j}");
+    assert_eq!(j["data"]["importacion"]["sin_terrazas"], Value::Null, "{j}");
+
+    let (code, j) = run(
+        &[
+            "-p",
+            &project,
+            "importar",
+            "reimportar",
+            "--archivo",
+            plan,
+            "--sin-terrazas",
+        ],
+        &d,
+    );
+    assert_eq!(code, 0, "{j}");
+    let flips = &j["data"]["importacion"]["sin_terrazas"];
+    let before = flips["triangulos_planos_antes"].as_u64().unwrap();
+    let after = flips["triangulos_planos_despues"].as_u64().unwrap();
+    assert_eq!(before, terraces, "{flips}");
+    assert!(after < before, "{flips}");
+    assert_eq!(j["data"]["calidad"]["terrazas"]["total"], after, "{j}");
+
+    let saved: Value = serde_json::from_str(&std::fs::read_to_string(&project).unwrap()).unwrap();
+    let source = saved["fuentes"].as_array().unwrap().last().unwrap().clone();
+    assert!(
+        source["triangulacion"]
+            .as_str()
+            .is_some_and(|s| s.starts_with("sin terrazas (--sin-terrazas)")),
+        "{source}"
+    );
+    let journal = saved["journal"].as_array().unwrap();
+    let last = &journal.last().unwrap()["comando"];
+    assert_eq!(last["op"], "reimportar", "{last}");
+    assert_eq!(last["sin_terrazas"], true, "{last}");
+}
+
 /// A polyline of the DXF: its layer and its vertices (E, N, elevation).
 type Polyline = (String, Vec<[f64; 3]>);
 /// A TEXT of the DXF: insertion E, N and the text.

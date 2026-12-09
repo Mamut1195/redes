@@ -375,6 +375,7 @@ fn import_network(p: &mut Project, o: &Options) -> Result<(), String> {
     let comando = api::Comando::ImportarPlan {
         archivo: api::ImportedFile::at(o.network_path().to_string_lossy()),
         crs: Default::default(),
+        sin_terrazas: false,
     };
     api::aplicar_con(p, comando, &api::FuentesDisco)
         .map(|_| ())

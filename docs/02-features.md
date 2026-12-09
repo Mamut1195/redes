@@ -223,7 +223,7 @@ presentación: no cambia ningún dato, ni el DXF, ni las cantidades.
 | **Varias superficies** con nombre (existente, proyectada…), cada una con su archivo; una es la **de referencia** (cotas, `validar`, rasante del perfil, sombreado, curvas, densidad y ortofoto); añadir puntos a una superficie sin reemplazarla; las otras se ven translúcidas en su color y como líneas del perfil | usuario (consejo 3-0 ratificado) | `redes importar topografia --superficie <nombre> [--agregar]`, `redes superficie listar\|referencia --nombre N\|quitar --nombre N`; panel **Terreno → Superficies** (visible/oculta, **Referencia**); `--superficies-ocultas` en capturas | no compara superficies: sin diferencias, volúmenes, corte ni relleno (D4); `E_SUPERFICIE_NO_EXISTE`, `E_SUPERFICIE_NOMBRE`, `E_SUPERFICIE_AMBIGUA`, `E_SUPERFICIE_AGREGAR`; sin referencia → `W_SUPERFICIE_SIN_REFERENCIA` y ninguna cota del terreno; visibilidad no guardada (F21-07b); elegir la referencia aún no se deshace (D46 P7) | F21-07, D21 |
 | **Datum vertical entre superficies** | usuario (D37 ratificada) | automático en `importar topografia` | una superficie con otro datum que otra del proyecto (o sin declarar frente a una declarada) **entra** con `W_DATUM_SUPERFICIES` (uno por cada otra); contra la red, el terreno del plan o la superficie a la que se agrega, `E_DATUM`; Redes no convierte cotas (D29) | D29, D37 (a), RD-T1 |
 | **Vista suavizada**: de cerca, los triángulos largos se dibujan curvos (PN solo en altura) pasando por los puntos levantados, con quiebres vivos, rotulada en la leyenda | usuario (consejo 2-1 ratificado) | panel **Terreno** → **Vista suavizada**; `vista_terreno.suavizado`; `--suavizado` | solo presentación: cotas, perfil, `validar`, cantidades, salidas, curvas y Densidad leen el TIN levantado; desvío ≤ mín(5 % del lado; 2 m); solo en la vista GPU (F21-05b); hoja que no cabe (F21-05d) | F21-05, D21 |
-| **Curvas de nivel como entrada**: un DXF de curvas entra como `redes.topografia/1` que escribe el agente (puntos `quiebre` a la cota de cada curva, densificados, una línea de quiebre por curva); las terrazas falsas se avisan y se pueden voltear | usuario (consejo 3-0 ratificado) | skill `redes-ingesta` ([referencia](../skills/redes-ingesta/references/curvas.md)) y `redes importar topografia [--sin-terrazas]` | la app no lee curvas (D5); `--sin-terrazas` no mueve puntos pero cambia la interpolación y queda en `fuentes`; terrazas solo en el sobre (F21-08b); no al reimportar (F21-08c) | F21-08, D21 |
+| **Curvas de nivel como entrada**: un DXF de curvas entra como `redes.topografia/1` que escribe el agente (puntos `quiebre` a la cota de cada curva, densificados, una línea de quiebre por curva); las terrazas falsas se avisan y se pueden voltear | usuario (consejo 3-0 ratificado) | skill `redes-ingesta` ([referencia](../skills/redes-ingesta/references/curvas.md)) y `redes importar topografia [--sin-terrazas]`; el `terreno` de un plan con `importar plan` o `reimportar --sin-terrazas` (F21-08c) | la app no lee curvas (D5); `--sin-terrazas` no mueve puntos pero cambia la interpolación y queda en `fuentes`; terrazas solo en el sobre (F21-08b) | F21-08, F21-08c, D21 |
 
 ## 10. Coordenadas
 
@@ -287,12 +287,12 @@ Opciones obligatorias en **negrita**.
 | `proyecto info` | resumen, fuentes con CRS, reproyección y época | — |
 | `proyecto diff` | comparar entregas | **`--a`**, **`--b`**, `--tolerancia-pos`, `--solo`, `--salida` |
 | `proyecto aprobar` | cerrar la revisión | sin pendientes (`E_STATE_PENDING`) ni observados (`E_STATE_OBSERVED`) |
-| `importar plan` | plan `redes.plan/1` | **`--archivo`**, `--crs`, `--transformacion`, `--epoca` |
+| `importar plan` | plan `redes.plan/1` | **`--archivo`**, `--crs`, `--transformacion`, `--epoca`, `--sin-terrazas` (F21-08c) |
 | `importar dxf` | DXF de Redes | **`--archivo`**, `--crs`, `--transformacion`, `--epoca` |
 | `importar topografia` | `redes.topografia/1` o nube LAS | **`--archivo`**, `--crs`, `--transformacion`, `--epoca`, `--superficie`, `--agregar`, `--lado-max`, `--espiga`, `--tolerancia-planta`, `--celda-densidad`, `--sin-terrazas`; solo LAS: `--clases`, `--paso`, `--paso-mas-bajo`, `--sin-solape`, `--datum-vertical` |
 | `importar ortofoto` | ortofoto (PNG/JPEG + world file, GeoTIFF) | **`--archivo`**, `--world`, `--crs`, `--transformacion`, `--epoca` |
 | `importar catalogo` | `redes.catalogo/1` | **`--archivo`**, **`--red`**, `--zona`, `--tramos` |
-| `importar reimportar` | entrega nueva sin perder la revisión | **`--archivo`**, `--formato`, `--aceptar-bajas`, `--tolerancia-pos`, `--crs`, `--transformacion`, `--epoca`, `--lado-max`, `--espiga`, `--tolerancia-planta`, `--celda-densidad` |
+| `importar reimportar` | entrega nueva sin perder la revisión | **`--archivo`**, `--formato`, `--aceptar-bajas`, `--tolerancia-pos`, `--crs`, `--transformacion`, `--epoca`, `--lado-max`, `--espiga`, `--tolerancia-planta`, `--celda-densidad`, `--sin-terrazas` (F21-08c) |
 | `objeto lista` | objetos y su estado | `--familia`, `--estado` |
 | `objeto aprobar` | aprobar | **`--codigo`**, `--cerrar-todas "texto"` (con observaciones abiertas; si no, `E_STATE_OBS_ABIERTAS`) |
 | `objeto observar` | añadir observación | **`--codigo`**, `--texto`, `--ubicacion E,N,Z` |
@@ -431,8 +431,8 @@ giro) en [docs/22](22-decisiones.md).
 | Capturas | `validar --vista perfil` sin hallazgos; escenas cercanas y redes realistas en capturas | RD-I8b, F21-05e, F21-06k, F21-06l, F21-06m |
 | Salida | DXF abierto en un CAD real | F18-09 |
 | Biblioteca | codos y tees en la cadena demo; recetas de PTAR que faltan (FAFA, Imhoff, filtro percolador; el séptico tiene receta desde el 09/12 pero ninguna red demo lo trae) | F20-13b, F20-07b |
-| Terreno | LAZ nativo; `--sin-terrazas` a 20 M en 6 GB; pirámide sin pico; bordes sin suelo y dos nubes en una superficie; teselas en toda la órbita | F21-06g, F21-06e, F21-06f, F21-06h, F21-06i, F21-06j |
-| Terreno | terrazas en la vista y al reimportar; vista suavizada en el pintor y hoja que no cabe; ortofoto en el pintor, fundido, de cerca, procedencia repetida | F21-08b, F21-08c, F21-05b…d, F21-03c…f, F21-03h, F21-03k, F21-03l |
+| Terreno | LAZ nativo; medir `--sin-terrazas` a 20 M con curvas; pirámide sin pico; bordes sin suelo y dos nubes en una superficie; teselas en toda la órbita | F21-06g, F21-06e, F21-06f, F21-06h, F21-06i, F21-06j |
+| Terreno | terrazas en la vista; vista suavizada en el pintor y hoja que no cabe; ortofoto en el pintor, fundido, de cerca, procedencia repetida | F21-08b, F21-05b…d, F21-03c…f, F21-03h, F21-03k, F21-03l |
 | Terreno | varias superficies: visibilidad guardada, sombreado y curvas en otra superficie, manchas, RAM, pintor; leyenda que no tape | F21-07b…i, F21-04c, F21-14 |
 | Coordenadas | verificar TMQ; área de los orígenes MAGNA-SIRGAS y geográficos | F21-10b, RD-T4b |
 | Release | fixtures reales, cobertura, CI de publicación, instalador, CHANGELOG, licencias; dos proyectos vitrina | F16, F16-14 |

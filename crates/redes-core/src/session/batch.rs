@@ -375,6 +375,7 @@ mod tests {
             vec![Comando::ImportarPlan {
                 archivo: crate::base::ImportedFile::at("falta.json"),
                 crs: Default::default(),
+                sin_terrazas: false,
             }],
             &FuentesMemoria::new(),
         )

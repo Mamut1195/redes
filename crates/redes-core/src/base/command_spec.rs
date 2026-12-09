@@ -96,7 +96,11 @@ pub const COMMAND_SPECS: &[CommandSpec] = &[
     CommandSpec {
         op: "importar_plan",
         description: "importa una entrega redes.plan/1 (redes importar plan)",
-        fields: &[required("archivo", FILE), optional("crs", CRS)],
+        fields: &[
+            required("archivo", FILE),
+            optional("crs", CRS),
+            optional("sin_terrazas", BOOL),
+        ],
     },
     CommandSpec {
         op: "importar_dxf",
@@ -155,6 +159,7 @@ pub const COMMAND_SPECS: &[CommandSpec] = &[
             required("tolerancia_pos", METRES),
             required("tolerancia_cota", METRES),
             optional("crs", CRS),
+            optional("sin_terrazas", BOOL),
         ],
     },
     CommandSpec {

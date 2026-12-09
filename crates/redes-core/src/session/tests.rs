@@ -525,6 +525,7 @@ fn import_plan(archivo: ImportedFile) -> Comando {
     Comando::ImportarPlan {
         archivo,
         crs: SourceCrs::default(),
+        sin_terrazas: false,
     }
 }
 
@@ -560,6 +561,7 @@ fn reimport(archivo: ImportedFile) -> Comando {
         tolerancia_pos: 0.01,
         tolerancia_cota: 0.01,
         crs: SourceCrs::default(),
+        sin_terrazas: false,
     }
 }
 
@@ -834,6 +836,7 @@ fn a_reimport_with_a_negative_or_missing_tolerance_is_refused() {
             tolerancia_pos: pos,
             tolerancia_cota: cota,
             crs: SourceCrs::default(),
+            sin_terrazas: false,
         };
         let err = aplicar_con(&mut p, comando, &plan).unwrap_err();
         assert_eq!(err.code(), ErrorCode::ArgInvalid, "{err}");

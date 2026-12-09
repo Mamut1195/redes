@@ -109,9 +109,17 @@ fn read_into(
     fuentes: &dyn Fuentes,
 ) -> Result<InformeImportacion, RedesError> {
     Ok(match comando {
-        Comando::ImportarPlan { archivo, crs } => InformeImportacion::Plan(
-            ingest::import_plan_from(p, fuentes, Path::new(&archivo.path), crs)?,
-        ),
+        Comando::ImportarPlan {
+            archivo,
+            crs,
+            sin_terrazas,
+        } => InformeImportacion::Plan(ingest::import_plan_flipping(
+            p,
+            fuentes,
+            Path::new(&archivo.path),
+            crs,
+            *sin_terrazas,
+        )?),
         Comando::ImportarDxf { archivo, crs } => InformeImportacion::Dxf(ingest::import_dxf_from(
             p,
             fuentes,
@@ -184,6 +192,7 @@ fn read_into(
             tolerancia_pos,
             tolerancia_cota,
             crs,
+            sin_terrazas,
         } => InformeImportacion::Reimportar(Box::new(reimport(
             p,
             fuentes,
@@ -193,7 +202,10 @@ fn read_into(
                 position: *tolerancia_pos,
                 height: *tolerancia_cota,
             },
-            *aceptar_bajas,
+            ReimportChoices {
+                accept_removals: *aceptar_bajas,
+                flip_terraces: *sin_terrazas,
+            },
             crs,
         )?)),
         _ => {
@@ -227,13 +239,20 @@ struct Tolerances {
     height: f64,
 }
 
+/// What the user chose for a reimport: losing the review of removed objects, and flipping the
+/// false terraces of the terrain the delivery brings (F21-08c).
+struct ReimportChoices {
+    accept_removals: bool,
+    flip_terraces: bool,
+}
+
 fn reimport(
     p: &mut Project,
     fuentes: &dyn Fuentes,
     path: &Path,
     format: reimportar::Formato,
     tolerances: Tolerances,
-    accept_removals: bool,
+    choices: ReimportChoices,
     crs: &SourceCrs,
 ) -> Result<reimportar::Informe, RedesError> {
     for (flag, v) in [
@@ -249,8 +268,16 @@ fn reimport(
         tolerancia_cota: tolerances.height,
         ..diff::Opciones::default()
     };
-    let prepared = reimportar::preparar(p, fuentes, path, format, &options, crs)?;
-    if let Some(e) = prepared.informe.bloqueo(accept_removals) {
+    let prepared = reimportar::preparar(
+        p,
+        fuentes,
+        path,
+        format,
+        &options,
+        crs,
+        choices.flip_terraces,
+    )?;
+    if let Some(e) = prepared.informe.bloqueo(choices.accept_removals) {
         return Err(e);
     }
     Ok(prepared.aplicar(p))

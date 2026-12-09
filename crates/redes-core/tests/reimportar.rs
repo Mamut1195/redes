@@ -29,6 +29,7 @@ fn reimportar(
         tolerancia_pos: opciones.tolerancia_pos,
         tolerancia_cota: opciones.tolerancia_cota,
         crs: Default::default(),
+        sin_terrazas: false,
     };
     match redes_core::api::aplicar_con(p, comando, fuentes)?.informe {
         Some(redes_core::api::InformeImportacion::Reimportar(informe)) => Ok(*informe),
@@ -263,6 +264,7 @@ fn las_bajas_con_revision_no_se_pierden_en_silencio() {
         Formato::Plan,
         &Opciones::default(),
         &redes_core::ingest::SourceCrs::default(),
+        false,
     )
     .unwrap();
     let bajas: Vec<&str> = prep

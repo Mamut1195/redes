@@ -269,6 +269,7 @@ impl State {
             accept_removals,
             &api::diferencias::Opciones::default(),
             Default::default(),
+            false,
         );
         self.actions.refused_reimport = None;
         let before = std::sync::Arc::clone(&self.project);

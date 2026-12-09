@@ -767,6 +767,51 @@ lector de curvas**: entran por `importar topografia` como cualquier `redes.topog
   vértice con su cota, deja fuera la curva sin cota y no inventa cotas) y `calidad_topografia.rs`
   (`esquema` lista `W_TOPO_TERRAZAS` y `--sin-terrazas`). Capturas en `out/f21-08`.
 
+### F21-08c: `--sin-terrazas` en `importar plan` y `reimportar`
+
+Un `redes.plan/1` con `terreno` de curvas daba `W_TOPO_TERRAZAS` al reimportarlo y no había cómo
+voltearlas. Ahora `importar plan` e `importar reimportar` aceptan `--sin-terrazas`, con el mismo
+volteo que la topografía (`terrain_terraces::flip_flat_triangles`).
+
+- **Contrato.** `importar_plan` y `reimportar` ganan el campo opcional `sin_terrazas` (booleano,
+  fuera del JSON si es falso), como ya lo tenía `importar_topografia`: la lista de `op` no cambia y
+  cada comando de importación lleva lo que pide su orden (D55 b). `base::COMMAND_SPECS` lo publica
+  en `redes esquema` y un lote `redes aplicar --comandos` lo acepta.
+- **Orden.** El terreno del plan se triangula y se voltea **antes** de leer los nodos
+  (`ingest::import_plan_flipping`), así que un nodo sin `cota_terreno` la toma del TIN volteado; en
+  `reimportar`, la entrega se lee igual en su proyecto aparte (`reimportar::preparar`) y la
+  `calidad` del sobre cuenta lo que queda plano.
+- **Constancia.** El sobre dice lo hecho en `sin_terrazas` (`importar plan`) o en
+  `importacion.sin_terrazas` (`reimportar`), con planos antes y después y aristas volteadas; la
+  fuente del plan guarda `triangulacion` como la de la topografía, y el journal guarda
+  `sin_terrazas: true`.
+- **Pruebas.** `ingest::tests::a_plan_without_terraces_gives_its_nodes_the_flipped_ground` (el
+  nodo toma la cota del TIN volteado, la fuente lo dice) y con el binario
+  `redes-cli/tests/curvas_entrada.rs::a_reimported_plan_flips_its_terraces_when_asked` (las curvas
+  de la fixture como `terreno` de un plan: `importar plan --sin-terrazas`, `reimportar` sin y con la
+  opción, `calidad`, `fuentes` y journal).
+
+### F21-06e: `--sin-terrazas` sin el mapa de todas las aristas
+
+El volteo armaba un `HashMap` con cada arista del TIN y un `Vec` de triángulos por arista: a 20 M
+puntos (~60 M aristas) son unos 4 GB, más que el resto de la importación. Ahora solo guarda las
+aristas de los **triángulos planos** (`FlatEdges`): una lista ordenada de `[u32; 2]` con, por
+arista, sus dos triángulos en `u32` y si es restricción, que se busca por bisección. Basta con eso
+porque un volteo deja dos triángulos con otra cota, que nunca vuelven a ser planos ni se preguntan,
+y toda arista que tiene un triángulo que sigue plano ya era suya al empezar. Las restricciones
+también se miran solo en esas aristas (antes, un `HashSet` con todas).
+
+- **Memoria.** 17 bytes por arista de triángulo plano (clave, dos dueños y la marca) en vez de
+  unos 70 por arista del TIN (entrada del mapa más el `Vec` de cada una): a 20 M puntos (~40 M
+  triángulos) con un 10 % de planos, como mucho 12 M aristas, unos 200 MB en vez de ~4 GB. Es una
+  cifra por tamaño de las estructuras, no medida: el banco de 20 M no tiene la opción y su
+  levantamiento sintético no es de curvas de nivel (queda pendiente medirlo con un levantamiento de
+  curvas grande).
+- **Mismo TIN.** `the_compact_neighbourhood_flips_the_same_tin_as_the_map_of_every_edge` compara,
+  triángulo a triángulo, con el algoritmo de antes (copiado en la prueba) en las curvas de la fixture de F21-08 (246 planos,
+  237 volteos); `the_neighbourhood_holds_only_the_edges_of_the_flat_triangles` mira que
+  la vecindad guarde solo esas aristas, con sus dueños y sus restricciones.
+
 ### F21-06c: importar 20 M puntos en 6 GB
 
 `importar topografia` de un levantamiento de 20 M puntos pasaba de 9 GB (el pico estaba en la

@@ -30,6 +30,7 @@ pub fn reimport_plan(
         tolerancia_pos: opciones.tolerancia_pos,
         tolerancia_cota: opciones.tolerancia_cota,
         crs: Default::default(),
+        sin_terrazas: false,
     };
     match redes_core::api::aplicar_con(p, comando, &redes_core::api::FuentesDisco)?.informe {
         Some(redes_core::api::InformeImportacion::Reimportar(informe)) => Ok(*informe),

@@ -35,6 +35,11 @@ pub struct ReimportarArgs {
     /// Umbrales del informe de calidad del terreno, si la entrega trae puntos de terreno (F21-04).
     #[command(flatten)]
     pub calidad: crate::QualityArgs,
+    /// Voltea las aristas de los triángulos planos del `terreno` que trae la entrega (terrazas
+    /// falsas de curvas de nivel), como `importar topografia --sin-terrazas`: no mueve puntos y
+    /// queda en `fuentes` (F21-08c).
+    #[arg(long)]
+    pub sin_terrazas: bool,
 }
 
 fn falla(e: RedesError, pista: &str) -> Envelope {
@@ -73,6 +78,7 @@ pub fn ejecutar(p: &mut Project, a: &ReimportarArgs, dry: bool) -> Envelope {
         a.aceptar_bajas,
         &op,
         a.crs.source(),
+        a.sin_terrazas,
     );
     let informe = match crate::apply_import(p, comando).map(|e| e.informe) {
         Ok(Some(InformeImportacion::Reimportar(informe))) => informe,
@@ -113,7 +119,15 @@ fn removals_refused(
         refusal,
         "Revise `data.bajas` (trae su estado y sus observaciones). Si la baja es correcta, repita con `--aceptar-bajas`; si no, pida la entrega corregida.",
     );
-    match preparar(p, &FuentesDisco, &a.archivo, formato, op, &a.crs.source()) {
+    match preparar(
+        p,
+        &FuentesDisco,
+        &a.archivo,
+        formato,
+        op,
+        &a.crs.source(),
+        a.sin_terrazas,
+    ) {
         Ok(prep) => env.with_data(datos(&prep.informe, &a.archivo, dry, false, p)),
         Err(_) => env,
     }
@@ -169,6 +183,7 @@ fn datos(
             "nodos": r.nodos,
             "arcos": r.arcos,
             "puntos_terreno": r.puntos_terreno,
+            "sin_terrazas": r.sin_terrazas,
             "descartados": r.descartados,
             "avisos": r.avisos,
         },

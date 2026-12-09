@@ -153,6 +153,7 @@ pub fn reimport_command(
     aceptar_bajas: bool,
     op: &Opciones,
     crs: SourceCrs,
+    sin_terrazas: bool,
 ) -> Comando {
     Comando::Reimportar {
         archivo,
@@ -161,6 +162,7 @@ pub fn reimport_command(
         tolerancia_pos: op.tolerancia_pos,
         tolerancia_cota: op.tolerancia_cota,
         crs,
+        sin_terrazas,
     }
 }
 

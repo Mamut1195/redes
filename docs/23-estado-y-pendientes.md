@@ -379,7 +379,9 @@ Traspaso del 29/11/2026:
   `redes.topografia/1` y `redes.terreno/1` sin cambios. Banco de 20 M: importar 9,3 → 4,0 GB
   (86 → 61 s), CLI 4,1 GB; abrir y dibujar en la vista GPU 4,2 → 2,9 GB en AMD, NVIDIA y WARP.
   Cifras en docs/21 §4.26; captura en `out/f21-06c/`; decisiones del orquestador en D21.
-  **Falta:** F21-06e (`--sin-terrazas` a 20 M en 6 GB) y F21-06f (pirámide sin pico).
+  **Falta:** F21-06f (pirámide sin pico). F21-06e hecho en el código el 09/12 (el volteo de
+  terrazas guarda solo las aristas de los triángulos planos, mismo TIN; docs/16 §F21-06e), sin
+  medir a 20 M con un levantamiento de curvas.
 - **F21-08 hecho (03/12, pendiente de aprobar capturas por el usuario).** Curvas de nivel como
   entrada: las traduce el agente con `skills/redes-ingesta/references/curvas.md` (un punto
   `quiebre` por vértice a la cota de la curva, densificado a ≤ 5 m, una línea de quiebre por curva,
@@ -389,8 +391,9 @@ Traspaso del 29/11/2026:
   quiebres (`redes_core::terrain_terraces`), en el sobre (`sin_terrazas`) y en
   `fuentes[].triangulacion`. Fixture de Civil 3D inventada en
   `crates/redes-cli/tests/fixtures/curvas_civil3d/`: 246 planos → 9. Capturas en `out/f21-08/`;
-  decisiones del orquestador en D21. **Falta:** F21-08b (terrazas en la vista) y F21-08c
-  (`--sin-terrazas` al reimportar).
+  decisiones del orquestador en D21. F21-08c hecho el 09/12: `importar plan` y `reimportar`
+  aceptan `--sin-terrazas` para el `terreno` del plan (docs/16 §F21-08c). **Falta:** F21-08b
+  (terrazas en la vista).
 - **F21-07 hecho (03/12, pendiente de aprobar capturas por el usuario).** Varias superficies:
   cada una con nombre, su archivo de terreno y su pirámide (`redes_core::surfaces`,
   `redes.project/7`, demos regeneradas); la de referencia es la única que leen las cotas,

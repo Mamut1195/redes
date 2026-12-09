@@ -140,6 +140,7 @@ pub fn preparar(
     formato: Formato,
     tolerancias: &diff::Opciones,
     given: &ingest::SourceCrs,
+    flip_terraces: bool,
 ) -> Result<Preparado, RedesError> {
     // La entrega entra en un proyecto vacío con el CRS y el terreno del actual: el terreno da la
     // cota de terreno que el plan no declara, igual que en la primera importación. A project with
@@ -152,7 +153,9 @@ pub fn preparar(
         ..given.clone()
     };
     let importacion = match formato {
-        Formato::Plan => ingest::import_plan_from(&mut entrega, fuentes, archivo, &given)?,
+        Formato::Plan => {
+            ingest::import_plan_flipping(&mut entrega, fuentes, archivo, &given, flip_terraces)?
+        }
         Formato::Dxf => ingest::import_dxf_from(&mut entrega, fuentes, archivo, &given)?,
     };
     keep_library_presentation(p, &mut entrega);

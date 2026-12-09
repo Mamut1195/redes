@@ -29,6 +29,7 @@ use crate::model::{
 };
 use crate::sources::Fuentes;
 use crate::terrain::{SurfacePoint, Terrain, VerticalDatum};
+use crate::terrain_terraces::TerraceFlips;
 use crate::zone::Zone;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -52,6 +53,10 @@ pub struct ImportReport {
     /// [`EPOCH_MIX`] warnings: the delivery's epoch against the project's (RD-T10).
     #[serde(skip)]
     pub epoch_warnings: Vec<String>,
+    /// What `--sin-terrazas` did to the terrain the plan brought (F21-08c); `None` when it was
+    /// not asked or the plan brought no terrain.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sin_terrazas: Option<TerraceFlips>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1012,8 +1017,20 @@ pub fn import_plan_from(
     path: &Path,
     given: &SourceCrs,
 ) -> Result<ImportReport, RedesError> {
+    import_plan_flipping(p, fuentes, path, given, false)
+}
+
+/// [`import_plan_from`] that, with `flip_terraces`, flips the false terraces of the terrain the
+/// plan brings before its nodes read their ground height from it (`--sin-terrazas`, F21-08c).
+pub fn import_plan_flipping(
+    p: &mut Project,
+    fuentes: &dyn Fuentes,
+    path: &Path,
+    given: &SourceCrs,
+    flip_terraces: bool,
+) -> Result<ImportReport, RedesError> {
     let text = fuentes.leer_texto(path)?;
-    import_plan_text(p, fuentes, &text, path, given)
+    import_plan_all_or_nothing(p, fuentes, &text, path, given, flip_terraces)
 }
 
 /// [`import_plan_from`] of a plan already read (F15-08). `origin` names the plan in the project's
@@ -1025,8 +1042,19 @@ pub fn import_plan_text(
     origin: &Path,
     given: &SourceCrs,
 ) -> Result<ImportReport, RedesError> {
+    import_plan_all_or_nothing(p, fuentes, text, origin, given, false)
+}
+
+fn import_plan_all_or_nothing(
+    p: &mut Project,
+    fuentes: &dyn Fuentes,
+    text: &str,
+    origin: &Path,
+    given: &SourceCrs,
+    flip_terraces: bool,
+) -> Result<ImportReport, RedesError> {
     let mut work = p.clone();
-    let rep = import_plan_into(&mut work, fuentes, text, origin, given)?;
+    let rep = import_plan_into(&mut work, fuentes, text, origin, given, flip_terraces)?;
     *p = work;
     Ok(rep)
 }
@@ -1037,6 +1065,7 @@ fn import_plan_into(
     text: &str,
     path: &Path,
     given: &SourceCrs,
+    flip_terraces: bool,
 ) -> Result<ImportReport, RedesError> {
     let mut plan = read_plan(text)?;
     let incoming = plan_crs(p, &mut plan, given)?;
@@ -1045,11 +1074,11 @@ fn import_plan_into(
     check_zones(&zones)?;
     let mut rep = plan_report(p, &plan, &incoming)?;
     let fuente_plan = plan_source(&plan.proyecto);
-    import_plan_terrain(p, &plan, &mut rep);
+    import_plan_terrain(p, &plan, flip_terraces, &mut rep);
     let codes = import_plan_nodes(p, &plan, &fuente_plan, &mut rep);
     import_plan_links(p, &plan, &codes, &fuente_plan, &mut rep);
     store_zones(p, &zones, &mut rep);
-    record_plan_source(p, &plan.proyecto, path, &incoming);
+    record_plan_source(p, &plan.proyecto, path, &incoming, rep.sin_terrazas);
     adopt_plan_project(p, &plan.proyecto, &incoming, was_empty);
     let plan_dir = path.parent().unwrap_or(Path::new(""));
     assign_plan_catalogues(p, fuentes, &plan, plan_dir, &mut rep)?;
@@ -1147,7 +1176,7 @@ fn dato_m(valor: f64, fuente_plan: &str) -> Dato {
 }
 
 /// The plan's own terrain replaces the project's reference surface.
-fn import_plan_terrain(p: &mut Project, plan: &Plan, rep: &mut ImportReport) {
+fn import_plan_terrain(p: &mut Project, plan: &Plan, flip_terraces: bool, rep: &mut ImportReport) {
     if plan.terreno.is_empty() {
         return;
     }
@@ -1159,6 +1188,9 @@ fn import_plan_terrain(p: &mut Project, plan: &Plan, rep: &mut ImportReport) {
     rep.puntos_terreno = pts.len();
     let mut tin = Terrain::build(&plan.proyecto.nombre, pts);
     tin.vertical_datum = plan.proyecto.datum_vertical;
+    if flip_terraces {
+        rep.sin_terrazas = Some(crate::terrain_terraces::flip_flat_triangles(&mut tin));
+    }
     p.replace_reference(tin);
 }
 
@@ -1745,6 +1777,7 @@ fn record_plan_source(
     proyecto: &PlanProyecto,
     path: &Path,
     incoming: &IncomingCrs,
+    flips: Option<TerraceFlips>,
 ) {
     p.fuentes.push(Fuente {
         app: if proyecto.fuente_app.is_empty() {
@@ -1762,6 +1795,7 @@ fn record_plan_source(
         crs: Some(incoming.reprojection.source.id.clone()),
         reprojection: incoming.record(),
         epoch: incoming.epoch,
+        triangulation: flips.map(|f| f.source_note()),
         ..Default::default()
     });
 }
@@ -2605,6 +2639,62 @@ mod tests {
         assert_eq!(
             p.fuentes[0].importado_en, "2026-12-07",
             "the caller's clock"
+        );
+    }
+
+    /// F21-08c: `--sin-terrazas` flips the plan's terrain before its nodes read their ground
+    /// height from it, and the project's sources say so. The quadrilateral's Delaunay diagonal
+    /// leaves a flat triangle (three corners at 10 m) under the node; the flip takes it away.
+    #[test]
+    fn a_plan_without_terraces_gives_its_nodes_the_flipped_ground() {
+        let (e0, n0) = (760_000.0, 9_796_000.0);
+        let plan = serde_json::json!({
+            "schema": "redes.plan/1",
+            "proyecto": { "nombre": "Terrazas", "crs": "EPSG:32717" },
+            "terreno": [[e0, n0, 10.0], [e0 + 10.0, n0, 10.0], [e0, n0 + 10.0, 10.0],
+                        [e0 + 12.0, n0 + 12.0, 20.0]],
+            "objetos": [
+                { "tipo": "nodo", "codigo": "P1", "familia": "saneamiento.pozo",
+                  "e": e0 + 2.0, "n": n0 + 4.0, "cota": 5.0 }
+            ]
+        })
+        .to_string();
+        let import = |flip: bool| {
+            let mut p = Project::new("x", "EPSG:32717");
+            let rep = import_plan_all_or_nothing(
+                &mut p,
+                &crate::sources::FuentesDisco,
+                &plan,
+                Path::new("p.json"),
+                &SourceCrs::default(),
+                flip,
+            )
+            .unwrap();
+            (p, rep)
+        };
+        let (kept, rep) = import(false);
+        assert!(rep.sin_terrazas.is_none());
+        assert_eq!(kept.nodes[0].z_terrain, 10.0);
+        assert!(kept.fuentes[0].triangulation.is_none());
+
+        let (flipped, rep) = import(true);
+        let flips = rep.sin_terrazas.expect("the flips are reported");
+        assert_eq!((flips.flat_before, flips.flat_after), (1, 0));
+        assert_eq!(flips.flipped_edges, 1);
+        let ground = flipped
+            .terrain
+            .as_ref()
+            .unwrap()
+            .z_at(P2::new(e0 + 2.0, n0 + 4.0));
+        assert_eq!(Some(flipped.nodes[0].z_terrain), ground);
+        assert!(flipped.nodes[0].z_terrain > 10.0);
+        assert!(
+            flipped.fuentes[0]
+                .triangulation
+                .as_deref()
+                .is_some_and(|s| s.starts_with("sin terrazas (--sin-terrazas)")),
+            "{:?}",
+            flipped.fuentes[0]
         );
     }
 

@@ -337,6 +337,11 @@ enum ImportarCmd {
         archivo: PathBuf,
         #[command(flatten)]
         crs: SourceCrsArgs,
+        /// Voltea las aristas de los triángulos planos del `terreno` que trae el plan (terrazas
+        /// falsas de curvas de nivel), como `importar topografia --sin-terrazas`, antes de que
+        /// los nodos lean de él su cota de terreno: no mueve puntos. Queda en `fuentes` (F21-08c).
+        #[arg(long)]
+        sin_terrazas: bool,
     },
     /// DXF exportado por Redes (capa `REDES_INFO`). Un DXF de otra aplicación se adapta con la
     /// skill `skills/redes-ingesta` y entra como plan.
@@ -1682,11 +1687,16 @@ pub fn unexpected_report(command: &str) -> Envelope {
 /// the report (additions, discards with their reason, warnings, errors) is the same.
 fn importar(p: &mut Project, path: &Path, cmd: ImportarCmd, dry: bool) -> Envelope {
     let (command, comando) = match cmd {
-        ImportarCmd::Plan { archivo, crs } => (
+        ImportarCmd::Plan {
+            archivo,
+            crs,
+            sin_terrazas,
+        } => (
             "importar.plan",
             api::Comando::ImportarPlan {
                 archivo: imported_file(&archivo),
                 crs: crs.source(),
+                sin_terrazas,
             },
         ),
         ImportarCmd::Dxf { archivo, crs } => (
@@ -1765,6 +1775,7 @@ fn importar(p: &mut Project, path: &Path, cmd: ImportarCmd, dry: bool) -> Envelo
                     "catalogos": rep.catalogos,
                     "crs": p.crs,
                     "reproyeccion": rep.reproyeccion,
+                    "sin_terrazas": rep.sin_terrazas,
                     "descartados": rep.descartados.len(),
                     "detalle_descartes": rep.descartados,
                     "avisos": rep.avisos.len(),

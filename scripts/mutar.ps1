@@ -1008,8 +1008,8 @@ $mutaciones = @(
     @{
         Nombre = "plan-a-medias"
         Archivo = "crates/redes-core/src/ingest.rs"
-        Patron = 'let rep = import_plan_into\(&mut work, fuentes, text, origin, given\)\?;'
-        Reemplazo = 'let rep = import_plan_into(p, fuentes, text, origin, given)?;'
+        Patron = 'let rep = import_plan_into\(&mut work, fuentes, text, origin, given, flip_terraces\)\?;'
+        Reemplazo = 'let rep = import_plan_into(p, fuentes, text, origin, given, flip_terraces)?;'
         Destino = "catalogo"
         Prueba = "a_catalogue_the_plan_cannot_use_fails_the_plan_and_imports_nothing"
         Que = "dejar el plan importado a medias cuando falla un catalogo (F20-00f)"
@@ -3186,8 +3186,8 @@ $mutaciones = @(
     @{
         Nombre = "terrazas-voltea-quiebres"
         Archivo = "crates/redes-core/src/terrain_terraces.rs"
-        Patron = 'if constraints\.contains\(&key\) \{'
-        Reemplazo = 'if false && constraints.contains(&key) {'
+        Patron = 'if around\.is_constraint\(key\) \{'
+        Reemplazo = 'if false && around.is_constraint(key) {'
         Prueba = "the_flip_never_touches_a_constraint"
         Que = "--sin-terrazas voltea una linea de quiebre (F21-08)"
     }
@@ -3237,12 +3237,82 @@ $mutaciones = @(
     @{
         Nombre = "terrazas-sin-bandera"
         Archivo = "crates/redes-core/src/session/imports.rs"
-        Patron = 'flip_terraces: \*sin_terrazas,'
-        Reemplazo = 'flip_terraces: false,'
+        Patron = 'flip_terraces: \*sin_terrazas,\s*\};'
+        Reemplazo = 'flip_terraces: false, };'
         Prueba = "without_terraces_the_flips_are_reported_and_kept_in_the_sources"
         Paquete = "redes-cli"
         Destino = "curvas_entrada"
         Que = "importar topografia ignora --sin-terrazas (F21-08)"
+    }
+    @{
+        Nombre = "terrazas-plan-sin-bandera"
+        Archivo = "crates/redes-core/src/session/imports.rs"
+        Patron = 'crs,\s*\*sin_terrazas,\s*\)\?\),'
+        Reemplazo = 'crs, false, )?),'
+        Prueba = "a_reimported_plan_flips_its_terraces_when_asked"
+        Paquete = "redes-cli"
+        Destino = "curvas_entrada"
+        Que = "importar plan ignora --sin-terrazas (F21-08c)"
+    }
+    @{
+        Nombre = "terrazas-reimportar-sin-bandera"
+        Archivo = "crates/redes-core/src/session/imports.rs"
+        Patron = 'flip_terraces: \*sin_terrazas,\s*\},\s*crs,'
+        Reemplazo = 'flip_terraces: false, }, crs,'
+        Prueba = "a_reimported_plan_flips_its_terraces_when_asked"
+        Paquete = "redes-cli"
+        Destino = "curvas_entrada"
+        Que = "reimportar ignora --sin-terrazas (F21-08c)"
+    }
+    @{
+        Nombre = "terrazas-preparar-sin-bandera"
+        Archivo = "crates/redes-core/src/reimportar.rs"
+        Patron = '&given, flip_terraces\)\?'
+        Reemplazo = '&given, false)?'
+        Prueba = "a_reimported_plan_flips_its_terraces_when_asked"
+        Paquete = "redes-cli"
+        Destino = "curvas_entrada"
+        Que = "la entrega de reimportar se lee sin el volteo pedido (F21-08c)"
+    }
+    @{
+        Nombre = "terrazas-plan-tras-los-nodos"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'flip_flat_triangles\(&mut tin\)\);'
+        Reemplazo = 'flip_flat_triangles(&mut tin.clone()));'
+        Prueba = "a_plan_without_terraces_gives_its_nodes_the_flipped_ground"
+        Que = "los nodos del plan leen su cota de terreno del TIN sin voltear (F21-08c)"
+    }
+    @{
+        Nombre = "terrazas-plan-fuera-de-fuentes"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'triangulation: flips\.map\(\|f\| f\.source_note\(\)\),'
+        Reemplazo = 'triangulation: None,'
+        Prueba = "a_plan_without_terraces_gives_its_nodes_the_flipped_ground"
+        Que = "el volteo del terreno del plan no queda en las fuentes (F21-08c)"
+    }
+    @{
+        Nombre = "terrazas-vecindad-sin-mover"
+        Archivo = "crates/redes-core/src/terrain_terraces.rs"
+        Patron = 'around\.moved\(edge_key\(b, c\), flat, other\);'
+        Reemplazo = ''
+        Prueba = "the_compact_neighbourhood_flips_the_same_tin_as_the_map_of_every_edge"
+        Que = "la vecindad compacta no pasa la arista b-c al triangulo que la tiene tras voltear (F21-06e)"
+    }
+    @{
+        Nombre = "terrazas-vecindad-sin-restricciones"
+        Archivo = "crates/redes-core/src/terrain_terraces.rs"
+        Patron = 'around\.constraint\[i\] = true;'
+        Reemplazo = ''
+        Prueba = "the_neighbourhood_holds_only_the_edges_of_the_flat_triangles"
+        Que = "la vecindad compacta no marca las restricciones (F21-06e)"
+    }
+    @{
+        Nombre = "terrazas-vecindad-un-dueno"
+        Archivo = "crates/redes-core/src/terrain_terraces.rs"
+        Patron = 'find\(\|o\| \*\*o == NONE\)'
+        Reemplazo = 'take(1).find(|o| **o == NONE)'
+        Prueba = "the_compact_neighbourhood_flips_the_same_tin_as_the_map_of_every_edge"
+        Que = "la vecindad compacta guarda un solo triangulo por arista y no ve al vecino (F21-06e)"
     }
     @{
         Nombre = "bloques-sin-holgura"
@@ -5349,7 +5419,7 @@ $mutaciones = @(
     @{
         Nombre = "reimportar-bajas-sin-bloqueo"
         Archivo = "crates/redes-core/src/session/imports.rs"
-        Patron = 'prepared\.informe\.bloqueo\(accept_removals\)'
+        Patron = 'prepared\.informe\.bloqueo\(choices\.accept_removals\)'
         Reemplazo = 'prepared.informe.bloqueo(true)'
         Destino = "reimportar"
         Prueba = "las_bajas_con_revision_no_se_pierden_en_silencio"

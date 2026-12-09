@@ -52,6 +52,10 @@ pub enum Comando {
         archivo: ImportedFile,
         #[serde(default, skip_serializing_if = "SourceCrs::is_empty")]
         crs: SourceCrs,
+        /// Flips the false terraces of the terrain the plan brings (F21-08c), as
+        /// `importar topografia --sin-terrazas` does.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        sin_terrazas: bool,
     },
     /// The DXF Redes exported (layer `REDES_INFO`).
     ImportarDxf {
@@ -103,6 +107,10 @@ pub enum Comando {
         tolerancia_cota: f64,
         #[serde(default, skip_serializing_if = "SourceCrs::is_empty")]
         crs: SourceCrs,
+        /// Flips the false terraces of the terrain a plan delivery brings (F21-08c), as
+        /// `importar topografia --sin-terrazas` does.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        sin_terrazas: bool,
     },
     ElegirSuperficieReferencia {
         nombre: String,
@@ -300,6 +308,7 @@ pub(super) mod tests {
                     crs: Some("EPSG:32717".into()),
                     ..SourceCrs::default()
                 },
+                sin_terrazas: true,
             },
             Comando::ImportarDxf {
                 archivo: file(),
@@ -354,6 +363,7 @@ pub(super) mod tests {
                     epoch: Some(2016.4),
                     ..SourceCrs::default()
                 },
+                sin_terrazas: true,
             },
             Comando::ElegirSuperficieReferencia {
                 nombre: "terreno".into(),

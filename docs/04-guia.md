@@ -551,6 +551,15 @@ lo guarda en `fuentes[].triangulacion`:
 redes -p obra.redes importar topografia --archivo curvas.topografia.json --sin-terrazas
 ```
 
+Un plan con `terreno` de curvas admite lo mismo al importarlo y al reimportarlo (F21-08c): el
+volteo se hace antes de que los nodos sin `cota_terreno` la lean del TIN, el sobre lo dice en
+`sin_terrazas` (`importar plan`) o en `importacion.sin_terrazas` (`reimportar`), `calidad` cuenta
+lo que queda plano y el comando del journal guarda `sin_terrazas: true`:
+
+```
+redes -p obra.redes importar reimportar --archivo entrega-2.json --sin-terrazas
+```
+
 Lo que sigue plano (dentro de la curva más alta o la más baja) solo lo arregla una cota puntual
 del origen.
 
