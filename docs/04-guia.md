@@ -1520,6 +1520,9 @@ dice «material —»; las cámaras de conducción solo tienen escalones si el d
 `profundidad_barra` y el UASB la altura de sus bajantes de `altura_alimentacion` (sin ella, 0,20 m
 con la fuente del RAS y la OS.090); los materiales de canal y barras, compuertas, purgas,
 separadores, canaletas y bajantes quedan `—`; la receta de laguna dibuja también la `anaerobia`.
+El séptico con filtro (`septico_con_filtro`) pide `largo_filtro` y `altura_filtro`, y el tanque
+Imhoff lee, si el diseño los declara, `inclinacion_sedimentador`, `inclinacion_tolva`,
+`abertura_ranura` y `traslape_ranura` (sin ellos, una forma en ámbar; F20-07b, D87).
 `hornear` resuelve los parámetros de cada
 objeto, busca su `.glb` en la caché y solo llama a Blender, en **un** proceso, para los que faltan.
 

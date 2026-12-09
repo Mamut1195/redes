@@ -101,6 +101,26 @@ const RECIPES: &[(&str, &[&str], bool)] = &[
         false,
     ),
     (
+        "build_plant_septic_filter",
+        &[
+            "losa_fondo",
+            "muros",
+            "tabique",
+            "muro_filtro",
+            "losa_cubierta",
+            "tees",
+            "alimentacion_filtro",
+            "medio_filtrante",
+            "registros",
+        ],
+        false,
+    ),
+    (
+        "build_plant_imhoff_tank",
+        &["tolva", "muros", "sedimentador", "purga_lodos"],
+        false,
+    ),
+    (
         "build_plant_clarifier",
         &[
             "losa_fondo",
@@ -117,7 +137,11 @@ const RECIPES: &[(&str, &[&str], bool)] = &[
 
 /// Recipes with no unit in the cadena demo: adding one changes the demo's geometry, which is a
 /// round of its own (F20-07b); their pilot is checked like the others.
-const NOT_IN_THE_DEMO: &[&str] = &["build_plant_septic_tank"];
+const NOT_IN_THE_DEMO: &[&str] = &[
+    "build_plant_septic_tank",
+    "build_plant_septic_filter",
+    "build_plant_imhoff_tank",
+];
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")

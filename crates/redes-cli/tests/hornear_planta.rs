@@ -22,6 +22,8 @@ const RECIPES: &[&str] = &[
     "build_plant_grit_chamber",
     "build_plant_uasb",
     "build_plant_septic_tank",
+    "build_plant_septic_filter",
+    "build_plant_imhoff_tank",
     "build_plant_clarifier",
 ];
 

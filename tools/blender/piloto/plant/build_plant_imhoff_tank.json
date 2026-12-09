@@ -1,0 +1,10 @@
+{
+  "body_material": "hormigon",
+  "connections": [{"azimuth_deg":180.0,"dn_mm":200,"invert_rise_m":6.9,"name":"entrada__CL-921"},{"azimuth_deg":0.0,"dn_mm":200,"invert_rise_m":6.85,"name":"salida__CL-922"}],
+  "height_m": 7.5,
+  "length_m": 6.0,
+  "sludge_dn_mm": 200,
+  "wall_thickness_m": 0.25,
+  "water_depth_m": 7.2,
+  "width_m": 4.6
+}

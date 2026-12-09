@@ -528,13 +528,15 @@ Unidad de separación por gravedad del alcantarillado: primario, secundario, tan
 | `espesador` | espesador de lodos por gravedad | `diametro_interior`, `profundidad`, `tipo_rasqueta` |
 | `lamela` | sedimentador lamelar en PTAR | `numero_modulos`, `angulo_placas`, `separacion_placas` |
 
-**Atributos.** `largo` (m ●) · `ancho` (m ●) · `altura_util` (m ●) · `tirante` (m ●) · `cota_fondo` (m ●) · `cota_agua` (m ●) · `cota_cresta` (m ◐) · `longitud_vertedero` (m ◐) · `numero_unidades` (int ○) · `numero_camaras` (int ◐) · `volumen_digestion` (m³ ◐) · `altura_filtro` (m ◐) · `diametro_interior` (m ◐) · `profundidad` (m ◐) · `numero_modulos` (int ◐) · `angulo_placas` (° ◐) · `separacion_placas` (m ◐) · `tipo_rasqueta` (enum ◐) · `diametro_entrada` (mm ○) · `diametro_salida` (mm ○) · `diametro_purga` (mm ●) · `caudal_diseno` (L/s ▣) · `carga_superficial` (m³/m²·d ▣) · `tiempo_retencion` (min ▣) · `material` (enum ○) · `estado`.
+**Atributos.** `largo` (m ●) · `ancho` (m ●) · `altura_util` (m ●) · `tirante` (m ●) · `cota_fondo` (m ●) · `cota_agua` (m ●) · `cota_cresta` (m ◐) · `longitud_vertedero` (m ◐) · `numero_unidades` (int ○) · `numero_camaras` (int ◐) · `volumen_digestion` (m³ ◐) · `altura_filtro` (m ◐) · `largo_filtro` (m ◐) · `inclinacion_sedimentador` (° ○) · `inclinacion_tolva` (° ○) · `abertura_ranura` (m ○) · `traslape_ranura` (m ○) · `diametro_interior` (m ◐) · `profundidad` (m ◐) · `numero_modulos` (int ◐) · `angulo_placas` (° ◐) · `separacion_placas` (m ◐) · `tipo_rasqueta` (enum ◐) · `diametro_entrada` (mm ○) · `diametro_salida` (mm ○) · `diametro_purga` (mm ●) · `caudal_diseno` (L/s ▣) · `carga_superficial` (m³/m²·d ▣) · `tiempo_retencion` (min ▣) · `material` (enum ○) · `estado`.
 
 **Pieza.** `prisma` (muros) + `caja` (losa) + `tronco` (tolva) + `caja` (pantalla deflectora del Imhoff) + `tubo` (colector de lodos). LOD1: caja con tolva.
 
 **Por qué familia.** La PTAR se dibuja por unidades, no por «tipo de planta». El Imhoff y el séptico tienen cámara de digestión: la pieza lo muestra y el revisor lo cuenta.
 
 **Norma.** RNE OS.090 §5 (tratamiento primario y tanque Imhoff; sedimentador secundario §5.5.3.2; espesamiento §5.9).
+
+**Recetas (F20-07b, D87).** `septico`, `septico_con_filtro` (con `largo_filtro`) e `imhoff` (con `inclinacion_sedimentador`, `inclinacion_tolva`, `abertura_ranura` y `traslape_ranura` opcionales) se hornean con `build_plant_septic_tank`, `build_plant_septic_filter` y `build_plant_imhoff_tank`; qué dibuja cada una y con qué fuente, en la [ficha](familias/fichas/saneamiento.sedimentador.md) §7.
 
 #### `saneamiento.reactor` — Reactor biológico
 `RX` · polígono · nodo · 5 subtipos · P1

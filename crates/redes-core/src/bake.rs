@@ -2867,6 +2867,120 @@ mod tests {
         assert_eq!(r.recipe.unit_mismatches(), Vec::<String>::new());
     }
 
+    /// Every shape of `name` that is neither cited nor a mesh resolution is amber.
+    fn assert_uncited_shapes_are_amber(name: &str, cited: &[&str]) {
+        for (param, source) in &recipe(name).recipe.params {
+            if let ParamSource::Shape {
+                unsourced, drawing, ..
+            } = source
+            {
+                let amber = !cited.contains(&param.as_str()) && !drawing;
+                assert_eq!(*unsourced, amber, "{name}: {param}");
+            }
+        }
+    }
+
+    /// The optional attribute `key` that `param` of `name` reads, amber when the design lacks it.
+    fn assert_amber_when_missing(name: &str, param: &str, key: &str) {
+        let ParamSource::OptionalAttribute {
+            key: read,
+            when_missing,
+            ..
+        } = &recipe(name).recipe.params[param]
+        else {
+            panic!("{name}: {param} is not an optional attribute");
+        };
+        assert_eq!(read, key, "{name}: {param}");
+        assert!(is_unsourced_shape(when_missing), "{name}: {param}");
+    }
+
+    /// F20-07b (P2 of saneamiento.sedimentador): the septic tank with an anaerobic filter (FAFA)
+    /// draws the design's sizes, the septic split of OPS/CEPIS and the filter of the design's
+    /// length and depth, its medium up to the 85 % that the RAS 2000 cites; pipes, medium and
+    /// ports have no invented material and the rest of the shape is amber.
+    #[test]
+    fn the_septic_filter_draws_the_design_and_cites_its_two_sources() {
+        let name = "build_plant_septic_filter";
+        let r = recipe(name);
+        assert_eq!(r.recipe.family, "saneamiento.sedimentador");
+        assert_eq!(r.recipe.subtype.as_deref(), Some("septico_con_filtro"));
+        for (param, key) in [
+            ("length_m", "largo"),
+            ("width_m", "ancho"),
+            ("height_m", "altura_util"),
+            ("water_depth_m", "tirante"),
+            ("compartment_count", "numero_camaras"),
+            ("filter_length_m", "largo_filtro"),
+            ("filter_height_m", "altura_filtro"),
+        ] {
+            assert!(
+                matches!(&r.recipe.params[param], ParamSource::Attribute { key: k, .. } if k == key),
+                "{param}"
+            );
+        }
+        let cited = [
+            ("first_compartment_share", "OPS/CEPIS/05.163"),
+            ("vent_gap_m", "OPS/CEPIS/05.163"),
+            ("inlet_above_outlet_m", "OPS/CEPIS/05.163"),
+            ("inspection_port_dn_mm", "OPS/CEPIS/05.163"),
+            ("media_share", "E.4.7.9.3"),
+        ];
+        for (param, document) in cited {
+            let text = cited_source(&r.recipe.params[param]).unwrap_or_default();
+            assert!(text.contains(document), "{param}: {text}");
+        }
+        assert!(
+            cited_source(&r.recipe.params["media_share"]).is_some_and(|c| c.contains("derogado"))
+        );
+        assert_uncited_shapes_are_amber(name, &cited.map(|(param, _)| param));
+        assert_amber_when_missing(name, "inlet_dn_mm", "diametro_entrada");
+        assert_amber_when_missing(name, "outlet_dn_mm", "diametro_salida");
+        for param in ["pipe_material", "media_material", "port_material"] {
+            assert_eq!(r.recipe.params[param], ParamSource::NoValue, "{param}");
+        }
+        assert_eq!(r.recipe.unit_mismatches(), Vec::<String>::new());
+    }
+
+    /// F20-07b (P1 of saneamiento.sedimentador): the Imhoff tank draws the design's sizes and
+    /// sludge pipe; the slopes, the slot and the overlap are the design's when it declares them
+    /// and amber otherwise (OS.090 gives ranges, not values); the sludge intake 0.15 m over the
+    /// bottom cites OS.090 and OPS/CEPIS, and the pipe has no invented material.
+    #[test]
+    fn the_imhoff_tank_draws_the_design_and_its_ranges_are_never_a_value() {
+        let name = "build_plant_imhoff_tank";
+        let r = recipe(name);
+        assert_eq!(r.recipe.family, "saneamiento.sedimentador");
+        assert_eq!(r.recipe.subtype.as_deref(), Some("imhoff"));
+        for (param, key) in [
+            ("length_m", "largo"),
+            ("width_m", "ancho"),
+            ("height_m", "altura_util"),
+            ("water_depth_m", "tirante"),
+            ("sludge_dn_mm", "diametro_purga"),
+        ] {
+            assert!(
+                matches!(&r.recipe.params[param], ParamSource::Attribute { key: k, .. } if k == key),
+                "{param}"
+            );
+        }
+        for (param, key) in [
+            ("settler_side_angle_deg", "inclinacion_sedimentador"),
+            ("slot_m", "abertura_ranura"),
+            ("overlap_m", "traslape_ranura"),
+            ("hopper_wall_angle_deg", "inclinacion_tolva"),
+        ] {
+            assert_amber_when_missing(name, param, key);
+        }
+        let intake = cited_source(&r.recipe.params["sludge_intake_rise_m"]).unwrap_or_default();
+        assert!(
+            intake.contains("OS.090") && intake.contains("OPS/CEPIS/05.163"),
+            "{intake}"
+        );
+        assert_uncited_shapes_are_amber(name, &["sludge_intake_rise_m"]);
+        assert_eq!(r.recipe.params["pipe_material"], ParamSource::NoValue);
+        assert_eq!(r.recipe.unit_mismatches(), Vec::<String>::new());
+    }
+
     /// The origin the inspector shows for `param` of the recipe `name` when the object lacks the
     /// optional attribute `key` and has every other datum.
     fn origin_when_design_lacks(name: &str, param: &str, key: &str) -> String {

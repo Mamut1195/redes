@@ -1,0 +1,105 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_plant_septic_filter",
+  "componentes": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo",
+      "cantidad": 1.856,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "muros",
+      "descripcion": "muros",
+      "cantidad": 5.6,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "tabique",
+      "descripcion": "tabique entre compartimentos del séptico",
+      "cantidad": 0.333,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "muro_filtro",
+      "descripcion": "muro entre el séptico y el filtro",
+      "cantidad": 0.36,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "losa_cubierta",
+      "descripcion": "losa de cubierta",
+      "cantidad": 1.392,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "tees",
+      "descripcion": "tees de entrada y salida del séptico",
+      "cantidad": 2,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "alimentacion_filtro",
+      "descripcion": "bajante y difusor del filtro",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "medio_filtrante",
+      "descripcion": "medio del filtro anaerobio",
+      "cantidad": 2.295,
+      "unidad": "m3",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "registros",
+      "descripcion": "registros de inspección",
+      "cantidad": 2,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "receta",
+      "motivo": null
+    }
+  ]
+}

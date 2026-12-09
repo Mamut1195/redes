@@ -502,7 +502,12 @@ Traspaso del 29/11/2026:
   5.3.3.1 es tras cribas y desarenadores), F20-08c (el «0,60 x 0,0 m» de OPS/CEPIS es errata
   de la copia; sin segunda copia), F20-09b (evaluación de la skill con 4 planes ambiguos,
   docs/03 §5.1) y el paso 1) de F20-07b (receta del tanque séptico `build_plant_septic_tank`
-  con piloto; faltan FAFA, Imhoff y filtro percolador, y una unidad séptica en una red demo).
+  con piloto). Pasos 2) y 3) de F20-07b el mismo día (pendientes del consejo, D87 pendiente de ratificar):
+  `build_plant_septic_filter` (FAFA, con `largo_filtro` nuevo y el medio al 85 % del RAS 2000
+  E.4.7.9.3) y `build_plant_imhoff_tank` (sedimentador en V, zona de espumas, digestor en tolva,
+  toma de lodos a 0,15 m de la OS.090 5.4.2.5 b; inclinaciones, ranura y traslape opcionales en
+  ámbar), con pilotos y capturas en `out/f20-07b/`. **Falta:** el filtro percolador (familia nueva
+  `saneamiento.filtro_percolador`, espera al usuario) y una unidad séptica o Imhoff en una red demo.
 - **Consejo de F20-09 aplicado (01/12, pendiente de ratificar)**: decisiones Q1–Q5 en D20; la boca de
   600 mm del pozo dice «fila de pozo tangencial, aplicada por analogía» (pilotos del pozo con clave
   nueva); `biblioteca aplicar` devuelve `conexiones_ancladas` y la CLI compila sin avisos; tickets

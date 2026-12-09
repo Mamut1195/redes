@@ -1,0 +1,36 @@
+{
+  "schema": "redes.receta/1",
+  "familia": "saneamiento.sedimentador",
+  "subtipo": "imhoff",
+  "modulos": ["plant_units.py"],
+  "parametros": {
+    "origins": { "desde": "origenes" },
+    "length_m": { "desde": "atributo", "clave": "largo", "unidad": "m" },
+    "width_m": { "desde": "atributo", "clave": "ancho", "unidad": "m" },
+    "height_m": { "desde": "atributo", "clave": "altura_util", "unidad": "m" },
+    "water_depth_m": { "desde": "atributo", "clave": "tirante", "unidad": "m" },
+    "sludge_dn_mm": { "desde": "atributo", "clave": "diametro_purga", "unidad": "mm" },
+    "wall_thickness_m": { "desde": "atributo", "clave": "espesor_pared", "unidad": "m" },
+    "body_material": { "desde": "atributo", "clave": "material" },
+    "connections": { "desde": "conexiones" },
+    "settler_side_angle_deg": { "desde": "atributo_opcional", "clave": "inclinacion_sedimentador", "unidad": "°", "si_falta": { "desde": "forma", "valor": 55, "unidad": "°", "sin_fuente": true } },
+    "slot_m": { "desde": "atributo_opcional", "clave": "abertura_ranura", "unidad": "m", "si_falta": { "desde": "forma", "valor": 0.2, "unidad": "m", "sin_fuente": true } },
+    "overlap_m": { "desde": "atributo_opcional", "clave": "traslape_ranura", "unidad": "m", "si_falta": { "desde": "forma", "valor": 0.2, "unidad": "m", "sin_fuente": true } },
+    "hopper_wall_angle_deg": { "desde": "atributo_opcional", "clave": "inclinacion_tolva", "unidad": "°", "si_falta": { "desde": "forma", "valor": 30, "unidad": "°", "sin_fuente": true } },
+    "floor_thickness_m": { "desde": "forma", "valor": 0.25, "unidad": "m", "sin_fuente": true },
+    "hopper_bottom_m": { "desde": "forma", "valor": 0.5, "unidad": "m", "sin_fuente": true },
+    "scum_gap_m": { "desde": "forma", "valor": 1.0, "unidad": "m", "sin_fuente": true },
+    "settler_wall_thickness_m": { "desde": "forma", "valor": 0.15, "unidad": "m", "sin_fuente": true },
+    "settler_wall_depth_m": { "desde": "forma", "valor": 1.0, "unidad": "m", "sin_fuente": true },
+    "sludge_intake_rise_m": { "desde": "forma", "valor": 0.15, "unidad": "m", "fuente": "RNE OS.090 (Perú), 5.4.2.5 b, p. 30, y OPS/CEPIS/05.163 (Lima, 2005), cap. III §4.3, p. 17: la tubería de remoción de lodos 15 cm por encima del fondo del tanque" },
+    "sludge_pipe_rise_m": { "desde": "forma", "valor": 0.3, "unidad": "m", "sin_fuente": true },
+    "pipe_material": { "desde": "sin_dato" },
+    "segments": { "desde": "forma", "valor": 24, "dibujo": true }
+  },
+  "despiece": {
+    "tolva": {"medida": "volumen", "descripcion": "losa de fondo y tolva del digestor", "fuente": ["diseño", "receta"], "forma": ["floor_thickness_m", "hopper_bottom_m", "hopper_wall_angle_deg"]},
+    "muros": {"medida": "volumen", "descripcion": "muros", "fuente": ["diseño", "receta"], "forma": ["hopper_bottom_m", "hopper_wall_angle_deg"]},
+    "sedimentador": {"medida": "volumen", "descripcion": "muros y fondo en V del sedimentador", "fuente": ["diseño", "receta"], "forma": ["settler_side_angle_deg", "slot_m", "overlap_m", "scum_gap_m", "settler_wall_thickness_m", "settler_wall_depth_m"]},
+    "purga_lodos": {"medida": "piezas", "descripcion": "tubería de remoción de lodos", "fuente": ["diseño", "receta"], "forma": ["sludge_intake_rise_m", "sludge_pipe_rise_m"]}
+  }
+}

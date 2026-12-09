@@ -1960,6 +1960,80 @@ $mutaciones = @(
         Que = "olvidar en la tabla de piezas el septico que dibuja su receta (F20-07b)"
     },
     @{
+        Nombre = "fafa-medio-sin-fuente"
+        Archivo = "tools/blender/build_plant_septic_filter.receta.json"
+        Patron = '"media_share": \{ "desde": "forma", "valor": 0\.85, "fuente": "[^"]*" \}'
+        Reemplazo = '"media_share": { "desde": "forma", "valor": 0.85, "sin_fuente": true }'
+        Prueba = "the_septic_filter_draws_the_design_and_cites_its_two_sources"
+        Paquete = "redes-core"
+        Que = "perder la cita del RAS 2000 del medio del filtro hasta el 85 % (F20-07b)"
+    },
+    @{
+        Nombre = "fafa-medio-inventado"
+        Archivo = "tools/blender/build_plant_septic_filter.receta.json"
+        Patron = '"media_material": \{ "desde": "sin_dato" \}'
+        Reemplazo = '"media_material": { "desde": "forma", "valor": "grava", "sin_fuente": true }'
+        Prueba = "the_septic_filter_draws_the_design_and_cites_its_two_sources"
+        Paquete = "redes-core"
+        Que = "dar grava al medio del filtro anaerobio sin que el diseno lo diga (F20-07b)"
+    },
+    @{
+        Nombre = "fafa-largo-inventado"
+        Archivo = "tools/blender/build_plant_septic_filter.receta.json"
+        Patron = '"filter_length_m": \{ "desde": "atributo", "clave": "largo_filtro", "unidad": "m" \}'
+        Reemplazo = '"filter_length_m": { "desde": "forma", "valor": 1.5, "unidad": "m", "sin_fuente": true }'
+        Prueba = "the_septic_filter_draws_the_design_and_cites_its_two_sources"
+        Paquete = "redes-core"
+        Que = "dibujar el filtro con un largo de la receta y no el largo_filtro del diseno (F20-07b)"
+    },
+    @{
+        Nombre = "imhoff-rango-como-valor"
+        Archivo = "tools/blender/build_plant_imhoff_tank.receta.json"
+        Patron = '"slot_m": \{ "desde": "atributo_opcional", "clave": "abertura_ranura", "unidad": "m", "si_falta": \{ "desde": "forma", "valor": 0\.2, "unidad": "m", "sin_fuente": true \} \}'
+        Reemplazo = '"slot_m": { "desde": "forma", "valor": 0.2, "unidad": "m", "fuente": "OS.090 5.4.2.2 d" }'
+        Prueba = "the_imhoff_tank_draws_the_design_and_its_ranges_are_never_a_value"
+        Paquete = "redes-core"
+        Que = "tomar un valor del rango 0,15-0,20 m de la OS.090 como si fuera la ranura citada (F20-07b)"
+    },
+    @{
+        Nombre = "imhoff-toma-sin-fuente"
+        Archivo = "tools/blender/build_plant_imhoff_tank.receta.json"
+        Patron = '"sludge_intake_rise_m": \{ "desde": "forma", "valor": 0\.15, "unidad": "m", "fuente": "[^"]*" \}'
+        Reemplazo = '"sludge_intake_rise_m": { "desde": "forma", "valor": 0.15, "unidad": "m", "sin_fuente": true }'
+        Prueba = "the_imhoff_tank_draws_the_design_and_its_ranges_are_never_a_value"
+        Paquete = "redes-core"
+        Que = "perder la cita de la toma de lodos 15 cm sobre el fondo (F20-07b)"
+    },
+    @{
+        Nombre = "fafa-sin-pieza"
+        Archivo = "crates/redes-core/src/pieces.rs"
+        Patron = '    \(Family::SewageSettler, "septico_con_filtro"\),'
+        Reemplazo = ''
+        Prueba = "the_piece_table_says_what_the_recipes_say"
+        Paquete = "redes-core"
+        Destino = "integridad"
+        Que = "olvidar en la tabla de piezas el septico con filtro que dibuja su receta (F20-07b)"
+    },
+    @{
+        Nombre = "imhoff-sin-pieza"
+        Archivo = "crates/redes-core/src/pieces.rs"
+        Patron = '    \(Family::SewageSettler, "imhoff"\),'
+        Reemplazo = ''
+        Prueba = "the_piece_table_says_what_the_recipes_say"
+        Paquete = "redes-core"
+        Destino = "integridad"
+        Que = "olvidar en la tabla de piezas el tanque Imhoff que dibuja su receta (F20-07b)"
+    },
+    @{
+        Nombre = "imhoff-etiqueta-ranura"
+        Archivo = "crates/redes-app/src/piece_labels.rs"
+        Patron = '    \("slot_m", "abertura de la ranura del sedimentador"\),'
+        Reemplazo = ''
+        Prueba = "adaptable_measures_say_whether_the_design_gave_them"
+        Paquete = "redes-app"
+        Que = "mostrar en el inspector el nombre interno slot_m del Imhoff (F20-07b)"
+    },
+    @{
         Nombre = "tanque-colocacion-ambar"
         Archivo = "tools/blender/build_tank.receta.json"
         Patron = '"accessory_azimuth_deg": \{ "desde": "forma", "valor": 90\.0, "unidad": "deg", "dibujo": true \}'

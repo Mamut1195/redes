@@ -86,6 +86,7 @@ mandan; esta tabla puede quedarse atrás):
 | `agua.filtro` | `espesor_grava` | `agua.filtro` |
 | `comun.reja` | `profundidad_barra` | `comun.reja` |
 | `saneamiento.reactor` | `altura_alimentacion` | `saneamiento.reactor` |
+| `saneamiento.sedimentador` | `inclinacion_sedimentador`, `inclinacion_tolva`, `abertura_ranura`, `traslape_ranura` (Imhoff); `largo_filtro` (séptico con filtro: sin él no hay pieza) | `saneamiento.sedimentador` |
 | `agua.tanque` | `material_escalera`, `lado_tapa_acceso`, `dn_ventilacion`, `dn_rebose`, `dn_desague`, `indicador_nivel` (cada accesorio solo se dibuja si se declara) | `agua.tanque.accesorios` |
 
 ## 4. En el informe

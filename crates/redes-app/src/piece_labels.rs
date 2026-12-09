@@ -240,6 +240,31 @@ const ADAPTABLE_LABELS: &[(&str, &str)] = &[
     ("hopper_length_m", "largo de la tolva de lodos"),
     ("hopper_depth_m", "profundidad de la tolva de lodos"),
     ("hopper_bottom_m", "fondo de la tolva de lodos"),
+    (
+        "hopper_wall_angle_deg",
+        "inclinación de la tolva sobre la horizontal (°)",
+    ),
+    (
+        "settler_side_angle_deg",
+        "inclinación del fondo del sedimentador (°)",
+    ),
+    ("slot_m", "abertura de la ranura del sedimentador"),
+    ("overlap_m", "traslape de la ranura del sedimentador"),
+    ("scum_gap_m", "ancho de la zona de espumas"),
+    (
+        "settler_wall_thickness_m",
+        "espesor de las paredes del sedimentador",
+    ),
+    (
+        "settler_wall_depth_m",
+        "paredes verticales del sedimentador bajo el agua",
+    ),
+    ("sludge_intake_rise_m", "toma de lodos sobre el fondo"),
+    ("sludge_pipe_rise_m", "tubería de lodos sobre los muros"),
+    ("filter_wall_thickness_m", "espesor del muro del filtro"),
+    ("media_share", "fracción de la altura del filtro con medio"),
+    ("feed_offset_m", "bajante del filtro desde el muro"),
+    ("diffuser_rise_m", "difusor sobre el fondo del filtro"),
     ("diffuser_thickness_m", "espesor de la pantalla difusora"),
     (
         "diffuser_slat_m",
