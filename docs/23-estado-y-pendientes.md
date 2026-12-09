@@ -842,6 +842,14 @@ Por dónde seguir:
    lo nombra aunque esté lejos. D74 (f) ratificada por el usuario el 09/12. Sale F18-21d: a 1,7 km lo filtrado es
    un punto y las etiquetas del borde se cortan.
    F18-21c (08/12): tras elegir en la búsqueda el teclado vuelve a la vista (flechas y `F`); D74 (g).
+   F18-22c, F18-21d, F18-02e y F18-22d (09/12): la etiqueta de un tramo seleccionado va sobre el
+   tubo que no tapan sus pozos (CL-302 ya no cae en el terreno delante de PZ-301); con un filtro, lo
+   lejano es un rombo de 7 px en su tinte también sobre el pase 3D, y toda etiqueta de objeto queda
+   dentro del lienzo (a la izquierda del objeto junto al borde derecho); la tarjeta del acta parte la
+   ruta en los separadores y nunca el nombre del archivo; la fixture de RD-M9 cae en la franja libre
+   de la demo catálogo con su terreno (CR-01 estaba dentro de TQ-001 en la copia de las capturas; los
+   cabezales delgados son su espesor declarado de 0,30 m, no un error). Sin decisión nueva; capturas
+   en `out/f18-vista-2/` pendientes del consejo.
    F18-03d (07/12): una cota se escribe igual en todo el inspector, al milímetro (`3028.570 m`,
    `api::inspector::elevation`); los demás números, como se declararon. **D65 ratificada el 08/12**.
    F18-03e (07/12): las etiquetas de `familias.json` llevan sus tildes («Número entradas», «Tipo

@@ -1016,6 +1016,97 @@ fn en_bloques<'a, T: Sync, R: Send>(items: &'a [T], f: impl Fn(&'a [T]) -> R + S
     })
 }
 
+/// Half the diagonal of a far node's diamond, in pixels.
+const FAR_NODE_PX: f32 = 3.6;
+const SELECTED_FAR_NODE_PX: f32 = 6.0;
+/// A node a review filter leaves in view is never smaller than this on screen: at 1.7 km the
+/// three observed objects were specks of a few pixels beside their names (F18-21d).
+pub const FILTERED_NODE_PX: f32 = 7.0;
+
+fn far_node_size(selected: bool, filtered: bool) -> f32 {
+    match (selected, filtered) {
+        (_, true) => FILTERED_NODE_PX.max(SELECTED_FAR_NODE_PX),
+        (true, false) => SELECTED_FAR_NODE_PX,
+        (false, false) => FAR_NODE_PX,
+    }
+}
+
+fn far_node_diamond(c: [f32; 2], size: f32) -> [[f32; 2]; 4] {
+    [
+        [c[0] - size, c[1]],
+        [c[0], c[1] - size],
+        [c[0] + size, c[1]],
+        [c[0], c[1] + size],
+    ]
+}
+
+fn network_colour(n: &crate::model::Node) -> [f32; 3] {
+    if n.family.starts_with("agua") {
+        [0.33, 0.63, 0.96]
+    } else {
+        [0.87, 0.60, 0.31]
+    }
+}
+
+fn review_tint(n: &crate::model::Node, selected: bool) -> Option<[f32; 3]> {
+    if selected {
+        Some([0.36, 0.95, 0.56])
+    } else if n.estado == EstadoObjeto::Observado {
+        Some([0.98, 0.45, 0.42])
+    } else {
+        None
+    }
+}
+
+/// The marks of the nodes a review filter leaves in view whose piece the 3D pass would draw
+/// smaller than [`FILTERED_NODE_PX`]: a diamond in the review tint (network colour without one)
+/// over a dark rim, drawn over the 3D image as [`distant_link_lines`] are. Without a filter,
+/// nothing: the whole network from afar is lines, not a cloud of diamonds.
+pub fn filtered_node_marks(
+    p: &Project,
+    cam: &Camera,
+    layers: Layers,
+    selected: Option<&str>,
+) -> Vec<Prim> {
+    if !layers.filter.is_active() || !layers.nodos {
+        return Vec::new();
+    }
+    let o = p.origin;
+    let zr = cam.target[2];
+    let k = cam.z_scale;
+    let to_local = move |q: P3| [q.x - o.x, q.y - o.y, (q.z - zr) * k + zr];
+    let pr = cam.proyector();
+    let [w, h] = pr.viewport();
+    let mut marks = Vec::new();
+    for n in p
+        .nodes
+        .iter()
+        .filter(|n| !n.deleted && nodo_dibujable(n, layers))
+    {
+        let (_, r_px, top_px) = nodo_en_pantalla(n, &pr, &to_local);
+        let Some((c, d)) = top_px.filter(|_| r_px < FILTERED_NODE_PX) else {
+            continue;
+        };
+        if !(0.0..=w).contains(&c[0]) || !(0.0..=h).contains(&c[1]) {
+            continue;
+        }
+        let sel = selected == Some(n.code.as_str());
+        let [r, g, b] = review_tint(n, sel).unwrap_or(network_colour(n));
+        let depth = d as f32;
+        marks.push(Prim::Poly {
+            pts: far_node_diamond(c, FILTERED_NODE_PX + 1.5).to_vec(),
+            fill: [0.05, 0.06, 0.08, 0.9],
+            depth,
+        });
+        marks.push(Prim::Poly {
+            pts: far_node_diamond(c, FILTERED_NODE_PX).to_vec(),
+            fill: [r, g, b, 1.0],
+            depth,
+        });
+    }
+    marks
+}
+
 /// Qué hacer con un nodo dibujable.
 enum Clase<'a> {
     /// Rombo de un nodo lejano, ya proyectado, con su etiqueta si un filtro de revisión lo deja
@@ -1041,14 +1132,7 @@ fn clasificar_nodos<'a>(nodes: &'a [crate::model::Node], cx: &Contexto) -> Vec<C
             continue;
         }
         let sel = cx.selected.map(|s| s == n.code).unwrap_or(false);
-        let observado = n.estado == EstadoObjeto::Observado;
-        let tinte: Option<[f32; 3]> = if sel {
-            Some([0.36, 0.95, 0.56])
-        } else if observado {
-            Some([0.98, 0.45, 0.42])
-        } else {
-            None
-        };
+        let tinte = review_tint(n, sel);
 
         let (top, r_px, top_px) = nodo_en_pantalla(n, &cx.pr, &|q| cx.local(q));
 
@@ -1056,24 +1140,13 @@ fn clasificar_nodos<'a>(nodes: &'a [crate::model::Node], cx: &Contexto) -> Vec<C
         if r_px < 3.0
             && let Some((c, d)) = top_px
         {
-            let sz = if sel { 6.0 } else { 3.6 };
-            let rombo = [
-                [c[0] - sz, c[1]],
-                [c[0], c[1] - sz],
-                [c[0] + sz, c[1]],
-                [c[0], c[1] + sz],
-            ];
+            let filtered = cx.layers.filter.is_active();
+            let rombo = far_node_diamond(c, far_node_size(sel, filtered));
             if !cx.pantalla.ve(&rombo) {
                 out.push(Clase::Fuera);
                 continue;
             }
-            let base: [f32; 3] = if n.family.starts_with("agua") {
-                [0.33, 0.63, 0.96]
-            } else {
-                [0.87, 0.60, 0.31]
-            };
-            let col = tinte.unwrap_or(base);
-            let filtered = cx.layers.filter.is_active();
+            let col = tinte.unwrap_or(network_colour(n));
             let label = filtered
                 .then(|| etiqueta_de(n, &cx.pr, top, r_px, sel, filtered))
                 .flatten();
@@ -1500,6 +1573,11 @@ fn selected_link_label(
     crate::pipe_layout::drawn_axis(p, l, &Default::default(), &mut axis);
     let [w, h] = pr.viewport();
     let middle = [w * 0.5, h * 0.5];
+    let shadows: Vec<NodeShadow> = [l.from, l.to]
+        .into_iter()
+        .filter_map(|id| p.node(id))
+        .filter_map(|n| NodeShadow::of(n, pr, to_local))
+        .collect();
     let samples = axis.windows(2).flat_map(|s| {
         (0..=LINK_LABEL_SAMPLES).map(move |i| {
             let t = i as f64 / LINK_LABEL_SAMPLES as f64;
@@ -1510,19 +1588,74 @@ fn selected_link_label(
             )
         })
     });
-    let (at, depth) = samples
+    let on_canvas: Vec<EnPantalla> = samples
         .filter_map(|q| pr.proyectar(to_local(q)))
         .filter(|(c, _)| (0.0..=w).contains(&c[0]) && (0.0..=h).contains(&c[1]))
-        .min_by(|(a, _), (b, _)| {
+        .collect();
+    let nearest_middle = |candidates: &mut dyn Iterator<Item = &EnPantalla>| {
+        candidates.copied().min_by(|(a, _), (b, _)| {
             let off = |c: &[f32; 2]| (c[0] - middle[0]).hypot(c[1] - middle[1]);
             off(a).total_cmp(&off(b))
-        })?;
+        })
+    };
+    // F18-22c: the axis behind an end node is hidden by it; the label goes on the pipe in view
+    // unless the nodes hide all of it.
+    let (at, depth) = nearest_middle(
+        &mut on_canvas
+            .iter()
+            .filter(|s| !shadows.iter().any(|n| n.hides(**s))),
+    )
+    .or_else(|| nearest_middle(&mut on_canvas.iter()))?;
     Some(Etiqueta {
         pos: [at[0], at[1] - 10.0],
         texto: format!("{} · {}", l.code, l.ty.replace('_', " ")),
         seleccion: true,
         depth: depth as f32,
     })
+}
+
+/// What a node's piece covers on the canvas: the rectangle its upright box projects to, from its
+/// invert to its rim over its drawing diameter, and the depth of its nearest corner.
+struct NodeShadow {
+    lo: [f32; 2],
+    hi: [f32; 2],
+    depth: f64,
+}
+
+impl NodeShadow {
+    fn of(
+        n: &crate::model::Node,
+        pr: &Proyector,
+        to_local: &impl Fn(P3) -> [f64; 3],
+    ) -> Option<NodeShadow> {
+        let r = n.drawing_diameter_m() * 0.5;
+        let levels = [n.z_invert, n.z_rim];
+        if !r.is_finite() || r <= 0.0 || levels.iter().any(|z| !z.is_finite()) {
+            return None;
+        }
+        let mut shadow = NodeShadow {
+            lo: [f32::MAX; 2],
+            hi: [f32::MIN; 2],
+            depth: f64::MAX,
+        };
+        for (dx, dy, z) in [-r, r]
+            .into_iter()
+            .flat_map(|dx| [-r, r].into_iter().map(move |dy| (dx, dy)))
+            .flat_map(|(dx, dy)| levels.map(|z| (dx, dy, z)))
+        {
+            let (c, d) = pr.proyectar(to_local(P3::new(n.pos.x + dx, n.pos.y + dy, z)))?;
+            shadow.lo = [shadow.lo[0].min(c[0]), shadow.lo[1].min(c[1])];
+            shadow.hi = [shadow.hi[0].max(c[0]), shadow.hi[1].max(c[1])];
+            shadow.depth = shadow.depth.min(d);
+        }
+        Some(shadow)
+    }
+
+    fn hides(&self, (c, depth): EnPantalla) -> bool {
+        depth > self.depth
+            && (self.lo[0]..=self.hi[0]).contains(&c[0])
+            && (self.lo[1]..=self.hi[1]).contains(&c[1])
+    }
 }
 
 /// The links the 3D pass would draw thinner than [`PIPE_LINE_PX`], as the painter draws them
@@ -3458,6 +3591,63 @@ mod tests {
         assert!(family_only.admits(Family::Manhole.key(), EstadoObjeto::Aprobado));
         assert!(!family_only.admits(Family::Valve.key(), EstadoObjeto::Aprobado));
         assert!(!ReviewFilter::default().is_active());
+    }
+
+    fn diamond_half_width(prim: &Prim) -> f32 {
+        match prim {
+            Prim::Poly { pts, .. } => {
+                let xs = pts.iter().map(|q| q[0]);
+                (xs.clone().fold(f32::MIN, f32::max) - xs.fold(f32::MAX, f32::min)) * 0.5
+            }
+            Prim::Line { .. } => 0.0,
+        }
+    }
+
+    /// F18-21d: from afar, what a review filter leaves is a diamond of [`FILTERED_NODE_PX`] in
+    /// its tint, in the painter and over the 3D pass, not a speck; without a filter, no marks.
+    #[test]
+    fn what_a_filter_leaves_far_away_is_a_legible_mark() {
+        let mut p = crate::demo_catalog::catalogo().unwrap();
+        let observed = p.nodes.iter().position(|n| !n.deleted).unwrap();
+        p.nodes[observed].estado = EstadoObjeto::Observado;
+        let mut cam = Camera {
+            viewport: [900.0, 600.0],
+            ..Default::default()
+        };
+        cam.fit(&p);
+        cam.distance *= 40.0;
+        let only_observed = Layers {
+            terreno: false,
+            filter: ReviewFilter {
+                state: Some(EstadoObjeto::Observado),
+                family: None,
+            },
+            ..Layers::default()
+        };
+        let all = Layers {
+            filter: ReviewFilter::default(),
+            ..only_observed
+        };
+        let marks = filtered_node_marks(&p, &cam, only_observed, None);
+        assert_eq!(marks.len(), 2, "a rim and a fill for the one observed node");
+        assert_eq!(diamond_half_width(&marks[1]), FILTERED_NODE_PX);
+        assert!(diamond_half_width(&marks[0]) > FILTERED_NODE_PX);
+        assert!(matches!(&marks[1], Prim::Poly { fill, .. } if fill[0] > 0.9 && fill[1] < 0.5));
+        assert!(filtered_node_marks(&p, &cam, all, None).is_empty());
+        let painter = build_opts(&p, None, &cam, only_observed, None, &Opciones::default());
+        let widest = painter
+            .prims
+            .iter()
+            .map(diamond_half_width)
+            .fold(0.0, f32::max);
+        assert_eq!(widest, FILTERED_NODE_PX);
+        let unfiltered = build_opts(&p, None, &cam, all, None, &Opciones::default());
+        assert!(
+            unfiltered
+                .prims
+                .iter()
+                .all(|q| diamond_half_width(q) < FILTERED_NODE_PX)
+        );
     }
 
     /// El corte debe seccionar también las tuberías. Se aísla la red (sin piezas de nodo) y se

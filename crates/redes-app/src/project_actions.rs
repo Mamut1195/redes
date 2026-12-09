@@ -466,10 +466,156 @@ fn acta_lines(card: El, acta: &Acta, path: &Path, format: ActaFormat) -> El {
         r.observaciones, r.abiertas, r.cerradas
     )))
     .child(
-        text(path.display().to_string())
-            .key("acta-ruta")
-            .font(type_::MONO_CAPTION)
-            .color(DIM)
-            .wrap(),
+        col().key("acta-ruta").children(
+            path_lines(&path.display().to_string(), fits_in_the_card)
+                .into_iter()
+                .map(|l| text(l).font(type_::MONO_CAPTION).color(DIM).wrap_anywhere()),
+        ),
     )
+}
+
+/// The text width inside the outcome card, in points: the 214 of the left panel less its padding
+/// (10 each side) and the card's padding and border (7 each side).
+const CARD_TEXT_WIDTH_PT: f32 = 214.0 - 2.0 * 10.0 - 2.0 * 7.0;
+/// The folder takes at most this many lines; past them it loses folders from its middle.
+const MAX_FOLDER_LINES: usize = 2;
+const ELLIPSIS: char = '…';
+
+fn fits_in_the_card(line: &str) -> bool {
+    rune::text::measure(line, &[], type_::MONO_CAPTION, None).0 <= CARD_TEXT_WIDTH_PT
+}
+
+/// A path as lines that break only after a separator, with the file name whole on the last one
+/// (F18-02e): wrapped at any character the card cut `cadena-` / `completa.acta.html`. A folder
+/// that needs more than [`MAX_FOLDER_LINES`] loses folders from its middle (`…`), and a folder
+/// name that alone does not fit is shortened by its middle. Only a file name wider than the card
+/// wraps, and still whole.
+pub(crate) fn path_lines(path: &str, fits: impl Fn(&str) -> bool) -> Vec<String> {
+    let mut folders = split_after_separators(path);
+    let name = folders.pop().unwrap_or_default();
+    let separator = if path.contains('\\') { '\\' } else { '/' };
+    let mut skipped = false;
+    let mut lines = loop {
+        let mut shown = folders.clone();
+        if skipped {
+            shown.insert(1.min(shown.len()), format!("{ELLIPSIS}{separator}"));
+        }
+        let lines = pack_lines(&shown, &fits);
+        if lines.len() <= MAX_FOLDER_LINES || folders.len() <= 2 {
+            break lines;
+        }
+        folders.remove(1);
+        skipped = true;
+    };
+    lines.push(name);
+    lines
+}
+
+/// Each folder keeps its separator at its end: `C:\`, `out\`, `cadena-completa.acta.html`.
+fn split_after_separators(path: &str) -> Vec<String> {
+    let mut pieces = Vec::new();
+    let mut piece = String::new();
+    for c in path.chars() {
+        piece.push(c);
+        if c == '\\' || c == '/' {
+            pieces.push(std::mem::take(&mut piece));
+        }
+    }
+    pieces.push(piece);
+    pieces
+}
+
+fn pack_lines(pieces: &[String], fits: &impl Fn(&str) -> bool) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    let mut line = String::new();
+    for piece in pieces {
+        let longer = format!("{line}{piece}");
+        if fits(&longer) {
+            line = longer;
+            continue;
+        }
+        if !line.is_empty() {
+            lines.push(std::mem::take(&mut line));
+        }
+        line = shorten_middle(piece, fits);
+    }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    lines
+}
+
+/// `piece` as is if it fits, else its first and last characters around `…`.
+fn shorten_middle(piece: &str, fits: &impl Fn(&str) -> bool) -> String {
+    let chars: Vec<char> = piece.chars().collect();
+    let mut keep = chars.len();
+    loop {
+        let head = keep.div_ceil(2);
+        let tail = keep / 2;
+        let shown: String = if keep == chars.len() {
+            piece.to_string()
+        } else {
+            let mut s: String = chars[..head].iter().collect();
+            s.push(ELLIPSIS);
+            s.extend(&chars[chars.len() - tail..]);
+            s
+        };
+        if keep <= 2 || fits(&shown) {
+            return shown;
+        }
+        keep -= 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A monospaced card 28 characters wide, as the left panel holds the path.
+    fn fits(line: &str) -> bool {
+        line.chars().count() <= 28
+    }
+
+    #[test]
+    fn the_record_path_breaks_at_separators_and_keeps_the_file_name_whole() {
+        let lines = path_lines(
+            r"C:\Usuarios\ana\documentos\trabajo\proyectos\redes\out\f18-02\despues\cadena-completa.acta.html",
+            fits,
+        );
+        assert_eq!(
+            lines.last().map(String::as_str),
+            Some("cadena-completa.acta.html")
+        );
+        let (folder, _) = lines.split_at(lines.len() - 1);
+        assert!(folder.len() <= MAX_FOLDER_LINES, "{lines:?}");
+        assert!(lines.iter().all(|l| fits(l)), "{lines:?}");
+        assert!(folder.iter().all(|l| l.ends_with('\\')), "{lines:?}");
+        assert!(folder.concat().starts_with(r"C:\"), "{lines:?}");
+        assert!(folder.concat().ends_with(r"\despues\"), "{lines:?}");
+        assert!(folder.concat().contains(ELLIPSIS), "{lines:?}");
+    }
+
+    #[test]
+    fn a_short_path_is_shown_whole() {
+        let lines = path_lines("out/f18/acta.csv", fits);
+        assert_eq!(lines, ["out/f18/", "acta.csv"]);
+    }
+
+    #[test]
+    fn a_folder_wider_than_the_card_is_shortened_by_its_middle() {
+        let lines = path_lines(
+            "/datos/una-carpeta-con-un-nombre-larguisimo-de-verdad/acta.html",
+            fits,
+        );
+        assert!(lines.iter().all(|l| fits(l)), "{lines:?}");
+        assert_eq!(lines.last().map(String::as_str), Some("acta.html"));
+        let long = lines
+            .iter()
+            .find(|l| l.contains(ELLIPSIS))
+            .expect("shortened folder");
+        assert!(
+            long.starts_with("una-carpeta") && long.ends_with("verdad/"),
+            "{lines:?}"
+        );
+    }
 }

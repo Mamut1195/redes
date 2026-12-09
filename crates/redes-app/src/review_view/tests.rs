@@ -94,6 +94,63 @@ fn the_label_of_the_reviewed_object_is_always_drawn() {
     assert!(missing.is_empty(), "{missing:?}");
 }
 
+/// F18-22c: in the review view of a link its label is on the pipe in view, not on the stretch
+/// its end nodes hide: the label of CL-302 fell on the ground in front of PZ-301, at the axis
+/// behind the manhole.
+#[test]
+fn the_label_of_a_reviewed_link_is_not_where_its_end_nodes_hide_the_pipe() {
+    let mut st = state(api::demos::cadena().unwrap());
+    let links: Vec<String> = st
+        .project
+        .links
+        .iter()
+        .filter(|l| !l.deleted)
+        .map(|l| l.code.clone())
+        .collect();
+    let mut hidden = Vec::new();
+    for code in links {
+        st.sel = Some(code.clone());
+        st.enfocar();
+        let link = st.project.link_by_code(&code).unwrap().clone();
+        let ends: Vec<String> = [link.from, link.to]
+            .into_iter()
+            .filter_map(|id| st.project.nodes.iter().find(|n| n.id == id))
+            .map(|n| n.code.clone())
+            .collect();
+        let label = api::escena::etiquetas(&st.project, &st.cam, st.layers, Some(&code))
+            .into_iter()
+            .find(|e| e.seleccion)
+            .unwrap();
+        let anchor = [label.pos[0], label.pos[1] + 10.0];
+        let projector = st.cam.proyector();
+        for end in ends {
+            let Some(b) = st.node_box(&end) else {
+                continue;
+            };
+            let Ok((lo, hi)) = on_canvas(&st, &corners(b)) else {
+                continue;
+            };
+            let n = st.project.node_by_code(&end).unwrap();
+            let rim = [
+                n.pos.x - st.project.origin.x,
+                n.pos.y - st.project.origin.y,
+                n.z_rim,
+            ];
+            let Some((rim_px, rim_depth)) = projector.proyectar(rim) else {
+                continue;
+            };
+            // Under its rim on the canvas and behind it: inside the node's body, which hides it.
+            let in_the_body = (lo[0]..=hi[0]).contains(&anchor[0])
+                && (rim_px[1]..=hi[1]).contains(&anchor[1])
+                && f64::from(label.depth) > rim_depth;
+            if in_the_body {
+                hidden.push(format!("{code} behind {end} at {anchor:?}"));
+            }
+        }
+    }
+    assert!(hidden.is_empty(), "{hidden:#?}");
+}
+
 #[test]
 fn every_object_of_the_chain_has_a_finite_view_that_shows_it() {
     let mut st = state(api::demos::cadena().unwrap());

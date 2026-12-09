@@ -6224,6 +6224,58 @@ $mutaciones = @(
         Paquete = "redes-app"
         Prueba = "a_capture_keeps_the_distance_and_angles_it_asks_for"
         Que = "la captura con --seleccion o corte dibuja a la distancia de su vista y no a la pedida (RD-I7e)"
+    },
+    @{
+        Nombre = "etiqueta-tramo-tras-el-pozo"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = '\.filter\(\|s\| !shadows\.iter\(\)\.any\(\|n\| n\.hides\(\*\*s\)\)\),'
+        Reemplazo = '.filter(|_| true),'
+        Paquete = "redes-app"
+        Prueba = "the_label_of_a_reviewed_link_is_not_where_its_end_nodes_hide_the_pipe"
+        Que = "poner la etiqueta del tramo en el eje que tapa su pozo (F18-22c)"
+    },
+    @{
+        Nombre = "filtro-rombo-legible"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = '\(_, true\) => FILTERED_NODE_PX\.max\(SELECTED_FAR_NODE_PX\),'
+        Reemplazo = '(_, true) => FAR_NODE_PX,'
+        Prueba = "what_a_filter_leaves_far_away_is_a_legible_mark"
+        Que = "dibujar lo filtrado lejos con el rombo diminuto de siempre (F18-21d)"
+    },
+    @{
+        Nombre = "filtro-marcas-sobre-el-3d"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'if !layers\.filter\.is_active\(\) \|\| !layers\.nodos \{'
+        Reemplazo = 'if true {'
+        Prueba = "what_a_filter_leaves_far_away_is_a_legible_mark"
+        Que = "no marcar sobre el pase 3D lo filtrado lejos (F18-21d)"
+    },
+    @{
+        Nombre = "etiqueta-dentro-del-lienzo"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'let x = if right \+ size\[0\] <= canvas\[0\] \{'
+        Reemplazo = 'let x = if true {'
+        Paquete = "redes-app"
+        Prueba = "a_label_by_the_edge_of_the_canvas_stays_whole_beside_its_object"
+        Que = "dejar la etiqueta a la derecha aunque el borde la corte o tape su objeto (F18-21d)"
+    },
+    @{
+        Nombre = "etiqueta-de-objeto-fuera-del-lienzo"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'if !\(0\.0\.\.=canvas\[0\]\)\.contains\(&anchor\[0\]\) \|\| !\(0\.0\.\.=canvas\[1\]\)\.contains\(&anchor\[1\]\) \{'
+        Reemplazo = 'if false {'
+        Paquete = "redes-app"
+        Prueba = "a_label_by_the_edge_of_the_canvas_stays_whole_beside_its_object"
+        Que = "meter en el lienzo la etiqueta de un objeto que no está a la vista (F18-21d)"
+    },
+    @{
+        Nombre = "acta-ruta-en-separadores"
+        Archivo = "crates/redes-app/src/project_actions.rs"
+        Patron = "if c == '\\\\' \|\| c == '/' \{"
+        Reemplazo = 'if false {'
+        Paquete = "redes-app"
+        Prueba = "the_record_path_breaks_at_separators_and_keeps_the_file_name_whole"
+        Que = "partir la ruta del acta en cualquier letra (F18-02e)"
     }
 )
 

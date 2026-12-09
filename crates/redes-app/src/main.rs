@@ -531,12 +531,19 @@ impl State {
         self.rejilla = None;
         let on_gpu = self.draws_on_gpu();
         if on_gpu {
-            let prims = api::escena::distant_link_lines(
+            let mut prims = api::escena::distant_link_lines(
                 &self.project,
                 &self.cam,
                 self.layers,
                 self.sel.as_deref(),
             );
+            let line_count = prims.len();
+            prims.extend(api::escena::filtered_node_marks(
+                &self.project,
+                &self.cam,
+                self.layers,
+                self.sel.as_deref(),
+            ));
             self.scene = Scene {
                 etiquetas: api::escena::etiquetas(
                     &self.project,
@@ -544,7 +551,7 @@ impl State {
                     self.layers,
                     self.sel.as_deref(),
                 ),
-                line_count: prims.len(),
+                line_count,
                 prims,
                 ..Scene::default()
             };
@@ -1712,9 +1719,40 @@ fn label_layer(s: &State) -> El {
         capa = capa.child(contour_label(et));
     }
     for et in s.scene.etiquetas.iter().take(28) {
-        capa = capa.child(object_label(et));
+        capa = capa.children(object_label(et, s.viewport));
     }
     capa
+}
+
+/// Gap between an object and its label, which goes on its right.
+const LABEL_GAP: f32 = 8.0;
+/// The label's padding on each side.
+const LABEL_PADDING: f32 = 2.0;
+
+/// Where an object's label box starts on the canvas: right of the object, or left of it when it
+/// would pass the right edge, and never above or past the canvas (F18-21d: near the right edge
+/// «TQ-001 ·» was all that showed). `None` for an object off the canvas: pulled in, its label
+/// would name something out of view.
+fn label_origin(anchor: [f32; 2], size: [f32; 2], canvas: [f32; 2]) -> Option<[f32; 2]> {
+    if !(0.0..=canvas[0]).contains(&anchor[0]) || !(0.0..=canvas[1]).contains(&anchor[1]) {
+        return None;
+    }
+    let right = anchor[0] + LABEL_GAP;
+    let x = if right + size[0] <= canvas[0] {
+        right
+    } else {
+        anchor[0] - LABEL_GAP - size[0]
+    };
+    let y = anchor[1] - 6.0;
+    Some([
+        x.min(canvas[0] - size[0]).max(0.0),
+        y.min(canvas[1] - size[1]).max(0.0),
+    ])
+}
+
+fn object_label_size(texto: &str) -> [f32; 2] {
+    let (w, h) = rune::text::measure(texto, &[], type_::MONO_CAPTION, None);
+    [w + 2.0 * LABEL_PADDING, h + 2.0 * LABEL_PADDING]
 }
 
 fn contour_label(et: &api::escena::Etiqueta) -> El {
@@ -1739,7 +1777,8 @@ fn contour_label(et: &api::escena::Etiqueta) -> El {
         )
 }
 
-fn object_label(et: &api::escena::Etiqueta) -> El {
+fn object_label(et: &api::escena::Etiqueta, canvas: [f32; 2]) -> Option<El> {
+    let [x, y] = label_origin(et.pos, object_label_size(&et.texto), canvas)?;
     let color_txt = if et.seleccion {
         OK
     } else {
@@ -1750,19 +1789,21 @@ fn object_label(et: &api::escena::Etiqueta) -> El {
             a: 0.92,
         }
     };
-    el().absolute(et.pos[0] + 8.0, et.pos[1] - 6.0)
-        .padding(2.0)
-        .fill(Color {
-            r: 0.04,
-            g: 0.045,
-            b: 0.055,
-            a: 0.78,
-        })
-        .child(
-            text(et.texto.clone())
-                .font(type_::MONO_CAPTION)
-                .color(color_txt),
-        )
+    Some(
+        el().absolute(x, y)
+            .padding(LABEL_PADDING)
+            .fill(Color {
+                r: 0.04,
+                g: 0.045,
+                b: 0.055,
+                a: 0.78,
+            })
+            .child(
+                text(et.texto.clone())
+                    .font(type_::MONO_CAPTION)
+                    .color(color_txt),
+            ),
+    )
 }
 
 fn viewport(s: &State) -> El {
@@ -3763,6 +3804,39 @@ mod tests {
 
     /// Con `--gpu3d`, arrastrar, girar con la rueda o cambiar de cámara solo mueve la matriz: la
     /// malla (`triangulos_exportables`) no se regenera. Apagar una capa sí la regenera (F14-02).
+    #[test]
+    fn a_label_by_the_edge_of_the_canvas_stays_whole_beside_its_object() {
+        let canvas = [700.0, 500.0];
+        let size = [120.0, 18.0];
+        let inside = |o: [f32; 2]| {
+            o[0] >= 0.0 && o[1] >= 0.0 && o[0] + size[0] <= canvas[0] && o[1] + size[1] <= canvas[1]
+        };
+        let free = label_origin([300.0, 200.0], size, canvas).unwrap();
+        assert_eq!(free, [300.0 + LABEL_GAP, 194.0]);
+        let by_the_right = label_origin([680.0, 200.0], size, canvas).unwrap();
+        assert!(inside(by_the_right), "{by_the_right:?}");
+        assert_eq!(
+            by_the_right[0] + size[0],
+            680.0 - LABEL_GAP,
+            "left of its object"
+        );
+        let in_a_corner = label_origin([695.0, 499.0], size, canvas).unwrap();
+        assert!(inside(in_a_corner), "{in_a_corner:?}");
+        assert!(inside(label_origin([2.0, 1.0], size, canvas).unwrap()));
+        for off_canvas in [
+            [-40.0, 200.0],
+            [300.0, -5.0],
+            [720.0, 200.0],
+            [300.0, 520.0],
+        ] {
+            assert_eq!(
+                label_origin(off_canvas, size, canvas),
+                None,
+                "{off_canvas:?}"
+            );
+        }
+    }
+
     #[test]
     fn mover_la_camara_en_3d_no_regenera_la_malla() {
         let mut st = State::new();
