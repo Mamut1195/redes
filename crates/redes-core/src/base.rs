@@ -13,7 +13,7 @@ mod validation_rules;
 pub mod zone;
 
 pub use clock::Clock;
-pub use command::{Comando, Fingerprint, ImportedFile};
+pub use command::{Comando, Fingerprint, ImportedFile, delivery_file_name};
 pub use command_spec::{COMMAND_SPECS, CommandField, CommandSpec, command_spec};
 pub use delivery::{
     DEFAULT_DENSITY_CELL_M, DEFAULT_SAME_PLACE_M, DEFAULT_SPIKE_M, DeliveryFormat, LasOptions,

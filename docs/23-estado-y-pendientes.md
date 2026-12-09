@@ -431,6 +431,14 @@ Traspaso del 29/11/2026:
   `out/real-ecuador/` (pendientes de revisar por el usuario). El CRS 31977 del MDT sale del propio
   archivo (SIRGAS 2000 + UTM 17S); el datum vertical quedó `no_declarado`: confirmarlo con el
   usuario.
+- **Lote F21 del 09/12 (núcleo y CLI).** F21-03g: la foto en WGS 84 sobre un proyecto SIRGAS 2000
+  (UTM 17S) entra sin remuestrear (la hoja real: 3,2·10⁻⁵ px, mismas teselas que en 32717, pico 404 MB,
+  docs/21 §4.33). F21-03i: el `.redes` guarda de cada entrega solo el nombre de su archivo, en
+  `fuentes`, `catalogos` y el journal (D86, **pendiente de ratificar por el usuario**). F21-03j: nota
+  de que la foto sintética no prueba la alineación. F21-07i y F21-05f, explicados sin código: la
+  conducción de la cadena va bajo la rasante entre 550 y 850 m (solo el extremo AF-001 queda 0,10 m
+  sobre el terreno del nodo, que `validar` no marca por D27 (c): decisión del usuario), y los
+  colectores que bordean el hueco de la casa salen en `fuera_terreno`.
 - **F21-06 parte B hecha (01/12, teselas en `--gpu3d`; pendiente del consejo).** El pase 3D ya no
   arma el TIN entero: dibuja las teselas que elige la cámara, cada una en búferes propios dentro
   del `max_buffer_size`, con caché LRU de GPU (128 MB con el tope de Rune), subidas repartidas

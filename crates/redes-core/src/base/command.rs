@@ -207,6 +207,20 @@ impl ImportedFile {
             fingerprint: None,
         }
     }
+
+    /// The same file named without its folder, as the project keeps it (D86).
+    pub fn named_only(&self) -> ImportedFile {
+        ImportedFile {
+            path: delivery_file_name(&self.path),
+            fingerprint: self.fingerprint.clone(),
+        }
+    }
+}
+
+/// What the project keeps of a delivery's path: its file name, never the folder it came from
+/// (D86); the fingerprint says which delivery it was. Both separators count, whatever the system.
+pub fn delivery_file_name(path: &str) -> String {
+    path.rsplit(['/', '\\']).next().unwrap_or(path).to_string()
 }
 
 /// Size and BLAKE3 hash of the bytes read: «this `.redes` comes from this delivery».
@@ -413,6 +427,21 @@ pub(super) mod tests {
         assert_eq!(json["ruta"], "entrega/plan.json");
         assert_eq!(json["huella"]["bytes"], 4);
         assert!(ImportedFile::at("x").fingerprint.is_none());
+    }
+
+    #[test]
+    fn a_delivery_keeps_its_file_name_and_drops_its_folder() {
+        for (path, name) in [
+            ("C:\\Users\\ana\\entregas\\red.json", "red.json"),
+            ("/home/ana/entregas/red.json", "red.json"),
+            ("entregas/sub\\malla.las", "malla.las"),
+            ("plan.json", "plan.json"),
+        ] {
+            assert_eq!(delivery_file_name(path), name, "{path}");
+        }
+        let named = file().named_only();
+        assert_eq!(named.path, "plan.json");
+        assert_eq!(named.fingerprint, file().fingerprint);
     }
 
     #[test]

@@ -260,10 +260,8 @@ fn the_project_keeps_one_catalogue_per_network_and_material_with_its_source() {
     .unwrap();
     assert!(rep.reemplaza, "same network and material: replaced");
     assert!(
-        p.fuentes
-            .iter()
-            .any(|f| f.archivo == Path::new("entrega/otro.json").display().to_string()),
-        "the source names the origin"
+        p.fuentes.iter().any(|f| f.archivo == "otro.json"),
+        "the source names the origin's file, not its folder (D86)"
     );
     assert_eq!(p.catalogos.len(), 3);
     let water_pvc = p

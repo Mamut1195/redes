@@ -78,6 +78,68 @@ fn the_translated_survey_validates_dry_and_then_imports() {
     assert_eq!(info["data"]["terreno"]["contorno"], true);
 }
 
+/// Every string of a JSON document, for a search through all of it.
+fn strings(v: &serde_json::Value, out: &mut Vec<String>) {
+    match v {
+        serde_json::Value::String(s) => out.push(s.clone()),
+        serde_json::Value::Array(a) => a.iter().for_each(|x| strings(x, out)),
+        serde_json::Value::Object(o) => o.values().for_each(|x| strings(x, out)),
+        _ => {}
+    }
+}
+
+/// Imported by their absolute path, the plan and the survey leave only their file names in the
+/// `.redes`: in `fuentes` and in the journal, never the user's folder (F21-03i, D86).
+#[test]
+fn an_import_by_absolute_path_keeps_only_the_file_name() {
+    let d = scratch_dir("ruta-absoluta");
+    let p = new_project(&d, "EPSG:32717");
+    let plan = fixture("plan.json").canonicalize().unwrap();
+    let survey = fixture("topografia_quebrada.topografia.json")
+        .canonicalize()
+        .unwrap();
+    let folder = survey.parent().unwrap().to_string_lossy().into_owned();
+    for (what, file) in [("plan", &plan), ("topografia", &survey)] {
+        let (code, j) = run(
+            &[
+                "-p",
+                &p,
+                "importar",
+                what,
+                "--archivo",
+                file.to_str().unwrap(),
+            ],
+            &d,
+        );
+        assert_eq!(code, 0, "{what}: {j}");
+    }
+    let saved: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+    let mut all = Vec::new();
+    strings(&saved, &mut all);
+    let leaks: Vec<&String> = all
+        .iter()
+        .filter(|s| s.contains(&folder) || s.contains("fixtures"))
+        .collect();
+    assert!(
+        leaks.is_empty(),
+        "the delivery's folder stays out: {leaks:?}"
+    );
+    let names: Vec<&str> = saved["fuentes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["archivo"].as_str().unwrap())
+        .collect();
+    assert!(names.contains(&"plan.json"), "{names:?}");
+    assert!(
+        names.contains(&"topografia_quebrada.topografia.json"),
+        "{names:?}"
+    );
+    let (_, info) = run(&["-p", &p, "proyecto", "info"], &d);
+    assert!(!info.to_string().contains("fixtures"), "{info}");
+}
+
 /// The old command read any text as E, N, Z and misplaced a PNEZD survey without a word.
 #[test]
 fn the_old_terrain_import_no_longer_exists() {

@@ -396,7 +396,9 @@ El plan **declara** su CRS en `proyecto.crs`, la topografía en `crs`, el DXF de
 `REDES_INFO` (`REDES|1|CRS|`); si el archivo no lo dice, `--crs` en `importar plan|topografia|dxf`
 (y `reimportar`). Redes **reproyecta una vez al importar** al CRS del proyecto y guarda en
 `fuentes` el CRS de la entrega y la transformación usada (`proyecto info`, `reproyeccion` en el
-sobre); las cotas no cambian. Los datums SIRGAS y MAGNA pasan a WGS 84 por las transformaciones
+sobre); las cotas no cambian. De cada entrega, `fuentes`, `catalogos` y el journal guardan solo el
+nombre del archivo, nunca la carpeta de la que se leyó (D86): un `.redes` se comparte sin
+enseñar `C:\Users\…`; qué entrega fue lo dice su huella (`bytes` y `blake3`). Los datums SIRGAS y MAGNA pasan a WGS 84 por las transformaciones
 nulas de EPSG (1 m). **PSAD56 exige la transformación** (`proyecto.transformacion`,
 `transformacion` o `--transformacion`): EPSG:3990 o 3971 (IGM Ecuador, 7 parámetros, 5 m),
 1206 (DMA Ecuador, 7 m), 1208 (Perú, 16 m), 1205 (Colombia, 26 m) o 1201 (media, 42 m). Sin ella,
@@ -574,7 +576,9 @@ GeoTIFF `vuelo.tif`, que trae su georreferencia y a veces su CRS). La georrefere
 file junto a la imagen (`.pgw`, `.jgw`, `.tfw`, `.wld`) o de `--world`; sin ella,
 `E_ORTOFOTO_GEORREF`. El CRS se declara siempre (`--crs`, o el EPSG del GeoTIFF): sin él, `E_CRS`;
 nunca se supone. Si viene en otro CRS o girada se remuestrea al CRS del proyecto (el sobre dice el
-error, centésimas de píxel). Un GeoTIFF con la etiqueta `GDAL_NODATA` deja **transparentes** los
+error, centésimas de píxel); si la reproyección no la mueve ni 0,01 px (foto en WGS 84 / UTM 17S
+sobre un proyecto SIRGAS 2000 / UTM 17S), entra tal cual y `remuestreo` dice «ninguno» con el
+desplazamiento medido (F21-03g). Un GeoTIFF con la etiqueta `GDAL_NODATA` deja **transparentes** los
 píxeles cuyas bandas de color valen todas ese valor (el borde negro de una hoja): no son suelo
 oscuro, son falta de imagen; el sobre da el valor (`sin_dato`) y cuántos píxeles (`px_sin_dato`), y
 un valor que no es un número da `E_ORTOFOTO` (RD-T7). El sobre (`data.ortofoto`) da tamaño, m/px, extensión, niveles,

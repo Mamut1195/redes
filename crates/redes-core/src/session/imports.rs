@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use super::Efecto;
-use crate::base::{Comando, SourceCrs};
+use crate::base::{Comando, SourceCrs, delivery_file_name};
 use crate::catalogue::{Assignment, CatalogueReport, Network};
 use crate::diff;
 use crate::error::RedesError;
@@ -85,6 +85,13 @@ pub(super) fn importar(
     let informe = read_into(p, &comando, &huellas)?;
     if let Some(archivo) = comando.imported_file_mut() {
         archivo.fingerprint = huellas.of(Path::new(&archivo.path));
+        *archivo = archivo.named_only();
+    }
+    if let Comando::ImportarOrtofoto {
+        world: Some(world), ..
+    } = &mut comando
+    {
+        *world = delivery_file_name(world);
     }
     let archivo = comando.imported_file_mut().map(|a| a.clone());
     p.commit(comando);

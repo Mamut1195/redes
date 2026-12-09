@@ -216,7 +216,7 @@ pub fn import_catalogue_text(
     }
     p.fuentes.push(Fuente {
         app: catalogue.manufacturer.clone(),
-        archivo: origin.display().to_string(),
+        archivo: crate::base::delivery_file_name(&origin.to_string_lossy()),
         formato: "catalogo".into(),
         importado_en: p.import_date(),
         ..Default::default()
@@ -224,7 +224,7 @@ pub fn import_catalogue_text(
     p.catalogos.push(AssignedCatalogue {
         red: network,
         asignacion: assignment,
-        archivo: origin.display().to_string(),
+        archivo: crate::base::delivery_file_name(&origin.to_string_lossy()),
         catalogo: catalogue,
     });
     p.catalogos.sort_by(|a, b| {

@@ -126,7 +126,12 @@ fn surfaces_are_imported_listed_chosen_and_removed() {
             ("ampliacion".into(), false)
         ]
     );
-    assert_eq!(listing["data"]["superficies"][1]["fuentes"][0], b.as_str());
+    let b_name = Path::new(&b).file_name().unwrap().to_string_lossy();
+    assert_eq!(
+        listing["data"]["superficies"][1]["fuentes"][0],
+        b_name.as_ref(),
+        "the file's name, not its folder (D86)"
+    );
     let terrain_files = std::fs::read_dir(&d)
         .unwrap()
         .flatten()

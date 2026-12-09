@@ -1130,7 +1130,10 @@ fn plan_source(proyecto: &PlanProyecto) -> String {
     if proyecto.fuente_archivo.is_empty() {
         app.to_string()
     } else {
-        format!("{app} ({})", proyecto.fuente_archivo)
+        format!(
+            "{app} ({})",
+            crate::base::delivery_file_name(&proyecto.fuente_archivo)
+        )
     }
 }
 
@@ -1749,11 +1752,11 @@ fn record_plan_source(
         } else {
             proyecto.fuente_app.clone()
         },
-        archivo: if proyecto.fuente_archivo.is_empty() {
-            path.display().to_string()
+        archivo: crate::base::delivery_file_name(&if proyecto.fuente_archivo.is_empty() {
+            path.to_string_lossy().into_owned()
         } else {
             proyecto.fuente_archivo.clone()
-        },
+        }),
         formato: "plan".into(),
         importado_en: p.import_date(),
         crs: Some(incoming.reprojection.source.id.clone()),
@@ -2595,7 +2598,10 @@ mod tests {
         assert_eq!(rep.arcos, 1);
         assert_eq!(rep.puntos_terreno, 3);
         assert!(p.links[0].datos.contains_key("caudal"));
-        assert_eq!(p.fuentes[0].archivo, origin.display().to_string());
+        assert_eq!(
+            p.fuentes[0].archivo, "p.json",
+            "the name, not the folder (D86)"
+        );
         assert_eq!(
             p.fuentes[0].importado_en, "2026-12-07",
             "the caller's clock"

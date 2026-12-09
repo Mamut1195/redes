@@ -332,7 +332,7 @@ pub fn import_terrain(
             .map(|s| s.source.clone())
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "topografía".into()),
-        archivo: path.display().to_string(),
+        archivo: crate::base::delivery_file_name(&path.to_string_lossy()),
         formato: if report.las.is_some() {
             "las"
         } else {

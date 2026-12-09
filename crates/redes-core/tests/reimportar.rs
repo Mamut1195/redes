@@ -149,7 +149,7 @@ fn reimportar_la_misma_entrega_conserva_toda_la_revision() {
         matches!(
             &p.journal.last().unwrap().command,
             Comando::Reimportar { archivo, aceptar_bajas: false, .. }
-                if archivo.path == ruta.display().to_string()
+                if archivo.path == ruta.file_name().unwrap().to_string_lossy()
         ),
         "{:?}",
         p.journal.last()

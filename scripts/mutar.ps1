@@ -6341,6 +6341,72 @@ $mutaciones = @(
         Paquete = "redes-app"
         Prueba = "the_record_path_breaks_at_separators_and_keeps_the_file_name_whole"
         Que = "partir la ruta del acta en cualquier letra (F18-02e)"
+    },
+    @{
+        Nombre = "ortofoto-nula-remuestreada"
+        Archivo = "crates/redes-core/src/orthophoto.rs"
+        Patron = 'shift_px < NULL_SHIFT_TOLERANCE_PX\)'
+        Reemplazo = 'shift_px < 0.0)'
+        Prueba = "a_photo_across_a_null_transformation_goes_in_untouched"
+        Que = "remuestrear una foto en WGS 84 sobre un proyecto SIRGAS aunque la reproyección no la mueva (F21-03g)"
+    },
+    @{
+        Nombre = "ortofoto-desplazamiento-sin-tope"
+        Archivo = "crates/redes-core/src/orthophoto.rs"
+        Patron = 'shift_px < NULL_SHIFT_TOLERANCE_PX\)'
+        Reemplazo = 'shift_px >= 0.0)'
+        Prueba = "an_image_in_another_crs_is_reprojected_onto_the_project"
+        Que = "colocar tal cual una foto de otro huso UTM sin mirar cuánto la mueve la reproyección (F21-03g)"
+    },
+    @{
+        Nombre = "ortofoto-desplazamiento-sin-reproyectar"
+        Archivo = "crates/redes-core/src/orthophoto.rs"
+        Patron = 'let \(moved_x, moved_y\) = reprojection\.apply\(x, y\);'
+        Reemplazo = 'let (moved_x, moved_y) = (x, y);'
+        Prueba = "an_image_in_another_crs_is_reprojected_onto_the_project"
+        Que = "medir el desplazamiento de la foto sin reproyectar sus esquinas (F21-03g)"
+    },
+    @{
+        Nombre = "entrega-ruta-en-journal"
+        Archivo = "crates/redes-core/src/session/imports.rs"
+        Patron = '\*archivo = archivo\.named_only\(\);'
+        Reemplazo = ''
+        Prueba = "every_import_reads_from_memory_and_journals_the_fingerprint_of_its_bytes"
+        Que = "guardar en el journal la carpeta de la entrega y no solo su nombre (F21-03i, D86)"
+    },
+    @{
+        Nombre = "entrega-world-con-carpeta"
+        Archivo = "crates/redes-core/src/session/imports.rs"
+        Patron = '\*world = delivery_file_name\(world\);'
+        Reemplazo = '*world = world.clone();'
+        Prueba = "the_journal_keeps_the_world_files_name_without_its_folder"
+        Que = "guardar en el journal la carpeta del world file de la ortofoto (F21-03i, D86)"
+    },
+    @{
+        Nombre = "entrega-nombre-solo-barra"
+        Archivo = "crates/redes-core/src/base/command.rs"
+        Patron = 'path\.rsplit\(\[''/'', ''\\\\''\]\)'
+        Reemplazo = 'path.rsplit(''/'')'
+        Prueba = "a_delivery_keeps_its_file_name_and_drops_its_folder"
+        Que = "cortar la ruta solo en / y dejar la carpeta de Windows en el .redes (F21-03i, D86)"
+    },
+    @{
+        Nombre = "entrega-plan-con-carpeta"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'archivo: crate::base::delivery_file_name\(&if proyecto'
+        Reemplazo = 'archivo: String::clone(&if proyecto'
+        Prueba = "importa_un_plan_minimo"
+        Que = "guardar en fuentes la ruta del plan con su carpeta (F21-03i, D86)"
+    },
+    @{
+        Nombre = "entrega-topografia-con-carpeta"
+        Archivo = "crates/redes-core/src/survey.rs"
+        Patron = 'archivo: crate::base::delivery_file_name\(&path\.to_string_lossy\(\)\),'
+        Reemplazo = 'archivo: path.display().to_string(),'
+        Prueba = "an_import_by_absolute_path_keeps_only_the_file_name"
+        Paquete = "redes-cli"
+        Destino = "topografia"
+        Que = "guardar en fuentes la ruta absoluta de la topografía (F21-03i, D86)"
     }
 )
 

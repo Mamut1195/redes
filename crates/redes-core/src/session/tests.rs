@@ -665,14 +665,43 @@ fn every_import_reads_from_memory_and_journals_the_fingerprint_of_its_bytes() {
         let mut expected = comando;
         let file = expected.imported_file_mut().unwrap();
         file.fingerprint = Some(Fingerprint::of(&bytes));
+        file.path = path.trim_start_matches("e/").into();
         let cited = file.clone();
         assert_eq!(p.journal.last().unwrap().command, expected, "{op}");
-        assert_eq!(efecto.archivo, Some(cited), "{op}");
+        assert_eq!(
+            efecto.archivo,
+            Some(cited),
+            "{op}: the file name, not its folder (D86)"
+        );
         assert!(
             efecto.informe.is_some() && efecto.importacion.is_some(),
             "{op}"
         );
     }
+}
+
+/// The journal keeps the names of the photo and of its world file, not the folders they were
+/// read from (D86).
+#[test]
+fn the_journal_keeps_the_world_files_name_without_its_folder() {
+    let mut p = Project::new("memoria", "EPSG:32717");
+    let fuentes = FuentesMemoria::new()
+        .con("C:\\entregas\\foto.png", png_bytes())
+        .con(
+            "C:\\georref\\foto.pgw",
+            "1\n0\n0\n-1\n500000.5\n9800000.5\n",
+        );
+    let mut comando = import_photo(ImportedFile::at("C:\\entregas\\foto.png"));
+    if let Comando::ImportarOrtofoto { world, .. } = &mut comando {
+        *world = Some("C:\\georref\\foto.pgw".into());
+    }
+    aplicar_con(&mut p, comando, &fuentes).unwrap();
+    let Comando::ImportarOrtofoto { archivo, world, .. } = &p.journal.last().unwrap().command
+    else {
+        panic!("not the photo's entry");
+    };
+    assert_eq!(archivo.path, "foto.png");
+    assert_eq!(world.as_deref(), Some("foto.pgw"));
 }
 
 #[test]
