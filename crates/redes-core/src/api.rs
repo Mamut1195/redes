@@ -201,8 +201,8 @@ pub mod ortofoto {
         OrthoStore, PhotoTile, Rgba, RgbaImage, SLOT_PX, file_name, halve,
     };
     pub use crate::ortho_lod::{
-        PhotoView, SLOT_BYTES, index_cells, index_size, order_for_loading, photo_slots,
-        select_photo_tiles,
+        PhotoView, SLOT_BYTES, TileHeights, index_cells, index_size, order_for_loading,
+        photo_slots, select_photo_tiles,
     };
     pub use crate::orthophoto::{OrthoReport, Orthophoto, PhotoSettings, WARNING_CODES};
 }

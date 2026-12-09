@@ -990,6 +990,7 @@ fn orthophoto_report(
         "m_por_px": photo.metres_per_px,
         "ranuras": gpu_tiles.map(|t| t.slots()),
         "teselas_gpu": gpu_tiles.map(|t| t.resident()),
+        "teselas_gpu_por_nivel": gpu_tiles.map(|t| t.resident_by_level()),
         "teselas_elegidas_ultimo_frame": gpu_tiles.map(|t| t.selected),
         "teselas_suplentes_ultimo_frame": gpu_tiles.map(|t| t.stand_ins),
         "teselas_subidas": gpu_tiles.map(|t| t.uploaded_total),

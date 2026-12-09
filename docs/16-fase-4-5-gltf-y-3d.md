@@ -557,10 +557,16 @@ que sin ella, y el DXF no la lleva (`redes-cli/tests/ortofoto.rs` lo comprueba c
 - **Selección** (`ortho_lod`): las mismas reglas que el resto de la escena (F21-12). Una tesela se
   refina mientras un píxel suyo ocupe en pantalla más de la tolerancia (1 px a la tolerancia de
   referencia, escalada por el controlador como la red: `tolerancia/1,5`) a su distancia mínima al
-  ojo (caja: planta de la tesela y cotas del terreno; sin la exageración vertical, que la foto está
-  en el suelo), primero donde el tamaño en pantalla por `focus_boost` del pivote es mayor, con
-  histéresis del 20 %, sin refinar lo que no se ve ni lo transparente y dentro de las ranuras de la
-  GPU. El corte cubre siempre toda la imagen.
+  ojo (caja: planta de la tesela y cotas del suelo bajo ella; sin la exageración vertical, que la
+  foto está en el suelo), primero donde el tamaño en pantalla por `focus_boost` del pivote es
+  mayor, con histéresis del 20 %, sin refinar lo que no se ve ni lo transparente y dentro de las
+  ranuras de la GPU. El corte cubre siempre toda la imagen. **F21-03k:** el píxel que cuenta es
+  el del dispositivo, no el punto de la maqueta (`PhotoView::new(…, device_px_per_point)`, la
+  escala de la ventana: 2 en todo `--snap` y en una pantalla HiDPI; antes la foto se quedaba un
+  nivel corta), y las cotas de cada caja son las del suelo bajo la tesela (`TileHeights`: una
+  pasada por los triángulos del TIN al abrir la foto o cambiar el terreno; la tesela que el
+  terreno no alcanza usa todo su rango). Con todo el rango para cada tesela, un ojo sobre una
+  cumbre veía el suelo 500 m más abajo «a la altura del ojo» y gastaba allí las ranuras.
 - **GPU** (`ortho_gpu`, texturas virtuales): un `Texture2DArray` `Rgba8UnormSrgb` de ranuras de
   264 × 264 con dos mips (132 y 66) y un índice `R32Uint` con una celda por tesela del nivel 0 que
   dice `ranura | nivel << 16` de quien la dibuja: la elegida si ya está en la GPU, si no su
@@ -572,7 +578,10 @@ que sin ella, y el DXF no la lleva (`redes-cli/tests/ortofoto.rs` lo comprueba c
   del frame. Los *pipelines* de terreno (`fs_terrain`, `_cut`, `_window`) llevan el grupo 1 de la
   foto (atlas, índice, muestreador con mip lineal y anisotropía 4, uniforme con oeste/norte locales
   restados en `f64`, píxeles por metro, tamaño del índice, opacidad y sombreado). El fragmento
-  calcula las derivadas al empezar (control uniforme) y muestrea con `textureSampleGrad`. Hay dos
+  calcula las derivadas al empezar (control uniforme) y muestrea con `textureSampleGrad`; de
+  cerca, donde un píxel entregado ocupa varios de pantalla, `crisp_texel` lo pinta con su propio
+  color y lo funde con el vecino solo en el último píxel de pantalla (el bilineal lo emborronaba
+  entero), sin inventar detalle: de lejos es el bilineal de siempre (F21-03k). Hay dos
   juegos de esos *pipelines*: con la foto en la GPU, los que la llevan (`override PHOTO = true`); sin
   foto (no hay, está apagada o no se pudo abrir), los compilados con `PHOTO = false`, en los que el
   muestreo y sus derivadas desaparecen, con un grupo vacío. Así un proyecto sin ortofoto dibuja como
@@ -595,11 +604,13 @@ que sin ella, y el DXF no la lleva (`redes-cli/tests/ortofoto.rs` lo comprueba c
   así que siempre «casan» con ella. La alineación se juzga con una ortofoto real (docs/21 §4.28).
 - **Pruebas.** `ortho_file::tests` (pirámide, bordes exactos, JPEG/PNG/vacía, mitades por alfa,
   hash dañado o ajeno, copia y limpieza), `ortho_lod::tests` (raíz de lejos y nivel 0 bajo el ojo,
-  ranuras, pivote, histéresis, suplente, transparentes, ranuras por presupuesto, orden de carga),
+  ranuras, pivote, histéresis, suplente, transparentes, ranuras por presupuesto, orden de carga,
+  píxeles del dispositivo, cotas bajo cada tesela y suelo muy por debajo del ojo),
   `orthophoto::tests` (world file, GeoTIFF y su CRS, colocación directa píxel a píxel, reproyección
   entre husos, CRS y georreferencia exigidos, cobertura y red fuera, `--dry-run`, mezcla, pintor,
   guardar/abrir/copiar/archivo perdido), `redes-cli/tests/ortofoto.rs` (binario real) y en la app
-  `the_gpu_pass_drapes_the_photo_where_it_lies` (WARP).
+  `the_gpu_pass_drapes_the_photo_where_it_lies` y `a_delivered_pixel_seen_close_keeps_its_colour`
+  (WARP).
 
 ### F21-07: varias superficies
 

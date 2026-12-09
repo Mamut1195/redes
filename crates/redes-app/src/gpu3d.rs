@@ -189,6 +189,19 @@ fn photo_px(plan: vec2<f32>) -> vec2<f32> {
     return vec2<f32>((plan.x - photo.area.x) * photo.area.z, (photo.area.y - plan.y) * photo.area.w);
 }
 
+// Where to sample the slot (`texel` in its pixels) so a delivered pixel drawn over several screen
+// pixels keeps its own colour and blends with its neighbour only over the last screen pixel: the
+// file's detail, not a bilinear smear over the whole pixel (F21-03k). Minified it is the plain
+// bilinear point. `dx` and `dy`: the slot's pixels per screen pixel.
+fn crisp_texel(texel: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec2<f32> {
+    let texels_per_px = vec2<f32>(length(vec2<f32>(dx.x, dy.x)), length(vec2<f32>(dx.y, dy.y)));
+    let px_per_texel = max(vec2<f32>(1.0) / max(texels_per_px, vec2<f32>(1e-6)), vec2<f32>(1.0));
+    let corner = floor(texel - 0.5);
+    let f = texel - 0.5 - corner;
+    let s = clamp((f - 0.5) * px_per_texel + 0.5, vec2<f32>(0.0), vec2<f32>(1.0));
+    return corner + 0.5 + s;
+}
+
 // The photo at `plan` (linear RGB and coverage), from the tile the index names. `dx` and `dy` are
 // the screen derivatives of `photo_px`, taken where the control flow is uniform.
 fn photo_sample(plan: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
@@ -208,7 +221,8 @@ fn photo_sample(plan: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
     let q = p * scale;
     let inner = q - floor(q / 256.0) * 256.0;
     let g = scale / 264.0;
-    return textureSampleGrad(photo_atlas, photo_sampler, (inner + 4.0) / 264.0, i32(v & 0xffffu), dx * g, dy * g);
+    let at = crisp_texel(inner + 4.0, dx * scale, dy * scale) / 264.0;
+    return textureSampleGrad(photo_atlas, photo_sampler, at, i32(v & 0xffffu), dx * g, dy * g);
 }
 
 // `TerrainLook::colour_over_photo`: the photo over the terrain's colour by its coverage times the
@@ -733,6 +747,9 @@ pub struct Compositor3d {
     works_style: WorksStyle,
     contour_lift: f32,
     streaming: Streaming,
+    /// Device pixels per layout point: the orthophoto picks its level by the pixels the GPU
+    /// fills, the camera counts points (F21-03k).
+    device_px_per_point: f64,
     /// The project has a terrain to draw but its pyramid is still being built.
     waiting_for_pyramid: bool,
     /// The terrain's vertical exaggeration and look, as the shader reads them.
@@ -824,6 +841,7 @@ impl Compositor3d {
             works_style: WorksStyle::default(),
             contour_lift: 0.0,
             streaming,
+            device_px_per_point: 1.0,
             waiting_for_pyramid: false,
             terrain_uniform: [0.0; 4 + GPU_UNIFORM_FLOATS],
             adapter_just_found: false,
@@ -832,6 +850,11 @@ impl Compositor3d {
 
     pub fn set_streaming(&mut self, streaming: Streaming) {
         self.streaming = streaming;
+    }
+
+    /// The window's scale: device pixels per layout point.
+    pub(crate) fn set_device_px_per_point(&mut self, scale: f64) {
+        self.device_px_per_point = scale;
     }
 
     /// The terrain tiles on the GPU, if any (the bench reads its figures).
@@ -1266,8 +1289,14 @@ impl Compositor3d {
             f64::from(snap.z_scale),
             view.tolerance_px,
             z_range,
+            self.device_px_per_point,
         );
+        let ground = snap.terrain.as_ref().and_then(|p| p.terrain.as_ref());
         if let Some(photo) = self.photo.as_mut() {
+            let view = match ground {
+                Some(t) => view.with_heights(photo.heights_for(t)),
+                None => view,
+            };
             photo.prepare(
                 queue,
                 &view,
@@ -1366,6 +1395,7 @@ impl Compositor<crate::State> for Compositor3d {
         self.prepare_works_window(device, queue, snap.works_window.as_ref(), snap.works_style);
         self.prepare_density(device, queue, snap.density.as_ref());
         self.prepare_contours(device, queue, &snap);
+        self.set_device_px_per_point(f64::from(f.rt.env.scale.max(0.1)));
         self.prepare_photo(device, queue, &snap);
         if self.contours.as_ref().is_some_and(|c| c.uploaded) {
             f.rt.state.refresh_contour_labels();
@@ -2274,6 +2304,8 @@ mod tests {
         density_m: Option<f64>,
         /// Other surfaces shown (F21-07).
         surfaces: Vec<crate::surface_gpu::SurfaceDraw>,
+        /// The camera this close to the middle instead of 420 m.
+        distance_m: Option<f64>,
     }
 
     /// `p` seen in plan from above its middle by the 3D pass on the software adapter (WARP) into
@@ -2335,7 +2367,7 @@ mod tests {
             target: [100.0, 100.0, 120.0],
             azimuth: -90.0,
             elevation: 89.0,
-            distance: 420.0,
+            distance: extras.distance_m.unwrap_or(420.0),
             viewport: [SIDE as f32, SIDE as f32],
             z_scale: 1.0,
             ..Default::default()
@@ -2749,6 +2781,29 @@ mod tests {
             h[0] > b[0] && h[0] < west[0],
             "half: between {b:?} and {west:?}: {h:?}"
         );
+    }
+
+    /// F21-03k: seen from 20 m over the summit a delivered pixel of 1 m covers about 15 screen
+    /// pixels. It keeps its own colour across them: the red–blue edge blends over a pixel or two,
+    /// not over the whole delivered pixel as the bilinear filter smeared it.
+    #[test]
+    fn a_delivered_pixel_seen_close_keeps_its_colour() {
+        let p = photographed_hill("cerca");
+        let close = Extras {
+            distance_m: Some(40.0),
+            ..Extras::default()
+        };
+        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let Some(img) = render_plan(&p, flat_look(), format, close) else {
+            eprintln!("no adapter: the photo is not checked");
+            return;
+        };
+        let row = &img[(SIDE / 2 * SIDE) as usize..((SIDE / 2 + 1) * SIDE) as usize];
+        let red = |px: &[u8; 4]| px[0] > 180 && px[2] < 60;
+        let blue = |px: &[u8; 4]| px[2] > 180 && px[0] < 60;
+        assert!(red(&row[2]) && blue(&row[SIDE as usize - 3]), "{row:?}");
+        let blended = row.iter().filter(|px| !red(px) && !blue(px)).count();
+        assert!(blended <= 2, "{blended} blended pixels across the edge");
     }
 
     fn flat_look() -> redes_core::api::terreno::TerrainLook {

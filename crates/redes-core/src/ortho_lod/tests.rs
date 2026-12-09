@@ -33,6 +33,7 @@ fn view_from(x: f64, y: f64, height: f64, focus: Option<[f64; 3]>) -> PhotoView 
         pixels_per_radian: 800.0,
         tolerance_px: PHOTO_TOLERANCE_PX,
         z_range: (0.0, 10.0),
+        heights: None,
     }
 }
 
@@ -222,9 +223,111 @@ fn transparent_tiles_are_neither_refined_nor_drawn() {
 #[test]
 fn the_photo_view_drops_the_exaggeration_and_follows_the_detail() {
     let lod = view_from(0.0, 0.0, 100.0, None).lod;
-    let v = PhotoView::new(&lod, 2.0, 3.0, (0.0, 1.0));
+    let v = PhotoView::new(&lod, 2.0, 3.0, (0.0, 1.0), 1.0);
     assert_eq!(v.pixels_per_radian, 400.0);
     assert_eq!(v.tolerance_px, 2.0 * PHOTO_TOLERANCE_PX);
+}
+
+/// Flat ground at 0 m over the photo of `index()` with one summit of 500 m near its north-east
+/// corner.
+fn ground_with_a_summit() -> crate::terrain::Terrain {
+    let points = (0..=8)
+        .flat_map(|j| {
+            (0..=8).map(move |i| {
+                let (e, n) = (f64::from(i) * 128.0, f64::from(j) * 128.0);
+                let z = if (i, j) == (7, 7) { 500.0 } else { 0.0 };
+                crate::tin_blocks::SurfacePoint::new(e, n, z)
+            })
+        })
+        .collect();
+    crate::terrain::Terrain::build("cumbre", points)
+}
+
+fn level_at(index: &OrthoIndex, s: &PhotoSelection, x: f64, y: f64) -> u8 {
+    s.tiles
+        .iter()
+        .find(|t| {
+            let [w, so, e, n] = index.tile_extent(**t);
+            (w..=e).contains(&x) && (so..=n).contains(&y)
+        })
+        .unwrap()
+        .level
+}
+
+#[test]
+fn each_tile_knows_the_ground_under_it() {
+    let index = index();
+    let heights = TileHeights::of_terrain(&index, &ground_with_a_summit());
+    let under = |x: f64, y: f64, level: u8| {
+        let side = 64.0 * f64::from(1u32 << level);
+        let t = PhotoTile {
+            level,
+            tx: (x / side) as u32,
+            ty: ((1024.0 - y) / side) as u32,
+        };
+        heights.of(&index, t).unwrap()
+    };
+    assert_eq!(
+        under(100.0, 100.0, 0),
+        (0.0, 0.0),
+        "flat far from the summit"
+    );
+    assert_eq!(under(896.0, 896.0, 0).1, 500.0, "the summit's tile");
+    assert_eq!(under(850.0, 930.0, 0), (0.0, 500.0), "its slope reaches it");
+    assert_eq!(under(512.0, 512.0, 4), (0.0, 500.0), "the root holds all");
+    assert_eq!(under(100.0, 100.0, 2), (0.0, 0.0), "a coarser flat tile");
+    let beyond = PhotoTile {
+        level: 0,
+        tx: 16,
+        ty: 0,
+    };
+    assert_eq!(heights.of(&index, beyond), None, "no such tile");
+}
+
+/// F21-03k: with the terrain's whole span as every tile's height an eye 20 m over the summit's
+/// height was taken to be 20 m from the flat ground 520 m below it, and spent the slots on it.
+#[test]
+fn ground_far_below_the_eye_is_not_refined_as_if_near() {
+    let index = index();
+    let terrain = ground_with_a_summit();
+    let mut view = view_from(100.0, 100.0, 520.0, None);
+    view.z_range = (0.0, 500.0);
+    let spanned = select_photo_tiles(&index, &view, 400, &HashSet::new());
+    assert_eq!(level_at(&index, &spanned, 100.0, 100.0), 0);
+    let grounded = view.with_heights(Arc::new(TileHeights::of_terrain(&index, &terrain)));
+    let s = select_photo_tiles(&index, &grounded, 400, &HashSet::new());
+    covers_once(&index, &s.tiles);
+    assert!(
+        level_at(&index, &s, 100.0, 100.0) > 0,
+        "0.25 m pixels 520 m away are under a screen pixel"
+    );
+}
+
+/// F21-03k: the camera counts layout points, the GPU fills device pixels. At two device pixels
+/// per point (every `--snap`, a HiDPI screen) the delivered resolution is reached where its pixel
+/// covers more than a device pixel, not only where it covers more than a point.
+#[test]
+fn the_photo_view_counts_device_pixels() {
+    let index = index();
+    let lod = view_from(512.0, 512.0, 500.0, None).lod;
+    let level_under_the_eye = |device_px_per_point: f64| {
+        let view = PhotoView::new(&lod, 1.0, 1.5, (0.0, 10.0), device_px_per_point);
+        let s = select_photo_tiles(&index, &view, 400, &HashSet::new());
+        s.tiles
+            .iter()
+            .find(|t| {
+                let [w, so, e, n] = index.tile_extent(**t);
+                (w..=e).contains(&512.0) && (so..=n).contains(&512.0)
+            })
+            .unwrap()
+            .level
+    };
+    assert_eq!(
+        PhotoView::new(&lod, 2.0, 1.5, (0.0, 1.0), 2.0).pixels_per_radian,
+        800.0
+    );
+    assert_eq!(level_under_the_eye(1.0), 1, "one point: a level short");
+    assert_eq!(level_under_the_eye(2.0), 0, "two device pixels: delivered");
 }
 
 #[test]

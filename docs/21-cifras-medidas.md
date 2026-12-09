@@ -1187,6 +1187,29 @@ compilaciones):
 El árbol se arma una vez por cambio del proyecto (revisión, número de validaciones), no por
 cuadro, y solo monta las filas a la vista (`virtual_rows` de rune-kit). Las cifras son de un
 binario de pruebas sin optimizar: en release serán menores; no se midió aparte.
+
+### 4.35 Niveles de la ortofoto real a 400 m (F21-03k)
+
+La hoja real de §4.33 (0,30 m/px, 6 niveles) sobre su MDT de 3 m (595 980 nodos, 3 942–4 435 m)
+en `EPSG:31977`, escena `terreno-cerca` (400 m, az −55°, el 22°, exageración 2) a 2560 × 1600
+(`--snap`, escala 2), NVIDIA RTX 3060 Laptop, release, 09/12. Teselas elegidas y residentes por
+nivel (nivel 0 = 0,30 m/px), contadas con una instrumentación temporal que no quedó en el código
+(el banco las da en `teselas_gpu_por_nivel`):
+
+| | píxeles por radián | ranuras | elegidas (0 / 1 / 2 / 3) | residentes tras el cuadro |
+|---|---:|---:|---|---|
+| antes: puntos, todo el rango de cotas | 692,9 | 91 | 44 / 25 / 7 / 12 | las mismas + la raíz |
+| píxeles del dispositivo, todo el rango | 1 385,8 | 91 | 44 / 25 / 7 / 12 | las mismas + la raíz |
+| después: píxeles y cotas bajo cada tesela | 1 385,8 | 91 | 40 / 22 / 16 / 10 | las mismas + la raíz |
+
+Las 91 ranuras (un cuarto de la caché del terreno con el `max_buffer_size` de 256 MB de Rune:
+32 MB) se llenan en los tres casos (88 de 90). Con las cotas de cada tesela las ranuras dejan el
+suelo bajo la vista: las laderas a los lados del primer plano pasan del nivel 1 al 0 (capturas
+`tinte-niveles-*.png`). El primer plano ya estaba en el nivel 0 antes y lo dibuja el mip 0
+(forzar `textureSampleLevel(…, 0)` da la misma imagen): lo blando que queda es la foto entregada
+(un recorte 1:1 del GeoTIFF se ve igual de suave) estirada por la ladera y la exageración. La
+pasada por los 1,19 M triángulos para `TileHeights` no se nota en el tiempo de la captura
+(1,2–1,8 s antes y 1,3–1,5 s después, con la máquina cargada).
 ## 5. Pruebas
 
 | Suite | Pruebas |

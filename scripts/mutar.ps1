@@ -3014,7 +3014,7 @@ $mutaciones = @(
     @{
         Nombre = "ortofoto-sin-foco"
         Archivo = "crates/redes-core/src/ortho_lod.rs"
-        Patron = 'screen_texel_px\(index, t, view\)\s*\*\s*view\s*\.lod\s*\.focus_boost\(&tile_bounds\(index, t, view\.z_range\)\)'
+        Patron = 'screen_texel_px\(index, t, view\)\s*\*\s*view\s*\.lod\s*\.focus_boost\(&tile_bounds\(index, t, view\)\)'
         Reemplazo = 'screen_texel_px(index, t, view)'
         Prueba = "ortho_lod::tests::a_tight_budget_refines_the_pivot_first"
         Que = "refinar la ortofoto sin dar prioridad al pivote (F21-03)"
@@ -3026,6 +3026,47 @@ $mutaciones = @(
         Reemplazo = 'drawn_by = None;'
         Prueba = "a_missing_tile_is_drawn_by_its_nearest_resident_ancestor"
         Que = "una tesela que no llegó queda en blanco en vez de dibujarla su antecesora (F21-03)"
+    }
+    @{
+        Nombre = "ortofoto-en-puntos"
+        Archivo = "crates/redes-core/src/ortho_lod.rs"
+        Patron = 'lod\.pixels_per_radian \* device_px_per_point\.max\(0\.1\)'
+        Reemplazo = 'lod.pixels_per_radian'
+        Prueba = "the_photo_view_counts_device_pixels"
+        Que = "elegir el nivel de la ortofoto por puntos y no por píxeles del dispositivo: a escala 2 se queda un nivel corta (F21-03k)"
+    }
+    @{
+        Nombre = "ortofoto-caja-de-todo-el-terreno"
+        Archivo = "crates/redes-core/src/ortho_lod.rs"
+        Patron = '\.and_then\(\|h\| h\.of\(index, t\)\)'
+        Reemplazo = '.and(None)'
+        Prueba = "ground_far_below_the_eye_is_not_refined_as_if_near"
+        Que = "dar a cada tesela de la ortofoto todo el rango de cotas del terreno y gastar las ranuras en suelo fuera de la vista (F21-03k)"
+    }
+    @{
+        Nombre = "ortofoto-alturas-solo-primera-fila"
+        Archivo = "crates/redes-core/src/ortho_lod.rs"
+        Patron = 'for y in y0\.\.=y1 \{'
+        Reemplazo = 'for y in y0..=y0 {'
+        Prueba = "each_tile_knows_the_ground_under_it"
+        Que = "contar un triángulo solo en la primera fila de teselas que toca (F21-03k)"
+    }
+    @{
+        Nombre = "ortofoto-alturas-sin-juntar-hijas"
+        Archivo = "crates/redes-core/src/ortho_lod.rs"
+        Patron = '\*cell = Some\(join\(\*cell, range\)\);'
+        Reemplazo = '*cell = Some(range);'
+        Prueba = "each_tile_knows_the_ground_under_it"
+        Que = "dar a una tesela gruesa las cotas de una sola hija (F21-03k)"
+    }
+    @{
+        Nombre = "ortofoto-texel-borroso"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'let at = crisp_texel\(inner \+ 4\.0, dx \* scale, dy \* scale\) / 264\.0;'
+        Reemplazo = 'let at = (inner + 4.0) / 264.0;'
+        Prueba = "a_delivered_pixel_seen_close_keeps_its_colour"
+        Paquete = "redes-app"
+        Que = "muestrear la ortofoto de cerca con el bilineal que emborrona el píxel entregado (F21-03k)"
     }
     @{
         Nombre = "ortofoto-world-file-esquina"

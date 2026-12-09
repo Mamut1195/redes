@@ -12,7 +12,10 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
 use redes_core::api;
-use redes_core::api::ortofoto::{OrthoStore, PhotoSettings, PhotoTile, PhotoView, SLOT_PX, halve};
+use redes_core::api::ortofoto::{
+    OrthoStore, PhotoSettings, PhotoTile, PhotoView, SLOT_PX, TileHeights, halve,
+};
+use redes_core::api::terreno::Terrain;
 
 use crate::terrain_gpu::Streaming;
 
@@ -28,6 +31,27 @@ const MIP_LEVELS: u32 = 3;
 pub const PHOTO_UNIFORM_FLOATS: usize = 12;
 
 type Mips = Vec<Vec<u8>>;
+
+/// Which terrain the heights were taken from: a terrain edit bumps its version, another terrain
+/// has other sizes or another box.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct TerrainKey {
+    version: u32,
+    points: usize,
+    triangles: usize,
+    bbox: [f64; 4],
+}
+
+impl TerrainKey {
+    fn of(t: &Terrain) -> TerrainKey {
+        TerrainKey {
+            version: t.version,
+            points: t.points.len(),
+            triangles: t.tris.len(),
+            bbox: [t.bbox.xmin, t.bbox.ymin, t.bbox.xmax, t.bbox.ymax],
+        }
+    }
+}
 
 /// A tile read and reduced to its three mips, or why it could not be.
 type Arrival = (PhotoTile, Result<Option<Mips>, String>);
@@ -52,6 +76,8 @@ pub struct PhotoTiles {
     /// Tiles whose read failed: their ancestors draw them; not asked again.
     failed: HashSet<PhotoTile>,
     cells: Vec<u32>,
+    /// The ground's heights under each tile and the terrain they were taken from.
+    heights: Option<(TerrainKey, Arc<TileHeights>)>,
     /// Selected tiles still drawn by a coarser one, last frame.
     pub stand_ins: usize,
     pub selected: usize,
@@ -284,6 +310,7 @@ impl PhotoTiles {
             ready: Vec::new(),
             failed: HashSet::new(),
             cells: Vec::new(),
+            heights: None,
             stand_ins: 0,
             selected: 0,
             missing: 0,
@@ -296,12 +323,37 @@ impl PhotoTiles {
         &self.key
     }
 
+    /// The ground's heights under each tile of the photo for `terrain`: taken once per terrain,
+    /// one pass over its triangles.
+    pub fn heights_for(&mut self, terrain: &Terrain) -> Arc<TileHeights> {
+        let key = TerrainKey::of(terrain);
+        if let Some((k, h)) = &self.heights
+            && *k == key
+        {
+            return Arc::clone(h);
+        }
+        let heights = Arc::new(TileHeights::of_terrain(&self.store.index, terrain));
+        self.heights = Some((key, Arc::clone(&heights)));
+        heights
+    }
+
     pub fn slots(&self) -> usize {
         self.slots
     }
 
     pub fn resident(&self) -> usize {
         self.resident.len()
+    }
+
+    /// Tiles on the GPU per level, the delivered resolution first.
+    pub fn resident_by_level(&self) -> Vec<usize> {
+        let mut counts = vec![0; self.store.index.levels.len()];
+        for t in self.resident.keys() {
+            if let Some(count) = counts.get_mut(t.level as usize) {
+                *count += 1;
+            }
+        }
+        counts
     }
 
     /// Bytes the atlas and the index take on the device.

@@ -439,6 +439,15 @@ Traspaso del 29/11/2026:
   `out/real-ecuador/` (pendientes de revisar por el usuario). El CRS 31977 del MDT sale del propio
   archivo (SIRGAS 2000 + UTM 17S); el datum vertical quedó `no_declarado`: confirmarlo con el
   usuario.
+- **F21-03k hecho (09/12, capturas pendientes del consejo).** La ortofoto real «borrosa» a 400 m
+  ya tenía el nivel de 0,30 m/px residente en todo el primer plano (y el mip 0): lo blando es la
+  foto entregada estirada por la ladera y la exageración. Se arreglan tres defectos que sí había:
+  la selección contaba puntos y no píxeles del dispositivo (un nivel corta a escala 2,
+  `PhotoView::new(…, device_px_per_point)`), cada tesela tomaba todo el rango de cotas del terreno y
+  gastaba las ranuras en suelo fuera de la vista (`TileHeights`), y de cerca el bilineal
+  emborronaba el píxel entregado (`crisp_texel`). Sin remuestrear la foto ni tocar su archivo.
+  Cifras en docs/21 §4.35; capturas en `out/f21-03k/`. Ticket nuevo F21-03m (las 91 ranuras se
+  llenan en esa vista).
 - **Lote F21 del 09/12 (núcleo y CLI).** F21-03g: la foto en WGS 84 sobre un proyecto SIRGAS 2000
   (UTM 17S) entra sin remuestrear (la hoja real: 3,2·10⁻⁵ px, mismas teselas que en 32717, pico 404 MB,
   docs/21 §4.33). F21-03i: el `.redes` guarda de cada entrega solo el nombre de su archivo, en

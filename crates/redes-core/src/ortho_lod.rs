@@ -11,25 +11,129 @@
 //! nearest ancestor that is (the root is pinned): a coarser level stays until the finer arrives.
 
 use std::collections::{BinaryHeap, HashSet};
+use std::sync::Arc;
 
 use crate::ortho_file::{OrthoIndex, PhotoTile};
+use crate::terrain::Terrain;
 use crate::terrain::lod::{Bounds3, LodView};
 
 /// A cell of the index with nothing to draw: transparent.
 pub const EMPTY_CELL: u32 = u32::MAX;
 
 /// What the selection needs of the camera: the terrain's view (eye, frustum, pivot, all in
-/// projected coordinates and real heights), the screen pixels per radian without the vertical
-/// exaggeration (a photo pixel lies on the ground) and the heights the terrain spans.
+/// projected coordinates and real heights), the device pixels per radian without the vertical
+/// exaggeration (a photo pixel lies on the ground), the heights the terrain spans and, once
+/// known, the heights under each tile.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PhotoView {
     pub lod: LodView,
     pub pixels_per_radian: f64,
     pub tolerance_px: f64,
     pub z_range: (f64, f64),
+    pub heights: Option<Arc<TileHeights>>,
 }
 
-/// One photo pixel per screen pixel at the reference detail; the controller of F21-11 scales it
+/// The lowest and highest ground under every tile of the photo's pyramid (F21-03k). With the
+/// terrain's whole span as every tile's height a tile 300 m ahead of an eye on a summit was taken
+/// to reach the eye's height: on 500 m of relief the selection spent the slots on ground below
+/// the view and left the slopes in sight a level or more short of the delivered resolution.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TileHeights {
+    /// Per level, the index's tiles row by row; `None` where no triangle of the terrain lies.
+    levels: Vec<Vec<Option<(f64, f64)>>>,
+}
+
+impl TileHeights {
+    /// The heights of `terrain`'s triangles under each tile of `index`: every triangle counts in
+    /// all the finest tiles its plan box touches, so a tile's range holds all the ground drawn
+    /// over it; the coarser levels join their children's.
+    pub fn of_terrain(index: &OrthoIndex, terrain: &Terrain) -> TileHeights {
+        let Some(finest) = index.levels.first() else {
+            return TileHeights::default();
+        };
+        let mut cells = vec![None; (finest.tiles_x * finest.tiles_y) as usize];
+        for tri in &terrain.tris {
+            let corners = tri.map(|i| terrain.points.get(i as usize));
+            let [Some(a), Some(b), Some(c)] = corners else {
+                continue;
+            };
+            let low = a.z.min(b.z).min(c.z);
+            let high = a.z.max(b.z).max(c.z);
+            let plan = [
+                a.e.min(b.e).min(c.e),
+                a.n.min(b.n).min(c.n),
+                a.e.max(b.e).max(c.e),
+                a.n.max(b.n).max(c.n),
+            ];
+            let Some([x0, y0, x1, y1]) = finest_tiles_under(index, plan) else {
+                continue;
+            };
+            for y in y0..=y1 {
+                for x in x0..=x1 {
+                    let cell = &mut cells[(y * finest.tiles_x + x) as usize];
+                    *cell = Some(join(*cell, (low, high)));
+                }
+            }
+        }
+        let mut levels = vec![cells];
+        for pair in index.levels.windows(2) {
+            let (finer, coarser) = (pair[0], pair[1]);
+            let below = &levels[levels.len() - 1];
+            let mut up = vec![None; (coarser.tiles_x * coarser.tiles_y) as usize];
+            for y in 0..finer.tiles_y {
+                for x in 0..finer.tiles_x {
+                    if let Some(range) = below[(y * finer.tiles_x + x) as usize] {
+                        let cell = &mut up[((y / 2) * coarser.tiles_x + x / 2) as usize];
+                        *cell = Some(join(*cell, range));
+                    }
+                }
+            }
+            levels.push(up);
+        }
+        TileHeights { levels }
+    }
+
+    /// Lowest and highest ground under `t`; `None` where the terrain does not reach.
+    pub fn of(&self, index: &OrthoIndex, t: PhotoTile) -> Option<(f64, f64)> {
+        let l = index.levels.get(t.level as usize)?;
+        if t.tx >= l.tiles_x || t.ty >= l.tiles_y {
+            return None;
+        }
+        *self
+            .levels
+            .get(t.level as usize)?
+            .get((t.ty * l.tiles_x + t.tx) as usize)?
+    }
+}
+
+fn join(range: Option<(f64, f64)>, other: (f64, f64)) -> (f64, f64) {
+    range.map_or(other, |(lo, hi)| (lo.min(other.0), hi.max(other.1)))
+}
+
+/// The finest level's tiles a plan box `[w, s, e, n]` touches, as first and last column and row;
+/// `None` if it misses the image.
+fn finest_tiles_under(index: &OrthoIndex, [w, s, e, n]: [f64; 4]) -> Option<[u32; 4]> {
+    let p = index.placement;
+    let finest = index.levels.first()?;
+    let side_x = p.px_x * f64::from(crate::ortho_file::TILE_PX);
+    let side_y = p.px_y * f64::from(crate::ortho_file::TILE_PX);
+    let column = |x: f64| ((x - p.west) / side_x).floor();
+    let row = |y: f64| ((p.north - y) / side_y).floor();
+    let (c0, c1, r0, r1) = (column(w), column(e), row(n), row(s));
+    let (cols, rows) = (f64::from(finest.tiles_x), f64::from(finest.tiles_y));
+    if !(c1 >= 0.0 && r1 >= 0.0 && c0 < cols && r0 < rows) {
+        return None;
+    }
+    let clamp = |v: f64, count: f64| v.clamp(0.0, count - 1.0) as u32;
+    Some([
+        clamp(c0, cols),
+        clamp(r0, rows),
+        clamp(c1, cols),
+        clamp(r1, rows),
+    ])
+}
+
+/// One photo pixel per device pixel at the reference detail; the controller of F21-11 scales it
 /// like the network's thresholds (`tolerance / 1.5`).
 pub const PHOTO_TOLERANCE_PX: f64 = 1.0;
 /// A tile goes up a level 20 % past the threshold and down 20 % under it (F21-12).
@@ -37,34 +141,52 @@ pub const HYSTERESIS: f64 = 1.2;
 
 impl PhotoView {
     /// The photo's view for the terrain's `lod` view, drawn with vertical exaggeration `z_scale`
-    /// at the detail whose terrain tolerance is `terrain_tolerance_px`.
+    /// at the detail whose terrain tolerance is `terrain_tolerance_px`, on a screen with
+    /// `device_px_per_point` device pixels per point. The terrain's view counts in points, as
+    /// the layout does; the photo counts the pixels the GPU fills: at 2 (a `--snap`, a HiDPI
+    /// screen) it stopped a level short of the delivered resolution (F21-03k).
     pub fn new(
         lod: &LodView,
         z_scale: f64,
         terrain_tolerance_px: f64,
         z_range: (f64, f64),
+        device_px_per_point: f64,
     ) -> PhotoView {
         PhotoView {
             lod: lod.clone(),
-            pixels_per_radian: lod.pixels_per_radian / z_scale.max(1e-3),
+            pixels_per_radian: lod.pixels_per_radian * device_px_per_point.max(0.1)
+                / z_scale.max(1e-3),
             tolerance_px: PHOTO_TOLERANCE_PX * terrain_tolerance_px / 1.5,
             z_range,
+            heights: None,
         }
+    }
+
+    /// The same view, with the ground's heights under each tile.
+    pub fn with_heights(mut self, heights: Arc<TileHeights>) -> PhotoView {
+        self.heights = Some(heights);
+        self
     }
 }
 
-/// A tile's box: its plan and the terrain's heights.
-pub fn tile_bounds(index: &OrthoIndex, t: PhotoTile, z_range: (f64, f64)) -> Bounds3 {
+/// A tile's box: its plan and the heights of the ground under it (the terrain's whole span
+/// until they are known, or where the terrain does not reach).
+pub fn tile_bounds(index: &OrthoIndex, t: PhotoTile, view: &PhotoView) -> Bounds3 {
     let [w, s, e, n] = index.tile_extent(t);
+    let (low, high) = view
+        .heights
+        .as_ref()
+        .and_then(|h| h.of(index, t))
+        .unwrap_or(view.z_range);
     Bounds3 {
-        min: [w, s, z_range.0],
-        max: [e, n, z_range.1],
+        min: [w, s, low],
+        max: [e, n, high],
     }
 }
 
 /// How many screen pixels one pixel of `t` covers at its nearest point to the eye.
 pub fn screen_texel_px(index: &OrthoIndex, t: PhotoTile, view: &PhotoView) -> f64 {
-    let d = tile_bounds(index, t, view.z_range)
+    let d = tile_bounds(index, t, view)
         .distance_to(view.lod.eye)
         .max(1e-3);
     index.texel_m(t.level) * view.pixels_per_radian / d
@@ -126,7 +248,7 @@ pub fn select_photo_tiles(
 ) -> PhotoSelection {
     let root = index.root();
     let priority = |t: PhotoTile| {
-        screen_texel_px(index, t, view) * view.lod.focus_boost(&tile_bounds(index, t, view.z_range))
+        screen_texel_px(index, t, view) * view.lod.focus_boost(&tile_bounds(index, t, view))
     };
     let threshold = |t: PhotoTile| {
         if refined_before.contains(&t) {
@@ -144,7 +266,7 @@ pub fn select_photo_tiles(
         let wanted = !children.is_empty()
             && !index.is_empty(t)
             && screen_texel_px(index, t, view) > threshold(t)
-            && sees(view, &tile_bounds(index, t, view.z_range));
+            && sees(view, &tile_bounds(index, t, view));
         if !wanted || count - 1 + children.len() > max_tiles {
             selection.tiles.push(t);
             continue;
@@ -177,8 +299,7 @@ pub fn photo_slots(max_buffer_size: u64, max_layers: u32) -> usize {
 /// largest on screen times the pivot's weight.
 pub fn order_for_loading(index: &OrthoIndex, view: &PhotoView, tiles: &mut [PhotoTile]) {
     let weight = |t: &PhotoTile| {
-        screen_texel_px(index, *t, view)
-            * view.lod.focus_boost(&tile_bounds(index, *t, view.z_range))
+        screen_texel_px(index, *t, view) * view.lod.focus_boost(&tile_bounds(index, *t, view))
     };
     tiles.sort_by(|a, b| {
         b.level
