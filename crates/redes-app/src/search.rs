@@ -353,7 +353,12 @@ pub(crate) fn search_box(s: &State, kit: &Kit, layer: &mut Vec<El>) -> El {
     .empty_message("Nada con ese código, familia o red")
     .width(SEARCH_WIDTH)
     .max_height(SEARCH_HEIGHT)
-    .on_choose(|s: &mut State, code, _tx| s.choose_search_result(code))
+    .on_choose(|s: &mut State, code, tx| {
+        s.choose_search_result(code);
+        // The keys go back to the view (F18-21c): the closing list handed focus on to the
+        // family picker, and the arrows and F no longer reached the canvas.
+        tx.blur();
+    })
     .build(kit, layer)
 }
 

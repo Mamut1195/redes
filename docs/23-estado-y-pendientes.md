@@ -828,6 +828,7 @@ Por dónde seguir:
    F18-21b (08/12): activar un filtro (o **Encuadrar** con filtro) encuadra lo que deja a la vista y
    lo nombra aunque esté lejos. D74 (f) pendiente de ratificar. Sale F18-21d: a 1,7 km lo filtrado es
    un punto y las etiquetas del borde se cortan.
+   F18-21c (08/12): tras elegir en la búsqueda el teclado vuelve a la vista (flechas y `F`); D74 (g).
    F18-03d (07/12): una cota se escribe igual en todo el inspector, al milímetro (`3028.570 m`,
    `api::inspector::elevation`); los demás números, como se declararon. **D65 ratificada el 08/12**.
    F18-03e (07/12): las etiquetas de `familias.json` llevan sus tildes («Número entradas», «Tipo

@@ -130,6 +130,29 @@ fn choosing_a_result_selects_it_and_frames_it_for_review() {
     crate::review_view::tests::on_canvas(&rt.state, &object).unwrap();
 }
 
+/// F18-21c: after choosing with Enter, no control keeps the keyboard (it went to the family
+/// picker): the keys go back to the view, and an arrow turns it.
+#[test]
+fn after_choosing_a_result_the_keys_go_back_to_the_view() {
+    let mut rt = window(chain());
+    press(&mut rt, Key::Command('k'), ctrl());
+    press(&mut rt, Key::Text("PZ-2".into()), Mods::default());
+    press(&mut rt, Key::Enter, Mods::default());
+    for _ in 0..30 {
+        rt.frame(1.0 / 60.0);
+    }
+    let focused: Vec<String> = rt
+        .elements()
+        .into_iter()
+        .filter(|e| e.focused)
+        .map(|e| e.key.unwrap_or(e.path))
+        .collect();
+    assert!(focused.is_empty(), "focus stayed on {focused:?}");
+    let azimuth = rt.state.cam.azimuth;
+    press(&mut rt, Key::Right, Mods::default());
+    assert_ne!(rt.state.cam.azimuth, azimuth, "the arrow reached the view");
+}
+
 #[test]
 fn escape_closes_the_search_and_ctrl_k_toggles_it() {
     let mut rt = window(chain());

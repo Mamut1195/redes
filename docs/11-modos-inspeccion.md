@@ -52,6 +52,7 @@ resultado selecciona el objeto y llama a esta misma vista de revisión. El **fil
 revisión y por familia (F18-01, D74) oculta lo que deja fuera en la vista, en el pintor y en la GPU,
 y la leyenda lo dice; el foco de un objeto oculto quita antes el filtro (`crates/redes-app/src/search.rs`). Activar el
 filtro, o **Encuadrar** con él, encuadra lo que deja a la vista y lo nombra aunque esté lejos (F18-21b).
+Tras elegir en la búsqueda, el teclado vuelve a la vista: las flechas y `F` siguen funcionando (F18-21c).
 
 `Salir` vuelve al encuadre general y restaura `z_scale` (2,0 o 2,6 con ciudad).
 

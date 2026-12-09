@@ -4557,6 +4557,15 @@ $mutaciones = @(
         Que = "que «Encuadrar» con filtro encuadre la red entera (F18-21b)"
     }
     @{
+        Nombre = "buscar-foco-al-selector"
+        Archivo = "crates/redes-app/src/search.rs"
+        Patron = '        tx\.blur\(\);'
+        Reemplazo = ''
+        Prueba = "after_choosing_a_result_the_keys_go_back_to_the_view"
+        Paquete = "redes-app"
+        Que = "dejar el teclado en el selector de familias tras elegir con Enter (F18-21c)"
+    }
+    @{
         Nombre = "filtro-pintor-sin-nodos"
         Archivo = "crates/redes-core/src/view.rs"
         Patron = 'if !layers\.filter\.admits_node\(n\) \{'
