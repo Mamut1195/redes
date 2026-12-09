@@ -137,9 +137,8 @@ pub(crate) fn drop_up(s: &State, kit: &Kit, layer: &mut Vec<El>) -> Option<El> {
             .scroll(ScrollSpec {
                 stick_bottom: false,
             })
-            .grow(1.0)
-            .min_h(0.0);
-        panel = panel.child(col().max_h(TABLE_MAX_H).child(rows));
+            .max_h(TABLE_MAX_H);
+        panel = panel.child(rows);
     }
     Some(panel.build(kit, layer))
 }

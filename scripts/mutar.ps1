@@ -7092,7 +7092,7 @@ $mutaciones = @(
     @{
         Nombre = "perfil-tabla-sin-desplazar"
         Archivo = "crates/redes-app/src/profile_table.rs"
-        Patron = '\.grow\(1\.0\)\s+\.min_h\(0\.0\);'
+        Patron = '\.max_h\(TABLE_MAX_H\);'
         Reemplazo = ';'
         Paquete = "redes-app"
         Prueba = "the_table_of_the_profile_fits_inside_its_drop"

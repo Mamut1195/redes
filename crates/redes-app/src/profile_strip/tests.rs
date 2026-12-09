@@ -205,6 +205,7 @@ fn the_table_of_the_profile_fits_inside_its_drop() {
         ty >= py && ty + th <= py + ph + 0.5,
         "table {ty}+{th} out of the drop {py}+{ph}"
     );
+    assert!(th > 200.0, "the table shows its rows, {th} tall");
 }
 
 /// Without a selection, or with one outside any run, the strip says so and draws nothing.
