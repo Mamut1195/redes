@@ -130,6 +130,78 @@ $mutaciones = @(
         Que = "dejar de generar etiquetas"
     },
     @{
+        Nombre = "f18-21e"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'let caja = e\.drawn_box\(right_edge\);'
+        Reemplazo = 'let caja = [e.pos[0] - e.width_px() * 0.5, e.pos[1] - 10.0, e.pos[0] + e.width_px() * 0.5, e.pos[1] + 10.0];'
+        Prueba = "labels_are_spread_with_the_box_they_are_drawn_in"
+        Que = "repartir las etiquetas con una caja centrada y no con la que se dibuja (F18-21e)"
+    },
+    @{
+        Nombre = "f18-21e"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = '\.any\(\|\(other, m\)\| other != index && boxes_overlap\(caja, \*m\)\);'
+        Reemplazo = '.any(|(other, m)| other != index && boxes_overlap(caja, *m) && false);'
+        Prueba = "a_label_keeps_clear_of_the_other_named_objects"
+        Que = "una etiqueta tapa el punto de otro objeto nombrado (F18-21e)"
+    },
+    @{
+        Nombre = "f18-21e"
+        Archivo = "crates/redes-core/src/screen.rs"
+        Patron = 'let x = if right \+ width <= right_edge \{'
+        Reemplazo = 'let x = if true {'
+        Prueba = "a_label_by_the_right_edge_is_spread_on_the_left"
+        Que = "el nucleo no voltea la etiqueta junto al borde derecho como la ventana (F18-21e)"
+    },
+    @{
+        Nombre = "rd-i7f"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'marks\.extend\(selected_piece_frame\(p, cam, layers, selected\)\);'
+        Reemplazo = 'marks.extend(Vec::<Prim>::new());'
+        Prueba = "the_selected_fitting_is_framed_apart_from_its_pipes"
+        Que = "el pase 3D no enmarca la pieza seleccionada (RD-I7f)"
+    },
+    @{
+        Nombre = "rd-i7f"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'canvas\.overlay = selected_piece_frame\(p, cam, layers, selected\);'
+        Reemplazo = 'canvas.overlay = Vec::new();'
+        Prueba = "the_selected_fitting_is_framed_apart_from_its_pipes"
+        Que = "el pintor no enmarca la pieza seleccionada (RD-I7f)"
+    },
+    @{
+        Nombre = "f20-07c"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
+        Patron = 'rows\.extend\(piece\.and_then\(piece_box_row\)\);'
+        Reemplazo = 'rows.extend(None::<SheetRow>);'
+        Prueba = "a_baked_unit_shows_its_piece_size_apart_from_its_elevations"
+        Que = "el inspector no da la caja de la pieza horneada (F20-07c)"
+    },
+    @{
+        Nombre = "f20-07c"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
+        Patron = 'let baked = piece\.extras\.contains_key\(&format!\("\{EXTRAS_PREFIX\}clave"\)\);'
+        Reemplazo = 'let baked = true;'
+        Prueba = "a_baked_unit_shows_its_piece_size_apart_from_its_elevations"
+        Que = "una pieza propia se rotula como horneada (F20-07c)"
+    },
+    @{
+        Nombre = "f20-07c"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
+        Patron = 'let label = if n\.cota_tapa\(\)\.is_none\(\) && n\.cota_terreno\(\)\.is_some\(\) \{'
+        Reemplazo = 'let label = if false {'
+        Prueba = "without_a_piece_only_the_elevations_give_a_height"
+        Que = "sin tapa, la altura se rotula tapa - solera (F20-07c)"
+    },
+    @{
+        Nombre = "f20-07c"
+        Archivo = "crates/redes-core/src/object_sheet.rs"
+        Patron = 'if !\[l, w, h\]\.iter\(\)\.all\(\|d\| d\.is_finite\(\) && \*d > 0\.0\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "without_a_piece_only_the_elevations_give_a_height"
+        Que = "una pieza sin caja medida da una caja de ceros (F20-07c)"
+    },
+    @{
         Nombre = "corte-tubos"
         Archivo = "crates/redes-core/src/view.rs"
         Patron = 'let \(trozos, arista\) = cut_or_whole\(cx\.section\.as_ref\(\), verts\);'

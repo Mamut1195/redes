@@ -291,12 +291,19 @@ ventana: arriba, si la última validación encontró al objeto incumpliendo, la 
 debajo, familia · red, el código grande con el chip de su estado y el subtipo; **Aprobar** (verde)
 y **Observar**, que van al journal, y **Reabrir**; justo debajo, como en el prototipo, la
 **Geometría** con las cifras tabulares y la unidad en gris, latitud y longitud incluidas (con «°»
-aparte, F18-17b, F18-17c); y después lo de siempre (observaciones con su campo, ficha, despiece, catálogo, pieza horneada, datos
+aparte, F18-17b, F18-17c), donde cada medida de un nodo dice de dónde sale: «Altura tapa − solera»
+(o «terreno − solera» sin tapa) son sus cotas, y un nodo con pieza de biblioteca suma «Caja de la
+pieza horneada», largo × ancho × alto medidos en su `.glb`, que no tiene por qué coincidir con las
+cotas (F20-07c, D91 c); y después lo de siempre (observaciones con su campo, ficha, despiece, catálogo, pieza horneada, datos
 importados, atributos), con la **Procedencia** (los archivos leídos y lo que el origen no trajo) y el
 **Historial** de revisión del objeto (qué, cuándo y quién, D2) al final; lo que no cabe se
 desplaza dentro de la tarjeta. Sin selección, el proyecto.
 La barra de vidrio y la tarjeta tapan una franja de la vista: la vista de revisión, el anillo de un
-hallazgo y las etiquetas van en lo que dejan libre, nunca debajo (F18-16b). En el árbol de la red, lo seleccionado en la vista se revela con su red y su familia encima; si están lejos, el objeto va en el medio y su red › familia queda fijada sobre el árbol (F18-15b).
+hallazgo y las etiquetas van en lo que dejan libre, nunca debajo (F18-16b). El nodo seleccionado
+lleva cuatro esquinas verdes alrededor de su pieza, encima de todo, para leerlo aparte de los tubos
+que llegan (RD-I7f, D91 a). Las etiquetas se reparten con la caja con que se dibujan, a la derecha
+de su objeto (a la izquierda junto al borde), en carriles de un renglón, y ninguna tapa el punto de
+otro objeto nombrado; la que no cabe se calla (F18-21e, D91 b). En el árbol de la red, lo seleccionado en la vista se revela con su red y su familia encima; si están lejos, el objeto va en el medio y su red › familia queda fijada sobre el árbol (F18-15b).
 
 Bajo la vista, el **perfil longitudinal** del colector o la conducción de la selección está siempre
 a la vista (F18-18): de la cabecera a la descarga, con el terreno, los tubos entre solera y clave y

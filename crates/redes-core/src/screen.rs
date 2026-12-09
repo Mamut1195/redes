@@ -355,6 +355,46 @@ pub struct Etiqueta {
     pub depth: f32,
 }
 
+/// Gap between an object and its label, which the window draws on its right.
+pub const LABEL_GAP_PX: f32 = 8.0;
+/// How far above its anchor the window starts an object's label.
+pub const LABEL_RISE_PX: f32 = 6.0;
+/// How far above the object its label's anchor sits.
+pub const LABEL_ANCHOR_ABOVE_OBJECT_PX: f32 = 10.0;
+/// Width per character of a label's caption, never narrower than the window's font draws it.
+pub const LABEL_CHAR_PX: f32 = 7.2;
+/// Height of a label's box: a caption line and its padding, as the window draws it.
+pub const LABEL_HEIGHT_PX: f32 = 20.0;
+/// Room each side of the label's text.
+pub const LABEL_PADDING_PX: f32 = 2.0;
+
+impl Etiqueta {
+    /// The width the label takes on the canvas, its padding included.
+    pub fn width_px(&self) -> f32 {
+        self.texto.chars().count() as f32 * LABEL_CHAR_PX + 2.0 * LABEL_PADDING_PX
+    }
+
+    /// Where the object the label names sits on the canvas.
+    pub fn object_point(&self) -> [f32; 2] {
+        [self.pos[0], self.pos[1] + LABEL_ANCHOR_ABOVE_OBJECT_PX]
+    }
+
+    /// The box the window draws the label in (F18-21e): right of its anchor or, when that would
+    /// pass `right_edge`, left of it; `[x0, y0, x1, y1]`. Spreading the labels with any other
+    /// box let two drawn ones overlap.
+    pub fn drawn_box(&self, right_edge: f32) -> [f32; 4] {
+        let width = self.width_px();
+        let right = self.pos[0] + LABEL_GAP_PX;
+        let x = if right + width <= right_edge {
+            right
+        } else {
+            self.pos[0] - LABEL_GAP_PX - width
+        };
+        let y = self.pos[1] - LABEL_RISE_PX;
+        [x, y, x + width, y + LABEL_HEIGHT_PX]
+    }
+}
+
 /// Dilata un poligono proyectado unas decimas de pixel alrededor de su centroide.
 ///
 /// Los triangulos del terreno se antialiasan por separado y dejarian una costura de un pixel

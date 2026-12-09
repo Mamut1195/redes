@@ -6,8 +6,10 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use crate::biblioteca::Entrada;
 use crate::families::{AttrDef, Unit, Value, family};
 use crate::model::{DECLARED_LENGTH_KEY, Dato, LENGTH_KEY, Link, Node, Project, SIN_DATO};
+use crate::recipe_params::EXTRAS_PREFIX;
 
 /// One line of the sheet. `value` carries its unit; `None` when the delivery did not bring it.
 #[derive(Clone, Debug, PartialEq)]
@@ -87,6 +89,53 @@ fn file_name(path: &str) -> String {
         .and_then(|n| n.to_str())
         .unwrap_or(path)
         .to_string()
+}
+
+/// Where a node's height comes from: its declared elevations, never its piece.
+pub const FROM_DESIGN_ELEVATIONS: &str = "cotas del diseño";
+/// Where a library piece's size comes from: the box of its own mesh.
+pub const FROM_PIECE_MESH: &str = "medida en su .glb (largo × ancho × alto)";
+
+/// The node's measures under «Geometría», each label saying where the figure comes from: the
+/// height between its declared elevations and, when it is drawn with a library piece, the box of
+/// that piece's mesh. A unit drawn with a baked piece showed the elevations' difference as its
+/// «Altura» beside the piece, which is another size (2.15 m against the 2.45 m the FAFA of the
+/// chain demo is baked); no figure of the fallback piece is shown here.
+pub fn node_measures(n: &Node, piece: Option<&Entrada>) -> Vec<SheetRow> {
+    let label = if n.cota_tapa().is_none() && n.cota_terreno().is_some() {
+        "Altura terreno − solera"
+    } else {
+        "Altura tapa − solera"
+    };
+    let height = n.altura_dato().map(|h| format!("{h:.2} m"));
+    let mut rows = vec![SheetRow {
+        key: "altura".into(),
+        label: label.into(),
+        source: height.as_ref().map(|_| FROM_DESIGN_ELEVATIONS.to_string()),
+        value: height,
+    }];
+    rows.extend(piece.and_then(piece_box_row));
+    rows
+}
+
+/// The box of a library piece's mesh, or `None` for a piece without a measured one.
+fn piece_box_row(piece: &Entrada) -> Option<SheetRow> {
+    let [l, w, h] = piece.dimensiones_m;
+    if ![l, w, h].iter().all(|d| d.is_finite() && *d > 0.0) {
+        return None;
+    }
+    let baked = piece.extras.contains_key(&format!("{EXTRAS_PREFIX}clave"));
+    let label = if baked {
+        "Caja de la pieza horneada"
+    } else {
+        "Caja de la pieza de biblioteca"
+    };
+    Some(SheetRow {
+        key: "caja_pieza".into(),
+        label: label.into(),
+        value: Some(format!("{l:.2} × {w:.2} × {h:.2} m")),
+        source: Some(FROM_PIECE_MESH.into()),
+    })
 }
 
 /// Every attribute of the node's family, the declared ones first; then any the delivery brought
@@ -532,6 +581,72 @@ mod tests {
             Some("malla: dos triángulos por celda, diagonal noroeste–sureste")
         );
         assert_eq!(diagonal.source.as_deref(), Some("topografía"));
+    }
+
+    fn baked_piece(dimensions: [f64; 3]) -> Entrada {
+        Entrada {
+            id: "saneamiento.sedimentador.septico_con_filtro-x".into(),
+            familia: "saneamiento.sedimentador".into(),
+            subtipo: Some("septico_con_filtro".into()),
+            dn_mm: None,
+            archivo: String::new(),
+            escala: 1.0,
+            triangulos: 0,
+            dimensiones_m: dimensions,
+            bytes: 0,
+            volumen_m3: None,
+            area_m2: None,
+            cerrada: None,
+            anclas: Default::default(),
+            extras: [(format!("{EXTRAS_PREFIX}clave"), "3f308101e021".to_string())].into(),
+            despiece: Vec::new(),
+            sin_despiece: None,
+            licencia: None,
+            autor: None,
+        }
+    }
+
+    /// A plant unit drawn with a baked piece: its «Altura» says it is the elevations' difference
+    /// and the piece's own size is the box of its mesh, said so; no figure of the fallback piece.
+    #[test]
+    fn a_baked_unit_shows_its_piece_size_apart_from_its_elevations() {
+        let p = chain();
+        let unit = p.node_by_code("TF-001").unwrap();
+        let rows = node_measures(unit, Some(&baked_piece([5.8, 1.6, 2.45])));
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].label, "Altura tapa − solera");
+        let elevations = unit.cota_tapa().unwrap() - unit.cota_solera().unwrap();
+        assert_eq!(rows[0].value_text(), format!("{elevations:.2} m"));
+        assert_eq!(rows[0].source.as_deref(), Some(FROM_DESIGN_ELEVATIONS));
+        assert_eq!(rows[1].label, "Caja de la pieza horneada");
+        assert_eq!(rows[1].value_text(), "5.80 × 1.60 × 2.45 m");
+        assert_eq!(rows[1].source.as_deref(), Some(FROM_PIECE_MESH));
+        let mut own = baked_piece([1.2, 1.2, 2.0]);
+        own.extras.clear();
+        assert_eq!(
+            node_measures(unit, Some(&own))[1].label,
+            "Caja de la pieza de biblioteca"
+        );
+    }
+
+    /// Without a library piece there is only the height of the elevations; a piece with no box
+    /// measured adds nothing; a node without a rim says its height is down from the terrain.
+    #[test]
+    fn without_a_piece_only_the_elevations_give_a_height() {
+        let p = chain();
+        let mut n = a_manhole(&p);
+        assert_eq!(node_measures(&n, None).len(), 1);
+        assert_eq!(
+            node_measures(&n, Some(&baked_piece([0.0, 0.0, 0.0]))).len(),
+            1
+        );
+        n.sin_dato = vec![crate::model::COTA_TAPA.to_string()];
+        let rows = node_measures(&n, None);
+        assert_eq!(rows[0].label, "Altura terreno − solera");
+        n.sin_dato.push(crate::model::COTA_SOLERA.to_string());
+        let rows = node_measures(&n, None);
+        assert_eq!(rows[0].value, None);
+        assert_eq!(rows[0].source, None);
     }
 
     #[test]

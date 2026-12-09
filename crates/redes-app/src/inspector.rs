@@ -414,9 +414,9 @@ fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
     geometry.extend([
         value_row("Cota tapa", elevation(n.cota_tapa())),
         value_row("Cota solera", elevation(n.cota_solera())),
-        value_row("Altura", metros(n.altura_dato(), 2)),
-        value_row("Diámetro interior", inner_diameter_text(n)),
     ]);
+    geometry.extend(measure_rows(s, n));
+    geometry.push(value_row("Diámetro interior", inner_diameter_text(n)));
     // The prototype's order (F18-17b): the geometry right under «Aprobar» and «Observar», the
     // observations, sheets and the rest after it; at 1280 × 800 the geometry fell under the fold.
     right = right
@@ -466,6 +466,19 @@ fn latitude_longitude_rows(p: &Project, at: redes_core::api::P2) -> Vec<El> {
         value_row(&format!("Latitud ({datum})"), format!("{lat:.7} °")).key("inspector-latitud"),
         value_row(&format!("Longitud ({datum})"), format!("{lon:.7} °")).key("inspector-longitud"),
     ]
+}
+
+/// The height between the node's elevations and the box of its library piece, each label saying
+/// where its figure comes from (the core's `node_measures`).
+fn measure_rows(s: &State, n: &api::Node) -> Vec<El> {
+    let piece = n.modelo.as_deref().and_then(|id| {
+        let (_, bib) = s.bib.as_ref()?;
+        bib.piezas.iter().find(|x| x.id == id)
+    });
+    api::inspector::node_measures(n, piece)
+        .iter()
+        .map(|row| value_row(&row.label, row.value_text()))
+        .collect()
 }
 
 /// An elevation as the inspector writes it everywhere (D65), or `—`.

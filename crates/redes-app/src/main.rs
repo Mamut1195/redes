@@ -3922,6 +3922,40 @@ mod tests {
     /// Con `--gpu3d`, arrastrar, girar con la rueda o cambiar de cámara solo mueve la matriz: la
     /// malla (`triangulos_exportables`) no se regenera. Apagar una capa sí la regenera (F14-02).
     #[test]
+    fn the_core_spreads_the_labels_with_the_box_the_window_draws() {
+        let whole = [0.0, 0.0, 1600.0, 900.0];
+        for texto in [
+            "PZ-301 · inspeccion",
+            "JD-01 · junta desmontaje",
+            "AB-01 · brida espiga",
+            "TQ-001 · apoyado",
+            "AX-001 · codo",
+            "TF-001 · septico con filtro",
+            "CL-406 · colector",
+        ] {
+            let size = object_label_size(texto);
+            for anchor in [[400.0, 300.0], [1590.0, 300.0]] {
+                let label = api::escena::Etiqueta {
+                    pos: anchor,
+                    texto: texto.into(),
+                    seleccion: false,
+                    depth: 1.0,
+                };
+                let core = label.drawn_box(whole[2]);
+                let [x, y] = label_origin(anchor, size, whole).unwrap();
+                let drawn = [x, y, x + size[0], y + size[1]];
+                assert!(
+                    core[0] <= drawn[0]
+                        && core[1] <= drawn[1]
+                        && core[2] >= drawn[2]
+                        && core[3] >= drawn[3],
+                    "«{texto}» at {anchor:?}: the core spreads {core:?}, the window draws {drawn:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_label_by_the_edge_of_the_canvas_stays_whole_beside_its_object() {
         let canvas = [700.0, 500.0];
         let whole = [0.0, 0.0, 700.0, 500.0];

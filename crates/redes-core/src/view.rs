@@ -12,7 +12,7 @@ use crate::model::{EstadoObjeto, Project};
 mod city_painter;
 
 pub use crate::screen::{Camera, Etiqueta, Prim, Proyector};
-use crate::screen::{cross, expand, normalize};
+use crate::screen::{LABEL_ANCHOR_ABOVE_OBJECT_PX, cross, expand, normalize};
 use crate::section_plane::{TrianglePieces, cut_or_whole};
 
 impl Camera {
@@ -397,7 +397,10 @@ fn construir(
     pipes: &crate::pipe_layout::PipePieces,
 ) -> Scene {
     let frame = Frame::new(p, cam, recortar);
-    let mut canvas = Canvas::default();
+    let mut canvas = Canvas {
+        right_edge: cam.viewport[0],
+        ..Canvas::default()
+    };
     if layers.terreno {
         if let Some(t) = terrain {
             paint_terrain(p, t, cam, opts, &frame, &mut canvas);
@@ -432,6 +435,7 @@ fn construir(
     if layers.nodos {
         paint_nodes(&cx, opts, models, &frame, &mut canvas);
     }
+    canvas.overlay = selected_piece_frame(p, cam, layers, selected);
     canvas.into_scene()
 }
 
@@ -496,6 +500,10 @@ struct Canvas {
     dropped: usize,
     labels: Vec<Etiqueta>,
     contour_labels: Vec<Etiqueta>,
+    /// Where the canvas ends on the right: a label that would pass it goes left of its object.
+    right_edge: f32,
+    /// Drawn over everything, buildings included: the selected piece's frame (RD-I7f).
+    overlay: Vec<Prim>,
 }
 
 impl Canvas {
@@ -510,6 +518,8 @@ impl Canvas {
             dropped,
             labels,
             contour_labels,
+            right_edge,
+            overlay,
         } = self;
         sort_far_first(&mut prims);
         sort_far_first(&mut roads);
@@ -518,10 +528,11 @@ impl Canvas {
         // show through the ground and hide behind a façade, as they should.
         sort_far_first(&mut net);
         // The labels' leader lines enter `net` and are sorted with the rest of the network.
-        let etiquetas = ordenar_etiquetas(labels, &mut net);
+        let etiquetas = ordenar_etiquetas(labels, right_edge, &mut net);
         juntar(&mut prims, net);
         sort_far_first(&mut city);
         juntar(&mut prims, city);
+        juntar(&mut prims, overlay);
         Scene {
             prims,
             tri_count,
@@ -1098,7 +1109,7 @@ fn network_colour(n: &crate::model::Node) -> [f32; 3] {
 
 fn review_tint(n: &crate::model::Node, selected: bool) -> Option<[f32; 3]> {
     if selected {
-        Some([0.36, 0.95, 0.56])
+        Some(SELECTION_GREEN)
     } else if n.estado == EstadoObjeto::Observado {
         Some([0.98, 0.45, 0.42])
     } else {
@@ -1106,11 +1117,121 @@ fn review_tint(n: &crate::model::Node, selected: bool) -> Option<[f32; 3]> {
     }
 }
 
+/// The node marks the window draws over the 3D image, as [`distant_link_lines`] are: the frame
+/// of the selected node's piece ([`selected_piece_frame`], RD-I7f) and the diamonds of the nodes
+/// a review filter leaves in view ([`far_filtered_diamonds`]).
+pub fn filtered_node_marks(
+    p: &Project,
+    cam: &Camera,
+    layers: Layers,
+    selected: Option<&str>,
+) -> Vec<Prim> {
+    let mut marks = far_filtered_diamonds(p, cam, layers, selected);
+    marks.extend(selected_piece_frame(p, cam, layers, selected));
+    marks
+}
+
+/// The selection green, as the painter tints a selected piece.
+const SELECTION_GREEN: [f32; 3] = [0.36, 0.95, 0.56];
+/// Room between a selected piece and its frame.
+const SELECTION_FRAME_PAD_PX: f32 = 6.0;
+/// A frame is never smaller than this across: a fitting far away still reads as framed.
+const SELECTION_FRAME_MIN_PX: f32 = 18.0;
+
+/// RD-I7f: the selected node's piece framed on the canvas with green corner brackets over a dark
+/// rim. A selected fitting is the DN and colour of the pipes it joins and a tint alone did not set
+/// it apart from them; the frame shows where the piece starts and ends. The frame follows the
+/// fallback piece's box (the 3D pass draws the baked one, which is that size within a few
+/// centimetres). Nothing without a selected node in view.
+fn selected_piece_frame(
+    p: &Project,
+    cam: &Camera,
+    layers: Layers,
+    selected: Option<&str>,
+) -> Vec<Prim> {
+    let Some(n) = selected.and_then(|code| p.node_by_code(code)) else {
+        return Vec::new();
+    };
+    if !layers.nodos || !nodo_dibujable(n, layers) {
+        return Vec::new();
+    }
+    let o = p.origin;
+    let zr = cam.target[2];
+    let k = cam.z_scale;
+    let pr = cam.proyector();
+    let parts = pieza_partes(n, crate::piece_inputs::connected_pipes(p, n), 1);
+    let corners = parts
+        .iter()
+        .flat_map(|part| part.mesh.tris.iter())
+        .flat_map(|t| t.p);
+    let projected = corners.filter_map(|v| {
+        let q = P3::new(
+            n.pos.x + v[0] as f64,
+            n.pos.y + v[1] as f64,
+            n.z_invert + v[2] as f64,
+        );
+        pr.proyectar([q.x - o.x, q.y - o.y, (q.z - zr) * k + zr])
+            .map(|(c, _)| c)
+    });
+    projected_bounds(projected)
+        .map(|(lo, hi)| selection_frame(lo, hi))
+        .unwrap_or_default()
+}
+
+/// The smallest box holding every point, or `None` without any.
+fn projected_bounds(points: impl Iterator<Item = [f32; 2]>) -> Option<([f32; 2], [f32; 2])> {
+    points.fold(None, |acc, c| {
+        let (lo, hi) = acc.unwrap_or((c, c));
+        Some((
+            [lo[0].min(c[0]), lo[1].min(c[1])],
+            [hi[0].max(c[0]), hi[1].max(c[1])],
+        ))
+    })
+}
+
+/// Corner brackets around the box `lo`–`hi`, padded and never smaller than
+/// [`SELECTION_FRAME_MIN_PX`]: a dark rim under each green stroke, so it reads on terrain, photo
+/// and pipe alike. Drawn over everything (depth 0).
+fn selection_frame(lo: [f32; 2], hi: [f32; 2]) -> Vec<Prim> {
+    let centre = [(lo[0] + hi[0]) * 0.5, (lo[1] + hi[1]) * 0.5];
+    let half = [0, 1].map(|i| {
+        ((hi[i] - lo[i]) * 0.5 + SELECTION_FRAME_PAD_PX).max(SELECTION_FRAME_MIN_PX * 0.5)
+    });
+    let arm = (half[0].min(half[1]) * 0.7).clamp(6.0, 22.0);
+    let mut frame = Vec::with_capacity(16);
+    for (width, colour) in [
+        (4.5, [0.03, 0.035, 0.045, 0.9]),
+        (
+            2.0,
+            [
+                SELECTION_GREEN[0],
+                SELECTION_GREEN[1],
+                SELECTION_GREEN[2],
+                1.0,
+            ],
+        ),
+    ] {
+        for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+            let corner = [centre[0] + sx * half[0], centre[1] + sy * half[1]];
+            for along in [[-sx * arm, 0.0], [0.0, -sy * arm]] {
+                frame.push(Prim::Line {
+                    a: corner,
+                    b: [corner[0] + along[0], corner[1] + along[1]],
+                    w: width,
+                    color: colour,
+                    depth: 0.0,
+                });
+            }
+        }
+    }
+    frame
+}
+
 /// The marks of the nodes a review filter leaves in view whose piece the 3D pass would draw
 /// smaller than [`FILTERED_NODE_PX`]: a diamond in the review tint (network colour without one)
-/// over a dark rim, drawn over the 3D image as [`distant_link_lines`] are. Without a filter,
-/// nothing: the whole network from afar is lines, not a cloud of diamonds.
-pub fn filtered_node_marks(
+/// over a dark rim. Without a filter, nothing: the whole network from afar is lines, not a cloud
+/// of diamonds.
+fn far_filtered_diamonds(
     p: &Project,
     cam: &Camera,
     layers: Layers,
@@ -1596,7 +1717,7 @@ pub fn etiquetas(
     }
     etiquetas.extend(selected_link_label(p, &pr, &to_local, layers, selected));
     // Las líneas guía no se usan: en el pase 3D no hay pintor que las dibuje.
-    ordenar_etiquetas(etiquetas, &mut Vec::new())
+    ordenar_etiquetas(etiquetas, cam.viewport[0], &mut Vec::new())
 }
 
 /// Plan samples per segment of a link's axis where its label may go.
@@ -1654,7 +1775,7 @@ fn selected_link_label(
     )
     .or_else(|| nearest_middle(&mut on_canvas.iter()))?;
     Some(Etiqueta {
-        pos: [at[0], at[1] - 10.0],
+        pos: [at[0], at[1] - LABEL_ANCHOR_ABOVE_OBJECT_PX],
         texto: format!("{} · {}", l.code, l.ty.replace('_', " ")),
         seleccion: true,
         depth: depth as f32,
@@ -1823,7 +1944,7 @@ fn etiqueta_de(
         && let Some((c, d)) = pr.proyectar(top)
     {
         return Some(Etiqueta {
-            pos: [c[0], c[1] - 10.0],
+            pos: [c[0], c[1] - LABEL_ANCHOR_ABOVE_OBJECT_PX],
             texto: format!("{} · {}", n.code, n.ty.replace('_', " ")),
             seleccion: sel,
             depth: d as f32,
@@ -1833,9 +1954,13 @@ fn etiqueta_de(
 }
 
 /// Reparte las etiquetas en carriles, conserva las más cercanas y deja la seleccionada al final.
-fn ordenar_etiquetas(etiquetas: Vec<Etiqueta>, net: &mut Vec<Prim>) -> Vec<Etiqueta> {
+fn ordenar_etiquetas(
+    etiquetas: Vec<Etiqueta>,
+    right_edge: f32,
+    net: &mut Vec<Prim>,
+) -> Vec<Etiqueta> {
     // Las etiquetas se reparten en carriles para que no se pisen; si una no cabe, se calla.
-    let mut etiquetas = acomodar_etiquetas(etiquetas, net);
+    let mut etiquetas = acomodar_etiquetas(etiquetas, right_edge, net);
     // Se conservan las etiquetas más cercanas (las que el usuario está mirando) y la del
     // objeto seleccionado se dibuja al final, para que nunca la tape otra.
     let seleccionada = etiquetas.iter().position(|e| e.seleccion);
@@ -1852,11 +1977,32 @@ fn ordenar_etiquetas(etiquetas: Vec<Etiqueta>, net: &mut Vec<Prim>) -> Vec<Etiqu
     etiquetas
 }
 
+/// Half the side of the square kept clear around each named object: its far diamond with its rim.
+const OBJECT_MARK_HALF_PX: f32 = FILTERED_NODE_PX + 1.5;
+
+/// The square around a named object's mark that no other label may cover (F18-21e).
+fn object_mark_box(e: &Etiqueta) -> [f32; 4] {
+    let [x, y] = e.object_point();
+    let h = OBJECT_MARK_HALF_PX;
+    [x - h, y - h, x + h, y + h]
+}
+
+fn boxes_overlap(a: [f32; 4], b: [f32; 4]) -> bool {
+    a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
+}
+
 /// Coloca las etiquetas en carriles sin solaparse y, si hay que moverlas, dibuja la línea guía.
 ///
 /// Sin esto, en una escena con 40 pozos juntos las etiquetas se apilaban y no se leía ninguna.
-fn acomodar_etiquetas(mut etiquetas: Vec<Etiqueta>, net: &mut Vec<Prim>) -> Vec<Etiqueta> {
-    const ALTO: f32 = 15.0;
+/// Each label is tried with the box the window draws it in ([`Etiqueta::drawn_box`]) and keeps
+/// clear of the other named objects' marks (F18-21e: a centred box let «JD-01» land on «AB-01» and
+/// a label cover PZ-302's diamond).
+fn acomodar_etiquetas(
+    mut etiquetas: Vec<Etiqueta>,
+    right_edge: f32,
+    net: &mut Vec<Prim>,
+) -> Vec<Etiqueta> {
+    const ALTO: f32 = crate::screen::LABEL_HEIGHT_PX;
     // Carriles: primero el sitio natural, luego por encima y por debajo en saltos de un renglón.
     const CARRILES: [f32; 7] = [
         0.0,
@@ -1874,25 +2020,29 @@ fn acomodar_etiquetas(mut etiquetas: Vec<Etiqueta>, net: &mut Vec<Prim>) -> Vec<
             .cmp(&a.seleccion)
             .then(a.depth.total_cmp(&b.depth))
     });
-
+    let marks: Vec<[f32; 4]> = etiquetas.iter().map(object_mark_box).collect();
     let mut ocupados: Vec<[f32; 4]> = Vec::new();
     let mut salida: Vec<Etiqueta> = Vec::new();
-    for mut e in etiquetas {
-        let ancho = (e.texto.chars().count() as f32 * 7.2 + 8.0).clamp(30.0, 260.0);
+    for (index, mut e) in etiquetas.into_iter().enumerate() {
         let ancla = e.pos;
-        let mut colocado = false;
+        if e.seleccion {
+            // Placed first, the selected object is always named in its natural place.
+            ocupados.push(e.drawn_box(right_edge));
+            salida.push(e);
+            continue;
+        }
+        // No cabe en ningún carril: se omite en vez de superponer.
         for dy in CARRILES {
-            let x = ancla[0] - ancho * 0.5;
-            let y = ancla[1] + dy - ALTO * 0.5;
-            let caja = [x, y, x + ancho, y + ALTO];
-            let choca = ocupados
+            e.pos = [ancla[0], ancla[1] + dy];
+            let caja = e.drawn_box(right_edge);
+            let covers_a_mark = marks
                 .iter()
-                .any(|o| caja[0] < o[2] && caja[2] > o[0] && caja[1] < o[3] && caja[3] > o[1]);
-            if choca {
+                .enumerate()
+                .any(|(other, m)| other != index && boxes_overlap(caja, *m));
+            if covers_a_mark || ocupados.iter().any(|o| boxes_overlap(caja, *o)) {
                 continue;
             }
             ocupados.push(caja);
-            e.pos = [ancla[0], ancla[1] + dy];
             if dy.abs() > 1.0 {
                 // Línea guía desde el objeto hasta la etiqueta desplazada.
                 net.push(Prim::Line {
@@ -1904,12 +2054,7 @@ fn acomodar_etiquetas(mut etiquetas: Vec<Etiqueta>, net: &mut Vec<Prim>) -> Vec<
                 });
             }
             salida.push(e);
-            colocado = true;
             break;
-        }
-        if !colocado {
-            // No cabe en ningún carril: se omite en vez de superponer.
-            continue;
         }
     }
     // Se devuelven de lejos a cerca, que es el orden de dibujo.
@@ -3739,6 +3884,91 @@ mod tests {
         }
     }
 
+    fn green_strokes(prims: &[Prim]) -> Vec<([f32; 2], [f32; 2])> {
+        prims
+            .iter()
+            .filter_map(|q| match q {
+                Prim::Line { a, b, color, .. }
+                    if color[..3] == SELECTION_GREEN[..] && color[3] == 1.0 =>
+                {
+                    Some((*a, *b))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// RD-I7f: a selected fitting is framed apart from the pipes it joins, over the 3D pass and
+    /// in the painter: green corner brackets around where its piece is on the canvas. Nothing
+    /// is framed without a selection.
+    #[test]
+    fn the_selected_fitting_is_framed_apart_from_its_pipes() {
+        let p = crate::demo_cadena::cadena().unwrap();
+        let elbow = p
+            .nodes
+            .iter()
+            .find(|n| !n.deleted && Family::Fitting.is(&n.family) && n.ty == "codo")
+            .unwrap();
+        let cam = Camera {
+            target: [
+                elbow.pos.x - p.origin.x,
+                elbow.pos.y - p.origin.y,
+                elbow.z_invert,
+            ],
+            distance: 4.0,
+            viewport: [900.0, 600.0],
+            ..Default::default()
+        };
+        let layers = Layers {
+            terreno: false,
+            ..Layers::default()
+        };
+        let over_3d = filtered_node_marks(&p, &cam, layers, Some(&elbow.code));
+        let strokes = green_strokes(&over_3d);
+        assert_eq!(strokes.len(), 8, "two strokes per corner: {over_3d:?}");
+        let (lo, hi) = projected_bounds(strokes.iter().flat_map(|(a, b)| [*a, *b])).unwrap();
+        // The elbow's piece sits on the axis of its pipes, above the declared invert.
+        let parts = pieza_partes(elbow, crate::piece_inputs::connected_pipes(&p, elbow), 1);
+        let heights: Vec<f32> = parts
+            .iter()
+            .flat_map(|part| part.mesh.tris.iter())
+            .flat_map(|t| t.p.map(|v| v[2]))
+            .collect();
+        let mid = (heights.iter().copied().fold(f32::MAX, f32::min)
+            + heights.iter().copied().fold(f32::MIN, f32::max))
+            * 0.5;
+        let (centre, _) = cam
+            .proyector()
+            .proyectar([
+                elbow.pos.x - p.origin.x,
+                elbow.pos.y - p.origin.y,
+                elbow.z_invert + mid as f64,
+            ])
+            .unwrap();
+        assert!(
+            lo[0] < centre[0] && hi[0] > centre[0] && lo[1] < centre[1] && hi[1] > centre[1],
+            "the frame holds the elbow at {centre:?}: {lo:?}..{hi:?}"
+        );
+        assert!(
+            hi[0] - lo[0] < 600.0,
+            "the frame hugs the piece, not the view"
+        );
+        assert!(green_strokes(&filtered_node_marks(&p, &cam, layers, None)).is_empty());
+        let painter = build_opts(
+            &p,
+            None,
+            &cam,
+            layers,
+            Some(&elbow.code),
+            &Opciones::default(),
+        );
+        assert_eq!(green_strokes(&painter.prims).len(), 8);
+        assert!(
+            matches!(painter.prims.last(), Some(Prim::Line { color, .. }) if color[..3] == SELECTION_GREEN[..]),
+            "the frame is drawn last, over everything"
+        );
+    }
+
     /// F18-21d: from afar, what a review filter leaves is a diamond of [`FILTERED_NODE_PX`] in
     /// its tint, in the painter and over the 3D pass, not a speck; without a filter, no marks.
     #[test]
@@ -3996,15 +4226,8 @@ mod tests {
             "hay etiquetas: {}",
             s.etiquetas.len()
         );
-        let caja = |e: &Etiqueta| {
-            let ancho = (e.texto.chars().count() as f32 * 7.2 + 8.0).clamp(30.0, 260.0);
-            [
-                e.pos[0] - ancho * 0.5,
-                e.pos[1] - 7.5,
-                e.pos[0] + ancho * 0.5,
-                e.pos[1] + 7.5,
-            ]
-        };
+        // The box the window draws each label in (F18-21e), not one centred on the object.
+        let caja = |e: &Etiqueta| e.drawn_box(cam.viewport[0]);
         for i in 0..s.etiquetas.len() {
             for j in (i + 1)..s.etiquetas.len() {
                 let (a, b) = (caja(&s.etiquetas[i]), caja(&s.etiquetas[j]));
@@ -4020,6 +4243,60 @@ mod tests {
                 );
             }
         }
+    }
+
+    fn label_at(texto: &str, pos: [f32; 2], depth: f32) -> Etiqueta {
+        Etiqueta {
+            pos,
+            texto: texto.to_string(),
+            seleccion: false,
+            depth,
+        }
+    }
+
+    /// F18-21e: two labels whose centred boxes miss each other overlap as drawn, right of their
+    /// objects; they are spread with the drawn box.
+    #[test]
+    fn labels_are_spread_with_the_box_they_are_drawn_in() {
+        let long = label_at("JD-01 · junta desmontaje", [100.0, 200.0], 1.0);
+        let half = long.width_px() * 0.5;
+        let short = label_at("AB-01 · x", [100.0 + half + 50.0, 200.0], 2.0);
+        let placed = acomodar_etiquetas(vec![long, short], 2000.0, &mut Vec::new());
+        assert_eq!(placed.len(), 2);
+        let (a, b) = (placed[0].drawn_box(2000.0), placed[1].drawn_box(2000.0));
+        assert!(!boxes_overlap(a, b), "{a:?} over {b:?}");
+    }
+
+    /// F18-21e: a label does not cover another named object's diamond; it takes another lane.
+    #[test]
+    fn a_label_keeps_clear_of_the_other_named_objects() {
+        let near = label_at("PZ-301 · inspeccion", [100.0, 100.0], 1.0);
+        // PZ-302 sits right of PZ-301, where PZ-301's label starts.
+        let other = label_at("PZ-302 · inspeccion", [135.0, 88.0], 2.0);
+        let mark = object_mark_box(&other);
+        let placed = acomodar_etiquetas(vec![near, other], 2000.0, &mut Vec::new());
+        let pz301 = placed
+            .iter()
+            .find(|e| e.texto.starts_with("PZ-301"))
+            .expect("PZ-301 is named");
+        let drawn = pz301.drawn_box(2000.0);
+        assert!(
+            !boxes_overlap(drawn, mark),
+            "PZ-301's label covers PZ-302: {drawn:?} vs {mark:?}"
+        );
+    }
+
+    /// F18-21e: by the right edge a label is drawn left of its object, and spread there.
+    #[test]
+    fn a_label_by_the_right_edge_is_spread_on_the_left() {
+        let edge = label_at("TQ-001 · apoyado", [590.0, 100.0], 1.0);
+        let drawn = edge.drawn_box(600.0);
+        assert!(drawn[2] < 590.0, "{drawn:?}");
+        let left_of_it = label_at("PZ-1 · x", [590.0 - edge.width_px() * 0.6, 100.0], 2.0);
+        let placed = acomodar_etiquetas(vec![edge, left_of_it], 600.0, &mut Vec::new());
+        assert_eq!(placed.len(), 2);
+        let (a, b) = (placed[0].drawn_box(600.0), placed[1].drawn_box(600.0));
+        assert!(!boxes_overlap(a, b), "{a:?} over {b:?}");
     }
 
     #[test]
