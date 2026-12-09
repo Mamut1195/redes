@@ -3022,9 +3022,21 @@ mod tests {
             "underdrain_material",
             "media_material",
             "distributor_material",
+            "vent_well_material",
         ] {
             assert_eq!(r.recipe.params[param], ParamSource::NoValue, "{param}");
         }
+        // F20-07d: the ventilation wells are the design's count or none; no count is drawn
+        // for it (D92).
+        assert!(
+            matches!(
+                &r.recipe.params["vent_well_count"],
+                ParamSource::OptionalAttribute { key, when_missing, .. }
+                    if key == "numero_pozos_ventilacion" && **when_missing == ParamSource::NoValue
+            ),
+            "{:?}",
+            r.recipe.params["vent_well_count"]
+        );
         assert_eq!(r.recipe.unit_mismatches(), Vec::<String>::new());
     }
 

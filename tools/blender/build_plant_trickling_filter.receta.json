@@ -14,6 +14,10 @@
     "connections": { "desde": "conexiones" },
     "underdrain_height_m": { "desde": "atributo_opcional", "clave": "altura_falso_fondo", "unidad": "m", "si_falta": { "desde": "forma", "valor": 0.3, "unidad": "m", "sin_fuente": true } },
     "arm_count": { "desde": "atributo_opcional", "clave": "numero_brazos", "si_falta": { "desde": "forma", "valor": 2, "sin_fuente": true } },
+    "vent_well_count": { "desde": "atributo_opcional", "clave": "numero_pozos_ventilacion", "si_falta": { "desde": "sin_dato" } },
+    "vent_well_size_m": { "desde": "forma", "valor": 0.6, "unidad": "m", "sin_fuente": true },
+    "vent_well_wall_m": { "desde": "forma", "valor": 0.15, "unidad": "m", "sin_fuente": true },
+    "vent_well_material": { "desde": "sin_dato" },
     "hand_placed_depth_m": { "desde": "forma", "valor": 0.3, "unidad": "m", "fuente": "RAS 2000 Título E (Colombia, derogado; referencia histórica), E.4.6.3.3.2, p. E.69: el medio se coloca a mano hasta una profundidad de 30 cm sobre los desagües" },
     "arm_clearance_m": { "desde": "forma", "valor": 0.3, "unidad": "m", "sin_fuente": true },
     "floor_thickness_m": { "desde": "forma", "valor": 0.2, "unidad": "m", "sin_fuente": true },
@@ -35,6 +39,7 @@
     "falso_fondo": {"medida": "volumen", "descripcion": "falso fondo de bloques de drenaje con ranuras y canal central", "fuente": ["diseño", "receta"], "forma": ["block_width_m", "slot_width_m", "channel_width_m"]},
     "medio_a_mano": {"medida": "volumen", "descripcion": "medio colocado a mano sobre los desagües", "fuente": ["diseño", "receta"], "forma": ["hand_placed_depth_m"]},
     "medio_filtrante": {"medida": "volumen", "descripcion": "resto del lecho filtrante", "fuente": ["diseño", "receta"], "forma": ["hand_placed_depth_m"]},
-    "distribuidor": {"medida": "piezas", "descripcion": "columna central y brazos distribuidores", "fuente": ["diseño", "receta"], "forma": ["column_dn_mm", "column_rise_m", "arm_dn_mm", "arm_tip_gap_m", "arm_clearance_m"]}
+    "distribuidor": {"medida": "piezas", "descripcion": "columna central y brazos distribuidores", "fuente": ["diseño", "receta"], "forma": ["column_dn_mm", "column_rise_m", "arm_dn_mm", "arm_tip_gap_m", "arm_clearance_m"]},
+    "pozos_ventilacion": {"medida": "volumen", "descripcion": "pozos de ventilación junto al muro: dos en los extremos del canal central (OS.090 5.5.4.10, p. 52) y los demás en la periferia", "fuente": ["diseño", "receta"], "forma": ["vent_well_size_m", "vent_well_wall_m"], "opcional": true, "motivo": "el diseño no dice cuántos pozos de ventilación tiene"}
   }
 }

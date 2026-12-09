@@ -5,5 +5,6 @@
   "height_m": 2.6,
   "inner_diameter_m": 6.0,
   "subtype": "tasa_baja",
+  "vent_well_count": 2,
   "wall_thickness_m": 0.25
 }

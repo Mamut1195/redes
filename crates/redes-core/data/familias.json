@@ -1855,6 +1855,7 @@
         {"clave": "altura_falso_fondo", "etiqueta": "Altura del falso fondo", "unidad": "m", "tipo": "num", "grupo": "geometrico"},
         {"clave": "cota_fondo", "etiqueta": "Cota de fondo", "unidad": "m", "tipo": "num", "requerido": true, "grupo": "geometrico"},
         {"clave": "numero_brazos", "etiqueta": "Número de brazos del distribuidor", "unidad": "none", "tipo": "int", "grupo": "general"},
+        {"clave": "numero_pozos_ventilacion", "etiqueta": "Número de pozos de ventilación", "unidad": "none", "tipo": "int", "grupo": "general"},
         {"clave": "tipo_distribucion", "etiqueta": "Distribución", "unidad": "none", "tipo": "enum", "valores": ["brazo_giratorio", "boquillas_fijas"], "grupo": "general"},
         {"clave": "tipo_medio", "etiqueta": "Medio de contacto", "unidad": "none", "tipo": "enum", "valores": ["piedra", "plastico"], "grupo": "material"},
         {"clave": "diametro_entrada", "etiqueta": "Diámetro de entrada", "unidad": "mm", "tipo": "num", "grupo": "hidraulico"},

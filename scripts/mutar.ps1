@@ -2169,6 +2169,33 @@ $mutaciones = @(
         Que = "dibujar siempre dos brazos sin leer numero_brazos del diseno ni decirlo en ambar (F20-07b paso 4)"
     },
     @{
+        Nombre = "percolador-pozos-inventados"
+        Archivo = "tools/blender/build_plant_trickling_filter.receta.json"
+        Patron = '"vent_well_count": \{ "desde": "atributo_opcional", "clave": "numero_pozos_ventilacion", "si_falta": \{ "desde": "sin_dato" \} \}'
+        Reemplazo = '"vent_well_count": { "desde": "atributo_opcional", "clave": "numero_pozos_ventilacion", "si_falta": { "desde": "forma", "valor": 2, "sin_fuente": true } }'
+        Prueba = "the_trickling_filter_draws_the_design_and_cites_only_the_hand_placed_layer"
+        Paquete = "redes-core"
+        Que = "dibujar dos pozos de ventilacion cuando el diseno no dice cuantos tiene el filtro (F20-07d, D92)"
+    },
+    @{
+        Nombre = "percolador-pozos-material-inventado"
+        Archivo = "tools/blender/build_plant_trickling_filter.receta.json"
+        Patron = '"vent_well_material": \{ "desde": "sin_dato" \}'
+        Reemplazo = '"vent_well_material": { "desde": "atributo", "clave": "material" }'
+        Prueba = "the_trickling_filter_draws_the_design_and_cites_only_the_hand_placed_layer"
+        Paquete = "redes-core"
+        Que = "dar a los pozos de ventilacion el material del muro, que ninguna fuente les da (F20-07d)"
+    },
+    @{
+        Nombre = "percolador-pozos-sin-atributo"
+        Archivo = "crates/redes-core/data/familias.json"
+        Patron = '\{"clave": "numero_pozos_ventilacion", [^}]*\},'
+        Reemplazo = ''
+        Prueba = "the_trickling_filter_draws_the_design_and_cites_only_the_hand_placed_layer"
+        Paquete = "redes-core"
+        Que = "leer numero_pozos_ventilacion sin que el registro de la familia lo declare (F20-07d, D92)"
+    },
+    @{
         Nombre = "percolador-sin-pieza"
         Archivo = "crates/redes-core/src/pieces.rs"
         Patron = '    \(Family::TricklingFilter, "tasa_baja"\),'

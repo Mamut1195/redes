@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.filtro_percolador` | `tasa_baja`, `tasa_intermedia`, `tasa_alta`, `super_alta`, `rugoso`, `dos_etapas` | `tools/blender/build_plant_trickling_filter.receta.json` (planta redonda; la rectangular, sin receta) | borrador (09/12, F20-07b paso 4), pendiente del consejo; la familia la decidió el consejo del 01/12 y la ratificó el usuario el 09/12 (D87 e); subtipos y atributos en D90, ratificada por el usuario el 09/12 |
+| `saneamiento.filtro_percolador` | `tasa_baja`, `tasa_intermedia`, `tasa_alta`, `super_alta`, `rugoso`, `dos_etapas` | `tools/blender/build_plant_trickling_filter.receta.json` (planta redonda; la rectangular, sin receta) | borrador (09/12, F20-07b paso 4), pendiente del consejo; la familia la decidió el consejo del 01/12 y la ratificó el usuario el 09/12 (D87 e); subtipos y atributos en D90, ratificada por el usuario el 09/12; pozos de ventilación (`numero_pozos_ventilacion`) y sombreado suave de lo redondo en F20-07d (09/12), D92 pendiente de ratificar |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. La app no calcula
@@ -89,6 +89,7 @@ lecho para controlar insectos [R2 5.5.4.10, p. 52].
 | Espesor y material del muro | `espesor_pared`, `material` | sí | sin pieza horneada |
 | Altura del falso fondo | `altura_falso_fondo` | no | 0,30 m en ámbar, sin fuente |
 | Número de brazos | `numero_brazos` | no | 2 en ámbar, sin fuente |
+| Número de pozos de ventilación | `numero_pozos_ventilacion` | no | no se dibuja ninguno y el despiece dice `—` con el motivo (D92) |
 | Clase de carga | el subtipo | sí (es el subtipo) | se pregunta al importar |
 | Distribución y medio | `tipo_distribucion`, `tipo_medio` | no | `—` (la receta no los lee) |
 
@@ -101,23 +102,27 @@ lecho para controlar insectos [R2 5.5.4.10, p. 52].
 | `subtype`, `inner_diameter_m`, `height_m`, `bed_depth_m`, `wall_thickness_m`, `body_material`, `connections` | subtipo, atributo, conexiones | dato del diseño | — | — | — |
 | `underdrain_height_m` | atributo opcional `altura_falso_fondo` | adaptable al sitio | sin el dato, 0,30 m **sin fuente** (ámbar) | sin fuente | — |
 | `arm_count` | atributo opcional `numero_brazos` | adaptable al sitio | sin el dato, 2 **sin fuente** (ámbar) | sin fuente | — |
+| `vent_well_count` | atributo opcional `numero_pozos_ventilacion` | dato del diseño | sin el dato, ninguno (`—` en el despiece) | — | — |
+| posición de los pozos | (regla de la receta) | forma de catálogo | los dos primeros en los extremos del canal central, a lo largo de X **con fuente**; los demás repartidos en las mitades norte y sur de la periferia, **sin fuente** | sí | [R2 5.5.4.10, p. 52] (en filtros grandes, «en la periferia», sin decir dónde) |
+| `vent_well_size_m`, `vent_well_wall_m` | forma | adaptable al sitio | pozo hueco de 0,60 m de lado por dentro y paredes de 0,15 m, de la cara inferior de la losa a la coronación, contra la cara exterior del muro, **sin fuente** (ámbar) | la OS.090 pide 1 m² abierto por cada 250 m² de lecho en filtros grandes; la receta no lo comprueba (D4) | [R2 5.5.4.10, p. 52] |
 | `hand_placed_depth_m` | forma | forma de catálogo | 0,30 m **con fuente** | sí | [R1 E.4.6.3.3.2, p. E.69] |
 | `arm_clearance_m` | forma | adaptable al sitio | 0,30 m **sin fuente** (ámbar) | sí: el RAS pide 15 cm como mínimo, y un mínimo no es un valor citado (D87) | [R1 E.4.6.3.4, p. E.69] |
 | `block_width_m`, `slot_width_m`, `channel_width_m` | forma | forma de catálogo | bloques de 0,25 m, ranuras de 0,05 m, canal central de 0,50 m, **sin fuente** (ámbar) | las aberturas del piloto suman ≈ 26 % del área (≥ 15 %), pero la receta no lo comprueba | [R1 E.4.6.3.11]; [R2 5.5.4.10] |
 | `floor_thickness_m`, `column_dn_mm`, `column_rise_m`, `arm_dn_mm`, `arm_tip_gap_m` | forma | adaptable al sitio o del fabricante | **sin fuente** (ámbar) | sin fuente | — |
-| `underdrain_material`, `media_material`, `distributor_material` | `sin_dato` | forma de catálogo | `—` | ninguna fuente leída da el material de un producto | — |
-| `segments` | `dibujo` | resolución de la malla | 48 | — | — |
+| `underdrain_material`, `media_material`, `distributor_material`, `vent_well_material` | `sin_dato` | forma de catálogo | `—` | ninguna fuente leída da el material de un producto | — |
+| `segments` | `dibujo` | resolución de la malla | 48, sombreados suaves alrededor del eje y con aristas vivas en los bordes (`plant_units.RoundShell`, F20-07d) | — | — |
 
 **Despiece** (D24): `losa_fondo`, `muros`, `falso_fondo`, `medio_a_mano`, `medio_filtrante`
-(volumen) y `distribuidor` (piezas), con material `—` salvo la losa y el muro.
+(volumen), `distribuidor` (piezas) y, si el diseño dice cuántos, `pozos_ventilacion` (volumen; sin el
+dato, una fila `—` con el motivo), con material `—` salvo la losa y el muro.
 
 ## 8. Qué cambia en la receta (tickets propuestos)
 
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
 | P1 | El fondo se dibuja plano; las fuentes piden pendiente hacia los drenes | [R2 5.5.4.9]; [R1 E.4.6.3.11] | atributo opcional `pendiente_fondo` |
-| P2 | No se dibujan los pozos de ventilación ni la salida del canal central | [R2 5.5.4.10]; [R1 E.4.6.3.9.1] | pozos en los extremos del canal cuando el diseño los declare (`numero_pozos_ventilacion`) |
-| P3 | La alimentación a la columna (sifón, cámara de dosificación) no se dibuja: el tubo de entrada del diseño llega al muro | [R2 5.5.4.4]; [R1 E.4.6.3.10] | otra ronda, con el diseño de la dosificación |
+| P2 | **Hecho 09/12 (F20-07d, D92 pendiente de ratificar):** con `numero_pozos_ventilacion` se dibujan los pozos, los dos primeros en los extremos del canal central; la salida del canal sigue sin dibujarse (el tubo de salida del diseño llega al muro) | [R2 5.5.4.10, p. 52]; [R1 E.4.6.3.9.1] | — |
+| P3 | La alimentación a la columna (sifón, cámara de dosificación) no se dibuja: el tubo de entrada del diseño llega al muro. Releída la OS.090 el 09/12: 5.5.4.4 (p. 52) da la dosificación por sifones y sus intervalos, ninguna geometría; no hay forma que dibujar ni en ámbar | [R2 5.5.4.4, p. 52]; [R1 E.4.6.3.10] | otra ronda, con el diseño de la dosificación |
 | P4 | Receta del filtro rectangular con boquillas fijas | [R1 E.4.6.3.2]; [R2 5.5.4.6] | receta propia |
 | P5 | Material del medio, del falso fondo y del distribuidor | — | dato del producto; `tipo_medio` dice piedra o plástico pero no la gradación ni el producto |
 
@@ -126,7 +131,7 @@ lecho para controlar insectos [R2 5.5.4.10, p. 52].
 | Ref. | Documento | Entidad, país | Edición o fecha | Partes leídas | URL |
 |---|---|---|---|---|---|
 | R1 | RAS 2000, Título E «Tratamiento de aguas residuales» | Ministerio de Desarrollo Económico, Colombia (hoy MinVivienda) | 2000 (derogado por la Resolución 0330 de 2017 y el Título E de 2021) | E.4.6.3 completo, tablas E.4.18–E.4.21 (pp. E.68–E.73) | https://minvivienda.gov.co/sites/default/files/documentos/010710_ras_titulo_e_.pdf |
-| R2 | Norma OS.090 «Plantas de tratamiento de aguas residuales» (RNE) | Ministerio de Vivienda, Perú; copia de la Gerencia Regional de Salud de Arequipa | sin fecha en la copia (**sin verificar** 2006 o 2009) | 3.66 (p. 9); 5.5.4.1–5.5.4.11 (pp. 51–52) | https://www.saludarequipa.gob.pe/desa/archivos/Normas_Legales/saneamiento/OS.090.pdf |
+| R2 | Norma OS.090 «Plantas de tratamiento de aguas residuales» (RNE) | Ministerio de Vivienda, Perú; copia de la Gerencia Regional de Salud de Arequipa | sin fecha en la copia (**sin verificar** 2006 o 2009) | 3.66 (p. 9); 5.5.4.1–5.5.4.11 (pp. 51–52); 5.5.4.4 y 5.5.4.10 releídas el 09/12 (F20-07d) | https://www.saludarequipa.gob.pe/desa/archivos/Normas_Legales/saneamiento/OS.090.pdf |
 
 **Fuentes pendientes:** MAPAS (filtros percoladores: no localizado); CPE INEN 5; fabricantes de
 brazos distribuidores, bloques de drenaje y medio plástico.

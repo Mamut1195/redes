@@ -107,10 +107,22 @@ def prism_yz(polygon, x0, x1):
     return [(x, y, z) for y, z, x in verts], faces
 
 
+class RoundShell(tuple):
+    """(vertices, faces) of a solid of revolution that unpacks like any shell, plus the edges
+    along its rings. A part shades its faces smooth around the axis and keeps those ring edges
+    sharp, so a round wall reads as one surface and not as its segments (F20-07d)."""
+
+    def __new__(cls, verts, faces, ring_edges):
+        shell = super().__new__(cls, (verts, faces))
+        shell.ring_edges = ring_edges
+        return shell
+
+
 def loft(outline, segments, centre=(0.0, 0.0)):
     """Closed solid of revolution of a counter-clockwise (radius, z) outline around a vertical
     axis. Radius 0 is a single point on the axis. Hand-built (no bmesh.ops.spin), so the face
-    order never changes between runs (docs/17, section F17-01)."""
+    order never changes between runs (docs/17, section F17-01). Every outline point is a corner:
+    its ring is a sharp edge of the shading."""
     cx, cy = centre
     verts, rings = [], []
     for r, z in outline:
@@ -131,7 +143,9 @@ def loft(outline, segments, centre=(0.0, 0.0)):
             corners = [v for j, v in enumerate(quad) if v != quad[j - 1]]
             if len(corners) >= 3:
                 faces.append(corners)
-    return verts, faces
+    ring_edges = [(ring[k], ring[(k + 1) % segments]) for ring in rings if ring[0] != ring[1]
+                  for k in range(segments)]
+    return RoundShell(verts, faces, ring_edges)
 
 
 def cylinder(start, end, radius, segments):
@@ -143,11 +157,12 @@ def cylinder(start, end, radius, segments):
     u = cross(helper, w)
     u = [a / math.sqrt(sum(b * b for b in u)) for a in u]
     v = cross(w, u)
-    verts, faces = loft([(0.0, 0.0), (radius, 0.0), (radius, length), (0.0, length)], segments)
+    shell = loft([(0.0, 0.0), (radius, 0.0), (radius, length), (0.0, length)], segments)
+    verts, faces = shell
     placed = [
         tuple(start[i] + x * u[i] + y * v[i] + z * w[i] for i in range(3)) for x, y, z in verts
     ]
-    return placed, faces
+    return RoundShell(placed, faces, shell.ring_edges)
 
 
 def cross(a, b):
@@ -273,6 +288,33 @@ def merge(shells):
     return verts, faces
 
 
+def round_shading(shells):
+    """The faces of the merged shells that shade smooth and the edges that stay sharp: those of
+    every RoundShell, renumbered as `merge` lays the shells out."""
+    smooth_faces, sharp_edges = [], set()
+    base_vertex = base_face = 0
+    for shell in shells:
+        verts, faces = shell
+        if isinstance(shell, RoundShell):
+            smooth_faces += range(base_face, base_face + len(faces))
+            sharp_edges |= {tuple(sorted((base_vertex + a, base_vertex + b)))
+                            for a, b in shell.ring_edges}
+        base_vertex += len(verts)
+        base_face += len(faces)
+    return smooth_faces, sharp_edges
+
+
+def shade_round(mesh, shells):
+    """Smooth around the axis of every solid of revolution, flat elsewhere. Only shading flags
+    change: no vertex or face moves or is reordered (D15)."""
+    smooth_faces, sharp_edges = round_shading(shells)
+    for i in smooth_faces:
+        mesh.polygons[i].use_smooth = True
+    for edge in mesh.edges:
+        if tuple(sorted(edge.vertices)) in sharp_edges:
+            edge.use_edge_sharp = True
+
+
 # --- anchors ------------------------------------------------------------------------------------
 
 
@@ -328,6 +370,7 @@ class Unit:
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(verts, [], faces)
         mesh.validate()
+        shade_round(mesh, shells)
         mesh.materials.append(self.material(material_name))
         obj = bpy.data.objects.new(f"{self.prefix}__{name}", mesh)
         obj["redes_familia"] = self.family

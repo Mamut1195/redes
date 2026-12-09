@@ -142,6 +142,7 @@ const RECIPES: &[(&str, &[&str], bool)] = &[
             "medio_a_mano",
             "medio_filtrante",
             "distribuidor",
+            "pozos_ventilacion",
         ],
         true,
     ),
@@ -256,7 +257,7 @@ fn the_filter_layers_stack_in_order_with_their_own_materials() {
 }
 
 /// F20-07b step 4: the distributor turns inside the filter, so nothing of the piece rises over the
-/// declared wall top nor leaves the outer face of its wall.
+/// declared wall top nor, but for the ventilation wells, leaves the outer face of its wall.
 #[test]
 fn the_trickling_filter_keeps_its_arms_inside_its_wall() {
     let (set, glb) = pilot("build_plant_trickling_filter");
@@ -268,13 +269,105 @@ fn the_trickling_filter_keeps_its_arms_inside_its_wall() {
         model.bbox.max[2]
     );
     let outer = num(&set, "inner_diameter_m") / 2.0 + num(&set, "wall_thickness_m");
-    for axis in 0..2 {
-        assert!(
-            (model.bbox.max[axis] as f64 - outer).abs() < 1e-4,
-            "{axis}: {:?}",
-            model.bbox
-        );
+    let mut reach: f64 = 0.0;
+    for part in [
+        "losa_fondo",
+        "muros",
+        "falso_fondo",
+        "medio_filtrante",
+        "distribuidor",
+    ] {
+        for [x, _, z] in part_vec3(&glb, part, "POSITION") {
+            reach = reach.max(x.hypot(z));
+        }
     }
+    assert!((reach - outer).abs() < 1e-4, "{reach} vs {outer}");
+}
+
+/// F20-07d (D92): the design's two ventilation wells stand against the outer face of the
+/// wall at the two ends of the central channel, along X (OS.090 5.5.4.10, p. 52).
+#[test]
+fn the_trickling_filter_vent_wells_stand_at_the_ends_of_its_central_channel() {
+    let (set, glb) = pilot("build_plant_trickling_filter");
+    assert_eq!(num(&set, "vent_well_count"), 2.0);
+    let outer = num(&set, "inner_diameter_m") / 2.0 + num(&set, "wall_thickness_m");
+    let (size, wall) = (num(&set, "vent_well_size_m"), num(&set, "vent_well_wall_m"));
+    let points = part_vec3(&glb, "pozos_ventilacion", "POSITION");
+    let xs = points.iter().map(|p| p[0]);
+    let (min_x, max_x) = xs.fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(x), hi.max(x)));
+    let far = outer + 2.0 * wall + size;
+    assert!(
+        (max_x - far).abs() < 1e-4 && (min_x + far).abs() < 1e-4,
+        "{min_x} {max_x}"
+    );
+    for [x, _, z] in &points {
+        // glTF is Y up: the plan is (x, -z).
+        assert!(
+            z.abs() <= size / 2.0 + wall + 1e-4,
+            "off the channel axis: {z}"
+        );
+        assert!(x.abs() >= outer - 1e-4, "inside the wall: {x}");
+    }
+}
+
+/// F20-07d: a round wall shades smooth around its axis, so it reads as one surface and not
+/// as its segments, and keeps its rims sharp: every vertex normal of the wall is radial (on the
+/// faces) or vertical (on the caps), never averaged across a rim.
+#[test]
+fn round_walls_shade_smooth_around_their_axis_and_sharp_at_their_rims() {
+    for (name, _, round) in RECIPES {
+        if !round {
+            continue;
+        }
+        let (_, glb) = pilot(name);
+        let positions = part_vec3(&glb, "muros", "POSITION");
+        let normals = part_vec3(&glb, "muros", "NORMAL");
+        assert_eq!(positions.len(), normals.len(), "{name}");
+        for ([x, _, z], [nx, ny, nz]) in positions.iter().zip(&normals) {
+            if ny.abs() > 1.0 - 1e-3 {
+                continue;
+            }
+            assert!(
+                ny.abs() < 1e-3,
+                "{name}: a normal across a rim {nx} {ny} {nz}"
+            );
+            let off_radial = (x * nz - z * nx).abs() / x.hypot(*z);
+            assert!(
+                off_radial < 1e-3,
+                "{name}: a faceted normal at ({x}, {z}): {off_radial}"
+            );
+        }
+    }
+}
+
+/// The (x, y, z) of an attribute of the mesh of a part, as the `.glb` stores it (Y up).
+fn part_vec3(glb: &[u8], part: &str, attribute: &str) -> Vec<[f64; 3]> {
+    let doc = gltf_json(glb);
+    let json_len = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+    let bin = &glb[20 + json_len + 8..];
+    let node = doc["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n.get("mesh").is_some() && n["extras"]["redes_parte"] == part)
+        .unwrap_or_else(|| panic!("no part {part}"));
+    let mesh = &doc["meshes"][node["mesh"].as_u64().unwrap() as usize];
+    let mut out = Vec::new();
+    for primitive in mesh["primitives"].as_array().unwrap() {
+        let accessor =
+            &doc["accessors"][primitive["attributes"][attribute].as_u64().unwrap() as usize];
+        let view = &doc["bufferViews"][accessor["bufferView"].as_u64().unwrap() as usize];
+        let start = view["byteOffset"].as_u64().unwrap_or(0) as usize
+            + accessor["byteOffset"].as_u64().unwrap_or(0) as usize;
+        for k in 0..accessor["count"].as_u64().unwrap() as usize {
+            let at = |i: usize| {
+                let o = start + 12 * k + 4 * i;
+                f32::from_le_bytes(bin[o..o + 4].try_into().unwrap()) as f64
+            };
+            out.push([at(0), at(1), at(2)]);
+        }
+    }
+    out
 }
 
 #[test]

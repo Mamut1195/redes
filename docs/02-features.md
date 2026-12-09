@@ -432,7 +432,7 @@ giro) en [docs/22](22-decisiones.md).
 | Validar | el panel Validación bajo el pliegue a 1280 × 800 | RD-I4d |
 | Capturas | `validar --vista perfil` sin hallazgos; escenas cercanas y redes realistas en capturas | RD-I8b, F21-05e, F21-06k, F21-06l, F21-06m |
 | Salida | DXF abierto en un CAD real | F18-09 |
-| Biblioteca | filtro percolador rectangular sin receta (el redondo tiene receta y caserío en la cadena demo desde el 09/12, D90 ratificada por el usuario el 09/12); pozos de ventilación y pendiente del fondo del filtro (tickets de su ficha) | F20-07b |
+| Biblioteca | filtro percolador rectangular sin receta (el redondo tiene receta y caserío en la cadena demo desde el 09/12, D90 ratificada por el usuario el 09/12; los pozos de ventilación que declara el diseño desde F20-07d, D92 pendiente de ratificar); pendiente del fondo y alimentación a la columna del filtro (tickets P1 y P3 de su ficha) | F20-07b, F20-07d |
 | Terreno | LAZ nativo; medir `--sin-terrazas` a 20 M con curvas; pirámide sin pico; bordes sin suelo y dos nubes en una superficie; teselas en toda la órbita | F21-06g, F21-06e, F21-06f, F21-06h, F21-06i, F21-06j |
 | Terreno | terrazas en la vista; vista suavizada en el pintor y hoja que no cabe; ortofoto en el pintor, fundido, procedencia repetida, ranuras de la foto en una vista cercana de montaña | F21-08b, F21-05b…d, F21-03c…f, F21-03h, F21-03l, F21-03m |
 | Terreno | varias superficies: visibilidad guardada, sombreado y curvas en otra superficie, manchas, RAM, pintor; leyenda que no tape | F21-07b…i, F21-04c, F21-14 |

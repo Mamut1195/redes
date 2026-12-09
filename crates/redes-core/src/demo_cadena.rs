@@ -1501,6 +1501,7 @@ fn hamlet_treatment_units(p: &mut Project) -> Result<(), RedesError> {
             outlet_m: -2.55,
             extra: &[
                 ("numero_brazos", Value::Int(2)),
+                ("numero_pozos_ventilacion", Value::Int(2)),
                 ("tipo_distribucion", Value::Text("brazo_giratorio".into())),
                 ("tipo_medio", Value::Text("piedra".into())),
             ],
@@ -1549,7 +1550,8 @@ fn imhoff_structure() -> Structure<'static> {
 }
 
 /// An open round trickling filter, its wall 0.3 m over the ground: 6 m across, 2.6 m from the
-/// floor to the wall top and a 1.5 m stone bed over the drains, as a hamlet's design declares.
+/// floor to the wall top, a 1.5 m stone bed over the drains and two ventilation wells, as a
+/// hamlet's design declares.
 fn trickling_filter_structure() -> Structure<'static> {
     Structure {
         family: "saneamiento.filtro_percolador",

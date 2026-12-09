@@ -67,6 +67,17 @@
       "clase": null,
       "fuente": "diseño + receta",
       "motivo": null
+    },
+    {
+      "componente": "pozos_ventilacion",
+      "descripcion": "pozos de ventilación junto al muro: dos en los extremos del canal central (OS.090 5.5.4.10, p. 52) y los demás en la periferia",
+      "cantidad": 2.52,
+      "unidad": "m3",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
     }
   ]
 }

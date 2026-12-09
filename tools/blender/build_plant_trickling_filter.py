@@ -9,8 +9,11 @@ the bed over the drains (profundidad_lecho), wall thickness and material, and th
 height and the number of distributor arms when the design gives them. Shape (fixed by the
 contract, for approval): the floor slab, the false floor of drain blocks with slots between them
 and a central channel along X, the bed with its first 0.30 m laid by hand (RAS 2000 E.4.6.3.3.2),
-the central column and the rotating arms over the bed. The floor slope to the drains, the
-ventilation wells and the feed to the column are not drawn. Frame and anchors: see plant_units.py.
+the central column and the rotating arms over the bed. When the design says how many ventilation
+wells the filter has, they stand against the wall: the first two at the ends of the central
+channel (OS.090 5.5.4.10, p. 52), the others spread around the periphery; their size and walls
+are shapes without a source. The floor slope to the drains and the feed to the column are not
+drawn. Frame and anchors: see plant_units.py.
 """
 
 import math
@@ -19,7 +22,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import plant_units as pu  # noqa: E402
-from redes_bake import run  # noqa: E402
+from redes_bake import run, undeclared_by_design  # noqa: E402
 
 FAMILY = "saneamiento.filtro_percolador"
 # Points along the wall arc of each drain block's outer end.
@@ -31,9 +34,11 @@ def validate(p):
         "inner_diameter_m", "height_m", "bed_depth_m", "wall_thickness_m", "underdrain_height_m",
         "hand_placed_depth_m", "arm_clearance_m", "floor_thickness_m", "channel_width_m",
         "block_width_m", "slot_width_m", "column_dn_mm", "arm_dn_mm", "arm_tip_gap_m",
-        "column_rise_m",
+        "column_rise_m", "vent_well_size_m", "vent_well_wall_m",
     ])
     pu.require_count(p, "arm_count")
+    if p["vent_well_count"] is not None:
+        pu.require_count(p, "vent_well_count", minimum=0)
     if p["hand_placed_depth_m"] >= p["bed_depth_m"]:
         sys.exit("hand_placed_depth_m must be smaller than bed_depth_m")
     if arm_axis_z(p) + p["arm_dn_mm"] / 2000.0 > p["floor_thickness_m"] + p["height_m"]:
@@ -109,6 +114,43 @@ def distributor(p, ri):
     return shells
 
 
+def vent_well_azimuths(count):
+    """Where each ventilation well stands, in degrees from +X: the ends of the central channel
+    first (OS.090 5.5.4.10, p. 52), then the rest spread over the north and south halves of the
+    periphery, which no source places."""
+    ends = [0.0, 180.0][:count]
+    rest = count - len(ends)
+    north = (rest + 1) // 2
+    south = rest - north
+    return (ends
+            + [180.0 * (k + 1) / (north + 1) for k in range(north)]
+            + [-180.0 * (k + 1) / (south + 1) for k in range(south)])
+
+
+def vent_well(p, ro, top, azimuth_deg):
+    """A hollow square shaft against the outer face of the wall, from the slab underside to the
+    wall top, turned to its azimuth."""
+    size, wall = p["vent_well_size_m"], p["vent_well_wall_m"]
+    centre = ro + wall + size / 2
+    walls = pu.rect_walls(size, size, wall, 0.0, top)
+    a = math.radians(azimuth_deg)
+    c, s = math.cos(a), math.sin(a)
+    turned = []
+    for verts, faces in walls:
+        moved = [((x + centre) * c - y * s, (x + centre) * s + y * c, z) for x, y, z in verts]
+        turned.append((moved, faces))
+    return turned
+
+
+def vent_wells(p, unit, ro, top):
+    count = p["vent_well_count"]
+    if count is None:
+        undeclared_by_design("pozos_ventilacion")
+        return
+    shells = [s for a in vent_well_azimuths(int(count)) for s in vent_well(p, ro, top, a)]
+    unit.part("pozos_ventilacion", shells, p["vent_well_material"])
+
+
 def build(p):
     ri_design = p["inner_diameter_m"] / 2
     ri = apothem(p)
@@ -137,6 +179,7 @@ def build(p):
     unit.part("medio_a_mano", [ring(bed_bottom, hand_top)], p["media_material"])
     unit.part("medio_filtrante", [ring(hand_top, bed_top)], p["media_material"])
     unit.part("distribuidor", distributor(p, ri), p["distributor_material"], 1)
+    vent_wells(p, unit, ro, top)
     unit.connections(p["connections"], lambda a: pu.circle_exit(a, ro))
     unit.link(
         "Baked by tools/blender/build_plant_trickling_filter.py "

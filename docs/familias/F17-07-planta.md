@@ -41,6 +41,9 @@ Las recetas aplican por familia **y subtipo**: la de reja (`gruesos_mecanica`) y
   canaletas en U, anclas en la cara exterior, materiales con color). Cada receta lo declara en su
   contrato con `"modulos": ["plant_units.py"]`, y `bake.rs` lo mete en la clave: tocar el módulo
   invalida la caché de todas las unidades. Una receta sin `modulos` (el pozo) conserva su clave.
+  Desde F20-07d (D92) los sólidos de revolución (`loft`, `cylinder`) son `RoundShell`: la parte
+  sombrea sus caras suaves alrededor del eje y deja vivas las aristas de sus anillos, así que el
+  `.glb` trae normales radiales en las caras y verticales en las tapas, sin mover ningún vértice.
 - `tools/blender/build_plant_<unidad>.py` y su `.receta.json`: una receta por unidad.
 - `tools/blender/piloto/plant/`: el juego de datos de cada unidad del demo (`<receta>.json`) y su
   `<clave>.glb` (≈ 6–80 kB cada uno).
