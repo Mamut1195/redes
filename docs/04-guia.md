@@ -62,10 +62,10 @@ Dentro del visor:
 | Filtrar | Cinta → **Revisión** → **Filtro** (aprobados, pendientes, observados y una familia de las que tiene el proyecto), o los tres contadores de la tarjeta **Revisión** de la barra lateral; pulsar otra vez el mismo estado lo quita. Lo que el filtro deja fuera **se oculta** en la vista (pintor y GPU, etiquetas incluidas) y no se puede seleccionar con un clic; la leyenda de la vista dice el filtro y cuántos objetos quedan a la vista. Al activarlo, la cámara encuadra lo que queda y cada objeto lleva su etiqueta aunque esté lejos (F18-21b); lo lejano se marca con un rombo de su color de revisión y la etiqueta nunca sale del lienzo: junto al borde derecho va a la izquierda del objeto (F18-21d). Es solo de la vista: no es un comando ni entra en el journal (F18-01, D74) |
 | Desplazar | Arrastrar con el botón derecho (o central) |
 | Acercar / alejar | Rueda del ratón |
-| Encuadrar todo | Botón **Encuadrar**; con un filtro activo, encuadra lo que el filtro deja a la vista (F18-21b) |
+| Encuadrar todo | Cinta → **Vista** → **Cámara** → **Encuadrar**; con un filtro activo, encuadra lo que el filtro deja a la vista (F18-21b) |
 | Ver por dentro | **Foco**, **Corte** y **Explosión** sobre el objeto seleccionado (docs/11); con un tramo seleccionado, **Corte** lo abre a lo largo; **Girar corte** (o `Alt + rueda`) gira el plano en planta y `Shift + rueda` lo desplaza |
-| Exageración vertical | Botón **Vertical ×N**: ×1, ×2, ×5, ×10 y vuelta a ×1; solo el dibujo, las cotas del inspector y del perfil son las declaradas (F18-04) |
-| Ver lo enterrado | Botón **Rayos X** (o `--rayos-x` al arrancar): solera, fuste y escalera translúcidos (lo dibuja el pintor); **Terreno → Obras visibles** abre el terreno alrededor de la selección o de todas las obras (ver abajo); o apagar la capa Terreno (`--sin-terreno` al arrancar) |
+| Exageración vertical | Cinta → **Vista** → **Inspección** → **Vertical ×N**: ×1, ×2, ×5, ×10 y vuelta a ×1; solo el dibujo, las cotas del inspector y del perfil son las declaradas (F18-04) |
+| Ver lo enterrado | **Rayos X** en la barra de vidrio o en cinta → **Vista** → **Inspección** (o `--rayos-x` al arrancar): solera, fuste y escalera translúcidos (lo dibuja el pintor); **Terreno → Obras visibles** abre el terreno alrededor de la selección o de todas las obras (ver abajo); o apagar la capa Terreno (`--sin-terreno` al arrancar) |
 | Detalle del terreno | Cinta → **Vista** → **Rendimiento** → **Detalle … ⌄**: automático, bajo, medio o alto (`REDES_DETALLE`) |
 | Aspecto del terreno | Cinta → **Terreno** (superficies, luz, rampa, ortofoto, curvas, densidad, suavizado y obras visibles; cada grupo muestra sus opciones y sus ajustes caen de su **⌄**, y la pestaña cabe entera a 1280 px, F18-14b): sombreado, luz (azimut y altura), rampa por cota, cotas mínima y máxima, opacidad, obras visibles y su margen (ver abajo) |
 | Vistas fijas | La **barra de vidrio** arriba a la izquierda de la vista (F18-16): **Planta**, **Isométrica**, **Perfil** · **Foco**, **Corte**, **Rayos X**, **Explosión**, con la tecla en vigor encendida (la de la cámara, mientras no se gire); o cinta → **Vista** → **Cámara** (también **Encuadrar**) e **Inspección**. Las dos llaman a la misma función |
@@ -1253,9 +1253,23 @@ cargo run -p redes-app --release -- --scene detalle `
   terreno tapa la red enterrada (tubos a 1,2–1,55 m, válvulas, fustes y cuerpos de las obras) y
   así se ve entera (recorrido de la cadena, docs/familias/F17-08-recorrido.md). En el pintor, lo
   enterrado se ve también con `--rayos-x`.
-- Los chips y botones tienen claves estables (`btn-aprobar`, `btn-observar`, `btn-guardar`,
-  `btn-planta`, `btn-iso`, `btn-encuadrar`, `btn-anadir-obs`, `btn-cerrar-obs-N`, campo
-  `obs-texto`) para que un guion los encuentre.
+- Los chips y botones tienen claves estables para que un guion los encuentre, pero un guion solo
+  pulsa lo que está **en pantalla** en ese instante (si no, Rune corta con `script: no element
+  with key`). La ventana de 1280 × 800 de `--snap` y `--video` abre con la **cinta plegada**
+  (menos de 900 px de alto), así que un botón de la cinta se pulsa después de su pestaña:
+  `pestana-revision`, `pestana-vista`, `pestana-terreno` o `pestana-proyecto` (pulsar la pestaña
+  ya abierta pliega la cinta). Por ejemplo `btn-guardar` (Proyecto), `btn-encuadrar` y `btn-salir`
+  (Vista). La **barra de vidrio** está siempre a la vista con sus claves `vidrio-btn-planta`,
+  `vidrio-btn-iso`, `vidrio-btn-vista-perfil`, `vidrio-btn-foco`, `vidrio-btn-corte`,
+  `vidrio-btn-rayos-x` y `vidrio-btn-explosion`. La **tarjeta del inspector**, con algo
+  seleccionado, tiene `btn-aprobar`, `btn-observar`, `btn-anadir-obs`, `btn-cerrar-obs-N` y el
+  campo `obs-texto` (en la cinta, `cinta-aprobar` y `cinta-observar`, pestaña Revisión).
+- Los guiones de `docs/demo/` se reproducen en la prueba `versioned_scripts` de la app (F18-25)
+  con su proyecto y su escena: una clave que no está en pantalla al pulsarla la hace fallar, y un
+  guion nuevo en el repositorio necesita su fila en `WALKTHROUGHS`. La misma prueba falla si esta
+  guía nombra, junto a `--snap`, `--scene`, `--tree`, `--script` o `redes-app`, una opción que la
+  app ya no lee. `recorrido-modos.json` se graba con `--scene foco` y `recorrido-ciudad.json`
+  con el proyecto de `redes proyecto ciudad` y `--scene calle`.
 
 Resultado: [demo.mp4](img/demo.mp4) y su vista previa [demo.gif](img/demo.gif).
 

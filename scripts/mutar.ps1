@@ -7388,6 +7388,33 @@ $mutaciones = @(
         Paquete = "redes-app"
         Prueba = "a_long_pipe_glows_at_its_finding_s_ring"
         Que = "un tubo largo pierde su halo cuando su medio queda fuera de la vista de su hallazgo (F18-20)"
+    },
+    @{
+        Nombre = "vidrio-con-otra-clave"
+        Archivo = "crates/redes-app/src/ribbon.rs"
+        Patron = 'format!\("vidrio-\{action_key\}"\)'
+        Reemplazo = 'format!("cristal-{action_key}")'
+        Paquete = "redes-app"
+        Prueba = "every_versioned_walkthrough_finds_each_key_it_presses"
+        Que = "las teclas de la barra de vidrio cambian de clave y los guiones de docs/demo ya no las encuentran (F18-25)"
+    },
+    @{
+        Nombre = "guion-sin-comprobar-claves"
+        Archivo = "crates/redes-app/src/versioned_scripts.rs"
+        Patron = '\.ok_or_else\(\|\| format!\("no element with key \{key:\?\} on screen"\)\)'
+        Reemplazo = '.or(Some((0.0, 0.0))).ok_or_else(String::new)'
+        Paquete = "redes-app"
+        Prueba = "a_key_that_is_not_on_screen_fails_the_replay"
+        Que = "la reproduccion de los guiones pulsa en un rincon una clave que no esta en pantalla (F18-25)"
+    },
+    @{
+        Nombre = "opcion-perfil-plegado-renombrada"
+        Archivo = "crates/redes-app/src/profile_strip.rs"
+        Patron = 'a == "--perfil-plegado"'
+        Reemplazo = 'a == "--perfil-cerrado"'
+        Paquete = "redes-app"
+        Prueba = "the_guide_names_only_options_the_app_reads"
+        Que = "la app deja de leer una opcion que docs/04 sigue nombrando (F18-25)"
     }
 )
 

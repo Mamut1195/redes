@@ -69,7 +69,7 @@ geometría contra el semiplano y se dibuja la **arista de corte** en amarillo.
   de sus extremos; con un **nodo**, cruza el eje E local por su centro (traza sur-norte, como en
   F10-02); sin selección, por el objetivo de la cámara. Se quita el lado donde está la cámara, para
   mirar la cara de corte y no la espalda de lo que queda.
-- `Girar corte` (botón de la barra superior, clave `btn-corte-girar`; sin corte activo solo lo avisa) gira la traza 15°
+- `Girar corte` (cinta → **Vista** → **Inspección**, clave `btn-corte-girar`; sin corte activo solo lo avisa) gira la traza 15°
   en planta alrededor de su punto; `Alt + rueda` la gira 0,05° por punto de rueda. La barra de
   estado dice la traza: `corte 90° ·` (grados desde el E local, antihorario).
 - `Shift + rueda` desplaza el plano a lo largo de su normal (2 cm por punto de rueda).
@@ -85,7 +85,7 @@ geometría contra el semiplano y se dibuja la **arista de corte** en amarillo.
 
 ## 2.0 Exageración vertical
 
-`Vertical ×N` (botón de la barra superior, clave `btn-exageracion`) pasa la exageración vertical
+`Vertical ×N` (cinta → **Vista** → **Inspección**, clave `btn-exageracion`) pasa la exageración vertical
 por ×1, ×2, ×5 y ×10 y vuelve a ×1 (F18-04). Solo cambia el **dibujo**: estira las cotas alrededor
 de la del objetivo de la cámara. Las cotas que muestran el inspector y el perfil son las
 **declaradas**, nunca escaladas (D66). Por omisión la vista general usa ×2 (×2,6 con ciudad) y
@@ -93,7 +93,7 @@ de la del objetivo de la cámara. Las cotas que muestran el inspector y el perfi
 
 ## 2.1 Rayos X
 
-`Rayos X` (botón de la barra superior, clave `btn-rayos-x`; o `--rayos-x` al arrancar) dibuja
+`Rayos X` (barra de vidrio, clave `vidrio-btn-rayos-x`, o cinta → **Vista** → **Inspección**, clave `btn-rayos-x`; o `--rayos-x` al arrancar) dibuja
 **translúcido lo enterrado** de cada pozo: solera, fuste y escalera pasan a opacidad 0,35, así se
 ve lo que queda por debajo de la rasante sin cortar. El botón muestra `Rayos X *` mientras está
 activo y la barra de estado lo avisa. No cambia el proyecto (F10-04).
@@ -156,9 +156,9 @@ observación y se corrige en la aplicación de origen. Prueba:
 `Deshacer` recupera el proyecto anterior de una pila de **20 pasos** y `Rehacer` vuelve a aplicar
 lo deshecho (un cambio nuevo vacía lo que se podía rehacer). Cubre la revisión hecha en el
 inspector (observar, cerrar una observación, aprobar, **reabrir**), el modelo de biblioteca elegido,
-con los extremos de tramo que ancla, y las acciones de la sección **Proyecto** que cambian el
-proyecto: **Aprobar proyecto** y **Reimportar…** (F18-02, D78). El acta y las exportaciones de esa
-sección no cambian el proyecto y no dejan paso que deshacer. Una importación (reimportar) cambia
+con los extremos de tramo que ancla, y las acciones de la cinta que cambian el
+proyecto: **Aprobar proyecto** (pestaña **Revisión**) y **Reimportar…** (pestaña **Proyecto**) (F18-02, D78). El acta y las exportaciones de la
+pestaña **Proyecto** no cambian el proyecto y no dejan paso que deshacer. Una importación (reimportar) cambia
 más de lo que siguen las diferencias (fuentes, nombre, CRS, zonas, superficie): su paso guarda los
 dos proyectos enteros, compartidos con la sesión, y deshacer lo devuelve idéntico (D78 f).
 

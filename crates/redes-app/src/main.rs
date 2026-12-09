@@ -52,6 +52,8 @@ mod surface_gpu;
 mod surfaces_panel;
 mod terrain_gpu;
 mod validacion;
+#[cfg(test)]
+mod versioned_scripts;
 mod view_room;
 
 use std::collections::HashMap;

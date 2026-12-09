@@ -1,0 +1,398 @@
+//! The `--script` walkthroughs the repo keeps, replayed against the window as it is now, and the
+//! app options docs/04 names, checked against the ones the app and Rune read (F18-25).
+//!
+//! Rune's player stops at a click whose key is not on screen, so a walkthrough written for a
+//! button that moved into a folded tab of the ribbon broke without any test noticing.
+
+use super::*;
+use rune::{Env, Runtime};
+use serde_json::Value;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+/// The project a walkthrough is recorded over.
+#[derive(Clone, Copy)]
+enum Demo {
+    /// `redes proyecto demo`: La Esperanza, the window's project without `REDES_PROJECT`.
+    Town,
+    /// `redes proyecto ciudad`: Cerro San Bartolo.
+    City,
+}
+
+/// A versioned walkthrough and how it is recorded: its project and its `--scene`.
+struct Walkthrough {
+    file: &'static str,
+    demo: Demo,
+    scene: &'static str,
+}
+
+/// Every walkthrough the repo keeps, with the command line docs/04 and the README record it with.
+const WALKTHROUGHS: &[Walkthrough] = &[
+    Walkthrough {
+        file: "docs/demo/recorrido.json",
+        demo: Demo::Town,
+        scene: "detalle",
+    },
+    Walkthrough {
+        file: "docs/demo/recorrido-modos.json",
+        demo: Demo::Town,
+        scene: "foco",
+    },
+    Walkthrough {
+        file: "docs/demo/recorrido-ciudad.json",
+        demo: Demo::City,
+        scene: "calle",
+    },
+];
+
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn read(relative: &str) -> String {
+    let path = repo_root().join(relative);
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+/// Folders a walkthrough could live in; `out/` is ignored by git and `vendor/` is Rune's.
+const SEARCHED: &[&str] = &["docs", "demo", "skills", "scripts", "crates", "tools"];
+
+fn json_files_under(dir: &Path, found: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if path.file_name().is_some_and(|n| n == "target") {
+                continue;
+            }
+            json_files_under(&path, found);
+        } else if path.extension().is_some_and(|e| e == "json") {
+            found.push(path);
+        }
+    }
+}
+
+/// The events of a `--script`: an array of timed events, or `{"events": [...]}` as Rune reads it.
+fn script_events(json: &Value) -> Option<&Vec<Value>> {
+    let events = match json {
+        Value::Object(o) => o.get("events")?.as_array()?,
+        other => other.as_array()?,
+    };
+    let timed = |e: &Value| e.get("t").is_some_and(Value::is_number);
+    (!events.is_empty() && events.iter().all(timed)).then_some(events)
+}
+
+/// Every JSON file in the repo shaped as a `--script`, relative to the root with `/`.
+fn versioned_scripts() -> BTreeSet<String> {
+    let root = repo_root();
+    let mut files = Vec::new();
+    for dir in SEARCHED {
+        json_files_under(&root.join(dir), &mut files);
+    }
+    files
+        .into_iter()
+        .filter(|path| {
+            std::fs::read_to_string(path)
+                .ok()
+                .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+                .is_some_and(|json| script_events(&json).is_some())
+        })
+        .filter_map(|path| {
+            let relative = path.strip_prefix(&root).ok()?;
+            Some(relative.to_string_lossy().replace('\\', "/"))
+        })
+        .collect()
+}
+
+fn window_over(w: &Walkthrough) -> Runtime<State> {
+    let project = match w.demo {
+        Demo::Town => api::demos::project(),
+        Demo::City => api::demos::ciudad(),
+    }
+    .unwrap();
+    let mut st = State::open(project, None, None);
+    let (_, setup) = snapshot_scenes::SCENES
+        .iter()
+        .find(|(name, _)| *name == w.scene)
+        .unwrap_or_else(|| panic!("{}: no scene {}", w.file, w.scene));
+    setup(&mut st);
+    let mut rt = Runtime::new(
+        st,
+        view,
+        WINDOW_SIZE,
+        Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    rt.frame(0.0);
+    rt
+}
+
+fn number(e: &Value, field: &str) -> f32 {
+    e.get(field).and_then(Value::as_f64).unwrap_or(0.0) as f32
+}
+
+/// Where an event points: its element's centre, or its `x`/`y` in window points.
+fn point(rt: &Runtime<State>, e: &Value) -> Result<(f32, f32), String> {
+    match e.get("key").and_then(Value::as_str) {
+        Some(key) => rt
+            .find(key)
+            .ok_or_else(|| format!("no element with key {key:?} on screen")),
+        None => Ok((number(e, "x"), number(e, "y"))),
+    }
+}
+
+fn drag(rt: &mut Runtime<State>, (x, y): (f32, f32), e: &Value) {
+    let (dx, dy) = (number(e, "dx"), number(e, "dy"));
+    rt.pointer_down(x, y);
+    for step in 1..=8 {
+        let f = step as f32 / 8.0;
+        rt.pointer_move(x + dx * f, y + dy * f);
+        rt.frame(1.0 / 60.0);
+    }
+    rt.pointer_up(x + dx, y + dy);
+}
+
+/// Plays one event as Rune's player would; what it could not play, and why.
+fn play(rt: &mut Runtime<State>, e: &Value) -> Result<(), String> {
+    let kind = e.get("type").and_then(Value::as_str).unwrap_or("tap");
+    let (x, y) = point(rt, e)?;
+    match kind {
+        "click" | "tap" => {
+            rt.pointer_down(x, y);
+            rt.pointer_up(x, y);
+        }
+        "drag" => drag(rt, (x, y), e),
+        "wheel" => rt.wheel(x, y, number(e, "dy")),
+        "move" => rt.pointer_move(x, y),
+        other => return Err(format!("this replay does not play {other:?} events yet")),
+    }
+    Ok(())
+}
+
+/// Replays `events` in time order, a frame between them; one line per event that failed.
+fn replay(rt: &mut Runtime<State>, events: &[Value]) -> Vec<String> {
+    let mut timed: Vec<&Value> = events.iter().collect();
+    timed.sort_by(|a, b| number(a, "t").total_cmp(&number(b, "t")));
+    let mut failures = Vec::new();
+    let mut now = 0.0;
+    for e in timed {
+        let t = number(e, "t");
+        rt.frame(f64::from((t - now).max(0.0)));
+        rt.frame(1.0 / 60.0);
+        now = t;
+        if let Err(why) = play(rt, e) {
+            failures.push(format!("t = {t} s: {why}"));
+        }
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+    }
+    failures
+}
+
+/// A walkthrough written for a button that is no longer on screen when it is pressed (a ribbon
+/// tab folded, a control renamed) stops Rune's player; each one here plays to the end.
+#[test]
+fn every_versioned_walkthrough_finds_each_key_it_presses() {
+    let mut failures = Vec::new();
+    for w in WALKTHROUGHS {
+        let json: Value = serde_json::from_str(&read(w.file)).unwrap();
+        let events = script_events(&json).unwrap_or_else(|| panic!("{} is not a script", w.file));
+        let mut rt = window_over(w);
+        failures.extend(
+            replay(&mut rt, events)
+                .into_iter()
+                .map(|line| format!("{} (--scene {}): {line}", w.file, w.scene)),
+        );
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// A script added to the repo is replayed too: it needs its row in [`WALKTHROUGHS`].
+#[test]
+fn every_script_in_the_repo_is_replayed() {
+    let listed: BTreeSet<String> = WALKTHROUGHS.iter().map(|w| w.file.to_string()).collect();
+    let found = versioned_scripts();
+    assert!(
+        found.contains("docs/demo/recorrido.json"),
+        "the search finds the scripts: {found:?}"
+    );
+    let unlisted: Vec<_> = found.difference(&listed).collect();
+    let gone: Vec<_> = listed.difference(&found).collect();
+    assert!(
+        unlisted.is_empty() && gone.is_empty(),
+        "scripts without a row in WALKTHROUGHS: {unlisted:?}; rows without a script: {gone:?}"
+    );
+}
+
+/// The replay does catch a key that is not on screen.
+#[test]
+fn a_key_that_is_not_on_screen_fails_the_replay() {
+    let mut rt = window_over(&WALKTHROUGHS[0]);
+    let events: Vec<Value> = serde_json::from_str(
+        r#"[{"t": 0.2, "type": "click", "key": "btn-que-no-existe"},
+            {"t": 0.4, "type": "click", "key": "pestana-vista"}]"#,
+    )
+    .unwrap();
+    let failures = replay(&mut rt, &events);
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    assert!(failures[0].contains("btn-que-no-existe"), "{failures:?}");
+}
+
+/// The options of the app's command line: the string literals `"--…"` of its code outside the
+/// test modules, and the ones Rune's tooling reads (`--snap`, `--tree`, `--script`…).
+fn app_options() -> BTreeSet<String> {
+    let mut sources = Vec::new();
+    collect_rs(&repo_root().join("crates/redes-app/src"), &mut sources);
+    sources.push(repo_root().join("vendor/rune/crates/rune/src/tooling/args.rs"));
+    let mut options = BTreeSet::new();
+    for path in sources {
+        let text = std::fs::read_to_string(&path).unwrap();
+        options.extend(quoted_options(without_test_module(&text)));
+    }
+    options
+}
+
+/// Files that are only compiled for the tests.
+const TEST_ONLY_FILES: &[&str] = &["tests.rs", "cli_equals_app.rs", "versioned_scripts.rs"];
+
+fn collect_rs(dir: &Path, found: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap().flatten() {
+        let path = entry.path();
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+        if path.is_dir() {
+            collect_rs(&path, found);
+        } else if path.extension().is_some_and(|e| e == "rs")
+            && !TEST_ONLY_FILES.contains(&name.as_deref().unwrap_or(""))
+        {
+            found.push(path);
+        }
+    }
+}
+
+/// `text` up to its inline test module: an option the tests still name is not one the app reads.
+fn without_test_module(text: &str) -> &str {
+    let mut at = 0;
+    while let Some(found) = text[at..].find("#[cfg(test)]") {
+        let start = at + found;
+        let next = text[start..].lines().nth(1).unwrap_or("").trim();
+        if (next.starts_with("mod ") || next.starts_with("pub(crate) mod ")) && next.ends_with('{')
+        {
+            return &text[..start];
+        }
+        at = start + 1;
+    }
+    text
+}
+
+fn quoted_options(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.split("\"--").skip(1).filter_map(|rest| {
+        let name: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '-')
+            .collect();
+        (!name.is_empty() && rest[name.len()..].starts_with('"')).then(|| format!("--{name}"))
+    })
+}
+
+/// The `--options` of `text` (each `--` followed by a lowercase word).
+fn named_options(text: &str) -> BTreeSet<String> {
+    text.match_indices("--")
+        .filter(|(at, _)| at.checked_sub(1).and_then(|b| text.as_bytes().get(b)) != Some(&b'-'))
+        .filter_map(|(at, _)| {
+            let name: String = text[at + 2..]
+                .chars()
+                .take_while(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '-')
+                .collect();
+            let starts_with_letter = name.starts_with(|c: char| c.is_ascii_lowercase());
+            starts_with_letter.then(|| format!("--{}", name.trim_end_matches('-')))
+        })
+        .collect()
+}
+
+/// The paragraphs of a Markdown text: list items and runs of lines between blanks; in a code
+/// fence, each command (its lines joined by PowerShell's «`»), since a fence mixes `redes` and
+/// `redes-app` command lines.
+fn paragraphs(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut current = String::new();
+    let mut in_fence = false;
+    for line in text.lines() {
+        let trimmed = line.trim_start();
+        let fence = trimmed.starts_with("```");
+        let continued = current.trim_end().ends_with('`') && !current.trim_end().ends_with("```");
+        let breaks = fence
+            || (in_fence && !continued)
+            || (!in_fence && (trimmed.is_empty() || trimmed.starts_with("- ")));
+        if breaks && !current.is_empty() {
+            out.push(std::mem::take(&mut current));
+        }
+        if fence {
+            in_fence = !in_fence;
+        }
+        current.push_str(line);
+        current.push('\n');
+    }
+    out.push(current);
+    out
+}
+
+/// A paragraph about the app's command line: it names the binary or a capture option, or says
+/// what an option does for a capture or at launch.
+fn about_the_app(paragraph: &str) -> bool {
+    let marks = [
+        "redes-app",
+        "--snap",
+        "--tree",
+        "--script",
+        "--scene",
+        "captura",
+        "al arrancar",
+    ];
+    marks.iter().any(|mark| paragraph.contains(mark))
+}
+
+/// Cargo's own flags, which the guide writes before `--` on the same command lines.
+const CARGO_FLAGS: &[&str] = &["--release", "--example", "--bin"];
+
+/// docs/04 names no option the app no longer reads (`--rotulo` outlived its code once).
+#[test]
+fn the_guide_names_only_options_the_app_reads() {
+    let known = app_options();
+    assert!(known.contains("--seleccion") && known.contains("--snap"));
+    let unknown: BTreeSet<String> = paragraphs(&read("docs/04-guia.md"))
+        .iter()
+        .filter(|p| about_the_app(p))
+        .flat_map(|p| named_options(p))
+        .filter(|o| !known.contains(o) && !CARGO_FLAGS.contains(&o.as_str()))
+        .collect();
+    assert!(
+        unknown.is_empty(),
+        "docs/04 names app options the app does not read: {unknown:?}"
+    );
+}
+
+#[test]
+fn an_option_is_read_from_markdown_and_from_code() {
+    assert_eq!(
+        named_options("`--snap out.png --scene iso` y ---- y `--perfil-plegado`."),
+        ["--perfil-plegado", "--scene", "--snap"]
+            .map(String::from)
+            .into()
+    );
+    let code = "a == \"--cpu\" || b == \"--sin-terreno\"; \"--\"";
+    assert_eq!(
+        quoted_options(code).collect::<Vec<_>>(),
+        ["--cpu", "--sin-terreno"]
+    );
+    let text = "fn f() { \"--real\" }\n#[cfg(test)]\nmod tests {\n \"--vieja\" }\n";
+    assert_eq!(without_test_module(text), "fn f() { \"--real\" }\n");
+    assert!(!about_the_app("`redes perfil --desde PZ-1`"));
+    let fence = "```\nredes-app --snap a.png `\n  --pointer\nredes info --pretty\n```\n";
+    let commands = paragraphs(fence);
+    assert!(commands.contains(&"redes-app --snap a.png `\n  --pointer\n".to_string()));
+    assert!(commands.contains(&"redes info --pretty\n".to_string()));
+}
