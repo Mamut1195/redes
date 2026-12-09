@@ -823,6 +823,8 @@ Por dónde seguir:
    tramos cercanos, y la etiqueta del objeto seleccionado (también la de un tramo, sobre su eje)
    siempre se dibuja. D69 (g) pendiente de ratificar; capturas en `out/f18-22b/` pendientes del
    consejo. Sale F18-22c: la etiqueta de CL-302 cae sobre el terreno, lejos del tubo visible.
+   F18-04b (08/12): `--corte-tramo` encuadra de cerca el último extremo del tramo cortado (CL-302:
+   PZ-302 a 14 m, antes el tramo entero a 136 m), desde el lado del corte.
    F18-03d (07/12): una cota se escribe igual en todo el inspector, al milímetro (`3028.570 m`,
    `api::inspector::elevation`); los demás números, como se declararon. **D65 ratificada el 08/12**.
    F18-03e (07/12): las etiquetas de `familias.json` llevan sus tildes («Número entradas», «Tipo

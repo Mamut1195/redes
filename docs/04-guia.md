@@ -1050,8 +1050,8 @@ cargo run -p redes-app --release -- --scene detalle `
   `redes-app: --seleccion X: el proyecto no tiene ningún nodo ni tramo con ese código` y salida 2,
   sin escribir la captura (F18-05):
   `--snap out\tramo.png --scene iso --seleccion CL-302`.
-- `--corte-tramo <código>` corta a lo largo de ese tramo, lo selecciona y pone la cámara de frente a
-  la cara de corte, encuadrando el tramo; `--corte-angulo <grados>` fija la traza del corte en planta
+- `--corte-tramo <código>` corta a lo largo de ese tramo, lo selecciona y encuadra de cerca su último
+  extremo cortado, con el tubo que llega, desde el lado del corte (F18-04b); `--corte-angulo <grados>` fija la traza del corte en planta
   (grados desde el E local, antihorario; sin corte activo, por el objetivo de la cámara) y
   `--exageracion <k>` la exageración vertical (mayor que 0 y hasta 50). Se aplican después de la
   escena y de `--seleccion`, en ese orden; un tramo que no existe o un valor que no se lee cortan la

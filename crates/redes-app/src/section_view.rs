@@ -114,13 +114,14 @@ impl State {
         self.rebuild();
     }
 
-    /// The section along `code`, and the camera straight across it from the cut side, framing
-    /// the link; `false` when `code` is not a link with length in plan.
+    /// The section along `code`, and the camera on the cut side close to the link's last end
+    /// (F18-04b): the manhole cut and the tube coming to it; `false` when `code` is not a link
+    /// with length in plan.
     pub(crate) fn section_along_link(&mut self, code: &str) -> bool {
-        let Some(link) = self.project.link_by_code(code) else {
+        let Some(link) = self.project.link_by_code(code).cloned() else {
             return false;
         };
-        let axis = drawn_axis_local(&self.project, link, &Default::default());
+        let axis = drawn_axis_local(&self.project, &link, &Default::default());
         let (Some(a), Some(b)) = (axis.first().copied(), axis.last().copied()) else {
             return false;
         };
@@ -129,11 +130,17 @@ impl State {
         };
         self.sel = Some(code.to_string());
         self.opts.section = Some(section);
-        let length = (b[0] - a[0]).hypot(b[1] - a[1]);
-        self.cam.target = [0, 1, 2].map(|k| (a[k] + b[k]) * 0.5);
-        self.cam.azimuth = section.facing_azimuth_deg() as f32;
-        self.cam.elevation = 10.0;
-        self.cam.distance = (length * 1.25).max(12.0);
+        self.cam.viewport = self.viewport;
+        let framed = self
+            .section_end_shot(&link, section.facing_azimuth_deg())
+            .is_some_and(|shot| crate::review_view::frame(&mut self.cam, &shot));
+        if !framed {
+            let length = (b[0] - a[0]).hypot(b[1] - a[1]);
+            self.cam.target = [0, 1, 2].map(|k| (a[k] + b[k]) * 0.5);
+            self.cam.azimuth = section.facing_azimuth_deg() as f32;
+            self.cam.elevation = 10.0;
+            self.cam.distance = (length * 1.25).max(12.0);
+        }
         self.fitted = true;
         self.rebuild();
         true
@@ -387,12 +394,54 @@ mod tests {
         );
         let az = f64::from(st.cam.azimuth).to_radians();
         let n = s.normal();
-        assert!((az.cos() - n[0]).abs() < 1e-6 && (az.sin() - n[1]).abs() < 1e-6);
+        let square = az.cos() * n[0] + az.sin() * n[1];
+        assert!(
+            square >= 40f64.to_radians().cos() - 1e-4,
+            "at most 40° off square to the cut"
+        );
 
         apply_args(&mut st, &args(&["--corte-angulo", "30"])).unwrap();
         let turned = st.opts.section.unwrap();
         assert_eq!(turned.trace_deg, 30.0);
         assert_eq!(turned.point, s.point, "the angle keeps the point");
+    }
+
+    /// F18-04b: `--corte-tramo CL-302` frames the end manhole PZ-302, cut, with the tube coming
+    /// to it: close, the manhole a good part of the canvas and the pipe a tube, not a line. It
+    /// framed the whole 110 m run and the 200 mm tube was a line.
+    #[test]
+    fn the_section_along_a_link_frames_its_end_up_close() {
+        let mut st = chain();
+        apply_args(&mut st, &args(&["--corte-tramo", "CL-302"])).unwrap();
+        let s = st.opts.section.unwrap();
+        assert!(s.signed_distance(st.cam.eye()) > 0.0, "the cut side");
+        assert!(st.cam.distance < 40.0, "{} m", st.cam.distance);
+        let link = st.project.link_by_code("CL-302").unwrap().clone();
+        let end = st
+            .project
+            .nodes
+            .iter()
+            .find(|n| n.id == link.to)
+            .map(|n| n.code.clone())
+            .unwrap();
+        assert_eq!(end, "PZ-302");
+        let manhole = st.object_points(&end);
+        let (lo, hi) = crate::review_view::tests::on_canvas(&st, &manhole).unwrap();
+        assert!(
+            (hi[1] - lo[1]).max(hi[0] - lo[0]) > 0.1 * st.cam.viewport[1],
+            "{lo:?} {hi:?}"
+        );
+        let projector = st.cam.proyector();
+        let bore = link.diametro_exterior_m();
+        let widest = drawn_axis_local(&st.project, &link, &Default::default())
+            .iter()
+            .filter_map(|q| {
+                let a = projector.project(*q)?;
+                let b = projector.project([q[0], q[1], q[2] + bore])?;
+                Some((a[0] - b[0]).hypot(a[1] - b[1]))
+            })
+            .fold(0.0f32, f32::max);
+        assert!(widest >= 3.0, "{widest} px");
     }
 
     #[test]

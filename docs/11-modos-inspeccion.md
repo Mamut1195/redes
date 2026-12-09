@@ -74,8 +74,9 @@ geometría contra el semiplano y se dibuja la **arista de corte** en amarillo.
   bajo el suelo en que va enterrado (F18-04).
 - La cara de corte lleva **poché**: una trama de rayitas que la hace leer como sección (F10-02).
 - El plano es vertical: la exageración vertical no lo mueve (con ×1 y ×5 corta lo mismo en planta).
-- Para capturas: `--corte-tramo <código>` corta a lo largo de ese tramo, lo selecciona y pone la
-  cámara de frente a la cara de corte; `--corte-angulo <grados>` fija la traza (docs/04).
+- Para capturas: `--corte-tramo <código>` corta a lo largo de ese tramo, lo selecciona y encuadra de
+  cerca su último extremo cortado con el tubo que llega, desde el lado del corte (de frente o hasta
+  40° de lado, a 10°–30° de elevación, donde el tubo se ve más grueso; F18-04b); `--corte-angulo <grados>` fija la traza (docs/04).
 
 ## 2.0 Exageración vertical
 

@@ -4521,6 +4521,15 @@ $mutaciones = @(
         Que = "mirar un nodo siempre desde 30°, donde el borde de la zanja tapa lo enterrado (F18-22b)"
     }
     @{
+        Nombre = "corte-tramo-entero"
+        Archivo = "crates/redes-app/src/section_view.rs"
+        Patron = '\.is_some_and\(\|shot\| crate::review_view::frame\(&mut self\.cam, &shot\)\);'
+        Reemplazo = '.is_some_and(|_| false);'
+        Prueba = "the_section_along_a_link_frames_its_end_up_close"
+        Paquete = "redes-app"
+        Que = "encuadrar el tramo entero en el corte, donde el tubo es una línea (F18-04b)"
+    }
+    @{
         Nombre = "filtro-pintor-sin-nodos"
         Archivo = "crates/redes-core/src/view.rs"
         Patron = 'if !layers\.filter\.admits_node\(n\) \{'

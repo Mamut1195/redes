@@ -32,6 +32,10 @@ const LINK_ELEVATIONS_DEG: [f32; 3] = [20.0, 30.0, 40.0];
 /// Where along the run (share of its plan length) the camera may look: the near end, or further
 /// on so a long run is seen from above rather than along the ground.
 const LINK_TARGET_SHARES: [f64; 3] = [0.0, 0.2, 0.4];
+/// How far off square to the cut a section along a link may be seen from: all on the cut side.
+const SECTION_OBLIQUE_DEG: [f64; 5] = [0.0, -20.0, 20.0, -40.0, 40.0];
+/// The elevations a section along a link may be seen from: low, so the cut face reads.
+const SECTION_ELEVATIONS_DEG: [f32; 3] = [10.0, 20.0, 30.0];
 /// The camera keeps 2°–88° (`Camera::orbit`).
 const MIN_LINK_ELEVATION_DEG: f32 = 10.0;
 const MAX_LINK_ELEVATION_DEG: f32 = 70.0;
@@ -394,6 +398,38 @@ impl State {
             elevations_deg: link_elevations(&axis),
             legible,
         }
+    }
+
+    /// The shot of a section along `link` (F18-04b): its last end node, cut, with the first
+    /// metres of the pipe that reaches it, seen from the cut side (`facing_deg`, square to the
+    /// cut) or up to [`SECTION_OBLIQUE_DEG`] either way, where the tube reads thickest. The whole
+    /// run made the tube a line and the manholes diamonds.
+    pub(crate) fn section_end_shot(&mut self, link: &Link, facing_deg: f64) -> Option<ReviewShot> {
+        let end = self
+            .project
+            .nodes
+            .iter()
+            .find(|n| n.id == link.to && !n.deleted)?
+            .code
+            .clone();
+        let mut shot = self.node_shot(&end)?;
+        let (lo, hi) = self.node_box(&end)?;
+        let centre = [0, 1, 2].map(|k| (lo[k] + hi[k]) * 0.5);
+        let axis = drawn_axis_local(&self.project, link, &Default::default());
+        let radius = (hi[0] - lo[0]).hypot(hi[1] - lo[1]) * 0.5;
+        let reach = radius + pipe_reach(radius);
+        let bore = link.diametro_exterior_m().max(MIN_LEGIBLE_BORE_M);
+        shot.targets = vec![centre];
+        shot.azimuths_deg = SECTION_OBLIQUE_DEG
+            .iter()
+            .map(|off| (facing_deg + off) as f32)
+            .collect();
+        shot.elevations_deg = SECTION_ELEVATIONS_DEG.to_vec();
+        shot.legible = axis_near(&axis, [centre[0], centre[1]], reach)
+            .into_iter()
+            .map(|q| (q, [q[0], q[1], q[2] + bore]))
+            .collect();
+        Some(shot)
     }
 
     /// The box of what is drawn for a node, in the local frame: its baked model as placed, else
