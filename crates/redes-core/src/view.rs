@@ -2087,18 +2087,18 @@ const GEOMETRY: &[(Family, Geometry)] = {
             Family::Hydrant,
             Single("hidrante", |_, dn, _| Some(pt::hidrante(dn))),
         ),
-        (
-            Family::Cover,
-            Single("pieza", |n, _, _| Some(cover_piece(n))),
-        ),
-        (
-            Family::Ladder,
-            Single("pieza", |n, _, _| Some(ladder_piece(n))),
-        ),
+        (Family::Cover, Single("pieza", |n, _, _| cover_piece(n))),
+        (Family::Ladder, Single("pieza", |n, _, _| ladder_piece(n))),
         (
             Family::ThrustBlock,
-            Single("pieza", |_, _, _| {
-                Some(pt::caja(0.8, 0.8, 0.6, pt::HORMIGON_OSCURO))
+            Single("pieza", |n, _, _| {
+                let (length, width, height) = crate::piece_inputs::thrust_block_m(n)?;
+                Some(pt::caja(
+                    length as f32,
+                    width as f32,
+                    height as f32,
+                    pt::HORMIGON_OSCURO,
+                ))
             }),
         ),
         (
@@ -2107,21 +2107,41 @@ const GEOMETRY: &[(Family, Geometry)] = {
         ),
         (
             Family::Catchment,
-            Single("pieza", |_, _, _| Some(pt::captacion())),
+            Single("pieza", |n, _, lod| {
+                use crate::piece_inputs as inputs;
+                let (plan, height) = inputs::catchment(n)?;
+                Some(pt::closed_chamber(
+                    chamber_shape(plan),
+                    height as f32,
+                    inputs::drawing_wall_m(n) as f32,
+                    lod,
+                ))
+            }),
         ),
         (
             Family::Benchmark,
             Single("pieza", |n, _, _| {
-                Some(pt::hito(n.num("altura").unwrap_or(0.9) as f32))
+                use crate::piece_inputs as inputs;
+                Some(pt::hito(
+                    inputs::benchmark_height_m(n)? as f32,
+                    inputs::PRESENTATION_BENCHMARK_SHAFT_M as f32,
+                    inputs::benchmark_plate_m(n).map(|s| s as f32),
+                ))
             }),
         ),
         (
             Family::ReceivingBody,
-            Single("pieza", |_, _, _| Some(pt::cuerpo_receptor(8.0, 14.0))),
+            Single("pieza", |n, _, _| {
+                use crate::piece_inputs as inputs;
+                Some(pt::cuerpo_receptor(
+                    inputs::receiving_body_width_m(n)? as f32,
+                    inputs::PRESENTATION_STRETCH_M as f32,
+                ))
+            }),
         ),
         (
             Family::Crossing,
-            Single("pieza", |_, _, _| Some(pt::cruce(8.0, 300))),
+            Single("pieza", |n, _, _| crossing_piece(n)),
         ),
         (
             Family::WaterTank,
@@ -2133,11 +2153,20 @@ const GEOMETRY: &[(Family, Geometry)] = {
         ),
         (
             Family::Outfall,
-            Single("descarga", |_, dn, _| Some(pt::descarga(dn))),
+            Single("descarga", |n, dn, _| Some(outfall_piece(n, dn))),
         ),
         (
             Family::StormInlet,
-            Single("sumidero", |_, _, _| Some(pt::sumidero())),
+            Single("sumidero", |n, _, _| {
+                use crate::piece_inputs as inputs;
+                let (length, width) = inputs::storm_inlet_plan_m(n)?;
+                Some(pt::sumidero(
+                    length as f32,
+                    width as f32,
+                    n.altura_dato()? as f32,
+                    inputs::storm_inlet_bars(n),
+                ))
+            }),
         ),
     ]
 };
@@ -2304,38 +2333,71 @@ fn fallback_piece(n: &crate::model::Node, lod: u8) -> Option<crate::parts::Mesh>
     ))
 }
 
-fn cover_piece(n: &crate::model::Node) -> crate::parts::Mesh {
+/// A cover of its declared clear opening, round or rectangular (RD-M10b).
+fn cover_piece(n: &crate::model::Node) -> Option<crate::parts::Mesh> {
     use crate::parts as pt;
-    let dt = n.num("diametro_tapa").unwrap_or(600.0) as f32 / 1000.0;
-    let mut m = pt::anillo(dt * 0.5, dt * 0.42, 16, pt::HIERRO);
-    m.extend(pt::cilindro(dt * 0.42, 0.05, 16, pt::HIERRO));
-    m
+    use crate::piece_inputs::CoverShape;
+    Some(match crate::piece_inputs::cover_shape(n)? {
+        CoverShape::Round { diameter_m } => {
+            pt::cilindro(diameter_m as f32 * 0.5, 0.05, 16, pt::HIERRO)
+        }
+        CoverShape::Rectangle { length_m, width_m } => {
+            pt::caja(length_m as f32, width_m as f32, 0.05, pt::HIERRO)
+        }
+    })
 }
 
-fn ladder_piece(n: &crate::model::Node) -> crate::parts::Mesh {
+/// A ladder of its declared height, with its rungs at the declared step from the bottom and of
+/// its declared width, or of presentation (RD-M10b).
+fn ladder_piece(n: &crate::model::Node) -> Option<crate::parts::Mesh> {
     use crate::parts as pt;
-    let alto = n.num("altura").unwrap_or(3.0) as f32;
-    let paso = n.num("paso").unwrap_or(0.30) as f32;
-    let mut m = pt::barra([-0.18, 0.0, 0.0], [-0.18, 0.0, alto], 0.022, 5, pt::HIERRO);
-    m.extend(pt::barra(
-        [0.18, 0.0, 0.0],
-        [0.18, 0.0, alto],
-        0.022,
-        5,
-        pt::HIERRO,
-    ));
-    let mut z = 0.3;
-    while z < alto {
+    use crate::piece_inputs as inputs;
+    let height = inputs::ladder_height_m(n)? as f32;
+    let step = inputs::ladder_step_m(n).unwrap_or(inputs::PRESENTATION_LADDER_STEP_M) as f32;
+    let half =
+        inputs::ladder_width_m(n).unwrap_or(inputs::PRESENTATION_LADDER_WIDTH_M) as f32 * 0.5;
+    let mut m = pt::Mesh::default();
+    for x in [-half, half] {
         m.extend(pt::barra(
-            [-0.18, 0.0, z],
-            [0.18, 0.0, z],
+            [x, 0.0, 0.0],
+            [x, 0.0, height],
+            0.022,
+            5,
+            pt::HIERRO,
+        ));
+    }
+    let rungs = (height / step).floor() as u32;
+    for k in 1..=rungs {
+        let z = k as f32 * step;
+        m.extend(pt::barra(
+            [-half, 0.0, z],
+            [half, 0.0, z],
             0.018,
             5,
             pt::HIERRO,
         ));
-        z += paso;
     }
-    m
+    Some(m)
+}
+
+/// A crossing over its declared length: its sleeve, or a line without one (RD-M10b).
+fn crossing_piece(n: &crate::model::Node) -> Option<crate::parts::Mesh> {
+    use crate::piece_inputs as inputs;
+    let length = inputs::crossing_length_m(n)?;
+    let radius = inputs::crossing_sleeve_m(n).map_or(inputs::SYMBOL_THICKNESS_M, |d| d) * 0.5;
+    Some(crate::parts::cruce(length as f32, radius as f32))
+}
+
+/// An outfall's headwall of its declared or presentation measures and its declared apron.
+fn outfall_piece(n: &crate::model::Node, dn: u32) -> crate::parts::Mesh {
+    use crate::piece_inputs as inputs;
+    let wall = inputs::outfall_headwall(n, dn);
+    crate::parts::descarga(
+        wall.width_m as f32,
+        wall.height_m as f32,
+        wall.thickness_m as f32,
+        inputs::outfall_apron_m(n).map(|(l, t)| (l as f32, t as f32)),
+    )
 }
 
 /// A treatment plant at its declared footprint; `None` draws the «sin dato» symbol.
@@ -2377,10 +2439,16 @@ fn water_tank_piece(n: &crate::model::Node, lod: u8) -> Option<crate::parts::Mes
             bowl_diameter_m as f32,
             shaft_height_m as f32,
             bowl_height_m as f32,
+            inputs::tank_shaft_diameter_m(n).map(|d| d as f32),
+            inputs::roof_thickness_m(n) as f32,
         ),
-        WaterTank::Round { inner_diameter_m } => {
-            pt::tanque(inner_diameter_m as f32, wall, n.altura_dato()? as f32)
-        }
+        WaterTank::Round { inner_diameter_m } => pt::tanque(
+            inner_diameter_m as f32,
+            wall,
+            n.altura_dato()? as f32,
+            inputs::roof_thickness_m(n) as f32,
+            inputs::tank_has_ladder(n),
+        ),
         WaterTank::Rectangular { length_m, width_m } => pt::closed_chamber(
             pt::TankShape::Rectangle {
                 length: length_m as f32,

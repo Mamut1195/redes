@@ -1,5 +1,5 @@
 //! The parametric fallback pieces draw what is declared and say what is not (RD-I3, RD-I5,
-//! RD-I7, RD-I7b, RD-I7c, RD-M4, RD-M8, RD-M10 of the domain review of 03/12).
+//! RD-I7, RD-I7b, RD-I7c, RD-M4, RD-M8, RD-M10, RD-M10b of the domain review of 03/12).
 
 use std::collections::BTreeMap;
 
@@ -551,6 +551,7 @@ fn a_water_tank_is_its_declared_diameter_not_one_from_its_volume() {
                     ("volumen_util", volume),
                     ("diametro_interior", 8.0),
                     ("espesor_pared", 0.25),
+                    ("espesor_losa", 0.3),
                 ],
             ),
         );
@@ -654,9 +655,340 @@ fn an_outfall_is_its_declared_dn() {
             &[("diametro", 160.0)],
         ),
     );
-    // Its wings open to 1.9 times its headwall, which is 3 DN wide.
+    // RD-M10b: its headwall is 3 DN wide, of presentation, and it says so; no wingwalls.
     let (width, _) = plan_size(&mesh_of(&p, "DS1"));
-    assert!((width - 1.9 * 3.0 * 0.160).abs() < 1e-3, "{width}");
+    assert!((width - 3.0 * 0.160).abs() < 1e-3, "{width}");
+    let notes = fallback_drawing_notes(&p, p.node_by_code("DS1").unwrap());
+    assert_eq!(notes.len(), 3, "{notes:?}");
+    assert!(
+        notes.iter().all(|n| n.contains("presentación")),
+        "{notes:?}"
+    );
+}
+
+/// RD-M10b: an outfall's headwall and apron are their declared measures, with nothing to say.
+#[test]
+fn an_outfall_is_its_declared_headwall_and_apron() {
+    let mut p = Project::new("descarga", "EPSG:32717");
+    add(
+        &mut p,
+        node(
+            "saneamiento.descarga",
+            "emisario_muro",
+            "DS2",
+            0.0,
+            &[
+                ("diametro", 300.0),
+                ("ancho_cabezal", 1.4),
+                ("altura_muro", 2.0),
+                ("espesor_cabezal", 0.3),
+                ("longitud_zampeado", 1.8),
+                ("espesor_zampeado", 0.25),
+            ],
+        ),
+    );
+    let (lo, hi) = mesh_of(&p, "DS2").bbox();
+    assert!((hi[0] - lo[0] - 1.4).abs() < 1e-3, "{lo:?} {hi:?}");
+    assert!(
+        (hi[1] - lo[1] - 2.1).abs() < 1e-3,
+        "wall and apron: {lo:?} {hi:?}"
+    );
+    assert!((hi[2] - 2.0).abs() < 1e-3 && (lo[2] + 0.25).abs() < 1e-3);
+    assert!(fallback_drawing_notes(&p, p.node_by_code("DS2").unwrap()).is_empty());
+}
+
+fn size(m: &Mesh) -> [f32; 3] {
+    let (lo, hi) = m.bbox();
+    [0, 1, 2].map(|k| hi[k] - lo[k])
+}
+
+fn close(a: [f32; 3], b: [f32; 3]) -> bool {
+    a.iter().zip(b).all(|(x, y)| (x - y).abs() < 2e-3)
+}
+
+fn notes_of(p: &Project, code: &str) -> Vec<String> {
+    fallback_drawing_notes(p, p.node_by_code(code).unwrap())
+}
+
+/// RD-M10b: a thrust block is its declared box, not 0.8 × 0.8 × 0.6; without it, «sin dato».
+#[test]
+fn a_thrust_block_is_its_declared_box() {
+    let mut p = Project::new("dado", "EPSG:32717");
+    let attrs = [("largo", 1.2), ("ancho", 0.9), ("altura", 0.7)];
+    add(
+        &mut p,
+        node("agua.dado_anclaje", "codo", "DA1", 0.0, &attrs),
+    );
+    assert!(close(size(&mesh_of(&p, "DA1")), [1.2, 0.9, 0.7]));
+    assert!(notes_of(&p, "DA1").is_empty());
+    add(
+        &mut p,
+        node("agua.dado_anclaje", "codo", "DA2", 0.0, &[("largo", 1.2)]),
+    );
+    assert!(is_flat_symbol(&mesh_of(&p, "DA2")));
+    assert!(notes_of(&p, "DA2")[0].contains("símbolo plano"));
+}
+
+/// RD-M10b: a benchmark stands its declared height, not 0.9 m, and says its shaft is of
+/// presentation; without a height, «sin dato».
+#[test]
+fn a_benchmark_stands_its_declared_height() {
+    let mut p = Project::new("hito", "EPSG:32717");
+    add(
+        &mut p,
+        node("comun.hito", "bm", "HT1", 0.0, &[("altura", 1.3)]),
+    );
+    let [_, _, height] = size(&mesh_of(&p, "HT1"));
+    assert!((height - 1.3).abs() < 1e-3, "{height}");
+    assert!(notes_of(&p, "HT1")[0].contains("fuste"));
+    add(&mut p, node("comun.hito", "bm", "HT2", 0.0, &[]));
+    assert!(is_flat_symbol(&mesh_of(&p, "HT2")));
+}
+
+/// RD-M10b: a cover is its declared opening, round or square, not 600 mm; without one, «sin dato».
+#[test]
+fn a_cover_is_its_declared_opening() {
+    let mut p = Project::new("tapa", "EPSG:32717");
+    let tapa =
+        |code: &str, attrs: &[(&str, f64)]| node("comun.tapa", "ciega_circular", code, 0.0, attrs);
+    add(&mut p, tapa("TP1", &[("diametro_tapa", 900.0)]));
+    add(&mut p, tapa("TP2", &[("lado", 700.0)]));
+    add(&mut p, tapa("TP3", &[]));
+    let [l, w, _] = size(&mesh_of(&p, "TP1"));
+    assert!(
+        (l - 0.9).abs() < 1e-3 && (w - 0.9).abs() < 2e-2,
+        "{l} × {w}"
+    );
+    assert!(close(size(&mesh_of(&p, "TP2")), [0.7, 0.7, 0.05]));
+    let [l, _, _] = size(&mesh_of(&p, "TP3"));
+    assert!((l - 1.2).abs() < 1e-3, "the «sin dato» symbol: {l}");
+    assert!(notes_of(&p, "TP3")[0].contains("símbolo plano"));
+    assert!(notes_of(&p, "TP1").is_empty());
+}
+
+/// Heights of the rungs: the faces that span the ladder across its axis.
+fn rungs(m: &Mesh) -> usize {
+    let mut heights: Vec<i32> = m
+        .tris
+        .iter()
+        .filter(|t| {
+            let xs = t.p.map(|v| v[0]);
+            xs.iter().copied().fold(f32::MAX, f32::min) < -0.1
+                && xs.iter().copied().fold(f32::MIN, f32::max) > 0.1
+        })
+        .map(|t| (t.p[0][2] * 100.0).round() as i32)
+        .collect();
+    heights.sort_unstable();
+    heights.dedup_by(|a, b| (*a - *b).abs() <= 5);
+    heights.len()
+}
+
+/// RD-M10b: a ladder is its declared height, step and width, not 3 m with rungs every 0.30 m;
+/// what it does not declare is of presentation and said.
+#[test]
+fn a_ladder_is_its_declared_height_step_and_width() {
+    let mut p = Project::new("escalera", "EPSG:32717");
+    let attrs = [("altura", 4.0), ("paso", 0.25), ("ancho", 0.5)];
+    add(
+        &mut p,
+        node("comun.escalera", "peldano", "ES1", 0.0, &attrs),
+    );
+    let m = mesh_of(&p, "ES1");
+    let [width, _, height] = size(&m);
+    // The top rung sits at 4 m: its bar stands out of the rails by its radius.
+    assert!(
+        (height - 4.0).abs() < 0.02 && (width - 0.544).abs() < 1e-2,
+        "{width} {height}"
+    );
+    assert_eq!(rungs(&m), 16, "one rung every 0.25 m up to 4 m");
+    assert!(notes_of(&p, "ES1").is_empty());
+
+    add(
+        &mut p,
+        node(
+            "comun.escalera",
+            "gato",
+            "ES2",
+            0.0,
+            &[("longitud", 3.0), ("numero_peldanos", 6.0)],
+        ),
+    );
+    assert_eq!(rungs(&mesh_of(&p, "ES2")), 6, "its declared rungs");
+    let notes = notes_of(&p, "ES2");
+    assert_eq!(
+        notes.len(),
+        1,
+        "only the width is of presentation: {notes:?}"
+    );
+    assert!(notes[0].contains("ancho"));
+
+    add(&mut p, node("comun.escalera", "peldano", "ES3", 0.0, &[]));
+    assert!(is_flat_symbol(&mesh_of(&p, "ES3")));
+}
+
+/// RD-M10b: a receiving body is its declared width, not 8 m, over a stretch it says is of
+/// presentation; without a width, «sin dato».
+#[test]
+fn a_receiving_body_is_its_declared_width() {
+    let mut p = Project::new("receptor", "EPSG:32717");
+    add(
+        &mut p,
+        node(
+            "comun.cuerpo_receptor",
+            "rio",
+            "RC1",
+            0.0,
+            &[("ancho", 20.0)],
+        ),
+    );
+    let [length, width, _] = size(&mesh_of(&p, "RC1"));
+    assert!((width - 20.0).abs() < 1e-3 && (length - 14.0).abs() < 1e-3);
+    assert!(notes_of(&p, "RC1")[0].contains("presentación"));
+    add(
+        &mut p,
+        node("comun.cuerpo_receptor", "mar", "RC2", 0.0, &[]),
+    );
+    let [length, _, _] = size(&mesh_of(&p, "RC2"));
+    assert!(
+        (length - 1.2).abs() < 1e-3,
+        "the «sin dato» symbol: {length}"
+    );
+}
+
+/// RD-M10b: a crossing is its declared length and sleeve, not 8 m with a DN 300; without a sleeve
+/// it is a line, said; without a length, «sin dato».
+#[test]
+fn a_crossing_is_its_declared_length_and_sleeve() {
+    let mut p = Project::new("cruce", "EPSG:32717");
+    let attrs = [("longitud_cruce", 12.0), ("diametro_camisa", 400.0)];
+    add(&mut p, node("comun.cruce", "hinca", "CR1", 0.0, &attrs));
+    let [length, width, height] = size(&mesh_of(&p, "CR1"));
+    assert!((length - 12.0).abs() < 1e-3, "{length}");
+    assert!((0.38..=0.401).contains(&width) && (0.38..=0.401).contains(&height));
+    assert!(notes_of(&p, "CR1").is_empty());
+    add(
+        &mut p,
+        node("comun.cruce", "via", "CR2", 0.0, &[("longitud_cruce", 9.0)]),
+    );
+    let [length, width, _] = size(&mesh_of(&p, "CR2"));
+    assert!(
+        (length - 9.0).abs() < 1e-3 && width < 0.051,
+        "a line: {width}"
+    );
+    assert!(notes_of(&p, "CR2")[0].contains("línea"));
+    add(&mut p, node("comun.cruce", "via", "CR3", 0.0, &[]));
+    assert!(is_flat_symbol(&mesh_of(&p, "CR3")));
+}
+
+/// RD-M10b: a catchment is its declared plan and height, not a 2.2 × 1.6 × 1.4 box.
+#[test]
+fn a_catchment_is_its_declared_plan_and_height() {
+    let mut p = Project::new("captacion", "EPSG:32717");
+    let attrs = [
+        ("largo", 3.0),
+        ("ancho", 2.0),
+        ("altura", 1.8),
+        ("espesor_pared", 0.2),
+    ];
+    add(
+        &mut p,
+        node("agua.captacion", "manantial_ladera", "CP1", 0.0, &attrs),
+    );
+    let [l, w, _] = size(&mesh_of(&p, "CP1"));
+    assert!(
+        (l - 3.4).abs() < 1e-3 && (w - 2.4).abs() < 1e-3,
+        "{l} × {w}"
+    );
+    let (_, hi) = mesh_of(&p, "CP1").bbox();
+    assert!(
+        (hi[2] - 2.04).abs() < 1e-3,
+        "its height, roof slab and hatch: {hi:?}"
+    );
+    assert!(notes_of(&p, "CP1").is_empty());
+    add(
+        &mut p,
+        node(
+            "agua.captacion",
+            "manantial_ladera",
+            "CP2",
+            0.0,
+            &[("largo", 3.0)],
+        ),
+    );
+    assert!(is_flat_symbol(&mesh_of(&p, "CP2")));
+}
+
+/// RD-M10b: a storm inlet is its declared plan down to its declared invert, with its bars.
+#[test]
+fn a_storm_inlet_is_its_declared_plan_and_depth() {
+    let mut p = Project::new("sumidero", "EPSG:32717");
+    let attrs = [("largo_util", 1.0), ("ancho", 0.6), ("numero_barras", 5.0)];
+    let mut inlet = node("saneamiento.sumidero", "calzada", "SM1", 0.0, &attrs);
+    inlet.z_invert = 101.8;
+    add(&mut p, inlet);
+    let [l, w, _] = size(&mesh_of(&p, "SM1"));
+    assert!(
+        (l - 1.0).abs() < 1e-3 && (w - 0.6).abs() < 1e-3,
+        "{l} × {w}"
+    );
+    let (lo, _) = mesh_of(&p, "SM1").bbox();
+    assert!(
+        lo[2].abs() < 1e-3,
+        "down to its invert, 1.2 m under the rim"
+    );
+    add(
+        &mut p,
+        node("saneamiento.sumidero", "calzada", "SM2", 0.0, &[]),
+    );
+    assert!(is_flat_symbol(&mesh_of(&p, "SM2")));
+    assert!(notes_of(&p, "SM2")[0].contains("símbolo plano"));
+}
+
+/// RD-M10b: a tank's roof is its declared slab, and an elevated tank stands on its declared
+/// shaft; each one of presentation is said.
+#[test]
+fn a_tank_roof_and_shaft_are_declared_or_said() {
+    let mut p = Project::new("tanque", "EPSG:32717");
+    let ground = [("diametro_interior", 8.0), ("espesor_pared", 0.25)];
+    add(
+        &mut p,
+        node("agua.tanque", "apoyado_cilindrico", "TQ1", 0.0, &ground),
+    );
+    let (_, hi) = mesh_of(&p, "TQ1").bbox();
+    assert!(
+        (hi[2] - 3.12).abs() < 1e-3,
+        "3 m and a presentation slab: {hi:?}"
+    );
+    assert!(notes_of(&p, "TQ1")[0].contains("losa de cubierta"));
+
+    let elevated = [
+        ("diametro", 6000.0),
+        ("altura_fuste", 20.0),
+        ("altura_util", 4.0),
+        ("diametro_fuste", 2500.0),
+        ("espesor_losa", 0.2),
+    ];
+    add(
+        &mut p,
+        node("agua.tanque", "elevado", "TE1", 0.0, &elevated),
+    );
+    let m = mesh_of(&p, "TE1");
+    let (_, outside) = shaft_radii(&m, 10.0);
+    assert!((outside - 1.25).abs() < 1e-3, "shaft of radius {outside}");
+    assert!((m.bbox().1[2] - 24.2).abs() < 1e-3);
+    assert!(notes_of(&p, "TE1").is_empty());
+}
+
+/// RD-M10b: a pipe runs to the centre of a cock in the line, as it does to a valve.
+#[test]
+fn a_pipe_runs_to_the_centre_of_a_cock() {
+    let mut p = Project::new("llave", "EPSG:32717");
+    let a = add(&mut p, node("agua.valvula", "compuerta", "V1", 0.0, &[]));
+    let cock = add(&mut p, node("agua.llave", "banqueta", "LL1", 10.0, &[]));
+    main_pipe(&mut p, "L1", a, cock, 110);
+    let link = p.links.iter().find(|l| l.code == "L1").unwrap().clone();
+    let offset = redes_core::pipe_layout::wall_offset(&p, &link, cock, &Default::default());
+    assert_eq!(offset, 0.0);
 }
 
 /// RD-M10: a valve box, an inspection box, a sand trap and a grease trap are their declared plan,

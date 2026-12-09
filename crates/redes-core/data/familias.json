@@ -1019,6 +1019,8 @@
         {"clave": "tipo_anclaje", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["codo", "tee", "tapon", "reduccion"], "grupo": "general"},
         {"clave": "angulo", "etiqueta": "Ángulo", "unidad": "deg", "tipo": "num", "grupo": "general"},
         {"clave": "largo", "etiqueta": "Largo", "unidad": "m", "tipo": "num", "grupo": "general"},
+        {"clave": "ancho", "etiqueta": "Ancho", "unidad": "m", "tipo": "num", "grupo": "general"},
+        {"clave": "altura", "etiqueta": "Altura", "unidad": "m", "tipo": "num", "grupo": "general"},
         {"clave": "dn_salida", "etiqueta": "Dn salida", "unidad": "mm", "tipo": "num", "grupo": "general"}
       ],
       "subtipos": [

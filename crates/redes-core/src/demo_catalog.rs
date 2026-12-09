@@ -183,7 +183,16 @@ fn add_equipment_row(p: &mut Project) -> Result<(), RedesError> {
             150,
             BTreeMap::from([("diametro_interior".to_string(), Value::Num(1.5))]),
         ),
-        ("saneamiento.sumidero", "calzada", 200, BTreeMap::new()),
+        (
+            "saneamiento.sumidero",
+            "calzada",
+            200,
+            BTreeMap::from([
+                ("largo_util".to_string(), Value::Num(0.75)),
+                ("ancho".to_string(), Value::Num(0.55)),
+                ("numero_barras".to_string(), Value::Int(4)),
+            ]),
+        ),
     ];
     for (i, (familia, tipo, _dn, attrs)) in equipos.iter().enumerate() {
         let x = 8.0 + i as f64 * 8.5;
@@ -198,8 +207,13 @@ fn add_equipment_row(p: &mut Project) -> Result<(), RedesError> {
             pos: P2::new(e, n),
             z_terrain: z,
             z_rim: z,
-            // En la vitrina los equipos se apoyan en el terreno: se quieren ver.
-            z_invert: z - 0.02,
+            // En la vitrina los equipos se apoyan en el terreno: se quieren ver. El sumidero
+            // declara su fondo: su caja baja hasta él (RD-M10b).
+            z_invert: z - if *familia == "saneamiento.sumidero" {
+                0.9
+            } else {
+                0.02
+            },
             attrs: attrs.clone(),
             datos: BTreeMap::new(),
             estado: EstadoObjeto::Pendiente,
@@ -238,8 +252,16 @@ fn add_complements_row(p: &mut Project) -> Result<(), RedesError> {
             attrs.insert("clase_carga".to_string(), Value::Text("D400".into()));
         } else if *familia == "comun.escalera" {
             attrs.insert("altura".to_string(), Value::Num(3.0));
+            attrs.insert("paso".to_string(), Value::Num(0.30));
+            attrs.insert("ancho".to_string(), Value::Num(0.40));
         } else {
             attrs.insert("diametro_nominal".to_string(), Value::Int(200));
+        }
+        // The pieces of RD-M10b are drawn from their declared size: the showroom declares one.
+        if *familia == "agua.dado_anclaje" {
+            for (key, metres) in [("largo", 0.8), ("ancho", 0.8), ("altura", 0.6)] {
+                attrs.insert(key.to_string(), Value::Num(metres));
+            }
         }
         // Boxes are drawn from their declared plan (RD-M10): the showroom declares one.
         let box_depth = if crate::piece_inputs::is_plan_sized_family(familia) {
@@ -299,6 +321,7 @@ fn add_works_row(p: &mut Project) -> Result<(), RedesError> {
             "tipo_planta".to_string(),
             Value::Text("ptap_convencional".into()),
         );
+        attrs.extend(declared_work_size(familia));
         p.add_node(Node {
             id: ElementId::new(0, 0),
             family: (*familia).into(),
@@ -318,6 +341,20 @@ fn add_works_row(p: &mut Project) -> Result<(), RedesError> {
         })?;
     }
     Ok(())
+}
+
+/// The size each work of the third row declares: its piece is drawn from it (RD-M10b).
+fn declared_work_size(family: &str) -> Vec<(String, Value)> {
+    let size: &[(&str, f64)] = match family {
+        "agua.captacion" => &[("largo", 2.2), ("ancho", 1.6), ("altura", 1.4)],
+        "comun.cruce" => &[("longitud_cruce", 8.0), ("diametro_camisa", 300.0)],
+        "comun.hito" => &[("altura", 0.9), ("lado_placa", 200.0)],
+        "comun.cuerpo_receptor" => &[("ancho", 8.0)],
+        _ => &[],
+    };
+    size.iter()
+        .map(|(key, value)| (key.to_string(), Value::Num(*value)))
+        .collect()
 }
 
 /// Cuarta hilera: una tira de conducciones, una de cada familia de arco (y = 45).
@@ -413,6 +450,7 @@ fn add_tank_and_outfall(p: &mut Project) -> Result<(), RedesError> {
             ("volumen_util".to_string(), Value::Num(300.0)),
             ("diametro_interior".to_string(), Value::Num(10.0)),
             ("espesor_pared".to_string(), Value::Num(0.25)),
+            ("espesor_losa".to_string(), Value::Num(0.20)),
             ("cota_piso".to_string(), Value::Num(z_tanque)),
             ("cota_nivel_max".to_string(), Value::Num(z_tanque + 4.0)),
         ]),
@@ -437,6 +475,11 @@ fn add_tank_and_outfall(p: &mut Project) -> Result<(), RedesError> {
         attrs: BTreeMap::from([
             ("cota_entrega".to_string(), Value::Num(z_desc - 1.4)),
             ("diametro".to_string(), Value::Num(300.0)),
+            ("ancho_cabezal".to_string(), Value::Num(1.2)),
+            ("altura_muro".to_string(), Value::Num(1.5)),
+            ("espesor_cabezal".to_string(), Value::Num(0.3)),
+            ("longitud_zampeado".to_string(), Value::Num(1.5)),
+            ("espesor_zampeado".to_string(), Value::Num(0.25)),
         ]),
         datos: BTreeMap::from([(
             "caudal_max".to_string(),

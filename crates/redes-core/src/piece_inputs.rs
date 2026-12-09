@@ -1,5 +1,5 @@
 //! What a parametric fallback piece is drawn with when it is not its own declared data, and the
-//! notes that say so (RD-I3, RD-I5, RD-I7, RD-I7b, RD-I7c, RD-M4, RD-M8, RD-M10). The fallback of
+//! notes that say so (RD-I3, RD-I5, RD-I7, RD-I7b, RD-I7c, RD-M4, RD-M8, RD-M10, RD-M10b). The fallback of
 //! `parts.rs` only draws: a size it takes from somewhere else (the pipes that reach it, a drawing
 //! constant) is told in the inspector, and a size it cannot read is drawn as the flat «sin dato»
 //! symbol (D4).
@@ -18,6 +18,31 @@ pub const PRESENTATION_PLANT_HEIGHT_M: f64 = 4.0;
 
 /// Height an elevated tank's bowl is drawn with when it declares no `altura_util` (RD-M10).
 pub const PRESENTATION_BOWL_HEIGHT_M: f64 = 3.0;
+
+/// Roof slab of a tank that declares no `espesor_losa` (RD-M10b).
+pub const PRESENTATION_ROOF_M: f64 = 0.12;
+
+/// Step between the rungs of a ladder that declares neither its step nor its count (RD-M10b).
+pub const PRESENTATION_LADDER_STEP_M: f64 = 0.30;
+
+/// Width of a ladder that declares no `ancho` (RD-M10b).
+pub const PRESENTATION_LADDER_WIDTH_M: f64 = 0.36;
+
+/// Stretch of a receiving body drawn across its declared width: the registry gives it no length
+/// (RD-M10b).
+pub const PRESENTATION_STRETCH_M: f64 = 14.0;
+
+/// Shaft of a benchmark: the registry has no section for it (RD-M10b).
+pub const PRESENTATION_BENCHMARK_SHAFT_M: f64 = 0.12;
+
+/// An outfall's headwall without its declared width is this many times its DN wide (RD-M10b).
+pub const PRESENTATION_HEADWALL_WIDTH_DN: f64 = 3.0;
+
+/// Height of an outfall's headwall without a declared `altura_muro` (RD-M10b).
+pub const PRESENTATION_HEADWALL_HEIGHT_M: f64 = 1.5;
+
+/// Thickness of an outfall's headwall without a declared `espesor_cabezal` (RD-M10b).
+pub const PRESENTATION_HEADWALL_THICKNESS_M: f64 = 0.45;
 
 /// The «sin dato» symbol of a fitting is this many times the largest drawn outer diameter of
 /// its pipes (or its own DN): it marks the junction without hiding it (RD-I7c, D45).
@@ -487,6 +512,147 @@ pub fn water_tank(n: &Node) -> Option<WaterTank> {
     Some(WaterTank::Rectangular { length_m, width_m })
 }
 
+/// Thickness of a tank's roof slab: declared `espesor_losa`, or [`PRESENTATION_ROOF_M`].
+pub fn roof_thickness_m(n: &Node) -> f64 {
+    positive(n.num("espesor_losa")).unwrap_or(PRESENTATION_ROOF_M)
+}
+
+/// A tank draws its outside ladder only when the design declares its material, as the chambers
+/// draw their rungs (council of 01/12 on F20-05, Q3).
+pub fn tank_has_ladder(n: &Node) -> bool {
+    n.attrs
+        .get("material_escalera")
+        .and_then(|v| v.as_str())
+        .is_some_and(|m| !m.trim().is_empty())
+}
+
+/// Declared diameter (m) of an elevated tank's shaft; without it the bowl stands on four legs of
+/// drawing.
+pub fn tank_shaft_diameter_m(n: &Node) -> Option<f64> {
+    millimetres(n, "diametro_fuste")
+}
+
+fn millimetres(n: &Node, key: &str) -> Option<f64> {
+    positive(n.num(key)).map(|mm| mm / 1000.0)
+}
+
+/// Declared `largo` × `ancho` × `altura` of a thrust block (m), RD-M10b.
+pub fn thrust_block_m(n: &Node) -> Option<(f64, f64, f64)> {
+    let (length, width) = plant_footprint_m(n)?;
+    Some((length, width, positive(n.num("altura"))?))
+}
+
+/// Declared height of a benchmark over its base (m).
+pub fn benchmark_height_m(n: &Node) -> Option<f64> {
+    positive(n.num("altura"))
+}
+
+/// Declared side of a benchmark's plate (m); without it no plate is drawn.
+pub fn benchmark_plate_m(n: &Node) -> Option<f64> {
+    millimetres(n, "lado_placa")
+}
+
+/// The declared size of a cover (RD-M10b).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CoverShape {
+    Round { diameter_m: f64 },
+    Rectangle { length_m: f64, width_m: f64 },
+}
+
+/// `diametro_tapa` or `diametro` (mm, the clear opening), else `lado`, `lado_mayor` ×
+/// `lado_menor` (mm) or `largo` × `ancho` (m); `None` draws the «sin dato» symbol.
+pub fn cover_shape(n: &Node) -> Option<CoverShape> {
+    if let Some(diameter_m) = millimetres(n, "diametro_tapa").or_else(|| millimetres(n, "diametro"))
+    {
+        return Some(CoverShape::Round { diameter_m });
+    }
+    let (length_m, width_m) = millimetres(n, "lado")
+        .map(|side| (side, side))
+        .or_else(|| Some((millimetres(n, "lado_mayor")?, millimetres(n, "lado_menor")?)))
+        .or_else(|| plant_footprint_m(n))?;
+    Some(CoverShape::Rectangle { length_m, width_m })
+}
+
+/// Declared height of a ladder: `altura`, or its `longitud`.
+pub fn ladder_height_m(n: &Node) -> Option<f64> {
+    positive(n.num("altura")).or_else(|| positive(n.num("longitud")))
+}
+
+/// Declared step between rungs: `paso`, `separacion_vertical`, or its height over the declared
+/// `numero_peldanos`.
+pub fn ladder_step_m(n: &Node) -> Option<f64> {
+    positive(n.num("paso"))
+        .or_else(|| positive(n.num("separacion_vertical")))
+        .or_else(|| Some(ladder_height_m(n)? / positive(n.num("numero_peldanos"))?))
+}
+
+pub fn ladder_width_m(n: &Node) -> Option<f64> {
+    positive(n.num("ancho"))
+}
+
+/// Declared width of a receiving body (m).
+pub fn receiving_body_width_m(n: &Node) -> Option<f64> {
+    positive(n.num("ancho"))
+}
+
+/// The declared length of a crossing: `longitud_cruce`, or the span of an aerial one.
+pub fn crossing_length_m(n: &Node) -> Option<f64> {
+    positive(n.num("longitud_cruce")).or_else(|| positive(n.num("luz_apoyo")))
+}
+
+/// Declared diameter of a crossing's sleeve (m); without it the crossing is drawn as a line.
+pub fn crossing_sleeve_m(n: &Node) -> Option<f64> {
+    millimetres(n, "diametro_camisa")
+}
+
+/// Declared plan and `altura` of a catchment: `largo` × `ancho`, else its `diametro` (mm).
+pub fn catchment(n: &Node) -> Option<(TankPlan, f64)> {
+    let plan = match plant_footprint_m(n) {
+        Some((length_m, width_m)) => TankPlan::Rectangle { length_m, width_m },
+        None => TankPlan::Circle {
+            inner_diameter_m: millimetres(n, "diametro")?,
+        },
+    };
+    Some((plan, positive(n.num("altura"))?))
+}
+
+/// Declared `largo_util` × `ancho` of a storm inlet (m).
+pub fn storm_inlet_plan_m(n: &Node) -> Option<(f64, f64)> {
+    Some((positive(n.num("largo_util"))?, positive(n.num("ancho"))?))
+}
+
+/// Declared number of bars of a storm inlet's grate; without it the grate is a plain plate.
+pub fn storm_inlet_bars(n: &Node) -> Option<u32> {
+    positive(n.num("numero_barras")).map(|b| b.round() as u32)
+}
+
+/// An outfall's headwall: declared or of presentation, each measure on its own (RD-M10b).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Headwall {
+    pub width_m: f64,
+    pub height_m: f64,
+    pub thickness_m: f64,
+}
+
+pub fn outfall_headwall(n: &Node, dn_mm: u32) -> Headwall {
+    Headwall {
+        width_m: positive(n.num("ancho_cabezal"))
+            .unwrap_or(PRESENTATION_HEADWALL_WIDTH_DN * f64::from(dn_mm) / 1000.0),
+        height_m: positive(n.num("altura_muro")).unwrap_or(PRESENTATION_HEADWALL_HEIGHT_M),
+        thickness_m: positive(n.num("espesor_cabezal"))
+            .unwrap_or(PRESENTATION_HEADWALL_THICKNESS_M),
+    }
+}
+
+/// Declared `longitud_zampeado` and `espesor_zampeado` of an outfall's apron; without them no
+/// apron is drawn.
+pub fn outfall_apron_m(n: &Node) -> Option<(f64, f64)> {
+    Some((
+        positive(n.num("longitud_zampeado"))?,
+        positive(n.num("espesor_zampeado"))?,
+    ))
+}
+
 fn metres(v: f64) -> String {
     format!("{v:.2} m")
 }
@@ -533,10 +699,108 @@ pub fn fallback_drawing_notes(p: &Project, n: &Node) -> Vec<String> {
             )),
             Some(_) => push_wall_note(n, &mut notes),
         },
+        Some(Family::Outfall) => {
+            push_dn_notes(n, connected_pipes(p, n), &mut notes);
+            push_outfall_notes(n, &mut notes);
+        }
         _ if is_dn_sized(&n.family) => push_dn_notes(n, connected_pipes(p, n), &mut notes),
-        _ => {}
+        Some(family) => push_support_notes(n, family, &mut notes),
+        None => {}
     }
     notes
+}
+
+/// The pieces of RD-M10b: their main size declared or the «sin dato» symbol, and each measure of
+/// presentation said.
+fn push_support_notes(n: &Node, family: Family, notes: &mut Vec<String>) {
+    let missing = |what: &str| format!("sin {what} declarados: {SYMBOL}");
+    match family {
+        Family::ThrustBlock if thrust_block_m(n).is_none() => {
+            notes.push(missing("largo, ancho y altura"));
+        }
+        Family::Benchmark => match benchmark_height_m(n) {
+            None => notes.push(format!("sin altura declarada: {SYMBOL}")),
+            Some(_) => notes.push(format!(
+                "fuste de {} de presentación: el hito no declara su sección",
+                metres(PRESENTATION_BENCHMARK_SHAFT_M)
+            )),
+        },
+        Family::Cover if cover_shape(n).is_none() => {
+            notes.push(missing("diámetro ni lados"));
+        }
+        Family::Ladder => push_ladder_notes(n, notes),
+        Family::ReceivingBody => match receiving_body_width_m(n) {
+            None => notes.push(format!("sin ancho declarado: {SYMBOL}")),
+            Some(_) => notes.push(format!(
+                "tramo de {} de presentación: el cuerpo receptor no declara largo",
+                metres(PRESENTATION_STRETCH_M)
+            )),
+        },
+        Family::Crossing => match crossing_length_m(n) {
+            None => notes.push(format!("sin longitud del cruce declarada: {SYMBOL}")),
+            Some(_) if crossing_sleeve_m(n).is_none() => {
+                notes.push("sin diámetro de camisa declarado: dibujado como línea".to_string());
+            }
+            Some(_) => {}
+        },
+        Family::Catchment => match catchment(n) {
+            None => notes.push(missing("largo y ancho o diámetro, y altura,")),
+            Some(_) => push_wall_note(n, notes),
+        },
+        Family::StormInlet if storm_inlet_plan_m(n).is_none() => {
+            notes.push(missing("largo útil y ancho"));
+        }
+        _ => {}
+    }
+}
+
+fn push_ladder_notes(n: &Node, notes: &mut Vec<String>) {
+    if ladder_height_m(n).is_none() {
+        notes.push(format!("sin altura ni longitud declaradas: {SYMBOL}"));
+        return;
+    }
+    if ladder_step_m(n).is_none() {
+        notes.push(format!(
+            "peldaños cada {} de presentación: sin paso ni número de peldaños declarados",
+            metres(PRESENTATION_LADDER_STEP_M)
+        ));
+    }
+    if ladder_width_m(n).is_none() {
+        notes.push(format!(
+            "ancho de {} de presentación: sin ancho declarado",
+            metres(PRESENTATION_LADDER_WIDTH_M)
+        ));
+    }
+}
+
+fn push_outfall_notes(n: &Node, notes: &mut Vec<String>) {
+    if positive(n.num("ancho_cabezal")).is_none() {
+        notes.push(format!(
+            "muro de cabeza de {} DN de ancho de presentación: sin ancho de cabezal declarado",
+            PRESENTATION_HEADWALL_WIDTH_DN
+        ));
+    }
+    if positive(n.num("altura_muro")).is_none() {
+        notes.push(format!(
+            "muro de cabeza de {} de alto de presentación: sin altura de muro declarada",
+            metres(PRESENTATION_HEADWALL_HEIGHT_M)
+        ));
+    }
+    if positive(n.num("espesor_cabezal")).is_none() {
+        notes.push(format!(
+            "muro de cabeza de {} de espesor de presentación: sin espesor de cabezal declarado",
+            metres(PRESENTATION_HEADWALL_THICKNESS_M)
+        ));
+    }
+}
+
+fn push_roof_note(n: &Node, notes: &mut Vec<String>) {
+    if positive(n.num("espesor_losa")).is_none() {
+        notes.push(format!(
+            "losa de cubierta de {} de presentación: sin espesor de losa declarado",
+            metres(PRESENTATION_ROOF_M)
+        ));
+    }
 }
 
 fn push_wall_note(n: &Node, notes: &mut Vec<String>) {
@@ -563,13 +827,22 @@ fn push_water_tank_notes(n: &Node, notes: &mut Vec<String>) {
                     metres(PRESENTATION_BOWL_HEIGHT_M)
                 ));
             }
+            if tank_shaft_diameter_m(n).is_none() {
+                notes.push(
+                    "fuste de cuatro columnas de presentación: sin diámetro de fuste declarado"
+                        .to_string(),
+                );
+            }
+            push_roof_note(n, notes);
         }
-        Some(_) => {
+        Some(WaterTank::Round { .. }) => {
             if n.inner_diameter_m().is_none() && positive(n.num("diametro")).is_some() {
                 notes.push("«diametro» declarado, dibujado como diámetro interior".to_string());
             }
             push_wall_note(n, notes);
+            push_roof_note(n, notes);
         }
+        Some(WaterTank::Rectangular { .. }) => push_wall_note(n, notes),
     }
 }
 

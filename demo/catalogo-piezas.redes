@@ -356,8 +356,12 @@
       },
       "z_terrain": 2502.3625,
       "z_rim": 2502.3625,
-      "z_invert": 2502.3425,
-      "attrs": {},
+      "z_invert": 2501.4625,
+      "attrs": {
+        "ancho": 0.55,
+        "largo_util": 0.75,
+        "numero_barras": 4
+      },
       "datos": {},
       "estado": "pendiente",
       "deleted": false
@@ -423,7 +427,9 @@
       "z_rim": 2500.91,
       "z_invert": 2500.89,
       "attrs": {
-        "altura": 3.0
+        "altura": 3.0,
+        "ancho": 0.4,
+        "paso": 0.3
       },
       "datos": {},
       "estado": "pendiente",
@@ -517,7 +523,10 @@
       "z_rim": 2502.17,
       "z_invert": 2502.15,
       "attrs": {
-        "diametro_nominal": 200
+        "altura": 0.6,
+        "ancho": 0.8,
+        "diametro_nominal": 200,
+        "largo": 0.8
       },
       "datos": {},
       "estado": "pendiente",
@@ -607,9 +616,12 @@
       "z_rim": 2500.35,
       "z_invert": 2500.33,
       "attrs": {
+        "altura": 1.4,
+        "ancho": 1.6,
         "caudal_concesionado": 12.0,
         "caudal_diseno": 18.0,
         "cota": 2500.35,
+        "largo": 2.2,
         "tipo_captacion": "manantial_ladera",
         "tipo_cruce": "via",
         "tipo_hito": "bm",
@@ -668,6 +680,8 @@
         "caudal_concesionado": 12.0,
         "caudal_diseno": 18.0,
         "cota": 2501.26,
+        "diametro_camisa": 300.0,
+        "longitud_cruce": 8.0,
         "tipo_captacion": "manantial_ladera",
         "tipo_cruce": "via",
         "tipo_hito": "bm",
@@ -694,9 +708,11 @@
       "z_rim": 2501.715,
       "z_invert": 2501.695,
       "attrs": {
+        "altura": 0.9,
         "caudal_concesionado": 12.0,
         "caudal_diseno": 18.0,
         "cota": 2501.715,
+        "lado_placa": 200.0,
         "tipo_captacion": "manantial_ladera",
         "tipo_cruce": "via",
         "tipo_hito": "bm",
@@ -723,6 +739,7 @@
       "z_rim": 2502.17,
       "z_invert": 2502.15,
       "attrs": {
+        "ancho": 8.0,
         "caudal_concesionado": 12.0,
         "caudal_diseno": 18.0,
         "cota": 2502.17,
@@ -916,6 +933,7 @@
         "cota_nivel_max": 2507.78,
         "cota_piso": 2503.78,
         "diametro_interior": 10.0,
+        "espesor_losa": 0.2,
         "espesor_pared": 0.25,
         "volumen_util": 300.0
       },
@@ -939,8 +957,13 @@
       "z_rim": 2500.14,
       "z_invert": 2498.74,
       "attrs": {
+        "altura_muro": 1.5,
+        "ancho_cabezal": 1.2,
         "cota_entrega": 2498.74,
-        "diametro": 300.0
+        "diametro": 300.0,
+        "espesor_cabezal": 0.3,
+        "espesor_zampeado": 0.25,
+        "longitud_zampeado": 1.5
       },
       "datos": {
         "caudal_max": {

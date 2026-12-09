@@ -757,6 +757,19 @@ conectados». Si no hay de dónde leerlo, el símbolo plano «sin dato»: un acc
 DN 200, y su disco mide el doble del mayor diámetro exterior de sus tramos (0,30 m sin tramos con
 diámetro), no 1,20 m.
 
+Las demás piezas de respaldo tampoco tienen medidas fijas (RD-M10b): el dado de anclaje es su
+`largo` × `ancho` × `altura`; el hito, su `altura` (con la placa de `lado_placa` si se declara);
+la tapa, su `diametro_tapa` o `diametro` (o `lado`, `lado_mayor` × `lado_menor`, `largo` × `ancho`);
+la escalera, su `altura` o `longitud` con los peldaños cada `paso` (o `separacion_vertical`, o la
+altura entre `numero_peldanos`) y su `ancho`; el cuerpo receptor, su `ancho`; el cruce, su
+`longitud_cruce` (o `luz_apoyo`) con su `diametro_camisa`; la captación, su planta y su `altura`;
+el sumidero, su `largo_util` × `ancho` hasta su solera; la descarga, su muro de cabeza
+(`ancho_cabezal`, `altura_muro`, `espesor_cabezal`) y el zampeado que declare; el tanque, su losa
+de cubierta (`espesor_losa`), su escalera solo con `material_escalera` y el elevado su fuste
+(`diametro_fuste`). Sin la medida principal es el símbolo «sin dato»; lo secundario que falta se
+dibuja de presentación y el inspector lo dice («tramo de 14.00 m de presentación: el cuerpo receptor
+no declara largo», «sin diámetro de camisa declarado: dibujado como línea»).
+
 #### Reimportar una entrega nueva sin perder la revisión (F13-06, D9)
 
 ```powershell

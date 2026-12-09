@@ -870,7 +870,7 @@ $mutaciones = @(
     @{
         Nombre = "tubo-corto-en-accesorio"
         Archivo = "crates/redes-core/src/pipe_layout.rs"
-        Patron = 'Some\(Family::Fitting \| Family::Valve \| Family::Hydrant\) => 0\.0,'
+        Patron = 'Some\(Family::Fitting \| Family::Valve \| Family::Cock \| Family::Hydrant\) => 0\.0,'
         Reemplazo = ''
         Prueba = "pipes_run_into_unbaked_fittings_but_stop_at_chamber_walls"
         Que = "cortar el tubo a 0,75 m del accesorio: hueco entre el tubo y la pieza horneada (F17-05)"
@@ -3815,11 +3815,83 @@ $mutaciones = @(
     @{
         Nombre = "descarga-dn-minimo"
         Archivo = "crates/redes-core/src/view.rs"
-        Patron = 'Single\("descarga", \|_, dn, _\| Some\(pt::descarga\(dn\)\)\)'
-        Reemplazo = 'Single("descarga", |_, dn, _| Some(pt::descarga(dn.max(250))))'
+        Patron = 'let wall = inputs::outfall_headwall\(n, dn\);'
+        Reemplazo = 'let wall = inputs::outfall_headwall(n, dn.max(250));'
         Destino = "piezas_de_respaldo"
         Prueba = "an_outfall_is_its_declared_dn"
         Que = "dibujar la descarga con un DN 250 como minimo (RD-M10)"
+    }
+    @{
+        Nombre = "losa-de-tanque-fija"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'positive\(n\.num\("espesor_losa"\)\)\.unwrap_or\(PRESENTATION_ROOF_M\)'
+        Reemplazo = 'positive(n.num("espesor_losa")).map(|_| PRESENTATION_ROOF_M).unwrap_or(PRESENTATION_ROOF_M)'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_tank_roof_and_shaft_are_declared_or_said"
+        Que = "dibujar la losa del tanque de presentacion aunque declare su espesor (RD-M10b)"
+    }
+    @{
+        Nombre = "dado-altura-fija"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'Some\(\(length, width, positive\(n\.num\("altura"\)\)\?\)\)'
+        Reemplazo = 'Some((length, width, 0.5))'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_thrust_block_is_its_declared_box"
+        Que = "inventar la altura del dado de anclaje (RD-M10b)"
+    }
+    @{
+        Nombre = "hito-altura-fija"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'benchmark_height_m\(n: &Node\) -> Option<f64> \{\s*positive\(n\.num\("altura"\)\)'
+        Reemplazo = 'benchmark_height_m(n: &Node) -> Option<f64> { Some(1.0).or(positive(n.num("altura")))'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_benchmark_stands_its_declared_height"
+        Que = "dibujar el hito de 1 m aunque declare otra altura o ninguna (RD-M10b)"
+    }
+    @{
+        Nombre = "tapa-con-minimo"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'millimetres\(n, "diametro_tapa"\)\.or_else'
+        Reemplazo = 'millimetres(n, "diametro_tapa").map(|d| d.max(1.0)).or_else'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_cover_is_its_declared_opening"
+        Que = "agrandar la tapa a 1 m como minimo (RD-M10b)"
+    }
+    @{
+        Nombre = "receptor-ancho-fijo"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'receiving_body_width_m\(n: &Node\) -> Option<f64> \{\s*positive\(n\.num\("ancho"\)\)'
+        Reemplazo = 'receiving_body_width_m(n: &Node) -> Option<f64> { positive(n.num("ancho")).map(|_| 8.0)'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_receiving_body_is_its_declared_width"
+        Que = "dibujar el cuerpo receptor de 8 m sin importar su ancho (RD-M10b)"
+    }
+    @{
+        Nombre = "escalera-paso-fijo"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'let step = inputs::ladder_step_m\(n\)\.unwrap_or\(inputs::PRESENTATION_LADDER_STEP_M\) as f32;'
+        Reemplazo = 'let step = inputs::PRESENTATION_LADDER_STEP_M as f32;'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_ladder_is_its_declared_height_step_and_width"
+        Que = "poner los peldanos a 0,30 m aunque la escalera declare su paso (RD-M10b)"
+    }
+    @{
+        Nombre = "cruce-camisa-minima"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = '\.map_or\(inputs::SYMBOL_THICKNESS_M, \|d\| d\) \* 0\.5'
+        Reemplazo = '.map_or(inputs::SYMBOL_THICKNESS_M, |d| d.max(0.6)) * 0.5'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_crossing_is_its_declared_length_and_sleeve"
+        Que = "agrandar la camisa del cruce a 0,6 m como minimo (RD-M10b)"
+    }
+    @{
+        Nombre = "llave-recorta-tubo"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = 'Some\(Family::Fitting \| Family::Valve \| Family::Cock \| Family::Hydrant\) => 0\.0'
+        Reemplazo = 'Some(Family::Fitting | Family::Valve | Family::Hydrant) => 0.0'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_pipe_runs_to_the_centre_of_a_cock"
+        Que = "parar el tubo antes del centro de una llave de paso (RD-M10b)"
     }
     @{
         Nombre = "datum-superficies-sin-comparar"

@@ -498,11 +498,12 @@ fn port_anchor_offset(
 }
 
 /// Without a baked piece the pipe stops at the edge of a chamber's fallback piece. A fitting, a
-/// valve or a hydrant has no wall: the pipe runs to its centre and the piece covers the joint.
+/// valve, a cock or a hydrant has no wall: the pipe runs to its centre and the piece covers the
+/// joint (RD-M10b: the cock too).
 fn fallback_wall_offset(n: &crate::model::Node) -> f64 {
     use crate::family_key::Family;
     match Family::of(&n.family) {
-        Some(Family::Fitting | Family::Valve | Family::Hydrant) => 0.0,
+        Some(Family::Fitting | Family::Valve | Family::Cock | Family::Hydrant) => 0.0,
         _ => n.drawing_diameter_m() * 0.5 + FALLBACK_WALL_GAP_M,
     }
 }

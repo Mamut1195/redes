@@ -1100,55 +1100,62 @@ pub fn hidrante(dn_mm: u32) -> Mesh {
     mesh
 }
 
-/// Ground tank with a conical roof: the clear diameter inside, the wall outward (RD-M10).
-pub fn tanque(inner_diameter: f32, wall: f32, altura: f32) -> Mesh {
+/// Ground tank: the clear diameter inside, the wall outward (RD-M10), a flat roof slab and, when
+/// the design declares its material, the outside ladder (RD-M10b).
+pub fn tanque(inner_diameter: f32, wall: f32, altura: f32, roof: f32, ladder: bool) -> Mesh {
     let r = inner_diameter * 0.5 + wall;
     let mut mesh = Mesh::default();
-    mesh.extend(cilindro(r, 0.25, 16, HORMIGON_OSCURO));
     mesh.extend(cilindro(r, altura, 18, HORMIGON));
-    mesh.extend(tronco(r, 0.12, (r * 0.45).min(1.6), 18, HIERRO).mover([0.0, 0.0, altura]));
-    // Escalera exterior.
-    for lado in [-0.14f32, 0.14] {
+    mesh.extend(cilindro(r, roof, 18, HORMIGON_OSCURO).mover([0.0, 0.0, altura]));
+    if ladder {
+        for lado in [-0.14f32, 0.14] {
+            mesh.extend(barra(
+                [r + 0.1, lado, 0.2],
+                [r + 0.1, lado, altura],
+                0.02,
+                4,
+                HIERRO,
+            ));
+        }
+    }
+    mesh
+}
+
+/// An outfall's headwall, `width` along X and `thickness` toward +Y, from the bottom of its apron
+/// up to `height` over the invert, and the declared apron (length, thickness) toward −Y; no
+/// wingwalls, which the design does not give (RD-M10b).
+pub fn descarga(width: f32, height: f32, thickness: f32, apron: Option<(f32, f32)>) -> Mesh {
+    let below = apron.map_or(0.0, |(_, t)| t);
+    let mut mesh = Mesh::default();
+    mesh.extend(caja(width, thickness, height + below, HORMIGON).mover([
+        0.0,
+        thickness * 0.5,
+        -below,
+    ]));
+    if let Some((length, t)) = apron {
+        mesh.extend(caja(width, length, t, HORMIGON_OSCURO).mover([0.0, -length * 0.5, -t]));
+    }
+    mesh
+}
+
+/// A storm inlet: its box of the declared plan down `depth` (none without one) and its grate,
+/// with the declared number of bars (RD-M10b).
+pub fn sumidero(length: f32, width: f32, depth: f32, bars: Option<u32>) -> Mesh {
+    let mut mesh = Mesh::default();
+    if depth > 0.0 {
+        mesh.extend(caja(length, width, depth, HORMIGON_OSCURO));
+    }
+    mesh.extend(caja(length, width, 0.05, HIERRO).mover([0.0, 0.0, depth]));
+    let bars = bars.unwrap_or(0);
+    for k in 0..bars {
+        let x = -length * 0.5 + (k as f32 + 0.5) * length / bars as f32;
         mesh.extend(barra(
-            [r + 0.1, lado, 0.2],
-            [r + 0.1, lado, altura],
-            0.02,
+            [x, -width * 0.4, depth + 0.06],
+            [x, width * 0.4, depth + 0.06],
+            0.015,
             4,
             HIERRO,
         ));
-    }
-    mesh
-}
-
-/// Descarga / vertedero: muro de cabeza, alas y losa de fondo.
-pub fn descarga(dn_mm: u32) -> Mesh {
-    let d = dn_mm as f32 / 1000.0;
-    let ancho = d * 3.0;
-    let mut mesh = Mesh::default();
-    mesh.extend(caja(ancho, 0.45, 1.5, HORMIGON).mover([0.0, 0.0, -0.6]));
-    // Alas inclinadas.
-    for lado in [-1.0f32, 1.0] {
-        let poly = [
-            [lado * ancho * 0.5, -0.2],
-            [lado * ancho * 0.95, -0.9],
-            [lado * ancho * 0.95, -1.15],
-            [lado * ancho * 0.5, -0.45],
-        ];
-        mesh.extend(prisma(&poly, 1.1, HORMIGON).mover([0.0, 0.0, -0.5]));
-    }
-    // Losa de fondo (disipador).
-    mesh.extend(caja(ancho * 1.6, 1.6, 0.25, HORMIGON_OSCURO).mover([0.0, -0.8, -0.85]));
-    mesh
-}
-
-/// Sumidero de calzada con rejilla.
-pub fn sumidero() -> Mesh {
-    let mut mesh = Mesh::default();
-    mesh.extend(caja(0.75, 0.55, 0.9, HORMIGON_OSCURO));
-    mesh.extend(caja(0.8, 0.6, 0.05, HIERRO).mover([0.0, 0.0, 0.9]));
-    for k in 0..4 {
-        let x = -0.28 + k as f32 * 0.19;
-        mesh.extend(barra([x, -0.22, 0.93], [x, 0.22, 0.93], 0.015, 4, HIERRO));
     }
     mesh
 }
@@ -1225,96 +1232,62 @@ pub enum TankShape {
     Circle { inner_diameter: f32 },
 }
 
-/// Captación: caja de toma, rejilla y tubo de salida.
-pub fn captacion() -> Mesh {
+/// Benchmark: a shaft of `shaft` section and `height`, with its plate of side `plate` when the
+/// design declares one (RD-M10b).
+pub fn hito(height: f32, shaft: f32, plate: Option<f32>) -> Mesh {
     let mut m = Mesh::default();
-    m.extend(caja(2.2, 1.6, 1.4, HORMIGON));
-    for k in 0..6 {
-        let x = -0.9 + k as f32 * 0.36;
-        m.extend(barra([x, -0.85, 0.2], [x, -0.85, 1.2], 0.03, 5, HIERRO));
+    m.extend(cilindro(shaft * 0.5, height, 8, HORMIGON));
+    if let Some(side) = plate {
+        m.extend(caja(side, 0.01, side, LATON).mover([0.0, -shaft * 0.5 - 0.005, height - side]));
     }
-    m.extend(barra_tapada(
-        [0.0, 0.8, 0.5],
-        [0.0, 1.8, 0.4],
-        0.15,
-        10,
-        PVC,
-    ));
     m
 }
 
-/// Hito / BM: fuste y placa.
-pub fn hito(altura: f32) -> Mesh {
-    let mut m = Mesh::default();
-    m.extend(cilindro(0.06, altura.max(0.3), 8, HORMIGON));
-    m.extend(caja(0.3, 0.04, 0.2, LATON).mover([-0.15, -0.02, altura * 0.72]));
-    m
+/// Receiving body: the water sheet of its declared width over a stretch of `length` (RD-M10b).
+pub fn cuerpo_receptor(width: f32, length: f32) -> Mesh {
+    caja(length, width, 0.05, AGUA)
 }
 
-/// Cuerpo receptor: lámina de agua entre dos orillas.
-pub fn cuerpo_receptor(ancho: f32, largo: f32) -> Mesh {
-    let mut m = Mesh::default();
-    let w = ancho.max(3.0);
-    let l = largo.max(6.0);
-    m.extend(caja(l, w, 0.05, AGUA).mover([-l * 0.5, -w * 0.5, 0.0]));
-    // Orillas en talud.
-    m.extend(prisma(
-        &[
-            [-l * 0.5, w * 0.5],
-            [l * 0.5, w * 0.5],
-            [l * 0.5, w * 0.9],
-            [-l * 0.5, w * 0.9],
-        ],
-        0.8,
-        HORMIGON_OSCURO,
-    ));
-    m.extend(prisma(
-        &[
-            [-l * 0.5, -w * 0.5],
-            [l * 0.5, -w * 0.5],
-            [l * 0.5, -w * 0.9],
-            [-l * 0.5, -w * 0.9],
-        ],
-        0.8,
-        HORMIGON_OSCURO,
-    ));
-    m
-}
-
-/// Cruce: dos apoyos y un tramo elevado (paso aéreo sobre vía o cauce).
-pub fn cruce(luz: f32, dn_mm: u32) -> Mesh {
-    let l = luz.clamp(4.0, 20.0);
-    let d = (dn_mm as f32 / 1000.0).max(0.1);
-    let mut m = Mesh::default();
-    for lado in [-0.5f32, 0.5] {
-        m.extend(caja(0.4, 0.4, 2.5, HORMIGON).mover([lado * l * 0.5, -0.2, 0.0]));
-    }
-    m.extend(barra_tapada(
-        [-l * 0.5, 0.0, 2.5],
-        [l * 0.5, 0.0, 2.5],
-        d * 0.6,
-        10,
+/// Crossing: a sleeve of `radius` along X over its declared `length`, resting on the node
+/// (RD-M10b).
+pub fn cruce(length: f32, radius: f32) -> Mesh {
+    barra_tapada(
+        [-length * 0.5, 0.0, radius],
+        [length * 0.5, 0.0, radius],
+        radius,
+        12,
         HIERRO,
-    ));
-    m
+    )
 }
 
-/// Elevated tank: four legs as tall as the shaft, the bowl on top and its roof (RD-M10).
-pub fn tanque_elevado(bowl_diameter: f32, shaft_height: f32, bowl_height: f32) -> Mesh {
+/// Elevated tank: the shaft of its declared diameter, or four legs of drawing, as tall as the
+/// shaft; the bowl on top and its flat roof slab (RD-M10, RD-M10b).
+pub fn tanque_elevado(
+    bowl_diameter: f32,
+    shaft_height: f32,
+    bowl_height: f32,
+    shaft_diameter: Option<f32>,
+    roof: f32,
+) -> Mesh {
     let (r, h) = (bowl_diameter * 0.5, shaft_height);
     let mut m = Mesh::default();
-    for k in 0..4 {
-        let a = k as f32 / 4.0 * std::f32::consts::TAU + 0.78;
-        m.extend(barra(
-            [r * 0.75 * a.cos(), r * 0.75 * a.sin(), 0.0],
-            [r * 0.75 * a.cos(), r * 0.75 * a.sin(), h],
-            0.16,
-            8,
-            HORMIGON,
-        ));
+    match shaft_diameter {
+        Some(d) => m.extend(cilindro(d * 0.5, h, 18, HORMIGON)),
+        None => {
+            for k in 0..4 {
+                let a = k as f32 / 4.0 * std::f32::consts::TAU + 0.78;
+                m.extend(barra(
+                    [r * 0.75 * a.cos(), r * 0.75 * a.sin(), 0.0],
+                    [r * 0.75 * a.cos(), r * 0.75 * a.sin(), h],
+                    0.16,
+                    8,
+                    HORMIGON,
+                ));
+            }
+        }
     }
     m.extend(cilindro(r, bowl_height, 18, HORMIGON).mover([0.0, 0.0, h]));
-    m.extend(tronco(r + 0.1, 0.1, r * 0.4, 18, HIERRO).mover([0.0, 0.0, h + bowl_height]));
+    m.extend(cilindro(r, roof, 18, HORMIGON_OSCURO).mover([0.0, 0.0, h + bowl_height]));
     m
 }
 
