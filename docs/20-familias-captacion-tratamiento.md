@@ -580,7 +580,7 @@ Estanque de tierra con taludes y estructuras de entrada y salida donde el agua r
 **Norma.** RNE OS.090 §5.5.2 (lagunas y remoción de patógenos); EPA 625/1-83-015 (*Design Manual: Municipal Wastewater Stabilization Ponds*).
 
 #### `saneamiento.filtro_percolador` — Filtro percolador
-`FP` · polígono · nodo · 6 subtipos · P2 · **familia 47, añadida el 09/12 (F20-07b paso 4; consejo del 01/12, ratificada por el usuario el 09/12, D87 e; subtipos y atributos en D90, pendiente de ratificar)**
+`FP` · polígono · nodo · 6 subtipos · P2 · **familia 47, añadida el 09/12 (F20-07b paso 4; consejo del 01/12, ratificada por el usuario el 09/12, D87 e; subtipos y atributos en D90, ratificada por el usuario el 09/12)**
 
 Tanque con un lecho de piedra o de medio plástico sobre drenes, regado desde arriba por brazos distribuidores o boquillas; el agua percola y lo desprendido pasa a un sedimentador secundario.
 

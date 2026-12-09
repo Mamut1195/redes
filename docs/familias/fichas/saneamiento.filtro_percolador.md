@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.filtro_percolador` | `tasa_baja`, `tasa_intermedia`, `tasa_alta`, `super_alta`, `rugoso`, `dos_etapas` | `tools/blender/build_plant_trickling_filter.receta.json` (planta redonda; la rectangular, sin receta) | borrador (09/12, F20-07b paso 4), pendiente del consejo; la familia la decidió el consejo del 01/12 y la ratificó el usuario el 09/12 (D87 e); subtipos y atributos en D90, pendiente de ratificar |
+| `saneamiento.filtro_percolador` | `tasa_baja`, `tasa_intermedia`, `tasa_alta`, `super_alta`, `rugoso`, `dos_etapas` | `tools/blender/build_plant_trickling_filter.receta.json` (planta redonda; la rectangular, sin receta) | borrador (09/12, F20-07b paso 4), pendiente del consejo; la familia la decidió el consejo del 01/12 y la ratificó el usuario el 09/12 (D87 e); subtipos y atributos en D90, ratificada por el usuario el 09/12 |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. La app no calcula
