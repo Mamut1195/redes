@@ -1907,7 +1907,7 @@ $mutaciones = @(
     @{
         Nombre = "ficha-tema-por-familia"
         Archivo = "crates/redes-core/src/family_sheet.rs"
-        Patron = '\n\s*&& self\.components\.iter\(\)\.any\(\|c\| declared\.contains\(&c\.as_str\(\)\)\)'
+        Patron = ' && self\.components\.iter\(\)\.any\(declares\)'
         Reemplazo = ''
         Prueba = "a_topic_sheet_opens_only_from_an_object_that_declares_its_component"
         Paquete = "redes-core"

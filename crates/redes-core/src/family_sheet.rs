@@ -47,8 +47,8 @@ pub struct TopicEntry {
 
 impl TopicEntry {
     fn is_opened_by(&self, family: &str, declared: &[&str]) -> bool {
-        self.families.iter().any(|f| f == family)
-            && self.components.iter().any(|c| declared.contains(&c.as_str()))
+        let declares = |c: &String| declared.contains(&c.as_str());
+        self.families.iter().any(|f| f == family) && self.components.iter().any(declares)
     }
 }
 
@@ -428,9 +428,15 @@ mod tests {
         );
         assert!(opened("saneamiento.pozo", &["diametro_interior"]).is_empty());
         assert!(opened("agua.tanque", &["junta_conexion"]).is_empty());
-        assert_eq!(opened("agua.tanque", &["dn_rebose"]), ["agua.tanque.accesorios.md"]);
+        assert_eq!(
+            opened("agua.tanque", &["dn_rebose"]),
+            ["agua.tanque.accesorios.md"]
+        );
         assert!(opened("agua.tanque", &["material"]).is_empty());
-        assert_eq!(opened("agua.tuberia", &["tipo_junta"]), ["tuberia.juntas.md"]);
+        assert_eq!(
+            opened("agua.tuberia", &["tipo_junta"]),
+            ["tuberia.juntas.md"]
+        );
         let joints = find_topic_sheets(&dir, "saneamiento.pozo", &["junta_conexion"]).unwrap();
         assert_eq!(joints[0].status, SheetStatus::CouncilApproved);
         assert!(joints[0].path.is_file());

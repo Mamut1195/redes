@@ -91,6 +91,30 @@ const ADAPTABLE_LABELS: &[(&str, &str)] = &[
     ("frame_width_m", "ancho del marco"),
     ("frame_seat_m", "asiento de la tapa en el marco"),
     ("cover_thickness_m", "espesor de la tapa"),
+    ("partition_thickness_m", "espesor del tabique"),
+    (
+        "first_compartment_share",
+        "fracción del largo del primer compartimento",
+    ),
+    ("vent_gap_m", "luz de ventilación bajo la losa"),
+    (
+        "partition_window_width_m",
+        "ancho de la ventana del tabique",
+    ),
+    (
+        "partition_window_height_m",
+        "alto de la ventana del tabique",
+    ),
+    (
+        "partition_window_rise_m",
+        "altura de la ventana sobre el fondo",
+    ),
+    ("tee_offset_m", "distancia del tee a la pared"),
+    ("tee_submergence_m", "inmersión del tee"),
+    ("tee_rise_m", "tee sobre la tubería"),
+    ("inlet_above_outlet_m", "entrada sobre la salida"),
+    ("inspection_port_dn_mm", "diámetro del registro"),
+    ("inspection_port_rise_m", "registro sobre la losa"),
     ("cover_clearance_m", "holgura de la tapa"),
     (
         "step_top_clearance_m",

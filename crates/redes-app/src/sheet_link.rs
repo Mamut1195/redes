@@ -50,7 +50,9 @@ impl SheetLine {
 /// The «Ficha» rows of the inspector for a family and subtype.
 pub fn rows(family: &str, subtype: &str) -> Vec<El> {
     match cached_line(family, subtype) {
-        SheetLine::Found(sheet) => sheet_rows(sheet, "Ficha", "btn-ficha".into(), "ficha-archivo".into()),
+        SheetLine::Found(sheet) => {
+            sheet_rows(sheet, "Ficha", "btn-ficha".into(), "ficha-archivo".into())
+        }
         missing => vec![kv("ficha", missing.text()).key("ficha-archivo")],
     }
 }
@@ -102,10 +104,13 @@ fn cached_dir() -> Option<&'static Path> {
     DIR.get_or_init(sheets_dir).as_deref()
 }
 
+/// Topic sheets by family and the topic components the object declares.
+type TopicCache = HashMap<(String, Vec<String>), Vec<Sheet>>;
+
 /// Cached by family and the topic components declared: the inspector is rebuilt on every frame.
 fn cached_topics(family: &str, declared: &[&str]) -> Vec<Sheet> {
     static COMPONENTS: OnceLock<Vec<String>> = OnceLock::new();
-    static TOPICS: OnceLock<Mutex<HashMap<(String, Vec<String>), Vec<Sheet>>>> = OnceLock::new();
+    static TOPICS: OnceLock<Mutex<TopicCache>> = OnceLock::new();
     let components = COMPONENTS.get_or_init(|| topic_components(cached_dir()));
     let relevant: Vec<String> = declared
         .iter()
