@@ -398,7 +398,10 @@ const ADAPTABLE_LABELS: &[(&str, &str)] = &[
     ("arm_dn_mm", "diámetro de los brazos del distribuidor"),
     ("arm_tip_gap_m", "punta de los brazos al muro"),
     ("vent_well_count", "número de pozos de ventilación"),
-    ("vent_well_size_m", "lado interior de los pozos de ventilación"),
+    (
+        "vent_well_size_m",
+        "lado interior de los pozos de ventilación",
+    ),
     ("vent_well_wall_m", "pared de los pozos de ventilación"),
 ];
 
