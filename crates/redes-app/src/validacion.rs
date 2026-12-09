@@ -8,8 +8,8 @@ use redes_core::api::{self, P2, P3, Project, closest_on_segment};
 use rune::tok::type_;
 use rune::{El, col, el, row, text};
 
+use crate::State;
 use crate::look::pal;
-use crate::{State, button};
 
 /// Cuántos hallazgos se listan como mucho (el resto se ve con la CLI).
 const MAX_LISTA: usize = 60;
@@ -402,16 +402,16 @@ fn glifo(s: Severidad) -> (&'static str, rune::Color) {
     }
 }
 
-/// Sección del panel izquierdo: botón, recuento y lista navegable.
-pub fn seccion(s: &State) -> El {
+/// The ribbon's «Validación» group under its «Validar» button (F18-14): the counts and the
+/// findings to go to, in a list of its own height.
+pub fn summary(s: &State) -> El {
     let mut c = col()
+        .w(360.0)
+        .max_h(150.0)
         .gap(3.0)
-        .child(text("Validación").font(type_::TITLE).color(pal::ink()))
-        .child(
-            button("Validar")
-                .key("btn-validar")
-                .on_press(|s: &mut State| s.validar()),
-        );
+        .scroll(rune::ScrollSpec {
+            stick_bottom: false,
+        });
     let Some(inf) = s.validacion.informe.as_ref() else {
         return c.child(
             text("Comprobaciones geométricas; umbrales del proyecto o de referencia")
@@ -588,7 +588,8 @@ mod tests {
             },
         );
         rt.frame(0.0);
-        let (x, y) = rt.find("btn-validar").expect("botón Validar montado");
+        let (x, y) =
+            crate::ribbon::testing::find(&mut rt, "btn-validar").expect("botón Validar montado");
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
         rt.frame(1.0 / 60.0);
@@ -598,10 +599,11 @@ mod tests {
         let destino = inf.hallazgos[0].ubicacion.expect("con ubicación");
         rt.frame(1.0 / 60.0);
         assert!(
-            rt.find("hallazgo-0-fuente").is_some(),
+            crate::ribbon::testing::find(&mut rt, "hallazgo-0-fuente").is_some(),
             "each listed finding says where its threshold comes from"
         );
-        let (x, y) = rt.find("hallazgo-0").expect("lista de hallazgos montada");
+        let (x, y) = crate::ribbon::testing::find(&mut rt, "hallazgo-0")
+            .expect("lista de hallazgos montada");
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
         rt.frame(1.0 / 60.0);
@@ -891,11 +893,12 @@ mod tests {
 
     #[test]
     fn going_to_a_finding_puts_it_first_in_the_panel() {
-        let (rt, last) = at_last_failure(false);
+        let (mut rt, last) = at_last_failure(false);
         let (_, chosen_y) = rt
             .find(&format!("hallazgo-{last}"))
             .expect("the chosen finding is listed");
-        let (_, first_y) = rt.find("hallazgo-0").expect("the first finding is listed");
+        let (_, first_y) = crate::ribbon::testing::find(&mut rt, "hallazgo-0")
+            .expect("the first finding is listed");
         assert!(
             chosen_y < first_y,
             "chosen at {chosen_y}, first of the report at {first_y}"

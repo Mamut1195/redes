@@ -4807,9 +4807,9 @@ $mutaciones = @(
     }
     @{
         Nombre = "filtro-encuadrar-todo"
-        Archivo = "crates/redes-app/src/main.rs"
-        Patron = '\.on_press\(\|s: &mut State\| s\.frame_shown\(\)\),'
-        Reemplazo = '.on_press(|s: &mut State| s.fit()),'
+        Archivo = "crates/redes-app/src/ribbon.rs"
+        Patron = 'run: Run::Plain\(\|s\| s\.frame_shown\(\)\),'
+        Reemplazo = 'run: Run::Plain(|s| s.fit()),'
         Prueba = "a_filter_frames_what_it_leaves_in_view"
         Paquete = "redes-app"
         Que = "que «Encuadrar» con filtro encuadre la red entera (F18-21b)"
@@ -6452,6 +6452,78 @@ $mutaciones = @(
         Paquete = "redes-app"
         Prueba = "the_figures_are_all_one_width"
         Que = "las cifras sin tnum: cada digito con su ancho (F18-13)"
+    },
+    @{
+        Nombre = "cinta-pestana-no-cambia"
+        Archivo = "crates/redes-app/src/ribbon.rs"
+        Patron = 'self\.ribbon = Ribbon \{ tab, open: true \};'
+        Reemplazo = 'self.ribbon.open = true;'
+        Paquete = "redes-app"
+        Prueba = "the_ribbon_changes_tab_and_folds"
+        Que = "pulsar una pestana de la cinta no la abre (F18-14)"
+    },
+    @{
+        Nombre = "cinta-no-se-pliega"
+        Archivo = "crates/redes-app/src/ribbon.rs"
+        Patron = 'self\.ribbon\.open = !self\.ribbon\.open;'
+        Reemplazo = 'self.ribbon.open = true;'
+        Paquete = "redes-app"
+        Prueba = "the_ribbon_changes_tab_and_folds"
+        Que = "pulsar la pestana abierta no pliega la cinta (F18-14)"
+    },
+    @{
+        Nombre = "cinta-pestana-de-captura"
+        Archivo = "crates/redes-app/src/ribbon.rs"
+        Patron = '\.find\(\|t\| t\.key\(\)\.strip_prefix\("pestana-"\) == Some\(name\.as_str\(\)\)\)'
+        Reemplazo = '.find(|_| false)'
+        Paquete = "redes-app"
+        Prueba = "the_ribbon_changes_tab_and_folds"
+        Que = "--pestana no abre la pestana pedida en la captura (F18-14)"
+    },
+    @{
+        Nombre = "cinta-boton-en-todas"
+        Archivo = "crates/redes-app/src/ribbon.rs"
+        Patron = 'for a in all\.iter\(\)\.filter\(\|a\| a\.tab == tab\) \{'
+        Reemplazo = 'for a in all.iter() {'
+        Paquete = "redes-app"
+        Prueba = "each_button_is_on_its_tab"
+        Que = "cada pestana muestra los botones de todas (F18-14)"
+    },
+    @{
+        Nombre = "cinta-aprobar-observa"
+        Archivo = "crates/redes-app/src/ribbon.rs"
+        Patron = 'run: Run::Plain\(\|s\| on_selection\(s, \|s, c\| s\.aprobar\(c\)\)\),'
+        Reemplazo = 'run: Run::Plain(|s| on_selection(s, |s, c| s.observar(c))),'
+        Paquete = "redes-app"
+        Prueba = "the_ribbon_reviews_the_selection_as_the_inspector_does"
+        Que = "Aprobar de la cinta no manda el comando del Aprobar del inspector (F18-14)"
+    },
+    @{
+        Nombre = "cinta-planta-isometrica"
+        Archivo = "crates/redes-app/src/ribbon.rs"
+        Patron = 'look_from\(s, -90\.0, 88\.0\);'
+        Reemplazo = 'look_from(s, -55.0, 32.0);'
+        Paquete = "redes-app"
+        Prueba = "the_header_and_the_view_tab_do_what_they_did"
+        Que = "Planta de la cinta mira desde la isometrica (F18-14)"
+    },
+    @{
+        Nombre = "cabecera-validar-no-valida"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = '\.key\("cab-validar"\)\s*\.on_press\(\|s: &mut State\| s\.validar\(\)\)'
+        Reemplazo = '.key("cab-validar").on_press(|_: &mut State| {})'
+        Paquete = "redes-app"
+        Prueba = "the_header_and_the_view_tab_do_what_they_did"
+        Que = "Validar de la cabecera no valida como el de la cinta (F18-14)"
+    },
+    @{
+        Nombre = "barra-aviso-entero"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'if chars\.len\(\) <= STATUS_NOTICE_CHARS \{'
+        Reemplazo = 'if true {'
+        Paquete = "redes-app"
+        Prueba = "a_long_notice_leaves_the_review_state_in_the_status_bar"
+        Que = "la barra escribe la ruta entera del acta y deja fuera el estado de la revision (F18-02f)"
     }
 )
 

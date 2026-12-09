@@ -391,13 +391,7 @@ pub(crate) fn state_filter_row(
             .font(type_::LABEL)
             .color(if on { pal::ink() } else { pal::muted() }),
         )
-        .on_press(move |s: &mut State| {
-            let state = (s.layers.filter.state != Some(state)).then_some(state);
-            s.set_filter(ReviewFilter {
-                state,
-                ..s.layers.filter
-            })
-        })
+        .on_press(move |s: &mut State| s.toggle_state_filter(state))
 }
 /// The families present in `p`, in the order of the registry, with how many objects each has.
 pub(crate) fn families_present(p: &Project) -> Vec<(Family, usize)> {

@@ -58,24 +58,24 @@ Dentro del visor:
 | Girar | Arrastrar con el botón izquierdo |
 | Girar con el teclado | Flechas ← y → (15° alrededor del eje vertical por pulsación), ↑ y ↓ (5° de elevación, entre 2° y 88°), sin modificadores; mientras se escribe en un campo, las flechas son del campo (F18-05). Con `F` (sin modificadores) hace lo que el botón **Foco** (F18-22); son las únicas teclas de la vista: el aviso de **Foco** («rueda para acercar, flechas para girar») dice solo lo que hacen |
 | Revisar un objeto | Clic para seleccionarlo (la cámara no se mueve: se leen sus datos sin perder la vista) y **Foco** o `F` para su **vista de revisión**: un nodo o unidad de planta de cerca en isométrica con los tramos que llegan y salen; un tramo entero desde detrás de su primer extremo, con los pozos de sus dos lados; si «Obras visibles» estaba en «no», pasa a «selección» y el terreno se vuelve translúcido sobre lo enterrado; la elevación sube lo justo para que el borde de la zanja no tape lo enterrado y la etiqueta del objeto, también la de un tramo, siempre se ve (F18-22, F18-22b, D69, docs/11) |
-| Buscar un objeto | `Ctrl K` o el campo **Buscar** arriba del panel izquierdo: lista por código (los que empiezan por lo escrito: «PZ-2» da PZ-201, PZ-202…, en orden natural), por familia («pozo») y por red («agua», «alcantarillado»), hasta 60 resultados; flechas y Enter o clic eligen, `Esc` cierra. Elegir **selecciona** el objeto y lo **encuadra con su vista de revisión**, como **Foco**; si el filtro lo ocultaba, quita el filtro y lo avisa (F18-21); tras elegir, el teclado vuelve a la vista: flechas y `F` (F18-21c) |
-| Filtrar | Panel izquierdo → **Filtro**: Todos, Pendientes, Aprobados u Observados, y una familia de las que tiene el proyecto. Lo que el filtro deja fuera **se oculta** en la vista (pintor y GPU, etiquetas incluidas) y no se puede seleccionar con un clic; la leyenda de la vista dice el filtro y cuántos objetos quedan a la vista. Al activarlo, la cámara encuadra lo que queda y cada objeto lleva su etiqueta aunque esté lejos (F18-21b); lo lejano se marca con un rombo de su color de revisión y la etiqueta nunca sale del lienzo: junto al borde derecho va a la izquierda del objeto (F18-21d). Es solo de la vista: no es un comando ni entra en el journal (F18-01, D74) |
+| Buscar un objeto | `Ctrl K` o el campo **Buscar** de la barra lateral, bajo el nombre del proyecto: lista por código (los que empiezan por lo escrito: «PZ-2» da PZ-201, PZ-202…, en orden natural), por familia («pozo») y por red («agua», «alcantarillado»), hasta 60 resultados; flechas y Enter o clic eligen, `Esc` cierra. Elegir **selecciona** el objeto y lo **encuadra con su vista de revisión**, como **Foco**; si el filtro lo ocultaba, quita el filtro y lo avisa (F18-21); tras elegir, el teclado vuelve a la vista: flechas y `F` (F18-21c) |
+| Filtrar | Cinta → **Revisión** → **Filtro** (aprobados, pendientes, observados y una familia de las que tiene el proyecto), o los tres contadores de la tarjeta **Revisión** de la barra lateral; pulsar otra vez el mismo estado lo quita. Lo que el filtro deja fuera **se oculta** en la vista (pintor y GPU, etiquetas incluidas) y no se puede seleccionar con un clic; la leyenda de la vista dice el filtro y cuántos objetos quedan a la vista. Al activarlo, la cámara encuadra lo que queda y cada objeto lleva su etiqueta aunque esté lejos (F18-21b); lo lejano se marca con un rombo de su color de revisión y la etiqueta nunca sale del lienzo: junto al borde derecho va a la izquierda del objeto (F18-21d). Es solo de la vista: no es un comando ni entra en el journal (F18-01, D74) |
 | Desplazar | Arrastrar con el botón derecho (o central) |
 | Acercar / alejar | Rueda del ratón |
 | Encuadrar todo | Botón **Encuadrar**; con un filtro activo, encuadra lo que el filtro deja a la vista (F18-21b) |
 | Ver por dentro | **Foco**, **Corte** y **Explosión** sobre el objeto seleccionado (docs/11); con un tramo seleccionado, **Corte** lo abre a lo largo; **Girar corte** (o `Alt + rueda`) gira el plano en planta y `Shift + rueda` lo desplaza |
 | Exageración vertical | Botón **Vertical ×N**: ×1, ×2, ×5, ×10 y vuelta a ×1; solo el dibujo, las cotas del inspector y del perfil son las declaradas (F18-04) |
 | Ver lo enterrado | Botón **Rayos X** (o `--rayos-x` al arrancar): solera, fuste y escalera translúcidos (lo dibuja el pintor); **Terreno → Obras visibles** abre el terreno alrededor de la selección o de todas las obras (ver abajo); o apagar la capa Terreno (`--sin-terreno` al arrancar) |
-| Detalle del terreno | Panel izquierdo → **Rendimiento**: automático, bajo, medio o alto (`REDES_DETALLE`) |
-| Aspecto del terreno | Panel izquierdo → **Terreno**: sombreado, luz (azimut y altura), rampa por cota, cotas mínima y máxima, opacidad, obras visibles y su margen (ver abajo) |
-| Vistas fijas | **Planta**, **Isométrica**, botón *Perfil* en el panel izquierdo |
-| Apagar una capa | Panel izquierdo → **Capas**: Terreno, Agua potable, Alcantarillado y Estructuras comunes (las familias `comun.*`: rejas, desarenadores, aforadores, tapas, accesorios…), cada una con cuántos objetos tiene; Nodos (las piezas de los nodos y sus etiquetas; los tramos quedan) y Edificios (F18-13) |
-| Tema oscuro o claro | Panel izquierdo → **Tema**: **Oscuro** o **Claro**; sin elegir, el del sistema; para capturas, `--tema oscuro\|claro`. Los valores del inspector van en cifras tabulares y alineados por el punto decimal; la vista 3D mantiene su fondo oscuro en los dos (F18-13) |
+| Detalle del terreno | Cinta → **Vista** → **Rendimiento**: automático, bajo, medio o alto (`REDES_DETALLE`) |
+| Aspecto del terreno | Cinta → **Terreno** (superficies, sombreado y luz, rampa por cota, ortofoto, curvas de nivel, densidad, vista suavizada y obras visibles; la pestaña se desplaza a los lados si no cabe): sombreado, luz (azimut y altura), rampa por cota, cotas mínima y máxima, opacidad, obras visibles y su margen (ver abajo) |
+| Vistas fijas | Cinta → **Vista** → **Cámara**: **Planta**, **Isométrica**, **Perfil**, **Encuadrar** y **Foco** |
+| Apagar una capa | Barra lateral → **Capas** (clic en la fila; el ojo dice si se ve): Agua potable, Alcantarillado, Estructuras comunes y Terreno (las familias `comun.*`: rejas, desarenadores, aforadores, tapas, accesorios…), cada una con cuántos objetos tiene (el terreno, con sus puntos); cinta → **Vista** → **Capas**: Nodos (las piezas de los nodos y sus etiquetas; los tramos quedan) y Edificios (F18-13, F18-14) |
+| Tema oscuro o claro | Cinta → **Vista** → **Tema**: **Oscuro** o **Claro**; sin elegir, el del sistema; para capturas, `--tema oscuro\|claro`. Los valores del inspector van en cifras tabulares y alineados por el punto decimal; la vista 3D mantiene su fondo oscuro en los dos (F18-13) |
 | Seleccionar un objeto | Clic sobre el pozo o la tubería |
 | Leer su ficha | Panel derecho (**Inspector**) |
-| Aprobar / observar | Botones del inspector cuando hay algo seleccionado |
-| Deshacer / rehacer | Botones **Deshacer** y **Rehacer** de la barra, 20 pasos: observar, cerrar una observación, aprobar, el modelo asignado, la superficie de referencia y cada ajuste del aspecto del terreno. Cada cambio es un comando del proyecto, el mismo que escribe la CLI, y queda en el journal; deshacer devuelve también el journal (D46 P7, F15-14c) |
-| Guardar la revisión | Botón **Guardar** (aparece `Guardar *` si hay cambios). Se guarda en segundo plano: mientras escribe, el botón dice «Guardando…» y la barra «guardando…», y la ventana sigue respondiendo. Lo que se edite mientras tanto queda como «cambios sin guardar»; cerrar la ventana espera a que termine |
+| Aprobar / observar / reabrir | Botones del inspector, o cinta → **Revisión** → **Objeto** (**Aprobar**, **Observar**, **Reabrir**), que hacen lo mismo sobre lo seleccionado; sin selección, la cinta lo dice y no cambia nada (F18-14) |
+| Deshacer / rehacer | Cinta → **Proyecto** → **Archivo**: **Deshacer** y **Rehacer**, 20 pasos: observar, cerrar una observación, aprobar, el modelo asignado, la superficie de referencia y cada ajuste del aspecto del terreno. Cada cambio es un comando del proyecto, el mismo que escribe la CLI, y queda en el journal; deshacer devuelve también el journal (D46 P7, F15-14c) |
+| Guardar la revisión | Cinta → **Proyecto** → **Archivo** → **Guardar** (aparece `Guardar *` si hay cambios). Se guarda en segundo plano: mientras escribe, el botón dice «Guardando…» y la barra «guardando…», y la ventana sigue respondiendo. Lo que se edite mientras tanto queda como «cambios sin guardar»; cerrar la ventana espera a que termine |
 
 ### Vista GPU, pintor y tarjeta gráfica (F21-11)
 
@@ -92,7 +92,7 @@ integrada o ninguna. Antes había que pedirla con `--gpu3d`; ahora es la de siem
   (p. ej. `AMD`, `NVIDIA` o `Microsoft Basic Render` para el adaptador por software) o
   `WGPU_POWER_PREF=low`. Solo hay DX12 (Rune lo fija en Windows); sin tarjeta, DX12 trae WARP, su
   adaptador por software.
-- **Panel Rendimiento** (izquierda, abajo): nombre del adaptador, clase (dedicada, integrada o
+- **Rendimiento** (cinta → **Vista**): nombre del adaptador, clase (dedicada, integrada o
   «sin tarjeta gráfica»), backend y límites (búfer y textura mayores), y el detalle del terreno
   con sus botones **automático / bajo / medio / alto** (también `REDES_DETALLE=automatico|bajo|medio|alto`).
   Bajo dibuja hasta 200 000 triángulos de terreno (3 px de error en pantalla), medio 1 M (1,5 px,
@@ -113,7 +113,7 @@ integrada o ninguna. Antes había que pedirla con `--gpu3d`; ahora es la de siem
 
 El terreno se dibuja con **sombreado** (luz rasante, como el *hillshade* de un mapa) y una
 **rampa de color por cota**. Es solo presentación: no cambia ninguna cota, ni el perfil, ni
-`validar` (D21). Sección **Terreno** del panel izquierdo:
+`validar` (D21). Cinta → pestaña **Terreno**:
 
 - **Sombreado**: encendido o apagado (apagado, el relieve solo se lee por la rampa).
 - **Luz, azimut** (de 15° en 15°, desde el norte en sentido horario) y **Luz, altura** (de 5° en 5°,
@@ -210,23 +210,61 @@ capturas: `--ortofoto si|no`, `--ortofoto-opacidad 0.6`, `--ortofoto-sombreado s
 
 ## 4. La ventana
 
+Desde F18-14 (D84) la ventana sigue el rediseño aprobado (`out/rediseno/principal.png`):
+
 ```
-┌───────────────────────────────────────────────────────────────────────────┐
-│ Redes   <proyecto> · <CRS> · <estado>          Encuadrar  Planta  Isométrica │
-├──────────────┬──────────────────────────────────────────┬─────────────────┤
+┌──────────────┬────────────────────────────────────────────────────────────┐
+│ Redes        │ ● Alcantarillado › Pozo de inspección › PZ-302   Validar  Exportar DXF │
+│ <proyecto>   ├────────────────────────────────────────────────────────────┤
+│ CRS · datum  │ Revisión │ Vista │ Terreno │ Proyecto          (la cinta)   │
+│ [Buscar ⌘K]  │ [Objeto] [Proyecto] [Filtro] [Validación]                  │
+│              ├──────────────────────────────────────────┬─────────────────┤
 │ Revisión     │                                          │ Inspector       │
-│  · aprobados │            vista 3D                      │  código         │
-│  · pendientes│      (terreno + tuberías + pozos)        │  familia/tipo   │
-│  · observados│                                          │  estado         │
-│              │                                          │  geometría      │
-│ Capas        │                                          │  datos de origen│
-│  · terreno   │                                          │  atributos      │
-│  · alcantar. │                                          │                 │
-│  · agua      │                                          │                 │
-├──────────────┴──────────────────────────────────────────┴─────────────────┤
-│ az -55° el 32° d 884 m · 44 objetos · 2000 malla · 20 líneas   revisión… │
-└───────────────────────────────────────────────────────────────────────────┘
+│ ▓▓▓▓░░ 31 %  │            vista 3D                      │  código         │
+│ aprob. pend. │                                          │  familia/tipo   │
+│ observ.      │                                          │  estado …       │
+│ Capas        │                                          │                 │
+│ ● Agua    👁 │                                          │                 │
+│ ● Alcant. 👁 │                                          │                 │
+│ ● Comunes 👁 │                                          │                 │
+│ ● Terreno 👁 ├──────────────────────────────────────────┴─────────────────┤
+│              │ az -55° el 32° d 884 m · 90 objetos …   revisión al día     │
+└──────────────┴────────────────────────────────────────────────────────────┘
 ```
+
+- **Barra lateral**: la marca y el estado del proyecto, su nombre, el CRS y el datum, **Buscar**
+  (`Ctrl K`), la tarjeta **Revisión** (barra de avance y los tres contadores, que filtran) y las
+  **Capas** con su conteo y su ojo.
+- **Cabecera del panel principal**: la ruta de la selección (red › familia › código; sin selección,
+  el nombre del proyecto), lo que encontró la última validación, **Validar** y **Exportar DXF**, que
+  llaman a la misma función que su botón de la cinta.
+- **La cinta** (F18-14, D84), con una pestaña por lo que se quiere hacer; pulsar la pestaña abierta
+  la pliega y pulsarla otra vez la despliega; para capturas, `--pestana revision|vista|terreno|proyecto`:
+
+| Pestaña | Grupo | Acciones |
+|---|---|---|
+| **Revisión** | Objeto | Aprobar, Observar, Reabrir (sobre lo seleccionado, como el inspector) |
+| | Proyecto | Aprobar proyecto |
+| | Filtro | aprobados, pendientes, observados y la familia |
+| | Validación | Validar, el recuento y la lista de hallazgos |
+| **Vista** | Cámara | Planta, Isométrica, Perfil, Encuadrar, Foco |
+| | Inspección | Corte, Girar corte, Vertical ×N, Rayos X, Explosión, Salir del modo |
+| | Capas | Nodos, Edificios |
+| | Tema | Oscuro, Claro |
+| | Rendimiento | adaptador, detalle automático / bajo / medio / alto, piezas |
+| **Terreno** | Superficies, Sombreado y luz, Rampa por cota, Ortofoto, Curvas de nivel, Densidad del levantamiento, Vista suavizada, Obras visibles | los controles de §3 |
+| **Proyecto** | Archivo | Guardar, Deshacer, Rehacer |
+| | Entrega | Reimportar… (y Reimportar aceptando bajas si se negó por bajas) |
+| | Acta | Acta HTML, Acta CSV |
+| | Exportar | DXF, GeoJSON, glTF, Cantidades CSV, Planta DXF, Perfiles DXF |
+
+Cada acción está en un solo sitio de la cinta; cuando además la ofrece otro lugar (el inspector, la
+cabecera, una tecla), los dos llaman a la misma función. La tarjeta con el resultado de la última
+acción (acta, exportación, error) flota arriba a la derecha de la vista, sea cual sea la pestaña
+abierta. La barra de estado acorta por el medio un aviso largo, como la ruta de un acta, con el nombre
+del archivo entero, y «revisión al día» u «hay observaciones» quedan siempre a la vista (F18-02f).
+El árbol de la red (F18-15), la barra de teclas de vidrio (F18-16), el inspector flotante (F18-17),
+el perfil fijo abajo (F18-18) y la luz de rune-light (F18-19, F18-20) llegan en sus tickets.
 
 **Colores:** naranja = alcantarillado; azul = agua potable; verde = objeto seleccionado; rojo =
 objeto con observación. El terreno se colorea por cota y se sombrea por pendiente; la exageración
@@ -250,8 +288,9 @@ soleras que declara en cada extremo, y sus longitudes con su origen: la 3D «de 
 declarados» (o — y por qué), la de planta y, al lado, cada longitud que declara la entrega
 (`datos.longitud_origen`…) con su fuente. Ninguna se corrige; compararlas es de `redes validar`.
 
-**Acciones del proyecto** (F18-02, D78 ratificada por el usuario el 09/12): la sección **Proyecto** del panel
-izquierdo, bajo «Revisión», hace desde la ventana lo que estas órdenes hacen en la CLI, con la
+**Acciones del proyecto** (F18-02, D78 ratificada por el usuario el 09/12; en la cinta desde F18-14):
+**Aprobar proyecto** está en la pestaña **Revisión** y lo demás en la pestaña **Proyecto** de la cinta
+(**Archivo**, **Entrega**, **Acta** y **Exportar**); hacen desde la ventana lo que estas órdenes hacen en la CLI, con la
 misma función del núcleo, el mismo archivo, el mismo código `E_*` y la misma entrada de journal:
 
 | Botón | Orden de la CLI |
@@ -269,7 +308,7 @@ el nombre de la tabla; si no hay diálogo, se escribe junto al proyecto con ese 
 dice; cancelar no escribe nada. Las opciones (`--solo-aprobados`, `--red`, `--crs`, `--curvas`,
 `--terreno`), Blender e IFC siguen en la CLI. Aprobar, reabrir y reimportar se deshacen con
 **Deshacer**; el acta y las exportaciones no cambian el proyecto. Un error sale como
-`E_*: mensaje` en rojo en la tarjeta de la sección y en la barra de estado; tras un acta la tarjeta
+`E_*: mensaje` en rojo en la tarjeta de la acción, arriba a la derecha de la vista, y en la barra de estado; tras un acta la tarjeta
 resume revisión, estado del proyecto, emisión, objetos por estado y observaciones.
 
 **City context:** cuando el proyecto trae `entorno` (calles y manzanas), la capa **Edificios**
@@ -1011,7 +1050,7 @@ hallazgo que cae a lo largo de un tramo lleva además su abscisa en una línea a
 `informativo` no es un incumplimiento: la regla se cumple, pero de un modo que conviene saber. La separación busca los pares cercanos
 con una rejilla (no compara todos los tramos entre sí).
 
-En la app, el panel izquierdo tiene **Validación → Validar**: muestra el recuento y la lista de
+En la app, **Validar** está en la cabecera del panel principal y en la cinta → **Revisión** → **Validación** (los dos hacen lo mismo): muestra el recuento y la lista de
 hallazgos (✕ grave, ▲ aviso, i informativo, ? sin dato; los sin dato, agrupados por regla); un clic
 selecciona el objeto y lleva la cámara a la ubicación, más cerca cuanto más pequeño es lo implicado,
 y rodea el punto del hallazgo con un **anillo magenta** a la altura del objeto (sobre la vista, con

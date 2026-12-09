@@ -146,9 +146,6 @@ pub mod pal {
     use super::now;
     use rune::Color;
 
-    pub fn page() -> Color {
-        now().page
-    }
     pub fn panel() -> Color {
         now().panel
     }
@@ -260,7 +257,7 @@ mod tests {
             "dark page, light page"
         );
         wear(light);
-        assert_eq!(pal::page(), light.page);
+        assert_eq!(pal::panel(), light.panel);
         wear(dark);
         assert_eq!(pal::ink(), dark.ink);
     }

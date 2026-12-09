@@ -155,6 +155,7 @@ mod tests {
     use rune::{Env, Runtime};
 
     fn pulsa(rt: &mut Runtime<State>, clave: &str) {
+        crate::ribbon::testing::open_tab_holding(rt, clave);
         // Pausa entre pulsaciones: varias seguidas cuentan como multiclic y la cuarta se pierde.
         rt.frame(1.0);
         rt.frame(1.0 / 60.0);

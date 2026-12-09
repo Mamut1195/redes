@@ -34,6 +34,7 @@ mod perfil_panel;
 mod piece_labels;
 mod project_actions;
 mod review_view;
+mod ribbon;
 mod saving;
 #[cfg(test)]
 #[path = "../../redes-core/src/scratch.rs"]
@@ -41,6 +42,7 @@ mod scratch;
 mod search;
 mod section_view;
 mod sheet_link;
+mod sidebar;
 mod snapshot_scenes;
 mod surface_gpu;
 mod surfaces_panel;
@@ -171,6 +173,8 @@ struct State {
     actions: project_actions::Actions,
     /// The theme chosen in the window or with `--tema`; without one, the system's (F18-13).
     theme: Option<look::Theme>,
+    /// The open tab of the ribbon (F18-14, D84).
+    ribbon: ribbon::Ribbon,
 }
 
 /// What the works window depends on.
@@ -265,7 +269,7 @@ impl State {
         let mut cam = Camera::default();
         // Coherente con `canvas_rect` inicial: si no, el primer frame (y cualquier `--snap`)
         // sale con el aspecto de la ventana y el modelo estirado.
-        cam.viewport = [742.0, 714.0];
+        cam.viewport = [FIRST_CANVAS_GUESS[2], FIRST_CANVAS_GUESS[3]];
         cam.fit(&project);
         if let Some(t) = &project.terrain
             && t.tris.len() <= TERRAIN_BUILT_IN_PLACE
@@ -299,7 +303,7 @@ impl State {
             layers: Layers::default(),
             sel: None,
             cursor: [0.0, 0.0],
-            viewport: [742.0, 714.0],
+            viewport: [FIRST_CANVAS_GUESS[2], FIRST_CANVAS_GUESS[3]],
             fitted: false,
             path,
             dirty: false,
@@ -319,9 +323,7 @@ impl State {
             aviso: error_carga,
             geom: Arc::new(Mutex::new(geometry)),
             clave_malla: None,
-            // Estimación para el primer frame (el layout aún no ha corrido): 1280×800 con los
-            // paneles de 214 y 292 pt. `on_layout` la sustituye por el rectángulo real.
-            canvas_rect: [230.0, 51.0, 742.0, 714.0],
+            canvas_rect: FIRST_CANVAS_GUESS,
             modelos: modelos::Cache::default(),
             piezas: Default::default(),
             bib: None,
@@ -346,6 +348,7 @@ impl State {
             family_pick: Default::default(),
             actions: Default::default(),
             theme: look::Theme::from_args(rune::extra_args()),
+            ribbon: ribbon::Ribbon::from_args(rune::extra_args()),
         };
         estado.terrain_heights = estado.project.terrain.as_ref().map(terrain_height_range);
         estado.terrain_look =
@@ -1590,25 +1593,53 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
     look::wear(look);
     let kit = rune_kit::Kit::neutral(look.theme == look::Theme::Dark);
     let mut layer = Vec::new();
-    let window = col()
+    let window = row()
         .w_full()
         .h_full()
-        // Con el pase 3D, el fondo lo pone el compositor: si el contenedor pintara, taparía el
-        // modelo antes de que se dibujara la interfaz.
+        // With the 3D pass the compositor paints first: a fill here would hide the model, so each
+        // panel paints its own and the view is left clear.
         .fill(if s.draws_on_gpu() {
             TRANSPARENT
         } else {
-            pal::page()
+            look.page
         })
-        .child(header(s))
+        .child(sidebar::sidebar(s, &kit, &mut layer))
+        .child(main_frame(s, &kit, &mut layer));
+    rune_kit::root(window, layer)
+}
+
+/// Where the canvas is before the first layout (1280 × 800, the «Revisión» tab open): right of
+/// the sidebar, under the frame's header and the ribbon, left of the inspector. `on_layout` replaces it with the real one.
+const FIRST_CANVAS_GUESS: [f32; 4] = [296.0, 197.75, 684.0, 567.25];
+/// The page left around the main frame.
+const FRAME_INSET: f32 = 8.0;
+const FRAME_RADIUS: f32 = 14.0;
+
+fn page_strip() -> El {
+    el().fill(look::now().page)
+}
+
+/// `inner` with rounded `corners` over the page, so no corner shows the 3D pass beneath.
+fn on_the_page(inner: El, corners: [f32; 4]) -> El {
+    page_strip().w_full().child(inner.corners(corners))
+}
+
+/// The main frame (F18-14): the path to the selection with the header's actions, the ribbon, the
+/// view with the inspector, the profile when open and the status bar.
+fn main_frame(s: &State, kit: &rune_kit::Kit, layer: &mut Vec<El>) -> El {
+    let r = FRAME_RADIUS;
+    let frame = col()
+        .key("marco")
+        .grow(1.0)
+        .h_full()
+        .min_w(0.0)
+        .child(on_the_page(frame_header(s), [r, r, 0.0, 0.0]))
+        .child(ribbon::ribbon(s, kit, layer))
         .child(
             row()
                 .w_full()
                 .grow(1.0)
                 .min_h(0.0)
-                .padding(8.0)
-                .gap(8.0)
-                .child(left_panel(s, &kit, &mut layer))
                 .child(viewport(s))
                 .child(inspector::panel(s)),
         )
@@ -1617,8 +1648,119 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .as_ref()
                 .map(|pf| perfil_panel::panel(pf, &s.hidden_surfaces)),
         )
-        .child(status_bar(s));
-    rune_kit::root(window, layer)
+        .child(on_the_page(status_bar(s), [0.0, 0.0, r, r]));
+    col()
+        .grow(1.0)
+        .h_full()
+        .min_w(0.0)
+        .child(page_strip().w_full().h(FRAME_INSET))
+        .child(
+            row()
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .child(frame)
+                .child(page_strip().w(FRAME_INSET).h_full()),
+        )
+        .child(page_strip().w_full().h(FRAME_INSET))
+}
+
+fn selected_family(s: &State) -> Option<String> {
+    let code = s.sel.as_deref()?;
+    s.project
+        .node_by_code(code)
+        .map(|n| n.family.clone())
+        .or_else(|| s.project.link_by_code(code).map(|l| l.family.clone()))
+}
+
+/// Network › family › code of the selection, or the project's name with nothing selected.
+fn breadcrumb(s: &State) -> El {
+    let lk = look::now();
+    let crumb = |t: &str| {
+        text(t.to_string())
+            .font(look::sans(13.0, 500.0))
+            .color(lk.muted)
+    };
+    let sep = || text("›").font(look::sans(13.0, 500.0)).color(lk.faint);
+    let path = row().key("ruta").gap(9.0).items_center().min_w(0.0);
+    match (selected_family(s), s.sel.as_deref()) {
+        (Some(family_key), Some(code)) => {
+            let network = NetworkLayer::of(&family_key);
+            path.child(
+                el().size(8.0, 8.0)
+                    .radius(4.0)
+                    .fill(network_colour(network)),
+            )
+            .child(crumb(network.label()))
+            .child(sep())
+            .child(crumb(family_label(&family_key)))
+            .child(sep())
+            .child(
+                text(code.to_string())
+                    .key("ruta-codigo")
+                    .font(look::mono(13.0, 600.0))
+                    .color(lk.ink),
+            )
+        }
+        _ => path.child(
+            text(s.project.name.clone())
+                .font(look::sans(13.0, 600.0))
+                .color(lk.ink)
+                .truncate(),
+        ),
+    }
+}
+
+/// What the last validation found, beside the header's «Validar».
+fn validation_chip(s: &State) -> Option<El> {
+    let report = s.validacion.informe.as_ref()?;
+    let lk = look::now();
+    let fails = report.incumplen();
+    let c = if fails > 0 { lk.pending } else { lk.approved };
+    Some(
+        row()
+            .key("cab-validacion")
+            .h(28.0)
+            .px(10.0)
+            .gap(7.0)
+            .items_center()
+            .radius(8.0)
+            .fill(c.alpha(0.12))
+            .border(1.0, c.alpha(0.3))
+            .child(
+                text(format!(
+                    "Validación · {fails} incumplen · {} sin dato",
+                    report.no_evaluables()
+                ))
+                .font(look::figures(12.0, 560.0))
+                .color(c),
+            ),
+    )
+}
+
+/// The frame's header: the breadcrumb, and «Validar» and «Exportar DXF» as the prototype has them,
+/// each calling what its ribbon button calls.
+fn frame_header(s: &State) -> El {
+    let lk = look::now();
+    row()
+        .key("cabecera")
+        .w_full()
+        .h(52.0)
+        .px(18.0)
+        .gap(9.0)
+        .items_center()
+        .fill(lk.panel)
+        .child(breadcrumb(s))
+        .child(el().grow(1.0))
+        .children(validation_chip(s))
+        .child(
+            button("Validar")
+                .key("cab-validar")
+                .on_press(|s: &mut State| s.validar()),
+        )
+        .child(button("Exportar DXF").key("cab-exportar-dxf").on_press_tx(
+            |s: &mut State, tx: &mut Tx| s.ask_where(project_actions::Output::Dxf, tx),
+        ))
 }
 
 const TRANSPARENT: Color = Color {
@@ -1834,136 +1976,11 @@ fn viewport(s: &State) -> El {
         .child(label_layer(s).children(validacion::marker(s)))
         .children(view_legend(s))
         .children(s.no_gpu_warning().map(no_gpu_banner))
-}
-
-/// The left panel: review counts, layers, legend, cameras and the validation, terrain and
-/// performance sections.
-fn left_panel(s: &State, kit: &rune_kit::Kit, layer: &mut Vec<El>) -> El {
-    let left = col()
-        .w(214.0)
-        .h_full()
-        .padding(10.0)
-        .gap(3.0)
-        .fill(pal::panel())
-        .scroll(ScrollSpec {
-            stick_bottom: false,
-        });
-    let left = left
-        .child(search::search_box(s, kit, layer))
-        .child(el().h(4.0));
-    let left = review_counts(s, left)
-        .child(search::family_picker(s, kit, layer))
-        .child(el().h(4.0))
-        .child(project_actions::section(s))
-        .child(el().h(4.0))
-        .child(text("Capas").font(type_::TITLE).color(pal::ink()))
-        .child(layer_chips(s))
-        .child(el().h(4.0))
-        .child(text("Leyenda").font(type_::TITLE).color(pal::ink()));
-    let left = network_legend(s, left)
-        .child(el().h(4.0))
-        .child(text("Cámaras").font(type_::TITLE).color(pal::ink()));
-    camera_chips(left)
-        .child(el().h(4.0))
-        .child(validacion::seccion(s))
-        .child(el().h(4.0))
-        .child(terrain_section(s))
-        .child(el().h(4.0))
-        .child(performance_section(s))
-        .child(el().h(4.0))
-        .child(text("Tema").font(type_::TITLE).color(pal::ink()))
-        .child(theme_chips())
-}
-
-/// The review counts; pressing one filters the view by that state and pressing it again shows
-/// every state (F18-01).
-fn review_counts(s: &State, left: El) -> El {
-    let (pend, ok, obs) = s.project.revision_counts();
-    let count = |n: usize, colour: Color, state: EstadoObjeto, label: &'static str| {
-        search::state_filter_row(s, state, n, colour, label)
-    };
-    left.child(text("Revisión").font(type_::TITLE).color(pal::ink()))
-        .child(count(
-            ok,
-            pal::approved(),
-            EstadoObjeto::Aprobado,
-            "aprobados",
-        ))
-        .child(count(
-            pend,
-            pal::pending(),
-            EstadoObjeto::Pendiente,
-            "pendientes",
-        ))
-        .child(count(
-            obs,
-            pal::observed(),
-            EstadoObjeto::Observado,
-            "observados",
-        ))
-}
-
-/// Dark or light (F18-13); the 3D view keeps its dark stage in both, as in the prototype.
-fn theme_chips() -> El {
-    let worn = look::now().theme;
-    let mut chips = row().gap(4.0);
-    for theme in [look::Theme::Dark, look::Theme::Light] {
-        chips = chips.child(
-            chip(theme.label(), worn == theme)
-                .key(theme_key(theme))
-                .on_press(move |s: &mut State| s.choose_theme(theme)),
-        );
-    }
-    chips
-}
-
-fn theme_key(theme: look::Theme) -> &'static str {
-    match theme {
-        look::Theme::Dark => "btn-tema-oscuro",
-        look::Theme::Light => "btn-tema-claro",
-    }
-}
-
-fn layer_chips(s: &State) -> El {
-    col()
-        .gap(4.0)
-        .child(chip("Terreno", s.layers.terreno).on_press(|s: &mut State| {
-            s.layers.terreno = !s.layers.terreno;
-            s.rebuild();
+        .children(s.actions.outcome.as_ref().map(|o| {
+            el().pin(None, Some(10.0), Some(10.0), None)
+                .w(320.0)
+                .child(project_actions::outcome_card(o))
         }))
-        .children(network_layer_chips(s))
-        .child(
-            chip("Nodos", s.layers.nodos)
-                .key("btn-nodos")
-                .on_press(|s: &mut State| {
-                    s.layers.nodos = !s.layers.nodos;
-                    s.rebuild();
-                }),
-        )
-        .child(
-            chip("Edificios", s.layers.edificios)
-                .key("btn-edificios")
-                .on_press(|s: &mut State| {
-                    s.layers.edificios = !s.layers.edificios;
-                    s.rebuild();
-                }),
-        )
-}
-
-/// The layers of the three networks, each with how many objects it holds (F18-13).
-fn network_layer_chips(s: &State) -> Vec<El> {
-    let counts = network_counts(&s.project);
-    NetworkLayer::ALL
-        .into_iter()
-        .map(|network| {
-            chip(
-                &format!("{} · {}", network.label(), counts[network as usize]),
-                network_on(s.layers, network),
-            )
-            .key(network_key(network))
-            .on_press(move |s: &mut State| s.toggle_network(network))
-        })
-        .collect()
 }
 
 fn network_on(layers: Layers, network: NetworkLayer) -> bool {
@@ -1989,193 +2006,6 @@ fn network_colour(network: NetworkLayer) -> Color {
         NetworkLayer::Sewer => lk.sewer,
         NetworkLayer::Shared => lk.shared,
     }
-}
-
-/// The legend uses shape and text, not only colour: it reads without telling hues apart.
-fn network_legend(s: &State, mut left: El) -> El {
-    let counts = network_counts(&s.project);
-    for (glifo, nombre, n, col) in [
-        (
-            "●",
-            "Alcantarillado",
-            counts[NetworkLayer::Sewer as usize],
-            pal::sewer(),
-        ),
-        (
-            "◆",
-            "Agua potable",
-            counts[NetworkLayer::Water as usize],
-            pal::water(),
-        ),
-        (
-            "■",
-            "Estructuras comunes",
-            counts[NetworkLayer::Shared as usize],
-            network_colour(NetworkLayer::Shared),
-        ),
-        (
-            "◇",
-            "Aprobado",
-            s.project.revision_counts().1,
-            pal::approved(),
-        ),
-        (
-            "○",
-            "Pendiente",
-            s.project.revision_counts().0,
-            pal::pending(),
-        ),
-        (
-            "✕",
-            "Observado",
-            s.project.revision_counts().2,
-            pal::observed(),
-        ),
-    ] {
-        left = left.child(
-            row()
-                .gap(6.0)
-                .items_center()
-                .child(text(glifo).font(type_::TITLE).color(col))
-                .child(
-                    text(format!("{nombre} · {n}"))
-                        .font(type_::LABEL)
-                        .color(pal::muted()),
-                ),
-        );
-    }
-    left
-}
-
-fn camera_chips(mut left: El) -> El {
-    for (label, az, ev) in [
-        // Azimut -90: se mira desde el sur, así que el norte queda arriba y el este a la derecha.
-        ("Planta", -90.0f32, 88.0f32),
-        ("Isométrica", -55.0, 32.0),
-        ("Perfil", -90.0, 4.0),
-    ] {
-        left = left.child(chip(label, false).on_press(move |s: &mut State| {
-            s.cam.azimuth = az;
-            s.cam.elevation = ev;
-            s.rebuild();
-        }));
-    }
-    left
-}
-
-/// A header button that shows ` *` while its mode is on.
-fn mode_label(name: &str, on: bool) -> String {
-    if on {
-        format!("{name} *")
-    } else {
-        name.to_string()
-    }
-}
-
-/// The top bar: project, save, framing and the inspection modes.
-fn header(s: &State) -> El {
-    let title = row()
-        .w_full()
-        .padding(8.0)
-        .gap(8.0)
-        .items_center()
-        .fill(pal::panel())
-        .child(text("Redes").font(type_::TITLE).color(pal::ink()))
-        .child(
-            text(s.project.name.clone())
-                .font(type_::LABEL)
-                .color(pal::muted()),
-        )
-        .child(
-            text(format!(
-                "· {} · {}",
-                crs_label(&s.project),
-                s.project.estado.key()
-            ))
-            .font(type_::LABEL)
-            .color(pal::muted()),
-        )
-        .child(el().grow(1.0));
-    camera_buttons(s, title)
-        .child(
-            button(&mode_label("Corte", s.opts.section.is_some()))
-                .key("btn-corte")
-                .on_press(|s: &mut State| s.toggle_section()),
-        )
-        .child(
-            button("Girar corte")
-                .key("btn-corte-girar")
-                .on_press(|s: &mut State| s.turn_section(section_view::TURN_STEP_DEG)),
-        )
-        .child(
-            button(&format!(
-                "Vertical {}",
-                section_view::exaggeration_text(s.cam.z_scale)
-            ))
-            .key("btn-exageracion")
-            .on_press(|s: &mut State| s.cycle_exaggeration()),
-        )
-        .child(
-            button(&mode_label("Rayos X", s.opts.rayos_x))
-                .key("btn-rayos-x")
-                .on_press(|s: &mut State| s.alternar_rayos_x()),
-        )
-        .child(
-            button(&mode_label("Explosión", s.opts.explosion > 0.0))
-                .key("btn-explosion")
-                .on_press(|s: &mut State| s.alternar_explosion()),
-        )
-        .child(
-            button("Salir")
-                .key("btn-salir")
-                .on_press(|s: &mut State| s.salir_modo()),
-        )
-        .child(
-            button("Deshacer")
-                .key("btn-deshacer")
-                .on_press(|s: &mut State| s.deshacer()),
-        )
-        .child(
-            button("Rehacer")
-                .key("btn-rehacer")
-                .on_press(|s: &mut State| s.rehacer()),
-        )
-}
-
-fn camera_buttons(s: &State, bar: El) -> El {
-    bar.child(
-        button(save_label(s))
-            .key("btn-guardar")
-            .on_press(|s: &mut State| s.save()),
-    )
-    .child(
-        button("Encuadrar")
-            .key("btn-encuadrar")
-            .on_press(|s: &mut State| s.frame_shown()),
-    )
-    .child(
-        button("Planta")
-            .key("btn-planta")
-            .on_press(|s: &mut State| {
-                s.cam.azimuth = -90.0;
-                s.cam.elevation = 88.0;
-                s.rebuild();
-            }),
-    )
-    .child(
-        button("Isométrica")
-            .key("btn-iso")
-            .on_press(|s: &mut State| {
-                s.cam.azimuth = -55.0;
-                s.cam.elevation = 32.0;
-                s.rebuild();
-            }),
-    )
-    .child(
-        button("Foco")
-            .key("btn-foco")
-            .on_press(|s: &mut State| s.enfocar()),
-    )
 }
 
 /// The inspection modes in use, for the status bar.
@@ -2230,15 +2060,18 @@ fn status_bar(s: &State) -> El {
                 .color(pal::approved()),
         )
         .child(
-            text(
+            text(status_notice(
                 s.aviso_gpu
-                    .clone()
-                    .or_else(|| s.aviso_modelos.clone())
-                    .or_else(|| s.aviso.clone())
+                    .as_deref()
+                    .or(s.aviso_modelos.as_deref())
+                    .or(s.aviso.as_deref())
                     .unwrap_or_default(),
-            )
+            ))
+            .key("barra-aviso")
             .font(type_::LABEL)
-            .color(pal::muted()),
+            .color(pal::muted())
+            .min_w(0.0)
+            .truncate(),
         )
         .child(
             text(unsaved_label(s))
@@ -2251,6 +2084,7 @@ fn status_bar(s: &State) -> El {
             } else {
                 "revisión al día"
             })
+            .key("barra-revision")
             .font(type_::LABEL)
             .color(if observed {
                 pal::observed()
@@ -2473,29 +2307,47 @@ fn stepper(label: &str, value: String, key: &'static str, step: fn(&mut State, f
         )
 }
 
-/// «Terreno»: shading, the light and the hypsometric ramp (F21-01). Presentation only (D21).
-fn terrain_section(s: &State) -> El {
+/// The width of a group of the «Terreno» tab: its steppers line up inside it.
+const TERRAIN_GROUP_W: f32 = 196.0;
+
+fn terrain_group(body: El) -> El {
+    col().w(TERRAIN_GROUP_W).gap(3.0).child(body)
+}
+
+/// The groups of the ribbon's «Terreno» tab (F18-14): what was the «Terreno» section of the left
+/// panel, presentation only (F21-01…F21-09, D21).
+fn terrain_groups() -> Vec<(&'static str, ribbon::Rich)> {
+    vec![
+        ("Superficies", |s, _, _| {
+            surfaces_panel::section(s).map(terrain_group)
+        }),
+        ("Sombreado y luz", |s, _, _| {
+            Some(terrain_group(shading_controls(s)))
+        }),
+        ("Rampa por cota", |s, _, _| {
+            Some(terrain_group(ramp_controls(s)))
+        }),
+        ("Ortofoto", |s, _, _| photo_controls(s).map(terrain_group)),
+        ("Curvas de nivel", |s, _, _| {
+            Some(terrain_group(contour_controls(s)))
+        }),
+        ("Densidad del levantamiento", |s, _, _| {
+            Some(terrain_group(density_controls(s)))
+        }),
+        ("Vista suavizada", |s, _, _| {
+            Some(terrain_group(smoothing_controls(s)))
+        }),
+        ("Obras visibles", |s, _, _| {
+            Some(terrain_group(works_controls(s)))
+        }),
+    ]
+}
+
+/// The hillshade and where its light comes from (F21-01).
+fn shading_controls(s: &State) -> El {
     let look = s.terrain_look;
-    let heights = s.terrain_heights.unwrap_or((0.0, 1.0));
-    let (lo, hi) = look.ramp_range(heights);
-    let mut ramps = col().gap(3.0);
-    for pair in Ramp::ALL.chunks(2) {
-        let mut line = row().gap(3.0);
-        for &ramp in pair {
-            line = line.child(
-                chip(ramp.label(), look.ramp == ramp)
-                    .key(format!("rampa-{}", ramp.name()))
-                    .on_press(move |s: &mut State| s.change_terrain_look(|l, _| l.ramp = ramp)),
-            );
-        }
-        ramps = ramps.child(line);
-    }
-    let height_text =
-        |v: f64, own: Option<f64>| format!("{v:.1} m{}", if own.is_some() { "" } else { " ·auto" });
-    let mut section = col()
+    col()
         .gap(4.0)
-        .child(text("Terreno").font(type_::TITLE).color(pal::ink()))
-        .children(surfaces_panel::section(s))
         .child(
             chip("Sombreado", look.shading)
                 .key("btn-sombreado")
@@ -2513,12 +2365,28 @@ fn terrain_section(s: &State) -> El {
             "luz-altura",
             |s, d| s.change_terrain_look(|l, _| l.light_altitude_deg += 5.0 * d),
         ))
-        .child(
-            text("Rampa por cota")
-                .font(type_::LABEL)
-                .color(pal::muted()),
-        )
-        .child(ramps);
+}
+
+/// The hypsometric ramp: which, between which heights and how opaque (F21-01).
+fn ramp_controls(s: &State) -> El {
+    let look = s.terrain_look;
+    let heights = s.terrain_heights.unwrap_or((0.0, 1.0));
+    let (lo, hi) = look.ramp_range(heights);
+    let mut ramps = col().gap(3.0);
+    for pair in Ramp::ALL.chunks(2) {
+        let mut line = row().gap(3.0);
+        for &ramp in pair {
+            line = line.child(
+                chip(ramp.label(), look.ramp == ramp)
+                    .key(format!("rampa-{}", ramp.name()))
+                    .on_press(move |s: &mut State| s.change_terrain_look(|l, _| l.ramp = ramp)),
+            );
+        }
+        ramps = ramps.child(line);
+    }
+    let height_text =
+        |v: f64, own: Option<f64>| format!("{v:.1} m{}", if own.is_some() { "" } else { " ·auto" });
+    let mut section = col().gap(4.0).child(ramps);
     if look.ramp != Ramp::None {
         section = section
             .child(stepper(
@@ -2563,40 +2431,26 @@ fn terrain_section(s: &State) -> El {
         }
     }
     section
-        .children(photo_controls(s))
-        .child(contour_controls(s))
-        .child(density_controls(s))
-        .child(smoothing_controls(s))
-        .child(works_controls(s))
 }
 
 /// «Vista suavizada» (F21-05): the near tiles of a sparse survey drawn smoother, only in the GPU
 /// view and labelled. Presentation only: no height, profile or output reads it (D4, D21).
 fn smoothing_controls(s: &State) -> El {
     let on = s.terrain_look.smoothing;
-    let mut controls = col()
-        .gap(3.0)
-        .child(
-            text("Vista suavizada")
-                .font(type_::LABEL)
-                .color(pal::muted()),
-        )
-        .child(
-            row()
-                .gap(3.0)
-                .child(
-                    chip("No", !on)
-                        .key("suavizado-no")
-                        .on_press(|s: &mut State| {
-                            s.change_terrain_look(|l, _| l.smoothing = false)
-                        }),
-                )
-                .child(
-                    chip("Sí", on)
-                        .key("suavizado-si")
-                        .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.smoothing = true)),
-                ),
-        );
+    let mut controls = col().gap(3.0).child(
+        row()
+            .gap(3.0)
+            .child(
+                chip("No", !on)
+                    .key("suavizado-no")
+                    .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.smoothing = false)),
+            )
+            .child(
+                chip("Sí", on)
+                    .key("suavizado-si")
+                    .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.smoothing = true)),
+            ),
+    );
     if on {
         controls = controls.child(
             text(smoothing_note(s))
@@ -2628,9 +2482,7 @@ fn smoothing_note(s: &State) -> String {
 fn photo_controls(s: &State) -> Option<El> {
     let photo = s.project.ortofoto.as_ref()?;
     let settings = s.terrain_look.photo;
-    let mut controls = col()
-        .gap(3.0)
-        .child(text("Ortofoto").font(type_::LABEL).color(pal::muted()));
+    let mut controls = col().gap(3.0);
     if let Some(problem) = &photo.problem {
         return Some(
             controls.child(
@@ -2689,31 +2541,22 @@ fn photo_controls(s: &State) -> Option<El> {
 /// zones with few points (F21-04). It marks, never fills or smooths (D4, D21).
 fn density_controls(s: &State) -> El {
     let d = s.terrain_look.density;
-    let mut controls = col()
-        .gap(3.0)
-        .child(
-            text("Densidad del levantamiento")
-                .font(type_::LABEL)
-                .color(pal::muted()),
-        )
-        .child(
-            row()
-                .gap(3.0)
-                .child(
-                    chip("No", !d.shown)
-                        .key("densidad-no")
-                        .on_press(|s: &mut State| {
-                            s.change_terrain_look(|l, _| l.density.shown = false)
-                        }),
-                )
-                .child(
-                    chip("Sí", d.shown)
-                        .key("densidad-si")
-                        .on_press(|s: &mut State| {
-                            s.change_terrain_look(|l, _| l.density.shown = true)
-                        }),
-                ),
-        );
+    let mut controls = col().gap(3.0).child(
+        row()
+            .gap(3.0)
+            .child(
+                chip("No", !d.shown)
+                    .key("densidad-no")
+                    .on_press(|s: &mut State| {
+                        s.change_terrain_look(|l, _| l.density.shown = false)
+                    }),
+            )
+            .child(
+                chip("Sí", d.shown)
+                    .key("densidad-si")
+                    .on_press(|s: &mut State| s.change_terrain_look(|l, _| l.density.shown = true)),
+            ),
+    );
     if d.shown {
         controls = controls.child(stepper(
             "Lado máximo",
@@ -2737,31 +2580,24 @@ fn density_controls(s: &State) -> El {
 /// (F21-02). Presentation only (D21).
 fn contour_controls(s: &State) -> El {
     let c = s.terrain_look.contours;
-    let mut controls = col()
-        .gap(3.0)
-        .child(
-            text("Curvas de nivel")
-                .font(type_::LABEL)
-                .color(pal::muted()),
-        )
-        .child(
-            row()
-                .gap(3.0)
-                .child(
-                    chip("No", !c.shown)
-                        .key("curvas-no")
-                        .on_press(|s: &mut State| {
-                            s.change_terrain_look(|l, _| l.contours.shown = false)
-                        }),
-                )
-                .child(
-                    chip("Sí", c.shown)
-                        .key("curvas-si")
-                        .on_press(|s: &mut State| {
-                            s.change_terrain_look(|l, _| l.contours.shown = true)
-                        }),
-                ),
-        );
+    let mut controls = col().gap(3.0).child(
+        row()
+            .gap(3.0)
+            .child(
+                chip("No", !c.shown)
+                    .key("curvas-no")
+                    .on_press(|s: &mut State| {
+                        s.change_terrain_look(|l, _| l.contours.shown = false)
+                    }),
+            )
+            .child(
+                chip("Sí", c.shown)
+                    .key("curvas-si")
+                    .on_press(|s: &mut State| {
+                        s.change_terrain_look(|l, _| l.contours.shown = true)
+                    }),
+            ),
+    );
     if c.shown {
         controls = controls
             .child(stepper(
@@ -2814,14 +2650,7 @@ fn works_controls(s: &State) -> El {
                 .on_press(move |s: &mut State| s.choose_works_visible(scope)),
         );
     }
-    let mut controls = col()
-        .gap(3.0)
-        .child(
-            text("Obras visibles")
-                .font(type_::LABEL)
-                .color(pal::muted()),
-        )
-        .child(scopes);
+    let mut controls = col().gap(3.0).child(scopes);
     if s.works_visible != WorksVisible::None {
         let mut styles = row().gap(3.0);
         for style in WorksStyle::ALL {
@@ -3019,16 +2848,13 @@ fn ramp_legend(s: &State) -> Option<El> {
 
 /// «Rendimiento»: the adapter that draws and the terrain detail, with the manual override.
 fn performance_section(s: &State) -> El {
-    let mut section = col()
-        .gap(4.0)
-        .child(text("Rendimiento").font(type_::TITLE).color(pal::ink()))
-        .child(
-            text(s.adapter.line())
-                .key("rendimiento-gpu")
-                .font(type_::LABEL)
-                .color(pal::muted())
-                .wrap(),
-        );
+    let mut section = col().w(260.0).gap(4.0).child(
+        text(s.adapter.line())
+            .key("rendimiento-gpu")
+            .font(type_::LABEL)
+            .color(pal::muted())
+            .wrap(),
+    );
     if !s.gpu3d {
         return section;
     }
@@ -3102,6 +2928,24 @@ fn save_label(s: &State) -> &'static str {
     } else {
         "Guardar"
     }
+}
+
+/// The longest notice the status bar writes whole, in characters.
+const STATUS_NOTICE_CHARS: usize = 72;
+
+/// A notice for the status bar, shortened in its middle when long: the end, where an acta's path
+/// has its file name, stays whole, and the review's state keeps its place (F18-02f).
+fn status_notice(notice: &str) -> String {
+    let chars: Vec<char> = notice.chars().collect();
+    if chars.len() <= STATUS_NOTICE_CHARS {
+        return notice.to_string();
+    }
+    let head = STATUS_NOTICE_CHARS / 3;
+    let tail = STATUS_NOTICE_CHARS - head - 1;
+    let mut short: String = chars[..head].iter().collect();
+    short.push('…');
+    short.extend(&chars[chars.len() - tail..]);
+    short
 }
 
 fn unsaved_label(s: &State) -> &'static str {
@@ -3936,8 +3780,7 @@ mod tests {
             },
         );
         rt.frame(0.0);
-        let (x, y) = rt
-            .find("btn-foco")
+        let (x, y) = crate::ribbon::testing::find(&mut rt, "btn-foco")
             .expect("el botón Foco debe estar montado");
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
@@ -4059,7 +3902,8 @@ mod tests {
             "mover la cámara no debe regenerar la malla"
         );
 
-        let (x, y) = rt.find("btn-edificios").expect("chip Edificios montado");
+        let (x, y) =
+            crate::ribbon::testing::find(&mut rt, "btn-edificios").expect("chip Edificios montado");
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
         rt.frame(1.0 / 60.0);
@@ -4116,8 +3960,7 @@ mod tests {
             },
         );
         rt.frame(0.0);
-        let (x, y) = rt
-            .find("btn-corte")
+        let (x, y) = crate::ribbon::testing::find(&mut rt, "btn-corte")
             .expect("el botón Corte debe estar montado");
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
@@ -4145,8 +3988,7 @@ mod tests {
             },
         );
         rt.frame(0.0);
-        let (x, y) = rt
-            .find("btn-explosion")
+        let (x, y) = crate::ribbon::testing::find(&mut rt, "btn-explosion")
             .expect("el botón Explosión debe estar montado");
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
@@ -4173,7 +4015,10 @@ mod tests {
         );
         rt.frame(0.0);
         // El inspector sí está montado: la revisión sigue disponible.
-        assert!(rt.find("btn-deshacer").is_some(), "Deshacer montado");
+        assert!(
+            crate::ribbon::testing::find(&mut rt, "btn-deshacer").is_some(),
+            "Deshacer montado"
+        );
         for clave in [
             "btn-dn-menos",
             "btn-dn-mas",
@@ -4207,11 +4052,11 @@ mod tests {
             },
         );
         rt.frame(0.0);
-        let (x, y) = rt.find("btn-corte").expect("Corte montado");
+        let (x, y) = crate::ribbon::testing::find(&mut rt, "btn-corte").expect("Corte montado");
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
         rt.frame(1.0 / 60.0);
-        let (x, y) = rt.find("btn-salir").expect("Salir montado");
+        let (x, y) = crate::ribbon::testing::find(&mut rt, "btn-salir").expect("Salir montado");
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
         rt.frame(1.0 / 60.0);
@@ -4272,6 +4117,7 @@ mod tests {
     }
 
     fn press(rt: &mut Runtime<State>, key: &str) {
+        crate::ribbon::testing::open_tab_holding(rt, key);
         let (x, y) = rt.find(key).unwrap_or_else(|| panic!("{key} mounted"));
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
@@ -4300,6 +4146,41 @@ mod tests {
         assert_eq!(st.look(false), light, "no choice: the system's");
     }
 
+    /// F18-02f: a long acta path is shortened in its middle, with its file name whole, and the
+    /// review's state stays inside the window.
+    #[test]
+    fn a_long_notice_leaves_the_review_state_in_the_status_bar() {
+        let mut st = State::new();
+        let path = format!(
+            r"C:\Users\{}\entregas\revision-final\la-esperanza.acta.html",
+            "carpeta-larga-".repeat(8)
+        );
+        st.aviso = Some(format!("Acta escrita en {path}"));
+        let mut rt = Runtime::new(
+            st,
+            view,
+            (1280.0, 800.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        rt.frame(0.0);
+        rt.frame(1.0);
+        let shown = rt
+            .elements()
+            .into_iter()
+            .find(|e| e.key.as_deref() == Some("barra-aviso"))
+            .and_then(|e| e.text)
+            .unwrap();
+        assert!(shown.starts_with("Acta escrita en C:"), "{shown}");
+        assert!(shown.ends_with("la-esperanza.acta.html"), "{shown}");
+        assert!(shown.contains('…') && shown.chars().count() <= STATUS_NOTICE_CHARS);
+        let ([x, _, w, _], _) = rt.presented("barra-revision").unwrap();
+        assert!(x + w <= 1280.0, "«revisión al día» ends at {}", x + w);
+        assert_eq!(status_notice("Guardado"), "Guardado");
+    }
+
     /// F18-13: water, sewer and the structures both share are three layers with their count; the
     /// chain has 8 shared structures, and their chip turns them off alone.
     #[test]
@@ -4314,12 +4195,17 @@ mod tests {
         press(&mut rt, "capa-comunes");
         let layers = rt.state.layers;
         assert!(!layers.comunes && layers.agua && layers.alcantarillado);
-        let label = rt
+        let count = rt
             .elements()
             .into_iter()
-            .filter_map(|e| e.text)
-            .find(|t| t.starts_with("Estructuras comunes · "));
-        assert_eq!(label.as_deref(), Some("Estructuras comunes · 8"));
+            .find(|e| e.key.as_deref() == Some("capa-comunes-cuenta"))
+            .and_then(|e| e.text);
+        assert_eq!(count.as_deref(), Some("8"));
+        assert!(
+            rt.elements()
+                .into_iter()
+                .any(|e| e.text.as_deref() == Some("Estructuras comunes"))
+        );
     }
 
     /// The GPU view waiting for Rune's device, as a window opens (F21-11).
@@ -4345,7 +4231,7 @@ mod tests {
             rt.find("aviso-sin-gpu").is_some(),
             "the warning is on screen"
         );
-        assert!(rt.find("rendimiento-gpu").is_some());
+        assert!(crate::ribbon::testing::find(&mut rt, "rendimiento-gpu").is_some());
         press(&mut rt, "btn-cerrar-aviso-gpu");
         assert!(rt.find("aviso-sin-gpu").is_none(), "closed");
         press(&mut rt, "btn-detalle-alto");
@@ -4465,7 +4351,7 @@ mod tests {
             rt.find("leyenda-suavizado").is_some(),
             "labelled in the view"
         );
-        assert!(rt.find("suavizado-nota").is_some());
+        assert!(crate::ribbon::testing::find(&mut rt, "suavizado-nota").is_some());
         assert!(
             smoothing_note(&rt.state).starts_with("Solo en la vista GPU"),
             "the painter says it draws the surveyed TIN"

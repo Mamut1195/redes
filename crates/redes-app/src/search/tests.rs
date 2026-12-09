@@ -212,6 +212,9 @@ fn the_observed_filter_leaves_only_those_in_view() {
 fn a_filter_frames_what_it_leaves_in_view() {
     let (st, observed) = chain_with_remarks();
     let mut rt = window(st);
+    // «Encuadrar» is on the «Vista» tab: open it first, so the canvas the framing fills is the one
+    // the button frames in.
+    crate::ribbon::testing::find(&mut rt, "btn-encuadrar").expect("the Encuadrar button");
     rt.state.fit();
     let whole = rt.state.cam.distance;
     rt.state.set_filter(ReviewFilter {
@@ -230,7 +233,8 @@ fn a_filter_frames_what_it_leaves_in_view() {
     in_view(&mut rt.state);
     rt.state.cam.target = [0.0; 3];
     rt.state.cam.distance = whole * 3.0;
-    let (x, y) = rt.find("btn-encuadrar").expect("the Encuadrar button");
+    let (x, y) =
+        crate::ribbon::testing::find(&mut rt, "btn-encuadrar").expect("the Encuadrar button");
     rt.pointer_down(x, y);
     rt.pointer_up(x, y);
     rt.frame(1.0 / 60.0);
@@ -346,7 +350,7 @@ fn the_filter_options_of_a_capture_are_read_and_checked() {
 fn the_nodes_chip_hides_the_nodes() {
     let mut rt = window(chain());
     let prims = rt.state.scene.prims.len();
-    let (x, y) = rt.find("btn-nodos").expect("the Nodos chip");
+    let (x, y) = crate::ribbon::testing::find(&mut rt, "btn-nodos").expect("the Nodos chip");
     rt.pointer_down(x, y);
     rt.pointer_up(x, y);
     rt.frame(1.0 / 60.0);

@@ -27,6 +27,7 @@ fn runtime(st: State) -> Runtime<State> {
 }
 
 fn press(rt: &mut Runtime<State>, key: &str) {
+    crate::ribbon::testing::open_tab_holding(rt, key);
     // A pause between presses: several in a row count as a multi-click.
     rt.frame(1.0);
     rt.frame(1.0 / 60.0);
@@ -195,7 +196,7 @@ fn choosing_the_reference_surface_and_undoing_gives_it_back() {
         "the ramp reads the new one"
     );
     assert!(
-        rt.find(&format!("superficie-referencia-{first}")).is_some(),
+        crate::ribbon::testing::find(&mut rt, &format!("superficie-referencia-{first}")).is_some(),
         "the former reference is now among the others"
     );
 
@@ -209,7 +210,7 @@ fn choosing_the_reference_surface_and_undoing_gives_it_back() {
         rt.state.terrain_heights, heights,
         "the views follow the undo"
     );
-    assert!(rt.find("superficie-referencia-proyectada").is_some());
+    assert!(crate::ribbon::testing::find(&mut rt, "superficie-referencia-proyectada").is_some());
 
     press(&mut rt, "btn-rehacer");
     assert_eq!(

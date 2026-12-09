@@ -15,7 +15,7 @@ use redes_core::api::exportar::{DxfExport, ExportScope, GeojsonExport, OpcionesG
 use redes_core::api::reimportar::Formato;
 use redes_core::api::{self, Comando, ErrorCode, InformeImportacion, RedesError};
 use rune::tok::type_;
-use rune::{El, FileDialogOptions, FileDialogResult, Tx, col, el, row, text};
+use rune::{El, FileDialogOptions, FileDialogResult, Tx, col, el, text};
 
 use crate::{State, chip};
 
@@ -352,68 +352,7 @@ fn export(p: &api::Project, output: Output, path: &Path) -> Result<String, Redes
     })
 }
 
-fn action(label: &str, key: &str) -> El {
-    chip(label, false).key(key.to_string())
-}
-
-/// The «Proyecto» section of the left panel: approve, record, reimport and export, and what the
-/// last of them did.
-pub fn section(s: &State) -> El {
-    let mut exports = row().gap(4.0).flex_wrap();
-    for output in Output::EXPORTS {
-        exports = exports.child(
-            action(output.label(), output.key())
-                .on_press_tx(move |s: &mut State, tx: &mut Tx| s.ask_where(output, tx)),
-        );
-    }
-    let mut c =
-        col()
-            .key("acciones-proyecto")
-            .w_full()
-            .gap(4.0)
-            .child(text("Proyecto").font(type_::TITLE).color(pal::ink()))
-            .child(
-                text(format!("estado: {}", s.project.estado.key()))
-                    .key("estado-proyecto")
-                    .font(type_::LABEL)
-                    .color(pal::muted()),
-            )
-            .child(
-                row()
-                    .gap(4.0)
-                    .flex_wrap()
-                    .child(
-                        action("Aprobar proyecto", "btn-aprobar-proyecto")
-                            .on_press(|s: &mut State| s.approve_project()),
-                    )
-                    .child(
-                        action("Reimportar…", "btn-reimportar")
-                            .on_press_tx(|s: &mut State, tx: &mut Tx| s.ask_delivery(tx)),
-                    ),
-            )
-            .child(
-                row()
-                    .gap(4.0)
-                    .flex_wrap()
-                    .child(action("Acta HTML", Output::ActaHtml.key()).on_press_tx(
-                        |s: &mut State, tx: &mut Tx| s.ask_where(Output::ActaHtml, tx),
-                    ))
-                    .child(action("Acta CSV", Output::ActaCsv.key()).on_press_tx(
-                        |s: &mut State, tx: &mut Tx| s.ask_where(Output::ActaCsv, tx),
-                    )),
-            )
-            .child(text("Exportar").font(type_::LABEL).color(pal::muted()))
-            .child(exports);
-    if let Some(path) = s.actions.refused_reimport.clone() {
-        c = c.child(
-            action("Reimportar aceptando bajas", "btn-reimportar-bajas")
-                .on_press(move |s: &mut State| s.reimport(&path, true)),
-        );
-    }
-    c.children(s.actions.outcome.as_ref().map(outcome_card))
-}
-
-fn outcome_card(outcome: &Outcome) -> El {
+pub(crate) fn outcome_card(outcome: &Outcome) -> El {
     let card = col()
         .key("resultado-accion")
         .w_full()
@@ -475,7 +414,12 @@ fn acta_lines(card: El, acta: &Acta, path: &Path, format: ActaFormat) -> El {
         col().key("acta-ruta").children(
             path_lines(&path.display().to_string(), fits_in_the_card)
                 .into_iter()
-                .map(|l| text(l).font(type_::MONO_CAPTION).color(pal::muted()).wrap_anywhere()),
+                .map(|l| {
+                    text(l)
+                        .font(type_::MONO_CAPTION)
+                        .color(pal::muted())
+                        .wrap_anywhere()
+                }),
         ),
     )
 }

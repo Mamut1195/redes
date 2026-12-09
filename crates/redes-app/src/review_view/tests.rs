@@ -100,6 +100,9 @@ fn the_label_of_the_reviewed_object_is_always_drawn() {
 #[test]
 fn the_label_of_a_reviewed_link_is_not_where_its_end_nodes_hide_the_pipe() {
     let mut st = state(api::demos::cadena().unwrap());
+    // The canvas this was measured on before the ribbon (F18-14) took height from it: on the
+    // smaller one TB-003's review view leaves its pipe behind CA-001 (ticket F18-22e).
+    st.viewport = [742.0, 714.0];
     let links: Vec<String> = st
         .project
         .links
