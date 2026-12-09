@@ -735,7 +735,7 @@
       "atributos": [
         {"clave": "diametro_nominal", "etiqueta": "Diámetro nominal", "unidad": "mm", "tipo": "int", "requerido": true, "grupo": "hidraulico", "restricciones": [{"min": 50.0}, {"max": 3000.0}]},
         {"clave": "material", "etiqueta": "Material", "unidad": "none", "tipo": "text", "requerido": true, "grupo": "material"},
-        {"clave": "tipo_accesorio", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["codo", "curva", "tee", "cruz", "reduccion", "ampliacion", "union", "tapon", "brida", "collarin", "silla"], "requerido": true, "grupo": "general"},
+        {"clave": "tipo_accesorio", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["codo", "curva", "tee", "cruz", "reduccion", "ampliacion", "union", "tapon", "brida", "collarin", "silla", "junta_desmontaje", "adaptador_brida_espiga"], "requerido": true, "grupo": "general"},
         {"clave": "angulo", "etiqueta": "Ángulo", "unidad": "deg", "tipo": "num", "grupo": "general"},
         {"clave": "perdida_local_k", "etiqueta": "Coef. de pérdida local K", "unidad": "none", "tipo": "num", "grupo": "hidraulico"},
         {"clave": "estado", "etiqueta": "Estado", "unidad": "none", "tipo": "text", "grupo": "operacion"},
@@ -749,7 +749,8 @@
         {"clave": "diametro_brida", "etiqueta": "Diámetro brida", "unidad": "mm", "tipo": "num", "grupo": "general"},
         {"clave": "numero_pernos", "etiqueta": "Número pernos", "unidad": "none", "tipo": "int", "grupo": "general"},
         {"clave": "dn_red", "etiqueta": "Dn red", "unidad": "mm", "tipo": "num", "grupo": "general"},
-        {"clave": "dn_derivacion", "etiqueta": "Dn derivación", "unidad": "mm", "tipo": "num", "grupo": "general"}
+        {"clave": "dn_derivacion", "etiqueta": "Dn derivación", "unidad": "mm", "tipo": "num", "grupo": "general"},
+        {"clave": "espesor_brida", "etiqueta": "Espesor de brida", "unidad": "mm", "tipo": "num", "grupo": "general"}
       ],
       "subtipos": [
         {"clave": "codo", "etiqueta": "Codo", "requeridos": ["angulo", "radio_curvatura"]},
@@ -762,7 +763,9 @@
         {"clave": "tapon", "etiqueta": "Tapón", "requeridos": ["tipo_tapon"]},
         {"clave": "brida", "etiqueta": "Brida", "requeridos": ["diametro_brida", "numero_pernos"]},
         {"clave": "collarin", "etiqueta": "Collarín de toma", "requeridos": ["dn_red", "dn_derivacion"]},
-        {"clave": "silla", "etiqueta": "Silla de derivación", "requeridos": ["dn_red", "dn_derivacion"]}
+        {"clave": "silla", "etiqueta": "Silla de derivación", "requeridos": ["dn_red", "dn_derivacion"]},
+        {"clave": "junta_desmontaje", "etiqueta": "Junta de desmontaje", "requeridos": ["longitud_cara_a_cara", "diametro_brida"]},
+        {"clave": "adaptador_brida_espiga", "etiqueta": "Adaptador brida–espiga", "requeridos": ["longitud_cara_a_cara", "diametro_brida"]}
       ]
     },
     {
@@ -1065,7 +1068,7 @@
       "geometria": "point",
       "capacidades": ["reportable"],
       "atributos": [
-        {"clave": "tipo_cruce", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["rio", "quebrada", "via", "ferrocarril", "otra_red", "electrica", "telecom", "gas", "aereo", "subfluvial", "hinca"], "requerido": true, "grupo": "general"},
+        {"clave": "tipo_cruce", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["rio", "quebrada", "via", "ferrocarril", "otra_red", "electrica", "telecom", "gas", "aereo", "subfluvial", "hinca", "alcantarilla_vial"], "requerido": true, "grupo": "general"},
         {"clave": "longitud_cruce", "etiqueta": "Longitud del cruce", "unidad": "m", "tipo": "num", "grupo": "geometrico"},
         {"clave": "requiere_encamisado", "etiqueta": "Requiere encamisado", "unidad": "none", "tipo": "bool", "grupo": "estructural"},
         {"clave": "profundidad_minima", "etiqueta": "Profundidad mínima", "unidad": "m", "tipo": "num", "grupo": "general"},
@@ -1076,7 +1079,15 @@
         {"clave": "luz_apoyo", "etiqueta": "Luz apoyo", "unidad": "m", "tipo": "num", "grupo": "general"},
         {"clave": "angulo_cruce", "etiqueta": "Ángulo de cruce", "unidad": "deg", "tipo": "num", "grupo": "geometrico"},
         {"clave": "permiso_requerido", "etiqueta": "Permiso requerido", "unidad": "none", "tipo": "text", "grupo": "operacion"},
-        {"clave": "entidad_autorizante", "etiqueta": "Entidad autorizante", "unidad": "none", "tipo": "text", "grupo": "operacion"}
+        {"clave": "entidad_autorizante", "etiqueta": "Entidad autorizante", "unidad": "none", "tipo": "text", "grupo": "operacion"},
+        {"clave": "diametro_alcantarilla", "etiqueta": "Diámetro interior de la alcantarilla", "unidad": "mm", "tipo": "num", "grupo": "geometrico"},
+        {"clave": "espesor_pared", "etiqueta": "Espesor de pared", "unidad": "m", "tipo": "num", "grupo": "estructural"},
+        {"clave": "material", "etiqueta": "Material", "unidad": "none", "tipo": "text", "grupo": "material"},
+        {"clave": "azimut_eje", "etiqueta": "Azimut del eje", "unidad": "deg", "tipo": "num", "grupo": "geometrico"},
+        {"clave": "ancho_cabezal", "etiqueta": "Ancho del cabezal", "unidad": "m", "tipo": "num", "grupo": "estructural"},
+        {"clave": "altura_cabezal", "etiqueta": "Altura del cabezal", "unidad": "m", "tipo": "num", "grupo": "estructural"},
+        {"clave": "espesor_cabezal", "etiqueta": "Espesor del cabezal", "unidad": "m", "tipo": "num", "grupo": "estructural"},
+        {"clave": "material_cabezal", "etiqueta": "Material del cabezal", "unidad": "none", "tipo": "text", "grupo": "material"}
       ],
       "subtipos": [
         {"clave": "rio", "etiqueta": "Cruce de río", "requeridos": ["longitud_cruce", "profundidad_minima"]},
@@ -1089,7 +1100,8 @@
         {"clave": "gas", "etiqueta": "Cruce con gasoducto", "requeridos": ["separacion_vertical"]},
         {"clave": "aereo", "etiqueta": "Cruce aéreo", "requeridos": ["numero_apoyos", "luz_apoyo"]},
         {"clave": "subfluvial", "etiqueta": "Cruce subfluvial", "requeridos": ["longitud_cruce", "profundidad_minima"]},
-        {"clave": "hinca", "etiqueta": "Hinca / perforación dirigida", "requeridos": ["longitud_cruce", "diametro_camisa", "profundidad_minima"]}
+        {"clave": "hinca", "etiqueta": "Hinca / perforación dirigida", "requeridos": ["longitud_cruce", "diametro_camisa", "profundidad_minima"]},
+        {"clave": "alcantarilla_vial", "etiqueta": "Alcantarilla de cruce vial", "requeridos": ["longitud_cruce", "diametro_alcantarilla", "material", "azimut_eje"]}
       ]
     },
     {

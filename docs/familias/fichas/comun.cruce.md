@@ -5,6 +5,7 @@
 | `comun.cruce` | `aereo` (pase aéreo, cruce aéreo o en suspensión, paso elevado) | **sin receta** (ticket P1) | aprobada por el consejo (01/12), pendiente de ratificar (F20-05) |
 | `comun.cruce` | `quebrada`, `rio` | sin receta | ídem (solo §1–§2) |
 | `comun.cruce` | `via`, `ferrocarril`, `otra_red`, `electrica`, `telecom`, `gas`, `subfluvial`, `hinca` | sin receta | fuera de F20-05; solo la separación entre redes tiene fuente (§4) |
+| `comun.cruce` | `alcantarilla_vial` (alcantarilla de cruce vial) | `tools/blender/build_road_culvert.receta.json` | borrador sin fuente leída (RD-M9, 08/12): pendiente del consejo |
 
 > Orientación, no verificación (D20, D4). La app no calcula cables, torres ni anclajes del pase aéreo
 > (D4): los dimensiona el diseñador. Los rangos son lo que se construye según las fuentes; nunca son
@@ -125,3 +126,23 @@ cables y anclajes no se dibujan.
 - **CPE INEN 5 Parte 9-1/9-2**, **OS.010**, **SANBASUR**: sin copia abierta.
 - Artículo de *El Higo* (UNI Nicaragua, 2023) sobre pases aéreos de PVC y HDPE: PDF no legible; no se
   cita ninguna cifra suya.
+
+## Alcantarilla de cruce vial (RD-M9, borrador sin fuente)
+
+Subtipo nuevo del 08/12 (D81, pendiente de ratificar por el usuario): el conducto que lleva el agua de
+una cuneta o quebrada por debajo de una vía, con sus cabezales. Es un cruce de la vía, no un colector
+del alcantarillado (`ALC`/`ALCANT` en un plano es alcantarillado sanitario: pregunta). **Ninguna
+fuente leída todavía.**
+
+| Medida | Clase | Atributo |
+|---|---|---|
+| largo bajo la vía | dato del diseño | `longitud_cruce` (m) |
+| diámetro libre del barril | dato del diseño | `diametro_alcantarilla` (mm) |
+| material del barril | dato del diseño | `material` |
+| rumbo del eje | dato del diseño | `azimut_eje` (grados desde el norte, en sentido horario) |
+| pared del barril | dato del diseño o, sin él, forma de la receta sin fuente (0,10 m, ámbar) | `espesor_pared` (m) |
+| cabezales | dato del diseño; sin los tres, no se dibujan | `ancho_cabezal`, `altura_cabezal`, `espesor_cabezal` (m), `material_cabezal` |
+| aleros | no están en el diseño: `—` en el despiece | — |
+
+La app no dimensiona la alcantarilla ni comprueba su capacidad (D4). Ticket: leer una guía de
+drenaje vial (p. ej. el manual de carreteras del país del usuario) y citar sus medidas tipo.

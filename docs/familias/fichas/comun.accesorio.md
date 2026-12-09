@@ -6,6 +6,8 @@
 | `comun.accesorio` | `tee` | `tools/blender/build_tee.receta.json` | ídem |
 | `comun.accesorio` | `reduccion` | `tools/blender/build_reducer.receta.json` | ídem |
 | `comun.accesorio` | `curva`, `cruz`, `ampliacion`, `union`, `tapon`, `brida`, `collarin`, `silla` | sin receta | ídem |
+| `comun.accesorio` | `junta_desmontaje` | `tools/blender/build_dismantling_joint.receta.json` | borrador sin fuente leída (RD-M9, 08/12): pendiente del consejo |
+| `comun.accesorio` | `adaptador_brida_espiga` | `tools/blender/build_flange_adapter.receta.json` | ídem |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. Las medidas de un
@@ -170,3 +172,18 @@ R5 es una imagen sin capa de texto: se leyó la página renderizada.
 - **Plastigama** (Ecuador): no se encontró su catálogo de accesorios de presión.
 - **Saint-Gobain PAM**: la guía de accesorios (pamline.com) pidió verificación del navegador.
 - **Ecuador y Perú** (normas de diseño): ver [agua.valvula](agua.valvula.md) §9.
+
+## Junta de desmontaje y adaptador brida–espiga (RD-M9, borrador sin fuente)
+
+Subtipos nuevos del 08/12 (D81, pendiente de ratificar por el usuario). **Ninguna fuente leída todavía:**
+lo que sigue dice qué dibuja la receta y qué se pide al diseño, no cómo se construye; las cifras de
+forma de las recetas van en ámbar («forma de la receta, sin fuente») hasta leer un catálogo.
+
+| Subtipo | Qué es | Datos del diseño | Forma de la receta (ámbar) | Del catálogo (`—` en el despiece) |
+|---|---|---|---|---|
+| `junta_desmontaje` | pieza bridada telescópica que se monta junto a una válvula o un equipo para poder desmontarlo sin cortar la tubería | `diametro_nominal`, `material`, `longitud_cara_a_cara` (m), `diametro_brida` (mm); `espesor_brida` (mm) si lo da | cuerpo ×1,1 DN, anillo prensaestopas ×1,3 DN y 0,5 DN de largo; brida de 25 mm sin `espesor_brida` | tirantes y empaques |
+| `adaptador_brida_espiga` | pieza con brida en un extremo y espiga lisa en el otro, para pasar de una válvula o pieza bridada a tubo de espiga y campana | `diametro_nominal`, `material`, `longitud_cara_a_cara` (m), `diametro_brida` (mm); `espesor_brida` (mm) si lo da | cuerpo ×1,2 DN, espiga ×1,05 DN en el 45 % del largo; brida de 25 mm sin `espesor_brida` | pernos y empaque |
+
+La brida del adaptador va hacia el puerto de referencia del marco de puertos (el primero por flujo):
+el plan no dice qué tubo llega a la brida, así que es una convención de dibujo, como el ramal libre de
+la tee. Ticket: leer fichas de fabricante (hierro dúctil) y citar las cifras de forma.

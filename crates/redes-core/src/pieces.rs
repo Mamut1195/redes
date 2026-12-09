@@ -28,6 +28,10 @@ pub enum Piece {
 /// straight body with two ports.
 const STRAIGHT_VALVES: &[&str] = &["compuerta", "mariposa", "retencion", "aire", "purga"];
 
+/// Flanged in-line fittings whose recipe (`build_dismantling_joint`, `build_flange_adapter`) draws
+/// a straight body with two ports; the catalogue's fitting kinds do not list them (RD-M9, D81).
+pub const FLANGED_IN_LINE: &[&str] = &["junta_desmontaje", "adaptador_brida_espiga"];
+
 /// Valves mounted on the main through a saddle or a tee: their ports take the main's DN.
 const VALVES_ON_A_MAIN: &[&str] = &["aire", "purga"];
 
@@ -64,6 +68,11 @@ const ANY_TURN: &[(Family, &str)] = &[
 pub fn piece_of(family: &str, subtype: &str) -> Option<Piece> {
     let family = Family::of(family)?;
     match family {
+        Family::Fitting if FLANGED_IN_LINE.contains(&subtype) => Some(Piece::Ports {
+            count: 2,
+            straight: true,
+            fitting: None,
+        }),
         Family::Fitting => {
             let fitting = FittingType::parse(subtype)?;
             Some(Piece::Ports {
@@ -114,6 +123,9 @@ pub fn described() -> Vec<(String, String)> {
         FittingType::Adaptador,
     ]
     .map(|f| (Family::Fitting.key().to_string(), f.key().to_string()));
+    let flanged = FLANGED_IN_LINE
+        .iter()
+        .map(|s| (Family::Fitting.key().to_string(), s.to_string()));
     let valves = STRAIGHT_VALVES
         .iter()
         .map(|s| (Family::Valve.key().to_string(), s.to_string()));
@@ -122,6 +134,7 @@ pub fn described() -> Vec<(String, String)> {
         .map(|(f, s)| (f.key().to_string(), s.to_string()));
     fittings
         .into_iter()
+        .chain(flanged)
         .chain(valves)
         .chain(std::iter::once((
             Family::Hydrant.key().to_string(),

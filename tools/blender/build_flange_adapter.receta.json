@@ -1,0 +1,29 @@
+{
+  "schema": "redes.receta/1",
+  "familia": "comun.accesorio",
+  "subtipo": "adaptador_brida_espiga",
+  "modulos": ["redes_mallas.py"],
+  "colocacion": "puertos",
+  "parametros": {
+    "origins": { "desde": "origenes" },
+    "dn_mm": { "desde": "atributo", "clave": "diametro_nominal", "unidad": "mm" },
+    "material": { "desde": "atributo", "clave": "material" },
+    "ports": { "desde": "puertos", "por_subtipo": { "adaptador_brida_espiga": 2 }, "paso_angulo_deg": 1.0, "recto": true },
+    "length_m": { "desde": "atributo", "clave": "longitud_cara_a_cara", "unidad": "m" },
+    "flange_od_mm": { "desde": "atributo", "clave": "diametro_brida", "unidad": "mm" },
+    "flange_thickness_mm": {
+      "desde": "atributo_opcional", "clave": "espesor_brida", "unidad": "mm",
+      "si_falta": { "desde": "forma", "valor": 25, "unidad": "mm", "sin_fuente": true }
+    },
+    "body_od_dn": { "desde": "forma", "valor": 1.2, "sin_fuente": true },
+    "spigot_od_dn": { "desde": "forma", "valor": 1.05, "sin_fuente": true },
+    "spigot_share": { "desde": "forma", "valor": 0.45, "sin_fuente": true },
+    "segments": { "desde": "forma", "valor": 32, "dibujo": true }
+  },
+  "despiece": {
+    "cuerpo": {"medida": "piezas", "descripcion": "adaptador brida–espiga", "fuente": ["diseño", "receta"], "forma": ["body_od_dn", "spigot_od_dn", "spigot_share"]},
+    "brida": {"medida": "piezas", "descripcion": "brida del adaptador", "fuente": ["diseño", "receta"], "forma": ["flange_thickness_mm"]},
+    "pernos": {"medida": "sin_dato", "unidad": "u", "descripcion": "pernos de la brida", "dn_de": "dn_mm", "motivo": "el número y el diámetro de los pernos son del catálogo de bridas, que el proyecto no trae"},
+    "empaque": {"medida": "sin_dato", "unidad": "u", "descripcion": "empaque de la brida", "dn_de": "dn_mm", "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"}
+  }
+}

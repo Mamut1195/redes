@@ -22,7 +22,7 @@ pub use crate::family_schema::{
 
 /// Todas las familias del producto, en el orden del archivo.
 ///
-/// The embedded file is checked by `the_embedded_registry_loads_with_its_46_families_and_312_subtypes`
+/// The embedded file is checked by `the_embedded_registry_loads_with_its_46_families_and_315_subtypes`
 /// in CI, so the empty fallback only stands in for a panic the engine may not have (F15-10).
 pub static FAMILIES: LazyLock<Vec<FamilyDef>> =
     LazyLock::new(|| registry_file::parse_registry(registry_file::EMBEDDED).unwrap_or_default());

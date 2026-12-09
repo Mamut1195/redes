@@ -1,0 +1,39 @@
+{
+  "schema": "redes.receta/1",
+  "familia": "comun.cruce",
+  "subtipo": "alcantarilla_vial",
+  "modulos": ["plant_units.py", "redes_mallas.py"],
+  "parametros": {
+    "origins": { "desde": "origenes" },
+    "length_m": { "desde": "atributo", "clave": "longitud_cruce", "unidad": "m" },
+    "bore_mm": { "desde": "atributo", "clave": "diametro_alcantarilla", "unidad": "mm" },
+    "material": { "desde": "atributo", "clave": "material" },
+    "axis_azimuth_deg": { "desde": "atributo", "clave": "azimut_eje", "unidad": "deg" },
+    "wall_thickness_m": {
+      "desde": "atributo_opcional", "clave": "espesor_pared", "unidad": "m",
+      "si_falta": { "desde": "forma", "valor": 0.1, "unidad": "m", "sin_fuente": true }
+    },
+    "headwall_width_m": {
+      "desde": "atributo_opcional", "clave": "ancho_cabezal", "unidad": "m",
+      "si_falta": { "desde": "sin_dato" }
+    },
+    "headwall_height_m": {
+      "desde": "atributo_opcional", "clave": "altura_cabezal", "unidad": "m",
+      "si_falta": { "desde": "sin_dato" }
+    },
+    "headwall_thickness_m": {
+      "desde": "atributo_opcional", "clave": "espesor_cabezal", "unidad": "m",
+      "si_falta": { "desde": "sin_dato" }
+    },
+    "headwall_material": {
+      "desde": "atributo_opcional", "clave": "material_cabezal",
+      "si_falta": { "desde": "sin_dato" }
+    },
+    "segments": { "desde": "forma", "valor": 32, "dibujo": true }
+  },
+  "despiece": {
+    "barril": {"medida": "volumen", "descripcion": "barril de la alcantarilla", "fuente": ["diseño", "receta"], "forma": ["wall_thickness_m"]},
+    "cabezales": {"medida": "volumen", "descripcion": "cabezales de entrada y salida", "fuente": ["diseño"], "opcional": true, "motivo": "el diseño no da los cabezales"},
+    "aleros": {"medida": "sin_dato", "unidad": "m3", "descripcion": "aleros", "motivo": "el diseño no da los aleros"}
+  }
+}

@@ -88,6 +88,9 @@ alcantarillas, `TEXT`/`ANNO`/`IDEN` etiquetas, `PROF` perfil. Estado: `-N` nuevo
 | `FILTRO`, `FLOCUL`, `SEDIMENT`/`DECANT` | — | `agua.filtro`, `agua.floculador`, `agua.sedimentador` | `DECANT` en saneamiento: `saneamiento.sedimentador` |
 | `LAGUNA`, `PTAR`, `REACTOR` | — | `saneamiento.laguna`, `saneamiento.reactor` | — |
 | `COMPUERTA` | bloque | `comun.compuerta` | — |
+| `JUNTA_DESMONTAJE`, `JD` | bloque/punto | `comun.accesorio:junta_desmontaje` | pide `longitud_cara_a_cara` y `diametro_brida`; no la confundas con la `union` |
+| `ADAPTADOR`, `BRIDA_ESPIGA` | bloque/punto | `comun.accesorio:adaptador_brida_espiga` | pide `longitud_cara_a_cara` y `diametro_brida` |
+| `ALCANTARILLA_VIAL`, `CULVERT`, `OBRA_DE_ARTE` | bloque/punto | `comun.cruce:alcantarilla_vial` | `ALC`/`ALCANT` es alcantarillado: **pregunta**; pide `azimut_eje` (grados desde el norte, horario) y nunca lo deduzcas del dibujo sin confirmar |
 | `TEXTO`, `TXT`, `COTA`, `ETIQ`, `PERFIL`, `EJE`, `VIA`, `MANZANA`, `LOTE` | — | no son red | — |
 
 Corrige estos fallos de la antigua heurística de `ingest.rs` (`family_for_layer`): comparaba en

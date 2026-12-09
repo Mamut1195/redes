@@ -1027,3 +1027,177 @@ fn a_box_is_its_declared_plan() {
         assert!(is_flat_symbol(&mesh_of(&p, &bare)), "{key}");
     }
 }
+
+/// RD-M9 (D81): a dismantling joint is its declared face-to-face length with a flange of its
+/// declared diameter at each end; the flange thickness it does not declare is said; without its
+/// length or flange it is the «sin dato» symbol.
+#[test]
+fn a_dismantling_joint_is_its_declared_length_and_flanges() {
+    let mut p = Project::new("junta", "EPSG:32717");
+    let joint = [
+        ("diametro_nominal", 200.0),
+        ("longitud_cara_a_cara", 0.4),
+        ("diametro_brida", 340.0),
+    ];
+    add(
+        &mut p,
+        node("comun.accesorio", "junta_desmontaje", "JD1", 0.0, &joint),
+    );
+    let m = mesh_of(&p, "JD1");
+    let [length, width, _] = size(&m);
+    assert!(
+        (length - 0.4).abs() < 1e-3 && (width - 0.34).abs() < 1e-2,
+        "{length} × {width}"
+    );
+    let (lo, hi) = m.bbox();
+    let flange_at = |x: f32| {
+        m.tris
+            .iter()
+            .flat_map(|t| t.p)
+            .any(|v| (v[0] - x).abs() < 0.03 && v[1].abs() > 0.15)
+    };
+    assert!(flange_at(lo[0]) && flange_at(hi[0]), "a flange at each end");
+    assert!(
+        notes_of(&p, "JD1")
+            .iter()
+            .any(|n| n.contains("brida de 25 mm"))
+    );
+    add(
+        &mut p,
+        node(
+            "comun.accesorio",
+            "junta_desmontaje",
+            "JD2",
+            5.0,
+            &[("diametro_nominal", 200.0)],
+        ),
+    );
+    assert!(is_flat_symbol(&mesh_of(&p, "JD2")));
+    assert!(
+        notes_of(&p, "JD2")
+            .iter()
+            .any(|n| n.contains("sin longitud cara a cara"))
+    );
+}
+
+/// RD-M9 (D81): a flange adapter has its only flange at the reference end, of its declared
+/// thickness, which is then not said as presentation.
+#[test]
+fn a_flange_adapter_has_one_declared_flange() {
+    let mut p = Project::new("adaptador", "EPSG:32717");
+    let adapter = [
+        ("diametro_nominal", 200.0),
+        ("longitud_cara_a_cara", 0.3),
+        ("diametro_brida", 340.0),
+        ("espesor_brida", 22.0),
+    ];
+    add(
+        &mut p,
+        node(
+            "comun.accesorio",
+            "adaptador_brida_espiga",
+            "AB1",
+            0.0,
+            &adapter,
+        ),
+    );
+    let m = mesh_of(&p, "AB1");
+    let [length, width, _] = size(&m);
+    assert!(
+        (length - 0.3).abs() < 1e-3 && (width - 0.34).abs() < 1e-2,
+        "{length} × {width}"
+    );
+    let (lo, _) = m.bbox();
+    let wide: Vec<f32> = m
+        .tris
+        .iter()
+        .flat_map(|t| t.p)
+        .filter(|v| v[1].abs() > 0.15)
+        .map(|v| v[0] - lo[0])
+        .collect();
+    assert!(
+        !wide.is_empty() && wide.iter().all(|x| *x < 0.023),
+        "{wide:?}"
+    );
+    assert!(!notes_of(&p, "AB1").iter().any(|n| n.contains("brida")));
+}
+
+fn culvert(code: &str, x: f64, attrs: &[(&str, f64)]) -> Node {
+    node("comun.cruce", "alcantarilla_vial", code, x, attrs)
+}
+
+/// RD-M9 (D81): a road culvert is its declared barrel (bore and wall) along its declared axis,
+/// with its declared headwalls; what it does not declare is said or drawn as «sin dato».
+#[test]
+fn a_road_culvert_is_its_declared_barrel_axis_and_headwalls() {
+    let mut p = Project::new("alcantarilla", "EPSG:32717");
+    let barrel = [
+        ("longitud_cruce", 12.0),
+        ("diametro_alcantarilla", 900.0),
+        ("espesor_pared", 0.1),
+    ];
+    let walls = [
+        ("ancho_cabezal", 2.4),
+        ("altura_cabezal", 1.5),
+        ("espesor_cabezal", 0.3),
+    ];
+    let mut east = barrel.to_vec();
+    east.push(("azimut_eje", 90.0));
+    east.extend(walls);
+    add(&mut p, culvert("AL1", 0.0, &east));
+    let east_size = size(&mesh_of(&p, "AL1"));
+    assert!(close(east_size, [12.6, 2.4, 1.5]), "{east_size:?}");
+    assert!(notes_of(&p, "AL1").is_empty(), "{:?}", notes_of(&p, "AL1"));
+    let mut north = barrel.to_vec();
+    north.push(("azimut_eje", 0.0));
+    add(&mut p, culvert("AL2", 50.0, &north));
+    let [x, y, z] = size(&mesh_of(&p, "AL2"));
+    assert!(
+        (x - 1.1).abs() < 1e-2 && (y - 12.0).abs() < 1e-3 && (z - 1.1).abs() < 1e-2,
+        "{x} {y} {z}"
+    );
+    assert!(
+        notes_of(&p, "AL2")
+            .iter()
+            .any(|n| n.contains("sin cabezales"))
+    );
+    let bare_axis = [("longitud_cruce", 12.0), ("diametro_alcantarilla", 900.0)];
+    add(&mut p, culvert("AL3", 100.0, &bare_axis));
+    let notes = notes_of(&p, "AL3");
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.contains("eje dibujado hacia el este")),
+        "{notes:?}"
+    );
+    assert!(
+        notes.iter().any(|n| n.contains("pared de 0.10 m")),
+        "{notes:?}"
+    );
+    assert!((size(&mesh_of(&p, "AL3"))[0] - 12.0).abs() < 1e-3);
+    add(&mut p, culvert("AL4", 150.0, &[("longitud_cruce", 12.0)]));
+    assert!(is_flat_symbol(&mesh_of(&p, "AL4")));
+}
+
+/// RD-M9 (D81): the joint and the adapter are IFC connectors, the culvert a culvert segment.
+#[test]
+fn the_new_pieces_have_their_ifc_class() {
+    use redes_core::ifc_scene::ifc_class;
+    for subtype in ["junta_desmontaje", "adaptador_brida_espiga"] {
+        let class = ifc_class("comun.accesorio", subtype);
+        assert_eq!(
+            (class.entidad, class.tipo_predefinido),
+            ("IfcPipeFitting", "CONNECTOR")
+        );
+    }
+    let class = ifc_class("comun.cruce", "alcantarilla_vial");
+    assert_eq!(
+        (class.entidad, class.tipo_predefinido),
+        ("IfcPipeSegment", "CULVERT")
+    );
+    assert!(class.respaldo.is_none());
+    assert!(
+        ifc_class("comun.cruce", "via").respaldo.is_some(),
+        "the other crossings stay proxies"
+    );
+}

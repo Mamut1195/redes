@@ -1260,6 +1260,69 @@ pub fn cruce(length: f32, radius: f32) -> Mesh {
     )
 }
 
+/// Road culvert (RD-M9): its barrel of `outer_diameter` along X over `length`, resting on the
+/// node, and a headwall of `(width, height, thickness)` outside each mouth when declared.
+pub fn alcantarilla(length: f32, outer_diameter: f32, headwall: Option<(f32, f32, f32)>) -> Mesh {
+    let radius = outer_diameter * 0.5;
+    let half = length * 0.5;
+    let mut mesh = barra_tapada(
+        [-half, 0.0, radius],
+        [half, 0.0, radius],
+        radius,
+        16,
+        HORMIGON,
+    );
+    if let Some((width, height, thickness)) = headwall {
+        for side in [-1.0, 1.0] {
+            let wall = caja(thickness, width, height, HORMIGON_OSCURO);
+            mesh.extend(wall.mover([side * (half + thickness * 0.5), 0.0, 0.0]));
+        }
+    }
+    mesh
+}
+
+/// Dismantling joint or flange adapter (RD-M9): a body of drawing along X over its declared
+/// face-to-face `length`, with a flange of its declared diameter at each end, or only at the
+/// reference end (−X) for an adapter.
+pub fn junta_bridada(
+    length: f32,
+    flange_diameter: f32,
+    flange_thickness: f32,
+    dn_mm: u32,
+    one_flange: bool,
+    lod: u8,
+) -> Mesh {
+    let half = length * 0.5;
+    let body_radius = dn_mm as f32 / 1000.0 * 0.55;
+    let flange = flange_thickness.min(half);
+    let faces = if lod >= 2 { 16 } else { 10 };
+    let mut mesh = barra_tapada(
+        [-half, 0.0, 0.0],
+        [half, 0.0, 0.0],
+        body_radius,
+        faces,
+        HIERRO,
+    );
+    let flange_radius = flange_diameter * 0.5;
+    mesh.extend(barra_tapada(
+        [-half, 0.0, 0.0],
+        [-half + flange, 0.0, 0.0],
+        flange_radius,
+        faces,
+        HIERRO,
+    ));
+    if !one_flange {
+        mesh.extend(barra_tapada(
+            [half - flange, 0.0, 0.0],
+            [half, 0.0, 0.0],
+            flange_radius,
+            faces,
+            HIERRO,
+        ));
+    }
+    mesh
+}
+
 /// Elevated tank: the shaft of its declared diameter, or four legs of drawing, as tall as the
 /// shaft; the bowl on top and its flat roof slab (RD-M10, RD-M10b).
 pub fn tanque_elevado(

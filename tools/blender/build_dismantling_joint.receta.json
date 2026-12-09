@@ -1,0 +1,30 @@
+{
+  "schema": "redes.receta/1",
+  "familia": "comun.accesorio",
+  "subtipo": "junta_desmontaje",
+  "modulos": ["redes_mallas.py"],
+  "colocacion": "puertos",
+  "parametros": {
+    "origins": { "desde": "origenes" },
+    "dn_mm": { "desde": "atributo", "clave": "diametro_nominal", "unidad": "mm" },
+    "material": { "desde": "atributo", "clave": "material" },
+    "ports": { "desde": "puertos", "por_subtipo": { "junta_desmontaje": 2 }, "paso_angulo_deg": 1.0, "recto": true },
+    "length_m": { "desde": "atributo", "clave": "longitud_cara_a_cara", "unidad": "m" },
+    "flange_od_mm": { "desde": "atributo", "clave": "diametro_brida", "unidad": "mm" },
+    "flange_thickness_mm": {
+      "desde": "atributo_opcional", "clave": "espesor_brida", "unidad": "mm",
+      "si_falta": { "desde": "forma", "valor": 25, "unidad": "mm", "sin_fuente": true }
+    },
+    "body_od_dn": { "desde": "forma", "valor": 1.1, "sin_fuente": true },
+    "gland_od_dn": { "desde": "forma", "valor": 1.3, "sin_fuente": true },
+    "gland_length_dn": { "desde": "forma", "valor": 0.5, "sin_fuente": true },
+    "segments": { "desde": "forma", "valor": 32, "dibujo": true }
+  },
+  "despiece": {
+    "cuerpo": {"medida": "piezas", "descripcion": "junta de desmontaje", "fuente": ["diseño", "receta"], "forma": ["body_od_dn"]},
+    "bridas": {"medida": "piezas", "descripcion": "bridas de la junta", "fuente": ["diseño", "receta"], "forma": ["flange_thickness_mm"]},
+    "anillo_prensa": {"medida": "piezas", "descripcion": "anillo prensaestopas", "fuente": ["receta"], "forma": ["gland_od_dn", "gland_length_dn"]},
+    "tirantes": {"medida": "sin_dato", "unidad": "u", "descripcion": "tirantes de la junta", "dn_de": "dn_mm", "motivo": "el número y el diámetro de los tirantes son del catálogo, que el proyecto no trae"},
+    "empaques": {"medida": "sin_dato", "unidad": "u", "descripcion": "empaques de las bridas", "dn_de": "dn_mm", "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"}
+  }
+}

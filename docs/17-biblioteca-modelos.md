@@ -598,6 +598,8 @@ desarenador (`weir_thickness_m`) y la rampa de la mezcla (`drop_run_m`). Lo que 
 o se cuenta por un atributo del diseño (las pantallas del floculador, `numero_pantallas`) sigue
 diciendo «diseño». 62 componentes de 22 recetas nombran sus formas.
 
+**Junta de desmontaje, adaptador brida–espiga y alcantarilla vial (RD-M9, D81).** Tres recetas nuevas: `build_dismantling_joint` y `build_flange_adapter` (`comun.accesorio`, por `puertos`, rectas de dos bocas: el adaptador lleva su única brida en el puerto de referencia, convención de dibujo) toman `longitud_cara_a_cara` y `diametro_brida` del diseño y `espesor_brida` si lo declara (si no, 25 mm de forma sin fuente, en ámbar); el cuerpo, el anillo prensaestopas y la espiga son formas sin fuente; tirantes, pernos y empaques quedan `sin_dato`. `build_road_culvert` (`comun.cruce`, por objeto) dibuja el barril de `diametro_alcantarilla` + 2 `espesor_pared` (0,10 m de forma sin fuente si no la declara) a lo largo de `longitud_cruce` girado por `azimut_eje`, y los dos cabezales solo si declara su ancho, altura y espesor (si no, `undeclared_by_design`); los aleros quedan `sin_dato`. Sin Blender, el respaldo dibuja lo mismo con lo declarado y dice en el inspector lo que es de presentación (`piece_inputs::flanged_fitting`, `road_culvert`). La prueba `crates/redes-cli/tests/familias_rd_m9.rs` importa un plan con las tres y las hornea si hay Blender.
+
 ### 12.2 Partes y marco de la pieza
 
 - Marco: Z arriba, metros, origen en el centro de la **cara inferior de la losa**. La solera (fondo del

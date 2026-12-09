@@ -3894,6 +3894,60 @@ $mutaciones = @(
         Que = "parar el tubo antes del centro de una llave de paso (RD-M10b)"
     }
     @{
+        Nombre = "alcantarilla-sin-azimut"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = '\.map\(\|a\| \(90\.0 - a\)\.to_radians\(\)\)'
+        Reemplazo = '.map(|_| 0.0)'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_road_culvert_is_its_declared_barrel_axis_and_headwalls"
+        Que = "dibujar la alcantarilla hacia el este aunque declare su azimut (RD-M9)"
+    }
+    @{
+        Nombre = "alcantarilla-sin-pared"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'millimetres\(n, "diametro_alcantarilla"\)\? \+ 2\.0 \* wall'
+        Reemplazo = 'millimetres(n, "diametro_alcantarilla")?'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_road_culvert_is_its_declared_barrel_axis_and_headwalls"
+        Que = "dibujar el barril de la alcantarilla sin su pared (RD-M9)"
+    }
+    @{
+        Nombre = "adaptador-dos-bridas"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'one_flange: n\.ty == "adaptador_brida_espiga",'
+        Reemplazo = 'one_flange: false,'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_flange_adapter_has_one_declared_flange"
+        Que = "dibujar el adaptador brida-espiga con dos bridas (RD-M9)"
+    }
+    @{
+        Nombre = "brida-siempre-de-presentacion"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'flange_thickness_m: millimetres\(n, "espesor_brida"\)\s*\.unwrap_or'
+        Reemplazo = 'flange_thickness_m: None.unwrap_or'
+        Destino = "piezas_de_respaldo"
+        Prueba = "a_flange_adapter_has_one_declared_flange"
+        Que = "dibujar la brida de 25 mm aunque declare su espesor (RD-M9)"
+    }
+    @{
+        Nombre = "alcantarilla-ifc-proxy"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'F::Crossing if subtype == "alcantarilla_vial" => \("IfcPipeSegment", "CULVERT"\),'
+        Reemplazo = ''
+        Destino = "piezas_de_respaldo"
+        Prueba = "the_new_pieces_have_their_ifc_class"
+        Que = "exportar la alcantarilla vial como proxy en IFC (RD-M9)"
+    }
+    @{
+        Nombre = "junta-sin-puertos"
+        Archivo = "crates/redes-core/src/pieces.rs"
+        Patron = 'Family::Fitting if FLANGED_IN_LINE\.contains\(&subtype\) =>'
+        Reemplazo = 'Family::Fitting if FLANGED_IN_LINE.is_empty() =>'
+        Destino = "integridad"
+        Prueba = "the_piece_table_says_what_the_recipes_say"
+        Que = "olvidar las bocas de la junta de desmontaje y del adaptador (RD-M9)"
+    }
+    @{
         Nombre = "datum-superficies-sin-comparar"
         Archivo = "crates/redes-core/src/survey.rs"
         Patron = '\.filter\(\|t\| t\.name != incoming\.name && t\.vertical_datum != new\)'

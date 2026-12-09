@@ -362,6 +362,7 @@ fn entity_of(f: Family, subtype: &str) -> Option<(&'static str, &'static str)> {
         F::Filter => ("IfcFilter", "WATERFILTER"),
         F::Screen => ("IfcFilter", "STRAINER"),
         F::ReceivingBody => ("IfcGeographicElement", USER_DEFINED),
+        F::Crossing if subtype == "alcantarilla_vial" => ("IfcPipeSegment", "CULVERT"),
         F::Outfall
         | F::Catchment
         | F::Intake
@@ -393,7 +394,7 @@ fn fitting_type(subtype: &str) -> &'static str {
         "codo" | "curva" => "BEND",
         "tee" | "cruz" => "JUNCTION",
         "reduccion" | "ampliacion" => "TRANSITION",
-        "union" | "brida" => "CONNECTOR",
+        "union" | "brida" | "junta_desmontaje" | "adaptador_brida_espiga" => "CONNECTOR",
         "tapon" => "OBSTRUCTION",
         _ => USER_DEFINED,
     }

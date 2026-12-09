@@ -530,10 +530,10 @@ mod tests {
     }
 
     #[test]
-    fn the_embedded_registry_loads_with_its_46_families_and_312_subtypes() {
+    fn the_embedded_registry_loads_with_its_46_families_and_315_subtypes() {
         let families = parse_registry(EMBEDDED).unwrap();
         assert_eq!(families.len(), 46);
-        assert_eq!(families.iter().map(|f| f.types.len()).sum::<usize>(), 312);
+        assert_eq!(families.iter().map(|f| f.types.len()).sum::<usize>(), 315);
         let pozo = &families[0];
         assert_eq!((pozo.key, pozo.code_prefix), ("saneamiento.pozo", "PZ"));
         let di = pozo.attr("diametro_interior").unwrap();

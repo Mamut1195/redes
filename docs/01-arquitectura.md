@@ -80,7 +80,7 @@ crates/
 | `geom` | P2/P3, distancias, áreas, bbox, índice de segmentos | — |
 | `terrain` | Nube de puntos → TIN (Delaunay), cota interpolada; guarda lo que deriva para dibujar: `terrain::lod` (pirámide de detalle) y `terrain::shading` (normales de las teselas), y `terrain::citation` (cómo el `.redes` cita su archivo de terreno) | `geom`, `base`, `survey_points`, `tin_blocks`, `scene_lod` |
 | `family_schema` | Lenguaje del registro: unidades, tipos de atributo, valores, `FamilyDef`, capacidades | — |
-| `families` | Registro de las 46 familias (312 subtipos): atributos, unidades, subtipos, capacidades. Es dato: `data/familias.json` (`redes.familias/1`, embebido y validado al leerlo por `families::registry_file`; F15-03, D52) | `family_schema`, `error` |
+| `families` | Registro de las 46 familias (315 subtipos): atributos, unidades, subtipos, capacidades. Es dato: `data/familias.json` (`redes.familias/1`, embebido y validado al leerlo por `families::registry_file`; F15-03, D52) | `family_schema`, `error` |
 | `base` | Capa baja del documento (F15-15, F15-15b): `SCHEMA_VERSION`, `ReglasValidacion`, `Observacion`, el catálogo del fabricante como dato (`base::catalogue`), la zona (`base::zone`) y la fecha de importación (`today`) | `geom` |
 | `model` | `Project`, `Node`, `Link`, `Dato`, estados de revisión, identidad; `model::indice`: índices por id, por código y nodo → tramos (no se guardan) | `geom`, `families`, `base`, `terrain`, `ortho_file` |
 | `topology` | Grafo derivado: incidencia, grados, componentes, sentido de flujo | `model` |
@@ -134,7 +134,7 @@ CLI y el exportador la leen del mismo esquema. No hay `match` por familia en el 
 
 ### 4.2 Las familias
 
-El registro tiene **46 familias y 312 subtipos** (docs/23, prueba
+El registro tiene **46 familias y 315 subtipos** (docs/23, prueba
 `capacidades_publica_el_registro_completo`). La tabla muestra las 18 familias de partida con
 algunos de sus subtipos; las 28 restantes (cadena de agua cruda, plantas por unidad, comunes) y la
 lista completa de subtipos de cada una están en docs/20 y en `redes esquema --familia X`.

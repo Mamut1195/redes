@@ -1,0 +1,14 @@
+{
+  "schema": "redes.plan/1",
+  "proyecto": { "nombre": "Familias de RD-M9", "crs": "EPSG:32717", "fuente_app": "prueba RD-M9: datos de ejemplo, no de un diseño", "fuente_archivo": "plan.json" },
+  "objetos": [
+    { "tipo": "nodo", "codigo": "AQ-00", "familia": "agua.arqueta", "subtipo": "medidor", "e": 758000, "n": 9797000, "cota": 2498.8, "cota_terreno": 2500, "cota_tapa": 2500, "attrs": { } },
+    { "tipo": "nodo", "codigo": "JD-01", "familia": "comun.accesorio", "subtipo": "junta_desmontaje", "e": 758010, "n": 9797000, "cota": 2498.8, "cota_terreno": 2500, "cota_tapa": 2500, "attrs": { "diametro_nominal": 200, "material": "hierro_ductil", "tipo_accesorio": "junta_desmontaje", "longitud_cara_a_cara": 0.4, "diametro_brida": 340 } },
+    { "tipo": "nodo", "codigo": "AB-01", "familia": "comun.accesorio", "subtipo": "adaptador_brida_espiga", "e": 758020, "n": 9797000, "cota": 2498.8, "cota_terreno": 2500, "cota_tapa": 2500, "attrs": { "diametro_nominal": 200, "material": "hierro_ductil", "tipo_accesorio": "adaptador_brida_espiga", "longitud_cara_a_cara": 0.3, "diametro_brida": 340, "espesor_brida": 22 } },
+    { "tipo": "nodo", "codigo": "AQ-01", "familia": "agua.arqueta", "subtipo": "medidor", "e": 758030, "n": 9797000, "cota": 2498.8, "cota_terreno": 2500, "cota_tapa": 2500, "attrs": { } },
+    { "tipo": "nodo", "codigo": "CR-01", "familia": "comun.cruce", "subtipo": "alcantarilla_vial", "e": 758015, "n": 9797015, "cota": 2498.5, "cota_terreno": 2500, "cota_tapa": 2500, "attrs": { "tipo_cruce": "alcantarilla_vial", "longitud_cruce": 12, "diametro_alcantarilla": 900, "material": "hormigon", "azimut_eje": 30, "espesor_pared": 0.1, "ancho_cabezal": 2.4, "altura_cabezal": 1.5, "espesor_cabezal": 0.3, "material_cabezal": "hormigon" } },
+    { "tipo": "arco", "codigo": "TB-01", "familia": "agua.tuberia", "referencia_z": "solera", "subtipo": "conduccion", "desde": "AQ-00", "hasta": "JD-01", "diametro_mm": 200, "vertices": [[758000, 9797000, 2498.8], [758010, 9797000, 2498.8]], "attrs": { "material": "hierro_ductil" } },
+    { "tipo": "arco", "codigo": "TB-02", "familia": "agua.tuberia", "referencia_z": "solera", "subtipo": "conduccion", "desde": "JD-01", "hasta": "AB-01", "diametro_mm": 200, "vertices": [[758010, 9797000, 2498.8], [758020, 9797000, 2498.8]], "attrs": { "material": "hierro_ductil" } },
+    { "tipo": "arco", "codigo": "TB-03", "familia": "agua.tuberia", "referencia_z": "solera", "subtipo": "conduccion", "desde": "AB-01", "hasta": "AQ-01", "diametro_mm": 200, "vertices": [[758020, 9797000, 2498.8], [758030, 9797000, 2498.8]], "attrs": { "material": "PVC" } }
+  ]
+}

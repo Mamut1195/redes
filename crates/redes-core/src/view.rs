@@ -2253,6 +2253,23 @@ fn in_line_parts(
     if inputs::missing_bend_angle(n, pipes) {
         return sin_dato_symbol(n, pipes, lift_m);
     }
+    if inputs::is_flanged_fitting(n) {
+        let Some(fitting) = inputs::flanged_fitting(n) else {
+            return sin_dato_symbol(n, pipes, lift_m);
+        };
+        let mesh = pt::junta_bridada(
+            fitting.length_m as f32,
+            fitting.flange_diameter_m as f32,
+            fitting.flange_thickness_m as f32,
+            dn,
+            fitting.one_flange,
+            lod,
+        );
+        return vec![pt::Parte {
+            nombre: "pieza",
+            mesh: turned(mesh, pipes.turn).mover([0.0, 0.0, lift_m]),
+        }];
+    }
     let branches = inputs::bend_branches_angle_deg(n, pipes).unwrap_or_default();
     let parts = match Family::of(&n.family) {
         Some(Family::Valve) => pt::valvula_partes(dn, &n.ty, lod),
@@ -2383,11 +2400,29 @@ fn ladder_piece(n: &crate::model::Node) -> Option<crate::parts::Mesh> {
 /// A crossing over its declared length: its sleeve, or a line without one (RD-M10b).
 fn crossing_piece(n: &crate::model::Node) -> Option<crate::parts::Mesh> {
     use crate::piece_inputs as inputs;
+    if inputs::is_road_culvert(n) {
+        return culvert_piece(n);
+    }
     let length = inputs::crossing_length_m(n)?;
     let radius = inputs::crossing_sleeve_m(n).map_or(inputs::SYMBOL_THICKNESS_M, |d| d) * 0.5;
     Some(crate::parts::cruce(length as f32, radius as f32))
 }
 
+/// A road culvert along its declared axis, east without one, with its declared headwalls (RD-M9).
+fn culvert_piece(n: &crate::model::Node) -> Option<crate::parts::Mesh> {
+    let culvert = crate::piece_inputs::road_culvert(n)?;
+    let mesh = crate::parts::alcantarilla(
+        culvert.length_m as f32,
+        culvert.outer_diameter_m as f32,
+        culvert
+            .headwall
+            .map(|w| (w.width_m as f32, w.height_m as f32, w.thickness_m as f32)),
+    );
+    Some(match culvert.heading_rad {
+        Some(heading) => mesh.girar(heading as f32),
+        None => mesh,
+    })
+}
 /// An outfall's headwall of its declared or presentation measures and its declared apron.
 fn outfall_piece(n: &crate::model::Node, dn: u32) -> crate::parts::Mesh {
     use crate::piece_inputs as inputs;

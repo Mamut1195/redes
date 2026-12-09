@@ -44,6 +44,14 @@ pub const PRESENTATION_HEADWALL_HEIGHT_M: f64 = 1.5;
 /// Thickness of an outfall's headwall without a declared `espesor_cabezal` (RD-M10b).
 pub const PRESENTATION_HEADWALL_THICKNESS_M: f64 = 0.45;
 
+/// Flange of a dismantling joint or a flange adapter that declares no `espesor_brida`: the same
+/// drawing shape its recipe takes (RD-M9, D81).
+pub const PRESENTATION_FLANGE_THICKNESS_M: f64 = 0.025;
+
+/// Wall of a road culvert that declares no `espesor_pared`: the same drawing shape its recipe
+/// takes (RD-M9, D81).
+pub const PRESENTATION_CULVERT_WALL_M: f64 = 0.10;
+
 /// The «sin dato» symbol of a fitting is this many times the largest drawn outer diameter of
 /// its pipes (or its own DN): it marks the junction without hiding it (RD-I7c, D45).
 pub const SYMBOL_PIPE_SCALE: f64 = 2.0;
@@ -653,6 +661,108 @@ pub fn outfall_apron_m(n: &Node) -> Option<(f64, f64)> {
     ))
 }
 
+/// A dismantling joint or a flange adapter (RD-M9): its declared face-to-face length and flange
+/// diameter; the adapter has its only flange at the reference port.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FlangedFitting {
+    pub length_m: f64,
+    pub flange_diameter_m: f64,
+    pub flange_thickness_m: f64,
+    pub one_flange: bool,
+}
+
+pub fn is_flanged_fitting(n: &Node) -> bool {
+    Family::Fitting.is(&n.family) && crate::pieces::FLANGED_IN_LINE.contains(&n.ty.as_str())
+}
+
+/// `None` when it is not one or does not declare its length and flange: the «sin dato» symbol.
+pub fn flanged_fitting(n: &Node) -> Option<FlangedFitting> {
+    if !is_flanged_fitting(n) {
+        return None;
+    }
+    Some(FlangedFitting {
+        length_m: positive(n.num("longitud_cara_a_cara"))?,
+        flange_diameter_m: millimetres(n, "diametro_brida")?,
+        flange_thickness_m: millimetres(n, "espesor_brida")
+            .unwrap_or(PRESENTATION_FLANGE_THICKNESS_M),
+        one_flange: n.ty == "adaptador_brida_espiga",
+    })
+}
+
+/// A road culvert under a crossing (RD-M9): its barrel along its declared axis and its
+/// headwalls when the design declares them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Culvert {
+    pub length_m: f64,
+    pub outer_diameter_m: f64,
+    /// Counter-clockwise from the east, from the declared `azimut_eje` (clockwise from the north).
+    pub heading_rad: Option<f64>,
+    pub headwall: Option<Headwall>,
+}
+
+pub fn is_road_culvert(n: &Node) -> bool {
+    Family::Crossing.is(&n.family) && n.ty == "alcantarilla_vial"
+}
+
+/// `None` when it is not one or does not declare its length and bore: the «sin dato» symbol.
+pub fn road_culvert(n: &Node) -> Option<Culvert> {
+    if !is_road_culvert(n) {
+        return None;
+    }
+    let wall = positive(n.num("espesor_pared")).unwrap_or(PRESENTATION_CULVERT_WALL_M);
+    Some(Culvert {
+        length_m: positive(n.num("longitud_cruce"))?,
+        outer_diameter_m: millimetres(n, "diametro_alcantarilla")? + 2.0 * wall,
+        heading_rad: n
+            .num("azimut_eje")
+            .filter(|a| a.is_finite())
+            .map(|a| (90.0 - a).to_radians()),
+        headwall: culvert_headwall(n),
+    })
+}
+
+fn culvert_headwall(n: &Node) -> Option<Headwall> {
+    Some(Headwall {
+        width_m: positive(n.num("ancho_cabezal"))?,
+        height_m: positive(n.num("altura_cabezal"))?,
+        thickness_m: positive(n.num("espesor_cabezal"))?,
+    })
+}
+
+fn push_flange_notes(n: &Node, notes: &mut Vec<String>) {
+    match flanged_fitting(n) {
+        None => notes.push(format!(
+            "sin longitud cara a cara y diámetro de brida declarados: {SYMBOL}"
+        )),
+        Some(_) if millimetres(n, "espesor_brida").is_none() => notes.push(format!(
+            "brida de {:.0} mm de presentación: sin espesor de brida declarado",
+            PRESENTATION_FLANGE_THICKNESS_M * 1000.0
+        )),
+        Some(_) => {}
+    }
+}
+
+fn push_culvert_notes(n: &Node, notes: &mut Vec<String>) {
+    let Some(culvert) = road_culvert(n) else {
+        notes.push(format!(
+            "sin longitud del cruce y diámetro de la alcantarilla declarados: {SYMBOL}"
+        ));
+        return;
+    };
+    if positive(n.num("espesor_pared")).is_none() {
+        notes.push(format!(
+            "pared de {} de presentación: sin espesor de pared declarado",
+            metres(PRESENTATION_CULVERT_WALL_M)
+        ));
+    }
+    if culvert.heading_rad.is_none() {
+        notes.push("eje dibujado hacia el este: sin azimut del eje declarado".to_string());
+    }
+    if culvert.headwall.is_none() {
+        notes.push("sin cabezales: no declara su ancho, altura y espesor".to_string());
+    }
+}
+
 fn metres(v: f64) -> String {
     format!("{v:.2} m")
 }
@@ -736,6 +846,7 @@ fn push_support_notes(n: &Node, family: Family, notes: &mut Vec<String>) {
                 metres(PRESENTATION_STRETCH_M)
             )),
         },
+        Family::Crossing if is_road_culvert(n) => push_culvert_notes(n, notes),
         Family::Crossing => match crossing_length_m(n) {
             None => notes.push(format!("sin longitud del cruce declarada: {SYMBOL}")),
             Some(_) if crossing_sleeve_m(n).is_none() => {
@@ -864,6 +975,9 @@ fn in_line_notes(n: &Node, pipes: ConnectedPipes) -> Vec<String> {
         Some((_, AxisOrigin::Declared)) => {}
     }
     push_dn_notes(n, pipes, &mut notes);
+    if is_flanged_fitting(n) {
+        push_flange_notes(n, &mut notes);
+    }
     notes
 }
 

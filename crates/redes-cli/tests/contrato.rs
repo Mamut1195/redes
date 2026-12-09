@@ -85,8 +85,8 @@ fn capacidades_publica_el_registro_completo() {
         .map(|f| f["subtipos"].as_array().map(|s| s.len()).unwrap_or(0))
         .sum();
     // The council of 30/11 removed four subtypes without a source (F20-02); RD-I5 added the
-    // storm tank.
-    assert_eq!(subtipos, 312, "y 312 subtipos");
+    // storm tank; RD-M9 (D81) the dismantling joint, the flange adapter and the road culvert.
+    assert_eq!(subtipos, 315, "y 315 subtipos");
 }
 
 /// Every `familia:subtipo` an ingestion or catalogue skill cites, as written in its tables

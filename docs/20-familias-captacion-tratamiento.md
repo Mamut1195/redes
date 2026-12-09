@@ -606,6 +606,9 @@ Estanque de tierra con taludes y estructuras de entrada y salida donde el agua r
 | `agua.planta` | `ptar_primario` | `numero_unidades`, `largo`, `ancho` | planta que solo hace primario (sedimentación y desinfección); existe en localidades pequeñas |
 | `comun.cruce` | `hinca` | `longitud_cruce`, `diametro_camisa`, `profundidad_minima` | cruce sin zanja (perforación dirigida o hinca) en vías y ferrocarril |
 | `saneamiento.canal` | `bypass` | `base`, `pendiente`, `longitud` | canal de by-pass de planta: derivación de emergencia que OS.090 exige |
+| `comun.accesorio` | `junta_desmontaje` | `longitud_cara_a_cara`, `diametro_brida` (`espesor_brida` opcional) | RD-M9, D81: junta bridada que deja desmontar válvulas y medidores en cámara; se añadió el 08/12 |
+| `comun.accesorio` | `adaptador_brida_espiga` | `longitud_cara_a_cara`, `diametro_brida` (`espesor_brida` opcional) | RD-M9, D81: une una pieza bridada con un tubo de espiga; brida en el puerto de referencia |
+| `comun.cruce` | `alcantarilla_vial` | `longitud_cruce`, `diametro_alcantarilla`, `material`, `azimut_eje` (pared y cabezales opcionales) | RD-M9, D81: alcantarilla bajo una vía con sus cabezales; IFC `IfcPipeSegment` CULVERT |
 
 Total: **17 subtipos nuevos** en familias existentes (`agua.captacion` 3, `agua.tuberia` 4, `agua.tanque` 2, `agua.valvula` 2, `agua.arqueta` 1, `agua.planta` 3, `comun.cruce` 1, `saneamiento.canal` 1).
 
