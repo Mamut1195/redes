@@ -397,6 +397,9 @@ const ADAPTABLE_LABELS: &[(&str, &str)] = &[
     ("column_rise_m", "columna sobre los brazos"),
     ("arm_dn_mm", "diámetro de los brazos del distribuidor"),
     ("arm_tip_gap_m", "punta de los brazos al muro"),
+    ("vent_well_count", "número de pozos de ventilación"),
+    ("vent_well_size_m", "lado interior de los pozos de ventilación"),
+    ("vent_well_wall_m", "pared de los pozos de ventilación"),
 ];
 
 fn adaptable_label(param: &str) -> Option<&'static str> {
