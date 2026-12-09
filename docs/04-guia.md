@@ -1303,7 +1303,7 @@ redes -p cadena.redes exportar blender --salida out\cadena.blend [--foco PZ-001]
   Un `--foco` que no existe: `E_ARG_INVALID`. Sin receta (`--recetas` o `tools/blender` junto a
   `redes.exe`): `E_IO_NOT_FOUND`.
 
-**IFC 4.3 para Bonsai (F19-02, D77, pendiente de ratificar).**
+**IFC 4.3 para Bonsai (F19-02, D77 ratificada por el usuario el 08/12).**
 
 ```powershell
 redes -p cadena.redes exportar ifc --salida out\cadena.ifc [--ifcopenshell <carpeta>] [--recetas tools\blender] [--blender <blender.exe>]

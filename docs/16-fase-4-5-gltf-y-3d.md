@@ -1011,7 +1011,7 @@ con `tools/blender/build_scene.py` (contrato `build_scene.escena.json`, lanzado 
   instalado, la escena de la demo dos veces con el mismo texto y el `.blend` abierto sin ventana) y
   `esquema.rs`.
 
-## F19-02 — IFC 4.3 para Bonsai (D77, pendiente de ratificar)
+## F19-02 — IFC 4.3 para Bonsai (D77 ratificada por el usuario el 08/12)
 
 `redes exportar ifc --salida x.ifc` (`ifc_scene`, en `api::ifc`) escribe el texto
 `redes.escena_ifc/1` (junto al `.ifc`, `x.ifc.json`) y `tools/blender/export_ifc.py` (contrato
