@@ -238,6 +238,62 @@ impl TriGrid {
         let c = self.row(p.y) * self.nx + self.column(p.x);
         &self.tris[self.starts[c] as usize..self.starts[c + 1] as usize]
     }
+
+    /// Every triangle filed in a cell the run from `a` to `b` passes through, once each. A
+    /// triangle the run crosses is filed in the cell of the crossing point, so none is missed.
+    fn candidates_along(&self, a: P2, b: P2) -> Vec<u32> {
+        if self.nx == 0 {
+            return Vec::new();
+        }
+        let (x_lo, x_hi) = (a.x.min(b.x), a.x.max(b.x));
+        let y_at = |x: f64| a.y + (x - a.x) * (b.y - a.y) / (b.x - a.x);
+        let (c0, c1) = (self.column(x_lo), self.column(x_hi));
+        let mut found = Vec::new();
+        for cx in c0..=c1 {
+            let left = if cx == c0 {
+                x_lo
+            } else {
+                self.origin.x + cx as f64 * self.cell
+            };
+            let right = if cx == c1 {
+                x_hi
+            } else {
+                self.origin.x + (cx + 1) as f64 * self.cell
+            };
+            let (y0, y1) = if b.x == a.x {
+                (a.y.min(b.y), a.y.max(b.y))
+            } else {
+                let (ya, yb) = (y_at(left), y_at(right));
+                (ya.min(yb), ya.max(yb))
+            };
+            for cy in self.row(y0)..=self.row(y1) {
+                let c = cy * self.nx + cx;
+                found.extend_from_slice(
+                    &self.tris[self.starts[c] as usize..self.starts[c + 1] as usize],
+                );
+            }
+        }
+        found.sort_unstable();
+        found.dedup();
+        found
+    }
+}
+
+/// Where the run from `a` to `b` meets the edge from `p` to `q`, in plan: the parameter along
+/// the run and along the edge. `None` when they are parallel or do not meet.
+fn run_meets_edge(a: P2, b: P2, p: P2, q: P2) -> Option<(f64, f64)> {
+    let (rx, ry) = (b.x - a.x, b.y - a.y);
+    let (sx, sy) = (q.x - p.x, q.y - p.y);
+    let denom = rx * sy - ry * sx;
+    if denom.abs() <= 1e-12 * rx.hypot(ry) * sx.hypot(sy) {
+        return None;
+    }
+    let (wx, wy) = (p.x - a.x, p.y - a.y);
+    let t = (wx * sy - wy * sx) / denom;
+    let u = (wx * ry - wy * rx) / denom;
+    const EDGE_END: f64 = 1e-12;
+    ((0.0..=1.0).contains(&t) && (-EDGE_END..=1.0 + EDGE_END).contains(&u))
+        .then_some((t, u.clamp(0.0, 1.0)))
 }
 
 impl Terrain {
@@ -428,6 +484,28 @@ impl Terrain {
             }
         }
         best.map(|(_, z)| z)
+    }
+
+    /// Where the run from `a` to `b` in plan crosses or touches an edge of the TIN, in run order:
+    /// the parameter along the run (0 at `a`, 1 at `b`) and the height of the edge there. Inside a
+    /// triangle the surface is a plane, so between two of these the height along the run is
+    /// linear: its extremes are at them or at the ends (RD-I4b). One crossing per place, even
+    /// where several edges meet.
+    pub fn edge_crossings(&self, a: P2, b: P2) -> Vec<(f64, f64)> {
+        let mut crossings: Vec<(f64, f64)> = Vec::new();
+        for t in self.height_index().candidates_along(a, b) {
+            let tri = self.tris[t as usize];
+            for (i, j) in [(0, 1), (1, 2), (2, 0)] {
+                let (p, q) = (self.points[tri[i] as usize], self.points[tri[j] as usize]);
+                if let Some((along, on_edge)) = run_meets_edge(a, b, p.p2(), q.p2()) {
+                    crossings.push((along, p.z + (q.z - p.z) * on_edge));
+                }
+            }
+        }
+        crossings.sort_by(|x, y| x.0.total_cmp(&y.0));
+        let same_place = 1e-9 / a.dist(b).max(1e-9);
+        crossings.dedup_by(|later, kept| later.0 - kept.0 <= same_place);
+        crossings
     }
 
     /// Pendiente en tanto por uno (`dz/ds`, positiva cuesta arriba) y su dirección en radianes.

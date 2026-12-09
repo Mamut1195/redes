@@ -272,6 +272,24 @@ $mutaciones = @(
         Que = "dar por bueno el recubrimiento cuando falta un dato (inventar)"
     },
     @{
+        Nombre = "validar-recubrimiento-sin-cruces"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'samples\.extend\(crossing_samples\(p, l, i, start, end\)\);'
+        Reemplazo = 'let _ = crossing_samples;'
+        Destino = "validar"
+        Prueba = "a_gully_narrower_than_the_step_is_read_at_its_exact_chainage"
+        Que = "leer el recubrimiento solo cada 1 m, sin los cruces con las aristas del TIN (RD-I4b)"
+    },
+    @{
+        Nombre = "terreno-cruce-sin-interpolar"
+        Archivo = "crates/redes-core/src/terrain.rs"
+        Patron = 'crossings\.push\(\(along, p\.z \+ \(q\.z - p\.z\) \* on_edge\)\);'
+        Reemplazo = 'crossings.push((along, p.z));'
+        Destino = "validar"
+        Prueba = "a_gully_narrower_than_the_step_is_read_at_its_exact_chainage"
+        Que = "dar al cruce la cota de un extremo de la arista y no la del punto de cruce (RD-I4b)"
+    },
+    @{
         Nombre = "validar-agua-arriba"
         Archivo = "crates/redes-core/src/validar.rs"
         Patron = 'Some\(\(h, en\)\) if h < sep_v - 1e-9'

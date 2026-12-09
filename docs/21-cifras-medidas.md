@@ -1135,6 +1135,22 @@ La pasada de huella añade ≈ 0,05–0,17 s en 597 MB, dentro del ruido de la d
 archivo frío en disco la primera lectura domina (la primera orden sobre la hoja, que se detuvo en
 `E_CRS` tras leerla, tardó 5,1 s) y la huella la deja en la caché para la decodificación que sigue.
 
+### 4.32 Cruces del tramo con el TIN para el recubrimiento (RD-I4b)
+
+`recubrimiento` lee, además de la muestra cada 1 m, cada cruce del tramo con una arista del TIN
+(`Terrain::edge_crossings`, que busca los triángulos por la rejilla de `z_at`, D80). Medido con
+una prueba temporal en release (08/12/2026, la máquina compartida con otras dos compilaciones):
+rejilla de 0,5 m de 200 × 200 m (160 801 puntos, 320 000 triángulos) y 50 tramos en diagonal de
+≈ 280 m.
+
+| Lectura | 50 tramos | Por tramo |
+|---|---:|---:|
+| muestras cada 1 m (`z_at`, 10 979) | 2,5 ms | 0,05 ms |
+| cruces con las aristas (56 065) | 13,4 ms | 0,27 ms |
+
+Los cruces cuestan unas cinco veces las muestras, en absoluto 0,27 ms por tramo de 280 m sobre
+una nube de 0,5 m: mil tramos así añaden ≈ 0,3 s a `validar`.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

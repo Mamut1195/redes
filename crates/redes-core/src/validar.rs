@@ -766,9 +766,9 @@ fn recubrimiento(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {
     }
 }
 
-/// Spacing in plan of the cover samples between the vertices of a link (RD-I4, D38). The TIN and
-/// the invert are both linear inside a triangle, so a narrower ridge than this can be missed by
-/// at most its slope times half the step.
+/// Spacing in plan of the cover samples between the vertices of a link (RD-I4, D38): where the
+/// cover is read off the TIN and reported when it is missing. The least cover is exact anyway,
+/// from the crossings with the TIN's edges ([`crossing_samples`], RD-I4b).
 pub const COVER_SAMPLE_STEP_M: f64 = 1.0;
 
 /// One point where the cover is read: the ground there and the invert, when they are data.
@@ -780,8 +780,8 @@ struct CoverSample {
 }
 
 /// The vertices of the link and, where the project has a reference TIN, a sample every
-/// [`COVER_SAMPLE_STEP_M`] of chainage between them. The ends read the ground of their node
-/// first; everything else reads the TIN. Without a TIN there is no ground between the nodes, so
+/// [`COVER_SAMPLE_STEP_M`] of chainage between them and one at each crossing with an edge of the
+/// TIN. The ends read the ground of their node first; everything else reads the TIN. Without a TIN there is no ground between the nodes, so
 /// only the vertices are read, as before RD-I4.
 fn cover_samples(p: &Project, l: &Link) -> Vec<CoverSample> {
     let tin_ground = |at: P2| {
@@ -828,6 +828,7 @@ fn cover_samples(p: &Project, l: &Link) -> Vec<CoverSample> {
                 });
                 k += 1.0;
             }
+            samples.extend(crossing_samples(p, l, i, start, end));
         }
         start = end;
     }
@@ -835,6 +836,42 @@ fn cover_samples(p: &Project, l: &Link) -> Vec<CoverSample> {
         samples.push(vertex(last, start));
     }
     samples
+}
+
+/// Closer than this to a vertex or a 1 m sample, a crossing is the same place: it is not read
+/// twice, so a finding keeps the chainage of the sample.
+const SAME_CHAINAGE_M: f64 = 1e-6;
+
+/// The cover samples where segment `i` of the link (from chainage `start` to `end`) crosses an
+/// edge of the reference TIN (RD-I4b, D80): the TIN and the invert are linear between them, so
+/// with the vertices they hold the least cover exactly.
+fn crossing_samples(p: &Project, l: &Link, i: usize, start: f64, end: f64) -> Vec<CoverSample> {
+    let Some(terrain) = p.terrain.as_ref() else {
+        return Vec::new();
+    };
+    let (a, b) = (l.path[i].p2(), l.path[i + 1].p2());
+    let length = end - start;
+    let on_a_step = |chainage: f64| {
+        let step = (chainage / COVER_SAMPLE_STEP_M).round() * COVER_SAMPLE_STEP_M;
+        (chainage - step).abs() < SAME_CHAINAGE_M
+    };
+    terrain
+        .edge_crossings(a, b)
+        .into_iter()
+        .map(|(t, z)| (start + t * length, t, z))
+        .filter(|&(chainage, _, z)| {
+            z.is_finite()
+                && chainage - start >= SAME_CHAINAGE_M
+                && end - chainage >= SAME_CHAINAGE_M
+                && !on_a_step(chainage)
+        })
+        .map(|(chainage, t, z)| CoverSample {
+            chainage,
+            at: a.lerp(b, t),
+            ground: Some(z),
+            invert: solera_en(l, i, t),
+        })
+        .collect()
 }
 
 fn profundidad_pozo(p: &Project, r: &ReglasValidacion, cx: &mut Cx) {

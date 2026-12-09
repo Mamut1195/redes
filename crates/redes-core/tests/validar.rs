@@ -309,6 +309,51 @@ fn recubrimiento_a_lo_largo_del_tramo_con_abscisa() {
     assert!(i.hallazgos[0].falta.as_deref().unwrap().contains("rasante"));
 }
 
+/// The ground of [`base`] along CL-1 (102.0 at x = 0 down to 101.8 at x = 50) with a gully
+/// 0.3 m wide across it: its banks at x = 10.22 and 10.52 on that ground, its bed a breakline
+/// at x = 10.37 from (y = −10, `bottom` − 0.4) to (y = 10, `bottom` + 0.4), so under CL-1 (y = 0)
+/// it is at `bottom` halfway along that edge, between the 1 m samples of D38 (a).
+fn narrow_gully(p: &mut Project, bottom: f64) {
+    use redes_core::terrain::{SurfacePoint, Terrain, TinInput, VerticalDatum};
+    let ground = |x: f64| 102.0 - 0.004 * x;
+    let mut points: Vec<SurfacePoint> = [0.0, 10.22, 10.52, 50.0]
+        .iter()
+        .flat_map(|&x| [-10.0, 0.0, 10.0].map(|y| SurfacePoint::new(x, y, ground(x))))
+        .collect();
+    points.push(SurfacePoint::new(10.37, -10.0, bottom - 0.4));
+    points.push(SurfacePoint::new(10.37, 10.0, bottom + 0.4));
+    let input = TinInput {
+        points,
+        constraints: vec![[12, 13]],
+        boundary: None,
+        holes: Vec::new(),
+    };
+    p.terrain = Some(Terrain::triangulate("quebrada", VerticalDatum::Egm2008, input).unwrap());
+}
+
+/// RD-I4b: the TIN and the invert are linear inside each triangle, so the least cover of a run
+/// is at a vertex or where the run crosses an edge of the TIN. A gully narrower than the 1 m
+/// step is read at its exact chainage.
+#[test]
+fn a_gully_narrower_than_the_step_is_read_at_its_exact_chainage() {
+    let mut q = base();
+    narrow_gully(&mut q, 100.6);
+    let i = corre(&q, "recubrimiento");
+    assert_eq!(cuenta(&i), (1, 1, 0), "{:#?}", i.hallazgos);
+    let h = &i.hallazgos[0];
+    // Invert at x = 10.37: 100 − 0.01 × 10.37 = 99.8963; cover 100.6 − (99.8963 + 0.21).
+    let cover = 100.6 - (100.0 - 0.01 * 10.37 + 0.21);
+    assert!((h.medido.unwrap() - cover).abs() < 1e-9, "{h:?}");
+    assert!((h.abscisa.unwrap() - 10.37).abs() < 1e-9, "{h:?}");
+    let [x, y] = h.ubicacion.unwrap();
+    assert!((x - 10.37).abs() < 1e-9 && y.abs() < 1e-9, "{h:?}");
+    assert!(h.mensaje.contains("abscisa 10.37 m"), "{}", h.mensaje);
+
+    // A shallow gully keeps the cover: the crossings read it and nothing is found.
+    narrow_gully(&mut q, 101.5);
+    assert_eq!(cuenta(&corre(&q, "recubrimiento")), (1, 0, 0));
+}
+
 // --- tapa y objetos frente a la superficie de referencia (F18-07) -----------------------------
 
 /// A flat reference TIN at `z` over the rectangle `lo`–`hi` in plan.
