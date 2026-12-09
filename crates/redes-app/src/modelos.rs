@@ -147,8 +147,8 @@ impl Cache {
     }
 }
 
-/// Vertices of a `.glb` ready for the 3D pass: Z up (as the core reads it), metres, one normal per
-/// face so the model is lit like the parametric pieces.
+/// Vertices of a `.glb` ready for the 3D pass: Z up (as the core reads it), metres, with the
+/// normals the piece was baked with, or one per face where it has none (F20-07e).
 ///
 /// The core reader already turns glTF's Y up into Z up; swapping the axes again here laid every
 /// Blender piece on its side (F17-03).
@@ -157,8 +157,7 @@ pub fn malla_de_glb(bytes: &[u8]) -> Option<Vec<Vertice>> {
     let mut out = Vec::with_capacity(tris.len() * 3);
     for t in &tris {
         let pos = t.pos.map(|q| [q[0] as f32, q[1] as f32, q[2] as f32]);
-        let normal = face_normal(pos);
-        for q in pos {
+        for (q, normal) in pos.into_iter().zip(t.corner_normals()) {
             out.push(Vertice {
                 pos: q,
                 normal,
@@ -171,22 +170,6 @@ pub fn malla_de_glb(bytes: &[u8]) -> Option<Vec<Vertice>> {
 
 /// Colour of a model triangle that has neither vertex colour nor material.
 const COLOR_SIN_MATERIAL: [f32; 3] = [0.62, 0.60, 0.56];
-
-fn face_normal(p: [[f32; 3]; 3]) -> [f32; 3] {
-    let u = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]];
-    let v = [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]];
-    let n = [
-        u[1] * v[2] - u[2] * v[1],
-        u[2] * v[0] - u[0] * v[2],
-        u[0] * v[1] - u[1] * v[0],
-    ];
-    let l = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-    if l > 0.0 {
-        [n[0] / l, n[1] / l, n[2] / l]
-    } else {
-        [0.0, 0.0, 1.0]
-    }
-}
 
 /// Una instancia colocada en el proyecto.
 pub struct Instancia {
@@ -455,6 +438,34 @@ mod tests {
                 licencia: None,
                 autor: None,
             }],
+        }
+    }
+
+    /// F20-07e: the viewer drew a smooth-baked wall in facets, one normal per face.
+    #[test]
+    fn a_glb_mesh_keeps_the_normals_it_was_baked_with() {
+        let normals = [[0.6, 0.0, 0.8], [0.0, 0.6, 0.8], [-0.6, 0.0, 0.8]];
+        let pos = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+        let verts = pos
+            .into_iter()
+            .zip(normals)
+            .map(|(pos, normal)| Vertice {
+                pos,
+                normal,
+                color: [0.6; 3],
+            })
+            .collect();
+        let glb = redes_core::api::biblioteca::glb_desde_vertices(
+            &std::collections::BTreeMap::from([("muro".to_string(), verts)]),
+        )
+        .expect("fits in a .glb");
+        let mesh = malla_de_glb(&glb).expect("read");
+        for (v, want) in mesh.iter().zip(normals) {
+            assert!(
+                (0..3).all(|k| (v.normal[k] - want[k]).abs() < 1e-5),
+                "{:?} vs {want:?}",
+                v.normal
+            );
         }
     }
 

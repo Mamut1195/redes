@@ -103,13 +103,12 @@ impl PipeSegment {
     }
 }
 
-/// Flat-shaded vertices of glTF triangles (one normal per face).
+/// Vertices of glTF triangles with the normals the piece was baked with (F20-07e).
 fn vertices<'a>(tris: impl Iterator<Item = &'a crate::biblioteca::TrianguloLeido>) -> Vec<Vertice> {
     let mut out = Vec::new();
     for t in tris {
         let pos = t.pos.map(|q| [q[0] as f32, q[1] as f32, q[2] as f32]);
-        let normal = face_normal(pos);
-        for q in pos {
+        for (q, normal) in pos.into_iter().zip(t.corner_normals()) {
             out.push(Vertice {
                 pos: q,
                 normal,
@@ -118,22 +117,6 @@ fn vertices<'a>(tris: impl Iterator<Item = &'a crate::biblioteca::TrianguloLeido
         }
     }
     out
-}
-
-fn face_normal(p: [[f32; 3]; 3]) -> [f32; 3] {
-    let u = [0, 1, 2].map(|k| p[1][k] - p[0][k]);
-    let v = [0, 1, 2].map(|k| p[2][k] - p[0][k]);
-    let n = [
-        u[1] * v[2] - u[2] * v[1],
-        u[2] * v[0] - u[0] * v[2],
-        u[0] * v[1] - u[1] * v[0],
-    ];
-    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-    if len > 0.0 {
-        n.map(|c| c / len)
-    } else {
-        [0.0, 0.0, 1.0]
-    }
 }
 
 /// Anchors of the nodes drawn by a library piece, by node.
@@ -557,6 +540,19 @@ pub fn trim_ends(pts: &mut [P3], r0: f64, r1: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// F20-07e: a baked pipe keeps the smooth normals of its round barrel.
+    #[test]
+    fn a_segment_keeps_the_normals_it_was_baked_with() {
+        let normals = [[0.0, 0.6, 0.8], [0.0, -0.6, 0.8], [0.0, 0.0, 1.0]];
+        let tri = crate::biblioteca::TrianguloLeido {
+            pos: [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+            color: None,
+            normals: Some(normals),
+        };
+        let got: Vec<[f32; 3]> = vertices([tri].iter()).iter().map(|v| v.normal).collect();
+        assert_eq!(got, normals.map(|n| n.map(|c| c as f32)));
+    }
 
     fn segment(laying: f64, barrel_end: f64) -> PipeSegment {
         PipeSegment {

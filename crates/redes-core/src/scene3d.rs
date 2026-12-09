@@ -740,24 +740,32 @@ impl Builder {
         &mut self,
         tris: impl Iterator<Item = ([[f32; 3]; 3], [f32; 3], [f32; 3])>,
     ) -> MeshRange {
+        self.add_indexed_corners(
+            tris.flat_map(|(pos, normal, colour)| pos.map(|p| (p, normal, colour))),
+        )
+    }
+
+    /// Appends triangles given corner by corner (position, normal, colour), three per triangle:
+    /// a baked model keeps the normal of each corner, so its round parts shade smooth (F20-07e).
+    fn add_indexed_corners(
+        &mut self,
+        corners: impl Iterator<Item = ([f32; 3], [f32; 3], [f32; 3])>,
+    ) -> MeshRange {
         let first_index = self.indices.len() as u32;
         let base = self.vertex_count;
         let mut seen: HashMap<[u32; 9], u32> = HashMap::new();
-        for (pos, normal, colour) in tris {
-            let normal_key = normal.map(|v| (v * NORMAL_QUANTUM).round() as i32 as u32);
-            for p in pos {
-                let mut key = [0u32; 9];
-                for (k, v) in p.iter().chain(&colour).enumerate() {
-                    key[k] = v.to_bits();
-                }
-                key[6..].copy_from_slice(&normal_key);
-                let next = self.vertex_count - base;
-                let index = *seen.entry(key).or_insert(next);
-                if index == next {
-                    self.push_vertex(p, normal, colour);
-                }
-                self.indices.push(index);
+        for (p, normal, colour) in corners {
+            let mut key = [0u32; 9];
+            for (k, v) in p.iter().chain(&colour).enumerate() {
+                key[k] = v.to_bits();
             }
+            key[6..].copy_from_slice(&normal.map(|v| (v * NORMAL_QUANTUM).round() as i32 as u32));
+            let next = self.vertex_count - base;
+            let index = *seen.entry(key).or_insert(next);
+            if index == next {
+                self.push_vertex(p, normal, colour);
+            }
+            self.indices.push(index);
         }
         MeshRange {
             first_index,
@@ -890,9 +898,9 @@ impl Builder {
     }
 
     fn model_prototype(&mut self, mesh: &[Vertice]) -> u32 {
-        let range = self.add_indexed(
+        let range = self.add_indexed_corners(
             mesh.chunks_exact(3)
-                .map(|t| ([t[0].pos, t[1].pos, t[2].pos], t[0].normal, t[0].color)),
+                .flat_map(|t| t.iter().map(|v| (v.pos, v.normal, t[0].color))),
         );
         self.new_prototype(range, Vec::new())
     }
@@ -1629,6 +1637,32 @@ mod tests {
             .add_indexed([([a, b, c], up, colour), ([a, c, d], almost_up, colour)].into_iter());
         assert_eq!(quad.vertex_count, 4);
         assert_eq!(quad.index_count, 6);
+    }
+
+    /// F20-07e: a model's prototype took the first corner's normal for the whole triangle, so a
+    /// wall baked smooth was drawn in facets.
+    #[test]
+    fn a_model_prototype_keeps_the_normal_of_each_corner() {
+        let normals = [[0.6, 0.0, 0.8], [0.0, 0.6, 0.8], [-0.6, 0.0, 0.8]];
+        let pos = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+        let mesh: Vec<Vertice> = pos
+            .into_iter()
+            .zip(normals)
+            .map(|(pos, normal)| Vertice {
+                pos,
+                normal,
+                color: [0.5; 3],
+            })
+            .collect();
+        let mut builder = Builder::default();
+        builder.model_prototype(&mesh);
+        let floats: Vec<f32> = builder
+            .vertices
+            .chunks_exact(4)
+            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .collect();
+        let uploaded: Vec<[f32; 3]> = floats.chunks_exact(9).map(|v| [v[3], v[4], v[5]]).collect();
+        assert_eq!(uploaded, normals);
     }
 
     #[test]

@@ -1079,6 +1079,76 @@ pub fn revisar(modelo: &Modelo, esperado: Expectativa) -> Vec<Aviso> {
 pub struct TrianguloLeido {
     pub pos: [[f64; 3]; 3],
     pub color: Option<[f32; 3]>,
+    /// The unit normal at each corner from the primitive's `NORMAL`, in the same frame as `pos`;
+    /// `None` when the primitive has none (or one of the three is unusable).
+    pub normals: Option<[[f64; 3]; 3]>,
+}
+
+impl TrianguloLeido {
+    /// The normal at each corner: the `.glb`'s own when it has them, so a round part baked with
+    /// smooth shading is drawn smooth (F20-07e), else the face's.
+    pub fn corner_normals(&self) -> [[f32; 3]; 3] {
+        match self.normals {
+            Some(n) => n.map(|v| v.map(|c| c as f32)),
+            None => [self.face_normal(); 3],
+        }
+    }
+
+    fn face_normal(&self) -> [f32; 3] {
+        let [a, b, c] = self.pos;
+        let u = [0, 1, 2].map(|k| b[k] - a[k]);
+        let v = [0, 1, 2].map(|k| c[k] - a[k]);
+        unit(cross(u, v)).map_or([0.0, 0.0, 1.0], |n| n.map(|c| c as f32))
+    }
+}
+
+fn cross(u: [f64; 3], v: [f64; 3]) -> [f64; 3] {
+    [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ]
+}
+
+fn unit(v: [f64; 3]) -> Option<[f64; 3]> {
+    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    (len.is_finite() && len > 1e-12).then(|| v.map(|c| c / len))
+}
+
+/// What carries a normal through a node transform: the inverse transpose of its linear part, up to
+/// a positive factor (the columns of the cofactor matrix, signed by the determinant so a mirror
+/// keeps the normal on its side). `None` when the transform flattens space.
+fn normal_matrix(m: &[f64; 16]) -> Option<[[f64; 3]; 3]> {
+    let column = |c: usize| [m[c * 4], m[c * 4 + 1], m[c * 4 + 2]];
+    let (a0, a1, a2) = (column(0), column(1), column(2));
+    let cofactors = [cross(a1, a2), cross(a2, a0), cross(a0, a1)];
+    let det = a0[0] * cofactors[0][0] + a0[1] * cofactors[0][1] + a0[2] * cofactors[0][2];
+    if !det.is_finite() || det.abs() <= 1e-12 {
+        return None;
+    }
+    Some(cofactors.map(|c| c.map(|v| v * det.signum())))
+}
+
+/// The primitive's `NORMAL`, carried to the world frame (Z up) and made unit; `None` per vertex
+/// whose normal is unusable, and for the whole primitive if it has none.
+fn world_normals(
+    doc: &Value,
+    bin: &[u8],
+    atributos: Option<&Value>,
+    mundo: &[f64; 16],
+) -> Option<Vec<Option<[f64; 3]>>> {
+    let indice = atributos?.get("NORMAL")?.as_u64()?;
+    let normals = leer_vec3(doc, bin, indice as usize)?;
+    let [c0, c1, c2] = normal_matrix(mundo)?;
+    Some(
+        normals
+            .iter()
+            .map(|n| {
+                let v = [0, 1, 2].map(|k| c0[k] * n[0] + c1[k] * n[1] + c2[k] * n[2]);
+                unit(de_y_arriba(v))
+            })
+            .collect(),
+    )
 }
 
 /// Resultado de normalizar un modelo.
@@ -1194,6 +1264,8 @@ fn visit_glb_triangles(
                     .and_then(|v| v.as_u64())
                     .and_then(|i| leer_escalares(&doc, bin, i as usize));
 
+                let normales = world_normals(&doc, bin, atributos, &mundo).unwrap_or_default();
+                let corner_normal = |i: usize| normales.get(i).copied().flatten();
                 let mut mundo_pos: Vec<[f64; 3]> = posiciones
                     .iter()
                     .map(|p| de_y_arriba(transformar(&mundo, *p)))
@@ -1221,6 +1293,10 @@ fn visit_glb_triangles(
                         TrianguloLeido {
                             pos: [mundo_pos[a], mundo_pos[b], mundo_pos[c]],
                             color,
+                            normals: corner_normal(a)
+                                .zip(corner_normal(b))
+                                .zip(corner_normal(c))
+                                .map(|((na, nb), nc)| [na, nb, nc]),
                         },
                     );
                 }
@@ -1330,15 +1406,12 @@ pub fn normalizar_glb(
             p[i] = [x as f32, y as f32, z as f32];
             nuevo_bbox.add([x, y, z]);
         }
-        let n = normal_de_f32(p);
+        // Moving and scaling by the same factor on every axis leaves the normals as they are.
+        let normals = t.corner_normals();
         let color = t.color.unwrap_or(color_defecto);
         let destino = por_familia.entry("modelo".to_string()).or_default();
-        for pos in p {
-            destino.push(crate::glb::Vertice {
-                pos,
-                normal: n,
-                color,
-            });
+        for (pos, normal) in p.into_iter().zip(normals) {
+            destino.push(crate::glb::Vertice { pos, normal, color });
         }
     }
     let glb =
@@ -1354,26 +1427,6 @@ pub fn normalizar_glb(
             materiales: vec!["modelo".to_string()],
         },
     ))
-}
-
-fn normal_de_f32(tri: [[f32; 3]; 3]) -> [f32; 3] {
-    let u = [
-        tri[1][0] - tri[0][0],
-        tri[1][1] - tri[0][1],
-        tri[1][2] - tri[0][2],
-    ];
-    let v = [
-        tri[2][0] - tri[0][0],
-        tri[2][1] - tri[0][1],
-        tri[2][2] - tri[0][2],
-    ];
-    let n = [
-        u[1] * v[2] - u[2] * v[1],
-        u[2] * v[0] - u[0] * v[2],
-        u[0] * v[1] - u[1] * v[0],
-    ];
-    let l = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-9);
-    [n[0] / l, n[1] / l, n[2] / l]
 }
 
 /// Points declared as *empties* in the `.glb`, by node name, in the mesh frame (Z up, the same
@@ -2007,7 +2060,7 @@ mod tests {
             v(-1.0, 1.0, 1.0),
         ));
         for t in tris {
-            let n = normal_de_f32(t);
+            let n = crate::glb::normal_de(t);
             for p in t {
                 verts.push(crate::glb::Vertice {
                     pos: p,
@@ -2090,6 +2143,105 @@ mod tests {
         let read = leer_glb(&huge).expect("still read");
         assert!(read.triangulos >= leer_glb(&glb).expect("legible").triangulos);
         triangulos_de_glb(&huge).expect("triangles still read");
+    }
+
+    /// Smooth corner normals of a triangle lying flat (its face normal is +Z), as a recipe bakes a
+    /// round wall (F20-07e).
+    const SMOOTH_NORMALS: [[f32; 3]; 3] = [[0.6, 0.0, 0.8], [0.0, 0.6, 0.8], [-0.48, -0.36, 0.8]];
+
+    fn glb_with_smooth_normals() -> Vec<u8> {
+        let pos = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+        let verts = pos
+            .into_iter()
+            .zip(SMOOTH_NORMALS)
+            .map(|(pos, normal)| crate::glb::Vertice {
+                pos,
+                normal,
+                color: [0.6, 0.6, 0.6],
+            })
+            .collect();
+        crate::glb::glb_desde_vertices(&std::collections::BTreeMap::from([(
+            "muro".to_string(),
+            verts,
+        )]))
+        .expect("cabe en un .glb")
+    }
+
+    fn assert_normals_close(got: [[f32; 3]; 3], want: [[f32; 3]; 3]) {
+        for (g, w) in got.iter().zip(&want) {
+            assert!(
+                (0..3).all(|k| (g[k] - w[k]).abs() < 1e-5),
+                "{got:?} vs {want:?}"
+            );
+        }
+    }
+
+    fn only_triangle(glb: &[u8]) -> TrianguloLeido {
+        let tris = triangulos_de_glb(glb).expect("legible");
+        assert_eq!(tris.len(), 1);
+        tris[0]
+    }
+
+    /// F20-07e: the viewer recomputed one normal per face, so a wall baked smooth showed facets.
+    #[test]
+    fn the_baked_normals_are_read_not_recomputed() {
+        let t = only_triangle(&glb_with_smooth_normals());
+        assert_normals_close(t.corner_normals(), SMOOTH_NORMALS);
+        assert_ne!(
+            t.corner_normals(),
+            [[0.0, 0.0, 1.0]; 3],
+            "not the face normal"
+        );
+    }
+
+    /// A primitive without `NORMAL` keeps one normal per face.
+    #[test]
+    fn without_normal_the_face_normal_stands_in() {
+        let glb = glb_with_smooth_normals();
+        let (mut json, _) = abrir_glb(&glb).expect("legible");
+        let attributes = json["meshes"][0]["primitives"][0]["attributes"]
+            .as_object_mut()
+            .expect("attributes");
+        attributes.remove("NORMAL");
+        let t = only_triangle(&with_json(&glb, &json));
+        assert!(t.normals.is_none());
+        assert_normals_close(t.corner_normals(), [[0.0, 0.0, 1.0]; 3]);
+    }
+
+    /// Normals go through a node by the inverse transpose, mirror included: scaling X by 2 halves
+    /// their X, and flipping Z flips theirs (the plain matrix would double X; ignoring the sign of
+    /// the determinant would turn them inside out).
+    #[test]
+    fn a_scaled_mirrored_node_carries_normals_by_the_inverse_transpose() {
+        let glb = glb_with_smooth_normals();
+        let (mut json, _) = abrir_glb(&glb).expect("legible");
+        // The root node turns Z up into Y up; the scale acts first, on the Z-up mesh.
+        json["nodes"][0]["scale"] = serde_json::json!([2.0, 1.0, -1.0]);
+        let t = only_triangle(&with_json(&glb, &json));
+        let want = SMOOTH_NORMALS.map(|n| {
+            let v = [n[0] / 2.0, n[1], -n[2]];
+            let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+            v.map(|c| c / len)
+        });
+        assert_normals_close(t.corner_normals(), want);
+    }
+
+    /// A node that flattens space has no normal transform: the face normal stands in.
+    #[test]
+    fn a_flattening_node_falls_back_to_the_face_normal() {
+        let glb = glb_with_smooth_normals();
+        let (mut json, _) = abrir_glb(&glb).expect("legible");
+        json["nodes"][0]["scale"] = serde_json::json!([1.0, 0.0, 1.0]);
+        let t = only_triangle(&with_json(&glb, &json));
+        assert!(t.normals.is_none());
+    }
+
+    /// Normalising a model moves and scales it alike on every axis: its normals stay.
+    #[test]
+    fn normalising_keeps_the_baked_normals() {
+        let (norm, _) =
+            normalizar_glb(&glb_with_smooth_normals(), 2.5, [0.6; 3]).expect("normaliza");
+        assert_normals_close(only_triangle(&norm).corner_normals(), SMOOTH_NORMALS);
     }
 
     #[test]

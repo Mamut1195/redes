@@ -7415,6 +7415,63 @@ $mutaciones = @(
         Paquete = "redes-app"
         Prueba = "the_guide_names_only_options_the_app_reads"
         Que = "la app deja de leer una opcion que docs/04 sigue nombrando (F18-25)"
+    },
+    @{
+        Nombre = "glb-normales-ignoradas"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'let normales = world_normals\(&doc, bin, atributos, &mundo\)\.unwrap_or_default\(\);'
+        Reemplazo = 'let normales: Vec<Option<[f64; 3]>> = Vec::new();'
+        Prueba = "the_baked_normals_are_read_not_recomputed"
+        Que = "el lector del .glb vuelve a ignorar el NORMAL de la primitiva y lo redondo se ve en facetas (F20-07e)"
+    },
+    @{
+        Nombre = "glb-normales-sin-inversa-traspuesta"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'let \[c0, c1, c2\] = normal_matrix\(mundo\)\?;'
+        Reemplazo = 'let _ = normal_matrix(mundo)?; let column = |c: usize| [mundo[c * 4], mundo[c * 4 + 1], mundo[c * 4 + 2]]; let [c0, c1, c2] = [column(0), column(1), column(2)];'
+        Prueba = "a_scaled_mirrored_node_carries_normals_by_the_inverse_transpose"
+        Que = "las normales cruzan el nodo con su matriz y no con la inversa traspuesta: una escala las tuerce (F20-07e)"
+    },
+    @{
+        Nombre = "glb-normales-espejo-del-reves"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'Some\(cofactors\.map\(\|c\| c\.map\(\|v\| v \* det\.signum\(\)\)\)\)'
+        Reemplazo = 'Some(cofactors)'
+        Prueba = "a_scaled_mirrored_node_carries_normals_by_the_inverse_transpose"
+        Que = "un nodo en espejo da la vuelta a las normales (F20-07e)"
+    },
+    @{
+        Nombre = "normalizar-recalcula-normales"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'let normals = t\.corner_normals\(\);'
+        Reemplazo = 'let normals = [crate::glb::normal_de(p); 3];'
+        Prueba = "normalising_keeps_the_baked_normals"
+        Que = "normalizar un .glb vuelve a cambiar sus normales por las de cara (F20-07e)"
+    },
+    @{
+        Nombre = "prototipo-de-modelo-por-cara"
+        Archivo = "crates/redes-core/src/scene3d.rs"
+        Patron = '\.flat_map\(\|t\| t\.iter\(\)\.map\(\|v\| \(v\.pos, v\.normal, t\[0\]\.color\)\)\)'
+        Reemplazo = '.flat_map(|t| t.iter().map(|v| (v.pos, t[0].normal, t[0].color)))'
+        Prueba = "a_model_prototype_keeps_the_normal_of_each_corner"
+        Que = "el pase 3D toma la normal de la primera esquina para todo el triangulo de un modelo (F20-07e)"
+    },
+    @{
+        Nombre = "tubo-horneado-por-cara"
+        Archivo = "crates/redes-core/src/pipe_layout.rs"
+        Patron = 'for \(q, normal\) in pos\.into_iter\(\)\.zip\(t\.corner_normals\(\)\)'
+        Reemplazo = 'for (q, normal) in pos.into_iter().zip([crate::glb::normal_de(pos); 3])'
+        Prueba = "a_segment_keeps_the_normals_it_was_baked_with"
+        Que = "el tramo de tubo horneado vuelve a una normal por cara (F20-07e)"
+    },
+    @{
+        Nombre = "visor-glb-por-cara"
+        Archivo = "crates/redes-app/src/modelos.rs"
+        Patron = 'for \(q, normal\) in pos\.into_iter\(\)\.zip\(t\.corner_normals\(\)\)'
+        Reemplazo = 'for (q, normal) in pos.into_iter().zip([[0.0f32, 0.0, 1.0]; 3])'
+        Paquete = "redes-app"
+        Prueba = "a_glb_mesh_keeps_the_normals_it_was_baked_with"
+        Que = "el visor vuelve a ignorar las normales del .glb (F20-07e)"
     }
 )
 

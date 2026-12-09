@@ -26,6 +26,12 @@
   `POSITION`, `NORMAL`, `COLOR_0`, índices y la transformación de nodos (matriz o TRS con
   cuaternión), y comprueba escala, base en `z = 0`, centro en planta, presupuesto de triángulos y
   giro Y-arriba.
+- **Normales al dibujar** (F20-07e): el visor (pase 3D, tramos de tubo horneados) y
+  `normalizar_glb` usan el `NORMAL` de la primitiva cuando lo trae, llevado por la transformación
+  del nodo con la inversa traspuesta (con signo, así que una escala negativa no las da la vuelta)
+  y renormalizado; lo redondo que la receta sombrea suave (D92 c, d) se ve sin facetas. Solo una
+  primitiva sin `NORMAL`, un nodo que aplana el espacio o una normal nula caen a la normal por
+  cara. El nivel simple de detalle (`reduced_model`) y el pintor CPU siguen planos por cara.
 - **CLI**:
   ```powershell
   .\target\release\redes.exe biblioteca revisar --glb pieza.glb --familia agua.valvula
