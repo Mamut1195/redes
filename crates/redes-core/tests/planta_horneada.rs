@@ -133,6 +133,18 @@ const RECIPES: &[(&str, &[&str], bool)] = &[
         ],
         true,
     ),
+    (
+        "build_plant_trickling_filter",
+        &[
+            "losa_fondo",
+            "muros",
+            "falso_fondo",
+            "medio_a_mano",
+            "medio_filtrante",
+            "distribuidor",
+        ],
+        true,
+    ),
 ];
 
 fn repo() -> PathBuf {
@@ -243,6 +255,28 @@ fn the_filter_layers_stack_in_order_with_their_own_materials() {
     );
 }
 
+/// F20-07b step 4: the distributor turns inside the filter, so nothing of the piece rises over the
+/// declared wall top nor leaves the outer face of its wall.
+#[test]
+fn the_trickling_filter_keeps_its_arms_inside_its_wall() {
+    let (set, glb) = pilot("build_plant_trickling_filter");
+    let model = biblioteca::leer_glb(&glb).unwrap();
+    let top = num(&set, "floor_thickness_m") + num(&set, "height_m");
+    assert!(
+        (model.bbox.max[2] as f64 - top).abs() < 1e-4,
+        "the wall top is the highest point: {}",
+        model.bbox.max[2]
+    );
+    let outer = num(&set, "inner_diameter_m") / 2.0 + num(&set, "wall_thickness_m");
+    for axis in 0..2 {
+        assert!(
+            (model.bbox.max[axis] as f64 - outer).abs() < 1e-4,
+            "{axis}: {:?}",
+            model.bbox
+        );
+    }
+}
+
 #[test]
 fn every_pilot_sits_its_floor_anchor_on_the_slab() {
     for (name, _, _) in RECIPES {
@@ -318,7 +352,8 @@ fn every_plant_recipe_agrees_with_the_registry() {
 #[test]
 fn every_demo_treatment_unit_has_the_data_to_bake_on_its_floor() {
     let p = redes_core::demo_cadena::cadena().unwrap();
-    // F20-13b: every plant recipe has a unit in the demo, the hamlets' septic, FAFA and Imhoff too.
+    // F20-13b: every plant recipe has a unit in the demo, the hamlets' septic, FAFA and Imhoff too,
+    // and the trickling filter's hamlet since F20-07b step 4.
     for (name, _, _) in RECIPES {
         let r = recipe(name);
         let units: Vec<_> = p.nodes.iter().filter(|n| r.recipe.applies_to(n)).collect();

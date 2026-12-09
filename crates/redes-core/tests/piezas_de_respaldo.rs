@@ -328,6 +328,48 @@ fn a_fitting_whose_pipes_disagree_is_the_sin_dato_symbol() {
     assert!(notes[0].contains("símbolo plano"), "{notes:?}");
 }
 
+/// F20-07b step 4: a trickling filter without its baked piece is drawn from its declared plan,
+/// rectangular too (its recipe draws only a round one), and is «sin dato» without one, never a cylinder of a
+/// drawing diameter.
+#[test]
+fn a_trickling_filter_without_its_piece_is_drawn_from_its_declared_plan() {
+    let mut p = Project::new("filtro", "EPSG:32717");
+    let family = "saneamiento.filtro_percolador";
+    let wall = ("espesor_pared", 0.25);
+    add(
+        &mut p,
+        node(
+            family,
+            "tasa_alta",
+            "FP1",
+            0.0,
+            &[("largo", 12.0), ("ancho", 8.0), wall],
+        ),
+    );
+    let (l, w) = plan_size(&mesh_of(&p, "FP1"));
+    assert!(
+        (l - 12.5).abs() < 1e-3 && (w - 8.5).abs() < 1e-3,
+        "{l} × {w}"
+    );
+    add(
+        &mut p,
+        node(
+            family,
+            "tasa_baja",
+            "FP2",
+            40.0,
+            &[("diametro_interior", 6.0), wall],
+        ),
+    );
+    let (l, _) = plan_size(&mesh_of(&p, "FP2"));
+    assert!((l - 6.5).abs() < 1e-2, "{l}");
+    add(&mut p, node(family, "tasa_alta", "FP3", 80.0, &[]));
+    assert!(is_flat_symbol(&mesh_of(&p, "FP3")));
+    let n = p.node_by_code("FP3").unwrap();
+    let notes = fallback_drawing_notes(&p, n);
+    assert!(notes[0].contains("símbolo plano"), "{notes:?}");
+}
+
 /// RD-I5: the storm tank is drawn from its declared plan, and is «sin dato» without one.
 #[test]
 fn the_storm_tank_is_drawn_from_its_declared_plan() {

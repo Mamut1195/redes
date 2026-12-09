@@ -1,0 +1,9 @@
+{
+  "body_material": "hormigon",
+  "connections": [{"azimuth_deg":0.0,"dn_mm":200,"invert_rise_m":2.1,"name":"entrada__CL-407"},{"azimuth_deg":180.0,"dn_mm":200,"invert_rise_m":0.05,"name":"salida__CL-408"}],
+  "bed_depth_m": 1.5,
+  "height_m": 2.6,
+  "inner_diameter_m": 6.0,
+  "subtype": "tasa_baja",
+  "wall_thickness_m": 0.25
+}

@@ -380,6 +380,23 @@ const ADAPTABLE_LABELS: &[(&str, &str)] = &[
     ),
     ("inlet_wall_offset_m", "tubos de alimentación desde el muro"),
     ("sand_material", "material de la capa de arena"),
+    ("underdrain_height_m", "altura del falso fondo"),
+    ("arm_count", "número de brazos del distribuidor"),
+    (
+        "hand_placed_depth_m",
+        "medio colocado a mano sobre los desagües",
+    ),
+    (
+        "arm_clearance_m",
+        "espacio libre entre el medio y los brazos",
+    ),
+    ("channel_width_m", "ancho del canal central de drenaje"),
+    ("block_width_m", "ancho de los bloques de drenaje"),
+    ("slot_width_m", "ranura entre bloques de drenaje"),
+    ("column_dn_mm", "diámetro de la columna del distribuidor"),
+    ("column_rise_m", "columna sobre los brazos"),
+    ("arm_dn_mm", "diámetro de los brazos del distribuidor"),
+    ("arm_tip_gap_m", "punta de los brazos al muro"),
 ];
 
 fn adaptable_label(param: &str) -> Option<&'static str> {

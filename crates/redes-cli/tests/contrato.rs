@@ -75,14 +75,15 @@ fn capacidades_publica_el_registro_completo() {
     let d = scratch_dir("capacidades");
     let j = sobre(&corre(&["capacidades"], &d));
     let familias = j["data"]["familias"].as_array().expect("familias");
-    assert_eq!(familias.len(), 46, "el registro tiene 46 familias");
+    assert_eq!(familias.len(), 47, "el registro tiene 47 familias");
     let subtipos: usize = familias
         .iter()
         .map(|f| f["subtipos"].as_array().map(|s| s.len()).unwrap_or(0))
         .sum();
     // The council of 30/11 removed four subtypes without a source (F20-02); RD-I5 added the
-    // storm tank; RD-M9 (D81) the dismantling joint, the flange adapter and the road culvert.
-    assert_eq!(subtipos, 315, "y 315 subtipos");
+    // storm tank; RD-M9 (D81) the dismantling joint, the flange adapter and the road culvert;
+    // F20-07b (D87 e, D90) the trickling filter with the six load classes of RAS table E.4.20.
+    assert_eq!(subtipos, 321, "y 321 subtipos");
 }
 
 /// Every `familia:subtipo` an ingestion or catalogue skill cites, as written in its tables

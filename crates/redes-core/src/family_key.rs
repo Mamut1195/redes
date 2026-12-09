@@ -53,10 +53,11 @@ pub enum Family {
     SewageSettler,
     Reactor,
     Lagoon,
+    TricklingFilter,
 }
 
 /// Every family and its key, in the order of the enum (a test keeps it so).
-const KEYS: [(Family, &str); 46] = [
+const KEYS: [(Family, &str); 47] = [
     (Family::Manhole, "saneamiento.pozo"),
     (Family::SewerPipe, "saneamiento.tuberia"),
     (Family::WaterPipe, "agua.tuberia"),
@@ -103,6 +104,7 @@ const KEYS: [(Family, &str); 46] = [
     (Family::SewageSettler, "saneamiento.sedimentador"),
     (Family::Reactor, "saneamiento.reactor"),
     (Family::Lagoon, "saneamiento.laguna"),
+    (Family::TricklingFilter, "saneamiento.filtro_percolador"),
 ];
 
 impl Family {

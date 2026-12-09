@@ -2981,6 +2981,53 @@ mod tests {
         assert_eq!(r.recipe.unit_mismatches(), Vec::<String>::new());
     }
 
+    /// F20-07b step 4 (P1 of saneamiento.reactor, D87 e): the trickling filter is its own family;
+    /// its recipe draws the design's diameter, wall height and bed depth, the false floor and the
+    /// arms of the design or in amber, and cites only the 0.30 m laid by hand (RAS 2000, derogated):
+    /// the arm clearance the RAS gives as a minimum is never a cited value. Underdrain, medium and
+    /// distributor have no invented material.
+    #[test]
+    fn the_trickling_filter_draws_the_design_and_cites_only_the_hand_placed_layer() {
+        let name = "build_plant_trickling_filter";
+        let r = recipe(name);
+        assert_eq!(r.recipe.family, "saneamiento.filtro_percolador");
+        // The load classes of RAS table E.4.20 do not change the drawing: one round recipe for all.
+        let registry: Vec<&str> = crate::families::family(&r.recipe.family)
+            .unwrap()
+            .types
+            .iter()
+            .map(|t| t.key)
+            .collect();
+        assert_eq!(r.recipe.subtypes, registry);
+        for (param, key) in [
+            ("inner_diameter_m", "diametro_interior"),
+            ("height_m", "altura_util"),
+            ("bed_depth_m", "profundidad_lecho"),
+            ("wall_thickness_m", "espesor_pared"),
+        ] {
+            assert!(
+                matches!(&r.recipe.params[param], ParamSource::Attribute { key: k, .. } if k == key),
+                "{param}"
+            );
+        }
+        assert_amber_when_missing(name, "underdrain_height_m", "altura_falso_fondo");
+        assert_amber_when_missing(name, "arm_count", "numero_brazos");
+        let hand = cited_source(&r.recipe.params["hand_placed_depth_m"]).unwrap_or_default();
+        assert!(
+            hand.contains("E.4.6.3.3.2") && hand.contains("derogado"),
+            "{hand}"
+        );
+        assert_uncited_shapes_are_amber(name, &["hand_placed_depth_m"]);
+        for param in [
+            "underdrain_material",
+            "media_material",
+            "distributor_material",
+        ] {
+            assert_eq!(r.recipe.params[param], ParamSource::NoValue, "{param}");
+        }
+        assert_eq!(r.recipe.unit_mismatches(), Vec::<String>::new());
+    }
+
     /// The origin the inspector shows for `param` of the recipe `name` when the object lacks the
     /// optional attribute `key` and has every other datum.
     fn origin_when_design_lacks(name: &str, param: &str, key: &str) -> String {

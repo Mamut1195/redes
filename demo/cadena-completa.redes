@@ -2428,6 +2428,84 @@
       "datos": {},
       "estado": "pendiente",
       "deleted": false
+    },
+    {
+      "id": {
+        "slot": 116,
+        "generation": 1
+      },
+      "family": "saneamiento.filtro_percolador",
+      "ty": "tasa_baja",
+      "code": "FP-001",
+      "pos": {
+        "x": 756530.0,
+        "y": 9785600.0
+      },
+      "z_terrain": 3094.62,
+      "z_rim": 3094.92,
+      "z_invert": 3092.32,
+      "attrs": {
+        "altura_util": 2.6,
+        "cota_fondo": 3092.32,
+        "diametro_interior": 6.0,
+        "espesor_pared": 0.25,
+        "material": "hormigon",
+        "numero_brazos": 2,
+        "profundidad_lecho": 1.5,
+        "tipo_distribucion": "brazo_giratorio",
+        "tipo_medio": "piedra"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false
+    },
+    {
+      "id": {
+        "slot": 117,
+        "generation": 1
+      },
+      "family": "saneamiento.pozo",
+      "ty": "inspeccion",
+      "code": "PZ-407",
+      "pos": {
+        "x": 756570.0,
+        "y": 9785600.0
+      },
+      "z_terrain": 3101.83,
+      "z_rim": 3101.88,
+      "z_invert": 3100.08,
+      "attrs": {
+        "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
+        "material": "hormigon"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false
+    },
+    {
+      "id": {
+        "slot": 118,
+        "generation": 1
+      },
+      "family": "saneamiento.pozo",
+      "ty": "inspeccion",
+      "code": "PZ-408",
+      "pos": {
+        "x": 756490.0,
+        "y": 9785600.0
+      },
+      "z_terrain": 3087.73,
+      "z_rim": 3087.78,
+      "z_invert": 3085.98,
+      "attrs": {
+        "diametro_interior": 1.2,
+        "espesor_pared": 0.15,
+        "material": "hormigon"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false
     }
   ],
   "links": [
@@ -5733,8 +5811,106 @@
         "valor": "solera",
         "fuente": "demo: dato de ejemplo, no de un diseño"
       }
+    },
+    {
+      "id": {
+        "slot": 119,
+        "generation": 1
+      },
+      "family": "saneamiento.tuberia",
+      "ty": "colector_sanitario",
+      "code": "CL-407",
+      "from": {
+        "slot": 117,
+        "generation": 1
+      },
+      "to": {
+        "slot": 116,
+        "generation": 1
+      },
+      "path": [
+        {
+          "x": 756570.0,
+          "y": 9785600.0,
+          "z": 3100.33
+        },
+        {
+          "x": 756550.0,
+          "y": 9785600.0,
+          "z": 3097.38
+        },
+        {
+          "x": 756530.0,
+          "y": 9785600.0,
+          "z": 3094.42
+        }
+      ],
+      "d_mm": 200,
+      "attrs": {
+        "diametro_nominal": 200.0,
+        "espesor_pared": 0.0049,
+        "material": "PVC"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false,
+      "cota_solera_inicio": 3100.33,
+      "cota_solera_fin": 3094.42,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
+    },
+    {
+      "id": {
+        "slot": 120,
+        "generation": 1
+      },
+      "family": "saneamiento.tuberia",
+      "ty": "colector_sanitario",
+      "code": "CL-408",
+      "from": {
+        "slot": 116,
+        "generation": 1
+      },
+      "to": {
+        "slot": 118,
+        "generation": 1
+      },
+      "path": [
+        {
+          "x": 756530.0,
+          "y": 9785600.0,
+          "z": 3092.37
+        },
+        {
+          "x": 756510.0,
+          "y": 9785600.0,
+          "z": 3089.3
+        },
+        {
+          "x": 756490.0,
+          "y": 9785600.0,
+          "z": 3086.23
+        }
+      ],
+      "d_mm": 200,
+      "attrs": {
+        "diametro_nominal": 200.0,
+        "espesor_pared": 0.0049,
+        "material": "PVC"
+      },
+      "datos": {},
+      "estado": "pendiente",
+      "deleted": false,
+      "cota_solera_inicio": 3092.37,
+      "cota_solera_fin": 3086.23,
+      "referencia_z": {
+        "valor": "solera",
+        "fuente": "demo: dato de ejemplo, no de un diseño"
+      }
     }
   ],
-  "next_slot": 116,
+  "next_slot": 121,
   "journal": []
 }

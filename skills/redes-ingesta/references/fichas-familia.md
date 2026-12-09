@@ -44,9 +44,9 @@ Para cada grupo de objetos del origen (una capa, un tipo de nodo, una hoja):
    > después es `septico_con_filtro` y con digestor debajo es `imhoff`. El plano no lo dice.
    > ¿Cuál es? Propuesta: `septico` (la memoria habla de «fosa»).
 
-5. Si la ficha dice que la pieza **no está en el registro** (p. ej. el filtro percolador en
-   `saneamiento.reactor`), no la fuerces en otra familia: pregunta, y si no hay familia, va a
-   descartes con ese motivo.
+5. Si la ficha dice que la pieza **no está en el registro**, no la fuerces en otra familia:
+   pregunta, y si no hay familia, va a descartes con ese motivo. (El filtro percolador ya tiene la
+   suya desde el 09/12: `saneamiento.filtro_percolador`, con la clase de carga como subtipo.)
 
 Casos que las fichas marcan como dudosos (no exhaustivo; manda la ficha):
 

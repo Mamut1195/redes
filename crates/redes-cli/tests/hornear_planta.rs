@@ -25,6 +25,7 @@ const RECIPES: &[&str] = &[
     "build_plant_septic_filter",
     "build_plant_imhoff_tank",
     "build_plant_clarifier",
+    "build_plant_trickling_filter",
 ];
 
 fn installed_blender() -> Option<PathBuf> {

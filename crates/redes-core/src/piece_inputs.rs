@@ -84,6 +84,7 @@ const PLAN_SIZED: &[Family] = &[
     Family::InspectionBox,
     Family::GritTrap,
     Family::GreaseTrap,
+    Family::TricklingFilter,
 ];
 
 /// The subtype of `saneamiento.camara` for a storm or detention tank (RD-I5).

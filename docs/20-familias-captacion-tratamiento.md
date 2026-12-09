@@ -579,6 +579,30 @@ Estanque de tierra con taludes y estructuras de entrada y salida donde el agua r
 
 **Norma.** RNE OS.090 §5.5.2 (lagunas y remoción de patógenos); EPA 625/1-83-015 (*Design Manual: Municipal Wastewater Stabilization Ponds*).
 
+#### `saneamiento.filtro_percolador` — Filtro percolador
+`FP` · polígono · nodo · 6 subtipos · P2 · **familia 47, añadida el 09/12 (F20-07b paso 4; consejo del 01/12, ratificada por el usuario el 09/12, D87 e; subtipos y atributos en D90, pendiente de ratificar)**
+
+Tanque con un lecho de piedra o de medio plástico sobre drenes, regado desde arriba por brazos distribuidores o boquillas; el agua percola y lo desprendido pasa a un sedimentador secundario.
+
+| subtipo | qué representa | parámetros distintivos |
+|---|---|---|
+| `tasa_baja` | tasa baja: roca o escoria, 1,8–2,4 m (RAS), 1,50–3,00 m en piedra (OS.090, «baja carga») | `altura_util`, `profundidad_lecho`, `tipo_medio` |
+| `tasa_intermedia` | tasa intermedia: roca o escoria, 1,8–2,4 m | ídem |
+| `tasa_alta` | tasa alta: roca, 0,9–1,8 m (RAS); 1,00–2,00 m en piedra (OS.090, «alta carga») | ídem |
+| `super_alta` | tasa súper alta: plástico, 3,0–12,2 m | ídem |
+| `rugoso` | rugoso (desbaste): plástico o madera roja, 4,6–12,2 m | ídem |
+| `dos_etapas` | dos etapas: roca o plástico, 1,8–2,4 m | ídem |
+
+Las clases y profundidades son las de la tabla E.4.20 del RAS 2000 (p. E.70, derogado) y la OS.090 5.5.4.3 (p. 51): orientación, nunca un valor por defecto. La planta la dice lo declarado: `diametro_interior` (redondo) o `largo` × `ancho` (rectangular).
+
+**Atributos.** `diametro_interior` (m ◐) · `largo` (m ◐) · `ancho` (m ◐) · `altura_util` (m ●) · `profundidad_lecho` (m ●) · `altura_falso_fondo` (m ○) · `cota_fondo` (m ●) · `numero_brazos` (int ○) · `tipo_distribucion` (enum ○) · `tipo_medio` (enum ○) · `diametro_entrada` (mm ○) · `diametro_salida` (mm ○) · `caudal_diseno` (L/s ▣) · `carga_hidraulica` (▣) · `carga_organica` (▣) · `razon_recirculacion` (▣) · `material` (○) · `estado` · `espesor_pared` (m ○).
+
+**Pieza.** Horneada con `build_plant_trickling_filter` (redondo, los seis subtipos): losa, muro, falso fondo de bloques con ranuras y canal central, medio colocado a mano (0,30 m, RAS 2000 E.4.6.3.3.2, derogado), resto del lecho, columna y brazos; qué dibuja y con qué fuente, en la [ficha](familias/fichas/saneamiento.filtro_percolador.md) §7. Sin pieza horneada se dibuja con su planta declarada (`largo` × `ancho` o `diametro_interior`) o con el símbolo «sin dato».
+
+**Por qué familia.** Lecho, drenes y distribuidor no son los de un reactor: el consejo del 01/12 lo sacó de `saneamiento.reactor`.
+
+**Norma.** RNE OS.090 §5.5.4 (pp. 51–52); RAS 2000 Título E, E.4.6.3 (pp. E.68–E.73, derogado: referencia histórica).
+
 ### 3.8 Etapa G — Captación subterránea: lo que se queda y lo que se añade
 
 `agua.captacion` no se parte: sigue siendo la captación de manantial y de pozo. Pierde tres subtipos hacia `agua.bocatoma` (§4) y gana tres en §4. Su ficha de atributos se completa en §5.

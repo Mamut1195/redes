@@ -1442,8 +1442,9 @@ struct Hamlet<'a> {
 }
 
 /// The units the town's plant does not have, one hamlet each: a septic tank, a septic tank with
-/// an anaerobic filter and an Imhoff tank (F20-07b), with demo data that keeps their recipes'
-/// proportions: the water depth under the walls, inlet above outlet and over the water line.
+/// an anaerobic filter, an Imhoff tank and a trickling filter (F20-07b), with demo data that keeps
+/// their recipes' proportions: the water depth under the walls, inlet above outlet and over the
+/// water line or the bed, and the filter's outlet at its drains.
 fn hamlet_treatment_units(p: &mut Project) -> Result<(), RedesError> {
     let two = [("numero_camaras", Value::Int(2))];
     for hamlet in [
@@ -1491,6 +1492,19 @@ fn hamlet_treatment_units(p: &mut Project) -> Result<(), RedesError> {
                 ("volumen_digestion", Value::Num(60.0)),
             ],
         },
+        Hamlet {
+            unit: trickling_filter_structure(),
+            manholes: ["PZ-407", "PZ-408"],
+            pipes: ["CL-407", "CL-408"],
+            dn: 200,
+            inlet_m: -0.5,
+            outlet_m: -2.55,
+            extra: &[
+                ("numero_brazos", Value::Int(2)),
+                ("tipo_distribucion", Value::Text("brazo_giratorio".into())),
+                ("tipo_medio", Value::Text("piedra".into())),
+            ],
+        },
     ] {
         place_hamlet(p, hamlet)?;
     }
@@ -1534,13 +1548,33 @@ fn imhoff_structure() -> Structure<'static> {
     }
 }
 
+/// An open round trickling filter, its wall 0.3 m over the ground: 6 m across, 2.6 m from the
+/// floor to the wall top and a 1.5 m stone bed over the drains, as a hamlet's design declares.
+fn trickling_filter_structure() -> Structure<'static> {
+    Structure {
+        family: "saneamiento.filtro_percolador",
+        ty: "tasa_baja",
+        code: "FP-001",
+        at: (756_530.0, 9_785_600.0),
+        top_above_ground_m: 0.3,
+        dims: &[
+            ("diametro_interior", 6.0),
+            ("altura_util", 2.6),
+            ("profundidad_lecho", 1.5),
+        ],
+        levels: &[("cota_fondo", -2.6)],
+    }
+}
+
 fn place_hamlet(p: &mut Project, h: Hamlet) -> Result<(), RedesError> {
     let (east, north) = h.unit.at;
     let code = h.unit.code;
-    let is_septic = h.unit.ty != "imhoff";
+    let is_septic = matches!(h.unit.ty, "septico" | "septico_con_filtro");
+    let is_imhoff = h.unit.ty == "imhoff";
     let unit = place(p, h.unit)?;
     let mut extra: Vec<(&str, Value)> = h.extra.to_vec();
-    // The septic tanks share their section and their purge; the Imhoff declares its own.
+    // The septic tanks share their section and their purge; the Imhoff declares its own; the
+    // trickling filter has no purge.
     if is_septic {
         extra.extend([
             ("ancho", Value::Num(1.2)),
@@ -1548,7 +1582,7 @@ fn place_hamlet(p: &mut Project, h: Hamlet) -> Result<(), RedesError> {
             ("tirante", Value::Num(1.6)),
             ("diametro_purga", Value::Num(150.0)),
         ]);
-    } else {
+    } else if is_imhoff {
         extra.push(("diametro_purga", Value::Num(200.0)));
     }
     let wall = if is_septic { 0.20 } else { 0.25 };
@@ -1770,7 +1804,7 @@ mod tests {
     #[test]
     fn a_hamlet_unit_takes_its_inlet_above_its_outlet() {
         let p = cadena().unwrap();
-        for code in ["TS-001", "TF-001", "TI-001"] {
+        for code in ["TS-001", "TF-001", "TI-001", "FP-001"] {
             let unit = p.node_by_code(code).unwrap();
             let inlet = p.links.iter().find(|l| l.to == unit.id).unwrap();
             let outlet = p.links.iter().find(|l| l.from == unit.id).unwrap();

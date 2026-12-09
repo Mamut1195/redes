@@ -380,6 +380,7 @@ fn entity_of(f: Family, subtype: &str) -> Option<(&'static str, &'static str)> {
         | F::SewageSettler
         | F::Reactor
         | F::Lagoon
+        | F::TricklingFilter
         | F::GritChamber
         | F::Disinfection
         | F::Gate

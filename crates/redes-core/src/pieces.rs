@@ -65,6 +65,12 @@ const ANY_TURN: &[(Family, &str)] = &[
     (Family::SewageSettler, "septico"),
     (Family::SewageSettler, "septico_con_filtro"),
     (Family::SewageSettler, "imhoff"),
+    (Family::TricklingFilter, "tasa_baja"),
+    (Family::TricklingFilter, "tasa_intermedia"),
+    (Family::TricklingFilter, "tasa_alta"),
+    (Family::TricklingFilter, "super_alta"),
+    (Family::TricklingFilter, "rugoso"),
+    (Family::TricklingFilter, "dos_etapas"),
 ];
 
 /// The piece a family and subtype are, if a recipe describes it.

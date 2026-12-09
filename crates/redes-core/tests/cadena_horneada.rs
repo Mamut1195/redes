@@ -181,8 +181,9 @@ fn every_object_of_the_chain_demo_has_a_recipe_with_its_data() {
         }
     }
     assert!(left_out.is_empty(), "{left_out:?}");
-    // 90 objects up to F20-08b; F20-13b adds the northern branch (10) and the hamlets (15).
-    assert_eq!(drawn, 115);
+    // 90 objects up to F20-08b; F20-13b adds the northern branch (10) and the hamlets (15), and
+    // F20-07b step 4 the trickling filter's hamlet (5).
+    assert_eq!(drawn, 120);
 }
 
 #[test]

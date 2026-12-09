@@ -27,6 +27,7 @@
     { "archivo": "saneamiento.bombeo.md", "familia": "saneamiento.bombeo", "subtipos": ["*"] },
     { "archivo": "saneamiento.camara.md", "familia": "saneamiento.camara", "subtipos": ["*"] },
     { "archivo": "saneamiento.descarga.md", "familia": "saneamiento.descarga", "subtipos": ["*"] },
+    { "archivo": "saneamiento.filtro_percolador.md", "familia": "saneamiento.filtro_percolador", "subtipos": ["*"] },
     { "archivo": "saneamiento.laguna.md", "familia": "saneamiento.laguna", "subtipos": ["*"] },
     { "archivo": "saneamiento.pozo.caida.md", "familia": "saneamiento.pozo", "subtipos": ["caida_exterior", "caida_interior", "caida_escalonada"] },
     { "archivo": "saneamiento.pozo.inspeccion.md", "familia": "saneamiento.pozo", "subtipos": ["inspeccion"] },

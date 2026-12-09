@@ -1,0 +1,40 @@
+{
+  "schema": "redes.receta/1",
+  "familia": "saneamiento.filtro_percolador",
+  "subtipos": ["tasa_baja", "tasa_intermedia", "tasa_alta", "super_alta", "rugoso", "dos_etapas"],
+  "modulos": ["plant_units.py"],
+  "parametros": {
+    "origins": { "desde": "origenes" },
+    "subtype": { "desde": "subtipo" },
+    "inner_diameter_m": { "desde": "atributo", "clave": "diametro_interior", "unidad": "m" },
+    "height_m": { "desde": "atributo", "clave": "altura_util", "unidad": "m" },
+    "bed_depth_m": { "desde": "atributo", "clave": "profundidad_lecho", "unidad": "m" },
+    "wall_thickness_m": { "desde": "atributo", "clave": "espesor_pared", "unidad": "m" },
+    "body_material": { "desde": "atributo", "clave": "material" },
+    "connections": { "desde": "conexiones" },
+    "underdrain_height_m": { "desde": "atributo_opcional", "clave": "altura_falso_fondo", "unidad": "m", "si_falta": { "desde": "forma", "valor": 0.3, "unidad": "m", "sin_fuente": true } },
+    "arm_count": { "desde": "atributo_opcional", "clave": "numero_brazos", "si_falta": { "desde": "forma", "valor": 2, "sin_fuente": true } },
+    "hand_placed_depth_m": { "desde": "forma", "valor": 0.3, "unidad": "m", "fuente": "RAS 2000 Título E (Colombia, derogado; referencia histórica), E.4.6.3.3.2, p. E.69: el medio se coloca a mano hasta una profundidad de 30 cm sobre los desagües" },
+    "arm_clearance_m": { "desde": "forma", "valor": 0.3, "unidad": "m", "sin_fuente": true },
+    "floor_thickness_m": { "desde": "forma", "valor": 0.2, "unidad": "m", "sin_fuente": true },
+    "channel_width_m": { "desde": "forma", "valor": 0.5, "unidad": "m", "sin_fuente": true },
+    "block_width_m": { "desde": "forma", "valor": 0.25, "unidad": "m", "sin_fuente": true },
+    "slot_width_m": { "desde": "forma", "valor": 0.05, "unidad": "m", "sin_fuente": true },
+    "column_dn_mm": { "desde": "forma", "valor": 200, "unidad": "mm", "sin_fuente": true },
+    "column_rise_m": { "desde": "forma", "valor": 0.2, "unidad": "m", "sin_fuente": true },
+    "arm_dn_mm": { "desde": "forma", "valor": 100, "unidad": "mm", "sin_fuente": true },
+    "arm_tip_gap_m": { "desde": "forma", "valor": 0.15, "unidad": "m", "sin_fuente": true },
+    "underdrain_material": { "desde": "sin_dato" },
+    "media_material": { "desde": "sin_dato" },
+    "distributor_material": { "desde": "sin_dato" },
+    "segments": { "desde": "forma", "valor": 48, "dibujo": true }
+  },
+  "despiece": {
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"], "forma": ["floor_thickness_m"]},
+    "muros": {"medida": "volumen", "descripcion": "muro perimetral", "fuente": ["diseño"]},
+    "falso_fondo": {"medida": "volumen", "descripcion": "falso fondo de bloques de drenaje con ranuras y canal central", "fuente": ["diseño", "receta"], "forma": ["block_width_m", "slot_width_m", "channel_width_m"]},
+    "medio_a_mano": {"medida": "volumen", "descripcion": "medio colocado a mano sobre los desagües", "fuente": ["diseño", "receta"], "forma": ["hand_placed_depth_m"]},
+    "medio_filtrante": {"medida": "volumen", "descripcion": "resto del lecho filtrante", "fuente": ["diseño", "receta"], "forma": ["hand_placed_depth_m"]},
+    "distribuidor": {"medida": "piezas", "descripcion": "columna central y brazos distribuidores", "fuente": ["diseño", "receta"], "forma": ["column_dn_mm", "column_rise_m", "arm_dn_mm", "arm_tip_gap_m", "arm_clearance_m"]}
+  }
+}

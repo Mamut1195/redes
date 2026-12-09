@@ -10,14 +10,14 @@
 
 | Concepto | Cifra | Cómo se comprueba |
 |---|---:|---|
-| Familias | **46** | `redes capacidades` (campo `data.familias`) |
-| Subtipos | **315** | suma de `subtipos` por familia |
+| Familias | **47** | `redes capacidades` (campo `data.familias`) |
+| Subtipos | **321** | suma de `subtipos` por familia |
 | Atributos declarados | > 400 | `redes capacidades` |
-| Prueba que lo fija | — | `capacidades_publica_el_registro_completo` (46 y 315 exactos) |
+| Prueba que lo fija | — | `capacidades_publica_el_registro_completo` (47 y 321 exactos) |
 
 El registro se compone de 29 familias del consejo original (216 subtipos) más 17 familias de la
 cadena de agua cruda con 95 subtipos, 17 subtipos nuevos en familias existentes y 13 retirados (sin
-alias): `216 + 95 + 17 − 13 = 315`; el consejo del 30/11 (F20-02) quitó 4 sin fuente (`pozo.inspeccion_rectangular`, `camara.compensacion`, `descarga.pozo_infiltracion`, `descarga.rebose_tanque`): **311**; RD-I5 (03/12) añadió `camara.tanque_tormenta`: **312**; RD-M9 (08/12, D81) añadió `accesorio.junta_desmontaje`, `accesorio.adaptador_brida_espiga` y `cruce.alcantarilla_vial`: **315**.
+alias): `216 + 95 + 17 − 13 = 315`; el consejo del 30/11 (F20-02) quitó 4 sin fuente (`pozo.inspeccion_rectangular`, `camara.compensacion`, `descarga.pozo_infiltracion`, `descarga.rebose_tanque`): **311**; RD-I5 (03/12) añadió `camara.tanque_tormenta`: **312**; RD-M9 (08/12, D81) añadió `accesorio.junta_desmontaje`, `accesorio.adaptador_brida_espiga` y `cruce.alcantarilla_vial`: **315**; F20-07b paso 4 (09/12, D87 e, D90) añadió la familia `saneamiento.filtro_percolador` con los seis subtipos de la tabla E.4.20 del RAS 2000: **47 familias y 321 subtipos**.
 
 ## 2. Salidas glTF
 

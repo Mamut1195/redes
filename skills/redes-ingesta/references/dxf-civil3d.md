@@ -87,6 +87,7 @@ alcantarillas, `TEXT`/`ANNO`/`IDEN` etiquetas, `PROF` perfil. Estado: `-N` nuevo
 | `DESAREN` | — | `comun.desarenador` | — |
 | `FILTRO`, `FLOCUL`, `SEDIMENT`/`DECANT` | — | `agua.filtro`, `agua.floculador`, `agua.sedimentador` | `DECANT` en saneamiento: `saneamiento.sedimentador` |
 | `LAGUNA`, `PTAR`, `REACTOR` | — | `saneamiento.laguna`, `saneamiento.reactor` | — |
+| `PERCOL`, `BIOFILT` | — | `saneamiento.filtro_percolador` | `FILTRO` en una capa de saneamiento suele ser este; la clase de carga (el subtipo) sale de la memoria o se pregunta |
 | `COMPUERTA` | bloque | `comun.compuerta` | — |
 | `JUNTA_DESMONTAJE`, `JD` | bloque/punto | `comun.accesorio:junta_desmontaje` | pide `longitud_cara_a_cara` y `diametro_brida`; no la confundas con la `union` |
 | `ADAPTADOR`, `BRIDA_ESPIGA` | bloque/punto | `comun.accesorio:adaptador_brida_espiga` | pide `longitud_cara_a_cara` y `diametro_brida` |

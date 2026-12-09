@@ -46,7 +46,7 @@ pub enum PlanSymbol {
 
 /// The structures drawn as a [`PlanSymbol::PlantUnit`]: treatment units and works with a
 /// footprint.
-const PLANT_UNITS: [Family; 23] = [
+const PLANT_UNITS: [Family; 24] = [
     Family::Intake,
     Family::Catchment,
     Family::TreatmentPlant,
@@ -68,6 +68,7 @@ const PLANT_UNITS: [Family; 23] = [
     Family::SewageSettler,
     Family::Reactor,
     Family::Lagoon,
+    Family::TricklingFilter,
     Family::GritTrap,
     Family::GreaseTrap,
 ];

@@ -23,7 +23,8 @@ Las unidades que contiene `redes proyecto cadena`, por orden de prioridad (las d
 | PTAR | DZ-002 | `comun.desarenador` / `dos_naves` | `build_plant_grit_chamber` | horneada |
 | PTAR | RX-001 | `saneamiento.reactor` / `uasb` | `build_plant_uasb` | horneada |
 | PTAR | SE-001 | `saneamiento.sedimentador` / `secundario` | `build_plant_clarifier` | horneada |
-| — | — | `saneamiento.sedimentador` / `septico`, `septico_con_filtro`, `imhoff` | `build_plant_septic_tank`, `build_plant_septic_filter`, `build_plant_imhoff_tank` | receta y piloto (F20-07b); ninguna red demo trae la unidad |
+| — | — | `saneamiento.sedimentador` / `septico`, `septico_con_filtro`, `imhoff` | `build_plant_septic_tank`, `build_plant_septic_filter`, `build_plant_imhoff_tank` | horneadas en los caseríos TS-001, TF-001 y TI-001 (F20-07b, F20-13b) |
+| caserío | FP-001 | `saneamiento.filtro_percolador` / `tasa_baja` | `build_plant_trickling_filter` | horneada (F20-07b paso 4, D90) |
 | PTAP | AF-001 | `comun.aforador` / `parshall` | — | respaldo: la Parshall pide las cotas de la tabla normalizada, que el registro no declara |
 | PTAP | DI-001 | `agua.desinfeccion` / `hipoclorito_sodio` | — | respaldo: es un equipo (gabinete, tanque de solución); su tamaño saldría de la capacidad, y eso es cálculo |
 | PTAP | CS-001, CS-002 | `comun.caseta` | — | respaldo (edificio, no unidad de proceso) |

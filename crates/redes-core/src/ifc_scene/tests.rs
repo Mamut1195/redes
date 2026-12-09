@@ -159,7 +159,8 @@ fn every_family_of_the_registry_has_a_class() {
         assert!(c.entidad.starts_with("Ifc"), "{f:?}");
         proxies += usize::from(c.respaldo.is_some());
     }
-    assert_eq!(proxies, 22, "the proxies of D77");
+    // 22 up to F20-07b; the trickling filter (D87 e) has no IFC 4.3 class either.
+    assert_eq!(proxies, 23, "the proxies of D77");
 }
 
 #[test]

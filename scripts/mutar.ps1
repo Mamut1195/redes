@@ -1788,7 +1788,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/families/registry_file.rs"
         Patron = 'Some\(k\) => lookup\(Access::from_key\(k\), &at, "acceso", k\)\?,'
         Reemplazo = 'Some(_) => Access::Editable,'
-        Prueba = "the_embedded_registry_loads_with_its_46_families_and_315_subtypes"
+        Prueba = "the_embedded_registry_loads_with_its_47_families_and_321_subtypes"
         Paquete = "redes-core"
         Que = "perder el acceso derivado de un atributo del registro (F15-03)"
     },
@@ -2068,6 +2068,63 @@ $mutaciones = @(
         Paquete = "redes-core"
         Destino = "integridad"
         Que = "olvidar en la tabla de piezas el tanque Imhoff que dibuja su receta (F20-07b)"
+    },
+    @{
+        Nombre = "percolador-mano-sin-fuente"
+        Archivo = "tools/blender/build_plant_trickling_filter.receta.json"
+        Patron = '"hand_placed_depth_m": \{ "desde": "forma", "valor": 0\.3, "unidad": "m", "fuente": "[^"]*" \}'
+        Reemplazo = '"hand_placed_depth_m": { "desde": "forma", "valor": 0.3, "unidad": "m", "sin_fuente": true }'
+        Prueba = "the_trickling_filter_draws_the_design_and_cites_only_the_hand_placed_layer"
+        Paquete = "redes-core"
+        Que = "perder la cita del medio colocado a mano 30 cm sobre los desagues (F20-07b paso 4)"
+    },
+    @{
+        Nombre = "percolador-minimo-como-valor"
+        Archivo = "tools/blender/build_plant_trickling_filter.receta.json"
+        Patron = '"arm_clearance_m": \{ "desde": "forma", "valor": 0\.3, "unidad": "m", "sin_fuente": true \}'
+        Reemplazo = '"arm_clearance_m": { "desde": "forma", "valor": 0.15, "unidad": "m", "fuente": "RAS 2000 E.4.6.3.4" }'
+        Prueba = "the_trickling_filter_draws_the_design_and_cites_only_the_hand_placed_layer"
+        Paquete = "redes-core"
+        Que = "tomar el minimo de 15 cm bajo los brazos del RAS como si fuera un valor citado (F20-07b paso 4)"
+    },
+    @{
+        Nombre = "percolador-brazos-inventados"
+        Archivo = "tools/blender/build_plant_trickling_filter.receta.json"
+        Patron = '"arm_count": \{ "desde": "atributo_opcional", "clave": "numero_brazos", "si_falta": \{ "desde": "forma", "valor": 2, "sin_fuente": true \} \}'
+        Reemplazo = '"arm_count": { "desde": "forma", "valor": 2 }'
+        Prueba = "the_trickling_filter_draws_the_design_and_cites_only_the_hand_placed_layer"
+        Paquete = "redes-core"
+        Que = "dibujar siempre dos brazos sin leer numero_brazos del diseno ni decirlo en ambar (F20-07b paso 4)"
+    },
+    @{
+        Nombre = "percolador-sin-pieza"
+        Archivo = "crates/redes-core/src/pieces.rs"
+        Patron = '    \(Family::TricklingFilter, "tasa_baja"\),'
+        Reemplazo = ''
+        Prueba = "the_piece_table_says_what_the_recipes_say"
+        Paquete = "redes-core"
+        Destino = "integridad"
+        Que = "olvidar en la tabla de piezas el filtro percolador que dibuja su receta (F20-07b paso 4)"
+    },
+    @{
+        Nombre = "percolador-respaldo-cilindro"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = '    Family::GreaseTrap,\r?\n    Family::TricklingFilter,'
+        Reemplazo = '    Family::GreaseTrap,'
+        Prueba = "a_trickling_filter_without_its_piece_is_drawn_from_its_declared_plan"
+        Paquete = "redes-core"
+        Destino = "piezas_de_respaldo"
+        Que = "dibujar el filtro percolador sin pieza como un cilindro de diametro de dibujo y no con su planta declarada (F20-07b paso 4)"
+    },
+    @{
+        Nombre = "percolador-fuera-del-caserio"
+        Archivo = "crates/redes-core/src/demo_cadena.rs"
+        Patron = '            \("profundidad_lecho", 1\.5\),'
+        Reemplazo = ''
+        Prueba = "every_demo_treatment_unit_has_the_data_to_bake_on_its_floor"
+        Paquete = "redes-core"
+        Destino = "planta_horneada"
+        Que = "dejar el filtro percolador de la cadena demo sin la profundidad del lecho que su receta pide (F20-07b paso 4)"
     },
     @{
         Nombre = "imhoff-etiqueta-ranura"

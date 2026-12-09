@@ -173,6 +173,7 @@ fn is_sink(family: &str) -> bool {
                 | Family::ReceivingBody
                 | Family::Reactor
                 | Family::Lagoon
+                | Family::TricklingFilter
                 | Family::SewageSettler
         )
     )

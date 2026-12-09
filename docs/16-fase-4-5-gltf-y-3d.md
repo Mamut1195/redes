@@ -1142,7 +1142,7 @@ A ~2 km un tubo DN 200 es menos de un píxel: el render iso de F19-01 mostraba t
   | trampa de grasa / arenero | `IfcInterceptor` | `GREASE` (separador de aceites `OIL`) / `USERDEFINED` |
   | filtro / reja | `IfcFilter` | `WATERFILTER` / `STRAINER` |
   | cuerpo receptor | `IfcGeographicElement` | `USERDEFINED` |
-  | descarga, captación, bocatoma, planta, bombeos, tapa, escalera, dado de anclaje, cruce, hito, mezcla, floculador, sedimentadores, reactor, laguna, desarenador, desinfección, compuerta, lecho de secado, caseta (22) | `IfcBuildingElementProxy` | `USERDEFINED`, con `Redes_Objeto.clase_ifc_respaldo` que dice por qué |
+  | descarga, captación, bocatoma, planta, bombeos, tapa, escalera, dado de anclaje, cruce, hito, mezcla, floculador, sedimentadores, reactor, laguna, filtro percolador, desarenador, desinfección, compuerta, lecho de secado, caseta (23; el filtro percolador desde F20-07b) | `IfcBuildingElementProxy` | `USERDEFINED`, con `Redes_Objeto.clase_ifc_respaldo` que dice por qué |
 
 - **Geometría.** Cada pieza horneada es un `IfcRepresentationMap` (una `IfcTriangulatedFaceSet` por
   parte, con el estilo de su material) y un tipo (`<Entidad>Type`, nombre = id de la pieza) que
