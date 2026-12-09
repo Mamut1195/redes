@@ -368,15 +368,74 @@ mod tests {
     #[test]
     fn a_catalogue_set_has_the_key_of_the_same_piece_in_a_project() {
         let elbow = recipe("build_elbow");
-        let from_catalogue = catalogue_sets(&elbow, &pvc())
+        let from_catalogue = elbow_set_of(&elbow, &pvc());
+        let p = elbow_project(vec![pvc()]);
+        let n = p.node_by_code("CD-9").unwrap();
+        let from_project = elbow.recipe.params_for_node(&p, n).unwrap();
+        assert_eq!(from_project, from_catalogue);
+        assert!(elbow.recipe.is_shared(&from_project));
+        assert_eq!(
+            elbow.recipe.source_line(&from_project),
+            elbow.recipe.source_line(&from_catalogue)
+        );
+    }
+
+    fn elbow_set_of(elbow: &LoadedRecipe, catalogue: &AssignedCatalogue) -> ParamSet {
+        catalogue_sets(elbow, catalogue)
             .into_iter()
             .find(|s| s.label == "codo DN 110×110 a 90°")
             .unwrap()
             .params
-            .unwrap();
+            .unwrap()
+    }
 
+    fn another_manufacturer() -> AssignedCatalogue {
+        let mut other = pvc();
+        other.catalogo.manufacturer = "Otro fabricante".into();
+        other.archivo = "otro.catalogo.json".into();
+        other
+    }
+
+    /// F20-13d: an elbow takes the catalogue that names its own code; one that names only its
+    /// pipes is theirs, not the elbow's, so the elbow falls back to its network's.
+    #[test]
+    fn an_elbow_takes_the_catalogue_naming_its_own_code_not_its_pipes() {
+        let elbow = recipe("build_elbow");
+        let key_in = |own_codes: &[&str]| {
+            let mut other = another_manufacturer();
+            other.asignacion = Assignment::Tramos {
+                codigos: own_codes.iter().map(|c| c.to_string()).collect(),
+            };
+            let p = elbow_project(vec![pvc(), other]);
+            let n = p.node_by_code("CD-9").unwrap();
+            elbow.key(&elbow.recipe.params_for_node(&p, n).unwrap())
+        };
+        let network_key = elbow.key(&elbow_set_of(&elbow, &pvc()));
+        let other_key = elbow.key(&elbow_set_of(&elbow, &another_manufacturer()));
+        assert_eq!(key_in(&["ZZ-1", "AA-1"]), network_key);
+        assert_eq!(key_in(&["CD-9"]), other_key);
+    }
+
+    /// F20-13d: the level a catalogue was assigned at and its file name are not in the key: the
+    /// same catalogue for a zone in one project and for the network in another is one piece.
+    #[test]
+    fn the_assignment_level_and_file_of_a_catalogue_leave_the_key_alone() {
+        let elbow = recipe("build_elbow");
+        let mut zonal = pvc();
+        zonal.asignacion = Assignment::Zona {
+            zona: "Barrio Alto".into(),
+        };
+        zonal.archivo = "copia/pvc.json".into();
+        assert_eq!(
+            elbow.key(&elbow_set_of(&elbow, &zonal)),
+            elbow.key(&elbow_set_of(&elbow, &pvc()))
+        );
+    }
+
+    /// Elbow CD-9 (DN 110, PVC) at 90° between pipes ZZ-1 and AA-1, with these catalogues.
+    fn elbow_project(catalogues: Vec<AssignedCatalogue>) -> Project {
         let mut p = Project::new("otro", "EPSG:32717");
-        p.catalogos.push(pvc());
+        p.catalogos = catalogues;
         let at = |x: f64, y: f64| P2::new(720_000.0 + x, 9_700_000.0 + y);
         let mut piece = node("comun.accesorio", "codo", "CD-9", 0.0, 0.0);
         piece.pos = at(0.0, 0.0);
@@ -427,14 +486,7 @@ mod tests {
             })
             .unwrap();
         }
-        let n = p.node_by_code("CD-9").unwrap();
-        let from_project = elbow.recipe.params_for_node(&p, n).unwrap();
-        assert_eq!(from_project, from_catalogue);
-        assert!(elbow.recipe.is_shared(&from_project));
-        assert_eq!(
-            elbow.recipe.source_line(&from_project),
-            elbow.recipe.source_line(&from_catalogue)
-        );
+        p
     }
 
     /// The same elbow row of another catalogue is another shared piece: the catalogue is in the
@@ -442,15 +494,7 @@ mod tests {
     #[test]
     fn another_catalogue_gives_its_elbow_another_key() {
         let elbow = recipe("build_elbow");
-        let key_of = |catalogue: &AssignedCatalogue| {
-            let set = catalogue_sets(&elbow, catalogue)
-                .into_iter()
-                .find(|s| s.label == "codo DN 110×110 a 90°")
-                .unwrap()
-                .params
-                .unwrap();
-            elbow.key(&set)
-        };
+        let key_of = |catalogue: &AssignedCatalogue| elbow.key(&elbow_set_of(&elbow, catalogue));
         let mut other = pvc();
         other.catalogo.manufacturer = "Otro fabricante".into();
         assert_ne!(key_of(&pvc()), key_of(&other));

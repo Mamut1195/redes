@@ -1483,6 +1483,15 @@ redes biblioteca hornear --receta tools\blender\build_manhole.receta.json --para
   …» si se dibujó sin fila de catálogo, o «biblioteca del proyecto · clave …». El manifiesto
   compartido se actualiza con cerrojo y se escribe por temporal y renombrado; si está dañado,
   `hornear` avisa `W_BIBLIOTECA_COMPARTIDA` y sigue con la biblioteca del proyecto (docs/17 §14).
+  Un codo o una tee toma el catálogo que nombra **su propio código**, si no el de su zona y si no el
+  de la red de sus tubos para su material; dos catálogos distintos dan dos piezas aunque la fila sea
+  igual (F20-13d).
+- **Limpiar la compartida (F20-13c).** `redes biblioteca limpiar --compartida` lista, sin borrar, las
+  piezas que su manifiesto ya no anota (`piezas_huerfanas`), los temporales y el cerrojo de procesos
+  que ya terminaron (`temporales`) y lo de procesos vivos que se conserva (`en_uso`, con
+  `W_COMPARTIDA_EN_USO`); con `--proyectos a.redes,b.redes`, también las piezas que ninguno dibuja
+  (`sin_uso`). `--borrar` lo quita (con otro `redes` vivo, solo lo de procesos muertos); `--dry-run`
+  no borra. Nunca toca la caché de un proyecto.
 - El pozo lleva un ancla por tubo (`entrada__<tramo>`, `salida__<tramo>`) a la cota de solera del
   tramo en el pozo. Un tramo sin esa cota no tiene ancla: sale en `sin_ancla` (`codigo`, `tramo`,
   `motivo`) y avisa `W_SIN_ANCLA`; el pozo se hornea igual. Con `--parametros`, cada juego trae

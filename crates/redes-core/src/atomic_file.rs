@@ -3,7 +3,9 @@
 //!
 //! A write goes to a temporary file in the same folder and is renamed over the old one, so a
 //! reader finds the old file or the new one, never a truncated one. The lock is a file created
-//! with `create_new`: whoever creates it holds it, the others wait and retry.
+//! with `create_new`: whoever creates it holds it, the others wait and retry. Each hold writes its
+//! own token in it, so a waiter tells a lock that changes hands (wait on) from one stuck with the
+//! same holder (give up, F18-02d).
 
 use crate::error::RedesError;
 use crate::redes_err;
@@ -54,7 +56,21 @@ fn staged_path(path: &Path) -> PathBuf {
     path.with_file_name(format!("{name}.{}.{n}.tmp", std::process::id()))
 }
 
-/// How long [`FileLock::acquire`] waits for another holder before giving up.
+/// The process writing `name` aside, when `name` is a temporary of [`write_atomic`] for the file
+/// named `target` (cleaning a shared library tells a dead writer's leftover from a live one).
+pub fn staged_writer(target: &str, name: &str) -> Option<u32> {
+    let rest = name
+        .strip_prefix(target)?
+        .strip_prefix('.')?
+        .strip_suffix(".tmp")?;
+    let (pid, n) = rest.split_once('.')?;
+    n.parse::<u64>().ok()?;
+    pid.parse().ok()
+}
+
+/// How long [`FileLock::acquire`] waits on one same holder before giving up. Waiting while the
+/// lock changes hands does not count: eight publishers queued behind each other on a loaded disk
+/// took longer than this in all, each holding it a fraction of a second (F18-02d).
 pub const LOCK_TIMEOUT: Duration = Duration::from_secs(10);
 const RETRY_EVERY: Duration = Duration::from_millis(20);
 
@@ -72,7 +88,8 @@ impl FileLock {
         PathBuf::from(name)
     }
 
-    /// Takes the lock of `target`, waiting up to `timeout` for whoever holds it.
+    /// Takes the lock of `target`, waiting while others hold it, and giving up once one same
+    /// hold has kept it `timeout`.
     ///
     /// A lock left behind by a process that died is not taken over: two processes could both
     /// judge it stale and both write. The error names the file so the user removes it.
@@ -81,22 +98,22 @@ impl FileLock {
         if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
             fs::create_dir_all(dir).map_err(|e| RedesError::io(&e))?;
         }
-        let start = Instant::now();
+        let mut holder = HolderWatch::new();
         loop {
             match OpenOptions::new().write(true).create_new(true).open(&path) {
                 Ok(mut file) => {
-                    let _ = write!(file, "{}", std::process::id());
+                    let _ = write!(file, "{}", hold_token());
                     return Ok(FileLock { path });
                 }
                 // Windows answers «access denied» while the previous holder's file is being deleted.
-                Err(e) if is_held(&e) && start.elapsed() < timeout => {
+                Err(e) if is_held(&e) && holder.same_since(&path) < timeout => {
                     std::thread::sleep(RETRY_EVERY);
                 }
                 Err(e) if is_held(&e) => {
                     return Err(redes_err!(
                         IoLocked,
-                        "{} sigue bloqueado tras {} s; si ningún otro `redes` está \
-                         horneando, borre ese archivo",
+                        "{} lo tiene el mismo dueño desde hace {} s; si ningún otro `redes` \
+                         está horneando, borre ese archivo",
                         path.display(),
                         timeout.as_secs()
                     ));
@@ -104,6 +121,50 @@ impl FileLock {
                 Err(e) => return Err(RedesError::io_at(&path, &e)),
             }
         }
+    }
+
+    /// The process a lock file's content names (see [`hold_token`]).
+    pub fn owner_of(content: &str) -> Option<u32> {
+        content.trim().split('.').next()?.parse().ok()
+    }
+}
+
+/// What a hold writes in the lock file: its process and a number no other hold of that process
+/// writes, so two holds in a row by one process are told apart.
+fn hold_token() -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    format!("{}.{n}", std::process::id())
+}
+
+/// How long a waiter has seen the same hold of a lock.
+struct HolderWatch {
+    seen: Option<String>,
+    since: Instant,
+}
+
+impl HolderWatch {
+    fn new() -> HolderWatch {
+        HolderWatch {
+            seen: None,
+            since: Instant::now(),
+        }
+    }
+
+    /// Reads the lock's token: another one, or none because it was just released, starts the
+    /// count again; an unreadable one (being deleted) changes nothing.
+    fn same_since(&mut self, lock: &Path) -> Duration {
+        match fs::read_to_string(lock) {
+            Ok(token) if self.seen.as_ref() != Some(&token) => self.restart(Some(token)),
+            Err(e) if e.kind() == ErrorKind::NotFound => self.restart(None),
+            _ => {}
+        }
+        self.since.elapsed()
+    }
+
+    fn restart(&mut self, token: Option<String>) {
+        self.seen = token;
+        self.since = Instant::now();
     }
 }
 
@@ -163,6 +224,73 @@ mod tests {
                 }
             }
         });
+    }
+
+    #[test]
+    fn a_staged_name_tells_its_writer_and_nothing_else_does() {
+        let staged = staged_path(Path::new("x/biblioteca.json"));
+        let name = staged.file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(
+            staged_writer("biblioteca.json", &name),
+            Some(std::process::id())
+        );
+        for other in [
+            "biblioteca.json",
+            "biblioteca.json.lock",
+            "biblioteca.json.12.tmp",
+            "otro.json.12.3.tmp",
+            "biblioteca.json.x.3.tmp",
+        ] {
+            assert_eq!(staged_writer("biblioteca.json", other), None, "{other}");
+        }
+    }
+
+    /// F18-02d: a waiter keeps waiting while the lock changes hands, however long the queue,
+    /// and takes it when the others are done.
+    #[test]
+    fn a_lock_that_keeps_changing_hands_is_waited_on_past_the_timeout() {
+        let dir = scratch_dir("cerrojo-cola");
+        let file = dir.join("biblioteca.json");
+        let timeout = Duration::from_millis(300);
+        let busy_for = Duration::from_millis(1_200);
+        // The queue is played on the lock file itself: it never disappears while the holds follow
+        // each other, so the waiter cannot slip in between two of them.
+        let lock = FileLock::path_for(&file);
+        fs::write(&lock, "1.0").unwrap();
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                let start = Instant::now();
+                let mut hold = 0;
+                while start.elapsed() < busy_for {
+                    std::thread::sleep(Duration::from_millis(60));
+                    hold += 1;
+                    fs::write(&lock, format!("1.{hold}")).unwrap();
+                }
+                fs::remove_file(&lock).unwrap();
+            });
+            let waited = FileLock::acquire(&file, timeout);
+            let taken = format!("{waited:?}");
+            drop(waited);
+            assert!(taken.starts_with("Ok"), "{taken}");
+        });
+    }
+
+    /// Two holds in a row by one process write two tokens, both naming the process: a waiter
+    /// sees the lock change hands.
+    #[test]
+    fn each_hold_names_its_process_with_a_token_of_its_own() {
+        let dir = scratch_dir("cerrojo-dueno");
+        let file = dir.join("biblioteca.json");
+        let token = || {
+            let _held = FileLock::acquire(&file, LOCK_TIMEOUT).unwrap();
+            fs::read_to_string(FileLock::path_for(&file)).unwrap()
+        };
+        let (first, second) = (token(), token());
+        assert_ne!(first, second);
+        for t in [&first, &second] {
+            assert_eq!(FileLock::owner_of(t), Some(std::process::id()), "{t}");
+        }
+        assert_eq!(FileLock::owner_of(""), None);
     }
 
     #[test]

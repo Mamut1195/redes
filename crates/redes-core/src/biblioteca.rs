@@ -1919,7 +1919,6 @@ mod tests {
         let dir = crate::scratch::scratch_dir("manifiesto-concurrente");
         let path = dir.join("biblioteca.json");
         const PUBLISHERS: usize = 8;
-        // Few enough that the 10 s lock timeout holds while the rest of the suite loads the PC.
         const PIECES_EACH: usize = 5;
         std::thread::scope(|s| {
             for t in 0..PUBLISHERS {

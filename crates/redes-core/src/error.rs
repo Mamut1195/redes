@@ -82,7 +82,7 @@ error_codes! {
     IoNotFound => "E_IO_NOT_FOUND", IO, "archivo inexistente";
     IoPermission => "E_IO_PERMISSION", IO, "el sistema negó el permiso para leer o escribir el archivo";
     IoFailed => "E_IO_FALLO", IO, "fallo de lectura o escritura que no es ni archivo inexistente ni permiso denegado (disco lleno, ruta inválida, archivo en uso…); el mensaje trae el del sistema";
-    IoLocked => "E_IO_BLOQUEADO", IO, "otro redes tiene bloqueado el biblioteca.json de la biblioteca compartida más de 10 s (el mensaje nombra el .lock)";
+    IoLocked => "E_IO_BLOQUEADO", IO, "el mismo redes tiene bloqueado el biblioteca.json de la biblioteca compartida más de 10 s sin soltarlo (esperar mientras el cerrojo pasa de mano no cuenta; el mensaje nombra el .lock)";
     IoTooLarge => "E_IO_TOO_LARGE", IO, "el .glb pasaría de 4 GB, el máximo del formato: exporte sin terreno o por partes";
     Crs => "E_CRS", ERROR, "CRS ausente, ilegible o fuera de la tabla (EPSG de WGS 84/UTM, SIRGAS 2000 y 1995, MAGNA-SIRGAS y 2018, PSAD56; o cadena PROJ o WKT 1 con datum que llegue a WGS 84), proyecto o DXF en grados, coordenadas que no casan con el CRS declarado, PSAD56 sin la transformación publicada (`transformacion`, --transformacion), una transformación que no hace falta o no está en la tabla, o declarado distinto en el archivo y en --crs";
     CrsOutOfArea => "E_CRS_FUERA_DE_AREA", ERROR, "importar plan, topografía u ortofoto: coordenadas fuera del área de uso de EPSG de la zona UTM declarada, con una zona vecina (6°) de margen al oeste, al este y al otro lado del ecuador: números de otra zona, de otro hemisferio u otro sistema";

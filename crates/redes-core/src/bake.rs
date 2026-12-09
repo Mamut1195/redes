@@ -1658,6 +1658,60 @@ pub fn cached_blend(library_dir: &Path, key: &str) -> PathBuf {
     library_dir.join(CACHE_DIR).join(format!("{key}.blend"))
 }
 
+/// The extensions of the files of a cached piece: what the viewer draws, what `cantidades` sums
+/// and the review scene.
+pub const PIECE_EXTENSIONS: [&str; 3] = ["glb", "despiece.json", "blend"];
+
+/// Where process `pid` writes a piece file before renaming it into `cache`: two processes baking
+/// or copying into one shared folder never write the same file (council of 01/12 on F20-15), and
+/// a cleaning knows whose leftover it is (F20-13c).
+pub fn staged_piece(cache: &Path, key: &str, ext: &str, pid: u32) -> PathBuf {
+    cache.join(format!("{key}.tmp.{pid}.{ext}"))
+}
+
+/// The jobs file process `pid` hands Blender in `cache`.
+pub fn bake_jobs_file(cache: &Path, pid: u32) -> PathBuf {
+    cache.join(format!("lote-{pid}.json"))
+}
+
+/// What a file name in a piece cache is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CacheFile<'a> {
+    /// A file of the piece with this key.
+    Piece(&'a str),
+    /// A file process `pid` is writing aside ([`staged_piece`], [`bake_jobs_file`]).
+    Staged(u32),
+    /// Not a file Redes writes there.
+    Other,
+}
+
+impl<'a> CacheFile<'a> {
+    pub fn of(name: &'a str) -> CacheFile<'a> {
+        if let Some(pid) = name
+            .strip_prefix("lote-")
+            .and_then(|rest| rest.strip_suffix(".json"))
+            .and_then(|pid| pid.parse().ok())
+        {
+            return CacheFile::Staged(pid);
+        }
+        for ext in PIECE_EXTENSIONS {
+            let Some(stem) = name.strip_suffix(ext).and_then(|s| s.strip_suffix('.')) else {
+                continue;
+            };
+            match stem.split('.').collect::<Vec<_>>().as_slice() {
+                [key] if !key.is_empty() => return CacheFile::Piece(key),
+                [key, "tmp", pid] if !key.is_empty() => {
+                    if let Ok(pid) = pid.parse() {
+                        return CacheFile::Staged(pid);
+                    }
+                }
+                _ => {}
+            }
+        }
+        CacheFile::Other
+    }
+}
+
 /// Path of a cached piece relative to the manifest, with `/` on every platform.
 pub fn cached_glb_relative(key: &str) -> String {
     format!("{CACHE_DIR}/{key}.glb")

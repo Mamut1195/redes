@@ -2029,9 +2029,9 @@ $mutaciones = @(
     },
     @{
         Nombre = "horneado-temporal-sin-pid"
-        Archivo = "crates/redes-cli/src/hornear.rs"
-        Patron = 'cache\.join\(format!\("\{key\}\.tmp\.\{\}\.\{ext\}", std::process::id\(\)\)\)'
-        Reemplazo = 'cache.join(format!("{key}.tmp.{ext}"))'
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'cache\.join\(format!\("\{key\}\.tmp\.\{pid\}\.\{ext\}"\)\)'
+        Reemplazo = '{ let _ = pid; cache.join(format!("{key}.tmp.{ext}")) }'
         Prueba = "two_bakes_stage_the_same_piece_under_different_names"
         Paquete = "redes-cli"
         Que = "nombrar igual el temporal de Blender en dos horneados a la vez (consejo de F20-15)"
@@ -2135,6 +2135,71 @@ $mutaciones = @(
         Paquete = "redes-cli"
         Destino = "biblioteca_compartida"
         Que = "hornear --catalogo para otra red que la que declara el catalogo (consejo de F20-13, Q3)"
+    },
+    @{
+        Nombre = "cerrojo-cuenta-desde-que-llega"
+        Archivo = "crates/redes-core/src/atomic_file.rs"
+        Patron = 'self\.seen = token;\s*\n\s*self\.since = Instant::now\(\);'
+        Reemplazo = 'self.seen = token;'
+        Prueba = "a_lock_that_keeps_changing_hands_is_waited_on_past_the_timeout"
+        Paquete = "redes-core"
+        Que = "contar los 10 s del cerrojo desde que llega el que espera y no desde la ultima toma: una cola larga sale con E_IO_BLOQUEADO (F18-02d)"
+    },
+    @{
+        Nombre = "cerrojo-ficha-sin-numero"
+        Archivo = "crates/redes-core/src/atomic_file.rs"
+        Patron = 'format!\("\{\}\.\{n\}", std::process::id\(\)\)'
+        Reemplazo = 'format!("{}", std::process::id() + 0 * n as u32)'
+        Prueba = "each_hold_names_its_process_with_a_token_of_its_own"
+        Paquete = "redes-core"
+        Que = "escribir solo el proceso en el cerrojo: dos tomas seguidas de un proceso parecen la misma y la cola sale con E_IO_BLOQUEADO (F18-02d)"
+    },
+    @{
+        Nombre = "limpiar-con-otro-vivo"
+        Archivo = "crates/redes-core/src/shared_cleanup.rs"
+        Patron = 'if survey\.busy\(\) \{'
+        Reemplazo = 'if false && survey.busy() {'
+        Prueba = "with_another_process_at_work_only_dead_leftovers_go"
+        Paquete = "redes-core"
+        Que = "borrar huerfanas y piezas sin uso mientras otro redes hornea en la compartida (F20-13c)"
+    },
+    @{
+        Nombre = "limpiar-cerrojo-retomado"
+        Archivo = "crates/redes-core/src/shared_cleanup.rs"
+        Patron = '_ => lock_owner\(storage, &leftover\.path\) == leftover\.owner,'
+        Reemplazo = '_ => true,'
+        Prueba = "a_lock_taken_again_since_the_survey_is_not_removed"
+        Paquete = "redes-core"
+        Que = "borrar un cerrojo que otro proceso tomo despues de la lista (F20-13c)"
+    },
+    @{
+        Nombre = "limpiar-pieza-anotada"
+        Archivo = "crates/redes-core/src/shared_cleanup.rs"
+        Patron = 'CacheFile::Piece\(key\) if !listed\.contains\(key\)'
+        Reemplazo = 'CacheFile::Piece(key) if !key.is_empty()'
+        Prueba = "a_survey_finds_orphan_pieces_and_dead_leftovers_and_keeps_live_ones"
+        Paquete = "redes-core"
+        Que = "tomar por huerfana una pieza que el manifiesto anota (F20-13c)"
+    },
+    @{
+        Nombre = "limpiar-sin-proyectos"
+        Archivo = "crates/redes-cli/src/limpiar.rs"
+        Patron = 'used\.extend\(nodes\.chain\(links\)\.flatten\(\)\.cloned\(\)\);'
+        Reemplazo = 'let _ = (nodes, links);'
+        Prueba = "cleaning_leaves_what_the_manifest_lists_and_the_projects_draw"
+        Paquete = "redes-cli"
+        Destino = "biblioteca_limpiar"
+        Que = "no leer que piezas dibujan los proyectos: limpiar quita las que usan (F20-13c)"
+    },
+    @{
+        Nombre = "limpiar-todos-muertos"
+        Archivo = "crates/redes-cli/src/limpiar.rs"
+        Patron = '\.contains\(&format!\("\\"\{pid\}\\""\)\)'
+        Reemplazo = '.contains("ningun proceso se llama asi")'
+        Prueba = "with_another_redes_at_work_only_dead_leftovers_go_and_it_warns"
+        Paquete = "redes-cli"
+        Destino = "biblioteca_limpiar"
+        Que = "dar por muerto un proceso vivo: limpiar borra los temporales de un horneado en curso (F20-13c)"
     },
     @{
         Nombre = "teselas-lru-sin-presupuesto"

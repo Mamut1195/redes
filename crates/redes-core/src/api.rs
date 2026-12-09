@@ -251,9 +251,10 @@ pub mod biblioteca {
     pub use crate::bake::{
         CACHE_DIR, EXTRAS_PREFIX, LoadedRecipe, ORIGIN_DESIGN, ORIGIN_NONE, ORIGIN_RECIPE,
         ORIGIN_RECIPE_CITED, ORIGIN_RECIPE_UNSOURCED, ORIGIN_RIM_MINUS_INVERT, ORIGINS_EXTRA,
-        ParamSet, ParamSource, Placement, SPEC_EXTRA, Unanchored, baked_entry, cached_blend,
-        cached_breakdown, cached_glb, model_placement, node_connections, origin_is_sourced,
-        piece_anchors, piece_library_line, piece_origins, piece_source,
+        ParamSet, ParamSource, Placement, SPEC_EXTRA, Unanchored, bake_jobs_file, baked_entry,
+        cached_blend, cached_breakdown, cached_glb, model_placement, node_connections,
+        origin_is_sourced, piece_anchors, piece_library_line, piece_origins, piece_source,
+        staged_piece,
     };
     pub use crate::biblioteca::{
         ANCLA_SOLERA, Biblioteca, Entrada, Expectativa, Gravedad, anclas_de_glb,
@@ -261,6 +262,9 @@ pub mod biblioteca {
         normalizar_glb, revisar, triangulos_de_glb,
     };
     pub use crate::gltf::{Vertice, glb_desde_vertices};
+    pub use crate::shared_cleanup::{
+        Leftover, SharedSurvey, UnusedPiece, clean_shared, survey_shared,
+    };
     pub use crate::shared_library::{
         CatalogueSet, SHARED_LIBRARY_ENV, catalogue_sets, library_root, unreadable_manifest,
         valve_sets,

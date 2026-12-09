@@ -614,7 +614,7 @@ fn bake_missing(
             job
         })
         .collect();
-    let jobs_file = cache.join(format!("lote-{}.json", std::process::id()));
+    let jobs_file = api::biblioteca::bake_jobs_file(&cache, std::process::id());
     std::fs::write(&jobs_file, json!({ "jobs": jobs }).to_string()).map_err(permission_failure)?;
 
     let t0 = Instant::now();
@@ -663,10 +663,9 @@ fn bake_missing(
     Ok(report)
 }
 
-/// Where Blender writes a piece before it is renamed into the cache. The process id keeps two
-/// bakes into the same shared folder from writing the same file (council of 01/12 on F20-15).
+/// Where this process writes a piece file before renaming it into `cache`.
 fn staged_path(cache: &Path, key: &str, ext: &str) -> PathBuf {
-    cache.join(format!("{key}.tmp.{}.{ext}", std::process::id()))
+    api::biblioteca::staged_piece(cache, key, ext, std::process::id())
 }
 
 /// The cache of the baked demo library the portable package ships next to `redes.exe` (D17).
@@ -715,7 +714,7 @@ fn copy_piece(from: &Path, to: &Path, key: &str) -> std::io::Result<()> {
         if !source.is_file() || target.is_file() {
             continue;
         }
-        let staged = to.join(format!("{key}.{}.{ext}", std::process::id()));
+        let staged = staged_path(to, key, ext);
         std::fs::copy(&source, &staged)?;
         std::fs::rename(&staged, &target)?;
     }

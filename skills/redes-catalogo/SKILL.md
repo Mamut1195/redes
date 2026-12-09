@@ -44,7 +44,13 @@ ni para comprobar que una clase aguanta una presión: Redes solo dibuja.
    `--red saneamiento`) y, si no es para toda la red, con la asignación que diga la entrega
    (F20-00e): `--zona "<nombre>"` para una zona declarada en el plan (`zonas` de
    `redes.plan/1`) o `--tramos TB-07,TB-08` para unos tramos y sus accesorios. Un tramo toma el
-   catálogo de su tramo, si no el de su zona y si no el de su red y material. Uno nuevo con la misma
+   catálogo de su tramo, si no el de su zona y si no el de su red y material. Un **accesorio** (codo,
+   tee, reducción) sigue la misma regla con **su propio código**, no con el de sus tubos: si los
+   codos de unos tramos van con otro catálogo, nombra también sus códigos en `--tramos`; si no,
+   toman el de su zona o el de la red para el `material` del accesorio (`docs/17` §14, F20-13d).
+   La clave de la pieza horneada lleva el fabricante, la línea, el documento, la edición y la
+   referencia de la fila: dos catálogos distintos dan dos piezas en la biblioteca compartida aunque
+   la fila sea igual; el nivel de la asignación y el nombre del archivo no la cambian. Uno nuevo con la misma
    red, material y asignación reemplaza al anterior (la CLI lo avisa en `avisos`). Si el plan de
    la entrega lo traduces tú también, puedes **nombrar el catálogo en el plan** en vez de la CLI
    (F20-00f): `catalogos: [{"archivo", "red"}]` en la zona o `catalogo` en el tramo o accesorio,

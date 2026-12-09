@@ -26,6 +26,7 @@ mod exportar_blender;
 mod exportar_ifc;
 mod ficha;
 mod hornear;
+mod limpiar;
 mod observaciones;
 mod perfil;
 mod reimportar;
@@ -488,6 +489,25 @@ enum BibliotecaCmd {
     /// Un objeto sin todos los datos de la receta no se hornea ni se rellena: sigue con la pieza
     /// de respaldo y se avisa (D16).
     Hornear(hornear::HornearArgs),
+    /// Limpia la biblioteca compartida (F20-13c): lista las piezas que su manifiesto ya no
+    /// anota, los temporales y el cerrojo de procesos que ya terminaron y, con `--proyectos`, las
+    /// piezas que ninguno de esos proyectos dibuja; con `--borrar` las quita.
+    ///
+    /// Nunca toca la caché de un proyecto: cada proyecto guarda su copia de las piezas (D17).
+    /// Si otro `redes` trabaja en la compartida (sus temporales o su cerrojo siguen vivos), solo
+    /// quita lo de procesos terminados y avisa `W_COMPARTIDA_EN_USO`.
+    Limpiar {
+        /// La biblioteca compartida que indica `$REDES_BIBLIOTECA` (la única que se limpia).
+        #[arg(long, required = true)]
+        compartida: bool,
+        /// Proyectos (`.redes`) cuyas piezas se conservan, separados por comas: con ellos, las
+        /// piezas que ninguno dibuja también se quitan del manifiesto y de la carpeta.
+        #[arg(long, value_delimiter = ',')]
+        proyectos: Vec<PathBuf>,
+        /// Quita lo listado; sin esta opción solo se lista.
+        #[arg(long)]
+        borrar: bool,
+    },
     /// Lista las piezas de la biblioteca del proyecto, o de la compartida entre proyectos.
     Lista {
         #[arg(long)]
@@ -605,7 +625,7 @@ fn run_without_project(cli: &Cli, dry: bool) -> Option<Answer> {
         Cmd::Biblioteca {
             cmd: BibliotecaCmd::Aplicar { .. },
         } => return None,
-        Cmd::Biblioteca { cmd } => biblioteca(cmd),
+        Cmd::Biblioteca { cmd } => biblioteca(cmd, dry),
         Cmd::Esquema { familia } => esquema(familia.as_deref()),
         Cmd::Capacidades => esquema(None),
         Cmd::Ficha {
@@ -698,7 +718,7 @@ fn run_on_project(cmd: Cmd, p: &mut Project, path: &Path, dry: bool) -> Answer {
             cmd: exportar::ExportarCmd::Ifc(args),
         } => exportar_ifc::run(p, path, &args, dry),
         Cmd::Exportar { cmd } => exportar::export(p, cmd, dry),
-        Cmd::Biblioteca { cmd } => biblioteca(&cmd),
+        Cmd::Biblioteca { cmd } => biblioteca(&cmd, dry),
         Cmd::Perfil(a) => perfil::ejecutar(p, &a, dry),
         Cmd::Acta(a) => acta::ejecutar(p, &a, dry),
         Cmd::Validar(args) => validar::ejecutar(p, &args, dry),
@@ -1000,8 +1020,15 @@ fn row_weight(
     }
 }
 
-fn biblioteca(cmd: &BibliotecaCmd) -> Envelope {
+fn biblioteca(cmd: &BibliotecaCmd, dry: bool) -> Envelope {
     match cmd {
+        BibliotecaCmd::Limpiar {
+            proyectos, borrar, ..
+        } => limpiar::ejecutar(&limpiar::Pedido {
+            projects: proyectos,
+            remove: *borrar,
+            dry,
+        }),
         BibliotecaCmd::Importar {
             glb,
             familia,
@@ -1303,6 +1330,7 @@ fn command_id(c: &Cmd) -> &'static str {
             BibliotecaCmd::Revisar { .. } => "biblioteca.revisar",
             BibliotecaCmd::Importar { .. } => "biblioteca.importar",
             BibliotecaCmd::Lista { .. } => "biblioteca.lista",
+            BibliotecaCmd::Limpiar { .. } => limpiar::CMD,
             BibliotecaCmd::Aplicar { .. } => "biblioteca.aplicar",
             BibliotecaCmd::Cantidades { .. } => "biblioteca.cantidades",
             BibliotecaCmd::Hornear(_) => hornear::CMD,
@@ -1499,6 +1527,7 @@ fn error_catalogue() -> Vec<(&'static str, &'static str, i32)> {
             WARNING_CODES
                 .iter()
                 .chain(hornear::WARNING_CODES)
+                .chain(limpiar::WARNING_CODES)
                 .chain(superficie::WARNING_CODES)
                 .chain(api::terreno::calidad::WARNING_CODES)
                 .chain(redes_core::api::importar::WARNING_CODES)

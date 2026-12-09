@@ -764,8 +764,10 @@ biblioteca de un proyecto: `biblioteca.json` y `biblioteca/horneado/<clave>.glb`
 
 **Manifiesto atómico y con cerrojo (consejo, B1/B3).** Varios proyectos pueden publicar a la vez en
 la misma compartida. Cada uno mide sus piezas, toma `biblioteca.json.lock` (creado con
-`create_new`: quien lo crea lo tiene; los demás reintentan cada 20 ms hasta 10 s y luego salen con
-`E_IO_BLOQUEADO`, que nombra el `.lock` para borrarlo si ningún `redes` está horneando), **relee**
+`create_new`: quien lo crea lo tiene y escribe en él su ficha, `<proceso>.<n>`, una por toma; los
+demás reintentan cada 20 ms y salen con `E_IO_BLOQUEADO`, que nombra el `.lock` para borrarlo si
+ningún `redes` está horneando, solo cuando **la misma ficha** lleva 10 s en él: esperar mientras el
+cerrojo pasa de mano no cuenta, F18-02d), **relee**
 el manifiesto bajo el cerrojo, fusiona sus entradas, lo escribe en un temporal de la misma carpeta y
 lo renombra encima (`atomic_file::write_atomic`), y suelta el cerrojo. Un lector sin cerrojo ve el
 manifiesto viejo o el nuevo, nunca medio. El manifiesto de cada proyecto (`Biblioteca::guardar`) se
@@ -792,6 +794,29 @@ redes biblioteca hornear --catalogo demo\catalogos\pvc-plastigama-presion-ec.cat
 redes biblioteca lista --compartida
 ```
 
+**Qué catálogo da la clave de una pieza compartida (F20-13d).** Un codo, una tee o una reducción
+toma su fila con la misma precedencia que un tramo (F20-00e, `catalogue::assigned_catalogue`), pero
+mirando **al accesorio**, no a sus tubos:
+
+1. el catálogo cuya asignación por tramos (`--tramos` o `catalogo` del objeto en el plan) nombra el
+   **código del accesorio**; nombrar los tubos a los que se une no basta, porque comparten un solo
+   espacio de códigos (D11) y cada código es un objeto;
+2. si no, el de la **zona** que contiene al accesorio (por su código en `codigos` o por su posición en
+   planta dentro del `poligono`); dos zonas con catálogo del mismo material son un error, no una
+   elección;
+3. si no, el de la **red de sus tubos** (todos de una sola red) para el `material` que declara el
+   **accesorio**.
+
+En ese catálogo, la fila es la del tipo (`codo`, `tee`…), los DN de sus bocas y, en un codo, el ángulo
+dibujado al paso de la receta. La clave sale de lo que esa fila escribe en los parámetros: la línea de
+fuente (`catálogo <fabricante> · <línea>; <documento> (<edición>); <referencia de la fila>`) y los
+valores (cota de inserción por boca, ángulo). Por eso **dos catálogos distintos dan dos piezas aunque
+la fila sea igual**: otro fabricante, otra línea, otra edición del documento u otra referencia de la
+tabla cambian la clave (`another_catalogue_gives_its_elbow_another_key`). En cambio, el nivel que
+asignó el catálogo (tramo, zona o red) y el nombre del archivo no entran: el mismo catálogo asignado a
+una zona en un proyecto y a toda la red en otro da la misma pieza compartida. Sin catálogo que aplique,
+la pieza se hornea «sin especificación de fabricante» y el inspector lo dice (consejo, B2).
+
 `--red` es `agua` por defecto (consejo, Q3): solo cambia la red de los tubos de prueba, no la pieza.
 Si el catálogo declara su `red` (campo opcional de `redes.catalogo/1`, declarado y nunca deducido) y
 no es la de `--red`, sale `E_CATALOGO_RED`; `redes importar catalogo` hace la misma comprobación.
@@ -810,6 +835,41 @@ sitio) · clave …» o «biblioteca del proyecto · clave …». Una compartida
 `especificacion` es «sin especificación de fabricante», o una válvula, que no lee catálogo) dice
 «biblioteca compartida (sin catálogo: material, DN y ángulo; …)» (consejo, B2); `biblioteca lista`
 da la misma línea en `origen` de cada pieza.
+
+**Cerrojo con cola (F18-02d).** Antes, los 10 s contaban desde que el que espera llegaba: con ocho
+publicadores en cola y el disco cargado (cada toma relee, escribe y hace `fsync`; se midieron tomas
+de hasta 1,2 s con la suite corriendo), el último de la cola podía salir con `E_IO_BLOQUEADO`
+aunque el cerrojo nunca estuvo atascado, y el mensaje le pedía borrar un `.lock` vivo. Además el que
+suelta lo vuelve a tomar enseguida (los demás duermen 20 ms entre intentos), así que la cola no es
+justa. Ahora cada toma escribe una ficha distinta y el que espera reinicia la cuenta cuando la ficha
+cambia o el `.lock` desaparece; solo un dueño que no suelta en 10 s es un cerrojo atascado. La prueba
+`a_lock_that_keeps_changing_hands_is_waited_on_past_the_timeout` lo fija con un plazo de 300 ms y un
+cerrojo que cambia de mano durante 1,2 s.
+
+**Limpieza de la compartida (F20-13c).** La compartida solo crece. `redes biblioteca limpiar
+--compartida` (la de `$REDES_BIBLIOTECA`, no hay otra) lista sin borrar:
+
+- `piezas_huerfanas`: archivos de pieza (`<clave>.glb`, `.despiece.json`, `.blend`) de
+  `biblioteca/horneado/` cuya clave ya no está en `biblioteca.json`;
+- `temporales`: los temporales y el cerrojo de procesos que ya terminaron: `<clave>.tmp.<proceso>.<ext>`
+  de un horneado o de una copia, `lote-<proceso>.json` de Blender, `biblioteca.json.<proceso>.<n>.tmp`
+  de una escritura atómica y `biblioteca.json.lock` con la ficha de su dueño. Los nombres salen de
+  `bake::staged_piece`, `bake::bake_jobs_file` y `atomic_file`, los mismos que usa `hornear`;
+- `en_uso`: lo mismo de un proceso que sigue vivo o de un cerrojo sin dueño legible: se conserva y
+  sale `W_COMPARTIDA_EN_USO`;
+- `sin_uso`, solo con `--proyectos a.redes,b.redes`: las piezas del manifiesto que ningún objeto de
+  esos proyectos dibuja (su `modelo`).
+
+Con `--borrar` quita lo listado: primero los temporales y el cerrojo de procesos muertos (un cerrojo se
+relee y solo se borra si sigue con la ficha del mismo dueño muerto), luego saca del manifiesto, bajo
+su cerrojo, las piezas sin uso, y por último borra sus archivos y los huérfanos. Si hay algo `en_uso`,
+solo quita lo de procesos muertos: un horneado copia la pieza a la compartida antes de anotarla y la
+limpieza la tomaría por huérfana. Qué procesos viven lo pregunta la CLI al sistema (`tasklist`); si
+no puede preguntar, los da por vivos. `--dry-run` no borra nada. Nunca toca la caché de un proyecto:
+cada proyecto guarda su copia de las piezas que tomó (D17). Límite: un `redes` que empiece a hornear
+entre la lista y el borrado puede ver desaparecer una pieza recién copiada sin anotar; su publicación
+avisa `W_BIBLIOTECA_COMPARTIDA` y el proyecto ya tiene su copia. Pruebas: `shared_cleanup::tests` y
+`crates/redes-cli/tests/biblioteca_limpiar.rs`.
 
 **Despiece.** Viaja con la pieza: la compartida guarda el `.despiece.json` junto al `.glb` y el
 manifiesto del proyecto lo lee igual (D24, F20-10).
