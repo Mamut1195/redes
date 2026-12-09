@@ -7025,6 +7025,123 @@ $mutaciones = @(
         Paquete = "redes-app"
         Prueba = "the_profile_folds_and_the_view_grows"
         Que = "plegado, el perfil sigue ocupando su alto y la vista no crece (F18-18)"
+    },
+    @{
+        Nombre = "inspector-observaciones-arriba"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = '\.child\(review_buttons\(&n\.code, n\.estado\)\)'
+        Reemplazo = '.child(review_buttons(&n.code, n.estado)).child(observaciones::panel(s, &n.code, &n.observaciones))'
+        Paquete = "redes-app"
+        Prueba = "the_geometry_comes_right_after_the_review_keys"
+        Que = "las observaciones vuelven a ir antes de la geometria de la tarjeta (F18-17b)"
+    },
+    @{
+        Nombre = "inspector-latitud-otra-fila"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = 'value_row\(&format!\("Latitud \(\{datum\}\)"\), format!\("\{lat:\.7\} °"\)\)'
+        Reemplazo = 'kv(&format!("Latitud ({datum})"), format!("{lat:.7}°"))'
+        Paquete = "redes-app"
+        Prueba = "latitude_and_longitude_are_rows_like_the_others"
+        Que = "la latitud vuelve a otra fila, sin la unidad aparte (F18-17c)"
+    },
+    @{
+        Nombre = "perfil-exageracion-plegado"
+        Archivo = "crates/redes-app/src/profile_strip.rs"
+        Patron = '\.and_then\(\|pf\| frame\(pf, &s\.hidden_surfaces, w\)\)'
+        Reemplazo = '.filter(|_| !s.profile.folded).and_then(|pf| frame(pf, &s.hidden_surfaces, w))'
+        Paquete = "redes-app"
+        Prueba = "the_exaggeration_is_the_same_open_and_folded"
+        Que = "plegado, el perfil dice otra exageracion que abierto (F18-18d)"
+    },
+    @{
+        Nombre = "perfil-escala-al-final"
+        Archivo = "crates/redes-app/src/profile_strip.rs"
+        Patron = 'text\(exaggeration_label\(exaggeration\)\)\s+\.key\(EXAGGERATION_KEY\)'
+        Reemplazo = 'text(exaggeration_label(exaggeration)).truncate().w(0.0).key(EXAGGERATION_KEY)'
+        Paquete = "redes-app"
+        Prueba = "the_exaggeration_reads_whole_at_1280"
+        Que = "a 1280 la exageracion vertical queda cortada y no se lee (F18-18d)"
+    },
+    @{
+        Nombre = "perfil-seleccion-como-hallazgo"
+        Archivo = "crates/redes-app/src/profile_strip.rs"
+        Patron = 'selected_pipe\(t, f, lk, d\);'
+        Reemplazo = 'let _ = (t, f, lk);'
+        Paquete = "redes-app"
+        Prueba = "the_selected_pipe_reads_apart_from_the_findings"
+        Que = "el tubo elegido del perfil no se distingue de los que incumplen (F18-18e)"
+    },
+    @{
+        Nombre = "perfil-sin-tabla"
+        Archivo = "crates/redes-app/src/profile_strip.rs"
+        Patron = 'crate::profile_table::drop_up\(s, kit, layer\),'
+        Reemplazo = 'None,'
+        Paquete = "redes-app"
+        Prueba = "the_table_of_the_profile_drops_from_its_header"
+        Que = "el perfil pierde la tabla de pozos y tramos (F18-18c)"
+    },
+    @{
+        Nombre = "perfil-tabla-ancha"
+        Archivo = "crates/redes-app/src/profile_table.rs"
+        Patron = 'const TABLE_W: f32 = 300\.0;'
+        Reemplazo = 'const TABLE_W: f32 = 470.0;'
+        Paquete = "redes-app"
+        Prueba = "the_table_of_the_profile_fits_inside_its_drop"
+        Que = "la tabla del perfil se sale de su desplegable y tapa la tarjeta (F18-18c)"
+    },
+    @{
+        Nombre = "perfil-tabla-sin-desplazar"
+        Archivo = "crates/redes-app/src/profile_table.rs"
+        Patron = '\.grow\(1\.0\)\s+\.min_h\(0\.0\);'
+        Reemplazo = ';'
+        Paquete = "redes-app"
+        Prueba = "the_table_of_the_profile_fits_inside_its_drop"
+        Que = "las filas de la tabla del perfil bajan sobre el perfil en vez de desplazarse (F18-18c)"
+    },
+    @{
+        Nombre = "linea-elegida-color-red"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'if sel \{ SELECTED_PIPE \} else \{ colour \}'
+        Reemplazo = 'colour'
+        Paquete = "redes-core"
+        Prueba = "a_distant_selected_pipe_is_a_line_in_the_selection_s_colour"
+        Que = "de lejos, el tubo elegido va en el naranja de la red, como los que incumplen (F18-18e)"
+    },
+    @{
+        Nombre = "arbol-captura-sin-revelar"
+        Archivo = "crates/redes-app/src/snapshot_scenes.rs"
+        Patron = 's\.reveal_selection_in_tree\(\);'
+        Reemplazo = ''
+        Paquete = "redes-app"
+        Prueba = "a_capture_shows_the_revealed_row_on_its_first_frame"
+        Que = "en una captura el arbol no llega a la fila revelada (F18-15c)"
+    },
+    @{
+        Nombre = "validar-reencuadra"
+        Archivo = "crates/redes-app/src/snapshot_scenes.rs"
+        Patron = 'if s\.sel\.as_deref\(\) != Some\(code\.as_str\(\)\) \{'
+        Reemplazo = 'if true {'
+        Paquete = "redes-app"
+        Prueba = "the_validar_scene_with_its_object_selected_keeps_the_ring_in_the_middle"
+        Que = "--seleccion vuelve a mover la camara de la escena validar y el anillo sale del medio (F18-16c)"
+    },
+    @{
+        Nombre = "cinta-abierta-en-ventana-baja"
+        Archivo = "crates/redes-app/src/ribbon.rs"
+        Patron = 'if !asked_open && window_h < ROOMY_WINDOW_H \{'
+        Reemplazo = 'if false {'
+        Paquete = "redes-app"
+        Prueba = "the_ribbon_opens_folded_in_a_low_window"
+        Que = "en una ventana baja la cinta abre desplegada y la vista queda pequena (F18-18b)"
+    },
+    @{
+        Nombre = "tarjeta-sin-desplazar"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = '\.key\(CARD_SCROLL_KEY\)\s+\.grow\(1\.0\)\s+\.min_h\(0\.0\)'
+        Reemplazo = '.key(CARD_SCROLL_KEY)'
+        Paquete = "redes-app"
+        Prueba = "what_is_under_the_card_s_fold_scrolls_into_it"
+        Que = "lo que queda bajo el pliegue de la tarjeta no se puede desplazar a la vista (F18-17b)"
     }
 )
 

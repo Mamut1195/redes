@@ -248,8 +248,10 @@ Desde F18-14 (D84) la ventana sigue el rediseño aprobado (`out/rediseno/princip
   el nombre del proyecto), lo que encontró la última validación, **Validar** y **Exportar DXF**, que
   llaman a la misma función que su botón de la cinta.
 - **La cinta** (F18-14, D84), con una pestaña por lo que se quiere hacer; pulsar la pestaña abierta
-  la pliega y pulsarla otra vez la despliega; para capturas, `--pestana revision|vista|terreno|proyecto`
-  y `--cinta-plegada`. Tiene el mismo alto en todas las pestañas (dos filas de botones y el rótulo
+  la pliega y pulsarla otra vez la despliega. En una ventana de menos de 900 puntos de alto, como la
+  de 1280 × 800 con que abre la app, arranca **plegada en sus pestañas** para que la vista tenga el
+  alto que pide la revisión; un clic en una pestaña la abre (F18-18b, D88 g). Para capturas,
+  `--pestana revision|vista|terreno|proyecto`, `--cinta-abierta` y `--cinta-plegada`. Tiene el mismo alto en todas las pestañas (dos filas de botones y el rótulo
   del grupo): lo que no cabe cae de la **⌄** de su grupo, como en la cinta de Civil 3D, y la vista
   ocupa siempre todo el alto que deja, abierta o plegada (F18-14b, F18-14d, F18-14e):
 
@@ -287,10 +289,12 @@ El **inspector** es una tarjeta que flota sobre la derecha de la vista (F18-17),
 ventana: arriba, si la última validación encontró al objeto incumpliendo, la tarjeta del
 **hallazgo** (mensaje, **Medido** y **Umbral** con su unidad, la regla y de dónde sale el umbral);
 debajo, familia · red, el código grande con el chip de su estado y el subtipo; **Aprobar** (verde)
-y **Observar**, que van al journal, y **Reabrir**; la **Geometría** con las cifras tabulares y la
-unidad en gris; y lo de siempre (ficha, observaciones, despiece, catálogo, pieza horneada, datos
+y **Observar**, que van al journal, y **Reabrir**; justo debajo, como en el prototipo, la
+**Geometría** con las cifras tabulares y la unidad en gris, latitud y longitud incluidas (con «°»
+aparte, F18-17b, F18-17c); y después lo de siempre (observaciones con su campo, ficha, despiece, catálogo, pieza horneada, datos
 importados, atributos), con la **Procedencia** (los archivos leídos y lo que el origen no trajo) y el
-**Historial** de revisión del objeto (qué, cuándo y quién, D2) al final. Sin selección, el proyecto.
+**Historial** de revisión del objeto (qué, cuándo y quién, D2) al final; lo que no cabe se
+desplaza dentro de la tarjeta. Sin selección, el proyecto.
 La barra de vidrio y la tarjeta tapan una franja de la vista: la vista de revisión, el anillo de un
 hallazgo y las etiquetas van en lo que dejan libre, nunca debajo (F18-16b). En el árbol de la red, lo seleccionado en la vista se revela con su red y su familia encima; si están lejos, el objeto va en el medio y su red › familia queda fijada sobre el árbol (F18-15b).
 
@@ -298,8 +302,15 @@ Bajo la vista, el **perfil longitudinal** del colector o la conducción de la se
 a la vista (F18-18): de la cabecera a la descarga, con el terreno, los tubos entre solera y clave y
 los pozos de tapa a solera, solo con las cotas importadas (lo que falta queda en hueco); la selección
 va en el acento y lo que la última validación encontró incumpliendo en ámbar, con «Hallazgo» en la
-leyenda. Un clic en un tubo o un pozo del perfil lo selecciona y lo encuadra, como el árbol.
-**Plegar ▾** lo deja en su cabecera y la vista gana el alto; para capturas, `--perfil-plegado`.
+leyenda. El tubo elegido se lee aparte de los que incumplen aunque sea uno de ellos: una banda sobre
+su tramo, su línea con un borde de la tinta y su código encima; en la vista 3D, de lejos, su línea
+va en el verde de la selección como su tubo, no en el naranja de la red (F18-18e). Un clic en un
+tubo o un pozo del perfil lo selecciona y lo encuadra, como el árbol. **Tabla ▴** despliega la
+tabla de pozos (abscisa, terreno, tapa, solera, profundidad) y tramos (DN, longitud, pendiente,
+soleras) del recorrido, la misma de `redes perfil` (F18-18c). El título dice la exageración vertical
+del dibujo, la misma abierto o plegado y antes del resumen, que en una ventana estrecha se corta
+(F18-18d). **Plegar ▾** lo deja en su cabecera y la vista
+gana el alto; para capturas, `--perfil-plegado`.
 
 **Colores:** naranja = alcantarillado; azul = agua potable; verde = objeto seleccionado; rojo =
 objeto con observación. El terreno se colorea por cota y se sombrea por pendiente; la exageración
@@ -1180,7 +1191,9 @@ cargo run -p redes-app --release -- --scene detalle `
   aplica después de la escena, así que manda sobre lo que ella eligió (p. ej. `--scene unidad`,
   que deja la unidad sin selección). Pone la cámara en la **vista de revisión** del objeto, como
   **Foco**, sin cambiar los modos de la escena: la captura muestra lo que ve el usuario al revisarlo
-  (F18-22, D69). Un código que el proyecto no tiene corta la app con
+  (F18-22, D69); si la escena ya fue a ese mismo objeto (`--scene validar --objeto CL-307
+  --seleccion CL-307`), su cámara se queda, con el anillo en el medio de lo libre (F18-16c). El
+  árbol de la red ya sale desplazado hasta su fila en la captura (F18-15c). Un código que el proyecto no tiene corta la app con
   `redes-app: --seleccion X: el proyecto no tiene ningún nodo ni tramo con ese código` y salida 2,
   sin escribir la captura (F18-05):
   `--snap out\tramo.png --scene iso --seleccion CL-302`.
@@ -1286,8 +1299,9 @@ diámetro interior. Si falta una solera, el tramo queda sin tubo, sin pendiente 
 que no es de un objeto es la rasante muestreada del TIN (`origen: "tin"` en el JSON).
 
 En la app, el perfil del colector de la selección (de la cabecera a la descarga; en una
-bifurcación sigue el tramo de mayor DN) está siempre bajo la vista (F18-18, ver §4). La
-tabla de pozos y tramos y el SVG con rótulos completos salen de la CLI.
+bifurcación sigue el tramo de mayor DN) está siempre bajo la vista (F18-18, ver §4); su
+**Tabla ▴** despliega la tabla de pozos y tramos (F18-18c). El SVG con rótulos completos sale de
+la CLI.
 
 ### 5.6 Entregar
 

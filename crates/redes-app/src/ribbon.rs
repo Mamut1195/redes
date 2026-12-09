@@ -29,6 +29,9 @@ pub(crate) const STRIP_H: f32 = 36.0;
 /// The open tab's height: two rows of buttons and the groups' captions.
 pub(crate) const PANEL_H: f32 = 94.0;
 
+/// From this window height (points) the ribbon opens with the window: lower, it opens folded.
+pub(crate) const ROOMY_WINDOW_H: f32 = 900.0;
+
 /// What the ribbon takes from the height of the main frame, open or folded, with its rule.
 pub(crate) fn height(open: bool) -> f32 {
     STRIP_H + if open { PANEL_H } else { 0.0 } + 1.0
@@ -85,6 +88,19 @@ impl Ribbon {
             open: true,
             dropped: None,
         }
+    }
+
+    /// The ribbon a window `window_h` points tall opens with (F18-18b, D88 g): folded to its tabs
+    /// in a window lower than [`ROOMY_WINDOW_H`], as the 1280 × 800 one a launch opens, so the
+    /// view keeps the height the review needs; a tab opens it. `--cinta-abierta` and
+    /// `--cinta-plegada` choose for a capture.
+    pub(crate) fn at_launch(args: &[String], window_h: f32) -> Ribbon {
+        let mut ribbon = Ribbon::from_args(args);
+        let asked_open = args.iter().any(|a| a == "--cinta-abierta");
+        if !asked_open && window_h < ROOMY_WINDOW_H {
+            ribbon.open = false;
+        }
+        ribbon
     }
 
     /// `--pestana revision|vista|terreno|proyecto` opens that tab for a capture, and
@@ -932,9 +948,12 @@ mod tests {
         rt
     }
 
+    /// The chain with the ribbon open, as a tab's press leaves it: a launch opens it folded.
     fn chain() -> State {
         let p = api::demos::cadena().unwrap();
-        State::open(p, None, None)
+        let mut st = State::open(p, None, None);
+        st.ribbon.open = true;
+        st
     }
 
     fn click(rt: &mut Runtime<State>, key: &str) {
@@ -1019,6 +1038,20 @@ mod tests {
         keys.sort_unstable();
         keys.dedup();
         assert_eq!(keys.len(), actions().len(), "one key per button");
+    }
+
+    /// F18-18b: the ribbon opens folded to its tabs in a low window, as the launch's 1280 × 800,
+    /// and open in a tall one; a capture chooses with `--cinta-abierta` or `--cinta-plegada`.
+    #[test]
+    fn the_ribbon_opens_folded_in_a_low_window() {
+        let none: Vec<String> = Vec::new();
+        let args = |a: &str| vec![a.to_string()];
+        assert!(!Ribbon::at_launch(&none, 800.0).open);
+        assert!(Ribbon::at_launch(&none, ROOMY_WINDOW_H).open);
+        assert!(Ribbon::at_launch(&args("--cinta-abierta"), 800.0).open);
+        assert!(!Ribbon::at_launch(&args("--cinta-plegada"), 1200.0).open);
+        let launched = State::open(api::demos::cadena().unwrap(), None, None);
+        assert!(!launched.ribbon.open, "the launch's window is low");
     }
 
     /// F18-14: every button sits on the tab the list gives it, and is there only.

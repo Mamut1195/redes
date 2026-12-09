@@ -34,6 +34,12 @@ const MANHOLE_HIT_W: f32 = 12.0;
 
 pub(crate) const KEY: &str = "perfil";
 pub(crate) const FOLD_KEY: &str = "perfil-plegar";
+pub(crate) const SUMMARY_KEY: &str = "perfil-resumen";
+/// Its own text, ahead of the summary: at 1280 the summary is cut and the scale must still read.
+pub(crate) const EXAGGERATION_KEY: &str = "perfil-exageracion";
+/// The selected pipe's code over it, and the band over its run (F18-18e).
+pub(crate) const SELECTED_LINK_KEY: &str = "perfil-seleccion-tramo";
+pub(crate) const SELECTED_BAND_KEY: &str = "perfil-seleccion-banda";
 
 pub(crate) fn link_key(code: &str) -> String {
     format!("perfil-tramo-{code}")
@@ -275,12 +281,59 @@ fn other_surfaces(pf: &Perfil, hidden: &BTreeSet<String>, f: &Frame, d: &mut Dra
     }
 }
 
+/// The selected pipe reads apart from the failing ones (F18-18e): a band over its run, a rim in
+/// the ink around its line and its code over it; the amber glow of a failing pipe dominated the
+/// accent when the selection was one of them.
+fn selected_pipe(t: &api::perfil::TramoPerfil, f: &Frame, lk: &Look, d: &mut Drawing) {
+    let (x0, x1) = (f.x(t.abscisa_ini), f.x(t.abscisa_fin));
+    let band_w = (x1 - x0).max(4.0);
+    d.overlay.push(
+        el().key(SELECTED_BAND_KEY)
+            .absolute(x0, TOP)
+            .size(band_w, DRAW_H - TOP - BOTTOM)
+            .fill(lk.accent.alpha(0.1))
+            .border(1.0, lk.accent.alpha(0.45)),
+    );
+    if let Some((a, b)) = pipe_ends(t) {
+        let (ya, yb) = (f.y(a), f.y(b));
+        d.shape = std::mem::take(&mut d.shape)
+            .line([x0, ya], [x1, yb], 5.0, LineCap::Round, lk.ink)
+            .line([x0, ya], [x1, yb], 2.6, LineCap::Round, lk.accent);
+    }
+    d.overlay.push(
+        row()
+            .absolute((x0 + x1) * 0.5 - 40.0, TOP + 2.0)
+            .w(80.0)
+            .justify_center()
+            .child(
+                row()
+                    .key(SELECTED_LINK_KEY)
+                    .px(5.0)
+                    .radius(5.0)
+                    .fill(lk.accent)
+                    .child(
+                        text(t.codigo.clone())
+                            .font(look::mono(10.0, 650.0))
+                            .color(lk.accent_ink),
+                    ),
+            ),
+    );
+}
+
+/// The levels a pipe is drawn between: its invert, else a declared crown or axis (D27).
+fn pipe_ends(t: &api::perfil::TramoPerfil) -> Option<(f64, f64)> {
+    match (t.solera_ini, t.solera_fin, t.clave_ini, t.clave_fin) {
+        (Some(a), Some(b), _, _) | (None, None, Some(a), Some(b)) => Some((a, b)),
+        _ => t.eje_ini.zip(t.eje_fin),
+    }
+}
+
 fn pipes(pf: &Perfil, f: &Frame, marks: &Marks, lk: &Look, d: &mut Drawing) {
     let bottom = DRAW_H - BOTTOM;
     for t in &pf.tramos {
         let (x0, x1) = (f.x(t.abscisa_ini), f.x(t.abscisa_fin));
         let selected = marks.selected == Some(t.codigo.as_str());
-        let failing = marks.failing.contains(&t.codigo);
+        let failing = marks.failing.contains(&t.codigo) && !selected;
         let c = if selected {
             lk.accent
         } else if failing {
@@ -290,27 +343,33 @@ fn pipes(pf: &Perfil, f: &Frame, marks: &Marks, lk: &Look, d: &mut Drawing) {
         };
         let mut sh = std::mem::take(&mut d.shape);
         // The invert, else a declared crown or axis, each its own line (D27); none: a gap.
-        let ends = match (t.solera_ini, t.solera_fin, t.clave_ini, t.clave_fin) {
-            (Some(a), Some(b), Some(cl), Some(cr)) => {
-                sh = sh.fill(
-                    vec![[x0, f.y(a)], [x1, f.y(b)], [x1, f.y(cr)], [x0, f.y(cl)]],
-                    c.alpha(0.8),
-                );
-                Some((a, b))
-            }
-            (Some(a), Some(b), _, _) | (None, None, Some(a), Some(b)) => Some((a, b)),
-            _ => t.eje_ini.zip(t.eje_fin),
-        };
+        if let (Some(a), Some(b), Some(cl), Some(cr)) =
+            (t.solera_ini, t.solera_fin, t.clave_ini, t.clave_fin)
+        {
+            sh = sh.fill(
+                vec![[x0, f.y(a)], [x1, f.y(b)], [x1, f.y(cr)], [x0, f.y(cl)]],
+                c.alpha(0.8),
+            );
+        }
+        let ends = pipe_ends(t);
         match ends {
             Some((a, b)) => sh = sh.line([x0, f.y(a)], [x1, f.y(b)], 1.6, LineCap::Round, c),
             None => sh = sh.line([x0, bottom], [x1, bottom], 2.0, LineCap::Butt, lk.observed),
         }
         d.shape = sh;
-        if let (true, Some((a, b))) = (selected || failing, ends) {
+        if let (true, Some((a, b))) = (failing, ends) {
             let y = (f.y(a) + f.y(b)) * 0.5;
             d.overlay
                 .push(glow(x0, y - 12.0, (x1 - x0).max(4.0), 24.0, c));
         }
+    }
+    // Last, over the glow of the failing pipes around it.
+    if let Some(t) = pf
+        .tramos
+        .iter()
+        .find(|t| marks.selected == Some(t.codigo.as_str()))
+    {
+        selected_pipe(t, f, lk, d);
     }
 }
 
@@ -454,7 +513,21 @@ fn legend(c: Color, label: &str, lk: &Look) -> El {
         )
 }
 
-fn header(s: &State, lk: &Look, marks: &Marks, exaggeration: Option<f64>) -> El {
+/// How long the run is, and the vertical exaggeration it is drawn at.
+fn run_summary(pf: &Perfil) -> String {
+    format!(
+        "{} tramos · {} pozos · L = {:.1} m · cotas importadas",
+        pf.tramos.len(),
+        pf.pozos.len(),
+        pf.longitud_total,
+    )
+}
+
+fn exaggeration_label(exaggeration: Option<f64>) -> String {
+    format!("vertical ×{:.0}", exaggeration.unwrap_or(EXAGGERATION))
+}
+
+fn header(s: &State, lk: &Look, marks: &Marks, exaggeration: Option<f64>, table: Option<El>) -> El {
     let mut head = row()
         .w_full()
         .h(FOLDED_H - 12.0)
@@ -477,16 +550,17 @@ fn header(s: &State, lk: &Look, marks: &Marks, exaggeration: Option<f64>) -> El 
                         .color(lk.muted),
                 )
                 .child(
-                    text(format!(
-                        "{} tramos · {} pozos · L = {:.1} m · vertical ×{:.0} · cotas importadas",
-                        pf.tramos.len(),
-                        pf.pozos.len(),
-                        pf.longitud_total,
-                        exaggeration.unwrap_or(EXAGGERATION)
-                    ))
-                    .font(look::figures(11.5, 500.0))
-                    .color(lk.faint)
-                    .truncate(),
+                    text(exaggeration_label(exaggeration))
+                        .key(EXAGGERATION_KEY)
+                        .font(look::figures(11.5, 560.0))
+                        .color(lk.muted),
+                )
+                .child(
+                    text(run_summary(pf))
+                        .key(SUMMARY_KEY)
+                        .font(look::figures(11.5, 500.0))
+                        .color(lk.faint)
+                        .truncate(),
                 );
         }
         None => {
@@ -512,7 +586,7 @@ fn header(s: &State, lk: &Look, marks: &Marks, exaggeration: Option<f64>) -> El 
             head = head.child(legend(lk.pending, "Hallazgo", lk).key("perfil-leyenda-hallazgo"));
         }
     }
-    head.child(
+    head.children(table).child(
         crate::button(if s.profile.folded {
             "Mostrar ▴"
         } else {
@@ -524,7 +598,7 @@ fn header(s: &State, lk: &Look, marks: &Marks, exaggeration: Option<f64>) -> El 
 }
 
 /// The strip: its header, and the drawing with what a click selects while it is open.
-pub(crate) fn strip(s: &State) -> El {
+pub(crate) fn strip(s: &State, kit: &rune_kit::Kit, layer: &mut Vec<El>) -> El {
     let lk = look::now();
     let failing = crate::network_tree::failing_codes(s);
     let pipe = match s.profile.profile().map(|pf| run_name(&s.project, pf)) {
@@ -541,7 +615,13 @@ pub(crate) fn strip(s: &State) -> El {
         .then(|| s.profile.profile())
         .flatten()
         .and_then(|pf| drawing(pf, &s.hidden_surfaces, w, &marks, &lk).map(|d| (pf, d)));
-    let exaggeration = drawn.as_ref().map(|(_, (_, f))| f.sy / f.sx);
+    // The drawing's frame, folded too: the title says the same exaggeration open and folded
+    // (F18-18d; folded it said the ×10 asked for).
+    let exaggeration = s
+        .profile
+        .profile()
+        .and_then(|pf| frame(pf, &s.hidden_surfaces, w))
+        .map(|f| f.sy / f.sx);
     let mut out = col()
         .key(KEY)
         .w_full()
@@ -550,7 +630,13 @@ pub(crate) fn strip(s: &State) -> El {
         .pt(6.0)
         .gap(4.0)
         .fill(lk.panel)
-        .child(header(s, &lk, &marks, exaggeration));
+        .child(header(
+            s,
+            &lk,
+            &marks,
+            exaggeration,
+            crate::profile_table::drop_up(s, kit, layer),
+        ));
     if let Some((pf, (d, f))) = drawn {
         out = out.child(
             el().w(w)

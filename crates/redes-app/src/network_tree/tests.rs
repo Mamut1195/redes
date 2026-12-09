@@ -190,6 +190,36 @@ fn a_revealed_object_keeps_its_family_in_view() {
     assert_eq!(path, "Alcantarillado › Pozo");
 }
 
+/// F18-15c: a capture with `--seleccion` shows the object's row on its first frame, whose poll
+/// only scrolls: the family opened on that poll and the scroll waited for a frame `--snap` never
+/// drew.
+#[test]
+fn a_capture_shows_the_revealed_row_on_its_first_frame() {
+    let mut st = chain();
+    let args: Vec<String> = ["--snap", "x.png", "--seleccion", "PZ-302"]
+        .iter()
+        .map(|a| a.to_string())
+        .collect();
+    crate::snapshot_scenes::select_requested(&mut st, &args).unwrap();
+    let mut rt = Runtime::new(
+        st,
+        crate::view,
+        (1280.0, 800.0),
+        Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    rt.update(|s, tx| {
+        s.follow_selection_in_tree(tx);
+    });
+    rt.frame(0.0);
+    assert!(
+        shown_in_the_tree(&rt, "PZ-302"),
+        "the row on the first frame"
+    );
+}
+
 #[test]
 fn the_reveal_shows_the_network_then_the_family_then_the_object_in_the_middle() {
     let room = 8.0 * ROW_H;

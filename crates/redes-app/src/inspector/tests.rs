@@ -261,3 +261,75 @@ fn the_card_s_actions_go_to_the_journal_and_its_history() {
         .collect();
     assert!(!history.is_empty(), "the approval in the history");
 }
+
+/// F18-17b: what goes under the card's fold at 1280 × 800 scrolls into it: the body grew past the
+/// card and was cut, so the observations and the history under the geometry were out of reach.
+#[test]
+fn what_is_under_the_card_s_fold_scrolls_into_it() {
+    let mut rt = Runtime::new(
+        chain_on("PZ-302"),
+        crate::view,
+        (1280.0, 800.0),
+        Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    rt.frame(0.0);
+    rt.frame(1.0);
+    let (card, _) = rt.presented("inspector").expect("the card");
+    let inside = |r: [f32; 4]| r[1] >= card[1] - 0.5 && r[1] + r[3] <= card[1] + card[3] + 0.5;
+    let (history, _) = rt.presented("historial").expect("the history");
+    assert!(!inside(history), "the history starts under the fold");
+    rt.update(|_, tx| {
+        tx.instant();
+        tx.scroll_into_view("historial");
+    });
+    rt.frame(1.0);
+    let (history, _) = rt.presented("historial").expect("the history");
+    assert!(inside(history), "{history:?} inside the card {card:?}");
+}
+
+fn top_of(rt: &Runtime<State>, key: &str) -> f32 {
+    rt.find(key)
+        .unwrap_or_else(|| panic!("{key} in the card"))
+        .1
+}
+
+/// F18-17b: the geometry goes right under «Aprobar» and «Observar», as in the prototype, and the
+/// observations and the sheet after it: at 1280 × 800 the geometry of PZ-302 fell under the fold.
+#[test]
+fn the_geometry_comes_right_after_the_review_keys() {
+    for (code, st) in [
+        ("PZ-302", chain_on("PZ-302")),
+        ("CL-307", chain_at_the_finding_of_cl_307()),
+    ] {
+        let rt = laid_out(st);
+        let keys = top_of(&rt, "btn-observar");
+        let geometry = top_of(&rt, GEOMETRY_KEY);
+        assert!(keys < geometry, "{code}: the keys over the geometry");
+        for after in ["obs-texto", "btn-ficha"] {
+            assert!(
+                geometry < top_of(&rt, after),
+                "{code}: the geometry over {after}"
+            );
+        }
+    }
+}
+
+/// F18-17c: latitude and longitude are rows of the geometry like the others: as tall, with the
+/// degree sign apart as their unit.
+#[test]
+fn latitude_and_longitude_are_rows_like_the_others() {
+    let rt = laid_out(chain_on("PZ-302"));
+    for key in ["inspector-latitud", "inspector-longitud"] {
+        let (rect, _) = rt.presented(key).unwrap_or_else(|| panic!("{key} drawn"));
+        assert!((rect[3] - VALUE_ROW_H).abs() < 0.5, "{key}: {rect:?}");
+    }
+    let degrees = rt
+        .elements()
+        .into_iter()
+        .filter(|e| e.text.as_deref() == Some("°"))
+        .count();
+    assert_eq!(degrees, 2, "the degree sign apart, as a unit");
+}

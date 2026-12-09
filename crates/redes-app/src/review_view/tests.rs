@@ -10,9 +10,20 @@ fn state(p: Project) -> State {
     State::open(p, None, None)
 }
 
-/// The chain on the canvas a reviewer gets folding the ribbon and the profile in a window of
-/// 1280 × 800 (976 × 568 points): with both open the view is 976 × 384 and its clear part
-/// 648 × 320, where the review view of a long pipe is too far to read it as a tube (F18-18b).
+/// The chain on the canvas a launch opens (F18-18b): the 1280 × 800 window with the ribbon
+/// folded to its tabs and the profile open. With the ribbon open too the view was 976 × 384 and
+/// its clear part 648 × 320, where the review view of a long pipe was too far to read it as a
+/// tube; the tests measured with both folded, a layout nobody opens with.
+fn on_the_launch_canvas(st: State) -> State {
+    assert!(!st.ribbon.open && !st.profile.folded, "the launch's layout");
+    let canvas = crate::first_canvas(st.ribbon, st.profile.height());
+    assert_eq!(st.viewport, [canvas[2], canvas[3]]);
+    st
+}
+
+/// The chain with the ribbon and the profile folded (976 × 568 points). On the launch's canvas
+/// the labels of TB-003, TB-013 and CL-307 fall behind an end node: the core hides the axis
+/// with the node's drawing diameter, narrower than its piece (ticket F18-22f).
 fn on_the_folded_canvas(mut st: State) -> State {
     st.ribbon.open = false;
     st.profile.folded = true;
@@ -84,7 +95,7 @@ fn check_review_view(st: &mut State, code: &str) -> Result<(), String> {
 /// by the painter and by the 3D pass; the view of CL-302 named only PZ-301.
 #[test]
 fn the_label_of_the_reviewed_object_is_always_drawn() {
-    let mut st = on_the_folded_canvas(state(api::demos::cadena().unwrap()));
+    let mut st = on_the_launch_canvas(state(api::demos::cadena().unwrap()));
     let mut missing = Vec::new();
     for code in codes(&st.project) {
         st.sel = Some(code.clone());
@@ -209,7 +220,7 @@ fn a_sample_of_the_city_has_a_finite_view_that_shows_it() {
 /// some pixels where it is closest to the camera, also for the 136 m collector CL-302.
 #[test]
 fn a_framed_link_reads_as_a_tube_and_not_a_line() {
-    let mut st = on_the_folded_canvas(state(api::demos::cadena().unwrap()));
+    let mut st = on_the_launch_canvas(state(api::demos::cadena().unwrap()));
     let links: Vec<Link> = st
         .project
         .links

@@ -657,6 +657,33 @@ mod tests {
         v.iter().map(|s| s.to_string()).collect()
     }
 
+    /// F18-16c: `--scene validar --objeto CL-307 --seleccion CL-307` keeps the ring in the
+    /// middle of what the panels leave clear: the selection put the camera on the review view
+    /// after the scene had centred the finding.
+    #[test]
+    fn the_validar_scene_with_its_object_selected_keeps_the_ring_in_the_middle() {
+        let mut st = State::open(api::demos::cadena().unwrap(), None, None);
+        let capture = args(&[
+            "--scene",
+            "validar",
+            "--objeto",
+            "CL-307",
+            "--seleccion",
+            "CL-307",
+        ]);
+        escena(&mut st, &Shot::from_args(&capture));
+        crate::snapshot_scenes::select_requested(&mut st, &capture).unwrap();
+        assert_eq!(st.sel.as_deref(), Some("CL-307"));
+        let at = st.validacion.marker.as_ref().expect("the ring").at;
+        let [x, y] = on_screen(&st.project, &st.cam, at).expect("on the canvas");
+        let clear = crate::view_room::clear_area(st.viewport);
+        let middle = [clear[0] + clear[2] * 0.5, clear[1] + clear[3] * 0.5];
+        assert!(
+            (x - middle[0]).abs() < 2.0 && (y - middle[1]).abs() < 2.0,
+            "ring ({x}, {y}), middle {middle:?}"
+        );
+    }
+
     #[test]
     fn the_listed_finding_names_its_threshold_source() {
         let mut h = finding("profundidad_pozo", Severidad::Aviso, "PZ-01");

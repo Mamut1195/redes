@@ -362,7 +362,7 @@ mod tests {
     fn the_vertical_button_shows_the_factor_and_steps_it() {
         let mut st = chain();
         st.cam.z_scale = 2.0;
-        st.ribbon.tab = crate::ribbon::Tab::View;
+        st.ribbon = crate::ribbon::Ribbon::showing(crate::ribbon::Tab::View);
         assert!(texts(st).iter().any(|t| t == "Vertical ×2"));
         let mut st = chain();
         st.cam.z_scale = 2.0;

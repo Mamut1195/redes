@@ -63,10 +63,15 @@ pub(crate) fn select_requested_or_exit(s: &mut State) {
 
 pub(crate) fn select_requested(s: &mut State, args: &[String]) -> Result<(), String> {
     if let Some(code) = requested_selection(&s.project, args)? {
-        s.frame_for_review(&code);
+        // A scene that already went to this object (`validar` to its finding) chose the camera:
+        // the review view moved the finding's ring off the middle of the clear part (F18-16c).
+        if s.sel.as_deref() != Some(code.as_str()) {
+            s.frame_for_review(&code);
+        }
         apply_requested_camera(s, args);
         s.sel = Some(code);
         s.rebuild();
+        s.reveal_selection_in_tree();
     }
     Ok(())
 }

@@ -156,6 +156,12 @@ mod tests {
 
     fn pulsa(rt: &mut Runtime<State>, clave: &str) {
         crate::ribbon::testing::open_tab_holding(rt, clave);
+        // F18-17b: the observations go under the geometry, below the card's fold.
+        let wanted = clave.to_string();
+        rt.update(move |_, tx| {
+            tx.instant();
+            tx.scroll_into_view(wanted);
+        });
         // Pausa entre pulsaciones: varias seguidas cuentan como multiclic y la cuarta se pierde.
         rt.frame(1.0);
         rt.frame(1.0 / 60.0);

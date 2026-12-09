@@ -1307,7 +1307,8 @@ fn dibujar_tramo(l: &crate::model::Link, cx: &Contexto, traza: &mut Vec<P3>, out
                 continue;
             }
             let fog = fog(depth, cx.distancia);
-            let [cr, cg, cb] = if grey { COLOR_SIN_DATO } else { [lr, lg, lb] };
+            let [cr, cg, cb] =
+                selected_line_colour(sel, if grey { COLOR_SIN_DATO } else { [lr, lg, lb] });
             out.prims.push(Prim::Line {
                 a: sa,
                 b: sb,
@@ -1388,6 +1389,11 @@ fn in_front_range(da: f64, db: f64, near: f64) -> Option<(f64, f64)> {
 
 /// Selected pipes are drawn in this colour, parametric or baked.
 const SELECTED_PIPE: [f32; 3] = [0.36, 0.95, 0.56];
+/// A selected pipe drawn as a line takes the selection's colour, as its tube does (F18-18e): in
+/// the network's orange it read as the amber of the failing pipes around it.
+fn selected_line_colour(sel: bool, colour: [f32; 3]) -> [f32; 3] {
+    if sel { SELECTED_PIPE } else { colour }
+}
 /// Below this on-screen radius (points) a pipe is a line.
 const PIPE_LINE_PX: f32 = 2.2;
 /// From this on-screen radius (points) a baked pipe shows its bells; below, its plain barrel.
@@ -1500,7 +1506,7 @@ fn draw_baked_pipe(
                 out.descartadas += 1;
                 continue;
             }
-            let [cr, cg, cb] = line_colour;
+            let [cr, cg, cb] = selected_line_colour(sel, line_colour);
             out.prims.push(Prim::Line {
                 a: sa,
                 b: sb,
@@ -1751,7 +1757,10 @@ pub fn distant_link_lines(
                 a: sa,
                 b: sb,
                 w: width,
-                color: [colour[0], colour[1], colour[2], 1.0],
+                color: {
+                    let [r, g, b] = selected_line_colour(sel, colour);
+                    [r, g, b, 1.0]
+                },
                 depth,
             });
         }
@@ -2777,6 +2786,32 @@ mod tests {
             }),
             "only lines"
         );
+    }
+
+    /// F18-18e: from afar the selected pipe is a line in the selection's colour, as its tube is,
+    /// and not in the network's orange the failing pipes' amber drowned.
+    #[test]
+    fn a_distant_selected_pipe_is_a_line_in_the_selection_s_colour() {
+        let p = crate::demo_cadena::cadena().unwrap();
+        let mut cam = Camera {
+            viewport: [742.0, 714.0],
+            ..Camera::default()
+        };
+        cam.fit(&p);
+        let in_selection_colour = |selected: Option<&str>| -> usize {
+            distant_link_lines(&p, &cam, Layers::default(), selected)
+                .into_iter()
+                .filter(|prim| match prim {
+                    Prim::Line { color, w, .. } => {
+                        [color[0], color[1], color[2]] == SELECTED_PIPE && *w == 4.5
+                    }
+                    _ => false,
+                })
+                .count()
+        };
+        assert_eq!(in_selection_colour(None), 0);
+        let runs = p.link_by_code("CL-307").unwrap().path.len() - 1;
+        assert_eq!(in_selection_colour(Some("CL-307")), runs);
     }
 
     /// Close to the ground, the terrain triangle under the camera reaches behind it: it is cut at

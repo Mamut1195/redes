@@ -33,6 +33,7 @@ mod observaciones;
 mod ortho_gpu;
 mod piece_labels;
 mod profile_strip;
+mod profile_table;
 mod project_actions;
 mod review_view;
 mod ribbon;
@@ -270,7 +271,7 @@ impl State {
         // F15-08: the core reads no environment; D2 decides here whether the journal names anyone.
         project.set_journal_user(redes_core::api::journal_identity(|k| std::env::var(k).ok()));
         project.set_clock(system_clock());
-        let ribbon = ribbon::Ribbon::from_args(rune::extra_args());
+        let ribbon = ribbon::Ribbon::at_launch(rune::extra_args(), WINDOW_SIZE.1);
         let profile = profile_strip::ProfileStrip::from_args(rune::extra_args());
         let canvas = first_canvas(ribbon, profile.height());
         let mut cam = Camera::default();
@@ -1509,19 +1510,6 @@ fn survey_density_row(s: &State, at: redes_core::api::P2) -> Option<El> {
     Some(kv("densidad levantamiento", value).key("inspector-densidad"))
 }
 
-/// Latitude and longitude on the project's own datum (F21-10); nothing when its CRS cannot be
-/// read, never a guess.
-fn latitude_longitude_rows(p: &Project, at: redes_core::api::P2) -> Vec<El> {
-    let Some((lat, lon, datum)) = redes_core::api::crs::latitude_longitude(&p.crs, at.x, at.y)
-    else {
-        return Vec::new();
-    };
-    vec![
-        kv(&format!("latitud ({datum})"), format!("{lat:.7}°")),
-        kv(&format!("longitud ({datum})"), format!("{lon:.7}°")),
-    ]
-}
-
 /// Where the baked piece of an object comes from (F20-13): the shared library or the project's
 /// own, with the start of its key.
 fn library_rows(s: &State, modelo: Option<&str>) -> Vec<El> {
@@ -1665,7 +1653,7 @@ fn main_frame(s: &State, kit: &rune_kit::Kit, layer: &mut Vec<El>) -> El {
         .child(on_the_page(frame_header(s), [r, r, 0.0, 0.0]))
         .child(ribbon::ribbon(s, kit, layer))
         .child(viewport(s))
-        .child(profile_strip::strip(s))
+        .child(profile_strip::strip(s, kit, layer))
         .child(on_the_page(status_bar(s), [0.0, 0.0, r, r]));
     col()
         .grow(1.0)

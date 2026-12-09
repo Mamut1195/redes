@@ -1,8 +1,9 @@
 //! The inspector (F18-17): a card floating over the right of the view, as the approved redesign
 //! draws it. The selected node or link: its kind and network, its code, its review state with
 //! «Aprobar» and «Observar» on the journal, the validation finding about it, its geometry with
-//! the unit apart, and everything the panel showed before (sheets, observations, breakdown,
-//! catalogue, imported data, attributes), then where its numbers come from and its history. With
+//! the unit apart right under those keys, and everything the panel showed before (observations,
+//! sheets, breakdown, catalogue, imported data, attributes), then where its numbers come from and
+//! its history. With
 //! nothing selected, the project. It shows and reviews; it never edits the design (D12).
 
 use super::*;
@@ -18,6 +19,12 @@ const CARD_PADDING: f32 = 14.0;
 const CARD_RADIUS: f32 = 16.0;
 /// How many review changes of the object the history lists, newest first.
 const HISTORY_ROWS: usize = 6;
+/// The geometry's heading: right under «Aprobar» and «Observar» (F18-17b).
+pub(crate) const GEOMETRY_KEY: &str = "inspector-geometria";
+/// The card's scrolled body.
+pub(crate) const CARD_SCROLL_KEY: &str = "inspector-cuerpo";
+/// The height of a row of the geometry.
+const VALUE_ROW_H: f32 = 24.0;
 
 /// The card, pinned to the right of the view over the 3D pass.
 pub(crate) fn card(s: &State) -> El {
@@ -40,9 +47,16 @@ pub(crate) fn card(s: &State) -> El {
         })
         // A press on the card's own ground stays on the card: under it the view would select.
         .on_press(|_: &mut State| {})
-        .child(body(s).scroll(ScrollSpec {
-            stick_bottom: false,
-        }))
+        // Bounded by the card, so what goes under its fold scrolls into view.
+        .child(
+            body(s)
+                .scroll(ScrollSpec {
+                    stick_bottom: false,
+                })
+                .key(CARD_SCROLL_KEY)
+                .grow(1.0)
+                .min_h(0.0),
+        )
 }
 
 fn body(s: &State) -> El {
@@ -245,7 +259,7 @@ fn value_row(label: &str, value: String) -> El {
     let (number, unit) = split_unit(&value);
     row()
         .w_full()
-        .h(24.0)
+        .h(VALUE_ROW_H)
         .items_center()
         .child(
             text(label.to_string())
@@ -390,17 +404,6 @@ fn finding_card(h: &Hallazgo) -> El {
 }
 
 fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
-    right = right
-        .children(finding_of(s, &n.code).map(finding_card))
-        .child(title_block(&n.code, &n.family, &n.ty, n.estado))
-        .child(review_buttons(&n.code, n.estado))
-        // The observations go by «Observar»: its text is the field's.
-        .child(observaciones::panel(s, &n.code, &n.observaciones))
-        .children(sheet_link::rows(&n.family, &n.ty))
-        .children(sheet_link::topic_rows(&n.family, n.attrs.keys()));
-    if let Some(function) = flume_function_text(n) {
-        right = right.child(kv("función", function).key("aforador-funcion"));
-    }
     let mut geometry = vec![
         value_row("Este (E)", format!("{:.3} m", n.pos.x)),
         value_row("Norte (N)", format!("{:.3} m", n.pos.y)),
@@ -414,10 +417,22 @@ fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
         value_row("Altura", metros(n.altura_dato(), 2)),
         value_row("Diámetro interior", inner_diameter_text(n)),
     ]);
+    // The prototype's order (F18-17b): the geometry right under «Aprobar» and «Observar», the
+    // observations, sheets and the rest after it; at 1280 × 800 the geometry fell under the fold.
     right = right
-        .child(heading("Geometría"))
+        .children(finding_of(s, &n.code).map(finding_card))
+        .child(title_block(&n.code, &n.family, &n.ty, n.estado))
+        .child(review_buttons(&n.code, n.estado))
+        .child(heading("Geometría").key(GEOMETRY_KEY))
         .child(ruled(geometry))
         .children(drawing_note_rows(&s.project, n))
+        .child(observaciones::panel(s, &n.code, &n.observaciones))
+        .children(sheet_link::rows(&n.family, &n.ty))
+        .children(sheet_link::topic_rows(&n.family, n.attrs.keys()));
+    if let Some(function) = flume_function_text(n) {
+        right = right.child(kv("función", function).key("aforador-funcion"));
+    }
+    right = right
         // The breakdown goes first: the catalogue's source lines are long and would push it out
         // of view.
         .children(breakdown_rows(s, &n.code))
@@ -437,6 +452,20 @@ fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
     }
     right = attribute_rows(api::inspector::node_attributes(&s.project, n), right);
     object_provenance(s, &n.code, &n.sin_dato, right)
+}
+
+/// Latitude and longitude on the project's own datum (F21-10), rows of the geometry like the
+/// others, the degree sign apart as a unit (F18-17c); nothing when its CRS cannot be read, never
+/// a guess.
+fn latitude_longitude_rows(p: &Project, at: redes_core::api::P2) -> Vec<El> {
+    let Some((lat, lon, datum)) = redes_core::api::crs::latitude_longitude(&p.crs, at.x, at.y)
+    else {
+        return Vec::new();
+    };
+    vec![
+        value_row(&format!("Latitud ({datum})"), format!("{lat:.7} °")).key("inspector-latitud"),
+        value_row(&format!("Longitud ({datum})"), format!("{lon:.7} °")).key("inspector-longitud"),
+    ]
 }
 
 /// An elevation as the inspector writes it everywhere (D65), or `—`.
@@ -556,20 +585,16 @@ fn end_code(p: &Project, id: ElementId) -> String {
 }
 
 fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
-    right = right
-        .children(finding_of(s, &l.code).map(finding_card))
-        .child(title_block(&l.code, &l.family, &l.ty, l.estado))
-        .child(review_buttons(&l.code, l.estado))
-        .child(observaciones::panel(s, &l.code, &l.observaciones))
-        .children(sheet_link::rows(&l.family, &l.ty))
-        .children(sheet_link::topic_rows(&l.family, l.attrs.keys()));
     let dn = l.dn().map_or_else(
         || redes_core::api::SIN_DATO.to_string(),
         |d| format!("DN {d}"),
     );
     let cotas = l.cotas_trazado();
     right = right
-        .child(heading("Geometría"))
+        .children(finding_of(s, &l.code).map(finding_card))
+        .child(title_block(&l.code, &l.family, &l.ty, l.estado))
+        .child(review_buttons(&l.code, l.estado))
+        .child(heading("Geometría").key(GEOMETRY_KEY))
         .child(ruled(vec![
             value_row("Desde", end_code(&s.project, l.from)),
             value_row("Hasta", end_code(&s.project, l.to)),
@@ -592,7 +617,10 @@ fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
         .children(sheet_rows(
             &api::inspector::link_fields(&s.project, l),
             LINK_FIELD,
-        ));
+        ))
+        .child(observaciones::panel(s, &l.code, &l.observaciones))
+        .children(sheet_link::rows(&l.family, &l.ty))
+        .children(sheet_link::topic_rows(&l.family, l.attrs.keys()));
     if let Some(reason) = l.line_reason() {
         right = right.child(kv("dibujo", reason.to_string()));
     }

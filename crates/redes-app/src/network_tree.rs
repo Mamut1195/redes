@@ -260,6 +260,17 @@ impl State {
         true
     }
 
+    /// Reveals the selection now, before any frame (F18-15c): a `--snap` keeps the first frame,
+    /// whose poll then only has to scroll; revealed by that poll, the scroll waited for a frame
+    /// the capture never drew.
+    pub(crate) fn reveal_selection_in_tree(&mut self) {
+        self.refresh_tree();
+        if let Some(code) = self.sel.clone() {
+            self.reveal_in_tree(&code);
+        }
+        self.tree.revealed = self.sel.clone();
+    }
+
     /// Opens the family of `code`, selects its row and scrolls so its network and family stay
     /// in view above it when they fit (F18-15b): revealed at the last row, a list of codes
     /// did not say which family it was.
