@@ -18,10 +18,24 @@ fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
+/// Tests of one binary run in parallel and several write the same `name` (the datum plans): each
+/// call gets its own file, or one test reads another's file while it is being truncated (F18-02b).
 fn write_temp(name: &str, content: &str) -> PathBuf {
-    let path = std::env::temp_dir().join(format!("redes-topo-{name}-{}.json", std::process::id()));
+    static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let call = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!(
+        "redes-topo-{name}-{}-{call}.json",
+        std::process::id()
+    ));
     std::fs::write(&path, content).unwrap();
     path
+}
+
+#[test]
+fn two_temporary_files_with_the_same_name_never_share_a_path() {
+    let (a, b) = (write_temp("mismo", "{}"), write_temp("mismo", "{}"));
+    let _ = (std::fs::remove_file(&a), std::fs::remove_file(&b));
+    assert_ne!(a, b);
 }
 
 fn import_json(

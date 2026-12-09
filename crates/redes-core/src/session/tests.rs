@@ -572,16 +572,14 @@ fn png_bytes() -> Vec<u8> {
     png
 }
 
-/// The DXF Redes writes of the fixture plan: built on the disk, then only its bytes are kept.
+/// The DXF Redes writes of the fixture plan, built in memory: two tests call this at once, and a
+/// shared file on the disk was replaced under the other's read (F18-02b).
 fn dxf_bytes() -> Vec<u8> {
     let mut p = Project::new("dxf", "EPSG:32717");
     let plan = FuentesMemoria::new().con("plan.json", PLAN);
     aplicar_con(&mut p, import_plan(ImportedFile::at("plan.json")), &plan).unwrap();
-    let path = std::env::temp_dir().join(format!("redes-14d-{}.dxf", std::process::id()));
-    crate::export::export_dxf(&p, &path).unwrap();
-    let bytes = std::fs::read(&path).unwrap();
-    let _ = std::fs::remove_file(&path);
-    bytes
+    let (text, _) = crate::export::dxf_text(&p, &Default::default(), &Default::default());
+    text.into_bytes()
 }
 
 /// Every kind of import: the project it goes into, its command, and the file it reads.
