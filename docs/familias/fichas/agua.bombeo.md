@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.bombeo` | `camara_humeda` (pozo húmedo, bombas sumergidas o verticales) | sin receta (P1) | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-08) |
+| `agua.bombeo` | `camara_humeda` (pozo húmedo, bombas sumergidas o verticales) | sin receta (P1) | borrador, aprobado por el usuario el 09/12, tras el consejo del 01/12 (F20-08) |
 | `agua.bombeo` | `camara_seca` (sala de bombas junto al pozo de succión) | sin receta (P1) | ídem |
 | `agua.bombeo` | `paquete_compacto` (estación prefabricada) | sin receta (P2) | ídem; sin fuente de producto |
 | `agua.bombeo` | `camara_succion` (pozo o cisterna de succión) | sin receta (P1) | ídem |

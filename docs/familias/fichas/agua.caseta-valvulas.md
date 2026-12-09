@@ -2,14 +2,14 @@
 
 | Clave del registro | Qué cubre | Receta | Estado |
 |---|---|---|---|
-| `agua.arqueta` · `valvula` | caja o caseta de las válvulas de entrada, salida, desagüe y by-pass de un tanque, y del múltiple de impulsión de un bombeo | sin receta | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-08) |
+| `agua.arqueta` · `valvula` | caja o caseta de las válvulas de entrada, salida, desagüe y by-pass de un tanque, y del múltiple de impulsión de un bombeo | sin receta | borrador, aprobado por el usuario el 09/12, tras el consejo del 01/12 (F20-08) |
 | `agua.tanque` | la caseta forma parte del reservorio en la guía de OPS/CEPIS; en el plan es su propio nodo unido al tanque, no un componente (consejo del 01/12, Q1) | sin receta | ídem |
 | `saneamiento.bombeo` · `estacion_impulsion` | estación con cámara de válvulas | sin receta | ídem |
 
 Las cajas de válvulas de la red (cubre válvulas y cámaras de la conducción) están en
 [agua.arqueta](agua.arqueta.md); esta ficha solo añade las del tanque y del bombeo.
 
-> **Consejo del 01/12 sobre F20-08 (Q1, pendiente de ratificar):** la caseta o cámara de válvulas
+> **Consejo del 01/12 sobre F20-08 (Q1, ratificado por el usuario el 09/12):** la caseta o cámara de válvulas
 > de un tanque es **su propio nodo** del plan, `agua.arqueta` · `valvula` o `agua.camara`, unido al
 > tanque por sus tramos; no es un componente del tanque, que solo la referencia en su ficha.
 >

@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| la conexión entre `saneamiento.tuberia` y `saneamiento.pozo` (no es una familia del registro; es el punto P4 de la ficha del pozo) | todos los subtipos de pozo (`inspeccion`, caídas, `inspeccion_rectangular`) y de cámara | `build_manhole.receta.json` (F20-03): componente `junta_conexion` del despiece, contado y no dibujado, solo si el diseño declara `junta_conexion` en el pozo | aprobada por el consejo (30/11), pendiente de ratificar (F20-03) |
+| la conexión entre `saneamiento.tuberia` y `saneamiento.pozo` (no es una familia del registro; es el punto P4 de la ficha del pozo) | todos los subtipos de pozo (`inspeccion`, caídas, `inspeccion_rectangular`) y de cámara | `build_manhole.receta.json` (F20-03): componente `junta_conexion` del despiece, contado y no dibujado, solo si el diseño declara `junta_conexion` en el pozo | aprobada por el usuario el 09/12, tras el consejo del 30/11 (F20-03) |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. Las medidas de la junta

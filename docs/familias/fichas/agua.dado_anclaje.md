@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.dado_anclaje` | `codo`, `tee`, `tapon`, `reduccion` | **sin receta** (ticket P1) | aprobada por el consejo (01/12), pendiente de ratificar (F20-05) |
+| `agua.dado_anclaje` | `codo`, `tee`, `tapon`, `reduccion` | **sin receta** (ticket P1) | aprobada por el usuario el 09/12, tras el consejo del 01/12 (F20-05) |
 
 > Orientación, no verificación (D20, D4). El empuje y el tamaño del bloque los calcula el diseñador;
 > la app no los calcula ni los comprueba (D4). Los rangos son lo que se construye según las fuentes;

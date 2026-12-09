@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.captacion` | `manantial_ladera`, `manantial_fondo` | **sin receta** (ticket P1) | aprobada por el consejo (01/12), pendiente de ratificar (F20-05) |
+| `agua.captacion` | `manantial_ladera`, `manantial_fondo` | **sin receta** (ticket P1) | aprobada por el usuario el 09/12, tras el consejo del 01/12 (F20-05) |
 | `agua.captacion` | `galeria_filtrante` | sin receta | ídem |
 | `agua.captacion` | `pozo_somero`, `pozo_profundo` | sin receta | ídem |
 | `agua.captacion` | `toma_directa`, `toma_flotante` | sin receta | ídem |

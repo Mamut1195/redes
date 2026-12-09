@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `comun.reja` | `gruesos_manual` | `tools/blender/build_plant_screen.receta.json` | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-07) |
+| `comun.reja` | `gruesos_manual` | `tools/blender/build_plant_screen.receta.json` | borrador, aprobado por el usuario el 09/12, tras el consejo del 01/12 (F20-07) |
 | `comun.reja` | `gruesos_mecanica` | ídem | ídem |
 | `comun.reja` | `finos` | sin receta | ídem (solo §1–§4) |
 | `comun.reja` | `criba_estatica`, `tamiz_rotativo` | sin receta | sin fuente de diseño leída (son de producto) |
@@ -18,7 +18,7 @@
 > Resolución 0330 en su texto, y **cualquier fabricante** de rejas o rastrillos mecánicos: las
 > medidas de producto (carcasa del rastrillo, plataforma) no tienen fuente.
 >
-> **RAS 2000 Título E (consejo, 01/12, pendiente de ratificar):** se cita rotulado «derogado», junto
+> **RAS 2000 Título E (consejo, 01/12, ratificado por el usuario el 09/12):** se cita rotulado «derogado», junto
 > a los documentos vigentes, la Resolución 0330 de 2017 y el Título E de 2021 (no leídos para esta
 > ficha). Sus cifras de geometría son **referencia histórica**, no norma colombiana vigente; el Título
 > E de 2021 no se cita nunca para geometría.

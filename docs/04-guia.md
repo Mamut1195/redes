@@ -1487,7 +1487,7 @@ tubería dibuja la junta que da su catálogo: campana con anillo (solo `elastome
 anillo es `—`) o sin él (cementada, o sin junta declarada), cordón de termofusión, manguito (`electrofusion`, `mecanica`) o dos bridas (`brida`);
 `roscada` queda como hueco con su motivo. Una `forma` que ninguna fuente respalda lleva
 `"sin_fuente": true` en la receta y sale en ámbar como «forma de la receta, sin fuente» (consejo del
-30/11, pendiente de ratificar); desde F20-04 también las de codo, tee, reducción, válvulas, ventosa,
+30/11, ratificado por el usuario el 09/12); desde F20-04 también las de codo, tee, reducción, válvulas, ventosa,
 purga e hidrante. Una válvula de compuerta o mariposa con `caja_valvula` (el material de su caja,
 p. ej. `hierro_fundido`) y cota de tapa se hornea enterrada: dado de maniobra en vez de volante,
 tubo guía de PVC de 6" y cubre válvulas al ras de la tapa, y el despiece cuenta `caja_valvula` y
@@ -1497,7 +1497,7 @@ inspector la rotula «tapa − solera (dato del diseño)»). Las medidas del cub
 AyA), el dado de operación y el tubo guía de 6" de PVC (EMCALI) no van en ámbar: la receta cita su
 fuente y «Pieza horneada» la muestra («forma de la receta, según …»); la pared del tubo guía sí. Una
 retención con `caja_valvula` no dibuja caja (va en cámara) y el despiece dice «caja declarada; la
-retención va en cámara, no se dibuja» (consejo del 01/12, pendiente de ratificar). El
+retención va en cámara, no se dibuja» (consejo del 01/12, ratificado por el usuario el 09/12). El
 hidrante con `diametro_boca_bomba` dibuja su primera boca, hacia la calle, con ese DN. En la planta
 de potabilización (F20-06) el floculador lee el paso libre en el extremo de sus pantallas de
 `paso_pantalla` y el filtro la grava de soporte de `espesor_grava`; sin ellos dibujan su forma en
@@ -1511,7 +1511,7 @@ no se hornea y el aviso la nombra; la posición de los accesorios alrededor del 
 del dibujo, no medida, y no sale en ámbar; la caseta de válvulas del tanque es otro nodo
 (`agua.arqueta` · `valvula` o `agua.camara`) unido a él; la Parshall muestra «función» en el
 inspector con el atributo opcional `funcion` (`aforo`/`mezcla`), o «función —» si el diseño no la
-declara (consejo del 01/12 sobre F20-08, pendiente de ratificar). Desde el consejo del 01/12
+declara (consejo del 01/12 sobre F20-08, ratificado por el usuario el 09/12). Desde el consejo del 01/12
 sobre F20-05: toda forma de receta dice su fuente o va en ámbar; los valores salen con los decimales
 que hagan falta (una holgura de 0,005 m ya no se lee «0.01 m»); una fila del despiece sin material
 dice «material —»; las cámaras de conducción solo tienen escalones si el diseño declara

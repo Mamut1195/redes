@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.tuberia` y `saneamiento.tuberia` (una ficha para las dos: el tubo es el mismo; cambia el sistema y la norma de producto) | todos (`colector_sanitario`, `impulsion`, `conduccion_forzada`…): el material no depende del subtipo | `tools/blender/build_pipe.receta.json` | aprobada por el consejo (30/11), pendiente de ratificar (F20-03) |
+| `agua.tuberia` y `saneamiento.tuberia` (una ficha para las dos: el tubo es el mismo; cambia el sistema y la norma de producto) | todos (`colector_sanitario`, `impulsion`, `conduccion_forzada`…): el material no depende del subtipo | `tools/blender/build_pipe.receta.json` | aprobada por el usuario el 09/12, tras el consejo del 30/11 (F20-03) |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. Las medidas de un tubo

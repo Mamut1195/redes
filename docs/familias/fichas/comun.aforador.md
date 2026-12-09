@@ -5,12 +5,12 @@
 | `comun.aforador` | `parshall`, función **aforo** o **mezcla** | `tools/blender/build_parshall_flume.receta.json` | borrador, aprobado por el consejo como borrador (01/12); ficha mínima escrita para dejar la función de mezcla (Q1 del consejo sobre F20-06) |
 | `comun.aforador` | demás subtipos | según el registro | sin ficha |
 
-> **Consejo del 01/12 sobre F20-08 (Q3, pendiente de ratificar):** la función de la canaleta es el
+> **Consejo del 01/12 sobre F20-08 (Q3, ratificado por el usuario el 09/12):** la función de la canaleta es el
 > atributo opcional de diseño `funcion` (`aforo` o `mezcla`). Sin él el inspector muestra
 > «función —»; la función nunca se deduce de la posición de la unidad en la cadena ni crea un valor
 > por defecto en la receta, que no la lee.
 
-> **Consejo del 01/12 sobre F20-06 (pendiente de ratificar):** RAS 2010 Título C, edición anterior;
+> **Consejo del 01/12 sobre F20-06 (ratificado por el usuario el 09/12):** RAS 2010 Título C, edición anterior;
 > Res. 0330/2017 no leída. Ninguna cifra de esta ficha se presenta como norma colombiana vigente.
 > Estado: borrador, aprobado por el consejo como borrador (01/12); no pasa a definitiva hasta citar
 > OPS/CEPIS y al menos Perú (OS.020) o Ecuador (INEN).

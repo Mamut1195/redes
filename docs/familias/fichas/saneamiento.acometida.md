@@ -2,11 +2,11 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.acometida` | `domiciliaria` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.acometida` | `comercial` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.acometida` | `industrial` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.acometida` | `colectiva` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.acometida` | `pluvial` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.acometida` | `domiciliaria` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.acometida` | `comercial` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.acometida` | `industrial` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.acometida` | `colectiva` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.acometida` | `pluvial` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. Método: [LEEME](LEEME.md).
@@ -14,7 +14,7 @@
 > mismo tubo del predio al colector; cambian el usuario y el diámetro. La mayor parte de las fuentes
 > habla de la domiciliaria.
 >
-> Decidido por el consejo (30/11), pendiente de ratificar por el usuario: la caja de inicio es un nodo
+> Decidido por el consejo (30/11), ratificado por el usuario el 09/12: la caja de inicio es un nodo
 > `saneamiento.caja` (p. ej. subtipo `revision`) enlazado a la acometida, y la trampa de grasa es su
 > propio objeto `saneamiento.trampa_grasa`. La acometida ya no lleva los atributos numéricos `caja` ni
 > `trampa_grasa`, y sus subtipos `domiciliaria`, `industrial` y `comercial` ya no los piden.
@@ -158,11 +158,11 @@ receta `build_pipe` es solo de `saneamiento.tuberia`.
 
 | # | Diferencia con la obra real | Fuente | Propuesta |
 |---|---|---|---|
-| P1 | La caja de inicio era un número (`caja`) en la acometida y también una familia (`saneamiento.caja` · `revision`) | [R2 §5.2.3.11]; [R3 art. 144.4] | cerrado: decidido por el consejo (30/11), pendiente de ratificar por el usuario. La caja es un nodo `saneamiento.caja` enlazado a la acometida; el atributo `caja` se quitó |
+| P1 | La caja de inicio era un número (`caja`) en la acometida y también una familia (`saneamiento.caja` · `revision`) | [R2 §5.2.3.11]; [R3 art. 144.4] | cerrado: decidido por el consejo (30/11), ratificado por el usuario el 09/12. La caja es un nodo `saneamiento.caja` enlazado a la acometida; el atributo `caja` se quitó |
 | P2 | El accesorio de empalme y su ángulo no existen | [R3 art. 144.5]; [R4 §4.2.19]; [R5] | atributos `accesorio_empalme` (silla_tee, silla_yee, yee, tee_yee, caja_empalme) y `angulo_entrada`; el accesorio como pieza de catálogo del fabricante (D22), sobre el colector |
 | P3 | El enum `tipo_acometida` incluye `agua_potable` en una familia de saneamiento | — | quitar `agua_potable` del enum o confirmar que es a propósito |
 | P4 | No hay dibujo de la entrada al colector (por la clave, a 45°) | [R1 §5.2]; [R3 art. 144.3]; [R4]; [R5] | receta pequeña de silla + codo en el extremo del colector, con la forma del catálogo elegido |
-| P5 | `caja` y `trampa_grasa` eran números sin unidad ni significado claro | — | cerrado: decidido por el consejo (30/11), pendiente de ratificar por el usuario. Atributos quitados; la caja y la trampa son objetos de sus familias |
+| P5 | `caja` y `trampa_grasa` eran números sin unidad ni significado claro | — | cerrado: decidido por el consejo (30/11), ratificado por el usuario el 09/12. Atributos quitados; la caja y la trampa son objetos de sus familias |
 
 ## 9. Fuentes citadas
 

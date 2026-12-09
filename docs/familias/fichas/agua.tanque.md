@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.tanque` | `apoyado_cilindrico` | `tools/blender/build_tank.receta.json` | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-08) |
+| `agua.tanque` | `apoyado_cilindrico` | `tools/blender/build_tank.receta.json` | borrador, aprobado por el usuario el 09/12, tras el consejo del 01/12 (F20-08) |
 | `agua.tanque` | `apoyado_rectangular` | sin receta (P1) | ídem |
 | `agua.tanque` | `elevado` | sin receta (P2) | ídem |
 | `agua.tanque` | `enterrado`, `semienterrado`, `cisterna`, `crudo` | sin receta | fuera de F20-08; las fuentes los nombran (§1) |
@@ -12,7 +12,7 @@ Los accesorios (escalera, tapa, ventilación, rebose, desagüe, indicador de niv
 [agua.tanque.accesorios](agua.tanque.accesorios.md); las casetas de válvulas, en
 [agua.caseta-valvulas](agua.caseta-valvulas.md).
 
-> **Consejo del 01/12 sobre F20-08 (pendiente de ratificar):** (Q1) la caseta o cámara de
+> **Consejo del 01/12 sobre F20-08 (ratificado por el usuario el 09/12):** (Q1) la caseta o cámara de
 > válvulas del tanque es **su propio nodo** del plan (`agua.arqueta` · `valvula` o `agua.camara`),
 > unido al tanque por sus tramos; no es un componente del tanque y esta ficha solo la referencia;
 > (Q2) el tanque no se hornea sin `cota_rebose`, que el registro pide: sin ella el objeto se queda

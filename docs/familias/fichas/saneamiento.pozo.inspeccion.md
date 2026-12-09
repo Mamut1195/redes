@@ -46,7 +46,7 @@ opuestas entre sí [R1 art. 154.2].
 | Situación | Fuente | Clave del registro |
 |---|---|---|
 | Desnivel entre la batea de entrada y la de salida mayor de 0,75 m | [R1 art. 155.1] | `saneamiento.pozo` · `caida_exterior`, `caida_interior` o `caida_escalonada` |
-| Tubos de más de 900 mm o profundidad mayor de 7,0 m (rasante a batea más baja): diseño hidráulico y estructural propio | [R1 art. 154.3] | `saneamiento.camara` · `inspeccion_rectangular` (solo existe allí: decidido por el consejo (30/11), pendiente de ratificar por el usuario) |
+| Tubos de más de 900 mm o profundidad mayor de 7,0 m (rasante a batea más baja): diseño hidráulico y estructural propio | [R1 art. 154.3] | `saneamiento.camara` · `inspeccion_rectangular` (solo existe allí: decidido por el consejo (30/11), ratificado por el usuario el 09/12) |
 | Estructura sin ingreso de personas, solo para equipos (Ø interno mínimo 0,6 m) | [R1 art. 154.3] | `saneamiento.caja` · `inspeccion` |
 | Inicio de tramo con boca de inspección y limpieza (Ø ≥ 200 mm) | [R1 art. 154.4] | `saneamiento.pozo` · `limpieza` |
 | Velocidad de entrada > 5 m/s: disipación de energía | [R1 art. 154.8] | `saneamiento.pozo` · `disipador` |
@@ -123,7 +123,7 @@ hasta 500 mm): la ficha no elige, el diámetro es **dato del diseño**.
 
 Las fuentes de F20-02 (R6–R9) discrepan con las de la receta en dos puntos: la cañuela de Quito
 mide ½ D y la de ESSMAR 3/4 D; la banqueta de INEN va al 4 % y la de ESSMAR al 5 %. La ficha no elige.
-Decidido por el consejo (30/11), pendiente de ratificar por el usuario (Q2): la receta dibuja ESSMAR
+Decidido por el consejo (30/11), ratificado por el usuario el 09/12 (Q2): la receta dibuja ESSMAR
 (¾ D, 5 %) como `forma` en ámbar, y el diseño puede dar los suyos con `relacion_canal` y
 `pendiente_banqueta` (§6, §7); no hay elección por región.
 
@@ -174,7 +174,7 @@ si el diseño trae el atributo, la receta lo usa; si no, dibuja con su `forma` (
 inspector lo dice en «Pieza horneada» (D20). Una `forma` no es un valor por defecto del diseño: es
 el dibujo declarado de la receta, con su fuente o «sin fuente».
 
-Decidido por el consejo (30/11), pendiente de ratificar por el usuario: toda medida sin fuente se
+Decidido por el consejo (30/11), ratificado por el usuario el 09/12: toda medida sin fuente se
 marca «forma, sin fuente» en esta tabla y `sin_fuente: true` en la receta; el inspector la muestra
 en ámbar como «forma de la receta, sin fuente». Las que tienen fuente (escalones cada 0,25 m, losa
 de fondo DI + 0,60 m, cono, anillos, cañuela y banqueta de ESSMAR) la conservan.

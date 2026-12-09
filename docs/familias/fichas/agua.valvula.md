@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.valvula` | `compuerta`, `mariposa`, `retencion` | `tools/blender/build_valve.receta.json` | aprobada por el consejo (01/12), pendiente de ratificar |
+| `agua.valvula` | `compuerta`, `mariposa`, `retencion` | `tools/blender/build_valve.receta.json` | aprobada por el usuario el 09/12, tras el consejo del 01/12 |
 | `agua.valvula` | `aire` | `tools/blender/build_air_valve.receta.json` | ídem |
 | `agua.valvula` | `purga` | `tools/blender/build_purge_valve.receta.json` | ídem |
 | `agua.valvula` | `reduccion_presion`, `sostenedora`, `reguladora_caudal`, `alivio`, `flotador`, `pie`, `altitud`, `guillotina`, `pinch` | sin receta | ídem |

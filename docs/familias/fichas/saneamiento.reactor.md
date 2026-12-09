@@ -2,9 +2,9 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.reactor` | `uasb` (RAFA, reactor anaerobio de flujo ascendente) | `tools/blender/build_plant_uasb.receta.json` | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-07) |
+| `saneamiento.reactor` | `uasb` (RAFA, reactor anaerobio de flujo ascendente) | `tools/blender/build_plant_uasb.receta.json` | borrador, aprobado por el usuario el 09/12, tras el consejo del 01/12 (F20-07) |
 | `saneamiento.reactor` | `lodos_activos`, `aireacion_extendida`, `sbr`, `mbbr` | sin receta | sin fuente leída en esta ronda |
-| — | filtro percolador | **no está en el registro** (ticket P1; cuando tenga receta será la familia `saneamiento.filtro_percolador`) | borrador, aprobado por el consejo (01/12), pendiente de ratificar (§1–§4 solamente) |
+| — | filtro percolador | **no está en el registro** (ticket P1; cuando tenga receta será la familia `saneamiento.filtro_percolador`) | borrador, aprobado por el usuario el 09/12, tras el consejo del 01/12 (§1–§4 solamente) |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. La app no calcula
@@ -16,7 +16,7 @@
 > anaerobios y de filtros percoladores: no localizados) y **cualquier fabricante** de separadores
 > trifásicos, canaletas o medio plástico de filtro.
 >
-> **RAS 2000 Título E (consejo, 01/12, pendiente de ratificar):** se cita rotulado «derogado», junto
+> **RAS 2000 Título E (consejo, 01/12, ratificado por el usuario el 09/12):** se cita rotulado «derogado», junto
 > a los documentos vigentes, la Resolución 0330 de 2017 y el Título E de 2021 (no leídos para esta
 > ficha). Sus cifras de geometría son **referencia histórica**, no norma colombiana vigente; el Título
 > E de 2021 no se cita nunca para geometría.

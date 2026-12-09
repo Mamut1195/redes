@@ -438,7 +438,7 @@ mod tests {
             ["tuberia.juntas.md"]
         );
         let joints = find_topic_sheets(&dir, "saneamiento.pozo", &["junta_conexion"]).unwrap();
-        assert_eq!(joints[0].status, SheetStatus::CouncilApproved);
+        assert_eq!(joints[0].status, SheetStatus::UserApproved);
         assert!(joints[0].path.is_file());
     }
 
@@ -455,12 +455,13 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(contact.file, "agua.tanque.contacto.md");
+        assert_eq!(contact.status, SheetStatus::CouncilApproved);
         let tank = find_sheet(&dir, "agua.tanque", "elevado").unwrap().unwrap();
         assert_eq!(tank.file, "agua.tanque.md");
         let reactor = find_sheet(&dir, "saneamiento.reactor", "uasb")
             .unwrap()
             .unwrap();
-        assert_eq!(reactor.status, SheetStatus::CouncilApproved);
+        assert_eq!(reactor.status, SheetStatus::UserApproved);
     }
 
     #[test]

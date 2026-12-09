@@ -6,7 +6,7 @@
 | `comun.aforador` | `parshall`, función **mezcla** | `tools/blender/build_parshall_flume.receta.json` | ídem; sigue siendo `comun.aforador` (sin familia duplicada); ficha del aforador: [comun.aforador](comun.aforador.md) |
 | `agua.mezcla` | `vertedero_lateral`, `mecanica`, `mezclador_estatico`, `inyeccion` | sin receta (P3) | ídem |
 
-> **Consejo del 01/12 sobre F20-06 (pendiente de ratificar):** RAS 2010 Título C, edición anterior;
+> **Consejo del 01/12 sobre F20-06 (ratificado por el usuario el 09/12):** RAS 2010 Título C, edición anterior;
 > Res. 0330/2017 no leída. Ninguna cifra de esta ficha se presenta como norma colombiana vigente.
 > Estado: borrador, aprobado por el consejo como borrador (01/12); no pasa a definitiva hasta citar
 > OPS/CEPIS y al menos Perú (OS.020) o Ecuador (INEN).

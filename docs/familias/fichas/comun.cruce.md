@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `comun.cruce` | `aereo` (pase aéreo, cruce aéreo o en suspensión, paso elevado) | **sin receta** (ticket P1) | aprobada por el consejo (01/12), pendiente de ratificar (F20-05) |
+| `comun.cruce` | `aereo` (pase aéreo, cruce aéreo o en suspensión, paso elevado) | **sin receta** (ticket P1) | aprobada por el usuario el 09/12, tras el consejo del 01/12 (F20-05) |
 | `comun.cruce` | `quebrada`, `rio` | sin receta | ídem (solo §1–§2) |
 | `comun.cruce` | `via`, `ferrocarril`, `otra_red`, `electrica`, `telecom`, `gas`, `subfluvial`, `hinca` | sin receta | fuera de F20-05; solo la separación entre redes tiene fuente (§4) |
 | `comun.cruce` | `alcantarilla_vial` (alcantarilla de cruce vial) | `tools/blender/build_road_culvert.receta.json` | borrador sin fuente leída (RD-M9, 08/12): pendiente del consejo |
@@ -129,7 +129,7 @@ cables y anclajes no se dibujan.
 
 ## Alcantarilla de cruce vial (RD-M9, borrador sin fuente)
 
-Subtipo nuevo del 08/12 (D81, pendiente de ratificar por el usuario): el conducto que lleva el agua de
+Subtipo nuevo del 08/12 (D81, ratificada por el usuario el 09/12): el conducto que lleva el agua de
 una cuneta o quebrada por debajo de una vía, con sus cabezales. Es un cruce de la vía, no un colector
 del alcantarillado (`ALC`/`ALCANT` en un plano es alcantarillado sanitario: pregunta). **Ninguna
 fuente leída todavía.**

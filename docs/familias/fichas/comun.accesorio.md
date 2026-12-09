@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `comun.accesorio` | `codo` | `tools/blender/build_elbow.receta.json` | aprobada por el consejo (01/12), pendiente de ratificar |
+| `comun.accesorio` | `codo` | `tools/blender/build_elbow.receta.json` | aprobada por el usuario el 09/12, tras el consejo del 01/12 |
 | `comun.accesorio` | `tee` | `tools/blender/build_tee.receta.json` | ídem |
 | `comun.accesorio` | `reduccion` | `tools/blender/build_reducer.receta.json` | ídem |
 | `comun.accesorio` | `curva`, `cruz`, `ampliacion`, `union`, `tapon`, `brida`, `collarin`, `silla` | sin receta | ídem |
@@ -175,7 +175,7 @@ R5 es una imagen sin capa de texto: se leyó la página renderizada.
 
 ## Junta de desmontaje y adaptador brida–espiga (RD-M9, borrador sin fuente)
 
-Subtipos nuevos del 08/12 (D81, pendiente de ratificar por el usuario). **Ninguna fuente leída todavía:**
+Subtipos nuevos del 08/12 (D81, ratificada por el usuario el 09/12). **Ninguna fuente leída todavía:**
 lo que sigue dice qué dibuja la receta y qué se pide al diseño, no cómo se construye; las cifras de
 forma de las recetas van en ámbar («forma de la receta, sin fuente») hasta leer un catálogo.
 

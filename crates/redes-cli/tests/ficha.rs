@@ -66,7 +66,7 @@ fn the_sheets_are_found_from_the_repository_without_the_option() {
     let (code, env) = run(&["ficha", "saneamiento.reactor", "uasb"], &repo());
     assert_contract(code, &env);
     assert_eq!(env["data"]["ficha"]["archivo"], "saneamiento.reactor.md");
-    assert_eq!(env["data"]["estado"], "aprobada por el consejo");
+    assert_eq!(env["data"]["estado"], "aprobada por el usuario");
 }
 
 #[test]

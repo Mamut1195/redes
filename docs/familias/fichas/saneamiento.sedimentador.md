@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.sedimentador` | `septico` (tanque séptico) | `tools/blender/build_plant_septic_tank.receta.json` (F20-07b, pendiente del consejo) | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-07) |
+| `saneamiento.sedimentador` | `septico` (tanque séptico) | `tools/blender/build_plant_septic_tank.receta.json` (F20-07b, pendiente del consejo) | borrador, aprobado por el usuario el 09/12, tras el consejo del 01/12 (F20-07) |
 | `saneamiento.sedimentador` | `septico_con_filtro` (séptico con filtro anaerobio de flujo ascendente, FAFA) | `tools/blender/build_plant_septic_filter.receta.json` (F20-07b, pendiente del consejo; D87) | ídem |
 | `saneamiento.sedimentador` | `imhoff` (tanque Imhoff) | `tools/blender/build_plant_imhoff_tank.receta.json` (F20-07b, pendiente del consejo; D87) | ídem |
 | `saneamiento.sedimentador` | `secundario` | `tools/blender/build_plant_clarifier.receta.json` | ídem (solo §7: no se leyó fuente de su geometría) |
@@ -20,7 +20,7 @@
 > van como «citado por» esa guía. **Faltan** Ecuador (CPE INEN 5), México (MAPAS de tanques sépticos
 > e Imhoff) y **cualquier fabricante** de sépticos prefabricados (PEAD, PRFV).
 >
-> **RAS 2000 Título E (consejo, 01/12, pendiente de ratificar):** se cita rotulado «derogado», junto
+> **RAS 2000 Título E (consejo, 01/12, ratificado por el usuario el 09/12):** se cita rotulado «derogado», junto
 > a los documentos vigentes, la Resolución 0330 de 2017 y el Título E de 2021 (no leídos para esta
 > ficha). Sus cifras de geometría son **referencia histórica**, no norma colombiana vigente; el Título
 > E de 2021 no se cita nunca para geometría. **La IS.020 no se leyó**: ninguna cifra del séptico es de
@@ -222,7 +222,7 @@ fondo en V), en volumen; `purga_lodos` (1) en piezas, con material `—`. Piloto
 **Despiece** (D24): `losa_fondo`, `muros`, `columna` (volumen); `canaleta`, `campana`, `puente`,
 `purga` en piezas, con material `—`.
 
-**Salida del secundario (consejo, 01/12, pendiente de ratificar):** la canaleta perimetral con su
+**Salida del secundario (consejo, 01/12, ratificado por el usuario el 09/12):** la canaleta perimetral con su
 vertedero de salida se acepta como forma de la receta, en ámbar mientras no tenga fuente. El consejo
 señala que la OS.090 pide una canaleta Parshall después de la unidad. **Releída la norma (F20-09d,
 09/12), no la pide tras el secundario:** 5.3.3.1 dice «Después de las cribas y desarenadores se debe

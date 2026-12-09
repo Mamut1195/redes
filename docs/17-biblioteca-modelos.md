@@ -393,7 +393,7 @@ número de piezas distintas pesa en redes reales (§11.5); hoy no hace falta.
     salió del «diseño», de la «forma de la receta» o quedó «sin dato del diseño»; entra en la clave,
     en el manifiesto (`horneado.origenes`) y el inspector lo muestra en «Pieza horneada» (lo que no
     es del diseño, en ámbar). A mano (`--parametros`) se pueden omitir. Una `forma` puede llevar
-    `"sin_fuente": true` (consejo del 30/11 sobre F20-02, pendiente de ratificar): ninguna fuente
+    `"sin_fuente": true` (consejo del 30/11 sobre F20-02, ratificado por el usuario el 09/12): ninguna fuente
     respalda el valor, entra en `origenes` como «forma de la receta, sin fuente» y el inspector la
     muestra en ámbar; una receta con alguna también necesita su parámetro `origenes`. Una `forma`
     en tabla (la longitud de tubo por material) dice con `"tabla_por": "<atributo>"` cómo la busca

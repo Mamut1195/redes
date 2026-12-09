@@ -15,7 +15,7 @@ diseño (D6).
 - Una ficha de tema, `docs/familias/fichas/tuberia.<tema>.md` (p. ej. `tuberia.materiales.md`,
   `tuberia.juntas.md`, `tuberia.union-pozo.md`), para lo que cruza varias familias. Su cabecera lista
   las claves del registro (familia y, si aplica, subtipo o atributo) que cubre.
-- Decidido por el consejo (30/11), pendiente de ratificar por el usuario: las dos últimas formas.
+- Decidido por el consejo (30/11), ratificado por el usuario el 09/12: las dos últimas formas.
 - Se escribe copiando [`_plantilla.md`](_plantilla.md). Ejemplo hecho:
   [`saneamiento.pozo.inspeccion.md`](saneamiento.pozo.inspeccion.md).
 

@@ -2,11 +2,11 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.camara` | `inspeccion_rectangular` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.camara` | `reunion` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.camara` | `desarenadora` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.camara` | `bombeo_seco` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.camara` | `tanque_tormenta` | sin receta (respaldo paramétrico con la planta declarada) | borrador sin fuentes leídas (RD-I5, D36 pendiente de ratificar) |
+| `saneamiento.camara` | `inspeccion_rectangular` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.camara` | `reunion` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.camara` | `desarenadora` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.camara` | `bombeo_seco` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.camara` | `tanque_tormenta` | sin receta (respaldo paramétrico con la planta declarada) | borrador sin fuentes leídas (RD-I5, D36 ratificada por el usuario el 04/12) |
 
 **Fuente de producto:** ninguna. No se halló catálogo abierto de cámaras rectangulares prefabricadas
 ni de cámaras secas de bombeo (ver «Fuentes pendientes»).
@@ -18,7 +18,7 @@ ni de cámaras secas de bombeo (ver «Fuentes pendientes»).
 > de diseño particular), con pocas medidas de norma; cuando un subtipo tenga fuentes propias
 > suficientes se separará.
 >
-> Decidido por el consejo (30/11), pendiente de ratificar por el usuario: `inspeccion_rectangular`
+> Decidido por el consejo (30/11), ratificado por el usuario el 09/12: `inspeccion_rectangular`
 > vive solo en esta familia (se quitó de `saneamiento.pozo`, sin migración de proyectos viejos); el
 > subtipo `compensacion` se quitó porque ninguna fuente leída lo define; `desarenadora` se queda aquí
 > como estructura de la red, y `comun.desarenador` es el de las plantas de tratamiento, sin receta
@@ -158,14 +158,14 @@ No hay receta de Blender para ningún subtipo (`desarenadora` no usa las recetas
 
 | # | Diferencia con la obra real | Fuente | Propuesta |
 |---|---|---|---|
-| P1 | `inspeccion_rectangular` estaba en `saneamiento.pozo` y en `saneamiento.camara` | — | cerrado: decidido por el consejo (30/11), pendiente de ratificar por el usuario. Solo en `saneamiento.camara`; sin migración |
+| P1 | `inspeccion_rectangular` estaba en `saneamiento.pozo` y en `saneamiento.camara` | — | cerrado: decidido por el consejo (30/11), ratificado por el usuario el 09/12. Solo en `saneamiento.camara`; sin migración |
 | P2 | El enum `tipo_camara` (desarenadora, reunion, carga, quiebre, valvulas, medicion) no coincide con los subtipos (faltan inspeccion_rectangular y bombeo_seco; carga, quiebre, valvulas, medicion son de agua potable) | — | revisar el enum o quitar el atributo (el subtipo ya dice la función) |
 | P3 | `diametro_interior` es requerido y trae 1,50 m en el registro, aunque la mayoría son rectangulares | [R1 art. 157.4]; [R3 §4.2.18] | requerido solo si es circular; sin valor en el registro (D6) |
 | P4 | No hay atributo de material ni de sistema constructivo | [R1 art. 154.10] | atributos `material` y `sistema_constructivo` como en `saneamiento.pozo` |
 | P5 | El respaldo dibuja un cilindro de 0,12 m de pared recortado a 4 m | [R1 art. 154.3] | receta rectangular paramétrica (`largo`, `ancho`, `espesor_pared`, `espesor_losa`, cotas) con tapas por `numero_tapas`; canal en U; andén si lo da la entrega |
-| P6 | `desarenadora` y `comun.desarenador` | — | cerrado: decidido por el consejo (30/11), pendiente de ratificar por el usuario. `desarenadora` se queda como estructura de la red; `comun.desarenador`, para plantas; no comparten receta. La de `desarenadora` entra en P5 |
+| P6 | `desarenadora` y `comun.desarenador` | — | cerrado: decidido por el consejo (30/11), ratificado por el usuario el 09/12. `desarenadora` se queda como estructura de la red; `comun.desarenador`, para plantas; no comparten receta. La de `desarenadora` entra en P5 |
 | P7 | `bombeo_seco` no dibuja bombas ni el pozo húmedo vecino | [R1 arts. 160–161] | componente bombas por `numero_bombas`; enlace con `saneamiento.bombeo` |
-| P8 | `compensacion` sin definición en las fuentes leídas | — | cerrado: decidido por el consejo (30/11), pendiente de ratificar por el usuario. Subtipo quitado |
+| P8 | `compensacion` sin definición en las fuentes leídas | — | cerrado: decidido por el consejo (30/11), ratificado por el usuario el 09/12. Subtipo quitado |
 
 ## 9. Fuentes citadas
 

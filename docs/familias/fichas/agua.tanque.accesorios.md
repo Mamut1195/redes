@@ -2,7 +2,7 @@
 
 | Clave del registro (`agua.tanque`) | Componente del despiece | Receta | Estado |
 |---|---|---|---|
-| `material_escalera` | `escalera` | `tools/blender/build_tank.receta.json` | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-08) |
+| `material_escalera` | `escalera` | `tools/blender/build_tank.receta.json` | borrador, aprobado por el usuario el 09/12, tras el consejo del 01/12 (F20-08) |
 | `lado_tapa_acceso` | `brocal`, `tapa_acceso` | ídem | ídem |
 | `dn_ventilacion` | `ventilacion` | ídem | ídem |
 | `dn_rebose` (y `cota_rebose`) | `rebose` | ídem | ídem |
@@ -14,7 +14,7 @@
 > declara**; sin su atributo el despiece lo lista `—` con el motivo y la app no lo añade. Método:
 > [LEEME](LEEME.md). Referencias [R#] en §9 (las de [agua.tanque](agua.tanque.md)).
 >
-> **Consejo del 01/12 sobre F20-08 (pendiente de ratificar):** la posición de los accesorios
+> **Consejo del 01/12 sobre F20-08 (ratificado por el usuario el 09/12):** la posición de los accesorios
 > alrededor del tanque (`accessory_azimuth_deg`, `drain_offset_deg`) es colocación del dibujo
 > (`dibujo`), no medida de la obra; la cifra de tapa de OPS/CEPIS se cita literal como dudosa y la
 > receta no la usa (Q4); la caseta de válvulas es su propio nodo (Q1, ver [agua.tanque](agua.tanque.md)).

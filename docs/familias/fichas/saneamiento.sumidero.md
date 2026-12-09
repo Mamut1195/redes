@@ -2,14 +2,14 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.sumidero` | `calzada` (boca de lobo) | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.sumidero` | `rejilla` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.sumidero` | `cuneta` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.sumidero` | `combinado` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.sumidero` | `acera` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.sumidero` | `patio` (sin fuente) | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.sumidero` | `boca_tormenta` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.sumidero` | `tipo_ranura` (sin fuente) | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.sumidero` | `calzada` (boca de lobo) | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.sumidero` | `rejilla` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.sumidero` | `cuneta` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.sumidero` | `combinado` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.sumidero` | `acera` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.sumidero` | `patio` (sin fuente) | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.sumidero` | `boca_tormenta` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.sumidero` | `tipo_ranura` (sin fuente) | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
 
 **Fuente de producto:** la única es [R4], un producto tipo de la base de precios de CYPE (España), no
 el catálogo de un fabricante; no hay fuente de producto regional (ver «Fuentes pendientes»).
@@ -173,7 +173,7 @@ Parámetros del respaldo, comunes a los ocho:
 | P3 | La rejilla no tiene clase de carga | [R4] | atributo `clase_carga` (EN 124) o `comun.tapa` con clase; la rejilla del fabricante como forma de catálogo (D22) |
 | P4 | No se dibuja clapeta ni cierre hidráulico, que las normas piden contra olores | [R1 pp. 101, 139]; [R3 art. 156.4] | atributo `cierre` (clapeta / hidráulico / ninguno) y componente del despiece |
 | P5 | La cámara no tiene fondo inclinado hacia la salida | [R1 esquema 5.3.21.4] | pendiente de fondo como forma del detalle tipo (5 % en Quito), no como valor de la app |
-| P6 | `patio` y `tipo_ranura` sin fuente leída | — | cerrado: decidido por el consejo (30/11), pendiente de ratificar por el usuario. Se mantienen, con «(sin fuente)» en la etiqueta del registro; se buscará fuente |
+| P6 | `patio` y `tipo_ranura` sin fuente leída | — | cerrado: decidido por el consejo (30/11), ratificado por el usuario el 09/12. Se mantienen, con «(sin fuente)» en la etiqueta del registro; se buscará fuente |
 | P7 | La depresión de la cuneta y sus transiciones no se dibujan | [R1 pp. 103–108] | parte del pavimento, fuera de la pieza (D4: no es movimiento de tierras, pero tampoco es la pieza): **pregunta abierta** |
 
 ## 9. Fuentes citadas

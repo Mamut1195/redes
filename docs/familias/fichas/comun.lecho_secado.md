@@ -5,7 +5,7 @@
 | `comun.lecho_secado` | `arena_grava` | `tools/blender/build_plant_drying_bed.receta.json` | completa desde F20-07 (geometría con RAS 2000 Título E E.4.10.7 y OS.090 5.9.6); borrador, aprobado por el consejo como borrador (01/12) |
 | `comun.lecho_secado` | demás subtipos | sin receta | ídem |
 
-> **Consejo del 01/12 sobre F20-06 (pendiente de ratificar):** RAS 2010 Título C, edición anterior;
+> **Consejo del 01/12 sobre F20-06 (ratificado por el usuario el 09/12):** RAS 2010 Título C, edición anterior;
 > Res. 0330/2017 no leída. Ninguna cifra de esta ficha se presenta como norma colombiana vigente.
 > Estado: borrador, aprobado por el consejo como borrador (01/12); no pasa a definitiva hasta citar
 > OPS/CEPIS y al menos Perú (OS.020) o Ecuador (INEN).

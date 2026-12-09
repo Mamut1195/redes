@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.hidrante` | `columna` | `tools/blender/build_hydrant.receta.json` | aprobada por el consejo (01/12), pendiente de ratificar |
+| `agua.hidrante` | `columna` | `tools/blender/build_hydrant.receta.json` | aprobada por el usuario el 09/12, tras el consejo del 01/12 |
 | `agua.hidrante` | `arqueta`, `boca_riego`, `tipo_tapon` | sin receta | ídem |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca

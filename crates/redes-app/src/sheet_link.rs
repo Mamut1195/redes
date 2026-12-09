@@ -214,7 +214,7 @@ mod tests {
         assert_eq!(with_joint.len(), 1);
         assert_eq!(
             SheetLine::Found(with_joint[0].clone()).text(),
-            "tuberia.union-pozo.md · aprobada por el consejo"
+            "tuberia.union-pozo.md · aprobada por el usuario"
         );
         assert!(topic_sheets(Some(&dir), "saneamiento.pozo", &["diametro_interior"]).is_empty());
         assert!(topic_sheets(None, "saneamiento.pozo", &["junta_conexion"]).is_empty());

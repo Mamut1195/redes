@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.valvula` (atributo `caja_valvula`, F20-04) | cubre válvulas sobre una compuerta o mariposa enterrada | `tools/blender/build_valve.receta.json` (componentes `caja_valvula` y `tubo_guia`) | aprobada por el consejo (01/12), pendiente de ratificar |
+| `agua.valvula` (atributo `caja_valvula`, F20-04) | cubre válvulas sobre una compuerta o mariposa enterrada | `tools/blender/build_valve.receta.json` (componentes `caja_valvula` y `tubo_guia`) | aprobada por el usuario el 09/12, tras el consejo del 01/12 |
 | `agua.arqueta` | `valvula`, `purga`, `aire`, `hidrante` | sin receta | ídem |
 | `agua.arqueta` | `medidor`, `derivacion`, `muestreo` | sin receta; fuera de F20-04 (acometidas y medición) | sin ficha |
 

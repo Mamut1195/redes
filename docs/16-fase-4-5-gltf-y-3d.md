@@ -348,7 +348,7 @@ Solo presentación (D21, D4): `z_at`, el perfil y `validar` no cambian. Todo el 
 
 Solo presentación (D4, D21): el terreno, `z_at`, el perfil y `validar` no cambian, no se calcula
 ninguna excavación ni se dibuja un talud o un fondo que no existe. Opción elegida (del
-orquestador, pendiente de ratificar): **(a) ventana local**, el terreno no se dibuja sobre la
+orquestador, ratificada por el usuario el 03/12 con D21): **(a) ventana local**, el terreno no se dibuja sobre la
 huella de cada obra; la (b) translúcida queda como ticket propuesto (F21-09b), porque necesita un
 segundo pase del terreno con mezcla y sin escribir profundidad.
 
@@ -381,7 +381,7 @@ segundo pase del terreno con mezcla y sin escribir profundidad.
 
 ### F21-09b, c y d: terreno translúcido, bordes sin escalera y zanjas en el pintor
 
-Decisiones del orquestador, pendientes de ratificar (02/12): el modo **translúcido** es el de por
+Decisiones del orquestador (02/12), ratificadas por el usuario el 03/12 con D21: el modo **translúcido** es el de por
 omisión de «Obras visibles» y el **hueco** queda como opción (**Terreno → Obras visibles →
 Translúcido / Hueco**, `--obras-estilo translucido|hueco`); opacidad del suelo sobre las obras
 0,3 (`works_window::TRANSLUCENT_ALPHA`); las curvas de nivel no se dibujan dentro de la ventana en
@@ -659,7 +659,7 @@ lee**. `z_at`, el perfil, `validar`, las cantidades, las exportaciones, las curv
 Densidad siguen sobre el TIN levantado (prueba `redes-core/tests/vista_suavizada.rs`, byte a byte con
 la vista encendida, guardada y reabierta). Apagada por omisión; encendida, la vista lo dice.
 
-- **Esquema** (`redes_core::terrain_smoothing`, decisión del orquestador, pendiente de ratificar).
+- **Esquema** (`redes_core::terrain_smoothing`, decisión del orquestador, ratificada por el usuario el 03/12 con D21).
   Triángulos curvos punto-normal (PN triangles, Vlachos et al. 2001) **solo en altura**: el plano de
   cada punto nuevo es la interpolación lineal del triángulo levantado y solo su cota sale de un
   parche cúbico de Bézier cuyos puntos de control se mueven en vertical sobre el plano tangente de
@@ -741,7 +741,7 @@ lector de curvas**: entran por `importar topografia` como cualquier `redes.topog
   número de planos baja uno y nunca sube; se repiten pasadas hasta que una no voltea nada (un
   abanico de planos en un codo se abre desde fuera). No añade ni mueve puntos ni toca ninguna
   restricción: la cota de cada punto levantado sigue igual en `z_at`; cambia la interpolación entre
-  curvas. Por eso es opción del usuario (D21, del orquestador, pendiente de ratificar): el sobre lo
+  curvas. Por eso es opción del usuario (D21, del orquestador, ratificada por el usuario el 03/12): el sobre lo
   dice en `topografia.sin_terrazas` (`triangulos_planos_antes`, `triangulos_planos_despues`,
   `aristas_volteadas`) y en `avisos`, y `fuentes[].triangulacion` lo guarda en el `.redes`. El TIN
   volteado es el que se guarda en el archivo de terreno; con `--agregar` la unión se triangula de
@@ -775,7 +775,8 @@ volteo que la topografía (`terrain_terraces::flip_flat_triangles`).
 
 - **Contrato.** `importar_plan` y `reimportar` ganan el campo opcional `sin_terrazas` (booleano,
   fuera del JSON si es falso), como ya lo tenía `importar_topografia`: la lista de `op` no cambia y
-  cada comando de importación lleva lo que pide su orden (D55 b). `base::COMMAND_SPECS` lo publica
+  cada comando de importación lleva lo que pide su orden (D55 b; D89, ratificada por el usuario el
+  09/12). `base::COMMAND_SPECS` lo publica
   en `redes esquema` y un lote `redes aplicar --comandos` lo acepta.
 - **Orden.** El terreno del plan se triangula y se voltea **antes** de leer los nodos
   (`ingest::import_plan_flipping`), así que un nodo sin `cota_terreno` la toma del TIN volteado; en
@@ -858,7 +859,7 @@ Una nube LiDAR clasificada y una malla de millones de celdas entran como terreno
 `redes.terreno/1`, con la misma pirámide de teselas, la misma vista y las mismas superficies
 (`--superficie`, F21-07). Cifras en docs/21 §4.27.
 
-- **LAS nativo, LAZ por la skill** (decisión del orquestador en D21, pendiente de ratificar).
+- **LAS nativo, LAZ por la skill** (decisión del orquestador en D21, ratificada por el usuario el 03/12).
   `importar topografia --archivo nube.las` lee el estándar ASPRS (`redes_core::las`): versiones
   1.2, 1.3 y 1.4, formatos de punto 0 a 10 con sus bytes extra, escala y desplazamiento de la
   cabecera, registros variables normales y extendidos. No es un adaptador por programa (D5, D18):

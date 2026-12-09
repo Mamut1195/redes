@@ -2,9 +2,9 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.pozo` | `caida_exterior` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.pozo` | `caida_interior` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.pozo` | `caida_escalonada` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.pozo` | `caida_exterior` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.pozo` | `caida_interior` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.pozo` | `caida_escalonada` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
 
 **Fuente de producto:** la única es [R5], un producto de EE. UU. (RELINER, medidas en pulgadas); no
 hay fuente de producto regional (ver «Fuentes pendientes»).
@@ -43,7 +43,7 @@ valores de esta tabla son **solo de referencia**: no son el umbral de `validar` 
 | Ecuador (código nacional) | > 0,6 m de descarga libre | altura de descarga libre; por encima, tubería vertical dentro de un pozo agrandado | [R3 §5.2.3.10] |
 | Quito (EMAAP-Q) | ≥ 0,80 m | invertido de llegada sobre el invertido de salida («salto previo» con un ramal) | [R4 p. 47] |
 
-**Umbral de `redes validar`** (decidido por el consejo (30/11), pendiente de ratificar por el usuario):
+**Umbral de `redes validar`** (decidido por el consejo (30/11), ratificado por el usuario el 09/12):
 `validar` usa un solo umbral, `salto_max_sin_caida_m`, el que declara el proyecto o el usuario; no
 lleva umbrales por región, porque eso sería verificar normativa (D4, D6). El aviso es un aviso, no una
 corrección.
@@ -199,7 +199,7 @@ con `tipo = 1` para todo subtipo que empieza por `caida`), que usa:
 | P4 | No hay atributo para el material del bajante (PVC, concreto, fibra de vidrio) | [R2]; [R4 p. 120]; [R5] | atributo `material_caida` |
 | P5 | El «Tipo I» de Quito (entrada curva sobre relleno de concreto, ≤ 0,75 m) no tiene subtipo | [R4 pp. 119–120] | ticket: subtipo de `saneamiento.pozo` para la entrada curva, con su fuente; hasta que exista, la ingesta lo modela como `inspeccion` con la nota de la entrega y lo pregunta (§2) |
 | P6 | Caída vórtice y pozo de bandejas no tienen subtipo | [R4 pp. 110–112, 125–126] | ticket: dos subtipos de `saneamiento.pozo` (vórtice y bandejas), porque la fuente los trata como pozos de caída; hasta que existan, la ingesta pregunta (§2) |
-| P7 | Umbral de caída por región en `validar` | [R1]; [R2]; [R3]; [R4 p. 47] | cerrado: decidido por el consejo (30/11), pendiente de ratificar por el usuario. Un solo umbral, el que declara el proyecto o el usuario; sin umbrales regionales (D4, D6) |
+| P7 | Umbral de caída por región en `validar` | [R1]; [R2]; [R3]; [R4 p. 47] | cerrado: decidido por el consejo (30/11), ratificado por el usuario el 09/12. Un solo umbral, el que declara el proyecto o el usuario; sin umbrales regionales (D4, D6) |
 
 ## 9. Fuentes citadas
 

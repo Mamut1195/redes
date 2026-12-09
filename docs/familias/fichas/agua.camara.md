@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.camara` | `quiebre` (cámara rompe presión, CRP) | `tools/blender/build_intake_break_chamber.receta.json` | aprobada por el consejo (01/12), pendiente de ratificar (F20-05) |
+| `agua.camara` | `quiebre` (cámara rompe presión, CRP) | `tools/blender/build_intake_break_chamber.receta.json` | aprobada por el usuario el 09/12, tras el consejo del 01/12 (F20-05) |
 | `agua.camara` | `carga` (cámara o tanque de carga) | `tools/blender/build_intake_load_chamber.receta.json` | ídem |
 | `agua.camara` | `reunion` (cámara de reunión de caudales) | sin receta (ticket P6) | ídem |
 | `agua.camara` | `reparto` (cámara distribuidora de caudales) | sin receta | ídem (solo §1–§4) |

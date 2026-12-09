@@ -2,11 +2,11 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.descarga` | `emisario_muro` | `tools/blender/build_outfall.receta.json` | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.descarga` | `emisario_talud` (sin fuente), `emisario_subacuatico` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.descarga` | `alivio_lateral`, `alivio_camara`, `vertedero_cresta`, `cso_reja` (sin fuente) | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.descarga` | `disipador_salto`, `disipador_tanque`, `disipador_enrocado` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
-| `saneamiento.descarga` | `descarga_emergencia` | sin receta | aprobada por el consejo (30/11), pendiente de ratificar |
+| `saneamiento.descarga` | `emisario_muro` | `tools/blender/build_outfall.receta.json` | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.descarga` | `emisario_talud` (sin fuente), `emisario_subacuatico` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.descarga` | `alivio_lateral`, `alivio_camara`, `vertedero_cresta`, `cso_reja` (sin fuente) | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.descarga` | `disipador_salto`, `disipador_tanque`, `disipador_enrocado` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
+| `saneamiento.descarga` | `descarga_emergencia` | sin receta | aprobada por el usuario el 09/12, tras el consejo del 30/11 |
 
 **Fuente de producto:** las únicas son [R4] y [R5], de Althon (Reino Unido; cabezales según BS EN
 15258); no hay fuente de producto regional (ver «Fuentes pendientes»).
@@ -18,7 +18,7 @@
 > `tipo_descarga`; lo común va en §0 y las fuentes en §9. Es la ficha más delgada de la serie: casi
 > todo en estas obras es diseño hidráulico particular (D4), y las normas dan tipos y pocas medidas.
 >
-> Decidido por el consejo (30/11), pendiente de ratificar por el usuario: el cabezal de descarga es
+> Decidido por el consejo (30/11), ratificado por el usuario el 09/12: el cabezal de descarga es
 > obra de alcantarillado y vive en `saneamiento.descarga` · `emisario_muro`, con la receta
 > `build_outfall`; `comun.cuerpo_receptor` es solo el cuerpo de agua que recibe y no tiene receta. Se
 > quitaron `pozo_infiltracion` (es saneamiento en sitio) y `rebose_tanque` (duplica la familia de
@@ -147,7 +147,7 @@ de pato se monta sobre el tubo con abrazadera, con brida o con placa de acero al
 ### A7. Medidas de la receta: clase y origen
 
 `emisario_muro` se hornea con `tools/blender/build_outfall.receta.json` (decidido por el consejo
-(30/11), pendiente de ratificar por el usuario; antes la receta era de `comun.cuerpo_receptor`). En
+(30/11), ratificado por el usuario el 09/12; antes la receta era de `comun.cuerpo_receptor`). En
 la cadena de demostración el cabezal es el objeto DS-001. `emisario_talud` y `emisario_subacuatico`
 no tienen receta y se dibujan con la pieza de respaldo (ver D7).
 
@@ -168,7 +168,7 @@ no tienen receta y se dibujan con la pieza de respaldo (ver D7).
 
 | # | Diferencia con la obra real | Fuente | Propuesta |
 |---|---|---|---|
-| P1 | El cabezal estaba en dos familias: `saneamiento.descarga` (respaldo fijo) y `comun.cuerpo_receptor` (receta `build_outfall`) | — | cerrado: decidido por el consejo (30/11), pendiente de ratificar por el usuario. El cabezal es `saneamiento.descarga` · `emisario_muro` con `build_outfall`; `comun.cuerpo_receptor` sin receta |
+| P1 | El cabezal estaba en dos familias: `saneamiento.descarga` (respaldo fijo) y `comun.cuerpo_receptor` (receta `build_outfall`) | — | cerrado: decidido por el consejo (30/11), ratificado por el usuario el 09/12. El cabezal es `saneamiento.descarga` · `emisario_muro` con `build_outfall`; `comun.cuerpo_receptor` sin receta |
 | P5 | Alas y protección del cauce (enrocado) quedan como `sin_dato` | [R1 art. 159]; [R3 p. 113]; [R4] | atributos para las alas; `disipador_enrocado` como pieza propia (C8) |
 | P8 | `emisario_subacuatico` no dibuja el tramo ni el difusor | [R2 novena parte, §6] | receta con el tramo y los orificios desde sus atributos |
 
@@ -319,7 +319,7 @@ para todos:
 | P2 | El respaldo usa `diametro_nominal` (que esta familia no declara) en vez de `diametro` | — | leer `diametro`; si falta, `sin_dato` |
 | P3 | Los subtipos sin receta se dibujan igual | [R3 §5.3.22, §6.3.1]; [R2 §6] | recetas por grupo: cámara con vertedero u orificio (alivio), cuenco o rampa con dados o pantalla (disipador), con los atributos que ya existen |
 | P4 | No se dibujan clapeta, compuerta, rejilla ni válvula de pico de pato | [R4 pp. 3, 18–20]; [R5] | componentes opcionales con forma de catálogo del fabricante (D22), activados por `tipo_valvula` |
-| P6 | `emisario_talud` y `cso_reja` sin fuente leída | — | cerrado: decidido por el consejo (30/11), pendiente de ratificar por el usuario. Se mantienen con «(sin fuente)» en la etiqueta; `pozo_infiltracion` y `rebose_tanque` se quitaron |
+| P6 | `emisario_talud` y `cso_reja` sin fuente leída | — | cerrado: decidido por el consejo (30/11), ratificado por el usuario el 09/12. Se mantienen con «(sin fuente)» en la etiqueta; `pozo_infiltracion` y `rebose_tanque` se quitaron |
 | P9 | El enum `tipo_descarga` conserva `rebose` aunque se quitó `rebose_tanque` | — | revisar si `rebose` sigue teniendo subtipo; si no, quitarlo del enum |
 
 ## 9. Fuentes citadas

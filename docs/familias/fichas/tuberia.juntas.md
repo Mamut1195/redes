@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `agua.tuberia` y `saneamiento.tuberia` (la junta es parte del tubo; no es una familia del registro: la declara la fila del catálogo en `juntas`, D22) | valores de `Joint` en `crates/redes-core/src/catalogue.rs`: `elastomerica`, `cementada`, `termofusion`, `electrofusion`, `brida`, `mecanica`, `roscada` | `tools/blender/build_pipe.receta.json` (dibuja campana con anillo solo en la junta elastomérica declarada, campana sin anillo, cordón de termofusión, manguito y bridas) | aprobada por el consejo (30/11), pendiente de ratificar (F20-03) |
+| `agua.tuberia` y `saneamiento.tuberia` (la junta es parte del tubo; no es una familia del registro: la declara la fila del catálogo en `juntas`, D22) | valores de `Joint` en `crates/redes-core/src/catalogue.rs`: `elastomerica`, `cementada`, `termofusion`, `electrofusion`, `brida`, `mecanica`, `roscada` | `tools/blender/build_pipe.receta.json` (dibuja campana con anillo solo en la junta elastomérica declarada, campana sin anillo, cordón de termofusión, manguito y bridas) | aprobada por el usuario el 09/12, tras el consejo del 30/11 (F20-03) |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. Las medidas de una
