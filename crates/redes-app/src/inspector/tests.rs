@@ -1,0 +1,263 @@
+use super::*;
+use rune::{Env, Runtime};
+
+fn chain_on(code: &str) -> State {
+    let mut st = State::open(api::demos::cadena().unwrap(), None, None);
+    st.sel = Some(code.into());
+    st.rebuild();
+    st
+}
+
+/// The chain gone to the first failure that names CL-307, as a click in the findings does.
+fn chain_at_the_finding_of_cl_307() -> State {
+    let mut st = State::open(api::demos::cadena().unwrap(), None, None);
+    st.validar();
+    let i = st
+        .validacion
+        .informe
+        .as_ref()
+        .and_then(|r| {
+            r.hallazgos.iter().position(|h| {
+                h.objetos.first().map(String::as_str) == Some("CL-307")
+                    && matches!(h.severidad, Severidad::Grave | Severidad::Aviso)
+            })
+        })
+        .expect("CL-307 fails its cover");
+    st.ir_a_hallazgo(i);
+    st
+}
+
+fn card_alone(s: &State, _cx: &mut rune::Cx<State>) -> El {
+    card(s)
+}
+
+fn laid_out(st: State) -> Runtime<State> {
+    let mut rt = Runtime::new(
+        st,
+        card_alone,
+        (1280.0, 6000.0),
+        Env {
+            system_dark: true,
+            scale: 1.0,
+        },
+    );
+    rt.frame(0.0);
+    rt.frame(1.0);
+    rt
+}
+
+fn keys_of(rt: &Runtime<State>) -> Vec<String> {
+    rt.elements().into_iter().filter_map(|e| e.key).collect()
+}
+
+fn shown(rt: &Runtime<State>, key: &str) -> String {
+    rt.elements()
+        .into_iter()
+        .find(|e| e.key.as_deref() == Some(key))
+        .and_then(|e| e.text)
+        .unwrap_or_else(|| panic!("{key} in the card"))
+}
+
+const KEYS_PZ_302: &[&str] = &[
+    "attr-altura_base",
+    "attr-altura_caida",
+    "attr-altura_deflector",
+    "attr-altura_escalon",
+    "attr-altura_resalto",
+    "attr-altura_ventilacion",
+    "attr-ancho_interior",
+    "attr-angulo_caida",
+    "attr-anio",
+    "attr-area_infiltracion",
+    "attr-cota_entrada",
+    "attr-cota_rasante",
+    "attr-cota_solera",
+    "attr-cota_tapa",
+    "attr-cota_terreno",
+    "attr-diametro_arenero",
+    "attr-diametro_caida",
+    "attr-diametro_interior",
+    "attr-diametro_tapa",
+    "attr-diametro_tapon",
+    "attr-diametro_ventilacion",
+    "attr-espesor_pared",
+    "attr-estado",
+    "attr-etapa",
+    "attr-fuente-cota_solera",
+    "attr-junta_conexion",
+    "attr-largo_interior",
+    "attr-longitud_deflector",
+    "attr-longitud_pantalla",
+    "attr-longitud_resalto",
+    "attr-material",
+    "attr-material_escalones",
+    "attr-material_filtrante",
+    "attr-numero_entradas",
+    "attr-numero_escalones",
+    "attr-numero_salidas",
+    "attr-pendiente_banqueta",
+    "attr-profundidad",
+    "attr-profundidad_arenero",
+    "attr-profundidad_efectiva",
+    "attr-relacion_canal",
+    "attr-sin-dato",
+    "attr-sistema_constructivo",
+    "attr-tipo_cono",
+    "attr-tipo_disipador",
+    "attr-tipo_tapa",
+    "attr-tipo_tapon",
+    "attr-tipo_ventilacion",
+    "attr-volumen_util",
+    "btn-anadir-obs",
+    "btn-aprobar",
+    "btn-ficha",
+    "btn-observar",
+    "btn-reabrir",
+    "ficha-archivo",
+    "inspector-codigo",
+    "obs-texto",
+];
+
+const KEYS_CL_307: &[&str] = &[
+    "attr-anio",
+    "attr-caudal_diseno",
+    "attr-clase_presion",
+    "attr-clase_tuberia",
+    "attr-coef_hazen",
+    "attr-cota_clave",
+    "attr-cota_clave_fin",
+    "attr-cota_terreno",
+    "attr-diametro_exterior",
+    "attr-diametro_interior",
+    "attr-diametro_nominal",
+    "attr-espesor_pared",
+    "attr-estado",
+    "attr-etapa",
+    "attr-fuente-material",
+    "attr-longitud",
+    "attr-material",
+    "attr-pendiente",
+    "attr-profundidad",
+    "attr-propietario",
+    "attr-rigidez_anular",
+    "attr-rugosidad_abs",
+    "attr-rugosidad_n",
+    "attr-sdr",
+    "attr-seccion",
+    "attr-sin-dato",
+    "attr-tipo_junta",
+    "attr-tipo_valvula",
+    "attr-tirante",
+    "attr-velocidad",
+    "btn-anadir-obs",
+    "btn-aprobar",
+    "btn-ficha",
+    "btn-observar",
+    "btn-perfil",
+    "btn-reabrir",
+    "ficha-archivo",
+    "inspector-codigo",
+    "inspector-longitud-nota",
+    "longitud-fuente-longitud_3d",
+    "longitud-fuente-longitud_planta",
+    "longitud-longitud_3d",
+    "longitud-longitud_planta",
+    "obs-texto",
+    "tramo-cota_solera_fin",
+    "tramo-cota_solera_inicio",
+    "tramo-desde",
+    "tramo-fuente-cota_solera_fin",
+    "tramo-fuente-referencia_z",
+    "tramo-hasta",
+    "tramo-referencia_z",
+    "tramo-vertices",
+];
+
+/// The keys the right-hand panel had for PZ-302 and for CL-307 before the card (F18-03, F18-05,
+/// F20-09, F13-03), read from it on 09/12. «btn-perfil» opened the profile panel, which is now
+/// always under the view (F18-18).
+const PZ_302_BEFORE: &[&str] = KEYS_PZ_302;
+const CL_307_BEFORE: &[&str] = KEYS_CL_307;
+
+/// F18-17: nothing the panel showed is lost in the card.
+#[test]
+fn the_card_keeps_everything_the_panel_showed() {
+    for (code, before, st) in [
+        ("PZ-302", PZ_302_BEFORE, chain_on("PZ-302")),
+        ("CL-307", CL_307_BEFORE, chain_at_the_finding_of_cl_307()),
+    ] {
+        let keys = keys_of(&laid_out(st));
+        let lost: Vec<&&str> = before
+            .iter()
+            .filter(|k| **k != "btn-perfil" && !keys.iter().any(|have| have == *k))
+            .collect();
+        assert!(lost.is_empty(), "{code} lost {lost:?}");
+    }
+}
+
+/// F18-17: the card of a node says what it is, its state and its geometry with the unit apart.
+#[test]
+fn the_card_of_a_manhole_is_the_prototype_s() {
+    let rt = laid_out(chain_on("PZ-302"));
+    assert_eq!(shown(&rt, "inspector-codigo"), "PZ-302");
+    assert_eq!(shown(&rt, "inspector-familia"), "Pozo · Alcantarillado");
+    assert!(rt.find("inspector-estado").is_some());
+    assert!(rt.find("btn-aprobar").is_some() && rt.find("btn-observar").is_some());
+    assert!(rt.find("inspector-hallazgo").is_none(), "no validation yet");
+    assert!(rt.find("historial").is_some() && rt.find("procedencia-0").is_some());
+    assert_eq!(split_unit("3029.890 m"), ("3029.890".into(), "m".into()));
+    assert_eq!(split_unit("DN 250"), ("DN 250".into(), String::new()));
+    assert_eq!(split_unit("—"), ("—".into(), String::new()));
+}
+
+/// F18-17: the finding about the object is on top of its card, with what was measured against
+/// the threshold and its rule, and no longer over the view.
+#[test]
+fn the_finding_is_a_card_on_top_of_the_inspector() {
+    let st = chain_at_the_finding_of_cl_307();
+    let finding = st
+        .validacion
+        .chosen
+        .and_then(|i| st.validacion.informe.as_ref()?.hallazgos.get(i).cloned())
+        .expect("chosen");
+    let rt = laid_out(st);
+    let (_, card_y) = rt.find("inspector-hallazgo").expect("the finding's card");
+    let (_, code_y) = rt.find("inspector-codigo").expect("the code");
+    assert!(card_y < code_y, "on top");
+    assert_eq!(shown(&rt, "inspector-hallazgo-mensaje"), finding.mensaje);
+    assert_eq!(
+        shown(&rt, "inspector-hallazgo-medido"),
+        finding_figure(finding.medido, &finding.unidad)
+    );
+    assert_eq!(
+        shown(&rt, "inspector-hallazgo-umbral"),
+        finding_figure(finding.umbral, &finding.unidad)
+    );
+    assert_eq!(
+        shown(&rt, "inspector-hallazgo-regla"),
+        format!("regla {} · redes validar", finding.regla)
+    );
+}
+
+/// F18-17: «Aprobar» and «Observar» of the card go to the journal, and its history says so.
+#[test]
+fn the_card_s_actions_go_to_the_journal_and_its_history() {
+    let mut rt = laid_out(chain_on("PZ-302"));
+    let journal = rt.state.project.journal.len();
+    let (x, y) = rt.find("btn-aprobar").expect("Aprobar");
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(1.0);
+    assert_eq!(rt.state.project.journal.len(), journal + 1);
+    assert_eq!(
+        rt.state.project.node_by_code("PZ-302").map(|n| n.estado),
+        Some(EstadoObjeto::Aprobado)
+    );
+    let history: Vec<String> = rt
+        .elements()
+        .into_iter()
+        .filter_map(|e| e.text)
+        .filter(|t| t.starts_with("Aprobado ·"))
+        .collect();
+    assert!(!history.is_empty(), "the approval in the history");
+}

@@ -131,9 +131,10 @@ impl State {
         self.sel = Some(code.to_string());
         self.opts.section = Some(section);
         self.cam.viewport = self.viewport;
+        let clear = crate::view_room::clear_area(self.viewport);
         let framed = self
             .section_end_shot(&link, section.facing_azimuth_deg())
-            .is_some_and(|shot| crate::review_view::frame(&mut self.cam, &shot));
+            .is_some_and(|shot| crate::review_view::frame(&mut self.cam, &shot, clear));
         if !framed {
             let length = (b[0] - a[0]).hypot(b[1] - a[1]);
             self.cam.target = [0, 1, 2].map(|k| (a[k] + b[k]) * 0.5);

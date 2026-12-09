@@ -31,8 +31,8 @@ mod modelos;
 mod network_tree;
 mod observaciones;
 mod ortho_gpu;
-mod perfil_panel;
 mod piece_labels;
+mod profile_strip;
 mod project_actions;
 mod review_view;
 mod ribbon;
@@ -49,6 +49,7 @@ mod surface_gpu;
 mod surfaces_panel;
 mod terrain_gpu;
 mod validacion;
+mod view_room;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -138,8 +139,8 @@ struct State {
     /// Aviso del pase 3D cuando la escena no cabe en el tope de GPU (el compositor baja el tope
     /// al límite del dispositivo y regenera la escena).
     aviso_gpu: Option<String>,
-    /// Perfil longitudinal abierto desde el inspector de un tramo (F13-02).
-    perfil: Option<redes_core::api::perfil::Perfil>,
+    /// The profile under the view, of the selection's run (F18-18).
+    profile: profile_strip::ProfileStrip,
     /// Última validación geométrica (F13-01).
     validacion: validacion::Panel,
     /// Campo de texto del inspector para observar o cerrar observaciones (F13-03).
@@ -270,7 +271,8 @@ impl State {
         project.set_journal_user(redes_core::api::journal_identity(|k| std::env::var(k).ok()));
         project.set_clock(system_clock());
         let ribbon = ribbon::Ribbon::from_args(rune::extra_args());
-        let canvas = first_canvas(ribbon);
+        let profile = profile_strip::ProfileStrip::from_args(rune::extra_args());
+        let canvas = first_canvas(ribbon, profile.height());
         let mut cam = Camera::default();
         // The camera's aspect is the first canvas's, or the first frame (and any `--snap`) comes
         // out stretched.
@@ -334,7 +336,7 @@ impl State {
             bib: None,
             aviso_modelos: None,
             aviso_gpu: None,
-            perfil: None,
+            profile,
             validacion: Default::default(),
             obs_texto: rune::TextEdit::new(""),
             rejilla: None,
@@ -475,6 +477,7 @@ impl State {
     fn rebuild(&mut self) {
         self.take_ready_pyramid();
         self.refresh_tree();
+        self.refresh_profile();
         self.cam.viewport = self.viewport;
         // La selección se proyecta con esta cámara y este proyecto: se rehace al primer clic.
         self.rejilla = None;
@@ -1624,18 +1627,19 @@ const HEADER_H: f32 = 52.0;
 const STATUS_H: f32 = 27.0;
 
 /// Where the canvas is before the first layout, in a window of [`WINDOW_SIZE`]: right of the
-/// sidebar, under the frame's header and the ribbon, left of the inspector and over the status
-/// bar. A `--snap` is that first frame, so it must be right for the ribbon it opens with
-/// (F18-14e: folded, the 3D pass was drawn where the open ribbon left it, under a grey strip);
-/// `on_layout` replaces it with the real one afterwards.
-fn first_canvas(ribbon: ribbon::Ribbon) -> [f32; 4] {
+/// sidebar, under the frame's header and the ribbon, over the profile strip of `profile_h` points
+/// and the status bar; the inspector floats over it (F18-17). A `--snap` is that first frame, so
+/// it must be right for the ribbon and the profile it opens with (F18-14e: folded, the 3D pass was
+/// drawn where the open ribbon left it, under a grey strip); `on_layout` replaces it with the real
+/// one afterwards.
+fn first_canvas(ribbon: ribbon::Ribbon, profile_h: f32) -> [f32; 4] {
     let (w, h) = WINDOW_SIZE;
     let top = FRAME_INSET + HEADER_H + ribbon::height(ribbon.open);
     [
         sidebar::SIDEBAR_W,
         top,
-        w - sidebar::SIDEBAR_W - FRAME_INSET - inspector::INSPECTOR_W,
-        h - top - STATUS_H - FRAME_INSET,
+        w - sidebar::SIDEBAR_W - FRAME_INSET,
+        h - top - profile_h - STATUS_H - FRAME_INSET,
     ]
 }
 
@@ -1649,7 +1653,8 @@ fn on_the_page(inner: El, corners: [f32; 4]) -> El {
 }
 
 /// The main frame (F18-14): the path to the selection with the header's actions, the ribbon, the
-/// view with the inspector, the profile when open and the status bar.
+/// view with the inspector floating over it (F18-17), the profile under it (F18-18) and the status
+/// bar.
 fn main_frame(s: &State, kit: &rune_kit::Kit, layer: &mut Vec<El>) -> El {
     let r = FRAME_RADIUS;
     let frame = col()
@@ -1659,19 +1664,8 @@ fn main_frame(s: &State, kit: &rune_kit::Kit, layer: &mut Vec<El>) -> El {
         .min_w(0.0)
         .child(on_the_page(frame_header(s), [r, r, 0.0, 0.0]))
         .child(ribbon::ribbon(s, kit, layer))
-        .child(
-            row()
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .child(viewport(s))
-                .child(inspector::panel(s)),
-        )
-        .children(
-            s.perfil
-                .as_ref()
-                .map(|pf| perfil_panel::panel(pf, &s.hidden_surfaces)),
-        )
+        .child(viewport(s))
+        .child(profile_strip::strip(s))
         .child(on_the_page(status_bar(s), [0.0, 0.0, r, r]));
     col()
         .grow(1.0)
@@ -1896,7 +1890,7 @@ fn label_layer(s: &State) -> El {
         capa = capa.child(contour_label(et));
     }
     for et in s.scene.etiquetas.iter().take(28) {
-        capa = capa.children(object_label(et, s.viewport));
+        capa = capa.children(object_label(et, view_room::clear_area(s.viewport)));
     }
     capa
 }
@@ -1908,22 +1902,25 @@ const LABEL_PADDING: f32 = 2.0;
 
 /// Where an object's label box starts on the canvas: right of the object, or left of it when it
 /// would pass the right edge, and never above or past the canvas (F18-21d: near the right edge
-/// «TQ-001 ·» was all that showed). `None` for an object off the canvas: pulled in, its label
-/// would name something out of view.
-fn label_origin(anchor: [f32; 2], size: [f32; 2], canvas: [f32; 2]) -> Option<[f32; 2]> {
-    if !(0.0..=canvas[0]).contains(&anchor[0]) || !(0.0..=canvas[1]).contains(&anchor[1]) {
+/// «TQ-001 ·» was all that showed). Only in `clear`, the part no panel covers (F18-16b: the labels
+/// fell under the glass bar). `None` for an object out of it: pulled in, its label would name
+/// something out of view.
+fn label_origin(anchor: [f32; 2], size: [f32; 2], clear: [f32; 4]) -> Option<[f32; 2]> {
+    if !view_room::is_clear(anchor, clear) {
         return None;
     }
+    let [left, top, w, h] = clear;
+    let (right_edge, bottom) = (left + w, top + h);
     let right = anchor[0] + LABEL_GAP;
-    let x = if right + size[0] <= canvas[0] {
+    let x = if right + size[0] <= right_edge {
         right
     } else {
         anchor[0] - LABEL_GAP - size[0]
     };
     let y = anchor[1] - 6.0;
     Some([
-        x.min(canvas[0] - size[0]).max(0.0),
-        y.min(canvas[1] - size[1]).max(0.0),
+        x.min(right_edge - size[0]).max(left),
+        y.min(bottom - size[1]).max(top),
     ])
 }
 
@@ -1954,8 +1951,8 @@ fn contour_label(et: &api::escena::Etiqueta) -> El {
         )
 }
 
-fn object_label(et: &api::escena::Etiqueta, canvas: [f32; 2]) -> Option<El> {
-    let [x, y] = label_origin(et.pos, object_label_size(&et.texto), canvas)?;
+fn object_label(et: &api::escena::Etiqueta, clear: [f32; 4]) -> Option<El> {
+    let [x, y] = label_origin(et.pos, object_label_size(&et.texto), clear)?;
     let color_txt = if et.seleccion {
         pal::approved()
     } else {
@@ -2001,10 +1998,16 @@ fn viewport(s: &State) -> El {
         })
         .child(stage(s))
         .children(look::over_the_view(|| over_the_canvas(s)))
+        .child(inspector::card(s))
         .children(s.actions.outcome.as_ref().map(|o| {
-            el().pin(None, Some(10.0), Some(10.0), None)
-                .w(320.0)
-                .child(project_actions::outcome_card(o))
+            el().pin(
+                None,
+                Some(view_room::GLASS_BAND),
+                Some(view_room::CARD_BAND),
+                None,
+            )
+            .w(320.0)
+            .child(project_actions::outcome_card(o))
         }))
 }
 
@@ -2134,7 +2137,13 @@ fn status_bar(s: &State) -> El {
 fn no_gpu_banner(message: &'static str) -> El {
     row()
         .key("aviso-sin-gpu")
-        .pin(Some(10.0), Some(10.0), Some(10.0), None)
+        // Under the glass bar and left of the inspector card, which would hide its button.
+        .pin(
+            Some(view_room::GLASS_INSET),
+            Some(view_room::GLASS_BAND),
+            Some(view_room::CARD_BAND),
+            None,
+        )
         .padding(8.0)
         .gap(10.0)
         .items_center()
@@ -3376,16 +3385,12 @@ fn sample_manhole(p: &Project) -> Option<String> {
         .map(|n| n.code.clone())
 }
 
-/// The profile panel of the collector of the pipe in `$REDES_OBJETO` (F21-07 captures: one line
-/// per visible surface), over the plan view.
+/// The profile of the collector of the pipe in `$REDES_OBJETO` (F21-07 captures: one line per
+/// visible surface), under the plan view.
 fn collector_profile(s: &mut State) {
     let Some(code) = std::env::var("REDES_OBJETO").ok() else {
         return;
     };
-    match perfil_panel::abrir(&s.project, &code) {
-        Ok(pf) => s.perfil = Some(pf),
-        Err(e) => s.aviso = Some(e),
-    }
     s.sel = Some(code);
     s.cam.azimuth = -90.0;
     s.cam.elevation = 88.0;
@@ -3931,22 +3936,23 @@ mod tests {
     #[test]
     fn a_label_by_the_edge_of_the_canvas_stays_whole_beside_its_object() {
         let canvas = [700.0, 500.0];
+        let whole = [0.0, 0.0, 700.0, 500.0];
         let size = [120.0, 18.0];
         let inside = |o: [f32; 2]| {
             o[0] >= 0.0 && o[1] >= 0.0 && o[0] + size[0] <= canvas[0] && o[1] + size[1] <= canvas[1]
         };
-        let free = label_origin([300.0, 200.0], size, canvas).unwrap();
+        let free = label_origin([300.0, 200.0], size, whole).unwrap();
         assert_eq!(free, [300.0 + LABEL_GAP, 194.0]);
-        let by_the_right = label_origin([680.0, 200.0], size, canvas).unwrap();
+        let by_the_right = label_origin([680.0, 200.0], size, whole).unwrap();
         assert!(inside(by_the_right), "{by_the_right:?}");
         assert_eq!(
             by_the_right[0] + size[0],
             680.0 - LABEL_GAP,
             "left of its object"
         );
-        let in_a_corner = label_origin([695.0, 499.0], size, canvas).unwrap();
+        let in_a_corner = label_origin([695.0, 499.0], size, whole).unwrap();
         assert!(inside(in_a_corner), "{in_a_corner:?}");
-        assert!(inside(label_origin([2.0, 1.0], size, canvas).unwrap()));
+        assert!(inside(label_origin([2.0, 1.0], size, whole).unwrap()));
         for off_canvas in [
             [-40.0, 200.0],
             [300.0, -5.0],
@@ -3954,11 +3960,28 @@ mod tests {
             [300.0, 520.0],
         ] {
             assert_eq!(
-                label_origin(off_canvas, size, canvas),
+                label_origin(off_canvas, size, whole),
                 None,
                 "{off_canvas:?}"
             );
         }
+        // F18-16b: under the glass bar, or under the inspector card, no label.
+        let clear = view_room::clear_area(canvas);
+        assert_eq!(
+            label_origin([100.0, 20.0], size, clear),
+            None,
+            "under the bar"
+        );
+        assert_eq!(
+            label_origin([650.0, 200.0], size, clear),
+            None,
+            "under the card"
+        );
+        let near_the_bar = label_origin([100.0, clear[1] + 2.0], size, clear).unwrap();
+        assert!(
+            near_the_bar[1] >= clear[1],
+            "{near_the_bar:?} below the bar"
+        );
     }
 
     #[test]
@@ -4021,9 +4044,10 @@ mod tests {
         assert_eq!(generacion(&rt), g0 + 1, "apagar una capa regenera una vez");
     }
 
-    /// Perfil: el botón del inspector de un tramo abre el perfil del colector y se puede cerrar.
+    /// F18-18: the profile of the selected pipe's collector is under the view without a button,
+    /// from its head to its outfall.
     #[test]
-    fn el_boton_perfil_abre_y_cierra_el_perfil_del_colector() {
+    fn the_profile_of_the_selected_pipe_is_under_the_view() {
         let mut st = State::new();
         st.sel = Some("CL-003".to_string());
         st.rebuild();
@@ -4037,22 +4061,13 @@ mod tests {
             },
         );
         rt.frame(0.0);
-        let (x, y) = rt.find("btn-perfil").expect("botón Perfil montado");
-        rt.pointer_down(x, y);
-        rt.pointer_up(x, y);
-        rt.frame(1.0 / 60.0);
-        let pf = rt.state.perfil.as_ref().expect("perfil abierto");
+        let pf = rt.state.profile.profile().expect("a profile");
         assert_eq!(
             pf.tramos.len(),
             8,
             "troncal más emisario, de cabecera a descarga"
         );
-        assert!(rt.find("panel-perfil").is_some());
-        let (x, y) = rt.find("btn-perfil-cerrar").expect("botón cerrar");
-        rt.pointer_down(x, y);
-        rt.pointer_up(x, y);
-        rt.frame(1.0 / 60.0);
-        assert!(rt.state.perfil.is_none());
+        assert!(rt.find("perfil-dibujo").is_some());
     }
 
     /// Corte: el plano se activa y se puede desactivar.
@@ -4738,7 +4753,7 @@ mod tests {
             };
             let rt = laid_out(ribbon, look::Theme::Dark);
             let (drawn, _) = rt.presented("plano3d").unwrap();
-            let guess = first_canvas(ribbon);
+            let guess = first_canvas(ribbon, rt.state.profile.height());
             for k in 0..4 {
                 assert!(
                     (drawn[k] - guess[k]).abs() < 0.5,

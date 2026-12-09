@@ -26,8 +26,11 @@ objeto seleccionado (F18-22, D69; `crates/redes-app/src/review_view.rs`):
   ve **más grueso**: en la cadena demo el diámetro exterior del extremo cercano ocupa de 8 a 77
   puntos, también en los 110 m de CL-302. De cada nodo extremo entra la parte a 4 m de la junta: un
   pozo entero, de una laguna solo la entrada;
-- la distancia es la **menor que deja todos los puntos del encuadre dentro del lienzo** (8 % de
-  margen por lado), medida con el mismo proyector que dibuja (`Camera::proyector`), y con el ojo
+- la distancia es la **menor que deja todos los puntos del encuadre dentro de lo que la barra de
+  vidrio y la tarjeta del inspector dejan libre del lienzo** (8 % de margen por lado), con el
+  encuadre en el medio de esa parte o en el del lienzo, lo que deje el objeto más legible (un tubo
+  largo visto de cerca se sale de la pantalla si se desplaza la cámara) (F18-16b, D88: antes la
+  barra tapaba lo de arriba), medida con el mismo proyector que dibuja (`Camera::proyector`), y con el ojo
   al menos 1,5 m sobre la tapa más alta a 15 m del objetivo, para que el terreno de delante no tape
   el objeto: siempre finita, nunca la vista vacía de RD-M5c. Un tramo sin cotas se encuadra a la
   altura media de lo que sí la tiene;

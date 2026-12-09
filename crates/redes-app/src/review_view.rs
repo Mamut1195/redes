@@ -15,6 +15,7 @@ use redes_core::api::escena::{Camera, drawn_axis_local, pieza_con_detalle};
 use redes_core::api::{self, Link, Node, Project};
 
 use super::State;
+use crate::view_room::clear_area;
 
 const NODE_AZIMUTH_DEG: f32 = -55.0;
 const NODE_ELEVATION_DEG: f32 = 30.0;
@@ -29,6 +30,11 @@ const WINDOW_SHARE: f64 = 0.5;
 const LINK_OFF_AXIS_DEG: [f64; 4] = [12.0, 24.0, 36.0, 48.0];
 /// The elevations a link may be seen from, over the run's descent.
 const LINK_ELEVATIONS_DEG: [f32; 3] = [20.0, 30.0, 40.0];
+/// A tube thinner than this on every candidate view is looked at again from lower down.
+const LEGIBLE_PX: f64 = 3.0;
+/// How much lower: the far end of a long run then stays clear of the glass bar (F18-16b), and
+/// only then, because from lower down the end manholes hide more of the pipe.
+const LOWER_LOOK_DEG: f32 = 5.0;
 /// Where along the run (share of its plan length) the camera may look: the near end, or further
 /// on so a long run is seen from above rather than along the ground.
 const LINK_TARGET_SHARES: [f64; 3] = [0.0, 0.2, 0.4];
@@ -52,7 +58,8 @@ const PIPE_REACH_BEYOND_PIECE_M: f64 = 4.0;
 /// A small piece shows its pipes this many times its own width, at least [`MIN_PIPE_REACH_M`].
 const PIPE_REACH_PER_PIECE_WIDTH: f64 = 3.0;
 const MIN_PIPE_REACH_M: f64 = 1.0;
-/// Room left between the shot and each edge of the canvas, as a fraction of its side.
+/// Room left between the shot and each edge of the clear part of the canvas, as a fraction of its
+/// side.
 const CANVAS_MARGIN: f32 = 0.08;
 const MIN_DISTANCE_M: f64 = 1.0;
 const MAX_DISTANCE_M: f64 = 100_000.0;
@@ -74,9 +81,11 @@ pub(crate) struct ReviewShot {
 }
 
 /// Puts `cam` on the best view of `shot`, at true scale and at the closest distance that keeps
-/// every point inside the canvas with the eye over the ground there. `false` if no point is
-/// usable.
-pub(crate) fn frame(cam: &mut Camera, shot: &ReviewShot) -> bool {
+/// every point inside `clear` (the part of the canvas no panel covers, F18-16b) with the eye over
+/// the ground there. Each candidate is tried looking at the middle of the clear part and at the
+/// middle of the view (which the clear part holds): moved to the middle of the clear part, a view
+/// along a pipe from up close threw its near end off the screen. `false` if no point is usable.
+pub(crate) fn frame(cam: &mut Camera, shot: &ReviewShot, clear: [f32; 4]) -> bool {
     let points = usable_points(&shot.points);
     let Some((lo, hi)) = bounds(&points) else {
         return false;
@@ -90,22 +99,16 @@ pub(crate) fn frame(cam: &mut Camera, shot: &ReviewShot) -> bool {
     if targets.is_empty() {
         targets.push([0, 1, 2].map(|k| (lo[k] + hi[k]) * 0.5));
     }
-    let mut best: Option<(f64, Camera)> = None;
-    for &target in &targets {
-        let ground = local_top(&points, target);
-        for &azimuth in &shot.azimuths_deg {
-            for &elevation in &shot.elevations_deg {
-                let mut view = cam.clone();
-                view.target = target;
-                view.azimuth = azimuth;
-                view.elevation = elevation;
-                view.z_scale = 1.0;
-                view.distance = fitting_distance(&view, &points, eye_over(&view, ground));
-                let score = legibility(&view, &shot.legible).unwrap_or(-view.distance);
-                if best.as_ref().is_none_or(|(s, _)| score > *s) {
-                    best = Some((score, view));
-                }
-            }
+    let mut best = best_view(cam, shot, &points, &targets, &shot.elevations_deg, clear);
+    if !shot.legible.is_empty() && best.as_ref().is_some_and(|(s, _)| *s < LEGIBLE_PX) {
+        let lower: Vec<f32> = shot
+            .elevations_deg
+            .iter()
+            .map(|e| (e - LOWER_LOOK_DEG).max(MIN_LINK_ELEVATION_DEG))
+            .collect();
+        let again = best_view(cam, shot, &points, &targets, &lower, clear);
+        if again.as_ref().map(|a| a.0) > best.as_ref().map(|b| b.0) {
+            best = again;
         }
     }
     let Some((_, view)) = best else {
@@ -113,6 +116,55 @@ pub(crate) fn frame(cam: &mut Camera, shot: &ReviewShot) -> bool {
     };
     *cam = view;
     true
+}
+
+/// The candidate view of `shot` from `elevations` that reads it best, with its score.
+fn best_view(
+    cam: &Camera,
+    shot: &ReviewShot,
+    points: &[[f64; 3]],
+    targets: &[[f64; 3]],
+    elevations: &[f32],
+    clear: [f32; 4],
+) -> Option<(f64, Camera)> {
+    let mut best: Option<(f64, Camera)> = None;
+    for &target in targets {
+        let ground = local_top(points, target);
+        for &azimuth in &shot.azimuths_deg {
+            for &elevation in elevations {
+                let mut view = cam.clone();
+                view.target = target;
+                view.azimuth = azimuth;
+                view.elevation = elevation;
+                view.z_scale = 1.0;
+                let closest = eye_over(&view, ground);
+                for centred in [true, false] {
+                    let mut view = view.clone();
+                    view.distance = fitting_distance(&view, points, closest, clear, centred);
+                    let view = placed(&view, clear, centred);
+                    let score = legibility(&view, &shot.legible).unwrap_or(-view.distance);
+                    if best.as_ref().is_none_or(|(s, _)| score > *s) {
+                        best = Some((score, view));
+                    }
+                }
+            }
+        }
+    }
+    best
+}
+
+/// `cam` moved in the screen plane so what it looks at lands in the middle of `clear`, when
+/// `centred`.
+fn placed(cam: &Camera, clear: [f32; 4], centred: bool) -> Camera {
+    let mut moved = cam.clone();
+    if centred {
+        let [w, h] = cam.viewport;
+        moved.pan(
+            clear[0] + clear[2] * 0.5 - w * 0.5,
+            clear[1] + clear[3] * 0.5 - h * 0.5,
+        );
+    }
+    moved
 }
 
 /// The highest point of the shot within [`GROUND_REACH_M`] of `target` in plan: the rims around
@@ -178,14 +230,20 @@ fn bounds(points: &[[f64; 3]]) -> Option<([f64; 3], [f64; 3])> {
     }))
 }
 
-/// The smallest distance, from `closest` on, at which every point projects inside the canvas,
-/// less its margin.
-fn fitting_distance(cam: &Camera, points: &[[f64; 3]], closest: f64) -> f64 {
+/// The smallest distance, from `closest` on, at which every point projects inside `clear`, less
+/// its margin, looking at the middle of `clear` when `centred`.
+fn fitting_distance(
+    cam: &Camera,
+    points: &[[f64; 3]],
+    closest: f64,
+    clear: [f32; 4],
+    centred: bool,
+) -> f64 {
     let closest = closest.clamp(MIN_DISTANCE_M, MAX_DISTANCE_M);
     let mut probe = cam.clone();
     let mut fits = |distance: f64| {
         probe.distance = distance;
-        all_inside(&probe, points)
+        all_inside(&placed(&probe, clear, centred), points, clear)
     };
     if fits(closest) {
         return closest;
@@ -202,14 +260,14 @@ fn fitting_distance(cam: &Camera, points: &[[f64; 3]], closest: f64) -> f64 {
     far.exp()
 }
 
-fn all_inside(cam: &Camera, points: &[[f64; 3]]) -> bool {
+fn all_inside(cam: &Camera, points: &[[f64; 3]], clear: [f32; 4]) -> bool {
     let projector = cam.proyector();
-    let [w, h] = cam.viewport;
+    let [x, y, w, h] = clear;
     let (mx, my) = (w * CANVAS_MARGIN, h * CANVAS_MARGIN);
     points.iter().all(|q| {
-        projector
-            .project(*q)
-            .is_some_and(|s| (mx..=w - mx).contains(&s[0]) && (my..=h - my).contains(&s[1]))
+        projector.project(*q).is_some_and(|s| {
+            (x + mx..=x + w - mx).contains(&s[0]) && (y + my..=y + h - my).contains(&s[1])
+        })
     })
 }
 
@@ -263,7 +321,7 @@ impl State {
             shot.elevations_deg = vec![elevation];
         }
         self.cam.viewport = self.viewport;
-        if !frame(&mut self.cam, &shot) {
+        if !frame(&mut self.cam, &shot, clear_area(self.viewport)) {
             return false;
         }
         if self.works_visible == api::escena::WorksVisible::None {

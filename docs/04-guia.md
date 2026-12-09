@@ -280,8 +280,26 @@ vistas y los modos más usados: **Planta**, **Isométrica**, **Perfil** · **Foc
 **Rayos X**, **Explosión**; cada tecla es el botón de la pestaña **Vista** con la misma clave y llama
 a su función, y la que está en vigor va encendida. Lo que se dibuja sobre la vista (la barra, la
 leyenda, las etiquetas, el anillo de un hallazgo) lleva los colores del tema oscuro también en el
-claro, porque la vista sigue oscura (F18-14c). El inspector flotante (F18-17), el perfil fijo abajo
-(F18-18) y la luz de rune-light (F18-19, F18-20) llegan en sus tickets.
+claro, porque la vista sigue oscura (F18-14c). La luz de rune-light (F18-19, F18-20) llega en su
+ticket.
+
+El **inspector** es una tarjeta que flota sobre la derecha de la vista (F18-17), con el tema de la
+ventana: arriba, si la última validación encontró al objeto incumpliendo, la tarjeta del
+**hallazgo** (mensaje, **Medido** y **Umbral** con su unidad, la regla y de dónde sale el umbral);
+debajo, familia · red, el código grande con el chip de su estado y el subtipo; **Aprobar** (verde)
+y **Observar**, que van al journal, y **Reabrir**; la **Geometría** con las cifras tabulares y la
+unidad en gris; y lo de siempre (ficha, observaciones, despiece, catálogo, pieza horneada, datos
+importados, atributos), con la **Procedencia** (los archivos leídos y lo que el origen no trajo) y el
+**Historial** de revisión del objeto (qué, cuándo y quién, D2) al final. Sin selección, el proyecto.
+La barra de vidrio y la tarjeta tapan una franja de la vista: la vista de revisión, el anillo de un
+hallazgo y las etiquetas van en lo que dejan libre, nunca debajo (F18-16b). En el árbol de la red, lo seleccionado en la vista se revela con su red y su familia encima; si están lejos, el objeto va en el medio y su red › familia queda fijada sobre el árbol (F18-15b).
+
+Bajo la vista, el **perfil longitudinal** del colector o la conducción de la selección está siempre
+a la vista (F18-18): de la cabecera a la descarga, con el terreno, los tubos entre solera y clave y
+los pozos de tapa a solera, solo con las cotas importadas (lo que falta queda en hueco); la selección
+va en el acento y lo que la última validación encontró incumpliendo en ámbar, con «Hallazgo» en la
+leyenda. Un clic en un tubo o un pozo del perfil lo selecciona y lo encuadra, como el árbol.
+**Plegar ▾** lo deja en su cabecera y la vista gana el alto; para capturas, `--perfil-plegado`.
 
 **Colores:** naranja = alcantarillado; azul = agua potable; verde = objeto seleccionado; rojo =
 objeto con observación. El terreno se colorea por cota y se sombrea por pendiente; la exageración
@@ -1083,7 +1101,7 @@ y rodea el punto del hallazgo con un **anillo magenta** a la altura del objeto (
 y en la vista GPU: se ve aunque el tubo esté enterrado o dentro de otra pieza; F20-12).
 `--scene validar` captura el primer incumplimiento, a escala real (sin exageración vertical), y lo
 eligen `--objeto TB-01` y `--regla cruce_sin_nodo`; `--vista planta|perfil` (por defecto oblicua)
-pone la cámara encima o al costado del tubo y `--distancia 25` la aleja o acerca (m); `--azimut` y `--elevacion` (grados) giran la cámara alrededor del hallazgo y `--rotulo arriba` pone el texto sobre el anillo. El hallazgo elegido (en la captura o con un clic) encabeza la lista del panel, resaltado. Con
+pone la cámara encima o al costado del tubo y `--distancia 25` la aleja o acerca (m); `--azimut` y `--elevacion` (grados) giran la cámara alrededor del hallazgo. Lo que dice el hallazgo va en la tarjeta del inspector, no sobre la vista (F18-17). El hallazgo elegido (en la captura o con un clic) encabeza la lista del panel, resaltado. Con
 `--rayos-x` se ve lo enterrado con el pintor, y `--sin-terreno` lo deja ver también en la vista GPU.
 `--distancia`, `--azimut` y `--elevacion` mandan también sobre la cámara de la escena `corte` y
 sobre la vista de revisión de `--seleccion` (RD-I7e, D83 d): la captura se dibuja a la distancia
@@ -1267,9 +1285,9 @@ diámetro interior. Si falta una solera, el tramo queda sin tubo, sin pendiente 
 «sin cota de solera»; un pozo sin cota muestra `—`. Nada se interpola como dato; la única cota
 que no es de un objeto es la rasante muestreada del TIN (`origen: "tin"` en el JSON).
 
-En la app, el botón **Perfil** del inspector de un tramo abre el perfil de su colector (de la
-cabecera a la descarga; en una bifurcación sigue el tramo de mayor DN) en un panel inferior, con
-el dibujo y la tabla; **Cerrar perfil** lo quita. El SVG con rótulos completos sale de la CLI.
+En la app, el perfil del colector de la selección (de la cabecera a la descarga; en una
+bifurcación sigue el tramo de mayor DN) está siempre bajo la vista (F18-18, ver §4). La
+tabla de pozos y tramos y el SVG con rótulos completos salen de la CLI.
 
 ### 5.6 Entregar
 

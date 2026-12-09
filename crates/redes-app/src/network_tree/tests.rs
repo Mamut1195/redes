@@ -17,11 +17,12 @@ fn runtime(st: State) -> Runtime<State> {
     rt
 }
 
+/// Frames with the window's poll, which follows the selection in the tree.
 fn settle(rt: &mut Runtime<State>) {
-    rt.update(|s, tx| {
-        s.follow_selection_in_tree(tx);
-    });
     for _ in 0..4 {
+        rt.update(|s, tx| {
+            s.follow_selection_in_tree(tx);
+        });
         rt.frame(1.0 / 60.0);
     }
     rt.frame(1.0);
@@ -157,6 +158,54 @@ fn the_selection_goes_from_the_tree_to_the_view_and_back() {
     );
 }
 
+fn shown_in_the_tree(rt: &Runtime<State>, key: &str) -> bool {
+    let site = rect(rt, "red-sitio");
+    rt.presented(key)
+        .is_some_and(|(r, _)| r[1] >= site[1] - 0.5 && r[1] + r[3] <= site[1] + site[3] + 0.5)
+}
+
+/// F18-15b: an object selected elsewhere is revealed with its family (and its network, when they
+/// fit) still in view above it: PZ-302 was the last row, under a list of codes without a name.
+/// Fourteenth of its family, it goes in the middle with its network and family pinned over it.
+#[test]
+fn a_revealed_object_keeps_its_family_in_view() {
+    let mut rt = runtime(chain());
+    rt.update(|s, _| s.sel = Some("PZ-201".into()));
+    settle(&mut rt);
+    assert!(shown_in_the_tree(&rt, "PZ-201"), "the object in view");
+    assert!(shown_in_the_tree(&rt, "familia-saneamiento.pozo"));
+    assert!(rt.find("arbol-ruta").is_none(), "nothing to pin");
+
+    rt.update(|s, _| s.sel = Some("PZ-302".into()));
+    settle(&mut rt);
+    for code in ["PZ-301", "PZ-302", "PZ-303"] {
+        assert!(shown_in_the_tree(&rt, code), "{code} around the middle");
+    }
+    let path = rt
+        .elements()
+        .into_iter()
+        .find(|e| e.key.as_deref() == Some("arbol-ruta"))
+        .and_then(|e| e.text)
+        .expect("its network and family pinned over the tree");
+    assert_eq!(path, "Alcantarillado › Pozo");
+}
+
+#[test]
+fn the_reveal_shows_the_network_then_the_family_then_the_object_in_the_middle() {
+    let room = 8.0 * ROW_H;
+    assert_eq!(
+        reveal_top(3, 5, 9, room),
+        3,
+        "network, family and object fit"
+    );
+    assert_eq!(
+        reveal_top(3, 5, 12, room),
+        5,
+        "the family and the object fit"
+    );
+    assert_eq!(reveal_top(3, 5, 40, room), 37, "the object in the middle");
+}
+
 /// The project of the 20k-link bench (`redes-app --banco-terreno`), without terrain.
 fn bench_network() -> State {
     let plan = api::demos::bench_network_plan(20_000);
@@ -210,6 +259,9 @@ fn the_tree_of_twenty_thousand_links_stays_fluid() {
     });
     rt.frame(1.0 / 60.0);
     let frame_ms = t0.elapsed().as_secs_f64() * 1e3;
+    rt.update(|s, tx| {
+        s.follow_selection_in_tree(tx);
+    });
     rt.frame(1.0 / 60.0);
     assert!(rt.state.tree.model.is_selected(&code));
     assert!(rt.find(&code).is_some(), "the selected row is drawn");

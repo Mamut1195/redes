@@ -763,7 +763,7 @@ fn glass_button(s: &State, action: &Action) -> El {
     let lk = look::now();
     let lit = (action.lit)(s);
     el().key(glass_key(action.key))
-        .h(30.0)
+        .h(crate::view_room::GLASS_KEY_H)
         .px(12.0)
         .center()
         .radius(8.0)
@@ -792,8 +792,13 @@ pub(crate) fn glass_bar(s: &State) -> El {
         .filter_map(|key| all.iter().find(|a| a.key == *key));
     let mut bar = row()
         .key("barra-vidrio")
-        .pin(Some(14.0), Some(14.0), None, None)
-        .padding(5.0)
+        .pin(
+            Some(crate::view_room::GLASS_INSET),
+            Some(crate::view_room::GLASS_INSET),
+            None,
+            None,
+        )
+        .padding(crate::view_room::GLASS_PADDING)
         .gap(6.0)
         .items_center()
         .radius(12.0)

@@ -182,12 +182,6 @@ pub mod pal {
     pub fn observed() -> Color {
         now().observed
     }
-    pub fn sewer() -> Color {
-        now().sewer
-    }
-    pub fn water() -> Color {
-        now().water
-    }
 }
 
 const TABULAR: &str = "'tnum' 1";

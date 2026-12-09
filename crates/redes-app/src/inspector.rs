@@ -1,64 +1,422 @@
-//! The inspector: the right-hand panel with the selected node, link or, with nothing selected,
-//! the project. It shows and reviews; it never edits the design (D12).
+//! The inspector (F18-17): a card floating over the right of the view, as the approved redesign
+//! draws it. The selected node or link: its kind and network, its code, its review state with
+//! «Aprobar» and «Observar» on the journal, the validation finding about it, its geometry with
+//! the unit apart, and everything the panel showed before (sheets, observations, breakdown,
+//! catalogue, imported data, attributes), then where its numbers come from and its history. With
+//! nothing selected, the project. It shows and reviews; it never edits the design (D12).
 
 use super::*;
+use redes_core::api::Comando;
+use redes_core::api::escena::NetworkLayer;
 use redes_core::api::inspector::SheetRow;
+use redes_core::api::validar::{Hallazgo, Severidad};
+use rune::Shadow;
 
-pub(crate) const INSPECTOR_W: f32 = 292.0;
+use crate::view_room::{CARD_INSET, CARD_W};
 
-pub(crate) fn panel(s: &State) -> El {
-    let right = col()
-        .w(INSPECTOR_W)
-        .h_full()
-        .padding(12.0)
-        .gap(6.0)
-        .fill(pal::panel())
-        .scroll(ScrollSpec {
-            stick_bottom: false,
+const CARD_PADDING: f32 = 14.0;
+const CARD_RADIUS: f32 = 16.0;
+/// How many review changes of the object the history lists, newest first.
+const HISTORY_ROWS: usize = 6;
+
+/// The card, pinned to the right of the view over the 3D pass.
+pub(crate) fn card(s: &State) -> El {
+    let lk = look::now();
+    let dark = lk.theme == look::Theme::Dark;
+    col()
+        .key("inspector")
+        .pin(None, Some(CARD_INSET), Some(CARD_INSET), Some(CARD_INSET))
+        .w(CARD_W)
+        .clip_rounded(CARD_RADIUS)
+        .radius(CARD_RADIUS)
+        .backdrop_blur(24.0)
+        .fill(lk.panel.alpha(if dark { 0.84 } else { 0.9 }))
+        .border(1.0, lk.panel_edge)
+        .box_shadow(Shadow {
+            y: 14.0,
+            blur: 40.0,
+            color: Color::BLACK.alpha(if dark { 0.45 } else { 0.16 }),
+            ..Shadow::default()
         })
-        .child(text("Inspector").font(type_::TITLE).color(pal::ink()));
+        // A press on the card's own ground stays on the card: under it the view would select.
+        .on_press(|_: &mut State| {})
+        .child(body(s).scroll(ScrollSpec {
+            stick_bottom: false,
+        }))
+}
+
+fn body(s: &State) -> El {
+    let column = col().w_full().padding(CARD_PADDING).gap(7.0);
     let sel_node = s.sel.as_deref().and_then(|c| s.project.node_by_code(c));
     let sel_link = s.sel.as_deref().and_then(|c| s.project.link_by_code(c));
     match (sel_node, sel_link) {
-        (Some(n), _) => node_rows(s, n, right),
-        (None, Some(l)) => link_rows(s, l, right),
-        _ => project_rows(s, right),
+        (Some(n), _) => node_rows(s, n, column),
+        (None, Some(l)) => link_rows(s, l, column),
+        _ => project_rows(s, column),
     }
 }
 
-/// The inspector's title: the selected object's code, with a key a `--tree` capture finds.
+/// The code, with a key a `--tree` capture finds.
 fn selected_code(code: &str) -> El {
     text(code.to_string())
-        .font(type_::TITLE)
-        .color(pal::approved())
+        .font(look::sans(26.0, 680.0))
+        .color(pal::ink())
         .key("inspector-codigo")
+}
+
+fn state_label(estado: EstadoObjeto) -> &'static str {
+    match estado {
+        EstadoObjeto::Aprobado => "Aprobado",
+        EstadoObjeto::Pendiente => "Pendiente",
+        EstadoObjeto::Observado => "Observado",
+    }
+}
+
+fn state_pill(estado: EstadoObjeto) -> El {
+    let c = look::now().state(estado);
+    row()
+        .key("inspector-estado")
+        .h(24.0)
+        .px(9.0)
+        .gap(6.0)
+        .items_center()
+        .radius(12.0)
+        .fill(c.alpha(0.14))
+        .border(1.0, c.alpha(0.45))
+        .child(el().size(6.0, 6.0).radius(3.0).fill(c))
+        .child(
+            text(state_label(estado))
+                .font(look::sans(11.5, 600.0))
+                .color(c),
+        )
+}
+
+/// Family · network over the code and its state, the subtype under them.
+fn title_block(code: &str, family_key: &str, ty: &str, estado: EstadoObjeto) -> El {
+    let lk = look::now();
+    let network = NetworkLayer::of(family_key);
+    let subtype = family(family_key)
+        .and_then(|f| f.ty(ty))
+        .map_or_else(|| ty.to_string(), |t| t.label.to_string());
+    col()
+        .w_full()
+        .gap(4.0)
+        .child(
+            row()
+                .gap(7.0)
+                .items_center()
+                .child(
+                    el().size(7.0, 7.0)
+                        .radius(3.5)
+                        .fill(network_colour(network)),
+                )
+                .child(
+                    text(format!(
+                        "{} · {}",
+                        family_label(family_key),
+                        network.label()
+                    ))
+                    .key("inspector-familia")
+                    .font(look::eyebrow())
+                    .color(lk.faint),
+                ),
+        )
+        .child(
+            row()
+                .w_full()
+                .items_center()
+                .child(selected_code(code))
+                .child(el().grow(1.0))
+                .child(state_pill(estado)),
+        )
+        .child(
+            text(subtype)
+                .key("inspector-subtipo")
+                .font(look::sans(12.5, 450.0))
+                .color(lk.muted),
+        )
+}
+
+/// A raised key of the card: green and lit for the primary action.
+fn action_key(label: &str, primary: bool, on: bool) -> El {
+    let lk = look::now();
+    let (fill, ink, edge) = if primary {
+        (
+            lk.approved,
+            Color::BLACK.alpha(0.82),
+            Color::WHITE.alpha(0.25),
+        )
+    } else if on {
+        (lk.observed.alpha(0.18), lk.ink, lk.observed.alpha(0.55))
+    } else {
+        (lk.key_top, lk.ink, lk.key_edge)
+    };
+    let mut key = row()
+        .grow(1.0)
+        .h(34.0)
+        .center()
+        .radius(10.0)
+        .fill(fill)
+        .border(1.0, edge)
+        .cursor(rune::Cursor::Pointer)
+        .box_shadow(Shadow {
+            y: 2.0,
+            blur: 6.0,
+            color: Color::BLACK.alpha(0.3),
+            ..Shadow::default()
+        });
+    if primary && on {
+        key = key.box_shadow(Shadow {
+            blur: 18.0,
+            color: lk.approved.alpha(0.45),
+            ..Shadow::default()
+        });
+    }
+    key.child(
+        text(label.to_string())
+            .font(look::sans(13.0, 620.0))
+            .color(ink),
+    )
+}
+
+/// Approve, observe and reopen, on the journal, and nothing else: the review does not edit the
+/// design.
+fn review_buttons(code: &str, estado: EstadoObjeto) -> El {
+    let code_a = code.to_string();
+    let code_o = code.to_string();
+    let code_r = code.to_string();
+    col()
+        .w_full()
+        .gap(6.0)
+        .child(
+            row()
+                .w_full()
+                .gap(8.0)
+                .child(
+                    action_key("Aprobar", true, estado == EstadoObjeto::Aprobado)
+                        .key("btn-aprobar")
+                        .on_press(move |s: &mut State| s.aprobar(&code_a)),
+                )
+                .child(
+                    action_key("Observar", false, estado == EstadoObjeto::Observado)
+                        .key("btn-observar")
+                        .on_press(move |s: &mut State| s.observar(&code_o)),
+                ),
+        )
+        .child(
+            row().w_full().child(el().grow(1.0)).child(
+                chip("Reabrir", false)
+                    .key("btn-reabrir")
+                    .on_press(move |s: &mut State| s.reopen(&code_r)),
+            ),
+        )
+}
+
+/// A section heading: small capitals and a rule to the edge.
+fn heading(label: &str) -> El {
+    let lk = look::now();
+    row()
+        .w_full()
+        .pt(6.0)
+        .gap(8.0)
+        .items_center()
+        .child(
+            text(label.to_uppercase())
+                .font(look::eyebrow())
+                .color(lk.faint),
+        )
+        .child(el().grow(1.0).h(1.0).fill(lk.rule))
+}
+
+/// A value and its unit apart: `3029.890 m` as `3029.890` and a grey `m`; anything else whole.
+fn split_unit(value: &str) -> (String, String) {
+    let numeric = value.starts_with(|c: char| c.is_ascii_digit() || c == '-') && value != "-";
+    match value.rsplit_once(' ') {
+        Some((number, unit)) if numeric && !unit.chars().any(|c| c.is_ascii_digit()) => {
+            (number.to_string(), unit.to_string())
+        }
+        _ => (value.to_string(), String::new()),
+    }
+}
+
+/// A row of the geometry: label, the value in tabular figures and its unit in grey.
+fn value_row(label: &str, value: String) -> El {
+    let lk = look::now();
+    let (number, unit) = split_unit(&value);
+    row()
+        .w_full()
+        .h(24.0)
+        .items_center()
+        .child(
+            text(label.to_string())
+                .font(look::sans(12.5, 450.0))
+                .color(lk.muted),
+        )
+        .child(el().grow(1.0))
+        .child(text(number).font(look::figures(13.0, 560.0)).color(lk.ink))
+        .child(
+            text(unit)
+                .font(look::sans(11.5, 500.0))
+                .color(lk.faint)
+                .w(26.0)
+                .pl(4.0),
+        )
+}
+
+fn rule() -> El {
+    el().w_full().h(1.0).fill(look::now().rule)
+}
+
+/// The rows with a rule between each two.
+fn ruled(rows: Vec<El>) -> El {
+    let mut out = col().w_full();
+    for (i, r) in rows.into_iter().enumerate() {
+        if i > 0 {
+            out = out.child(rule());
+        }
+        out = out.child(r);
+    }
+    out
+}
+
+/// The finding the card speaks of: the one the reviewer went to when it names `code`, else the
+/// first failure of the last validation that names it.
+fn finding_of<'a>(s: &'a State, code: &str) -> Option<&'a Hallazgo> {
+    let report = s.validacion.informe.as_ref()?;
+    let names = |h: &&Hallazgo| h.objetos.iter().any(|o| o == code);
+    s.validacion
+        .chosen
+        .and_then(|i| report.hallazgos.get(i))
+        .filter(names)
+        .or_else(|| {
+            report
+                .hallazgos
+                .iter()
+                .filter(|h| matches!(h.severidad, Severidad::Grave | Severidad::Aviso))
+                .find(names)
+        })
+}
+
+/// What a finding measured or allows, with its unit, or `—`.
+fn finding_figure(v: Option<f64>, unit: &str) -> String {
+    match v {
+        Some(x) if unit.is_empty() => format!("{x:.2}"),
+        Some(x) => format!("{x:.2} {unit}"),
+        None => redes_core::api::SIN_DATO.to_string(),
+    }
+}
+
+/// The validation finding about the object, on top of the card (F18-17): its message, what was
+/// measured against the threshold, the rule and where the threshold comes from (D28).
+fn finding_card(h: &Hallazgo) -> El {
+    let lk = look::now();
+    let c = if h.severidad == Severidad::Grave {
+        lk.observed
+    } else {
+        lk.pending
+    };
+    let figure = |label: &str, key: &str, value: String, ink: Color| {
+        col()
+            .grow(1.0)
+            .gap(2.0)
+            .child(
+                text(label.to_string())
+                    .font(look::sans(11.0, 500.0))
+                    .color(lk.muted),
+            )
+            .child(
+                text(value)
+                    .key(key.to_string())
+                    .font(look::figures(16.0, 640.0))
+                    .color(ink),
+            )
+    };
+    let mut card = col()
+        .key("inspector-hallazgo")
+        .w_full()
+        .padding(11.0)
+        .gap(7.0)
+        .radius(12.0)
+        .fill(c.alpha(0.11))
+        .border(1.0, c.alpha(0.4))
+        .child(
+            text("▲ Hallazgo de validación")
+                .font(look::sans(12.5, 640.0))
+                .color(c),
+        )
+        .child(
+            text(h.mensaje.clone())
+                .key("inspector-hallazgo-mensaje")
+                .font(look::sans(12.0, 450.0))
+                .color(lk.ink)
+                .wrap(),
+        )
+        .child(
+            row()
+                .w_full()
+                .gap(10.0)
+                .child(figure(
+                    "Medido",
+                    "inspector-hallazgo-medido",
+                    finding_figure(h.medido, &h.unidad),
+                    c,
+                ))
+                .child(figure(
+                    "Umbral",
+                    "inspector-hallazgo-umbral",
+                    finding_figure(h.umbral, &h.unidad),
+                    lk.ink,
+                )),
+        );
+    if let Some(chainage) = h.abscisa.filter(|a| a.is_finite()) {
+        card = card.child(
+            text(format!("abscisa {chainage:.2} m"))
+                .font(look::figures(11.0, 500.0))
+                .color(lk.muted),
+        );
+    }
+    card.child(
+        text(format!("regla {} · redes validar", h.regla))
+            .key("inspector-hallazgo-regla")
+            .font(look::mono(10.5, 500.0))
+            .color(lk.muted),
+    )
+    .child(
+        text(format!("umbral: {}", h.threshold_source))
+            .font(look::sans(10.5, 450.0))
+            .color(lk.muted)
+            .wrap(),
+    )
 }
 
 fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
     right = right
-        .child(selected_code(&n.code))
-        .child(kv("familia", family_label(&n.family).to_string()))
-        .child(kv("subtipo", n.ty.clone()))
-        .child(kv("estado", n.estado.key().to_string()))
+        .children(finding_of(s, &n.code).map(finding_card))
+        .child(title_block(&n.code, &n.family, &n.ty, n.estado))
+        .child(review_buttons(&n.code, n.estado))
+        // The observations go by «Observar»: its text is the field's.
+        .child(observaciones::panel(s, &n.code, &n.observaciones))
         .children(sheet_link::rows(&n.family, &n.ty))
         .children(sheet_link::topic_rows(&n.family, n.attrs.keys()));
     if let Some(function) = flume_function_text(n) {
         right = right.child(kv("función", function).key("aforador-funcion"));
     }
+    let mut geometry = vec![
+        value_row("Este (E)", format!("{:.3} m", n.pos.x)),
+        value_row("Norte (N)", format!("{:.3} m", n.pos.y)),
+    ];
+    geometry.extend(latitude_longitude_rows(&s.project, n.pos));
+    geometry.push(value_row("Cota terreno", elevation(n.cota_terreno())));
+    geometry.extend(survey_density_row(s, n.pos));
+    geometry.extend([
+        value_row("Cota tapa", elevation(n.cota_tapa())),
+        value_row("Cota solera", elevation(n.cota_solera())),
+        value_row("Altura", metros(n.altura_dato(), 2)),
+        value_row("Diámetro interior", inner_diameter_text(n)),
+    ]);
     right = right
-        .child(review_buttons(&n.code, n.estado))
-        .child(observaciones::panel(s, &n.code, &n.observaciones))
-        .child(el().h(6.0))
-        .child(section("Geometría"))
-        .child(kv("E", format!("{:.3}", n.pos.x)))
-        .child(kv("N", format!("{:.3}", n.pos.y)))
-        .children(latitude_longitude_rows(&s.project, n.pos))
-        .child(kv("cota terreno", elevation(n.cota_terreno())))
-        .children(survey_density_row(s, n.pos))
-        .child(kv("cota tapa", elevation(n.cota_tapa())))
-        .child(kv("cota solera", elevation(n.cota_solera())))
-        .child(kv("altura", metros(n.altura_dato(), 2)))
-        .child(kv("diámetro", inner_diameter_text(n)))
+        .child(heading("Geometría"))
+        .child(ruled(geometry))
         .children(drawing_note_rows(&s.project, n))
         // The breakdown goes first: the catalogue's source lines are long and would push it out
         // of view.
@@ -77,37 +435,14 @@ fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
             right = right.child(kv("peso", weight).key("inspector-peso"));
         }
     }
-    attribute_rows(api::inspector::node_attributes(&s.project, n), right)
+    right = attribute_rows(api::inspector::node_attributes(&s.project, n), right);
+    object_provenance(s, &n.code, &n.sin_dato, right)
 }
 
 /// An elevation as the inspector writes it everywhere (D65), or `—`.
 fn elevation(z: Option<f64>) -> String {
     z.map(api::inspector::elevation)
         .unwrap_or_else(|| redes_core::api::SIN_DATO.to_string())
-}
-
-/// Approve, observe and reopen, and nothing else: the review does not edit the design.
-fn review_buttons(code: &str, estado: EstadoObjeto) -> El {
-    let code_a = code.to_string();
-    let code_o = code.to_string();
-    let code_r = code.to_string();
-    row()
-        .gap(4.0)
-        .child(
-            chip("Aprobar", estado == EstadoObjeto::Aprobado)
-                .key("btn-aprobar")
-                .on_press(move |s: &mut State| s.aprobar(&code_a)),
-        )
-        .child(
-            chip("Observar", estado == EstadoObjeto::Observado)
-                .key("btn-observar")
-                .on_press(move |s: &mut State| s.observar(&code_o)),
-        )
-        .child(
-            chip("Reabrir", false)
-                .key("btn-reabrir")
-                .on_press(move |s: &mut State| s.reopen(&code_r)),
-        )
 }
 
 /// The library models of the node's family: chosen here, without the CLI.
@@ -124,9 +459,7 @@ fn library_model_choice(s: &State, n: &api::Node, mut right: El) -> El {
     if candidatos.is_empty() {
         return right;
     }
-    right = right
-        .child(el().h(6.0))
-        .child(section("Modelos de la biblioteca"));
+    right = right.child(heading("Modelos de la biblioteca"));
     for id in candidatos {
         let actual = n.modelo.as_deref() == Some(id.as_str());
         let elegido = id.clone();
@@ -142,14 +475,13 @@ fn library_model_choice(s: &State, n: &api::Node, mut right: El) -> El {
     right
 }
 
-fn imported_data_rows(datos: &std::collections::BTreeMap<String, api::Dato>, mut right: El) -> El {
-    right = right
-        .child(el().h(6.0))
-        .child(section("Datos importados (no calculados)"));
-    right.children(sheet_rows(
-        &api::inspector::imported_data(datos),
-        IMPORTED_DATUM,
-    ))
+fn imported_data_rows(datos: &std::collections::BTreeMap<String, api::Dato>, right: El) -> El {
+    right
+        .child(heading("Datos importados (no calculados)"))
+        .children(sheet_rows(
+            &api::inspector::imported_data(datos),
+            IMPORTED_DATUM,
+        ))
 }
 
 /// Prefix of the keys of the imported data rows.
@@ -164,8 +496,7 @@ fn attribute_rows(rows: Vec<SheetRow>, mut right: El) -> El {
     let declared = rows.iter().filter(|r| r.value.is_some()).count();
     let (with_value, without_value) = rows.split_at(declared);
     right = right
-        .child(el().h(6.0))
-        .child(section(&format!(
+        .child(heading(&format!(
             "Atributos ({declared} de {} declarados)",
             rows.len()
         )))
@@ -218,41 +549,38 @@ fn sheet_rows(rows: &[SheetRow], prefix: &str) -> Vec<El> {
     out
 }
 
+/// The code of a link's end node, or `—`.
+fn end_code(p: &Project, id: ElementId) -> String {
+    p.node(id)
+        .map_or_else(|| redes_core::api::SIN_DATO.to_string(), |n| n.code.clone())
+}
+
 fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
-    let code_p = l.code.clone();
     right = right
-        .child(selected_code(&l.code))
-        .child(kv("familia", family_label(&l.family).to_string()))
-        .child(kv("subtipo", l.ty.clone()))
-        .child(kv("estado", l.estado.key().to_string()))
-        .children(sheet_link::rows(&l.family, &l.ty))
-        .children(sheet_link::topic_rows(&l.family, l.attrs.keys()))
+        .children(finding_of(s, &l.code).map(finding_card))
+        .child(title_block(&l.code, &l.family, &l.ty, l.estado))
         .child(review_buttons(&l.code, l.estado))
         .child(observaciones::panel(s, &l.code, &l.observaciones))
-        .child(
-            button("Perfil")
-                .key("btn-perfil")
-                .on_press(
-                    move |s: &mut State| match perfil_panel::abrir(&s.project, &code_p) {
-                        Ok(pf) => s.perfil = Some(pf),
-                        Err(e) => s.aviso = Some(e),
-                    },
-                ),
-        )
-        .child(el().h(6.0))
-        .child(section("Geometría"))
-        .child(kv(
-            "DN",
-            l.dn()
-                .map(|d| format!("{d} mm"))
-                .unwrap_or_else(|| redes_core::api::SIN_DATO.to_string()),
-        ))
+        .children(sheet_link::rows(&l.family, &l.ty))
+        .children(sheet_link::topic_rows(&l.family, l.attrs.keys()));
+    let dn = l.dn().map_or_else(
+        || redes_core::api::SIN_DATO.to_string(),
+        |d| format!("DN {d}"),
+    );
+    let cotas = l.cotas_trazado();
+    right = right
+        .child(heading("Geometría"))
+        .child(ruled(vec![
+            value_row("Desde", end_code(&s.project, l.from)),
+            value_row("Hasta", end_code(&s.project, l.to)),
+            value_row("Diámetro nominal", dn),
+            value_row("Cota inicial", elevation(cotas.map(|c| c.0))),
+            value_row("Cota final", elevation(cotas.map(|c| c.1))),
+        ]))
         .children(sheet_rows(
             &api::inspector::link_lengths(&s.project, l),
             LENGTH,
-        ));
-    let cotas = l.cotas_trazado();
-    right = right
+        ))
         .child(
             text(length_note())
                 .key("inspector-longitud-nota")
@@ -260,8 +588,6 @@ fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
                 .color(pal::muted())
                 .wrap(),
         )
-        .child(kv("cota inicial", elevation(cotas.map(|c| c.0))))
-        .child(kv("cota final", elevation(cotas.map(|c| c.1))))
         .children(sheet_rows(&[height_reference_row(l)], LINK_FIELD))
         .children(sheet_rows(
             &api::inspector::link_fields(&s.project, l),
@@ -278,7 +604,8 @@ fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
     if !l.datos.is_empty() {
         right = imported_data_rows(&l.datos, right);
     }
-    attribute_rows(api::inspector::link_attributes(&s.project, l), right)
+    right = attribute_rows(api::inspector::link_attributes(&s.project, l), right);
+    object_provenance(s, &l.code, &l.sin_dato, right)
 }
 
 /// What the heights of the path are (D27), with its source on a line of its own like the other
@@ -295,22 +622,136 @@ fn height_reference_row(l: &api::Link) -> SheetRow {
     }
 }
 
+/// The files the project was read from, each under its app, format and date.
+fn delivery_rows(p: &Project) -> Vec<El> {
+    let lk = look::now();
+    p.fuentes
+        .iter()
+        .enumerate()
+        .map(|(i, f)| {
+            col()
+                .key(format!("procedencia-{i}"))
+                .w_full()
+                .gap(1.0)
+                .child(
+                    text(f.archivo.clone())
+                        .font(look::mono(11.0, 500.0))
+                        .color(lk.ink)
+                        .truncate(),
+                )
+                .child(
+                    text(format!("{} · {} · {}", f.app, f.formato, f.importado_en))
+                        .font(look::sans(11.0, 450.0))
+                        .color(lk.faint),
+                )
+        })
+        .collect()
+}
+
+/// What a review change did, as the history says it.
+fn history_label(c: &Comando) -> &'static str {
+    match c {
+        Comando::AprobarObjeto { .. } => "Aprobado",
+        Comando::Observar { .. } => "Observado",
+        Comando::CerrarObservacion { .. } => "Observación cerrada",
+        Comando::ReabrirObjeto { .. } => "Reabierto",
+        Comando::AsignarModelo { .. } => "Modelo asignado",
+        other => other.op(),
+    }
+}
+
+/// The object's review changes in the journal, newest first: who and when (D2), or that there
+/// are none.
+fn history_rows(p: &Project, code: &str) -> Vec<El> {
+    let lk = look::now();
+    let about = |c: &Comando| match c {
+        Comando::AprobarObjeto { codigo, .. }
+        | Comando::Observar { codigo, .. }
+        | Comando::CerrarObservacion { codigo, .. }
+        | Comando::ReabrirObjeto { codigo } => codigo == code,
+        Comando::AsignarModelo { codigos, .. } => codigos.iter().any(|c| c == code),
+        _ => false,
+    };
+    let entries: Vec<El> = p
+        .journal
+        .iter()
+        .rev()
+        .filter(|e| about(&e.command))
+        .take(HISTORY_ROWS)
+        .map(|e| {
+            let who = [e.cuando.as_deref(), e.usuario.as_deref()]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" · ");
+            let what = history_label(&e.command);
+            text(if who.is_empty() {
+                what.to_string()
+            } else {
+                format!("{what} · {who}")
+            })
+            .font(look::sans(11.0, 450.0))
+            .color(lk.muted)
+            .wrap()
+        })
+        .collect();
+    if entries.is_empty() {
+        return vec![
+            text("Sin cambios de revisión")
+                .font(look::sans(11.0, 450.0))
+                .color(lk.faint),
+        ];
+    }
+    entries
+}
+
+/// Where the object's numbers come from (the deliveries, and what the origin did not bring) and
+/// what the review did with it.
+fn object_provenance(s: &State, code: &str, missing: &[String], right: El) -> El {
+    let lk = look::now();
+    let mut right = right
+        .child(heading("Procedencia"))
+        .children(delivery_rows(&s.project));
+    if !missing.is_empty() {
+        right = right.child(
+            text(format!("Sin dato en el origen: {}", missing.join(", ")))
+                .key("procedencia-sin-dato")
+                .font(look::sans(11.0, 500.0))
+                .color(lk.pending)
+                .wrap(),
+        );
+    }
+    right.child(heading("Historial")).child(
+        col()
+            .key("historial")
+            .w_full()
+            .gap(3.0)
+            .children(history_rows(&s.project, code)),
+    )
+}
+
 /// With nothing selected: how to move around, and the project with its provenance.
 fn project_rows(s: &State, mut right: El) -> El {
+    let lk = look::now();
     right = right
         .child(
-            text("Nada seleccionado")
-                .font(type_::BODY)
-                .color(pal::muted()),
+            text("Proyecto")
+                .font(look::eyebrow())
+                .color(lk.faint),
         )
         .child(
-            text("Gire con el botón izquierdo, desplace con el derecho, acerque con la rueda.")
+            text(s.project.name.clone())
+                .font(look::sans(18.0, 640.0))
+                .color(lk.ink)
+                .wrap(),
+        )
+        .child(
+            text("Nada seleccionado. Gire con el botón izquierdo, desplace con el derecho, acerque con la rueda.")
                 .font(type_::LABEL)
                 .color(pal::muted())
                 .wrap(),
         )
-        .child(el().h(10.0))
-        .child(section("Proyecto"))
+        .child(heading("Proyecto"))
         .child(kv("nombre", s.project.name.clone()))
         .child(kv("CRS", crs_label(&s.project).to_string()))
         .child(kv(
@@ -329,10 +770,12 @@ fn project_rows(s: &State, mut right: El) -> El {
     right = right
         .child(kv("estado", s.project.estado.key().to_string()))
         .child(kv("objetos", s.project.count().to_string()))
-        .child(el().h(8.0))
-        .child(section("Procedencia"));
+        .child(heading("Procedencia"));
     for r in redes_core::api::inspector::provenance_rows(&s.project) {
         right = right.child(kv(&r.label, r.value_text()));
     }
     right
 }
+
+#[cfg(test)]
+mod tests;

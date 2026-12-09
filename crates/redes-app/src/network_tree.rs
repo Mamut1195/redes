@@ -78,6 +78,12 @@ pub(crate) struct NetworkTree {
     revealed: Option<String>,
     /// The height the sidebar leaves the tree, for a whole number of rows.
     pub(crate) room: f32,
+    /// The scroll a reveal asks for once the opened family is laid out: asked at once, it was
+    /// clamped to the rows the tree had before (F18-15b).
+    scroll_due: Option<f32>,
+    /// The network and family of the revealed object when their rows are above what the tree
+    /// shows, pinned over it so the codes keep their name (F18-15b).
+    pinned: Option<String>,
 }
 
 impl Default for NetworkTree {
@@ -87,6 +93,8 @@ impl Default for NetworkTree {
             built_from: None,
             revealed: None,
             room: FIRST_ROOM,
+            scroll_due: None,
+            pinned: None,
         }
     }
 }
@@ -105,7 +113,7 @@ fn family_id(family: &str) -> String {
 
 /// The codes the last validation found failing (a grave finding or a warning, not a missing
 /// datum: that one is on most pipes and would flag the whole tree).
-fn failing_codes(s: &State) -> HashSet<String> {
+pub(crate) fn failing_codes(s: &State) -> HashSet<String> {
     let Some(report) = s.validacion.informe.as_ref() else {
         return HashSet::new();
     };
@@ -237,17 +245,59 @@ impl State {
     /// opens and its row scrolls into view. True when it changed the tree.
     pub(crate) fn follow_selection_in_tree(&mut self, tx: &mut Tx) -> bool {
         self.refresh_tree();
+        if let Some(y) = self.tree.scroll_due.take() {
+            tx.scroll_to_y(format!("{TREE_KEY}/viewport"), y);
+            return true;
+        }
         if self.tree.revealed == self.sel {
             return false;
         }
         match self.sel.clone() {
-            Some(code) => {
-                self.tree.model.reveal(&code, tx);
-            }
+            Some(code) => self.reveal_in_tree(&code),
             None => self.tree.model.clear_selection(),
         }
         self.tree.revealed = self.sel.clone();
         true
+    }
+
+    /// Opens the family of `code`, selects its row and scrolls so its network and family stay
+    /// in view above it when they fit (F18-15b): revealed at the last row, a list of codes
+    /// did not say which family it was.
+    fn reveal_in_tree(&mut self, code: &str) {
+        let model = &mut self.tree.model;
+        if !model.contains(code) {
+            return;
+        }
+        model.expand_to(code);
+        model.select(code);
+        let family = model.parent(code).map(str::to_string);
+        let network = family
+            .as_deref()
+            .and_then(|f| model.parent(f))
+            .map(str::to_string);
+        let row = |id: Option<&str>| id.and_then(|id| model.visible_row(id));
+        let Some(object) = model.visible_row(code) else {
+            return;
+        };
+        let family_row = row(family.as_deref()).unwrap_or(object);
+        let top = reveal_top(
+            row(network.as_deref()).unwrap_or(object),
+            family_row,
+            object,
+            self.tree.room,
+        );
+        let label = |id: Option<&str>| match id.and_then(|id| model.get(id)) {
+            Some(Entry::Network { label, .. } | Entry::Family { label, .. }) => Some(*label),
+            _ => None,
+        };
+        self.tree.pinned = (top > family_row).then(|| {
+            [label(network.as_deref()), label(family.as_deref())]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" › ")
+        });
+        self.tree.scroll_due = Some(top as f32 * ROW_H);
     }
 
     /// A row of the tree was chosen: an object is selected and framed, as a search result is.
@@ -257,6 +307,20 @@ impl State {
         }
         self.choose_search_result(id);
         self.tree.revealed = Some(id.to_string());
+    }
+}
+
+/// The first row shown when revealing the row `object` of the family at row `family` in the
+/// network at row `network`: the network when the three fit in `room`, else the family, else
+/// the object in the middle.
+fn reveal_top(network: usize, family: usize, object: usize, room: f32) -> usize {
+    let fit = ((room / ROW_H).floor() as usize).max(1);
+    if object < network + fit {
+        network
+    } else if object < family + fit {
+        family
+    } else {
+        object - (fit - 1) / 2
     }
 }
 
@@ -333,6 +397,12 @@ pub(crate) fn section(s: &State, kit: &Kit) -> El {
                         .color(lk.faint),
                 ),
         )
+        .children(s.tree.pinned.as_ref().map(|path| {
+            text(path.clone())
+                .key("arbol-ruta")
+                .font(look::sans(11.5, 600.0))
+                .color(lk.muted)
+        }))
         .child(
             el().key("red-sitio")
                 .w_full()

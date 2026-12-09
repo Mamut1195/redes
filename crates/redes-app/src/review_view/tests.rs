@@ -10,6 +10,18 @@ fn state(p: Project) -> State {
     State::open(p, None, None)
 }
 
+/// The chain on the canvas a reviewer gets folding the ribbon and the profile in a window of
+/// 1280 × 800 (976 × 568 points): with both open the view is 976 × 384 and its clear part
+/// 648 × 320, where the review view of a long pipe is too far to read it as a tube (F18-18b).
+fn on_the_folded_canvas(mut st: State) -> State {
+    st.ribbon.open = false;
+    st.profile.folded = true;
+    let canvas = crate::first_canvas(st.ribbon, st.profile.height());
+    st.viewport = [canvas[2], canvas[3]];
+    st.cam.viewport = st.viewport;
+    st
+}
+
 fn codes(p: &Project) -> Vec<String> {
     let nodes = p
         .nodes
@@ -72,7 +84,7 @@ fn check_review_view(st: &mut State, code: &str) -> Result<(), String> {
 /// by the painter and by the 3D pass; the view of CL-302 named only PZ-301.
 #[test]
 fn the_label_of_the_reviewed_object_is_always_drawn() {
-    let mut st = state(api::demos::cadena().unwrap());
+    let mut st = on_the_folded_canvas(state(api::demos::cadena().unwrap()));
     let mut missing = Vec::new();
     for code in codes(&st.project) {
         st.sel = Some(code.clone());
@@ -102,7 +114,7 @@ fn the_label_of_a_reviewed_link_is_not_where_its_end_nodes_hide_the_pipe() {
     // F18-22e: on the canvas the window lays out, not on a size written here: with the ribbon's
     // smaller one TB-003's label fell behind CA-001 while the test still measured the old one.
     let mut rt = rune::Runtime::new(
-        state(api::demos::cadena().unwrap()),
+        on_the_folded_canvas(state(api::demos::cadena().unwrap())),
         crate::view,
         (1280.0, 800.0),
         rune::Env {
@@ -197,7 +209,7 @@ fn a_sample_of_the_city_has_a_finite_view_that_shows_it() {
 /// some pixels where it is closest to the camera, also for the 136 m collector CL-302.
 #[test]
 fn a_framed_link_reads_as_a_tube_and_not_a_line() {
-    let mut st = state(api::demos::cadena().unwrap());
+    let mut st = on_the_folded_canvas(state(api::demos::cadena().unwrap()));
     let links: Vec<Link> = st
         .project
         .links
@@ -239,7 +251,8 @@ fn a_link_without_heights_is_framed_at_a_finite_distance() {
         no_height(a);
         no_height(b);
     }
-    assert!(frame(&mut st.cam, &shot));
+    let clear = clear_area(st.cam.viewport);
+    assert!(frame(&mut st.cam, &shot, clear));
     assert!(st.cam.distance.is_finite() && st.cam.distance < 1_000.0);
     assert!(st.cam.target.iter().all(|v| v.is_finite()));
     let empty = ReviewShot {
@@ -250,7 +263,7 @@ fn a_link_without_heights_is_framed_at_a_finite_distance() {
         legible: Vec::new(),
     };
     let before = st.cam.distance;
-    assert!(!frame(&mut st.cam, &empty), "nothing to frame");
+    assert!(!frame(&mut st.cam, &empty, clear), "nothing to frame");
     assert_eq!(st.cam.distance, before, "the camera stays");
 }
 
@@ -260,12 +273,35 @@ fn a_link_without_heights_is_framed_at_a_finite_distance() {
 fn the_distance_is_the_closest_that_keeps_the_shot_inside() {
     let mut st = state(api::demos::cadena().unwrap());
     let shot = st.review_shot("PZ-203").expect("PZ-203 in the chain");
-    assert!(frame(&mut st.cam, &shot));
+    let clear = clear_area(st.cam.viewport);
+    assert!(frame(&mut st.cam, &shot, clear));
     let points = usable_points(&shot.points);
-    assert!(all_inside(&st.cam, &points));
+    assert!(all_inside(&st.cam, &points, clear));
     let mut nearer = st.cam.clone();
     nearer.distance *= 0.9;
-    assert!(!all_inside(&nearer, &points));
+    assert!(!all_inside(&nearer, &points, clear));
+}
+
+/// F18-16b: the review view of every object of the chain keeps it out from under the glass bar
+/// and the inspector card: the ring and the labels of CL-307 fell under the bar.
+#[test]
+fn the_review_view_keeps_the_object_clear_of_the_panels_over_the_view() {
+    let mut st = state(api::demos::cadena().unwrap());
+    let mut covered = Vec::new();
+    for code in codes(&st.project) {
+        st.sel = Some(code.clone());
+        assert!(st.frame_for_review(&code), "{code}");
+        let clear = clear_area(st.cam.viewport);
+        let projector = st.cam.proyector();
+        let under = usable_points(&st.object_points(&code))
+            .into_iter()
+            .filter_map(|q| projector.project(q))
+            .any(|s| !crate::view_room::is_clear(s, clear));
+        if under {
+            covered.push(code);
+        }
+    }
+    assert!(covered.is_empty(), "under a panel: {covered:?}");
 }
 
 /// The node shot holds the pipes that reach the manhole, within a few metres of it.

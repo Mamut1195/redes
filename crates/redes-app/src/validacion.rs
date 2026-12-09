@@ -31,9 +31,6 @@ pub struct Panel {
     /// The finding the reviewer went to: the list shows it first, so the panel speaks of the
     /// spot the view rings instead of the first failures of the report.
     pub chosen: Option<usize>,
-    /// The tag goes over the ring instead of under it: in a profile the defect (a dip) often lies
-    /// under its first vertex, where the tag would hide it.
-    pub tag_above: bool,
     /// How many times it ran: the network tree marks the failing objects of the last run.
     pub runs: u64,
 }
@@ -71,9 +68,10 @@ impl State {
         let p = &self.project;
         let at = finding_point(p, &h);
         if let Some(at) = at {
-            self.cam.target = [at.x - p.origin.x, at.y - p.origin.y, at.z];
             self.cam.distance = framing_distance(p, &h.objetos);
             self.cam.elevation = 35.0;
+            let local = [at.x - p.origin.x, at.y - p.origin.y, at.z];
+            self.look_at_in_the_clear(local);
             self.fitted = true;
         }
         self.validacion.marker = at.map(|at| Marker {
@@ -84,6 +82,47 @@ impl State {
         self.sel = Some(code);
         self.opts.foco = None;
         self.rebuild();
+    }
+
+    /// Points the camera at `local` (origin subtracted) with it in the middle of the part of the
+    /// view no panel covers (F18-16b): at the middle of the view, the glass bar hid the ring.
+    pub(crate) fn look_at_in_the_clear(&mut self, local: [f64; 3]) {
+        self.cam.target = local;
+        self.cam.viewport = self.viewport;
+        let clear = crate::view_room::clear_area(self.viewport);
+        let want = [clear[0] + clear[2] * 0.5, clear[1] + clear[3] * 0.5];
+        // The vertical exaggeration scales heights about the target's, which a move shifts too:
+        // Newton steps on the move settle the point where the ring draws it.
+        let drawn = |cam: &Camera| {
+            let zr = cam.target[2];
+            cam.project([local[0], local[1], (local[2] - zr) * cam.z_scale + zr])
+        };
+        let moved = |cam: &Camera, d: [f32; 2]| {
+            let mut c = cam.clone();
+            c.pan(d[0], d[1]);
+            c
+        };
+        for _ in 0..4 {
+            let base = self.cam.clone();
+            let (Some(at), Some(ax), Some(ay)) = (
+                drawn(&base),
+                drawn(&moved(&base, [1.0, 0.0])),
+                drawn(&moved(&base, [0.0, 1.0])),
+            ) else {
+                break;
+            };
+            let miss = [want[0] - at[0], want[1] - at[1]];
+            let (j00, j01, j10, j11) = (ax[0] - at[0], ay[0] - at[0], ax[1] - at[1], ay[1] - at[1]);
+            let det = j00 * j11 - j01 * j10;
+            if det.abs() < 1e-6 {
+                break;
+            }
+            let step = [
+                (j11 * miss[0] - j01 * miss[1]) / det,
+                (j00 * miss[1] - j10 * miss[0]) / det,
+            ];
+            self.cam = moved(&base, step);
+        }
     }
 }
 
@@ -139,8 +178,9 @@ fn on_screen(p: &Project, cam: &Camera, at: P3) -> Option<[f32; 2]> {
 /// piece seen up close, small enough not to hide its neighbours.
 pub const MARKER_PX: f32 = 46.0;
 
-/// The ring and the tag around the chosen finding, laid over the view (CPU painter and 3D pass
-/// alike), so it shows through the ground and through the piece it points at.
+/// The ring around the chosen finding, laid over the view (CPU painter and 3D pass alike), so it
+/// shows through the ground and through the piece it points at. What the finding says is in the
+/// inspector's card (F18-17), not over the view where it hid the network; nothing under a panel.
 pub fn marker(s: &State) -> Vec<El> {
     let Some(marker) = s.validacion.marker.as_ref() else {
         return Vec::new();
@@ -148,8 +188,7 @@ pub fn marker(s: &State) -> Vec<El> {
     let Some([x, y]) = on_screen(&s.project, &s.cam, marker.at) else {
         return Vec::new();
     };
-    let inside = |v: f32, size: f32| (0.0..=size).contains(&v);
-    if !inside(x, s.viewport[0]) || !inside(y, s.viewport[1]) {
+    if !crate::view_room::is_clear([x, y], crate::view_room::clear_area(s.viewport)) {
         return Vec::new();
     }
     let ring = |key: &'static str, size: f32, width: f32, colour: rune::Color| {
@@ -162,48 +201,7 @@ pub fn marker(s: &State) -> Vec<El> {
     // A dark ring under the magenta one keeps it legible over light ground and pale pieces.
     let outline = ring("marca-hallazgo-borde", MARKER_PX + 4.0, 5.0, DARK);
     let mark = ring("marca-hallazgo", MARKER_PX, 3.0, MARKER_COLOR);
-    let left_of_ring = x + MARKER_PX * 0.5 + 6.0 + TAG_W > s.viewport[0];
-    let tag_x = if left_of_ring {
-        x - MARKER_PX * 0.5 - 6.0 - TAG_W
-    } else {
-        x + MARKER_PX * 0.5 + 6.0
-    };
-    let tag_y = if s.validacion.tag_above {
-        y - MARKER_PX * 0.5 - tag_height(&marker.message)
-    } else {
-        y + MARKER_PX * 0.5
-    };
-    let tag = el()
-        .key("marca-hallazgo-texto")
-        .absolute(tag_x.max(4.0), tag_y.max(4.0))
-        .w(TAG_W)
-        .padding(5.0)
-        .radius(4.0)
-        .fill(DARK)
-        .border(1.0, MARKER_COLOR)
-        .child(
-            text(format!("▲ {}", marker.message))
-                .font(type_::LABEL)
-                .color(pal::ink())
-                .w(TAG_W - 10.0)
-                .wrap()
-                .max_lines(TAG_MAX_LINES),
-        );
-    vec![outline, mark, tag]
-}
-
-/// The tag with the finding's message stays narrow so it hides little of the view.
-const TAG_W: f32 = 290.0;
-const TAG_MAX_LINES: usize = 5;
-/// About how many characters of the label font fit on one line of the tag, and how tall a line
-/// is: enough to lay the tag over the ring without measuring the text first.
-const TAG_CHARS_PER_LINE: usize = 40;
-const TAG_LINE_H: f32 = 15.5;
-
-fn tag_height(message: &str) -> f32 {
-    let chars = message.chars().count() + 2;
-    let lines = chars.div_ceil(TAG_CHARS_PER_LINE).clamp(1, TAG_MAX_LINES);
-    lines as f32 * TAG_LINE_H + 10.0
+    vec![outline, mark]
 }
 
 const DARK: rune::Color = rune::Color {
@@ -273,8 +271,6 @@ pub struct Shot {
     pub azimuth_deg: Option<f32>,
     /// `--elevacion <grados>`: how high the camera looks from, over the view's own.
     pub elevation_deg: Option<f32>,
-    /// `--rotulo arriba`: the finding's text over the ring, not under it.
-    pub tag_above: bool,
 }
 
 impl Shot {
@@ -307,7 +303,6 @@ impl Shot {
                 .filter(|d| d.is_finite() && *d > 0.0),
             azimuth_deg: degrees("--azimut").filter(|a| (-360.0..=360.0).contains(a)),
             elevation_deg: degrees("--elevacion").filter(|e| (-89.0..=89.0).contains(e)),
-            tag_above: value("--rotulo").as_deref() == Some("arriba"),
         }
     }
 
@@ -349,11 +344,14 @@ pub fn escena(s: &mut State, shot: &Shot) {
         ShotView::Plan => (-90.0, 88.0),
         ShotView::Profile => (side_azimuth(s, i).unwrap_or(-90.0), 6.0),
     };
-    s.validacion.tag_above = shot.tag_above;
     s.cam.azimuth = shot.azimuth_deg.unwrap_or(azimuth);
     s.cam.elevation = shot.elevation_deg.unwrap_or(elevation);
     if let Some(d) = shot.distance_m {
         s.cam.distance = d;
+    }
+    if let Some(at) = s.validacion.marker.as_ref().map(|m| m.at) {
+        let o = s.project.origin;
+        s.look_at_in_the_clear([at.x - o.x, at.y - o.y, at.z]);
     }
     s.rebuild();
 }
@@ -367,7 +365,7 @@ fn frame_object(s: &mut State, code: &str, shot: &Shot) {
         (None, Some(l)) if !l.path.is_empty() => l.path[l.path.len() / 2],
         _ => return,
     };
-    s.cam.target = [at.x - p.origin.x, at.y - p.origin.y, at.z];
+    let local = [at.x - p.origin.x, at.y - p.origin.y, at.z];
     s.cam.distance = shot
         .distance_m
         .unwrap_or_else(|| framing_distance(p, &[code.to_string()]));
@@ -378,6 +376,7 @@ fn frame_object(s: &mut State, code: &str, shot: &Shot) {
     };
     s.cam.azimuth = shot.azimuth_deg.unwrap_or(azimuth);
     s.cam.elevation = shot.elevation_deg.unwrap_or(elevation);
+    s.look_at_in_the_clear(local);
     s.sel = Some(code.to_string());
     s.opts.foco = None;
     s.fitted = true;
@@ -627,9 +626,6 @@ mod tests {
         rt.pointer_up(x, y);
         rt.frame(1.0 / 60.0);
         assert_eq!(rt.state.sel.as_deref(), Some(objetivo.as_str()));
-        let o = rt.state.project.origin;
-        assert!((rt.state.cam.target[0] - (destino[0] - o.x)).abs() < 1e-6);
-        assert!((rt.state.cam.target[1] - (destino[1] - o.y)).abs() < 1e-6);
         let marker = rt
             .state
             .validacion
@@ -640,10 +636,20 @@ mod tests {
         assert_eq!(marker.message, inf.hallazgos[0].mensaje);
         rt.frame(1.0 / 60.0);
         let (x, y) = rt.find("marca-hallazgo").expect("ring laid over the view");
-        let (vx, vy) = rt.find(crate::VIEW_KEY).expect("the view");
+        let (view, _) = rt.presented(crate::VIEW_KEY).expect("the view");
+        let clear = crate::view_room::clear_area([view[2], view[3]]);
+        let (cx, cy) = (
+            view[0] + clear[0] + clear[2] * 0.5,
+            view[1] + clear[1] + clear[3] * 0.5,
+        );
         assert!(
-            (x - vx).abs() < 2.0 && (y - vy).abs() < 2.0,
-            "the camera looks at the finding, so its ring sits at the centre of the view: ring ({x}, {y}), view ({vx}, {vy})"
+            (x - cx).abs() < 2.0 && (y - cy).abs() < 2.0,
+            "the camera looks at the finding, so its ring sits in the middle of what the panels leave clear (F18-16b): ring ({x}, {y}), middle ({cx}, {cy})"
+        );
+        let (bar, _) = rt.presented("barra-vidrio").expect("the glass bar");
+        assert!(
+            y - MARKER_PX * 0.5 > bar[1] + bar[3],
+            "the ring is not under the bar"
         );
     }
 
@@ -679,20 +685,12 @@ mod tests {
                 distance_m: Some(30.0),
                 azimuth_deg: None,
                 elevation_deg: None,
-                tag_above: false,
             }
         );
-        let turned = Shot::from_args(&args(&[
-            "--azimut",
-            "-120",
-            "--elevacion",
-            "40",
-            "--rotulo",
-            "arriba",
-        ]));
+        let turned = Shot::from_args(&args(&["--azimut", "-120", "--elevacion", "40"]));
         assert_eq!(
-            (turned.azimuth_deg, turned.elevation_deg, turned.tag_above),
-            (Some(-120.0), Some(40.0), true)
+            (turned.azimuth_deg, turned.elevation_deg),
+            (Some(-120.0), Some(40.0))
         );
         let level = Shot::from_args(&args(&["--elevacion", "95"]));
         assert_eq!(
@@ -726,9 +724,14 @@ mod tests {
         assert_eq!(st.sel.as_deref(), Some(n.code.as_str()));
         assert_eq!(st.cam.distance, 3.0);
         assert_eq!((st.cam.azimuth, st.cam.elevation), (40.0, 25.0));
-        let o = st.project.origin;
-        assert!((st.cam.target[0] - (n.pos.x - o.x)).abs() < 1e-9);
-        assert!((st.cam.target[1] - (n.pos.y - o.y)).abs() < 1e-9);
+        let at = P3::new(n.pos.x, n.pos.y, node_height(&st.project, &n));
+        let [x, y] = on_screen(&st.project, &st.cam, at).expect("in front of the camera");
+        let clear = crate::view_room::clear_area(st.viewport);
+        assert!(
+            (x - (clear[0] + clear[2] * 0.5)).abs() < 0.5
+                && (y - (clear[1] + clear[3] * 0.5)).abs() < 0.5,
+            "the node in the middle of the clear part: ({x}, {y}) in {clear:?}"
+        );
         let before = st.cam.target;
         frame_object(&mut st, "NO-EXISTE", &shot);
         assert_eq!(st.cam.target, before, "an unknown code moves nothing");
@@ -876,7 +879,7 @@ mod tests {
     }
 
     /// The demo with a failure on every manhole, gone to its last failure and drawn once.
-    fn at_last_failure(tag_above: bool) -> (Runtime<State>, usize) {
+    fn at_last_failure() -> (Runtime<State>, usize) {
         let mut st = State::new();
         st.apply(redes_core::api::Comando::GuardarReglasValidacion {
             reglas: redes_core::api::ReglasValidacion {
@@ -896,7 +899,6 @@ mod tests {
             .expect("a failure");
         assert!(last > 0, "the demo fails more than once");
         st.ir_a_hallazgo(last);
-        st.validacion.tag_above = tag_above;
         let mut rt = Runtime::new(
             st,
             view,
@@ -912,7 +914,7 @@ mod tests {
 
     #[test]
     fn going_to_a_finding_puts_it_first_in_the_panel() {
-        let (mut rt, last) = at_last_failure(false);
+        let (mut rt, last) = at_last_failure();
         let (_, chosen_y) = crate::ribbon::testing::find(&mut rt, &format!("hallazgo-{last}"))
             .expect("the chosen finding is listed");
         let (_, first_y) = crate::ribbon::testing::find(&mut rt, "hallazgo-0")
@@ -921,20 +923,6 @@ mod tests {
             chosen_y < first_y,
             "chosen at {chosen_y}, first of the report at {first_y}"
         );
-    }
-
-    #[test]
-    fn the_tag_goes_over_the_ring_when_asked() {
-        let tag_y = |above: bool| {
-            let (rt, _) = at_last_failure(above);
-            let (_, ring) = rt.find("marca-hallazgo").expect("ring");
-            let (_, tag) = rt.find("marca-hallazgo-texto").expect("tag");
-            (ring, tag)
-        };
-        let (ring, under) = tag_y(false);
-        assert!(under > ring, "the tag goes under the ring by default");
-        let (ring, over) = tag_y(true);
-        assert!(over < ring, "--rotulo arriba lays it over the ring");
     }
 
     #[test]

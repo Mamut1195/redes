@@ -282,7 +282,11 @@ impl State {
             legible: Vec::new(),
         };
         self.cam.viewport = self.viewport;
-        if !frame(&mut self.cam, &shot) {
+        if !frame(
+            &mut self.cam,
+            &shot,
+            crate::view_room::clear_area(self.viewport),
+        ) {
             return false;
         }
         self.fitted = true;

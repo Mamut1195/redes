@@ -4818,7 +4818,7 @@ $mutaciones = @(
     @{
         Nombre = "revision-distancia-sin-ajustar"
         Archivo = "crates/redes-app/src/review_view.rs"
-        Patron = 'view\.distance = fitting_distance\(&view, &points, eye_over\(&view, ground\)\);'
+        Patron = 'view\.distance = fitting_distance\(&view, points, closest, clear, centred\);'
         Reemplazo = 'view.distance = MAX_DISTANCE_M;'
         Prueba = "every_object_of_the_chain_has_a_finite_view_that_shows_it"
         Paquete = "redes-app"
@@ -4980,7 +4980,7 @@ $mutaciones = @(
     @{
         Nombre = "corte-tramo-entero"
         Archivo = "crates/redes-app/src/section_view.rs"
-        Patron = '\.is_some_and\(\|shot\| crate::review_view::frame\(&mut self\.cam, &shot\)\);'
+        Patron = '\.is_some_and\(\|shot\| crate::review_view::frame\(&mut self\.cam, &shot, clear\)\);'
         Reemplazo = '.is_some_and(|_| false);'
         Prueba = "the_section_along_a_link_frames_its_end_up_close"
         Paquete = "redes-app"
@@ -6517,7 +6517,7 @@ $mutaciones = @(
     @{
         Nombre = "etiqueta-dentro-del-lienzo"
         Archivo = "crates/redes-app/src/main.rs"
-        Patron = 'let x = if right \+ size\[0\] <= canvas\[0\] \{'
+        Patron = 'let x = if right \+ size\[0\] <= right_edge \{'
         Reemplazo = 'let x = if true {'
         Paquete = "redes-app"
         Prueba = "a_label_by_the_edge_of_the_canvas_stays_whole_beside_its_object"
@@ -6526,7 +6526,7 @@ $mutaciones = @(
     @{
         Nombre = "etiqueta-de-objeto-fuera-del-lienzo"
         Archivo = "crates/redes-app/src/main.rs"
-        Patron = 'if !\(0\.0\.\.=canvas\[0\]\)\.contains\(&anchor\[0\]\) \|\| !\(0\.0\.\.=canvas\[1\]\)\.contains\(&anchor\[1\]\) \{'
+        Patron = 'if !view_room::is_clear\(anchor, clear\) \{'
         Reemplazo = 'if false {'
         Paquete = "redes-app"
         Prueba = "a_label_by_the_edge_of_the_canvas_stays_whole_beside_its_object"
@@ -6718,8 +6718,8 @@ $mutaciones = @(
     @{
         Nombre = "arbol-no-revela"
         Archivo = "crates/redes-app/src/network_tree.rs"
-        Patron = '                self\.tree\.model\.reveal\(&code, tx\);'
-        Reemplazo = '                let _ = (&code, &tx);'
+        Patron = '            Some\(code\) => self\.reveal_in_tree\(&code\),'
+        Reemplazo = '            Some(_) => {}'
         Paquete = "redes-app"
         Prueba = "the_selection_goes_from_the_tree_to_the_view_and_back"
         Que = "lo seleccionado en la vista no se revela en el arbol (F18-15)"
@@ -6813,6 +6813,132 @@ $mutaciones = @(
         Paquete = "redes-app"
         Prueba = "a_long_notice_leaves_the_review_state_in_the_status_bar"
         Que = "la barra escribe la ruta entera del acta y deja fuera el estado de la revision (F18-02f)"
+    },
+    @{
+        Nombre = "arbol-revela-al-fondo"
+        Archivo = "crates/redes-app/src/network_tree.rs"
+        Patron = 'if object < network \+ fit \{'
+        Reemplazo = 'if false {'
+        Paquete = "redes-app"
+        Prueba = "the_reveal_shows_the_network_then_the_family_then_the_object_in_the_middle"
+        Que = "al revelar un objeto su red y su familia quedan fuera del arbol (F18-15b)"
+    },
+    @{
+        Nombre = "arbol-revela-sin-centrar"
+        Archivo = "crates/redes-app/src/network_tree.rs"
+        Patron = 'object - \(fit - 1\) / 2'
+        Reemplazo = 'object'
+        Paquete = "redes-app"
+        Prueba = "the_reveal_shows_the_network_then_the_family_then_the_object_in_the_middle"
+        Que = "un objeto lejos de su familia se revela en la ultima fila y no en el medio (F18-15b)"
+    },
+    @{
+        Nombre = "libre-bajo-la-barra"
+        Archivo = "crates/redes-app/src/view_room.rs"
+        Patron = '\(GLASS_BAND, h - GLASS_BAND\)'
+        Reemplazo = '(0.0, h)'
+        Paquete = "redes-app"
+        Prueba = "the_clear_area_leaves_out_the_bar_and_the_card"
+        Que = "lo libre de la vista incluye la franja de la barra de vidrio (F18-16b)"
+    },
+    @{
+        Nombre = "libre-bajo-la-tarjeta"
+        Archivo = "crates/redes-app/src/view_room.rs"
+        Patron = 'let right = CARD_BAND;'
+        Reemplazo = 'let right = 0.0;'
+        Paquete = "redes-app"
+        Prueba = "the_clear_area_leaves_out_the_bar_and_the_card"
+        Que = "lo libre de la vista incluye lo que tapa la tarjeta del inspector (F18-16b)"
+    },
+    @{
+        Nombre = "revision-sin-mirar-mas-bajo"
+        Archivo = "crates/redes-app/src/review_view.rs"
+        Patron = 'if again\.as_ref\(\)\.map\(\|a\| a\.0\) > best\.as_ref\(\)\.map\(\|b\| b\.0\) \{'
+        Reemplazo = 'if false {'
+        Paquete = "redes-app"
+        Prueba = "a_framed_link_reads_as_a_tube_and_not_a_line"
+        Que = "un tubo largo que la barra deja fino no se mira desde mas abajo (F18-16b)"
+    },
+    @{
+        Nombre = "arbol-sin-ruta-fijada"
+        Archivo = "crates/redes-app/src/network_tree.rs"
+        Patron = 'self\.tree\.pinned = \(top > family_row\)'
+        Reemplazo = 'self.tree.pinned = (top > usize::MAX)'
+        Paquete = "redes-app"
+        Prueba = "a_revealed_object_keeps_its_family_in_view"
+        Que = "un objeto revelado lejos de su familia queda sin su red ni su familia a la vista (F18-15b)"
+    },
+    @{
+        Nombre = "hallazgo-al-centro-del-lienzo"
+        Archivo = "crates/redes-app/src/validacion.rs"
+        Patron = 'self\.cam = moved\(&base, step\);'
+        Reemplazo = 'let _ = (&base, step);'
+        Paquete = "redes-app"
+        Prueba = "validar_y_navegar_a_un_hallazgo"
+        Que = "el viaje a un hallazgo deja el anillo al centro del lienzo, bajo la barra (F18-16b)"
+    },
+    @{
+        Nombre = "inspector-sin-hallazgo"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = '\.children\(finding_of\(s, &n\.code\)\.map\(finding_card\)\)'
+        Reemplazo = '.children(None::<El>)'
+        Paquete = "redes-app"
+        Prueba = "the_finding_is_a_card_on_top_of_the_inspector"
+        Que = "la tarjeta del hallazgo no sale en el inspector del objeto que incumple (F18-17)"
+    },
+    @{
+        Nombre = "inspector-sin-historial"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = '\.filter\(\|e\| about\(&e\.command\)\)'
+        Reemplazo = '.filter(|_| false)'
+        Paquete = "redes-app"
+        Prueba = "the_card_s_actions_go_to_the_journal_and_its_history"
+        Que = "el historial del objeto no dice lo que la revision hizo con el (F18-17)"
+    },
+    @{
+        Nombre = "inspector-pierde-atributos"
+        Archivo = "crates/redes-app/src/inspector.rs"
+        Patron = 'right = attribute_rows\(api::inspector::node_attributes\(&s\.project, n\), right\);'
+        Reemplazo = ''
+        Paquete = "redes-app"
+        Prueba = "the_card_keeps_everything_the_panel_showed"
+        Que = "la tarjeta pierde los atributos que mostraba el panel (F18-17)"
+    },
+    @{
+        Nombre = "perfil-no-sigue"
+        Archivo = "crates/redes-app/src/profile_strip.rs"
+        Patron = 'if current\.is_some\(\) \{'
+        Reemplazo = 'if true {'
+        Paquete = "redes-app"
+        Prueba = "the_profile_of_the_selection_is_always_under_the_view"
+        Que = "el perfil no sigue a la seleccion (F18-18)"
+    },
+    @{
+        Nombre = "perfil-clic-mudo"
+        Archivo = "crates/redes-app/src/profile_strip.rs"
+        Patron = '\.on_press\(move \|s: &mut State\| s\.choose_search_result\(&code\)\)'
+        Reemplazo = '.on_press(move |_: &mut State| { let _ = &code; })'
+        Paquete = "redes-app"
+        Prueba = "a_click_on_the_profile_selects"
+        Que = "un clic en el perfil no selecciona (F18-18)"
+    },
+    @{
+        Nombre = "perfil-sin-hallazgos"
+        Archivo = "crates/redes-app/src/profile_strip.rs"
+        Patron = 'let failing = crate::network_tree::failing_codes\(s\);'
+        Reemplazo = 'let failing = std::collections::HashSet::<String>::new();'
+        Paquete = "redes-app"
+        Prueba = "the_findings_are_marked_in_the_profile"
+        Que = "el perfil no marca lo que la validacion encontro incumpliendo (F18-18)"
+    },
+    @{
+        Nombre = "perfil-plegado-ocupa"
+        Archivo = "crates/redes-app/src/profile_strip.rs"
+        Patron = 'if self\.folded \{ FOLDED_H \} else \{ OPEN_H \}'
+        Reemplazo = 'OPEN_H'
+        Paquete = "redes-app"
+        Prueba = "the_profile_folds_and_the_view_grows"
+        Que = "plegado, el perfil sigue ocupando su alto y la vista no crece (F18-18)"
     }
 )
 
