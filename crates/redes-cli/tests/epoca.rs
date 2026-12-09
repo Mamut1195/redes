@@ -182,7 +182,7 @@ fn the_epoch_is_declared_once_and_is_a_decimal_year() {
 /// keeps `fuentes[].epoca` without `--epoca`; with two epochs it carries none.
 #[test]
 fn the_round_trip_through_the_own_dxf_keeps_the_epoch() {
-    let d = tempdir("dxf");
+    let d = scratch_dir("dxf");
     let p = new_project(&d);
     let (code, j) = import(&p, "plan", &write_plan(&d, Some(2016.43)), &[], &d);
     assert_eq!(code, 0, "{j}");
