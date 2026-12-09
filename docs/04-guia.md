@@ -292,8 +292,8 @@ debajo, familia · red, el código grande con el chip de su estado y el subtipo;
 y **Observar**, que van al journal, y **Reabrir**; justo debajo, como en el prototipo, la
 **Geometría** con las cifras tabulares y la unidad en gris, latitud y longitud incluidas (con «°»
 aparte, F18-17b, F18-17c), donde cada medida de un nodo dice de dónde sale: «Altura tapa − solera»
-(o «terreno − solera» sin tapa) son sus cotas, y un nodo con pieza de biblioteca suma «Caja de la
-pieza horneada», largo × ancho × alto medidos en su `.glb`, que no tiene por qué coincidir con las
+(o «terreno − solera» sin tapa) son sus cotas, y un nodo con pieza de biblioteca suma «Pieza
+horneada», largo × ancho × alto medidos en su `.glb`, que no tiene por qué coincidir con las
 cotas (F20-07c, D91 c); y después lo de siempre (observaciones con su campo, ficha, despiece, catálogo, pieza horneada, datos
 importados, atributos), con la **Procedencia** (los archivos leídos y lo que el origen no trajo) y el
 **Historial** de revisión del objeto (qué, cuándo y quién, D2) al final; lo que no cabe se

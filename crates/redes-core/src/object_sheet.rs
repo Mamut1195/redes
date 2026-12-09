@@ -126,9 +126,9 @@ fn piece_box_row(piece: &Entrada) -> Option<SheetRow> {
     }
     let baked = piece.extras.contains_key(&format!("{EXTRAS_PREFIX}clave"));
     let label = if baked {
-        "Caja de la pieza horneada"
+        "Pieza horneada"
     } else {
-        "Caja de la pieza de biblioteca"
+        "Pieza de biblioteca"
     };
     Some(SheetRow {
         key: "caja_pieza".into(),
@@ -618,14 +618,14 @@ mod tests {
         let elevations = unit.cota_tapa().unwrap() - unit.cota_solera().unwrap();
         assert_eq!(rows[0].value_text(), format!("{elevations:.2} m"));
         assert_eq!(rows[0].source.as_deref(), Some(FROM_DESIGN_ELEVATIONS));
-        assert_eq!(rows[1].label, "Caja de la pieza horneada");
+        assert_eq!(rows[1].label, "Pieza horneada");
         assert_eq!(rows[1].value_text(), "5.80 × 1.60 × 2.45 m");
         assert_eq!(rows[1].source.as_deref(), Some(FROM_PIECE_MESH));
         let mut own = baked_piece([1.2, 1.2, 2.0]);
         own.extras.clear();
         assert_eq!(
             node_measures(unit, Some(&own))[1].label,
-            "Caja de la pieza de biblioteca"
+            "Pieza de biblioteca"
         );
     }
 
