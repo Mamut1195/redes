@@ -1743,7 +1743,7 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/families/registry_file.rs"
         Patron = 'Some\(k\) => lookup\(Access::from_key\(k\), &at, "acceso", k\)\?,'
         Reemplazo = 'Some(_) => Access::Editable,'
-        Prueba = "the_embedded_registry_loads_with_its_46_families_and_312_subtypes"
+        Prueba = "the_embedded_registry_loads_with_its_46_families_and_315_subtypes"
         Paquete = "redes-core"
         Que = "perder el acceso derivado de un atributo del registro (F15-03)"
     },
@@ -6640,7 +6640,13 @@ for ($indice = 0; $indice -lt $mutaciones.Count; $indice++) {
         $paquete = "redes-core"
         if ($m.Paquete) { $paquete = $m.Paquete }
         $salida = (& cargo test -p $paquete @destino $m.Prueba 2>&1 | Out-String)
-        if ($salida -match "test result: ok") {
+        # Un filtro que no casa con ninguna prueba también da "test result: ok. 0 passed": pasó
+        # con `registro-acceso-siempre-editable` cuando RD-M9 renombró su prueba (F15-03).
+        if ($salida -match "test result: ok" -and $salida -notmatch "running [1-9]") {
+            Write-Host "   NINGUNA PRUEBA casa con el filtro '$($m.Prueba)': renombrada o borrada" -ForegroundColor Red
+            $sobrevivieron += "$($m.Nombre) (no aplicable: ninguna prueba casa con '$($m.Prueba)')"
+        }
+        elseif ($salida -match "test result: ok") {
             Write-Host "   SOBREVIVIO: la suite pasa con el codigo roto ($($m.Prueba))" -ForegroundColor Red
             $sobrevivieron += $m.Nombre
         }
