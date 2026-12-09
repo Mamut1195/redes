@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 
+use super::bend_angle::BEND_ANGLE_TOLERANCE;
 use super::ground::GROUND_TOLERANCE;
 use super::{Hallazgo, ReglasValidacion, categoria, rango_de};
 use crate::families::Category;
@@ -24,6 +25,9 @@ pub const NO_POSITION_TOLERANCE: &str =
 /// The cover-against-ground tolerance has no reference value either (D62).
 pub const NO_GROUND_TOLERANCE: &str =
     "sin umbral: falta `tapa_terreno_tolerancia_m` en las reglas (no tiene valor de referencia)";
+
+/// Nor has the bend angle tolerance (D83).
+pub const NO_BEND_ANGLE_TOLERANCE: &str = "sin umbral: falta `codo_angulo_tolerancia_grados` en las reglas (no tiene valor de referencia)";
 
 const POSITION_TOLERANCE: &str = "tolerancia_posicion_m";
 
@@ -53,6 +57,11 @@ impl ThresholdSources {
                         && rules.tapa_terreno_tolerancia_m.is_none() =>
                     {
                         NO_GROUND_TOLERANCE.to_string()
+                    }
+                    None if key == BEND_ANGLE_TOLERANCE
+                        && rules.codo_angulo_tolerancia_grados.is_none() =>
+                    {
+                        NO_BEND_ANGLE_TOLERANCE.to_string()
                     }
                     None if mine.get(&key) == reference.get(&key) => REDES_REFERENCE.to_string(),
                     None => UNDECLARED_PROJECT_THRESHOLD.to_string(),
@@ -117,6 +126,7 @@ fn threshold_keys(p: &Project, finding: &Hallazgo) -> Vec<String> {
         },
         "profundidad_pozo" => vec!["profundidad_max_pozo_m".into()],
         "tapa_terreno" => vec![GROUND_TOLERANCE.into()],
+        "angulo_codo" => vec![BEND_ANGLE_TOLERANCE.into()],
         "separacion" => vec![
             "separacion_horizontal_min_m".into(),
             "separacion_vertical_min_m".into(),
@@ -143,6 +153,10 @@ mod tests {
         assert_eq!(sources.by_key["profundidad_max_pozo_m"], REDES_REFERENCE);
         assert_eq!(sources.by_key[POSITION_TOLERANCE], NO_POSITION_TOLERANCE);
         assert_eq!(sources.by_key[GROUND_TOLERANCE], NO_GROUND_TOLERANCE);
+        assert_eq!(
+            sources.by_key[BEND_ANGLE_TOLERANCE],
+            NO_BEND_ANGLE_TOLERANCE
+        );
 
         rules.profundidad_max_pozo_m = 8.0;
         rules.tolerancia_posicion_m = Some(0.05);

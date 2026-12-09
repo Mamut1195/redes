@@ -177,3 +177,42 @@ fn the_epoch_is_declared_once_and_is_a_decimal_year() {
     let (_, schema) = run(&["esquema"], &d);
     assert!(schema.to_string().contains("W_EPOCA_DISTINTA"));
 }
+
+/// RD-T10b: the project's own DXF carries the epoch its deliveries agree on, so the round trip
+/// keeps `fuentes[].epoca` without `--epoca`; with two epochs it carries none.
+#[test]
+fn the_round_trip_through_the_own_dxf_keeps_the_epoch() {
+    let d = tempdir("dxf");
+    let p = new_project(&d);
+    let (code, j) = import(&p, "plan", &write_plan(&d, Some(2016.43)), &[], &d);
+    assert_eq!(code, 0, "{j}");
+    let dxf = d.join("ida.dxf");
+    let dxf_arg = dxf.to_str().unwrap();
+    let (code, j) = run(&["-p", &p, "exportar", "dxf", "--salida", dxf_arg], &d);
+    assert_eq!(code, 0, "{j}");
+    assert!(
+        std::fs::read_to_string(&dxf)
+            .unwrap()
+            .contains("REDES|1|EPOCA|2016.43")
+    );
+
+    let back_dir = d.join("vuelta");
+    std::fs::create_dir_all(&back_dir).unwrap();
+    let back = new_project(&back_dir);
+    let (code, j) = import(&back, "dxf", &dxf, &[], &d);
+    assert_eq!(code, 0, "{j}");
+    assert_eq!(saved_epochs(&back), vec![json!(2016.43)]);
+    let (code, j) = import(&back, "dxf", &dxf, &["--epoca", "2020"], &d);
+    assert_ne!(code, 0, "the file and the command line disagree: {j}");
+    assert_eq!(j["error"]["code"], "E_CRS", "{j}");
+
+    let other = write_survey(&d, "otra", Some(2021.5));
+    assert_eq!(import(&p, "topografia", &other, &[], &d).0, 0);
+    let (code, j) = run(&["-p", &p, "exportar", "dxf", "--salida", dxf_arg], &d);
+    assert_eq!(code, 0, "{j}");
+    assert!(
+        !std::fs::read_to_string(&dxf)
+            .unwrap()
+            .contains("REDES|1|EPOCA|")
+    );
+}

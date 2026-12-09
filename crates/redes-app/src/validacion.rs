@@ -455,6 +455,29 @@ pub fn seccion(s: &State) -> El {
         } else {
             h.mensaje.clone()
         };
+        let mut lines = col().gap(1.0).grow(1.0).min_w(0.0).child(
+            text(message)
+                .font(type_::LABEL)
+                .color(if elegido { INK } else { DIM })
+                .wrap()
+                .max_lines(3),
+        );
+        if let Some(chainage) = chainage_line(h) {
+            lines = lines.child(
+                text(chainage)
+                    .key(format!("hallazgo-{i}-abscisa"))
+                    .font(type_::LABEL)
+                    .color(if elegido { INK } else { DIM }),
+            );
+        }
+        lines = lines.child(
+            text(threshold_line(h))
+                .key(format!("hallazgo-{i}-fuente"))
+                .font(type_::LABEL)
+                .color(DIM)
+                .wrap()
+                .max_lines(2),
+        );
         c = c.child(
             row()
                 .key(format!("hallazgo-{i}"))
@@ -469,27 +492,7 @@ pub fn seccion(s: &State) -> El {
                 })
                 .cursor(rune::Cursor::Pointer)
                 .child(text(g).font(type_::LABEL).color(color))
-                .child(
-                    col()
-                        .gap(1.0)
-                        .grow(1.0)
-                        .min_w(0.0)
-                        .child(
-                            text(message)
-                                .font(type_::LABEL)
-                                .color(if elegido { INK } else { DIM })
-                                .wrap()
-                                .max_lines(3),
-                        )
-                        .child(
-                            text(threshold_line(h))
-                                .key(format!("hallazgo-{i}-fuente"))
-                                .font(type_::LABEL)
-                                .color(DIM)
-                                .wrap()
-                                .max_lines(2),
-                        ),
-                )
+                .child(lines)
                 .on_press(move |s: &mut State| s.ir_a_hallazgo(i)),
         );
     }
@@ -504,6 +507,16 @@ pub fn seccion(s: &State) -> El {
         );
     }
     c.child(el().h(4.0))
+}
+
+/// The chainage along its pipe where a finding falls (RD-I4, RD-I4c), on a line of its own so a
+/// long message that wraps does not hide it.
+fn chainage_line(h: &Hallazgo) -> Option<String> {
+    let chainage = h.abscisa.filter(|a| a.is_finite())?;
+    Some(match h.objetos.first() {
+        Some(pipe) => format!("abscisa {chainage:.2} m de {pipe}"),
+        None => format!("abscisa {chainage:.2} m"),
+    })
 }
 
 /// Where the finding's threshold comes from (D28): read as a norm otherwise.
@@ -776,6 +789,37 @@ mod tests {
             abscisa: None,
             threshold_source: String::new(),
         }
+    }
+
+    /// RD-I4c: a finding along a pipe shows its chainage on a line of its own in the panel.
+    #[test]
+    fn a_finding_along_a_pipe_shows_its_chainage_apart() {
+        let mut cover = finding("recubrimiento", Severidad::Aviso, "TB-01");
+        cover.abscisa = Some(10.374);
+        assert_eq!(
+            chainage_line(&cover).as_deref(),
+            Some("abscisa 10.37 m de TB-01")
+        );
+        let manhole = finding("profundidad_pozo", Severidad::Aviso, "PZ-01");
+        assert_eq!(chainage_line(&manhole), None);
+
+        let mut st = State::new();
+        st.validacion.informe = Some(Informe {
+            hallazgos: vec![manhole, cover],
+            resumen: Vec::new(),
+        });
+        let mut rt = Runtime::new(
+            st,
+            view,
+            (1280.0, 1100.0),
+            Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        rt.frame(0.0);
+        assert!(rt.find("hallazgo-1-abscisa").is_some());
+        assert!(rt.find("hallazgo-0-abscisa").is_none());
     }
 
     #[test]

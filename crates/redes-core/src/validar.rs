@@ -24,15 +24,17 @@ use crate::routing::Verdict;
 use crate::topology::{Topology, es_a_presion};
 use crate::zone::Member;
 
+mod bend_angle;
 mod ground;
 mod integrity;
 mod outlet;
 mod threshold_source;
+pub use bend_angle::BEND_ANGLE_TOLERANCE;
 pub use ground::{GROUND_TOLERANCE, NO_REFERENCE_SURFACE};
 pub use integrity::FREE_END;
 pub use threshold_source::{
-    CATALOGUE_LIMIT, GEOMETRIC_RULE, NO_GROUND_TOLERANCE, NO_POSITION_TOLERANCE, REDES_REFERENCE,
-    UNDECLARED_PROJECT_THRESHOLD, rules_file_label,
+    CATALOGUE_LIMIT, GEOMETRIC_RULE, NO_BEND_ANGLE_TOLERANCE, NO_GROUND_TOLERANCE,
+    NO_POSITION_TOLERANCE, REDES_REFERENCE, UNDECLARED_PROJECT_THRESHOLD, rules_file_label,
 };
 
 /// Reglas, en el orden en que se informan: `(clave, descripción)`.
@@ -86,6 +88,10 @@ pub const REGLAS: &[(&str, &str)] = &[
     (
         "cambio_direccion",
         "cambio de dirección en planta o de pendiente que el catálogo del tramo no cubre: radio de curvatura (flexible), codo o deflexión de junta (rígido); en vértices, accesorios y válvulas",
+    ),
+    (
+        "angulo_codo",
+        "codo cuyo `angulo` declarado se aparta de la desviación en planta de sus dos tramos más que la tolerancia del usuario (se dibuja el declarado)",
     ),
     (
         "zona_catalogo_doble",
@@ -256,6 +262,9 @@ pub fn validar(p: &Project, reglas: &ReglasValidacion, solo: Option<&[&str]>) ->
     }
     if activa("cambio_direccion") {
         change_of_direction(p, &mut cx);
+    }
+    if activa("angulo_codo") {
+        bend_angle::bend_angle(p, reglas.codo_angulo_tolerancia_grados, &mut cx);
     }
     if activa("zona_catalogo_doble") {
         zone_catalogue_overlap(p, &mut cx);

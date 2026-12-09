@@ -421,7 +421,11 @@ Una entrega con otra época que otra del proyecto **entra** con `W_EPOCA_DISTINT
 época distinta, con sus archivos): Redes no traslada coordenadas entre épocas (no tiene el modelo
 de velocidades), así que las lleva a la misma época quien hizo la entrega, si a la escala del
 proyecto importa. Una entrega sin época no se compara. Archivo y `--epoca` distintos, o una época
-fuera de 1900–2200, dan `E_CRS`.
+fuera de 1900–2200, dan `E_CRS`. El DXF propio la lleva en `REDES_INFO` (`REDES|1|EPOCA|2016.43`)
+cuando todas las entregas que declaran época coinciden, así que la ida y vuelta no la pide; con dos
+épocas distintas no escribe ninguna (RD-T10b, D83). Una nube LAS la declara si su WKT 2 es
+`COORDINATEMETADATA[<crs>,EPOCH[2016.43]]`; el `FRAMEEPOCH` de un datum dinámico no es la época de
+las coordenadas y no se lee.
 
 ```powershell
 redes -p norte.redes importar plan --archivo catastro-psad56.json --crs EPSG:24877 --transformacion EPSG:3990
@@ -955,6 +959,7 @@ con un campo que no existe (`E_FMT_CAMPO`) o con un umbral sin sentido (`E_FMT_P
 | `tramo_huerfano` | tramo con un extremo inexistente o borrado (grave) | — |
 | `nodo_aislado` | nodo de red sin tramos ni enlaces | — |
 | `longitud` | longitud declarada contra la medida en planta o 3D (la más próxima); la 3D solo si las cotas del tramo son dato (D30): sin cotas o con vértices interpolados se compara solo con la de planta y el hallazgo dice por qué. Se lee de `datos.longitud_origen` (la que escribe la skill de ingesta), si no de `attrs.longitud` o `datos.longitud`; un dato en otra unidad que m no se convierte: «no evaluable (falta longitud declarada en m)» | máx(0,5 m; 1 %) |
+| `angulo_codo` | `angulo` declarado de un codo − desviación en planta de sus dos tramos (180° − el ángulo entre ellos), en valor absoluto, mayor que la tolerancia; `medido` lleva el signo. Se dibuja el declarado (D45 a): no se corrige nada. Un codo sin `angulo` no se evalúa; con `angulo` y sin dos tramos con dirección en planta → `no_evaluable` (RD-I7d, D83) | `codo_angulo_tolerancia_grados` (sin referencia) |
 | `cambio_direccion` | cambio de dirección en planta (vértice de un tramo o accesorio con dos tramos) que el catálogo del tramo (tramo → zona → red) no cubre: en un sistema `flexible`, radio dibujado < radio mínimo de curvatura; en uno `rigido`, giro > deflexión de junta sin codo del catálogo a ese ángulo (F20-00d). Un giro que no casa con un codo del catálogo se acepta si la diferencia con el codo de ángulo más próximo cabe en la deflexión de junta de sus tramos: sale como `informativo`, no como incumplimiento (47° con codo de 45° y 2° de junta) | el del catálogo |
 | `zona_catalogo_doble` | tramo o accesorio en dos zonas que tienen catálogo del mismo material de su red (F20-00f) | — |
 | `zona_borde` | tramo que cruza el borde de una zona de polígono con parte del trazado dentro; ubicación en el cruce (F20-00f) | — |
@@ -973,7 +978,8 @@ entrega, así que sin ella `extremo_suelto`, `duplicado` (por posición), `pieza
 `cruce_sin_nodo` dan **un** `no_evaluable` cada una para todo el proyecto (sin objeto) en lugar de
 suponerla. Lo mismo `tapa_terreno_tolerancia_m` (F18-07, D62): la precisión del TIN y del
 levantamiento la deciden, así que sin ella `tapa_terreno` da un `no_evaluable` para todo el
-proyecto. Sin superficie de referencia (proyecto sin terreno, o con varias y ninguna elegida)
+proyecto; y `codo_angulo_tolerancia_grados` (RD-I7d, D83), que depende de cómo se dibujó la
+entrega: sin ella `angulo_codo` da un `no_evaluable` para todo el proyecto. Sin superficie de referencia (proyecto sin terreno, o con varias y ninguna elegida)
 `tapa_terreno` y `fuera_terreno` dan también un único `no_evaluable` («superficie de referencia
 (TIN) en el proyecto»). Ninguna corrige nada: la cota declarada queda como vino. Con
 `--guardar` se guardan en el campo `reglas_validacion` del proyecto (los `.redes` anteriores, sin
@@ -993,7 +999,9 @@ y `fuente_umbral` (D28, RD-I8): «referencia de Redes, no norma» si el umbral e
 del proyecto sin fuente declarada» si el proyecto guarda otro valor sin archivo; «sin umbral
 ajustable: comparación geométrica entre datos» en las reglas que comparan dos datos entre sí
 (`contrapendiente`, `salida_sobre_llegada`…) y «catálogo del fabricante asignado al tramo (D22)» en
-`cambio_direccion`. El panel **Validación** lo muestra bajo cada hallazgo («umbral: …»);
+`cambio_direccion`. El panel **Validación** lo muestra bajo cada hallazgo («umbral: …»), y el
+hallazgo que cae a lo largo de un tramo lleva además su abscisa en una línea aparte («abscisa
+10.37 m de TB-01», RD-I4c), para que un mensaje largo no la corte;
 `resumen` da por regla los `evaluados`, `incumplen`, `no_evaluables` e `informativos`. Un hallazgo
 `informativo` no es un incumplimiento: la regla se cumple, pero de un modo que conviene saber. La separación busca los pares cercanos
 con una rejilla (no compara todos los tramos entre sí).
@@ -1006,7 +1014,10 @@ y en la vista GPU: se ve aunque el tubo esté enterrado o dentro de otra pieza; 
 `--scene validar` captura el primer incumplimiento, a escala real (sin exageración vertical), y lo
 eligen `--objeto TB-01` y `--regla cruce_sin_nodo`; `--vista planta|perfil` (por defecto oblicua)
 pone la cámara encima o al costado del tubo y `--distancia 25` la aleja o acerca (m); `--azimut` y `--elevacion` (grados) giran la cámara alrededor del hallazgo y `--rotulo arriba` pone el texto sobre el anillo. El hallazgo elegido (en la captura o con un clic) encabeza la lista del panel, resaltado. Con
-`--rayos-x` se ve lo enterrado con el pintor. La lista es la de la última pulsación: tras editar, vuelva a validar. Captura:
+`--rayos-x` se ve lo enterrado con el pintor, y `--sin-terreno` lo deja ver también en la vista GPU.
+`--distancia`, `--azimut` y `--elevacion` mandan también sobre la cámara de la escena `corte` y
+sobre la vista de revisión de `--seleccion` (RD-I7e, D83 d): la captura se dibuja a la distancia
+pedida. La lista es la de la última pulsación: tras editar, vuelva a validar. Captura:
 `cargo run -p redes-app -- --snap docs\img\validacion.png --scene validar`.
 
 ![Panel Validación sobre la demo La Esperanza](img/validacion.png)

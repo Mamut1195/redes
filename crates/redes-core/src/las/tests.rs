@@ -567,6 +567,29 @@ fn a_cloud_with_a_wkt2_compound_crs_gives_crs_and_vertical_datum() {
     );
 }
 
+/// RD-T10b: a WKT 2 `COORDINATEMETADATA` wraps the CRS and gives the coordinate epoch; the
+/// `FRAMEEPOCH` of a dynamic datum is not the coordinates' epoch.
+#[test]
+fn a_wkt2_coordinate_metadata_gives_the_crs_and_its_epoch() {
+    let wrapped = format!("COORDINATEMETADATA[{WKT2_COMPOUND},EPOCH[2016.43]]");
+    let (crs, epoch) = split_coordinate_metadata(&wrapped);
+    assert_eq!(crs, WKT2_COMPOUND);
+    assert_eq!(epoch, Some(2016.43));
+    assert_eq!(
+        split_coordinate_metadata(WKT2_COMPOUND),
+        (WKT2_COMPOUND, None)
+    );
+    let frame_only = r#"GEOGCRS["x",DYNAMIC[FRAMEEPOCH[2010]],ID["EPSG",4326]]"#;
+    assert_eq!(split_coordinate_metadata(frame_only).1, None);
+
+    let mut las = TestLas::new(4, 6, three_points());
+    las.vlr = Some((WKT_RECORD, wrapped.into_bytes()));
+    let cloud = read_bytes(&las.bytes(), &LasOptions::default()).unwrap();
+    assert_eq!(Crs::parse(&cloud.crs).unwrap().id, "EPSG:32717");
+    assert_eq!(cloud.vertical_datum, VerticalDatum::Egm2008);
+    assert_eq!(cloud.epoch, Some(2016.43));
+}
+
 /// The synthetic site: the cloud keeps exactly the ground returns that are not withheld, and
 /// none of them is a withheld one 30 m up, a roof or a low noise point.
 #[test]

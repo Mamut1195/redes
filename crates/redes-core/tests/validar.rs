@@ -981,6 +981,7 @@ fn una_red_correcta_no_tiene_incumplimientos() {
     let rules = ReglasValidacion {
         tolerancia_posicion_m: Some(0.01),
         tapa_terreno_tolerancia_m: Some(0.25),
+        codo_angulo_tolerancia_grados: Some(1.0),
         ..Default::default()
     };
     let i = validar(&p, &rules, None);
@@ -1054,4 +1055,129 @@ fn el_fixture_de_validacion_da_los_hallazgos_esperados() {
         h.ubicacion
             .is_none_or(|u| u[0] >= 758_000.0 && u[1] >= 9_796_000.0)
     }));
+}
+
+// --- ángulo del codo (RD-I7d) ----------------------------------------------------------------
+
+/// A bend CO-1 declaring `angulo` between two water pipes that turn the flow 60° in plan.
+fn bend_between_pipes_turning_60(declared_deg: f64) -> Project {
+    let mut p = Project::new("codo", "EPSG:32717");
+    let far = (
+        20.0 * 60f64.to_radians().cos(),
+        20.0 * 60f64.to_radians().sin(),
+    );
+    nodo(
+        &mut p,
+        "agua.hidrante",
+        "columna",
+        "HI-1",
+        -20.0,
+        0.0,
+        100.0,
+        101.0,
+    );
+    nodo(
+        &mut p,
+        "comun.accesorio",
+        "codo",
+        "CO-1",
+        0.0,
+        0.0,
+        100.0,
+        101.0,
+    );
+    nodo(
+        &mut p,
+        "agua.hidrante",
+        "columna",
+        "HI-2",
+        far.0,
+        far.1,
+        100.0,
+        101.0,
+    );
+    for (code, a, b) in [("TB-1", "HI-1", "CO-1"), ("TB-2", "CO-1", "HI-2")] {
+        tramo(
+            &mut p,
+            "agua.tuberia",
+            "distribucion_primaria",
+            code,
+            a,
+            b,
+            100.0,
+            100.0,
+            100,
+        );
+    }
+    node_mut(&mut p, "CO-1")
+        .attrs
+        .insert("angulo".into(), Value::Num(declared_deg));
+    p
+}
+
+fn with_bend_tolerance(deg: f64) -> ReglasValidacion {
+    ReglasValidacion {
+        codo_angulo_tolerancia_grados: Some(deg),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_45_degree_bend_between_pipes_turning_60_is_a_discrepancy_with_both_angles() {
+    let p = bend_between_pipes_turning_60(45.0);
+    let i = validar(&p, &with_bend_tolerance(2.0), Some(&["angulo_codo"]));
+    assert_eq!(cuenta(&i), (1, 1, 0), "{:#?}", i.hallazgos);
+    let h = &i.hallazgos[0];
+    assert_eq!(h.severidad, Severidad::Aviso);
+    assert_eq!(h.objetos, ["CO-1"]);
+    assert!((h.medido.unwrap() + 15.0).abs() < 1e-6, "{h:?}");
+    assert_eq!(h.umbral, Some(2.0));
+    assert!(
+        h.mensaje.contains("45.0°") && h.mensaje.contains("60.0°"),
+        "{}",
+        h.mensaje
+    );
+
+    let i = validar(&p, &with_bend_tolerance(15.0), Some(&["angulo_codo"]));
+    assert_eq!(
+        cuenta(&i),
+        (1, 0, 0),
+        "within the tolerance: {:#?}",
+        i.hallazgos
+    );
+    let agreeing = bend_between_pipes_turning_60(60.0);
+    let i = validar(&agreeing, &with_bend_tolerance(0.5), Some(&["angulo_codo"]));
+    assert_eq!(cuenta(&i), (1, 0, 0), "{:#?}", i.hallazgos);
+}
+
+#[test]
+fn the_bend_angle_rule_needs_the_users_tolerance_and_two_pipes() {
+    let p = bend_between_pipes_turning_60(45.0);
+    let i = corre(&p, "angulo_codo");
+    assert_eq!(cuenta(&i), (0, 0, 1), "{:#?}", i.hallazgos);
+    assert!(
+        i.hallazgos[0]
+            .falta
+            .as_deref()
+            .unwrap()
+            .contains("codo_angulo_tolerancia_grados")
+    );
+
+    let mut one_pipe = p.clone();
+    one_pipe.links.retain(|l| l.code != "TB-2");
+    let i = validar(&one_pipe, &with_bend_tolerance(2.0), Some(&["angulo_codo"]));
+    assert_eq!(cuenta(&i), (0, 0, 1), "{:#?}", i.hallazgos);
+
+    let mut undeclared = p;
+    node_mut(&mut undeclared, "CO-1").attrs.remove("angulo");
+    let i = validar(
+        &undeclared,
+        &with_bend_tolerance(2.0),
+        Some(&["angulo_codo"]),
+    );
+    assert_eq!(
+        cuenta(&i),
+        (0, 0, 0),
+        "nothing declared, nothing to compare"
+    );
 }

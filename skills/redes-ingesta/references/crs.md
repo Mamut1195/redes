@@ -22,6 +22,9 @@ Si otra entrega del proyecto declara otra época, la nueva entra con `W_EPOCA_DI
 traslada coordenadas entre épocas (la placa mueve el marco centímetros al año). Díselo al usuario;
 si a la escala de la obra importa, la entrega se lleva a la misma época en origen. Si no consta,
 no la escribas ni la supongas. Archivo y `--epoca` distintos, o fuera de 1900–2200 → `E_CRS`.
+El DXF que exportó Redes ya la trae (`REDES|1|EPOCA|…` en `REDES_INFO`) si el proyecto tenía una
+sola, y una nube LAS con WKT 2 `COORDINATEMETADATA[…,EPOCH[…]]` también: no repitas `--epoca`
+salvo que sea la misma (RD-T10b).
 
 `crs` admite:
 

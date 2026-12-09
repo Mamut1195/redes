@@ -47,6 +47,10 @@ pub struct ReglasValidacion {
     /// (m) (F18-07, D62). The TIN's own accuracy and the survey decide it, so there is no
     /// reference value: without it `tapa_terreno` is not evaluable.
     pub tapa_terreno_tolerancia_m: Option<f64>,
+    /// How far a bend's declared `angulo` may stand off the turn of its two pipes in plan
+    /// (degrees) (RD-I7d, D83). How the delivery was drawn decides it, so there is no reference
+    /// value: without it `angulo_codo` is not evaluable.
+    pub codo_angulo_tolerancia_grados: Option<f64>,
     /// The `--reglas` file each threshold came from, by key (D28). It is kept when the thresholds
     /// are saved in the project, so a later run still names the file; a key missing here is
     /// Redes' reference, or a project value with no declared source.
@@ -79,6 +83,7 @@ impl Default for ReglasValidacion {
             longitud_tolerancia_rel: 0.01,
             tolerancia_posicion_m: None,
             tapa_terreno_tolerancia_m: None,
+            codo_angulo_tolerancia_grados: None,
             sources: BTreeMap::new(),
         }
     }
@@ -109,6 +114,10 @@ impl ReglasValidacion {
             (
                 "tapa_terreno_tolerancia_m",
                 self.tapa_terreno_tolerancia_m.unwrap_or(0.0),
+            ),
+            (
+                "codo_angulo_tolerancia_grados",
+                self.codo_angulo_tolerancia_grados.unwrap_or(0.0),
             ),
         ];
         for (k, v) in escalares {

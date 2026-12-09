@@ -691,6 +691,14 @@ pub struct Project {
 }
 
 impl Project {
+    /// The coordinate epoch every delivery that declares one agrees on (RD-T10b); `None` when
+    /// none declares it or two disagree, since Redes never picks one of them (D38).
+    pub fn declared_epoch(&self) -> Option<f64> {
+        let mut epochs = self.fuentes.iter().filter_map(|f| f.epoch);
+        let first = epochs.next()?;
+        epochs.all(|e| e == first).then_some(first)
+    }
+
     pub fn new(name: &str, crs: &str) -> Project {
         Project {
             schema: format!("redes.project/{}", SCHEMA_VERSION),

@@ -467,6 +467,9 @@ pub fn dxf_text(p: &Project, scope: &ExportScope, extras: &DxfExtras) -> (String
         })
         .unwrap_or([0.0; 3]);
     d.info(crs_anchor, &format!("{CRS_INFO_PREFIX}{}", p.crs));
+    if let Some(epoch) = p.declared_epoch() {
+        d.info(crs_anchor, &format!("{EPOCH_INFO_PREFIX}{epoch}"));
+    }
     let written = DxfWritten {
         objects: nodos.len() + arcos.len(),
         contour_lines: None,
@@ -906,6 +909,10 @@ fn info_tramo(d: &mut Dibujo, link: &Link, node_code: impl Fn(crate::model::Elem
 /// Prefix of the drawing's CRS in `REDES_INFO` (F21-10): `importar dxf` reads it back, so the
 /// round trip never has to be told the CRS.
 pub const CRS_INFO_PREFIX: &str = "REDES|1|CRS|";
+
+/// Prefix of the coordinate epoch in `REDES_INFO` (RD-T10b), written when the project's deliveries
+/// agree on one: the round trip keeps `fuentes[].epoca` without `--epoca`.
+pub const EPOCH_INFO_PREFIX: &str = "REDES|1|EPOCA|";
 
 /// Prefix of a zone in `REDES_INFO` (F20-00f); the zone follows as its plan JSON, so a name or a
 /// coordinate comes back exactly as it left.

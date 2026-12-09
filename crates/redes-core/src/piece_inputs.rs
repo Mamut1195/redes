@@ -197,12 +197,7 @@ pub fn connected_pipes(p: &Project, n: &Node) -> ConnectedPipes {
     if !is_dn_sized(&n.family) {
         return ConnectedPipes::default();
     }
-    let legs: Vec<Leg> = p
-        .links
-        .iter()
-        .filter(|l| !l.deleted && (l.from == n.id || l.to == n.id) && l.from != l.to)
-        .map(|l| Leg::of(p, n, l))
-        .collect();
+    let legs = legs_of(p, n);
     ConnectedPipes {
         agreed_dn_mm: agreed_dn(&legs),
         deflection_deg: deflection_deg(&legs),
@@ -214,6 +209,34 @@ pub fn connected_pipes(p: &Project, n: &Node) -> ConnectedPipes {
             .map(|d| (d * 1000.0).round() as u32)
             .max(),
     }
+}
+
+/// A bend's declared `angulo` beside how far its two pipes turn the flow in plan (RD-I7d), in
+/// degrees, for `validar` to compare: the drawing keeps the declared one (D45 a).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BendAngles {
+    pub declared_deg: f64,
+    /// `None` unless exactly two pipes with a direction in plan reach the bend.
+    pub between_pipes_deg: Option<f64>,
+}
+
+/// [`BendAngles`] of a bend that declares its `angulo`; `None` for any other node.
+pub fn bend_angles(p: &Project, n: &Node) -> Option<BendAngles> {
+    if !is_bend(n) {
+        return None;
+    }
+    Some(BendAngles {
+        declared_deg: declared_deflection_deg(n)?,
+        between_pipes_deg: deflection(&legs_of(p, n)),
+    })
+}
+
+fn legs_of(p: &Project, n: &Node) -> Vec<Leg> {
+    p.links
+        .iter()
+        .filter(|l| !l.deleted && (l.from == n.id || l.to == n.id) && l.from != l.to)
+        .map(|l| Leg::of(p, n, l))
+        .collect()
 }
 
 /// One pipe as seen from the node it reaches.
@@ -286,13 +309,17 @@ fn cross(u: [f64; 2], v: [f64; 2]) -> f64 {
     u[0] * v[1] - u[1] * v[0]
 }
 
-fn deflection_deg(legs: &[Leg]) -> Option<u16> {
+fn deflection(legs: &[Leg]) -> Option<f64> {
     let [a, b] = legs else {
         return None;
     };
     let (u, v) = (a.direction?, b.direction?);
     let between = dot(u, v).clamp(-1.0, 1.0).acos().to_degrees();
-    Some((180.0 - between).round() as u16)
+    Some(180.0 - between)
+}
+
+fn deflection_deg(legs: &[Leg]) -> Option<u16> {
+    deflection(legs).map(|d| d.round() as u16)
 }
 
 /// How the piece of `parts.rs` turns so its legs lie along its pipes: a bend's first leg on its

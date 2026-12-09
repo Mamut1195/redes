@@ -64,10 +64,26 @@ pub(crate) fn select_requested_or_exit(s: &mut State) {
 pub(crate) fn select_requested(s: &mut State, args: &[String]) -> Result<(), String> {
     if let Some(code) = requested_selection(&s.project, args)? {
         s.frame_for_review(&code);
+        apply_requested_camera(s, args);
         s.sel = Some(code);
         s.rebuild();
     }
     Ok(())
+}
+
+/// `--distancia`, `--azimut` and `--elevacion` win over the camera a scene or the review view
+/// chose (RD-I7e): a capture that asks for 9.5 m is drawn at 9.5 m, not at the view's own.
+pub(crate) fn apply_requested_camera(s: &mut State, args: &[String]) {
+    let asked = validacion::Shot::from_args(args);
+    if let Some(distance) = asked.distance_m {
+        s.cam.distance = distance;
+    }
+    if let Some(azimuth) = asked.azimuth_deg {
+        s.cam.azimuth = azimuth;
+    }
+    if let Some(elevation) = asked.elevation_deg {
+        s.cam.elevation = elevation;
+    }
 }
 
 /// The code `--seleccion` names, if any, once it is known to be a node or a link of `p`.
@@ -192,6 +208,7 @@ fn cut_view(s: &mut State) {
     }
     s.cam.azimuth = -20.0;
     s.cam.elevation = 12.0;
+    apply_requested_camera(s, rune::extra_args());
     s.rebuild();
 }
 
@@ -277,6 +294,34 @@ mod tests {
         select_requested(&mut iso, &args(&["--snap", "x.png"])).unwrap();
         assert_eq!(iso.sel, chosen);
         assert_eq!(inspector_title(iso), chosen);
+    }
+
+    /// RD-I7e: the cut scene and a selection keep the distance and angles the capture asks for,
+    /// not the ones of their review view.
+    #[test]
+    fn a_capture_keeps_the_distance_and_angles_it_asks_for() {
+        let mut st = chain();
+        focus_on_scene_object(&mut st);
+        let code = st.sel.clone().unwrap();
+        let asked = args(&[
+            "--seleccion",
+            &code,
+            "--distancia",
+            "9.5",
+            "--azimut",
+            "-35",
+            "--elevacion",
+            "14",
+        ]);
+        select_requested(&mut st, &asked).unwrap();
+        assert_eq!(st.cam.distance, 9.5);
+        assert_eq!((st.cam.azimuth, st.cam.elevation), (-35.0, 14.0));
+
+        let mut cut = chain();
+        focus_on_scene_object(&mut cut);
+        let framed = cut.cam.distance;
+        apply_requested_camera(&mut cut, &args(&["--snap", "x.png"]));
+        assert_eq!(cut.cam.distance, framed, "nothing asked, nothing changed");
     }
 
     /// A code the project lacks, or a missing code, is an error that names the option: never a

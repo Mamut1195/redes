@@ -410,7 +410,7 @@ fn read_delivery(
                 name,
                 crs: cloud.crs,
                 transformation: String::new(),
-                epoch: None,
+                epoch: cloud.epoch,
                 vertical_datum: cloud.vertical_datum,
                 source: cloud.source,
                 points: cloud.points,

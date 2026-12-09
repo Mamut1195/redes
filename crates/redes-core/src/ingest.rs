@@ -2001,7 +2001,8 @@ fn import_dxf_into(
         .iter()
         .find_map(|t| t.strip_prefix(crate::export::CRS_INFO_PREFIX))
         .unwrap_or("");
-    let incoming = incoming_crs(p, crs_in_file, "", None, given, "el DXF")?;
+    let epoch_in_file = dxf_epoch(&textos)?;
+    let incoming = incoming_crs(p, crs_in_file, "", epoch_in_file, given, "el DXF")?;
     let mut rep = ImportReport {
         formato: "dxf".into(),
         reproyeccion: incoming.record(),
@@ -2029,6 +2030,23 @@ fn import_dxf_into(
         ..Default::default()
     });
     Ok(rep)
+}
+
+/// The coordinate epoch the drawing's `REDES_INFO` carries (RD-T10b); a value that is not a
+/// number is refused, never read as no epoch.
+fn dxf_epoch(textos: &[String]) -> Result<Option<f64>, RedesError> {
+    let Some(text) = textos
+        .iter()
+        .find_map(|t| t.strip_prefix(crate::export::EPOCH_INFO_PREFIX))
+    else {
+        return Ok(None);
+    };
+    text.trim().parse().map(Some).map_err(|_| {
+        redes_err!(
+            Crs,
+            "el DXF declara la época «{text}» en REDES_INFO; se espera un año decimal (p. ej. 2016.43)"
+        )
+    })
 }
 
 /// Contenido de los `TEXT` de la capa `REDES_INFO`.

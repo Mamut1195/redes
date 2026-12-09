@@ -61,6 +61,9 @@ pub struct LasCloud {
     /// `--crs`, unless the file declared the same CRS (then it is the file's).
     pub given: SourceCrs,
     pub vertical_datum: VerticalDatum,
+    /// The coordinate epoch of a WKT 2 `COORDINATEMETADATA[…,EPOCH[…]]` (RD-T10b); `None` when
+    /// the file does not say it.
+    pub epoch: Option<f64>,
     pub source: String,
     pub report: LasReport,
     pub warnings: Vec<String>,
@@ -456,6 +459,7 @@ fn geokey(keys: &[u16], id: u16) -> Option<u16> {
 struct Declared {
     crs: Option<String>,
     vertical_code: Option<u32>,
+    epoch: Option<f64>,
     origin: &'static str,
 }
 
@@ -463,10 +467,12 @@ fn declared(h: &Header, r: &Records) -> Declared {
     let wkt_first = h.global_encoding & WKT_BIT != 0 || h.format >= 6;
     let from_wkt = || {
         r.wkt.as_deref().map(|w| {
-            let (horizontal, vertical) = split_compound(w);
+            let (crs, epoch) = split_coordinate_metadata(w);
+            let (horizontal, vertical) = split_compound(crs);
             Declared {
                 crs: horizontal,
                 vertical_code: vertical,
+                epoch,
                 origin: "archivo (WKT)",
             }
         })
@@ -480,6 +486,7 @@ fn declared(h: &Header, r: &Records) -> Declared {
             Declared {
                 crs: projected.or(geographic).map(|c| format!("EPSG:{c}")),
                 vertical_code: geokey(k, VERTICAL_CS_KEY).map(u32::from),
+                epoch: None,
                 origin: "archivo (claves GeoTIFF)",
             }
         })
@@ -490,6 +497,33 @@ fn declared(h: &Header, r: &Records) -> Declared {
         from_keys().or_else(from_wkt)
     };
     found.unwrap_or_default()
+}
+
+const COORDINATE_METADATA: &str = "COORDINATEMETADATA";
+
+/// A WKT 2 `COORDINATEMETADATA[<crs>,EPOCH[<year>]]` (ISO 19162:2019), split into the CRS it
+/// wraps and its coordinate epoch; any other WKT is the CRS as it is, without an epoch. The
+/// `FRAMEEPOCH` of a dynamic datum is the frame's reference epoch, not the coordinates', and is
+/// not read (RD-T10b).
+fn split_coordinate_metadata(wkt: &str) -> (&str, Option<f64>) {
+    let trimmed = wkt.trim();
+    let upper = trimmed.to_ascii_uppercase();
+    if keyword_positions(&upper, COORDINATE_METADATA).first() != Some(&0) {
+        return (trimmed, None);
+    }
+    let Some(body) = bracketed(trimmed, 0) else {
+        return (trimmed, None);
+    };
+    let inner_start = COORDINATE_METADATA.len() + 1;
+    let inner = body[inner_start..body.len() - 1].trim_start();
+    let crs = bracketed(inner, 0).unwrap_or(inner);
+    let rest = &inner[crs.len()..];
+    let epoch = keyword_positions(&rest.to_ascii_uppercase(), "EPOCH")
+        .first()
+        .and_then(|&at| bracketed(rest, at))
+        .and_then(|node| node.get(node.find('[')? + 1..node.len() - 1))
+        .and_then(|value| value.trim().parse::<f64>().ok());
+    (crs, epoch)
 }
 
 const COMPOUND_KEYWORDS: [&str; 2] = ["COMPD_CS", "COMPOUNDCRS"];
@@ -910,6 +944,7 @@ fn read_cloud_body(
         crs,
         given,
         vertical_datum,
+        epoch: declared.epoch,
         source,
         report,
         warnings,

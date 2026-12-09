@@ -3657,8 +3657,8 @@ $mutaciones = @(
     @{
         Nombre = "codo-angulo-suplementario"
         Archivo = "crates/redes-core/src/piece_inputs.rs"
-        Patron = 'Some\(\(180\.0 - between\)\.round\(\) as u16\)'
-        Reemplazo = 'Some(between.round() as u16)'
+        Patron = 'Some\(180\.0 - between\)'
+        Reemplazo = 'Some(between)'
         Destino = "piezas_de_respaldo"
         Prueba = "a_fitting_without_dn_takes_the_dn_its_pipes_agree_on"
         Que = "tomar como desviacion del codo el angulo entre sus tramos (RD-I7, D45)"
@@ -6141,6 +6141,89 @@ $mutaciones = @(
         Paquete = "redes-app"
         Prueba = "the_cli_and_the_app_reimport_alike"
         Que = "deshacer una reimportacion solo por diferencias: quedan sus fuentes (F18-02)"
+    },
+    @{
+        Nombre = "epoca-dxf-sin-escribir"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = 'if let Some\(epoch\) = p\.declared_epoch\(\) \{'
+        Reemplazo = 'if let Some(epoch) = p.declared_epoch().filter(|_| false) {'
+        Paquete = "redes-cli"
+        Destino = "epoca"
+        Prueba = "the_round_trip_through_the_own_dxf_keeps_the_epoch"
+        Que = "no escribir la época en REDES_INFO: la ida y vuelta por DXF la pierde (RD-T10b)"
+    },
+    @{
+        Nombre = "epoca-dxf-sin-leer"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'let epoch_in_file = dxf_epoch\(&textos\)\?;'
+        Reemplazo = 'let epoch_in_file: Option<f64> = None;'
+        Paquete = "redes-cli"
+        Destino = "epoca"
+        Prueba = "the_round_trip_through_the_own_dxf_keeps_the_epoch"
+        Que = "no leer la época de REDES_INFO al importar el DXF propio (RD-T10b)"
+    },
+    @{
+        Nombre = "epoca-mezclada-elige-una"
+        Archivo = "crates/redes-core/src/model.rs"
+        Patron = 'epochs\.all\(\|e\| e == first\)\.then_some\(first\)'
+        Reemplazo = 'Some(first)'
+        Paquete = "redes-cli"
+        Destino = "epoca"
+        Prueba = "the_round_trip_through_the_own_dxf_keeps_the_epoch"
+        Que = "escribir en el DXF la época de la primera entrega aunque otra declare otra (RD-T10b, D38)"
+    },
+    @{
+        Nombre = "epoca-las-wkt2-sin-leer"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = 'epoch: declared\.epoch,'
+        Reemplazo = 'epoch: None,'
+        Prueba = "a_wkt2_coordinate_metadata_gives_the_crs_and_its_epoch"
+        Que = "no leer la época de COORDINATEMETADATA de una nube LAS (RD-T10b)"
+    },
+    @{
+        Nombre = "angulo-codo-umbral-inventado"
+        Archivo = "crates/redes-core/src/validar.rs"
+        Patron = 'bend_angle::bend_angle\(p, reglas\.codo_angulo_tolerancia_grados, &mut cx\);'
+        Reemplazo = 'bend_angle::bend_angle(p, reglas.codo_angulo_tolerancia_grados.or(Some(1.0)), &mut cx);'
+        Destino = "validar"
+        Prueba = "the_bend_angle_rule_needs_the_users_tolerance_and_two_pipes"
+        Que = "suponer una tolerancia del ángulo del codo que el usuario no dio (RD-I7d, D83)"
+    },
+    @{
+        Nombre = "angulo-codo-callado"
+        Archivo = "crates/redes-core/src/validar/bend_angle.rs"
+        Patron = 'if off\.abs\(\) <= tolerance \+ 1e-9 \{'
+        Reemplazo = 'if true {'
+        Destino = "validar"
+        Prueba = "a_45_degree_bend_between_pipes_turning_60_is_a_discrepancy_with_both_angles"
+        Que = "no marcar un codo de 45° entre tramos que se desvían 60° (RD-I7d)"
+    },
+    @{
+        Nombre = "angulo-codo-sin-tramos"
+        Archivo = "crates/redes-core/src/piece_inputs.rs"
+        Patron = 'between_pipes_deg: deflection\(&legs_of\(p, n\)\),'
+        Reemplazo = 'between_pipes_deg: deflection(&legs_of(p, n)).or(Some(0.0)),'
+        Destino = "validar"
+        Prueba = "the_bend_angle_rule_needs_the_users_tolerance_and_two_pipes"
+        Que = "comparar el ángulo de un codo sin sus dos tramos (RD-I7d)"
+    },
+    @{
+        Nombre = "abscisa-panel-oculta"
+        Archivo = "crates/redes-app/src/validacion.rs"
+        Patron = 'let chainage = h\.abscisa\.filter\(\|a\| a\.is_finite\(\)\)\?;'
+        Reemplazo = 'let chainage = h.abscisa.filter(|_| false)?;'
+        Paquete = "redes-app"
+        Prueba = "a_finding_along_a_pipe_shows_its_chainage_apart"
+        Que = "no mostrar aparte la abscisa del hallazgo en el panel Validación (RD-I4c)"
+    },
+    @{
+        Nombre = "captura-distancia-ignorada"
+        Archivo = "crates/redes-app/src/snapshot_scenes.rs"
+        Patron = 'if let Some\(distance\) = asked\.distance_m \{'
+        Reemplazo = 'if let Some(distance) = asked.distance_m.filter(|_| false) {'
+        Paquete = "redes-app"
+        Prueba = "a_capture_keeps_the_distance_and_angles_it_asks_for"
+        Que = "la captura con --seleccion o corte dibuja a la distancia de su vista y no a la pedida (RD-I7e)"
     }
 )
 
