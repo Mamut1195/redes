@@ -167,6 +167,7 @@ fn bench_network() -> State {
         api::Comando::ImportarPlan {
             archivo: api::ImportedFile::at("red-20k.json"),
             crs: Default::default(),
+            sin_terrazas: false,
         },
         &sources,
     )
