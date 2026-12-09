@@ -1905,6 +1905,61 @@ $mutaciones = @(
         Que = "callar en el inspector que el objeto no tiene ficha (F20-09)"
     },
     @{
+        Nombre = "ficha-tema-por-familia"
+        Archivo = "crates/redes-core/src/family_sheet.rs"
+        Patron = '\n\s*&& self\.components\.iter\(\)\.any\(\|c\| declared\.contains\(&c\.as_str\(\)\)\)'
+        Reemplazo = ''
+        Prueba = "a_topic_sheet_opens_only_from_an_object_that_declares_its_component"
+        Paquete = "redes-core"
+        Que = "abrir la ficha de tema por la familia sola, sin que el objeto declare el componente (F20-09c)"
+    },
+    @{
+        Nombre = "ficha-tema-otra-familia"
+        Archivo = "crates/redes-core/src/family_sheet.rs"
+        Patron = 'self\.families\.iter\(\)\.any\(\|f\| f == family\)'
+        Reemplazo = 'true'
+        Prueba = "a_topic_sheet_opens_only_from_an_object_that_declares_its_component"
+        Paquete = "redes-core"
+        Que = "abrir la ficha de tema desde otra familia que tenga un atributo del mismo nombre (F20-09c)"
+    },
+    @{
+        Nombre = "inspector-tema-callado"
+        Archivo = "crates/redes-app/src/sheet_link.rs"
+        Patron = 'api::familias::find_topic_sheets\(dir, family, declared\)\.ok\(\)'
+        Reemplazo = 'api::familias::find_topic_sheets(dir, family, declared).ok().filter(|_| false)'
+        Prueba = "a_manhole_shows_the_joint_sheet_only_when_it_declares_its_joint"
+        Paquete = "redes-app"
+        Que = "no mostrar en el inspector la ficha de tema del componente que el objeto declara (F20-09c)"
+    },
+    @{
+        Nombre = "septico-material-inventado"
+        Archivo = "tools/blender/build_plant_septic_tank.receta.json"
+        Patron = '"tee_material": \{ "desde": "sin_dato" \}'
+        Reemplazo = '"tee_material": { "desde": "forma", "valor": "pvc", "sin_fuente": true }'
+        Prueba = "the_septic_tank_draws_the_design_and_cites_the_ops_guide"
+        Paquete = "redes-core"
+        Que = "dar PVC a los tees del septico sin fuente (F20-07b)"
+    },
+    @{
+        Nombre = "septico-reparto-sin-fuente"
+        Archivo = "tools/blender/build_plant_septic_tank.receta.json"
+        Patron = '"first_compartment_share": \{ "desde": "forma", "valor": 0\.6667, "fuente": "[^"]*" \}'
+        Reemplazo = '"first_compartment_share": { "desde": "forma", "valor": 0.6667, "sin_fuente": true }'
+        Prueba = "the_septic_tank_draws_the_design_and_cites_the_ops_guide"
+        Paquete = "redes-core"
+        Que = "perder la cita de OPS/CEPIS del reparto 2W y W del septico (F20-07b)"
+    },
+    @{
+        Nombre = "septico-sin-pieza"
+        Archivo = "crates/redes-core/src/pieces.rs"
+        Patron = '    \(Family::SewageSettler, "septico"\),'
+        Reemplazo = ''
+        Prueba = "the_piece_table_says_what_the_recipes_say"
+        Paquete = "redes-core"
+        Destino = "integridad"
+        Que = "olvidar en la tabla de piezas el septico que dibuja su receta (F20-07b)"
+    },
+    @{
         Nombre = "tanque-colocacion-ambar"
         Archivo = "tools/blender/build_tank.receta.json"
         Patron = '"accessory_azimuth_deg": \{ "desde": "forma", "valor": 90\.0, "unidad": "deg", "dibujo": true \}'

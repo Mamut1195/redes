@@ -38,7 +38,8 @@ fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
         .child(kv("familia", family_label(&n.family).to_string()))
         .child(kv("subtipo", n.ty.clone()))
         .child(kv("estado", n.estado.key().to_string()))
-        .children(sheet_link::rows(&n.family, &n.ty));
+        .children(sheet_link::rows(&n.family, &n.ty))
+        .children(sheet_link::topic_rows(&n.family, n.attrs.keys()));
     if let Some(function) = flume_function_text(n) {
         right = right.child(kv("función", function).key("aforador-funcion"));
     }
@@ -223,6 +224,7 @@ fn link_rows(s: &State, l: &api::Link, mut right: El) -> El {
         .child(kv("subtipo", l.ty.clone()))
         .child(kv("estado", l.estado.key().to_string()))
         .children(sheet_link::rows(&l.family, &l.ty))
+        .children(sheet_link::topic_rows(&l.family, l.attrs.keys()))
         .child(review_buttons(&l.code, l.estado))
         .child(observaciones::panel(s, &l.code, &l.observaciones))
         .child(

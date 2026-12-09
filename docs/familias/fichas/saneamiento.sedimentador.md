@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.sedimentador` | `septico` (tanque séptico) | **sin receta** (ticket P1) | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-07) |
+| `saneamiento.sedimentador` | `septico` (tanque séptico) | `tools/blender/build_plant_septic_tank.receta.json` (F20-07b, pendiente del consejo) | borrador, aprobado por el consejo (01/12), pendiente de ratificar (F20-07) |
 | `saneamiento.sedimentador` | `septico_con_filtro` (séptico con filtro anaerobio de flujo ascendente, FAFA) | **sin receta** (ticket P2) | ídem |
 | `saneamiento.sedimentador` | `imhoff` (tanque Imhoff) | **sin receta** (ticket P1) | ídem |
 | `saneamiento.sedimentador` | `secundario` | `tools/blender/build_plant_clarifier.receta.json` | ídem (solo §7: no se leyó fuente de su geometría) |
@@ -117,9 +117,31 @@ leyó un procedimiento de obra.
 | Altura del filtro (FAFA) | `altura_filtro` | sí (`septico_con_filtro`) | sin pieza |
 | Volumen de digestión (Imhoff) | `volumen_digestion` | no: el diseñador lo declara; la app no lo usa (D4) | — |
 | Inclinación, ranura y traslape del Imhoff | **no existen** | — | ticket P1 |
-| Tees, pantallas, registros del séptico | **no existen** | — | ticket P1 |
+| Diámetro de entrada y de salida (tees del séptico) | `diametro_entrada`, `diametro_salida` | no | la receta dibuja el tee de 110 mm en ámbar (forma sin fuente) |
+| Tees, pantallas, registros del séptico | **no existen** como atributos: son forma de la receta `build_plant_septic_tank` (§7) | — | — |
 
 ## 7. Medidas de la receta: clase y origen
+
+**`build_plant_septic_tank`** (`septico`, F20-07b, pendiente del consejo): `largo`, `ancho`, `altura_util`
+(del fondo a la cara inferior de la losa), `tirante` (la solera de la salida), `numero_camaras`,
+`espesor_pared` y `material` son del diseño; **solo dibuja dos compartimentos**, porque la única
+fuente leída da el reparto de dos (2W y W): con otro `numero_camaras` la receta no hornea y lo dice.
+La pendiente del 2 % hacia la entrada no se dibuja (fondo plano).
+
+| Parámetro de la receta | `desde` | Clase | Valor de la receta | Fuente |
+|---|---|---|---|---|
+| `first_compartment_share` | forma | reparto de la guía | 0,6667 (2W de 3W) | [R3 cap. II §6–7, pp. 9–10] |
+| `vent_gap_m` | forma | luz de ventilación bajo la losa (el tabique se detiene ahí) | 0,05 m | [R3 cap. II §6, p. 9] |
+| `inlet_above_outlet_m` | forma | la entrada sobre la salida | 0,05 m | [R3 cap. II §6, p. 9] |
+| `inspection_port_dn_mm` | forma | registros sobre los tees | 150 mm | [R3 cap. II §6, p. 9] |
+| `inlet_dn_mm`, `outlet_dn_mm` | atributo opcional `diametro_entrada`, `diametro_salida` | dato del diseño; si falta, forma | 110 mm **sin fuente** (ámbar; la guía da «≥ 100 mm», un mínimo, no un valor) | — |
+| `floor_thickness_m`, `cover_thickness_m`, `partition_thickness_m`, `partition_window_width_m`, `partition_window_height_m`, `partition_window_rise_m`, `tee_offset_m`, `tee_submergence_m`, `tee_rise_m`, `inspection_port_rise_m` | forma | adaptable al sitio | 0,20; 0,15; 0,15; 0,40; 0,30; 0,60; 0,25; 0,40; 0,15; 0,10 m, **sin fuente** (ámbar) | — |
+| `tee_material`, `port_material` | `sin_dato` | — | `—` | ninguna fuente leída da el material |
+| `segments` | `dibujo` | resolución de la malla | 16 | — |
+
+**Despiece** (D24): `losa_fondo`, `muros`, `tabique`, `losa_cubierta` (volumen); `tees` (2) y
+`registros` (2) en piezas, con material `—`. Piloto: `tools/blender/piloto/plant/build_plant_septic_tank.json`
+(un séptico de ejemplo de 3,60 × 1,20 m, no de un proyecto).
 
 **`build_plant_clarifier`** (`secundario`; no se leyó fuente de su geometría en esta ronda):
 
@@ -135,20 +157,26 @@ leyó un procedimiento de obra.
 
 **Salida del secundario (consejo, 01/12, pendiente de ratificar):** la canaleta perimetral con su
 vertedero de salida se acepta como forma de la receta, en ámbar mientras no tenga fuente. El consejo
-señala que la OS.090 pide una canaleta Parshall después de la unidad; lo leído es que pide un Parshall
-o Palmer-Bowlus tras cribas y desarenadores ([comun.desarenador](comun.desarenador.md) §10, OS.090
-5.3.3.1), y que valga para el secundario está **sin verificar**. La app **no dibuja** esa Parshall:
-si el diseño la trae, es otro objeto (`comun.aforador`). Ticket P5.
+señala que la OS.090 pide una canaleta Parshall después de la unidad. **Releída la norma (F20-09d,
+09/12), no la pide tras el secundario:** 5.3.3.1 dice «Después de las cribas y desarenadores se debe
+incluir en forma obligatoria un medidor de caudal de régimen crítico, pudiendo ser del tipo Parshall o
+Palmer Bowlus. No se aceptará el uso de vertederos» [R2 5.3.3.1, p. 27; en la copia el título del
+apartado se imprime «5.5.3.3 Medidor y Repartidores de Caudal» y sus numerales «5.3.3.x»], y el
+apartado del secundario [R2 5.5.3.2 a–f, pp. 47–48] trata de cargas, profundidad, tolvas, barredor,
+forma y retorno de lodos sin nombrar medidor alguno. La única otra salida con medición que la norma
+exige es la de las lagunas, «vertedero o medidor de régimen crítico» [R2 5.5.2.6, p. 40]. La lectura
+del consejo se confirma; la app **no dibuja** una Parshall tras el secundario: si el diseño la trae,
+es otro objeto (`comun.aforador`). Ticket P5.
 
 ## 8. Qué cambia en la receta (tickets propuestos)
 
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
-| P1 | `septico` e `imhoff` no tienen receta; la cadena demo no trae ninguno | [R1]; [R2]; [R3] | recetas `build_septic_tank` (compartimentos 2W/W, tees, losa con registros) y `build_imhoff_tank` (sedimentador en V con ranura y traslape, digestor en tolva, zona de espumas), con inclinaciones, ranura y traslape como atributos opcionales nuevos en ámbar si faltan |
+| P1 | `septico` tiene receta desde F20-07b (`build_plant_septic_tank`, pendiente del consejo); `imhoff` no tiene receta; la cadena demo no trae ninguno | [R1]; [R2]; [R3] | recetas `build_septic_tank` (compartimentos 2W/W, tees, losa con registros) y `build_imhoff_tank` (sedimentador en V con ranura y traslape, digestor en tolva, zona de espumas), con inclinaciones, ranura y traslape como atributos opcionales nuevos en ámbar si faltan |
 | P2 | `septico_con_filtro` sin receta | [R1 E.4.7.9] | el séptico de P1 más el filtro con `altura_filtro` y el medio hasta el 85 % |
 | P3 | El secundario no tiene fuente de su geometría (rasquetas, campana, canaleta) | — | buscar RAS 2000 E.4.5 y OS.090 5.5.3.2 en la próxima ronda |
 | P4 | Material de canaletas, campana, puente y purga | — | dato del producto: campo de catálogo o atributo opcional |
-| P5 | La salida del secundario es siempre la canaleta con vertedero de la receta; la OS.090 pediría una Parshall después (sin verificar para esta unidad) | [R2] (sin verificar) | salida **opcional** que declara el diseño (vertedero, canaleta, Parshall aparte); nunca una Parshall por defecto (consejo, 01/12) |
+| P5 | La salida del secundario es siempre la canaleta con vertedero de la receta; la OS.090 no pide una Parshall tras el secundario (releído en F20-09d: solo tras cribas y desarenadores) | [R2 5.3.3.1, p. 27; 5.5.3.2, pp. 47–48] | salida **opcional** que declara el diseño (vertedero, canaleta, Parshall aparte); nunca una Parshall por defecto (consejo, 01/12) |
 
 Orden de las recetas que faltan (consejo, 01/12; docs/18 F20-07b): 1) séptico, 2) séptico con filtro
 anaerobio (FAFA), 3) Imhoff, 4) filtro percolador (familia propia, ver
@@ -159,7 +187,7 @@ anaerobio (FAFA), 3) Imhoff, 4) filtro percolador (familia propia, ver
 | Ref. | Documento | Entidad, país | Edición o fecha | Partes leídas | URL |
 |---|---|---|---|---|---|
 | R1 | RAS 2000, Título E «Tratamiento de aguas residuales» | Ministerio de Desarrollo Económico, Colombia (hoy MinVivienda) | 2000 (derogado por la Resolución 0330 de 2017 y el Título E de 2021) | E.3.4, E.3.5.6, E.4.7.9 (pp. E.30–E.39, E.85–E.86) | https://minvivienda.gov.co/sites/default/files/documentos/010710_ras_titulo_e_.pdf |
-| R2 | Norma OS.090 «Plantas de tratamiento de aguas residuales» (RNE) | Ministerio de Vivienda, Perú; copia de la Gerencia Regional de Salud de Arequipa | sin fecha en la copia (**sin verificar** 2006 o 2009) | 5.4.2 (pp. 29–30) | https://www.saludarequipa.gob.pe/desa/archivos/Normas_Legales/saneamiento/OS.090.pdf |
+| R2 | Norma OS.090 «Plantas de tratamiento de aguas residuales» (RNE) | Ministerio de Vivienda, Perú; copia de la Gerencia Regional de Salud de Arequipa | sin fecha en la copia (**sin verificar** 2006 o 2009; los metadatos del PDF dicen creado el 05/11/2005) | 5.4.2 (pp. 29–30); 5.3.3, 5.5.2.6 y 5.5.3.2 (pp. 27, 40, 47–48), releídos el 09/12/2026 (F20-09d) | https://www.saludarequipa.gob.pe/desa/archivos/Normas_Legales/saneamiento/OS.090.pdf |
 | R3 | Guía para el diseño de tanques sépticos, tanques Imhoff y lagunas de estabilización (OPS/CEPIS/05.163) | OPS/CEPIS/UNATSABAR, Lima | 2005 | caps. II y III (pp. 6–20) | https://sswm.info/sites/default/files/reference_attachments/OPS%202005.%20Gu%C3%ADa%20para%20el%20dise%C3%B1o%20de%20tanques%20s%C3%A9pticos.pdf |
 
 **Fuentes pendientes:** IS.020 (Perú, tanques sépticos: 418 en gob.pe); OPS/CEPIS «Especificaciones

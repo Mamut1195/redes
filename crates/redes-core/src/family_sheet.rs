@@ -25,9 +25,31 @@ pub struct SheetIndex {
     pub schema: String,
     #[serde(rename = "fichas")]
     pub sheets: Vec<IndexEntry>,
-    /// Sheets on a topic across families (`tuberia.juntas.md`): no object opens them.
+    /// Sheets on a topic across families (`tuberia.juntas.md`), opened only from an object that
+    /// declares the component they are about (F20-09c).
     #[serde(rename = "temas", default)]
-    pub topics: Vec<String>,
+    pub topics: Vec<TopicEntry>,
+}
+
+/// A topic sheet and the objects that open it: one of `families` that declares one of
+/// `components`. The family alone never opens it (council of 01/12 on F20-09, Q2); without
+/// components no object does.
+#[derive(Debug, Deserialize)]
+pub struct TopicEntry {
+    #[serde(rename = "archivo")]
+    pub file: String,
+    #[serde(rename = "familias", default)]
+    pub families: Vec<String>,
+    /// Attribute keys that declare the component (`junta_conexion`, `dn_rebose`…).
+    #[serde(rename = "componentes", default)]
+    pub components: Vec<String>,
+}
+
+impl TopicEntry {
+    fn is_opened_by(&self, family: &str, declared: &[&str]) -> bool {
+        self.families.iter().any(|f| f == family)
+            && self.components.iter().any(|c| declared.contains(&c.as_str()))
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -113,6 +135,17 @@ impl SheetIndex {
             .map(|e| e.file.as_str())
     }
 
+    /// The topic sheets an object of `family` that declares the attributes `declared` opens.
+    pub fn topics_for<'a>(
+        &'a self,
+        family: &'a str,
+        declared: &'a [&'a str],
+    ) -> impl Iterator<Item = &'a TopicEntry> {
+        self.topics
+            .iter()
+            .filter(move |t| t.is_opened_by(family, declared))
+    }
+
     /// The sheets of a family, each with the subtypes it covers.
     pub fn of_family<'a>(&'a self, family: &'a str) -> impl Iterator<Item = &'a IndexEntry> {
         self.sheets.iter().filter(move |e| e.family == family)
@@ -144,6 +177,44 @@ pub fn find_sheet_in(
         path,
         status_text,
     }))
+}
+
+/// The topic sheets in `dir` an object of `family` that declares the attributes `declared`
+/// opens, with the status of the first row of each header (F20-09c).
+pub fn find_topic_sheets(
+    dir: &Path,
+    family: &str,
+    declared: &[&str],
+) -> Result<Vec<Sheet>, RedesError> {
+    find_topic_sheets_in(&DiskStorage, dir, family, declared)
+}
+
+/// [`find_topic_sheets`] in `storage`.
+pub fn find_topic_sheets_in(
+    storage: &dyn Storage,
+    dir: &Path,
+    family: &str,
+    declared: &[&str],
+) -> Result<Vec<Sheet>, RedesError> {
+    let index = SheetIndex::load_from(storage, dir)?;
+    index
+        .topics_for(family, declared)
+        .map(|topic| {
+            let path = dir.join(&topic.file);
+            let text = read_text(storage, &path)?;
+            let status_text = header_rows(&text)
+                .into_iter()
+                .next()
+                .map(|row| row.2)
+                .unwrap_or_default();
+            Ok(Sheet {
+                status: SheetStatus::from_header(&status_text),
+                file: topic.file.clone(),
+                path,
+                status_text,
+            })
+        })
+        .collect()
 }
 
 /// The first folder of sheets found in any of `starts` or their parents: the repository when run
@@ -286,7 +357,8 @@ mod tests {
         }
         for file in sheet_files() {
             assert!(
-                index.sheets.iter().any(|e| e.file == file) || index.topics.contains(&file),
+                index.sheets.iter().any(|e| e.file == file)
+                    || index.topics.iter().any(|t| t.file == file),
                 "{file} is not in {INDEX_FILE}"
             );
         }
@@ -319,6 +391,49 @@ mod tests {
             }
         }
         assert!(named >= 30, "{named} sheets named after registry keys");
+    }
+
+    /// Every topic opens from attributes of the registry that its families declare.
+    #[test]
+    fn topic_components_are_attributes_of_their_families() {
+        let index = SheetIndex::load(&repo_sheets()).unwrap();
+        assert!(!index.topics.is_empty());
+        for topic in &index.topics {
+            assert!(repo_sheets().join(&topic.file).is_file(), "{}", topic.file);
+            for f in &topic.families {
+                let def = families::family(f)
+                    .unwrap_or_else(|| panic!("{}: family {f} not in the registry", topic.file));
+                for c in &topic.components {
+                    assert!(def.attr(c).is_some(), "{}: {f} has no {c}", topic.file);
+                }
+            }
+        }
+    }
+
+    /// F20-09c: a manhole that declares its pipe joint opens the joint sheet; one that does not,
+    /// or another family with the same attribute name, does not.
+    #[test]
+    fn a_topic_sheet_opens_only_from_an_object_that_declares_its_component() {
+        let dir = repo_sheets();
+        let opened = |family: &str, declared: &[&str]| -> Vec<String> {
+            find_topic_sheets(&dir, family, declared)
+                .unwrap()
+                .into_iter()
+                .map(|s| s.file)
+                .collect()
+        };
+        assert_eq!(
+            opened("saneamiento.pozo", &["diametro_interior", "junta_conexion"]),
+            ["tuberia.union-pozo.md"]
+        );
+        assert!(opened("saneamiento.pozo", &["diametro_interior"]).is_empty());
+        assert!(opened("agua.tanque", &["junta_conexion"]).is_empty());
+        assert_eq!(opened("agua.tanque", &["dn_rebose"]), ["agua.tanque.accesorios.md"]);
+        assert!(opened("agua.tanque", &["material"]).is_empty());
+        assert_eq!(opened("agua.tuberia", &["tipo_junta"]), ["tuberia.juntas.md"]);
+        let joints = find_topic_sheets(&dir, "saneamiento.pozo", &["junta_conexion"]).unwrap();
+        assert_eq!(joints[0].status, SheetStatus::CouncilApproved);
+        assert!(joints[0].path.is_file());
     }
 
     #[test]

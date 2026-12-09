@@ -72,7 +72,7 @@ instante» [R1 §5.2].
 
 | Medida | Según la fuente | Fuente |
 |---|---|---|
-| Tapa de acceso | el RAS dice dimensión mínima de 0,6 m (o la que permita entrar los equipos); OPS/CEPIS, en la copia leída, «0,60 x 0,0 m» (**transcripción dudosa, sin confirmar**: la segunda cifra no se lee; consejo del 01/12, Q4); Rotoplas, tapa de 60 cm en sus cisternas. La receta no usa ninguna de estas cifras: el lado de la tapa sale de `lado_tapa_acceso` del diseño y, sin él, no hay tapa | [R2 B.9.7.4, p. 407]; [R4 §4.7.3, p. 25]; [R6 p. 2] |
+| Tapa de acceso | el RAS dice dimensión mínima de 0,6 m (o la que permita entrar los equipos); OPS/CEPIS imprime «una abertura para inspección de 0,60 x 0,0 m como mínimo» (**errata de la propia copia, sin confirmar la cifra**: la capa de texto del PDF —original de Acrobat Distiller, no un escaneo— trae «0,0», así que no es un error de lectura; no se encontró otra copia: la de BVSDE ya no existe y la de SSWM es la misma; consejo del 01/12, Q4; F20-08c); Rotoplas, tapa de 60 cm en sus cisternas. La receta no usa ninguna de estas cifras: el lado de la tapa sale de `lado_tapa_acceso` del diseño y, sin él, no hay tapa | [R2 B.9.7.4, p. 407]; [R4 §4.7.3, p. 25]; [R6 p. 2] |
 | Borde de la tapa sobre la cubierta | el RAS dice un mínimo de 0,05 m; OPS/CEPIS, bordes por lo menos 5 cm más altos | [R2 B.9.7.4, p. 407]; [R4 §4.7.3, p. 25] |
 | Ubicación de la tapa | junto a un muro, de preferencia en la vertical de la tubería de ingreso (OPS/CEPIS); encima de los equipos y cerca de las paredes (RAS) | [R4 §4.7.3]; [R2 B.9.7.4] |
 | Peldaños | OPS/CEPIS: de 3/4" cada 0,30 m; MAPAS: sección ≥ 19 mm cada 300 mm, jaula de radio 380 mm con aros ≥ 63,5 × 9,5 mm cada ≤ 500 mm y verticales ≥ 50,8 × 6,3 mm | [R3 §3.1 g, p. 29]; [R5 §4.7, p. 241] |
@@ -134,7 +134,7 @@ con su motivo si el diseño no lo declara.
 | P3 | El rebose es un tramo horizontal a la cota de rebose; MAPAS lo pone vertical con trampa | [R5 I.5.1] | forma del rebose como atributo (`vertical`/`horizontal`) |
 | P4 | La cubierta no se perfora bajo la tapa | — | abertura en la losa cuando haya tapa |
 | P5 | Posición en planta de los accesorios (colocación de dibujo, `dibujo`) | — | azimut de los accesorios como dato del diseño |
-| P7 | La cifra «0,60 x 0,0 m» de OPS/CEPIS [R4 §4.7.3] es una transcripción dudosa | [R4 §4.7.3, p. 25] | cotejarla con otra copia de la guía (ticket en docs/18); la receta no la usa |
+| P7 | La cifra «0,60 x 0,0 m» de OPS/CEPIS [R4 §4.7.3] es una errata de la copia: su texto la trae así | [R4 §4.7.3, p. 25] | cotejada el 09/12 (F20-08c): sin segunda copia (bvsde.paho.org no resuelve; old2019.sswm.info sirve el mismo PDF); la ficha la cita literal como errata y la receta no la usa |
 | P6 | Cámara de rebose y válvulas de entrada, salida y desagüe | [R2 B.9.6.3]; [R1 §5.2] | en [agua.caseta-valvulas](agua.caseta-valvulas.md) |
 
 ## 9. Fuentes citadas

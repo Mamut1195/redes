@@ -62,6 +62,7 @@ const ANY_TURN: &[(Family, &str)] = &[
     (Family::Manhole, "inspeccion"),
     (Family::Reactor, "uasb"),
     (Family::SewageSettler, "secundario"),
+    (Family::SewageSettler, "septico"),
 ];
 
 /// The piece a family and subtype are, if a recipe describes it.

@@ -2816,6 +2816,57 @@ mod tests {
         )));
     }
 
+    /// F20-07b (P1 of saneamiento.sedimentador): the septic tank draws the design's size, water
+    /// depth and compartments; the 2W/W split, the vent gap, the inlet over the outlet and the
+    /// 150 mm ports cite OPS/CEPIS/05.163; the DN of the tees is the design's or amber; the tees
+    /// and ports have no invented material.
+    #[test]
+    fn the_septic_tank_draws_the_design_and_cites_the_ops_guide() {
+        let r = recipe("build_plant_septic_tank");
+        assert_eq!(r.recipe.family, "saneamiento.sedimentador");
+        assert_eq!(r.recipe.subtype.as_deref(), Some("septico"));
+        for (param, key) in [
+            ("length_m", "largo"),
+            ("width_m", "ancho"),
+            ("height_m", "altura_util"),
+            ("water_depth_m", "tirante"),
+            ("compartment_count", "numero_camaras"),
+        ] {
+            assert!(
+                matches!(&r.recipe.params[param], ParamSource::Attribute { key: k, .. } if k == key),
+                "{param}"
+            );
+        }
+        for param in [
+            "first_compartment_share",
+            "vent_gap_m",
+            "inlet_above_outlet_m",
+            "inspection_port_dn_mm",
+        ] {
+            let cited = cited_source(&r.recipe.params[param]).unwrap_or_default();
+            assert!(cited.contains("OPS/CEPIS/05.163"), "{param}: {cited}");
+        }
+        for (param, key) in [
+            ("inlet_dn_mm", "diametro_entrada"),
+            ("outlet_dn_mm", "diametro_salida"),
+        ] {
+            let ParamSource::OptionalAttribute {
+                key: read,
+                when_missing,
+                ..
+            } = &r.recipe.params[param]
+            else {
+                panic!("{param} is not an optional attribute");
+            };
+            assert_eq!(read, key);
+            assert!(is_unsourced_shape(when_missing), "{param}");
+        }
+        for param in ["tee_material", "port_material"] {
+            assert_eq!(r.recipe.params[param], ParamSource::NoValue, "{param}");
+        }
+        assert_eq!(r.recipe.unit_mismatches(), Vec::<String>::new());
+    }
+
     /// The origin the inspector shows for `param` of the recipe `name` when the object lacks the
     /// optional attribute `key` and has every other datum.
     fn origin_when_design_lacks(name: &str, param: &str, key: &str) -> String {

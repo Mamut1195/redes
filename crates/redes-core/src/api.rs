@@ -241,7 +241,7 @@ pub mod familias {
     pub use crate::family_key::Family;
     pub use crate::family_sheet::{
         INDEX_FILE, NO_SHEET, SHEETS_DIR, Sheet, SheetIndex, WHOLE_FAMILY, find_sheet,
-        sheets_dir_from,
+        find_topic_sheets, sheets_dir_from,
     };
 }
 

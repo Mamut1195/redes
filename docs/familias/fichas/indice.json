@@ -1,6 +1,6 @@
 {
   "schema": "redes.fichas/1",
-  "nota": "Qué ficha cubre cada familia y subtipo del registro (F20-09). \"*\" = los subtipos de la familia que no tienen una ficha propia. El estado no va aquí: se lee de la cabecera de la ficha. Los temas cruzan familias y no se abren desde un objeto.",
+  "nota": "Qué ficha cubre cada familia y subtipo del registro (F20-09). \"*\" = los subtipos de la familia que no tienen una ficha propia. El estado no va aquí: se lee de la cabecera de la ficha. Los temas cruzan familias: los abre solo un objeto de una de sus familias que declara uno de sus componentes (atributos), nunca la familia sola (F20-09c); la caseta de válvulas no la abre ningún objeto.",
   "fichas": [
     { "archivo": "agua.arqueta.md", "familia": "agua.arqueta", "subtipos": ["valvula", "purga", "aire", "hidrante"] },
     { "archivo": "agua.bocatoma.md", "familia": "agua.bocatoma", "subtipos": ["*"] },
@@ -37,9 +37,9 @@
     { "archivo": "tuberia.materiales.md", "familia": "saneamiento.tuberia", "subtipos": ["*"] }
   ],
   "temas": [
-    "agua.caseta-valvulas.md",
-    "agua.tanque.accesorios.md",
-    "tuberia.juntas.md",
-    "tuberia.union-pozo.md"
+    { "archivo": "agua.caseta-valvulas.md", "familias": [], "componentes": [] },
+    { "archivo": "agua.tanque.accesorios.md", "familias": ["agua.tanque"], "componentes": ["material_escalera", "lado_tapa_acceso", "dn_ventilacion", "dn_rebose", "dn_desague", "indicador_nivel"] },
+    { "archivo": "tuberia.juntas.md", "familias": ["agua.tuberia", "saneamiento.tuberia"], "componentes": ["tipo_junta"] },
+    { "archivo": "tuberia.union-pozo.md", "familias": ["saneamiento.pozo"], "componentes": ["junta_conexion"] }
   ]
 }

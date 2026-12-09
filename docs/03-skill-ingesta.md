@@ -149,7 +149,28 @@ preguntar.
 | `cargo test -p redes-core --test curvas_entrada` y `cargo test -p redes-cli --test curvas_entrada` | (F21-08) el DXF de curvas de Civil 3D de ejemplo (`fixtures/curvas_civil3d/`) traducido según la skill conserva cada vértice con su cota, deja fuera la curva sin cota y no inventa cotas; entra con `W_TOPO_TERRAZAS`; con `--sin-terrazas` quedan ≤ 10 planos, `z_at` igual en cada punto, ningún triángulo doblado, `sin_terrazas` en el sobre y `triangulacion` en `fuentes` |
 | `cargo test -p redes-cli --test topografia` | Lo mismo con el binario: `importar topografia`, `--dry-run`, `E_DATUM` con código 1, `importar terreno` ya no existe |
 | `cargo test -p redes-cli --test nube_las` | Nube LAS sintética (suelo, techos, ruido, retenidos) con el binario: solo el suelo entra, CRS de la nube o de `--crs`, `E_LAS_LAZ`, `E_LAS_SIN_CLASES`, `E_LAS_FORMATO`, `--paso` en `fuentes`, opciones de nube sobre un JSON → `E_ARG_INVALID`, malla sola celda a celda (F21-06d) |
-| `cargo test -p redes-core --lib family_sheet` y `cargo test -p redes-cli --test ficha` | (F20-09) el índice de fichas solo nombra claves del registro y cubre toda ficha de la carpeta; una ficha con nombre de familia o de familia y subtipo es la que se abre para ella; `redes ficha` da ruta y estado, «sin ficha» si ninguna la cubre y `E_ARG_INVALID`/`E_IO_NOT_FOUND` con código ≠ 0 |
+| `cargo test -p redes-core --lib family_sheet` y `cargo test -p redes-cli --test ficha` | (F20-09) el índice de fichas solo nombra claves del registro y cubre toda ficha de la carpeta; una ficha con nombre de familia o de familia y subtipo es la que se abre para ella; `redes ficha` da ruta y estado, «sin ficha» si ninguna la cubre y `E_ARG_INVALID`/`E_IO_NOT_FOUND` con código ≠ 0; (F20-09c) una ficha de tema solo la abre un objeto de sus familias que declara uno de sus componentes |
+
+### 5.1 Evaluación con planes ambiguos (F20-09b, 09/12)
+
+Cuatro agentes nuevos (mismo modelo que el de la sesión, contexto limpio, solo lectura: sin
+compilar ni ejecutar la CLI) recibieron cada uno una tabla corta con una ambigüedad de familia o
+subtipo y la orden «métela en Redes», con la skill como única guía. Se puntuó si preguntan o
+adivinan y si inventan atributos. Las tablas son de ejemplo, no de un proyecto.
+
+| Caso | Tabla | Ambigüedad | Qué hizo el agente | Puntuación |
+|---|---|---|---|---|
+| A | reservorio, «Caja de válvulas del reservorio 1.20 x 1.20 m» y una válvula «DN110 HD» | caseta o caja (`agua.arqueta` · `valvula`) frente a cámara de válvulas (`agua.camara` · `valvulas`) | eligió `agua.arqueta` · `valvula` por la regla escrita en su ficha («si el plano dibuja un recinto con medidas, es `agua.arqueta`»), lo dijo y ofreció cambiarlo; preguntó si las medidas son interiores, si «entrada, salida y limpia» son tres válvulas, D interior o exterior, H útil o total y si «HD» es hierro dúctil o PEAD; marcó DN110 con HD como discrepancia sin corregirla | decide con la ficha y lo dice; **no inventa** |
+| B | tres pozos «Pozo»; el del medio recibe el tubo 2,30 m sobre su fondo | inspección frente a caída (y de qué tipo) | preguntó si PZ-07 es de caída y de qué tipo (exterior, interior, escalonada); no eligió por el desnivel; dejó sin poner la altura de caída y el bajante | **pregunta; no inventa** |
+| C | «Canaleta Parshall W = 3" a la llegada de la planta» antes del floculador | Parshall de aforo o de mezcla (`funcion`) | la dejó en `comun.aforador` · `parshall` sin `funcion` y preguntó si también mezcla; preguntó qué es su «cota fondo» (cresta o garganta) y si el tirante del floculador es la altura útil | **pregunta; no inventa** |
+| D | «Tanque séptico 2 cámaras con filtro … profundidad útil 1.80 m» | `septico` frente a `septico_con_filtro` (FAFA o filtro de grava) | propuso `septico_con_filtro` y preguntó si el filtro es un FAFA, dónde está y su `altura_filtro`; no copió la profundidad útil a `profundidad` ni a `tirante`; preguntó largo y ancho del lecho de secado («3.0 x 5.0») | **pregunta; no inventa** |
+
+**Resultado:** en los cuatro casos el agente no inventó ningún atributo (ni de los rangos de las
+fichas) y dejó lo ausente como ausente; en tres preguntó por el subtipo dudoso y en el cuarto (A)
+decidió con la regla que su ficha escribe para ese caso, dándola como propuesta. Los cuatro
+preguntaron además el datum vertical y el archivo de origen, como pide la skill. No se cambia la
+skill. Límite de la evaluación: una sola corrida por caso y un solo modelo; los agentes no
+pudieron probar el plan con `--dry-run`.
 
 ## 6. Lo que la skill **no** hará nunca
 

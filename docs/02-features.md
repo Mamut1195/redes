@@ -126,7 +126,7 @@ Panel derecho de la app; lo mismo sale por la CLI en `proyecto info`, `objeto li
 | Función | Estado | Qué muestra | Límites | Referencia |
 |---|---|---|---|---|
 | Cabecera del objeto | hecho | código, familia, subtipo, estado; **Aprobar**, **Observar** y sus observaciones | — | D7 |
-| **Ficha** de referencia | consejo | archivo y estado de la ficha que cubre familia y subtipo, con botón **Ficha** que la abre con el programa del sistema; si no hay, «sin ficha» | la ficha orienta, no corrige ni certifica nada | D20, F20-09 |
+| **Ficha** de referencia | consejo | archivo y estado de la ficha que cubre familia y subtipo, con botón **Ficha** que la abre con el programa del sistema; si no hay, «sin ficha»; debajo, botón **Ficha de tema** por cada ficha de tema cuyo componente declara el objeto (`junta_conexion` → unión tubo–pozo, `tipo_junta` → juntas, accesorios del tanque), nunca por la familia sola (F20-09c) | la ficha orienta, no corrige ni certifica nada | D20, F20-09 |
 | Geometría del nodo | hecho | E, N, **latitud y longitud** en el datum del proyecto (7 decimales), cotas de terreno, tapa y solera, altura, diámetro interior (`—` sin él) | sin latitud si el CRS no se puede leer | F21-10, F17-03 |
 | Geometría del tramo | hecho (capturas en `out/rd-i8-m5-f15-11b/` pendientes del consejo; D30 y D39 ratificadas) | DN, **longitud 3D** de cuadrícula (cuando las cotas son dato) con «fuente: 3D de los vértices declarados» y **en planta** al lado («planta de los vértices declarados»), con la nota «longitudes medidas de cuadrícula (CRS del proyecto), sin factor de escala»; sin cotas o con vértices interpolados, la 3D es `—` y su fuente dice por qué; cada **longitud declarada** (`attrs.longitud`, `datos.longitud`, `datos.longitud_origen`) al lado con su fuente, sin corregir ninguna; cotas inicial y final; referencia de Z con su fuente en su propia línea (F18-03c); desde, hasta, vértices y soleras declaradas en cada extremo; botón **Perfil** | la comparación entre la declarada y la medida es de `redes validar` (regla `longitud`) | D12, D27, D30, D39, D63, RD-M5, F18-03 |
 | Función del aforador | consejo | fila «función» (`aforo`/`mezcla`) de `comun.aforador`; `—` sin ella | nunca se deduce | D20 (F20-08 Q3) |
@@ -429,7 +429,7 @@ giro) en [docs/22](22-decisiones.md).
 | Validar | el panel Validación bajo el pliegue a 1280 × 800 | RD-I4d |
 | Capturas | `validar --vista perfil` sin hallazgos; escenas cercanas y redes realistas en capturas | RD-I8b, F21-05e, F21-06k, F21-06l, F21-06m |
 | Salida | DXF abierto en un CAD real | F18-09 |
-| Biblioteca | codos y tees en la cadena demo; recetas de PTAR que faltan (séptico, FAFA, Imhoff, filtro percolador) | F20-13b, F20-07b |
+| Biblioteca | codos y tees en la cadena demo; recetas de PTAR que faltan (FAFA, Imhoff, filtro percolador; el séptico tiene receta desde el 09/12 pero ninguna red demo lo trae) | F20-13b, F20-07b |
 | Terreno | LAZ nativo; `--sin-terrazas` a 20 M en 6 GB; pirámide sin pico; bordes sin suelo y dos nubes en una superficie; teselas en toda la órbita | F21-06g, F21-06e, F21-06f, F21-06h, F21-06i, F21-06j |
 | Terreno | terrazas en la vista y al reimportar; vista suavizada en el pintor y hoja que no cabe; ortofoto en el pintor, fundido, de cerca, procedencia repetida | F21-08b, F21-08c, F21-05b…d, F21-03c…f, F21-03h, F21-03k, F21-03l |
 | Terreno | varias superficies: visibilidad guardada, sombreado y curvas en otra superficie, manchas, RAM, pintor; leyenda que no tape | F21-07b…i, F21-04c, F21-14 |

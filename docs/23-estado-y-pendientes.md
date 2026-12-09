@@ -491,6 +491,13 @@ Traspaso del 29/11/2026:
   aristas con ≠ 2 caras como malla abierta o no múltiple, sólidos solapados como límite escrito en la
   skill, cifras pequeñas con tres cifras significativas (inspector y CSV) y a 6 decimales en
   `cantidades`, temporal de Blender `<clave>.tmp.<pid>.<ext>`; capturas rehechas de cerca en `out/f20-15/`.
+- **Lote F20 del 09/12 (pendiente del consejo)**: F20-09c (fichas de tema desde el objeto que
+  declara el componente: índice `temas` con `familias` y `componentes`, `find_topic_sheets`,
+  botón «Ficha de tema» del inspector), F20-09d (la OS.090 no pide Parshall tras el secundario:
+  5.3.3.1 es tras cribas y desarenadores), F20-08c (el «0,60 x 0,0 m» de OPS/CEPIS es errata
+  de la copia; sin segunda copia), F20-09b (evaluación de la skill con 4 planes ambiguos,
+  docs/03 §5.1) y el paso 1) de F20-07b (receta del tanque séptico `build_plant_septic_tank`
+  con piloto; faltan FAFA, Imhoff y filtro percolador, y una unidad séptica en una red demo).
 - **Consejo de F20-09 aplicado (01/12, pendiente de ratificar)**: decisiones Q1–Q5 en D20; la boca de
   600 mm del pozo dice «fila de pozo tangencial, aplicada por analogía» (pilotos del pozo con clave
   nueva); `biblioteca aplicar` devuelve `conexiones_ancladas` y la CLI compila sin avisos; tickets
