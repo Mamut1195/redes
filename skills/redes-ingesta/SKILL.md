@@ -81,6 +81,7 @@ metía un PNEZD mal sin avisar) ya no existe; todo levantamiento entra como `red
 | **Topografía**: PNEZD/PENZD/NEZ, DXF de puntos y polilíneas 3D, LandXML (CgPoints, superficies), MDT; tabla de códigos; contrato `redes.topografia/1` | `references/topografia.md` |
 | **Curvas de nivel** como entrada (DXF de Civil 3D: maestras e intermedias con cota): de curva a puntos y quiebres, densificar, qué preguntar, terrazas falsas y `--sin-terrazas` | `references/curvas.md` |
 | **Ortofoto**: world file (.pgw/.jgw/.tfw/.wld), GeoTIFF, CRS, conversión con GDAL, `redes importar ortofoto` | `references/ortofoto.md` |
+| **Salida de MAMUT Topo** (`topo raster`, `classify`, `export-las`, `contours`, `profile`): GeoTIFF sin CRS con NoData = NaN, celdas rellenadas por IDW que tú marcas `sin_dato`, LAS con clasificación automática que declaras en `fuentes` | `references/mamut-topo.md` |
 | EPA SWMM 5 `.inp` | `references/swmm.md` |
 | EPANET 2.2 `.inp` | `references/epanet.md` |
 | DXF de Civil 3D / AutoCAD, LandXML | `references/dxf-civil3d.md` |
