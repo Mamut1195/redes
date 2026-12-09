@@ -3,6 +3,9 @@
 //! Both tests run only where Blender 5.1 is installed and skip cleanly elsewhere (the CI has no
 //! Blender); `redes-core/tests/captacion_horneada.rs` checks the versioned pilots without it.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -33,13 +36,6 @@ fn run(args: &[&str], dir: &Path) -> (i32, serde_json::Value) {
     (out.status.code().unwrap_or(-1), v)
 }
 
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-captacion-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("temp dir");
-    d
-}
-
 fn installed_blender() -> Option<PathBuf> {
     let candidates = std::env::var_os("REDES_BLENDER")
         .map(PathBuf::from)
@@ -59,7 +55,7 @@ fn blender_rebakes_every_intake_pilot_byte_for_byte() {
     };
     let pilots = repo().join("tools/blender/piloto/intake");
     for name in RECIPES {
-        let dir = tempdir(name);
+        let dir = scratch_dir(name);
         let recipe = recipe_path(name);
         let given = pilots.join(format!("{name}.json"));
         let (code, v) = run(
@@ -94,7 +90,7 @@ fn blender_bakes_every_intake_structure_of_the_chain_demo() {
         eprintln!("skipped: Blender 5.1 is not installed (set REDES_BLENDER to run it)");
         return;
     };
-    let dir = tempdir("cadena");
+    let dir = scratch_dir("cadena");
     let (code, v) = run(&["proyecto", "cadena", "--salida", "cadena.redes"], &dir);
     assert_eq!(code, 0, "{v}");
     for name in RECIPES {

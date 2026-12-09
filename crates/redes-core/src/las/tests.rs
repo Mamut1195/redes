@@ -3,13 +3,7 @@ use std::path::PathBuf;
 
 use super::*;
 use crate::demo_las::{LasCrs, LasLayout, LasSite, WKT_32717, write_site_las};
-
-fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("redes-las-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
+use crate::scratch::scratch_dir;
 
 /// A point as the test writes it: raw X, Y, Z, class and withheld flag.
 type Raw = (i32, i32, i32, u8, bool);
@@ -175,7 +169,7 @@ fn every_point_format_reads_coordinates_and_class() {
 
 #[test]
 fn a_version_or_format_outside_the_standard_is_refused() {
-    let dir = temp_dir("version");
+    let dir = scratch_dir("version");
     let old = TestLas::new(1, 1, three_points()).write(&dir, "v11.las");
     let e = read(&old, &LasOptions::default()).unwrap_err();
     assert_eq!(code(&e), "E_LAS_FORMATO", "{e}");
@@ -194,7 +188,7 @@ fn a_version_or_format_outside_the_standard_is_refused() {
 
 #[test]
 fn a_compressed_cloud_asks_to_be_decompressed() {
-    let dir = temp_dir("laz");
+    let dir = scratch_dir("laz");
     let mut las = TestLas::new(2, 3, three_points());
     las.format = 3;
     let mut bytes = las.bytes();
@@ -236,7 +230,7 @@ fn bytes_without_the_las_signature_are_refused_without_a_file() {
 
 #[test]
 fn only_the_asked_classes_enter_and_withheld_points_never() {
-    let dir = temp_dir("clases");
+    let dir = scratch_dir("clases");
     let points = vec![
         (0, 0, 100_000, 2, false),
         (100, 0, 100_000, 2, true),
@@ -273,7 +267,7 @@ fn only_the_asked_classes_enter_and_withheld_points_never() {
 
 #[test]
 fn a_cloud_without_the_classes_says_what_it_has() {
-    let dir = temp_dir("sin-suelo");
+    let dir = scratch_dir("sin-suelo");
     let path =
         TestLas::new(2, 1, vec![(0, 0, 0, 1, false), (5, 5, 0, 1, false)]).write(&dir, "sin.las");
     let e = read(&path, &LasOptions::default()).unwrap_err();
@@ -307,7 +301,7 @@ fn kept(cloud: &LasCloud) -> Vec<(&str, f64)> {
 /// file order, and the count before and after.
 #[test]
 fn thinning_keeps_the_point_nearest_the_cell_centre() {
-    let dir = temp_dir("paso-centro");
+    let dir = scratch_dir("paso-centro");
     let path = thinning_cloud(&dir);
     let options = LasOptions {
         step_m: Some(1.0),
@@ -333,7 +327,7 @@ fn thinning_keeps_the_point_nearest_the_cell_centre() {
 /// `--paso`.
 #[test]
 fn thinning_keeps_the_lowest_point_only_when_asked() {
-    let dir = temp_dir("paso-bajo");
+    let dir = scratch_dir("paso-bajo");
     let path = thinning_cloud(&dir);
     let lowest = LasOptions {
         step_m: Some(1.0),
@@ -356,7 +350,7 @@ fn thinning_keeps_the_lowest_point_only_when_asked() {
 /// `--sin-solape` leaves out those of the asked classes (said in `fuentes`).
 #[test]
 fn overlap_points_are_counted_and_left_out_on_request() {
-    let dir = temp_dir("solape");
+    let dir = scratch_dir("solape");
     let points = vec![
         (0, 0, 100_000, 2, false),
         (100, 0, 100_000, 2, false),
@@ -400,7 +394,7 @@ fn overlap_points_are_counted_and_left_out_on_request() {
 /// RD-T3: a cloud goes through the same height check as any survey.
 #[test]
 fn a_ground_point_with_an_impossible_height_is_e_topo_cota() {
-    let dir = temp_dir("cota");
+    let dir = scratch_dir("cota");
     let mut points = three_points();
     points.push((1200, 2200, 100_000_000, 2, false));
     let path = TestLas::new(4, 6, points).write(&dir, "cota.las");
@@ -421,7 +415,7 @@ fn a_ground_point_with_an_impossible_height_is_e_topo_cota() {
 
 #[test]
 fn the_crs_comes_from_the_wkt_or_the_geotiff_keys_with_the_vertical_datum() {
-    let dir = temp_dir("crs");
+    let dir = scratch_dir("crs");
     for (crs, origin) in [
         (LasCrs::Wkt, "archivo (WKT)"),
         (LasCrs::GeoKeys, "archivo (claves GeoTIFF)"),
@@ -445,7 +439,7 @@ fn the_crs_comes_from_the_wkt_or_the_geotiff_keys_with_the_vertical_datum() {
 
 #[test]
 fn the_crs_of_the_file_and_of_the_command_line_must_agree() {
-    let dir = temp_dir("crs-orden");
+    let dir = scratch_dir("crs-orden");
     let path = TestLas::new(2, 0, three_points()).write(&dir, "c.las");
     let same = SourceCrs {
         crs: Some(WKT_32717.into()),
@@ -493,7 +487,7 @@ fn the_crs_of_the_file_and_of_the_command_line_must_agree() {
 
 #[test]
 fn the_vertical_datum_of_the_file_and_of_the_command_line_must_agree() {
-    let dir = temp_dir("datum");
+    let dir = scratch_dir("datum");
     let mut site = LasSite::whole(500, LasLayout::V12Format3, LasCrs::GeoKeys);
     site.extent = [2000.0, 1000.0, 2100.0, 1100.0];
     let path = dir.join("d.las");
@@ -577,7 +571,7 @@ fn a_cloud_with_a_wkt2_compound_crs_gives_crs_and_vertical_datum() {
 /// none of them is a withheld one 30 m up, a roof or a low noise point.
 #[test]
 fn the_demo_site_keeps_its_ground_and_nothing_else() {
-    let dir = temp_dir("sitio");
+    let dir = scratch_dir("sitio");
     let mut site = LasSite::whole(20_000, LasLayout::V14Format6, LasCrs::Wkt);
     site.extent = [2100.0, 1100.0, 2700.0, 1700.0];
     let path = dir.join("sitio.las");

@@ -1,6 +1,9 @@
 //! F19-05: `redes exportar perfiles` through the real binary: the profiles' layers, texts and
 //! table as the DXF carries them, the table equal to `redes perfil --json`, and the refusals.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -21,14 +24,9 @@ fn run(args: &[&str], dir: &Path) -> (i32, Value) {
     (out.status.code().unwrap_or(-1), envelope)
 }
 
-/// A demo project in a folder of its own: `tag` keeps the tests of this binary apart.
+/// A demo project in a folder of its own; `tag` only names it.
 fn demo(command: &str, tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "redes-perfiles-{command}-{tag}-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("temp dir");
+    let dir = scratch_dir(&format!("perfiles-{command}-{tag}"));
     let (code, env) = run(&["proyecto", command, "--salida", "p.redes"], &dir);
     assert_eq!(code, 0, "{env}");
     dir

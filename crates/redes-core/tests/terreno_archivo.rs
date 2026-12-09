@@ -1,18 +1,12 @@
 //! The large terrain on disk and its levels of detail (F21-06).
 
-use std::path::PathBuf;
+mod comun;
+use comun::scratch_dir;
 
 use redes_core::demo_terrain::{self, BENCH_SEED, SITE_CRS};
 use redes_core::model::Project;
 use redes_core::terrain::{Terrain, VerticalDatum};
 use redes_core::view::{Camera, Layers, Opciones, build_opts};
-
-fn temp_dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
-}
 
 /// The bench site with `links` of the comb network over a survey of `points` points.
 fn bench_project(points: usize, links: usize, dir: &std::path::Path) -> Project {
@@ -50,7 +44,7 @@ fn surface_answers(p: &Project) -> (Vec<Option<u64>>, String, String) {
 /// drawing a level of detail changes none of them.
 #[test]
 fn levels_of_detail_do_not_change_heights_profile_or_validation() {
-    let dir = temp_dir("lod-cotas");
+    let dir = scratch_dir("lod-cotas");
     let p = bench_project(60_000, 600, &dir);
     let before = surface_answers(&p);
     let t = p.terrain.as_ref().unwrap();
@@ -78,7 +72,7 @@ fn levels_of_detail_do_not_change_heights_profile_or_validation() {
 /// it comes back, and the pyramid comes from its cache instead of being rebuilt.
 #[test]
 fn a_one_million_point_terrain_saves_and_opens_whole() {
-    let dir = temp_dir("terreno-1m");
+    let dir = scratch_dir("terreno-1m");
     let path = dir.join("banco.redes");
     let mut p = bench_project(1_000_000, 400, &dir);
     let survey = demo_terrain::bench_survey(1_000_000, BENCH_SEED);

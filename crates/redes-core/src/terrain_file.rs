@@ -946,13 +946,7 @@ fn read_pyramid_body(r: &mut Body, key: &[u8; 32]) -> Result<TerrainPyramid, Red
 mod tests {
     use super::*;
     use crate::project_io::{load, save};
-
-    fn dir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("redes-terreno-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
-        d
-    }
+    use crate::scratch::scratch_dir;
 
     fn files_in(d: &Path) -> Vec<String> {
         let mut names: Vec<String> = std::fs::read_dir(d)
@@ -974,7 +968,7 @@ mod tests {
     /// The chain demo has a survey with breaklines and a DEM grid: all of it comes back.
     #[test]
     fn the_terrain_and_its_survey_come_back_from_the_binary_file() {
-        let d = dir("ida-vuelta");
+        let d = scratch_dir("ida-vuelta");
         let path = d.join("cadena.redes");
         let p = crate::demo_cadena::cadena().unwrap();
         save(&p, &path).unwrap();
@@ -995,7 +989,7 @@ mod tests {
     /// The chains are written by point number and come back as the same points (F21-06c).
     #[test]
     fn the_survey_chains_come_back_by_point_number() {
-        let d = dir("cadenas");
+        let d = scratch_dir("cadenas");
         let path = d.join("cadenas.redes");
         let mut p = crate::demo_cadena::cadena().unwrap();
         let t = p.terrain.as_mut().unwrap();
@@ -1032,7 +1026,7 @@ mod tests {
     /// The pyramid travels in its own file and is attached on opening, not rebuilt.
     #[test]
     fn the_pyramid_is_cached_beside_the_project() {
-        let d = dir("teselas");
+        let d = scratch_dir("teselas");
         let path = d.join("ciudad.redes");
         let p = crate::demo_city::ciudad().unwrap();
         save(&p, &path).unwrap();
@@ -1078,7 +1072,7 @@ mod tests {
     /// not rewritten. A `.redes` never cites a file that is not there.
     #[test]
     fn a_new_terrain_replaces_the_old_file_and_an_unchanged_one_is_not_rewritten() {
-        let d = dir("cambio");
+        let d = scratch_dir("cambio");
         let path = d.join("p.redes");
         let mut p = crate::demo_city::ciudad().unwrap();
         save(&p, &path).unwrap();
@@ -1098,7 +1092,7 @@ mod tests {
     }
 
     fn corrupt_and_load(name: &str, damage: impl FnOnce(&Path)) -> String {
-        let d = dir(name);
+        let d = scratch_dir(name);
         let path = d.join("p.redes");
         save(&crate::demo_city::ciudad().unwrap(), &path).unwrap();
         damage(&sidecar(&d, TERRAIN_EXT));
@@ -1177,7 +1171,7 @@ mod tests {
     /// hand into it is refused on opening.
     #[test]
     fn a_non_finite_point_in_the_terrain_file_is_refused() {
-        let d = dir("nan");
+        let d = scratch_dir("nan");
         let path = d.join("p.redes");
         let mut p = crate::demo_city::ciudad().unwrap();
         save(&p, &path).unwrap();

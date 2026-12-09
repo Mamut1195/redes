@@ -2,6 +2,9 @@
 //! nothing, it leaves the same project as its commands one by one, and its imports read their
 //! files from the batch's folder.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -26,13 +29,6 @@ fn run(args: &[&str], dir: &Path) -> (i32, Value) {
         "ok:false ⇔ exit ≠ 0: {envelope}"
     );
     (code, envelope)
-}
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-aplicar-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("temporary folder");
-    d
 }
 
 /// A demo project rewritten with extra blank space: any save rewrites it, so «byte-identical»
@@ -62,7 +58,7 @@ fn saved(path: &Path) -> Value {
 
 #[test]
 fn a_batch_with_one_invalid_command_writes_nothing() {
-    let d = tempdir("invalid");
+    let d = scratch_dir("invalid");
     let (path, node) = padded_demo(&d);
     let before = std::fs::read(&path).unwrap();
     let observe = json!({ "op": "observar", "codigo": node, "texto": "Tapa" });
@@ -115,7 +111,7 @@ fn a_batch_with_one_invalid_command_writes_nothing() {
 
 #[test]
 fn a_batch_that_is_not_redes_comandos_1_is_refused() {
-    let d = tempdir("format");
+    let d = scratch_dir("format");
     let (path, _) = padded_demo(&d);
     let before = std::fs::read(&path).unwrap();
     std::fs::write(
@@ -139,7 +135,7 @@ fn a_batch_that_is_not_redes_comandos_1_is_refused() {
 
 #[test]
 fn a_dry_run_batch_tells_its_effects_and_writes_nothing() {
-    let d = tempdir("dry");
+    let d = scratch_dir("dry");
     let (path, node) = padded_demo(&d);
     let before = std::fs::read(&path).unwrap();
     let revision = saved(&path)["revision"].as_u64().unwrap();
@@ -207,7 +203,7 @@ fn without_clock(path: &Path) -> Value {
 
 #[test]
 fn a_batch_leaves_the_same_project_as_its_commands_one_by_one() {
-    let d = tempdir("same");
+    let d = scratch_dir("same");
     let delivery = d.join("entrega");
     std::fs::create_dir_all(&delivery).unwrap();
     std::fs::write(delivery.join("plan.json"), PLAN).unwrap();
@@ -295,7 +291,7 @@ fn a_batch_leaves_the_same_project_as_its_commands_one_by_one() {
 
 #[test]
 fn the_schema_publishes_every_op_with_its_fields() {
-    let d = tempdir("schema");
+    let d = scratch_dir("schema");
     let (_, j) = run(&["esquema"], &d);
     let batch = &j["data"]["comandos_lote"];
     assert_eq!(batch["schema"], "redes.comandos/1");

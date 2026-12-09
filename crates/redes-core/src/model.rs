@@ -1190,7 +1190,7 @@ mod tests {
         p.add_node(n).expect("código de un tramo borrado");
 
         // Lo que se da de alta siempre se guarda y se vuelve a abrir.
-        let ruta = std::env::temp_dir().join(format!("redes-d11-{}.redes", std::process::id()));
+        let ruta = crate::scratch::scratch_dir("d11").join("d11.redes");
         crate::project_io::save(&p, &ruta).expect("guarda");
         let abierto = crate::project_io::load(&ruta);
         let _ = std::fs::remove_file(&ruta);

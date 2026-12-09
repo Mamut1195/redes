@@ -2,20 +2,16 @@
 //! `reimportar` add a `calidad` block and `W_TOPO_*` warnings with coordinates, `ok` stays true
 //! and the exit code 0, and the thresholds are the user's.
 
-use std::path::{Path, PathBuf};
+mod comun;
+use comun::scratch_dir;
+
+use std::path::Path;
 use std::process::Command;
 
 use serde_json::{Value, json};
 
 const E0: f64 = 760_000.0;
 const N0: f64 = 9_796_000.0;
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-cli-calidad-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
-}
 
 fn run(args: &[&str], dir: &Path) -> (i32, Value) {
     let out = Command::new(env!("CARGO_BIN_EXE_redes"))
@@ -93,7 +89,7 @@ fn warning<'a>(j: &'a Value, code: &str) -> Option<&'a Value> {
 
 #[test]
 fn a_sparse_survey_imports_with_long_triangle_warnings_in_the_gap() {
-    let d = tempdir("escasa");
+    let d = scratch_dir("escasa");
     let p = new_project(&d);
     let survey = write_survey(&d, "escasa.json", &grid(true));
     let (code, j) = run(
@@ -155,7 +151,7 @@ fn a_sparse_survey_imports_with_long_triangle_warnings_in_the_gap() {
 
 #[test]
 fn duplicates_and_a_spike_are_warned_with_coordinates_and_numbers() {
-    let d = tempdir("espiga");
+    let d = scratch_dir("espiga");
     let p = new_project(&d);
     let mut points = grid(false);
     points.push(("dup".into(), 30.0, 30.0, ground(30.0, 30.0)));
@@ -212,7 +208,7 @@ fn duplicates_and_a_spike_are_warned_with_coordinates_and_numbers() {
 
 #[test]
 fn a_threshold_that_is_not_a_length_is_refused() {
-    let d = tempdir("umbral");
+    let d = scratch_dir("umbral");
     let p = new_project(&d);
     let survey = write_survey(&d, "s.json", &grid(false));
     let (code, j) = run(
@@ -235,7 +231,7 @@ fn a_threshold_that_is_not_a_length_is_refused() {
 
 #[test]
 fn a_reimported_plan_with_terrain_reports_its_quality() {
-    let d = tempdir("reimportar");
+    let d = scratch_dir("reimportar");
     let p = new_project(&d);
     let plan = |terreno: Vec<Value>| {
         json!({
@@ -305,7 +301,7 @@ fn a_reimported_plan_with_terrain_reports_its_quality() {
 
 #[test]
 fn the_schema_lists_the_quality_warnings() {
-    let d = tempdir("esquema");
+    let d = scratch_dir("esquema");
     let (_, j) = run(&["esquema"], &d);
     let codes = j["data"]["codigos_error"].to_string();
     for code in [

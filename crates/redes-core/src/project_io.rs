@@ -326,7 +326,7 @@ mod tests {
     #[test]
     fn no_guarda_valores_no_finitos() {
         let mut p = crate::demo_catalog::catalogo().unwrap();
-        let ruta = std::env::temp_dir().join(format!("redes-nan-{}.redes", std::process::id()));
+        let ruta = crate::scratch::scratch_dir("nan").join("nan.redes");
         let _ = std::fs::remove_file(&ruta);
         crate::project_io::save(&p, &ruta).expect("guardado inicial");
         let antes = std::fs::read(&ruta).expect("leer");
@@ -340,7 +340,7 @@ mod tests {
     }
 
     fn ruta_temporal(nombre: &str) -> std::path::PathBuf {
-        std::env::temp_dir().join(format!("redes-{nombre}-{}.redes", std::process::id()))
+        crate::scratch::scratch_dir(nombre).join(format!("{nombre}.redes"))
     }
 
     fn escribir_temporal(nombre: &str, valor: &serde_json::Value) -> std::path::PathBuf {
@@ -375,7 +375,7 @@ mod tests {
                 fuente: "modelo:pozo-tipo".into(),
             },
         );
-        let ruta = std::env::temp_dir().join(format!("redes-modelo-{}.redes", std::process::id()));
+        let ruta = crate::scratch::scratch_dir("modelo").join("modelo.redes");
         crate::project_io::save(&p, &ruta).expect("guarda");
         let q = crate::project_io::load(&ruta).expect("carga");
         assert_eq!(q.biblioteca.as_deref(), Some("biblioteca.json"));
@@ -503,7 +503,7 @@ mod tests {
         nuevo.pos.x += 5.0;
         let id_nuevo = p.add_node(nuevo).expect("re-alta con el mismo código");
         assert_ne!(id_nuevo, viejo.id);
-        let ruta = std::env::temp_dir().join(format!("redes-realta-{}.redes", std::process::id()));
+        let ruta = crate::scratch::scratch_dir("realta").join("realta.redes");
         crate::project_io::save(&p, &ruta).expect("guarda");
         let q = crate::project_io::load(&ruta).expect("abre con el código reutilizado");
         let _ = std::fs::remove_file(&ruta);
@@ -583,8 +583,7 @@ mod tests {
 
     #[test]
     fn guardar_y_abrir_conserva_el_documento() {
-        let dir = std::env::temp_dir().join("redes_io_test");
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::scratch::scratch_dir("io");
         let path = dir.join("p.redes");
         let mut p = Project::new("La Esperanza", "EPSG:32717");
         p.name = "La Esperanza 2".into();
@@ -596,7 +595,7 @@ mod tests {
         assert_eq!(q.revision, 1);
         assert_eq!(q.journal, p.journal);
         assert_eq!(q.schema, format!("redes.project/{SCHEMA_VERSION}"));
-        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// F21-01: the terrain's look is saved with the project and comes back as it was; a project
@@ -604,8 +603,7 @@ mod tests {
     #[test]
     fn the_terrain_look_is_saved_with_the_project() {
         use crate::terrain_look::{Ramp, TerrainLook};
-        let dir = std::env::temp_dir().join("redes_io_look_test");
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::scratch::scratch_dir("io-look");
         let path = dir.join("p.redes");
         let mut p = Project::new("vista", "EPSG:32717");
         save(&p, &path).unwrap();

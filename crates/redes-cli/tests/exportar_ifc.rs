@@ -5,6 +5,9 @@
 //! rest run everywhere: without Blender, with a stand-in Blender whose Python lacks IfcOpenShell,
 //! and the dry run.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -35,13 +38,6 @@ fn run_with(args: &[&str], dir: &Path, keep_ifcopenshell: bool) -> (i32, serde_j
 
 fn run(args: &[&str], dir: &Path) -> (i32, serde_json::Value) {
     run_with(args, dir, false)
-}
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-ifc-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("temp dir");
-    d
 }
 
 fn recipes() -> String {
@@ -95,7 +91,7 @@ fn nothing_written(dir: &Path) {
 
 #[test]
 fn without_blender_it_fails_and_writes_nothing() {
-    let dir = tempdir("sin");
+    let dir = scratch_dir("sin");
     let p = demo_project(&dir).display().to_string();
     let (code, v) = run(
         &[
@@ -123,7 +119,7 @@ fn without_blender_it_fails_and_writes_nothing() {
 #[cfg(windows)]
 #[test]
 fn without_ifcopenshell_it_fails_with_its_own_error_and_writes_nothing() {
-    let dir = tempdir("sin-ifcopenshell");
+    let dir = scratch_dir("sin-ifcopenshell");
     let p = demo_project(&dir).display().to_string();
     let fake = dir.join("blender.cmd");
     std::fs::write(
@@ -161,7 +157,7 @@ fn without_ifcopenshell_it_fails_with_its_own_error_and_writes_nothing() {
 
 #[test]
 fn a_dry_run_says_what_the_model_holds_and_writes_nothing() {
-    let dir = tempdir("dry");
+    let dir = scratch_dir("dry");
     let project = demo_project(&dir);
     let p = project.display().to_string();
     let before = std::fs::read(&project).unwrap();
@@ -219,7 +215,7 @@ fn ifcopenshell_writes_the_model_and_reads_it_back() {
         eprintln!("skipped: Blender 5.1 is not installed (set REDES_BLENDER to run it)");
         return;
     };
-    let dir = tempdir("ifc");
+    let dir = scratch_dir("ifc");
     let project = dir.join("demo.redes");
     redes_core::project_io::save(&staged_demo(), &project).unwrap();
     let p = project.display().to_string();

@@ -4,6 +4,9 @@
 //! the same `.glb` without Blender: the versioned pilot of `tools/blender/piloto/compartida/`
 //! stands in for the first bake, or Blender makes it where it is installed.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -24,13 +27,6 @@ fn repo() -> PathBuf {
 
 fn elbow_recipe() -> PathBuf {
     repo().join("tools/blender/build_elbow.receta.json")
-}
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-compartida-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("temp dir");
-    d
 }
 
 fn run(args: &[&str], dir: &Path, shared: &Path) -> (i32, serde_json::Value) {
@@ -236,7 +232,7 @@ fn project_glb(project: &Path, key: &str) -> Vec<u8> {
 /// for the first bake), two different projects draw it from the same `.glb` and no Blender runs.
 #[test]
 fn two_projects_draw_the_same_shared_elbow_without_blender() {
-    let dir = tempdir("dos-proyectos");
+    let dir = scratch_dir("dos-proyectos");
     let shared = dir.join("compartida");
     let [a, b] = two_projects(&dir);
     let key = elbow_key(&a);
@@ -290,7 +286,7 @@ fn two_projects_draw_the_same_shared_elbow_without_blender() {
 /// and says which rows no recipe draws. `lista --compartida` lists what the shared library has.
 #[test]
 fn a_catalogue_lists_its_set_and_the_shared_library_lists_its_pieces() {
-    let dir = tempdir("catalogo");
+    let dir = scratch_dir("catalogo");
     let shared = dir.join("compartida");
     let catalogue = repo().join("demo/catalogos").join(PVC_CATALOGUE);
     let (code, v) = run(
@@ -359,7 +355,7 @@ fn pilot_into(folder: &Path, key: &str) {
 /// project bakes with its own library and the damaged file is not overwritten.
 #[test]
 fn a_truncated_shared_manifest_warns_and_does_not_break_the_bake() {
-    let dir = tempdir("manifiesto-truncado");
+    let dir = scratch_dir("manifiesto-truncado");
     let shared = dir.join("compartida");
     let [a, _] = two_projects(&dir);
     let key = elbow_key(&a);
@@ -392,7 +388,7 @@ fn a_truncated_shared_manifest_warns_and_does_not_break_the_bake() {
 /// used, and nothing is written in the user's local data folder.
 #[test]
 fn without_a_named_shared_library_none_is_used() {
-    let dir = tempdir("sin-compartida");
+    let dir = scratch_dir("sin-compartida");
     let local_data = dir.join("datos-locales");
     let [a, _] = two_projects(&dir);
     let key = elbow_key(&a);
@@ -451,7 +447,7 @@ fn without_a_named_shared_library_none_is_used() {
 /// network is refused rather than baked for the wrong one.
 #[test]
 fn a_catalogue_declaring_another_network_is_refused() {
-    let dir = tempdir("red-del-catalogo");
+    let dir = scratch_dir("red-del-catalogo");
     let shared = dir.join("compartida");
     let text = std::fs::read_to_string(repo().join("demo/catalogos").join(PVC_CATALOGUE)).unwrap();
     let mut raw: serde_json::Value =
@@ -508,7 +504,7 @@ fn blender_bakes_once_and_the_second_project_needs_no_blender() {
         eprintln!("skipped: Blender 5.1 is not installed (set REDES_BLENDER to run it)");
         return;
     };
-    let dir = tempdir("primer-horneado");
+    let dir = scratch_dir("primer-horneado");
     let shared = dir.join("compartida");
     let [a, b] = two_projects(&dir);
     let key = elbow_key(&a);

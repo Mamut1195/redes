@@ -123,17 +123,11 @@ impl Drop for FileLock {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn tempdir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("redes-atomic-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&d);
-        fs::create_dir_all(&d).unwrap();
-        d
-    }
+    use crate::scratch::scratch_dir;
 
     #[test]
     fn an_atomic_write_replaces_the_file_and_leaves_no_temporary() {
-        let dir = tempdir("escritura");
+        let dir = scratch_dir("escritura");
         let file = dir.join("biblioteca.json");
         fs::write(&file, "viejo").unwrap();
         write_atomic(&file, b"nuevo").unwrap();
@@ -149,7 +143,7 @@ mod tests {
     /// file every time, however often it is rewritten.
     #[test]
     fn a_reader_never_sees_half_a_file() {
-        let dir = tempdir("lector");
+        let dir = scratch_dir("lector");
         let file = dir.join("biblioteca.json");
         let versions = [vec![b'a'; 300_000], vec![b'b'; 200_000]];
         write_atomic(&file, &versions[0]).unwrap();
@@ -173,7 +167,7 @@ mod tests {
 
     #[test]
     fn a_held_lock_makes_the_next_one_wait_and_is_released_on_drop() {
-        let dir = tempdir("cerrojo");
+        let dir = scratch_dir("cerrojo");
         let file = dir.join("biblioteca.json");
         let held = FileLock::acquire(&file, LOCK_TIMEOUT).unwrap();
         assert!(FileLock::path_for(&file).is_file());

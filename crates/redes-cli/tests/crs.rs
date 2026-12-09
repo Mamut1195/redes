@@ -1,7 +1,10 @@
 //! CRS contract on the real binary (F21-10): `--crs` and `--transformacion` on import and export,
 //! `E_CRS` with exit code 1 and its hint, and the supported list in `redes esquema`.
 
-use std::path::{Path, PathBuf};
+mod comun;
+use comun::scratch_dir;
+
+use std::path::Path;
 use std::process::Command;
 
 use serde_json::{Value, json};
@@ -16,13 +19,6 @@ fn run(args: &[&str], dir: &Path) -> (i32, Value) {
     let envelope =
         serde_json::from_str(&stdout).unwrap_or_else(|e| panic!("not an envelope ({e}): {stdout}"));
     (out.status.code().unwrap_or(-1), envelope)
-}
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-cli-crs-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
 }
 
 /// A WGS 84 / UTM 17S project with one manhole, and a PSAD56 plan with another one.
@@ -81,7 +77,7 @@ fn project_and_psad56_plan(d: &Path) -> (String, String) {
 
 #[test]
 fn a_psad56_plan_without_its_transformation_is_e_crs_with_exit_1_and_a_hint() {
-    let d = tempdir("sin");
+    let d = scratch_dir("sin");
     let (project, plan) = project_and_psad56_plan(&d);
     let (code, j) = run(
         &[
@@ -116,7 +112,7 @@ fn a_psad56_plan_without_its_transformation_is_e_crs_with_exit_1_and_a_hint() {
 
 #[test]
 fn a_psad56_plan_with_crs_and_transformation_on_the_command_line_is_reprojected() {
-    let d = tempdir("con");
+    let d = scratch_dir("con");
     let (project, plan) = project_and_psad56_plan(&d);
     let (code, j) = run(
         &[
@@ -168,7 +164,7 @@ fn a_psad56_plan_with_crs_and_transformation_on_the_command_line_is_reprojected(
 
 #[test]
 fn exports_take_crs_and_a_dxf_refuses_degrees() {
-    let d = tempdir("exportar");
+    let d = scratch_dir("exportar");
     let (project, _) = project_and_psad56_plan(&d);
     let geojson = d.join("red.geojson").display().to_string();
     let (code, j) = run(
@@ -236,7 +232,7 @@ fn exports_take_crs_and_a_dxf_refuses_degrees() {
 
 #[test]
 fn a_new_project_without_crs_is_e_crs_and_writes_nothing() {
-    let d = tempdir("sin-crs");
+    let d = scratch_dir("sin-crs");
     let out = d.join("s.redes");
     for args in [
         vec!["proyecto", "nuevo", "--nombre", "s"],
@@ -261,7 +257,7 @@ fn a_new_project_without_crs_is_e_crs_and_writes_nothing() {
 
 #[test]
 fn a_new_project_must_be_in_a_projected_crs_of_the_table() {
-    let d = tempdir("nuevo");
+    let d = scratch_dir("nuevo");
     let out = d.join("g.redes").display().to_string();
     for crs in ["EPSG:4326", "EPSG:3857"] {
         let (code, j) = run(
@@ -288,7 +284,7 @@ fn a_new_project_must_be_in_a_projected_crs_of_the_table() {
 
 #[test]
 fn the_schema_lists_the_supported_crs_and_transformations() {
-    let d = tempdir("esquema");
+    let d = scratch_dir("esquema");
     let (_, j) = run(&["esquema"], &d);
     let crs = &j["data"]["crs"];
     assert!(crs["admitidos"].as_str().unwrap().contains("24877"));

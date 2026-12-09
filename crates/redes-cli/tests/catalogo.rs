@@ -2,7 +2,10 @@
 //! validate and are assigned to a network, an incomplete one fails with a non-zero exit code
 //! naming field and DN, and `redes esquema` lists the command and its codes.
 
-use std::path::{Path, PathBuf};
+mod comun;
+use comun::scratch_dir;
+
+use std::path::Path;
 use std::process::Command;
 
 fn demo(name: &str) -> String {
@@ -12,13 +15,6 @@ fn demo(name: &str) -> String {
         .to_str()
         .unwrap()
         .to_string()
-}
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-cli-cat-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
 }
 
 fn run(args: &[&str], dir: &Path) -> (i32, serde_json::Value) {
@@ -56,7 +52,7 @@ const PEAD: &str = "pead-pavco-ntp-iso-4427.catalogo.json";
 
 #[test]
 fn the_demo_catalogues_validate_dry_and_then_are_assigned() {
-    let d = tempdir("ok");
+    let d = scratch_dir("ok");
     let p = new_project(&d);
     let before = std::fs::read_to_string(&p).unwrap();
     for (file, material) in [(PVC, "pvc"), (PEAD, "pead")] {
@@ -114,7 +110,7 @@ fn the_demo_catalogues_validate_dry_and_then_are_assigned() {
 
 #[test]
 fn an_incomplete_catalogue_fails_naming_field_and_dn() {
-    let d = tempdir("falta");
+    let d = scratch_dir("falta");
     let p = new_project(&d);
     let mut v: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(demo(PVC)).unwrap()).unwrap();
@@ -151,7 +147,7 @@ fn an_incomplete_catalogue_fails_naming_field_and_dn() {
 /// and the report repeats it.
 #[test]
 fn the_catalogue_may_declare_its_material_density_with_its_reference() {
-    let d = tempdir("densidad");
+    let d = scratch_dir("densidad");
     let p = new_project(&d);
     let import = |density: serde_json::Value| {
         let mut v: serde_json::Value =
@@ -229,7 +225,7 @@ fn skill_examples() -> Vec<(String, String)> {
 
 #[test]
 fn following_the_skill_gives_catalogues_the_cli_accepts() {
-    let d = tempdir("skill");
+    let d = scratch_dir("skill");
     let p = new_project(&d);
     let examples = skill_examples();
     let mut materials = Vec::new();
@@ -268,7 +264,7 @@ fn following_the_skill_gives_catalogues_the_cli_accepts() {
 
 #[test]
 fn an_unknown_network_is_an_argument_error() {
-    let d = tempdir("red");
+    let d = scratch_dir("red");
     let p = new_project(&d);
     let (code, j) = run(
         &[
@@ -289,7 +285,7 @@ fn an_unknown_network_is_an_argument_error() {
 
 #[test]
 fn the_schema_lists_the_command_and_its_codes() {
-    let d = tempdir("esquema");
+    let d = scratch_dir("esquema");
     let (_, j) = run(&["esquema"], &d);
     let text = j.to_string();
     for needle in [
@@ -309,7 +305,7 @@ fn the_schema_lists_the_command_and_its_codes() {
 /// assignment the project cannot honour fails with a non-zero exit code.
 #[test]
 fn the_delivery_assigns_catalogues_by_zone_and_by_link() {
-    let d = tempdir("asignacion");
+    let d = scratch_dir("asignacion");
     let p = new_project(&d);
     let node = |code: &str, e: f64| {
         serde_json::json!({ "tipo": "nodo", "codigo": code, "familia": "comun.accesorio",
@@ -394,7 +390,7 @@ fn the_delivery_assigns_catalogues_by_zone_and_by_link() {
 /// code and leaves the project as it was.
 #[test]
 fn the_plan_names_its_catalogues_and_fails_whole_if_one_cannot_be_used() {
-    let d = tempdir("plan-catalogos");
+    let d = scratch_dir("plan-catalogos");
     let p = new_project(&d);
     std::fs::create_dir_all(d.join("cat")).unwrap();
     for name in [PVC, PEAD] {

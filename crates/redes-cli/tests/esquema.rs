@@ -2,6 +2,9 @@
 //! arguments its own help shows, and every `E_*`/`W_*` code the sources can emit is in the
 //! catalogue. Both sides come from the real binary, never from a copied list.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -368,9 +371,7 @@ fn every_code_a_help_names_is_in_the_catalogue() {
 /// binary refusing, not from a list: a new refusal without its line in the help fails here.
 #[test]
 fn the_help_names_the_refusals_the_command_makes() {
-    let dir = std::env::temp_dir().join(format!("redes-cli-ayuda-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("temp dir");
+    let dir = scratch_dir("cli-ayuda");
     let node = |code: &str, e: f64| {
         format!(
             r#"{{ "tipo": "nodo", "codigo": "{code}", "familia": "saneamiento.pozo", "subtipo": "inspeccion",

@@ -3,6 +3,9 @@
 //! The Blender tests run only where Blender is installed and skip cleanly elsewhere (the CI has
 //! no Blender); the cache test runs everywhere with a fake Blender path.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -44,13 +47,6 @@ fn run(args: &[&str], dir: &Path) -> (i32, serde_json::Value) {
         "ok:false iff exit != 0: {v}"
     );
     (code, v)
-}
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-accesorios-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("temp dir");
-    d
 }
 
 fn blender_dir() -> PathBuf {
@@ -119,7 +115,7 @@ fn hornear(project: &Path, recipe: &str, blender: &str, dir: &Path) -> (i32, ser
 /// valve and hydrant get their pieces with no Blender, and the viewer is told how to place them.
 #[test]
 fn cached_pilots_need_no_blender_and_carry_their_placement() {
-    let dir = tempdir("cache");
+    let dir = scratch_dir("cache");
     let project = showcase(&dir);
     let p = redes_core::project_io::load(&project).unwrap();
     for (kind, recipe) in [("tee", "build_tee"), ("hidrante", "build_hydrant")] {
@@ -181,7 +177,7 @@ fn blender_rebakes_the_versioned_fitting_pilots_byte_for_byte() {
         eprintln!("skipped: Blender 5.1 is not installed (set REDES_BLENDER to run it)");
         return;
     };
-    let dir = tempdir("pilotos");
+    let dir = scratch_dir("pilotos");
     for (kind, recipe) in PILOTS {
         let given = blender_dir().join(format!("piloto/fittings/{kind}.json"));
         let recipe = recipe_path(recipe);
@@ -219,7 +215,7 @@ fn blender_bakes_every_fitting_of_the_showcase_and_the_cache_serves_them_again()
         eprintln!("skipped: Blender 5.1 is not installed (set REDES_BLENDER to run it)");
         return;
     };
-    let dir = tempdir("vitrina");
+    let dir = scratch_dir("vitrina");
     let project = showcase(&dir);
     let blender = blender.to_str().unwrap();
     let mut pieces = 0;

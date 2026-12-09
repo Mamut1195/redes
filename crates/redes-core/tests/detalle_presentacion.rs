@@ -1,6 +1,9 @@
 //! The level of detail is presentation only (F21-12): quantities, the breakdown and the exports
 //! are the same whatever level the 3D view draws, and the meshes it reduces stay untouched.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::sync::Arc;
 
 use redes_core::biblioteca::{Biblioteca, Entrada};
@@ -86,8 +89,7 @@ fn with_a_baked_piece(mut p: Project) -> (Project, Biblioteca, Arc<Vec<Vertice>>
 
 /// Everything the app reads from the project to count and to export.
 fn outputs(p: &Project, bib: &Biblioteca) -> Vec<String> {
-    let dir = std::env::temp_dir().join(format!("redes-detalle-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = scratch_dir("detalle");
     let (dxf, geojson) = (dir.join("red.dxf"), dir.join("red.geojson"));
     redes_core::export::export_dxf(p, &dxf).unwrap();
     redes_core::export::export_geojson(p, &geojson).unwrap();

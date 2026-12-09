@@ -2650,7 +2650,7 @@ mod tests {
     /// algo que no es un plan, `E_FMT_UNSUPPORTED`.
     #[test]
     fn rechaza_un_plan_de_otra_version() {
-        let ruta = std::env::temp_dir().join(format!("redes-plan-v-{}.json", std::process::id()));
+        let ruta = crate::scratch::scratch_dir("plan-v").join("plan-v.json");
         for (schema, codigo) in [
             ("redes.plan/2", "E_FMT_VERSION:"),
             ("redes.plan/0", "E_FMT_VERSION:"),

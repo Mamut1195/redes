@@ -3,6 +3,9 @@
 //! Cada prueba escribe su plan en el momento: lo que se comprueba es qué pasa con el estado y las
 //! observaciones de cada objeto cuando el diseño cambia, no la ingesta en sí.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::PathBuf;
 
 use redes_core::base::{Comando, Observacion};
@@ -66,10 +69,8 @@ fn plan(cota_cl1: f64, con_pz3: bool, fuente_caudal: &str) -> String {
 }
 
 fn escribir(nombre: &str, texto: &str) -> PathBuf {
-    let ruta = std::env::temp_dir().join(format!(
-        "redes-reimportar-{nombre}-{}.json",
-        std::process::id()
-    ));
+    let ruta =
+        scratch_dir(&format!("reimportar-{nombre}")).join(format!("reimportar-{nombre}.json"));
     std::fs::write(&ruta, texto).unwrap();
     ruta
 }
@@ -366,7 +367,7 @@ fn un_proyecto_aprobado_vuelve_a_revision_si_cambia_el_diseno() {
 fn la_vuelta_del_dxf_conserva_la_revision() {
     let mut p = revisado("dxf");
     let antes = revision_de(&p);
-    let dxf = std::env::temp_dir().join(format!("redes-reimportar-{}.dxf", std::process::id()));
+    let dxf = scratch_dir("reimportar").join("reimportar.dxf");
     redes_core::export::export_dxf(&p, &dxf).expect("dxf");
     let inf = reimportar(
         &mut p,

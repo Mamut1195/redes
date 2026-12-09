@@ -2,17 +2,13 @@
 //! kept in `fuentes[].epoca`, and a delivery in another epoch than the project's enters with
 //! `W_EPOCA_DISTINTA`, with the real binary.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde_json::{Value, json};
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-cli-epoca-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
-}
 
 fn run(args: &[&str], dir: &Path) -> (i32, Value) {
     let out = Command::new(env!("CARGO_BIN_EXE_redes"))
@@ -115,7 +111,7 @@ fn saved_epochs(project: &str) -> Vec<Value> {
 
 #[test]
 fn deliveries_in_two_epochs_warn() {
-    let d = tempdir("dos");
+    let d = scratch_dir("dos");
     let p = new_project(&d);
     let (code, j) = import(&p, "plan", &write_plan(&d, Some(2016.43)), &[], &d);
     assert_eq!(code, 0, "{j}");
@@ -158,7 +154,7 @@ fn deliveries_in_two_epochs_warn() {
 
 #[test]
 fn the_epoch_is_declared_once_and_is_a_decimal_year() {
-    let d = tempdir("una");
+    let d = scratch_dir("una");
     let p = new_project(&d);
     let plan = write_plan(&d, Some(2016.43));
     let (code, j) = import(&p, "plan", &plan, &["--epoca", "2020"], &d);

@@ -3,6 +3,9 @@
 //! The Blender test runs only where Blender 5.1 is installed and skips cleanly elsewhere (the CI
 //! has no Blender); the rest run everywhere with a fake Blender path.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -26,13 +29,6 @@ fn run(args: &[&str], dir: &Path) -> (i32, serde_json::Value) {
         "ok:false ⇔ exit ≠ 0: {v}"
     );
     (code, v)
-}
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-blender-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("temp dir");
-    d
 }
 
 fn recipes() -> String {
@@ -63,7 +59,7 @@ fn installed_blender() -> Option<PathBuf> {
 
 #[test]
 fn without_blender_it_fails_and_writes_nothing() {
-    let dir = tempdir("sin");
+    let dir = scratch_dir("sin");
     let project = demo_project(&dir);
     let p = project.display().to_string();
     let (code, v) = run(
@@ -90,7 +86,7 @@ fn without_blender_it_fails_and_writes_nothing() {
 
 #[test]
 fn a_dry_run_says_what_the_scene_holds_and_writes_nothing() {
-    let dir = tempdir("dry");
+    let dir = scratch_dir("dry");
     let project = demo_project(&dir);
     let p = project.display().to_string();
     let before = std::fs::read(&project).unwrap();
@@ -135,7 +131,7 @@ fn a_dry_run_says_what_the_scene_holds_and_writes_nothing() {
 
 #[test]
 fn a_focus_that_names_no_object_is_an_invalid_argument() {
-    let dir = tempdir("foco");
+    let dir = scratch_dir("foco");
     let project = demo_project(&dir);
     let p = project.display().to_string();
     let (code, v) = run(
@@ -162,7 +158,7 @@ fn blender_builds_the_scene_and_the_same_project_gives_the_same_text() {
         eprintln!("skipped: Blender 5.1 is not installed (set REDES_BLENDER to run it)");
         return;
     };
-    let dir = tempdir("blender");
+    let dir = scratch_dir("blender");
     let project = demo_project(&dir);
     let p = project.display().to_string();
     let exe = blender.display().to_string();

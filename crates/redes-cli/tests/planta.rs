@@ -1,6 +1,9 @@
 //! F19-04: `redes exportar planta` through the real binary: the plan's layers, blocks and labels
 //! as the DXF carries them, and the refusals.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -22,9 +25,7 @@ fn run(args: &[&str], dir: &Path) -> (i32, Value) {
 }
 
 fn demo(command: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("redes-planta-{command}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("temp dir");
+    let dir = scratch_dir(&format!("planta-{command}"));
     let (code, env) = run(&["proyecto", command, "--salida", "p.redes"], &dir);
     assert_eq!(code, 0, "{env}");
     dir

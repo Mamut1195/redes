@@ -458,10 +458,7 @@ mod tests {
 
     #[test]
     fn a_corrupt_manifest_is_unreadable_and_a_missing_one_is_empty() {
-        let dir =
-            std::env::temp_dir().join(format!("redes-compartida-rota-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::scratch::scratch_dir("compartida-rota");
         assert_eq!(unreadable_manifest(&dir), None);
         std::fs::write(dir.join("biblioteca.json"), "{\"schema\": \"redes.bibliot").unwrap();
         assert!(unreadable_manifest(&dir).is_some());

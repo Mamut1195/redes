@@ -1,6 +1,9 @@
 //! Contract of `redes ficha` (F20-09) with the real binary: the sheet path and status of a family
 //! and subtype, «sin ficha» when none covers it, and `ok:false` ⇔ exit code ≠ 0 on bad input.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -98,8 +101,7 @@ fn an_unknown_family_or_subtype_fails_as_an_argument() {
 
 #[test]
 fn a_folder_without_the_index_fails_as_not_found() {
-    let empty = std::env::temp_dir().join(format!("redes-ficha-{}", std::process::id()));
-    std::fs::create_dir_all(&empty).unwrap();
+    let empty = scratch_dir("ficha");
     let (code, env) = run(
         &[
             "ficha",

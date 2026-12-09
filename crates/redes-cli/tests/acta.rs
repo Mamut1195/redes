@@ -1,5 +1,8 @@
 //! Contrato de `redes acta` con el binario real (F13-04).
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -16,9 +19,7 @@ fn corre(args: &[&str], dir: &Path) -> (i32, serde_json::Value) {
 }
 
 fn demo(nombre: &str) -> (PathBuf, PathBuf) {
-    let d = std::env::temp_dir().join(format!("redes-acta-{nombre}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let d = scratch_dir(&format!("acta-{nombre}"));
     let ruta = d.join("demo.redes");
     let (c, _) = corre(
         &["proyecto", "demo", "--salida", ruta.to_str().unwrap()],

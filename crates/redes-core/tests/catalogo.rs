@@ -2,6 +2,9 @@
 //! field and the DN, incoherent numbers are rejected and never corrected, and the project keeps
 //! one catalogue per network and material.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 
 use redes_core::catalogue::{
@@ -31,8 +34,7 @@ fn error_of(v: &Value) -> String {
 }
 
 fn tempfile(name: &str, v: &Value) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-catalogo-{}", std::process::id()));
-    std::fs::create_dir_all(&d).unwrap();
+    let d = scratch_dir("catalogo");
     let path = d.join(name);
     std::fs::write(&path, v.to_string()).unwrap();
     path
@@ -271,7 +273,7 @@ fn the_project_keeps_one_catalogue_per_network_and_material_with_its_source() {
         .unwrap();
     assert_eq!(water_pvc.catalogo.manufacturer, "Otro fabricante");
 
-    let path = std::env::temp_dir().join(format!("redes-catalogo-{}.redes", std::process::id()));
+    let path = scratch_dir("catalogo").join("catalogo.redes");
     redes_core::project_io::save(&p, &path).unwrap();
     let back = redes_core::project_io::load(&path).unwrap();
     assert_eq!(back.catalogos, p.catalogos);
@@ -351,17 +353,11 @@ fn row_of_links(zones: Value) -> Project {
         "zonas": zones,
     });
     let mut p = Project::new("fila", "EPSG:32717");
-    let path = tempfile(&format!("plan-{}.json", unique()), &plan);
+    let path = tempfile("plan.json", &plan);
     let rep =
         redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &path).unwrap();
     assert!(rep.descartados.is_empty(), "{:?}", rep.descartados);
     p
-}
-
-fn unique() -> u64 {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
 const PVC_CLASS: &str = "S 16 (0,80 MPa)";
@@ -371,7 +367,7 @@ const PEAD_CLASS: &str = "PE 100 SDR 11 (S 5, PN 16)";
 fn pvc_by(manufacturer: &str) -> PathBuf {
     let mut v = demo_json(PVC);
     v["fabricante"] = json!(manufacturer);
-    tempfile(&format!("pvc-{}.json", unique()), &v)
+    tempfile("pvc.json", &v)
 }
 
 fn assign(p: &mut Project, file: &Path, assignment: Assignment) {
@@ -584,11 +580,7 @@ fn an_assignment_that_does_not_fit_the_project_is_refused() {
 /// The row-of-links plan with the given zones and extra object fields, written beside a copy of
 /// the demo catalogues so that the plan can name them by a relative path.
 fn plan_naming_catalogues(zones: Value, named: &[(&str, &str)]) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "redes-plan-catalogo-{}-{}",
-        std::process::id(),
-        unique()
-    ));
+    let dir = scratch_dir("plan-catalogo");
     std::fs::create_dir_all(dir.join("cat")).unwrap();
     for name in [PVC, PEAD] {
         std::fs::copy(demo(name), dir.join("cat").join(name)).unwrap();
@@ -736,11 +728,7 @@ fn zones_travel_in_the_dxf_and_come_back_the_same() {
         { "nombre": "Alta | «norte»", "codigos": ["TB-03", "U4"] },
         { "nombre": "Sector", "poligono": around_tb01 },
     ]));
-    let dxf = std::env::temp_dir().join(format!(
-        "redes-zonas-{}-{}.dxf",
-        std::process::id(),
-        unique()
-    ));
+    let dxf = scratch_dir("zonas").join("zonas.dxf");
     redes_core::export::export_dxf(&p, &dxf).unwrap();
     let mut back = Project::new("vuelta", "EPSG:32717");
     let rep = redes_core::ingest::import_dxf(&mut back, &redes_core::sources::FuentesDisco, &dxf)
@@ -807,7 +795,7 @@ fn the_plan_declares_zones_by_codes_or_polygon_and_never_both() {
             "zonas": zones,
         });
         let mut p = Project::new("z", "EPSG:32717");
-        let path = tempfile(&format!("zonas-{}.json", unique()), &v);
+        let path = tempfile("zonas.json", &v);
         redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &path)
             .map(|rep| (p, rep))
     };

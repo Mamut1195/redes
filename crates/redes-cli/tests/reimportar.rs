@@ -1,6 +1,9 @@
 //! Contrato de `redes importar reimportar` con el binario real (F13-06, D9).
 
-use std::path::{Path, PathBuf};
+mod comun;
+use comun::scratch_dir;
+
+use std::path::Path;
 use std::process::Command;
 
 fn corre(args: &[&str], dir: &Path) -> (i32, serde_json::Value) {
@@ -19,13 +22,6 @@ fn corre(args: &[&str], dir: &Path) -> (i32, serde_json::Value) {
         "ok:false ⇔ código ≠ 0: {v}"
     );
     (codigo, v)
-}
-
-fn tempdir(nombre: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-cli-{nombre}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("carpeta temporal");
-    d
 }
 
 const PZ1: &str = r#"{ "tipo": "nodo", "codigo": "PZ-1", "familia": "saneamiento.pozo", "subtipo": "inspeccion",
@@ -66,7 +62,7 @@ fn estado(dir: &Path, codigo: &str) -> String {
 
 #[test]
 fn reimportar_conserva_la_revision_y_reinicia_lo_que_cambio() {
-    let dir = tempdir("reimportar");
+    let dir = scratch_dir("reimportar");
     let base = plan(&[PZ1, PZ2, &cl1(2498.4)]);
     std::fs::write(dir.join("v1.json"), &base).unwrap();
     std::fs::write(dir.join("v1b.json"), &base).unwrap();
@@ -183,7 +179,7 @@ fn reimportar_conserva_la_revision_y_reinicia_lo_que_cambio() {
 
 #[test]
 fn el_esquema_lista_reimportar_y_su_codigo() {
-    let dir = tempdir("reimportar-esquema");
+    let dir = scratch_dir("reimportar-esquema");
     let (c, v) = corre(&["esquema"], &dir);
     assert_eq!(c, 0);
     let comandos = v["data"]["comandos"].as_array().unwrap();
@@ -221,7 +217,7 @@ fn modelo_guardado(dir: &Path, codigo: &str) -> Option<String> {
 /// apart from an unknown one when a model is assigned by hand (D64).
 #[test]
 fn reimportar_conserva_el_modelo_de_biblioteca() {
-    let dir = tempdir("reimportar-modelo");
+    let dir = scratch_dir("reimportar-modelo");
     std::fs::write(dir.join("v1.json"), plan(&[PZ1, PZ2, &cl1(2498.4)])).unwrap();
     std::fs::write(dir.join("v2.json"), plan(&[PZ2])).unwrap();
     let p = |extra: &[&str]| {

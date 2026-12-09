@@ -2,6 +2,9 @@
 //! smoothed for the GPU, heights, the profile, `validar`, quantities, exports, contours and the
 //! «Densidad» layer are the same, byte for byte.
 
+mod comun;
+use comun::scratch_dir;
+
 use redes_core::base::ReglasValidacion;
 use redes_core::geom::P2;
 use redes_core::model::Project;
@@ -32,8 +35,7 @@ fn outputs(p: &Project) -> Vec<String> {
         .map(|n| format!("{:?}", contours.tile(t, n)))
         .collect();
     let density = SparseMask::build(t, P2::new(p.origin.x, p.origin.y), 40.0, 4096);
-    let dir = std::env::temp_dir().join(format!("redes-suavizado-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = scratch_dir("suavizado");
     let (dxf, geojson) = (dir.join("red.dxf"), dir.join("red.geojson"));
     redes_core::export::export_dxf(p, &dxf).unwrap();
     redes_core::export::export_geojson(p, &geojson).unwrap();
@@ -86,8 +88,7 @@ fn heights_profile_validation_quantities_exports_contours_and_density_do_not_cha
         "smoothing changed a number or an output"
     );
 
-    let dir = std::env::temp_dir().join(format!("redes-suavizado-io-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = scratch_dir("suavizado-io");
     let path = dir.join("cadena.redes");
     redes_core::project_io::save(&p, &path).unwrap();
     assert!(

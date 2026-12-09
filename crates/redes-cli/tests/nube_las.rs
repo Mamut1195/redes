@@ -4,18 +4,14 @@
 //! ground and cloud options on a survey file fail with their codes; a grid alone is triangulated
 //! cell by cell.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use redes_core::demo_las::{LasCrs, LasLayout, LasSite, LasWritten, write_site_las};
 use serde_json::Value;
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-cli-las-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
-}
 
 fn run(args: &[&str], dir: &Path) -> (i32, Value) {
     let out = Command::new(env!("CARGO_BIN_EXE_redes"))
@@ -92,7 +88,7 @@ fn saved_sources(project: &str) -> Vec<Value> {
 
 #[test]
 fn a_classified_cloud_enters_with_its_ground_only() {
-    let d = tempdir("suelo");
+    let d = scratch_dir("suelo");
     let project = new_project(&d);
     let (cloud, written) = village(&d, "vuelo.las", LasLayout::V14Format6, LasCrs::Wkt);
     let (code, j) = import(&project, &cloud, &[], &d);
@@ -144,7 +140,7 @@ fn a_classified_cloud_enters_with_its_ground_only() {
 
 #[test]
 fn a_cloud_without_its_crs_takes_the_command_line_one() {
-    let d = tempdir("crs");
+    let d = scratch_dir("crs");
     let project = new_project(&d);
     let (cloud, _) = village(&d, "sin-crs.las", LasLayout::V12Format3, LasCrs::Missing);
     let (code, j) = import(&project, &cloud, &[], &d);
@@ -162,7 +158,7 @@ fn a_cloud_without_its_crs_takes_the_command_line_one() {
 
 #[test]
 fn a_laz_cloud_and_a_cloud_without_ground_fail_with_their_codes() {
-    let d = tempdir("errores");
+    let d = scratch_dir("errores");
     let project = new_project(&d);
     let (cloud, _) = village(&d, "vuelo.las", LasLayout::V12Format3, LasCrs::GeoKeys);
     let mut bytes = std::fs::read(&cloud).unwrap();
@@ -187,7 +183,7 @@ fn a_laz_cloud_and_a_cloud_without_ground_fail_with_their_codes() {
 
 #[test]
 fn thinning_is_asked_for_and_recorded() {
-    let d = tempdir("paso");
+    let d = scratch_dir("paso");
     let project = new_project(&d);
     let (cloud, written) = village(&d, "vuelo.las", LasLayout::V14Format6, LasCrs::Wkt);
     let (code, j) = import(&project, &cloud, &["--paso", "10"], &d);
@@ -230,7 +226,7 @@ fn thinning_is_asked_for_and_recorded() {
 
 #[test]
 fn cloud_options_are_refused_for_a_survey_file() {
-    let d = tempdir("json");
+    let d = scratch_dir("json");
     let project = new_project(&d);
     let grid = d.join("malla.topografia.json");
     let mut out = std::fs::File::create(&grid).unwrap();
@@ -251,7 +247,7 @@ fn cloud_options_are_refused_for_a_survey_file() {
 /// triangulation said in the envelope and in `fuentes`.
 #[test]
 fn a_grid_alone_is_triangulated_cell_by_cell() {
-    let d = tempdir("malla");
+    let d = scratch_dir("malla");
     let project = new_project(&d);
     let grid = d.join("malla.topografia.json");
     let mut out = std::fs::File::create(&grid).unwrap();
@@ -291,7 +287,7 @@ fn a_grid_alone_is_triangulated_cell_by_cell() {
 
 #[test]
 fn the_schema_lists_the_las_codes() {
-    let d = tempdir("esquema");
+    let d = scratch_dir("esquema");
     let (_, j) = run(&["esquema"], &d);
     let text = j.to_string();
     for code in ["E_LAS_FORMATO", "E_LAS_LAZ", "E_LAS_SIN_CLASES"] {

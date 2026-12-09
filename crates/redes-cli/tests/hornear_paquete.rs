@@ -2,6 +2,9 @@
 //! `--recetas` or in `tools/blender/` next to the executable, and a baked piece already in the
 //! cache is served without Blender. Runs the real binary, without Blender.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -11,13 +14,6 @@ const NO_BLENDER: &str = "Z:/no-blender-here/blender.exe";
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-paquete-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("temp dir");
-    d
 }
 
 fn run(exe: &Path, args: &[&str], dir: &Path) -> (i32, serde_json::Value) {
@@ -94,7 +90,7 @@ fn bake_args<'a>(recipe: &'a str, params: &'a str, library: &'a str) -> Vec<&'a 
 
 #[test]
 fn a_recipe_is_found_by_name_in_the_recipes_folder() {
-    let dir = tempdir("recetas");
+    let dir = scratch_dir("recetas");
     let (library, params) = library_with_the_pilot_manhole(&dir);
     let recipes = repo().join("tools/blender");
     let mut args = bake_args(
@@ -115,7 +111,7 @@ fn a_recipe_is_found_by_name_in_the_recipes_folder() {
 /// packaged piece of the same key is served.
 #[test]
 fn the_packaged_binary_finds_its_recipes_and_bakes_from_the_cache_without_blender() {
-    let dir = tempdir("paquete");
+    let dir = scratch_dir("paquete");
     let package = dir.join("redes-portable");
     copy_recipes(&package.join("tools/blender"));
     let exe = package.join("redes.exe");

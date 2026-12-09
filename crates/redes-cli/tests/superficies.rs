@@ -2,20 +2,13 @@
 //! `--agregar`, `superficie listar|referencia|quitar`, the profile with a line per surface, and
 //! `ok:false` with a non-zero exit. Quantities and exports do not change with another surface.
 
-use std::path::{Path, PathBuf};
+mod comun;
+use comun::scratch_dir;
+
+use std::path::Path;
 use std::process::Command;
 
 use serde_json::{Value, json};
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!(
-        "redes-cli-superficies-{name}-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
-}
 
 fn run(args: &[&str], dir: &Path) -> (i32, Value) {
     let out = Command::new(env!("CARGO_BIN_EXE_redes"))
@@ -103,7 +96,7 @@ fn names(listing: &Value) -> Vec<(String, bool)> {
 
 #[test]
 fn surfaces_are_imported_listed_chosen_and_removed() {
-    let d = tempdir("ciclo");
+    let d = scratch_dir("ciclo");
     let p = new_project(&d);
     let a = survey(&d, "lev", "A", 0, 4, 100.0);
     let b = survey(&d, "diseno", "B", 0, 4, 95.0);
@@ -170,7 +163,7 @@ fn surfaces_are_imported_listed_chosen_and_removed() {
 
 #[test]
 fn adding_points_keeps_the_surface_and_says_what_it_had() {
-    let d = tempdir("agregar");
+    let d = scratch_dir("agregar");
     let p = new_project(&d);
     let west = survey(&d, "oeste", "A", 0, 3, 100.0);
     let east = survey(&d, "este", "B", 3, 3, 100.0);
@@ -254,7 +247,7 @@ fn adding_points_keeps_the_surface_and_says_what_it_had() {
 /// the DXF are those of the chain alone.
 #[test]
 fn the_profile_draws_both_surfaces_and_nothing_else_changes() {
-    let d = tempdir("cadena");
+    let d = scratch_dir("cadena");
     let one = d.join("una.redes").to_str().unwrap().to_string();
     let two = d.join("dos.redes").to_str().unwrap().to_string();
     ok(&["proyecto", "cadena", "--salida", &one], &d);
@@ -324,7 +317,7 @@ fn the_profile_draws_both_surfaces_and_nothing_else_changes() {
 
 #[test]
 fn the_schema_lists_the_surface_codes() {
-    let d = tempdir("esquema");
+    let d = scratch_dir("esquema");
     let j = ok(&["esquema"], &d);
     let listed = j["data"]["codigos_error"].to_string();
     for code in [
@@ -343,7 +336,7 @@ fn the_schema_lists_the_surface_codes() {
 /// one in the same datum, without it.
 #[test]
 fn a_surface_in_another_vertical_datum_is_warned_of() {
-    let d = tempdir("datum");
+    let d = scratch_dir("datum");
     let p = new_project(&d);
     let a = survey(&d, "lev", "A", 0, 4, 100.0);
     let b = survey(&d, "diseno", "B", 0, 4, 95.0);

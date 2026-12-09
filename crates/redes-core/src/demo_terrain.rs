@@ -530,8 +530,7 @@ mod tests {
         let s = bench_survey(5_000, BENCH_SEED);
         let mut bytes = Vec::new();
         s.write_json(&mut bytes).unwrap();
-        let dir = std::env::temp_dir().join(format!("redes-banco-terreno-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::scratch::scratch_dir("banco-terreno");
         let path = dir.join("terreno.json");
         std::fs::write(&path, &bytes).unwrap();
         let mut p = crate::model::Project::new("banco", SITE_CRS);

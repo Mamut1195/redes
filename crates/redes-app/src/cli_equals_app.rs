@@ -2,6 +2,7 @@
 //! and §3.1): the same commands leave the same project, and the reference surface and the
 //! terrain's look are undone like the review (D46 P7).
 
+use crate::scratch::scratch_dir;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -33,13 +34,6 @@ fn press(rt: &mut Runtime<State>, key: &str) {
     rt.pointer_down(x, y);
     rt.pointer_up(x, y);
     rt.frame(1.0 / 60.0);
-}
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-app-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
 }
 
 /// The water chain with its proposed surface: a realistic project with two surfaces.
@@ -118,7 +112,7 @@ fn last_commands(path: &Path, n: usize) -> Vec<Comando> {
 fn the_cli_and_the_app_leave_the_same_project_for_the_same_commands() {
     let p = chain_with_two_surfaces();
     let code = p.nodes[0].code.clone();
-    let (app_dir, cli_dir) = (tempdir("canal-app"), tempdir("canal-cli"));
+    let (app_dir, cli_dir) = (scratch_dir("canal-app"), scratch_dir("canal-cli"));
     let (app_path, cli_path) = (saved_at(&p, &app_dir), saved_at(&p, &cli_dir));
 
     let opened = api::abrir(&app_path).unwrap();
@@ -281,7 +275,7 @@ fn chain_with_a_library(dir: &Path) -> (PathBuf, String) {
 /// project for the same piece, and neither moves a vertex of the design (D46 P1).
 #[test]
 fn the_cli_and_the_app_leave_the_same_project_for_the_same_piece() {
-    let (app_dir, cli_dir) = (tempdir("modelo-app"), tempdir("modelo-cli"));
+    let (app_dir, cli_dir) = (scratch_dir("modelo-app"), scratch_dir("modelo-cli"));
     let (app_path, code) = chain_with_a_library(&app_dir);
     let (cli_path, _) = chain_with_a_library(&cli_dir);
     let designed: Vec<_> = api::abrir(&app_path)
@@ -340,7 +334,7 @@ fn the_cli_and_the_app_leave_the_same_project_for_the_same_piece() {
 /// F15-14e: a model picked in the inspector is undone with the bar's button, journal included.
 #[test]
 fn assigning_a_model_and_undoing_gives_the_project_back_exactly() {
-    let dir = tempdir("modelo-deshacer");
+    let dir = scratch_dir("modelo-deshacer");
     let (path, code) = chain_with_a_library(&dir);
     let opened = api::abrir(&path).unwrap();
     let original = serde_json::to_string(&opened).unwrap();
@@ -498,7 +492,7 @@ fn chain_with_a_weighed_pipe(dir: &Path) -> (PathBuf, String) {
 /// source, or `—` with the reason when the component has none.
 #[test]
 fn the_inspector_weighs_a_component_like_the_bill_of_materials() {
-    let dir = tempdir("peso-despiece");
+    let dir = scratch_dir("peso-despiece");
     let (path, code) = chain_with_a_weighed_pipe(&dir);
     let bill = redes(&[
         "-p",
@@ -634,7 +628,7 @@ fn chain_with_a_declared_pipe(dir: &Path) -> (PathBuf, String, String) {
 /// declared length stays beside it, uncorrected; and what `objeto lista` also gives is the same.
 #[test]
 fn the_inspector_lists_every_attribute_of_a_manhole_and_a_pipe_like_the_cli() {
-    let dir = tempdir("inspector-completo");
+    let dir = scratch_dir("inspector-completo");
     let (path, manhole, pipe) = chain_with_a_declared_pipe(&dir);
     let p = api::abrir(&path).unwrap();
     let source = api::inspector::delivery_source(&p);
@@ -774,7 +768,7 @@ fn without_issue_time(bytes: Vec<u8>, issued: &str) -> Vec<u8> {
 #[test]
 fn the_cli_and_the_app_write_the_same_files() {
     let p = chain_with_two_surfaces();
-    let (app_dir, cli_dir) = (tempdir("salidas-app"), tempdir("salidas-cli"));
+    let (app_dir, cli_dir) = (scratch_dir("salidas-app"), scratch_dir("salidas-cli"));
     let (app_path, cli_path) = (saved_at(&p, &app_dir), saved_at(&p, &cli_dir));
     let opened = api::abrir(&app_path).unwrap();
     let mut rt = runtime(State::open(opened, Some(app_path.clone()), None));
@@ -843,7 +837,7 @@ fn chain_all_approved() -> Project {
 /// entries and the same project; refused, the window tells the CLI's code.
 #[test]
 fn the_cli_and_the_app_approve_the_project_and_reopen_alike() {
-    let refused = tempdir("aprobar-negado");
+    let refused = scratch_dir("aprobar-negado");
     let pending = saved_at(&chain_with_two_surfaces(), &refused);
     let (ok, env) = redes_any(&["-p", pending.to_str().unwrap(), "proyecto", "aprobar"]);
     assert!(!ok);
@@ -857,7 +851,7 @@ fn the_cli_and_the_app_approve_the_project_and_reopen_alike() {
 
     let p = chain_all_approved();
     let code = p.nodes[0].code.clone();
-    let (app_dir, cli_dir) = (tempdir("aprobar-app"), tempdir("aprobar-cli"));
+    let (app_dir, cli_dir) = (scratch_dir("aprobar-app"), scratch_dir("aprobar-cli"));
     let (app_path, cli_path) = (saved_at(&p, &app_dir), saved_at(&p, &cli_dir));
     let mut st = State::open(api::abrir(&app_path).unwrap(), Some(app_path.clone()), None);
     st.sel = Some(code.clone());
@@ -902,7 +896,7 @@ fn the_cli_and_the_app_approve_the_project_and_reopen_alike() {
 #[test]
 fn the_cli_and_the_app_reimport_alike() {
     let p = chain_with_two_surfaces();
-    let (app_dir, cli_dir) = (tempdir("reimportar-app"), tempdir("reimportar-cli"));
+    let (app_dir, cli_dir) = (scratch_dir("reimportar-app"), scratch_dir("reimportar-cli"));
     let (app_path, cli_path) = (saved_at(&p, &app_dir), saved_at(&p, &cli_dir));
     let cli = cli_path.to_str().unwrap();
     let delivery = cli_dir.join("entrega.dxf");
@@ -944,7 +938,7 @@ fn the_cli_and_the_app_reimport_alike() {
 /// without a file dialog the file goes beside the project under its name by default (D78).
 #[test]
 fn a_failed_export_tells_the_cli_code_and_without_a_dialog_it_goes_beside_the_project() {
-    let dir = tempdir("exportar-fallo");
+    let dir = scratch_dir("exportar-fallo");
     let path = saved_at(&chain_with_two_surfaces(), &dir);
     let occupied = dir.join("ocupado.dxf");
     std::fs::create_dir_all(&occupied).unwrap();

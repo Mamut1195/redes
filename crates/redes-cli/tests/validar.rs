@@ -1,6 +1,9 @@
 //! Contrato de `redes validar` (F13-01) con el binario real: es un informe (`ok:true` aunque haya
 //! hallazgos), con resumen por regla; solo falla por argumentos o por un archivo de reglas malo.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -18,13 +21,6 @@ fn corre(args: &[&str], dir: &Path) -> (i32, serde_json::Value) {
         )
     });
     (out.status.code().unwrap_or(-1), j)
-}
-
-fn tempdir(nombre: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-validar-{nombre}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("carpeta temporal");
-    d
 }
 
 /// Proyecto con el fixture de validación importado.
@@ -75,7 +71,7 @@ fn regla<'a>(j: &'a serde_json::Value, r: &str) -> &'a serde_json::Value {
 /// (`skills/redes-ingesta/references/plan.md` §7): the rule reads it on all of them (F18-03b).
 #[test]
 fn the_length_rule_reads_the_length_the_ingestion_skill_writes() {
-    let d = tempdir("longitud-origen");
+    let d = scratch_dir("longitud-origen");
     let r = d.join("s.redes").to_str().unwrap().to_string();
     let (c, j) = corre(
         &[
@@ -114,7 +110,7 @@ fn the_length_rule_reads_the_length_the_ingestion_skill_writes() {
 
 #[test]
 fn validar_es_un_informe_con_resumen_y_hallazgos() {
-    let d = tempdir("informe");
+    let d = scratch_dir("informe");
     let r = proyecto(&d);
     let (c, j) = corre(&["-p", &r, "validar"], &d);
     assert_eq!(c, 0, "{j}");
@@ -150,7 +146,7 @@ fn validar_es_un_informe_con_resumen_y_hallazgos() {
 
 #[test]
 fn una_regla_desconocida_es_error_de_argumento() {
-    let d = tempdir("solo");
+    let d = scratch_dir("solo");
     let r = proyecto(&d);
     let (c, j) = corre(&["-p", &r, "validar", "--solo", "pendiente,hidraulica"], &d);
     assert_eq!(c, 2);
@@ -166,7 +162,7 @@ fn una_regla_desconocida_es_error_de_argumento() {
 
 #[test]
 fn los_umbrales_salen_del_archivo_y_se_pueden_guardar() {
-    let d = tempdir("reglas");
+    let d = scratch_dir("reglas");
     let r = proyecto(&d);
     let archivo = d.join("reglas.json");
     std::fs::write(&archivo, r#"{ "profundidad_max_pozo_m": 8.0 }"#).unwrap();
@@ -222,7 +218,7 @@ fn los_umbrales_salen_del_archivo_y_se_pueden_guardar() {
 
 #[test]
 fn validar_aparece_en_el_esquema() {
-    let d = tempdir("esquema");
+    let d = scratch_dir("esquema");
     let (_, j) = corre(&["esquema"], &d);
     let comandos = j["data"]["comandos"].as_array().unwrap();
     assert!(comandos.iter().any(|c| c["nombre"] == "validar"));
@@ -312,7 +308,7 @@ fn project_on_a_survey(d: &Path) -> String {
 /// off the surface; without the tolerance the rule is not evaluable and no value is made up.
 #[test]
 fn covers_and_objects_are_checked_against_the_reference_surface() {
-    let d = tempdir("terreno");
+    let d = scratch_dir("terreno");
     let r = project_on_a_survey(&d);
     let only = "tapa_terreno,fuera_terreno";
     let (c, j) = corre(&["-p", &r, "validar", "--solo", only], &d);
@@ -386,7 +382,7 @@ fn covers_and_objects_are_checked_against_the_reference_surface() {
 /// Without any surface both rules say once that the project has none.
 #[test]
 fn without_a_surface_the_ground_rules_are_not_evaluable() {
-    let d = tempdir("sin-terreno");
+    let d = scratch_dir("sin-terreno");
     let r = proyecto(&d);
     let (c, j) = corre(
         &["-p", &r, "validar", "--solo", "tapa_terreno,fuera_terreno"],
@@ -422,7 +418,7 @@ fn findings_of<'a>(j: &'a serde_json::Value, rule: &str) -> Vec<&'a serde_json::
 /// not a norm, or the `--reglas` file that set it, also after saving it in the project.
 #[test]
 fn each_finding_names_the_source_of_its_threshold() {
-    let d = tempdir("fuente-umbral");
+    let d = scratch_dir("fuente-umbral");
     let r = proyecto(&d);
     let (c, j) = corre(&["-p", &r, "validar"], &d);
     assert_eq!(c, 0, "{j}");

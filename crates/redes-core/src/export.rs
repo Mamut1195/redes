@@ -1232,7 +1232,7 @@ mod tests {
         assert_eq!(doc["features"].as_array().unwrap().len(), features);
         assert_eq!(doc["crs"]["properties"]["name"], original.crs.as_str());
 
-        let dir = std::env::temp_dir().join(format!("redes-texto-{}", std::process::id()));
+        let dir = crate::scratch::scratch_dir("texto");
         let (dxf_path, json_path) = (dir.join("a/x.dxf"), dir.join("b/x.geojson"));
         assert_eq!(export_dxf(&original, &dxf_path).unwrap(), objects);
         assert_eq!(export_geojson(&original, &json_path).unwrap(), features);
@@ -1245,12 +1245,12 @@ mod tests {
     #[test]
     fn el_dxf_vuelve_con_los_mismos_objetos() {
         let original = crate::demo_catalog::catalogo_completo().unwrap();
-        let ruta = std::env::temp_dir().join(format!("redes-rt-{}.dxf", std::process::id()));
-        let exportados = export_dxf(&original, &ruta).expect("exporta");
-        assert!(exportados > 0);
+        let (text, written) = dxf_text(&original, &ExportScope::default(), &DxfExtras::default());
+        assert!(written.objects > 0);
 
         let mut destino = crate::model::Project::new("vuelta", "EPSG:32717");
-        crate::ingest::import_dxf(&mut destino, &crate::sources::FuentesDisco, &ruta)
+        let given = crate::ingest::SourceCrs::default();
+        crate::ingest::import_dxf_text(&mut destino, &text, Path::new("rt.dxf"), &given)
             .expect("importa");
 
         assert_eq!(
@@ -1280,7 +1280,6 @@ mod tests {
             assert!((otro.pos.x - n.pos.x).abs() < 1e-3, "x de {}", n.code);
             assert!((otro.z_rim - n.z_rim).abs() < 1e-3, "cota de {}", n.code);
         }
-        let _ = std::fs::remove_file(&ruta);
     }
 
     /// F21-02: the contours go to their two layers as 3D polylines at their elevation, every
@@ -1288,7 +1287,7 @@ mod tests {
     #[test]
     fn the_contours_go_to_their_layers_and_the_round_trip_holds() {
         let original = crate::demo::project().unwrap();
-        let ruta = std::env::temp_dir().join(format!("redes-curvas-{}.dxf", std::process::id()));
+        let ruta = crate::scratch::scratch_dir("curvas").join("curvas.dxf");
         let settings = crate::terrain_contours::ContourSettings {
             shown: true,
             interval_m: 0.2,
@@ -1502,9 +1501,7 @@ mod tests {
     #[test]
     fn el_dxf_sale_con_entidades() {
         let p = crate::demo::project().unwrap();
-        let dir = std::env::temp_dir().join("redes_dxf_test");
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("p.dxf");
+        let path = crate::scratch::scratch_dir("dxf").join("p.dxf");
         let n = export_dxf(&p, &path).unwrap();
         assert!(n > 10);
         let text = std::fs::read_to_string(&path).unwrap();
@@ -1615,22 +1612,16 @@ mod tests {
             .unwrap()
     }
 
-    fn exporta(p: &Project, nombre: &str) -> String {
-        let ruta = std::env::temp_dir().join(format!("redes-{nombre}-{}.dxf", std::process::id()));
-        export_dxf(p, &ruta).expect("exporta");
-        let t = std::fs::read_to_string(&ruta).unwrap();
-        let _ = std::fs::remove_file(&ruta);
-        t
+    /// The DXF `export_dxf` writes, built in memory.
+    fn exporta(p: &Project) -> String {
+        dxf_text(p, &ExportScope::default(), &DxfExtras::default()).0
     }
 
     /// F12-08: cabecera con unidades y página de códigos, y tabla de capas con todas las capas
     /// usadas, en ASCII y con color por sistema.
     #[test]
     fn el_dxf_declara_unidades_codificacion_y_capas() {
-        let l = lee_dxf(&exporta(
-            &crate::demo_catalog::catalogo_completo().unwrap(),
-            "cab",
-        ));
+        let l = lee_dxf(&exporta(&crate::demo_catalog::catalogo_completo().unwrap()));
         assert_eq!(l.cabecera["$INSUNITS"], [(70, "6".to_string())], "metros");
         assert_eq!(l.cabecera["$DWGCODEPAGE"], [(3, "ANSI_1252".to_string())]);
         assert_eq!(l.cabecera["$ACADVER"], [(1, "AC1009".to_string())]);
@@ -1677,7 +1668,7 @@ mod tests {
             .iter()
             .find(|n| n.family == "saneamiento.pozo" && n.num("diametro_interior").is_some())
             .expect("la demo tiene pozos");
-        let l = lee_dxf(&exporta(&p, "pozo"));
+        let l = lee_dxf(&exporta(&p));
         let ins = l
             .entidades
             .iter()
@@ -1763,7 +1754,7 @@ mod tests {
         p.nodes[i].z_invert = f64::NAN;
         p.nodes[i].attrs.remove("diametro_interior");
         let pozo = p.nodes[i].clone();
-        let l = lee_dxf(&exporta(&p, "sindatos"));
+        let l = lee_dxf(&exporta(&p));
         let en_pozo = |e: &Ent| {
             (gf(e, 10) - pozo.pos.x).abs() < 1e-3 && (gf(e, 20) - pozo.pos.y).abs() < 1e-3
         };
@@ -1838,7 +1829,7 @@ mod tests {
             p.links[k].clone(),
             p.links[m].clone(),
         );
-        let l = lee_dxf(&exporta(&p, "tramo"));
+        let l = lee_dxf(&exporta(&p));
         let rotulos: Vec<String> = l
             .entidades
             .iter()
@@ -1889,7 +1880,7 @@ mod tests {
         p.observar(&cn, "Revisar cota de tubería\nen campo", None)
             .unwrap();
         p.observar(&cl, "Falta junta", None).unwrap();
-        let l = lee_dxf(&exporta(&p, "obs"));
+        let l = lee_dxf(&exporta(&p));
         let obs: Vec<&Ent> = l
             .entidades
             .iter()
@@ -1934,7 +1925,7 @@ mod tests {
         p.observar(&c[1], "Cumple", None).unwrap();
         p.aprobar_objeto(&c[1], Some("Revisado")).unwrap();
         p.observar(&c[2], "Revisar", None).unwrap();
-        let l = lee_dxf(&exporta(&p, "obsregla"));
+        let l = lee_dxf(&exporta(&p));
         let textos: Vec<&str> = l
             .entidades
             .iter()
@@ -1957,7 +1948,7 @@ mod tests {
         p.links[0].d_mm = 200;
         p.links[0].sin_dato = vec![crate::model::DIAMETRO_NOMINAL.to_string()];
         let (cn, cl) = (p.nodes[0].code.clone(), p.links[0].code.clone());
-        let t = exporta(&p, "faltas");
+        let t = exporta(&p);
         assert!(!t.contains("-777"), "el valor de dibujo no se escribe");
         let l = lee_dxf(&t);
         for (_, e) in &l.entidades {
@@ -1968,11 +1959,9 @@ mod tests {
                 assert!(!x.contains("DN"), "{x}");
             }
         }
-        let ruta = std::env::temp_dir().join(format!("redes-faltas-{}.dxf", std::process::id()));
-        export_dxf(&p, &ruta).unwrap();
         let mut d = crate::model::Project::new("vuelta", "EPSG:32717");
-        crate::ingest::import_dxf(&mut d, &crate::sources::FuentesDisco, &ruta).unwrap();
-        let _ = std::fs::remove_file(&ruta);
+        let given = crate::ingest::SourceCrs::default();
+        crate::ingest::import_dxf_text(&mut d, &t, Path::new("faltas.dxf"), &given).unwrap();
         let n = d.nodes.iter().find(|x| x.code == cn).unwrap();
         assert_eq!(n.cota_terreno(), None);
         let k = d.links.iter().find(|x| x.code == cl).unwrap();
@@ -1988,7 +1977,7 @@ mod tests {
         let mut p = crate::demo::project().unwrap();
         p.links[0].sin_dato = vec![crate::model::COTA_VERTICES.to_string()];
         p.links[1].sin_dato = vec![crate::model::COTA_SOLERA.to_string()];
-        let l = lee_dxf(&exporta(&p, "plan"));
+        let l = lee_dxf(&exporta(&p));
         let polylines: Vec<&Ent> = l
             .entidades
             .iter()
@@ -2024,11 +2013,15 @@ mod tests {
                 fuente: "SWMM".into(),
             },
         );
-        let ruta = std::env::temp_dir().join(format!("redes-datos-{}.dxf", std::process::id()));
-        export_dxf(&original, &ruta).unwrap();
         let mut destino = crate::model::Project::new("vuelta", "EPSG:32717");
-        crate::ingest::import_dxf(&mut destino, &crate::sources::FuentesDisco, &ruta).unwrap();
-        let _ = std::fs::remove_file(&ruta);
+        let given = crate::ingest::SourceCrs::default();
+        crate::ingest::import_dxf_text(
+            &mut destino,
+            &exporta(&original),
+            Path::new("datos.dxf"),
+            &given,
+        )
+        .unwrap();
         for n in original.nodes.iter().filter(|n| !n.deleted) {
             let otro = destino.nodes.iter().find(|x| x.code == n.code).unwrap();
             assert_eq!(otro.datos.len(), n.datos.len(), "datos de {}", n.code);
@@ -2045,9 +2038,7 @@ mod tests {
     #[test]
     fn el_geojson_tiene_features() {
         let p = crate::demo::project().unwrap();
-        let dir = std::env::temp_dir().join("redes_geo_test");
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("p.geojson");
+        let path = crate::scratch::scratch_dir("geojson").join("p.geojson");
         let n = export_geojson(&p, &path).unwrap();
         assert_eq!(n, p.count());
         let _ = std::fs::remove_file(&path);
@@ -2083,12 +2074,8 @@ mod tests {
     #[test]
     fn el_geojson_exporta_la_solera_y_no_la_llama_clave() {
         let p = crate::demo::project().unwrap();
-        let path =
-            std::env::temp_dir().join(format!("redes-solera-{}.geojson", std::process::id()));
-        export_geojson(&p, &path).unwrap();
-        let fc: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        let _ = std::fs::remove_file(&path);
+        let (text, _) = geojson_text(&p, &GeojsonExport::default());
+        let fc: serde_json::Value = serde_json::from_str(&text).unwrap();
         let features = fc["features"].as_array().unwrap();
         let mut puntos = 0;
         for f in features.iter().filter(|f| f["geometry"]["type"] == "Point") {

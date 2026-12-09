@@ -1,4 +1,5 @@
 use super::*;
+use crate::scratch::scratch_dir;
 use crate::sources::{FuentesDisco, FuentesMemoria};
 
 /// The import as the CLI runs it: read from the disk and, unless `dry`, its tiles written beside
@@ -65,7 +66,7 @@ fn the_save_writes_the_tiles_an_import_left_in_memory() {
         &request(Path::new("foto.png"), Some("EPSG:32717")),
     )
     .unwrap();
-    let path = temp_dir("guardar-pendiente").join("p.redes");
+    let path = scratch_dir("guardar-pendiente").join("p.redes");
     crate::project_io::save(&p, &path).unwrap();
     let hash = p.ortofoto.as_ref().unwrap().data.blake3.clone();
     assert!(
@@ -80,13 +81,6 @@ fn the_save_writes_the_tiles_an_import_left_in_memory() {
         photo.problem
     );
     assert_eq!(photo.data.file, ortho_file::file_name(&path, &hash));
-}
-
-fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("redes-ortofoto-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
 }
 
 fn request(image: &Path, crs: Option<&str>) -> OrthoRequest {
@@ -162,7 +156,7 @@ fn a_world_file_reads_its_six_numbers_in_order() {
 
 #[test]
 fn the_world_file_is_found_beside_the_image() {
-    let dir = temp_dir("world");
+    let dir = scratch_dir("world");
     let png = dir.join("foto.png");
     std::fs::write(&png, b"").unwrap();
     assert_eq!(world_file_beside(&png), None);
@@ -176,7 +170,7 @@ fn the_world_file_is_found_beside_the_image() {
 /// Same CRS and north-up: the delivered pixels go in as they are, where the world file says.
 #[test]
 fn a_north_up_image_in_the_projects_crs_goes_in_untouched() {
-    let dir = temp_dir("directa");
+    let dir = scratch_dir("directa");
     let mut p = crate::demo_city::ciudad().unwrap();
     let b = p.terrain.as_ref().unwrap().bbox;
     let px = 2.0;
@@ -231,7 +225,7 @@ fn a_north_up_image_in_the_projects_crs_goes_in_untouched() {
 /// checkerboard lands on the project's coordinates.
 #[test]
 fn an_image_in_another_crs_is_reprojected_onto_the_project() {
-    let dir = temp_dir("reproyectada");
+    let dir = scratch_dir("reproyectada");
     let mut p = crate::demo_city::ciudad().unwrap();
     let b = p.terrain.as_ref().unwrap().bbox;
     let to_18 = Reprojection::new(
@@ -316,7 +310,7 @@ fn an_image_in_another_crs_is_reprojected_onto_the_project() {
 
 #[test]
 fn the_crs_is_declared_never_assumed() {
-    let dir = temp_dir("sin-crs");
+    let dir = scratch_dir("sin-crs");
     let mut p = crate::demo_city::ciudad().unwrap();
     let png = dir.join("a.png");
     RgbaImage::from_pixel(10, 10, image::Rgba([1, 2, 3, 255]))
@@ -375,7 +369,7 @@ fn the_crs_is_declared_never_assumed() {
 /// RD-T4: a photo whose world file holds 17N numbers is not placed under 17S.
 #[test]
 fn a_photo_outside_the_area_of_use_of_its_crs_is_refused() {
-    let dir = temp_dir("fuera-de-area");
+    let dir = scratch_dir("fuera-de-area");
     let mut p = crate::demo_city::ciudad().unwrap();
     let png = dir.join("norte.png");
     RgbaImage::from_pixel(10, 10, image::Rgba([1, 2, 3, 255]))
@@ -447,7 +441,7 @@ fn write_geotiff_pixels(
 /// transparent, and a dark pixel with one band at the value stays.
 #[test]
 fn the_nodata_of_a_geotiff_is_transparent() {
-    let dir = temp_dir("nodata");
+    let dir = scratch_dir("nodata");
     let (w, h) = (20u32, 16u32);
     let border = |x: u32, y: u32| x < 2 || y < 2 || x >= w - 2 || y >= h - 2;
     let data: Vec<u8> = (0..h)
@@ -496,7 +490,7 @@ fn the_nodata_of_a_geotiff_is_transparent() {
 
 #[test]
 fn a_geotiff_says_where_it_lies_and_its_crs() {
-    let dir = temp_dir("geotiff");
+    let dir = scratch_dir("geotiff");
     let tif = dir.join("orto.tif");
     write_geotiff(&tif, 32717, 758_100.0, 9_797_200.0, 0.5);
     let tags = read_geotiff_tags(&tif).unwrap();
@@ -538,7 +532,7 @@ fn a_geotiff_says_where_it_lies_and_its_crs() {
 /// points fall off it.
 #[test]
 fn a_photo_that_misses_part_of_the_site_says_so() {
-    let dir = temp_dir("parcial");
+    let dir = scratch_dir("parcial");
     let mut p = crate::demo_city::ciudad().unwrap();
     let b = p.terrain.as_ref().unwrap().bbox;
     let half_w = b.width() / 2.0;
@@ -680,7 +674,7 @@ fn terrain_fills(p: &Project, look: crate::terrain_look::TerrainLook) -> Vec<[f3
 /// F21-03: the painter draws the coarse photo over its triangles; off, the terrain's colour.
 #[test]
 fn the_painter_drapes_the_coarse_photo() {
-    let dir = temp_dir("pintor");
+    let dir = scratch_dir("pintor");
     let p = city_with_photo(&dir, [220, 40, 40, 255]);
     let flat = crate::terrain_look::TerrainLook {
         shading: false,
@@ -711,7 +705,7 @@ fn the_painter_drapes_the_coarse_photo() {
 /// takes its file along, and without the file the project opens and says why.
 #[test]
 fn the_photo_survives_save_load_and_a_copy_elsewhere() {
-    let dir = temp_dir("guardar");
+    let dir = scratch_dir("guardar");
     let p = city_with_photo(&dir, [10, 200, 10, 255]);
     let path = dir.join("p.redes");
     crate::project_io::save(&p, &path).unwrap();
@@ -719,7 +713,7 @@ fn the_photo_survives_save_load_and_a_copy_elsewhere() {
     let photo = loaded.ortofoto.as_ref().expect("recorded");
     assert!(photo.store.is_some() && photo.problem.is_none());
     assert_eq!(photo.summary(), "toda.png · 4 m/px · EPSG:32717");
-    let elsewhere = temp_dir("guardar-otro").join("q.redes");
+    let elsewhere = scratch_dir("guardar-otro").join("q.redes");
     crate::project_io::save(&loaded, &elsewhere).unwrap();
     let copy = crate::project_io::load(&elsewhere).unwrap();
     assert!(

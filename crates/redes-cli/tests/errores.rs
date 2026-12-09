@@ -1,8 +1,11 @@
 //! Typed errors (F15-06, RD-T4c): the real binary answers each error with the code and the exit
 //! code `redes esquema` publishes for it, and a missing file and a denied one are told apart.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 use serde_json::{Value, json};
@@ -16,13 +19,6 @@ fn run(args: &[&str], dir: &Path) -> (i32, Value) {
     let stdout = String::from_utf8_lossy(&out.stdout);
     let envelope = serde_json::from_str(&stdout).unwrap_or_else(|e| panic!("{e}: {stdout}"));
     (out.status.code().unwrap_or(-1), envelope)
-}
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-errores-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("temporary folder");
-    d
 }
 
 fn catalogue(dir: &Path) -> BTreeMap<String, i64> {
@@ -77,7 +73,7 @@ fn assert_published(catalogue: &BTreeMap<String, i64>, exit: i32, j: &Value, exp
 
 #[test]
 fn each_error_exits_with_the_code_the_catalogue_publishes() {
-    let d = tempdir("catalogo");
+    let d = scratch_dir("catalogo");
     let catalogue = catalogue(&d);
     for (code, exit) in &catalogue {
         assert_eq!(*exit != 0, code.starts_with("E_"), "{code}: {exit}");
@@ -145,7 +141,7 @@ fn each_error_exits_with_the_code_the_catalogue_publishes() {
 /// is refused by the system with «Acceso denegado»: that is a permission, not a missing file.
 #[test]
 fn a_missing_project_and_a_denied_one_get_different_codes() {
-    let d = tempdir("permiso");
+    let d = scratch_dir("permiso");
     let catalogue = catalogue(&d);
     let missing = d.join("no-existe.redes");
     let (exit, j) = run(

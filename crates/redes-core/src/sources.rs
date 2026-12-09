@@ -220,7 +220,7 @@ mod tests {
 
     #[test]
     fn a_relative_path_is_read_from_the_folder_and_an_absolute_one_as_it_is() {
-        let absolute = std::env::temp_dir().join("abs.json");
+        let absolute = std::env::current_dir().unwrap().join("abs.json");
         let fuentes = FuentesMemoria::new()
             .con(Path::new("lote").join("plan.json"), b"rel".to_vec())
             .con(&absolute, b"abs".to_vec());

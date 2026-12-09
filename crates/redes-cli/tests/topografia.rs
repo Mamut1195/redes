@@ -2,6 +2,9 @@
 //! per the skill validates, the old `importar terreno` is gone, and a datum mismatch fails with a
 //! non-zero exit code.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -9,13 +12,6 @@ fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../redes-core/tests/fixtures")
         .join(name)
-}
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-cli-topo-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
 }
 
 fn run(args: &[&str], dir: &Path) -> (i32, serde_json::Value) {
@@ -45,7 +41,7 @@ fn new_project(dir: &Path, crs: &str) -> String {
 
 #[test]
 fn the_translated_survey_validates_dry_and_then_imports() {
-    let d = tempdir("ok");
+    let d = scratch_dir("ok");
     let p = new_project(&d, "EPSG:32717");
     let survey = fixture("topografia_quebrada.topografia.json");
     let survey = survey.to_str().unwrap();
@@ -85,7 +81,7 @@ fn the_translated_survey_validates_dry_and_then_imports() {
 /// The old command read any text as E, N, Z and misplaced a PNEZD survey without a word.
 #[test]
 fn the_old_terrain_import_no_longer_exists() {
-    let d = tempdir("viejo");
+    let d = scratch_dir("viejo");
     let p = new_project(&d, "EPSG:32717");
     let pnezd = fixture("topografia_quebrada.pnezd.txt");
     let before = std::fs::read_to_string(&p).unwrap();
@@ -120,7 +116,7 @@ fn the_old_terrain_import_no_longer_exists() {
 
 #[test]
 fn a_datum_mismatch_fails_with_e_datum_and_exit_code_1() {
-    let d = tempdir("datum");
+    let d = scratch_dir("datum");
     let p = new_project(&d, "EPSG:32717");
     let plan = d.join("plan.json");
     std::fs::write(
@@ -165,7 +161,7 @@ fn a_datum_mismatch_fails_with_e_datum_and_exit_code_1() {
 
 #[test]
 fn a_northern_hemisphere_project_takes_its_survey() {
-    let d = tempdir("norte");
+    let d = scratch_dir("norte");
     let p = new_project(&d, "EPSG:32618");
     let survey = d.join("norte.json");
     let points: Vec<serde_json::Value> = (0..9)
@@ -205,7 +201,7 @@ fn a_northern_hemisphere_project_takes_its_survey() {
 
 #[test]
 fn the_schema_lists_the_survey_error_codes() {
-    let d = tempdir("esquema");
+    let d = scratch_dir("esquema");
     let (_, j) = run(&["esquema"], &d);
     let codes = j.to_string();
     for code in [
@@ -267,7 +263,7 @@ fn square(z: f64, dn: f64) -> Vec<(f64, f64, f64)> {
 /// D29, RD-T2: a survey on the IGM levelling network imports and the project shows its datum.
 #[test]
 fn a_survey_on_the_igm_levelling_network_imports_and_shows() {
-    let d = tempdir("igm");
+    let d = scratch_dir("igm");
     let p = new_project(&d, "EPSG:32717");
     let survey = write_survey(
         &d,
@@ -289,7 +285,7 @@ fn a_survey_on_the_igm_levelling_network_imports_and_shows() {
 /// RD-T3: an impossible height stops the import with its code and a non-zero exit.
 #[test]
 fn an_impossible_height_fails_with_e_topo_cota() {
-    let d = tempdir("cota");
+    let d = scratch_dir("cota");
     let p = new_project(&d, "EPSG:32717");
     let mut points = square(2500.0, 0.0);
     points[4].2 = 1e6;
@@ -311,7 +307,7 @@ fn an_impossible_height_fails_with_e_topo_cota() {
 /// RD-T4: 17N numbers declared as 17S are refused, in the survey and in the plan.
 #[test]
 fn coordinates_of_another_zone_fail_with_e_crs_fuera_de_area() {
-    let d = tempdir("area");
+    let d = scratch_dir("area");
     let p = new_project(&d, "EPSG:32717");
     let survey = write_survey(
         &d,
@@ -360,7 +356,7 @@ fn coordinates_of_another_zone_fail_with_e_crs_fuera_de_area() {
 
 #[test]
 fn the_schema_lists_the_new_codes_and_the_vertical_datums() {
-    let d = tempdir("esquema-rd");
+    let d = scratch_dir("esquema-rd");
     let (_, j) = run(&["esquema"], &d);
     let codes: Vec<&str> = j["data"]["codigos_error"]
         .as_array()

@@ -2,6 +2,9 @@
 //! enters strictly, is triangulated with its breaklines, boundary and holes, and keeps each
 //! point's number, description and class.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::PathBuf;
 
 use redes_core::base::Comando;
@@ -18,24 +21,10 @@ fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
-/// Tests of one binary run in parallel and several write the same `name` (the datum plans): each
-/// call gets its own file, or one test reads another's file while it is being truncated (F18-02b).
 fn write_temp(name: &str, content: &str) -> PathBuf {
-    static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let call = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let path = std::env::temp_dir().join(format!(
-        "redes-topo-{name}-{}-{call}.json",
-        std::process::id()
-    ));
+    let path = scratch_dir(&format!("topo-{name}")).join(format!("topo-{name}.json"));
     std::fs::write(&path, content).unwrap();
     path
-}
-
-#[test]
-fn two_temporary_files_with_the_same_name_never_share_a_path() {
-    let (a, b) = (write_temp("mismo", "{}"), write_temp("mismo", "{}"));
-    let _ = (std::fs::remove_file(&a), std::fs::remove_file(&b));
-    assert_ne!(a, b);
 }
 
 fn import_json(
@@ -187,7 +176,7 @@ fn no_height_outside_the_boundary_notch_or_in_the_building() {
 #[test]
 fn the_terrain_survives_save_and_load() {
     let p = imported_ravine();
-    let path = std::env::temp_dir().join(format!("redes-topo-io-{}.redes", std::process::id()));
+    let path = scratch_dir("topo-io").join("topo-io.redes");
     redes_core::project_io::save(&p, &path).unwrap();
     let q = redes_core::project_io::load(&path).unwrap();
     let _ = std::fs::remove_file(&path);

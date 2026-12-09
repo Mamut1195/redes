@@ -3,6 +3,9 @@
 //! Estas pruebas ejecutan el binario real (`CARGO_BIN_EXE_redes`), así que cubren lo que un agente
 //! ve: `stdout`, `stderr` y el código de salida.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -38,16 +41,9 @@ fn sobre(s: &Salida) -> serde_json::Value {
     })
 }
 
-fn tempdir(nombre: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-cli-{nombre}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("carpeta temporal");
-    d
-}
-
 #[test]
 fn todo_sobre_declara_su_esquema_y_su_ok() {
-    let d = tempdir("esquema");
+    let d = scratch_dir("esquema");
     let s = corre(&["esquema"], &d);
     let j = sobre(&s);
     assert_eq!(j["schema"], "redes.envelope/1");
@@ -76,7 +72,7 @@ fn todo_sobre_declara_su_esquema_y_su_ok() {
 
 #[test]
 fn capacidades_publica_el_registro_completo() {
-    let d = tempdir("capacidades");
+    let d = scratch_dir("capacidades");
     let j = sobre(&corre(&["capacidades"], &d));
     let familias = j["data"]["familias"].as_array().expect("familias");
     assert_eq!(familias.len(), 46, "el registro tiene 46 familias");
@@ -142,7 +138,7 @@ fn family_subtype_pairs(text: &str) -> Vec<(String, String)> {
 /// have, so the objects were discarded. Every one the skills cite must be in `redes esquema`.
 #[test]
 fn every_subtype_the_skills_cite_is_in_the_schema() {
-    let d = tempdir("subtipos-skills");
+    let d = scratch_dir("subtipos-skills");
     let schema = sobre(&corre(&["esquema"], &d));
     let registry: std::collections::BTreeSet<(String, String)> = schema["data"]["familias"]
         .as_array()
@@ -178,9 +174,10 @@ fn every_subtype_the_skills_cite_is_in_the_schema() {
 
 #[test]
 fn sin_proyecto_el_error_es_e_proj_not_found_y_codigo_4() {
+    let d = scratch_dir("sinproyecto");
     // El CLI busca `*.redes` hacia arriba; un resto de pruebas anteriores en %TEMP% haría que este
     // caso pasara por la razón equivocada. Se limpian solo los de la carpeta temporal.
-    if let Ok(entradas) = std::fs::read_dir(std::env::temp_dir()) {
+    if let Some(Ok(entradas)) = d.parent().map(std::fs::read_dir) {
         for e in entradas.flatten() {
             let p = e.path();
             if p.extension().is_some_and(|x| x == "redes") {
@@ -188,7 +185,6 @@ fn sin_proyecto_el_error_es_e_proj_not_found_y_codigo_4() {
             }
         }
     }
-    let d = tempdir("sinproyecto");
     let s = corre(&["objeto", "lista"], &d);
     let j = sobre(&s);
     assert_eq!(j["ok"], false);
@@ -198,7 +194,7 @@ fn sin_proyecto_el_error_es_e_proj_not_found_y_codigo_4() {
 
 #[test]
 fn un_proyecto_nuevo_se_crea_y_se_puede_leer() {
-    let d = tempdir("nuevo");
+    let d = scratch_dir("nuevo");
     let ruta = d.join("p.redes");
     let j = sobre(&corre(
         &[
@@ -225,7 +221,7 @@ fn un_proyecto_nuevo_se_crea_y_se_puede_leer() {
 
 #[test]
 fn aprobar_un_objeto_inexistente_devuelve_e_state_not_found() {
-    let d = tempdir("aprobar");
+    let d = scratch_dir("aprobar");
     let ruta = d.join("c.redes");
     corre(
         &[
@@ -256,7 +252,7 @@ fn aprobar_un_objeto_inexistente_devuelve_e_state_not_found() {
 
 #[test]
 fn un_archivo_ilegible_da_e_io_not_found_y_codigo_7() {
-    let d = tempdir("ilegible");
+    let d = scratch_dir("ilegible");
     let ruta = d.join("p.redes");
     corre(
         &[
@@ -291,7 +287,7 @@ fn un_archivo_ilegible_da_e_io_not_found_y_codigo_7() {
 
 #[test]
 fn dry_run_no_escribe_ni_un_archivo() {
-    let d = tempdir("dry");
+    let d = scratch_dir("dry");
     let ruta = d.join("c.redes");
     corre(
         &[
@@ -323,7 +319,7 @@ fn dry_run_no_escribe_ni_un_archivo() {
 
 #[test]
 fn quiet_no_imprime_nada_y_pretty_indenta() {
-    let d = tempdir("salidas");
+    let d = scratch_dir("salidas");
     let ruta = d.join("c.redes");
     let s = corre(
         &[
@@ -348,7 +344,7 @@ fn quiet_no_imprime_nada_y_pretty_indenta() {
 
 #[test]
 fn el_dxf_sale_y_vuelve_por_el_cli() {
-    let d = tempdir("dxf");
+    let d = scratch_dir("dxf");
     let ruta = d.join("c.redes");
     corre(
         &[
@@ -408,7 +404,7 @@ fn el_dxf_sale_y_vuelve_por_el_cli() {
 
 #[test]
 fn cantidades_publica_filas_y_totales() {
-    let d = tempdir("cantidades");
+    let d = scratch_dir("cantidades");
     let ruta = d.join("cad.redes");
     corre(
         &[
@@ -430,7 +426,7 @@ fn cantidades_publica_filas_y_totales() {
 
 #[test]
 fn una_familia_inexistente_no_rompe_el_esquema() {
-    let d = tempdir("familia");
+    let d = scratch_dir("familia");
     let j = sobre(&corre(&["esquema"], &d));
     // `esquema` no filtra por familia: publica el registro y no falla.
     assert_eq!(j["ok"], true);
@@ -444,7 +440,7 @@ fn una_familia_inexistente_no_rompe_el_esquema() {
 /// Un atributo de lista publica sus valores admitidos: el agente no los adivina (F12-15).
 #[test]
 fn el_esquema_lista_los_valores_de_los_atributos_de_lista() {
-    let d = tempdir("valores");
+    let d = scratch_dir("valores");
     let j = sobre(&corre(&["esquema", "--familia", "saneamiento.tuberia"], &d));
     let fam = j["data"]["familias"]
         .as_array()
@@ -476,7 +472,7 @@ fn el_esquema_lista_los_valores_de_los_atributos_de_lista() {
 /// descartes con motivo, avisos y errores) y el proyecto intacto (F12-15).
 #[test]
 fn importar_plan_en_seco_da_el_informe_completo_sin_escribir() {
-    let d = tempdir("plan-seco");
+    let d = scratch_dir("plan-seco");
     let ruta = d.join("p.redes");
     let r = ruta.to_str().unwrap();
     corre(
@@ -568,7 +564,7 @@ fn importar_plan_en_seco_da_el_informe_completo_sin_escribir() {
 /// RD-M5b, D30: `objeto lista` says what each link length measures, with the plan one beside.
 #[test]
 fn the_object_list_says_what_each_length_measures() {
-    let d = tempdir("lista-longitudes");
+    let d = scratch_dir("lista-longitudes");
     let ruta = d.join("cad.redes");
     let r = ruta.to_str().unwrap();
     corre(&["proyecto", "cadena", "--salida", r, "--quiet"], &d);
@@ -604,7 +600,7 @@ fn the_object_list_says_what_each_length_measures() {
 
 #[test]
 fn aprobar_el_proyecto_con_observados_devuelve_e_state_observed() {
-    let d = tempdir("aprobar-obs");
+    let d = scratch_dir("aprobar-obs");
     let ruta = d.join("cad.redes");
     let r = ruta.to_str().unwrap();
     corre(&["proyecto", "cadena", "--salida", r, "--quiet"], &d);
@@ -683,7 +679,7 @@ fn journal_commands(project: &std::path::Path) -> Vec<serde_json::Value> {
 /// historial; aprobar con abiertas falla con `E_STATE_OBS_ABIERTAS` y el journal anota código e id.
 #[test]
 fn las_observaciones_tienen_historial() {
-    let d = tempdir("observaciones");
+    let d = scratch_dir("observaciones");
     let ruta = d.join("obs.redes");
     let r = ruta.to_str().unwrap();
     corre(&["proyecto", "demo", "--salida", r, "--quiet"], &d);
@@ -815,7 +811,7 @@ fn las_observaciones_tienen_historial() {
 
 #[test]
 fn un_dxf_ajeno_da_e_fmt_not_redes_sin_tocar_el_proyecto() {
-    let d = tempdir("dxf-ajeno");
+    let d = scratch_dir("dxf-ajeno");
     let ruta = d.join("p.redes");
     let r = ruta.to_str().unwrap();
     corre(
@@ -870,7 +866,7 @@ fn un_dxf_ajeno_da_e_fmt_not_redes_sin_tocar_el_proyecto() {
 #[test]
 fn proyecto_diff_reporta_altas_bajas_y_cambios_y_escribe_csv() {
     use redes_core::project_io::{load, save};
-    let d = tempdir("diff");
+    let d = scratch_dir("diff");
     let a = d.join("a.redes");
     let b = d.join("b.redes");
     corre(
@@ -988,7 +984,7 @@ fn proyecto_diff_reporta_altas_bajas_y_cambios_y_escribe_csv() {
 /// pista de regenerarlo, y un plan que no es `redes.plan/1` da `E_FMT_VERSION` (código 7).
 #[test]
 fn solo_abre_la_version_vigente_del_proyecto_y_del_plan() {
-    let d = tempdir("version");
+    let d = scratch_dir("version");
     let ruta = d.join("v2.redes");
     let r = ruta.to_str().unwrap();
     assert_eq!(
@@ -1067,7 +1063,7 @@ fn solo_abre_la_version_vigente_del_proyecto_y_del_plan() {
 #[test]
 fn los_proyectos_de_demo_abren() {
     let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let d = tempdir("demos");
+    let d = scratch_dir("demos");
     let mut vistos = 0;
     for e in std::fs::read_dir(raiz.join("demo")).unwrap().flatten() {
         let ruta = e.path();
@@ -1091,7 +1087,7 @@ fn los_proyectos_de_demo_abren() {
 /// no longer reports `conexiones_ancladas`.
 #[test]
 fn biblioteca_aplicar_no_mueve_los_vertices_del_diseno() {
-    let d = tempdir("aplicar-anclas");
+    let d = scratch_dir("aplicar-anclas");
     let proyecto = d.join("p.redes");
     let proyecto = proyecto.to_str().unwrap();
     assert_eq!(
@@ -1186,7 +1182,7 @@ fn glb_with_short_transforms(dir: &Path) -> PathBuf {
 /// panic (exit 101, no envelope); now it answers with an envelope like any other.
 #[test]
 fn a_malformed_glb_gets_an_envelope_not_a_panic() {
-    let d = tempdir("glb-corto");
+    let d = scratch_dir("glb-corto");
     let glb = glb_with_short_transforms(&d);
     let s = corre(
         &["biblioteca", "revisar", "--glb", glb.to_str().unwrap()],

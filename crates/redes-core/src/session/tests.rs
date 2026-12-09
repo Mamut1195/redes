@@ -321,8 +321,7 @@ fn the_saved_journal_reads_back_as_commands() {
     for c in &applied {
         aplicar(&mut p, c.clone()).unwrap();
     }
-    let dir = std::env::temp_dir().join(format!("redes-sesion-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::scratch::scratch_dir("sesion");
     let path = dir.join("journal.redes");
     crate::project_io::save(&p, &path).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();

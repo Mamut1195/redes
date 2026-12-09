@@ -2677,10 +2677,7 @@ mod tests {
 
     /// The hill with an orthophoto at 1 m/px over all of it: red west of x = 100, blue east.
     fn photographed_hill(name: &str) -> std::sync::Arc<redes_core::api::Project> {
-        let dir =
-            std::env::temp_dir().join(format!("redes-gpu-orto-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::scratch::scratch_dir(&format!("gpu-orto-{name}"));
         let png = dir.join("orto.png");
         redes_core::api::ortofoto::RgbaImage::from_fn(200, 200, |x, _| {
             redes_core::api::ortofoto::Rgba(if x < 100 {

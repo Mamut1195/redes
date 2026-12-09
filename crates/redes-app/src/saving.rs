@@ -272,8 +272,7 @@ pub(crate) mod tests {
     /// A state dropped while its save runs (the app ending) still leaves the whole file.
     #[test]
     fn dropping_the_saver_finishes_the_save() {
-        let dir = std::env::temp_dir().join(format!("redes_app_saver_drop_{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::scratch::scratch_dir("app_saver_drop");
         let path = dir.join("p.redes");
         let slow: Writer = Arc::new(|p: &Project, path: &Path| {
             std::thread::sleep(Duration::from_millis(150));
@@ -296,8 +295,7 @@ pub(crate) mod tests {
             return;
         };
         let project = Arc::new(redes_core::api::abrir(Path::new(&source)).unwrap());
-        let dir = std::env::temp_dir().join(format!("redes_app_medir_{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::scratch::scratch_dir("app_medir");
         let path = dir.join("medido.redes");
         let ms = |t: Instant| t.elapsed().as_secs_f64() * 1000.0;
         let mut s = Saver::default();
@@ -327,8 +325,7 @@ pub(crate) mod tests {
     /// The real writer still refuses a NaN (the file would no longer open) and writes atomically.
     #[test]
     fn the_default_writer_is_the_atomic_project_save() {
-        let dir = std::env::temp_dir().join(format!("redes_app_saver_{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::scratch::scratch_dir("app_saver");
         let path = dir.join("p.redes");
         let mut s = Saver::default();
         s.request(project(7), path.clone(), 1);

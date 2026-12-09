@@ -1916,12 +1916,7 @@ mod tests {
     /// other's pieces, and nobody ever reads half a manifest.
     #[test]
     fn concurrent_publishers_keep_each_others_pieces() {
-        let dir = std::env::temp_dir().join(format!(
-            "redes-manifiesto-concurrente-{}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::scratch::scratch_dir("manifiesto-concurrente");
         let path = dir.join("biblioteca.json");
         const PUBLISHERS: usize = 8;
         // Few enough that the 10 s lock timeout holds while the rest of the suite loads the PC.

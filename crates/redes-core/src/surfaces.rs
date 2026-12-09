@@ -424,9 +424,7 @@ mod tests {
     /// and a removed surface's file goes at the next save.
     #[test]
     fn every_surface_comes_back_from_its_own_file() {
-        let d = std::env::temp_dir().join(format!("redes-superficies-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
+        let d = crate::scratch::scratch_dir("superficies");
         let path = d.join("dos.redes");
         let mut p = two_surfaces();
         p.set_reference_surface("proyectada").unwrap();

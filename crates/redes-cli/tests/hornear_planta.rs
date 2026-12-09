@@ -3,6 +3,9 @@
 //! Runs only where Blender 5.1 is installed and skips cleanly elsewhere (the CI has no Blender);
 //! `redes-core/tests/planta_horneada.rs` checks the same pilots without it.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -42,9 +45,7 @@ fn blender_rebakes_every_plant_pilot_byte_for_byte() {
         eprintln!("skipped: Blender 5.1 is not installed (set REDES_BLENDER to run it)");
         return;
     };
-    let dir = std::env::temp_dir().join(format!("redes-hornear-planta-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = scratch_dir("hornear-planta");
     for name in RECIPES {
         let recipe = tools().join(format!("{name}.receta.json"));
         let given = tools().join(format!("piloto/plant/{name}.json"));

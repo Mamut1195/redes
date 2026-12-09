@@ -457,7 +457,7 @@ mod tests {
     #[test]
     fn el_proyecto_guardado_conserva_el_entorno() {
         let p = crate::demo_city::ciudad().unwrap();
-        let ruta = std::env::temp_dir().join(format!("redes-entorno-{}.redes", std::process::id()));
+        let ruta = crate::scratch::scratch_dir("entorno").join("entorno.redes");
         crate::project_io::save(&p, &ruta).expect("guardar");
         let q = crate::project_io::load(&ruta).expect("cargar");
         let n = q.entorno.as_ref().map(|e| e.calles.len()).unwrap_or(0);

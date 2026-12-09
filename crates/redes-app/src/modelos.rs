@@ -460,7 +460,7 @@ mod tests {
 
     #[test]
     fn una_pieza_se_carga_una_sola_vez_para_varios_objetos() {
-        let dir = std::env::temp_dir().join(format!("redes-modelos-{}", std::process::id()));
+        let dir = crate::scratch::scratch_dir("modelos");
         let bib = biblioteca_temporal(&dir);
         let p = proyecto_con_dos_valvulas();
         let mut cache = Cache::default();
@@ -476,7 +476,7 @@ mod tests {
     /// El proxy se calcula una vez por pieza: dos objetos y dos reconstrucciones no lo repiten.
     #[test]
     fn el_proxy_se_calcula_una_vez_por_pieza() {
-        let dir = std::env::temp_dir().join(format!("redes-modelos4-{}", std::process::id()));
+        let dir = crate::scratch::scratch_dir("modelos4");
         let bib = biblioteca_temporal(&dir);
         let mut cache = Cache::default();
         let a = cache.proxy(&dir, &bib.piezas[0], 0.05).expect("proxy");
@@ -493,7 +493,7 @@ mod tests {
 
     #[test]
     fn la_instancia_usa_coordenadas_locales() {
-        let dir = std::env::temp_dir().join(format!("redes-modelos3-{}", std::process::id()));
+        let dir = crate::scratch::scratch_dir("modelos3");
         let bib = biblioteca_temporal(&dir);
         let mut p = proyecto_con_dos_valvulas();
         // Los nodos se colocan en coordenadas absolutas, como en un proyecto real.
@@ -519,7 +519,7 @@ mod tests {
 
     #[test]
     fn el_modelo_se_coloca_en_la_cota_del_objeto() {
-        let dir = std::env::temp_dir().join(format!("redes-modelos2-{}", std::process::id()));
+        let dir = crate::scratch::scratch_dir("modelos2");
         let bib = biblioteca_temporal(&dir);
         let p = proyecto_con_dos_valvulas();
         let mut cache = Cache::default();
@@ -538,7 +538,7 @@ mod tests {
 
     #[test]
     fn a_piece_with_an_invert_anchor_sits_on_the_invert_minus_its_slab() {
-        let dir = std::env::temp_dir().join(format!("redes-modelos5-{}", std::process::id()));
+        let dir = crate::scratch::scratch_dir("modelos5");
         let mut bib = biblioteca_temporal(&dir);
         bib.piezas[0].anclas = std::collections::BTreeMap::from([(
             redes_core::api::biblioteca::ANCLA_SOLERA.to_string(),

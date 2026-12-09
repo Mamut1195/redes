@@ -2,6 +2,9 @@
 //! reference, and `--agregar` joins a survey's points to a surface's own and triangulates the
 //! union again.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::PathBuf;
 
 use redes_core::geom::P2;
@@ -33,12 +36,8 @@ fn survey(name: &str, prefix: &str, first: usize, cols: usize, z: f64) -> Value 
 
 /// Tests run in parallel: every file gets its own name.
 fn write(name: &str, doc: &Value) -> PathBuf {
-    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let k = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let path = std::env::temp_dir().join(format!(
-        "redes-superficie-{name}-{}-{k}.topografia.json",
-        std::process::id()
-    ));
+    let path = scratch_dir(&format!("superficie-{name}"))
+        .join(format!("superficie-{name}.topografia.json"));
     std::fs::write(&path, doc.to_string()).unwrap();
     path
 }

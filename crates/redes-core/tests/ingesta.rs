@@ -4,6 +4,9 @@
 //! Las fixtures viven en `tests/fixtures` y son pequeñas a propósito: lo que se comprueba es el
 //! contrato (qué entra, qué se descarta y qué se dice), no el volumen.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::PathBuf;
 
 fn fixture(nombre: &str) -> PathBuf {
@@ -23,7 +26,7 @@ use redes_core::model::Project;
 /// Importa un DXF escrito en el momento y devuelve el error, comprobando que el proyecto queda
 /// intacto (ni objetos, ni fuentes, ni revisión).
 fn dxf_rechazado(nombre: &str, contenido: &str) -> String {
-    let ruta = std::env::temp_dir().join(format!("redes-{nombre}-{}.dxf", std::process::id()));
+    let ruta = scratch_dir(nombre).join(format!("{nombre}.dxf"));
     std::fs::write(&ruta, contenido).unwrap();
     let mut p = Project::new("dxf", "EPSG:32717");
     let revision = p.revision;
@@ -269,9 +272,7 @@ fn plan_en_memoria(
     plan: serde_json::Value,
 ) -> (Project, redes_core::ingest::ImportReport) {
     // Several parallel tests build the same plan by name: each file is its own.
-    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let ruta = std::env::temp_dir().join(format!("redes-{nombre}-{}-{n}.json", std::process::id()));
+    let ruta = scratch_dir(nombre).join(format!("{nombre}.json"));
     std::fs::write(&ruta, plan.to_string()).unwrap();
     let mut p = Project::new(nombre, "EPSG:32717");
     let rep = redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &ruta)
@@ -366,7 +367,7 @@ fn con_solera_y_terreno_la_tapa_sigue_ausente_pero_el_pozo_tiene_altura() {
 #[test]
 fn un_nodo_sin_ninguna_cota_se_descarta_con_motivo() {
     let mut p = Project::new("sin-cota", "EPSG:32717");
-    let ruta = std::env::temp_dir().join(format!("redes-sin-cota-{}.json", std::process::id()));
+    let ruta = scratch_dir("sin-cota").join("sin-cota.json");
     std::fs::write(
         &ruta,
         plan_con(
@@ -496,12 +497,7 @@ fn importa_en(
     plan: serde_json::Value,
 ) -> Result<(), redes_core::error::RedesError> {
     // Tests run in parallel and several build the same base project: each file is its own.
-    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let ruta = std::env::temp_dir().join(format!(
-        "redes-crs-{nombre}-{}-{n}.json",
-        std::process::id()
-    ));
+    let ruta = scratch_dir(&format!("crs-{nombre}")).join(format!("crs-{nombre}.json"));
     std::fs::write(&ruta, plan.to_string()).unwrap();
     let (antes, revision, crs) = (p.count(), p.revision, p.crs.clone());
     let r =
@@ -641,7 +637,7 @@ fn un_plan_en_grados_declarados_cae_donde_el_mismo_en_utm() {
 
 #[test]
 fn un_plan_sin_crs_usa_el_de_la_orden_y_uno_distinto_de_la_orden_da_e_crs() {
-    let ruta = std::env::temp_dir().join(format!("redes-crs-orden-{}.json", std::process::id()));
+    let ruta = scratch_dir("crs-orden").join("crs-orden.json");
     std::fs::write(&ruta, plan_crs(None, 760_000.0, 9_796_000.0).to_string()).unwrap();
     let given = redes_core::ingest::SourceCrs {
         crs: Some("EPSG:32717".into()),
@@ -701,7 +697,7 @@ fn un_plan_en_grados_da_e_crs_legible() {
 
 /// Importa un plan que debe fallar y comprueba que el proyecto queda intacto.
 fn plan_rechazado(nombre: &str, plan: serde_json::Value) -> String {
-    let ruta = std::env::temp_dir().join(format!("redes-{nombre}-{}.json", std::process::id()));
+    let ruta = scratch_dir(nombre).join(format!("{nombre}.json"));
     std::fs::write(&ruta, plan.to_string()).unwrap();
     let mut p = Project::new(nombre, "EPSG:32717");
     let err = redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &ruta)
@@ -943,7 +939,7 @@ fn un_tramo_sin_soleras_vuelve_del_dxf_sin_soleras() {
         ),
     );
     assert_eq!(tramo(&p, "C1").cotas_trazado(), None);
-    let ruta = std::env::temp_dir().join(format!("redes-vuelta-sol-{}.dxf", std::process::id()));
+    let ruta = scratch_dir("vuelta-sol").join("vuelta-sol.dxf");
     redes_core::export::export_dxf(&p, &ruta).unwrap();
     let mut d = Project::new("vuelta", "EPSG:32717");
     redes_core::ingest::import_dxf(&mut d, &redes_core::sources::FuentesDisco, &ruta).unwrap();
@@ -973,7 +969,7 @@ fn la_caida_y_los_enlaces_vuelven_del_dxf() {
         ),
     );
     assert_eq!(p.enlaces.len(), 1);
-    let ruta = std::env::temp_dir().join(format!("redes-vuelta-caida-{}.dxf", std::process::id()));
+    let ruta = scratch_dir("vuelta-caida").join("vuelta-caida.dxf");
     redes_core::export::export_dxf(&p, &ruta).unwrap();
     let mut d = Project::new("vuelta", "EPSG:32717");
     redes_core::ingest::import_dxf(&mut d, &redes_core::sources::FuentesDisco, &ruta).unwrap();
@@ -1032,9 +1028,8 @@ fn un_tramo_con_el_codigo_de_un_nodo_se_descarta_y_el_proyecto_abre() {
         {"tipo":"nodo","codigo":"PZ-2","familia":"saneamiento.pozo","subtipo":"inspeccion","e":758030,"n":9797000,"cota":2499,"cota_terreno":2501},
         {"tipo":"arco","codigo":"PZ-1","familia":"saneamiento.tuberia","subtipo":"colector_sanitario","desde":"PZ-1","hasta":"PZ-2","diametro_mm":200}
     ]}"#;
-    let dir = std::env::temp_dir();
-    let ruta = dir.join(format!("redes-d11-plan-{}.json", std::process::id()));
-    let guardado = dir.join(format!("redes-d11-plan-{}.redes", std::process::id()));
+    let dir = scratch_dir("d11-plan");
+    let (ruta, guardado) = (dir.join("plan.json"), dir.join("plan.redes"));
     std::fs::write(&ruta, plan).unwrap();
     let mut p = Project::new("choque", "EPSG:32717");
     let rep = redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &ruta)
@@ -1067,7 +1062,7 @@ fn a_retired_key_is_discarded_not_translated() {
       "e": 758000.0, "n": 9797000.0, "cota_eje": 2500.0 }
   ]
 }"#;
-    let ruta = std::env::temp_dir().join(format!("redes-retirada-{}.json", std::process::id()));
+    let ruta = scratch_dir("retirada").join("retirada.json");
     std::fs::write(&ruta, plan).unwrap();
     let mut p = Project::new("retirada", "EPSG:32717");
     let rep = redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &ruta)
@@ -1107,7 +1102,7 @@ fn el_dxf_en_psad56_vuelve_al_mismo_sitio_y_declara_su_crs() {
     let p = red_17s();
     let to = redes_core::crs::export_reprojection(&p.crs, "EPSG:24877", Some("EPSG:3990"), true)
         .unwrap();
-    let ruta = std::env::temp_dir().join(format!("redes-crs-psad-{}.dxf", std::process::id()));
+    let ruta = scratch_dir("crs-psad").join("crs-psad.dxf");
     let req = redes_core::export::DxfExport {
         to: Some(&to),
         ..Default::default()
@@ -1155,7 +1150,7 @@ fn el_dxf_en_psad56_vuelve_al_mismo_sitio_y_declara_su_crs() {
 #[test]
 fn un_dxf_sin_crs_pide_crs_y_entra_con_la_orden() {
     let p = red_17s();
-    let ruta = std::env::temp_dir().join(format!("redes-crs-sin-{}.dxf", std::process::id()));
+    let ruta = scratch_dir("crs-sin").join("crs-sin.dxf");
     redes_core::export::export_dxf(&p, &ruta).unwrap();
     let sin: String = std::fs::read_to_string(&ruta)
         .unwrap()
@@ -1179,7 +1174,7 @@ fn un_dxf_sin_crs_pide_crs_y_entra_con_la_orden() {
 fn el_geojson_en_grados_lleva_lon_lat_y_longitudes_en_metros() {
     let p = red_17s();
     let to = redes_core::crs::export_reprojection(&p.crs, "EPSG:4326", None, false).unwrap();
-    let ruta = std::env::temp_dir().join(format!("redes-crs-{}.geojson", std::process::id()));
+    let ruta = scratch_dir("crs").join("crs.geojson");
     let req = redes_core::export::GeojsonExport {
         to: Some(&to),
         ..Default::default()

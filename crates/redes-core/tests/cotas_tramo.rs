@@ -1,6 +1,9 @@
 //! Cota explícita del tramo (F12-02): la solera la declara el tramo, no el pozo, y el tubo se
 //! dibuja con el fondo interior en esa solera.
 
+mod comun;
+use comun::scratch_dir;
+
 use redes_core::model::Project;
 
 /// Importa un plan con dos pozos (solera 99,00) y un tramo que declara solera 100,00 en ambos
@@ -21,9 +24,7 @@ fn proyecto() -> Project {
         ]
     }"#;
     // Un archivo por llamada: las pruebas corren en paralelo y compartirlo daba carreras.
-    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let k = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    let ruta = std::env::temp_dir().join(format!("redes-cotas-{}-{k}.json", std::process::id()));
+    let ruta = scratch_dir("cotas").join("cotas.json");
     std::fs::write(&ruta, plan).unwrap();
     let mut p = Project::new("cotas", "EPSG:32717");
     let rep = redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &ruta)
@@ -82,7 +83,7 @@ fn un_tramo_con_solera_100_y_di_030_dibuja_el_eje_en_100_15() {
 #[test]
 fn el_geojson_exporta_las_soleras_del_tramo() {
     let p = proyecto();
-    let ruta = std::env::temp_dir().join(format!("redes-cotas-{}.geojson", std::process::id()));
+    let ruta = scratch_dir("cotas").join("cotas.geojson");
     redes_core::export::export_geojson(&p, &ruta).unwrap();
     let fc: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&ruta).unwrap()).unwrap();

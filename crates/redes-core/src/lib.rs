@@ -92,6 +92,8 @@ pub mod revision;
 pub mod routing;
 pub mod scene3d;
 pub mod scene_lod;
+#[cfg(test)]
+mod scratch;
 pub mod screen;
 pub mod section_plane;
 pub mod seleccion;

@@ -3,6 +3,9 @@
 //! The Blender test runs only where Blender is installed and skips cleanly elsewhere (the CI has
 //! no Blender); the rest run everywhere with a fake Blender path.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -31,13 +34,6 @@ fn run(args: &[&str], dir: &Path) -> (i32, serde_json::Value) {
         "ok:false ⇔ exit ≠ 0: {v}"
     );
     (code, v)
-}
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-hornear-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("temp dir");
-    d
 }
 
 fn recipe_path() -> PathBuf {
@@ -171,7 +167,7 @@ fn expected_keys(project: &Path) -> Vec<String> {
 
 #[test]
 fn without_blender_a_miss_fails_and_leaves_the_project_untouched() {
-    let dir = tempdir("sin-blender");
+    let dir = scratch_dir("sin-blender");
     let project = project_with_manholes(&dir);
     let before = std::fs::read(&project).unwrap();
     let recipe = recipe_path();
@@ -196,7 +192,7 @@ fn without_blender_a_miss_fails_and_leaves_the_project_untouched() {
 
 #[test]
 fn cached_pieces_need_no_blender_and_missing_data_keeps_the_fallback() {
-    let dir = tempdir("cache");
+    let dir = scratch_dir("cache");
     let project = project_with_manholes(&dir);
     let keys = expected_keys(&project);
     assert_eq!(keys.len(), 2);
@@ -333,7 +329,7 @@ fn cached_pieces_need_no_blender_and_missing_data_keeps_the_fallback() {
 
 #[test]
 fn a_breakdown_that_breaks_its_contract_is_refused() {
-    let dir = tempdir("despiece");
+    let dir = scratch_dir("despiece");
     let project = project_with_manholes(&dir);
     let keys = expected_keys(&project);
     let cached = bake::cached_glb(&dir, &keys[0]);
@@ -371,7 +367,7 @@ fn a_breakdown_that_breaks_its_contract_is_refused() {
 
 #[test]
 fn given_sets_without_every_datum_are_refused() {
-    let dir = tempdir("faltan");
+    let dir = scratch_dir("faltan");
     std::fs::write(dir.join("juegos.json"), r#"[{ "inner_diameter_m": 1.2 }]"#).unwrap();
     let recipe = recipe_path();
     let (code, v) = run(
@@ -413,7 +409,7 @@ fn chain_project(dir: &Path) -> PathBuf {
 /// One segment per DN, wall, material and system, not one per link (F17-04).
 #[test]
 fn the_pipe_recipe_bakes_one_segment_per_pipe_kind_not_per_link() {
-    let dir = tempdir("tubos-dry");
+    let dir = scratch_dir("tubos-dry");
     let project = chain_project(&dir);
     let recipe = pipe_recipe_path();
     let (code, v) = run(
@@ -450,7 +446,7 @@ fn the_pipe_recipe_bakes_one_segment_per_pipe_kind_not_per_link() {
 
 #[test]
 fn a_pipe_without_wall_thickness_is_reported_and_keeps_the_fallback() {
-    let dir = tempdir("tubos-sin-espesor");
+    let dir = scratch_dir("tubos-sin-espesor");
     let project = chain_project(&dir);
     let mut p = redes_core::project_io::load(&project).unwrap();
     let link = p.links.iter_mut().find(|l| l.code == "CL-303").unwrap();
@@ -485,7 +481,7 @@ fn a_pipe_without_wall_thickness_is_reported_and_keeps_the_fallback() {
 /// uses and which are drawn «sin especificación de fabricante», and why.
 #[test]
 fn the_bake_says_which_pipes_follow_the_catalogue_and_labels_the_rest() {
-    let dir = tempdir("tubos-catalogo");
+    let dir = scratch_dir("tubos-catalogo");
     let project = chain_project(&dir);
     let mut p = redes_core::project_io::load(&project).unwrap();
     let link = p.links.iter_mut().find(|l| l.code == "TB-003").unwrap();
@@ -574,7 +570,7 @@ fn blender_bakes_a_batch_once_and_the_cache_serves_it_again() {
         eprintln!("skipped: Blender 5.1 is not installed (set REDES_BLENDER to run it)");
         return;
     };
-    let dir = tempdir("blender");
+    let dir = scratch_dir("blender");
     let sets = r#"[
       { "inner_diameter_m": 1.2, "depth_m": 2.5, "wall_thickness_m": 0.15, "body_material": "hormigon", "connections": [] },
       { "inner_diameter_m": 1.5, "depth_m": 4.0, "wall_thickness_m": 0.2, "body_material": "hormigon", "connections": [] }
@@ -634,7 +630,7 @@ fn blender_rebakes_the_versioned_pilot_byte_for_byte() {
         eprintln!("skipped: Blender 5.1 is not installed (set REDES_BLENDER to run it)");
         return;
     };
-    let dir = tempdir("piloto");
+    let dir = scratch_dir("piloto");
     let pilot = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/blender/piloto");
     let recipe = recipe_path();
     let given = pilot.join("piloto.json");
@@ -666,7 +662,7 @@ fn blender_rebakes_the_pipe_pilot_and_points_every_link_at_its_segment() {
         eprintln!("skipped: Blender 5.1 is not installed (set REDES_BLENDER to run it)");
         return;
     };
-    let dir = tempdir("tubo-piloto");
+    let dir = scratch_dir("tubo-piloto");
     let pilot = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/blender/piloto/pipe");
     let recipe = pipe_recipe_path();
     let given = pilot.join("piloto.json");

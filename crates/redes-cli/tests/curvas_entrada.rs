@@ -3,6 +3,9 @@
 //! the false terraces are warned (`W_TOPO_TERRAZAS`) and `--sin-terrazas` flips them away, in the
 //! envelope and in the project's `fuentes`.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -11,13 +14,6 @@ use serde_json::Value;
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/curvas_civil3d")
-}
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-cli-curvas-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
 }
 
 fn run(args: &[&str], dir: &Path) -> (i32, Value) {
@@ -73,7 +69,7 @@ fn warning<'a>(j: &'a Value, code: &str) -> Option<&'a Value> {
 
 #[test]
 fn contours_import_with_their_false_terraces_warned() {
-    let d = tempdir("terrazas");
+    let d = scratch_dir("terrazas");
     let (_, j) = import_contours(&d, &[]);
     let terraces = &j["data"]["calidad"]["terrazas"];
     let total = terraces["total"].as_u64().unwrap();
@@ -94,7 +90,7 @@ fn contours_import_with_their_false_terraces_warned() {
 
 #[test]
 fn without_terraces_the_flips_are_reported_and_kept_in_the_sources() {
-    let d = tempdir("sin-terrazas");
+    let d = scratch_dir("sin-terrazas");
     let (project, j) = import_contours(&d, &["--sin-terrazas"]);
     let flips = &j["data"]["topografia"]["sin_terrazas"];
     let before = flips["triangulos_planos_antes"].as_u64().unwrap();

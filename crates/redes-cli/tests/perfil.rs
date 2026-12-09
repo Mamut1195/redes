@@ -1,5 +1,8 @@
 //! Contrato de `redes perfil` con el binario real (F13-02).
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -15,9 +18,7 @@ fn corre(args: &[&str], dir: &Path) -> (i32, serde_json::Value) {
 }
 
 fn demo(nombre: &str) -> (PathBuf, PathBuf) {
-    let d = std::env::temp_dir().join(format!("redes-perfil-{nombre}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    let d = scratch_dir(&format!("perfil-{nombre}"));
     let ruta = d.join("demo.redes");
     let (c, _) = corre(
         &["proyecto", "demo", "--salida", ruta.to_str().unwrap()],
@@ -90,7 +91,7 @@ fn perfil_por_tramos_y_errores_claros() {
 
 #[test]
 fn el_esquema_registra_perfil() {
-    let d = std::env::temp_dir();
+    let d = scratch_dir("esquema");
     let (_, j) = corre(&["esquema"], &d);
     let cmds = j["data"]["comandos"].as_array().unwrap();
     assert!(cmds.iter().any(|c| c["nombre"] == "perfil"));

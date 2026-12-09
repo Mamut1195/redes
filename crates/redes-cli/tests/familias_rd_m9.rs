@@ -2,6 +2,9 @@
 //! plan with the three is imported and each is drawn from what it declares; where Blender is
 //! installed each recipe bakes its piece, a closed solid.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -25,13 +28,6 @@ fn run(args: &[&str], dir: &Path) -> (i32, serde_json::Value) {
     let code = out.status.code().unwrap_or(-1);
     assert_eq!(v["ok"].as_bool() == Some(false), code != 0, "{v}");
     (code, v)
-}
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-rd-m9-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("temp dir");
-    d
 }
 
 fn repo() -> PathBuf {
@@ -70,7 +66,7 @@ fn imported(dir: &Path) -> PathBuf {
 
 #[test]
 fn the_three_pieces_are_drawn_from_what_they_declare() {
-    let dir = tempdir("dibujo");
+    let dir = scratch_dir("dibujo");
     let project = redes_core::project_io::load(&imported(&dir)).unwrap();
     for (code, _) in PIECES {
         let n = project.node_by_code(code).unwrap();
@@ -111,7 +107,7 @@ fn blender_bakes_the_three_pieces_as_closed_solids() {
         eprintln!("skipped: Blender 5.1 is not installed (set REDES_BLENDER to run it)");
         return;
     };
-    let dir = tempdir("horneado");
+    let dir = scratch_dir("horneado");
     let project = imported(&dir);
     for (code, recipe) in PIECES {
         let recipe = repo().join(format!("tools/blender/{recipe}.receta.json"));

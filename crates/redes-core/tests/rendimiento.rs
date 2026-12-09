@@ -3,6 +3,9 @@
 //! En depuración el pintor es ~10 veces más lento que en release, así que el umbral es holgado a
 //! propósito: sirve de trinquete contra regresiones grandes, no de medida de rendimiento fina.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::time::Instant;
 
 use redes_core::model::Project;
@@ -153,10 +156,8 @@ fn measure_terrain(points: usize) -> TerrainFigures {
     use redes_core::terrain::{Terrain, VerticalDatum};
     use redes_core::terrain_tiles;
 
-    let plan = std::env::temp_dir().join(format!(
-        "redes-banco-terreno-red-{points}-{}.json",
-        std::process::id()
-    ));
+    let plan = scratch_dir(&format!("banco-terreno-red-{points}"))
+        .join(format!("banco-terreno-red-{points}.json"));
     std::fs::write(&plan, demo_terrain::bench_network_plan(20_000)).unwrap();
     let mut p = Project::new("Banco terreno", demo_terrain::SITE_CRS);
     redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &plan)

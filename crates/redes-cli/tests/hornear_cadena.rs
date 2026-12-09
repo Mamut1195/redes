@@ -4,6 +4,9 @@
 //! Runs only where Blender 5.1 is installed and skips cleanly elsewhere (the CI has no Blender);
 //! `redes-core/tests/cadena_horneada.rs` checks the same pilots without it.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -40,9 +43,7 @@ fn tools() -> PathBuf {
 /// says which key it lacks and keeps the fallback piece, without Blender and without a panic.
 #[test]
 fn a_tank_without_overflow_level_warns_with_the_key_it_lacks() {
-    let dir = std::env::temp_dir().join(format!("redes-tanque-rebose-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = scratch_dir("tanque-rebose");
     let mut p = redes_core::demo_cadena::cadena().unwrap();
     let tank = p.node_by_code_mut("TQ-002").unwrap();
     tank.attrs.remove("cota_rebose");
@@ -85,9 +86,7 @@ fn blender_rebakes_every_chain_pilot_byte_for_byte() {
         eprintln!("skipped: Blender 5.1 is not installed (set REDES_BLENDER to run it)");
         return;
     };
-    let dir = std::env::temp_dir().join(format!("redes-hornear-cadena-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = scratch_dir("hornear-cadena");
     for (name, file) in PILOTS {
         let out = Command::new(env!("CARGO_BIN_EXE_redes"))
             .args(["biblioteca", "hornear", "--receta"])

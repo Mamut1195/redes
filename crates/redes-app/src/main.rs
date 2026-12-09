@@ -34,6 +34,9 @@ mod piece_labels;
 mod project_actions;
 mod review_view;
 mod saving;
+#[cfg(test)]
+#[path = "../../redes-core/src/scratch.rs"]
+mod scratch;
 mod search;
 mod section_view;
 mod sheet_link;
@@ -3498,8 +3501,7 @@ mod tests {
     /// saying nothing.
     #[test]
     fn a_changed_terrain_look_is_saved_with_the_project() {
-        let dir = std::env::temp_dir().join("redes_app_look_test");
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::scratch::scratch_dir("look");
         let path = dir.join("p.redes");
         let mut s = super::State::new();
         s.path = Some(path.clone());

@@ -1,8 +1,10 @@
 //! Network integrity in `validar` (F20-12): one fixture per defect, each reported with the place
 //! to go to, and nothing repaired (D6).
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use redes_core::base::ReglasValidacion;
 use redes_core::catalogue::{Assignment, Network, import_catalogue};
@@ -15,11 +17,8 @@ const N0: f64 = 9_796_000.0;
 const TOLERANCE: f64 = 0.05;
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("redes-integridad-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    // Tests run in parallel and several write the same catalogue: each call gets its own file.
-    static CALLS: AtomicUsize = AtomicUsize::new(0);
-    dir.join(format!("{}-{name}", CALLS.fetch_add(1, Ordering::Relaxed)))
+    let dir = scratch_dir("integridad");
+    dir.join(name)
 }
 
 fn project(objects: Vec<Value>, name: &str) -> Project {

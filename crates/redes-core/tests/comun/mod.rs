@@ -7,6 +7,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
+#[path = "../../src/scratch.rs"]
+mod scratch;
+pub use scratch::scratch_dir;
+
 use redes_core::api::{Comando, History, Sesion};
 use redes_core::model::Project;
 use redes_core::view::{Camera, Layers, Opciones, build_opts};
@@ -65,8 +69,9 @@ pub fn plan_sintetico(tramos: usize) -> String {
     )
 }
 
+/// A file `nombre` in a scratch folder of its own (F18-02c).
 pub fn temporal(nombre: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("redes-sintetica-{nombre}-{}", std::process::id()))
+    scratch_dir("sintetica").join(nombre)
 }
 
 fn ms(t0: Instant) -> f64 {
@@ -75,10 +80,7 @@ fn ms(t0: Instant) -> f64 {
 
 /// Proyecto con la red sintética de `tramos` tramos ya importada.
 pub fn proyecto(tramos: usize) -> Project {
-    // Tests of one binary run in parallel: each call needs its own file.
-    static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let call = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let ruta = temporal(&format!("plan-p-{tramos}-{call}.json"));
+    let ruta = temporal(&format!("plan-p-{tramos}.json"));
     std::fs::write(&ruta, plan_sintetico(tramos)).unwrap();
     let mut p = Project::new("Sintetica", "EPSG:32717");
     redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &ruta)

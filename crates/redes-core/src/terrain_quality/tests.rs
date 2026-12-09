@@ -87,8 +87,8 @@ impl Fixture {
 
     /// Through the file import, with the user's thresholds.
     fn import_with(&self, opts: &QualityOptions, tag: &str) -> crate::survey::SurveyReport {
-        let path =
-            std::env::temp_dir().join(format!("redes-calidad-{tag}-{}.json", std::process::id()));
+        let path = crate::scratch::scratch_dir(&format!("calidad-{tag}"))
+            .join(format!("calidad-{tag}.json"));
         std::fs::write(&path, self.json()).unwrap();
         let mut p = Project::new("calidad", "EPSG:32717");
         let report = crate::survey::import_survey_with(

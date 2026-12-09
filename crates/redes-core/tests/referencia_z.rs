@@ -3,6 +3,9 @@
 //! a missing reference or diameter leaves a line at the declared height, and a rule that reads
 //! inverts never takes an axis for one.
 
+mod comun;
+use comun::scratch_dir;
+
 use redes_core::base::ReglasValidacion;
 use redes_core::model::{HeightReference, LineReason, Link, PipeDrawing, Project};
 use redes_core::validar::{Severidad, validar};
@@ -28,9 +31,7 @@ fn project(pipes: &str) -> (Project, redes_core::ingest::ImportReport) {
              "proyecto": {{ "nombre": "d27", "crs": "EPSG:32717", "fuente_app": "EPANET" }},
              "objetos": [ {nodes} {pipes} ] }}"#
     );
-    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let k = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    let path = std::env::temp_dir().join(format!("redes-d27-{}-{k}.json", std::process::id()));
+    let path = scratch_dir("d27").join("d27.json");
     std::fs::write(&path, plan).unwrap();
     let mut p = Project::new("d27", "EPSG:32717");
     let rep = redes_core::ingest::import_plan(&mut p, &redes_core::sources::FuentesDisco, &path)

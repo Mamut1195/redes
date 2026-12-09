@@ -2,7 +2,10 @@
 //! `importar dxf` into a new project gives back the same objects, heights and missing data, and an
 //! import that leaves something out says so object by object.
 
-use std::path::{Path, PathBuf};
+mod comun;
+use comun::scratch_dir;
+
+use std::path::Path;
 use std::process::Command;
 
 fn run(args: &[&str], dir: &Path) -> serde_json::Value {
@@ -27,13 +30,6 @@ fn run_ok(args: &[&str], dir: &Path) -> serde_json::Value {
     let v = run(args, dir);
     assert_eq!(v["ok"], true, "{args:?}: {v}");
     v
-}
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-cli-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("temporary folder");
-    d
 }
 
 fn core_fixture(name: &str) -> String {
@@ -95,7 +91,7 @@ fn round_trip(dir: &Path, plan: &str) -> (serde_json::Value, serde_json::Value) 
 /// 6 of 6 pipes, same codes, ends and heights, nothing discarded and nothing to diff.
 #[test]
 fn the_pressure_network_comes_back_whole() {
-    let dir = tempdir("rt-epanet");
+    let dir = scratch_dir("rt-epanet");
     let (back, diff) = round_trip(&dir, "epanet_si_lps.plan.json");
     let data = &back["data"];
     assert_eq!(
@@ -119,7 +115,7 @@ fn the_pressure_network_comes_back_whole() {
 /// drawing (`sin_dato.cota_vertices`), so `proyecto diff` finds nothing.
 #[test]
 fn the_gravity_network_keeps_its_missing_data() {
-    let dir = tempdir("rt-swmm");
+    let dir = scratch_dir("rt-swmm");
     let (back, diff) = round_trip(&dir, "swmm_si_cms.plan.json");
     assert_eq!(back["data"]["descartados"], 0, "{back}");
     assert_eq!(diff["data"]["resumen"]["sin_cambios"], true, "{diff}");
@@ -129,7 +125,7 @@ fn the_gravity_network_keeps_its_missing_data() {
 /// per object, and `data.descartados` counts them; the rest of the drawing is imported.
 #[test]
 fn discarded_objects_are_warned_and_counted() {
-    let dir = tempdir("rt-discarded");
+    let dir = scratch_dir("rt-discarded");
     let text = |s: &str| format!("0\nTEXT\n8\nREDES_INFO\n10\n0\n20\n0\n30\n0\n1\n{s}\n");
     let lines = [
         "REDES|1|CRS|EPSG:32717",
@@ -192,7 +188,7 @@ const REFERENCE_PLAN: &str = r#"{ "schema": "redes.plan/1",
 /// line, and `validar` does not read any of these heights as an invert.
 #[test]
 fn the_height_reference_makes_the_round_trip() {
-    let dir = tempdir("rt-reference");
+    let dir = scratch_dir("rt-reference");
     std::fs::write(dir.join("red.plan.json"), REFERENCE_PLAN).unwrap();
     new_project(&dir, "a.redes");
     run_ok(

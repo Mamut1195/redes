@@ -1,6 +1,9 @@
 //! F18-08: the outputs that were missing, through the real binary: `--solo-aprobados` in the
 //! GeoJSON, one network per DXF or GeoJSON (`--red`) and the terrain's TIN (`--terreno`).
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -22,9 +25,7 @@ fn run(args: &[&str], dir: &Path) -> (i32, Value) {
 }
 
 fn demo(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("redes-salidas-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("temp dir");
+    let dir = scratch_dir(&format!("salidas-{name}"));
     let (code, env) = run(&["proyecto", "demo", "--salida", "p.redes"], &dir);
     assert_eq!(code, 0, "{env}");
     dir

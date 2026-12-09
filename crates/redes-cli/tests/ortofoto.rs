@@ -3,18 +3,14 @@
 //! says size, resolution, extent and coverage, `ok:false` goes with a non-zero exit, and the
 //! photo changes nothing but the view: quantities, `validar` and the DXF stay as they were.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use redes_core::ortho_file::{Rgba, RgbaImage};
 use serde_json::Value;
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-cli-ortofoto-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
-}
 
 fn run(args: &[&str], dir: &Path) -> (i32, Value) {
     let out = Command::new(env!("CARGO_BIN_EXE_redes"))
@@ -84,7 +80,7 @@ fn photo_files(dir: &Path) -> Vec<String> {
 
 #[test]
 fn the_crs_and_the_georeference_are_declared_never_assumed() {
-    let dir = tempdir("errores");
+    let dir = scratch_dir("errores");
     let (p, png) = city_with_half_photo(&dir);
     let png = png.to_str().unwrap();
     let (code, j) = run(&["-p", &p, "importar", "ortofoto", png], &dir);
@@ -118,7 +114,7 @@ fn the_crs_and_the_georeference_are_declared_never_assumed() {
 
 #[test]
 fn the_import_reports_the_photo_and_what_it_misses() {
-    let dir = tempdir("importa");
+    let dir = scratch_dir("importa");
     let (p, png) = city_with_half_photo(&dir);
     let png = png.to_str().unwrap();
     let args = ["-p", &p, "importar", "ortofoto", png, "--crs", "EPSG:32717"];
@@ -162,7 +158,7 @@ fn the_import_reports_the_photo_and_what_it_misses() {
 /// the DXF carries no orthophoto.
 #[test]
 fn the_photo_changes_no_output() {
-    let dir = tempdir("salidas");
+    let dir = scratch_dir("salidas");
     let (p, png) = city_with_half_photo(&dir);
     let outputs = |tag: &str| {
         let dxf = dir.join(format!("{tag}.dxf"));
@@ -215,7 +211,7 @@ fn the_photo_changes_no_output() {
 
 #[test]
 fn the_schema_lists_the_command_and_its_codes() {
-    let dir = tempdir("esquema");
+    let dir = scratch_dir("esquema");
     let (_, j) = run(&["esquema"], &dir);
     let text = j.to_string();
     for code in [

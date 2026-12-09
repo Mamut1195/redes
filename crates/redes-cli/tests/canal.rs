@@ -1,6 +1,9 @@
 //! The CLI's review commands go through the change channel (F15-14b, D50): one place saves, and
 //! only what changed the project is written; `--dry-run` works on a copy and writes nothing.
 
+mod comun;
+use comun::scratch_dir;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -17,13 +20,6 @@ fn run(args: &[&str], dir: &Path) -> (i32, serde_json::Value) {
         )
     });
     (out.status.code().unwrap_or(-1), envelope)
-}
-
-fn tempdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("redes-canal-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("temporary folder");
-    d
 }
 
 /// A demo project written by hand with extra blank space: any save, even of the same project,
@@ -53,7 +49,7 @@ fn revision_on_disk(path: &Path) -> u64 {
 
 #[test]
 fn a_dry_run_review_writes_nothing_and_names_the_file_as_it_is() {
-    let d = tempdir("dry");
+    let d = scratch_dir("dry");
     let (path, node, link) = padded_demo(&d);
     let p = path.to_str().unwrap();
     let before = std::fs::read(&path).unwrap();
@@ -92,7 +88,7 @@ fn a_dry_run_review_writes_nothing_and_names_the_file_as_it_is() {
 
 #[test]
 fn a_refused_review_leaves_the_file_byte_identical() {
-    let d = tempdir("refused");
+    let d = scratch_dir("refused");
     let (path, node, _) = padded_demo(&d);
     let p = path.to_str().unwrap();
     let before = std::fs::read(&path).unwrap();
@@ -128,7 +124,7 @@ fn a_refused_review_leaves_the_file_byte_identical() {
 
 #[test]
 fn an_applied_review_is_saved_with_its_command() {
-    let d = tempdir("applied");
+    let d = scratch_dir("applied");
     let (path, node, _) = padded_demo(&d);
     let p = path.to_str().unwrap();
     let revision = revision_on_disk(&path);
