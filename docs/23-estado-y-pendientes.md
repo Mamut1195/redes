@@ -48,7 +48,7 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 
 - (hecho 09/12, F18-25) Guiones y documentación al día tras el rediseño: los tres guiones de `docs/demo/` (`recorrido`, `recorrido-modos` con `--scene foco`, `recorrido-ciudad` con la ciudad y `--scene calle`) abren la pestaña de la cinta antes de pulsar su botón y usan `vidrio-btn-*` para la barra de vidrio; docs/04 §5.4 explica qué clave está en pantalla (cinta plegada a 1280 × 800); docs/11 y docs/04 sin «barra superior». La prueba `versioned_scripts` de la app reproduce cada guion versionado y falla con una clave que no está en pantalla, un guion sin fila o una opción de la app en docs/04 que la app ya no lee. Los guiones de `out/` (ignorados) no se arreglaron: `out/f18-vista-2/despues/planta.script.json` (`btn-planta`: hoy `vidrio-btn-planta`), `out/f18-02/despues/aviso-error.script.json` (`btn-aprobar-proyecto`, en Revisión: abre en Revisión, pero la cinta plegada lo esconde: antes `pestana-revision`), `out/f18-02/despues/resultado-acta.script.json` y `out/f18-vista-2/despues/resultado-acta.script.json` (`btn-acta-html`: antes `pestana-proyecto`).
 - (hecho 08/12, F18-02, D78 ratificada por el usuario el 09/12) Acciones de revisión en la app: sección **Proyecto** (Aprobar proyecto, Reimportar…, Acta HTML/CSV y Exportar DXF, GeoJSON, glTF, Cantidades CSV, Planta DXF, Perfiles DXF) y **Reabrir** en el inspector, con la misma función del núcleo que cada orden (`redes_core::deliverables`), el mismo archivo, el mismo `E_*` y la misma entrada de journal (pruebas «cli = app» con el binario real); diálogo de archivos de Rune y, sin él, el archivo junto al proyecto. Pendiente: ratificar D78, que el consejo mire `out/f18-02/`, y llevar la sección a la barra lateral de F18-14; Blender e IFC siguen solo en la CLI.
-- (hecho 09/12, F18-19, F18-20, F18-16d a medias; D88 h pendiente de ratificar por el usuario) Rediseño, quinta ronda: la luz del prototipo sobre el 3D real. El pase 3D y la interfaz se dibujan en un cuadro `Rgba16Float` que un pase propio decodifica a lineal, y rune-light (ya dependencia de la app) los ilumina con una luz fría de ambiente y una cálida sobre la selección; la barra de vidrio, la tarjeta y la leyenda proyectan sombra. Alrededor de la selección hay un halo y un anillo, en ámbar o rojo si la última validación halló al objeto incumpliendo, y la luz toma ese tono; conviven con las esquinas verdes de RD-I7f. La luz se enciende sola en una tarjeta dedicada (+0,4 ms por cuadro a 1280 × 800 y +1,4 ms a 2560 × 1600 en la NVIDIA) y con el detalle Alto en cualquiera; en la integrada de referencia costaría +5,2 y +17,3 ms, así que ahí Automático la deja apagada (docs/21 §4.36). No mueve ninguna cota ni geometría. En `--scene validar` la etiqueta del objeto anillado se aparta del anillo. Capturas en `out/f18-rediseno-5/`. Queda F18-16e (el tubo enterrado de un hallazgo apenas se ve), F18-20b (centro del halo ámbar casi blanco), F18-17d y F18-22f.
+- (hecho 09/12, F18-19, F18-20, F18-16d a medias; D88 h ratificada por el usuario el 09/12) Rediseño, quinta ronda: la luz del prototipo sobre el 3D real. El pase 3D y la interfaz se dibujan en un cuadro `Rgba16Float` que un pase propio decodifica a lineal, y rune-light (ya dependencia de la app) los ilumina con una luz fría de ambiente y una cálida sobre la selección; la barra de vidrio, la tarjeta y la leyenda proyectan sombra. Alrededor de la selección hay un halo y un anillo, en ámbar o rojo si la última validación halló al objeto incumpliendo, y la luz toma ese tono; conviven con las esquinas verdes de RD-I7f. La luz se enciende sola en una tarjeta dedicada (+0,4 ms por cuadro a 1280 × 800 y +1,4 ms a 2560 × 1600 en la NVIDIA) y con el detalle Alto en cualquiera; en la integrada de referencia costaría +5,2 y +17,3 ms, así que ahí Automático la deja apagada (docs/21 §4.36). No mueve ninguna cota ni geometría. En `--scene validar` la etiqueta del objeto anillado se aparta del anillo. Capturas en `out/f18-rediseno-5/`. Queda F18-16e (el tubo enterrado de un hallazgo apenas se ve), F18-20b (centro del halo ámbar casi blanco), F18-17d y F18-22f.
 - (hecho 09/12, F18-15c, F18-16c, F18-17b, F18-17c, F18-18b, F18-18c, F18-18d, F18-18e; D88 g ratificada por el usuario el 09/12) Rediseño, cuarta ronda: la cinta arranca plegada en sus pestañas en una ventana de menos de 900 puntos de alto (la de 1280 × 800 con que abre la app) y las pruebas de legibilidad miden con esa disposición; la tarjeta sigue el orden del prototipo (Geometría tras Aprobar y Observar, latitud y longitud como sus filas) y su cuerpo por fin se desplaza; **Tabla ▴** en el perfil con los pozos y tramos de `redes perfil`; el tubo elegido se lee aparte de los que incumplen en el perfil (banda, borde y código) y en la vista 3D (línea lejana en el verde de la selección); el título del perfil dice la misma exageración abierto o plegado; las capturas con `--seleccion` salen con el árbol en su fila y la escena `validar` conserva su cámara. Capturas en `out/f18-rediseno-4/`. Queda F18-22f (etiqueta tras el nodo a 1280 × 800), F18-16d (el anillo tapa la etiqueta en `--scene validar`) y F18-17d (a 1280 × 800 la tarjeta corta la Geometría de un tramo con hallazgo).
 - (hecho 09/12, F18-15b, F18-16b, F18-17, F18-18, D88 ratificada por el usuario el 09/12) Rediseño, tercera ronda: el **inspector** es una tarjeta flotante a la derecha de la vista con el tema de la ventana (tarjeta del hallazgo arriba con Medido, Umbral y regla; familia · red, código grande y chip de estado; Aprobar y Observar al journal; Geometría con la unidad en gris; procedencia e historial), sin perder ninguna clave del panel de antes (prueba con la lista de PZ-302 y CL-307); el **perfil longitudinal** del colector de la selección está siempre bajo la vista (selección y hallazgos marcados, clic selecciona, plegable, `--perfil-plegado`; `perfil_panel` borrado); la vista de revisión, el viaje a un hallazgo, el anillo y las etiquetas respetan la franja de la barra de vidrio y la tarjeta; el árbol revela con la red y la familia a la vista. El rótulo del anillo y `--rotulo arriba` se fueron. Capturas en `out/f18-rediseno-3/` aprobadas por el usuario el 09/12.
 - (hecho 09/12, F18-14b, F18-14c, F18-14d, F18-14e, F18-22e, F18-15, F18-16) Rediseño, segunda ronda: la cinta tiene **alto fijo** en todas las pestañas y lo que no cabe cae de la **⌄** de su grupo (Terreno entera a 1280 px; **Hallazgos ⌄** tras validar, con el filtro entero); la vista ocupa todo el alto que deja la cinta en cualquier pestaña y plegada (`first_canvas`, `--cinta-plegada`); lo que se dibuja sobre la vista lleva la tinta del oscuro también en el tema claro; **árbol de la red** en la barra lateral (red › familia › objeto, conteos, punto de estado, ▲ con hallazgo, selección de ida y vuelta con `reveal` sin cortar la fila de arriba; 20k tramos medidos en `docs/21`); **barra de vidrio** con Planta, Isométrica, Perfil, Foco, Corte, Rayos X y Explosión, que llama a los mismos botones de la pestaña Vista; la prueba de la etiqueta de TB-003 mide el lienzo de la ventana real. Capturas en `out/f18-rediseno-2/`. Siguen F18-17 (inspector flotante), F18-18 y F18-19/20
@@ -60,9 +60,9 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 - (hecho 09/12, F18-02d) `concurrent_publishers_keep_each_others_pieces` fallaba con carga por un defecto del cerrojo, no de la prueba: `FileLock::acquire` contaba los 10 s desde que llegaba el que espera, el que suelta lo retomaba enseguida (los demás duermen 20 ms) y la espera crecía con la cola; con la lib ×3 en paralelo, tomas de hasta 1,2 s (relectura, escritura y `fsync`) y 3 de 3 fallos en la ronda más cargada (esperas de 9,8 a 11,5 s); el mensaje pedía borrar un `.lock` vivo. Ahora cada toma escribe su ficha `<proceso>.<n>` y el que espera reinicia la cuenta cuando cambia o el `.lock` desaparece: `E_IO_BLOQUEADO` solo con la misma toma 10 s. Prueba `a_lock_that_keeps_changing_hands_is_waited_on_past_the_timeout`.
 - (hecho 09/12, F20-13c) `redes biblioteca limpiar --compartida [--proyectos …] [--borrar]`: piezas huérfanas del manifiesto, temporales y cerrojo de procesos muertos y, con proyectos, piezas que ninguno dibuja; con otro `redes` vivo solo lo de muertos (`W_COMPARTIDA_EN_USO`); nunca la caché de un proyecto (núcleo `shared_cleanup`, docs/17 §14).
 - (hecho 09/12, F20-13d) Qué catálogo da la clave de una pieza compartida, escrito en docs/17 §14, docs/04 y la skill `redes-catalogo`, con dos pruebas en `shared_library`.
-- (hecho 09/12, F20-07b paso 4, pendiente del consejo; D90 ratificada por el usuario el 09/12) **Filtro percolador**, familia nueva `saneamiento.filtro_percolador` (la 47.ª; D87 e la ratificó el usuario el 09/12): subtipos las seis clases de carga de la tabla E.4.20 del RAS 2000 (`tasa_baja` … `dos_etapas`; el registro pide al menos 4 por familia), con la planta redonda o rectangular dicha por lo declarado, atributos `profundidad_lecho` (requerido), `altura_falso_fondo` y `numero_brazos` (opcionales, ámbar si faltan) y los de medio y distribución que la app no usa; clave en `Family`, sin entidad IFC (como el reactor: 23 proxies de D77), unidad de planta en el DXF, sumidero de la red de gravedad, en la tabla de piezas, y sin fila de `GEOMETRY`: sin pieza horneada se dibuja con su planta declarada, como las cámaras (RD-M10). Ficha en borrador [`saneamiento.filtro_percolador`](familias/fichas/saneamiento.filtro_percolador.md) leída del RAS 2000 E.4.6.3 (pp. E.68–E.73, derogado) y de la OS.090 3.66 y 5.5.4 (pp. 9, 51–52); la OPS/CEPIS/05.163 no lo trata. Receta `build_plant_trickling_filter` (redonda, los seis subtipos): losa, muro, falso fondo de bloques con ranuras y canal central, el medio con los primeros 0,30 m a mano (única cita, RAS E.4.6.3.3.2, p. E.69), columna y brazos; el espacio de 15 cm bajo los brazos que el RAS da como mínimo se dibuja 0,30 m en ámbar. Piloto rehorneado byte a byte. Cuarto caserío de la cadena demo: FP-001 (`tasa_baja`, Ø 6 m, 2,6 m de muro, lecho de 1,5 m) entre PZ-407 y PZ-408 con CL-407/408 de PVC 200, la salida a 0,05 m del fondo; la cadena pasa de 115 a 120 objetos. Capturas en `out/f20-07b-4/`. 6 mutaciones.
-- (hecho 09/12, F20-07d, pendiente del consejo; D92 pendiente de ratificar) **Recetas de las capturas de las plantas.** (1) Lo redondo de las unidades de planta se sombrea suave alrededor de su eje: `plant_units.loft` y `plant_units.cylinder` devuelven una `RoundShell` (se desempaqueta como cualquier sólido y lleva las aristas de sus anillos) y `Unit.part` marca sus caras suaves y esas aristas vivas, sin mover ni reordenar nada (D15); el `.glb` trae normales radiales en las caras y verticales en las tapas. Cambia la clave de las 21 recetas que listan `plant_units.py`: 14 pilotos de planta y 7 de la cadena rehorneados byte a byte. (2) El filtro percolador dibuja los pozos de ventilación que declara el diseño (`numero_pozos_ventilacion`, atributo opcional nuevo de la familia): los dos primeros en los extremos del canal central (OS.090 5.5.4.10, p. 52, releída), los demás en las mitades norte y sur de la periferia; pozo hueco de 0,60 m por dentro y paredes de 0,15 m en ámbar, material `sin_dato`, sin comprobar el área abierta (D4); sin el dato, `—` en el despiece. FP-001 declara dos en la cadena demo. La alimentación a la columna sigue sin dibujarse: la OS.090 5.5.4.4 (p. 52) da sifones e intervalos, ninguna geometría. (3) El rayado de las capturas de F20-07b paso 4 no era la malla: el visor recalcula una normal por cara (F20-07e) y, con rayos X, el pintor de la CPU ordena por triángulo (F18-24); el encuadre de `validar` con la tarjeta es F18-23 (rediseño). Capturas en `out/f20-recetas-09/`. 3 mutaciones.
-- (hecho 09/12, F20-13b, pendiente del consejo) Codos y tees en la cadena del demo, sin mover nada de lo que había: un **ramal norte** sale del tanque TQ-002 en PVC 160 S 12,5 (TB-201…205) con el codo de 90° AX-001, la tee AX-002 y el codo de 45° AX-003 y cierra en las válvulas VL-201 y VL-202 con brida libre; el catálogo Plastigama de `demo/catalogos/` se asigna solo a esos tramos y accesorios (F20-00e), así que cada pieza hornea de su fila publicada (el ángulo del codo incluido) y el resto de la red de agua sigue sin catálogo (sus DN 150/200/250 no están en la ficha). Cada pierna mide un múltiplo de los 15 m entre vértices de la conducción: con vértices fraccionarios (100/7 m) el `.redes` releído cambiaba la última cifra de una coordenada y la prueba de `vista_suavizada` lo vio. En la misma ronda, **tres caseríos** al sureste del pueblo, ladera abajo hacia el oeste, cada uno con un pozo, su unidad y el pozo al que llega el efluente: el séptico TS-001, el séptico con filtro TF-001 y el Imhoff TI-001 de F20-07b, sobre el TIN de la demo y con datos de ejemplo con las proporciones de sus pilotos (entrada sobre la salida). `planta_horneada.rs` ya no tiene `NOT_IN_THE_DEMO`: las 13 recetas de planta exigen su unidad en la demo. Cifras que cambiaron: 90 → 115 objetos con receta (`cadena_horneada`), 8 → 11 estructuras comunes (capa de la app), 2 → 3 piezas de válvula (`bake`), 1 → 6 tramos con fila de catálogo y piezas distintas de tubo por DN, familia **y material** (`redes-cli/tests/hornear.rs`). Capturas en `out/f20-13b/`. 5 mutaciones.
+- (hecho 09/12, F20-07b paso 4, aprobado por el usuario el 09/12; D90 ratificada por el usuario el 09/12) **Filtro percolador**, familia nueva `saneamiento.filtro_percolador` (la 47.ª; D87 e la ratificó el usuario el 09/12): subtipos las seis clases de carga de la tabla E.4.20 del RAS 2000 (`tasa_baja` … `dos_etapas`; el registro pide al menos 4 por familia), con la planta redonda o rectangular dicha por lo declarado, atributos `profundidad_lecho` (requerido), `altura_falso_fondo` y `numero_brazos` (opcionales, ámbar si faltan) y los de medio y distribución que la app no usa; clave en `Family`, sin entidad IFC (como el reactor: 23 proxies de D77), unidad de planta en el DXF, sumidero de la red de gravedad, en la tabla de piezas, y sin fila de `GEOMETRY`: sin pieza horneada se dibuja con su planta declarada, como las cámaras (RD-M10). Ficha en borrador [`saneamiento.filtro_percolador`](familias/fichas/saneamiento.filtro_percolador.md) leída del RAS 2000 E.4.6.3 (pp. E.68–E.73, derogado) y de la OS.090 3.66 y 5.5.4 (pp. 9, 51–52); la OPS/CEPIS/05.163 no lo trata. Receta `build_plant_trickling_filter` (redonda, los seis subtipos): losa, muro, falso fondo de bloques con ranuras y canal central, el medio con los primeros 0,30 m a mano (única cita, RAS E.4.6.3.3.2, p. E.69), columna y brazos; el espacio de 15 cm bajo los brazos que el RAS da como mínimo se dibuja 0,30 m en ámbar. Piloto rehorneado byte a byte. Cuarto caserío de la cadena demo: FP-001 (`tasa_baja`, Ø 6 m, 2,6 m de muro, lecho de 1,5 m) entre PZ-407 y PZ-408 con CL-407/408 de PVC 200, la salida a 0,05 m del fondo; la cadena pasa de 115 a 120 objetos. Capturas en `out/f20-07b-4/`. 6 mutaciones.
+- (hecho 09/12, F20-07d, aprobado por el usuario el 09/12; D92 ratificada por el usuario el 09/12) **Recetas de las capturas de las plantas.** (1) Lo redondo de las unidades de planta se sombrea suave alrededor de su eje: `plant_units.loft` y `plant_units.cylinder` devuelven una `RoundShell` (se desempaqueta como cualquier sólido y lleva las aristas de sus anillos) y `Unit.part` marca sus caras suaves y esas aristas vivas, sin mover ni reordenar nada (D15); el `.glb` trae normales radiales en las caras y verticales en las tapas. Cambia la clave de las 21 recetas que listan `plant_units.py`: 14 pilotos de planta y 7 de la cadena rehorneados byte a byte. (2) El filtro percolador dibuja los pozos de ventilación que declara el diseño (`numero_pozos_ventilacion`, atributo opcional nuevo de la familia): los dos primeros en los extremos del canal central (OS.090 5.5.4.10, p. 52, releída), los demás en las mitades norte y sur de la periferia; pozo hueco de 0,60 m por dentro y paredes de 0,15 m en ámbar, material `sin_dato`, sin comprobar el área abierta (D4); sin el dato, `—` en el despiece. FP-001 declara dos en la cadena demo. La alimentación a la columna sigue sin dibujarse: la OS.090 5.5.4.4 (p. 52) da sifones e intervalos, ninguna geometría. (3) El rayado de las capturas de F20-07b paso 4 no era la malla: el visor recalcula una normal por cara (F20-07e) y, con rayos X, el pintor de la CPU ordena por triángulo (F18-24); el encuadre de `validar` con la tarjeta es F18-23 (rediseño). Capturas en `out/f20-recetas-09/`. 3 mutaciones.
+- (hecho 09/12, F20-13b, aprobado por el usuario el 09/12) Codos y tees en la cadena del demo, sin mover nada de lo que había: un **ramal norte** sale del tanque TQ-002 en PVC 160 S 12,5 (TB-201…205) con el codo de 90° AX-001, la tee AX-002 y el codo de 45° AX-003 y cierra en las válvulas VL-201 y VL-202 con brida libre; el catálogo Plastigama de `demo/catalogos/` se asigna solo a esos tramos y accesorios (F20-00e), así que cada pieza hornea de su fila publicada (el ángulo del codo incluido) y el resto de la red de agua sigue sin catálogo (sus DN 150/200/250 no están en la ficha). Cada pierna mide un múltiplo de los 15 m entre vértices de la conducción: con vértices fraccionarios (100/7 m) el `.redes` releído cambiaba la última cifra de una coordenada y la prueba de `vista_suavizada` lo vio. En la misma ronda, **tres caseríos** al sureste del pueblo, ladera abajo hacia el oeste, cada uno con un pozo, su unidad y el pozo al que llega el efluente: el séptico TS-001, el séptico con filtro TF-001 y el Imhoff TI-001 de F20-07b, sobre el TIN de la demo y con datos de ejemplo con las proporciones de sus pilotos (entrada sobre la salida). `planta_horneada.rs` ya no tiene `NOT_IN_THE_DEMO`: las 13 recetas de planta exigen su unidad en la demo. Cifras que cambiaron: 90 → 115 objetos con receta (`cadena_horneada`), 8 → 11 estructuras comunes (capa de la app), 2 → 3 piezas de válvula (`bake`), 1 → 6 tramos con fila de catálogo y piezas distintas de tubo por DN, familia **y material** (`redes-cli/tests/hornear.rs`). Capturas en `out/f20-13b/`. 5 mutaciones.
 - (hecho 07/12, F18-10, D64 ratificada el 07/12) Reimportar conserva el modelo de `biblioteca aplicar`/`hornear` y sus datos `modelo:<id>` en cada objeto que sigue con la misma familia; `biblioteca aplicar --codigo` con el código de un tramo da `E_ARG_INVALID` en vez de `E_STATE_NOT_FOUND`.
 - Cada reimportación añade una entrada a `fuentes` aunque la entrega sea idéntica.
 - (hecho 07/12, F18-11) La ayuda de `proyecto aprobar` decía que solo bloquean los pendientes; ahora nombra `E_STATE_PENDING` y `E_STATE_OBSERVED`, y una prueba con el binario exige que cada negativa de las órdenes de revisión esté nombrada en su `--help`.
@@ -70,10 +70,10 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 - (hecho 07/12, F18-08, D67 ratificada el 08/12) Salidas que faltaban: `exportar geojson --solo-aprobados`; `--red agua|saneamiento` en DXF y GeoJSON (el sistema con que el DXF colorea cada objeto; un nodo común va con la red de sus tramos y uno sin tramos solo en la entrega completa); `--terreno` en los dos, con el TIN tal cual (`3DFACE` en la capa `TERRENO`, `MultiPolygon` de triángulos con Z). Las curvas en la vista y en el DXF ya estaban (F21-02). El GeoJSON pasa a un elemento por línea. Falta abrir esos DXF en un CAD real (F18-09).
 - (hecho 08/12, F19-04, D68 ratificada por el usuario el 08/12) Planta 2D en DXF para planos: `redes exportar planta --salida planta.dxf [--solo-aprobados] [--red] [--curvas --curvas-maestra]` (`export::plan_view`), todo a Z = 0; capas `<red>_<familia>[_DN<dn>]_<ESTADO>`, bloques `REDES_POZO`/`REDES_VALVULA`/`REDES_HIDRANTE`/`REDES_UNIDAD`/`REDES_NODO` escalados a lo declarado, rótulos con estilo `REDES_PLANTA` solo con lo declarado (longitud de `declared_length`, pendiente del atributo; nunca medidas) y colocados sin solapes graves (`rotulos_apretados` cuenta los que no hallaron sitio), curvas con la cota de las maestras y bordes del levantamiento si el terreno los declara. Pendiente: abrirla en AutoCAD/BricsCAD (F18-09), `--crs` en la planta, y que el consejo mire `out/f19-04/`.
 - (hecho 08/12, F19-05, D73 ratificada por el usuario el 08/12) Perfiles longitudinales en DXF: `redes exportar perfiles --colector <tramo>|--todos [--solo-aprobados] [--red] --salida perfiles.dxf [--escala-h 1000 --escala-v 100] [--separacion] [--paso 5]` (`export::profile_view`), el perfil de `redes perfil` dibujado a Z = 0 con la cota × exageración en Y, uno junto a otro con título y escalas: rasante del TIN, solera y clave (o eje), pozos de la tapa al fondo, retícula de cotas y guitarra con lo declarado (cotas, profundidad de `redes perfil --json`, DN, longitud y pendiente declaradas; `—` si faltan), estilo `REDES_PERFIL`. `--todos` dibuja cada tramo una vez sin acometidas. Pendiente: abrirlo en AutoCAD/BricsCAD (F18-09), las otras superficies (F21-07) en el perfil, ratificar D73 y que el consejo mire `out/f19-05/`.
-- (hecho 08/12, F19-01, D75 ratificada por el usuario el 08/12) Escena de Blender del proyecto: `redes exportar blender --salida x.blend [--foco] [--recetas] [--blender]` (`blender_scene` + `tools/blender/build_scene.py`): terreno, piezas horneadas colocadas o respaldo dicho en `redes_respaldo`, materiales por material declarado, colecciones red → familia → estado, cámaras iso/planta/foco, sol, propiedades `redes_*` con su fuente, coordenadas locales con el origen en la escena; el texto `x.escena.json` es determinista. Render de la cadena horneada en `out/f19-01/`, pendiente del consejo y de la aprobación del usuario. Fuera: contexto urbano, otras superficies y ortofoto.
+- (hecho 08/12, F19-01, D75 ratificada por el usuario el 08/12) Escena de Blender del proyecto: `redes exportar blender --salida x.blend [--foco] [--recetas] [--blender]` (`blender_scene` + `tools/blender/build_scene.py`): terreno, piezas horneadas colocadas o respaldo dicho en `redes_respaldo`, materiales por material declarado, colecciones red → familia → estado, cámaras iso/planta/foco, sol, propiedades `redes_*` con su fuente, coordenadas locales con el origen en la escena; el texto `x.escena.json` es determinista. Render de la cadena horneada en `out/f19-01/`, aprobado por el usuario el 09/12 y de la aprobación del usuario. Fuera: contexto urbano, otras superficies y ortofoto.
 - (hecho 08/12, F19-02, D77 ratificada por el usuario el 08/12) IFC 4.3 para Bonsai: `redes exportar ifc --salida x.ifc [--ifcopenshell <carpeta>] [--recetas] [--blender]` (`ifc_scene` + `tools/blender/export_ifc.py`, IfcOpenShell en Blender sin ventana) sobre la misma escena de F19-01: georreferencia `IfcProjectedCRS` + `IfcMapConversion`, clase IFC por familia (22 familias como `IfcBuildingElementProxy` que lo dicen), piezas horneadas como tipos con geometría compartida, terreno, materiales declarados, sistemas por red, Psets `Redes_*` con su fuente, `GlobalId` estables; se relee y valida (0 errores en la cadena horneada, `out/f19-02/`). Sin IfcOpenShell: `E_IFCOPENSHELL_NO_ENCONTRADO`. **En esta máquina Bonsai 0.8.5 está habilitado pero sus wheels no se desplegaron** (`import ifcopenshell` falla): reinstalar la extensión desde Blender. Pendiente: abrirlo en Bonsai con ventana (consejo), puertos y conexiones.
 - (hecho 08/12, F19-03, D79 ratificada por el usuario el 09/12) IFC preparado para 4D: el atributo común `etapa` (texto, opcional, sin valor por omisión) entra en todas las familias por `atributos_comunes` de `familias.json`, y `redes exportar ifc` hace un `IfcGroup` (`ObjectType` `ETAPA_CONSTRUCTIVA`) por etapa declarada con sus objetos y `GlobalId` estable; sin etapa no hay grupo. La skill de ingesta dice cómo declararla (`references/plan.md` §5). Artefacto en `out/f19-03/` (copia de la cadena con tres etapas en la red de agua). Pendiente: armar el cronograma en Bonsai con ventana (consejo), ratificar D79.
-- (hecho 08/12, F19-01b, D76 ratificada por el usuario el 09/12) El render de la escena de Blender se lee como una red: la cámara iso encuadra la red y no el levantamiento, el terreno se recorta alrededor de la red, cada tramo lleva una línea de revisión emisiva por red de 4 px en cada cámara (solo presentación) y hay una cámara `obra · <código>` por unidad de planta, captación o estructura, cada cámara con su fotograma y marcador (`-a` las renderiza todas). Render de la cadena en `out/f19-01b/`, pendiente del consejo y del usuario.
+- (hecho 08/12, F19-01b, D76 ratificada por el usuario el 09/12) El render de la escena de Blender se lee como una red: la cámara iso encuadra la red y no el levantamiento, el terreno se recorta alrededor de la red, cada tramo lleva una línea de revisión emisiva por red de 4 px en cada cámara (solo presentación) y hay una cámara `obra · <código>` por unidad de planta, captación o estructura, cada cámara con su fotograma y marcador (`-a` las renderiza todas). Render de la cadena en `out/f19-01b/`, aprobado por el usuario el 09/12 y del usuario.
 - (hecho 08/12, RD-M7c) `forma` por componente en el despiece de las demás recetas: 46 componentes de 17 recetas nombran sus formas y su fila cita el documento de las que lo tienen; lo que es todo dato del diseño (losa de fondo y muros de las cámaras rompe presión y de carga, muros del desarenador) deja de citar la receta; una receta con `origenes` que no nombra las formas de un componente medido con `receta` no se carga. Sigue RD-M7e (losas de planta que leen `floor_thickness_m` y solo citan el diseño).
 - (hecho 08/12, RD-M7e) 16 componentes de 9 recetas de planta que leen una forma de la receta y solo citaban el diseño la nombran, leídos en su `build_*.py`: las 9 losas de fondo (`floor_thickness_m`; la del sedimentador también `hopper_length_m`), la tolva y las canaletas del sedimentador, los separadores del UASB, el falso fondo y las canaletas del filtro, los vertederos del desarenador y la rampa de la mezcla. Sin cambiar medidas ni claves; el despiece de los pilotos de planta y de la reja de la cadena se rehorneó (mismos `.glb` y claves byte a byte; solo cambia la fuente de esas filas). Las capas de grava con `espesor_grava` opcional y forma de respaldo quedan como estaban.
 - (hecho 08/12, RD-T14) `crs.rs` comprobado contra PROJ 9.9.0 sin meterlo en Redes (D25): la CLI `topo crs` de mamut-topo (dist 0.1.0) generó fuera de línea 45 puntos en 13 casos (WGS 84 a UTM 17N/17S/18S y vuelta, cambio de zona en 78° O, SIRGAS 2000 y 1995, PSAD56 / UTM 17S y 18S y geográfico con EPSG:3990), guardados con cómo se generaron en `crates/redes-core/tests/fixtures/crs_proj.oraculo.json`. Krüger y Helmert directos coinciden al milímetro incluso a 5,5° del meridiano; el inverso de EPSG:3990 queda a 3,2 mm porque el de PROJ no deshace su directo (su ida y vuelta deja 1,8 mm; la de Redes, < 0,1 mm), y el caso lleva su tolerancia de 4 mm con el motivo. `topo crs` elige la operación por área y exactitud: EPSG:1201 y las de Perú o Colombia no se pueden aislar con él.
@@ -81,11 +81,11 @@ Pendientes menores conocidos de F13 (no bloquean F14):
 - (hecho 09/12, RD-T10b, D83 b y c ratificada por el usuario el 09/12) La época viaja en el DXF propio: `REDES_INFO` lleva `REDES|1|EPOCA|<año>` cuando las entregas del proyecto que declaran época coinciden (`Project::declared_epoch`), e `importar dxf` la lee como la del archivo (con `--epoca` distinta, `E_CRS`); con dos épocas no escribe ninguna. Una nube LAS con WKT 2 `COORDINATEMETADATA[<crs>,EPOCH[<año>]]` da su CRS y su época (`las::split_coordinate_metadata`); el `FRAMEEPOCH` no se lee. Pruebas `the_round_trip_through_the_own_dxf_keeps_the_epoch` (binario real) y `a_wkt2_coordinate_metadata_gives_the_crs_and_its_epoch`; 4 mutaciones.
 - (hecho 09/12, RD-I7d, D83 a ratificada por el usuario el 09/12) Regla nueva `angulo_codo` en `validar` (23 reglas): el `angulo` declarado de un codo frente a la desviación en planta de sus dos tramos (`piece_inputs::bend_angles`), aviso con los dos ángulos si se apartan más que `codo_angulo_tolerancia_grados`, que no tiene valor de referencia (sin ella, un `no_evaluable` para todo el proyecto). El dibujo sigue con el declarado. Pruebas `a_45_degree_bend_between_pipes_turning_60_is_a_discrepancy_with_both_angles` y `the_bend_angle_rule_needs_the_users_tolerance_and_two_pipes`; 3 mutaciones (y `codo-angulo-suplementario` reapuntada).
 - (hecho 09/12, RD-I4c) El panel **Validación** muestra la abscisa de un hallazgo a lo largo de un tramo en su propia línea («abscisa 10.37 m de TB-01», clave `hallazgo-<i>-abscisa`), bajo el mensaje y sobre «umbral: …»; llevar al punto del perfil queda fuera. Prueba `a_finding_along_a_pipe_shows_its_chainage_apart`; 1 mutación.
-- (hecho 09/12, F18-21e, RD-I7f y F20-07c, D91 ratificada por el usuario el 09/12) Las etiquetas se reparten con la caja con que la ventana las dibuja (`Etiqueta::drawn_box`: a la derecha del objeto, a su izquierda junto al borde derecho, 20 px de alto) y ninguna tapa el punto de otro objeto nombrado; antes el núcleo medía una caja centrada y «JD-01» caía sobre «AB-01». El nodo seleccionado se enmarca con cuatro esquinas verdes sobre un filo oscuro, en el pase 3D (que hasta ahora no marcaba la pieza seleccionada: solo su etiqueta) y en el pintor. Bajo «Geometría» el inspector dice «Altura tapa − solera» con fuente «cotas del diseño» y, con pieza de biblioteca, «Pieza horneada» medida en su `.glb` (`api::inspector::node_measures`): el FAFA de la cadena mostraba 2,15 m de cotas como «Altura» junto a una pieza de 2,45 m. 7 pruebas nuevas; mutaciones en `mutar.ps1`; capturas en `out/f18-21e/` pendientes del consejo. Queda: el núcleo voltea la etiqueta en el borde del lienzo y la ventana en el del área libre de paneles; `label_origin` podría leer las constantes del núcleo cuando `main.rs` se pueda tocar.
-- (hecho 09/12, RD-I7e, D83 d ratificada por el usuario el 09/12) `--distancia`, `--azimut` y `--elevacion` mandan sobre la cámara de la escena `corte` y de la vista de revisión de `--seleccion` (`snapshot_scenes::apply_requested_camera`): se pidió 9,5 m y se dibuja a 9,5 m. Lo enterrado (DS-001, CM-003 de la demo de catálogo) se captura con `--sin-terreno` o `--rayos-x`, que ya existían. Prueba `a_capture_keeps_the_distance_and_angles_it_asks_for`; 1 mutación. Capturas en `out/rd-lote-09/` pendientes del consejo; tickets nuevos RD-I7f (el codo seleccionado no se distingue de sus tubos) y RD-I4d (el panel Validación bajo el pliegue a 1280 × 800).
+- (hecho 09/12, F18-21e, RD-I7f y F20-07c, D91 ratificada por el usuario el 09/12) Las etiquetas se reparten con la caja con que la ventana las dibuja (`Etiqueta::drawn_box`: a la derecha del objeto, a su izquierda junto al borde derecho, 20 px de alto) y ninguna tapa el punto de otro objeto nombrado; antes el núcleo medía una caja centrada y «JD-01» caía sobre «AB-01». El nodo seleccionado se enmarca con cuatro esquinas verdes sobre un filo oscuro, en el pase 3D (que hasta ahora no marcaba la pieza seleccionada: solo su etiqueta) y en el pintor. Bajo «Geometría» el inspector dice «Altura tapa − solera» con fuente «cotas del diseño» y, con pieza de biblioteca, «Pieza horneada» medida en su `.glb` (`api::inspector::node_measures`): el FAFA de la cadena mostraba 2,15 m de cotas como «Altura» junto a una pieza de 2,45 m. 7 pruebas nuevas; mutaciones en `mutar.ps1`; capturas en `out/f18-21e/` aprobadas por el usuario el 09/12. Queda: el núcleo voltea la etiqueta en el borde del lienzo y la ventana en el del área libre de paneles; `label_origin` podría leer las constantes del núcleo cuando `main.rs` se pueda tocar.
+- (hecho 09/12, RD-I7e, D83 d ratificada por el usuario el 09/12) `--distancia`, `--azimut` y `--elevacion` mandan sobre la cámara de la escena `corte` y de la vista de revisión de `--seleccion` (`snapshot_scenes::apply_requested_camera`): se pidió 9,5 m y se dibuja a 9,5 m. Lo enterrado (DS-001, CM-003 de la demo de catálogo) se captura con `--sin-terreno` o `--rayos-x`, que ya existían. Prueba `a_capture_keeps_the_distance_and_angles_it_asks_for`; 1 mutación. Capturas en `out/rd-lote-09/` aprobadas por el usuario el 09/12; tickets nuevos RD-I7f (el codo seleccionado no se distingue de sus tubos) y RD-I4d (el panel Validación bajo el pliegue a 1280 × 800).
 - (hecho 08/12, RD-I4b, D80 ratificada por el usuario el 09/12) `recubrimiento` lee también cada cruce del tramo con una arista del TIN de referencia (`Terrain::edge_crossings`, por la misma rejilla de `z_at`), así que el menor recubrimiento sale en su abscisa exacta: una quebrada de 0,3 m bajo el tramo, que caía entre dos muestras de 1 m, ahora es hallazgo en la abscisa 10,37 m. La muestra cada 1 m se queda para «falta rasante» y `fuera_terreno`. medido en release sobre una nube de 0,5 m (160 801 puntos, 320 000 triángulos), un tramo de 280 m en diagonal da ≈ 1 120 cruces y los lee en 0,27 ms, frente a 0,05 ms de sus 220 muestras de 1 m.
 - (hecho 08/12, RD-M10b) Fuera las medidas fijas que quedaban en los respaldos: el dado de anclaje, el hito, la tapa, la escalera, el cuerpo receptor, el cruce, la captación, el sumidero, el muro de cabeza de la descarga y la cubierta del tanque se dibujan con su medida declarada (atributos `ancho` y `altura` nuevos en `agua.dado_anclaje`); sin la principal, el símbolo «sin dato»; las secundarias que faltan (paso y ancho de la escalera, tramo del cuerpo receptor, fuste del hito, muro de la descarga, losa del tanque, columnas del elevado) son de presentación y el inspector las dice en ámbar; el cruce sin camisa es una línea dicha; la descarga ya no inventa aletas ni zampeado y el tanque ya no lleva cono ni escalera sin `material_escalera`. La tubería llega al centro de una `agua.llave` en línea como a una válvula. Demo de catálogo con las medidas de ejemplo; 11 pruebas nuevas en `piezas_de_respaldo.rs`.
-- (hecho 08/12, RD-M9) Las tres familias que faltaban entran como subtipos (D81, ratificada por el usuario el 09/12): `comun.accesorio:junta_desmontaje` y `adaptador_brida_espiga` (longitud cara a cara y diámetro de brida declarados; espesor de brida opcional, 25 mm de forma si falta) y `comun.cruce:alcantarilla_vial` (longitud, diámetro interior, material y azimut del eje; pared de 0,10 m de forma si falta y cabezales solo si se declaran). Recetas `build_dismantling_joint`, `build_flange_adapter` y `build_road_culvert`, respaldo con lo declarado, IFC `IfcPipeFitting` CONNECTOR e `IfcPipeSegment` CULVERT, fichas en borrador sin fuente y filas en la referencia DXF de la skill. El registro pasa a 315 subtipos. Capturas en `out/rd-m9/`, pendientes del consejo.
+- (hecho 08/12, RD-M9) Las tres familias que faltaban entran como subtipos (D81, ratificada por el usuario el 09/12): `comun.accesorio:junta_desmontaje` y `adaptador_brida_espiga` (longitud cara a cara y diámetro de brida declarados; espesor de brida opcional, 25 mm de forma si falta) y `comun.cruce:alcantarilla_vial` (longitud, diámetro interior, material y azimut del eje; pared de 0,10 m de forma si falta y cabezales solo si se declaran). Recetas `build_dismantling_joint`, `build_flange_adapter` y `build_road_culvert`, respaldo con lo declarado, IFC `IfcPipeFitting` CONNECTOR e `IfcPipeSegment` CULVERT, fichas en borrador sin fuente y filas en la referencia DXF de la skill. El registro pasa a 315 subtipos. Capturas en `out/rd-m9/`, aprobadas por el usuario el 09/12.
 
 Traspaso del 29/11/2026:
 
@@ -122,7 +122,7 @@ Traspaso del 29/11/2026:
   perfil y `proyecto diff` llevan la referencia. La cadena demo ya no inventa soleras en el agua:
   declara el eje (dato de ejemplo); demos regeneradas (terrenos sin cambio de hash). Skill: EPANET
   pregunta qué es `Elev`; Civil 3D a presión → `eje` sin convertir. Precisiones del orquestador en
-  D27, ratificadas por el usuario el 09/12; capturas en `out/rd-i2/` pendientes del consejo.
+  D27, ratificadas por el usuario el 09/12; capturas en `out/rd-i2/` aprobadas por el usuario el 09/12.
 - **RD-I3, RD-I5 y RD-I7 hechos, con RD-M4 y RD-M8 (03/12).** Las piezas de respaldo de
   `parts.rs` dibujan lo declarado y dicen lo que no lo es (`redes_core::piece_inputs`, inspector
   «dibujo: …»): el pozo y el pozo de bombeo tienen por dentro el DI declarado y la pared sale hacia
@@ -132,7 +132,7 @@ Traspaso del 29/11/2026:
   conectados») o es el símbolo «sin dato», nunca un DN 200; el codo sin ángulo toma el de sus dos
   tramos. Subtipo nuevo `saneamiento.camara:tanque_tormenta` (312) para el `STORAGE` sin bomba de
   SWMM, y una prueba de contrato comprueba todo `familia:subtipo` citado en las skills. Decisión D36
-  del orquestador, ratificada por el usuario el 04/12; capturas en `out/rd-i3-i5-i7/` pendientes del consejo.
+  del orquestador, ratificada por el usuario el 04/12; capturas en `out/rd-i3-i5-i7/` aprobadas por el usuario el 09/12.
   Tickets nuevos RD-I7b, RD-I7c y RD-M10.
 - **RD-I7b, RD-I7c y RD-M10 hechos (04/12).** El `angulo` de un codo es la desviación del flujo (un
   codo de 45° tiene las ramas a 135°); los accesorios, válvulas y llaves en línea giran hacia sus
@@ -144,7 +144,7 @@ Traspaso del 29/11/2026:
   descarga no tiene DN 250 mínimo y las arquetas, cajas, areneros y trampas no son siempre de
   0,9 m; todo con su medida declarada o «sin dato», dicho en el inspector. Las demos declaran el
   diámetro de sus tanques y la planta de sus arquetas (dato de ejemplo). Decisión D45 del
-  orquestador, ratificada por el usuario el 04/12; capturas en `out/rd-i7b-i7c-m10/` pendientes del consejo.
+  orquestador, ratificada por el usuario el 04/12; capturas en `out/rd-i7b-i7c-m10/` aprobadas por el usuario el 09/12.
   Demos `catalogo-piezas` y `ciudad-san-bartolo` regeneradas (terrenos idénticos). Tickets nuevos
   RD-I7d (discrepancia `angulo` ↔ desviación), RD-M10b (medidas de dibujo que quedan) y RD-I7e
   (escenas de captura que no muestran el respaldo).
@@ -192,7 +192,7 @@ Traspaso del 29/11/2026:
   la pieza; el pozo nombra las suyas). Sin normas de ningún país dentro: la del usuario será
   `redes.norma/1` (propuesta en `docs/24-norma-del-usuario.md`, ticket RD-M7b; RD-M7c para las
   demás recetas, RD-M7d para las citas largas del inspector). Decisión D40 del orquestador, pendiente de
-  ratificar; capturas en `out/rd-m7/` pendientes del consejo.
+  ratificar; capturas en `out/rd-m7/` aprobadas por el usuario el 09/12.
 - **RD-I8, RD-M5 y F15-11b hechos (03/12).** Cada hallazgo de `validar` lleva `fuente_umbral`
   («referencia de Redes, no norma», el archivo `--reglas` por clave, también tras `--guardar`, «sin
   umbral ajustable» o el catálogo) y el panel Validación lo dice bajo cada hallazgo. Las longitudes
@@ -202,7 +202,7 @@ Traspaso del 29/11/2026:
   Fuera `DENSIDADES`, `densidad()` y los 2,4 t/m³: el peso solo sale de `datos.densidad` con fuente
   y lo dice; `biblioteca aplicar` ya no escribe peso ni 0 por una medida que el `.glb` no trae.
   Decisión D39 del orquestador, ratificada por el usuario el 04/12; capturas en `out/rd-i8-m5-f15-11b/`
-  pendientes del consejo. Tickets nuevos RD-M5b, RD-M5c, RD-I8b y F15-11c.
+  aprobadas por el usuario el 09/12. Tickets nuevos RD-M5b, RD-M5c, RD-I8b y F15-11c.
 - **Revisión adversarial de dominio y decisiones del usuario (03/12).** Dos revisiones. **Sanitaria**:
   bien encaminada en el modelo de datos y en la disciplina del alcance; desencaminada en la mitad de
   agua potable hasta cerrar RD-B1 (la ida y vuelta DXF pierde los nodos con solo `cota_eje`, reengancha
@@ -254,7 +254,7 @@ Traspaso del 29/11/2026:
   hilo trabajador; un guardado a la vez y el último pedido en cola; `dirty` se limpia solo si no se
   editó durante el guardado; botón «Guardando…» y «guardando…» en la barra; cerrar o salir espera.
   Banco de 20k tramos y 1 M puntos: 300 ms congelando la ventana → 2 ms (docs/21 §4.29). Escena
-  `guardando` y captura en `out/f15-09/` (pendiente del consejo). Queda F15-09b (un fallo al cerrar se
+  `guardando` y captura en `out/f15-09/` (aprobado por el usuario el 09/12). Queda F15-09b (un fallo al cerrar se
   cierra con la ventana).
 
 - **Documentos al día (F15-11, 03/12).** docs/01 §4.2 con las 18 familias de partida y subtipos
@@ -318,7 +318,7 @@ Traspaso del 29/11/2026:
   destino no es `*Srgb` y el borrado sale de la constante del pintor (`gpu3d::CANVAS_BACKGROUND`);
   prueba con WARP en los dos formatos (docs/16 §F21-01). D21: `vista_terreno` entró sin subir el
   esquema por ser aditivo y opcional (del orquestador, ratificado por el usuario el 03/12 con D21).
-- **F21-10 hecho (01/12, sistemas de coordenadas y reproyección; pendiente del consejo, D25).**
+- **F21-10 hecho (01/12, sistemas de coordenadas y reproyección; aprobado por el usuario el 09/12, D25).**
   `redes_core::crs` (Rust propio, sin PROJ): tabla EPSG de la región, cadenas PROJ y WKT 1,
   transversa de Mercator de Krüger, Helmert y las nulas SIRGAS/MAGNA de EPSG. `importar
   plan|topografia|dxf` y `reimportar` aceptan `--crs` y `--transformacion`, reproyectan una vez al
@@ -332,7 +332,7 @@ Traspaso del 29/11/2026:
   `Project`; mutación `proyecto-nuevo-supone-crs`). **Falta:** F21-10b y puntos de control
   publicados por IGM/IGAC (las pruebas de datum comparan con PROJ 9.8.1 y los ejemplos de EPSG
   GN 7-2 y del Ordnance Survey).
-- **F21-11 hecho (01/12, la GPU que tenga el usuario; pendiente del consejo).** La vista GPU es la
+- **F21-11 hecho (01/12, la GPU que tenga el usuario; aprobado por el usuario el 09/12).** La vista GPU es la
   de siempre (sin `--gpu3d`); `--cpu` o `REDES_GPU3D=0` fuerzan el pintor, que también dibuja
   corte, explosión y rayos X y toma el relevo si a los 20 s no hay adaptador. La app pide a Rune la
   tarjeta de alto rendimiento (`WGPU_POWER_PREF=high` si el usuario no eligió); Rune solo abre DX12
@@ -445,7 +445,7 @@ Traspaso del 29/11/2026:
   `out/real-ecuador/` (pendientes de revisar por el usuario). El CRS 31977 del MDT sale del propio
   archivo (SIRGAS 2000 + UTM 17S); el datum vertical quedó `no_declarado`: confirmarlo con el
   usuario.
-- **F21-03k hecho (09/12, capturas pendientes del consejo).** La ortofoto real «borrosa» a 400 m
+- **F21-03k hecho (09/12, capturas aprobadas por el usuario el 09/12).** La ortofoto real «borrosa» a 400 m
   ya tenía el nivel de 0,30 m/px residente en todo el primer plano (y el mip 0): lo blando es la
   foto entregada estirada por la ladera y la exageración. Se arreglan tres defectos que sí había:
   la selección contaba puntos y no píxeles del dispositivo (un nivel corta a escala 2,
@@ -462,7 +462,7 @@ Traspaso del 29/11/2026:
   conducción de la cadena va bajo la rasante entre 550 y 850 m (solo el extremo AF-001 queda 0,10 m
   sobre el terreno del nodo, que `validar` no marca por D27 (c): decisión del usuario), y los
   colectores que bordean el hueco de la casa salen en `fuera_terreno`.
-- **F21-06 parte B hecha (01/12, teselas en `--gpu3d`; pendiente del consejo).** El pase 3D ya no
+- **F21-06 parte B hecha (01/12, teselas en `--gpu3d`; aprobado por el usuario el 09/12).** El pase 3D ya no
   arma el TIN entero: dibuja las teselas que elige la cámara, cada una en búferes propios dentro
   del `max_buffer_size`, con caché LRU de GPU (128 MB con el tope de Rune), subidas repartidas
   desde un hilo (6 por frame o 12 MB) y la antecesora como respaldo; normales por vértice partidas
@@ -475,7 +475,7 @@ Traspaso del 29/11/2026:
   hecho (arriba). Las capturas de `out\f21-06` muestran un bandeado suave en
   laderas lisas vistas de lejos (normales en 8 bits o la densidad desigual del banco): a revisar
   en F21-01.
-- **F21-06 parte A hecha (01/12, datos del terreno grande; pendiente del consejo).** El terreno
+- **F21-06 parte A hecha (01/12, datos del terreno grande; aprobado por el usuario el 09/12).** El terreno
   sale del `.redes` a `<nombre>.<hash>.redes-terreno` (`redes.terreno/1`, binario con hash BLAKE3;
   `redes.project/5`, demos regenerados) y la pirámide de teselas a `.redes-teselas` (caché). Topes:
   50 M puntos de TIN y < 2 triángulos por punto (antes 4 M triángulos); `E_TOPO_GRANDE` al
@@ -512,17 +512,17 @@ Traspaso del 29/11/2026:
   aristas con ≠ 2 caras como malla abierta o no múltiple, sólidos solapados como límite escrito en la
   skill, cifras pequeñas con tres cifras significativas (inspector y CSV) y a 6 decimales en
   `cantidades`, temporal de Blender `<clave>.tmp.<pid>.<ext>`; capturas rehechas de cerca en `out/f20-15/`.
-- **Lote F20 del 09/12 (pendiente del consejo)**: F20-09c (fichas de tema desde el objeto que
+- **Lote F20 del 09/12 (aprobado por el usuario el 09/12)**: F20-09c (fichas de tema desde el objeto que
   declara el componente: índice `temas` con `familias` y `componentes`, `find_topic_sheets`,
   botón «Ficha de tema» del inspector), F20-09d (la OS.090 no pide Parshall tras el secundario:
   5.3.3.1 es tras cribas y desarenadores), F20-08c (el «0,60 x 0,0 m» de OPS/CEPIS es errata
   de la copia; sin segunda copia), F20-09b (evaluación de la skill con 4 planes ambiguos,
   docs/03 §5.1) y el paso 1) de F20-07b (receta del tanque séptico `build_plant_septic_tank`
-  con piloto). Pasos 2) y 3) de F20-07b el mismo día (pendientes del consejo, D87 ratificada por el usuario el 09/12):
+  con piloto). Pasos 2) y 3) de F20-07b el mismo día (aprobadas por el usuario el 09/12, D87 ratificada por el usuario el 09/12):
   `build_plant_septic_filter` (FAFA, con `largo_filtro` nuevo y el medio al 85 % del RAS 2000
   E.4.7.9.3) y `build_plant_imhoff_tank` (sedimentador en V, zona de espumas, digestor en tolva,
   toma de lodos a 0,15 m de la OS.090 5.4.2.5 b; inclinaciones, ranura y traslape opcionales en
-  ámbar), con pilotos y capturas en `out/f20-07b/`. Paso 4) hecho el mismo día (pendiente del consejo, D90 ratificada por el usuario el 09/12): la familia
+  ámbar), con pilotos y capturas en `out/f20-07b/`. Paso 4) hecho el mismo día (aprobado por el usuario el 09/12, D90 ratificada por el usuario el 09/12): la familia
   `saneamiento.filtro_percolador` con su ficha, `build_plant_trickling_filter` y el caserío FP-001
   (ver la entrada de F20-07b paso 4 arriba). Las tres primeras unidades están en la demo desde F20-13b.
 - **Consejo de F20-09 aplicado (01/12, ratificado por el usuario el 09/12)**: decisiones Q1–Q5 en D20; la boca de
@@ -565,7 +565,7 @@ Traspaso del 29/11/2026:
   y `drain_offset_deg` pasan a `dibujo`; pilotos del tanque rehorneados (`35dbd6d0…`, `b9ca8893…`).
   Fichas de F20-08 «borrador, aprobado por el consejo (01/12), ratificado por el usuario el 09/12». Mutaciones
   nuevas: `tanque-colocacion-ambar`, `tanque-rebose-sin-clave`, `aforador-funcion-deducida`.
-- **F20-08 hecho (01/12), pendiente del consejo.** Fichas en borrador `agua.tanque` (apoyados y
+- **F20-08 hecho (01/12), aprobado por el usuario el 09/12.** Fichas en borrador `agua.tanque` (apoyados y
   elevado), `agua.tanque.accesorios`, `agua.bombeo`, `saneamiento.bombeo` y `agua.caseta-valvulas`
   con OS.030 (copia de terceros, sin verificar), RAS 2010 Título B (edición anterior; Res. 0330 no
   leída), OPS/CEPIS 04.108, 05.160 y 05.161 (copias SSWM), MAPAS tanques 2007, Rotoplas, Eternit y
@@ -593,7 +593,7 @@ Traspaso del 29/11/2026:
   casos de su prueba); se añaden 6, todas detectadas con `-Solo`: `floculador-paso-sin-diseno`,
   `filtro-grava-sin-diseno`, `registro-sin-paso-pantalla`, `registro-sin-espesor-grava`,
   `lecho-secado-capas-por-subtipo`, `tramo-delante-al-reves`.
-- **F20-09 hecho (01/12), pendiente del consejo.** Las fichas se buscan por familia y subtipo con
+- **F20-09 hecho (01/12), aprobado por el usuario el 09/12.** Las fichas se buscan por familia y subtipo con
   `docs/familias/fichas/indice.json` (`redes_core::family_sheet`; una prueba exige que el índice
   solo nombre claves del registro y cubra toda ficha de la carpeta) y su estado se lee de la
   cabecera de la ficha. El inspector muestra «Ficha» (archivo y estado, botón que la abre con el
@@ -615,7 +615,7 @@ Traspaso del 29/11/2026:
   banda de la laguna no alimenta el despiece (prueba). Diez citas `fuente` de recetas muestreadas:
   todas con su fila en la ficha. Fichas de F20-07 «borrador, aprobado por el consejo (01/12),
   ratificado por el usuario el 09/12».
-- **F20-07 hecho (01/12), pendiente del consejo.** Fichas en borrador `comun.reja`,
+- **F20-07 hecho (01/12), aprobado por el usuario el 09/12.** Fichas en borrador `comun.reja`,
   `saneamiento.sedimentador` (séptico, séptico con filtro anaerobio, Imhoff, secundario),
   `saneamiento.reactor` (UASB; el filtro percolador no está en el registro), `saneamiento.laguna`, §10
   de `comun.desarenador` (en la PTAR) y `comun.lecho_secado` completada, con RAS 2000 Título E
@@ -640,7 +640,7 @@ Traspaso del 29/11/2026:
   [R2*] quedan sin verificar). **Todos los pilotos rehorneados.** Tickets propuestos: clase opcional
   «armado» / f'c en estructuras; válvula flotadora, rebose y limpia de la CRP (P8, P9 de
   `agua.camara`).
-- **F20-06 hecho (01/12), pendiente del consejo.** Fichas en borrador `agua.mezcla` (con la Parshall
+- **F20-06 hecho (01/12), aprobado por el usuario el 09/12.** Fichas en borrador `agua.mezcla` (con la Parshall
   como mezclador), `agua.floculador`, `agua.sedimentador`, `agua.filtro`, `agua.desinfeccion`,
   `agua.tanque.contacto` y `comun.lecho_secado`, con el RAS Título C 2010 (Colombia) y las normas de
   INAA (Nicaragua, copia OCR). No se pudieron leer: RNE OS.020 (Perú), CPE INEN 5 Parte 9-1 (Ecuador),
@@ -667,7 +667,7 @@ Traspaso del 29/11/2026:
   `out/f20-04/codo-AX-401.png`. Tickets propuestos: profundidad de caja ≈ DN/2 si la solera es el eje
   de la válvula; reunir fuentes de Ecuador y Perú antes de v1; el codo se ve partido en dos
   embocaduras y los tubos no entran centrados.
-- **F20-04 hecho (01/12), pendiente del consejo.** Fichas en borrador `comun.accesorio`,
+- **F20-04 hecho (01/12), aprobado por el usuario el 09/12.** Fichas en borrador `comun.accesorio`,
   `agua.valvula`, `agua.hidrante` y `agua.arqueta` (cajas y cámaras de válvulas); fuentes y
   pendientes en cada §9 (faltan normas de Ecuador y Perú, AWWA C504/C509/C515 e ISO 7259, y cotas de
   accesorios de cualquier fabricante). Registro: `caja_valvula` (`agua.valvula`) y
@@ -680,7 +680,7 @@ Traspaso del 29/11/2026:
   collarín, válvulas de control e hidrante de arqueta, válvula de aislamiento de la ventosa, ramal de
   purga desde la batea, brida del hidrante sobre la rasante y receta de cámara de válvulas
   (`agua.arqueta`, tipos EMCALI).
-- **F20-05 hecho (01/12), pendiente del consejo.** Fichas en borrador `agua.bocatoma`,
+- **F20-05 hecho (01/12), aprobado por el usuario el 09/12.** Fichas en borrador `agua.bocatoma`,
   `agua.captacion`, `comun.desarenador`, `agua.camara`, `comun.cruce` y `agua.dado_anclaje` (fuentes y
   pendientes en cada §9; la RM 192-2018 de bocatoma y captación se leyó por resumen automático y hay
   que comprobarla). Recetas: todas las formas de `build_intake_weir`, `build_intake_desander` y las dos
@@ -696,7 +696,7 @@ Traspaso del 29/11/2026:
   sin `hormigon_armado`, y claves sin fuente (`pead`, `fundicion`, `asbesto_cemento`, `gres`, `otro`)
   en ámbar con `tabla_por`/`sin_fuente_en`. Todos los pilotos rehorneados (cambió el guion común).
   Tickets propuestos: `junta_conexion` por tubo, valor `rollo` para PEAD en el catálogo.
-- **F20-03 hecho (30/11), pendiente del consejo.** Fichas en borrador `tuberia.materiales`,
+- **F20-03 hecho (30/11), aprobado por el usuario el 09/12.** Fichas en borrador `tuberia.materiales`,
   `tuberia.juntas` y `tuberia.union-pozo` (fuentes y pendientes en cada §9). Receta del tubo: juntas
   `electrofusion`/`mecanica` (parte `manguito`) y `brida` (parte `bridas`, 2 por tubo); todas las
   formas de la junta con `sin_fuente` y parámetro `origenes`. Pozo: atributo opcional
@@ -839,9 +839,9 @@ Por dónde seguir:
 2. Lo que queda de F15: F15-13d (cerrar módulos a pub(crate)) y F15-02 (encapsular el agregado Project); hechas el 07/12 F15-05b, F15-15b, F15-08b y F15-11d. A medias en worktrees al cortar el 07/12: F18-08 (commit 977dc67 sin revisar) y F18-03c–f (sin commit); F18-04 cerrado. Con 3 agentes en paralelo,
    repartir por archivos: 05b toca la CLI y la ingesta; 13d y 02 tocan casi todo el núcleo (mejor
    solos y al final).
-3. Capturas pendientes del consejo: `out/rd-i2/`, `out/rd-i3-i5-i7/`, `out/rd-i8-m5-f15-11b/`,
+3. Capturas aprobadas por el usuario el 09/12: `out/rd-i2/`, `out/rd-i3-i5-i7/`, `out/rd-i8-m5-f15-11b/`,
    `out/rd-m7/`, `out/f15-09/`, `out/rd-i7b-i7c-m10/`, `out/f15-14c/`, `out/f15-14e/`, `out/f15-11d/`, `out/f18-03/`, `out/f18-05/`, `out/f18-04/` (sus LEEME dicen
-   «pendiente del consejo»; en `f15-14e` decidir si el pozo piloto necesita anclas genéricas
+   «aprobado por el usuario el 09/12»; en `f15-14e` decidir si el pozo piloto necesita anclas genéricas
    `entrada`/`salida`).
 4. Seguimientos: RD-I7d, RD-I7e; `W_GLB_PESADO` aún recomienda `--gpu3d`; los avisos
    `W_TOPO_*` no llegan a los diagnósticos de un lote; pruebas inestables con la máquina cargada
@@ -868,7 +868,7 @@ Por dónde seguir:
    con grosor); el clic solo selecciona. La distancia es la menor que deja todo en el lienzo, siempre
    finita: cierra RD-M5c («d inf m» de la escena `fuente`). Si «Obras visibles» está en «no», el foco
    la pasa a «selección» para ver lo enterrado. **D69 ratificada por el usuario el 08/12**; capturas en
-   `out/f18-22/` pendientes del consejo. F18-22b lo enterrado de agua y las
+   `out/f18-22/` aprobadas por el usuario el 09/12. F18-22b lo enterrado de agua y las
    etiquetas (abajo).
    F18-01 y F18-21 (buscar y filtrar) hechos el 08/12: `Ctrl K` o el campo **Buscar** del panel
    izquierdo abren un `Combobox` de rune-kit (ahora dependencia de la app) por código, familia y red;
@@ -876,7 +876,7 @@ Por dónde seguir:
    revisión y familia) oculta lo demás en el pintor y en la GPU (`api::escena::ReviewFilter` dentro de
    `Layers`), la leyenda lo dice y un clic no elige lo oculto; chip **Nodos**; `--filtro-estado` y
    `--filtro-familia` en las capturas, la búsqueda con `--script`. **D74 ratificada por el usuario el 08/12**
-   (ocultar y no atenuar); capturas en `out/f18-21/` pendientes del consejo. El campo se muda a la
+   (ocultar y no atenuar); capturas en `out/f18-21/` aprobadas por el usuario el 09/12. El campo se muda a la
    barra lateral con F18-14.
    F18-22b (08/12): la vista de revisión de un nodo sube la elevación desde 30° lo justo para ver lo
    enterrado por la ventana de obras (en la GPU el borde de la zanja tapaba la válvula VL-103 y su
@@ -897,7 +897,7 @@ Por dónde seguir:
    ruta en los separadores y nunca el nombre del archivo; la fixture de RD-M9 cae en la franja libre
    de la demo catálogo con su terreno (CR-01 estaba dentro de TQ-001 en la copia de las capturas; los
    cabezales delgados son su espesor declarado de 0,30 m, no un error). Sin decisión nueva; capturas
-   en `out/f18-vista-2/` pendientes del consejo.
+   en `out/f18-vista-2/` aprobadas por el usuario el 09/12.
    F18-03d (07/12): una cota se escribe igual en todo el inspector, al milímetro (`3028.570 m`,
    `api::inspector::elevation`); los demás números, como se declararon. **D65 ratificada el 08/12**.
    F18-03e (07/12): las etiquetas de `familias.json` llevan sus tildes («Número entradas», «Tipo
@@ -915,14 +915,14 @@ Por dónde seguir:
    de 0,0367 m sale completa también en «Atributos». **D72 ratificada por el usuario el 08/12**.
    F18-03c (07/12): los colectores de la cadena demo declaran la solera de sus extremos (primera y
    última Z del trazado), y la fuente de la «referencia de Z» va en su propia línea; capturas en
-   `out/f18-03/despues-2/` pendientes del consejo.
+   `out/f18-03/despues-2/` aprobadas por el usuario el 09/12.
    F18-04 (corte orientable y exageración vertical) hecho el 07/12: el corte es un plano vertical
    (`api::escena::SectionPlane`, módulo `section_plane`) a lo largo del tramo seleccionado, a través
    del E local por un nodo o por el objetivo, que quita el lado de la cámara; **Girar corte** (15°),
    `Alt + rueda` y `Shift + rueda` lo giran y lo desplazan; **Vertical ×N** pasa por ×1, ×2, ×5 y ×10
    (solo el dibujo; las cotas mostradas son las declaradas); `--corte-tramo`, `--corte-angulo` y
    `--exageracion` en las capturas. **D66 ratificada el 08/12**; capturas en `out/f18-04/`,
-   pendientes del consejo.
+   aprobadas por el usuario el 09/12.
 6. Al cerrar cada jornada, poner al día docs/02.
 
 

@@ -2,7 +2,7 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.filtro_percolador` | `tasa_baja`, `tasa_intermedia`, `tasa_alta`, `super_alta`, `rugoso`, `dos_etapas` | `tools/blender/build_plant_trickling_filter.receta.json` (planta redonda; la rectangular, sin receta) | borrador (09/12, F20-07b paso 4), pendiente del consejo; la familia la decidió el consejo del 01/12 y la ratificó el usuario el 09/12 (D87 e); subtipos y atributos en D90, ratificada por el usuario el 09/12; pozos de ventilación (`numero_pozos_ventilacion`) y sombreado suave de lo redondo en F20-07d (09/12), D92 pendiente de ratificar |
+| `saneamiento.filtro_percolador` | `tasa_baja`, `tasa_intermedia`, `tasa_alta`, `super_alta`, `rugoso`, `dos_etapas` | `tools/blender/build_plant_trickling_filter.receta.json` (planta redonda; la rectangular, sin receta) | borrador (09/12, F20-07b paso 4), pendiente del consejo; la familia la decidió el consejo del 01/12 y la ratificó el usuario el 09/12 (D87 e); subtipos y atributos en D90, ratificada por el usuario el 09/12; pozos de ventilación (`numero_pozos_ventilacion`) y sombreado suave de lo redondo en F20-07d (09/12), D92 ratificada por el usuario el 09/12 |
 
 > Orientación, no verificación (D20, D4). Los rangos son lo que se construye según las fuentes; nunca
 > son valores por defecto ni reglas, y la app no corrige el diseño con ellos. La app no calcula
@@ -121,7 +121,7 @@ dato, una fila `—` con el motivo), con material `—` salvo la losa y el muro.
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
 | P1 | El fondo se dibuja plano; las fuentes piden pendiente hacia los drenes | [R2 5.5.4.9]; [R1 E.4.6.3.11] | atributo opcional `pendiente_fondo` |
-| P2 | **Hecho 09/12 (F20-07d, D92 pendiente de ratificar):** con `numero_pozos_ventilacion` se dibujan los pozos, los dos primeros en los extremos del canal central; la salida del canal sigue sin dibujarse (el tubo de salida del diseño llega al muro) | [R2 5.5.4.10, p. 52]; [R1 E.4.6.3.9.1] | — |
+| P2 | **Hecho 09/12 (F20-07d, D92 ratificada por el usuario el 09/12):** con `numero_pozos_ventilacion` se dibujan los pozos, los dos primeros en los extremos del canal central; la salida del canal sigue sin dibujarse (el tubo de salida del diseño llega al muro) | [R2 5.5.4.10, p. 52]; [R1 E.4.6.3.9.1] | — |
 | P3 | La alimentación a la columna (sifón, cámara de dosificación) no se dibuja: el tubo de entrada del diseño llega al muro. Releída la OS.090 el 09/12: 5.5.4.4 (p. 52) da la dosificación por sifones y sus intervalos, ninguna geometría; no hay forma que dibujar ni en ámbar | [R2 5.5.4.4, p. 52]; [R1 E.4.6.3.10] | otra ronda, con el diseño de la dosificación |
 | P4 | Receta del filtro rectangular con boquillas fijas | [R1 E.4.6.3.2]; [R2 5.5.4.6] | receta propia |
 | P5 | Material del medio, del falso fondo y del distribuidor | — | dato del producto; `tipo_medio` dice piedra o plástico pero no la gradación ni el producto |

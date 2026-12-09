@@ -114,7 +114,7 @@ con material `—`.
 
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
-| P1 | ~~El filtro percolador no está en el registro~~ **hecho 09/12** (F20-07b paso 4, pendiente del consejo) | [R1 E.4.6.3]; [R2 5.5.4] | familia `saneamiento.filtro_percolador` con receta `build_plant_trickling_filter` (lecho, falso fondo de bloques, canal central y brazos; los pozos de ventilación quedan como ticket de su ficha) |
+| P1 | ~~El filtro percolador no está en el registro~~ **hecho 09/12** (F20-07b paso 4, aprobado por el usuario el 09/12) | [R1 E.4.6.3]; [R2 5.5.4] | familia `saneamiento.filtro_percolador` con receta `build_plant_trickling_filter` (lecho, falso fondo de bloques, canal central y brazos; los pozos de ventilación quedan como ticket de su ficha) |
 | P2 | El separador no tiene la geometría de las normas (colector de 1,5–2 m, traslape de deflectores, ranura). **Discrepancia visible:** el RAS da un colector de gas de 1,5–2 m de alto y la receta dibuja campanas de ≈ 1 m (`hood_height_m`, en ámbar); no se corrige, se deja a la vista | [R1 E.4.7.7.3]; [R2 5.6.3.4] | atributos opcionales `inclinacion_separador`, `traslape_separador` y `altura_colector`; deflectores bajo la ranura |
 | P3 | El reactor va cubierto y la receta lo dibuja abierto | [R1 E.4.7.7.3] | losa o cubierta con salida de gas (`diametro_salida_gas`) |
 | P4 | Material de separadores, canaletas y entradas | — | dato del producto |

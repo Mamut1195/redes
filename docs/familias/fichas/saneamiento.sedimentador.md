@@ -2,9 +2,9 @@
 
 | Familia | Subtipo | Receta | Estado |
 |---|---|---|---|
-| `saneamiento.sedimentador` | `septico` (tanque séptico) | `tools/blender/build_plant_septic_tank.receta.json` (F20-07b, pendiente del consejo) | borrador, aprobado por el usuario el 09/12, tras el consejo del 01/12 (F20-07) |
-| `saneamiento.sedimentador` | `septico_con_filtro` (séptico con filtro anaerobio de flujo ascendente, FAFA) | `tools/blender/build_plant_septic_filter.receta.json` (F20-07b, pendiente del consejo; D87) | ídem |
-| `saneamiento.sedimentador` | `imhoff` (tanque Imhoff) | `tools/blender/build_plant_imhoff_tank.receta.json` (F20-07b, pendiente del consejo; D87) | ídem |
+| `saneamiento.sedimentador` | `septico` (tanque séptico) | `tools/blender/build_plant_septic_tank.receta.json` (F20-07b, aprobado por el usuario el 09/12) | borrador, aprobado por el usuario el 09/12, tras el consejo del 01/12 (F20-07) |
+| `saneamiento.sedimentador` | `septico_con_filtro` (séptico con filtro anaerobio de flujo ascendente, FAFA) | `tools/blender/build_plant_septic_filter.receta.json` (F20-07b, aprobado por el usuario el 09/12; D87) | ídem |
+| `saneamiento.sedimentador` | `imhoff` (tanque Imhoff) | `tools/blender/build_plant_imhoff_tank.receta.json` (F20-07b, aprobado por el usuario el 09/12; D87) | ídem |
 | `saneamiento.sedimentador` | `secundario` | `tools/blender/build_plant_clarifier.receta.json` | ídem (solo §7: no se leyó fuente de su geometría) |
 | `saneamiento.sedimentador` | `primario`, `espesador`, `lamela` | sin receta | sin fuente leída en esta ronda |
 
@@ -124,7 +124,7 @@ leyó un procedimiento de obra.
 
 ## 7. Medidas de la receta: clase y origen
 
-**`build_plant_septic_tank`** (`septico`, F20-07b, pendiente del consejo): `largo`, `ancho`, `altura_util`
+**`build_plant_septic_tank`** (`septico`, F20-07b, aprobado por el usuario el 09/12): `largo`, `ancho`, `altura_util`
 (del fondo a la cara inferior de la losa), `tirante` (la solera de la salida), `numero_camaras`,
 `espesor_pared` y `material` son del diseño; **solo dibuja dos compartimentos**, porque la única
 fuente leída da el reparto de dos (2W y W): con otro `numero_camaras` la receta no hornea y lo dice.
@@ -145,7 +145,7 @@ La pendiente del 2 % hacia la entrada no se dibuja (fondo plano).
 `registros` (2) en piezas, con material `—`. Piloto: `tools/blender/piloto/plant/build_plant_septic_tank.json`
 (un séptico de ejemplo de 3,60 × 1,20 m, no de un proyecto).
 
-**`build_plant_septic_filter`** (`septico_con_filtro`, FAFA, F20-07b, pendiente del consejo; D87):
+**`build_plant_septic_filter`** (`septico_con_filtro`, FAFA, F20-07b, aprobado por el usuario el 09/12; D87):
 el séptico de `build_plant_septic_tank` seguido de un muro y del filtro anaerobio de flujo
 ascendente, en la misma caja. `largo` es el largo interior **de toda la unidad**; `largo_filtro`
 (atributo nuevo) y `altura_filtro` son las del filtro; `numero_camaras` cuenta los compartimentos
@@ -176,7 +176,7 @@ la figura que dice qué miden. El fondo es plano.
 (2) en piezas, con material `—`. Piloto: `tools/blender/piloto/plant/build_plant_septic_filter.json`
 (un FAFA de ejemplo de 5,40 × 1,20 m con filtro de 1,50 m de largo y alto, no de un proyecto).
 
-**`build_plant_imhoff_tank`** (`imhoff`, F20-07b, pendiente del consejo; D87): tanque rectangular
+**`build_plant_imhoff_tank`** (`imhoff`, F20-07b, aprobado por el usuario el 09/12; D87): tanque rectangular
 abierto («El tanque imhoff típico es de forma rectangular» [R3 cap. III §4, p. 14]). `largo`,
 `ancho`, `altura_util` (del fondo de la tolva, la `cota_fondo`, a la corona de los muros), `tirante`,
 `diametro_purga` (la tubería de lodos), `espesor_pared` y `material` son del diseño. Dibuja **un solo
@@ -239,8 +239,8 @@ es otro objeto (`comun.aforador`). Ticket P5.
 
 | # | Diferencia | Fuente | Propuesta |
 |---|---|---|---|
-| P1 | **hecho (F20-07b, 09/12, pendiente del consejo):** `septico` (`build_plant_septic_tank`) e `imhoff` (`build_plant_imhoff_tank`, con inclinaciones, ranura y traslape como atributos opcionales en ámbar si faltan, D87); la cadena demo no trae ninguno | [R1]; [R2]; [R3] | queda: una unidad séptica o Imhoff en una red demo (cambia su geometría: otra ronda) |
-| P2 | **hecho (F20-07b, 09/12, pendiente del consejo):** `septico_con_filtro` (`build_plant_septic_filter`, con `largo_filtro` nuevo, D87) | [R1 E.4.7.9] | queda: el filtro circular (canaleta de bordes aserrados) y las proporciones de E.4.7.9.2 con una copia que traiga su figura |
+| P1 | **hecho (F20-07b, 09/12, aprobado por el usuario el 09/12):** `septico` (`build_plant_septic_tank`) e `imhoff` (`build_plant_imhoff_tank`, con inclinaciones, ranura y traslape como atributos opcionales en ámbar si faltan, D87); la cadena demo no trae ninguno | [R1]; [R2]; [R3] | queda: una unidad séptica o Imhoff en una red demo (cambia su geometría: otra ronda) |
+| P2 | **hecho (F20-07b, 09/12, aprobado por el usuario el 09/12):** `septico_con_filtro` (`build_plant_septic_filter`, con `largo_filtro` nuevo, D87) | [R1 E.4.7.9] | queda: el filtro circular (canaleta de bordes aserrados) y las proporciones de E.4.7.9.2 con una copia que traiga su figura |
 | P3 | El secundario no tiene fuente de su geometría (rasquetas, campana, canaleta) | — | buscar RAS 2000 E.4.5 y OS.090 5.5.3.2 en la próxima ronda |
 | P4 | Material de canaletas, campana, puente y purga | — | dato del producto: campo de catálogo o atributo opcional |
 | P5 | La salida del secundario es siempre la canaleta con vertedero de la receta; la OS.090 no pide una Parshall tras el secundario (releído en F20-09d: solo tras cribas y desarenadores) | [R2 5.3.3.1, p. 27; 5.5.3.2, pp. 47–48] | salida **opcional** que declara el diseño (vertedero, canaleta, Parshall aparte); nunca una Parshall por defecto (consejo, 01/12) |
