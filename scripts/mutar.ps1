@@ -6880,7 +6880,7 @@ $mutaciones = @(
     @{
         Nombre = "inspector-sin-hallazgo"
         Archivo = "crates/redes-app/src/inspector.rs"
-        Patron = '\.children\(finding_of\(s, &n\.code\)\.map\(finding_card\)\)'
+        Patron = '\.children\(finding_of\(s, &l\.code\)\.map\(finding_card\)\)'
         Reemplazo = '.children(None::<El>)'
         Paquete = "redes-app"
         Prueba = "the_finding_is_a_card_on_top_of_the_inspector"
