@@ -30,6 +30,8 @@
 | recubrimiento | `REC.`, `RECUBRIMIENTO`, `COBERTURA` | `attrs.recubrimiento` (agua) o `datos.recubrimiento` |
 | caudal, velocidad, tirante | `Q`, `Qd`, `V`, `y/D` | `datos` con unidad (`L/s`, `m/s`) y fuente: son resultados del diseño, no se recalculan |
 | material, clase | `MATERIAL`, `TIPO`, `CLASE`, `SN`, `PN` | `attrs.material`, `attrs.clase_tuberia`, `attrs.clase_presion` |
+| cota de implantación (cuadro de estructuras) | `COTA DE IMPLANTACIÓN`, `NIVEL DE PLATAFORMA`, `COTA PLATAFORMA`, `COTA DE EXPLANACIÓN` | nodo `datos.cota_implantacion` en **m**, fuente `"<App> (<archivo>, <hoja>)"` (plan.md §2.6). No es la rasante (`CT`, `CR`) ni la solera; `N.P.T.` (nivel de piso terminado) tampoco: pregunta si es la plataforma |
+| talud de corte / relleno, margen de plataforma | `TALUD CORTE`, `TALUD RELLENO` («1:1», «1,5H:1V»), `BERMA`, `SOBREANCHO` | `datos.talud_corte` y `datos.talud_relleno` en **H/V** (`1.5` = 1,5H:1V; una pendiente en % o en grados se pasa a H/V y se dice); `datos.margen_implantacion` en m |
 
 Abreviaturas ambiguas: **`CT`** es «cota de terreno» en unas hojas y «cota de tapa» en otras;
 **`CF`** puede ser «cota de fondo» (solera) del pozo o del tramo; **`H`** puede ser profundidad o

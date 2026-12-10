@@ -63,7 +63,7 @@ Derivado de `crates/redes-core/src/ingest.rs` (`Plan`, `PlanProyecto`, `PlanObje
 | `diametro` | número | `attrs.diametro_interior` | diámetro interior del **pozo en metros** (1.2), no en mm. > 20 m → aviso de unidad |
 | `desde`, `hasta` | texto | enlace | **solo dispositivos de enlace** (bomba, válvula, vertedero): `codigo` de los nodos que une en el origen. Ver §2.1 |
 | `attrs` | objeto | atributos | claves del registro de la familia; valores número, texto o booleano |
-| `datos` | objeto | `Dato` | `{ "valor": número, "unidad": "m", "fuente": "App (archivo)" }` |
+| `datos` | objeto | `Dato` | `{ "valor": número, "unidad": "m", "fuente": "App (archivo)" }`. Una estructura puede traer aquí su implantación (`cota_implantacion`, `margen_implantacion`, `talud_corte`, `talud_relleno`), con unidad fija: §2.6 |
 | `catalogo` | texto | asignación | archivo `redes.catalogo/1` de **este accesorio**, ruta relativa al plan (F20-00f). Ver §2.5 |
 | `extremo_libre` | `true` | `attrs.extremo_libre` | la pieza (válvula, accesorio, hidrante) **acaba una línea a propósito**: sus bocas sin tubo son del diseño y `redes validar` no las informa como `puerto_libre` (F20-12). Solo si el origen lo dice (tapón, válvula de fin de línea dibujada así); nunca para callar un hallazgo |
 
@@ -197,6 +197,37 @@ la zona por `codigos`. Las zonas viajan en el DXF propio y vuelven iguales.
   ella el peso es `—`. No la pongas de una tabla genérica: Redes no tiene densidades propias (D26).
 - Un número que no cabe en ninguno de los dos no se fuerza: se cita en el informe.
 
+### 2.6 Implantación de una estructura (F23-01, D96)
+
+Cuatro claves **opcionales** de `datos` de un **nodo** (una planta, un tanque, una caseta, la
+bocatoma…), solo si el diseño las da. Cada una es un `Dato` con su fuente, y su unidad es fija:
+
+| Clave | Unidad | Qué es |
+|---|---|---|
+| `cota_implantacion` | `m` | cota de la **plataforma** (explanación terminada) sobre la que se asienta la estructura, en el datum vertical del plan |
+| `margen_implantacion` | `m` | ancho de la plataforma más allá de la huella de la estructura; ≥ 0 |
+| `talud_corte` | `H/V` | talud de corte, horizontal por cada unidad vertical (`1.5` = 1,5H:1V); > 0 |
+| `talud_relleno` | `H/V` | talud de relleno, igual; > 0 |
+
+```json
+{ "tipo": "nodo", "familia": "agua.sedimentador", "subtipo": "convencional", "codigo": "SD-001",
+  "e": 757062.0, "n": 9779030.0, "cota": 3021.40, "cota_terreno": 3024.10, "cota_tapa": 3024.40,
+  "datos": {
+    "cota_implantacion": { "valor": 3024.10, "unidad": "m", "fuente": "Civil 3D (planta-ptap.dwg, plataforma P-2)" },
+    "talud_corte":       { "valor": 1.0,     "unidad": "H/V", "fuente": "Civil 3D (planta-ptap.dwg, grading)" }
+  } }
+```
+
+- Otra unidad (`ft`, `%`, `°`, `1:1`…), un margen negativo o un talud ≤ 0 → **todo el plan** se
+  rechaza con `E_FMT_CAMPO`, nombrando el nodo y la clave (`nodo SD-001: datos.talud_relleno: …`).
+  Redes no convierte: pasa el talud a H/V y la cota a metros tú, citando de dónde sale.
+- En un **tramo** estas claves se descartan con un aviso: solo un nodo se implanta.
+- La cota de implantación **no** es la `cota_terreno` (rasante en el centro del nodo) ni la solera
+  (`cota`): ver §4. Si el origen no la da, **no** la copies de la rasante ni la deduzcas; déjala
+  sin dato (Redes informa la discrepancia del terreno en la huella, D96 d).
+- Viaja en el `.redes` y en el DXF de ida y vuelta (`REDES_INFO`) como cualquier `datos`, y el
+  inspector la muestra con su fuente.
+
 ## 3. Trampas del contrato (lee esto antes de escribir)
 
 1. **Un campo desconocido rechaza el plan entero** con `E_FMT_CAMPO` (código 7): el mensaje dice
@@ -228,6 +259,7 @@ la zona por `codigos`. Las zonas viajan en el DXF propio y vuelven iguales.
 | **Eje** de una red a presión | cota del nudo en EPANET (`Elev`), si el modelador la puso en el eje | nodo `cota_eje` (no `cota`) |
 | **Rasante / terreno** | superficie del terreno o de la vía | nodo `cota_terreno`; tramo `attrs.cota_terreno` si el origen lo da |
 | **Tapa** (rim) | cota de la tapa del pozo | nodo `cota_tapa` |
+| **Implantación** (plataforma, *nivel de plataforma*, *cota de explanación*) | cota de la plataforma terminada sobre la que se asienta una estructura; la fija el diseño de la explanación | nodo `datos.cota_implantacion` (m), con `margen_implantacion`, `talud_corte` y `talud_relleno` si el diseño los da (§2.6) |
 | **Profundidad del pozo** | tapa − solera | `attrs.profundidad` solo si el origen la declara |
 | **Recubrimiento** | rasante − (clave + espesor de pared) = tierra sobre el tubo | `attrs.recubrimiento` (agua) o dato, **solo si el origen lo declara** |
 
@@ -242,6 +274,9 @@ Reglas:
 - Una cota que en el origen es **hidráulica** (nivel de agua, carga de un reservorio, cota de un
   nudo EPANET) no es terreno ni solera: va a `datos` con su nombre, salvo lo que dicen las
   referencias de formato.
+- La **cota de implantación** no es la rasante (`cota_terreno`, el terreno en el centro del nodo)
+  ni la solera, aunque a veces coincidan: va en `datos.cota_implantacion` solo si el diseño la
+  declara, y nunca se copia de otra cota ni de la superficie del terreno existente.
 
 ## 5. Familias, subtipos y atributos válidos
 

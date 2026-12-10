@@ -1198,3 +1198,122 @@ fn el_geojson_en_grados_lleva_lon_lat_y_longitudes_en_metros() {
         .unwrap();
     assert!((tramo["properties"]["longitud_planta_m"].as_f64().unwrap() - 50.0).abs() < 1e-9);
 }
+
+// ---------------------------------------------------------------------------------------------
+// Cota de implantación (F23-01, D96 a): cuatro claves de `datos` de un nodo, leídas tal cual.
+
+/// A sedimentation tank on its platform and a pipe that leaves it; `extra_node` and `extra_link`
+/// are more `datos` of each.
+fn implantation_plan(extra_node: &str, extra_link: &str) -> String {
+    format!(
+        r#"{{
+  "schema": "redes.plan/1",
+  "proyecto": {{ "nombre": "Implantación", "crs": "EPSG:32717", "fuente_app": "Civil 3D" }},
+  "objetos": [
+    {{ "tipo": "nodo", "codigo": "SD-001", "familia": "agua.sedimentador", "e": 757062.0,
+      "n": 9779030.0, "cota": 3021.40, "cota_terreno": 3024.10, "cota_tapa": 3024.40,
+      "datos": {{
+        "cota_implantacion": {{ "valor": 3024.10, "unidad": "m", "fuente": "Civil 3D (planta-ptap.dwg, plataforma P-2)" }},
+        "talud_corte": {{ "valor": 1.0, "unidad": "H/V", "fuente": "Civil 3D (planta-ptap.dwg, grading)" }}{extra_node}
+      }} }},
+    {{ "tipo": "nodo", "codigo": "PZ-1", "familia": "saneamiento.pozo", "subtipo": "inspeccion",
+      "e": 757090.0, "n": 9779030.0, "cota": 3020.0, "cota_terreno": 3022.0 }},
+    {{ "tipo": "arco", "codigo": "CL-1", "familia": "saneamiento.tuberia",
+      "subtipo": "colector_sanitario", "desde": "SD-001", "hasta": "PZ-1", "diametro_mm": 200,
+      "cota_solera_inicio": 3021.40, "cota_solera_fin": 3020.0,
+      "datos": {{ "caudal": {{ "valor": 2.0, "unidad": "l/s", "fuente": "memoria" }}{extra_link} }} }}
+  ]
+}}"#
+    )
+}
+
+type Imported = (Project, redes_core::ingest::ImportReport);
+
+fn import_implantation(text: &str) -> Result<Imported, redes_core::api::RedesError> {
+    let mut p = Project::new("Implantación", "EPSG:32717");
+    let rep = redes_core::ingest::import_plan_text(
+        &mut p,
+        &redes_core::sources::FuentesMemoria::new(),
+        text,
+        std::path::Path::new("implantacion.json"),
+        &redes_core::ingest::SourceCrs::default(),
+    )?;
+    Ok((p, rep))
+}
+
+#[test]
+fn the_implantation_level_is_kept_with_its_source_and_survives_the_dxf_round_trip() {
+    let (p, _) = import_implantation(&implantation_plan("", "")).expect("the plan imports");
+    let sd = p.node_by_code("SD-001").unwrap();
+    let level = &sd.datos["cota_implantacion"];
+    assert_eq!((level.valor, level.unidad.as_str()), (3024.10, "m"));
+    assert_eq!(level.fuente, "Civil 3D (planta-ptap.dwg, plataforma P-2)");
+    assert_eq!(sd.datos["talud_corte"].unidad, "H/V");
+    let rows = redes_core::api::inspector::imported_data(&sd.datos);
+    let row = rows.iter().find(|r| r.key == "cota_implantacion").unwrap();
+    assert_eq!(row.value_text(), "3024.100 m");
+    assert_eq!(
+        row.source.as_deref(),
+        Some("Civil 3D (planta-ptap.dwg, plataforma P-2)")
+    );
+
+    let (dxf, _) = redes_core::export::dxf_text(
+        &p,
+        &redes_core::export::ExportScope::default(),
+        &redes_core::export::DxfExtras::default(),
+    );
+    let mut back = Project::new("Implantación", "EPSG:32717");
+    redes_core::ingest::import_dxf_text(
+        &mut back,
+        &dxf,
+        std::path::Path::new("implantacion.dxf"),
+        &redes_core::ingest::SourceCrs::default(),
+    )
+    .expect("the DXF comes back");
+    assert_eq!(back.node_by_code("SD-001").unwrap().datos, sd.datos);
+    let diff = redes_core::diff::comparar(&p, &back, &redes_core::diff::Opciones::default())
+        .expect("the same CRS");
+    assert_eq!(diff.cambios_de_diseno(), 0, "{diff:?}");
+}
+
+#[test]
+fn an_implantation_key_in_feet_or_a_zero_slope_is_refused_naming_object_and_key() {
+    let feet = implantation_plan("", "").replace(
+        r#""valor": 3024.10, "unidad": "m""#,
+        r#""valor": 3024.10, "unidad": "ft""#,
+    );
+    let zero_slope = implantation_plan(
+        r#", "talud_relleno": { "valor": 0.0, "unidad": "H/V", "fuente": "x" }"#,
+        "",
+    );
+    let negative_margin = implantation_plan(
+        r#", "margen_implantacion": { "valor": -1.0, "unidad": "m", "fuente": "x" }"#,
+        "",
+    );
+    for (plan, key) in [
+        (feet, "datos.cota_implantacion"),
+        (zero_slope, "datos.talud_relleno"),
+        (negative_margin, "datos.margen_implantacion"),
+    ] {
+        let err = import_implantation(&plan).map(|_| ()).expect_err("refused");
+        assert_eq!(err.code(), redes_core::api::ErrorCode::FormatField, "{err}");
+        let text = err.to_string();
+        assert!(text.contains("nodo SD-001") && text.contains(key), "{text}");
+    }
+}
+
+#[test]
+fn implantation_keys_on_a_link_are_dropped_with_a_warning() {
+    let extra = r#", "cota_implantacion": { "valor": 3021.0, "unidad": "m", "fuente": "x" }"#;
+    let (p, rep) = import_implantation(&implantation_plan("", extra)).expect("the plan imports");
+    let link = p.link_by_code("CL-1").unwrap();
+    assert!(!link.datos.contains_key("cota_implantacion"));
+    assert!(link.datos.contains_key("caudal"));
+    assert!(
+        rep.avisos
+            .iter()
+            .any(|a| a.contains("tramo CL-1") && a.contains("datos.cota_implantacion")),
+        "{:?}",
+        rep.avisos
+    );
+}

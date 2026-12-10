@@ -384,6 +384,12 @@ informe); no vale con mallas ni si las dos partes traen contorno (`E_SUPERFICIE_
 el contorno de la unión en una sola). Nunca invente una superficie proyectada a partir de la
 existente ni calcule diferencias o volúmenes entre ellas (D4).
 
+La **superficie de proyecto** (terreno terminado, explanaciones de Civil 3D) es otra superficie con
+nombre, no la cota de implantación de una estructura: esa va en el plan, por nodo, en
+`datos.cota_implantacion` (plan.md §2.6, D96). No saque la cota de implantación muestreando la
+superficie de proyecto ni la del terreno existente en el centro de la estructura, ni convierta
+una plataforma del plan en puntos de topografía.
+
 ## 5. CRS y datum vertical (F17-12, F21-10)
 
 - **CRS**: el del levantamiento tal cual, declarado como dice `crs.md` (WGS 84/UTM, SIRGAS,

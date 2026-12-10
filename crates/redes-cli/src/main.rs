@@ -1803,7 +1803,7 @@ fn importar(p: &mut Project, path: &Path, cmd: ImportarCmd, dry: bool) -> Envelo
                     "La app solo importa `redes.plan/1`: reescriba el plan con la skill `skills/redes-ingesta` (references/plan.md)."
                 }
                 ErrorCode::FormatField => {
-                    "Use solo los campos del contrato (skills/redes-ingesta/references/plan.md §2); el mensaje sugiere el nombre válido más parecido."
+                    "Use solo los campos del contrato (skills/redes-ingesta/references/plan.md §2); el mensaje sugiere el nombre válido más parecido. La implantación de una estructura va en m y en H/V, sin convertir (§2.6)."
                 }
                 ErrorCode::Crs => CRS_HINT,
                 ErrorCode::CrsOutOfArea => AREA_HINT,

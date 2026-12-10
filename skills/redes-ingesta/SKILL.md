@@ -139,6 +139,10 @@ sus `.plan.json`.
 - **Unidades dudosas**: diámetro `8` (¿pulgadas?), pendiente `1,5` (¿%?), `CT` (¿terreno o tapa?).
 - **Si el diámetro del origen es DN o interior.**
 - **Si se importa lo existente**, lo proyectado o ambos.
+- **Cota de implantación** de cada estructura apoyada (planta, tanque, caseta, bocatoma) si el
+  origen no la da (`references/plan.md` §2.6): **no** copies la rasante ni la solera ni la tomes del
+  terreno; pregunta de dónde sale (plataforma de la explanación, cuadro de estructuras) o déjala sin
+  dato. Lo mismo con el margen y los taludes: sin ellos van sin dato, nunca con un valor típico.
 
 ## Informe al usuario
 

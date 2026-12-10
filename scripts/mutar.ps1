@@ -7690,6 +7690,42 @@ $mutaciones = @(
         Reemplazo = 'cull_back_faces: is_model,'
         Prueba = "a_model_face_turned_away_from_the_camera_is_not_painted"
         Que = "bajo un corte el pintor descarta las caras del fondo que llenan el corte (F18-24)"
+    },
+    @{
+        Nombre = "implantacion-unidad-libre"
+        Archivo = "crates/redes-core/src/implantation.rs"
+        Patron = 'if unidad != spec\.unit \{'
+        Reemplazo = 'if false {'
+        Prueba = "an_implantation_key_in_feet_or_a_zero_slope_is_refused_naming_object_and_key"
+        Destino = "ingesta"
+        Que = "una cota de implantación en ft entra como si fuera en m (F23-01, D96)"
+    },
+    @{
+        Nombre = "implantacion-talud-cero"
+        Archivo = "crates/redes-core/src/implantation.rs"
+        Patron = 'Admits::MoreThanZero if valor <= 0\.0 =>'
+        Reemplazo = 'Admits::MoreThanZero if valor < 0.0 =>'
+        Prueba = "an_implantation_key_in_feet_or_a_zero_slope_is_refused_naming_object_and_key"
+        Destino = "ingesta"
+        Que = "un talud 0 entra en el plan (F23-01, D96)"
+    },
+    @{
+        Nombre = "implantacion-margen-negativo"
+        Archivo = "crates/redes-core/src/implantation.rs"
+        Patron = 'Admits::ZeroOrMore if valor < 0\.0 =>'
+        Reemplazo = 'Admits::ZeroOrMore if valor < -1e9 =>'
+        Prueba = "an_implantation_key_in_feet_or_a_zero_slope_is_refused_naming_object_and_key"
+        Destino = "ingesta"
+        Que = "un margen de implantación negativo entra en el plan (F23-01, D96)"
+    },
+    @{
+        Nombre = "implantacion-en-tramo"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'let keep = !crate::implantation::is_implantation_key\(key\);'
+        Reemplazo = 'let keep = true;'
+        Prueba = "implantation_keys_on_a_link_are_dropped_with_a_warning"
+        Destino = "ingesta"
+        Que = "un tramo guarda la cota de implantación en vez de descartarla con aviso (F23-01, D96)"
     }
 )
 

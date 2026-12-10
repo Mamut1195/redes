@@ -864,6 +864,14 @@ el inspector (`referencia de Z`, `dibujo`) y `objeto lista` (`referencia_z`,
 `dibujo_como_linea`) dicen por qué (D27). La única cota que se completa es la de terreno desde el TIN
 del propio plan, y se avisa. Un nodo sin ninguna cota se descarta con motivo.
 
+**Cota de implantación (F23-01, D96).** Una estructura puede traer en `datos` la cota de su
+plataforma (`cota_implantacion`, m) y, si el diseño los da, `margen_implantacion` (m),
+`talud_corte` y `talud_relleno` (H/V), cada una con su fuente. No es la `cota_terreno` ni la
+solera, y nunca se copia de ellas. Otra unidad (`ft`, `%`…), un margen negativo o un talud ≤ 0
+rechazan el plan entero con `E_FMT_CAMPO`, que nombra el nodo y la clave; en un tramo estas claves
+se descartan con un aviso. Vuelven iguales del DXF de ida y vuelta y el inspector las muestra en
+«Datos importados» con su fuente. Contrato: `skills/redes-ingesta/references/plan.md` §2.6.
+
 **Piezas de respaldo (RD-I3, RD-I7, RD-I7b, RD-I7c, RD-M10, D36, D45).** Un objeto sin pieza
 horneada se dibuja con la de respaldo y con sus medidas declaradas: el `diametro_interior` de un
 pozo o de un pozo de bombeo es el libre y la pared (`espesor_pared`) sale hacia fuera; la planta,

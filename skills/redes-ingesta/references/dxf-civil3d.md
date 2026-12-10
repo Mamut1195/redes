@@ -109,6 +109,14 @@ según la entidad, y lo que no se reconoce **se pregunta o se lista**, no se adi
   `CF`/`CS`/`COTA_FONDO` (solera), `CR` (rasante), `H`/`PROF` (profundidad), `DIAM`/`D`.
 - La Z del punto de inserción no se sabe qué es (tapa, solera o 0): no la uses sin confirmar.
 - Escala de bloque ≠ diámetro: no derives `diametro` de `41/42`.
+- **Cota de implantación** de una estructura de planta, tanque, caseta o bocatoma
+  (`datos.cota_implantacion`, m; plan.md §2.6): sale de la **plataforma de la explanación** (la
+  *feature line* o el *grading* de la plataforma, o el objeto de explanación de Civil 3D), del
+  perfil o corte de la estructura, o del cuadro de estructuras de la memoria. Los taludes de ese
+  *grading* van a `talud_corte` y `talud_relleno` en **H/V** (un 2:1 es `2.0`; un 50 % es `2.0`;
+  dilo en la fuente), y el ancho de la berma alrededor, a `margen_implantacion` (m). **Nunca** la
+  saques de la superficie del terreno existente (`EG`, `TN`) ni de la rasante del nodo: eso es
+  `cota_terreno`. Si el DXF no trae la plataforma, pregunta o déjala sin dato.
 
 ## 4. Tramos (arcos)
 

@@ -1068,11 +1068,13 @@ fn import_plan_into(
     flip_terraces: bool,
 ) -> Result<ImportReport, RedesError> {
     let mut plan = read_plan(text)?;
+    let dropped_implantation = check_plan_implantation(&mut plan)?;
     let incoming = plan_crs(p, &mut plan, given)?;
     let was_empty = p.is_empty();
     let zones: Vec<Zone> = plan.zonas.iter().map(|z| z.zone.clone()).collect();
     check_zones(&zones)?;
     let mut rep = plan_report(p, &plan, &incoming)?;
+    rep.avisos.extend(dropped_implantation);
     let fuente_plan = plan_source(&plan.proyecto);
     import_plan_terrain(p, &plan, flip_terraces, &mut rep);
     let codes = import_plan_nodes(p, &plan, &fuente_plan, &mut rep);
@@ -1093,6 +1095,43 @@ fn read_plan(text: &str) -> Result<Plan, RedesError> {
     comprobar_version_plan(&crudo)?;
     revisar_campos(&crudo)?;
     serde_json::from_str(text).map_err(|e| redes_err!(FormatParse, "{e}"))
+}
+
+/// D96 a: a node's implantation keys checked against their unit and the values they admit, every
+/// fault at once and before anything is touched; on a link they are dropped with a warning, since
+/// only a structure sits on a platform.
+fn check_plan_implantation(plan: &mut Plan) -> Result<Vec<String>, RedesError> {
+    let mut refused = Vec::new();
+    let mut dropped = Vec::new();
+    for o in &mut plan.objetos {
+        match o {
+            PlanObjeto::Nodo { codigo, datos, .. } => {
+                for (key, d) in datos.iter() {
+                    if let Some(why) = crate::implantation::refusal(key, d.valor, &d.unidad) {
+                        refused.push(format!("nodo {codigo}: datos.{key}: {why}"));
+                    }
+                }
+            }
+            PlanObjeto::Arco { codigo, datos, .. } => datos.retain(|key, _| {
+                let keep = !crate::implantation::is_implantation_key(key);
+                if !keep {
+                    dropped.push(format!(
+                        "tramo {codigo}: datos.{key} descartado: solo una estructura (nodo) se implanta (D96)"
+                    ));
+                }
+                keep
+            }),
+        }
+    }
+    if refused.is_empty() {
+        Ok(dropped)
+    } else {
+        Err(redes_err!(
+            FormatField,
+            "implantación mal declarada (D96): {}",
+            refused.join("; ")
+        ))
+    }
 }
 
 /// The plan's CRS checked against the project's and its coordinates moved to it (F12-13): the
