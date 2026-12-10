@@ -46,6 +46,10 @@ solo las quita en lo que la receta hornea suave: hoy **solo `plant_units.py` mar
 `build_pipe.py`, `build_valve.py`, `build_manhole.py`, codos, tes, reducciones, hidrantes y tanques
 no lo hacen (ninguno contiene «smooth»), así que tubos, válvulas y pozos seguirán facetados con el
 ejecutable nuevo. Hay que comprobarlo con una captura nueva, pero el código lo anticipa.
+**Hecho en F24-01 (09/12):** tubo, pozo, codo, te, reducción, válvulas, hidrante y los peldaños y
+tubos del tanque se hornean suaves alrededor de su eje con los anillos de esquina vivos; la captura
+de VL-111 a 2 m en el pase 3D ya no tiene bandas (`out\f24-01\`). Quedan facetadas la alcantarilla
+vial, la tapa del pozo y las cámaras de captación (F24-01b).
 
 ### 1.2 Por qué el detalle que existe no se percibe (app)
 

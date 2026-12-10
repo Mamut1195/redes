@@ -153,6 +153,60 @@ fn the_pilot_is_one_closed_solid_per_part_with_its_own_material() {
     assert_eq!(cover, set["cover_material"].as_str().unwrap());
 }
 
+/// F24-01: the barrel shades smooth around its axis with its rims sharp. On both walls every
+/// corner's normal is radial, outwards on the outer face and inwards on the bore (a face normal
+/// leans half a segment off it); on the top face it points up.
+#[test]
+fn the_barrel_is_smooth_around_its_axis_with_sharp_rims() {
+    let (set, glb) = pilot(UNDECLARED);
+    let ri = f(&set, "inner_diameter_m") / 2.0;
+    let ro = ri + f(&set, "wall_thickness_m");
+    let parts = biblioteca::triangles_by_part(&glb).unwrap();
+    let barrel = &parts["cuerpo"];
+    let top = barrel
+        .iter()
+        .flat_map(|t| t.pos)
+        .fold(f64::NEG_INFINITY, |m, q| m.max(q[2]));
+    let (mut walls, mut top_face) = (0, 0);
+    for t in barrel {
+        let normals = t.normals.expect("the recipe exports its normals");
+        let at = |radius: f64| {
+            t.pos
+                .iter()
+                .all(|q| (q[0].hypot(q[1]) - radius).abs() < 1e-4)
+        };
+        let side = if at(ro) {
+            Some(1.0)
+        } else if at(ri) {
+            Some(-1.0)
+        } else {
+            None
+        };
+        let on_top = t.pos.iter().all(|q| (q[2] - top).abs() < 1e-6);
+        for (q, n) in t.pos.iter().zip(normals) {
+            let r = q[0].hypot(q[1]);
+            if let Some(outwards) = side {
+                let radial = outwards * (n[0] * q[0] + n[1] * q[1]) / r;
+                assert!(
+                    radial > 0.9999,
+                    "wall corner {q:?}: normal {n:?} is not radial"
+                );
+            } else if on_top {
+                assert!(
+                    n[2] > 0.9999,
+                    "top corner {q:?}: normal {n:?} leans off the vertical"
+                );
+            }
+        }
+        walls += usize::from(side.is_some());
+        top_face += usize::from(on_top);
+    }
+    assert!(
+        walls > 0 && top_face > 0,
+        "{walls} wall and {top_face} top triangles"
+    );
+}
+
 #[test]
 fn the_pilot_sits_on_its_slab_and_reaches_the_rim() {
     for file in [UNDECLARED, PRECAST] {

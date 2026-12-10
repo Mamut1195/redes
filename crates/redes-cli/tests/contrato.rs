@@ -1096,7 +1096,7 @@ fn biblioteca_aplicar_no_mueve_los_vertices_del_diseno() {
         0
     );
     let pozo = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tools/blender/piloto/37056d44cdd368ace53e6914e24ced02.glb");
+        .join("../../tools/blender/piloto/b386f193f8810ef07b0b4cf409d939d6.glb");
     let importar = corre(
         &[
             "biblioteca",
@@ -1152,7 +1152,7 @@ fn biblioteca_aplicar_no_mueve_los_vertices_del_diseno() {
 /// A pilot `.glb` with every node's transform cut short, written to `dir`.
 fn glb_with_short_transforms(dir: &Path) -> PathBuf {
     let pilot = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tools/blender/piloto/37056d44cdd368ace53e6914e24ced02.glb");
+        .join("../../tools/blender/piloto/b386f193f8810ef07b0b4cf409d939d6.glb");
     let bytes = std::fs::read(&pilot).expect("pilot glb");
     let json_len = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) as usize;
     let mut json: serde_json::Value =

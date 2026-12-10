@@ -116,6 +116,47 @@ fn every_pilot_is_closed_solids_with_its_parts_and_materials() {
     }
 }
 
+/// How far, in degrees, a corner normal leans off its triangle's face normal: 0 on a flat face,
+/// half a segment on a smooth round one, and some 45° where a corner was smoothed over.
+fn lean_deg(t: &biblioteca::TrianguloLeido, normal: [f64; 3]) -> f64 {
+    let [a, b, c] = t.pos;
+    let u = [0, 1, 2].map(|k| b[k] - a[k]);
+    let v = [0, 1, 2].map(|k| c[k] - a[k]);
+    let face = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    let length = face.iter().map(|x| x * x).sum::<f64>().sqrt();
+    let cos = (0..3).map(|k| face[k] * normal[k]).sum::<f64>() / length;
+    cos.clamp(-1.0, 1.0).acos().to_degrees()
+}
+
+/// F24-01: every pilot shades its round parts smooth (corner normals that differ from the
+/// face's, so a body is not banded) and keeps its flange faces, rims and caps sharp (no corner
+/// normal leans as far as a smoothed-over edge).
+#[test]
+fn every_pilot_is_smooth_around_its_axes_with_sharp_edges() {
+    for (kind, recipe_name, _) in PILOTS {
+        let (_, _, _, glb) = pilot(kind, recipe_name);
+        for (part, triangles) in biblioteca::triangles_by_part(&glb).unwrap() {
+            let mut smooth = 0;
+            for t in &triangles {
+                let normals = t.normals.expect("the recipe exports its normals");
+                let lean = normals.iter().map(|n| lean_deg(t, *n)).fold(0.0, f64::max);
+                assert!(
+                    lean < 30.0,
+                    "{kind} {part}: a corner normal leans {lean:.1}°"
+                );
+                smooth += usize::from(lean > 1.0);
+            }
+            if part == "cuerpo" || part == "zapata_y_tubo" {
+                assert!(smooth > 0, "{kind} {part}: every face shades flat");
+            }
+        }
+    }
+}
+
 #[test]
 fn every_port_has_its_anchor_on_its_axis_pointing_to_its_pipe() {
     for (kind, recipe_name, _) in PILOTS {

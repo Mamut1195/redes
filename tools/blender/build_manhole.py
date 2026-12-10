@@ -28,6 +28,7 @@ import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from redes_bake import counted_without_shape, run, undeclared_by_design  # noqa: E402
+from redes_mallas import RoundShell, shade_round  # noqa: E402
 
 FAMILY = "saneamiento.pozo"
 SUBTYPE = "inspeccion"
@@ -245,7 +246,8 @@ def loft(outline, segments):
 
     Each ring is (radius, z, centre x); radius 0 is a single point on the axis. Built by hand
     instead of with bmesh.ops.spin + remove_doubles: those emit faces in an order that changes
-    between runs, so the .glb was not byte-identical (docs/17, section F17-01).
+    between runs, so the .glb was not byte-identical (docs/17, section F17-01). Every outline
+    point is a corner: its ring is a sharp edge of the smooth shading (F24-01).
     """
     verts, rings = [], []
     for r, z, cx in outline:
@@ -266,7 +268,9 @@ def loft(outline, segments):
             corners = [v for j, v in enumerate(quad) if v != quad[j - 1]]
             if len(corners) >= 3:
                 faces.append(corners)
-    return verts, faces
+    ring_edges = [(ring[k], ring[(k + 1) % segments]) for ring in rings if ring[0] != ring[1]
+                  for k in range(segments)]
+    return RoundShell(verts, faces, ring_edges)
 
 
 def box(x0, x1, y0, y1, z0, z1):
@@ -478,6 +482,7 @@ def mesh_object(name, shells, mat):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(verts, [], faces)
     mesh.validate()
+    shade_round(mesh, shells)
     mesh.materials.append(mat)
     return bpy.data.objects.new(f"{FAMILY.replace('.', '_')}__{SUBTYPE}__{name}", mesh)
 

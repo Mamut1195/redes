@@ -237,7 +237,7 @@ fn reimportar_conserva_el_modelo_de_biblioteca() {
     assert_eq!(corre(&nuevo, &dir).0, 0);
     assert_eq!(p(&["importar", "plan", "--archivo", "v1.json"]).0, 0);
     let pozo = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tools/blender/piloto/37056d44cdd368ace53e6914e24ced02.glb");
+        .join("../../tools/blender/piloto/b386f193f8810ef07b0b4cf409d939d6.glb");
     let (c, v) = corre(
         &[
             "biblioteca",

@@ -109,6 +109,43 @@ fn the_barrel_has_the_declared_bore_and_wall_and_the_bell_is_wider() {
     );
 }
 
+/// F24-01: the barrel shades smooth around its axis and keeps its rims sharp. On the outer wall
+/// every corner's normal is radial (a face normal leans half a segment off it, and the wall
+/// showed bands); on the end face it is along the axis, not bent towards the wall.
+#[test]
+fn the_barrel_is_smooth_around_its_axis_with_sharp_rims() {
+    let (set, glb) = pilot();
+    let ro = num(&set, "inner_diameter_m") / 2.0 + num(&set, "wall_thickness_m");
+    let parts = biblioteca::triangles_by_part(&glb).unwrap();
+    let (mut wall, mut end_face) = (0, 0);
+    for t in &parts[BARREL_PART] {
+        let normals = t.normals.expect("the recipe exports its normals");
+        let on_wall = t.pos.iter().all(|q| (q[1].hypot(q[2]) - ro).abs() < 1e-4);
+        let on_end = t.pos.iter().all(|q| q[0].abs() < 1e-6);
+        for (q, n) in t.pos.iter().zip(normals) {
+            let r = q[1].hypot(q[2]);
+            if on_wall {
+                let radial = n[1] * q[1] / r + n[2] * q[2] / r;
+                assert!(
+                    radial > 0.9999,
+                    "wall corner {q:?}: normal {n:?} is not radial"
+                );
+            } else if on_end {
+                assert!(
+                    n[0] < -0.9999,
+                    "end corner {q:?}: normal {n:?} leans off the axis"
+                );
+            }
+        }
+        wall += usize::from(on_wall);
+        end_face += usize::from(on_end);
+    }
+    assert!(
+        wall > 0 && end_face > 0,
+        "{wall} wall and {end_face} end triangles"
+    );
+}
+
 #[test]
 fn the_axis_anchors_give_the_laying_length_and_the_bell_takes_the_next_spigot() {
     let (set, glb) = pilot();

@@ -314,6 +314,18 @@ def material(name, rgb):
     return mat
 
 
+def shade_round(mesh, segments):
+    """Smooth around the axis, with every ring sharp: each point of an outline is a corner (a
+    rim, a chamfer, a socket step), so the barrel reads as one round surface with crisp edges
+    (F24-01). Vertex v lies on ring v // segments; only shading flags change (D15)."""
+    for polygon in mesh.polygons:
+        polygon.use_smooth = True
+    for edge in mesh.edges:
+        a, b = edge.vertices
+        if a // segments == b // segments:
+            edge.use_edge_sharp = True
+
+
 def mesh_object(part, outlines, segments, mat):
     verts, faces = [], []
     for outline in outlines:
@@ -323,6 +335,7 @@ def mesh_object(part, outlines, segments, mat):
     mesh = bpy.data.meshes.new(part)
     mesh.from_pydata(verts, [], faces)
     mesh.validate()
+    shade_round(mesh, segments)
     mesh.materials.append(mat)
     return bpy.data.objects.new(f"{PIECE}__{part}", mesh)
 

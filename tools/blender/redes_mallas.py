@@ -1,4 +1,5 @@
-"""Explicit mesh helpers shared by the fitting, valve and hydrant recipes (F17-05).
+"""Explicit mesh helpers shared by the fitting, valve and hydrant recipes (F17-05); the manhole
+recipe takes its round shading (F24-01).
 
 Every solid is a list of vertices and outward faces built in a fixed order: no bmesh operator
 that merges or reorders, so a bake is byte-identical (D15). A recipe lists this module under
@@ -8,6 +9,10 @@ Solids are swept rings. A ring is (centre, axis, side, radius): the circle of th
 around the axis through the centre, starting on the side vector. Radius 0 is a single point.
 Consecutive rings are joined; a list that starts and ends on a point closes like a lathe
 outline. Walked counter-clockwise in the (radius, axis) plane, the faces point outward.
+
+A swept solid shades smooth around its axis and keeps sharp the rings where its outline turns a
+corner (a flange face, a rim, a cap), so a pipe or a body reads as one round surface and not as
+its segments, with its edges crisp (F24-01). Only shading flags change, never a vertex.
 """
 
 import math
@@ -68,8 +73,21 @@ def ring_points(centre, axis, side, radius, segments):
     ]
 
 
-def sweep(rings, segments):
-    """Vertices and outward faces of a closed chain of rings (see the module docstring)."""
+class RoundShell(tuple):
+    """(vertices, faces) of a swept solid that unpacks like any shell, plus the edges of its
+    corner rings: the part shades its faces smooth and keeps those edges sharp."""
+
+    def __new__(cls, verts, faces, ring_edges):
+        shell = super().__new__(cls, (verts, faces))
+        shell.ring_edges = ring_edges
+        return shell
+
+
+def sweep(rings, segments, corners=None):
+    """Vertices and outward faces of a closed chain of rings (see the module docstring).
+
+    `corners` are the indices of the rings where the outline turns a corner; every ring if
+    None, as in a lathe outline. A ring that is a point has no edges to keep."""
     verts, indices = [], []
     for centre, axis, side, radius in rings:
         if radius == 0.0:
@@ -84,10 +102,14 @@ def sweep(rings, segments):
         for k in range(segments):
             n = (k + 1) % segments
             quad = [a[k], a[n], b[n], b[k]]
-            corners = [v for j, v in enumerate(quad) if v != quad[j - 1]]
-            if len(corners) >= 3:
-                faces.append(corners)
-    return verts, faces
+            face = [v for j, v in enumerate(quad) if v != quad[j - 1]]
+            if len(face) >= 3:
+                faces.append(face)
+    ring_edges = [(ring[k], ring[(k + 1) % segments])
+                  for i, ring in enumerate(indices)
+                  if ring[0] != ring[1] and (corners is None or i in corners)
+                  for k in range(segments)]
+    return RoundShell(verts, faces, ring_edges)
 
 
 def lathe(origin, axis, side, outline, segments):
@@ -106,7 +128,7 @@ def bent_tube(start, axis, bend_normal, radius, legs, segments, steps_per_quarte
 
     legs is a list of ("straight", length) and ("bend", angle_rad, bend_radius); a bend turns
     the heading about bend_normal (right hand). The rings keep bend_normal as their side, so a
-    planar bend never twists.
+    planar bend never twists. Legs and bends join tangent: only the two end rings are corners.
     """
     centre, heading = start, axis
     stations = [(centre, heading)]
@@ -126,7 +148,7 @@ def bent_tube(start, axis, bend_normal, radius, legs, segments, steps_per_quarte
     rings = [(stations[0][0], stations[0][1], bend_normal, 0.0)]
     rings += [(c, h, bend_normal, radius) for c, h in stations]
     rings.append((stations[-1][0], stations[-1][1], bend_normal, 0.0))
-    return sweep(rings, segments), heading, centre
+    return sweep(rings, segments, corners={1, len(rings) - 2}), heading, centre
 
 
 def box(x0, x1, y0, y1, z0, z1):
@@ -151,7 +173,10 @@ def turned(shell, azimuth_deg):
     """A shell turned about the vertical axis through the origin."""
     c, s = math.cos(math.radians(azimuth_deg)), math.sin(math.radians(azimuth_deg))
     verts, faces = shell
-    return [(x * c - y * s, x * s + y * c, z) for x, y, z in verts], faces
+    placed = [(x * c - y * s, x * s + y * c, z) for x, y, z in verts]
+    if isinstance(shell, RoundShell):
+        return RoundShell(placed, faces, shell.ring_edges)
+    return placed, faces
 
 
 def merge(shells):
@@ -161,6 +186,33 @@ def merge(shells):
         verts += v
         faces += [[base + i for i in face] for face in f]
     return verts, faces
+
+
+def round_shading(shells):
+    """The faces of the merged shells that shade smooth and the edges that stay sharp: those of
+    every RoundShell, renumbered as `merge` lays the shells out."""
+    smooth_faces, sharp_edges = [], set()
+    base_vertex = base_face = 0
+    for shell in shells:
+        verts, faces = shell
+        if isinstance(shell, RoundShell):
+            smooth_faces += range(base_face, base_face + len(faces))
+            sharp_edges |= {tuple(sorted((base_vertex + a, base_vertex + b)))
+                            for a, b in shell.ring_edges}
+        base_vertex += len(verts)
+        base_face += len(faces)
+    return smooth_faces, sharp_edges
+
+
+def shade_round(mesh, shells):
+    """Smooth around the axis of every swept solid, flat elsewhere. Only shading flags change:
+    no vertex or face moves or is reordered (D15)."""
+    smooth_faces, sharp_edges = round_shading(shells)
+    for i in smooth_faces:
+        mesh.polygons[i].use_smooth = True
+    for edge in mesh.edges:
+        if tuple(sorted(edge.vertices)) in sharp_edges:
+            edge.use_edge_sharp = True
 
 
 def material(name):
@@ -191,6 +243,7 @@ class Piece:
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(verts, [], faces)
         mesh.validate()
+        shade_round(mesh, shells)
         mesh.materials.append(material(material_name))
         obj = bpy.data.objects.new(f"{self.prefix}__{name}", mesh)
         obj["redes_familia"] = self.family

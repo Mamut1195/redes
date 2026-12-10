@@ -2,6 +2,7 @@
   "schema": "redes.receta/1",
   "familia": "saneamiento.pozo",
   "subtipo": "inspeccion",
+  "modulos": ["redes_mallas.py"],
   "parametros": {
     "inner_diameter_m": { "desde": "atributo", "clave": "diametro_interior", "unidad": "m" },
     "depth_m": { "desde": "tapa_menos_solera", "unidad": "m" },

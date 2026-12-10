@@ -53,11 +53,15 @@ def disc(radius, z0, z1, segments):
 
 
 def turned(shell, azimuth_deg):
-    """A shell built along +X, turned to face that azimuth in plan."""
+    """A shell built along +X, turned to face that azimuth in plan; a round one stays round, so
+    the rungs and wall pipes shade smooth like the wall (F24-01)."""
     verts, faces = shell
     a = math.radians(azimuth_deg)
     c, s = math.cos(a), math.sin(a)
-    return [(x * c - y * s, x * s + y * c, z) for x, y, z in verts], faces
+    placed = [(x * c - y * s, x * s + y * c, z) for x, y, z in verts]
+    if isinstance(shell, pu.RoundShell):
+        return pu.RoundShell(placed, faces, shell.ring_edges)
+    return placed, faces
 
 
 class Frame:
