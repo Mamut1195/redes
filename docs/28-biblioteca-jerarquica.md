@@ -1,6 +1,6 @@
 # 28 — Biblioteca jerárquica de piezas, equipos e instalaciones (spec, F25)
 
-Estado: **spec; F25-01 y F25-02 hechos** (10/12: contrato y validador de un elemento, `redes biblioteca validar --elemento`, y elemento hostil). Decisiones de partida: P1–P22 de la entrevista del 10/12
+Estado: **spec; F25-01 a F25-04 hechos** (10/12: contrato y validador de un elemento, `redes biblioteca validar --elemento`, elemento hostil, capas, versiones e índice, y ensambles con `resolver` y `arbol`). Decisiones de partida: P1–P22 de la entrevista del 10/12
 («sí a todo» en las tres rondas), registradas como **D127–D134** en [docs/22](22-decisiones.md). Lo que
 quedó abierto (A38–A46) lo decidió el usuario el 10/12 con la recomendación: **D135–D143** (§17). ADR: [docs/adr/0001](adr/0001-biblioteca-jerarquica.md).
 Tickets en [docs/18](18-backlog.md) §F25.
@@ -377,7 +377,7 @@ nivel 3 de 10⁵ instancias < 300 ms.
 - La versión `MAYOR.MENOR` se lee sin ceros a la izquierda (`01.0` no es versión) y se compara como
   número. `@1` da la menor más alta de la mayor 1 en la capa que gana.
 - Referencia: `[capa/]familia/nombre@versión`. `ElementRef::parse` da `None` si está mal formada; el
-  código `E_BIB_REFERENCIA` con su campo es de F25-04.
+  código `E_BIB_REFERENCIA` con su campo llegó con F25-04 (§6.6).
 - La huella del índice es BLAKE3 de los bytes de `elemento.json` (decisión menor: los bytes y no una
   forma canónica, para que cualquier edición de una versión publicada se vea). La del árbol fijado
   es de F25-06.
@@ -397,6 +397,52 @@ nivel 3 de 10⁵ instancias < 300 ms.
   ya usan los agentes). `--familia` de §11 no entra en F25-03.
 - Queda para después: comparar una menor con la anterior (D140: la menor no altera medidas,
   conexiones, parámetros ni despiece) y `--estricto` (F25-12).
+
+### 6.6 Lo que fija F25-04 (`library_assembly`)
+
+- Módulo nuevo `library_ref`, debajo de `library_element` y `library_layers`, con `Layer`,
+  `Version`, `VersionRequest`, `ElementRef` e `is_identity_part`. Así el validador comprueba las
+  referencias de un manifiesto sin que `library_element` dependa de `library_layers`, lo que sería
+  un ciclo de capas. `library_layers` los reexporta.
+- **Lo que se ve sin abrir otro elemento** lo comprueba ya `check_element` (`validar --elemento`,
+  `validar --capa`, `importar --elemento`) con `E_BIB_REFERENCIA`:
+  - una referencia mal formada;
+  - `cantidad` 0, o distinta del número de instancias cuando las hay;
+  - una instancia con posición no finita o un giro que no es un cuaternión unitario
+    (tolerancia 10⁻³);
+  - una unión que no es `<parte>.<conexión>` o cuya parte no es exactamente un componente.
+- **Lo que pide abrir otros** lo comprueba la resolución (`resolver`, `arbol`). `validar` e
+  `importar` no lo hacen: las referencias pueden apuntar a capas que no son la que se valida.
+  - Elemento o versión que no está, y componente de nivel mayor: `E_BIB_REFERENCIA`.
+  - Conexión de una unión que no existe en el componente: `E_BIB_REFERENCIA`.
+  - Parámetro no declarado, fuera de `valores` o fuera de `rango` (también fuera de su paso, con
+    tolerancia 10⁻⁹ de paso): `E_BIB_REFERENCIA`. Los números se comparan por valor (`150` es
+    `150.0`). Un parámetro declarado que no se pide no es error: queda sin dato.
+  - Un ciclo: `E_BIB_CICLO`, con la cadena de elementos.
+  - Profundidad o instancias de más: `E_BIB_ENSAMBLE_GRANDE`.
+  - Un manifiesto que no parsea o cuya identidad no es la de su carpeta: `E_BIB_ELEMENTO_INVALIDO`.
+- **Dos pasos.** El primero lee cada elemento una vez, en profundidad. Resuelve sus referencias,
+  detecta ciclos por la pila de elementos y mide la altura y las instancias de debajo. Nada de eso
+  depende de los parámetros. El segundo arma los nodos con sus parámetros, uno por `(elemento,
+  parámetros)` y compartido (`Arc`), así que un árbol de 10⁶ instancias ocupa lo que sus elementos
+  distintos.
+- **Profundidad.** Son los saltos de referencia desde el elemento pedido hasta su pieza base más
+  honda, como máximo 6. Se corta al entrar en el séptimo nivel. Un elemento ya leído más arriba se
+  vuelve a medir donde cuelga, por su altura. Un ciclo de más de 7 elementos da
+  `E_BIB_ENSAMBLE_GRANDE` antes que `E_BIB_CICLO` (decisión menor).
+- **Instancias resueltas.** Cada componente suma su `cantidad × (1 + instancias de debajo)`, con
+  aritmética saturada. Cuentan también los componentes que no se dibujan. Más de 10⁶ se rechaza
+  antes de armar nada. El elemento pedido no cuenta.
+- **Subpieza y ruta.** El aplanado (`Assembly::placed`) recorre el árbol en preorden, en el orden de
+  los manifiestos y de sus instancias, y solo baja por lo que se dibuja. La subpieza es
+  `<parte>/<índice>`, con el índice corrido por parte sobre todo el árbol y empezando en 1
+  (decisión menor). El código del nodo se le antepone al colocar (F25-05). La ruta es
+  `parte índice › …`, con el índice de la instancia dentro de su componente.
+- **Transformaciones.** `Transform {pos, rotation}`, cuaternión `[x, y, z, w]` como en glTF,
+  normalizado al leerlo. Se compone en `f64` desde la raíz: `padre ∘ local`.
+- La huella de cada elemento es BLAKE3 de los bytes de su `elemento.json` tal como se leyó, la
+  misma regla que el índice.
+- Las uniones se comprueban y se publican en `arbol`. Contar su tornillería es de F25-07 (D113).
 
 ## 7. Importación y validación (D131)
 
@@ -418,7 +464,7 @@ P6). La oficial no admite `importar`: solo crece por aportación revisada (P9, F
 | ficha y filas sin fuente; `dibujo` con cantidad que suma; volumen fuera de tolerancia (docs/17 §15) | `W_DESPIECE_INVALIDO`, `W_DESPIECE_CANTIDAD` |
 | triángulos medidos > tope del nivel (0 → 20 000; 1 → 60 000; 2–3 → 300 000 propios, sin contar componentes; D143) | `W_BIB_TRIANGULOS` (se importa; el LOD lo alivia) |
 | componente: referencia mal formada, versión que no existe, nivel mayor que el padre, parámetros fuera de lo declarado, cantidad ≠ instancias | `E_BIB_REFERENCIA` |
-| ciclo en el árbol, profundidad > 6, > 10⁶ instancias resueltas | `E_BIB_CICLO`, `E_BIB_ENSAMBLE_GRANDE` |
+| ciclo en el árbol, profundidad > 6, > 10⁶ instancias resueltas (al resolver: `resolver`, `arbol`; §6.6) | `E_BIB_CICLO`, `E_BIB_ENSAMBLE_GRANDE` |
 
 Los `E_*` rechazan el elemento (no entra en la capa); los `W_*` lo dejan entrar con `despiece.estado`
 `invalido` o el aviso, y el elemento sale en `sin_despiece` en la lista de materiales (nunca a

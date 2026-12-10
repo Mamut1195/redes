@@ -819,6 +819,31 @@ Pendientes conocidos de F14 (fase cerrada; no bloquean F17):
 
 ## Cómo retomar
 
+**Traspaso del 10/12 (F25-04 hecho).** Los ensambles ya se resuelven hasta las piezas base. Módulo `library_assembly` en `redes-core`:
+- `resolve_assembly(fuentes, library, referencia, parámetros)` hace dos pasos. El primero (`graph.rs`) lee cada elemento una vez, en profundidad: resuelve sus referencias en las capas y detecta ciclos por la pila. También comprueba el nivel de cada componente (≤ el del padre), las uniones contra las conexiones del componente, la altura (≤ 6) y las instancias de debajo (≤ 10⁶, por cantidad y con aritmética saturada). Todo eso antes de armar nada.
+- El segundo paso arma `AssemblyNode` por `(elemento, parámetros)`, compartidos con `Arc`, y comprueba cada parámetro contra lo que declara el componente (valores o rango con paso; nunca se ajusta).
+- `Assembly::placed` aplana lo que se dibuja, en preorden y en el orden de los manifiestos. Da la subpieza `<parte>/<índice>` (índice corrido por parte, desde 1), la ruta (`route_text`: `valvula_2 1 › pernos_bonete 8`) y la `Transform` compuesta en `f64` (cuaternión `[x, y, z, w]` normalizado al leerlo).
+- `UsedElement` lleva capa, versión exacta y huella (BLAKE3 de los bytes del manifiesto): es lo que F25-06 fijará.
+- Módulo nuevo `library_ref` (`Layer`, `Version`, `VersionRequest`, `ElementRef`, `is_identity_part`), debajo de `library_element` y `library_layers`, que lo reexporta. `check_element` gana `component_problems`, que da `E_BIB_REFERENCIA` en `validar` e `importar` para lo que se ve sin abrir otro elemento: referencia mal formada, cantidad 0 o ≠ instancias, giro no unitario, unión a una parte que no existe o repetida.
+
+CLI (`crates/redes-cli/src/assembly.rs`): `redes biblioteca resolver <ref> [--parametros p.json] [--sin-oficial]` y `redes biblioteca arbol <ref>`, sin proyecto y en solo lectura. Códigos nuevos: `E_BIB_REFERENCIA`, `E_BIB_CICLO` y `E_BIB_ENSAMBLE_GRANDE` (salida 1), con archivo y campo en `details`.
+
+Pruebas: `library_assembly/tests.rs` con `MemoryStorage` (sala de 2 válvulas y 16 pernos idéntica en dos corridas, transformaciones compuestas, `@1` y sombreado, ciclo y autociclo, nivel mayor, mismo nivel admitido, parámetros fuera de valores, rango y paso, raíz con parámetros, referencia que no está, unión a conexión que no hay, 10⁶ y 10⁶ + 1 instancias directas y multiplicadas, cadena de 7 y de 8, elemento ya leído que se vuelve a medir donde cuelga, manifiesto roto o fuera de su carpeta), `library_element::tests::components_and_joins_are_checked_as_far_as_the_manifest_tells` y cinco pruebas nuevas en `redes-cli/tests/biblioteca_jerarquica.rs` con el binario real. 13 mutaciones; dos de F25-03 cambian de archivo a `library_ref.rs`.
+
+Decisiones menores, apuntadas en docs/28 §6.6:
+- el índice de la subpieza empieza en 1 y corre por parte sobre todo el árbol;
+- un parámetro declarado que no se pide no es error;
+- un ciclo de más de 7 elementos da `E_BIB_ENSAMBLE_GRANDE` antes que `E_BIB_CICLO`;
+- `resolver` admite `@MAYOR` en la raíz;
+- el elemento pedido no cuenta en las instancias resueltas.
+
+Queda:
+- que `validar --capa` resuelva los ensambles de la capa contra las demás (ciclos y niveles al importar): hoy solo lo hacen `resolver` y `arbol`;
+- contar la tornillería de las uniones de un ensamble (F25-07, D113);
+- colocar desde el plan con el código del nodo antepuesto a la subpieza (F25-05);
+- fijar el árbol (F25-06);
+- instanciar en la GPU (F25-10).
+
 **Traspaso del 10/12 (F25-03 hecho).** La biblioteca ya tiene capas, versiones e índice. Módulo `library_layers` en `redes-core`:
 - `LibraryRoots {official, company, user}` lo da quien llama; el núcleo no lee el entorno. La CLI (`crates/redes-cli/src/layers.rs`) lo arma con `user_library_root`, `company_library_root` y `official_library_root`: `REDES_BIBLIOTECA_USUARIO` o `%APPDATA%\Redes\biblioteca`, `REDES_BIBLIOTECA/elementos`, y `REDES_BIBLIOTECA_OFICIAL` o `biblioteca\` junto al programa. `--sin-oficial` la apaga.
 - `Version` `MAYOR.MENOR` (sin ceros a la izquierda, orden numérico), `VersionRequest` exacta o mayor, `ElementRef` `[capa/]familia/nombre@versión`.

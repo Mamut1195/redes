@@ -18,6 +18,7 @@
 mod acta;
 mod aplicar;
 mod aplicar_modelo;
+mod assembly;
 mod cantidades;
 mod crear;
 mod diff;
@@ -532,6 +533,20 @@ enum BibliotecaCmd {
     /// Un objeto sin todos los datos de la receta no se hornea ni se rellena: sigue con la pieza
     /// de respaldo y se avisa (D16).
     Hornear(hornear::HornearArgs),
+    /// Resuelve un elemento de la biblioteca hasta sus piezas base (F25-04, D129, docs/28 §4):
+    /// el árbol aplanado con cada instancia dibujada (subpieza `<parte>/<índice>`, ruta de
+    /// ensamble y posición y giro compuestos en el marco del elemento) y los elementos que usa
+    /// con su capa, versión exacta y huella. Solo lee manifiestos; no escribe nada.
+    ///
+    /// Una referencia mal formada, que no está, de nivel mayor que quien la usa o con un
+    /// parámetro fuera de lo declarado da E_BIB_REFERENCIA; un ciclo, E_BIB_CICLO; más de 6
+    /// niveles o de 10⁶ instancias resueltas, E_BIB_ENSAMBLE_GRANDE.
+    Resolver(assembly::AssemblyArgs),
+    /// Árbol de un elemento por niveles (F25-04, docs/28 §4 y §9.2): cada componente con su
+    /// cantidad en el padre y en todo el árbol, las instancias que se dibujan, su ficha con la
+    /// fuente, su despiece propio y sus uniones. Solo lectura; los mismos rechazos que
+    /// `resolver` (E_BIB_REFERENCIA, E_BIB_CICLO, E_BIB_ENSAMBLE_GRANDE).
+    Arbol(assembly::AssemblyArgs),
     /// Limpia la biblioteca compartida (F20-13c): lista las piezas que su manifiesto ya no
     /// anota, los temporales y el cerrojo de procesos que ya terminaron y, con `--proyectos`, las
     /// piezas que ninguno de esos proyectos dibuja; con `--borrar` las quita.
@@ -1158,6 +1173,8 @@ fn biblioteca(cmd: &BibliotecaCmd, dry: bool) -> Envelope {
             ..
         } => list_pieces(carpeta.as_deref(), *compartida),
         BibliotecaCmd::Revisar { glb, familia } => biblioteca_revisar(glb, familia.as_deref()),
+        BibliotecaCmd::Resolver(args) => assembly::resolve(args),
+        BibliotecaCmd::Arbol(args) => assembly::tree(args),
         BibliotecaCmd::Validar {
             capa: Some(root),
             indexar,
@@ -1440,6 +1457,8 @@ fn command_id(c: &Cmd) -> &'static str {
             BibliotecaCmd::Aplicar { .. } => "biblioteca.aplicar",
             BibliotecaCmd::Cantidades { .. } => "biblioteca.cantidades",
             BibliotecaCmd::Hornear(_) => hornear::CMD,
+            BibliotecaCmd::Resolver(_) => assembly::RESOLVE_CMD,
+            BibliotecaCmd::Arbol(_) => assembly::TREE_CMD,
         },
     }
 }

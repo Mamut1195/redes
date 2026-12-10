@@ -706,3 +706,234 @@ fn the_schema_publishes_the_codes_of_the_layers() {
         assert!(text.contains(c), "{c} missing from esquema");
     }
 }
+
+// F25-04: assemblies resolved down to their base pieces, read only.
+
+/// Writes `manifest` where its identity puts it in the layer `layer` under `dir`; the resolver
+/// reads manifests only, so no model goes with it.
+fn publish(dir: &Path, layer: &str, manifest: &Value) {
+    let mut folder = dir.join(layer);
+    folder.extend(manifest["id"].as_str().unwrap().split('/'));
+    folder.push(manifest["version"].as_str().unwrap());
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("elemento.json"),
+        serde_json::to_string_pretty(manifest).unwrap(),
+    )
+    .unwrap();
+}
+
+/// A valve that holds eight bolts of `bolt_ref`.
+fn assembled_valve(bolt_ref: &str) -> Value {
+    let mut valve = bolt();
+    valve["id"] = json!("valvulas/compuerta-bridada");
+    valve["nivel"] = json!(1);
+    valve.as_object_mut().unwrap().remove("parametros");
+    let instances: Vec<Value> = (0..8)
+        .map(|i| json!({ "pos": [0.01 * f64::from(i), 0.0, 0.2], "giro": [0, 0, 0, 1] }))
+        .collect();
+    valve["componentes"] = json!([{ "parte": "pernos_bonete", "ref": bolt_ref,
+        "parametros": { "rosca": "M16", "largo_mm": 60 }, "cantidad": 8, "instancias": instances }]);
+    valve["conexiones"] = json!([
+        { "nombre": "entrada", "pos": [-0.105, 0, 0], "eje": [-1, 0, 0], "dn_mm": 150, "union": "brida" },
+        { "nombre": "salida", "pos": [0.105, 0, 0], "eje": [1, 0, 0], "dn_mm": 150, "union": "brida" }
+    ]);
+    valve
+}
+
+/// The test room: two valves of the official layer, joined outlet to inlet.
+fn assembled_room() -> Value {
+    let mut room = bolt();
+    room["id"] = json!("salas/camara-prueba");
+    room["nivel"] = json!(2);
+    room.as_object_mut().unwrap().remove("parametros");
+    room["componentes"] = json!([
+        { "parte": "valvula_1", "ref": "oficial/valvulas/compuerta-bridada@1.0", "cantidad": 1,
+          "instancias": [{ "pos": [0, 0, 0], "giro": [0, 0, 0, 1] }] },
+        { "parte": "valvula_2", "ref": "oficial/valvulas/compuerta-bridada@1.0", "cantidad": 1,
+          "instancias": [{ "pos": [1, 0, 0], "giro": [0, 0, 0, 1] }] }
+    ]);
+    room["uniones"] = json!([{ "a": "valvula_1.salida", "b": "valvula_2.entrada" }]);
+    room
+}
+
+/// A folder whose official layer has the bolt at 1.0 and 1.1, the valve (asking the bolt by `@1`
+/// and without layer) and the room.
+fn assembled_layer(name: &str) -> PathBuf {
+    let dir = scratch_dir(name);
+    let mut newer = bolt();
+    newer["version"] = json!("1.1");
+    for manifest in [
+        bolt(),
+        newer,
+        assembled_valve("pernos/hexagonal-iso4017@1"),
+        assembled_room(),
+    ] {
+        publish(&dir, "oficial", &manifest);
+    }
+    dir
+}
+
+#[test]
+fn a_room_resolves_to_the_same_tree_twice_and_nothing_is_written() {
+    let dir = assembled_layer("ensamble-sala");
+    let before = tree(&dir);
+    let args = ["biblioteca", "resolver", "oficial/salas/camara-prueba@1.0"];
+    let (code, first) = run_in_layers(&args, &dir);
+    assert_eq!(code, 0, "{first}");
+    let (_, second) = run_in_layers(&args, &dir);
+    assert_eq!(first["data"], second["data"]);
+    assert_eq!(tree(&dir), before, "resolver writes nothing");
+    let data = &first["data"];
+    assert_eq!(data["instancias_resueltas"], 18, "{data}");
+    assert_eq!(data["instancias_dibujadas"], 18, "{data}");
+    assert_eq!(data["profundidad"], 2);
+    let elements = data["elementos"].as_array().unwrap();
+    let pinned: Vec<&str> = elements
+        .iter()
+        .map(|e| e["referencia"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        pinned,
+        [
+            "oficial/pernos/hexagonal-iso4017@1.1",
+            "oficial/salas/camara-prueba@1.0",
+            "oficial/valvulas/compuerta-bridada@1.0",
+        ]
+    );
+    assert!(
+        elements
+            .iter()
+            .all(|e| e["huella"].as_str().unwrap().len() == 64)
+    );
+    let last = &data["instancias"][17];
+    assert_eq!(last["subpieza"], "pernos_bonete/16", "{last}");
+    assert_eq!(last["ruta"], "valvula_2 1 › pernos_bonete 8");
+    let x = last["pos"][0].as_f64().unwrap();
+    assert!((x - 1.07).abs() < 1e-12, "{last}");
+}
+
+#[test]
+fn the_tree_multiplies_the_quantities_down_to_the_base_pieces() {
+    let dir = assembled_layer("ensamble-arbol");
+    let (code, env) = run_in_layers(&["biblioteca", "arbol", "salas/camara-prueba@1"], &dir);
+    assert_eq!(code, 0, "{env}");
+    let root = &env["data"]["arbol"];
+    assert_eq!(root["elemento"], "oficial/salas/camara-prueba@1.0");
+    let valve = &root["componentes"][1];
+    assert_eq!(valve["parte"], "valvula_2");
+    let bolts = &valve["elemento"]["componentes"][0];
+    assert_eq!(bolts["cantidad"], 8);
+    assert_eq!(bolts["dibujadas"], 8);
+    assert_eq!(
+        bolts["elemento"]["ficha"]["fuente"]["cita"],
+        "ISO 4017:2022, tabla 1 (s, k, e por rosca)"
+    );
+    assert_eq!(bolts["elemento"]["parametros"]["rosca"], "M16");
+    assert_eq!(root["uniones"][0]["b"], "valvula_2.entrada");
+}
+
+#[test]
+fn the_total_quantity_multiplies_down_the_levels() {
+    let dir = assembled_layer("ensamble-total");
+    let mut room = assembled_room();
+    room["componentes"] = json!([{ "parte": "valvulas",
+        "ref": "oficial/valvulas/compuerta-bridada@1.0", "cantidad": 3 }]);
+    room["uniones"] = json!([]);
+    room["id"] = json!("salas/tres");
+    publish(&dir, "oficial", &room);
+    let (code, env) = run_in_layers(&["biblioteca", "arbol", "salas/tres@1.0"], &dir);
+    assert_eq!(code, 0, "{env}");
+    let valves = &env["data"]["arbol"]["componentes"][0];
+    assert_eq!(valves["cantidad_total"], 3);
+    assert_eq!(valves["dibujadas"], 0, "counted, not drawn");
+    let bolts = &valves["elemento"]["componentes"][0];
+    assert_eq!(bolts["cantidad"], 8);
+    assert_eq!(bolts["cantidad_total"], 24);
+    assert_eq!(env["data"]["instancias_resueltas"], 27);
+}
+
+#[test]
+fn a_cycle_a_higher_level_or_a_parameter_out_of_range_is_refused() {
+    let dir = assembled_layer("ensamble-rechazos");
+    // A level-1 valve that holds the level-2 room.
+    let mut cyclic = assembled_valve("oficial/salas/camara-prueba@1.0");
+    cyclic["id"] = json!("valvulas/ciclo");
+    let holder = cyclic["componentes"][0].as_object_mut().unwrap();
+    holder.remove("parametros");
+    holder.remove("instancias");
+    holder.insert("cantidad".into(), json!(1));
+    publish(&dir, "oficial", &cyclic);
+    let (code, env) = run_in_layers(&["biblioteca", "arbol", "valvulas/ciclo@1.0"], &dir);
+    assert_ne!(code, 0, "{env}");
+    assert_eq!(env["ok"], false);
+    assert_eq!(error_code(&env), "E_BIB_REFERENCIA", "{env}");
+    // A room that holds that valve, now of level 2, which holds the room.
+    let mut room = assembled_room();
+    room["id"] = json!("salas/camara-ciclo");
+    room["componentes"] = json!([{ "parte": "v", "ref": "valvulas/ciclo@1.0", "cantidad": 1 }]);
+    room["uniones"] = json!([]);
+    publish(&dir, "oficial", &room);
+    cyclic["nivel"] = json!(2);
+    cyclic["componentes"][0]["ref"] = json!("oficial/salas/camara-ciclo@1.0");
+    publish(&dir, "oficial", &cyclic);
+    let (code, env) = run_in_layers(&["biblioteca", "arbol", "salas/camara-ciclo@1.0"], &dir);
+    assert_ne!(code, 0, "{env}");
+    assert_eq!(error_code(&env), "E_BIB_CICLO", "{env}");
+    let message = env["diagnostics"][0]["message"].as_str().unwrap();
+    assert!(
+        message.contains("valvulas/ciclo") && message.contains("salas/camara-ciclo"),
+        "{message}"
+    );
+
+    std::fs::write(dir.join("p.json"), r#"{"largo_mm": 62}"#).unwrap();
+    let (code, env) = run_in_layers(
+        &[
+            "biblioteca",
+            "resolver",
+            "pernos/hexagonal-iso4017@1.0",
+            "--parametros",
+            "p.json",
+        ],
+        &dir,
+    );
+    assert_ne!(code, 0, "{env}");
+    assert_eq!(error_code(&env), "E_BIB_REFERENCIA", "{env}");
+    assert_eq!(
+        env["diagnostics"][0]["details"]["campo"],
+        "parametros.largo_mm"
+    );
+    let (code, env) = run_in_layers(&["biblioteca", "resolver", "pernos@1.0"], &dir);
+    assert_ne!(code, 0, "{env}");
+    assert_eq!(error_code(&env), "E_BIB_REFERENCIA", "{env}");
+}
+
+#[test]
+fn more_than_a_million_instances_is_refused_before_it_is_built() {
+    let dir = assembled_layer("ensamble-grande");
+    let mut heavy = assembled_room();
+    heavy["id"] = json!("salas/pesada");
+    heavy["componentes"] = json!([{ "parte": "pernos", "ref": "pernos/hexagonal-iso4017@1",
+        "cantidad": 1_000_001 }]);
+    heavy["uniones"] = json!([]);
+    publish(&dir, "oficial", &heavy);
+    let (code, env) = run_in_layers(&["biblioteca", "resolver", "salas/pesada@1.0"], &dir);
+    assert_ne!(code, 0, "{env}");
+    assert_eq!(error_code(&env), "E_BIB_ENSAMBLE_GRANDE", "{env}");
+}
+
+#[test]
+fn the_schema_publishes_the_assembly_commands_and_codes() {
+    let (code, env) = run(&["esquema"], &scratch_dir("ensamble-esquema"));
+    assert_eq!(code, 0, "{env}");
+    let text = env.to_string();
+    for c in [
+        "E_BIB_REFERENCIA",
+        "E_BIB_CICLO",
+        "E_BIB_ENSAMBLE_GRANDE",
+        "biblioteca resolver",
+        "biblioteca arbol",
+    ] {
+        assert!(text.contains(c), "{c} missing from esquema");
+    }
+}

@@ -17,9 +17,8 @@ use super::{
 };
 use crate::base::Fingerprint;
 use crate::error::{ErrorCode, RedesError};
-use crate::library_element::{
-    ElementCheck, MANIFEST_FILE, MAX_MANIFEST_BYTES, check_element, is_identity_part,
-};
+use crate::library_element::{ElementCheck, MANIFEST_FILE, MAX_MANIFEST_BYTES, check_element};
+use crate::library_ref::is_identity_part;
 use crate::sources::Fuentes;
 use crate::storage::Storage;
 
@@ -363,7 +362,7 @@ pub(super) fn read_entry(
 }
 
 /// The bytes of `path` up to `cap`; past it, `E_BIB_ELEMENTO_GRANDE` without reading it whole.
-pub(super) fn read_up_to(
+pub(crate) fn read_up_to(
     sources: &dyn Fuentes,
     path: &Path,
     cap: u64,

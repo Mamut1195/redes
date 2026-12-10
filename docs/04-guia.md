@@ -1891,6 +1891,48 @@ redes biblioteca validar --capa D:\empresa\elementos --indexar
   capa: más lento, mismo resultado. Un `elemento.json` que no se lee al recorrerla avisa
   `W_BIB_ELEMENTO_ILEGIBLE` y queda fuera.
 
+**Ensambles: `resolver` y `arbol` (F25-04, D129).** Un equipo, una sala o una instalación nombra
+sus componentes por referencia (`"ref": "pernos/hexagonal-iso4017@1"`, con `cantidad`,
+`parametros` e `instancias`), y Redes los resuelve en las capas hasta las piezas base. Las dos
+órdenes solo leen manifiestos; no escriben nada ni necesitan proyecto:
+
+```powershell
+redes biblioteca resolver oficial/salas/camara-valvulas@1.0
+redes biblioteca resolver valvulas/compuerta-bridada@1 --parametros p.json --sin-oficial
+redes biblioteca arbol salas/camara-valvulas@1.0
+```
+
+- La referencia es `[capa/]familia/nombre@MAYOR.MENOR`, o `@MAYOR` para la menor más alta de esa
+  mayor. Sin capa gana la más cercana, como en `lista`, y avisa `W_ELEMENTO_SOMBREADO`.
+- `--parametros p.json` es un objeto `{"dn_mm": 150, "pn": 10}` con los parámetros del elemento
+  pedido.
+- `resolver` da `data.elementos`: cada elemento que usa el árbol, con capa, versión exacta, nivel,
+  licencia y huella (BLAKE3 de su `elemento.json`). Es lo que el proyecto fijará (F25-06).
+- `resolver` da también `data.instancias`: cada instancia dibujada con su `subpieza`
+  `<parte>/<índice>`, su `ruta` (`valvula_2 1 › pernos_bonete 8`), su elemento y su `pos` y `giro`
+  en el marco del elemento pedido. El índice corre sobre todo el árbol en el orden de los
+  manifiestos y empieza en 1. El código del nodo se antepone al colocarlo (D114, F25-05). Los
+  giros son cuaterniones `[x, y, z, w]`, y las transformaciones se componen en `f64`.
+- `arbol` da el árbol por niveles: cada componente con su `cantidad` en el padre, su
+  `cantidad_total` en todo el árbol (multiplicada nivel a nivel) y cuántas se dibujan
+  (`dibujadas`). También trae la ficha con su fuente, el despiece propio y las uniones.
+- `data.instancias_resueltas` cuenta por cantidad: un componente sin instancias se cuenta y no se
+  dibuja (D119).
+- `E_BIB_REFERENCIA` sale con el archivo y el campo en `details`. Pasa con:
+  - una referencia mal formada, o un elemento o versión que no está en las capas encendidas;
+  - un componente de nivel mayor que el elemento que lo usa (el mismo nivel vale: una bomba con su
+    motor);
+  - un parámetro que el componente no declara, o fuera de sus `valores` o de su `rango` con su
+    paso. Nunca se ajusta;
+  - una cantidad 0 o distinta del número de instancias, un giro que no es unitario;
+  - una unión `<parte>.<conexión>` que nombra una parte o una conexión que no hay.
+- `validar --elemento` y `importar --elemento` ya rechazan lo que se ve sin abrir otro elemento:
+  referencia mal formada, cantidad, instancias y uniones a una parte que no existe.
+- Un ciclo (A usa B y B usa A) da `E_BIB_CICLO` y nombra los elementos del ciclo.
+- Más de 6 niveles de referencias, o más de 10⁶ instancias resueltas, da `E_BIB_ENSAMBLE_GRANDE`.
+  Las instancias resueltas son la cantidad de cada componente por la de su padre. Se rechaza antes
+  de armar el árbol.
+
 ### 5.8 Paquete portable (F11, F17-10)
 
 `powershell -File scripts\empaquetar.ps1` (`-SinCompilar` para no recompilar) deja en

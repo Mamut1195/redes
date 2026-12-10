@@ -263,6 +263,11 @@ pub mod biblioteca {
         normalizar_glb, revisar, triangulos_de_glb,
     };
     pub use crate::gltf::{Vertice, glb_desde_vertices};
+    pub use crate::library_assembly::{
+        Assembly, AssemblyComponent, AssemblyError, AssemblyNode, ElementKey, MAX_ASSEMBLY_DEPTH,
+        MAX_RESOLVED_INSTANCES, Parameters, PlacedInstance, RouteStep, Transform, UsedElement,
+        resolve_assembly, route_text,
+    };
     pub use crate::library_element::{
         ELEMENT_SCHEMA, ElementCheck, ElementError, ElementWarning, MANIFEST_FILE, WARNING_CODES,
         check_element, triangle_cap,
@@ -278,6 +283,7 @@ pub mod biblioteca {
         SHADOWED_WARNING, STALE_INDEX_WARNING, UNREADABLE_ELEMENT_WARNING,
         WARNING_CODES as LAYER_WARNING_CODES,
     };
+    pub use crate::library_ref::REFERENCE_FORM;
     pub use crate::shared_cleanup::{
         Leftover, SharedSurvey, UnusedPiece, clean_shared, survey_shared,
     };

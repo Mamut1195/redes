@@ -9,8 +9,9 @@
 //!
 //! An element may be hostile (F25-02): the paths it names stay in its folder, it brings only
 //! files of the whitelist, nothing is read past its cap and nothing it brings is run ([`folder`]).
-//! References to other elements (`componentes`, `uniones`) are only read here and resolved from
-//! F25-04 on.
+//! References to other elements (`componentes`, `uniones`) are checked here as far as the manifest
+//! alone tells (`E_BIB_REFERENCIA`); resolving them through the layers is `library_assembly`'s
+//! (F25-04).
 
 mod folder;
 
@@ -24,6 +25,7 @@ use crate::biblioteca::{MeshObject, mesh_objects_within};
 use crate::breakdown::Component;
 use crate::error::{ErrorCode, RedesError};
 use crate::family_key::Family;
+use crate::library_ref::{ElementRef, IDENTITY_PART_MAX_CHARS, REFERENCE_FORM, is_identity_part};
 use crate::model::Dato;
 use crate::sources::Fuentes;
 use crate::user_piece::{NotCounted, Problem, parts_problems, rows_problems};
@@ -36,8 +38,6 @@ pub const MANIFEST_FILE: &str = "elemento.json";
 /// An element is modelled and measured in metres (docs/28 §5.2).
 pub const ELEMENT_UNITS: &str = "m";
 pub const MAX_LEVEL: u8 = 3;
-/// Longest family or name of an identity: deep folders hit Windows' `MAX_PATH` (docs/28 §16).
-pub const IDENTITY_PART_MAX_CHARS: usize = 40;
 /// A connection may stand this far outside the box of its `.glb` before the element is taken to
 /// be in another unit (docs/28 §7).
 pub const CONNECTION_BOX_TOLERANCE_M: f64 = 0.01;
@@ -509,6 +509,93 @@ fn check_fields(element: &ElementManifest, folder: &Path, found: &mut Findings) 
             "una pieza base (nivel 0) no se arma con otros elementos",
         );
     }
+    for (field, text) in component_problems(element) {
+        found.error(ErrorCode::LibraryReference, &field, text);
+    }
+}
+
+/// What is wrong with the components and joins of `element` that shows without opening any other
+/// element, each with its field (F25-04; docs/28 §5.4). Resolving them is `library_assembly`'s.
+pub(crate) fn component_problems(element: &ElementManifest) -> Vec<(String, String)> {
+    let mut problems = Vec::new();
+    for (i, c) in element.components.iter().enumerate() {
+        let field = format!("componentes[{i}]");
+        if ElementRef::parse(&c.reference).is_none() {
+            problems.push((
+                format!("{field}.ref"),
+                format!("«{}» no es {REFERENCE_FORM}", c.reference),
+            ));
+        }
+        if c.quantity == 0 {
+            problems.push((
+                format!("{field}.cantidad"),
+                "0: un componente está al menos una vez".to_string(),
+            ));
+        }
+        let drawn = c.instances.len() as u64;
+        if drawn > 0 && drawn != c.quantity {
+            problems.push((
+                format!("{field}.instancias"),
+                format!(
+                    "{drawn} instancias y cantidad {}: si se dibuja, se dibuja cada una",
+                    c.quantity
+                ),
+            ));
+        }
+        for (j, instance) in c.instances.iter().enumerate() {
+            if let Some(why) = instance_problem(instance) {
+                problems.push((format!("{field}.instancias[{j}]"), why));
+            }
+        }
+    }
+    for (i, join) in element.joins.iter().enumerate() {
+        for (side, end) in [("a", &join.a), ("b", &join.b)] {
+            if let Err(why) = joined_component(element, end) {
+                problems.push((format!("uniones[{i}].{side}"), why));
+            }
+        }
+    }
+    problems
+}
+
+fn instance_problem(instance: &Instance) -> Option<String> {
+    if instance.pos.iter().any(|v| !v.is_finite()) {
+        return Some(format!("posición {:?} no finita", instance.pos));
+    }
+    let length = instance.rotation.iter().map(|v| v * v).sum::<f64>().sqrt();
+    if !length.is_finite() || (length - 1.0).abs() > AXIS_LENGTH_TOLERANCE {
+        return Some(format!(
+            "giro {:?} de largo {length:.4}: se espera un cuaternión unitario [x, y, z, w]",
+            instance.rotation
+        ));
+    }
+    None
+}
+
+/// The component and the connection an end of a join names (`<parte>.<conexión>`): the part must
+/// be exactly one component's.
+pub(crate) fn joined_component<'a>(
+    element: &'a ElementManifest,
+    end: &'a str,
+) -> Result<(usize, &'a str), String> {
+    let Some((part, connection)) = end
+        .split_once('.')
+        .filter(|(p, c)| !p.is_empty() && !c.is_empty() && !c.contains('.'))
+    else {
+        return Err(format!("«{end}» no es <parte>.<conexión>"));
+    };
+    let mut named = element
+        .components
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.part == part);
+    match (named.next(), named.next()) {
+        (Some((i, _)), None) => Ok((i, connection)),
+        (None, _) => Err(format!("«{end}»: ningún componente es la parte «{part}»")),
+        (Some(_), Some(_)) => Err(format!(
+            "«{end}»: hay más de un componente con la parte «{part}»; la unión no sabe cuál"
+        )),
+    }
 }
 
 /// `id` and `version` are the folder's: `<family>/<name>/<MAJOR.MINOR>`.
@@ -554,14 +641,6 @@ fn folder_identity(folder: &Path) -> [String; 3] {
         .collect();
     parts.resize(3, String::new());
     [parts[2].clone(), parts[1].clone(), parts[0].clone()]
-}
-
-pub(crate) fn is_identity_part(text: &str) -> bool {
-    !text.is_empty()
-        && text.chars().count() <= IDENTITY_PART_MAX_CHARS
-        && text
-            .chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
 fn is_version(text: &str) -> bool {

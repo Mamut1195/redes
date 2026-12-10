@@ -439,6 +439,48 @@ fn the_level_family_and_components_hold() {
 }
 
 #[test]
+fn components_and_joins_are_checked_as_far_as_the_manifest_tells() {
+    let mut manifest = valve(json!([]));
+    let at = |pos: Value, giro: Value| json!({ "pos": pos, "giro": giro });
+    manifest["componentes"] = json!([
+        { "parte": "pernos", "ref": "oficial/pernos/hexagonal-iso4017", "cantidad": 2,
+          "instancias": [at(json!([0, 0, 0]), json!([0, 0, 0, 1])),
+                         at(json!([0, 0, 0.1]), json!([0, 0, 0, 2]))] },
+        { "parte": "tuercas", "ref": "tuercas/hexagonal@1", "cantidad": 0 },
+        { "parte": "arandelas", "ref": "arandelas/plana@1.0", "cantidad": 3,
+          "instancias": [at(json!([0, 0, 0]), json!([0, 0, 0, 1]))] },
+        { "parte": "arandelas", "ref": "arandelas/plana@1.0", "cantidad": 1 }
+    ]);
+    manifest["uniones"] = json!([
+        { "a": "pernos.entrada", "b": "bridas.salida" },
+        { "a": "arandelas.entrada", "b": "tuercas" }
+    ]);
+    assert_eq!(
+        error_fields(&check(&manifest), ErrorCode::LibraryReference),
+        [
+            "componentes[0].ref",
+            "componentes[0].instancias[1]",
+            "componentes[1].cantidad",
+            "componentes[2].instancias",
+            "uniones[0].b",
+            "uniones[1].a",
+            "uniones[1].b",
+        ]
+    );
+    manifest["componentes"] = json!([
+        { "parte": "pernos", "ref": "oficial/pernos/hexagonal-iso4017@1", "cantidad": 1,
+          "instancias": [at(json!([0, 0, 0]), json!([0, 0, std::f64::consts::FRAC_1_SQRT_2, std::f64::consts::FRAC_1_SQRT_2]))] },
+        { "parte": "bridas", "ref": "bridas/pn10@1.0", "cantidad": 2 }
+    ]);
+    manifest["uniones"] = json!([{ "a": "pernos.entrada", "b": "bridas.salida" }]);
+    assert!(
+        error_fields(&check(&manifest), ErrorCode::LibraryReference).is_empty(),
+        "{:?}",
+        check(&manifest).errors
+    );
+}
+
+#[test]
 fn a_parameter_has_values_or_a_sound_range() {
     let mut manifest = bolt();
     manifest["parametros"]["largo_mm"]["rango"] = json!([200, 30, 5]);

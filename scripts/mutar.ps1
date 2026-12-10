@@ -8038,7 +8038,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "capas-orden-de-cercania"
-        Archivo = "crates/redes-core/src/library_layers.rs"
+        Archivo = "crates/redes-core/src/library_ref.rs"
         Patron = 'pub const BY_CLOSENESS: \[Layer; 3\] = \[Layer::User, Layer::Company, Layer::Official\];'
         Reemplazo = 'pub const BY_CLOSENESS: [Layer; 3] = [Layer::Official, Layer::Company, Layer::User];'
         Prueba = "library_layers::tests::the_user_shadows_the_official_and_says_so"
@@ -8054,7 +8054,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "version-sin-ceros"
-        Archivo = "crates/redes-core/src/library_layers.rs"
+        Archivo = "crates/redes-core/src/library_ref.rs"
         Patron = 'let leading_zero = text\.len\(\) > 1 && text\.starts_with\(''0''\);'
         Reemplazo = 'let leading_zero = false;'
         Prueba = "library_layers::tests::versions_are_major_minor_compared_as_numbers"
@@ -8123,6 +8123,110 @@ $mutaciones = @(
         Reemplazo = ''
         Prueba = "library_layers::tests::importing_copies_a_valid_element_and_indexes_it"
         Que = "copiar el elemento.json antes que su modelo (F25-03)"
+    },
+    @{
+        Nombre = "ensamble-ciclo"
+        Archivo = "crates/redes-core/src/library_assembly/graph.rs"
+        Patron = 'if let Some\(start\) = path\.iter\(\)\.position\(\|above\| above == key\) \{'
+        Reemplazo = 'if let Some(start) = None::<usize> {'
+        Prueba = "library_assembly::tests::a_cycle_is_refused_naming_its_elements"
+        Que = "no ver un ciclo en el arbol de un ensamble (F25-04, D129)"
+    },
+    @{
+        Nombre = "ensamble-nivel-mayor"
+        Archivo = "crates/redes-core/src/library_assembly/graph.rs"
+        Patron = 'if level > manifest\.level \{'
+        Reemplazo = 'if level > manifest.level.saturating_add(1) {'
+        Prueba = "library_assembly::tests::a_component_of_a_higher_level_is_a_reference_error"
+        Que = "admitir un componente de nivel mayor que su padre (F25-04, D129)"
+    },
+    @{
+        Nombre = "ensamble-nivel-igual"
+        Archivo = "crates/redes-core/src/library_assembly/graph.rs"
+        Patron = 'if level > manifest\.level \{'
+        Reemplazo = 'if level >= manifest.level {'
+        Prueba = "library_assembly::tests::a_component_of_the_same_level_is_admitted"
+        Que = "rechazar un componente del mismo nivel, una bomba con su motor (F25-04)"
+    },
+    @{
+        Nombre = "ensamble-profundidad-al-entrar"
+        Archivo = "crates/redes-core/src/library_assembly/graph.rs"
+        Patron = 'if path\.len\(\) > MAX_ASSEMBLY_DEPTH \{'
+        Reemplazo = 'if path.len() > MAX_ASSEMBLY_DEPTH + 1 {'
+        Prueba = "library_assembly::tests::more_than_six_levels_of_references_is_too_large"
+        Que = "bajar un nivel de mas antes de cortar una cadena honda (F25-04, D129)"
+    },
+    @{
+        Nombre = "ensamble-profundidad-donde-cuelga"
+        Archivo = "crates/redes-core/src/library_assembly/graph.rs"
+        Patron = 'if path\.len\(\) \+ height > MAX_ASSEMBLY_DEPTH \{'
+        Reemplazo = 'if height > MAX_ASSEMBLY_DEPTH {'
+        Prueba = "library_assembly::tests::an_element_read_below_is_measured_again_where_it_hangs"
+        Que = "no medir de nuevo un elemento ya leido donde cuelga (F25-04, D129)"
+    },
+    @{
+        Nombre = "ensamble-instancias-multiplican"
+        Archivo = "crates/redes-core/src/library_assembly/graph.rs"
+        Patron = 'component\.quantity\.saturating_mul\(each\)'
+        Reemplazo = 'component.quantity'
+        Prueba = "library_assembly::tests::more_than_a_million_resolved_instances_is_too_large"
+        Que = "no multiplicar las instancias por la cantidad del padre (F25-04, D129)"
+    },
+    @{
+        Nombre = "ensamble-tope-instancias"
+        Archivo = "crates/redes-core/src/library_assembly/graph.rs"
+        Patron = 'if instances_below > MAX_RESOLVED_INSTANCES \{'
+        Reemplazo = 'if instances_below >= MAX_RESOLVED_INSTANCES {'
+        Prueba = "library_assembly::tests::more_than_a_million_resolved_instances_is_too_large"
+        Que = "rechazar un ensamble de justo 10^6 instancias (F25-04, D129)"
+    },
+    @{
+        Nombre = "ensamble-parametro-paso"
+        Archivo = "crates/redes-core/src/library_assembly.rs"
+        Patron = 'if x < min \|\| x > max \|\| !on_step \{'
+        Reemplazo = 'if x < min || x > max {'
+        Prueba = "library_assembly::tests::a_parameter_out_of_its_values_or_range_is_a_reference_error"
+        Que = "admitir un parametro fuera del paso de su rango (F25-04)"
+    },
+    @{
+        Nombre = "ensamble-parametros-del-componente"
+        Archivo = "crates/redes-core/src/library_assembly.rs"
+        Patron = 'parameter_problems\(child, &component\.parameters\)'
+        Reemplazo = 'parameter_problems(child, &Parameters::new())'
+        Prueba = "library_assembly::tests::a_parameter_out_of_its_values_or_range_is_a_reference_error"
+        Que = "no comprobar los parametros que pide un componente (F25-04)"
+    },
+    @{
+        Nombre = "ensamble-orden-de-giros"
+        Archivo = "crates/redes-core/src/library_assembly/transform.rs"
+        Patron = 'rotation: multiply\(self\.rotation, local\.rotation\),'
+        Reemplazo = 'rotation: multiply(local.rotation, self.rotation),'
+        Prueba = "library_assembly::tests::composing_turns_and_moves_in_order"
+        Que = "componer los giros en el orden contrario (F25-04)"
+    },
+    @{
+        Nombre = "ensamble-subpieza-corrida"
+        Archivo = "crates/redes-core/src/library_assembly.rs"
+        Patron = '\*running \+= 1;'
+        Reemplazo = '*running = j + 1;'
+        Prueba = "library_assembly::tests::a_room_with_two_valves_and_sixteen_bolts_resolves_the_same_twice"
+        Que = "reiniciar el indice de la subpieza en cada componente (F25-04, D114)"
+    },
+    @{
+        Nombre = "ensamble-cantidad-instancias"
+        Archivo = "crates/redes-core/src/library_element.rs"
+        Patron = 'if drawn > 0 && drawn != c\.quantity \{'
+        Reemplazo = 'if drawn > c.quantity {'
+        Prueba = "library_element::tests::components_and_joins_are_checked_as_far_as_the_manifest_tells"
+        Que = "admitir menos instancias que la cantidad de un componente (F25-04)"
+    },
+    @{
+        Nombre = "ensamble-union-parte-repetida"
+        Archivo = "crates/redes-core/src/library_element.rs"
+        Patron = 'match \(named\.next\(\), named\.next\(\)\) \{'
+        Reemplazo = 'match (named.next(), None::<(usize, &ComponentRef)>) {'
+        Prueba = "library_element::tests::components_and_joins_are_checked_as_far_as_the_manifest_tells"
+        Que = "unir una parte que nombran dos componentes (F25-04)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
