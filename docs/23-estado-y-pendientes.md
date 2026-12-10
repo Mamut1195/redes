@@ -23,7 +23,7 @@ Documento de traspaso: qué está hecho, qué falta y por dónde seguir. Las cif
 | Limpieza del 27/11/2026 | Fuera el código muerto (11 funciones; `options`, `as_bool` y `by_category` quedan `#[cfg(test)]`), las 13 claves retiradas sin alias (`RETIRADOS`, `alias()`, `renombrados`: un plan que las use se descarta con «subtipo no existe», docs/20 §4.2), los `.glb`/`.png` sin uso, la copia `docs/demo/ciudad-san-bartolo.redes` y `spike/`. Docs corregidos (F15-11 parte): docs/01, README §Estado, docs/11 (poché, carriles, rayos X), docs/04, `vendor/LEEME.md` (no hay `vendor/parches/`), cifras de F14-01. `indice_al_dia` sigue `pub` y `#[doc(hidden)]`: lo usan las pruebas de integración (`tests/indices.rs`), que no ven `#[cfg(test)]` |
 | Inspector de solo lectura (D12) | Se retiró «Parámetros (en vivo)» (`State::ajustar`, journal `ui.parametro`, que inventaba DN 200): la app no edita el diseño |
 | Producto | plantilla, licencias de modelos, journal con fecha, paquete portable y **release 0.1.0 publicada** |
-| Documentación | 25 documentos (docs/24: propuesta de la norma del usuario, RD-M7b; docs/25: propuesta de la fachada `api` y el canal de comandos, F15-13/14, propuesta del consejo aprobada por el usuario con D46 (el anclaje pasa a ser solo de dibujo, hecho en F15-14e)); los informes antiguos llevan aviso de cifras corregidas |
+| Documentación | 26 documentos (docs/26: spec de la implantación y el recorrido, F23, D96, D97; docs/24: propuesta de la norma del usuario, RD-M7b; docs/25: propuesta de la fachada `api` y el canal de comandos, F15-13/14, propuesta del consejo aprobada por el usuario con D46 (el anclaje pasa a ser solo de dibujo, hecho en F15-14e)); los informes antiguos llevan aviso de cifras corregidas |
 
 ## Lo que falta (por orden de valor)
 
@@ -815,6 +815,8 @@ Pendientes conocidos de F14 (fase cerrada; no bloquean F17):
   guarda para mantener viva la textura de profundidad).
 
 ## Cómo retomar
+
+**Traspaso del 09/12 (F23, solo documentos).** El usuario decidió D96 (cota de implantación en el plan y explanación dibujada, o la discrepancia si falta) y D97 (modo Recorrido en vuelo por rutas de la topología, `redes recorrido`). Spec en [docs/26](26-implantacion-y-recorrido.md), fase F23 en docs/18 (12 tickets, 23,5 días) tras lo que está en curso de F18, F19 y F21; filas «ticket» en docs/02. Antes de empezar, el usuario contesta A11–A16 (docs/22 §Abiertas). Sin código todavía.
 
 **Traspaso del 06/12 (noche).** `main` = 11509b7, **sin subir** (`origin/main` = b11a5c1 del 04/12;
 nada se sube sin «sube»). `cargo test --workspace` en verde: 1118 pruebas, 64 binarios (tras
