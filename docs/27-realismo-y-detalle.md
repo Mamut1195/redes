@@ -305,6 +305,9 @@ las tres caben en lo que ya existe:
    el nivel «primer plano» con la marca ámbar de siempre y **nunca entra en cantidades** (D107): la
    lista de materiales dice «sin dato» para esa pieza (D112).
 
+La pieza propia tiene además una **segunda vía de modelado**, SolidCraft (D122), para ensamblajes
+con tornillería normalizada: ver §9.
+
 Para las plantas, el paso de esquema a armado es una **biblioteca de componentes** en
 `plant_units.py` (baranda, pasarela, escalera, compuerta con vástago, vertedero, tubo de
 interconexión con brida) que las recetas de unidad instancian donde el diseño declara que existen.
@@ -530,3 +533,31 @@ Lo precisan D113–D120 (propuesta de Fable, decididas por el usuario el 09/12):
 
 Tickets: fase 6 (F24-25a, F24-25b, F24-25c, F24-27, F24-28, F24-29) en §6, con sus riesgos; vitrina E
 en §6.1.
+
+### 9.1 SolidCraft, segunda vía para la pieza propia (D122–D126, piloto F24-30)
+
+El usuario aprobó el 09/12 las A33–A37 (ahora D122–D126): SolidCraft 0.60.0 es la segunda vía para
+piezas propias, al lado de Blender (D122); no hay importador STEP en el núcleo (D123); el BOM del CAD
+es fuente de cantidad y no de especificación (D124); no reemplaza las recetas de Blender (D125); la
+skill fija la versión y el `chord` (D126). Pidió «bibliotecas, modelar lo que falta, para un
+detallado 10 de 10».
+
+**Piloto (09/12, `out/piloto-solidcraft/`): pasa como vía de modelado, con dos huecos de entrega.**
+
+- Válvula de compuerta DN 150 PN 10 como ensamblaje: cuerpo, bonete, vástago, volante, dos bridas,
+  dos empaques y, por brida, 8 pernos ISO 4017 M20 × 80, 8 tuercas ISO 4032 y 16 arandelas ISO 7089
+  de la biblioteca de SolidCraft. Cara a cara 210 mm (EN 558-1 serie 14, R+A J013014) y taladrado
+  EN 1092-1 PN 10 (285/240/8 × 22, M20, tabla de wermac.org) con URL; el resto es dibujo y lo dice.
+- `.glb` en metros, determinista (STEP y BOM también): 20 006 triángulos con `chord 0,5`, 35 266 con
+  `0,2`. Unos 10 s y 254 MB de RAM.
+- El BOM pasa al despiece fila a fila, sin reglas (D124); `biblioteca importar` lo da `valido` y
+  `cantidades --grupo despiece` cuenta VL-111 (las arandelas, «—»: ninguna fuente dice que la unión
+  las lleve).
+- **Huecos** (F24-31): el `.glb` no trae `redes_parte` ni anclas (sin ellas, 72 avisos
+  `W_DESPIECE_NO_DECLARADO` y la válvula en la cota de tapa); el piloto los añadió a mano. Y cada
+  perno es una malla propia, sin instancias (D118).
+- **Pernos y unión (D113)**: la válvula aislada lleva sus dos juegos. En una red los cuenta la unión
+  (F24-25b) y la pieza los declara en `no_se_cuenta` o no los dibuja.
+
+Siguientes: F24-31 (entrega sin editar el `.glb`), F24-32 (una planta como prueba de escala), F24-33
+(biblioteca de piezas de red en SolidCraft). Guía: `skills/redes-modelado/references/solidcraft.md`.

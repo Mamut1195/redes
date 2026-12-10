@@ -9,7 +9,8 @@ Redes dibuja cada objeto con una pieza de Blender (D14) y suma su despiece en la
 materiales (D24). Las recetas de `tools/blender/` hornean las piezas de catálogo; esta skill es para
 la pieza que **no tiene receta**: la que el usuario ya modeló, o la que tú modelas por él en Blender
 a partir de su diseño. No hay adaptadores ni scripts (D5): tú sigues estas referencias y la CLI
-comprueba el resultado.
+comprueba el resultado. Para un ensamblaje con tornillería normalizada (válvula o accesorio
+bridado) la segunda vía es SolidCraft (`references/solidcraft.md`, D122).
 
 Una pieza propia sin despiece válido **se dibuja igual**, pero sale en `sin_despiece` con su motivo
 y **no entra** en la lista de materiales. La lista de materiales tiene que ser fiable: más vale un
@@ -63,6 +64,7 @@ para «mejorar» una pieza horneada.
 | Unidades, ejes, objetos, materiales, propiedades personalizadas, anclas y exportación | `references/modelado.md` |
 | El archivo `<pieza>.despiece.json`, qué comprueba `biblioteca importar`, la tolerancia y los avisos | `references/despiece.md` |
 | Ejemplo trabajado: una válvula de compuerta de ejemplo con cuerpo, bridas, volante, pernos sin dato y agua | `references/ejemplo-valvula.md` |
+| Segunda vía: modelar en SolidCraft 0.60.0 un ensamblaje con tornillería normalizada y su BOM (versión y `chord` fijados, del BOM al despiece, bibliotecas) | `references/solidcraft.md` y el guion `references/solidcraft/valvula_compuerta_dn150_pn10.json` |
 
 El ejemplo está versionado en `crates/redes-cli/tests/fixtures/pieza_propia/` (`.glb`, `.despiece.json` y el
 guion de Blender que lo genera, solo como fixture de prueba) y la prueba
