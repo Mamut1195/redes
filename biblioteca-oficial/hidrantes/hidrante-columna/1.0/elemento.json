@@ -1,0 +1,62 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "hidrantes/hidrante-columna",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Hidrante de columna",
+  "familia_redes": "agua.hidrante",
+  "subtipo": "columna",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_hydrant.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_hydrant (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/fittings/c67ed920fbde83fdd16a6fa2ee17bb2b.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "zapata_y_tubo",
+      "descripcion": "codo de pie (zapata) y tubo enterrado",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_hydrant.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "columna",
+      "descripcion": "columna con sus bocas",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_hydrant.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "tapas",
+      "descripcion": "tapas de las bocas",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_hydrant.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "cuadradillo",
+      "descripcion": "cuadradillo de maniobra",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_hydrant.receta.json, D16); la del modelo de muestra no se cuenta"
+    }
+  ],
+  "triangulos": 1612
+}

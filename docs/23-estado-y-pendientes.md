@@ -819,6 +819,20 @@ Pendientes conocidos de F14 (fase cerrada; no bloquean F17):
 
 ## Cómo retomar
 
+**Traspaso del 10/12 (F25-12 hecho).** Las 36 recetas son la capa oficial de la biblioteca:
+- `biblioteca-oficial/<familia>/<nombre>/1.0/`, una por receta, con `indice.json` al día. Nivel 0 el tubo y los accesorios; nivel 1 el resto (válvulas, hidrante, pozo, captación, cámaras, descarga, Parshall, alcantarilla, caseta, tanque, desinfección, laguna y las catorce `plantas/<unidad>-obra-civil`). CC-BY-4.0, autor Redes.
+- `fuente/` lleva la receta, su guion, `redes_bake.py` y sus módulos, byte a byte iguales a `tools/blender`. `tools/blender` sigue siendo donde se escriben: cambiar una receta exige publicar otra versión de su elemento, y `redes-core/tests/biblioteca_oficial.rs` lo vigila (también que cada `modelo.glb` sea un piloto de su receta, sin avisos y con el índice al día).
+- El modelo es un piloto versionado (git guarda el blob una vez). Cinco recetas no tenían piloto: se hornearon en `tools/blender/piloto/oficial/` (reducción, ventosa, adaptador brida–espiga, junta de desmontaje y alcantarilla vial).
+- Ficha de dibujo (`se_cuenta: false`, cita de la receta y del piloto) y despiece sin cantidades: la muestra no se cuenta; en un proyecto se hornea con el plan. Las partidas `m`/`m2` de una receta no entran (el contrato de filas solo admite `m3` y `u`). Conexiones desde las anclas del piloto con el DN del piloto; uniones: espiga/campana, campana, brida, brida/espiga y `pasamuro` (valor nuevo de `union`) en obra civil; la purga, la ventosa y el hidrante sin conexiones porque su receta no dibuja la unión; las anclas que caen bajo la losa, fuera de la caja del modelo (entrada y salida de la desinfección, salida del tanque), tampoco son conexión.
+- `hornear --receta X`: `--recetas` → capa oficial (`layer_recipes`) → `tools/blender` junto al programa; `--catalogo` sin `--receta` usa la oficial. Blender corre una copia de los archivos (`LoadedRecipe::run_files` en `horneado/lote-<pid>/`, que se borra): la capa no gana `__pycache__` y las claves no cambian (la cadena demo cuenta igual).
+- `biblioteca validar … --estricto`: avisos sin errores dan `E_BIB_ESTRICTO` y `--indexar` no escribe. El CI lo corre sobre `biblioteca-oficial` tras el release.
+- `biblioteca importar --glb X --familia F --capa usuario|empresa --licencia L [--nivel 0|1]`: la pieza propia entra como elemento (modelo sin normalizar, despiece, `apoyo`, ficha de dibujo, sin conexiones), escrito al lado del `.glb` y borrado tras importarlo. Sin `--capa`, el camino de F20-15 a la biblioteca del proyecto sigue (lo necesita `biblioteca aplicar` hasta `asignar_elemento`).
+- `empaquetar.ps1` copia `biblioteca-oficial` como `biblioteca/`.
+
+Decisiones menores (docs/28 §13.1): variante de muestra en vez de variantes por DN; sin `parametros` en el manifiesto (los declara la receta); `pasamuro`; sin conexiones donde la receta no dibuja la unión; `--nivel` 1 por omisión al importar un `.glb` suelto.
+
+Queda: comparar una menor con la anterior (D140); que F25-05/F25-06 coloquen y fijen estos elementos y generen la variante desde `origen.fuente` (§8.3); F25-13 (válvula SolidCraft).
+
 **Traspaso del 10/12 (F25-04 hecho).** Los ensambles ya se resuelven hasta las piezas base. Módulo `library_assembly` en `redes-core`:
 - `resolve_assembly(fuentes, library, referencia, parámetros)` hace dos pasos. El primero (`graph.rs`) lee cada elemento una vez, en profundidad: resuelve sus referencias en las capas y detecta ciclos por la pila. También comprueba el nivel de cada componente (≤ el del padre), las uniones contra las conexiones del componente, la altura (≤ 6) y las instancias de debajo (≤ 10⁶, por cantidad y con aritmética saturada). Todo eso antes de armar nada.
 - El segundo paso arma `AssemblyNode` por `(elemento, parámetros)`, compartidos con `Arc`, y comprueba cada parámetro contra lo que declara el componente (valores o rango con paso; nunca se ajusta).

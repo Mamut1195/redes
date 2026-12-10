@@ -39,6 +39,10 @@ jobs:
       - name: Release
         run: cargo build --release -p redes-app -p redes-cli
 
+      # F25-12: la capa oficial de la biblioteca entra en el paquete sin un solo aviso.
+      - name: Capa oficial (estricta)
+        run: ./target/release/redes.exe biblioteca validar --capa biblioteca-oficial --estricto
+
       # F14-10: la red sintética de 20k tramos con los umbrales de release (tests/banco.rs).
       # Reutiliza la biblioteca recién compilada en release: solo enlaza el binario de pruebas.
       - name: Banco (20k tramos, release)

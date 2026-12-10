@@ -1,0 +1,31 @@
+{
+  "schema": "redes.receta/1",
+  "familia": "comun.lecho_secado",
+  "subtipo": "arena_grava",
+  "modulos": ["plant_units.py"],
+  "parametros": {
+    "length_m": { "desde": "atributo", "clave": "largo", "unidad": "m" },
+    "width_m": { "desde": "atributo", "clave": "ancho", "unidad": "m" },
+    "wall_height_m": { "desde": "atributo", "clave": "altura_muro", "unidad": "m" },
+    "cell_count": { "desde": "atributo", "clave": "numero_celdas" },
+    "sand_depth_m": { "desde": "atributo", "clave": "espesor_arena", "unidad": "m" },
+    "gravel_depth_m": { "desde": "atributo", "clave": "espesor_grava", "unidad": "m" },
+    "drain_dn_mm": { "desde": "atributo", "clave": "diametro_dren", "unidad": "mm" },
+    "wall_thickness_m": { "desde": "atributo", "clave": "espesor_pared", "unidad": "m" },
+    "body_material": { "desde": "atributo", "clave": "material" },
+    "connections": { "desde": "conexiones" },
+    "origins": { "desde": "origenes" },
+    "floor_thickness_m": { "desde": "forma", "valor": 0.2, "unidad": "m", "sin_fuente": true },
+    "gravel_material": { "desde": "forma", "valor": "grava", "fuente": "RAS 2000 Título E (Colombia), E.4.10.7.3, p. E.114, y RNE OS.090 (Perú), 5.9.6.5, pp. 64–65: capas de arena sobre grava" },
+    "sand_material": { "desde": "forma", "valor": "arena", "fuente": "RAS 2000 Título E (Colombia), E.4.10.7.3, p. E.114, y RNE OS.090 (Perú), 5.9.6.5, pp. 64–65: capas de arena sobre grava" },
+    "drain_material": { "desde": "sin_dato" },
+    "segments": { "desde": "forma", "valor": 16, "dibujo": true }
+  },
+  "despiece": {
+    "losa_fondo": {"medida": "volumen", "descripcion": "losa de fondo", "fuente": ["diseño", "receta"], "forma": ["floor_thickness_m"]},
+    "muros": {"medida": "volumen", "descripcion": "muros perimetrales y divisorios", "fuente": ["diseño"]},
+    "grava": {"medida": "volumen", "descripcion": "capa de grava", "fuente": ["diseño"]},
+    "arena": {"medida": "volumen", "descripcion": "capa de arena", "fuente": ["diseño"]},
+    "drenes": {"medida": "piezas", "descripcion": "tubos de drenaje (uno por celda)", "fuente": ["diseño"]}
+  }
+}

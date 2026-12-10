@@ -1,0 +1,103 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "accesorios/tee",
+  "version": "1.0",
+  "nivel": 0,
+  "nombre": "Tee de embocaduras",
+  "familia_redes": "comun.accesorio",
+  "subtipo": "tee",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_tee.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_tee (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/fittings/3cedd703bd538caf680a3ca32f2da46c.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "boca_1",
+      "pos": [
+        -0.18,
+        0.0,
+        0.1
+      ],
+      "eje": [
+        -0.995307,
+        -0.096766,
+        0.0
+      ],
+      "dn_mm": 200,
+      "union": "campana"
+    },
+    {
+      "nombre": "boca_2",
+      "pos": [
+        0.18,
+        0.0,
+        0.1
+      ],
+      "eje": [
+        0.995307,
+        -0.096766,
+        0.0
+      ],
+      "dn_mm": 200,
+      "union": "campana"
+    },
+    {
+      "nombre": "boca_3",
+      "pos": [
+        0.0,
+        0.18,
+        0.1
+      ],
+      "eje": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "dn_mm": 100,
+      "union": "campana"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "cuerpo",
+      "descripcion": "tee",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_tee.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "empaques",
+      "descripcion": "anillos o empaques de las bocas",
+      "unidad": "u",
+      "motivo": "la receta no lee la junta de cada boca: el número de empaques no consta"
+    }
+  ],
+  "no_se_cuenta": [
+    {
+      "componente": "embocaduras",
+      "motivo": "van con el cuerpo de la tee"
+    }
+  ],
+  "triangulos": 480
+}

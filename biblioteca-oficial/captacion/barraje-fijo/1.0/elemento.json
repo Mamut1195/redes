@@ -1,0 +1,73 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "captacion/barraje-fijo",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Bocatoma de barraje fijo",
+  "familia_redes": "agua.bocatoma",
+  "subtipo": "barraje_fijo",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_intake_weir.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_intake_weir (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/intake/e176c8991030beb37155f6f573464dfe.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "salida",
+      "pos": [
+        -1.9,
+        -6.1,
+        1.6
+      ],
+      "eje": [
+        -0.393386,
+        -0.919373,
+        0.0
+      ],
+      "dn_mm": 200,
+      "union": "pasamuro"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.6
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "azud",
+      "descripcion": "azud (barraje) con su zampeado",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_intake_weir.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "muros",
+      "descripcion": "muros de encauzamiento",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_intake_weir.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "toma",
+      "descripcion": "caja de toma tras la ventana",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_intake_weir.receta.json, D16); la del modelo de muestra no se cuenta"
+    }
+  ],
+  "triangulos": 136
+}

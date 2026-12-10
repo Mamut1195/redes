@@ -1,0 +1,163 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "pozos/pozo-inspeccion",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Pozo de inspección",
+  "familia_redes": "saneamiento.pozo",
+  "subtipo": "inspeccion",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_manhole.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_manhole (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/dc8c756dacdb275ffc9dd357d5475aa6.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "entrada_1",
+      "pos": [
+        -0.739,
+        0.13,
+        0.5
+      ],
+      "eje": [
+        -0.984808,
+        0.173648,
+        0.0
+      ],
+      "dn_mm": 200,
+      "union": "pasamuro"
+    },
+    {
+      "nombre": "entrada_2",
+      "pos": [
+        -0.065,
+        0.747,
+        0.65
+      ],
+      "eje": [
+        -0.087156,
+        0.996195,
+        0.0
+      ],
+      "dn_mm": 160,
+      "union": "pasamuro"
+    },
+    {
+      "nombre": "salida",
+      "pos": [
+        0.739,
+        -0.13,
+        0.2
+      ],
+      "eje": [
+        0.984808,
+        -0.173648,
+        0.0
+      ],
+      "dn_mm": 250,
+      "union": "pasamuro"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.2
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_manhole.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "cuerpo",
+      "descripcion": "cuerpo del pozo de una pieza (fuste)",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_manhole.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "cono",
+      "descripcion": "cono de reducción",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_manhole.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "base_prefabricada",
+      "descripcion": "base prefabricada con arranque del fuste",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_manhole.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "anillos",
+      "descripcion": "anillos prefabricados",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_manhole.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "cono_prefabricado",
+      "descripcion": "cono prefabricado",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_manhole.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "ajuste",
+      "descripcion": "módulo de ajuste prefabricado",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_manhole.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "losa_superior",
+      "descripcion": "losa superior (de reparto alrededor de la boca, o cierre del pozo sin cono)",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_manhole.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "banqueta",
+      "descripcion": "banqueta con cañuelas",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_manhole.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "escalones",
+      "descripcion": "escalones de acceso",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_manhole.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "junta_conexion",
+      "descripcion": "junta tubo–pozo (una por tubo, se cuenta y no se dibuja)",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_manhole.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "marco",
+      "descripcion": "marco de la tapa",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_manhole.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "tapa",
+      "descripcion": "tapa",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_manhole.receta.json, D16); la del modelo de muestra no se cuenta"
+    }
+  ],
+  "triangulos": 5624
+}

@@ -1,0 +1,33 @@
+{
+  "schema": "redes.receta/1",
+  "familia": "agua.valvula",
+  "subtipo": "aire",
+  "modulos": ["redes_mallas.py"],
+  "colocacion": "puertos",
+  "parametros": {
+    "origins": { "desde": "origenes" },
+    "dn_mm": { "desde": "atributo", "clave": "diametro_nominal", "unidad": "mm" },
+    "material": { "desde": "atributo", "clave": "material" },
+    "ports": {
+      "desde": "puertos",
+      "por_subtipo": { "aire": 2 },
+      "paso_angulo_deg": 1.0, "recto": true,
+      "con_dn": true
+    },
+    "saddle_od_main": { "desde": "forma", "valor": 1.25, "sin_fuente": true },
+    "saddle_length_dn": { "desde": "forma", "valor": 1.6, "sin_fuente": true },
+    "saddle_material": { "desde": "forma", "valor": "hierro_ductil", "fuente": "Sertubi, Catálogo de abastecimiento (España), p. 10: collarín de fundición dúctil" },
+    "riser_m": { "desde": "forma", "valor": 0.08, "unidad": "m", "sin_fuente": true },
+    "flange_od_dn": { "desde": "forma", "valor": 1.8, "sin_fuente": true },
+    "flange_thickness_m": { "desde": "forma", "valor": 0.025, "unidad": "m", "sin_fuente": true },
+    "body_od_dn": { "desde": "forma", "valor": 1.6, "sin_fuente": true },
+    "body_height_dn": { "desde": "forma", "valor": 2.2, "sin_fuente": true },
+    "segments": { "desde": "forma", "valor": 32, "dibujo": true }
+  },
+  "despiece": {
+    "collarin": {"medida": "piezas", "descripcion": "collarín de derivación", "fuente": ["diseño", "receta"], "forma": ["saddle_od_main", "saddle_length_dn", "saddle_material"]},
+    "cuerpo": {"medida": "piezas", "descripcion": "ventosa (cuerpo y brida)", "fuente": ["diseño"]},
+    "pernos": {"medida": "sin_dato", "unidad": "u", "descripcion": "pernos de la brida", "dn_de": "dn_mm", "motivo": "el número y el diámetro de los pernos son del catálogo de bridas, que el proyecto no trae"},
+    "empaques": {"medida": "sin_dato", "unidad": "u", "descripcion": "empaque de la brida", "dn_de": "dn_mm", "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"}
+  }
+}

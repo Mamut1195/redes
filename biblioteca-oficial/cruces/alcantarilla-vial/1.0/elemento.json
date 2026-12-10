@@ -1,0 +1,56 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "cruces/alcantarilla-vial",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Alcantarilla vial con sus cabezales",
+  "familia_redes": "comun.cruce",
+  "subtipo": "alcantarilla_vial",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_road_culvert.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_road_culvert (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/oficial/49379b872bfa16c8f3ee2d8db37b6da0.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "barril",
+      "descripcion": "barril de la alcantarilla",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_road_culvert.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "cabezales",
+      "descripcion": "cabezales de entrada y salida",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_road_culvert.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "aleros",
+      "descripcion": "aleros",
+      "unidad": "m3",
+      "motivo": "el diseño no da los aleros"
+    }
+  ],
+  "triangulos": 352
+}

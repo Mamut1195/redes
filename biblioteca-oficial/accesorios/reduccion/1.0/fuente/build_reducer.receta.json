@@ -1,0 +1,29 @@
+{
+  "schema": "redes.receta/1",
+  "familia": "comun.accesorio",
+  "subtipo": "reduccion",
+  "modulos": ["redes_mallas.py"],
+  "colocacion": "puertos",
+  "parametros": {
+    "origins": { "desde": "origenes" },
+    "dn_mm": { "desde": "atributo", "clave": "diametro_nominal", "unidad": "mm" },
+    "outlet_dn_mm": { "desde": "atributo", "clave": "dn_salida", "unidad": "mm" },
+    "material": { "desde": "atributo", "clave": "material" },
+    "ports": { "desde": "puertos", "por_subtipo": { "reduccion": 2 }, "paso_angulo_deg": 1.0, "recto": true },
+    "insertion_m": {
+      "desde": "catalogo", "campo": "insercion_mm", "unidad": "m",
+      "sin_catalogo": { "desde": "sin_dato" },
+      "si_no_publica": { "desde": "sin_dato" }
+    },
+    "specification": { "desde": "especificacion" },
+    "body_od_dn": { "desde": "forma", "valor": 1.2, "sin_fuente": true },
+    "socket_od_dn": { "desde": "forma", "valor": 1.45, "sin_fuente": true },
+    "socket_length_dn": { "desde": "forma", "valor": 0.6, "sin_fuente": true },
+    "cone_length_per_step": { "desde": "forma", "valor": 1.5, "sin_fuente": true },
+    "segments": { "desde": "forma", "valor": 24, "dibujo": true }
+  },
+  "despiece": {
+    "cuerpo": {"medida": "piezas", "descripcion": "reducción", "fuente": ["diseño"]},
+    "empaques": {"medida": "sin_dato", "unidad": "u", "descripcion": "anillos o empaques de las bocas", "dn_de": "dn_mm", "motivo": "la receta no lee la junta de cada boca: el número de empaques no consta"}
+  }
+}

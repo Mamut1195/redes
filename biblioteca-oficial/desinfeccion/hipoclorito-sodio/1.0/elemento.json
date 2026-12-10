@@ -1,0 +1,56 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "desinfeccion/hipoclorito-sodio",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Desinfección con hipoclorito de sodio",
+  "familia_redes": "agua.desinfeccion",
+  "subtipo": "hipoclorito_sodio",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_disinfection.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_disinfection (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/chain/6b91cd9e49dc42352ea93101bfd51c91.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "losa",
+      "descripcion": "losa de apoyo",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_disinfection.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "tanque",
+      "descripcion": "tanque de solución",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_disinfection.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "bombas",
+      "descripcion": "bombas dosificadoras (forma genérica, sin ficha del fabricante)",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_disinfection.receta.json, D16); la del modelo de muestra no se cuenta"
+    }
+  ],
+  "triangulos": 164
+}

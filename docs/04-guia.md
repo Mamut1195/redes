@@ -1890,6 +1890,28 @@ redes biblioteca validar --capa D:\empresa\elementos --indexar
   que no cuadra con las carpetas o no se lee avisa `W_BIB_INDICE_DESACTUALIZADO` y Redes recorre la
   capa: más lento, mismo resultado. Un `elemento.json` que no se lee al recorrerla avisa
   `W_BIB_ELEMENTO_ILEGIBLE` y queda fuera.
+- `validar --elemento|--capa … --estricto` falla también con avisos: sin errores pero con algún
+  `W_*` sale `E_BIB_ESTRICTO` (salida 1) y `--indexar` no escribe. Así valida el CI la capa oficial.
+
+**La capa oficial (F25-12, D128, D141).** Trae las 36 recetas de Blender como elementos de nivel 0
+(tubo y accesorios) y 1 (válvulas, hidrante, pozo, obras de captación y unidades de planta), con
+licencia CC-BY-4.0, la receta en `fuente/` y un modelo de muestra. La muestra no se cuenta (ficha de
+dibujo): en un proyecto la pieza se hornea con los datos del plan como siempre.
+
+```powershell
+redes biblioteca lista --capa oficial
+redes biblioteca validar --capa biblioteca-oficial --estricto
+redes -p cadena.redes biblioteca hornear --receta build_elbow     # la toma de la capa oficial
+redes biblioteca importar --glb mi_valvula.glb --familia agua.valvula --capa usuario --licencia CC-BY-4.0
+```
+
+- `hornear --receta X` busca la receta por nombre en `--recetas`, después en la capa oficial y por
+  último en `tools\blender\` junto a `redes.exe`; las claves son las mismas en los tres sitios.
+  Blender corre una copia de la receta: la capa oficial nunca se escribe.
+- `importar --glb … --capa usuario|empresa` deja una pieza propia (F20-15) como elemento de esa capa:
+  el `.glb` tal cual, su `<pieza>.despiece.json`, el `apoyo` de su ancla `solera`, la licencia
+  (obligatoria) y `--nivel 0|1` (1 por omisión). Sin `--capa` sigue entrando en la biblioteca del
+  proyecto, para `biblioteca aplicar`.
 
 **Ensambles: `resolver` y `arbol` (F25-04, D129).** Un equipo, una sala o una instalación nombra
 sus componentes por referencia (`"ref": "pernos/hexagonal-iso4017@1"`, con `cantidad`,

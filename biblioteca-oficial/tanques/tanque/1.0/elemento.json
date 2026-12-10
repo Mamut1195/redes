@@ -1,0 +1,115 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "tanques/tanque",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Tanque de almacenamiento",
+  "familia_redes": "agua.tanque",
+  "subtipo": "apoyado_cilindrico",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_tank.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_tank (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/chain/fa8d473fb20b821ec5672205a45460b4.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "entrada",
+      "pos": [
+        5.205,
+        0.685,
+        4.05
+      ],
+      "eje": [
+        0.988111,
+        0.153744,
+        0.0
+      ],
+      "dn_mm": 250,
+      "union": "pasamuro"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.25
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_tank.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "muro",
+      "descripcion": "muro cilíndrico",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_tank.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "cubierta",
+      "descripcion": "losa de cubierta",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_tank.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "escalera",
+      "descripcion": "escalera exterior",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_tank.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "brocal",
+      "descripcion": "brocal de la tapa de acceso",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_tank.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "tapa_acceso",
+      "descripcion": "tapa de acceso",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_tank.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "ventilacion",
+      "descripcion": "tubo de ventilación",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_tank.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "rebose",
+      "descripcion": "tubo de rebose",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_tank.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "desague",
+      "descripcion": "tubo de desagüe o limpia",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_tank.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "indicador_nivel",
+      "descripcion": "indicador de nivel (se cuenta, no se dibuja)",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_tank.receta.json, D16); la del modelo de muestra no se cuenta"
+    }
+  ],
+  "triangulos": 1972
+}

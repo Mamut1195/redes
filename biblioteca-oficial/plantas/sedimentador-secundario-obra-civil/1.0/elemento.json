@@ -1,0 +1,112 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "plantas/sedimentador-secundario-obra-civil",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Sedimentador secundario circular (obra civil)",
+  "familia_redes": "saneamiento.sedimentador",
+  "subtipo": "secundario",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_plant_clarifier.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_plant_clarifier (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/plant/674f4e253aa7f53ced750d8df01dd154.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "entrada",
+      "pos": [
+        -4.8,
+        0.0,
+        2.7
+      ],
+      "eje": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 250,
+      "union": "pasamuro"
+    },
+    {
+      "nombre": "salida",
+      "pos": [
+        4.8,
+        0.0,
+        2.5
+      ],
+      "eje": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 300,
+      "union": "pasamuro"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.3
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo con su pendiente al pozo de lodos",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_clarifier.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "muros",
+      "descripcion": "muro perimetral",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_clarifier.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "columna",
+      "descripcion": "columna central",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_clarifier.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "canaleta",
+      "descripcion": "canaleta perimetral de recolección",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_clarifier.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "campana",
+      "descripcion": "campana de alimentación",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_clarifier.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "puente",
+      "descripcion": "puente (pasarela)",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_clarifier.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "purga",
+      "descripcion": "tubo de purga de lodos",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_clarifier.receta.json, D16); la del modelo de muestra no se cuenta"
+    }
+  ],
+  "triangulos": 2124
+}

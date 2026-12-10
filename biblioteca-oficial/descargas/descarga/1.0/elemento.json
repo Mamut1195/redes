@@ -1,0 +1,78 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "descargas/descarga",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Descarga o emisario",
+  "familia_redes": "saneamiento.descarga",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_outfall.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_outfall (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/chain/7a7048ff2d45c2376800e32e92c3fc20.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "entrada",
+      "pos": [
+        0.233,
+        -0.09,
+        0.0
+      ],
+      "eje": [
+        0.933346,
+        -0.358979,
+        0.0
+      ],
+      "dn_mm": 300,
+      "union": "pasamuro"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "cabezal",
+      "descripcion": "muro de cabeza con la boca del tubo",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_outfall.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "zampeado",
+      "descripcion": "zampeado (losa de salida)",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_outfall.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "aleros",
+      "descripcion": "aleros",
+      "unidad": "m3",
+      "motivo": "el diseño no da los aleros"
+    },
+    {
+      "componente": "proteccion_cauce",
+      "descripcion": "protección del cauce (enrocado)",
+      "unidad": "m3",
+      "motivo": "el diseño no da la protección del cauce"
+    }
+  ],
+  "triangulos": 60
+}

@@ -64,7 +64,9 @@ const SOURCE_KINDS: &[&str] = &[
 ];
 /// A sheet drawn, not sourced: it never adds up (D112 b).
 const DRAWING_SOURCE: &str = "dibujo";
-const JOINT_KINDS: &[&str] = &["brida", "espiga", "campana", "rosca", "soldada"];
+/// `pasamuro`: the pipe goes through a wall of civil works (a manhole, a tank, a plant unit), as
+/// the official recipes draw it (F25-12).
+const JOINT_KINDS: &[&str] = &["brida", "espiga", "campana", "rosca", "soldada", "pasamuro"];
 
 const REQUIRED_FIELDS: &[&str] = &[
     "schema",

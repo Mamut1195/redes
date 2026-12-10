@@ -1,0 +1,127 @@
+{
+  "schema": "redes.receta/1",
+  "familia": "saneamiento.tuberia",
+  "otras_familias": ["agua.tuberia"],
+  "parametros": {
+    "dn_mm": { "desde": "dn", "unidad": "mm" },
+    "outside_diameter_m": {
+      "desde": "catalogo", "campo": "diametro_exterior_mm", "unidad": "m",
+      "sin_catalogo": { "desde": "sin_dato" },
+      "si_no_publica": { "desde": "sin_dato" }
+    },
+    "inner_diameter_m": {
+      "desde": "catalogo", "campo": "diametro_interior_mm", "unidad": "m",
+      "sin_catalogo": { "desde": "diametro_interior_o_dn", "unidad": "m" },
+      "si_no_publica": { "desde": "sin_dato" }
+    },
+    "wall_thickness_m": {
+      "desde": "catalogo", "campo": "espesor_mm", "unidad": "m",
+      "sin_catalogo": { "desde": "atributo", "clave": "espesor_pared", "unidad": "m" },
+      "si_no_publica": { "desde": "atributo", "clave": "espesor_pared", "unidad": "m" }
+    },
+    "pipe_material": { "desde": "atributo", "clave": "material" },
+    "system": { "desde": "sistema" },
+    "segment_length_m": {
+      "desde": "catalogo", "campo": "longitud_m", "unidad": "m",
+      "sin_catalogo": {
+        "desde": "forma",
+        "unidad": "m",
+        "valor": {
+          "pvc": 6.0,
+          "pead": 12.0,
+          "hierro_ductil": 6.0,
+          "fundicion": 6.0,
+          "acero": 12.0,
+          "asbesto_cemento": 5.0,
+          "hormigon": 2.44,
+          "prfv": 6.0,
+          "gres": 2.0,
+          "otro": 6.0
+        },
+        "tabla_por": "material",
+        "sin_fuente_en": ["pead", "fundicion", "asbesto_cemento", "gres", "otro"],
+        "fuente_en": {
+          "pvc": "Plastigama Wavin, ficha Presión E/C (Ecuador, 2021), p. 2: tubo de 6 m más la campana",
+          "hierro_ductil": "Sertubi, Catálogo de abastecimiento (España), p. 4: tubo K9 de 6 m",
+          "acero": "EMCALI NDC-PM-DA-046 (Colombia, V2.0), p. 9: tubos de 6, 9 y 12 m",
+          "hormigon": "Concretec, ficha ES-CC-1032 tubos ASTM C76M (rev. 5.0, 2016), p. 2: longitud útil L = 2,44 m",
+          "prfv": "Flowtite, características técnicas (ES), p. 17: tubos de 6 o 12 m; menores de DN 300 solo de 6 m"
+        }
+      },
+      "si_no_publica": {
+        "desde": "forma",
+        "unidad": "m",
+        "valor": {
+          "pvc": 6.0,
+          "pead": 12.0,
+          "hierro_ductil": 6.0,
+          "fundicion": 6.0,
+          "acero": 12.0,
+          "asbesto_cemento": 5.0,
+          "hormigon": 2.44,
+          "prfv": 6.0,
+          "gres": 2.0,
+          "otro": 6.0
+        },
+        "tabla_por": "material",
+        "sin_fuente_en": ["pead", "fundicion", "asbesto_cemento", "gres", "otro"],
+        "fuente_en": {
+          "pvc": "Plastigama Wavin, ficha Presión E/C (Ecuador, 2021), p. 2: tubo de 6 m más la campana",
+          "hierro_ductil": "Sertubi, Catálogo de abastecimiento (España), p. 4: tubo K9 de 6 m",
+          "acero": "EMCALI NDC-PM-DA-046 (Colombia, V2.0), p. 9: tubos de 6, 9 y 12 m",
+          "hormigon": "Concretec, ficha ES-CC-1032 tubos ASTM C76M (rev. 5.0, 2016), p. 2: longitud útil L = 2,44 m",
+          "prfv": "Flowtite, características técnicas (ES), p. 17: tubos de 6 o 12 m; menores de DN 300 solo de 6 m"
+        }
+      }
+    },
+    "joint_type": {
+      "desde": "catalogo", "campo": "junta",
+      "valores": ["elastomerica", "cementada", "termofusion", "electrofusion", "mecanica", "brida"],
+      "sin_catalogo": {
+        "desde": "forma",
+        "valor": { "pead": "termofusion", "pvc": "campana_espiga", "otro": "campana_espiga" },
+        "tabla_por": "material",
+        "sin_fuente_en": ["otro"],
+        "fuente_en": {
+          "pead": "Amanco Wavin, hoja técnica Tubería PEAD (México, 2024), p. 4: unión por termofusión",
+          "pvc": "Plastigama Wavin, ficha Presión E/C (Ecuador, 2021), p. 2: espigo y campana"
+        }
+      },
+      "si_no_publica": {
+        "desde": "forma",
+        "valor": { "pead": "termofusion", "pvc": "campana_espiga", "otro": "campana_espiga" },
+        "tabla_por": "material",
+        "sin_fuente_en": ["otro"],
+        "fuente_en": {
+          "pead": "Amanco Wavin, hoja técnica Tubería PEAD (México, 2024), p. 4: unión por termofusión",
+          "pvc": "Plastigama Wavin, ficha Presión E/C (Ecuador, 2021), p. 2: espigo y campana"
+        }
+      }
+    },
+    "specification": { "desde": "especificacion" },
+    "socket_depth_ratio": { "desde": "forma", "valor": 0.5, "sin_fuente": true },
+    "socket_depth_min_m": { "desde": "forma", "valor": 0.08, "unidad": "m", "sin_fuente": true },
+    "socket_clearance_m": { "desde": "forma", "valor": 0.002, "unidad": "m", "sin_fuente": true },
+    "bell_wall_ratio": { "desde": "forma", "valor": 1.0, "sin_fuente": true },
+    "bell_taper_ratio": { "desde": "forma", "valor": 3.0, "sin_fuente": true },
+    "spigot_chamfer_ratio": { "desde": "forma", "valor": 1.5, "sin_fuente": true },
+    "gasket_span": { "desde": "forma", "valor": [0.55, 0.8], "sin_fuente": true },
+    "gasket_material": { "desde": "sin_dato" },
+    "bead_width_ratio": { "desde": "forma", "valor": 1.5, "sin_fuente": true },
+    "bead_height_ratio": { "desde": "forma", "valor": 0.6, "sin_fuente": true },
+    "coupler_length_ratio": { "desde": "forma", "valor": 1.5, "sin_fuente": true },
+    "coupler_wall_ratio": { "desde": "forma", "valor": 1.5, "sin_fuente": true },
+    "flange_diameter_ratio": { "desde": "forma", "valor": 1.6, "sin_fuente": true },
+    "flange_thickness_ratio": { "desde": "forma", "valor": 2.0, "sin_fuente": true },
+    "origins": { "desde": "origenes" },
+    "segments": { "desde": "forma", "valor": 24, "dibujo": true }
+  },
+  "despiece": {
+    "cuerpo": { "medida": "piezas", "descripcion": "tubo de longitud comercial", "fuente": ["diseño", { "especificacion": "segment_length_m" }] },
+    "campana": { "medida": "piezas", "descripcion": "campana del tubo (de fábrica, va con el tubo)", "fuente": [{ "especificacion": "joint_type" }], "opcional": true },
+    "cordon": { "medida": "piezas", "descripcion": "soldadura por termofusión", "fuente": [{ "especificacion": "joint_type" }], "opcional": true },
+    "junta": { "medida": "piezas", "descripcion": "anillo de la junta elastomérica", "fuente": [{ "especificacion": "joint_type" }], "opcional": true },
+    "manguito": { "medida": "piezas", "descripcion": "manguito de la junta (electrofusión o unión mecánica)", "fuente": [{ "especificacion": "joint_type" }], "opcional": true },
+    "bridas": { "medida": "piezas", "descripcion": "bridas del tubo (pernos y empaque no se dibujan)", "fuente": [{ "especificacion": "joint_type" }], "opcional": true }
+  }
+}

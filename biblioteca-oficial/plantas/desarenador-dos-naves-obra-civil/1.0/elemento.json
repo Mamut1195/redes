@@ -1,0 +1,106 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "plantas/desarenador-dos-naves-obra-civil",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Desarenador de dos naves (obra civil)",
+  "familia_redes": "comun.desarenador",
+  "subtipo": "dos_naves",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_plant_grit_chamber.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_plant_grit_chamber (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/plant/219f9eaed7c82f2edee1c7efe588a312.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "entrada",
+      "pos": [
+        -5.25,
+        0.0,
+        1.25
+      ],
+      "eje": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 250,
+      "union": "pasamuro"
+    },
+    {
+      "nombre": "salida",
+      "pos": [
+        5.25,
+        0.0,
+        1.05
+      ],
+      "eje": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 250,
+      "union": "pasamuro"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.25
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_grit_chamber.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "muros",
+      "descripcion": "muros perimetrales y divisorios",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_grit_chamber.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "vertederos",
+      "descripcion": "vertederos de control",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_grit_chamber.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "banquetas",
+      "descripcion": "banquetas del canal",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_grit_chamber.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "compuertas",
+      "descripcion": "compuertas de canal",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_grit_chamber.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "purga",
+      "descripcion": "tubos de purga",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_grit_chamber.receta.json, D16); la del modelo de muestra no se cuenta"
+    }
+  ],
+  "triangulos": 408
+}

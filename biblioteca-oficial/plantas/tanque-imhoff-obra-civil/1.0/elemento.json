@@ -1,0 +1,94 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "plantas/tanque-imhoff-obra-civil",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Tanque Imhoff (obra civil)",
+  "familia_redes": "saneamiento.sedimentador",
+  "subtipo": "imhoff",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_plant_imhoff_tank.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_plant_imhoff_tank (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/plant/b85e135f04a85c1aff44655d6342acb8.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "entrada",
+      "pos": [
+        -3.25,
+        0.0,
+        7.15
+      ],
+      "eje": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 200,
+      "union": "pasamuro"
+    },
+    {
+      "nombre": "salida",
+      "pos": [
+        3.25,
+        0.0,
+        7.1
+      ],
+      "eje": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 200,
+      "union": "pasamuro"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.25
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "tolva",
+      "descripcion": "losa de fondo y tolva del digestor",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_imhoff_tank.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "muros",
+      "descripcion": "muros",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_imhoff_tank.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "sedimentador",
+      "descripcion": "muros y fondo en V del sedimentador",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_imhoff_tank.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "purga_lodos",
+      "descripcion": "tubería de remoción de lodos",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_imhoff_tank.receta.json, D16); la del modelo de muestra no se cuenta"
+    }
+  ],
+  "triangulos": 324
+}

@@ -1,0 +1,100 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "plantas/uasb-obra-civil",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Reactor UASB (obra civil)",
+  "familia_redes": "saneamiento.reactor",
+  "subtipo": "uasb",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_plant_uasb.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_plant_uasb (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/plant/bc2faa432ad70dca39e5187ec74c617b.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "entrada",
+      "pos": [
+        -6.3,
+        0.0,
+        4.1
+      ],
+      "eje": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 250,
+      "union": "pasamuro"
+    },
+    {
+      "nombre": "salida",
+      "pos": [
+        6.3,
+        0.0,
+        3.9
+      ],
+      "eje": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 250,
+      "union": "pasamuro"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.3
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_uasb.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "muros",
+      "descripcion": "muros perimetrales y divisorios",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_uasb.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "separadores",
+      "descripcion": "separadores trifásicos (campanas)",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_uasb.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "canaletas",
+      "descripcion": "canaletas de recolección",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_uasb.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "entradas",
+      "descripcion": "tubos de entrada",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_uasb.receta.json, D16); la del modelo de muestra no se cuenta"
+    }
+  ],
+  "triangulos": 624
+}

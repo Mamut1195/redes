@@ -1,0 +1,97 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "tuberias/tubo",
+  "version": "1.0",
+  "nivel": 0,
+  "nombre": "Tubo de presión o de alcantarillado (un tramo con su unión)",
+  "familia_redes": "saneamiento.tuberia",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_pipe.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_pipe (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/pipe/1a1bad714b410aa1b3c5c3fa41232191.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "entrada",
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "eje": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 200,
+      "union": "espiga"
+    },
+    {
+      "nombre": "salida",
+      "pos": [
+        6.0,
+        0.0,
+        0.0
+      ],
+      "eje": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 200,
+      "union": "campana"
+    }
+  ],
+  "despiece": [
+    {
+      "componente": "cuerpo",
+      "descripcion": "tubo de longitud comercial",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_pipe.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "campana",
+      "descripcion": "campana del tubo (de fábrica, va con el tubo)",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_pipe.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "cordon",
+      "descripcion": "soldadura por termofusión",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_pipe.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "junta",
+      "descripcion": "anillo de la junta elastomérica",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_pipe.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "manguito",
+      "descripcion": "manguito de la junta (electrofusión o unión mecánica)",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_pipe.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "bridas",
+      "descripcion": "bridas del tubo (pernos y empaque no se dibujan)",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_pipe.receta.json, D16); la del modelo de muestra no se cuenta"
+    }
+  ],
+  "triangulos": 576
+}

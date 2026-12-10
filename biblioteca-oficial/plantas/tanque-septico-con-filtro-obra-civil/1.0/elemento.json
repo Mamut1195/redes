@@ -1,0 +1,124 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "plantas/tanque-septico-con-filtro-obra-civil",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Tanque séptico con filtro anaerobio (obra civil)",
+  "familia_redes": "saneamiento.sedimentador",
+  "subtipo": "septico_con_filtro",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_plant_septic_filter.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_plant_septic_filter (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/plant/f5c0785259c9674aa4f5e9269381aef4.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "entrada",
+      "pos": [
+        -2.9,
+        0.0,
+        1.85
+      ],
+      "eje": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 160,
+      "union": "pasamuro"
+    },
+    {
+      "nombre": "salida",
+      "pos": [
+        2.9,
+        0.0,
+        1.75
+      ],
+      "eje": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 160,
+      "union": "pasamuro"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.2
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_septic_filter.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "muros",
+      "descripcion": "muros",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_septic_filter.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "tabique",
+      "descripcion": "tabique entre compartimentos del séptico",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_septic_filter.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "muro_filtro",
+      "descripcion": "muro entre el séptico y el filtro",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_septic_filter.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "losa_cubierta",
+      "descripcion": "losa de cubierta",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_septic_filter.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "tees",
+      "descripcion": "tees de entrada y salida del séptico",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_septic_filter.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "alimentacion_filtro",
+      "descripcion": "bajante y difusor del filtro",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_septic_filter.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "medio_filtrante",
+      "descripcion": "medio del filtro anaerobio",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_septic_filter.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "registros",
+      "descripcion": "registros de inspección",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_septic_filter.receta.json, D16); la del modelo de muestra no se cuenta"
+    }
+  ],
+  "triangulos": 720
+}

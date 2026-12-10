@@ -1,0 +1,109 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "captacion/desarenador-longitudinal",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Desarenador longitudinal de captación",
+  "familia_redes": "comun.desarenador",
+  "subtipo": "longitudinal",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_intake_desander.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_intake_desander (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/intake/3b0dd8205bf8d81500d87ba0dd1e17c4.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "entrada",
+      "pos": [
+        -4.75,
+        -1.273,
+        1.25
+      ],
+      "eje": [
+        -0.969677,
+        -0.244389,
+        0.0
+      ],
+      "dn_mm": 250,
+      "union": "pasamuro"
+    },
+    {
+      "nombre": "salida",
+      "pos": [
+        4.75,
+        -0.838,
+        1.05
+      ],
+      "eje": [
+        0.982745,
+        -0.184967,
+        0.0
+      ],
+      "dn_mm": 250,
+      "union": "pasamuro"
+    },
+    {
+      "nombre": "desague",
+      "pos": [
+        5.35,
+        0.0,
+        0.25
+      ],
+      "eje": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 200,
+      "union": "pasamuro"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.05
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_intake_desander.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "muros",
+      "descripcion": "muros",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_intake_desander.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "purga",
+      "descripcion": "tubo de purga",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_intake_desander.receta.json, D16); la del modelo de muestra no se cuenta"
+    }
+  ],
+  "no_se_cuenta": [
+    {
+      "componente": "agua",
+      "motivo": "se dibuja para revisar el tirante: no es material"
+    }
+  ],
+  "triangulos": 164
+}

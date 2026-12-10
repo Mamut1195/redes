@@ -482,3 +482,66 @@ fn the_index_is_written_in_order_and_says_its_schema() {
     );
     assert_eq!(written["elementos"][0]["familia_redes"], "agua.valvula");
 }
+
+/// `storage` with an official element `id@version` whose source is `source`.
+fn with_source(storage: MemoryStorage, id: &str, version: &str, source: &str) -> MemoryStorage {
+    let manifest = entry_folder(Path::new("oficial"), id, version).join(MANIFEST_FILE);
+    let text = json!({
+        "schema": "redes.biblioteca/1", "nivel": 0,
+        "origen": { "herramienta": "blender", "version": "5.1", "fuente": source },
+    });
+    storage.with(manifest, serde_json::to_vec(&text).unwrap())
+}
+
+#[test]
+fn a_layer_publishes_the_recipe_of_each_elements_highest_version() {
+    let storage = with_source(
+        MemoryStorage::new(),
+        "accesorios/codo",
+        "1.9",
+        "fuente/build_elbow_old.receta.json",
+    );
+    let storage = with_source(
+        storage,
+        "accesorios/codo",
+        "1.10",
+        "fuente/build_elbow.receta.json",
+    );
+    let storage = with_source(
+        storage,
+        "accesorios/tee",
+        "1.0",
+        "fuente/build_tee.receta.json",
+    );
+    let layer = LayerIndex::load(&storage, Layer::Official, Path::new("oficial")).unwrap();
+    let recipes = layer_recipes(&storage, &layer);
+    let names: Vec<&str> = recipes.keys().map(String::as_str).collect();
+    assert_eq!(names, ["build_elbow", "build_tee"]);
+    assert_eq!(
+        recipes["build_elbow"],
+        entry_folder(Path::new("oficial"), "accesorios/codo", "1.10")
+            .join("fuente/build_elbow.receta.json")
+    );
+}
+
+#[test]
+fn only_a_contract_right_in_the_source_folder_is_a_recipe() {
+    let sources = [
+        "fuente/build_x.receta.json",
+        "build_x.receta.json",
+        "fuente/sub/build_x.receta.json",
+        "fuente/../../build_x.receta.json",
+        "/fuente/build_x.receta.json",
+        "fuente/build_x.json",
+        "fuente/.receta.json",
+        "otra/build_x.receta.json",
+    ];
+    let mut storage = MemoryStorage::new();
+    for (i, source) in sources.iter().enumerate() {
+        storage = with_source(storage, &format!("f/e{i}"), "1.0", source);
+    }
+    let layer = LayerIndex::load(&storage, Layer::Official, Path::new("oficial")).unwrap();
+    let recipes = layer_recipes(&storage, &layer);
+    assert_eq!(recipes.len(), 1, "{recipes:?}");
+    assert!(recipes["build_x"].ends_with("f/e0/1.0/fuente/build_x.receta.json"));
+}

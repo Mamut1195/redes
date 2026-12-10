@@ -208,9 +208,10 @@ fn element_row(library: &Library, layer: Layer, e: &IndexEntry) -> Value {
     })
 }
 
-/// `biblioteca validar --capa <raíz> [--indexar]`: validates every element of the layer and its
-/// index; with `--indexar` and no element refused, writes `indice.json`.
-pub fn validate_layer(root: &Path, index: bool) -> Envelope {
+/// `biblioteca validar --capa <raíz> [--indexar] [--estricto]`: validates every element of the
+/// layer and its index; with `--indexar` and no element refused, writes `indice.json`. With
+/// `--estricto` a warning fails too, and nothing is indexed (F25-12).
+pub fn validate_layer(root: &Path, index: bool, strict: bool) -> Envelope {
     let root = std::path::absolute(root).unwrap_or_else(|_| root.to_path_buf());
     let check = match check_layer(&FuentesDisco, &root) {
         Ok(check) => check,
@@ -243,8 +244,13 @@ pub fn validate_layer(root: &Path, index: bool) -> Envelope {
             ),
         }));
     }
+    let strict_failure = strict
+        .then(|| crate::element_check::strict_failure(&diagnostics))
+        .flatten();
+    let refused = check.has_errors() || strict_failure.is_some();
+    diagnostics.extend(strict_failure);
     let mut written = None;
-    if index && !check.has_errors() {
+    if index && !refused {
         match write_index(&DiskStorage, &root, &check.entries) {
             Ok(path) => written = Some(path),
             Err(e) => return failed(VALIDATE_CMD, &e),

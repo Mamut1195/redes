@@ -30,6 +30,7 @@ mod ficha;
 mod hornear;
 mod layers;
 mod limpiar;
+mod loose_element;
 mod observaciones;
 mod perfil;
 mod reimportar;
@@ -458,7 +459,9 @@ enum BibliotecaCmd {
     /// entrar con el motivo.
     ///
     /// Con `--capa <raíz>` valida cada elemento de una capa y su `indice.json` (F25-03, docs/28
-    /// §6.4); con `--indexar`, si ningún elemento queda rechazado, escribe el índice.
+    /// §6.4); con `--indexar`, si ningún elemento queda rechazado, escribe el índice. Con
+    /// `--estricto` también los avisos fallan (`E_BIB_ESTRICTO`): así se valida la capa oficial
+    /// en el CI (F25-12).
     Validar {
         /// Carpeta del elemento: `<familia>/<nombre>/<MAYOR.MENOR>/` con su `elemento.json`.
         #[arg(long, required_unless_present = "capa", conflicts_with = "capa")]
@@ -470,8 +473,15 @@ enum BibliotecaCmd {
         /// rechazado.
         #[arg(long, requires = "capa")]
         indexar: bool,
+        /// Un aviso (`W_*`) falla igual que un error: sale `E_BIB_ESTRICTO` y no se indexa.
+        #[arg(long)]
+        estricto: bool,
     },
     /// Importa un .glb: lo normaliza (base en 0, centrado, escala) y lo anota en el manifiesto.
+    ///
+    /// Con `--capa usuario|empresa`, el .glb suelto entra en cambio como elemento de
+    /// `redes.biblioteca/1` de esa capa (F25-12): sin normalizar, con su despiece, sus anclas y
+    /// la licencia que se indique.
     ///
     /// Con `--elemento <carpeta> --capa usuario|empresa` valida un elemento de
     /// `redes.biblioteca/1` y, si nada lo rechaza, lo copia a la capa y lo anota en su índice
@@ -490,8 +500,11 @@ enum BibliotecaCmd {
         /// Capa a la que se copia el elemento: la de usuario (`$REDES_BIBLIOTECA_USUARIO` o
         /// `%APPDATA%\Redes\biblioteca`) o la de empresa (`$REDES_BIBLIOTECA/elementos`). La
         /// oficial solo crece por aportación revisada.
-        #[arg(long, value_enum, requires = "elemento")]
+        #[arg(long, value_enum)]
         capa: Option<layers::WritableLayer>,
+        /// Nivel del elemento que crea un .glb suelto con `--capa`: 0 pieza base, 1 equipo.
+        #[arg(long, default_value_t = 1, requires = "capa", value_parser = clap::value_parser!(u8).range(0..=1))]
+        nivel: u8,
         /// Familia a la que pertenece la pieza (`agua.valvula`, `saneamiento.pozo`…).
         #[arg(long, required_unless_present = "elemento")]
         familia: Option<String>,
@@ -1108,6 +1121,28 @@ fn biblioteca(cmd: &BibliotecaCmd, dry: bool) -> Envelope {
         BibliotecaCmd::Importar {
             glb: Some(glb),
             familia: Some(familia),
+            capa: Some(layer),
+            subtipo,
+            escala,
+            nombre,
+            licencia,
+            autor,
+            nivel,
+            ..
+        } => loose_element::import(&loose_element::LooseGlb {
+            glb,
+            family: familia,
+            subtype: subtipo.as_deref(),
+            level: *nivel,
+            scale: *escala,
+            name: nombre.as_deref(),
+            licence: licencia.as_deref(),
+            author: autor.as_deref(),
+            layer: *layer,
+        }),
+        BibliotecaCmd::Importar {
+            glb: Some(glb),
+            familia: Some(familia),
             subtipo,
             dn,
             escala,
@@ -1178,12 +1213,14 @@ fn biblioteca(cmd: &BibliotecaCmd, dry: bool) -> Envelope {
         BibliotecaCmd::Validar {
             capa: Some(root),
             indexar,
+            estricto,
             ..
-        } => layers::validate_layer(root, *indexar),
+        } => layers::validate_layer(root, *indexar, *estricto),
         BibliotecaCmd::Validar {
             elemento: Some(folder),
+            estricto,
             ..
-        } => element_check::validate(folder),
+        } => element_check::validate(folder, *estricto),
         BibliotecaCmd::Validar { .. } => Envelope::fail(
             element_check::CMD,
             vec![Diagnostic::new(

@@ -1,0 +1,61 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "casetas/caseta",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Caseta",
+  "familia_redes": "comun.caseta",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_shed.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_shed (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/chain/4f84647d978c8ec5026f46b45219d590.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "muros",
+      "descripcion": "muros",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_shed.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "cubierta",
+      "descripcion": "losa de cubierta",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_shed.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "contrapiso",
+      "descripcion": "contrapiso",
+      "unidad": "m3",
+      "motivo": "el diseño no da el espesor del contrapiso"
+    },
+    {
+      "componente": "vanos",
+      "descripcion": "puertas y ventanas",
+      "unidad": "u",
+      "motivo": "el diseño no da puertas ni ventanas"
+    }
+  ],
+  "triangulos": 60
+}

@@ -1,0 +1,20 @@
+{
+  "schema": "redes.receta/1",
+  "familia": "comun.caseta",
+  "modulos": ["plant_units.py"],
+  "parametros": {
+    "subtype": { "desde": "subtipo" },
+    "length_m": { "desde": "atributo", "clave": "largo", "unidad": "m" },
+    "width_m": { "desde": "atributo", "clave": "ancho", "unidad": "m" },
+    "height_m": { "desde": "atributo", "clave": "altura", "unidad": "m" },
+    "wall_thickness_m": { "desde": "atributo", "clave": "espesor_pared", "unidad": "m" },
+    "roof_thickness_m": { "desde": "atributo", "clave": "espesor_losa", "unidad": "m" },
+    "body_material": { "desde": "atributo", "clave": "material" }
+  },
+  "despiece": {
+    "muros": {"medida": "volumen", "descripcion": "muros", "fuente": ["diseño"]},
+    "cubierta": {"medida": "volumen", "descripcion": "losa de cubierta", "fuente": ["diseño"]},
+    "contrapiso": {"medida": "sin_dato", "unidad": "m3", "descripcion": "contrapiso", "motivo": "el diseño no da el espesor del contrapiso"},
+    "vanos": {"medida": "sin_dato", "unidad": "u", "descripcion": "puertas y ventanas", "motivo": "el diseño no da puertas ni ventanas"}
+  }
+}

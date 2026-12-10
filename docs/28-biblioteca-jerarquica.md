@@ -1,6 +1,6 @@
 # 28 — Biblioteca jerárquica de piezas, equipos e instalaciones (spec, F25)
 
-Estado: **spec; F25-01 a F25-04 hechos** (10/12: contrato y validador de un elemento, `redes biblioteca validar --elemento`, elemento hostil, capas, versiones e índice, y ensambles con `resolver` y `arbol`). Decisiones de partida: P1–P22 de la entrevista del 10/12
+Estado: **spec; F25-01 a F25-04 y F25-12 hechos** (10/12: contrato y validador de un elemento, `redes biblioteca validar --elemento`, elemento hostil, capas, versiones e índice, ensambles con `resolver` y `arbol`, y las 36 recetas como base oficial en `biblioteca-oficial/`, §13.1). Decisiones de partida: P1–P22 de la entrevista del 10/12
 («sí a todo» en las tres rondas), registradas como **D127–D134** en [docs/22](22-decisiones.md). Lo que
 quedó abierto (A38–A46) lo decidió el usuario el 10/12 con la recomendación: **D135–D143** (§17). ADR: [docs/adr/0001](adr/0001-biblioteca-jerarquica.md).
 Tickets en [docs/18](18-backlog.md) §F25.
@@ -141,7 +141,7 @@ publicada **no se toca**: corregirla es publicar otra.
 | `licencia`, `autor` | sí | SPDX (`CC-BY-4.0`, `MIT`…) o `"ver LICENCIA.txt"`; autor libre |
 | `ficha` | sí | §5.3 |
 | `parametros` | no | `{nombre: {unidad, valores: [...] \| rango: [min, max, paso]}}` para variantes (P12, §8.3) |
-| `conexiones` | sí en nivel 0–1 que se une a tubos (el validador no puede saber si se une, así que no lo exige ni lo prohíbe en ningún nivel; F25-01) | `[{nombre, pos, eje, dn_mm, union: brida\|espiga\|campana\|rosca\|soldada, taladrado?}]` en el marco del elemento; generaliza las anclas `entrada`/`salida`/`solera` (docs/17 §5) |
+| `conexiones` | sí en nivel 0–1 que se une a tubos (el validador no puede saber si se une, así que no lo exige ni lo prohíbe en ningún nivel; F25-01) | `[{nombre, pos, eje, dn_mm, union: brida\|espiga\|campana\|rosca\|soldada\|pasamuro, taladrado?}]` (`pasamuro`: el tubo atraviesa un muro de obra civil, F25-12) en el marco del elemento; generaliza las anclas `entrada`/`salida`/`solera` (docs/17 §5) |
 | `apoyo` | no | `{nombre: "solera", pos}`: el punto que va a la cota de solera (hoy el *empty* `solera`) |
 | `despiece` | sí si tiene partes propias | filas del contrato `redes.despiece/1` (componente, descripción, cantidad, unidad, material, DN, clase, fuente, motivo) más `medir_del_modelo` (§9.3) |
 | `no_se_cuenta` | no | partes dibujadas que no son material, cada una con su motivo (igual que hoy) |
@@ -396,7 +396,7 @@ nivel 3 de 10⁵ instancias < 300 ms.
   sigue listando las piezas del proyecto o de la compartida (decisión menor, para no cambiar lo que
   ya usan los agentes). `--familia` de §11 no entra en F25-03.
 - Queda para después: comparar una menor con la anterior (D140: la menor no altera medidas,
-  conexiones, parámetros ni despiece) y `--estricto` (F25-12).
+  conexiones, parámetros ni despiece). `--estricto` llegó con F25-12 (§13.1).
 
 ### 6.6 Lo que fija F25-04 (`library_assembly`)
 
@@ -647,6 +647,61 @@ usuario»): cada ficha cita su fuente (norma o fabricante con edición y tabla),
 sombrearla con su capa o apagarla, y la especificación que da el catálogo del proyecto manda sobre la
 de la oficial en el conteo: catálogo o norma del usuario → plan → base oficial (con su cita
 visible); sin ninguna, «—» (D139). El resto de familias lo amplían los usuarios.
+
+### 13.1 Lo que fija F25-12 (las 36 recetas)
+
+- **Dónde.** `biblioteca-oficial/` en el repo, con su `indice.json` hecho; `empaquetar.ps1` la copia
+  como `biblioteca/` junto a `redes.exe`. Un elemento por receta, `<familia>/<nombre>/1.0/`:
+  `tuberias/tubo`, `accesorios/{codo,tee,reduccion,adaptador-brida-espiga,junta-desmontaje}` (nivel 0),
+  y de nivel 1 las válvulas (`valvulas/valvula-bridada`, `purga`, `ventosa`), el hidrante, el pozo,
+  la captación, las cámaras, la descarga, el Parshall, la alcantarilla vial, la caseta, el tanque,
+  la desinfección, la laguna y las catorce unidades de planta como `plantas/<unidad>-obra-civil`
+  (la del floculador es `plantas/floculador-obra-civil`, la que nombra §5.5).
+- **Qué trae cada uno.** `elemento.json` con `licencia: CC-BY-4.0` y `autor: Redes` (D141);
+  `familia_redes` y, si la receta lo fija, `subtipo` de su `.receta.json`; `origen` Blender 5.1 con
+  `fuente: fuente/X.receta.json`; y en `fuente/` la receta, su guion, `redes_bake.py` y sus módulos,
+  **byte a byte iguales** a `tools/blender` (la prueba `redes-core/tests/biblioteca_oficial.rs`
+  falla si una receta cambia sin publicar otra versión del elemento, D140).
+- **El modelo.** `modelo.glb` es una **variante de muestra**: un piloto versionado de
+  `tools/blender/piloto/` horneado por esa receta (git guarda el mismo blob una vez; no hay `.glb`
+  nuevos salvo los cinco pilotos de `piloto/oficial/` para las recetas que no tenían: reducción,
+  ventosa, adaptador, junta de desmontaje y alcantarilla vial). Decisión menor: no se versionan
+  variantes por DN ni por medida; las da la receta al hornear (§8.3).
+- **La ficha es de dibujo.** `material: segun_plan`, `se_cuenta: false`, `fuente.tipo: dibujo` con la
+  cita de la receta y del piloto: la muestra no es una pieza que se cuente; en un proyecto, medidas,
+  material y cantidades salen del plan y del catálogo al hornear (D16, D22). Decisión menor: sin
+  `parametros` en el manifiesto; los declara el contrato de la receta.
+- **Despiece sin cantidades.** Una fila por partida `m3` o `u` del despiece de la receta, con
+  `cantidad` vacía y el motivo (la da la receta al hornear); lo que la receta dibuja y no cuenta va
+  en `no_se_cuenta` (las embocaduras, el agua dibujada). Las partidas en `m` o `m2` (sin dato en la
+  receta) quedan en el despiece que escribe el horneado: el contrato de filas solo admite `m3` y `u`.
+- **Conexiones.** Las anclas `entrada`/`salida`/`boca`/`desague` del piloto, en el marco del
+  elemento, con el DN del piloto y el eje horizontal desde el centro de la caja hacia el ancla. La
+  unión es la que la receta dibuja: espiga y campana en el tubo, campana en codo, tee y reducción,
+  brida en válvulas y junta de desmontaje, brida y espiga en el adaptador, y `pasamuro` (valor
+  nuevo) en la obra civil. La purga, la ventosa y el hidrante no traen conexiones: su receta no
+  dibuja la unión con la línea, y no se inventa (decisión menor). Un ancla que cae fuera de la
+  caja del modelo (la tubería llega bajo la losa: la entrada y la salida de la desinfección, la
+  salida del tanque) tampoco es conexión, porque una conexión toca el modelo (`E_BIB_UNIDADES`).
+  `apoyo` es el ancla `solera`.
+- **`hornear` toma sus recetas de la oficial.** `--receta X` (por nombre) se busca en `--recetas`,
+  luego en la capa oficial (`library_layers::layer_recipes`: el `origen.fuente` de la versión más
+  alta de cada elemento, solo si es `fuente/X.receta.json`) y por último en `tools/blender` junto al
+  programa; `--catalogo` sin `--receta` usa las de la oficial. Blender corre una **copia** de los
+  archivos de la receta (`LoadedRecipe::run_files`, en `horneado/lote-<pid>/`, que se borra), así que
+  la capa oficial nunca gana un `__pycache__`. La clave no cambia: la cadena demo dibuja y cuenta lo
+  mismo (`cantidades` sin diferencias).
+- **`--estricto`.** `biblioteca validar --elemento|--capa … --estricto`: si no hay errores pero sí
+  avisos, sale `E_BIB_ESTRICTO` (salida ≠ 0) y `--indexar` no escribe. El CI corre
+  `redes biblioteca validar --capa biblioteca-oficial --estricto` tras el release.
+- **El `.glb` suelto entra a una capa.** `biblioteca importar --glb X --familia F --capa
+  usuario|empresa --licencia L [--nivel 0|1]` escribe el elemento al lado del `.glb`
+  (`.X.elemento-<pid>/`, que se borra), lo valida e importa como `--elemento`: el modelo tal cual
+  (sin normalizar, con sus partes y anclas), el despiece de `X.despiece.json`, el `apoyo` de su
+  `solera`, la ficha de dibujo hasta que el autor cite fuente y sin conexiones (la pieza no dice sus
+  uniones). Identidad `<familia sin puntos>/<nombre>@1.0`. Sin `--licencia`, `E_ARG_MISSING`; con
+  `--escala` ≠ 1, `E_ARG_INVALID`. Sin `--capa` sigue el camino de F20-15 a la biblioteca del
+  proyecto, que `biblioteca aplicar` necesita hasta `asignar_elemento` (D136, F25-05/F25-06).
 
 ## 14. Criterios de aceptación
 

@@ -319,6 +319,14 @@ fn a_bad_connection_is_named() {
 }
 
 #[test]
+fn a_pipe_through_a_wall_is_a_joint_of_its_own() {
+    let mut wall = port("entrada", -0.01);
+    wall["union"] = json!("pasamuro");
+    let c = check(&valve(json!([wall, port("salida", 0.01)])));
+    assert!(c.errors.is_empty(), "{:?}", c.errors);
+}
+
+#[test]
 fn the_triangles_declared_are_the_ones_measured() {
     let mut manifest = bolt();
     manifest["triangulos"] = json!(13);

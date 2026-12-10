@@ -1,0 +1,100 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "accesorios/junta-desmontaje",
+  "version": "1.0",
+  "nivel": 0,
+  "nombre": "Junta de desmontaje bridada",
+  "familia_redes": "comun.accesorio",
+  "subtipo": "junta_desmontaje",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_dismantling_joint.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_dismantling_joint (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/oficial/a61f5c8513ff4c96140cde94e2c3fbd1.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "entrada",
+      "pos": [
+        -0.125,
+        0.0,
+        0.075
+      ],
+      "eje": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 150,
+      "union": "brida"
+    },
+    {
+      "nombre": "salida",
+      "pos": [
+        0.125,
+        0.0,
+        0.075
+      ],
+      "eje": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 150,
+      "union": "brida"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "cuerpo",
+      "descripcion": "junta de desmontaje",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_dismantling_joint.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "bridas",
+      "descripcion": "bridas de la junta",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_dismantling_joint.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "anillo_prensa",
+      "descripcion": "anillo prensaestopas",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_dismantling_joint.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "tirantes",
+      "descripcion": "tirantes de la junta",
+      "unidad": "u",
+      "motivo": "el número y el diámetro de los tirantes son del catálogo, que el proyecto no trae"
+    },
+    {
+      "componente": "empaques",
+      "descripcion": "empaques de las bridas",
+      "unidad": "u",
+      "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"
+    }
+  ],
+  "triangulos": 1024
+}

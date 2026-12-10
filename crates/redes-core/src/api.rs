@@ -252,8 +252,8 @@ pub mod biblioteca {
     pub use crate::bake::{
         CACHE_DIR, EXTRAS_PREFIX, LoadedRecipe, ORIGIN_DESIGN, ORIGIN_NONE, ORIGIN_RECIPE,
         ORIGIN_RECIPE_CITED, ORIGIN_RECIPE_UNSOURCED, ORIGIN_RIM_MINUS_INVERT, ORIGINS_EXTRA,
-        ParamSet, ParamSource, Placement, SPEC_EXTRA, Unanchored, bake_jobs_file, baked_entry,
-        cached_blend, cached_breakdown, cached_glb, model_placement, node_connections,
+        ParamSet, ParamSource, Placement, SPEC_EXTRA, Unanchored, bake_jobs_file, bake_recipe_dir,
+        baked_entry, cached_blend, cached_breakdown, cached_glb, model_placement, node_connections,
         origin_is_sourced, piece_anchors, piece_library_line, piece_origins, piece_source,
         staged_piece,
     };
@@ -269,15 +269,15 @@ pub mod biblioteca {
         resolve_assembly, route_text,
     };
     pub use crate::library_element::{
-        ELEMENT_SCHEMA, ElementCheck, ElementError, ElementWarning, MANIFEST_FILE, WARNING_CODES,
-        check_element, triangle_cap,
+        ELEMENT_SCHEMA, ElementCheck, ElementError, ElementWarning, MANIFEST_FILE, SOURCE_FOLDER,
+        WARNING_CODES, check_element, triangle_cap,
     };
     pub use crate::library_layers::{
         COMPANY_ELEMENTS_DIR, ElementRef, INDEX_FILE, INDEX_SCHEMA, Imported, IndexEntry,
         IndexState, Layer, LayerCheck, LayerIndex, LayerWarning, Library, LibraryRoots,
-        OFFICIAL_LIBRARY_ENV, OFFICIAL_PACKAGE_DIR, Resolution, Resolved, USER_LIBRARY_ENV,
-        Version, VersionRequest, check_layer, company_library_root, import_element,
-        official_library_root, user_library_root, write_index,
+        OFFICIAL_LIBRARY_ENV, OFFICIAL_PACKAGE_DIR, RECIPE_CONTRACT_SUFFIX, Resolution, Resolved,
+        USER_LIBRARY_ENV, Version, VersionRequest, check_layer, company_library_root,
+        import_element, layer_recipes, official_library_root, user_library_root, write_index,
     };
     pub use crate::library_layers::{
         SHADOWED_WARNING, STALE_INDEX_WARNING, UNREADABLE_ELEMENT_WARNING,

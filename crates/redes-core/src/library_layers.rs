@@ -8,10 +8,13 @@
 //! company → official) and the farther ones it hides are named (`W_ELEMENTO_SOMBREADO`).
 //!
 //! Each layer may keep an `indice.json` so finding an element opens no manifest until it is used
-//! ([`index`]); writing a layer is copying a validated element into it ([`import`]).
+//! ([`index`]); writing a layer is copying a validated element into it ([`import`]). An element
+//! made by a Blender recipe publishes it ([`recipes`]): `biblioteca hornear` takes the official
+//! layer's (F25-12).
 
 mod import;
 mod index;
+mod recipes;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -26,6 +29,7 @@ pub use index::{
     INDEX_FILE, INDEX_SCHEMA, IndexEntry, IndexState, LayerCheck, LayerIndex, check_layer,
     write_index,
 };
+pub use recipes::{RECIPE_CONTRACT_SUFFIX, layer_recipes};
 
 pub const SHADOWED_WARNING: &str = "W_ELEMENTO_SOMBREADO";
 pub const STALE_INDEX_WARNING: &str = "W_BIB_INDICE_DESACTUALIZADO";

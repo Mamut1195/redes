@@ -983,3 +983,18 @@ el `redes_codigo` del objeto. Los materiales de la receta se unen por nombre con
 respaldo paramétrico y lo dice en `redes_respaldo`; el `.blend` de revisión de cada pieza
 (`<clave>.blend`, D16) no se usa. El formato `.glb`, las anclas, el despiece y la clave de la caché
 no cambian.
+
+## 18. F25-12: las recetas como base oficial
+
+Las 36 recetas de `tools/blender/` se publican como elementos `redes.biblioteca/1` de la capa
+oficial (`biblioteca-oficial/` en el repo, `biblioteca/` en el paquete; D128, D141, docs/28 §13.1):
+cada uno con su receta en `fuente/` (copia byte a byte de `tools/blender`), un piloto versionado
+como modelo de muestra, ficha de dibujo, despiece sin cantidades y conexiones donde la receta dibuja
+la unión. `tools/blender` sigue siendo donde se escriben las recetas: cambiar una es publicar otra
+versión de su elemento (la prueba `biblioteca_oficial` lo exige).
+
+`redes biblioteca hornear --receta X` toma la receta de la capa oficial cuando no está en la ruta
+dada ni en `--recetas`, y Blender la corre desde una copia en `horneado/lote-<pid>/`: la clave y las
+piezas son las mismas que con `tools/blender`. `biblioteca importar --glb X --capa usuario
+--licencia L` deja la pieza propia de §15 como elemento de la capa de usuario en vez de en la
+biblioteca del proyecto.

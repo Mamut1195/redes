@@ -51,7 +51,10 @@ para «mejorar» una pieza horneada.
 6. **Importa y comprueba**: `redes biblioteca importar --glb <pieza>.glb --familia <familia>
    [--subtipo …] [--dn …] --carpeta <proyecto> --licencia … --autor …`. Mira `data.despiece.estado`:
    `valido`, `ausente` o `invalido`, y los avisos `W_DESPIECE_*` (`references/despiece.md` §4).
-   Corrige y vuelve a importar hasta que sea `valido`.
+   Corrige y vuelve a importar hasta que sea `valido`. Para que la pieza sirva en otros proyectos,
+   impórtala además como elemento de la biblioteca del usuario: la misma orden con
+   `--capa usuario [--nivel 0|1]` (licencia obligatoria) la deja en `usuario/<familia>/<nombre>@1.0`
+   con su despiece; compruébala con `redes biblioteca validar --elemento <carpeta>` (docs/28 §13.1).
 7. **Asigna y cuenta**: `redes -p <proyecto>.redes biblioteca aplicar --modelo <id> --familia
    <familia> [--subtipo …]` y `redes -p <proyecto>.redes cantidades --grupo despiece`: los
    componentes de la pieza deben salir en `despiece` y en `objetos`, no en `sin_despiece`.

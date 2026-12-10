@@ -14,11 +14,12 @@ use std::process::Command;
 use std::time::Instant;
 
 use redes_core::api::biblioteca::{
-    Biblioteca, CatalogueSet, LoadedRecipe, ParamSet, Placement, SHARED_LIBRARY_ENV,
+    Biblioteca, CatalogueSet, Layer, LayerIndex, LoadedRecipe, ParamSet, Placement,
+    SHARED_LIBRARY_ENV, layer_recipes,
 };
 use redes_core::api::catalogo::{AssignedCatalogue, Assignment, NO_MANUFACTURER_SPEC, Network};
 use redes_core::api::{
-    self, Diagnostic, Envelope, ErrorCode, Project, RedesError, Severity, redes_err,
+    self, Diagnostic, Envelope, ErrorCode, FuentesDisco, Project, RedesError, Severity, redes_err,
 };
 use serde_json::json;
 
@@ -45,9 +46,10 @@ pub const WARNING_CODES: &[(&str, &str, i32)] = &[
 #[derive(clap::Args)]
 pub struct HornearArgs {
     /// Contrato de la receta (`tools/blender/X.receta.json`, junto a su guion `X.py`), o solo su
-    /// nombre (`build_manhole`). Si la ruta no existe, se busca por nombre en `--recetas` y en
-    /// `tools/blender/` junto al ejecutable (paquete portable, D23). Con `--catalogo` es opcional:
-    /// sin ella se hornean todas las recetas de piezas en línea.
+    /// nombre (`build_manhole`). Si la ruta no existe, se busca por nombre en `--recetas`, en la
+    /// capa oficial de la biblioteca (F25-12) y en `tools/blender/` junto al ejecutable (paquete
+    /// portable, D23). Con `--catalogo` es opcional: sin ella se hornean todas las recetas de piezas
+    /// en línea.
     #[arg(long, required_unless_present = "catalogo")]
     pub receta: Option<PathBuf>,
     /// Catálogo del fabricante (`redes.catalogo/1`): hornea sin proyecto, en la biblioteca
@@ -116,16 +118,29 @@ const PACKAGED_RECIPES: &str = "tools/blender";
 /// Where the package keeps the baked demo library (the chain demo's cache, F17-10).
 const PACKAGED_CACHE: &str = "demo/biblioteca/horneado";
 
-/// The recipe contract to load: the given path if it exists, else the file of that name in
-/// `--recetas` or in the package next to the executable. Without the repo, an agent following a
-/// skill still writes `tools/blender/X.receta.json` or just `X` (F17-10).
+/// The recipe contract to load: the given path if it exists, else the recipe of that name in
+/// `--recetas`, in the official layer (F25-12) or in the package next to the executable. Without
+/// the repo, an agent following a skill still writes `tools/blender/X.receta.json` or just `X`
+/// (F17-10).
 fn recipe_contract(args: &HornearArgs) -> PathBuf {
     let given = args.receta.as_deref().unwrap_or(Path::new(""));
     find_recipe(
         given,
         args.recetas.as_deref(),
+        &official_recipes(),
         packaged_recipes().as_deref(),
     )
+}
+
+/// The recipes the official layer publishes, by name (F25-12, D128): only the official layer's
+/// are baked without asking (D138). None with the layer missing or unreadable.
+fn official_recipes() -> BTreeMap<String, PathBuf> {
+    let Some(root) = crate::layers::roots(false).official else {
+        return BTreeMap::new();
+    };
+    LayerIndex::load(&FuentesDisco, Layer::Official, &root)
+        .map(|index| layer_recipes(&FuentesDisco, &index))
+        .unwrap_or_default()
 }
 
 fn packaged_recipes() -> Option<PathBuf> {
@@ -193,29 +208,34 @@ impl SharedUse<'_> {
     }
 }
 
-fn find_recipe(given: &Path, recipes: Option<&Path>, packaged: Option<&Path>) -> PathBuf {
+fn find_recipe(
+    given: &Path,
+    recipes: Option<&Path>,
+    official: &BTreeMap<String, PathBuf>,
+    packaged: Option<&Path>,
+) -> PathBuf {
     if given.is_file() {
         return given.to_path_buf();
     }
     let Some(name) = given.file_name().and_then(|n| n.to_str()) else {
         return given.to_path_buf();
     };
-    let file = if name.ends_with(RECIPE_SUFFIX) {
-        name.to_string()
-    } else {
-        format!("{name}{RECIPE_SUFFIX}")
+    let name = name.strip_suffix(RECIPE_SUFFIX).unwrap_or(name);
+    let file = format!("{name}{RECIPE_SUFFIX}");
+    let in_dir = |dir: Option<&Path>| {
+        dir.map(|d| d.join(&file))
+            .filter(|candidate| candidate.is_file())
     };
-    [recipes, packaged]
-        .into_iter()
-        .flatten()
-        .map(|dir| dir.join(&file))
-        .find(|candidate| candidate.is_file())
+    in_dir(recipes)
+        .or_else(|| official.get(name).filter(|c| c.is_file()).cloned())
+        .or_else(|| in_dir(packaged))
         .unwrap_or_else(|| given.to_path_buf())
 }
 
 /// Bakes hand-given parameter sets; does not need a project.
 pub fn from_given_params(args: &HornearArgs, path: &Path, dry: bool) -> Envelope {
-    let loaded = match LoadedRecipe::load(&recipe_contract(args)) {
+    let contract = recipe_contract(args);
+    let loaded = match LoadedRecipe::load(&contract) {
         Ok(l) => l,
         Err(e) => return from_core_error(&e),
     };
@@ -250,6 +270,7 @@ pub fn from_given_params(args: &HornearArgs, path: &Path, dry: bool) -> Envelope
     };
     Envelope::ok(CMD).with_data(json!({
         "receta": loaded.name,
+        "contrato": absolute(&contract).display().to_string(),
         "carpeta": library.display().to_string(),
         "juegos": keyed.iter().map(|(key, set)| json!({
             "clave": key,
@@ -612,6 +633,8 @@ fn bake_missing(
         .collect();
     let jobs_file = api::biblioteca::bake_jobs_file(&cache, std::process::id());
     std::fs::write(&jobs_file, json!({ "jobs": jobs }).to_string()).map_err(permission_failure)?;
+    let recipe_dir = api::biblioteca::bake_recipe_dir(&cache, std::process::id());
+    let script = stage_recipe(loaded, &recipe_dir).map_err(permission_failure)?;
 
     let t0 = Instant::now();
     let run = Command::new(&exe)
@@ -622,13 +645,14 @@ fn bake_missing(
             "1",
             "--python",
         ])
-        .arg(&loaded.script)
+        .arg(&script)
         .arg("--")
         .arg(&jobs_file)
         .output();
     report.blender_seconds = t0.elapsed().as_secs_f64();
     report.blender = Some(exe);
     let _ = std::fs::remove_file(&jobs_file);
+    let _ = std::fs::remove_dir_all(&recipe_dir);
 
     let all_written = missing
         .iter()
@@ -657,6 +681,16 @@ fn bake_missing(
         }
     }
     Ok(report)
+}
+
+/// Copies the recipe's files into `dir` and gives the script Blender runs there: the folder the
+/// recipe was read from (the official layer's, read-only) is left without a `__pycache__`.
+fn stage_recipe(loaded: &LoadedRecipe, dir: &Path) -> std::io::Result<PathBuf> {
+    std::fs::create_dir_all(dir)?;
+    for (name, bytes) in loaded.run_files() {
+        std::fs::write(dir.join(name), bytes)?;
+    }
+    Ok(dir.join(format!("{}.py", loaded.name)))
 }
 
 /// Where this process writes a piece file before renaming it into `cache`.
@@ -889,28 +923,17 @@ fn read_catalogue(args: &HornearArgs, path: &Path) -> Result<AssignedCatalogue, 
     })
 }
 
-/// The recipe given, or every recipe of a piece on a line in the recipes folder.
+/// The recipe given, or every recipe of a piece on a line: those of `--recetas`, else the
+/// official layer's (F25-12), else the package's.
 fn line_recipes(args: &HornearArgs) -> Result<Vec<LoadedRecipe>, RedesError> {
     if args.receta.is_some() {
         return LoadedRecipe::load(&recipe_contract(args)).map(|r| vec![r]);
     }
-    let dir = args
-        .recetas
-        .clone()
-        .or_else(packaged_recipes)
-        .filter(|d| d.is_dir())
-        .ok_or_else(|| {
-            redes_err!(
-                IoNotFound,
-                "no se encontraron las recetas: indique --recetas tools/blender o --receta"
-            )
-        })?;
-    let mut contracts: Vec<PathBuf> = std::fs::read_dir(&dir)
-        .map_err(|e| RedesError::io_at(&dir, &e))?
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.to_string_lossy().ends_with(RECIPE_SUFFIX))
-        .collect();
-    contracts.sort();
+    let official = official_recipes();
+    let contracts = match args.recetas.clone() {
+        None if !official.is_empty() => official.into_values().collect(),
+        given => recipes_in(given.or_else(packaged_recipes))?,
+    };
     let mut out = Vec::new();
     for contract in contracts {
         let loaded = LoadedRecipe::load(&contract)?;
@@ -919,6 +942,23 @@ fn line_recipes(args: &HornearArgs) -> Result<Vec<LoadedRecipe>, RedesError> {
         }
     }
     Ok(out)
+}
+
+/// The recipe contracts of a recipes folder, in order.
+fn recipes_in(dir: Option<PathBuf>) -> Result<Vec<PathBuf>, RedesError> {
+    let dir = dir.filter(|d| d.is_dir()).ok_or_else(|| {
+        redes_err!(
+            IoNotFound,
+            "no se encontraron las recetas: indique --recetas tools/blender o --receta"
+        )
+    })?;
+    let mut contracts: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .map_err(|e| RedesError::io_at(&dir, &e))?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.to_string_lossy().ends_with(RECIPE_SUFFIX))
+        .collect();
+    contracts.sort();
+    Ok(contracts)
 }
 
 fn catalogue_sets_of(

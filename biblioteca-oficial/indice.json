@@ -1,0 +1,322 @@
+{
+  "schema": "redes.biblioteca.indice/1",
+  "elementos": [
+    {
+      "id": "accesorios/adaptador-brida-espiga",
+      "version": "1.0",
+      "nivel": 0,
+      "familia_redes": "comun.accesorio",
+      "subtipo": "adaptador_brida_espiga",
+      "huella": "dfc4b756c1140b2d771d7b4c9fb44c2b24620e478f95f2f350138ce687a50fa3",
+      "ruta": "accesorios/adaptador-brida-espiga/1.0"
+    },
+    {
+      "id": "accesorios/codo",
+      "version": "1.0",
+      "nivel": 0,
+      "familia_redes": "comun.accesorio",
+      "subtipo": "codo",
+      "huella": "4899934d85c8d3f1c1d00109e632ea52fb45344c3cbf02a05c6ef20550f202fa",
+      "ruta": "accesorios/codo/1.0"
+    },
+    {
+      "id": "accesorios/junta-desmontaje",
+      "version": "1.0",
+      "nivel": 0,
+      "familia_redes": "comun.accesorio",
+      "subtipo": "junta_desmontaje",
+      "huella": "fd6d8578f020d9b85c55c3667ad5e35ac131316b271c19490ef45211c3cecfee",
+      "ruta": "accesorios/junta-desmontaje/1.0"
+    },
+    {
+      "id": "accesorios/reduccion",
+      "version": "1.0",
+      "nivel": 0,
+      "familia_redes": "comun.accesorio",
+      "subtipo": "reduccion",
+      "huella": "8a982db91d2e9525465b4c1b3bdedae3ad990b707f4048d14c78ea0d8446d66d",
+      "ruta": "accesorios/reduccion/1.0"
+    },
+    {
+      "id": "accesorios/tee",
+      "version": "1.0",
+      "nivel": 0,
+      "familia_redes": "comun.accesorio",
+      "subtipo": "tee",
+      "huella": "1f3cd307a5008e4175cd63d2064602691ce2a9a6c6768da17c775ae00d3270e9",
+      "ruta": "accesorios/tee/1.0"
+    },
+    {
+      "id": "aforadores/parshall",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "comun.aforador",
+      "subtipo": "parshall",
+      "huella": "2b72c3a691192d10cc91461ff76efedce15a306be099f0e3efd9815d65323f3e",
+      "ruta": "aforadores/parshall/1.0"
+    },
+    {
+      "id": "camaras/camara-carga",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "agua.camara",
+      "subtipo": "carga",
+      "huella": "70621abddcb6e10e0e463e5adbe4e91358cb56bfe3b5dd97f27b40e8b333f148",
+      "ruta": "camaras/camara-carga/1.0"
+    },
+    {
+      "id": "camaras/camara-rompe-presion",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "agua.camara",
+      "subtipo": "quiebre",
+      "huella": "5934a93597b8df08c3567c45a2fe266b47a0a57939b3dab01a63774db353577c",
+      "ruta": "camaras/camara-rompe-presion/1.0"
+    },
+    {
+      "id": "captacion/barraje-fijo",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "agua.bocatoma",
+      "subtipo": "barraje_fijo",
+      "huella": "79ba0fdd1c8648d762ca2a392775318ba4af1625d9d67db0d0edbdc3f5a6db5e",
+      "ruta": "captacion/barraje-fijo/1.0"
+    },
+    {
+      "id": "captacion/desarenador-longitudinal",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "comun.desarenador",
+      "subtipo": "longitudinal",
+      "huella": "9c4768062391058034476d1fce4e7f9f0e6d43cb0c76b08539b8b0921eecb9fa",
+      "ruta": "captacion/desarenador-longitudinal/1.0"
+    },
+    {
+      "id": "casetas/caseta",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "comun.caseta",
+      "huella": "ddad6269385e2845665d01e91d9328300eedcefab6bbd3327935a39e9ed2c0df",
+      "ruta": "casetas/caseta/1.0"
+    },
+    {
+      "id": "cruces/alcantarilla-vial",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "comun.cruce",
+      "subtipo": "alcantarilla_vial",
+      "huella": "7fee9f1e7c2e2b4dd90972635aaf6803194996b7f5dc02836a5964ec43c14b7e",
+      "ruta": "cruces/alcantarilla-vial/1.0"
+    },
+    {
+      "id": "descargas/descarga",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "saneamiento.descarga",
+      "huella": "aa58d4aee36ef92837406b00957dbaf150f18e92d3fcdc675661af4de5908e18",
+      "ruta": "descargas/descarga/1.0"
+    },
+    {
+      "id": "desinfeccion/hipoclorito-sodio",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "agua.desinfeccion",
+      "subtipo": "hipoclorito_sodio",
+      "huella": "4787331e4faa3af87b632f60f1025c84f119f815e110cd476997bd8fc5ad6470",
+      "ruta": "desinfeccion/hipoclorito-sodio/1.0"
+    },
+    {
+      "id": "hidrantes/hidrante-columna",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "agua.hidrante",
+      "subtipo": "columna",
+      "huella": "f806af78000632a2237ef52c7e2573e19055bdab92f032b97802d0fea088f7ce",
+      "ruta": "hidrantes/hidrante-columna/1.0"
+    },
+    {
+      "id": "lagunas/laguna",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "saneamiento.laguna",
+      "huella": "b08523f665804960c78c059b9a90040b63575e797b06f3cd635e331938dbf71c",
+      "ruta": "lagunas/laguna/1.0"
+    },
+    {
+      "id": "plantas/desarenador-dos-naves-obra-civil",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "comun.desarenador",
+      "subtipo": "dos_naves",
+      "huella": "4671918f0ae5314191ef106569f0908179c446e1fc4611b5f5853e41258c2ccb",
+      "ruta": "plantas/desarenador-dos-naves-obra-civil/1.0"
+    },
+    {
+      "id": "plantas/filtro-percolador-obra-civil",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "saneamiento.filtro_percolador",
+      "huella": "be625ed1f5638786995ea3b9a497313b5e97990295d371af3c18e71f53c0fdce",
+      "ruta": "plantas/filtro-percolador-obra-civil/1.0"
+    },
+    {
+      "id": "plantas/filtro-rapido-obra-civil",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "agua.filtro",
+      "subtipo": "rapido_gravedad",
+      "huella": "7423a9260af457445dabde4b2ca55ea191d620f3319ffde09f150a2a2315d2d1",
+      "ruta": "plantas/filtro-rapido-obra-civil/1.0"
+    },
+    {
+      "id": "plantas/floculador-obra-civil",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "agua.floculador",
+      "subtipo": "pantallas_horizontales",
+      "huella": "4e0eaf10819702cd85c2dcf7270d0b9f609aded2a95297f4ccdac4fb729cd18d",
+      "ruta": "plantas/floculador-obra-civil/1.0"
+    },
+    {
+      "id": "plantas/lecho-secado-obra-civil",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "comun.lecho_secado",
+      "subtipo": "arena_grava",
+      "huella": "7a08d52b5adebde1d6b66a865f145d0b763cf36b46a4835759da9e6b8856d13f",
+      "ruta": "plantas/lecho-secado-obra-civil/1.0"
+    },
+    {
+      "id": "plantas/mezcla-rapida-obra-civil",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "agua.mezcla",
+      "subtipo": "resalto_hidraulico",
+      "huella": "4f223cfb3e2f5e0b1ca236212d3fce0d2ab7b23b58105a2aef37cc66688e4ab0",
+      "ruta": "plantas/mezcla-rapida-obra-civil/1.0"
+    },
+    {
+      "id": "plantas/reja-obra-civil",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "comun.reja",
+      "huella": "bb5e93d223aea473f06f8c71c2e3e5aa73130ce12b8e9ea496247ba248ad7eb8",
+      "ruta": "plantas/reja-obra-civil/1.0"
+    },
+    {
+      "id": "plantas/sedimentador-obra-civil",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "agua.sedimentador",
+      "subtipo": "convencional",
+      "huella": "d48e7191388800d77b8a1645fe4e21411517b10c17e01d1bced3cf817510b08a",
+      "ruta": "plantas/sedimentador-obra-civil/1.0"
+    },
+    {
+      "id": "plantas/sedimentador-secundario-obra-civil",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "saneamiento.sedimentador",
+      "subtipo": "secundario",
+      "huella": "d3f185e1a78f3232e0c692b8fe04bb313afd5d31290501a7e06b3ce5eb3e2649",
+      "ruta": "plantas/sedimentador-secundario-obra-civil/1.0"
+    },
+    {
+      "id": "plantas/tanque-contacto-obra-civil",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "agua.tanque",
+      "subtipo": "contacto",
+      "huella": "ad34ab819edd512e369cdf3f29c09276e17060c6ba67c8b63c87d969e9dfbd96",
+      "ruta": "plantas/tanque-contacto-obra-civil/1.0"
+    },
+    {
+      "id": "plantas/tanque-imhoff-obra-civil",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "saneamiento.sedimentador",
+      "subtipo": "imhoff",
+      "huella": "bcfcb4776914cfcb1a80d2ad1f2e0f1abed47d8932519dc8ec7d03cf6c43e30f",
+      "ruta": "plantas/tanque-imhoff-obra-civil/1.0"
+    },
+    {
+      "id": "plantas/tanque-septico-con-filtro-obra-civil",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "saneamiento.sedimentador",
+      "subtipo": "septico_con_filtro",
+      "huella": "4648c430f409cc695242dff7852a6a29063764357bf5da837f6c09d37cee17ed",
+      "ruta": "plantas/tanque-septico-con-filtro-obra-civil/1.0"
+    },
+    {
+      "id": "plantas/tanque-septico-obra-civil",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "saneamiento.sedimentador",
+      "subtipo": "septico",
+      "huella": "77058e3bb61f91a52f59dc4975e5bc9be34bd952a8e118275a91024ad861d7aa",
+      "ruta": "plantas/tanque-septico-obra-civil/1.0"
+    },
+    {
+      "id": "plantas/uasb-obra-civil",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "saneamiento.reactor",
+      "subtipo": "uasb",
+      "huella": "79466187b14c8ab6ebb0f9851b216965604a92a40eda9d4beac0fbe1cd1aff9b",
+      "ruta": "plantas/uasb-obra-civil/1.0"
+    },
+    {
+      "id": "pozos/pozo-inspeccion",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "saneamiento.pozo",
+      "subtipo": "inspeccion",
+      "huella": "34c39da52e413527152f6c4efdda8e4dfbbf8ad02cd55e239809cc8a26ee96be",
+      "ruta": "pozos/pozo-inspeccion/1.0"
+    },
+    {
+      "id": "tanques/tanque",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "agua.tanque",
+      "subtipo": "apoyado_cilindrico",
+      "huella": "4e24f3c02a6d1ec7bb75df974df1846afc7cde6883b5ab4f9547961c8dc2ee7d",
+      "ruta": "tanques/tanque/1.0"
+    },
+    {
+      "id": "tuberias/tubo",
+      "version": "1.0",
+      "nivel": 0,
+      "familia_redes": "saneamiento.tuberia",
+      "huella": "5cb7cf75512237947c19b5e4b63fc87ae32f3e4f01189c57ce77f72a78b256fc",
+      "ruta": "tuberias/tubo/1.0"
+    },
+    {
+      "id": "valvulas/purga",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "agua.valvula",
+      "subtipo": "purga",
+      "huella": "9831130ee6545d63a4920a777e918e1322b47df898206bd39e9a4d0ab69728af",
+      "ruta": "valvulas/purga/1.0"
+    },
+    {
+      "id": "valvulas/valvula-bridada",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "agua.valvula",
+      "huella": "52f654ff43db78fcab36df5c043e71b3787f6aff8a34d485244660a9d2aabfbb",
+      "ruta": "valvulas/valvula-bridada/1.0"
+    },
+    {
+      "id": "valvulas/ventosa",
+      "version": "1.0",
+      "nivel": 1,
+      "familia_redes": "agua.valvula",
+      "subtipo": "aire",
+      "huella": "cb7435e9d3786f8a6e93d14b5c73c4af03dd34ef8e8cae3d2a672d8a41b5be54",
+      "ruta": "valvulas/ventosa/1.0"
+    }
+  ]
+}

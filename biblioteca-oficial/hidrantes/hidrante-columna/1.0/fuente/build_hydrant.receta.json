@@ -1,0 +1,34 @@
+{
+  "schema": "redes.receta/1",
+  "familia": "agua.hidrante",
+  "subtipo": "columna",
+  "modulos": ["redes_mallas.py"],
+  "colocacion": "puertos_en_objeto",
+  "parametros": {
+    "dn_mm": { "desde": "atributo", "clave": "diametro_nominal", "unidad": "mm" },
+    "outlets": { "desde": "atributo", "clave": "numero_bocas" },
+    "height_m": { "desde": "atributo", "clave": "altura_sobre_rasante", "unidad": "m" },
+    "bury_depth_m": { "desde": "tapa_menos_solera", "unidad": "m" },
+    "ports": { "desde": "puertos", "por_subtipo": { "columna": 1 }, "paso_angulo_deg": 1.0 },
+    "origins": { "desde": "origenes" },
+    "pumper_outlet_dn_mm": { "desde": "atributo_opcional", "clave": "diametro_boca_bomba", "unidad": "mm", "si_falta": { "desde": "sin_dato" } },
+    "inlet_length_dn": { "desde": "forma", "valor": 1.5, "sin_fuente": true },
+    "shoe_radius_dn": { "desde": "forma", "valor": 1.0, "sin_fuente": true },
+    "pipe_od_dn": { "desde": "forma", "valor": 1.2, "sin_fuente": true },
+    "column_od_dn": { "desde": "forma", "valor": 1.8, "sin_fuente": true },
+    "flange_thickness_m": { "desde": "forma", "valor": 0.03, "unidad": "m", "sin_fuente": true },
+    "outlet_dn_mm": { "desde": "forma", "valor": 65, "unidad": "mm", "fuente": "EMCALI NDI-SE-DA-013 (Colombia, V5.0), §6.4.3: bocas de 2½ pulgadas" },
+    "outlet_length_m": { "desde": "forma", "valor": 0.1, "unidad": "m", "sin_fuente": true },
+    "outlet_height_ratio": { "desde": "forma", "valor": 0.62, "sin_fuente": true },
+    "buried_material": { "desde": "forma", "valor": "fundicion", "fuente": "AVK 27/JA-100, hidrante de columna seca (web, 2026): cuerpo de fundición dúctil" },
+    "paint_material": { "desde": "forma", "valor": "pintura_roja", "fuente": "EMCALI NDI-SE-DA-013 (Colombia, V5.0), §6.4.3.6: rojo hasta 32 L/s" },
+    "fittings_material": { "desde": "forma", "valor": "laton", "sin_fuente": true },
+    "segments": { "desde": "forma", "valor": 32, "dibujo": true }
+  },
+  "despiece": {
+    "zapata_y_tubo": {"medida": "piezas", "descripcion": "codo de pie (zapata) y tubo enterrado", "fuente": ["diseño", "receta"], "forma": ["inlet_length_dn", "shoe_radius_dn", "pipe_od_dn", "buried_material"]},
+    "columna": {"medida": "piezas", "descripcion": "columna con sus bocas", "fuente": ["diseño", "receta"], "forma": ["column_od_dn", "flange_thickness_m", "outlet_dn_mm", "outlet_length_m", "outlet_height_ratio", "paint_material"]},
+    "tapas": {"medida": "piezas", "descripcion": "tapas de las bocas", "fuente": ["diseño"]},
+    "cuadradillo": {"medida": "piezas", "descripcion": "cuadradillo de maniobra", "fuente": ["receta"], "forma": ["fittings_material"]}
+  }
+}

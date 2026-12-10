@@ -1,0 +1,85 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "lagunas/laguna",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Laguna de estabilización",
+  "familia_redes": "saneamiento.laguna",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_pond.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_pond (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/chain/22158340490db74a58f9dc671866eea4.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "entrada",
+      "pos": [
+        23.0,
+        -4.894,
+        1.5
+      ],
+      "eje": [
+        0.978106,
+        -0.208108,
+        0.0
+      ],
+      "dn_mm": 300,
+      "union": "pasamuro"
+    },
+    {
+      "nombre": "salida",
+      "pos": [
+        -23.0,
+        8.846,
+        0.7
+      ],
+      "eje": [
+        -0.933346,
+        0.358979,
+        0.0
+      ],
+      "dn_mm": 300,
+      "union": "pasamuro"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.3
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "obras_entrada_salida",
+      "descripcion": "obras de entrada, salida e interconexión de celdas",
+      "unidad": "u",
+      "motivo": "el diseño no trae esas obras"
+    }
+  ],
+  "no_se_cuenta": [
+    {
+      "componente": "bordos",
+      "motivo": "terraplén y excavación: el movimiento de tierras queda fuera de alcance (D4)"
+    },
+    {
+      "componente": "agua",
+      "motivo": "se dibuja para revisar el nivel: no es material"
+    }
+  ],
+  "triangulos": 80
+}

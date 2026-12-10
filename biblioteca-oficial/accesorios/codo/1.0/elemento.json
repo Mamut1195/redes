@@ -1,0 +1,88 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "accesorios/codo",
+  "version": "1.0",
+  "nivel": 0,
+  "nombre": "Codo de embocaduras",
+  "familia_redes": "comun.accesorio",
+  "subtipo": "codo",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_elbow.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_elbow (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/fittings/ee5be9884e604f5f0f7d93eca5a48388.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "entrada",
+      "pos": [
+        -0.152,
+        0.0,
+        0.075
+      ],
+      "eje": [
+        -0.975619,
+        -0.219473,
+        0.0
+      ],
+      "dn_mm": 150,
+      "union": "campana"
+    },
+    {
+      "nombre": "salida",
+      "pos": [
+        0.108,
+        0.108,
+        0.075
+      ],
+      "eje": [
+        0.79513,
+        0.606438,
+        0.0
+      ],
+      "dn_mm": 150,
+      "union": "campana"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "cuerpo",
+      "descripcion": "codo",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_elbow.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "empaques",
+      "descripcion": "anillos o empaques de las bocas",
+      "unidad": "u",
+      "motivo": "la receta no lee la junta de cada boca: el número de empaques no consta"
+    }
+  ],
+  "no_se_cuenta": [
+    {
+      "componente": "embocaduras",
+      "motivo": "van con el cuerpo del codo"
+    }
+  ],
+  "triangulos": 528
+}

@@ -71,8 +71,8 @@ $mutaciones = @(
     @{
         Nombre = "recetas-sin-buscar"
         Archivo = "crates/redes-cli/src/hornear.rs"
-        Patron = '\.find\(\|candidate\| candidate\.is_file\(\)\)'
-        Reemplazo = '.find(|_| false)'
+        Patron = '\.filter\(\|candidate\| candidate\.is_file\(\)\)'
+        Reemplazo = '.filter(|_| false)'
         Prueba = "a_recipe_is_found_by_name_in_the_recipes_folder"
         Paquete = "redes-cli"
         Destino = "hornear_paquete"
@@ -8227,6 +8227,97 @@ $mutaciones = @(
         Reemplazo = 'match (named.next(), None::<(usize, &ComponentRef)>) {'
         Prueba = "library_element::tests::components_and_joins_are_checked_as_far_as_the_manifest_tells"
         Que = "unir una parte que nombran dos componentes (F25-04)"
+    },
+    @{
+        Nombre = "oficial-receta-fuera-de-fuente"
+        Archivo = "crates/redes-core/src/library_layers/recipes.rs"
+        Patron = 'folder\.to_str\(\) == Some\(SOURCE_FOLDER\)'
+        Reemplazo = 'folder.to_str().is_some()'
+        Prueba = "library_layers::tests::only_a_contract_right_in_the_source_folder_is_a_recipe"
+        Que = "publicar como receta un contrato fuera de fuente/ (F25-12)"
+    },
+    @{
+        Nombre = "oficial-receta-version-baja"
+        Archivo = "crates/redes-core/src/library_layers/recipes.rs"
+        Patron = 'highest\.insert\(entry\.id\.as_str\(\), entry\);'
+        Reemplazo = 'highest.entry(entry.id.as_str()).or_insert(entry);'
+        Prueba = "library_layers::tests::a_layer_publishes_the_recipe_of_each_elements_highest_version"
+        Que = "tomar la receta de la version mas baja de un elemento (F25-12)"
+    },
+    @{
+        Nombre = "receta-corre-sin-su-contrato"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = '&self\.contract_bytes\[\.\.\],'
+        Reemplazo = '&self.script_bytes[..],'
+        Prueba = "bake::tests::a_recipe_runs_from_the_very_files_its_key_is_taken_from"
+        Que = "dar a Blender otro contrato que el de la clave, que redes_bake.py lee (F25-12)"
+    },
+    @{
+        Nombre = "pasamuro-no-admitido"
+        Archivo = "crates/redes-core/src/library_element.rs"
+        Patron = '"soldada", "pasamuro"\]'
+        Reemplazo = '"soldada"]'
+        Prueba = "library_element::tests::a_pipe_through_a_wall_is_a_joint_of_its_own"
+        Que = "rechazar la union de un tubo que atraviesa un muro de obra civil (F25-12)"
+    },
+    @{
+        Nombre = "hornear-sin-capa-oficial"
+        Archivo = "crates/redes-cli/src/hornear.rs"
+        Patron = '\.or_else\(\|\| official\.get\(name\)\.filter\(\|c\| c\.is_file\(\)\)\.cloned\(\)\)'
+        Reemplazo = '.or_else(|| None)'
+        Prueba = "a_recipe_named_by_its_name_comes_from_the_official_layer_with_the_same_key"
+        Paquete = "redes-cli"
+        Destino = "biblioteca_oficial"
+        Que = "no buscar la receta en la capa oficial (F25-12)"
+    },
+    @{
+        Nombre = "estricto-no-falla"
+        Archivo = "crates/redes-cli/src/element_check.rs"
+        Patron = 'let first = warned\.first\(\)\?;'
+        Reemplazo = 'let first = warned.first().filter(|_| false)?;'
+        Prueba = "strict_turns_a_warning_into_a_failure_and_indexes_nothing"
+        Paquete = "redes-cli"
+        Destino = "biblioteca_oficial"
+        Que = "dejar pasar los avisos con --estricto (F25-12)"
+    },
+    @{
+        Nombre = "estricto-indexa-igual"
+        Archivo = "crates/redes-cli/src/layers.rs"
+        Patron = 'if index && !refused \{'
+        Reemplazo = 'if index && !check.has_errors() {'
+        Prueba = "strict_turns_a_warning_into_a_failure_and_indexes_nothing"
+        Paquete = "redes-cli"
+        Destino = "biblioteca_oficial"
+        Que = "escribir el indice de una capa que --estricto rechaza (F25-12)"
+    },
+    @{
+        Nombre = "suelto-sin-licencia"
+        Archivo = "crates/redes-cli/src/loose_element.rs"
+        Patron = 'let Some\(licence\) = piece\.licence\.filter\(\|l\| !l\.trim\(\)\.is_empty\(\)\) else \{'
+        Reemplazo = 'let Some(licence) = piece.licence.or(Some("")) else {'
+        Prueba = "a_loose_glb_imported_into_a_layer_becomes_an_element_of_it"
+        Paquete = "redes-cli"
+        Destino = "biblioteca_oficial"
+        Que = "importar un .glb suelto a una capa sin pedir su licencia (F25-12, D141)"
+    },
+    @{
+        Nombre = "suelto-triangulos-sin-medir"
+        Archivo = "crates/redes-cli/src/loose_element.rs"
+        Patron = 'manifest\.insert\("triangulos"\.into\(\), json!\(measured\.unwrap_or\(0\)\)\);'
+        Reemplazo = ''
+        Prueba = "a_loose_glb_imported_into_a_layer_becomes_an_element_of_it"
+        Paquete = "redes-cli"
+        Destino = "biblioteca_oficial"
+        Que = "escribir el elemento de un .glb suelto sin sus triangulos medidos (F25-12)"
+    },
+    @{
+        Nombre = "suelto-identidad-con-guiones-dobles"
+        Archivo = "crates/redes-cli/src/loose_element.rs"
+        Patron = '\} else if !out\.is_empty\(\) && !out\.ends_with\(''-''\) \{'
+        Reemplazo = '} else {'
+        Prueba = "an_identity_part_is_lowercase_letters_digits_and_single_dashes"
+        Paquete = "redes-cli"
+        Que = "dar una identidad con guiones dobles o al principio a un .glb suelto (F25-12)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

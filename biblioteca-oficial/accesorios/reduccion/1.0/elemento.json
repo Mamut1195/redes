@@ -1,0 +1,82 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "accesorios/reduccion",
+  "version": "1.0",
+  "nivel": 0,
+  "nombre": "Reducción concéntrica de embocaduras",
+  "familia_redes": "comun.accesorio",
+  "subtipo": "reduccion",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_reducer.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_reducer (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/oficial/b98a8381a3e6ad8f483541f247a790a7.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "entrada",
+      "pos": [
+        -0.18,
+        0.0,
+        0.1
+      ],
+      "eje": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 150,
+      "union": "campana"
+    },
+    {
+      "nombre": "salida",
+      "pos": [
+        0.18,
+        0.0,
+        0.1
+      ],
+      "eje": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 150,
+      "union": "campana"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "cuerpo",
+      "descripcion": "reducción",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_reducer.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "empaques",
+      "descripcion": "anillos o empaques de las bocas",
+      "unidad": "u",
+      "motivo": "la receta no lee la junta de cada boca: el número de empaques no consta"
+    }
+  ],
+  "triangulos": 288
+}

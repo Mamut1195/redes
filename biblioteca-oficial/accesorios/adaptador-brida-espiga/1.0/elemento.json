@@ -1,0 +1,94 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "accesorios/adaptador-brida-espiga",
+  "version": "1.0",
+  "nivel": 0,
+  "nombre": "Adaptador brida–espiga",
+  "familia_redes": "comun.accesorio",
+  "subtipo": "adaptador_brida_espiga",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_flange_adapter.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_flange_adapter (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/oficial/a92715dab5290c8c03613ef69bf21307.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "entrada",
+      "pos": [
+        -0.1,
+        0.0,
+        0.075
+      ],
+      "eje": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 150,
+      "union": "brida"
+    },
+    {
+      "nombre": "salida",
+      "pos": [
+        0.1,
+        0.0,
+        0.075
+      ],
+      "eje": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 150,
+      "union": "espiga"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "cuerpo",
+      "descripcion": "adaptador brida–espiga",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_flange_adapter.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "brida",
+      "descripcion": "brida del adaptador",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_flange_adapter.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "pernos",
+      "descripcion": "pernos de la brida",
+      "unidad": "u",
+      "motivo": "el número y el diámetro de los pernos son del catálogo de bridas, que el proyecto no trae"
+    },
+    {
+      "componente": "empaque",
+      "descripcion": "empaque de la brida",
+      "unidad": "u",
+      "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"
+    }
+  ],
+  "triangulos": 640
+}

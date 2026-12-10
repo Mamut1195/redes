@@ -378,6 +378,7 @@ pub struct LoadedRecipe {
     pub recipe: Recipe,
     pub name: String,
     pub script: PathBuf,
+    contract_bytes: Vec<u8>,
     script_bytes: Vec<u8>,
     driver_bytes: Vec<u8>,
     module_bytes: Vec<Vec<u8>>,
@@ -416,7 +417,8 @@ impl LoadedRecipe {
                 contract.display()
             ));
         };
-        let text = String::from_utf8_lossy(&read(contract)?).into_owned();
+        let contract_bytes = read(contract)?;
+        let text = String::from_utf8_lossy(&contract_bytes).into_owned();
         let recipe: Recipe = serde_json::from_str(text.trim_start_matches('\u{feff}'))
             .map_err(|e| redes_err!(RecipeInvalid, "{e}"))?;
         if recipe.schema != RECIPE_SCHEMA {
@@ -446,6 +448,7 @@ impl LoadedRecipe {
             .map(|m| read(&dir.join(m)))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(LoadedRecipe {
+            contract_bytes,
             script_bytes: read(&script)?,
             driver_bytes: read(&dir.join(DRIVER_FILE))?,
             module_bytes,
@@ -453,6 +456,24 @@ impl LoadedRecipe {
             name: name.to_string(),
             recipe,
         })
+    }
+
+    /// The files Blender runs, by name, with the bytes the key was taken from: run from a copy,
+    /// the recipe's own folder (the official layer's, which is read-only) gets no `__pycache__`
+    /// (F25-12).
+    pub fn run_files(&self) -> Vec<(String, &[u8])> {
+        let mut files = vec![
+            (
+                format!("{}{RECIPE_SUFFIX}", self.name),
+                &self.contract_bytes[..],
+            ),
+            (format!("{}.py", self.name), &self.script_bytes[..]),
+            (DRIVER_FILE.to_string(), &self.driver_bytes[..]),
+        ];
+        for (module, bytes) in self.recipe.modules.iter().zip(&self.module_bytes) {
+            files.push((module.clone(), &bytes[..]));
+        }
+        files
     }
 
     pub fn key(&self, params: &ParamSet) -> String {
@@ -1674,6 +1695,12 @@ pub fn bake_jobs_file(cache: &Path, pid: u32) -> PathBuf {
     cache.join(format!("lote-{pid}.json"))
 }
 
+/// The folder process `pid` copies the recipe's files to in `cache`, for Blender to run them
+/// there ([`LoadedRecipe::run_files`]).
+pub fn bake_recipe_dir(cache: &Path, pid: u32) -> PathBuf {
+    cache.join(format!("lote-{pid}"))
+}
+
 /// What a file name in a piece cache is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CacheFile<'a> {
@@ -2383,6 +2410,26 @@ mod tests {
         let contract = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join(format!("../../tools/blender/{name}.receta.json"));
         LoadedRecipe::load(&contract).unwrap_or_else(|e| panic!("{name}: {e}"))
+    }
+
+    #[test]
+    fn a_recipe_runs_from_the_very_files_its_key_is_taken_from() {
+        let loaded = recipe("build_plant_flocculator");
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/blender");
+        let files = loaded.run_files();
+        let names: Vec<&str> = files.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "build_plant_flocculator.receta.json",
+                "build_plant_flocculator.py",
+                "redes_bake.py",
+                "plant_units.py"
+            ]
+        );
+        for (name, bytes) in files {
+            assert_eq!(bytes, std::fs::read(dir.join(&name)).unwrap(), "{name}");
+        }
     }
 
     const FITTING_RECIPES: [&str; 6] = [

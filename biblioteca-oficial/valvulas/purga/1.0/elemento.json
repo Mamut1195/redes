@@ -1,0 +1,68 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "valvulas/purga",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Válvula de purga con su tee",
+  "familia_redes": "agua.valvula",
+  "subtipo": "purga",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_purge_valve.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_purge_valve (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/chain/d3e9eb265285986668b3563cd46142bf.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "te",
+      "descripcion": "te de derivación al pie de la línea",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_purge_valve.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "cuerpo",
+      "descripcion": "válvula de compuerta de purga (cuerpo y bridas)",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_purge_valve.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "accionamiento",
+      "descripcion": "vástago y dado de maniobra",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_purge_valve.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "pernos",
+      "descripcion": "pernos de las bridas",
+      "unidad": "u",
+      "motivo": "el número y el diámetro de los pernos son del catálogo de bridas, que el proyecto no trae"
+    },
+    {
+      "componente": "empaques",
+      "descripcion": "empaques de las bridas",
+      "unidad": "u",
+      "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"
+    }
+  ],
+  "triangulos": 956
+}

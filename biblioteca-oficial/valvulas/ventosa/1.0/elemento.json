@@ -1,0 +1,62 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "valvulas/ventosa",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Ventosa sobre su collarín",
+  "familia_redes": "agua.valvula",
+  "subtipo": "aire",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_air_valve.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_air_valve (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/oficial/fe85ef768758f2ab629158720903d7ac.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "collarin",
+      "descripcion": "collarín de derivación",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_air_valve.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "cuerpo",
+      "descripcion": "ventosa (cuerpo y brida)",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_air_valve.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "pernos",
+      "descripcion": "pernos de la brida",
+      "unidad": "u",
+      "motivo": "el número y el diámetro de los pernos son del catálogo de bridas, que el proyecto no trae"
+    },
+    {
+      "componente": "empaques",
+      "descripcion": "empaque de la brida",
+      "unidad": "u",
+      "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"
+    }
+  ],
+  "triangulos": 768
+}

@@ -1,0 +1,88 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "plantas/tanque-contacto-obra-civil",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Tanque de contacto de cloro (obra civil)",
+  "familia_redes": "agua.tanque",
+  "subtipo": "contacto",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_plant_contact_tank.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_plant_contact_tank (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/plant/a57fd3c1c8fcae5f990d51c1b0a35c7a.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "entrada",
+      "pos": [
+        -3.2,
+        0.0,
+        2.45
+      ],
+      "eje": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 250,
+      "union": "pasamuro"
+    },
+    {
+      "nombre": "salida",
+      "pos": [
+        3.2,
+        0.0,
+        2.45
+      ],
+      "eje": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 250,
+      "union": "pasamuro"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.25
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "losa_fondo",
+      "descripcion": "losa de fondo",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_contact_tank.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "muros",
+      "descripcion": "muros",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_contact_tank.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "bafles",
+      "descripcion": "bafles (pantallas de recorrido)",
+      "unidad": "m3",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_plant_contact_tank.receta.json, D16); la del modelo de muestra no se cuenta"
+    }
+  ],
+  "triangulos": 108
+}

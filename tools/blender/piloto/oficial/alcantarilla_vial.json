@@ -1,0 +1,10 @@
+{
+  "length_m": 8.0,
+  "bore_mm": 900.0,
+  "material": "hormigon",
+  "axis_azimuth_deg": 0.0,
+  "headwall_width_m": 2.5,
+  "headwall_height_m": 1.6,
+  "headwall_thickness_m": 0.3,
+  "headwall_material": "hormigon"
+}

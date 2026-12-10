@@ -1,0 +1,111 @@
+{
+  "schema": "redes.biblioteca/1",
+  "id": "valvulas/valvula-bridada",
+  "version": "1.0",
+  "nivel": 1,
+  "nombre": "Válvula bridada de línea (compuerta, mariposa, retención…)",
+  "familia_redes": "agua.valvula",
+  "unidades": "m",
+  "modelo": "modelo.glb",
+  "origen": {
+    "herramienta": "blender",
+    "version": "5.1",
+    "fuente": "fuente/build_valve.receta.json"
+  },
+  "licencia": "CC-BY-4.0",
+  "autor": "Redes",
+  "ficha": {
+    "material": "segun_plan",
+    "unidad_conteo": "u",
+    "se_cuenta": false,
+    "fuente": {
+      "tipo": "dibujo",
+      "cita": "modelo de muestra horneado por la receta build_valve (tools/blender, Blender 5.1) con los parámetros del piloto tools/blender/piloto/fittings/648da7d136a577217f4d3ae1f3d07908.glb; en un proyecto, medidas, material y cantidades salen del plan y de su catálogo al hornear la receta (D16, D22)"
+    }
+  },
+  "conexiones": [
+    {
+      "nombre": "entrada",
+      "pos": [
+        -0.14,
+        0.0,
+        0.1
+      ],
+      "eje": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 150,
+      "union": "brida"
+    },
+    {
+      "nombre": "salida",
+      "pos": [
+        0.14,
+        0.0,
+        0.1
+      ],
+      "eje": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "dn_mm": 150,
+      "union": "brida"
+    }
+  ],
+  "apoyo": {
+    "nombre": "solera",
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "despiece": [
+    {
+      "componente": "cuerpo",
+      "descripcion": "cuerpo de la válvula",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_valve.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "bridas",
+      "descripcion": "bridas de la válvula",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_valve.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "accionamiento",
+      "descripcion": "volante o actuador; con caja, dado de maniobra",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_valve.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "caja_valvula",
+      "descripcion": "caja de válvula (cubre válvulas y tapa)",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_valve.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "tubo_guia",
+      "descripcion": "tubo guía de la caja hasta la válvula",
+      "unidad": "u",
+      "motivo": "la cantidad sale del plan de cada proyecto al hornear la receta (fuente/build_valve.receta.json, D16); la del modelo de muestra no se cuenta"
+    },
+    {
+      "componente": "pernos",
+      "descripcion": "pernos de las bridas",
+      "unidad": "u",
+      "motivo": "el número y el diámetro de los pernos son del catálogo de bridas, que el proyecto no trae"
+    },
+    {
+      "componente": "empaques",
+      "descripcion": "empaques de las bridas",
+      "unidad": "u",
+      "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"
+    }
+  ],
+  "triangulos": 968
+}

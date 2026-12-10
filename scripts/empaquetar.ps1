@@ -52,6 +52,13 @@ Get-ChildItem "tools/blender" -File | Where-Object { $_.Extension -in ".py", ".j
     ForEach-Object { Copy-Item $_.FullName $recetas -Force }
 Copy-Item "tools/blender/piloto" $recetas -Recurse -Force
 
+# The official layer of the library (F25-12, D128, D141): one element per recipe, CC-BY-4.0, with
+# its index. `redes` finds it as `biblioteca/` next to the executable, and `biblioteca hornear`
+# takes its recipes from it (the same bytes as tools/blender, so the same keys).
+$oficial = Join-Path $destino "biblioteca"
+if (Test-Path $oficial) { Remove-Item $oficial -Recurse -Force }
+Copy-Item "biblioteca-oficial" $oficial -Recurse -Force
+
 # The skills with their references: an agent follows them with the packaged `redes`.
 Copy-Item "skills" $destino -Recurse -Force
 
