@@ -450,6 +450,9 @@ pub fn object_breakdown(
     code: &str,
 ) -> Option<Result<Vec<Component>, String>> {
     if let Some(n) = p.nodes.iter().find(|n| !n.deleted && n.code == code) {
+        if let Some(row) = element_not_found(p, n) {
+            return Some(Ok(vec![row]));
+        }
         return Some(piece_of(bib, n.modelo.as_deref()).map(|piece| {
             let catalogue = crate::catalogue::catalogue_of_node(p, n);
             weighed_by_catalogue(node_rows(piece), piece, catalogue.ok())
@@ -460,6 +463,37 @@ pub fn object_breakdown(
         let catalogue = crate::catalogue::catalogue_of_link(p, l);
         weighed_by_catalogue(link_rows(l, piece), piece, catalogue.ok())
     }))
+}
+
+/// Component of the bill line of a node whose library element was not found.
+pub const ELEMENT_NOT_FOUND_COMPONENT: &str = "elemento";
+
+/// A node whose library element was not found counts as one line «sin dato» that never sums
+/// (docs/28 §8.4, D112 b): what it is made of is not known.
+fn element_not_found(p: &Project, n: &crate::model::Node) -> Option<Component> {
+    let asked = n.elemento.as_ref()?;
+    if crate::library_placement::pinned_element_of(p, n).is_some() {
+        return None;
+    }
+    Some(Component {
+        name: ELEMENT_NOT_FOUND_COMPONENT.into(),
+        description: format!("elemento no encontrado: {}", asked.asked),
+        quantity: None,
+        unit: "u".into(),
+        material: None,
+        dn_mm: None,
+        class: None,
+        source: None,
+        reason: Some(format!(
+            "el elemento «{}» {}: se dibuja la pieza de respaldo",
+            asked.asked,
+            asked
+                .missing
+                .as_deref()
+                .unwrap_or("no está fijado en el proyecto")
+        )),
+        density: None,
+    })
 }
 
 /// The rows of a piece drawn from its object's catalogue, with the catalogue's density on the

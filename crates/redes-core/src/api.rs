@@ -36,7 +36,9 @@ pub use crate::project_io::{
 };
 pub use crate::redes_err;
 pub use crate::revision::ErrorRevision;
-pub use crate::session::{Efecto, Importados, InformeImportacion, Sesion, aplicar, aplicar_con};
+pub use crate::session::{
+    Efecto, Importados, InformeImportacion, Sesion, aplicar, aplicar_con, aplicar_con_bibliotecas,
+};
 pub use crate::sources::{Fuentes, FuentesDisco, FuentesEnCarpeta, FuentesMemoria, Lectura};
 pub use crate::storage::{DiskStorage, MemoryStorage, Storage, StorageLock, StoredFile, folder_of};
 pub use crate::undo::History;
@@ -44,7 +46,9 @@ pub use crate::undo::History;
 /// A batch of commands, `redes.comandos/1` (F15-14f, D58), and the fields of each `op`.
 pub mod lote {
     pub use crate::base::{COMMAND_SPECS, CommandField, CommandSpec};
-    pub use crate::session::{BATCH_SCHEMA, BatchFailure, apply_batch, parse_batch};
+    pub use crate::session::{
+        BATCH_SCHEMA, BatchFailure, apply_batch, apply_batch_in_layers, parse_batch,
+    };
 }
 
 /// The project's own checks against the rules the user brings (D4: nothing is computed).
@@ -283,7 +287,15 @@ pub mod biblioteca {
         SHADOWED_WARNING, STALE_INDEX_WARNING, UNREADABLE_ELEMENT_WARNING,
         WARNING_CODES as LAYER_WARNING_CODES,
     };
+    pub use crate::library_pin::{ELEMENT_NOT_FOUND_WARNING, WARNING_CODES as PIN_WARNING_CODES};
+    pub use crate::library_placement::{
+        ELEMENT_EXTRA, ELEMENT_PIECE_PREFIX, ElementPlacement, drawn_piece_id, draws_element,
+        element_pieces, element_placement, pinned_element_of,
+    };
     pub use crate::library_ref::REFERENCE_FORM;
+    pub use crate::pinned_element::{
+        NodeElement, PINNED_ELEMENTS_DIR, PinnedConnection, PinnedElement, PinnedSheet,
+    };
     pub use crate::shared_cleanup::{
         Leftover, SharedSurvey, UnusedPiece, clean_shared, survey_shared,
     };

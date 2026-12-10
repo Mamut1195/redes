@@ -96,6 +96,7 @@ fn add_manhole_row(p: &mut Project) -> Result<(), RedesError> {
             estado: EstadoObjeto::Pendiente,
             observaciones: Vec::new(),
             modelo: None,
+            elemento: None,
             deleted: false,
             sin_dato: Vec::new(),
         })?;
@@ -219,6 +220,7 @@ fn add_equipment_row(p: &mut Project) -> Result<(), RedesError> {
             estado: EstadoObjeto::Pendiente,
             observaciones: Vec::new(),
             modelo: None,
+            elemento: None,
             deleted: false,
             sin_dato: Vec::new(),
         })?;
@@ -285,6 +287,7 @@ fn add_complements_row(p: &mut Project) -> Result<(), RedesError> {
             estado: EstadoObjeto::Pendiente,
             observaciones: Vec::new(),
             modelo: None,
+            elemento: None,
             deleted: false,
             sin_dato: Vec::new(),
         })?;
@@ -336,6 +339,7 @@ fn add_works_row(p: &mut Project) -> Result<(), RedesError> {
             estado: EstadoObjeto::Pendiente,
             observaciones: Vec::new(),
             modelo: None,
+            elemento: None,
             deleted: false,
             sin_dato: Vec::new(),
         })?;
@@ -382,6 +386,7 @@ fn add_conduit_strip(p: &mut Project) -> Result<(), RedesError> {
             estado: EstadoObjeto::Pendiente,
             observaciones: Vec::new(),
             modelo: None,
+            elemento: None,
             deleted: false,
             sin_dato: Vec::new(),
         })?;
@@ -458,6 +463,7 @@ fn add_tank_and_outfall(p: &mut Project) -> Result<(), RedesError> {
         estado: EstadoObjeto::Pendiente,
         observaciones: Vec::new(),
         modelo: None,
+        elemento: None,
         deleted: false,
         sin_dato: Vec::new(),
     })?;
@@ -492,6 +498,7 @@ fn add_tank_and_outfall(p: &mut Project) -> Result<(), RedesError> {
         estado: EstadoObjeto::Pendiente,
         observaciones: Vec::new(),
         modelo: None,
+        elemento: None,
         deleted: false,
         sin_dato: Vec::new(),
     })?;
@@ -569,6 +576,7 @@ pub fn catalogo_completo() -> Result<Project, RedesError> {
             estado: EstadoObjeto::Pendiente,
             observaciones: Vec::new(),
             modelo: None,
+            elemento: None,
             deleted: false,
             sin_dato: Vec::new(),
         };

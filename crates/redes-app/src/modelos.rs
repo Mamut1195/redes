@@ -8,7 +8,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use redes_core::api::biblioteca::{Biblioteca, Entrada, Vertice, model_placement};
+use redes_core::api::biblioteca::{
+    Biblioteca, Entrada, Vertice, drawn_piece_id, element_pieces, model_placement,
+};
 use redes_core::api::escena::{
     Material, Mesh, ModelPiece, ModelPieces, Parte, PipePieces, PipeSegment,
 };
@@ -184,16 +186,24 @@ pub struct Instancia {
 }
 
 /// Manifiesto del proyecto, si lo tiene declarado.
+/// With the pieces of the library elements the project pinned, drawn from their copy beside the
+/// project (F25-05).
 pub fn biblioteca_del_proyecto(p: &Project, dir: &Path) -> Option<(PathBuf, Arc<Biblioteca>)> {
-    let ruta = p.biblioteca.as_ref()?;
-    let base = dir.join(ruta);
-    let carpeta = base
-        .parent()
-        .map(|d| d.to_path_buf())
-        .unwrap_or_else(|| dir.to_path_buf());
-    Biblioteca::cargar(&base)
-        .ok()
-        .map(|b| (carpeta, Arc::new(b)))
+    let manifest = p.biblioteca.as_ref().and_then(|ruta| {
+        let base = dir.join(ruta);
+        let carpeta = base
+            .parent()
+            .map(|d| d.to_path_buf())
+            .unwrap_or_else(|| dir.to_path_buf());
+        Biblioteca::cargar(&base).ok().map(|b| (carpeta, b))
+    });
+    let elements = element_pieces(p, dir);
+    if manifest.is_none() && elements.is_empty() {
+        return None;
+    }
+    let (carpeta, mut bib) = manifest.unwrap_or_else(|| (dir.to_path_buf(), Biblioteca::default()));
+    bib.piezas.extend(elements);
+    Some((carpeta, Arc::new(bib)))
 }
 
 /// An object with a model it can draw: the manifest entry and the loaded mesh.
@@ -211,10 +221,10 @@ fn modelados<'a>(
 ) -> Vec<Modelado<'a>> {
     let mut out = Vec::new();
     for n in p.nodes.iter().filter(|n| !n.deleted) {
-        let Some(id) = n.modelo.as_ref() else {
+        let Some(id) = drawn_piece_id(p, n) else {
             continue;
         };
-        let Some(pieza) = bib.piezas.iter().find(|x| &x.id == id) else {
+        let Some(pieza) = bib.piezas.iter().find(|x| x.id == id) else {
             continue;
         };
         // A missing or broken `.glb` keeps the parametric piece (docs/17 section 11.4).
@@ -401,6 +411,7 @@ mod tests {
                 attrs: Default::default(),
                 datos: Default::default(),
                 modelo: Some("cubo".into()),
+                elemento: None,
                 estado: redes_core::api::EstadoObjeto::Pendiente,
                 observaciones: Vec::new(),
                 deleted: false,

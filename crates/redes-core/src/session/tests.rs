@@ -325,7 +325,7 @@ fn the_saved_journal_reads_back_as_commands() {
     let path = dir.join("journal.redes");
     crate::project_io::save(&p, &path).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"redes.project/9\""));
+    assert!(text.contains("\"redes.project/10\""));
     assert!(text.contains("\"op\": \"cerrar_observacion\""), "{text}");
     let back = crate::project_io::load(&path).unwrap();
     let _ = std::fs::remove_dir_all(&dir);

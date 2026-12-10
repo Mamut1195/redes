@@ -211,6 +211,7 @@ mod tests {
                     estado: EstadoObjeto::Pendiente,
                     observaciones: Vec::new(),
                     modelo: None,
+                    elemento: None,
                     deleted: false,
                     sin_dato: Vec::new(),
                 })
@@ -278,6 +279,7 @@ mod tests {
                 estado: EstadoObjeto::Pendiente,
                 observaciones: Vec::new(),
                 modelo: None,
+                elemento: None,
                 deleted: false,
                 sin_dato: Vec::new(),
             })

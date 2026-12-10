@@ -12,6 +12,8 @@ use crate::catalogue::{Assignment, CatalogueReport, Network};
 use crate::diff;
 use crate::error::RedesError;
 use crate::ingest::{self, ImportReport};
+use crate::library_layers::{Library, LibraryRoots};
+use crate::library_pin::{ELEMENT_NOT_FOUND_WARNING, pin_asked_elements};
 use crate::model::Project;
 use crate::orthophoto::{self, OrthoReport, OrthoRequest};
 use crate::redes_err;
@@ -80,9 +82,13 @@ pub(super) fn importar(
     p: &mut Project,
     mut comando: Comando,
     fuentes: &dyn Fuentes,
+    roots: Option<&LibraryRoots>,
 ) -> Result<Efecto, RedesError> {
     let huellas = Huellas::new(fuentes);
-    let informe = read_into(p, &comando, &huellas)?;
+    let mut informe = read_into(p, &comando, &huellas)?;
+    if let InformeImportacion::Plan(rep) = &mut informe {
+        pin_plan_elements(p, fuentes, roots, rep);
+    }
     if let Some(archivo) = comando.imported_file_mut() {
         archivo.fingerprint = huellas.of(Path::new(&archivo.path));
         *archivo = archivo.named_only();
@@ -101,6 +107,48 @@ pub(super) fn importar(
         informe: Some(informe),
         ..Efecto::default()
     })
+}
+
+/// The library elements the plan's nodes ask for, looked for in the layers and pinned (F25-05):
+/// one not found only warns, and its node keeps the fallback piece. Nothing here refuses the
+/// import, which has already changed the project.
+fn pin_plan_elements(
+    p: &mut Project,
+    fuentes: &dyn Fuentes,
+    roots: Option<&LibraryRoots>,
+    rep: &mut ImportReport,
+) {
+    let asks = p.nodes.iter().any(|n| {
+        n.elemento
+            .as_ref()
+            .is_some_and(|e| e.pinned.is_none() && e.missing.is_none())
+    });
+    if !asks {
+        return;
+    }
+    let library = match roots.map(|r| Library::load(fuentes, r)) {
+        Some(Ok(library)) => Some(library),
+        Some(Err(e)) => {
+            rep.element_warnings.push((
+                ELEMENT_NOT_FOUND_WARNING,
+                format!(
+                    "las capas de la biblioteca no se pueden leer: {}",
+                    e.message()
+                ),
+            ));
+            None
+        }
+        None => None,
+    };
+    let pinned = pin_asked_elements(p, fuentes, library.as_ref());
+    rep.elementos_fijados = pinned.pinned;
+    rep.elementos_no_encontrados = pinned.missing;
+    let layer_warnings = library.iter().flat_map(Library::warnings);
+    rep.element_warnings.extend(
+        layer_warnings
+            .chain(pinned.warnings)
+            .map(|w| (w.code, w.message)),
+    );
 }
 
 fn read_into(

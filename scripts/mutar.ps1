@@ -6380,8 +6380,8 @@ $mutaciones = @(
     @{
         Nombre = "lote-sin-copia"
         Archivo = "crates/redes-core/src/session/batch.rs"
-        Patron = 'aplicar_con\(&mut copy, command, fuentes\)'
-        Reemplazo = 'aplicar_con(p, command, fuentes)'
+        Patron = 'apply_in_layers\(&mut copy, command, fuentes, roots\)'
+        Reemplazo = 'apply_in_layers(p, command, fuentes, roots)'
         Prueba = "session::batch"
         Que = "aplicar un lote directamente sobre el proyecto: lo que fallo deja lo anterior a medias (F15-14f, D58)"
     },
@@ -8318,6 +8318,70 @@ $mutaciones = @(
         Prueba = "an_identity_part_is_lowercase_letters_digits_and_single_dashes"
         Paquete = "redes-cli"
         Que = "dar una identidad con guiones dobles o al principio a un .glb suelto (F25-12)"
+    },
+    @{
+        Nombre = "elemento-giro-contra-flujo"
+        Archivo = "crates/redes-core/src/library_placement.rs"
+        Patron = 'name\.contains\(\"salida\"\)'
+        Reemplazo = 'name.contains("entrada")'
+        Prueba = "library_placement::tests::the_valve_turns_to_its_pipes_and_each_pipe_meets_its_mouth"
+        Que = "girar la valvula al reves, el agua entrando por la salida (F25-05)"
+    },
+    @{
+        Nombre = "elemento-dn-cualquiera"
+        Archivo = "crates/redes-core/src/library_placement.rs"
+        Patron = '\(Some\(a\), Some\(b\)\) => a == b,'
+        Reemplazo = '(Some(_), Some(_)) => true,'
+        Prueba = "library_placement::tests::a_pipe_of_another_dn_meets_no_connection_and_a_mouth_stays_free"
+        Que = "unir un tubo a una conexion de otro DN (F25-05)"
+    },
+    @{
+        Nombre = "elemento-apoyo-signo"
+        Archivo = "crates/redes-core/src/library_placement.rs"
+        Patron = 'return node\.z_invert - support\[2\];'
+        Reemplazo = 'return node.z_invert + support[2];'
+        Prueba = "library_placement::tests::the_support_goes_to_the_invert_and_names_its_anchor"
+        Que = "subir el elemento en vez de apoyarlo en la solera (F25-05)"
+    },
+    @{
+        Nombre = "elemento-sin-malla"
+        Archivo = "crates/redes-core/src/library_placement.rs"
+        Patron = 'Some\(\(reference, pinned\)\) if pinned\.model\.is_some\(\) => \{'
+        Reemplazo = 'Some((reference, _pinned)) => {'
+        Prueba = "library_placement::tests::only_a_pinned_element_with_a_model_is_drawn_and_its_piece_is_shared"
+        Que = "dibujar un elemento sin malla en vez de su respaldo (F25-05)"
+    },
+    @{
+        Nombre = "elemento-version-mayor"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = 'if matches!\(reference\.version, VersionRequest::Major\(_\)\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_pin::tests::a_parameter_out_of_range_a_major_version_or_no_layers_keep_the_fallback"
+        Que = "fijar una version @MAYOR del plan (F25-05)"
+    },
+    @{
+        Nombre = "elemento-sin-validar"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = 'refuse_unchecked\(sources, used\)\?;'
+        Reemplazo = 'let _ = refuse_unchecked(sources, used);'
+        Prueba = "library_pin::tests::an_element_that_does_not_pass_its_check_is_not_pinned"
+        Que = "fijar un elemento que no pasa biblioteca validar (F25-05)"
+    },
+    @{
+        Nombre = "elemento-copia-al-guardar"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'Some\(from\) if from\.as_path\(\) != folder => storage'
+        Reemplazo = 'Some(from) if false => storage'
+        Prueba = "library_pin::tests::the_save_writes_the_copies_and_the_project_opens_and_saves_elsewhere_without_layers"
+        Que = "guardar en otra carpeta sin llevar las copias de los elementos (F25-05)"
+    },
+    @{
+        Nombre = "elemento-parametro-igual"
+        Archivo = "crates/redes-core/src/validar/element.rs"
+        Patron = '\(!same\)\.then\('
+        Reemplazo = '(same).then('
+        Prueba = "library_pin::tests::validar_tells_a_missing_element_a_free_connection_and_a_clashing_parameter"
+        Que = "no ver un parametro del elemento que contradice al nodo (F25-05)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

@@ -1,0 +1,162 @@
+//! What a project keeps of the library elements its nodes use (F25-05, D130, D132; docs/28 §6.3,
+//! §8): the element a plan node asks for, and the tree the import pinned for it with its layer, its
+//! exact version, its fingerprint and the copy of its files beside the project.
+//!
+//! These are the project's own data, so `model` stores them and they live below it: the pinned
+//! connections and support are here, so `validar` and the placement read them without opening a
+//! library, and a project opens on another machine with no library at all.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+/// Where the copies of the pinned elements go, relative to the project's folder.
+pub const PINNED_ELEMENTS_DIR: &str = "biblioteca/elementos";
+/// Hex digits of the fingerprint that name an element's copy folder: short, so a path stays far
+/// from Windows' 260 characters (docs/28 §16).
+pub const COPY_FOLDER_DIGITS: usize = 16;
+
+/// The element a node uses, as the plan asked for it and as the import pinned it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct NodeElement {
+    /// The reference as the plan wrote it (`[capa/]familia/nombre@MAYOR.MENOR`).
+    #[serde(rename = "pedida")]
+    pub asked: String,
+    /// The full reference with layer and exact version the import pinned: the key of
+    /// `Project::elementos`. `None`: not found, and the node is drawn with its fallback piece.
+    #[serde(
+        rename = "referencia",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub pinned: Option<String>,
+    #[serde(
+        rename = "parametros",
+        default,
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub parameters: BTreeMap<String, Value>,
+    /// Where the plan took the element from (the part of the source program).
+    #[serde(rename = "fuente", default)]
+    pub source: String,
+    /// Why it was not pinned, when it was not.
+    #[serde(rename = "motivo", default, skip_serializing_if = "Option::is_none")]
+    pub missing: Option<String>,
+}
+
+/// A pinned element: what drawing, `validar` and the inspector read of it, and every element of
+/// its resolved tree with the files the project copied.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PinnedElement {
+    #[serde(rename = "nombre")]
+    pub name: String,
+    #[serde(rename = "nivel")]
+    pub level: u8,
+    #[serde(
+        rename = "familia_redes",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub redes_family: Option<String>,
+    #[serde(rename = "subtipo", default, skip_serializing_if = "Option::is_none")]
+    pub subtype: Option<String>,
+    #[serde(rename = "licencia")]
+    pub licence: String,
+    #[serde(rename = "autor")]
+    pub author: String,
+    /// The copied model, relative to the project's folder; `None` for an element without mesh.
+    #[serde(rename = "modelo", default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    #[serde(rename = "ficha")]
+    pub sheet: PinnedSheet,
+    #[serde(rename = "conexiones", default, skip_serializing_if = "Vec::is_empty")]
+    pub connections: Vec<PinnedConnection>,
+    /// The point that goes to the node's invert, in the element's frame.
+    #[serde(rename = "apoyo", default, skip_serializing_if = "Option::is_none")]
+    pub support: Option<[f64; 3]>,
+    /// Every element of the resolved tree, the pinned one first, then in the manifests' order.
+    #[serde(rename = "arbol")]
+    pub tree: Vec<PinnedTreeElement>,
+    #[serde(skip)]
+    pub copies: ElementCopies,
+}
+
+impl PinnedElement {
+    /// The fingerprint of the pinned element's own manifest.
+    pub fn fingerprint(&self) -> &str {
+        self.tree.first().map_or("", |e| e.fingerprint.as_str())
+    }
+}
+
+/// The element's sheet as the inspector and the bill say it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct PinnedSheet {
+    pub material: String,
+    pub unidad_conteo: String,
+    pub se_cuenta: bool,
+    /// `<tipo>: <cita>`, or `None` when the sheet gives no source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fuente: Option<String>,
+}
+
+/// A connection of a pinned element, in its frame (metres, Z up).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PinnedConnection {
+    #[serde(rename = "nombre")]
+    pub name: String,
+    pub pos: [f64; 3],
+    #[serde(rename = "eje")]
+    pub axis: [f64; 3],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dn_mm: Option<u32>,
+    #[serde(rename = "union")]
+    pub joint: String,
+}
+
+/// One element of a pinned tree, with its exact version, its fingerprint and its copied files.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PinnedTreeElement {
+    #[serde(rename = "referencia")]
+    pub reference: String,
+    #[serde(rename = "nivel")]
+    pub level: u8,
+    /// BLAKE3 of the bytes of its `elemento.json`, as read.
+    #[serde(rename = "huella")]
+    pub fingerprint: String,
+    #[serde(rename = "archivos")]
+    pub files: Vec<PinnedFile>,
+}
+
+/// A copied file, relative to the project's folder.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PinnedFile {
+    #[serde(rename = "ruta")]
+    pub path: String,
+    pub bytes: u64,
+    pub blake3: String,
+}
+
+/// The bytes of a pinned element's files until the project is saved, and the folder of the
+/// project it was opened from, so a save elsewhere copies them along. Never saved itself.
+#[derive(Clone, Debug, Default)]
+pub struct ElementCopies {
+    /// By [`PinnedFile::path`].
+    pub pending: Arc<BTreeMap<String, Vec<u8>>>,
+    pub opened_beside: Option<PathBuf>,
+}
+
+/// The copies are not the pin: two pins of the same tree are equal wherever their bytes are.
+impl PartialEq for ElementCopies {
+    fn eq(&self, _: &ElementCopies) -> bool {
+        true
+    }
+}
+
+/// The folder an element's copy goes to, relative to the project's folder.
+pub fn copy_folder(fingerprint: &str) -> String {
+    let short: String = fingerprint.chars().take(COPY_FOLDER_DIGITS).collect();
+    format!("{PINNED_ELEMENTS_DIR}/{short}")
+}

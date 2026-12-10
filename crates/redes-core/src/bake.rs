@@ -1544,6 +1544,12 @@ pub struct ModelPlacement {
 /// Placement of a piece on an object. A piece baked in its ports' frame turns with the pipes,
 /// framed the way it was baked; if the pipes no longer give a frame, it is placed like any other.
 pub fn model_placement(p: &Project, node: &Node, piece: &Entrada) -> ModelPlacement {
+    if let Some(at) = element_placement_of(p, node, piece) {
+        return ModelPlacement {
+            rotation_deg: at.rotation_deg,
+            base_m: at.base_m,
+        };
+    }
     let by_object = ModelPlacement {
         rotation_deg: node.num("giro").filter(|g| g.is_finite()).unwrap_or(0.0),
         base_m: biblioteca::cota_base_modelo(node, &piece.anclas),
@@ -1570,10 +1576,25 @@ pub fn model_placement(p: &Project, node: &Node, piece: &Entrada) -> ModelPlacem
     }
 }
 
+/// A pinned library element turns to its pipes by its connections (F25-05, docs/28 §8.2).
+fn element_placement_of(
+    p: &Project,
+    node: &Node,
+    piece: &Entrada,
+) -> Option<crate::library_placement::ElementPlacement> {
+    if !crate::library_placement::draws_element(piece) {
+        return None;
+    }
+    crate::library_placement::element_placement(p, node)
+}
+
 /// The anchors of a piece on an object, its port anchors named after the pipe each one meets
 /// (`boca__<tramo>`), so the pipe is drawn from the mouth of its port however the piece was
 /// framed (F20-13). A piece without ports keeps its anchors as baked.
 pub fn piece_anchors(p: &Project, node: &Node, piece: &Entrada) -> BTreeMap<String, [f32; 3]> {
+    if let Some(at) = element_placement_of(p, node, piece) {
+        return at.anchors;
+    }
     let rule = PortFrameRule::of_piece(piece);
     if rule != PortFrameRule::HandFree {
         return piece.anclas.clone();
@@ -2456,6 +2477,7 @@ mod tests {
             estado: crate::model::EstadoObjeto::Pendiente,
             observaciones: Vec::new(),
             modelo: None,
+            elemento: None,
             deleted: false,
             sin_dato: Vec::new(),
         }

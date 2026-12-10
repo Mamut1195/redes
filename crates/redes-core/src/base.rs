@@ -44,4 +44,6 @@ pub use validation_rules::{Rango, ReglasValidacion};
 /// - 8: every link declares the reference of its heights, `referencia_z` (D27).
 /// - 9: each journal entry stores the full [`Comando`] under `comando` instead of a free text
 ///   (F15-14a, D46 P5).
-pub const SCHEMA_VERSION: u32 = 9;
+/// - 10: a node keeps the library element its plan asked for (`elemento`) and the project the
+///   elements it pinned (`elementos`), with their copies beside it (F25-05, D132).
+pub const SCHEMA_VERSION: u32 = 10;

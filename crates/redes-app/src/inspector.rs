@@ -105,6 +105,36 @@ fn state_pill(estado: EstadoObjeto) -> El {
         )
 }
 
+/// The library element a node uses (F25-05, docs/28 §8.4, §15 UX): its reference with layer and
+/// version, its licence and the plan's source; «elemento no encontrado» in amber with the
+/// reference asked when it is drawn with its fallback piece.
+fn element_rows(p: &Project, n: &api::Node) -> Vec<El> {
+    let Some(asked) = n.elemento.as_ref() else {
+        return Vec::new();
+    };
+    let mut rows = vec![el().h(6.0), section("Elemento")];
+    let (line, key, color) = match redes_core::api::biblioteca::pinned_element_of(p, n) {
+        Some((reference, pinned)) => (
+            format!("{reference} · {} · {}", pinned.name, pinned.licence),
+            "elemento-referencia",
+            pal::ink(),
+        ),
+        None => (
+            format!("elemento no encontrado: {}", asked.asked),
+            "elemento-no-encontrado",
+            pal::pending(),
+        ),
+    };
+    rows.push(text(line).key(key).font(type_::LABEL).color(color).wrap());
+    rows.push(
+        text(format!("fuente: {}", asked.source))
+            .font(type_::LABEL)
+            .color(pal::muted())
+            .wrap(),
+    );
+    rows
+}
+
 /// Family · network over the code and its state, the subtype under them.
 fn title_block(code: &str, family_key: &str, ty: &str, estado: EstadoObjeto) -> El {
     let lk = look::now();
@@ -435,6 +465,7 @@ fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
     right = right
         // The breakdown goes first: the catalogue's source lines are long and would push it out
         // of view.
+        .children(element_rows(&s.project, n))
         .children(breakdown_rows(s, &n.code))
         .children(library_rows(s, n.modelo.as_deref()));
     // The only nodes a catalogue row describes: pipe fittings (D22).

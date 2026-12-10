@@ -514,7 +514,8 @@ impl State {
             };
         }
         // Manifiesto de la biblioteca: se resuelve una vez por proyecto.
-        if self.bib.is_none() && self.project.biblioteca.is_some() {
+        let has_pieces = self.project.biblioteca.is_some() || !self.project.elementos.is_empty();
+        if self.bib.is_none() && has_pieces {
             let dir = self
                 .path
                 .as_ref()

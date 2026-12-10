@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use crate::base::{Comando, Observacion, ReglasValidacion, SCHEMA_VERSION, nota_vigente};
 use crate::families::{Value, family};
 use crate::geom::{Bbox, P2, P3};
+use crate::pinned_element::{NodeElement, PinnedElement};
 use crate::terrain::Terrain;
 
 mod indice;
@@ -163,6 +164,10 @@ pub struct Node {
     /// visor usa ese modelo y sus medidas alimentan los datos del objeto.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modelo: Option<String>,
+    /// The library element the plan asked for and the import pinned (F25-05, D132): drawn in
+    /// place of `modelo` when it was found, else the fallback piece.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elemento: Option<NodeElement>,
     #[serde(default = "estado_pendiente")]
     pub estado: EstadoObjeto,
     /// Observaciones de la revisión, con historial (F13-03). Sustituyen a la antigua `nota`
@@ -638,6 +643,11 @@ pub struct Project {
     /// duplicarse dentro de cada `.redes`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub biblioteca: Option<String>,
+    /// The library elements the nodes use, pinned by their full reference with layer and exact
+    /// version (F25-05, D130): the tree, its fingerprints and the copy of its files beside the
+    /// project, so the project opens without the libraries.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub elementos: BTreeMap<String, PinnedElement>,
     /// Manufacturer catalogues the engineer chose, each assigned to a network and material, a
     /// zone or some links (D22, F20-00a, F20-00e).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -722,6 +732,7 @@ impl Project {
             next_slot: 1,
             journal: Vec::new(),
             biblioteca: None,
+            elementos: BTreeMap::new(),
             catalogos: Vec::new(),
             zonas: Vec::new(),
             extras: Default::default(),
@@ -1049,6 +1060,7 @@ mod tests {
             estado: EstadoObjeto::Pendiente,
             observaciones: Vec::new(),
             modelo: None,
+            elemento: None,
             deleted: false,
             sin_dato: Vec::new(),
         })

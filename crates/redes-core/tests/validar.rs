@@ -29,6 +29,7 @@ fn nodo(p: &mut Project, fam: &str, ty: &str, code: &str, x: f64, y: f64, sol: f
         attrs: BTreeMap::new(),
         datos: BTreeMap::new(),
         modelo: None,
+        elemento: None,
         estado: EstadoObjeto::Pendiente,
         observaciones: Vec::new(),
         deleted: false,

@@ -97,6 +97,7 @@ fn project_drawing_codo_a(dir: &Path) -> PathBuf {
         estado: EstadoObjeto::Pendiente,
         observaciones: Vec::new(),
         modelo: Some("codo-a".into()),
+        elemento: None,
         deleted: false,
         sin_dato: Vec::new(),
     })

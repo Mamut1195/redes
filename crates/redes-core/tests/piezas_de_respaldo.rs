@@ -29,6 +29,7 @@ fn node(family: &str, ty: &str, code: &str, x: f64, attrs: &[(&str, f64)]) -> No
             .collect(),
         datos: BTreeMap::new(),
         modelo: None,
+        elemento: None,
         estado: EstadoObjeto::Pendiente,
         observaciones: Vec::new(),
         deleted: false,

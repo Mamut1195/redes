@@ -3664,6 +3664,7 @@ mod tests {
                 estado: crate::model::EstadoObjeto::Pendiente,
                 observaciones: Vec::new(),
                 modelo: None,
+                elemento: None,
                 deleted: false,
                 sin_dato: Vec::new(),
             };
@@ -3835,6 +3836,7 @@ mod tests {
                     estado: crate::model::EstadoObjeto::Pendiente,
                     observaciones: Vec::new(),
                     modelo: None,
+                    elemento: None,
                     deleted: false,
                     sin_dato: Vec::new(),
                 })
@@ -3890,6 +3892,7 @@ mod tests {
                 estado: crate::model::EstadoObjeto::Pendiente,
                 observaciones: Vec::new(),
                 modelo: None,
+                elemento: None,
                 deleted: false,
                 sin_dato: Vec::new(),
             })

@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 
 use clap::Args;
-use redes_core::api::lote::{BatchFailure, apply_batch, parse_batch};
+use redes_core::api::lote::{BatchFailure, apply_batch_in_layers, parse_batch};
 use redes_core::api::{
     Comando, Diagnostic, Efecto, Envelope, ErrorCode, FuentesDisco, FuentesEnCarpeta,
     InformeImportacion, Project, RedesError, Severity,
@@ -42,7 +42,8 @@ pub fn ejecutar(p: &mut Project, a: &AplicarArgs, dry: bool) -> Envelope {
     };
     let ops: Vec<&'static str> = commands.iter().map(Comando::op).collect();
     let fuentes = FuentesEnCarpeta::new(&FuentesDisco, batch_folder(&a.comandos));
-    match apply_batch(p, commands, &fuentes) {
+    let layers = crate::layers::roots(false);
+    match apply_batch_in_layers(p, commands, &fuentes, Some(&layers)) {
         Ok(effects) => {
             let warnings = effects.iter().flat_map(warnings_of).collect();
             let listed: Vec<serde_json::Value> = effects
@@ -90,6 +91,7 @@ fn warnings_of(effect: &Efecto) -> Vec<Diagnostic> {
         Some(InformeImportacion::Plan(rep) | InformeImportacion::Dxf(rep)) => {
             warnings.extend(crate::discarded_warnings(&rep.descartados));
             warnings.extend(crate::epoch_warnings(&rep.epoch_warnings));
+            warnings.extend(crate::element_warnings(&rep.element_warnings));
         }
         Some(InformeImportacion::Ortofoto(rep)) => {
             warnings.extend(

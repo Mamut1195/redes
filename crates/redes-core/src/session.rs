@@ -14,12 +14,13 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-pub use batch::{BATCH_SCHEMA, BatchFailure, apply_batch, parse_batch};
+pub use batch::{BATCH_SCHEMA, BatchFailure, apply_batch, apply_batch_in_layers, parse_batch};
 pub use imports::{Importados, InformeImportacion};
 
 use crate::base::{Comando, ImportedFile};
 use crate::envelope::Diagnostic;
 use crate::error::{ErrorCode, RedesError};
+use crate::library_layers::LibraryRoots;
 use crate::model::{EstadoObjeto, EstadoProyecto, Project};
 use crate::redes_err;
 use crate::sources::{Fuentes, SinFuentes};
@@ -78,8 +79,29 @@ pub fn aplicar_con(
     comando: Comando,
     fuentes: &dyn Fuentes,
 ) -> Result<Efecto, RedesError> {
+    apply_in_layers(p, comando, fuentes, None)
+}
+
+/// [`aplicar_con`] whose plan import looks for its nodes' library elements in the layers of
+/// `roots` and pins them (F25-05, D132): the caller gives the layers, the core reads no
+/// environment (F15-08).
+pub fn aplicar_con_bibliotecas(
+    p: &mut Project,
+    comando: Comando,
+    fuentes: &dyn Fuentes,
+    roots: &LibraryRoots,
+) -> Result<Efecto, RedesError> {
+    apply_in_layers(p, comando, fuentes, Some(roots))
+}
+
+fn apply_in_layers(
+    p: &mut Project,
+    comando: Comando,
+    fuentes: &dyn Fuentes,
+    roots: Option<&LibraryRoots>,
+) -> Result<Efecto, RedesError> {
     let mut efecto = if imports::is_import(&comando) {
-        imports::importar(p, comando, fuentes)?
+        imports::importar(p, comando, fuentes, roots)?
     } else if presentation::is_presentation(&comando) {
         presentation::apply(p, comando, fuentes)?
     } else {

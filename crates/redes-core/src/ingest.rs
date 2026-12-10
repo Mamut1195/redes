@@ -27,6 +27,7 @@ use crate::model::{
     Dato, DeclaredHeightReference, ElementId, EstadoObjeto, Fuente, HeightReference, Link, Node,
     Project,
 };
+use crate::pinned_element::NodeElement;
 use crate::sources::Fuentes;
 use crate::terrain::{SurfacePoint, Terrain, VerticalDatum};
 use crate::terrain_terraces::TerraceFlips;
@@ -57,6 +58,19 @@ pub struct ImportReport {
     /// not asked or the plan brought no terrain.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sin_terrazas: Option<TerraceFlips>,
+    /// Nodes whose library element was pinned, and those drawn with their fallback piece because
+    /// it was not found (F25-05, D132).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub elementos_fijados: usize,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub elementos_no_encontrados: usize,
+    /// What looking for the elements in the layers warned about: `(code, message)`.
+    #[serde(skip)]
+    pub element_warnings: Vec<(&'static str, String)>,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -553,6 +567,10 @@ pub enum PlanObjeto {
         /// does not report them. Kept as the attribute `extremo_libre`.
         #[serde(default)]
         extremo_libre: bool,
+        /// The library element the node uses (F25-05, D132; docs/28 §8.1): the import resolves it
+        /// in the layers and pins it, or the node keeps its fallback piece.
+        #[serde(default)]
+        elemento: Option<PlanElement>,
     },
     Arco {
         #[serde(default)]
@@ -616,6 +634,18 @@ impl PlanObjeto {
     }
 }
 
+/// The element a plan node names: its reference, the parameters of the variant and where the
+/// delivery took it from.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PlanElement {
+    #[serde(rename = "ref")]
+    pub reference: String,
+    #[serde(rename = "parametros", default)]
+    pub parameters: BTreeMap<String, serde_json::Value>,
+    #[serde(rename = "fuente", default)]
+    pub source: String,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PlanDato {
     pub valor: f64,
@@ -658,6 +688,7 @@ const CAMPOS_NODO: &[&str] = &[
     "datos",
     "catalogo",
     "extremo_libre",
+    "elemento",
 ];
 const CAMPOS_ARCO: &[&str] = &[
     "tipo",
@@ -680,6 +711,7 @@ const CAMPOS_ARCO: &[&str] = &[
     "catalogo",
 ];
 const CAMPOS_DATO: &[&str] = &["valor", "unidad", "fuente"];
+const ELEMENT_FIELDS: &[&str] = &["ref", "parametros", "fuente"];
 
 /// Nombres que un agente escribe a menudo en lugar del del contrato. La distancia de edición no
 /// los encuentra (`trazado` no se parece a `vertices`).
@@ -800,6 +832,9 @@ fn revisar_campos(v: &serde_json::Value) -> Result<(), RedesError> {
             if let Some(d) = d.as_object() {
                 revisa(&format!("{donde}.datos.{k}"), d, CAMPOS_DATO);
             }
+        }
+        if let Some(e) = o.get("elemento").and_then(J::as_object) {
+            revisa(&format!("{donde}.elemento"), e, ELEMENT_FIELDS);
         }
     }
     for (i, z) in raiz
@@ -1298,6 +1333,7 @@ fn plan_node<'a>(
         attrs,
         datos,
         extremo_libre,
+        elemento,
         ..
     } = o
     else {
@@ -1340,6 +1376,7 @@ fn plan_node<'a>(
         estado: EstadoObjeto::Pendiente,
         observaciones: Vec::new(),
         modelo: None,
+        elemento: elemento.as_ref().map(|e| asked_element(e, fuente_plan)),
         deleted: false,
         sin_dato: heights.sin_dato,
     };
@@ -1349,6 +1386,22 @@ fn plan_node<'a>(
         desde,
         hasta,
     })
+}
+
+/// The element a plan node asks for, not yet looked for in the layers: the import pins it next
+/// (`library_pin`). Without its own source it takes the plan's.
+fn asked_element(e: &PlanElement, fuente_plan: &str) -> NodeElement {
+    NodeElement {
+        asked: e.reference.trim().to_string(),
+        pinned: None,
+        parameters: e.parameters.clone(),
+        source: if e.source.trim().is_empty() {
+            fuente_plan.to_string()
+        } else {
+            e.source.clone()
+        },
+        missing: None,
+    }
 }
 
 /// The heights a plan node declares.
@@ -2401,6 +2454,7 @@ fn info_node(
         estado: EstadoObjeto::Pendiente,
         observaciones: Vec::new(),
         modelo: None,
+        elemento: None,
         deleted: false,
         sin_dato,
     })

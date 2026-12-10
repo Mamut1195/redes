@@ -995,7 +995,7 @@ el texto es obligatorio (`E_ARG_MISSING`).
   "…"}}}`. Así se puede decir de qué entrega sale un `.redes`. Un plan que nombra catálogos es
   una sola entrada. La ortofoto se divide en teselas en memoria y las teselas se escriben al guardar, junto al
   `.redes`; con `--dry-run` no se escribe nada.
-- El journal guarda el comando completo (`redes.project/9`, F15-14a): `{"op": "observar",
+- El journal guarda el comando completo (`redes.project/10`, F15-14a): `{"op": "observar",
   "codigo": "CL-014", "texto": "…", "ubicacion": {…}}`, `{"op": "cerrar_observacion", "codigo":
   "CL-014", "id": 1, "texto": "…"}`, `{"op": "aprobar_objeto", "codigo": "CL-014",
   "cerrar_todas": "…"}`; las ids cerradas van en el sobre. `proyecto aprobar` exige cero
@@ -1008,7 +1008,7 @@ el texto es obligatorio (`E_ARG_MISSING`).
   archivo, que no cambia.
 - **Sin autor (D2):** la observación solo guarda el usuario del sistema (`autor`, `autor_cierre`)
   si se arranca con `REDES_JOURNAL_USUARIO=1`, igual que el journal.
-- El proyecto se guarda como `redes.project/9`, la única versión que abre la app antes de v1
+- El proyecto se guarda como `redes.project/10`, la única versión que abre la app antes de v1
   (D10): un `.redes` de otra versión falla con `E_PROJ_SCHEMA` y se regenera reimportando la
   entrega (`redes proyecto nuevo` + `redes importar plan|dxf`). Un plan que no sea `redes.plan/1`
   falla con `E_FMT_VERSION`.
@@ -1954,6 +1954,36 @@ redes biblioteca arbol salas/camara-valvulas@1.0
 - Más de 6 niveles de referencias, o más de 10⁶ instancias resueltas, da `E_BIB_ENSAMBLE_GRANDE`.
   Las instancias resueltas son la cantidad de cada componente por la de su padre. Se rechaza antes
   de armar el árbol.
+
+**El elemento de un nodo desde el plan (F25-05, D132).** Un nodo del plan puede nombrar el
+elemento que usa (`skills/redes-ingesta/references/plan.md`):
+
+```json
+"elemento": { "ref": "oficial/valvulas/compuerta-bridada@1.0",
+              "parametros": { "dn_mm": 150, "pn": 10 },
+              "fuente": "Civil 3D, Pressure Network «Red alta», parte VC-150" }
+```
+
+```powershell
+redes -p red.redes importar plan --archivo plan.json [--sin-oficial]
+```
+
+- La importación lo busca en las capas encendidas, lo resuelve con su árbol y lo **fija**: el
+  `.redes` guarda capa, versión, huella y archivos de cada elemento (`elementos`), y al guardar se
+  copian sus `elemento.json` y `.glb` a `biblioteca\elementos\<huella>\` junto al proyecto. El
+  proyecto se abre después sin ninguna biblioteca. El sobre trae `data.elementos_fijados` y
+  `data.elementos_no_encontrados`.
+- La versión va exacta (`@1.0`); `@1` cuenta como no encontrado.
+- El elemento se gira hacia sus tubos: cada tubo va a la conexión de su DN y su rumbo, y se dibuja
+  desde su boca. No se mueve ningún vértice del diseño.
+- Si no está (referencia o versión que no hay, parámetro fuera de rango, elemento que no pasa
+  `biblioteca validar`), la importación sigue (`ok:true`) con `W_ELEMENTO_NO_ENCONTRADO`; el nodo
+  se dibuja con su pieza de respaldo, el inspector dice «elemento no encontrado» en ámbar,
+  `validar` da `elemento_sin_biblioteca` y `cantidades --grupo despiece` una línea `elemento` sin
+  cantidad («—», no suma).
+- `validar` también avisa `elemento_conexion` (una conexión sin tubo o un tubo sin conexión) y
+  `elemento_parametro` (un parámetro que contradice al nodo, como `dn_mm` frente a
+  `diametro_nominal`): se muestran, no se corrigen.
 
 ### 5.8 Paquete portable (F11, F17-10)
 

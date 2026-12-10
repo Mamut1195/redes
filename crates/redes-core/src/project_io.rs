@@ -45,6 +45,7 @@ pub fn save_in(storage: &dyn Storage, p: &Project, path: &Path) -> Result<(), Re
         },
         None => None,
     };
+    store_element_copies(storage, path, p)?;
     let json = crate::terrain_file::citing(stored.clone(), || {
         crate::ortho_file::naming(photo_name, || serde_json::to_string_pretty(p))
     })
@@ -56,6 +57,43 @@ pub fn save_in(storage: &dyn Storage, p: &Project, path: &Path) -> Result<(), Re
     let photo = p.ortofoto.as_ref().map(|o| o.data.blake3.as_str());
     crate::ortho_file::remove_stale(storage, path, photo);
     Ok(())
+}
+
+/// Writes the copy of every pinned library element beside the project (F25-05, docs/28 §6.3): the
+/// bytes the import read, or, for a project opened from another folder, the copy found there. A
+/// file already in place with its size is left alone: a published version never changes, and
+/// its copy is named by its fingerprint.
+fn store_element_copies(storage: &dyn Storage, path: &Path, p: &Project) -> Result<(), RedesError> {
+    let folder = crate::storage::folder_of(path);
+    for pinned in p.elementos.values() {
+        for file in pinned.tree.iter().flat_map(|e| &e.files) {
+            let target = folder.join(&file.path);
+            if storage.len(&target).is_ok_and(|len| len == file.bytes) {
+                continue;
+            }
+            let bytes = match pinned.copies.pending.get(&file.path) {
+                Some(bytes) => bytes.clone(),
+                None => match &pinned.copies.opened_beside {
+                    Some(from) if from.as_path() != folder => storage
+                        .read(&from.join(&file.path))
+                        .map_err(|e| RedesError::io(&e))?,
+                    _ => continue,
+                },
+            };
+            storage
+                .write(&target, &bytes)
+                .map_err(|e| RedesError::io(&e))?;
+        }
+    }
+    Ok(())
+}
+
+/// Remembers where an opened project's element copies are, so a save elsewhere takes them along.
+fn note_element_copies(p: &mut Project, path: &Path) {
+    let folder = crate::storage::folder_of(path).to_path_buf();
+    for pinned in p.elementos.values_mut() {
+        pinned.copies.opened_beside = Some(folder.clone());
+    }
 }
 
 /// Writes the pyramid cache of an opened project's surfaces, once the app has built them in the
@@ -184,6 +222,7 @@ pub fn load_from(storage: &dyn Storage, path: &Path) -> Result<Project, RedesErr
     if let Some(photo) = p.ortofoto.as_mut() {
         photo.open_beside(storage, path);
     }
+    note_element_copies(&mut p, path);
     // Tampoco los de búsqueda del proyecto (F14-01).
     p.reindexar();
     Ok(p)
@@ -549,6 +588,7 @@ mod tests {
             estado: crate::model::EstadoObjeto::Pendiente,
             observaciones: Vec::new(),
             modelo: None,
+            elemento: None,
             deleted: false,
             sin_dato: Vec::new(),
         };

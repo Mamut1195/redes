@@ -344,10 +344,13 @@ usuario}` y lo pasan. Todo acceso a disco va por `storage::Storage` y `sources::
 Cuando un elemento entra al proyecto (por el plan o por el `Comando` `asignar_elemento`, D136), el proyecto guarda:
 
 - en el nodo, el atributo `elemento` = referencia completa con capa y versión, y sus parámetros;
-- en `biblioteca.json` del proyecto, por referencia, el **árbol resuelto**: cada elemento de cada
-  nivel con su capa, su versión exacta y su huella BLAKE3, y la lista de archivos;
-- en `biblioteca/elementos/<huella>/` del proyecto, la **copia** de los `.glb` y manifiestos del
-  árbol resuelto (como la compartida copia a la caché del proyecto, D17, F20-13).
+- en el `.redes` (campo `elementos`, F25-05; no en `biblioteca.json`, para que `validar`, que es
+  puro, y la apertura sin bibliotecas lo lean del proyecto), por referencia, el **árbol
+  resuelto**: cada elemento de cada nivel con su capa, su versión exacta y su huella BLAKE3, y la
+  lista de archivos con tamaño y BLAKE3;
+- en `biblioteca/elementos/<huella>/` del proyecto (los 16 primeros hexadecimales de la huella),
+  la **copia** de los `.glb` y manifiestos del árbol resuelto (como la compartida copia a la caché
+  del proyecto, D17, F20-13).
 
 El proyecto se abre solo, en otra máquina, sin las bibliotecas. Si la biblioteca trae la misma
 referencia con otra huella (alguien tocó una versión publicada), el proyecto sigue con su copia y
@@ -540,6 +543,31 @@ Elemento que no existe en ninguna capa encendida, versión que no existe o pará
 - la CLI devuelve `W_ELEMENTO_NO_ENCONTRADO` con la referencia y el nodo (la importación sigue: `ok`);
 - `validar` da el hallazgo `elemento_sin_biblioteca` (`aviso`), con la referencia pedida;
 - la lista de materiales pone una línea «sin dato» para ese nodo, sin sumar (D112 b).
+
+### 8.5 Lo que fija F25-05 (`pinned_element`, `library_pin`, `library_placement`)
+
+- `redes.plan/1` admite `elemento: {ref, parametros, fuente}` en un nodo, sin otros campos. El nodo
+  guarda `elemento: {pedida, referencia, parametros, fuente, motivo}`: `pedida` es lo que escribió
+  el plan; `referencia`, la completa con capa y versión cuando se fijó; `motivo`, por qué no.
+- `importar plan` (y `aplicar` con un lote) busca en las capas que arma la CLI (`--sin-oficial`
+  apaga la oficial). Fija el árbol con `resolve_assembly` y pasa **cada** elemento por
+  `check_element`: uno que no lo pasa cuenta como no encontrado (decisión menor). Una versión
+  `@MAYOR` se rechaza en el plan: ahí va exacta (decisión menor). Sin capas, solo se reutiliza
+  una referencia ya fijada en el proyecto.
+- La importación no falla por un elemento: avisa `W_ELEMENTO_NO_ENCONTRADO` (y los avisos de las
+  capas, como `W_ELEMENTO_SOMBREADO`) y el sobre trae `elementos_fijados` y
+  `elementos_no_encontrados`. Las copias se escriben al guardar, junto al `.redes`; guardar en otra
+  carpeta copia desde la de origen.
+- Colocación (`library_placement`): una rotación candidata por cada par tubo y conexión de DN igual
+  (un tubo sin DN casa con cualquiera); se queda con la que asigna más tubos, luego la que hace
+  entrar el agua por la `entrada`, luego la de menor error angular (tolerancia 45°). La base va a
+  la solera con `apoyo` o, si no, al eje de los tubos menos la Z de la conexión. Las anclas
+  `<conexion>__<tramo>` alimentan `pipe_layout::wall_offset` como las de un `modelo`: solo
+  dibujo (D46 P1). Sin malla (`modelo` ausente) se dibuja el respaldo.
+- `validar` gana tres reglas de aviso: `elemento_sin_biblioteca`, `elemento_conexion` (conexión
+  libre o tubo sin conexión) y `elemento_parametro` (decisión menor: la discrepancia de §8.1 tiene
+  su propia regla; hoy compara `dn_mm` con `attrs.diametro_nominal`).
+- La ida y vuelta por DXF y `reimportar` no traen el `elemento` (pendiente).
 
 ## 9. Conteo jerárquico (D133)
 

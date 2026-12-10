@@ -937,3 +937,194 @@ fn the_schema_publishes_the_assembly_commands_and_codes() {
         assert!(text.contains(c), "{c} missing from esquema");
     }
 }
+
+// F25-05: the element a plan node names, pinned with a copy beside the project, or the fallback.
+
+const PINNED_VALVE: &str = "oficial/valvulas/compuerta-bridada@1.0";
+
+/// The gate valve of docs/28 §5.5 as a level 1 element of the official layer under `dir`, its
+/// body a box that holds both flanges.
+fn publish_valve(dir: &Path) {
+    let mut valve = bolt();
+    valve["id"] = json!("valvulas/compuerta-bridada");
+    valve["nivel"] = json!(1);
+    valve["nombre"] = json!("Válvula de compuerta bridada DN 150 PN 10");
+    valve["familia_redes"] = json!("agua.valvula");
+    valve["subtipo"] = json!("compuerta");
+    valve["parametros"] = json!({ "dn_mm": { "unidad": "mm", "valores": [150] },
+                                  "pn": { "unidad": "bar", "valores": [10, 16] } });
+    valve["conexiones"] = json!([
+        { "nombre": "entrada", "pos": [-0.105, 0, 0], "eje": [-1, 0, 0], "dn_mm": 150, "union": "brida" },
+        { "nombre": "salida", "pos": [0.105, 0, 0], "eje": [1, 0, 0], "dn_mm": 150, "union": "brida" }
+    ]);
+    valve["despiece"] = json!([{ "componente": "cuerpo", "descripcion": "cuerpo", "cantidad": 1,
+        "unidad": "u", "material": "fundicion_gg25", "fuente": "EN 558-1 serie 14" }]);
+    valve["modelo"] = json!("modelo.glb");
+    valve["triangulos"] = json!(12);
+    publish(dir, "oficial", &valve);
+    let folder = dir.join("oficial/valvulas/compuerta-bridada/1.0");
+    std::fs::write(
+        folder.join("modelo.glb"),
+        box_glb("cuerpo", [-0.105, -0.1, -0.1], [0.105, 0.1, 0.3]),
+    )
+    .unwrap();
+}
+
+/// A plan with VL-111 between two chambers on a DN 150 line, asking for `reference`.
+fn valve_plan(dir: &Path, name: &str, reference: &str) -> String {
+    let plan = json!({
+        "schema": "redes.plan/1",
+        "proyecto": { "nombre": "Válvula", "crs": "EPSG:32717", "fuente_app": "Civil 3D" },
+        "objetos": [
+            { "tipo": "nodo", "codigo": "CA-1", "familia": "agua.camara", "e": 759990.0, "n": 9796000.0, "cota": 2499.0 },
+            { "tipo": "nodo", "codigo": "VL-111", "familia": "agua.valvula", "subtipo": "compuerta",
+              "e": 760000.0, "n": 9796000.0, "cota_eje": 2500.0, "attrs": { "diametro_nominal": 150 },
+              "elemento": { "ref": reference, "parametros": { "dn_mm": 150, "pn": 10 },
+                            "fuente": "Civil 3D, Pressure Network «Red alta», parte VC-150" } },
+            { "tipo": "nodo", "codigo": "CA-2", "familia": "agua.camara", "e": 760010.0, "n": 9796000.0, "cota": 2499.0 },
+            { "tipo": "arco", "codigo": "TB-1", "familia": "agua.tuberia", "desde": "CA-1", "hasta": "VL-111",
+              "diametro_mm": 150, "referencia_z": "eje",
+              "vertices": [[759990.0, 9796000.0, 2500.0], [760000.0, 9796000.0, 2500.0]] },
+            { "tipo": "arco", "codigo": "TB-2", "familia": "agua.tuberia", "desde": "VL-111", "hasta": "CA-2",
+              "diametro_mm": 150, "referencia_z": "eje",
+              "vertices": [[760000.0, 9796000.0, 2500.0], [760010.0, 9796000.0, 2500.0]] }
+        ]
+    });
+    std::fs::write(dir.join(name), plan.to_string()).unwrap();
+    name.to_string()
+}
+
+fn rule<'a>(env: &'a Value, name: &str) -> &'a Value {
+    env["data"]["resumen"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["regla"] == name)
+        .unwrap_or_else(|| panic!("{name} not in {env}"))
+}
+
+fn new_project(dir: &Path, name: &str) {
+    let args = [
+        "proyecto",
+        "nuevo",
+        "--nombre",
+        "Válvula",
+        "--crs",
+        "EPSG:32717",
+        "--salida",
+        name,
+    ];
+    let (code, env) = run(&args, dir);
+    assert_eq!(code, 0, "{env}");
+}
+
+fn saved(project: &Path) -> Value {
+    serde_json::from_slice(&std::fs::read(project).unwrap()).unwrap()
+}
+
+fn valve_node(project: &Path) -> Value {
+    saved(project)["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["code"] == "VL-111")
+        .unwrap()
+        .clone()
+}
+
+#[test]
+fn a_plan_with_the_official_valve_pins_it_and_the_project_opens_without_libraries() {
+    let dir = scratch_dir("elemento-plan");
+    publish_valve(&dir);
+    let plan = valve_plan(&dir, "plan.json", PINNED_VALVE);
+    new_project(&dir, "red.redes");
+    new_project(&dir, "otra.redes");
+    let args = ["-p", "red.redes", "importar", "plan", "--archivo", &plan];
+    let (code, env) = run_in_layers(&args, &dir);
+    assert_eq!(code, 0, "{env}");
+    assert_eq!(env["data"]["elementos_fijados"], 1, "{env}");
+    assert!(!codes(&env).contains(&"W_ELEMENTO_NO_ENCONTRADO".to_string()));
+    let node = valve_node(&dir.join("red.redes"));
+    assert_eq!(node["elemento"]["referencia"], PINNED_VALVE);
+    let project = saved(&dir.join("red.redes"));
+    assert_eq!(project["schema"], "redes.project/10");
+    let model = project["elementos"][PINNED_VALVE]["modelo"]
+        .as_str()
+        .unwrap();
+    assert_eq!(
+        std::fs::read(dir.join(model)).unwrap(),
+        std::fs::read(dir.join("oficial/valvulas/compuerta-bridada/1.0/modelo.glb")).unwrap(),
+        "the copy beside the project"
+    );
+
+    std::fs::remove_dir_all(dir.join("oficial")).unwrap();
+    let (code, env) = run_in_layers(&["-p", "red.redes", "validar"], &dir);
+    assert_eq!(code, 0, "{env}");
+    assert_eq!(
+        rule(&env, "elemento_sin_biblioteca")["incumplen"],
+        0,
+        "{env}"
+    );
+    assert_eq!(rule(&env, "elemento_conexion")["incumplen"], 0, "{env}");
+    assert_eq!(rule(&env, "elemento_parametro")["incumplen"], 0, "{env}");
+
+    publish_valve(&dir);
+    let again = ["-p", "otra.redes", "importar", "plan", "--archivo", &plan];
+    assert_eq!(run_in_layers(&again, &dir).0, 0);
+    let diff = ["proyecto", "diff", "--a", "red.redes", "--b", "otra.redes"];
+    let (code, env) = run_in_layers(&diff, &dir);
+    assert_eq!(code, 0, "{env}");
+    assert_eq!(env["data"]["resumen"]["sin_cambios"], true, "{env}");
+}
+
+#[test]
+fn a_missing_element_is_ok_with_its_warning_its_finding_and_a_line_without_data() {
+    let dir = scratch_dir("elemento-inexistente");
+    publish_valve(&dir);
+    let plan = valve_plan(&dir, "plan.json", "oficial/bombas/inexistente@1.0");
+    new_project(&dir, "red.redes");
+    let args = ["-p", "red.redes", "importar", "plan", "--archivo", &plan];
+    let (code, env) = run_in_layers(&args, &dir);
+    assert_eq!(code, 0, "{env}");
+    assert_eq!(env["ok"], true);
+    assert!(
+        codes(&env).contains(&"W_ELEMENTO_NO_ENCONTRADO".to_string()),
+        "{env}"
+    );
+    assert_eq!(env["data"]["elementos_no_encontrados"], 1);
+    let node = valve_node(&dir.join("red.redes"));
+    assert_eq!(node["elemento"]["pedida"], "oficial/bombas/inexistente@1.0");
+    assert!(node["elemento"]["referencia"].is_null());
+
+    let (_, env) = run_in_layers(&["-p", "red.redes", "validar"], &dir);
+    let finding = env["data"]["hallazgos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["regla"] == "elemento_sin_biblioteca")
+        .unwrap_or_else(|| panic!("no finding in {env}"));
+    assert_eq!(finding["objetos"][0], "VL-111");
+    assert!(finding["mensaje"].as_str().unwrap().contains("inexistente"));
+
+    let bill = ["-p", "red.redes", "cantidades", "--grupo", "despiece"];
+    let (code, env) = run_in_layers(&bill, &dir);
+    assert_eq!(code, 0, "{env}");
+    let line = env["data"]["despiece"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["componente"] == "elemento")
+        .unwrap_or_else(|| panic!("no line in {env}"));
+    assert!(
+        line["cantidad"].is_null(),
+        "«sin dato», never summed: {line}"
+    );
+    assert_eq!(line["objetos"], 1);
+}
+
+#[test]
+fn the_schema_publishes_the_element_warning() {
+    let (code, env) = run(&["esquema"], &scratch_dir("elemento-esquema"));
+    assert_eq!(code, 0, "{env}");
+    assert!(env.to_string().contains("W_ELEMENTO_NO_ENCONTRADO"));
+}

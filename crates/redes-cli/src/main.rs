@@ -346,6 +346,10 @@ enum ImportarCmd {
         /// los nodos lean de él su cota de terreno: no mueve puntos. Queda en `fuentes` (F21-08c).
         #[arg(long)]
         sin_terrazas: bool,
+        /// Apaga la capa oficial de la biblioteca al buscar los `elemento` del plan (nunca en el
+        /// proyecto; D142).
+        #[arg(long)]
+        sin_oficial: bool,
     },
     /// DXF exportado por Redes (capa `REDES_INFO`). Un DXF de otra aplicación se adapta con la
     /// skill `skills/redes-ingesta` y entra como plan.
@@ -1696,6 +1700,7 @@ fn error_catalogue() -> Vec<(&'static str, &'static str, i32)> {
                 .chain(redes_core::api::ortofoto::WARNING_CODES)
                 .chain(redes_core::api::biblioteca::WARNING_CODES)
                 .chain(redes_core::api::biblioteca::LAYER_WARNING_CODES)
+                .chain(redes_core::api::biblioteca::PIN_WARNING_CODES)
                 .copied(),
         )
         .collect()
@@ -1850,19 +1855,22 @@ pub fn unexpected_report(command: &str) -> Envelope {
 /// With `--dry-run` the import is real but `p` is the copy `run` does not save (F12-15, F15-14b):
 /// the report (additions, discards with their reason, warnings, errors) is the same.
 fn importar(p: &mut Project, path: &Path, cmd: ImportarCmd, dry: bool) -> Envelope {
+    let mut layers = None;
     let (command, comando) = match cmd {
         ImportarCmd::Plan {
             archivo,
             crs,
             sin_terrazas,
-        } => (
-            "importar.plan",
-            api::Comando::ImportarPlan {
+            sin_oficial,
+        } => {
+            layers = Some(crate::layers::roots(sin_oficial));
+            let comando = api::Comando::ImportarPlan {
                 archivo: imported_file(&archivo),
                 crs: crs.source(),
                 sin_terrazas,
-            },
-        ),
+            };
+            ("importar.plan", comando)
+        }
         ImportarCmd::Dxf { archivo, crs } => (
             "importar.dxf",
             api::Comando::ImportarDxf {
@@ -1922,13 +1930,18 @@ fn importar(p: &mut Project, path: &Path, cmd: ImportarCmd, dry: bool) -> Envelo
             return import_orthophoto(p, path, comando, dry);
         }
     };
-    match apply_import(p, comando).map(|e| e.informe) {
+    let applied = match &layers {
+        Some(roots) => api::aplicar_con_bibliotecas(p, comando, &api::FuentesDisco, roots),
+        None => apply_import(p, comando),
+    };
+    match applied.map(|e| e.informe) {
         Ok(Some(api::InformeImportacion::Plan(rep) | api::InformeImportacion::Dxf(rep))) => {
             Envelope::ok(command)
                 .with_diagnostics(
                     discarded_warnings(&rep.descartados)
                         .into_iter()
                         .chain(epoch_warnings(&rep.epoch_warnings))
+                        .chain(element_warnings(&rep.element_warnings))
                         .collect(),
                 )
                 .with_data(json!({
@@ -1940,6 +1953,8 @@ fn importar(p: &mut Project, path: &Path, cmd: ImportarCmd, dry: bool) -> Envelo
                     "crs": p.crs,
                     "reproyeccion": rep.reproyeccion,
                     "sin_terrazas": rep.sin_terrazas,
+                    "elementos_fijados": rep.elementos_fijados,
+                    "elementos_no_encontrados": rep.elementos_no_encontrados,
                     "descartados": rep.descartados.len(),
                     "detalle_descartes": rep.descartados,
                     "avisos": rep.avisos.len(),
@@ -1981,6 +1996,19 @@ fn importar(p: &mut Project, path: &Path, cmd: ImportarCmd, dry: bool) -> Envelo
 
 pub const CRS_HINT: &str = "Declare el CRS de la entrega (en el plan `proyecto.crs`, en la topografía `crs`, o con --crs): un código EPSG de la tabla (`redes esquema`, docs/04), una cadena PROJ o un WKT; Redes reproyecta al CRS del proyecto. Desde o hacia PSAD56 diga también la transformación publicada (`transformacion` o --transformacion, p. ej. EPSG:3990 del IGM Ecuador). Si la entrega no dice su CRS o su datum, pregunte a quien la hizo: nunca se supone.";
 const EPOCH_HINT: &str = "Redes no traslada coordenadas entre épocas (D38): si la diferencia importa a la escala del proyecto, lleve las entregas a la misma época en origen (p. ej. con el modelo de velocidades de SIRGAS) y vuelva a importarlas; si no, el aviso queda como constancia.";
+
+/// What looking for the plan's library elements warned about (F25-05): an element not found,
+/// a shadowed layer, a stale index.
+pub(crate) fn element_warnings(warnings: &[(&'static str, String)]) -> Vec<Diagnostic> {
+    warnings
+        .iter()
+        .map(|(code, message)| {
+            Diagnostic::new(code, Severity::Warning, message.clone()).hint(ELEMENT_HINT)
+        })
+        .collect()
+}
+
+const ELEMENT_HINT: &str = "El nodo se dibuja con su pieza de respaldo hasta que su elemento esté en una capa encendida: `redes biblioteca lista --versiones` dice qué hay; no se inventa otro (docs/28 §8.4).";
 
 pub(crate) fn epoch_warnings(warnings: &[String]) -> Vec<Diagnostic> {
     warnings

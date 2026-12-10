@@ -110,6 +110,7 @@ fn place(p: &mut Project, s: Structure) -> Result<ElementId, RedesError> {
         estado: EstadoObjeto::Pendiente,
         observaciones: Vec::new(),
         modelo: None,
+        elemento: None,
         deleted: false,
         sin_dato: Vec::new(),
     })

@@ -45,6 +45,7 @@ fn pozo(codigo: &str, x: f64) -> Node {
         attrs: BTreeMap::new(),
         datos: BTreeMap::new(),
         modelo: None,
+        elemento: None,
         estado: EstadoObjeto::Pendiente,
         observaciones: Vec::new(),
         deleted: false,

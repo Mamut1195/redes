@@ -248,6 +248,7 @@ fn add_water_main(p: &mut Project) -> Result<(), RedesError> {
         estado: EstadoObjeto::Aprobado,
         observaciones: Vec::new(),
         modelo: None,
+        elemento: None,
         deleted: false,
         sin_dato: Vec::new(),
     })?;
@@ -273,6 +274,7 @@ fn add_water_main(p: &mut Project) -> Result<(), RedesError> {
             estado: EstadoObjeto::Pendiente,
             observaciones: Vec::new(),
             modelo: None,
+            elemento: None,
             deleted: false,
             sin_dato: Vec::new(),
         })?;
@@ -367,6 +369,7 @@ fn pozo(
         estado: EstadoObjeto::Pendiente,
         observaciones: Vec::new(),
         modelo: None,
+        elemento: None,
         deleted: false,
         sin_dato: Vec::new(),
     })

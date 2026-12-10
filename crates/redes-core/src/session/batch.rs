@@ -8,9 +8,10 @@
 
 use serde_json::{Map, Value};
 
-use super::{Efecto, aplicar_con};
+use super::{Efecto, apply_in_layers};
 use crate::base::{COMMAND_SPECS, Comando, command_spec};
 use crate::error::{ErrorCode, RedesError};
+use crate::library_layers::LibraryRoots;
 use crate::model::Project;
 use crate::redes_err;
 use crate::sources::Fuentes;
@@ -167,11 +168,22 @@ pub fn apply_batch(
     commands: Vec<Comando>,
     fuentes: &dyn Fuentes,
 ) -> Result<Vec<Efecto>, BatchFailure> {
+    apply_batch_in_layers(p, commands, fuentes, None)
+}
+
+/// [`apply_batch`] whose plan imports look for their nodes' elements in the layers of `roots`
+/// (F25-05).
+pub fn apply_batch_in_layers(
+    p: &mut Project,
+    commands: Vec<Comando>,
+    fuentes: &dyn Fuentes,
+    roots: Option<&LibraryRoots>,
+) -> Result<Vec<Efecto>, BatchFailure> {
     let mut copy = p.clone();
     let mut effects = Vec::with_capacity(commands.len());
     for (index, command) in commands.into_iter().enumerate() {
         let op = command.op();
-        let effect = aplicar_con(&mut copy, command, fuentes)
+        let effect = apply_in_layers(&mut copy, command, fuentes, roots)
             .map_err(|e| BatchFailure::of_command(index, Some(op), e))?;
         effects.push(effect);
     }
@@ -182,6 +194,7 @@ pub fn apply_batch(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::session::aplicar_con;
     use crate::sources::{FuentesMemoria, SinFuentes};
 
     fn demo() -> Project {

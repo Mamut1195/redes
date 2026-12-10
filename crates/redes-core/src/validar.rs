@@ -25,6 +25,7 @@ use crate::topology::{Topology, es_a_presion};
 use crate::zone::Member;
 
 mod bend_angle;
+mod element;
 mod ground;
 mod integrity;
 mod outlet;
@@ -124,6 +125,18 @@ pub const REGLAS: &[(&str, &str)] = &[
     (
         "cruce_sin_nodo",
         "dos tramos de la misma red que se cruzan en planta sin nodo común",
+    ),
+    (
+        element::NOT_IN_LIBRARY,
+        "nodo cuyo elemento de biblioteca no se encontró al importar: se dibuja su pieza de respaldo (docs/28 §8.4)",
+    ),
+    (
+        element::CONNECTION,
+        "conexión de un elemento de biblioteca sin tramo, o tramo sin conexión libre de su DN y su rumbo (se dibuja igual)",
+    ),
+    (
+        element::PARAMETER,
+        "parámetro del elemento de biblioteca que contradice el mismo dato del nodo (no se corrige)",
     ),
 ];
 
@@ -273,6 +286,7 @@ pub fn validar(p: &Project, reglas: &ReglasValidacion, solo: Option<&[&str]>) ->
         zone_edge(p, &mut cx);
     }
     integrity_rules(p, reglas, &activa, &mut cx);
+    element_rules(p, &activa, &mut cx);
     let sources = threshold_source::ThresholdSources::new(reglas);
     for finding in &mut cx.hallazgos {
         finding.threshold_source = sources.of_finding(p, finding);
@@ -335,6 +349,22 @@ fn integrity_rules(
     }
     if active("duplicado") {
         integrity::duplicates(p, tolerance, cx);
+    }
+}
+
+type ElementRule = (&'static str, fn(&Project, &mut Cx));
+
+/// The library elements of the nodes (F25-05).
+fn element_rules(p: &Project, active: &dyn Fn(&str) -> bool, cx: &mut Cx) {
+    let rules: [ElementRule; 3] = [
+        (element::NOT_IN_LIBRARY, element::not_in_library),
+        (element::CONNECTION, element::connections),
+        (element::PARAMETER, element::parameters),
+    ];
+    for (rule, check) in rules {
+        if active(rule) {
+            check(p, cx);
+        }
     }
 }
 

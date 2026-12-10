@@ -128,6 +128,7 @@ fn add_trunk_manholes(p: &mut Project) -> Result<Vec<ElementId>, RedesError> {
             },
             observaciones: Vec::new(),
             modelo: None,
+            elemento: None,
             deleted: false,
             sin_dato: Vec::new(),
         })?;
@@ -227,6 +228,7 @@ fn add_laterals(p: &mut Project, trunk: &[ElementId]) -> Result<(), RedesError> 
             estado: EstadoObjeto::Pendiente,
             observaciones: Vec::new(),
             modelo: None,
+            elemento: None,
             deleted: false,
             sin_dato: Vec::new(),
         })?;
@@ -289,6 +291,7 @@ fn add_outfall(p: &mut Project, trunk: &[ElementId]) -> Result<(), RedesError> {
         estado: EstadoObjeto::Pendiente,
         observaciones: Vec::new(),
         modelo: None,
+        elemento: None,
         deleted: false,
         sin_dato: Vec::new(),
     })?;
@@ -346,6 +349,7 @@ fn add_water_network(p: &mut Project) -> Result<(), RedesError> {
         estado: EstadoObjeto::Aprobado,
         observaciones: Vec::new(),
         modelo: None,
+        elemento: None,
         deleted: false,
         sin_dato: Vec::new(),
     })?;
@@ -373,6 +377,7 @@ fn add_water_network(p: &mut Project) -> Result<(), RedesError> {
             estado: EstadoObjeto::Pendiente,
             observaciones: Vec::new(),
             modelo: None,
+            elemento: None,
             deleted: false,
             sin_dato: Vec::new(),
         })?;
@@ -435,6 +440,7 @@ fn add_water_network(p: &mut Project) -> Result<(), RedesError> {
         estado: EstadoObjeto::Pendiente,
         observaciones: Vec::new(),
         modelo: None,
+        elemento: None,
         deleted: false,
         sin_dato: Vec::new(),
     })?;
@@ -523,6 +529,7 @@ pub fn plantilla() -> Result<Project, RedesError> {
             estado: EstadoObjeto::Pendiente,
             observaciones: Vec::new(),
             modelo: None,
+            elemento: None,
             deleted: false,
             sin_dato: Vec::new(),
         })?;
