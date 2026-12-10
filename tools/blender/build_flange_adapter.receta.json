@@ -22,8 +22,6 @@
   },
   "despiece": {
     "cuerpo": {"medida": "piezas", "descripcion": "adaptador brida–espiga", "fuente": ["diseño", "receta"], "forma": ["body_od_dn", "spigot_od_dn", "spigot_share"]},
-    "brida": {"medida": "piezas", "descripcion": "brida del adaptador", "fuente": ["diseño", "receta"], "forma": ["flange_thickness_mm"]},
-    "pernos": {"medida": "sin_dato", "unidad": "u", "descripcion": "pernos de la brida", "dn_de": "dn_mm", "motivo": "el número y el diámetro de los pernos son del catálogo de bridas, que el proyecto no trae"},
-    "empaque": {"medida": "sin_dato", "unidad": "u", "descripcion": "empaque de la brida", "dn_de": "dn_mm", "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"}
+    "brida": {"medida": "piezas", "descripcion": "brida del adaptador", "fuente": ["diseño", "receta"], "forma": ["flange_thickness_mm"]}
   }
 }

@@ -24,7 +24,6 @@
     "cuerpo": {"medida": "piezas", "descripcion": "junta de desmontaje", "fuente": ["diseño", "receta"], "forma": ["body_od_dn"]},
     "bridas": {"medida": "piezas", "descripcion": "bridas de la junta", "fuente": ["diseño", "receta"], "forma": ["flange_thickness_mm"]},
     "anillo_prensa": {"medida": "piezas", "descripcion": "anillo prensaestopas", "fuente": ["receta"], "forma": ["gland_od_dn", "gland_length_dn"]},
-    "tirantes": {"medida": "sin_dato", "unidad": "u", "descripcion": "tirantes de la junta", "dn_de": "dn_mm", "motivo": "el número y el diámetro de los tirantes son del catálogo, que el proyecto no trae"},
-    "empaques": {"medida": "sin_dato", "unidad": "u", "descripcion": "empaques de las bridas", "dn_de": "dn_mm", "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"}
+    "tirantes": {"medida": "sin_dato", "unidad": "u", "descripcion": "tirantes de la junta", "dn_de": "dn_mm", "motivo": "el número y el diámetro de los tirantes son del catálogo, que el proyecto no trae"}
   }
 }

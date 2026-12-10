@@ -1094,6 +1094,14 @@ fn bill_envelope(
                 "codigo": code,
                 "motivo": why,
             })).collect::<Vec<_>>(),
+            "uniones": bill.joints.iter().map(|j| json!({
+                "union": j.id,
+                "nodo": j.node,
+                "tramo": j.link,
+                "discrepancia": j.mismatch,
+                "falta": j.missing,
+                "filas": j.rows.iter().map(row).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>(),
             "precios": "fuera de alcance: la app emite cantidades, no valoraciones",
         }))
 }

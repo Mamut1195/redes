@@ -28,6 +28,7 @@ mod bend_angle;
 mod element;
 mod ground;
 mod integrity;
+mod joints;
 mod outlet;
 mod threshold_source;
 pub use bend_angle::BEND_ANGLE_TOLERANCE;
@@ -113,6 +114,14 @@ pub const REGLAS: &[(&str, &str)] = &[
     (
         "union_incompatible",
         "tramo y boca de pieza con distinto DN, material o clase sin reducción ni adaptador",
+    ),
+    (
+        "brida_discrepante",
+        "unión bridada cuyas dos caras declaran DN o taladrado distinto (D117): se marca, no se corrige, y la lista de materiales dice «—»",
+    ),
+    (
+        "pieza_sin_especificacion",
+        "pieza cuya tornillería, empaque o anillo de unión no tiene cantidad o especificación con fuente: nombra el dato del plan o el campo del catálogo que falta (informativo, D112)",
     ),
     (
         "duplicado",
@@ -347,6 +356,7 @@ fn integrity_rules(
     if active("union_incompatible") {
         integrity::joint_mismatch(p, cx);
     }
+    joints::joint_rules(p, active, cx);
     if active("duplicado") {
         integrity::duplicates(p, tolerance, cx);
     }

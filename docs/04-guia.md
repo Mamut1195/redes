@@ -1108,6 +1108,8 @@ con un campo que no existe (`E_FMT_CAMPO`) o con un umbral sin sentido (`E_FMT_P
 | `extremo_suelto` | extremo de un tramo que no llega a su nodo: más lejos que la planta declarada del nodo (mitad del diámetro, o de la diagonal de largo × ancho) más la tolerancia; ubicación en el extremo (F20-12) | `tolerancia_posicion_m` |
 | `puerto_libre` | válvula, accesorio o hidrante con menos tramos que bocas (las de su receta o su tipo de accesorio), salvo `extremo_libre` en el plan (F20-12) | — |
 | `union_incompatible` | tramo con otro DN (o, en un accesorio, otro material o clase) que la boca a la que llega, sin reducción ni adaptador. De una válvula solo se compara el DN: su `material` es el del cuerpo; la de aire va sobre la tubería y su DN es el de su salida (F20-12) | — |
+| `brida_discrepante` | unión bridada (válvula, junta de desmontaje o adaptador con su tramo) cuyas dos caras declaran DN o `taladrado` distinto: aviso en la unión, nada se corrige y la lista de materiales dice «—» para su tornillería y empaque (F24-25b, D117) | — |
+| `pieza_sin_especificacion` | `informativo`, uno por pieza: la tornillería, el empaque o el anillo de alguna de sus uniones no tiene cantidad o especificación con fuente; `falta` nombra el dato del plan (`taladrado`, `tipo_junta`) o el campo del catálogo (`bridas[DN 150, EN 1092-1 PN 10]`, `numero_pernos`, `diametro_pernos`, `largo_pernos`, `tuercas_por_perno`, `arandelas_por_perno`, `empaque`, `anillo`) que falta (F24-25b, D112 c) | — |
 | `duplicado` | dos objetos con el mismo código, o dos de la misma familia a menos de la tolerancia (tramos: todos sus vértices) (F20-12) | `tolerancia_posicion_m` |
 | `piezas_solapadas` | pieza dentro de otra (solape de sus plantas declaradas, mitad del diámetro o del lado menor, mayor que la tolerancia) sin un tramo que las una (F20-12) | `tolerancia_posicion_m` |
 | `cruce_sin_nodo` | dos tramos de la misma red que se cruzan en planta lejos de un nodo que compartan; da las soleras si son dato (F20-12) | `tolerancia_posicion_m` |
@@ -1752,7 +1754,7 @@ Qué trae cada receta:
   tubos del tramo: ⌈longitud del tramo (3D si sus cotas son dato) / longitud de tubo del
   catálogo⌉. **Sin la longitud del catálogo el número de tubos es `—`** y lo dice.
 - **Accesorios**: codo, tee y reducción, `cuerpo` 1 u y `empaques` `—`; válvula, `cuerpo`,
-  `bridas` (2) y `accionamiento`, con `pernos` y `empaques` `—`; ventosa, `collarin` y `cuerpo`;
+  `bridas` (2) y `accionamiento`; ventosa, `collarin` y `cuerpo`;
   hidrante, `zapata_y_tubo`, `columna`, `tapas` (una por boca) y `cuadradillo`.
 - **Captación**: `losa_fondo`, `muros`, `losa_superior`, `vertedero` o `azud`, `toma`, `purga`,
   `tapa` y `escalones`.
@@ -1786,7 +1788,25 @@ su `clase_tuberia`). Cada línea dice cuántos objetos suma, sus fuentes y, si l
 por qué; una cantidad conocida y una desconocida nunca se mezclan en la misma línea. La salida
 trae también `objetos` (las filas de cada objeto, para comprobar las sumas) y `sin_despiece` (los
 objetos sin pieza horneada o con una pieza sin despiece, con el motivo). El CSV (BOM, `;`; al final `peso_t;densidad;motivo_peso`) abre en
-Excel. **Sin precios** (D3). En la app, el inspector del objeto elegido muestra su «Despiece»; en
+Excel. **Sin precios** (D3).
+
+**Tornillería por unión (F24-25b, D112, D113, D117, D119).** Los pernos, tuercas, arandelas y el
+empaque de una unión bridada son de la unión, no de las piezas: ninguna receta los declara y cada
+unión los cuenta **una vez**, se dibujen o no. Una unión es una boca bridada de una válvula de
+compuerta, mariposa o retención, de una junta de desmontaje o del adaptador brida–espiga (su brida
+está en la boca de referencia) con el tramo que llega; la ventosa y la purga tienen su brida entre
+el collarín o la te y el cuerpo, una unión dentro de la pieza. La brida se busca por DN y
+`taladrado` (atributo de la pieza o del tramo, «EN 1092-1 PN 10») en el catálogo de la pieza y
+luego en la norma de bridas del usuario (D116); sin fila, el `numero_pernos` del plan (D139). Cada
+línea dice su fuente («catálogo … ; referencia», o «plan, AB-01: numero_pernos»); tuercas y
+arandelas son pernos × `tuercas_por_perno` o `arandelas_por_perno`, y el empaque uno por unión con
+su espesor y material. Lo que ninguna fuente da es `—` con el motivo y cuenta cuántas uniones lo
+tienen, nunca un número. Si las dos caras declaran DN o taladrado distinto, la unión es una
+discrepancia (`brida_discrepante`) y sus líneas `—`. En un codo, tee, reducción, unión o tapón,
+cada boca con junta elastomérica cuenta su anillo (sección y material de `anillo` en la fila del
+tubo; `tipo_junta` del tramo decide si el catálogo publica varias juntas). Las líneas entran en
+`despiece` y en el CSV como las demás, y `data.uniones` da cada unión (`union`, `nodo`, `tramo`,
+`discrepancia`, `falta`, `filas`). En la app, el inspector del objeto elegido muestra su «Despiece»; en
 un tramo, ya multiplicado por sus tubos. Debajo de cada componente en m³ va su peso (F15-11d), con
 la misma función y el mismo número que la fila de `objetos` de `cantidades --grupo despiece`
 (seis decimales, sin ceros al final): «peso: 0.084 t · 1400 kg/m3 · <fuente de la densidad>», o

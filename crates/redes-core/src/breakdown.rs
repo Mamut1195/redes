@@ -5,7 +5,9 @@
 //! measured by the volume of their objects, counted by pieces, or known to be missing and why. The
 //! Blender driver writes the rows next to the `.glb`; here they are checked against the contract,
 //! kept in the manifest and added up for the whole project. Nothing is priced (D3) and nothing is
-//! filled in: a component whose quantity no datum gives stays `—` with its reason.
+//! filled in: a component whose quantity no datum gives stays `—` with its reason. The bolting,
+//! gasket and ring of each joint are the joint's, not its pieces' (D113): `joint_breakdown` counts
+//! them once and they join the bill here.
 
 use crate::error::RedesError;
 use crate::redes_err;
@@ -17,6 +19,7 @@ use crate::biblioteca::{Biblioteca, Entrada};
 use crate::cantidades::{Weight, weight_of};
 use crate::catalogue::{AssignedCatalogue, material_key};
 use crate::families::Value;
+use crate::joint_breakdown::{JointCount, project_joints};
 use crate::model::{Link, Project, SIN_DATO};
 use crate::recipe_params::{EXTRAS_PREFIX, FROM_CATALOGUE, ParamSource, SPEC_EXTRA};
 
@@ -597,6 +600,9 @@ pub struct Bill {
     /// Code and rows of every object with a breakdown, so a reader can check the sums.
     pub objects: Vec<(String, Vec<Component>)>,
     pub without_breakdown: Vec<(String, String)>,
+    /// The joints between pieces and pipes, each counted once (D113): their bolting, gasket or
+    /// ring, whether or not the pieces are baked.
+    pub joints: Vec<JointCount>,
 }
 
 /// Component, description, material, DN, class, unit and whether the quantity is known: two
@@ -633,49 +639,55 @@ pub fn project_bill(p: &Project, bib: Option<&Biblioteca>) -> Bill {
             None => {}
         }
     }
+    bill.joints = project_joints(p);
     let mut lines: BTreeMap<BillKey, BillRow> = BTreeMap::new();
-    for (_, rows) in &bill.objects {
-        for row in rows {
-            let key = (
-                row.name.clone(),
-                row.description.clone(),
-                row.material.clone(),
-                row.dn_mm,
-                row.class.clone(),
-                row.unit.clone(),
-                row.quantity.is_some(),
-            );
-            let line = lines.entry(key).or_insert_with(|| BillRow {
-                name: row.name.clone(),
-                description: row.description.clone(),
-                material: row.material.clone(),
-                dn_mm: row.dn_mm,
-                class: row.class.clone(),
-                unit: row.unit.clone(),
-                quantity: row.quantity.map(|_| 0.0),
-                objects: 0,
-                sources: BTreeSet::new(),
-                reasons: BTreeSet::new(),
-                weight: None,
-            });
-            line.objects += 1;
-            if let Some(weight) = row.weight() {
-                line.weight
-                    .get_or_insert_with(|| LineWeight {
-                        tonnes: Some(0.0),
-                        ..LineWeight::default()
-                    })
-                    .add(row, weight);
-            }
-            if let (Some(total), Some(q)) = (line.quantity.as_mut(), row.quantity) {
-                *total += q;
-            }
-            line.sources.extend(row.source.clone());
-            line.reasons.extend(row.reason.clone());
-        }
+    let object_rows = bill.objects.iter().flat_map(|(_, rows)| rows);
+    let joint_rows = bill.joints.iter().flat_map(|j| &j.rows);
+    for row in object_rows.chain(joint_rows) {
+        add_to_line(&mut lines, row);
     }
     bill.rows = lines.into_values().collect();
     bill
+}
+
+/// Adds one row to its bill line: known and unknown quantities never mix.
+fn add_to_line(lines: &mut BTreeMap<BillKey, BillRow>, row: &Component) {
+    let key = (
+        row.name.clone(),
+        row.description.clone(),
+        row.material.clone(),
+        row.dn_mm,
+        row.class.clone(),
+        row.unit.clone(),
+        row.quantity.is_some(),
+    );
+    let line = lines.entry(key).or_insert_with(|| BillRow {
+        name: row.name.clone(),
+        description: row.description.clone(),
+        material: row.material.clone(),
+        dn_mm: row.dn_mm,
+        class: row.class.clone(),
+        unit: row.unit.clone(),
+        quantity: row.quantity.map(|_| 0.0),
+        objects: 0,
+        sources: BTreeSet::new(),
+        reasons: BTreeSet::new(),
+        weight: None,
+    });
+    line.objects += 1;
+    if let Some(weight) = row.weight() {
+        line.weight
+            .get_or_insert_with(|| LineWeight {
+                tonnes: Some(0.0),
+                ..LineWeight::default()
+            })
+            .add(row, weight);
+    }
+    if let (Some(total), Some(q)) = (line.quantity.as_mut(), row.quantity) {
+        *total += q;
+    }
+    line.sources.extend(row.source.clone());
+    line.reasons.extend(row.reason.clone());
 }
 
 /// CSV for Excel (with BOM, `;` separated): one line per bill line, `—` for a quantity no datum
@@ -1103,13 +1115,15 @@ mod tests {
                 .any(|r| r.quantity.is_none() && r.objects == 1)
         );
 
-        // Every line adds up the rows of its objects; nothing is lost or counted twice.
+        // Every line adds up the rows of its objects and joints (D113); nothing is lost or
+        // counted twice.
         let mut listed = 0;
         for line in &bill.rows {
             let rows: Vec<&Component> = bill
                 .objects
                 .iter()
                 .flat_map(|(_, rows)| rows)
+                .chain(bill.joints.iter().flat_map(|j| &j.rows))
                 .filter(|r| {
                     r.name == line.name
                         && r.description == line.description
@@ -1127,7 +1141,9 @@ mod tests {
             }
         }
         let rows_of_objects: usize = bill.objects.iter().map(|(_, rows)| rows.len()).sum();
-        assert_eq!(listed, rows_of_objects);
+        let rows_of_joints: usize = bill.joints.iter().map(|j| j.rows.len()).sum();
+        assert!(rows_of_joints > 0, "the chain's valves have flanged joints");
+        assert_eq!(listed, rows_of_objects + rows_of_joints);
         let pipes: f64 = links
             .iter()
             .map(|&i| f64::from(pipes_in_run(&p.links[i], &pipe).unwrap()))

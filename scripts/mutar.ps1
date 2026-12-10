@@ -8382,6 +8382,87 @@ $mutaciones = @(
         Reemplazo = '(same).then('
         Prueba = "library_pin::tests::validar_tells_a_missing_element_a_free_connection_and_a_clashing_parameter"
         Que = "no ver un parametro del elemento que contradice al nodo (F25-05)"
+    },
+    @{
+        Nombre = "union-tornilleria-dos-veces"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'bill\.joints = project_joints\(p\);'
+        Reemplazo = 'bill.joints = project_joints(p).into_iter().flat_map(|j| [j.clone(), j]).collect();'
+        Destino = "despiece_uniones"
+        Prueba = "each_flanged_joint_counts_its_bolts_once_with_their_source"
+        Que = "contar la tornillería de cada unión dos veces, como la suma por pieza (F24-25b, D113)"
+    },
+    @{
+        Nombre = "union-sin-discrepancia"
+        Archivo = "crates/redes-core/src/joint_breakdown.rs"
+        Patron = 'if let Some\(why\) = b\.and_then\(\|b\| mismatch\(a, b\)\) \{'
+        Reemplazo = 'if let Some(why) = None::<String> {'
+        Destino = "despiece_uniones"
+        Prueba = "faces_pn_10_and_pn_16_are_a_discrepancy_not_a_count"
+        Que = "contar los pernos de una unión PN 10 contra PN 16 en vez de marcar la discrepancia (F24-25b, D117)"
+    },
+    @{
+        Nombre = "union-sin-norma-usuario"
+        Archivo = "crates/redes-core/src/joint_breakdown.rs"
+        Patron = 'c\.catalogo\.is_flange_table\(\) && network\.is_none_or'
+        Reemplazo = 'false && network.is_none_or'
+        Destino = "despiece_uniones"
+        Prueba = "each_flanged_joint_counts_its_bolts_once_with_their_source"
+        Que = "no buscar la brida en la norma de bridas del usuario (F24-25b, D116)"
+    },
+    @{
+        Nombre = "union-sin-plan"
+        Archivo = "crates/redes-core/src/joint_breakdown.rs"
+        Patron = 'if let Some\(plan\) = plan \{'
+        Reemplazo = 'if let Some(plan) = None::<&PlanBolts> {'
+        Destino = "despiece_uniones"
+        Prueba = "the_plans_bolt_count_comes_after_the_catalogue"
+        Que = "olvidar el numero_pernos del plan cuando ningún catálogo tiene la brida (F24-25b, D139)"
+    },
+    @{
+        Nombre = "union-arandelas-sin-multiplicar"
+        Archivo = "crates/redes-core/src/joint_breakdown.rs"
+        Patron = 'n \* v\.value,'
+        Reemplazo = '*n,'
+        Destino = "despiece_uniones"
+        Prueba = "each_flanged_joint_counts_its_bolts_once_with_their_source"
+        Que = "contar una arandela por perno aunque la norma diga dos (F24-25b)"
+    },
+    @{
+        Nombre = "union-ventosa-sin-brida"
+        Archivo = "crates/redes-core/src/joint_breakdown.rs"
+        Patron = 'FlangedPorts::Inside => vec!\[None\],'
+        Reemplazo = 'FlangedPorts::Inside => Vec::new(),'
+        Destino = "despiece_uniones"
+        Prueba = "an_air_valve_counts_the_flange_on_its_saddle_once"
+        Que = "olvidar la brida entre el collarín y la ventosa (F24-25b)"
+    },
+    @{
+        Nombre = "union-anillo-sin-junta"
+        Archivo = "crates/redes-core/src/joint_breakdown.rs"
+        Patron = 'if !entry\.row\.joints\.contains\(&Joint::Elastomeric\) \{'
+        Reemplazo = 'if true {'
+        Destino = "despiece_uniones"
+        Prueba = "each_socket_counts_its_ring_from_the_pipe_row"
+        Que = "no contar el anillo de la boca de un accesorio (F24-25b)"
+    },
+    @{
+        Nombre = "union-falta-por-union"
+        Archivo = "crates/redes-core/src/validar/joints.rs"
+        Patron = 'by_piece\.entry\(j\.node\.as_str\(\)\)'
+        Reemplazo = 'by_piece.entry(j.id.as_str())'
+        Destino = "despiece_uniones"
+        Prueba = "without_a_flange_source_the_lines_are_a_dash_and_validar_names_the_gap"
+        Que = "dar un hallazgo pieza_sin_especificacion por unión en vez de uno por pieza (F24-25b, D112)"
+    },
+    @{
+        Nombre = "union-falta-sin-taladrado"
+        Archivo = "crates/redes-core/src/joint_breakdown.rs"
+        Patron = 'format!\(\"\{DRILLING_ATTR\} \(plan\)\"\)'
+        Reemplazo = 'format!("{NOMINAL_DIAMETER_ATTR} (plan)")'
+        Destino = "despiece_uniones"
+        Prueba = "a_joint_without_drilling_asks_the_plan_for_it"
+        Que = "nombrar otro dato que el taladrado cuando la unión no lo declara (F24-25b)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

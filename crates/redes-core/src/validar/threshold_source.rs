@@ -16,6 +16,9 @@ pub const REDES_REFERENCE: &str = "referencia de Redes, no norma";
 pub const UNDECLARED_PROJECT_THRESHOLD: &str = "umbral del proyecto sin fuente declarada";
 /// A rule that compares two declared values with each other (zero is not a threshold).
 pub const GEOMETRIC_RULE: &str = "sin umbral ajustable: comparación geométrica entre datos";
+/// What the joint rules read instead of a threshold (D112, D117, D139).
+pub const JOINT_SOURCES: &str =
+    "sin umbral: catálogo del fabricante, norma de bridas del usuario o plan (D112, D117)";
 /// The direction change rule reads its limits from the assigned catalogue (D22).
 pub const CATALOGUE_LIMIT: &str = "catálogo del fabricante asignado al tramo (D22)";
 /// Position tolerance never has a reference value: without it the rule is not evaluable.
@@ -102,6 +105,7 @@ fn object_of(rules: &ReglasValidacion) -> serde_json::Map<String, serde_json::Va
 fn rule_without_threshold(rule: &str) -> &'static str {
     match rule {
         "cambio_direccion" => CATALOGUE_LIMIT,
+        "brida_discrepante" | "pieza_sin_especificacion" => JOINT_SOURCES,
         _ => GEOMETRIC_RULE,
     }
 }

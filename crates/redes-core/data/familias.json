@@ -109,6 +109,7 @@
         {"clave": "tipo_valvula", "etiqueta": "Tipo válvula", "unidad": "none", "tipo": "text", "grupo": "general"},
         {"clave": "cota_clave_fin", "etiqueta": "Cota clave final", "unidad": "m", "tipo": "num", "requerido": true, "grupo": "geometrico"},
         {"clave": "tipo_junta", "etiqueta": "Tipo de junta", "unidad": "none", "tipo": "enum", "valores": ["espiga_campana", "bridada", "soldada", "electrofusion", "mecanica"], "grupo": "material"},
+        {"clave": "taladrado", "etiqueta": "Taladrado de brida", "unidad": "none", "tipo": "text", "grupo": "material"},
         {"clave": "rigidez_anular", "etiqueta": "Rigidez anular", "unidad": "none", "tipo": "enum", "valores": ["SN2", "SN4", "SN8"], "grupo": "material"}
       ],
       "subtipos": [
@@ -157,6 +158,7 @@
         {"clave": "cota_clave_fin", "etiqueta": "Cota clave final", "unidad": "m", "tipo": "num", "requerido": true, "grupo": "geometrico"},
         {"clave": "regimen", "etiqueta": "Régimen", "unidad": "none", "tipo": "enum", "valores": ["gravedad", "bombeo", "lamina_libre"], "requerido": true, "grupo": "hidraulico"},
         {"clave": "tipo_junta", "etiqueta": "Tipo de junta", "unidad": "none", "tipo": "enum", "valores": ["espiga_campana", "bridada", "soldada", "electrofusion", "mecanica"], "grupo": "material"},
+        {"clave": "taladrado", "etiqueta": "Taladrado de brida", "unidad": "none", "tipo": "text", "grupo": "material"},
         {"clave": "recubrimiento", "etiqueta": "Recubrimiento", "unidad": "m", "tipo": "num", "grupo": "geometrico"},
         {"clave": "numero_tramos", "etiqueta": "Número de tramos", "unidad": "none", "tipo": "int", "grupo": "general"},
         {"clave": "tipo_valvula", "etiqueta": "Tipo de válvula", "unidad": "none", "tipo": "text", "grupo": "general"},
@@ -251,6 +253,7 @@
         {"clave": "tipo_valvula", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["compuerta", "mariposa", "retencion", "aire", "purga", "reduccion_presion", "sostenedora", "reguladora_caudal", "alivio", "flotador", "pie", "altitud", "guillotina", "pinch"], "requerido": true, "grupo": "general"},
         {"clave": "diametro_nominal", "etiqueta": "Diámetro nominal", "unidad": "mm", "tipo": "int", "requerido": true, "grupo": "hidraulico", "restricciones": [{"min": 50.0}, {"max": 3000.0}]},
         {"clave": "material", "etiqueta": "Material", "unidad": "none", "tipo": "text", "requerido": true, "grupo": "material"},
+        {"clave": "taladrado", "etiqueta": "Taladrado de brida", "unidad": "none", "tipo": "text", "grupo": "material"},
         {"clave": "presion_nominal", "etiqueta": "Presión nominal", "unidad": "mca", "tipo": "num", "grupo": "hidraulico"},
         {"clave": "perdida_local_k", "etiqueta": "Coef. de pérdida local K", "unidad": "none", "tipo": "num", "grupo": "hidraulico"},
         {"clave": "estado_operacion", "etiqueta": "Estado de operación", "unidad": "none", "tipo": "enum", "valores": ["abierta", "cerrada", "parcial"], "grupo": "operacion"},
@@ -735,6 +738,7 @@
       "atributos": [
         {"clave": "diametro_nominal", "etiqueta": "Diámetro nominal", "unidad": "mm", "tipo": "int", "requerido": true, "grupo": "hidraulico", "restricciones": [{"min": 50.0}, {"max": 3000.0}]},
         {"clave": "material", "etiqueta": "Material", "unidad": "none", "tipo": "text", "requerido": true, "grupo": "material"},
+        {"clave": "taladrado", "etiqueta": "Taladrado de brida", "unidad": "none", "tipo": "text", "grupo": "material"},
         {"clave": "tipo_accesorio", "etiqueta": "Tipo", "unidad": "none", "tipo": "enum", "valores": ["codo", "curva", "tee", "cruz", "reduccion", "ampliacion", "union", "tapon", "brida", "collarin", "silla", "junta_desmontaje", "adaptador_brida_espiga"], "requerido": true, "grupo": "general"},
         {"clave": "angulo", "etiqueta": "Ángulo", "unidad": "deg", "tipo": "num", "grupo": "general"},
         {"clave": "perdida_local_k", "etiqueta": "Coef. de pérdida local K", "unidad": "none", "tipo": "num", "grupo": "hidraulico"},

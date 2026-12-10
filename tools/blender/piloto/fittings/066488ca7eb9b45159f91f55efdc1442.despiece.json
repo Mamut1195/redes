@@ -56,28 +56,6 @@
       "clase": null,
       "fuente": "diseño + receta",
       "motivo": null
-    },
-    {
-      "componente": "pernos",
-      "descripcion": "pernos de las bridas",
-      "cantidad": null,
-      "unidad": "u",
-      "material": null,
-      "dn_mm": 150,
-      "clase": null,
-      "fuente": null,
-      "motivo": "el número y el diámetro de los pernos son del catálogo de bridas, que el proyecto no trae"
-    },
-    {
-      "componente": "empaques",
-      "descripcion": "empaques de las bridas",
-      "cantidad": null,
-      "unidad": "u",
-      "material": null,
-      "dn_mm": 150,
-      "clase": null,
-      "fuente": null,
-      "motivo": "el empaque de brida es del catálogo, que el proyecto no trae"
     }
   ]
 }

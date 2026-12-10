@@ -220,21 +220,17 @@ fn a_pilot_enters_the_manifest_placed_by_its_ports() {
     let (loaded, set, key, glb) = pilot("compuerta", "build_valve");
     let entry = bake::baked_entry(&loaded, &key, &set, &glb, &breakdown_of(&key)).unwrap();
     assert_eq!(entry.subtipo.as_deref(), Some("compuerta"));
-    // The valve counts its two flanges and says why its bolts and gaskets have no number (D24).
+    // The valve counts its two flanges; its bolts and gaskets are its joints' (D113, F24-25b).
     let row = |name: &str| entry.despiece.iter().find(|r| r.name == name).unwrap();
     assert_eq!(row("bridas").quantity, Some(2.0));
     assert_eq!(row("cuerpo").quantity, Some(1.0));
-    assert_eq!(row("pernos").quantity, None);
-    assert_eq!(
-        row("pernos").dn_mm,
-        set["dn_mm"].as_f64().map(|d| d.round() as u32)
-    );
     assert!(
-        row("empaques")
-            .reason
-            .as_deref()
-            .unwrap()
-            .contains("catálogo")
+        entry
+            .despiece
+            .iter()
+            .all(|r| r.name != "pernos" && r.name != "empaques"),
+        "{:?}",
+        entry.despiece
     );
     assert!(entry.id.starts_with("agua.valvula-"), "{}", entry.id);
 }

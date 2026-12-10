@@ -119,6 +119,14 @@ EN 1092-1 PN 10): `numero_pernos` sin `unidad` (va en u)»); un valor ≤ 0 o un
 `E_CATALOGO_DUPLICADO`; una fila sin `dn`, `taladrado` o `referencia`, `E_CATALOGO_FALTA`. Lo que la
 fuente no da se omite: nunca un «valor típico».
 
+**Cómo se usa (F24-25b).** Cada unión bridada del proyecto busca su fila por el DN y el `taladrado`
+que el plan declara en la pieza o en el tramo (`attrs.taladrado`, escrito como aquí; mayúsculas y
+espacios no cuentan): primero en el catálogo de la pieza, luego en la norma de bridas del usuario.
+Pernos = `numero_pernos`; tuercas y arandelas = pernos × `tuercas_por_perno` o
+`arandelas_por_perno`; un empaque por unión con su espesor. Cada campo que falta sale «—» en la lista
+de materiales y `redes validar` lo nombra en `pieza_sin_especificacion`. El anillo de una boca
+elastomérica de un accesorio sale del `anillo` de la fila del tubo (§2.1).
+
 **La norma de bridas del usuario (D116).** Redes no trae ninguna tabla de bridas. Si el catálogo del
 fabricante no publica el taladrado, el usuario trae su norma y tú la copias como **otro archivo**
 `redes.catalogo/1` con `bridas` y con `tubos: []` y `accesorios: []`. La cabecera dice de qué

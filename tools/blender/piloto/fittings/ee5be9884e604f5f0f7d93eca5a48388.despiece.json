@@ -12,17 +12,6 @@
       "clase": null,
       "fuente": "diseño + receta (— · sin especificación de fabricante)",
       "motivo": null
-    },
-    {
-      "componente": "empaques",
-      "descripcion": "anillos o empaques de las bocas",
-      "cantidad": null,
-      "unidad": "u",
-      "material": null,
-      "dn_mm": 150,
-      "clase": null,
-      "fuente": null,
-      "motivo": "la receta no lee la junta de cada boca: el número de empaques no consta"
     }
   ]
 }
