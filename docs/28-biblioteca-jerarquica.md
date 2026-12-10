@@ -2,7 +2,7 @@
 
 Estado: **spec, sin código** (10/12). Decisiones de partida: P1–P22 de la entrevista del 10/12
 («sí a todo» en las tres rondas), registradas como **D127–D134** en [docs/22](22-decisiones.md). Lo que
-no se decidió queda como **A38–A46** (§17). ADR: [docs/adr/0001](adr/0001-biblioteca-jerarquica.md).
+quedó abierto (A38–A46) lo decidió el usuario el 10/12 con la recomendación: **D135–D143** (§17). ADR: [docs/adr/0001](adr/0001-biblioteca-jerarquica.md).
 Tickets en [docs/18](18-backlog.md) §F25.
 
 ## 1. Problema
@@ -66,7 +66,7 @@ GLOSSARY.md no existe en el repo; los términos de este frente viven aquí.
 | **Conjunto o sala** (nivel 2) | Ensamble de equipos y piezas con posición y orientación: cámara de válvulas, sala de bombas, batería de filtros | No es una instalación: no se coloca sola en la red sin un nodo |
 | **Instalación** (nivel 3) | Ensamble de salas, equipos y obra civil que ocupa un nodo de la red: estación de bombeo, floculador completo, PTAP | No es la red: la red (nivel 4) sale del plan |
 | **Capa** | Carpeta raíz de una biblioteca: **oficial** (de solo lectura, viene con Redes), **empresa** (compartida) o **usuario** (su perfil) | No es una familia de Redes (`agua.valvula`) |
-| **Manifiesto** | `elemento.json` de un elemento, esquema `redes.biblioteca/1` (§5): ficha, parámetros, conexiones, despiece propio y componentes | No es el `biblioteca.json` del proyecto, que pasa a `redes.biblioteca.proyecto/1` (§5.6, A38) |
+| **Manifiesto** | `elemento.json` de un elemento, esquema `redes.biblioteca/1` (§5): ficha, parámetros, conexiones, despiece propio y componentes | No es el `biblioteca.json` del proyecto, que pasa a `redes.biblioteca.proyecto/1` (§5.6, D135) |
 | **Componente** | Referencia de un elemento a otro, con cantidad, parámetros e instancias (posición y giro) | No es una copia de malla |
 | **Huella** | BLAKE3 del manifiesto canónico y de cada archivo que nombra | No es una firma de autoría |
 | **Fijar** | Que el proyecto guarde la referencia con versión y huella de cada elemento que usa | No es «actualizar a la última» |
@@ -92,7 +92,8 @@ Reglas:
    por **versión mayor** (`@1`: la menor más alta de esa mayor) o exacta (`@1.0`). Así, publicar el
    perno `1.1` (mejor malla, misma medida) mejora todo equipo que pide `@1` (P3); y el proyecto
    **fija el árbol entero** con la versión y la huella de cada nivel (§6.3), así que un proyecto
-   aprobado no cambia solo (P4). Qué cambio exige subir la mayor: A43.
+   aprobado no cambia solo (P4). La menor solo admite cambios que no alteran medidas, conexiones,
+   parámetros ni despiece (mejor malla, materiales de dibujo, LOD); todo lo demás sube la mayor (D140).
 3. **Profundidad máxima 6** y **tope de instancias resueltas** por elemento (10⁶): más es error
    `E_BIB_ENSAMBLE_GRANDE`, no un cuadro congelado.
 4. Las **subpiezas** siguen con la identidad derivada de D114: `<código>/<parte>/<índice>`, con el
@@ -120,7 +121,7 @@ Reglas:
 ```
 
 `<familia>/<nombre>/<versión>/` es la identidad sin la capa (la capa la da la raíz). `familia` y
-`nombre` en minúsculas, `[a-z0-9-]`, ≤ 40 caracteres; la versión es `MAYOR.MENOR` (A43). Una versión
+`nombre` en minúsculas, `[a-z0-9-]`, ≤ 40 caracteres; la versión es `MAYOR.MENOR` (D140). Una versión
 publicada **no se toca**: corregirla es publicar otra.
 
 ### 5.2 Campos
@@ -306,8 +307,8 @@ de nivel 2 referencia válvulas, tubería bridada y pernería.
 El `biblioteca.json` del proyecto (docs/17 §6) usa hoy el esquema `redes.biblioteca/1` para otra cosa
 (la lista plana de piezas que el proyecto usa). Con F25 pasa a **`redes.biblioteca.proyecto/1`** y
 guarda, además de las piezas horneadas, los **elementos fijados** del proyecto (§6.3). Sin conversión:
-nada está en producción (D10, memoria «sin legacy»); los demos y pilotos se regeneran. A38 deja al
-usuario ratificar los nombres.
+nada está en producción (D10, memoria «sin legacy»); los demos y pilotos se regeneran. Los nombres los ratificó el usuario
+el 10/12 (D135).
 
 ## 6. Capas y versiones (D130)
 
@@ -315,9 +316,9 @@ usuario ratificar los nombres.
 
 | Capa | Dónde | Quién escribe | Cómo la encuentra Redes |
 |---|---|---|---|
-| **oficial** | `biblioteca/` junto a `redes.exe` en el paquete (D23); en el repo, `biblioteca-oficial/` | solo el equipo de Redes, con revisión (P9) | la CLI y la app pasan la ruta al núcleo; `--sin-oficial` o la preferencia de la app la apagan (A45) |
+| **oficial** | `biblioteca/` junto a `redes.exe` en el paquete (D23); en el repo, `biblioteca-oficial/` | solo el equipo de Redes, con revisión (P9) | la CLI y la app pasan la ruta al núcleo; `--sin-oficial` o la preferencia de la app la apagan, nunca el `.redes` (D142) |
 | **empresa** | carpeta compartida: unidad de red o repo git | la empresa (Redes solo la lee; `importar --capa empresa` copia un elemento validado) | `REDES_BIBLIOTECA` (la misma variable de F20-13: la caché compartida de horneado sigue en `biblioteca/horneado/`, los elementos van en `elementos/`) |
-| **usuario** | perfil del usuario (propuesta: `%APPDATA%\Redes\biblioteca`) | el usuario | `REDES_BIBLIOTECA_USUARIO` o la ruta por omisión (A45) |
+| **usuario** | perfil del usuario: `%APPDATA%\Redes\biblioteca` | el usuario | `REDES_BIBLIOTECA_USUARIO` o la ruta por omisión (D142) |
 
 El núcleo **no lee el entorno** (F15-08): la CLI y la app arman `LibraryRoots {oficial, empresa,
 usuario}` y lo pasan. Todo acceso a disco va por `storage::Storage` y `sources::Fuentes`
@@ -337,7 +338,7 @@ usuario}` y lo pasan. Todo acceso a disco va por `storage::Storage` y `sources::
 
 ### 6.3 Fijar (P4)
 
-Cuando un elemento entra al proyecto (por el plan o por el `Comando` de A39), el proyecto guarda:
+Cuando un elemento entra al proyecto (por el plan o por el `Comando` `asignar_elemento`, D136), el proyecto guarda:
 
 - en el nodo, el atributo `elemento` = referencia completa con capa y versión, y sus parámetros;
 - en `biblioteca.json` del proyecto, por referencia, el **árbol resuelto**: cada elemento de cada
@@ -348,7 +349,8 @@ Cuando un elemento entra al proyecto (por el plan o por el `Comando` de A39), el
 El proyecto se abre solo, en otra máquina, sin las bibliotecas. Si la biblioteca trae la misma
 referencia con otra huella (alguien tocó una versión publicada), el proyecto sigue con su copia y
 avisa `W_ELEMENTO_ALTERADO`; `redes biblioteca validar --capa` lo marca como error de la capa.
-Cambiar de versión es un acto explícito (A39) que entra en el journal.
+Cambiar de versión es un acto explícito (`asignar_elemento`, `redes biblioteca fijar`; D136) que
+entra en el journal.
 
 ### 6.4 Índice por capa (datos: miles de elementos)
 
@@ -379,7 +381,7 @@ P6). La oficial no admite `importar`: solo crece por aportación revisada (P9, F
 | conexiones: nombre repetido, eje no unitario, DN ausente en una conexión a tubo | `E_BIB_CONEXION` |
 | partes: cada objeto con malla tiene `redes_parte` declarado en `despiece`, `no_se_cuenta` o como `parte` de un componente; cada parte declarada tiene objetos (reutiliza `user_piece`) | `W_DESPIECE_NO_DECLARADO`, `W_DESPIECE_SIN_OBJETO` (como hoy) |
 | ficha y filas sin fuente; `dibujo` con cantidad que suma; volumen fuera de tolerancia (docs/17 §15) | `W_DESPIECE_INVALIDO`, `W_DESPIECE_CANTIDAD` |
-| triángulos medidos > tope del nivel (propuesta: 0 → 20 000; 1 → 60 000; 2–3 → 300 000 propios, sin contar componentes; A46) | `W_BIB_TRIANGULOS` (se importa; el LOD lo alivia) |
+| triángulos medidos > tope del nivel (0 → 20 000; 1 → 60 000; 2–3 → 300 000 propios, sin contar componentes; D143) | `W_BIB_TRIANGULOS` (se importa; el LOD lo alivia) |
 | componente: referencia mal formada, versión que no existe, nivel mayor que el padre, parámetros fuera de lo declarado, cantidad ≠ instancias | `E_BIB_REFERENCIA` |
 | ciclo en el árbol, profundidad > 6, > 10⁶ instancias resueltas | `E_BIB_CICLO`, `E_BIB_ENSAMBLE_GRANDE` |
 
@@ -390,7 +392,8 @@ medias, como hoy). Cada código es una fila nueva de `ErrorCode` (D41).
 Seguridad: una biblioteca de terceros es **solo datos**. Redes nunca ejecuta lo que hay en `fuente/`
 al importar, validar, resolver o dibujar. Generar una variante (§8.3) sí ejecuta Blender o SolidCraft
 con un guion: solo con guiones de la capa oficial, salvo que el usuario confíe en otra capa de forma
-explícita (A41). El `.glb` se lee con el lector actual, que ya rechaza archivos truncados, ciclos y
+explícita (`--confiar-capa empresa`, anotada en el sobre con la huella del guion), nunca desde la
+app (D138). El `.glb` se lee con el lector actual, que ya rechaza archivos truncados, ciclos y
 cuentas imposibles (`E_GLB_*`).
 
 ## 8. Colocación desde el plan (D132)
@@ -507,7 +510,7 @@ fila sin cantidad sigue «—»: medir el modelo es una decisión del autor, no 
 | `biblioteca importar` (ya existe) | además del `.glb` suelto de hoy: valida y copia un elemento a una capa | `--elemento <carpeta>`, `--capa usuario\|empresa` |
 | `biblioteca resolver` | árbol aplanado de una referencia con parámetros: instancias, versiones y huellas de cada nivel; solo lectura | **`<ref>`**, `--parametros p.json`, `--sin-oficial` |
 | `biblioteca arbol` | árbol por niveles con cantidades y fuentes (lo que `--grupo nivel` haría con un solo elemento) | **`<ref>`**, `--parametros` |
-| `biblioteca fijar` | cambia el elemento o la versión de unos nodos (A39) | `--elemento <ref> (--codigo C… \| --familia F)` |
+| `biblioteca fijar` | cambia el elemento o la versión de unos nodos con el `op` `asignar_elemento` (D136) | `--elemento <ref> (--codigo C… \| --familia F)` |
 | `cantidades --grupo nivel` | conteo jerárquico (§9.2) | `--nivel` |
 
 Las órdenes que no cambian el proyecto no lo guardan (la CLI guarda en un solo sitio, D50). `redes
@@ -544,7 +547,8 @@ esquema` publica las órdenes y los códigos nuevos.
 La base oficial es una **biblioteca visible**, no una norma incrustada (D116, A28, memoria «normas del
 usuario»): cada ficha cita su fuente (norma o fabricante con edición y tabla), el usuario puede
 sombrearla con su capa o apagarla, y la especificación que da el catálogo del proyecto manda sobre la
-de la oficial en el conteo (A42). El resto de familias lo amplían los usuarios.
+de la oficial en el conteo: catálogo o norma del usuario → plan → base oficial (con su cita
+visible); sin ninguna, «—» (D139). El resto de familias lo amplían los usuarios.
 
 ## 14. Criterios de aceptación
 
@@ -555,7 +559,7 @@ de la oficial en el conteo (A42). El resto de familias lo amplían los usuarios.
    la capa intacta.
 3. **DADO** una carpeta con un `.exe` o un `.bat` **CUANDO** se importa **ENTONCES**
    `E_BIB_ARCHIVO_NO_ADMITIDO`; **y DADO** un `.py` en `fuente/` **ENTONCES** se acepta y ninguna
-   orden distinta de la generación (§8.3, A41) lo ejecuta.
+   orden distinta de la generación (§8.3, D138) lo ejecuta.
 4. **DADO** el mismo `valvulas/compuerta-bridada@1.0` en la capa usuario y en la oficial **CUANDO** el
    plan lo pide sin capa **ENTONCES** se usa el de usuario, sale `W_ELEMENTO_SOMBREADO` y el proyecto
    fija `usuario/…@1.0` con su huella.
@@ -598,8 +602,8 @@ y `library_count` (conteo jerárquico, que usa `cantidades`). Todos debajo de `c
 `view` y `api`: `tests/module_layers.rs` sin aristas nuevas hacia arriba. La CLI y la app solo
 importan de `api` (reexportado elemento a elemento, D48). El núcleo no lee el entorno: `LibraryRoots`
 lo da quien llama. Ningún `Comando` nuevo salvo el de cambiar el elemento o la versión de un nodo,
-que se propone como **A39** (reemplazar `asignar_modelo` por `asignar_elemento`, por `aplicar_con`
-con sus `Fuentes`, una entrada del journal con la huella). Importar el plan con `elemento` no pide
+`asignar_elemento`, que reemplaza a `asignar_modelo` (misma cantidad de `op`), por `aplicar_con`
+con sus `Fuentes`, una entrada del journal con la huella (**D136**). Importar el plan con `elemento` no pide
 `Comando` nuevo (`importar_plan`). Funciones ≤ 150 líneas, sin `unwrap`, errores con `ErrorCode`.
 
 **Seguridad.** Bibliotecas de terceros = solo datos: lista blanca de extensiones, nada se ejecuta al
@@ -607,7 +611,8 @@ importar, validar, resolver ni dibujar; rutas confinadas a la carpeta del elemen
 `..`, unidades, UNC ni enlaces que salgan; se comprueba la ruta canónica); topes de tamaño, de
 profundidad y de instancias contra árboles que agotan memoria; JSON con tope de bytes antes de
 parsear; licencia obligatoria y visible en el inspector y en `lista`; generar variantes con guiones
-de capas que no son la oficial solo con confianza explícita (A41). La huella detecta cambios, no
+de capas que no son la oficial solo con confianza explícita (`--confiar-capa`, nunca desde la app;
+D138). La huella detecta cambios, no
 autoría (sin firma en v1).
 
 **Datos y base de datos.** Índice por capa (`indice.json`) con mapas por `(id, versión)` y por
@@ -641,35 +646,36 @@ norma nacional incrustada (D116).
 fuente …», el árbol de ensamble plegable (solo lectura), «elemento no encontrado» en ámbar con la
 referencia pedida, y «sombreado por usuario» cuando aplique. Panel **Bibliotecas** con las tres
 capas, su ruta, cuántos elementos y un interruptor para la oficial (preferencia de la app, no del
-proyecto; A45). Mensajes que nombran archivo, campo y qué hacer. La CLI devuelve el árbol en JSON
+proyecto; D142). Mensajes que nombran archivo, campo y qué hacer. La CLI devuelve el árbol en JSON
 para agentes.
 
 ## 16. Riesgos
 
 | Riesgo | Mitigación |
 |---|---|
-| Una menor nueva de un componente cambia lo que se dibuja en proyectos nuevos sin que el autor del equipo lo note | la menor solo admite cambios que no alteran medidas, conexiones ni despiece (A43; el validador compara con la menor anterior); los proyectos fijan el árbol entero (§6.3) |
+| Una menor nueva de un componente cambia lo que se dibuja en proyectos nuevos sin que el autor del equipo lo note | la menor solo admite cambios que no alteran medidas, conexiones ni despiece (D140; el validador compara con la menor anterior); los proyectos fijan el árbol entero (§6.3) |
 | Conteo doble de tornillería entre equipo, sala y unión | D113 como regla del validador y prueba de aceptación 8 |
-| Tensión con D116 (la oficial trae dimensiones de bridas EN 1092-1) | visible, citada, apagable; el catálogo del proyecto manda (A42) |
+| Tensión con D116 (la oficial trae dimensiones de bridas EN 1092-1) | visible, citada, apagable; el catálogo del proyecto manda (D139) |
 | Rutas largas en Windows (`MAX_PATH` 260) con capa/familia/nombre/versión anidadas | nombres ≤ 40 caracteres y la huella corta en la caché; prueba con una ruta de 240 caracteres |
 | Una carpeta de empresa en red lenta | índice; la app no lee la capa al abrir (usa la copia del proyecto) |
 | SolidCraft cambia de versión (D126) | `origen.version` en el manifiesto; la variante en caché no se regenera sola |
-| Licencias de modelos de fabricantes que no permiten redistribuir | licencia obligatoria y visible; la oficial solo admite licencias abiertas (A44) |
+| Licencias de modelos de fabricantes que no permiten redistribuir | licencia obligatoria y visible; la oficial solo admite licencias abiertas: modelos y manifiestos CC-BY-4.0 (D141) |
 | El ensamble grande no cabe en una integrada | LOD por componente, pernos < 15 m, topes de instancias; medido en F25-10 y F25-21 |
 | Duplicar F24 (pernos, selección de parte, SolidCraft) | F25 enlaza F24-25b, F24-25c y F24-27 y absorbe F24-31, F24-32 y F24-33 (docs/18 §F25) |
 
-## 17. Preguntas abiertas
+## 17. Lo que quedó abierto, ya decidido
 
-Detalle y recomendación en [docs/22](22-decisiones.md) §Abiertas.
+Las A38–A46 las decidió el usuario el 10/12 con la recomendación; detalle en
+[docs/22](22-decisiones.md).
 
-| # | Pregunta |
+| # | Decisión |
 |---|---|
-| A38 | ¿Se confirman los nombres: `redes.biblioteca/1` para el elemento y `redes.biblioteca.proyecto/1` para el manifiesto del proyecto? |
-| A39 | ¿Cambiar el elemento o la versión de un nodo es un `op` nuevo `asignar_elemento` que reemplaza a `asignar_modelo`, o solo se cambia reimportando el plan? |
-| A40 | ¿Qué parte de F25 es condición de la v1 de Redes (F16)? |
-| A41 | ¿Se ejecutan guiones de generación (recetas, guiones SolidCraft) de las capas empresa y usuario? |
-| A42 | ¿Qué manda en el conteo de pernería: catálogo o norma del usuario, plan o base oficial? |
-| A43 | ¿Formato de versión `MAYOR.MENOR` y qué cambio exige subir la mayor? |
-| A44 | ¿Qué licencia lleva la base oficial y qué licencias admite? |
-| A45 | ¿Ruta de la capa de usuario y dónde se apaga la oficial (preferencia, opción, proyecto)? |
-| A46 | ¿Topes de triángulos por nivel? |
+| D135 (era A38) | `redes.biblioteca/1` para el elemento y `redes.biblioteca.proyecto/1` para el manifiesto del proyecto, sin conversión |
+| D136 (era A39) | el `op` `asignar_elemento`, que reemplaza a `asignar_modelo`, cambia el elemento o la versión de un nodo; en la CLI, `redes biblioteca fijar` |
+| D137 (era A40) | condición de la v1 de Redes (F16): F25-01…F25-07, F25-12 y F25-21; el resto puede seguir tras la v1 |
+| D138 (era A41) | guiones de generación solo de la oficial por omisión; de otra capa con `--confiar-capa` (anotada en el sobre con la huella del guion); nunca desde la app |
+| D139 (era A42) | en el conteo de pernería manda: catálogo o norma del usuario → plan → base oficial (citada); sin ninguna, «—» |
+| D140 (era A43) | versión `MAYOR.MENOR`; la menor solo admite cambios que no alteran medidas, conexiones, parámetros ni despiece |
+| D141 (era A44) | modelos y manifiestos oficiales CC-BY-4.0 (el código sigue MIT); en empresa y usuario, cualquier SPDX o un `LICENCIA.txt` |
+| D142 (era A45) | capa de usuario en `%APPDATA%\Redes\biblioteca` o `REDES_BIBLIOTECA_USUARIO`; la oficial se apaga con `--sin-oficial` o la preferencia de la app, nunca en el `.redes` |
+| D143 (era A46) | topes de triángulos propios: nivel 0 → 20 000, nivel 1 → 60 000, niveles 2–3 → 300 000; por encima, aviso |

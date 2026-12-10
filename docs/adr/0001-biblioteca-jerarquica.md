@@ -48,8 +48,13 @@ detalle, conteo) y que los usuarios amplíen.
   `library_count`) bajo la fachada `api`, sin ciclos de capas.
 - El `.redes` sube de versión y el `biblioteca.json` del proyecto cambia de esquema, sin conversión
   (D10).
+- Lo que el ADR dejó abierto (A38–A46) lo decidió el usuario el 10/12: D135–D143.
 - Las 36 recetas y la válvula del piloto SolidCraft se publican como la primera base oficial; F24-31,
   F24-32 y F24-33 se absorben en F25.
-- Un `Comando` para cambiar el elemento o la versión de un nodo queda abierto (A39).
+- Cambiar el elemento o la versión de un nodo es el `op` `asignar_elemento`, que reemplaza a
+  `asignar_modelo` (en la CLI, `redes biblioteca fijar`; D136).
+- El `biblioteca.json` del proyecto pasa a `redes.biblioteca.proyecto/1` (D135); la versión es
+  `MAYOR.MENOR` (D140); los guiones de generación de capas que no son la oficial solo corren con
+  `--confiar-capa`, nunca desde la app (D138).
 - Crece el trabajo de publicación (versiones, licencias, revisión de la oficial) y la caché de cada
   proyecto (copias fijadas).
