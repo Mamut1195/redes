@@ -1,6 +1,6 @@
 ---
 name: redes-catalogo
-description: Traduce la ficha técnica o el catálogo de un fabricante de tuberías (PDF, tabla, página web; PVC, PEAD, hierro dúctil, hormigón, PRFV) a un catálogo `redes.catalogo/1` para la CLI `redes`: diámetros exterior e interior, espesor, SDR, serie S, PN, longitud de tubo, juntas, deflexión por junta, radio mínimo de curvatura y accesorios con sus ángulos, bocas y cotas de inserción. Úsala cuando el ingeniero elija el catálogo de un proyecto o cuando `redes importar catalogo` rechace un archivo. El agente copia lo que la ficha publica, declara lo que no publica y valida con la CLI. No elige tubería, no calcula ni verifica normativa.
+description: Traduce la ficha técnica o el catálogo de un fabricante de tuberías (PDF, tabla, página web; PVC, PEAD, hierro dúctil, hormigón, PRFV) a un catálogo `redes.catalogo/1` para la CLI `redes`: diámetros exterior e interior, espesor, SDR, serie S, PN, longitud de tubo, juntas, deflexión por junta, radio mínimo de curvatura, accesorios con sus ángulos, bocas y cotas de inserción y, si la ficha los da, la forma de la junta y el taladrado de bridas con sus pernos (o la norma de bridas que trae el usuario, como otro archivo). Úsala cuando el ingeniero elija el catálogo de un proyecto o cuando `redes importar catalogo` rechace un archivo. El agente copia lo que la ficha publica, declara lo que no publica y valida con la CLI. No elige tubería, no calcula ni verifica normativa.
 ---
 
 # Catálogo del fabricante en Redes
@@ -37,6 +37,13 @@ ni para comprobar que una clase aguanta una presión: Redes solo dibuja.
    permitidas son cambios de unidad exactos (1 MPa = 10 bar; 1 pulgada = 25,4 mm) y las dices en la
    `referencia`. Si la ficha publica la **densidad** del material (tabla de propiedades), cópiala en
    `densidad` con su referencia; si no, omite el campo y el peso quedará `—` (D26, F15-11c).
+   Si la ficha acota la **junta** (inserción, Ø de campana, sección del anillo) o publica el
+   **taladrado de bridas** (número, diámetro y largo de pernos, tuercas y arandelas por perno,
+   círculo de pernos, empaque, cara a cara), cópialos en los campos opcionales `insercion`,
+   `campana`, `anillo` y `bridas`, cada uno con `valor`, `unidad` y `referencia`
+   (`references/contrato.md` §2.1 y §3.1, D106). Lo que no publica se omite: la pieza sale «—».
+   Si el ingeniero trae su **norma de bridas** (EN 1092-1, ISO 7005, ASME B16.5…), cópiala como
+   **otro archivo** de catálogo con solo `bridas` (contrato §3.1, D116): Redes no trae ninguna.
 6. **Valida** en un proyecto de prueba: `redes proyecto nuevo --nombre prueba --crs <CRS del proyecto>
    --salida out\prueba.redes`, luego `redes -p out\prueba.redes --dry-run importar catalogo --archivo
    x.catalogo.json --red agua`. Corrige según el mensaje (campo y DN) y repite.

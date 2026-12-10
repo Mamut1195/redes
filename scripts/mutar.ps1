@@ -994,7 +994,7 @@ $mutaciones = @(
     @{
         Nombre = "catalogo-sin-reemplazo"
         Archivo = "crates/redes-core/src/catalogue.rs"
-        Patron = 'c\.red == network && c\.material\(\) == catalogue\.material && c\.asignacion == assignment'
+        Patron = 'c\.red == network\s+&& c\.material\(\) == catalogue\.material'
         Reemplazo = 'false'
         Destino = "catalogo"
         Prueba = "the_project_keeps_one_catalogue_per_network_and_material_with_its_source"
@@ -7726,6 +7726,69 @@ $mutaciones = @(
         Prueba = "implantation_keys_on_a_link_are_dropped_with_a_warning"
         Destino = "ingesta"
         Que = "un tramo guarda la cota de implantación en vez de descartarla con aviso (F23-01, D96)"
+    },
+    @{
+        Nombre = "catalogo-dato-sin-unidad"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = 'match obj\.get\("unidad"\)\.and_then\(Value::as_str\)\.map\(str::trim\) \{'
+        Reemplazo = 'match Some(unit.key()) {'
+        Destino = "catalogo"
+        Prueba = "a_joint_or_flange_datum_without_unit_or_reference_is_e_fmt_campo_naming_row_and_key"
+        Que = "un dato de brida o junta sin unidad no dice la fila ni la clave (F24-25a, D106)"
+    },
+    @{
+        Nombre = "catalogo-dato-otra-unidad"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = 'Some\(u\) if u != unit\.key\(\) =>'
+        Reemplazo = 'Some(u) if false =>'
+        Destino = "catalogo"
+        Prueba = "a_joint_or_flange_datum_without_unit_or_reference_is_e_fmt_campo_naming_row_and_key"
+        Que = "un perno en pulgadas entra como si fuera en mm (F24-25a, D106)"
+    },
+    @{
+        Nombre = "catalogo-dato-sin-referencia"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = 'if is_absent\(obj\.get\("referencia"\)\) \{'
+        Reemplazo = 'if false {'
+        Destino = "catalogo"
+        Prueba = "a_joint_or_flange_datum_without_unit_or_reference_is_e_fmt_campo_naming_row_and_key"
+        Que = "un dato de brida sin referencia entra sin fuente (F24-25a, D112)"
+    },
+    @{
+        Nombre = "catalogo-brida-conteo-entero"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = '\} else if v\.unit == SourcedUnit::Units && v\.value\.fract\(\) != 0\.0 \{'
+        Reemplazo = '} else if false {'
+        Destino = "catalogo"
+        Prueba = "incoherent_or_repeated_flange_rows_are_refused"
+        Que = "aceptar 8,5 pernos por unión (F24-25a)"
+    },
+    @{
+        Nombre = "catalogo-brida-duplicada"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = 'if let Some\(dup\) = duplicated_flange\(&catalogue\) \{'
+        Reemplazo = 'if let Some(dup) = None::<&Flange> {'
+        Destino = "catalogo"
+        Prueba = "incoherent_or_repeated_flange_rows_are_refused"
+        Que = "aceptar dos bridas con el mismo DN y taladrado: el conteo elegiría una en silencio (F24-25a)"
+    },
+    @{
+        Nombre = "catalogo-brida-busca-tubos"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = '\.filter\(move \|c\| c\.red == network && !c\.catalogo\.is_flange_table\(\)\)'
+        Reemplazo = '.filter(move |c| c.red == network)'
+        Destino = "catalogo"
+        Prueba = "the_users_flange_standard_gives_dn_150_pn_10_eight_bolts_with_their_reference"
+        Que = "un tubo toma la norma de bridas como si fuera el catálogo de su línea (F24-25a, D116)"
+    },
+    @{
+        Nombre = "catalogo-brida-reemplaza-linea"
+        Archivo = "crates/redes-core/src/catalogue.rs"
+        Patron = '&& c\.catalogo\.is_flange_table\(\) == catalogue\.is_flange_table\(\)'
+        Reemplazo = '&& true'
+        Destino = "catalogo"
+        Prueba = "the_users_flange_standard_gives_dn_150_pn_10_eight_bolts_with_their_reference"
+        Que = "importar la norma de bridas borra el catálogo de la línea (F24-25a, D116)"
     }
 )
 

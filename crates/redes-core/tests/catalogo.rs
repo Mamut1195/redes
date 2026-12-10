@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use redes_core::catalogue::{
     Assignment, BendRadius, Gap, Material, Measure, Network, catalogue_of_link, catalogue_of_node,
-    import_catalogue, import_catalogue_text, parse_catalogue, pipe_entry,
+    flange_entry, import_catalogue, import_catalogue_text, parse_catalogue, pipe_entry,
 };
 use redes_core::model::Project;
 use serde_json::{Value, json};
@@ -816,5 +816,215 @@ fn the_plan_declares_zones_by_codes_or_polygon_and_never_both() {
         rep.avisos.iter().any(|a| a.contains("NADA no existe")),
         "{:?}",
         rep.avisos
+    );
+}
+
+/// A flange standard the user brings as a catalogue of its own (D116). Test data: the figures are
+/// the ones the SolidCraft pilot used (skills/redes-modelado/references/solidcraft.md), not a
+/// table of the app.
+fn flange_standard() -> Value {
+    let sourced = |valor: f64, unidad: &str, referencia: &str| json!({ "valor": valor, "unidad": unidad, "referencia": referencia });
+    json!({
+        "schema": "redes.catalogo/1",
+        "fabricante": "Norma de bridas del usuario (dato de prueba)",
+        "linea": "Taladrado PN 10 (dato de prueba)",
+        "norma": "EN 1092-1",
+        "material": "pvc",
+        "trazado": "rigido",
+        "unidad_dn": "mm",
+        "fuente": { "documento": "dato de prueba: piloto SolidCraft (F24-30)", "edicion": "09/12" },
+        "tubos": [],
+        "accesorios": [],
+        "bridas": [{
+            "dn": 150,
+            "taladrado": "EN 1092-1 PN 10",
+            "referencia": "dato de prueba, brida DN 150 del piloto",
+            "numero_pernos": sourced(8.0, "u", "dato de prueba: 8×M20 del piloto"),
+            "diametro_pernos": { "valor": 20, "unidad": "mm", "referencia": "dato de prueba: M20 del piloto", "material": "acero" },
+            "largo_pernos": sourced(80.0, "mm", "dato de prueba: BOM del piloto, M20x80"),
+            "circulo_pernos": sourced(240.0, "mm", "dato de prueba: círculo del piloto"),
+            "diametro_agujeros": sourced(22.0, "mm", "dato de prueba: agujeros del piloto"),
+            "diametro_brida": sourced(285.0, "mm", "dato de prueba: brida del piloto"),
+        }],
+    })
+}
+
+#[test]
+fn the_users_flange_standard_gives_dn_150_pn_10_eight_bolts_with_their_reference() {
+    let mut p = row_of_links(json!([]));
+    let report = import_catalogue_text(
+        &mut p,
+        &flange_standard().to_string(),
+        Path::new("bridas.catalogo.json"),
+        Network::Agua,
+        Assignment::Red,
+    )
+    .unwrap();
+    assert_eq!(report.bridas, 1);
+    assign(&mut p, &demo(PVC), Assignment::Red);
+    assert_eq!(p.catalogos.len(), 2, "the standard sits beside the line");
+    assert_eq!(
+        catalogue_of(&p, "TB-01").0,
+        "Plastigama",
+        "a pipe is never looked up in the flange standard"
+    );
+
+    let standard = p
+        .catalogos
+        .iter()
+        .find(|c| c.catalogo.is_flange_table())
+        .unwrap();
+    let entry = flange_entry(standard, 150, "en 1092-1 pn 10").unwrap();
+    let bolts = entry.datum(entry.row.bolt_count.as_ref().unwrap());
+    assert_eq!((bolts.valor, bolts.unidad.as_str()), (8.0, "u"));
+    assert!(
+        bolts.fuente.ends_with("dato de prueba: 8×M20 del piloto"),
+        "{}",
+        bolts.fuente
+    );
+    assert!(
+        bolts
+            .fuente
+            .starts_with("catálogo Norma de bridas del usuario")
+    );
+    let diameter = entry.row.bolt_diameter.as_ref().unwrap();
+    assert_eq!(
+        (diameter.value, diameter.material.as_deref()),
+        (20.0, Some("acero"))
+    );
+    assert_eq!(
+        entry.datum(entry.row.bolt_length.as_ref().unwrap()).valor,
+        80.0
+    );
+    assert!(flange_entry(standard, 150, "EN 1092-1 PN 16").is_err());
+
+    let again = import_catalogue_text(
+        &mut p,
+        &flange_standard().to_string(),
+        Path::new("bridas-2.catalogo.json"),
+        Network::Agua,
+        Assignment::Red,
+    )
+    .unwrap();
+    assert!(again.reemplaza, "a new standard replaces the old standard");
+    assert_eq!(p.catalogos.len(), 2, "and leaves the line alone");
+}
+
+/// The key broken, how it is broken and what the message says about it.
+type BrokenDatum = (&'static str, fn(&mut Value), &'static str);
+
+#[test]
+fn a_joint_or_flange_datum_without_unit_or_reference_is_e_fmt_campo_naming_row_and_key() {
+    let row = "bridas[0] (DN 150, EN 1092-1 PN 10)";
+    let cases: [BrokenDatum; 5] = [
+        (
+            "numero_pernos",
+            |v| {
+                v["bridas"][0]["numero_pernos"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("unidad");
+            },
+            "sin `unidad`",
+        ),
+        (
+            "circulo_pernos",
+            |v| v["bridas"][0]["circulo_pernos"]["referencia"] = json!(" "),
+            "sin `referencia`",
+        ),
+        (
+            "diametro_pernos",
+            |v| v["bridas"][0]["diametro_pernos"]["unidad"] = json!("in"),
+            "en «in»: va en mm",
+        ),
+        (
+            "largo_pernos",
+            |v| v["bridas"][0]["largo_pernos"] = json!(80),
+            "no es un objeto",
+        ),
+        (
+            "empaque",
+            |v| {
+                v["bridas"][0]["empaque"] =
+                    json!({ "valor": 3, "unidad": "mm", "referencia": "x", "norma": "y" })
+            },
+            "lleva `norma`",
+        ),
+    ];
+    for (key, break_it, says) in cases {
+        let mut v = flange_standard();
+        break_it(&mut v);
+        let err = error_of(&v);
+        assert!(err.starts_with("E_FMT_CAMPO:"), "{key}: {err}");
+        assert!(
+            err.contains(&format!("{row}: `{key}` {says}")),
+            "{key}: {err}"
+        );
+    }
+
+    let mut pvc = demo_json(PVC);
+    pvc["tubos"][9]["campana"] = json!({ "valor": 125.0, "referencia": "p. 3" });
+    let err = error_of(&pvc);
+    assert!(err.starts_with("E_FMT_CAMPO:"), "{err}");
+    assert!(err.contains("tubos[9] (DN 110, "), "{err}");
+    assert!(err.contains("`campana` sin `unidad`"), "{err}");
+}
+
+#[test]
+fn joint_data_of_a_pipe_row_are_optional_and_kept_with_their_unit() {
+    let plain = parse_catalogue(&demo_json(PVC).to_string()).unwrap();
+    assert!(plain.pipes.iter().all(|p| p.socket_insertion.is_none()));
+    assert!(plain.flanges.is_empty());
+
+    let mut v = demo_json(PVC);
+    v["tubos"][9]["insercion"] =
+        json!({ "valor": 96, "unidad": "mm", "referencia": "dato de prueba" });
+    v["tubos"][9]["anillo"] =
+        json!({ "valor": 9.5, "unidad": "mm", "referencia": "dato de prueba", "material": "EPDM" });
+    let c = parse_catalogue(&v.to_string()).unwrap();
+    let row = &c.pipes[9];
+    assert_eq!(row.socket_insertion.as_ref().unwrap().value, 96.0);
+    assert_eq!(
+        row.ring_section.as_ref().unwrap().material.as_deref(),
+        Some("EPDM")
+    );
+    assert!(row.socket_outside_diameter.is_none());
+}
+
+#[test]
+fn incoherent_or_repeated_flange_rows_are_refused() {
+    let mut half_bolt = flange_standard();
+    half_bolt["bridas"][0]["numero_pernos"]["valor"] = json!(8.5);
+    let err = error_of(&half_bolt);
+    assert!(err.starts_with("E_CATALOGO_VALOR:"), "{err}");
+    assert!(
+        err.contains("`numero_pernos.valor` = 8.5 no es un número entero"),
+        "{err}"
+    );
+
+    let mut flat = flange_standard();
+    flat["bridas"][0]["diametro_brida"]["valor"] = json!(0);
+    let err = error_of(&flat);
+    assert!(err.starts_with("E_CATALOGO_VALOR:"), "{err}");
+    assert!(
+        err.contains("`diametro_brida.valor` = 0 no es positivo"),
+        "{err}"
+    );
+
+    let mut twice = flange_standard();
+    let row = twice["bridas"][0].clone();
+    twice["bridas"].as_array_mut().unwrap().push(row);
+    assert!(error_of(&twice).starts_with("E_CATALOGO_DUPLICADO:"));
+
+    let mut undrilled = flange_standard();
+    undrilled["bridas"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("taladrado");
+    let err = error_of(&undrilled);
+    assert!(err.starts_with("E_CATALOGO_FALTA:"), "{err}");
+    assert!(
+        err.contains("bridas[0] (DN 150): falta `taladrado`"),
+        "{err}"
     );
 }

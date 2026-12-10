@@ -16,6 +16,8 @@ Una ficha de tubería tiene casi siempre las mismas piezas, aunque cambien los n
 | `deflexion_junta_grados` | manual de instalación | «Deflexión admisible», «Desviación angular por junta», «Allowable joint deflection» |
 | `radio_curvatura_min` | apartado de instalación o tabla aparte | «Radio de curvatura», «Radio mínimo de curvado», «Bending radius», «n veces el DE» |
 | accesorios | páginas de accesorios | nombre, ángulo (11,25°, 22,5°, 45°, 90°) y DN de cada boca; «cota de inserción», «profundidad de campana», «L», «Z» en el dibujo acotado |
+| `insercion`, `campana`, `anillo` (opcionales, contrato §2.1) | dibujo acotado de la junta o del tubo, manual de instalación | «Profundidad de inserción», «marca de inserción», «Ø exterior de campana», «D campana», «sección del anillo», «cordón», «junta EPDM» |
+| `bridas` (opcional, contrato §3.1) | tabla de bridas o de taladrado de la ficha (hierro dúctil, válvulas, adaptadores) o la norma de bridas que trae el usuario | «Taladrado», «Drilling», «PN 10/16», «Nº de pernos», «Pernos M20», «Ø círculo de pernos», «K», «Ø agujeros», «L», «D» (Ø brida), «Cara a cara», «FTF», «Junta plana», «Empaque» |
 
 ## 2. Cómo leer cada formato
 

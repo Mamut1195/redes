@@ -54,11 +54,33 @@ const REQUIRED_PIPE: &[&str] = &[
 ];
 const REQUIRED_FITTING: &[&str] = &["tipo", "bocas", "referencia"];
 const REQUIRED_PORT: &[&str] = &["dn", "junta", "insercion_mm"];
+const REQUIRED_FLANGE: &[&str] = &["dn", "taladrado", "referencia"];
+
+/// Optional joint fields of a pipe row and the unit each one is copied in (D106).
+const JOINT_FIELDS: &[(&str, SourcedUnit)] = &[
+    ("insercion", SourcedUnit::Millimetres),
+    ("campana", SourcedUnit::Millimetres),
+    ("anillo", SourcedUnit::Millimetres),
+];
+/// Optional fields of a flange row and the unit each one is copied in (D106, D112).
+const FLANGE_FIELDS: &[(&str, SourcedUnit)] = &[
+    ("numero_pernos", SourcedUnit::Units),
+    ("diametro_pernos", SourcedUnit::Millimetres),
+    ("largo_pernos", SourcedUnit::Millimetres),
+    ("tuercas_por_perno", SourcedUnit::Units),
+    ("arandelas_por_perno", SourcedUnit::Units),
+    ("circulo_pernos", SourcedUnit::Millimetres),
+    ("diametro_agujeros", SourcedUnit::Millimetres),
+    ("diametro_brida", SourcedUnit::Millimetres),
+    ("empaque", SourcedUnit::Millimetres),
+    ("cara_a_cara", SourcedUnit::Millimetres),
+];
+const SOURCED_KEYS: &[&str] = &["valor", "unidad", "referencia", "material"];
 
 pub use crate::base::catalogue::{
     AssignedCatalogue, Assignment, BendRadius, Catalogue, CatalogueSource, DensityUnit, DnUnit,
-    Fitting, FittingType, Gap, Joint, Material, MaterialDensity, Measure, Network, Pipe, Port,
-    Routing,
+    Fitting, FittingType, Flange, Gap, Joint, Material, MaterialDensity, Measure, Network, Pipe,
+    Port, Routing, SourcedUnit, SourcedValue,
 };
 
 impl BendRadius {
@@ -153,6 +175,8 @@ pub struct CatalogueReport {
     pub red: &'static str,
     pub tubos: usize,
     pub accesorios: usize,
+    /// Flange drillings the file declares (D106); a file with only these is a flange standard.
+    pub bridas: usize,
     pub dn: Vec<f64>,
     pub asignacion: Assignment,
     /// Field → how many rows declare it `no_publicado` or `no_aplica`: shown as `—`, never filled.
@@ -194,7 +218,10 @@ pub fn import_catalogue_text(
     check_assignment(p, network, &assignment, catalogue.material)?;
     let mut report = report_of(&catalogue, network, &assignment);
     let replaced = p.catalogos.iter().position(|c| {
-        c.red == network && c.material() == catalogue.material && c.asignacion == assignment
+        c.red == network
+            && c.material() == catalogue.material
+            && c.asignacion == assignment
+            && c.catalogo.is_flange_table() == catalogue.is_flange_table()
     });
     if let Some(i) = replaced {
         let old = p.catalogos.remove(i);
@@ -210,9 +237,12 @@ pub fn import_catalogue_text(
         ));
     }
     if let Assignment::Tramos { codigos } = &assignment {
-        report
-            .avisos
-            .extend(release_codes(&mut p.catalogos, network, codigos));
+        report.avisos.extend(release_codes(
+            &mut p.catalogos,
+            &catalogue,
+            network,
+            codigos,
+        ));
     }
     p.fuentes.push(Fuente {
         app: catalogue.manufacturer.clone(),
@@ -236,11 +266,15 @@ pub fn import_catalogue_text(
 /// A link has one catalogue of its own: naming it again takes it from the one it had.
 fn release_codes(
     catalogues: &mut Vec<AssignedCatalogue>,
+    incoming: &Catalogue,
     network: Network,
     codes: &[String],
 ) -> Vec<String> {
     let mut notices = Vec::new();
-    for c in catalogues.iter_mut().filter(|c| c.red == network) {
+    let same_kind = |c: &AssignedCatalogue| {
+        c.red == network && c.catalogo.is_flange_table() == incoming.is_flange_table()
+    };
+    for c in catalogues.iter_mut().filter(|c| same_kind(c)) {
         let Assignment::Tramos { codigos } = &mut c.asignacion else {
             continue;
         };
@@ -348,6 +382,14 @@ pub fn parse_catalogue(text: &str) -> Result<Catalogue, RedesError> {
             &missing,
         ));
     }
+    let badly_sourced = sourced_field_defects(&raw);
+    if !badly_sourced.is_empty() {
+        return Err(listed(
+            ErrorCode::FormatField,
+            "dato(s) de junta o brida sin valor, unidad o referencia",
+            &badly_sourced,
+        ));
+    }
     let catalogue: Catalogue = serde_json::from_value(raw).map_err(|e| {
         let msg = e.to_string();
         if msg.contains("unknown field") {
@@ -378,6 +420,14 @@ pub fn parse_catalogue(text: &str) -> Result<Catalogue, RedesError> {
             "el tubo DN {} clase «{}» aparece dos veces: una fila por DN y clase",
             fmt_num(dup.dn),
             dup.class
+        ));
+    }
+    if let Some(dup) = duplicated_flange(&catalogue) {
+        return Err(redes_err!(
+            CatalogueDuplicate,
+            "la brida DN {} taladrado «{}» aparece dos veces: una fila por DN y taladrado",
+            fmt_num(dup.dn),
+            dup.drilling
         ));
     }
     Ok(catalogue)
@@ -438,7 +488,79 @@ fn missing_fields(raw: &Value) -> Vec<String> {
         }
         locate(&mut out, before, &at);
     }
+    for (i, flange) in list(raw, "bridas").iter().enumerate() {
+        let before = out.len();
+        absent_keys(flange, REQUIRED_FLANGE, "", &mut out);
+        locate(
+            &mut out,
+            before,
+            &format!("bridas[{i}] ({})", flange_label(flange)),
+        );
+    }
     out
+}
+
+/// Every optional joint or flange datum that is present but lacks its value, its unit or its
+/// reference, or is in another unit, naming row and key (D106): an unsourced number never enters.
+fn sourced_field_defects(raw: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    for (i, pipe) in list(raw, "tubos").iter().enumerate() {
+        let at = format!("tubos[{i}] ({})", pipe_label(pipe));
+        push_sourced_defects(pipe, JOINT_FIELDS, &at, &mut out);
+    }
+    for (i, flange) in list(raw, "bridas").iter().enumerate() {
+        let at = format!("bridas[{i}] ({})", flange_label(flange));
+        push_sourced_defects(flange, FLANGE_FIELDS, &at, &mut out);
+    }
+    out
+}
+
+fn push_sourced_defects(
+    row: &Value,
+    fields: &[(&str, SourcedUnit)],
+    at: &str,
+    out: &mut Vec<String>,
+) {
+    for (key, unit) in fields {
+        if let Some(defect) = row.get(*key).and_then(|v| sourced_defect(v, *unit)) {
+            out.push(format!("{at}: `{key}` {defect}"));
+        }
+    }
+}
+
+/// What is wrong with one `{valor, unidad, referencia}` object, if anything.
+fn sourced_defect(v: &Value, unit: SourcedUnit) -> Option<String> {
+    let Some(obj) = v.as_object() else {
+        return Some(format!(
+            "no es un objeto {{\"valor\", \"unidad\": \"{}\", \"referencia\"}}",
+            unit.key()
+        ));
+    };
+    if let Some(extra) = obj.keys().find(|k| !SOURCED_KEYS.contains(&k.as_str())) {
+        return Some(format!(
+            "lleva `{extra}`, que no es del contrato (valor, unidad, referencia, material)"
+        ));
+    }
+    if !obj.get("valor").is_some_and(Value::is_number) {
+        return Some("sin `valor` numérico".into());
+    }
+    match obj.get("unidad").and_then(Value::as_str).map(str::trim) {
+        None | Some("") => return Some(format!("sin `unidad` (va en {})", unit.key())),
+        Some(u) if u != unit.key() => {
+            return Some(format!("en «{u}»: va en {} y no se convierte", unit.key()));
+        }
+        Some(_) => {}
+    }
+    if is_absent(obj.get("referencia")) {
+        return Some("sin `referencia` (tabla y página de la fuente)".into());
+    }
+    if obj
+        .get("material")
+        .is_some_and(|m| m.as_str().is_none_or(|s| s.trim().is_empty()))
+    {
+        return Some("con `material` vacío o que no es texto".into());
+    }
+    None
 }
 
 /// F20-00e: without the wall nor the bore the pipe cannot be drawn from the sheet at all, so at
@@ -486,6 +608,16 @@ fn pipe_label(pipe: &Value) -> String {
     let dn = pipe.get("dn").map_or("DN ?".into(), |d| format!("DN {d}"));
     match pipe.get("clase").and_then(Value::as_str) {
         Some(c) if !c.trim().is_empty() => format!("{dn}, {c}"),
+        _ => dn,
+    }
+}
+
+fn flange_label(flange: &Value) -> String {
+    let dn = flange
+        .get("dn")
+        .map_or("DN ?".into(), |d| format!("DN {d}"));
+    match flange.get("taladrado").and_then(Value::as_str) {
+        Some(t) if !t.trim().is_empty() => format!("{dn}, {t}"),
         _ => dn,
     }
 }
@@ -587,7 +719,40 @@ fn incoherent_values(c: &Catalogue) -> Vec<String> {
             }
         }
     }
+    incoherent_sourced_values(c, &mut out);
     out
+}
+
+/// The optional sourced fields of one row, with their contract keys.
+type SourcedFields<'a> = Vec<(&'static str, Option<&'a SourcedValue>)>;
+
+/// A joint or flange datum must be positive, and a count a whole number: «8,5 pernos» is a typo.
+fn incoherent_sourced_values(c: &Catalogue, out: &mut Vec<String>) {
+    let mut rows: Vec<(String, SourcedFields)> = Vec::new();
+    for (i, p) in c.pipes.iter().enumerate() {
+        let at = format!("tubos[{i}] (DN {}, {})", fmt_num(p.dn), p.class);
+        rows.push((at, p.sourced_fields().to_vec()));
+    }
+    for (i, f) in c.flanges.iter().enumerate() {
+        let at = format!("bridas[{i}] (DN {}, {})", fmt_num(f.dn), f.drilling);
+        if !(f.dn.is_finite() && f.dn > 0.0) {
+            out.push(format!("{at}: `dn` = {} no es positivo", f.dn));
+        }
+        rows.push((at, f.sourced_fields().to_vec()));
+    }
+    for (at, fields) in rows {
+        for (key, value) in fields {
+            let Some(v) = value else { continue };
+            if !(v.value.is_finite() && v.value > 0.0) {
+                out.push(format!("{at}: `{key}.valor` = {} no es positivo", v.value));
+            } else if v.unit == SourcedUnit::Units && v.value.fract() != 0.0 {
+                out.push(format!(
+                    "{at}: `{key}.valor` = {} no es un número entero de piezas",
+                    v.value
+                ));
+            }
+        }
+    }
 }
 
 fn duplicated_row(c: &Catalogue) -> Option<&Pipe> {
@@ -595,6 +760,13 @@ fn duplicated_row(c: &Catalogue) -> Option<&Pipe> {
     c.pipes
         .iter()
         .find(|p| !seen.insert((p.dn.to_bits(), p.class.trim().to_lowercase())))
+}
+
+fn duplicated_flange(c: &Catalogue) -> Option<&Flange> {
+    let mut seen = HashSet::new();
+    c.flanges
+        .iter()
+        .find(|f| !seen.insert((f.dn.to_bits(), f.drilling.trim().to_lowercase())))
 }
 
 fn listed(code: ErrorCode, what: &str, items: &[String]) -> RedesError {
@@ -655,6 +827,7 @@ fn report_of(c: &Catalogue, network: Network, assignment: &Assignment) -> Catalo
         red: network.key(),
         tubos: c.pipes.len(),
         accesorios: c.fittings.len(),
+        bridas: c.flanges.len(),
         dn,
         asignacion: assignment.clone(),
         sin_dato: gaps,
@@ -725,6 +898,12 @@ impl TableRow for Fitting {
     }
 }
 
+impl TableRow for Flange {
+    fn reference(&self) -> &str {
+        &self.reference
+    }
+}
+
 impl<R: TableRow> Entry<'_, R> {
     pub fn reference(&self) -> &str {
         self.row.reference()
@@ -733,6 +912,15 @@ impl<R: TableRow> Entry<'_, R> {
     /// The source line of every value taken from this row: catalogue, document and table/page.
     pub fn source_line(&self) -> String {
         self.catalogue.catalogo.source_line(self.reference())
+    }
+
+    /// A joint or flange value of this row as a datum: its own unit and its own reference (D106).
+    pub fn datum(&self, value: &SourcedValue) -> Dato {
+        Dato {
+            valor: value.value,
+            unidad: value.unit.key().to_string(),
+            fuente: self.catalogue.catalogo.source_line(&value.reference),
+        }
     }
 }
 
@@ -794,7 +982,11 @@ pub fn assigned_catalogue<'a>(
     material: &str,
 ) -> Result<&'a AssignedCatalogue, String> {
     let key = material_key(material);
-    let in_network = || p.catalogos.iter().filter(move |c| c.red == network);
+    let in_network = || {
+        p.catalogos
+            .iter()
+            .filter(move |c| c.red == network && !c.catalogo.is_flange_table())
+    };
     if let Some(own) = in_network().find(|c| c.asignacion.names_code(member.code)) {
         if own.material().key() != key {
             return Err(format!(
@@ -866,6 +1058,27 @@ pub fn pipe_entry<'a>(
         .ok_or_else(|| {
             format!(
                 "el catálogo de {} no tiene DN {dn_mm} clase «{class}»",
+                catalogue.catalogo.manufacturer
+            )
+        })
+}
+
+/// The flange row of a catalogue (the line's or the user's flange standard, D116) with this DN
+/// and drilling, as the source writes it («EN 1092-1 PN 10»).
+pub fn flange_entry<'a>(
+    catalogue: &'a AssignedCatalogue,
+    dn_mm: u32,
+    drilling: &str,
+) -> Result<Entry<'a, Flange>, String> {
+    catalogue
+        .catalogo
+        .flanges
+        .iter()
+        .find(|row| row.dn == f64::from(dn_mm) && same_class(&row.drilling, drilling))
+        .map(|row| Entry { catalogue, row })
+        .ok_or_else(|| {
+            format!(
+                "el catálogo de {} no tiene brida DN {dn_mm} taladrado «{drilling}»",
                 catalogue.catalogo.manufacturer
             )
         })

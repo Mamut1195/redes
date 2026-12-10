@@ -729,6 +729,19 @@ en `densidad` (opcional: `{"valor": 1.4, "unidad": "t/m3", "referencia": "p. 2"}
 `demo/catalogos/` (PVC Plastigama E/C, PEAD Pavco Wavin NTP ISO 4427-2). La ficha la traduce un agente con
 la skill `skills/redes-catalogo` (F20-00b).
 
+**Juntas, bridas y pernos (F24-25a, D106, D116).** Si la ficha los publica, cada tubo puede llevar
+la forma de su junta (`insercion`, `campana`, `anillo`) y el catálogo una lista `bridas` por DN y
+taladrado (`"EN 1092-1 PN 10"`): número, diámetro y largo de pernos, tuercas y arandelas por perno,
+círculo de pernos, Ø de agujeros y de brida, empaque y cara a cara. Cada dato es
+`{"valor": 8, "unidad": "u", "referencia": "tabla 5, p. 12"}` (longitudes en `mm`, conteos en
+`u`; `material` opcional). Son opcionales: sin ellos el catálogo vale igual y esas piezas salen «—».
+Un dato sin valor, sin unidad, en otra unidad o sin referencia es `E_FMT_CAMPO` con la fila y la
+clave («bridas[0] (DN 150, EN 1092-1 PN 10): `numero_pernos` sin `unidad`»); un conteo no entero
+o un valor ≤ 0, `E_CATALOGO_VALOR`. Redes no trae ninguna norma de bridas: la del usuario se copia
+como **otro archivo** de catálogo con solo `bridas` (`tubos` y `accesorios` vacíos) y se importa
+igual; queda junto al de la línea sin reemplazarlo, ningún tubo ni accesorio se busca en ella, y el
+informe dice cuántas filas trae en `bridas` (`skills/redes-catalogo/references/contrato.md` §3.1).
+
 **Catálogo por zona y por tramo; campos obligatorios (F20-00e).** No todos los tramos de una red
 llevan el mismo material o fabricante, y la asignación la dice la entrega, nunca la app:
 

@@ -260,6 +260,131 @@ pub enum BendRadius {
     Gap(Gap),
 }
 
+/// The units a sourced value of a joint or a flange is copied in (D106): lengths in millimetres,
+/// counts in units. Each field admits one of them; nothing is converted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SourcedUnit {
+    #[serde(rename = "mm")]
+    Millimetres,
+    #[serde(rename = "u")]
+    Units,
+}
+
+impl SourcedUnit {
+    pub fn key(self) -> &'static str {
+        match self {
+            SourcedUnit::Millimetres => "mm",
+            SourcedUnit::Units => "u",
+        }
+    }
+}
+
+/// An optional joint or flange datum as the sheet or the user's flange standard gives it (D106,
+/// D116): its value, its unit and where in the document it is. Absent when the source is silent.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SourcedValue {
+    #[serde(rename = "valor")]
+    pub value: f64,
+    #[serde(rename = "unidad")]
+    pub unit: SourcedUnit,
+    #[serde(rename = "referencia")]
+    pub reference: String,
+    /// The material of the part (ring, gasket, bolt) when the source names it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<String>,
+}
+
+/// One drilling of a flange for one DN (D106, D116): from the manufacturer's sheet or from the
+/// flange standard the user brings as a catalogue of its own, never from a table of the app.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Flange {
+    pub dn: f64,
+    /// Standard and class of the drilling as the source writes it («EN 1092-1 PN 10»).
+    #[serde(rename = "taladrado")]
+    pub drilling: String,
+    /// Where in the source document the row is (table, page).
+    #[serde(rename = "referencia")]
+    pub reference: String,
+    #[serde(
+        rename = "numero_pernos",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub bolt_count: Option<SourcedValue>,
+    #[serde(
+        rename = "diametro_pernos",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub bolt_diameter: Option<SourcedValue>,
+    #[serde(
+        rename = "largo_pernos",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub bolt_length: Option<SourcedValue>,
+    #[serde(
+        rename = "tuercas_por_perno",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub nuts_per_bolt: Option<SourcedValue>,
+    #[serde(
+        rename = "arandelas_por_perno",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub washers_per_bolt: Option<SourcedValue>,
+    #[serde(
+        rename = "circulo_pernos",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub bolt_circle: Option<SourcedValue>,
+    #[serde(
+        rename = "diametro_agujeros",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub hole_diameter: Option<SourcedValue>,
+    #[serde(
+        rename = "diametro_brida",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub flange_diameter: Option<SourcedValue>,
+    /// Gasket thickness, with its material when the source gives it.
+    #[serde(rename = "empaque", default, skip_serializing_if = "Option::is_none")]
+    pub gasket: Option<SourcedValue>,
+    /// Face-to-face length of a flanged valve of this DN and drilling.
+    #[serde(
+        rename = "cara_a_cara",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub face_to_face: Option<SourcedValue>,
+}
+
+impl Flange {
+    /// Every sourced field with its contract key, for checks that treat them alike.
+    pub fn sourced_fields(&self) -> [(&'static str, Option<&SourcedValue>); 10] {
+        [
+            ("numero_pernos", self.bolt_count.as_ref()),
+            ("diametro_pernos", self.bolt_diameter.as_ref()),
+            ("largo_pernos", self.bolt_length.as_ref()),
+            ("tuercas_por_perno", self.nuts_per_bolt.as_ref()),
+            ("arandelas_por_perno", self.washers_per_bolt.as_ref()),
+            ("circulo_pernos", self.bolt_circle.as_ref()),
+            ("diametro_agujeros", self.hole_diameter.as_ref()),
+            ("diametro_brida", self.flange_diameter.as_ref()),
+            ("empaque", self.gasket.as_ref()),
+            ("cara_a_cara", self.face_to_face.as_ref()),
+        ]
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CatalogueSource {
@@ -298,6 +423,26 @@ pub struct Pipe {
     /// Where in the source document this row is (table, page).
     #[serde(rename = "referencia")]
     pub reference: String,
+    /// Spigot insertion depth into the socket (D106).
+    #[serde(rename = "insercion", default, skip_serializing_if = "Option::is_none")]
+    pub socket_insertion: Option<SourcedValue>,
+    /// Outside diameter of the socket (D106).
+    #[serde(rename = "campana", default, skip_serializing_if = "Option::is_none")]
+    pub socket_outside_diameter: Option<SourcedValue>,
+    /// Cross-section of the sealing ring, with its material when the sheet gives it (D106).
+    #[serde(rename = "anillo", default, skip_serializing_if = "Option::is_none")]
+    pub ring_section: Option<SourcedValue>,
+}
+
+impl Pipe {
+    /// Every sourced joint field with its contract key.
+    pub fn sourced_fields(&self) -> [(&'static str, Option<&SourcedValue>); 3] {
+        [
+            ("insercion", self.socket_insertion.as_ref()),
+            ("campana", self.socket_outside_diameter.as_ref()),
+            ("anillo", self.ring_section.as_ref()),
+        ]
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -353,6 +498,18 @@ pub struct Catalogue {
     pub network: Option<Network>,
     #[serde(rename = "densidad", default, skip_serializing_if = "Option::is_none")]
     pub density: Option<MaterialDensity>,
+    /// Flange drillings, one row per DN and drilling (D106, D116).
+    #[serde(rename = "bridas", default, skip_serializing_if = "Vec::is_empty")]
+    pub flanges: Vec<Flange>,
+}
+
+impl Catalogue {
+    /// A file with flange rows and no pipe nor fitting: the user's flange standard (D116). It sits
+    /// beside the line's catalogue instead of replacing it, and no pipe or fitting is looked up
+    /// in it.
+    pub fn is_flange_table(&self) -> bool {
+        self.pipes.is_empty() && self.fittings.is_empty() && !self.flanges.is_empty()
+    }
 }
 
 /// What a catalogue is assigned to, as the delivery says (F20-00e). A link takes the catalogue

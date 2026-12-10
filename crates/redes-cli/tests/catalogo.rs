@@ -257,8 +257,8 @@ fn following_the_skill_gives_catalogues_the_cli_accepts() {
     materials.sort();
     assert_eq!(
         materials,
-        ["pead", "pvc"],
-        "one worked example per material"
+        ["hierro_ductil", "pead", "pvc"],
+        "one worked example per material, and the flange standard of the contract (F24-25a)"
     );
 }
 
