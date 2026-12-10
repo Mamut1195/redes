@@ -7658,6 +7658,38 @@ $mutaciones = @(
         Destino = "exportar_blender"
         Prueba = "a_bare_project_name_finds_its_library_in_the_current_folder"
         Que = "con -p cadena.redes la carpeta del proyecto queda vacía y exportar blender falla con E_IO_FALLO (F19-01d)"
+    },
+    @{
+        Nombre = "rayos-x-seleccion-opaca"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'let alpha = if opts\.rayos_x && \(buried \|\| selected\) \{'
+        Reemplazo = 'let alpha = if opts.rayos_x && buried {'
+        Prueba = "x_ray_makes_the_selected_object_translucent"
+        Que = "con rayos X lo seleccionado sale opaco y no deja ver su interior (F18-24)"
+    },
+    @{
+        Nombre = "modelo-con-caras-traseras"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'if look\.cull_back_faces && !faces_camera\(\[s0, s1, s2\]\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_model_face_turned_away_from_the_camera_is_not_painted"
+        Que = "el pintor dibuja las caras traseras de un modelo y el muro sale en dientes de sierra (F18-24)"
+    },
+    @{
+        Nombre = "cara-trasera-del-reves"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = '\(c\[0\] - a\[0\]\) \* \(b\[1\] - a\[1\]\) < 0\.0'
+        Reemplazo = '(c[0] - a[0]) * (b[1] - a[1]) > 0.0'
+        Prueba = "a_model_face_turned_away_from_the_camera_is_not_painted"
+        Que = "el pintor descarta las caras que miran a la cámara y deja las traseras (F18-24)"
+    },
+    @{
+        Nombre = "caras-traseras-bajo-corte"
+        Archivo = "crates/redes-core/src/view.rs"
+        Patron = 'cull_back_faces: is_model && opts\.section\.is_none\(\),'
+        Reemplazo = 'cull_back_faces: is_model,'
+        Prueba = "a_model_face_turned_away_from_the_camera_is_not_painted"
+        Que = "bajo un corte el pintor descarta las caras del fondo que llenan el corte (F18-24)"
     }
 )
 

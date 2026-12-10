@@ -871,6 +871,7 @@ fn paint_node_piece(
     }
     for (indice_parte, parte) in partes.iter().enumerate() {
         let dz = explosion.lift_of_part(indice_parte, partes.len());
+        let look = PieceLook::of(parte.nombre, shown.sel, model.is_some(), opts);
         for tri in &parte.mesh.tris {
             let tri_local = tri.p.map(|v| {
                 let q = colocar(v);
@@ -880,25 +881,56 @@ fn paint_node_piece(
                     q[2] + n.z_invert + dz,
                 ))
             });
-            paint_piece_triangle(
-                tri_local,
-                tri.color,
-                parte.nombre,
-                shown,
-                opts,
-                frame,
-                canvas,
-            );
+            paint_piece_triangle(tri_local, tri.color, look, shown, opts, frame, canvas);
         }
     }
     canvas.labels.extend(shown.label(&frame.pr));
+}
+
+/// Opacity of a translucent part in X-ray mode.
+const X_RAY_ALPHA: f32 = 0.35;
+
+/// How the triangles of one part of a piece are painted.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct PieceLook {
+    alpha: f32,
+    /// Drop the triangles that face away from the camera. The painter orders by triangle, so
+    /// with both faces of a thin wall the outer face of the far wall beat its inner face over half
+    /// of each segment (F18-24). Only a library model qualifies: it is a closed mesh wound
+    /// outwards (glTF), while the parametric pieces are open and wound either way; and not under
+    /// a section, where the far faces are what fills the cut.
+    cull_back_faces: bool,
+}
+
+impl PieceLook {
+    /// X-ray lightens a manhole's buried parts (base slab, shaft and ladder) and the whole
+    /// selected object, whose inside (false floor, media, column) is what a review looks for
+    /// (F18-24).
+    fn of(part_name: &str, selected: bool, is_model: bool, opts: &Opciones) -> PieceLook {
+        let buried = matches!(part_name, "solera" | "fuste" | "escalera");
+        let alpha = if opts.rayos_x && (buried || selected) {
+            X_RAY_ALPHA
+        } else {
+            1.0
+        };
+        PieceLook {
+            alpha,
+            cull_back_faces: is_model && opts.section.is_none(),
+        }
+    }
+}
+
+/// Whether a projected triangle shows its front: a counter-clockwise triangle seen from outside
+/// turns clockwise on the screen, whose y grows downwards. Edge-on it shows nothing.
+fn faces_camera([a, b, c]: [[f32; 2]; 3]) -> bool {
+    (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]) < 0.0
 }
 
 /// One triangle of a piece, cut by the vertical section if there is one.
 fn paint_piece_triangle(
     tri_local: [[f64; 3]; 3],
     color: [f32; 4],
-    part_name: &str,
+    look: PieceLook,
     shown: &ShownNode,
     opts: &Opciones,
     frame: &Frame,
@@ -918,10 +950,6 @@ fn paint_piece_triangle(
     } else {
         base
     };
-    // X-ray: base slab, shaft and ladder are what is buried; they are lightened to see what lies
-    // under the ground line.
-    let buried = matches!(part_name, "solera" | "fuste" | "escalera");
-    let alpha = if opts.rayos_x && buried { 0.35 } else { 1.0 };
     for q in trozos.iter() {
         let (Some((s0, d0)), Some((s1, d1)), Some((s2, d2))) = (
             frame.pr.proyectar(q[0]),
@@ -930,6 +958,9 @@ fn paint_piece_triangle(
         ) else {
             continue;
         };
+        if look.cull_back_faces && !faces_camera([s0, s1, s2]) {
+            continue;
+        }
         let pts = expand([s0, s1, s2], 0.3);
         if !frame.pantalla.ve(&pts) {
             canvas.dropped += 1;
@@ -938,7 +969,7 @@ fn paint_piece_triangle(
         let depth = ((d0 + d1 + d2) / 3.0) as f32;
         canvas.net.push(Prim::Poly {
             pts: pts.to_vec(),
-            fill: fogged(shaded, frame.fog(depth), alpha),
+            fill: fogged(shaded, frame.fog(depth), look.alpha),
             depth,
         });
         canvas.tri_count += 1;
@@ -3434,6 +3465,101 @@ mod tests {
             draw(one),
             empty + 1,
             "and the model triangle drawn in its place"
+        );
+    }
+
+    /// The demo manhole with a one-triangle library model and a camera above it.
+    fn manhole_with_model(
+        tri: [[f32; 3]; 3],
+    ) -> (crate::model::Project, String, Camera, ModelPieces) {
+        let p = crate::demo::project().unwrap();
+        let n = p
+            .nodes
+            .iter()
+            .find(|n| n.family == "saneamiento.pozo")
+            .unwrap();
+        let cam = Camera {
+            target: [n.pos.x - p.origin.x, n.pos.y - p.origin.y, n.z_invert],
+            distance: 6.0,
+            z_scale: 1.0,
+            ..Camera::default()
+        };
+        let mut mesh = crate::parts::Mesh::default();
+        mesh.tri(tri[0], tri[1], tri[2], crate::parts::HORMIGON);
+        let models = ModelPieces::from([(
+            n.id,
+            ModelPiece {
+                part: std::sync::Arc::new(crate::parts::Parte {
+                    nombre: "modelo",
+                    mesh,
+                }),
+                lift_m: 0.0,
+                rotation_deg: 0.0,
+            },
+        )]);
+        let code = n.code.clone();
+        (p, code, cam, models)
+    }
+
+    const FACING_UP: [[f32; 3]; 3] = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+    const FACING_DOWN: [[f32; 3]; 3] = [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]];
+
+    /// F18-24: the painter orders by triangle, so the outer face of a filter's far wall beat its
+    /// inner face over half of each segment. A model's faces turned away are not painted.
+    #[test]
+    fn a_model_face_turned_away_from_the_camera_is_not_painted() {
+        let count = |tri, opts: &Opciones| {
+            let (p, _, cam, models) = manhole_with_model(tri);
+            build_with_models(&p, None, &cam, Layers::default(), None, opts, &models).tri_count
+        };
+        let plain = Opciones::default();
+        assert_eq!(count(FACING_UP, &plain), count(FACING_DOWN, &plain) + 1);
+        let cut = Opciones {
+            section: Some(crate::section_plane::SectionPlane::across_east([
+                1.0e9, 0.0,
+            ])),
+            ..Opciones::default()
+        };
+        assert_eq!(count(FACING_UP, &cut), count(FACING_UP, &plain));
+        assert_eq!(
+            count(FACING_DOWN, &cut),
+            count(FACING_UP, &cut),
+            "under a section the far faces fill the cut"
+        );
+    }
+
+    /// F18-24: with X-ray the selected object is translucent, so its inside shows.
+    #[test]
+    fn x_ray_makes_the_selected_object_translucent() {
+        let (p, code, cam, models) = manhole_with_model(FACING_UP);
+        let translucent = |selected: Option<&str>, rayos_x: bool| {
+            let opts = Opciones {
+                rayos_x,
+                ..Opciones::default()
+            };
+            build_with_models(&p, None, &cam, Layers::default(), selected, &opts, &models)
+                .prims
+                .iter()
+                .filter(|prim| matches!(prim, Prim::Poly { fill, .. } if fill[3] == X_RAY_ALPHA))
+                .count()
+        };
+        assert_eq!(translucent(Some(&code), true), translucent(None, true) + 1);
+        assert_eq!(translucent(Some(&code), false), 0);
+    }
+
+    #[test]
+    fn x_ray_lightens_a_manholes_buried_parts_only() {
+        let xray = Opciones {
+            rayos_x: true,
+            ..Opciones::default()
+        };
+        for part in ["solera", "fuste", "escalera"] {
+            assert_eq!(PieceLook::of(part, false, false, &xray).alpha, X_RAY_ALPHA);
+        }
+        assert_eq!(PieceLook::of("cono", false, false, &xray).alpha, 1.0);
+        assert_eq!(
+            PieceLook::of("solera", true, false, &Opciones::default()).alpha,
+            1.0
         );
     }
 

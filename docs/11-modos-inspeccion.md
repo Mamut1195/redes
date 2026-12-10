@@ -95,7 +95,11 @@ de la del objetivo de la cámara. Las cotas que muestran el inspector y el perfi
 
 `Rayos X` (barra de vidrio, clave `vidrio-btn-rayos-x`, o cinta → **Vista** → **Inspección**, clave `btn-rayos-x`; o `--rayos-x` al arrancar) dibuja
 **translúcido lo enterrado** de cada pozo: solera, fuste y escalera pasan a opacidad 0,35, así se
-ve lo que queda por debajo de la rasante sin cortar. El botón muestra `Rayos X *` mientras está
+ve lo que queda por debajo de la rasante sin cortar. El objeto seleccionado pasa entero a 0,35, para
+ver su interior (el falso fondo, el medio y la columna de un filtro percolador; F18-24). El pintor
+no pinta las caras de un modelo de la biblioteca que dan la espalda a la cámara (es una malla
+cerrada con las caras hacia fuera): del muro del otro lado se ve solo la cara interior, sin los
+dientes de sierra que dejaba ordenar por triángulo las dos caras de un muro delgado. El botón muestra `Rayos X *` mientras está
 activo y la barra de estado lo avisa. No cambia el proyecto (F10-04).
 
 ## 3. Explosión
