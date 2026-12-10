@@ -1,8 +1,8 @@
 # 26 — Implantación de las estructuras y recorrido en vuelo (spec, F23)
 
 Estado: **spec, sin código** (09/12). Decisiones de partida: **D96** (implantación) y **D97**
-(recorrido), decididas por el usuario el 09/12. Lo que sigue abierto va como A11–A16 en
-[docs/22](22-decisiones.md) §Abiertas. Tickets en [docs/18](18-backlog.md) §F23.
+(recorrido), decididas por el usuario el 09/12. Las preguntas que quedaron (A11–A16) las decidió el
+usuario el mismo 09/12 tal como se proponían: D98–D103 en [docs/22](22-decisiones.md). Tickets en [docs/18](18-backlog.md) §F23.
 
 > El número 24 ya lo usa la norma del usuario y el 25 la propuesta de la fachada; por eso esta
 > spec es la 26.
@@ -111,7 +111,7 @@ el DXF de ida y vuelta (`REDES_INFO`, D94), así que la cota vuelve igual desde 
 Lo que el plan trae manda. Si no lo trae, la explanación se dibuja con **valores de dibujo de
 Redes**, que no son de diseño y lo dicen siempre:
 
-| Parámetro | Valor de dibujo propuesto (A11) | Rótulo |
+| Parámetro | Valor de dibujo (D98) | Rótulo |
 |---|---|---|
 | margen | 1,0 m | «margen 1,0 m · valor de dibujo de Redes, no de diseño» |
 | talud de corte | 1H:1V | «talud de corte 1:1 · valor de dibujo de Redes, no de diseño» |
@@ -123,8 +123,8 @@ Redes**, que no son de diseño y lo dicen siempre:
 - Se ven en la **leyenda** de la vista mientras haya alguna explanación dibujada, en la tarjeta de la
   estructura y en cada salida que la lleve (§6). Nunca se escriben en `datos` del objeto ni en el
   `.redes`.
-- Si el usuario prefiere que sin talud declarado no haya talud (plataforma con borde vertical hasta el
-  terreno), es una opción de A11.
+- La plataforma con borde vertical hasta el terreno (sin talud declarado, sin talud) se descartó en
+  D98.
 
 ## 4. Comportamiento
 
@@ -178,7 +178,7 @@ si no la hay, no se evalúa: `no_evaluable`, falta `cota_terreno`):
   declarada)».
 
 Regla nueva de `validar`: **`implantacion`**, solo para las familias marcadas como estructuras
-apoyadas (A12). Severidad (propuesta, A13): **informativo** siempre que haya desnivel, con `medido`
+apoyadas (D99). Severidad (D100): **informativo** siempre que haya desnivel, con `medido`
 (sube y baja) y la ubicación del punto más alto y más bajo; **aviso** si pasa
 `implantacion_tolerancia_m` (umbral del usuario, sin valor de referencia, como `tapa_terreno`, D62,
 y rotulado con su fuente, D28). La misma regla da **aviso** sin tolerancia cuando la
@@ -197,10 +197,10 @@ en una sola ruta, las acometidas fuera.
 
 - **Identidad estable**: `R-<código del primer tramo>`; no cambia al reimportar si no cambia el
   trazado.
-- **Orden** (propuesta, A16): agua antes que saneamiento; dentro de cada red, primero la ruta que
+- **Orden** (D103): agua antes que saneamiento; dentro de cada red, primero la ruta que
   nace en una fuente (captación, bocatoma) y después las demás por su primer tramo en el orden del
   proyecto; empates por código. Siempre el mismo orden para el mismo proyecto.
-- **Paradas** (propuesta, A15): cada nodo de la ruta que sea estructura (A12), más cualquier objeto
+- **Paradas** (D102): cada nodo de la ruta que sea estructura (D99), más cualquier objeto
   de la ruta con observación abierta o con hallazgo grave o aviso de la última validación;
   `--paradas todos` para todos los nodos. Cada parada lleva su abscisa a lo largo de la ruta.
 - **Unidades de planta** sin tramo de red entre ellas (unidades unidas por canales internos que no
@@ -290,8 +290,8 @@ Solo lectura: no hace `commit`, no guarda (D50) y no pasa por `Comando`. Sobre:
 | DXF de ida y vuelta | nada nuevo: la cota viaja en `REDES_INFO` como cualquier `datos`; la plataforma no se escribe (es derivable) | decidido aquí |
 | Perfiles DXF | línea de la explanación en una capa propia y rotulada, como en el perfil de la app | decidido aquí |
 | GeoJSON | un polígono por plataforma con `tipo: "explanacion_dibujada"`, cota y procedencia de margen y taludes | decidido aquí |
-| Escena de Blender | objeto aparte «explanación dibujada SD-001 (no es diseño)» en una colección propia, con propiedades `redes_*` y la procedencia, y el terreno **recortado** en la huella con el recorte por triángulo del pintor (F21-09d) | **A14** |
-| IFC | **no** por omisión (un `IfcEarthworksFill/Cut` se leería como diseño de tierras); con `--explanacion`, un `IfcGeographicElement` aparte con `Pset_Redes.explanacion_dibujada = true` y la procedencia | **A14** |
+| Escena de Blender | objeto aparte «explanación dibujada SD-001 (no es diseño)» en una colección propia, con propiedades `redes_*` y la procedencia, y el terreno **recortado** en la huella con el recorte por triángulo del pintor (F21-09d) | **D101** |
+| IFC | **no** por omisión (un `IfcEarthworksFill/Cut` se leería como diseño de tierras); con `--explanacion`, un `IfcGeographicElement` aparte con `Pset_Redes.explanacion_dibujada = true` y la procedencia | **D101** |
 | glTF | igual que la vista, con un nodo con `extras.redes_explanacion_dibujada` | decidido aquí |
 | `cantidades`, CSV, lista de materiales | nunca | límite duro |
 | Acta | lista de estructuras con explanación dibujada y la fuente de su cota; las discrepancias de implantación salen como cualquier hallazgo | decidido aquí |
@@ -366,27 +366,28 @@ Solo lectura: no hace `commit`, no guarda (D50) y no pasa por `Comando`. Sobre:
 
 | Riesgo | Mitigación |
 |---|---|
-| La plataforma dibujada se confunde con diseño | rótulo fijo en vista, tarjeta, leyenda y salidas; valores de dibujo con su origen; nada de volúmenes; IFC fuera por omisión (A14) |
+| La plataforma dibujada se confunde con diseño | rótulo fijo en vista, tarjeta, leyenda y salidas; valores de dibujo con su origen; nada de volúmenes; IFC fuera por omisión (D101) |
 | «Recorrido» ya nombra los guiones `docs/demo/recorrido*.json` de `--script` | en la guía se llaman «guiones»; si confunde, se renombran en F23-09 con su prueba `versioned_scripts` (F18-25) |
 | `collectors` en `export` crea una arista hacia arriba | bajarlo a `perfil` en F23-07 antes de usarlo |
 | Ruta mareante a km (giros bruscos, saltos de altura) | rumbo y altura suavizados por longitud; velocidad ajustable; saltar de parada en parada |
 | Teselas que no llegan a tiempo al volar | precarga a lo largo de la ruta (F23-11); se dibuja la antecesora residente como hoy (docs/16) |
 | Unidades de planta unidas por canales que no son tramo no forman ruta | se dice en la barra («sin ruta entre X e Y») y la skill pide los canales como tramo si el origen los da; nunca se inventa la unión |
-| Familias mal marcadas como apoyadas | lista en el registro aprobada por el usuario (A12), revisada con las fichas (F20) |
+| Familias mal marcadas como apoyadas | lista en el registro aprobada por el usuario (D99), revisada con las fichas (F20) |
 
-## 10. Preguntas abiertas (docs/22 §Abiertas)
+## 10. Preguntas que quedaron, ya decididas (docs/22)
 
-- **A11** Valores de dibujo cuando el plan no trae margen ni taludes: ¿margen 1,0 m, talud de corte
-  1:1 y de relleno 1,5:1, rotulados como dibujo, o sin talud declarado una plataforma con borde
-  vertical?
-- **A12** ¿Qué familias son «estructura apoyada» (explanación y regla `implantacion`)? Propuesta:
-  unidades de planta de agua y saneamiento, tanques apoyados, casetas, bocatoma, desarenador y
-  aforador; fuera pozos, cámaras enterradas, accesorios y válvulas (ya los mira `tapa_terreno`).
-- **A13** Sin tolerancia declarada, ¿la regla `implantacion` informa siempre (`informativo` con la
-  medida) o queda `no_evaluable` como `tapa_terreno` (D62)?
-- **A14** Blender e IFC: ¿la escena de Blender lleva la explanación y el terreno recortado por
-  omisión, y el IFC solo con `--explanacion` como `IfcGeographicElement`?
-- **A15** ¿Dónde para el recorrido: solo en estructuras, también en todo objeto con hallazgo u
-  observación abierta (propuesta), o en todos los nodos?
-- **A16** ¿Orden de las rutas por el agua (de la captación a la descarga, agua antes que
-  saneamiento) o por el orden del proyecto?
+El usuario aprobó el 09/12 las seis propuestas tal como estaban escritas:
+
+- **D98** (era A11) Valores de dibujo cuando el plan no trae margen ni taludes: margen 1,0 m, talud
+  de corte 1:1 y de relleno 1,5:1, rotulados como dibujo; sin plataforma de borde vertical.
+- **D99** (era A12) Son «estructura apoyada» las unidades de planta de agua y saneamiento, tanques
+  apoyados, casetas, bocatoma, desarenador y aforador; fuera pozos, cámaras enterradas, accesorios y
+  válvulas (ya los mira `tapa_terreno`). Se marca en `familias.json`.
+- **D100** (era A13) Sin tolerancia declarada, la regla `implantacion` informa siempre
+  (`informativo` con la medida); `aviso` solo con la tolerancia del usuario.
+- **D101** (era A14) La escena de Blender lleva la explanación y el terreno recortado por omisión;
+  el IFC, solo con `--explanacion`, como `IfcGeographicElement`.
+- **D102** (era A15) El recorrido para en las estructuras y en todo objeto con hallazgo grave o
+  aviso u observación abierta; `--paradas todos` para en todos los nodos.
+- **D103** (era A16) Las rutas van por el agua (de la captación a la descarga, agua antes que
+  saneamiento), con empates por código.

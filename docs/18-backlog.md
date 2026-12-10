@@ -258,9 +258,10 @@ Un solo frente abierto a la vez; no se abre una fase sin cerrar la anterior.
 5. **F15 — Arquitectura y mantenibilidad**, ampliada con la fachada única y el canal de comandos (ver F15-13…F15-15).
 6. **F18 — Revisión completa en la app y salidas que faltan** (huecos del inventario docs/02 §4), sobre la fachada de F15.
 7. **F19 — Entregables: escena de Blender, IFC para BIM (Bonsai) y planos de planta y perfil en DXF** (D19).
-8. **F23 — Implantación de las estructuras y recorrido en vuelo** (D96, D97; pedido del usuario el 09/12): tras lo que está en curso de F18, F19 y F21. Explanación dibujada a la cota de implantación del plan (o la discrepancia si no la trae) y modo Recorrido por rutas de la topología. Spec en docs/26; antes de empezar, A11–A16.
-9. **F22 — Idiomas: inglés y portugués** (D54): se traduce lo que se muestra; las órdenes de la CLI y los códigos siguen en español.
-10. **F16 — Release v1.**
+8. **F23 — Implantación de las estructuras y recorrido en vuelo** (D96, D97; pedido del usuario el 09/12): tras lo que está en curso de F18, F19 y F21. Explanación dibujada a la cota de implantación del plan (o la discrepancia si no la trae) y modo Recorrido por rutas de la topología. Spec en docs/26; A11–A16 decididas el 09/12 (D98–D103): nada la bloquea.
+9. **F24 — Realismo y detalle: gemelo digital hasta el perno** (D104–D120; pedido del usuario el 09/12): en paralelo con F23, en otros archivos. Fases 1 y 2 antes de F16 (D104), fase 6 (D112–D120: el perno se ve, se selecciona, se inspecciona con su fuente, se cuenta si la tiene y `validar` dice qué falta). Propuesta aprobada en docs/27.
+10. **F22 — Idiomas: inglés y portugués** (D54): se traduce lo que se muestra; las órdenes de la CLI y los códigos siguen en español.
+11. **F16 — Release v1.**
 
 Frentes transversales, revisados al cerrar cada ticket:
 
@@ -699,12 +700,12 @@ F23-01…06 y recorrido F23-07…11) tocan archivos distintos y pueden ir en par
 | ID | P | Ticket | Alcance | Aceptación | Días |
 |---|---|---|---|---|---|
 | F23-01 | P1 | **Cota de implantación en el plan** (D96 a) | `datos.cota_implantacion` (m), `margen_implantacion` (m), `talud_corte` y `talud_relleno` (H/V) en la importación del plan, con su unidad comprobada (`E_FMT_CAMPO`) y descarte con aviso en un tramo; skill de ingesta: `references/plan.md` §2 y §4, `dxf-civil3d.md`, `tablas.md`, `topografia.md` y `SKILL.md` §Preguntar; `api::inspector` muestra la cota con su fuente | prueba: plan con la cota → el nodo la guarda y la ida y vuelta DXF y `proyecto diff` no ven cambios; unidad `ft` o talud 0 → rechazo nombrando objeto y clave. Sin captura (no toca la UI) | 1,5 |
-| F23-02 | P1 | **Regla `implantacion` y marca de estructura apoyada** (D96 d; espera A12 y A13) | capacidad de familia en `familias.json` para las estructuras apoyadas; `implantation::footprint_ground` (terreno real bajo la huella de `works_footprints`, rejilla de 0,5 m más vértices del TIN) frente a la `cota_terreno` declarada; regla `implantacion` con `implantacion_tolerancia_m` (sin valor de referencia, rotulada D28) y el aviso de cota de implantación fuera de [solera, corona]; fila «Terreno en la huella» en `api::inspector` | prueba: estructura en una ladera sintética da lo que sube y lo que baja con signo; `z_at` no cambia; captura `--scene validar --seleccion SD-001` con el hallazgo en la tarjeta | 2 |
-| F23-03 | P1 | **Geometría de la explanación dibujada** (D96 b; espera A11) | `implantation::explanation_of`: rejilla local `G = clamp(T, …)`, línea de pie del talud, conflictos entre plataformas, tabla única de valores de dibujo con su procedencia; `api::implantacion` reexportado elemento a elemento; nada en el `.redes` | pruebas puras: plataforma en ladera (corte arriba, relleno abajo, cierre en el terreno), dos plataformas que se contradicen → zona en conflicto con los dos códigos; ninguna función de volumen. Sin captura | 2,5 |
+| F23-02 | P1 | **Regla `implantacion` y marca de estructura apoyada** (D96 d, D99, D100) | capacidad de familia en `familias.json` para las estructuras apoyadas; `implantation::footprint_ground` (terreno real bajo la huella de `works_footprints`, rejilla de 0,5 m más vértices del TIN) frente a la `cota_terreno` declarada; regla `implantacion` con `implantacion_tolerancia_m` (sin valor de referencia, rotulada D28) y el aviso de cota de implantación fuera de [solera, corona]; fila «Terreno en la huella» en `api::inspector` | prueba: estructura en una ladera sintética da lo que sube y lo que baja con signo; `z_at` no cambia; captura `--scene validar --seleccion SD-001` con el hallazgo en la tarjeta | 2 |
+| F23-03 | P1 | **Geometría de la explanación dibujada** (D96 b, D98) | `implantation::explanation_of`: rejilla local `G = clamp(T, …)`, línea de pie del talud, conflictos entre plataformas, tabla única de valores de dibujo con su procedencia; `api::implantacion` reexportado elemento a elemento; nada en el `.redes` | pruebas puras: plataforma en ladera (corte arriba, relleno abajo, cierre en el terreno), dos plataformas que se contradicen → zona en conflicto con los dos códigos; ninguna función de volumen. Sin captura | 2,5 |
 | F23-04 | P1 | **Explanación en la vista** (D96 b, c) | máscara de la huella total en `works_window` (GPU por píxel, pintor por triángulo) y malla de `G` con material propio, borde de plataforma y línea de pie discontinuos; Terreno → **Explanación dibujada: sí/no**, `--explanacion si\|no`; leyenda y filas de la tarjeta con la procedencia; línea «explanación dibujada» en el perfil bajo la tarjeta | captura antes/después de `--scene obra --objeto SD-001 --explanacion no\|si` y la iso de la planta; prueba de que `z_at`, perfil y `validar` leen el terreno real bajo la plataforma | 3 |
 | F23-05 | P1 | **La demo `cadena` trae cota de implantación** (D96) | `demo_cadena`: cada unidad de planta y cada tanque apoyado con `datos.cota_implantacion` (fuente «demostración Redes (no es diseño)»), sin cambiar soleras ni tapas; se regeneran `demo/*.redes` | prueba: ninguna estructura apoyada de la demo sin la cota; captura iso de la planta sin estructuras enterradas ni flotando, aprobada por el usuario | 1 |
-| F23-06 | P2 | **Explanación en las salidas** (D96 e; Blender e IFC esperan A14) | capa `EXPLANACION_DIBUJADA` en `exportar planta` y línea en `exportar perfiles`; polígono en GeoJSON; nodo con `extras` en glTF; lista en el acta; Blender e IFC según A14 | validador R12 en verde con la capa nueva; prueba de que `cantidades` no cambia con o sin explanación; captura del `.blend` si A14 lo incluye | 2,5 |
-| F23-07 | P1 | **Rutas del recorrido y `redes recorrido`** (D97 a, e; espera A15 y A16) | `collectors` baja de `export::profile_view` a `perfil`; módulo `tour` (rutas, paradas, abscisas, `--puntos`); `api::recorrido`; orden `redes recorrido` en solo lectura, fila en `redes esquema` y docs/04 | contrato con el binario real: sobre idéntico en dos corridas, cada tramo vivo (sin acometidas) en una sola ruta, `.redes` intacto, ruta inexistente → `E_STATE_NOT_FOUND` y salida ≠ 0; `module_layers` sin aristas nuevas. Sin captura | 2 |
+| F23-06 | P2 | **Explanación en las salidas** (D96 e, D101) | capa `EXPLANACION_DIBUJADA` en `exportar planta` y línea en `exportar perfiles`; polígono en GeoJSON; nodo con `extras` en glTF; lista en el acta; Blender e IFC según D101 (objeto aparte y terreno recortado; IFC solo con `--explanacion`) | validador R12 en verde con la capa nueva; prueba de que `cantidades` no cambia con o sin explanación; captura del `.blend` con la explanación | 2,5 |
+| F23-07 | P1 | **Rutas del recorrido y `redes recorrido`** (D97 a, e, D102, D103) | `collectors` baja de `export::profile_view` a `perfil`; módulo `tour` (rutas, paradas, abscisas, `--puntos`); `api::recorrido`; orden `redes recorrido` en solo lectura, fila en `redes esquema` y docs/04 | contrato con el binario real: sobre idéntico en dos corridas, cada tramo vivo (sin acometidas) en una sola ruta, `.redes` intacto, ruta inexistente → `E_STATE_NOT_FOUND` y salida ≠ 0; `module_layers` sin aristas nuevas. Sin captura | 2 |
 | F23-08 | P1 | **Pose de vuelo** (D97 b) | `tour::pose_at(ruta, abscisa, vuelo) -> Camera`: objetivo adelantado, rumbo suavizado por longitud, altura sobre `máx(terreno, tubo)` en la ventana delantera; sin terreno, sobre el tubo | pruebas: misma pose en dos llamadas; en toda la conducción de la cadena, cada 1 m, la cámara a la altura pedida o más; sin saltos de rumbo de más de 5° por metro. Sin captura | 1,5 |
 | F23-09 | P1 | **Modo Recorrido en la app** (D97 b, c, d) | cinta → Revisión → **Recorrido** y `R`; avance con la velocidad; parada en la vista de Foco con la tarjeta (aprobar y observar por `State::apply`); teclas `AvPág`, `RePág`, `Espacio`, `+`/`−`, `Tab`, `Inicio`/`Fin`, `Esc`; barra del recorrido; filtro de revisión respetado; `--recorrido`, `--recorrido-parada`, `--recorrido-abscisa`; teclas en `--script` | captura `--snap --recorrido R-<primer tramo> --recorrido-parada 3` igual en dos corridas; prueba de que aprobar en una parada entra en el journal y **Deshacer** la devuelve; capturas de tres paradas (bocatoma, desarenador, sedimentador) con la plantilla de docs/18 | 3 |
 | F23-10 | P2 | **Minimapa del recorrido** (D97 c) | planta de todas las rutas simplificada a píxeles, ruta actual resaltada, paradas por estado, posición y rumbo; clic en una parada salta a ella | captura a 1280 × 800 con la cadena entera legible; prueba del salto por clic con `--script` | 1,5 |
@@ -712,8 +713,62 @@ F23-01…06 y recorrido F23-07…11) tocan archivos distintos y pueden ir en par
 | F23-12 | P2 | **Tanda de capturas del recorrido de la cadena** | guion `--script` versionado que recorre la cadena entera parando en cada estructura; capturas de cada parada en `out/f23-recorrido/` con su LEEME | aprobadas por el usuario; lo que se vea mal va como ticket, no se arregla en la ronda | 1 |
 
 **Total F23: 23,5 días.** Orden: F23-01 → F23-05 → F23-02 → F23-03 → F23-04 → F23-06 en una línea, y
-F23-07 → F23-08 → F23-09 → F23-10 → F23-11 en la otra; F23-12 al final. Antes de empezar, el usuario
-contesta A11–A16 (docs/22 §Abiertas).
+F23-07 → F23-08 → F23-09 → F23-10 → F23-11 en la otra; F23-12 al final, después de la fase 1 de F24. A11–A16 las decidió el usuario el
+09/12 tal como se proponían (D98–D103).
+
+---
+
+## F24 — Realismo y detalle: gemelo digital hasta el perno (D104–D120) (P0/P1)
+
+Pedido del usuario el 09/12: la red se ve muy mal, quiere que se vea real, «como un juego», y que sea
+un **gemelo digital**: «hasta el perno pequeño tenemos que tener capacidad de detectar», con el conteo
+de materiales bien hecho. Propuesta aprobada: [docs/27](27-realismo-y-detalle.md) (diagnóstico, render,
+niveles de detalle, piezas, plan y vitrinas), con D104–D111 (eran A17–A24) y D112–D120 (gemelo digital del diseño entregado:
+contar con fuente o decir «sin dato»; detectar = seleccionar, inspeccionar con fuente y que
+`validar` diga qué falta). Es presentación, salvo los campos nuevos del catálogo (D106), las recetas
+nuevas y el conteo con fuente (D112): nada valora (D3), calcula (D4) ni edita el diseño. Las fases 1 y 2
+van antes de F16 (D104) y no dependen de F23; F24-14 va después de F23-07, F23-08 y F23-11. Capturas
+sobre la cadena con terreno y ortofoto, no sobre fixtures; el detalle de cada ticket, en docs/27 §6.
+
+| ID | P | Ticket | Alcance | Aceptación (captura) | Días |
+|---|---|---|---|---|---|
+| F24-01 | P0 | **Recetas suaves** (fase 1) | caras suaves y aristas vivas en tubo, válvulas, pozo, codo, te, reducción, hidrante, tanque (`RoundShell`); rehornear pilotos y cadena | VL-111 a 2 m en el pase 3D: tubo liso, sin bandas | 1 |
+| F24-02 | P0 | **Luz por píxel y tono** (R1, R8) | sol, hemisferio y especular; normal interpolada | la misma vista: arriba y abajo, brida y cuerpo se distinguen | 2 |
+| F24-03 | P0 | **Material** (R2) | tabla de materiales en `redes_bake.py`, metal y rugosidad, índice por vértice; antes, partir `gpu3d.rs` en módulos | hierro dúctil, PVC y hormigón distintos sin mirar el color | 2 |
+| F24-04 | P0 | **Contornos con id de pieza** (R4) | pase de contornos | unión espiga-campana a 8 m con la línea de la campana y el anillo | 2 |
+| F24-05 | P0 | **MSAA ×4** (R3) | suavizado de bordes | tubo DN 110 a 40 m sin escalera | 1 |
+| F24-06 | P1 | **Cielo y niebla** (R7) | sin entorno | iso de la cadena con horizonte | 1 |
+| F24-07 | P0 | **Rayos X y Corte en la GPU** (R9, D105; fase 2) | el pintor queda para `--cpu` | `valvula-VL-001` y `pozo-tubos` sin tinte verde ni estrías | 3 |
+| F24-08 | P0 | **Sombras en cascadas** (R6) | con la explanación de F23-04 si ya existe | PTAP a 60 m con sol bajo | 3 |
+| F24-09 | P1 | **SSAO** (R5) | oclusión de contacto | entrada de tubo en pozo | 2 |
+| F24-10 | P1 | **Entorno para metales** (R7) | reflejo de cielo | volante y bridas con reflejo | 1 |
+| F24-11 | P1 | **Escalones y medición** (D108, D109) | orden de apagado, banco con pares alternos | tabla de docs/21 con los objetivos cumplidos o el motivo | 2 |
+| F24-12 | P0 | **Nivel símbolo** (R10; fase 3) | marcadores y rótulos de estructura, cinta de tubo de ancho mínimo | `iso.png`: cada estructura se identifica a 3 km | 2 |
+| F24-13 | P0 | **Anillo de campana en «simple»** (R11) | cilindro por tramo | conducción a 80 m: se cuentan los tubos de 6 m | 2 |
+| F24-14 | P1 | **Primer plano y carga progresiva** (R12) | por anillos y por ruta; después de F23-07, F23-08 y F23-11 | banco de F23-11 con efectos: ningún cuadro > 16,6 ms en la RTX 3060 | 3 |
+| F24-15 | P1 | **Largo comercial y junta en el inspector** | con su fuente o el aviso | tramo con y sin catálogo | 1 |
+| F24-16 | P1 | **Explosión en la GPU** (D105) | retiro del pintor de los modos interactivos | válvula de aire en explosión con sombra | 2 |
+| F24-20 | P0 | **Tubo de primer plano** (fase 4) | bisel, anillo, marca de inserción con dato | unión a 1,5 m: vitrina A | 2 |
+| F24-21 | P0 | **Bombeo** de agua y saneamiento (D110) | ficha, receta y contrato | estación con bombas y Corte | 4 |
+| F24-22 | P1 | **Llave y medidor** (D110) | ficha, receta y contrato | caja de medidor a 1 m | 3 |
+| F24-23 | P1 | **Acometidas** (D110) | agua y alcantarillado | acometida con Rayos X | 3 |
+| F24-24 | P1 | **Componentes de planta** (D110) | baranda, pasarela, escalera, compuerta, vertedero, interconexión en `plant_units.py` | sedimentador a 15 m | 3 |
+| F24-26 | P2 | **Sumidero, caja, dado de anclaje, tapa** (D110) | fichas y recetas | cruce de calle con sumidero y pozo | 3 |
+| F24-17 | P1 | **Escena de Blender** (D111; fase 5) | materiales, instancias por tramo, cámara por ruta | render EEVEE de la PTAP y vídeo del recorrido | 3 |
+| F24-19 | P2 | **IFC** | un elemento por tramo, estilo con rugosidad y metal | la cadena en Bonsai, carga medida | 2 |
+| F24-18 | P2 | **Oráculo de CPU** | rasterizador de referencia | prueba que falla si la luz o el material cambian | 2 |
+| F24-25a | P0 | **Catálogo de bridas, pernos y juntas** (D106, D116; fase 6; ya, sin depender del render) | campos opcionales con unidad y referencia en `redes.catalogo/1` (junta: inserción, campana, anillo; brida: taladrado, número, diámetro y largo de pernos, tuercas y arandelas, círculo, empaque, cara a cara); validación en `importar catalogo`; la norma de bridas del usuario como otro archivo de catálogo, nunca incrustada; skill `redes-catalogo` | sin captura; prueba: brida DN 150 PN 10 → 8 pernos con referencia; campo sin unidad o referencia → `E_FMT_CAMPO` con fila y clave | 2 |
+| F24-25b | P0 | **Despiece por unión, regla y discrepancia** (D112, D113, D117, D119; ya, después de F24-25a) | las recetas dejan de declarar pernos (`build_valve`, `build_flange_adapter`, `build_air_valve`); la unión bridada (dos bocas conectadas) cuenta una vez pernos, tuercas, arandelas y empaque, y la junta su anillo, con fuente por línea aunque no se dibujen; «—» sin sumar para lo que es dibujo; caras con DN o taladrado distinto → discrepancia y «—»; regla `pieza_sin_especificacion` (`informativo`, una por objeto) | `--scene validar --seleccion VL-111`; prueba: válvula entre dos adaptadores → cada unión 8 pernos una vez (falla con la suma por objeto de `breakdown.rs`); sin catálogo → «—»; PN 10 contra PN 16 → discrepancia | 3 |
+| F24-25c | P0 | **Pernos como partes instanciadas en primer plano** (D114, D118; misma tanda de rehorneado que F24-01 y F24-03) | partes del `.glb` con identidad `<código>/<parte>/<índice>`; una malla por (diámetro, largo) e instancias; solo a menos de 15 m; sin dato, proporción en ámbar | brida de VL-111 a 0,8 m con los pernos del catálogo; a 20 m sin pernos y la misma lista de materiales | 2 |
+| F24-27 | P0 | **Selección de parte, inspector y CLI** (D114, D115, D119, D120; tras F24-04) | el id de pieza de R4 da en el píxel instancia y parte, el perno se resuelve en CPU; marco de D91; tarjeta «Parte» con especificación, cantidad, material y fuente o «dibujo, sin fuente»; observar cita la parte, sin aprobación por perno; `--seleccion X --parte <parte>`; la CLI lista las partes con su fuente (solo lectura); `.glb` con tornillería fusionada y `redes_piezas`: se cuenta, no se selecciona | perno seleccionado con su tarjeta a 0,8 m; pruebas del clic perno/cuerpo, contrato de la CLI con el binario real y observación con la parte en el journal | 3 |
+| F24-28 | P1 | **Banco de 10⁵ pernos** (D118; al final) | cuadro y memoria con 10⁵ instancias y claves de caché por variante de brida | fila en docs/21 con la cifra, o el motivo si no cumple D108 | 1 |
+| F24-29 | P1 | **Vitrina E — la brida con sus pernos** (D112; después de F24-20, F24-25b, F24-25c y F24-27) | tanda en `out/f24-vitrina-e/` con LEEME | VL-111 a 0,8 m con y sin catálogo: perno seleccionado con su fuente o en ámbar, hallazgo, línea «—» y salida de `redes cantidades --grupo despiece`; aprobada por el usuario | 1 |
+
+**Total F24: ≈ 67 días** (fases 1–5, 55; fase 6, 12). Vitrinas A–D al cerrar las fases 2 y 4, y E al
+cerrar la 6 (docs/27 §6.1); A y C son condición de v1 (D104). La tanda de capturas del recorrido
+(F23-12) va después de la fase 1. Riesgos de la fase 6: rehornear dos veces si F24-25c no va con
+F24-01 y F24-03; muchos catálogos no publican pernos, así que habrá muchos «—»; las variantes de brida
+multiplican las claves de la caché (se mide en F24-28).
 
 ---
 

@@ -1,6 +1,7 @@
 # 27 — Realismo y detalle: que la red se vea como lo que es (propuesta, F24)
 
-Fecha: 09/12/2026. Estado: **propuesta, pendiente de que el usuario la apruebe**. Nada de lo que
+Fecha: 09/12/2026. Estado: **aprobada por el usuario el 09/12** (las preguntas A17–A24 son D104–D111
+en docs/22, y su dirección de gemelo digital, D112 con D113–D120, añade la fase 6 y la vitrina E). Nada de lo que
 sigue está construido; no se compiló ni se midió nada para escribirla (había dos agentes
 compilando). Lo que se afirma del código se leyó en el código, y cada afirmación dice dónde.
 
@@ -156,10 +157,10 @@ unidades de PTAP y PTAR.
   termofusión, manguito o bridas. **La forma de la campana y del anillo no tiene fuente todavía**
   (`docs/familias/fichas/tuberia.juntas.md`): profundidad de inserción, diámetro exterior de la
   campana y sección del anillo son proporciones de la receta. Para que la espiga-campana sea la
-  del fabricante hacen falta tres campos más por fila de tubo (§7, A19).
+  del fabricante hacen falta tres campos más por fila de tubo (§7, D106).
 - **Pernos y taladrado de bridas, cara a cara de válvulas:** no están en `redes.catalogo/1` como
-  geometría. Sin ellos, los pernos dibujados serían invento. Van al catálogo o a un `.glb` del
-  fabricante (§4.3).
+  geometría. Sin ellos, los pernos dibujados serían invento. Van al catálogo (D106) o a un `.glb`
+  del fabricante (§3.3); para contarlos en la lista de materiales, D112 (§9).
 
 ### 1.7 FerroUI
 
@@ -298,9 +299,11 @@ las tres caben en lo que ya existe:
    Falta: que el visor respete sus materiales (R2) y un nivel reducido automático (ya existe,
    `reduced_model`).
 2. **Receta con medidas del catálogo**: pernos, taladrado y cara a cara como campos nuevos del
-   catálogo (A19). La receta dibuja el número de pernos que el catálogo declara.
+   catálogo (D106). La receta dibuja el número de pernos que el catálogo declara, y la lista de
+   materiales los cuenta con esa fuente (D112).
 3. **Detalle de dibujo sin fuente, marcado**: barandas, pasarelas, volantes, bisel. Se dibuja en
-   el nivel «primer plano» con la marca ámbar de siempre y **nunca entra en cantidades** (A20).
+   el nivel «primer plano» con la marca ámbar de siempre y **nunca entra en cantidades** (D107): la
+   lista de materiales dice «sin dato» para esa pieza (D112).
 
 Para las plantas, el paso de esquema a armado es una **biblioteca de componentes** en
 `plant_units.py` (baranda, pasarela, escalera, compuerta con vástago, vertedero, tubo de
@@ -381,7 +384,10 @@ Lo que más cambia la percepción con menos riesgo: no añade pases nuevos salvo
 | F24-15 | P1 | 1 | **Largo comercial y junta en el inspector** con su fuente o el aviso | Inspector de un tramo con y sin catálogo |
 | F24-16 | P1 | 2 | **Explosión en la GPU** y retiro del pintor de los modos interactivos | Explosión de la válvula de aire: partes separadas con sombra |
 
-### Fase 4 — Piezas que faltan y modelos armados (≈ 20 días, en paralelo con 2 y 3)
+### Fase 4 — Piezas que faltan y modelos armados (≈ 18 días, en paralelo con 2 y 3)
+
+F24-25 (pernos y cara a cara desde el catálogo) salió de esta fase: subió a P0 y se partió en
+F24-25a, F24-25b y F24-25c (fase 6, D112).
 
 | Ticket | P | Días | Qué | Captura de aprobación |
 |---|---|---:|---|---|
@@ -390,7 +396,6 @@ Lo que más cambia la percepción con menos riesgo: no añade pases nuevos salvo
 | F24-22 | P1 | 3 | **Llave y medidor** | Caja de medidor abierta a 1 m |
 | F24-23 | P1 | 3 | **Acometidas** de agua y alcantarillado | Acometida completa de la red al predio con Rayos X |
 | F24-24 | P1 | 3 | **Componentes de planta** en `plant_units.py` (baranda, pasarela, escalera, compuerta, vertedero, interconexión) | Sedimentador a 15 m con pasarela y compuertas |
-| F24-25 | P2 | 2 | **Pernos y cara a cara desde el catálogo** (según A19) | Brida con el número de pernos que declara el catálogo |
 | F24-26 | P2 | 3 | **Sumidero, caja, dado de anclaje, tapa** | Cruce de calle con sumidero y pozo |
 
 ### Fase 5 — Entregables y pruebas (≈ 7 días)
@@ -401,7 +406,31 @@ Lo que más cambia la percepción con menos riesgo: no añade pases nuevos salvo
 | F24-19 | P2 | 2 | **IFC**: un elemento por tramo, estilo con rugosidad y metal | La cadena en Bonsai: árbol por tramo, carga medida |
 | F24-18 | P2 | 2 | **Oráculo de CPU**: rasterizador de referencia para comparar el pase en las pruebas | Prueba que falla si la luz o el material cambian sin querer |
 
-Total: ≈ 57 días de agente; con tres frentes, unas cuatro semanas. La fase 1 sola (≈ 9 días) ya
+### Fase 6 — Gemelo digital hasta el perno (D112–D120, ≈ 12 días)
+
+Rebanadas verticales para que el perno se cuente si tiene fuente, se vea de cerca, se seleccione, se
+inspeccione con su fuente (también por la CLI) y `validar` diga qué falta (§9). F24-25a y F24-25b no
+dependen del render y pueden empezar ya; F24-25c va en la **misma tanda de rehorneado** que F24-01 y
+F24-03; F24-27 va tras F24-04; F24-28 al final. F24-25 era un ticket P2 de 2 días de la fase 4: sube a
+P0 y se parte en tres.
+
+| Ticket | P | Días | Qué | Captura de aprobación |
+|---|---|---:|---|---|
+| F24-25a | P0 | 2 | **Catálogo de bridas, pernos y juntas** (D106, D116): campos opcionales por fila de `redes.catalogo/1`: junta (profundidad de inserción, diámetro exterior de campana, sección y material del anillo) y brida (norma y clase del taladrado, número, diámetro y largo de pernos, tuercas y arandelas por perno, círculo de pernos, empaque y su material, cara a cara de válvulas), cada uno con unidad y referencia; `redes importar catalogo` los valida sin rellenar; la norma de bridas del usuario entra como otro archivo de catálogo, nunca incrustada; la skill `redes-catalogo` dice dónde se leen en la ficha. Ya, sin depender del render | Sin captura (no toca la UI). Prueba: ficha de brida DN 150 PN 10 → 8 pernos con diámetro, largo y referencia; un campo sin unidad o sin referencia → `E_FMT_CAMPO` que nombra fila y clave; sin los campos nuevos el catálogo sigue siendo válido |
+| F24-25b | P0 | 3 | **Despiece por unión, regla y discrepancia** (D24, D112 a–b, D113, D117, D119; después de F24-25a): las recetas dejan de declarar pernos y empaques (`build_valve.receta.json:68`, `build_flange_adapter.receta.json:26`, `build_air_valve.receta.json:30`); el despiece de cada unión bridada (dos bocas conectadas) cuenta una vez pernos, tuercas, arandelas y empaque, y el de cada junta su anillo, desde el catálogo, la norma del usuario o el plan, con fuente por línea, aunque no se dibujen; `cantidades --grupo despiece` y su CSV por especificación; lo que es dibujo sale «—» con las uniones afectadas y no suma; caras con DN o taladrado distinto → discrepancia y «—»; regla `pieza_sin_especificacion` (un hallazgo `informativo` por objeto con lo que falta y el campo del catálogo) | `--scene validar --seleccion VL-111` con el hallazgo en la tarjeta. Pruebas: válvula entre dos adaptadores bridados → cada unión cuenta 8 pernos una sola vez (falla con la suma por objeto de `breakdown.rs:603-641`); sin catálogo → «—» sin número; caras PN 10 y PN 16 → discrepancia; el interruptor «solo lo que tiene fuente» no cambia `cantidades` |
+| F24-25c | P0 | 2 | **Pernos como partes instanciadas en primer plano** (D106, D114, D118; en la misma tanda de rehorneado que F24-01 y F24-03): partes del `.glb` con identidad `<código>/<parte>/<índice>`, una malla por (diámetro, largo) e instancias; solo a menos de 15 m; sin dato, proporción en ámbar | Brida de VL-111 a 0,8 m con los pernos que declara el catálogo; a 20 m, sin pernos dibujados y la misma lista de materiales |
+| F24-27 | P0 | 3 | **Selección de parte, inspector y CLI** (D114, D115, D119, D120; tras F24-04): el id de pieza de los contornos (R4) da en el píxel la instancia y la parte, y el perno se resuelve en CPU; marco de esquinas (D91 a) a su tamaño; tarjeta «Parte» con especificación, cantidad, material y fuente o «dibujo, sin fuente» en ámbar; observar cita la parte, sin aprobación por perno; `--seleccion VL-111 --parte <parte>`; la CLI lista las partes de un objeto con identidad, especificación y fuente (solo lectura); un `.glb` del fabricante con tornillería fusionada y `redes_piezas` se cuenta pero no se selecciona perno a perno | Brida de VL-111 a 0,8 m con un perno seleccionado y su tarjeta. Pruebas: clic en el perno → pieza y parte, en el cuerpo → solo la pieza; contrato de la CLI con el binario real; observación con la parte en el journal |
+| F24-28 | P1 | 1 | **Banco de 10⁵ pernos** (D118; al final): cuadro y memoria con 10⁵ instancias en primer plano y claves de caché por variante de brida | Fila nueva en docs/21 con la cifra, o el motivo si no cumple D108 |
+| F24-29 | P1 | 1 | **Vitrina E — la brida con sus pernos** (D112; después de F24-20, F24-25b, F24-25c y F24-27): tanda en `out/f24-vitrina-e/` con su LEEME | VL-111 a 0,8 m con catálogo: pernos en acero, uno seleccionado con su fuente; sin los campos: pernos en ámbar, «dibujo, sin fuente», el hallazgo y la línea «—» de la lista de materiales, más la salida de `redes cantidades --grupo despiece --pretty`. Aprobada por el usuario |
+
+Riesgos de la fase 6:
+
+- **Rehornear dos veces** si F24-25c no va en la misma tanda que F24-01 y F24-03.
+- **Muchos catálogos no publican pernos**: habrá muchos «—»; es la respuesta honesta (D112 b), y
+  la norma de bridas del usuario (D116) los cubre cuando la trae.
+- **Las variantes de brida multiplican las claves de la caché** de mallas: se mide en F24-28.
+
+Total: ≈ 67 días de agente (55 de las fases 1–5 y 12 de la 6); con tres frentes, unas cinco semanas. La fase 1 sola (≈ 9 días) ya
 cambia la impresión de «juguete».
 
 ### 6.1 Capturas vitrina (el objetivo)
@@ -411,7 +440,7 @@ Se aprueban al cerrar la fase 2 (sin piezas nuevas) y otra vez al cerrar la 4.
 - **Vitrina A — la válvula con sus tubos, de cerca.** VL-111 (compuerta DN 150, hierro dúctil) a
   2 m, sol de media mañana, terreno translúcido sobre la obra. Debe verse: tubo azul liso con
   brillo a lo largo; a cada lado, una unión espiga-campana con el bisel de la campana, el anillo
-  negro y la línea de contorno; bridas con sus pernos (o sin ellos y la marca ámbar, según A19);
+  negro y la línea de contorno; bridas con sus pernos (o sin ellos y la marca ámbar, según D106 y D112);
   cuerpo de la válvula en hierro pintado, vástago y volante en acero con reflejo de cielo; sombra
   de la válvula sobre el tubo y contacto oscuro en las uniones; fondo con cielo y ladera en
   niebla suave. El inspector, al lado, con DN, material, largo comercial y junta con su fuente.
@@ -424,26 +453,30 @@ Se aprueban al cerrar la fase 2 (sin piezas nuevas) y otra vez al cerrar la 4.
   se aleja hacia la niebla, los tubos de 6 m se distinguen 80–100 m por delante, la próxima
   parada (una ventosa) ya tiene su rótulo, y el minimapa marca la posición. Acompañada de la
   cifra del banco: peor cuadro del recorrido.
+- **Vitrina E — la brida con sus pernos (D112).** Se aprueba al cerrar la fase 6 (F24-29): VL-111 a
+  0,8 m, con catálogo y sin él; el perno se selecciona, la tarjeta dice su especificación y su
+  fuente (o «dibujo, sin fuente» en ámbar), `validar` dice qué falta y la lista de materiales lo
+  cuenta o dice «—». La CLI da las mismas partes con su fuente.
 - **Vitrina D — toda la cadena.** La `iso.png` de hoy repetida: cada estructura con su marcador
   y código, la red con ancho legible, cielo y horizonte.
 
 ---
 
-## 7. Decisiones que necesita el usuario
+## 7. Decisiones (tomadas por el usuario el 09/12)
 
-Numeración a continuación de la última abierta de docs/22 (A16); docs/22 no se toca desde aquí,
-se copian al integrar.
+Eran A17–A24. El usuario aprobó el 09/12 todas las recomendaciones tal como estaban: son D104–D111
+en docs/22. Su dirección de gemelo digital es D112, precisada por D113–D120 (§9).
 
-| # | Pregunta | Recomendación |
+| D# (era) | Pregunta | Decisión (la recomendación) |
 |---|---|---|
-| A17 | ¿Se aprueba F24 y entra **antes** del release v1 (F16)? | Sí para las fases 1 y 2 (≈ 20 días): son las que responden a «se ve muy mal». Las fases 3–5 pueden repartirse, pero la vitrina A y la C deberían ser condición de v1 |
-| A18 | ¿Los modos Rayos X, Corte y Explosión dejan el pintor de CPU y pasan a la GPU? | Sí. El pintor queda solo para `--cpu` y equipos sin adaptador. Es el cambio con más efecto sobre la revisión de lo enterrado |
-| A19 | ¿Se amplía `redes.catalogo/1` con la geometría de la junta (profundidad de inserción, diámetro exterior de campana, sección del anillo) y de la brida (número y diámetro de pernos, círculo de pernos, cara a cara de válvulas)? | Sí, todos opcionales. Sin el dato, la receta dibuja su proporción en ámbar, como hoy; con el dato, la pieza es la del fabricante. La skill `redes-catalogo` los lee de la ficha |
-| A20 | ¿Se admite **detalle de dibujo sin fuente** (pernos genéricos, barandas, volantes, bisel) en el nivel primer plano, marcado y fuera de cantidades? | Sí, con dos condiciones: marca ámbar visible e interruptor «solo lo que tiene fuente». Sin esto no hay «modelo armado» salvo con el `.glb` del fabricante |
-| A21 | ¿Qué rinde como mínimo aceptable en una integrada: 60 fps con luz, material, contornos, MSAA y cielo, y sombras y oclusión solo con «Alto»? | Sí. Prometer sombras a 60 fps en la integrada sin medirlo sería inventar una cifra |
-| A22 | Cuando el realismo y la **luz del rediseño** (rune-light, D88 h) no caben juntos en una integrada, ¿cuál se apaga? | La luz del rediseño: el realismo del modelo vale más que la sombra de los paneles. En dedicada conviven |
-| A23 | ¿Orden de las familias nuevas: bombeo → llave y medidor → acometidas → componentes de planta → sumidero y caja? | Sí, salvo que la vitrina de alcantarillado (F16-14) necesite antes sumideros y acometidas |
-| A24 | ¿La escena de Blender instancia los tubos por tramo de diseño por omisión, con los tubos reales a petición? | Sí: es lo que la hace navegable a 3 km y viable a 20 000 tramos |
+| D104 (A17) | ¿Se aprueba F24 y entra **antes** del release v1 (F16)? | Sí para las fases 1 y 2 (≈ 20 días): son las que responden a «se ve muy mal». Las fases 3–5 pueden repartirse, pero la vitrina A y la C deberían ser condición de v1 |
+| D105 (A18) | ¿Los modos Rayos X, Corte y Explosión dejan el pintor de CPU y pasan a la GPU? | Sí. El pintor queda solo para `--cpu` y equipos sin adaptador. Es el cambio con más efecto sobre la revisión de lo enterrado |
+| D106 (A19) | ¿Se amplía `redes.catalogo/1` con la geometría de la junta (profundidad de inserción, diámetro exterior de campana, sección del anillo) y de la brida (número y diámetro de pernos, círculo de pernos, cara a cara de válvulas)? | Sí, todos opcionales. Sin el dato, la receta dibuja su proporción en ámbar, como hoy; con el dato, la pieza es la del fabricante. La skill `redes-catalogo` los lee de la ficha |
+| D107 (A20) | ¿Se admite **detalle de dibujo sin fuente** (pernos genéricos, barandas, volantes, bisel) en el nivel primer plano, marcado y fuera de cantidades? | Sí, con dos condiciones: marca ámbar visible e interruptor «solo lo que tiene fuente». Sin esto no hay «modelo armado» salvo con el `.glb` del fabricante |
+| D108 (A21) | ¿Qué rinde como mínimo aceptable en una integrada: 60 fps con luz, material, contornos, MSAA y cielo, y sombras y oclusión solo con «Alto»? | Sí. Prometer sombras a 60 fps en la integrada sin medirlo sería inventar una cifra |
+| D109 (A22) | Cuando el realismo y la **luz del rediseño** (rune-light, D88 h) no caben juntos en una integrada, ¿cuál se apaga? | La luz del rediseño: el realismo del modelo vale más que la sombra de los paneles. En dedicada conviven |
+| D110 (A23) | ¿Orden de las familias nuevas: bombeo → llave y medidor → acometidas → componentes de planta → sumidero y caja? | Sí, salvo que la vitrina de alcantarillado (F16-14) necesite antes sumideros y acometidas |
+| D111 (A24) | ¿La escena de Blender instancia los tubos por tramo de diseño por omisión, con los tubos reales a petición? | Sí: es lo que la hace navegable a 3 km y viable a 20 000 tramos |
 
 ---
 
@@ -451,8 +484,49 @@ se copian al integrar.
 
 - No se adopta FerroUI ni se cambia de framework.
 - No se edita `vendor/rune`; lo que hiciera falta se pide upstream (§2.2) y hoy nada bloquea.
-- No se inventan medidas: lo que no tiene fuente va marcado o no se dibuja (A20).
+- No se inventan medidas: lo que no tiene fuente va marcado o no se dibuja (D107), y no se cuenta
+  (D112).
 - No se añade trazado de rayos, iluminación global ni texturas fotográficas de materiales: el
   salto de percepción viene de luz, sombra, contorno y borde, y cuesta diez veces menos.
 - No se toca el diseño, ni cantidades, ni exportaciones: todo es presentación (D21), salvo los
-  campos nuevos del catálogo (A19) y las recetas nuevas, que siguen el camino de F17 y F20.
+  campos nuevos del catálogo (D106), las recetas nuevas, que siguen el camino de F17 y F20, y el
+  conteo con fuente de pernos, empaques y anillos en la lista de materiales (D112).
+
+---
+
+## 9. Gemelo digital hasta el perno (D112)
+
+Pedido del usuario el 09/12: «la idea es que salga bien el conteo de materiales y que se vea
+realista la app, que sea un gemelo digital, hasta el perno pequeño tenemos que tener capacidad de
+detectar».
+
+- **Contar con fuente o no contar.** Un perno, una tuerca, una arandela, un empaque, una junta o un
+  anillo entra en la lista de materiales (D24) solo si su especificación y su cantidad salen de una
+  fuente: el catálogo del fabricante ampliado (D106), una norma de bridas que traiga el usuario o
+  el plan. Cada línea dice su fuente.
+- **Lo que es solo dibujo** (D107) se ve en ámbar y en la lista de materiales sale como «sin dato»,
+  con cuántas uniones lo tienen: nunca un número inventado.
+- **Detectar** es poder seleccionarlo en la vista, verlo en el inspector con su especificación y su
+  fuente, pedirlo por la CLI (para agentes) y que `validar` diga qué le falta
+  (`pieza_sin_especificacion`).
+- Sigue sin valorar (D3), sin calcular (D4) y sin editar el diseño.
+
+Lo precisan D113–D120 (propuesta de Fable, decididas por el usuario el 09/12):
+
+- **Gemelo del diseño entregado** (D119): sin estado operativo, sensores ni as-built. Una parte tiene
+  tres estados: con fuente (se cuenta), dibujada sin fuente (ámbar y «—»), con dato y sin dibujar
+  (se cuenta igual: contar no depende de dibujar).
+- **La tornillería es de la unión** (D113): dos bocas bridadas conectadas son un juego y se cuentan
+  una vez; las piezas dejan de declarar sus pernos (hoy contaría doble).
+- **Partes, no objetos** (D114): pernos, tuercas, arandelas, juntas, anillos, abrazaderas y anclajes
+  son partes del `.glb` y del despiece con identidad `<código>/<parte>/<índice>`; ningún `Comando`
+  nuevo. Una observación se ancla al objeto y cita la parte; no hay aprobación por perno (D115).
+- **Norma de bridas por archivo** (D116): un catálogo que trae el usuario, nunca una tabla incrustada.
+- **Caras que no cuadran** (D117): DN o taladrado distinto en una unión → discrepancia y «—».
+- **Dibujar cerca, contar siempre** (D118): pernos solo a menos de 15 m, una malla por (diámetro,
+  largo) e instancias; la lista sale del despiece, nunca de la GPU.
+- **Modelo del fabricante con tornillería fusionada** (D120): se acepta con `redes_piezas`; se
+  cuenta, pero no se selecciona perno a perno.
+
+Tickets: fase 6 (F24-25a, F24-25b, F24-25c, F24-27, F24-28, F24-29) en §6, con sus riesgos; vitrina E
+en §6.1.
