@@ -366,6 +366,38 @@ huella de un manifiesto) avisa `W_BIB_INDICE_DESACTUALIZADO` y Redes recorre la 
 igual de correcto). Meta medida en F25-23: 5 000 elementos, `lista` < 200 ms con índice, resolver un
 nivel 3 de 10⁵ instancias < 300 ms.
 
+### 6.5 Lo que fija F25-03 (`library_layers`)
+
+- `LibraryRoots` lo arma la CLI (`crates/redes-cli/src/layers.rs`): usuario de
+  `REDES_BIBLIOTECA_USUARIO` o `%APPDATA%\Redes\biblioteca`; empresa en `elementos/` de
+  `REDES_BIBLIOTECA`; oficial de `REDES_BIBLIOTECA_OFICIAL` o `biblioteca/` junto al programa.
+  `--sin-oficial` la deja fuera. Decisión menor: `REDES_BIBLIOTECA_OFICIAL` existe porque en el repo
+  la oficial vive en `biblioteca-oficial/`, donde no hay programa (F25-12 y su CI la usan). Una capa
+  cuya carpeta no existe está vacía.
+- La versión `MAYOR.MENOR` se lee sin ceros a la izquierda (`01.0` no es versión) y se compara como
+  número. `@1` da la menor más alta de la mayor 1 en la capa que gana.
+- Referencia: `[capa/]familia/nombre@versión`. `ElementRef::parse` da `None` si está mal formada; el
+  código `E_BIB_REFERENCIA` con su campo es de F25-04.
+- La huella del índice es BLAKE3 de los bytes de `elemento.json` (decisión menor: los bytes y no una
+  forma canónica, para que cualquier edición de una versión publicada se vea). La del árbol fijado
+  es de F25-06.
+- El índice se usa solo si nombra exactamente las carpetas de elementos de la capa; la `ruta` de una
+  entrada debe ser `id/versión`, y la carpeta se arma siempre desde la identidad, nunca desde lo que
+  diga el índice. Con el índice al día, la huella de un manifiesto se comprueba al usarlo (resolver):
+  si cambió, avisa `W_BIB_INDICE_DESACTUALIZADO` y la entrada toma la huella leída. `validar --capa`
+  lee todos los manifiestos y compara el índice entero.
+- `importar --elemento` valida con `check_element` antes de tocar la capa. Luego, con el cerrojo de
+  `indice.json` (el de F20-13), comprueba que la versión no esté publicada, copia (el
+  `elemento.json` el último: una copia cortada no es un elemento) y anota el índice. Si la capa no
+  tenía índice, lo crea recorriéndola. Decisión menor: reimportar la misma versión con los mismos
+  archivos no es error (`ya_estaba`); con otro contenido es `E_BIB_VERSION_PUBLICADA`. Solo se
+  comparan los archivos que trae la entrega.
+- `lista` lista elementos solo con `--capa`, `--nivel`, `--versiones` o `--sin-oficial`; sin ellas
+  sigue listando las piezas del proyecto o de la compartida (decisión menor, para no cambiar lo que
+  ya usan los agentes). `--familia` de §11 no entra en F25-03.
+- Queda para después: comparar una menor con la anterior (D140: la menor no altera medidas,
+  conexiones, parámetros ni despiece) y `--estricto` (F25-12).
+
 ## 7. Importación y validación (D131)
 
 `redes biblioteca validar --elemento <carpeta>` y `--capa <raíz>` comprueban sin escribir nada;

@@ -8027,6 +8027,102 @@ $mutaciones = @(
         Reemplazo = 'cx + dx,'
         Prueba = "library_element::tests::vertices_far_beyond_any_site_do_not_overflow_the_welder"
         Que = "desbordar el soldador con vertices a 1e30 m (F25-02)"
+    },
+    @{
+        Nombre = "capas-sombra-cercana"
+        Archivo = "crates/redes-core/src/library_layers.rs"
+        Patron = '\.filter\(\|l\| l\.layer < layer\)'
+        Reemplazo = '.filter(|l| l.layer != layer)'
+        Prueba = "library_layers::tests::the_user_shadows_the_official_and_says_so"
+        Que = "dar por sombreada una capa por otra mas lejana (F25-03, D130)"
+    },
+    @{
+        Nombre = "capas-orden-de-cercania"
+        Archivo = "crates/redes-core/src/library_layers.rs"
+        Patron = 'pub const BY_CLOSENESS: \[Layer; 3\] = \[Layer::User, Layer::Company, Layer::Official\];'
+        Reemplazo = 'pub const BY_CLOSENESS: [Layer; 3] = [Layer::Official, Layer::Company, Layer::User];'
+        Prueba = "library_layers::tests::the_user_shadows_the_official_and_says_so"
+        Que = "dar a la oficial sobre la del usuario (F25-03, D130)"
+    },
+    @{
+        Nombre = "capas-apagar-oficial"
+        Archivo = "crates/redes-core/src/library_layers.rs"
+        Patron = 'official: None,'
+        Reemplazo = 'official: self.official.clone(),'
+        Prueba = "library_layers::tests::a_layer_turned_off_takes_no_part"
+        Que = "dejar encendida la oficial con --sin-oficial (F25-03, D142)"
+    },
+    @{
+        Nombre = "version-sin-ceros"
+        Archivo = "crates/redes-core/src/library_layers.rs"
+        Patron = 'let leading_zero = text\.len\(\) > 1 && text\.starts_with\(''0''\);'
+        Reemplazo = 'let leading_zero = false;'
+        Prueba = "library_layers::tests::versions_are_major_minor_compared_as_numbers"
+        Que = "leer 01.0 como la version 1.0 (F25-03, D140)"
+    },
+    @{
+        Nombre = "version-mayor-la-mas-alta"
+        Archivo = "crates/redes-core/src/library_layers/index.rs"
+        Patron = '\.next_back\(\)'
+        Reemplazo = '.next()'
+        Prueba = "library_layers::tests::an_exact_version_is_exact_and_a_major_takes_its_highest_minor"
+        Que = "dar la menor mas baja de una mayor (F25-03, D140)"
+    },
+    @{
+        Nombre = "indice-huella-al-usar"
+        Archivo = "crates/redes-core/src/library_layers/index.rs"
+        Patron = 'if actual == entry\.fingerprint \{'
+        Reemplazo = 'if true {'
+        Prueba = "library_layers::tests::a_manifest_edited_under_its_index_is_caught_when_used"
+        Que = "no ver un manifiesto editado bajo un indice al dia (F25-03)"
+    },
+    @{
+        Nombre = "indice-cuadra-con-carpetas"
+        Archivo = "crates/redes-core/src/library_layers/index.rs"
+        Patron = 'if &named == folders \{'
+        Reemplazo = 'if true {'
+        Prueba = "library_layers::tests::a_stale_index_warns_and_gives_the_same_answer"
+        Que = "fiarse de un indice que no cuadra con las carpetas (F25-03)"
+    },
+    @{
+        Nombre = "indice-ruta-de-su-carpeta"
+        Archivo = "crates/redes-core/src/library_layers/index.rs"
+        Patron = 'Some\(key\) if entry\.path == expected =>'
+        Reemplazo = 'Some(key) =>'
+        Prueba = "library_layers::tests::an_index_that_names_a_folder_out_of_its_place_is_not_trusted"
+        Que = "fiarse de un indice cuya ruta no es la de su carpeta (F25-03)"
+    },
+    @{
+        Nombre = "indice-en-orden"
+        Archivo = "crates/redes-core/src/library_layers/index.rs"
+        Patron = 'key\(a\)\.cmp\(&key\(b\)\)'
+        Reemplazo = 'std::cmp::Ordering::Equal'
+        Prueba = "library_layers::tests::the_index_is_written_in_order_and_says_its_schema"
+        Que = "escribir el indice en el orden en que llega (F25-03)"
+    },
+    @{
+        Nombre = "importar-valida-antes"
+        Archivo = "crates/redes-core/src/library_layers/import.rs"
+        Patron = '\.filter\(\|_\| imported\.check\.errors\.is_empty\(\)\)'
+        Reemplazo = ''
+        Prueba = "library_layers::tests::a_refused_element_leaves_the_layer_as_it_was"
+        Que = "copiar a la capa un elemento rechazado (F25-03)"
+    },
+    @{
+        Nombre = "importar-version-publicada"
+        Archivo = "crates/redes-core/src/library_layers/import.rs"
+        Patron = '\.is_none_or\(\|there\| &there != bytes\)'
+        Reemplazo = '.is_none_or(|_| false)'
+        Prueba = "library_layers::tests::a_published_version_is_never_touched"
+        Que = "pisar una version publicada con otro contenido (F25-03, D140)"
+    },
+    @{
+        Nombre = "importar-manifiesto-al-final"
+        Archivo = "crates/redes-core/src/library_layers/import.rs"
+        Patron = 'files\.sort_by_key\(\|\(relative, _\)\| relative\.as_path\(\) == Path::new\(MANIFEST_FILE\)\);'
+        Reemplazo = ''
+        Prueba = "library_layers::tests::importing_copies_a_valid_element_and_indexes_it"
+        Que = "copiar el elemento.json antes que su modelo (F25-03)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

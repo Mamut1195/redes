@@ -267,6 +267,17 @@ pub mod biblioteca {
         ELEMENT_SCHEMA, ElementCheck, ElementError, ElementWarning, MANIFEST_FILE, WARNING_CODES,
         check_element, triangle_cap,
     };
+    pub use crate::library_layers::{
+        COMPANY_ELEMENTS_DIR, ElementRef, INDEX_FILE, INDEX_SCHEMA, Imported, IndexEntry,
+        IndexState, Layer, LayerCheck, LayerIndex, LayerWarning, Library, LibraryRoots,
+        OFFICIAL_LIBRARY_ENV, OFFICIAL_PACKAGE_DIR, Resolution, Resolved, USER_LIBRARY_ENV,
+        Version, VersionRequest, check_layer, company_library_root, import_element,
+        official_library_root, user_library_root, write_index,
+    };
+    pub use crate::library_layers::{
+        SHADOWED_WARNING, STALE_INDEX_WARNING, UNREADABLE_ELEMENT_WARNING,
+        WARNING_CODES as LAYER_WARNING_CODES,
+    };
     pub use crate::shared_cleanup::{
         Leftover, SharedSurvey, UnusedPiece, clean_shared, survey_shared,
     };

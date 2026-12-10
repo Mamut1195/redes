@@ -27,6 +27,7 @@ mod exportar_blender;
 mod exportar_ifc;
 mod ficha;
 mod hornear;
+mod layers;
 mod limpiar;
 mod observaciones;
 mod perfil;
@@ -454,18 +455,45 @@ enum BibliotecaCmd {
     /// manifiesto, identidad de la carpeta, ficha, conexiones, despiece contra su .glb y
     /// triángulos. No escribe nada; los errores `E_BIB_*` lo rechazan y los avisos lo dejan
     /// entrar con el motivo.
+    ///
+    /// Con `--capa <raíz>` valida cada elemento de una capa y su `indice.json` (F25-03, docs/28
+    /// §6.4); con `--indexar`, si ningún elemento queda rechazado, escribe el índice.
     Validar {
         /// Carpeta del elemento: `<familia>/<nombre>/<MAYOR.MENOR>/` con su `elemento.json`.
+        #[arg(long, required_unless_present = "capa", conflicts_with = "capa")]
+        elemento: Option<PathBuf>,
+        /// Raíz de una capa: sus elementos en `<familia>/<nombre>/<MAYOR.MENOR>/`.
         #[arg(long)]
-        elemento: PathBuf,
+        capa: Option<PathBuf>,
+        /// Escribe `indice.json` en la capa (redes.biblioteca.indice/1) si ningún elemento queda
+        /// rechazado.
+        #[arg(long, requires = "capa")]
+        indexar: bool,
     },
     /// Importa un .glb: lo normaliza (base en 0, centrado, escala) y lo anota en el manifiesto.
+    ///
+    /// Con `--elemento <carpeta> --capa usuario|empresa` valida un elemento de
+    /// `redes.biblioteca/1` y, si nada lo rechaza, lo copia a la capa y lo anota en su índice
+    /// (F25-03, docs/28 §7); si lo rechaza, la capa queda como estaba. Una versión publicada no
+    /// se toca (D140).
     Importar {
-        #[arg(long)]
-        glb: PathBuf,
+        #[arg(
+            long,
+            required_unless_present = "elemento",
+            conflicts_with = "elemento"
+        )]
+        glb: Option<PathBuf>,
+        /// Carpeta del elemento: `<familia>/<nombre>/<MAYOR.MENOR>/` con su `elemento.json`.
+        #[arg(long, requires = "capa")]
+        elemento: Option<PathBuf>,
+        /// Capa a la que se copia el elemento: la de usuario (`$REDES_BIBLIOTECA_USUARIO` o
+        /// `%APPDATA%\Redes\biblioteca`) o la de empresa (`$REDES_BIBLIOTECA/elementos`). La
+        /// oficial solo crece por aportación revisada.
+        #[arg(long, value_enum, requires = "elemento")]
+        capa: Option<layers::WritableLayer>,
         /// Familia a la que pertenece la pieza (`agua.valvula`, `saneamiento.pozo`…).
-        #[arg(long)]
-        familia: String,
+        #[arg(long, required_unless_present = "elemento")]
+        familia: Option<String>,
         #[arg(long)]
         subtipo: Option<String>,
         #[arg(long)]
@@ -524,6 +552,10 @@ enum BibliotecaCmd {
         borrar: bool,
     },
     /// Lista las piezas de la biblioteca del proyecto, o de la compartida entre proyectos.
+    ///
+    /// Con `--capa`, `--nivel`, `--versiones` o `--sin-oficial` lista los elementos de las capas
+    /// encendidas (F25-03, docs/28 §6): capa, versión, nivel, huella y la capa más cercana que lo
+    /// sombrea, si alguna.
     Lista {
         #[arg(long)]
         carpeta: Option<PathBuf>,
@@ -531,6 +563,18 @@ enum BibliotecaCmd {
         /// por defecto).
         #[arg(long, conflicts_with = "carpeta")]
         compartida: bool,
+        /// Capa de la que se listan elementos; `todas` las encendidas.
+        #[arg(long, value_enum, conflicts_with_all = ["carpeta", "compartida"])]
+        capa: Option<layers::ShownLayer>,
+        /// Solo los elementos de ese nivel (0 pieza base, 1 equipo, 2 sala, 3 instalación).
+        #[arg(long, conflicts_with_all = ["carpeta", "compartida"])]
+        nivel: Option<u8>,
+        /// Todas las versiones de cada elemento, no solo la más alta.
+        #[arg(long, conflicts_with_all = ["carpeta", "compartida"])]
+        versiones: bool,
+        /// Apaga la capa oficial en esta orden (nunca en el proyecto; D142).
+        #[arg(long, conflicts_with_all = ["carpeta", "compartida"])]
+        sin_oficial: bool,
     },
     /// Asigna un modelo de la biblioteca a unos nodos (por código) o a los de una familia y
     /// les pasa sus medidas.
@@ -1042,8 +1086,13 @@ fn biblioteca(cmd: &BibliotecaCmd, dry: bool) -> Envelope {
             dry,
         }),
         BibliotecaCmd::Importar {
-            glb,
-            familia,
+            elemento: Some(folder),
+            capa: Some(layer),
+            ..
+        } => layers::import(folder, *layer),
+        BibliotecaCmd::Importar {
+            glb: Some(glb),
+            familia: Some(familia),
             subtipo,
             dn,
             escala,
@@ -1051,6 +1100,7 @@ fn biblioteca(cmd: &BibliotecaCmd, dry: bool) -> Envelope {
             nombre,
             licencia,
             autor,
+            ..
         } => biblioteca_importar(
             glb,
             familia,
@@ -1080,60 +1130,51 @@ fn biblioteca(cmd: &BibliotecaCmd, dry: bool) -> Envelope {
                 "biblioteca aplicar necesita un proyecto: use -p <archivo.redes>",
             )],
         ),
+        BibliotecaCmd::Importar { .. } => Envelope::fail(
+            "biblioteca.importar",
+            vec![Diagnostic::new(
+                "E_ARG_MISSING",
+                Severity::Error,
+                "biblioteca importar pide --glb con --familia, o --elemento con --capa",
+            )],
+        ),
+        BibliotecaCmd::Lista {
+            capa,
+            nivel,
+            versiones,
+            sin_oficial,
+            ..
+        } if capa.is_some() || nivel.is_some() || *versiones || *sin_oficial => {
+            layers::list(&layers::ListRequest {
+                layer: capa.unwrap_or(layers::ShownLayer::Todas),
+                level: *nivel,
+                versions: *versiones,
+                without_official: *sin_oficial,
+            })
+        }
         BibliotecaCmd::Lista {
             carpeta,
             compartida,
-        } => {
-            let shared = redes_core::api::biblioteca::library_root(std::env::var_os(
-                redes_core::api::biblioteca::SHARED_LIBRARY_ENV,
-            ));
-            let dir = match (compartida, shared) {
-                (true, Some(dir)) => dir,
-                (true, None) => {
-                    return io_error(
-                        "biblioteca.lista",
-                        &redes_err!(
-                            IoNotFound,
-                            "no se indicó ninguna biblioteca compartida (no hay carpeta por defecto); indíquela con $REDES_BIBLIOTECA"
-                        ),
-                    );
-                }
-                (false, _) => carpeta.clone().unwrap_or_else(|| PathBuf::from(".")),
-            };
-            let ruta = dir.join("biblioteca.json");
-            let listed = redes_core::api::biblioteca::Biblioteca::cargar(&ruta).and_then(|b| {
-                let piezas = b
-                    .piezas
-                    .iter()
-                    .map(listed_piece)
-                    .collect::<Result<Vec<_>, _>>()?;
-                Ok((b, piezas))
-            });
-            match listed {
-                Ok((b, piezas)) => {
-                    let sin_licencia = b
-                        .piezas
-                        .iter()
-                        .filter(|x| x.licencia.as_deref().unwrap_or("").trim().is_empty())
-                        .count();
-                    Envelope::ok("biblioteca.lista").with_data(json!({
-                        "carpeta": dir.display().to_string(),
-                        "compartida": compartida,
-                        "manifiesto": ruta.display().to_string(),
-                        "piezas": piezas,
-                        "sin_licencia": sin_licencia,
-                        "aviso_licencias": if sin_licencia > 0 {
-                            format!("{sin_licencia} piezas no declaran licencia: anótela al importar con --licencia")
-                        } else {
-                            String::new()
-                        },
-                    }))
-                }
-                Err(e) => io_error("biblioteca.lista", &e),
-            }
-        }
+            ..
+        } => list_pieces(carpeta.as_deref(), *compartida),
         BibliotecaCmd::Revisar { glb, familia } => biblioteca_revisar(glb, familia.as_deref()),
-        BibliotecaCmd::Validar { elemento } => element_check::validate(elemento),
+        BibliotecaCmd::Validar {
+            capa: Some(root),
+            indexar,
+            ..
+        } => layers::validate_layer(root, *indexar),
+        BibliotecaCmd::Validar {
+            elemento: Some(folder),
+            ..
+        } => element_check::validate(folder),
+        BibliotecaCmd::Validar { .. } => Envelope::fail(
+            element_check::CMD,
+            vec![Diagnostic::new(
+                "E_ARG_MISSING",
+                Severity::Error,
+                "biblioteca validar pide --elemento <carpeta> o --capa <raíz>",
+            )],
+        ),
         BibliotecaCmd::Cantidades {
             glb,
             densidad,
@@ -1142,6 +1183,57 @@ fn biblioteca(cmd: &BibliotecaCmd, dry: bool) -> Envelope {
             let density = densidad.zip(fuente_densidad.clone());
             biblioteca_cantidades(glb, density)
         }
+    }
+}
+
+/// `biblioteca lista` of the pieces of the project's library, or of the shared one (F20-13).
+fn list_pieces(carpeta: Option<&Path>, compartida: bool) -> Envelope {
+    let shared = redes_core::api::biblioteca::library_root(std::env::var_os(
+        redes_core::api::biblioteca::SHARED_LIBRARY_ENV,
+    ));
+    let dir = match (compartida, shared) {
+        (true, Some(dir)) => dir,
+        (true, None) => {
+            return io_error(
+                "biblioteca.lista",
+                &redes_err!(
+                    IoNotFound,
+                    "no se indicó ninguna biblioteca compartida (no hay carpeta por defecto); indíquela con $REDES_BIBLIOTECA"
+                ),
+            );
+        }
+        (false, _) => carpeta.map_or_else(|| PathBuf::from("."), Path::to_path_buf),
+    };
+    let ruta = dir.join("biblioteca.json");
+    let listed = redes_core::api::biblioteca::Biblioteca::cargar(&ruta).and_then(|b| {
+        let piezas = b
+            .piezas
+            .iter()
+            .map(listed_piece)
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok((b, piezas))
+    });
+    match listed {
+        Ok((b, piezas)) => {
+            let sin_licencia = b
+                .piezas
+                .iter()
+                .filter(|x| x.licencia.as_deref().unwrap_or("").trim().is_empty())
+                .count();
+            Envelope::ok("biblioteca.lista").with_data(json!({
+                "carpeta": dir.display().to_string(),
+                "compartida": compartida,
+                "manifiesto": ruta.display().to_string(),
+                "piezas": piezas,
+                "sin_licencia": sin_licencia,
+                "aviso_licencias": if sin_licencia > 0 {
+                    format!("{sin_licencia} piezas no declaran licencia: anótela al importar con --licencia")
+                } else {
+                    String::new()
+                },
+            }))
+        }
+        Err(e) => io_error("biblioteca.lista", &e),
     }
 }
 
@@ -1547,6 +1639,7 @@ fn error_catalogue() -> Vec<(&'static str, &'static str, i32)> {
                 .chain(redes_core::api::importar::WARNING_CODES)
                 .chain(redes_core::api::ortofoto::WARNING_CODES)
                 .chain(redes_core::api::biblioteca::WARNING_CODES)
+                .chain(redes_core::api::biblioteca::LAYER_WARNING_CODES)
                 .copied(),
         )
         .collect()

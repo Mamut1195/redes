@@ -1849,6 +1849,48 @@ el nivel, D143) no cambian la salida. El `biblioteca.json` del proyecto pasa a
   `E_BIB_ELEMENTO_GRANDE`. Eso pasa cuando miles de nodos o primitivas repiten una malla grande.
 - Un `.glb` malformado da error, nunca pánico.
 
+**Capas, versiones e índice (F25-03, D130, D140, D142).** Los elementos viven en tres capas, cada
+una una carpeta de `<familia>/<nombre>/<MAYOR.MENOR>/`:
+
+| Capa | Carpeta | Cómo se indica |
+|---|---|---|
+| `usuario` | `%APPDATA%\Redes\biblioteca` | `$REDES_BIBLIOTECA_USUARIO` la cambia |
+| `empresa` | `elementos\` de la biblioteca compartida | `$REDES_BIBLIOTECA` (la misma de F20-13) |
+| `oficial` | `biblioteca\` junto a `redes.exe` | `$REDES_BIBLIOTECA_OFICIAL` la cambia (en el repo, `biblioteca-oficial\`); `--sin-oficial` la apaga |
+
+```powershell
+redes biblioteca importar --elemento entrega\pernos\hexagonal-iso4017\1.0 --capa usuario
+redes biblioteca lista --capa todas --versiones
+redes biblioteca lista --nivel 1 --sin-oficial
+redes biblioteca validar --capa D:\empresa\elementos --indexar
+```
+
+- `importar --elemento <carpeta> --capa usuario|empresa` valida el elemento como `validar
+  --elemento`. Si nada lo rechaza, lo copia a la capa (el `elemento.json` el último) y lo anota en
+  su `indice.json`. Si lo rechaza, la capa queda como estaba. La oficial no admite `importar`.
+- Una versión publicada no se toca. Importar la misma versión con los mismos archivos no copia nada
+  (`data.ya_estaba: true`); con otro contenido da `E_BIB_VERSION_PUBLICADA` (salida 5): publique
+  otra versión. La versión es `MAYOR.MENOR` y se compara como número (`1.10` va después de `1.9`).
+- Dos `importar` a la misma capa a la vez se turnan con el cerrojo del índice (`indice.json.lock`):
+  ninguno pierde al otro.
+- `lista` con `--capa oficial|empresa|usuario|todas`, `--nivel`, `--versiones` o `--sin-oficial`
+  lista los elementos de las capas encendidas. Sin `--versiones`, solo la versión más alta de cada
+  uno. Cada fila trae su `referencia` con capa (`usuario/pernos/hexagonal-iso4017@1.0`), nivel,
+  familia, huella y `sombreado_por`: la capa más cercana que tiene la misma versión y gana sobre
+  esta (usuario → empresa → oficial). Sin esas opciones, `lista` sigue listando las piezas del
+  proyecto o de la compartida.
+- Una capa sin carpeta (empresa sin `$REDES_BIBLIOTECA`, usuario sin variable ni `%APPDATA%`) o la
+  oficial pedida con `--sin-oficial` da `E_BIB_CAPA` (salida 2). Una capa cuya carpeta aún no existe
+  está vacía.
+- `validar --capa <raíz>` valida cada elemento de la capa y su índice (`data.indice`: `ausente`,
+  `al_dia` o `desactualizado`), sin escribir. Con `--indexar` escribe `indice.json`
+  (`redes.biblioteca.indice/1`) si ningún elemento queda rechazado. Un `elemento.json` fuera de
+  `<familia>/<nombre>/<MAYOR.MENOR>/` da `E_BIB_ELEMENTO_INVALIDO`.
+- Con un índice al día, `lista` no abre ningún `elemento.json` (`data.capas[].indice: usado`). Uno
+  que no cuadra con las carpetas o no se lee avisa `W_BIB_INDICE_DESACTUALIZADO` y Redes recorre la
+  capa: más lento, mismo resultado. Un `elemento.json` que no se lee al recorrerla avisa
+  `W_BIB_ELEMENTO_ILEGIBLE` y queda fuera.
+
 ### 5.8 Paquete portable (F11, F17-10)
 
 `powershell -File scripts\empaquetar.ps1` (`-SinCompilar` para no recompilar) deja en

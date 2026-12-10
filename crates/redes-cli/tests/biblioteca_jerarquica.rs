@@ -405,3 +405,304 @@ fn an_enormous_manifest_is_not_parsed() {
     assert_eq!(codes(&env), ["E_BIB_ELEMENTO_GRANDE"], "{env}");
     assert_eq!(env["data"]["id"], Value::Null, "{env}");
 }
+
+// F25-03: the layers, their versions and their index. The tests name every layer's folder, so
+// none reads or writes the user's real profile.
+
+/// The binary with the three layers of one test: `oficial/`, `empresa/elementos/` and `usuario/`
+/// under `dir`.
+fn in_layers(args: &[&str], dir: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_redes"));
+    command
+        .args(args)
+        .current_dir(dir)
+        .env("REDES_BIBLIOTECA_OFICIAL", dir.join("oficial"))
+        .env("REDES_BIBLIOTECA", dir.join("empresa"))
+        .env("REDES_BIBLIOTECA_USUARIO", dir.join("usuario"))
+        .env_remove("APPDATA");
+    command
+}
+
+fn run_in_layers(args: &[&str], dir: &Path) -> (i32, Value) {
+    envelope_of(&in_layers(args, dir).output().expect("runs the binary"))
+}
+
+fn envelope_of(out: &std::process::Output) -> (i32, Value) {
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let envelope =
+        serde_json::from_str(&stdout).unwrap_or_else(|e| panic!("not an envelope ({e}): {stdout}"));
+    (out.status.code().unwrap_or(-1), envelope)
+}
+
+/// Copies the element in `from` into `to`.
+fn copy_element(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for file in ["elemento.json", "modelo.glb"] {
+        std::fs::copy(from.join(file), to.join(file)).unwrap();
+    }
+}
+
+/// The bolt at `version`, delivered in `dir/entrega/<version>/pernos/hexagonal-iso4017/<version>`.
+fn delivered_bolt(dir: &Path, version: &str) -> PathBuf {
+    let folder = dir
+        .join("entrega")
+        .join(version)
+        .join("pernos")
+        .join("hexagonal-iso4017")
+        .join(version);
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut manifest = bolt();
+    manifest["version"] = json!(version);
+    std::fs::write(
+        folder.join("elemento.json"),
+        serde_json::to_string_pretty(&manifest).unwrap(),
+    )
+    .unwrap();
+    std::fs::write(
+        folder.join("modelo.glb"),
+        box_glb("perno", [-0.01, -0.01, 0.0], [0.01, 0.01, 0.06]),
+    )
+    .unwrap();
+    folder
+}
+
+fn import_args<'a>(folder: &'a Path, layer: &'a str) -> [&'a str; 6] {
+    [
+        "biblioteca",
+        "importar",
+        "--elemento",
+        folder.to_str().unwrap(),
+        "--capa",
+        layer,
+    ]
+}
+
+fn import(dir: &Path, folder: &Path, layer: &str) -> (i32, Value) {
+    run_in_layers(&import_args(folder, layer), dir)
+}
+
+/// Layer, version and shadowing layer of each element `lista` gives.
+fn listed(env: &Value) -> Vec<(String, String, Value)> {
+    env["data"]["elementos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| {
+            (
+                e["capa"].as_str().unwrap().to_string(),
+                e["version"].as_str().unwrap().to_string(),
+                e["sombreado_por"].clone(),
+            )
+        })
+        .collect()
+}
+
+fn versions_listed(env: &Value) -> Vec<String> {
+    listed(env).into_iter().map(|(_, v, _)| v).collect()
+}
+
+#[test]
+fn importing_an_element_copies_it_into_the_layer_and_indexes_it() {
+    let dir = scratch_dir("capas-importar");
+    let folder = delivered_bolt(&dir, "1.0");
+    let (code, env) = import(&dir, &folder, "usuario");
+    assert_eq!(code, 0, "{env}");
+    assert_eq!(env["command"], "biblioteca.importar", "{env}");
+    assert_eq!(
+        env["data"]["referencia"], "usuario/pernos/hexagonal-iso4017@1.0",
+        "{env}"
+    );
+    let copy = dir
+        .join("usuario")
+        .join("pernos")
+        .join("hexagonal-iso4017")
+        .join("1.0");
+    assert_eq!(
+        std::fs::read(copy.join("modelo.glb")).unwrap(),
+        std::fs::read(folder.join("modelo.glb")).unwrap()
+    );
+    let index: Value =
+        serde_json::from_slice(&std::fs::read(dir.join("usuario").join("indice.json")).unwrap())
+            .unwrap();
+    assert_eq!(index["schema"], "redes.biblioteca.indice/1", "{index}");
+    assert_eq!(
+        index["elementos"][0]["ruta"],
+        "pernos/hexagonal-iso4017/1.0"
+    );
+
+    let (code, env) = run_in_layers(&["biblioteca", "lista", "--capa", "usuario"], &dir);
+    assert_eq!(code, 0, "{env}");
+    assert_eq!(
+        listed(&env),
+        [("usuario".into(), "1.0".into(), Value::Null)]
+    );
+    assert_eq!(env["data"]["capas"][0]["indice"], "usado", "{env}");
+
+    let (code, env) = import(&dir, &folder, "usuario");
+    assert_eq!(code, 0, "the same version again is not an edit: {env}");
+    assert_eq!(env["data"]["ya_estaba"], true, "{env}");
+}
+
+#[test]
+fn a_refused_element_leaves_the_layer_intact() {
+    let dir = scratch_dir("capas-rechazado");
+    let (code, env) = import(&dir, &delivered_bolt(&dir, "1.0"), "usuario");
+    assert_eq!(code, 0, "{env}");
+    let folder = delivered_bolt(&dir, "1.1");
+    std::fs::write(folder.join("instalar.bat"), "echo hola").unwrap();
+    let layer = dir.join("usuario");
+    let before = tree(&layer);
+    let (code, env) = import(&dir, &folder, "usuario");
+    assert_ne!(code, 0, "{env}");
+    assert_eq!(error_code(&env), "E_BIB_ARCHIVO_NO_ADMITIDO", "{env}");
+    assert_eq!(env["data"]["destino"], Value::Null, "{env}");
+    assert_eq!(tree(&layer), before, "a refused element touched the layer");
+
+    let republished = delivered_bolt(&dir.join("otra"), "1.0");
+    let mut manifest = bolt();
+    manifest["autor"] = json!("otro autor");
+    std::fs::write(
+        republished.join("elemento.json"),
+        serde_json::to_string_pretty(&manifest).unwrap(),
+    )
+    .unwrap();
+    let (code, env) = import(&dir, &republished, "usuario");
+    assert_eq!(code, 5, "{env}");
+    assert_eq!(error_code(&env), "E_BIB_VERSION_PUBLICADA", "{env}");
+    assert_eq!(tree(&layer), before, "a published version was touched");
+}
+
+#[test]
+fn the_user_shadows_the_official_and_without_official_it_takes_no_part() {
+    let dir = scratch_dir("capas-sombra");
+    let delivered = delivered_bolt(&dir, "1.0");
+    let official = dir
+        .join("oficial")
+        .join("pernos")
+        .join("hexagonal-iso4017")
+        .join("1.0");
+    copy_element(&delivered, &official);
+    let (code, env) = import(&dir, &delivered, "usuario");
+    assert_eq!(code, 0, "{env}");
+
+    let (code, env) = run_in_layers(&["biblioteca", "lista", "--capa", "todas"], &dir);
+    assert_eq!(code, 0, "{env}");
+    assert_eq!(
+        listed(&env),
+        [
+            ("usuario".into(), "1.0".into(), Value::Null),
+            ("oficial".into(), "1.0".into(), json!("usuario")),
+        ],
+        "{env}"
+    );
+    let (code, env) = run_in_layers(&["biblioteca", "lista", "--sin-oficial"], &dir);
+    assert_eq!(code, 0, "{env}");
+    assert_eq!(
+        listed(&env),
+        [("usuario".into(), "1.0".into(), Value::Null)]
+    );
+    assert_eq!(env["data"]["sin_oficial"], true, "{env}");
+
+    let (code, env) = run_in_layers(
+        &["biblioteca", "lista", "--capa", "oficial", "--sin-oficial"],
+        &dir,
+    );
+    assert_eq!(code, 2, "{env}");
+    assert_eq!(error_code(&env), "E_BIB_CAPA", "{env}");
+}
+
+#[test]
+fn two_imports_at_once_keep_both() {
+    let dir = scratch_dir("capas-a-la-vez");
+    let versions = ["1.0", "1.1", "1.2", "1.3"];
+    let folders: Vec<PathBuf> = versions.iter().map(|v| delivered_bolt(&dir, v)).collect();
+    let children: Vec<_> = folders
+        .iter()
+        .map(|folder| {
+            in_layers(&import_args(folder, "empresa"), &dir)
+                .stdout(std::process::Stdio::piped())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    for child in children {
+        let (code, env) = envelope_of(&child.wait_with_output().unwrap());
+        assert_eq!(code, 0, "{env}");
+    }
+    let (code, env) = run_in_layers(
+        &["biblioteca", "lista", "--capa", "empresa", "--versiones"],
+        &dir,
+    );
+    assert_eq!(code, 0, "{env}");
+    assert_eq!(env["data"]["capas"][1]["indice"], "usado", "{env}");
+    assert_eq!(versions_listed(&env), versions, "{env}");
+    let (_, env) = run_in_layers(&["biblioteca", "lista", "--capa", "empresa"], &dir);
+    assert_eq!(versions_listed(&env), ["1.3"], "the highest only: {env}");
+}
+
+#[test]
+fn a_layer_is_validated_and_indexed_and_a_stale_index_warns() {
+    let dir = scratch_dir("capas-validar");
+    let layer = dir.join("capa");
+    let bolts = layer.join("pernos").join("hexagonal-iso4017");
+    copy_element(&delivered_bolt(&dir, "1.0"), &bolts.join("1.0"));
+    let (code, env) = run_in_layers(&["biblioteca", "validar", "--capa", "capa"], &dir);
+    assert_eq!(code, 0, "{env}");
+    assert_eq!(env["data"]["indice"], "ausente", "{env}");
+    assert_eq!(env["data"]["elementos"][0]["estado"], "valido", "{env}");
+    assert!(
+        !layer.join("indice.json").exists(),
+        "written without --indexar"
+    );
+
+    let indexing = ["biblioteca", "validar", "--capa", "capa", "--indexar"];
+    let (code, env) = run_in_layers(&indexing, &dir);
+    assert_eq!(code, 0, "{env}");
+    assert!(layer.join("indice.json").exists(), "{env}");
+    let (_, env) = run_in_layers(&["biblioteca", "validar", "--capa", "capa"], &dir);
+    assert_eq!(env["data"]["indice"], "al_dia", "{env}");
+
+    copy_element(&delivered_bolt(&dir, "1.1"), &bolts.join("1.1"));
+    let (code, env) = run_in_layers(&["biblioteca", "validar", "--capa", "capa"], &dir);
+    assert_eq!(code, 0, "{env}");
+    assert_eq!(env["data"]["indice"], "desactualizado", "{env}");
+    assert_eq!(codes(&env), ["W_BIB_INDICE_DESACTUALIZADO"], "{env}");
+
+    // A broken element keeps the index from being written.
+    std::fs::write(bolts.join("1.1").join("elemento.json"), "{").unwrap();
+    let before = std::fs::read(layer.join("indice.json")).unwrap();
+    let (code, env) = run_in_layers(&indexing, &dir);
+    assert_ne!(code, 0, "{env}");
+    assert_eq!(env["data"]["indexado"], Value::Null, "{env}");
+    assert_eq!(std::fs::read(layer.join("indice.json")).unwrap(), before);
+}
+
+#[test]
+fn the_company_layer_needs_its_folder() {
+    let dir = scratch_dir("capas-sin-empresa");
+    let folder = delivered_bolt(&dir, "1.0");
+    let out = in_layers(&import_args(&folder, "empresa"), &dir)
+        .env_remove("REDES_BIBLIOTECA")
+        .output()
+        .unwrap();
+    let (code, env) = envelope_of(&out);
+    assert_eq!(code, 2, "{env}");
+    assert_eq!(error_code(&env), "E_BIB_CAPA", "{env}");
+    assert!(!dir.join("empresa").exists());
+}
+
+#[test]
+fn the_schema_publishes_the_codes_of_the_layers() {
+    let (code, env) = run(&["esquema"], &scratch_dir("capas-esquema"));
+    assert_eq!(code, 0, "{env}");
+    let text = env.to_string();
+    for c in [
+        "E_BIB_VERSION_PUBLICADA",
+        "E_BIB_CAPA",
+        "W_ELEMENTO_SOMBREADO",
+        "W_BIB_INDICE_DESACTUALIZADO",
+        "W_BIB_ELEMENTO_ILEGIBLE",
+    ] {
+        assert!(text.contains(c), "{c} missing from esquema");
+    }
+}

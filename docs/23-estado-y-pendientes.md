@@ -819,6 +819,26 @@ Pendientes conocidos de F14 (fase cerrada; no bloquean F17):
 
 ## Cómo retomar
 
+**Traspaso del 10/12 (F25-03 hecho).** La biblioteca ya tiene capas, versiones e índice. Módulo `library_layers` en `redes-core`:
+- `LibraryRoots {official, company, user}` lo da quien llama; el núcleo no lee el entorno. La CLI (`crates/redes-cli/src/layers.rs`) lo arma con `user_library_root`, `company_library_root` y `official_library_root`: `REDES_BIBLIOTECA_USUARIO` o `%APPDATA%\Redes\biblioteca`, `REDES_BIBLIOTECA/elementos`, y `REDES_BIBLIOTECA_OFICIAL` o `biblioteca\` junto al programa. `--sin-oficial` la apaga.
+- `Version` `MAYOR.MENOR` (sin ceros a la izquierda, orden numérico), `VersionRequest` exacta o mayor, `ElementRef` `[capa/]familia/nombre@versión`.
+- `LayerIndex` usa `indice.json` (`redes.biblioteca.indice/1`) solo si nombra exactamente las carpetas; si no, recorre la capa y avisa `W_BIB_INDICE_DESACTUALIZADO`. Tiene mapas por `(id, versión)` y `(familia_redes, subtipo)`. `Library::resolve` busca con capa o por cercanía, avisa `W_ELEMENTO_SOMBREADO` y comprueba la huella del manifiesto al usarlo.
+- `import_element` valida con `check_element` antes de copiar (la capa queda intacta si falla), toma el cerrojo de `indice.json`, rechaza tocar una versión publicada (`E_BIB_VERSION_PUBLICADA`; la misma con los mismos archivos da `ya_estaba`), copia con el `elemento.json` el último y anota el índice.
+- `check_layer` y `write_index` dan `validar --capa [--indexar]`.
+- `MemoryStorage` implementa `Fuentes`: una capa escrita y releída sin disco.
+
+CLI: `biblioteca importar --elemento <carpeta> --capa usuario|empresa`, `biblioteca lista --capa oficial|empresa|usuario|todas --nivel N --versiones --sin-oficial` (sin esas opciones, `lista` sigue como antes) y `biblioteca validar --capa <raíz> [--indexar]`. Códigos nuevos: `E_BIB_VERSION_PUBLICADA` (salida 5), `E_BIB_CAPA` (salida 2), `W_ELEMENTO_SOMBREADO`, `W_BIB_INDICE_DESACTUALIZADO` y `W_BIB_ELEMENTO_ILEGIBLE`.
+
+Pruebas: `library_layers/tests.rs` con `MemoryStorage` (usuario sombrea oficial, capa apagada, índice viejo con el mismo resultado, huella editada, ruta del índice fuera de sitio, mayor y menor, importar, rechazado intacto, versión publicada) y `redes-cli/tests/biblioteca_jerarquica.rs` con el binario real, cuatro `importar` a la vez a la misma capa incluidos. Las pruebas de la CLI fijan las tres variables y quitan `APPDATA`: ninguna toca el perfil real. 12 mutaciones.
+
+Decisiones menores, apuntadas en docs/28 §6.5: `REDES_BIBLIOTECA_OFICIAL`; huella del índice = BLAKE3 de los bytes del manifiesto; reimportar lo mismo no es error; `lista` cambia de modo solo con las opciones nuevas.
+
+Queda:
+- comparar una menor con la anterior (D140);
+- `--estricto` (F25-12);
+- `E_BIB_REFERENCIA` con su campo y la resolución de ensambles (F25-04);
+- el panel Bibliotecas de la app (F25-14).
+
 **Traspaso del 10/12 (F25-02 hecho).** El validador de un elemento ya no se fía del elemento. El puerto `sources::Fuentes` gana `list_files` y `canonical`:
 - `FuentesDisco` recorre la carpeta sin seguir enlaces ni uniones y resuelve con `std::fs::canonicalize`.
 - `FuentesMemoria` admite `with_link` para las pruebas.

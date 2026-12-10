@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::atomic_file::{FileLock, LOCK_TIMEOUT};
 use crate::error::RedesError;
+use crate::sources::{Fuentes, Lectura, ListedFile};
 
 /// A stored file open from its start; it can be kept and read from other threads (the
 /// orthophoto's tiles are read as the views need them).
@@ -220,6 +221,37 @@ impl Storage for MemoryStorage {
 
     fn lock(&self, _target: &Path) -> Result<StorageLock, RedesError> {
         Ok(StorageLock { _file: None })
+    }
+}
+
+/// What is kept in memory is read back as it would be from the disk: a library layer written by
+/// an import and then listed, without the disk (F25-03). Memory has no links.
+impl Fuentes for MemoryStorage {
+    fn abrir(&self, ruta: &Path) -> Result<Box<dyn Lectura + '_>, RedesError> {
+        self.open(ruta)
+            .map(|file| Box::new(file) as Box<dyn Lectura>)
+            .map_err(|e| RedesError::io_at(ruta, &e))
+    }
+
+    fn existe(&self, ruta: &Path) -> bool {
+        self.is_file(ruta)
+    }
+
+    fn list_files(&self, folder: &Path) -> Result<Vec<ListedFile>, RedesError> {
+        Ok(self
+            .held()
+            .iter()
+            .filter(|(path, _)| path.starts_with(folder))
+            .map(|(path, bytes)| ListedFile {
+                path: path.clone(),
+                bytes: bytes.len() as u64,
+                resolved: Some(path.clone()),
+            })
+            .collect())
+    }
+
+    fn canonical(&self, path: &Path) -> Result<PathBuf, RedesError> {
+        Ok(path.to_path_buf())
     }
 }
 

@@ -556,7 +556,7 @@ fn folder_identity(folder: &Path) -> [String; 3] {
     [parts[2].clone(), parts[1].clone(), parts[0].clone()]
 }
 
-fn is_identity_part(text: &str) -> bool {
+pub(crate) fn is_identity_part(text: &str) -> bool {
     !text.is_empty()
         && text.chars().count() <= IDENTITY_PART_MAX_CHARS
         && text
@@ -879,4 +879,4 @@ fn check_triangles(
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

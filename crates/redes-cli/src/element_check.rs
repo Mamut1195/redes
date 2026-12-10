@@ -44,7 +44,7 @@ fn report(check: &ElementCheck, folder: &Path) -> serde_json::Value {
     })
 }
 
-fn diagnostics(check: &ElementCheck) -> Vec<Diagnostic> {
+pub fn diagnostics(check: &ElementCheck) -> Vec<Diagnostic> {
     let file = check.manifest_path.display().to_string();
     let errors = check.errors.iter().map(|e| {
         Diagnostic::new(

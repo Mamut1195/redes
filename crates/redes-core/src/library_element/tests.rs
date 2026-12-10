@@ -8,13 +8,17 @@ type Triangle = [[f64; 3]; 3];
 const STEEL: &str = "acero_8_8_galvanizado";
 
 /// One mesh node of a test `.glb`: its name, its `redes_parte` and its triangles (Z up).
-struct TestObject {
+pub(crate) struct TestObject {
     name: &'static str,
     part: Option<&'static str>,
     triangles: Vec<Triangle>,
 }
 
-fn object(name: &'static str, part: Option<&'static str>, triangles: Vec<Triangle>) -> TestObject {
+pub(crate) fn object(
+    name: &'static str,
+    part: Option<&'static str>,
+    triangles: Vec<Triangle>,
+) -> TestObject {
     TestObject {
         name,
         part,
@@ -22,7 +26,7 @@ fn object(name: &'static str, part: Option<&'static str>, triangles: Vec<Triangl
     }
 }
 
-fn cube(lo: [f64; 3], hi: [f64; 3]) -> Vec<Triangle> {
+pub(crate) fn cube(lo: [f64; 3], hi: [f64; 3]) -> Vec<Triangle> {
     let c = |i: usize| {
         [
             if i & 1 == 0 { lo[0] } else { hi[0] },
@@ -55,7 +59,7 @@ fn strip(n: usize) -> Vec<Triangle> {
 }
 
 /// A `.glb` with one mesh node per object, in glTF's Y-up frame as Blender exports it.
-fn glb(objects: &[TestObject]) -> Vec<u8> {
+pub(crate) fn glb(objects: &[TestObject]) -> Vec<u8> {
     let mut bin: Vec<u8> = Vec::new();
     let (mut nodes, mut meshes, mut accessors, mut views) = (vec![], vec![], vec![], vec![]);
     for (i, o) in objects.iter().enumerate() {
@@ -115,7 +119,7 @@ fn bolt_folder() -> PathBuf {
         .join("1.0")
 }
 
-fn bolt_mesh() -> Vec<TestObject> {
+pub(crate) fn bolt_mesh() -> Vec<TestObject> {
     vec![object(
         "perno",
         Some("perno"),
@@ -124,7 +128,7 @@ fn bolt_mesh() -> Vec<TestObject> {
 }
 
 /// The bolt of docs/28 §5.5, with the 12 triangles of its test mesh.
-fn bolt() -> Value {
+pub(crate) fn bolt() -> Value {
     json!({
         "schema": "redes.biblioteca/1",
         "id": "pernos/hexagonal-iso4017",
