@@ -1275,6 +1275,24 @@ pide 16–22 teselas y las ranuras no se usan (1,07 ms con 91, 1,21 con 256). La
 ruido de la órbita (las teselas siguen llegando 6 por cuadro mientras la cámara gira); la RAM pico
 del proceso sube de 499 a 526 MB. Decisión D93.
 
+### 4.38 Luz por píxel de las piezas y tono (F24-02)
+
+`--banco-terreno gpu --puntos 1000000 --frames 120` (terreno de 1 M de puntos y la red en peine de
+20k tramos, release, 10/12, a batería), dos pasadas alternas por adaptador con el ejecutable de
+`main` (luz por vértice) y el de F24-02 sobre los mismos archivos. «Órbita» es la mediana (p95) de
+la órbita de 120 cuadros; «pase» es el pase 3D solo a 1280 × 800 y a 2560 × 1600 (`luz`, sin la
+luz del rediseño). En ms.
+
+| Adaptador | Órbita antes | Órbita después | Pase 1280 × 800 antes / después | Pase 2560 × 1600 antes / después |
+|---|---|---|---|---|
+| AMD Radeon integrada (Vulkan) | 15,0 (29,1) · 12,9 (24,7) | 16,2 (28,4) · 13,2 (24,6) | 3,67 · 2,41 / 1,64 · 2,25 | 3,20 · 1,98 / 2,54 · 2,16 |
+| NVIDIA RTX 3060 Laptop (Vulkan) | 4,46 (8,40) · 2,94 (3,47) | 3,76 (4,71) · 3,98 (4,87) | 1,11 · 0,74 / 0,68 · 0,80 | 0,89 · 0,95 / 0,88 · 1,05 |
+
+La diferencia entre pasadas es mayor que la que hay entre antes y después: el fragmento nuevo
+(una normalización, un `pow` y el tono) no se nota con la red en cajas de esta vista. La captura
+`--snap` dice lo mismo: primer cuadro 2,26–2,33 s antes y 2,30–2,51 s después en VL-111, PZ-403 e
+iso de la cadena (lo manda la carga, no el pase).
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

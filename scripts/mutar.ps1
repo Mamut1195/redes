@@ -7789,6 +7789,42 @@ $mutaciones = @(
         Destino = "catalogo"
         Prueba = "the_users_flange_standard_gives_dn_150_pn_10_eight_bolts_with_their_reference"
         Que = "importar la norma de bridas borra el catálogo de la línea (F24-25a, D116)"
+    },
+    @{
+        Nombre = "luz-piezas-plana"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'let lit = piece_light\(i\.col, i\.normal, u\.eye\.xyz - i\.world, u\.light\.xyz\);'
+        Reemplazo = 'let lit = i.col;'
+        Prueba = "the_pieces_are_lit_per_pixel_on_the_interpolated_normal"
+        Paquete = "redes-app"
+        Que = "las piezas salen con su color sin luz: arriba y abajo, brida y cuerpo iguales (F24-02)"
+    },
+    @{
+        Nombre = "luz-piezas-sin-sol"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'albedo \* \(ambient \+ SUN \* n_l\)'
+        Reemplazo = 'albedo * (ambient + SUN * 0.7)'
+        Prueba = "the_pieces_are_lit_per_pixel_on_the_interpolated_normal"
+        Paquete = "redes-app"
+        Que = "el sol no depende de la normal: solo queda el hemisferio (F24-02)"
+    },
+    @{
+        Nombre = "luz-piezas-sin-ojo"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'self\.eye = eye_before_exaggeration\(cam\);'
+        Reemplazo = 'let _ = eye_before_exaggeration(cam);'
+        Prueba = "the_pieces_are_lit_per_pixel_on_the_interpolated_normal"
+        Paquete = "redes-app"
+        Que = "el pase no sabe dónde está la cámara: las caras se voltean y se apagan (F24-02)"
+    },
+    @{
+        Nombre = "tono-rodilla-baja"
+        Archivo = "crates/redes-app/src/gpu3d.rs"
+        Patron = 'const KNEE: f32 = 0\.6;'
+        Reemplazo = 'const KNEE: f32 = 0.2;'
+        Prueba = "the_gpu_pass_shows_the_colours_of_the_painter"
+        Paquete = "redes-app"
+        Que = "el tono comprime los colores medios y el terreno deja de verse como en el pintor (F24-02)"
     }
 )
 

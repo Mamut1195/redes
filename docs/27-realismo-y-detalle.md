@@ -58,6 +58,11 @@ vial, la tapa del pozo y las cámaras de captación (F24-01b).
    78 % de luz ambiente: entre la cara más iluminada y la más oscura hay un 28 % de diferencia.
    Sin especular, sin sombra arrojada, sin oclusión. Una campana que sobresale un 10–15 % del
    radio del tubo, del mismo color que el tubo, no produce ningún borde visible.
+   **Hecho en F24-02 (10/12):** luz por píxel con la normal interpolada, hemisferio cielo/suelo,
+   el sol del terreno y brillo Blinn-Phong, y un tono con rodilla en 0,6 (R1 y R8; docs/16
+   §F24-02). En VL-111 a 2 m el tubo se oscurece hacia abajo y la brida se separa del cuerpo; en
+   PZ-403 la losa, el cono y el cuerpo tienen cada uno su tono (`out\f24-02\`). Sin coste
+   medible (docs/21 §4.38).
 2. **El material se pierde al cargar.** Las recetas solo escriben color base (`build_pipe.py`,
    `material()`: `Base Color`, sin metal ni rugosidad); el lector toma `baseColorFactor` y lo
    convierte en color por vértice (`biblioteca.rs`, `color_base_del_material`); el vértice del

@@ -57,6 +57,8 @@ struct U {
     // Widths in pixels of the index and intermediate lines, then their opacities.
     contour_style: vec4<f32>,
     contour_colour: vec4<f32>,
+    // xyz = the camera's eye in the pass's metres, before the vertical exaggeration.
+    eye: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> u: U;
 // `works_window::WorksMask`: the signed distance to the works' outline in plan, one byte per cell
@@ -77,6 +79,8 @@ struct In {
 struct Out {
     @builtin(position) clip: vec4<f32>,
     @location(0) col: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) world: vec3<f32>,
 };
 
 fn rotate_z(v: vec3<f32>, r: vec2<f32>) -> vec3<f32> {
@@ -91,11 +95,51 @@ fn tilt_y(v: vec3<f32>, p: vec2<f32>) -> vec3<f32> {
 fn vs(i: In) -> Out {
     var o: Out;
     let world = rotate_z(tilt_y(i.pos * i.scale, i.pitch), i.rotation) + i.offset;
-    let normal = rotate_z(tilt_y(i.nrm / i.scale, i.pitch), i.rotation);
     o.clip = u.vp * vec4<f32>(world, 1.0);
-    let l = abs(dot(normalize(normal), normalize(u.light.xyz)));
-    o.col = i.col * (0.78 + 0.30 * l);
+    o.col = i.col;
+    o.normal = rotate_z(tilt_y(i.nrm / i.scale, i.pitch), i.rotation);
+    o.world = world;
     return o;
+}
+
+// The pieces' light (F24-02, R1), per pixel on the interpolated normal: lit per vertex with
+// `0.78 + 0.30·|n·l|`, the top and the underside of a piece, or a flange and its body, came out
+// within 28 % of each other. A sky above and the ground's bounce below, the sun (the terrain's
+// own) and a Blinn-Phong highlight. Linear colours, before the tone.
+const SKY: vec3<f32> = vec3<f32>(0.50, 0.54, 0.60);
+const BOUNCE: vec3<f32> = vec3<f32>(0.30, 0.27, 0.23);
+const SUN: vec3<f32> = vec3<f32>(0.66, 0.64, 0.60);
+const SHININESS: f32 = 48.0;
+const HIGHLIGHT: f32 = 0.25;
+
+fn piece_light(albedo: vec3<f32>, normal: vec3<f32>, to_eye: vec3<f32>, sun: vec3<f32>) -> vec3<f32> {
+    let v = normalize(to_eye);
+    let m = length(normal);
+    // Two-sided: the inside of an open pipe end faces the eye too.
+    var n = select(v, normal / max(m, 1e-12), m > 1e-12);
+    n = select(n, -n, dot(n, v) < 0.0);
+    let l = normalize(sun);
+    let ambient = mix(BOUNCE, SKY, 0.5 + 0.5 * n.z);
+    let n_l = max(dot(n, l), 0.0);
+    let h = normalize(l + v);
+    let highlight = select(0.0, HIGHLIGHT * pow(max(dot(n, h), 0.0), SHININESS), n_l > 0.0);
+    return albedo * (ambient + SUN * n_l) + SUN * highlight;
+}
+
+// The tone (R8): the identity up to the knee, so a colour as designed stays the colour the painter
+// and the legend give; above it a Reinhard shoulder on the brightest channel, the hue kept, so a
+// highlight rolls off towards white instead of clipping one channel first.
+const KNEE: f32 = 0.6;
+
+fn tone(c: vec3<f32>) -> vec3<f32> {
+    let x = max(c, vec3<f32>(0.0));
+    let peak = max(max(x.r, x.g), x.b);
+    if (peak <= KNEE) {
+        return x;
+    }
+    let over = (peak - KNEE) / (1.0 - KNEE);
+    let mapped = KNEE + (1.0 - KNEE) * over / (1.0 + over);
+    return x * (mapped / peak);
 }
 
 struct TerrainIn {
@@ -238,7 +282,7 @@ fn terrain_colour(i: TerrainOut, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
     let alone = base * b * (1.0 - a) + shot.rgb * a;
     let shaded = mix(base, shot.rgb, a) * b;
     let c = select(alone, shaded, photo.look.y > 0.5);
-    return vec4<f32>(to_target(min(c, vec3<f32>(1.0))) + vec3<f32>(dither(i.clip.xy)), 1.0);
+    return vec4<f32>(to_target(tone(c)) + vec3<f32>(dither(i.clip.xy)), 1.0);
 }
 
 @fragment
@@ -304,7 +348,7 @@ fn fs_surface(i: TerrainOut) -> @location(0) vec4<f32> {
     let hs = max(dot(n, u.t_light.xyz), 0.0);
     let lit = u.t_weights.x * (0.7 + 0.3 * clamp(n.z, 0.0, 1.0)) + u.t_weights.y * hs;
     let b = select(u.t_weights.z, lit, u.t_light.w > 0.5);
-    return vec4<f32>(to_target(min(surface.colour.rgb * b, vec3<f32>(1.0))), surface.colour.a);
+    return vec4<f32>(to_target(tone(surface.colour.rgb * b)), surface.colour.a);
 }
 
 // The «Densidad» layer (F21-04): `terrain_quality::SparseMask`, a byte per plan cell, marked
@@ -392,7 +436,8 @@ fn fs_contour(i: ContourOut) -> @location(0) vec4<f32> {
 
 @fragment
 fn fs(i: Out) -> @location(0) vec4<f32> {
-    return vec4<f32>(to_target(i.col), 1.0);
+    let lit = piece_light(i.col, i.normal, u.eye.xyz - i.world, u.light.xyz);
+    return vec4<f32>(to_target(tone(lit)) + vec3<f32>(dither(i.clip.xy)), 1.0);
 }
 "#;
 
@@ -409,6 +454,8 @@ pub struct Geometry {
     /// Matriz vista-proyección en columnas, con la exageración vertical incluida.
     pub view_proj: [f32; 16],
     pub px_per_metre: f32,
+    /// The camera's eye, before the vertical exaggeration: the highlight looks from there.
+    pub eye: [f32; 3],
     /// Sube cada vez que se regenera la escena; el compositor solo la vuelve a subir entonces.
     pub generation: u64,
     /// Tope de bytes de GPU de la escena; el compositor lo baja al límite del dispositivo.
@@ -449,6 +496,7 @@ impl Default for Geometry {
             plan: Arc::default(),
             view_proj: [0.0; 16],
             px_per_metre: 1.0,
+            eye: [0.0; 3],
             generation: 0,
             budget: api::escena::pase3d::GPU_BUDGET,
             terrain: None,
@@ -485,6 +533,7 @@ impl Geometry {
         };
         self.view_proj = cam.matriz(aspect, cam.z_scale as f32);
         self.px_per_metre = api::escena::pase3d::px_per_metre(cam);
+        self.eye = eye_before_exaggeration(cam);
         self.z_scale = cam.z_scale as f32;
         self.focus = Some(Focus {
             point: cam.target,
@@ -644,6 +693,7 @@ impl Geometry {
             upload: (self.generation != uploaded).then(|| Arc::clone(&self.scene)),
             plan: Arc::clone(&self.plan),
             view_proj: self.view_proj,
+            eye: self.eye,
             generation: self.generation,
             terrain: self.terrain.clone(),
             lod_view: self.lod_view.clone(),
@@ -660,6 +710,39 @@ impl Geometry {
             density: self.density.clone(),
         }
     }
+
+    /// Where the pass is seen from and lit by.
+    pub fn view(&self) -> SceneView {
+        SceneView::new(self.view_proj, self.eye, &self.terrain_look)
+    }
+}
+
+/// Where the pass is seen from and lit by (F24-02): the matrix, the eye the highlight looks from
+/// and the sun, the terrain's own so the pieces and the ground are lit alike.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SceneView {
+    pub view_proj: [f32; 16],
+    pub eye: [f32; 3],
+    pub sun: [f32; 3],
+}
+
+impl SceneView {
+    pub fn new(view_proj: [f32; 16], eye: [f32; 3], look: &TerrainLook) -> SceneView {
+        SceneView {
+            view_proj,
+            eye,
+            sun: look.light().map(|c| c as f32),
+        }
+    }
+}
+
+/// The eye in the pass's metres: the matrix stretches heights around the target's, so the eye
+/// it looks from comes back by the inverse stretch.
+fn eye_before_exaggeration(cam: &redes_core::api::escena::Camera) -> [f32; 3] {
+    let [x, y, z] = cam.eye();
+    let k = cam.z_scale.max(1e-3);
+    let base = cam.target[2];
+    [x as f32, y as f32, (base + (z - base) / k) as f32]
 }
 
 /// Lectura de un frame: con el mutex tomado solo se copian la matriz y dos punteros.
@@ -668,6 +751,7 @@ pub struct Snapshot {
     pub upload: Option<Arc<Scene>>,
     pub plan: Arc<DrawPlan>,
     pub view_proj: [f32; 16],
+    pub eye: [f32; 3],
     pub generation: u64,
     pub terrain: Option<Arc<Project>>,
     pub lod_view: Option<LodView>,
@@ -683,6 +767,12 @@ pub struct Snapshot {
     pub contours: Option<Arc<ContourSet>>,
     pub contour_lift: f32,
     pub density: Option<Arc<SparseMask>>,
+}
+
+impl Snapshot {
+    pub fn view(&self) -> SceneView {
+        SceneView::new(self.view_proj, self.eye, &self.terrain_look)
+    }
 }
 
 /// Pixels of height the contour lines rise over the ground at their depth.
@@ -766,9 +856,11 @@ pub struct Compositor3d {
 
 /// Bytes of the shared uniform: matrix, light, exaggeration, the terrain's look, the works window
 /// and the contours.
-const UNIFORM_BYTES: u64 = 96 + 4 * GPU_UNIFORM_FLOATS as u64 + 64;
+const UNIFORM_BYTES: u64 = 96 + 4 * GPU_UNIFORM_FLOATS as u64 + 80;
 /// Where the works window's and the contours' `vec4`s start in the uniform, in floats.
 const WINDOW_SLOT: usize = 24 + GPU_UNIFORM_FLOATS;
+/// Where the eye's `vec4` starts, after the contours'.
+const EYE_SLOT: usize = WINDOW_SLOT + 16;
 
 /// Tope de la escena para un dispositivo cuyo `max_buffer_size` es `limit`.
 ///
@@ -1452,7 +1544,7 @@ impl Compositor<crate::State> for Compositor3d {
             f.encoder,
             scene_target,
             [vx, vy, vw, vh],
-            &snap.view_proj,
+            &snap.view(),
             &snap.plan,
         );
         if lit && self.lit_ui(f, false) {
@@ -1592,7 +1684,7 @@ impl Compositor3d {
         encoder: &mut wgpu::CommandEncoder,
         target: &wgpu::TextureView,
         viewport: [u32; 4],
-        view_proj: &[f32; 16],
+        view: &SceneView,
         plan: &DrawPlan,
     ) {
         let Some(r) = &self.resources else {
@@ -1600,8 +1692,9 @@ impl Compositor3d {
         };
         let [vx, vy, vw, vh] = viewport;
         let mut uniform = [0f32; UNIFORM_BYTES as usize / 4];
-        uniform[..16].copy_from_slice(view_proj);
-        uniform[16..19].copy_from_slice(&[0.45, 0.52, 0.72]);
+        uniform[..16].copy_from_slice(&view.view_proj);
+        uniform[16..19].copy_from_slice(&view.sun);
+        uniform[EYE_SLOT..EYE_SLOT + 3].copy_from_slice(&view.eye);
         let encode = scene_encodes(self.srgb_blend, r.format);
         uniform[19] = if encode { 1.0 } else { 0.0 };
         uniform[20..WINDOW_SLOT].copy_from_slice(&self.terrain_uniform);
@@ -2456,35 +2549,8 @@ mod tests {
         format: wgpu::TextureFormat,
         extras: Extras,
     ) -> Option<Vec<[u8; 4]>> {
-        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-        descriptor.backends = wgpu::Backends::all();
-        descriptor.backend_options.dx12.shader_compiler = wgpu::Dx12Compiler::Fxc;
-        let instance = wgpu::Instance::new(descriptor);
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            force_fallback_adapter: true,
-            ..Default::default()
-        }))
-        .ok()?;
-        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("prueba-sombreado"),
-            required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
-            ..Default::default()
-        }))
-        .ok()?;
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("prueba-sombreado"),
-            size: wgpu::Extent3d {
-                width: SIDE,
-                height: SIDE,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        });
+        let (device, queue) = software_device()?;
+        let texture = square_target(&device, format);
         let view = texture.create_view(&Default::default());
         let contours = extras.contours_m.map(|m| {
             let t = p.terrain.as_ref().expect("a terrain");
@@ -2548,21 +2614,68 @@ mod tests {
         );
         c.prepare_contours(&device, &queue, &geom.take(geom.generation));
         c.prepare_photo(&device, &queue, &geom.take(geom.generation));
-        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("prueba-sombreado-lectura"),
-            size: u64::from(SIDE * SIDE * 4),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
         let mut encoder = device.create_command_encoder(&Default::default());
         c.draw_scene(
             &queue,
             &mut encoder,
             &view,
             [0, 0, SIDE, SIDE],
-            &geom.view_proj,
+            &geom.view(),
             &geom.plan,
         );
+        read_back(&device, &queue, encoder, &texture)
+    }
+
+    /// The software adapter (WARP) and its device; `None` without one.
+    fn software_device() -> Option<(wgpu::Device, wgpu::Queue)> {
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        descriptor.backends = wgpu::Backends::all();
+        descriptor.backend_options.dx12.shader_compiler = wgpu::Dx12Compiler::Fxc;
+        let instance = wgpu::Instance::new(descriptor);
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            force_fallback_adapter: true,
+            ..Default::default()
+        }))
+        .ok()?;
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("prueba-sombreado"),
+            required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
+            ..Default::default()
+        }))
+        .ok()
+    }
+
+    /// A `SIDE` × `SIDE` target to draw into and copy out of.
+    fn square_target(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::Texture {
+        device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("prueba-sombreado"),
+            size: wgpu::Extent3d {
+                width: SIDE,
+                height: SIDE,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        })
+    }
+
+    /// Submits `encoder` with a copy of `texture` and reads its pixels back, row by row.
+    fn read_back(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        mut encoder: wgpu::CommandEncoder,
+        texture: &wgpu::Texture,
+    ) -> Option<Vec<[u8; 4]>> {
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("prueba-sombreado-lectura"),
+            size: u64::from(SIDE * SIDE * 4),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
         encoder.copy_texture_to_buffer(
             texture.as_image_copy(),
             wgpu::TexelCopyBufferInfo {
@@ -2757,6 +2870,124 @@ mod tests {
         .expect("the adapter was there a moment ago");
         let (n, s) = (patch(&flat, 2 * q, q), patch(&flat, 2 * q, 3 * q));
         assert!((n.0 - s.0).abs() < 0.01, "one colour: {n:?} {s:?}");
+    }
+
+    /// A grey strip at 120 m from 40 to 160 m east and from 70 to 130 m north, drawn by the
+    /// pieces' pipeline under `plan_camera`, with the `west` normal on its west edge and the
+    /// `east` one on its east edge; as luminance per pixel. `None` without an adapter.
+    fn render_strip(west: [f32; 3], east: [f32; 3]) -> Option<Vec<f32>> {
+        let (device, queue) = software_device()?;
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let texture = square_target(&device, format);
+        let view = texture.create_view(&Default::default());
+        let mut geom = Geometry::default();
+        geom.set_camera(&plan_camera());
+        let mut c = super::Compositor3d::with_streaming(crate::terrain_gpu::Streaming::Immediate);
+        c.ensure(&device, &queue, (SIDE, SIDE), format);
+        let mut encoder = device.create_command_encoder(&Default::default());
+        let side = [0, 0, SIDE, SIDE];
+        c.draw_scene(&queue, &mut encoder, &view, side, &geom.view(), &geom.plan);
+        let r = c.resources.as_ref()?;
+        let corners = [
+            ([40.0, 70.0, 120.0], west),
+            ([160.0, 70.0, 120.0], east),
+            ([160.0, 130.0, 120.0], east),
+            ([40.0, 130.0, 120.0], west),
+        ];
+        let vertices: Vec<f32> = [0, 1, 2, 0, 2, 3]
+            .into_iter()
+            .flat_map(|k| {
+                let (p, n) = corners[k];
+                [p, n, [0.4, 0.4, 0.4]].into_iter().flatten()
+            })
+            .collect();
+        // Offset, scale, rotation (cos, sin) and pitch (cos, sin): the identity.
+        let instance = [0.0f32, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, 0.0];
+        assert_eq!(vertices.len() * 4, 6 * super::VERTEX_BYTES);
+        assert_eq!(instance.len() * 4, super::INSTANCE_BYTES);
+        let buffer = |bytes: &[u8]| {
+            let b = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("prueba-tira"),
+                size: bytes.len() as u64,
+                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            queue.write_buffer(&b, 0, bytes);
+            b
+        };
+        let (vb, ib) = (
+            buffer(super::bytemap(&vertices)),
+            buffer(super::bytemap(&instance)),
+        );
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("prueba-tira"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &r.depth_view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&r.pipeline);
+            pass.set_bind_group(0, &r.bind, &[]);
+            pass.set_vertex_buffer(0, vb.slice(..));
+            pass.set_vertex_buffer(1, ib.slice(..));
+            pass.draw(0..6, 0..1);
+        }
+        let pixels = read_back(&device, &queue, encoder, &texture)?;
+        Some(pixels.iter().map(|px| luminance(*px)).collect())
+    }
+
+    /// F24-02: the pieces are lit per pixel on the interpolated normal. The strip's edges lean
+    /// either side of the sun by the same angle, so lit per vertex (as before) its middle was the
+    /// mean of its edges; per pixel the middle faces the sun and is the brightest.
+    #[test]
+    fn the_pieces_are_lit_per_pixel_on_the_interpolated_normal() {
+        let sun = redes_core::api::terreno::TerrainLook::default()
+            .light()
+            .map(|c| c as f32);
+        let across = [
+            std::f32::consts::FRAC_1_SQRT_2,
+            std::f32::consts::FRAC_1_SQRT_2,
+            0.0,
+        ];
+        let lean = |sign: f32| -> [f32; 3] {
+            let n: [f32; 3] = std::array::from_fn(|k| sun[k] + sign * 1.5 * across[k]);
+            let len = n.iter().map(|c| c * c).sum::<f32>().sqrt();
+            n.map(|c| c / len)
+        };
+        let Some(lum) = render_strip(lean(1.0), lean(-1.0)) else {
+            eprintln!("sin adaptador por software: prueba omitida");
+            return;
+        };
+        let at = |x: f64| {
+            let s = plan_camera().project([x, 100.0, 120.0]).expect("in view");
+            patch(&lum, s[0] as u32, s[1] as u32).0
+        };
+        let (west, middle, east) = (at(50.0), at(100.0), at(150.0));
+        assert!(
+            middle > west.max(east) + 0.05,
+            "west {west} middle {middle} east {east}"
+        );
+        assert!(
+            (west - east).abs() < 0.02,
+            "the edges lean alike: {west} {east}"
+        );
     }
 
     /// The camera of `render_plan`, to find where a point of the hill lands on the image.

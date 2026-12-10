@@ -832,7 +832,7 @@ fn light_cost(
                     &mut encoder,
                     base,
                     [0, 0, size.0, size.1],
-                    &geom.view_proj,
+                    &geom.view(),
                     &geom.plan,
                 );
             }
@@ -1352,7 +1352,7 @@ impl Gpu {
             &mut encoder,
             &self.target,
             [0, 0, TARGET_SIZE.0, TARGET_SIZE.1],
-            &geom.view_proj,
+            &geom.view(),
             &geom.plan,
         );
         self.queue.submit([encoder.finish()]);

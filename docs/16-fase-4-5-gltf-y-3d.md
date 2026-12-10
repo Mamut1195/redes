@@ -1263,6 +1263,36 @@ encima, luz al final**.
   luz cuelga del centro del halo en la ventana a escala 2) y
   `gpu3d::tests::the_3d_pass_writes_the_lit_frame_linear`.
 
+### F24-02: luz por píxel de las piezas y tono (R1, R8)
+
+- **Antes.** El vértice de las piezas y tubos se iluminaba con `0.78 + 0.30·|n·l|`: por vértice,
+  de dos caras y con 78 % de ambiente. Arriba y abajo de un tubo, o la brida y el cuerpo de una
+  válvula, quedaban a menos de un 28 % uno de otro y el detalle de F17 no se leía.
+- **Ahora** (`gpu3d.rs`, `piece_light`). El vértice pasa al fragmento el color, la normal y la
+  posición; el fragmento normaliza la normal interpolada y suma un hemisferio (cielo `SKY` arriba,
+  rebote del suelo `BOUNCE` abajo, por `n.z`), el sol (`SUN · max(n·l, 0)`) y un brillo
+  Blinn-Phong (`SHININESS` 48, `HIGHLIGHT` 0,25). La cara que da la espalda al ojo se voltea (el
+  interior de una boca abierta se ve). El sol es el del terreno (`TerrainLook::light`, por omisión
+  NO a 45°, y `--luz` lo mueve), así que piezas y suelo se alumbran desde el mismo lado.
+- **Ojo.** El uniforme gana `eye` (16 bytes al final): la cámara en los metros del pase, sin la
+  exageración vertical (`eye_before_exaggeration`: la matriz estira las cotas alrededor de la del
+  objetivo y el ojo vuelve por el estiramiento inverso). `draw_scene` recibe un `SceneView`
+  (matriz, ojo y sol) en vez de la matriz sola.
+- **Tono.** `tone`: identidad hasta la rodilla 0,6 y por encima un hombro de Reinhard sobre el
+  canal más alto, conservando el matiz. Lo usan las piezas, el terreno y las otras superficies en
+  vez del `min(c, 1)`: un color como se diseñó (bajo la rodilla) sigue siendo el del pintor y la
+  leyenda (`the_gpu_pass_shows_the_colours_of_the_painter`), y un brillo se va hacia el blanco sin
+  que un canal se corte primero. Después, la salida sRGB de siempre (`to_target`) y medio nivel de
+  gris de *dither*.
+- **Luz del rediseño.** No cambia: el pase sigue escribiendo valores lineales hasta 1 en el
+  `Rgba16Float` de rune-light (D88 h, D121 b) y sus pruebas siguen igual.
+- **Lo que no cambia.** El pintor de CPU (Rayos X, Corte, Explosión, `--cpu`) conserva su
+  sombreado hasta F24-07 y F24-16.
+- **Prueba.** `gpu3d::tests::the_pieces_are_lit_per_pixel_on_the_interpolated_normal` (WARP): una
+  tira gris cuyos bordes tienen la normal inclinada a uno y otro lado del sol; por vértice su medio
+  era la media de los bordes, por píxel es lo más claro. Cifras en docs/21 §4.38; capturas en
+  `out\f24-02\`.
+
 ## Estado final de las cinco fases
 
 | Fase | Estado |
