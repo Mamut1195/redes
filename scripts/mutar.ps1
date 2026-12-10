@@ -5128,6 +5128,33 @@ $mutaciones = @(
         Que = "capturar con --seleccion sin encuadrar el objeto (F18-22)"
     }
     @{
+        Nombre = "validar-unidad-sin-caja"
+        Archivo = "crates/redes-app/src/review_view.rs"
+        Patron = 'let mut points = Vec::from\(corners\(piece\)\);\r?\n        points\.extend_from_slice\(also\);'
+        Reemplazo = 'let mut points = vec![middle];'
+        Prueba = "the_validar_scene_frames_a_unit_s_whole_piece_in_the_clear"
+        Paquete = "redes-app"
+        Que = "encuadrar en validar el medio de la unidad y no su caja entera (F18-23)"
+    }
+    @{
+        Nombre = "validar-unidad-en-la-tapa"
+        Archivo = "crates/redes-app/src/validacion.rs"
+        Patron = 'shown\.is_some_and\(\|c\| s\.frame_piece_in_the_clear\(&c, ring\.as_slice\(\), shot\.distance_m\)\);'
+        Reemplazo = 'shown.is_some_and(|_| false);'
+        Prueba = "a_node_s_finding_is_framed_by_its_piece_with_the_ring_in_view"
+        Paquete = "redes-app"
+        Que = "encuadrar en validar la cota del hallazgo de una unidad y no su pieza (F18-23)"
+    }
+    @{
+        Nombre = "validar-objeto-en-la-tapa"
+        Archivo = "crates/redes-app/src/validacion.rs"
+        Patron = 'if !s\.frame_piece_in_the_clear\(code, &\[\], shot\.distance_m\) \{'
+        Reemplazo = 'if true {'
+        Prueba = "a_capture_of_an_object_without_findings_still_frames_and_selects_it"
+        Paquete = "redes-app"
+        Que = "encuadrar en validar un objeto sin hallazgos por su cota y no por su pieza (F18-23)"
+    }
+    @{
         Nombre = "revision-fuente-vacia"
         Archivo = "crates/redes-app/src/main.rs"
         Patron = 's\.frame_for_review\(code\);'

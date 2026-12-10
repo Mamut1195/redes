@@ -377,11 +377,31 @@ pub fn escena(s: &mut State, shot: &Shot) {
     if let Some(d) = shot.distance_m {
         s.cam.distance = d;
     }
-    if let Some(at) = s.validacion.marker.as_ref().map(|m| m.at) {
-        let o = s.project.origin;
-        s.look_at_in_the_clear([at.x - o.x, at.y - o.y, at.z]);
+    let o = s.project.origin;
+    let ring = s
+        .validacion
+        .marker
+        .as_ref()
+        .map(|m| [m.at.x - o.x, m.at.y - o.y, m.at.z]);
+    let shown = shot.object.clone().or_else(|| finding_object(s, i));
+    let piece_framed =
+        shown.is_some_and(|c| s.frame_piece_in_the_clear(&c, ring.as_slice(), shot.distance_m));
+    if let (false, Some(ring)) = (piece_framed, ring) {
+        s.look_at_in_the_clear(ring);
     }
     s.rebuild();
+}
+
+/// The first object finding `i` speaks of.
+fn finding_object(s: &State, i: usize) -> Option<String> {
+    s.validacion
+        .informe
+        .as_ref()?
+        .hallazgos
+        .get(i)?
+        .objetos
+        .first()
+        .cloned()
 }
 
 /// Selects the object named by the capture and points the camera at it: a node at the height its
@@ -404,7 +424,9 @@ fn frame_object(s: &mut State, code: &str, shot: &Shot) {
     };
     s.cam.azimuth = shot.azimuth_deg.unwrap_or(azimuth);
     s.cam.elevation = shot.elevation_deg.unwrap_or(elevation);
-    s.look_at_in_the_clear(local);
+    if !s.frame_piece_in_the_clear(code, &[], shot.distance_m) {
+        s.look_at_in_the_clear(local);
+    }
     s.sel = Some(code.to_string());
     s.opts.foco = None;
     s.fitted = true;
@@ -712,6 +734,80 @@ mod tests {
         );
     }
 
+    /// F18-23: `--scene validar --objeto X --seleccion X` of a plant unit framed the height of its
+    /// pipes, and the septic tank with filter, the Imhoff tank and the trickling filter fell under
+    /// the inspector's card and off the view's bottom; every corner of their piece is now in the
+    /// part of the view no panel covers, from the angles the capture asks for and from the scene's
+    /// own, on the launch's canvas and with the profile folded.
+    #[test]
+    fn the_validar_scene_frames_a_unit_s_whole_piece_in_the_clear() {
+        for folded in [false, true] {
+            for code in ["TF-001", "TI-001", "FP-001"] {
+                for angles in [&["--azimut", "210", "--elevacion", "40"][..], &[][..]] {
+                    let mut st = State::open(api::demos::cadena().unwrap(), None, None);
+                    if folded {
+                        st.profile.folded = true;
+                        let canvas = crate::first_canvas(st.ribbon, st.profile.height());
+                        st.viewport = [canvas[2], canvas[3]];
+                    }
+                    let mut capture =
+                        args(&["--scene", "validar", "--objeto", code, "--seleccion", code]);
+                    capture.extend(args(angles));
+                    escena(&mut st, &Shot::from_args(&capture));
+                    crate::snapshot_scenes::select_requested(&mut st, &capture).unwrap();
+                    let clear = crate::view_room::clear_area(st.viewport);
+                    let o = st.project.origin;
+                    let (lo, hi) = st.node_box(code).expect("the unit's piece");
+                    for i in 0..8 {
+                        let pick = |k: usize| if i >> k & 1 == 0 { lo[k] } else { hi[k] };
+                        let corner = P3::new(pick(0) + o.x, pick(1) + o.y, pick(2));
+                        let xy = on_screen(&st.project, &st.cam, corner).expect("in front");
+                        assert!(
+                            crate::view_room::is_clear(xy, clear),
+                            "{code} {angles:?} folded {folded}: corner {corner:?} at {xy:?}, clear {clear:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// F18-23: a node's finding is framed by the node's piece, not by the ring at its pipes'
+    /// height: at the distance the capture asks for, the middle of the piece is in the middle of
+    /// the clear part and the ring is still drawn.
+    #[test]
+    fn a_node_s_finding_is_framed_by_its_piece_with_the_ring_in_view() {
+        let mut st = State::open(api::demos::cadena().unwrap(), None, None);
+        st.apply(redes_core::api::Comando::GuardarReglasValidacion {
+            reglas: redes_core::api::ReglasValidacion {
+                profundidad_max_pozo_m: 0.1,
+                ..Default::default()
+            },
+        })
+        .unwrap();
+        let capture = args(&["--objeto", "PZ-403", "--distancia", "4"]);
+        escena(&mut st, &Shot::from_args(&capture));
+        assert!(st.validacion.chosen.is_some(), "PZ-403 is too deep");
+        assert!(
+            marker_centre(&st).is_some(),
+            "the ring is in the clear part"
+        );
+        let (lo, hi) = st.node_box("PZ-403").expect("the manhole's piece");
+        let o = st.project.origin;
+        let middle = P3::new(
+            (lo[0] + hi[0]) * 0.5 + o.x,
+            (lo[1] + hi[1]) * 0.5 + o.y,
+            (lo[2] + hi[2]) * 0.5,
+        );
+        let [x, y] = on_screen(&st.project, &st.cam, middle).expect("in front");
+        let clear = crate::view_room::clear_area(st.viewport);
+        assert!(
+            (x - (clear[0] + clear[2] * 0.5)).abs() < 0.5
+                && (y - (clear[1] + clear[3] * 0.5)).abs() < 0.5,
+            "the manhole's middle at ({x}, {y}) in {clear:?}"
+        );
+    }
+
     /// F18-16d: in `--scene validar` the ringed object's label went across the ring; it now
     /// starts past the ring's right side, or ends before its left one near the view's edge.
     #[test]
@@ -808,13 +904,19 @@ mod tests {
         assert_eq!(st.sel.as_deref(), Some(n.code.as_str()));
         assert_eq!(st.cam.distance, 3.0);
         assert_eq!((st.cam.azimuth, st.cam.elevation), (40.0, 25.0));
-        let at = P3::new(n.pos.x, n.pos.y, node_height(&st.project, &n));
+        let (lo, hi) = st.node_box(&n.code).expect("a node has a piece");
+        let o = st.project.origin;
+        let at = P3::new(
+            (lo[0] + hi[0]) * 0.5 + o.x,
+            (lo[1] + hi[1]) * 0.5 + o.y,
+            (lo[2] + hi[2]) * 0.5,
+        );
         let [x, y] = on_screen(&st.project, &st.cam, at).expect("in front of the camera");
         let clear = crate::view_room::clear_area(st.viewport);
         assert!(
             (x - (clear[0] + clear[2] * 0.5)).abs() < 0.5
                 && (y - (clear[1] + clear[3] * 0.5)).abs() < 0.5,
-            "the node in the middle of the clear part: ({x}, {y}) in {clear:?}"
+            "the middle of the node's piece in the middle of the clear part: ({x}, {y}) in {clear:?}"
         );
         let before = st.cam.target;
         frame_object(&mut st, "NO-EXISTE", &shot);

@@ -331,6 +331,40 @@ impl State {
         true
     }
 
+    /// Puts the camera, from the azimuth and elevation it has, on the whole piece of node `code`
+    /// (its baked model if it has one, else its parametric piece) and `also`, inside the part of
+    /// the view no panel covers (F18-23: a capture centred on the rim's height left a 6 m unit
+    /// under the inspector's card). With `distance_m`, at that distance with the piece's middle
+    /// in the middle of the clear part. `false` if `code` is not a node of the project.
+    pub(crate) fn frame_piece_in_the_clear(
+        &mut self,
+        code: &str,
+        also: &[[f64; 3]],
+        distance_m: Option<f64>,
+    ) -> bool {
+        let Some(piece) = self.node_box(code) else {
+            return false;
+        };
+        let (lo, hi) = piece;
+        let middle = [0, 1, 2].map(|k| (lo[k] + hi[k]) * 0.5);
+        if let Some(distance) = distance_m {
+            self.cam.distance = distance;
+            self.look_at_in_the_clear(middle);
+            return true;
+        }
+        let mut points = Vec::from(corners(piece));
+        points.extend_from_slice(also);
+        let shot = ReviewShot {
+            points,
+            targets: vec![middle],
+            azimuths_deg: vec![self.cam.azimuth],
+            elevations_deg: vec![self.cam.elevation],
+            legible: Vec::new(),
+        };
+        self.cam.viewport = self.viewport;
+        frame(&mut self.cam, &shot, clear_area(self.viewport))
+    }
+
     pub(crate) fn review_shot(&mut self, code: &str) -> Option<ReviewShot> {
         if self.project.node_by_code(code).is_some() {
             return self.node_shot(code);

@@ -1131,7 +1131,7 @@ y rodea el punto del hallazgo con un **anillo magenta** a la altura del objeto (
 y en la vista GPU: se ve aunque el tubo esté enterrado o dentro de otra pieza; F20-12).
 `--scene validar` captura el primer incumplimiento, a escala real (sin exageración vertical), y lo
 eligen `--objeto TB-01` y `--regla cruce_sin_nodo`; `--vista planta|perfil` (por defecto oblicua)
-pone la cámara encima o al costado del tubo y `--distancia 25` la aleja o acerca (m); `--azimut` y `--elevacion` (grados) giran la cámara alrededor del hallazgo. Lo que dice el hallazgo va en la tarjeta del inspector, no sobre la vista (F18-17). El hallazgo elegido (en la captura o con un clic) encabeza la lista del panel, resaltado. Con
+pone la cámara encima o al costado del tubo y `--distancia 25` la aleja o acerca (m); `--azimut` y `--elevacion` (grados) giran la cámara alrededor del hallazgo. Si lo que se captura es un nodo (el de `--objeto` o el del hallazgo), la cámara encuadra su pieza entera (el modelo horneado si lo tiene, si no la paramétrica) y el anillo dentro de la parte de la vista que no tapan la barra de vidrio ni la tarjeta del inspector, a la distancia justa para que quepa; con `--distancia`, el medio de la pieza va al medio de esa parte (F18-23). Un tramo sigue centrado en el anillo. Lo que dice el hallazgo va en la tarjeta del inspector, no sobre la vista (F18-17). El hallazgo elegido (en la captura o con un clic) encabeza la lista del panel, resaltado. Con
 `--rayos-x` se ve lo enterrado con el pintor, y `--sin-terreno` lo deja ver también en la vista GPU.
 `--distancia`, `--azimut` y `--elevacion` mandan también sobre la cámara de la escena `corte` y
 sobre la vista de revisión de `--seleccion` (RD-I7e, D83 d): la captura se dibuja a la distancia
