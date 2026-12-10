@@ -1836,6 +1836,19 @@ medidos. `data.estado` dice `valido`, `con_avisos` o `invalido`; `data.triangulo
 el nivel, D143) no cambian la salida. El `biblioteca.json` del proyecto pasa a
 `redes.biblioteca.proyecto/1` (D135): uno con el esquema anterior da `E_BIB_SCHEMA` y se regenera.
 
+**Elemento hostil (F25-02).** Un elemento de terceros solo trae datos y validarlo no ejecuta nada:
+- Las rutas de `modelo`, `modelo_simple` y `origen.fuente` quedan dentro de la carpeta del
+  elemento. Una absoluta, con unidad (`C:`), UNC, con `..` o con `:` da `E_BIB_RUTA_FUERA` y no se
+  lee; también un enlace o una unión (junction) que lleve fuera, porque se mira la ruta canónica.
+- Solo se admiten `.json`, `.glb`, `.txt` y `.md`, y en `fuente/` también `.blend`, `.sc` y `.py`.
+  Otro archivo (un `.exe`, un `.bat`, un `.py` fuera de `fuente/`) da `E_BIB_ARCHIVO_NO_ADMITIDO`;
+  un `.py` en `fuente/` es un dato y nunca se ejecuta al validar.
+- `elemento.json` de más de 8 MB, `.glb` de más de 64 MB o carpeta de más de 256 MB dan
+  `E_BIB_ELEMENTO_GRANDE`, y el archivo no se lee entero.
+- Un `.glb` que pida medir más de 2 millones de triángulos, o leer más de 128 MB de accesores, da
+  `E_BIB_ELEMENTO_GRANDE`. Eso pasa cuando miles de nodos o primitivas repiten una malla grande.
+- Un `.glb` malformado da error, nunca pánico.
+
 ### 5.8 Paquete portable (F11, F17-10)
 
 `powershell -File scripts\empaquetar.ps1` (`-SinCompilar` para no recompilar) deja en

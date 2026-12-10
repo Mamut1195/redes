@@ -81,7 +81,12 @@ fn glb(objects: &[TestObject]) -> Vec<u8> {
         "nodes": nodes, "meshes": meshes, "accessors": accessors, "bufferViews": views,
         "buffers": [{"byteLength": bin.len()}],
     });
-    let mut text = serde_json::to_vec(&doc).unwrap();
+    pack_glb(&doc, bin)
+}
+
+/// `doc` and `bin` as the chunks of a `.glb`, whatever they say.
+fn pack_glb(doc: &Value, bin: Vec<u8>) -> Vec<u8> {
+    let mut text = serde_json::to_vec(doc).unwrap();
     while !text.len().is_multiple_of(4) {
         text.push(b' ');
     }
@@ -483,4 +488,435 @@ fn a_folder_without_manifest_or_with_broken_json_is_invalid() {
     let c = check_element(&broken, &folder);
     assert_eq!(error_fields(&c, ErrorCode::LibraryElementInvalid), [""]);
     assert!(c.manifest.is_none());
+}
+
+// F25-02: a hostile element only brings data, stays in its folder and is read within its caps.
+
+fn bolt_sources(manifest: &[u8]) -> FuentesMemoria {
+    let folder = bolt_folder();
+    FuentesMemoria::new()
+        .con(folder.join(MANIFEST_FILE), manifest.to_vec())
+        .con(folder.join("modelo.glb"), glb(&bolt_mesh()))
+}
+
+fn bolt_bytes() -> Vec<u8> {
+    serde_json::to_vec(&bolt()).unwrap()
+}
+
+fn codes_of(c: &ElementCheck) -> Vec<&'static str> {
+    c.errors.iter().map(|e| e.error.code().as_str()).collect()
+}
+
+/// The bolt with `field` (`a` or `a.b`) set to `value`.
+fn bolt_naming(field: &str, value: &str) -> Value {
+    let mut manifest = bolt();
+    let mut slot = &mut manifest;
+    for key in field.split('.') {
+        slot = &mut slot[key];
+    }
+    *slot = json!(value);
+    manifest
+}
+
+#[test]
+fn a_named_path_that_leaves_the_folder_is_refused_and_not_read() {
+    for (field, name, why) in [
+        ("modelo", "../../otro/x.glb", "«..»"),
+        ("modelo", "..\\..\\otro\\x.glb", "«..»"),
+        ("modelo", "sub/../../x.glb", "«..»"),
+        ("modelo", "/otro/x.glb", "absoluta"),
+        ("modelo", "\\otro\\x.glb", "absoluta"),
+        ("modelo", "C:\\otro\\x.glb", "unidad"),
+        ("modelo", "C:x.glb", "unidad"),
+        ("modelo", "\\\\servidor\\recurso\\x.glb", "UNC"),
+        ("modelo", "//servidor/recurso/x.glb", "UNC"),
+        ("modelo", "modelo.glb:flujo", "flujo"),
+        ("modelo", " ", "vacía"),
+        ("modelo_simple", "../simple.glb", "«..»"),
+        ("origen.fuente", "../../../receta.py", "«..»"),
+    ] {
+        let manifest = serde_json::to_vec(&bolt_naming(field, name)).unwrap();
+        let c = check_element(&bolt_sources(&manifest), &bolt_folder());
+        assert_eq!(
+            error_fields(&c, ErrorCode::LibraryPathOutside),
+            [field],
+            "{name}: {:?}",
+            c.errors
+        );
+        assert_eq!(codes_of(&c), ["E_BIB_RUTA_FUERA"], "{name}: {:?}", c.errors);
+        let message = c.errors[0].error.message();
+        assert!(message.contains(why), "{name}: {message}");
+        if field == "modelo" {
+            assert_eq!(c.measured_triangles, None, "{name} was read");
+        }
+    }
+}
+
+#[test]
+fn a_path_down_the_folder_is_inside() {
+    let folder = bolt_folder();
+    let manifest = serde_json::to_vec(&bolt_naming("modelo", "mallas/./perno.glb")).unwrap();
+    let sources = FuentesMemoria::new()
+        .con(folder.join(MANIFEST_FILE), manifest)
+        .con(folder.join("mallas/./perno.glb"), glb(&bolt_mesh()));
+    let c = check_element(&sources, &folder);
+    assert!(c.errors.is_empty(), "{:?}", c.errors);
+    assert_eq!(c.measured_triangles, Some(12));
+}
+
+#[test]
+fn a_link_that_leads_out_of_the_folder_is_refused_and_not_read() {
+    let folder = bolt_folder();
+    let foreign = Path::new("ajeno").join("modelo.glb");
+    let sources = FuentesMemoria::new()
+        .con(folder.join(MANIFEST_FILE), bolt_bytes())
+        .con(&foreign, glb(&bolt_mesh()))
+        .with_link(folder.join("modelo.glb"), &foreign);
+    let c = check_element(&sources, &folder);
+    assert_eq!(
+        error_fields(&c, ErrorCode::LibraryPathOutside),
+        ["", "modelo"]
+    );
+    assert_eq!(codes_of(&c), ["E_BIB_RUTA_FUERA", "E_BIB_RUTA_FUERA"]);
+    assert_eq!(c.measured_triangles, None);
+
+    let through_a_folder = FuentesMemoria::new()
+        .con(
+            folder.join(MANIFEST_FILE),
+            serde_json::to_vec(&bolt_naming("modelo", "mallas/modelo.glb")).unwrap(),
+        )
+        .con(&foreign, glb(&bolt_mesh()))
+        .with_link(folder.join("mallas"), "ajeno");
+    let c = check_element(&through_a_folder, &folder);
+    assert_eq!(
+        error_fields(&c, ErrorCode::LibraryPathOutside),
+        ["", "modelo"]
+    );
+    assert_eq!(c.measured_triangles, None);
+
+    let manifest_out = FuentesMemoria::new()
+        .con(&foreign, bolt_bytes())
+        .with_link(folder.join(MANIFEST_FILE), &foreign);
+    let c = check_element(&manifest_out, &folder);
+    assert_eq!(error_fields(&c, ErrorCode::LibraryPathOutside), ["", ""]);
+    assert!(c.manifest.is_none());
+}
+
+#[test]
+fn a_link_that_stays_in_the_folder_is_only_a_file() {
+    let folder = bolt_folder();
+    let inside = folder.join("mallas").join("perno.glb");
+    let sources = FuentesMemoria::new()
+        .con(folder.join(MANIFEST_FILE), bolt_bytes())
+        .con(&inside, glb(&bolt_mesh()))
+        .with_link(folder.join("modelo.glb"), &inside);
+    let c = check_element(&sources, &folder);
+    assert!(c.errors.is_empty(), "{:?}", c.errors);
+    assert_eq!(c.measured_triangles, Some(12));
+}
+
+#[test]
+fn only_data_files_are_admitted_and_sources_only_in_their_folder() {
+    let folder = bolt_folder();
+    let with = |extra: &[&str]| {
+        let sources = extra.iter().fold(bolt_sources(&bolt_bytes()), |s, name| {
+            s.con(folder.join(name), b"x".to_vec())
+        });
+        check_element(&sources, &folder)
+    };
+    let admitted = with(&[
+        "LEEME.md",
+        "notas.TXT",
+        "otros/datos.json",
+        "fuente/receta.py",
+        "fuente/build/pieza.py",
+        "fuente/modelo.blend",
+        "fuente/valvula.sc",
+        "fuente/parametros.json",
+    ]);
+    assert!(admitted.errors.is_empty(), "{:?}", admitted.errors);
+    for refused in [
+        "instalar.exe",
+        "instalar.bat",
+        "INSTALAR.CMD",
+        "receta.py",
+        "otros/fuente/receta.py",
+        "fuente/instalar.ps1",
+        "fuente/lib.dll",
+        "sin_extension",
+        "texturas/acero.png",
+    ] {
+        let c = with(&[refused]);
+        assert_eq!(
+            codes_of(&c),
+            ["E_BIB_ARCHIVO_NO_ADMITIDO"],
+            "{refused}: {:?}",
+            c.errors
+        );
+        let message = c.errors[0].error.message();
+        assert!(message.contains(refused), "{message}");
+    }
+}
+
+#[test]
+fn validating_never_runs_what_an_element_brings() {
+    for (file, code) in [
+        ("library_element.rs", include_str!("../library_element.rs")),
+        ("folder.rs", include_str!("folder.rs")),
+    ] {
+        for runs in ["std::process", "process::Command", "Command::new", "spawn("] {
+            assert!(!code.contains(runs), "{file} names {runs}");
+        }
+    }
+}
+
+#[test]
+fn the_manifest_is_not_read_past_its_cap() {
+    let folder = bolt_folder();
+    let padded = |len: u64| {
+        let mut bytes = bolt_bytes();
+        bytes.resize(len as usize, b' ');
+        check_element(&bolt_sources(&bytes), &folder)
+    };
+    let at_cap = padded(MAX_MANIFEST_BYTES);
+    assert!(at_cap.errors.is_empty(), "{:?}", at_cap.errors);
+    let over = padded(MAX_MANIFEST_BYTES + 1);
+    assert_eq!(error_fields(&over, ErrorCode::LibraryElementTooLarge), [""]);
+    assert_eq!(codes_of(&over), ["E_BIB_ELEMENTO_GRANDE"]);
+    assert!(over.manifest.is_none());
+}
+
+#[test]
+fn a_deeply_nested_manifest_is_an_error_not_a_stack_overflow() {
+    let depth = 200_000;
+    let mut text = "[".repeat(depth);
+    text.push_str(&"]".repeat(depth));
+    let c = check_element(&bolt_sources(text.as_bytes()), &bolt_folder());
+    assert_eq!(error_fields(&c, ErrorCode::LibraryElementInvalid), [""]);
+}
+
+#[test]
+fn the_model_is_not_read_past_its_cap() {
+    let folder = bolt_folder();
+    let padded = |len: u64| {
+        let mut model = glb(&bolt_mesh());
+        model.resize(len as usize, 0);
+        let sources = FuentesMemoria::new()
+            .con(folder.join(MANIFEST_FILE), bolt_bytes())
+            .con(folder.join("modelo.glb"), model);
+        check_element(&sources, &folder)
+    };
+    let at_cap = padded(MAX_MODEL_BYTES);
+    assert!(at_cap.errors.is_empty(), "{:?}", at_cap.errors);
+    let over = padded(MAX_MODEL_BYTES + 1);
+    assert_eq!(
+        error_fields(&over, ErrorCode::LibraryElementTooLarge),
+        ["modelo"]
+    );
+    assert_eq!(over.measured_triangles, None);
+}
+
+/// Other sources whose listing says the folder weighs `extra` bytes more.
+struct Heavier {
+    inner: FuentesMemoria,
+    extra: u64,
+}
+
+impl Fuentes for Heavier {
+    fn abrir(&self, ruta: &Path) -> Result<Box<dyn crate::sources::Lectura + '_>, RedesError> {
+        self.inner.abrir(ruta)
+    }
+
+    fn existe(&self, ruta: &Path) -> bool {
+        self.inner.existe(ruta)
+    }
+
+    fn list_files(&self, folder: &Path) -> Result<Vec<crate::sources::ListedFile>, RedesError> {
+        let mut files = self.inner.list_files(folder)?;
+        files[0].bytes += self.extra;
+        Ok(files)
+    }
+
+    fn canonical(&self, path: &Path) -> Result<PathBuf, RedesError> {
+        self.inner.canonical(path)
+    }
+}
+
+#[test]
+fn the_folder_is_not_taken_past_its_cap() {
+    let folder = bolt_folder();
+    let inner = bolt_sources(&bolt_bytes());
+    let own: u64 = inner
+        .list_files(&folder)
+        .unwrap()
+        .iter()
+        .map(|f| f.bytes)
+        .sum();
+    let weighing = |total: u64| {
+        let sources = Heavier {
+            inner: inner.clone(),
+            extra: total - own,
+        };
+        check_element(&sources, &folder)
+    };
+    let at_cap = weighing(MAX_FOLDER_BYTES);
+    assert!(at_cap.errors.is_empty(), "{:?}", at_cap.errors);
+    let over = weighing(MAX_FOLDER_BYTES + 1);
+    assert_eq!(error_fields(&over, ErrorCode::LibraryElementTooLarge), [""]);
+}
+
+/// A `.glb` of one mesh with the `n` triangles of [`strip`], drawn by `nodes` nodes and repeated in
+/// `primitives` primitives.
+fn repeated_mesh_glb(n: usize, nodes: usize, primitives: usize) -> Vec<u8> {
+    let bin: Vec<u8> = strip(n)
+        .iter()
+        .flatten()
+        .flat_map(|p| [p[0], p[2], -p[1]].map(|v| (v as f32).to_le_bytes()))
+        .flatten()
+        .collect();
+    let doc = json!({
+        "asset": {"version": "2.0"}, "scenes": [{"nodes": (0..nodes).collect::<Vec<_>>()}],
+        "nodes": vec![json!({"name": "perno", "mesh": 0}); nodes],
+        "meshes": [{"primitives": vec![json!({"attributes": {"POSITION": 0}}); primitives]}],
+        "accessors": [{"bufferView": 0, "componentType": 5126, "count": n * 3, "type": "VEC3"}],
+        "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": bin.len()}],
+        "buffers": [{"byteLength": bin.len()}],
+    });
+    pack_glb(&doc, bin)
+}
+
+#[test]
+fn a_glb_that_repeats_a_mesh_stops_at_its_read_limits() {
+    let limits = crate::biblioteca::MeshReadLimits {
+        accessor_bytes: u64::MAX,
+        triangles: 1_000,
+    };
+    let by_nodes = mesh_objects_within(&repeated_mesh_glb(100, 10_000, 1), limits).unwrap_err();
+    assert_eq!(by_nodes.code(), ErrorCode::LibraryElementTooLarge);
+    assert!(by_nodes.message().contains("1000 triángulos"), "{by_nodes}");
+    let by_primitives = mesh_objects_within(&repeated_mesh_glb(100, 1, 10_000), limits);
+    assert_eq!(
+        by_primitives.unwrap_err().code(),
+        ErrorCode::LibraryElementTooLarge
+    );
+    let at_limit = mesh_objects_within(&repeated_mesh_glb(100, 5, 2), limits).unwrap();
+    assert_eq!(at_limit.iter().map(|o| o.triangles).sum::<usize>(), 1_000);
+    assert_eq!(MESH_READ_LIMITS.triangles, 2_000_000);
+    assert_eq!(MESH_READ_LIMITS.accessor_bytes, 2 * MAX_MODEL_BYTES);
+}
+
+#[test]
+fn a_glb_that_rereads_an_accessor_without_triangles_stops_at_its_bytes() {
+    let n = 30_000;
+    let mut model = repeated_mesh_glb(n, 1, 200);
+    // The last vertex is not a number: every primitive reads the whole accessor and measures none.
+    let last = model.len() - 4;
+    model[last..].copy_from_slice(&f32::NAN.to_le_bytes());
+    let err = mesh_objects_within(&model, MESH_READ_LIMITS).unwrap_err();
+    assert_eq!(err.code(), ErrorCode::LibraryElementTooLarge);
+    assert!(err.message().contains("128 MB de accesores"), "{err}");
+    assert!(mesh_objects_within(&repeated_mesh_glb(n, 1, 2), MESH_READ_LIMITS).is_ok());
+
+    let folder = bolt_folder();
+    let sources = FuentesMemoria::new()
+        .con(folder.join(MANIFEST_FILE), bolt_bytes())
+        .con(folder.join("modelo.glb"), model);
+    let c = check_element(&sources, &folder);
+    assert_eq!(
+        error_fields(&c, ErrorCode::LibraryElementTooLarge),
+        ["modelo"]
+    );
+}
+
+#[test]
+fn a_node_that_lists_itself_a_million_times_is_walked_in_bounded_memory() {
+    let doc = json!({
+        "asset": {"version": "2.0"}, "scenes": [{"nodes": [0]}],
+        "nodes": [{"name": "eco", "children": vec![0; 1_000_000]}],
+    });
+    let objects = crate::biblioteca::mesh_objects(&pack_glb(&doc, Vec::new())).unwrap();
+    assert!(objects.is_empty());
+}
+
+#[test]
+fn vertices_a_huge_matrix_throws_to_infinity_are_not_measured() {
+    let doc = json!({
+        "asset": {"version": "2.0"}, "scenes": [{"nodes": [0]}],
+        "nodes": [{"name": "perno", "mesh": 0, "scale": [1e308, 1e308, 1e308]}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}],
+        "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": 36}],
+    });
+    let bin: Vec<u8> = [1.0f32, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0]
+        .iter()
+        .flat_map(|v| v.to_le_bytes())
+        .collect();
+    let objects = crate::biblioteca::mesh_objects(&pack_glb(&doc, bin)).unwrap();
+    assert_eq!(objects[0].triangles, 0);
+    assert_eq!(objects[0].bounds, None);
+}
+
+#[test]
+fn a_malformed_glb_is_an_error_never_a_panic() {
+    let good = glb(&bolt_mesh());
+    for len in 0..good.len() {
+        let _ = mesh_objects_within(&good[..len], MESH_READ_LIMITS);
+    }
+    let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    for _ in 0..3_000 {
+        let mut bytes = good.clone();
+        for _ in 0..4 {
+            let at = next() as usize % bytes.len();
+            bytes[at] = next() as u8;
+        }
+        let _ = mesh_objects_within(&bytes, MESH_READ_LIMITS);
+    }
+    let accessor = |accessor: Value| {
+        json!({
+            "asset": {"version": "2.0"}, "scenes": [{"nodes": [0, 7, 4_294_967_295u64]}],
+            "nodes": [{"mesh": 0, "children": [99, -1, "x"], "matrix": [1, 2]}],
+            "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
+            "accessors": [accessor.clone(), accessor],
+            "bufferViews": [{"buffer": 0, "byteOffset": u64::MAX, "byteLength": u64::MAX}],
+        })
+    };
+    for hostile in [
+        accessor(
+            json!({"bufferView": 0, "componentType": 5126, "count": u32::MAX, "type": "VEC3"}),
+        ),
+        accessor(
+            json!({"bufferView": 9, "componentType": 5125, "count": u64::MAX, "type": "SCALAR"}),
+        ),
+        accessor(
+            json!({"bufferView": 0, "byteOffset": u64::MAX, "componentType": 5121, "count": 3}),
+        ),
+        json!({"nodes": "x", "meshes": 3, "accessors": null}),
+        json!([]),
+    ] {
+        let bytes = pack_glb(&hostile, vec![0; 64]);
+        let _ = mesh_objects_within(&bytes, MESH_READ_LIMITS);
+        let sources = FuentesMemoria::new()
+            .con(bolt_folder().join(MANIFEST_FILE), bolt_bytes())
+            .con(bolt_folder().join("modelo.glb"), bytes);
+        let c = check_element(&sources, &bolt_folder());
+        assert_eq!(c.state(), "invalido", "{hostile}");
+    }
+}
+
+#[test]
+fn vertices_far_beyond_any_site_do_not_overflow_the_welder() {
+    let far = 1e30;
+    let objects = crate::biblioteca::mesh_objects(&glb(&[object(
+        "perno",
+        Some("perno"),
+        cube([far, far, far], [2.0 * far, 2.0 * far, 2.0 * far]),
+    )]))
+    .unwrap();
+    assert_eq!(objects[0].triangles, 12);
 }

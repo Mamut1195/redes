@@ -7,9 +7,12 @@
 //! only keeps it out of the bill or slows the view is a warning (`W_DESPIECE_*`,
 //! `W_BIB_TRIANGULOS`): it enters with the reason (docs/28 §7).
 //!
-//! Confining the named paths to the folder, the extension whitelist and the size caps are F25-02;
-//! references to other elements (`componentes`, `uniones`) are only read here and resolved from
+//! An element may be hostile (F25-02): the paths it names stay in its folder, it brings only
+//! files of the whitelist, nothing is read past its cap and nothing it brings is run ([`folder`]).
+//! References to other elements (`componentes`, `uniones`) are only read here and resolved from
 //! F25-04 on.
+
+mod folder;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -17,13 +20,16 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::biblioteca::{MeshObject, mesh_objects};
+use crate::biblioteca::{MeshObject, mesh_objects_within};
 use crate::breakdown::Component;
 use crate::error::{ErrorCode, RedesError};
 use crate::family_key::Family;
 use crate::model::Dato;
 use crate::sources::Fuentes;
 use crate::user_piece::{NotCounted, Problem, parts_problems, rows_problems};
+use folder::{ElementFolder, MESH_READ_LIMITS, read_capped};
+
+pub use folder::{MAX_FOLDER_BYTES, MAX_MANIFEST_BYTES, MAX_MODEL_BYTES, SOURCE_FOLDER};
 
 pub const ELEMENT_SCHEMA: &str = "redes.biblioteca/1";
 pub const MANIFEST_FILE: &str = "elemento.json";
@@ -407,14 +413,17 @@ impl<'a> Findings<'a> {
 pub fn check_element(sources: &dyn Fuentes, folder: &Path) -> ElementCheck {
     let manifest_path = folder.join(MANIFEST_FILE);
     let mut found = Findings::new(&manifest_path);
-    let manifest = read_manifest(sources, &mut found);
+    let mut manifest = None;
     let mut measured_triangles = None;
-    if let Some(element) = &manifest {
-        check_fields(element, folder, &mut found);
-        check_named_files(sources, folder, element, &mut found);
-        let objects = model_objects(sources, folder, element, &mut found);
-        check_against_model(element, objects.as_deref(), &mut found);
-        measured_triangles = check_triangles(element, objects.as_deref(), &mut found);
+    if let Some(files) = ElementFolder::survey(sources, folder, &mut found) {
+        manifest = read_manifest(sources, &files, &mut found);
+        if let Some(element) = &manifest {
+            check_fields(element, folder, &mut found);
+            check_named_files(sources, &files, element, &mut found);
+            let objects = model_objects(sources, &files, element, &mut found);
+            check_against_model(element, objects.as_deref(), &mut found);
+            measured_triangles = check_triangles(element, objects.as_deref(), &mut found);
+        }
     }
     let Findings {
         errors, warnings, ..
@@ -428,18 +437,20 @@ pub fn check_element(sources: &dyn Fuentes, folder: &Path) -> ElementCheck {
     }
 }
 
-fn read_manifest(sources: &dyn Fuentes, found: &mut Findings) -> Option<ElementManifest> {
-    let path = found.file.to_path_buf();
+fn read_manifest(
+    sources: &dyn Fuentes,
+    files: &ElementFolder,
+    found: &mut Findings,
+) -> Option<ElementManifest> {
+    let path = files.confine(sources, "", MANIFEST_FILE, found)?;
     if !sources.existe(&path) {
         found.invalid("", format!("la carpeta no trae {MANIFEST_FILE}"));
         return None;
     }
-    let text = match sources.leer_texto(&path) {
-        Ok(text) => text,
-        Err(e) => {
-            found.invalid("", e.message());
-            return None;
-        }
+    let bytes = read_capped(sources, &path, MAX_MANIFEST_BYTES, "", found)?;
+    let Ok(text) = String::from_utf8(bytes) else {
+        found.invalid("", "no es texto UTF-8");
+        return None;
     };
     let raw: Value = match serde_json::from_str(text.trim_start_matches('\u{feff}')) {
         Ok(raw) => raw,
@@ -717,7 +728,7 @@ fn check_connections(connections: &[Connection], found: &mut Findings) {
 /// The files the manifest names besides its model are there.
 fn check_named_files(
     sources: &dyn Fuentes,
-    folder: &Path,
+    files: &ElementFolder,
     element: &ElementManifest,
     found: &mut Findings,
 ) {
@@ -726,7 +737,8 @@ fn check_named_files(
         ("origen.fuente", &element.origin.source),
     ] {
         if let Some(file) = file
-            && !sources.existe(&folder.join(file))
+            && let Some(path) = files.confine(sources, field, file, found)
+            && !sources.existe(&path)
         {
             found.invalid(
                 field,
@@ -740,7 +752,7 @@ fn check_named_files(
 /// assembles others), `None` when it is missing or cannot be read.
 fn model_objects(
     sources: &dyn Fuentes,
-    folder: &Path,
+    files: &ElementFolder,
     element: &ElementManifest,
     found: &mut Findings,
 ) -> Option<Vec<MeshObject>> {
@@ -751,7 +763,7 @@ fn model_objects(
         }
         return Some(Vec::new());
     };
-    let path = folder.join(model);
+    let path = files.confine(sources, "modelo", model, found)?;
     if !sources.existe(&path) {
         found.invalid(
             "modelo",
@@ -759,10 +771,15 @@ fn model_objects(
         );
         return None;
     }
-    match sources.leer(&path).and_then(|bytes| mesh_objects(&bytes)) {
+    let bytes = read_capped(sources, &path, MAX_MODEL_BYTES, "modelo", found)?;
+    match mesh_objects_within(&bytes, MESH_READ_LIMITS) {
         Ok(objects) => Some(objects),
         Err(e) => {
-            found.invalid("modelo", format!("«{model}»: {e}"));
+            let code = match e.code() {
+                ErrorCode::LibraryElementTooLarge => ErrorCode::LibraryElementTooLarge,
+                _ => ErrorCode::LibraryElementInvalid,
+            };
+            found.error(code, "modelo", format!("«{model}»: {e}"));
             None
         }
     }

@@ -819,6 +819,37 @@ Pendientes conocidos de F14 (fase cerrada; no bloquean F17):
 
 ## Cómo retomar
 
+**Traspaso del 10/12 (F25-02 hecho).** El validador de un elemento ya no se fía del elemento. El puerto `sources::Fuentes` gana `list_files` y `canonical`:
+- `FuentesDisco` recorre la carpeta sin seguir enlaces ni uniones y resuelve con `std::fs::canonicalize`.
+- `FuentesMemoria` admite `with_link` para las pruebas.
+- Por omisión los dos métodos dan `E_INTERNO`.
+
+El submódulo `library_element/folder.rs` hace tres cosas:
+- Recorre la carpeta: un enlace que sale da `E_BIB_RUTA_FUERA`, un archivo fuera de la lista blanca da `E_BIB_ARCHIVO_NO_ADMITIDO` y más de 256 MB da `E_BIB_ELEMENTO_GRANDE`.
+- Confina `elemento.json`, `modelo`, `modelo_simple` y `origen.fuente`, por su forma (absoluta, unidad, UNC, `..`, `:`) y por su ruta canónica.
+- Lee el manifiesto (8 MB) y el `.glb` (64 MB) con `take`: nunca entero si pasa del tope.
+
+En `biblioteca.rs`:
+- `mesh_objects_within` con `MeshReadLimits`: 2 millones de triángulos y 128 MB de accesores, contando cada repetición. `mesh_objects` sigue sin límites.
+- La cola de nodos no pasa de 10 000: un nodo que se listaba un millón de veces como hijo llenaba la memoria.
+- Los vértices que una matriz lleva al infinito no se miden.
+- El soldador suma con saturación. Un vértice a 1e30 m desbordaba en debug: era un pánico real, y lo encontró el fuzz de la prueba.
+
+Pruebas:
+- En `library_element/tests.rs`: rutas, enlaces, extensiones, topes en el borde, JSON anidado, `.glb` que repite una malla o relee un accesor, nodo que se lista a sí mismo, truncados y mutados al azar, y una prueba que vigila que el validador no nombre `std::process`.
+- En `sources.rs`: unión real con `mklink /J`.
+- En `redes-cli/tests/biblioteca_jerarquica.rs`, con el binario real, las fixtures versionadas de `tests/fixtures/elemento_hostil/` (`rutas_fuera.json`, `instalar.bat`, `fuente/receta.py`, que deja `EJECUTADO.txt` si alguien lo corre). Cada caso sale ≠ 0 y deja la capa intacta.
+
+Decisiones menores, apuntadas en docs/28 §7:
+- tope del manifiesto en 8 MB;
+- un enlace que no sale de la carpeta se admite;
+- un enlace a carpeta cuenta como archivo sin extensión;
+- un enlace que sale da solo `E_BIB_RUTA_FUERA`, sin el aviso de extensión.
+
+Queda para F25-03:
+- `importar --elemento` debe reusar `check_element` antes de copiar;
+- la profundidad y las instancias del árbol (`E_BIB_ENSAMBLE_GRANDE`) son de F25-04.
+
 **Traspaso del 10/12 (F25-01 hecho).** Primer ticket de la biblioteca jerárquica: módulo `library_element` en `redes-core` (contrato `redes.biblioteca/1` y `check_element`, que lee por `Fuentes` y no escribe) y `redes biblioteca validar --elemento <carpeta>` (`crates/redes-cli/src/element_check.rs`). Comprueba esquema, campos obligatorios y ajenos (con archivo y campo en `details`), `id`/`version` iguales a la carpeta `<familia>/<nombre>/<MAYOR.MENOR>`, nivel 0–3 (nivel 0 sin `componentes`), `familia_redes` por `Family::of`, licencia, autor, origen, ficha (sin fuente o sin cita → `W_DESPIECE_INVALIDO`; dibujo con `se_cuenta` → `W_DESPIECE_CANTIDAD`), parámetros, conexiones (`E_BIB_CONEXION`; a más de 1 cm fuera de la caja del `.glb` → `E_BIB_UNIDADES`), despiece con las reglas de `user_piece` (partidas en `rows_problems` y `parts_problems`; la `parte` de un componente puede dibujarse) y triángulos declarados = medidos (`MeshObject` gana `triangles` y `bounds`), con `W_BIB_TRIANGULOS` sobre 20 000 / 60 000 / 300 000 (D143). El `biblioteca.json` del proyecto pasa a `redes.biblioteca.proyecto/1` (D135, `PROJECT_LIBRARY_SCHEMA`, comparación exacta; sin conversión). Pruebas: `library_element/tests.rs`, `biblioteca::tests::the_project_manifest_is_read_only_under_its_own_schema` y `redes-cli/tests/biblioteca_jerarquica.rs` con el binario real. Decisiones menores (apuntadas en docs/28): triángulos distintos de los medidos es error; las conexiones no se exigen ni se prohíben por nivel; `descripcion` de una fila del elemento puede faltar en el JSON y da `W_DESPIECE_INVALIDO` (no rechaza); `medir_del_modelo` se lee y no se usa hasta F25-08; `componentes` y `uniones` solo se leen (F25-04). Las rutas que nombra el manifiesto se leen sin confinar: lo cierra F25-02, el siguiente.
 
 **Traspaso del 10/12 (F25, decisiones, solo documentos).** El usuario respondió «sí a todo» a A38–A46 con la recomendación: quedan como D135 (esquemas `redes.biblioteca/1` y `redes.biblioteca.proyecto/1`), D136 (`op` `asignar_elemento` en lugar de `asignar_modelo`, `redes biblioteca fijar`), D137 (condición de v1: F25-01…F25-07, F25-12 y F25-21), D138 (guiones solo de la oficial por omisión, `--confiar-capa`, nunca desde la app), D139 (catálogo o norma del usuario → plan → base oficial → «—»), D140 (`MAYOR.MENOR`), D141 (CC-BY-4.0 en la oficial), D142 (`%APPDATA%\Redes\biblioteca` o `REDES_BIBLIOTECA_USUARIO`, `--sin-oficial`) y D143 (topes 20 000 / 60 000 / 300 000 con aviso); docs/28, el ADR 0001 y F25 de docs/18 citan las D# y ningún ticket F25 queda bloqueado por una A#. Siguen F25-01 y F25-02.

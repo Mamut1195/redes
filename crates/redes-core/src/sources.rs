@@ -18,6 +18,15 @@ pub trait Lectura: Read + Seek {}
 
 impl<T: Read + Seek + ?Sized> Lectura for T {}
 
+/// A file found under a folder: its path as listed, its size and where it really lands once its
+/// links are resolved (`None` when it leads nowhere). A link is listed, never followed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListedFile {
+    pub path: PathBuf,
+    pub bytes: u64,
+    pub resolved: Option<PathBuf>,
+}
+
 /// Where the files of a delivery come from.
 pub trait Fuentes {
     /// Opens `ruta` from its start; a missing file is `E_IO_NOT_FOUND`.
@@ -42,6 +51,24 @@ pub trait Fuentes {
         String::from_utf8(self.leer(ruta)?)
             .map_err(|e| RedesError::io(&std::io::Error::new(std::io::ErrorKind::InvalidData, e)))
     }
+
+    /// Every file under `folder`, at any depth (F25-02): what a library element brings along.
+    fn list_files(&self, folder: &Path) -> Result<Vec<ListedFile>, RedesError> {
+        Err(crate::redes_err!(
+            Internal,
+            "estas fuentes no recorren carpetas ({})",
+            folder.display()
+        ))
+    }
+
+    /// `path` with its links resolved: where reading it really lands (F25-02).
+    fn canonical(&self, path: &Path) -> Result<PathBuf, RedesError> {
+        Err(crate::redes_err!(
+            Internal,
+            "estas fuentes no resuelven rutas ({})",
+            path.display()
+        ))
+    }
 }
 
 /// The files on the disk, as the CLI and the app read a delivery.
@@ -57,12 +84,46 @@ impl Fuentes for FuentesDisco {
     fn existe(&self, ruta: &Path) -> bool {
         ruta.is_file()
     }
+
+    fn list_files(&self, folder: &Path) -> Result<Vec<ListedFile>, RedesError> {
+        let mut out = Vec::new();
+        walk_disk(folder, &mut out)?;
+        out.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(out)
+    }
+
+    fn canonical(&self, path: &Path) -> Result<PathBuf, RedesError> {
+        std::fs::canonicalize(path).map_err(|e| RedesError::io_at(path, &e))
+    }
+}
+
+/// Lists `dir` into `out` without following links: a link (to a file or a folder) is one entry
+/// with where it leads, so a link cannot pull a foreign tree into the listing.
+fn walk_disk(dir: &Path, out: &mut Vec<ListedFile>) -> Result<(), RedesError> {
+    let entries = std::fs::read_dir(dir).map_err(|e| RedesError::io_at(dir, &e))?;
+    for entry in entries {
+        let path = entry.map_err(|e| RedesError::io_at(dir, &e))?.path();
+        let meta = std::fs::symlink_metadata(&path).map_err(|e| RedesError::io_at(&path, &e))?;
+        if meta.is_dir() {
+            walk_disk(&path, out)?;
+            continue;
+        }
+        let bytes = std::fs::metadata(&path).map_or(0, |target| target.len());
+        let resolved = std::fs::canonicalize(&path).ok();
+        out.push(ListedFile {
+            path,
+            bytes,
+            resolved,
+        });
+    }
+    Ok(())
 }
 
 /// Files held in memory under the paths the commands name: an import without the disk.
 #[derive(Clone, Debug, Default)]
 pub struct FuentesMemoria {
     files: BTreeMap<PathBuf, Vec<u8>>,
+    links: BTreeMap<PathBuf, PathBuf>,
 }
 
 impl FuentesMemoria {
@@ -75,11 +136,24 @@ impl FuentesMemoria {
         self.files.insert(ruta.into(), bytes.into());
         self
     }
+
+    /// Adds `ruta` as a link that leads to `target`, as a hostile delivery would bring.
+    pub fn with_link(mut self, ruta: impl Into<PathBuf>, target: impl Into<PathBuf>) -> Self {
+        self.links.insert(ruta.into(), target.into());
+        self
+    }
+
+    fn resolve(&self, path: &Path) -> PathBuf {
+        self.links
+            .iter()
+            .find_map(|(link, target)| Some(target.join(path.strip_prefix(link).ok()?)))
+            .map_or_else(|| path.to_path_buf(), |p| p.components().collect())
+    }
 }
 
 impl Fuentes for FuentesMemoria {
     fn abrir(&self, ruta: &Path) -> Result<Box<dyn Lectura + '_>, RedesError> {
-        match self.files.get(ruta) {
+        match self.files.get(&self.resolve(ruta)) {
             Some(bytes) => Ok(Box::new(Cursor::new(bytes.as_slice()))),
             None => Err(RedesError::io(&std::io::Error::new(
                 std::io::ErrorKind::NotFound,
@@ -89,7 +163,30 @@ impl Fuentes for FuentesMemoria {
     }
 
     fn existe(&self, ruta: &Path) -> bool {
-        self.files.contains_key(ruta)
+        self.files.contains_key(&self.resolve(ruta))
+    }
+
+    fn list_files(&self, folder: &Path) -> Result<Vec<ListedFile>, RedesError> {
+        let files = self.files.iter().map(|(path, bytes)| (path, bytes.len()));
+        let links = self.links.keys().map(|link| {
+            let target = self.resolve(link);
+            (link, self.files.get(&target).map_or(0, Vec::len))
+        });
+        let mut out: Vec<ListedFile> = files
+            .chain(links)
+            .filter(|(path, _)| path.starts_with(folder))
+            .map(|(path, bytes)| ListedFile {
+                path: path.clone(),
+                bytes: bytes as u64,
+                resolved: Some(self.resolve(path)),
+            })
+            .collect();
+        out.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(out)
+    }
+
+    fn canonical(&self, path: &Path) -> Result<PathBuf, RedesError> {
+        Ok(self.resolve(path))
     }
 }
 
@@ -120,6 +217,14 @@ impl Fuentes for FuentesEnCarpeta<'_> {
 
     fn existe(&self, ruta: &Path) -> bool {
         self.inner.existe(&self.resolve(ruta))
+    }
+
+    fn list_files(&self, folder: &Path) -> Result<Vec<ListedFile>, RedesError> {
+        self.inner.list_files(&self.resolve(folder))
+    }
+
+    fn canonical(&self, path: &Path) -> Result<PathBuf, RedesError> {
+        self.inner.canonical(&self.resolve(path))
     }
 }
 
@@ -178,6 +283,14 @@ impl Fuentes for Huellas<'_> {
     fn existe(&self, ruta: &Path) -> bool {
         self.inner.existe(ruta)
     }
+
+    fn list_files(&self, folder: &Path) -> Result<Vec<ListedFile>, RedesError> {
+        self.inner.list_files(folder)
+    }
+
+    fn canonical(&self, path: &Path) -> Result<PathBuf, RedesError> {
+        self.inner.canonical(path)
+    }
 }
 
 #[cfg(test)]
@@ -229,6 +342,70 @@ mod tests {
         assert_eq!(in_folder.leer(&absolute).unwrap(), b"abs");
         assert!(in_folder.existe(Path::new("plan.json")));
         assert!(!in_folder.existe(Path::new("otro.json")));
+    }
+
+    #[test]
+    fn the_disk_lists_a_folder_and_a_junction_without_following_it() {
+        let dir = crate::scratch::scratch_dir("listar");
+        let folder = dir.join("elemento");
+        std::fs::create_dir_all(folder.join("sub")).unwrap();
+        std::fs::write(folder.join("a.json"), b"{}").unwrap();
+        std::fs::write(folder.join("sub").join("b.txt"), b"hola").unwrap();
+        let outside = dir.join("ajeno");
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(outside.join("x.glb"), b"0123456789").unwrap();
+        let junction = folder.join("enlace");
+        let made = std::process::Command::new("cmd")
+            .arg("/C")
+            .arg("mklink")
+            .arg("/J")
+            .arg(&junction)
+            .arg(&outside)
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "{made:?}");
+
+        let listed = FuentesDisco.list_files(&folder).unwrap();
+        let names: Vec<PathBuf> = listed
+            .iter()
+            .map(|f| f.path.strip_prefix(&folder).unwrap().to_path_buf())
+            .collect();
+        let expected: Vec<PathBuf> = ["a.json", "enlace", "sub/b.txt"]
+            .iter()
+            .map(|n| n.split('/').collect())
+            .collect();
+        assert_eq!(names, expected);
+        let root = FuentesDisco.canonical(&folder).unwrap();
+        let real_outside = FuentesDisco.canonical(&outside).unwrap();
+        assert_eq!(listed[0].bytes, 2);
+        assert_eq!(listed[2].bytes, 4);
+        assert!(listed[0].resolved.as_ref().unwrap().starts_with(&root));
+        assert_eq!(listed[1].resolved.as_ref(), Some(&real_outside));
+        let through = FuentesDisco.canonical(&junction.join("x.glb")).unwrap();
+        assert!(through.starts_with(&real_outside) && !through.starts_with(&root));
+        let err = FuentesDisco.canonical(&folder.join("no.json")).unwrap_err();
+        assert_eq!(err.code(), ErrorCode::IoNotFound);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_link_in_memory_reads_where_it_leads() {
+        let fuentes = FuentesMemoria::new()
+            .con("ajeno/x.glb", b"glb".to_vec())
+            .con("e/a.json", b"{}".to_vec())
+            .with_link("e/enlace", "ajeno");
+        assert_eq!(fuentes.leer(Path::new("e/enlace/x.glb")).unwrap(), b"glb");
+        assert!(fuentes.existe(Path::new("e/enlace/x.glb")));
+        assert_eq!(
+            fuentes.canonical(Path::new("e/enlace/x.glb")).unwrap(),
+            Path::new("ajeno/x.glb")
+        );
+        let listed = fuentes.list_files(Path::new("e")).unwrap();
+        assert_eq!(listed.len(), 2);
+        assert_eq!(listed[1].path, Path::new("e/enlace"));
+        assert_eq!(listed[1].resolved.as_deref(), Some(Path::new("ajeno")));
+        assert!(SinFuentes.list_files(Path::new("e")).is_err());
+        assert!(SinFuentes.canonical(Path::new("e")).is_err());
     }
 
     #[test]

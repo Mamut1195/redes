@@ -1,6 +1,6 @@
 # 28 — Biblioteca jerárquica de piezas, equipos e instalaciones (spec, F25)
 
-Estado: **spec; F25-01 hecho** (10/12: contrato y validador de un elemento, `redes biblioteca validar --elemento`). Decisiones de partida: P1–P22 de la entrevista del 10/12
+Estado: **spec; F25-01 y F25-02 hechos** (10/12: contrato y validador de un elemento, `redes biblioteca validar --elemento`, y elemento hostil). Decisiones de partida: P1–P22 de la entrevista del 10/12
 («sí a todo» en las tres rondas), registradas como **D127–D134** en [docs/22](22-decisiones.md). Lo que
 quedó abierto (A38–A46) lo decidió el usuario el 10/12 con la recomendación: **D135–D143** (§17). ADR: [docs/adr/0001](adr/0001-biblioteca-jerarquica.md).
 Tickets en [docs/18](18-backlog.md) §F25.
@@ -398,6 +398,23 @@ con un guion: solo con guiones de la capa oficial, salvo que el usuario confíe 
 explícita (`--confiar-capa empresa`, anotada en el sobre con la huella del guion), nunca desde la
 app (D138). El `.glb` se lee con el lector actual, que ya rechaza archivos truncados, ciclos y
 cuentas imposibles (`E_GLB_*`).
+
+Lo que fija F25-02 (`library_element/folder.rs`):
+- La carpeta se recorre por el puerto `Fuentes` (`list_files`), sin seguir enlaces ni uniones.
+  Un enlace que lleva fuera es `E_BIB_RUTA_FUERA`, y no da además el aviso de extensión.
+  Un enlace que queda dentro se admite. Un enlace a carpeta cuenta como archivo sin extensión.
+- Cada ruta nombrada (`elemento.json`, `modelo`, `modelo_simple`, `origen.fuente`) se confina dos
+  veces: por su forma (vacía, absoluta, UNC, con unidad o `:`, con `..`) y por su ruta canónica
+  (`canonical`). Lo que sale no se lee.
+- Topes de lectura: `elemento.json` 8 MB (decisión menor de F25-02: un nivel 3 con miles de
+  instancias cabe de sobra), `.glb` 64 MB y carpeta 256 MB. Los archivos se leen con `take`, así
+  que un archivo mayor nunca se lee entero.
+- Medir el `.glb` tiene sus propios topes: 2 millones de triángulos y 128 MB de accesores leídos,
+  contando cada nodo o primitiva que repite una malla (`MeshReadLimits`). La cola de nodos tampoco
+  pasa de 10 000.
+- El JSON anidado sin fin se corta en la recursión de `serde_json`. Los vértices que una matriz
+  lleva al infinito no se miden.
+- Ningún archivo del módulo nombra `std::process`, y una prueba lo vigila.
 
 ## 8. Colocación desde el plan (D132)
 

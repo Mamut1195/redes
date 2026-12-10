@@ -3,6 +3,10 @@
 //! F25-01: `redes biblioteca validar --elemento` checks one element against `redes.biblioteca/1`:
 //! a valid base piece is `estado: valido` with its triangles measured and nothing written; each
 //! missing field gives its code with the file and the field.
+//!
+//! F25-02: a hostile element (a path or a junction out of its folder, an executable, an enormous
+//! manifest) is refused with its code and the layer left intact; a recipe in `fuente/` is data and
+//! is never run.
 
 mod comun;
 use comun::scratch_dir;
@@ -263,6 +267,9 @@ fn the_schema_publishes_the_codes_of_the_element() {
         "E_BIB_ELEMENTO_INVALIDO",
         "E_BIB_UNIDADES",
         "E_BIB_CONEXION",
+        "E_BIB_RUTA_FUERA",
+        "E_BIB_ARCHIVO_NO_ADMITIDO",
+        "E_BIB_ELEMENTO_GRANDE",
         "W_BIB_TRIANGULOS",
     ] {
         assert!(codes.contains(c), "missing {c}");
@@ -273,4 +280,128 @@ fn the_schema_publishes_the_codes_of_the_element() {
             .contains("biblioteca validar"),
         "{env}"
     );
+}
+
+// F25-02: a hostile element, from the versioned fixtures of `tests/fixtures/elemento_hostil`.
+
+fn hostile_fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("elemento_hostil")
+        .join(name)
+}
+
+fn error_code(env: &Value) -> &str {
+    env["error"]["code"].as_str().unwrap_or_default()
+}
+
+#[test]
+fn a_path_out_of_the_folder_is_refused_unread_and_the_layer_is_left_intact() {
+    let fixture: Value =
+        serde_json::from_slice(&std::fs::read(hostile_fixture("rutas_fuera.json")).unwrap())
+            .unwrap();
+    let paths = fixture["modelo"].as_array().unwrap();
+    assert!(paths.len() >= 9, "{fixture}");
+    for path in paths {
+        let mut manifest = bolt();
+        manifest["modelo"] = path.clone();
+        let (layer, _) = element("ruta-fuera", &manifest);
+        let outside = layer.join("pernos").join("otro");
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(
+            outside.join("x.glb"),
+            box_glb("perno", [-0.01, -0.01, 0.0], [0.01, 0.01, 0.06]),
+        )
+        .unwrap();
+        let before = tree(&layer);
+        let (code, env) = validate(&layer);
+        assert_ne!(code, 0, "{path}: {env}");
+        assert_eq!(env["ok"], false, "{path}: {env}");
+        assert_eq!(error_code(&env), "E_BIB_RUTA_FUERA", "{path}: {env}");
+        assert_eq!(env["error"]["field"], "modelo", "{path}: {env}");
+        assert_eq!(env["data"]["triangulos"]["medidos"], Value::Null, "{env}");
+        assert_eq!(tree(&layer), before, "{path}: validar wrote in the layer");
+    }
+}
+
+#[test]
+fn a_junction_that_leads_out_of_the_folder_is_refused() {
+    let mut manifest = bolt();
+    manifest["modelo"] = json!("mallas/modelo.glb");
+    let (layer, folder) = element("enlace", &manifest);
+    let outside = layer.join("otro");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(
+        outside.join("modelo.glb"),
+        box_glb("perno", [-0.01, -0.01, 0.0], [0.01, 0.01, 0.06]),
+    )
+    .unwrap();
+    let made = Command::new("cmd")
+        .arg("/C")
+        .arg("mklink")
+        .arg("/J")
+        .arg(folder.join("mallas"))
+        .arg(&outside)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{made:?}");
+    let before = tree(&layer);
+    let (code, env) = validate(&layer);
+    assert_ne!(code, 0, "{env}");
+    assert_eq!(
+        codes(&env),
+        ["E_BIB_RUTA_FUERA", "E_BIB_RUTA_FUERA"],
+        "{env}"
+    );
+    assert_eq!(env["data"]["triangulos"]["medidos"], Value::Null, "{env}");
+    assert_eq!(tree(&layer), before, "validar wrote in the layer");
+}
+
+#[test]
+fn an_executable_is_refused_and_a_recipe_in_its_source_folder_is_never_run() {
+    let (layer, folder) = element("ejecutable", &bolt());
+    std::fs::copy(hostile_fixture("instalar.bat"), folder.join("instalar.bat")).unwrap();
+    let before = tree(&layer);
+    let (code, env) = validate(&layer);
+    assert_ne!(code, 0, "{env}");
+    assert_eq!(env["ok"], false, "{env}");
+    assert_eq!(codes(&env), ["E_BIB_ARCHIVO_NO_ADMITIDO"], "{env}");
+    assert!(
+        env["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("instalar.bat"),
+        "{env}"
+    );
+    assert_eq!(tree(&layer), before, "validar ran or wrote something");
+
+    let (layer, folder) = element("receta", &bolt());
+    std::fs::create_dir_all(folder.join("fuente")).unwrap();
+    std::fs::copy(
+        hostile_fixture("fuente/receta.py"),
+        folder.join("fuente").join("receta.py"),
+    )
+    .unwrap();
+    let before = tree(&layer);
+    let (code, env) = validate(&layer);
+    assert_eq!(code, 0, "a recipe in fuente/ is data: {env}");
+    assert_eq!(env["data"]["estado"], "valido", "{env}");
+    assert_eq!(
+        tree(&layer),
+        before,
+        "the recipe ran: EJECUTADO.txt appeared"
+    );
+}
+
+#[test]
+fn an_enormous_manifest_is_not_parsed() {
+    let (layer, folder) = element("enorme", &bolt());
+    let mut text = serde_json::to_vec(&bolt()).unwrap();
+    text.resize(8 * 1024 * 1024 + 1, b' ');
+    std::fs::write(folder.join("elemento.json"), text).unwrap();
+    let (code, env) = validate(&layer);
+    assert_ne!(code, 0, "{env}");
+    assert_eq!(codes(&env), ["E_BIB_ELEMENTO_GRANDE"], "{env}");
+    assert_eq!(env["data"]["id"], Value::Null, "{env}");
 }

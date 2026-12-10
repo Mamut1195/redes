@@ -7923,6 +7923,110 @@ $mutaciones = @(
         Paquete = "redes-cli"
         Destino = "biblioteca_jerarquica"
         Que = "dar un error del elemento sin el archivo ni el campo (F25-01)"
+    },
+    @{
+        Nombre = "elemento-ruta-con-puntos"
+        Archivo = "crates/redes-core/src/library_element/folder.rs"
+        Patron = 'if name\.split\(\[''/'', ''\\\\''\]\)\.any\(\|part\| part == \"\.\.\"\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_element::tests::a_named_path_that_leaves_the_folder_is_refused_and_not_read"
+        Que = "aceptar una ruta del manifiesto que sube con .. (F25-02)"
+    },
+    @{
+        Nombre = "elemento-ruta-absoluta"
+        Archivo = "crates/redes-core/src/library_element/folder.rs"
+        Patron = 'if name\.starts_with\(\[''/'', ''\\\\''\]\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_element::tests::a_named_path_that_leaves_the_folder_is_refused_and_not_read"
+        Que = "aceptar una ruta absoluta en el manifiesto (F25-02)"
+    },
+    @{
+        Nombre = "elemento-ruta-unc"
+        Archivo = "crates/redes-core/src/library_element/folder.rs"
+        Patron = 'if name\.starts_with\(\"\\\\\\\\\"\) \|\| name\.starts_with\(\"//\"\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_element::tests::a_named_path_that_leaves_the_folder_is_refused_and_not_read"
+        Que = "no distinguir una ruta UNC en el manifiesto (F25-02)"
+    },
+    @{
+        Nombre = "elemento-ruta-unidad"
+        Archivo = "crates/redes-core/src/library_element/folder.rs"
+        Patron = 'if name\.contains\('':''\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_element::tests::a_named_path_that_leaves_the_folder_is_refused_and_not_read"
+        Que = "aceptar una ruta con unidad o flujo alterno (F25-02)"
+    },
+    @{
+        Nombre = "elemento-enlace-en-la-carpeta"
+        Archivo = "crates/redes-core/src/library_element/folder.rs"
+        Patron = 'if !file\.resolved\.as_ref\(\)\.is_some_and\(\|r\| r\.starts_with\(&root\)\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_element::tests::a_link_that_leads_out_of_the_folder_is_refused_and_not_read"
+        Que = "aceptar en la carpeta un enlace que lleva fuera (F25-02)"
+    },
+    @{
+        Nombre = "elemento-enlace-nombrado"
+        Archivo = "crates/redes-core/src/library_element/folder.rs"
+        Patron = '&& !real\.starts_with\(&self\.root\)'
+        Reemplazo = '&& false'
+        Prueba = "library_element::tests::a_link_that_leads_out_of_the_folder_is_refused_and_not_read"
+        Que = "leer el modelo por un enlace que sale de la carpeta (F25-02)"
+    },
+    @{
+        Nombre = "elemento-guion-fuera-de-fuente"
+        Archivo = "crates/redes-core/src/library_element/folder.rs"
+        Patron = '\|\| \(in_source && SOURCE_EXTENSIONS\.contains\(&extension\.as_str\(\)\)\)'
+        Reemplazo = '|| SOURCE_EXTENSIONS.contains(&extension.as_str())'
+        Prueba = "library_element::tests::only_data_files_are_admitted_and_sources_only_in_their_folder"
+        Que = "admitir un .py fuera de fuente/ (F25-02)"
+    },
+    @{
+        Nombre = "elemento-tope-de-lectura"
+        Archivo = "crates/redes-core/src/library_element/folder.rs"
+        Patron = 'if bytes\.len\(\) as u64 > cap \{'
+        Reemplazo = 'if bytes.len() as u64 >= cap {'
+        Prueba = "library_element::tests::the_manifest_is_not_read_past_its_cap"
+        Que = "rechazar un manifiesto que llega justo al tope (F25-02)"
+    },
+    @{
+        Nombre = "elemento-tope-de-carpeta"
+        Archivo = "crates/redes-core/src/library_element/folder.rs"
+        Patron = 'if total > MAX_FOLDER_BYTES \{'
+        Reemplazo = 'if total > MAX_FOLDER_BYTES + 1 {'
+        Prueba = "library_element::tests::the_folder_is_not_taken_past_its_cap"
+        Que = "aceptar una carpeta que pasa de 256 MB (F25-02)"
+    },
+    @{
+        Nombre = "glb-triangulos-sin-tope"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'budget\.measure_triangles\(indices\.len\(\) / 3\)\?;'
+        Reemplazo = ''
+        Prueba = "library_element::tests::a_glb_that_repeats_a_mesh_stops_at_its_read_limits"
+        Que = "medir sin tope un .glb que repite una malla (F25-02)"
+    },
+    @{
+        Nombre = "glb-accesores-sin-tope"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'budget\.read_accessor\(doc, bin, position\)\?;'
+        Reemplazo = ''
+        Prueba = "library_element::tests::a_glb_that_rereads_an_accessor_without_triangles_stops_at_its_bytes"
+        Que = "releer sin tope un accesor grande (F25-02)"
+    },
+    @{
+        Nombre = "glb-vertices-infinitos"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'if \[p, q, r\]\.iter\(\)\.flatten\(\)\.any\(\|v\| !v\.is_finite\(\)\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_element::tests::vertices_a_huge_matrix_throws_to_infinity_are_not_measured"
+        Que = "medir vertices que una matriz enorme lleva al infinito (F25-02)"
+    },
+    @{
+        Nombre = "glb-soldador-desborda"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'cx\.saturating_add\(dx\),'
+        Reemplazo = 'cx + dx,'
+        Prueba = "library_element::tests::vertices_far_beyond_any_site_do_not_overflow_the_welder"
+        Que = "desbordar el soldador con vertices a 1e30 m (F25-02)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

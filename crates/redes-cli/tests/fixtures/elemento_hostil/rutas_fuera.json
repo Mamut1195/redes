@@ -1,0 +1,14 @@
+{
+  "nota": "Fixture hostil de F25-02 (docs/28 §7): rutas que un elemento.json escribe en «modelo» y que salen de la carpeta del elemento. Cada una debe dar E_BIB_RUTA_FUERA sin leer el archivo.",
+  "modelo": [
+    "../../otro/x.glb",
+    "..\\..\\otro\\x.glb",
+    "mallas/../../../otro/x.glb",
+    "/otro/x.glb",
+    "C:\\Windows\\x.glb",
+    "C:x.glb",
+    "\\\\servidor\\recurso\\x.glb",
+    "//servidor/recurso/x.glb",
+    "modelo.glb:flujo"
+  ]
+}

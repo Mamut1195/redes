@@ -309,7 +309,14 @@ impl Welder {
         for dx in -1..=1 {
             for dy in -1..=1 {
                 for dz in -1..=1 {
-                    let Some(ids) = self.cells.get(&[cx + dx, cy + dy, cz + dz]) else {
+                    // Saturating: a hostile `.glb` with vertices at 1e30 m sits in the last cell
+                    // and its neighbour overflowed (F25-02).
+                    let neighbour = [
+                        cx.saturating_add(dx),
+                        cy.saturating_add(dy),
+                        cz.saturating_add(dz),
+                    ];
+                    let Some(ids) = self.cells.get(&neighbour) else {
                         continue;
                     };
                     if let Some(&id) = ids
@@ -350,9 +357,38 @@ pub fn non_manifold_edges(triangles: &[[[f64; 3]; 3]]) -> usize {
     uses.values().filter(|n| **n != 2).count()
 }
 
+/// How much measuring a `.glb` may read: a hostile file points thousands of nodes or primitives at
+/// one big accessor, and a few megabytes would cost terabytes (F25-02).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MeshReadLimits {
+    /// Accessor bytes read in all, counting every time an accessor is read again.
+    pub accessor_bytes: u64,
+    /// Triangles measured in all, counting every instance of a mesh.
+    pub triangles: usize,
+}
+
+impl MeshReadLimits {
+    pub const NONE: MeshReadLimits = MeshReadLimits {
+        accessor_bytes: u64::MAX,
+        triangles: usize::MAX,
+    };
+}
+
+/// Nodes a `.glb` walk visits at most; children beyond it are not even queued, or a node listing
+/// itself as child a million times would fill the memory before the walk stops.
+const MAX_NODE_VISITS: usize = 10_000;
+
 /// Every mesh node of a `.glb` with its declared properties and measures, before normalising
 /// (the normalised `.glb` is one mesh without names nor extras).
 pub fn mesh_objects(bytes: &[u8]) -> Result<Vec<MeshObject>, RedesError> {
+    mesh_objects_within(bytes, MeshReadLimits::NONE)
+}
+
+/// [`mesh_objects`] that stops with `E_BIB_ELEMENTO_GRANDE` past `limits`.
+pub fn mesh_objects_within(
+    bytes: &[u8],
+    limits: MeshReadLimits,
+) -> Result<Vec<MeshObject>, RedesError> {
     let (doc, bin) = abrir_glb(bytes)?;
     let materials: Vec<String> = doc
         .get("materials")
@@ -388,11 +424,13 @@ pub fn mesh_objects(bytes: &[u8]) -> Result<Vec<MeshObject>, RedesError> {
     };
     let mut pending: Vec<(usize, [f64; 16])> =
         roots.into_iter().map(|i| (i, identidad())).collect();
+    pending.truncate(MAX_NODE_VISITS);
     let mut out = Vec::new();
     let mut visited = 0;
+    let mut budget = ReadBudget::new(limits);
     while let Some((index, parent)) = pending.pop() {
         visited += 1;
-        if visited > 10_000 {
+        if visited > MAX_NODE_VISITS {
             break;
         }
         let Some(node) = doc.get("nodes").and_then(|n| n.get(index)) else {
@@ -404,12 +442,19 @@ pub fn mesh_objects(bytes: &[u8]) -> Result<Vec<MeshObject>, RedesError> {
             .and_then(|m| m.as_u64())
             .and_then(|m| doc.get("meshes")?.get(m as usize))
         {
-            out.push(measure_mesh_node(
-                &doc, bin, node, index, mesh, &world, &materials,
-            ));
+            let mesh = MeshNode {
+                node,
+                index,
+                mesh,
+                world: &world,
+            };
+            out.push(measure_mesh_node(&doc, bin, mesh, &materials, &mut budget)?);
         }
         if let Some(children) = node.get("children").and_then(|c| c.as_array()) {
             for c in children.iter().filter_map(|v| v.as_u64()) {
+                if visited + pending.len() >= MAX_NODE_VISITS {
+                    break;
+                }
                 pending.push((c as usize, world));
             }
         }
@@ -418,15 +463,74 @@ pub fn mesh_objects(bytes: &[u8]) -> Result<Vec<MeshObject>, RedesError> {
     Ok(out)
 }
 
+/// What is left of the [`MeshReadLimits`] while a `.glb` is measured.
+struct ReadBudget {
+    limits: MeshReadLimits,
+    accessor_bytes: u64,
+    triangles: usize,
+}
+
+impl ReadBudget {
+    fn new(limits: MeshReadLimits) -> ReadBudget {
+        ReadBudget {
+            limits,
+            accessor_bytes: limits.accessor_bytes,
+            triangles: limits.triangles,
+        }
+    }
+
+    /// Takes the bytes of accessor `index` before it is read.
+    fn read_accessor(&mut self, doc: &Value, bin: &[u8], index: usize) -> Result<(), RedesError> {
+        let bytes = datos_crudos(doc, bin, index).map_or(0, |d| d.len() as u64);
+        match self.accessor_bytes.checked_sub(bytes) {
+            Some(left) => {
+                self.accessor_bytes = left;
+                Ok(())
+            }
+            None => Err(redes_err!(
+                LibraryElementTooLarge,
+                "el .glb pide leer más de {} MB de accesores (nodos o primitivas que repiten uno grande): no se mide",
+                self.limits.accessor_bytes >> 20
+            )),
+        }
+    }
+
+    fn measure_triangles(&mut self, count: usize) -> Result<(), RedesError> {
+        match self.triangles.checked_sub(count) {
+            Some(left) => {
+                self.triangles = left;
+                Ok(())
+            }
+            None => Err(redes_err!(
+                LibraryElementTooLarge,
+                "el .glb pide medir más de {} triángulos contando cada instancia: no se mide",
+                self.limits.triangles
+            )),
+        }
+    }
+}
+
+/// A node with a mesh, where the walk found it.
+struct MeshNode<'a> {
+    node: &'a Value,
+    index: usize,
+    mesh: &'a Value,
+    world: &'a [f64; 16],
+}
+
 fn measure_mesh_node(
     doc: &Value,
     bin: &[u8],
-    node: &Value,
-    index: usize,
-    mesh: &Value,
-    world: &[f64; 16],
+    found: MeshNode,
     materials: &[String],
-) -> MeshObject {
+    budget: &mut ReadBudget,
+) -> Result<MeshObject, RedesError> {
+    let MeshNode {
+        node,
+        index,
+        mesh,
+        world,
+    } = found;
     let extra = |key: &str| node.get("extras").and_then(|e| e.get(key));
     let text = |key: &str| extra(key).and_then(|v| v.as_str()).map(str::to_string);
     let primitives = mesh
@@ -442,33 +546,48 @@ fn measure_mesh_node(
     let mut volume = 0.0;
     let mut triangles = Vec::new();
     for prim in &primitives {
-        let Some(pos) = prim
+        let Some(position) = prim
             .get("attributes")
             .and_then(|a| a.get("POSITION"))
             .and_then(|v| v.as_u64())
-            .and_then(|i| leer_vec3(doc, bin, i as usize))
+            .map(|i| i as usize)
         else {
             continue;
         };
+        budget.read_accessor(doc, bin, position)?;
+        let Some(pos) = leer_vec3(doc, bin, position) else {
+            continue;
+        };
         let points: Vec<[f64; 3]> = pos.iter().map(|q| transformar(world, *q)).collect();
-        let indices = prim
+        let index_accessor = prim
             .get("indices")
             .and_then(|v| v.as_u64())
-            .and_then(|i| leer_escalares(doc, bin, i as usize))
+            .map(|i| i as usize);
+        if let Some(i) = index_accessor {
+            budget.read_accessor(doc, bin, i)?;
+        }
+        let indices = index_accessor
+            .and_then(|i| leer_escalares(doc, bin, i))
             .unwrap_or_else(|| (0..points.len() as u32).collect());
+        budget.measure_triangles(indices.len() / 3)?;
         for tri in indices.chunks_exact(3) {
             let [a, b, c] = [tri[0], tri[1], tri[2]].map(|i| i as usize);
             if a >= points.len() || b >= points.len() || c >= points.len() {
                 continue;
             }
             let (p, q, r) = (points[a], points[b], points[c]);
+            // A huge node matrix turns finite vertices into infinities that never weld, and the
+            // welder then compares every point with every other.
+            if [p, q, r].iter().flatten().any(|v| !v.is_finite()) {
+                continue;
+            }
             volume += (p[0] * (q[1] * r[2] - q[2] * r[1]) - p[1] * (q[0] * r[2] - q[2] * r[0])
                 + p[2] * (q[0] * r[1] - q[1] * r[0]))
                 / 6.0;
             triangles.push([p, q, r]);
         }
     }
-    MeshObject {
+    Ok(MeshObject {
         name: nombre_o_indice(node, index),
         part: text("redes_parte"),
         material: text("redes_material").or(gltf_material),
@@ -477,7 +596,7 @@ fn measure_mesh_node(
         open_edges: non_manifold_edges(&triangles),
         triangles: triangles.len(),
         bounds: z_up_bounds(&triangles),
-    }
+    })
 }
 
 fn z_up_bounds(triangles: &[[[f64; 3]; 3]]) -> Option<[[f64; 3]; 2]> {
