@@ -1155,27 +1155,49 @@ fn selected_piece_frame(
     if !layers.nodos || !nodo_dibujable(n, layers) {
         return Vec::new();
     }
-    let o = p.origin;
     let zr = cam.target[2];
     let k = cam.z_scale;
     let pr = cam.proyector();
-    let parts = pieza_partes(n, crate::piece_inputs::connected_pipes(p, n), 1);
-    let corners = parts
-        .iter()
-        .flat_map(|part| part.mesh.tris.iter())
-        .flat_map(|t| t.p);
-    let projected = corners.filter_map(|v| {
-        let q = P3::new(
-            n.pos.x + v[0] as f64,
-            n.pos.y + v[1] as f64,
-            n.z_invert + v[2] as f64,
-        );
-        pr.proyectar([q.x - o.x, q.y - o.y, (q.z - zr) * k + zr])
+    let projected = framed_vertices(p, n).into_iter().filter_map(|q| {
+        pr.proyectar([q[0], q[1], (q[2] - zr) * k + zr])
             .map(|(c, _)| c)
     });
     projected_bounds(projected)
         .map(|(lo, hi)| selection_frame(lo, hi))
         .unwrap_or_default()
+}
+
+/// The vertices of the piece [`selected_piece_frame`] frames, in the local frame (origin
+/// subtracted, true heights).
+fn framed_vertices(p: &Project, n: &crate::model::Node) -> Vec<[f64; 3]> {
+    let o = p.origin;
+    pieza_partes(n, crate::piece_inputs::connected_pipes(p, n), 1)
+        .iter()
+        .flat_map(|part| part.mesh.tris.iter())
+        .flat_map(|t| t.p)
+        .map(|v| {
+            [
+                n.pos.x - o.x + f64::from(v[0]),
+                n.pos.y - o.y + f64::from(v[1]),
+                n.z_invert + f64::from(v[2]),
+            ]
+        })
+        .collect()
+}
+
+/// The box, in the local frame, of what the selection frame of node `code` wraps on the canvas:
+/// a camera that keeps its eight corners in view keeps the whole frame in view (F18-23b: it is
+/// the parametric piece, which can be bigger than the baked one the view draws). `None` for an
+/// unknown code or a node without a piece.
+pub fn selection_frame_box(p: &Project, code: &str) -> Option<([f64; 3], [f64; 3])> {
+    let n = p.node_by_code(code)?;
+    framed_vertices(p, n).into_iter().fold(None, |acc, q| {
+        let (lo, hi) = acc.unwrap_or((q, q));
+        Some((
+            [0, 1, 2].map(|k| lo[k].min(q[k])),
+            [0, 1, 2].map(|k| hi[k].max(q[k])),
+        ))
+    })
 }
 
 /// The smallest box holding every point, or `None` without any.

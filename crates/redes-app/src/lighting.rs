@@ -97,14 +97,16 @@ pub fn scene<'a>(prims: &'a [Prim], lights: &'a [Light], dark: bool) -> Scene<'a
 
 /// The lights of a frame at `scale` device pixels per point: the cool one over the window's top
 /// left always, the warm one over the selection when there is one. The warm one is softer than
-/// the prototype's (1.5): over a real piece seen up close it washed the piece out to white.
+/// the prototype's (1.5): over a real piece seen up close it washed the piece out to white, and
+/// at 0.9 it still pushed the amber halo over light ground past the shoulder, where the red
+/// flattens first and the amber turned pale yellow (F18-20b).
 pub fn lights(lamp: Option<Lamp>, dark: bool, scale: f32) -> Vec<Light> {
     let mut lights = Vec::with_capacity(2);
     if let Some(Lamp { at: [x, y], tone }) = lamp {
         lights.push(
             Light::point(x, y, 90.0 * scale)
                 .color(tone.light_colour())
-                .intensity(if dark { 0.9 } else { 0.45 } * points_at(scale))
+                .intensity(if dark { 0.6 } else { 0.3 } * points_at(scale))
                 .radius(14.0 * scale)
                 .range(1100.0 * scale)
                 .bulb(0.0)

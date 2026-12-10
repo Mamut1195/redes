@@ -81,6 +81,8 @@ impl State {
         self.validacion.chosen = Some(i);
         self.sel = Some(code);
         self.opts.foco = None;
+        // A finding often lies on a buried pipe, which the ground hid under the ring (F18-16e).
+        self.open_the_ground_around_the_selection();
         self.rebuild();
     }
 
@@ -734,6 +736,29 @@ mod tests {
         );
     }
 
+    /// F18-16e: the buried CL-307 lay under the ground beneath its ring; going to its finding opens
+    /// the ground around it, as the review view does, and a window the reviewer chose stays.
+    #[test]
+    fn going_to_a_finding_opens_the_ground_over_its_buried_pipe() {
+        let mut st = State::open(api::demos::cadena().unwrap(), None, None);
+        escena(&mut st, &Shot::from_args(&args(&["--objeto", "CL-307"])));
+        assert_eq!(st.works_visible, api::escena::WorksVisible::AroundSelection);
+        let at = st.validacion.marker.as_ref().expect("the ring").at;
+        let o = st.project.origin;
+        let window = st.works_window.clone().expect("the ground opened");
+        assert!(
+            window.contains([at.x - o.x, at.y - o.y]),
+            "the ring's spot is inside the window"
+        );
+        let mut chosen = State::open(api::demos::cadena().unwrap(), None, None);
+        chosen.works_visible = api::escena::WorksVisible::All;
+        escena(
+            &mut chosen,
+            &Shot::from_args(&args(&["--objeto", "CL-307"])),
+        );
+        assert_eq!(chosen.works_visible, api::escena::WorksVisible::All);
+    }
+
     /// F18-23: `--scene validar --objeto X --seleccion X` of a plant unit framed the height of its
     /// pipes, and the septic tank with filter, the Imhoff tank and the trickling filter fell under
     /// the inspector's card and off the view's bottom; every corner of their piece is now in the
@@ -770,6 +795,117 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// F18-23b: with a baked model smaller than its parametric piece (as the Imhoff's frame was
+    /// bigger than its baked tank), the camera framed the model and the frame, which wraps the
+    /// parametric piece, went under the glass bar; now the frame stays in the clear part.
+    #[test]
+    fn a_frame_bigger_than_the_baked_piece_stays_in_the_clear() {
+        let dir = crate::scratch::scratch_dir("marco-pieza-horneada");
+        let mut st = chain_with_a_one_metre_imhoff(&dir);
+        let capture = args(&[
+            "--scene",
+            "validar",
+            "--objeto",
+            "TI-001",
+            "--seleccion",
+            "TI-001",
+            "--azimut",
+            "210",
+            "--elevacion",
+            "40",
+        ]);
+        escena(&mut st, &Shot::from_args(&capture));
+        crate::snapshot_scenes::select_requested(&mut st, &capture).unwrap();
+        let (lo, hi) = st.node_box("TI-001").expect("the baked cube");
+        assert!(
+            hi[0] - lo[0] < 2.0,
+            "the cube is the drawn piece: {lo:?} {hi:?}"
+        );
+        let clear = crate::view_room::clear_area(st.viewport);
+        let ends = frame_ends(&st, "TI-001");
+        assert!(!ends.is_empty(), "the selection is framed");
+        for xy in ends {
+            assert!(
+                crate::view_room::is_clear(xy, clear),
+                "frame at {xy:?}, clear {clear:?}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The ends of the strokes of the selection's frame around `code`, on the canvas.
+    fn frame_ends(st: &State, code: &str) -> Vec<[f32; 2]> {
+        api::escena::filtered_node_marks(&st.project, &st.cam, st.layers, Some(code))
+            .iter()
+            .filter_map(|m| match m {
+                api::escena::Prim::Line { a, b, .. } => Some([*a, *b]),
+                _ => None,
+            })
+            .flatten()
+            .collect()
+    }
+
+    /// The chain demo saved in `dir` with TI-001 drawn by a baked 1 m cube.
+    fn chain_with_a_one_metre_imhoff(dir: &std::path::Path) -> State {
+        use api::biblioteca::Vertice;
+        let corner = |i: usize| {
+            [
+                if i & 1 == 0 { -0.5 } else { 0.5 },
+                if i & 2 == 0 { -0.5 } else { 0.5 },
+                if i & 4 == 0 { 0.0 } else { 1.0 },
+            ]
+        };
+        let faces = [
+            [0, 2, 1],
+            [1, 2, 3],
+            [4, 5, 6],
+            [5, 7, 6],
+            [0, 1, 4],
+            [1, 5, 4],
+            [2, 6, 3],
+            [3, 6, 7],
+            [0, 4, 2],
+            [2, 4, 6],
+            [1, 3, 5],
+            [3, 7, 5],
+        ];
+        let vertices = faces
+            .iter()
+            .flatten()
+            .map(|&i| Vertice {
+                pos: corner(i),
+                normal: [0.0, 0.0, 1.0],
+                color: [0.6; 3],
+            })
+            .collect();
+        let glb = api::biblioteca::glb_desde_vertices(&std::collections::BTreeMap::from([(
+            "cuerpo".to_string(),
+            vertices,
+        )]))
+        .unwrap();
+        std::fs::write(dir.join("cubo.glb"), &glb).unwrap();
+        let mut p = api::demos::cadena().unwrap();
+        let imhoff = p.node_by_code("TI-001").unwrap().clone();
+        let manifest = serde_json::json!({
+            "schema": "redes.biblioteca/1",
+            "piezas": [{
+                "id": "cubo", "familia": imhoff.family, "subtipo": imhoff.ty,
+                "archivo": "cubo.glb", "escala": 1.0, "triangulos": 12,
+                "dimensiones_m": [1.0, 1.0, 1.0], "bytes": glb.len()
+            }]
+        });
+        std::fs::write(dir.join("biblioteca.json"), manifest.to_string()).unwrap();
+        p.biblioteca = Some("biblioteca.json".into());
+        for n in p.nodes.iter_mut().filter(|n| n.code == "TI-001") {
+            n.modelo = Some("cubo".into());
+        }
+        let path = dir.join("p.redes");
+        api::guardar(&p, &path).unwrap();
+        let mut st = State::open(api::abrir(&path).unwrap(), Some(path), None);
+        st.rebuild();
+        st
     }
 
     /// F18-23: a node's finding is framed by the node's piece, not by the ring at its pipes'

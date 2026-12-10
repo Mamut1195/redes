@@ -324,18 +324,25 @@ impl State {
         if !frame(&mut self.cam, &shot, clear_area(self.viewport)) {
             return false;
         }
+        self.open_the_ground_around_the_selection();
+        self.fitted = true;
+        true
+    }
+
+    /// The works window (F21-09) around the selection, unless the user chose what it opens.
+    pub(crate) fn open_the_ground_around_the_selection(&mut self) {
         if self.works_visible == api::escena::WorksVisible::None {
             self.works_visible = api::escena::WorksVisible::AroundSelection;
         }
-        self.fitted = true;
-        true
     }
 
     /// Puts the camera, from the azimuth and elevation it has, on the whole piece of node `code`
     /// (its baked model if it has one, else its parametric piece) and `also`, inside the part of
     /// the view no panel covers (F18-23: a capture centred on the rim's height left a 6 m unit
-    /// under the inspector's card). With `distance_m`, at that distance with the piece's middle
-    /// in the middle of the clear part. `false` if `code` is not a node of the project.
+    /// under the inspector's card) with the selection's frame around it (F18-23b: the frame
+    /// wraps the parametric piece, bigger than the baked Imhoff, and its corners went under the
+    /// glass bar). With `distance_m`, at that distance with the piece's middle in the middle of
+    /// the clear part. `false` if `code` is not a node of the project.
     pub(crate) fn frame_piece_in_the_clear(
         &mut self,
         code: &str,
@@ -353,6 +360,9 @@ impl State {
             return true;
         }
         let mut points = Vec::from(corners(piece));
+        if let Some(wrapped) = api::escena::selection_frame_box(&self.project, code) {
+            points.extend(corners(wrapped));
+        }
         points.extend_from_slice(also);
         let shot = ReviewShot {
             points,

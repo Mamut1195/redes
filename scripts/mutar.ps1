@@ -5130,7 +5130,7 @@ $mutaciones = @(
     @{
         Nombre = "validar-unidad-sin-caja"
         Archivo = "crates/redes-app/src/review_view.rs"
-        Patron = 'let mut points = Vec::from\(corners\(piece\)\);\r?\n        points\.extend_from_slice\(also\);'
+        Patron = 'let mut points = Vec::from\(corners\(piece\)\);[\s\S]*?points\.extend_from_slice\(also\);'
         Reemplazo = 'let mut points = vec![middle];'
         Prueba = "the_validar_scene_frames_a_unit_s_whole_piece_in_the_clear"
         Paquete = "redes-app"
@@ -7323,6 +7323,33 @@ $mutaciones = @(
         Paquete = "redes-app"
         Prueba = "the_validar_scene_with_its_object_selected_keeps_the_ring_in_the_middle"
         Que = "--seleccion vuelve a mover la camara de la escena validar y el anillo sale del medio (F18-16c)"
+    },
+    @{
+        Nombre = "validar-marco-fuera"
+        Archivo = "crates/redes-app/src/review_view.rs"
+        Patron = 'points\.extend\(corners\(wrapped\)\);'
+        Reemplazo = 'let _ = wrapped;'
+        Paquete = "redes-app"
+        Prueba = "a_frame_bigger_than_the_baked_piece_stays_in_the_clear"
+        Que = "la escena validar encuadra la pieza horneada y no el recuadro de la seleccion, que asoma bajo la barra de vidrio (F18-23b)"
+    },
+    @{
+        Nombre = "hallazgo-sin-abrir-terreno"
+        Archivo = "crates/redes-app/src/validacion.rs"
+        Patron = 'self\.open_the_ground_around_the_selection\(\);\s+self\.rebuild\(\);'
+        Reemplazo = 'self.rebuild();'
+        Paquete = "redes-app"
+        Prueba = "going_to_a_finding_opens_the_ground_over_its_buried_pipe"
+        Que = "ir a un hallazgo no abre el terreno alrededor y el tubo enterrado queda oculto bajo el anillo (F18-16e)"
+    },
+    @{
+        Nombre = "luz-calida-lava-el-halo"
+        Archivo = "crates/redes-app/src/lighting.rs"
+        Patron = '\.intensity\(if dark \{ 0\.6 \} else \{ 0\.3 \}'
+        Reemplazo = '.intensity(if dark { 0.9 } else { 0.45 }'
+        Paquete = "redes-app"
+        Prueba = "the_middle_of_an_amber_halo_stays_amber_under_the_warm_light"
+        Que = "la luz calida vuelve a lavar el centro del halo ambar a amarillo palido (F18-20b)"
     },
     @{
         Nombre = "cinta-abierta-en-ventana-baja"

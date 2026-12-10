@@ -129,7 +129,7 @@ pub mod escena {
     pub use crate::view::{
         Camera, Etiqueta, Layers, ModelPiece, ModelPieces, NetworkLayer, Opciones, Prim,
         ReviewFilter, Scene, SurfaceOverlay, build, build_opts, build_with_library,
-        distant_link_lines, etiquetas, filtered_node_marks, pieza_con_detalle,
+        distant_link_lines, etiquetas, filtered_node_marks, pieza_con_detalle, selection_frame_box,
     };
     pub use crate::works_footprints::footprints;
     pub use crate::works_window::{

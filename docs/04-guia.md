@@ -144,6 +144,9 @@ Obras visibles** el terreno deja de dibujarse sobre la huella de las obras, como
 - **Todas**: todas las obras y tramos de las capas encendidas.
 - **Margen** (de 0,5 m en 0,5 m, entre 0 y 20 m; 1 m por omisión): cuánto se abre alrededor.
 
+Con «No», **Foco** y el ir a un hallazgo (la lista de **Validación** y `--scene validar`) la pasan a
+**Selección**, para que un tubo enterrado se vea bajo su anillo (F18-16e, D121 a); otra elección se respeta.
+
 - **Translúcido** (por omisión, F21-09b) o **Hueco**: en la ventana el suelo se ve al 30 % de
   opacidad, como referencia, y las obras se ven a través de él; o no se dibuja y por el hueco se ve
   lo enterrado y, debajo, el fondo de la vista.

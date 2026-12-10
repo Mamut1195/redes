@@ -125,6 +125,11 @@ const SIDE: u32 = 256;
 /// A dark grey frame lit with `lamp` on the software adapter, as sRGB bytes per pixel; with
 /// `encoded` the frame holds it sRGB-encoded, as the window blends.
 fn lit_grey(lamp: Option<Lamp>, encoded: bool) -> Option<Vec<[u8; 4]>> {
+    lit_frame([0.04; 3], lamp, encoded)
+}
+
+/// A frame of one `linear` colour lit with `lamp` on the software adapter, as [`lit_grey`].
+fn lit_frame(linear: [f64; 3], lamp: Option<Lamp>, encoded: bool) -> Option<Vec<[u8; 4]>> {
     let (device, queue) = software_device()?;
     let format = wgpu::TextureFormat::Rgba8UnormSrgb;
     let mut light = FrameLight::default();
@@ -164,18 +169,20 @@ fn lit_grey(lamp: Option<Lamp>, encoded: bool) -> Option<Vec<[u8; 4]>> {
                 multiview_mask: None,
             });
         };
-    let level = if encoded {
-        f64::from(rune::color::srgb_encode(0.04))
-    } else {
-        0.04
+    let level = |c: f64| {
+        if encoded {
+            f64::from(rune::color::srgb_encode(c as f32))
+        } else {
+            c
+        }
     };
-    let grey = wgpu::Color {
-        r: level,
-        g: level,
-        b: level,
+    let colour = wgpu::Color {
+        r: level(linear[0]),
+        g: level(linear[1]),
+        b: level(linear[2]),
         a: 1.0,
     };
-    clear(light.base().expect("made"), grey, &mut encoder);
+    clear(light.base().expect("made"), colour, &mut encoder);
     clear(
         light.text().expect("made"),
         wgpu::Color::TRANSPARENT,
@@ -286,4 +293,47 @@ fn an_srgb_blended_frame_is_lit_like_a_linear_one() {
             "({x}, {y}): linear {a:?}, encoded {b:?}"
         );
     }
+}
+
+/// The hue of an sRGB colour, in degrees.
+fn hue(c: [i32; 3]) -> f64 {
+    let [r, g, b] = c.map(f64::from);
+    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+    if max - min < 1.0 {
+        return 0.0;
+    }
+    let h = if max == r {
+        (g - b) / (max - min)
+    } else if max == g {
+        2.0 + (b - r) / (max - min)
+    } else {
+        4.0 + (r - g) / (max - min)
+    };
+    (h * 60.0).rem_euclid(360.0)
+}
+
+/// F18-20b: the amber halo over the light ground of `--scene validar` (CL-307, sRGB 205 181 104
+/// at its middle) went nearly white under the warm light: both added up past the light's
+/// shoulder, which flattens the red first and turned the amber pale yellow. Under the light the
+/// middle keeps the halo's hue.
+#[test]
+fn the_middle_of_an_amber_halo_stays_amber_under_the_warm_light() {
+    let halo_over_ground = [0.610, 0.462, 0.138];
+    let lamp = Some(Lamp {
+        at: [128.0, 128.0],
+        tone: Tone::Warning,
+    });
+    let Some(lit) = lit_frame(halo_over_ground, lamp, false) else {
+        eprintln!("sin adaptador de software: se omite");
+        return;
+    };
+    let plain = lit_frame(halo_over_ground, None, false).expect("the same adapter");
+    let (middle, without) = (at(&lit, 128, 128), at(&plain, 128, 128));
+    assert!(
+        hue(middle) <= hue(without) + 2.0,
+        "the middle {middle:?} (hue {:.1}) against {without:?} (hue {:.1})",
+        hue(middle),
+        hue(without)
+    );
+    assert!(middle[0] > without[0], "the warm light still lights it");
 }
