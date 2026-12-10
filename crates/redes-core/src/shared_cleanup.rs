@@ -261,7 +261,7 @@ mod tests {
         let root = PathBuf::from("compartida");
         let storage = MemoryStorage::new();
         let manifest = Biblioteca {
-            schema: "redes.biblioteca/1".into(),
+            schema: "redes.biblioteca.proyecto/1".into(),
             piezas: vec![entry("codo-kept", "kept"), entry("codo-unused", "unused")],
         };
         manifest.guardar_en(&storage, &root.join(MANIFEST)).unwrap();

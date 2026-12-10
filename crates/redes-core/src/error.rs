@@ -116,7 +116,10 @@ error_codes! {
     SurfaceAmbiguous => "E_SUPERFICIE_AMBIGUA", ERROR, "superficie: el proyecto tiene varias y ninguna es la de referencia; importar topografia necesita --superficie";
     SurfaceMerge => "E_SUPERFICIE_AGREGAR", ERROR, "importar topografia --agregar: la superficie no guarda los puntos de su levantamiento, una de las dos es una malla de elevación o las dos traen contorno";
     SharedLibrary => "E_BIBLIOTECA_COMPARTIDA", ERROR, "--catalogo hornea en la biblioteca compartida y no se indicó ninguna (--compartida o $REDES_BIBLIOTECA), se pidió --sin-compartida o su biblioteca.json no se puede leer";
-    LibrarySchema => "E_BIB_SCHEMA", ERROR, "el biblioteca.json no es redes.biblioteca/1";
+    LibrarySchema => "E_BIB_SCHEMA", ERROR, "el biblioteca.json del proyecto no es redes.biblioteca.proyecto/1 (redes.biblioteca/1 es el manifiesto de un elemento, D135; sin conversión)";
+    LibraryElementInvalid => "E_BIB_ELEMENTO_INVALIDO", ERROR, "biblioteca validar: el elemento.json no cumple redes.biblioteca/1 (esquema, campo obligatorio que falta o vacío, campo ajeno, id o versión distintos de la carpeta <familia>/<nombre>/<MAYOR.MENOR>, nivel, familia, licencia, ficha, parámetros, archivo nombrado que no está, o triángulos declarados distintos de los medidos); el mensaje nombra el archivo y el campo";
+    LibraryUnits => "E_BIB_UNIDADES", ERROR, "biblioteca validar: el elemento no está en metros (unidades distinto de \"m\") o una conexión cae a más de 1 cm fuera de la caja de su .glb";
+    LibraryConnection => "E_BIB_CONEXION", ERROR, "biblioteca validar: una conexión del elemento sin nombre o con nombre repetido, con eje no unitario, sin DN o con una unión fuera de la lista (brida, espiga, campana, rosca, soldada)";
     RecipeInvalid => "E_RECETA_INVALIDA", ERROR, "la receta no es redes.receta/1, no se llama X.receta.json o le falta su guion X.py";
     ParameterMissing => "E_PARAMETRO_FALTANTE", ERROR, "un juego de parámetros no trae todos los datos de la receta: no se hornea ni se rellena";
     BlenderNotFound => "E_BLENDER_NO_ENCONTRADO", ERROR, "hacía falta Blender (piezas sin hornear, la escena de exportar blender o el IFC de exportar ifc) y no se encontró (--blender, $REDES_BLENDER, instalación estándar o PATH); no se escribió nada";

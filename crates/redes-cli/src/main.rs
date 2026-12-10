@@ -21,6 +21,7 @@ mod aplicar_modelo;
 mod cantidades;
 mod crear;
 mod diff;
+mod element_check;
 mod exportar;
 mod exportar_blender;
 mod exportar_ifc;
@@ -448,6 +449,15 @@ enum BibliotecaCmd {
         /// Familia de destino (para validar la escala); por defecto, pieza genérica.
         #[arg(long)]
         familia: Option<String>,
+    },
+    /// Valida un elemento de biblioteca contra `redes.biblioteca/1` (F25-01, docs/28 §5 y §7):
+    /// manifiesto, identidad de la carpeta, ficha, conexiones, despiece contra su .glb y
+    /// triángulos. No escribe nada; los errores `E_BIB_*` lo rechazan y los avisos lo dejan
+    /// entrar con el motivo.
+    Validar {
+        /// Carpeta del elemento: `<familia>/<nombre>/<MAYOR.MENOR>/` con su `elemento.json`.
+        #[arg(long)]
+        elemento: PathBuf,
     },
     /// Importa un .glb: lo normaliza (base en 0, centrado, escala) y lo anota en el manifiesto.
     Importar {
@@ -1123,6 +1133,7 @@ fn biblioteca(cmd: &BibliotecaCmd, dry: bool) -> Envelope {
             }
         }
         BibliotecaCmd::Revisar { glb, familia } => biblioteca_revisar(glb, familia.as_deref()),
+        BibliotecaCmd::Validar { elemento } => element_check::validate(elemento),
         BibliotecaCmd::Cantidades {
             glb,
             densidad,
@@ -1330,6 +1341,7 @@ fn command_id(c: &Cmd) -> &'static str {
         Cmd::Superficie { cmd } => superficie::id(cmd),
         Cmd::Biblioteca { cmd } => match cmd {
             BibliotecaCmd::Revisar { .. } => "biblioteca.revisar",
+            BibliotecaCmd::Validar { .. } => element_check::CMD,
             BibliotecaCmd::Importar { .. } => "biblioteca.importar",
             BibliotecaCmd::Lista { .. } => "biblioteca.lista",
             BibliotecaCmd::Limpiar { .. } => limpiar::CMD,
@@ -1534,6 +1546,7 @@ fn error_catalogue() -> Vec<(&'static str, &'static str, i32)> {
                 .chain(api::terreno::calidad::WARNING_CODES)
                 .chain(redes_core::api::importar::WARNING_CODES)
                 .chain(redes_core::api::ortofoto::WARNING_CODES)
+                .chain(redes_core::api::biblioteca::WARNING_CODES)
                 .copied(),
         )
         .collect()
@@ -1552,22 +1565,22 @@ const WARNING_CODES: &[(&str, &str, i32)] = &[
     ),
     (
         "W_DESPIECE_INVALIDO",
-        "biblioteca importar: el despiece de la pieza propia no cumple redes.despiece/1 (esquema, unidades en m, fuente, material o motivo, --escala distinta de 1); no se cuenta",
+        "biblioteca importar o validar: el despiece de la pieza propia o del elemento (o la ficha del elemento: sin fuente o sin cita) no cumple redes.despiece/1 (esquema, unidades en m, fuente, material o motivo, --escala distinta de 1); no se cuenta",
         0,
     ),
     (
         "W_DESPIECE_NO_DECLARADO",
-        "biblioteca importar: un objeto con malla del .glb sin redes_parte o con un componente que el despiece no declara; no se cuenta",
+        "biblioteca importar o validar: un objeto con malla del .glb sin redes_parte o con un componente que el despiece no declara (en un elemento, ni no_se_cuenta ni la parte de un componente); no se cuenta",
         0,
     ),
     (
         "W_DESPIECE_SIN_OBJETO",
-        "biblioteca importar: un componente del despiece sin ningún objeto con ese redes_parte en el .glb; no se cuenta",
+        "biblioteca importar o validar: un componente del despiece sin ningún objeto con ese redes_parte en el .glb; no se cuenta",
         0,
     ),
     (
         "W_DESPIECE_CANTIDAD",
-        "biblioteca importar: un volumen fuera de tolerancia (máx(0,5 %; 1 cm³)), una malla abierta o un número de piezas distinto del modelo; no se cuenta",
+        "biblioteca importar o validar: un volumen fuera de tolerancia (máx(0,5 %; 1 cm³)), una malla abierta o un número de piezas distinto del modelo, o la ficha de dibujo de un elemento con se_cuenta (D112 b); no se cuenta",
         0,
     ),
     (

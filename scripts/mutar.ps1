@@ -7825,9 +7825,106 @@ $mutaciones = @(
         Prueba = "the_gpu_pass_shows_the_colours_of_the_painter"
         Paquete = "redes-app"
         Que = "el tono comprime los colores medios y el terreno deja de verse como en el pintor (F24-02)"
+    },
+    @{
+        Nombre = "elemento-sin-tope-triangulos"
+        Archivo = "crates/redes-core/src/library_element.rs"
+        Patron = 'if measured > cap \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_element::tests::a_heavy_mesh_warns_by_its_level_and_is_still_valid"
+        Que = "no avisar de una malla propia por encima del tope de su nivel (F25-01, D143)"
+    },
+    @{
+        Nombre = "elemento-tope-nivel-0"
+        Archivo = "crates/redes-core/src/library_element.rs"
+        Patron = '0 => 20_000,'
+        Reemplazo = '0 => 60_000,'
+        Prueba = "library_element::tests::a_heavy_mesh_warns_by_its_level_and_is_still_valid"
+        Que = "dar a una pieza base el tope de un equipo (F25-01, D143)"
+    },
+    @{
+        Nombre = "elemento-triangulos-sin-medir"
+        Archivo = "crates/redes-core/src/library_element.rs"
+        Patron = 'if measured != element\.triangles \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_element::tests::the_triangles_declared_are_the_ones_measured"
+        Que = "aceptar triangulos declarados distintos de los del modelo (F25-01)"
+    },
+    @{
+        Nombre = "elemento-id-sin-carpeta"
+        Archivo = "crates/redes-core/src/library_element.rs"
+        Patron = 'if element\.id != format!\("\{family\}/\{name\}"\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_element::tests::the_identity_is_the_folder"
+        Que = "aceptar un id que no es el de la carpeta del elemento (F25-01)"
+    },
+    @{
+        Nombre = "elemento-campo-ajeno"
+        Archivo = "crates/redes-core/src/library_element.rs"
+        Patron = '!REQUIRED_FIELDS\.contains\(&k\.as_str\(\)\) && !OPTIONAL_FIELDS\.contains\(&k\.as_str\(\)\)'
+        Reemplazo = 'false'
+        Prueba = "library_element::tests::a_foreign_field_and_another_schema_are_refused"
+        Que = "perder en silencio un campo ajeno al contrato del elemento (F25-01)"
+    },
+    @{
+        Nombre = "elemento-conexion-fuera-de-caja"
+        Archivo = "crates/redes-core/src/library_element.rs"
+        Patron = 'let outside = \(0\.\.3\)\.any\(\|i\| c\.pos\[i\] < lo\[i\] - t \|\| c\.pos\[i\] > hi\[i\] \+ t\);'
+        Reemplazo = 'let outside = (0..3).any(|i| c.pos[i] < lo[i] - 100.0 * t || c.pos[i] > hi[i] + 100.0 * t);'
+        Prueba = "library_element::tests::a_connection_outside_the_box_of_the_model_means_another_unit"
+        Que = "aceptar una conexion a mas de 1 cm fuera de la caja del modelo (F25-01)"
+    },
+    @{
+        Nombre = "elemento-eje-sin-comprobar"
+        Archivo = "crates/redes-core/src/library_element.rs"
+        Patron = '\(length - 1\.0\)\.abs\(\) > AXIS_LENGTH_TOLERANCE'
+        Reemplazo = 'false'
+        Prueba = "library_element::tests::a_bad_connection_is_named"
+        Que = "aceptar una conexion con eje no unitario (F25-01)"
+    },
+    @{
+        Nombre = "elemento-ficha-dibujo-suma"
+        Archivo = "crates/redes-core/src/library_element.rs"
+        Patron = 'if source\.kind == DRAWING_SOURCE && sheet\.counted \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_element::tests::a_sheet_without_source_or_drawn_and_counted_is_not_counted"
+        Que = "dejar que una ficha de dibujo sume (F25-01, D112 b)"
+    },
+    @{
+        Nombre = "elemento-pieza-base-con-componentes"
+        Archivo = "crates/redes-core/src/library_element.rs"
+        Patron = 'if element\.level == 0 && !element\.components\.is_empty\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_element::tests::the_level_family_and_components_hold"
+        Que = "aceptar una pieza base (nivel 0) armada con otros elementos (F25-01)"
+    },
+    @{
+        Nombre = "elemento-parte-de-componente-no-declarada"
+        Archivo = "crates/redes-core/src/user_piece.rs"
+        Patron = 'let drawable: BTreeSet<&str> = not_counted\.union\(referenced\)\.copied\(\)\.collect\(\);'
+        Reemplazo = 'let drawable: BTreeSet<&str> = not_counted.clone();'
+        Prueba = "library_element::tests::every_drawn_object_is_declared_or_drawn_by_a_component"
+        Que = "pedir despiece a un objeto que dibuja la parte de un componente (F25-01)"
+    },
+    @{
+        Nombre = "biblioteca-proyecto-esquema-viejo"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'if b\.schema != PROJECT_LIBRARY_SCHEMA \{'
+        Reemplazo = 'if !b.schema.starts_with("redes.biblioteca") {'
+        Prueba = "biblioteca::tests::the_project_manifest_is_read_only_under_its_own_schema"
+        Que = "leer como biblioteca del proyecto un manifiesto con el esquema de un elemento (F25-01, D135)"
+    },
+    @{
+        Nombre = "elemento-cli-sin-archivo-ni-campo"
+        Archivo = "crates/redes-cli/src/element_check.rs"
+        Patron = '\.details\(json!\(\{ "archivo": file, "campo": e\.field \}\)\)'
+        Reemplazo = ''
+        Prueba = "each_missing_field_gives_its_code_with_the_file_and_the_field"
+        Paquete = "redes-cli"
+        Destino = "biblioteca_jerarquica"
+        Que = "dar un error del elemento sin el archivo ni el campo (F25-01)"
     }
 )
-
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red
     exit 2

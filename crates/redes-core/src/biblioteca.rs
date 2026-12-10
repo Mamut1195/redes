@@ -264,6 +264,10 @@ pub struct MeshObject {
     pub volume_m3: f64,
     /// Edges not shared by exactly two faces (open or non-manifold), after welding vertices.
     pub open_edges: usize,
+    pub triangles: usize,
+    /// Corners `[min, max]` of its mesh in the mesh frame (Z up, as the anchors), if it has any
+    /// triangle: a library element's connections are checked against them (F25-01).
+    pub bounds: Option<[[f64; 3]; 2]>,
 }
 
 impl MeshObject {
@@ -471,7 +475,20 @@ fn measure_mesh_node(
         pieces: extra("redes_piezas").and_then(|v| v.as_f64()),
         volume_m3: volume.abs(),
         open_edges: non_manifold_edges(&triangles),
+        triangles: triangles.len(),
+        bounds: z_up_bounds(&triangles),
     }
+}
+
+fn z_up_bounds(triangles: &[[[f64; 3]; 3]]) -> Option<[[f64; 3]; 2]> {
+    let mut corners = triangles.iter().flatten().map(|p| de_y_arriba(*p));
+    let first = corners.next()?;
+    Some(corners.fold([first, first], |[lo, hi], p| {
+        [
+            std::array::from_fn(|i| lo[i].min(p[i])),
+            std::array::from_fn(|i| hi[i].max(p[i])),
+        ]
+    }))
 }
 
 fn arista(p: [f64; 3], q: [f64; 3]) -> (i64, i64, i64, i64, i64, i64) {
@@ -1614,6 +1631,10 @@ pub struct Entrada {
     pub autor: Option<String>,
 }
 
+/// Schema of the project's `biblioteca.json` (D135): `redes.biblioteca/1` names a library element
+/// (`library_element`), not this list. No conversion from the old name (D10).
+pub const PROJECT_LIBRARY_SCHEMA: &str = "redes.biblioteca.proyecto/1";
+
 /// Manifiesto de la biblioteca del proyecto (`biblioteca.json`).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Biblioteca {
@@ -1625,7 +1646,7 @@ pub struct Biblioteca {
 impl Default for Biblioteca {
     fn default() -> Self {
         Biblioteca {
-            schema: "redes.biblioteca/1".to_string(),
+            schema: PROJECT_LIBRARY_SCHEMA.to_string(),
             piezas: Vec::new(),
         }
     }
@@ -1655,10 +1676,10 @@ impl Biblioteca {
     pub fn from_text(texto: &str) -> Result<Biblioteca, RedesError> {
         let b: Biblioteca = serde_json::from_str(texto.trim_start_matches('\u{feff}'))
             .map_err(|e| redes_err!(FormatParse, "{e}"))?;
-        if !b.schema.starts_with("redes.biblioteca/") {
+        if b.schema != PROJECT_LIBRARY_SCHEMA {
             return Err(redes_err!(
                 LibrarySchema,
-                "esquema desconocido {}",
+                "esquema {} (se espera {PROJECT_LIBRARY_SCHEMA})",
                 b.schema
             ));
         }
@@ -1770,6 +1791,23 @@ pub struct Component {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// D135: `redes.biblioteca/1` is now an element's manifest, so the project's list under that
+    /// name (or any other) is refused, not converted.
+    #[test]
+    fn the_project_manifest_is_read_only_under_its_own_schema() {
+        let manifest = |schema: &str| format!(r#"{{"schema":"{schema}","piezas":[]}}"#);
+        assert!(Biblioteca::from_text(&manifest(PROJECT_LIBRARY_SCHEMA)).is_ok());
+        for other in ["redes.biblioteca/1", "redes.biblioteca.proyecto/2"] {
+            let err = Biblioteca::from_text(&manifest(other)).unwrap_err();
+            assert_eq!(
+                err.code(),
+                crate::error::ErrorCode::LibrarySchema,
+                "{other}"
+            );
+        }
+        assert_eq!(Biblioteca::default().schema, PROJECT_LIBRARY_SCHEMA);
+    }
 
     /// The twelve triangles of an axis-aligned box from `lo` to `hi`, each face on its own.
     fn box_triangles(lo: [f64; 3], hi: [f64; 3]) -> Vec<[[f64; 3]; 3]> {
@@ -2308,7 +2346,7 @@ mod tests_aplicar {
 
     fn biblioteca_de_prueba() -> Biblioteca {
         Biblioteca {
-            schema: "redes.biblioteca/1".into(),
+            schema: PROJECT_LIBRARY_SCHEMA.into(),
             piezas: vec![Entrada {
                 id: "pozo-tipo".into(),
                 familia: "saneamiento.pozo".into(),

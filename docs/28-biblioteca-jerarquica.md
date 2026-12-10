@@ -1,6 +1,6 @@
 # 28 — Biblioteca jerárquica de piezas, equipos e instalaciones (spec, F25)
 
-Estado: **spec, sin código** (10/12). Decisiones de partida: P1–P22 de la entrevista del 10/12
+Estado: **spec; F25-01 hecho** (10/12: contrato y validador de un elemento, `redes biblioteca validar --elemento`). Decisiones de partida: P1–P22 de la entrevista del 10/12
 («sí a todo» en las tres rondas), registradas como **D127–D134** en [docs/22](22-decisiones.md). Lo que
 quedó abierto (A38–A46) lo decidió el usuario el 10/12 con la recomendación: **D135–D143** (§17). ADR: [docs/adr/0001](adr/0001-biblioteca-jerarquica.md).
 Tickets en [docs/18](18-backlog.md) §F25.
@@ -141,12 +141,12 @@ publicada **no se toca**: corregirla es publicar otra.
 | `licencia`, `autor` | sí | SPDX (`CC-BY-4.0`, `MIT`…) o `"ver LICENCIA.txt"`; autor libre |
 | `ficha` | sí | §5.3 |
 | `parametros` | no | `{nombre: {unidad, valores: [...] \| rango: [min, max, paso]}}` para variantes (P12, §8.3) |
-| `conexiones` | sí en nivel 0–1 que se une a tubos; no en otros | `[{nombre, pos, eje, dn_mm, union: brida\|espiga\|campana\|rosca\|soldada, taladrado?}]` en el marco del elemento; generaliza las anclas `entrada`/`salida`/`solera` (docs/17 §5) |
+| `conexiones` | sí en nivel 0–1 que se une a tubos (el validador no puede saber si se une, así que no lo exige ni lo prohíbe en ningún nivel; F25-01) | `[{nombre, pos, eje, dn_mm, union: brida\|espiga\|campana\|rosca\|soldada, taladrado?}]` en el marco del elemento; generaliza las anclas `entrada`/`salida`/`solera` (docs/17 §5) |
 | `apoyo` | no | `{nombre: "solera", pos}`: el punto que va a la cota de solera (hoy el *empty* `solera`) |
 | `despiece` | sí si tiene partes propias | filas del contrato `redes.despiece/1` (componente, descripción, cantidad, unidad, material, DN, clase, fuente, motivo) más `medir_del_modelo` (§9.3) |
 | `no_se_cuenta` | no | partes dibujadas que no son material, cada una con su motivo (igual que hoy) |
 | `componentes` | no en nivel 0; sí en ≥ 1 si arma otros | §5.4 |
-| `triangulos` | sí | número declarado; el validador lo mide (§7) |
+| `triangulos` | sí | número declarado; el validador lo mide (§7): distinto del medido es `E_BIB_ELEMENTO_INVALIDO` (F25-01) |
 
 ### 5.3 La ficha (P14)
 
@@ -163,6 +163,9 @@ publicada **no se toca**: corregirla es publicar otra.
 - `se_cuenta`: `false` para lo que es solo dibujo (una baranda genérica): sale «sin dato» (D107, D112).
 - `fuente.tipo`: `fabricante`, `norma`, `catalogo` (un `redes.catalogo/1`), `dibujo` o
   `medido_del_modelo`. `dibujo` nunca da una cantidad que sume (D112 b).
+- Una ficha sin `fuente` o sin `cita` es válida pero no se cuenta (`W_DESPIECE_INVALIDO`); una de
+  `dibujo` con `se_cuenta: true`, `W_DESPIECE_CANTIDAD` (F25-01). Un `tipo` fuera de la lista es
+  `E_BIB_ELEMENTO_INVALIDO`.
 
 ### 5.4 Componentes (P3, P10)
 
@@ -250,9 +253,9 @@ publicada **no se toca**: corregirla es publicar otra.
     { "nombre": "salida",  "pos": [ 0.105, 0, 0], "eje": [ 1, 0, 0], "dn_mm": 150, "union": "brida", "taladrado": "EN 1092-1 PN 10" }
   ],
   "despiece": [
-    { "componente": "cuerpo", "cantidad": 1, "unidad": "u", "material": "fundicion_gg25", "fuente": "dibujo" },
-    { "componente": "bonete", "cantidad": 1, "unidad": "u", "material": "fundicion_gg25", "fuente": "dibujo" },
-    { "componente": "vastago", "cantidad": 1, "unidad": "u", "material": "acero_inoxidable", "fuente": "dibujo" }
+    { "componente": "cuerpo", "descripcion": "cuerpo", "cantidad": 1, "unidad": "u", "material": "fundicion_gg25", "fuente": "dibujo" },
+    { "componente": "bonete", "descripcion": "bonete", "cantidad": 1, "unidad": "u", "material": "fundicion_gg25", "fuente": "dibujo" },
+    { "componente": "vastago", "descripcion": "vástago", "cantidad": 1, "unidad": "u", "material": "acero_inoxidable", "fuente": "dibujo" }
   ],
   "componentes": [
     { "parte": "pernos_bonete", "ref": "oficial/pernos/hexagonal-iso4017@1.0",

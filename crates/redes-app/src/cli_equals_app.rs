@@ -251,7 +251,7 @@ fn the_terrain_look_is_journalled_and_undone() {
 fn chain_with_a_library(dir: &Path) -> (PathBuf, String) {
     let manhole = api::familias::Family::Manhole.key();
     let manifest = serde_json::json!({
-        "schema": "redes.biblioteca/1",
+        "schema": "redes.biblioteca.proyecto/1",
         "piezas": [{
             "id": "pozo-tipo", "familia": manhole, "archivo": "pozo-tipo.glb", "escala": 1.0,
             "triangulos": 12, "dimensiones_m": [1.2, 1.2, 2.0], "bytes": 640,
@@ -456,7 +456,7 @@ fn chain_with_a_weighed_pipe(dir: &Path) -> (PathBuf, String) {
     link.sin_dato.clear();
     link.modelo = Some("tubo-pvc".into());
     let manifest = serde_json::json!({
-        "schema": "redes.biblioteca/1",
+        "schema": "redes.biblioteca.proyecto/1",
         "piezas": [{
             "id": "tubo-pvc", "familia": link.family, "archivo": "tubo-pvc.glb", "escala": 1.0,
             "triangulos": 12, "dimensiones_m": [6.0, 0.2, 0.2], "bytes": 640,

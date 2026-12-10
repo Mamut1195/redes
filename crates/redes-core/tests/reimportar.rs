@@ -408,7 +408,7 @@ fn una_entrega_ilegible_no_toca_el_proyecto() {
 }
 
 const LIBRARY: &str = "biblioteca.json";
-const MANIFEST: &str = r#"{"schema":"redes.biblioteca/1","piezas":[
+const MANIFEST: &str = r#"{"schema":"redes.biblioteca.proyecto/1","piezas":[
     {"id":"pozo-tipo","familia":"saneamiento.pozo","archivo":"pozo.glb","escala":1.0,
      "triangulos":12,"dimensiones_m":[1.2,1.2,2.0],"bytes":640,"volumen_m3":2.0,"area_m2":9.0}]}"#;
 

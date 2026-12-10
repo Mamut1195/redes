@@ -452,7 +452,7 @@ mod tests {
 
     fn biblioteca_con_volumen(volumen: f64) -> crate::biblioteca::Biblioteca {
         crate::biblioteca::Biblioteca {
-            schema: "redes.biblioteca/1".into(),
+            schema: "redes.biblioteca.proyecto/1".into(),
             piezas: vec![crate::biblioteca::Entrada {
                 id: "pozo-tipo".into(),
                 familia: "saneamiento.pozo".into(),

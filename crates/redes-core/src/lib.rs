@@ -73,6 +73,7 @@ pub mod ifc_scene;
 pub mod implantation;
 pub mod ingest;
 pub mod las;
+pub mod library_element;
 pub mod mallas;
 pub mod model;
 pub mod object_sheet;

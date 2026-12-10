@@ -53,7 +53,7 @@ fn cube_glb() -> Vec<u8> {
 
 fn library_with_cube() -> Biblioteca {
     serde_json::from_value(json!({
-        "schema": "redes.biblioteca/1",
+        "schema": "redes.biblioteca.proyecto/1",
         "piezas": [{
             "id": "pozo-cubo",
             "familia": "saneamiento.pozo",

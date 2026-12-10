@@ -59,7 +59,7 @@ fn entry(id: &str, key: &str) -> serde_json::Value {
 /// lists and the leftovers of a bake that died.
 fn shared_library(root: &Path, dead: u32) -> Vec<PathBuf> {
     let manifest = serde_json::json!({
-        "schema": "redes.biblioteca/1",
+        "schema": "redes.biblioteca.proyecto/1",
         "piezas": [entry("codo-a", "aaaa"), entry("codo-b", "bbbb")],
     });
     std::fs::create_dir_all(root.join(CACHE_DIR)).unwrap();

@@ -1032,7 +1032,7 @@ mod tests {
             .unwrap();
         p.links[unknown_run].modelo = Some(generic.id.clone());
         let bib = Biblioteca {
-            schema: "redes.biblioteca/1".into(),
+            schema: "redes.biblioteca.proyecto/1".into(),
             piezas: vec![manhole, pipe.clone(), generic],
         };
         let bill = project_bill(&p, Some(&bib));
@@ -1177,7 +1177,7 @@ mod tests {
         l.sin_dato.clear();
         l.modelo = Some(piece.id.clone());
         let bib = Biblioteca {
-            schema: "redes.biblioteca/1".into(),
+            schema: "redes.biblioteca.proyecto/1".into(),
             piezas: vec![piece],
         };
         (p, bib, code)
@@ -1306,7 +1306,7 @@ mod tests {
         bare.id = "no-existe".into();
         bare.despiece.clear();
         let bib = Biblioteca {
-            schema: "redes.biblioteca/1".into(),
+            schema: "redes.biblioteca.proyecto/1".into(),
             piezas: vec![bare],
         };
         let why = object_breakdown(&p, Some(&bib), &code)

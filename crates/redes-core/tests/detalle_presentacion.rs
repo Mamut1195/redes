@@ -81,7 +81,7 @@ fn with_a_baked_piece(mut p: Project) -> (Project, Biblioteca, Arc<Vec<Vertice>>
         autor: None,
     };
     let bib = Biblioteca {
-        schema: "redes.biblioteca/1".into(),
+        schema: "redes.biblioteca.proyecto/1".into(),
         piezas: vec![piece],
     };
     (p, bib, Arc::new(mesh))

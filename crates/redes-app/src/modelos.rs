@@ -417,7 +417,7 @@ mod tests {
         std::fs::create_dir_all(pieza.parent().unwrap()).unwrap();
         std::fs::write(&pieza, glb_de_un_cubo()).unwrap();
         Biblioteca {
-            schema: "redes.biblioteca/1".into(),
+            schema: "redes.biblioteca.proyecto/1".into(),
             piezas: vec![Entrada {
                 id: "cubo".into(),
                 familia: "agua.valvula".into(),

@@ -258,11 +258,15 @@ pub mod biblioteca {
         staged_piece,
     };
     pub use crate::biblioteca::{
-        ANCLA_SOLERA, Biblioteca, Entrada, Expectativa, Gravedad, anclas_de_glb,
-        anclas_normalizadas, cantidades_glb, color_sugerido, leer_glb, mesh_objects,
+        ANCLA_SOLERA, Biblioteca, Entrada, Expectativa, Gravedad, PROJECT_LIBRARY_SCHEMA,
+        anclas_de_glb, anclas_normalizadas, cantidades_glb, color_sugerido, leer_glb, mesh_objects,
         normalizar_glb, revisar, triangulos_de_glb,
     };
     pub use crate::gltf::{Vertice, glb_desde_vertices};
+    pub use crate::library_element::{
+        ELEMENT_SCHEMA, ElementCheck, ElementError, ElementWarning, MANIFEST_FILE, WARNING_CODES,
+        check_element, triangle_cap,
+    };
     pub use crate::shared_cleanup::{
         Leftover, SharedSurvey, UnusedPiece, clean_shared, survey_shared,
     };

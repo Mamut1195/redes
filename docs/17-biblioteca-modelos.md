@@ -191,9 +191,13 @@ bpy.ops.export_scene.gltf(
 
 ## 6. Manifiesto
 
+El `biblioteca.json` del proyecto usa el esquema `redes.biblioteca.proyecto/1` (D135, F25-01): el
+nombre `redes.biblioteca/1` es ahora el manifiesto de un elemento de la biblioteca jerárquica
+([docs/28](28-biblioteca-jerarquica.md) §5). Un `biblioteca.json` con otro esquema da `E_BIB_SCHEMA`, sin conversión.
+
 ```json
 {
-  "schema": "redes.biblioteca/1",
+  "schema": "redes.biblioteca.proyecto/1",
   "piezas": [
     {
       "id": "valvula_compuerta_dn200",

@@ -85,13 +85,13 @@ impl From<StrictComponent> for Component {
 }
 
 /// A drawn part that is not a material of the piece (the water of the bore).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct NotCounted {
+pub struct NotCounted {
     #[serde(rename = "componente")]
-    name: String,
+    pub name: String,
     #[serde(rename = "motivo")]
-    reason: String,
+    pub reason: String,
 }
 
 /// What is wrong with a user's breakdown, by the warning the CLI gives for it.
@@ -147,17 +147,65 @@ pub fn check_user_breakdown(
     scale: f64,
 ) -> Result<Vec<Component>, Vec<Problem>> {
     let file = parse(breakdown).map_err(|e| vec![Problem::Invalid(e)])?;
-    let mut problems = file_problems(&file, scale);
+    let mut problems = header_problems(&file, scale);
     let rows: Vec<Component> = file.components.into_iter().map(Component::from).collect();
-    let not_counted: BTreeSet<&str> = file.not_counted.iter().map(|n| n.name.as_str()).collect();
-    problems.extend(undeclared_objects(objects, &rows, &not_counted));
-    problems.extend(components_without_objects(objects, &rows, &not_counted));
-    problems.extend(quantity_mismatches(objects, &rows));
+    problems.extend(rows_problems(&rows, &file.not_counted));
+    problems.extend(parts_problems(
+        &rows,
+        &file.not_counted,
+        &BTreeSet::new(),
+        objects,
+    ));
     if problems.is_empty() {
         Ok(rows)
     } else {
         Err(problems)
     }
+}
+
+/// What is wrong with the rows and the parts not counted of a breakdown, before looking at the
+/// `.glb`: a library element's breakdown is checked by the same rules (F25-01).
+pub fn rows_problems(rows: &[Component], not_counted: &[NotCounted]) -> Vec<Problem> {
+    let mut out = Vec::new();
+    let mut invalid = |text: String| out.push(Problem::Invalid(text));
+    if rows.is_empty() {
+        invalid("despiece sin componentes".into());
+    }
+    for row in rows {
+        for text in row_problems(row) {
+            invalid(text);
+        }
+    }
+    for part in not_counted {
+        if part.reason.trim().is_empty() {
+            invalid(format!("{}: no se cuenta sin motivo", part.name));
+        }
+        if rows.iter().any(|r| r.name == part.name) {
+            invalid(format!(
+                "{}: está en componentes y en no_se_cuenta",
+                part.name
+            ));
+        }
+    }
+    out
+}
+
+/// What is wrong between a breakdown and the objects of its `.glb`: drawn objects nobody declares,
+/// declared parts with no object and quantities that are not what the mesh measures. `referenced`
+/// are parts drawn by other library elements (a component's `parte`, F25-01): an object may carry
+/// them, but none has to.
+pub fn parts_problems(
+    rows: &[Component],
+    not_counted: &[NotCounted],
+    referenced: &BTreeSet<&str>,
+    objects: &[MeshObject],
+) -> Vec<Problem> {
+    let not_counted: BTreeSet<&str> = not_counted.iter().map(|n| n.name.as_str()).collect();
+    let drawable: BTreeSet<&str> = not_counted.union(referenced).copied().collect();
+    let mut out = undeclared_objects(objects, rows, &drawable);
+    out.extend(components_without_objects(objects, rows, &not_counted));
+    out.extend(quantity_mismatches(objects, rows));
+    out
 }
 
 fn parse(bytes: &[u8]) -> Result<UserBreakdownFile, String> {
@@ -172,7 +220,7 @@ fn parse(bytes: &[u8]) -> Result<UserBreakdownFile, String> {
     serde_json::from_value(raw).map_err(|e| format!("no cumple el contrato: {e}"))
 }
 
-fn file_problems(file: &UserBreakdownFile, scale: f64) -> Vec<Problem> {
+fn header_problems(file: &UserBreakdownFile, scale: f64) -> Vec<Problem> {
     let mut out = Vec::new();
     let mut invalid = |text: String| out.push(Problem::Invalid(text));
     if file.schema != BREAKDOWN_SCHEMA {
@@ -192,29 +240,10 @@ fn file_problems(file: &UserBreakdownFile, scale: f64) -> Vec<Problem> {
             "se importa con --escala {scale}: el despiece se midió en la pieza sin escalar"
         ));
     }
-    if file.components.is_empty() {
-        invalid("despiece sin componentes".into());
-    }
-    for row in &file.components {
-        for text in row_problems(row) {
-            invalid(text);
-        }
-    }
-    for part in &file.not_counted {
-        if part.reason.trim().is_empty() {
-            invalid(format!("{}: no se cuenta sin motivo", part.name));
-        }
-        if file.components.iter().any(|r| r.name == part.name) {
-            invalid(format!(
-                "{}: está en componentes y en no_se_cuenta",
-                part.name
-            ));
-        }
-    }
     out
 }
 
-fn row_problems(row: &StrictComponent) -> Vec<String> {
+fn row_problems(row: &Component) -> Vec<String> {
     let name = &row.name;
     let mut out = Vec::new();
     let blank = |v: &Option<String>| v.as_deref().is_none_or(|t| t.trim().is_empty());
@@ -403,6 +432,8 @@ mod tests {
             pieces: None,
             volume_m3: volume,
             open_edges: 0,
+            triangles: 12,
+            bounds: None,
         }
     }
 

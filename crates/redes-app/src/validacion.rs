@@ -889,7 +889,7 @@ mod tests {
         let mut p = api::demos::cadena().unwrap();
         let imhoff = p.node_by_code("TI-001").unwrap().clone();
         let manifest = serde_json::json!({
-            "schema": "redes.biblioteca/1",
+            "schema": "redes.biblioteca.proyecto/1",
             "piezas": [{
                 "id": "cubo", "familia": imhoff.family, "subtipo": imhoff.ty,
                 "archivo": "cubo.glb", "escala": 1.0, "triangulos": 12,

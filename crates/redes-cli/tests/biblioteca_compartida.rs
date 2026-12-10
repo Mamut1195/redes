@@ -361,7 +361,8 @@ fn a_truncated_shared_manifest_warns_and_does_not_break_the_bake() {
     let key = elbow_key(&a);
     pilot_into(a.parent().unwrap(), &key);
     pilot_into(&shared, &key);
-    let truncated = "{\n  \"schema\": \"redes.biblioteca/1\",\n  \"piezas\": [\n    {\"id\": \"cod";
+    let truncated =
+        "{\n  \"schema\": \"redes.biblioteca.proyecto/1\",\n  \"piezas\": [\n    {\"id\": \"cod";
     std::fs::write(shared.join("biblioteca.json"), truncated).unwrap();
 
     let v = hornear(&a, NO_BLENDER, &dir, &shared);

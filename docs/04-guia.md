@@ -1816,6 +1816,26 @@ objetos del `.glb`: componentes con objeto, objetos declarados, volúmenes dentr
 `true`). Sin despiece válido la pieza se dibuja, pero sale en `sin_despiece` con el motivo y no se
 cuenta; el inspector dice «sin despiece: motivo» en ámbar.
 
+**Elemento de la biblioteca jerárquica (F25-01, docs/28).** Un elemento es una carpeta
+`<familia>/<nombre>/<MAYOR.MENOR>/` con su `elemento.json` (`redes.biblioteca/1`) y su `.glb`.
+Se valida sin escribir nada:
+
+```powershell
+redes biblioteca validar --elemento oficial\pernos\hexagonal-iso4017\1.0
+```
+
+Comprueba el esquema, los campos obligatorios y ajenos, que `id` y `version` sean los de la
+carpeta, el nivel (0–3; una pieza base sin `componentes`), `familia_redes`, la licencia, la ficha,
+los parámetros, las conexiones (nombre único, eje unitario, DN, unión; a más de 1 cm fuera de la caja
+del `.glb` es otra unidad), el despiece contra los objetos del `.glb` (las mismas reglas que una pieza
+propia; un objeto puede llevar la `parte` de un componente) y que los triángulos declarados sean los
+medidos. `data.estado` dice `valido`, `con_avisos` o `invalido`; `data.triangulos` trae
+`declarados`, `medidos` y `tope`. Un error `E_BIB_ELEMENTO_INVALIDO`, `E_BIB_UNIDADES` o
+`E_BIB_CONEXION` sale con `ok:false`, el archivo y el campo en `details`; los avisos
+(`W_DESPIECE_*`, `W_BIB_TRIANGULOS` por encima de 20 000, 60 000 o 300 000 triángulos propios según
+el nivel, D143) no cambian la salida. El `biblioteca.json` del proyecto pasa a
+`redes.biblioteca.proyecto/1` (D135): uno con el esquema anterior da `E_BIB_SCHEMA` y se regenera.
+
 ### 5.8 Paquete portable (F11, F17-10)
 
 `powershell -File scripts\empaquetar.ps1` (`-SinCompilar` para no recompilar) deja en
