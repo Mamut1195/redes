@@ -22,7 +22,7 @@ pub struct Pedido<'a> {
 }
 
 pub fn ejecutar(work: &mut Project, project_path: &Path, pedido: &Pedido, dry: bool) -> Envelope {
-    let project_dir = absolute(project_path.parent().unwrap_or(Path::new("")));
+    let project_dir = absolute(api::folder_of(project_path));
     let manifest = pedido
         .carpeta
         .map_or_else(|| project_dir.clone(), absolute)

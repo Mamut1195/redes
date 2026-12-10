@@ -78,8 +78,9 @@ pub struct StorageLock {
     _file: Option<FileLock>,
 }
 
-/// The folder a stored path lives in, with the current one as `.`.
-fn folder_of(path: &Path) -> &Path {
+/// The folder a path lives in, with the current one as `.`: a bare name such as `-p cadena.redes`
+/// lives in `.`, never in the empty path that `std::path::absolute` refuses (F19-01d).
+pub fn folder_of(path: &Path) -> &Path {
     current_as_dot(path.parent().unwrap_or(Path::new("")))
 }
 

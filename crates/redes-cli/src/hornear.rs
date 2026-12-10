@@ -274,11 +274,7 @@ pub fn from_project(
         Ok(l) => l,
         Err(e) => return from_core_error(&e),
     };
-    let project_dir = project_path
-        .parent()
-        .filter(|d| !d.as_os_str().is_empty())
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| PathBuf::from("."));
+    let project_dir = api::folder_of(project_path).to_path_buf();
     let library = args.carpeta.clone().unwrap_or_else(|| project_dir.clone());
 
     let mut objects: Vec<Baked> = Vec::new();
@@ -462,7 +458,7 @@ fn record_pieces(
         );
     }
 
-    let project_dir = project_path.parent().unwrap_or(Path::new(""));
+    let project_dir = api::folder_of(project_path);
     let biblioteca = manifest_path
         .strip_prefix(project_dir)
         .unwrap_or(&manifest_path)

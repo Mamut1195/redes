@@ -948,11 +948,8 @@ fn project_library(
     path: &Path,
 ) -> Option<redes_core::api::biblioteca::Biblioteca> {
     let ruta = p.biblioteca.as_ref()?;
-    let base = path
-        .parent()
-        .map(|d| d.join(ruta))
-        .unwrap_or_else(|| PathBuf::from(ruta));
-    redes_core::api::biblioteca::Biblioteca::cargar(&base).ok()
+    let manifest = redes_core::api::folder_of(path).join(ruta);
+    redes_core::api::biblioteca::Biblioteca::cargar(&manifest).ok()
 }
 
 /// Decimals of a bill quantity: a user's piece writes its volumes to 6 (1 cm³), so a small part is

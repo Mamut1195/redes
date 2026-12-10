@@ -7594,6 +7594,16 @@ $mutaciones = @(
         Destino = "exportar_blender"
         Prueba = "a_dry_run_says_what_the_scene_holds_and_writes_nothing"
         Que = "el sobre de exportar blender calla el origen de cota de la escena (D95)"
+    },
+    @{
+        Nombre = "carpeta-vacia-del-proyecto"
+        Archivo = "crates/redes-core/src/storage.rs"
+        Patron = 'current_as_dot\(path\.parent\(\)\.unwrap_or\(Path::new\(""\)\)\)'
+        Reemplazo = 'path.parent().unwrap_or(Path::new(""))'
+        Paquete = "redes-cli"
+        Destino = "exportar_blender"
+        Prueba = "a_bare_project_name_finds_its_library_in_the_current_folder"
+        Que = "con -p cadena.redes la carpeta del proyecto queda vacía y exportar blender falla con E_IO_FALLO (F19-01d)"
     }
 )
 

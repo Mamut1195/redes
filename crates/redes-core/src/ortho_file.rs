@@ -19,7 +19,7 @@
 
 use crate::error::RedesError;
 use crate::redes_err;
-use crate::storage::{Storage, StoredFile};
+use crate::storage::{Storage, StoredFile, folder_of};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -707,10 +707,7 @@ pub fn place_beside(
 
 /// Removes the orthophoto files of `project`'s stem other than the one with hash `keep`.
 pub fn remove_stale(storage: &dyn Storage, project: &Path, keep: Option<&str>) {
-    let dir = match project.parent() {
-        Some(d) if !d.as_os_str().is_empty() => d,
-        _ => Path::new("."),
-    };
+    let dir = folder_of(project);
     let Ok(entries) = storage.entries(dir) else {
         return;
     };

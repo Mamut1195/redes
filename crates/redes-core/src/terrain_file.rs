@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::storage::{Storage, StoredFile};
+use crate::storage::{Storage, StoredFile, folder_of};
 use crate::survey_points::{FileChain, NumberList};
 use crate::terrain::lod::{Bounds3, NodeMesh, TerrainPyramid, TileLayout, TileMesh, TileNode};
 use crate::terrain::{
@@ -146,16 +146,7 @@ pub fn store_pyramid(
 
 /// Removes the terrain and pyramid files of `project`'s stem that `keep` does not cite.
 pub fn remove_stale(storage: &dyn Storage, project: &Path, keep: &[TerrainDataRef]) {
-    let Some(dir) = project.parent().map(|d| {
-        if d.as_os_str().is_empty() {
-            Path::new(".")
-        } else {
-            d
-        }
-    }) else {
-        return;
-    };
-    let Ok(entries) = storage.entries(dir) else {
+    let Ok(entries) = storage.entries(folder_of(project)) else {
         return;
     };
     let stem = stem_of(project);

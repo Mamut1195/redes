@@ -38,7 +38,7 @@ pub use crate::redes_err;
 pub use crate::revision::ErrorRevision;
 pub use crate::session::{Efecto, Importados, InformeImportacion, Sesion, aplicar, aplicar_con};
 pub use crate::sources::{Fuentes, FuentesDisco, FuentesEnCarpeta, FuentesMemoria, Lectura};
-pub use crate::storage::{DiskStorage, MemoryStorage, Storage, StorageLock, StoredFile};
+pub use crate::storage::{DiskStorage, MemoryStorage, Storage, StorageLock, StoredFile, folder_of};
 pub use crate::undo::History;
 
 /// A batch of commands, `redes.comandos/1` (F15-14f, D58), and the fields of each `op`.

@@ -140,6 +140,34 @@ fn a_dry_run_says_what_the_scene_holds_and_writes_nothing() {
     );
 }
 
+/// F19-01d: `-p cadena.redes` from the project's own folder has an empty parent; the library
+/// beside it is read from `.`, not from the empty path `std::path::absolute` refuses.
+#[test]
+fn a_bare_project_name_finds_its_library_in_the_current_folder() {
+    let dir = scratch_dir("nombre-solo");
+    let mut p = redes_core::demo::project().unwrap();
+    p.biblioteca = Some("biblioteca.json".into());
+    redes_core::project_io::save(&p, &dir.join("cadena.redes")).unwrap();
+    let (code, v) = run(
+        &[
+            "--dry-run",
+            "-p",
+            "cadena.redes",
+            "exportar",
+            "blender",
+            "--salida",
+            "x.blend",
+            "--blender",
+            NO_BLENDER,
+            "--recetas",
+            &recipes(),
+        ],
+        &dir,
+    );
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["data"]["dry_run"], true, "{v}");
+}
+
 #[test]
 fn a_focus_that_names_no_object_is_an_invalid_argument() {
     let dir = scratch_dir("foco");

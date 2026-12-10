@@ -16,7 +16,8 @@ use redes_core::api::escena_blender::{
     blender_scene,
 };
 use redes_core::api::{
-    Diagnostic, DiskStorage, Envelope, ErrorCode, Project, RedesError, Severity, Storage, redes_err,
+    Diagnostic, DiskStorage, Envelope, ErrorCode, Project, RedesError, Severity, Storage,
+    folder_of, redes_err,
 };
 use serde_json::json;
 
@@ -173,9 +174,9 @@ pub(crate) fn project_library(
     let Some(name) = p.biblioteca.as_ref() else {
         return Ok(None);
     };
-    let manifest = path.parent().unwrap_or(Path::new(".")).join(name);
+    let manifest = folder_of(path).join(name);
     let library = Biblioteca::cargar(&manifest)?;
-    let folder = manifest.parent().unwrap_or(Path::new("."));
+    let folder = folder_of(&manifest);
     let folder = std::path::absolute(folder).map_err(|e| RedesError::io_at(folder, &e))?;
     Ok(Some((library, folder)))
 }

@@ -155,6 +155,33 @@ fn without_ifcopenshell_it_fails_with_its_own_error_and_writes_nothing() {
     nothing_written(&dir);
 }
 
+/// F19-01d: a bare `-p cadena.redes` reads its library from the current folder.
+#[test]
+fn a_bare_project_name_finds_its_library_in_the_current_folder() {
+    let dir = scratch_dir("nombre-solo");
+    let mut p = redes_core::demo::project().unwrap();
+    p.biblioteca = Some("biblioteca.json".into());
+    redes_core::project_io::save(&p, &dir.join("cadena.redes")).unwrap();
+    let (code, v) = run(
+        &[
+            "--dry-run",
+            "-p",
+            "cadena.redes",
+            "exportar",
+            "ifc",
+            "--salida",
+            "x.ifc",
+            "--blender",
+            NO_BLENDER,
+            "--recetas",
+            &recipes(),
+        ],
+        &dir,
+    );
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["data"]["dry_run"], true, "{v}");
+}
+
 #[test]
 fn a_dry_run_says_what_the_model_holds_and_writes_nothing() {
     let dir = scratch_dir("dry");
