@@ -296,7 +296,8 @@ fn every_script_in_the_repo_is_replayed() {
 }
 
 /// The keys of a walkthrough reach the window: `Ctrl K`, the typed text and Enter of the search
-/// demo leave a manhole selected and the search closed.
+/// demo select the manhole it types and close the search. The `iso` scene already selects
+/// PZ-001, so "some manhole selected" would pass with a search that found nothing.
 #[test]
 fn the_search_walkthrough_presses_its_keys() {
     let w = WALKTHROUGHS
@@ -305,11 +306,11 @@ fn the_search_walkthrough_presses_its_keys() {
         .unwrap();
     let json: Value = serde_json::from_str(&read(w.file)).unwrap();
     let mut rt = window_over(w);
+    assert_ne!(rt.state.sel.as_deref(), Some("PZ-007"));
     let failures = replay(&mut rt, script_events(&json).unwrap());
     assert!(failures.is_empty(), "{failures:?}");
     assert!(!rt.state.search.is_open());
-    let selected = rt.state.sel.clone().unwrap_or_default();
-    assert!(selected.starts_with("PZ-"), "{selected:?}");
+    assert_eq!(rt.state.sel.as_deref(), Some("PZ-007"));
 }
 
 /// The replay does catch a key that is not on screen.

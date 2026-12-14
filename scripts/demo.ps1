@@ -199,14 +199,23 @@ function Get-ArgumentosApp($manifiesto) {
     return $argumentos
 }
 
+# --pointer y --keys dibujan el puntero y las teclas en el video; un release solo los trae con la
+# feature `keys-overlay` de Rune, que redes-app no activa: con un release se graba sin ellos.
+function Get-Superposicion([string]$binario) {
+    if ($binario -match '\\debug\\') { return @("--pointer", "--keys") }
+    Write-Host "demo: $binario es un release sin keys-overlay: el video no muestra puntero ni teclas (compila el debug para verlos)" -ForegroundColor Yellow
+    return @()
+}
+
 function Invoke-AppConRune($manifiesto, [string]$video, [string]$duracion) {
-    $argumentos = @("--video", $video, "--duration", $duracion, "--pointer", "--keys") + (Get-ArgumentosApp $manifiesto)
+    $binario = Get-Binario "redes-app"
+    $argumentos = @("--video", $video, "--duration", $duracion) + (Get-Superposicion $binario) + (Get-ArgumentosApp $manifiesto)
     if ($manifiesto.guion) {
         $guion = Join-Path $Raiz ([string]$manifiesto.guion)
         if (-not (Test-Path $guion)) { Stop-Demo "falta el guion $guion" 2 }
         $argumentos += @("--script", $guion)
     }
-    & (Get-Binario "redes-app") @argumentos | Out-Host
+    & $binario @argumentos | Out-Host
     if ($LASTEXITCODE -ne 0) { Stop-Demo "redes-app salió con $LASTEXITCODE" 1 }
 }
 

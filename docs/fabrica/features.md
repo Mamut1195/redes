@@ -110,11 +110,11 @@ proyecto dañado, contrato roto), no por el tamaño de la feature.
 (app). El formato está en la cabecera del script. Hay dos de ejemplo:
 - `demos/validar.tape`: crea La Esperanza y la valida (CLI).
 - `demos/buscar.app.json` con `demos/buscar.guion.json`: abre La Esperanza, orbita, acerca y busca
-  `PZ-2` con Ctrl K (app; graba Rune con `--video`, o la ventana con `-Grabador gdigrab`).
+  `PZ-007` con Ctrl K (app; graba Rune con `--video`, o la ventana con `-Grabador gdigrab`).
 
 `versioned_scripts.rs` recorre también `demos/`: todo `--script` necesita su fila en `WALKTHROUGHS`
 y se reproduce en `check`, teclas (`key`, con `cmd`) y texto (`type`) incluidos. El de `buscar` tiene
-además `the_search_walkthrough_presses_its_keys`, que comprueba que acaba con un pozo seleccionado.
+además `the_search_walkthrough_presses_its_keys`, que comprueba que acaba con PZ-007 seleccionado.
 
 Ninguno de los dos se ha grabado todavía (sin binarios nuevos y sin permiso para correr la app el
 2026-12-14). El `.tape` generado pasa `vhs validate`.
