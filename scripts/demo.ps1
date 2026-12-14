@@ -3,7 +3,7 @@
 # Uso:  powershell -NoProfile -File scripts/demo.ps1 <feature> [-Cambio <nombre>] [-Grabador rune|gdigrab] [-Compilar]
 #       powershell -NoProfile -File scripts/demo.ps1 -ListarTests [-Salida tests.txt]
 #
-# Guiones por feature, en demos/ (fuera de las carpetas que recorre versioned_scripts.rs):
+# Guiones por feature, en demos/ (versioned_scripts.rs reproduce cada guion --script de ahí):
 #   demos/<feature>.tape       CLI: solo los pasos de vhs (Type, Enter, Sleep, Wait...). Este script
 #                              antepone la cabecera (Output, Set Shell, tamaño) y una preparación
 #                              oculta que define `redes` y entra en una carpeta temporal vacía.

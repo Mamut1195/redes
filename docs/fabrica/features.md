@@ -42,11 +42,11 @@ Archivos: `cli/` = `crates/redes-cli/tests/`, `app/` = `crates/redes-app/src/`, 
 | `guardar` (segundo plano, atómico) | §3 | app | `app/saving.rs::the_default_writer_is_the_atomic_project_save`, `app/main.rs::a_failed_save_keeps_the_project_dirty` | activo |
 | `solo-lectura` | §3 | app | `app/main.rs::el_inspector_no_edita_parametros_del_diseno`, `app/cli_equals_app.rs::the_window_changes_the_project_only_through_the_session` | activo |
 | `abrir-proyecto` | §3 | app | `app/main.rs::abrir_un_archivo_inexistente_no_cae_al_demo`, `app/main.rs::sin_candidatos_carga_el_demo` | activo |
-| `capturas` (`--snap`, `--seleccion`, `--script`) | §3 | app | `app/snapshot_scenes.rs::an_unknown_or_missing_code_is_a_clear_error`, `app/versioned_scripts.rs::every_versioned_walkthrough_finds_each_key_it_presses` | parcial: ninguna prueba corre el binario `redes-app --snap`; el replay no juega `key` ni `type` |
+| `capturas` (`--snap`, `--seleccion`, `--script`) | §3 | app | `app/snapshot_scenes.rs::an_unknown_or_missing_code_is_a_clear_error`, `app/versioned_scripts.rs::every_versioned_walkthrough_finds_each_key_it_presses`, `app/versioned_scripts.rs::the_search_walkthrough_presses_its_keys` | parcial: ninguna prueba corre el binario `redes-app --snap` |
 | `inspector` | §4 | app | `app/cli_equals_app.rs::the_inspector_lists_every_attribute_of_a_manhole_and_a_pipe_like_the_cli`, `app/main.rs::the_inspector_says_the_measured_lengths_are_grid_lengths`, `app/sheet_link.rs::the_inspector_names_the_sheet_of_a_manhole_and_its_status` | activo |
 | `piezas-de-respaldo` («sin dato», dibujo dicho) | §5 | app | solo `core/piezas_de_respaldo.rs::a_manhole_is_its_declared_inner_diameter_inside_with_its_wall_outside` | **pendiente** |
 | `validar` | §6 | CLI + app | `cli/validar.rs::validar_es_un_informe_con_resumen_y_hallazgos`, `cli/validar.rs::each_finding_names_the_source_of_its_threshold`, `app/validacion.rs::validar_y_navegar_a_un_hallazgo` | activo; demo `demos/validar.tape` |
-| `cantidades` (y CSV) | §7 | CLI + app | `cli/contrato.rs::cantidades_publica_filas_y_totales`, `app/cli_equals_app.rs::the_cli_and_the_app_write_the_same_files` | activo; el CSV sin golden |
+| `cantidades` (y CSV) | §7 | CLI + app | `cli/contrato.rs::cantidades_publica_filas_y_totales`, `app/cli_equals_app.rs::the_cli_and_the_app_write_the_same_files` | activo; CSV con golden (`core/golden_exportaciones.rs::csv_de_cantidades_de_la_esperanza`) |
 | `despiece-y-peso` | §7 | CLI | `cli/pieza_propia.rs::a_declared_density_weighs_its_line_of_the_bill`, `cli/hornear.rs::cached_pieces_need_no_blender_and_missing_data_keeps_the_fallback` | activo |
 | `tornilleria-por-union` | §7 | CLI | solo `core/despiece_uniones.rs::each_flanged_joint_counts_its_bolts_once_with_their_source` | **pendiente** |
 | `biblioteca-hornear` | §8 | CLI | `cli/hornear.rs::cached_pieces_need_no_blender_and_missing_data_keeps_the_fallback`, `cli/hornear.rs::blender_bakes_a_batch_once_and_the_cache_serves_it_again` (con Blender) | activo |
@@ -62,8 +62,8 @@ Archivos: `cli/` = `crates/redes-cli/tests/`, `app/` = `crates/redes-app/src/`, 
 | `terreno-en-la-vista` (sombreado, rampa, curvas, obras visibles, densidad, suavizada) | §9 | app | `app/main.rs::the_terrain_section_drives_the_look_and_the_legend`, `app/main.rs::the_terrain_panel_turns_the_contours_on`, `app/main.rs::works_visible_opens_the_terrain_around_the_works` | activo, sin golden de imagen |
 | `crs` (obligatorio, reproyección, área de uso) | §10 | CLI | `cli/crs.rs::a_new_project_without_crs_is_e_crs_and_writes_nothing`, `cli/crs.rs::exports_take_crs_and_a_dxf_refuses_degrees`, `cli/topografia.rs::coordinates_of_another_zone_fail_with_e_crs_fuera_de_area` | activo |
 | `epoca` | §10 | CLI | `cli/epoca.rs::deliveries_in_two_epochs_warn` | activo |
-| `exportar-dxf` (R12) | §11 | CLI | `cli/dxf_r12.rs::the_chain_goes_out_as_r12_files_autocad_opens`, `cli/salidas.rs::one_network_per_dxf_and_per_geojson` | activo; golden pendiente |
-| `exportar-geojson` | §11 | CLI | `cli/salidas.rs::the_geojson_carries_only_the_approved_when_asked`, `cli/salidas.rs::the_terrain_goes_out_as_its_triangles` | activo; golden pendiente |
+| `exportar-dxf` (R12) | §11 | CLI | `cli/dxf_r12.rs::the_chain_goes_out_as_r12_files_autocad_opens`, `cli/salidas.rs::one_network_per_dxf_and_per_geojson` | activo; golden `core/golden_exportaciones.rs::dxf_r12_de_la_esperanza` |
+| `exportar-geojson` | §11 | CLI | `cli/salidas.rs::the_geojson_carries_only_the_approved_when_asked`, `cli/salidas.rs::the_terrain_goes_out_as_its_triangles` | activo; golden `core/golden_exportaciones.rs::geojson_de_la_esperanza` |
 | `exportar-planta` | §11 | CLI | `cli/planta.rs::the_plan_never_writes_a_length_or_slope_nobody_declared` | activo |
 | `exportar-perfiles` | §11 | CLI | `cli/perfiles.rs::the_profile_of_the_chain_has_its_layers_texts_and_the_heights_of_redes_perfil` | activo |
 | `exportar-blender` | §11 | CLI | `cli/exportar_blender.rs::blender_builds_the_scene_and_the_same_project_gives_the_same_text` (con Blender), `cli/exportar_blender.rs::without_blender_it_fails_and_writes_nothing` | activo |
@@ -71,15 +71,15 @@ Archivos: `cli/` = `crates/redes-cli/tests/`, `app/` = `crates/redes-app/src/`, 
 | `exportar-gltf` | §11 | CLI + app | solo `app/cli_equals_app.rs::the_cli_and_the_app_write_the_same_files` (los dos escriben lo mismo; nadie relee el `.glb`) | parcial: falta releer el `.glb` y `--sin-terreno` |
 | `perfil` (SVG y JSON) | §11 | CLI | `cli/perfil.rs::perfil_desde_hasta_escribe_svg_y_json` | activo |
 | `vista-svg` | §11 | CLI | — | **pendiente** |
-| `acta` | §11 | CLI + app | `cli/acta.rs::acta_csv_y_html_con_las_observaciones` | activo |
+| `acta` | §11 | CLI + app | `cli/acta.rs::acta_csv_y_html_con_las_observaciones` | activo; golden `core/golden_exportaciones.rs::acta_csv_de_la_esperanza` |
 | `proyecto-diff` | §11 | CLI | `cli/contrato.rs::proyecto_diff_reporta_altas_bajas_y_cambios_y_escribe_csv` | activo |
 | `contrato-cli` (sobre, salida, errores) | §12.1 | CLI | `cli/contrato.rs::todo_sobre_declara_su_esquema_y_su_ok`, `cli/errores.rs::each_error_exits_with_the_code_the_catalogue_publishes` | activo |
-| `esquema` | §12.1 | CLI | `cli/esquema.rs::every_command_is_published_with_the_arguments_its_help_shows`, `cli/esquema.rs::every_code_the_sources_emit_is_in_the_catalogue` | activo; golden pendiente |
+| `esquema` | §12.1 | CLI | `cli/esquema.rs::every_command_is_published_with_the_arguments_its_help_shows`, `cli/esquema.rs::every_code_the_sources_emit_is_in_the_catalogue` | activo; golden `cli/golden_esquema.rs::esquema_completo` |
 | `aplicar-lote` | §12.1 | CLI | `cli/aplicar.rs::a_batch_leaves_the_same_project_as_its_commands_one_by_one`, `cli/aplicar.rs::a_batch_with_one_invalid_command_writes_nothing` | activo |
 | `proyecto-nuevo-y-demos` | §12.2, §14 | CLI | `cli/contrato.rs::un_proyecto_nuevo_se_crea_y_se_puede_leer`, `cli/contrato.rs::los_proyectos_de_demo_abren` | parcial: `proyecto plantilla` no lo corre ninguna prueba |
 | `paquete` | §14 | CLI | `cli/hornear_paquete.rs::the_packaged_binary_finds_its_recipes_and_bakes_from_the_cache_without_blender` | parcial: `scripts/empaquetar.ps1` no se prueba |
 
-Cuenta: 53 features; 45 activas (7 de ellas sin golden de imagen o de salida), 5 parciales y 3
+Cuenta: 53 features; 45 activas (3 de ellas sin golden de imagen), 5 parciales y 3
 pendientes.
 
 ## Cuál escribir primero
@@ -96,14 +96,13 @@ proyecto dañado, contrato roto), no por el tamaño de la feature.
 2. **`tornilleria-por-union` por la CLI** (número sin fuente). `cantidades --grupo despiece` sobre un
    plan con bridas: pernos contados una vez por unión con su fuente, y «—» cuando no hay fuente.
    Hoy solo en el núcleo, y es una cifra que va a una lista de materiales.
-3. **Goldens del contrato** (contrato roto): `redes esquema` y las salidas de La Esperanza (DXF R12,
-   GeoJSON, CSV de cantidades, acta). Están pendientes en el mapa; convierten `exportar-dxf`,
-   `exportar-geojson`, `esquema` y `cantidades` en activas sin reservas.
+3. ~~**Goldens del contrato**~~: hechos el 2026-12-14 (`cli/golden_esquema.rs`,
+   `core/golden_exportaciones.rs`).
 4. **Proyecto dañado por la CLI**: cada importación rechazada (plan, topografía, ortofoto, catálogo)
    deja el `.redes` idéntico byte a byte, como ya hace `canal.rs` con la revisión. Complementa las
    propiedades `comando-fallido-intacto` y `guardar-abrir-identidad`.
 5. Después, por orden: `capturas` con el binario real (`redes-app --snap` a un PNG y `--tree` con la
-   selección) y el replay de `key`/`type` en `versioned_scripts.rs`; `exportar-gltf` releyendo el
+   selección); `exportar-gltf` releyendo el
    `.glb`; `vista-svg`; SWMM y EPANET a plan por la CLI; `proyecto plantilla`.
 
 ## Guiones de demo
@@ -114,11 +113,9 @@ proyecto dañado, contrato roto), no por el tamaño de la feature.
 - `demos/buscar.app.json` con `demos/buscar.guion.json`: abre La Esperanza, orbita, acerca y busca
   `PZ-2` con Ctrl K (app; graba Rune con `--video`, o la ventana con `-Grabador gdigrab`).
 
-Los guiones viven en `demos/` y no en `docs/demo/` a propósito: `versioned_scripts.rs` exige que
-todo `--script` de `docs/`, `scripts/`, `crates/`… tenga su fila en `WALKTHROUGHS` y lo reproduce,
-y ese replay todavía no juega `key` ni `type`. Pendiente al poder compilar: enseñarle esos eventos,
-añadir `demos` a `SEARCHED` y la fila de `demos/buscar.guion.json`, para que el guion de la demo se
-compruebe en `check` como los de `docs/demo/`.
+`versioned_scripts.rs` recorre también `demos/`: todo `--script` necesita su fila en `WALKTHROUGHS`
+y se reproduce en `check`, teclas (`key`, con `cmd`) y texto (`type`) incluidos. El de `buscar` tiene
+además `the_search_walkthrough_presses_its_keys`, que comprueba que acaba con un pozo seleccionado.
 
 Ninguno de los dos se ha grabado todavía (sin binarios nuevos y sin permiso para correr la app el
 2026-12-14). El `.tape` generado pasa `vhs validate`.
