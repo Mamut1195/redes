@@ -11,8 +11,12 @@ El revisor de estándares juzga solo contra este archivo.
 - Recetas de Blender 5.1 en Python (`tools/blender/`), horneadas sin ventana.
 
 ## Comandos (PowerShell)
-- Compuerta: `scripts/check.ps1` (rápido) y `scripts/check.ps1 -Completo` (igual al job `calidad` del CI)
-  [PENDIENTE: el script no existe aún; hasta entonces, los comandos sueltos de abajo].
+- Compuerta: `powershell -NoProfile -File scripts/check.ps1` (rápido: formato, documentos, hallazgos,
+  guardias de arquitectura siempre, clippy y tests de los crates tocados respecto de `main`; `-Crates` los
+  fuerza) y `scripts/check.ps1 -Completo` (lo que corre el job `calidad` del CI, más la línea base de
+  `clippy::all`). Sale ≠ 0 en el primer paso que falla y lo nombra. El hook `.githooks/pre-push` corre el
+  rápido; se activa una vez por clon con `git config core.hooksPath .githooks`. Las líneas base viven en
+  `tools/fabrica/` (`clippy-all.baseline`, `documentos.baseline`) y solo bajan.
 - Formato: `cargo fmt -p redes-core -p redes-cli -p redes-app --check` (nunca `--all`).
 - Lint: `cargo clippy -p redes-core -p redes-cli -p redes-app --all-targets -- -D clippy::correctness`
   y `cargo clippy -p redes-core --lib -- -D clippy::correctness` (núcleo sin demos).

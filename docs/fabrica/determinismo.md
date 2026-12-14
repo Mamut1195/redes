@@ -13,17 +13,17 @@ Estado: activo · pendiente · línea base (N) · texto.
 
 | Riesgo o regla | Nivel | Herramienta y nombre de la regla | Dónde corre | Estado |
 |---|---|---|---|---|
-| CLI o app importan el núcleo por fuera de `api` | arquitectura | `facade_only.rs`, regla `fachada-unica` | check, CI | activo (falta la violación sembrada) |
-| Ciclos o aristas hacia arriba entre módulos del núcleo | arquitectura | `module_layers.rs`, regla `capas-sin-ciclos` | check, CI | activo (falta la violación sembrada) |
-| El núcleo toca el disco, el reloj o el entorno | arquitectura | `io_ports.rs`, regla `io-por-puertos` | check, CI | activo (falta la violación sembrada) |
-| Un cambio del proyecto se salta el canal de `Comando`, o se guarda en más de un sitio | arquitectura | `crates/redes-cli/tests/canal.rs`, regla `canal-unico-de-cambios` | check, CI | activo (falta la violación sembrada) |
-| Una clave de familia escrita como literal fuera de la tabla | arquitectura | `family_keys.rs`, regla `claves-de-familia-en-tabla` | check, CI | activo (falta la violación sembrada) |
+| CLI o app importan el núcleo por fuera de `api` | arquitectura | `facade_only.rs`, regla `fachada-unica` | check, CI | activo |
+| Ciclos o aristas hacia arriba entre módulos del núcleo | arquitectura | `module_layers.rs`, regla `capas-sin-ciclos` | check, CI | activo |
+| El núcleo toca el disco, el reloj o el entorno | arquitectura | `io_ports.rs`, regla `io-por-puertos` | check, CI | activo |
+| Un cambio del proyecto se salta el canal de `Comando`, o se guarda en más de un sitio | arquitectura | `crates/redes-cli/tests/canal.rs`, regla `canal-unico-de-cambios` | check, CI | activo |
+| Una clave de familia escrita como literal fuera de la tabla | arquitectura | `family_keys.rs`, regla `claves-de-familia-en-tabla` | check, CI | activo |
 | La fachada se impone por prueba y no por visibilidad (~95 `pub mod`) | arquitectura | compilador (`pub(crate)`), F15-13d | check | línea base (~95) |
 | Capas intermedias del núcleo sin nombre | arquitectura | niveles con nombre en `module_layers.rs` | check | pendiente (desviación de ARCHITECTURE.md) |
 | Función de más de 150 líneas | lint | `function_length.rs` | check, CI | activo |
 | `unwrap`, `expect`, `panic!` o `unreachable!` fuera de las pruebas | lint | clippy `deny` en los tres crates | check, CI | activo |
 | Error de corrección | lint | `cargo clippy … -D clippy::correctness` | check, CI | activo |
-| Avisos de clippy en general | lint | `clippy::all`, conteo que solo puede bajar | check, CI | línea base (N sin medir: pendiente) |
+| Avisos de clippy en general | lint | `clippy::all` en `crates/` (sin `vendor/rune`), conteo en `tools/fabrica/clippy-all.baseline` que solo puede bajar | check -Completo, CI | línea base (18) |
 | Formato | lint | `cargo fmt -p redes-core -p redes-cli -p redes-app --check` | pre-push, check, CI | activo |
 | Error del núcleo sin código de la tabla | tipos | `RedesError` + `ErrorCode` (D41) | compilador | activo |
 | **Número sin fuente**: un `Dato` inventado o rellenado, o un «—» que se pierde | tipos + prueba | `Dato{valor,unidad,fuente}` y pruebas de «sin dato» por familia | check | activo en el tipo; texto en el resto (REVIEW, zona sensible) |
@@ -39,30 +39,61 @@ Estado: activo · pendiente · línea base (N) · texto.
 | Biblioteca oficial inválida | prueba | `redes biblioteca validar --capa biblioteca-oficial --estricto` | CI | activo |
 | Rendimiento empeora | prueba | banco de 20k tramos (`--test banco`, release) | CI | activo (texto: comparar con docs/21) |
 | Una prueba no detecta el cambio que dice proteger | mutación | `scripts/mutar.ps1`, 0 sobrevivientes | ticket (`-Solo`), por bloque, CI | activo |
-| Tests de otra feature borrados, apagados o cambiados sin estar en la spec | prueba | `regresion.py diff` y `comparar` | revisar | pendiente (copiar a `tools/fabrica/`) |
-| AGENTS.md fuera de presupuesto; documentos huérfanos | lint | `documentos.py agents` (80 líneas) y `huerfanos` | check, CI | pendiente |
-| Registro de hallazgos inválido | lint | `hallazgos.py validar` | check | pendiente |
+| Tests de otra feature borrados, apagados o cambiados sin estar en la spec | prueba | `tools/fabrica/regresion.py diff` y `comparar` | revisar | activo |
+| AGENTS.md fuera de presupuesto; documentos huérfanos; cifras sin respaldo en documentos vivos | lint | `tools/fabrica/documentos.py agents` (80 líneas), `huerfanos` y `mediciones`; lo ya roto en `tools/fabrica/documentos.baseline` | check, CI | línea base (35) |
+| Registro de hallazgos inválido | lint | `tools/fabrica/hallazgos.py validar` | check, CI | activo |
 | Pieza piloto que no cuadra con su receta | prueba | `pilotos_versionados.rs` | check, CI | activo |
 | UTM construido en `f32` (bug de los tubos, docs/15) | texto | STANDARDS, Ingeniería | revisor | texto |
 | Comando `op` nuevo sin decisión de Jonnathan | texto | STANDARDS, Arquitectura | revisor | texto |
 
 Cada fila activa de nivel arquitectura se prueba sembrando una violación: la herramienta falla y se
-retira la violación. Está pendiente de hacer cuando la máquina esté libre (paso 4.3 de `configurar`).
+retira la violación.
+
+### Violaciones sembradas (2026-12-14)
+Una violación mínima por guardia, `cargo test` de la guardia, fallo comprobado y archivo restaurado;
+ninguna quedó en el árbol ni en un commit.
+
+| Regla | Violación sembrada | Prueba que falló | Línea clave del fallo |
+|---|---|---|---|
+| `fachada-unica` | `use redes_core::model::Dato` en `redes-cli/src/svg.rs` | `facade_only`: `the_cli_and_the_app_import_only_from_the_facade` | `panicked at crates\redes-core\tests\facade_only.rs:119:5` |
+| `capas-sin-ciclos` | `crate::model` nombrado desde `geom` (capa baja) | `module_layers`: `the_bottom_layer_names_only_what_it_is_allowed_to` y `modules_form_no_cycle_besides_the_known_upward_edges` | `panicked at …module_layers.rs:231:9` y `:269:9` |
+| `io-por-puertos` | `std::fs::metadata` en `geom.rs` | `io_ports`: `only_the_disk_adapters_name_std_fs` | `panicked at …io_ports.rs:81:5` |
+| `canal-unico-de-cambios` | segunda llamada a `api::guardar(` en `redes-cli/src/main.rs` | `canal`: `the_cli_writes_a_project_in_one_place` | `left: 2  right: 1` (`main.rs:845` y la sembrada) |
+| `claves-de-familia-en-tabla` | `"saneamiento.pozo"` literal en `redes-cli/src/svg.rs` | `family_keys`: `a_family_key_is_written_only_in_the_family_table` | `redes-cli/src\svg.rs:66: saneamiento.pozo` |
+| `function_length` | función de 151 sentencias en `redes-cli/src/svg.rs` | `function_length`: `no_function_exceeds_the_limit` | `redes-cli/src/svg.rs: seeded_long_function (153 lines)` |
+
+Hueco encontrado al sembrar: `module_layers`, `io_ports`, `function_length` y `family_keys` dejan de
+leer un archivo en su `#[cfg(test)] mod` final; código de producción escrito **después** de ese módulo no
+lo ven (la primera siembra en `geom.rs` pasó por eso). Pendiente: que las guardias salten solo el
+bloque del módulo de pruebas, no el resto del archivo.
 
 ## Compuerta
 Dos niveles (decisión del 14/12), en `scripts/check.ps1` (pendiente de escribir y probar):
 
-- `check` (rápido): `cargo fmt … --check` · clippy `correctness` de los crates tocados · `cargo test -p <crate tocado>` ·
-  las cinco guardias de arquitectura y `function_length` · `documentos.py agents` y `huerfanos` ·
-  `hallazgos.py validar`. Va antes de reportar un ticket y en el hook pre-push. Tiempo estimado: de 2 a 6 min en
-  incremental [POR MEDIR].
-- `check -Completo`: lo mismo que el job `calidad` del CI (fmt, clippy de los tres crates y del núcleo sin
-  demos, `cargo test --workspace`, release, biblioteca oficial `--estricto`, banco). Va antes de `revisar`
-  y de abrir un PR, y en el CI. Tiempo estimado: de 15 a 25 min en incremental [POR MEDIR]; 109 min desde cero
-  (docs/21 §4.12).
-- Fuera de check: `mutar.ps1 -Solo` por ticket ING, DAT y FIA; la pasada completa por bloque y en el CI (4 partes).
+- `check` (rápido): `cargo fmt … --check` · `documentos.py agents`, `huerfanos` y `mediciones` contra
+  `tools/fabrica/documentos.baseline` · `hallazgos.py validar` · clippy `correctness` y `cargo test` de los
+  crates tocados respecto de `main` (commits, árbol y archivos nuevos; si cambia `redes-core`, los
+  manifiestos o cualquier ruta que no sea documentación, los tres crates; `-Crates` los fuerza) · las cinco
+  guardias de arquitectura y `function_length` siempre (dentro de los tests si se prueban `redes-core` y
+  `redes-cli`). Va antes de reportar un ticket y en el hook pre-push. Medido el 14/12
+  (`docs/fabrica/evidencia/check-2026-12-14.txt`): 0,3 min en caliente con un cambio solo de docs, 2,1 min la
+  primera vez (compila las guardias y la CLI) y 9,6 min con un cambio en `redes-core` (531 s de pruebas).
+- `check -Completo`: lo mismo que el job `calidad` del CI, que ahora solo llama a este script (fmt, clippy
+  de los tres crates con la línea base de `clippy::all` y del núcleo sin demos, `cargo test --workspace`,
+  release, biblioteca oficial `--estricto`, banco) más los lints de documentos y hallazgos. Va antes de
+  `revisar` y de abrir un PR, y en el CI. Medido el 14/12 con el release desde cero
+  (`docs/fabrica/evidencia/check-2026-12-14.txt`): 29,9 min, de ellos 865 s de release, 499 s de pruebas y 394 s
+  de banco.
+- Línea base de `clippy::all`: 18 avisos distintos en `crates/` (12 núcleo, 3 CLI, 3 app), en
+  `tools/fabrica/clippy-all.baseline`; los de `vendor/rune` (dependencia por ruta, no se edita) no
+  cuentan. `-Completo` falla si sube y avisa para bajar el número si baja.
+- Línea base de documentos: los 35 problemas que el repo tenía al instalar la compuerta (11 de
+  `agents`, del AGENTS.md anterior a la fábrica, y 24 huérfanos), en `tools/fabrica/documentos.baseline`;
+  solo baja, y `check` avisa cuando una línea ya no aplica.- Fuera de check: `mutar.ps1 -Solo` por ticket ING, DAT y FIA; la pasada completa por bloque y en el CI (4 partes).
 
-Hooks: nada en pre-commit; pre-push = `check` rápido. Una compilación a la vez en esta máquina.
+Hooks: nada en pre-commit; pre-push = `check` rápido (`.githooks/pre-push`, se activa por clon con
+`git config core.hooksPath .githooks`). Una compilación a la vez en esta máquina: `check` pone
+`CARGO_BUILD_JOBS=2` fuera del CI si no viene dado.
 
 ## Plan de pruebas
 | Tipo | Qué se prueba aquí | Herramienta | Cuándo |
@@ -95,7 +126,7 @@ Consultadas en crates.io (`https://crates.io/api/v1/crates/<nombre>`) el 2026-12
 | scripts/mutar.ps1 | propio | este repo | — | — | MIT |
 | vhs | instalado (winget) | https://github.com/charmbracelet/vhs | [POR VERIFICAR la versión] | 2026-12-14 | MIT |
 | ffmpeg (gdigrab) | instalado (winget) | https://ffmpeg.org/ffmpeg-devices.html#gdigrab | [POR VERIFICAR la versión] | 2026-12-14 | LGPL/GPL |
-| documentos.py, regresion.py, hallazgos.py | de la skill `fabrica` | `~/.claude/skills/fabrica/scripts/` | — | — | — |
+| documentos.py, regresion.py, hallazgos.py | copia de la skill `fabrica` del 2026-12-14 | `tools/fabrica/` (origen: `~/.claude/skills/fabrica/scripts/`) | — | 2026-12-14 | — |
 
 Descartadas: cargo-mutants 27.1.0 (se mantiene `mutar.ps1`), cargo-nextest 0.9.152 (no hace falta con el
 runner actual), cargo-modules 0.28.0 (las guardias ya comprueban los ciclos).
@@ -103,6 +134,11 @@ runner actual), cargo-modules 0.28.0 (las guardias ya comprueban los ciclos).
 ## Sin verificar
 - La configuración de insta (`cargo insta review` y `INSTA_UPDATE` en el CI) y la estrategia de proptest
   (número de casos, regresiones guardadas): comprobar en docs.rs al instalar.
-- El conteo de avisos de `clippy::all` (línea base): sin medir.
-- Los tiempos reales de `check` y `check -Completo`.
-- Las versiones de vhs y ffmpeg instaladas.
+- El job `calidad` llamando a `scripts/check.ps1 -Completo` en el runner de GitHub: probado solo en esta
+  máquina (pwsh 7.7 y Windows PowerShell 5.1), no en el CI.
+- `tools/fabrica/documentos.py` busca las plantillas en `tools/plantillas/`, que no se copió: aquí no
+  detecta marcadores de plantilla sin llenar. Su `agents` recorre todo el repo, `target/` incluido, y
+  es la parte lenta del lint.
+- `el_terreno_de_1m_cabe_en_el_presupuesto` (`tests/rendimiento.rs`, presupuestos de tiempo en depuración)
+  falló una vez dentro de la suite y pasó sola (evidencia en `docs/fabrica/evidencia/check-2026-12-14.txt`): es
+  sensible a la carga de la máquina; no se tocó.- Las versiones de vhs y ffmpeg instaladas.
