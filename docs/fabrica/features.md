@@ -5,9 +5,8 @@ interfaz pública, cuál solo la tiene a medias y cuál falta. Lo pide el plan d
 [determinismo.md](determinismo.md): cada feature deja una prueba que corre en `check` para siempre y
 que, grabada, es el video de su demo (`scripts/demo.ps1 <feature>`, guiones en `demos/`).
 
-Hecho el 2026-12-14 leyendo los tests de la rama `fabrica/configurar` (sin compilar: la máquina
-estaba ocupada). Los nombres salen de los `#[test]` de cada archivo; confírmalos con
-`scripts/demo.ps1 -ListarTests` cuando se pueda compilar.
+Hecho el 2026-12-14 leyendo los tests de la rama `fabrica/configurar`. Los 105 nombres citados se
+cruzaron ese día con `scripts/demo.ps1 -ListarTests` (1656 tests del workspace): existen todos.
 
 Qué cuenta como prueba de punta a punta:
 - **CLI**: un test de `crates/redes-cli/tests/` que corre el binario `redes` real y mira el sobre, la
