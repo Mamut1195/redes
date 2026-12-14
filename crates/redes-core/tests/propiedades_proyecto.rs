@@ -502,11 +502,9 @@ fn citing_as_opened(
 proptest! {
     #![proptest_config(config(24))]
 
-    // Fails on the demo itself, whatever the edit: PZ-002's `pos.y` is 9796099.399922915 and
-    // opens as 9796099.399922917 (one ulp), since `serde_json` reads 17 digits without
-    // `float_roundtrip`. Turning the feature on is Jonnathan's call.
+    // Needs serde_json's `float_roundtrip` (D145): without it PZ-002's `pos.y` 9796099.399922915
+    // opened as 9796099.399922917.
     #[test]
-    #[ignore = "pendiente de decisión: float_roundtrip (docs/fabrica/determinismo.md)"]
     fn guardar_abrir_identidad(edit in edit()) {
         let mut p = demo();
         edit.apply(&mut p);

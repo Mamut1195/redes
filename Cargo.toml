@@ -12,7 +12,7 @@ license = "MIT"
 [workspace.dependencies]
 redes-core = { path = "crates/redes-core" }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
 
 # Rune se consume del checkout vendorizado y fijado (ver docs/00-investigacion-rune.md).
 # Un `[patch]` de una dependencia no aplica al workspace que la consume: toda app que
