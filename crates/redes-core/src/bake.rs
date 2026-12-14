@@ -1246,7 +1246,9 @@ fn attribute(
     match value {
         Value::Num(v) if v.is_finite() => Some(Json::from(*v)),
         Value::Num(_) => None,
-        Value::Int(v) => Some(Json::from(*v)),
+        // A whole number keys like the same number written `2.0`: a `.redes` read every number as
+        // `f64` before D145, and the versioned pilots carry those keys.
+        Value::Int(v) => Some(Json::from(*v as f64)),
         Value::Bool(v) => Some(Json::from(*v)),
         Value::Text(v) if v.trim().is_empty() => None,
         Value::Text(v) => Some(Json::from(v.clone())),

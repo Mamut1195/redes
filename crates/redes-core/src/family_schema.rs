@@ -146,8 +146,10 @@ impl AttrType {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Value {
-    Num(f64),
+    // `Int` goes first: an untagged `f64` also takes `160`, so `Int(160)` opened as `Num(160.0)`
+    // and saved back as `160.0` (D145). `160.0` does not fit an `i64` and still reads as `Num`.
     Int(i64),
+    Num(f64),
     Bool(bool),
     Text(String),
 }
@@ -422,5 +424,29 @@ impl FamilyDef {
             }
             _ => false,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Value;
+
+    /// A `.redes` keeps its bytes when opened and saved again: an integer attribute
+    /// (`"diametro_nominal":160`) used to open as `Num(160.0)` and save back as `160.0`.
+    #[test]
+    fn an_attribute_value_opens_as_it_was_saved() {
+        for value in [
+            Value::Int(160),
+            Value::Int(-3),
+            Value::Num(160.0),
+            Value::Num(2515.8),
+            Value::Bool(true),
+            Value::Text("compuerta".into()),
+        ] {
+            let saved = serde_json::to_string(&value).unwrap();
+            let opened: Value = serde_json::from_str(&saved).unwrap();
+            assert_eq!(opened, value, "{saved}");
+            assert_eq!(serde_json::to_string(&opened).unwrap(), saved);
+        }
     }
 }
