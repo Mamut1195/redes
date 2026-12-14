@@ -1,0 +1,8 @@
+[
+  {"t": 0.8, "type": "drag", "x": 640, "y": 420, "dx": -220, "dy": 30, "dur": 1.4},
+  {"t": 2.6, "type": "wheel", "x": 640, "y": 420, "dy": -320},
+  {"t": 3.0, "type": "wheel", "x": 640, "y": 420, "dy": -320},
+  {"t": 4.0, "type": "key", "name": "k", "cmd": true},
+  {"t": 4.6, "type": "type", "text": "PZ-2"},
+  {"t": 6.0, "type": "key", "name": "Enter"}
+]

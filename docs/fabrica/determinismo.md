@@ -45,6 +45,11 @@ Estado: activo · pendiente · línea base (N) · texto.
 | Pieza piloto que no cuadra con su receta | prueba | `pilotos_versionados.rs` | check, CI | activo |
 | UTM construido en `f32` (bug de los tubos, docs/15) | texto | STANDARDS, Ingeniería | revisor | texto |
 | Comando `op` nuevo sin decisión de Jonnathan | texto | STANDARDS, Arquitectura | revisor | texto |
+| Prueba de feature: piezas de respaldo («sin dato», dibujo dicho) por la app | prueba | falta; ver features.md | check | pendiente |
+| Prueba de feature: tornillería por unión por la CLI | prueba | falta; ver features.md | check | pendiente |
+| Prueba de feature: `redes vista` (SVG) | prueba | falta; ver features.md | check | pendiente |
+| Prueba de feature a medias: ingesta SWMM y EPANET por la CLI, capturas con el binario real, `.glb` releído, `proyecto plantilla`, `empaquetar.ps1` | prueba | features.md, filas `parcial` | check | pendiente |
+| Un guion de demo de la app deja de reproducirse | prueba | `versioned_scripts.rs` (no recorre `demos/` ni juega `key`/`type`) | check | pendiente |
 
 Cada fila activa de nivel arquitectura se prueba sembrando una violación: la herramienta falla y se
 retira la violación.
@@ -107,10 +112,16 @@ Hooks: nada en pre-commit; pre-push = `check` rápido (`.githooks/pre-push`, se 
 | Mutación | código tocado por ticket; completa por bloque; umbral 0 | `scripts/mutar.ps1` | ticket ING/DAT/FIA · bloque · CI |
 | Rendimiento | banco de 20k tramos; cifras en docs/21 | `--test banco` | CI |
 
-Demo: la CLI se graba con vhs (`.tape`, mp4) y la ventana de la app con ffmpeg gdigrab
-(`-i title=<título>`). Los videos van a `~/.fabrica/demos/redes/<cambio>/`, con su `.commit`. El comando
-`demo <feature>` está pendiente. En adopción, cada feature principal que ya funciona necesita su prueba
-de feature; el inventario sale de docs/02 y las que falten quedan `pendiente` aquí.
+Demo: `scripts/demo.ps1 <feature>` (guiones en `demos/`). La CLI se graba con vhs (`.tape`, mp4); la app,
+con su propio `--video` de Rune reproduciendo el guion (por omisión) o con ffmpeg gdigrab sobre la ventana
+«Redes — visor 3D» (`-Grabador gdigrab`; con `--script` Rune corre sin ventana, así que gdigrab graba sin
+guion, guiado a mano). Los videos van a `~/.fabrica/demos/redes/<cambio>/`, con su `.commit`, y luego
+corre `demos.py`. Listar tests: `scripts/demo.ps1 -ListarTests [-Salida f.txt]`, sobre
+`cargo test --workspace -- --list` (la configuración del CI), un id `<paquete>/<tipo>:<objetivo>::<test>`
+por línea. Escrito el 2026-12-14 sin compilar: ni la grabación ni el listado se han corrido aún.
+
+Inventario de adopción (feature → prueba de punta a punta): [features.md](features.md). De 53 features,
+45 tienen prueba, 5 la tienen a medias y 3 no: quedan `pendiente` en el mapa (filas «Prueba de feature»).
 
 Un golden solo cambia si el ticket lo pide; el diff lo muestra y el revisor lo mira.
 
@@ -124,8 +135,8 @@ Consultadas en crates.io (`https://crates.io/api/v1/crates/<nombre>`) el 2026-12
 | insta | 1.49.0 | https://crates.io/crates/insta | 2026-10-03 | 2026-12-14 | Apache-2.0 |
 | rustfmt y clippy | los del toolchain | vienen con Rust | — | — | MIT OR Apache-2.0 |
 | scripts/mutar.ps1 | propio | este repo | — | — | MIT |
-| vhs | instalado (winget) | https://github.com/charmbracelet/vhs | [POR VERIFICAR la versión] | 2026-12-14 | MIT |
-| ffmpeg (gdigrab) | instalado (winget) | https://ffmpeg.org/ffmpeg-devices.html#gdigrab | [POR VERIFICAR la versión] | 2026-12-14 | LGPL/GPL |
+| vhs | v2.0.0 (dda4e9d), winget; `vhs --version` | https://github.com/charmbracelet/vhs | — | 2026-12-14 | MIT |
+| ffmpeg (gdigrab) | 9.0-full_build-www.gyan.dev, winget; `ffmpeg -version` | https://ffmpeg.org/ffmpeg-devices.html#gdigrab | — | 2026-12-14 | LGPL/GPL |
 | documentos.py, regresion.py, hallazgos.py | copia de la skill `fabrica` del 2026-12-14 | `tools/fabrica/` (origen: `~/.claude/skills/fabrica/scripts/`) | — | 2026-12-14 | — |
 
 Descartadas: cargo-mutants 27.1.0 (se mantiene `mutar.ps1`), cargo-nextest 0.9.152 (no hace falta con el
@@ -141,4 +152,6 @@ runner actual), cargo-modules 0.28.0 (las guardias ya comprueban los ciclos).
   es la parte lenta del lint.
 - `el_terreno_de_1m_cabe_en_el_presupuesto` (`tests/rendimiento.rs`, presupuestos de tiempo en depuración)
   falló una vez dentro de la suite y pasó sola (evidencia en `docs/fabrica/evidencia/check-2026-12-14.txt`): es
-  sensible a la carga de la máquina; no se tocó.- Las versiones de vhs y ffmpeg instaladas.
+  sensible a la carga de la máquina; no se tocó.
+- Que `scripts/demo.ps1` grabe de verdad (vhs con PowerShell 5.1 en Windows, Rune `--video`, gdigrab por
+  título) y que `-ListarTests` dé la lista: escrito sin compilar ni correr la app.
