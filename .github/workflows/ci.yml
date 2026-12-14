@@ -7,6 +7,8 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  # A golden that changes fails here: nothing writes `.snap.new` in the CI.
+  INSTA_UPDATE: "no"
 
 jobs:
   calidad:
