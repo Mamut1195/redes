@@ -1,0 +1,57 @@
+---
+source: crates/redes-core/tests/golden_exportaciones.rs
+expression: without_bom(&csv)
+---
+Acta de revisión;Redes La Esperanza
+Proyecto (id);prj_c0f64a3a
+CRS;EPSG:32717
+Revisión del proyecto;2
+Estado del proyecto;en_revision
+Emitida (UTC);2026-12-07T13:45:09Z
+Objetos;43;pendientes;32;aprobados;9;observados;2
+Observaciones;2;abiertas;2;cerradas;0
+
+codigo;elemento;familia;subtipo;estado;obs_id;obs_estado;abierta_utc;revision;texto;ubicacion;cerrada_utc;revision_cierre;cierre
+CA-001;nodo;Cámara de conducción;Cámara de válvulas;pendiente;—;—;—;—;—;—;—;—;—
+CA-002;nodo;Cámara de conducción;Cámara de válvulas;pendiente;—;—;—;—;—;—;—;—;—
+CA-003;nodo;Cámara de conducción;Cámara de válvulas;pendiente;—;—;—;—;—;—;—;—;—
+CA-004;nodo;Cámara de conducción;Cámara de válvulas;pendiente;—;—;—;—;—;—;—;—;—
+CA-005;nodo;Cámara de conducción;Cámara de válvulas;pendiente;—;—;—;—;—;—;—;—;—
+CA-006;nodo;Cámara de conducción;Cámara de válvulas;pendiente;—;—;—;—;—;—;—;—;—
+DS-001;nodo;Descarga / vertedero;Emisario en muro;pendiente;—;—;—;—;—;—;—;—;—
+PZ-001;nodo;Pozo;Pozo de inspección circular;observado;#1;abierta;2026-12-07T13:45:09Z;1;Cota de tapa no coincide con el levantamiento;—;—;—;—
+PZ-002;nodo;Pozo;Pozo de inspección circular;aprobado;—;—;—;—;—;—;—;—;—
+PZ-003;nodo;Pozo;Pozo de caída exterior;aprobado;—;—;—;—;—;—;—;—;—
+PZ-004;nodo;Pozo;Pozo de inspección circular;pendiente;—;—;—;—;—;—;—;—;—
+PZ-005;nodo;Pozo;Pozo de inspección circular;pendiente;—;—;—;—;—;—;—;—;—
+PZ-006;nodo;Pozo;Pozo de inspección circular;pendiente;—;—;—;—;—;—;—;—;—
+PZ-007;nodo;Pozo;Pozo de inspección circular;pendiente;—;—;—;—;—;—;—;—;—
+PZ-008;nodo;Pozo;Pozo de inspección circular;pendiente;—;—;—;—;—;—;—;—;—
+PZ-009;nodo;Pozo;Pozo de inspección circular;pendiente;—;—;—;—;—;—;—;—;—
+PZ-010;nodo;Pozo;Pozo de inspección circular;pendiente;—;—;—;—;—;—;—;—;—
+PZ-011;nodo;Pozo;Pozo de inspección circular;pendiente;—;—;—;—;—;—;—;—;—
+PZ-012;nodo;Pozo;Pozo de inspección circular;pendiente;—;—;—;—;—;—;—;—;—
+PZ-013;nodo;Pozo;Pozo de inspección circular;pendiente;—;—;—;—;—;—;—;—;—
+PZ-014;nodo;Pozo;Pozo de inspección circular;pendiente;—;—;—;—;—;—;—;—;—
+TQ-001;nodo;Tanque / reservorio;Tanque apoyado cilíndrico;aprobado;—;—;—;—;—;—;—;—;—
+VL-001;nodo;Válvula;Válvula de compuerta;pendiente;—;—;—;—;—;—;—;—;—
+CL-001;tramo;Tubería;Colector sanitario;aprobado;—;—;—;—;—;—;—;—;—
+CL-002;tramo;Tubería;Colector sanitario;observado;#1;abierta;2026-12-07T13:45:09Z;2;Revisar dirección del flujo;—;—;—;—
+CL-003;tramo;Tubería;Colector sanitario;aprobado;—;—;—;—;—;—;—;—;—
+CL-004;tramo;Tubería;Colector sanitario;aprobado;—;—;—;—;—;—;—;—;—
+CL-005;tramo;Tubería;Colector sanitario;aprobado;—;—;—;—;—;—;—;—;—
+CL-006;tramo;Tubería;Colector sanitario;aprobado;—;—;—;—;—;—;—;—;—
+CL-007;tramo;Tubería;Colector sanitario;aprobado;—;—;—;—;—;—;—;—;—
+CL-008;tramo;Tubería;Colector sanitario;pendiente;—;—;—;—;—;—;—;—;—
+CL-009;tramo;Tubería;Colector sanitario;pendiente;—;—;—;—;—;—;—;—;—
+CL-010;tramo;Tubería;Colector sanitario;pendiente;—;—;—;—;—;—;—;—;—
+CL-011;tramo;Tubería;Colector sanitario;pendiente;—;—;—;—;—;—;—;—;—
+CL-012;tramo;Tubería;Colector sanitario;pendiente;—;—;—;—;—;—;—;—;—
+CL-013;tramo;Tubería;Colector sanitario;pendiente;—;—;—;—;—;—;—;—;—
+CL-014;tramo;Tubería;Emisario;pendiente;—;—;—;—;—;—;—;—;—
+TB-001;tramo;Tubería de agua potable;Red de distribución primaria;pendiente;—;—;—;—;—;—;—;—;—
+TB-002;tramo;Tubería de agua potable;Red de distribución primaria;pendiente;—;—;—;—;—;—;—;—;—
+TB-003;tramo;Tubería de agua potable;Red de distribución primaria;pendiente;—;—;—;—;—;—;—;—;—
+TB-004;tramo;Tubería de agua potable;Red de distribución primaria;pendiente;—;—;—;—;—;—;—;—;—
+TB-005;tramo;Tubería de agua potable;Red de distribución primaria;pendiente;—;—;—;—;—;—;—;—;—
+TB-006;tramo;Tubería de agua potable;Red de distribución primaria;pendiente;—;—;—;—;—;—;—;—;—

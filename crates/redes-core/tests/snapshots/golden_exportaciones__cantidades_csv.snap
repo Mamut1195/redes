@@ -1,0 +1,16 @@
+---
+source: crates/redes-core/tests/golden_exportaciones.rs
+expression: without_bom(&csv)
+---
+grupo;clave;unidad;cantidad;medida;cantidad_planta;fuente
+familia;agua.camara (nodo);ud;6.000;;;conteo
+familia;agua.tanque (nodo);ud;1.000;;;conteo
+familia;agua.tuberia (arco);ud;6.000;;;conteo
+familia;agua.valvula (nodo);ud;1.000;;;conteo
+familia;saneamiento.descarga (nodo);ud;1.000;;;conteo
+familia;saneamiento.pozo (nodo);ud;14.000;;;conteo
+familia;saneamiento.tuberia (arco);ud;14.000;;;conteo
+longitud;agua.tuberia · DN 160 · PVC;m;496.093;3D de cuadrícula (CRS del proyecto);496.058;geometria
+longitud;saneamiento.tuberia · DN 200 · PVC;m;390.350;3D de cuadrícula (CRS del proyecto);390.336;geometria
+longitud;saneamiento.tuberia · DN 250 · PVC;m;457.979;3D de cuadrícula (CRS del proyecto);457.929;geometria
+longitud;saneamiento.tuberia · DN 315 · sin_material;m;76.162;3D de cuadrícula (CRS del proyecto);76.158;geometria
