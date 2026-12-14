@@ -1,0 +1,520 @@
+//! Properties of the change channel and of save/open (docs/fabrica/determinismo.md), through
+//! `redes_core::api` only:
+//!
+//! - `comando-fallido-intacto`: a command `aplicar` refuses leaves the project as it was (same
+//!   serialization, same revision, no journal entry); one it accepts adds one journal entry, and
+//!   the session's undo gives the project back exactly, redo the same result.
+//! - `guardar-abrir-identidad`: saving to a `MemoryStorage` and opening again gives the same
+//!   project, with `Dato` values with and without a source and UTM coordinates in absolute `f64`;
+//!   a non-finite number never reaches the storage (the NaN bug, docs/15).
+//!
+//! The number of cases is small so `check` stays fast; `PROPTEST_CASES` raises it (nightly). A
+//! failing case is kept in `propiedades_proyecto.proptest-regressions`, beside this file and
+//! versioned, so it is replayed first on every run.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use proptest::prelude::*;
+use proptest::sample::Index;
+use proptest::test_runner::{Config, FileFailurePersistence};
+use redes_core::api::terreno::TerrainLook;
+use redes_core::api::{
+    Clock, Comando, Dato, ErrorCode, History, MemoryStorage, P2, P3, Project, ReglasValidacion,
+    Sesion, abrir_de, aplicar, demos, guardar_en,
+};
+
+/// 2026-12-07T13:45:09Z: the journal and the remarks get a time, always the same one.
+const FIXED_CLOCK: Clock = Clock::Fixed(1_796_651_109);
+
+fn config(default_cases: u32) -> Config {
+    let cases = std::env::var("PROPTEST_CASES")
+        .ok()
+        .and_then(|c| c.parse().ok())
+        .unwrap_or(default_cases);
+    Config {
+        cases,
+        failure_persistence: Some(Box::new(FileFailurePersistence::WithSource(
+            "proptest-regressions",
+        ))),
+        ..Config::default()
+    }
+}
+
+/// «La Esperanza», the demo `redes proyecto demo` writes, with a fixed clock.
+fn demo() -> Project {
+    let mut p = demos::project().expect("the demo builds");
+    p.set_clock(FIXED_CLOCK);
+    p
+}
+
+// ---------------------------------------------------------------------------------------------
+// comando-fallido-intacto
+// ---------------------------------------------------------------------------------------------
+
+/// An object or a surface the command names: one the project has, or one it does not.
+#[derive(Clone, Debug)]
+enum Target {
+    Existing(Index),
+    Unknown(String),
+}
+
+impl Target {
+    fn resolve(&self, names: &[String]) -> String {
+        match self {
+            Target::Existing(i) if !names.is_empty() => i.get(names).clone(),
+            Target::Existing(_) => "SIN-NOMBRES".to_string(),
+            Target::Unknown(name) => name.clone(),
+        }
+    }
+}
+
+/// A command before it is tied to a project: the generator draws these, valid and invalid.
+#[derive(Clone, Debug)]
+enum Op {
+    Approve {
+        target: Target,
+        close_all: Option<String>,
+    },
+    Observe {
+        target: Target,
+        text: String,
+        at: Option<(f64, f64, f64)>,
+    },
+    Close {
+        target: Target,
+        id: u32,
+        text: Option<String>,
+    },
+    Reopen {
+        target: Target,
+    },
+    ApproveProject,
+    ChooseSurface {
+        target: Target,
+    },
+    RemoveSurface {
+        target: Target,
+    },
+    DefaultRules,
+    TerrainLook {
+        azimuth: f64,
+        altitude: f64,
+    },
+    /// An import of a file the channel cannot read: `aplicar` has no sources.
+    ImportMissing {
+        op: &'static str,
+    },
+}
+
+fn live_codes(p: &Project) -> Vec<String> {
+    p.nodes
+        .iter()
+        .filter(|n| !n.deleted)
+        .map(|n| n.code.clone())
+        .chain(
+            p.links
+                .iter()
+                .filter(|l| !l.deleted)
+                .map(|l| l.code.clone()),
+        )
+        .collect()
+}
+
+fn surface_names(p: &Project) -> Vec<String> {
+    p.surfaces().map(|(t, _)| t.name.clone()).collect()
+}
+
+impl Op {
+    fn command(&self, p: &Project) -> Comando {
+        let code = |t: &Target| t.resolve(&live_codes(p));
+        let surface = |t: &Target| t.resolve(&surface_names(p));
+        match self {
+            Op::Approve { target, close_all } => Comando::AprobarObjeto {
+                codigo: code(target),
+                cerrar_todas: close_all.clone(),
+            },
+            Op::Observe { target, text, at } => Comando::Observar {
+                codigo: code(target),
+                texto: text.clone(),
+                ubicacion: at.map(|(x, y, z)| P3::new(x, y, z)),
+            },
+            Op::Close { target, id, text } => Comando::CerrarObservacion {
+                codigo: code(target),
+                id: *id,
+                texto: text.clone(),
+            },
+            Op::Reopen { target } => Comando::ReabrirObjeto {
+                codigo: code(target),
+            },
+            Op::ApproveProject => Comando::AprobarProyecto,
+            Op::ChooseSurface { target } => Comando::ElegirSuperficieReferencia {
+                nombre: surface(target),
+            },
+            Op::RemoveSurface { target } => Comando::QuitarSuperficie {
+                nombre: surface(target),
+            },
+            Op::DefaultRules => Comando::GuardarReglasValidacion {
+                reglas: ReglasValidacion::default(),
+            },
+            Op::TerrainLook { azimuth, altitude } => Comando::AspectoTerreno {
+                aspecto: TerrainLook {
+                    light_azimuth_deg: *azimuth,
+                    light_altitude_deg: *altitude,
+                    ..TerrainLook::default()
+                },
+            },
+            Op::ImportMissing { op } => serde_json::from_value(serde_json::json!({
+                "op": op,
+                "archivo": { "ruta": "no-existe.entrega" },
+            }))
+            .expect("an import command with only its file reads"),
+        }
+    }
+}
+
+fn target() -> impl Strategy<Value = Target> {
+    prop_oneof![
+        4 => any::<Index>().prop_map(Target::Existing),
+        1 => "NO-EXISTE-[0-9]{1,3}".prop_map(Target::Unknown),
+    ]
+}
+
+/// Remark texts: empty and blank ones are refused, the others accepted (formula-like included).
+fn text() -> impl Strategy<Value = String> {
+    prop_oneof![
+        Just(String::new()),
+        Just("   ".to_string()),
+        "[A-Za-záéíóúñ ]{1,24}",
+        "=[A-Z]{1,4}\\([0-9]\\)",
+    ]
+}
+
+fn angle() -> impl Strategy<Value = f64> {
+    prop_oneof![
+        8 => -720.0..720.0f64,
+        1 => Just(f64::NAN),
+        1 => Just(f64::INFINITY),
+    ]
+}
+
+fn op() -> impl Strategy<Value = Op> {
+    let location = (-1.0e7..1.0e7f64, -1.0e7..1.0e7f64, -500.0..5000.0f64);
+    prop_oneof![
+        3 => (target(), prop::option::of(text()))
+            .prop_map(|(target, close_all)| Op::Approve { target, close_all }),
+        4 => (target(), text(), prop::option::of(location))
+            .prop_map(|(target, text, at)| Op::Observe { target, text, at }),
+        2 => (target(), 0u32..4, prop::option::of(text()))
+            .prop_map(|(target, id, text)| Op::Close { target, id, text }),
+        2 => target().prop_map(|target| Op::Reopen { target }),
+        1 => Just(Op::ApproveProject),
+        1 => target().prop_map(|target| Op::ChooseSurface { target }),
+        1 => target().prop_map(|target| Op::RemoveSurface { target }),
+        1 => Just(Op::DefaultRules),
+        1 => (angle(), angle())
+            .prop_map(|(azimuth, altitude)| Op::TerrainLook { azimuth, altitude }),
+        1 => prop_oneof![
+            Just("importar_plan"),
+            Just("importar_dxf"),
+            Just("importar_topografia"),
+        ]
+        .prop_map(|op| Op::ImportMissing { op }),
+    ]
+}
+
+/// What a command may change, as the file would hold it, plus the surfaces' points, which the
+/// project's JSON leaves to their own files.
+#[derive(Debug, PartialEq)]
+struct State {
+    json: String,
+    revision: u64,
+    journal: usize,
+    surfaces: Vec<(String, usize, bool)>,
+}
+
+impl State {
+    fn of(p: &Project) -> State {
+        State {
+            json: serde_json::to_string(p).expect("the project serializes"),
+            revision: p.revision,
+            journal: p.journal.len(),
+            surfaces: p
+                .surfaces()
+                .map(|(t, reference)| (t.name.clone(), t.points.len(), reference))
+                .collect(),
+        }
+    }
+}
+
+/// Fails with the first place the two texts part, not with both whole projects.
+fn same_text(got: &str, expected: &str, what: &str) -> Result<(), TestCaseError> {
+    if got == expected {
+        return Ok(());
+    }
+    let at = got
+        .bytes()
+        .zip(expected.bytes())
+        .position(|(a, b)| a != b)
+        .unwrap_or(got.len().min(expected.len()));
+    let around = |s: &str| {
+        let mut from = at.saturating_sub(80).min(s.len());
+        while !s.is_char_boundary(from) {
+            from -= 1;
+        }
+        let mut to = (at + 80).min(s.len());
+        while !s.is_char_boundary(to) {
+            to += 1;
+        }
+        s[from..to].to_string()
+    };
+    Err(TestCaseError::fail(format!(
+        "{what}: they part at byte {at}\n got: …{}…\nwant: …{}…",
+        around(got),
+        around(expected)
+    )))
+}
+
+fn same_state(got: &State, expected: &State, what: &str) -> Result<(), TestCaseError> {
+    same_text(&got.json, &expected.json, what)?;
+    prop_assert_eq!(got.revision, expected.revision, "{}: revision", what);
+    prop_assert_eq!(got.journal, expected.journal, "{}: journal entries", what);
+    prop_assert_eq!(&got.surfaces, &expected.surfaces, "{}: surfaces", what);
+    Ok(())
+}
+
+proptest! {
+    #![proptest_config(config(48))]
+
+    #[test]
+    fn comando_fallido_intacto(ops in prop::collection::vec(op(), 1..8)) {
+        let mut session = Sesion::con_historial(Arc::new(demo()), History::default());
+        for op in ops {
+            let command = op.command(session.proyecto());
+            let before = State::of(session.proyecto());
+
+            let mut bare = session.proyecto().clone();
+            let bare_result = aplicar(&mut bare, command.clone());
+            let session_result = session.aplicar(command.clone());
+            prop_assert_eq!(
+                bare_result.is_ok(),
+                session_result.is_ok(),
+                "the session and the bare channel disagree on {:?}",
+                command
+            );
+
+            if bare_result.is_err() {
+                same_state(&State::of(&bare), &before, &format!("refused {command:?}"))?;
+                same_state(
+                    &State::of(session.proyecto()),
+                    &before,
+                    &format!("refused {command:?} in the session"),
+                )?;
+                continue;
+            }
+
+            let after = State::of(&bare);
+            prop_assert_eq!(after.revision, before.revision + 1, "{:?}", command);
+            prop_assert_eq!(after.journal, before.journal + 1, "{:?}", command);
+            same_state(&State::of(session.proyecto()), &after, &format!("session {command:?}"))?;
+
+            prop_assert!(session.deshacer(), "nothing to undo after {:?}", command);
+            same_state(&State::of(session.proyecto()), &before, &format!("undo of {command:?}"))?;
+            prop_assert!(session.rehacer(), "nothing to redo after {:?}", command);
+            same_state(&State::of(session.proyecto()), &after, &format!("redo of {command:?}"))?;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// guardar-abrir-identidad
+// ---------------------------------------------------------------------------------------------
+
+/// A decimal with `decimals` places drawn as an integer: the values a delivery brings (a CSV,
+/// a plan, a DXF), which `serde_json` reads back to the same `f64`. Full 17-digit `f64` values
+/// are out: without the `float_roundtrip` feature `serde_json` may read them one ulp off.
+fn decimal(min: f64, max: f64, decimals: i32) -> impl Strategy<Value = f64> {
+    let scale = 10f64.powi(decimals);
+    ((min * scale) as i64..=(max * scale) as i64).prop_map(move |v| v as f64 / scale)
+}
+
+/// A UTM easting and northing (zone 17S scale), absolute, to the tenth of a millimetre.
+fn utm() -> impl Strategy<Value = (f64, f64)> {
+    (
+        decimal(166_000.0, 834_000.0, 4),
+        decimal(0.0, 10_000_000.0, 4),
+    )
+}
+
+/// A number from another application: its value, its unit and its source, which may be empty.
+fn dato() -> impl Strategy<Value = (String, Dato)> {
+    let value = prop_oneof![
+        6 => decimal(-1.0e9, 1.0e9, 6),
+        1 => Just(0.0),
+        1 => Just(-0.0),
+    ];
+    let source = prop_oneof![Just(String::new()), "[A-Za-z0-9 ._áéíóú-]{1,16}"];
+    ("[a-z_]{1,12}", value, "[a-zA-Z0-9/%³² ·]{0,8}", source).prop_map(
+        |(key, valor, unidad, fuente)| {
+            (
+                key,
+                Dato {
+                    valor,
+                    unidad,
+                    fuente,
+                },
+            )
+        },
+    )
+}
+
+/// Edits drawn on the demo: moved origin, node and vertex, and new data on a node and a link.
+#[derive(Clone, Debug)]
+struct Edit {
+    origin: (f64, f64),
+    node: Index,
+    node_at: (f64, f64),
+    invert: f64,
+    link: Index,
+    vertex: (f64, f64, f64),
+    node_data: Vec<(String, Dato)>,
+    link_data: Vec<(String, Dato)>,
+}
+
+fn edit() -> impl Strategy<Value = Edit> {
+    (
+        utm(),
+        any::<Index>(),
+        utm(),
+        decimal(-100.0, 6000.0, 4),
+        any::<Index>(),
+        (utm(), decimal(-100.0, 6000.0, 4)),
+        prop::collection::vec(dato(), 0..4),
+        prop::collection::vec(dato(), 0..4),
+    )
+        .prop_map(
+            |(origin, node, node_at, invert, link, ((ve, vn), vz), node_data, link_data)| Edit {
+                origin,
+                node,
+                node_at,
+                invert,
+                link,
+                vertex: (ve, vn, vz),
+                node_data,
+                link_data,
+            },
+        )
+}
+
+impl Edit {
+    fn apply(&self, p: &mut Project) {
+        p.origin = P2::new(self.origin.0, self.origin.1);
+        let n = self.node.index(p.nodes.len());
+        let node = &mut p.nodes[n];
+        node.pos = P2::new(self.node_at.0, self.node_at.1);
+        node.z_invert = self.invert;
+        node.datos.extend(self.node_data.iter().cloned());
+        let l = self.link.index(p.links.len());
+        let link = &mut p.links[l];
+        if let Some(v) = link.path.first_mut() {
+            *v = P3::new(self.vertex.0, self.vertex.1, self.vertex.2);
+        }
+        link.datos.extend(self.link_data.iter().cloned());
+    }
+}
+
+/// Every file the storage holds, by its fingerprint.
+fn files(storage: &MemoryStorage) -> Vec<(String, usize, String)> {
+    storage
+        .paths()
+        .into_iter()
+        .map(|path| {
+            let bytes = storage.get(&path).unwrap_or_default();
+            (
+                path.display().to_string(),
+                bytes.len(),
+                blake3::hash(&bytes).to_hex().to_string(),
+            )
+        })
+        .collect()
+}
+
+/// The surfaces' points bit for bit, by count and fingerprint: they live in their own files,
+/// not in the project's JSON.
+fn surface_points(p: &Project) -> Vec<(String, usize, String)> {
+    p.surfaces()
+        .map(|(t, _)| {
+            let mut hasher = blake3::Hasher::new();
+            for q in &t.points {
+                for v in [q.e, q.n, q.z] {
+                    hasher.update(&v.to_bits().to_le_bytes());
+                }
+            }
+            (
+                t.name.clone(),
+                t.points.len(),
+                hasher.finalize().to_hex().to_string(),
+            )
+        })
+        .collect()
+}
+
+proptest! {
+    #![proptest_config(config(24))]
+
+    #[test]
+    fn guardar_abrir_identidad(edit in edit()) {
+        let mut p = demo();
+        edit.apply(&mut p);
+        let path = Path::new("proyecto.redes");
+        let storage = MemoryStorage::new();
+
+        guardar_en(&storage, &p, path).expect("a finite project saves");
+        let saved = files(&storage);
+        let opened = abrir_de(&storage, path).expect("what was saved opens");
+
+        same_text(
+            &serde_json::to_string(&opened).expect("serializes"),
+            &serde_json::to_string(&p).expect("serializes"),
+            "the opened project",
+        )?;
+        prop_assert_eq!(opened.revision, p.revision);
+        prop_assert_eq!(surface_points(&opened), surface_points(&p));
+
+        guardar_en(&storage, &opened, path).expect("the opened project saves again");
+        prop_assert_eq!(files(&storage), saved, "saving what was opened changed the files");
+    }
+
+    #[test]
+    fn un_no_finito_no_llega_al_guardado(
+        value in prop_oneof![Just(f64::NAN), Just(f64::INFINITY), Just(f64::NEG_INFINITY)],
+        place in 0u8..4,
+        at in any::<Index>(),
+    ) {
+        let mut p = demo();
+        let n = at.index(p.nodes.len());
+        let l = at.index(p.links.len());
+        match place {
+            0 => {
+                p.nodes[n].datos.insert(
+                    "caudal".to_string(),
+                    Dato { valor: value, unidad: "l/s".to_string(), fuente: "SWMM".to_string() },
+                );
+            }
+            1 => p.nodes[n].pos.x = value,
+            2 => p.nodes[n].z_invert = value,
+            _ => {
+                if let Some(v) = p.links[l].path.last_mut() {
+                    v.z = value;
+                }
+            }
+        }
+        let storage = MemoryStorage::new();
+        let refused = guardar_en(&storage, &p, Path::new("proyecto.redes"));
+        let Err(e) = refused else {
+            return Err(TestCaseError::fail(format!("{value} at place {place} was saved")));
+        };
+        prop_assert_eq!(e.code(), ErrorCode::NonFiniteValue);
+        prop_assert!(storage.paths().is_empty(), "a refused save wrote {:?}", storage.paths());
+    }
+}
