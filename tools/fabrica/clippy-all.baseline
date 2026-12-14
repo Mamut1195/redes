@@ -1,0 +1,4 @@
+# Avisos distintos de clippy::all en crates/ (sin vendor/rune), medidos el 2026-12-14 con
+# cargo clippy -p redes-core -p redes-cli -p redes-app --all-targets -- -W clippy::all -D clippy::correctness.
+# check -Completo falla si sube; si baja, se baja aqui. Solo puede bajar.
+18

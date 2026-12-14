@@ -1,0 +1,202 @@
+﻿# The project's gate (docs/fabrica/determinismo.md, "Compuerta"). Same command in the agent's
+# terminal, the pre-push hook (.githooks/pre-push) and the CI job `calidad`.
+#
+# Usage:  powershell -NoProfile -File scripts/check.ps1                  quick check
+#         powershell -NoProfile -File scripts/check.ps1 -Crates redes-cli
+#         powershell -NoProfile -File scripts/check.ps1 -Completo        same as the CI job `calidad`
+#
+# Quick: fmt, documents and findings lints, clippy and `cargo test` of the touched crates, and the
+# architecture guards always. A crate is touched when it changes against -Base (commits, working
+# tree and untracked files). redes-cli and redes-app consume redes-core through `api`, so a change in
+# redes-core, in the workspace manifests or in any path that is not plain documentation tests all three.
+# Exit code: 0 green; 1 the first step that failed (named on screen); 2 bad arguments.
+# Saved as UTF-8 with BOM: without it Windows PowerShell 5.1 reads the Spanish messages as ANSI.
+
+param(
+    [switch]$Completo,
+    [string[]]$Crates = @(),
+    [string]$Base = "main"
+)
+
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+
+$workspaceCrates = @("redes-core", "redes-cli", "redes-app")
+$architectureGuards = @("facade_only", "module_layers", "io_ports", "function_length", "family_keys")
+$clippyBaselineFile = Join-Path $root "tools/fabrica/clippy-all.baseline"
+$documentsBaselineFile = Join-Path $root "tools/fabrica/documentos.baseline"
+# Paths that never reach a compiled crate or a test fixture.
+$documentationOnly = @('\.md$', '^docs/', '^tools/fabrica/', '^\.githooks/', '^\.github/', '^\.archify/',
+    '^scripts/check\.ps1$', '^\.gitignore$', '^LICENSE')
+
+# One build at a time on the dev machine (two gave OOM, CLAUDE.md); the CI runner keeps its default.
+if (-not $env:CI -and -not $env:CARGO_BUILD_JOBS) { $env:CARGO_BUILD_JOBS = "2" }
+if (-not $env:CARGO_INCREMENTAL) { $env:CARGO_INCREMENTAL = "1" }
+$env:PYTHONIOENCODING = "utf-8"
+try { [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) } catch { $null = $_ }
+
+$started = Get-Date
+$timings = [System.Collections.Generic.List[string]]::new()
+
+function Stop-Check([string]$step, [string]$why) {
+    Write-Host ""
+    Write-Host "check: FALLÓ el paso «$step»: $why" -ForegroundColor Red
+    Write-Host ("check: {0:N1} min hasta el fallo" -f ((Get-Date) - $started).TotalMinutes)
+    exit 1
+}
+
+function Invoke-Step([string]$name, [scriptblock]$body) {
+    Write-Host ""
+    Write-Host "== $name" -ForegroundColor Cyan
+    $stepStart = Get-Date
+    & $body
+    $code = $LASTEXITCODE
+    $seconds = ((Get-Date) - $stepStart).TotalSeconds
+    $timings.Add(("{0,7:N0} s  {1}" -f $seconds, $name))
+    if ($code -ne 0) { Stop-Check $name "salió con $code" }
+}
+
+function Get-ChangedPaths {
+    $paths = @()
+    $paths += git -c core.quotepath=off diff --name-only "$Base...HEAD"
+    if ($LASTEXITCODE -ne 0) { Stop-Check "crates tocados" "git no encuentra la rama base '$Base'" }
+    $paths += git -c core.quotepath=off diff --name-only HEAD
+    $paths += git -c core.quotepath=off ls-files --others --exclude-standard
+    return @($paths | Where-Object { $_ } | Sort-Object -Unique)
+}
+
+function Test-DocumentationOnly([string]$path) {
+    foreach ($pattern in $documentationOnly) { if ($path -match $pattern) { return $true } }
+    return $false
+}
+
+function Get-TouchedCrates {
+    $touched = [System.Collections.Generic.HashSet[string]]::new()
+    foreach ($path in Get-ChangedPaths) {
+        if ($path -match '^crates/([^/]+)/') {
+            [void]$touched.Add($Matches[1])
+        } elseif (-not (Test-DocumentationOnly $path)) {
+            Write-Host "  $path no es documentación: cuenta como cambio de los tres crates"
+            return $workspaceCrates
+        }
+    }
+    if ($touched.Contains("redes-core")) { return $workspaceCrates }
+    return @($workspaceCrates | Where-Object { $touched.Contains($_) })
+}
+
+function Get-PackageArgs([string[]]$names) {
+    return @($names | ForEach-Object { "-p"; $_ })
+}
+
+function Get-DocumentProblems([string]$command) {
+    $lines = @(python tools/fabrica/documentos.py $command)
+    $code = $LASTEXITCODE
+    if ($code -ge 2) { Stop-Check "documentos.py $command" "error de uso o de lectura (salida $code)" }
+    return @($lines | Where-Object { $_ -and $_ -notmatch '^\d+ problema\(s\)$' -and $_ -ne "documentos en orden" } |
+        ForEach-Object { "${command}: $_" })
+}
+
+# documentos.baseline lists the problems the repo had when the gate was installed (2026-12-14):
+# they are tolerated, anything new fails, and a listed problem that is gone is reported for pruning.
+function Invoke-DocumentLints {
+    $baseline = @()
+    if (Test-Path $documentsBaselineFile) {
+        $baseline = @(Get-Content -LiteralPath $documentsBaselineFile -Encoding UTF8 |
+            Where-Object { $_ -and -not $_.StartsWith("#") })
+    }
+    $problems = @()
+    foreach ($command in @("agents", "huerfanos", "mediciones")) { $problems += Get-DocumentProblems $command }
+    $new = @($problems | Where-Object { $baseline -notcontains $_ })
+    $gone = @($baseline | Where-Object { $problems -notcontains $_ })
+    Write-Host ("  {0} problema(s), {1} en la línea base" -f $problems.Count, ($problems.Count - $new.Count))
+    foreach ($line in $gone) { Write-Host "  resuelto, bórralo de tools/fabrica/documentos.baseline: $line" -ForegroundColor Yellow }
+    foreach ($line in $new) { Write-Host "  NUEVO: $line" -ForegroundColor Red }
+    $global:LASTEXITCODE = if ($new.Count) { 1 } else { 0 }
+}
+
+function Invoke-FindingsLint {
+    python tools/fabrica/hallazgos.py validar docs/fabrica/hallazgos.jsonl docs/fabrica/clases.md
+}
+
+function Invoke-Fmt {
+    cargo fmt -p redes-core -p redes-cli -p redes-app --check
+}
+
+# `-W clippy::all` is clippy's default level made explicit; the same arguments in both modes keep
+# clippy's cache valid between them. JSON lets the full check count the warnings.
+function Invoke-Clippy([string[]]$names, [switch]$CountWarnings) {
+    $clippyArgs = @("clippy") + (Get-PackageArgs $names) + @("--all-targets", "--message-format=json",
+        "--", "-W", "clippy::all", "-D", "clippy::correctness")
+    $messages = @(& cargo @clippyArgs | ForEach-Object {
+            if ($_ -like '{"reason":"compiler-message"*') { ($_ | ConvertFrom-Json).message } })
+    $code = $LASTEXITCODE
+    $errors = @($messages | Where-Object { $_.level -eq "error" })
+    foreach ($e in $errors) { Write-Host $e.rendered }
+    # Counted once per span (lib and test targets repeat them) and only in crates/: vendor/rune is a
+    # path dependency, so cargo reports its warnings too, but it is not edited here.
+    $warnings = @($messages | Where-Object { $_.level -eq "warning" } | ForEach-Object {
+            $span = @($_.spans | Where-Object { $_.is_primary })[0]
+            "{0}|{1}|{2}|{3}|{4}" -f $_.code.code, ("$($span.file_name)" -replace "\\", "/"), $span.line_start, $span.column_start, $_.message
+        } | Where-Object { ($_ -split "\|")[1] -like "crates/*" } | Sort-Object -Unique)
+    Write-Host ("  {0} aviso(s) distintos en crates/, {1} error(es)" -f $warnings.Count, $errors.Count)
+    if ($code -ne 0 -or -not $CountWarnings) { $global:LASTEXITCODE = $code; return }
+    $baseline = [int](Get-Content -LiteralPath $clippyBaselineFile | Where-Object { $_ -match '^\d+$' } | Select-Object -First 1)
+    if ($warnings.Count -gt $baseline) {
+        Write-Host "  clippy::all subió de $baseline a $($warnings.Count) avisos (tools/fabrica/clippy-all.baseline)" -ForegroundColor Red
+        $global:LASTEXITCODE = 1; return
+    }
+    if ($warnings.Count -lt $baseline) {
+        Write-Host "  clippy::all bajó de $baseline a $($warnings.Count): baja el número en tools/fabrica/clippy-all.baseline" -ForegroundColor Yellow
+    }
+    $global:LASTEXITCODE = 0
+}
+
+function Invoke-ArchitectureGuards {
+    $guardArgs = @("test", "-p", "redes-core") + @($architectureGuards | ForEach-Object { "--test"; $_ })
+    cargo @guardArgs
+    if ($LASTEXITCODE -ne 0) { return }
+    cargo test -p redes-cli --test canal
+}
+
+function Invoke-QuickCheck {
+    Invoke-Step "formato" { Invoke-Fmt }
+    Invoke-Step "documentos (agents, huerfanos, mediciones)" { Invoke-DocumentLints }
+    Invoke-Step "registro de hallazgos" { Invoke-FindingsLint }
+    $names = @(if ($Crates.Count) { $Crates } else { Get-TouchedCrates })
+    foreach ($name in $names) {
+        if ($workspaceCrates -notcontains $name) { Write-Host "-Crates admite: $($workspaceCrates -join ', ')" -ForegroundColor Red; exit 2 }
+    }
+    Write-Host ""
+    Write-Host ("check: crates tocados respecto de {0}: {1}" -f $Base, $(if ($names.Count) { $names -join ", " } else { "ninguno" }))
+    if ($names.Count) {
+        Invoke-Step "clippy ($($names -join ', '))" { Invoke-Clippy $names }
+    }
+    # The guards live in redes-core and redes-cli tests: they already ran if both crates were tested.
+    $guardsCovered = ($names -contains "redes-core") -and ($names -contains "redes-cli")
+    if (-not $guardsCovered) {
+        Invoke-Step "guardias de arquitectura" { Invoke-ArchitectureGuards }
+    }
+    if ($names.Count) {
+        Invoke-Step "pruebas ($($names -join ', '))" { cargo test @(Get-PackageArgs $names) }
+    }
+}
+
+function Invoke-FullCheck {
+    Invoke-Step "formato" { Invoke-Fmt }
+    Invoke-Step "documentos (agents, huerfanos, mediciones)" { Invoke-DocumentLints }
+    Invoke-Step "registro de hallazgos" { Invoke-FindingsLint }
+    Invoke-Step "clippy (tres crates, línea base de clippy::all)" { Invoke-Clippy $workspaceCrates -CountWarnings }
+    Invoke-Step "clippy del núcleo sin demos" { cargo clippy -p redes-core --lib -- -D clippy::correctness }
+    Invoke-Step "pruebas (workspace)" { cargo test --workspace }
+    Invoke-Step "release" { cargo build --release -p redes-app -p redes-cli }
+    Invoke-Step "capa oficial (estricta)" { & ./target/release/redes.exe biblioteca validar --capa biblioteca-oficial --estricto }
+    Invoke-Step "banco (20k tramos, release)" { cargo test --release -p redes-core --test banco -- --nocapture }
+}
+
+if ($Completo) { Invoke-FullCheck } else { Invoke-QuickCheck }
+
+Write-Host ""
+foreach ($line in $timings) { Write-Host $line }
+Write-Host ("check{0}: VERDE en {1:N1} min" -f $(if ($Completo) { " -Completo" } else { "" }), ((Get-Date) - $started).TotalMinutes) -ForegroundColor Green
+exit 0
