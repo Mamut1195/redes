@@ -30,7 +30,7 @@ $documentsBaselineFile = Join-Path $root "tools/fabrica/documentos.baseline"
 $documentationOnly = @('\.md$', '^docs/', '^tools/fabrica/', '^\.githooks/', '^\.github/', '^\.archify/',
     '^scripts/check\.ps1$', '^\.gitignore$', '^LICENSE')
 
-# One build at a time on the dev machine (two gave OOM, CLAUDE.md); the CI runner keeps its default.
+# One build at a time on the dev machine (two gave OOM, AGENTS.md); the CI runner keeps its default.
 if (-not $env:CI -and -not $env:CARGO_BUILD_JOBS) { $env:CARGO_BUILD_JOBS = "2" }
 if (-not $env:CARGO_INCREMENTAL) { $env:CARGO_INCREMENTAL = "1" }
 $env:PYTHONIOENCODING = "utf-8"

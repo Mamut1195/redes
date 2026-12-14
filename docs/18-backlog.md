@@ -271,7 +271,7 @@ Frentes transversales, revisados al cerrar cada ticket:
 | Ordenar el código | sin código muerto; código que se explica solo y en inglés (D13) |
 | Rendimiento | el banco del CI no empeora; cifras nuevas en docs/21 |
 | Codegraph y Archify | `codegraph sync .` tras cada commit; diagrama de arquitectura y análisis de acoplamiento rehechos al cerrar cada fase (`out/auditoria/`) |
-| Guía de agentes | `CLAUDE.md` y `AGENTS.md` al día con cada cambio de reglas o comandos |
+| Guía de agentes | `AGENTS.md` (enrutador; `CLAUDE.md` lo importa) al día con cada cambio de reglas o comandos |
 | Flujos deterministas | cada flujo (ingesta, revisión, exportación, cierre de ticket, integración de subagentes) son pasos fijos y verificables (comandos, scripts, CI), no criterio del agente |
 | Inventario de features | docs/02 y este backlog dicen qué está listo, parcial o planeado; todo hueco de docs/02 §15 tiene ticket (F18, F20, F21, F15, F16, F19) o queda «fuera de v1». Puesto al día el 02/12/2026 contra `redes esquema` y la app (F17, F20 y F21): mapa por área con estado, límites, tickets y D#; se rehace al cerrar cada fase |
 

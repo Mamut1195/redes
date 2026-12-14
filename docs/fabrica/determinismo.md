@@ -92,9 +92,10 @@ Dos niveles (decisión del 14/12), en `scripts/check.ps1` (pendiente de escribir
 - Línea base de `clippy::all`: 18 avisos distintos en `crates/` (12 núcleo, 3 CLI, 3 app), en
   `tools/fabrica/clippy-all.baseline`; los de `vendor/rune` (dependencia por ruta, no se edita) no
   cuentan. `-Completo` falla si sube y avisa para bajar el número si baja.
-- Línea base de documentos: los 35 problemas que el repo tenía al instalar la compuerta (11 de
-  `agents`, del AGENTS.md anterior a la fábrica, y 24 huérfanos), en `tools/fabrica/documentos.baseline`;
-  solo baja, y `check` avisa cuando una línea ya no aplica.- Fuera de check: `mutar.ps1 -Solo` por ticket ING, DAT y FIA; la pasada completa por bloque y en el CI (4 partes).
+- Línea base de documentos: 35 problemas al instalar la compuerta (11 de `agents`, del AGENTS.md anterior
+  a la fábrica, y 24 huérfanos); con la poda del 14/12 quedan 16 huérfanos históricos (consejo, informes),
+  en `tools/fabrica/documentos.baseline`. Solo baja, y `check` avisa cuando una línea ya no aplica.
+- Fuera de check: `mutar.ps1 -Solo` por ticket ING, DAT y FIA; la pasada completa por bloque y en el CI (4 partes).
 
 Hooks: nada en pre-commit; pre-push = `check` rápido (`.githooks/pre-push`, se activa por clon con
 `git config core.hooksPath .githooks`). Una compilación a la vez en esta máquina: `check` pone

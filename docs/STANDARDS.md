@@ -25,10 +25,10 @@ El revisor de estándares juzga solo contra este archivo.
 - Build: `cargo build --release -p redes-app -p redes-cli`.
 - Mutación: `powershell -NoProfile -File scripts/mutar.ps1 -Solo <etiqueta>` por ticket; sin `-Solo` por
   bloque; `-Comprobar` mira los patrones sin compilar. El script lleva BOM UTF-8.
-- Demo: `demo <feature>` → `~/.fabrica/demos/redes/<cambio>/` [PENDIENTE]; vhs para la CLI y ffmpeg
-  gdigrab para la app. Captura sin ventana: `cargo run -p redes-app -- --snap out\vista.png --scene iso`.
-- Listar tests: `cargo test --workspace -- --list` [PENDIENTE de confirmar como lista para `regresion.py`].
-- Una compilación a la vez en esta máquina; los agentes en paralelo usan un `target/` propio (CLAUDE.md).
+- Demo: `scripts/demo.ps1 <feature>` → `~/.fabrica/demos/redes/<cambio>/` (guiones en `demos/`); vhs para
+  la CLI y, para la app, su `--video` con guion o ffmpeg gdigrab sobre la ventana. Captura sin ventana: `cargo run -p redes-app -- --snap out\vista.png --scene iso`.
+- Listar tests: `scripts/demo.ps1 -ListarTests` (`cargo test --workspace -- --list`, un id por línea con el paquete).
+- Una compilación a la vez en esta máquina; los agentes en paralelo usan un `target/` propio (AGENTS.md, Trampas).
 
 ## Reglas de criterio
 Solo lo que no se puede escribir como tipo, lint o test. Si una se repite en el registro, `retro`
@@ -46,6 +46,12 @@ la sube de nivel y se borra de aquí.
   y da `RedesError`, nunca un pánico; los límites de tamaño y profundidad no se quitan (p. ej. ensambles
   ≤ 6 niveles y ≤ 10⁶ instancias).
 - Las rutas de una entrega o de una biblioteca no salen de su carpeta.
+
+### Fiabilidad
+- El caso imposible se hace irrepresentable con tipos o da un `RedesError` (`E_INTERNO` si no hay otro
+  código); nunca `unwrap`, `expect`, `panic!` ni `unreachable!` fuera de las pruebas (clippy lo niega).
+- Un candado envenenado se recupera con `PoisonError::into_inner`; un hilo que falla se propaga con
+  `resume_unwind`.
 
 ### Datos y rendimiento
 - Un cambio de esquema sube `SCHEMA_VERSION` y regenera los `.redes` de `demo/`; no hay migración de
