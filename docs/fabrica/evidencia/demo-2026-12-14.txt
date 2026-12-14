@@ -1,0 +1,25 @@
+Demo y listado de tests, 2026-12-14, rama fabrica/configurar (rutas de la casa abreviadas con ~).
+
+== powershell -NoProfile -File scripts/demo.ps1 -ListarTests -Salida out/tests.txt
+demo: 1656 tests en out/tests.txt
+exit 0 min: 17.0064672133333
+Cruce con docs/fabrica/features.md: 105 nombres `cli|app|core/<archivo>.rs::<test>` citados, todos en la lista.
+
+== powershell -NoProfile -File scripts/demo.ps1 validar   (commit 0ae48e93e9196adc6650aa0200e6c8fae3887e65)
+Creating ~/.fabrica/demos/redes/fabrica-configurar/validar.mp4...
+demo: ~\.fabrica\demos\redes\fabrica-configurar\validar.mp4
+ffprobe duration: 22.960000 s
+Fotograma final: el sobre de `validar --solo recubrimiento` con ok:true; `$r.ok` True y `$LASTEXITCODE` 0.
+
+== powershell -NoProfile -File scripts/demo.ps1 buscar   (release, primer intento)
+--keys and --pointer need Rune's `keys-overlay` feature in a release build (rune = { ..., features = ["keys-overlay"] }); debug builds always have it
+demo: redes-app salió con 2
+(demo.ps1 ahora graba un release sin --pointer ni --keys y lo avisa.)
+
+== powershell -NoProfile -File scripts/demo.ps1 buscar   (redes-app de depuración, commit 0db02df83dcab36dbf61cceeb05f80fb347d53e5)
+rune: wrote ~\.fabrica\demos\redes\fabrica-configurar\buscar.mp4 (540 frames at 60 fps)
+rune: 540 frames in 18.53 s wall (29.1 frames/s)
+Fotogramas: a 2 s orbitado (d 760 m); a 5,5 s Ctrl K abierto con «PZ-007» y su resultado; a 8,5 s PZ-007
+seleccionado y encuadrado en Foco (d 13 m).
+Antes, con «PZ-2» en el guion, la búsqueda decía «Nada con ese código, familia o red» (La Esperanza
+numera PZ-001…PZ-014) y PZ-001 seguía seleccionado por la escena iso.

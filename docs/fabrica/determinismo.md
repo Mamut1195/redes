@@ -28,10 +28,10 @@ Estado: activo · pendiente · línea base (N) · texto.
 | Error del núcleo sin código de la tabla | tipos | `RedesError` + `ErrorCode` (D41) | compilador | activo |
 | **Número sin fuente**: un `Dato` inventado o rellenado, o un «—» que se pierde | tipos + prueba | `Dato{valor,unidad,fuente}` y pruebas de «sin dato» por familia | check | activo en el tipo; texto en el resto (REVIEW, zona sensible) |
 | **Proyecto dañado**: NaN, guardado no atómico, journal incompleto | prueba | pruebas de `project_io`, `atomic_file` y `canal.rs` | check, CI | activo |
-| **Proyecto dañado**: un `Comando` fallido modifica el proyecto | propiedad | proptest, propiedad `comando-fallido-intacto` (y deshacer y rehacer), `redes-core/tests/propiedades_proyecto.rs` | check | escrito, sin compilar |
-| **Proyecto dañado**: guardar y abrir no es la identidad | propiedad | proptest, propiedad `guardar-abrir-identidad` y `un_no_finito_no_llega_al_guardado`, `redes-core/tests/propiedades_proyecto.rs` | check | escrito, sin compilar |
-| **Contrato roto**: órdenes, códigos `E_*` y `COMMAND_SPECS` | golden | insta, snapshot de `redes esquema` con el binario real, `redes-cli/tests/golden_esquema.rs` | check, CI | escrito, sin compilar (falta crear el snapshot) |
-| **Contrato roto**: exportaciones del demo (DXF R12, GeoJSON, CSV, acta) | golden | insta, snapshots sobre «la esperanza» (DXF como resumen con huella), `redes-core/tests/golden_exportaciones.rs` | check, CI | escrito, sin compilar (falta crear los snapshots) |
+| **Proyecto dañado**: un `Comando` fallido modifica el proyecto | propiedad | proptest, propiedad `comando-fallido-intacto` (y deshacer y rehacer), `redes-core/tests/propiedades_proyecto.rs` | check | activo (48 casos; `PROPTEST_CASES` los sube) |
+| **Proyecto dañado**: guardar y abrir no es la identidad | propiedad | proptest, propiedad `guardar-abrir-identidad` y `un_no_finito_no_llega_al_guardado`, `redes-core/tests/propiedades_proyecto.rs` (semillas en `propiedades_proyecto.proptest-regressions`) | check | `un_no_finito_no_llega_al_guardado` activo; `guardar_abrir_identidad` pendiente de decisión (`#[ignore]`): el demo mismo no vuelve igual, PZ-002 `pos.y` 9796099.399922915 abre como 9796099.399922917 (un ulp, `serde_json` sin `float_roundtrip`); activar la feature lo decide Jonnathan |
+| **Contrato roto**: órdenes, códigos `E_*` y `COMMAND_SPECS` | golden | insta, snapshot de `redes esquema` con el binario real, `redes-cli/tests/golden_esquema.rs` (snapshot en `tests/snapshots/`) | check, CI | activo |
+| **Contrato roto**: exportaciones del demo (DXF R12, GeoJSON, CSV, acta) | golden | insta, snapshots sobre «la esperanza» (DXF como resumen con huella), `redes-core/tests/golden_exportaciones.rs` (cuatro snapshots) | check, CI | activo |
 | **Contrato roto**: `ok:false` ⇔ salida ≠ 0 | prueba | pruebas de contrato con el binario real (`redes-cli/tests`) | check, CI | activo |
 | `COMMAND_SPECS` distinto de lo que lee serde | prueba | prueba de `base::COMMAND_SPECS` (F15-14f) | check, CI | activo |
 | Reproyección distinta de PROJ | prueba | oráculo `crs_proj.oraculo.json` (PROJ 9.9.0), 0,001 m | check, CI | activo |
@@ -49,7 +49,7 @@ Estado: activo · pendiente · línea base (N) · texto.
 | Prueba de feature: tornillería por unión por la CLI | prueba | falta; ver features.md | check | pendiente |
 | Prueba de feature: `redes vista` (SVG) | prueba | falta; ver features.md | check | pendiente |
 | Prueba de feature a medias: ingesta SWMM y EPANET por la CLI, capturas con el binario real, `.glb` releído, `proyecto plantilla`, `empaquetar.ps1` | prueba | features.md, filas `parcial` | check | pendiente |
-| Un guion de demo de la app deja de reproducirse | prueba | `versioned_scripts.rs` (no recorre `demos/` ni juega `key`/`type`) | check | pendiente |
+| Un guion de demo de la app deja de reproducirse | prueba | `redes-app/src/versioned_scripts.rs`: recorre `docs/`, `demo/`, `demos/`… y juega clic, arrastre, rueda, `key` y `type`; `the_search_walkthrough_presses_its_keys` mira qué deja el guion de `buscar` | check | activo |
 
 Cada fila activa de nivel arquitectura se prueba sembrando una violación: la herramienta falla y se
 retira la violación.
@@ -119,7 +119,11 @@ con su propio `--video` de Rune reproduciendo el guion (por omisión) o con ffmp
 guion, guiado a mano). Los videos van a `~/.fabrica/demos/redes/<cambio>/`, con su `.commit`, y luego
 corre `demos.py`. Listar tests: `scripts/demo.ps1 -ListarTests [-Salida f.txt]`, sobre
 `cargo test --workspace -- --list` (la configuración del CI), un id `<paquete>/<tipo>:<objetivo>::<test>`
-por línea. Escrito el 2026-12-14 sin compilar: ni la grabación ni el listado se han corrido aún.
+por línea. Corrido el 2026-12-14 (`docs/fabrica/evidencia/demo-2026-12-14.txt`): `-ListarTests` da 1656
+tests (17 min con la compilación, en evidencia/) y los 105 de features.md existen; `validar` (vhs v2.0.0, 23 s
+de video, en evidencia/) y `buscar` (Rune `--video` con el `redes-app` de depuración) grabaron en
+`~/.fabrica/demos/redes/fabrica-configurar/` con su `.commit`. Un release de `redes-app` no trae la feature `keys-overlay` de Rune: el script lo
+graba sin `--pointer` ni `--keys` y lo avisa. `-Grabador gdigrab` no se ha probado.
 
 Inventario de adopción (feature → prueba de punta a punta): [features.md](features.md). De 53 features,
 45 tienen prueba, 5 la tienen a medias y 3 no: quedan `pendiente` en el mapa (filas «Prueba de feature»).
@@ -144,8 +148,9 @@ Descartadas: cargo-mutants 27.1.0 (se mantiene `mutar.ps1`), cargo-nextest 0.9.1
 runner actual), cargo-modules 0.28.0 (las guardias ya comprueban los ciclos).
 
 ## Sin verificar
-- La configuración de insta (`cargo insta review` y `INSTA_UPDATE` en el CI) y la estrategia de proptest
-  (número de casos, regresiones guardadas): comprobar en docs.rs al instalar.
+- `INSTA_UPDATE=no` en el runner de GitHub (aquí: `cargo insta test --accept` crea los snapshots y dos
+  corridas con `INSTA_UPDATE=no` pasan iguales). proptest guarda las semillas que fallan en
+  `<test>.proptest-regressions` junto a la prueba (`FileFailurePersistence::WithSource`), comprobado.
 - El job `calidad` llamando a `scripts/check.ps1 -Completo` en el runner de GitHub: probado solo en esta
   máquina (pwsh 7.7 y Windows PowerShell 5.1), no en el CI.
 - `tools/fabrica/documentos.py` busca las plantillas en `tools/plantillas/`, que no se copió: aquí no
@@ -154,5 +159,4 @@ runner actual), cargo-modules 0.28.0 (las guardias ya comprueban los ciclos).
 - `el_terreno_de_1m_cabe_en_el_presupuesto` (`tests/rendimiento.rs`, presupuestos de tiempo en depuración)
   falló una vez dentro de la suite y pasó sola (evidencia en `docs/fabrica/evidencia/check-2026-12-14.txt`): es
   sensible a la carga de la máquina; no se tocó.
-- Que `scripts/demo.ps1` grabe de verdad (vhs con PowerShell 5.1 en Windows, Rune `--video`, gdigrab por
-  título) y que `-ListarTests` dé la lista: escrito sin compilar ni correr la app.
+- `scripts/demo.ps1 -Grabador gdigrab` (ventana real por título): no se ha corrido.
