@@ -33,11 +33,11 @@ pub fn pinned_element_of<'a>(p: &'a Project, node: &Node) -> Option<(&'a str, &'
         .map(|(k, e)| (k.as_str(), e))
 }
 
-/// The library piece a node is drawn with: its pinned element if that has a model, else the
-/// baked or user piece of `modelo`, else none (the fallback piece).
+/// The library piece a node is drawn with: its pinned element if that has a model whose copies
+/// are sound, else the baked or user piece of `modelo`, else none (the fallback piece).
 pub fn drawn_piece_id(p: &Project, node: &Node) -> Option<String> {
     match pinned_element_of(p, node) {
-        Some((reference, pinned)) if pinned.model.is_some() => {
+        Some((reference, pinned)) if pinned.drawn_model().is_some() => {
             Some(format!("{ELEMENT_PIECE_PREFIX}{reference}"))
         }
         _ => node.modelo.clone(),
@@ -50,9 +50,17 @@ pub fn element_pieces(p: &Project, project_dir: &Path) -> Vec<Entrada> {
     p.elementos
         .iter()
         .filter_map(|(reference, pinned)| {
-            let model = pinned.model.as_ref()?;
+            let model = pinned.drawn_model()?;
             Some(element_piece(reference, pinned, &project_dir.join(model)))
         })
+        .collect()
+}
+
+/// What the opened project says of each damaged copy: which one and where (audit DAT-05).
+pub fn damaged_copies(p: &Project) -> Vec<&str> {
+    p.elementos
+        .values()
+        .filter_map(|pinned| pinned.copies.damaged.as_deref())
         .collect()
 }
 

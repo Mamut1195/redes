@@ -1056,11 +1056,13 @@ fn a_pinned_copy_path_outside_its_copy_folder_does_not_open() {
 }
 
 /// Audit DAT-05: a pinned element's copy beside the project with its size but other bytes is
-/// damaged: the project does not open drawing it as the pinned one; and a save into another
+/// damaged: the project opens without drawing it as the pinned one and says which copy and where
+/// (a copy changed by git's `core.autocrlf` must not lock the project out); and a save into another
 /// folder does not copy a file changed after opening.
 #[test]
-fn a_pinned_copy_with_other_bytes_is_refused() {
+fn a_pinned_copy_with_other_bytes_opens_drawn_with_its_fallback() {
     use redes_core::api::Storage;
+    use redes_core::api::biblioteca::{damaged_copies, element_pieces};
     let storage = MemoryStorage::new();
     let path = Path::new("obra/proyecto.redes");
     let model = format!("{PINNED_FOLDER}/modelo.glb");
@@ -1071,17 +1073,26 @@ fn a_pinned_copy_with_other_bytes_is_refused() {
     let copy = Path::new("obra").join(&model);
 
     storage.write(&copy, same_size).unwrap();
-    let Err(e) = abrir_de(&storage, path) else {
-        panic!("a damaged copy opened");
-    };
-    assert_eq!(e.code().as_str(), "E_PROJ_COPIA_DANADA", "{e}");
-    assert!(e.to_string().contains(&model), "names the copy: {e}");
+    let damaged = abrir_de(&storage, path).expect("a damaged copy does not lock the project out");
+    let warnings = damaged_copies(&damaged);
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(
+        warnings[0].contains(&model) && warnings[0].contains("obra"),
+        "says which copy and where: {}",
+        warnings[0]
+    );
+    assert!(
+        element_pieces(&damaged, Path::new("obra")).is_empty(),
+        "the damaged copy is not drawn as the pinned element"
+    );
 
     storage.write(&copy, good).unwrap();
-    let opened = abrir_de(&storage, path).expect("the right copy opens");
+    let sound = abrir_de(&storage, path).expect("the right copy opens");
+    assert!(damaged_copies(&sound).is_empty());
+    assert_eq!(element_pieces(&sound, Path::new("obra")).len(), 1);
     storage.write(&copy, same_size).unwrap();
     let elsewhere = Path::new("otra/proyecto.redes");
-    let Err(e) = guardar_en(&storage, &opened, elsewhere) else {
+    let Err(e) = guardar_en(&storage, &sound, elsewhere) else {
         panic!("a copy changed after opening was saved elsewhere");
     };
     assert_eq!(e.code().as_str(), "E_PROJ_COPIA_DANADA", "{e}");

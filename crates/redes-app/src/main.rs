@@ -1245,7 +1245,12 @@ fn cargar_de(candidatos: Vec<PathBuf>) -> (Project, Option<PathBuf>, Option<Stri
     let mut ultimo: Option<String> = None;
     for ruta in candidatos {
         match redes_core::api::abrir(&ruta) {
-            Ok(p) => return (p, Some(ruta), None),
+            Ok(p) => {
+                // A damaged pinned copy opens drawn with its fallback piece, and says so.
+                let damaged = redes_core::api::biblioteca::damaged_copies(&p).join(" · ");
+                let warning = (!damaged.is_empty()).then_some(damaged);
+                return (p, Some(ruta), warning);
+            }
             Err(e) => ultimo = Some(format!("No se pudo abrir {}: {e}", ruta.display())),
         }
     }

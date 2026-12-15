@@ -1813,6 +1813,7 @@ fn project_info(p: &Project, path: &Path) -> Envelope {
             "niveles": o.data.levels, "teselas": o.data.tiles, "archivo": o.data.file,
             "nota": o.note, "problema": o.problem,
         })),
+        "copias_danadas": redes_core::api::biblioteca::damaged_copies(p),
         "zonas": p.zonas.iter().map(|z| json!({
             "nombre": z.name, "codigos": z.codes.len(), "poligono": !z.polygon.is_empty(),
         })).collect::<Vec<_>>(),

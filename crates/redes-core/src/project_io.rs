@@ -93,11 +93,31 @@ fn store_element_copies(storage: &dyn Storage, path: &Path, p: &Project) -> Resu
     Ok(())
 }
 
-/// Remembers where an opened project's element copies are, so a save elsewhere takes them along.
-fn note_element_copies(p: &mut Project, path: &Path) {
+/// Remembers where an opened project's element copies are, so a save elsewhere takes them along,
+/// and which of them are not the pinned bytes (audit DAT-05): a copy changed with its size opens
+/// as a warning, drawn with the node's fallback piece, never as the pinned element. A missing copy
+/// is left as before.
+fn note_element_copies(storage: &dyn Storage, p: &mut Project, path: &Path) {
     let folder = crate::storage::folder_of(path).to_path_buf();
     for pinned in p.elementos.values_mut() {
         pinned.copies.opened_beside = Some(folder.clone());
+        pinned.copies.damaged = pinned
+            .tree
+            .iter()
+            .flat_map(|e| &e.files)
+            .find(|file| {
+                storage
+                    .read(&folder.join(&file.path))
+                    .is_ok_and(|copy| !is_pinned_copy(&copy, file))
+            })
+            .map(|file| {
+                format!(
+                    "la copia {} en {} no tiene el tamaño ({} bytes) ni la huella BLAKE3 que cita el .redes: se dibuja el respaldo de la pieza; vuelva a importar el plan",
+                    file.path,
+                    folder.display(),
+                    file.bytes
+                )
+            });
     }
 }
 
@@ -458,8 +478,7 @@ pub fn load_from(storage: &dyn Storage, path: &Path) -> Result<Project, RedesErr
     if let Some(photo) = p.ortofoto.as_mut() {
         photo.open_beside(storage, path);
     }
-    check_element_copies(storage, path, &p)?;
-    note_element_copies(&mut p, path);
+    note_element_copies(storage, &mut p, path);
     // Tampoco los de búsqueda del proyecto (F14-01).
     p.reindexar();
     Ok(p)
@@ -600,30 +619,10 @@ fn is_pinned_copy(bytes: &[u8], file: &crate::pinned_element::PinnedFile) -> boo
 fn damaged_copy(file: &crate::pinned_element::PinnedFile) -> RedesError {
     redes_err!(
         ProjectCopyDamaged,
-        "la copia {} no tiene el tamaño ({} bytes) ni la huella BLAKE3 que cita el .redes; vuelva a importar el plan",
+        "la copia {} cambió desde que se abrió el proyecto: no tiene el tamaño ({} bytes) ni la huella BLAKE3 que cita el .redes y no se copia a otra carpeta; vuelva a importar el plan",
         file.path,
         file.bytes
     )
-}
-
-/// Every pinned copy beside the opened project is the one pinned (audit DAT-05): a copy changed
-/// with its size is not drawn as the pinned element. A missing copy is left as before.
-fn check_element_copies(storage: &dyn Storage, path: &Path, p: &Project) -> Result<(), RedesError> {
-    let folder = crate::storage::folder_of(path);
-    for file in p
-        .elementos
-        .values()
-        .flat_map(|pinned| &pinned.tree)
-        .flat_map(|e| &e.files)
-    {
-        let Ok(copy) = storage.read(&folder.join(&file.path)) else {
-            continue;
-        };
-        if !is_pinned_copy(&copy, file) {
-            return Err(damaged_copy(file));
-        }
-    }
-    Ok(())
 }
 
 /// Busca un `*.redes` subiendo por el árbol de directorios.

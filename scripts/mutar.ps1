@@ -8383,7 +8383,7 @@ $mutaciones = @(
     @{
         Nombre = "elemento-sin-malla"
         Archivo = "crates/redes-core/src/library_placement.rs"
-        Patron = 'Some\(\(reference, pinned\)\) if pinned\.model\.is_some\(\) => \{'
+        Patron = 'Some\(\(reference, pinned\)\) if pinned\.drawn_model\(\)\.is_some\(\) => \{'
         Reemplazo = 'Some((reference, _pinned)) => {'
         Prueba = "library_placement::tests::only_a_pinned_element_with_a_model_is_drawn_and_its_piece_is_shared"
         Que = "dibujar un elemento sin malla en vez de su respaldo (F25-05)"
@@ -8688,11 +8688,20 @@ $mutaciones = @(
     @{
         Nombre = "abrir-copia-fijada-danada"
         Archivo = "crates/redes-core/src/project_io.rs"
-        Patron = 'if !is_pinned_copy\(&copy, file\) \{'
-        Reemplazo = 'if false {'
+        Patron = '\.is_ok_and\(\|copy\| !is_pinned_copy\(&copy, file\)\)'
+        Reemplazo = '.is_ok_and(|_| false)'
         Destino = "propiedades_proyecto"
-        Prueba = "a_pinned_copy_with_other_bytes_is_refused"
-        Que = "abrir un .redes cuya copia fijada tiene su tamaño y otros bytes (auditoria DAT-05)"
+        Prueba = "a_pinned_copy_with_other_bytes_opens_drawn_with_its_fallback"
+        Que = "abrir un .redes cuya copia fijada tiene su tamaño y otros bytes sin avisarlo (auditoria DAT-05)"
+    }
+    @{
+        Nombre = "dibujar-copia-fijada-danada"
+        Archivo = "crates/redes-core/src/pinned_element.rs"
+        Patron = '\.filter\(\|_\| self\.copies\.damaged\.is_none\(\)\)'
+        Reemplazo = '.filter(|_| true)'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_pinned_copy_with_other_bytes_opens_drawn_with_its_fallback"
+        Que = "dibujar como elemento fijado una copia que abrió dañada (auditoria DAT-10)"
     }
     @{
         Nombre = "guardar-copia-fijada-cambiada"
@@ -8700,7 +8709,7 @@ $mutaciones = @(
         Patron = 'if !is_pinned_copy\(&bytes, file\) \{'
         Reemplazo = 'if false {'
         Destino = "propiedades_proyecto"
-        Prueba = "a_pinned_copy_with_other_bytes_is_refused"
+        Prueba = "a_pinned_copy_with_other_bytes_opens_drawn_with_its_fallback"
         Que = "guardar en otra carpeta una copia fijada cambiada después de abrir (auditoria SEG-04, DAT-05)"
     }
 )
