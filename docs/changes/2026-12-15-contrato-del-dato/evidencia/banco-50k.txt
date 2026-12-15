@@ -1,0 +1,6 @@
+# cargo test --release -p redes-core --test banco banco_50k -- --ignored --nocapture
+# antes (49fbbe5):
+50k tramos: {"abrir": 217.4, "aplicar": 71.7, "busquedas": 23.0, "copia": 73.2, "escena": 14.6, "ingesta": 520.0, "malla3d": 498.5, "reimportar": 920.3}; malla 3D GpuMesh { bytes_per_object: 2210.5, megabytes: 106.2, warning: None }
+# despues (ticket 01, check_plan_data_complete), dos corridas:
+50k tramos: {"abrir": 223.7, "aplicar": 72.8, "busquedas": 21.9, "copia": 80.0, "escena": 14.9, "ingesta": 499.8, "malla3d": 500.0, "reimportar": 1576.8}; malla 3D GpuMesh { bytes_per_object: 2210.5, megabytes: 106.2, warning: None }
+50k tramos: {"abrir": 226.6, "aplicar": 70.1, "busquedas": 22.1, "copia": 73.1, "escena": 13.8, "ingesta": 496.2, "malla3d": 502.5, "reimportar": 914.5}; malla 3D GpuMesh { bytes_per_object: 2210.5, megabytes: 106.2, warning: None }

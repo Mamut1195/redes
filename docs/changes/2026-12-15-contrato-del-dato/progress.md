@@ -2,7 +2,7 @@
 
 Rama de integración: `auditoria/p1` (tickets en serie en este checkout, sin worktrees: una compilación a la vez en esta máquina)
 Estación actual: construir
-Siguiente paso: construir (ticket 02) · lanza: agente · puerta pendiente: ninguna
+Siguiente paso: construir (ticket 03) · lanza: agente · puerta pendiente: ninguna
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -12,8 +12,8 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 
 | # | Estado | Rama | Commit |
 |---|---|---|---|
-| 01 | construido | auditoria/p1 | (este commit) |
-| 02 | listo | — | — |
+| 01 | construido | auditoria/p1 | fca4878 |
+| 02 | construido | auditoria/p1 | (este commit) |
 | 03 | listo | — | — |
 | 04 | listo | — | — |
 | 05 | listo | — | — |
@@ -49,6 +49,11 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   incompleto, no hubo que completar ninguno. Golden de esquema regenerado: cambia solo la
   descripción de `E_FMT_CAMPO`. Mutaciones dato-sin-unidad-entra, dato-sin-fuente-entra,
   dato-unidad-en-blanco-entra, dato-solo-la-primera-falta, dato-falta-ambas-como-una: 5/5 detectadas.
-- 01: ingesta 50k 520 → 500/496 ms (docs/21 §4.41); check rápido en verde salvo el lint de documentos, que falla solo por
-  `docs/changes/2026-12-15-un-solo-escritor/verify.md` (commit eb85d25 del revisor de C4, dos cifras sin evidencia;
-  carpeta ajena, no se toca): se corrió el mismo check filtrando esas dos líneas.
+- 01: ingesta 50k sin empeoro medible (cifras en docs/21 §4.41, salida en evidencia/banco-50k.txt). Check rápido
+  en verde salvo el lint de documentos, que falla solo por `docs/changes/2026-12-15-un-solo-escritor/verify.md`
+  (commit eb85d25 del revisor de C4, dos cifras sin evidencia; carpeta ajena, no se toca): se corrió el mismo
+  check filtrando esas dos líneas. Salidas en rojo: evidencia/t01-rojo.txt, evidencia/t02-rojo.txt.
+- 02: prueba en rojo antes del arreglo: CA-07 (`diametro` salía `"12000"`) y CA-08 (`numero_valvulas` salía `"2"`)
+  fallan; con `export::geojson_attr_value`, 8/8. Golden GeoJSON de La Esperanza regenerado y comparado elemento a
+  elemento: geometría, claves, `datos`, texto y booleanos iguales; solo cambian 11 atributos numéricos (texto →
+  `{valor, unidad}` o número, mismo valor). DXF y su golden sin cambio. Mutaciones geojson-*: 4/4 detectadas.

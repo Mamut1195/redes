@@ -9034,6 +9034,46 @@ $mutaciones = @(
         Destino = "contrato_dato"
         Que = "decir solo «unidad» cuando faltan la unidad y la fuente (C3, CA-03, D146)"
     }
+    @{
+        Nombre = "geojson-numero-sin-unidad"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = 'Some\(u\) => serde_json::json!\(\{ "valor": number, "unidad": u\.symbol\(\) \}\),'
+        Reemplazo = 'Some(_) => number,'
+        Prueba = "ca_07_a_numeric_attribute"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "exportar al GeoJSON el atributo numerico sin la unidad de su familia (C3, CA-07, D146)"
+    }
+    @{
+        Nombre = "geojson-numero-como-texto"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = 'None => number,'
+        Reemplazo = 'None => serde_json::json!(valor_a_texto(v)),'
+        Prueba = "ca_08_a_number_without_unit"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "exportar como texto el atributo numerico sin unidad declarada (C3, CA-08, D146)"
+    }
+    @{
+        Nombre = "geojson-entero-como-decimal"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = 'Value::Int\(i\) => serde_json::json!\(i\),'
+        Reemplazo = 'Value::Int(i) => serde_json::json!(*i as f64),'
+        Prueba = "ca_08_a_number_without_unit"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "exportar un atributo entero como decimal (C3, CA-08, D146)"
+    }
+    @{
+        Nombre = "geojson-unidad-de-otro-atributo"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = '\.and_then\(\|f\| f\.attr\(attr_key\)\)'
+        Reemplazo = '.and_then(|f| f.attrs.first())'
+        Prueba = "ca_07_a_numeric_attribute"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "tomar la unidad de otro atributo de la familia (C3, CA-07, D146)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

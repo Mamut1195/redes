@@ -1,0 +1,23 @@
+# cargo test -p redes-cli --test contrato_dato, sin el arreglo del ticket
+test ca_01_a_node_dato_without_source_refuses_the_plan_and_leaves_the_project_as_it_was ... FAILED
+test ca_02_a_link_dato_without_unit_empty_or_blank_is_refused_naming_link_key_and_unit ... FAILED
+test ca_03_every_incomplete_dato_is_listed_and_no_object_of_the_plan_enters ... FAILED
+test ca_06_a_plan_with_complete_data_enters_and_keeps_each_unit_and_source_exactly ... ok
+test ca_05_the_dry_run_gives_the_same_error_as_the_real_import ... FAILED
+test ca_04_reimporting_a_plan_with_an_incomplete_dato_keeps_design_revision_and_journal ... FAILED
+thread 'ca_01_a_node_dato_without_source_refuses_the_plan_and_leaves_the_project_as_it_was' (54024) panicked at crates\redes-cli\tests\contrato_dato.rs:97:5:
+  left: 0
+ right: 7
+thread 'ca_02_a_link_dato_without_unit_empty_or_blank_is_refused_naming_link_key_and_unit' (33236) panicked at crates\redes-cli\tests\contrato_dato.rs:97:5:
+  left: 0
+ right: 7
+thread 'ca_03_every_incomplete_dato_is_listed_and_no_object_of_the_plan_enters' (46584) panicked at crates\redes-cli\tests\contrato_dato.rs:97:5:
+  left: 0
+ right: 7
+thread 'ca_05_the_dry_run_gives_the_same_error_as_the_real_import' (32924) panicked at crates\redes-cli\tests\contrato_dato.rs:97:5:
+  left: 0
+ right: 7
+thread 'ca_04_reimporting_a_plan_with_an_incomplete_dato_keeps_design_revision_and_journal' (38968) panicked at crates\redes-cli\tests\contrato_dato.rs:97:5:
+  left: 0
+ right: 7
+test result: FAILED. 1 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s

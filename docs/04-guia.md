@@ -1400,6 +1400,20 @@ tiene; `data.terreno` dice cuántas caras o triángulos salieron. Un TIN de mill
 da un archivo de cientos de MB. Sin terreno en el proyecto, o con otra red, `E_ARG_INVALID` sin
 escribir nada. El GeoJSON lleva un elemento por línea, sin sangría.
 
+**Propiedades del GeoJSON** (D146). Cada elemento lleva `codigo`, `familia`, `subtipo`, `estado`,
+`nota` y las cotas y longitudes de siempre (`cota_solera`, `diametro_mm`, `longitud_m`…). Los
+atributos de la familia salen así:
+
+- **numéricos** (entero o decimal) cuya familia declara unidad: `{ "valor": <número>, "unidad":
+  "<símbolo>" }`, con el valor guardado y el símbolo del esquema de la familia (`redes esquema
+  --familia X`), sin convertir: el `diametro` de un tanque sale `{"valor": 12000, "unidad": "mm"}`
+  y el de un filtro `{"valor": 3, "unidad": "m"}`;
+- **numéricos sin unidad** declarada (conteos, coeficientes): el número a secas (`"numero_valvulas": 2`);
+- **texto y booleanos**: como texto, igual que en el DXF (`"material": "Hormigón"`, `"llave_muestreo": "true"`).
+
+Cada `dato` de origen sale como `{ "valor", "unidad", "fuente" }`. Un SIG que lee el archivo no
+tiene que adivinar si un `diametro` está en mm o en m.
+
 El DXF es el que se abre en AutoCAD/Civil 3D/BricsCAD para el **detallado y el DWG final**
 (R12 ASCII, `$INSUNITS = 6` metros, `$DWGCODEPAGE = ANSI_1252`, extensión declarada para que
 «Zoom extensión» encuadre la red):

@@ -240,3 +240,101 @@ fn ca_06_a_plan_with_complete_data_enters_and_keeps_each_unit_and_source_exactly
     assert_eq!(pz["datos"]["coeficiente"]["unidad"], "-");
     assert_eq!(pz["datos"]["coeficiente"]["fuente"], "Civil 3D");
 }
+
+/// A plan with a tank and a filter whose family schemas declare `diametro` in mm and in m, and a
+/// chamber with a number without unit, a text and a boolean.
+fn structures_plan() -> String {
+    let structure = |code: &str, family: &str, e: f64, attrs: &str| {
+        format!(
+            r#"{{ "tipo": "nodo", "codigo": "{code}", "familia": "{family}", "e": {e}, "n": 9797010.0,
+  "cota": 2498.4, "cota_terreno": 2500.1, "attrs": {{ {attrs} }} }}"#
+        )
+    };
+    plan(&[
+        structure("TQ-1", "agua.tanque", 758010.0, r#""diametro": 12000"#),
+        structure(
+            "FL-1",
+            "agua.filtro",
+            758040.0,
+            r#""diametro": 3, "tasa_filtracion": 120.5"#,
+        ),
+        structure(
+            "AQ-1",
+            "agua.arqueta",
+            758070.0,
+            r#""numero_valvulas": 2, "material": "Hormigón", "llave_muestreo": true"#,
+        ),
+    ])
+}
+
+/// The properties of each feature of the exported GeoJSON, by object code.
+fn exported_properties(dir: &Path) -> std::collections::BTreeMap<String, Value> {
+    new_project(dir);
+    let (code, j) = import(dir, "plan.json", &structures_plan(), false);
+    assert_eq!(code, 0, "{j}");
+    let (code, j) = run(
+        &[
+            "-p",
+            "p.redes",
+            "exportar",
+            "geojson",
+            "--salida",
+            "red.geojson",
+        ],
+        dir,
+    );
+    assert_eq!(code, 0, "{j}");
+    let geojson: Value =
+        serde_json::from_slice(&std::fs::read(dir.join("red.geojson")).unwrap()).unwrap();
+    geojson["features"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| {
+            let props = f["properties"].clone();
+            (props["codigo"].as_str().unwrap().to_string(), props)
+        })
+        .collect()
+}
+
+#[test]
+fn ca_07_a_numeric_attribute_goes_out_as_a_number_with_the_unit_of_its_family_schema() {
+    let dir = scratch_dir("contrato-dato-ca07");
+    let props = exported_properties(&dir);
+    assert_eq!(
+        props["TQ-1"]["diametro"],
+        serde_json::json!({ "valor": 12000, "unidad": "mm" }),
+        "{}",
+        props["TQ-1"]
+    );
+    assert_eq!(
+        props["FL-1"]["diametro"],
+        serde_json::json!({ "valor": 3, "unidad": "m" }),
+        "{}",
+        props["FL-1"]
+    );
+    assert!(props["TQ-1"]["diametro"]["valor"].is_number());
+}
+
+#[test]
+fn ca_08_a_number_without_unit_goes_out_as_a_number_and_text_and_boolean_as_before() {
+    let dir = scratch_dir("contrato-dato-ca08");
+    let props = exported_properties(&dir);
+    let chamber = &props["AQ-1"];
+    assert_eq!(
+        chamber["numero_valvulas"],
+        serde_json::json!(2),
+        "{chamber}"
+    );
+    assert!(
+        chamber["numero_valvulas"].is_u64(),
+        "an integer stays integer"
+    );
+    assert_eq!(props["FL-1"]["tasa_filtracion"], serde_json::json!(120.5));
+    assert!(
+        props["FL-1"]["tasa_filtracion"].is_f64(),
+        "a decimal stays decimal"
+    );
+    assert_eq!(chamber["material"], "Hormigón");
+    assert_eq!(chamber["llave_muestreo"], "true");
+}
