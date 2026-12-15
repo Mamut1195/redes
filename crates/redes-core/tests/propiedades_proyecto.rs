@@ -1183,11 +1183,12 @@ fn a_pinned_copy_with_other_bytes_opens_drawn_with_its_fallback() {
 
 /// Revision of DAT-05 (DAT-11): a project that opened with a damaged copy saves into its own
 /// folder and into another one; the damaged bytes stay where they were and never travel as the
-/// pinned copy, the sound copies do, and the project reopens on both sides.
+/// pinned copy, the sound copies do, and the project reopens on both sides; there the copy is
+/// missing, which warns as well and does not stop a save into a third folder (DAT-14).
 #[test]
 fn a_project_opened_with_a_damaged_copy_saves_without_spreading_it() {
     use redes_core::api::Storage;
-    use redes_core::api::biblioteca::damaged_copies;
+    use redes_core::api::biblioteca::{damaged_copies, element_pieces};
     let storage = MemoryStorage::new();
     let path = Path::new("obra/proyecto.redes");
     let model = format!("{PINNED_FOLDER}/modelo.glb");
@@ -1223,4 +1224,33 @@ fn a_project_opened_with_a_damaged_copy_saves_without_spreading_it() {
         "the sound copy travels"
     );
     abrir_de(&storage, elsewhere).expect("reopens from the other folder");
+
+    // Revision of DAT-11 (DAT-14): in the other folder the copy is missing, not changed; the
+    // project still opens, warns and draws the fallback, and saves into a third folder.
+    let moved = abrir_de(&storage, elsewhere).expect("reopens from the other folder");
+    let warnings = damaged_copies(&moved);
+    assert_eq!(
+        warnings.len(),
+        1,
+        "the missing copy is not warned: {warnings:?}"
+    );
+    assert!(
+        warnings[0].contains(&model) && warnings[0].contains("otra"),
+        "says which copy and where: {}",
+        warnings[0]
+    );
+    assert!(
+        element_pieces(&moved, Path::new("otra")).is_empty(),
+        "a missing copy is drawn as the pinned element"
+    );
+    let third = Path::new("tercera/proyecto.redes");
+    guardar_en(&storage, &moved, third).expect("saves into a third folder");
+    assert!(!storage.exists(&Path::new("tercera").join(&model)));
+    assert!(storage.exists(&Path::new("tercera").join(&manifest)));
+    let last = abrir_de(&storage, third).expect("reopens from the third folder");
+    assert_eq!(
+        damaged_copies(&last).len(),
+        1,
+        "still says the copy is missing"
+    );
 }

@@ -70,9 +70,14 @@ fn store_element_copies(storage: &dyn Storage, path: &Path, p: &Project) -> Resu
             let bytes = match pinned.copies.pending.get(&file.path) {
                 Some(bytes) => bytes.clone(),
                 None => match &pinned.copies.opened_beside {
-                    Some(from) if from.as_path() != folder => storage
-                        .read(&from.join(&file.path))
-                        .map_err(|e| RedesError::io(&e))?,
+                    Some(from) if from.as_path() != folder => {
+                        match storage.read(&from.join(&file.path)) {
+                            Ok(bytes) => bytes,
+                            // Missing on opening already (DAT-14): it stays missing, warned.
+                            Err(_) if pinned.copies.damaged.is_some() => continue,
+                            Err(e) => return Err(RedesError::io(&e)),
+                        }
+                    }
                     _ => continue,
                 },
             };
@@ -101,30 +106,32 @@ fn store_element_copies(storage: &dyn Storage, path: &Path, p: &Project) -> Resu
 /// Remembers where an opened project's element copies are, so a save elsewhere takes them along,
 /// and which of them are not the pinned bytes (audit DAT-05): a copy changed with its size opens
 /// as a warning, drawn with the node's fallback piece, never as the pinned element. A missing copy
-/// is left as before.
+/// warns the same way (DAT-14): an opened project has no bytes pending, so every copy it cites
+/// should be beside it, and one that is not cannot be drawn nor carried to another folder.
 fn note_element_copies(storage: &dyn Storage, p: &mut Project, path: &Path) {
     let folder = crate::storage::folder_of(path).to_path_buf();
     for pinned in p.elementos.values_mut() {
         pinned.copies.opened_beside = Some(folder.clone());
-        pinned.copies.damaged = pinned
-            .tree
-            .iter()
-            .flat_map(|e| &e.files)
-            .find(|file| {
-                storage
-                    .read(&folder.join(&file.path))
-                    .is_ok_and(|copy| !is_pinned_copy(&copy, file))
-            })
-            .map(|file| {
-                format!(
-                    "la copia {} en {} no tiene el tamaño ({} bytes) ni la huella BLAKE3 que cita el .redes: se dibuja el respaldo de la pieza; vuelva a importar el plan",
-                    file.path,
-                    folder.display(),
+        pinned.copies.damaged = pinned.tree.iter().flat_map(|e| &e.files).find_map(|file| {
+            let why = match storage.read(&folder.join(&file.path)) {
+                Ok(copy) if is_pinned_copy(&copy, file) => return None,
+                Ok(_) => format!(
+                    "no tiene el tamaño ({} bytes) ni la huella BLAKE3 que cita el .redes",
                     file.bytes
-                )
-            });
+                ),
+                Err(_) => "falta".to_string(),
+            };
+            Some(format!(
+                "la copia {} en {} {why}: se dibuja el respaldo de la pieza; {RESTORE_COPY_HINT}",
+                file.path,
+                folder.display(),
+            ))
+        });
     }
 }
+
+/// How a damaged or missing copy is mended.
+const RESTORE_COPY_HINT: &str = "vuelva a importar el plan";
 
 /// Writes the pyramid cache of an opened project's surfaces, once the app has built them in the
 /// background: the next opening reads them instead of building them again.

@@ -8806,6 +8806,24 @@ $mutaciones = @(
         Prueba = "a_terrain_file_name_with_a_drive_does_not_open"
         Que = "leer el terreno de C:x.redes-terreno, fuera de la carpeta del .redes (auditoria SEG-08)"
     }
+    @{
+        Nombre = "abrir-copia-que-falta"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'Err\(_\) => "falta"\.to_string\(\),'
+        Reemplazo = 'Err(_) => return None,'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_project_opened_with_a_damaged_copy_saves_without_spreading_it"
+        Que = "abrir sin aviso un proyecto cuya copia fijada falta y dibujarla como fijada (auditoria DAT-14)"
+    }
+    @{
+        Nombre = "guardar-copia-que-falta"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'Err\(_\) if pinned\.copies\.damaged\.is_some\(\) => continue,'
+        Reemplazo = 'Err(_) if false => continue,'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_project_opened_with_a_damaged_copy_saves_without_spreading_it"
+        Que = "no poder guardar en otra carpeta un proyecto que abrió con una copia fijada que falta (auditoria DAT-14)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red
