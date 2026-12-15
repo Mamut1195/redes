@@ -3998,15 +3998,15 @@ $mutaciones = @(
     @{
         Nombre = "ifc-etapa-en-blanco"
         Archivo = "crates/redes-core/src/ifc_scene.rs"
-        Patron = '\(!name\.is_empty\(\)\)\.then_some\(name\)'
-        Reemplazo = 'Some(name)'
+        Patron = 'if name\.is_empty\(\) \{'
+        Reemplazo = 'if false {'
         Prueba = "a_stage_is_never_invented"
         Que = "una etapa en blanco se vuelve un IfcGroup sin nombre (F19-03, D79)"
     }
     @{
         Nombre = "ifc-etapa-inventada"
         Archivo = "crates/redes-core/src/ifc_scene.rs"
-        Patron = 'Value::Bool\(_\) => return None,'
+        Patron = 'Value::Bool\(b\) => return StageRead::Unreadable\(b\.to_string\(\)\),'
         Reemplazo = 'Value::Bool(_) => "1".to_string(),'
         Prueba = "a_stage_is_never_invented"
         Que = "un booleano se toma como etapa (F19-03, D79)"
@@ -5438,8 +5438,8 @@ $mutaciones = @(
     @{
         Nombre = "ifc-etapa-decimal-entera-ignorada"
         Archivo = "crates/redes-core/src/ifc_scene.rs"
-        Patron = 'Value::Num\(n\) => whole_number\(\*n\)\?\.to_string\(\),'
-        Reemplazo = 'Value::Num(_) => return None,'
+        Patron = 'Some\(i\) => i\.to_string\(\),'
+        Reemplazo = 'Some(_) => return StageRead::NoStage,'
         Prueba = "a_whole_decimal_stage_counts_like_an_integer"
         Que = "una etapa guardada como 3.0 no cuenta en el IFC y aparece tras el DXF de ida y vuelta (D145)"
     }
