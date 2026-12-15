@@ -1,9 +1,9 @@
 # Progreso: Un solo escritor por `.redes` y manifiesto de la biblioteca bajo cerrojo
 
 Rama de integración: `auditoria/p1` (tickets en serie en este checkout: una compilación a la vez, sin worktrees)
-Estación actual: revisado (ronda 1, APROBADO)
-Siguiente paso: entregar junto con C3 y C5 · lanza: Jonnathan · puerta pendiente: 3
-Ronda de revisión: 1
+Estación actual: revisado (APROBADO)
+Siguiente paso: entregar junto con C3 · lanza: Jonnathan (/entregar) · puerta pendiente: 3
+Ronda de revisión: 3
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
 

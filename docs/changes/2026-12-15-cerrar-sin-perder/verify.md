@@ -110,3 +110,31 @@ en la app fuera de pruebas), sin cambio de código `E_*`.
 ## Ronda
 Ronda 1 de 3. Siguiente: cerrar B-1 y una ronda 2 que solo verifique el bloqueante y mire el diff
 del arreglo.
+
+## Ronda 2
+
+Revisor independiente de contexto limpio, solo lectura (sin compilar ni correr pruebas).
+
+### Veredicto: APROBADO
+
+B-1 queda cerrado. Verificado:
+- `git diff 18ca052 HEAD -- crates/` está vacío: el código de C5 de HEAD es el de `18ca052`. Los
+  commits posteriores (`0890194`, `ebd5ef7`) solo tocan docs, evidencia y `hallazgos.jsonl`.
+- `evidencia/07-check-completo.txt` declara `scripts/check.ps1 -Completo sobre 18ca052` y termina en
+  `check -Completo: VERDE`; todos los binarios de prueba listados salen `ok`, sin fallos.
+- El `.commit` del video de la demo (`rescate.mp4.commit`) nombra `18ca052dc7203ffca87e7876e345cbdb3c34074c`,
+  el mismo commit. Las capturas `07-demo-rescate-*.png` están en la evidencia (no se reabrieron aquí).
+- No hay cambios de código de C5 sin revisar posteriores a la ronda 1 salvo `18ca052`, que es de C4
+  (ronda 3, ver `2026-12-15-un-solo-escritor/verify.md`).
+
+### Observación nueva (1 de 5, baja, UX/texto)
+- **O-6. Concordancia del aviso.** `crates/redes-app/src/rescue_window.rs:182` compone «Al cerrar
+  quedaron {} sin guardar» con `changes_said`, que da «1 cambio»: sale «quedaron 1 cambio», con el verbo
+  en plural. La prueba lo fija en `rescue_window.rs:500` (`"quedaron 1 cambio sin guardar"`). Cierre
+  mínimo: «Al cerrar quedó/quedaron» según el número (o «Al cerrar: {} sin guardar») y ajustar esa
+  aserción. No bloquea (no es de la lista «Bloquea»); va a ROADMAP o al siguiente toque del archivo.
+
+Las observaciones O-1 a O-5 de la ronda 1 siguen como destino ROADMAP; ninguna bloquea.
+
+## Ronda
+Ronda 2 de 3. Cierra el cambio: APROBADO. Siguiente: `/entregar` (lo lanza Jonnathan, puerta 3).

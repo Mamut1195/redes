@@ -100,3 +100,49 @@ APROBADO. Siguiente: `/entregar` · lanza: Jonnathan · puerta pendiente: 3 · e
 Antes de entregar: pasar `hallazgos.py validar` tras registrar las observaciones y las líneas de cierre
 de DAT-01 y ARQ-03; volver a correr `check -Completo` y regrabar la demo si se toca código por la
 observación 1 o 2.
+
+## Ronda 3
+
+Revisor independiente de contexto limpio, solo lectura (sin compilar ni correr pruebas). Diff: `18ca052`
+(C4-R3).
+
+### Veredicto: APROBADO
+
+`18ca052` cierra el hallazgo: con `Hold::Refused` ya no corre ninguna orden que escriba un archivo.
+
+Lo que comprobé:
+- **`writes_files_while_running`** (`crates/redes-cli/src/main.rs`, función nueva tras `refused_without_lock`)
+  nombra todas las variantes de `Cmd` sin comodín: `Esquema`, `Capacidades`, `Ficha`, `Validar`,
+  `Aplicar`, `Objeto`, `Importar`, `Superficie` (false); `Cantidades` (solo con `--csv`), `Perfil` y
+  `Acta` (solo con `--salida`), `Vista`, `Exportar` (true); `Biblioteca` (true salvo `Aplicar`);
+  `Proyecto` (true salvo `Info` y `Aprobar`). Las únicas escrituras de archivo propias en
+  `crates/redes-cli/src` (`std::fs::write`/`rename`/`copy`) están en `perfil.rs`, `vista.rs`, `diff.rs`,
+  `exportar_*.rs`, `hornear.rs`, `loose_element.rs` y `cantidades.rs` (CSV), y todas caen en una rama que
+  devuelve true o corre sin proyecto. `acta` sin formato deducible falla antes de escribir.
+- **Órdenes que siguen** (`validar`, `aplicar`, `objeto`, `importar`, `superficie`, `biblioteca aplicar`):
+  no hay `std::fs::write/create/copy/rename` en `validar.rs`, `aplicar.rs`, `observaciones.rs`,
+  `superficie.rs`, `reimportar.rs` ni `aplicar_modelo.rs`; cambian el proyecto por `api::aplicar` y las
+  guarda el único `save` de `run`, que ya falla con `refused_without_lock` si la revisión cambió.
+- **Poda**: `hornear::prune` solo se alcanza desde `run` y ahora exige `Hold::Taken`; con `--dry-run`
+  `bake_project` no registra poda (`hornear.rs:406`), así que el cambio de la condición no altera ese caso.
+  `hornear` sin proyecto (`--catalogo`/`--parametros`) no devuelve `ReportThenPrune` y no depende del cerrojo.
+- **La prueba** `a_command_that_writes_files_does_not_run_without_the_lock`
+  (`crates/redes-cli/tests/un_escritor.rs`) fallaría sin el arreglo: sin él `vista`, `cantidades --csv` y
+  `exportar geojson` escribían en `salidas/` aunque el cerrojo fuera `Refused` (la aserción de código 7 y
+  la de «no escribió» se rompen). La parte de `hornear` también compara los archivos de la carpeta antes
+  y después. Además se añadieron mutaciones en `scripts/mutar.ps1`; no las corrí.
+
+### Observaciones (2 de 5, bajas)
+1. **Sobre-bloqueo de lecturas de `biblioteca` y `proyecto`.** `main.rs` (`writes_files_while_running`):
+   `Cmd::Biblioteca { cmd } => !matches!(cmd, Aplicar)` y `Cmd::Proyecto` salvo `Info`/`Aprobar` devuelven
+   true para subórdenes que solo leen. Hoy no importa: esas rutas corren sin proyecto en `run_without_project`
+   o no llegan con `Hold::Refused`. Es seguro (falla cerrado) pero el texto de `WITHOUT_LOCK_HINT` lista
+   «biblioteca hornear» como la única; si una suborden de lectura de `biblioteca` pasa a requerir proyecto,
+   quedará bloqueada sin necesidad. Destino: ROADMAP.
+2. **La prueba de `hornear` depende de que falle por otro motivo sin el arreglo.** El ejecutable de
+   Blender es falso (`Z:/no-blender-here/...`) y se pide `E_IO*`: sin el arreglo la orden puede fallar
+   también con un `E_IO*` distinto y la aserción de «no escribió» es la que discrimina. Fortalecer
+   comprobando el mensaje del cerrojo (`.cerrojo`) en el diagnóstico. No bloquea.
+
+## Ronda
+Ronda 3 de 3 de C4: APROBADO. Siguiente: `/entregar` (lo lanza Jonnathan, puerta 3).
