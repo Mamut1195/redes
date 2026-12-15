@@ -130,8 +130,9 @@ fn note_element_copies(storage: &dyn Storage, p: &mut Project, path: &Path) {
     }
 }
 
-/// How a damaged or missing copy is mended.
-const RESTORE_COPY_HINT: &str = "vuelva a importar el plan";
+/// How a damaged or missing copy is mended: importing the plan again does not, since the import
+/// keeps an element already pinned (`library_pin`).
+const RESTORE_COPY_HINT: &str = "restaure la copia (p. ej. desde git, sin core.autocrlf) o cree el proyecto de nuevo con `redes proyecto nuevo` e `importar plan`";
 
 /// Writes the pyramid cache of an opened project's surfaces, once the app has built them in the
 /// background: the next opening reads them instead of building them again.
@@ -631,7 +632,7 @@ fn is_pinned_copy(bytes: &[u8], file: &crate::pinned_element::PinnedFile) -> boo
 fn damaged_copy(file: &crate::pinned_element::PinnedFile) -> RedesError {
     redes_err!(
         ProjectCopyDamaged,
-        "la copia {} cambió desde que se abrió el proyecto: no tiene el tamaño ({} bytes) ni la huella BLAKE3 que cita el .redes y no se copia a otra carpeta; vuelva a importar el plan",
+        "la copia {} cambió desde que se abrió el proyecto: no tiene el tamaño ({} bytes) ni la huella BLAKE3 que cita el .redes y no se copia a otra carpeta; {RESTORE_COPY_HINT}",
         file.path,
         file.bytes
     )

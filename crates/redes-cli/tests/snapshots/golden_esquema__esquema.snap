@@ -35,7 +35,7 @@ expression: schema
       ],
       [
         "E_PROJ_COPIA_DANADA",
-        "una copia de un elemento fijado (elementos[].arbol[].archivos[]) no tiene el tamaño o la huella BLAKE3 que cita el .redes: cambió después de abrir el proyecto y no se copia a otra carpeta; se vuelve a importar el plan. Al abrir no es error: el elemento se dibuja con el respaldo de su pieza y `proyecto info` lo avisa en copias_danadas",
+        "una copia de un elemento fijado (elementos[].arbol[].archivos[]) no tiene el tamaño o la huella BLAKE3 que cita el .redes: cambió después de abrir el proyecto y no se copia a otra carpeta; se restaura la copia (p. ej. desde git, sin core.autocrlf) o se crea el proyecto de nuevo con `proyecto nuevo` e `importar plan` (reimportar sobre el mismo proyecto conserva el elemento fijado). Al abrir no es error, tampoco si la copia falta: el elemento se dibuja con el respaldo de su pieza y `proyecto info` lo avisa en copias_danadas",
         1
       ],
       [

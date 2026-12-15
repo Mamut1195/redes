@@ -8824,6 +8824,15 @@ $mutaciones = @(
         Prueba = "a_project_opened_with_a_damaged_copy_saves_without_spreading_it"
         Que = "no poder guardar en otra carpeta un proyecto que abrió con una copia fijada que falta (auditoria DAT-14)"
     }
+    @{
+        Nombre = "pista-reimportar-copia-danada"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'const RESTORE_COPY_HINT: &str = "[^"]*";'
+        Reemplazo = 'const RESTORE_COPY_HINT: &str = "vuelva a importar el plan";'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_pinned_copy_with_other_bytes_opens_drawn_with_its_fallback"
+        Que = "pedir reimportar el plan, que conserva el elemento fijado y no repara la copia (auditoria UX-13)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

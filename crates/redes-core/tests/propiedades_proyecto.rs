@@ -1179,6 +1179,15 @@ fn a_pinned_copy_with_other_bytes_opens_drawn_with_its_fallback() {
         !storage.exists(&Path::new("otra").join(&model)),
         "the changed copy was written"
     );
+    // Revision of DAT-10 (UX-13): importing the plan again keeps the pinned element, so the hint
+    // is the one that mends the copy.
+    for said in [warnings[0].to_string(), e.to_string()] {
+        assert!(
+            said.contains("restaure la copia") && said.contains("proyecto nuevo"),
+            "{said}"
+        );
+        assert!(!said.contains("vuelva a importar el plan"), "{said}");
+    }
 }
 
 /// Revision of DAT-05 (DAT-11): a project that opened with a damaged copy saves into its own
