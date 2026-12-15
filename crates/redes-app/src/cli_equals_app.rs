@@ -51,7 +51,7 @@ fn saved_at(p: &Project, dir: &Path) -> PathBuf {
 }
 
 /// The CLI built beside this test (`cargo test --workspace` builds it first).
-fn redes_binary() -> PathBuf {
+pub(crate) fn redes_binary() -> PathBuf {
     // Cargo's newer build-dir layout puts test binaries deeper than `target/<profile>/deps`
     // (the CI failed with `target/debug/build/redes-app/<hash>/`), so look in every ancestor.
     let exe = std::env::current_exe().unwrap();
@@ -362,6 +362,124 @@ fn assigning_a_model_and_undoing_gives_the_project_back_exactly() {
         Comando::AsignarModelo { .. }
     ));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The copies of the pinned elements beside a project: each file under `biblioteca/elementos/`
+/// with its bytes.
+fn element_copies(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    fn walk(dir: &Path, root: &Path, out: &mut Vec<(PathBuf, Vec<u8>)>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                walk(&path, root, out);
+            } else {
+                let relative = path.strip_prefix(root).unwrap().to_path_buf();
+                out.push((relative, std::fs::read(&path).unwrap()));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    let root = dir.join("biblioteca").join("elementos");
+    walk(&root, &root, &mut out);
+    out.sort();
+    out
+}
+
+/// CA-02 (F25-06): choosing `@1.1` for VL-111 in the inspector's «Elemento» picker leaves the
+/// project, its journal and its copies as `redes biblioteca fijar` does; `Ctrl Z` takes VL-111 back
+/// to `@1.0` without the tree of `@1.1` nor the entry, and saving gives the `.redes` it had before
+/// choosing; `Ctrl Y` takes it to `@1.1` again.
+#[test]
+fn ca_02_the_element_picker_and_biblioteca_fijar_leave_the_same_project_and_undo_gives_it_back() {
+    use crate::element_picker::tests::{
+        VALVE_10, VALVE_11, official_layer_of, pinned_at_10, press, redes_in_layers, window_over,
+    };
+    let (app_dir, cli_dir) = (pinned_at_10("fijar-app"), pinned_at_10("fijar-cli"));
+    let app_path = app_dir.join("red.redes");
+    let before_choosing = std::fs::read(&app_path).unwrap();
+    let copies_before = element_copies(&app_dir);
+
+    let mut rt = window_over(&app_dir, "VL-111", official_layer_of(&app_dir));
+    press(&mut rt, "elemento-elegir");
+    press(&mut rt, &format!("elemento-version-{VALVE_11}"));
+    let chosen = serde_json::to_string(&*rt.state.project).unwrap();
+
+    let ctrl = rune::Mods {
+        ctrl: true,
+        cmd: true,
+        ..rune::Mods::default()
+    };
+    rt.key(rune::KeyEvent {
+        key: rune::Key::Command('z'),
+        mods: ctrl,
+    });
+    rt.frame(1.0 / 60.0);
+    let node = |rt: &Runtime<State>| {
+        rt.state
+            .project
+            .node_by_code("VL-111")
+            .and_then(|n| n.elemento.as_ref())
+            .and_then(|e| e.pinned.clone())
+    };
+    assert_eq!(node(&rt).as_deref(), Some(VALVE_10));
+    assert!(!rt.state.project.elementos.contains_key(VALVE_11));
+    assert!(
+        !rt.state
+            .project
+            .journal
+            .iter()
+            .any(|e| matches!(e.command, Comando::AsignarElemento { .. }))
+    );
+    rt.state.save();
+    rt.state.finish_saving();
+    assert_eq!(std::fs::read(&app_path).unwrap(), before_choosing);
+    assert_eq!(element_copies(&app_dir), copies_before);
+
+    rt.key(rune::KeyEvent {
+        key: rune::Key::Command('y'),
+        mods: ctrl,
+    });
+    rt.frame(1.0 / 60.0);
+    assert_eq!(node(&rt).as_deref(), Some(VALVE_11));
+    assert_eq!(serde_json::to_string(&*rt.state.project).unwrap(), chosen);
+    rt.state.save();
+    rt.state.finish_saving();
+
+    redes_in_layers(
+        &cli_dir,
+        &[
+            "-p",
+            "red.redes",
+            "biblioteca",
+            "fijar",
+            "--elemento",
+            VALVE_11,
+            "--codigo",
+            "VL-111",
+        ],
+    );
+    let cli_path = cli_dir.join("red.redes");
+    let app_commands = last_commands(&app_path, 1);
+    assert_eq!(app_commands, last_commands(&cli_path, 1));
+    let Comando::AsignarElemento {
+        elemento,
+        codigos,
+        huella,
+        ..
+    } = &app_commands[0]
+    else {
+        panic!("{:?}", app_commands[0]);
+    };
+    assert_eq!(elemento, VALVE_11);
+    assert_eq!(codigos, &["VL-111".to_string()]);
+    assert!(huella.is_some());
+    assert_eq!(document(&app_path), document(&cli_path));
+    assert_eq!(element_copies(&app_dir), element_copies(&cli_dir));
+    let _ = std::fs::remove_dir_all(&app_dir);
+    let _ = std::fs::remove_dir_all(&cli_dir);
 }
 
 /// The code before its unit tests, without comments.

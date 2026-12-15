@@ -9794,6 +9794,96 @@ $mutaciones = @(
         Prueba = "library_pin::tests::a_refusal_of_the_element_names_the_nodes"
         Que = "el rechazo nombra todos los nodos de una familia, sin tope (F25-06, UX)"
     }
+    @{
+        Nombre = "selector-elemento-otra-familia"
+        Archivo = "crates/redes-app/src/element_picker.rs"
+        Patron = '\.filter\(\|e\| e\.redes_family\.as_deref\(\) == Some\(family\)\)'
+        Reemplazo = '.filter(|e| e.redes_family.is_some())'
+        Prueba = "element_picker::tests::ca_16_with_layers"
+        Paquete = "redes-app"
+        Que = "el selector Elemento lista elementos de otra familia (F25-06)"
+    }
+    @{
+        Nombre = "selector-elemento-sin-capas-al-canal"
+        Archivo = "crates/redes-app/src/element_picker.rs"
+        Patron = '\.aplicar_con_bibliotecas\(comando, &api::FuentesDisco, &roots\)'
+        Reemplazo = '.aplicar_con(comando, &api::FuentesDisco)'
+        Prueba = "cli_equals_app::ca_02_"
+        Paquete = "redes-app"
+        Que = "elegir en el selector Elemento no pasa las capas al canal (F25-06)"
+    }
+    @{
+        Nombre = "selector-elemento-actual"
+        Archivo = "crates/redes-app/src/element_picker.rs"
+        Patron = 'let current = pinned == Some\(v\.reference\.as_str\(\)\);'
+        Reemplazo = 'let current = pinned.is_some();'
+        Prueba = "element_picker::tests::ca_16_with_layers"
+        Paquete = "redes-app"
+        Que = "el selector Elemento marca como actual una version que no es la fijada (F25-06)"
+    }
+    @{
+        Nombre = "selector-elemento-rechazo-mudo"
+        Archivo = "crates/redes-app/src/element_picker.rs"
+        Patron = 'let why = format!\("No se fijó \{reference\} en \{code\}: \{\}", e\.message\(\)\);'
+        Reemplazo = 'let why = String::new();'
+        Prueba = "element_picker::tests::ca_16_a_refused_choice"
+        Paquete = "redes-app"
+        Que = "un rechazo del selector Elemento no dice en la barra de estado por que (F25-06)"
+    }
+    @{
+        Nombre = "selector-elemento-rechazo-fuera-de-la-lista"
+        Archivo = "crates/redes-app/src/element_picker.rs"
+        Patron = 'self\.element_picker\.refusal = Some\(why\.clone\(\)\);'
+        Reemplazo = '{}'
+        Prueba = "element_picker::tests::ca_16_a_refused_choice"
+        Paquete = "redes-app"
+        Que = "el selector Elemento no guarda el motivo entero de un rechazo bajo la lista (F25-06)"
+    }
+    @{
+        Nombre = "selector-elemento-sin-familia"
+        Archivo = "crates/redes-app/src/element_picker.rs"
+        Patron = 'if offered\.is_empty\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "element_picker::tests::ca_16_no_element_of_the_family"
+        Paquete = "redes-app"
+        Que = "el selector Elemento sin elementos de la familia queda como lista vacia muda (F25-06)"
+    }
+    @{
+        Nombre = "selector-elemento-capas-vacias"
+        Archivo = "crates/redes-app/src/element_picker.rs"
+        Patron = '\.all\(\|l\| l\.entries\(\)\.next\(\)\.is_none\(\)\) =>'
+        Reemplazo = '.all(|_| false) =>'
+        Prueba = "element_picker::tests::ca_16_layers_whose_folders_hold_nothing"
+        Paquete = "redes-app"
+        Que = "el selector Elemento con capas vacias no dice que no hay bibliotecas encendidas (F25-06)"
+    }
+    @{
+        Nombre = "selector-elemento-lee-sin-cache"
+        Archivo = "crates/redes-app/src/element_picker.rs"
+        Patron = 'if self\.library\.is_some\(\) \|\| self\.roots\.enabled\(\)\.is_empty\(\) \{'
+        Reemplazo = 'if self.roots.enabled().is_empty() {'
+        Prueba = "element_picker::tests::ca_16_d1a"
+        Paquete = "redes-app"
+        Que = "el selector Elemento vuelve a leer las capas cada vez que se abre (F25-06, D-1 a)"
+    }
+    @{
+        Nombre = "selector-elemento-deshacer-sin-dibujo"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'if before\.elementos != self\.project\.elementos \{'
+        Reemplazo = 'if false {'
+        Prueba = "element_picker::tests::the_view_draws_the_element"
+        Paquete = "redes-app"
+        Que = "deshacer un elemento fijado sigue dibujando el anterior (F25-06)"
+    }
+    @{
+        Nombre = "selector-elemento-guardar-sin-dibujo"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'let saved_pinned_copies = result\.is_ok\(\) && !self\.project\.elementos\.is_empty\(\);'
+        Reemplazo = 'let saved_pinned_copies = false;'
+        Prueba = "element_picker::tests::the_view_draws_the_element"
+        Paquete = "redes-app"
+        Que = "tras guardar, el elemento recien fijado no se dibuja desde su copia (F25-06)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

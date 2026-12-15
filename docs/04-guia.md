@@ -2099,6 +2099,33 @@ redes -p red.redes biblioteca fijar --elemento usuario/valvulas/compuerta-bridad
   `E_STATE_NOT_FOUND` (un código que no existe, una familia sin nodos); `E_BIB_VERSION_PUBLICADA` (la
   huella pedida en un lote no es la de esa versión en la capa).
 
+**En la app: el selector «Elemento» del inspector (F25-06).** Con un nodo seleccionado, la sección
+«Elemento» de la tarjeta dice qué elemento tiene fijado (o «sin elemento de la biblioteca») y trae
+el botón **Cambiar elemento** (clave `elemento-elegir`).
+
+- Las capas son las de la CLI: la app lee al arrancar `REDES_BIBLIOTECA_USUARIO` (o
+  `%APPDATA%\Redes\biblioteca`), `REDES_BIBLIOTECA` (su `elementos\`) y `REDES_BIBLIOTECA_OFICIAL` (o
+  `biblioteca\` junto al programa). La oficial no se apaga desde la app: esa preferencia es del
+  panel Bibliotecas (F25-14).
+- Abrir un proyecto no lee ninguna capa (D-1 (a)). La app las lee la primera vez que se pulsa
+  **Cambiar elemento**, y una sola vez por sesión: si una capa cambia, se ve al volver a abrir la app.
+- Lista los elementos de las capas encendidas cuya `familia_redes` es la del nodo, cada uno con sus
+  versiones (`1.1 · oficial`), de la capa más cercana que la tiene. La fijada dice «(actual)».
+  Cada versión tiene la clave `elemento-version-<capa>/<familia>/<nombre>@<versión>`.
+- Elegir una aplica `asignar_elemento` con esa referencia (con capa) para el nodo, como
+  `redes biblioteca fijar --elemento <ref> --codigo <nodo>`: deja el mismo proyecto, la misma entrada
+  del journal y, al guardar, las mismas copias. `Ctrl Z` lo deshace (nodo, árbol fijado y entrada) y
+  `Ctrl Y` lo rehace. El elemento nuevo se dibuja con su modelo cuando se guarda, porque se dibuja
+  desde la copia junto al `.redes`; hasta entonces el nodo lleva su pieza de respaldo.
+- Elegir la versión que el nodo ya tiene no cambia nada («VL-111 ya tiene …»).
+- Un rechazo (parámetro del nodo fuera de lo que declara la versión, elemento que no pasa
+  `validar`…) pone en la barra de estado «No se fijó <ref> en <nodo>: <motivo>», y el proyecto no
+  cambia.
+- Sin ninguna capa encendida dice «No hay bibliotecas encendidas», con las variables que las
+  encienden. Una capa que no se puede leer da «No se pudieron leer las bibliotecas: <motivo>». Si
+  ninguna capa trae elementos de la familia del nodo: «Ninguna biblioteca encendida trae elementos
+  de <familia>».
+
 ### 5.8 Paquete portable (F11, F17-10)
 
 `powershell -File scripts\empaquetar.ps1` (`-SinCompilar` para no recompilar) deja en

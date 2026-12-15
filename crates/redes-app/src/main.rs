@@ -22,6 +22,7 @@ mod banco_terreno;
 mod cli_equals_app;
 mod contour_gpu;
 mod detail;
+mod element_picker;
 mod gpu3d;
 mod gpu_choice;
 mod inspector;
@@ -189,6 +190,9 @@ struct State {
     ribbon: ribbon::Ribbon,
     /// The network tree of the sidebar (F18-15).
     tree: network_tree::NetworkTree,
+    /// The inspector's «Elemento» picker: the layers found at launch, read when it first opens
+    /// (F25-06, D-1 (a)).
+    element_picker: element_picker::ElementPicker,
 }
 
 /// What the works window depends on.
@@ -392,6 +396,9 @@ impl State {
             theme: look::Theme::from_args(rune::extra_args()),
             ribbon,
             tree: Default::default(),
+            element_picker: element_picker::ElementPicker::with_roots(
+                element_picker::roots_at_launch(),
+            ),
         };
         estado.terrain_heights = estado.project.terrain.as_ref().map(terrain_height_range);
         estado.terrain_look =
@@ -493,6 +500,9 @@ impl State {
             base,
             result,
         } = finished;
+        // The save wrote the copies of the pinned elements beside the project: their pieces can
+        // now be drawn from them (F25-06).
+        let saved_pinned_copies = result.is_ok() && !self.project.elementos.is_empty();
         self.aviso = Some(match result {
             Ok(()) => {
                 let mut rescue = None;
@@ -512,6 +522,10 @@ impl State {
         });
         if self.saver.is_saving() {
             self.aviso = Some(saving_notice(&path));
+        }
+        if saved_pinned_copies {
+            self.forget_drawn_elements();
+            self.rebuild();
         }
     }
 
@@ -1118,6 +1132,9 @@ impl State {
     fn after_history_step(&mut self, before: &Project, notice: &str) {
         self.take_session_project();
         self.follow_presentation(before);
+        if before.elementos != self.project.elementos {
+            self.forget_drawn_elements();
+        }
         self.aviso = Some(notice.into());
         self.rebuild();
     }

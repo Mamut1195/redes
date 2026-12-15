@@ -107,12 +107,25 @@ fn state_pill(estado: EstadoObjeto) -> El {
 
 /// The library element a node uses (F25-05, docs/28 §8.4, §15 UX): its reference with layer and
 /// version, its licence and the plan's source; «elemento no encontrado» in amber with the
-/// reference asked when it is drawn with its fallback piece.
-fn element_rows(p: &Project, n: &api::Node) -> Vec<El> {
-    let Some(asked) = n.elemento.as_ref() else {
-        return Vec::new();
-    };
+/// reference asked when it is drawn with its fallback piece. Under it, the picker that changes it
+/// (F25-06).
+fn element_rows(s: &State, n: &api::Node) -> Vec<El> {
     let mut rows = vec![el().h(6.0), section("Elemento")];
+    rows.extend(pinned_element_rows(&s.project, n));
+    rows.extend(element_picker::rows(s, n));
+    rows
+}
+
+fn pinned_element_rows(p: &Project, n: &api::Node) -> Vec<El> {
+    let Some(asked) = n.elemento.as_ref() else {
+        return vec![
+            text("sin elemento de la biblioteca")
+                .key("elemento-ninguno")
+                .font(type_::LABEL)
+                .color(pal::muted()),
+        ];
+    };
+    let mut rows = Vec::new();
     let (line, key, color) = match redes_core::api::biblioteca::pinned_element_of(p, n) {
         Some((reference, pinned)) => (
             format!("{reference} · {} · {}", pinned.name, pinned.licence),
@@ -465,7 +478,7 @@ fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
     right = right
         // The breakdown goes first: the catalogue's source lines are long and would push it out
         // of view.
-        .children(element_rows(&s.project, n))
+        .children(element_rows(s, n))
         .children(breakdown_rows(s, &n.code))
         .children(library_rows(s, n.modelo.as_deref()));
     // The only nodes a catalogue row describes: pipe fittings (D22).
@@ -728,6 +741,7 @@ fn history_label(c: &Comando) -> &'static str {
         Comando::CerrarObservacion { .. } => "Observación cerrada",
         Comando::ReabrirObjeto { .. } => "Reabierto",
         Comando::AsignarModelo { .. } => "Modelo asignado",
+        Comando::AsignarElemento { .. } => "Elemento fijado",
         other => other.op(),
     }
 }
@@ -741,7 +755,9 @@ fn history_rows(p: &Project, code: &str) -> Vec<El> {
         | Comando::Observar { codigo, .. }
         | Comando::CerrarObservacion { codigo, .. }
         | Comando::ReabrirObjeto { codigo } => codigo == code,
-        Comando::AsignarModelo { codigos, .. } => codigos.iter().any(|c| c == code),
+        Comando::AsignarModelo { codigos, .. } | Comando::AsignarElemento { codigos, .. } => {
+            codigos.iter().any(|c| c == code)
+        }
         _ => false,
     };
     let entries: Vec<El> = p
