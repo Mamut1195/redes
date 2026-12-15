@@ -49,7 +49,7 @@ Diferencias del diagrama con ARCHITECTURE.md (no son hallazgos; van a la tabla d
 
 ## Hallazgos
 60 hallazgos tras quitar duplicados: 11 bloqueantes y 49 observaciones. Todos son preexistentes (es
-una auditoría); la severidad dice la prioridad. Registro: `hallazgos-auditoria.jsonl` (ids
+una auditoría); la severidad dice la prioridad. Registro: `docs/fabrica/hallazgos.jsonl` (ids
 `auditoria-adopcion-r0-<DIM>-NN`), validado con `tools/fabrica/hallazgos.py`.
 
 Fusionados (no tienen línea propia): FIA-02 → DAT-01; FIA-03 → DAT-02; DAT-07 y FIA-05 → UX-01;
