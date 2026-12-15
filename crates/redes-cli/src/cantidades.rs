@@ -66,10 +66,8 @@ fn quantities(p: &Project, path: &Path, args: &CantidadesArgs, dry: bool) -> Ans
     } else {
         Vec::new()
     };
-    let wanted = |group: &str| todo || grupo == group;
-    let unreadable: Vec<_> = redes_core::api::cantidades::medidas_ilegibles(p)
+    let unreadable: Vec<_> = redes_core::api::cantidades::unreadable_measures(p, grupo)
         .into_iter()
-        .filter(|(_, group, _)| wanted(group))
         .map(|(code, group, why)| json!({ "objeto": code, "grupo": group, "cantidad": "—", "motivo": why }))
         .collect();
     let env = Envelope::ok("cantidades")

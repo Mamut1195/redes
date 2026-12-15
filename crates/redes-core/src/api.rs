@@ -75,10 +75,11 @@ pub mod cantidades {
     };
     pub use crate::cantidades::{
         Fila, GRID_OF_PROJECT_CRS, LengthMeasure, NO_DECLARED_DENSITY, Weight, a_csv, de_modelos,
-        discrepancias, longitudes, medidas_ilegibles, node_weight, pesos, por_familia, sin_peso,
-        totales,
+        discrepancias, longitudes, node_weight, pesos, por_familia, sin_peso, totales,
     };
-    pub use crate::deliverables::{ALL_QUANTITIES, quantity_rows, write_quantities_csv};
+    pub use crate::deliverables::{
+        ALL_QUANTITIES, quantity_rows, unreadable_measures, write_quantities_csv,
+    };
 }
 
 /// What the inspector lists of one object: its attributes, fields and lengths with their source

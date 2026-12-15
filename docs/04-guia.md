@@ -1780,7 +1780,8 @@ motivo: Redes no tiene tabla de densidades. **Volumen y área (auditoría ING-02
 familia y fuente solo los datos `volumen_m3` en m³ y `area_m2` en m² con su fuente; la fila nombra
 esa fuente. Uno en otra unidad (litros, por ejemplo) no se convierte ni se pesa: sale en
 `medidas_ilegibles` con `cantidad` «—» y el motivo, ni se compara con el volumen de su pieza en
-`discrepancias` (ING-08). Una fila que no suma todos los objetos de su
+`discrepancias` (ING-08). Con `--grupo volumen` o `--grupo area` salen las filas y las medidas
+ilegibles de las dos, como van juntas (ING-10). Una fila que no suma todos los objetos de su
 familia lo dice en la `clave` («saneamiento.pozo · 1 de 6 objetos», ING-05): una suma parcial no
 pasa por el total de la familia. El CSV lleva
 `grupo;clave;unidad;cantidad;medida;cantidad_planta;fuente`. **Peso del despiece (F15-11c, D51):**

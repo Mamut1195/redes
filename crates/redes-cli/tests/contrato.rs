@@ -425,6 +425,78 @@ fn cantidades_publica_filas_y_totales() {
     assert!(totales.iter().any(|t| t["unidad"] == "m"));
 }
 
+/// The template's three manholes with declared volumes and areas: one in m³ with its source,
+/// one area without source and one volume in litres. Returns the project path.
+fn template_with_declared_measures(d: &Path) -> PathBuf {
+    let ruta = d.join("p.redes");
+    corre(
+        &[
+            "proyecto",
+            "plantilla",
+            "--salida",
+            ruta.to_str().unwrap(),
+            "--quiet",
+        ],
+        d,
+    );
+    let mut j: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&ruta).unwrap()).unwrap();
+    let datos = [
+        ("PZ-001", "volumen_m3", 2.0, "m3", "SWMM"),
+        ("PZ-002", "area_m2", 9.0, "m2", ""),
+        ("PZ-003", "volumen_m3", 3400.0, "L", "SWMM"),
+    ];
+    for (code, key, valor, unidad, fuente) in datos {
+        let node = j["nodes"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|n| n["code"] == code)
+            .unwrap_or_else(|| panic!("the template has {code}"));
+        node["datos"][key] =
+            serde_json::json!({ "valor": valor, "unidad": unidad, "fuente": fuente });
+    }
+    std::fs::write(&ruta, serde_json::to_string_pretty(&j).unwrap()).unwrap();
+    ruta
+}
+
+/// Audit ING-10: `--grupo volumen` or `--grupo area` gives both declared measures, as
+/// `quantity_rows` does, so no unreadable measure is lost by the filter.
+#[test]
+fn the_volume_and_area_groups_list_every_unreadable_measure() {
+    let d = scratch_dir("cantidades-ilegibles-grupo");
+    let ruta = template_with_declared_measures(&d);
+    for grupo in ["volumen", "area"] {
+        let j = sobre(&corre(
+            &["-p", ruta.to_str().unwrap(), "cantidades", "--grupo", grupo],
+            &d,
+        ));
+        assert_eq!(j["ok"], true, "{j}");
+        let objects: Vec<_> = j["data"]["medidas_ilegibles"]
+            .as_array()
+            .expect("medidas_ilegibles")
+            .iter()
+            .map(|m| (m["objeto"].as_str().unwrap(), m["grupo"].as_str().unwrap()))
+            .collect();
+        assert_eq!(
+            objects,
+            vec![("PZ-002", "area"), ("PZ-003", "volumen")],
+            "--grupo {grupo}"
+        );
+    }
+    let j = sobre(&corre(
+        &[
+            "-p",
+            ruta.to_str().unwrap(),
+            "cantidades",
+            "--grupo",
+            "longitud",
+        ],
+        &d,
+    ));
+    assert_eq!(j["data"]["medidas_ilegibles"], serde_json::json!([]));
+}
+
 #[test]
 fn una_familia_inexistente_no_rompe_el_esquema() {
     let d = scratch_dir("familia");

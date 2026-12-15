@@ -8604,6 +8604,16 @@ $mutaciones = @(
         Que = "comparar con los m3 de la pieza un volumen declarado en litros como si fueran m3 (auditoria ING-08)"
     }
     @{
+        Nombre = "medidas-ilegibles-por-su-grupo"
+        Archivo = "crates/redes-core/src/deliverables.rs"
+        Patron = 'cantidades::medidas_ilegibles\(p\)(?=\s+\} else)'
+        Reemplazo = 'cantidades::medidas_ilegibles(p).into_iter().filter(|m| group == ALL_QUANTITIES || m.1 == group).collect()'
+        Prueba = "the_volume_and_area_groups_list_every_unreadable_measure"
+        Paquete = "redes-cli"
+        Destino = "contrato"
+        Que = "perder con --grupo volumen las areas ilegibles (y al reves) aunque las filas salgan juntas (auditoria ING-10)"
+    }
+    @{
         Nombre = "abrir-ortofoto-hash-ilegible"
         Archivo = "crates/redes-core/src/ortho_file.rs"
         Patron = 'if parse_hex\(&self\.data\.blake3\)\.is_none\(\) \{'
