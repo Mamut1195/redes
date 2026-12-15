@@ -4006,10 +4006,10 @@ $mutaciones = @(
     @{
         Nombre = "ifc-etapa-inventada"
         Archivo = "crates/redes-core/src/ifc_scene.rs"
-        Patron = 'Value::Num\(_\) \| Value::Bool\(_\) => return None,'
-        Reemplazo = 'Value::Num(_) | Value::Bool(_) => "1".to_string(),'
+        Patron = 'Value::Bool\(_\) => return None,'
+        Reemplazo = 'Value::Bool(_) => "1".to_string(),'
         Prueba = "a_stage_is_never_invented"
-        Que = "un booleano o un decimal se toman como etapa (F19-03, D79)"
+        Que = "un booleano se toma como etapa (F19-03, D79)"
     }
     @{
         Nombre = "registro-atributo-comun-perdido"
@@ -5434,6 +5434,14 @@ $mutaciones = @(
         Prueba = "an_integer_attribute_survives_the_dxf_round_trip_as_an_integer"
         Destino = "ingesta"
         Que = "el DXF de ida y vuelta lee etapa=3 como 3.0 y la etapa sale de la escena IFC (D145)"
+    }
+    @{
+        Nombre = "ifc-etapa-decimal-entera-ignorada"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'Value::Num\(n\) => whole_number\(\*n\)\?\.to_string\(\),'
+        Reemplazo = 'Value::Num(_) => return None,'
+        Prueba = "a_whole_decimal_stage_counts_like_an_integer"
+        Que = "una etapa guardada como 3.0 no cuenta en el IFC y aparece tras el DXF de ida y vuelta (D145)"
     }
     @{
         Nombre = "inspector-dato-con-dos-decimales"

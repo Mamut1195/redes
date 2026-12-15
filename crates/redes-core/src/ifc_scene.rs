@@ -263,13 +263,22 @@ fn stage_groups(p: &Project, escena: &Json) -> Vec<StageGroup> {
 }
 
 /// The stage as declared: a text, or a whole number written as one. Blank is no stage.
+/// A decimal with no fraction (`3.0`) is the same stage as `3`: the DXF round trip turns
+/// one into the other, and the stage must not appear or vanish with it (D145).
 fn stage_of(value: Option<&Value>) -> Option<String> {
     let name = match value? {
         Value::Text(t) => t.trim().to_string(),
         Value::Int(i) => i.to_string(),
-        Value::Num(_) | Value::Bool(_) => return None,
+        Value::Num(n) => whole_number(*n)?.to_string(),
+        Value::Bool(_) => return None,
     };
     (!name.is_empty()).then_some(name)
+}
+
+/// The integer a decimal stands for, when it has no fraction and fits an `i64`.
+fn whole_number(n: f64) -> Option<i64> {
+    const I64_LIMIT: f64 = 9_223_372_036_854_775_808.0; // 2^63
+    (n.fract() == 0.0 && (-I64_LIMIT..I64_LIMIT).contains(&n)).then_some(n as i64)
 }
 
 fn georeference(p: &Project) -> Result<Georeference, RedesError> {
