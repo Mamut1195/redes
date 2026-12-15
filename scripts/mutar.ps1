@@ -8599,6 +8599,33 @@ $mutaciones = @(
         Prueba = "assigning_a_model_from_a_library_outside_the_folder_is_refused"
         Que = "asignar un modelo de una biblioteca fuera de la carpeta del proyecto y registrarla (auditoria SEG-02)"
     }
+    @{
+        Nombre = "las-recuento-desborda"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = 'if needed\.is_none_or\(\|needed\| needed > file_len\) \{'
+        Reemplazo = 'if needed.is_some_and(|needed| needed > file_len) {'
+        Destino = "entradas_hostiles"
+        Prueba = "a_las_point_count_that_overflows_is_a_format_error"
+        Que = "dar por buena una cabecera LAS cuyo recuento por largo de registro pasa de 64 bits (auditoria SEG-03)"
+    }
+    @{
+        Nombre = "receta-modulo-fuera"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'if let Some\(module\) = recipe\.modules\.iter\(\)\.find\(\|m\| !is_module_file_name\(m\)\) \{'
+        Reemplazo = 'if let Some(module) = recipe.modules.iter().find(|_| false) {'
+        Destino = "entradas_hostiles"
+        Prueba = "a_recipe_module_outside_its_folder_is_refused"
+        Que = "leer un módulo de receta con ruta, fuera de su carpeta o que no es .py (auditoria SEG-05)"
+    }
+    @{
+        Nombre = "ficha-no-md-o-fuera"
+        Archivo = "crates/redes-core/src/family_sheet.rs"
+        Patron = '\.find\(\|f\| crate::storage::stays_inside\(f\)\.is_err\(\) \|\| !f\.ends_with\("\.md"\)\)'
+        Reemplazo = '.find(|_| false)'
+        Destino = "entradas_hostiles"
+        Prueba = "a_sheets_index_naming_a_file_that_is_not_a_markdown_inside_is_refused"
+        Que = "leer un índice de fichas que nombra un .bat o un archivo fuera de su carpeta (auditoria SEG-06)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

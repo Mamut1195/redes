@@ -122,6 +122,19 @@ impl SheetIndex {
                 index.schema
             ));
         }
+        // The inspector opens a sheet with the default program: an index found up the folders
+        // names only markdown inside its own folder, never a program (audit SEG-06).
+        let files = index.sheets.iter().map(|e| &e.file);
+        if let Some(file) = files
+            .chain(index.topics.iter().map(|t| &t.file))
+            .find(|f| crate::storage::stays_inside(f).is_err() || !f.ends_with(".md"))
+        {
+            return Err(redes_err!(
+                FormatField,
+                "{}: la ficha «{file}» no es un .md dentro de la carpeta de fichas",
+                path.display()
+            ));
+        }
         Ok(index)
     }
 

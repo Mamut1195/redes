@@ -440,6 +440,12 @@ impl LoadedRecipe {
         if !problems.is_empty() {
             return Err(redes_err!(RecipeInvalid, "{}", problems.join("; ")));
         }
+        if let Some(module) = recipe.modules.iter().find(|m| !is_module_file_name(m)) {
+            return Err(redes_err!(
+                RecipeInvalid,
+                "módulo «{module}»: un módulo es un archivo .py junto a la receta, sin carpetas ni rutas"
+            ));
+        }
         let dir = contract.parent().unwrap_or(Path::new("."));
         let script = dir.join(format!("{name}.py"));
         let module_bytes = recipe
@@ -982,6 +988,15 @@ fn unit_mismatch(
             "{name}: unidad «{declared}», la familia {family} usa «{expected}»"
         ));
     }
+}
+
+/// A recipe module is one Python file beside the recipe (audit SEG-05): it is read from there and
+/// written into the bake folder by its name, so a folder, a path or another kind of file never is.
+fn is_module_file_name(name: &str) -> bool {
+    crate::storage::stays_inside(name).is_ok()
+        && !name.contains(['/', '\\'])
+        && name.len() > ".py".len()
+        && name.ends_with(".py")
 }
 
 /// An optional attribute falls back only to a shape or to no value, and its origin must reach the
