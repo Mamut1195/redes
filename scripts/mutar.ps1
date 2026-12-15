@@ -8922,6 +8922,56 @@ $mutaciones = @(
         Que = "comparar la revision en disco con la del proyecto en memoria y no con la abierta (C4, CA-01)"
     }
     @{
+        Nombre = "cli-lectura-exige-cerrojo"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'Err\(e\) => Hold::Refused\(e\),'
+        Reemplazo = 'Err(e) => return Err(io_error("proyecto.abrir", &e)),'
+        Prueba = "a_command_that_only_reads_runs_in_a_read_only_folder"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "exigir el cerrojo a una orden que solo lee: en una carpeta de solo lectura ya no abre (C4-R1, FIA-02)"
+    }
+    @{
+        Nombre = "cli-sin-cerrojo-callado"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'env\.warnings\.push\(without_lock_warning\(why\)\);'
+        Reemplazo = 'let _ = without_lock_warning(why);'
+        Prueba = "a_command_that_only_reads_runs_in_a_read_only_folder"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "leer sin el cerrojo sin avisar W_SIN_CERROJO (C4-R1, FIA-02)"
+    }
+    @{
+        Nombre = "cli-sin-cerrojo-guarda-callado"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'if saves \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_command_that_only_reads_runs_in_a_read_only_folder"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "una orden que guardaria sin cerrojo responde ok:true y no guarda nada (C4-R1, FIA-02)"
+    }
+    @{
+        Nombre = "cli-cerrojo-tomado-no-espera"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'Err\(e\) if e\.code\(\) == ErrorCode::IoLocked => \{'
+        Reemplazo = 'Err(e) if false && e.code() == ErrorCode::IoLocked => {'
+        Prueba = "ca07_one_same_holder_past_ten_seconds_ends_with_e_io_bloqueado"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "tratar un cerrojo retenido por otro como uno que no se puede tomar: la lectura sigue sin el (C4-R1, CA-07)"
+    }
+    @{
+        Nombre = "cli-cerrojo-de-proyecto-inexistente"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\} else if !path\.is_file\(\) \{'
+        Reemplazo = '} else if false {'
+        Prueba = "a_project_that_does_not_exist_leaves_nothing_on_disk"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "tomar el cerrojo de un .redes que no existe: crea carpetas y un .cerrojo vacio (C4-R1, FIA-01)"
+    }
+    @{
         Nombre = "app-base-no-sube"
         Archivo = "crates/redes-app/src/saving.rs"
         Patron = 'if result\.is_ok\(\) \{'

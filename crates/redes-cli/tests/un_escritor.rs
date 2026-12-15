@@ -326,39 +326,39 @@ fn ca07_a_command_waits_for_the_holder_and_then_runs() {
 }
 
 /// CA-07 (second half): one same holder past 10 s ends the command with `E_IO_BLOQUEADO`, exit 7,
-/// naming the file, and the `.redes` stays byte for byte. The one test that pays the 10 s.
+/// naming the file, and the `.redes` stays byte for byte; a command that only reads too, at the
+/// same time: a held lock is no lock it cannot take (C4-R1). The one test that pays the 10 s.
 #[test]
 fn ca07_one_same_holder_past_ten_seconds_ends_with_e_io_bloqueado() {
     let d = scratch_dir("ca07-plazo");
     let (path, codes) = demo(&d);
     let before = std::fs::read(&path).unwrap();
     let mut held = holder(&path, 14_000);
-    let (code, j) = run(
-        &observe(&path, &codes[0], false)
-            .iter()
-            .map(String::as_str)
-            .collect::<Vec<_>>(),
-        &d,
-    );
+    let reads = ["-p", path.to_str().unwrap(), "validar"]
+        .map(String::from)
+        .to_vec();
+    let answers = at_once(vec![observe(&path, &codes[0], false), reads], &d);
     let _ = held.kill();
     let _ = held.wait();
-    assert_eq!(code, 7, "{j}");
-    let diagnostic = &j["diagnostics"][0];
-    assert_eq!(diagnostic["code"], "E_IO_BLOQUEADO", "{j}");
-    assert!(
-        diagnostic["message"]
-            .as_str()
-            .unwrap()
-            .contains("p.redes.cerrojo"),
-        "names the file: {j}"
-    );
-    assert!(
-        diagnostic["hint"]
-            .as_str()
-            .unwrap()
-            .contains("vuelva a correr"),
-        "{j}"
-    );
+    for (code, j) in answers {
+        assert_eq!(code, 7, "{j}");
+        let diagnostic = &j["diagnostics"][0];
+        assert_eq!(diagnostic["code"], "E_IO_BLOQUEADO", "{j}");
+        assert!(
+            diagnostic["message"]
+                .as_str()
+                .unwrap()
+                .contains("p.redes.cerrojo"),
+            "names the file: {j}"
+        );
+        assert!(
+            diagnostic["hint"]
+                .as_str()
+                .unwrap()
+                .contains("vuelva a correr"),
+            "{j}"
+        );
+    }
     assert_eq!(std::fs::read(&path).unwrap(), before);
 }
 
@@ -410,6 +410,120 @@ fn ca09_a_dry_run_does_not_wait_for_the_holder() {
     assert_eq!(j["data"]["dry_run"], true, "{j}");
     assert!(took < Duration::from_secs(5), "waited: {took:?}");
     assert_eq!(std::fs::read(&path).unwrap(), before);
+}
+
+/// A folder nobody can write into while this value lives: no new file, no change to the ones in it.
+struct ReadOnlyFolder(PathBuf);
+
+impl ReadOnlyFolder {
+    fn new(dir: &Path) -> ReadOnlyFolder {
+        #[cfg(windows)]
+        {
+            let user = std::env::var("USERNAME").unwrap();
+            // The write rights one by one: the generic W, and an inherited D, also keep the files
+            // from being read.
+            let out = Command::new("icacls")
+                .arg(dir)
+                .args(["/deny", &format!("{user}:(OI)(CI)(WD,AD,WEA,WA,DC)")])
+                .output()
+                .unwrap();
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stdout)
+            );
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let file = entry.unwrap().path();
+                std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o444)).unwrap();
+            }
+            std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+        }
+        ReadOnlyFolder(dir.to_path_buf())
+    }
+}
+
+impl Drop for ReadOnlyFolder {
+    fn drop(&mut self) {
+        #[cfg(windows)]
+        {
+            let user = std::env::var("USERNAME").unwrap();
+            let _ = Command::new("icacls")
+                .arg(&self.0)
+                .args(["/remove:d", &user, "/t"])
+                .output();
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o755));
+        }
+    }
+}
+
+/// The demo project alone in a folder of its own, with no lock file beside it: as a project copied
+/// to a read-only share arrives.
+fn demo_without_lock_file(dir: &Path) -> (PathBuf, Vec<String>) {
+    let (path, codes) = demo(dir);
+    for suffix in [".cerrojo", ".cerrojo-dueno"] {
+        let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+    }
+    (path, codes)
+}
+
+/// FIA-02 (C4-R1): in a folder it cannot write into, a command that only reads (`validar`,
+/// `proyecto info`, `cantidades`) runs as it did before the lock, without one and saying so with
+/// `W_SIN_CERROJO`; one that saves still fails and leaves the `.redes` as it was.
+#[test]
+fn a_command_that_only_reads_runs_in_a_read_only_folder() {
+    let d = scratch_dir("solo-lectura");
+    let (path, codes) = demo_without_lock_file(&d);
+    let p = path.display().to_string();
+    let before = std::fs::read(&path).unwrap();
+    let locked = ReadOnlyFolder::new(&d);
+    for args in [
+        vec!["-p", &p, "validar"],
+        vec!["-p", &p, "proyecto", "info"],
+        vec!["-p", &p, "cantidades"],
+    ] {
+        let (code, j) = run(&args, &d);
+        assert_eq!(code, 0, "{args:?}: {j}");
+        let warned = j["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w["code"] == "W_SIN_CERROJO");
+        assert!(
+            warned,
+            "{args:?} does not say it runs without the lock: {j}"
+        );
+    }
+    let (code, j) = run(
+        &observe(&path, &codes[0], false)
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
+        &d,
+    );
+    drop(locked);
+    assert_eq!(code, 7, "{j}");
+    assert_eq!(j["diagnostics"][0]["code"], "E_IO_PERMISSION", "{j}");
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+}
+
+/// FIA-01 (C4-R1): `-p` to a project that does not exist ends with `E_IO_NOT_FOUND` and creates
+/// nothing on disk: neither its folders nor a lock file.
+#[test]
+fn a_project_that_does_not_exist_leaves_nothing_on_disk() {
+    let d = scratch_dir("no-existe");
+    let missing = d.join("no").join("hay").join("red.redes");
+    let (code, j) = run(&["-p", missing.to_str().unwrap(), "proyecto", "info"], &d);
+    assert_eq!(code, 7, "{j}");
+    assert_eq!(j["diagnostics"][0]["code"], "E_IO_NOT_FOUND", "{j}");
+    assert!(!d.join("no").exists(), "created {}", d.join("no").display());
 }
 
 /// Feature test of `un-escritor` (docs/02 §12.1, the demo `demos/un-escritor.tape`): two

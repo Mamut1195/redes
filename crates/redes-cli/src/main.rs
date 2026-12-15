@@ -677,10 +677,16 @@ fn run(cli: Cli, t0: Instant) -> i32 {
     env = env.with_project(&p, &path.display().to_string());
 
     // Whoever changes the project commits, and a commit moves the revision: that, not a list of
-    // command names, says what is written (F15-14b, D50).
-    if env.ok
-        && p.revision != revision_on_disk
-        && let Some(held) = &held
+    // command names, says what is written (F15-14b, D50). Without the lock it is not written.
+    let saves = env.ok && p.revision != revision_on_disk;
+    if let Hold::Refused(why) = &held {
+        if saves {
+            return emit(io_error(&env.command, why), pretty, quiet);
+        }
+        env.warnings.push(without_lock_warning(why));
+    }
+    if saves
+        && let Hold::Taken(held) = &held
         && let Some(failed) = save(
             &p,
             SaveTo::Opened {
@@ -700,6 +706,16 @@ fn run(cli: Cli, t0: Instant) -> i32 {
         return emit(failed, pretty, quiet);
     }
     emit(env.within(elapsed(t0)), pretty, quiet)
+}
+
+/// `W_SIN_CERROJO`: a command that did not save ran without the `.redes`'s lock, and why.
+fn without_lock_warning(why: &RedesError) -> Diagnostic {
+    Diagnostic::new(
+        "W_SIN_CERROJO",
+        Severity::Warning,
+        format!("la orden leyó el proyecto sin su cerrojo, que no se pudo tomar: {why}"),
+    )
+    .hint("Una orden que solo lee sigue; una que guarde fallará con ese error: corra las que cambian el proyecto en una carpeta donde se pueda escribir.")
 }
 
 /// What a command answers before `run` emits it.
@@ -1538,11 +1554,21 @@ pub(crate) fn system_clock() -> api::Clock {
     })
 }
 
-/// The project `run` works on, its path and, unless `dry` (which writes nothing), its hold.
-fn open_project(
-    cli: &Cli,
-    dry: bool,
-) -> Result<(Project, PathBuf, Option<api::ProyectoRetenido>), Envelope> {
+/// Whether `run` holds the `.redes` it opened, and so may save it.
+enum Hold {
+    /// Held from before the opening to after the save (D147).
+    Taken(api::ProyectoRetenido),
+    /// `--dry-run` writes nothing and takes no lock (CA-09).
+    DryRun,
+    /// The lock could not be taken: a folder it cannot write into, a share without locks, or a
+    /// `.redes` that was not there. The command still runs, as it did before the lock, so one that
+    /// only reads answers; one that would save fails with this error instead.
+    Refused(RedesError),
+}
+
+/// The project `run` works on, its path and its [`Hold`]. Another holder still makes it wait, and
+/// past 10 s it fails (CA-07): only a lock that cannot be taken at all lets it run without one.
+fn open_project(cli: &Cli, dry: bool) -> Result<(Project, PathBuf, Hold), Envelope> {
     let path = cli.project.clone().or_else(|| {
         std::env::current_dir()
             .ok()
@@ -1559,13 +1585,24 @@ fn open_project(
             .hint("Cree uno con `redes proyecto demo --salida la-esperanza.redes`.")],
         ));
     };
+    // Taking the lock creates its file and folders: a `.redes` that is not there gets none, and
+    // the opening says it is missing (FIA-01, C4-R1).
     let held = if dry {
-        None
+        Hold::DryRun
+    } else if !path.is_file() {
+        Hold::Refused(redes_err!(
+            IoNotFound,
+            "{}: no estaba al tomar el cerrojo",
+            path.display()
+        ))
     } else {
-        Some(
-            api::retener_proyecto(&api::DiskStorage, &path)
-                .map_err(|e| io_error("proyecto.abrir", &e))?,
-        )
+        match api::retener_proyecto(&api::DiskStorage, &path) {
+            Ok(hold) => Hold::Taken(hold),
+            Err(e) if e.code() == ErrorCode::IoLocked => {
+                return Err(io_error("proyecto.abrir", &e));
+            }
+            Err(e) => Hold::Refused(e),
+        }
     };
     match redes_core::api::abrir(&path) {
         Ok(mut p) => {
@@ -1781,6 +1818,11 @@ const WARNING_CODES: &[(&str, &str, i32)] = &[
     (
         "W_ESCENA_COTA_LOCAL",
         "exportar blender: la escena está en coordenadas locales, E, N y cota menos el origen que da `origen` (D95); las propiedades redes_* guardan las cotas reales",
+        0,
+    ),
+    (
+        "W_SIN_CERROJO",
+        "una orden que no guardó corrió sin el cerrojo del .redes porque no se pudo tomar (carpeta de solo lectura, ruta de red sin bloqueos); el mensaje trae el motivo. Una orden que guardaría falla con ese error y no escribe nada",
         0,
     ),
     (

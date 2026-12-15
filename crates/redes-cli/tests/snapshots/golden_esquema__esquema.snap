@@ -534,6 +534,11 @@ expression: schema
         0
       ],
       [
+        "W_SIN_CERROJO",
+        "una orden que no guardó corrió sin el cerrojo del .redes porque no se pudo tomar (carpeta de solo lectura, ruta de red sin bloqueos); el mensaje trae el motivo. Una orden que guardaría falla con ese error y no escribe nada",
+        0
+      ],
+      [
         "W_EPOCA_DISTINTA",
         "importar plan, DXF, topografía u ortofoto: la entrega declara otra época de coordenadas (`epoca`, --epoca) que otra entrega del proyecto; entra, pero Redes no traslada coordenadas entre épocas",
         0
