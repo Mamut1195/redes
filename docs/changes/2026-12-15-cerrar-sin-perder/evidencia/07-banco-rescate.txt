@@ -1,0 +1,4 @@
+
+50k tramos: guardar 422.0 ms; escribir el rescate 457.5 ms; guardar con un rescate al lado 488.0 ms (+66.0 ms)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 12.90s
+

@@ -17,6 +17,9 @@ enum Demo {
     Town,
     /// `redes proyecto ciudad`: Cerro San Bartolo.
     City,
+    /// La Esperanza saved in a scratch folder with a rescue beside it: PZ-001 observed and not
+    /// saved when the window closed (D148), as `demos/rescate.app.json` prepares it.
+    Rescued,
 }
 
 /// A versioned walkthrough and how it is recorded: its project and its `--scene`.
@@ -46,6 +49,11 @@ const WALKTHROUGHS: &[Walkthrough] = &[
     Walkthrough {
         file: "demos/buscar.guion.json",
         demo: Demo::Town,
+        scene: "iso",
+    },
+    Walkthrough {
+        file: "demos/rescate.guion.json",
+        demo: Demo::Rescued,
         scene: "iso",
     },
 ];
@@ -113,13 +121,32 @@ fn versioned_scripts() -> BTreeSet<String> {
         .collect()
 }
 
-fn window_over(w: &Walkthrough) -> Runtime<State> {
-    let project = match w.demo {
-        Demo::Town => api::demos::project(),
-        Demo::City => api::demos::ciudad(),
-    }
+/// La Esperanza at `<scratch>/demo.redes` with the rescue of a window that observed PZ-001 and
+/// closed without saving.
+fn rescued_town() -> State {
+    let path = crate::scratch::scratch_dir("demo_rescate").join("demo.redes");
+    api::guardar(&api::demos::project().unwrap(), &path).unwrap();
+    let mut observed = api::abrir(&path).unwrap();
+    let base = observed.revision;
+    api::aplicar(
+        &mut observed,
+        api::Comando::Observar {
+            codigo: "PZ-001".into(),
+            texto: "Tapa rota: reponer".into(),
+            ubicacion: None,
+        },
+    )
     .unwrap();
-    let mut st = State::open(project, None, None);
+    api::escribir_rescate(&observed, &path, base).unwrap();
+    State::open(api::abrir(&path).unwrap(), Some(path), None)
+}
+
+fn window_over(w: &Walkthrough) -> Runtime<State> {
+    let mut st = match w.demo {
+        Demo::Town => State::open(api::demos::project().unwrap(), None, None),
+        Demo::City => State::open(api::demos::ciudad().unwrap(), None, None),
+        Demo::Rescued => rescued_town(),
+    };
     let (_, setup) = snapshot_scenes::SCENES
         .iter()
         .find(|(name, _)| *name == w.scene)
@@ -311,6 +338,50 @@ fn the_search_walkthrough_presses_its_keys() {
     assert!(failures.is_empty(), "{failures:?}");
     assert!(!rt.state.search.is_open());
     assert_eq!(rt.state.sel.as_deref(), Some("PZ-007"));
+}
+
+/// The feature test of the rescue (C5, D148; `demos/rescate.app.json`): the window opens on the
+/// choice, Recuperar brings PZ-001 observed and not saved, `Ctrl Z` undoes the remark, `Ctrl Y`
+/// redoes it and `Ctrl S` saves: the `.redes` has the remark, the window is clean and the rescue is
+/// gone. CA-04, CA-05, CA-10, CA-11.
+#[test]
+fn the_rescue_walkthrough_recovers_undoes_redoes_and_saves() {
+    let w = WALKTHROUGHS
+        .iter()
+        .find(|w| w.file == "demos/rescate.guion.json")
+        .unwrap();
+    let json: Value = serde_json::from_str(&read(w.file)).unwrap();
+    let mut rt = window_over(w);
+    assert!(rt.state.rescue_pending(), "the window opens on the choice");
+    let path = rt.state.path.clone().unwrap();
+    let remarks = |st: &State| {
+        st.project
+            .node_by_code("PZ-001")
+            .unwrap()
+            .observaciones
+            .len()
+    };
+    assert_eq!(remarks(&rt.state), 0);
+    let failures = replay(&mut rt, script_events(&json).unwrap());
+    assert!(failures.is_empty(), "{failures:?}");
+    rt.state.finish_saving();
+    assert!(!rt.state.rescue_pending());
+    assert_eq!(remarks(&rt.state), 1, "Ctrl Y redid the remark");
+    assert!(!rt.state.dirty, "{:?}", rt.state.aviso);
+    assert!(
+        rt.state
+            .aviso
+            .as_deref()
+            .unwrap_or("")
+            .starts_with("Guardado")
+    );
+    let saved = api::abrir(&path).unwrap();
+    assert_eq!(saved.node_by_code("PZ-001").unwrap().observaciones.len(), 1);
+    assert!(
+        api::leer_rescate(&path).unwrap().is_none(),
+        "the rescue is gone"
+    );
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }
 
 /// The replay does catch a key that is not on screen.

@@ -1358,6 +1358,23 @@ primera corrida no se repite en la segunda). El plan del banco no trae `datos`, 
 mide el recorrido de los objetos; con `datos`, el coste es lineal en su número y cada uno son dos
 `trim` sobre cadenas cortas. Se rehace con
 `cargo test --release -p redes-core --test banco banco_50k -- --ignored --nocapture`.
+### 4.40 Escribir el rescate y guardar con uno al lado (C5, D148)
+
+`cargo test --release -p redes-core --test banco banco_rescate -- --ignored --nocapture` (15/12/2026,
+portátil de desarrollo, NVMe; salida en
+`docs/changes/2026-12-15-cerrar-sin-perder/evidencia/07-banco-rescate.txt`). Red sintética de
+50 000 tramos sin archivos de terreno nuevos; mediana de 7 de cada uno.
+
+| Operación | Mediana |
+|---|---:|
+| Guardar el `.redes` sin rescate al lado | 422 ms |
+| Escribir el rescate (lo que hace cerrar con cambios) | 458 ms |
+| Guardar el `.redes` con un rescate vivo al lado | 488 ms (+66 ms) |
+
+Escribir el rescate cuesta lo que guardar el `.redes` (mismo proyecto serializado más su cabecera),
+como pedía la spec. Guardar con un rescate al lado lee y analiza el rescate entero para saber qué
+archivos de terreno y ortofoto cita: +66 ms con 50 000 tramos, y solo mientras hay un rescate.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

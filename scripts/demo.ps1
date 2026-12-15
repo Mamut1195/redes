@@ -191,6 +191,25 @@ function Get-ProyectoDeLaDemo($manifiesto, [string]$trabajo) {
     return $ruta
 }
 
+# "rescate": órdenes de `redes` (una lista de argumentos cada una) que hacen los cambios que la
+# ventana cerró sin guardar (D148). Se aplican sobre el proyecto de trabajo, el resultado se escribe
+# como <proyecto>.rescate con la revisión de antes y el .redes vuelve a sus bytes: la app abre con
+# el rescate vigente al lado. Los archivos de terreno no cambian (mismo nombre, mismo contenido).
+function New-RescateDeLaDemo($manifiesto, [string]$ruta) {
+    if (-not $manifiesto.rescate) { return }
+    $original = [IO.File]::ReadAllBytes($ruta)
+    $base = ([Text.Encoding]::UTF8.GetString($original) | ConvertFrom-Json).revision
+    foreach ($orden in $manifiesto.rescate) {
+        $argumentos = @("-p", $ruta) + @($orden | ForEach-Object { [string]$_ }) + @("--quiet")
+        & (Get-Binario "redes") @argumentos | Out-Host
+        if ($LASTEXITCODE -ne 0) { Stop-Demo "redes $($orden -join ' ') salió con $LASTEXITCODE" 1 }
+    }
+    $cambiado = [IO.File]::ReadAllText($ruta, $Utf8SinBom)
+    $rescate = "{`n  `"schema`": `"redes.rescate/1`",`n  `"revision_base`": $base,`n  `"proyecto`": $cambiado`n}`n"
+    Write-Texto "$ruta.rescate" $rescate $Utf8SinBom
+    [IO.File]::WriteAllBytes($ruta, $original)
+}
+
 function Get-ArgumentosApp($manifiesto) {
     $argumentos = @()
     if ($manifiesto.escena) { $argumentos += @("--scene", [string]$manifiesto.escena) }
@@ -255,6 +274,7 @@ function Invoke-DemoApp([string]$guion) {
     $manifiesto = [IO.File]::ReadAllText($guion) | ConvertFrom-Json
     $trabajo = New-CarpetaTrabajo
     $proyecto = Get-ProyectoDeLaDemo $manifiesto $trabajo
+    if ($proyecto) { New-RescateDeLaDemo $manifiesto $proyecto }
     $anterior = $env:REDES_PROJECT
     if ($proyecto) { $env:REDES_PROJECT = $proyecto } else { Remove-Item Env:REDES_PROJECT -ErrorAction SilentlyContinue }
     $video = Join-Path (Get-CarpetaDemos) "$Feature.mp4"

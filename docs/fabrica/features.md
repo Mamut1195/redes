@@ -38,6 +38,7 @@ Archivos: `cli/` = `crates/redes-cli/tests/`, `app/` = `crates/redes-app/src/`, 
 | `arbol-y-capas` | §3 | app | `app/network_tree/tests.rs::the_selection_goes_from_the_tree_to_the_view_and_back`, `app/main.rs::the_shared_structures_are_a_layer_with_their_count` | activo |
 | `perfil-fijo` | §3 | app | `app/profile_strip/tests.rs::the_profile_of_the_selection_is_always_under_the_view`, `app/profile_strip/tests.rs::a_click_on_the_profile_selects` | activo |
 | `deshacer` | §3 | app | `app/observaciones.rs::undo_and_redo_buttons_restore_each_review_step`, `app/cli_equals_app.rs::assigning_a_model_and_undoing_gives_the_project_back_exactly` | activo |
+| `rescate` (cerrar sin perder, atajos) | §3 | app + CLI | `app/versioned_scripts.rs::the_rescue_walkthrough_recovers_undoes_redoes_and_saves`, `app/rescue_window.rs::ca01_closing_with_changes_leaves_the_rescue_beside_the_redes`, `cli/rescate.rs::ca08_a_cli_save_keeps_the_terrain_a_rescue_cites` | activo; demo `demos/rescate.app.json` |
 | `guardar` (segundo plano, atómico) | §3 | app | `app/saving.rs::the_default_writer_is_the_atomic_project_save`, `app/main.rs::a_failed_save_keeps_the_project_dirty` | activo |
 | `solo-lectura` | §3 | app | `app/main.rs::el_inspector_no_edita_parametros_del_diseno`, `app/cli_equals_app.rs::the_window_changes_the_project_only_through_the_session` | activo |
 | `abrir-proyecto` | §3 | app | `app/main.rs::abrir_un_archivo_inexistente_no_cae_al_demo`, `app/main.rs::sin_candidatos_carga_el_demo` | activo |

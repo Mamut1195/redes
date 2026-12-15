@@ -1,8 +1,8 @@
 # Progreso: Cerrar la app sin perder la revisión
 
-Rama de integración: por decidir en `construir` (hoy se trabaja en `auditoria/p1`; ver dependencia con C4)
-Estación actual: plan
-Siguiente paso: puerta 2 (aprobar el desglose) · lanza: Jonnathan · puerta pendiente: 2
+Rama de integración: `auditoria/p1` (C4 ya construido y revisado en ella; tickets en serie en este checkout, una compilación a la vez)
+Estación actual: construido
+Siguiente paso: revisar sobre `auditoria/p1` · lanza: agente · puerta pendiente: 3
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -12,16 +12,19 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 
 | # | Estado | Rama | Commit |
 |---|---|---|---|
-| 01 | listo | — | — |
-| 02 | listo | — | — |
-| 03 | listo | — | — |
-| 04 | listo | — | — |
-| 05 | listo | — | — |
-| 06 | listo | — | — |
-| 07 | listo | — | — |
+| 01 | construido | `auditoria/p1` | `ce0cc3c` |
+| 02 | construido | `auditoria/p1` | `1e11b5b` |
+| 03 | construido | `auditoria/p1` | `7ca7a32` |
+| 04 | construido | `auditoria/p1` | `a0d949d` |
+| 05 | construido | `auditoria/p1` | `a0d949d` |
+| 06 | construido | `auditoria/p1` | `a0d949d` |
+| 07 | construido | `auditoria/p1` | `(C5-07)` |
 
 ## Notas
-- Spec aprobada por Jonnathan el 15/12 (puerta 1).
+- Spec aprobada por Jonnathan el 15/12 (puerta 1); desglose aprobado (puerta 2).
+- Paso 0 (C3-R1, commit `c3894f7`): las mutaciones `ifc-etapa-en-blanco`, `ifc-etapa-inventada` e
+  `ifc-etapa-decimal-entera-ignorada` reapuntadas a `stage_of` de `ifc_scene.rs`; `-Comprobar` (1050
+  patrones aplican) y `-Solo` de cada una: detectadas.
 - Cierre hoy: `on_close`/`on_quit` en `main()` de la app llaman a `State::finish_saving`, que solo
   espera `Saver::wait`; `dirty` y `edits` viven en `State`; `apply_save` limpia `dirty` solo si
   `edit == edits`.
@@ -35,6 +38,27 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   (`Key::Command` o `Key::Text` con `ctrl`/`cmd`). Rune deja las teclas de un campo con foco al campo.
 - Etiquetas de mutación reservadas: `rescate-nucleo` (01), `guardado-panico` (02), `atajos` (03),
   `rescate-cierre` (04), `rescate-abrir` (05), `rescate-viejo` (06). `scripts/mutar.ps1` lleva BOM.
+- UX-04 de C4 (`2026-12-15-un-solo-escritor-r1-UX-04`): la spec no lo cubre. C5 lo deja sin pérdida
+  (tras el rechazo la barra dice que al cerrar los cambios quedan en el rescate; al reabrir se ofrece
+  como de otra revisión: Conservar o Descartar), pero cada Guardar sigue rechazándose hasta cerrar:
+  propuesta abierta A47 en docs/22. El hallazgo queda abierto.
+- Choque STANDARDS/spec: STANDARDS (FIA) decía que un pánico de hilo se propaga con `resume_unwind`;
+  la spec (FIA-06) pide `E_INTERNO` con la ventana viva. Manda la spec aprobada (decisión D148):
+  STANDARDS dice ahora la excepción del guardado de la app.
+- Pruebas en rojo: para 01 la salida sin el arreglo está en la primera corrida de mutación (una
+  sobreviviente que llevó al caso nuevo de esquema); para 02–06 el código y la prueba se escribieron
+  juntos y la prueba sin el arreglo es cada mutación de `evidencia/NN-mutar-*.txt` (quita el arreglo
+  y la prueba falla). Los tickets se comprobaron juntos con un `check` y se commitearon por separado:
+  los commits intermedios no se compilaron uno a uno.
+- Tras Recuperar la vista (cámara, selección, capas, cinta) sigue como estaba: `recover_rescue`
+  intercambia esos campos con la ventana nueva.
+- Captura del diálogo (`out/c5-rescate/rescate-dialogo.png`, La Esperanza con su rescate, `--script`
+  vacío `--at 1.0`): con el detalle **Alto** (la luz de F18-19) la leyenda «Cota del terreno» se pinta
+  encima del diálogo y el velo no se ve; con `REDES_DETALLE=bajo`
+  (`out/c5-rescate/rescate-dialogo-bajo.png`) el diálogo queda encima, como debe. Es del pase de luz
+  (`lighting.rs`: los paneles marcados y el texto se componen después de la interfaz), no de C5, y
+  afecta a cualquier modal sobre la leyenda: observación para `revisar`, sin arreglo aquí.
+- La cruz y Escape del diálogo no eligen: el rescate sigue esperando y la barra dice «Elija primero…».
 - Archivos compartidos con C3/C4: `saving.rs` (C4), `project_io.rs` (C4), `api.rs` (C3, C4). C5 no
   toca `error.rs` ni el golden de `redes esquema`.
 
@@ -44,3 +68,14 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Verificado: `python tools/fabrica/documentos.py spec spec.md --tickets tickets --cobertura`.
 - Siguiente: puerta 2.
 - Bloqueos: orden respecto de C4 (pregunta en la puerta 2).
+
+### 2026-12-15
+- Hecho: tickets 01–07 en serie en `auditoria/p1` (Paso 0 en `c3894f7`). 04, 05 y 06 van en un solo
+  commit porque comparten `rescue_window.rs` y la integración en `main.rs`.
+- Verificado: `scripts/check.ps1 -Completo` en verde (`evidencia/07-check-completo.txt`, 1753 pruebas
+  en verde, 16,5 min); `mutar.ps1 -Solo` de las seis etiquetas de C5 sin sobrevivientes
+  (`evidencia/01…06-mutar-*.txt`, 31 mutaciones); `mutar.ps1 -Comprobar`: los 1081 patrones aplican;
+  banco `banco_rescate` (`evidencia/07-banco-rescate.txt`, docs/21 §4.40).
+- Demo: `scripts/demo.ps1 rescate` (enlace abajo, tras el commit de cierre).
+- Abierto: A47 (UX-04 de C4) y la luz del detalle Alto sobre los modales (observación).
+

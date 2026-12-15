@@ -173,3 +173,41 @@ fn banco_guardar_con_revision() {
         checked - plain
     );
 }
+
+/// Escribir el rescate al cerrar y guardar con un rescate vivo al lado (D148, C5), frente a guardar
+/// el `.redes` sin rescate: 50 000 tramos sin archivos de terreno nuevos. Mediana de 7 de cada uno,
+/// en ms. Se corre a mano en release:
+/// `cargo test --release -p redes-core --test banco banco_rescate -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn banco_rescate() {
+    use redes_core::api;
+    let p = comun::proyecto(50_000);
+    let ruta = comun::temporal("rescate-50k.redes");
+    api::guardar(&p, &ruta).expect("guarda");
+    let _ = api::borrar_rescate(&ruta);
+    let mut plain = Vec::new();
+    let mut rescue = Vec::new();
+    let mut beside = Vec::new();
+    for _ in 0..7 {
+        let t0 = std::time::Instant::now();
+        api::guardar(&p, &ruta).expect("guarda");
+        plain.push(t0.elapsed().as_secs_f64() * 1000.0);
+        let t0 = std::time::Instant::now();
+        api::escribir_rescate(&p, &ruta, p.revision).expect("escribe el rescate");
+        rescue.push(t0.elapsed().as_secs_f64() * 1000.0);
+        let t0 = std::time::Instant::now();
+        api::guardar(&p, &ruta).expect("guarda con el rescate al lado");
+        beside.push(t0.elapsed().as_secs_f64() * 1000.0);
+        api::borrar_rescate(&ruta).expect("borra el rescate");
+    }
+    let median = |mut t: Vec<f64>| {
+        t.sort_by(f64::total_cmp);
+        t[t.len() / 2]
+    };
+    let (plain, rescue, beside) = (median(plain), median(rescue), median(beside));
+    println!(
+        "50k tramos: guardar {plain:.1} ms; escribir el rescate {rescue:.1} ms; guardar con un rescate al lado {beside:.1} ms (+{:.1} ms)",
+        beside - plain
+    );
+}
