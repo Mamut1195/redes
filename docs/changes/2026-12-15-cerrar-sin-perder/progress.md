@@ -18,7 +18,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 04 | construido | `auditoria/p1` | `a0d949d` |
 | 05 | construido | `auditoria/p1` | `a0d949d` |
 | 06 | construido | `auditoria/p1` | `a0d949d` |
-| 07 | construido | `auditoria/p1` | `(C5-07)` |
+| 07 | construido | `auditoria/p1` | `6ab1530` |
 
 ## Notas
 - Spec aprobada por Jonnathan el 15/12 (puerta 1); desglose aprobado (puerta 2).
@@ -72,7 +72,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 ### 2026-12-15
 - Hecho: tickets 01–07 en serie en `auditoria/p1` (Paso 0 en `c3894f7`). 04, 05 y 06 van en un solo
   commit porque comparten `rescue_window.rs` y la integración en `main.rs`.
-- Verificado: `scripts/check.ps1 -Completo` en verde (1753 pruebas, 16,5 min) sobre el árbol de 01–07
+- Verificado: `scripts/check.ps1 -Completo` en verde (1753 pruebas; duración sin verificar: la salida no se guardó) sobre el árbol de 01–07
   antes de dos retoques de `rescue_window.rs` («1 cambio» en singular; la cruz y Escape dicen
   «Elija primero…»). Sobre el commit final `6ab1530` el `-Completo` se cortó por falta de memoria del
   equipo (lo detuvo el agente, no falló): pasaron formato, documentos, registro, clippy (18 avisos, la
@@ -83,6 +83,14 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   banco `banco_rescate` (`evidencia/07-banco-rescate.txt`, docs/21 §4.40).
 - Demo: `scripts/demo.ps1 rescate` grabada antes de los commits (árbol con cambios, sin los dos
   retoques): file:///C:/Users/Jonnathan/.fabrica/demos/redes/2026-12-15-cerrar-sin-perder/rescate.mp4
-  — hay que regrabarla sobre `6ab1530` o el commit que se revise.
+  — regrabada sobre `18ca052` (ver «Cierre de 07»).
 - Abierto: A47 (UX-04 de C4) y la luz del detalle Alto sobre los modales (observación).
+- Cierre de 07 (tras C4-R3, commit `18ca052`): `scripts/check.ps1 -Completo` en VERDE sobre `18ca052`
+  (1754 pruebas en 87 binarios; extracto en `evidencia/07-check-completo.txt`, que trae los tiempos
+  por paso). Demo `rescate` regrabada sobre `18ca052` (con los dos retoques de `rescue_window.rs`):
+  file:///C:/Users/Jonnathan/.fabrica/demos/redes/2026-12-15-cerrar-sin-perder/rescate.mp4; el árbol
+  solo tenía sin commit este progress.md y la evidencia. A 1,5 s se ve el diálogo «Hay una revisión sin
+  guardar» con Recuperar y Descartar (`evidencia/07-demo-rescate-dialogo.png`); el último fotograma
+  ya es el después: PZ-001 observado y la barra «Guardado» (`evidencia/07-demo-rescate-ultimo.png`).
+  Observación para `revisar`: el texto dice «quedaron 1 cambio» (verbo en plural con «1 cambio»).
 
