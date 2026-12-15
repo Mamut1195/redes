@@ -75,3 +75,6 @@ APROBADO | CAMBIOS REQUERIDOS | ESCALAR
 - `error.rs`, `envelope.rs`, `base/command*.rs`, `export.rs`, `ingest.rs`, `redes-cli/src/`: golden o prueba
   de contrato con el binario real (contrato roto).
 - `crs.rs`, `terrain`, `survey`, `las`: caso de validación con tolerancia; coordenadas en `f64` con origen.
+- `redes-app/src/` (pantallas, paneles, avisos, búsqueda): cada estado que el cambio toca (carga, vacío,
+  error con su pista, lista cortada) tiene su criterio en la spec y su captura `--snap`; el que falta es
+  observación `ux/estado-faltante` (retro del 15/12).

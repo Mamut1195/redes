@@ -21,8 +21,10 @@ Estado: activo · pendiente · línea base (N) · texto.
 | Una clave de familia escrita como literal fuera de la tabla | arquitectura | `family_keys.rs`, regla `claves-de-familia-en-tabla` | check, CI | activo |
 | La fachada se impone por prueba y no por visibilidad (~95 `pub mod`) | arquitectura | compilador (`pub(crate)`), F15-13d | check | línea base (~95) |
 | Capas intermedias del núcleo sin nombre | arquitectura | niveles con nombre en `module_layers.rs` | check | pendiente (desviación de ARCHITECTURE.md) |
+| La CLI o la app abren el disco desde un archivo nuevo (ARQ-04, retro 15/12) | arquitectura | `io_ports.rs`: `the_cli_and_the_app_reach_the_disk_only_from_the_known_files`, regla `fs-en-los-bordes`; lista `EDGE_FILES_ON_THE_DISK` que solo baja | check, CI | línea base (16 archivos) |
 | Función de más de 150 líneas | lint | `function_length.rs` | check, CI | activo |
 | `unwrap`, `expect`, `panic!` o `unreachable!` fuera de las pruebas | lint | clippy `deny` en los tres crates | check, CI | activo |
+| **Error tragado**: `let _ =` sobre un `Result`, `.ok()` descartado o `map_err(|_| …)` que pierde la causa (clase `fia/error-tragado`, retro 15/12) | lint | clippy `let_underscore_must_use`, `unused_result_ok` y `map_err_ignore` en el mismo pase de clippy, solo código de producción, conteo por crate y lint en `tools/fabrica/error-tragado.baseline`, regla `error-tragado`; un descarte a propósito lleva `#[expect(…, reason = "…")]` | check, CI | línea base (127) |
 | Error de corrección | lint | `cargo clippy … -D clippy::correctness` | check, CI | activo |
 | Avisos de clippy en general | lint | `clippy::all` en `crates/` (sin `vendor/rune`), conteo en `tools/fabrica/clippy-all.baseline` que solo puede bajar | check -Completo, CI | línea base (18) |
 | Formato | lint | `cargo fmt -p redes-core -p redes-cli -p redes-app --check` | pre-push, check, CI | activo |
@@ -67,12 +69,26 @@ ninguna quedó en el árbol ni en un commit.
 | `canal-unico-de-cambios` | segunda llamada a `api::guardar(` en `redes-cli/src/main.rs` | `canal`: `the_cli_writes_a_project_in_one_place` | `left: 2  right: 1` (`main.rs:845` y la sembrada) |
 | `claves-de-familia-en-tabla` | `"saneamiento.pozo"` literal en `redes-cli/src/svg.rs` | `family_keys`: `a_family_key_is_written_only_in_the_family_table` | `redes-cli/src\svg.rs:66: saneamiento.pozo` |
 | manifiesto desde el núcleo (C4, 2026-12-15) | el código de antes de C4: `manifest.insertar`/`retain`/`guardar` en `hornear.rs` y `bib.insertar`/`bib.guardar` en `main.rs` | `manifiesto_bajo_cerrojo`: `ca13_the_cli_never_writes_a_manifest` | `the CLI writes a manifest: ["…hornear.rs:479", …, "…main.rs:963"]` |
+| `error-tragado` (retro 15/12) | `let _ = std::fs::remove_file("x");` en `redes-cli/src/main.rs` | `check.ps1 -Crates redes-cli`, paso clippy | `redes-cli clippy::let_underscore_must_use subió de 38 a 39: trata el error o propágalo con contexto …` |
+| `fs-en-los-bordes` (retro 15/12) | `std::fs::write` en `redes-cli/src/cantidades.rs` | `io_ports`: `the_cli_and_the_app_reach_the_disk_only_from_the_known_files` | `new disk access in the CLI or the app: … ["redes-cli/src/cantidades.rs"]` |
 | `function_length` | función de 151 sentencias en `redes-cli/src/svg.rs` | `function_length`: `no_function_exceeds_the_limit` | `redes-cli/src/svg.rs: seeded_long_function (153 lines)` |
 
 Hueco encontrado al sembrar: `module_layers`, `io_ports`, `function_length` y `family_keys` dejan de
 leer un archivo en su `#[cfg(test)] mod` final; código de producción escrito **después** de ese módulo no
 lo ven (la primera siembra en `geom.rs` pasó por eso). Pendiente: que las guardias salten solo el
 bloque del módulo de pruebas, no el resto del archivo.
+
+## Retro del 15/12: clases repetidas
+Tras C1–C6. Cada clase que `hallazgos.py repetidas` daba sin regla tiene aquí su regla o su razón.
+
+| Clase | Hallazgos | Decisión |
+|---|---|---|
+| `fia/error-tragado` | FIA-01, FIA-04, FIA-07–10, UX-02, UX-07 de la auditoría | regla `error-tragado` (lint). Lo ya escrito queda en la línea base y lo arregla la épica 14 |
+| `arq/import-prohibido` | ARQ-04, ARQ-06, ARQ-07 | regla `fs-en-los-bordes` (ARQ-04). ARQ-06 necesita un ADR de capas y ARQ-07 es configuración: van en la épica 14 |
+| `ux/estado-faltante` | UX-03, UX-04, UX-05, UX-08, UX-09, UX-12 y las de C4/C5 | texto: el estado vacío, de error o de lista cortada depende de lo que significa la pantalla, y ninguna herramienta lo decide. La spec que toca la app lista sus estados (carga, vacío, error, cortado) como criterios, cada uno con su captura `--snap` (REVIEW.md) |
+| `pru/criterio-sin-test` | PRU-05, PRU-06, PRU-08, PRU-09 | los cuatro son pruebas que faltan desde antes de la fábrica y son tickets de la épica 14. Los de C3–C5 (PRU-02, PRU-04, PRU-11, PRU-12) los encontró la revisión y se cerraron con su prueba antes de aprobar: ahí la red funcionó. Sin regla nueva |
+| `ren/sin-medicion` | REN-01, REN-03, REN-06, REN-07 | son caminos calientes sin fase en el banco, no frases sin cifra (eso ya lo frena `documentos.py mediciones`). Cada arreglo de la épica 14 añade su fase al banco. Sin regla nueva |
+| `dat/proyecto-danado` | DAT-13 y las abiertas de C4/C5 (copias, caché y rescate junto al `.redes`) | las propiedades de las filas «Proyecto dañado» siguen activas. Lo que se repite es un archivo junto al `.redes` que se acepta sin comprobar largo, huella ni identidad: la épica 14 lo resuelve con un solo dueño de esos archivos (necesita ADR), que es el nivel arquitectura |
 
 ## Compuerta
 Dos niveles (decisión del 14/12), en `scripts/check.ps1` (pendiente de escribir y probar):

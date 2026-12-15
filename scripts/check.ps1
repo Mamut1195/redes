@@ -125,14 +125,63 @@ function Invoke-Fmt {
 
 # `-W clippy::all` is clippy's default level made explicit; the same arguments in both modes keep
 # clippy's cache valid between them. JSON lets the full check count the warnings.
+# The swallowed-error lints (rule `error-tragado`, docs/fabrica/determinismo.md) ride in the same run
+# and are counted apart, against their own baseline.
+$swallowedErrorLints = @("clippy::let_underscore_must_use", "clippy::unused_result_ok", "clippy::map_err_ignore")
+$swallowedErrorsBaselineFile = Join-Path $root "tools/fabrica/error-tragado.baseline"
+$clippyLintArgs = @("--", "-W", "clippy::all", "-D", "clippy::correctness") +
+    @($swallowedErrorLints | ForEach-Object { "-W"; $_ })
+
+function Read-CompilerMessages([string[]]$cargoArgs) {
+    return @(& cargo @cargoArgs | ForEach-Object {
+            if ($_ -like '{"reason":"compiler-message"*') { $_ | ConvertFrom-Json } })
+}
+
+# Production code only (cargo's default targets, lib and bins: the same targets were just checked with the same arguments,
+# so cargo replays them from its cache): a test may drop the result of its own cleanup.
+function Test-SwallowedErrors([string[]]$names) {
+    $records = Read-CompilerMessages (@("clippy") + (Get-PackageArgs $names) + @("--message-format=json") + $clippyLintArgs)
+    if ($LASTEXITCODE -ne 0) { Write-Host "  clippy de producción salió con $LASTEXITCODE" -ForegroundColor Red; return }
+    $counts = @{}
+    $records | Where-Object { $swallowedErrorLints -contains $_.message.code.code } | ForEach-Object {
+        $span = @($_.message.spans | Where-Object { $_.is_primary })[0]
+        # package_id: `path+file:///…/crates/redes-app#0.1.0`, or `…/dir#name@0.1.0` when they differ.
+        $package = if ($_.package_id -match '/([^/#]+)#(?:([^@]+)@)?') { if ($Matches[2]) { $Matches[2] } else { $Matches[1] } } else { ($_.package_id -split ' ')[0] }
+        "{0} {1}|{2}|{3}|{4}" -f $package, $_.message.code.code, ("$($span.file_name)" -replace "\\", "/"), $span.line_start, $span.column_start
+    } | Sort-Object -Unique | ForEach-Object {
+        $key = ($_ -split "\|")[0]
+        $counts[$key] = 1 + $(if ($counts.ContainsKey($key)) { $counts[$key] } else { 0 })
+    }
+    $baseline = @{}
+    Get-Content -LiteralPath $swallowedErrorsBaselineFile -Encoding UTF8 | Where-Object { $_ -match '^(\S+ \S+) (\d+)$' } |
+        ForEach-Object { $baseline[$Matches[1]] = [int]$Matches[2] }
+    $failed = $false
+    foreach ($name in $names) {
+        foreach ($lint in $swallowedErrorLints) {
+            $key = "$name $lint"
+            $now = if ($counts.ContainsKey($key)) { $counts[$key] } else { 0 }
+            $allowed = if ($baseline.ContainsKey($key)) { $baseline[$key] } else { 0 }
+            if ($now -gt $allowed) {
+                Write-Host "  $key subió de $allowed a ${now}: trata el error o propágalo con contexto (RedesError::io_at, map_err con la causa); si descartarlo es lo correcto, dilo con #[expect($lint, reason = ""por qué se descarta"")]" -ForegroundColor Red
+                $failed = $true
+            } elseif ($now -lt $allowed) {
+                Write-Host "  $key bajó de $allowed a ${now}: baja el número en tools/fabrica/error-tragado.baseline" -ForegroundColor Yellow
+            }
+        }
+    }
+    $global:LASTEXITCODE = if ($failed) { 1 } else { 0 }
+}
+
 function Invoke-Clippy([string[]]$names, [switch]$CountWarnings) {
-    $clippyArgs = @("clippy") + (Get-PackageArgs $names) + @("--all-targets", "--message-format=json",
-        "--", "-W", "clippy::all", "-D", "clippy::correctness")
-    $messages = @(& cargo @clippyArgs | ForEach-Object {
-            if ($_ -like '{"reason":"compiler-message"*') { ($_ | ConvertFrom-Json).message } })
+    $records = Read-CompilerMessages (@("clippy") + (Get-PackageArgs $names) + @("--all-targets", "--message-format=json") + $clippyLintArgs)
     $code = $LASTEXITCODE
+    $messages = @($records | ForEach-Object { $_.message } | Where-Object { $swallowedErrorLints -notcontains $_.code.code })
     $errors = @($messages | Where-Object { $_.level -eq "error" })
     foreach ($e in $errors) { Write-Host $e.rendered }
+    if ($code -eq 0) {
+        Test-SwallowedErrors $names
+        if ($LASTEXITCODE -ne 0) { return }
+    }
     # Counted once per span (lib and test targets repeat them) and only in crates/: vendor/rune is a
     # path dependency, so cargo reports its warnings too, but it is not edited here.
     $warnings = @($messages | Where-Object { $_.level -eq "warning" } | ForEach-Object {
