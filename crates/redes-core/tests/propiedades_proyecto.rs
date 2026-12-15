@@ -909,3 +909,97 @@ fn assigning_a_model_from_a_library_outside_the_folder_is_refused() {
         assert_eq!(q.biblioteca, p.biblioteca, "{outside}: the project changed");
     }
 }
+
+/// The copy folder of the pinned element of these tests, and its fingerprint.
+const PINNED_FINGERPRINT: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const PINNED_FOLDER: &str = "biblioteca/elementos/0123456789abcdef";
+
+/// The demo saved at `path` with one pinned element whose tree cites `files` (path, bytes as the
+/// `.redes` declares them); the copies themselves are written by the caller.
+fn with_pinned_files(storage: &MemoryStorage, path: &Path, files: &[(&str, &[u8])]) {
+    use redes_core::api::Storage;
+    guardar_en(storage, &demo(), path).expect("the demo saves");
+    let mut saved: serde_json::Value =
+        serde_json::from_str(&storage.read_to_string(path).unwrap()).unwrap();
+    let archivos: Vec<serde_json::Value> = files
+        .iter()
+        .map(|(ruta, bytes)| {
+            serde_json::json!({
+                "ruta": ruta,
+                "bytes": bytes.len(),
+                "blake3": blake3::hash(bytes).to_hex().to_string(),
+            })
+        })
+        .collect();
+    let mut pinned = pinned_with_model(&format!("{PINNED_FOLDER}/modelo.glb"));
+    pinned["arbol"] = serde_json::json!([{
+        "referencia": "oficial/valvulas/v@1.0",
+        "nivel": 0,
+        "huella": PINNED_FINGERPRINT,
+        "archivos": archivos,
+    }]);
+    saved["elementos"] = serde_json::json!({ "oficial/valvulas/v@1.0": pinned });
+    storage.write(path, saved.to_string().as_bytes()).unwrap();
+}
+
+/// Audit SEG-04: a pinned file's path outside its element's copy folder does not open, so a save
+/// into another folder never writes where the `.redes` says.
+#[test]
+fn a_pinned_copy_path_outside_its_copy_folder_does_not_open() {
+    let storage = MemoryStorage::new();
+    let path = Path::new("obra/proyecto.redes");
+    let manifest = format!("{PINNED_FOLDER}/elemento.json");
+    with_pinned_files(&storage, path, &[(&manifest, b"{}")]);
+    abrir_de(&storage, path).expect("a copy inside its folder opens");
+
+    let other_folder = "biblioteca/elementos/ffffffffffffffff/elemento.json".to_string();
+    let climbing = format!("{PINNED_FOLDER}/../../../../fuera.json");
+    let outside: Vec<String> = PATHS_THAT_LEAVE
+        .iter()
+        .map(|s| s.to_string())
+        .chain([other_folder, climbing])
+        .collect();
+    for ruta in &outside {
+        with_pinned_files(&storage, path, &[(ruta, b"{}")]);
+        let Err(e) = abrir_de(&storage, path) else {
+            panic!("ruta = {ruta}: the project opened");
+        };
+        assert_eq!(e.code().as_str(), "E_PROJ_RUTA_FUERA", "{ruta}: {e}");
+    }
+}
+
+/// Audit DAT-05: a pinned element's copy beside the project with its size but other bytes is
+/// damaged: the project does not open drawing it as the pinned one; and a save into another
+/// folder does not copy a file changed after opening.
+#[test]
+fn a_pinned_copy_with_other_bytes_is_refused() {
+    use redes_core::api::Storage;
+    let storage = MemoryStorage::new();
+    let path = Path::new("obra/proyecto.redes");
+    let model = format!("{PINNED_FOLDER}/modelo.glb");
+    let good: &[u8] = b"glTF modelo fijado";
+    let same_size: &[u8] = b"glTF modelo CAMBIA";
+    assert_eq!(good.len(), same_size.len());
+    with_pinned_files(&storage, path, &[(&model, good)]);
+    let copy = Path::new("obra").join(&model);
+
+    storage.write(&copy, same_size).unwrap();
+    let Err(e) = abrir_de(&storage, path) else {
+        panic!("a damaged copy opened");
+    };
+    assert_eq!(e.code().as_str(), "E_PROJ_COPIA_DANADA", "{e}");
+    assert!(e.to_string().contains(&model), "names the copy: {e}");
+
+    storage.write(&copy, good).unwrap();
+    let opened = abrir_de(&storage, path).expect("the right copy opens");
+    storage.write(&copy, same_size).unwrap();
+    let elsewhere = Path::new("otra/proyecto.redes");
+    let Err(e) = guardar_en(&storage, &opened, elsewhere) else {
+        panic!("a copy changed after opening was saved elsewhere");
+    };
+    assert_eq!(e.code().as_str(), "E_PROJ_COPIA_DANADA", "{e}");
+    assert!(
+        !storage.exists(&Path::new("otra").join(&model)),
+        "the changed copy was written"
+    );
+}

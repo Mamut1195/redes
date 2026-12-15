@@ -58,14 +58,19 @@ pub fn save_in(storage: &dyn Storage, p: &Project, path: &Path) -> Result<(), Re
 
 /// Writes the copy of every pinned library element beside the project (F25-05, docs/28 §6.3): the
 /// bytes the import read, or, for a project opened from another folder, the copy found there. A
-/// file already in place with its size is left alone: a published version never changes, and
-/// its copy is named by its fingerprint.
+/// file already in place with its size and fingerprint is left alone: a published version never
+/// changes, and its copy is named by its fingerprint. Only the pinned bytes are written: a copy
+/// changed since the project opened is refused, not spread (audit SEG-04, DAT-05).
 fn store_element_copies(storage: &dyn Storage, path: &Path, p: &Project) -> Result<(), RedesError> {
     let folder = crate::storage::folder_of(path);
     for pinned in p.elementos.values() {
         for file in pinned.tree.iter().flat_map(|e| &e.files) {
             let target = folder.join(&file.path);
-            if storage.len(&target).is_ok_and(|len| len == file.bytes) {
+            if storage.len(&target).is_ok_and(|len| len == file.bytes)
+                && storage
+                    .read(&target)
+                    .is_ok_and(|b| is_pinned_copy(&b, file))
+            {
                 continue;
             }
             let bytes = match pinned.copies.pending.get(&file.path) {
@@ -77,6 +82,9 @@ fn store_element_copies(storage: &dyn Storage, path: &Path, p: &Project) -> Resu
                     _ => continue,
                 },
             };
+            if !is_pinned_copy(&bytes, file) {
+                return Err(damaged_copy(file));
+            }
             storage
                 .write(&target, &bytes)
                 .map_err(|e| RedesError::io(&e))?;
@@ -450,6 +458,7 @@ pub fn load_from(storage: &dyn Storage, path: &Path) -> Result<Project, RedesErr
     if let Some(photo) = p.ortofoto.as_mut() {
         photo.open_beside(storage, path);
     }
+    check_element_copies(storage, path, &p)?;
     note_element_copies(&mut p, path);
     // Tampoco los de búsqueda del proyecto (F14-01).
     p.reindexar();
@@ -556,6 +565,62 @@ fn validate_paths(p: &Project) -> Result<(), RedesError> {
     for (reference, pinned) in &p.elementos {
         if let Some(model) = &pinned.model {
             confined(&format!("elementos[{reference}].modelo"), model)?;
+        }
+        // A copy lives in its element's copy folder, the one a save into another folder writes
+        // it to (audit SEG-04).
+        for element in &pinned.tree {
+            let folder = format!(
+                "{}/",
+                crate::pinned_element::copy_folder(&element.fingerprint)
+            );
+            for file in &element.files {
+                let field = format!(
+                    "elementos[{reference}].arbol[{}].archivos",
+                    element.reference
+                );
+                confined(&field, &file.path)?;
+                if !file.path.starts_with(&folder) {
+                    return Err(redes_err!(
+                        ProjectPathOutside,
+                        "{field} «{}»: no está en la carpeta de su copia ({folder})",
+                        file.path
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Whether `bytes` are the pinned file `file`: its size and its BLAKE3 (audit DAT-05).
+fn is_pinned_copy(bytes: &[u8], file: &crate::pinned_element::PinnedFile) -> bool {
+    bytes.len() as u64 == file.bytes && blake3::hash(bytes).to_hex().as_str() == file.blake3
+}
+
+fn damaged_copy(file: &crate::pinned_element::PinnedFile) -> RedesError {
+    redes_err!(
+        ProjectCopyDamaged,
+        "la copia {} no tiene el tamaño ({} bytes) ni la huella BLAKE3 que cita el .redes; vuelva a importar el plan",
+        file.path,
+        file.bytes
+    )
+}
+
+/// Every pinned copy beside the opened project is the one pinned (audit DAT-05): a copy changed
+/// with its size is not drawn as the pinned element. A missing copy is left as before.
+fn check_element_copies(storage: &dyn Storage, path: &Path, p: &Project) -> Result<(), RedesError> {
+    let folder = crate::storage::folder_of(path);
+    for file in p
+        .elementos
+        .values()
+        .flat_map(|pinned| &pinned.tree)
+        .flat_map(|e| &e.files)
+    {
+        let Ok(copy) = storage.read(&folder.join(&file.path)) else {
+            continue;
+        };
+        if !is_pinned_copy(&copy, file) {
+            return Err(damaged_copy(file));
         }
     }
     Ok(())

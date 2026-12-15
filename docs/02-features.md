@@ -349,7 +349,7 @@ El código de salida va entre paréntesis; todos los `W_*` salen con 0 (`ok:true
 |---|---|
 | Argumentos (2) | `E_ARG_MISSING`, `E_ARG_INVALID` |
 | Proyecto (4) | `E_PROJ_NOT_FOUND`, `E_PROJ_SCHEMA` (no es `redes.project/10`), `E_STATE_NOT_FOUND` |
-| Rutas del proyecto (1) | `E_PROJ_RUTA_FUERA` (una ruta del `.redes` o de su `biblioteca.json` vacía, absoluta, con unidad, UNC o con `..`: no se abre, no se lee ni se registra; auditoría SEG-02) |
+| Rutas del proyecto (1) | `E_PROJ_RUTA_FUERA` (una ruta del `.redes` o de su `biblioteca.json` vacía, absoluta, con unidad, UNC o con `..`: no se abre, no se lee ni se registra; una copia fijada fuera de la carpeta de su copia, SEG-02, SEG-04), `E_PROJ_COPIA_DANADA` (una copia de un elemento fijado con otro tamaño o huella BLAKE3: no se abre ni se copia a otra carpeta; DAT-05) |
 | Estado de la revisión (3) | `E_STATE_CRS_DISTINTO`, `E_STATE_DUPLICATE_NAME`, `E_STATE_DUPLICATE_ID`, `E_STATE_TRAMO_SIN_EXTREMO`, `E_STATE_PENDING`, `E_STATE_OBSERVED`, `E_STATE_REFERENCED`, `E_STATE_OBS_ABIERTAS`, `E_STATE_OBS_CERRADA`, `E_STATE_BAJAS_CON_REVISION` |
 | Topología y topografía (3) | `E_TOPO_ORPHAN_LINK`, `E_TOPO_SELF_LOOP`, `E_TOPO_NO_CONSECUTIVO`, `E_TOPO_SIN_RUTA`, `E_TOPO_COTA`, `E_TOPO_PUNTO`, `E_TOPO_COINCIDENTES`, `E_TOPO_REFERENCIA`, `E_TOPO_GEOMETRIA`, `E_TOPO_MALLA`, `E_TOPO_GRANDE`, `E_TOPO_VACIA` |
 | Formato y archivos (7) | `E_FMT_PARSE`, `E_FMT_UNSUPPORTED`, `E_FMT_VERSION`, `E_FMT_CAMPO`, `E_FMT_NOT_REDES`, `E_IO_NOT_FOUND`, `E_IO_PERMISSION`, `E_IO_FALLO`, `E_IO_BLOQUEADO`, `E_IO_TOO_LARGE` |

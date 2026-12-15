@@ -8626,6 +8626,42 @@ $mutaciones = @(
         Prueba = "a_sheets_index_naming_a_file_that_is_not_a_markdown_inside_is_refused"
         Que = "leer un índice de fichas que nombra un .bat o un archivo fuera de su carpeta (auditoria SEG-06)"
     }
+    @{
+        Nombre = "abrir-copia-fijada-fuera-de-su-carpeta"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'if !file\.path\.starts_with\(&folder\) \{'
+        Reemplazo = 'if false {'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_pinned_copy_path_outside_its_copy_folder_does_not_open"
+        Que = "abrir un .redes cuya copia fijada está en la carpeta de otro elemento (auditoria SEG-04)"
+    }
+    @{
+        Nombre = "abrir-copia-fijada-sube"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'confined\(&field, &file\.path\)\?;'
+        Reemplazo = 'let _ = &field;'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_pinned_copy_path_outside_its_copy_folder_does_not_open"
+        Que = "abrir un .redes cuya copia fijada sube con .. desde la carpeta de su copia (auditoria SEG-04)"
+    }
+    @{
+        Nombre = "abrir-copia-fijada-danada"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'if !is_pinned_copy\(&copy, file\) \{'
+        Reemplazo = 'if false {'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_pinned_copy_with_other_bytes_is_refused"
+        Que = "abrir un .redes cuya copia fijada tiene su tamaño y otros bytes (auditoria DAT-05)"
+    }
+    @{
+        Nombre = "guardar-copia-fijada-cambiada"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'if !is_pinned_copy\(&bytes, file\) \{'
+        Reemplazo = 'if false {'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_pinned_copy_with_other_bytes_is_refused"
+        Que = "guardar en otra carpeta una copia fijada cambiada después de abrir (auditoria SEG-04, DAT-05)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red
