@@ -1,7 +1,7 @@
 # Spec: Cerrar la app sin perder la revisión
 
-Estado: borrador
-Épica: P1 de la [auditoría de adopción](../../audits/2026-12-15-adopcion/auditoria.md), cambio C5
+Estado: entregada
+Épica: P1 de la [auditoría de adopción](../../../audits/2026-12-15-adopcion/auditoria.md), cambio C5
 (hallazgos UX-01, UX-10, FIA-06).
 
 ## Problema

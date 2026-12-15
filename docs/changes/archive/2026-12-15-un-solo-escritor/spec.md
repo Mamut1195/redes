@@ -1,7 +1,7 @@
 # Spec: Un solo escritor por `.redes` y manifiesto de la biblioteca bajo cerrojo
 
-Estado: borrador
-Épica: P1 de la [auditoría de adopción](../../audits/2026-12-15-adopcion/auditoria.md), cambio C4
+Estado: entregada
+Épica: P1 de la [auditoría de adopción](../../../audits/2026-12-15-adopcion/auditoria.md), cambio C4
 (hallazgos DAT-01, ARQ-03).
 
 ## Problema

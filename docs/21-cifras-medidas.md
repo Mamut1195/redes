@@ -1362,7 +1362,7 @@ mide el recorrido de los objetos; con `datos`, el coste es lineal en su número 
 
 `cargo test --release -p redes-core --test banco banco_rescate -- --ignored --nocapture` (15/12/2026,
 portátil de desarrollo, NVMe; salida en
-`docs/changes/2026-12-15-cerrar-sin-perder/evidencia/07-banco-rescate.txt`). Red sintética de
+`docs/changes/archive/2026-12-15-cerrar-sin-perder/evidencia/07-banco-rescate.txt`). Red sintética de
 50 000 tramos sin archivos de terreno nuevos; mediana de 7 de cada uno.
 
 | Operación | Mediana |

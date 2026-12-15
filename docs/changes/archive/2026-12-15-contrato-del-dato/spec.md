@@ -1,7 +1,7 @@
 # Spec: Contrato del `dato`: sin unidad o sin fuente no entra
 
-Estado: borrador
-Épica: P1 de la [auditoría de adopción](../../audits/2026-12-15-adopcion/auditoria.md), cambio C3
+Estado: entregada
+Épica: P1 de la [auditoría de adopción](../../../audits/2026-12-15-adopcion/auditoria.md), cambio C3
 (hallazgos ING-03, ING-04, ING-07).
 
 ## Problema

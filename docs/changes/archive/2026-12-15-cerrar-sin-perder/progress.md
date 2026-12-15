@@ -1,8 +1,8 @@
 # Progreso: Cerrar la app sin perder la revisión
 
 Rama de integración: `auditoria/p1` (C4 ya construido y revisado en ella; tickets en serie en este checkout, una compilación a la vez)
-Estación actual: revisado (APROBADO)
-Siguiente paso: entregar junto con C3 · lanza: Jonnathan (/entregar) · puerta pendiente: 3
+Estación actual: entregado el 15/12 (puerta 3 aceptada; fusión local en main)
+Siguiente paso: ninguno; sigue la épica 14 del ROADMAP (C7–C15) · lanza: agente · puerta pendiente: 1
 Ronda de revisión: 2
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.

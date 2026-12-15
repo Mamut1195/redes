@@ -19,6 +19,8 @@ con su carpeta en `docs/changes/`.
 | 10 | F25 Biblioteca jerárquica (D127–D143) | Biblioteca con capas y versiones | en curso: hechos F25-01…05 y F25-12; faltan F25-06, F25-07 y F25-21 para la v1 | anterior a la fábrica |
 | 11 | F22 Idiomas: inglés y portugués (D54) | Usuarios de otros países | pendiente | — |
 | 12 | F16 Release v1, con la prueba final F16-14 | Métrica de éxito de la v1 | pendiente | — |
+| 13 | Auditoría de adopción, P1: C1–C6 (datos, seguridad, ingesta, contrato del `dato`, un solo escritor, cerrar sin perder) | Bloqueantes de la [auditoría](../audits/2026-12-15-adopcion/auditoria.md) | entregada el 15/12 (D146–D148 ratificadas) | `docs/changes/archive/2026-12-15-contrato-del-dato`, `…-un-solo-escritor`, `…-cerrar-sin-perder` |
+| 14 | Auditoría de adopción, P2 y P3: C7–C15 | Observaciones de la auditoría | pendiente. Criterio: A47 (salir de un rechazo `E_PROJ_CAMBIO_EN_DISCO` sin cerrar la ventana) entra como cambio pequeño; observaciones abiertas del registro (SEG-09, UX-12, DAT-13, ING-09, C4-R1, C5-R1, C6-R2) | — |
 
 Orden: un frente cerrado antes de abrir el siguiente, salvo F23, F24 y F25, que corren en paralelo
 en archivos distintos (docs/18). Los frentes transversales (ordenar código, rendimiento,
