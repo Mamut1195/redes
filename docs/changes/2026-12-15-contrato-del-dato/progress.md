@@ -1,8 +1,8 @@
 # Progreso: Contrato del `dato`: sin unidad o sin fuente no entra
 
 Rama de integración: `auditoria/p1` (tickets en serie en este checkout, sin worktrees: una compilación a la vez en esta máquina)
-Estación actual: construir
-Siguiente paso: construir (ticket 05) · lanza: agente · puerta pendiente: ninguna
+Estación actual: construido
+Siguiente paso: revisar sobre auditoria/p1 (commits C3-01…C3-05) · lanza: agente · puerta pendiente: 3
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -15,8 +15,8 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 01 | construido | auditoria/p1 | fca4878 |
 | 02 | construido | auditoria/p1 | aa921be |
 | 03 | construido | auditoria/p1 | d3ae26e |
-| 04 | construido | auditoria/p1 | (este commit) |
-| 05 | listo | — | — |
+| 04 | construido | auditoria/p1 | a4787da |
+| 05 | construido | auditoria/p1 | (este commit) |
 
 ## Notas
 - Spec aprobada por Jonnathan el 15/12 (puerta 1). D146 se registra en docs/22 con el commit de 01.
@@ -67,3 +67,11 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   cambios; el rojo es la referencia del plan, que no decía la regla (evidencia/t04-rojo.txt). La prueba también
   siembra un ejemplo incompleto y lo detecta, e importa en seco los planes enteros de la skill. Mutaciones
   skill-sin-regla-del-dato y skill-ejemplo-sin-fuente: 2/2 detectadas.
+- 05: prueba de feature `contrato_dato.rs::feature_contrato_dato_no_number_enters_or_leaves_without_its_unit`
+  (CA-01, CA-06, CA-07, CA-09 de punta a punta por la CLI) y demo `demos/contrato-dato.tape`, cuyos pasos se
+  probaron a mano antes de grabar. `regresion.py diff --base eb85d25` (el commit anterior a C3): sin regresión
+  escondida. Contra `main` marca `canal.rs` y el `#[ignore]` de `banco.rs`, que son de C4 (07e61a9, 49fbbe5),
+  no de C3. Pasada de mutación del bloque: las 17 mutaciones de C3 detectadas. docs/02, docs/18 y docs/23 al día.
+- Pendiente fuera de C3: el lint de documentos de `check` falla en
+  `docs/changes/2026-12-15-un-solo-escritor/verify.md` (líneas 27 y 58, cifras sin evidencia), del revisor de C4.
+  Todos los check de C3 corrieron con ese único filtro.

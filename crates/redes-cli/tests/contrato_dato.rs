@@ -642,3 +642,88 @@ fn ca_12_no_example_of_the_ingest_skill_brings_an_incomplete_dato_and_its_plans_
         assert_eq!(code, 0, "{name}: {j}");
     }
 }
+
+/// Feature `contrato-dato` (D146, change C3), end to end through the CLI: a plan whose `caudal`
+/// has no source is refused naming the object and the key and the project does not change
+/// (CA-01); corrected, it enters with each unit and source (CA-06); the GeoJSON gives the tank's
+/// `diametro` with its unit (CA-07); the IFC dry run warns the stage it cannot read (CA-09).
+#[test]
+fn feature_contrato_dato_no_number_enters_or_leaves_without_its_unit() {
+    let dir = scratch_dir("feature-contrato-dato");
+    new_project(&dir);
+    let tank = |caudal: &str| {
+        plan(&[format!(
+            r#"{{ "tipo": "nodo", "codigo": "TQ-1", "familia": "agua.tanque", "e": 758010.0,
+  "n": 9797010.0, "cota": 2498.4, "cota_terreno": 2500.1,
+  "attrs": {{ "diametro": 12000, "etapa": 3.5 }}, "datos": {{ "caudal": {caudal} }} }}"#
+        )])
+    };
+    let before = std::fs::read(dir.join("p.redes")).unwrap();
+    let (code, j) = import(
+        &dir,
+        "plan.json",
+        &tank(r#"{ "valor": 12.5, "unidad": "L/s" }"#),
+        false,
+    );
+    let message = refusal(code, &j);
+    assert!(
+        message.contains("nodo TQ-1: datos.caudal: falta «fuente»"),
+        "{message}"
+    );
+    assert_eq!(std::fs::read(dir.join("p.redes")).unwrap(), before);
+
+    let (code, j) = import(
+        &dir,
+        "plan.json",
+        &tank(r#"{ "valor": 12.5, "unidad": "L/s", "fuente": "WaterGEMS (red.wtg)" }"#),
+        false,
+    );
+    assert_eq!(code, 0, "{j}");
+    let caudal = &saved(&dir)["nodes"][0]["datos"]["caudal"];
+    assert_eq!(caudal["unidad"], "L/s");
+    assert_eq!(caudal["fuente"], "WaterGEMS (red.wtg)");
+
+    let (code, j) = run(
+        &[
+            "-p",
+            "p.redes",
+            "exportar",
+            "geojson",
+            "--salida",
+            "red.geojson",
+        ],
+        &dir,
+    );
+    assert_eq!(code, 0, "{j}");
+    let geojson: Value =
+        serde_json::from_slice(&std::fs::read(dir.join("red.geojson")).unwrap()).unwrap();
+    assert_eq!(
+        geojson["features"][0]["properties"]["diametro"],
+        serde_json::json!({ "valor": 12000, "unidad": "mm" })
+    );
+
+    let (code, j) = run(
+        &[
+            "--dry-run",
+            "-p",
+            "p.redes",
+            "exportar",
+            "ifc",
+            "--salida",
+            "x.ifc",
+            "--blender",
+            "Z:/no-blender-here/blender.exe",
+        ],
+        &dir,
+    );
+    assert_eq!(code, 0, "{j}");
+    let warned = j["diagnostics"].as_array().unwrap().iter().any(|d| {
+        d["code"] == "W_IFC_ETAPA_ILEGIBLE"
+            && d["message"].as_str().unwrap_or_default().contains("TQ-1")
+    });
+    assert!(warned, "{j}");
+    assert_eq!(
+        j["data"]["resumen"]["etapa_ilegible"][0],
+        serde_json::json!({ "clase": "nodo", "codigo": "TQ-1", "valor": "3.5" })
+    );
+}
