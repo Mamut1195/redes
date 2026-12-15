@@ -777,3 +777,135 @@ fn a_photo_hash_that_is_not_hex_opens_without_the_photo() {
         );
     }
 }
+
+/// Paths a hostile `.redes` or `biblioteca.json` could write to leave the project's folder: a
+/// drive, an absolute path, a UNC share (on Windows, opening one hands over the user's NTLM hash)
+/// and a climb with `..`.
+const PATHS_THAT_LEAVE: [&str; 5] = [
+    "C:/Windows/win.ini",
+    "/etc/biblioteca.json",
+    "\\\\servidor\\recurso\\biblioteca.json",
+    "//servidor/recurso/biblioteca.json",
+    "../fuera/biblioteca.json",
+];
+
+/// A pinned element as the `.redes` writes it, with the model at `model`.
+fn pinned_with_model(model: &str) -> serde_json::Value {
+    serde_json::json!({
+        "nombre": "valvula",
+        "nivel": 0,
+        "licencia": "MIT",
+        "autor": "prueba",
+        "modelo": model,
+        "ficha": { "material": "acero", "unidad_conteo": "u", "se_cuenta": true },
+        "arbol": []
+    })
+}
+
+/// Audit SEG-02: a `.redes` whose library manifest or pinned model is named by a path that leaves
+/// its folder does not open: nothing is read from wherever the file says.
+#[test]
+fn a_project_path_that_leaves_its_folder_does_not_open() {
+    use redes_core::api::Storage;
+    let p = demo();
+    let path = Path::new("obra/proyecto.redes");
+    let storage = MemoryStorage::new();
+    guardar_en(&storage, &p, path).expect("the demo saves");
+    let saved: serde_json::Value =
+        serde_json::from_str(&storage.read_to_string(path).unwrap()).unwrap();
+
+    let mut inside = saved.clone();
+    inside["biblioteca"] = serde_json::json!("modelos/biblioteca.json");
+    inside["elementos"] = serde_json::json!({
+        "oficial/valvulas/v@1.0": pinned_with_model("biblioteca/elementos/0123/modelo.glb")
+    });
+    storage.write(path, inside.to_string().as_bytes()).unwrap();
+    abrir_de(&storage, path).expect("paths inside the folder open");
+
+    for outside in PATHS_THAT_LEAVE {
+        let mut library = saved.clone();
+        library["biblioteca"] = serde_json::json!(outside);
+        let mut model = saved.clone();
+        model["elementos"] =
+            serde_json::json!({ "oficial/valvulas/v@1.0": pinned_with_model(outside) });
+        for (what, damaged) in [("biblioteca", library), ("modelo", model)] {
+            storage.write(path, damaged.to_string().as_bytes()).unwrap();
+            let Err(e) = abrir_de(&storage, path) else {
+                panic!("{what} = {outside}: the project opened");
+            };
+            assert_eq!(
+                e.code().as_str(),
+                "E_PROJ_RUTA_FUERA",
+                "{what} = {outside}: {e}"
+            );
+            assert!(e.to_string().contains(what), "{what}: names the field: {e}");
+        }
+    }
+}
+
+/// A project library manifest with one piece, `pozo`, whose file is `archivo`.
+fn manifest_with_piece(archivo: &str) -> String {
+    serde_json::json!({
+        "schema": "redes.biblioteca.proyecto/1",
+        "piezas": [{
+            "id": "pozo",
+            "familia": "saneamiento.pozo",
+            "subtipo": "inspeccion",
+            "archivo": archivo,
+            "escala": 1.0,
+            "triangulos": 12,
+            "dimensiones_m": [1.0, 1.0, 1.0],
+            "bytes": 100
+        }]
+    })
+    .to_string()
+}
+
+/// Audit SEG-02: a `biblioteca.json` whose piece file leaves the manifest's folder is refused
+/// when read, so no view nor export reads it.
+#[test]
+fn a_library_piece_path_that_leaves_its_folder_is_refused() {
+    use redes_core::api::biblioteca::Biblioteca;
+    Biblioteca::from_text(&manifest_with_piece("biblioteca/pozo.glb"))
+        .expect("a piece inside the folder is read");
+    for outside in PATHS_THAT_LEAVE {
+        let Err(e) = Biblioteca::from_text(&manifest_with_piece(outside)) else {
+            panic!("archivo = {outside}: the manifest was read");
+        };
+        assert_eq!(e.code().as_str(), "E_PROJ_RUTA_FUERA", "{outside}: {e}");
+    }
+}
+
+/// Audit SEG-02: the channel does not record a library the project would refuse to open with.
+#[test]
+fn assigning_a_model_from_a_library_outside_the_folder_is_refused() {
+    use redes_core::api::FuentesMemoria;
+    let p = demo();
+    let code = p
+        .nodes
+        .iter()
+        .find(|n| !n.deleted && n.family == "saneamiento.pozo")
+        .expect("the demo has a manhole")
+        .code
+        .clone();
+    let assign = |biblioteca: &str| Comando::AsignarModelo {
+        modelo: Some("pozo".into()),
+        codigos: vec![code.clone()],
+        familia: None,
+        subtipo: None,
+        biblioteca: biblioteca.into(),
+    };
+    let inside = FuentesMemoria::new().con("biblioteca.json", manifest_with_piece("pozo.glb"));
+    let mut q = p.clone();
+    aplicar_con(&mut q, assign("biblioteca.json"), &inside).expect("a library inside is used");
+
+    for outside in PATHS_THAT_LEAVE {
+        let fuentes = FuentesMemoria::new().con(outside, manifest_with_piece("pozo.glb"));
+        let mut q = p.clone();
+        let Err(e) = aplicar_con(&mut q, assign(outside), &fuentes) else {
+            panic!("biblioteca = {outside}: the model was assigned");
+        };
+        assert_eq!(e.code().as_str(), "E_PROJ_RUTA_FUERA", "{outside}: {e}");
+        assert_eq!(q.biblioteca, p.biblioteca, "{outside}: the project changed");
+    }
+}

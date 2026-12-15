@@ -60,6 +60,7 @@ error_codes! {
     ArgInvalid => "E_ARG_INVALID", ARG, "valor de argumento no admitido";
     ProjectNotFound => "E_PROJ_NOT_FOUND", NOT_FOUND, "no hay proyecto resoluble";
     ProjectSchema => "E_PROJ_SCHEMA", NOT_FOUND, "el .redes no es de la versión vigente (redes.project/10): antes de v1 no se convierte; se regenera reimportando la entrega";
+    ProjectPathOutside => "E_PROJ_RUTA_FUERA", ERROR, "una ruta que escribe el .redes (biblioteca, elementos[].modelo, elementos[].arbol[].archivos[].ruta) o el biblioteca.json del proyecto (piezas[].archivo) sale de su carpeta: ruta vacía, absoluta, con unidad, UNC o con «..»; no se lee ni se escribe";
     StateNotFound => "E_STATE_NOT_FOUND", NOT_FOUND, "el objeto no existe";
     StateCrsMismatch => "E_STATE_CRS_DISTINTO", STATE, "las dos entregas usan CRS distinto: no se comparan";
     StateDuplicateName => "E_STATE_DUPLICATE_NAME", STATE, "código duplicado";

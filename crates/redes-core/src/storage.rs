@@ -85,6 +85,40 @@ pub fn folder_of(path: &Path) -> &Path {
     current_as_dot(path.parent().unwrap_or(Path::new("")))
 }
 
+/// Why `name`, a relative path a file writes (a `.redes`, a manifest, a recipe), would leave the
+/// folder it is read from: empty, UNC, absolute, with a drive or a stream, or climbing with `..`.
+/// The one guard for every such path (audit SEG-02): joining an absolute or UNC path to a folder
+/// drops the folder, and opening a UNC share on Windows hands over the user's NTLM hash.
+pub fn stays_inside(name: &str) -> Result<(), &'static str> {
+    if name.trim().is_empty() {
+        return Err("ruta vacía");
+    }
+    if name.starts_with("\\\\") || name.starts_with("//") {
+        return Err("ruta UNC (\\\\servidor\\recurso)");
+    }
+    if name.starts_with(['/', '\\']) {
+        return Err("ruta absoluta");
+    }
+    if name.contains(':') {
+        return Err("ruta con unidad (C:) o con flujo alterno (archivo:flujo)");
+    }
+    if name.split(['/', '\\']).any(|part| part == "..") {
+        return Err("sube de carpeta con «..»");
+    }
+    Ok(())
+}
+
+/// [`stays_inside`] for the path a project or its library manifest writes in `field`, as the
+/// error that refuses it (`E_PROJ_RUTA_FUERA`).
+pub fn confined(field: &str, name: &str) -> Result<(), RedesError> {
+    stays_inside(name).map_err(|why| {
+        crate::redes_err!(
+            ProjectPathOutside,
+            "{field} «{name}»: {why}; solo se admiten rutas dentro de la carpeta del proyecto"
+        )
+    })
+}
+
 fn current_as_dot(dir: &Path) -> &Path {
     if dir.as_os_str().is_empty() {
         Path::new(".")

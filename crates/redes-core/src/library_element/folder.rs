@@ -9,6 +9,7 @@ use super::Findings;
 use crate::biblioteca::MeshReadLimits;
 use crate::error::{ErrorCode, RedesError};
 use crate::sources::Fuentes;
+use crate::storage::stays_inside;
 
 const MIB: u64 = 1 << 20;
 /// The manifest is read up to this many bytes, never parsed past it.
@@ -132,26 +133,6 @@ impl ElementFolder {
         }
         Some(path)
     }
-}
-
-/// Why `name`, as a manifest writes it, would leave the element's folder.
-fn stays_inside(name: &str) -> Result<(), &'static str> {
-    if name.trim().is_empty() {
-        return Err("ruta vacía");
-    }
-    if name.starts_with("\\\\") || name.starts_with("//") {
-        return Err("ruta UNC (\\\\servidor\\recurso)");
-    }
-    if name.starts_with(['/', '\\']) {
-        return Err("ruta absoluta");
-    }
-    if name.contains(':') {
-        return Err("ruta con unidad (C:) o con flujo alterno (archivo:flujo)");
-    }
-    if name.split(['/', '\\']).any(|part| part == "..") {
-        return Err("sube de carpeta con «..»");
-    }
-    Ok(())
 }
 
 fn is_admitted(name: &Path) -> bool {

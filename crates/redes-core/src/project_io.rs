@@ -439,6 +439,7 @@ pub fn load_from(storage: &dyn Storage, path: &Path) -> Result<Project, RedesErr
     drop(text);
     validar_esquema(&p.schema)?;
     validar_identidad(&mut p)?;
+    validate_paths(&p)?;
     p.check_surface_names()?;
     p.promote_single_surface();
     for t in p.terrain.iter_mut().chain(p.other_surfaces.iter_mut()) {
@@ -539,6 +540,22 @@ fn validate_link_ends(p: &Project) -> Result<(), RedesError> {
                 end.slot,
                 end.generation
             ));
+        }
+    }
+    Ok(())
+}
+
+/// Every path the `.redes` writes stays inside its folder (audit SEG-02): a project received from
+/// someone else reads nothing from wherever its text says, neither a drive, an absolute path, a
+/// UNC share nor a climb with `..`.
+fn validate_paths(p: &Project) -> Result<(), RedesError> {
+    use crate::storage::confined;
+    if let Some(library) = &p.biblioteca {
+        confined("biblioteca", library)?;
+    }
+    for (reference, pinned) in &p.elementos {
+        if let Some(model) = &pinned.model {
+            confined(&format!("elementos[{reference}].modelo"), model)?;
         }
     }
     Ok(())

@@ -29,6 +29,11 @@ expression: schema
         4
       ],
       [
+        "E_PROJ_RUTA_FUERA",
+        "una ruta que escribe el .redes (biblioteca, elementos[].modelo, elementos[].arbol[].archivos[].ruta) o el biblioteca.json del proyecto (piezas[].archivo) sale de su carpeta: ruta vacía, absoluta, con unidad, UNC o con «..»; no se lee ni se escribe",
+        1
+      ],
+      [
         "E_STATE_NOT_FOUND",
         "el objeto no existe",
         4

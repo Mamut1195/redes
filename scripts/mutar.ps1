@@ -7963,7 +7963,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "elemento-ruta-con-puntos"
-        Archivo = "crates/redes-core/src/library_element/folder.rs"
+        Archivo = "crates/redes-core/src/storage.rs"
         Patron = 'if name\.split\(\[''/'', ''\\\\''\]\)\.any\(\|part\| part == \"\.\.\"\) \{'
         Reemplazo = 'if false {'
         Prueba = "library_element::tests::a_named_path_that_leaves_the_folder_is_refused_and_not_read"
@@ -7971,7 +7971,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "elemento-ruta-absoluta"
-        Archivo = "crates/redes-core/src/library_element/folder.rs"
+        Archivo = "crates/redes-core/src/storage.rs"
         Patron = 'if name\.starts_with\(\[''/'', ''\\\\''\]\) \{'
         Reemplazo = 'if false {'
         Prueba = "library_element::tests::a_named_path_that_leaves_the_folder_is_refused_and_not_read"
@@ -7979,7 +7979,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "elemento-ruta-unc"
-        Archivo = "crates/redes-core/src/library_element/folder.rs"
+        Archivo = "crates/redes-core/src/storage.rs"
         Patron = 'if name\.starts_with\(\"\\\\\\\\\"\) \|\| name\.starts_with\(\"//\"\) \{'
         Reemplazo = 'if false {'
         Prueba = "library_element::tests::a_named_path_that_leaves_the_folder_is_refused_and_not_read"
@@ -7987,7 +7987,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "elemento-ruta-unidad"
-        Archivo = "crates/redes-core/src/library_element/folder.rs"
+        Archivo = "crates/redes-core/src/storage.rs"
         Patron = 'if name\.contains\('':''\) \{'
         Reemplazo = 'if false {'
         Prueba = "library_element::tests::a_named_path_that_leaves_the_folder_is_refused_and_not_read"
@@ -8562,6 +8562,42 @@ $mutaciones = @(
         Destino = "propiedades_proyecto"
         Prueba = "a_photo_hash_that_is_not_hex_opens_without_the_photo"
         Que = "abrir un .redes cuyo hash de ortofoto no es hexadecimal y armar con él el nombre del archivo (auditoria SEG-01)"
+    }
+    @{
+        Nombre = "abrir-biblioteca-fuera"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'confined\("biblioteca", library\)\?;'
+        Reemplazo = 'let _ = library;'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_project_path_that_leaves_its_folder_does_not_open"
+        Que = "abrir un .redes cuya biblioteca es absoluta, UNC o sube con .. (auditoria SEG-02)"
+    }
+    @{
+        Nombre = "abrir-modelo-fijado-fuera"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'confined\(&format!\("elementos\[\{reference\}\]\.modelo"\), model\)\?;'
+        Reemplazo = 'let _ = (reference, model);'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_project_path_that_leaves_its_folder_does_not_open"
+        Que = "abrir un .redes cuyo elementos[].modelo sale de su carpeta (auditoria SEG-02)"
+    }
+    @{
+        Nombre = "biblioteca-pieza-fuera"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'crate::storage::confined\(&format!\("piezas\[\{\}\]\.archivo", piece\.id\), &piece\.archivo\)\?;'
+        Reemplazo = 'let _ = piece;'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_library_piece_path_that_leaves_its_folder_is_refused"
+        Que = "leer un biblioteca.json cuya pieza nombra un archivo fuera de su carpeta (auditoria SEG-02)"
+    }
+    @{
+        Nombre = "canal-biblioteca-fuera"
+        Archivo = "crates/redes-core/src/session/presentation.rs"
+        Patron = 'crate::storage::confined\("biblioteca", biblioteca\)\?;'
+        Reemplazo = 'let _ = biblioteca;'
+        Destino = "propiedades_proyecto"
+        Prueba = "assigning_a_model_from_a_library_outside_the_folder_is_refused"
+        Que = "asignar un modelo de una biblioteca fuera de la carpeta del proyecto y registrarla (auditoria SEG-02)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

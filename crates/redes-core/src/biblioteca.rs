@@ -1802,6 +1802,11 @@ impl Biblioteca {
                 b.schema
             ));
         }
+        // A piece's file is read beside the manifest; one named to leave its folder never is
+        // (audit SEG-02).
+        for piece in &b.piezas {
+            crate::storage::confined(&format!("piezas[{}].archivo", piece.id), &piece.archivo)?;
+        }
         Ok(b)
     }
 
