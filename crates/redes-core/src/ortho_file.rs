@@ -98,7 +98,13 @@ fn stem_of(project: &Path) -> String {
 
 /// The file name of the orthophoto with index hash `hash` beside `project`.
 pub fn file_name(project: &Path, hash: &str) -> String {
-    format!("{}.{}.{EXT}", stem_of(project), &hash[..16.min(hash.len())])
+    format!("{}.{}.{EXT}", stem_of(project), short_hash(hash))
+}
+
+/// The first 16 characters of `hash`, which names its file; the whole text when it is shorter or
+/// the cut would fall inside a character (a hash read from a `.redes` is not trusted, SEG-01).
+fn short_hash(hash: &str) -> &str {
+    hash.get(..16).unwrap_or(hash)
 }
 
 /// Where the orthophoto with index hash `hash` lives beside `project`.
@@ -653,7 +659,7 @@ pub fn store(
 ) -> Result<OrthoDataRef, RedesError> {
     let hex = built.hash.to_hex().to_string();
     let path = path_beside(project, &hex);
-    if !header_matches(storage, &path, built.hash.as_bytes()) {
+    if !header_matches(storage, &path, built.file_bytes(), built.hash.as_bytes()) {
         let index = built.index.to_bytes();
         storage
             .write_with(&path, &mut |w: &mut dyn Write| {
@@ -677,7 +683,12 @@ pub fn store(
     })
 }
 
-fn header_matches(storage: &dyn Storage, path: &Path, hash: &[u8; 32]) -> bool {
+/// The file at `path` is this pyramid: its header says so and it has all its `bytes`, so a partial
+/// copy with a good header is written again (audit DAT-06).
+fn header_matches(storage: &dyn Storage, path: &Path, bytes: u64, hash: &[u8; 32]) -> bool {
+    if storage.len(path).ok() != Some(bytes) {
+        return false;
+    }
     let Ok(mut f) = storage.open(path) else {
         return false;
     };
@@ -686,33 +697,53 @@ fn header_matches(storage: &dyn Storage, path: &Path, hash: &[u8; 32]) -> bool {
 }
 
 /// Puts the orthophoto `cited` beside `project`: nothing if it is there, else a copy (by
-/// temporary and rename) from `from`, where the project was opened. Returns the file name.
+/// temporary and rename) of `opened`, the file the project holds open, which still reads after a
+/// save removed its name (undoing an import already saved, audit DAT-02). Returns the file name to
+/// cite; `None` when the photo was already missing on opening (`problem` says so) and the `.redes`
+/// keeps citing it as it was. A copy that fails is an error, so the `.redes` is not written citing
+/// a file that is not there. An unreadable hash names no file: the photo is cited as it was, as it
+/// opened (audit SEG-01, DAT-12).
 pub fn place_beside(
     storage: &dyn Storage,
     project: &Path,
     cited: &OrthoDataRef,
-    from: Option<&Path>,
-) -> Option<String> {
-    let hash = parse_hex(&cited.blake3)?;
+    opened: Option<&OrthoStore>,
+) -> Result<Option<String>, RedesError> {
+    let Some(hash) = parse_hex(&cited.blake3) else {
+        return Ok(None);
+    };
     let target = path_beside(project, &cited.blake3);
-    if header_matches(storage, &target, &hash) {
-        return Some(file_name(project, &cited.blake3));
+    let name = file_name(project, &cited.blake3);
+    if header_matches(storage, &target, cited.bytes, &hash) {
+        return Ok(Some(name));
     }
-    let source = from.filter(|f| header_matches(storage, f, &hash))?;
-    let copied = storage.write_with(&target, &mut |mut w: &mut dyn Write| {
-        std::io::copy(&mut storage.open(source)?, &mut w).map(|_| ())
-    });
-    copied.ok().map(|_| file_name(project, &cited.blake3))
+    let Some(opened) = opened else {
+        return Ok(None);
+    };
+    storage
+        .write_with(&target, &mut |w: &mut dyn Write| opened.copy_whole(w))
+        .map_err(|e| io_error(&target, e))?;
+    if !header_matches(storage, &target, cited.bytes, &hash) {
+        return Err(invalid(format!(
+            "la copia de la ortofoto en {} no quedó completa; no se guarda el proyecto",
+            target.display()
+        )));
+    }
+    Ok(Some(name))
 }
 
-/// Removes the orthophoto files of `project`'s stem other than the one with hash `keep`.
+/// Removes the orthophoto files of `project`'s stem other than the one with hash `keep`. With an
+/// unreadable `keep` none is removed: which file is the cited photo cannot be told (DAT-12).
 pub fn remove_stale(storage: &dyn Storage, project: &Path, keep: Option<&str>) {
+    if keep.is_some_and(|hash| parse_hex(hash).is_none()) {
+        return;
+    }
     let dir = folder_of(project);
     let Ok(entries) = storage.entries(dir) else {
         return;
     };
     let stem = stem_of(project);
-    let kept = keep.map(|k| &k[..16.min(k.len())]);
+    let kept = keep.map(short_hash);
     for entry in entries {
         let name = entry
             .file_name()
@@ -768,6 +799,16 @@ impl std::fmt::Debug for OrthoStore {
 }
 
 impl OrthoStore {
+    /// Writes the whole file, from its first byte, to `w`.
+    fn copy_whole(&self, w: &mut dyn Write) -> std::io::Result<()> {
+        let mut f = self
+            .file
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        f.seek(SeekFrom::Start(0))?;
+        std::io::copy(&mut *f, w).map(|_| ())
+    }
+
     /// Opens `path` and checks it is the file the project cites (`hash`): magic, version, the
     /// index's hash and every tile's place. The tiles' own hashes are checked as they are read.
     pub fn open(storage: &dyn Storage, path: &Path, hash: &str) -> Result<OrthoStore, RedesError> {
@@ -1012,7 +1053,30 @@ impl Orthophoto {
     /// Opens its file beside `project`; a missing or damaged one is recorded, not fatal: the
     /// project opens without the photo and says why.
     pub fn open_beside(&mut self, storage: &dyn Storage, project: &Path) {
+        // The hash names the file: one that is not 64 hex digits is not cut into a name (audit
+        // SEG-01).
+        if parse_hex(&self.data.blake3).is_none() {
+            self.store = None;
+            self.problem = Some(invalid("hash de la ortofoto ilegible").to_string());
+            return;
+        }
         let path = path_beside(project, &self.data.blake3);
+        // A file of another size than cited is not opened: a save into this folder would copy it
+        // onto itself and refuse every later save as an incomplete copy (audit DAT-09).
+        if let Ok(len) = storage.len(&path)
+            && len != self.data.bytes
+        {
+            self.store = None;
+            self.problem = Some(
+                invalid(format!(
+                    "el archivo {} mide {len} bytes y el .redes cita {} bytes",
+                    path.display(),
+                    self.data.bytes
+                ))
+                .to_string(),
+            );
+            return;
+        }
         match OrthoStore::open(storage, &path, &self.data.blake3) {
             Ok(store) => {
                 self.store = Some(Arc::new(store));

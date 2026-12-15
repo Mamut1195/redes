@@ -7,12 +7,12 @@
 //! the tests [`MemoryStorage`]. The answers are `std::io` results so each caller keeps the error
 //! it always gave (`E_IO_*` with or without the path, `E_TIN_INVALIDO`…).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Cursor, ErrorKind, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use crate::atomic_file::{FileLock, LOCK_TIMEOUT};
+use crate::atomic_file::{FileLock, LOCK_TIMEOUT, ProcessLock};
 use crate::error::RedesError;
 use crate::sources::{Fuentes, Lectura, ListedFile};
 
@@ -50,6 +50,11 @@ pub trait Storage {
     /// manifest is updated by several processes, F20-13).
     fn lock(&self, target: &Path) -> Result<StorageLock, RedesError>;
 
+    /// Holds the `.redes` at `project` against other writers until the answer is dropped (D147):
+    /// waits while another holds it and gives up, with `E_IO_BLOQUEADO`, once one same holder has
+    /// kept it [`LOCK_TIMEOUT`]. A holder that dies releases it.
+    fn lock_project(&self, project: &Path) -> Result<StorageLock, RedesError>;
+
     /// The size of `path` in bytes.
     fn len(&self, path: &Path) -> io::Result<u64> {
         self.open(path)?.seek(io::SeekFrom::End(0))
@@ -73,16 +78,75 @@ pub trait Storage {
     }
 }
 
-/// Held until dropped: see [`Storage::lock`].
+/// Held until dropped: see [`Storage::lock`] and [`Storage::lock_project`].
 #[derive(Debug)]
 pub struct StorageLock {
-    _file: Option<FileLock>,
+    _held: Held,
+}
+
+/// What a [`StorageLock`] keeps until it is dropped; never read, only dropped.
+#[derive(Debug)]
+enum Held {
+    Nothing,
+    File { _lock: FileLock },
+    Process { _lock: ProcessLock },
+    Memory { _hold: MemoryHold },
+}
+
+/// A project held in a [`MemoryStorage`]; released when dropped.
+#[derive(Debug)]
+struct MemoryHold {
+    held: Arc<Mutex<BTreeSet<PathBuf>>>,
+    path: PathBuf,
+}
+
+impl Drop for MemoryHold {
+    fn drop(&mut self) {
+        self.held
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&self.path);
+    }
 }
 
 /// The folder a path lives in, with the current one as `.`: a bare name such as `-p cadena.redes`
 /// lives in `.`, never in the empty path that `std::path::absolute` refuses (F19-01d).
 pub fn folder_of(path: &Path) -> &Path {
     current_as_dot(path.parent().unwrap_or(Path::new("")))
+}
+
+/// Why `name`, a relative path a file writes (a `.redes`, a manifest, a recipe), would leave the
+/// folder it is read from: empty, UNC, absolute, with a drive or a stream, or climbing with `..`.
+/// The one guard for every such path (audit SEG-02): joining an absolute or UNC path to a folder
+/// drops the folder, and opening a UNC share on Windows hands over the user's NTLM hash.
+pub fn stays_inside(name: &str) -> Result<(), &'static str> {
+    if name.trim().is_empty() {
+        return Err("ruta vacía");
+    }
+    if name.starts_with("\\\\") || name.starts_with("//") {
+        return Err("ruta UNC (\\\\servidor\\recurso)");
+    }
+    if name.starts_with(['/', '\\']) {
+        return Err("ruta absoluta");
+    }
+    if name.contains(':') {
+        return Err("ruta con unidad (C:) o con flujo alterno (archivo:flujo)");
+    }
+    if name.split(['/', '\\']).any(|part| part == "..") {
+        return Err("sube de carpeta con «..»");
+    }
+    Ok(())
+}
+
+/// [`stays_inside`] for the path a project or its library manifest writes in `field`, as the
+/// error that refuses it (`E_PROJ_RUTA_FUERA`).
+pub fn confined(field: &str, name: &str) -> Result<(), RedesError> {
+    stays_inside(name).map_err(|why| {
+        crate::redes_err!(
+            ProjectPathOutside,
+            "{field} «{name}»: {why}; solo se admiten rutas dentro de la carpeta del proyecto"
+        )
+    })
 }
 
 fn current_as_dot(dir: &Path) -> &Path {
@@ -128,7 +192,17 @@ impl Storage for DiskStorage {
 
     fn lock(&self, target: &Path) -> Result<StorageLock, RedesError> {
         Ok(StorageLock {
-            _file: Some(FileLock::acquire(target, LOCK_TIMEOUT)?),
+            _held: Held::File {
+                _lock: FileLock::acquire(target, LOCK_TIMEOUT)?,
+            },
+        })
+    }
+
+    fn lock_project(&self, project: &Path) -> Result<StorageLock, RedesError> {
+        Ok(StorageLock {
+            _held: Held::Process {
+                _lock: ProcessLock::acquire(project, LOCK_TIMEOUT)?,
+            },
         })
     }
 
@@ -141,6 +215,8 @@ impl Storage for DiskStorage {
 #[derive(Debug, Default)]
 pub struct MemoryStorage {
     files: Mutex<BTreeMap<PathBuf, Arc<[u8]>>>,
+    /// The projects held now ([`Storage::lock_project`]).
+    held_projects: Arc<Mutex<BTreeSet<PathBuf>>>,
 }
 
 impl MemoryStorage {
@@ -220,7 +296,32 @@ impl Storage for MemoryStorage {
     }
 
     fn lock(&self, _target: &Path) -> Result<StorageLock, RedesError> {
-        Ok(StorageLock { _file: None })
+        Ok(StorageLock {
+            _held: Held::Nothing,
+        })
+    }
+
+    /// Nothing else runs on memory to wait for: a second hold of a held project fails at once.
+    fn lock_project(&self, project: &Path) -> Result<StorageLock, RedesError> {
+        let mut held = self
+            .held_projects
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if !held.insert(project.to_path_buf()) {
+            return Err(crate::redes_err!(
+                IoLocked,
+                "{} ya está retenido en este almacenamiento en memoria",
+                project.display()
+            ));
+        }
+        Ok(StorageLock {
+            _held: Held::Memory {
+                _hold: MemoryHold {
+                    held: Arc::clone(&self.held_projects),
+                    path: project.to_path_buf(),
+                },
+            },
+        })
     }
 }
 

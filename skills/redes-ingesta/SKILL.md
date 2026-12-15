@@ -39,7 +39,8 @@ metía un PNEZD mal sin avisar) ya no existe; todo levantamiento entra como `red
    usar y tirar que **solo lea**. El mapeo lo decides tú con la referencia.
 3. **Consulta el registro** de familias: `redes esquema --familia <clave> --pretty`. Usa solo
    familias, subtipos y atributos que existan. Si el origen declara etapas de obra, van en el
-   atributo común `etapa`, tal cual y nunca deducidas (`references/plan.md` §5, F19-03).
+   atributo común `etapa`, tal cual y nunca deducidas (`references/plan.md` §5, F19-03): texto o
+   entero; otra cosa (un `3.5`, un booleano) sale avisada en el IFC (`W_IFC_ETAPA_ILEGIBLE`).
 4. **Elige familia y subtipo con la ficha** (`references/fichas-familia.md`): `redes ficha <familia>`
    da la ruta de su ficha; lee «Cuándo se usa y cuándo no» y «Cómo lo distingue el agente de
    ingesta». Si las pistas del origen no deciden entre dos subtipos, **pregunta**; no elijas por
@@ -98,7 +99,9 @@ sus `.plan.json`.
    la clave) y se lista en el informe. Nada de «valores razonables»: ni terreno = solera + 1,5,
    ni DN 200, ni volumen de tanque, ni coordenadas (0,0), ni Z = 0.
 2. **Conserva la procedencia.** `proyecto.fuente_app` y `fuente_archivo` siempre; cada número en
-   `datos` lleva `"fuente": "<App> (<archivo>)"`. No mezcles en un plan datos de dos orígenes
+   `datos` lleva `"fuente": "<App> (<archivo>)"` y su `unidad` (`"-"` si es adimensional). Un
+   `dato` sin unidad o sin fuente rechaza **el plan entero** con `E_FMT_CAMPO` (`plan.md` §3,
+   trampa 8; D146): no lo rellenes para que pase. No mezcles en un plan datos de dos orígenes
    sin decirlo en la `fuente`.
 3. **Todo a SI**: m, mm (diámetros de tubo), L/s, m.c.a., kW. Lee la unidad del origen
    (`FLOW_UNITS`, `Units`, `$INSUNITS`, fila de unidades de la hoja); si no la declara, pregunta.

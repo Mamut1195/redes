@@ -36,6 +36,7 @@ mod piece_labels;
 mod profile_strip;
 mod profile_table;
 mod project_actions;
+mod rescue_window;
 mod review_view;
 mod ribbon;
 mod saving;
@@ -104,6 +105,10 @@ struct State {
     edits: u64,
     /// Writes the project on a worker thread (F15-09).
     saver: saving::Saver,
+    /// The rescue found beside the `.redes` on opening, waiting for the reviewer's choice (D148).
+    rescue_offer: Option<rescue_window::RescueOffer>,
+    /// After Recuperar: the save that leaves the window clean removes the rescue (D148).
+    remove_rescue_once_saved: bool,
     /// Último `dx/dy` aplicado del gesto (los de `Drag` son acumulados desde la pulsación).
     drag_last: [f32; 2],
     /// Modos de detalle: corte, explosión y foco.
@@ -270,8 +275,30 @@ impl State {
         State::open(project, path, error_carga)
     }
 
-    /// The window over `project`, read from `path` if it has one.
-    fn open(mut project: Project, path: Option<PathBuf>, error_carga: Option<String>) -> State {
+    /// The window over `project`, read from `path` if it has one, with the rescue found beside it
+    /// on offer (D148).
+    fn open(project: Project, path: Option<PathBuf>, error_carga: Option<String>) -> State {
+        let opened_at = project.revision;
+        let mut estado = State::open_window(project, path, error_carga);
+        if let Some(path) = estado.path.clone() {
+            let (offer, notice) = rescue_window::on_opening(&path, opened_at);
+            estado.rescue_offer = offer;
+            if let Some(notice) = notice {
+                estado.aviso = Some(match estado.aviso.take() {
+                    Some(before) => format!("{before} · {notice}"),
+                    None => notice,
+                });
+            }
+        }
+        estado
+    }
+
+    /// The window over `project`, without looking for a rescue.
+    fn open_window(
+        mut project: Project,
+        path: Option<PathBuf>,
+        error_carga: Option<String>,
+    ) -> State {
         // F15-08: the core reads no environment; D2 decides here whether the journal names anyone.
         project.set_journal_user(redes_core::api::journal_identity(|k| std::env::var(k).ok()));
         project.set_clock(system_clock());
@@ -304,6 +331,7 @@ impl State {
             detail: detail.current(),
             ..Default::default()
         };
+        let opened_at = project.revision;
         let project = Arc::new(project);
         let mut estado = State {
             sesion: api::Sesion::con_historial(Arc::clone(&project), Default::default()),
@@ -320,7 +348,9 @@ impl State {
             path,
             dirty: false,
             edits: 0,
-            saver: saving::Saver::default(),
+            saver: saving::Saver::opened_at(opened_at),
+            rescue_offer: None,
+            remove_rescue_once_saved: false,
             drag_last: [0.0, 0.0],
             opts: Opciones::default(),
             gpu3d: gpu_wanted,
@@ -424,6 +454,10 @@ impl State {
     /// live file on a thread and set `dirty = false` without waiting: a failed write left the
     /// window saying «guardado» and a reader could see 0 bytes.
     fn save(&mut self) {
+        if self.rescue_pending() {
+            self.aviso = Some(rescue_window::CHOOSE_FIRST.into());
+            return;
+        }
         let Some(path) = self.path.clone() else {
             self.aviso = Some(
                 "Este proyecto no tiene archivo: usa `redes proyecto nuevo --crs --salida`".into(),
@@ -453,15 +487,28 @@ impl State {
     }
 
     fn apply_save(&mut self, finished: saving::Finished) {
-        let saving::Finished { path, edit, result } = finished;
+        let saving::Finished {
+            path,
+            edit,
+            base,
+            result,
+        } = finished;
         self.aviso = Some(match result {
             Ok(()) => {
+                let mut rescue = None;
                 if edit == self.edits {
                     self.dirty = false;
+                    rescue = self.remove_rescue_after_clean_save(&path);
                 }
-                format!("Guardado {}", path.display())
+                format!("Guardado {}{}", path.display(), rescue.unwrap_or_default())
             }
-            Err(e) => format!("No se pudo guardar: {e}"),
+            // Told by its code, never by its message (D147): the window keeps its changes.
+            Err(e) if e.code() == api::ErrorCode::ProjectChangedOnDisk => {
+                changed_on_disk_notice(&path, base)
+            }
+            Err(e) => format!(
+                "No se pudo guardar: {e}; sus cambios siguen en la ventana: vuelva a guardar"
+            ),
         });
         if self.saver.is_saving() {
             self.aviso = Some(saving_notice(&path));
@@ -1043,6 +1090,10 @@ impl State {
     }
 
     fn deshacer(&mut self) {
+        if self.rescue_pending() {
+            self.aviso = Some(rescue_window::CHOOSE_FIRST.into());
+            return;
+        }
         let before = Arc::clone(&self.project);
         if self.sesion.deshacer() {
             self.after_history_step(&before, "Deshecho");
@@ -1052,6 +1103,10 @@ impl State {
     }
 
     fn rehacer(&mut self) {
+        if self.rescue_pending() {
+            self.aviso = Some(rescue_window::CHOOSE_FIRST.into());
+            return;
+        }
         let before = Arc::clone(&self.project);
         if self.sesion.rehacer() {
             self.after_history_step(&before, "Rehecho");
@@ -1245,7 +1300,12 @@ fn cargar_de(candidatos: Vec<PathBuf>) -> (Project, Option<PathBuf>, Option<Stri
     let mut ultimo: Option<String> = None;
     for ruta in candidatos {
         match redes_core::api::abrir(&ruta) {
-            Ok(p) => return (p, Some(ruta), None),
+            Ok(p) => {
+                // A damaged pinned copy opens drawn with its fallback piece, and says so.
+                let damaged = redes_core::api::biblioteca::damaged_copies(&p).join(" · ");
+                let warning = (!damaged.is_empty()).then_some(damaged);
+                return (p, Some(ruta), warning);
+            }
             Err(e) => ultimo = Some(format!("No se pudo abrir {}: {e}", ruta.display())),
         }
     }
@@ -1608,6 +1668,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         })
         .child(sidebar::sidebar(s, &kit, &mut layer))
         .child(main_frame(s, &kit, &mut layer));
+    rescue_window::dialog(s, &kit, &mut layer);
     rune_kit::root(window, layer)
 }
 
@@ -3043,6 +3104,22 @@ fn saving_notice(path: &std::path::Path) -> String {
     format!("Guardando {}…", path.display())
 }
 
+/// The bar when a save was refused because another process saved the `.redes` after this window
+/// opened or last saved it (D147): both revisions, that nothing was written and that the changes
+/// are still here. The revision on disk is read again from the file's head; «—» if it no longer
+/// reads.
+fn changed_on_disk_notice(path: &std::path::Path, base: u64) -> String {
+    let on_disk = api::revision_en_disco(&api::DiskStorage, path)
+        .ok()
+        .flatten()
+        .map_or_else(|| "—".to_string(), |r| r.to_string());
+    format!(
+        "El .redes cambió en disco (revisión {on_disk}; esta ventana abrió la {base}): no se guardó \
+         nada; sus cambios siguen en la ventana y, al cerrarla, quedan en el rescate junto al \
+         .redes (E_PROJ_CAMBIO_EN_DISCO)"
+    )
+}
+
 fn save_label(s: &State) -> &'static str {
     if s.saver.is_saving() {
         "Guardando…"
@@ -3104,10 +3181,11 @@ fn main() {
     if let Some(code) = banco_terreno::run_if_requested() {
         std::process::exit(code);
     }
-    // Closing or quitting waits for a save in flight, so the file is never left behind.
+    // Closing or quitting waits for a save in flight, so the file is never left behind, and
+    // leaves the changes still not saved in the rescue file (D148).
     let app = rune::App::new(app_spec())
-        .on_close(|s: &mut State, _: &mut Tx| s.finish_saving())
-        .on_quit(|s: &mut State, _: &mut Tx| s.finish_saving());
+        .on_close(|s: &mut State, _: &mut Tx| s.close_window())
+        .on_quit(|s: &mut State, _: &mut Tx| s.close_window());
     if gpu3d::wanted() {
         app.compositor(gpu3d::Compositor3d::new()).run();
     } else {
@@ -3418,7 +3496,7 @@ fn sample_unit(p: &Project) -> Option<String> {
 /// Scene `guardando`: the window while a save is in flight (F15-09). The capture's writer holds
 /// for a few seconds and writes nothing, so the frame always catches «guardando…».
 fn saving_in_progress(s: &mut State) {
-    s.saver = saving::Saver::with_writer(Arc::new(|_, _| {
+    s.saver = saving::Saver::with_writer(Arc::new(|_, _, _| {
         std::thread::sleep(std::time::Duration::from_secs(3));
         Ok(())
     }));
@@ -3752,7 +3830,7 @@ mod tests {
     fn a_failed_save_keeps_the_project_dirty() {
         let mut s = super::State::new();
         s.path = Some(PathBuf::from("no-se-escribe.redes"));
-        s.saver = crate::saving::Saver::with_writer(std::sync::Arc::new(|_, _| {
+        s.saver = crate::saving::Saver::with_writer(std::sync::Arc::new(|_, _, _| {
             Err(redes_core::api::redes_err!(IoLocked, "disco ocupado"))
         }));
         s.mark_edited();
@@ -3761,6 +3839,183 @@ mod tests {
         assert!(s.dirty);
         let notice = s.aviso.clone().unwrap_or_default();
         assert!(notice.starts_with("No se pudo guardar") && notice.contains("disco ocupado"));
+        assert!(notice.contains("E_IO_BLOQUEADO"), "{notice}");
+    }
+
+    /// CA-13 (FIA-06): a save whose writer panics ends with `E_INTERNO` in the bar, says what to
+    /// do, and the window stays up and dirty; the next Guardar goes in and leaves it clean.
+    #[test]
+    fn ca13_a_panicking_save_is_an_error_and_the_window_stays() {
+        let mut s = super::State::new();
+        s.path = Some(PathBuf::from("no-se-escribe.redes"));
+        s.saver = crate::saving::Saver::with_writer(crate::saving::tests::panicking_writer());
+        s.mark_edited();
+        s.save();
+        s.finish_saving();
+        assert!(s.dirty);
+        assert_eq!(super::unsaved_label(&s), "cambios sin guardar");
+        let notice = s.aviso.clone().unwrap_or_default();
+        for said in [
+            "No se pudo guardar",
+            "E_INTERNO",
+            "siguen en la ventana",
+            "vuelva a guardar",
+        ] {
+            assert!(notice.contains(said), "{said}: {notice}");
+        }
+        s.save();
+        s.finish_saving();
+        assert!(!s.dirty, "{:?}", s.aviso);
+    }
+
+    /// `p` saved at `dir/p.redes` and opened in a window from there, as the app opens it.
+    fn window_over(dir: &std::path::Path, p: redes_core::api::Project) -> (super::State, PathBuf) {
+        let path = dir.join("p.redes");
+        redes_core::api::guardar(&p, &path).unwrap();
+        let opened = redes_core::api::abrir(&path).unwrap();
+        (super::State::open(opened, Some(path.clone()), None), path)
+    }
+
+    /// What a CLI command does to the `.redes` meanwhile: opens it, changes it and saves it.
+    fn another_process_saves(path: &std::path::Path, change: impl FnOnce(&mut Project)) {
+        let mut p = redes_core::api::abrir(path).unwrap();
+        let opened = p.revision;
+        change(&mut p);
+        redes_core::api::guardar_si_no_cambio(&redes_core::api::DiskStorage, &p, path, opened)
+            .unwrap();
+    }
+
+    fn observe(code: &str) -> redes_core::api::Comando {
+        redes_core::api::Comando::Observar {
+            codigo: code.to_string(),
+            texto: "Tapa".into(),
+            ubicacion: None,
+        }
+    }
+
+    /// Every file of `dir`, with its bytes.
+    fn folder(dir: &std::path::Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+        std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| {
+                let path = e.unwrap().path();
+                let name = path.file_name().unwrap().to_string_lossy().into_owned();
+                (name, std::fs::read(&path).unwrap_or_default())
+            })
+            .collect()
+    }
+
+    /// CA-03 (D147): the window opened at N, a CLI command saved N+1; observing a manhole and
+    /// pressing Guardar is refused, the `.redes` stays the CLI's byte for byte, the bar names both
+    /// revisions and says nothing was saved, and the window keeps its remark, still dirty.
+    #[test]
+    fn ca03_a_save_over_a_redes_another_process_saved_is_refused() {
+        let dir = crate::scratch::scratch_dir("app_cambio_en_disco");
+        let (mut s, path) = window_over(&dir, redes_core::api::demos::project().unwrap());
+        let opened = s.project.revision;
+        let (mine, theirs) = (
+            s.project.nodes[0].code.clone(),
+            s.project.nodes[1].code.clone(),
+        );
+        another_process_saves(&path, |p| {
+            redes_core::api::aplicar(p, observe(&theirs)).unwrap();
+        });
+        let cli_bytes = std::fs::read(&path).unwrap();
+        s.apply(observe(&mine)).unwrap();
+        s.save();
+        s.finish_saving();
+        assert!(
+            std::fs::read(&path).unwrap() == cli_bytes,
+            "the CLI's .redes was written over"
+        );
+        let notice = s.aviso.clone().unwrap_or_default();
+        for said in [
+            format!("revisión {}", opened + 1),
+            format!("abrió la {opened}"),
+            "no se guardó nada".to_string(),
+            "siguen en la ventana".to_string(),
+        ] {
+            assert!(notice.contains(&said), "{said}: {notice}");
+        }
+        assert!(s.dirty);
+        assert_eq!(super::unsaved_label(&s), "cambios sin guardar");
+        let node = s.project.node_by_code(&mine).unwrap();
+        assert_eq!(
+            node.observaciones.len(),
+            1,
+            "the remark is still in the window"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// CA-04: with the surface changed on both sides, the refusal writes and removes no terrain,
+    /// orthophoto or element copy beside the `.redes`, and the CLI's `.redes` opens with its terrain.
+    #[test]
+    fn ca04_a_refused_save_leaves_every_file_beside_the_redes() {
+        let dir = crate::scratch::scratch_dir("app_cambio_terreno");
+        let (mut s, path) = window_over(&dir, redes_core::api::demos::cadena().unwrap());
+        another_process_saves(&path, |p| {
+            p.terrain.as_mut().unwrap().points[0].z += 1.0;
+            p.revision += 1;
+        });
+        let before = folder(&dir);
+        let project = Arc::make_mut(&mut s.project);
+        project.terrain.as_mut().unwrap().points[0].z += 2.0;
+        project.revision += 1;
+        s.mark_edited();
+        s.save();
+        s.finish_saving();
+        assert!(s.dirty);
+        assert!(folder(&dir) == before, "a file beside the .redes changed");
+        let reopened = redes_core::api::abrir(&path).unwrap();
+        assert!(reopened.terrain.is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// CA-05: once the window saved, its next save goes in: the base is the revision it wrote.
+    #[test]
+    fn ca05_the_window_saves_again_over_its_own_save() {
+        let dir = crate::scratch::scratch_dir("app_guarda_otra_vez");
+        let (mut s, path) = window_over(&dir, redes_core::api::demos::project().unwrap());
+        for i in 0..3 {
+            let code = s.project.nodes[i].code.clone();
+            s.apply(observe(&code)).unwrap();
+            s.save();
+            s.finish_saving();
+            assert!(!s.dirty, "save {i}: {:?}", s.aviso);
+            let on_disk = redes_core::api::abrir(&path).unwrap().revision;
+            assert_eq!(on_disk, s.project.revision);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// CA-06: a `.redes` removed from the disk is written again; one that no longer reads as a
+    /// project refuses the save with that error and nothing is written.
+    #[test]
+    fn ca06_a_removed_redes_is_written_and_an_unreadable_one_refuses() {
+        let dir = crate::scratch::scratch_dir("app_redes_borrado");
+        let (mut s, path) = window_over(&dir, redes_core::api::demos::project().unwrap());
+        std::fs::remove_file(&path).unwrap();
+        s.mark_edited();
+        s.save();
+        s.finish_saving();
+        assert!(!s.dirty, "{:?}", s.aviso);
+        assert_eq!(
+            redes_core::api::abrir(&path).unwrap().revision,
+            s.project.revision
+        );
+
+        std::fs::write(&path, "esto no es un proyecto").unwrap();
+        let before = folder(&dir);
+        s.mark_edited();
+        s.save();
+        s.finish_saving();
+        assert!(s.dirty);
+        let notice = s.aviso.clone().unwrap_or_default();
+        assert!(notice.starts_with("No se pudo guardar"), "{notice}");
+        assert!(notice.contains("E_PROJ_SCHEMA"), "{notice}");
+        assert!(folder(&dir) == before, "a file beside the .redes changed");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

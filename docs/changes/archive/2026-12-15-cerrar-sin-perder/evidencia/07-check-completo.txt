@@ -1,0 +1,274 @@
+scripts/check.ps1 -Completo sobre 18ca052 (C4-R3), 15/12/2026. Extracto: resultado de cada binario de prueba y tiempos por paso.
+200 |     pub(in crate::runtime) fn running(&self) -> bool { matches!(self.state, State::Running { .. } | State::Laying { .. }) }
+     Running unittests src\main.rs (target\debug\deps\redes_app-f949ae9b8d9bcc9c.exe)
+running 273 tests
+test result: ok. 272 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 17.61s
+     Running unittests src\main.rs (target\debug\deps\redes-5a61da3e7263c92e.exe)
+running 9 tests
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests\acta.rs (target\debug\deps\acta-69a5c05e5a747684.exe)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+     Running tests\aplicar.rs (target\debug\deps\aplicar-c45248742b85896e.exe)
+running 5 tests
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+     Running tests\biblioteca_compartida.rs (target\debug\deps\biblioteca_compartida-3ec0e170ef9c13d8.exe)
+running 6 tests
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.59s
+     Running tests\biblioteca_jerarquica.rs (target\debug\deps\biblioteca_jerarquica-d6729d01233f78c8.exe)
+running 25 tests
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+     Running tests\biblioteca_limpiar.rs (target\debug\deps\biblioteca_limpiar-9572385e4ef1556d.exe)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+     Running tests\biblioteca_oficial.rs (target\debug\deps\biblioteca_oficial-dcda89003a41cc91.exe)
+running 4 tests
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+     Running tests\calidad_topografia.rs (target\debug\deps\calidad_topografia-bf5b42cb904091d4.exe)
+running 5 tests
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+     Running tests\canal.rs (target\debug\deps\canal-a7d82fc1dc7807d2.exe)
+running 4 tests
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+     Running tests\catalogo.rs (target\debug\deps\catalogo-424b178efe654ac0.exe)
+running 8 tests
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+     Running tests\contrato.rs (target\debug\deps\contrato-9715ddfadcbe1255.exe)
+running 25 tests
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.95s
+     Running tests\contrato_dato.rs (target\debug\deps\contrato_dato-b03d940cba76d63d.exe)
+running 13 tests
+test result: ok. 12 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.35s
+     Running tests\crs.rs (target\debug\deps\crs-556fc62f16dd61a3.exe)
+running 6 tests
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+     Running tests\curvas_entrada.rs (target\debug\deps\curvas_entrada-6c16b1403ca69439.exe)
+running 4 tests
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+     Running tests\dxf_r12.rs (target\debug\deps\dxf_r12-e65bc6d9e290ff3e.exe)
+running 5 tests
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.20s
+     Running tests\dxf_round_trip.rs (target\debug\deps\dxf_round_trip-e9cb00ea0ef2df63.exe)
+running 4 tests
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+     Running tests\epoca.rs (target\debug\deps\epoca-e216f1a1ea4c6124.exe)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+     Running tests\errores.rs (target\debug\deps\errores-a6ba3c6125d72581.exe)
+running 2 tests
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+     Running tests\esquema.rs (target\debug\deps\esquema-449a87d3b629454d.exe)
+running 11 tests
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.94s
+     Running tests\exportar_blender.rs (target\debug\deps\exportar_blender-d4b22ecd48df67f0.exe)
+running 6 tests
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.29s
+     Running tests\exportar_ifc.rs (target\debug\deps\exportar_ifc-3a4a6a90529e6bb0.exe)
+running 5 tests
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.02s
+     Running tests\familias_rd_m9.rs (target\debug\deps\familias_rd_m9-183f2eaed72cff4f.exe)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.12s
+     Running tests\ficha.rs (target\debug\deps\ficha-e4029687eb30b5c0.exe)
+running 5 tests
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+     Running tests\golden_esquema.rs (target\debug\deps\golden_esquema-ec8eac0953223b96.exe)
+running 1 test
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+     Running tests\hornear.rs (target\debug\deps\hornear-e7cfeed22ebf0b2b.exe)
+running 11 tests
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.72s
+     Running tests\hornear_accesorios.rs (target\debug\deps\hornear_accesorios-7b8438664a4e0431.exe)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.26s
+     Running tests\hornear_cadena.rs (target\debug\deps\hornear_cadena-c9a1212835f183f6.exe)
+running 2 tests
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.57s
+     Running tests\hornear_captacion.rs (target\debug\deps\hornear_captacion-27345a6773c43f40.exe)
+running 2 tests
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.96s
+     Running tests\hornear_paquete.rs (target\debug\deps\hornear_paquete-2d34f8c17c3ad5e2.exe)
+running 2 tests
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+     Running tests\hornear_planta.rs (target\debug\deps\hornear_planta-f6d8caea2a0478a3.exe)
+running 1 test
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 33.15s
+     Running tests\manifiesto_bajo_cerrojo.rs (target\debug\deps\manifiesto_bajo_cerrojo-c40d574a3c2f586a.exe)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+     Running tests\nube_las.rs (target\debug\deps\nube_las-effdd94e08868407.exe)
+running 7 tests
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.08s
+     Running tests\ortofoto.rs (target\debug\deps\ortofoto-fb625d05b617b0c6.exe)
+running 4 tests
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+     Running tests\perfil.rs (target\debug\deps\perfil-03da73c00257874a.exe)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+     Running tests\perfiles.rs (target\debug\deps\perfiles-8d9092821f25157b.exe)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+     Running tests\pieza_propia.rs (target\debug\deps\pieza_propia-1d239a64911ee5c9.exe)
+running 11 tests
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+     Running tests\planta.rs (target\debug\deps\planta-ec49cba944848332.exe)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+     Running tests\reimportar.rs (target\debug\deps\reimportar-ba1243c28963a191.exe)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+     Running tests\rescate.rs (target\debug\deps\rescate-5e5f78ff2215a42f.exe)
+running 1 test
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+     Running tests\salidas.rs (target\debug\deps\salidas-f51844b24d14c03d.exe)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+     Running tests\superficies.rs (target\debug\deps\superficies-d3557121dfbdcf55.exe)
+running 5 tests
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.14s
+     Running tests\topografia.rs (target\debug\deps\topografia-0fbd21fadceefb75.exe)
+running 10 tests
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+     Running tests\un_escritor.rs (target\debug\deps\un_escritor-b4de434ffd068409.exe)
+running 11 tests
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.42s
+     Running tests\validar.rs (target\debug\deps\validar-0c2c65e6bea80fe2.exe)
+running 8 tests
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+     Running unittests src\lib.rs (target\debug\deps\redes_core-370ad8547490cd6b.exe)
+running 877 tests
+test result: ok. 875 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 19.79s
+     Running tests\accesorios_horneados.rs (target\debug\deps\accesorios_horneados-34f3f6e5e7852bb9.exe)
+running 8 tests
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+     Running tests\acta.rs (target\debug\deps\acta-37ebbff2eb0d56e2.exe)
+running 5 tests
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests\banco.rs (target\debug\deps\banco-9e0fb663ac8c92e3.exe)
+running 5 tests
+test result: ok. 1 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 9.52s
+     Running tests\biblioteca_oficial.rs (target\debug\deps\biblioteca_oficial-b0bd585315a71b62.exe)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+     Running tests\cadena_horneada.rs (target\debug\deps\cadena_horneada-e309825dfb628f00.exe)
+running 17 tests
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+     Running tests\captacion_horneada.rs (target\debug\deps\captacion_horneada-fdcbd072f039480f.exe)
+running 9 tests
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+     Running tests\catalogo.rs (target\debug\deps\catalogo-fa7ffa33067a98fd.exe)
+running 27 tests
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+     Running tests\cotas_tramo.rs (target\debug\deps\cotas_tramo-551a5c3ffbe61865.exe)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests\curvas_entrada.rs (target\debug\deps\curvas_entrada-07aaa899a8c6cdaa.exe)
+running 2 tests
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+     Running tests\despiece_uniones.rs (target\debug\deps\despiece_uniones-12147fd1fd29a6a7.exe)
+running 7 tests
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+     Running tests\detalle_presentacion.rs (target\debug\deps\detalle_presentacion-cca5a3d725906e43.exe)
+running 1 test
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.60s
+     Running tests\entradas_hostiles.rs (target\debug\deps\entradas_hostiles-8c70dddda6fef129.exe)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests\escena.rs (target\debug\deps\escena-def64e3db790711b.exe)
+running 3 tests
+test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.06s
+     Running tests\facade_only.rs (target\debug\deps\facade_only-94862fbe54457b59.exe)
+running 2 tests
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests\family_keys.rs (target\debug\deps\family_keys-9624f366ce46c12a.exe)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.71s
+     Running tests\function_length.rs (target\debug\deps\function_length-71ede95fa76c06cd.exe)
+running 2 tests
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.60s
+     Running tests\golden_exportaciones.rs (target\debug\deps\golden_exportaciones-199386c5856d9c5e.exe)
+running 4 tests
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+     Running tests\indices.rs (target\debug\deps\indices-652158e1b334153d.exe)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+     Running tests\ingesta.rs (target\debug\deps\ingesta-62dd280ab6e64c6d.exe)
+running 44 tests
+test result: ok. 44 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+     Running tests\integridad.rs (target\debug\deps\integridad-c9660cb7caf2c360.exe)
+running 12 tests
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+     Running tests\io_ports.rs (target\debug\deps\io_ports-aaea64f2d717ad66.exe)
+running 2 tests
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+     Running tests\module_layers.rs (target\debug\deps\module_layers-495e2d17cd0bc251.exe)
+running 5 tests
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+     Running tests\piezas_de_respaldo.rs (target\debug\deps\piezas_de_respaldo-0ef7956629de87d1.exe)
+running 32 tests
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests\pilotos_versionados.rs (target\debug\deps\pilotos_versionados-89e441773465e5eb.exe)
+running 1 test
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.89s
+     Running tests\planta_horneada.rs (target\debug\deps\planta_horneada-554db497d9def209.exe)
+running 10 tests
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+     Running tests\pozo_horneado.rs (target\debug\deps\pozo_horneado-da25cddcd102681e.exe)
+running 12 tests
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+     Running tests\propiedades_proyecto.rs (target\debug\deps\propiedades_proyecto-b6332de2c62e74dc.exe)
+running 18 tests
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.46s
+     Running tests\referencia_z.rs (target\debug\deps\referencia_z-9a1504f0431fa2b4.exe)
+running 5 tests
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests\reimportar.rs (target\debug\deps\reimportar-bf9aaa43ead55ab2.exe)
+running 10 tests
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests\rendimiento.rs (target\debug\deps\rendimiento-bc48074cd04ac878.exe)
+running 5 tests
+test result: ok. 3 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 23.32s
+     Running tests\scratch_names.rs (target\debug\deps\scratch_names-296c4c96eee113a6.exe)
+running 2 tests
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+     Running tests\superficies.rs (target\debug\deps\superficies-8cc36416546ee2fa.exe)
+running 4 tests
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests\terreno_archivo.rs (target\debug\deps\terreno_archivo-2db9e28dedc080e4.exe)
+running 2 tests
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.30s
+     Running tests\topografia.rs (target\debug\deps\topografia-e967175359a043d2.exe)
+running 34 tests
+test result: ok. 33 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.26s
+     Running tests\trazado.rs (target\debug\deps\trazado-0655f243692c6826.exe)
+running 9 tests
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests\tubo_horneado.rs (target\debug\deps\tubo_horneado-d392c258db298114.exe)
+running 6 tests
+test result: ok. 5 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests\undo.rs (target\debug\deps\undo-abec9450952fa1bb.exe)
+running 6 tests
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.71s
+     Running tests\validar.rs (target\debug\deps\validar-66bf96bc613ea06b.exe)
+running 28 tests
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests\vista_suavizada.rs (target\debug\deps\vista_suavizada-8d11686add159dc0.exe)
+running 1 test
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.52s
+running 1 test
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+200 |     pub(in crate::runtime) fn running(&self) -> bool { matches!(self.state, State::Running { .. } | State::Laying { .. }) }
+     Running tests\banco.rs (target\release\deps\banco-6d7fb07eb2e6ea71.exe)
+running 5 tests
+test result: ok. 1 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 1.94s
+
+      2 s  formato
+      7 s  documentos (agents, huerfanos, mediciones)
+      0 s  registro de hallazgos
+      1 s  clippy (tres crates, línea base de clippy::all)
+      0 s  clippy del núcleo sin demos
+    257 s  pruebas (workspace)
+    308 s  release
+      0 s  capa oficial (estricta)
+      2 s  banco (20k tramos, release)
+check -Completo: VERDE en 9.7 min

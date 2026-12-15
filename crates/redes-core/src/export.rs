@@ -998,6 +998,25 @@ fn valor_a_texto(v: &crate::families::Value) -> String {
     }
 }
 
+/// A family attribute as the GeoJSON writes it (D146): a number whose family schema declares a
+/// unit as `{valor, unidad}` with that unit's symbol, a number without one as a number, both as
+/// stored and never converted; text and booleans as text, as the DXF writes them.
+fn geojson_attr_value(family_key: &str, attr_key: &str, v: &Value) -> serde_json::Value {
+    let number = match v {
+        Value::Num(n) => serde_json::json!(n),
+        Value::Int(i) => serde_json::json!(i),
+        Value::Bool(_) | Value::Text(_) => return serde_json::json!(valor_a_texto(v)),
+    };
+    let unit = family(family_key)
+        .and_then(|f| f.attr(attr_key))
+        .map(|a| a.unit)
+        .filter(|u| *u != crate::families::Unit::None);
+    match unit {
+        Some(u) => serde_json::json!({ "valor": number, "unidad": u.symbol() }),
+        None => number,
+    }
+}
+
 /// Exporta a GeoJSON (puntos y líneas con sus datos importados).
 pub fn export_geojson(p: &Project, path: &Path) -> Result<usize, RedesError> {
     export_geojson_as(p, path, &GeojsonExport::default()).map(|w| w.features)
@@ -1088,7 +1107,7 @@ fn node_feature(n: &Node, xy: impl Fn(f64, f64) -> (f64, f64)) -> serde_json::Va
         "nota": n.nota_vigente(),
     });
     for (k, v) in &n.attrs {
-        props[k] = serde_json::json!(valor_a_texto(v));
+        props[k] = geojson_attr_value(&n.family, k, v);
     }
     for (k, d) in &n.datos {
         props[k] = serde_json::json!({ "valor": d.valor, "unidad": d.unidad, "fuente": d.fuente });
@@ -1122,7 +1141,7 @@ fn link_feature(l: &Link, xy: impl Fn(f64, f64) -> (f64, f64)) -> serde_json::Va
         "nota": l.nota_vigente(),
     });
     for (k, v) in &l.attrs {
-        props[k] = serde_json::json!(valor_a_texto(v));
+        props[k] = geojson_attr_value(&l.family, k, v);
     }
     for (k, d) in &l.datos {
         props[k] = serde_json::json!({ "valor": d.valor, "unidad": d.unidad, "fuente": d.fuente });

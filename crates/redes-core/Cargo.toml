@@ -22,3 +22,6 @@ demos = []
 # The core's own tests are built on the demos.
 [dev-dependencies]
 redes-core = { path = ".", features = ["demos"] }
+# Properties of the change channel and of save/open, and the export goldens (docs/fabrica/determinismo.md).
+proptest = "1.12.0"
+insta = "1.49.0"

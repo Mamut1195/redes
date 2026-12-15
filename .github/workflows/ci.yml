@@ -7,6 +7,8 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  # A golden that changes fails here: nothing writes `.snap.new` in the CI.
+  INSTA_UPDATE: "no"
 
 jobs:
   calidad:
@@ -21,32 +23,18 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      # vendor/rune es una dependencia por ruta: sin red y sin sorpresas.
-      - name: Formato
-        run: cargo fmt -p redes-core -p redes-cli -p redes-app --check
+      # Los lints de documentos y del registro de hallazgos (tools/fabrica) son Python, solo stdlib.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
 
-      # Solo se exige lo que es un defecto (correctness); el resto de avisos está en ADV-06.
-      - name: Clippy
-        run: cargo clippy -p redes-core -p redes-cli -p redes-app --all-targets -- -D clippy::correctness
-
-      # F15-07: el motor no depende de las demos; los avisos de pánico se niegan también sin ellas.
-      - name: Núcleo sin demos
-        run: cargo clippy -p redes-core --lib -- -D clippy::correctness
-
-      - name: Pruebas
-        run: cargo test --workspace
-
-      - name: Release
-        run: cargo build --release -p redes-app -p redes-cli
-
-      # F25-12: la capa oficial de la biblioteca entra en el paquete sin un solo aviso.
-      - name: Capa oficial (estricta)
-        run: ./target/release/redes.exe biblioteca validar --capa biblioteca-oficial --estricto
-
-      # F14-10: la red sintética de 20k tramos con los umbrales de release (tests/banco.rs).
-      # Reutiliza la biblioteca recién compilada en release: solo enlaza el binario de pruebas.
-      - name: Banco (20k tramos, release)
-        run: cargo test --release -p redes-core --test banco -- --nocapture
+      # El mismo check que en local y en el hook (docs/fabrica/determinismo.md, Compuerta): formato,
+      # documentos y hallazgos, clippy (correctness y línea base de clippy::all) de los tres crates y
+      # del núcleo sin demos (F15-07), pruebas del workspace, release, capa oficial de la biblioteca
+      # con --estricto (F25-12) y el banco de 20k tramos en release (F14-10). Nombra el paso que falla.
+      - name: Check completo
+        shell: pwsh
+        run: ./scripts/check.ps1 -Completo
 
   mutacion:
     name: Mutación (la suite debe detectar el código roto)

@@ -15,6 +15,7 @@ use super::{
     Sistema, diametro_pozo, dn_mm, dxf_contours, layer_name, r12, sistema, write_output,
 };
 use crate::error::RedesError;
+use crate::families::Unit;
 use crate::family_key::Family;
 use crate::geom::P3;
 use crate::model::{Link, Node, Project};
@@ -687,9 +688,18 @@ fn link_layer(link: &Link, sis: Sistema) -> String {
     )
 }
 
-/// A declared length in metres: the family attribute, or a datum in metres.
+/// A declared length in metres: the family attribute in the unit its family declares for it (the
+/// same key is `mm` in one family and `m` in another, audit ING-01), or a datum in metres. An
+/// attribute whose unit the family does not give in m or mm is not taken as a size.
 fn declared_m(node: &Node, key: &str) -> Option<f64> {
-    node.num(key)
+    let attribute = node.num(key).and_then(|value| {
+        match crate::families::family(&node.family)?.attr(key)?.unit {
+            Unit::M => Some(value),
+            Unit::Mm => Some(value / 1000.0),
+            _ => None,
+        }
+    });
+    attribute
         .or_else(|| {
             node.datos
                 .get(key)
@@ -961,6 +971,31 @@ mod tests {
         bare.attrs.remove("diametro_interior");
         bare.attrs.remove("diametro");
         assert_eq!(symbol_scale(&bare, PlanSymbol::PlantUnit), (1.0, 1.0));
+    }
+
+    /// Audit ING-01: `diametro` is in mm in a tank and in m in a filter; the plan reads each in the
+    /// unit its family declares, so a 12 000 mm tank is 12 m across, as in 3D, and not 12 km.
+    #[test]
+    fn a_plant_unit_diameter_is_read_in_its_family_unit() {
+        let p = crate::demo_cadena::cadena().unwrap();
+        let mut unit = p
+            .nodes
+            .iter()
+            .find(|n| PlanSymbol::of(&n.family) == PlanSymbol::PlantUnit)
+            .unwrap()
+            .clone();
+        for key in ["largo", "ancho", "diametro_interior", "diametro"] {
+            unit.attrs.remove(key);
+            unit.datos.remove(key);
+        }
+        let mut tank = unit.clone();
+        tank.family = Family::WaterTank.key().to_string();
+        tank.attrs.insert("diametro".into(), Value::Int(12_000));
+        assert_eq!(symbol_scale(&tank, PlanSymbol::PlantUnit), (12.0, 12.0));
+        let mut filter = unit;
+        filter.family = Family::Filter.key().to_string();
+        filter.attrs.insert("diametro".into(), Value::Num(3.0));
+        assert_eq!(symbol_scale(&filter, PlanSymbol::PlantUnit), (3.0, 3.0));
     }
 
     #[test]

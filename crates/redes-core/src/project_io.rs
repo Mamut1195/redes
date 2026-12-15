@@ -13,7 +13,8 @@ use std::path::{Path, PathBuf};
 
 use crate::base::SCHEMA_VERSION;
 use crate::model::Project;
-use crate::storage::{DiskStorage, Storage};
+use crate::storage::{DiskStorage, Storage, StorageLock};
+use crate::terrain::TerrainDataRef;
 
 pub const EXT: &str = "redes";
 
@@ -28,6 +29,25 @@ pub fn save(p: &Project, path: &Path) -> Result<(), RedesError> {
 /// [`save`] into `storage` (F15-08b, D61): the `.redes` and its sidecar files, without the disk
 /// when `storage` is a [`crate::storage::MemoryStorage`].
 pub fn save_in(storage: &dyn Storage, p: &Project, path: &Path) -> Result<(), RedesError> {
+    let (json, stored) =
+        store_beside_and_serialize(storage, p, path, || serde_json::to_string_pretty(p))?;
+    storage
+        .write(path, json.as_bytes())
+        .map_err(|e| RedesError::io(&e))?;
+    remove_stale_sidecars(storage, p, path, stored);
+    Ok(())
+}
+
+/// What a save writes before the `.redes` itself: refuses a non-finite number, writes beside
+/// `path` the terrain, orthophoto and element copies `p` cites that are not there yet, and runs
+/// `serialize` citing them by the names just written. Returns the text and the terrain files
+/// cited. Shared by the save and the rescue file (D148), which never removes anything.
+pub(crate) fn store_beside_and_serialize(
+    storage: &dyn Storage,
+    p: &Project,
+    path: &Path,
+    serialize: impl FnOnce() -> serde_json::Result<String>,
+) -> Result<(String, Vec<TerrainDataRef>), RedesError> {
     // Blindaje: `serde_json` escribe `null` para NaN/infinito y el archivo deja de poder abrirse.
     // Se rechaza antes de tocar el disco.
     validar_finito(p)?;
@@ -38,48 +58,285 @@ pub fn save_in(storage: &dyn Storage, p: &Project, path: &Path) -> Result<(), Re
     let photo_name = match p.ortofoto.as_ref() {
         Some(o) => match &o.pending {
             Some(built) => Some(crate::ortho_file::store(storage, path, built)?.file),
-            None => {
-                let opened_at = o.store.as_ref().map(|s| s.path.as_path());
-                crate::ortho_file::place_beside(storage, path, &o.data, opened_at)
-            }
+            None => crate::ortho_file::place_beside(storage, path, &o.data, o.store.as_deref())?,
         },
         None => None,
     };
     store_element_copies(storage, path, p)?;
     let json = crate::terrain_file::citing(stored.clone(), || {
-        crate::ortho_file::naming(photo_name, || serde_json::to_string_pretty(p))
+        crate::ortho_file::naming(photo_name, serialize)
     })
     .map_err(|e| redes_err!(FormatParse, "{e}"))?;
-    storage
-        .write(path, json.as_bytes())
-        .map_err(|e| RedesError::io(&e))?;
-    crate::terrain_file::remove_stale(storage, path, &stored);
+    Ok((json, stored))
+}
+
+/// Removes the terrain and orthophoto files beside `path` that neither `p` nor a rescue file
+/// beside it cites (D148): a rescue that cannot be read could cite any of them, so then none goes.
+fn remove_stale_sidecars(
+    storage: &dyn Storage,
+    p: &Project,
+    path: &Path,
+    mut keep: Vec<TerrainDataRef>,
+) {
     let photo = p.ortofoto.as_ref().map(|o| o.data.blake3.as_str());
-    crate::ortho_file::remove_stale(storage, path, photo);
-    Ok(())
+    let rescued_photo = match rescue_citations(storage, path) {
+        RescueCites::None => None,
+        RescueCites::Unreadable => return,
+        RescueCites::Cited { terrains, photo } => {
+            keep.extend(terrains);
+            photo
+        }
+    };
+    crate::terrain_file::remove_stale(storage, path, &keep);
+    if rescued_photo.is_none() || rescued_photo.as_deref() == photo {
+        crate::ortho_file::remove_stale(storage, path, photo);
+    }
+}
+
+/// The rescue file of the `.redes` at `project_path` (D148): its whole file name followed by
+/// `.rescate` (`la-esperanza.redes` → `la-esperanza.redes.rescate`). Taken from the path only,
+/// never from a file's content; it does not end in `.redes`, so nothing opens it as a project.
+pub fn rescue_path(project_path: &Path) -> PathBuf {
+    let mut name = project_path
+        .file_name()
+        .map_or_else(|| "proyecto.redes".into(), std::ffi::OsStr::to_os_string);
+    name.push(".rescate");
+    project_path.with_file_name(name)
+}
+
+/// The schema of the rescue file (D148).
+pub const RESCUE_SCHEMA: &str = "redes.rescate/1";
+
+/// What a rescue file beside a `.redes` cites, as far as pruning needs it.
+enum RescueCites {
+    None,
+    Unreadable,
+    Cited {
+        terrains: Vec<TerrainDataRef>,
+        photo: Option<String>,
+    },
+}
+
+/// Reads only the citations of the rescue file beside `path`: the objects are skipped, never
+/// built.
+fn rescue_citations(storage: &dyn Storage, path: &Path) -> RescueCites {
+    #[derive(serde::Deserialize)]
+    struct Rescue {
+        schema: String,
+        proyecto: Cited,
+    }
+    #[derive(serde::Deserialize)]
+    struct Cited {
+        #[serde(default)]
+        terrain: Option<Surface>,
+        #[serde(rename = "superficies", default)]
+        other_surfaces: Vec<Surface>,
+        #[serde(default)]
+        ortofoto: Option<Photo>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Surface {
+        #[serde(default)]
+        datos: Option<TerrainDataRef>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Photo {
+        datos: PhotoData,
+    }
+    #[derive(serde::Deserialize)]
+    struct PhotoData {
+        blake3: String,
+    }
+    let text = match storage.read_to_string(&rescue_path(path)) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return RescueCites::None,
+        Err(_) => return RescueCites::Unreadable,
+    };
+    match serde_json::from_str::<Rescue>(&text) {
+        Ok(rescue) if rescue.schema == RESCUE_SCHEMA => {
+            let cited = rescue.proyecto;
+            RescueCites::Cited {
+                terrains: cited
+                    .terrain
+                    .into_iter()
+                    .chain(cited.other_surfaces)
+                    .filter_map(|s| s.datos)
+                    .collect(),
+                photo: cited.ortofoto.map(|o| o.datos.blake3),
+            }
+        }
+        _ => RescueCites::Unreadable,
+    }
+}
+
+/// A `.redes` held against the other writers while this value lives (D147): see [`hold`].
+#[derive(Debug)]
+pub struct ProjectHold {
+    _lock: StorageLock,
+    path: PathBuf,
+}
+
+impl ProjectHold {
+    /// The `.redes` held.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+/// Holds the `.redes` at `path` against the other writers (CLI commands, the app's save): waits
+/// while another holds it, and ends with `E_IO_BLOQUEADO` naming the lock file once one same
+/// holder has kept it 10 s. A holder that dies releases it.
+pub fn hold(storage: &dyn Storage, path: &Path) -> Result<ProjectHold, RedesError> {
+    Ok(ProjectHold {
+        _lock: storage.lock_project(path)?,
+        path: path.to_path_buf(),
+    })
+}
+
+/// Saves `p` into the `.redes` that `held` holds. With `opened`, the revision the project was
+/// opened at or last saved as, it first checks that the `.redes` on disk is still that revision
+/// and refuses with `E_PROJ_CAMBIO_EN_DISCO` otherwise, before any file is written: neither the
+/// `.redes` nor the terrain, orthophoto or element copies beside it. A `.redes` no longer there has
+/// no revision to protect and is written; one whose head is not a project's is refused with that
+/// error. `None` is a project just created: nothing to compare.
+pub fn save_held(
+    storage: &dyn Storage,
+    held: &ProjectHold,
+    p: &Project,
+    opened: Option<u64>,
+) -> Result<(), RedesError> {
+    if let Some(opened) = opened {
+        refuse_if_changed(storage, &held.path, opened)?;
+    }
+    save_in(storage, p, &held.path)
+}
+
+fn refuse_if_changed(storage: &dyn Storage, path: &Path, opened: u64) -> Result<(), RedesError> {
+    match revision_on_disk(storage, path)? {
+        Some(on_disk) if on_disk != opened => Err(redes_err!(
+            ProjectChangedOnDisk,
+            "{}: el .redes en disco está en la revisión {on_disk} y se abrió en la {opened}: otro \
+             proceso lo guardó después; no se escribió nada",
+            path.display()
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// [`hold`], [`save_held`] with `opened` and release: the app's save, which holds the `.redes`
+/// only while it writes.
+pub fn save_if_unchanged(
+    storage: &dyn Storage,
+    p: &Project,
+    path: &Path,
+    opened: u64,
+) -> Result<(), RedesError> {
+    let held = hold(storage, path)?;
+    save_held(storage, &held, p, Some(opened))
+}
+
+/// The revision of the `.redes` at `path`, `None` if there is none. Only its head is read, up to
+/// `revision`: the terrain, the objects and whatever follows are never parsed, so a project of
+/// any size answers at once. A head that is not a project's (loose text, another schema, no
+/// `revision`) is the error opening it would give.
+pub fn revision_on_disk(storage: &dyn Storage, path: &Path) -> Result<Option<u64>, RedesError> {
+    let file = match storage.open(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(RedesError::io_at(path, &e)),
+    };
+    let mut head = Head::default();
+    let mut reader = serde_json::Deserializer::from_reader(std::io::BufReader::new(file));
+    // The visitor stops once it has both fields, so the parser then complains about the rest it
+    // did not read: that complaint is no error of the head.
+    let read = serde::Deserializer::deserialize_map(&mut reader, HeadVisitor(&mut head));
+    match (head.schema, head.revision) {
+        (Some(schema), Some(revision)) => {
+            validar_esquema(&schema)?;
+            Ok(Some(revision))
+        }
+        (schema, _) => {
+            validar_esquema(&schema.unwrap_or_default())?;
+            Err(match read {
+                Err(e) => redes_err!(FormatParse, "{}: {e}", path.display()),
+                Ok(()) => redes_err!(FormatParse, "{}: falta `revision`", path.display()),
+            })
+        }
+    }
+}
+
+/// The two fields of a `.redes` that [`revision_on_disk`] reads.
+#[derive(Default)]
+struct Head {
+    schema: Option<String>,
+    revision: Option<u64>,
+}
+
+struct HeadVisitor<'a>(&'a mut Head);
+
+impl<'de> serde::de::Visitor<'de> for HeadVisitor<'_> {
+    type Value = ();
+
+    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("un proyecto (objeto JSON con `schema` y `revision`)")
+    }
+
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
+        while let Some(key) = map.next_key::<String>()? {
+            match key.as_str() {
+                "schema" => self.0.schema = Some(map.next_value()?),
+                "revision" => self.0.revision = Some(map.next_value()?),
+                _ => {
+                    map.next_value::<serde::de::IgnoredAny>()?;
+                }
+            }
+            if self.0.schema.is_some() && self.0.revision.is_some() {
+                return Ok(());
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Writes the copy of every pinned library element beside the project (F25-05, docs/28 §6.3): the
 /// bytes the import read, or, for a project opened from another folder, the copy found there. A
-/// file already in place with its size is left alone: a published version never changes, and
-/// its copy is named by its fingerprint.
+/// file already in place with its size and fingerprint is left alone: a published version never
+/// changes, and its copy is named by its fingerprint. Only the pinned bytes are written: a copy
+/// changed since the project opened is refused, not spread (audit SEG-04, DAT-05). A save into
+/// the folder it opened from has nothing to copy and hashes nothing; a copy already damaged on
+/// opening stays where it is and does not travel, so no folder gets it as the pinned one (DAT-11).
 fn store_element_copies(storage: &dyn Storage, path: &Path, p: &Project) -> Result<(), RedesError> {
     let folder = crate::storage::folder_of(path);
     for pinned in p.elementos.values() {
         for file in pinned.tree.iter().flat_map(|e| &e.files) {
-            let target = folder.join(&file.path);
-            if storage.len(&target).is_ok_and(|len| len == file.bytes) {
-                continue;
-            }
             let bytes = match pinned.copies.pending.get(&file.path) {
                 Some(bytes) => bytes.clone(),
                 None => match &pinned.copies.opened_beside {
-                    Some(from) if from.as_path() != folder => storage
-                        .read(&from.join(&file.path))
-                        .map_err(|e| RedesError::io(&e))?,
+                    Some(from) if from.as_path() != folder => {
+                        match storage.read(&from.join(&file.path)) {
+                            Ok(bytes) => bytes,
+                            // Missing on opening already (DAT-14): it stays missing, warned.
+                            Err(_) if pinned.copies.damaged.is_some() => continue,
+                            Err(e) => return Err(RedesError::io(&e)),
+                        }
+                    }
                     _ => continue,
                 },
             };
+            let target = folder.join(&file.path);
+            if storage.len(&target).is_ok_and(|len| len == file.bytes)
+                && storage
+                    .read(&target)
+                    .is_ok_and(|b| is_pinned_copy(&b, file))
+            {
+                continue;
+            }
+            if !is_pinned_copy(&bytes, file) {
+                if pinned.copies.damaged.is_some() {
+                    continue;
+                }
+                return Err(damaged_copy(file));
+            }
             storage
                 .write(&target, &bytes)
                 .map_err(|e| RedesError::io(&e))?;
@@ -88,13 +345,36 @@ fn store_element_copies(storage: &dyn Storage, path: &Path, p: &Project) -> Resu
     Ok(())
 }
 
-/// Remembers where an opened project's element copies are, so a save elsewhere takes them along.
-fn note_element_copies(p: &mut Project, path: &Path) {
+/// Remembers where an opened project's element copies are, so a save elsewhere takes them along,
+/// and which of them are not the pinned bytes (audit DAT-05): a copy changed with its size opens
+/// as a warning, drawn with the node's fallback piece, never as the pinned element. A missing copy
+/// warns the same way (DAT-14): an opened project has no bytes pending, so every copy it cites
+/// should be beside it, and one that is not cannot be drawn nor carried to another folder.
+fn note_element_copies(storage: &dyn Storage, p: &mut Project, path: &Path) {
     let folder = crate::storage::folder_of(path).to_path_buf();
     for pinned in p.elementos.values_mut() {
         pinned.copies.opened_beside = Some(folder.clone());
+        pinned.copies.damaged = pinned.tree.iter().flat_map(|e| &e.files).find_map(|file| {
+            let why = match storage.read(&folder.join(&file.path)) {
+                Ok(copy) if is_pinned_copy(&copy, file) => return None,
+                Ok(_) => format!(
+                    "no tiene el tamaño ({} bytes) ni la huella BLAKE3 que cita el .redes",
+                    file.bytes
+                ),
+                Err(_) => "falta".to_string(),
+            };
+            Some(format!(
+                "la copia {} en {} {why}: se dibuja el respaldo de la pieza; {RESTORE_COPY_HINT}",
+                file.path,
+                folder.display(),
+            ))
+        });
     }
 }
+
+/// How a damaged or missing copy is mended: importing the plan again does not, since the import
+/// keeps an element already pinned (`library_pin`).
+const RESTORE_COPY_HINT: &str = "restaure la copia (p. ej. desde git, sin core.autocrlf) o cree el proyecto de nuevo con `redes proyecto nuevo` e `importar plan`";
 
 /// Writes the pyramid cache of an opened project's surfaces, once the app has built them in the
 /// background: the next opening reads them instead of building them again.
@@ -168,7 +448,237 @@ pub fn validar_finito(p: &Project) -> Result<(), RedesError> {
             fin(q.z, "cota del terreno", &t.name)?;
         }
     }
-    Ok(())
+    // Everything else the `.redes` writes (deleted objects, remarks, bounding boxes, journal...):
+    // the fields above only give the object's code in the message (audit DAT-03).
+    match non_finite::first_in(p) {
+        Some((path, v)) => Err(redes_err!(NonFiniteValue, "{path} ({v})")),
+        None => Ok(()),
+    }
+}
+
+/// Finds the first non-finite `f64`/`f32` that serde would write as `null`, walking the value
+/// through its own `Serialize` and writing nothing: the check covers every serialized field,
+/// present and future, with its path (`nodes[3].z_rim`).
+mod non_finite {
+    use serde::ser::{self, Serialize};
+
+    pub(super) fn first_in<T: Serialize>(value: &T) -> Option<(String, f64)> {
+        let mut finder = Finder::default();
+        match value.serialize(&mut finder) {
+            Err(Found::NonFinite(v)) => {
+                let path = finder.path.concat();
+                Some((path.trim_start_matches('.').to_string(), v))
+            }
+            _ => None,
+        }
+    }
+
+    #[derive(Default)]
+    struct Finder {
+        path: Vec<String>,
+    }
+
+    #[derive(Debug)]
+    enum Found {
+        NonFinite(f64),
+        /// A serializer error of the value itself: the real save reports it.
+        Other,
+    }
+
+    impl std::fmt::Display for Found {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "{self:?}")
+        }
+    }
+    impl std::error::Error for Found {}
+    impl ser::Error for Found {
+        fn custom<M: std::fmt::Display>(_: M) -> Self {
+            Found::Other
+        }
+    }
+
+    type Done = Result<(), Found>;
+
+    fn finite(v: f64) -> Done {
+        if v.is_finite() {
+            Ok(())
+        } else {
+            Err(Found::NonFinite(v))
+        }
+    }
+
+    impl Finder {
+        /// Serializes `value` under the path step `step`; the step stays when a number is found.
+        fn under<T: Serialize + ?Sized>(&mut self, step: String, value: &T) -> Done {
+            self.path.push(step);
+            value.serialize(&mut *self)?;
+            self.path.pop();
+            Ok(())
+        }
+    }
+
+    macro_rules! ignore {
+        ($($name:ident: $t:ty),*) => {
+            $(fn $name(self, _: $t) -> Done { Ok(()) })*
+        };
+    }
+
+    impl<'a> ser::Serializer for &'a mut Finder {
+        type Ok = ();
+        type Error = Found;
+        type SerializeSeq = Seq<'a>;
+        type SerializeTuple = Seq<'a>;
+        type SerializeTupleStruct = Seq<'a>;
+        type SerializeTupleVariant = Seq<'a>;
+        type SerializeMap = Map<'a>;
+        type SerializeStruct = &'a mut Finder;
+        type SerializeStructVariant = &'a mut Finder;
+
+        ignore!(serialize_bool: bool, serialize_i8: i8, serialize_i16: i16, serialize_i32: i32,
+            serialize_i64: i64, serialize_u8: u8, serialize_u16: u16, serialize_u32: u32,
+            serialize_u64: u64, serialize_char: char, serialize_str: &str, serialize_bytes: &[u8]);
+
+        fn serialize_f32(self, v: f32) -> Done {
+            finite(f64::from(v))
+        }
+        fn serialize_f64(self, v: f64) -> Done {
+            finite(v)
+        }
+        fn serialize_none(self) -> Done {
+            Ok(())
+        }
+        fn serialize_some<T: Serialize + ?Sized>(self, v: &T) -> Done {
+            v.serialize(self)
+        }
+        fn serialize_unit(self) -> Done {
+            Ok(())
+        }
+        fn serialize_unit_struct(self, _: &'static str) -> Done {
+            Ok(())
+        }
+        fn serialize_unit_variant(self, _: &'static str, _: u32, _: &'static str) -> Done {
+            Ok(())
+        }
+        fn serialize_newtype_struct<T: Serialize + ?Sized>(self, _: &'static str, v: &T) -> Done {
+            v.serialize(self)
+        }
+        fn serialize_newtype_variant<T: Serialize + ?Sized>(
+            self,
+            _: &'static str,
+            _: u32,
+            variant: &'static str,
+            v: &T,
+        ) -> Done {
+            self.under(format!(".{variant}"), v)
+        }
+        fn serialize_seq(self, _: Option<usize>) -> Result<Seq<'a>, Found> {
+            Ok(Seq::over(self))
+        }
+        fn serialize_tuple(self, _: usize) -> Result<Seq<'a>, Found> {
+            Ok(Seq::over(self))
+        }
+        fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Seq<'a>, Found> {
+            Ok(Seq::over(self))
+        }
+        fn serialize_tuple_variant(
+            self,
+            _: &'static str,
+            _: u32,
+            _: &'static str,
+            _: usize,
+        ) -> Result<Seq<'a>, Found> {
+            Ok(Seq::over(self))
+        }
+        fn serialize_map(self, _: Option<usize>) -> Result<Map<'a>, Found> {
+            let key = String::new();
+            Ok(Map { finder: self, key })
+        }
+        fn serialize_struct(self, _: &'static str, _: usize) -> Result<Self, Found> {
+            Ok(self)
+        }
+        fn serialize_struct_variant(
+            self,
+            _: &'static str,
+            _: u32,
+            _: &'static str,
+            _: usize,
+        ) -> Result<Self, Found> {
+            Ok(self)
+        }
+    }
+
+    struct Seq<'a> {
+        finder: &'a mut Finder,
+        at: usize,
+    }
+
+    impl<'a> Seq<'a> {
+        fn over(finder: &'a mut Finder) -> Self {
+            Seq { finder, at: 0 }
+        }
+        fn element<T: Serialize + ?Sized>(&mut self, v: &T) -> Done {
+            self.at += 1;
+            self.finder.under(format!("[{}]", self.at - 1), v)
+        }
+    }
+
+    macro_rules! seq_like {
+        ($($tr:ident :: $method:ident),*) => {$(
+            impl ser::$tr for Seq<'_> {
+                type Ok = ();
+                type Error = Found;
+                fn $method<T: Serialize + ?Sized>(&mut self, v: &T) -> Done {
+                    self.element(v)
+                }
+                fn end(self) -> Done {
+                    Ok(())
+                }
+            }
+        )*};
+    }
+    seq_like!(
+        SerializeSeq::serialize_element,
+        SerializeTuple::serialize_element,
+        SerializeTupleStruct::serialize_field,
+        SerializeTupleVariant::serialize_field
+    );
+
+    struct Map<'a> {
+        finder: &'a mut Finder,
+        key: String,
+    }
+
+    impl ser::SerializeMap for Map<'_> {
+        type Ok = ();
+        type Error = Found;
+        fn serialize_key<T: Serialize + ?Sized>(&mut self, k: &T) -> Done {
+            self.key = serde_json::to_string(k).unwrap_or_default();
+            k.serialize(&mut *self.finder)
+        }
+        fn serialize_value<T: Serialize + ?Sized>(&mut self, v: &T) -> Done {
+            let step = format!("[{}]", self.key);
+            self.finder.under(step, v)
+        }
+        fn end(self) -> Done {
+            Ok(())
+        }
+    }
+
+    macro_rules! struct_like {
+        ($($tr:ident),*) => {$(
+            impl ser::$tr for &mut Finder {
+                type Ok = ();
+                type Error = Found;
+                fn serialize_field<T: Serialize + ?Sized>(&mut self, k: &'static str, v: &T) -> Done {
+                    self.under(format!(".{k}"), v)
+                }
+                fn end(self) -> Done {
+                    Ok(())
+                }
+            }
+        )*};
+    }
+    struct_like!(SerializeStruct, SerializeStructVariant);
 }
 
 /// Solo el campo `schema`: se mira cuando el proyecto no se pudo leer, para que un archivo de
@@ -202,7 +712,7 @@ pub fn load_from(storage: &dyn Storage, path: &Path) -> Result<Project, RedesErr
     let text = storage
         .read_to_string(path)
         .map_err(|e| RedesError::io(&e))?;
-    let mut p: Project = match serde_json::from_str(&text) {
+    let p: Project = match serde_json::from_str(&text) {
         Ok(p) => p,
         Err(e) => {
             validar_esquema(&schema_of(&text))?;
@@ -210,8 +720,20 @@ pub fn load_from(storage: &dyn Storage, path: &Path) -> Result<Project, RedesErr
         }
     };
     drop(text);
+    complete_opened(storage, p, path)
+}
+
+/// What opening does to a project just read as text from the `.redes` at `path` or from its
+/// rescue file (D148): checks its schema, identity, paths and surface names, and reads its
+/// terrain, orthophoto and element copies from beside `path`.
+pub(crate) fn complete_opened(
+    storage: &dyn Storage,
+    mut p: Project,
+    path: &Path,
+) -> Result<Project, RedesError> {
     validar_esquema(&p.schema)?;
     validar_identidad(&mut p)?;
+    validate_paths(&p)?;
     p.check_surface_names()?;
     p.promote_single_surface();
     for t in p.terrain.iter_mut().chain(p.other_surfaces.iter_mut()) {
@@ -222,7 +744,7 @@ pub fn load_from(storage: &dyn Storage, path: &Path) -> Result<Project, RedesErr
     if let Some(photo) = p.ortofoto.as_mut() {
         photo.open_beside(storage, path);
     }
-    note_element_copies(&mut p, path);
+    note_element_copies(storage, &mut p, path);
     // Tampoco los de búsqueda del proyecto (F14-01).
     p.reindexar();
     Ok(p)
@@ -283,12 +805,90 @@ fn validar_identidad(p: &mut Project) -> Result<(), RedesError> {
         }
     }
 
+    validate_link_ends(p)?;
+
     // `next_slot` no es de fiar: se recalcula para que los objetos nuevos nunca colisionen.
     let esperado = max_slot.saturating_add(1);
     if p.next_slot <= max_slot {
         p.next_slot = esperado;
     }
     Ok(())
+}
+
+/// Every live link ends at two live nodes (audit DAT-08): a link that cites a missing or deleted
+/// node is a damaged file, refused on opening like a repeated id, not left for the views to guess.
+fn validate_link_ends(p: &Project) -> Result<(), RedesError> {
+    use std::collections::HashSet;
+    let live: HashSet<_> = p
+        .nodes
+        .iter()
+        .filter(|n| !n.deleted)
+        .map(|n| n.id)
+        .collect();
+    for l in p.links.iter().filter(|l| !l.deleted) {
+        if let Some(end) = [l.from, l.to].into_iter().find(|id| !live.contains(id)) {
+            return Err(redes_err!(
+                StateDanglingLink,
+                "el tramo {} termina en el nodo {}/{}, que no existe o está dado de baja: el .redes está dañado; regenérelo reimportando la entrega",
+                l.code,
+                end.slot,
+                end.generation
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Every path the `.redes` writes stays inside its folder (audit SEG-02): a project received from
+/// someone else reads nothing from wherever its text says, neither a drive, an absolute path, a
+/// UNC share nor a climb with `..`.
+fn validate_paths(p: &Project) -> Result<(), RedesError> {
+    use crate::storage::confined;
+    if let Some(library) = &p.biblioteca {
+        confined("biblioteca", library)?;
+    }
+    for (reference, pinned) in &p.elementos {
+        if let Some(model) = &pinned.model {
+            confined(&format!("elementos[{reference}].modelo"), model)?;
+        }
+        // A copy lives in its element's copy folder, the one a save into another folder writes
+        // it to (audit SEG-04).
+        for element in &pinned.tree {
+            let folder = format!(
+                "{}/",
+                crate::pinned_element::copy_folder(&element.fingerprint)
+            );
+            for file in &element.files {
+                let field = format!(
+                    "elementos[{reference}].arbol[{}].archivos",
+                    element.reference
+                );
+                confined(&field, &file.path)?;
+                if !file.path.starts_with(&folder) {
+                    return Err(redes_err!(
+                        ProjectPathOutside,
+                        "{field} «{}»: no está en la carpeta de su copia ({folder})",
+                        file.path
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Whether `bytes` are the pinned file `file`: its size and its BLAKE3 (audit DAT-05).
+fn is_pinned_copy(bytes: &[u8], file: &crate::pinned_element::PinnedFile) -> bool {
+    bytes.len() as u64 == file.bytes && blake3::hash(bytes).to_hex().as_str() == file.blake3
+}
+
+fn damaged_copy(file: &crate::pinned_element::PinnedFile) -> RedesError {
+    redes_err!(
+        ProjectCopyDamaged,
+        "la copia {} cambió desde que se abrió el proyecto: no tiene el tamaño ({} bytes) ni la huella BLAKE3 que cita el .redes y no se copia a otra carpeta; {RESTORE_COPY_HINT}",
+        file.path,
+        file.bytes
+    )
 }
 
 /// Busca un `*.redes` subiendo por el árbol de directorios.
@@ -683,5 +1283,168 @@ mod tests {
         assert_eq!(load(&path).unwrap().terrain_look, Some(look));
         assert_eq!(load(&path).unwrap().effective_terrain_look(), look);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// One writer per `.redes` (D147, change C4): the held save and the revision on disk.
+#[cfg(test)]
+mod hold_tests {
+    use super::{hold, revision_on_disk, save_held, save_if_unchanged, save_in};
+    use crate::error::ErrorCode;
+    use crate::model::Project;
+    use crate::storage::{MemoryStorage, Storage};
+    use std::collections::BTreeMap;
+    use std::path::{Path, PathBuf};
+
+    const PATH: &str = "obra/cadena.redes";
+
+    fn everything(storage: &MemoryStorage) -> BTreeMap<PathBuf, Vec<u8>> {
+        storage
+            .paths()
+            .into_iter()
+            .map(|p| {
+                let bytes = storage.get(&p).unwrap();
+                (p, bytes)
+            })
+            .collect()
+    }
+
+    /// The chain with its terrain and an orthophoto whose tiles are still in memory.
+    fn with_surface_and_photo() -> Project {
+        let mut png = Vec::new();
+        image::RgbaImage::from_pixel(4, 4, image::Rgba([10, 20, 30, 255]))
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        let fuentes = crate::sources::FuentesMemoria::new()
+            .con("foto.png", png)
+            .con("foto.pgw", "1\n0\n0\n-1\n500000.5\n9800000.5\n");
+        let mut p = crate::demo_cadena::cadena().unwrap();
+        let request = crate::orthophoto::OrthoRequest {
+            image: PathBuf::from("foto.png"),
+            world: None,
+            crs: crate::base::SourceCrs {
+                crs: Some(p.crs.clone()),
+                ..Default::default()
+            },
+            note: None,
+        };
+        crate::orthophoto::import_orthophoto(&mut p, &fuentes, &request).unwrap();
+        p
+    }
+
+    /// CA-10: a project opened at N, saved at N+1 by another writer; saving the first with base N
+    /// is refused and memory stays as it was, byte for byte, sidecars included.
+    #[test]
+    fn ca10_a_save_over_a_newer_revision_is_refused_and_writes_nothing() {
+        let storage = MemoryStorage::new();
+        let path = Path::new(PATH);
+        let opened = with_surface_and_photo();
+        save_in(&storage, &opened, path).unwrap();
+        let mut other = opened.clone();
+        other.revision += 1;
+        other.name = "guardado por otro".into();
+        save_in(&storage, &other, path).unwrap();
+        let before = everything(&storage);
+
+        let mut mine = opened.clone();
+        mine.revision += 1;
+        mine.terrain.as_mut().unwrap().points[0].z += 1.0;
+        let held = hold(&storage, path).unwrap();
+        let err = save_held(&storage, &held, &mine, Some(opened.revision)).unwrap_err();
+        assert_eq!(err.code(), ErrorCode::ProjectChangedOnDisk, "{err}");
+        let message = err.to_string();
+        assert!(
+            message.contains(&format!("revisión {}", other.revision))
+                && message.contains(&format!("la {}", opened.revision))
+                && message.contains("no se escribió nada"),
+            "{message}"
+        );
+        assert_eq!(everything(&storage), before, "nothing written nor removed");
+    }
+
+    /// CA-05 in the core: the base is the revision on disk, so a save on it goes in.
+    #[test]
+    fn a_save_on_the_revision_on_disk_goes_in() {
+        let storage = MemoryStorage::new();
+        let path = Path::new(PATH);
+        let mut p = crate::demo_cadena::cadena().unwrap();
+        save_in(&storage, &p, path).unwrap();
+        let base = p.revision;
+        p.revision += 1;
+        save_if_unchanged(&storage, &p, path, base).unwrap();
+        assert_eq!(revision_on_disk(&storage, path).unwrap(), Some(base + 1));
+    }
+
+    /// A `.redes` no longer there has no revision to protect: it is written.
+    #[test]
+    fn a_missing_redes_is_written() {
+        let storage = MemoryStorage::new();
+        let path = Path::new(PATH);
+        let p = crate::demo_cadena::cadena().unwrap();
+        assert_eq!(revision_on_disk(&storage, path).unwrap(), None);
+        save_if_unchanged(&storage, &p, path, 7).unwrap();
+        assert_eq!(revision_on_disk(&storage, path).unwrap(), Some(p.revision));
+    }
+
+    /// CA-06 in the core: a head that is not a project's refuses the save with that error, and
+    /// nothing is written.
+    #[test]
+    fn a_head_that_is_not_a_project_refuses_the_save() {
+        let p = crate::demo_cadena::cadena().unwrap();
+        for (text, code) in [
+            ("esto no es un proyecto", ErrorCode::ProjectSchema),
+            (
+                "{\"schema\": \"redes.project/1\", \"revision\": 3}",
+                ErrorCode::ProjectSchema,
+            ),
+            ("{\"schema\": \"redes.project/10\"}", ErrorCode::FormatParse),
+            ("{\"revision\": 3}", ErrorCode::ProjectSchema),
+        ] {
+            let text = text.replace(
+                "redes.project/10",
+                &format!("redes.project/{}", crate::base::SCHEMA_VERSION),
+            );
+            let storage = MemoryStorage::new().with(PATH, text.clone());
+            let err = save_if_unchanged(&storage, &p, Path::new(PATH), p.revision).unwrap_err();
+            assert_eq!(err.code(), code, "{text}: {err}");
+            assert_eq!(storage.paths(), vec![PathBuf::from(PATH)], "{text}");
+            assert_eq!(storage.get(Path::new(PATH)).unwrap(), text.as_bytes());
+        }
+    }
+
+    /// REN: the revision comes from the head alone; a body cut right after it still answers.
+    #[test]
+    fn the_revision_is_read_from_the_head_without_the_body() {
+        let storage = MemoryStorage::new();
+        let mut p = crate::demo_cadena::cadena().unwrap();
+        p.revision = 41;
+        save_in(&storage, &p, Path::new(PATH)).unwrap();
+        let text = String::from_utf8(storage.get(Path::new(PATH)).unwrap()).unwrap();
+        let cut = text.find("\"revision\": 41,").unwrap() + "\"revision\": 41,".len();
+        let head = &text[..cut];
+        for rest in [" \"estado\": [[[", " \"estado\": 0, \"revision\": 99}"] {
+            let storage = MemoryStorage::new().with(PATH, format!("{head}{rest}"));
+            assert_eq!(
+                revision_on_disk(&storage, Path::new(PATH)).unwrap(),
+                Some(41),
+                "nothing after `revision` is read: {rest}"
+            );
+        }
+    }
+
+    /// Memory simulates the lock: a second hold of a held project fails at once, and the
+    /// project is free again once the first is dropped.
+    #[test]
+    fn memory_holds_a_project_once_at_a_time() {
+        let storage = MemoryStorage::new();
+        let path = Path::new(PATH);
+        let first = hold(&storage, path).unwrap();
+        assert_eq!(first.path(), path);
+        let err = hold(&storage, path).unwrap_err();
+        assert_eq!(err.code(), ErrorCode::IoLocked, "{err}");
+        assert!(hold(&storage, Path::new("otra.redes")).is_ok());
+        drop(first);
+        assert!(hold(&storage, path).is_ok());
+        assert!(storage.lock_project(path).is_ok());
     }
 }

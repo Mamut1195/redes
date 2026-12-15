@@ -206,7 +206,7 @@ framework); no se modifica.
   Linear ya genera ese nombre para cada ticket (campo `gitBranchName`).
 - `target/` y `out/` no se versionan; el árbol de Rune sí (para compilar sin red).
 - Commits en español, en una línea y descriptivos, con el código de fase entre paréntesis
-  cuando aplique: `Proxy de malla por rejilla (F6-05)` (CLAUDE.md, «Convenciones»).
+  cuando aplique: `Proxy de malla por rejilla (F6-05)` (AGENTS.md, «Trampas»).
 
 ## La cadena completa
 

@@ -1129,7 +1129,39 @@ fn read_plan(text: &str) -> Result<Plan, RedesError> {
         serde_json::from_str(text).map_err(|e| redes_err!(FormatParse, "{e}"))?;
     comprobar_version_plan(&crudo)?;
     revisar_campos(&crudo)?;
-    serde_json::from_str(text).map_err(|e| redes_err!(FormatParse, "{e}"))
+    let plan = serde_json::from_str(text).map_err(|e| redes_err!(FormatParse, "{e}"))?;
+    check_plan_data_complete(&plan)?;
+    Ok(plan)
+}
+
+/// D146: every `dato` of the plan brings its unit and its source; a missing, empty or blank one
+/// refuses the whole plan, every fault at once, and nothing is filled in.
+fn check_plan_data_complete(plan: &Plan) -> Result<(), RedesError> {
+    let mut faults = Vec::new();
+    for o in &plan.objetos {
+        let (class, codigo, datos) = match o {
+            PlanObjeto::Nodo { codigo, datos, .. } => ("nodo", codigo, datos),
+            PlanObjeto::Arco { codigo, datos, .. } => ("tramo", codigo, datos),
+        };
+        for (key, d) in datos {
+            let missing = match (d.unidad.trim().is_empty(), d.fuente.trim().is_empty()) {
+                (true, true) => "«unidad» y «fuente»",
+                (true, false) => "«unidad»",
+                (false, true) => "«fuente»",
+                (false, false) => continue,
+            };
+            faults.push(format!("{class} {codigo}: datos.{key}: falta {missing}"));
+        }
+    }
+    if faults.is_empty() {
+        Ok(())
+    } else {
+        Err(redes_err!(
+            FormatField,
+            "dato sin unidad o sin fuente (D146): {}",
+            faults.join("; ")
+        ))
+    }
 }
 
 /// D96 a: a node's implantation keys checked against their unit and the values they admit, every
@@ -2222,8 +2254,8 @@ fn is_readable_object(text: &str) -> bool {
     match fields.first() {
         Some(&"N") => {
             fields.len() >= 10
-                && fields[5].parse::<f64>().is_ok()
-                && fields[6].parse::<f64>().is_ok()
+                && fields[5].parse::<f64>().is_ok_and(f64::is_finite)
+                && fields[6].parse::<f64>().is_ok_and(f64::is_finite)
         }
         Some(&"L") => fields.len() >= LINK_INFO_FIELDS,
         _ => false,
@@ -2561,7 +2593,10 @@ fn info_path(field: &str, incoming: &IncomingCrs) -> Vec<P3> {
     field
         .split(';')
         .filter_map(|v| {
-            let c: Vec<f64> = v.split(',').filter_map(|n| n.parse().ok()).collect();
+            let c: Vec<f64> = v
+                .split(',')
+                .filter_map(|n| n.parse().ok().filter(|n: &f64| n.is_finite()))
+                .collect();
             (c.len() == 3).then(|| {
                 let (x, y) = incoming.apply(c[0], c[1]);
                 P3::new(x, y, c[2])
@@ -2637,7 +2672,12 @@ fn zones_of_info(texts: &[String], rep: &mut ImportReport) -> Vec<Zone> {
 
 /// Interpreta el texto de un atributo exportado: número, entero, booleano o texto.
 fn parse_valor(v: &str) -> Value {
-    if let Ok(n) = v.parse::<f64>() {
+    // The integer first, as `Value` opens it (D145): read as `3.0`, an `etapa` left the IFC stages.
+    if let Ok(i) = v.parse::<i64>() {
+        return Value::Int(i);
+    }
+    // `inf` or `NaN` stays the text it is: serde would write the number as `null` (DAT-03).
+    if let Some(n) = v.parse::<f64>().ok().filter(|n| n.is_finite()) {
         return Value::Num(n);
     }
     match v {
@@ -3040,7 +3080,7 @@ mod tests {
         let attrs = carried.attrs("P1");
         assert_eq!(attrs["material"], Value::Text("PVC".into()));
         assert_eq!(attrs["profundo"], Value::Bool(true));
-        assert_eq!(attrs["n"], Value::Num(3.0));
+        assert_eq!(attrs["n"], Value::Int(3));
         assert!(carried.attrs("sin-cuerpo").is_empty());
         assert!(carried.datos("P2").is_empty());
     }

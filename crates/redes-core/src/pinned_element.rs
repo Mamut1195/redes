@@ -89,6 +89,13 @@ impl PinnedElement {
     pub fn fingerprint(&self) -> &str {
         self.tree.first().map_or("", |e| e.fingerprint.as_str())
     }
+
+    /// The copied model the views draw: none while one of its copies is damaged.
+    pub fn drawn_model(&self) -> Option<&str> {
+        self.model
+            .as_deref()
+            .filter(|_| self.copies.damaged.is_none())
+    }
 }
 
 /// The element's sheet as the inspector and the bill say it.
@@ -146,6 +153,9 @@ pub struct ElementCopies {
     /// By [`PinnedFile::path`].
     pub pending: Arc<BTreeMap<String, Vec<u8>>>,
     pub opened_beside: Option<PathBuf>,
+    /// Which copy beside the opened project is not the pinned one, and where: the element is then
+    /// drawn with its node's fallback piece, not with those bytes (audit DAT-05).
+    pub damaged: Option<String>,
 }
 
 /// The copies are not the pin: two pins of the same tree are equal wherever their bytes are.

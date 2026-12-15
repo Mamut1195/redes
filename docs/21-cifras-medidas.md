@@ -1293,6 +1293,88 @@ La diferencia entre pasadas es mayor que la que hay entre antes y después: el f
 `--snap` dice lo mismo: primer cuadro 2,26–2,33 s antes y 2,30–2,51 s después en VL-111, PZ-403 e
 iso de la cadena (lo manda la carga, no el pase).
 
+### 4.39 Leer flotantes con `float_roundtrip` (D145, 14/12/2026)
+
+`float_roundtrip` vale para todo `serde_json` del workspace, también para leer `redes.topografia/1`,
+el plan y el catálogo. Se midió `redes importar topografia` del terreno del banco de 1 M de puntos
+(`redes-app --banco-terreno generar --puntos 1000000`, 998 925 puntos, 96 MB, coordenadas con 3
+decimales) en un proyecto vacío, con dos `redes.exe` release compilados del mismo commit, uno con la
+feature y otro sin ella (quitada del `Cargo.toml` solo para compilar). Pasadas alternas sin/con, en
+ms, proceso entero (`Measure-Command`, incluye leer, triangular, pirámide, calidad y guardar). Para
+el peor caso se repitió con el mismo archivo pasado a 17 cifras significativas (`e`, `n` y `z` + 1/3,
+124 MB): sin la feature es donde serde_json más se equivoca y donde la lectura exacta trabaja más.
+
+| Archivo | Sin la feature: mín / mediana | Con la feature: mín / mediana |
+|---|---|---|
+| Banco, 3 decimales (2 tandas de 5) | 3 314 / 3 749 · 3 365 / 3 512 | 3 231 / 3 299 · 3 352 / 3 652 |
+| 17 cifras (tandas de 5 y de 7) | 3 393 / 5 383 · 3 314 / 3 558 | 3 509 / 3 660 · 3 487 / 3 628 |
+
+Solo leer el JSON a `serde_json::Value` (crate aparte con `serde_json` 1.0.154, release, 3 tandas de
+7), mediana en ms: banco 1 111 / 982 / 1 096 sin la feature y 1 010 / 944 / 1 045 con ella; 17 cifras
+1 058 / 979 / 1 097 sin y 1 174 / 1 115 / 1 085 con.
+
+**Lectura.** Con 3 decimales no hay diferencia medible: el camino rápido de serde_json ya es exacto
+con mantisas cortas. Con 17 cifras la feature cuesta a lo sumo unos 0,17 s de 3,3 s (≈ 5 %, los
+mínimos), dentro de la dispersión entre tandas. El «2× al leer flotantes» no se ve en la importación:
+la manda la triangulación y la reserva de memoria, no el análisis de números. Las colas de 8 a 25 s
+de algunas pasadas salieron en las dos variantes por igual (ruido de la máquina), por eso
+se comparan mínimos y medianas. Archivos y ejecutables en `out/d145-medir/` (ignorado; se rehace con
+los pasos de arriba).
+
+### 4.40 Guardar con la revisión en disco (D147, C4, 15/12/2026)
+
+`banco_guardar_con_revision` (`crates/redes-core/tests/banco.rs`, ignorada; release, commit
+`31d1c81`): la red sintética de 50 000 tramos se guarda 7 veces con `api::guardar` (sin comprobar) y
+7 con `api::guardar_si_no_cambio` (toma el cerrojo del SO del `.redes`, lee solo su cabecera y
+compara la revisión antes de escribir). Mediana de cada una, en ms; tres corridas seguidas:
+
+| Corrida | Guardar | Guardar con revisión | Diferencia |
+|---|---|---|---|
+| 1 | 400,1 | 404,4 | +4,3 |
+| 2 | 685,7 | 807,9 | +122,2 |
+| 3 | 1 232,6 | 1 245,6 | +13,0 |
+
+**Lectura.** La comprobación lee la cabecera del `.redes` y para en cuanto tiene `schema` y
+`revision`, sin leer el cuerpo: en la corrida más limpia cuesta unos 4 ms sobre 400 ms (≈ 1 %). Las
+corridas 2 y 3 salieron con la máquina cargada (la propia mediana de guardar se triplica de una a
+otra), así que su diferencia es ruido de disco y no de la comprobación; no hay umbral en el CI.
+Se rehace con
+`cargo test --release -p redes-core --test banco banco_guardar_con_revision -- --ignored --nocapture`.
+
+
+### 4.41 Ingesta del plan con el contrato del `dato` (D146, C3, 15/12/2026)
+
+`banco_50k` (`crates/redes-core/tests/banco.rs`, ignorada; release), red sintética de 50 000 tramos.
+«Antes» sobre `49fbbe5`; «después» con `ingest::check_plan_data_complete` (ticket 01), dos corridas:
+
+| Medida (50k tramos) | Antes | Después (1) | Después (2) |
+|---|---:|---:|---:|
+| Ingesta | 520,0 ms | 499,8 ms | 496,2 ms |
+| Reimportar | 920,3 ms | 1 576,8 ms | 914,5 ms |
+
+**Lectura.** La comprobación es una pasada más sobre los `datos` de cada objeto, sin asignar nada
+salvo al fallar: no se mide ningún empeoro (las diferencias son ruido; el reimportar de 1,6 s de la
+primera corrida no se repite en la segunda). El plan del banco no trae `datos`, así que aquí solo se
+mide el recorrido de los objetos; con `datos`, el coste es lineal en su número y cada uno son dos
+`trim` sobre cadenas cortas. Se rehace con
+`cargo test --release -p redes-core --test banco banco_50k -- --ignored --nocapture`.
+### 4.40 Escribir el rescate y guardar con uno al lado (C5, D148)
+
+`cargo test --release -p redes-core --test banco banco_rescate -- --ignored --nocapture` (15/12/2026,
+portátil de desarrollo, NVMe; salida en
+`docs/changes/archive/2026-12-15-cerrar-sin-perder/evidencia/07-banco-rescate.txt`). Red sintética de
+50 000 tramos sin archivos de terreno nuevos; mediana de 7 de cada uno.
+
+| Operación | Mediana |
+|---|---:|
+| Guardar el `.redes` sin rescate al lado | 422 ms |
+| Escribir el rescate (lo que hace cerrar con cambios) | 458 ms |
+| Guardar el `.redes` con un rescate vivo al lado | 488 ms (+66 ms) |
+
+Escribir el rescate cuesta lo que guardar el `.redes` (mismo proyecto serializado más su cabecera),
+como pedía la spec. Guardar con un rescate al lado lee y analiza el rescate entero para saber qué
+archivos de terreno y ortofoto cita: +66 ms con 50 000 tramos, y solo mientras hay un rescate.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

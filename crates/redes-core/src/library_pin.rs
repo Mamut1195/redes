@@ -142,6 +142,7 @@ fn pinned_tree(sources: &dyn Fuentes, assembly: &Assembly) -> Result<PinnedEleme
         copies: ElementCopies {
             pending: Arc::new(pending),
             opened_beside: None,
+            damaged: None,
         },
         model,
         tree,

@@ -239,8 +239,11 @@ fn stale_files_go_and_a_copy_lands_beside_another_project() {
     assert!(!path_beside(&project, &a.blake3).exists());
     assert!(path_beside(&project, &b.blake3).exists());
     let other = temp_project("copia-destino").with_file_name("q.redes");
-    let from = path_beside(&project, &b.blake3);
-    let name = place_beside(&DiskStorage, &other, &b, Some(&from)).expect("copied");
+    let from =
+        OrthoStore::open(&DiskStorage, &path_beside(&project, &b.blake3), &b.blake3).unwrap();
+    let name = place_beside(&DiskStorage, &other, &b, Some(&from))
+        .unwrap()
+        .expect("copied");
     assert_eq!(name, file_name(&other, &b.blake3));
     assert!(OrthoStore::open(&DiskStorage, &path_beside(&other, &b.blake3), &b.blake3).is_ok());
 }
@@ -264,7 +267,9 @@ fn the_pyramid_lives_in_a_storage_without_the_disk() {
         .expect("the root has pixels");
     assert_eq!(tile.dimensions(), (SLOT_PX, SLOT_PX));
     let other = Path::new("copia/q.redes");
-    let name = place_beside(&storage, other, &cited, Some(&path)).expect("copied");
+    let name = place_beside(&storage, other, &cited, Some(&opened))
+        .unwrap()
+        .expect("copied");
     assert_eq!(name, file_name(other, &cited.blake3));
     assert_eq!(
         storage.get(&path_beside(other, &cited.blake3)),
@@ -273,4 +278,39 @@ fn the_pyramid_lives_in_a_storage_without_the_disk() {
     remove_stale(&storage, project, None);
     assert!(!storage.exists(&path));
     assert!(storage.exists(&path_beside(other, &cited.blake3)));
+}
+
+/// Audit DAT-06: an orthophoto file with the right header and a cut body is written again by the
+/// next store, and copied again over a cut copy beside another project.
+#[test]
+fn a_photo_file_with_a_cut_body_is_written_again() {
+    use crate::storage::Storage;
+    let storage = crate::storage::MemoryStorage::new();
+    let project = Path::new("obra/p.redes");
+    let built = build_pyramid(labelled(600, 300, 500), placement()).unwrap();
+    let cited = store(&storage, project, &built).unwrap();
+    let path = path_beside(project, &cited.blake3);
+    let whole = storage.read(&path).unwrap();
+    let cut = &whole[..whole.len() - 100];
+
+    storage.write(&path, cut).unwrap();
+    store(&storage, project, &built).unwrap();
+    assert_eq!(
+        storage.len(&path).unwrap(),
+        cited.bytes,
+        "store kept the cut file"
+    );
+
+    let other = Path::new("copia/q.redes");
+    let target = path_beside(other, &cited.blake3);
+    storage.write(&target, cut).unwrap();
+    let opened = OrthoStore::open(&storage, &path, &cited.blake3).unwrap();
+    place_beside(&storage, other, &cited, Some(&opened))
+        .unwrap()
+        .expect("copied");
+    assert_eq!(
+        storage.len(&target).unwrap(),
+        cited.bytes,
+        "place_beside kept the cut copy"
+    );
 }

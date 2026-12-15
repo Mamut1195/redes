@@ -5,7 +5,7 @@
 //! button that moved into a folded tab of the ribbon broke without any test noticing.
 
 use super::*;
-use rune::{Env, Runtime};
+use rune::{Env, Key, KeyEvent, Mods, Runtime};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -17,6 +17,9 @@ enum Demo {
     Town,
     /// `redes proyecto ciudad`: Cerro San Bartolo.
     City,
+    /// La Esperanza saved in a scratch folder with a rescue beside it: PZ-001 observed and not
+    /// saved when the window closed (D148), as `demos/rescate.app.json` prepares it.
+    Rescued,
 }
 
 /// A versioned walkthrough and how it is recorded: its project and its `--scene`.
@@ -43,6 +46,16 @@ const WALKTHROUGHS: &[Walkthrough] = &[
         demo: Demo::City,
         scene: "calle",
     },
+    Walkthrough {
+        file: "demos/buscar.guion.json",
+        demo: Demo::Town,
+        scene: "iso",
+    },
+    Walkthrough {
+        file: "demos/rescate.guion.json",
+        demo: Demo::Rescued,
+        scene: "iso",
+    },
 ];
 
 fn repo_root() -> PathBuf {
@@ -55,7 +68,9 @@ fn read(relative: &str) -> String {
 }
 
 /// Folders a walkthrough could live in; `out/` is ignored by git and `vendor/` is Rune's.
-const SEARCHED: &[&str] = &["docs", "demo", "skills", "scripts", "crates", "tools"];
+const SEARCHED: &[&str] = &[
+    "docs", "demo", "demos", "skills", "scripts", "crates", "tools",
+];
 
 fn json_files_under(dir: &Path, found: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -106,13 +121,32 @@ fn versioned_scripts() -> BTreeSet<String> {
         .collect()
 }
 
-fn window_over(w: &Walkthrough) -> Runtime<State> {
-    let project = match w.demo {
-        Demo::Town => api::demos::project(),
-        Demo::City => api::demos::ciudad(),
-    }
+/// La Esperanza at `<scratch>/demo.redes` with the rescue of a window that observed PZ-001 and
+/// closed without saving.
+fn rescued_town() -> State {
+    let path = crate::scratch::scratch_dir("demo_rescate").join("demo.redes");
+    api::guardar(&api::demos::project().unwrap(), &path).unwrap();
+    let mut observed = api::abrir(&path).unwrap();
+    let base = observed.revision;
+    api::aplicar(
+        &mut observed,
+        api::Comando::Observar {
+            codigo: "PZ-001".into(),
+            texto: "Tapa rota: reponer".into(),
+            ubicacion: None,
+        },
+    )
     .unwrap();
-    let mut st = State::open(project, None, None);
+    api::escribir_rescate(&observed, &path, base).unwrap();
+    State::open(api::abrir(&path).unwrap(), Some(path), None)
+}
+
+fn window_over(w: &Walkthrough) -> Runtime<State> {
+    let mut st = match w.demo {
+        Demo::Town => State::open(api::demos::project().unwrap(), None, None),
+        Demo::City => State::open(api::demos::ciudad().unwrap(), None, None),
+        Demo::Rescued => rescued_town(),
+    };
     let (_, setup) = snapshot_scenes::SCENES
         .iter()
         .find(|(name, _)| *name == w.scene)
@@ -127,6 +161,7 @@ fn window_over(w: &Walkthrough) -> Runtime<State> {
             scale: 1.0,
         },
     );
+    rt.on_key = app_spec().on_key;
     rt.frame(0.0);
     rt
 }
@@ -156,9 +191,68 @@ fn drag(rt: &mut Runtime<State>, (x, y): (f32, f32), e: &Value) {
     rt.pointer_up(x + dx, y + dy);
 }
 
+fn flag(e: &Value, field: &str) -> bool {
+    e.get(field).and_then(Value::as_bool).unwrap_or(false)
+}
+
+/// A key event's modifiers as Rune's player reads them on Windows and Linux: `cmd` is held as Ctrl.
+fn modifiers(e: &Value) -> Mods {
+    let cmd = flag(e, "cmd");
+    Mods {
+        shift: flag(e, "shift"),
+        cmd,
+        alt: flag(e, "alt"),
+        ctrl: flag(e, "ctrl") || cmd,
+        logo: flag(e, "logo"),
+    }
+}
+
+/// The key a `{"type": "key", "name": …}` event presses, named as Rune's player names them.
+fn named_key(name: &str, mods: Mods) -> Result<Key, String> {
+    let mut chars = name.chars();
+    let single = chars.next().filter(|_| chars.next().is_none());
+    Ok(match (name, single) {
+        (_, Some(c)) if mods.cmd => Key::Command(c.to_ascii_lowercase()),
+        (_, Some(_)) => Key::Text(name.to_string()),
+        ("Enter", _) => Key::Enter,
+        ("Escape", _) => Key::Escape,
+        ("Tab", _) => Key::Tab,
+        ("Backspace", _) => Key::Backspace,
+        ("Delete", _) => Key::Delete,
+        ("Left", _) => Key::Left,
+        ("Right", _) => Key::Right,
+        ("Up", _) => Key::Up,
+        ("Down", _) => Key::Down,
+        _ => return Err(format!("this replay does not press the key {name:?} yet")),
+    })
+}
+
+fn press(rt: &mut Runtime<State>, key: Key, mods: Mods) {
+    rt.key(KeyEvent { key, mods });
+    rt.frame(1.0 / 60.0);
+}
+
+/// `{"type": "key"}` and `{"type": "type"}`: a key with its modifiers, or text one character at a time.
+fn play_keys(rt: &mut Runtime<State>, kind: &str, e: &Value) -> Result<(), String> {
+    if kind == "type" {
+        let text = e.get("text").and_then(Value::as_str).unwrap_or("");
+        for c in text.chars() {
+            press(rt, Key::Text(c.to_string()), Mods::default());
+        }
+        return Ok(());
+    }
+    let name = e.get("name").and_then(Value::as_str).unwrap_or("");
+    let mods = modifiers(e);
+    press(rt, named_key(name, mods)?, mods);
+    Ok(())
+}
+
 /// Plays one event as Rune's player would; what it could not play, and why.
 fn play(rt: &mut Runtime<State>, e: &Value) -> Result<(), String> {
     let kind = e.get("type").and_then(Value::as_str).unwrap_or("tap");
+    if matches!(kind, "key" | "type") {
+        return play_keys(rt, kind, e);
+    }
     let (x, y) = point(rt, e)?;
     match kind {
         "click" | "tap" => {
@@ -226,6 +320,68 @@ fn every_script_in_the_repo_is_replayed() {
         unlisted.is_empty() && gone.is_empty(),
         "scripts without a row in WALKTHROUGHS: {unlisted:?}; rows without a script: {gone:?}"
     );
+}
+
+/// The keys of a walkthrough reach the window: `Ctrl K`, the typed text and Enter of the search
+/// demo select the manhole it types and close the search. The `iso` scene already selects
+/// PZ-001, so "some manhole selected" would pass with a search that found nothing.
+#[test]
+fn the_search_walkthrough_presses_its_keys() {
+    let w = WALKTHROUGHS
+        .iter()
+        .find(|w| w.file == "demos/buscar.guion.json")
+        .unwrap();
+    let json: Value = serde_json::from_str(&read(w.file)).unwrap();
+    let mut rt = window_over(w);
+    assert_ne!(rt.state.sel.as_deref(), Some("PZ-007"));
+    let failures = replay(&mut rt, script_events(&json).unwrap());
+    assert!(failures.is_empty(), "{failures:?}");
+    assert!(!rt.state.search.is_open());
+    assert_eq!(rt.state.sel.as_deref(), Some("PZ-007"));
+}
+
+/// The feature test of the rescue (C5, D148; `demos/rescate.app.json`): the window opens on the
+/// choice, Recuperar brings PZ-001 observed and not saved, `Ctrl Z` undoes the remark, `Ctrl Y`
+/// redoes it and `Ctrl S` saves: the `.redes` has the remark, the window is clean and the rescue is
+/// gone. CA-04, CA-05, CA-10, CA-11.
+#[test]
+fn the_rescue_walkthrough_recovers_undoes_redoes_and_saves() {
+    let w = WALKTHROUGHS
+        .iter()
+        .find(|w| w.file == "demos/rescate.guion.json")
+        .unwrap();
+    let json: Value = serde_json::from_str(&read(w.file)).unwrap();
+    let mut rt = window_over(w);
+    assert!(rt.state.rescue_pending(), "the window opens on the choice");
+    let path = rt.state.path.clone().unwrap();
+    let remarks = |st: &State| {
+        st.project
+            .node_by_code("PZ-001")
+            .unwrap()
+            .observaciones
+            .len()
+    };
+    assert_eq!(remarks(&rt.state), 0);
+    let failures = replay(&mut rt, script_events(&json).unwrap());
+    assert!(failures.is_empty(), "{failures:?}");
+    rt.state.finish_saving();
+    assert!(!rt.state.rescue_pending());
+    assert_eq!(remarks(&rt.state), 1, "Ctrl Y redid the remark");
+    assert!(!rt.state.dirty, "{:?}", rt.state.aviso);
+    assert!(
+        rt.state
+            .aviso
+            .as_deref()
+            .unwrap_or("")
+            .starts_with("Guardado")
+    );
+    let saved = api::abrir(&path).unwrap();
+    assert_eq!(saved.node_by_code("PZ-001").unwrap().observaciones.len(), 1);
+    assert!(
+        api::leer_rescate(&path).unwrap().is_none(),
+        "the rescue is gone"
+    );
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }
 
 /// The replay does catch a key that is not on screen.

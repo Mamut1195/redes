@@ -55,8 +55,12 @@ function Write-SourceText([string]$path, [string]$text, [bool]$bom) {
     [IO.File]::WriteAllBytes($path, [byte[]]$body)
 }
 
+# .NET and not Get-FileHash: launched from Git Bash, Windows PowerShell 5.1 may not load the module
+# that brings Get-FileHash, the hash came back empty and the restore check passed without checking.
 function Get-Sha256([string]$path) {
-    return (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($path))) }
+    finally { $sha.Dispose() }
 }
 
 # Los stderr de cargo no deben abortar el script.
@@ -2403,8 +2407,8 @@ $mutaciones = @(
     @{
         Nombre = "pieza-propia-despiece-perdido"
         Archivo = "crates/redes-cli/src/main.rs"
-        Patron = 'despiece: user_breakdown\.rows\.clone\(\),'
-        Reemplazo = 'despiece: Vec::new(),'
+        Patron = 'breakdown: user_breakdown\.rows\.clone\(\),'
+        Reemplazo = 'breakdown: Vec::new(),'
         Prueba = "a_piece_modelled_with_the_skill_enters_with_its_breakdown_and_adds_up"
         Paquete = "redes-cli"
         Destino = "pieza_propia"
@@ -3994,18 +3998,18 @@ $mutaciones = @(
     @{
         Nombre = "ifc-etapa-en-blanco"
         Archivo = "crates/redes-core/src/ifc_scene.rs"
-        Patron = '\(!name\.is_empty\(\)\)\.then_some\(name\)'
-        Reemplazo = 'Some(name)'
+        Patron = 'if name\.is_empty\(\) \{'
+        Reemplazo = 'if false {'
         Prueba = "a_stage_is_never_invented"
         Que = "una etapa en blanco se vuelve un IfcGroup sin nombre (F19-03, D79)"
     }
     @{
         Nombre = "ifc-etapa-inventada"
         Archivo = "crates/redes-core/src/ifc_scene.rs"
-        Patron = 'Value::Num\(_\) \| Value::Bool\(_\) => return None,'
-        Reemplazo = 'Value::Num(_) | Value::Bool(_) => "1".to_string(),'
+        Patron = 'Value::Bool\(b\) => return StageRead::Unreadable\(b\.to_string\(\)\),'
+        Reemplazo = 'Value::Bool(_) => "1".to_string(),'
         Prueba = "a_stage_is_never_invented"
-        Que = "un booleano o un decimal se toman como etapa (F19-03, D79)"
+        Que = "un booleano se toma como etapa (F19-03, D79)"
     }
     @{
         Nombre = "registro-atributo-comun-perdido"
@@ -5405,6 +5409,39 @@ $mutaciones = @(
         Prueba = "no_value_of_the_chain_demo_is_a_datum_that_its_family_lists_as_attribute"
         Paquete = "redes-core"
         Que = "declarar los bafles en otro tipo que el entero del registro (F18-03g)"
+    }
+    @{
+        Nombre = "atributo-entero-abre-decimal"
+        Archivo = "crates/redes-core/src/family_schema.rs"
+        Patron = '(?s)(    Int\(i64\),\r?\n)(    Num\(f64\),\r?\n)'
+        Reemplazo = '$2$1'
+        Prueba = "an_attribute_value_opens_as_it_was_saved"
+        Que = "probar Num antes que Int: un atributo entero abre como decimal y se guarda como 160.0 (D145)"
+    }
+    @{
+        Nombre = "clave-con-atributo-entero"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'Value::Int\(v\) => Some\(Json::from\(\*v as f64\)\),'
+        Reemplazo = 'Value::Int(v) => Some(Json::from(*v)),'
+        Prueba = "a_whole_attribute_keys_like_the_same_number_written_as_a_decimal"
+        Que = "un atributo entero entra a la clave como 600 y no como 600.0: cambia la clave de los pilotos (D145)"
+    }
+    @{
+        Nombre = "dxf-devuelve-entero-como-decimal"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'return Value::Int\(i\);'
+        Reemplazo = 'return Value::Num(i as f64);'
+        Prueba = "an_integer_attribute_survives_the_dxf_round_trip_as_an_integer"
+        Destino = "ingesta"
+        Que = "el DXF de ida y vuelta lee etapa=3 como 3.0 y la etapa sale de la escena IFC (D145)"
+    }
+    @{
+        Nombre = "ifc-etapa-decimal-entera-ignorada"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'Some\(i\) => i\.to_string\(\),'
+        Reemplazo = 'Some(_) => return StageRead::NoStage,'
+        Prueba = "a_whole_decimal_stage_counts_like_an_integer"
+        Que = "una etapa guardada como 3.0 no cuenta en el IFC y aparece tras el DXF de ida y vuelta (D145)"
     }
     @{
         Nombre = "inspector-dato-con-dos-decimales"
@@ -7926,7 +7963,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "elemento-ruta-con-puntos"
-        Archivo = "crates/redes-core/src/library_element/folder.rs"
+        Archivo = "crates/redes-core/src/storage.rs"
         Patron = 'if name\.split\(\[''/'', ''\\\\''\]\)\.any\(\|part\| part == \"\.\.\"\) \{'
         Reemplazo = 'if false {'
         Prueba = "library_element::tests::a_named_path_that_leaves_the_folder_is_refused_and_not_read"
@@ -7934,7 +7971,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "elemento-ruta-absoluta"
-        Archivo = "crates/redes-core/src/library_element/folder.rs"
+        Archivo = "crates/redes-core/src/storage.rs"
         Patron = 'if name\.starts_with\(\[''/'', ''\\\\''\]\) \{'
         Reemplazo = 'if false {'
         Prueba = "library_element::tests::a_named_path_that_leaves_the_folder_is_refused_and_not_read"
@@ -7942,7 +7979,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "elemento-ruta-unc"
-        Archivo = "crates/redes-core/src/library_element/folder.rs"
+        Archivo = "crates/redes-core/src/storage.rs"
         Patron = 'if name\.starts_with\(\"\\\\\\\\\"\) \|\| name\.starts_with\(\"//\"\) \{'
         Reemplazo = 'if false {'
         Prueba = "library_element::tests::a_named_path_that_leaves_the_folder_is_refused_and_not_read"
@@ -7950,7 +7987,7 @@ $mutaciones = @(
     },
     @{
         Nombre = "elemento-ruta-unidad"
-        Archivo = "crates/redes-core/src/library_element/folder.rs"
+        Archivo = "crates/redes-core/src/storage.rs"
         Patron = 'if name\.contains\('':''\) \{'
         Reemplazo = 'if false {'
         Prueba = "library_element::tests::a_named_path_that_leaves_the_folder_is_refused_and_not_read"
@@ -8346,7 +8383,7 @@ $mutaciones = @(
     @{
         Nombre = "elemento-sin-malla"
         Archivo = "crates/redes-core/src/library_placement.rs"
-        Patron = 'Some\(\(reference, pinned\)\) if pinned\.model\.is_some\(\) => \{'
+        Patron = 'Some\(\(reference, pinned\)\) if pinned\.drawn_model\(\)\.is_some\(\) => \{'
         Reemplazo = 'Some((reference, _pinned)) => {'
         Prueba = "library_placement::tests::only_a_pinned_element_with_a_model_is_drawn_and_its_piece_is_shared"
         Que = "dibujar un elemento sin malla en vez de su respaldo (F25-05)"
@@ -8370,8 +8407,8 @@ $mutaciones = @(
     @{
         Nombre = "elemento-copia-al-guardar"
         Archivo = "crates/redes-core/src/project_io.rs"
-        Patron = 'Some\(from\) if from\.as_path\(\) != folder => storage'
-        Reemplazo = 'Some(from) if false => storage'
+        Patron = 'Some\(from\) if from\.as_path\(\) != folder => \{'
+        Reemplazo = 'Some(from) if false => {'
         Prueba = "library_pin::tests::the_save_writes_the_copies_and_the_project_opens_and_saves_elsewhere_without_layers"
         Que = "guardar en otra carpeta sin llevar las copias de los elementos (F25-05)"
     },
@@ -8463,6 +8500,1022 @@ $mutaciones = @(
         Destino = "despiece_uniones"
         Prueba = "a_joint_without_drilling_asks_the_plan_for_it"
         Que = "nombrar otro dato que el taladrado cuando la unión no lo declara (F24-25b)"
+    }
+    @{
+        Nombre = "guardar-no-finito-fuera-de-lo-vivo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'fn serialize_f64\(self, v: f64\) -> Done \{\s*finite\(v\)'
+        Reemplazo = 'fn serialize_f64(self, v: f64) -> Done { let _ = v; Ok(())'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_non_finite_number_in_a_deleted_object_or_a_remark_is_not_saved"
+        Que = "dejar que un NaN de un objeto borrado o de una observación llegue al .redes como null (auditoria DAT-03)"
+    }
+    @{
+        Nombre = "dxf-atributo-infinito-como-numero"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'v\.parse::<f64>\(\)\.ok\(\)\.filter\(\|n\| n\.is_finite\(\)\)'
+        Reemplazo = 'v.parse::<f64>().ok()'
+        Destino = "ingesta"
+        Prueba = "a_non_finite_number_in_an_own_dxf_does_not_enter_the_project"
+        Que = "leer factor=inf de un DXF propio como número no finito (auditoria DAT-03)"
+    }
+    @{
+        Nombre = "abrir-tramo-sin-extremo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = '\.find\(\|id\| !live\.contains\(id\)\)'
+        Reemplazo = '.find(|_| false)'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_live_link_without_its_end_node_does_not_open"
+        Que = "abrir un .redes con un tramo vivo cuyo nodo extremo falta o está borrado (auditoria DAT-08)"
+    }
+    @{
+        Nombre = "terreno-cuerpo-cortado-se-conserva"
+        Archivo = "crates/redes-core/src/terrain_file.rs"
+        Patron = 'if storage\.len\(path\)\.ok\(\) != Some\(HEADER_BYTES \+ body_len\) \{'
+        Reemplazo = 'if false {'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_save_rewrites_a_terrain_file_with_a_cut_body"
+        Que = "dar por bueno un archivo de terreno con la cabecera bien y el cuerpo cortado (auditoria DAT-06)"
+    }
+    @{
+        Nombre = "ortofoto-cuerpo-cortado-se-conserva"
+        Archivo = "crates/redes-core/src/ortho_file.rs"
+        Patron = 'if storage\.len\(path\)\.ok\(\) != Some\(bytes\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_photo_file_with_a_cut_body_is_written_again"
+        Que = "dar por bueno un archivo de ortofoto con la cabecera bien y el cuerpo cortado (auditoria DAT-06)"
+    }
+    @{
+        Nombre = "ortofoto-deshecha-sin-recopiar"
+        Archivo = "crates/redes-core/src/ortho_file.rs"
+        Patron = 'let Some\(opened\) = opened else \{'
+        Reemplazo = 'let Some(opened) = None::<&OrthoStore> else { let _ = opened;'
+        Destino = "propiedades_proyecto"
+        Prueba = "undoing_a_saved_photo_import_saves_the_old_photo_again"
+        Que = "guardar tras deshacer una ortofoto ya guardada citando el archivo que ese guardado borró (auditoria DAT-02)"
+    }
+    @{
+        Nombre = "ortofoto-largo-sin-comparar"
+        Archivo = "crates/redes-core/src/ortho_file.rs"
+        Patron = '&& len != self\.data\.bytes'
+        Reemplazo = '&& len != len'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_photo_of_another_size_than_cited_opens_without_it_and_still_saves"
+        Que = "abrir una ortofoto de otro largo que el citado, y que el guardado la copie sobre sí misma y quede bloqueado (auditoria DAT-09)"
+    }
+    @{
+        Nombre = "plano-diametro-mm-como-metros"
+        Archivo = "crates/redes-core/src/export/plan_view.rs"
+        Patron = 'Unit::Mm => Some\(value / 1000\.0\),'
+        Reemplazo = 'Unit::Mm => Some(value),'
+        Prueba = "a_plant_unit_diameter_is_read_in_its_family_unit"
+        Que = "leer en el plano DXF el diametro en mm de una planta como si fueran metros (auditoria ING-01)"
+    }
+    @{
+        Nombre = "cantidades-volumen-sin-mirar-unidad"
+        Archivo = "crates/redes-core/src/cantidades.rs"
+        Patron = 'let readable = self\.units\.contains\(&d\.unidad\.trim\(\)\)'
+        Reemplazo = 'let readable = true'
+        Prueba = "a_volume_not_in_cubic_metres_is_neither_added_nor_weighed"
+        Que = "sumar y pesar un volumen declarado en litros como si fueran m3 (auditoria ING-02)"
+    }
+    @{
+        Nombre = "cantidades-volumen-rotulado-modelo"
+        Archivo = "crates/redes-core/src/cantidades.rs"
+        Patron = 'let source = n\.datos\[measure\.key\]\.fuente\.trim\(\)\.to_string\(\);'
+        Reemplazo = 'let source = "modelo".to_string();'
+        Prueba = "a_volume_not_in_cubic_metres_is_neither_added_nor_weighed"
+        Que = "rotular modelo una fila de volumen que viene de otra fuente (auditoria ING-02)"
+    }
+    @{
+        Nombre = "cantidades-suma-parcial-como-total"
+        Archivo = "crates/redes-core/src/cantidades.rs"
+        Patron = 'clave: if counted < of_family \{'
+        Reemplazo = 'clave: if counted < 0 {'
+        Prueba = "a_partial_volume_row_says_how_many_objects_it_adds"
+        Que = "dar una suma de volumen de parte de la familia como si fuera su total (auditoria ING-05)"
+    }
+    @{
+        Nombre = "discrepancia-sin-mirar-unidad"
+        Archivo = "crates/redes-core/src/cantidades.rs"
+        Patron = 'let Some\(Ok\(declarado\)\) = MEASURES\[0\]\.read\(n\) else \{'
+        Reemplazo = 'let Some(declarado) = n.datos.get(VOLUME_KEY).map(|d| d.valor) else {'
+        Prueba = "a_volume_not_in_cubic_metres_is_not_compared_with_the_model"
+        Que = "comparar con los m3 de la pieza un volumen declarado en litros como si fueran m3 (auditoria ING-08)"
+    }
+    @{
+        Nombre = "medidas-ilegibles-por-su-grupo"
+        Archivo = "crates/redes-core/src/deliverables.rs"
+        Patron = 'cantidades::medidas_ilegibles\(p\)(?=\s+\} else)'
+        Reemplazo = 'cantidades::medidas_ilegibles(p).into_iter().filter(|m| group == ALL_QUANTITIES || m.1 == group).collect()'
+        Prueba = "the_volume_and_area_groups_list_every_unreadable_measure"
+        Paquete = "redes-cli"
+        Destino = "contrato"
+        Que = "perder con --grupo volumen las areas ilegibles (y al reves) aunque las filas salgan juntas (auditoria ING-10)"
+    }
+    @{
+        Nombre = "cli-cantidades-sin-medidas-ilegibles"
+        Archivo = "crates/redes-cli/src/cantidades.rs"
+        Patron = '"medidas_ilegibles": unreadable,'
+        Reemplazo = '"medidas_ilegibles": unreadable.iter().take(0).collect::<Vec<_>>(),'
+        Prueba = "quantities_publish_unreadable_measures_and_partial_rows"
+        Paquete = "redes-cli"
+        Destino = "contrato"
+        Que = "que la CLI deje de publicar las medidas ilegibles con su motivo (auditoria PRU-11)"
+    }
+    @{
+        Nombre = "cli-cantidades-fila-sin-clave"
+        Archivo = "crates/redes-cli/src/cantidades.rs"
+        Patron = '"clave": f\.clave,'
+        Reemplazo = '"clave": f.clave.split(" · ").next().unwrap_or_default(),'
+        Prueba = "quantities_publish_unreadable_measures_and_partial_rows"
+        Paquete = "redes-cli"
+        Destino = "contrato"
+        Que = "que la CLI publique una fila parcial de volumen sin decir cuantos objetos suma (auditoria PRU-11)"
+    }
+    @{
+        Nombre = "abrir-ortofoto-hash-ilegible"
+        Archivo = "crates/redes-core/src/ortho_file.rs"
+        Patron = 'if parse_hex\(&self\.data\.blake3\)\.is_none\(\) \{'
+        Reemplazo = 'if false {'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_photo_hash_that_is_not_hex_opens_without_the_photo"
+        Que = "abrir un .redes cuyo hash de ortofoto no es hexadecimal y armar con él el nombre del archivo (auditoria SEG-01)"
+    }
+    @{
+        Nombre = "abrir-biblioteca-fuera"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'confined\("biblioteca", library\)\?;'
+        Reemplazo = 'let _ = library;'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_project_path_that_leaves_its_folder_does_not_open"
+        Que = "abrir un .redes cuya biblioteca es absoluta, UNC o sube con .. (auditoria SEG-02)"
+    }
+    @{
+        Nombre = "abrir-modelo-fijado-fuera"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'confined\(&format!\("elementos\[\{reference\}\]\.modelo"\), model\)\?;'
+        Reemplazo = 'let _ = (reference, model);'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_project_path_that_leaves_its_folder_does_not_open"
+        Que = "abrir un .redes cuyo elementos[].modelo sale de su carpeta (auditoria SEG-02)"
+    }
+    @{
+        Nombre = "biblioteca-pieza-fuera"
+        Archivo = "crates/redes-core/src/biblioteca.rs"
+        Patron = 'crate::storage::confined\(&format!\("piezas\[\{\}\]\.archivo", piece\.id\), &piece\.archivo\)\?;'
+        Reemplazo = 'let _ = piece;'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_library_piece_path_that_leaves_its_folder_is_refused"
+        Que = "leer un biblioteca.json cuya pieza nombra un archivo fuera de su carpeta (auditoria SEG-02)"
+    }
+    @{
+        Nombre = "canal-biblioteca-fuera"
+        Archivo = "crates/redes-core/src/session/presentation.rs"
+        Patron = 'crate::storage::confined\("biblioteca", biblioteca\)\?;'
+        Reemplazo = 'let _ = biblioteca;'
+        Destino = "propiedades_proyecto"
+        Prueba = "assigning_a_model_from_a_library_outside_the_folder_is_refused"
+        Que = "asignar un modelo de una biblioteca fuera de la carpeta del proyecto y registrarla (auditoria SEG-02)"
+    }
+    @{
+        Nombre = "las-recuento-desborda"
+        Archivo = "crates/redes-core/src/las.rs"
+        Patron = 'if needed\.is_none_or\(\|needed\| needed > file_len\) \{'
+        Reemplazo = 'if needed.is_some_and(|needed| needed > file_len) {'
+        Destino = "entradas_hostiles"
+        Prueba = "a_las_point_count_that_overflows_is_a_format_error"
+        Que = "dar por buena una cabecera LAS cuyo recuento por largo de registro pasa de 64 bits (auditoria SEG-03)"
+    }
+    @{
+        Nombre = "receta-modulo-fuera"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'if let Some\(module\) = recipe\.modules\.iter\(\)\.find\(\|m\| !is_module_file_name\(m\)\) \{'
+        Reemplazo = 'if let Some(module) = recipe.modules.iter().find(|_| false) {'
+        Destino = "entradas_hostiles"
+        Prueba = "a_recipe_module_outside_its_folder_is_refused"
+        Que = "leer un módulo de receta con ruta, fuera de su carpeta o que no es .py (auditoria SEG-05)"
+    }
+    @{
+        Nombre = "ficha-no-md-o-fuera"
+        Archivo = "crates/redes-core/src/family_sheet.rs"
+        Patron = '\.find\(\|f\| crate::storage::stays_inside\(f\)\.is_err\(\) \|\| !f\.ends_with\("\.md"\)\)'
+        Reemplazo = '.find(|_| false)'
+        Destino = "entradas_hostiles"
+        Prueba = "a_sheets_index_naming_a_file_that_is_not_a_markdown_inside_is_refused"
+        Que = "leer un índice de fichas que nombra un .bat o un archivo fuera de su carpeta (auditoria SEG-06)"
+    }
+    @{
+        Nombre = "abrir-copia-fijada-fuera-de-su-carpeta"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'if !file\.path\.starts_with\(&folder\) \{'
+        Reemplazo = 'if false {'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_pinned_copy_path_outside_its_copy_folder_does_not_open"
+        Que = "abrir un .redes cuya copia fijada está en la carpeta de otro elemento (auditoria SEG-04)"
+    }
+    @{
+        Nombre = "abrir-copia-fijada-sube"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'confined\(&field, &file\.path\)\?;'
+        Reemplazo = 'let _ = &field;'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_pinned_copy_path_outside_its_copy_folder_does_not_open"
+        Que = "abrir un .redes cuya copia fijada sube con .. desde la carpeta de su copia (auditoria SEG-04)"
+    }
+    @{
+        Nombre = "abrir-copia-fijada-danada"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'Ok\(copy\) if is_pinned_copy\(&copy, file\) => return None,'
+        Reemplazo = 'Ok(copy) if is_pinned_copy(&copy, file) || true => return None,'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_pinned_copy_with_other_bytes_opens_drawn_with_its_fallback"
+        Que = "abrir un .redes cuya copia fijada tiene su tamaño y otros bytes sin avisarlo (auditoria DAT-05)"
+    }
+    @{
+        Nombre = "dibujar-copia-fijada-danada"
+        Archivo = "crates/redes-core/src/pinned_element.rs"
+        Patron = '\.filter\(\|_\| self\.copies\.damaged\.is_none\(\)\)'
+        Reemplazo = '.filter(|_| true)'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_pinned_copy_with_other_bytes_opens_drawn_with_its_fallback"
+        Que = "dibujar como elemento fijado una copia que abrió dañada (auditoria DAT-10)"
+    }
+    @{
+        Nombre = "guardar-copia-fijada-cambiada"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'if !is_pinned_copy\(&bytes, file\) \{'
+        Reemplazo = 'if false {'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_pinned_copy_with_other_bytes_opens_drawn_with_its_fallback"
+        Que = "guardar en otra carpeta una copia fijada cambiada después de abrir (auditoria SEG-04, DAT-05)"
+    }
+    @{
+        Nombre = "guardar-copia-danada-al-abrir"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'if pinned\.copies\.damaged\.is_some\(\) \{'
+        Reemplazo = 'if false {'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_project_opened_with_a_damaged_copy_saves_without_spreading_it"
+        Que = "no poder guardar en otra carpeta un proyecto que abrió con una copia dañada (auditoria DAT-11)"
+    }
+    @{
+        Nombre = "hornear-carpeta-absoluta-dentro"
+        Archivo = "crates/redes-cli/src/hornear.rs"
+        Patron = '&crate::aplicar_modelo::absolute\(api::folder_of\(project_path\)\),'
+        Reemplazo = 'api::folder_of(project_path),'
+        Prueba = "an_absolute_library_folder_inside_the_project_is_recorded_relative"
+        Paquete = "redes-cli"
+        Destino = "hornear"
+        Que = "rechazar hornear -p relativo con --carpeta absoluta dentro del proyecto (auditoria UX-11)"
+    }
+    @{
+        Nombre = "aplicar-pista-biblioteca-fuera"
+        Archivo = "crates/redes-cli/src/aplicar_modelo.rs"
+        Patron = 'api::ErrorCode::ProjectPathOutside => LIBRARY_OUTSIDE_HINT,'
+        Reemplazo = ''
+        Prueba = "a_library_outside_the_project_says_it_must_be_inside"
+        Paquete = "redes-cli"
+        Destino = "pieza_propia"
+        Que = "pedir --codigo o --familia cuando la biblioteca sale de la carpeta del proyecto (auditoria UX-11)"
+    }
+    @{
+        Nombre = "guardar-hash-ortofoto-ilegible"
+        Archivo = "crates/redes-core/src/ortho_file.rs"
+        Patron = 'let Some\(hash\) = parse_hex\(&cited\.blake3\) else \{'
+        Reemplazo = 'let Some(hash) = Some(parse_hex(&cited.blake3).expect("hash")) else {'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_photo_hash_that_is_not_hex_still_saves_and_loses_nothing"
+        Que = "no poder guardar un .redes que abrió con el hash de la ortofoto ilegible (auditoria DAT-12)"
+    }
+    @{
+        Nombre = "borrar-ortofotos-con-hash-ilegible"
+        Archivo = "crates/redes-core/src/ortho_file.rs"
+        Patron = 'if keep\.is_some_and\(\|hash\| parse_hex\(hash\)\.is_none\(\)\) \{'
+        Reemplazo = 'if false {'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_photo_hash_that_is_not_hex_still_saves_and_loses_nothing"
+        Que = "borrar la ortofoto de junto al .redes al guardar con su hash ilegible (auditoria DAT-12)"
+    }
+    @{
+        Nombre = "terreno-con-unidad"
+        Archivo = "crates/redes-core/src/terrain_file.rs"
+        Patron = 'let named_like_ours = crate::storage::stays_inside\(&stored\.file\)\.is_ok\(\)'
+        Reemplazo = 'let named_like_ours = true'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_terrain_file_name_with_a_drive_does_not_open"
+        Que = "leer el terreno de C:x.redes-terreno, fuera de la carpeta del .redes (auditoria SEG-08)"
+    }
+    @{
+        Nombre = "abrir-copia-que-falta"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'Err\(_\) => "falta"\.to_string\(\),'
+        Reemplazo = 'Err(_) => return None,'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_project_opened_with_a_damaged_copy_saves_without_spreading_it"
+        Que = "abrir sin aviso un proyecto cuya copia fijada falta y dibujarla como fijada (auditoria DAT-14)"
+    }
+    @{
+        Nombre = "guardar-copia-que-falta"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'Err\(_\) if pinned\.copies\.damaged\.is_some\(\) => continue,'
+        Reemplazo = 'Err(_) if false => continue,'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_project_opened_with_a_damaged_copy_saves_without_spreading_it"
+        Que = "no poder guardar en otra carpeta un proyecto que abrió con una copia fijada que falta (auditoria DAT-14)"
+    }
+    @{
+        Nombre = "pista-reimportar-copia-danada"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'const RESTORE_COPY_HINT: &str = "[^"]*";'
+        Reemplazo = 'const RESTORE_COPY_HINT: &str = "vuelva a importar el plan";'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_pinned_copy_with_other_bytes_opens_drawn_with_its_fallback"
+        Que = "pedir reimportar el plan, que conserva el elemento fijado y no repara la copia (auditoria UX-13)"
+    }
+    @{
+        Nombre = "cli-info-sin-copias-danadas"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '"copias_danadas": redes_core::api::biblioteca::damaged_copies\(p\),'
+        Reemplazo = '"copias_danadas": Vec::<&str>::new(),'
+        Prueba = "project_info_names_a_changed_or_missing_pinned_copy"
+        Paquete = "redes-cli"
+        Destino = "biblioteca_jerarquica"
+        Que = "callar en proyecto info (copias_danadas) la copia fijada cambiada o que falta (auditoria PRU-12)"
+    }
+    @{
+        Nombre = "guardar-revision-sin-comparar"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'Some\(on_disk\) if on_disk != opened => Err\(redes_err!\('
+        Reemplazo = 'Some(on_disk) if false && on_disk != opened => Err(redes_err!('
+        Prueba = "ca10_a_save_over_a_newer_revision_is_refused_and_writes_nothing"
+        Que = "guardar sobre un .redes que otro proceso guardo despues de abrirlo (C4, CA-10)"
+    }
+    @{
+        Nombre = "guardar-ausente-rechaza"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'Err\(e\) if e\.kind\(\) == std::io::ErrorKind::NotFound => return Ok\(None\),'
+        Reemplazo = 'Err(e) if false && e.kind() == std::io::ErrorKind::NotFound => return Ok(None),'
+        Prueba = "a_missing_redes_is_written"
+        Que = "no escribir un .redes que ya no existe en disco (C4, CA-06)"
+    }
+    @{
+        Nombre = "guardar-comprueba-despues"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = '(?s)    if let Some\(opened\) = opened \{\s*refuse_if_changed\(storage, &held\.path, opened\)\?;\s*\}\s*save_in\(storage, p, &held\.path\)\r?\n'
+        Reemplazo = "    save_in(storage, p, &held.path)?;`n    if let Some(opened) = opened {`n        refuse_if_changed(storage, &held.path, opened)?;`n    }`n    Ok(())`n"
+        Prueba = "ca10_a_save_over_a_newer_revision_is_refused_and_writes_nothing"
+        Que = "escribir el terreno y el .redes antes de comprobar la revision en disco (C4, CA-10)"
+    }
+    @{
+        Nombre = "cabecera-lee-todo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'if self\.0\.schema\.is_some\(\) && self\.0\.revision\.is_some\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "the_revision_is_read_from_the_head_without_the_body"
+        Que = "seguir leyendo el .redes despues de revision para saber la revision en disco (C4, REN)"
+    }
+    @{
+        Nombre = "memoria-sin-cerrojo-de-proyecto"
+        Archivo = "crates/redes-core/src/storage.rs"
+        Patron = 'if !held\.insert\(project\.to_path_buf\(\)\) \{'
+        Reemplazo = 'if false && !held.insert(project.to_path_buf()) {'
+        Prueba = "memory_holds_a_project_once_at_a_time"
+        Que = "dejar retener dos veces el mismo proyecto en memoria (C4)"
+    }
+    @{
+        Nombre = "cerrojo-proyecto-sin-bloqueo"
+        Archivo = "crates/redes-core/src/atomic_file.rs"
+        Patron = 'match file\.try_lock\(\) \{'
+        Reemplazo = 'match Ok::<(), std::fs::TryLockError>(()) {'
+        Prueba = "two_processes_never_hold_the_project_lock_together"
+        Que = "tomar el cerrojo del .redes sin el bloqueo del sistema: dos procesos lo tienen a la vez (C4, D147)"
+    }
+    @{
+        Nombre = "cli-sin-retener"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'api::retener_proyecto\(&api::DiskStorage, &path\)'
+        Reemplazo = 'api::retener_proyecto(&api::MemoryStorage::new(), &path)'
+        Prueba = "ca07_a_command_waits_for_the_holder_and_then_runs"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "abrir el .redes sin retenerlo: otra orden se mete entre abrir y guardar (C4, CA-01, CA-07)"
+    }
+    @{
+        Nombre = "cli-dry-run-retiene"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'let held = if dry \{'
+        Reemplazo = 'let held = if false {'
+        Prueba = "ca09_a_dry_run_does_not_wait_for_the_holder"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "retener el .redes tambien con --dry-run, que espera al que escribe (C4, CA-09)"
+    }
+    @{
+        Nombre = "cli-guarda-con-otra-base"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'revision: revision_on_disk,'
+        Reemplazo = 'revision: p.revision,'
+        Prueba = "ca01_two_batches_at_once_keep_both_remarks"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "comparar la revision en disco con la del proyecto en memoria y no con la abierta (C4, CA-01)"
+    }
+    @{
+        Nombre = "cli-lectura-exige-cerrojo"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'Err\(e\) => Hold::Refused\(e\),'
+        Reemplazo = 'Err(e) => return Err(io_error("proyecto.abrir", &e)),'
+        Prueba = "a_command_that_only_reads_runs_in_a_read_only_folder"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "exigir el cerrojo a una orden que solo lee: en una carpeta de solo lectura ya no abre (C4-R1, FIA-02)"
+    }
+    @{
+        Nombre = "cli-sin-cerrojo-callado"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'env\.warnings\.push\(without_lock_warning\(why\)\);'
+        Reemplazo = 'let _ = without_lock_warning(why);'
+        Prueba = "a_command_that_only_reads_runs_in_a_read_only_folder"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "leer sin el cerrojo sin avisar W_SIN_CERROJO (C4-R1, FIA-02)"
+    }
+    @{
+        Nombre = "cli-sin-cerrojo-guarda-callado"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'if saves \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_command_that_only_reads_runs_in_a_read_only_folder"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "una orden que guardaria sin cerrojo responde ok:true y no guarda nada (C4-R1, FIA-02)"
+    }
+    @{
+        Nombre = "cli-cerrojo-tomado-no-espera"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'Err\(e\) if e\.code\(\) == ErrorCode::IoLocked => \{'
+        Reemplazo = 'Err(e) if false && e.code() == ErrorCode::IoLocked => {'
+        Prueba = "ca07_one_same_holder_past_ten_seconds_ends_with_e_io_bloqueado"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "tratar un cerrojo retenido por otro como uno que no se puede tomar: la lectura sigue sin el (C4-R1, CA-07)"
+    }
+    @{
+        Nombre = "cli-cerrojo-de-proyecto-inexistente"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\} else if !path\.is_file\(\) \{'
+        Reemplazo = '} else if false {'
+        Prueba = "a_project_that_does_not_exist_leaves_nothing_on_disk"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "tomar el cerrojo de un .redes que no existe: crea carpetas y un .cerrojo vacio (C4-R1, FIA-01)"
+    }
+    @{
+        Nombre = "cli-sin-cerrojo-escribe-archivos"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '&& writes_files_while_running\(&cli\.cmd\)'
+        Reemplazo = '&& false'
+        Prueba = "a_command_that_writes_files_does_not_run_without_the_lock"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "una orden que escribe archivos (vista, exportar, hornear, --csv) corre sin el cerrojo del .redes (C4-R3, DAT-05)"
+    }
+    @{
+        Nombre = "cli-sin-cerrojo-hornea-y-poda"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'Cmd::Biblioteca \{ cmd \} => !matches!\(cmd, BibliotecaCmd::Aplicar \{ \.\. \}\),'
+        Reemplazo = 'Cmd::Biblioteca { .. } => false,'
+        Prueba = "a_command_that_writes_files_does_not_run_without_the_lock"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "biblioteca hornear sin el cerrojo del .redes: escribe el manifiesto y poda sin retenerlo (C4-R3, DAT-05, D147)"
+    }
+    @{
+        Nombre = "cli-sin-cerrojo-csv"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'Cmd::Cantidades\(args\) => args\.writes_csv\(\),'
+        Reemplazo = 'Cmd::Cantidades(_) => false,'
+        Prueba = "a_command_that_writes_files_does_not_run_without_the_lock"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "cantidades --csv escribe su CSV sin el cerrojo del .redes (C4-R3, DAT-05)"
+    }
+    @{
+        Nombre = "cli-sin-cerrojo-cantidades-sin-csv"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'Cmd::Cantidades\(args\) => args\.writes_csv\(\),'
+        Reemplazo = 'Cmd::Cantidades(_) => true,'
+        Prueba = "a_command_that_only_reads_runs_in_a_read_only_folder"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "rechazar sin cerrojo cantidades sin --csv, que no escribe nada (C4-R3, DAT-05)"
+    }
+    @{
+        Nombre = "app-base-no-sube"
+        Archivo = "crates/redes-app/src/saving.rs"
+        Patron = 'if result\.is_ok\(\) \{'
+        Reemplazo = 'if false && result.is_ok() {'
+        Prueba = "ca05_a_good_save_moves_the_base_and_a_refused_one_does_not"
+        Paquete = "redes-app"
+        Que = "no subir la revision base tras un guardado bueno: el siguiente se rechaza (C4, CA-05)"
+    }
+    @{
+        Nombre = "app-base-fija"
+        Archivo = "crates/redes-app/src/saving.rs"
+        Patron = 'let result = writer\(&project, &target, base\);'
+        Reemplazo = 'let result = writer(&project, &target, 0);'
+        Prueba = "ca05_a_good_save_moves_the_base_and_a_refused_one_does_not"
+        Paquete = "redes-app"
+        Que = "pasar al escritor otra revision base que la de la ventana (C4, CA-05)"
+    }
+    @{
+        Nombre = "app-aviso-cambio-en-disco"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'Err\(e\) if e\.code\(\) == api::ErrorCode::ProjectChangedOnDisk => \{'
+        Reemplazo = 'Err(e) if false && e.code() == api::ErrorCode::ProjectChangedOnDisk => {'
+        Prueba = "ca03_a_save_over_a_redes_another_process_saved_is_refused"
+        Paquete = "redes-app"
+        Que = "callar en la barra las dos revisiones y que no se guardo nada (C4, CA-03)"
+    }
+    @{
+        Nombre = "poda-antes-de-guardar"
+        Archivo = "crates/redes-cli/src/hornear.rs"
+        Patron = '(&api::FuentesDisco,\r?\n    \)\r?\n    \.map_err\(io\)\?;)\r?\n    Ok\(\(\)\)'
+        Reemplazo = '${1} let _ = prune(&Prune { library: library.to_path_buf(), recipe: loaded.clone() }, p, CMD); Ok(())'
+        Prueba = "ca12_a_failed_save_after_a_bake_keeps_the_pieces_the_redes_cites"
+        Paquete = "redes-cli"
+        Destino = "manifiesto_bajo_cerrojo"
+        Que = "podar el manifiesto al registrar, antes de guardar el .redes (C4, CA-12)"
+    }
+    @{
+        Nombre = "poda-sin-guardar-bien"
+        Archivo = "crates/redes-cli/src/hornear.rs"
+        Patron = 'Some\(prune\) if env\.ok => crate::Answer::ReportThenPrune\(env, Box::new\(prune\)\),'
+        Reemplazo = 'Some(_) if env.ok => crate::Answer::Report(env),'
+        Prueba = "ca12_a_failed_save_after_a_bake_keeps_the_pieces_the_redes_cites"
+        Paquete = "redes-cli"
+        Destino = "manifiesto_bajo_cerrojo"
+        Que = "no podar nunca tras un guardado bueno: las piezas viejas se quedan (C4, CA-12)"
+    }
+    @{
+        Nombre = "poda-quita-lo-citado"
+        Archivo = "crates/redes-core/src/library_manifest.rs"
+        Patron = '\|\| in_use\.contains\(e\.id\.as_str\(\)\)'
+        Reemplazo = '|| (false && in_use.contains(e.id.as_str()))'
+        Prueba = "the_prune_keeps_what_the_saved_project_cites_and_other_recipes"
+        Que = "podar tambien la pieza que el .redes guardado cita (C4, CA-12)"
+    }
+    @{
+        Nombre = "importar-pisa-el-manifiesto"
+        Archivo = "crates/redes-core/src/library_manifest.rs"
+        Patron = 'Biblioteca::update_under_lock_in\(storage, &manifest, \|m\| m\.insertar\(added\)\)\?;'
+        Reemplazo = 'Biblioteca::update_under_lock_in(storage, &manifest, |m| { m.piezas.clear(); m.insertar(added) })?;'
+        Prueba = "two_imports_keep_both_pieces_and_write_each_glb"
+        Que = "importar reemplazando el manifiesto en vez de anadir la pieza (C4, CA-11)"
+    }
+    @{
+        Nombre = "dato-sin-unidad-entra"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'match \(d\.unidad\.trim\(\)\.is_empty\(\), d\.fuente'
+        Reemplazo = 'match (false, d.fuente'
+        Prueba = "ca_02_a_link_dato_without_unit"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "dejar entrar un dato del plan sin unidad (C3, CA-02, D146)"
+    }
+    @{
+        Nombre = "dato-sin-fuente-entra"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'is_empty\(\), d\.fuente\.trim\(\)\.is_empty\(\)\)'
+        Reemplazo = 'is_empty(), false)'
+        Prueba = "ca_01_a_node_dato_without_source"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "dejar entrar un dato del plan sin fuente (C3, CA-01, D146)"
+    }
+    @{
+        Nombre = "dato-unidad-en-blanco-entra"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'match \(d\.unidad\.trim\(\)\.is_empty\(\)'
+        Reemplazo = 'match (d.unidad.is_empty()'
+        Prueba = "ca_02_a_link_dato_without_unit"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "aceptar una unidad hecha solo de espacios (C3, CA-02, D146)"
+    }
+    @{
+        Nombre = "dato-solo-la-primera-falta"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = '"dato sin unidad o sin fuente \(D146\): \{\}",\r?\n\s*faults\.join\("; "\)'
+        Reemplazo = '"dato sin unidad o sin fuente (D146): {}", faults[0]'
+        Prueba = "ca_03_every_incomplete_dato_is_listed"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "nombrar solo la primera falta del plan en vez de todas (C3, CA-03, D146)"
+    }
+    @{
+        Nombre = "dato-falta-ambas-como-una"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = '\(true, true\) => "«unidad» y «fuente»",'
+        Reemplazo = '(true, true) => "«unidad»",'
+        Prueba = "ca_03_every_incomplete_dato_is_listed"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "decir solo «unidad» cuando faltan la unidad y la fuente (C3, CA-03, D146)"
+    }
+    @{
+        Nombre = "geojson-numero-sin-unidad"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = 'Some\(u\) => serde_json::json!\(\{ "valor": number, "unidad": u\.symbol\(\) \}\),'
+        Reemplazo = 'Some(_) => number,'
+        Prueba = "ca_07_a_numeric_attribute"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "exportar al GeoJSON el atributo numerico sin la unidad de su familia (C3, CA-07, D146)"
+    }
+    @{
+        Nombre = "geojson-numero-como-texto"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = 'None => number,'
+        Reemplazo = 'None => serde_json::json!(valor_a_texto(v)),'
+        Prueba = "ca_08_a_number_without_unit"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "exportar como texto el atributo numerico sin unidad declarada (C3, CA-08, D146)"
+    }
+    @{
+        Nombre = "geojson-entero-como-decimal"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = 'Value::Int\(i\) => serde_json::json!\(i\),'
+        Reemplazo = 'Value::Int(i) => serde_json::json!(*i as f64),'
+        Prueba = "ca_08_a_number_without_unit"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "exportar un atributo entero como decimal (C3, CA-08, D146)"
+    }
+    @{
+        Nombre = "geojson-unidad-de-otro-atributo"
+        Archivo = "crates/redes-core/src/export.rs"
+        Patron = '\.and_then\(\|f\| f\.attr\(attr_key\)\)'
+        Reemplazo = '.and_then(|f| f.attrs.first())'
+        Prueba = "ca_07_a_numeric_attribute"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "tomar la unidad de otro atributo de la familia (C3, CA-07, D146)"
+    }
+    @{
+        Nombre = "etapa-fraccion-callada"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'None => return StageRead::Unreadable\(format!\("\{n\}"\)\),'
+        Reemplazo = 'None => return StageRead::NoStage,'
+        Prueba = "ca_09_a_dry_run_warns_each_unreadable_stage"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "callar la etapa decimal con fraccion: el objeto queda sin etapa sin aviso (C3, CA-09, D146)"
+    }
+    @{
+        Nombre = "etapa-booleana-callada"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'Value::Bool\(b\) => return StageRead::Unreadable\(b\.to_string\(\)\),'
+        Reemplazo = 'Value::Bool(_) => return StageRead::NoStage,'
+        Prueba = "ca_09_a_dry_run_warns_each_unreadable_stage"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "callar la etapa booleana (C3, CA-09, D146)"
+    }
+    @{
+        Nombre = "etapa-en-blanco-ilegible"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'if name\.is_empty\(\) \{\r?\n\s*StageRead::NoStage'
+        Reemplazo = 'if name.is_empty() { StageRead::Unreadable(name)'
+        Prueba = "ca_09_a_dry_run_warns_each_unreadable_stage"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "avisar como ilegible la etapa en blanco, que es sin etapa (C3, CA-09, D146)"
+    }
+    @{
+        Nombre = "etapa-ilegible-sin-aviso-en-seco"
+        Archivo = "crates/redes-cli/src/exportar_ifc.rs"
+        Patron = '\}\)\)\r?\n\s*\.with_diagnostics\(unreadable_stage_warnings\(&model\)\)\);'
+        Reemplazo = '})));'
+        Prueba = "ca_09_a_dry_run_warns_each_unreadable_stage"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "no avisar la etapa ilegible con --dry-run (C3, CA-09, D146)"
+    }
+    @{
+        Nombre = "etapa-ilegible-redondeada"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'Value::Num\(n\) => match whole_number\(\*n\) \{'
+        Reemplazo = 'Value::Num(n) => match whole_number(n.round()) {'
+        Prueba = "ca_09_a_dry_run_warns_each_unreadable_stage"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "redondear la etapa con fraccion en vez de avisarla (C3, CA-09, D146)"
+    }
+    @{
+        Nombre = "esquema-sin-aviso-etapa"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\.chain\(redes_core::api::ifc::WARNING_CODES\)'
+        Reemplazo = ''
+        Prueba = "ca_11_the_schema_describes"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "no publicar W_IFC_ETAPA_ILEGIBLE en redes esquema (C3, CA-11, D146)"
+    }
+    @{
+        Nombre = "skill-sin-regla-del-dato"
+        Archivo = "skills/redes-ingesta/references/plan.md"
+        Patron = 'dato sin unidad o sin fuente \(D146\)'
+        Reemplazo = 'dato incompleto'
+        Prueba = "ca_12_no_example_of_the_ingest_skill"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "borrar de la referencia del plan el mensaje del dato incompleto (C3, CA-12, D146)"
+    }
+    @{
+        Nombre = "skill-ejemplo-sin-fuente"
+        Archivo = "skills/redes-ingesta/references/plan.md"
+        Patron = '"unidad": "m", "fuente": "SWMM \(cedros\.inp\)" \} \} \},'
+        Reemplazo = '"unidad": "m", "fuente": " " } } },'
+        Prueba = "ca_12_no_example_of_the_ingest_skill"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "un ejemplo de la skill con un dato sin fuente (C3, CA-12, D146)"
+    }
+    @{
+        Nombre = "rescate-nucleo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'keep\.extend\(terrains\);'
+        Reemplazo = 'drop(terrains);'
+        Prueba = "a_save_keeps_the_terrain_a_live_rescue_cites"
+        Que = "guardar el .redes borra el terreno que cita un rescate vivo (C5, CA-08, D148)"
+    }
+    @{
+        Nombre = "rescate-nucleo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'keep\.extend\(terrains\);'
+        Reemplazo = 'drop(terrains);'
+        Prueba = "ca08_a_cli_save_keeps_the_terrain_a_rescue_cites"
+        Paquete = "redes-cli"
+        Destino = "rescate"
+        Que = "una orden de la CLI borra el terreno que cita un rescate vivo (C5, CA-08, D148)"
+    }
+    @{
+        Nombre = "rescate-nucleo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'RescueCites::Unreadable => return,'
+        Reemplazo = 'RescueCites::Unreadable => None,'
+        Prueba = "a_save_beside_an_unreadable_rescue_removes_nothing"
+        Que = "guardar junto a un rescate ilegible poda los archivos que podría citar (C5, CA-08, D148)"
+    }
+    @{
+        Nombre = "rescate-nucleo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'if rescued_photo\.is_none\(\) \|\| rescued_photo\.as_deref\(\) == photo \{'
+        Reemplazo = 'if true {'
+        Prueba = "a_save_keeps_the_orthophoto_a_live_rescue_cites"
+        Que = "guardar el .redes borra la ortofoto que cita un rescate vivo (C5, CA-08, D148)"
+    }
+    @{
+        Nombre = "rescate-nucleo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'name\.push\("\.rescate"\);'
+        Reemplazo = 'name.push(".redes");'
+        Prueba = "the_rescue_is_named_after_the_whole_redes_file_name"
+        Que = "el rescate termina en .redes y se abriría como proyecto (C5, D148)"
+    }
+    @{
+        Nombre = "rescate-nucleo"
+        Archivo = "crates/redes-core/src/rescue.rs"
+        Patron = 'if schema == RESCUE_SCHEMA \{'
+        Reemplazo = 'if true {'
+        Prueba = "a_damaged_rescue_is_refused_with_its_code"
+        Que = "un rescate de otro esquema se lee como redes.rescate/1 (C5, SEG, D148)"
+    }
+    @{
+        Nombre = "rescate-nucleo"
+        Archivo = "crates/redes-core/src/rescue.rs"
+        Patron = '&& let Err\(wrong\) = validar_esquema\(&text_of\(project\.schema\)\)'
+        Reemplazo = '&& let Err(wrong) = Ok::<(), RedesError>(())'
+        Prueba = "a_damaged_rescue_is_refused_with_its_code"
+        Que = "un rescate con un proyecto de otra versión da E_FMT_PARSE y no E_PROJ_SCHEMA (C5, SEG, D148)"
+    }
+    @{
+        Nombre = "rescate-nucleo"
+        Archivo = "crates/redes-core/src/rescue.rs"
+        Patron = 'crate::project_io::complete_opened\(storage, rescue\.proyecto, project_path\)\?'
+        Reemplazo = 'rescue.proyecto'
+        Prueba = "a_damaged_rescue_is_refused_with_its_code"
+        Que = "el proyecto del rescate no se valida como un .redes al leerlo (C5, SEG, D148)"
+    }
+    @{
+        Nombre = "guardado-panico"
+        Archivo = "crates/redes-app/src/saving.rs"
+        Patron = 'Err\(writer_panicked\(payload\.as_ref\(\)\)\)'
+        Reemplazo = 'std::panic::resume_unwind(payload)'
+        Prueba = "ca13"
+        Paquete = "redes-app"
+        Que = "un pánico del escritor tumba la ventana en vez de ser E_INTERNO (C5, CA-13, FIA-06)"
+    }
+    @{
+        Nombre = "guardado-panico"
+        Archivo = "crates/redes-app/src/saving.rs"
+        Patron = '\.map\(\|s\| \(\*s\)\.to_string\(\)\)'
+        Reemplazo = '.map(|_| String::new())'
+        Prueba = "ca13_a_panicking_writer_ends_the_save_with_e_interno"
+        Paquete = "redes-app"
+        Que = "el E_INTERNO del pánico pierde su texto (C5, CA-13, FIA-06)"
+    }
+    @{
+        Nombre = "guardado-panico"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = ': \{e\}; sus cambios siguen en la ventana: vuelva a guardar"'
+        Reemplazo = ': {e}"'
+        Prueba = "ca13_a_panicking_save_is_an_error_and_the_window_stays"
+        Paquete = "redes-app"
+        Que = "un guardado fallido no dice que los cambios siguen ni qué hacer (C5, CA-13)"
+    }
+    @{
+        Nombre = "atajos"
+        Archivo = "crates/redes-app/src/keyboard.rs"
+        Patron = 'ReviewChord::Save => s\.save\(\),'
+        Reemplazo = 'ReviewChord::Save => {}'
+        Prueba = "ca10_ctrl_s_saves_as_the_button_does"
+        Paquete = "redes-app"
+        Que = "Ctrl S no guarda (C5, CA-10, UX-10)"
+    }
+    @{
+        Nombre = "atajos"
+        Archivo = "crates/redes-app/src/keyboard.rs"
+        Patron = 'ReviewChord::Undo => s\.deshacer\(\),'
+        Reemplazo = 'ReviewChord::Undo => {}'
+        Prueba = "ca11_ctrl_z_and_ctrl_y_undo_and_redo_as_the_ribbon_does"
+        Paquete = "redes-app"
+        Que = "Ctrl Z no deshace (C5, CA-11, UX-10)"
+    }
+    @{
+        Nombre = "atajos"
+        Archivo = "crates/redes-app/src/keyboard.rs"
+        Patron = 'ReviewChord::Redo => s\.rehacer\(\),'
+        Reemplazo = 'ReviewChord::Redo => {}'
+        Prueba = "ca11_ctrl_z_and_ctrl_y_undo_and_redo_as_the_ribbon_does"
+        Paquete = "redes-app"
+        Que = "Ctrl Y no rehace (C5, CA-11, UX-10)"
+    }
+    @{
+        Nombre = "atajos"
+        Archivo = "crates/redes-app/src/keyboard.rs"
+        Patron = ' && !ev\.mods\.alt && !ev\.mods\.shift;'
+        Reemplazo = ';'
+        Prueba = "ca11_ctrl_z_and_ctrl_y_undo_and_redo_as_the_ribbon_does"
+        Paquete = "redes-app"
+        Que = "Ctrl Alt Z también deshace (C5, CA-11, UX-10)"
+    }
+    @{
+        Nombre = "atajos"
+        Archivo = "crates/redes-app/src/keyboard.rs"
+        Patron = 'Key::Command\(c\) => c\.to_ascii_lowercase\(\),'
+        Reemplazo = 'Key::Command(_) => return None,'
+        Prueba = "ca11_ctrl_z_and_ctrl_y_undo_and_redo_as_the_ribbon_does"
+        Paquete = "redes-app"
+        Que = "las teclas nativas Ctrl+letra (Command) no se reconocen (C5, CA-11, UX-10)"
+    }
+    @{
+        Nombre = "atajos"
+        Archivo = "crates/redes-app/src/keyboard.rs"
+        Patron = 'Key::Text\(t\) if t\.chars\(\)\.count\(\) == 1 =>'
+        Reemplazo = 'Key::Text(t) if false =>'
+        Prueba = "ca10_ctrl_s_saves_as_the_button_does"
+        Paquete = "redes-app"
+        Que = "Ctrl con la letra como texto no se reconoce (C5, CA-10, UX-10)"
+    }
+    @{
+        Nombre = "rescate-cierre"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'if !self\.dirty \{'
+        Reemplazo = 'if self.dirty {'
+        Prueba = "ca01_closing_with_changes_leaves_the_rescue_beside_the_redes"
+        Paquete = "redes-app"
+        Que = "cerrar con cambios sin guardar no escribe el rescate (C5, CA-01, D148)"
+    }
+    @{
+        Nombre = "rescate-cierre"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'if !self\.dirty \{\r?\n            return;\r?\n        \}'
+        Reemplazo = ''
+        Prueba = "ca02_closing_clean_or_without_a_file_writes_no_rescue"
+        Paquete = "redes-app"
+        Que = "cerrar sin cambios escribe un rescate (C5, CA-02, D148)"
+    }
+    @{
+        Nombre = "rescate-cierre"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'self\.finish_saving\(\);'
+        Reemplazo = ''
+        Prueba = "ca03_a_save_in_flight_decides_the_rescue"
+        Paquete = "redes-app"
+        Que = "cerrar no espera el guardado en curso antes de decidir el rescate (C5, CA-03, D148)"
+    }
+    @{
+        Nombre = "rescate-cierre"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'self\.saver\.base\(\)'
+        Reemplazo = 'self.project.revision'
+        Prueba = "ca01_closing_with_changes_leaves_the_rescue_beside_the_redes"
+        Paquete = "redes-app"
+        Que = "el rescate anota la revisión de la ventana y no la del .redes del que partió (C5, CA-01, D148)"
+    }
+    @{
+        Nombre = "rescate-abrir"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'rescue\.revision_base == on_disk'
+        Reemplazo = 'true'
+        Prueba = "ca07_an_old_rescue_is_kept_or_discarded_never_loaded"
+        Paquete = "redes-app"
+        Que = "un rescate de otra revisión se ofrece como vigente (C5, CA-07, D148)"
+    }
+    @{
+        Nombre = "rescate-abrir"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'rescue\.revision_base == on_disk'
+        Reemplazo = 'false'
+        Prueba = "ca04_a_current_rescue_is_offered_and_the_review_waits"
+        Paquete = "redes-app"
+        Que = "un rescate vigente no se ofrece para recuperar (C5, CA-04, D148)"
+    }
+    @{
+        Nombre = "rescate-abrir"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'if self\.rescue_pending\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "ca04_a_current_rescue_is_offered_and_the_review_waits"
+        Paquete = "redes-app"
+        Que = "guardar responde antes de elegir qué hacer con el rescate (C5, CA-04, D148)"
+    }
+    @{
+        Nombre = "rescate-abrir"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'window\.mark_edited\(\);'
+        Reemplazo = ''
+        Prueba = "ca05_recover_then_a_good_save_removes_the_rescue"
+        Paquete = "redes-app"
+        Que = "Recuperar deja la ventana limpia y los cambios se perderían al cerrar (C5, CA-05, D148)"
+    }
+    @{
+        Nombre = "rescate-abrir"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'Saver::opened_at\(rescue\.revision_base\)'
+        Reemplazo = 'Saver::opened_at(rescue.project.revision)'
+        Prueba = "ca05_recover_then_a_good_save_removes_the_rescue"
+        Paquete = "redes-app"
+        Que = "tras Recuperar se guarda desde la revisión del rescate y no desde la del .redes (C5, CA-05, D147)"
+    }
+    @{
+        Nombre = "rescate-abrir"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'rescue = self\.remove_rescue_after_clean_save\(&path\);'
+        Reemplazo = ''
+        Prueba = "ca05_recover_then_a_good_save_removes_the_rescue"
+        Paquete = "redes-app"
+        Que = "el guardado bueno tras Recuperar no borra el rescate (C5, CA-05, D148)"
+    }
+    @{
+        Nombre = "rescate-abrir"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = '\.on_close\(\|s: &mut State\| s\.aviso = Some\(CHOOSE_FIRST\.into\(\)\)\)'
+        Reemplazo = '.on_close(|_: &mut State| {})'
+        Prueba = "ca04_a_current_rescue_is_offered_and_the_review_waits"
+        Paquete = "redes-app"
+        Que = "la cruz del diálogo del rescate calla en vez de decir que hay que elegir (C5, CA-04, D148)"
+    }
+    @{
+        Nombre = "rescate-viejo"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'match api::borrar_rescate\(&path\)'
+        Reemplazo = 'match Ok::<(), api::RedesError>(())'
+        Prueba = "ca07_an_old_rescue_is_kept_or_discarded_never_loaded"
+        Paquete = "redes-app"
+        Que = "Descartar no borra el rescate (C5, CA-06, CA-07, D148)"
+    }
+    @{
+        Nombre = "rescate-viejo"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = '"Rescate conservado en \{\}: el próximo cierre con cambios sin guardar lo reemplaza"'
+        Reemplazo = '"Rescate conservado en {}"'
+        Prueba = "ca07_an_old_rescue_is_kept_or_discarded_never_loaded"
+        Paquete = "redes-app"
+        Que = "Conservar no dice que el próximo cierre con cambios reemplaza el rescate (C5, CA-07, D148)"
+    }
+    @{
+        Nombre = "rescate-viejo"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'Err\(e\) => \(None, Some\(unreadable_notice\(path, &e\)\)\),'
+        Reemplazo = 'Err(_) => (None, None),'
+        Prueba = "ca09_a_damaged_rescue_is_said_and_left"
+        Paquete = "redes-app"
+        Que = "un rescate dañado se calla en la barra (C5, CA-09, D148)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

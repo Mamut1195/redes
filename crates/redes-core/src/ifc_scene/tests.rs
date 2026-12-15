@@ -296,3 +296,20 @@ fn a_stage_is_never_invented() {
     );
     assert_eq!(summary.sin_etapa, p.nodes.len() + p.links.len() - 2);
 }
+
+#[test]
+fn a_whole_decimal_stage_counts_like_an_integer() {
+    let mut p = demo();
+    declare_stage(&mut p.nodes[0].attrs, Value::Num(3.0));
+    declare_stage(&mut p.nodes[1].attrs, Value::Int(3));
+    declare_stage(&mut p.nodes[2].attrs, Value::Num(3.5));
+    declare_stage(&mut p.links[0].attrs, Value::Num(1e20));
+    let (_, summary) = doc(&p);
+    assert_eq!(
+        summary.etapas.keys().collect::<Vec<_>>(),
+        ["3"],
+        "{summary:?}"
+    );
+    assert_eq!(summary.etapas["3"], 2);
+    assert_eq!(summary.sin_etapa, p.nodes.len() + p.links.len() - 2);
+}

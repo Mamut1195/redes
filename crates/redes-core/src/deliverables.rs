@@ -104,13 +104,29 @@ pub fn quantity_rows(p: &Project, group: &str) -> Vec<Fila> {
     if all || group == "longitud" || group == "longitudes" {
         rows.extend(cantidades::longitudes(p));
     }
-    if all || group == "volumen" || group == "area" {
+    if takes_declared_measures(group) {
         rows.extend(cantidades::de_modelos(p));
     }
     if all || group == "peso" {
         rows.extend(cantidades::pesos(p));
     }
     rows
+}
+
+/// Whether `group` takes the declared volumes and areas: they come together, so `volumen` and
+/// `area` give both.
+fn takes_declared_measures(group: &str) -> bool {
+    group == ALL_QUANTITIES || group.is_empty() || group == "volumen" || group == "area"
+}
+
+/// The declared volumes and areas of `group` that are not added, with why: the same ones whose
+/// rows [`quantity_rows`] gives (audit ING-10).
+pub fn unreadable_measures(p: &Project, group: &str) -> Vec<(String, &'static str, &'static str)> {
+    if takes_declared_measures(group) {
+        cantidades::medidas_ilegibles(p)
+    } else {
+        Vec::new()
+    }
 }
 
 /// Writes the CSV of the quantity rows of `group` at `path`.

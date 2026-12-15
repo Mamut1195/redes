@@ -1,0 +1,9 @@
+{
+  "descripcion": "Revisión en 3D (docs/02 §3): abre La Esperanza en isométrica, orbita y acerca, y busca PZ-007 con Ctrl K; Enter lo selecciona y lo encuadra en la vista de revisión.",
+  "proyecto": "demo",
+  "escena": "iso",
+  "guion": "demos/buscar.guion.json",
+  "opciones": [],
+  "duracion_s": 9,
+  "tamano": "1280x800"
+}

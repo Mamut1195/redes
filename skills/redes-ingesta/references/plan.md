@@ -63,7 +63,7 @@ Derivado de `crates/redes-core/src/ingest.rs` (`Plan`, `PlanProyecto`, `PlanObje
 | `diametro` | número | `attrs.diametro_interior` | diámetro interior del **pozo en metros** (1.2), no en mm. > 20 m → aviso de unidad |
 | `desde`, `hasta` | texto | enlace | **solo dispositivos de enlace** (bomba, válvula, vertedero): `codigo` de los nodos que une en el origen. Ver §2.1 |
 | `attrs` | objeto | atributos | claves del registro de la familia; valores número, texto o booleano |
-| `datos` | objeto | `Dato` | `{ "valor": número, "unidad": "m", "fuente": "App (archivo)" }`. Una estructura puede traer aquí su implantación (`cota_implantacion`, `margen_implantacion`, `talud_corte`, `talud_relleno`), con unidad fija: §2.6 |
+| `datos` | objeto | `Dato` | `{ "valor": número, "unidad": "m", "fuente": "App (archivo)" }`. **`unidad` y `fuente` son obligatorias** y no pueden ir vacías ni en blanco; un adimensional (coeficiente, conteo) lleva `"unidad": "-"`. Si falta una, todo el plan se rechaza con `E_FMT_CAMPO` (§3, trampa 8; D146). Una estructura puede traer aquí su implantación (`cota_implantacion`, `margen_implantacion`, `talud_corte`, `talud_relleno`), con unidad fija: §2.6 |
 | `catalogo` | texto | asignación | archivo `redes.catalogo/1` de **este accesorio**, ruta relativa al plan (F20-00f). Ver §2.5 |
 | `elemento` | objeto | `elemento` del nodo | `{ "ref": "oficial/valvulas/compuerta-bridada@1.0", "parametros": { "dn_mm": 150, "pn": 10 }, "fuente": "Civil 3D, Pressure Network «Red alta», parte VC-150" }`: el elemento de la biblioteca jerárquica que el origen dice para este nodo (docs/28 §8, F25-05). `ref` con la versión **exacta** `MAYOR.MENOR` (`@1` se rechaza en el plan); la capa es opcional (sin ella gana la más cercana). Solo `ref`, `parametros` y `fuente`. Escríbelo **solo si el origen nombra la pieza** (parte de Civil 3D, código del catálogo): nunca lo deduzcas de la familia. Si no está en ninguna capa, la importación sigue (`W_ELEMENTO_NO_ENCONTRADO`), el nodo se dibuja con su pieza de respaldo y `validar` lo informa. Un parámetro que contradice el nodo (`dn_mm` frente a `attrs.diametro_nominal`) no se corrige: es la discrepancia `elemento_parametro` |
 | `attrs.taladrado` | texto | atributo | **norma y clase del taladrado de las bridas** de una válvula, junta de desmontaje o adaptador, como la escribe el origen (`"EN 1092-1 PN 10"`). Con él y el DN, `redes cantidades --grupo despiece` busca la brida en el catálogo o en la norma de bridas del usuario y cuenta los pernos de cada unión una vez (F24-25b); en un tramo bridado va en sus `attrs` igual. Solo si el origen lo dice; sin él la tornillería sale «—» y `validar` lo pide (`pieza_sin_especificacion`) |
@@ -193,7 +193,9 @@ la zona por `codigos`. Las zonas viajan en el DXF propio y vuelven iguales.
 - `attrs`: atributos del **registro de la familia** (lista con `redes esquema --familia X`). Se
   editan, se exportan y vuelven en la ida y vuelta.
 - `datos`: números **del origen** con unidad y fuente que no son atributos (longitud declarada,
-  caudal, demanda, desfases, nivel inicial…). La `fuente` es `"<App> (<archivo>)"`.
+  caudal, demanda, desfases, nivel inicial…). La `fuente` es `"<App> (<archivo>)"`. Las dos son
+  obligatorias en cada `dato`, de nodo y de tramo: un número sin unidad o sin fuente no entra
+  (trampa 8). Un adimensional declara `"unidad": "-"`; no la dejes vacía.
 - `datos.densidad` (t/m³ o kg/m³): solo si el diseño la da para el material de la pieza (planos,
   memoria, ficha). Con ella y el volumen, `redes cantidades` da el peso citando esa fuente; sin
   ella el peso es `—`. No la pongas de una tabla genérica: Redes no tiene densidades propias (D26).
@@ -250,6 +252,13 @@ bocatoma…), solo si el diseño las da. Cada una es un `Dato` con su fuente, y 
    (`agua.bocatoma:barraje_fijo`; tabla completa en docs/20 §8.1).
 7. **Atributos de lista** (`"tipo": "enum"`): `redes esquema --familia X` da sus valores
    admitidos en `valores`. Usa uno de ellos tal cual; si ninguno encaja, pregunta.
+8. **Un `dato` sin unidad o sin fuente rechaza el plan entero** con `E_FMT_CAMPO` (código 7,
+   D146): ausente, vacía o solo espacios cuenta como falta. El mensaje los lista todos, objeto y
+   clave, y dice qué falta:
+   `dato sin unidad o sin fuente (D146): nodo PZ-001: datos.caudal: falta «fuente»; tramo T-3: datos.longitud_origen: falta «unidad» y «fuente»`.
+   Completa cada uno con lo que dice el origen (`"unidad": "-"` si es adimensional); si el origen
+   no da la unidad, pregunta. No uses la fuente del plan ni una unidad supuesta para rellenar, y
+   no borres el `dato` para que pase: si no se puede completar, va al informe como ausente.
 
 ## 4. Cotas: solera, clave, rasante, tapa y recubrimiento
 
@@ -320,6 +329,10 @@ en cada familia). Es la etapa de obra **que declara la entrega**:
   `etapa` queda fuera de toda etapa. Redes no planifica.
 - `redes exportar ifc` hace un `IfcGroup` por etapa con sus objetos, para armar el cronograma
   (`IfcWorkSchedule`/`IfcTask`) en Bonsai (D79). Sin etapas declaradas no hay grupos.
+- La etapa es **texto o un entero** (`"Etapa 2"`, `2`; un `2.0` cuenta como `2`, D145). Otra cosa
+  (un decimal con fracción como `3.5`, un booleano) no se lee como etapa: el objeto se exporta
+  igual, fuera de todo grupo, y `exportar ifc` lo avisa con `W_IFC_ETAPA_ILEGIBLE` (código y valor
+  leído en `data.resumen.etapa_ilegible`). Escríbela como texto si el origen la da así.
 - Si el proyecto ya se importó sin etapas, añade `etapa` al plan e impórtalo en un proyecto nuevo
   (trampa 5: reimportar sobre el mismo duplica códigos).
 

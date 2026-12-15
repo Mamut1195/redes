@@ -31,10 +31,18 @@ pub use crate::model::{
     NO_DECLARED_HEIGHTS, Node, PipeDrawing, Project, SIN_DATO, journal_identity,
 };
 pub use crate::project_io::{
-    find_upwards, find_upwards_in, load as abrir, load_from as abrir_de, save as guardar,
+    ProjectHold as ProyectoRetenido, find_upwards, find_upwards_in, hold as retener_proyecto,
+    load as abrir, load_from as abrir_de, revision_on_disk as revision_en_disco, save as guardar,
+    save_held as guardar_retenido, save_if_unchanged as guardar_si_no_cambio,
     save_in as guardar_en, store_pyramid_cache,
 };
+pub use crate::project_io::{RESCUE_SCHEMA as ESQUEMA_RESCATE, rescue_path as ruta_de_rescate};
 pub use crate::redes_err;
+pub use crate::rescue::{
+    RescueFile as Rescate, read_rescue as leer_rescate, read_rescue_from as leer_rescate_de,
+    remove_rescue as borrar_rescate, remove_rescue_in as borrar_rescate_en,
+    write_rescue as escribir_rescate, write_rescue_in as escribir_rescate_en,
+};
 pub use crate::revision::ErrorRevision;
 pub use crate::session::{
     Efecto, Importados, InformeImportacion, Sesion, aplicar, aplicar_con, aplicar_con_bibliotecas,
@@ -77,7 +85,9 @@ pub mod cantidades {
         Fila, GRID_OF_PROJECT_CRS, LengthMeasure, NO_DECLARED_DENSITY, Weight, a_csv, de_modelos,
         discrepancias, longitudes, node_weight, pesos, por_familia, sin_peso, totales,
     };
-    pub use crate::deliverables::{ALL_QUANTITIES, quantity_rows, write_quantities_csv};
+    pub use crate::deliverables::{
+        ALL_QUANTITIES, quantity_rows, unreadable_measures, write_quantities_csv,
+    };
 }
 
 /// What the inspector lists of one object: its attributes, fields and lengths with their source
@@ -287,10 +297,14 @@ pub mod biblioteca {
         SHADOWED_WARNING, STALE_INDEX_WARNING, UNREADABLE_ELEMENT_WARNING,
         WARNING_CODES as LAYER_WARNING_CODES,
     };
+    pub use crate::library_manifest::{
+        ImportedPiece, MANIFEST, PieceRequest, import_piece, prune_stale_pieces,
+        record_baked_pieces,
+    };
     pub use crate::library_pin::{ELEMENT_NOT_FOUND_WARNING, WARNING_CODES as PIN_WARNING_CODES};
     pub use crate::library_placement::{
-        ELEMENT_EXTRA, ELEMENT_PIECE_PREFIX, ElementPlacement, drawn_piece_id, draws_element,
-        element_pieces, element_placement, pinned_element_of,
+        ELEMENT_EXTRA, ELEMENT_PIECE_PREFIX, ElementPlacement, damaged_copies, drawn_piece_id,
+        draws_element, element_pieces, element_placement, pinned_element_of,
     };
     pub use crate::library_ref::REFERENCE_FORM;
     pub use crate::pinned_element::{
@@ -322,7 +336,8 @@ pub mod escena_blender {
 pub mod ifc {
     pub use crate::ifc_scene::{
         IFC_CONTRACT, IFC_RELEASE, IFC_SCENE_SCHEMA, IFC_SCRIPT, IfcClass, IfcScene, IfcSummary,
-        PROXY_ENTITY, ifc_class, ifc_scene,
+        PROXY_ENTITY, UNREADABLE_STAGE_WARNING, UnreadableStage, WARNING_CODES, ifc_class,
+        ifc_scene,
     };
 }
 

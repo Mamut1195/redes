@@ -78,14 +78,18 @@ fn hint(e: &RedesError) -> &'static str {
         api::ErrorCode::StateNotFound => {
             "Revise el código del objeto o el id de la pieza (`redes biblioteca lista`)."
         }
+        api::ErrorCode::ProjectPathOutside => LIBRARY_OUTSIDE_HINT,
         _ => {
             "Indique --codigo o --familia (con --subtipo si hace falta) y una pieza de esa familia."
         }
     }
 }
 
+/// What to do when the library would sit outside the project's folder (audit SEG-02).
+pub(crate) const LIBRARY_OUTSIDE_HINT: &str = "--carpeta debe quedar dentro de la carpeta del proyecto (el .redes solo cita rutas relativas a ella): copie allí la biblioteca u omita --carpeta para usar la del proyecto.";
+
 /// A folder as an absolute path, so the manifest can be put relative to the project's.
-fn absolute(dir: &Path) -> PathBuf {
+pub(crate) fn absolute(dir: &Path) -> PathBuf {
     let dir = if dir.as_os_str().is_empty() {
         Path::new(".")
     } else {
@@ -94,9 +98,9 @@ fn absolute(dir: &Path) -> PathBuf {
     std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf())
 }
 
-/// The manifest relative to the project's folder, with `/`, as the project records its library;
-/// absolute when it lives elsewhere.
-fn as_the_project_records_it(manifest: &Path, project_dir: &Path) -> String {
+/// The manifest relative to the project's folder, with `/`, as the project records its library.
+/// One outside that folder is given as it is, for the channel to refuse it (`E_PROJ_RUTA_FUERA`).
+pub(crate) fn as_the_project_records_it(manifest: &Path, project_dir: &Path) -> String {
     manifest
         .strip_prefix(project_dir)
         .unwrap_or(manifest)

@@ -335,10 +335,15 @@ fn check_header(h: &Header, file_len: u64) -> Result<(), RedesError> {
     if h.offset.iter().any(|o| !o.is_finite()) {
         return Err(fmt_error("desplazamiento (offset) no finito"));
     }
-    let needed = u64::from(h.offset_to_points) + h.count * u64::from(h.record_len);
-    if needed > file_len {
+    // The count comes from the file: a product past 64 bits is a cut file too (audit SEG-03).
+    let needed = h
+        .count
+        .checked_mul(u64::from(h.record_len))
+        .and_then(|records| records.checked_add(u64::from(h.offset_to_points)));
+    if needed.is_none_or(|needed| needed > file_len) {
+        let bytes = needed.map_or_else(|| "más de 2^64".to_string(), |n| n.to_string());
         return Err(fmt_error(format!(
-            "la cabecera anuncia {} puntos desde el byte {} ({needed} bytes) y el archivo mide {file_len}: está cortado",
+            "la cabecera anuncia {} puntos desde el byte {} ({bytes} bytes) y el archivo mide {file_len}: está cortado",
             h.count, h.offset_to_points
         )));
     }

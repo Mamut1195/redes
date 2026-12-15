@@ -65,7 +65,7 @@ fn sibling(project: &Path, name: &str) -> PathBuf {
 }
 
 fn short_hash(hash: &str) -> &str {
-    &hash[..16.min(hash.len())]
+    hash.get(..16).unwrap_or(hash)
 }
 
 fn terrain_file_name(project: &Path, hash: &str) -> String {
@@ -96,7 +96,7 @@ pub fn store(
     let hex = hash.to_hex().to_string();
     let name = terrain_file_name(project, &hex);
     let path = sibling(project, &name);
-    if !matches_hash(storage, &path, TERRAIN_MAGIC, hash.as_bytes()) {
+    if !matches_hash(storage, &path, TERRAIN_MAGIC, body_len, hash.as_bytes()) {
         storage
             .write_with(&path, &mut |mut w: &mut dyn Write| {
                 write_header(&mut w, TERRAIN_MAGIC, body_len, hash.as_bytes())?;
@@ -173,7 +173,18 @@ fn sidecar_hash<'a>(name: &'a str, stem: &str) -> Option<&'a str> {
     (ours && hash.len() == 16 && hash.bytes().all(|b| b.is_ascii_hexdigit())).then_some(hash)
 }
 
-fn matches_hash(storage: &dyn Storage, path: &Path, magic: &[u8; 8], hash: &[u8; 32]) -> bool {
+/// The file at `path` is this content: its header says so and its length is the header's plus the
+/// body's, so a partial copy with a good header is written again (audit DAT-06).
+fn matches_hash(
+    storage: &dyn Storage,
+    path: &Path,
+    magic: &[u8; 8],
+    body_len: u64,
+    hash: &[u8; 32],
+) -> bool {
+    if storage.len(path).ok() != Some(HEADER_BYTES + body_len) {
+        return false;
+    }
     let Ok(mut f) = storage.open(path) else {
         return false;
     };
@@ -467,8 +478,10 @@ pub fn load_into(storage: &dyn Storage, project: &Path, t: &mut Terrain) -> Resu
             stored.format
         )));
     }
-    let named_like_ours = sidecar_hash(&stored.file, &stem_of(project)).is_some()
-        || (!stored.file.contains(['/', '\\']) && stored.file.ends_with(TERRAIN_EXT));
+    // A drive or a stream (`C:x.redes-terreno`) leaves the folder too (audit SEG-02, SEG-08).
+    let named_like_ours = crate::storage::stays_inside(&stored.file).is_ok()
+        && (sidecar_hash(&stored.file, &stem_of(project)).is_some()
+            || (!stored.file.contains(['/', '\\']) && stored.file.ends_with(TERRAIN_EXT)));
     if !named_like_ours {
         return Err(invalid(format!(
             "nombre de archivo de terreno no válido: {}",

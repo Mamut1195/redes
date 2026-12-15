@@ -1,0 +1,6 @@
+[
+  {"t": 1.6, "type": "click", "key": "btn-rescate-recuperar"},
+  {"t": 3.6, "type": "key", "name": "z", "cmd": true},
+  {"t": 5.2, "type": "key", "name": "y", "cmd": true},
+  {"t": 6.8, "type": "key", "name": "s", "cmd": true}
+]

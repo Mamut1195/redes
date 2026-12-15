@@ -1,0 +1,11 @@
+
+== Mutacion: rescate-viejo - Descartar no borra el rescate (C5, CA-06, CA-07, D148)
+   Detectada por ca07_an_old_rescue_is_kept_or_discarded_never_loaded
+
+== Mutacion: rescate-viejo - Conservar no dice que el próximo cierre con cambios reemplaza el rescate (C5, CA-07, D148)
+   Detectada por ca07_an_old_rescue_is_kept_or_discarded_never_loaded
+
+== Mutacion: rescate-viejo - un rescate dañado se calla en la barra (C5, CA-09, D148)
+   Detectada por ca09_a_damaged_rescue_is_said_and_left
+
+Todas las mutaciones fueron detectadas.

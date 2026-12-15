@@ -1,0 +1,5 @@
+# cargo test -p redes-cli --test contrato_dato ca_12, sin el texto de la skill del ticket 04
+test ca_12_no_example_of_the_ingest_skill_brings_an_incomplete_dato_and_its_plans_import ... FAILED
+thread 'ca_12_no_example_of_the_ingest_skill_brings_an_incomplete_dato_and_its_plans_import' (30428) panicked at crates\redes-cli\tests\contrato_dato.rs:557:9:
+the plan reference does not say "dato sin unidad o sin fuente (D146)"
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.01s

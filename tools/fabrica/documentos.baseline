@@ -1,0 +1,20 @@
+# Problemas de documentos.py que el repo tenía al instalar check (2026-12-14, configurar paso 4).
+# check los tolera; cualquier problema nuevo falla, y uno de esta lista que desaparece se avisa para
+# borrarlo aquí. La lista solo baja: no se le añaden líneas (docs/fabrica/determinismo.md, Compuerta).
+# huerfanos: docs históricos (consejo, informes).
+huerfanos: documento huérfano (nada lo enlaza desde AGENTS.md): COMO-ABRIR.md
+huerfanos: documento huérfano (nada lo enlaza desde AGENTS.md): docs/10-sintesis-detalle.md
+huerfanos: documento huérfano (nada lo enlaza desde AGENTS.md): docs/15-informe-revision.md
+huerfanos: documento huérfano (nada lo enlaza desde AGENTS.md): docs/19-revision-adversarial.md
+huerfanos: documento huérfano (nada lo enlaza desde AGENTS.md): docs/consejo/07-geometria-parametrica.md
+huerfanos: documento huérfano (nada lo enlaza desde AGENTS.md): docs/consejo/08-motor-grafico.md
+huerfanos: documento huérfano (nada lo enlaza desde AGENTS.md): docs/consejo/09-ux-detalle.md
+huerfanos: documento huérfano (nada lo enlaza desde AGENTS.md): docs/consejo/12-revision-arquitectura.md
+huerfanos: documento huérfano (nada lo enlaza desde AGENTS.md): docs/consejo/13-revision-visual.md
+huerfanos: documento huérfano (nada lo enlaza desde AGENTS.md): docs/consejo/14-revision-pruebas.md
+huerfanos: documento huérfano (nada lo enlaza desde AGENTS.md): docs/consejo/19-adversarial-render.md
+huerfanos: documento huérfano (nada lo enlaza desde AGENTS.md): docs/consejo/20-adversarial-datos.md
+huerfanos: documento huérfano (nada lo enlaza desde AGENTS.md): docs/consejo/21-adversarial-app.md
+huerfanos: documento huérfano (nada lo enlaza desde AGENTS.md): docs/consejo/22-adversarial-pruebas.md
+huerfanos: documento huérfano (nada lo enlaza desde AGENTS.md): docs/familias/fichas/saneamiento.acometida.md
+huerfanos: documento huérfano (nada lo enlaza desde AGENTS.md): docs/familias/fichas/saneamiento.sumidero.md

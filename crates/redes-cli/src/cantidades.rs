@@ -24,6 +24,13 @@ pub struct CantidadesArgs {
     tolerancia: f64,
 }
 
+impl CantidadesArgs {
+    /// Whether the listing also goes to a CSV file.
+    pub fn writes_csv(&self) -> bool {
+        self.csv.is_some()
+    }
+}
+
 pub fn report(p: &Project, path: &Path, args: &CantidadesArgs, dry: bool) -> Answer {
     if args.grupo == "despiece" {
         bill(p, path, args.csv.as_deref(), dry)
@@ -66,6 +73,10 @@ fn quantities(p: &Project, path: &Path, args: &CantidadesArgs, dry: bool) -> Ans
     } else {
         Vec::new()
     };
+    let unreadable: Vec<_> = redes_core::api::cantidades::unreadable_measures(p, grupo)
+        .into_iter()
+        .map(|(code, group, why)| json!({ "objeto": code, "grupo": group, "cantidad": "—", "motivo": why }))
+        .collect();
     let env = Envelope::ok("cantidades")
         .with_project(p, &path.display().to_string())
         .with_data(json!({
@@ -80,6 +91,7 @@ fn quantities(p: &Project, path: &Path, args: &CantidadesArgs, dry: bool) -> Ans
             })).collect::<Vec<_>>(),
             "totales": totals(&filas),
             "sin_peso": without_weight,
+            "medidas_ilegibles": unreadable,
             "nota_longitudes": "longitud principal 3D cuando las cotas del tramo son dato, en planta si no (dicho en `medida`); medida en la cuadrícula del CRS del proyecto, sin factor de escala ni de elevación (D30)",
             "discrepancias": discrepancias.iter().map(|d| json!({
                 "objeto": d.codigo,

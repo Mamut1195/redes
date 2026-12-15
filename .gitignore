@@ -34,3 +34,8 @@ desktop.ini
 
 # Índice local de Codegraph (se regenera con `codegraph init` / `codegraph sync`)
 .codegraph/
+
+# Cerrojo del .redes (D147): el archivo bloqueado queda vacío junto al .redes y la ficha del dueño
+# vive mientras alguien lo retiene; ninguno se versiona.
+*.redes.cerrojo
+*.redes.cerrojo-dueno

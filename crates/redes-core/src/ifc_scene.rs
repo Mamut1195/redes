@@ -25,7 +25,7 @@ use crate::crs::Crs;
 use crate::error::RedesError;
 use crate::families::Value;
 use crate::family_key::Family;
-use crate::model::Project;
+use crate::model::{ElementId, Project};
 use crate::redes_err;
 use crate::storage::Storage;
 
@@ -76,9 +76,33 @@ pub struct IfcSummary {
     pub crs: String,
     /// Objects per declared construction stage.
     pub etapas: BTreeMap<String, usize>,
-    /// Objects whose delivery declares no stage: in no group.
+    /// Objects whose delivery declares no stage, or one that cannot be read: in no group.
     pub sin_etapa: usize,
+    /// Objects whose `etapa` cannot be read as a stage, in code order (D146).
+    pub etapa_ilegible: Vec<UnreadableStage>,
 }
+
+/// An object whose declared `etapa` is neither a text nor a whole number (a decimal with a
+/// fraction, a boolean): it goes out in no stage group, and the value read is said as it is.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct UnreadableStage {
+    /// `nodo` or `tramo`.
+    pub clase: &'static str,
+    pub codigo: String,
+    pub valor: String,
+    #[serde(skip)]
+    pub id: ElementId,
+}
+
+/// The warning of an object whose stage cannot be read (D146).
+pub const UNREADABLE_STAGE_WARNING: &str = "W_IFC_ETAPA_ILEGIBLE";
+
+/// Warning codes of the IFC export, for `redes esquema`.
+pub const WARNING_CODES: &[(&str, &str, i32)] = &[(
+    UNREADABLE_STAGE_WARNING,
+    "exportar ifc: la etapa (attrs.etapa) de un objeto no es texto ni un entero (un decimal con fracción, un booleano): el objeto se exporta fuera de todo grupo de etapa, sin redondear ni adivinar; uno por objeto, con su código y el valor leído, y data.resumen.etapa_ilegible los lista (D146)",
+    0,
+)];
 
 #[derive(Serialize)]
 struct IfcDoc {
@@ -149,7 +173,7 @@ pub fn ifc_scene(
     let clases = object_classes(&escena);
     let sistemas = systems(&escena);
     let georreferencia = georeference(p)?;
-    let etapas = stage_groups(p, &escena);
+    let (etapas, etapa_ilegible) = stage_groups(p, &escena);
     let staged: usize = etapas.iter().map(|g| g.miembros.len()).sum();
     let summary = IfcSummary {
         escena: scene.summary,
@@ -162,6 +186,7 @@ pub fn ifc_scene(
             .map(|g| (g.nombre.clone(), g.miembros.len()))
             .collect(),
         sin_etapa: clases.len() - staged,
+        etapa_ilegible,
     };
     let doc = IfcDoc {
         schema: IFC_SCENE_SCHEMA,
@@ -234,16 +259,36 @@ fn system_of(network: Network) -> SystemSpec {
     }
 }
 
-/// The objects of each declared stage. The scene names each object by its class and code.
-fn stage_groups(p: &Project, escena: &Json) -> Vec<StageGroup> {
+/// The objects of each declared stage, and those whose stage cannot be read. The scene names each
+/// object by its class and code.
+fn stage_groups(p: &Project, escena: &Json) -> (Vec<StageGroup>, Vec<UnreadableStage>) {
     let nodes = p.nodes.iter().filter(|n| !n.deleted);
     let links = p.links.iter().filter(|l| !l.deleted);
-    let declared: BTreeMap<(&str, &str), String> = nodes
-        .filter_map(|n| Some((("nodo", n.code.as_str()), stage_of(n.get(STAGE_KEY))?)))
-        .chain(
-            links.filter_map(|l| Some((("tramo", l.code.as_str()), stage_of(l.get(STAGE_KEY))?))),
-        )
-        .collect();
+    let objects = nodes
+        .map(|n| ("nodo", n.code.as_str(), n.id, n.get(STAGE_KEY)))
+        .chain(links.map(|l| ("tramo", l.code.as_str(), l.id, l.get(STAGE_KEY))));
+    let mut declared: BTreeMap<(&str, &str), String> = BTreeMap::new();
+    let mut unreadable = Vec::new();
+    for (clase, codigo, id, value) in objects {
+        match stage_of(value) {
+            StageRead::Stage(stage) => {
+                declared.insert((clase, codigo), stage);
+            }
+            StageRead::NoStage => {}
+            StageRead::Unreadable(valor) => unreadable.push(UnreadableStage {
+                clase,
+                codigo: codigo.to_string(),
+                valor,
+                id,
+            }),
+        }
+    }
+    unreadable.sort_by(|a, b| a.codigo.cmp(&b.codigo));
+    (stage_members(escena, &declared), unreadable)
+}
+
+/// One group per declared stage with the indices of its objects in the scene.
+fn stage_members(escena: &Json, declared: &BTreeMap<(&str, &str), String>) -> Vec<StageGroup> {
     let mut members: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for (i, o) in scene_objects(escena).iter().enumerate() {
         let class = o["propiedades"]["redes_clase"].as_str().unwrap_or_default();
@@ -262,14 +307,43 @@ fn stage_groups(p: &Project, escena: &Json) -> Vec<StageGroup> {
         .collect()
 }
 
-/// The stage as declared: a text, or a whole number written as one. Blank is no stage.
-fn stage_of(value: Option<&Value>) -> Option<String> {
-    let name = match value? {
+/// How an object's `etapa` reads.
+enum StageRead {
+    Stage(String),
+    /// Absent or blank.
+    NoStage,
+    /// Neither a text nor a whole number, with the value read (D146).
+    Unreadable(String),
+}
+
+/// The stage as declared: a text, or a whole number written as one. Absent or blank is no stage;
+/// a boolean or a decimal with a fraction is unreadable, never rounded. A decimal with no
+/// fraction (`3.0`) is the same stage as `3`: the DXF round trip turns one into the other, and the
+/// stage must not appear or vanish with it (D145).
+fn stage_of(value: Option<&Value>) -> StageRead {
+    let Some(value) = value else {
+        return StageRead::NoStage;
+    };
+    let name = match value {
         Value::Text(t) => t.trim().to_string(),
         Value::Int(i) => i.to_string(),
-        Value::Num(_) | Value::Bool(_) => return None,
+        Value::Num(n) => match whole_number(*n) {
+            Some(i) => i.to_string(),
+            None => return StageRead::Unreadable(format!("{n}")),
+        },
+        Value::Bool(b) => return StageRead::Unreadable(b.to_string()),
     };
-    (!name.is_empty()).then_some(name)
+    if name.is_empty() {
+        StageRead::NoStage
+    } else {
+        StageRead::Stage(name)
+    }
+}
+
+/// The integer a decimal stands for, when it has no fraction and fits an `i64`.
+fn whole_number(n: f64) -> Option<i64> {
+    const I64_LIMIT: f64 = 9_223_372_036_854_775_808.0; // 2^63
+    (n.fract() == 0.0 && (-I64_LIMIT..I64_LIMIT).contains(&n)).then_some(n as i64)
 }
 
 fn georeference(p: &Project) -> Result<Georeference, RedesError> {

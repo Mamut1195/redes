@@ -111,6 +111,33 @@ fn apply_and_bill(dir: &Path, id: &str) -> serde_json::Value {
     bill
 }
 
+/// Revision of SEG-02 (UX-11): a library outside the project's folder is refused with a hint that
+/// says where it must be, not one about codes and families.
+#[test]
+fn a_library_outside_the_project_says_it_must_be_inside() {
+    let dir = project_with_piece("fuera", None);
+    let outside = std::path::absolute(dir.parent().unwrap()).unwrap();
+    let (code, env) = run(
+        &[
+            "-p",
+            "p.redes",
+            "biblioteca",
+            "aplicar",
+            "--modelo",
+            PIECE,
+            "--familia",
+            "agua.valvula",
+            "--carpeta",
+            outside.to_str().unwrap(),
+        ],
+        &dir,
+    );
+    assert_ne!(code, 0, "{env}");
+    assert_eq!(env["error"]["code"], "E_PROJ_RUTA_FUERA", "{env}");
+    let hint = env["error"]["hint"].as_str().unwrap_or_default();
+    assert!(hint.contains("dentro de la carpeta del proyecto"), "{hint}");
+}
+
 fn warning_codes(env: &serde_json::Value) -> Vec<String> {
     env["diagnostics"]
         .as_array()

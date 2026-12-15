@@ -1,0 +1,10 @@
+{
+  "descripcion": "Cerrar sin perder la revisión (D148): La Esperanza abre con el rescate de una ventana que observó PZ-001 y se cerró sin guardar; Recuperar trae la observación, Ctrl Z la deshace, Ctrl Y la rehace y Ctrl S guarda (la barra dice «Guardado»).",
+  "proyecto": "demo",
+  "rescate": [["objeto", "observar", "--codigo", "PZ-001", "--texto", "Tapa rota: reponer"]],
+  "escena": "iso",
+  "guion": "demos/rescate.guion.json",
+  "opciones": [],
+  "duracion_s": 10,
+  "tamano": "1280x800"
+}

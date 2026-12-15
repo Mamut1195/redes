@@ -1,0 +1,11 @@
+
+== Mutacion: guardado-panico - un pánico del escritor tumba la ventana en vez de ser E_INTERNO (C5, CA-13, FIA-06)
+   Detectada por ca13
+
+== Mutacion: guardado-panico - el E_INTERNO del pánico pierde su texto (C5, CA-13, FIA-06)
+   Detectada por ca13_a_panicking_writer_ends_the_save_with_e_interno
+
+== Mutacion: guardado-panico - un guardado fallido no dice que los cambios siguen ni qué hacer (C5, CA-13)
+   Detectada por ca13_a_panicking_save_is_an_error_and_the_window_stays
+
+Todas las mutaciones fueron detectadas.

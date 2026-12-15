@@ -1,0 +1,14 @@
+
+== Mutacion: rescate-cierre - cerrar con cambios sin guardar no escribe el rescate (C5, CA-01, D148)
+   Detectada por ca01_closing_with_changes_leaves_the_rescue_beside_the_redes
+
+== Mutacion: rescate-cierre - cerrar sin cambios escribe un rescate (C5, CA-02, D148)
+   Detectada por ca02_closing_clean_or_without_a_file_writes_no_rescue
+
+== Mutacion: rescate-cierre - cerrar no espera el guardado en curso antes de decidir el rescate (C5, CA-03, D148)
+   Detectada por ca03_a_save_in_flight_decides_the_rescue
+
+== Mutacion: rescate-cierre - el rescate anota la revisión de la ventana y no la del .redes del que partió (C5, CA-01, D148)
+   Detectada por ca01_closing_with_changes_leaves_the_rescue_beside_the_redes
+
+Todas las mutaciones fueron detectadas.

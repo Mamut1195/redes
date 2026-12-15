@@ -75,7 +75,9 @@ Dentro del visor:
 | Leer su ficha | Panel derecho (**Inspector**) |
 | Aprobar / observar / reabrir | Botones del inspector, o cinta → **Revisión** → **Objeto** (**Aprobar**, **Observar**, **Reabrir**), que hacen lo mismo sobre lo seleccionado; sin selección, la cinta lo dice y no cambia nada (F18-14) |
 | Deshacer / rehacer | Cinta → **Proyecto** → **Archivo**: **Deshacer** y **Rehacer**, 20 pasos: observar, cerrar una observación, aprobar, el modelo asignado, la superficie de referencia y cada ajuste del aspecto del terreno. Cada cambio es un comando del proyecto, el mismo que escribe la CLI, y queda en el journal; deshacer devuelve también el journal (D46 P7, F15-14c) |
-| Guardar la revisión | Cinta → **Proyecto** → **Archivo** → **Guardar** (aparece `Guardar *` si hay cambios). Se guarda en segundo plano: mientras escribe, el botón dice «Guardando…» y la barra «guardando…», y la ventana sigue respondiendo. Lo que se edite mientras tanto queda como «cambios sin guardar»; cerrar la ventana espera a que termine |
+| Guardar la revisión | Cinta → **Proyecto** → **Archivo** → **Guardar** (aparece `Guardar *` si hay cambios). Se guarda en segundo plano: mientras escribe, el botón dice «Guardando…» y la barra «guardando…», y la ventana sigue respondiendo. Lo que se edite mientras tanto queda como «cambios sin guardar»; cerrar la ventana espera a que termine. La app retiene el `.redes` solo mientras escribe: si otro proceso (una orden de la CLI, otro agente) lo guardó después de que la ventana lo abriera o lo guardara, el guardado se rechaza sin escribir nada y la barra dice «El .redes cambió en disco (revisión R; esta ventana abrió la B): no se guardó nada; sus cambios siguen en la ventana»; la ventana sigue con «cambios sin guardar» (D147) y, si se cierra, esos cambios quedan en el rescate (abajo). `Ctrl S` hace lo mismo que el botón, con sus avisos; sin archivo, el mismo aviso. Un fallo interno del guardado (`E_INTERNO`) se dice en la barra y la ventana sigue viva con sus cambios: se vuelve a guardar (D148) |
+| Deshacer y rehacer con el teclado | `Ctrl Z` deshace y `Ctrl Y` rehace, lo mismo que los botones de la cinta y con sus avisos («Nada que deshacer»). Con el foco en un campo de texto (el de la observación), las teclas son del campo y no tocan el proyecto (D148) |
+| Cerrar sin guardar: el rescate | Al cerrar o salir con «cambios sin guardar» (también si el último guardado falló), la app espera los guardados en curso y escribe junto al `.redes` el archivo de rescate `<nombre del .redes>.rescate` (de `la-esperanza.redes`, `la-esperanza.redes.rescate`; esquema `redes.rescate/1`: la revisión de la que partió la ventana y el proyecto completo). Nunca escribe el `.redes` y no se autoguarda nada mientras se revisa. Sin cambios, o en la demostración sin archivo, no escribe nada. Al abrir, si el rescate partió de la revisión que el `.redes` tiene en disco, la app pregunta antes de dejar revisar: **Recuperar** pone esos cambios en la ventana, todavía sin guardar (el rescate se borra al guardar bien); **Descartar** lo borra y abre el `.redes` como está. Si alguien guardó el `.redes` después, el rescate no se carga: **Conservar** lo deja en disco (el próximo cierre con cambios lo reemplaza) y **Descartar** lo borra. Uno que no se puede leer se dice en la barra con su ubicación y se deja. Mientras exista un rescate, guardar el `.redes` (app o CLI) no borra los archivos de terreno u ortofoto que cita; la CLI nunca lo lee ni lo borra. Límite: si escribir el rescate falla al cerrar (disco lleno, carpeta de solo lectura), Rune no deja avisar; no queda un rescate a medias y el `.redes` no se toca (D148) |
 
 ### Vista GPU, pintor y tarjeta gráfica (F21-11)
 
@@ -270,7 +272,7 @@ Desde F18-14 (D84) la ventana sigue el rediseño aprobado (`out/rediseno/princip
 | | Tema | Oscuro, Claro |
 | | Rendimiento | **Detalle … ⌄**: adaptador, detalle automático / bajo / medio / alto, piezas |
 | **Terreno** | Superficies ⌄, Luz (Sombreado y ⌄ azimut y altura), Rampa (⌄ rampa, cotas y opacidad), Ortofoto, Curvas, Densidad, Suavizado (No / Sí y, encendidos, su ⌄), Obras visibles (alcance y ⌄ estilo y margen) | los controles de §3 |
-| **Proyecto** | Archivo | Guardar, Deshacer, Rehacer |
+| **Proyecto** | Archivo | Guardar (`Ctrl S`), Deshacer (`Ctrl Z`), Rehacer (`Ctrl Y`) |
 | | Entrega | Reimportar… (y Reimportar aceptando bajas si se negó por bajas) |
 | | Acta | Acta HTML, Acta CSV |
 | | Exportar | DXF, GeoJSON, glTF, Cantidades CSV, Planta DXF, Perfiles DXF |
@@ -426,6 +428,27 @@ salen de ella, así que no pueden diferir. Un archivo que no se puede leer o esc
 `E_IO_NOT_FOUND` si no existe, `E_IO_PERMISSION` si el sistema niega el permiso (en Windows, también
 al leer una carpeta como si fuera un archivo) y `E_IO_FALLO` en otro caso (disco lleno, ruta
 inválida, archivo en uso); los tres salen con 7.
+
+**Un solo escritor por `.redes`** (D147, C4). Toda orden que abre un proyecto lo retiene desde antes
+de abrirlo hasta después de guardar (o de decidir que no guarda), así que dos órdenes lanzadas a la
+vez sobre el mismo `.redes` se siguen una a otra y ninguna pierde lo que guardó la otra; con
+`--dry-run` no se retiene (no se escribe). La que llega mientras otra trabaja espera sin imprimir
+nada distinto de su sobre final; si el mismo dueño retiene el `.redes` más de 10 s (una orden larga:
+`hornear`, `exportar blender`, una topografía grande), termina con `E_IO_BLOQUEADO` (salida 7),
+nombra el archivo de cerrojo y pide volver a correr la orden. El cerrojo es del sistema operativo:
+si el proceso que lo tenía muere, el siguiente lo toma al instante. Junto al `.redes` quedan
+`<x>.redes.cerrojo` (vacío, no se borra) y, mientras alguien lo retiene, `<x>.redes.cerrojo-dueno`
+(solo el número de proceso y un contador, sin nombre de usuario: D2); en un repositorio git conviene ignorarlos (`*.redes.cerrojo`, `*.redes.cerrojo-dueno`). Al guardar, si el `.redes` en disco ya no es la revisión que se
+abrió, se rechaza con `E_PROJ_CAMBIO_EN_DISCO` (salida 5) y no se escribe ningún archivo; la pista
+dice que se vuelva a correr la orden, que abrirá la revisión vigente.
+Si el cerrojo no se puede tomar (una carpeta de solo lectura, una ruta de red sin bloqueos), solo
+corre sin él una orden que no escribe nada: `validar`, `proyecto info`, `objeto lista`,
+`superficie listar`, y `cantidades`, `perfil` y `acta` sin archivo de salida; responde con el
+aviso `W_SIN_CERROJO` y el motivo. Una que guardaría el proyecto o escribiría un archivo (`vista`,
+`exportar`, `biblioteca hornear`, `cantidades --csv`, `perfil`/`acta --salida`), aunque sea en otra
+carpeta, falla con ese error antes de escribir nada (C4-R3). Un `.redes` retenido por otro no
+cuenta: se espera como arriba. Con `-p` a un
+proyecto que no existe sale `E_IO_NOT_FOUND` sin crear ninguna carpeta ni cerrojo (C4-R1).
 
 `redes esquema` también lista cada orden que corre (`comandos`, con sus `argumentos`: nombre,
 requerido y ayuda), las opciones globales (`opciones_globales`) y todos los avisos `W_*`, que salen
@@ -1387,6 +1410,20 @@ tiene; `data.terreno` dice cuántas caras o triángulos salieron. Un TIN de mill
 da un archivo de cientos de MB. Sin terreno en el proyecto, o con otra red, `E_ARG_INVALID` sin
 escribir nada. El GeoJSON lleva un elemento por línea, sin sangría.
 
+**Propiedades del GeoJSON** (D146). Cada elemento lleva `codigo`, `familia`, `subtipo`, `estado`,
+`nota` y las cotas y longitudes de siempre (`cota_solera`, `diametro_mm`, `longitud_m`…). Los
+atributos de la familia salen así:
+
+- **numéricos** (entero o decimal) cuya familia declara unidad: `{ "valor": <número>, "unidad":
+  "<símbolo>" }`, con el valor guardado y el símbolo del esquema de la familia (`redes esquema
+  --familia X`), sin convertir: el `diametro` de un tanque sale `{"valor": 12000, "unidad": "mm"}`
+  y el de un filtro `{"valor": 3, "unidad": "m"}`;
+- **numéricos sin unidad** declarada (conteos, coeficientes): el número a secas (`"numero_valvulas": 2`);
+- **texto y booleanos**: como texto, igual que en el DXF (`"material": "Hormigón"`, `"llave_muestreo": "true"`).
+
+Cada `dato` de origen sale como `{ "valor", "unidad", "fuente" }`. Un SIG que lee el archivo no
+tiene que adivinar si un `diametro` está en mm o en m.
+
 El DXF es el que se abre en AutoCAD/Civil 3D/BricsCAD para el **detallado y el DWG final**
 (R12 ASCII, `$INSUNITS = 6` metros, `$DWGCODEPAGE = ANSI_1252`, extensión declarada para que
 «Zoom extensión» encuadre la red):
@@ -1579,6 +1616,12 @@ redes -p cadena.redes exportar ifc --salida out\cadena.ifc [--ifcopenshell <carp
   `resumen.sin_etapa` los que no tienen. En Bonsai el cronograma (`IfcWorkSchedule`, tareas,
   fechas) se arma a mano seleccionando el grupo y asignando sus objetos a la tarea: Redes no
   planifica ni deduce etapas, y un objeto sin etapa no está en ningún grupo.
+- **Etapa ilegible (D146).** La etapa se lee si es texto o un entero (un `3.0` cuenta como `3`).
+  Un objeto cuya `etapa` es otra cosa (un decimal con fracción como `3.5`, un booleano) se exporta
+  igual, fuera de todo grupo de etapa, sin redondear ni adivinar: el sobre lleva un aviso
+  `W_IFC_ETAPA_ILEGIBLE` por objeto (código y valor leído, con la pista de pedir la etapa como texto
+  o entero al proyectista), `resumen.etapa_ilegible` los lista (`clase`, `codigo`, `valor`) y cuentan
+  en `resumen.sin_etapa`. También con `--dry-run`. Una etapa vacía o en blanco es «sin etapa», sin aviso.
 - Sin Blender: `E_BLENDER_NO_ENCONTRADO`. Sin IfcOpenShell en su Python:
   `E_IFCOPENSHELL_NO_ENCONTRADO`. En los dos casos no se escribe nada. Si el guion falla:
   `E_HORNEADO_FALLIDO` y el `.ifc` anterior queda. Un CRS que no se lee: `E_CRS` (no se supone).
@@ -1650,6 +1693,8 @@ redes biblioteca hornear --receta tools\blender\build_manhole.receta.json --para
 - Blender se busca en `--blender`, `$REDES_BLENDER`, la instalación estándar y el `PATH`. Si todo
   está en la caché no hace falta; si falta alguna pieza y no hay Blender: `E_BLENDER_NO_ENCONTRADO`,
   sin tocar nada. El visor nunca necesita Blender.
+- Con `-p`, `--carpeta` (aquí y en `biblioteca aplicar`) debe quedar dentro de la carpeta del
+  proyecto, escrita relativa o absoluta: el `.redes` la cita relativa; fuera, `E_PROJ_RUTA_FUERA`.
 - Un objeto sin todos los datos de la receta **no se hornea ni se rellena**: sale en `sin_hornear`
   con `faltan`, avisa `W_PARAMETRO_FALTANTE` y se sigue viendo la pieza de respaldo.
 - La clave de la caché cambia si cambia la receta, el conductor `redes_bake.py` o un parámetro;
@@ -1774,7 +1819,14 @@ Todo se mide **en la cuadrícula del CRS del proyecto**, sin factor de escala ni
 totales se dan por medida (3D y planta nunca se suman). **Peso (D26, F15-11b):** solo si el objeto
 trae el dato `densidad` (t/m³ o kg/m³, con fuente) además de su volumen; la fila dice «volumen ×
 densidad declarada (fuente)». Los objetos con volumen y sin densidad salen en `sin_peso` con el
-motivo: Redes no tiene tabla de densidades. El CSV lleva
+motivo: Redes no tiene tabla de densidades. **Volumen y área (auditoría ING-02):** se suman por
+familia y fuente solo los datos `volumen_m3` en m³ y `area_m2` en m² con su fuente; la fila nombra
+esa fuente. Uno en otra unidad (litros, por ejemplo) no se convierte ni se pesa: sale en
+`medidas_ilegibles` con `cantidad` «—» y el motivo, ni se compara con el volumen de su pieza en
+`discrepancias` (ING-08). Con `--grupo volumen` o `--grupo area` salen las filas y las medidas
+ilegibles de las dos, como van juntas (ING-10). Una fila que no suma todos los objetos de su
+familia lo dice en la `clave` («saneamiento.pozo · 1 de 6 objetos», ING-05): una suma parcial no
+pasa por el total de la familia. El CSV lleva
 `grupo;clave;unidad;cantidad;medida;cantidad_planta;fuente`. **Peso del despiece (F15-11c, D51):**
 una fila en m³ se pesa con la `densidad` del catálogo del fabricante (`redes.catalogo/1`, campo
 opcional `{valor, unidad, referencia}`) si la pieza se horneó con ese catálogo y el componente es de
@@ -2082,6 +2134,8 @@ descarta con su motivo. Sin planta no hay 3D.
 | Un accesorio, válvula, planta, cámara, arqueta o tanque sale como un disco gris plano | Sin DN propio ni común a sus tramos, codo sin ángulo ni dos tramos, accesorio sin `cota_eje`, ni tramos con cotas, ni solera, o sin `largo` × `ancho` (ni `diametro_interior` o `diametro` en tanques y cámaras) (D36, D45); el inspector dice cuál en «dibujo: …» | Declarar `diametro_nominal` (y `angulo` del codo, la desviación), la `cota_eje` o las medidas en planta |
 | Un nodo aparece en `detalle_descartes` «sin ninguna cota» | No trae solera, tapa ni terreno, y no hay TIN en su planta | Darle al menos una cota en el plan |
 | La app va lenta al girar | Compilada en debug | `cargo build --release` y usar `--release` |
+| «E_IO_BLOQUEADO» nombrando un `.redes.cerrojo` | Otra orden de `redes` (o el Guardar de la app) retiene ese `.redes` más de 10 s: una orden larga como `hornear` | Esperar a que termine y volver a correr la orden |
+| «E_PROJ_CAMBIO_EN_DISCO» al guardar | Otro proceso guardó el `.redes` después de que se abriera | En la CLI, volver a correr la orden; en la app, los cambios siguen en la ventana y cada Guardar vuelve a rechazarse; al cerrar quedan en el rescate, que al abrir de nuevo se ofrece como de otra revisión (Conservar o Descartar). No hay «guardar de todos modos» ni fusión: se rehacen sobre el `.redes` vigente |
 | «E_FMT_NOT_REDES» al importar un DXF | El DXF no lo exportó Redes (no trae la capa `REDES_INFO`) | Adaptarlo con la skill de ingesta e `importar plan` |
 
 ---

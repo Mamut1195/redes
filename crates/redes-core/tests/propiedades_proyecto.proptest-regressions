@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 52bf5288e0af7840c6a9780d96f4bf735a9f46aa1639587b4efa47970c54f09d # shrinks to edit = Edit { origin: (166000.0, 0.0), node: Index(26892477414), node_at: (471504.9679, 2006116.2897), invert: 562.6628, link: Index(11517959811433375068), vertex: (559549.9521, 2659591.3922, 5419.6297), node_data: [("z_a_", Dato { valor: 670754366.014451, unidad: "E ²·/%", fuente: "y8DP8íJFfáy" })], link_data: [("l_tq_bl", Dato { valor: -402878506.237328, unidad: "% 8U%", fuente: "" })] }

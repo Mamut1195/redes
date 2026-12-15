@@ -1,0 +1,85 @@
+# Evidencia de configurar, paso 4 (2026-12-14). Máquina de Jonnathan, CARGO_BUILD_JOBS=2, target/ compartido.
+
+## check rápido, cambio solo de docs y herramientas (Windows PowerShell 5.1)
+### primera vez (compila las guardias y la CLI para canal)
+      2 s  formato
+     10 s  documentos (agents, huerfanos, mediciones)
+      0 s  registro de hallazgos
+    112 s  guardias de arquitectura
+check: VERDE en 2.1 min
+
+### en caliente (sin compilar)
+      2 s  formato
+     11 s  documentos (agents, huerfanos, mediciones)
+      0 s  registro de hallazgos
+      4 s  guardias de arquitectura
+check: VERDE en 0.3 min
+
+## check rápido, comentario temporal en crates/redes-core/src/geom.rs (prueba los tres crates)
+      2 s  formato
+     23 s  documentos (agents, huerfanos, mediciones)
+      0 s  registro de hallazgos
+     22 s  clippy (redes-core, redes-cli, redes-app)
+    531 s  pruebas (redes-core, redes-cli, redes-app)
+check: VERDE en 9.6 min
+EXIT 0
+
+### primer intento: falló una prueba de rendimiento con presupuesto de tiempo; sola pasa (23 s)
+test el_terreno_de_1m_cabe_en_el_presupuesto ... FAILED
+terreno 1M (depuración): TerrainFigures { tin_ms: 24748.6, z_at_us: 3.8, profile_ms: 9.4, display_ms: 5558.1, painter_ms: 375.8, tiles_ms: 8113.6, gpu_mb: 48.6 }
+terreno 1M (depuración): pintor 375.8 ms (presupuesto 250 ms); teselas de GPU 8113.6 ms (presupuesto 6000 ms)
+check: FALLÓ el paso «pruebas (redes-core, redes-cli, redes-app)»: salió con 101
+check: 9.1 min hasta el fallo
+EXIT 1
+
+## check -Completo (pwsh; target/release no existía: release desde cero)
+  18 aviso(s) distintos en crates/, 0 error(es)
+      2 s  formato
+     12 s  documentos (agents, huerfanos, mediciones)
+      0 s  registro de hallazgos
+      1 s  clippy (tres crates, línea base de clippy::all)
+     18 s  clippy del núcleo sin demos
+    499 s  pruebas (workspace)
+    865 s  release
+      0 s  capa oficial (estricta)
+    394 s  banco (20k tramos, release)
+check -Completo: VERDE en 29.9 min
+EXIT 0
+
+## violaciones sembradas (cargo test de cada guardia con la violación; archivo restaurado después)
+===== fachada-unica (crates/redes-cli/src/svg.rs) -> cargo test -p redes-core --test facade_only -> salida 101
+test the_cli_and_the_app_import_only_from_the_facade ... FAILED
+thread 'the_cli_and_the_app_import_only_from_the_facade' (38612) panicked at crates\redes-core\tests\facade_only.rs:119:5:
+===== claves-de-familia-en-tabla (crates/redes-cli/src/svg.rs) -> cargo test -p redes-core --test family_keys -> salida 101
+test a_family_key_is_written_only_in_the_family_table ... FAILED
+thread 'a_family_key_is_written_only_in_the_family_table' (27260) panicked at crates\redes-core\tests\family_keys.rs:97:5:
+<repo>\crates\redes-cli/src\svg.rs:66: saneamiento.pozo
+===== function_length (crates/redes-cli/src/svg.rs) -> cargo test -p redes-core --test function_length -> salida 101
+test no_function_exceeds_the_limit ... FAILED
+thread 'no_function_exceeds_the_limit' (51588) panicked at crates\redes-core\tests\function_length.rs:290:5:
+    redes-cli/src/svg.rs: seeded_long_function (153 lines),
+===== canal-unico-de-cambios (crates/redes-cli/src/main.rs) -> cargo test -p redes-cli --test canal -> salida 101
+test the_cli_writes_a_project_in_one_place ... FAILED
+thread 'the_cli_writes_a_project_in_one_place' (28768) panicked at crates\redes-cli\tests\canal.rs:172:5:
+  left: 2
+ right: 1
+===== capas-sin-ciclos (crates/redes-core/src/geom.rs) -> cargo test -p redes-core --test module_layers -> salida 0
+===== io-por-puertos (crates/redes-core/src/geom.rs) -> cargo test -p redes-core --test io_ports -> salida 0
+# capas-sin-ciclos e io-por-puertos: la siembra de arriba cayó tras el #[cfg(test)] mod final de geom.rs y pasó (hueco de las guardias). Repetida antes de la primera función:
+===== capas-sin-ciclos (crates/redes-core/src/geom.rs) -> cargo test -p redes-core --test module_layers -> salida 101
+test modules_form_no_cycle_besides_the_known_upward_edges ... FAILED
+test the_bottom_layer_names_only_what_it_is_allowed_to ... FAILED
+thread 'modules_form_no_cycle_besides_the_known_upward_edges' (42464) panicked at crates\redes-core\tests\module_layers.rs:269:9:
+thread 'the_bottom_layer_names_only_what_it_is_allowed_to' (38236) panicked at crates\redes-core\tests\module_layers.rs:231:9:
+===== io-por-puertos (crates/redes-core/src/geom.rs) -> cargo test -p redes-core --test io_ports -> salida 101
+test only_the_disk_adapters_name_std_fs ... FAILED
+thread 'only_the_disk_adapters_name_std_fs' (13016) panicked at crates\redes-core\tests\io_ports.rs:81:5:
+
+## clippy::all por carpeta (avisos distintos; la línea base cuenta solo crates/)
+   3  crates/redes-app
+   3  crates/redes-cli
+  12  crates/redes-core
+  13  vendor/rune/crates/rune
+   1  vendor/rune/vendor/parley_engine
+   4  vendor/rune/vendor/tiny-skia-path
+   1  vendor/rune/vendor/wgpu-hal

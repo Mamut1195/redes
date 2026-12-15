@@ -29,6 +29,13 @@ pub(super) fn apply(
     comando: Comando,
     fuentes: &dyn Fuentes,
 ) -> Result<Efecto, RedesError> {
+    // The project records the library it names; one it would refuse to open with is never
+    // recorded (audit SEG-02).
+    if let Comando::AsignarModelo { biblioteca, .. }
+    | Comando::AsignarPiezasHorneadas { biblioteca, .. } = &comando
+    {
+        crate::storage::confined("biblioteca", biblioteca)?;
+    }
     match comando {
         Comando::AsignarModelo {
             modelo,

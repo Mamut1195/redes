@@ -1,0 +1,26 @@
+
+== Mutacion: rescate-nucleo - guardar el .redes borra el terreno que cita un rescate vivo (C5, CA-08, D148)
+   Detectada por a_save_keeps_the_terrain_a_live_rescue_cites
+
+== Mutacion: rescate-nucleo - una orden de la CLI borra el terreno que cita un rescate vivo (C5, CA-08, D148)
+   Detectada por ca08_a_cli_save_keeps_the_terrain_a_rescue_cites
+
+== Mutacion: rescate-nucleo - guardar junto a un rescate ilegible poda los archivos que podría citar (C5, CA-08, D148)
+   Detectada por a_save_beside_an_unreadable_rescue_removes_nothing
+
+== Mutacion: rescate-nucleo - guardar el .redes borra la ortofoto que cita un rescate vivo (C5, CA-08, D148)
+   Detectada por a_save_keeps_the_orthophoto_a_live_rescue_cites
+
+== Mutacion: rescate-nucleo - el rescate termina en .redes y se abriría como proyecto (C5, D148)
+   Detectada por the_rescue_is_named_after_the_whole_redes_file_name
+
+== Mutacion: rescate-nucleo - un rescate de otro esquema se lee como redes.rescate/1 (C5, SEG, D148)
+   Detectada por a_damaged_rescue_is_refused_with_its_code
+
+== Mutacion: rescate-nucleo - un rescate con un proyecto de otra versión da E_FMT_PARSE y no E_PROJ_SCHEMA (C5, SEG, D148)
+   Detectada por a_damaged_rescue_is_refused_with_its_code
+
+== Mutacion: rescate-nucleo - el proyecto del rescate no se valida como un .redes al leerlo (C5, SEG, D148)
+   Detectada por a_damaged_rescue_is_refused_with_its_code
+
+Todas las mutaciones fueron detectadas.

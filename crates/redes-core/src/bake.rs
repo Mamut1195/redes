@@ -440,6 +440,12 @@ impl LoadedRecipe {
         if !problems.is_empty() {
             return Err(redes_err!(RecipeInvalid, "{}", problems.join("; ")));
         }
+        if let Some(module) = recipe.modules.iter().find(|m| !is_module_file_name(m)) {
+            return Err(redes_err!(
+                RecipeInvalid,
+                "módulo «{module}»: un módulo es un archivo .py junto a la receta, sin carpetas ni rutas"
+            ));
+        }
         let dir = contract.parent().unwrap_or(Path::new("."));
         let script = dir.join(format!("{name}.py"));
         let module_bytes = recipe
@@ -984,6 +990,15 @@ fn unit_mismatch(
     }
 }
 
+/// A recipe module is one Python file beside the recipe (audit SEG-05): it is read from there and
+/// written into the bake folder by its name, so a folder, a path or another kind of file never is.
+fn is_module_file_name(name: &str) -> bool {
+    crate::storage::stays_inside(name).is_ok()
+        && !name.contains(['/', '\\'])
+        && name.len() > ".py".len()
+        && name.ends_with(".py")
+}
+
 /// An optional attribute falls back only to a shape or to no value, and its origin must reach the
 /// viewer: a recipe with one needs exactly one `origenes` parameter.
 fn optional_attribute_problems(params: &BTreeMap<String, ParamSource>) -> Vec<String> {
@@ -1246,7 +1261,9 @@ fn attribute(
     match value {
         Value::Num(v) if v.is_finite() => Some(Json::from(*v)),
         Value::Num(_) => None,
-        Value::Int(v) => Some(Json::from(*v)),
+        // A whole number keys like the same number written `2.0`: a `.redes` read every number as
+        // `f64` before D145, and the versioned pilots carry those keys.
+        Value::Int(v) => Some(Json::from(*v as f64)),
         Value::Bool(v) => Some(Json::from(*v)),
         Value::Text(v) if v.trim().is_empty() => None,
         Value::Text(v) => Some(Json::from(v.clone())),
@@ -2214,6 +2231,23 @@ mod tests {
             bake_key(&r.driver_bytes, &script, &set),
             bake_key(&r.driver_bytes, &crlf, &set)
         );
+    }
+
+    /// D145: a whole attribute (`"diametro_tapa":600`) opens as `Int`; it keys like the `600.0`
+    /// that every `.redes` read before, so the versioned pilots keep their keys.
+    #[test]
+    fn a_whole_attribute_keys_like_the_same_number_written_as_a_decimal() {
+        let r = repo_recipe();
+        let mut whole = manhole();
+        whole.attrs.insert("diametro_tapa".into(), Value::Int(600));
+        let mut decimal = manhole();
+        decimal
+            .attrs
+            .insert("diametro_tapa".into(), Value::Num(600.0));
+        let whole_set = r.recipe.params_for_node(&demo(), &whole).unwrap();
+        let decimal_set = r.recipe.params_for_node(&demo(), &decimal).unwrap();
+        assert_eq!(whole_set["cover_diameter_mm"], Json::from(600.0));
+        assert_eq!(r.key(&whole_set), r.key(&decimal_set));
     }
 
     #[test]

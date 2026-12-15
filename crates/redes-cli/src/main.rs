@@ -651,10 +651,19 @@ fn run(cli: Cli, t0: Instant) -> i32 {
         return emit(answer.timed(t0), pretty, quiet);
     }
     let cmd_name = command_id(&cli.cmd).to_string();
-    let (mut p, path) = match open_project(&cli) {
+    // Held from before the opening to after the save (or the decision not to save): no other
+    // writer gets in between (D147). Dropped when `run` returns.
+    let (mut p, path, held) = match open_project(&cli, dry) {
         Ok(v) => v,
         Err(env) => return emit(env.within(elapsed(t0)), pretty, quiet),
     };
+    // Without the lock only a command that writes no file runs: a bake, an export or a view would
+    // write beside the `.redes` unheld, and a bake would prune pieces another process cites (D147).
+    if let Hold::Refused(why) = &held
+        && writes_files_while_running(&cli.cmd)
+    {
+        return emit(refused_without_lock(&cmd_name, why), pretty, quiet);
+    }
 
     // With --dry-run every command works on a copy, so the opened project, the one the envelope
     // names and the one saved, stays as the file is (F15-14b, D50).
@@ -666,22 +675,85 @@ fn run(cli: Cli, t0: Instant) -> i32 {
     } else {
         &mut p
     };
-    let mut env = match run_on_project(cli.cmd, work, &path, dry) {
-        Answer::Report(env) => env,
+    let (mut env, prune) = match run_on_project(cli.cmd, work, &path, dry) {
+        Answer::Report(env) => (env, None),
+        Answer::ReportThenPrune(env, prune) => (env, Some(prune)),
         Answer::AsIs(env) => return emit(env, pretty, quiet),
     };
     env.command = cmd_name;
     env = env.with_project(&p, &path.display().to_string());
 
     // Whoever changes the project commits, and a commit moves the revision: that, not a list of
-    // command names, says what is written (F15-14b, D50).
+    // command names, says what is written (F15-14b, D50). Without the lock it is not written.
+    let saves = env.ok && p.revision != revision_on_disk;
+    if let Hold::Refused(why) = &held {
+        if saves {
+            return emit(refused_without_lock(&env.command, why), pretty, quiet);
+        }
+        env.warnings.push(without_lock_warning(why));
+    }
+    if saves
+        && let Hold::Taken(held) = &held
+        && let Some(failed) = save(
+            &p,
+            SaveTo::Opened {
+                held,
+                revision: revision_on_disk,
+            },
+            &env.command,
+        )
+    {
+        return emit(failed, pretty, quiet);
+    }
+    // Only now that the `.redes` on disk is `p`, and still held: a piece it cites stays (D147).
     if env.ok
-        && p.revision != revision_on_disk
-        && let Some(failed) = save(&p, &path, &env.command)
+        && let Hold::Taken(_) = &held
+        && let Some(prune) = prune
+        && let Some(failed) = hornear::prune(&prune, &p, &env.command)
     {
         return emit(failed, pretty, quiet);
     }
     emit(env.within(elapsed(t0)), pretty, quiet)
+}
+
+/// `W_SIN_CERROJO`: a command that did not save ran without the `.redes`'s lock, and why.
+fn without_lock_warning(why: &RedesError) -> Diagnostic {
+    Diagnostic::new(
+        "W_SIN_CERROJO",
+        Severity::Warning,
+        format!("la orden leyó el proyecto sin su cerrojo, que no se pudo tomar: {why}"),
+    )
+    .hint(WITHOUT_LOCK_HINT)
+}
+
+/// A command that would write without the `.redes`'s lock: it fails with why the lock could not
+/// be taken, having written nothing.
+fn refused_without_lock(command: &str, why: &RedesError) -> Envelope {
+    Envelope::from_error(command, why, WITHOUT_LOCK_HINT)
+}
+
+const WITHOUT_LOCK_HINT: &str = "Sin el cerrojo solo corre una orden que no escribe nada (validar, proyecto info, objeto lista, superficie listar; cantidades, perfil y acta sin archivo de salida). Una que guarde el proyecto o escriba un archivo (vista, exportar, biblioteca hornear, --csv, --salida) falla con este error sin escribir nada: córrala con el proyecto en una carpeta donde se pueda escribir.";
+
+/// Whether `cmd` writes a file of its own while it runs, besides the `.redes` that `run` saves:
+/// a bake's pieces and manifest, an export, a view, a CSV. Without the `.redes`'s lock such a
+/// command does not run (C4-R3). Every command is named: a new one says what it writes.
+fn writes_files_while_running(cmd: &Cmd) -> bool {
+    match cmd {
+        Cmd::Cantidades(args) => args.writes_csv(),
+        Cmd::Perfil(args) => args.salida.is_some(),
+        Cmd::Acta(args) => args.salida.is_some(),
+        Cmd::Vista(_) | Cmd::Exportar { .. } => true,
+        Cmd::Biblioteca { cmd } => !matches!(cmd, BibliotecaCmd::Aplicar { .. }),
+        Cmd::Proyecto { cmd } => !matches!(cmd, ProyectoCmd::Info | ProyectoCmd::Aprobar),
+        // They change the project only through the channel, and `run` alone saves it; an
+        // import's terrain or orthophoto files are written by that save (D50).
+        Cmd::Validar(_)
+        | Cmd::Aplicar(_)
+        | Cmd::Objeto { .. }
+        | Cmd::Importar { .. }
+        | Cmd::Superficie { .. } => false,
+        Cmd::Esquema { .. } | Cmd::Capacidades | Cmd::Ficha { .. } => false,
+    }
 }
 
 /// What a command answers before `run` emits it.
@@ -689,6 +761,9 @@ enum Answer {
     /// The report: `run` times it and, on an opened project, names the project and saves it if
     /// the revision moved.
     Report(Envelope),
+    /// The report of a bake: after the save, `run` prunes the recipe's pieces the saved `.redes`
+    /// no longer cites.
+    ReportThenPrune(Envelope, Box<hornear::Prune>),
     /// Goes out as it is, untimed and unsaved: a write that failed, or the echo of a dry run.
     AsIs(Envelope),
 }
@@ -696,7 +771,7 @@ enum Answer {
 impl Answer {
     fn timed(self, t0: Instant) -> Envelope {
         match self {
-            Answer::Report(env) => env.within(elapsed(t0)),
+            Answer::Report(env) | Answer::ReportThenPrune(env, _) => env.within(elapsed(t0)),
             Answer::AsIs(env) => env,
         }
     }
@@ -792,7 +867,7 @@ fn run_on_project(cmd: Cmd, p: &mut Project, path: &Path, dry: bool) -> Answer {
         ),
         Cmd::Biblioteca {
             cmd: BibliotecaCmd::Hornear(args),
-        } => hornear::from_project(p, path, &args, dry),
+        } => return hornear::from_project(p, path, &args, dry),
         Cmd::Proyecto {
             cmd: ProyectoCmd::Info,
         } => project_info(p, path),
@@ -839,10 +914,34 @@ fn approve_project(p: &mut Project, dry: bool) -> Envelope {
     }
 }
 
+/// Where [`save`] writes.
+enum SaveTo<'a> {
+    /// The project `run` opened, held since before the opening, at the revision it opened.
+    Opened {
+        held: &'a api::ProyectoRetenido,
+        revision: u64,
+    },
+    /// A project a command creates: held for the write, with no revision to compare.
+    New(&'a Path),
+}
+
 /// The only place the CLI writes a project (F15-14b, D50): the end of `run` for an opened one, and
-/// the commands that create one.
-fn save(p: &Project, path: &Path, command: &str) -> Option<Envelope> {
-    redes_core::api::guardar(p, path)
+/// the commands that create one. Always under the `.redes`'s lock, and an opened one only if the
+/// `.redes` on disk is still the revision it opened (D147).
+fn save(p: &Project, to: SaveTo<'_>, command: &str) -> Option<Envelope> {
+    let storage = api::DiskStorage;
+    let created;
+    let (held, base) = match to {
+        SaveTo::Opened { held, revision } => (held, Some(revision)),
+        SaveTo::New(path) => match api::retener_proyecto(&storage, path) {
+            Ok(hold) => {
+                created = hold;
+                (&created, None)
+            }
+            Err(e) => return Some(io_error(command, &e)),
+        },
+    };
+    api::guardar_retenido(&storage, held, p, base)
         .err()
         .map(|e| io_error(command, &e))
 }
@@ -867,13 +966,7 @@ fn biblioteca_importar(
         Ok(b) => b,
         Err(e) => return io_error("biblioteca.importar", &RedesError::io_at(glb, &e)),
     };
-    let color = redes_core::api::biblioteca::color_sugerido(familia);
-    let (norm, info) = match redes_core::api::biblioteca::normalizar_glb(&bytes, escala, color) {
-        Ok(v) => v,
-        Err(e) => return io_error("biblioteca.importar", &redes_err!(GlbInvalid, "{e}")),
-    };
     let user_breakdown = check_user_breakdown(glb, &bytes, escala);
-
     let dir = carpeta
         .map(|c| c.to_path_buf())
         .unwrap_or_else(|| PathBuf::from("."));
@@ -881,54 +974,24 @@ fn biblioteca_importar(
         let base = glb.file_stem().and_then(|s| s.to_str()).unwrap_or("pieza");
         slug(base)
     });
-    let destino_dir = dir.join("biblioteca");
-    if let Err(e) = std::fs::create_dir_all(&destino_dir) {
-        return io_error("biblioteca.importar", &RedesError::io_at(&destino_dir, &e));
-    }
-    let archivo = destino_dir.join(format!("{id}.glb"));
-    if let Err(e) = std::fs::write(&archivo, &norm) {
-        return io_error("biblioteca.importar", &RedesError::io_at(&archivo, &e));
-    }
-
-    let ruta_manifiesto = dir.join("biblioteca.json");
-    let mut bib = match redes_core::api::biblioteca::Biblioteca::cargar(&ruta_manifiesto) {
-        Ok(b) => b,
+    let request = api::biblioteca::PieceRequest {
+        id,
+        family: familia.to_string(),
+        subtype: subtipo.map(|s| s.to_string()),
+        dn_mm: dn,
+        scale: escala,
+        licence: licencia.map(|s| s.to_string()),
+        author: autor.map(|s| s.to_string()),
+        breakdown: user_breakdown.rows.clone(),
+        no_breakdown: user_breakdown.reason.clone(),
+    };
+    // The core writes the `.glb` atomically and the manifest under its lock (D147, ARQ-03).
+    let imported = match api::biblioteca::import_piece(&api::DiskStorage, &dir, &bytes, request) {
+        Ok(imported) => imported,
         Err(e) => return io_error("biblioteca.importar", &e),
     };
-    let dims = info.bbox.dimensiones();
-    let medidas = redes_core::api::biblioteca::cantidades_glb(&norm).ok();
-    // From the source: the normalised `.glb` is one mesh and keeps neither extras nor empties.
-    let extras = redes_core::api::biblioteca::leer_glb(&bytes)
-        .map(|m| m.extras)
-        .unwrap_or_default();
-    let anclas = redes_core::api::biblioteca::anclas_normalizadas(
-        redes_core::api::biblioteca::anclas_de_glb(&bytes).unwrap_or_default(),
-        &info,
-    );
-    let entrada = redes_core::api::biblioteca::Entrada {
-        id: id.clone(),
-        familia: familia.to_string(),
-        subtipo: subtipo.map(|s| s.to_string()),
-        dn_mm: dn,
-        archivo: format!("biblioteca/{id}.glb"),
-        escala: info.escala,
-        triangulos: info.triangulos,
-        dimensiones_m: [round(dims[0], 3), round(dims[1], 3), round(dims[2], 3)],
-        bytes: norm.len(),
-        volumen_m3: medidas.as_ref().map(|c| round(c.volumen_m3.abs(), 4)),
-        area_m2: medidas.as_ref().map(|c| round(c.area_m2, 3)),
-        cerrada: medidas.as_ref().map(|c| c.cerrada()),
-        extras,
-        anclas,
-        despiece: user_breakdown.rows.clone(),
-        sin_despiece: user_breakdown.reason.clone(),
-        licencia: licencia.map(|s| s.to_string()),
-        autor: autor.map(|s| s.to_string()),
-    };
-    bib.insertar(entrada.clone());
-    if let Err(e) = bib.guardar(&ruta_manifiesto) {
-        return io_error("biblioteca.importar", &e);
-    }
+    let (entrada, archivo, info) = (&imported.entry, &imported.file, &imported.normalised);
+    let ruta_manifiesto = &imported.manifest;
 
     let mut env = Envelope::ok("biblioteca.importar")
         .with_data(json!({
@@ -1456,6 +1519,12 @@ fn io_hint(code: ErrorCode) -> &'static str {
         ErrorCode::ProjectSchema => {
             "Regenere el proyecto: `redes proyecto nuevo --nombre X --crs EPSG:327NN --salida x.redes` y `redes -p x.redes importar plan --archivo plan.json` (o `importar dxf`)."
         }
+        ErrorCode::ProjectChangedOnDisk => {
+            "Vuelva a correr la orden: abrirá la revisión vigente del .redes y aplicará su cambio sobre ella."
+        }
+        ErrorCode::IoLocked => {
+            "Otra orden de `redes` (o la app al guardar) retiene el archivo que nombra el mensaje: espere a que termine y vuelva a correr esta orden."
+        }
         _ => "Verifique la ruta; use --dry-run para inspeccionar sin escribir.",
     }
 }
@@ -1523,7 +1592,21 @@ pub(crate) fn system_clock() -> api::Clock {
     })
 }
 
-fn open_project(cli: &Cli) -> Result<(Project, PathBuf), Envelope> {
+/// Whether `run` holds the `.redes` it opened, and so may save it.
+enum Hold {
+    /// Held from before the opening to after the save (D147).
+    Taken(api::ProyectoRetenido),
+    /// `--dry-run` writes nothing and takes no lock (CA-09).
+    DryRun,
+    /// The lock could not be taken: a folder it cannot write into, a share without locks, or a
+    /// `.redes` that was not there. The command still runs, as it did before the lock, so one that
+    /// only reads answers; one that would save fails with this error instead.
+    Refused(RedesError),
+}
+
+/// The project `run` works on, its path and its [`Hold`]. Another holder still makes it wait, and
+/// past 10 s it fails (CA-07): only a lock that cannot be taken at all lets it run without one.
+fn open_project(cli: &Cli, dry: bool) -> Result<(Project, PathBuf, Hold), Envelope> {
     let path = cli.project.clone().or_else(|| {
         std::env::current_dir()
             .ok()
@@ -1540,11 +1623,30 @@ fn open_project(cli: &Cli) -> Result<(Project, PathBuf), Envelope> {
             .hint("Cree uno con `redes proyecto demo --salida la-esperanza.redes`.")],
         ));
     };
+    // Taking the lock creates its file and folders: a `.redes` that is not there gets none, and
+    // the opening says it is missing (FIA-01, C4-R1).
+    let held = if dry {
+        Hold::DryRun
+    } else if !path.is_file() {
+        Hold::Refused(redes_err!(
+            IoNotFound,
+            "{}: no estaba al tomar el cerrojo",
+            path.display()
+        ))
+    } else {
+        match api::retener_proyecto(&api::DiskStorage, &path) {
+            Ok(hold) => Hold::Taken(hold),
+            Err(e) if e.code() == ErrorCode::IoLocked => {
+                return Err(io_error("proyecto.abrir", &e));
+            }
+            Err(e) => Hold::Refused(e),
+        }
+    };
     match redes_core::api::abrir(&path) {
         Ok(mut p) => {
             p.set_journal_user(journal_identity(|k| std::env::var(k).ok()));
             p.set_clock(system_clock());
-            Ok((p, path))
+            Ok((p, path, held))
         }
         Err(e) => Err(io_error("proyecto.abrir", &e)),
     }
@@ -1709,6 +1811,7 @@ fn error_catalogue() -> Vec<(&'static str, &'static str, i32)> {
                 .chain(redes_core::api::biblioteca::WARNING_CODES)
                 .chain(redes_core::api::biblioteca::LAYER_WARNING_CODES)
                 .chain(redes_core::api::biblioteca::PIN_WARNING_CODES)
+                .chain(redes_core::api::ifc::WARNING_CODES)
                 .copied(),
         )
         .collect()
@@ -1753,6 +1856,11 @@ const WARNING_CODES: &[(&str, &str, i32)] = &[
     (
         "W_ESCENA_COTA_LOCAL",
         "exportar blender: la escena está en coordenadas locales, E, N y cota menos el origen que da `origen` (D95); las propiedades redes_* guardan las cotas reales",
+        0,
+    ),
+    (
+        "W_SIN_CERROJO",
+        "una orden que no escribe nada corrió sin el cerrojo del .redes porque no se pudo tomar (carpeta de solo lectura, ruta de red sin bloqueos); el mensaje trae el motivo. Una orden que guardaría el proyecto o escribiría un archivo (vista, exportar, biblioteca hornear, --csv, --salida) falla con ese error y no escribe nada",
         0,
     ),
     (
@@ -1813,6 +1921,7 @@ fn project_info(p: &Project, path: &Path) -> Envelope {
             "niveles": o.data.levels, "teselas": o.data.tiles, "archivo": o.data.file,
             "nota": o.note, "problema": o.problem,
         })),
+        "copias_danadas": redes_core::api::biblioteca::damaged_copies(p),
         "zonas": p.zonas.iter().map(|z| json!({
             "nombre": z.name, "codigos": z.codes.len(), "poligono": !z.polygon.is_empty(),
         })).collect::<Vec<_>>(),
@@ -1988,7 +2097,7 @@ fn importar(p: &mut Project, path: &Path, cmd: ImportarCmd, dry: bool) -> Envelo
                     "La app solo importa `redes.plan/1`: reescriba el plan con la skill `skills/redes-ingesta` (references/plan.md)."
                 }
                 ErrorCode::FormatField => {
-                    "Use solo los campos del contrato (skills/redes-ingesta/references/plan.md §2); el mensaje sugiere el nombre válido más parecido. La implantación de una estructura va en m y en H/V, sin convertir (§2.6)."
+                    "Use solo los campos del contrato (skills/redes-ingesta/references/plan.md §2); el mensaje sugiere el nombre válido más parecido. Cada `dato` trae `valor`, `unidad` y `fuente` no vacías (§2, `datos`; un adimensional lleva `\"unidad\": \"-\"`): complete los que nombra el mensaje con lo que dice la entrega, sin suponer. La implantación de una estructura va en m y en H/V, sin convertir (§2.6)."
                 }
                 ErrorCode::Crs => CRS_HINT,
                 ErrorCode::CrsOutOfArea => AREA_HINT,
@@ -2318,6 +2427,20 @@ fn round(v: f64, d: i32) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// D147: a save refused because the `.redes` moved on, and a lock that never came, each say
+    /// what to do: run the command again.
+    #[test]
+    fn a_changed_or_held_redes_asks_to_run_the_command_again() {
+        for code in [ErrorCode::ProjectChangedOnDisk, ErrorCode::IoLocked] {
+            let hint = io_hint(code);
+            assert!(
+                hint.to_lowercase().contains("vuelva a correr"),
+                "{code:?}: {hint}"
+            );
+        }
+        assert!(io_hint(ErrorCode::ProjectChangedOnDisk).contains("revisión vigente"));
+    }
 
     #[test]
     fn the_catalogue_is_the_table_the_envelope_reads() {

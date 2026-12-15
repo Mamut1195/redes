@@ -1,0 +1,23 @@
+
+== Mutacion: rescate-abrir - un rescate de otra revisión se ofrece como vigente (C5, CA-07, D148)
+   Detectada por ca07_an_old_rescue_is_kept_or_discarded_never_loaded
+
+== Mutacion: rescate-abrir - un rescate vigente no se ofrece para recuperar (C5, CA-04, D148)
+   Detectada por ca04_a_current_rescue_is_offered_and_the_review_waits
+
+== Mutacion: rescate-abrir - guardar responde antes de elegir qué hacer con el rescate (C5, CA-04, D148)
+   Detectada por ca04_a_current_rescue_is_offered_and_the_review_waits
+
+== Mutacion: rescate-abrir - Recuperar deja la ventana limpia y los cambios se perderían al cerrar (C5, CA-05, D148)
+   Detectada por ca05_recover_then_a_good_save_removes_the_rescue
+
+== Mutacion: rescate-abrir - tras Recuperar se guarda desde la revisión del rescate y no desde la del .redes (C5, CA-05, D147)
+   Detectada por ca05_recover_then_a_good_save_removes_the_rescue
+
+== Mutacion: rescate-abrir - el guardado bueno tras Recuperar no borra el rescate (C5, CA-05, D148)
+   Detectada por ca05_recover_then_a_good_save_removes_the_rescue
+
+== Mutacion: rescate-abrir - la cruz del diálogo del rescate calla en vez de decir que hay que elegir (C5, CA-04, D148)
+   Detectada por ca04_a_current_rescue_is_offered_and_the_review_waits
+
+Todas las mutaciones fueron detectadas.

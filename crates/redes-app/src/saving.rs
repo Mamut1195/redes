@@ -7,6 +7,12 @@
 //! never race over the same `.redes`; asking again while one runs keeps only the newest request,
 //! which starts when the running one ends. Each save carries the edit count of its snapshot: the
 //! window is clean only when the saved edit is still the latest one (D44).
+//!
+//! The saver remembers the revision the window opened or last saved (its base) and hands it to the
+//! writer when each save starts: the real writer holds the `.redes` while it writes and refuses,
+//! writing nothing, if the file on disk is no longer that revision (another process saved it,
+//! D147). A good save moves the base to the revision it wrote, so a save queued behind it starts
+//! from there.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -14,8 +20,9 @@ use std::thread::JoinHandle;
 
 use redes_core::api::{Project, RedesError};
 
-/// What writes a project: `project_io::save` (atomic, refuses NaN), or a slow stand-in in tests.
-pub(crate) type Writer = Arc<dyn Fn(&Project, &Path) -> Result<(), RedesError> + Send + Sync>;
+/// What writes a project given the base revision: the facade's save that holds the `.redes`
+/// and checks that revision on disk (atomic, refuses NaN), or a stand-in in tests.
+pub(crate) type Writer = Arc<dyn Fn(&Project, &Path, u64) -> Result<(), RedesError> + Send + Sync>;
 
 /// The project as it was when the user asked to save, where, and which edit it carries.
 struct Request {
@@ -27,6 +34,9 @@ struct Request {
 struct Running {
     path: PathBuf,
     edit: u64,
+    /// The revision of the snapshot: the base once it is written.
+    revision: u64,
+    base: u64,
     thread: JoinHandle<Result<(), RedesError>>,
 }
 
@@ -35,30 +45,55 @@ struct Running {
 pub(crate) struct Finished {
     pub path: PathBuf,
     pub edit: u64,
+    /// The base revision the save started from.
+    pub base: u64,
     pub result: Result<(), RedesError>,
 }
 
 pub(crate) struct Saver {
     writer: Writer,
+    /// The revision the window opened or last saved: what the `.redes` on disk should still be.
+    base: u64,
     running: Option<Running>,
     next: Option<Request>,
     wake: Option<rune::Waker>,
 }
 
-impl Default for Saver {
-    fn default() -> Self {
-        Saver::with_writer(Arc::new(redes_core::api::guardar))
-    }
-}
-
 impl Saver {
+    /// The saver of a window over a project opened at `revision`, with the real writer.
+    pub(crate) fn opened_at(revision: u64) -> Self {
+        Saver::with_writer(Arc::new(|p: &Project, path: &Path, base: u64| {
+            redes_core::api::guardar_si_no_cambio(&redes_core::api::DiskStorage, p, path, base)
+        }))
+        .based_on(revision)
+    }
+
     pub(crate) fn with_writer(writer: Writer) -> Self {
         Saver {
             writer,
+            base: 0,
             running: None,
             next: None,
             wake: None,
         }
+    }
+
+    /// The revision the window opened at.
+    pub(crate) fn based_on(mut self, revision: u64) -> Self {
+        self.base = revision;
+        self
+    }
+
+    /// The revision the window opened or last saved: a rescue written now starts from it (D148).
+    pub(crate) fn base(&self) -> u64 {
+        self.base
+    }
+
+    /// This saver, waking the window `other` wakes: a window opened again in place (Recuperar,
+    /// D148) keeps its waker.
+    pub(crate) fn waking_like(mut self, other: &Saver) -> Self {
+        self.wake = other.wake.clone();
+        self
     }
 
     /// An idle window draws no frames: the worker wakes it so `take_finished` runs.
@@ -104,16 +139,20 @@ impl Saver {
 
     fn finish_running(&mut self) -> Option<Finished> {
         let running = self.running.take()?;
-        let result = match running.thread.join() {
-            Ok(result) => result,
-            Err(payload) => std::panic::resume_unwind(payload),
-        };
+        let result = running
+            .thread
+            .join()
+            .unwrap_or_else(|payload| Err(writer_panicked(payload.as_ref())));
+        if result.is_ok() {
+            self.base = running.revision;
+        }
         if let Some(next) = self.next.take() {
             self.start(next);
         }
         Some(Finished {
             path: running.path,
             edit: running.edit,
+            base: running.base,
             result,
         })
     }
@@ -127,8 +166,9 @@ impl Saver {
             edit,
         } = request;
         let target = path.clone();
+        let (base, revision) = (self.base, project.revision);
         let thread = std::thread::spawn(move || {
-            let result = writer(&project, &target);
+            let result = writer(&project, &target, base);
             // The snapshot goes before the wake: the next edit finds the project unshared and
             // does not copy it.
             drop(project);
@@ -137,8 +177,25 @@ impl Saver {
             }
             result
         });
-        self.running = Some(Running { path, edit, thread });
+        self.running = Some(Running {
+            path,
+            edit,
+            revision,
+            base,
+            thread,
+        });
     }
+}
+
+/// A writer that panicked is a save that failed with `E_INTERNO` (FIA-06): the window stays up
+/// with its changes, and so does closing it. The panic's text, when it has one, says where.
+fn writer_panicked(payload: &(dyn std::any::Any + Send)) -> RedesError {
+    let said = payload
+        .downcast_ref::<&str>()
+        .map(|s| (*s).to_string())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "sin mensaje".to_string());
+    redes_core::api::redes_err!(Internal, "el guardado se interrumpió ({said})")
 }
 
 impl Drop for Saver {
@@ -168,7 +225,7 @@ pub(crate) mod tests {
         let (release, release_rx) = channel::<()>();
         let started_tx = Mutex::new(started_tx);
         let release_rx = Mutex::new(release_rx);
-        let writer: Writer = Arc::new(move |p: &Project, _: &Path| {
+        let writer: Writer = Arc::new(move |p: &Project, _: &Path, _: u64| {
             let _ = started_tx
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -180,6 +237,91 @@ pub(crate) mod tests {
             Ok(())
         });
         (writer, Gate { started, release })
+    }
+
+    /// The (revision, base) of each save a [`recording_writer`] saw.
+    type Seen = Arc<Mutex<Vec<(u64, u64)>>>;
+
+    /// A writer that takes a moment, records the (revision, base) of each save and refuses the
+    /// revision `refused`.
+    fn recording_writer(refused: u64) -> (Writer, Seen) {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = Arc::clone(&seen);
+        let writer: Writer = Arc::new(move |p: &Project, _: &Path, base: u64| {
+            std::thread::sleep(Duration::from_millis(40));
+            log.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .push((p.revision, base));
+            if p.revision == refused {
+                return Err(redes_core::api::redes_err!(
+                    ProjectChangedOnDisk,
+                    "otro proceso lo guardó"
+                ));
+            }
+            Ok(())
+        });
+        (writer, seen)
+    }
+
+    /// CA-05 (D147): each save starts from the revision the window opened or last saved; a good
+    /// save moves the base to the revision it wrote, a save queued behind it starts from there,
+    /// and a refused one leaves the base where it was.
+    #[test]
+    fn ca05_a_good_save_moves_the_base_and_a_refused_one_does_not() {
+        let (writer, seen) = recording_writer(6);
+        let mut s = Saver::with_writer(writer).based_on(3);
+        s.request(project(4), PathBuf::from("a.redes"), 1);
+        s.request(project(5), PathBuf::from("a.redes"), 2);
+        assert!(s.wait().iter().all(|f| f.result.is_ok()));
+        s.request(project(6), PathBuf::from("a.redes"), 3);
+        let refused = s.wait().remove(0);
+        assert_eq!(
+            refused.result.unwrap_err().code(),
+            redes_core::api::ErrorCode::ProjectChangedOnDisk
+        );
+        assert_eq!(refused.base, 5);
+        s.request(project(7), PathBuf::from("a.redes"), 4);
+        s.wait();
+        let seen = seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        assert_eq!(seen, vec![(4, 3), (5, 4), (6, 5), (7, 5)]);
+    }
+
+    /// A writer that panics on its first save and writes nothing, well, after.
+    pub(crate) fn panicking_writer() -> Writer {
+        let first = std::sync::atomic::AtomicBool::new(true);
+        Arc::new(move |_: &Project, _: &Path, _: u64| {
+            if first.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                panic!("escritor de prueba roto");
+            }
+            Ok(())
+        })
+    }
+
+    /// CA-13 (FIA-06): a writer that panics ends the save with `E_INTERNO` and its text, the base
+    /// stays, and the next save goes in and moves it.
+    #[test]
+    fn ca13_a_panicking_writer_ends_the_save_with_e_interno() {
+        let mut s = Saver::with_writer(panicking_writer()).based_on(3);
+        s.request(project(4), PathBuf::from("a.redes"), 1);
+        let failed = s.wait().remove(0);
+        let e = failed.result.unwrap_err();
+        assert_eq!(e.code(), redes_core::api::ErrorCode::Internal);
+        assert!(e.to_string().contains("escritor de prueba roto"), "{e}");
+        assert_eq!(s.base, 3, "a panicked save moves no base");
+        s.request(project(5), PathBuf::from("a.redes"), 2);
+        assert!(s.wait().remove(0).result.is_ok());
+        assert_eq!(s.base, 5);
+    }
+
+    /// CA-13 (FIA-06): a saver dropped with a panicking save in flight does not panic.
+    #[test]
+    fn ca13_dropping_the_saver_over_a_panicking_save_does_not_panic() {
+        let mut s = Saver::with_writer(panicking_writer());
+        s.request(project(1), PathBuf::from("a.redes"), 1);
+        drop(s);
     }
 
     fn project(revision: u64) -> Arc<Project> {
@@ -274,7 +416,7 @@ pub(crate) mod tests {
     fn dropping_the_saver_finishes_the_save() {
         let dir = crate::scratch::scratch_dir("app_saver_drop");
         let path = dir.join("p.redes");
-        let slow: Writer = Arc::new(|p: &Project, path: &Path| {
+        let slow: Writer = Arc::new(|p: &Project, path: &Path, _: u64| {
             std::thread::sleep(Duration::from_millis(150));
             redes_core::api::guardar(p, path)
         });
@@ -298,7 +440,7 @@ pub(crate) mod tests {
         let dir = crate::scratch::scratch_dir("app_medir");
         let path = dir.join("medido.redes");
         let ms = |t: Instant| t.elapsed().as_secs_f64() * 1000.0;
-        let mut s = Saver::default();
+        let mut s = Saver::opened_at(project.revision);
         for round in 0..3 {
             let t = Instant::now();
             redes_core::api::guardar(&project, &path).unwrap();
@@ -327,7 +469,7 @@ pub(crate) mod tests {
     fn the_default_writer_is_the_atomic_project_save() {
         let dir = crate::scratch::scratch_dir("app_saver");
         let path = dir.join("p.redes");
-        let mut s = Saver::default();
+        let mut s = Saver::opened_at(7);
         s.request(project(7), path.clone(), 1);
         let done = s.wait();
         assert!(done[0].result.is_ok(), "{:?}", done[0].result);

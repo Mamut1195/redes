@@ -327,6 +327,45 @@ fn cached_pieces_need_no_blender_and_missing_data_keeps_the_fallback() {
     );
 }
 
+/// Revision of SEG-02 (UX-11): `--carpeta` inside the project's folder written as an absolute path,
+/// with `-p` relative, is recorded relative to the project, not refused as a path outside it.
+#[test]
+fn an_absolute_library_folder_inside_the_project_is_recorded_relative() {
+    let dir = scratch_dir("carpeta-absoluta");
+    project_with_manholes(&dir);
+    let keys = expected_keys(&dir.join("h.redes"));
+    let library = std::path::absolute(dir.join("piezas")).unwrap();
+    let cached = bake::cached_glb(&library, &keys[0]);
+    std::fs::create_dir_all(cached.parent().unwrap()).unwrap();
+    std::fs::write(&cached, cube_glb()).unwrap();
+    std::fs::write(
+        bake::cached_breakdown(&library, &keys[0]),
+        manhole_breakdown(),
+    )
+    .unwrap();
+
+    let recipe = recipe_path();
+    let (code, v) = run(
+        &[
+            "-p",
+            "h.redes",
+            "biblioteca",
+            "hornear",
+            "--receta",
+            recipe.to_str().unwrap(),
+            "--carpeta",
+            library.to_str().unwrap(),
+            "--blender",
+            NO_BLENDER,
+            "--sin-blend",
+        ],
+        &dir,
+    );
+    assert_eq!(code, 0, "{v}");
+    let p = redes_core::project_io::load(&dir.join("h.redes")).unwrap();
+    assert_eq!(p.biblioteca.as_deref(), Some("piezas/biblioteca.json"));
+}
+
 #[test]
 fn a_breakdown_that_breaks_its_contract_is_refused() {
     let dir = scratch_dir("despiece");
