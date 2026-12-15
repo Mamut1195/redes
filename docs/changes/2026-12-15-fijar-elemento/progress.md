@@ -63,3 +63,8 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   4. Las descripciones de `E_BIB_REFERENCIA` y `E_BIB_VERSION_PUBLICADA` se amplían en el ticket que regenere el golden (02 o 04).
   5. De acuerdo con retirar la mutación indetectable.
 - 15/12, ticket 02 construido: `asignar_elemento` entra por `aplicar_con`/`aplicar_con_bibliotecas`/lotes con la forma de la spec; todo o nada (objetivos, referencia, `check_element`, familia, parámetros y huella antes de tocar el proyecto); sin nodos cambiados no hay entrada; el árbol que ningún nodo usa sale en el mismo paso. Rechazos: familia sin nodos → `E_STATE_NOT_FOUND`; huella distinta → `E_BIB_VERSION_PUBLICADA`; capas todas apagadas = sin capas. Las pruebas del `op` viven en `library_pin/tests/assign_element.rs` (submódulo nuevo: reutiliza las capas de prueba de F25-05 sin quitar líneas de un test existente). Deshacer aún no devuelve `elementos` (ticket 03).
+- 15/12, respuestas del orquestador a las dudas del ticket 02:
+  1. `crates/redes-cli/tests/aplicar.rs` (17 → 18 `op`) se acepta como parte de expandir y contraer, sin reabrir la puerta 1: el ticket 06 lo devuelve a 17 y el diff contra `main` queda en cero. `revisar` comprueba con `regresion.py diff --base main` al final, no por ticket.
+  2. El aviso de `regresion.py` por la sección «Tests existentes que cambian» se debe a las entradas de la puerta 2: esperado.
+  3. «Familia sin nodos» con `E_STATE_NOT_FOUND`, como un código inexistente: aceptado (no hay objeto que cambiar; `E_ARG_INVALID` queda para código y familia a la vez, o ninguno).
+  4–7. De acuerdo tal como están.
