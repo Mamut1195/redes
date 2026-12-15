@@ -8972,6 +8972,46 @@ $mutaciones = @(
         Que = "tomar el cerrojo de un .redes que no existe: crea carpetas y un .cerrojo vacio (C4-R1, FIA-01)"
     }
     @{
+        Nombre = "cli-sin-cerrojo-escribe-archivos"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '&& writes_files_while_running\(&cli\.cmd\)'
+        Reemplazo = '&& false'
+        Prueba = "a_command_that_writes_files_does_not_run_without_the_lock"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "una orden que escribe archivos (vista, exportar, hornear, --csv) corre sin el cerrojo del .redes (C4-R3, DAT-05)"
+    }
+    @{
+        Nombre = "cli-sin-cerrojo-hornea-y-poda"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'Cmd::Biblioteca \{ cmd \} => !matches!\(cmd, BibliotecaCmd::Aplicar \{ \.\. \}\),'
+        Reemplazo = 'Cmd::Biblioteca { .. } => false,'
+        Prueba = "a_command_that_writes_files_does_not_run_without_the_lock"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "biblioteca hornear sin el cerrojo del .redes: escribe el manifiesto y poda sin retenerlo (C4-R3, DAT-05, D147)"
+    }
+    @{
+        Nombre = "cli-sin-cerrojo-csv"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'Cmd::Cantidades\(args\) => args\.writes_csv\(\),'
+        Reemplazo = 'Cmd::Cantidades(_) => false,'
+        Prueba = "a_command_that_writes_files_does_not_run_without_the_lock"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "cantidades --csv escribe su CSV sin el cerrojo del .redes (C4-R3, DAT-05)"
+    }
+    @{
+        Nombre = "cli-sin-cerrojo-cantidades-sin-csv"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'Cmd::Cantidades\(args\) => args\.writes_csv\(\),'
+        Reemplazo = 'Cmd::Cantidades(_) => true,'
+        Prueba = "a_command_that_only_reads_runs_in_a_read_only_folder"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "rechazar sin cerrojo cantidades sin --csv, que no escribe nada (C4-R3, DAT-05)"
+    }
+    @{
         Nombre = "app-base-no-sube"
         Archivo = "crates/redes-app/src/saving.rs"
         Patron = 'if result\.is_ok\(\) \{'

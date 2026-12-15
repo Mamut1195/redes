@@ -101,3 +101,5 @@
 {"cierra": "auditoria-adopcion-r0-FIA-06", "estado": "cerrado", "fecha": "2026-12-15", "regla": ""}
 {"cierra": "auditoria-adopcion-r0-UX-10", "estado": "cerrado", "fecha": "2026-12-15", "regla": ""}
 {"cierra": "auditoria-adopcion-r0-UX-01", "estado": "cerrado", "fecha": "2026-12-15", "regla": ""}
+{"id": "2026-12-15-un-solo-escritor-r2-DAT-05", "fecha": "2026-12-15", "cambio": "2026-12-15-un-solo-escritor", "ronda": 2, "origen": "revision", "detecto": "revisor-llm", "debio": "construir", "estado": "abierto", "sev": "bloqueante", "tipo": "comportamiento", "dim": "DAT", "clase": "dat/proyecto-danado", "donde": "crates/redes-cli/src/main.rs:690-706 y hornear.rs:313,401-420: con Hold::Refused (C4-R1) biblioteca hornear escribe .glb, biblioteca.json y la compartida y luego poda sin retener el .redes (rompe D147); vista, exportar y cantidades --csv tambien escribian sin cerrojo", "regla": "pendiente: sin cerrojo solo corren las ordenes que no escriben nada; nunca podar sin cerrojo"}
+{"cierra": "2026-12-15-un-solo-escritor-r2-DAT-05", "estado": "cerrado", "fecha": "2026-12-15", "regla": ""}

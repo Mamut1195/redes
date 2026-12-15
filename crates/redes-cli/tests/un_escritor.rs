@@ -514,6 +514,95 @@ fn a_command_that_only_reads_runs_in_a_read_only_folder() {
     assert_eq!(std::fs::read(&path).unwrap(), before);
 }
 
+/// The files in `dir` and its subfolders, with their bytes.
+fn files_in(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            found.extend(files_in(&path));
+        } else {
+            found.push((path.clone(), std::fs::read(&path).unwrap()));
+        }
+    }
+    found.sort();
+    found
+}
+
+/// DAT-05 (C4-R3): without the lock a command that writes a file does not run, even into a folder
+/// it can write. A view, a CSV and an export aimed outside a read-only project folder, and a bake
+/// in a project folder it can write whose lock cannot be taken (its path is a folder, as on a
+/// share without locks): the bake would write the manifest and prune it unheld (D147). Each fails
+/// with why the lock could not be taken, and nothing changes where it would write.
+#[test]
+fn a_command_that_writes_files_does_not_run_without_the_lock() {
+    let d = scratch_dir("escribe-sin-cerrojo");
+    let project_dir = d.join("proyecto");
+    let out = d.join("salidas");
+    std::fs::create_dir_all(&project_dir).unwrap();
+    std::fs::create_dir_all(&out).unwrap();
+    let (path, _) = demo_without_lock_file(&project_dir);
+    let p = path.display().to_string();
+    let before = std::fs::read(&path).unwrap();
+    let at = |name: &str| out.join(name).display().to_string();
+    let locked = ReadOnlyFolder::new(&project_dir);
+    for args in [
+        ["vista", "--salida", &at("vista.svg")].as_slice(),
+        ["cantidades", "--csv", &at("cantidades.csv")].as_slice(),
+        ["exportar", "geojson", "--salida", &at("red.geojson")].as_slice(),
+    ] {
+        let args: Vec<&str> = ["-p", &p].into_iter().chain(args.iter().copied()).collect();
+        let (code, j) = run(&args, &d);
+        assert_eq!(code, 7, "{args:?}: {j}");
+        assert_eq!(
+            j["diagnostics"][0]["code"], "E_IO_PERMISSION",
+            "{args:?}: {j}"
+        );
+        assert!(
+            files_in(&out).is_empty(),
+            "{args:?} wrote {:?}",
+            files_in(&out)
+        );
+    }
+    drop(locked);
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+
+    std::fs::create_dir(format!("{p}.cerrojo")).unwrap();
+    let untouched = files_in(&project_dir);
+    let recipe = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tools/blender/build_elbow.receta.json")
+        .display()
+        .to_string();
+    let (code, j) = run(
+        &[
+            "-p",
+            &p,
+            "biblioteca",
+            "hornear",
+            "--receta",
+            &recipe,
+            "--sin-compartida",
+            "--sin-blend",
+            "--blender",
+            "Z:/no-blender-here/blender.exe",
+        ],
+        &d,
+    );
+    assert_ne!(code, 0, "a bake without the lock ran: {j}");
+    assert!(
+        j["diagnostics"][0]["code"]
+            .as_str()
+            .unwrap()
+            .starts_with("E_IO"),
+        "{j}"
+    );
+    assert_eq!(
+        files_in(&project_dir),
+        untouched,
+        "a bake without the lock wrote: {j}"
+    );
+}
+
 /// FIA-01 (C4-R1): `-p` to a project that does not exist ends with `E_IO_NOT_FOUND` and creates
 /// nothing on disk: neither its folders nor a lock file.
 #[test]

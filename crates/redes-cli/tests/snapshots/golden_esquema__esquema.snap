@@ -535,7 +535,7 @@ expression: schema
       ],
       [
         "W_SIN_CERROJO",
-        "una orden que no guardó corrió sin el cerrojo del .redes porque no se pudo tomar (carpeta de solo lectura, ruta de red sin bloqueos); el mensaje trae el motivo. Una orden que guardaría falla con ese error y no escribe nada",
+        "una orden que no escribe nada corrió sin el cerrojo del .redes porque no se pudo tomar (carpeta de solo lectura, ruta de red sin bloqueos); el mensaje trae el motivo. Una orden que guardaría el proyecto o escribiría un archivo (vista, exportar, biblioteca hornear, --csv, --salida) falla con ese error y no escribe nada",
         0
       ],
       [

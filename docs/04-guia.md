@@ -441,10 +441,13 @@ si el proceso que lo tenía muere, el siguiente lo toma al instante. Junto al `.
 (solo el número de proceso y un contador, sin nombre de usuario: D2); en un repositorio git conviene ignorarlos (`*.redes.cerrojo`, `*.redes.cerrojo-dueno`). Al guardar, si el `.redes` en disco ya no es la revisión que se
 abrió, se rechaza con `E_PROJ_CAMBIO_EN_DISCO` (salida 5) y no se escribe ningún archivo; la pista
 dice que se vuelva a correr la orden, que abrirá la revisión vigente.
-Si el cerrojo no se puede tomar (una carpeta de solo lectura, una ruta de red sin bloqueos), la
-orden corre igual sin él: una que solo lee (`validar`, `cantidades`, `proyecto info`, `exportar`…)
-responde con el aviso `W_SIN_CERROJO` y el motivo; una que guardaría falla con ese error y no
-escribe nada. Un `.redes` retenido por otro no cuenta: se espera como arriba. Con `-p` a un
+Si el cerrojo no se puede tomar (una carpeta de solo lectura, una ruta de red sin bloqueos), solo
+corre sin él una orden que no escribe nada: `validar`, `proyecto info`, `objeto lista`,
+`superficie listar`, y `cantidades`, `perfil` y `acta` sin archivo de salida; responde con el
+aviso `W_SIN_CERROJO` y el motivo. Una que guardaría el proyecto o escribiría un archivo (`vista`,
+`exportar`, `biblioteca hornear`, `cantidades --csv`, `perfil`/`acta --salida`), aunque sea en otra
+carpeta, falla con ese error antes de escribir nada (C4-R3). Un `.redes` retenido por otro no
+cuenta: se espera como arriba. Con `-p` a un
 proyecto que no existe sale `E_IO_NOT_FOUND` sin crear ninguna carpeta ni cerrojo (C4-R1).
 
 `redes esquema` también lista cada orden que corre (`comandos`, con sus `argumentos`: nombre,

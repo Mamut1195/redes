@@ -24,6 +24,13 @@ pub struct CantidadesArgs {
     tolerancia: f64,
 }
 
+impl CantidadesArgs {
+    /// Whether the listing also goes to a CSV file.
+    pub fn writes_csv(&self) -> bool {
+        self.csv.is_some()
+    }
+}
+
 pub fn report(p: &Project, path: &Path, args: &CantidadesArgs, dry: bool) -> Answer {
     if args.grupo == "despiece" {
         bill(p, path, args.csv.as_deref(), dry)

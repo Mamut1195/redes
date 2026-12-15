@@ -657,6 +657,13 @@ fn run(cli: Cli, t0: Instant) -> i32 {
         Ok(v) => v,
         Err(env) => return emit(env.within(elapsed(t0)), pretty, quiet),
     };
+    // Without the lock only a command that writes no file runs: a bake, an export or a view would
+    // write beside the `.redes` unheld, and a bake would prune pieces another process cites (D147).
+    if let Hold::Refused(why) = &held
+        && writes_files_while_running(&cli.cmd)
+    {
+        return emit(refused_without_lock(&cmd_name, why), pretty, quiet);
+    }
 
     // With --dry-run every command works on a copy, so the opened project, the one the envelope
     // names and the one saved, stays as the file is (F15-14b, D50).
@@ -681,7 +688,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
     let saves = env.ok && p.revision != revision_on_disk;
     if let Hold::Refused(why) = &held {
         if saves {
-            return emit(io_error(&env.command, why), pretty, quiet);
+            return emit(refused_without_lock(&env.command, why), pretty, quiet);
         }
         env.warnings.push(without_lock_warning(why));
     }
@@ -700,6 +707,7 @@ fn run(cli: Cli, t0: Instant) -> i32 {
     }
     // Only now that the `.redes` on disk is `p`, and still held: a piece it cites stays (D147).
     if env.ok
+        && let Hold::Taken(_) = &held
         && let Some(prune) = prune
         && let Some(failed) = hornear::prune(&prune, &p, &env.command)
     {
@@ -715,7 +723,37 @@ fn without_lock_warning(why: &RedesError) -> Diagnostic {
         Severity::Warning,
         format!("la orden leyó el proyecto sin su cerrojo, que no se pudo tomar: {why}"),
     )
-    .hint("Una orden que solo lee sigue; una que guarde fallará con ese error: corra las que cambian el proyecto en una carpeta donde se pueda escribir.")
+    .hint(WITHOUT_LOCK_HINT)
+}
+
+/// A command that would write without the `.redes`'s lock: it fails with why the lock could not
+/// be taken, having written nothing.
+fn refused_without_lock(command: &str, why: &RedesError) -> Envelope {
+    Envelope::from_error(command, why, WITHOUT_LOCK_HINT)
+}
+
+const WITHOUT_LOCK_HINT: &str = "Sin el cerrojo solo corre una orden que no escribe nada (validar, proyecto info, objeto lista, superficie listar; cantidades, perfil y acta sin archivo de salida). Una que guarde el proyecto o escriba un archivo (vista, exportar, biblioteca hornear, --csv, --salida) falla con este error sin escribir nada: córrala con el proyecto en una carpeta donde se pueda escribir.";
+
+/// Whether `cmd` writes a file of its own while it runs, besides the `.redes` that `run` saves:
+/// a bake's pieces and manifest, an export, a view, a CSV. Without the `.redes`'s lock such a
+/// command does not run (C4-R3). Every command is named: a new one says what it writes.
+fn writes_files_while_running(cmd: &Cmd) -> bool {
+    match cmd {
+        Cmd::Cantidades(args) => args.writes_csv(),
+        Cmd::Perfil(args) => args.salida.is_some(),
+        Cmd::Acta(args) => args.salida.is_some(),
+        Cmd::Vista(_) | Cmd::Exportar { .. } => true,
+        Cmd::Biblioteca { cmd } => !matches!(cmd, BibliotecaCmd::Aplicar { .. }),
+        Cmd::Proyecto { cmd } => !matches!(cmd, ProyectoCmd::Info | ProyectoCmd::Aprobar),
+        // They change the project only through the channel, and `run` alone saves it; an
+        // import's terrain or orthophoto files are written by that save (D50).
+        Cmd::Validar(_)
+        | Cmd::Aplicar(_)
+        | Cmd::Objeto { .. }
+        | Cmd::Importar { .. }
+        | Cmd::Superficie { .. } => false,
+        Cmd::Esquema { .. } | Cmd::Capacidades | Cmd::Ficha { .. } => false,
+    }
 }
 
 /// What a command answers before `run` emits it.
@@ -1822,7 +1860,7 @@ const WARNING_CODES: &[(&str, &str, i32)] = &[
     ),
     (
         "W_SIN_CERROJO",
-        "una orden que no guardó corrió sin el cerrojo del .redes porque no se pudo tomar (carpeta de solo lectura, ruta de red sin bloqueos); el mensaje trae el motivo. Una orden que guardaría falla con ese error y no escribe nada",
+        "una orden que no escribe nada corrió sin el cerrojo del .redes porque no se pudo tomar (carpeta de solo lectura, ruta de red sin bloqueos); el mensaje trae el motivo. Una orden que guardaría el proyecto o escribiría un archivo (vista, exportar, biblioteca hornear, --csv, --salida) falla con ese error y no escribe nada",
         0,
     ),
     (
