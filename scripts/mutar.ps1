@@ -8891,6 +8891,36 @@ $mutaciones = @(
         Prueba = "two_processes_never_hold_the_project_lock_together"
         Que = "tomar el cerrojo del .redes sin el bloqueo del sistema: dos procesos lo tienen a la vez (C4, D147)"
     }
+    @{
+        Nombre = "cli-sin-retener"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'api::retener_proyecto\(&api::DiskStorage, &path\)'
+        Reemplazo = 'api::retener_proyecto(&api::MemoryStorage::new(), &path)'
+        Prueba = "ca07_a_command_waits_for_the_holder_and_then_runs"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "abrir el .redes sin retenerlo: otra orden se mete entre abrir y guardar (C4, CA-01, CA-07)"
+    }
+    @{
+        Nombre = "cli-dry-run-retiene"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'let held = if dry \{'
+        Reemplazo = 'let held = if false {'
+        Prueba = "ca09_a_dry_run_does_not_wait_for_the_holder"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "retener el .redes tambien con --dry-run, que espera al que escribe (C4, CA-09)"
+    }
+    @{
+        Nombre = "cli-guarda-con-otra-base"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'revision: revision_on_disk,'
+        Reemplazo = 'revision: p.revision,'
+        Prueba = "ca01_two_batches_at_once_keep_both_remarks"
+        Paquete = "redes-cli"
+        Destino = "un_escritor"
+        Que = "comparar la revision en disco con la del proyecto en memoria y no con la abierta (C4, CA-01)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

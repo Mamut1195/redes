@@ -651,7 +651,9 @@ fn run(cli: Cli, t0: Instant) -> i32 {
         return emit(answer.timed(t0), pretty, quiet);
     }
     let cmd_name = command_id(&cli.cmd).to_string();
-    let (mut p, path) = match open_project(&cli) {
+    // Held from before the opening to after the save (or the decision not to save): no other
+    // writer gets in between (D147). Dropped when `run` returns.
+    let (mut p, path, held) = match open_project(&cli, dry) {
         Ok(v) => v,
         Err(env) => return emit(env.within(elapsed(t0)), pretty, quiet),
     };
@@ -677,7 +679,15 @@ fn run(cli: Cli, t0: Instant) -> i32 {
     // command names, says what is written (F15-14b, D50).
     if env.ok
         && p.revision != revision_on_disk
-        && let Some(failed) = save(&p, &path, &env.command)
+        && let Some(held) = &held
+        && let Some(failed) = save(
+            &p,
+            SaveTo::Opened {
+                held,
+                revision: revision_on_disk,
+            },
+            &env.command,
+        )
     {
         return emit(failed, pretty, quiet);
     }
@@ -839,10 +849,34 @@ fn approve_project(p: &mut Project, dry: bool) -> Envelope {
     }
 }
 
+/// Where [`save`] writes.
+enum SaveTo<'a> {
+    /// The project `run` opened, held since before the opening, at the revision it opened.
+    Opened {
+        held: &'a api::ProyectoRetenido,
+        revision: u64,
+    },
+    /// A project a command creates: held for the write, with no revision to compare.
+    New(&'a Path),
+}
+
 /// The only place the CLI writes a project (F15-14b, D50): the end of `run` for an opened one, and
-/// the commands that create one.
-fn save(p: &Project, path: &Path, command: &str) -> Option<Envelope> {
-    redes_core::api::guardar(p, path)
+/// the commands that create one. Always under the `.redes`'s lock, and an opened one only if the
+/// `.redes` on disk is still the revision it opened (D147).
+fn save(p: &Project, to: SaveTo<'_>, command: &str) -> Option<Envelope> {
+    let storage = api::DiskStorage;
+    let created;
+    let (held, base) = match to {
+        SaveTo::Opened { held, revision } => (held, Some(revision)),
+        SaveTo::New(path) => match api::retener_proyecto(&storage, path) {
+            Ok(hold) => {
+                created = hold;
+                (&created, None)
+            }
+            Err(e) => return Some(io_error(command, &e)),
+        },
+    };
+    api::guardar_retenido(&storage, held, p, base)
         .err()
         .map(|e| io_error(command, &e))
 }
@@ -1456,6 +1490,12 @@ fn io_hint(code: ErrorCode) -> &'static str {
         ErrorCode::ProjectSchema => {
             "Regenere el proyecto: `redes proyecto nuevo --nombre X --crs EPSG:327NN --salida x.redes` y `redes -p x.redes importar plan --archivo plan.json` (o `importar dxf`)."
         }
+        ErrorCode::ProjectChangedOnDisk => {
+            "Vuelva a correr la orden: abrirá la revisión vigente del .redes y aplicará su cambio sobre ella."
+        }
+        ErrorCode::IoLocked => {
+            "Otra orden de `redes` (o la app al guardar) retiene el archivo que nombra el mensaje: espere a que termine y vuelva a correr esta orden."
+        }
         _ => "Verifique la ruta; use --dry-run para inspeccionar sin escribir.",
     }
 }
@@ -1523,7 +1563,11 @@ pub(crate) fn system_clock() -> api::Clock {
     })
 }
 
-fn open_project(cli: &Cli) -> Result<(Project, PathBuf), Envelope> {
+/// The project `run` works on, its path and, unless `dry` (which writes nothing), its hold.
+fn open_project(
+    cli: &Cli,
+    dry: bool,
+) -> Result<(Project, PathBuf, Option<api::ProyectoRetenido>), Envelope> {
     let path = cli.project.clone().or_else(|| {
         std::env::current_dir()
             .ok()
@@ -1540,11 +1584,19 @@ fn open_project(cli: &Cli) -> Result<(Project, PathBuf), Envelope> {
             .hint("Cree uno con `redes proyecto demo --salida la-esperanza.redes`.")],
         ));
     };
+    let held = if dry {
+        None
+    } else {
+        Some(
+            api::retener_proyecto(&api::DiskStorage, &path)
+                .map_err(|e| io_error("proyecto.abrir", &e))?,
+        )
+    };
     match redes_core::api::abrir(&path) {
         Ok(mut p) => {
             p.set_journal_user(journal_identity(|k| std::env::var(k).ok()));
             p.set_clock(system_clock());
-            Ok((p, path))
+            Ok((p, path, held))
         }
         Err(e) => Err(io_error("proyecto.abrir", &e)),
     }
@@ -2319,6 +2371,20 @@ fn round(v: f64, d: i32) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// D147: a save refused because the `.redes` moved on, and a lock that never came, each say
+    /// what to do: run the command again.
+    #[test]
+    fn a_changed_or_held_redes_asks_to_run_the_command_again() {
+        for code in [ErrorCode::ProjectChangedOnDisk, ErrorCode::IoLocked] {
+            let hint = io_hint(code);
+            assert!(
+                hint.to_lowercase().contains("vuelva a correr"),
+                "{code:?}: {hint}"
+            );
+        }
+        assert!(io_hint(ErrorCode::ProjectChangedOnDisk).contains("revisión vigente"));
+    }
 
     #[test]
     fn the_catalogue_is_the_table_the_envelope_reads() {

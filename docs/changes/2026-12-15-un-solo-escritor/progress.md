@@ -13,7 +13,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | # | Estado | Rama | Commit |
 |---|---|---|---|
 | 01 | construido | auditoria/p1 | (ver bitácora) |
-| 02 | listo | — | — |
+| 02 | construido | auditoria/p1 | (ver bitácora) |
 | 03 | listo | — | — |
 | 04 | listo | — | — |
 | 05 | listo | — | — |

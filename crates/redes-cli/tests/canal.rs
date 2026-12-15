@@ -147,7 +147,8 @@ fn an_applied_review_is_saved_with_its_command() {
 }
 
 /// One place writes a project: the end of `run` (and the commands that create one), through one
-/// function. No list of command names decides it any more (D50).
+/// function, the held save that checks the revision on disk (D147). No list of command names
+/// decides it any more (D50), and no save that skips the hold is called.
 #[test]
 fn the_cli_writes_a_project_in_one_place() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -157,8 +158,16 @@ fn the_cli_writes_a_project_in_one_place() {
         if path.extension().is_some_and(|e| e == "rs") {
             let text = std::fs::read_to_string(&path).unwrap();
             for (n, line) in text.lines().enumerate() {
-                if line.contains("api::guardar(") {
+                if line.contains("api::guardar_retenido(") {
                     calls.push(format!("{}:{}", path.display(), n + 1));
+                }
+                for unheld in ["api::guardar(", "api::guardar_en(", "guardar_si_no_cambio("] {
+                    assert!(
+                        !line.contains(unheld),
+                        "{}:{}: {unheld} saves without holding the .redes from its opening",
+                        path.display(),
+                        n + 1
+                    );
                 }
                 assert!(
                     !line.contains("fn mutates") && !line.contains("fn muta("),
