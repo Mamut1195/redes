@@ -113,3 +113,4 @@
 {"ronda_cerrada": 1, "cambio": "2026-12-15-cerrar-sin-perder", "veredicto": "CAMBIOS REQUERIDOS", "fecha": "2026-12-15"}
 {"ronda_cerrada": 2, "cambio": "2026-12-15-cerrar-sin-perder", "veredicto": "APROBADO", "fecha": "2026-12-15"}
 {"ronda_cerrada": 3, "cambio": "2026-12-15-un-solo-escritor", "veredicto": "APROBADO", "fecha": "2026-12-15"}
+{"id":"2026-12-15-fijar-elemento-r0-DAT-01","fecha":"2026-12-15","cambio":"2026-12-15-fijar-elemento","ronda":0,"origen":"bug","tipo":"comportamiento","dim":"DAT","clase":"dat/proyecto-danado","sev":"bloqueante","detecto":"revisor-llm","debio":"construir","estado":"abierto","donde":"crates/redes-core/src/project_io/unused_copies.rs y store_element_copies: guardar borra la copia de una versión que el historial de deshacer de la app aún cita; tras Ctrl Z y guardar, el .redes cita una copia que no existe","regla":""}
