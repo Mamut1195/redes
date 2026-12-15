@@ -1,0 +1,20 @@
+
+== Mutacion: atajos - Ctrl S no guarda (C5, CA-10, UX-10)
+   Detectada por ca10_ctrl_s_saves_as_the_button_does
+
+== Mutacion: atajos - Ctrl Z no deshace (C5, CA-11, UX-10)
+   Detectada por ca11_ctrl_z_and_ctrl_y_undo_and_redo_as_the_ribbon_does
+
+== Mutacion: atajos - Ctrl Y no rehace (C5, CA-11, UX-10)
+   Detectada por ca11_ctrl_z_and_ctrl_y_undo_and_redo_as_the_ribbon_does
+
+== Mutacion: atajos - Ctrl Alt Z también deshace (C5, CA-11, UX-10)
+   Detectada por ca11_ctrl_z_and_ctrl_y_undo_and_redo_as_the_ribbon_does
+
+== Mutacion: atajos - las teclas nativas Ctrl+letra (Command) no se reconocen (C5, CA-11, UX-10)
+   Detectada por ca11_ctrl_z_and_ctrl_y_undo_and_redo_as_the_ribbon_does
+
+== Mutacion: atajos - Ctrl con la letra como texto no se reconoce (C5, CA-10, UX-10)
+   Detectada por ca10_ctrl_s_saves_as_the_button_does
+
+Todas las mutaciones fueron detectadas.

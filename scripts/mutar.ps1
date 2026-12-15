@@ -9297,6 +9297,60 @@ $mutaciones = @(
         Paquete = "redes-app"
         Que = "un guardado fallido no dice que los cambios siguen ni qué hacer (C5, CA-13)"
     }
+    @{
+        Nombre = "atajos"
+        Archivo = "crates/redes-app/src/keyboard.rs"
+        Patron = 'ReviewChord::Save => s\.save\(\),'
+        Reemplazo = 'ReviewChord::Save => {}'
+        Prueba = "ca10_ctrl_s_saves_as_the_button_does"
+        Paquete = "redes-app"
+        Que = "Ctrl S no guarda (C5, CA-10, UX-10)"
+    }
+    @{
+        Nombre = "atajos"
+        Archivo = "crates/redes-app/src/keyboard.rs"
+        Patron = 'ReviewChord::Undo => s\.deshacer\(\),'
+        Reemplazo = 'ReviewChord::Undo => {}'
+        Prueba = "ca11_ctrl_z_and_ctrl_y_undo_and_redo_as_the_ribbon_does"
+        Paquete = "redes-app"
+        Que = "Ctrl Z no deshace (C5, CA-11, UX-10)"
+    }
+    @{
+        Nombre = "atajos"
+        Archivo = "crates/redes-app/src/keyboard.rs"
+        Patron = 'ReviewChord::Redo => s\.rehacer\(\),'
+        Reemplazo = 'ReviewChord::Redo => {}'
+        Prueba = "ca11_ctrl_z_and_ctrl_y_undo_and_redo_as_the_ribbon_does"
+        Paquete = "redes-app"
+        Que = "Ctrl Y no rehace (C5, CA-11, UX-10)"
+    }
+    @{
+        Nombre = "atajos"
+        Archivo = "crates/redes-app/src/keyboard.rs"
+        Patron = ' && !ev\.mods\.alt && !ev\.mods\.shift;'
+        Reemplazo = ';'
+        Prueba = "ca11_ctrl_z_and_ctrl_y_undo_and_redo_as_the_ribbon_does"
+        Paquete = "redes-app"
+        Que = "Ctrl Alt Z también deshace (C5, CA-11, UX-10)"
+    }
+    @{
+        Nombre = "atajos"
+        Archivo = "crates/redes-app/src/keyboard.rs"
+        Patron = 'Key::Command\(c\) => c\.to_ascii_lowercase\(\),'
+        Reemplazo = 'Key::Command(_) => return None,'
+        Prueba = "ca11_ctrl_z_and_ctrl_y_undo_and_redo_as_the_ribbon_does"
+        Paquete = "redes-app"
+        Que = "las teclas nativas Ctrl+letra (Command) no se reconocen (C5, CA-11, UX-10)"
+    }
+    @{
+        Nombre = "atajos"
+        Archivo = "crates/redes-app/src/keyboard.rs"
+        Patron = 'Key::Text\(t\) if t\.chars\(\)\.count\(\) == 1 =>'
+        Reemplazo = 'Key::Text(t) if false =>'
+        Prueba = "ca10_ctrl_s_saves_as_the_button_does"
+        Paquete = "redes-app"
+        Que = "Ctrl con la letra como texto no se reconoce (C5, CA-10, UX-10)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red
