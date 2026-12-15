@@ -200,19 +200,58 @@ pub fn resolve_assembly(
     reference: &ElementRef,
     parameters: &Parameters,
 ) -> Result<Assembly, AssemblyError> {
+    resolve_for(sources, library, reference, &[parameters], parameters).map_err(|e| e.error)
+}
+
+/// Why one of several uses of an element cannot have it: which use, if the fault is its own.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UseError {
+    /// The use whose parameters the element does not admit; `None` when the tree itself fails.
+    pub use_index: Option<usize>,
+    pub error: AssemblyError,
+}
+
+/// Resolves `reference` once for several uses of it, each with its own parameters: what the tree
+/// is does not depend on the root's parameters, so it is read and built once and every use's
+/// parameters are checked against the root. The root is built without parameters.
+pub fn resolve_assembly_for_uses(
+    sources: &dyn Fuentes,
+    library: &Library,
+    reference: &ElementRef,
+    uses: &[&Parameters],
+) -> Result<Assembly, UseError> {
+    resolve_for(sources, library, reference, uses, &Parameters::new())
+}
+
+fn resolve_for(
+    sources: &dyn Fuentes,
+    library: &Library,
+    reference: &ElementRef,
+    uses: &[&Parameters],
+    root_parameters: &Parameters,
+) -> Result<Assembly, UseError> {
+    let whole = |error| UseError {
+        use_index: None,
+        error,
+    };
     let mut graph = Graph::new(sources, library);
-    let root_key = graph.root(reference)?;
-    let root = graph.used(&root_key)?;
-    if let Err((name, why)) = parameter_problems(root, parameters) {
-        return Err(AssemblyError::new(
-            ErrorCode::LibraryReference,
-            None,
-            &format!("parametros.{name}"),
-            why,
-        ));
+    let root_key = graph.root(reference).map_err(whole)?;
+    let root = graph.used(&root_key).map_err(whole)?;
+    for (i, parameters) in uses.iter().enumerate() {
+        if let Err((name, why)) = parameter_problems(root, parameters) {
+            return Err(UseError {
+                use_index: Some(i),
+                error: AssemblyError::new(
+                    ErrorCode::LibraryReference,
+                    None,
+                    &format!("parametros.{name}"),
+                    why,
+                ),
+            });
+        }
     }
     let mut built = BTreeMap::new();
-    let root = instantiate(&graph, &root_key, parameters, &mut built)?;
+    let root = instantiate(&graph, &root_key, root_parameters, &mut built).map_err(whole)?;
     Ok(Assembly {
         root,
         elements: graph.elements,

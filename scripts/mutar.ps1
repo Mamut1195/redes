@@ -8421,6 +8421,62 @@ $mutaciones = @(
         Que = "no ver un parametro del elemento que contradice al nodo (F25-05)"
     },
     @{
+        Nombre = "fijar-familia-del-nodo"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = '&& own != family'
+        Reemplazo = '&& false'
+        Prueba = "library_pin::tests::ca07_"
+        Que = "fijar un elemento en un nodo de otra familia (F25-06)"
+    },
+    @{
+        Nombre = "fijar-familia-con-capas"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = 'of_the_family\(root\.manifest\.redes_family\.as_deref\(\), uses\)\?;'
+        Reemplazo = 'of_the_family(None, uses)?;'
+        Prueba = "library_pin::tests::ca07_"
+        Que = "no comprobar la familia del elemento que dan las capas (F25-06)"
+    },
+    @{
+        Nombre = "fijar-familia-sin-capas"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = 'of_the_family\(kept\.redes_family\.as_deref\(\), uses\)\?;'
+        Reemplazo = 'of_the_family(None, uses)?;'
+        Prueba = "library_pin::tests::ca07_an_element_of_another_family_names_both_families"
+        Que = "no comprobar sin capas la familia del elemento ya fijado (F25-06)"
+    },
+    @{
+        Nombre = "fijar-parametros-de-cada-nodo"
+        Archivo = "crates/redes-core/src/library_assembly.rs"
+        Patron = 'for \(i, parameters\) in uses\.iter\(\)\.enumerate\(\) \{'
+        Reemplazo = 'for (i, parameters) in uses.iter().take(1).enumerate() {'
+        Prueba = "library_pin::tests::three_nodes_with_their_own_parameters"
+        Que = "comprobar solo los parametros del primer nodo (F25-06)"
+    },
+    @{
+        Nombre = "fijar-sin-capas-lo-no-fijado"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = 'return match \(reference\.layer, p\.elementos\.get\(&full\)\) \{'
+        Reemplazo = 'return match (reference.layer, p.elementos.values().next()) {'
+        Prueba = "library_pin::tests::without_layers_only_a_reference_the_project_pinned"
+        Que = "aceptar sin capas una referencia que el proyecto no fijo (F25-06)"
+    },
+    @{
+        Nombre = "fijar-nodo-del-parametro"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = '\.and_then\(\|i\| uses\.get\(i\)\)'
+        Reemplazo = '.and_then(|_| uses.first())'
+        Prueba = "library_pin::tests::three_nodes_with_their_own_parameters"
+        Que = "nombrar otro nodo que el del parametro fuera de rango (F25-06)"
+    },
+    @{
+        Nombre = "fijar-sin-raiz-de-capa"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = 'text\.replace\(&root, layer\.layer\.name\(\)\)'
+        Reemplazo = 'text'
+        Prueba = "library_pin::tests::ca07_each_refusal"
+        Que = "dejar la raiz de la capa en el mensaje de un rechazo (F25-06)"
+    },
+    @{
         Nombre = "union-tornilleria-dos-veces"
         Archivo = "crates/redes-core/src/breakdown.rs"
         Patron = 'bill\.joints = project_joints\(p\);'

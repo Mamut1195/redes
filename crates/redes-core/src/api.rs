@@ -279,8 +279,8 @@ pub mod biblioteca {
     pub use crate::gltf::{Vertice, glb_desde_vertices};
     pub use crate::library_assembly::{
         Assembly, AssemblyComponent, AssemblyError, AssemblyNode, ElementKey, MAX_ASSEMBLY_DEPTH,
-        MAX_RESOLVED_INSTANCES, Parameters, PlacedInstance, RouteStep, Transform, UsedElement,
-        resolve_assembly, route_text,
+        MAX_RESOLVED_INSTANCES, Parameters, PlacedInstance, RouteStep, Transform, UseError,
+        UsedElement, resolve_assembly, resolve_assembly_for_uses, route_text,
     };
     pub use crate::library_element::{
         ELEMENT_SCHEMA, ElementCheck, ElementError, ElementWarning, MANIFEST_FILE, SOURCE_FOLDER,
@@ -301,7 +301,9 @@ pub mod biblioteca {
         ImportedPiece, MANIFEST, PieceRequest, import_piece, prune_stale_pieces,
         record_baked_pieces,
     };
-    pub use crate::library_pin::{ELEMENT_NOT_FOUND_WARNING, WARNING_CODES as PIN_WARNING_CODES};
+    pub use crate::library_pin::{
+        ELEMENT_NOT_FOUND_WARNING, PinRequest, WARNING_CODES as PIN_WARNING_CODES, pin_on_request,
+    };
     pub use crate::library_placement::{
         ELEMENT_EXTRA, ELEMENT_PIECE_PREFIX, ElementPlacement, damaged_copies, drawn_piece_id,
         draws_element, element_pieces, element_placement, pinned_element_of,

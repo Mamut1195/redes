@@ -12,7 +12,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 
 | # | Estado | Rama | Commit |
 |---|---|---|---|
-| 01 | listo | — | — |
+| 01 | construido | cambio/fijar-elemento | este commit: `library_pin::pin_on_request` + `resolve_assembly_for_uses`; 6 pruebas nuevas en `library_pin::tests` (CA-07, CA-09, un armado por referencia), las de F25-05 sin tocar en verde; `mutar.ps1 -Solo` 12/12 detectadas (7 nuevas `fijar-*` + 5 de `library_pin`/`library_assembly`); `check.ps1` VERDE (10.6 min) |
 | 02 | listo | — | — |
 | 03 | listo | — | — |
 | 04 | listo | — | — |
@@ -51,3 +51,8 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Siguiente: puerta 2.
 - 15/12: puerta 2 aprobada. Construcción en serie en la rama `cambio/fijar-elemento` (sin worktrees: una compilación a la vez y el disco ya se llenó); cada implementador hace commit en la rama tras `check` en verde y el orquestador revisa su diff.
 - Ticket aparte de F25: que `aplicar --comandos` respete `--sin-oficial` (duda 6 de la puerta 2).
+- 15/12, ticket 01 construido: el núcleo fija una referencia para varios nodos o rechaza con código
+  (`E_BIB_REFERENCIA`, el `E_BIB_*` de `validar`, `E_ARG_INVALID` por familia) sin tocar el proyecto;
+  la importación lo usa con los mismos avisos. Cada manifiesto se abre 3 veces por fijación
+  (resolver, `check_element`, copia), igual con 1 que con 3 nodos. Sin capas no se comprueban
+  parámetros (como F25-05).
