@@ -14,8 +14,8 @@ use std::process::Command;
 use std::time::Instant;
 
 use redes_core::api::biblioteca::{
-    Biblioteca, CatalogueSet, Layer, LayerIndex, LoadedRecipe, ParamSet, Placement,
-    SHARED_LIBRARY_ENV, layer_recipes,
+    CatalogueSet, Layer, LayerIndex, LoadedRecipe, ParamSet, Placement, SHARED_LIBRARY_ENV,
+    layer_recipes,
 };
 use redes_core::api::catalogo::{AssignedCatalogue, Assignment, NO_MANUFACTURER_SPEC, Network};
 use redes_core::api::{
@@ -286,12 +286,49 @@ pub fn from_given_params(args: &HornearArgs, path: &Path, dry: bool) -> Envelope
 }
 
 /// Bakes the project objects the recipe draws, records the pieces in the manifest and points
-/// each object at its piece. Objects with missing data keep the fallback piece.
+/// each object at its piece. Objects with missing data keep the fallback piece. The recipe's old
+/// pieces are pruned by `run` after the save ([`prune`]), never before (D147).
 pub fn from_project(
     p: &mut Project,
     project_path: &Path,
     args: &HornearArgs,
     dry: bool,
+) -> crate::Answer {
+    let mut recorded = None;
+    let env = bake_project(p, project_path, args, dry, &mut recorded);
+    match recorded {
+        Some(prune) if env.ok => crate::Answer::ReportThenPrune(env, prune),
+        _ => crate::Answer::Report(env),
+    }
+}
+
+/// The recipe's pieces in a project's library, to prune once the `.redes` is saved.
+pub struct Prune {
+    library: PathBuf,
+    recipe: LoadedRecipe,
+}
+
+/// Removes from the manifest, under its lock, the recipe's pieces `saved` (the project as it is now
+/// on disk) does not draw. A failure leaves the `.redes` as saved and says so.
+pub fn prune(prune: &Prune, saved: &Project, command: &str) -> Option<Envelope> {
+    let storage = api::DiskStorage;
+    api::biblioteca::prune_stale_pieces(&storage, &prune.library, &prune.recipe, saved)
+        .err()
+        .map(|e| {
+            Envelope::from_error(
+                command,
+                &e,
+                "El .redes sí se guardó; solo quedaron en el manifiesto piezas viejas de la receta, que se podan en el siguiente `biblioteca hornear`.",
+            )
+        })
+}
+
+fn bake_project(
+    p: &mut Project,
+    project_path: &Path,
+    args: &HornearArgs,
+    dry: bool,
+    recorded: &mut Option<Prune>,
 ) -> Envelope {
     let loaded = match LoadedRecipe::load(&recipe_contract(args)) {
         Ok(l) => l,
@@ -365,6 +402,12 @@ pub fn from_project(
         )
     {
         return *env;
+    }
+    if !dry {
+        *recorded = Some(Prune {
+            library: library.clone(),
+            recipe: loaded.clone(),
+        });
     }
     if !dry
         && let Some(root) = shared.root
@@ -457,9 +500,10 @@ fn specification_report(objects: &[Baked]) -> serde_json::Value {
     })
 }
 
-/// Records the baked pieces in the manifest and points each object at its piece through the
-/// change channel (`asignar_piezas_horneadas`, F15-14e): the core reads the recipe again and gives
-/// every object the piece its parameters bake to.
+/// Records the baked pieces in the manifest, under its lock, and points each object at its piece
+/// through the change channel (`asignar_piezas_horneadas`, F15-14e): the core reads the recipe
+/// again and gives every object the piece its parameters bake to. Nothing is pruned here: the
+/// `.redes` on disk still cites the old pieces until `run` saves (D147).
 fn record_pieces(
     p: &mut Project,
     project_path: &Path,
@@ -469,18 +513,9 @@ fn record_pieces(
     distinct: &BTreeMap<String, ParamSet>,
 ) -> Result<(), Box<Envelope>> {
     let io = |e: RedesError| Box::new(from_core_error(&e));
-    let manifest_path = library.join("biblioteca.json");
-    let mut manifest = Biblioteca::cargar(&manifest_path).map_err(io)?;
-    for (key, set) in distinct {
-        let read =
-            |path: PathBuf| std::fs::read(&path).map_err(|e| io(RedesError::io_at(&path, &e)));
-        let glb = read(api::biblioteca::cached_glb(library, key))?;
-        let breakdown = read(api::biblioteca::cached_breakdown(library, key))?;
-        manifest.insertar(
-            api::biblioteca::baked_entry(loaded, key, set, &glb, &breakdown).map_err(io)?,
-        );
-    }
-
+    api::biblioteca::record_baked_pieces(&api::DiskStorage, library, loaded, distinct)
+        .map_err(io)?;
+    let manifest_path = library.join(api::biblioteca::MANIFEST);
     // Both absolute, so a `--carpeta` inside the project written either way is recorded relative.
     let biblioteca = crate::aplicar_modelo::as_the_project_records_it(
         &crate::aplicar_modelo::absolute(&manifest_path),
@@ -496,18 +531,7 @@ fn record_pieces(
         &api::FuentesDisco,
     )
     .map_err(io)?;
-
-    let stale_prefix = format!("{}-", loaded.id_prefix());
-    let in_use: BTreeSet<&str> = p
-        .nodes
-        .iter()
-        .filter_map(|n| n.modelo.as_deref())
-        .chain(p.links.iter().filter_map(|l| l.modelo.as_deref()))
-        .collect();
-    manifest
-        .piezas
-        .retain(|e| !e.id.starts_with(&stale_prefix) || in_use.contains(e.id.as_str()));
-    manifest.guardar(&manifest_path).map_err(io)
+    Ok(())
 }
 
 fn read_given_sets(path: &Path) -> Result<Vec<ParamSet>, String> {
@@ -778,30 +802,7 @@ fn publish_shared(
         .filter(|(key, _)| shared_keys.contains(*key))
         .map(|(k, s)| (k.clone(), s.clone()))
         .collect();
-    record_in_manifest(root, loaded, &shared_sets)
-}
-
-/// Adds the cached pieces of these sets to the manifest of a shared library folder, under its
-/// lock: the entries are measured first, then merged into the manifest as it is now on disk.
-fn record_in_manifest(
-    folder: &Path,
-    loaded: &LoadedRecipe,
-    sets: &BTreeMap<String, ParamSet>,
-) -> Result<(), RedesError> {
-    let mut entries = Vec::with_capacity(sets.len());
-    for (key, set) in sets {
-        let read = |path: PathBuf| std::fs::read(&path).map_err(|e| RedesError::io_at(&path, &e));
-        let glb = read(api::biblioteca::cached_glb(folder, key))?;
-        let breakdown = read(api::biblioteca::cached_breakdown(folder, key))?;
-        entries.push(api::biblioteca::baked_entry(
-            loaded, key, set, &glb, &breakdown,
-        )?);
-    }
-    Biblioteca::update_under_lock(&folder.join("biblioteca.json"), |manifest| {
-        for entry in entries {
-            manifest.insertar(entry);
-        }
-    })
+    api::biblioteca::record_baked_pieces(&api::DiskStorage, root, loaded, &shared_sets)
 }
 
 /// `redes biblioteca hornear --catalogo X`: the whole set of a manufacturer's catalogue, baked
@@ -869,7 +870,10 @@ pub fn from_catalogue(args: &HornearArgs, catalogue_path: &Path, dry: bool) -> E
             Ok(r) => r,
             Err(env) => return *env,
         };
-        if !dry && let Err(e) = record_in_manifest(&root, loaded, &distinct) {
+        if !dry
+            && let Err(e) =
+                api::biblioteca::record_baked_pieces(&api::DiskStorage, &root, loaded, &distinct)
+        {
             return from_core_error(&e);
         }
         per_recipe.push(json!({

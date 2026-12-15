@@ -77,6 +77,7 @@ pub mod las;
 pub mod library_assembly;
 pub mod library_element;
 pub mod library_layers;
+pub mod library_manifest;
 pub mod library_pin;
 pub mod library_placement;
 pub mod library_ref;

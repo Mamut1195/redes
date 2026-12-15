@@ -668,8 +668,9 @@ fn run(cli: Cli, t0: Instant) -> i32 {
     } else {
         &mut p
     };
-    let mut env = match run_on_project(cli.cmd, work, &path, dry) {
-        Answer::Report(env) => env,
+    let (mut env, prune) = match run_on_project(cli.cmd, work, &path, dry) {
+        Answer::Report(env) => (env, None),
+        Answer::ReportThenPrune(env, prune) => (env, Some(prune)),
         Answer::AsIs(env) => return emit(env, pretty, quiet),
     };
     env.command = cmd_name;
@@ -691,6 +692,13 @@ fn run(cli: Cli, t0: Instant) -> i32 {
     {
         return emit(failed, pretty, quiet);
     }
+    // Only now that the `.redes` on disk is `p`, and still held: a piece it cites stays (D147).
+    if env.ok
+        && let Some(prune) = prune
+        && let Some(failed) = hornear::prune(&prune, &p, &env.command)
+    {
+        return emit(failed, pretty, quiet);
+    }
     emit(env.within(elapsed(t0)), pretty, quiet)
 }
 
@@ -699,6 +707,9 @@ enum Answer {
     /// The report: `run` times it and, on an opened project, names the project and saves it if
     /// the revision moved.
     Report(Envelope),
+    /// The report of a bake: after the save, `run` prunes the recipe's pieces the saved `.redes`
+    /// no longer cites.
+    ReportThenPrune(Envelope, hornear::Prune),
     /// Goes out as it is, untimed and unsaved: a write that failed, or the echo of a dry run.
     AsIs(Envelope),
 }
@@ -706,7 +717,7 @@ enum Answer {
 impl Answer {
     fn timed(self, t0: Instant) -> Envelope {
         match self {
-            Answer::Report(env) => env.within(elapsed(t0)),
+            Answer::Report(env) | Answer::ReportThenPrune(env, _) => env.within(elapsed(t0)),
             Answer::AsIs(env) => env,
         }
     }
@@ -802,7 +813,7 @@ fn run_on_project(cmd: Cmd, p: &mut Project, path: &Path, dry: bool) -> Answer {
         ),
         Cmd::Biblioteca {
             cmd: BibliotecaCmd::Hornear(args),
-        } => hornear::from_project(p, path, &args, dry),
+        } => return hornear::from_project(p, path, &args, dry),
         Cmd::Proyecto {
             cmd: ProyectoCmd::Info,
         } => project_info(p, path),
@@ -901,13 +912,7 @@ fn biblioteca_importar(
         Ok(b) => b,
         Err(e) => return io_error("biblioteca.importar", &RedesError::io_at(glb, &e)),
     };
-    let color = redes_core::api::biblioteca::color_sugerido(familia);
-    let (norm, info) = match redes_core::api::biblioteca::normalizar_glb(&bytes, escala, color) {
-        Ok(v) => v,
-        Err(e) => return io_error("biblioteca.importar", &redes_err!(GlbInvalid, "{e}")),
-    };
     let user_breakdown = check_user_breakdown(glb, &bytes, escala);
-
     let dir = carpeta
         .map(|c| c.to_path_buf())
         .unwrap_or_else(|| PathBuf::from("."));
@@ -915,54 +920,24 @@ fn biblioteca_importar(
         let base = glb.file_stem().and_then(|s| s.to_str()).unwrap_or("pieza");
         slug(base)
     });
-    let destino_dir = dir.join("biblioteca");
-    if let Err(e) = std::fs::create_dir_all(&destino_dir) {
-        return io_error("biblioteca.importar", &RedesError::io_at(&destino_dir, &e));
-    }
-    let archivo = destino_dir.join(format!("{id}.glb"));
-    if let Err(e) = std::fs::write(&archivo, &norm) {
-        return io_error("biblioteca.importar", &RedesError::io_at(&archivo, &e));
-    }
-
-    let ruta_manifiesto = dir.join("biblioteca.json");
-    let mut bib = match redes_core::api::biblioteca::Biblioteca::cargar(&ruta_manifiesto) {
-        Ok(b) => b,
+    let request = api::biblioteca::PieceRequest {
+        id,
+        family: familia.to_string(),
+        subtype: subtipo.map(|s| s.to_string()),
+        dn_mm: dn,
+        scale: escala,
+        licence: licencia.map(|s| s.to_string()),
+        author: autor.map(|s| s.to_string()),
+        breakdown: user_breakdown.rows.clone(),
+        no_breakdown: user_breakdown.reason.clone(),
+    };
+    // The core writes the `.glb` atomically and the manifest under its lock (D147, ARQ-03).
+    let imported = match api::biblioteca::import_piece(&api::DiskStorage, &dir, &bytes, request) {
+        Ok(imported) => imported,
         Err(e) => return io_error("biblioteca.importar", &e),
     };
-    let dims = info.bbox.dimensiones();
-    let medidas = redes_core::api::biblioteca::cantidades_glb(&norm).ok();
-    // From the source: the normalised `.glb` is one mesh and keeps neither extras nor empties.
-    let extras = redes_core::api::biblioteca::leer_glb(&bytes)
-        .map(|m| m.extras)
-        .unwrap_or_default();
-    let anclas = redes_core::api::biblioteca::anclas_normalizadas(
-        redes_core::api::biblioteca::anclas_de_glb(&bytes).unwrap_or_default(),
-        &info,
-    );
-    let entrada = redes_core::api::biblioteca::Entrada {
-        id: id.clone(),
-        familia: familia.to_string(),
-        subtipo: subtipo.map(|s| s.to_string()),
-        dn_mm: dn,
-        archivo: format!("biblioteca/{id}.glb"),
-        escala: info.escala,
-        triangulos: info.triangulos,
-        dimensiones_m: [round(dims[0], 3), round(dims[1], 3), round(dims[2], 3)],
-        bytes: norm.len(),
-        volumen_m3: medidas.as_ref().map(|c| round(c.volumen_m3.abs(), 4)),
-        area_m2: medidas.as_ref().map(|c| round(c.area_m2, 3)),
-        cerrada: medidas.as_ref().map(|c| c.cerrada()),
-        extras,
-        anclas,
-        despiece: user_breakdown.rows.clone(),
-        sin_despiece: user_breakdown.reason.clone(),
-        licencia: licencia.map(|s| s.to_string()),
-        autor: autor.map(|s| s.to_string()),
-    };
-    bib.insertar(entrada.clone());
-    if let Err(e) = bib.guardar(&ruta_manifiesto) {
-        return io_error("biblioteca.importar", &e);
-    }
+    let (entrada, archivo, info) = (&imported.entry, &imported.file, &imported.normalised);
+    let ruta_manifiesto = &imported.manifest;
 
     let mut env = Envelope::ok("biblioteca.importar")
         .with_data(json!({

@@ -17,6 +17,7 @@ Estado: activo · pendiente · línea base (N) · texto.
 | Ciclos o aristas hacia arriba entre módulos del núcleo | arquitectura | `module_layers.rs`, regla `capas-sin-ciclos` | check, CI | activo |
 | El núcleo toca el disco, el reloj o el entorno | arquitectura | `io_ports.rs`, regla `io-por-puertos` | check, CI | activo |
 | Un cambio del proyecto se salta el canal de `Comando`, o se guarda en más de un sitio | arquitectura | `crates/redes-cli/tests/canal.rs`, regla `canal-unico-de-cambios` | check, CI | activo |
+| La CLI lee, cambia o escribe un manifiesto de biblioteca en vez de llamar al núcleo (ARQ-03, D147) | arquitectura | `crates/redes-cli/tests/manifiesto_bajo_cerrojo.rs`: `ca13_the_cli_never_writes_a_manifest` (con su violación sembrada dentro de la prueba) | check, CI | activo |
 | Una clave de familia escrita como literal fuera de la tabla | arquitectura | `family_keys.rs`, regla `claves-de-familia-en-tabla` | check, CI | activo |
 | La fachada se impone por prueba y no por visibilidad (~95 `pub mod`) | arquitectura | compilador (`pub(crate)`), F15-13d | check | línea base (~95) |
 | Capas intermedias del núcleo sin nombre | arquitectura | niveles con nombre en `module_layers.rs` | check | pendiente (desviación de ARCHITECTURE.md) |
@@ -65,6 +66,7 @@ ninguna quedó en el árbol ni en un commit.
 | `io-por-puertos` | `std::fs::metadata` en `geom.rs` | `io_ports`: `only_the_disk_adapters_name_std_fs` | `panicked at …io_ports.rs:81:5` |
 | `canal-unico-de-cambios` | segunda llamada a `api::guardar(` en `redes-cli/src/main.rs` | `canal`: `the_cli_writes_a_project_in_one_place` | `left: 2  right: 1` (`main.rs:845` y la sembrada) |
 | `claves-de-familia-en-tabla` | `"saneamiento.pozo"` literal en `redes-cli/src/svg.rs` | `family_keys`: `a_family_key_is_written_only_in_the_family_table` | `redes-cli/src\svg.rs:66: saneamiento.pozo` |
+| manifiesto desde el núcleo (C4, 2026-12-15) | el código de antes de C4: `manifest.insertar`/`retain`/`guardar` en `hornear.rs` y `bib.insertar`/`bib.guardar` en `main.rs` | `manifiesto_bajo_cerrojo`: `ca13_the_cli_never_writes_a_manifest` | `the CLI writes a manifest: ["…hornear.rs:479", …, "…main.rs:963"]` |
 | `function_length` | función de 151 sentencias en `redes-cli/src/svg.rs` | `function_length`: `no_function_exceeds_the_limit` | `redes-cli/src/svg.rs: seeded_long_function (153 lines)` |
 
 Hueco encontrado al sembrar: `module_layers`, `io_ports`, `function_length` y `family_keys` dejan de

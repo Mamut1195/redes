@@ -291,6 +291,10 @@ pub mod biblioteca {
         SHADOWED_WARNING, STALE_INDEX_WARNING, UNREADABLE_ELEMENT_WARNING,
         WARNING_CODES as LAYER_WARNING_CODES,
     };
+    pub use crate::library_manifest::{
+        ImportedPiece, MANIFEST, PieceRequest, import_piece, prune_stale_pieces,
+        record_baked_pieces,
+    };
     pub use crate::library_pin::{ELEMENT_NOT_FOUND_WARNING, WARNING_CODES as PIN_WARNING_CODES};
     pub use crate::library_placement::{
         ELEMENT_EXTRA, ELEMENT_PIECE_PREFIX, ElementPlacement, damaged_copies, drawn_piece_id,

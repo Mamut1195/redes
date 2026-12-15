@@ -2407,8 +2407,8 @@ $mutaciones = @(
     @{
         Nombre = "pieza-propia-despiece-perdido"
         Archivo = "crates/redes-cli/src/main.rs"
-        Patron = 'despiece: user_breakdown\.rows\.clone\(\),'
-        Reemplazo = 'despiece: Vec::new(),'
+        Patron = 'breakdown: user_breakdown\.rows\.clone\(\),'
+        Reemplazo = 'breakdown: Vec::new(),'
         Prueba = "a_piece_modelled_with_the_skill_enters_with_its_breakdown_and_adds_up"
         Paquete = "redes-cli"
         Destino = "pieza_propia"
@@ -8947,6 +8947,42 @@ $mutaciones = @(
         Prueba = "ca03_a_save_over_a_redes_another_process_saved_is_refused"
         Paquete = "redes-app"
         Que = "callar en la barra las dos revisiones y que no se guardo nada (C4, CA-03)"
+    }
+    @{
+        Nombre = "poda-antes-de-guardar"
+        Archivo = "crates/redes-cli/src/hornear.rs"
+        Patron = '(&api::FuentesDisco,\r?\n    \)\r?\n    \.map_err\(io\)\?;)\r?\n    Ok\(\(\)\)'
+        Reemplazo = '${1} let _ = prune(&Prune { library: library.to_path_buf(), recipe: loaded.clone() }, p, CMD); Ok(())'
+        Prueba = "ca12_a_failed_save_after_a_bake_keeps_the_pieces_the_redes_cites"
+        Paquete = "redes-cli"
+        Destino = "manifiesto_bajo_cerrojo"
+        Que = "podar el manifiesto al registrar, antes de guardar el .redes (C4, CA-12)"
+    }
+    @{
+        Nombre = "poda-sin-guardar-bien"
+        Archivo = "crates/redes-cli/src/hornear.rs"
+        Patron = 'Some\(prune\) if env\.ok => crate::Answer::ReportThenPrune\(env, prune\),'
+        Reemplazo = 'Some(_) if env.ok => crate::Answer::Report(env),'
+        Prueba = "ca12_a_failed_save_after_a_bake_keeps_the_pieces_the_redes_cites"
+        Paquete = "redes-cli"
+        Destino = "manifiesto_bajo_cerrojo"
+        Que = "no podar nunca tras un guardado bueno: las piezas viejas se quedan (C4, CA-12)"
+    }
+    @{
+        Nombre = "poda-quita-lo-citado"
+        Archivo = "crates/redes-core/src/library_manifest.rs"
+        Patron = '\|\| in_use\.contains\(e\.id\.as_str\(\)\)'
+        Reemplazo = '|| (false && in_use.contains(e.id.as_str()))'
+        Prueba = "the_prune_keeps_what_the_saved_project_cites_and_other_recipes"
+        Que = "podar tambien la pieza que el .redes guardado cita (C4, CA-12)"
+    }
+    @{
+        Nombre = "importar-pisa-el-manifiesto"
+        Archivo = "crates/redes-core/src/library_manifest.rs"
+        Patron = 'Biblioteca::update_under_lock_in\(storage, &manifest, \|m\| m\.insertar\(added\)\)\?;'
+        Reemplazo = 'Biblioteca::update_under_lock_in(storage, &manifest, |m| { m.piezas.clear(); m.insertar(added) })?;'
+        Prueba = "two_imports_keep_both_pieces_and_write_each_glb"
+        Que = "importar reemplazando el manifiesto en vez de anadir la pieza (C4, CA-11)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
