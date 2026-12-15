@@ -72,10 +72,17 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 ### 2026-12-15
 - Hecho: tickets 01–07 en serie en `auditoria/p1` (Paso 0 en `c3894f7`). 04, 05 y 06 van en un solo
   commit porque comparten `rescue_window.rs` y la integración en `main.rs`.
-- Verificado: `scripts/check.ps1 -Completo` en verde (`evidencia/07-check-completo.txt`, 1753 pruebas
-  en verde, 16,5 min); `mutar.ps1 -Solo` de las seis etiquetas de C5 sin sobrevivientes
+- Verificado: `scripts/check.ps1 -Completo` en verde (1753 pruebas, 16,5 min) sobre el árbol de 01–07
+  antes de dos retoques de `rescue_window.rs` («1 cambio» en singular; la cruz y Escape dicen
+  «Elija primero…»). Sobre el commit final `6ab1530` el `-Completo` se cortó por falta de memoria del
+  equipo (lo detuvo el agente, no falló): pasaron formato, documentos, registro, clippy (18 avisos, la
+  línea base) y los 16 primeros binarios de prueba (`evidencia/07-check-completo-cortado.txt`); las
+  11 pruebas de `rescue_window` y la de la demo pasan aparte. Falta repetir `-Completo` en `revisar`.
+- Mutación: `mutar.ps1 -Solo` de las seis etiquetas de C5 sin sobrevivientes
   (`evidencia/01…06-mutar-*.txt`, 31 mutaciones); `mutar.ps1 -Comprobar`: los 1081 patrones aplican;
   banco `banco_rescate` (`evidencia/07-banco-rescate.txt`, docs/21 §4.40).
-- Demo: `scripts/demo.ps1 rescate` (enlace abajo, tras el commit de cierre).
+- Demo: `scripts/demo.ps1 rescate` grabada antes de los commits (árbol con cambios, sin los dos
+  retoques): file:///C:/Users/Jonnathan/.fabrica/demos/redes/2026-12-15-cerrar-sin-perder/rescate.mp4
+  — hay que regrabarla sobre `6ab1530` o el commit que se revise.
 - Abierto: A47 (UX-04 de C4) y la luz del detalle Alto sobre los modales (observación).
 

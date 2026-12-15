@@ -1,0 +1,741 @@
+
+== formato
+
+== documentos (agents, huerfanos, mediciones)
+  16 problema(s), 16 en la línea base
+
+== registro de hallazgos
+103 líneas, 0 errores
+
+== clippy (tres crates, línea base de clippy::all)
+    Checking redes-app v0.1.0 (C:\Users\Jonnathan\Mamut system\rune-alcantarillado-agua-potable\crates\redes-app)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.36s
+  18 aviso(s) distintos en crates/, 0 error(es)
+
+== clippy del núcleo sin demos
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.27s
+
+== pruebas (workspace)
+warning: unnecessary qualification
+    --> vendor\rune\vendor\wgpu-hal\src\dx12\mod.rs:1855:21
+     |
+1855 |         let dirty = core::mem::take(&mut sc.dirty);
+     |                     ^^^^^^^^^^^^^^^
+     |
+note: the lint level is defined here
+    --> vendor\rune\vendor\wgpu-hal\src\lib.rs:238:5
+     |
+ 238 |     unused_qualifications
+     |     ^^^^^^^^^^^^^^^^^^^^^
+help: remove the unnecessary path segments
+     |
+1855 -         let dirty = core::mem::take(&mut sc.dirty);
+1855 +         let dirty = mem::take(&mut sc.dirty);
+     |
+
+warning: `wgpu-hal` (lib) generated 1 warning (run `cargo fix --lib -p wgpu-hal` to apply 1 suggestion)
+warning: unreachable expression
+   --> vendor\rune\vendor\parley_engine\src\shape\shaped_text.rs:108:9
+    |
+106 |             return metrics;
+    |             -------------- any code following this expression is unreachable
+107 |         }
+108 |         Self::compute_from_font_instance(font, font_size, variations)
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unreachable expression
+    |
+    = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `parley_engine` (lib) generated 1 warning
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rune\vendor\tiny-skia-path\src\path.rs:152:21
+    |
+152 |     pub fn segments(&self) -> PathSegmentsIter {
+    |                     ^^^^^     ^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |                     |
+    |                     the lifetime is elided here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+    = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default
+help: use `'_` for type paths
+    |
+152 |     pub fn segments(&self) -> PathSegmentsIter<'_> {
+    |                                               ++++
+
+warning: missing documentation for a method
+   --> vendor\rune\vendor\tiny-skia-path\src\path_builder.rs:208:5
+    |
+208 |     pub fn conic_to(&mut self, x1: f32, y1: f32, x: f32, y: f32, weight: f32) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+note: the lint level is defined here
+   --> vendor\rune\vendor\tiny-skia-path\src\lib.rs:16:9
+    |
+ 16 | #![warn(missing_docs)]
+    |         ^^^^^^^^^^^^
+
+warning: type does not implement `Debug`; consider adding `#[derive(Debug)]` or a manual implementation
+   --> vendor\rune\vendor\tiny-skia-path\src\path_geometry.rs:867:1
+    |
+867 | / pub struct AutoConicToQuads {
+868 | |     pub points: [Point; 64],
+869 | |     pub len: u8, // the number of quads
+870 | | }
+    | |_^
+    |
+note: the lint level is defined here
+   --> vendor\rune\vendor\tiny-skia-path\src\lib.rs:18:9
+    |
+ 18 | #![warn(missing_debug_implementations)]
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\rune\vendor\tiny-skia-path\src\stroker.rs:449:17
+    |
+449 |     fn builders(&mut self) -> SwappableBuilders {
+    |                 ^^^^^^^^^     ^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |                 |
+    |                 the lifetime is elided here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+    |
+449 |     fn builders(&mut self) -> SwappableBuilders<'_> {
+    |                                                ++++
+
+warning: `tiny-skia-path` (lib) generated 4 warnings (run `cargo fix --lib -p tiny-skia-path` to apply 2 suggestions)
+warning: unreachable pattern
+  --> vendor\rune\crates\rune\src\window\minimize.rs:77:21
+   |
+66 |         (M::None, _) => Effects::none(),
+   |          ------- matches all the relevant values
+...
+77 |         (M::Asked | M::None, E::Returned) => Effects::none(),
+   |                     ^^^^^^^ no value can reach this
+   |
+   = note: `#[warn(unreachable_patterns)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `field`
+  --> vendor\rune\crates\rune\src\window\minimize.rs:72:20
+   |
+72 |         (M::Held { field }, E::Asked) => { *state = M::Held { field: true }; Effects::none() }
+   |                    ^^^^^ help: try ignoring the field: `field: _`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `nb`
+  --> vendor\rune\crates\rune\src\text\glyph_emit.rs:29:28
+   |
+29 |                 Some(&(na, nb, nink)) if byte < na => 0,
+   |                            ^^ help: if this is intentional, prefix it with an underscore: `_nb`
+
+warning: unused variable: `nink`
+  --> vendor\rune\crates\rune\src\text\glyph_emit.rs:29:32
+   |
+29 |                 Some(&(na, nb, nink)) if byte < na => 0,
+   |                                ^^^^ help: if this is intentional, prefix it with an underscore: `_nink`
+
+warning: type `LaunchEffect` is more private than the item `Launches::commit`
+   --> vendor\rune\crates\rune\src\runtime\motion\flights.rs:103:5
+    |
+103 |     pub(super) fn commit(&mut self) -> Vec<LaunchEffect> { self.step(LaunchEvent::Commit).into_iter().collect() }
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `Launches::commit` is reachable at visibility `pub(in crate::runtime)`
+    |
+note: but type `LaunchEffect` is only usable at visibility `pub(self)`
+   --> vendor\rune\crates\rune\src\runtime\motion\flights.rs:56:1
+    |
+ 56 | enum LaunchEffect {
+    | ^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `Launched` is more private than the item `Launches::take_off`
+   --> vendor\rune\crates\rune\src\runtime\motion\flights.rs:106:5
+    |
+106 |     pub(super) fn take_off(&mut self, attempt: Attempt, flight: Launched) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `Launches::take_off` is reachable at visibility `pub(in crate::runtime)`
+    |
+note: but type `Launched` is only usable at visibility `pub(self)`
+   --> vendor\rune\crates\rune\src\runtime\motion\flights.rs:75:1
+    |
+ 75 | struct Launched {
+    | ^^^^^^^^^^^^^^^
+
+warning: type `press_repeat::Repeat` is more private than the item `press_repeat::step`
+  --> vendor\rune\crates\rune\src\runtime\input\press_repeat.rs:53:1
+   |
+53 | pub(super) fn step(seq: &mut Seq, state: &mut Repeat, event: Event) -> Effects<Effect> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `press_repeat::step` is reachable at visibility `pub(in crate::runtime)`
+   |
+note: but type `press_repeat::Repeat` is only usable at visibility `pub(self)`
+  --> vendor\rune\crates\rune\src\runtime\input\press_repeat.rs:18:1
+   |
+18 | enum Repeat {
+   | ^^^^^^^^^^^
+
+warning: trait `ExposeAdapter` is never used
+   --> vendor\rune\crates\rune\src\gpu\pick.rs:167:26
+    |
+167 |         pub(super) trait ExposeAdapter {
+    |                          ^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `latched` is never used
+  --> vendor\rune\crates\rune\src\window\minimize.rs:44:19
+   |
+42 | impl Minimize {
+   | ------------- method in this implementation
+43 |     /// Whether an ask waits at all, held or not.
+44 |     pub(crate) fn latched(self) -> bool { !matches!(self, Minimize::None) }
+   |                   ^^^^^^^
+
+warning: method `running` is never used
+   --> vendor\rune\crates\rune\src\runtime\selection\edge_scroll.rs:200:31
+    |
+187 | impl EdgeScroll {
+    | --------------- method in this implementation
+...
+200 |     pub(in crate::runtime) fn running(&self) -> bool { matches!(self.state, State::Running { .. } | State::Laying { .. }) }
+    |                               ^^^^^^^
+
+warning: method `publish` is never used
+   --> vendor\rune\crates\rune\src\runtime\motion\live_latch.rs:130:19
+    |
+ 95 | impl LiveLane {
+    | ------------- method in this implementation
+...
+130 |     pub(crate) fn publish(&self) { self.wake.notify(); }
+    |                   ^^^^^^^
+
+warning: field `symbols` is never read
+   --> vendor\rune\crates\rune\src\text\system_fonts.rs:189:5
+    |
+180 | pub(super) struct Fallbacks {
+    |                   --------- field in this struct
+...
+189 |     symbols: bool,
+    |     ^^^^^^^
+
+warning: direct cast of function item into an integer
+   --> vendor\rune\crates\rune\src\platform\win32.rs:457:62
+    |
+457 |         SetWindowLongPtrW(hwnd, GWLP_WNDPROC, DefWindowProcW as usize as isize);
+    |                                                              ^^^^^^^^
+    |
+    = note: `#[warn(function_casts_as_integer)]` on by default
+help: first cast to a pointer `as *const ()`
+    |
+457 |         SetWindowLongPtrW(hwnd, GWLP_WNDPROC, DefWindowProcW as *const () as usize as isize);
+    |                                                              ++++++++++++
+
+warning: `rune` (lib) generated 13 warnings (run `cargo fix --lib -p rune` to apply 4 suggestions)
+   Compiling redes-app v0.1.0 (C:\Users\Jonnathan\Mamut system\rune-alcantarillado-agua-potable\crates\redes-app)
+warning: field `depth` is never read
+   --> crates\redes-app\src\gpu3d.rs:819:5
+    |
+798 | struct Resources {
+    |        --------- field in this struct
+...
+819 |     depth: wgpu::Texture,
+    |     ^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `redes-app` (bin "redes-app" test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.97s
+     Running unittests src\main.rs (target\debug\deps\redes_app-f949ae9b8d9bcc9c.exe)
+
+running 273 tests
+test banco_terreno::tests::sizes_are_labelled_in_millions_or_thousands ... ok
+test banco_terreno::tests::the_median_and_p95_of_the_frames ... ok
+test detail::tests::a_fast_machine_climbs_to_the_finest_level ... ok
+test detail::tests::a_level_too_slow_is_not_retried_at_once ... ok
+test detail::tests::a_manual_setting_fixes_the_level ... ok
+test detail::tests::each_class_starts_at_its_budget ... ok
+test detail::tests::idle_gaps_are_not_frames ... ok
+test detail::tests::reduced_limits_lower_the_start ... ok
+test detail::tests::the_controller_converges_to_what_the_machine_holds ... ok
+test detail::tests::the_detail_does_not_flicker ... ok
+test detail::tests::the_detail_is_described_in_spanish ... ok
+test detail::tests::the_device_type_gives_the_class ... ok
+test detail::tests::the_levels_are_described_in_spanish ... ok
+test detail::tests::the_levels_go_from_coarse_to_fine ... ok
+test detail::tests::the_setting_is_read_in_spanish ... ok
+test cli_equals_app::the_window_changes_the_project_only_through_the_session ... ok
+test gpu3d::tests::the_3d_pass_writes_the_lit_frame_linear ... ok
+test gpu3d::tests::a_still_scene_is_not_uploaded_again ... ok
+test gpu3d::tests::layers_reduce_what_is_drawn ... ok
+test gpu3d::tests::the_detail_level_drives_the_network_levels ... ok
+test cli_equals_app::the_cli_and_the_app_leave_the_same_project_for_the_same_piece ... ok
+test gpu3d::tests::the_budget_respects_the_device_limit ... ok
+test cli_equals_app::the_inspector_weighs_a_component_like_the_bill_of_materials ... ok
+test cli_equals_app::a_failed_export_tells_the_cli_code_and_without_a_dialog_it_goes_beside_the_project ... ok
+test cli_equals_app::assigning_a_model_and_undoing_gives_the_project_back_exactly ... ok
+test cli_equals_app::the_inspector_lists_every_attribute_of_a_manhole_and_a_pipe_like_the_cli ... ok
+test gpu3d::tests::a_delivered_pixel_seen_close_keeps_its_colour ... ok
+test gpu3d::tests::the_second_rebuild_generates_no_pieces ... ok
+test cli_equals_app::the_cli_and_the_app_reimport_alike ... ok
+test gpu3d::tests::the_terrain_goes_as_selected_tiles_not_in_the_scene ... ok
+test gpu3d::tests::the_pieces_are_lit_per_pixel_on_the_interpolated_normal ... ok
+test gpu3d::tests::vertical_exaggeration_lives_in_the_matrix ... ok
+test gpu3d::tests::visible_surfaces_share_one_surface_budget ... ok
+test gpu_choice::tests::a_software_adapter_or_none_warns ... ok
+test gpu_choice::tests::the_gpu_view_is_the_default ... ok
+test gpu_choice::tests::the_line_names_the_adapter_its_class_backend_and_limits ... ok
+test gpu_choice::tests::the_painter_is_asked_for_with_cpu_or_gpu3d_0 ... ok
+test gpu_choice::tests::waiting_too_long_means_no_adapter ... ok
+test cli_equals_app::the_terrain_look_is_journalled_and_undone ... ok
+test cli_equals_app::the_cli_and_the_app_leave_the_same_project_for_the_same_commands ... ok
+test gpu3d::tests::the_works_window_edge_has_no_steps ... ok
+test gpu3d::tests::the_gpu_pass_draws_the_contours_where_the_terrain_says ... ok
+test gpu3d::tests::another_surface_tints_the_ground_in_its_colour ... ok
+test cli_equals_app::the_cli_and_the_app_write_the_same_files ... ok
+test inspector::tests::latitude_and_longitude_are_rows_like_the_others ... ok
+test inspector::tests::the_card_of_a_manhole_is_the_prototype_s ... ok
+test cli_equals_app::choosing_the_reference_surface_and_undoing_gives_it_back ... ok
+test gpu3d::tests::the_gpu_pass_shades_the_terrain_by_the_light ... ok
+test gpu3d::tests::the_gpu_pass_marks_the_sparse_zone_and_nothing_else ... ok
+test inspector::tests::the_card_s_actions_go_to_the_journal_and_its_history ... ok
+test inspector::tests::the_finding_is_a_card_on_top_of_the_inspector ... ok
+test lighting::tests::a_cool_light_always_and_a_warm_one_over_the_selection_in_its_tone ... ok
+test cli_equals_app::the_cli_and_the_app_approve_the_project_and_reopen_alike ... ok
+test lighting::tests::each_marked_panel_casts_from_its_background_and_text_is_lit_apart ... ok
+test lighting::tests::the_light_is_on_by_itself_only_on_a_dedicated_card ... ok
+test keyboard::tests::ca10_ctrl_s_saves_as_the_button_does ... ok
+test gpu3d::tests::the_gpu_pass_shows_the_colours_of_the_painter ... ok
+test look::tests::a_capture_chooses_its_theme ... ok
+test look::tests::the_figures_are_all_one_width ... ok
+test look::tests::the_two_themes_wear_their_own_colours ... ok
+test look::tests::values_line_up_by_their_decimal_point ... ok
+test modelos::tests::a_glb_mesh_keeps_the_normals_it_was_baked_with ... ok
+test modelos::tests::a_piece_with_an_invert_anchor_sits_on_the_invert_minus_its_slab ... ok
+test modelos::tests::a_z_up_mesh_comes_back_z_up ... ok
+test modelos::tests::el_modelo_se_coloca_en_la_cota_del_objeto ... ok
+test modelos::tests::el_proxy_se_calcula_una_vez_por_pieza ... ok
+test modelos::tests::la_instancia_usa_coordenadas_locales ... ok
+test modelos::tests::una_pieza_se_carga_una_sola_vez_para_varios_objetos ... ok
+test modelos::tests_proxy::el_proxy_quita_triangulos_degenerados ... ok
+test inspector::tests::the_card_keeps_everything_the_panel_showed ... ok
+test keyboard::tests::ca11_ctrl_z_and_ctrl_y_undo_and_redo_as_the_ribbon_does ... ok
+test keyboard::tests::other_keys_and_chords_do_not_turn_the_view ... ok
+test network_tree::tests::the_reveal_shows_the_network_then_the_family_then_the_object_in_the_middle ... ok
+test keyboard::tests::ca12_ctrl_z_in_the_remark_field_leaves_the_project ... ok
+test inspector::tests::what_is_under_the_card_s_fold_scrolls_into_it ... ok
+test inspector::tests::the_geometry_comes_right_after_the_review_keys ... ok
+test keyboard::tests::the_focus_notice_names_the_arrows_and_the_arrows_turn_the_view ... ok
+test network_tree::tests::the_tree_holds_every_object_under_its_network_and_family ... ok
+test piece_labels::tests::a_breakdown_line_reads_quantity_material_dn_class_and_source ... ok
+test piece_labels::tests::a_breakdown_line_without_material_says_it_has_none ... ok
+test piece_labels::tests::a_piece_without_breakdown_says_why_and_an_object_without_piece_says_nothing ... ok
+test network_tree::tests::a_row_wears_its_state_and_the_failures_of_the_last_validation ... ok
+test piece_labels::tests::a_value_the_manufacturer_does_not_publish_says_so_once ... ok
+test piece_labels::tests::a_user_piece_shows_its_missing_row_with_its_reason_and_small_parts_unrounded ... ok
+test piece_labels::tests::an_unsourced_shape_reads_amber_in_metres ... ok
+test keyboard::tests::the_focus_key_frames_the_selection_for_review ... ok
+test piece_labels::tests::adaptable_measures_say_whether_the_design_gave_them ... ok
+test piece_labels::tests::small_recipe_values_are_not_rounded_into_others ... ok
+test piece_labels::tests::the_valve_box_depth_and_its_cited_shapes_are_not_amber ... ok
+test piece_labels::tests::values_show_in_mm_m_or_degrees_followed_by_their_source ... ok
+test piece_labels::tests::no_english_parameter_name_leaks_into_the_inspector ... ok
+test network_tree::tests::a_capture_shows_the_revealed_row_on_its_first_frame ... ok
+test gpu3d::tests::the_works_window_leaves_out_the_ground_over_the_works ... ok
+test gpu3d::tests::the_works_window_is_translucent_by_default ... ok
+test network_tree::tests::a_revealed_object_keeps_its_family_in_view ... ok
+test observaciones::tests::el_inspector_anade_y_cierra_observaciones ... ok
+test profile_strip::tests::the_exaggeration_reads_whole_at_1280 ... ok
+test profile_strip::tests::the_findings_are_marked_in_the_profile ... ok
+test profile_strip::tests::the_exaggeration_is_the_same_open_and_folded ... ok
+test project_actions::tests::a_folder_wider_than_the_card_is_shortened_by_its_middle ... ok
+test project_actions::tests::a_short_path_is_shown_whole ... ok
+test profile_strip::tests::a_click_on_the_profile_selects ... ok
+test project_actions::tests::the_record_path_breaks_at_separators_and_keeps_the_file_name_whole ... ok
+test network_tree::tests::the_selection_goes_from_the_tree_to_the_view_and_back ... ok
+test rescue_window::tests::ca01_closing_with_changes_leaves_the_rescue_beside_the_redes ... ok
+test profile_strip::tests::the_profile_of_the_selection_is_always_under_the_view ... ok
+test profile_strip::tests::without_a_run_the_strip_says_why ... ok
+test observaciones::tests::undo_and_redo_buttons_restore_each_review_step ... ok
+test rescue_window::tests::ca02_closing_clean_or_without_a_file_writes_no_rescue ... ok
+test profile_strip::tests::the_selected_pipe_reads_apart_from_the_findings ... ok
+test profile_strip::tests::the_table_of_the_profile_drops_from_its_header ... ok
+test profile_strip::tests::the_table_of_the_profile_fits_inside_its_drop ... ok
+test profile_strip::tests::the_profile_folds_and_the_view_grows ... ok
+test review_view::tests::a_buried_valve_fills_its_review_view ... ok
+test rescue_window::tests::ca03_a_save_in_flight_decides_the_rescue ... ok
+test rescue_window::tests::ca08_an_orthophoto_left_in_memory_goes_with_the_rescue ... ok
+test rescue_window::tests::ca13_closing_over_a_panicking_save_writes_the_rescue ... ok
+test gpu3d::tests::the_gpu_pass_drapes_the_photo_where_it_lies ... ok
+test rescue_window::tests::ca05_recover_saves_from_the_rescues_base ... ok
+test rescue_window::tests::ca09_a_damaged_rescue_is_said_and_left ... ok
+test review_view::tests::axis_near_keeps_the_samples_within_reach ... ok
+test review_view::tests::a_click_selects_without_moving_the_camera ... ok
+test review_view::tests::run_heading_goes_from_the_first_point_to_the_last ... ok
+test rescue_window::tests::ca06_discard_removes_the_rescue ... ok
+test review_view::tests::a_link_is_seen_from_behind_its_first_end ... ok
+test review_view::tests::a_sample_of_the_city_has_a_finite_view_that_shows_it ... ok
+test review_view::tests::a_link_without_heights_is_framed_at_a_finite_distance ... ok
+test rescue_window::tests::ca05_recover_then_a_good_save_removes_the_rescue ... ok
+test review_view::tests::a_manhole_is_framed_with_the_pipes_that_reach_it ... ok
+test rescue_window::tests::ca04_a_current_rescue_is_offered_and_the_review_waits ... ok
+test review_view::tests::the_buried_pipes_of_a_node_show_through_the_works_window ... ok
+test rescue_window::tests::ca07_an_old_rescue_is_kept_or_discarded_never_loaded ... ok
+test review_view::tests::the_distance_is_the_closest_that_keeps_the_shot_inside ... ok
+test review_view::tests::the_review_view_opens_the_ground_around_the_object_unless_the_user_chose ... ok
+test review_view::tests::the_source_scene_of_a_long_link_is_not_empty ... ok
+test review_view::tests::the_selection_of_a_capture_is_framed_for_review ... ok
+test gpu3d::tests::the_gpu_pass_smooths_the_sparse_zone_and_nothing_else ... ok
+test network_tree::tests::the_tree_of_twenty_thousand_links_stays_fluid ... ok
+test ribbon::tests::each_button_is_on_its_tab ... ok
+test ribbon::tests::the_ribbon_opens_folded_in_a_low_window ... ok
+test saving::tests::a_request_returns_while_the_writer_is_still_writing ... ok
+test ribbon::tests::every_tab_fits_the_window_and_the_view_keeps_its_height ... ok
+test saving::tests::ca13_a_panicking_writer_ends_the_save_with_e_interno ... ok
+test saving::tests::ca13_dropping_the_saver_over_a_panicking_save_does_not_panic ... ok
+test saving::tests::ca05_a_good_save_moves_the_base_and_a_refused_one_does_not ... ok
+test saving::tests::measure_the_ui_time_of_a_save ... ignored, measurement: needs REDES_MEDIR_GUARDADO
+test saving::tests::requests_during_a_save_coalesce_into_the_newest ... ok
+test ribbon::tests::the_findings_drop_under_the_validation_group ... ok
+test saving::tests::the_worker_wakes_the_window_when_it_ends ... ok
+test saving::tests::the_default_writer_is_the_atomic_project_save ... ok
+test saving::tests::waiting_finishes_the_running_save_and_the_queued_one ... ok
+test saving::tests::dropping_the_saver_finishes_the_save ... ok
+test ribbon::tests::the_ribbon_changes_tab_and_folds ... ok
+test review_view::tests::a_framed_link_reads_as_a_tube_and_not_a_line ... ok
+test search::tests::a_code_prefix_lists_the_codes_that_start_with_it_in_natural_order ... ok
+test search::tests::a_family_name_lists_its_objects_after_the_codes ... ok
+test search::tests::a_family_filter_keeps_that_family_only ... ok
+test review_view::tests::every_object_of_the_chain_has_a_finite_view_that_shows_it ... ok
+test search::tests::the_filter_options_of_a_capture_are_read_and_checked ... ok
+test search::tests::a_hidden_object_is_not_picked_and_choosing_it_takes_the_filter_off ... ok
+test search::tests::the_list_never_passes_its_cap ... ok
+test review_view::tests::the_review_view_keeps_the_object_clear_of_the_panels_over_the_view ... ok
+test ribbon::tests::the_header_and_the_view_tab_do_what_they_did ... ok
+test section_view::tests::the_button_steps_through_the_exaggerations_and_back_to_one ... ok
+test search::tests::choosing_a_result_selects_it_and_frames_it_for_review ... ok
+test search::tests::escape_closes_the_search_and_ctrl_k_toggles_it ... ok
+test search::tests::what_a_filter_leaves_is_named_from_afar ... ok
+test search::tests::a_filter_frames_what_it_leaves_in_view ... ok
+test section_view::tests::the_capture_options_set_the_section_and_the_exaggeration ... ok
+test search::tests::after_choosing_a_result_the_keys_go_back_to_the_view ... ok
+test search::tests::the_nodes_chip_hides_the_nodes ... ok
+test section_view::tests::the_section_along_a_link_frames_its_end_up_close ... ok
+test selection_glow::tests::a_pipe_s_light_hangs_halfway_along_it_in_plan ... ok
+test lighting::tests::an_srgb_blended_frame_is_lit_like_a_linear_one ... ok
+test lighting::tests::the_middle_of_an_amber_halo_stays_amber_under_the_warm_light ... ok
+test sheet_link::tests::a_manhole_shows_the_joint_sheet_only_when_it_declares_its_joint ... ok
+test sheet_link::tests::the_inspector_names_the_sheet_of_a_manhole_and_its_status ... ok
+test sheet_link::tests::the_inspector_says_sin_ficha_when_no_sheet_covers_the_object ... ok
+test section_view::tests::the_section_follows_the_selection ... ok
+test section_view::tests::wrong_capture_options_are_clear_errors ... ok
+test selection_glow::tests::the_light_takes_the_gravest_finding_of_the_selected_object ... ok
+test selection_glow::tests::a_long_pipe_glows_at_its_finding_s_ring ... ok
+test section_view::tests::the_exaggeration_does_not_change_the_values_shown ... ok
+test section_view::tests::the_section_faces_the_camera_and_turns_and_moves ... ok
+test surfaces_panel::tests::the_hidden_surfaces_come_from_the_command_line ... ok
+test surfaces_panel::tests::hidden_surfaces_are_not_drawn_and_keep_their_colour_slot ... ok
+test tests::a_flume_shows_the_function_the_design_declares_or_a_dash ... ok
+test snapshot_scenes::tests::a_scene_with_a_selection_shows_the_object_in_the_inspector ... ok
+test tests::a_label_by_the_edge_of_the_canvas_stays_whole_beside_its_object ... ok
+test snapshot_scenes::tests::an_unknown_or_missing_code_is_a_clear_error ... ok
+test section_view::tests::the_vertical_button_shows_the_factor_and_steps_it ... ok
+test tests::a_failed_save_keeps_the_project_dirty ... ok
+test tests::abrir_un_archivo_inexistente_no_cae_al_demo ... ok
+test tests::a_manhole_without_inner_diameter_shows_no_diameter ... ok
+test tests::a_changed_terrain_look_is_saved_with_the_project ... ok
+test search::tests::the_observed_filter_leaves_only_those_in_view ... ok
+test tests::an_edit_during_a_save_keeps_the_project_dirty ... ok
+test tests::ca03_a_save_over_a_redes_another_process_saved_is_refused ... ok
+test tests::a_long_notice_leaves_the_review_state_in_the_status_bar ... ok
+test tests::a_graphics_card_opens_without_the_warning ... ok
+test selection_glow::tests::the_selection_glows_on_the_view_and_the_light_hangs_over_it ... ok
+test snapshot_scenes::tests::a_capture_keeps_the_distance_and_angles_it_asks_for ... ok
+test tests::ca13_a_panicking_save_is_an_error_and_the_window_stays ... ok
+test tests::ca06_a_removed_redes_is_written_and_an_unreadable_one_refuses ... ok
+test tests::ca05_the_window_saves_again_over_its_own_save ... ok
+test tests::la_escena_pozos_encuadra_el_pozo ... ok
+test snapshot_scenes::tests::a_node_code_selects_too_and_without_the_option_the_scene_keeps_its_choice ... ok
+test tests::ca04_a_refused_save_leaves_every_file_beside_the_redes ... ok
+test tests::sin_candidatos_carga_el_demo ... ok
+test tests::a_software_adapter_warns_and_starts_low ... ok
+test tests::observar_desde_el_inspector_cambia_el_estado ... ok
+test tests::steppers_walk_the_offered_values ... ok
+test tests::the_command_line_sets_the_terrain_look ... ok
+test tests::the_command_line_sets_the_works_visible ... ok
+test tests::the_core_spreads_the_labels_with_the_box_the_window_draws ... ok
+test tests::painter_only_modes_draw_with_the_painter ... ok
+test tests::el_boton_foco_acerca_la_camara ... ok
+test tests::el_boton_explosion_separa_la_pieza ... ok
+test tests::el_boton_corte_activa_y_desactiva_el_plano ... ok
+test tests::the_inspector_says_the_measured_lengths_are_grid_lengths ... ok
+test tests::the_inspector_weighs_only_with_a_declared_density ... ok
+test tests::the_ramp_steps_are_round ... ok
+test tests::mover_la_camara_en_3d_no_regenera_la_malla ... ok
+test tests::the_inspector_counts_the_grid_nodes_of_the_terrain ... ok
+test tests::el_inspector_no_edita_parametros_del_diseno ... ok
+test tests::sin_seleccion_no_hay_chips ... ok
+test tests::the_scenes_show_the_object_named_on_the_command_line ... ok
+test tests::the_terrain_starts_off_only_when_asked_on_the_command_line ... ok
+test tests::slow_frames_lower_the_automatic_detail_only ... ok
+test ribbon::tests::every_control_of_before_has_its_place ... ok
+test tests::the_profile_of_the_selected_pipe_is_under_the_view ... ok
+test tests::salir_del_modo_vuelve_a_la_vista_general ... ok
+test validacion::tests::a_capture_chooses_its_finding_view_and_distance_on_the_command_line ... ok
+test validacion::tests::a_capture_of_an_object_without_findings_still_frames_and_selects_it ... ok
+test validacion::tests::a_capture_shows_the_first_failure_of_the_rule_it_names ... ok
+test tests::without_an_adapter_the_painter_draws ... ok
+test tests::the_theme_changes_the_look ... ok
+test validacion::tests::a_label_on_the_ring_moves_off_it_sideways ... ok
+test tests::the_shared_structures_are_a_layer_with_their_count ... ok
+test tests::the_view_keeps_the_dark_ink_in_the_light_theme ... ok
+test validacion::tests::findings_without_data_are_gathered_by_rule_after_the_failures ... ok
+test ribbon::tests::the_ribbon_reviews_the_selection_as_the_inspector_does ... ok
+test validacion::tests::a_small_finding_is_framed_up_close_and_a_long_one_from_afar ... ok
+test validacion::tests::the_chosen_finding_heads_the_list ... ok
+test validacion::tests::the_listed_finding_names_its_threshold_source ... ok
+test tests::the_terrain_panel_labels_the_smoothed_view ... ok
+test validacion::tests::a_finding_along_a_pipe_shows_its_chainage_apart ... ok
+test validacion::tests::the_ring_of_a_piece_sits_on_its_pipes_not_at_its_cover ... ok
+test validacion::tests::the_ring_sits_at_the_height_of_the_pipe_where_the_finding_is ... ok
+test validacion::tests::a_node_s_finding_is_framed_by_its_piece_with_the_ring_in_view ... ok
+test validacion::tests::a_frame_bigger_than_the_baked_piece_stays_in_the_clear ... ok
+test versioned_scripts::an_option_is_read_from_markdown_and_from_code ... ok
+test versioned_scripts::every_script_in_the_repo_is_replayed ... ok
+test tests::the_first_canvas_is_the_laid_out_one ... ok
+test versioned_scripts::the_guide_names_only_options_the_app_reads ... ok
+test review_view::tests::the_label_of_a_reviewed_link_is_not_where_its_end_nodes_hide_the_pipe ... ok
+test versioned_scripts::a_key_that_is_not_on_screen_fails_the_replay ... ok
+test view_room::tests::the_clear_area_leaves_out_the_bar_and_the_card ... ok
+test validacion::tests::the_validar_scene_with_its_object_selected_keeps_the_ring_in_the_middle ... ok
+test validacion::tests::going_to_a_finding_puts_it_first_in_the_panel ... ok
+test tests::the_terrain_panel_turns_the_contours_on ... ok
+test tests::the_terrain_section_drives_the_look_and_the_legend ... ok
+test validacion::tests::validar_y_navegar_a_un_hallazgo ... ok
+test validacion::tests::going_to_a_finding_opens_the_ground_over_its_buried_pipe ... ok
+test versioned_scripts::the_rescue_walkthrough_recovers_undoes_redoes_and_saves ... ok
+test lighting::tests::the_selection_s_light_pools_warm_around_it_on_the_software_adapter ... ok
+test versioned_scripts::the_search_walkthrough_presses_its_keys ... ok
+test tests::works_visible_opens_the_terrain_around_the_works ... ok
+test tests::the_terrain_panel_turns_the_density_layer_on ... ok
+test validacion::tests::the_validar_scene_frames_a_unit_s_whole_piece_in_the_clear ... ok
+test review_view::tests::the_label_of_the_reviewed_object_is_always_drawn ... ok
+test ribbon::tests::the_glass_bar_and_the_view_tab_do_the_same ... ok
+test versioned_scripts::every_versioned_walkthrough_finds_each_key_it_presses ... ok
+
+test result: ok. 272 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 20.48s
+
+     Running unittests src\main.rs (target\debug\deps\redes-5a61da3e7263c92e.exe)
+
+running 9 tests
+test exportar_blender::tests::the_scene_text_goes_beside_the_blend ... ok
+test exportar_ifc::tests::the_text_goes_beside_the_ifc ... ok
+test hornear::tests::two_bakes_stage_the_same_piece_under_different_names ... ok
+test loose_element::tests::an_identity_part_is_lowercase_letters_digits_and_single_dashes ... ok
+test loose_element::tests::the_generator_of_a_glb_says_its_tool ... ok
+test tests::a_changed_or_held_redes_asks_to_run_the_command_again ... ok
+test tests::the_hint_follows_the_typed_code_not_the_message ... ok
+test tests::the_catalogue_is_the_table_the_envelope_reads ... ok
+test tests::every_code_the_cli_writes_is_in_the_table ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\acta.rs (target\debug\deps\acta-69a5c05e5a747684.exe)
+
+running 3 tests
+test the_cli_hands_the_opted_in_login_to_the_journal_and_the_remarks ... ok
+test un_formato_desconocido_falla_con_salida_distinta_de_cero ... ok
+test acta_csv_y_html_con_las_observaciones ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests\aplicar.rs (target\debug\deps\aplicar-c45248742b85896e.exe)
+
+running 5 tests
+test the_schema_publishes_every_op_with_its_fields ... ok
+test a_dry_run_batch_tells_its_effects_and_writes_nothing ... ok
+test a_batch_that_is_not_redes_comandos_1_is_refused ... ok
+test a_batch_with_one_invalid_command_writes_nothing ... ok
+test a_batch_leaves_the_same_project_as_its_commands_one_by_one ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests\biblioteca_compartida.rs (target\debug\deps\biblioteca_compartida-3ec0e170ef9c13d8.exe)
+
+running 6 tests
+test a_catalogue_declaring_another_network_is_refused ... ok
+test a_catalogue_lists_its_set_and_the_shared_library_lists_its_pieces ... ok
+test a_truncated_shared_manifest_warns_and_does_not_break_the_bake ... ok
+test without_a_named_shared_library_none_is_used ... ok
+test two_projects_draw_the_same_shared_elbow_without_blender ... ok
+test blender_bakes_once_and_the_second_project_needs_no_blender ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.40s
+
+     Running tests\biblioteca_jerarquica.rs (target\debug\deps\biblioteca_jerarquica-d6729d01233f78c8.exe)
+
+running 25 tests
+test a_valid_base_piece_is_valid_measured_and_nothing_is_written ... ok
+test more_than_a_million_instances_is_refused_before_it_is_built ... ok
+test the_company_layer_needs_its_folder ... ok
+test an_enormous_manifest_is_not_parsed ... ok
+test a_junction_that_leads_out_of_the_folder_is_refused ... ok
+test a_room_resolves_to_the_same_tree_twice_and_nothing_is_written ... ok
+test an_executable_is_refused_and_a_recipe_in_its_source_folder_is_never_run ... ok
+test the_schema_publishes_the_assembly_commands_and_codes ... ok
+test the_schema_publishes_the_codes_of_the_element ... ok
+test the_total_quantity_multiplies_down_the_levels ... ok
+test the_schema_publishes_the_codes_of_the_layers ... ok
+test the_schema_publishes_the_element_warning ... ok
+test a_refused_element_leaves_the_layer_intact ... ok
+test the_tree_multiplies_the_quantities_down_to_the_base_pieces ... ok
+test importing_an_element_copies_it_into_the_layer_and_indexes_it ... ok
+test a_missing_element_is_ok_with_its_warning_its_finding_and_a_line_without_data ... ok
+test a_cycle_a_higher_level_or_a_parameter_out_of_range_is_refused ... ok
+test a_layer_is_validated_and_indexed_and_a_stale_index_warns ... ok
+test project_info_names_a_changed_or_missing_pinned_copy ... ok
+test units_connections_and_heavy_meshes_have_their_own_codes ... ok
+test a_plan_with_the_official_valve_pins_it_and_the_project_opens_without_libraries ... ok
+test the_user_shadows_the_official_and_without_official_it_takes_no_part ... ok
+test two_imports_at_once_keep_both ... ok
+test a_path_out_of_the_folder_is_refused_unread_and_the_layer_is_left_intact ... ok
+test each_missing_field_gives_its_code_with_the_file_and_the_field ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+
+     Running tests\biblioteca_limpiar.rs (target\debug\deps\biblioteca_limpiar-9572385e4ef1556d.exe)
+
+running 3 tests
+test dry_run_removes_nothing_and_without_a_shared_library_it_fails ... ok
+test with_another_redes_at_work_only_dead_leftovers_go_and_it_warns ... ok
+test cleaning_leaves_what_the_manifest_lists_and_the_projects_draw ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running tests\biblioteca_oficial.rs (target\debug\deps\biblioteca_oficial-dcda89003a41cc91.exe)
+
+running 4 tests
+test strict_turns_a_warning_into_a_failure_and_indexes_nothing ... ok
+test a_loose_glb_imported_into_a_layer_becomes_an_element_of_it ... ok
+test a_recipe_named_by_its_name_comes_from_the_official_layer_with_the_same_key ... ok
+test the_official_layer_is_valid_without_a_single_warning ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+
+     Running tests\calidad_topografia.rs (target\debug\deps\calidad_topografia-bf5b42cb904091d4.exe)
+
+running 5 tests
+test a_threshold_that_is_not_a_length_is_refused ... ok
+test the_schema_lists_the_quality_warnings ... ok
+test a_reimported_plan_with_terrain_reports_its_quality ... ok
+test a_sparse_survey_imports_with_long_triangle_warnings_in_the_gap ... ok
+test duplicates_and_a_spike_are_warned_with_coordinates_and_numbers ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests\canal.rs (target\debug\deps\canal-a7d82fc1dc7807d2.exe)
+
+running 4 tests
+test the_cli_writes_a_project_in_one_place ... ok
+test an_applied_review_is_saved_with_its_command ... ok
+test a_dry_run_review_writes_nothing_and_names_the_file_as_it_is ... ok
+test a_refused_review_leaves_the_file_byte_identical ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests\catalogo.rs (target\debug\deps\catalogo-424b178efe654ac0.exe)
+
+running 8 tests
+test an_incomplete_catalogue_fails_naming_field_and_dn ... ok
+test an_unknown_network_is_an_argument_error ... ok
+test the_schema_lists_the_command_and_its_codes ... ok
+test following_the_skill_gives_catalogues_the_cli_accepts ... ok
+test the_plan_names_its_catalogues_and_fails_whole_if_one_cannot_be_used ... ok
+test the_catalogue_may_declare_its_material_density_with_its_reference ... ok
+test the_demo_catalogues_validate_dry_and_then_are_assigned ... ok
+test the_delivery_assigns_catalogues_by_zone_and_by_link ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests\contrato.rs (target\debug\deps\contrato-9715ddfadcbe1255.exe)
+
+running 25 tests
+test a_malformed_glb_gets_an_envelope_not_a_panic ... ok
+test el_esquema_lista_los_valores_de_los_atributos_de_lista ... ok
+test capacidades_publica_el_registro_completo ... ok
+test every_subtype_the_skills_cite_is_in_the_schema ... ok
+test aprobar_un_objeto_inexistente_devuelve_e_state_not_found ... ok
+test dry_run_no_escribe_ni_un_archivo ... ok
+test sin_proyecto_el_error_es_e_proj_not_found_y_codigo_4 ... ok
+test cantidades_publica_filas_y_totales ... ok
+test quantities_publish_unreadable_measures_and_partial_rows ... ok
+test quiet_no_imprime_nada_y_pretty_indenta ... ok
+test todo_sobre_declara_su_esquema_y_su_ok ... ok
+test los_proyectos_de_demo_abren ... ok
+test the_object_list_says_what_each_length_measures ... ok
+test un_archivo_ilegible_da_e_io_not_found_y_codigo_7 ... ok
+test una_familia_inexistente_no_rompe_el_esquema ... ok
+test un_dxf_ajeno_da_e_fmt_not_redes_sin_tocar_el_proyecto ... ok
+test el_dxf_sale_y_vuelve_por_el_cli ... ok
+test importar_plan_en_seco_da_el_informe_completo_sin_escribir ... ok
+test un_proyecto_nuevo_se_crea_y_se_puede_leer ... ok
+test the_volume_and_area_groups_list_every_unreadable_measure ... ok
+test biblioteca_aplicar_no_mueve_los_vertices_del_diseno ... ok
+test solo_abre_la_version_vigente_del_proyecto_y_del_plan ... ok
+test proyecto_diff_reporta_altas_bajas_y_cambios_y_escribe_csv ... ok
+test las_observaciones_tienen_historial ... ok
+test aprobar_el_proyecto_con_observados_devuelve_e_state_observed ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.57s
+
+     Running tests\contrato_dato.rs (target\debug\deps\contrato_dato-b03d940cba76d63d.exe)
+
+running 13 tests
+test ca_10_with_blender_the_unreadable_stages_are_exported_out_of_every_group ... ignored, requiere Blender 5.1 con IfcOpenShell (Bonsai o $REDES_IFCOPENSHELL); sin ellos falla
+test ca_11_the_schema_describes_the_incomplete_dato_and_publishes_the_unreadable_stage_warning ... ok
+test ca_09_a_dry_run_warns_each_unreadable_stage_and_leaves_it_out_of_every_group ... ok
+test ca_06_a_plan_with_complete_data_enters_and_keeps_each_unit_and_source_exactly ... ok
+test ca_01_a_node_dato_without_source_refuses_the_plan_and_leaves_the_project_as_it_was ... ok
+test ca_03_every_incomplete_dato_is_listed_and_no_object_of_the_plan_enters ... ok
+test ca_12_no_example_of_the_ingest_skill_brings_an_incomplete_dato_and_its_plans_import ... ok
+test ca_05_the_dry_run_gives_the_same_error_as_the_real_import ... ok
+test ca_08_a_number_without_unit_goes_out_as_a_number_and_text_and_boolean_as_before ... ok
+test ca_07_a_numeric_attribute_goes_out_as_a_number_with_the_unit_of_its_family_schema ... ok
+test ca_02_a_link_dato_without_unit_empty_or_blank_is_refused_naming_link_key_and_unit ... ok
+test ca_04_reimporting_a_plan_with_an_incomplete_dato_keeps_design_revision_and_journal ... ok
+test feature_contrato_dato_no_number_enters_or_leaves_without_its_unit ... ok
+
+test result: ok. 12 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.72s
+
+     Running tests\crs.rs (target\debug\deps\crs-556fc62f16dd61a3.exe)
+
+running 6 tests
+test a_new_project_without_crs_is_e_crs_and_writes_nothing ... ok
+test the_schema_lists_the_supported_crs_and_transformations ... ok
+test a_new_project_must_be_in_a_projected_crs_of_the_table ... ok
+test a_psad56_plan_without_its_transformation_is_e_crs_with_exit_1_and_a_hint ... ok
+test a_psad56_plan_with_crs_and_transformation_on_the_command_line_is_reprojected ... ok
+test exports_take_crs_and_a_dxf_refuses_degrees ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests\curvas_entrada.rs (target\debug\deps\curvas_entrada-6c16b1403ca69439.exe)
+
+running 4 tests
+test the_translation_keeps_every_contour_vertex_with_its_elevation ... ok
+test contours_import_with_their_false_terraces_warned ... ok
+test without_terraces_the_flips_are_reported_and_kept_in_the_sources ... ok
+test a_reimported_plan_flips_its_terraces_when_asked ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+
+     Running tests\dxf_r12.rs (target\debug\deps\dxf_r12-e65bc6d9e290ff3e.exe)
+
+running 5 tests
+test r12::checker_tests::a_minimal_r12_passes ... ok
+test r12::checker_tests::each_broken_rule_is_found ... ok
+test the_dxf_files_of_a_folder_are_r12 ... ignored, checks the folder REDES_DXF_R12 names
+test the_city_goes_out_as_r12_files_autocad_opens ... ok
+test the_chain_goes_out_as_r12_files_autocad_opens ... ok
+
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.72s
+
+     Running tests\dxf_round_trip.rs (target\debug\deps\dxf_round_trip-e9cb00ea0ef2df63.exe)
+
+running 4 tests
