@@ -24,7 +24,7 @@ registrar con id `un-solo-escritor-r1-<DIM>-<NN>`.
 | CA-06 | `revision_on_disk`: `NotFound` → `None` (escribe); cabecera ilegible → error de lectura | `ca06_a_removed_redes_is_written…` y núcleo `a_head_that_is_not_a_project_refuses_the_save` / `a_missing_redes_is_written` | Sí, con el escritor viejo falla CA-06 (progress.md) |
 | CA-07 | `ProcessLock::acquire` + `HolderWatch` por ficha de dueño; plazo 10 s con el mismo dueño; pista `io_hint` | `ca07_a_command_waits…` y `ca07_one_same_holder_past_ten_seconds…` (salida 7, nombra `p.redes.cerrojo`, hint, bytes intactos); núcleo `a_chain_of_short_project_holds_does_not_time_out` | Sí |
 | CA-08 | cerrojo del SO (`File::try_lock`), lo suelta el sistema | `ca08_a_dead_holder_does_not_block` (hijo muerto con `kill`) y núcleo `a_process_that_dies_holding…` | Sí por construcción: con `FileLock` (create_new) quedaría bloqueado |
-| CA-09 | `open_project(.., dry)` no retiene | `ca09_a_dry_run_does_not_wait_for_the_holder` (<5 s, bytes intactos) | Sí |
+| CA-09 | `open_project(.., dry)` no retiene | `ca09_a_dry_run_does_not_wait_for_the_holder` (no espera al dueño, bytes intactos) | Sí |
 | CA-10 | `save_if_unchanged` / `save_held` sobre `Storage` | `project_io::hold_tests::ca10…` y `library_pin/tests.rs` (MemoryStorage, mensaje con ambas revisiones, almacenamiento idéntico) | Sí |
 | CA-11 | `library_manifest::import_piece` con `update_under_lock_in` | `manifiesto_bajo_cerrojo.rs::ca11_two_imports_at_once_keep_both_pieces` y el núcleo en memoria | Sí: rojo ronda 3 (pierde una pieza) |
 | CA-12 | poda movida a `Answer::ReportThenPrune` tras el guardado (`main.rs:696`); `prune_stale_pieces` usa el proyecto guardado | `ca12_a_failed_save_after_a_bake_keeps_the_pieces_the_redes_cites` (`.redes` de solo lectura) | Sí |
@@ -55,7 +55,7 @@ prohíbe `guardar(`, `guardar_en(`, `guardar_si_no_cambio(` en la CLI); es el ca
   el `.redes` en disco cita. (Otros proyectos que compartan la misma carpeta de biblioteca ya perdían
   piezas antes: preexistente.)
 - Docs: D147 (docs/22:149), docs/04 (sección de cerrojo y filas de «Qué hacer si») y la descripción
-  de los códigos coinciden con el comportamiento del código (10 s con el mismo dueño, salida 5 y 7,
+  de los códigos coinciden con el comportamiento del código (la espera con el mismo dueño, salida 5 y 7,
   `--dry-run` sin cerrojo, ficha `pid.n` sin usuario ni máquina, `.cerrojo` vacío que no se borra).
 
 ## Observaciones (máximo 5)
