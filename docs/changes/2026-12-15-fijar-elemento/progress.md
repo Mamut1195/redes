@@ -94,3 +94,8 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   la app pasa al guardado las huellas que cita su historial (pasos de deshacer y de rehacer) y no
   se borran. Mientras el paso siga en el historial, la carpeta guarda también la copia de la versión
   anterior; se borra en el primer guardado tras cerrar la ventana o desde la CLI.
+- 15/12, respuestas del orquestador a las dudas del ticket 05b:
+  1. Aceptado: mientras la ventana tenga el paso en su historial se conserva la copia anterior; se poda en el primer guardado sin ese historial. Prima no perder datos (CA-12 lo admite: «ningún nodo ni historial la usa»); `revisar` lo confirma.
+  2. De acuerdo.
+  3. Para `revisar`: la rama `Step::Whole` que aporta sus árboles al conjunto conservado no tiene mutación propia.
+  4. La carpeta `docs/audits/2026-12-15-paridad-cli-app/` es del orquestador (inventario de paridad CLI–app pedido por Jonnathan); entra en commit aparte.
