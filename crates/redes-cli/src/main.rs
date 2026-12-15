@@ -1736,6 +1736,7 @@ fn error_catalogue() -> Vec<(&'static str, &'static str, i32)> {
                 .chain(redes_core::api::biblioteca::WARNING_CODES)
                 .chain(redes_core::api::biblioteca::LAYER_WARNING_CODES)
                 .chain(redes_core::api::biblioteca::PIN_WARNING_CODES)
+                .chain(redes_core::api::ifc::WARNING_CODES)
                 .copied(),
         )
         .collect()

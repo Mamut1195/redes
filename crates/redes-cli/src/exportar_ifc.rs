@@ -12,8 +12,12 @@ use std::process::Command;
 use std::time::Instant;
 
 use redes_core::api::escena_blender::BlenderSceneRequest;
-use redes_core::api::ifc::{IFC_CONTRACT, IFC_SCRIPT, IfcScene, ifc_scene};
-use redes_core::api::{DiskStorage, Envelope, ErrorCode, Project, RedesError, Storage, redes_err};
+use redes_core::api::ifc::{
+    IFC_CONTRACT, IFC_SCRIPT, IfcScene, UNREADABLE_STAGE_WARNING, ifc_scene,
+};
+use redes_core::api::{
+    Diagnostic, DiskStorage, Envelope, ErrorCode, Project, RedesError, Severity, Storage, redes_err,
+};
 use serde_json::json;
 
 use crate::exportar_blender::{absolute, project_library, tail};
@@ -95,15 +99,17 @@ fn export(p: &Project, path: &Path, args: &IfcArgs, dry: bool) -> Result<Envelop
     let recipe = ifc_recipe(args.recetas.as_deref());
     let text_file = ifc_text_path(&args.salida);
     if dry {
-        return Ok(Envelope::ok(CMD).with_data(json!({
-            "dry_run": true,
-            "salida": args.salida.display().to_string(),
-            "texto": text_file.display().to_string(),
-            "bytes_texto": model.text.len(),
-            "blender": blender.map(|b| b.display().to_string()),
-            "receta": recipe.map(|r| r.display().to_string()),
-            "resumen": model.summary,
-        })));
+        return Ok(Envelope::ok(CMD)
+            .with_data(json!({
+                "dry_run": true,
+                "salida": args.salida.display().to_string(),
+                "texto": text_file.display().to_string(),
+                "bytes_texto": model.text.len(),
+                "blender": blender.map(|b| b.display().to_string()),
+                "receta": recipe.map(|r| r.display().to_string()),
+                "resumen": model.summary,
+            }))
+            .with_diagnostics(unreadable_stage_warnings(&model)));
     }
     let blender = blender.ok_or_else(|| {
         redes_err!(
@@ -134,7 +140,30 @@ fn export(p: &Project, path: &Path, args: &IfcArgs, dry: bool) -> Result<Envelop
             return Err(e);
         }
     };
-    Ok(Envelope::ok(CMD).with_data(report(&model, args, &text_file, &blender, &written)))
+    Ok(Envelope::ok(CMD)
+        .with_data(report(&model, args, &text_file, &blender, &written))
+        .with_diagnostics(unreadable_stage_warnings(&model)))
+}
+
+/// One warning per object whose stage cannot be read (D146): it went out in no stage group.
+fn unreadable_stage_warnings(model: &IfcScene) -> Vec<Diagnostic> {
+    model
+        .summary
+        .etapa_ilegible
+        .iter()
+        .map(|u| {
+            Diagnostic::new(
+                UNREADABLE_STAGE_WARNING,
+                Severity::Warning,
+                format!(
+                    "{} {}: la etapa «{}» no es texto ni un entero; se exporta fuera de todo grupo de etapa",
+                    u.clase, u.codigo, u.valor
+                ),
+            )
+            .at(u.id, &u.codigo)
+            .hint("Pida al proyectista la etapa como texto o entero y vuelva a importar la entrega; Redes no la redondea ni la adivina.")
+        })
+        .collect()
 }
 
 fn report(

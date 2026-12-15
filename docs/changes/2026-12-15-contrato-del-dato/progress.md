@@ -2,7 +2,7 @@
 
 Rama de integración: `auditoria/p1` (tickets en serie en este checkout, sin worktrees: una compilación a la vez en esta máquina)
 Estación actual: construir
-Siguiente paso: construir (ticket 03) · lanza: agente · puerta pendiente: ninguna
+Siguiente paso: construir (ticket 04) · lanza: agente · puerta pendiente: ninguna
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -13,8 +13,8 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | # | Estado | Rama | Commit |
 |---|---|---|---|
 | 01 | construido | auditoria/p1 | fca4878 |
-| 02 | construido | auditoria/p1 | (este commit) |
-| 03 | listo | — | — |
+| 02 | construido | auditoria/p1 | aa921be |
+| 03 | construido | auditoria/p1 | (este commit) |
 | 04 | listo | — | — |
 | 05 | listo | — | — |
 
@@ -57,3 +57,9 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   fallan; con `export::geojson_attr_value`, 8/8. Golden GeoJSON de La Esperanza regenerado y comparado elemento a
   elemento: geometría, claves, `datos`, texto y booleanos iguales; solo cambian 11 atributos numéricos (texto →
   `{valor, unidad}` o número, mismo valor). DXF y su golden sin cambio. Mutaciones geojson-*: 4/4 detectadas.
+- 03: rojo antes del arreglo (evidencia/t03-rojo.txt): CA-09 (ningún aviso; las etapas 3.5 y true se callaban) y CA-11
+  (el aviso no estaba en el catálogo) fallan; CA-10 queda `#[ignore]` (Blender con IfcOpenShell; su paso en`
+  `-Completo` es de C9). Con el arreglo, 10 ok y 1 ignorada; `exportar_ifc` y las pruebas de `ifc_scene` siguen en
+  verde (la etapa 1e20 sigue fuera de grupo, ahora con aviso). Golden de `redes esquema`: solo la fila
+  `W_IFC_ETAPA_ILEGIBLE`. Mutaciones etapa-* y esquema-sin-aviso-etapa: 6/6 detectadas. Sin prueba de mutación
+  para el aviso en la exportación real: solo la detectaría CA-10, ignorada.

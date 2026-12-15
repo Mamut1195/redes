@@ -9074,6 +9074,66 @@ $mutaciones = @(
         Destino = "contrato_dato"
         Que = "tomar la unidad de otro atributo de la familia (C3, CA-07, D146)"
     }
+    @{
+        Nombre = "etapa-fraccion-callada"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'None => return StageRead::Unreadable\(format!\("\{n\}"\)\),'
+        Reemplazo = 'None => return StageRead::NoStage,'
+        Prueba = "ca_09_a_dry_run_warns_each_unreadable_stage"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "callar la etapa decimal con fraccion: el objeto queda sin etapa sin aviso (C3, CA-09, D146)"
+    }
+    @{
+        Nombre = "etapa-booleana-callada"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'Value::Bool\(b\) => return StageRead::Unreadable\(b\.to_string\(\)\),'
+        Reemplazo = 'Value::Bool(_) => return StageRead::NoStage,'
+        Prueba = "ca_09_a_dry_run_warns_each_unreadable_stage"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "callar la etapa booleana (C3, CA-09, D146)"
+    }
+    @{
+        Nombre = "etapa-en-blanco-ilegible"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'if name\.is_empty\(\) \{\r?\n\s*StageRead::NoStage'
+        Reemplazo = 'if name.is_empty() { StageRead::Unreadable(name)'
+        Prueba = "ca_09_a_dry_run_warns_each_unreadable_stage"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "avisar como ilegible la etapa en blanco, que es sin etapa (C3, CA-09, D146)"
+    }
+    @{
+        Nombre = "etapa-ilegible-sin-aviso-en-seco"
+        Archivo = "crates/redes-cli/src/exportar_ifc.rs"
+        Patron = '\}\)\)\r?\n\s*\.with_diagnostics\(unreadable_stage_warnings\(&model\)\)\);'
+        Reemplazo = '})));'
+        Prueba = "ca_09_a_dry_run_warns_each_unreadable_stage"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "no avisar la etapa ilegible con --dry-run (C3, CA-09, D146)"
+    }
+    @{
+        Nombre = "etapa-ilegible-redondeada"
+        Archivo = "crates/redes-core/src/ifc_scene.rs"
+        Patron = 'Value::Num\(n\) => match whole_number\(\*n\) \{'
+        Reemplazo = 'Value::Num(n) => match whole_number(n.round()) {'
+        Prueba = "ca_09_a_dry_run_warns_each_unreadable_stage"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "redondear la etapa con fraccion en vez de avisarla (C3, CA-09, D146)"
+    }
+    @{
+        Nombre = "esquema-sin-aviso-etapa"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\.chain\(redes_core::api::ifc::WARNING_CODES\)'
+        Reemplazo = ''
+        Prueba = "ca_11_the_schema_describes"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "no publicar W_IFC_ETAPA_ILEGIBLE en redes esquema (C3, CA-11, D146)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

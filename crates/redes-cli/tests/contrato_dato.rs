@@ -338,3 +338,168 @@ fn ca_08_a_number_without_unit_goes_out_as_a_number_and_text_and_boolean_as_befo
     assert_eq!(chamber["material"], "Hormigón");
     assert_eq!(chamber["llave_muestreo"], "true");
 }
+
+#[test]
+fn ca_11_the_schema_describes_the_incomplete_dato_and_publishes_the_unreadable_stage_warning() {
+    let dir = scratch_dir("contrato-dato-ca11");
+    let (code, j) = run(&["esquema"], &dir);
+    assert_eq!(code, 0, "{j}");
+    let codes = j["data"]["codigos_error"].as_array().unwrap();
+    let described = |code: &str| {
+        codes
+            .iter()
+            .find(|c| c[0] == code)
+            .unwrap_or_else(|| panic!("{code} is not in the catalogue"))
+            .clone()
+    };
+    let field = described("E_FMT_CAMPO");
+    let text = field[1].as_str().unwrap();
+    assert!(
+        text.contains("dato del plan sin unidad o sin fuente") && text.contains("D146"),
+        "{text}"
+    );
+    assert_eq!(field[2], 7);
+    let stage = described("W_IFC_ETAPA_ILEGIBLE");
+    assert!(stage[1].as_str().unwrap().contains("etapa"), "{stage}");
+    assert_eq!(stage[2], 0, "a warning does not change the exit code");
+}
+
+const NO_BLENDER: &str = "Z:/no-blender-here/blender.exe";
+
+fn recipes() -> String {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tools/blender")
+        .display()
+        .to_string()
+}
+
+/// `redes exportar ifc` with the given Blender, without this machine's `REDES_BLENDER` or
+/// `REDES_RECETAS`.
+fn export_ifc(project: &str, blender: &str, dry: bool, dir: &Path) -> (i32, Value) {
+    let recipes = recipes();
+    let mut args = vec!["-p", project];
+    if dry {
+        args.push("--dry-run");
+    }
+    args.extend([
+        "exportar",
+        "ifc",
+        "--salida",
+        "x.ifc",
+        "--blender",
+        blender,
+        "--recetas",
+        &recipes,
+    ]);
+    let out = Command::new(env!("CARGO_BIN_EXE_redes"))
+        .args(&args)
+        .current_dir(dir)
+        .env_remove("REDES_BLENDER")
+        .env_remove("REDES_RECETAS")
+        .output()
+        .expect("runs the binary");
+    let envelope: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|e| {
+        panic!(
+            "not one envelope ({e}): {}",
+            String::from_utf8_lossy(&out.stdout)
+        )
+    });
+    let code = out.status.code().unwrap_or(-1);
+    assert_eq!(envelope["ok"] == false, code != 0, "{envelope}");
+    (code, envelope)
+}
+
+/// The demo with a stage of 3.5 on its first node, a boolean stage on its second, the stage «2»
+/// on its third, a blank one on its fourth and none elsewhere, saved in `dir`.
+fn unreadable_stages_demo(dir: &Path) -> redes_core::model::Project {
+    use redes_core::families::Value as Attr;
+    let mut p = redes_core::demo::project().unwrap();
+    p.nodes[0].attrs.insert("etapa".into(), Attr::Num(3.5));
+    p.nodes[1].attrs.insert("etapa".into(), Attr::Bool(true));
+    p.nodes[2]
+        .attrs
+        .insert("etapa".into(), Attr::Text("2".into()));
+    p.nodes[3]
+        .attrs
+        .insert("etapa".into(), Attr::Text("  ".into()));
+    redes_core::project_io::save(&p, &dir.join("demo.redes")).unwrap();
+    p
+}
+
+/// The envelope says each object whose stage could not be read, with its code and the value
+/// read, once per object, and lists them in the summary.
+fn assert_unreadable_stages_warned(v: &Value, p: &redes_core::model::Project) {
+    let (first, second) = (&p.nodes[0].code, &p.nodes[1].code);
+    let warned: Vec<&Value> = v["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["code"] == "W_IFC_ETAPA_ILEGIBLE")
+        .collect();
+    assert_eq!(warned.len(), 2, "one warning per object: {v}");
+    let says = |code: &str, value: &str| {
+        warned.iter().any(|d| {
+            let message = d["message"].as_str().unwrap_or_default();
+            message.contains(code) && message.contains(value) && d["hint"].is_string()
+        })
+    };
+    assert!(says(first, "3.5"), "{v}");
+    assert!(says(second, "true"), "{v}");
+    let mut expected = vec![
+        serde_json::json!({ "clase": "nodo", "codigo": first, "valor": "3.5" }),
+        serde_json::json!({ "clase": "nodo", "codigo": second, "valor": "true" }),
+    ];
+    expected.sort_by_key(|e| e["codigo"].as_str().unwrap().to_string());
+    assert_eq!(
+        v["data"]["resumen"]["etapa_ilegible"],
+        Value::Array(expected),
+        "{v}"
+    );
+}
+
+#[test]
+fn ca_09_a_dry_run_warns_each_unreadable_stage_and_leaves_it_out_of_every_group() {
+    let dir = scratch_dir("contrato-dato-ca09");
+    let staged = unreadable_stages_demo(&dir);
+    let (code, v) = export_ifc("demo.redes", NO_BLENDER, true, &dir);
+    assert_eq!(code, 0, "a warning, not an error: {v}");
+    assert_unreadable_stages_warned(&v, &staged);
+    let summary = &v["data"]["resumen"];
+    assert_eq!(summary["etapas"], serde_json::json!({ "2": 1 }), "{v}");
+    let objects = staged.nodes.len() + staged.links.len();
+    assert_eq!(
+        summary["sin_etapa"],
+        objects - 1,
+        "the unreadable, the blank and those without one are in no stage"
+    );
+    assert!(!dir.join("x.ifc").exists() && !dir.join("x.ifc.json").exists());
+}
+
+#[test]
+#[ignore = "requiere Blender 5.1 con IfcOpenShell (Bonsai o $REDES_IFCOPENSHELL); sin ellos falla"]
+fn ca_10_with_blender_the_unreadable_stages_are_exported_out_of_every_group() {
+    let blender = std::env::var_os("REDES_BLENDER")
+        .map(std::path::PathBuf::from)
+        .into_iter()
+        .chain(std::env::var_os("ProgramFiles").map(|p| {
+            std::path::PathBuf::from(p).join("Blender Foundation/Blender 5.1/blender.exe")
+        }))
+        .find(|p| p.is_file())
+        .expect("Blender 5.1 (set REDES_BLENDER)");
+    let dir = scratch_dir("contrato-dato-ca10");
+    let staged = unreadable_stages_demo(&dir);
+    let (code, v) = export_ifc("demo.redes", &blender.display().to_string(), false, &dir);
+    assert_eq!(
+        code, 0,
+        "IfcOpenShell must be importable to run this test: {v}"
+    );
+    assert_unreadable_stages_warned(&v, &staged);
+    let back = &v["data"]["releido"];
+    assert_eq!(back["n_errores_validacion"], 0, "{back}");
+    assert_eq!(
+        back["elementos"],
+        staged.nodes.len() + staged.links.len() + 1,
+        "every object is exported, the unreadable ones too, and the terrain"
+    );
+    assert_eq!(back["etapas"], serde_json::json!({ "2": 1 }), "{back}");
+}

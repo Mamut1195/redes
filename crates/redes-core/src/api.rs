@@ -330,7 +330,8 @@ pub mod escena_blender {
 pub mod ifc {
     pub use crate::ifc_scene::{
         IFC_CONTRACT, IFC_RELEASE, IFC_SCENE_SCHEMA, IFC_SCRIPT, IfcClass, IfcScene, IfcSummary,
-        PROXY_ENTITY, ifc_class, ifc_scene,
+        PROXY_ENTITY, UNREADABLE_STAGE_WARNING, UnreadableStage, WARNING_CODES, ifc_class,
+        ifc_scene,
     };
 }
 

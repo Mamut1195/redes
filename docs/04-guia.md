@@ -1606,6 +1606,12 @@ redes -p cadena.redes exportar ifc --salida out\cadena.ifc [--ifcopenshell <carp
   `resumen.sin_etapa` los que no tienen. En Bonsai el cronograma (`IfcWorkSchedule`, tareas,
   fechas) se arma a mano seleccionando el grupo y asignando sus objetos a la tarea: Redes no
   planifica ni deduce etapas, y un objeto sin etapa no está en ningún grupo.
+- **Etapa ilegible (D146).** La etapa se lee si es texto o un entero (un `3.0` cuenta como `3`).
+  Un objeto cuya `etapa` es otra cosa (un decimal con fracción como `3.5`, un booleano) se exporta
+  igual, fuera de todo grupo de etapa, sin redondear ni adivinar: el sobre lleva un aviso
+  `W_IFC_ETAPA_ILEGIBLE` por objeto (código y valor leído, con la pista de pedir la etapa como texto
+  o entero al proyectista), `resumen.etapa_ilegible` los lista (`clase`, `codigo`, `valor`) y cuentan
+  en `resumen.sin_etapa`. También con `--dry-run`. Una etapa vacía o en blanco es «sin etapa», sin aviso.
 - Sin Blender: `E_BLENDER_NO_ENCONTRADO`. Sin IfcOpenShell en su Python:
   `E_IFCOPENSHELL_NO_ENCONTRADO`. En los dos casos no se escribe nada. Si el guion falla:
   `E_HORNEADO_FALLIDO` y el `.ifc` anterior queda. Un CRS que no se lee: `E_CRS` (no se supone).

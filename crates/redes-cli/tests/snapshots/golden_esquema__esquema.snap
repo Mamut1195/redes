@@ -642,6 +642,11 @@ expression: schema
         "W_ELEMENTO_NO_ENCONTRADO",
         "importar plan: el elemento que el plan pide para un nodo no está en ninguna capa encendida (o su versión no existe, sus parámetros salen de lo declarado o no pasa `biblioteca validar`); la importación sigue, el nodo se dibuja con su pieza de respaldo, `validar` da `elemento_sin_biblioteca` y la lista de materiales pone «sin dato» (docs/28 §8.4)",
         0
+      ],
+      [
+        "W_IFC_ETAPA_ILEGIBLE",
+        "exportar ifc: la etapa (attrs.etapa) de un objeto no es texto ni un entero (un decimal con fracción, un booleano): el objeto se exporta fuera de todo grupo de etapa, sin redondear ni adivinar; uno por objeto, con su código y el valor leído, y data.resumen.etapa_ilegible los lista (D146)",
+        0
       ]
     ],
     "comandos": [
