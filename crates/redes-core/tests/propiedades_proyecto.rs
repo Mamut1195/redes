@@ -605,3 +605,43 @@ fn a_non_finite_number_in_a_deleted_object_or_a_remark_is_not_saved() {
     .expect("the remark is taken");
     refused(&p, "remark location");
 }
+
+/// Audit DAT-08: a `.redes` whose live link ends at a node that is not there, or is deleted, does
+/// not open: it is a damaged file, as a repeated id is, and nothing downstream has to guess.
+#[test]
+fn a_live_link_without_its_end_node_does_not_open() {
+    use redes_core::api::Storage;
+    let p = demo();
+    let path = Path::new("proyecto.redes");
+    let storage = MemoryStorage::new();
+    guardar_en(&storage, &p, path).expect("the demo saves");
+    let saved: serde_json::Value =
+        serde_json::from_str(&storage.read_to_string(path).unwrap()).unwrap();
+    let end = p.links[0].to;
+    let end_at = p
+        .nodes
+        .iter()
+        .position(|n| n.id == end)
+        .expect("the end node");
+
+    let mut missing = saved.clone();
+    missing["links"][0]["to"]["slot"] = serde_json::json!(999_999);
+    let mut deleted = saved;
+    deleted["nodes"][end_at]["deleted"] = serde_json::json!(true);
+
+    for (what, damaged) in [("missing", missing), ("deleted", deleted)] {
+        storage.write(path, damaged.to_string().as_bytes()).unwrap();
+        let Err(e) = abrir_de(&storage, path) else {
+            panic!("{what} end node: the project opened");
+        };
+        assert_eq!(
+            e.code().as_str(),
+            "E_STATE_TRAMO_SIN_EXTREMO",
+            "{what}: {e}"
+        );
+        assert!(
+            e.to_string().contains(&p.links[0].code),
+            "{what}: names the link: {e}"
+        );
+    }
+}

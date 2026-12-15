@@ -64,6 +64,7 @@ error_codes! {
     StateCrsMismatch => "E_STATE_CRS_DISTINTO", STATE, "las dos entregas usan CRS distinto: no se comparan";
     StateDuplicateName => "E_STATE_DUPLICATE_NAME", STATE, "código duplicado";
     StateDuplicateId => "E_STATE_DUPLICATE_ID", STATE, "el .redes repite el id interno de un objeto";
+    StateDanglingLink => "E_STATE_TRAMO_SIN_EXTREMO", STATE, "el .redes tiene un tramo vivo cuyo nodo extremo no existe o está dado de baja";
     StatePending => "E_STATE_PENDING", STATE, "quedan objetos sin revisar";
     StateObserved => "E_STATE_OBSERVED", STATE, "quedan objetos observados sin resolver";
     StateReferenced => "E_STATE_REFERENCED", STATE, "borrar dejaría referencias colgando";

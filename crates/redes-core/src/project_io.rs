@@ -513,10 +513,36 @@ fn validar_identidad(p: &mut Project) -> Result<(), RedesError> {
         }
     }
 
+    validate_link_ends(p)?;
+
     // `next_slot` no es de fiar: se recalcula para que los objetos nuevos nunca colisionen.
     let esperado = max_slot.saturating_add(1);
     if p.next_slot <= max_slot {
         p.next_slot = esperado;
+    }
+    Ok(())
+}
+
+/// Every live link ends at two live nodes (audit DAT-08): a link that cites a missing or deleted
+/// node is a damaged file, refused on opening like a repeated id, not left for the views to guess.
+fn validate_link_ends(p: &Project) -> Result<(), RedesError> {
+    use std::collections::HashSet;
+    let live: HashSet<_> = p
+        .nodes
+        .iter()
+        .filter(|n| !n.deleted)
+        .map(|n| n.id)
+        .collect();
+    for l in p.links.iter().filter(|l| !l.deleted) {
+        if let Some(end) = [l.from, l.to].into_iter().find(|id| !live.contains(id)) {
+            return Err(redes_err!(
+                StateDanglingLink,
+                "el tramo {} termina en el nodo {}/{}, que no existe o está dado de baja: el .redes está dañado; regenérelo reimportando la entrega",
+                l.code,
+                end.slot,
+                end.generation
+            ));
+        }
     }
     Ok(())
 }

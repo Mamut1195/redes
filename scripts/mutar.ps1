@@ -8519,6 +8519,15 @@ $mutaciones = @(
         Prueba = "a_non_finite_number_in_an_own_dxf_does_not_enter_the_project"
         Que = "leer factor=inf de un DXF propio como número no finito (auditoria DAT-03)"
     }
+    @{
+        Nombre = "abrir-tramo-sin-extremo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = '\.find\(\|id\| !live\.contains\(id\)\)'
+        Reemplazo = '.find(|_| false)'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_live_link_without_its_end_node_does_not_open"
+        Que = "abrir un .redes con un tramo vivo cuyo nodo extremo falta o está borrado (auditoria DAT-08)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red
