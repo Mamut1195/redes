@@ -1054,6 +1054,22 @@ impl Orthophoto {
             return;
         }
         let path = path_beside(project, &self.data.blake3);
+        // A file of another size than cited is not opened: a save into this folder would copy it
+        // onto itself and refuse every later save as an incomplete copy (audit DAT-09).
+        if let Ok(len) = storage.len(&path)
+            && len != self.data.bytes
+        {
+            self.store = None;
+            self.problem = Some(
+                invalid(format!(
+                    "el archivo {} mide {len} bytes y el .redes cita {} bytes",
+                    path.display(),
+                    self.data.bytes
+                ))
+                .to_string(),
+            );
+            return;
+        }
         match OrthoStore::open(storage, &path, &self.data.blake3) {
             Ok(store) => {
                 self.store = Some(Arc::new(store));

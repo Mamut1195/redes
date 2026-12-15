@@ -12,6 +12,8 @@
 //! failing case is kept in `propiedades_proyecto.proptest-regressions`, beside this file and
 //! versioned, so it is replayed first on every run.
 
+mod comun;
+
 use std::path::Path;
 use std::sync::Arc;
 
@@ -674,19 +676,30 @@ fn a_save_rewrites_a_terrain_file_with_a_cut_body() {
     abrir_de(&storage, path).expect("what was saved opens");
 }
 
-/// A 4×4 PNG of one colour and its world file, in `storage` as `<name>.png` and `<name>.pgw`.
+/// A 4×4 PNG of one colour and its world file, in `storage` as `entrega/<name>.png` and `.pgw`.
 fn photo_in(storage: &MemoryStorage, name: &str, colour: [u8; 4]) -> Comando {
+    photo_at(storage, Path::new("entrega"), name, colour)
+}
+
+/// [`photo_in`] in `folder` of any storage.
+fn photo_at(
+    storage: &dyn redes_core::api::Storage,
+    folder: &Path,
+    name: &str,
+    colour: [u8; 4],
+) -> Comando {
+    use redes_core::api::ImportedFile;
     use redes_core::api::importar::SourceCrs;
-    use redes_core::api::{ImportedFile, Storage};
     let mut png = Vec::new();
     image::RgbaImage::from_pixel(4, 4, image::Rgba(colour))
         .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
         .unwrap();
-    let image = format!("entrega/{name}.png");
+    let folder = folder.display();
+    let image = format!("{folder}/{name}.png");
     storage.write(Path::new(&image), &png).unwrap();
     storage
         .write(
-            Path::new(&format!("entrega/{name}.pgw")),
+            Path::new(&format!("{folder}/{name}.pgw")),
             b"1\n0\n0\n-1\n500000.5\n9800000.5\n",
         )
         .unwrap();
@@ -776,6 +789,80 @@ fn a_photo_hash_that_is_not_hex_opens_without_the_photo() {
             photo.problem
         );
     }
+}
+
+/// Audit DAT-02 on the disk: the old photo's file, whose name the save of B removed, is still
+/// read through the handle the project holds, on Windows too.
+#[test]
+fn undoing_a_saved_photo_import_on_disk_saves_the_old_photo_again() {
+    use redes_core::api::{DiskStorage, FuentesDisco};
+    let dir = comun::scratch_dir("orto-deshacer");
+    let path = dir.join("obra").join("p.redes");
+    let delivery = dir.join("entrega");
+    let mut first = Project::new("orto", "EPSG:32717");
+    first.set_clock(FIXED_CLOCK);
+    aplicar_con(
+        &mut first,
+        photo_at(&DiskStorage, &delivery, "a", [10, 20, 30, 255]),
+        &FuentesDisco,
+    )
+    .expect("photo A imports");
+    guardar_en(&DiskStorage, &first, &path).expect("saved with photo A");
+    let opened = abrir_de(&DiskStorage, &path).expect("opens with photo A");
+    let photo_a = opened.ortofoto.as_ref().unwrap().data.blake3.clone();
+
+    let mut session = Sesion::con_historial(Arc::new(opened), History::default());
+    session
+        .aplicar_con(
+            photo_at(&DiskStorage, &delivery, "b", [200, 100, 50, 255]),
+            &FuentesDisco,
+        )
+        .expect("photo B imports");
+    guardar_en(&DiskStorage, session.proyecto(), &path).expect("saved with photo B");
+    assert!(session.deshacer(), "the import of B undoes");
+
+    guardar_en(&DiskStorage, session.proyecto(), &path).expect("saved with photo A again");
+    drop(session);
+    let reopened = abrir_de(&DiskStorage, &path).expect("opens");
+    let photo = reopened.ortofoto.as_ref().unwrap();
+    assert_eq!(photo.data.blake3, photo_a);
+    assert_eq!(photo.problem, None, "photo A is not there");
+    assert!(photo.store.is_some());
+}
+
+/// Audit DAT-09: a `.redes` whose photo size is not its file's opens without the photo and says
+/// why, like an unreadable hash; and it still saves: the save does not copy the file onto itself
+/// and then refuse every save because the copy is not the size cited.
+#[test]
+fn a_photo_of_another_size_than_cited_opens_without_it_and_still_saves() {
+    use redes_core::api::Storage;
+    let storage = MemoryStorage::new();
+    let path = Path::new("obra/p.redes");
+    let mut p = Project::new("orto", "EPSG:32717");
+    p.set_clock(FIXED_CLOCK);
+    aplicar_con(&mut p, photo_in(&storage, "a", [10, 20, 30, 255]), &storage)
+        .expect("the photo imports");
+    guardar_en(&storage, &p, path).expect("saved with the photo");
+    let mut damaged: serde_json::Value =
+        serde_json::from_str(&storage.read_to_string(path).unwrap()).unwrap();
+    let bytes = damaged["ortofoto"]["datos"]["bytes"].as_u64().unwrap();
+    damaged["ortofoto"]["datos"]["bytes"] = serde_json::json!(bytes + 1);
+    storage.write(path, damaged.to_string().as_bytes()).unwrap();
+
+    let opened = abrir_de(&storage, path).expect("the project opens without the photo");
+    let photo = opened.ortofoto.as_ref().expect("the photo stays cited");
+    assert!(photo.store.is_none(), "a photo of another size was opened");
+    assert!(
+        photo
+            .problem
+            .as_deref()
+            .is_some_and(|m| m.contains(&format!("{bytes} bytes"))),
+        "{:?}",
+        photo.problem
+    );
+    guardar_en(&storage, &opened, path).expect("the project still saves");
+    let again = abrir_de(&storage, path).expect("and opens again");
+    guardar_en(&storage, &again, path).expect("and saves again");
 }
 
 /// Paths a hostile `.redes` or `biblioteca.json` could write to leave the project's folder: a

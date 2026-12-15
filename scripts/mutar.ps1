@@ -8555,6 +8555,15 @@ $mutaciones = @(
         Que = "guardar tras deshacer una ortofoto ya guardada citando el archivo que ese guardado borró (auditoria DAT-02)"
     }
     @{
+        Nombre = "ortofoto-largo-sin-comparar"
+        Archivo = "crates/redes-core/src/ortho_file.rs"
+        Patron = '&& len != self\.data\.bytes'
+        Reemplazo = '&& len != len'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_photo_of_another_size_than_cited_opens_without_it_and_still_saves"
+        Que = "abrir una ortofoto de otro largo que el citado, y que el guardado la copie sobre sí misma y quede bloqueado (auditoria DAT-09)"
+    }
+    @{
         Nombre = "abrir-ortofoto-hash-ilegible"
         Archivo = "crates/redes-core/src/ortho_file.rs"
         Patron = 'if parse_hex\(&self\.data\.blake3\)\.is_none\(\) \{'
