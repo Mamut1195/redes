@@ -2637,6 +2637,10 @@ fn zones_of_info(texts: &[String], rep: &mut ImportReport) -> Vec<Zone> {
 
 /// Interpreta el texto de un atributo exportado: número, entero, booleano o texto.
 fn parse_valor(v: &str) -> Value {
+    // The integer first, as `Value` opens it (D145): read as `3.0`, an `etapa` left the IFC stages.
+    if let Ok(i) = v.parse::<i64>() {
+        return Value::Int(i);
+    }
     if let Ok(n) = v.parse::<f64>() {
         return Value::Num(n);
     }
@@ -3040,7 +3044,7 @@ mod tests {
         let attrs = carried.attrs("P1");
         assert_eq!(attrs["material"], Value::Text("PVC".into()));
         assert_eq!(attrs["profundo"], Value::Bool(true));
-        assert_eq!(attrs["n"], Value::Num(3.0));
+        assert_eq!(attrs["n"], Value::Int(3));
         assert!(carried.attrs("sin-cuerpo").is_empty());
         assert!(carried.datos("P2").is_empty());
     }

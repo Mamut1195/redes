@@ -5423,6 +5423,15 @@ $mutaciones = @(
         Que = "un atributo entero entra a la clave como 600 y no como 600.0: cambia la clave de los pilotos (D145)"
     }
     @{
+        Nombre = "dxf-devuelve-entero-como-decimal"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'return Value::Int\(i\);'
+        Reemplazo = 'return Value::Num(i as f64);'
+        Prueba = "an_integer_attribute_survives_the_dxf_round_trip_as_an_integer"
+        Destino = "ingesta"
+        Que = "el DXF de ida y vuelta lee etapa=3 como 3.0 y la etapa sale de la escena IFC (D145)"
+    }
+    @{
         Nombre = "inspector-dato-con-dos-decimales"
         Archivo = "crates/redes-core/src/object_sheet.rs"
         Patron = 'value: Some\(datum_with_unit\(key, d\)\),'
