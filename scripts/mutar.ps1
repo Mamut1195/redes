@@ -9270,6 +9270,33 @@ $mutaciones = @(
         Prueba = "a_damaged_rescue_is_refused_with_its_code"
         Que = "el proyecto del rescate no se valida como un .redes al leerlo (C5, SEG, D148)"
     }
+    @{
+        Nombre = "guardado-panico"
+        Archivo = "crates/redes-app/src/saving.rs"
+        Patron = 'Err\(writer_panicked\(payload\.as_ref\(\)\)\)'
+        Reemplazo = 'std::panic::resume_unwind(payload)'
+        Prueba = "ca13"
+        Paquete = "redes-app"
+        Que = "un pánico del escritor tumba la ventana en vez de ser E_INTERNO (C5, CA-13, FIA-06)"
+    }
+    @{
+        Nombre = "guardado-panico"
+        Archivo = "crates/redes-app/src/saving.rs"
+        Patron = '\.map\(\|s\| \(\*s\)\.to_string\(\)\)'
+        Reemplazo = '.map(|_| String::new())'
+        Prueba = "ca13_a_panicking_writer_ends_the_save_with_e_interno"
+        Paquete = "redes-app"
+        Que = "el E_INTERNO del pánico pierde su texto (C5, CA-13, FIA-06)"
+    }
+    @{
+        Nombre = "guardado-panico"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = ': \{e\}; sus cambios siguen en la ventana: vuelva a guardar"'
+        Reemplazo = ': {e}"'
+        Prueba = "ca13_a_panicking_save_is_an_error_and_the_window_stays"
+        Paquete = "redes-app"
+        Que = "un guardado fallido no dice que los cambios siguen ni qué hacer (C5, CA-13)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

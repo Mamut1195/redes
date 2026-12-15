@@ -51,7 +51,8 @@ la sube de nivel y se borra de aquí.
 - El caso imposible se hace irrepresentable con tipos o da un `RedesError` (`E_INTERNO` si no hay otro
   código); nunca `unwrap`, `expect`, `panic!` ni `unreachable!` fuera de las pruebas (clippy lo niega).
 - Un candado envenenado se recupera con `PoisonError::into_inner`; un hilo que falla se propaga con
-  `resume_unwind`.
+  `resume_unwind`, salvo el guardado de la app, cuyo pánico es `E_INTERNO` con la ventana viva y sus
+  cambios intactos (D148, FIA-06).
 
 ### Datos y rendimiento
 - Un cambio de esquema sube `SCHEMA_VERSION` y regenera los `.redes` de `demo/`; no hay migración de

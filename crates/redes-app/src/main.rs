@@ -471,7 +471,9 @@ impl State {
             Err(e) if e.code() == api::ErrorCode::ProjectChangedOnDisk => {
                 changed_on_disk_notice(&path, base)
             }
-            Err(e) => format!("No se pudo guardar: {e}"),
+            Err(e) => format!(
+                "No se pudo guardar: {e}; sus cambios siguen en la ventana: vuelva a guardar"
+            ),
         });
         if self.saver.is_saving() {
             self.aviso = Some(saving_notice(&path));
@@ -3793,6 +3795,32 @@ mod tests {
         assert!(notice.starts_with("No se pudo guardar") && notice.contains("disco ocupado"));
         assert!(notice.contains("E_IO_BLOQUEADO"), "{notice}");
     }
+    /// CA-13 (FIA-06): a save whose writer panics ends with `E_INTERNO` in the bar, says what to
+    /// do, and the window stays up and dirty; the next Guardar goes in and leaves it clean.
+    #[test]
+    fn ca13_a_panicking_save_is_an_error_and_the_window_stays() {
+        let mut s = super::State::new();
+        s.path = Some(PathBuf::from("no-se-escribe.redes"));
+        s.saver = crate::saving::Saver::with_writer(crate::saving::tests::panicking_writer());
+        s.mark_edited();
+        s.save();
+        s.finish_saving();
+        assert!(s.dirty);
+        assert_eq!(super::unsaved_label(&s), "cambios sin guardar");
+        let notice = s.aviso.clone().unwrap_or_default();
+        for said in [
+            "No se pudo guardar",
+            "E_INTERNO",
+            "siguen en la ventana",
+            "vuelva a guardar",
+        ] {
+            assert!(notice.contains(said), "{said}: {notice}");
+        }
+        s.save();
+        s.finish_saving();
+        assert!(!s.dirty, "{:?}", s.aviso);
+    }
+
 
     /// `p` saved at `dir/p.redes` and opened in a window from there, as the app opens it.
     fn window_over(dir: &std::path::Path, p: redes_core::api::Project) -> (super::State, PathBuf) {

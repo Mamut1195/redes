@@ -84,6 +84,18 @@ impl Saver {
         self
     }
 
+    /// The revision the window opened or last saved: a rescue written now starts from it (D148).
+    pub(crate) fn base(&self) -> u64 {
+        self.base
+    }
+
+    /// This saver, waking the window `other` wakes: a window opened again in place (Recuperar,
+    /// D148) keeps its waker.
+    pub(crate) fn waking_like(mut self, other: &Saver) -> Self {
+        self.wake = other.wake.clone();
+        self
+    }
+
     /// An idle window draws no frames: the worker wakes it so `take_finished` runs.
     pub(crate) fn set_waker(&mut self, wake: rune::Waker) {
         self.wake = Some(wake);
@@ -127,10 +139,10 @@ impl Saver {
 
     fn finish_running(&mut self) -> Option<Finished> {
         let running = self.running.take()?;
-        let result = match running.thread.join() {
-            Ok(result) => result,
-            Err(payload) => std::panic::resume_unwind(payload),
-        };
+        let result = running
+            .thread
+            .join()
+            .unwrap_or_else(|payload| Err(writer_panicked(payload.as_ref())));
         if result.is_ok() {
             self.base = running.revision;
         }
@@ -173,6 +185,17 @@ impl Saver {
             thread,
         });
     }
+}
+
+/// A writer that panicked is a save that failed with `E_INTERNO` (FIA-06): the window stays up
+/// with its changes, and so does closing it. The panic's text, when it has one, says where.
+fn writer_panicked(payload: &(dyn std::any::Any + Send)) -> RedesError {
+    let said = payload
+        .downcast_ref::<&str>()
+        .map(|s| (*s).to_string())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "sin mensaje".to_string());
+    redes_core::api::redes_err!(Internal, "el guardado se interrumpió ({said})")
 }
 
 impl Drop for Saver {
@@ -264,6 +287,41 @@ pub(crate) mod tests {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
         assert_eq!(seen, vec![(4, 3), (5, 4), (6, 5), (7, 5)]);
+    }
+
+    /// A writer that panics on its first save and writes nothing, well, after.
+    pub(crate) fn panicking_writer() -> Writer {
+        let first = std::sync::atomic::AtomicBool::new(true);
+        Arc::new(move |_: &Project, _: &Path, _: u64| {
+            if first.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                panic!("escritor de prueba roto");
+            }
+            Ok(())
+        })
+    }
+
+    /// CA-13 (FIA-06): a writer that panics ends the save with `E_INTERNO` and its text, the base
+    /// stays, and the next save goes in and moves it.
+    #[test]
+    fn ca13_a_panicking_writer_ends_the_save_with_e_interno() {
+        let mut s = Saver::with_writer(panicking_writer()).based_on(3);
+        s.request(project(4), PathBuf::from("a.redes"), 1);
+        let failed = s.wait().remove(0);
+        let e = failed.result.unwrap_err();
+        assert_eq!(e.code(), redes_core::api::ErrorCode::Internal);
+        assert!(e.to_string().contains("escritor de prueba roto"), "{e}");
+        assert_eq!(s.base, 3, "a panicked save moves no base");
+        s.request(project(5), PathBuf::from("a.redes"), 2);
+        assert!(s.wait().remove(0).result.is_ok());
+        assert_eq!(s.base, 5);
+    }
+
+    /// CA-13 (FIA-06): a saver dropped with a panicking save in flight does not panic.
+    #[test]
+    fn ca13_dropping_the_saver_over_a_panicking_save_does_not_panic() {
+        let mut s = Saver::with_writer(panicking_writer());
+        s.request(project(1), PathBuf::from("a.redes"), 1);
+        drop(s);
     }
 
     fn project(revision: u64) -> Arc<Project> {
