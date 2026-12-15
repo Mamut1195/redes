@@ -8564,6 +8564,14 @@ $mutaciones = @(
         Que = "abrir una ortofoto de otro largo que el citado, y que el guardado la copie sobre sí misma y quede bloqueado (auditoria DAT-09)"
     }
     @{
+        Nombre = "plano-diametro-mm-como-metros"
+        Archivo = "crates/redes-core/src/export/plan_view.rs"
+        Patron = 'Unit::Mm => Some\(value / 1000\.0\),'
+        Reemplazo = 'Unit::Mm => Some(value),'
+        Prueba = "a_plant_unit_diameter_is_read_in_its_family_unit"
+        Que = "leer en el plano DXF el diametro en mm de una planta como si fueran metros (auditoria ING-01)"
+    }
+    @{
         Nombre = "abrir-ortofoto-hash-ilegible"
         Archivo = "crates/redes-core/src/ortho_file.rs"
         Patron = 'if parse_hex\(&self\.data\.blake3\)\.is_none\(\) \{'
