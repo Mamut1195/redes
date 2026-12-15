@@ -645,3 +645,31 @@ fn a_live_link_without_its_end_node_does_not_open() {
         );
     }
 }
+
+/// Audit DAT-06: a terrain file with the right header and a cut body (a partial copy) is written
+/// again by the next save, instead of being taken as good for its header and failing on opening.
+#[test]
+fn a_save_rewrites_a_terrain_file_with_a_cut_body() {
+    use redes_core::api::Storage;
+    let p = demo();
+    let path = Path::new("proyecto.redes");
+    let storage = MemoryStorage::new();
+    guardar_en(&storage, &p, path).expect("the demo saves");
+    let terrain = storage
+        .paths()
+        .into_iter()
+        .find(|q| q.to_string_lossy().ends_with(".redes-terreno"))
+        .expect("the demo has a terrain file");
+    let whole = storage.read(&terrain).unwrap();
+    storage
+        .write(&terrain, &whole[..whole.len() - 100])
+        .unwrap();
+
+    guardar_en(&storage, &p, path).expect("the project saves again");
+    assert_eq!(
+        storage.read(&terrain).unwrap().len(),
+        whole.len(),
+        "the cut terrain file was left as it was"
+    );
+    abrir_de(&storage, path).expect("what was saved opens");
+}

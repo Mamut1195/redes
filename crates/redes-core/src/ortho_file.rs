@@ -653,7 +653,7 @@ pub fn store(
 ) -> Result<OrthoDataRef, RedesError> {
     let hex = built.hash.to_hex().to_string();
     let path = path_beside(project, &hex);
-    if !header_matches(storage, &path, built.hash.as_bytes()) {
+    if !header_matches(storage, &path, built.file_bytes(), built.hash.as_bytes()) {
         let index = built.index.to_bytes();
         storage
             .write_with(&path, &mut |w: &mut dyn Write| {
@@ -677,7 +677,12 @@ pub fn store(
     })
 }
 
-fn header_matches(storage: &dyn Storage, path: &Path, hash: &[u8; 32]) -> bool {
+/// The file at `path` is this pyramid: its header says so and it has all its `bytes`, so a partial
+/// copy with a good header is written again (audit DAT-06).
+fn header_matches(storage: &dyn Storage, path: &Path, bytes: u64, hash: &[u8; 32]) -> bool {
+    if storage.len(path).ok() != Some(bytes) {
+        return false;
+    }
     let Ok(mut f) = storage.open(path) else {
         return false;
     };
@@ -695,10 +700,10 @@ pub fn place_beside(
 ) -> Option<String> {
     let hash = parse_hex(&cited.blake3)?;
     let target = path_beside(project, &cited.blake3);
-    if header_matches(storage, &target, &hash) {
+    if header_matches(storage, &target, cited.bytes, &hash) {
         return Some(file_name(project, &cited.blake3));
     }
-    let source = from.filter(|f| header_matches(storage, f, &hash))?;
+    let source = from.filter(|f| header_matches(storage, f, cited.bytes, &hash))?;
     let copied = storage.write_with(&target, &mut |mut w: &mut dyn Write| {
         std::io::copy(&mut storage.open(source)?, &mut w).map(|_| ())
     });

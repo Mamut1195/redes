@@ -8528,6 +8528,23 @@ $mutaciones = @(
         Prueba = "a_live_link_without_its_end_node_does_not_open"
         Que = "abrir un .redes con un tramo vivo cuyo nodo extremo falta o está borrado (auditoria DAT-08)"
     }
+    @{
+        Nombre = "terreno-cuerpo-cortado-se-conserva"
+        Archivo = "crates/redes-core/src/terrain_file.rs"
+        Patron = 'if storage\.len\(path\)\.ok\(\) != Some\(HEADER_BYTES \+ body_len\) \{'
+        Reemplazo = 'if false {'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_save_rewrites_a_terrain_file_with_a_cut_body"
+        Que = "dar por bueno un archivo de terreno con la cabecera bien y el cuerpo cortado (auditoria DAT-06)"
+    }
+    @{
+        Nombre = "ortofoto-cuerpo-cortado-se-conserva"
+        Archivo = "crates/redes-core/src/ortho_file.rs"
+        Patron = 'if storage\.len\(path\)\.ok\(\) != Some\(bytes\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_photo_file_with_a_cut_body_is_written_again"
+        Que = "dar por bueno un archivo de ortofoto con la cabecera bien y el cuerpo cortado (auditoria DAT-06)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

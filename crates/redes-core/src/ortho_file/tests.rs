@@ -274,3 +274,35 @@ fn the_pyramid_lives_in_a_storage_without_the_disk() {
     assert!(!storage.exists(&path));
     assert!(storage.exists(&path_beside(other, &cited.blake3)));
 }
+
+/// Audit DAT-06: an orthophoto file with the right header and a cut body is written again by the
+/// next store, and copied again over a cut copy beside another project.
+#[test]
+fn a_photo_file_with_a_cut_body_is_written_again() {
+    use crate::storage::Storage;
+    let storage = crate::storage::MemoryStorage::new();
+    let project = Path::new("obra/p.redes");
+    let built = build_pyramid(labelled(600, 300, 500), placement()).unwrap();
+    let cited = store(&storage, project, &built).unwrap();
+    let path = path_beside(project, &cited.blake3);
+    let whole = storage.read(&path).unwrap();
+    let cut = &whole[..whole.len() - 100];
+
+    storage.write(&path, cut).unwrap();
+    store(&storage, project, &built).unwrap();
+    assert_eq!(
+        storage.len(&path).unwrap(),
+        cited.bytes,
+        "store kept the cut file"
+    );
+
+    let other = Path::new("copia/q.redes");
+    let target = path_beside(other, &cited.blake3);
+    storage.write(&target, cut).unwrap();
+    place_beside(&storage, other, &cited, Some(&path)).expect("copied");
+    assert_eq!(
+        storage.len(&target).unwrap(),
+        cited.bytes,
+        "place_beside kept the cut copy"
+    );
+}

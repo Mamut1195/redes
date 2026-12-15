@@ -96,7 +96,7 @@ pub fn store(
     let hex = hash.to_hex().to_string();
     let name = terrain_file_name(project, &hex);
     let path = sibling(project, &name);
-    if !matches_hash(storage, &path, TERRAIN_MAGIC, hash.as_bytes()) {
+    if !matches_hash(storage, &path, TERRAIN_MAGIC, body_len, hash.as_bytes()) {
         storage
             .write_with(&path, &mut |mut w: &mut dyn Write| {
                 write_header(&mut w, TERRAIN_MAGIC, body_len, hash.as_bytes())?;
@@ -173,7 +173,18 @@ fn sidecar_hash<'a>(name: &'a str, stem: &str) -> Option<&'a str> {
     (ours && hash.len() == 16 && hash.bytes().all(|b| b.is_ascii_hexdigit())).then_some(hash)
 }
 
-fn matches_hash(storage: &dyn Storage, path: &Path, magic: &[u8; 8], hash: &[u8; 32]) -> bool {
+/// The file at `path` is this content: its header says so and its length is the header's plus the
+/// body's, so a partial copy with a good header is written again (audit DAT-06).
+fn matches_hash(
+    storage: &dyn Storage,
+    path: &Path,
+    magic: &[u8; 8],
+    body_len: u64,
+    hash: &[u8; 32],
+) -> bool {
+    if storage.len(path).ok() != Some(HEADER_BYTES + body_len) {
+        return false;
+    }
     let Ok(mut f) = storage.open(path) else {
         return false;
     };
