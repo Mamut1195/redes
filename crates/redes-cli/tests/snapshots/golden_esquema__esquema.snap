@@ -365,12 +365,12 @@ expression: schema
       ],
       [
         "E_BIB_VERSION_PUBLICADA",
-        "biblioteca importar --elemento: la capa ya tiene esa versión del elemento con otro contenido; una versión publicada no se toca: publique otra MAYOR.MENOR (D140). Si el contenido es el mismo, no es error: no se copia nada",
+        "biblioteca importar --elemento: la capa ya tiene esa versión del elemento con otro contenido; una versión publicada no se toca: publique otra MAYOR.MENOR (D140). Si el contenido es el mismo, no es error: no se copia nada. biblioteca fijar o un lote con asignar_elemento: la huella pedida no es la del manifiesto de esa versión en la capa (sus bytes cambiaron); el proyecto no cambia",
         5
       ],
       [
         "E_BIB_REFERENCIA",
-        "biblioteca validar, resolver o arbol: un componente o una unión del elemento no se sostiene: referencia mal formada ([capa/]familia/nombre@MAYOR[.MENOR]), elemento o versión que no está en las capas encendidas, componente de nivel mayor que el elemento que lo usa, parámetro que el componente no declara o fuera de sus valores o de su rango (nunca se ajusta), cantidad 0 o distinta del número de instancias, instancia con posición no finita o giro no unitario, o unión que nombra una parte o una conexión que no hay; el mensaje nombra el archivo y el campo",
+        "biblioteca validar, resolver, arbol o fijar: un componente o una unión del elemento no se sostiene: referencia mal formada ([capa/]familia/nombre@MAYOR[.MENOR]), elemento o versión que no está en las capas encendidas, componente de nivel mayor que el elemento que lo usa, parámetro que el componente no declara o fuera de sus valores o de su rango (nunca se ajusta), cantidad 0 o distinta del número de instancias, instancia con posición no finita o giro no unitario, o unión que nombra una parte o una conexión que no hay; el mensaje nombra el archivo y el campo. En fijar, también la versión sin menor (se fija una exacta), sin capas una referencia que el proyecto no tiene fijada, y los parámetros de un nodo fuera de lo que declara el elemento: el mensaje nombra el elemento y el nodo",
         1
       ],
       [
@@ -2228,6 +2228,37 @@ expression: schema
           ],
           "descripcion": "presentación: un modelo de la biblioteca para unos objetos, por código o por familia y subtipo (redes biblioteca aplicar)",
           "op": "asignar_modelo"
+        },
+        {
+          "campos": [
+            {
+              "nombre": "elemento",
+              "requerido": true,
+              "tipo": "texto: referencia [capa/]familia/nombre@MAYOR.MENOR; en el journal, la completa con la capa que ganó"
+            },
+            {
+              "nombre": "codigos",
+              "requerido": false,
+              "tipo": "lista de códigos de nodo; en el journal, los canónicos"
+            },
+            {
+              "nombre": "familia",
+              "requerido": false,
+              "tipo": "texto: familia Redes de los nodos; excluye codigos"
+            },
+            {
+              "nombre": "subtipo",
+              "requerido": false,
+              "tipo": "texto: solo con familia"
+            },
+            {
+              "nombre": "huella",
+              "requerido": false,
+              "tipo": "texto: BLAKE3 del manifiesto del elemento; la escribe el canal en el journal; si la trae la petición y no coincide, se rechaza"
+            }
+          ],
+          "descripcion": "cambia el elemento de la biblioteca de unos nodos, o su versión, por código o por familia y subtipo, con las capas encendidas; todo o nada; el journal guarda la referencia completa y la huella (redes biblioteca fijar)",
+          "op": "asignar_elemento"
         },
         {
           "campos": [

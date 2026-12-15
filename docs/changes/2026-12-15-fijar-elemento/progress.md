@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/fijar-elemento`
 Estación actual: construir (puerta 2 aprobada el 15/12: desglose tal cual, dudas 1–5 sí, 6 no)
-Siguiente paso: ticket 01 · lanza: agente · puerta pendiente: ninguna hasta revisar
+Siguiente paso: ticket 03 · lanza: agente · puerta pendiente: ninguna hasta revisar
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -12,8 +12,8 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 
 | # | Estado | Rama | Commit |
 |---|---|---|---|
-| 01 | construido | cambio/fijar-elemento | este commit: `library_pin::pin_on_request` + `resolve_assembly_for_uses`; 6 pruebas nuevas en `library_pin::tests` (CA-07, CA-09, un armado por referencia), las de F25-05 sin tocar en verde; `mutar.ps1 -Solo` 12/12 detectadas (7 nuevas `fijar-*` + 5 de `library_pin`/`library_assembly`); `check.ps1` VERDE (10.6 min) |
-| 02 | listo | — | — |
+| 01 | construido | cambio/fijar-elemento | este commit: `library_pin::pin_on_request` + `resolve_assembly_for_uses`; 6 pruebas nuevas en `library_pin::tests` (CA-07, CA-09, un armado por referencia), las de F25-05 sin tocar en verde; `mutar.ps1 -Solo` 12/12 detectadas (7 nuevas `fijar-*` + 5 de `library_pin`/`library_assembly`); `check.ps1` VERDE |
+| 02 | construido | cambio/fijar-elemento | este commit: `Comando::AsignarElemento` + fila de `COMMAND_SPECS` (18 `op` hasta el 06); rama `session::element` del canal con las capas de quien llama; `Efecto` gana `referencia` y `huella`; 9 pruebas en `library_pin::tests::assign_element` (CA-01, CA-05, CA-06, CA-07/08, CA-11, CA-12, sin capas, nodo sin elemento, journal con la referencia completa); golden de `esquema`: fila del `op` + descripciones de `E_BIB_REFERENCIA` y `E_BIB_VERSION_PUBLICADA` con `fijar`; `mutar.ps1 -Solo` 9/9 detectadas; `check.ps1` VERDE |
 | 03 | listo | — | — |
 | 04 | listo | — | — |
 | 05 | listo | — | — |
@@ -62,3 +62,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   3. Confirmado: la huella guardada en el proyecto manda sobre la de la capa; la diferencia es el aviso del ticket 07 y el rechazo del lote de CA-05.
   4. Las descripciones de `E_BIB_REFERENCIA` y `E_BIB_VERSION_PUBLICADA` se amplían en el ticket que regenere el golden (02 o 04).
   5. De acuerdo con retirar la mutación indetectable.
+- 15/12, ticket 02 construido: `asignar_elemento` entra por `aplicar_con`/`aplicar_con_bibliotecas`/lotes con la forma de la spec; todo o nada (objetivos, referencia, `check_element`, familia, parámetros y huella antes de tocar el proyecto); sin nodos cambiados no hay entrada; el árbol que ningún nodo usa sale en el mismo paso. Rechazos: familia sin nodos → `E_STATE_NOT_FOUND`; huella distinta → `E_BIB_VERSION_PUBLICADA`; capas todas apagadas = sin capas. Las pruebas del `op` viven en `library_pin/tests/assign_element.rs` (submódulo nuevo: reutiliza las capas de prueba de F25-05 sin quitar líneas de un test existente). Deshacer aún no devuelve `elementos` (ticket 03).

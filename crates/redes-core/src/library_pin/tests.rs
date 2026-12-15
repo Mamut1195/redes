@@ -624,3 +624,6 @@ fn ca10_a_refused_save_writes_no_element_copy() {
         .collect();
     assert_eq!(after, before);
 }
+
+/// `asignar_elemento` through the channel (F25-06), with these layers.
+mod assign_element;

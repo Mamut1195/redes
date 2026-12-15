@@ -7,6 +7,7 @@
 //! undo history (F14-08). The facade names are Spanish, like docs/25 fixes them (D48).
 
 mod batch;
+mod element;
 mod imports;
 mod presentation;
 
@@ -55,6 +56,12 @@ pub struct Efecto {
     /// `<code>:<key>` of each datum a model did not overwrite because another source wrote it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub conservados_por_otra_fuente: Vec<String>,
+    /// The full reference of the library element a command pinned, with the layer that won.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub referencia: Option<String>,
+    /// BLAKE3 of the pinned element's manifest.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub huella: Option<String>,
     /// The file an import read, with its fingerprint, as the journal cites it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub archivo: Option<ImportedFile>,
@@ -102,6 +109,8 @@ fn apply_in_layers(
 ) -> Result<Efecto, RedesError> {
     let mut efecto = if imports::is_import(&comando) {
         imports::importar(p, comando, fuentes, roots)?
+    } else if element::is_element(&comando) {
+        element::apply(p, comando, fuentes, roots)?
     } else if presentation::is_presentation(&comando) {
         presentation::apply(p, comando, fuentes)?
     } else {

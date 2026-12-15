@@ -134,6 +134,23 @@ pub enum Comando {
         /// The library manifest, as the project records it: relative to the project's folder.
         biblioteca: String,
     },
+    /// A library element, or another version of it, for some nodes, by code or by family and
+    /// subtype (F25-06, D136). The channel reads it in the layers the caller gives and journals
+    /// the full reference, with the layer that won, and the fingerprint of its manifest.
+    AsignarElemento {
+        /// `[capa/]familia/nombre@MAYOR.MENOR`, exact.
+        elemento: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        codigos: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        familia: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        subtipo: Option<String>,
+        /// BLAKE3 of the element's manifest: a request that brings one is refused when the layer's
+        /// differs.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        huella: Option<String>,
+    },
     /// Presentation: the pieces baked with Blender from a recipe (D14–D16), by the recipe's
     /// contract (`X.receta.json`), which the channel reads with its script.
     AsignarPiezasHorneadas {
@@ -191,6 +208,7 @@ impl Comando {
             Comando::QuitarSuperficie { .. } => "quitar_superficie",
             Comando::GuardarReglasValidacion { .. } => "guardar_reglas_validacion",
             Comando::AsignarModelo { .. } => "asignar_modelo",
+            Comando::AsignarElemento { .. } => "asignar_elemento",
             Comando::AsignarPiezasHorneadas { .. } => "asignar_piezas_horneadas",
             Comando::AspectoTerreno { .. } => "aspecto_terreno",
         }
@@ -380,6 +398,13 @@ pub(super) mod tests {
                 familia: Some("familia.de_prueba".into()),
                 subtipo: Some("inspeccion".into()),
                 biblioteca: "biblioteca.json".into(),
+            },
+            Comando::AsignarElemento {
+                elemento: "oficial/valvulas/compuerta-bridada@1.1".into(),
+                codigos: vec!["VL-111".into()],
+                familia: Some("familia.de_prueba".into()),
+                subtipo: Some("compuerta".into()),
+                huella: Some("0".repeat(64)),
             },
             Comando::AsignarPiezasHorneadas {
                 receta: "tools/blender/build_manhole.receta.json".into(),

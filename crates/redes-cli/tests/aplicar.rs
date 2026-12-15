@@ -296,7 +296,9 @@ fn the_schema_publishes_every_op_with_its_fields() {
     let batch = &j["data"]["comandos_lote"];
     assert_eq!(batch["schema"], "redes.comandos/1");
     let ops = batch["ops"].as_array().unwrap();
-    assert_eq!(ops.len(), 17, "{batch}");
+    // 18 while `asignar_elemento` and `asignar_modelo` live together (F25-06, expand); 17 again
+    // when ticket 06 takes `asignar_modelo` out.
+    assert_eq!(ops.len(), 18, "{batch}");
     let observe = ops.iter().find(|o| o["op"] == "observar").unwrap();
     let fields: Vec<(&str, bool)> = observe["campos"]
         .as_array()

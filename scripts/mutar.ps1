@@ -8477,6 +8477,78 @@ $mutaciones = @(
         Que = "dejar la raiz de la capa en el mensaje de un rechazo (F25-06)"
     },
     @{
+        Nombre = "asignar-elemento-sin-rechazo-por-huella"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = '&& \*asked != pinned\.fingerprint'
+        Reemplazo = '&& false'
+        Prueba = "library_pin::tests::assign_element::ca05_"
+        Que = "aplicar un lote cuya huella no es la de la version publicada (F25-06)"
+    },
+    @{
+        Nombre = "asignar-elemento-commit-sin-cambios"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = 'if changed\.is_empty\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_pin::tests::assign_element::ca11_"
+        Que = "escribir en el journal y subir la revision aunque ningun nodo cambie (F25-06)"
+    },
+    @{
+        Nombre = "asignar-elemento-arboles-huerfanos"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = 'p\.elementos\.remove\(&gone\);'
+        Reemplazo = 'drop(gone);'
+        Prueba = "library_pin::tests::assign_element::ca12_"
+        Que = "dejar en el proyecto el arbol que ya no usa ningun nodo (F25-06)"
+    },
+    @{
+        Nombre = "asignar-elemento-journal-con-lo-pedido"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = 'elemento: reference,'
+        Reemplazo = 'elemento: elemento.clone(),'
+        Prueba = "library_pin::tests::assign_element::the_journal_keeps_the_full_reference"
+        Que = "escribir en el journal la referencia pedida en vez de la completa (F25-06)"
+    },
+    @{
+        Nombre = "asignar-elemento-journal-sin-huella"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = 'huella: Some\(fingerprint\),'
+        Reemplazo = 'huella: None,'
+        Prueba = "library_pin::tests::assign_element::ca01_"
+        Que = "no escribir la huella en el journal (F25-06)"
+    },
+    @{
+        Nombre = "asignar-elemento-cambia-los-que-ya-estan"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = 'e\.pinned\.as_deref\(\)\) != Some\(pinned\.reference\.as_str\(\)\)'
+        Reemplazo = 'e.pinned.as_deref()) != None'
+        Prueba = "library_pin::tests::assign_element::ca11_"
+        Que = "contar como cambiado un nodo que ya tenia la referencia (F25-06)"
+    },
+    @{
+        Nombre = "asignar-elemento-familia-sin-nodos"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = 'if codes\.is_empty\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_pin::tests::assign_element::ca07_ca08_"
+        Que = "aceptar una familia sin nodos (F25-06)"
+    },
+    @{
+        Nombre = "asignar-elemento-codigos-repetidos"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = 'if !canonical\.contains\(&n\.code\) \{'
+        Reemplazo = 'if true {'
+        Prueba = "library_pin::tests::assign_element::the_journal_keeps_the_full_reference"
+        Que = "journalear dos veces un codigo pedido dos veces (F25-06)"
+    },
+    @{
+        Nombre = "asignar-elemento-capas-apagadas"
+        Archivo = "crates/redes-core/src/session/element.rs"
+        Patron = 'Some\(roots\) if !roots\.enabled\(\)\.is_empty\(\) =>'
+        Reemplazo = 'Some(roots) =>'
+        Prueba = "library_pin::tests::assign_element::without_layers_"
+        Que = "tratar las capas todas apagadas como una biblioteca vacia (F25-06)"
+    },
+    @{
         Nombre = "union-tornilleria-dos-veces"
         Archivo = "crates/redes-core/src/breakdown.rs"
         Patron = 'bill\.joints = project_joints\(p\);'
