@@ -338,7 +338,11 @@ fn an_absolute_library_folder_inside_the_project_is_recorded_relative() {
     let cached = bake::cached_glb(&library, &keys[0]);
     std::fs::create_dir_all(cached.parent().unwrap()).unwrap();
     std::fs::write(&cached, cube_glb()).unwrap();
-    std::fs::write(bake::cached_breakdown(&library, &keys[0]), manhole_breakdown()).unwrap();
+    std::fs::write(
+        bake::cached_breakdown(&library, &keys[0]),
+        manhole_breakdown(),
+    )
+    .unwrap();
 
     let recipe = recipe_path();
     let (code, v) = run(

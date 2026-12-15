@@ -832,7 +832,11 @@ fn a_photo_hash_that_is_not_hex_still_saves_and_loses_nothing() {
             again["ortofoto"]["datos"], damaged["ortofoto"]["datos"],
             "{hash}: the photo is cited as it was"
         );
-        assert_eq!(photo_files("obra"), beside, "{hash}: a photo file was removed");
+        assert_eq!(
+            photo_files("obra"),
+            beside,
+            "{hash}: a photo file was removed"
+        );
         guardar_en(&storage, &opened, Path::new("otra/p.redes")).expect("saves elsewhere");
         abrir_de(&storage, path).expect("reopens");
     }
@@ -855,7 +859,9 @@ fn a_terrain_file_name_with_a_drive_does_not_open() {
         .to_string();
     let bytes = storage.read(&path.with_file_name(&file)).unwrap();
     let outside = "C:x.redes-terreno";
-    storage.write(&path.with_file_name(outside), &bytes).unwrap();
+    storage
+        .write(&path.with_file_name(outside), &bytes)
+        .unwrap();
     saved["terrain"]["datos"]["archivo"] = serde_json::json!(outside);
     storage.write(path, saved.to_string().as_bytes()).unwrap();
     let Err(e) = abrir_de(&storage, path) else {
@@ -1189,8 +1195,12 @@ fn a_project_opened_with_a_damaged_copy_saves_without_spreading_it() {
     let good: &[u8] = b"glTF modelo fijado";
     let damaged: &[u8] = b"glTF modelo CAMBIA";
     with_pinned_files(&storage, path, &[(&model, good), (&manifest, b"{}")]);
-    storage.write(&Path::new("obra").join(&model), damaged).unwrap();
-    storage.write(&Path::new("obra").join(&manifest), b"{}").unwrap();
+    storage
+        .write(&Path::new("obra").join(&model), damaged)
+        .unwrap();
+    storage
+        .write(&Path::new("obra").join(&manifest), b"{}")
+        .unwrap();
     let opened = abrir_de(&storage, path).expect("opens with the damaged copy");
 
     guardar_en(&storage, &opened, path).expect("saves into its own folder");

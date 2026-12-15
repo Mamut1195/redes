@@ -135,10 +135,7 @@ fn a_library_outside_the_project_says_it_must_be_inside() {
     assert_ne!(code, 0, "{env}");
     assert_eq!(env["error"]["code"], "E_PROJ_RUTA_FUERA", "{env}");
     let hint = env["error"]["hint"].as_str().unwrap_or_default();
-    assert!(
-        hint.contains("dentro de la carpeta del proyecto"),
-        "{hint}"
-    );
+    assert!(hint.contains("dentro de la carpeta del proyecto"), "{hint}");
 }
 
 fn warning_codes(env: &serde_json::Value) -> Vec<String> {
