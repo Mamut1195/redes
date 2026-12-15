@@ -5407,6 +5407,22 @@ $mutaciones = @(
         Que = "declarar los bafles en otro tipo que el entero del registro (F18-03g)"
     }
     @{
+        Nombre = "atributo-entero-abre-decimal"
+        Archivo = "crates/redes-core/src/family_schema.rs"
+        Patron = '(?s)(    Int\(i64\),\r?\n)(    Num\(f64\),\r?\n)'
+        Reemplazo = '$2$1'
+        Prueba = "an_attribute_value_opens_as_it_was_saved"
+        Que = "probar Num antes que Int: un atributo entero abre como decimal y se guarda como 160.0 (D145)"
+    }
+    @{
+        Nombre = "clave-con-atributo-entero"
+        Archivo = "crates/redes-core/src/bake.rs"
+        Patron = 'Value::Int\(v\) => Some\(Json::from\(\*v as f64\)\),'
+        Reemplazo = 'Value::Int(v) => Some(Json::from(*v)),'
+        Prueba = "a_whole_attribute_keys_like_the_same_number_written_as_a_decimal"
+        Que = "un atributo entero entra a la clave como 600 y no como 600.0: cambia la clave de los pilotos (D145)"
+    }
+    @{
         Nombre = "inspector-dato-con-dos-decimales"
         Archivo = "crates/redes-core/src/object_sheet.rs"
         Patron = 'value: Some\(datum_with_unit\(key, d\)\),'

@@ -2218,6 +2218,23 @@ mod tests {
         );
     }
 
+    /// D145: a whole attribute (`"diametro_tapa":600`) opens as `Int`; it keys like the `600.0`
+    /// that every `.redes` read before, so the versioned pilots keep their keys.
+    #[test]
+    fn a_whole_attribute_keys_like_the_same_number_written_as_a_decimal() {
+        let r = repo_recipe();
+        let mut whole = manhole();
+        whole.attrs.insert("diametro_tapa".into(), Value::Int(600));
+        let mut decimal = manhole();
+        decimal
+            .attrs
+            .insert("diametro_tapa".into(), Value::Num(600.0));
+        let whole_set = r.recipe.params_for_node(&demo(), &whole).unwrap();
+        let decimal_set = r.recipe.params_for_node(&demo(), &decimal).unwrap();
+        assert_eq!(whole_set["cover_diameter_mm"], Json::from(600.0));
+        assert_eq!(r.key(&whole_set), r.key(&decimal_set));
+    }
+
     #[test]
     fn given_params_must_be_data_params_and_complete() {
         let r = repo_recipe();
