@@ -691,23 +691,36 @@ fn header_matches(storage: &dyn Storage, path: &Path, bytes: u64, hash: &[u8; 32
 }
 
 /// Puts the orthophoto `cited` beside `project`: nothing if it is there, else a copy (by
-/// temporary and rename) from `from`, where the project was opened. Returns the file name.
+/// temporary and rename) of `opened`, the file the project holds open, which still reads after a
+/// save removed its name (undoing an import already saved, audit DAT-02). Returns the file name to
+/// cite; `None` when the photo was already missing on opening (`problem` says so) and the `.redes`
+/// keeps citing it as it was. A copy that fails is an error, so the `.redes` is not written citing
+/// a file that is not there.
 pub fn place_beside(
     storage: &dyn Storage,
     project: &Path,
     cited: &OrthoDataRef,
-    from: Option<&Path>,
-) -> Option<String> {
-    let hash = parse_hex(&cited.blake3)?;
+    opened: Option<&OrthoStore>,
+) -> Result<Option<String>, RedesError> {
+    let hash = parse_hex(&cited.blake3).ok_or_else(|| invalid("hash de la ortofoto ilegible"))?;
     let target = path_beside(project, &cited.blake3);
+    let name = file_name(project, &cited.blake3);
     if header_matches(storage, &target, cited.bytes, &hash) {
-        return Some(file_name(project, &cited.blake3));
+        return Ok(Some(name));
     }
-    let source = from.filter(|f| header_matches(storage, f, cited.bytes, &hash))?;
-    let copied = storage.write_with(&target, &mut |mut w: &mut dyn Write| {
-        std::io::copy(&mut storage.open(source)?, &mut w).map(|_| ())
-    });
-    copied.ok().map(|_| file_name(project, &cited.blake3))
+    let Some(opened) = opened else {
+        return Ok(None);
+    };
+    storage
+        .write_with(&target, &mut |w: &mut dyn Write| opened.copy_whole(w))
+        .map_err(|e| io_error(&target, e))?;
+    if !header_matches(storage, &target, cited.bytes, &hash) {
+        return Err(invalid(format!(
+            "la copia de la ortofoto en {} no quedó completa; no se guarda el proyecto",
+            target.display()
+        )));
+    }
+    Ok(Some(name))
 }
 
 /// Removes the orthophoto files of `project`'s stem other than the one with hash `keep`.
@@ -773,6 +786,16 @@ impl std::fmt::Debug for OrthoStore {
 }
 
 impl OrthoStore {
+    /// Writes the whole file, from its first byte, to `w`.
+    fn copy_whole(&self, w: &mut dyn Write) -> std::io::Result<()> {
+        let mut f = self
+            .file
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        f.seek(SeekFrom::Start(0))?;
+        std::io::copy(&mut *f, w).map(|_| ())
+    }
+
     /// Opens `path` and checks it is the file the project cites (`hash`): magic, version, the
     /// index's hash and every tile's place. The tiles' own hashes are checked as they are read.
     pub fn open(storage: &dyn Storage, path: &Path, hash: &str) -> Result<OrthoStore, RedesError> {

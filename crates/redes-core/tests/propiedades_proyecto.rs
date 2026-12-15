@@ -21,7 +21,7 @@ use proptest::test_runner::{Config, FileFailurePersistence};
 use redes_core::api::terreno::TerrainLook;
 use redes_core::api::{
     Clock, Comando, Dato, ErrorCode, History, MemoryStorage, P2, P3, Project, ReglasValidacion,
-    Sesion, abrir_de, aplicar, demos, guardar_en,
+    Sesion, abrir_de, aplicar, aplicar_con, demos, guardar_en,
 };
 
 /// 2026-12-07T13:45:09Z: the journal and the remarks get a time, always the same one.
@@ -672,4 +672,71 @@ fn a_save_rewrites_a_terrain_file_with_a_cut_body() {
         "the cut terrain file was left as it was"
     );
     abrir_de(&storage, path).expect("what was saved opens");
+}
+
+/// A 4×4 PNG of one colour and its world file, in `storage` as `<name>.png` and `<name>.pgw`.
+fn photo_in(storage: &MemoryStorage, name: &str, colour: [u8; 4]) -> Comando {
+    use redes_core::api::importar::SourceCrs;
+    use redes_core::api::{ImportedFile, Storage};
+    let mut png = Vec::new();
+    image::RgbaImage::from_pixel(4, 4, image::Rgba(colour))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    let image = format!("entrega/{name}.png");
+    storage.write(Path::new(&image), &png).unwrap();
+    storage
+        .write(
+            Path::new(&format!("entrega/{name}.pgw")),
+            b"1\n0\n0\n-1\n500000.5\n9800000.5\n",
+        )
+        .unwrap();
+    Comando::ImportarOrtofoto {
+        archivo: ImportedFile::at(image),
+        world: None,
+        crs: SourceCrs {
+            crs: Some("EPSG:32717".to_string()),
+            ..SourceCrs::default()
+        },
+        nota: None,
+    }
+}
+
+/// Audit DAT-02: undoing a photo import that was already saved brings back the old photo, whose
+/// file that save removed; the next save writes it again from the file the project still holds
+/// open, so the `.redes` never cites a file that is not there.
+#[test]
+fn undoing_a_saved_photo_import_saves_the_old_photo_again() {
+    let storage = MemoryStorage::new();
+    let path = Path::new("obra/p.redes");
+    let mut first = Project::new("orto", "EPSG:32717");
+    first.set_clock(FIXED_CLOCK);
+    aplicar_con(
+        &mut first,
+        photo_in(&storage, "a", [10, 20, 30, 255]),
+        &storage,
+    )
+    .expect("photo A imports");
+    guardar_en(&storage, &first, path).expect("saved with photo A");
+    let opened = abrir_de(&storage, path).expect("opens with photo A");
+    let photo_a = opened.ortofoto.as_ref().unwrap().data.blake3.clone();
+
+    let mut session = Sesion::con_historial(Arc::new(opened), History::default());
+    session
+        .aplicar_con(photo_in(&storage, "b", [200, 100, 50, 255]), &storage)
+        .expect("photo B imports");
+    guardar_en(&storage, session.proyecto(), path).expect("saved with photo B");
+    assert!(session.deshacer(), "the import of B undoes");
+    assert_eq!(
+        session.proyecto().ortofoto.as_ref().unwrap().data.blake3,
+        photo_a
+    );
+
+    guardar_en(&storage, session.proyecto(), path).expect("saved with photo A again");
+    let reopened = abrir_de(&storage, path).expect("opens");
+    let photo = reopened.ortofoto.as_ref().unwrap();
+    assert_eq!(photo.data.blake3, photo_a);
+    assert_eq!(
+        photo.problem, None,
+        "the .redes cites a photo file that is not there"
+    );
 }

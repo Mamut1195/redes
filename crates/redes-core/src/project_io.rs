@@ -38,10 +38,7 @@ pub fn save_in(storage: &dyn Storage, p: &Project, path: &Path) -> Result<(), Re
     let photo_name = match p.ortofoto.as_ref() {
         Some(o) => match &o.pending {
             Some(built) => Some(crate::ortho_file::store(storage, path, built)?.file),
-            None => {
-                let opened_at = o.store.as_ref().map(|s| s.path.as_path());
-                crate::ortho_file::place_beside(storage, path, &o.data, opened_at)
-            }
+            None => crate::ortho_file::place_beside(storage, path, &o.data, o.store.as_deref())?,
         },
         None => None,
     };

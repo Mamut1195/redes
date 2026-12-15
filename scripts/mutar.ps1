@@ -8545,6 +8545,15 @@ $mutaciones = @(
         Prueba = "a_photo_file_with_a_cut_body_is_written_again"
         Que = "dar por bueno un archivo de ortofoto con la cabecera bien y el cuerpo cortado (auditoria DAT-06)"
     }
+    @{
+        Nombre = "ortofoto-deshecha-sin-recopiar"
+        Archivo = "crates/redes-core/src/ortho_file.rs"
+        Patron = 'let Some\(opened\) = opened else \{'
+        Reemplazo = 'let Some(opened) = None::<&OrthoStore> else { let _ = opened;'
+        Destino = "propiedades_proyecto"
+        Prueba = "undoing_a_saved_photo_import_saves_the_old_photo_again"
+        Que = "guardar tras deshacer una ortofoto ya guardada citando el archivo que ese guardado borró (auditoria DAT-02)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red
