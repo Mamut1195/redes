@@ -1237,6 +1237,12 @@ redes -p la-esperanza.redes aplicar --comandos entrega\lote.json
   `biblioteca` (y la `receta` de las piezas horneadas) se leen desde la carpeta del lote, como toda
   ruta relativa del lote. Con `redes biblioteca aplicar`, la `biblioteca` es relativa a la carpeta
   del proyecto.
+- `asignar_elemento` (F25-06) es lo que guarda `biblioteca fijar`: `{"op": "asignar_elemento",
+  "elemento": "oficial/valvulas/compuerta-bridada@1.1", "codigos": ["VL-111"]}`, o `familia` (y
+  `subtipo`) en vez de `codigos`. Busca el elemento en las capas que dan las variables, con la
+  oficial siempre encendida (el lote no tiene `--sin-oficial`). Una entrada copiada del journal trae
+  `huella`: si los bytes de esa versión cambiaron en la capa, el lote se rechaza
+  (`E_BIB_VERSION_PUBLICADA`, con las dos huellas) y nada se escribe.
 
 ### 5.4 Grabar una demo (o una prueba de interfaz)
 
@@ -2056,6 +2062,42 @@ redes -p red.redes importar plan --archivo plan.json [--sin-oficial]
 - `validar` también avisa `elemento_conexion` (una conexión sin tubo o un tubo sin conexión) y
   `elemento_parametro` (un parámetro que contradice al nodo, como `dn_mm` frente a
   `diametro_nominal`): se muestran, no se corrigen.
+
+**Cambiar el elemento o la versión de un nodo: `fijar` (F25-06, D136).** Publicar una versión
+nueva no cambia ningún proyecto: el revisor la pide a mano, nodo por nodo o por familia.
+
+```powershell
+redes -p red.redes biblioteca fijar --elemento oficial/valvulas/compuerta-bridada@1.1 --codigo VL-111
+redes -p red.redes biblioteca fijar --elemento valvulas/compuerta-bridada@1.1 --familia agua.valvula --subtipo compuerta
+redes -p red.redes biblioteca fijar --elemento usuario/valvulas/compuerta-bridada@1.1 --codigo VL-111 --dry-run
+```
+
+- `--elemento` es `[capa/]familia/nombre@MAYOR.MENOR`, con la versión exacta (`biblioteca lista
+  --versiones` dice cuáles hay). Sin capa gana la más cercana y avisa `W_ELEMENTO_SOMBREADO`.
+- Los nodos van por `--codigo` (se repite; un código repetido cuenta una vez) **o** por `--familia`
+  `[--subtipo]`, nunca los dos ni ninguno. Un elemento se fija en nodos, no en tramos.
+- Las capas son las de `lista` (mismas variables); `--sin-oficial` apaga la oficial en esta orden.
+  Sin ninguna capa encendida solo vale una referencia con capa que el proyecto ya fijó.
+- Resuelve el árbol una vez, valida cada elemento como `biblioteca validar` y comprueba los
+  parámetros que el nodo ya tenía (los del plan, con su fuente, que se conservan) y su familia
+  contra el elemento nuevo. Todo o nada: si un nodo no puede recibirlo, ninguno cambia.
+- Guarda como toda orden: bajo el cerrojo del `.redes` (D147), con la copia del árbol nuevo en
+  `biblioteca\elementos\<huella>\` y sin la del árbol que ya no usa ningún nodo.
+- El sobre `biblioteca.fijar` trae `data.aplicados` (cuántos nodos cambiaron), `data.codigos`,
+  `data.referencia` (la completa, con la capa que ganó), `data.huella` (BLAKE3 de su
+  `elemento.json`), `data.revision` y `data.guardado`, y los avisos de las capas. Con `--dry-run` el
+  sobre es el mismo con `guardado: false`, y no se escribe nada.
+- Un nodo que ya tiene esa referencia no cambia: `aplicados: 0`, la revisión no sube y el journal no
+  gana entrada.
+- El journal gana una entrada `asignar_elemento` con la referencia completa, la huella y, si se pidió
+  por código, los códigos. Esa entrada, copiada a un lote (§5.3.2), fija lo mismo en otro proyecto.
+- Rechazos (`ok:false`, salida ≠ 0, nada escrito; el mensaje nombra la referencia y el nodo):
+  `E_BIB_REFERENCIA` (referencia mal formada, `@MAYOR` sin menor, elemento o versión que no está en
+  las capas encendidas, parámetro del nodo fuera de lo que declara el elemento; la pista dice
+  `biblioteca lista --versiones`); el `E_BIB_*` de `validar` si el elemento no pasa; `E_ARG_INVALID`
+  (familia del elemento distinta de la del nodo, un tramo, códigos y familia a la vez o ninguno);
+  `E_STATE_NOT_FOUND` (un código que no existe, una familia sin nodos); `E_BIB_VERSION_PUBLICADA` (la
+  huella pedida en un lote no es la de esa versión en la capa).
 
 ### 5.8 Paquete portable (F11, F17-10)
 

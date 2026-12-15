@@ -1763,6 +1763,37 @@ expression: schema
       {
         "argumentos": [
           {
+            "ayuda": "Referencia `[capa/]familia/nombre@MAYOR.MENOR`, con la versión exacta (`biblioteca lista --versiones` dice cuáles hay)",
+            "nombre": "elemento",
+            "requerido": true
+          },
+          {
+            "ayuda": "Código de un nodo que recibe el elemento; se repite para varios. Excluye --familia",
+            "nombre": "codigo",
+            "requerido": false
+          },
+          {
+            "ayuda": "Familia Redes de los nodos que lo reciben (`agua.valvula`…). Excluye --codigo",
+            "nombre": "familia",
+            "requerido": false
+          },
+          {
+            "ayuda": "Restringe --familia a un subtipo",
+            "nombre": "subtipo",
+            "requerido": false
+          },
+          {
+            "ayuda": "Apaga la capa oficial en esta orden (nunca en el proyecto; D142)",
+            "nombre": "sin-oficial",
+            "requerido": false
+          }
+        ],
+        "descripcion": "Fija en unos nodos (por código) o en los de una familia un elemento de las capas, con su versión exacta (F25-06, D136, docs/28 §6.3)",
+        "nombre": "biblioteca fijar"
+      },
+      {
+        "argumentos": [
+          {
             "ayuda": "`familia`, `longitud`, `volumen`, `area`, `peso`, `todo` o `despiece` (lista de materiales: los componentes de las piezas horneadas sumados, D24)",
             "nombre": "grupo",
             "requerido": false

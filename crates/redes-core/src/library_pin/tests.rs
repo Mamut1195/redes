@@ -421,6 +421,32 @@ fn ca07_each_refusal_gives_its_code_names_the_element_and_the_node_and_leaves_th
     }
 }
 
+/// F25-06, UX: a refusal of the element itself names the nodes it was asked for, so `fijar` says
+/// the reference and the node; past five it says how many more.
+#[test]
+fn a_refusal_of_the_element_names_the_nodes_it_was_asked_for() {
+    let (p, valve_node) = pinned_project();
+    let err = pin_on_request(&p, &layers(true), Some(&library()), "x", &[&valve_node]).unwrap_err();
+    assert!(
+        err.message().contains("«x»") && err.message().contains("VL-111"),
+        "{err}"
+    );
+    let many: Vec<Node> = (1..=7)
+        .map(|i| twin(&valve_node, &format!("VL-{i}"), json!({})))
+        .collect();
+    let asked: Vec<&Node> = many.iter().collect();
+    let err = pin_on_request(&p, &layers(true), Some(&library()), "x", &asked).unwrap_err();
+    let message = err.message();
+    assert!(
+        message.contains("VL-1, VL-2, VL-3, VL-4, VL-5"),
+        "{message}"
+    );
+    assert!(
+        message.contains("2 más") && !message.contains("VL-6"),
+        "{message}"
+    );
+}
+
 #[test]
 fn ca07_an_element_of_another_family_names_both_families() {
     let (p, _) = pinned_project();

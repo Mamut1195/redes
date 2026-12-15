@@ -27,6 +27,7 @@ mod exportar;
 mod exportar_blender;
 mod exportar_ifc;
 mod ficha;
+mod fijar;
 mod hornear;
 mod layers;
 mod limpiar;
@@ -636,6 +637,33 @@ enum BibliotecaCmd {
         #[arg(long)]
         carpeta: Option<PathBuf>,
     },
+    /// Fija en unos nodos (por código) o en los de una familia un elemento de las capas, con su
+    /// versión exacta (F25-06, D136, docs/28 §6.3).
+    ///
+    /// Resuelve el árbol del elemento, lo valida y lo guarda en el proyecto con capa, versión y
+    /// huella de cada nivel, y su copia junto al `.redes`. Cada nodo conserva sus parámetros y su
+    /// fuente, que se comprueban contra el elemento nuevo. Todo o nada: si un nodo no puede
+    /// recibirlo, ninguno cambia. Una entrada del journal (`asignar_elemento`) guarda la
+    /// referencia completa y la huella; copiada a un lote (`redes aplicar --comandos`) fija lo
+    /// mismo. Sin capas encendidas solo acepta una referencia con capa que el proyecto ya fijó.
+    Fijar {
+        /// Referencia `[capa/]familia/nombre@MAYOR.MENOR`, con la versión exacta
+        /// (`biblioteca lista --versiones` dice cuáles hay).
+        #[arg(long)]
+        elemento: String,
+        /// Código de un nodo que recibe el elemento; se repite para varios. Excluye --familia.
+        #[arg(long = "codigo")]
+        codigos: Vec<String>,
+        /// Familia Redes de los nodos que lo reciben (`agua.valvula`…). Excluye --codigo.
+        #[arg(long)]
+        familia: Option<String>,
+        /// Restringe --familia a un subtipo.
+        #[arg(long)]
+        subtipo: Option<String>,
+        /// Apaga la capa oficial en esta orden (nunca en el proyecto; D142).
+        #[arg(long)]
+        sin_oficial: bool,
+    },
 }
 
 fn main() {
@@ -743,7 +771,11 @@ fn writes_files_while_running(cmd: &Cmd) -> bool {
         Cmd::Perfil(args) => args.salida.is_some(),
         Cmd::Acta(args) => args.salida.is_some(),
         Cmd::Vista(_) | Cmd::Exportar { .. } => true,
-        Cmd::Biblioteca { cmd } => !matches!(cmd, BibliotecaCmd::Aplicar { .. }),
+        // `fijar` writes its copies in the save of `run`, under the lock (D147).
+        Cmd::Biblioteca { cmd } => !matches!(
+            cmd,
+            BibliotecaCmd::Aplicar { .. } | BibliotecaCmd::Fijar { .. }
+        ),
         Cmd::Proyecto { cmd } => !matches!(cmd, ProyectoCmd::Info | ProyectoCmd::Aprobar),
         // They change the project only through the channel, and `run` alone saves it; an
         // import's terrain or orthophoto files are written by that save (D50).
@@ -789,7 +821,7 @@ fn run_without_project(cli: &Cli, dry: bool) -> Option<Answer> {
             (None, None) => return None,
         },
         Cmd::Biblioteca {
-            cmd: BibliotecaCmd::Aplicar { .. },
+            cmd: BibliotecaCmd::Aplicar { .. } | BibliotecaCmd::Fijar { .. },
         } => return None,
         Cmd::Biblioteca { cmd } => biblioteca(cmd, dry),
         Cmd::Esquema { familia } => esquema(familia.as_deref()),
@@ -868,6 +900,26 @@ fn run_on_project(cmd: Cmd, p: &mut Project, path: &Path, dry: bool) -> Answer {
         Cmd::Biblioteca {
             cmd: BibliotecaCmd::Hornear(args),
         } => return hornear::from_project(p, path, &args, dry),
+        Cmd::Biblioteca {
+            cmd:
+                BibliotecaCmd::Fijar {
+                    elemento,
+                    codigos,
+                    familia,
+                    subtipo,
+                    sin_oficial,
+                },
+        } => fijar::ejecutar(
+            p,
+            fijar::Pedido {
+                elemento,
+                codigos,
+                familia,
+                subtipo,
+                sin_oficial,
+            },
+            dry,
+        ),
         Cmd::Proyecto {
             cmd: ProyectoCmd::Info,
         } => project_info(p, path),
@@ -1255,6 +1307,14 @@ fn biblioteca(cmd: &BibliotecaCmd, dry: bool) -> Envelope {
                 "biblioteca aplicar necesita un proyecto: use -p <archivo.redes>",
             )],
         ),
+        BibliotecaCmd::Fijar { .. } => Envelope::fail(
+            fijar::CMD,
+            vec![Diagnostic::new(
+                "E_ARG_MISSING",
+                Severity::Error,
+                "biblioteca fijar necesita un proyecto: use -p <archivo.redes>",
+            )],
+        ),
         BibliotecaCmd::Importar { .. } => Envelope::fail(
             "biblioteca.importar",
             vec![Diagnostic::new(
@@ -1573,6 +1633,7 @@ fn command_id(c: &Cmd) -> &'static str {
             BibliotecaCmd::Lista { .. } => "biblioteca.lista",
             BibliotecaCmd::Limpiar { .. } => limpiar::CMD,
             BibliotecaCmd::Aplicar { .. } => "biblioteca.aplicar",
+            BibliotecaCmd::Fijar { .. } => fijar::CMD,
             BibliotecaCmd::Cantidades { .. } => "biblioteca.cantidades",
             BibliotecaCmd::Hornear(_) => hornear::CMD,
             BibliotecaCmd::Resolver(_) => assembly::RESOLVE_CMD,

@@ -1,0 +1,778 @@
+//! F25-06 on the real binary: `redes biblioteca fijar --elemento <ref> (--codigo C… | --familia F)`
+//! and the `op` `asignar_elemento` in `redes aplicar --comandos` (spec
+//! docs/changes/2026-12-15-fijar-elemento, D136).
+//!
+//! Every test works in its own scratch folder with the three layers there (`oficial/`,
+//! `empresa/`, `usuario/`) named by their variables and without `APPDATA`, so none reads or writes
+//! the user's real profile.
+
+mod comun;
+use comun::scratch_dir;
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde_json::{Value, json};
+
+const VALVE_10: &str = "oficial/valvulas/compuerta-bridada@1.0";
+const VALVE_11: &str = "oficial/valvulas/compuerta-bridada@1.1";
+const VALVE_FAMILY: &str = "agua.valvula";
+const LAYER_VARIABLES: [&str; 4] = [
+    "REDES_BIBLIOTECA_OFICIAL",
+    "REDES_BIBLIOTECA",
+    "REDES_BIBLIOTECA_USUARIO",
+    "APPDATA",
+];
+
+/// The binary with the three layers of one test under `dir`.
+fn in_layers(args: &[&str], dir: &Path) -> (i32, Value) {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_redes"));
+    command
+        .args(args)
+        .current_dir(dir)
+        .env("REDES_BIBLIOTECA_OFICIAL", dir.join("oficial"))
+        .env("REDES_BIBLIOTECA", dir.join("empresa"))
+        .env("REDES_BIBLIOTECA_USUARIO", dir.join("usuario"))
+        .env_remove("APPDATA");
+    envelope_of(&command.output().expect("runs the binary"))
+}
+
+/// The binary with no layer variable and no `APPDATA`: no library but the one beside the program.
+fn without_layers(args: &[&str], dir: &Path) -> (i32, Value) {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_redes"));
+    command.args(args).current_dir(dir);
+    for variable in LAYER_VARIABLES {
+        command.env_remove(variable);
+    }
+    envelope_of(&command.output().expect("runs the binary"))
+}
+
+fn envelope_of(out: &std::process::Output) -> (i32, Value) {
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let envelope =
+        serde_json::from_str(&stdout).unwrap_or_else(|e| panic!("not an envelope ({e}): {stdout}"));
+    (out.status.code().unwrap_or(-1), envelope)
+}
+
+/// A closed box from `lo` to `hi` (Z up) as one mesh node with its `redes_parte`, in glTF's
+/// Y-up frame as Blender exports it.
+fn box_glb(part: &str, lo: [f32; 3], hi: [f32; 3]) -> Vec<u8> {
+    let corner = |i: usize| {
+        let p = [
+            if i & 1 == 0 { lo[0] } else { hi[0] },
+            if i & 2 == 0 { lo[1] } else { hi[1] },
+            if i & 4 == 0 { lo[2] } else { hi[2] },
+        ];
+        [p[0], p[2], -p[1]]
+    };
+    let faces = [
+        [0, 2, 3, 1],
+        [4, 5, 7, 6],
+        [0, 1, 5, 4],
+        [2, 6, 7, 3],
+        [0, 4, 6, 2],
+        [1, 3, 7, 5],
+    ];
+    let mut bin = Vec::new();
+    for [a, b, c, d] in faces {
+        for i in [a, b, c, a, c, d] {
+            for v in corner(i) {
+                bin.extend(v.to_le_bytes());
+            }
+        }
+    }
+    let doc = json!({
+        "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}],
+        "nodes": [{"name": part, "mesh": 0,
+                   "extras": {"redes_parte": part, "redes_material": "fundicion_gg25"}}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 36, "type": "VEC3"}],
+        "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": bin.len()}],
+        "buffers": [{"byteLength": bin.len()}],
+    });
+    let mut text = serde_json::to_vec(&doc).unwrap();
+    while !text.len().is_multiple_of(4) {
+        text.push(b' ');
+    }
+    let total = 12 + 8 + text.len() + 8 + bin.len();
+    let mut out = Vec::new();
+    for word in [
+        0x4654_6C67u32,
+        2,
+        total as u32,
+        text.len() as u32,
+        0x4E4F_534A,
+    ] {
+        out.extend(word.to_le_bytes());
+    }
+    out.extend(text);
+    out.extend((bin.len() as u32).to_le_bytes());
+    out.extend(0x004E_4942u32.to_le_bytes());
+    out.extend(bin);
+    out
+}
+
+/// The gate valve of docs/28 §5.5 at `version`: a level 1 element of `agua.valvula` whose body is
+/// a box that holds both flanges.
+fn valve(version: &str) -> Value {
+    json!({
+        "schema": "redes.biblioteca/1",
+        "id": "valvulas/compuerta-bridada",
+        "version": version,
+        "nivel": 1,
+        "nombre": "Válvula de compuerta bridada DN 150 PN 10",
+        "familia_redes": VALVE_FAMILY,
+        "subtipo": "compuerta",
+        "unidades": "m",
+        "modelo": "modelo.glb",
+        "origen": { "herramienta": "blender", "version": "5.1" },
+        "licencia": "CC-BY-4.0",
+        "autor": "Redes",
+        "ficha": {
+            "material": "fundicion_gg25", "unidad_conteo": "u", "se_cuenta": true,
+            "fuente": { "tipo": "norma", "cita": "EN 558-1 serie 14" }
+        },
+        "parametros": { "dn_mm": { "unidad": "mm", "valores": [150] },
+                        "pn": { "unidad": "bar", "valores": [10, 16] } },
+        "conexiones": [
+            { "nombre": "entrada", "pos": [-0.105, 0, 0], "eje": [-1, 0, 0], "dn_mm": 150, "union": "brida" },
+            { "nombre": "salida", "pos": [0.105, 0, 0], "eje": [1, 0, 0], "dn_mm": 150, "union": "brida" }
+        ],
+        "despiece": [{ "componente": "cuerpo", "descripcion": "cuerpo", "cantidad": 1, "unidad": "u",
+                       "material": "fundicion_gg25", "fuente": "EN 558-1 serie 14" }],
+        "triangulos": 12
+    })
+}
+
+/// Writes `manifest` and its model where its identity puts it in the layer `layer` under `dir`.
+fn publish(dir: &Path, layer: &str, manifest: &Value) -> PathBuf {
+    let mut folder = dir.join(layer);
+    folder.extend(manifest["id"].as_str().unwrap().split('/'));
+    folder.push(manifest["version"].as_str().unwrap());
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("elemento.json"),
+        serde_json::to_string_pretty(manifest).unwrap(),
+    )
+    .unwrap();
+    std::fs::write(
+        folder.join("modelo.glb"),
+        box_glb("cuerpo", [-0.105, -0.1, -0.1], [0.105, 0.1, 0.3]),
+    )
+    .unwrap();
+    folder
+}
+
+/// A plan with `valves` in a row between two chambers on a DN 150 line, each asking for `@1.0`
+/// with its parameters and its source.
+fn valve_plan(dir: &Path, valves: &[&str]) -> String {
+    let mut objects = vec![
+        json!({ "tipo": "nodo", "codigo": "CA-1", "familia": "agua.camara",
+                                   "e": 759990.0, "n": 9796000.0, "cota": 2499.0 }),
+    ];
+    let mut previous = "CA-1".to_string();
+    let mut e = 759990.0;
+    let mut chain: Vec<(String, f64)> = Vec::new();
+    for code in valves {
+        e += 10.0;
+        objects.push(
+            json!({ "tipo": "nodo", "codigo": code, "familia": VALVE_FAMILY,
+            "subtipo": "compuerta", "e": e, "n": 9796000.0, "cota_eje": 2500.0,
+            "attrs": { "diametro_nominal": 150 },
+            "elemento": { "ref": VALVE_10, "parametros": { "dn_mm": 150, "pn": 10 },
+                          "fuente": "Civil 3D, Pressure Network «Red alta», parte VC-150" } }),
+        );
+        chain.push(((*code).to_string(), e));
+    }
+    e += 10.0;
+    objects.push(
+        json!({ "tipo": "nodo", "codigo": "CA-2", "familia": "agua.camara",
+                         "e": e, "n": 9796000.0, "cota": 2499.0 }),
+    );
+    chain.push(("CA-2".to_string(), e));
+    let mut from_e = 759990.0;
+    for (index, (to, to_e)) in chain.iter().enumerate() {
+        objects.push(
+            json!({ "tipo": "arco", "codigo": format!("TB-{}", index + 1),
+            "familia": "agua.tuberia", "desde": previous, "hasta": to,
+            "diametro_mm": 150, "referencia_z": "eje",
+            "vertices": [[from_e, 9796000.0, 2500.0], [to_e, 9796000.0, 2500.0]] }),
+        );
+        previous = to.clone();
+        from_e = *to_e;
+    }
+    let plan = json!({
+        "schema": "redes.plan/1",
+        "proyecto": { "nombre": "Válvula", "crs": "EPSG:32717", "fuente_app": "Civil 3D" },
+        "objetos": objects,
+    });
+    std::fs::write(dir.join("plan.json"), plan.to_string()).unwrap();
+    "plan.json".to_string()
+}
+
+/// A project `name` in `dir` imported from `valve_plan(valves)`: each valve pinned at `@1.0`.
+fn imported(dir: &Path, name: &str, valves: &[&str]) {
+    let plan = valve_plan(dir, valves);
+    let new = [
+        "proyecto",
+        "nuevo",
+        "--nombre",
+        "Válvula",
+        "--crs",
+        "EPSG:32717",
+        "--salida",
+        name,
+    ];
+    let (code, env) = in_layers(&new, dir);
+    assert_eq!(code, 0, "{env}");
+    let (code, env) = in_layers(&["-p", name, "importar", "plan", "--archivo", &plan], dir);
+    assert_eq!(code, 0, "{env}");
+    assert_eq!(env["data"]["elementos_fijados"], valves.len(), "{env}");
+}
+
+/// A folder whose official layer has the valve at `@1.0` and `@1.1`, and `red.redes` with VL-111
+/// pinned at `@1.0`.
+fn pinned_at_10(name: &str) -> PathBuf {
+    pinned_at_10_with(name, &["VL-111"])
+}
+
+fn pinned_at_10_with(name: &str, valves: &[&str]) -> PathBuf {
+    let dir = scratch_dir(name);
+    publish(&dir, "oficial", &valve("1.0"));
+    publish(&dir, "oficial", &valve("1.1"));
+    imported(&dir, "red.redes", valves);
+    dir
+}
+
+fn fijar(dir: &Path, extra: &[&str]) -> (i32, Value) {
+    let mut args = vec!["-p", "red.redes", "biblioteca", "fijar"];
+    args.extend_from_slice(extra);
+    in_layers(&args, dir)
+}
+
+fn saved(project: &Path) -> Value {
+    serde_json::from_slice(&std::fs::read(project).unwrap()).unwrap()
+}
+
+fn node(project: &Value, code: &str) -> Value {
+    project["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["code"] == code)
+        .unwrap_or_else(|| panic!("no {code}"))
+        .clone()
+}
+
+fn journal(project: &Value) -> Vec<Value> {
+    project["journal"].as_array().cloned().unwrap_or_default()
+}
+
+/// The command of the journal's last entry.
+fn last_command(project: &Value) -> Value {
+    journal(project).last().unwrap()["comando"].clone()
+}
+
+/// Every file of the project's folder but the layers and the lock, with its bytes: the `.redes`,
+/// the copies of its elements and anything else a command could write beside it.
+fn project_files(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    fn walk(dir: &Path, root: &Path, out: &mut BTreeMap<PathBuf, Vec<u8>>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            let relative = path.strip_prefix(root).unwrap().to_path_buf();
+            let first = relative.components().next().unwrap().as_os_str();
+            if ["oficial", "empresa", "usuario"]
+                .iter()
+                .any(|l| first == *l)
+                || relative.to_string_lossy().contains(".cerrojo")
+            {
+                continue;
+            }
+            if path.is_dir() {
+                walk(&path, root, out);
+            } else {
+                out.insert(relative, std::fs::read(&path).unwrap());
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    walk(dir, dir, &mut out);
+    out
+}
+
+fn codes(env: &Value) -> Vec<String> {
+    env["diagnostics"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|d| d["code"].as_str().map(str::to_string))
+        .collect()
+}
+
+fn first_error(env: &Value) -> &Value {
+    env["diagnostics"]
+        .as_array()
+        .and_then(|d| d.iter().find(|d| d["severity"] == "error"))
+        .unwrap_or_else(|| panic!("no error in {env}"))
+}
+
+/// The fingerprint `biblioteca lista --versiones` gives for `reference`.
+fn listed_fingerprint(dir: &Path, reference: &str) -> String {
+    let (code, env) = in_layers(&["biblioteca", "lista", "--versiones"], dir);
+    assert_eq!(code, 0, "{env}");
+    env["data"]["elementos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["referencia"] == reference)
+        .unwrap_or_else(|| panic!("{reference} not listed in {env}"))["huella"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+/// Writes a `redes.comandos/1` batch with `commands` and gives its name.
+fn batch(dir: &Path, name: &str, commands: &[Value]) -> String {
+    let text = json!({ "schema": "redes.comandos/1", "comandos": commands });
+    std::fs::write(dir.join(name), text.to_string()).unwrap();
+    name.to_string()
+}
+
+/// A refused `fijar`: `ok:false` with an exit other than 0, and the project's folder as it was.
+fn assert_refused_intact(dir: &Path, extra: &[&str]) -> Value {
+    let before = project_files(dir);
+    let (code, env) = fijar(dir, extra);
+    assert_eq!(env["ok"], false, "{extra:?}: {env}");
+    assert_ne!(code, 0, "{extra:?}: {env}");
+    assert_eq!(
+        project_files(dir),
+        before,
+        "{extra:?}: the .redes, its copies and its journal are left as they were"
+    );
+    env
+}
+
+#[test]
+fn ca01_fijar_moves_vl111_to_the_new_version_with_its_tree_copy_revision_and_journal() {
+    let dir = pinned_at_10("fijar-ca01");
+    let before = saved(&dir.join("red.redes"));
+    let old_copy = before["elementos"][VALVE_10]["modelo"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (code, env) = fijar(&dir, &["--elemento", VALVE_11, "--codigo", "VL-111"]);
+    assert_eq!(code, 0, "{env}");
+    assert_eq!(env["ok"], true, "{env}");
+    assert_eq!(env["command"], "biblioteca.fijar", "{env}");
+    let data = &env["data"];
+    assert_eq!(data["aplicados"], 1, "{env}");
+    assert_eq!(data["codigos"], json!(["VL-111"]), "{env}");
+    assert_eq!(data["referencia"], VALVE_11, "{env}");
+    let fingerprint = listed_fingerprint(&dir, VALVE_11);
+    assert_eq!(data["huella"], fingerprint, "{env}");
+    assert_eq!(data["guardado"], true, "{env}");
+
+    let after = saved(&dir.join("red.redes"));
+    let element = &node(&after, "VL-111")["elemento"];
+    let element_before = &node(&before, "VL-111")["elemento"];
+    assert_eq!(element["referencia"], VALVE_11);
+    assert_eq!(element["parametros"], element_before["parametros"]);
+    assert_eq!(element["fuente"], element_before["fuente"]);
+    let tree = &after["elementos"][VALVE_11];
+    assert_eq!(tree["arbol"][0]["referencia"], VALVE_11, "{tree}");
+    assert_eq!(tree["arbol"][0]["huella"], fingerprint, "{tree}");
+    assert!(
+        after["elementos"].get(VALVE_10).is_none(),
+        "no node uses @1.0 any more"
+    );
+    let copy = tree["modelo"].as_str().unwrap();
+    assert_eq!(
+        std::fs::read(dir.join(copy)).unwrap(),
+        std::fs::read(dir.join("oficial/valvulas/compuerta-bridada/1.1/modelo.glb")).unwrap(),
+        "the copy of @1.1 beside the project"
+    );
+    assert!(
+        !dir.join(&old_copy).exists(),
+        "the copy of @1.0 no tree cites leaves with the save"
+    );
+    assert_eq!(after["revision"], before["revision"].as_u64().unwrap() + 1);
+    let entries = journal(&after);
+    assert_eq!(entries.len(), journal(&before).len() + 1);
+    let entry = &entries.last().unwrap()["comando"];
+    assert_eq!(entry["op"], "asignar_elemento", "{entry}");
+    assert_eq!(entry["elemento"], VALVE_11, "{entry}");
+    assert_eq!(entry["huella"], fingerprint, "{entry}");
+    assert_eq!(entry["codigos"], json!(["VL-111"]), "{entry}");
+}
+
+#[test]
+fn ca07_a_reference_or_an_element_that_cannot_be_pinned_is_refused_and_nothing_changes() {
+    let dir = pinned_at_10("fijar-ca07");
+    let mut invalid = valve("1.2");
+    invalid.as_object_mut().unwrap().remove("licencia");
+    publish(&dir, "oficial", &invalid);
+    let mut narrow = valve("1.3");
+    narrow["parametros"]["dn_mm"]["valores"] = json!([200]);
+    publish(&dir, "oficial", &narrow);
+    let mut hydrant = valve("1.4");
+    hydrant["familia_redes"] = json!("agua.hidrante");
+    publish(&dir, "oficial", &hydrant);
+    let cases = [
+        ("no-es-una-referencia", "no-es-una-referencia"),
+        ("oficial/valvulas/inexistente@1.0", "inexistente"),
+        ("oficial/valvulas/compuerta-bridada@1", "compuerta-bridada"),
+        (
+            "oficial/valvulas/compuerta-bridada@1.2",
+            "compuerta-bridada",
+        ),
+        ("oficial/valvulas/compuerta-bridada@1.3", "VL-111"),
+        ("oficial/valvulas/compuerta-bridada@1.4", "VL-111"),
+    ];
+    for (reference, named) in cases {
+        let env = assert_refused_intact(&dir, &["--elemento", reference, "--codigo", "VL-111"]);
+        let error = first_error(&env);
+        let code = error["code"].as_str().unwrap();
+        assert!(
+            code.starts_with("E_BIB_") || code == "E_ARG_INVALID",
+            "{reference}: a code of the table: {env}"
+        );
+        assert!(
+            error["message"].as_str().unwrap().contains(named),
+            "{reference}: the message names «{named}»: {env}"
+        );
+    }
+}
+
+#[test]
+fn ux_a_reference_not_in_the_layers_names_it_and_the_node_and_points_to_the_versions() {
+    let dir = pinned_at_10("fijar-ux");
+    let asked = "oficial/valvulas/compuerta-bridada@2.0";
+    let env = assert_refused_intact(&dir, &["--elemento", asked, "--codigo", "VL-111"]);
+    let error = first_error(&env);
+    assert_eq!(error["code"], "E_BIB_REFERENCIA", "{env}");
+    let message = error["message"].as_str().unwrap();
+    assert!(message.contains("compuerta-bridada@2.0"), "{env}");
+    assert!(message.contains("VL-111"), "the node: {env}");
+    assert!(
+        error["hint"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("biblioteca lista --versiones"),
+        "{env}"
+    );
+}
+
+#[test]
+fn ca08_targets_that_name_no_node_or_ask_both_or_neither_are_refused_and_nothing_changes() {
+    let dir = pinned_at_10_with("fijar-ca08", &["VL-111", "VL-112"]);
+    let cases: [&[&str]; 5] = [
+        &["--codigo", "XX-999"],
+        &["--familia", "agua.hidrante"],
+        &["--codigo", "VL-111", "--familia", VALVE_FAMILY],
+        &[],
+        &[
+            "--codigo", "VL-111", "--codigo", "XX-999", "--codigo", "VL-112",
+        ],
+    ];
+    for targets in cases {
+        let mut args = vec!["--elemento", VALVE_11];
+        args.extend_from_slice(targets);
+        let env = assert_refused_intact(&dir, &args);
+        let code = first_error(&env)["code"].as_str().unwrap().to_string();
+        assert!(
+            ["E_STATE_NOT_FOUND", "E_ARG_INVALID"].contains(&code.as_str()),
+            "{targets:?}: {env}"
+        );
+    }
+}
+
+#[test]
+fn seg_hostile_requests_are_refused_and_write_nothing() {
+    let dir = pinned_at_10("fijar-hostil");
+    let cases: [&[&str]; 4] = [
+        &[
+            "--elemento",
+            "oficial/../valvulas/compuerta-bridada@1.1",
+            "--codigo",
+            "VL-111",
+        ],
+        &[
+            "--elemento",
+            "oficial/valvulas/../../secreto@1.1",
+            "--codigo",
+            "VL-111",
+        ],
+        &["--elemento", VALVE_11, "--familia", ""],
+        &["--elemento", "", "--codigo", "VL-111"],
+    ];
+    for args in cases {
+        assert_refused_intact(&dir, args);
+    }
+}
+
+/// A code asked twice is one node: it changes once and the journal names it once.
+#[test]
+fn seg_a_code_asked_twice_is_one_node_journalled_once() {
+    let dir = pinned_at_10("fijar-repetido");
+    let (code, env) = fijar(
+        &dir,
+        &[
+            "--elemento",
+            VALVE_11,
+            "--codigo",
+            "VL-111",
+            "--codigo",
+            "vl-111",
+        ],
+    );
+    assert_eq!((code, &env["ok"]), (0, &json!(true)), "{env}");
+    assert_eq!(env["data"]["codigos"], json!(["VL-111"]), "{env}");
+    let entries = journal(&saved(&dir.join("red.redes")));
+    assert_eq!(
+        entries.last().unwrap()["comando"]["codigos"],
+        json!(["VL-111"])
+    );
+}
+
+#[test]
+fn ca11_the_reference_vl111_already_has_changes_nothing_and_saves_nothing() {
+    let dir = pinned_at_10("fijar-ca11");
+    let before = project_files(&dir);
+    let (code, env) = fijar(&dir, &["--elemento", VALVE_10, "--codigo", "VL-111"]);
+    assert_eq!(code, 0, "{env}");
+    assert_eq!(env["ok"], true, "{env}");
+    assert_eq!(env["data"]["aplicados"], 0, "{env}");
+    assert_eq!(env["data"]["guardado"], false, "{env}");
+    assert_eq!(
+        project_files(&dir),
+        before,
+        "no revision, no entry, no save"
+    );
+}
+
+#[test]
+fn ca14_dry_run_gives_the_same_envelope_unsaved_and_changes_no_file() {
+    let dir = pinned_at_10("fijar-ca14");
+    let before = project_files(&dir);
+    let args = ["--elemento", VALVE_11, "--codigo", "VL-111"];
+    let mut dry = vec!["--dry-run"];
+    dry.extend_from_slice(&args);
+    let (code, rehearsed) = fijar(&dir, &dry);
+    assert_eq!(code, 0, "{rehearsed}");
+    assert_eq!(rehearsed["data"]["guardado"], false, "{rehearsed}");
+    assert_eq!(project_files(&dir), before, "--dry-run writes nothing");
+
+    let (code, done) = fijar(&dir, &args);
+    assert_eq!(code, 0, "{done}");
+    assert_eq!(done["data"]["guardado"], true, "{done}");
+    let mut unsaved = done["data"].clone();
+    unsaved["guardado"] = json!(false);
+    assert_eq!(rehearsed["data"], unsaved, "the same but for guardado");
+    assert_eq!(rehearsed["diagnostics"], done["diagnostics"]);
+}
+
+#[test]
+fn ca06_by_family_the_three_valves_change_with_one_tree_and_one_entry_without_codes() {
+    let dir = pinned_at_10_with("fijar-ca06", &["VL-111", "VL-112", "VL-113"]);
+    let (code, env) = fijar(&dir, &["--elemento", VALVE_11, "--familia", VALVE_FAMILY]);
+    assert_eq!(code, 0, "{env}");
+    assert_eq!(env["data"]["aplicados"], 3, "{env}");
+    assert_eq!(
+        env["data"]["codigos"],
+        json!(["VL-111", "VL-112", "VL-113"]),
+        "{env}"
+    );
+    let after = saved(&dir.join("red.redes"));
+    for code in ["VL-111", "VL-112", "VL-113"] {
+        assert_eq!(node(&after, code)["elemento"]["referencia"], VALVE_11);
+    }
+    let trees: Vec<&String> = after["elementos"].as_object().unwrap().keys().collect();
+    assert_eq!(trees, vec![VALVE_11], "one tree for the three");
+    let entry = &last_command(&after);
+    assert_eq!(entry["familia"], VALVE_FAMILY, "{entry}");
+    assert!(
+        entry
+            .get("codigos")
+            .is_none_or(|c| c.as_array().is_some_and(Vec::is_empty)),
+        "{entry}"
+    );
+}
+
+#[test]
+fn ca09_the_users_layer_shadows_the_official_and_the_journal_keeps_it() {
+    let dir = pinned_at_10("fijar-ca09");
+    publish(&dir, "usuario", &valve("1.1"));
+    let unlayered = "valvulas/compuerta-bridada@1.1";
+    let (code, env) = fijar(&dir, &["--elemento", unlayered, "--codigo", "VL-111"]);
+    assert_eq!(code, 0, "{env}");
+    assert!(
+        codes(&env).contains(&"W_ELEMENTO_SOMBREADO".to_string()),
+        "{env}"
+    );
+    let won = "usuario/valvulas/compuerta-bridada@1.1";
+    assert_eq!(env["data"]["referencia"], won, "{env}");
+    let after = saved(&dir.join("red.redes"));
+    assert_eq!(node(&after, "VL-111")["elemento"]["referencia"], won);
+    assert_eq!(node(&after, "VL-111")["elemento"]["pedida"], unlayered);
+    let entry = &last_command(&after);
+    assert_eq!(entry["elemento"], won, "{entry}");
+    assert_eq!(entry["huella"], listed_fingerprint(&dir, won), "{entry}");
+}
+
+#[test]
+fn ca04_the_batch_leaves_the_project_as_fijar_and_a_failing_second_command_leaves_it_intact() {
+    let dir = pinned_at_10("fijar-ca04");
+    imported(&dir, "lote.redes", &["VL-111"]);
+    let (code, env) = fijar(&dir, &["--elemento", VALVE_11, "--codigo", "VL-111"]);
+    assert_eq!(code, 0, "{env}");
+    let asked = json!({ "op": "asignar_elemento", "elemento": VALVE_11, "codigos": ["VL-111"] });
+    let lote = batch(&dir, "lote.json", std::slice::from_ref(&asked));
+    let (code, env) = in_layers(&["-p", "lote.redes", "aplicar", "--comandos", &lote], &dir);
+    assert_eq!(code, 0, "{env}");
+    assert_eq!(env["data"]["efectos"][0]["op"], "asignar_elemento", "{env}");
+    let (by_cli, by_batch) = (
+        saved(&dir.join("red.redes")),
+        saved(&dir.join("lote.redes")),
+    );
+    assert_eq!(by_batch["elementos"], by_cli["elementos"]);
+    assert_eq!(node(&by_batch, "VL-111"), node(&by_cli, "VL-111"));
+    assert_eq!(by_batch["revision"], by_cli["revision"]);
+    assert_eq!(
+        journal(&by_batch).last().unwrap()["comando"],
+        journal(&by_cli).last().unwrap()["comando"]
+    );
+
+    imported(&dir, "intacto.redes", &["VL-111"]);
+    let failing = json!({ "op": "asignar_elemento", "elemento": VALVE_11, "codigos": ["XX-999"] });
+    let lote = batch(&dir, "falla.json", &[asked, failing]);
+    let before = std::fs::read(dir.join("intacto.redes")).unwrap();
+    let (code, env) = in_layers(
+        &["-p", "intacto.redes", "aplicar", "--comandos", &lote],
+        &dir,
+    );
+    assert_ne!(code, 0, "{env}");
+    assert_eq!(env["ok"], false, "{env}");
+    assert_eq!(env["data"]["indice"], 1, "the second command fails: {env}");
+    assert_eq!(std::fs::read(dir.join("intacto.redes")).unwrap(), before);
+}
+
+#[test]
+fn ca05_the_journal_entry_pins_the_same_elsewhere_and_is_refused_once_the_bytes_changed() {
+    let dir = pinned_at_10("fijar-ca05");
+    let (code, env) = fijar(&dir, &["--elemento", VALVE_11, "--codigo", "VL-111"]);
+    assert_eq!(code, 0, "{env}");
+    let entry = journal(&saved(&dir.join("red.redes"))).last().unwrap()["comando"].clone();
+    let fingerprint = entry["huella"].as_str().unwrap().to_string();
+    let lote = batch(&dir, "copiado.json", std::slice::from_ref(&entry));
+
+    imported(&dir, "otro.redes", &["VL-111"]);
+    let (code, env) = in_layers(&["-p", "otro.redes", "aplicar", "--comandos", &lote], &dir);
+    assert_eq!(code, 0, "{env}");
+    let other = saved(&dir.join("otro.redes"));
+    assert_eq!(node(&other, "VL-111")["elemento"]["referencia"], VALVE_11);
+    assert_eq!(
+        other["elementos"][VALVE_11]["arbol"][0]["huella"],
+        fingerprint
+    );
+
+    imported(&dir, "tercero.redes", &["VL-111"]);
+    let mut altered = valve("1.1");
+    altered["autor"] = json!("otro autor");
+    publish(&dir, "oficial", &altered);
+    let now = listed_fingerprint(&dir, VALVE_11);
+    assert_ne!(now, fingerprint);
+    let before = std::fs::read(dir.join("tercero.redes")).unwrap();
+    let (code, env) = in_layers(
+        &["-p", "tercero.redes", "aplicar", "--comandos", &lote],
+        &dir,
+    );
+    assert_ne!(code, 0, "{env}");
+    assert_eq!(env["ok"], false, "{env}");
+    let message = first_error(&env)["message"].as_str().unwrap();
+    assert!(
+        message.contains(&fingerprint) && message.contains(&now),
+        "both fingerprints: {env}"
+    );
+    assert_eq!(std::fs::read(dir.join("tercero.redes")).unwrap(), before);
+}
+
+/// Copies the project and its pinned copies, nothing of the layers, to `to`.
+fn copy_project(from: &Path, to: &Path) {
+    fn copy_dir(from: &Path, to: &Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for entry in std::fs::read_dir(from).unwrap() {
+            let path = entry.unwrap().path();
+            let target = to.join(path.file_name().unwrap());
+            if path.is_dir() {
+                copy_dir(&path, &target);
+            } else {
+                std::fs::copy(&path, &target).unwrap();
+            }
+        }
+    }
+    std::fs::create_dir_all(to).unwrap();
+    std::fs::copy(from.join("red.redes"), to.join("red.redes")).unwrap();
+    copy_dir(&from.join("biblioteca"), &to.join("biblioteca"));
+}
+
+#[test]
+fn ca13_the_project_copied_elsewhere_counts_the_same_without_any_layer() {
+    let dir = pinned_at_10("fijar-ca13");
+    let (code, env) = fijar(&dir, &["--elemento", VALVE_11, "--codigo", "VL-111"]);
+    assert_eq!(code, 0, "{env}");
+    let elsewhere = scratch_dir("fijar-ca13-copia");
+    copy_project(&dir, &elsewhere);
+
+    let bill = ["-p", "red.redes", "cantidades", "--grupo", "despiece"];
+    let (code, here) = without_layers(&bill, &dir);
+    assert_eq!(code, 0, "{here}");
+    let (code, there) = without_layers(&bill, &elsewhere);
+    assert_eq!(code, 0, "{there}");
+    assert_eq!(there["data"], here["data"]);
+
+    let again = [
+        "-p",
+        "red.redes",
+        "biblioteca",
+        "fijar",
+        "--sin-oficial",
+        "--elemento",
+        VALVE_11,
+        "--codigo",
+        "VL-111",
+    ];
+    let (code, env) = without_layers(&again, &elsewhere);
+    assert_eq!(
+        code, 0,
+        "the pinned reference is taken without layers: {env}"
+    );
+    assert_eq!(env["data"]["aplicados"], 0, "{env}");
+}
+
+#[test]
+fn without_official_the_official_layer_takes_no_part_in_fijar() {
+    let dir = pinned_at_10("fijar-sin-oficial");
+    let env = assert_refused_intact(
+        &dir,
+        &[
+            "--sin-oficial",
+            "--elemento",
+            VALVE_11,
+            "--codigo",
+            "VL-111",
+        ],
+    );
+    assert_eq!(first_error(&env)["code"], "E_BIB_REFERENCIA", "{env}");
+    let (code, env) = fijar(&dir, &["--elemento", VALVE_11, "--codigo", "VL-111"]);
+    assert_eq!(code, 0, "with the official layer it is pinned: {env}");
+}
+
+#[test]
+fn the_schema_publishes_biblioteca_fijar() {
+    let (code, env) = in_layers(&["esquema"], &scratch_dir("fijar-esquema"));
+    assert_eq!(code, 0, "{env}");
+    let text = env.to_string();
+    assert!(text.contains("\"biblioteca fijar\""), "the order");
+    assert!(text.contains("asignar_elemento"), "the op");
+}

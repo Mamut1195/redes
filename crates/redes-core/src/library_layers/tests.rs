@@ -545,3 +545,44 @@ fn only_a_contract_right_in_the_source_folder_is_a_recipe() {
     assert_eq!(recipes.len(), 1, "{recipes:?}");
     assert!(recipes["build_x"].ends_with("f/e0/1.0/fuente/build_x.receta.json"));
 }
+
+/// The environment as the CLI and the app read it: every layer named, the program in `bin/`.
+fn named_environment(without_official: bool) -> RootsFromEnvironment {
+    RootsFromEnvironment {
+        user: Some("perfil/usuario".into()),
+        appdata: Some("appdata".into()),
+        shared: Some("compartida".into()),
+        official: None,
+        program_dir: Some(PathBuf::from("bin")),
+        without_official,
+    }
+}
+
+/// F25-06: the CLI and the app build the layers from the environment they read with one function
+/// of the core, so both see the same layers; `--sin-oficial` turns the official one off.
+#[test]
+fn the_roots_come_from_the_environment_read_and_without_official_leaves_it_out() {
+    let roots = library_roots(named_environment(false));
+    assert_eq!(
+        roots,
+        LibraryRoots {
+            official: Some(PathBuf::from("bin").join(OFFICIAL_PACKAGE_DIR)),
+            company: Some(PathBuf::from("compartida").join(COMPANY_ELEMENTS_DIR)),
+            user: Some(PathBuf::from("perfil/usuario")),
+        }
+    );
+    let off = library_roots(named_environment(true));
+    assert_eq!(off, roots.clone().without_official());
+    let bare = library_roots(RootsFromEnvironment {
+        appdata: Some("appdata".into()),
+        ..RootsFromEnvironment::default()
+    });
+    assert_eq!(
+        bare,
+        LibraryRoots {
+            official: None,
+            company: None,
+            user: Some(PathBuf::from("appdata").join("Redes").join("biblioteca")),
+        }
+    );
+}

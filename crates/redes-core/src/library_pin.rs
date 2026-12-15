@@ -75,7 +75,8 @@ pub fn pin_on_request(
     asked: &str,
     nodes: &[&Node],
 ) -> Result<PinRequest, RedesError> {
-    let refused = |refusal: Refusal| refusal.into_error(asked, library);
+    let for_nodes = nodes_named(nodes);
+    let refused = |refusal: Refusal| refusal.into_error(asked, &for_nodes, library);
     let reference = ElementRef::parse(asked).ok_or_else(|| {
         refused(Refusal::whole(
             ErrorCode::LibraryReference,
@@ -212,15 +213,35 @@ impl Refusal {
         }
     }
 
-    /// The error with the element and the node, without the folders the layers sit in: a message
-    /// does not show another machine's paths.
-    fn into_error(self, asked: &str, library: Option<&Library>) -> RedesError {
+    /// The error with the element and the node at fault, or else the nodes it was asked for,
+    /// without the folders the layers sit in: a message does not show another machine's paths.
+    fn into_error(self, asked: &str, for_nodes: &str, library: Option<&Library>) -> RedesError {
         let text = match &self.node {
             Some(code) => format!("nodo {code}: «{asked}» {}", self.why),
-            None => format!("«{asked}» {}", self.why),
+            None => format!("«{asked}», pedido para {for_nodes}: {}", self.why),
         };
         RedesError::new(self.code, without_layer_roots(text, library))
     }
+}
+
+/// Nodes a refusal names before it says how many more were asked.
+const NODES_NAMED: usize = 5;
+
+/// `nodo VL-111` or `nodos VL-111, VL-112…`, the first [`NODES_NAMED`] and how many more.
+fn nodes_named(nodes: &[&Node]) -> String {
+    let named: Vec<&str> = nodes
+        .iter()
+        .take(NODES_NAMED)
+        .map(|n| n.code.as_str())
+        .collect();
+    let more = nodes.len().saturating_sub(NODES_NAMED);
+    let tail = if more > 0 {
+        format!(" y {more} más")
+    } else {
+        String::new()
+    };
+    let noun = if nodes.len() == 1 { "nodo" } else { "nodos" };
+    format!("{noun} {}{tail}", named.join(", "))
 }
 
 /// `text` with the root of every layer replaced by the layer's name.

@@ -125,6 +125,37 @@ pub fn official_library_root(
     named(named_root).or_else(|| Some(program_dir?.join(OFFICIAL_PACKAGE_DIR)))
 }
 
+/// What the caller read from its environment to find the layers: the variables of each layer,
+/// `%APPDATA%`, the program's folder and whether the official layer is turned off (D142).
+#[derive(Clone, Debug, Default)]
+pub struct RootsFromEnvironment {
+    /// [`USER_LIBRARY_ENV`].
+    pub user: Option<OsString>,
+    pub appdata: Option<OsString>,
+    /// `REDES_BIBLIOTECA`, the shared library whose `elementos/` is the company's layer.
+    pub shared: Option<OsString>,
+    /// [`OFFICIAL_LIBRARY_ENV`].
+    pub official: Option<OsString>,
+    pub program_dir: Option<PathBuf>,
+    /// `--sin-oficial` or the app's preference, never the project.
+    pub without_official: bool,
+}
+
+/// The layers' folders from what the caller read, the same for the CLI and the app; the core reads
+/// no environment (F15-08).
+pub fn library_roots(env: RootsFromEnvironment) -> LibraryRoots {
+    let roots = LibraryRoots {
+        official: official_library_root(env.official, env.program_dir.as_deref()),
+        company: company_library_root(env.shared),
+        user: user_library_root(env.user, env.appdata),
+    };
+    if env.without_official {
+        roots.without_official()
+    } else {
+        roots
+    }
+}
+
 /// Something about a layer that does not stop it from being used.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LayerWarning {

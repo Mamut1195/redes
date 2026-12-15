@@ -9195,7 +9195,7 @@ $mutaciones = @(
     @{
         Nombre = "cli-sin-cerrojo-hornea-y-poda"
         Archivo = "crates/redes-cli/src/main.rs"
-        Patron = 'Cmd::Biblioteca \{ cmd \} => !matches!\(cmd, BibliotecaCmd::Aplicar \{ \.\. \}\),'
+        Patron = 'Cmd::Biblioteca \{ cmd \} => !matches!\(\r?\n\s*cmd,\r?\n\s*BibliotecaCmd::Aplicar \{ \.\. \} \| BibliotecaCmd::Fijar \{ \.\. \}\r?\n\s*\),'
         Reemplazo = 'Cmd::Biblioteca { .. } => false,'
         Prueba = "a_command_that_writes_files_does_not_run_without_the_lock"
         Paquete = "redes-cli"
@@ -9727,6 +9727,72 @@ $mutaciones = @(
         Prueba = "ca09_a_damaged_rescue_is_said_and_left"
         Paquete = "redes-app"
         Que = "un rescate dañado se calla en la barra (C5, CA-09, D148)"
+    }
+    @{
+        Nombre = "fijar-sin-oficial-ignorado"
+        Archivo = "crates/redes-core/src/library_layers.rs"
+        Patron = 'if env\.without_official \{'
+        Reemplazo = 'if false {'
+        Prueba = "without_official_the_official_layer_takes_no_part_in_fijar"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "armar las capas con la oficial aunque se pida --sin-oficial (F25-06, D142)"
+    }
+    @{
+        Nombre = "fijar-cli-sin-oficial-perdido"
+        Archivo = "crates/redes-cli/src/fijar.rs"
+        Patron = 'crate::layers::roots\(pedido\.sin_oficial\)'
+        Reemplazo = 'crate::layers::roots(false)'
+        Prueba = "without_official_the_official_layer_takes_no_part_in_fijar"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "biblioteca fijar ignora --sin-oficial al armar las capas (F25-06, D142)"
+    }
+    @{
+        Nombre = "fijar-dry-run-guarda"
+        Archivo = "crates/redes-cli/src/fijar.rs"
+        Patron = '"guardado": !dry && changed > 0,'
+        Reemplazo = '"guardado": changed > 0,'
+        Prueba = "ca14_dry_run_gives_the_same_envelope_unsaved"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "biblioteca fijar --dry-run dice que guardó (F25-06, CA-14)"
+    }
+    @{
+        Nombre = "fijar-rechazo-ok"
+        Archivo = "crates/redes-cli/src/fijar.rs"
+        Patron = 'Err\(e\) => Envelope::from_error\(CMD, &e, hint\(e\.code\(\)\)\),'
+        Reemplazo = 'Err(_) => Envelope::ok(CMD),'
+        Prueba = "ca07_a_reference_or_an_element_that_cannot_be_pinned"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "un rechazo de biblioteca fijar sale con ok:true y salida 0 (F25-06, CA-07)"
+    }
+    @{
+        Nombre = "fijar-sin-pista-versiones"
+        Archivo = "crates/redes-cli/src/fijar.rs"
+        Patron = '"`redes biblioteca lista --versiones` dice qué elementos y versiones traen las capas encendidas; la referencia va como \[capa/\]familia/nombre@MAYOR\.MENOR\. Nada se escribió\."'
+        Reemplazo = '"Nada se escribió."'
+        Prueba = "ux_a_reference_not_in_the_layers_names_it_and_the_node"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "el rechazo de una referencia no da la pista de biblioteca lista --versiones (F25-06, UX)"
+    }
+    @{
+        Nombre = "fijar-rechazo-sin-nodos"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = 'None => format!\("«\{asked\}», pedido para \{for_nodes\}: \{\}", self\.why\),'
+        Reemplazo = 'None => format!("«{asked}» {}", self.why),'
+        Prueba = "library_pin::tests::a_refusal_of_the_element_names_the_nodes"
+        Que = "el rechazo de un elemento no nombra los nodos para los que se pidió (F25-06, UX)"
+    }
+    @{
+        Nombre = "fijar-rechazo-todos-los-nodos"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = '\.take\(NODES_NAMED\)'
+        Reemplazo = '.take(usize::MAX)'
+        Prueba = "library_pin::tests::a_refusal_of_the_element_names_the_nodes"
+        Que = "el rechazo nombra todos los nodos de una familia, sin tope (F25-06, UX)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

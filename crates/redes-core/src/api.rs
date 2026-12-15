@@ -290,8 +290,9 @@ pub mod biblioteca {
         COMPANY_ELEMENTS_DIR, ElementRef, INDEX_FILE, INDEX_SCHEMA, Imported, IndexEntry,
         IndexState, Layer, LayerCheck, LayerIndex, LayerWarning, Library, LibraryRoots,
         OFFICIAL_LIBRARY_ENV, OFFICIAL_PACKAGE_DIR, RECIPE_CONTRACT_SUFFIX, Resolution, Resolved,
-        USER_LIBRARY_ENV, Version, VersionRequest, check_layer, company_library_root,
-        import_element, layer_recipes, official_library_root, user_library_root, write_index,
+        RootsFromEnvironment, USER_LIBRARY_ENV, Version, VersionRequest, check_layer,
+        company_library_root, import_element, layer_recipes, library_roots, official_library_root,
+        user_library_root, write_index,
     };
     pub use crate::library_layers::{
         SHADOWED_WARNING, STALE_INDEX_WARNING, UNREADABLE_ELEMENT_WARNING,
