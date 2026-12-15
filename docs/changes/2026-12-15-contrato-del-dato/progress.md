@@ -16,7 +16,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 02 | construido | auditoria/p1 | aa921be |
 | 03 | construido | auditoria/p1 | d3ae26e |
 | 04 | construido | auditoria/p1 | a4787da |
-| 05 | construido | auditoria/p1 | (este commit) |
+| 05 | construido | auditoria/p1 | 90f85d6, 3efdac7 |
 
 ## Notas
 - Spec aprobada por Jonnathan el 15/12 (puerta 1). D146 se registra en docs/22 con el commit de 01.
@@ -75,3 +75,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Pendiente fuera de C3: el lint de documentos de `check` falla en
   `docs/changes/2026-12-15-un-solo-escritor/verify.md` (líneas 27 y 58, cifras sin evidencia), del revisor de C4.
   Todos los check de C3 corrieron con ese único filtro.
+- Demo: `file:///C:/Users/Jonnathan/.fabrica/demos/redes/2026-12-15-contrato-del-dato/contrato-dato.mp4`
+  (grabada sobre 3efdac7; ver `contrato-dato.mp4.commit`; el aviso de «cambios sin commit» es la carpeta ajena
+  `.archify/`, sin seguimiento). El shell de las demos es Windows PowerShell 5.1: sin `Get-FileHash`, y una orden
+  con comillas dobles va entre comillas invertidas en el `.tape`.
