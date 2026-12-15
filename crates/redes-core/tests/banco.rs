@@ -141,3 +141,35 @@ fn banco_50k() {
     let (t, gpu) = comun::banco(50_000);
     println!("50k tramos: {t:.1?}; malla 3D {gpu:.1?}");
 }
+
+/// Guardar 50 000 tramos sin y con la comprobación de la revisión en disco (D147, C4): la segunda
+/// toma el cerrojo del `.redes` y lee su cabecera antes de escribir. Mediana de 7 guardados de cada
+/// uno, en ms. Se corre a mano en release:
+/// `cargo test --release -p redes-core --test banco banco_guardar_con_revision -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn banco_guardar_con_revision() {
+    use redes_core::api::{self, DiskStorage};
+    let p = comun::proyecto(50_000);
+    let ruta = comun::temporal("guardar-50k.redes");
+    api::guardar(&p, &ruta).expect("guarda");
+    let mut plain = Vec::new();
+    let mut checked = Vec::new();
+    for _ in 0..7 {
+        let t0 = std::time::Instant::now();
+        api::guardar(&p, &ruta).expect("guarda");
+        plain.push(t0.elapsed().as_secs_f64() * 1000.0);
+        let t0 = std::time::Instant::now();
+        api::guardar_si_no_cambio(&DiskStorage, &p, &ruta, p.revision).expect("guarda");
+        checked.push(t0.elapsed().as_secs_f64() * 1000.0);
+    }
+    let median = |mut t: Vec<f64>| {
+        t.sort_by(f64::total_cmp);
+        t[t.len() / 2]
+    };
+    let (plain, checked) = (median(plain), median(checked));
+    println!(
+        "50k tramos: guardar {plain:.1} ms; guardar con revisión {checked:.1} ms (+{:.1} ms)",
+        checked - plain
+    );
+}

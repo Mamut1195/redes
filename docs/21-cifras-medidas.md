@@ -1321,6 +1321,26 @@ de algunas pasadas salieron en las dos variantes por igual (ruido de la máquina
 se comparan mínimos y medianas. Archivos y ejecutables en `out/d145-medir/` (ignorado; se rehace con
 los pasos de arriba).
 
+### 4.40 Guardar con la revisión en disco (D147, C4, 15/12/2026)
+
+`banco_guardar_con_revision` (`crates/redes-core/tests/banco.rs`, ignorada; release, commit
+`31d1c81`): la red sintética de 50 000 tramos se guarda 7 veces con `api::guardar` (sin comprobar) y
+7 con `api::guardar_si_no_cambio` (toma el cerrojo del SO del `.redes`, lee solo su cabecera y
+compara la revisión antes de escribir). Mediana de cada una, en ms; tres corridas seguidas:
+
+| Corrida | Guardar | Guardar con revisión | Diferencia |
+|---|---|---|---|
+| 1 | 400,1 | 404,4 | +4,3 |
+| 2 | 685,7 | 807,9 | +122,2 |
+| 3 | 1 232,6 | 1 245,6 | +13,0 |
+
+**Lectura.** La comprobación lee la cabecera del `.redes` y para en cuanto tiene `schema` y
+`revision`, sin leer el cuerpo: en la corrida más limpia cuesta unos 4 ms sobre 400 ms (≈ 1 %). Las
+corridas 2 y 3 salieron con la máquina cargada (la propia mediana de guardar se triplica de una a
+otra), así que su diferencia es ruido de disco y no de la comprobación; no hay umbral en el CI.
+Se rehace con
+`cargo test --release -p redes-core --test banco banco_guardar_con_revision -- --ignored --nocapture`.
+
 ## 5. Pruebas
 
 | Suite | Pruebas |

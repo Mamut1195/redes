@@ -283,6 +283,7 @@ fn holder(target: &Path, ms: u64) -> Child {
             return child;
         }
     }
+    let _ = child.wait();
     panic!("the holder ended without taking the lock");
 }
 
@@ -409,4 +410,111 @@ fn ca09_a_dry_run_does_not_wait_for_the_holder() {
     assert_eq!(j["data"]["dry_run"], true, "{j}");
     assert!(took < Duration::from_secs(5), "waited: {took:?}");
     assert_eq!(std::fs::read(&path).unwrap(), before);
+}
+
+/// Feature test of `un-escritor` (docs/02 §12.1, the demo `demos/un-escritor.tape`): two
+/// `redes aplicar` at once on one `.redes`, and `objeto lista --estado observado` lists both
+/// objects with the revision up by two (CA-01); two `biblioteca importar` at once beside it, and
+/// the manifest has both pieces (CA-11).
+#[test]
+fn feature_un_escritor_two_writers_at_once_lose_nothing() {
+    let d = scratch_dir("feature-un-escritor");
+    let (path, codes) = demo(&d);
+    let p = path.display().to_string();
+    let before = saved(&path)["revision"].as_u64().unwrap();
+    let commands = (0..2)
+        .map(|i| {
+            let batch = observe_batch(&d, &format!("lote-{i}.json"), &codes[i]);
+            ["-p", &p, "aplicar", "--comandos", batch.to_str().unwrap()]
+                .map(String::from)
+                .to_vec()
+        })
+        .collect();
+    for (code, j) in at_once(commands, &d) {
+        assert_eq!(code, 0, "{j}");
+    }
+    let (code, listed) = run(&["-p", &p, "objeto", "lista", "--estado", "observado"], &d);
+    assert_eq!(code, 0, "{listed}");
+    let items = listed["data"]["items"].to_string();
+    for code in &codes[..2] {
+        assert!(
+            items.contains(&format!("\"{code}\"")),
+            "{code} not observed: {items}"
+        );
+    }
+    assert_eq!(saved(&path)["revision"].as_u64().unwrap(), before + 2);
+
+    let imports = ["valvula-a", "valvula-b"]
+        .map(|name| {
+            let glb = d.join(format!("{name}.glb"));
+            std::fs::write(&glb, box_glb()).unwrap();
+            [
+                "biblioteca",
+                "importar",
+                "--glb",
+                glb.to_str().unwrap(),
+                "--familia",
+                "agua.valvula",
+                "--carpeta",
+                d.to_str().unwrap(),
+            ]
+            .map(String::from)
+            .to_vec()
+        })
+        .to_vec();
+    for (code, j) in at_once(imports, &d) {
+        assert_eq!(code, 0, "{j}");
+    }
+    let manifest: Value =
+        serde_json::from_str(&std::fs::read_to_string(d.join("biblioteca.json")).unwrap()).unwrap();
+    let ids: Vec<&str> = manifest["piezas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["valvula-a", "valvula-b"]);
+}
+
+/// A closed box, as a `.glb`.
+fn box_glb() -> Vec<u8> {
+    use redes_core::gltf::{Vertice, glb_desde_vertices};
+    let v = [
+        [-0.5, 0.0, -0.5],
+        [0.5, 0.0, -0.5],
+        [0.5, 0.0, 0.5],
+        [-0.5, 0.0, 0.5],
+        [-0.5, 1.0, -0.5],
+        [0.5, 1.0, -0.5],
+        [0.5, 1.0, 0.5],
+        [-0.5, 1.0, 0.5],
+    ];
+    let faces = [
+        [0, 1, 2],
+        [0, 2, 3],
+        [4, 6, 5],
+        [4, 7, 6],
+        [0, 4, 5],
+        [0, 5, 1],
+        [1, 5, 6],
+        [1, 6, 2],
+        [2, 6, 7],
+        [2, 7, 3],
+        [3, 7, 4],
+        [3, 4, 0],
+    ];
+    let verts = faces
+        .iter()
+        .flatten()
+        .map(|i| Vertice {
+            pos: v[*i],
+            normal: [0.0, 0.0, 1.0],
+            color: [0.6, 0.6, 0.6],
+        })
+        .collect();
+    glb_desde_vertices(&std::collections::BTreeMap::from([(
+        "modelo".to_string(),
+        verts,
+    )]))
+    .unwrap()
 }

@@ -8961,7 +8961,7 @@ $mutaciones = @(
     @{
         Nombre = "poda-sin-guardar-bien"
         Archivo = "crates/redes-cli/src/hornear.rs"
-        Patron = 'Some\(prune\) if env\.ok => crate::Answer::ReportThenPrune\(env, prune\),'
+        Patron = 'Some\(prune\) if env\.ok => crate::Answer::ReportThenPrune\(env, Box::new\(prune\)\),'
         Reemplazo = 'Some(_) if env.ok => crate::Answer::Report(env),'
         Prueba = "ca12_a_failed_save_after_a_bake_keeps_the_pieces_the_redes_cites"
         Paquete = "redes-cli"

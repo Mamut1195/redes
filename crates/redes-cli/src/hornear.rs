@@ -297,7 +297,7 @@ pub fn from_project(
     let mut recorded = None;
     let env = bake_project(p, project_path, args, dry, &mut recorded);
     match recorded {
-        Some(prune) if env.ok => crate::Answer::ReportThenPrune(env, prune),
+        Some(prune) if env.ok => crate::Answer::ReportThenPrune(env, Box::new(prune)),
         _ => crate::Answer::Report(env),
     }
 }

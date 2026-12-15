@@ -216,9 +216,12 @@ pub(crate) mod tests {
         (writer, Gate { started, release })
     }
 
+    /// The (revision, base) of each save a [`recording_writer`] saw.
+    type Seen = Arc<Mutex<Vec<(u64, u64)>>>;
+
     /// A writer that takes a moment, records the (revision, base) of each save and refuses the
     /// revision `refused`.
-    fn recording_writer(refused: u64) -> (Writer, Arc<Mutex<Vec<(u64, u64)>>>) {
+    fn recording_writer(refused: u64) -> (Writer, Seen) {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let log = Arc::clone(&seen);
         let writer: Writer = Arc::new(move |p: &Project, _: &Path, base: u64| {

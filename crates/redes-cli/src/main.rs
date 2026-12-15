@@ -709,7 +709,7 @@ enum Answer {
     Report(Envelope),
     /// The report of a bake: after the save, `run` prunes the recipe's pieces the saved `.redes`
     /// no longer cites.
-    ReportThenPrune(Envelope, hornear::Prune),
+    ReportThenPrune(Envelope, Box<hornear::Prune>),
     /// Goes out as it is, untimed and unsaved: a write that failed, or the echo of a dry run.
     AsIs(Envelope),
 }

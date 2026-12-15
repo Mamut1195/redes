@@ -75,7 +75,7 @@ Dentro del visor:
 | Leer su ficha | Panel derecho (**Inspector**) |
 | Aprobar / observar / reabrir | Botones del inspector, o cinta → **Revisión** → **Objeto** (**Aprobar**, **Observar**, **Reabrir**), que hacen lo mismo sobre lo seleccionado; sin selección, la cinta lo dice y no cambia nada (F18-14) |
 | Deshacer / rehacer | Cinta → **Proyecto** → **Archivo**: **Deshacer** y **Rehacer**, 20 pasos: observar, cerrar una observación, aprobar, el modelo asignado, la superficie de referencia y cada ajuste del aspecto del terreno. Cada cambio es un comando del proyecto, el mismo que escribe la CLI, y queda en el journal; deshacer devuelve también el journal (D46 P7, F15-14c) |
-| Guardar la revisión | Cinta → **Proyecto** → **Archivo** → **Guardar** (aparece `Guardar *` si hay cambios). Se guarda en segundo plano: mientras escribe, el botón dice «Guardando…» y la barra «guardando…», y la ventana sigue respondiendo. Lo que se edite mientras tanto queda como «cambios sin guardar»; cerrar la ventana espera a que termine |
+| Guardar la revisión | Cinta → **Proyecto** → **Archivo** → **Guardar** (aparece `Guardar *` si hay cambios). Se guarda en segundo plano: mientras escribe, el botón dice «Guardando…» y la barra «guardando…», y la ventana sigue respondiendo. Lo que se edite mientras tanto queda como «cambios sin guardar»; cerrar la ventana espera a que termine. La app retiene el `.redes` solo mientras escribe: si otro proceso (una orden de la CLI, otro agente) lo guardó después de que la ventana lo abriera o lo guardara, el guardado se rechaza sin escribir nada y la barra dice «El .redes cambió en disco (revisión R; esta ventana abrió la B): no se guardó nada; sus cambios siguen en la ventana»; la ventana sigue con «cambios sin guardar» (D147) |
 
 ### Vista GPU, pintor y tarjeta gráfica (F21-11)
 
@@ -426,6 +426,19 @@ salen de ella, así que no pueden diferir. Un archivo que no se puede leer o esc
 `E_IO_NOT_FOUND` si no existe, `E_IO_PERMISSION` si el sistema niega el permiso (en Windows, también
 al leer una carpeta como si fuera un archivo) y `E_IO_FALLO` en otro caso (disco lleno, ruta
 inválida, archivo en uso); los tres salen con 7.
+
+**Un solo escritor por `.redes`** (D147, C4). Toda orden que abre un proyecto lo retiene desde antes
+de abrirlo hasta después de guardar (o de decidir que no guarda), así que dos órdenes lanzadas a la
+vez sobre el mismo `.redes` se siguen una a otra y ninguna pierde lo que guardó la otra; con
+`--dry-run` no se retiene (no se escribe). La que llega mientras otra trabaja espera sin imprimir
+nada distinto de su sobre final; si el mismo dueño retiene el `.redes` más de 10 s (una orden larga:
+`hornear`, `exportar blender`, una topografía grande), termina con `E_IO_BLOQUEADO` (salida 7),
+nombra el archivo de cerrojo y pide volver a correr la orden. El cerrojo es del sistema operativo:
+si el proceso que lo tenía muere, el siguiente lo toma al instante. Junto al `.redes` quedan
+`<x>.redes.cerrojo` (vacío, no se borra) y, mientras alguien lo retiene, `<x>.redes.cerrojo-dueno`
+(solo el número de proceso y un contador, sin nombre de usuario: D2); en un repositorio git conviene ignorarlos (`*.redes.cerrojo`, `*.redes.cerrojo-dueno`). Al guardar, si el `.redes` en disco ya no es la revisión que se
+abrió, se rechaza con `E_PROJ_CAMBIO_EN_DISCO` (salida 5) y no se escribe ningún archivo; la pista
+dice que se vuelva a correr la orden, que abrirá la revisión vigente.
 
 `redes esquema` también lista cada orden que corre (`comandos`, con sus `argumentos`: nombre,
 requerido y ayuda), las opciones globales (`opciones_globales`) y todos los avisos `W_*`, que salen
@@ -2091,6 +2104,8 @@ descarta con su motivo. Sin planta no hay 3D.
 | Un accesorio, válvula, planta, cámara, arqueta o tanque sale como un disco gris plano | Sin DN propio ni común a sus tramos, codo sin ángulo ni dos tramos, accesorio sin `cota_eje`, ni tramos con cotas, ni solera, o sin `largo` × `ancho` (ni `diametro_interior` o `diametro` en tanques y cámaras) (D36, D45); el inspector dice cuál en «dibujo: …» | Declarar `diametro_nominal` (y `angulo` del codo, la desviación), la `cota_eje` o las medidas en planta |
 | Un nodo aparece en `detalle_descartes` «sin ninguna cota» | No trae solera, tapa ni terreno, y no hay TIN en su planta | Darle al menos una cota en el plan |
 | La app va lenta al girar | Compilada en debug | `cargo build --release` y usar `--release` |
+| «E_IO_BLOQUEADO» nombrando un `.redes.cerrojo` | Otra orden de `redes` (o el Guardar de la app) retiene ese `.redes` más de 10 s: una orden larga como `hornear` | Esperar a que termine y volver a correr la orden |
+| «E_PROJ_CAMBIO_EN_DISCO» al guardar | Otro proceso guardó el `.redes` después de que se abriera | En la CLI, volver a correr la orden; en la app, los cambios siguen en la ventana; no hay «guardar de todos modos» ni fusión: se rehacen sobre el `.redes` vigente |
 | «E_FMT_NOT_REDES» al importar un DXF | El DXF no lo exportó Redes (no trae la capa `REDES_INFO`) | Adaptarlo con la skill de ingesta e `importar plan` |
 
 ---
