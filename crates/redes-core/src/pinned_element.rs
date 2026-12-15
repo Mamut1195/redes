@@ -6,7 +6,7 @@
 //! connections and support are here, so `validar` and the placement read them without opening a
 //! library, and a project opens on another machine with no library at all.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -162,6 +162,28 @@ pub struct ElementCopies {
 impl PartialEq for ElementCopies {
     fn eq(&self, _: &ElementCopies) -> bool {
         true
+    }
+}
+
+/// The fingerprints of every element of the pinned trees a session's undo and redo steps can put
+/// back (F25-06, DAT-01): a save from that session keeps their copies, because undoing or redoing
+/// makes the project cite them again and the tree put back may carry no bytes to write them anew.
+/// Empty for a save without history, as the CLI's.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UndoCopies(BTreeSet<String>);
+
+impl UndoCopies {
+    pub(crate) fn of<'a>(trees: impl Iterator<Item = &'a PinnedElement>) -> UndoCopies {
+        UndoCopies(
+            trees
+                .flat_map(|t| &t.tree)
+                .map(|e| e.fingerprint.clone())
+                .collect(),
+        )
+    }
+
+    pub fn fingerprints(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().map(String::as_str)
     }
 }
 

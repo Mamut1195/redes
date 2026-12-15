@@ -8,7 +8,9 @@ use std::sync::Arc;
 
 use super::*;
 use crate::pinned_element::copy_folder;
-use crate::project_io::{load_from, rescue_path, revision_on_disk, save_in};
+use crate::project_io::{
+    load_from, rescue_path, revision_on_disk, save_if_unchanged_keeping, save_in,
+};
 use crate::session::Sesion;
 use crate::storage::{Storage, StorageLock, StoredFile, WriteFn};
 use crate::undo::{Change, History};
@@ -280,6 +282,68 @@ fn ca12_a_copy_another_project_of_the_folder_cites_stays() {
         holds(&storage, &copies_of(&old)),
         "a project that cannot be read could cite any copy"
     );
+}
+
+/// The app's save: over the revision on disk, keeping the copies the session's history cites.
+fn save_from_session(storage: &MemoryStorage, session: &Sesion) {
+    let opened = revision_on_disk(storage, project_path()).unwrap().unwrap();
+    let kept = session.copias_del_historial();
+    save_if_unchanged_keeping(storage, session.proyecto(), project_path(), opened, &kept).unwrap();
+}
+
+/// Hallazgo DAT-01 (CA-02, CA-12): `@1.0` opened from its copy beside the project, `@1.1` chosen
+/// and saved, then `Ctrl Z` and saved again: the copy of `@1.0` is still there and the `.redes`
+/// opens drawing with it; `Ctrl Y` and saved: the copy of `@1.1` too.
+#[test]
+fn dat01_a_save_between_choosing_and_undoing_keeps_the_copies_the_history_cites() {
+    let storage = MemoryStorage::new();
+    save_in(&storage, &valves_at_10(&["VL-111"]), project_path()).unwrap();
+    let opened = load_from(&storage, project_path()).unwrap();
+    let old = fingerprint(&opened, VALVE);
+    let mut session = Sesion::con_historial(Arc::new(opened), History::default());
+    session
+        .aplicar_con_bibliotecas(by_code(VALVE_11, &["VL-111"]), &two_versions(), &roots())
+        .unwrap();
+    let new = fingerprint(session.proyecto(), VALVE_11);
+    save_from_session(&storage, &session);
+    assert!(
+        holds(&storage, &copies_of(&old)),
+        "Ctrl Z brings @1.0 back: its copy stays"
+    );
+
+    assert!(session.deshacer());
+    save_from_session(&storage, &session);
+    let undone = load_from(&storage, project_path()).unwrap();
+    assert_eq!(pinned_reference(&undone, "VL-111").as_deref(), Some(VALVE));
+    assert_eq!(undone.elementos[VALVE].copies.damaged, None);
+    assert!(
+        undone.elementos[VALVE].drawn_model().is_some(),
+        "drawn with @1.0"
+    );
+    assert!(holds(&storage, &copies_of(&new)), "Ctrl Y brings @1.1 back");
+
+    assert!(session.rehacer());
+    save_from_session(&storage, &session);
+    let redone = load_from(&storage, project_path()).unwrap();
+    assert_eq!(
+        pinned_reference(&redone, "VL-111").as_deref(),
+        Some(VALVE_11)
+    );
+    assert_eq!(redone.elementos[VALVE_11].copies.damaged, None);
+    assert!(holds(&storage, &copies_of(&new)));
+}
+
+/// A save without history (the CLI's) still takes out the copy no tree cites (CA-12).
+#[test]
+fn dat01_a_save_without_history_keeps_nothing_more() {
+    let storage = MemoryStorage::new();
+    save_in(&storage, &valves_at_10(&["VL-111"]), project_path()).unwrap();
+    let mut p = load_from(&storage, project_path()).unwrap();
+    let old = fingerprint(&p, VALVE);
+    assign(&mut p, &two_versions(), by_code(VALVE_11, &["VL-111"])).unwrap();
+    let opened = revision_on_disk(&storage, project_path()).unwrap().unwrap();
+    crate::project_io::save_if_unchanged(&storage, &p, project_path(), opened).unwrap();
+    assert!(!holds(&storage, &copies_of(&old)));
 }
 
 /// A memory storage that can refuse to write the `.redes` or to remove a folder.

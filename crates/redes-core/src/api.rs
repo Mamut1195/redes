@@ -30,11 +30,13 @@ pub use crate::model::{
     COTA_SOLERA, Dato, ElementId, EstadoObjeto, EstadoProyecto, JournalEntry, Link,
     NO_DECLARED_HEIGHTS, Node, PipeDrawing, Project, SIN_DATO, journal_identity,
 };
+pub use crate::pinned_element::UndoCopies;
 pub use crate::project_io::{
     ProjectHold as ProyectoRetenido, find_upwards, find_upwards_in, hold as retener_proyecto,
     load as abrir, load_from as abrir_de, revision_on_disk as revision_en_disco, save as guardar,
     save_held as guardar_retenido, save_if_unchanged as guardar_si_no_cambio,
-    save_in as guardar_en, store_pyramid_cache,
+    save_if_unchanged_keeping as guardar_si_no_cambio_conservando, save_in as guardar_en,
+    store_pyramid_cache,
 };
 pub use crate::project_io::{RESCUE_SCHEMA as ESQUEMA_RESCATE, rescue_path as ruta_de_rescate};
 pub use crate::redes_err;

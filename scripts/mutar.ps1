@@ -8599,8 +8599,8 @@ $mutaciones = @(
     @{
         Nombre = "copias-antes-del-redes"
         Archivo = "crates/redes-core/src/project_io.rs"
-        Patron = '    storage\r?\n        \.write\(path, json\.as_bytes\(\)\)\r?\n        \.map_err\(\|e\| RedesError::io\(&e\)\)\?;\r?\n    remove_stale_sidecars\(storage, p, path, stored\);\r?\n    unused_copies::remove_unused_copies\(storage, p, path\)'
-        Reemplazo = '    unused_copies::remove_unused_copies(storage, p, path)?;
+        Patron = '    storage\r?\n        \.write\(path, json\.as_bytes\(\)\)\r?\n        \.map_err\(\|e\| RedesError::io\(&e\)\)\?;\r?\n    remove_stale_sidecars\(storage, p, path, stored\);\r?\n    unused_copies::remove_unused_copies\(storage, p, path, kept\)'
+        Reemplazo = '    unused_copies::remove_unused_copies(storage, p, path, kept)?;
     storage.write(path, json.as_bytes()).map_err(|e| RedesError::io(&e))?;
     remove_stale_sidecars(storage, p, path, stored);
     Ok(())'
@@ -8622,6 +8622,48 @@ $mutaciones = @(
         Reemplazo = 'true'
         Prueba = "library_pin::tests::assign_element::undo_and_save::ca12_a_save_takes_out"
         Que = "borrar en biblioteca/elementos una carpeta que no es una copia (F25-06, CA-12)"
+    },
+    @{
+        Nombre = "copias-sin-historial"
+        Archivo = "crates/redes-core/src/project_io/unused_copies.rs"
+        Patron = '\.chain\(kept\.fingerprints\(\)\)'
+        Reemplazo = '.chain(std::iter::empty::<&str>())'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::dat01_"
+        Que = "guardar borra la copia que cita el historial de deshacer: Ctrl Z deja el .redes sin ella (F25-06, DAT-01)"
+    },
+    @{
+        Nombre = "copias-historial-sin-rehacer"
+        Archivo = "crates/redes-core/src/undo.rs"
+        Patron = 'UndoCopies::of\(self\.undo\.iter\(\)\.chain\(&self\.redo\)\.flat_map\(Step::trees\)\)'
+        Reemplazo = 'UndoCopies::of(self.undo.iter().flat_map(Step::trees))'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::dat01_"
+        Que = "el historial no cita las copias de los pasos por rehacer: Ctrl Y deja el .redes sin ellas (F25-06, DAT-01)"
+    },
+    @{
+        Nombre = "copias-historial-solo-despues"
+        Archivo = "crates/redes-core/src/undo.rs"
+        Patron = '\.flat_map\(\|t\| t\.before\.iter\(\)\.chain\(&t\.after\)\)'
+        Reemplazo = '.flat_map(|t| t.after.iter())'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::dat01_"
+        Que = "el historial no cita los arboles que un paso quito: Ctrl Z los devuelve sin copia (F25-06, DAT-01)"
+    },
+    @{
+        Nombre = "app-guardar-sin-historial"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'let kept = self\.sesion\.copias_del_historial\(\);'
+        Reemplazo = 'let kept = api::UndoCopies::default();'
+        Prueba = "dat_01_saving_between_choosing_and_undoing"
+        Paquete = "redes-app"
+        Que = "la app guarda sin las copias que cita su historial de deshacer (F25-06, DAT-01, CA-02)"
+    },
+    @{
+        Nombre = "app-escritor-sin-historial"
+        Archivo = "crates/redes-app/src/saving.rs"
+        Patron = 'let result = writer\(&project, &target, base, &kept\);'
+        Reemplazo = 'let result = writer(&project, &target, base, &UndoCopies::default());'
+        Prueba = "ca_02_with_a_save_between_choosing_and_undoing"
+        Paquete = "redes-app"
+        Que = "el guardado en segundo plano pierde las copias del historial que le pidio la ventana (F25-06, DAT-01, CA-02)"
     },
     @{
         Nombre = "almacen-memoria-carpetas"
@@ -9234,8 +9276,8 @@ $mutaciones = @(
     @{
         Nombre = "app-base-fija"
         Archivo = "crates/redes-app/src/saving.rs"
-        Patron = 'let result = writer\(&project, &target, base\);'
-        Reemplazo = 'let result = writer(&project, &target, 0);'
+        Patron = 'let result = writer\(&project, &target, base, &kept\);'
+        Reemplazo = 'let result = writer(&project, &target, 0, &kept);'
         Prueba = "ca05_a_good_save_moves_the_base_and_a_refused_one_does_not"
         Paquete = "redes-app"
         Que = "pasar al escritor otra revision base que la de la ventana (C4, CA-05)"

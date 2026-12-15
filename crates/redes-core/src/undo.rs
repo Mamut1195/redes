@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use crate::base::{ReglasValidacion, TerrainLook};
 use crate::model::{EstadoProyecto, JournalEntry, Link, Node, Project};
-use crate::pinned_element::PinnedElement;
+use crate::pinned_element::{PinnedElement, UndoCopies};
 use crate::terrain::Terrain;
 
 /// Steps kept by [`History::default`].
@@ -390,6 +390,22 @@ impl Step {
         }
     }
 
+    /// Every pinned tree this step can put back, on either side.
+    fn trees(&self) -> Box<dyn Iterator<Item = &PinnedElement> + '_> {
+        match self {
+            Step::Diff(change) => Box::new(
+                change
+                    .trees
+                    .iter()
+                    .flat_map(|t| t.before.iter().chain(&t.after))
+                    .filter_map(|(_, tree)| tree.as_ref()),
+            ),
+            Step::Whole { before, after } => {
+                Box::new(before.elementos.values().chain(after.elementos.values()))
+            }
+        }
+    }
+
     /// The projects of a whole step are shared with the views and the session: they add nothing.
     fn estimated_bytes(&self) -> usize {
         match self {
@@ -466,6 +482,12 @@ impl History {
 
     pub fn redo_steps(&self) -> usize {
         self.redo.len()
+    }
+
+    /// The copies the pinned trees of every kept step cite, undo and redo (F25-06, DAT-01): a save
+    /// must keep them, since undoing or redoing brings their trees back.
+    pub fn cited_copies(&self) -> UndoCopies {
+        UndoCopies::of(self.undo.iter().chain(&self.redo).flat_map(Step::trees))
     }
 
     /// Estimated memory of every kept step, undo and redo.

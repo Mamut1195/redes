@@ -23,6 +23,7 @@ use crate::envelope::Diagnostic;
 use crate::error::{ErrorCode, RedesError};
 use crate::library_layers::LibraryRoots;
 use crate::model::{EstadoObjeto, EstadoProyecto, Project};
+use crate::pinned_element::UndoCopies;
 use crate::redes_err;
 use crate::sources::{Fuentes, SinFuentes};
 use crate::undo::History;
@@ -246,6 +247,15 @@ impl Sesion {
 
     pub fn historial(&self) -> Option<&History> {
         self.historial.as_ref()
+    }
+
+    /// The element copies a save from this session keeps besides those the project cites: the
+    /// ones its undo and redo steps can bring back (F25-06, DAT-01). None without history.
+    pub fn copias_del_historial(&self) -> UndoCopies {
+        self.historial
+            .as_ref()
+            .map(History::cited_copies)
+            .unwrap_or_default()
     }
 
     /// The project, without the session.

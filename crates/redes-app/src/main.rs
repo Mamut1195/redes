@@ -472,8 +472,11 @@ impl State {
             return;
         };
         self.aviso = Some(saving_notice(&path));
+        // Undoing or redoing after this save cites again the element copies of the history: the
+        // save keeps them (F25-06, DAT-01).
+        let kept = self.sesion.copias_del_historial();
         self.saver
-            .request(Arc::clone(&self.project), path, self.edits);
+            .request_keeping(Arc::clone(&self.project), path, self.edits, kept);
     }
 
     /// Applies the saves that ended; true when the window changed.

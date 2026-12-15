@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 use crate::base::SCHEMA_VERSION;
 use crate::model::Project;
+use crate::pinned_element::UndoCopies;
 use crate::storage::{DiskStorage, Storage, StorageLock};
 use crate::terrain::TerrainDataRef;
 
@@ -32,13 +33,24 @@ pub fn save(p: &Project, path: &Path) -> Result<(), RedesError> {
 /// when `storage` is a [`crate::storage::MemoryStorage`]. Only once the `.redes` is written do the
 /// files it no longer cites go, element copies included (F25-06).
 pub fn save_in(storage: &dyn Storage, p: &Project, path: &Path) -> Result<(), RedesError> {
+    save_keeping(storage, p, path, &UndoCopies::default())
+}
+
+/// [`save_in`] that also keeps the element copies `kept` names: those a session's undo and redo
+/// steps can bring back (F25-06, DAT-01).
+fn save_keeping(
+    storage: &dyn Storage,
+    p: &Project,
+    path: &Path,
+    kept: &UndoCopies,
+) -> Result<(), RedesError> {
     let (json, stored) =
         store_beside_and_serialize(storage, p, path, || serde_json::to_string_pretty(p))?;
     storage
         .write(path, json.as_bytes())
         .map_err(|e| RedesError::io(&e))?;
     remove_stale_sidecars(storage, p, path, stored);
-    unused_copies::remove_unused_copies(storage, p, path)
+    unused_copies::remove_unused_copies(storage, p, path, kept)
 }
 
 /// What a save writes before the `.redes` itself: refuses a non-finite number, writes beside
@@ -234,8 +246,22 @@ pub fn save_if_unchanged(
     path: &Path,
     opened: u64,
 ) -> Result<(), RedesError> {
+    save_if_unchanged_keeping(storage, p, path, opened, &UndoCopies::default())
+}
+
+/// [`save_if_unchanged`] from a session with history: it also keeps the element copies its undo
+/// and redo steps cite ([`crate::undo::History::cited_copies`]), so undoing after this save and
+/// saving again finds them beside the project (F25-06, DAT-01).
+pub fn save_if_unchanged_keeping(
+    storage: &dyn Storage,
+    p: &Project,
+    path: &Path,
+    opened: u64,
+    kept: &UndoCopies,
+) -> Result<(), RedesError> {
     let held = hold(storage, path)?;
-    save_held(storage, &held, p, Some(opened))
+    refuse_if_changed(storage, &held.path, opened)?;
+    save_keeping(storage, p, &held.path, kept)
 }
 
 /// The revision of the `.redes` at `path`, `None` if there is none. Only its head is read, up to

@@ -18,17 +18,24 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-use redes_core::api::{Project, RedesError};
+use redes_core::api::{Project, RedesError, UndoCopies};
 
-/// What writes a project given the base revision: the facade's save that holds the `.redes`
-/// and checks that revision on disk (atomic, refuses NaN), or a stand-in in tests.
+/// A stand-in for the writer in tests: writes a project given the base revision.
 pub(crate) type Writer = Arc<dyn Fn(&Project, &Path, u64) -> Result<(), RedesError> + Send + Sync>;
 
-/// The project as it was when the user asked to save, where, and which edit it carries.
+/// What writes a project given the base revision and the element copies the session's history
+/// cites: the facade's save that holds the `.redes`, checks that revision on disk (atomic, refuses
+/// NaN) and keeps those copies (F25-06, DAT-01).
+type KeepingWriter =
+    Arc<dyn Fn(&Project, &Path, u64, &UndoCopies) -> Result<(), RedesError> + Send + Sync>;
+
+/// The project as it was when the user asked to save, where, which edit it carries and the
+/// copies its undo and redo steps cite then.
 struct Request {
     project: Arc<Project>,
     path: PathBuf,
     edit: u64,
+    kept: UndoCopies,
 }
 
 struct Running {
@@ -51,7 +58,7 @@ pub(crate) struct Finished {
 }
 
 pub(crate) struct Saver {
-    writer: Writer,
+    writer: KeepingWriter,
     /// The revision the window opened or last saved: what the `.redes` on disk should still be.
     base: u64,
     running: Option<Running>,
@@ -62,13 +69,28 @@ pub(crate) struct Saver {
 impl Saver {
     /// The saver of a window over a project opened at `revision`, with the real writer.
     pub(crate) fn opened_at(revision: u64) -> Self {
-        Saver::with_writer(Arc::new(|p: &Project, path: &Path, base: u64| {
-            redes_core::api::guardar_si_no_cambio(&redes_core::api::DiskStorage, p, path, base)
-        }))
+        Saver::keeping_with(Arc::new(
+            |p: &Project, path: &Path, base: u64, kept: &UndoCopies| {
+                redes_core::api::guardar_si_no_cambio_conservando(
+                    &redes_core::api::DiskStorage,
+                    p,
+                    path,
+                    base,
+                    kept,
+                )
+            },
+        ))
         .based_on(revision)
     }
 
+    /// A saver over a stand-in `writer`, which is not told the copies to keep.
     pub(crate) fn with_writer(writer: Writer) -> Self {
+        Saver::keeping_with(Arc::new(
+            move |p: &Project, path: &Path, base: u64, _: &UndoCopies| writer(p, path, base),
+        ))
+    }
+
+    fn keeping_with(writer: KeepingWriter) -> Self {
         Saver {
             writer,
             base: 0,
@@ -101,13 +123,26 @@ impl Saver {
         self.wake = Some(wake);
     }
 
-    /// Starts saving `project` to `path`, or, while a save runs, queues it in place of any
-    /// request still waiting. Returns at once.
+    /// [`Saver::request_keeping`] with no copies to keep beyond what the project cites.
+    #[cfg(test)]
     pub(crate) fn request(&mut self, project: Arc<Project>, path: PathBuf, edit: u64) {
+        self.request_keeping(project, path, edit, UndoCopies::default());
+    }
+
+    /// Starts saving `project` to `path`, keeping the element copies `kept` names, or, while a
+    /// save runs, queues it in place of any request still waiting. Returns at once.
+    pub(crate) fn request_keeping(
+        &mut self,
+        project: Arc<Project>,
+        path: PathBuf,
+        edit: u64,
+        kept: UndoCopies,
+    ) {
         let request = Request {
             project,
             path,
             edit,
+            kept,
         };
         if self.running.is_some() {
             self.next = Some(request);
@@ -164,11 +199,12 @@ impl Saver {
             project,
             path,
             edit,
+            kept,
         } = request;
         let target = path.clone();
         let (base, revision) = (self.base, project.revision);
         let thread = std::thread::spawn(move || {
-            let result = writer(&project, &target, base);
+            let result = writer(&project, &target, base, &kept);
             // The snapshot goes before the wake: the next edit finds the project unshared and
             // does not copy it.
             drop(project);

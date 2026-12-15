@@ -391,7 +391,8 @@ fn element_copies(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
 /// CA-02 (F25-06): choosing `@1.1` for VL-111 in the inspector's «Elemento» picker leaves the
 /// project, its journal and its copies as `redes biblioteca fijar` does; `Ctrl Z` takes VL-111 back
 /// to `@1.0` without the tree of `@1.1` nor the entry, and saving gives the `.redes` it had before
-/// choosing; `Ctrl Y` takes it to `@1.1` again.
+/// choosing; `Ctrl Y` takes it to `@1.1` again. The window's save keeps too the copies its history
+/// cites (DAT-01), so beside its project the copies of `@1.0` stay.
 #[test]
 fn ca_02_the_element_picker_and_biblioteca_fijar_leave_the_same_project_and_undo_gives_it_back() {
     use crate::element_picker::tests::{
@@ -477,7 +478,88 @@ fn ca_02_the_element_picker_and_biblioteca_fijar_leave_the_same_project_and_undo
     assert_eq!(codigos, &["VL-111".to_string()]);
     assert!(huella.is_some());
     assert_eq!(document(&app_path), document(&cli_path));
-    assert_eq!(element_copies(&app_dir), element_copies(&cli_dir));
+    // The CLI's copies, plus those of `@1.0` that the window's undo step still cites (DAT-01).
+    let mut expected = element_copies(&cli_dir);
+    expected.extend(copies_before);
+    expected.sort();
+    expected.dedup();
+    assert_eq!(element_copies(&app_dir), expected);
+    let _ = std::fs::remove_dir_all(&app_dir);
+    let _ = std::fs::remove_dir_all(&cli_dir);
+}
+
+/// CA-02 with a save in between (F25-06, hallazgo DAT-01): choosing `@1.1` and saving, then
+/// `Ctrl Z` and saving gives the `.redes` it had before choosing with every copy it had; `Ctrl Y`
+/// and saving gives the `.redes` of `redes biblioteca fijar` with its copies, plus the one of
+/// `@1.0` that the undo step still cites.
+#[test]
+fn ca_02_with_a_save_between_choosing_and_undoing_no_copy_is_lost() {
+    use crate::element_picker::tests::{
+        VALVE_11, official_layer_of, pinned_at_10, press, redes_in_layers, window_over,
+    };
+    let (app_dir, cli_dir) = (
+        pinned_at_10("fijar-guardar-app"),
+        pinned_at_10("fijar-guardar-cli"),
+    );
+    let app_path = app_dir.join("red.redes");
+    let before_choosing = std::fs::read(&app_path).unwrap();
+    let copies_before = element_copies(&app_dir);
+    let holds_all = |dir: &Path, copies: &[(PathBuf, Vec<u8>)]| {
+        let now = element_copies(dir);
+        copies.iter().all(|c| now.contains(c))
+    };
+
+    let mut rt = window_over(&app_dir, "VL-111", official_layer_of(&app_dir));
+    press(&mut rt, "elemento-elegir");
+    press(&mut rt, &format!("elemento-version-{VALVE_11}"));
+    rt.state.save();
+    rt.state.finish_saving();
+
+    let ctrl = rune::Mods {
+        ctrl: true,
+        cmd: true,
+        ..rune::Mods::default()
+    };
+    rt.key(rune::KeyEvent {
+        key: rune::Key::Command('z'),
+        mods: ctrl,
+    });
+    rt.frame(1.0 / 60.0);
+    rt.state.save();
+    rt.state.finish_saving();
+    assert_eq!(std::fs::read(&app_path).unwrap(), before_choosing);
+    assert!(
+        holds_all(&app_dir, &copies_before),
+        "the copies of @1.0 the .redes cites again"
+    );
+
+    rt.key(rune::KeyEvent {
+        key: rune::Key::Command('y'),
+        mods: ctrl,
+    });
+    rt.frame(1.0 / 60.0);
+    rt.state.save();
+    rt.state.finish_saving();
+
+    redes_in_layers(
+        &cli_dir,
+        &[
+            "-p",
+            "red.redes",
+            "biblioteca",
+            "fijar",
+            "--elemento",
+            VALVE_11,
+            "--codigo",
+            "VL-111",
+        ],
+    );
+    assert_eq!(document(&app_path), document(&cli_dir.join("red.redes")));
+    assert!(holds_all(&app_dir, &element_copies(&cli_dir)));
+    assert!(
+        holds_all(&app_dir, &copies_before),
+        "Ctrl Z can still bring @1.0 back"
+    );
     let _ = std::fs::remove_dir_all(&app_dir);
     let _ = std::fs::remove_dir_all(&cli_dir);
 }

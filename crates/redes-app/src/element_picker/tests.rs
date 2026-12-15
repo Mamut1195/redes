@@ -548,6 +548,44 @@ fn draws_its_element(st: &mut State) -> bool {
     st.modelos.malla(&folder, piece).is_some()
 }
 
+/// Hallazgo DAT-01 (CA-02, CA-12): choosing `@1.1`, saving, `Ctrl Z` and saving again leaves a
+/// `.redes` on `@1.0` that opens, without any layer, drawing VL-111 with the copy of `@1.0`; `Ctrl Y`
+/// and saving leaves one on `@1.1` drawn with its copy.
+#[test]
+fn dat_01_saving_between_choosing_and_undoing_keeps_the_copy_the_undone_project_cites() {
+    let dir = pinned_at_10("elemento-guardar-deshacer");
+    let path = dir.join("red.redes");
+    let mut rt = window_over(&dir, "VL-111", official_layer_of(&dir));
+    press(&mut rt, "elemento-elegir");
+    press(&mut rt, &format!("elemento-version-{VALVE_11}"));
+    rt.state.save();
+    rt.state.finish_saving();
+
+    rt.state.deshacer();
+    rt.state.save();
+    rt.state.finish_saving();
+    assert!(!rt.state.dirty, "{:?}", rt.state.aviso);
+    let undone = api::abrir(&path).unwrap();
+    assert_eq!(api::biblioteca::damaged_copies(&undone), Vec::<&str>::new());
+    let mut reopened = window_over(&dir, "VL-111", LibraryRoots::default());
+    assert_eq!(pinned(&reopened.state, "VL-111").as_deref(), Some(VALVE_10));
+    assert!(
+        draws_its_element(&mut reopened.state),
+        "drawn with the copy of @1.0"
+    );
+
+    rt.state.rehacer();
+    rt.state.save();
+    rt.state.finish_saving();
+    let mut reopened = window_over(&dir, "VL-111", LibraryRoots::default());
+    assert_eq!(pinned(&reopened.state, "VL-111").as_deref(), Some(VALVE_11));
+    assert!(
+        draws_its_element(&mut reopened.state),
+        "drawn with the copy of @1.1"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The pieces follow the element: undo and redo draw the one the node has, and the new one is
 /// drawn from its copy once the save writes it beside the project.
 #[test]

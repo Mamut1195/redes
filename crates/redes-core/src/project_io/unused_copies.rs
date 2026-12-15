@@ -1,5 +1,7 @@
 //! The copies of pinned elements a save takes out (F25-06, CA-12): the folders of
-//! `biblioteca/elementos/` that no tree of the project cites, once the `.redes` is written.
+//! `biblioteca/elementos/` that no tree of the project cites, once the `.redes` is written. A save
+//! from a session with history also keeps those its undo and redo steps cite (DAT-01): undoing
+//! puts back a tree whose copy may have no bytes left to write but the ones beside the project.
 //!
 //! The folder of copies is the project folder's, not the `.redes`'s: another project beside it,
 //! or the rescue file of either (D148), may cite a copy this one no longer uses, so those stay.
@@ -14,15 +16,17 @@ use serde::Deserialize;
 use super::{EXT, RESCUE_SCHEMA};
 use crate::error::RedesError;
 use crate::model::Project;
-use crate::pinned_element::{COPY_FOLDER_DIGITS, PINNED_ELEMENTS_DIR};
+use crate::pinned_element::{COPY_FOLDER_DIGITS, PINNED_ELEMENTS_DIR, UndoCopies};
 use crate::storage::{Storage, folder_of};
 
-/// Removes the copy folders beside `path` that neither `p` nor anything beside it cites. A folder
-/// that cannot be removed is an error that says the `.redes` was saved: the next save tries again.
+/// Removes the copy folders beside `path` that neither `p`, `kept` nor anything beside it cites. A
+/// folder that cannot be removed is an error that says the `.redes` was saved: the next save tries
+/// again.
 pub(super) fn remove_unused_copies(
     storage: &dyn Storage,
     p: &Project,
     path: &Path,
+    kept: &UndoCopies,
 ) -> Result<(), RedesError> {
     let copies = folder_of(path).join(PINNED_ELEMENTS_DIR);
     let folders = match storage.folders(&copies) {
@@ -34,7 +38,8 @@ pub(super) fn remove_unused_copies(
         p.elementos
             .values()
             .flat_map(|t| &t.tree)
-            .map(|e| e.fingerprint.as_str()),
+            .map(|e| e.fingerprint.as_str())
+            .chain(kept.fingerprints()),
     );
     let unused: Vec<PathBuf> = folders
         .into_iter()
