@@ -56,7 +56,7 @@ No leas `docs/changes/archive/` ni `docs/consejo/` (contexto histórico) salvo q
 - UTM en `f64` con `origin`: resta el origen antes de bajar a `f32` (rompió los tubos, docs/15).
 - No reintroducir: NaN al guardar, guardado no atómico, pánico del TIN.
 - Una compilación a la vez en esta máquina. Agente solo: `CARGO_TARGET_DIR=<raíz>\target`, `CARGO_INCREMENTAL=1`,
-  `CARGO_BUILD_JOBS=2`. Agentes en paralelo: `target/` propio en su worktree (uno compartido corre código ajeno).
+  `CARGO_BUILD_JOBS=2`. Agentes en paralelo: `target/` propio en su worktree (uno compartido corre código ajeno), y lo borran al terminar (llenó el disco: 46 GB).
   Un worktree nace del commit subido: su primer paso es `git rebase main`.
 - `scripts/mutar.ps1` lleva BOM UTF-8: consérvalo al editarlo.
 - Recetas de Blender: `blender -b --factory-startup --python-exit-code 1 --python …` (sin el flag un error sale con 0);
