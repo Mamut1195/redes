@@ -1774,7 +1774,10 @@ Todo se mide **en la cuadrícula del CRS del proyecto**, sin factor de escala ni
 totales se dan por medida (3D y planta nunca se suman). **Peso (D26, F15-11b):** solo si el objeto
 trae el dato `densidad` (t/m³ o kg/m³, con fuente) además de su volumen; la fila dice «volumen ×
 densidad declarada (fuente)». Los objetos con volumen y sin densidad salen en `sin_peso` con el
-motivo: Redes no tiene tabla de densidades. El CSV lleva
+motivo: Redes no tiene tabla de densidades. **Volumen y área (auditoría ING-02):** se suman por
+familia y fuente solo los datos `volumen_m3` en m³ y `area_m2` en m² con su fuente; la fila nombra
+esa fuente. Uno en otra unidad (litros, por ejemplo) no se convierte ni se pesa: sale en
+`medidas_ilegibles` con `cantidad` «—» y el motivo. El CSV lleva
 `grupo;clave;unidad;cantidad;medida;cantidad_planta;fuente`. **Peso del despiece (F15-11c, D51):**
 una fila en m³ se pesa con la `densidad` del catálogo del fabricante (`redes.catalogo/1`, campo
 opcional `{valor, unidad, referencia}`) si la pieza se horneó con ese catálogo y el componente es de

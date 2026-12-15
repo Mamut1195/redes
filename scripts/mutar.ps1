@@ -8572,6 +8572,22 @@ $mutaciones = @(
         Que = "leer en el plano DXF el diametro en mm de una planta como si fueran metros (auditoria ING-01)"
     }
     @{
+        Nombre = "cantidades-volumen-sin-mirar-unidad"
+        Archivo = "crates/redes-core/src/cantidades.rs"
+        Patron = 'let readable = self\.units\.contains\(&d\.unidad\.trim\(\)\)'
+        Reemplazo = 'let readable = true'
+        Prueba = "a_volume_not_in_cubic_metres_is_neither_added_nor_weighed"
+        Que = "sumar y pesar un volumen declarado en litros como si fueran m3 (auditoria ING-02)"
+    }
+    @{
+        Nombre = "cantidades-volumen-rotulado-modelo"
+        Archivo = "crates/redes-core/src/cantidades.rs"
+        Patron = 'let source = n\.datos\[measure\.key\]\.fuente\.trim\(\)\.to_string\(\);'
+        Reemplazo = 'let source = "modelo".to_string();'
+        Prueba = "a_volume_not_in_cubic_metres_is_neither_added_nor_weighed"
+        Que = "rotular modelo una fila de volumen que viene de otra fuente (auditoria ING-02)"
+    }
+    @{
         Nombre = "abrir-ortofoto-hash-ilegible"
         Archivo = "crates/redes-core/src/ortho_file.rs"
         Patron = 'if parse_hex\(&self\.data\.blake3\)\.is_none\(\) \{'

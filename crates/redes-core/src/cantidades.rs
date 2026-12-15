@@ -86,42 +86,96 @@ pub fn longitudes(p: &Project) -> Vec<Fila> {
         .collect()
 }
 
-/// Volumen y área medidos de los modelos, por familia.
+/// Volume and area declared on the nodes, by family and source (audit ING-02): only a datum in
+/// m³ (or m²) with its source is added, and each row names that source; one in another unit is
+/// not converted by guess, it goes to [`medidas_ilegibles`] with why.
 pub fn de_modelos(p: &Project) -> Vec<Fila> {
-    let mut vol: BTreeMap<String, f64> = BTreeMap::new();
-    let mut area: BTreeMap<String, f64> = BTreeMap::new();
+    // Keyed by the measure's place first: volumes, then areas, as the listing always had them.
+    let mut sums: BTreeMap<(usize, String, String), f64> = BTreeMap::new();
     for n in p.nodes.iter().filter(|n| !n.deleted) {
-        if let Some(d) = n.datos.get(VOLUME_KEY) {
-            *vol.entry(n.family.clone()).or_default() += d.valor;
-        }
-        if let Some(d) = n.datos.get(AREA_KEY) {
-            *area.entry(n.family.clone()).or_default() += d.valor;
+        for (at, measure) in MEASURES.iter().enumerate() {
+            if let Some(Ok(value)) = measure.read(n) {
+                let source = n.datos[measure.key].fuente.trim().to_string();
+                *sums.entry((at, n.family.clone(), source)).or_default() += value;
+            }
         }
     }
-    let mut filas = Vec::new();
-    for (familia, v) in vol {
-        filas.push(Fila {
-            grupo: "volumen".into(),
-            clave: familia.clone(),
-            unidad: "m3",
-            cantidad: v,
-            fuente: "modelo".into(),
-            medida: None,
-            cantidad_planta: None,
-        });
-    }
-    for (familia, a) in area {
-        filas.push(Fila {
-            grupo: "area".into(),
+    sums.into_iter()
+        .map(|((at, familia, fuente), cantidad)| Fila {
+            grupo: MEASURES[at].group.into(),
             clave: familia,
-            unidad: "m2",
-            cantidad: a,
-            fuente: "modelo".into(),
+            unidad: MEASURES[at].unit,
+            cantidad,
+            fuente,
             medida: None,
             cantidad_planta: None,
-        });
+        })
+        .collect()
+}
+
+/// A measure a node declares in its data, added by family: its key, row group and the one unit
+/// it is read in.
+struct DeclaredMeasure {
+    key: &'static str,
+    group: &'static str,
+    unit: &'static str,
+    units: [&'static str; 2],
+    unreadable: &'static str,
+}
+
+const MEASURES: [DeclaredMeasure; 2] = [
+    DeclaredMeasure {
+        key: VOLUME_KEY,
+        group: "volumen",
+        unit: "m3",
+        units: ["m3", "m³"],
+        unreadable: VOLUME_UNREADABLE,
+    },
+    DeclaredMeasure {
+        key: AREA_KEY,
+        group: "area",
+        unit: "m2",
+        units: ["m2", "m²"],
+        unreadable: AREA_UNREADABLE,
+    },
+];
+
+impl DeclaredMeasure {
+    /// `None` without the datum; else its value, or why Redes does not read it.
+    fn read(&self, n: &Node) -> Option<Result<f64, &'static str>> {
+        let d = n.datos.get(self.key)?;
+        let readable = self.units.contains(&d.unidad.trim())
+            && !d.fuente.trim().is_empty()
+            && d.valor.is_finite()
+            && d.valor >= 0.0;
+        Some(if readable {
+            Ok(d.valor)
+        } else {
+            Err(self.unreadable)
+        })
     }
-    filas
+}
+
+/// A declared volume Redes does not add: not in m³, without a source or not a number ≥ 0.
+pub const VOLUME_UNREADABLE: &str =
+    "volumen declarado que Redes no lee: un número ≥ 0 en m3 con su fuente";
+/// A declared area Redes does not add: not in m², without a source or not a number ≥ 0.
+pub const AREA_UNREADABLE: &str =
+    "área declarada que Redes no lee: un número ≥ 0 en m2 con su fuente";
+
+/// The nodes whose declared volume or area is not added, with the measure and why: their figure
+/// is `—` (audit ING-02).
+pub fn medidas_ilegibles(p: &Project) -> Vec<(String, &'static str, &'static str)> {
+    p.nodes
+        .iter()
+        .filter(|n| !n.deleted)
+        .flat_map(|n| {
+            MEASURES.iter().filter_map(move |m| match m.read(n)? {
+                Ok(_) => None,
+                Err(why) => Some((n.code.clone(), m.group, why)),
+            })
+        })
+        .collect()
 }
 
 /// Key of a node's volume in its data.
@@ -148,10 +202,10 @@ pub struct Weight {
 }
 
 /// The weight of a node: `None` when it has no volume to weigh; otherwise the weight from its
-/// declared density, or why there is none.
+/// declared density, or why there is none. A volume not in m³ weighs nothing (audit ING-02).
 pub fn node_weight(n: &Node) -> Option<Result<Weight, &'static str>> {
-    let volume = n.datos.get(VOLUME_KEY)?;
-    Some(weight_of(volume.valor, n.datos.get(DENSITY_KEY)))
+    let volume_m3 = MEASURES[0].read(n)?;
+    Some(volume_m3.and_then(|v| weight_of(v, n.datos.get(DENSITY_KEY))))
 }
 
 /// A volume (m³) times its declared density, or why it has no weight (D26).
@@ -547,5 +601,44 @@ mod tests {
             .datos
             .insert(DENSITY_KEY.into(), datum(2.4, "t/m3", " "));
         assert_eq!(sin_peso(&p)[0].1, NO_DECLARED_DENSITY);
+    }
+
+    /// Audit ING-02: a volume declared in litres is not added as m³ nor weighed; its figure is `—`
+    /// with why. One in m³ is added and its row names its real source.
+    #[test]
+    fn a_volume_not_in_cubic_metres_is_neither_added_nor_weighed() {
+        let mut p = crate::demo_catalog::catalogo().unwrap();
+        for n in &mut p.nodes {
+            n.datos.remove(VOLUME_KEY);
+            n.datos.remove(AREA_KEY);
+        }
+        let n = &mut p.nodes[0];
+        let (code, family) = (n.code.clone(), n.family.clone());
+        n.datos
+            .insert(VOLUME_KEY.into(), datum(3400.0, "L", "SWMM"));
+        n.datos
+            .insert(DENSITY_KEY.into(), datum(2.4, "t/m3", "planos"));
+        n.datos.insert(AREA_KEY.into(), datum(9.0, "m2", ""));
+        assert!(de_modelos(&p).is_empty(), "{:?}", de_modelos(&p));
+        assert!(pesos(&p).is_empty(), "{:?}", pesos(&p));
+        assert_eq!(sin_peso(&p), vec![(code.clone(), VOLUME_UNREADABLE)]);
+        assert_eq!(
+            medidas_ilegibles(&p),
+            vec![
+                (code.clone(), "volumen", VOLUME_UNREADABLE),
+                (code.clone(), "area", AREA_UNREADABLE)
+            ]
+        );
+
+        let n = &mut p.nodes[0];
+        n.datos.insert(VOLUME_KEY.into(), datum(3.4, "m3", "SWMM"));
+        let rows = de_modelos(&p);
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        assert_eq!(
+            (rows[0].clave.as_str(), rows[0].fuente.as_str()),
+            (family.as_str(), "SWMM")
+        );
+        assert!((rows[0].cantidad - 3.4).abs() < 1e-9);
+        assert!((pesos(&p)[0].cantidad - 8.16).abs() < 1e-9);
     }
 }
