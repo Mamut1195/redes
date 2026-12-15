@@ -65,7 +65,7 @@ fn sibling(project: &Path, name: &str) -> PathBuf {
 }
 
 fn short_hash(hash: &str) -> &str {
-    &hash[..16.min(hash.len())]
+    hash.get(..16).unwrap_or(hash)
 }
 
 fn terrain_file_name(project: &Path, hash: &str) -> String {

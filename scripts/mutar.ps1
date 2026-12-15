@@ -8554,6 +8554,15 @@ $mutaciones = @(
         Prueba = "undoing_a_saved_photo_import_saves_the_old_photo_again"
         Que = "guardar tras deshacer una ortofoto ya guardada citando el archivo que ese guardado borró (auditoria DAT-02)"
     }
+    @{
+        Nombre = "abrir-ortofoto-hash-ilegible"
+        Archivo = "crates/redes-core/src/ortho_file.rs"
+        Patron = 'if parse_hex\(&self\.data\.blake3\)\.is_none\(\) \{'
+        Reemplazo = 'if false {'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_photo_hash_that_is_not_hex_opens_without_the_photo"
+        Que = "abrir un .redes cuyo hash de ortofoto no es hexadecimal y armar con él el nombre del archivo (auditoria SEG-01)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

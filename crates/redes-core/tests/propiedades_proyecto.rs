@@ -740,3 +740,40 @@ fn undoing_a_saved_photo_import_saves_the_old_photo_again() {
         "the .redes cites a photo file that is not there"
     );
 }
+
+/// Audit SEG-01: the photo's hash comes from the `.redes`, a file that may come from anyone. One
+/// that is not 64 hex digits (a multi-byte character where the name is cut, or a path) neither
+/// panics nor names a file: the project opens without the photo and says why.
+#[test]
+fn a_photo_hash_that_is_not_hex_opens_without_the_photo() {
+    use redes_core::api::Storage;
+    let storage = MemoryStorage::new();
+    let path = Path::new("obra/p.redes");
+    let mut p = Project::new("orto", "EPSG:32717");
+    p.set_clock(FIXED_CLOCK);
+    aplicar_con(&mut p, photo_in(&storage, "a", [10, 20, 30, 255]), &storage)
+        .expect("the photo imports");
+    guardar_en(&storage, &p, path).expect("saved with the photo");
+    let saved: serde_json::Value =
+        serde_json::from_str(&storage.read_to_string(path).unwrap()).unwrap();
+
+    for hash in [
+        format!("a{}", "é".repeat(20)),
+        format!("../../fuera/{}", "0".repeat(52)),
+    ] {
+        let mut damaged = saved.clone();
+        damaged["ortofoto"]["datos"]["blake3"] = serde_json::json!(hash);
+        storage.write(path, damaged.to_string().as_bytes()).unwrap();
+        let opened = abrir_de(&storage, path).expect("the project opens without the photo");
+        let photo = opened.ortofoto.as_ref().expect("the photo stays cited");
+        assert!(photo.store.is_none(), "{hash}: a photo was opened");
+        assert!(
+            photo
+                .problem
+                .as_deref()
+                .is_some_and(|m| m.contains("hash de la ortofoto ilegible")),
+            "{hash}: {:?}",
+            photo.problem
+        );
+    }
+}

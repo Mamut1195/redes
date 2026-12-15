@@ -98,7 +98,13 @@ fn stem_of(project: &Path) -> String {
 
 /// The file name of the orthophoto with index hash `hash` beside `project`.
 pub fn file_name(project: &Path, hash: &str) -> String {
-    format!("{}.{}.{EXT}", stem_of(project), &hash[..16.min(hash.len())])
+    format!("{}.{}.{EXT}", stem_of(project), short_hash(hash))
+}
+
+/// The first 16 characters of `hash`, which names its file; the whole text when it is shorter or
+/// the cut would fall inside a character (a hash read from a `.redes` is not trusted, SEG-01).
+fn short_hash(hash: &str) -> &str {
+    hash.get(..16).unwrap_or(hash)
 }
 
 /// Where the orthophoto with index hash `hash` lives beside `project`.
@@ -730,7 +736,7 @@ pub fn remove_stale(storage: &dyn Storage, project: &Path, keep: Option<&str>) {
         return;
     };
     let stem = stem_of(project);
-    let kept = keep.map(|k| &k[..16.min(k.len())]);
+    let kept = keep.map(short_hash);
     for entry in entries {
         let name = entry
             .file_name()
@@ -1040,6 +1046,13 @@ impl Orthophoto {
     /// Opens its file beside `project`; a missing or damaged one is recorded, not fatal: the
     /// project opens without the photo and says why.
     pub fn open_beside(&mut self, storage: &dyn Storage, project: &Path) {
+        // The hash names the file: one that is not 64 hex digits is not cut into a name (audit
+        // SEG-01).
+        if parse_hex(&self.data.blake3).is_none() {
+            self.store = None;
+            self.problem = Some(invalid("hash de la ortofoto ilegible").to_string());
+            return;
+        }
         let path = path_beside(project, &self.data.blake3);
         match OrthoStore::open(storage, &path, &self.data.blake3) {
             Ok(store) => {
