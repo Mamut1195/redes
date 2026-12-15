@@ -8596,6 +8596,14 @@ $mutaciones = @(
         Que = "dar una suma de volumen de parte de la familia como si fuera su total (auditoria ING-05)"
     }
     @{
+        Nombre = "discrepancia-sin-mirar-unidad"
+        Archivo = "crates/redes-core/src/cantidades.rs"
+        Patron = 'let Some\(Ok\(declarado\)\) = MEASURES\[0\]\.read\(n\) else \{'
+        Reemplazo = 'let Some(declarado) = n.datos.get(VOLUME_KEY).map(|d| d.valor) else {'
+        Prueba = "a_volume_not_in_cubic_metres_is_not_compared_with_the_model"
+        Que = "comparar con los m3 de la pieza un volumen declarado en litros como si fueran m3 (auditoria ING-08)"
+    }
+    @{
         Nombre = "abrir-ortofoto-hash-ilegible"
         Archivo = "crates/redes-core/src/ortho_file.rs"
         Patron = 'if parse_hex\(&self\.data\.blake3\)\.is_none\(\) \{'

@@ -327,19 +327,21 @@ pub fn discrepancias(
         let Some(medido) = pieza.volumen_m3 else {
             continue;
         };
-        let Some(declarado) = n.datos.get(VOLUME_KEY) else {
+        // Only a volume in m³ with its source is compared; one in another unit is not converted
+        // by guess: it goes to `medidas_ilegibles` with why (audit ING-08).
+        let Some(Ok(declarado)) = MEASURES[0].read(n) else {
             continue;
         };
-        let es_del_modelo = declarado.fuente.starts_with("modelo:");
-        if es_del_modelo || medido <= 0.0 || !declarado.valor.is_finite() {
+        let es_del_modelo = n.datos[VOLUME_KEY].fuente.starts_with("modelo:");
+        if es_del_modelo || medido <= 0.0 {
             continue;
         }
-        let desvio = (declarado.valor - medido) / medido * 100.0;
+        let desvio = (declarado - medido) / medido * 100.0;
         if desvio.abs() > tolerancia_pct {
             out.push(Discrepancia {
                 codigo: n.code.clone(),
                 familia: n.family.clone(),
-                declarado: declarado.valor,
+                declarado,
                 medido,
                 desvio_pct: desvio,
             });
@@ -566,6 +568,31 @@ mod tests {
         // Dentro de tolerancia no hay aviso, y un dato del propio modelo tampoco.
         let cerca = discrepancias(&p, Some(&biblioteca_con_volumen(3.5)), 10.0);
         assert!(cerca.is_empty());
+    }
+
+    /// Audit ING-08: a volume declared in litres is not compared with the m³ the piece measures
+    /// (no conversion by guess): it is no discrepancy, its figure is `—` in `medidas_ilegibles`.
+    #[test]
+    fn a_volume_not_in_cubic_metres_is_not_compared_with_the_model() {
+        let mut p = crate::demo_catalog::catalogo().unwrap();
+        p.nodes[0].modelo = Some("pozo-tipo".into());
+        p.nodes[0]
+            .datos
+            .insert(VOLUME_KEY.into(), datum(3400.0, "L", "SWMM"));
+        let d = discrepancias(&p, Some(&biblioteca_con_volumen(3.4)), 10.0);
+        assert!(d.is_empty(), "{d:?}");
+        let code = p.nodes[0].code.clone();
+        assert!(
+            medidas_ilegibles(&p).contains(&(code, "volumen", VOLUME_UNREADABLE)),
+            "{:?}",
+            medidas_ilegibles(&p)
+        );
+
+        p.nodes[0]
+            .datos
+            .insert(VOLUME_KEY.into(), datum(3.4, "m3", " "));
+        let d = discrepancias(&p, Some(&biblioteca_con_volumen(1.2)), 10.0);
+        assert!(d.is_empty(), "a volume without source is not compared: {d:?}");
     }
 
     fn datum(valor: f64, unidad: &str, fuente: &str) -> Dato {
