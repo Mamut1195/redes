@@ -1348,3 +1348,42 @@ fn implantation_keys_on_a_link_are_dropped_with_a_warning() {
         rep.avisos
     );
 }
+
+/// Audit DAT-03: a non-finite number in an own DXF (`factor=inf`, a vertex `NaN`) never enters the
+/// project, where a later deletion would carry it, out of sight, to the save.
+#[test]
+fn a_non_finite_number_in_an_own_dxf_does_not_enter_the_project() {
+    use redes_core::families::Value;
+    let plan = implantation_plan("", "").replace(
+        r#""cota_tapa": 3024.40,"#,
+        r#""cota_tapa": 3024.40, "attrs": { "factor": 2.5 },"#,
+    );
+    let (p, _) = import_implantation(&plan).expect("the plan imports");
+    let (dxf, _) = redes_core::export::dxf_text(
+        &p,
+        &redes_core::export::ExportScope::default(),
+        &redes_core::export::DxfExtras::default(),
+    );
+    assert!(
+        dxf.contains("factor=2.5"),
+        "the attribute travels as clave=valor"
+    );
+    let hostile = dxf.replace("factor=2.5", "factor=inf");
+    let mut back = Project::new("Implantación", "EPSG:32717");
+    redes_core::ingest::import_dxf_text(
+        &mut back,
+        &hostile,
+        std::path::Path::new("implantacion.dxf"),
+        &redes_core::ingest::SourceCrs::default(),
+    )
+    .expect("the DXF comes back");
+    let returned = &back.node_by_code("SD-001").unwrap().attrs;
+    assert_eq!(
+        returned["factor"],
+        Value::Text("inf".to_string()),
+        "read as the text it is"
+    );
+    let storage = redes_core::api::MemoryStorage::new();
+    redes_core::api::guardar_en(&storage, &back, std::path::Path::new("p.redes"))
+        .expect("nothing non-finite came in: the project saves");
+}

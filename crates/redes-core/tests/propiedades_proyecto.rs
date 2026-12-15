@@ -561,3 +561,47 @@ proptest! {
         prop_assert!(storage.paths().is_empty(), "a refused save wrote {:?}", storage.paths());
     }
 }
+
+/// Audit DAT-03 and `fabrica-configurar-r0-DAT-01`: the save also refuses a non-finite number in
+/// what the live objects do not show, a deleted object or a remark's location, which serde would
+/// write as `null` and the `.redes` would no longer open.
+#[test]
+fn a_non_finite_number_in_a_deleted_object_or_a_remark_is_not_saved() {
+    let refused = |p: &Project, what: &str| {
+        let storage = MemoryStorage::new();
+        let Err(e) = guardar_en(&storage, p, Path::new("proyecto.redes")) else {
+            panic!("{what}: a NaN was saved");
+        };
+        assert_eq!(e.code(), ErrorCode::NonFiniteValue, "{what}: {e}");
+        assert!(
+            storage.paths().is_empty(),
+            "{what}: wrote {:?}",
+            storage.paths()
+        );
+    };
+
+    let mut p = demo();
+    p.nodes[0].deleted = true;
+    p.nodes[0].z_rim = f64::NAN;
+    refused(&p, "deleted node");
+
+    let mut p = demo();
+    p.links[0].deleted = true;
+    if let Some(v) = p.links[0].path.last_mut() {
+        v.z = f64::INFINITY;
+    }
+    refused(&p, "deleted link");
+
+    let mut p = demo();
+    let codigo = p.nodes[0].code.clone();
+    aplicar(
+        &mut p,
+        Comando::Observar {
+            codigo,
+            texto: "revisar".to_string(),
+            ubicacion: Some(P3::new(f64::NAN, 9_796_000.0, 2_500.0)),
+        },
+    )
+    .expect("the remark is taken");
+    refused(&p, "remark location");
+}

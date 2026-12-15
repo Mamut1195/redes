@@ -8501,6 +8501,24 @@ $mutaciones = @(
         Prueba = "a_joint_without_drilling_asks_the_plan_for_it"
         Que = "nombrar otro dato que el taladrado cuando la unión no lo declara (F24-25b)"
     }
+    @{
+        Nombre = "guardar-no-finito-fuera-de-lo-vivo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'fn serialize_f64\(self, v: f64\) -> Done \{\s*finite\(v\)'
+        Reemplazo = 'fn serialize_f64(self, v: f64) -> Done { let _ = v; Ok(())'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_non_finite_number_in_a_deleted_object_or_a_remark_is_not_saved"
+        Que = "dejar que un NaN de un objeto borrado o de una observación llegue al .redes como null (auditoria DAT-03)"
+    }
+    @{
+        Nombre = "dxf-atributo-infinito-como-numero"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'v\.parse::<f64>\(\)\.ok\(\)\.filter\(\|n\| n\.is_finite\(\)\)'
+        Reemplazo = 'v.parse::<f64>().ok()'
+        Destino = "ingesta"
+        Prueba = "a_non_finite_number_in_an_own_dxf_does_not_enter_the_project"
+        Que = "leer factor=inf de un DXF propio como número no finito (auditoria DAT-03)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

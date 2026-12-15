@@ -168,7 +168,237 @@ pub fn validar_finito(p: &Project) -> Result<(), RedesError> {
             fin(q.z, "cota del terreno", &t.name)?;
         }
     }
-    Ok(())
+    // Everything else the `.redes` writes (deleted objects, remarks, bounding boxes, journal...):
+    // the fields above only give the object's code in the message (audit DAT-03).
+    match non_finite::first_in(p) {
+        Some((path, v)) => Err(redes_err!(NonFiniteValue, "{path} ({v})")),
+        None => Ok(()),
+    }
+}
+
+/// Finds the first non-finite `f64`/`f32` that serde would write as `null`, walking the value
+/// through its own `Serialize` and writing nothing: the check covers every serialized field,
+/// present and future, with its path (`nodes[3].z_rim`).
+mod non_finite {
+    use serde::ser::{self, Serialize};
+
+    pub(super) fn first_in<T: Serialize>(value: &T) -> Option<(String, f64)> {
+        let mut finder = Finder::default();
+        match value.serialize(&mut finder) {
+            Err(Found::NonFinite(v)) => {
+                let path = finder.path.concat();
+                Some((path.trim_start_matches('.').to_string(), v))
+            }
+            _ => None,
+        }
+    }
+
+    #[derive(Default)]
+    struct Finder {
+        path: Vec<String>,
+    }
+
+    #[derive(Debug)]
+    enum Found {
+        NonFinite(f64),
+        /// A serializer error of the value itself: the real save reports it.
+        Other,
+    }
+
+    impl std::fmt::Display for Found {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "{self:?}")
+        }
+    }
+    impl std::error::Error for Found {}
+    impl ser::Error for Found {
+        fn custom<M: std::fmt::Display>(_: M) -> Self {
+            Found::Other
+        }
+    }
+
+    type Done = Result<(), Found>;
+
+    fn finite(v: f64) -> Done {
+        if v.is_finite() {
+            Ok(())
+        } else {
+            Err(Found::NonFinite(v))
+        }
+    }
+
+    impl Finder {
+        /// Serializes `value` under the path step `step`; the step stays when a number is found.
+        fn under<T: Serialize + ?Sized>(&mut self, step: String, value: &T) -> Done {
+            self.path.push(step);
+            value.serialize(&mut *self)?;
+            self.path.pop();
+            Ok(())
+        }
+    }
+
+    macro_rules! ignore {
+        ($($name:ident: $t:ty),*) => {
+            $(fn $name(self, _: $t) -> Done { Ok(()) })*
+        };
+    }
+
+    impl<'a> ser::Serializer for &'a mut Finder {
+        type Ok = ();
+        type Error = Found;
+        type SerializeSeq = Seq<'a>;
+        type SerializeTuple = Seq<'a>;
+        type SerializeTupleStruct = Seq<'a>;
+        type SerializeTupleVariant = Seq<'a>;
+        type SerializeMap = Map<'a>;
+        type SerializeStruct = &'a mut Finder;
+        type SerializeStructVariant = &'a mut Finder;
+
+        ignore!(serialize_bool: bool, serialize_i8: i8, serialize_i16: i16, serialize_i32: i32,
+            serialize_i64: i64, serialize_u8: u8, serialize_u16: u16, serialize_u32: u32,
+            serialize_u64: u64, serialize_char: char, serialize_str: &str, serialize_bytes: &[u8]);
+
+        fn serialize_f32(self, v: f32) -> Done {
+            finite(f64::from(v))
+        }
+        fn serialize_f64(self, v: f64) -> Done {
+            finite(v)
+        }
+        fn serialize_none(self) -> Done {
+            Ok(())
+        }
+        fn serialize_some<T: Serialize + ?Sized>(self, v: &T) -> Done {
+            v.serialize(self)
+        }
+        fn serialize_unit(self) -> Done {
+            Ok(())
+        }
+        fn serialize_unit_struct(self, _: &'static str) -> Done {
+            Ok(())
+        }
+        fn serialize_unit_variant(self, _: &'static str, _: u32, _: &'static str) -> Done {
+            Ok(())
+        }
+        fn serialize_newtype_struct<T: Serialize + ?Sized>(self, _: &'static str, v: &T) -> Done {
+            v.serialize(self)
+        }
+        fn serialize_newtype_variant<T: Serialize + ?Sized>(
+            self,
+            _: &'static str,
+            _: u32,
+            variant: &'static str,
+            v: &T,
+        ) -> Done {
+            self.under(format!(".{variant}"), v)
+        }
+        fn serialize_seq(self, _: Option<usize>) -> Result<Seq<'a>, Found> {
+            Ok(Seq::over(self))
+        }
+        fn serialize_tuple(self, _: usize) -> Result<Seq<'a>, Found> {
+            Ok(Seq::over(self))
+        }
+        fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Seq<'a>, Found> {
+            Ok(Seq::over(self))
+        }
+        fn serialize_tuple_variant(
+            self,
+            _: &'static str,
+            _: u32,
+            _: &'static str,
+            _: usize,
+        ) -> Result<Seq<'a>, Found> {
+            Ok(Seq::over(self))
+        }
+        fn serialize_map(self, _: Option<usize>) -> Result<Map<'a>, Found> {
+            let key = String::new();
+            Ok(Map { finder: self, key })
+        }
+        fn serialize_struct(self, _: &'static str, _: usize) -> Result<Self, Found> {
+            Ok(self)
+        }
+        fn serialize_struct_variant(
+            self,
+            _: &'static str,
+            _: u32,
+            _: &'static str,
+            _: usize,
+        ) -> Result<Self, Found> {
+            Ok(self)
+        }
+    }
+
+    struct Seq<'a> {
+        finder: &'a mut Finder,
+        at: usize,
+    }
+
+    impl<'a> Seq<'a> {
+        fn over(finder: &'a mut Finder) -> Self {
+            Seq { finder, at: 0 }
+        }
+        fn element<T: Serialize + ?Sized>(&mut self, v: &T) -> Done {
+            self.at += 1;
+            self.finder.under(format!("[{}]", self.at - 1), v)
+        }
+    }
+
+    macro_rules! seq_like {
+        ($($tr:ident :: $method:ident),*) => {$(
+            impl ser::$tr for Seq<'_> {
+                type Ok = ();
+                type Error = Found;
+                fn $method<T: Serialize + ?Sized>(&mut self, v: &T) -> Done {
+                    self.element(v)
+                }
+                fn end(self) -> Done {
+                    Ok(())
+                }
+            }
+        )*};
+    }
+    seq_like!(
+        SerializeSeq::serialize_element,
+        SerializeTuple::serialize_element,
+        SerializeTupleStruct::serialize_field,
+        SerializeTupleVariant::serialize_field
+    );
+
+    struct Map<'a> {
+        finder: &'a mut Finder,
+        key: String,
+    }
+
+    impl ser::SerializeMap for Map<'_> {
+        type Ok = ();
+        type Error = Found;
+        fn serialize_key<T: Serialize + ?Sized>(&mut self, k: &T) -> Done {
+            self.key = serde_json::to_string(k).unwrap_or_default();
+            k.serialize(&mut *self.finder)
+        }
+        fn serialize_value<T: Serialize + ?Sized>(&mut self, v: &T) -> Done {
+            let step = format!("[{}]", self.key);
+            self.finder.under(step, v)
+        }
+        fn end(self) -> Done {
+            Ok(())
+        }
+    }
+
+    macro_rules! struct_like {
+        ($($tr:ident),*) => {$(
+            impl ser::$tr for &mut Finder {
+                type Ok = ();
+                type Error = Found;
+                fn serialize_field<T: Serialize + ?Sized>(&mut self, k: &'static str, v: &T) -> Done {
+                    self.under(format!(".{k}"), v)
+                }
+                fn end(self) -> Done {
+                    Ok(())
+                }
+            }
+        )*};
+    }
+    struct_like!(SerializeStruct, SerializeStructVariant);
 }
 
 /// Solo el campo `schema`: se mira cuando el proyecto no se pudo leer, para que un archivo de

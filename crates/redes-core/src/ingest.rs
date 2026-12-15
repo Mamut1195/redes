@@ -2222,8 +2222,8 @@ fn is_readable_object(text: &str) -> bool {
     match fields.first() {
         Some(&"N") => {
             fields.len() >= 10
-                && fields[5].parse::<f64>().is_ok()
-                && fields[6].parse::<f64>().is_ok()
+                && fields[5].parse::<f64>().is_ok_and(f64::is_finite)
+                && fields[6].parse::<f64>().is_ok_and(f64::is_finite)
         }
         Some(&"L") => fields.len() >= LINK_INFO_FIELDS,
         _ => false,
@@ -2561,7 +2561,10 @@ fn info_path(field: &str, incoming: &IncomingCrs) -> Vec<P3> {
     field
         .split(';')
         .filter_map(|v| {
-            let c: Vec<f64> = v.split(',').filter_map(|n| n.parse().ok()).collect();
+            let c: Vec<f64> = v
+                .split(',')
+                .filter_map(|n| n.parse().ok().filter(|n: &f64| n.is_finite()))
+                .collect();
             (c.len() == 3).then(|| {
                 let (x, y) = incoming.apply(c[0], c[1]);
                 P3::new(x, y, c[2])
@@ -2641,7 +2644,8 @@ fn parse_valor(v: &str) -> Value {
     if let Ok(i) = v.parse::<i64>() {
         return Value::Int(i);
     }
-    if let Ok(n) = v.parse::<f64>() {
+    // `inf` or `NaN` stays the text it is: serde would write the number as `null` (DAT-03).
+    if let Some(n) = v.parse::<f64>().ok().filter(|n| n.is_finite()) {
         return Value::Num(n);
     }
     match v {
