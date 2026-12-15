@@ -1077,6 +1077,56 @@ fn a_plan_with_the_official_valve_pins_it_and_the_project_opens_without_librarie
     assert_eq!(env["data"]["resumen"]["sin_cambios"], true, "{env}");
 }
 
+/// Audit DAT-05, DAT-14 on the real binary: `proyecto info` says in `copias_danadas` which pinned
+/// copy beside the project is changed or missing, and where; a sound copy says nothing.
+#[test]
+fn project_info_names_a_changed_or_missing_pinned_copy() {
+    let dir = scratch_dir("elemento-copia-danada");
+    publish_valve(&dir);
+    let plan = valve_plan(&dir, "plan.json", PINNED_VALVE);
+    new_project(&dir, "red.redes");
+    let args = ["-p", "red.redes", "importar", "plan", "--archivo", &plan];
+    assert_eq!(run_in_layers(&args, &dir).0, 0);
+    let model = saved(&dir.join("red.redes"))["elementos"][PINNED_VALVE]["modelo"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let info = || {
+        let (code, env) = run(&["-p", "red.redes", "proyecto", "info"], &dir);
+        assert_eq!(code, 0, "the project opens: {env}");
+        env["data"]["copias_danadas"]
+            .as_array()
+            .unwrap_or_else(|| panic!("no copias_danadas in {env}"))
+            .iter()
+            .map(|w| w.as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    assert!(info().is_empty(), "a sound copy is not damaged");
+
+    let copy = dir.join(&model);
+    let mut bytes = std::fs::read(&copy).unwrap();
+    *bytes.last_mut().unwrap() ^= 0xff;
+    std::fs::write(&copy, &bytes).unwrap();
+    let changed = info();
+    assert_eq!(changed.len(), 1, "{changed:?}");
+    assert!(
+        changed[0].contains(&model) && changed[0].contains("BLAKE3"),
+        "{changed:?}"
+    );
+
+    std::fs::remove_file(&copy).unwrap();
+    let missing = info();
+    assert_eq!(missing.len(), 1, "{missing:?}");
+    assert!(
+        missing[0].contains(&model) && missing[0].contains("falta"),
+        "{missing:?}"
+    );
+    assert!(
+        missing[0].contains("restaure la copia"),
+        "the hint mends it: {missing:?}"
+    );
+}
+
 #[test]
 fn a_missing_element_is_ok_with_its_warning_its_finding_and_a_line_without_data() {
     let dir = scratch_dir("elemento-inexistente");

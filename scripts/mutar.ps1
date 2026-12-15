@@ -8833,6 +8833,16 @@ $mutaciones = @(
         Prueba = "a_pinned_copy_with_other_bytes_opens_drawn_with_its_fallback"
         Que = "pedir reimportar el plan, que conserva el elemento fijado y no repara la copia (auditoria UX-13)"
     }
+    @{
+        Nombre = "cli-info-sin-copias-danadas"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '"copias_danadas": redes_core::api::biblioteca::damaged_copies\(p\),'
+        Reemplazo = '"copias_danadas": Vec::<&str>::new(),'
+        Prueba = "project_info_names_a_changed_or_missing_pinned_copy"
+        Paquete = "redes-cli"
+        Destino = "biblioteca_jerarquica"
+        Que = "callar en proyecto info (copias_danadas) la copia fijada cambiada o que falta (auditoria PRU-12)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red
