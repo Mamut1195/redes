@@ -2,7 +2,7 @@
 
 Rama de integración: `auditoria/p1` (tickets en serie en este checkout, sin worktrees: una compilación a la vez en esta máquina)
 Estación actual: construir
-Siguiente paso: construir (ticket 04) · lanza: agente · puerta pendiente: ninguna
+Siguiente paso: construir (ticket 05) · lanza: agente · puerta pendiente: ninguna
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -14,8 +14,8 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 |---|---|---|---|
 | 01 | construido | auditoria/p1 | fca4878 |
 | 02 | construido | auditoria/p1 | aa921be |
-| 03 | construido | auditoria/p1 | (este commit) |
-| 04 | listo | — | — |
+| 03 | construido | auditoria/p1 | d3ae26e |
+| 04 | construido | auditoria/p1 | (este commit) |
 | 05 | listo | — | — |
 
 ## Notas
@@ -63,3 +63,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   verde (la etapa 1e20 sigue fuera de grupo, ahora con aviso). Golden de `redes esquema`: solo la fila
   `W_IFC_ETAPA_ILEGIBLE`. Mutaciones etapa-* y esquema-sin-aviso-etapa: 6/6 detectadas. Sin prueba de mutación
   para el aviso en la exportación real: solo la detectaría CA-10, ignorada.
+- 04: los ejemplos de la skill ya traían cada `dato` completo, así que la parte de ejemplos de CA-12 pasaba sin
+  cambios; el rojo es la referencia del plan, que no decía la regla (evidencia/t04-rojo.txt). La prueba también
+  siembra un ejemplo incompleto y lo detecta, e importa en seco los planes enteros de la skill. Mutaciones
+  skill-sin-regla-del-dato y skill-ejemplo-sin-fuente: 2/2 detectadas.

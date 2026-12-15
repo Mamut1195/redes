@@ -503,3 +503,142 @@ fn ca_10_with_blender_the_unreadable_stages_are_exported_out_of_every_group() {
     );
     assert_eq!(back["etapas"], serde_json::json!({ "2": 1 }), "{back}");
 }
+
+/// Every incomplete `dato` (`valor` with a blank or missing `unidad` or `fuente`) inside `v`,
+/// as `<where>.<key>`.
+fn incomplete_data(v: &Value, at: &str, out: &mut Vec<String>) {
+    match v {
+        Value::Object(map) => {
+            if let Some(Value::Object(datos)) = map.get("datos") {
+                for (key, d) in datos {
+                    let blank = |field: &str| d[field].as_str().is_none_or(|s| s.trim().is_empty());
+                    if blank("unidad") || blank("fuente") {
+                        out.push(format!("{at}.datos.{key}"));
+                    }
+                }
+            }
+            for (key, child) in map {
+                incomplete_data(child, &format!("{at}.{key}"), out);
+            }
+        }
+        Value::Array(items) => {
+            for (i, child) in items.iter().enumerate() {
+                incomplete_data(child, &format!("{at}[{i}]"), out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The JSON blocks of a markdown text that are plans or bring `datos`.
+fn json_blocks_with_data(markdown: &str) -> Vec<Value> {
+    markdown
+        .split("```json")
+        .skip(1)
+        .filter_map(|rest| rest.split("```").next())
+        .filter(|block| block.contains("redes.plan/1") || block.contains("\"datos\""))
+        .map(|block| {
+            serde_json::from_str(block)
+                .unwrap_or_else(|e| panic!("a skill example does not parse ({e}): {block}"))
+        })
+        .collect()
+}
+
+#[test]
+fn ca_12_no_example_of_the_ingest_skill_brings_an_incomplete_dato_and_its_plans_import() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let skill = root.join("skills/redes-ingesta");
+    let reference = std::fs::read_to_string(skill.join("references/plan.md")).unwrap();
+    for says in [
+        "dato sin unidad o sin fuente (D146)",
+        "E_FMT_CAMPO",
+        "\"unidad\": \"-\"",
+    ] {
+        assert!(
+            reference.contains(says),
+            "the plan reference does not say {says:?}"
+        );
+    }
+    let mut examples: Vec<(String, Value)> = Vec::new();
+    let mut pending = vec![skill.clone()];
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+            } else if path.extension().is_some_and(|e| e == "md") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                let name = path.strip_prefix(&skill).unwrap().display().to_string();
+                for block in json_blocks_with_data(&text) {
+                    examples.push((name.clone(), block));
+                }
+            }
+        }
+    }
+    // The worked examples the skill cites (SKILL.md, «Ejemplos trabajados»).
+    for fixture in [
+        "swmm_si_cms",
+        "swmm_us_cfs",
+        "epanet_si_lps",
+        "epanet_us_gpm",
+    ] {
+        let path = root.join(format!(
+            "crates/redes-core/tests/fixtures/{fixture}.plan.json"
+        ));
+        let plan: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        examples.push((format!("{fixture}.plan.json"), plan));
+    }
+    assert!(
+        examples.iter().any(|(_, v)| v["schema"] == "redes.plan/1"),
+        "the skill shows at least one whole plan"
+    );
+
+    let mut faults = Vec::new();
+    for (name, example) in &examples {
+        incomplete_data(example, name, &mut faults);
+    }
+    assert!(
+        faults.is_empty(),
+        "examples with an incomplete dato: {faults:?}"
+    );
+
+    // The scan sees a seeded incomplete example.
+    let seeded = json_blocks_with_data(
+        "```json\n{ \"tipo\": \"nodo\", \"datos\": { \"caudal\": { \"valor\": 1.0, \"unidad\": \"L/s\", \"fuente\": \" \" } } }\n```",
+    );
+    let mut seeded_faults = Vec::new();
+    incomplete_data(&seeded[0], "sembrado", &mut seeded_faults);
+    assert_eq!(seeded_faults, ["sembrado.datos.caudal"]);
+
+    // The whole plans import in a dry run.
+    let dir = scratch_dir("contrato-dato-ca12");
+    for (i, (name, example)) in examples.iter().enumerate() {
+        if example["schema"] != "redes.plan/1" || !name.ends_with(".md") {
+            continue;
+        }
+        let project = format!("p{i}.redes");
+        let crs = example["proyecto"]["crs"].as_str().unwrap_or("EPSG:32717");
+        let (code, j) = run(
+            &[
+                "proyecto", "nuevo", "--nombre", "R", "--crs", crs, "--salida", &project,
+            ],
+            &dir,
+        );
+        assert_eq!(code, 0, "{j}");
+        let file = format!("plan{i}.json");
+        std::fs::write(dir.join(&file), example.to_string()).unwrap();
+        let (code, j) = run(
+            &[
+                "-p",
+                &project,
+                "--dry-run",
+                "importar",
+                "plan",
+                "--archivo",
+                &file,
+            ],
+            &dir,
+        );
+        assert_eq!(code, 0, "{name}: {j}");
+    }
+}

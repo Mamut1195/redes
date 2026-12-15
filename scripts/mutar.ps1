@@ -9134,6 +9134,26 @@ $mutaciones = @(
         Destino = "contrato_dato"
         Que = "no publicar W_IFC_ETAPA_ILEGIBLE en redes esquema (C3, CA-11, D146)"
     }
+    @{
+        Nombre = "skill-sin-regla-del-dato"
+        Archivo = "skills/redes-ingesta/references/plan.md"
+        Patron = 'dato sin unidad o sin fuente \(D146\)'
+        Reemplazo = 'dato incompleto'
+        Prueba = "ca_12_no_example_of_the_ingest_skill"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "borrar de la referencia del plan el mensaje del dato incompleto (C3, CA-12, D146)"
+    }
+    @{
+        Nombre = "skill-ejemplo-sin-fuente"
+        Archivo = "skills/redes-ingesta/references/plan.md"
+        Patron = '"unidad": "m", "fuente": "SWMM \(cedros\.inp\)" \} \} \},'
+        Reemplazo = '"unidad": "m", "fuente": " " } } },'
+        Prueba = "ca_12_no_example_of_the_ingest_skill"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "un ejemplo de la skill con un dato sin fuente (C3, CA-12, D146)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red
