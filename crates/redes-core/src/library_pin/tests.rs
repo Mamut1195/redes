@@ -314,3 +314,38 @@ fn the_save_writes_the_copies_and_the_project_opens_and_saves_elsewhere_without_
         );
     }
 }
+
+/// CA-10 with pinned elements (D147): a save refused because the `.redes` moved on writes no
+/// element copy, not even into a folder that has none yet.
+#[test]
+fn ca10_a_refused_save_writes_no_element_copy() {
+    let (p, _) = import(layers(true), &plan(VALVE, json!({ "dn_mm": 150 })));
+    let storage = MemoryStorage::new();
+    let path = Path::new("obra/red.redes");
+    let mut newer = Project::new("Válvula", "EPSG:32717");
+    newer.revision = p.revision + 1;
+    crate::project_io::save_in(&storage, &newer, path).unwrap();
+    let before: Vec<(PathBuf, Vec<u8>)> = storage
+        .paths()
+        .into_iter()
+        .map(|q| {
+            let bytes = storage.get(&q).unwrap();
+            (q, bytes)
+        })
+        .collect();
+    let err = crate::project_io::save_if_unchanged(&storage, &p, path, p.revision).unwrap_err();
+    assert_eq!(
+        err.code(),
+        crate::error::ErrorCode::ProjectChangedOnDisk,
+        "{err}"
+    );
+    let after: Vec<(PathBuf, Vec<u8>)> = storage
+        .paths()
+        .into_iter()
+        .map(|q| {
+            let bytes = storage.get(&q).unwrap();
+            (q, bytes)
+        })
+        .collect();
+    assert_eq!(after, before);
+}

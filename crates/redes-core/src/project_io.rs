@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use crate::base::SCHEMA_VERSION;
 use crate::model::Project;
-use crate::storage::{DiskStorage, Storage};
+use crate::storage::{DiskStorage, Storage, StorageLock};
 
 pub const EXT: &str = "redes";
 
@@ -54,6 +54,135 @@ pub fn save_in(storage: &dyn Storage, p: &Project, path: &Path) -> Result<(), Re
     let photo = p.ortofoto.as_ref().map(|o| o.data.blake3.as_str());
     crate::ortho_file::remove_stale(storage, path, photo);
     Ok(())
+}
+
+/// A `.redes` held against the other writers while this value lives (D147): see [`hold`].
+#[derive(Debug)]
+pub struct ProjectHold {
+    _lock: StorageLock,
+    path: PathBuf,
+}
+
+impl ProjectHold {
+    /// The `.redes` held.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+/// Holds the `.redes` at `path` against the other writers (CLI commands, the app's save): waits
+/// while another holds it, and ends with `E_IO_BLOQUEADO` naming the lock file once one same
+/// holder has kept it 10 s. A holder that dies releases it.
+pub fn hold(storage: &dyn Storage, path: &Path) -> Result<ProjectHold, RedesError> {
+    Ok(ProjectHold {
+        _lock: storage.lock_project(path)?,
+        path: path.to_path_buf(),
+    })
+}
+
+/// Saves `p` into the `.redes` that `held` holds. With `opened`, the revision the project was
+/// opened at or last saved as, it first checks that the `.redes` on disk is still that revision
+/// and refuses with `E_PROJ_CAMBIO_EN_DISCO` otherwise, before any file is written: neither the
+/// `.redes` nor the terrain, orthophoto or element copies beside it. A `.redes` no longer there has
+/// no revision to protect and is written; one whose head is not a project's is refused with that
+/// error. `None` is a project just created: nothing to compare.
+pub fn save_held(
+    storage: &dyn Storage,
+    held: &ProjectHold,
+    p: &Project,
+    opened: Option<u64>,
+) -> Result<(), RedesError> {
+    if let Some(opened) = opened {
+        refuse_if_changed(storage, &held.path, opened)?;
+    }
+    save_in(storage, p, &held.path)
+}
+
+fn refuse_if_changed(storage: &dyn Storage, path: &Path, opened: u64) -> Result<(), RedesError> {
+    match revision_on_disk(storage, path)? {
+        Some(on_disk) if on_disk != opened => Err(redes_err!(
+            ProjectChangedOnDisk,
+            "{}: el .redes en disco está en la revisión {on_disk} y se abrió en la {opened}: otro \
+             proceso lo guardó después; no se escribió nada",
+            path.display()
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// [`hold`], [`save_held`] with `opened` and release: the app's save, which holds the `.redes`
+/// only while it writes.
+pub fn save_if_unchanged(
+    storage: &dyn Storage,
+    p: &Project,
+    path: &Path,
+    opened: u64,
+) -> Result<(), RedesError> {
+    let held = hold(storage, path)?;
+    save_held(storage, &held, p, Some(opened))
+}
+
+/// The revision of the `.redes` at `path`, `None` if there is none. Only its head is read, up to
+/// `revision`: the terrain, the objects and whatever follows are never parsed, so a project of
+/// any size answers at once. A head that is not a project's (loose text, another schema, no
+/// `revision`) is the error opening it would give.
+pub fn revision_on_disk(storage: &dyn Storage, path: &Path) -> Result<Option<u64>, RedesError> {
+    let file = match storage.open(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(RedesError::io_at(path, &e)),
+    };
+    let mut head = Head::default();
+    let mut reader = serde_json::Deserializer::from_reader(std::io::BufReader::new(file));
+    // The visitor stops once it has both fields, so the parser then complains about the rest it
+    // did not read: that complaint is no error of the head.
+    let read = serde::Deserializer::deserialize_map(&mut reader, HeadVisitor(&mut head));
+    match (head.schema, head.revision) {
+        (Some(schema), Some(revision)) => {
+            validar_esquema(&schema)?;
+            Ok(Some(revision))
+        }
+        (schema, _) => {
+            validar_esquema(&schema.unwrap_or_default())?;
+            Err(match read {
+                Err(e) => redes_err!(FormatParse, "{}: {e}", path.display()),
+                Ok(()) => redes_err!(FormatParse, "{}: falta `revision`", path.display()),
+            })
+        }
+    }
+}
+
+/// The two fields of a `.redes` that [`revision_on_disk`] reads.
+#[derive(Default)]
+struct Head {
+    schema: Option<String>,
+    revision: Option<u64>,
+}
+
+struct HeadVisitor<'a>(&'a mut Head);
+
+impl<'de> serde::de::Visitor<'de> for HeadVisitor<'_> {
+    type Value = ();
+
+    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("un proyecto (objeto JSON con `schema` y `revision`)")
+    }
+
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
+        while let Some(key) = map.next_key::<String>()? {
+            match key.as_str() {
+                "schema" => self.0.schema = Some(map.next_value()?),
+                "revision" => self.0.revision = Some(map.next_value()?),
+                _ => {
+                    map.next_value::<serde::de::IgnoredAny>()?;
+                }
+            }
+            if self.0.schema.is_some() && self.0.revision.is_some() {
+                return Ok(());
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Writes the copy of every pinned library element beside the project (F25-05, docs/28 §6.3): the
@@ -1030,5 +1159,168 @@ mod tests {
         assert_eq!(load(&path).unwrap().terrain_look, Some(look));
         assert_eq!(load(&path).unwrap().effective_terrain_look(), look);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// One writer per `.redes` (D147, change C4): the held save and the revision on disk.
+#[cfg(test)]
+mod hold_tests {
+    use super::{hold, revision_on_disk, save_held, save_if_unchanged, save_in};
+    use crate::error::ErrorCode;
+    use crate::model::Project;
+    use crate::storage::{MemoryStorage, Storage};
+    use std::collections::BTreeMap;
+    use std::path::{Path, PathBuf};
+
+    const PATH: &str = "obra/cadena.redes";
+
+    fn everything(storage: &MemoryStorage) -> BTreeMap<PathBuf, Vec<u8>> {
+        storage
+            .paths()
+            .into_iter()
+            .map(|p| {
+                let bytes = storage.get(&p).unwrap();
+                (p, bytes)
+            })
+            .collect()
+    }
+
+    /// The chain with its terrain and an orthophoto whose tiles are still in memory.
+    fn with_surface_and_photo() -> Project {
+        let mut png = Vec::new();
+        image::RgbaImage::from_pixel(4, 4, image::Rgba([10, 20, 30, 255]))
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        let fuentes = crate::sources::FuentesMemoria::new()
+            .con("foto.png", png)
+            .con("foto.pgw", "1\n0\n0\n-1\n500000.5\n9800000.5\n");
+        let mut p = crate::demo_cadena::cadena().unwrap();
+        let request = crate::orthophoto::OrthoRequest {
+            image: PathBuf::from("foto.png"),
+            world: None,
+            crs: crate::base::SourceCrs {
+                crs: Some(p.crs.clone()),
+                ..Default::default()
+            },
+            note: None,
+        };
+        crate::orthophoto::import_orthophoto(&mut p, &fuentes, &request).unwrap();
+        p
+    }
+
+    /// CA-10: a project opened at N, saved at N+1 by another writer; saving the first with base N
+    /// is refused and memory stays as it was, byte for byte, sidecars included.
+    #[test]
+    fn ca10_a_save_over_a_newer_revision_is_refused_and_writes_nothing() {
+        let storage = MemoryStorage::new();
+        let path = Path::new(PATH);
+        let opened = with_surface_and_photo();
+        save_in(&storage, &opened, path).unwrap();
+        let mut other = opened.clone();
+        other.revision += 1;
+        other.name = "guardado por otro".into();
+        save_in(&storage, &other, path).unwrap();
+        let before = everything(&storage);
+
+        let mut mine = opened.clone();
+        mine.revision += 1;
+        mine.terrain.as_mut().unwrap().points[0].z += 1.0;
+        let held = hold(&storage, path).unwrap();
+        let err = save_held(&storage, &held, &mine, Some(opened.revision)).unwrap_err();
+        assert_eq!(err.code(), ErrorCode::ProjectChangedOnDisk, "{err}");
+        let message = err.to_string();
+        assert!(
+            message.contains(&format!("revisión {}", other.revision))
+                && message.contains(&format!("la {}", opened.revision))
+                && message.contains("no se escribió nada"),
+            "{message}"
+        );
+        assert_eq!(everything(&storage), before, "nothing written nor removed");
+    }
+
+    /// CA-05 in the core: the base is the revision on disk, so a save on it goes in.
+    #[test]
+    fn a_save_on_the_revision_on_disk_goes_in() {
+        let storage = MemoryStorage::new();
+        let path = Path::new(PATH);
+        let mut p = crate::demo_cadena::cadena().unwrap();
+        save_in(&storage, &p, path).unwrap();
+        let base = p.revision;
+        p.revision += 1;
+        save_if_unchanged(&storage, &p, path, base).unwrap();
+        assert_eq!(revision_on_disk(&storage, path).unwrap(), Some(base + 1));
+    }
+
+    /// A `.redes` no longer there has no revision to protect: it is written.
+    #[test]
+    fn a_missing_redes_is_written() {
+        let storage = MemoryStorage::new();
+        let path = Path::new(PATH);
+        let p = crate::demo_cadena::cadena().unwrap();
+        assert_eq!(revision_on_disk(&storage, path).unwrap(), None);
+        save_if_unchanged(&storage, &p, path, 7).unwrap();
+        assert_eq!(revision_on_disk(&storage, path).unwrap(), Some(p.revision));
+    }
+
+    /// CA-06 in the core: a head that is not a project's refuses the save with that error, and
+    /// nothing is written.
+    #[test]
+    fn a_head_that_is_not_a_project_refuses_the_save() {
+        let p = crate::demo_cadena::cadena().unwrap();
+        for (text, code) in [
+            ("esto no es un proyecto", ErrorCode::ProjectSchema),
+            (
+                "{\"schema\": \"redes.project/1\", \"revision\": 3}",
+                ErrorCode::ProjectSchema,
+            ),
+            ("{\"schema\": \"redes.project/10\"}", ErrorCode::FormatParse),
+            ("{\"revision\": 3}", ErrorCode::ProjectSchema),
+        ] {
+            let text = text.replace(
+                "redes.project/10",
+                &format!("redes.project/{}", crate::base::SCHEMA_VERSION),
+            );
+            let storage = MemoryStorage::new().with(PATH, text.clone());
+            let err = save_if_unchanged(&storage, &p, Path::new(PATH), p.revision).unwrap_err();
+            assert_eq!(err.code(), code, "{text}: {err}");
+            assert_eq!(storage.paths(), vec![PathBuf::from(PATH)], "{text}");
+            assert_eq!(storage.get(Path::new(PATH)).unwrap(), text.as_bytes());
+        }
+    }
+
+    /// REN: the revision comes from the head alone; a body cut right after it still answers.
+    #[test]
+    fn the_revision_is_read_from_the_head_without_the_body() {
+        let storage = MemoryStorage::new();
+        let mut p = crate::demo_cadena::cadena().unwrap();
+        p.revision = 41;
+        save_in(&storage, &p, Path::new(PATH)).unwrap();
+        let text = String::from_utf8(storage.get(Path::new(PATH)).unwrap()).unwrap();
+        let cut = text.find("\"revision\": 41,").unwrap() + "\"revision\": 41,".len();
+        let head = &text[..cut];
+        for rest in [" \"estado\": [[[", " \"estado\": 0, \"revision\": 99}"] {
+            let storage = MemoryStorage::new().with(PATH, format!("{head}{rest}"));
+            assert_eq!(
+                revision_on_disk(&storage, Path::new(PATH)).unwrap(),
+                Some(41),
+                "nothing after `revision` is read: {rest}"
+            );
+        }
+    }
+
+    /// Memory simulates the lock: a second hold of a held project fails at once, and the
+    /// project is free again once the first is dropped.
+    #[test]
+    fn memory_holds_a_project_once_at_a_time() {
+        let storage = MemoryStorage::new();
+        let path = Path::new(PATH);
+        let first = hold(&storage, path).unwrap();
+        assert_eq!(first.path(), path);
+        let err = hold(&storage, path).unwrap_err();
+        assert_eq!(err.code(), ErrorCode::IoLocked, "{err}");
+        assert!(hold(&storage, Path::new("otra.redes")).is_ok());
+        drop(first);
+        assert!(hold(&storage, path).is_ok());
+        assert!(storage.lock_project(path).is_ok());
     }
 }

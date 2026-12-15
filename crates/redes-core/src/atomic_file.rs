@@ -152,11 +152,12 @@ impl HolderWatch {
     }
 
     /// Reads the lock's token: another one, or none because it was just released, starts the
-    /// count again; an unreadable one (being deleted) changes nothing.
+    /// count again; an unreadable one (being deleted) changes nothing, and neither does a token
+    /// that stays missing, so a holder that never wrote one still times out.
     fn same_since(&mut self, lock: &Path) -> Duration {
         match fs::read_to_string(lock) {
             Ok(token) if self.seen.as_ref() != Some(&token) => self.restart(Some(token)),
-            Err(e) if e.kind() == ErrorKind::NotFound => self.restart(None),
+            Err(e) if e.kind() == ErrorKind::NotFound && self.seen.is_some() => self.restart(None),
             _ => {}
         }
         self.since.elapsed()
@@ -178,6 +179,79 @@ fn is_held(e: &std::io::Error) -> bool {
 impl Drop for FileLock {
     fn drop(&mut self) {
         let _ = fs::remove_file(&self.path);
+    }
+}
+
+/// Exclusive hold on a `.redes` against the other writers, by the operating system's lock on
+/// `<file>.cerrojo` (D147): the system releases it when its process dies, so a dead holder never
+/// blocks (unlike [`FileLock`]), and two live ones never both take it over. The locked file stays
+/// empty and is never removed, since removing it would let a third process lock a new file while
+/// another waits on the old one. Windows keeps a locked file from being read, so the holder's
+/// token goes in `<file>.cerrojo-dueno`, written on taking and removed on release, for the
+/// waiters to tell a lock that changes hands from one stuck with the same holder.
+#[derive(Debug)]
+pub struct ProcessLock {
+    file: File,
+    owner: PathBuf,
+}
+
+impl ProcessLock {
+    /// The locked file of `target` and the file that names its holder; both from the path alone.
+    pub fn paths_for(target: &Path) -> (PathBuf, PathBuf) {
+        let with = |suffix: &str| {
+            let mut name = target.as_os_str().to_owned();
+            name.push(suffix);
+            PathBuf::from(name)
+        };
+        (with(".cerrojo"), with(".cerrojo-dueno"))
+    }
+
+    /// Takes the lock of `target`, waiting while others hold it, and giving up once one same hold
+    /// has kept it `timeout`.
+    pub fn acquire(target: &Path, timeout: Duration) -> Result<ProcessLock, RedesError> {
+        let (path, owner) = Self::paths_for(target);
+        if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+            fs::create_dir_all(dir).map_err(|e| RedesError::io_at(dir, &e))?;
+        }
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path)
+            .map_err(|e| RedesError::io_at(&path, &e))?;
+        let mut holder = HolderWatch::new();
+        loop {
+            match file.try_lock() {
+                Ok(()) => {
+                    let _ = fs::write(&owner, hold_token());
+                    return Ok(ProcessLock { file, owner });
+                }
+                Err(std::fs::TryLockError::WouldBlock) if holder.same_since(&owner) < timeout => {
+                    std::thread::sleep(RETRY_EVERY);
+                }
+                Err(std::fs::TryLockError::WouldBlock) => {
+                    return Err(redes_err!(
+                        IoLocked,
+                        "{} lo tiene el mismo dueño desde hace {} s: otra orden de `redes` o la \
+                         app al guardar trabaja con {}; espere a que termine y vuelva a correr la \
+                         orden",
+                        path.display(),
+                        timeout.as_secs(),
+                        target.display()
+                    ));
+                }
+                Err(std::fs::TryLockError::Error(e)) => return Err(RedesError::io_at(&path, &e)),
+            }
+        }
+    }
+}
+
+impl Drop for ProcessLock {
+    /// The token goes first: once unlocked, the next holder writes its own and must keep it.
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.owner);
+        let _ = self.file.unlock();
     }
 }
 
@@ -291,6 +365,144 @@ mod tests {
             assert_eq!(FileLock::owner_of(t), Some(std::process::id()), "{t}");
         }
         assert_eq!(FileLock::owner_of(""), None);
+    }
+
+    /// What a child process does with the project lock in the tests below: this same test binary
+    /// run again with only this test and `REDES_CERROJO_HIJO` naming the target. Without it, the
+    /// test does nothing.
+    #[test]
+    fn process_lock_child() {
+        let Ok(target) = std::env::var("REDES_CERROJO_HIJO") else {
+            return;
+        };
+        let target = PathBuf::from(target);
+        if std::env::var("REDES_CERROJO_MODO").as_deref() == Ok("competir") {
+            let inside = target.with_extension("dentro");
+            for _ in 0..40 {
+                let _held = ProcessLock::acquire(&target, LOCK_TIMEOUT).unwrap();
+                if OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&inside)
+                    .is_err()
+                {
+                    std::process::exit(3);
+                }
+                std::thread::sleep(Duration::from_millis(2));
+                fs::remove_file(&inside).unwrap();
+            }
+            return;
+        }
+        let _held = ProcessLock::acquire(&target, LOCK_TIMEOUT).unwrap();
+        println!("tomado");
+        std::io::stdout().flush().unwrap();
+        std::thread::sleep(Duration::from_secs(60));
+    }
+
+    fn child(target: &Path, mode: &str) -> std::process::Child {
+        std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "atomic_file::tests::process_lock_child",
+                "--exact",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env("REDES_CERROJO_HIJO", target)
+            .env("REDES_CERROJO_MODO", mode)
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap()
+    }
+
+    /// Waits until the child says it holds the lock.
+    fn wait_until_held(child: &mut std::process::Child) {
+        use std::io::BufRead;
+        let out = child.stdout.take().unwrap();
+        for line in std::io::BufReader::new(out).lines() {
+            if line.unwrap().ends_with("tomado") {
+                return;
+            }
+        }
+        panic!("the child ended without taking the lock");
+    }
+
+    /// The premise of D147 (abuse test): the operating system releases the lock of a process
+    /// that dies holding it, so the next one takes it at once; while it lives, it holds.
+    #[test]
+    fn a_process_that_dies_holding_the_project_lock_does_not_block() {
+        let dir = scratch_dir("cerrojo-muerto");
+        let target = dir.join("red.redes");
+        let mut holder = child(&target, "retener");
+        wait_until_held(&mut holder);
+        let err = ProcessLock::acquire(&target, Duration::from_millis(150)).unwrap_err();
+        assert_eq!(err.code(), crate::error::ErrorCode::IoLocked, "{err}");
+        assert!(err.to_string().contains("red.redes.cerrojo"), "{err}");
+        holder.kill().unwrap();
+        holder.wait().unwrap();
+        let start = Instant::now();
+        let taken = ProcessLock::acquire(&target, Duration::from_millis(150));
+        assert!(taken.is_ok(), "{taken:?}");
+        assert!(start.elapsed() < Duration::from_secs(1));
+    }
+
+    /// Two processes that take the lock in turns never hold it at once.
+    #[test]
+    fn two_processes_never_hold_the_project_lock_together() {
+        let dir = scratch_dir("cerrojo-dos");
+        let target = dir.join("red.redes");
+        let mut a = child(&target, "competir");
+        let mut b = child(&target, "competir");
+        assert!(a.wait().unwrap().success(), "both inside at once");
+        assert!(b.wait().unwrap().success(), "both inside at once");
+    }
+
+    /// Eight short holds in a row are waited on past the timeout: the lock keeps changing hands.
+    #[test]
+    fn a_chain_of_short_project_holds_does_not_time_out() {
+        let dir = scratch_dir("cerrojo-cadena");
+        let target = dir.join("red.redes");
+        let timeout = Duration::from_millis(250);
+        std::thread::scope(|s| {
+            let first = ProcessLock::acquire(&target, timeout).unwrap();
+            let waiters: Vec<_> = (0..8)
+                .map(|_| {
+                    s.spawn(|| {
+                        let held = ProcessLock::acquire(&target, timeout)?;
+                        std::thread::sleep(Duration::from_millis(80));
+                        drop(held);
+                        Ok::<(), RedesError>(())
+                    })
+                })
+                .collect();
+            std::thread::sleep(Duration::from_millis(80));
+            drop(first);
+            for w in waiters {
+                let done = w.join().unwrap();
+                assert!(done.is_ok(), "{done:?}");
+            }
+        });
+    }
+
+    /// One same holder past the timeout: `E_IO_BLOQUEADO` naming the lock file; the token file
+    /// names only the process (D2) and goes on release, the empty locked file stays.
+    #[test]
+    fn the_same_project_holder_past_the_timeout_is_given_up_on() {
+        let dir = scratch_dir("cerrojo-mismo");
+        let target = dir.join("red.redes");
+        let held = ProcessLock::acquire(&target, LOCK_TIMEOUT).unwrap();
+        let (locked, owner) = ProcessLock::paths_for(&target);
+        assert_eq!(locked, dir.join("red.redes.cerrojo"));
+        let token = fs::read_to_string(&owner).unwrap();
+        assert_eq!(FileLock::owner_of(&token), Some(std::process::id()));
+        let start = Instant::now();
+        let err = ProcessLock::acquire(&target, Duration::from_millis(200)).unwrap_err();
+        assert!(start.elapsed() >= Duration::from_millis(200));
+        assert_eq!(err.code(), crate::error::ErrorCode::IoLocked, "{err}");
+        assert!(err.to_string().contains("red.redes.cerrojo"), "{err}");
+        drop(held);
+        assert!(!owner.exists());
+        assert_eq!(fs::read(&locked).unwrap(), b"");
+        ProcessLock::acquire(&target, Duration::from_millis(50)).unwrap();
     }
 
     #[test]

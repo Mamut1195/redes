@@ -8843,6 +8843,54 @@ $mutaciones = @(
         Destino = "biblioteca_jerarquica"
         Que = "callar en proyecto info (copias_danadas) la copia fijada cambiada o que falta (auditoria PRU-12)"
     }
+    @{
+        Nombre = "guardar-revision-sin-comparar"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'Some\(on_disk\) if on_disk != opened => Err\(redes_err!\('
+        Reemplazo = 'Some(on_disk) if false && on_disk != opened => Err(redes_err!('
+        Prueba = "ca10_a_save_over_a_newer_revision_is_refused_and_writes_nothing"
+        Que = "guardar sobre un .redes que otro proceso guardo despues de abrirlo (C4, CA-10)"
+    }
+    @{
+        Nombre = "guardar-ausente-rechaza"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'Err\(e\) if e\.kind\(\) == std::io::ErrorKind::NotFound => return Ok\(None\),'
+        Reemplazo = 'Err(e) if false && e.kind() == std::io::ErrorKind::NotFound => return Ok(None),'
+        Prueba = "a_missing_redes_is_written"
+        Que = "no escribir un .redes que ya no existe en disco (C4, CA-06)"
+    }
+    @{
+        Nombre = "guardar-comprueba-despues"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = '(?s)    if let Some\(opened\) = opened \{\s*refuse_if_changed\(storage, &held\.path, opened\)\?;\s*\}\s*save_in\(storage, p, &held\.path\)\r?\n'
+        Reemplazo = "    save_in(storage, p, &held.path)?;`n    if let Some(opened) = opened {`n        refuse_if_changed(storage, &held.path, opened)?;`n    }`n    Ok(())`n"
+        Prueba = "ca10_a_save_over_a_newer_revision_is_refused_and_writes_nothing"
+        Que = "escribir el terreno y el .redes antes de comprobar la revision en disco (C4, CA-10)"
+    }
+    @{
+        Nombre = "cabecera-lee-todo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'if self\.0\.schema\.is_some\(\) && self\.0\.revision\.is_some\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "the_revision_is_read_from_the_head_without_the_body"
+        Que = "seguir leyendo el .redes despues de revision para saber la revision en disco (C4, REN)"
+    }
+    @{
+        Nombre = "memoria-sin-cerrojo-de-proyecto"
+        Archivo = "crates/redes-core/src/storage.rs"
+        Patron = 'if !held\.insert\(project\.to_path_buf\(\)\) \{'
+        Reemplazo = 'if false && !held.insert(project.to_path_buf()) {'
+        Prueba = "memory_holds_a_project_once_at_a_time"
+        Que = "dejar retener dos veces el mismo proyecto en memoria (C4)"
+    }
+    @{
+        Nombre = "cerrojo-proyecto-sin-bloqueo"
+        Archivo = "crates/redes-core/src/atomic_file.rs"
+        Patron = 'match file\.try_lock\(\) \{'
+        Reemplazo = 'match Ok::<(), std::fs::TryLockError>(()) {'
+        Prueba = "two_processes_never_hold_the_project_lock_together"
+        Que = "tomar el cerrojo del .redes sin el bloqueo del sistema: dos procesos lo tienen a la vez (C4, D147)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

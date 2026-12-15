@@ -39,6 +39,11 @@ expression: schema
         1
       ],
       [
+        "E_PROJ_CAMBIO_EN_DISCO",
+        "guardar: el .redes en disco ya no es la revisión que se abrió (otro proceso lo guardó después); no se escribió nada; el mensaje dice la revisión en disco y la abierta",
+        5
+      ],
+      [
         "E_STATE_NOT_FOUND",
         "el objeto no existe",
         4
@@ -155,7 +160,7 @@ expression: schema
       ],
       [
         "E_IO_BLOQUEADO",
-        "el mismo redes tiene bloqueado el biblioteca.json de la biblioteca compartida más de 10 s sin soltarlo (esperar mientras el cerrojo pasa de mano no cuenta; el mensaje nombra el .lock)",
+        "el mismo dueño retiene más de 10 s el cerrojo de un archivo que varios procesos escriben (esperar mientras el cerrojo pasa de mano no cuenta): el biblioteca.json de una biblioteca, cuyo mensaje nombra su .lock, o el cerrojo del .redes, que cada orden de redes retiene de abrir a guardar (salvo --dry-run) y la app mientras guarda, cuyo mensaje nombra su .cerrojo; una orden larga (hornear, exportar blender, una topografía grande) hace fallar así a otra sobre el mismo .redes: se espera a que termine y se vuelve a correr",
         7
       ],
       [

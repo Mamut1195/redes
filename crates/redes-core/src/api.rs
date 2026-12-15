@@ -31,7 +31,9 @@ pub use crate::model::{
     NO_DECLARED_HEIGHTS, Node, PipeDrawing, Project, SIN_DATO, journal_identity,
 };
 pub use crate::project_io::{
-    find_upwards, find_upwards_in, load as abrir, load_from as abrir_de, save as guardar,
+    ProjectHold as ProyectoRetenido, find_upwards, find_upwards_in, hold as retener_proyecto,
+    load as abrir, load_from as abrir_de, revision_on_disk as revision_en_disco, save as guardar,
+    save_held as guardar_retenido, save_if_unchanged as guardar_si_no_cambio,
     save_in as guardar_en, store_pyramid_cache,
 };
 pub use crate::redes_err;
