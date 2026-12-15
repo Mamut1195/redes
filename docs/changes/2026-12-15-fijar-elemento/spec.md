@@ -122,7 +122,8 @@ cambiarlo:
   que sin `--dry-run` con `guardado: false`, y ningún archivo del proyecto cambia.
 - CA-15 DADO el binario CUANDO se corre `redes esquema` ENTONCES publica el `op` `asignar_elemento` con
   sus campos y su descripción, no publica `asignar_modelo`, la lista de `op` tiene el mismo número de
-  entradas que antes del cambio, publica la orden `biblioteca fijar` y el aviso `W_ELEMENTO_ALTERADO`.
+  entradas que antes del cambio, publica la orden `biblioteca fijar` y el aviso `W_ELEMENTO_ALTERADO`, y las descripciones de
+  `E_BIB_REFERENCIA` y `E_BIB_VERSION_PUBLICADA` nombran `fijar` (puerta 2).
 - CA-16 DADO la app con un nodo seleccionado CUANDO se abre la sección «Elemento» ENTONCES: con capas,
   el selector lista los elementos de la familia del nodo con sus versiones y marca el actual; sin
   ninguna capa encendida, dice «No hay bibliotecas encendidas» con la pista de dónde se configuran;
@@ -256,6 +257,8 @@ Con D-2 (a) y D-3 (a):
   con la orden (CA-18).
 - `crates/redes-app/src/cli_equals_app.rs` — «selector de modelos igual a `biblioteca aplicar`» pasa a
   «selector Elemento igual a `biblioteca fijar`» (CA-02, CA-16).
+- `crates/redes-cli/tests/biblioteca_jerarquica.rs` — afirma `"redes.project/10"`: pasa a `/11` (CA-19; puerta 2).
+- `crates/redes-cli/tests/contrato.rs` — además, las pruebas de D10 que escriben `/10` pasan a `/11` (CA-19; puerta 2).
 - `scripts/mutar.ps1` — las mutaciones de la orden `biblioteca aplicar` y de la rama
   `asignar_modelo` de la sesión se retiran o pasan al código nuevo (CA-18).
 

@@ -1,8 +1,8 @@
 # Progreso: Cambiar el elemento o la versión de un nodo (F25-06)
 
-Rama de integración: por definir en `plan`
-Estación actual: plan (spec aprobada en la puerta 1 el 15/12: D-1, D-2 y D-3 con la opción (a))
-Siguiente paso: plan y tickets · lanza: agente · puerta pendiente: 2
+Rama de integración: `cambio/fijar-elemento`
+Estación actual: construir (puerta 2 aprobada el 15/12: desglose tal cual, dudas 1–5 sí, 6 no)
+Siguiente paso: ticket 01 · lanza: agente · puerta pendiente: ninguna hasta revisar
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -12,6 +12,14 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 
 | # | Estado | Rama | Commit |
 |---|---|---|---|
+| 01 | listo | — | — |
+| 02 | listo | — | — |
+| 03 | listo | — | — |
+| 04 | listo | — | — |
+| 05 | listo | — | — |
+| 06 | listo | — | — |
+| 07 | listo | — | — |
+| 08 | listo | — | — |
 
 ## Notas
 - D136 es la decisión de Jonnathan que exige AGENTS.md para el `op` nuevo.
@@ -34,3 +42,12 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Siguiente: puerta 1.
 
 - 15/12: puerta 1 aprobada (D-1 a, D-2 a, D-3 a). Pendiente fuera de alcance: reimportar no traslada el `elemento` fijado; necesita ticket propio de F25 antes de la v1.
+- 15/12, plan: `plan.md` y 8 tickets (expandir → migrar → contraer: el `op` nuevo convive con
+  `asignar_modelo` hasta el 06). Orden recomendado en serie 01→08; paralelo posible solo 03 ∥ 04 con
+  `target/` propio. Verificado: `documentos.py spec spec.md --tickets tickets/` → «documentos en
+  orden», salida 0. Seis dudas para la puerta 2 en `plan.md` (tests que la spec no lista por `/11`,
+  códigos de rechazo, alcance de `W_ELEMENTO_ALTERADO` con el índice, nodo sin elemento previo,
+  estado «sin elementos de la familia», `--sin-oficial` en lotes). Sin compilar.
+- Siguiente: puerta 2.
+- 15/12: puerta 2 aprobada. Construcción en serie en la rama `cambio/fijar-elemento` (sin worktrees: una compilación a la vez y el disco ya se llenó); cada implementador hace commit en la rama tras `check` en verde y el orquestador revisa su diff.
+- Ticket aparte de F25: que `aplicar --comandos` respete `--sin-oficial` (duda 6 de la puerta 2).
