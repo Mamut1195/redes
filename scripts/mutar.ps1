@@ -55,8 +55,12 @@ function Write-SourceText([string]$path, [string]$text, [bool]$bom) {
     [IO.File]::WriteAllBytes($path, [byte[]]$body)
 }
 
+# .NET and not Get-FileHash: launched from Git Bash, Windows PowerShell 5.1 may not load the module
+# that brings Get-FileHash, the hash came back empty and the restore check passed without checking.
 function Get-Sha256([string]$path) {
-    return (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($path))) }
+    finally { $sha.Dispose() }
 }
 
 # Los stderr de cargo no deben abortar el script.
