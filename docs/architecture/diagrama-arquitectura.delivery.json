@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "8dd4bee8-fe78-40a6-a2a0-48efc737cf94",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\Jonnathan\\Mamut system\\rune-alcantarillado-agua-potable\\.archify\\architecture-redes-20261214-arq\\candidate.json",
+  "output": "C:\\Users\\Jonnathan\\Mamut system\\rune-alcantarillado-agua-potable\\docs\\architecture\\diagrama-arquitectura.html",
+  "specification": {
+    "sha256": "bedb46758b768c565615f4c1a20c3c99ad239eed67dc4c60e09158398c4ee9d3",
+    "bytes": 16440
+  },
+  "artifact": {
+    "sha256": "0aa128be9f28458605a15ae189a61ff6e8ec575dd7c9590bd3f2ca6391fb109f",
+    "bytes": 1000516
+  }
+}
