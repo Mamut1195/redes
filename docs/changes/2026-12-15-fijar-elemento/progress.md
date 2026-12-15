@@ -74,3 +74,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   2. Aceptado `ok:false` con la pista «el .redes ya se guardó»: es la misma convención que la poda tras `biblioteca hornear` (C4, `hornear::prune`), ya revisada y aprobada. El siguiente guardado reintenta el borrado.
   3–4. De acuerdo; `revisar` mira el cambio de `Storage` y que un comando sin cambios no deje paso en el historial.
 - 15/12, ticket 04 construido: `redes biblioteca fijar` aplica `asignar_elemento` con las capas que arma `library_layers::library_roots` desde el entorno que lee la CLI; guarda en el único `save` de `run`, bajo el cerrojo, con las copias. `aplicar --comandos` ya aceptaba el `op` (ticket 02): sus pruebas CA-04 y CA-05 con el binario real pasaron sin tocar `aplicar.rs`. Un código repetido cuenta una vez (como decidió el 02), no se rechaza: ver Dudas del informe. El mensaje de un rechazo del elemento nombra los nodos pedidos (hasta cinco y «N más»). La mutación `cli-sin-cerrojo-hornea-y-poda` se reapuntó a la línea que ahora nombra también `Fijar` (misma intención).
+- 15/12, respuestas del orquestador a las dudas del ticket 04:
+  1. Código repetido (`--codigo VL-111 --codigo vl-111`): se acepta contarlo una vez, como decidió el ticket 02 (idempotente, una sola entrada); la línea SEG del ticket 04 queda superada por esa decisión. `revisar` lo verifica con `seg_a_code_asked_twice_is_one_node_journalled_once`.
+  2. CA-14: aceptado; `guardado:false` dice que fue un ensayo.
+  3–4. De acuerdo.
