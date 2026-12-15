@@ -8407,8 +8407,8 @@ $mutaciones = @(
     @{
         Nombre = "elemento-copia-al-guardar"
         Archivo = "crates/redes-core/src/project_io.rs"
-        Patron = 'Some\(from\) if from\.as_path\(\) != folder => storage'
-        Reemplazo = 'Some(from) if false => storage'
+        Patron = 'Some\(from\) if from\.as_path\(\) != folder => \{'
+        Reemplazo = 'Some(from) if false => {'
         Prueba = "library_pin::tests::the_save_writes_the_copies_and_the_project_opens_and_saves_elsewhere_without_layers"
         Que = "guardar en otra carpeta sin llevar las copias de los elementos (F25-05)"
     },
@@ -8726,8 +8726,8 @@ $mutaciones = @(
     @{
         Nombre = "abrir-copia-fijada-danada"
         Archivo = "crates/redes-core/src/project_io.rs"
-        Patron = '\.is_ok_and\(\|copy\| !is_pinned_copy\(&copy, file\)\)'
-        Reemplazo = '.is_ok_and(|_| false)'
+        Patron = 'Ok\(copy\) if is_pinned_copy\(&copy, file\) => return None,'
+        Reemplazo = 'Ok(copy) if is_pinned_copy(&copy, file) || true => return None,'
         Destino = "propiedades_proyecto"
         Prueba = "a_pinned_copy_with_other_bytes_opens_drawn_with_its_fallback"
         Que = "abrir un .redes cuya copia fijada tiene su tamaño y otros bytes sin avisarlo (auditoria DAT-05)"
