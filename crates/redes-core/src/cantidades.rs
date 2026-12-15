@@ -592,7 +592,10 @@ mod tests {
             .datos
             .insert(VOLUME_KEY.into(), datum(3.4, "m3", " "));
         let d = discrepancias(&p, Some(&biblioteca_con_volumen(1.2)), 10.0);
-        assert!(d.is_empty(), "a volume without source is not compared: {d:?}");
+        assert!(
+            d.is_empty(),
+            "a volume without source is not compared: {d:?}"
+        );
     }
 
     fn datum(valor: f64, unidad: &str, fuente: &str) -> Dato {
