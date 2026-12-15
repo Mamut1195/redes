@@ -36,6 +36,7 @@ mod piece_labels;
 mod profile_strip;
 mod profile_table;
 mod project_actions;
+mod rescue_window;
 mod review_view;
 mod ribbon;
 mod saving;
@@ -104,6 +105,10 @@ struct State {
     edits: u64,
     /// Writes the project on a worker thread (F15-09).
     saver: saving::Saver,
+    /// The rescue found beside the `.redes` on opening, waiting for the reviewer's choice (D148).
+    rescue_offer: Option<rescue_window::RescueOffer>,
+    /// After Recuperar: the save that leaves the window clean removes the rescue (D148).
+    remove_rescue_once_saved: bool,
     /// Último `dx/dy` aplicado del gesto (los de `Drag` son acumulados desde la pulsación).
     drag_last: [f32; 2],
     /// Modos de detalle: corte, explosión y foco.
@@ -270,8 +275,30 @@ impl State {
         State::open(project, path, error_carga)
     }
 
-    /// The window over `project`, read from `path` if it has one.
-    fn open(mut project: Project, path: Option<PathBuf>, error_carga: Option<String>) -> State {
+    /// The window over `project`, read from `path` if it has one, with the rescue found beside it
+    /// on offer (D148).
+    fn open(project: Project, path: Option<PathBuf>, error_carga: Option<String>) -> State {
+        let opened_at = project.revision;
+        let mut estado = State::open_window(project, path, error_carga);
+        if let Some(path) = estado.path.clone() {
+            let (offer, notice) = rescue_window::on_opening(&path, opened_at);
+            estado.rescue_offer = offer;
+            if let Some(notice) = notice {
+                estado.aviso = Some(match estado.aviso.take() {
+                    Some(before) => format!("{before} · {notice}"),
+                    None => notice,
+                });
+            }
+        }
+        estado
+    }
+
+    /// The window over `project`, without looking for a rescue.
+    fn open_window(
+        mut project: Project,
+        path: Option<PathBuf>,
+        error_carga: Option<String>,
+    ) -> State {
         // F15-08: the core reads no environment; D2 decides here whether the journal names anyone.
         project.set_journal_user(redes_core::api::journal_identity(|k| std::env::var(k).ok()));
         project.set_clock(system_clock());
@@ -322,6 +349,8 @@ impl State {
             dirty: false,
             edits: 0,
             saver: saving::Saver::opened_at(opened_at),
+            rescue_offer: None,
+            remove_rescue_once_saved: false,
             drag_last: [0.0, 0.0],
             opts: Opciones::default(),
             gpu3d: gpu_wanted,
@@ -425,6 +454,10 @@ impl State {
     /// live file on a thread and set `dirty = false` without waiting: a failed write left the
     /// window saying «guardado» and a reader could see 0 bytes.
     fn save(&mut self) {
+        if self.rescue_pending() {
+            self.aviso = Some(rescue_window::CHOOSE_FIRST.into());
+            return;
+        }
         let Some(path) = self.path.clone() else {
             self.aviso = Some(
                 "Este proyecto no tiene archivo: usa `redes proyecto nuevo --crs --salida`".into(),
@@ -462,10 +495,12 @@ impl State {
         } = finished;
         self.aviso = Some(match result {
             Ok(()) => {
+                let mut rescue = None;
                 if edit == self.edits {
                     self.dirty = false;
+                    rescue = self.remove_rescue_after_clean_save(&path);
                 }
-                format!("Guardado {}", path.display())
+                format!("Guardado {}{}", path.display(), rescue.unwrap_or_default())
             }
             // Told by its code, never by its message (D147): the window keeps its changes.
             Err(e) if e.code() == api::ErrorCode::ProjectChangedOnDisk => {
@@ -1055,6 +1090,10 @@ impl State {
     }
 
     fn deshacer(&mut self) {
+        if self.rescue_pending() {
+            self.aviso = Some(rescue_window::CHOOSE_FIRST.into());
+            return;
+        }
         let before = Arc::clone(&self.project);
         if self.sesion.deshacer() {
             self.after_history_step(&before, "Deshecho");
@@ -1064,6 +1103,10 @@ impl State {
     }
 
     fn rehacer(&mut self) {
+        if self.rescue_pending() {
+            self.aviso = Some(rescue_window::CHOOSE_FIRST.into());
+            return;
+        }
         let before = Arc::clone(&self.project);
         if self.sesion.rehacer() {
             self.after_history_step(&before, "Rehecho");
@@ -1625,6 +1668,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         })
         .child(sidebar::sidebar(s, &kit, &mut layer))
         .child(main_frame(s, &kit, &mut layer));
+    rescue_window::dialog(s, &kit, &mut layer);
     rune_kit::root(window, layer)
 }
 
@@ -3071,7 +3115,8 @@ fn changed_on_disk_notice(path: &std::path::Path, base: u64) -> String {
         .map_or_else(|| "—".to_string(), |r| r.to_string());
     format!(
         "El .redes cambió en disco (revisión {on_disk}; esta ventana abrió la {base}): no se guardó \
-         nada; sus cambios siguen en la ventana (E_PROJ_CAMBIO_EN_DISCO)"
+         nada; sus cambios siguen en la ventana y, al cerrarla, quedan en el rescate junto al \
+         .redes (E_PROJ_CAMBIO_EN_DISCO)"
     )
 }
 
@@ -3136,10 +3181,11 @@ fn main() {
     if let Some(code) = banco_terreno::run_if_requested() {
         std::process::exit(code);
     }
-    // Closing or quitting waits for a save in flight, so the file is never left behind.
+    // Closing or quitting waits for a save in flight, so the file is never left behind, and
+    // leaves the changes still not saved in the rescue file (D148).
     let app = rune::App::new(app_spec())
-        .on_close(|s: &mut State, _: &mut Tx| s.finish_saving())
-        .on_quit(|s: &mut State, _: &mut Tx| s.finish_saving());
+        .on_close(|s: &mut State, _: &mut Tx| s.close_window())
+        .on_quit(|s: &mut State, _: &mut Tx| s.close_window());
     if gpu3d::wanted() {
         app.compositor(gpu3d::Compositor3d::new()).run();
     } else {
@@ -3795,6 +3841,7 @@ mod tests {
         assert!(notice.starts_with("No se pudo guardar") && notice.contains("disco ocupado"));
         assert!(notice.contains("E_IO_BLOQUEADO"), "{notice}");
     }
+
     /// CA-13 (FIA-06): a save whose writer panics ends with `E_INTERNO` in the bar, says what to
     /// do, and the window stays up and dirty; the next Guardar goes in and leaves it clean.
     #[test]
@@ -3820,7 +3867,6 @@ mod tests {
         s.finish_saving();
         assert!(!s.dirty, "{:?}", s.aviso);
     }
-
 
     /// `p` saved at `dir/p.redes` and opened in a window from there, as the app opens it.
     fn window_over(dir: &std::path::Path, p: redes_core::api::Project) -> (super::State, PathBuf) {

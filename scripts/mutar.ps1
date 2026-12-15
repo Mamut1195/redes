@@ -9351,6 +9351,132 @@ $mutaciones = @(
         Paquete = "redes-app"
         Que = "Ctrl con la letra como texto no se reconoce (C5, CA-10, UX-10)"
     }
+    @{
+        Nombre = "rescate-cierre"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'if !self\.dirty \{'
+        Reemplazo = 'if self.dirty {'
+        Prueba = "ca01_closing_with_changes_leaves_the_rescue_beside_the_redes"
+        Paquete = "redes-app"
+        Que = "cerrar con cambios sin guardar no escribe el rescate (C5, CA-01, D148)"
+    }
+    @{
+        Nombre = "rescate-cierre"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'if !self\.dirty \{\r?\n            return;\r?\n        \}'
+        Reemplazo = ''
+        Prueba = "ca02_closing_clean_or_without_a_file_writes_no_rescue"
+        Paquete = "redes-app"
+        Que = "cerrar sin cambios escribe un rescate (C5, CA-02, D148)"
+    }
+    @{
+        Nombre = "rescate-cierre"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'self\.finish_saving\(\);'
+        Reemplazo = ''
+        Prueba = "ca03_a_save_in_flight_decides_the_rescue"
+        Paquete = "redes-app"
+        Que = "cerrar no espera el guardado en curso antes de decidir el rescate (C5, CA-03, D148)"
+    }
+    @{
+        Nombre = "rescate-cierre"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'self\.saver\.base\(\)'
+        Reemplazo = 'self.project.revision'
+        Prueba = "ca01_closing_with_changes_leaves_the_rescue_beside_the_redes"
+        Paquete = "redes-app"
+        Que = "el rescate anota la revisión de la ventana y no la del .redes del que partió (C5, CA-01, D148)"
+    }
+    @{
+        Nombre = "rescate-abrir"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'rescue\.revision_base == on_disk'
+        Reemplazo = 'true'
+        Prueba = "ca07_an_old_rescue_is_kept_or_discarded_never_loaded"
+        Paquete = "redes-app"
+        Que = "un rescate de otra revisión se ofrece como vigente (C5, CA-07, D148)"
+    }
+    @{
+        Nombre = "rescate-abrir"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'rescue\.revision_base == on_disk'
+        Reemplazo = 'false'
+        Prueba = "ca04_a_current_rescue_is_offered_and_the_review_waits"
+        Paquete = "redes-app"
+        Que = "un rescate vigente no se ofrece para recuperar (C5, CA-04, D148)"
+    }
+    @{
+        Nombre = "rescate-abrir"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'if self\.rescue_pending\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "ca04_a_current_rescue_is_offered_and_the_review_waits"
+        Paquete = "redes-app"
+        Que = "guardar responde antes de elegir qué hacer con el rescate (C5, CA-04, D148)"
+    }
+    @{
+        Nombre = "rescate-abrir"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'window\.mark_edited\(\);'
+        Reemplazo = ''
+        Prueba = "ca05_recover_then_a_good_save_removes_the_rescue"
+        Paquete = "redes-app"
+        Que = "Recuperar deja la ventana limpia y los cambios se perderían al cerrar (C5, CA-05, D148)"
+    }
+    @{
+        Nombre = "rescate-abrir"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'Saver::opened_at\(rescue\.revision_base\)'
+        Reemplazo = 'Saver::opened_at(rescue.project.revision)'
+        Prueba = "ca05_recover_then_a_good_save_removes_the_rescue"
+        Paquete = "redes-app"
+        Que = "tras Recuperar se guarda desde la revisión del rescate y no desde la del .redes (C5, CA-05, D147)"
+    }
+    @{
+        Nombre = "rescate-abrir"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'rescue = self\.remove_rescue_after_clean_save\(&path\);'
+        Reemplazo = ''
+        Prueba = "ca05_recover_then_a_good_save_removes_the_rescue"
+        Paquete = "redes-app"
+        Que = "el guardado bueno tras Recuperar no borra el rescate (C5, CA-05, D148)"
+    }
+    @{
+        Nombre = "rescate-abrir"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = '\.on_close\(\|s: &mut State\| s\.aviso = Some\(CHOOSE_FIRST\.into\(\)\)\)'
+        Reemplazo = '.on_close(|_: &mut State| {})'
+        Prueba = "ca04_a_current_rescue_is_offered_and_the_review_waits"
+        Paquete = "redes-app"
+        Que = "la cruz del diálogo del rescate calla en vez de decir que hay que elegir (C5, CA-04, D148)"
+    }
+    @{
+        Nombre = "rescate-viejo"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'match api::borrar_rescate\(&path\)'
+        Reemplazo = 'match Ok::<(), api::RedesError>(())'
+        Prueba = "ca07_an_old_rescue_is_kept_or_discarded_never_loaded"
+        Paquete = "redes-app"
+        Que = "Descartar no borra el rescate (C5, CA-06, CA-07, D148)"
+    }
+    @{
+        Nombre = "rescate-viejo"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = '"Rescate conservado en \{\}: el próximo cierre con cambios sin guardar lo reemplaza"'
+        Reemplazo = '"Rescate conservado en {}"'
+        Prueba = "ca07_an_old_rescue_is_kept_or_discarded_never_loaded"
+        Paquete = "redes-app"
+        Que = "Conservar no dice que el próximo cierre con cambios reemplaza el rescate (C5, CA-07, D148)"
+    }
+    @{
+        Nombre = "rescate-viejo"
+        Archivo = "crates/redes-app/src/rescue_window.rs"
+        Patron = 'Err\(e\) => \(None, Some\(unreadable_notice\(path, &e\)\)\),'
+        Reemplazo = 'Err(_) => (None, None),'
+        Prueba = "ca09_a_damaged_rescue_is_said_and_left"
+        Paquete = "redes-app"
+        Que = "un rescate dañado se calla en la barra (C5, CA-09, D148)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red
