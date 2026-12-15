@@ -14,7 +14,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 |---|---|---|---|
 | 01 | construido | auditoria/p1 | (ver bitácora) |
 | 02 | construido | auditoria/p1 | (ver bitácora) |
-| 03 | listo | — | — |
+| 03 | construido | auditoria/p1 | (ver bitácora) |
 | 04 | listo | — | — |
 | 05 | listo | — | — |
 
@@ -35,3 +35,13 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Verificado: `python tools/fabrica/documentos.py spec spec.md --tickets tickets --cobertura`.
 - Siguiente: puerta 2.
 - Bloqueos: preguntas de la puerta 2 en plan.md (Riesgos) y en el informe.
+- Hecho 01 (33b3590): `ProcessLock` del SO, `StorageLock`/`lock_project`, `save_held`,
+  `save_if_unchanged`, `revision_on_disk` por cabecera, `E_PROJ_CAMBIO_EN_DISCO` (5), D147. Rojo:
+  `ca10` en project_io y library_pin. Mutaciones 6/6. check verde (9,3 min).
+- Hecho 02 (07e61a9, 8e7b967): la CLI retiene el `.redes` de abrir a guardar salvo `--dry-run`;
+  `un_escritor.rs` CA-01/02/07/08/09. Rojo: CA-01 (5 de 6 notas), CA-02 (`E_TIN_INVALIDO`), CA-07.
+  Mutaciones 3/3. check verde (5,8 min). `.gitignore` ignora `*.redes.cerrojo*`.
+- Hecho 03: la app guarda con revisión base (`Saver::opened_at`, `guardar_si_no_cambio`), aviso con
+  las dos revisiones. Rojo con el escritor viejo (`guardar` sin base): CA-03, CA-04 y CA-06 fallan;
+  CA-05 pasa también sin el arreglo (la base solo sube; lo prueba `saving::ca05`). Mutaciones 3/3.
+  check verde (7,9 min). `Held` con campos nombrados (el lint `dead_code` avisaba de campos sin leer).

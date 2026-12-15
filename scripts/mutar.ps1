@@ -8921,6 +8921,33 @@ $mutaciones = @(
         Destino = "un_escritor"
         Que = "comparar la revision en disco con la del proyecto en memoria y no con la abierta (C4, CA-01)"
     }
+    @{
+        Nombre = "app-base-no-sube"
+        Archivo = "crates/redes-app/src/saving.rs"
+        Patron = 'if result\.is_ok\(\) \{'
+        Reemplazo = 'if false && result.is_ok() {'
+        Prueba = "ca05_a_good_save_moves_the_base_and_a_refused_one_does_not"
+        Paquete = "redes-app"
+        Que = "no subir la revision base tras un guardado bueno: el siguiente se rechaza (C4, CA-05)"
+    }
+    @{
+        Nombre = "app-base-fija"
+        Archivo = "crates/redes-app/src/saving.rs"
+        Patron = 'let result = writer\(&project, &target, base\);'
+        Reemplazo = 'let result = writer(&project, &target, 0);'
+        Prueba = "ca05_a_good_save_moves_the_base_and_a_refused_one_does_not"
+        Paquete = "redes-app"
+        Que = "pasar al escritor otra revision base que la de la ventana (C4, CA-05)"
+    }
+    @{
+        Nombre = "app-aviso-cambio-en-disco"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'Err\(e\) if e\.code\(\) == api::ErrorCode::ProjectChangedOnDisk => \{'
+        Reemplazo = 'Err(e) if false && e.code() == api::ErrorCode::ProjectChangedOnDisk => {'
+        Prueba = "ca03_a_save_over_a_redes_another_process_saved_is_refused"
+        Paquete = "redes-app"
+        Que = "callar en la barra las dos revisiones y que no se guardo nada (C4, CA-03)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

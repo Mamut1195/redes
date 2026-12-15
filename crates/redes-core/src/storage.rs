@@ -84,12 +84,13 @@ pub struct StorageLock {
     _held: Held,
 }
 
+/// What a [`StorageLock`] keeps until it is dropped; never read, only dropped.
 #[derive(Debug)]
 enum Held {
     Nothing,
-    File(FileLock),
-    Process(ProcessLock),
-    Memory(MemoryHold),
+    File { _lock: FileLock },
+    Process { _lock: ProcessLock },
+    Memory { _hold: MemoryHold },
 }
 
 /// A project held in a [`MemoryStorage`]; released when dropped.
@@ -191,13 +192,17 @@ impl Storage for DiskStorage {
 
     fn lock(&self, target: &Path) -> Result<StorageLock, RedesError> {
         Ok(StorageLock {
-            _held: Held::File(FileLock::acquire(target, LOCK_TIMEOUT)?),
+            _held: Held::File {
+                _lock: FileLock::acquire(target, LOCK_TIMEOUT)?,
+            },
         })
     }
 
     fn lock_project(&self, project: &Path) -> Result<StorageLock, RedesError> {
         Ok(StorageLock {
-            _held: Held::Process(ProcessLock::acquire(project, LOCK_TIMEOUT)?),
+            _held: Held::Process {
+                _lock: ProcessLock::acquire(project, LOCK_TIMEOUT)?,
+            },
         })
     }
 
@@ -310,10 +315,12 @@ impl Storage for MemoryStorage {
             ));
         }
         Ok(StorageLock {
-            _held: Held::Memory(MemoryHold {
-                held: Arc::clone(&self.held_projects),
-                path: project.to_path_buf(),
-            }),
+            _held: Held::Memory {
+                _hold: MemoryHold {
+                    held: Arc::clone(&self.held_projects),
+                    path: project.to_path_buf(),
+                },
+            },
         })
     }
 }
