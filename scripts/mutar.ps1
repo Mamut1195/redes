@@ -8614,6 +8614,26 @@ $mutaciones = @(
         Que = "perder con --grupo volumen las areas ilegibles (y al reves) aunque las filas salgan juntas (auditoria ING-10)"
     }
     @{
+        Nombre = "cli-cantidades-sin-medidas-ilegibles"
+        Archivo = "crates/redes-cli/src/cantidades.rs"
+        Patron = '"medidas_ilegibles": unreadable,'
+        Reemplazo = '"medidas_ilegibles": unreadable.iter().take(0).collect::<Vec<_>>(),'
+        Prueba = "quantities_publish_unreadable_measures_and_partial_rows"
+        Paquete = "redes-cli"
+        Destino = "contrato"
+        Que = "que la CLI deje de publicar las medidas ilegibles con su motivo (auditoria PRU-11)"
+    }
+    @{
+        Nombre = "cli-cantidades-fila-sin-clave"
+        Archivo = "crates/redes-cli/src/cantidades.rs"
+        Patron = '"clave": f\.clave,'
+        Reemplazo = '"clave": f.clave.split(" · ").next().unwrap_or_default(),'
+        Prueba = "quantities_publish_unreadable_measures_and_partial_rows"
+        Paquete = "redes-cli"
+        Destino = "contrato"
+        Que = "que la CLI publique una fila parcial de volumen sin decir cuantos objetos suma (auditoria PRU-11)"
+    }
+    @{
         Nombre = "abrir-ortofoto-hash-ilegible"
         Archivo = "crates/redes-core/src/ortho_file.rs"
         Patron = 'if parse_hex\(&self\.data\.blake3\)\.is_none\(\) \{'

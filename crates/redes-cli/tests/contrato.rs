@@ -460,6 +460,56 @@ fn template_with_declared_measures(d: &Path) -> PathBuf {
     ruta
 }
 
+/// Audit PRU-11: what `cantidades` publishes for the declared measures (docs/04): a figure Redes
+/// does not read is `—` with why in `medidas_ilegibles`, and a row that adds part of a family says
+/// how many of how many objects and names its real source.
+#[test]
+fn quantities_publish_unreadable_measures_and_partial_rows() {
+    let d = scratch_dir("cantidades-contrato-medidas");
+    let ruta = template_with_declared_measures(&d);
+    let project: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&ruta).unwrap()).unwrap();
+    let manholes = project["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|n| n["family"] == "saneamiento.pozo" && n["deleted"] == false)
+        .count();
+    let j = sobre(&corre(&["-p", ruta.to_str().unwrap(), "cantidades"], &d));
+    assert_eq!(j["ok"], true, "{j}");
+    assert_eq!(
+        j["data"]["medidas_ilegibles"],
+        serde_json::json!([
+            {
+                "objeto": "PZ-002",
+                "grupo": "area",
+                "cantidad": "—",
+                "motivo": "área declarada que Redes no lee: un número ≥ 0 en m2 con su fuente",
+            },
+            {
+                "objeto": "PZ-003",
+                "grupo": "volumen",
+                "cantidad": "—",
+                "motivo": "volumen declarado que Redes no lee: un número ≥ 0 en m3 con su fuente",
+            },
+        ])
+    );
+    let volumes: Vec<_> = j["data"]["filas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["grupo"] == "volumen")
+        .collect();
+    assert_eq!(volumes.len(), 1, "{volumes:?}");
+    assert_eq!(
+        volumes[0]["clave"],
+        format!("saneamiento.pozo · 1 de {manholes} objetos")
+    );
+    assert_eq!(volumes[0]["fuente"], "SWMM");
+    assert_eq!(volumes[0]["unidad"], "m3");
+    assert_eq!(volumes[0]["cantidad"], 2.0);
+}
+
 /// Audit ING-10: `--grupo volumen` or `--grupo area` gives both declared measures, as
 /// `quantity_rows` does, so no unreadable measure is lost by the filter.
 #[test]
