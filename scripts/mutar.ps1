@@ -8588,6 +8588,14 @@ $mutaciones = @(
         Que = "rotular modelo una fila de volumen que viene de otra fuente (auditoria ING-02)"
     }
     @{
+        Nombre = "cantidades-suma-parcial-como-total"
+        Archivo = "crates/redes-core/src/cantidades.rs"
+        Patron = 'clave: if counted < of_family \{'
+        Reemplazo = 'clave: if counted < 0 {'
+        Prueba = "a_partial_volume_row_says_how_many_objects_it_adds"
+        Que = "dar una suma de volumen de parte de la familia como si fuera su total (auditoria ING-05)"
+    }
+    @{
         Nombre = "abrir-ortofoto-hash-ilegible"
         Archivo = "crates/redes-core/src/ortho_file.rs"
         Patron = 'if parse_hex\(&self\.data\.blake3\)\.is_none\(\) \{'

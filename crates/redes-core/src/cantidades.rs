@@ -88,27 +88,40 @@ pub fn longitudes(p: &Project) -> Vec<Fila> {
 
 /// Volume and area declared on the nodes, by family and source (audit ING-02): only a datum in
 /// m³ (or m²) with its source is added, and each row names that source; one in another unit is
-/// not converted by guess, it goes to [`medidas_ilegibles`] with why.
+/// not converted by guess, it goes to [`medidas_ilegibles`] with why. A row that does not cover
+/// every object of its family says how many it adds, so a partial sum does not pass for the
+/// family's total (audit ING-05).
 pub fn de_modelos(p: &Project) -> Vec<Fila> {
+    let mut objects: BTreeMap<&str, usize> = BTreeMap::new();
     // Keyed by the measure's place first: volumes, then areas, as the listing always had them.
-    let mut sums: BTreeMap<(usize, String, String), f64> = BTreeMap::new();
+    let mut sums: BTreeMap<(usize, &str, String), (f64, usize)> = BTreeMap::new();
     for n in p.nodes.iter().filter(|n| !n.deleted) {
+        *objects.entry(&n.family).or_default() += 1;
         for (at, measure) in MEASURES.iter().enumerate() {
             if let Some(Ok(value)) = measure.read(n) {
                 let source = n.datos[measure.key].fuente.trim().to_string();
-                *sums.entry((at, n.family.clone(), source)).or_default() += value;
+                let sum = sums.entry((at, &n.family, source)).or_default();
+                sum.0 += value;
+                sum.1 += 1;
             }
         }
     }
     sums.into_iter()
-        .map(|((at, familia, fuente), cantidad)| Fila {
-            grupo: MEASURES[at].group.into(),
-            clave: familia,
-            unidad: MEASURES[at].unit,
-            cantidad,
-            fuente,
-            medida: None,
-            cantidad_planta: None,
+        .map(|((at, familia, fuente), (cantidad, counted))| {
+            let of_family = objects[familia];
+            Fila {
+                grupo: MEASURES[at].group.into(),
+                clave: if counted < of_family {
+                    format!("{familia} · {counted} de {of_family} objetos")
+                } else {
+                    familia.to_string()
+                },
+                unidad: MEASURES[at].unit,
+                cantidad,
+                fuente,
+                medida: None,
+                cantidad_planta: None,
+            }
         })
         .collect()
 }
@@ -634,11 +647,38 @@ mod tests {
         n.datos.insert(VOLUME_KEY.into(), datum(3.4, "m3", "SWMM"));
         let rows = de_modelos(&p);
         assert_eq!(rows.len(), 1, "{rows:?}");
-        assert_eq!(
-            (rows[0].clave.as_str(), rows[0].fuente.as_str()),
-            (family.as_str(), "SWMM")
-        );
+        assert!(rows[0].clave.starts_with(&family), "{rows:?}");
+        assert_eq!(rows[0].fuente, "SWMM");
         assert!((rows[0].cantidad - 3.4).abs() < 1e-9);
         assert!((pesos(&p)[0].cantidad - 8.16).abs() < 1e-9);
+    }
+
+    /// Audit ING-05: a volume row that adds only some objects of its family says how many of how
+    /// many; one that adds them all is the family's total and says only the family.
+    #[test]
+    fn a_partial_volume_row_says_how_many_objects_it_adds() {
+        let mut p = crate::demo_catalog::catalogo().unwrap();
+        p.nodes.retain(|n| !n.deleted);
+        for n in &mut p.nodes {
+            n.datos.remove(VOLUME_KEY);
+            n.datos.remove(AREA_KEY);
+        }
+        let family = p.nodes[0].family.clone();
+        let of_family = p.nodes.iter().filter(|n| n.family == family).count();
+        assert!(of_family > 1, "the catalogue has more than one {family}");
+        p.nodes[0]
+            .datos
+            .insert(VOLUME_KEY.into(), datum(2.0, "m3", "SWMM"));
+        assert_eq!(
+            de_modelos(&p)[0].clave,
+            format!("{family} · 1 de {of_family} objetos")
+        );
+
+        for n in p.nodes.iter_mut().filter(|n| n.family == family) {
+            n.datos.insert(VOLUME_KEY.into(), datum(2.0, "m3", "SWMM"));
+        }
+        let rows = de_modelos(&p);
+        assert_eq!(rows[0].clave, family);
+        assert!((rows[0].cantidad - 2.0 * of_family as f64).abs() < 1e-9);
     }
 }

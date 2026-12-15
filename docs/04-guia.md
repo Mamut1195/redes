@@ -1777,7 +1777,9 @@ densidad declarada (fuente)». Los objetos con volumen y sin densidad salen en `
 motivo: Redes no tiene tabla de densidades. **Volumen y área (auditoría ING-02):** se suman por
 familia y fuente solo los datos `volumen_m3` en m³ y `area_m2` en m² con su fuente; la fila nombra
 esa fuente. Uno en otra unidad (litros, por ejemplo) no se convierte ni se pesa: sale en
-`medidas_ilegibles` con `cantidad` «—» y el motivo. El CSV lleva
+`medidas_ilegibles` con `cantidad` «—» y el motivo. Una fila que no suma todos los objetos de su
+familia lo dice en la `clave` («saneamiento.pozo · 1 de 6 objetos», ING-05): una suma parcial no
+pasa por el total de la familia. El CSV lleva
 `grupo;clave;unidad;cantidad;medida;cantidad_planta;fuente`. **Peso del despiece (F15-11c, D51):**
 una fila en m³ se pesa con la `densidad` del catálogo del fabricante (`redes.catalogo/1`, campo
 opcional `{valor, unidad, referencia}`) si la pieza se horneó con ese catálogo y el componente es de
