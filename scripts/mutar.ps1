@@ -8759,6 +8759,15 @@ $mutaciones = @(
         Prueba = "a_photo_hash_that_is_not_hex_still_saves_and_loses_nothing"
         Que = "borrar la ortofoto de junto al .redes al guardar con su hash ilegible (auditoria DAT-12)"
     }
+    @{
+        Nombre = "terreno-con-unidad"
+        Archivo = "crates/redes-core/src/terrain_file.rs"
+        Patron = 'let named_like_ours = crate::storage::stays_inside\(&stored\.file\)\.is_ok\(\)'
+        Reemplazo = 'let named_like_ours = true'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_terrain_file_name_with_a_drive_does_not_open"
+        Que = "leer el terreno de C:x.redes-terreno, fuera de la carpeta del .redes (auditoria SEG-08)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

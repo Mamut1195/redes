@@ -478,8 +478,10 @@ pub fn load_into(storage: &dyn Storage, project: &Path, t: &mut Terrain) -> Resu
             stored.format
         )));
     }
-    let named_like_ours = sidecar_hash(&stored.file, &stem_of(project)).is_some()
-        || (!stored.file.contains(['/', '\\']) && stored.file.ends_with(TERRAIN_EXT));
+    // A drive or a stream (`C:x.redes-terreno`) leaves the folder too (audit SEG-02, SEG-08).
+    let named_like_ours = crate::storage::stays_inside(&stored.file).is_ok()
+        && (sidecar_hash(&stored.file, &stem_of(project)).is_some()
+            || (!stored.file.contains(['/', '\\']) && stored.file.ends_with(TERRAIN_EXT)));
     if !named_like_ours {
         return Err(invalid(format!(
             "nombre de archivo de terreno no válido: {}",

@@ -838,6 +838,32 @@ fn a_photo_hash_that_is_not_hex_still_saves_and_loses_nothing() {
     }
 }
 
+/// Revision of SEG-02 (SEG-08): the terrain file the `.redes` names stays beside it. A name with
+/// a drive (`C:x.redes-terreno`, relative to that drive's current folder on Windows) is refused
+/// even when a sound terrain file is there to read.
+#[test]
+fn a_terrain_file_name_with_a_drive_does_not_open() {
+    use redes_core::api::Storage;
+    let storage = MemoryStorage::new();
+    let path = Path::new("obra/p.redes");
+    guardar_en(&storage, &demo(), path).expect("the demo saves");
+    let mut saved: serde_json::Value =
+        serde_json::from_str(&storage.read_to_string(path).unwrap()).unwrap();
+    let file = saved["terrain"]["datos"]["archivo"]
+        .as_str()
+        .expect("the demo has a terrain file")
+        .to_string();
+    let bytes = storage.read(&path.with_file_name(&file)).unwrap();
+    let outside = "C:x.redes-terreno";
+    storage.write(&path.with_file_name(outside), &bytes).unwrap();
+    saved["terrain"]["datos"]["archivo"] = serde_json::json!(outside);
+    storage.write(path, saved.to_string().as_bytes()).unwrap();
+    let Err(e) = abrir_de(&storage, path) else {
+        panic!("the terrain was read from {outside}");
+    };
+    assert_eq!(e.code(), ErrorCode::TinInvalid, "{e}");
+}
+
 /// Audit DAT-02 on the disk: the old photo's file, whose name the save of B removed, is still
 /// read through the handle the project holds, on Windows too.
 #[test]
