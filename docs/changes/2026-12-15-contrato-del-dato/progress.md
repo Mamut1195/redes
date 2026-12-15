@@ -1,9 +1,9 @@
 # Progreso: Contrato del `dato`: sin unidad o sin fuente no entra
 
 Rama de integración: `auditoria/p1` (tickets en serie en este checkout, sin worktrees: una compilación a la vez en esta máquina)
-Estación actual: construido
-Siguiente paso: revisar sobre auditoria/p1 (commits C3-01…C3-05) · lanza: agente · puerta pendiente: 3
-Ronda de revisión: 0
+Estación actual: revisado (ronda 1, APROBADO)
+Siguiente paso: entregar junto con C4 y C5 · lanza: Jonnathan · puerta pendiente: 3
+Ronda de revisión: 1
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
 
