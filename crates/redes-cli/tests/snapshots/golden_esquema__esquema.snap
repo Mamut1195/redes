@@ -135,7 +135,7 @@ expression: schema
       ],
       [
         "E_FMT_CAMPO",
-        "el plan o el lote de comandos usa un campo que no es de su contrato (redes.plan/1, redes.comandos/1): se perdería; el mensaje sugiere o lista los válidos. También una clave de implantación de un nodo (cota_implantacion, margen_implantacion en m; talud_corte, talud_relleno en H/V) con otra unidad, un margen negativo o un talud ≤ 0 (D96); el mensaje nombra el objeto y la clave. En redes.catalogo/1, un dato de junta o de brida (D106) sin valor, sin unidad, en otra unidad o sin referencia; el mensaje nombra la fila y la clave",
+        "el plan o el lote de comandos usa un campo que no es de su contrato (redes.plan/1, redes.comandos/1): se perdería; el mensaje sugiere o lista los válidos. También un dato del plan sin unidad o sin fuente (ausente, vacía o solo espacios; un adimensional lleva la unidad «-», D146); el mensaje nombra cada objeto y clave. También una clave de implantación de un nodo (cota_implantacion, margen_implantacion en m; talud_corte, talud_relleno en H/V) con otra unidad, un margen negativo o un talud ≤ 0 (D96); el mensaje nombra el objeto y la clave. En redes.catalogo/1, un dato de junta o de brida (D106) sin valor, sin unidad, en otra unidad o sin referencia; el mensaje nombra la fila y la clave",
         7
       ],
       [

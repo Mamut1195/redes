@@ -8984,6 +8984,56 @@ $mutaciones = @(
         Prueba = "two_imports_keep_both_pieces_and_write_each_glb"
         Que = "importar reemplazando el manifiesto en vez de anadir la pieza (C4, CA-11)"
     }
+    @{
+        Nombre = "dato-sin-unidad-entra"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'match \(d\.unidad\.trim\(\)\.is_empty\(\), d\.fuente'
+        Reemplazo = 'match (false, d.fuente'
+        Prueba = "ca_02_a_link_dato_without_unit"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "dejar entrar un dato del plan sin unidad (C3, CA-02, D146)"
+    }
+    @{
+        Nombre = "dato-sin-fuente-entra"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'is_empty\(\), d\.fuente\.trim\(\)\.is_empty\(\)\)'
+        Reemplazo = 'is_empty(), false)'
+        Prueba = "ca_01_a_node_dato_without_source"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "dejar entrar un dato del plan sin fuente (C3, CA-01, D146)"
+    }
+    @{
+        Nombre = "dato-unidad-en-blanco-entra"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = 'match \(d\.unidad\.trim\(\)\.is_empty\(\)'
+        Reemplazo = 'match (d.unidad.is_empty()'
+        Prueba = "ca_02_a_link_dato_without_unit"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "aceptar una unidad hecha solo de espacios (C3, CA-02, D146)"
+    }
+    @{
+        Nombre = "dato-solo-la-primera-falta"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = '"dato sin unidad o sin fuente \(D146\): \{\}",\r?\n\s*faults\.join\("; "\)'
+        Reemplazo = '"dato sin unidad o sin fuente (D146): {}", faults[0]'
+        Prueba = "ca_03_every_incomplete_dato_is_listed"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "nombrar solo la primera falta del plan en vez de todas (C3, CA-03, D146)"
+    }
+    @{
+        Nombre = "dato-falta-ambas-como-una"
+        Archivo = "crates/redes-core/src/ingest.rs"
+        Patron = '\(true, true\) => "«unidad» y «fuente»",'
+        Reemplazo = '(true, true) => "«unidad»",'
+        Prueba = "ca_03_every_incomplete_dato_is_listed"
+        Paquete = "redes-cli"
+        Destino = "contrato_dato"
+        Que = "decir solo «unidad» cuando faltan la unidad y la fuente (C3, CA-03, D146)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

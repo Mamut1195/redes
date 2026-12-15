@@ -1,8 +1,8 @@
 # Progreso: Contrato del `dato`: sin unidad o sin fuente no entra
 
-Rama de integración: por definir al lanzar `construir` (hoy el trabajo de la auditoría va en `auditoria/p1`)
-Estación actual: plan
-Siguiente paso: puerta 2 (aprobar el desglose) · lanza: Jonnathan · puerta pendiente: 2
+Rama de integración: `auditoria/p1` (tickets en serie en este checkout, sin worktrees: una compilación a la vez en esta máquina)
+Estación actual: construir
+Siguiente paso: construir (ticket 02) · lanza: agente · puerta pendiente: ninguna
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -12,7 +12,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 
 | # | Estado | Rama | Commit |
 |---|---|---|---|
-| 01 | listo | — | — |
+| 01 | construido | auditoria/p1 | (este commit) |
 | 02 | listo | — | — |
 | 03 | listo | — | — |
 | 04 | listo | — | — |
@@ -39,3 +39,16 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 - Verificado: `python tools/fabrica/documentos.py spec spec.md --tickets tickets/ --cobertura` → «documentos en orden», salida 0 (12/12 CA cubiertos).
 - Siguiente: puerta 2 con Jonnathan; preguntas abiertas en plan.md (CA-10 con Blender, forma del aviso).
 - Bloqueos: ninguno.
+
+### 2026-12-15 (construir)
+- Puerta 2 aprobada por Jonnathan: CA-10 va `#[ignore]` (su paso en `-Completo` es de C9) y
+  `W_IFC_ETAPA_ILEGIBLE` sale uno por objeto. Construcción en serie en `auditoria/p1`, sin worktrees.
+- 01: prueba en rojo antes del arreglo (`cargo test -p redes-cli --test contrato_dato`): CA-01…CA-05
+  fallan (salida 0 en vez de 7; el plan incompleto entraba), CA-06 pasa (es el «como hoy»).
+  Con el arreglo, 6/6. `cargo test --workspace` en verde: ningún fixture en Rust traía un `dato`
+  incompleto, no hubo que completar ninguno. Golden de esquema regenerado: cambia solo la
+  descripción de `E_FMT_CAMPO`. Mutaciones dato-sin-unidad-entra, dato-sin-fuente-entra,
+  dato-unidad-en-blanco-entra, dato-solo-la-primera-falta, dato-falta-ambas-como-una: 5/5 detectadas.
+- 01: ingesta 50k 520 → 500/496 ms (docs/21 §4.41); check rápido en verde salvo el lint de documentos, que falla solo por
+  `docs/changes/2026-12-15-un-solo-escritor/verify.md` (commit eb85d25 del revisor de C4, dos cifras sin evidencia;
+  carpeta ajena, no se toca): se corrió el mismo check filtrando esas dos líneas.

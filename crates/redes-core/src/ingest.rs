@@ -1129,7 +1129,39 @@ fn read_plan(text: &str) -> Result<Plan, RedesError> {
         serde_json::from_str(text).map_err(|e| redes_err!(FormatParse, "{e}"))?;
     comprobar_version_plan(&crudo)?;
     revisar_campos(&crudo)?;
-    serde_json::from_str(text).map_err(|e| redes_err!(FormatParse, "{e}"))
+    let plan = serde_json::from_str(text).map_err(|e| redes_err!(FormatParse, "{e}"))?;
+    check_plan_data_complete(&plan)?;
+    Ok(plan)
+}
+
+/// D146: every `dato` of the plan brings its unit and its source; a missing, empty or blank one
+/// refuses the whole plan, every fault at once, and nothing is filled in.
+fn check_plan_data_complete(plan: &Plan) -> Result<(), RedesError> {
+    let mut faults = Vec::new();
+    for o in &plan.objetos {
+        let (class, codigo, datos) = match o {
+            PlanObjeto::Nodo { codigo, datos, .. } => ("nodo", codigo, datos),
+            PlanObjeto::Arco { codigo, datos, .. } => ("tramo", codigo, datos),
+        };
+        for (key, d) in datos {
+            let missing = match (d.unidad.trim().is_empty(), d.fuente.trim().is_empty()) {
+                (true, true) => "«unidad» y «fuente»",
+                (true, false) => "«unidad»",
+                (false, true) => "«fuente»",
+                (false, false) => continue,
+            };
+            faults.push(format!("{class} {codigo}: datos.{key}: falta {missing}"));
+        }
+    }
+    if faults.is_empty() {
+        Ok(())
+    } else {
+        Err(redes_err!(
+            FormatField,
+            "dato sin unidad o sin fuente (D146): {}",
+            faults.join("; ")
+        ))
+    }
 }
 
 /// D96 a: a node's implantation keys checked against their unit and the values they admit, every

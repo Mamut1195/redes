@@ -1341,6 +1341,23 @@ otra), así que su diferencia es ruido de disco y no de la comprobación; no hay
 Se rehace con
 `cargo test --release -p redes-core --test banco banco_guardar_con_revision -- --ignored --nocapture`.
 
+
+### 4.41 Ingesta del plan con el contrato del `dato` (D146, C3, 15/12/2026)
+
+`banco_50k` (`crates/redes-core/tests/banco.rs`, ignorada; release), red sintética de 50 000 tramos.
+«Antes» sobre `49fbbe5`; «después» con `ingest::check_plan_data_complete` (ticket 01), dos corridas:
+
+| Medida (50k tramos) | Antes | Después (1) | Después (2) |
+|---|---:|---:|---:|
+| Ingesta | 520,0 ms | 499,8 ms | 496,2 ms |
+| Reimportar | 920,3 ms | 1 576,8 ms | 914,5 ms |
+
+**Lectura.** La comprobación es una pasada más sobre los `datos` de cada objeto, sin asignar nada
+salvo al fallar: no se mide ningún empeoro (las diferencias son ruido; el reimportar de 1,6 s de la
+primera corrida no se repite en la segunda). El plan del banco no trae `datos`, así que aquí solo se
+mide el recorrido de los objetos; con `datos`, el coste es lineal en su número y cada uno son dos
+`trim` sobre cadenas cortas. Se rehace con
+`cargo test --release -p redes-core --test banco banco_50k -- --ignored --nocapture`.
 ## 5. Pruebas
 
 | Suite | Pruebas |
