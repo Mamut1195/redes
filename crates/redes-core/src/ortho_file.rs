@@ -701,14 +701,17 @@ fn header_matches(storage: &dyn Storage, path: &Path, bytes: u64, hash: &[u8; 32
 /// save removed its name (undoing an import already saved, audit DAT-02). Returns the file name to
 /// cite; `None` when the photo was already missing on opening (`problem` says so) and the `.redes`
 /// keeps citing it as it was. A copy that fails is an error, so the `.redes` is not written citing
-/// a file that is not there.
+/// a file that is not there. An unreadable hash names no file: the photo is cited as it was, as it
+/// opened (audit SEG-01, DAT-12).
 pub fn place_beside(
     storage: &dyn Storage,
     project: &Path,
     cited: &OrthoDataRef,
     opened: Option<&OrthoStore>,
 ) -> Result<Option<String>, RedesError> {
-    let hash = parse_hex(&cited.blake3).ok_or_else(|| invalid("hash de la ortofoto ilegible"))?;
+    let Some(hash) = parse_hex(&cited.blake3) else {
+        return Ok(None);
+    };
     let target = path_beside(project, &cited.blake3);
     let name = file_name(project, &cited.blake3);
     if header_matches(storage, &target, cited.bytes, &hash) {
@@ -729,8 +732,12 @@ pub fn place_beside(
     Ok(Some(name))
 }
 
-/// Removes the orthophoto files of `project`'s stem other than the one with hash `keep`.
+/// Removes the orthophoto files of `project`'s stem other than the one with hash `keep`. With an
+/// unreadable `keep` none is removed: which file is the cited photo cannot be told (DAT-12).
 pub fn remove_stale(storage: &dyn Storage, project: &Path, keep: Option<&str>) {
+    if keep.is_some_and(|hash| parse_hex(hash).is_none()) {
+        return;
+    }
     let dir = folder_of(project);
     let Ok(entries) = storage.entries(dir) else {
         return;

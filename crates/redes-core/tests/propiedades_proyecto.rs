@@ -791,6 +791,53 @@ fn a_photo_hash_that_is_not_hex_opens_without_the_photo() {
     }
 }
 
+/// Revision of SEG-01 (DAT-12): a project whose photo hash is unreadable, opened without the photo,
+/// still saves, into its folder and into another one, citing the photo as it was; and no photo
+/// file beside it is removed, since which one is cited cannot be told. Multi-byte hashes too.
+#[test]
+fn a_photo_hash_that_is_not_hex_still_saves_and_loses_nothing() {
+    use redes_core::api::Storage;
+    let storage = MemoryStorage::new();
+    let path = Path::new("obra/p.redes");
+    let mut p = Project::new("orto", "EPSG:32717");
+    p.set_clock(FIXED_CLOCK);
+    aplicar_con(&mut p, photo_in(&storage, "a", [10, 20, 30, 255]), &storage)
+        .expect("the photo imports");
+    guardar_en(&storage, &p, path).expect("saved with the photo");
+    let photo_files = |folder: &str| -> Vec<std::path::PathBuf> {
+        storage
+            .paths()
+            .into_iter()
+            .filter(|q| q.starts_with(folder) && q.to_string_lossy().ends_with(".redes-ortofoto"))
+            .collect()
+    };
+    let beside = photo_files("obra");
+    assert_eq!(beside.len(), 1);
+    let saved: serde_json::Value =
+        serde_json::from_str(&storage.read_to_string(path).unwrap()).unwrap();
+
+    for hash in [
+        format!("a{}", "é".repeat(20)),
+        "é".repeat(40),
+        format!("../../fuera/{}", "0".repeat(52)),
+    ] {
+        let mut damaged = saved.clone();
+        damaged["ortofoto"]["datos"]["blake3"] = serde_json::json!(hash);
+        storage.write(path, damaged.to_string().as_bytes()).unwrap();
+        let opened = abrir_de(&storage, path).expect("opens without the photo");
+        guardar_en(&storage, &opened, path).expect("saves into its folder");
+        let again: serde_json::Value =
+            serde_json::from_str(&storage.read_to_string(path).unwrap()).unwrap();
+        assert_eq!(
+            again["ortofoto"]["datos"], damaged["ortofoto"]["datos"],
+            "{hash}: the photo is cited as it was"
+        );
+        assert_eq!(photo_files("obra"), beside, "{hash}: a photo file was removed");
+        guardar_en(&storage, &opened, Path::new("otra/p.redes")).expect("saves elsewhere");
+        abrir_de(&storage, path).expect("reopens");
+    }
+}
+
 /// Audit DAT-02 on the disk: the old photo's file, whose name the save of B removed, is still
 /// read through the handle the project holds, on Windows too.
 #[test]

@@ -8741,6 +8741,24 @@ $mutaciones = @(
         Destino = "pieza_propia"
         Que = "pedir --codigo o --familia cuando la biblioteca sale de la carpeta del proyecto (auditoria UX-11)"
     }
+    @{
+        Nombre = "guardar-hash-ortofoto-ilegible"
+        Archivo = "crates/redes-core/src/ortho_file.rs"
+        Patron = 'let Some\(hash\) = parse_hex\(&cited\.blake3\) else \{'
+        Reemplazo = 'let Some(hash) = Some(parse_hex(&cited.blake3).expect("hash")) else {'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_photo_hash_that_is_not_hex_still_saves_and_loses_nothing"
+        Que = "no poder guardar un .redes que abrió con el hash de la ortofoto ilegible (auditoria DAT-12)"
+    }
+    @{
+        Nombre = "borrar-ortofotos-con-hash-ilegible"
+        Archivo = "crates/redes-core/src/ortho_file.rs"
+        Patron = 'if keep\.is_some_and\(\|hash\| parse_hex\(hash\)\.is_none\(\)\) \{'
+        Reemplazo = 'if false {'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_photo_hash_that_is_not_hex_still_saves_and_loses_nothing"
+        Que = "borrar la ortofoto de junto al .redes al guardar con su hash ilegible (auditoria DAT-12)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red
