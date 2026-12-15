@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use crate::base::SCHEMA_VERSION;
 use crate::model::Project;
 use crate::storage::{DiskStorage, Storage, StorageLock};
+use crate::terrain::TerrainDataRef;
 
 pub const EXT: &str = "redes";
 
@@ -28,6 +29,25 @@ pub fn save(p: &Project, path: &Path) -> Result<(), RedesError> {
 /// [`save`] into `storage` (F15-08b, D61): the `.redes` and its sidecar files, without the disk
 /// when `storage` is a [`crate::storage::MemoryStorage`].
 pub fn save_in(storage: &dyn Storage, p: &Project, path: &Path) -> Result<(), RedesError> {
+    let (json, stored) =
+        store_beside_and_serialize(storage, p, path, || serde_json::to_string_pretty(p))?;
+    storage
+        .write(path, json.as_bytes())
+        .map_err(|e| RedesError::io(&e))?;
+    remove_stale_sidecars(storage, p, path, stored);
+    Ok(())
+}
+
+/// What a save writes before the `.redes` itself: refuses a non-finite number, writes beside
+/// `path` the terrain, orthophoto and element copies `p` cites that are not there yet, and runs
+/// `serialize` citing them by the names just written. Returns the text and the terrain files
+/// cited. Shared by the save and the rescue file (D148), which never removes anything.
+pub(crate) fn store_beside_and_serialize(
+    storage: &dyn Storage,
+    p: &Project,
+    path: &Path,
+    serialize: impl FnOnce() -> serde_json::Result<String>,
+) -> Result<(String, Vec<TerrainDataRef>), RedesError> {
     // Blindaje: `serde_json` escribe `null` para NaN/infinito y el archivo deja de poder abrirse.
     // Se rechaza antes de tocar el disco.
     validar_finito(p)?;
@@ -44,16 +64,109 @@ pub fn save_in(storage: &dyn Storage, p: &Project, path: &Path) -> Result<(), Re
     };
     store_element_copies(storage, path, p)?;
     let json = crate::terrain_file::citing(stored.clone(), || {
-        crate::ortho_file::naming(photo_name, || serde_json::to_string_pretty(p))
+        crate::ortho_file::naming(photo_name, serialize)
     })
     .map_err(|e| redes_err!(FormatParse, "{e}"))?;
-    storage
-        .write(path, json.as_bytes())
-        .map_err(|e| RedesError::io(&e))?;
-    crate::terrain_file::remove_stale(storage, path, &stored);
+    Ok((json, stored))
+}
+
+/// Removes the terrain and orthophoto files beside `path` that neither `p` nor a rescue file
+/// beside it cites (D148): a rescue that cannot be read could cite any of them, so then none goes.
+fn remove_stale_sidecars(
+    storage: &dyn Storage,
+    p: &Project,
+    path: &Path,
+    mut keep: Vec<TerrainDataRef>,
+) {
     let photo = p.ortofoto.as_ref().map(|o| o.data.blake3.as_str());
-    crate::ortho_file::remove_stale(storage, path, photo);
-    Ok(())
+    let rescued_photo = match rescue_citations(storage, path) {
+        RescueCites::None => None,
+        RescueCites::Unreadable => return,
+        RescueCites::Cited { terrains, photo } => {
+            keep.extend(terrains);
+            photo
+        }
+    };
+    crate::terrain_file::remove_stale(storage, path, &keep);
+    if rescued_photo.is_none() || rescued_photo.as_deref() == photo {
+        crate::ortho_file::remove_stale(storage, path, photo);
+    }
+}
+
+/// The rescue file of the `.redes` at `project_path` (D148): its whole file name followed by
+/// `.rescate` (`la-esperanza.redes` → `la-esperanza.redes.rescate`). Taken from the path only,
+/// never from a file's content; it does not end in `.redes`, so nothing opens it as a project.
+pub fn rescue_path(project_path: &Path) -> PathBuf {
+    let mut name = project_path
+        .file_name()
+        .map_or_else(|| "proyecto.redes".into(), std::ffi::OsStr::to_os_string);
+    name.push(".rescate");
+    project_path.with_file_name(name)
+}
+
+/// The schema of the rescue file (D148).
+pub const RESCUE_SCHEMA: &str = "redes.rescate/1";
+
+/// What a rescue file beside a `.redes` cites, as far as pruning needs it.
+enum RescueCites {
+    None,
+    Unreadable,
+    Cited {
+        terrains: Vec<TerrainDataRef>,
+        photo: Option<String>,
+    },
+}
+
+/// Reads only the citations of the rescue file beside `path`: the objects are skipped, never
+/// built.
+fn rescue_citations(storage: &dyn Storage, path: &Path) -> RescueCites {
+    #[derive(serde::Deserialize)]
+    struct Rescue {
+        schema: String,
+        proyecto: Cited,
+    }
+    #[derive(serde::Deserialize)]
+    struct Cited {
+        #[serde(default)]
+        terrain: Option<Surface>,
+        #[serde(rename = "superficies", default)]
+        other_surfaces: Vec<Surface>,
+        #[serde(default)]
+        ortofoto: Option<Photo>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Surface {
+        #[serde(default)]
+        datos: Option<TerrainDataRef>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Photo {
+        datos: PhotoData,
+    }
+    #[derive(serde::Deserialize)]
+    struct PhotoData {
+        blake3: String,
+    }
+    let text = match storage.read_to_string(&rescue_path(path)) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return RescueCites::None,
+        Err(_) => return RescueCites::Unreadable,
+    };
+    match serde_json::from_str::<Rescue>(&text) {
+        Ok(rescue) if rescue.schema == RESCUE_SCHEMA => {
+            let cited = rescue.proyecto;
+            RescueCites::Cited {
+                terrains: cited
+                    .terrain
+                    .into_iter()
+                    .chain(cited.other_surfaces)
+                    .filter_map(|s| s.datos)
+                    .collect(),
+                photo: cited.ortofoto.map(|o| o.datos.blake3),
+            }
+        }
+        _ => RescueCites::Unreadable,
+    }
 }
 
 /// A `.redes` held against the other writers while this value lives (D147): see [`hold`].
@@ -599,7 +712,7 @@ pub fn load_from(storage: &dyn Storage, path: &Path) -> Result<Project, RedesErr
     let text = storage
         .read_to_string(path)
         .map_err(|e| RedesError::io(&e))?;
-    let mut p: Project = match serde_json::from_str(&text) {
+    let p: Project = match serde_json::from_str(&text) {
         Ok(p) => p,
         Err(e) => {
             validar_esquema(&schema_of(&text))?;
@@ -607,6 +720,17 @@ pub fn load_from(storage: &dyn Storage, path: &Path) -> Result<Project, RedesErr
         }
     };
     drop(text);
+    complete_opened(storage, p, path)
+}
+
+/// What opening does to a project just read as text from the `.redes` at `path` or from its
+/// rescue file (D148): checks its schema, identity, paths and surface names, and reads its
+/// terrain, orthophoto and element copies from beside `path`.
+pub(crate) fn complete_opened(
+    storage: &dyn Storage,
+    mut p: Project,
+    path: &Path,
+) -> Result<Project, RedesError> {
     validar_esquema(&p.schema)?;
     validar_identidad(&mut p)?;
     validate_paths(&p)?;

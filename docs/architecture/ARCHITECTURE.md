@@ -90,6 +90,9 @@ CLI dependen del núcleo; Rune (vendorizado) solo entra en la app. Unas 113 000 
 ## Contratos
 No se rompen sin un ADR (o una D# de docs/22, para los que ya existen):
 - Proyecto `redes.project/10` (`.redes`), con `redes.terreno/1` y `redes.ortofoto/1` a su lado.
+- Rescate `redes.rescate/1` (`<nombre del .redes>.rescate`, D148): `schema`, `revision_base` y `proyecto`
+  (el proyecto completo en `redes.project/10`); lo escribe y lee el núcleo (`rescue`, por `Storage`) y la app
+  decide cuándo; `project_io::save_in` conserva los archivos que cita.
 - Entradas: `redes.plan/1`, `redes.topografia/1`, `redes.catalogo/1`, `redes.norma/1`, `redes.comandos/1`.
 - Biblioteca: `redes.biblioteca/1`, `redes.biblioteca.proyecto/1`, `redes.biblioteca.indice/1`,
   `redes.receta/1`, `redes.despiece/1`, `redes.fichas/1`, `redes.familias/1`.

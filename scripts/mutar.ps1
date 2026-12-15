@@ -9204,6 +9204,72 @@ $mutaciones = @(
         Destino = "contrato_dato"
         Que = "un ejemplo de la skill con un dato sin fuente (C3, CA-12, D146)"
     }
+    @{
+        Nombre = "rescate-nucleo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'keep\.extend\(terrains\);'
+        Reemplazo = 'drop(terrains);'
+        Prueba = "a_save_keeps_the_terrain_a_live_rescue_cites"
+        Que = "guardar el .redes borra el terreno que cita un rescate vivo (C5, CA-08, D148)"
+    }
+    @{
+        Nombre = "rescate-nucleo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'keep\.extend\(terrains\);'
+        Reemplazo = 'drop(terrains);'
+        Prueba = "ca08_a_cli_save_keeps_the_terrain_a_rescue_cites"
+        Paquete = "redes-cli"
+        Destino = "rescate"
+        Que = "una orden de la CLI borra el terreno que cita un rescate vivo (C5, CA-08, D148)"
+    }
+    @{
+        Nombre = "rescate-nucleo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'RescueCites::Unreadable => return,'
+        Reemplazo = 'RescueCites::Unreadable => None,'
+        Prueba = "a_save_beside_an_unreadable_rescue_removes_nothing"
+        Que = "guardar junto a un rescate ilegible poda los archivos que podría citar (C5, CA-08, D148)"
+    }
+    @{
+        Nombre = "rescate-nucleo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'if rescued_photo\.is_none\(\) \|\| rescued_photo\.as_deref\(\) == photo \{'
+        Reemplazo = 'if true {'
+        Prueba = "a_save_keeps_the_orthophoto_a_live_rescue_cites"
+        Que = "guardar el .redes borra la ortofoto que cita un rescate vivo (C5, CA-08, D148)"
+    }
+    @{
+        Nombre = "rescate-nucleo"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'name\.push\("\.rescate"\);'
+        Reemplazo = 'name.push(".redes");'
+        Prueba = "the_rescue_is_named_after_the_whole_redes_file_name"
+        Que = "el rescate termina en .redes y se abriría como proyecto (C5, D148)"
+    }
+    @{
+        Nombre = "rescate-nucleo"
+        Archivo = "crates/redes-core/src/rescue.rs"
+        Patron = 'if schema == RESCUE_SCHEMA \{'
+        Reemplazo = 'if true {'
+        Prueba = "a_damaged_rescue_is_refused_with_its_code"
+        Que = "un rescate de otro esquema se lee como redes.rescate/1 (C5, SEG, D148)"
+    }
+    @{
+        Nombre = "rescate-nucleo"
+        Archivo = "crates/redes-core/src/rescue.rs"
+        Patron = '&& let Err\(wrong\) = validar_esquema\(&text_of\(project\.schema\)\)'
+        Reemplazo = '&& let Err(wrong) = Ok::<(), RedesError>(())'
+        Prueba = "a_damaged_rescue_is_refused_with_its_code"
+        Que = "un rescate con un proyecto de otra versión da E_FMT_PARSE y no E_PROJ_SCHEMA (C5, SEG, D148)"
+    }
+    @{
+        Nombre = "rescate-nucleo"
+        Archivo = "crates/redes-core/src/rescue.rs"
+        Patron = 'crate::project_io::complete_opened\(storage, rescue\.proyecto, project_path\)\?'
+        Reemplazo = 'rescue.proyecto'
+        Prueba = "a_damaged_rescue_is_refused_with_its_code"
+        Que = "el proyecto del rescate no se valida como un .redes al leerlo (C5, SEG, D148)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

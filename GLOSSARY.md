@@ -17,6 +17,11 @@ _Evitar_: «adaptador SWMM» o «adaptador EPANET» (no hay adaptadores por prog
 **Proyecto** (`*.redes`, `redes.project/10`): documento JSON versionado con nodos, tramos, terreno,
 procedencia, revisión y journal. Antes de la v1 solo abre la versión vigente del esquema (D10).
 
+**Rescate** (`<nombre del .redes>.rescate`, `redes.rescate/1`): archivo que la app escribe junto al
+`.redes` al cerrar con cambios sin guardar: la revisión de la que partió la ventana y el proyecto
+completo. Al abrir se ofrece Recuperar o Descartar; nunca pisa el `.redes` (D148).
+_Evitar_: «autoguardado», «copia de seguridad».
+
 **Sobre** (`redes.envelope/1`): salida JSON de cada orden de la CLI. Se cumple `ok:false` ⇔ código de
 salida ≠ 0.
 _Evitar_: «respuesta», «log».

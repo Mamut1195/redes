@@ -36,7 +36,13 @@ pub use crate::project_io::{
     save_held as guardar_retenido, save_if_unchanged as guardar_si_no_cambio,
     save_in as guardar_en, store_pyramid_cache,
 };
+pub use crate::project_io::{RESCUE_SCHEMA as ESQUEMA_RESCATE, rescue_path as ruta_de_rescate};
 pub use crate::redes_err;
+pub use crate::rescue::{
+    RescueFile as Rescate, read_rescue as leer_rescate, read_rescue_from as leer_rescate_de,
+    remove_rescue as borrar_rescate, remove_rescue_in as borrar_rescate_en,
+    write_rescue as escribir_rescate, write_rescue_in as escribir_rescate_en,
+};
 pub use crate::revision::ErrorRevision;
 pub use crate::session::{
     Efecto, Importados, InformeImportacion, Sesion, aplicar, aplicar_con, aplicar_con_bibliotecas,

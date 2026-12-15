@@ -98,6 +98,7 @@ pub mod port_frame;
 pub mod project_io;
 pub mod recipe_params;
 pub mod reimportar;
+pub mod rescue;
 pub mod revision;
 pub mod routing;
 pub mod scene3d;
