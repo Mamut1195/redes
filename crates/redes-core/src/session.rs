@@ -266,12 +266,35 @@ impl Sesion {
         comando: Comando,
         fuentes: &dyn Fuentes,
     ) -> Result<Efecto, RedesError> {
+        self.apply(comando, fuentes, None)
+    }
+
+    /// [`Sesion::aplicar_con`] with the library layers of `roots`, as the app pins an element
+    /// (F25-06): undo then gives back the nodes, the trees and the journal entry.
+    pub fn aplicar_con_bibliotecas(
+        &mut self,
+        comando: Comando,
+        fuentes: &dyn Fuentes,
+        roots: &LibraryRoots,
+    ) -> Result<Efecto, RedesError> {
+        self.apply(comando, fuentes, Some(roots))
+    }
+
+    /// A command that changed nothing (an element the nodes already had, CA-11) leaves no step:
+    /// undo then takes back the edit before it.
+    fn apply(
+        &mut self,
+        comando: Comando,
+        fuentes: &dyn Fuentes,
+        roots: Option<&LibraryRoots>,
+    ) -> Result<Efecto, RedesError> {
         let Some(historial) = self.historial.as_mut() else {
-            return aplicar_con(Arc::make_mut(&mut self.proyecto), comando, fuentes);
+            return apply_in_layers(Arc::make_mut(&mut self.proyecto), comando, fuentes, roots);
         };
         let before = Arc::clone(&self.proyecto);
         let imports = comando.imports();
-        match aplicar_con(Arc::make_mut(&mut self.proyecto), comando, fuentes) {
+        match apply_in_layers(Arc::make_mut(&mut self.proyecto), comando, fuentes, roots) {
+            Ok(efecto) if self.proyecto.revision == before.revision => Ok(efecto),
             Ok(efecto) if imports => {
                 historial.record_whole(before, Arc::clone(&self.proyecto));
                 Ok(efecto)

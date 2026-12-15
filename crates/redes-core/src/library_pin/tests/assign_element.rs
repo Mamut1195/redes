@@ -429,3 +429,6 @@ fn a_node_without_an_element_gets_one_with_no_parameters_and_an_empty_source() {
     assert_eq!(node.datos, datos);
     assert_trees_match_nodes(&p);
 }
+
+/// Undoing and saving the element a node was given (F25-06, ticket 03).
+mod undo_and_save;

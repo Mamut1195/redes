@@ -16,6 +16,8 @@ use crate::model::Project;
 use crate::storage::{DiskStorage, Storage, StorageLock};
 use crate::terrain::TerrainDataRef;
 
+mod unused_copies;
+
 pub const EXT: &str = "redes";
 
 /// Guarda de forma atómica: el archivo del terreno primero (con su hash en el nombre) y luego el
@@ -27,7 +29,8 @@ pub fn save(p: &Project, path: &Path) -> Result<(), RedesError> {
 }
 
 /// [`save`] into `storage` (F15-08b, D61): the `.redes` and its sidecar files, without the disk
-/// when `storage` is a [`crate::storage::MemoryStorage`].
+/// when `storage` is a [`crate::storage::MemoryStorage`]. Only once the `.redes` is written do the
+/// files it no longer cites go, element copies included (F25-06).
 pub fn save_in(storage: &dyn Storage, p: &Project, path: &Path) -> Result<(), RedesError> {
     let (json, stored) =
         store_beside_and_serialize(storage, p, path, || serde_json::to_string_pretty(p))?;
@@ -35,7 +38,7 @@ pub fn save_in(storage: &dyn Storage, p: &Project, path: &Path) -> Result<(), Re
         .write(path, json.as_bytes())
         .map_err(|e| RedesError::io(&e))?;
     remove_stale_sidecars(storage, p, path, stored);
-    Ok(())
+    unused_copies::remove_unused_copies(storage, p, path)
 }
 
 /// What a save writes before the `.redes` itself: refuses a non-finite number, writes beside

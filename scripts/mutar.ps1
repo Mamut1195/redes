@@ -8549,6 +8549,89 @@ $mutaciones = @(
         Que = "tratar las capas todas apagadas como una biblioteca vacia (F25-06)"
     },
     @{
+        Nombre = "deshacer-arboles-antes"
+        Archivo = "crates/redes-core/src/undo.rs"
+        Patron = 'Side::Before => &self\.before,'
+        Reemplazo = 'Side::Before => return,'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::ca02_"
+        Que = "deshacer un paso no devuelve los arboles fijados que quito ni quita los que puso (F25-06, CA-02)"
+    },
+    @{
+        Nombre = "deshacer-arboles-todos"
+        Archivo = "crates/redes-core/src/undo.rs"
+        Patron = '\.filter\(\|r\| old\.get\(\*r\) != new\.get\(\*r\)\)'
+        Reemplazo = '.filter(|_| true)'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::dat_"
+        Que = "guardar en el paso de deshacer los arboles que no cambiaron (F25-06, DAT)"
+    },
+    @{
+        Nombre = "deshacer-arboles-sin-memoria"
+        Archivo = "crates/redes-core/src/undo.rs"
+        Patron = '\+ self\.trees\.as_ref\(\)\.map_or\(0, TreeChange::estimated_bytes\)'
+        Reemplazo = ''
+        Prueba = "library_pin::tests::assign_element::undo_and_save::dat_"
+        Que = "no contar los arboles en la memoria estimada del paso (F25-06, DAT)"
+    },
+    @{
+        Nombre = "deshacer-paso-sin-cambios"
+        Archivo = "crates/redes-core/src/session.rs"
+        Patron = 'Ok\(efecto\) if self\.proyecto\.revision == before\.revision => Ok\(efecto\),'
+        Reemplazo = ''
+        Prueba = "library_pin::tests::assign_element::undo_and_save::ca11_"
+        Que = "dejar un paso de deshacer vacio tras un comando que no cambio nada (F25-06, CA-11)"
+    },
+    @{
+        Nombre = "copias-borra-lo-del-rescate"
+        Archivo = "crates/redes-core/src/project_io/unused_copies.rs"
+        Patron = 'if copy_name\(&folder\)\.is_some_and\(\|name\| cited_beside\.contains\(name\)\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::ca12_a_copy_"
+        Que = "borrar la copia que cita el rescate u otro proyecto de la carpeta (F25-06, CA-12, D148)"
+    },
+    @{
+        Nombre = "copias-con-rescate-ilegible"
+        Archivo = "crates/redes-core/src/project_io/unused_copies.rs"
+        Patron = 'let Some\(cited_beside\) = cited_beside\(storage, path\) else \{\r?\n        return Ok\(\(\)\);\r?\n    \};'
+        Reemplazo = 'let cited_beside = cited_beside(storage, path).unwrap_or_default();'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::ca12_a_copy_"
+        Que = "borrar copias aunque el rescate u otro proyecto de la carpeta no se pueda leer (F25-06, CA-12, D148)"
+    },
+    @{
+        Nombre = "copias-antes-del-redes"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = '    storage\r?\n        \.write\(path, json\.as_bytes\(\)\)\r?\n        \.map_err\(\|e\| RedesError::io\(&e\)\)\?;\r?\n    remove_stale_sidecars\(storage, p, path, stored\);\r?\n    unused_copies::remove_unused_copies\(storage, p, path\)'
+        Reemplazo = '    unused_copies::remove_unused_copies(storage, p, path)?;
+    storage.write(path, json.as_bytes()).map_err(|e| RedesError::io(&e))?;
+    remove_stale_sidecars(storage, p, path, stored);
+    Ok(())'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::fia_a_save_that_cannot_write"
+        Que = "borrar las copias antes de escribir el .redes (F25-06, FIA)"
+    },
+    @{
+        Nombre = "copias-error-tragado"
+        Archivo = "crates/redes-core/src/project_io/unused_copies.rs"
+        Patron = '\.map_err\(\|e\| RedesError::io_at\(&folder, &not_removed\(&e\)\)\)\?;'
+        Reemplazo = '.ok();'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::fia_a_copy_that_cannot_be_removed"
+        Que = "tragarse el error de una copia que no se pudo borrar (F25-06, FIA, error-tragado)"
+    },
+    @{
+        Nombre = "copias-sin-filtrar-nombre"
+        Archivo = "crates/redes-core/src/project_io/unused_copies.rs"
+        Patron = '\(name\.len\(\) == COPY_FOLDER_DIGITS && name\.bytes\(\)\.all\(\|b\| b\.is_ascii_hexdigit\(\)\)\)'
+        Reemplazo = 'true'
+        Prueba = "library_pin::tests::assign_element::undo_and_save::ca12_a_save_takes_out"
+        Que = "borrar en biblioteca/elementos una carpeta que no es una copia (F25-06, CA-12)"
+    },
+    @{
+        Nombre = "almacen-memoria-carpetas"
+        Archivo = "crates/redes-core/src/storage.rs"
+        Patron = '                parts\.next\(\)\?;\r?\n'
+        Reemplazo = ''
+        Prueba = "storage::tests::memory_storage_lists_and_removes_folders"
+        Que = "contar como carpeta un archivo suelto en la memoria (F25-06)"
+    },
+    @{
         Nombre = "union-tornilleria-dos-veces"
         Archivo = "crates/redes-core/src/breakdown.rs"
         Patron = 'bill\.joints = project_joints\(p\);'

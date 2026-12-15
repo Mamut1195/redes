@@ -2,7 +2,7 @@
 
 Rama de integración: `cambio/fijar-elemento`
 Estación actual: construir (puerta 2 aprobada el 15/12: desglose tal cual, dudas 1–5 sí, 6 no)
-Siguiente paso: ticket 03 · lanza: agente · puerta pendiente: ninguna hasta revisar
+Siguiente paso: ticket 04 · lanza: agente · puerta pendiente: ninguna hasta revisar
 Ronda de revisión: 0
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.
@@ -14,7 +14,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 |---|---|---|---|
 | 01 | construido | cambio/fijar-elemento | este commit: `library_pin::pin_on_request` + `resolve_assembly_for_uses`; 6 pruebas nuevas en `library_pin::tests` (CA-07, CA-09, un armado por referencia), las de F25-05 sin tocar en verde; `mutar.ps1 -Solo` 12/12 detectadas (7 nuevas `fijar-*` + 5 de `library_pin`/`library_assembly`); `check.ps1` VERDE |
 | 02 | construido | cambio/fijar-elemento | este commit: `Comando::AsignarElemento` + fila de `COMMAND_SPECS` (18 `op` hasta el 06); rama `session::element` del canal con las capas de quien llama; `Efecto` gana `referencia` y `huella`; 9 pruebas en `library_pin::tests::assign_element` (CA-01, CA-05, CA-06, CA-07/08, CA-11, CA-12, sin capas, nodo sin elemento, journal con la referencia completa); golden de `esquema`: fila del `op` + descripciones de `E_BIB_REFERENCIA` y `E_BIB_VERSION_PUBLICADA` con `fijar`; `mutar.ps1 -Solo` 9/9 detectadas; `check.ps1` VERDE |
-| 03 | listo | — | — |
+| 03 | construido | cambio/fijar-elemento | este commit: `undo::Change` guarda los árboles fijados que cambian (solo esos, con su memoria estimada); `Sesion::aplicar_con_bibliotecas`, y un comando que no cambia nada no deja paso; `Storage` gana `folders` y `remove_folder`; `project_io::unused_copies` borra tras escribir el `.redes` las carpetas de `biblioteca/elementos/` que no cita el proyecto, ni el rescate ni otro `.redes` de la carpeta (ilegible → ninguna), y su fallo es error que dice que el `.redes` se guardó; 11 pruebas en `assign_element::undo_and_save` (CA-02, CA-11, CA-12, CA-13, DAT, FIA) y 2 de `storage`; `tests/undo.rs` pasa a `asignar_elemento` con la capa oficial; `propiedades_proyecto` con casos del `op` (CA-17); `mutar.ps1 -Solo` 10/10 detectadas; `check.ps1` VERDE |
 | 04 | listo | — | — |
 | 05 | listo | — | — |
 | 06 | listo | — | — |
@@ -68,3 +68,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   2. El aviso de `regresion.py` por la sección «Tests existentes que cambian» se debe a las entradas de la puerta 2: esperado.
   3. «Familia sin nodos» con `E_STATE_NOT_FOUND`, como un código inexistente: aceptado (no hay objeto que cambiar; `E_ARG_INVALID` queda para código y familia a la vez, o ninguno).
   4–7. De acuerdo tal como están.
+- 15/12, ticket 03 construido: deshacer un `asignar_elemento` devuelve el proyecto entero (nodo, árbol quitado, árbol puesto y entrada del journal) y guardar tras deshacer da el mismo `.redes` y las mismas copias byte a byte; rehacer vuelve a `@1.1`. Un comando que no cambia nada (CA-11) no deja paso en el historial. Guardar borra, después de escribir el `.redes`, las carpetas de copias que nadie cita. Hallazgo: la carpeta `biblioteca/elementos/` es de la carpeta del proyecto, no del `.redes`, y la comparten todos los `.redes` de la carpeta (como `demo/`): por eso también se conserva lo que cita otro `.redes` de la carpeta o su rescate, y si alguno no se puede leer no se borra nada (va en Dudas del informe). Un fallo al borrar es error (`E_IO_*`) con «el .redes se guardó» en el mensaje: la CLI daría `ok:false` con el `.redes` ya escrito (ver Dudas).

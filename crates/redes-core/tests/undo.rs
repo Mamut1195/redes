@@ -3,7 +3,10 @@
 
 mod comun;
 
-use redes_core::api::{Comando, FuentesMemoria, aplicar_con};
+use std::path::Path;
+
+use redes_core::api::biblioteca::LibraryRoots;
+use redes_core::api::{Comando, FuentesDisco, aplicar_con_bibliotecas};
 use redes_core::model::Project;
 use redes_core::undo::{Change, History};
 
@@ -11,22 +14,28 @@ fn serialized(p: &Project) -> String {
     serde_json::to_string(p).expect("serializes")
 }
 
-const MANIFEST: &str = r#"{"schema":"redes.biblioteca.proyecto/1","piezas":[{"id":"pozo-tipo",
-    "familia":"saneamiento.pozo","archivo":"pozo.glb","escala":1.0,"triangulos":12,
-    "dimensiones_m":[1.2,1.2,2.0],"bytes":640,"volumen_m3":2.0,
-    "anclas":{"entrada":[0.6,0.0,-1.5],"salida":[-0.6,0.0,-1.5]}}]}"#;
+/// The manhole of the official layer the repository ships (`biblioteca-oficial/`).
+const MANHOLE: &str = "oficial/pozos/pozo-inspeccion@1.0";
 
-/// The same command the app sends when a model is picked in the inspector (`aplicar_modelo`).
-fn assign_model(p: &mut Project, code: &str) {
-    let library = FuentesMemoria::new().con("biblioteca.json", MANIFEST);
-    let comando = Comando::AsignarModelo {
-        modelo: Some("pozo-tipo".into()),
+fn official_layer() -> LibraryRoots {
+    LibraryRoots {
+        official: Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../biblioteca-oficial")),
+        company: None,
+        user: None,
+    }
+}
+
+/// The same command the app sends when an element is picked in the inspector (F25-06).
+fn assign_element(p: &mut Project, code: &str) {
+    let comando = Comando::AsignarElemento {
+        elemento: MANHOLE.into(),
         codigos: vec![code.to_string()],
         familia: None,
         subtipo: None,
-        biblioteca: "biblioteca.json".into(),
+        huella: None,
     };
-    aplicar_con(p, comando, &library).expect("the model is assigned");
+    aplicar_con_bibliotecas(p, comando, &FuentesDisco, &official_layer())
+        .expect("the element is pinned");
 }
 
 type Edit = fn(&mut Project);
@@ -53,7 +62,7 @@ fn edits() -> Vec<(&'static str, Edit)> {
         ("approve link closing all", |p| {
             p.aprobar_objeto("CL-1-7", Some("Revisado")).unwrap();
         }),
-        ("assign model", |p| assign_model(p, "PZ-1-8")),
+        ("assign element", |p| assign_element(p, "PZ-1-8")),
     ]
 }
 
@@ -87,25 +96,32 @@ fn undo_and_redo_restore_every_kind_of_edit_exactly() {
     let leaving = p.link_by_code("CL-1-8").expect("link leaving the node");
     let node = p.node_by_code("PZ-1-8").unwrap();
     assert_eq!(leaving.from, node.id, "lookups still work after redo");
-    assert_eq!(node.modelo.as_deref(), Some("pozo-tipo"));
+    let pinned = node.elemento.as_ref().and_then(|e| e.pinned.as_deref());
+    assert_eq!(pinned, Some(MANHOLE));
+    assert!(
+        p.elementos.contains_key(MANHOLE),
+        "redo brings its tree back"
+    );
 }
 
-/// A model with anchors moves no link end (D46 P1), and undoing it gives the project back.
+/// An element with connections moves no link end (D46 P1), and undoing it gives the project back,
+/// its tree out.
 #[test]
-fn a_model_keeps_the_link_ends_and_undoing_it_gives_the_project_back() {
+fn an_element_keeps_the_link_ends_and_undoing_it_gives_the_project_back() {
     let mut p = comun::proyecto(400);
     let before = p.clone();
-    assign_model(&mut p, "PZ-1-8");
+    assign_element(&mut p, "PZ-1-8");
     let change = Change::between(&before, &p);
     assert_eq!(
         p.link_by_code("CL-1-8").unwrap().path,
         before.link_by_code("CL-1-8").unwrap().path,
-        "the anchor is drawn, not saved"
+        "the connection is drawn, not saved"
     );
     let mut history = History::default();
     history.record(&before, &p);
     history.undo(&mut p);
     assert_eq!(serialized(&p), serialized(&before));
+    assert!(p.elementos.is_empty(), "the tree leaves with the step");
     assert!(change.estimated_bytes() > 0);
 }
 
