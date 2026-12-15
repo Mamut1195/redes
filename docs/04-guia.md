@@ -1650,6 +1650,8 @@ redes biblioteca hornear --receta tools\blender\build_manhole.receta.json --para
 - Blender se busca en `--blender`, `$REDES_BLENDER`, la instalación estándar y el `PATH`. Si todo
   está en la caché no hace falta; si falta alguna pieza y no hay Blender: `E_BLENDER_NO_ENCONTRADO`,
   sin tocar nada. El visor nunca necesita Blender.
+- Con `-p`, `--carpeta` (aquí y en `biblioteca aplicar`) debe quedar dentro de la carpeta del
+  proyecto, escrita relativa o absoluta: el `.redes` la cita relativa; fuera, `E_PROJ_RUTA_FUERA`.
 - Un objeto sin todos los datos de la receta **no se hornea ni se rellena**: sale en `sin_hornear`
   con `faltan`, avisa `W_PARAMETRO_FALTANTE` y se sigue viendo la pieza de respaldo.
 - La clave de la caché cambia si cambia la receta, el conductor `redes_bake.py` o un parámetro;

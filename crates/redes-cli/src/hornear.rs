@@ -103,11 +103,13 @@ fn fail(code: &str, msg: impl Into<String>, hint: &str) -> Envelope {
 }
 
 fn from_core_error(e: &RedesError) -> Envelope {
-    Envelope::from_error(
-        CMD,
-        e,
-        "La receta es `X.receta.json` con su guion `X.py` y `redes_bake.py` al lado: dé su ruta, su nombre con `--recetas <carpeta>` o use las de `tools/blender/` junto a `redes.exe`.",
-    )
+    let hint = match e.code() {
+        api::ErrorCode::ProjectPathOutside => crate::aplicar_modelo::LIBRARY_OUTSIDE_HINT,
+        _ => {
+            "La receta es `X.receta.json` con su guion `X.py` y `redes_bake.py` al lado: dé su ruta, su nombre con `--recetas <carpeta>` o use las de `tools/blender/` junto a `redes.exe`."
+        }
+    };
+    Envelope::from_error(CMD, e, hint)
 }
 
 const RECIPE_SUFFIX: &str = ".receta.json";
@@ -479,12 +481,11 @@ fn record_pieces(
         );
     }
 
-    let project_dir = api::folder_of(project_path);
-    let biblioteca = manifest_path
-        .strip_prefix(project_dir)
-        .unwrap_or(&manifest_path)
-        .to_string_lossy()
-        .replace('\\', "/");
+    // Both absolute, so a `--carpeta` inside the project written either way is recorded relative.
+    let biblioteca = crate::aplicar_modelo::as_the_project_records_it(
+        &crate::aplicar_modelo::absolute(&manifest_path),
+        &crate::aplicar_modelo::absolute(api::folder_of(project_path)),
+    );
     // The commit is the change; `run` saves it, the only place the CLI writes (F15-14b).
     api::aplicar_con(
         p,

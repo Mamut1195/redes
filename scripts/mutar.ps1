@@ -8721,6 +8721,26 @@ $mutaciones = @(
         Prueba = "a_project_opened_with_a_damaged_copy_saves_without_spreading_it"
         Que = "no poder guardar en otra carpeta un proyecto que abrió con una copia dañada (auditoria DAT-11)"
     }
+    @{
+        Nombre = "hornear-carpeta-absoluta-dentro"
+        Archivo = "crates/redes-cli/src/hornear.rs"
+        Patron = '&crate::aplicar_modelo::absolute\(api::folder_of\(project_path\)\),'
+        Reemplazo = 'api::folder_of(project_path),'
+        Prueba = "an_absolute_library_folder_inside_the_project_is_recorded_relative"
+        Paquete = "redes-cli"
+        Destino = "hornear"
+        Que = "rechazar hornear -p relativo con --carpeta absoluta dentro del proyecto (auditoria UX-11)"
+    }
+    @{
+        Nombre = "aplicar-pista-biblioteca-fuera"
+        Archivo = "crates/redes-cli/src/aplicar_modelo.rs"
+        Patron = 'api::ErrorCode::ProjectPathOutside => LIBRARY_OUTSIDE_HINT,'
+        Reemplazo = ''
+        Prueba = "a_library_outside_the_project_says_it_must_be_inside"
+        Paquete = "redes-cli"
+        Destino = "pieza_propia"
+        Que = "pedir --codigo o --familia cuando la biblioteca sale de la carpeta del proyecto (auditoria UX-11)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red
