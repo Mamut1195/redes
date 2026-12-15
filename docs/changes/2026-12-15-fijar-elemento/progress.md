@@ -56,3 +56,9 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   la importación lo usa con los mismos avisos. Cada manifiesto se abre 3 veces por fijación
   (resolver, `check_element`, copia), igual con 1 que con 3 nodos. Sin capas no se comprueban
   parámetros (como F25-05).
+- 15/12, respuestas del orquestador a las dudas del ticket 01:
+  1. Basta con que las lecturas de manifiestos no crezcan con el número de nodos (3 por fijación). Reusar los bytes entre resolver, validar y copiar no entra aquí; si una medición lo pide, ticket aparte.
+  2. Sin capas no se comprueban parámetros, igual que F25-05: el ticket 02 lo dice en su prueba de lote sin capas (solo referencias ya fijadas, parámetros tal cual).
+  3. Confirmado: la huella guardada en el proyecto manda sobre la de la capa; la diferencia es el aviso del ticket 07 y el rechazo del lote de CA-05.
+  4. Las descripciones de `E_BIB_REFERENCIA` y `E_BIB_VERSION_PUBLICADA` se amplían en el ticket que regenere el golden (02 o 04).
+  5. De acuerdo con retirar la mutación indetectable.
