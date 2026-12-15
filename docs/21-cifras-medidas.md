@@ -1293,6 +1293,34 @@ La diferencia entre pasadas es mayor que la que hay entre antes y después: el f
 `--snap` dice lo mismo: primer cuadro 2,26–2,33 s antes y 2,30–2,51 s después en VL-111, PZ-403 e
 iso de la cadena (lo manda la carga, no el pase).
 
+### 4.39 Leer flotantes con `float_roundtrip` (D145, 14/12/2026)
+
+`float_roundtrip` vale para todo `serde_json` del workspace, también para leer `redes.topografia/1`,
+el plan y el catálogo. Se midió `redes importar topografia` del terreno del banco de 1 M de puntos
+(`redes-app --banco-terreno generar --puntos 1000000`, 998 925 puntos, 96 MB, coordenadas con 3
+decimales) en un proyecto vacío, con dos `redes.exe` release compilados del mismo commit, uno con la
+feature y otro sin ella (quitada del `Cargo.toml` solo para compilar). Pasadas alternas sin/con, en
+ms, proceso entero (`Measure-Command`, incluye leer, triangular, pirámide, calidad y guardar). Para
+el peor caso se repitió con el mismo archivo pasado a 17 cifras significativas (`e`, `n` y `z` + 1/3,
+124 MB): sin la feature es donde serde_json más se equivoca y donde la lectura exacta trabaja más.
+
+| Archivo | Sin la feature: mín / mediana | Con la feature: mín / mediana |
+|---|---|---|
+| Banco, 3 decimales (2 tandas de 5) | 3 314 / 3 749 · 3 365 / 3 512 | 3 231 / 3 299 · 3 352 / 3 652 |
+| 17 cifras (tandas de 5 y de 7) | 3 393 / 5 383 · 3 314 / 3 558 | 3 509 / 3 660 · 3 487 / 3 628 |
+
+Solo leer el JSON a `serde_json::Value` (crate aparte con `serde_json` 1.0.154, release, 3 tandas de
+7), mediana en ms: banco 1 111 / 982 / 1 096 sin la feature y 1 010 / 944 / 1 045 con ella; 17 cifras
+1 058 / 979 / 1 097 sin y 1 174 / 1 115 / 1 085 con.
+
+**Lectura.** Con 3 decimales no hay diferencia medible: el camino rápido de serde_json ya es exacto
+con mantisas cortas. Con 17 cifras la feature cuesta a lo sumo unos 0,17 s de 3,3 s (≈ 5 %, los
+mínimos), dentro de la dispersión entre tandas. El «2× al leer flotantes» no se ve en la importación:
+la manda la triangulación y la reserva de memoria, no el análisis de números. Las colas de 8 a 25 s
+de algunas pasadas salieron en las dos variantes por igual (ruido de la máquina), por eso
+se comparan mínimos y medianas. Archivos y ejecutables en `out/d145-medir/` (ignorado; se rehace con
+los pasos de arriba).
+
 ## 5. Pruebas
 
 | Suite | Pruebas |
