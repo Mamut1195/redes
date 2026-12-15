@@ -12,7 +12,7 @@ Type `function Write-Plan { @{ schema = 'redes.plan/1'; proyecto = @{ nombre = '
 Enter
 Sleep 500ms
 Show
-Type "redes proyecto nuevo --nombre R --crs EPSG:32717 --salida p.redes --quiet; $antes = (Get-FileHash p.redes).Hash"
+Type "redes proyecto nuevo --nombre R --crs EPSG:32717 --salida p.redes --quiet; $antes = [IO.File]::ReadAllText("$PWD\p.redes")"
 Enter
 Sleep 2s
 Type "Write-Plan; $tq.datos.caudal | ConvertTo-Json -Compress"
@@ -21,7 +21,7 @@ Sleep 3s
 Type "(redes -p p.redes importar plan --archivo plan.json | ConvertFrom-Json).diagnostics | Format-List code, message; $LASTEXITCODE"
 Enter
 Sleep 5s
-Type "(Get-FileHash p.redes).Hash -eq $antes"
+Type "[IO.File]::ReadAllText("$PWD\p.redes") -eq $antes"
 Enter
 Sleep 3s
 Type "$tq.datos.caudal.fuente = 'WaterGEMS (red.wtg)'; Write-Plan; (redes -p p.redes importar plan --archivo plan.json | ConvertFrom-Json).ok"
