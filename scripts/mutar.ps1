@@ -8712,6 +8712,15 @@ $mutaciones = @(
         Prueba = "a_pinned_copy_with_other_bytes_opens_drawn_with_its_fallback"
         Que = "guardar en otra carpeta una copia fijada cambiada después de abrir (auditoria SEG-04, DAT-05)"
     }
+    @{
+        Nombre = "guardar-copia-danada-al-abrir"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'if pinned\.copies\.damaged\.is_some\(\) \{'
+        Reemplazo = 'if false {'
+        Destino = "propiedades_proyecto"
+        Prueba = "a_project_opened_with_a_damaged_copy_saves_without_spreading_it"
+        Que = "no poder guardar en otra carpeta un proyecto que abrió con una copia dañada (auditoria DAT-11)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

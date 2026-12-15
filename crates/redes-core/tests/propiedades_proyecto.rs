@@ -1101,3 +1101,43 @@ fn a_pinned_copy_with_other_bytes_opens_drawn_with_its_fallback() {
         "the changed copy was written"
     );
 }
+
+/// Revision of DAT-05 (DAT-11): a project that opened with a damaged copy saves into its own
+/// folder and into another one; the damaged bytes stay where they were and never travel as the
+/// pinned copy, the sound copies do, and the project reopens on both sides.
+#[test]
+fn a_project_opened_with_a_damaged_copy_saves_without_spreading_it() {
+    use redes_core::api::Storage;
+    use redes_core::api::biblioteca::damaged_copies;
+    let storage = MemoryStorage::new();
+    let path = Path::new("obra/proyecto.redes");
+    let model = format!("{PINNED_FOLDER}/modelo.glb");
+    let manifest = format!("{PINNED_FOLDER}/elemento.json");
+    let good: &[u8] = b"glTF modelo fijado";
+    let damaged: &[u8] = b"glTF modelo CAMBIA";
+    with_pinned_files(&storage, path, &[(&model, good), (&manifest, b"{}")]);
+    storage.write(&Path::new("obra").join(&model), damaged).unwrap();
+    storage.write(&Path::new("obra").join(&manifest), b"{}").unwrap();
+    let opened = abrir_de(&storage, path).expect("opens with the damaged copy");
+
+    guardar_en(&storage, &opened, path).expect("saves into its own folder");
+    assert_eq!(
+        storage.read(&Path::new("obra").join(&model)).unwrap(),
+        damaged,
+        "the copy is left as it was"
+    );
+    let again = abrir_de(&storage, path).expect("reopens");
+    assert_eq!(damaged_copies(&again).len(), 1, "still says it is damaged");
+
+    let elsewhere = Path::new("otra/proyecto.redes");
+    guardar_en(&storage, &opened, elsewhere).expect("saves into another folder");
+    assert!(
+        !storage.exists(&Path::new("otra").join(&model)),
+        "the damaged copy travelled as the pinned one"
+    );
+    assert!(
+        storage.exists(&Path::new("otra").join(&manifest)),
+        "the sound copy travels"
+    );
+    abrir_de(&storage, elsewhere).expect("reopens from the other folder");
+}

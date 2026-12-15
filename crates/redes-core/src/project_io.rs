@@ -60,19 +60,13 @@ pub fn save_in(storage: &dyn Storage, p: &Project, path: &Path) -> Result<(), Re
 /// bytes the import read, or, for a project opened from another folder, the copy found there. A
 /// file already in place with its size and fingerprint is left alone: a published version never
 /// changes, and its copy is named by its fingerprint. Only the pinned bytes are written: a copy
-/// changed since the project opened is refused, not spread (audit SEG-04, DAT-05).
+/// changed since the project opened is refused, not spread (audit SEG-04, DAT-05). A save into
+/// the folder it opened from has nothing to copy and hashes nothing; a copy already damaged on
+/// opening stays where it is and does not travel, so no folder gets it as the pinned one (DAT-11).
 fn store_element_copies(storage: &dyn Storage, path: &Path, p: &Project) -> Result<(), RedesError> {
     let folder = crate::storage::folder_of(path);
     for pinned in p.elementos.values() {
         for file in pinned.tree.iter().flat_map(|e| &e.files) {
-            let target = folder.join(&file.path);
-            if storage.len(&target).is_ok_and(|len| len == file.bytes)
-                && storage
-                    .read(&target)
-                    .is_ok_and(|b| is_pinned_copy(&b, file))
-            {
-                continue;
-            }
             let bytes = match pinned.copies.pending.get(&file.path) {
                 Some(bytes) => bytes.clone(),
                 None => match &pinned.copies.opened_beside {
@@ -82,7 +76,18 @@ fn store_element_copies(storage: &dyn Storage, path: &Path, p: &Project) -> Resu
                     _ => continue,
                 },
             };
+            let target = folder.join(&file.path);
+            if storage.len(&target).is_ok_and(|len| len == file.bytes)
+                && storage
+                    .read(&target)
+                    .is_ok_and(|b| is_pinned_copy(&b, file))
+            {
+                continue;
+            }
             if !is_pinned_copy(&bytes, file) {
+                if pinned.copies.damaged.is_some() {
+                    continue;
+                }
                 return Err(damaged_copy(file));
             }
             storage
