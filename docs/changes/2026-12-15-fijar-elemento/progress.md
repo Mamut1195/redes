@@ -99,3 +99,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   2. De acuerdo.
   3. Para `revisar`: la rama `Step::Whole` que aporta sus árboles al conjunto conservado no tiene mutación propia.
   4. La carpeta `docs/audits/2026-12-15-paridad-cli-app/` es del orquestador (inventario de paridad CLI–app pedido por Jonnathan); entra en commit aparte.
+- 15/12, decisión del orquestador sobre el bloqueo del ticket 06 (CA-18 y el conteo de la pieza propia):
+  - Opción (a): el ticket 06 adelanta el trozo mínimo de conteo que la spec ya promete en D-2 (a) («cuenta por su despiece»): un nodo con elemento fijado cuenta las filas del despiece de su elemento raíz, con su fuente, igual que contaba una pieza de `biblioteca.json` (incluido el peso por densidad de D51). Nada de niveles, pernería ni bridas por catálogo: eso sigue siendo F25-07, que reutilizará este camino en vez de duplicarlo. Motivo: (b) perdería una función entregada (regla de la fábrica: una feature nueva no rompe las anteriores) y (c) dejaría el cambio sin poder entregarse hasta F25-07.
+  - Dudas 2–4, 6 y 7: aceptadas tal como las propone el implementador.
+  - Duda 5: `biblioteca::aplicar_a` con sus dos pruebas unitarias, `reimportar::keep_model_data` y la rama `modelo:` de `cantidades.rs` que ya nadie llama se retiran en este ticket, como parte del retiro de D-2 (a), si `codegraph impact` confirma que no tienen llamadores. Si la rama `modelo:` sigue sirviendo a lo horneado (D64), se queda.
