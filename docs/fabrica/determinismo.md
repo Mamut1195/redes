@@ -22,6 +22,7 @@ Estado: activo · pendiente · línea base (N) · texto.
 | La fachada se impone por prueba y no por visibilidad (~95 `pub mod`) | arquitectura | compilador (`pub(crate)`), F15-13d | check | línea base (~95) |
 | Capas intermedias del núcleo sin nombre | arquitectura | niveles con nombre en `module_layers.rs` | check | pendiente (desviación de ARCHITECTURE.md) |
 | La CLI o la app abren el disco desde un archivo nuevo (ARQ-04, retro 15/12) | arquitectura | `io_ports.rs`: `the_cli_and_the_app_reach_the_disk_only_from_the_known_files`, regla `fs-en-los-bordes`; lista `EDGE_FILES_ON_THE_DISK` que solo baja | check, CI | línea base (16 archivos) |
+| Un código `E_*`/`W_*` escrito como literal en la CLI o la app fuera de su tabla (clase `arq/logica-fuera-de-lugar`, retro 16/12) | arquitectura | `codes_in_their_table.rs`: `error_and_warning_codes_are_named_from_their_table`, regla `codigos-en-su-tabla`; cuenta por archivo fuera de las filas de `WARNING_CODES` y salta todo `#[test]`/`#[cfg(test)]` del archivo; lista `KNOWN_LOOSE_CODES` que solo baja | check, CI | línea base (49 en 11 archivos) |
 | Función de más de 150 líneas | lint | `function_length.rs` | check, CI | activo |
 | `unwrap`, `expect`, `panic!` o `unreachable!` fuera de las pruebas | lint | clippy `deny` en los tres crates | check, CI | activo |
 | **Error tragado**: `let _ =` sobre un `Result`, `.ok()` descartado o `map_err(|_| …)` que pierde la causa (clase `fia/error-tragado`, retro 15/12) | lint | clippy `let_underscore_must_use`, `unused_result_ok` y `map_err_ignore` en el mismo pase de clippy, solo código de producción, conteo por crate y lint en `tools/fabrica/error-tragado.baseline`, regla `error-tragado`; un descarte a propósito lleva `#[expect(…, reason = "…")]` | check, CI | línea base (127) |
@@ -72,6 +73,7 @@ ninguna quedó en el árbol ni en un commit.
 | manifiesto desde el núcleo (C4, 2026-12-15) | el código de antes de C4: `manifest.insertar`/`retain`/`guardar` en `hornear.rs` y `bib.insertar`/`bib.guardar` en `main.rs` | `manifiesto_bajo_cerrojo`: `ca13_the_cli_never_writes_a_manifest` | `the CLI writes a manifest: ["…hornear.rs:479", …, "…main.rs:963"]` |
 | `error-tragado` (retro 15/12) | `let _ = std::fs::remove_file("x");` en `redes-cli/src/main.rs` | `check.ps1 -Crates redes-cli`, paso clippy | `redes-cli clippy::let_underscore_must_use subió de 38 a 39: trata el error o propágalo con contexto …` |
 | `fs-en-los-bordes` (retro 15/12) | `std::fs::write` en `redes-cli/src/cantidades.rs` | `io_ports`: `the_cli_and_the_app_reach_the_disk_only_from_the_known_files` | `new disk access in the CLI or the app: … ["redes-cli/src/cantidades.rs"]` |
+| `codigos-en-su-tabla` (retro 16/12) | `"W_SEMBRADO"` en `redes-cli/src/cantidades.rs` y `"E_ARG_INVALID"` en `redes-app/src/element_picker.rs` | `codes_in_their_table`: `error_and_warning_codes_are_named_from_their_table` | `redes-app/src/element_picker.rs: 1 (known 0): ["E_ARG_INVALID"]` y `redes-cli/src/cantidades.rs: 1 (known 0): ["W_SEMBRADO"]` |
 | `function_length` | función de 151 sentencias en `redes-cli/src/svg.rs` | `function_length`: `no_function_exceeds_the_limit` | `redes-cli/src/svg.rs: seeded_long_function (153 lines)` |
 
 Hueco encontrado al sembrar: `module_layers`, `io_ports`, `function_length` y `family_keys` dejan de
@@ -120,7 +122,8 @@ fuera de la lista cerrada y ninguna herramienta lo dijo; lo encontró un cotejo 
   spec de la puerta 2 (los de `biblioteca.rs`, justo B5) y 0 con la final.
 
 ### Propuesta: códigos `E_`/`W_` solo en su tabla (clase `arq/logica-fuera-de-lugar`)
-Guardia en el estilo de `family_keys.rs`, pendiente de que Jonnathan la apruebe; no está escrita.
+Guardia en el estilo de `family_keys.rs`, escrita en `crates/redes-core/tests/codes_in_their_table.rs`
+(fila `codigos-en-su-tabla` del mapa, con su violación sembrada); falta que Jonnathan la ratifique.
 - Lee el código de producción de `crates/redes-cli/src` y `crates/redes-app/src` (sin `tests.rs`, carpetas
   `tests/`, `demo*` ni el código de `#[test]` y `#[cfg(test)]`, en cualquier lugar del archivo, no solo el
   módulo final: así se cierra el hueco de «Violaciones sembradas») y falla con todo literal `"E_…"`/`"W_…"`
