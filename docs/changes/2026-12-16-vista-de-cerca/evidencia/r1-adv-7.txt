@@ -1,0 +1,44 @@
+Escenario 7 - validar --reglas, fijar sobre la cadena horneada, hornear-cadena.ps1 sobre una copia.
+
+=== fijar y validar (copia en <tmp>\c7; REDES_BIBLIOTECA_OFICIAL=<repo>\biblioteca-oficial, REDES_BIBLIOTECA_USUARIO=<tmp>\c7\usuario) ===
+(Sin REDES_BIBLIOTECA_OFICIAL, fijar desde <tmp> da E_BIB_REFERENCIA «no está en las capas encendidas»: esperado.)
+CMD redes -p cadena-completa.redes biblioteca fijar --elemento oficial/valvulas/valvula-bridada@1.0 --codigo VL-111 -> exit 0
+ok=True warn= revision=32
+CMD el mismo fijar otra vez -> exit 0
+ok=True revision=32 archivo_igual=True
+CMD fijar la valvula sobre el pozo PZ-403 -> exit 2
+ok=False err=E_ARG_INVALID nodo PZ-403: «oficial/valvulas/valvula-bridada@1.0» es de la familia «agua.valvula» y el nodo de «saneamiento.pozo»: un elemento solo se fija en nodos de su familia
+CMD fijar la valvula sobre el tramo TB-112 -> exit 2  E_ARG_INVALID: TB-112 es un tramo; un elemento se fija en nodos
+
+CMD redes -p cadena-completa.redes validar --reglas reglas.json --solo elemento_apoyo, con reglas.json =
+{"elemento_apoyo_tolerancia_m": 0.01}  -> exit 0 ok=True hallazgo VL-111 aviso medido=0.5 umbral=0.01 unidad=m fuente_umbral=«reglas.json» (--reglas)
+{"elemento_apoyo_tolerancia_m": -1}    -> exit 7 E_FMT_PARSE umbral inválido: elemento_apoyo_tolerancia_m debe ser un número ≥ 0 (vale -1)
+{"elemento_apoyo_tolerancia_m": -0.0}  -> exit 0 ok=True hallazgo VL-111 medido=0.5 umbral=-0.0
+{"elemento_apoyo_tolerancia_m": 1e400} -> exit 7 E_FMT_PARSE archivo de reglas ilegible: number out of range at line 1 column 37
+{"elemento_apoyo_tolerancia_m": NaN}   -> exit 7 E_FMT_PARSE archivo de reglas ilegible: expected value at line 1 column 33
+{"elemento_apoyo_tolerancia_m": "0,05"}-> exit 7 E_FMT_PARSE archivo de reglas: invalid type: string "0,05", expected f64
+{"elemento_apoyo_tolerancia_m": null}  -> exit 7 E_FMT_PARSE archivo de reglas: invalid type: null, expected f64 (corrida previa sin fijar)
+{"elemento_apoyo_tolerancia_m": 0}     -> exit 0 hallazgo VL-111 umbral=0.0
+{"elemento_apoyo_tolerancia_m": 1e308} -> exit 0 sin hallazgo
+{"elemento_apoyo_tolerancia_m": 0.5}   -> exit 0 sin hallazgo (medido 0,5 no es mayor que 0,5)
+Unico detalle: -0.0 pasa y sale "umbral": -0.0 en el informe (cosmetico).
+
+=== hornear-cadena.ps1 sobre una copia (<tmp>\repo con scripts/hornear-cadena.ps1, tools, biblioteca-oficial, demo) ===
+Blender en el PATH: ninguno; REDES_BLENDER vacio. Pero existe C:\Program Files\Blender Foundation\Blender 5.1.
+CMD: pwsh -NoProfile -File <tmp>\repo\scripts\hornear-cadena.ps1 -Redes <repo>\target\release\redes.exe
+--- A: cache versionada completa
+exit 0; 37 recetas, todas "0 horneadas" (todo de la cache); "Horneado en 6.2 s."
+"La cadena horneada es la misma que la versionada: demo/ no cambia."
+demo/ cambiado: 0 diferencias (sha256 de cada archivo antes y despues)
+--- B: borrada de demo/biblioteca/horneado de la copia la pieza 062a20b7c6d4a5e0cc027ddc261cbbaf.glb
+exit 0; "build_plant_screen: 2/2 objetos con pieza, 1 horneadas, 1 de la caché, 1 avisos" (redes encontro Blender
+fuera del PATH y horneo); "La cadena horneada es la misma que la versionada: demo/ no cambia."
+demo/ cambiado: 0 diferencias
+pieza borrada sigue ausente en demo/ de la copia: True
+existe en out/ de la copia: True
+citada en demo/biblioteca.json: "archivo": "biblioteca/horneado/062a20b7c6d4a5e0cc027ddc261cbbaf.glb",
+redes -p demo\cadena-completa.redes proyecto info (en la copia): exit 0 ok=True warnings: (ninguno)
+
+"Sin Blender" no se pudo aislar (Blender instalado en Program Files y redes lo encuentra sin PATH).
+Hallazgo B: el guion sale 0 diciendo "demo/ no cambia" y deja demo/ sin una pieza que su biblioteca.json cita:
+la comparacion de atajo mira el .redes y biblioteca.json, no las piezas; proyecto info no avisa de la pieza que falta.

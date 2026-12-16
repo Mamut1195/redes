@@ -1,0 +1,27 @@
+Escenario 2 - coste del clic. Guiones: g1.json (1 clic en t=1.0) y g30.json (30 clics entre t=1.0 y 1.87 en
+puntos repartidos de la vista), ambos con {"type":"mark","name":"end"} en t=2.2 (193 cuadros en los dos).
+CMD: <repo>\target\release\redes-app.exe --script <g> --tree tt.json --scene iso <proyecto>
+total_s = reloj de pared del proceso; la linea "rune:" la imprime el binario.
+Red grande: la CLI no trae generador de 20 000 tramos (el banco de CA-12 vive en pruebas); `redes proyecto ciudad`
+da 84 objetos (menos que la cadena, 120). No se pudo medir con red grande.
+
+cadena-completa.redes g1.json rep1 total_s=4.61 | rune: 193 frames at 60 fps, gpu init 539.6 ms, first frame 2331.34 ms, frame cpu mean 2.846 ms p50 2.581 p95 4.479 max 2331.339, 1544 instances
+cadena-completa.redes g1.json rep2 total_s=3.66 | rune: 193 frames at 60 fps, gpu init 279.1 ms, first frame 2221.85 ms, frame cpu mean 2.192 ms p50 1.914 p95 3.585 max 2221.846, 1544 instances
+cadena-completa.redes g1.json rep3 total_s=3.95 | rune: 193 frames at 60 fps, gpu init 262.1 ms, first frame 2346.52 ms, frame cpu mean 2.213 ms p50 1.952 p95 3.283 max 2346.518, 1544 instances
+cadena-completa.redes g30.json rep1 total_s=4.24 | rune: 193 frames at 60 fps, gpu init 474.6 ms, first frame 2236.24 ms, frame cpu mean 3.575 ms p50 2.659 p95 8.176 max 2236.242, 1458 instances
+cadena-completa.redes g30.json rep2 total_s=4.06 | rune: 193 frames at 60 fps, gpu init 266.3 ms, first frame 2251.21 ms, frame cpu mean 3.835 ms p50 2.530 p95 9.503 max 2251.212, 1458 instances
+cadena-completa.redes g30.json rep3 total_s=4.09 | rune: 193 frames at 60 fps, gpu init 276.7 ms, first frame 2284.67 ms, frame cpu mean 3.690 ms p50 2.654 p95 9.252 max 2284.667, 1458 instances
+ciudad\ciudad.redes g1.json rep1 total_s=3.68 | rune: 193 frames at 60 fps, gpu init 472.1 ms, first frame 2198.97 ms, frame cpu mean 2.109 ms p50 1.976 p95 3.541 max 2198.966, 1089 instances
+ciudad\ciudad.redes g1.json rep2 total_s=3.82 | rune: 193 frames at 60 fps, gpu init 285.3 ms, first frame 2255.79 ms, frame cpu mean 2.207 ms p50 2.034 p95 3.531 max 2255.793, 1089 instances
+ciudad\ciudad.redes g1.json rep3 total_s=3.91 | rune: 193 frames at 60 fps, gpu init 272.6 ms, first frame 2266.14 ms, frame cpu mean 2.743 ms p50 2.481 p95 4.672 max 2266.139, 1089 instances
+ciudad\ciudad.redes g30.json rep1 total_s=4.57 | rune: 193 frames at 60 fps, gpu init 497.1 ms, first frame 2240.20 ms, frame cpu mean 4.021 ms p50 2.836 p95 8.424 max 2240.201, 1093 instances
+ciudad\ciudad.redes g30.json rep2 total_s=3.84 | rune: 193 frames at 60 fps, gpu init 307.8 ms, first frame 2240.00 ms, frame cpu mean 3.223 ms p50 2.449 p95 6.970 max 2239.997, 1093 instances
+ciudad\ciudad.redes g30.json rep3 total_s=4.39 | rune: 193 frames at 60 fps, gpu init 269.9 ms, first frame 2245.91 ms, frame cpu mean 4.000 ms p50 2.978 p95 8.638 max 2245.906, 1093 instances
+
+Lectura: 30 clics suben la media de cuadro de ~2,2-2,8 ms a ~3,2-4,0 ms y el p95 de ~3,5 ms a ~7-9,5 ms; con estas
+redes pequenas el total de pared queda dentro del ruido. La ejecucion no separa el armado de la rejilla del resto
+del rebuild.
+Por codigo (lectura, no ejecucion): main.rs:1918-1919 hace `s.sel = s.pick([d.x, d.y]); s.rebuild();` y
+rebuild() (main.rs:567) pone `self.rejilla = None`: la rejilla se rearma en el clic siguiente aunque la camara no se
+movio. En main es igual (main.rs:1907-1908 y 558): preexistente; ahora la rejilla es por segmentos (mas cara).
+Spec REN: "la rejilla se arma una vez por cámara al primer clic (como hoy)".

@@ -1,8 +1,8 @@
 # Progreso: Vista de cerca (VR-01, VR-02, VR-03, VR-08)
 
 Rama de integración: `cambio/vista-de-cerca` (sale de `fabrica/retro-2026-12-16`; se entregan juntas)
-Estación actual: construido (listo para revisar)
-Siguiente paso: revisar · lanza: agente · puerta pendiente: ninguna hasta la 3
+Estación actual: revisar, ronda 1: CAMBIOS REQUERIDOS (verify.md: B1–B5)
+Siguiente paso: arreglo de la ronda 2 (B1–B5 y observaciones 1–4) · lanza: agente · puerta pendiente: ninguna hasta la 3
 Ronda de revisión: —
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.

@@ -1,0 +1,18 @@
+Escenario 5 - aviso de preferencias ilegibles.
+CMD: <repo>\target\release\redes-app.exe --script nada.json --tree p.json --snap p-<f>.png --scene iso cadena-completa.redes --preferencias <f>
+nada.json = [{"t":1.0,"type":"mark","name":"end"}]
+
+--- --preferencias nojson.json (15 bytes: "esto no es json") exit 0
+tree name: len=72 U+202E=0 texto=[Preferencias ilegibles, …: no es JSON: expected value at line 1 column 1]
+--- --preferencias rlo4000.json (12043 bytes; "halo" = 4000 x U+202E, pasa de 4 KiB) exit 0
+tree name: len=72 U+202E=0 texto=[Preferencias ilegibles, …de 4096 bytes: no es un archivo de preferencias]
+--- --preferencias rlo1300.json (3949 bytes; "halo" = "ABC" + 1300 x U+202E + "XYZ") exit 0
+tree name: len=73 U+202E=43 texto=[Preferencias ilegibles, …<U+202E> x 43 ... ]
+Captura p-rlo1300: la barra de estado muestra 'Preferencias ilegibles, ..."ZYX' (el U+202E copiado del archivo
+invierte el texto mostrado). La de nojson muestra 'Preferencias ilegibles, ...: no es JSON: expected value at line 1 c...'.
+
+Idioma: espanol, salvo la causa de serde en ingles ("expected value at line 1 column 1").
+Corte: el texto se recorta por el medio a ~72 caracteres (arbol y barra): la ruta del archivo nunca se ve.
+La guia 04 dice que la barra dice «Preferencias ilegibles…» "con el archivo y la causa".
+La app no se corta (exit 0, arranca con halo): CA-19 "sin cortar la app" se cumple.
+Texto ajeno al aviso: si; preferences.rs:84 formatea el valor ajeno: "\"halo\" no es true ni false: {halo}".
