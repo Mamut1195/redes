@@ -1,0 +1,75 @@
+$ git log --oneline -3
+141c44be Cierre de la vista de cerca: demo y capturas con su .commit, cifras en docs/21 4.43, D149 y D151 cerradas y D152-D153, VR hechos y VR-11 a VR-17 en docs/18, docs/02, 04, 23 y features al dia, trampa de rehornear la cadena, hallazgo del tubo sin tinte y check -Completo en verde (VR)
+6e8a1477 Demo de la vista de cerca: el guion termina en isometrica con un clic sobre nada que deselecciona y otro sobre CL-403 donde la prueba de feature y --video eligen lo mismo; la prueba abre la cadena sin terreno como la demo (VR)
+7323ade0 Prueba de feature y demo de la vista de cerca: guion de la app sobre la cadena horneada con VL-111 fijada (bocas al eje y discrepancia, clic en TB-112, Halo, Acercar, clic en PZ-403 y CL-403 en isometrica) y campo preparar de demo.ps1 (VR)
+
+## Videos (<home>\.fabrica\demos\redes\2026-12-16-vista-de-cerca)
+vista-de-cerca-union-tb111.mp4.commit: 6e8a1477c1a24db90a81cbc66c32d2285eec5edb
+vista-de-cerca.mp4.commit: 6e8a1477c1a24db90a81cbc66c32d2285eec5edb
+
+## Capturas out/vista-de-cerca/*.png con .commit
+01-cadena-horneada-iso.png: 39743f39a49b69e8a8ca64e9e3c7a9755d9be360
+01-cadena-horneada-vl110-gpu.png: 39743f39a49b69e8a8ca64e9e3c7a9755d9be360
+01-cadena-horneada-vl110.png: 39743f39a49b69e8a8ca64e9e3c7a9755d9be360
+02-cadena-horneada-tb111-union.png: 6e8a1477c1a24db90a81cbc66c32d2285eec5edb
+02-cadena-horneada-vl110.png: 563c1967fd2e2454de1bd0b1c350fb2aa83ba254
+03-vl111-bridas-lado.png: 6e8a1477c1a24db90a81cbc66c32d2285eec5edb
+03-vl111-bridas.png: 6e8a1477c1a24db90a81cbc66c32d2285eec5edb
+04-inspector-vl110-respaldo.png: 6e8a1477c1a24db90a81cbc66c32d2285eec5edb
+04-inspector-vl111-discrepancia.png: 6e8a1477c1a24db90a81cbc66c32d2285eec5edb
+04-inspector-vl111-en-el-eje.png: 6e8a1477c1a24db90a81cbc66c32d2285eec5edb
+06-antes-del-clic.png: 6e8a1477c1a24db90a81cbc66c32d2285eec5edb
+06-despues-de-acercar.png: 6e8a1477c1a24db90a81cbc66c32d2285eec5edb
+06-sin-seleccion.png: 6e8a1477c1a24db90a81cbc66c32d2285eec5edb
+06-tarjeta-acercar-tb112.png: 6e8a1477c1a24db90a81cbc66c32d2285eec5edb
+07-con-halo.png: 6e8a1477c1a24db90a81cbc66c32d2285eec5edb
+07-sin-halo-arranque.png: 6e8a1477c1a24db90a81cbc66c32d2285eec5edb
+07-sin-halo-boton.png: 6e8a1477c1a24db90a81cbc66c32d2285eec5edb
+08-preferencia-ilegible.png: 6e8a1477c1a24db90a81cbc66c32d2285eec5edb
+antes-iso.png: (sin .commit)
+antes-vl110.png: (sin .commit)
+gpu-antes-iso.png: (sin .commit)
+gpu-antes-vl110.png: (sin .commit)
+gpu-despues-iso.png: (sin .commit)
+gpu-despues-vl110.png: (sin .commit)
+
+$ git diff --stat 6e8a1477..HEAD
+ AGENTS.md                                          |    1 +
+ demos/vista-de-cerca.app.json                      |    2 +-
+ docs/02-features.md                                |   14 +-
+ docs/04-guia.md                                    |    3 +-
+ docs/18-backlog.md                                 |   17 +-
+ docs/21-cifras-medidas.md                          |   53 +
+ docs/22-decisiones.md                              |    6 +-
+ docs/23-estado-y-pendientes.md                     |    3 +
+ .../evidencia/09-check-completo.txt                | 2971 ++++++++++++++++++++
+ .../evidencia/09-documentos-tests.txt              |    1 +
+ .../evidencia/09-regresion.txt                     |    1 +
+ docs/changes/2026-12-16-vista-de-cerca/progress.md |    7 +-
+ docs/fabrica/features.md                           |    5 +
+ docs/fabrica/hallazgos.jsonl                       |    1 +
+ 14 files changed, 3066 insertions(+), 19 deletions(-)
+
+$ git diff --stat 6e8a1477..HEAD -- crates scripts tools vendor blender demos
+ demos/vista-de-cerca.app.json | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+$ git diff 6e8a1477..HEAD -- demos/vista-de-cerca.app.json  (solo cambia "descripcion")
+diff --git a/demos/vista-de-cerca.app.json b/demos/vista-de-cerca.app.json
+index c2aeab2f..402cf98d 100644
+--- a/demos/vista-de-cerca.app.json
++++ b/demos/vista-de-cerca.app.json
+@@ -1,5 +1,5 @@
+ {
+-  "descripcion": "Vista de cerca (VR-01, VR-02, VR-03, VR-08; docs/02 §3): la cadena demo horneada con VL-111 fijada a la válvula bridada oficial abre de cerca con TB-111 y TB-112 entrando por sus bridas (CA-05); la búsqueda va a VL-111, cuya tarjeta dice que sus bocas van en el eje de TB-111 y TB-112 y da la discrepancia del apoyo, el aviso elemento_apoyo de validar (CA-04); un clic sobre el tubo dibujado elige TB-112 (CA-06); Halo lo apaga y lo devuelve con el anillo (CA-17); Acercar lo encuadra (CA-11); y en isométrica un clic sobre la marca de PZ-403 elige el pozo y uno sobre el recorrido de CL-403 elige el tramo (CA-09).",
++  "descripcion": "Vista de cerca (VR-01, VR-02, VR-03, VR-08; docs/02 §3): la cadena demo horneada con VL-111 fijada a la válvula bridada oficial abre de cerca con TB-111 y TB-112 entrando por sus bridas (CA-05); abre en el aviso elemento_apoyo de validar (0,50 m) y la búsqueda va a VL-111, cuya tarjeta dice que sus bocas van en el eje de TB-111 y TB-112 y da la discrepancia del apoyo (CA-04); un clic sobre el tubo dibujado elige TB-112 (CA-06); Halo lo apaga y lo devuelve con el anillo (CA-17); Acercar lo encuadra (CA-11); y en isométrica un clic sobre nada deselecciona y uno sobre el recorrido de CL-403 elige el tramo (CA-09). La campana y la espiga de TB-111 de cerca (CA-16) van en un segundo video, grabado con --video.",
+   "proyecto": "demo/cadena-completa.redes",
+   "preparar": [["biblioteca", "fijar", "--elemento", "oficial/valvulas/valvula-bridada@1.0", "--codigo", "VL-111"]],
+   "escena": "validar",
+
+## Capturas de VR-03 (39743f39, 563c1967): codigo tocado despues
+$ git diff --stat 39743f39..HEAD -- crates
+ 26 files changed, 3330 insertions(+), 149 deletions(-)
+$ git diff --stat 563c1967..HEAD -- crates
+ 25 files changed, 2920 insertions(+), 149 deletions(-)
+
