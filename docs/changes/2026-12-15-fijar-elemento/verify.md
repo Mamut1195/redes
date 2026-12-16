@@ -5,7 +5,7 @@ con el binario real y juez Sonnet a ciegas sobre spec y diff · Rama `cambio/fij
 (desde `main` `407d6992`; incluye la retro del 15/12, `3d1a563b`) · Criterios: `REVIEW.md` de `main` y la spec
 aprobada con las respuestas de la puerta 2 (`plan.md`).
 
-## Veredicto: CAMBIOS REQUERIDOS
+## Veredicto ronda 1: CAMBIOS REQUERIDOS (cerrada; ver «Ronda 2» al final)
 
 Cinco bloqueantes. Tres son «proyecto dañado» reproducidos con el binario (el juez, que solo leyó, no los vio:
 la sonda manda). Los 19 CA están implementados y nombrados por pruebas; seguridad e ingeniería sin bloqueantes.
@@ -90,8 +90,35 @@ en `cadena-completa.redes` (viene del generador de `main`).
 Para la `retro`: `documentos.py tests` no ve los tests en `src/**/tests.rs` y `regresion.py comparar` no
 traduce rutas de la spec a ids de cargo (dejaron pasar B5); van con las clases que repita el registro.
 
-## Ronda 2
+## Ronda 2 (cierre) · 16/12 · Veredicto: APROBADO
 
-Implementador nuevo con B1–B5 y las observaciones 1–3; luego `check -Completo`, `mutar -Solo` del arreglo y
-una ronda de cierre con un revisor nuevo sobre este verify.md y el diff del arreglo. La demo se regraba si el
-arreglo toca código de la feature.
+Arreglo de un implementador nuevo en `5331e49c` y `4fd16c09`; revisor nuevo de contexto limpio sobre este
+verify.md y `git diff 77a2f81d..1796c418`. Compuerta del arreglo: pruebas en rojo antes
+(`evidencia/r2-rojo-b1-b2-nucleo.txt`, `r2-rojo-b1-b2-cli.txt`), `check -Completo` verde con 1842 pruebas
+(`evidencia/r2-check-completo.txt`), `mutar -Solo` 30 de 30 detectadas y 1155 patrones que aplican. Demo de la
+CLI y video de la app regrabados y sellados en `1796c418` (`~/.fabrica/demos/redes/2026-12-15-fijar-elemento/`);
+capturas de CA-16 rehechas el 16/12 con el binario de `4fd16c09` (`out/f25-06/`, anotadas en su LEEME).
+
+| # | Cerrado | Prueba |
+|---|---|---|
+| B1 | sí: cerrojo común de `biblioteca/elementos/` en guardar y rescate (`project_io.rs:84`, `rescue.rs:92`); poda solo de lo que el guardado dejó de citar (`unused_copies.rs:57-115`); copia citada que falta → `E_PROJ_COPIA_DANADA` antes de escribir (`project_io.rs:112`); minúsculas | `b1_*` en `undo_and_save.rs` (incluidos dos hilos × 20 vueltas en disco) y `b1_a_project_named_in_capitals…` con el binario |
+| B2 | sí: `ok:true` con `data.copias_sin_borrar`, sin ruta absoluta; la app avanza su base | `b2_a_copy_held_open_stays_and_fijar_is_ok…`, `fia_b2_…`, `b2_…` de la app |
+| B3 | sí | capturas del 16/12 sin «Modelos de la biblioteca», con «fuente: —» |
+| B4 | sí: `base/breakdown_row.rs` con `pub use`; salen `PinnedRow`, `PinnedDensity` y sus conversores | `check -Completo` |
+| B5 | sí: lista ampliada; el caso SEG-02 sigue como `baking_into_a_library_outside_the_folder_is_refused` | — |
+| Obs. 1–3 | sí | `obs1_*`, `obs2_*`; D61 (f) anota `folders`, `remove_folder` y el orden de cerrojos |
+
+Sin bloqueantes nuevos (sin interbloqueo: el cerrojo del `.redes` siempre antes que el de la carpeta; ningún código
+`E_*` nuevo). Observaciones de la ronda 2, con destino (tickets nuevos de F25 en docs/18 al entregar):
+1. Copias huérfanas que ningún guardado posterior poda (la conservada por el historial de la app, la de un
+   rescate o la de un guardado fallido); docs/04 dice más de lo que pasa (`unused_copies.rs:89`). Destino:
+   ticket F25 de poda explícita y nota en docs/04.
+2. Con B4 las filas de `despiece` del `.redes` escriben `null` donde `PinnedRow` omitía el campo
+   (`base/breakdown_row.rs:19-41`); no rompe nada frente a `main` (`/11` nace aquí). Destino: decisión anotada en
+   D136 (se acepta) o `skip_serializing_if` en el mismo ticket.
+3. El rescate al cerrar espera el cerrojo de la carpeta hasta 10 s; si otro proceso lo retiene más, el rescate
+   falla (`rescue.rs:92`). Destino: ticket de fiabilidad de F25.
+4. Todos los guardados de una carpeta con copias se serializan, también los de proyectos sin elementos
+   (`unused_copies.rs:41`). Destino: nota en docs/04.
+5. `with_copies_not_removed` envuelve un `data` que no es objeto en `resultado` (`redes-cli/src/main.rs:977`).
+   Destino: el ticket de la observación 1.
