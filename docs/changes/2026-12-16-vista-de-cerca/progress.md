@@ -123,3 +123,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   `07-sin-halo-arranque` (`--sin-halo`), con su `.tree.json` (sin `luz-seleccion`, con
   `anillo-seleccion`). El «color de selección» que conserva CA-17 es el de `sel` (rótulo verde,
   fila del árbol, perfil); que la GPU no tiña TB-112 de cerca es el hallazgo 3 del 06.
+- 16/12, respuestas del orquestador a las dudas del ticket 07: tecla `H` aceptada como acceso por teclado (mismo criterio que `F`; `Tab` en toda la cinta y la tarjeta va al ticket aparte del 06); el «encendido/apagado» para lectores de pantalla en todo el grupo Capas se acepta (mejora de accesibilidad pequeña, va a `revisar`).
