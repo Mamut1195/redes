@@ -671,6 +671,9 @@ fn run(cli: Cli, t0: Instant) -> i32 {
     {
         return emit(refused_without_lock(&cmd_name, why), pretty, quiet);
     }
+    // A pinned version the layers this command uses now index differently: warned, never rewritten
+    // (F25-06, D-1 (a)).
+    let altered = layers::altered_on_opening(&p, without_official(&cli.cmd));
 
     // With --dry-run every command works on a copy, so the opened project, the one the envelope
     // names and the one saved, stays as the file is (F15-14b, D50).
@@ -689,6 +692,8 @@ fn run(cli: Cli, t0: Instant) -> i32 {
     };
     env.command = cmd_name;
     env = env.with_project(&p, &path.display().to_string());
+    env.diagnostics.extend(altered.iter().cloned());
+    env.warnings.extend(altered);
 
     // Whoever changes the project commits, and a commit moves the revision: that, not a list of
     // command names, says what is written (F15-14b, D50). Without the lock it is not written.
@@ -721,6 +726,20 @@ fn run(cli: Cli, t0: Instant) -> i32 {
         return emit(failed, pretty, quiet);
     }
     emit(env.within(elapsed(t0)), pretty, quiet)
+}
+
+/// Whether `cmd` turns the official layer off (`--sin-oficial`, D142): the commands on a project
+/// that take it.
+fn without_official(cmd: &Cmd) -> bool {
+    match cmd {
+        Cmd::Importar {
+            cmd: ImportarCmd::Plan { sin_oficial, .. },
+        }
+        | Cmd::Biblioteca {
+            cmd: BibliotecaCmd::Fijar { sin_oficial, .. },
+        } => *sin_oficial,
+        _ => false,
+    }
 }
 
 /// `W_SIN_CERROJO`: a command that did not save ran without the `.redes`'s lock, and why.

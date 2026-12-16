@@ -306,7 +306,8 @@ pub mod biblioteca {
         record_baked_pieces,
     };
     pub use crate::library_pin::{
-        ELEMENT_NOT_FOUND_WARNING, PinRequest, WARNING_CODES as PIN_WARNING_CODES, pin_on_request,
+        AlteredElement, ELEMENT_ALTERED_WARNING, ELEMENT_NOT_FOUND_WARNING, PinRequest,
+        WARNING_CODES as PIN_WARNING_CODES, altered_elements, pin_on_request,
     };
     pub use crate::library_placement::{
         ELEMENT_EXTRA, ELEMENT_PIECE_PREFIX, ElementPlacement, damaged_copies, drawn_piece_id,

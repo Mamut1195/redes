@@ -1,0 +1,44 @@
+# F25-06 ticket 07, REN: coste de W_ELEMENTO_ALTERADO al abrir (CLI, release)
+# orden: target\release\redes.exe -p red.redes proyecto info   (8 corridas por caso, seguidas)
+# proyecto: plan con un nodo por cada elemento de nivel >= 1 de biblioteca-oficial (copia reindexada
+#   con `biblioteca validar --capa --indexar`): 30 árboles fijados, 30 elementos en los árboles.
+# casos: sin-capa(base) = REDES_BIBLIOTECA_OFICIAL a una carpeta que no existe (no se lee nada);
+#   capa-indexada = la copia reindexada; capa-del-repo = biblioteca-oficial/ del repo tal cual
+#   (su indice.json nombra las mismas 36 carpetas). Sin APPDATA ni REDES_BIBLIOTECA(_USUARIO).
+# fecha: 2026-12-15; máquina: portátil RTX 3060, disco local. duration_ms = meta.duration_ms (incluye
+#   abrir el .redes y armar el sobre); pared_ms = Measure-Command del proceso entero.
+# guion: medir.ps1 + plan.py del scratchpad de la sesión (no versionados).
+# resultado: +2 ms de duration_ms (5 -> 7) con 30 árboles y la capa oficial; +1 a 3 ms de pared.
+# comparación (descartada): la primera versión validaba el índice contra las carpetas recorriendo la
+#   capa (como LayerIndex::load): 54-61 ms de duration_ms en los mismos casos; atribuido al recorrido
+#   (213 archivos con canonicalize; no perfilado). Se cambió a leer solo indice.json y buscar (sin abrir) el
+#   manifiesto de cada elemento fijado.
+# sin verificar: capa en carpeta de red; capa de 5000 elementos (el índice de ~1 MB se parsea entero).
+# indexar: ok=True indexado=True
+# importar: ok=True elementos_fijados=30
+# proyecto: arboles_fijados=30 elementos_en_arboles=30
+sin-capa(base)         corrida  1: duration_ms=15 pared_ms=31.9 avisos_alterado=0
+sin-capa(base)         corrida  2: duration_ms=5 pared_ms=20.8 avisos_alterado=0
+sin-capa(base)         corrida  3: duration_ms=5 pared_ms=21.0 avisos_alterado=0
+sin-capa(base)         corrida  4: duration_ms=5 pared_ms=21.1 avisos_alterado=0
+sin-capa(base)         corrida  5: duration_ms=5 pared_ms=21.0 avisos_alterado=0
+sin-capa(base)         corrida  6: duration_ms=5 pared_ms=20.5 avisos_alterado=0
+sin-capa(base)         corrida  7: duration_ms=5 pared_ms=20.6 avisos_alterado=0
+sin-capa(base)         corrida  8: duration_ms=5 pared_ms=20.0 avisos_alterado=0
+capa-indexada          corrida  1: duration_ms=7 pared_ms=22.3 avisos_alterado=0
+capa-indexada          corrida  2: duration_ms=7 pared_ms=21.9 avisos_alterado=0
+capa-indexada          corrida  3: duration_ms=7 pared_ms=21.9 avisos_alterado=0
+capa-indexada          corrida  4: duration_ms=7 pared_ms=22.8 avisos_alterado=0
+capa-indexada          corrida  5: duration_ms=7 pared_ms=22.9 avisos_alterado=0
+capa-indexada          corrida  6: duration_ms=7 pared_ms=23.5 avisos_alterado=0
+capa-indexada          corrida  7: duration_ms=7 pared_ms=23.3 avisos_alterado=0
+capa-indexada          corrida  8: duration_ms=7 pared_ms=23.8 avisos_alterado=0
+capa-del-repo          corrida  1: duration_ms=7 pared_ms=22.8 avisos_alterado=0
+capa-del-repo          corrida  2: duration_ms=7 pared_ms=22.6 avisos_alterado=0
+capa-del-repo          corrida  3: duration_ms=7 pared_ms=23.5 avisos_alterado=0
+capa-del-repo          corrida  4: duration_ms=7 pared_ms=22.6 avisos_alterado=0
+capa-del-repo          corrida  5: duration_ms=7 pared_ms=22.5 avisos_alterado=0
+capa-del-repo          corrida  6: duration_ms=9 pared_ms=24.0 avisos_alterado=0
+capa-del-repo          corrida  7: duration_ms=7 pared_ms=21.8 avisos_alterado=0
+capa-del-repo          corrida  8: duration_ms=7 pared_ms=22.7 avisos_alterado=0
+

@@ -354,7 +354,10 @@ Cuando un elemento entra al proyecto (por el plan o por el `Comando` `asignar_el
 
 El proyecto se abre solo, en otra máquina, sin las bibliotecas. Si la biblioteca trae la misma
 referencia con otra huella (alguien tocó una versión publicada), el proyecto sigue con su copia y
-avisa `W_ELEMENTO_ALTERADO`; `redes biblioteca validar --capa` lo marca como error de la capa.
+avisa `W_ELEMENTO_ALTERADO`; `redes biblioteca validar --capa` lo marca como error de la capa. El
+aviso lo da toda orden de la CLI al abrir el proyecto, comparando con el índice de cada capa (§6.4)
+sin abrir manifiestos: unos bytes cambiados sin rehacer el índice solo los ve `validar --capa`. La app
+no lo comprueba al abrir (F25-06, D-1 (a)).
 Cambiar de versión es un acto explícito (`asignar_elemento`, `redes biblioteca fijar`; D136) que
 entra en el journal.
 

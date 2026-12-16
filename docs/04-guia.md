@@ -2104,6 +2104,28 @@ redes -p red.redes biblioteca fijar --elemento usuario/valvulas/compuerta-bridad
   `E_STATE_NOT_FOUND` (un código que no existe, una familia sin nodos); `E_BIB_VERSION_PUBLICADA` (la
   huella pedida en un lote no es la de esa versión en la capa).
 
+**`W_ELEMENTO_ALTERADO`: una versión fijada que la capa trae con otra huella (F25-06, D-1 (a)).**
+Toda orden de la CLI que abre un proyecto con elementos fijados (`cantidades`, `validar`, `proyecto
+info`, `fijar`…) compara la huella de cada elemento de cada árbol fijado con la que anota el
+`indice.json` de su capa, con las capas de la orden (`--sin-oficial` apaga la oficial donde la orden
+lo admite). Si difiere, alguien alteró una versión publicada, y el sobre trae el aviso con la
+referencia, los nodos que la usan y las dos huellas (`details.referencia`, `details.nodos`,
+`details.huella_proyecto`, `details.huella_capa`; el mensaje no nombra la carpeta de la capa).
+
+- El proyecto sigue con su copia: se dibuja y se cuenta igual, y la orden no reescribe nada.
+- Qué hacer: `redes biblioteca validar --capa <raíz>` dice qué cambió en la capa. Una versión
+  publicada no se altera: se publica otra (`@1.1`) y se fija a mano con `biblioteca fijar`.
+- Solo se lee el índice de cada capa, nunca un manifiesto: unos bytes cambiados sin rehacer el índice
+  no dan el aviso (los ve `validar --capa`). Una capa sin índice o con el índice ilegible no avisa, ni
+  una versión que la capa ya no tiene (en su índice o en su carpeta). Un proyecto sin elementos
+  fijados no lee ninguna capa.
+- Costo: leer el `indice.json` de cada capa de la que el proyecto fijó algo y buscar (sin abrirlo) el
+  manifiesto de cada elemento fijado; sin recorrer la capa. Medido en release con la capa oficial y
+  30 árboles fijados: +2 ms por orden (`docs/changes/2026-12-15-fijar-elemento/evidencia/07-aviso-alterado.txt`);
+  en una carpeta de red o con 5 000 elementos, sin verificar.
+- Publicar `@1.1` sin fijarla no cambia nada: el proyecto sigue en `@1.0`, sin aviso.
+- La app no lo comprueba al abrir (D-1 (a)).
+
 **En la app: el selector «Elemento» del inspector (F25-06).** Con un nodo seleccionado, la sección
 «Elemento» de la tarjeta dice qué elemento tiene fijado (o «sin elemento de la biblioteca») y trae
 el botón **Cambiar elemento** (clave `elemento-elegir`).

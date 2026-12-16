@@ -31,14 +31,25 @@ use crate::pinned_element::{
 };
 use crate::sources::Fuentes;
 
+mod altered;
+
+pub use altered::{AlteredElement, ELEMENT_ALTERED_WARNING, altered_elements};
+
 pub const ELEMENT_NOT_FOUND_WARNING: &str = "W_ELEMENTO_NO_ENCONTRADO";
 
 /// The warnings of pinning, as `redes esquema` publishes them.
-pub const WARNING_CODES: &[(&str, &str, i32)] = &[(
-    ELEMENT_NOT_FOUND_WARNING,
-    "importar plan: el elemento que el plan pide para un nodo no está en ninguna capa encendida (o su versión no existe, sus parámetros salen de lo declarado o no pasa `biblioteca validar`); la importación sigue, el nodo se dibuja con su pieza de respaldo, `validar` da `elemento_sin_biblioteca` y la lista de materiales pone «sin dato» (docs/28 §8.4)",
-    0,
-)];
+pub const WARNING_CODES: &[(&str, &str, i32)] = &[
+    (
+        ELEMENT_NOT_FOUND_WARNING,
+        "importar plan: el elemento que el plan pide para un nodo no está en ninguna capa encendida (o su versión no existe, sus parámetros salen de lo declarado o no pasa `biblioteca validar`); la importación sigue, el nodo se dibuja con su pieza de respaldo, `validar` da `elemento_sin_biblioteca` y la lista de materiales pone «sin dato» (docs/28 §8.4)",
+        0,
+    ),
+    (
+        ELEMENT_ALTERED_WARNING,
+        "toda orden de la CLI que abre un proyecto con elementos fijados: el índice de la capa encendida anota otra huella para una versión que el proyecto fijó (alguien alteró una versión publicada); el aviso nombra la referencia, los nodos y las dos huellas. El proyecto sigue con su copia, se dibuja y se cuenta igual y no se reescribe nada; `biblioteca validar --capa <raíz>` dice qué cambió en la capa (docs/28 §6.3)",
+        0,
+    ),
+];
 
 static NO_PARAMETERS: Parameters = BTreeMap::new();
 

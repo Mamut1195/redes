@@ -255,6 +255,38 @@ fn matching_index(
     None
 }
 
+/// A layer's fingerprints as its `indice.json` writes them down, read alone: no manifest is opened
+/// and the layer is not walked, so comparing a project's pins costs one file and one look per
+/// element whatever the layer's size (F25-06).
+#[derive(Clone, Debug)]
+pub struct IndexedFingerprints {
+    root: PathBuf,
+    by_key: BTreeMap<Key, String>,
+}
+
+impl IndexedFingerprints {
+    /// The index of the layer at `root`; `None` when there is none or it cannot be read.
+    pub fn read(sources: &dyn Fuentes, root: &Path) -> Option<IndexedFingerprints> {
+        let indexed = read_index(sources, &root.join(INDEX_FILE)).ok()?;
+        Some(IndexedFingerprints {
+            root: root.to_path_buf(),
+            by_key: indexed
+                .into_iter()
+                .map(|(key, entry)| (key, entry.fingerprint))
+                .collect(),
+        })
+    }
+
+    /// The fingerprint the index writes down for `id` at `version`, while the layer still holds
+    /// that element's manifest (looked for, not read): an index that names a folder no longer there
+    /// tells nothing about it.
+    pub fn of(&self, sources: &dyn Fuentes, id: &str, version: Version) -> Option<&str> {
+        let fingerprint = self.by_key.get(&(id.to_string(), version))?;
+        let manifest = entry_folder(&self.root, id, &version.to_string()).join(MANIFEST_FILE);
+        sources.existe(&manifest).then_some(fingerprint.as_str())
+    }
+}
+
 /// The entries of the index at `path` by key, or why they cannot be trusted.
 fn read_index(sources: &dyn Fuentes, path: &Path) -> Result<BTreeMap<Key, IndexEntry>, String> {
     let bytes = read_up_to(sources, path, MAX_INDEX_BYTES).map_err(|e| e.message())?;

@@ -651,5 +651,7 @@ fn ca10_a_refused_save_writes_no_element_copy() {
     assert_eq!(after, before);
 }
 
+/// `W_ELEMENTO_ALTERADO` against each layer's index (F25-06, CA-10).
+mod altered;
 /// `asignar_elemento` through the channel (F25-06), with these layers.
 mod assign_element;

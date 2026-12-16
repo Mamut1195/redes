@@ -26,8 +26,8 @@ pub use crate::library_ref::{ElementRef, Layer, Version, VersionRequest};
 pub use import::{Imported, import_element};
 pub(crate) use index::read_up_to;
 pub use index::{
-    INDEX_FILE, INDEX_SCHEMA, IndexEntry, IndexState, LayerCheck, LayerIndex, check_layer,
-    write_index,
+    INDEX_FILE, INDEX_SCHEMA, IndexEntry, IndexState, IndexedFingerprints, LayerCheck, LayerIndex,
+    check_layer, write_index,
 };
 pub use recipes::{RECIPE_CONTRACT_SUFFIX, layer_recipes};
 

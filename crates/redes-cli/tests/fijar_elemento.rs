@@ -913,3 +913,217 @@ fn ca19_the_projects_of_the_repository_open_in_the_current_version() {
         assert_eq!(code, 0, "{name}: {env}");
     }
 }
+
+// ---- W_ELEMENTO_ALTERADO on opening (ticket 07: CA-10, CA-03, D-1 (a)) ----
+
+const ALTERED: &str = "W_ELEMENTO_ALTERADO";
+
+/// Rewrites the index of the official layer under `dir`, as whoever publishes does.
+fn reindex(dir: &Path) {
+    let layer = dir.join("oficial");
+    let (code, env) = in_layers(
+        &[
+            "biblioteca",
+            "validar",
+            "--capa",
+            layer.to_str().unwrap(),
+            "--indexar",
+        ],
+        dir,
+    );
+    assert_eq!(code, 0, "{env}");
+    assert!(layer.join("indice.json").is_file(), "{env}");
+}
+
+/// The `W_ELEMENTO_ALTERADO` diagnostics of `env`.
+fn altered_warnings(env: &Value) -> Vec<Value> {
+    env["diagnostics"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|d| d["code"] == ALTERED)
+        .cloned()
+        .collect()
+}
+
+/// The fingerprint `red.redes` under `dir` pinned for `reference`.
+fn pinned_fingerprint(dir: &Path, reference: &str) -> String {
+    saved(&dir.join("red.redes"))["elementos"][reference]["arbol"][0]["huella"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+#[test]
+fn ca10_an_altered_and_reindexed_version_warns_on_opening_and_the_project_stays_with_its_copy() {
+    let dir = pinned_at_10("alterado-ca10");
+    reindex(&dir);
+    let pinned = pinned_fingerprint(&dir, VALVE_10);
+    let bill = ["-p", "red.redes", "cantidades", "--grupo", "despiece"];
+    let (code, counted_before) = in_layers(&bill, &dir);
+    assert_eq!(code, 0, "{counted_before}");
+    assert!(
+        altered_warnings(&counted_before).is_empty(),
+        "the layer as pinned: {counted_before}"
+    );
+
+    let mut altered = valve("1.0");
+    altered["autor"] = json!("otro autor");
+    publish(&dir, "oficial", &altered);
+    reindex(&dir);
+    let now = listed_fingerprint(&dir, VALVE_10);
+    assert_ne!(now, pinned);
+    let files_before = project_files(&dir);
+
+    for order in [
+        &bill[..],
+        &["-p", "red.redes", "validar"][..],
+        &["-p", "red.redes", "proyecto", "info"][..],
+    ] {
+        let (code, env) = in_layers(order, &dir);
+        assert_eq!(code, 0, "{order:?}: {env}");
+        let warnings = altered_warnings(&env);
+        assert_eq!(warnings.len(), 1, "{order:?}: one warning: {env}");
+        let warning = &warnings[0];
+        assert_eq!(warning["severity"], "warning", "{env}");
+        let message = warning["message"].as_str().unwrap();
+        for part in [VALVE_10, "VL-111", pinned.as_str(), now.as_str()] {
+            assert!(message.contains(part), "{order:?}: {part} in {message}");
+        }
+        let layer_root = dir.join("oficial").display().to_string();
+        assert!(
+            !env.to_string().contains(&layer_root.replace('\\', "\\\\")),
+            "SEG: the layer's folder is not named: {env}"
+        );
+        assert_eq!(warning["details"]["referencia"], VALVE_10, "{env}");
+        assert_eq!(warning["details"]["nodos"], json!(["VL-111"]), "{env}");
+        assert_eq!(warning["details"]["huella_proyecto"], pinned, "{env}");
+        assert_eq!(warning["details"]["huella_capa"], now, "{env}");
+        if order == &bill[..] {
+            assert_eq!(
+                env["data"], counted_before["data"],
+                "counted the same with its copy"
+            );
+        }
+    }
+    assert_eq!(
+        project_files(&dir),
+        files_before,
+        "no file of the project changes"
+    );
+    assert_eq!(pinned_fingerprint(&dir, VALVE_10), pinned);
+}
+
+#[test]
+fn ca03_publishing_11_without_pinning_changes_neither_the_project_nor_its_bill_nor_warns() {
+    let dir = scratch_dir("alterado-ca03");
+    publish(&dir, "oficial", &valve("1.0"));
+    imported(&dir, "red.redes", &["VL-111"]);
+    reindex(&dir);
+    let bill = ["-p", "red.redes", "cantidades", "--grupo", "despiece"];
+    let (code, before) = in_layers(&bill, &dir);
+    assert_eq!(code, 0, "{before}");
+    std::fs::copy(dir.join("red.redes"), dir.join("anterior.redes")).unwrap();
+    let files_before = project_files(&dir);
+
+    publish(&dir, "oficial", &valve("1.1"));
+    reindex(&dir);
+    let (code, after) = in_layers(&bill, &dir);
+    assert_eq!(code, 0, "{after}");
+    assert_eq!(
+        after["data"].to_string(),
+        before["data"].to_string(),
+        "the same bill byte for byte"
+    );
+    assert_eq!(codes(&after), codes(&before), "no new warning: {after}");
+    assert!(altered_warnings(&after).is_empty(), "{after}");
+    let project = saved(&dir.join("red.redes"));
+    assert_eq!(node(&project, "VL-111")["elemento"]["referencia"], VALVE_10);
+    assert_eq!(project_files(&dir), files_before, "nothing rewritten");
+
+    let (code, diff) = in_layers(
+        &[
+            "proyecto",
+            "diff",
+            "--a",
+            "anterior.redes",
+            "--b",
+            "red.redes",
+        ],
+        &dir,
+    );
+    assert_eq!(code, 0, "{diff}");
+    assert_eq!(diff["data"]["resumen"]["sin_cambios"], true, "{diff}");
+}
+
+#[test]
+fn fia_an_unreadable_index_or_no_layers_or_without_official_give_no_warning_and_the_order_runs() {
+    let dir = pinned_at_10("alterado-fia");
+    let mut altered = valve("1.0");
+    altered["autor"] = json!("otro autor");
+    publish(&dir, "oficial", &altered);
+    reindex(&dir);
+    let info = ["-p", "red.redes", "proyecto", "info"];
+    let (_, env) = in_layers(&info, &dir);
+    assert_eq!(altered_warnings(&env).len(), 1, "the setting warns: {env}");
+
+    let (code, env) = without_layers(&info, &dir);
+    assert_eq!(code, 0, "{env}");
+    assert!(altered_warnings(&env).is_empty(), "without layers: {env}");
+
+    // Refused, because the reference is the official layer's, and without that layer's warning.
+    let (_, env) = fijar(
+        &dir,
+        &[
+            "--sin-oficial",
+            "--elemento",
+            VALVE_10,
+            "--codigo",
+            "VL-111",
+        ],
+    );
+    assert_eq!(first_error(&env)["code"], "E_BIB_REFERENCIA", "{env}");
+    assert!(
+        altered_warnings(&env).is_empty(),
+        "the official layer takes no part with --sin-oficial: {env}"
+    );
+
+    std::fs::write(dir.join("oficial").join("indice.json"), b"{ no es json").unwrap();
+    let (code, env) = in_layers(&info, &dir);
+    assert_eq!(code, 0, "{env}");
+    assert!(altered_warnings(&env).is_empty(), "unreadable index: {env}");
+}
+
+#[test]
+fn fia_a_project_without_pinned_elements_reads_no_layer() {
+    let dir = scratch_dir("alterado-sin-fijados");
+    std::fs::create_dir_all(dir.join("oficial")).unwrap();
+    std::fs::write(dir.join("oficial").join("indice.json"), b"{ no es json").unwrap();
+    let (code, env) = in_layers(
+        &[
+            "proyecto",
+            "nuevo",
+            "--nombre",
+            "Vacío",
+            "--crs",
+            "EPSG:32717",
+            "--salida",
+            "red.redes",
+        ],
+        &dir,
+    );
+    assert_eq!(code, 0, "{env}");
+    let (code, env) = in_layers(&["-p", "red.redes", "proyecto", "info"], &dir);
+    assert_eq!(code, 0, "{env}");
+    assert!(
+        codes(&env).is_empty(),
+        "no layer read, nothing warned: {env}"
+    );
+}
+
+#[test]
+fn ca15_the_schema_publishes_w_elemento_alterado() {
+    let (code, env) = in_layers(&["esquema"], &scratch_dir("alterado-ca15"));
+    assert_eq!(code, 0, "{env}");
+    assert!(env.to_string().contains(ALTERED), "{env}");
+}

@@ -649,6 +649,11 @@ expression: schema
         0
       ],
       [
+        "W_ELEMENTO_ALTERADO",
+        "toda orden de la CLI que abre un proyecto con elementos fijados: el índice de la capa encendida anota otra huella para una versión que el proyecto fijó (alguien alteró una versión publicada); el aviso nombra la referencia, los nodos y las dos huellas. El proyecto sigue con su copia, se dibuja y se cuenta igual y no se reescribe nada; `biblioteca validar --capa <raíz>` dice qué cambió en la capa (docs/28 §6.3)",
+        0
+      ],
+      [
         "W_IFC_ETAPA_ILEGIBLE",
         "exportar ifc: la etapa (attrs.etapa) de un objeto no es texto ni un entero (un decimal con fracción, un booleano): el objeto se exporta fuera de todo grupo de etapa, sin redondear ni adivinar; uno por objeto, con su código y el valor leído, y data.resumen.etapa_ilegible los lista (D146)",
         0

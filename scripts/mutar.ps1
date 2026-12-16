@@ -8412,6 +8412,66 @@ $mutaciones = @(
         Que = "dejar la raiz de la capa en el mensaje de un rechazo (F25-06)"
     },
     @{
+        Nombre = "alterado-solo-la-raiz"
+        Archivo = "crates/redes-core/src/library_pin/altered.rs"
+        Patron = 'for element in &tree\.tree \{'
+        Reemplazo = 'for element in tree.tree.iter().take(1) {'
+        Prueba = "library_pin::tests::altered::ca10_an_element_below_the_root"
+        Que = "comparar solo el elemento raiz del arbol fijado (F25-06, CA-10)"
+    },
+    @{
+        Nombre = "alterado-sin-la-referencia"
+        Archivo = "crates/redes-core/src/library_layers/index.rs"
+        Patron = 'let fingerprint = self\.by_key\.get\(&\(id\.to_string\(\), version\)\)\?;'
+        Reemplazo = 'let fingerprint = self.by_key.get(&(id.to_string(), version)).or(self.by_key.values().next())?;'
+        Prueba = "library_pin::tests::altered::fia_a_reference_the_layer_no_longer_indexes"
+        Que = "avisar cuando la capa ya no tiene la referencia fijada (F25-06)"
+    },
+    @{
+        Nombre = "alterado-sin-capas"
+        Archivo = "crates/redes-core/src/library_pin/altered.rs"
+        Patron = 'let Some\(root\) = roots\.root\(layer\) else \{'
+        Reemplazo = 'let Some(root) = roots.root(layer).or(Some(std::path::Path::new(layer.name()))) else {'
+        Prueba = "library_pin::tests::altered::without_layers_or_without_pinned_trees"
+        Que = "comprobar sin capas, en una carpeta que nadie encendio (F25-06)"
+    },
+    @{
+        Nombre = "alterado-siempre"
+        Archivo = "crates/redes-core/src/library_pin/altered.rs"
+        Patron = 'if in_layer != pinned \{'
+        Reemplazo = 'if true {'
+        Prueba = "library_pin::tests::altered::the_same_fingerprints"
+        Que = "avisar aunque el indice anote la misma huella (F25-06, CA-03)"
+    },
+    @{
+        Nombre = "alterado-con-la-capa-apagada"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = '\} => \*sin_oficial,'
+        Reemplazo = '} => false,'
+        Prueba = "fia_an_unreadable_index"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "comprobar la capa oficial que la orden apaga con --sin-oficial (F25-06)"
+    },
+    @{
+        Nombre = "alterado-fuera-del-sobre"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'env\.diagnostics\.extend\(altered\.iter\(\)\.cloned\(\)\);'
+        Reemplazo = '{}'
+        Prueba = "ca10_an_altered_and_reindexed"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "dejar W_ELEMENTO_ALTERADO fuera de los diagnosticos del sobre (F25-06, CA-10)"
+    },
+    @{
+        Nombre = "alterado-indice-desactualizado"
+        Archivo = "crates/redes-core/src/library_layers/index.rs"
+        Patron = 'sources\.existe\(&manifest\)\.then_some\(fingerprint\.as_str\(\)\)'
+        Reemplazo = 'Some(fingerprint.as_str())'
+        Prueba = "library_pin::tests::altered::fia_an_index_that_names_a_folder_no_longer"
+        Que = "creer la huella que el indice anota para una carpeta que ya no esta y dar un aviso falso (F25-06)"
+    },
+    @{
         Nombre = "asignar-elemento-sin-rechazo-por-huella"
         Archivo = "crates/redes-core/src/session/element.rs"
         Patron = '&& \*asked != pinned\.fingerprint'
