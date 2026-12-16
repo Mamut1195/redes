@@ -12,7 +12,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 
 | # | Estado | Rama | Commit |
 |---|---|---|---|
-| 01 | listo (usa Blender 5.1) | — | — |
+| 01 | construido (cadena horneada con Blender 5.1; tiempo y tamaño en `evidencia/01-tamano-y-horneado.md`) | cambio/vista-de-cerca | ver `git log --grep VR-03` |
 | 02 | listo | — | — |
 | 03 | listo | — | — |
 | 04 | listo | — | — |
@@ -32,5 +32,10 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   hornee). No hay `out/paquete/cache` en esta máquina: el 01 hornea todas las recetas desde cero.
 - Plan (16/12): hoy `asignar_piezas_horneadas` hace `commit` siempre (`session/presentation.rs:36`);
   CA-13 exige que rehornear sin cambios no toque el `.redes` (plan, Dudas 1).
+- 01 (16/12): `asignar_piezas_horneadas` ya no anota nada si ningún objeto cambia de pieza y la
+  biblioteca es la misma. `scripts/hornear-cadena.ps1` hornea en `out/hornear-cadena/` y solo toca
+  `demo/` si todo sale bien y algo cambió (ignora la hora del journal). El journal cita las recetas
+  relativas al repo (`biblioteca-oficial\…`), sin carpetas de esta máquina. Mediciones «antes» y
+  «después» de abrir y del primer cuadro: `evidencia/01-rendimiento-cadena.md`.
 - Orden recomendado en serie: 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09. El 01 no puede correr a la
   vez que una compilación.

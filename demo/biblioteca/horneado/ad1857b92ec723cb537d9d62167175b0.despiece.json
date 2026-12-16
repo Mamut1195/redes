@@ -1,0 +1,28 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_air_valve",
+  "componentes": [
+    {
+      "componente": "collarin",
+      "descripcion": "collarín de derivación",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "hierro_ductil",
+      "dn_mm": 100,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "cuerpo",
+      "descripcion": "ventosa (cuerpo y brida)",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "hierro_ductil",
+      "dn_mm": 100,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    }
+  ]
+}

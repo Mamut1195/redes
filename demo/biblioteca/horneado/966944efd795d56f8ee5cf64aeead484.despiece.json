@@ -1,0 +1,17 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_tee",
+  "componentes": [
+    {
+      "componente": "cuerpo",
+      "descripcion": "tee",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "pvc",
+      "dn_mm": 160,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    }
+  ]
+}

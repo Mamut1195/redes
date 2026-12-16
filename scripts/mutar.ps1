@@ -10126,6 +10126,22 @@ $mutaciones = @(
         Destino = "fijar_elemento"
         Que = "abrir un .redes de la version anterior del esquema (F25-06, CA-19, D10)"
     }
+    @{
+        Nombre = "rehornear-siempre-hace-commit"
+        Archivo = "crates/redes-core/src/session/presentation.rs"
+        Patron = 'if !pointed\.changed && p\.biblioteca\.as_deref\(\) == Some\(biblioteca\.as_str\(\)\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "ca13_baking_again_without_changes_does_not_commit"
+        Que = "rehornear desde la cache sin cambios suma una entrada al journal y sube la revision (vista de cerca, CA-13)"
+    }
+    @{
+        Nombre = "rehornear-sin-commit-aunque-cambie-una-pieza"
+        Archivo = "crates/redes-core/src/session/presentation.rs"
+        Patron = 'if !pointed\.changed && p\.biblioteca'
+        Reemplazo = 'if p.biblioteca'
+        Prueba = "ca13_a_bake_that_changes_a_piece_commits"
+        Que = "no hacer commit de un horneado que da otra pieza a un objeto (vista de cerca, CA-13)"
+    }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {
     Write-Host "No hay ninguna mutación llamada '$Solo'." -ForegroundColor Red

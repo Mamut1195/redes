@@ -1,0 +1,50 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_outfall",
+  "componentes": [
+    {
+      "componente": "cabezal",
+      "descripcion": "muro de cabeza con la boca del tubo",
+      "cantidad": 0.5375,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "zampeado",
+      "descripcion": "zampeado (losa de salida)",
+      "cantidad": 0.48,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "aleros",
+      "descripcion": "aleros",
+      "cantidad": null,
+      "unidad": "m3",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": null,
+      "motivo": "el diseño no da los aleros"
+    },
+    {
+      "componente": "proteccion_cauce",
+      "descripcion": "protección del cauce (enrocado)",
+      "cantidad": null,
+      "unidad": "m3",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": null,
+      "motivo": "el diseño no da la protección del cauce"
+    }
+  ]
+}

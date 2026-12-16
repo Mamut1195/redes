@@ -1761,6 +1761,19 @@ redes biblioteca hornear --receta tools\blender\build_manhole.receta.json --para
 - El paquete trae la cadena ya horneada (`demo\biblioteca\horneado\`). Antes de llamar a Blender,
   `hornear` copia de ahí a la caché del proyecto las piezas con la misma clave: `redes proyecto
   cadena` seguido de las 29 recetas no necesita Blender.
+- **La cadena demo del repo también va horneada** (VR-03, D151): `demo\cadena-completa.redes` cita
+  `demo\biblioteca.json` y sus piezas en `demo\biblioteca\horneado\` (`.glb` y despiece, sin
+  `.blend`), así que abre con las piezas de Blender sin Blender. Se regenera con
+  `pwsh -File scripts\hornear-cadena.ps1` (`-Redes <redes.exe>` para otro binario; por omisión
+  `target\release\redes.exe`): parte siempre de `redes proyecto cadena`, hornea cada receta de la
+  capa oficial por nombre (`$REDES_BIBLIOTECA_OFICIAL=biblioteca-oficial`, `--sin-blend
+  --sin-compartida`, el pozo primero y el tubo al final, como el paquete) en `out\hornear-cadena\`,
+  y solo si todas salen bien reemplaza la cadena, su manifiesto y las piezas que el manifiesto
+  cita. Blender solo corre para las piezas que no estén ya versionadas. Rehornear desde la caché no
+  cambia el `.redes`: `asignar_piezas_horneadas` no anota nada cuando ningún objeto cambia de pieza
+  y la biblioteca es la misma. La prueba `crates\redes-cli\tests\vista_de_cerca.rs` (CA-13, en
+  `check`) rehornea una copia sin Blender y exige los mismos bytes: **si cambia una receta, un
+  módulo compartido o `redes_bake.py` y no se corre el guion, `check` falla** y dice qué correr.
 
 #### Despiece de cada pieza y lista de materiales (F20-10, F20-11, D24)
 

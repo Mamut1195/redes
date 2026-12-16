@@ -1,0 +1,50 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_plant_imhoff_tank",
+  "componentes": [
+    {
+      "componente": "tolva",
+      "descripcion": "losa de fondo y tolva del digestor",
+      "cantidad": 33.9433,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "muros",
+      "descripcion": "muros",
+      "cantidad": 35.0562,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "sedimentador",
+      "descripcion": "muros y fondo en V del sedimentador",
+      "cantidad": 6.5407,
+      "unidad": "m3",
+      "material": "hormigon",
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "purga_lodos",
+      "descripcion": "tubería de remoción de lodos",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": null,
+      "dn_mm": null,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    }
+  ]
+}

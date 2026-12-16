@@ -1,0 +1,39 @@
+{
+  "schema": "redes.despiece/1",
+  "receta": "build_valve",
+  "componentes": [
+    {
+      "componente": "cuerpo",
+      "descripcion": "cuerpo de la válvula",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "hierro_ductil",
+      "dn_mm": 150,
+      "clase": null,
+      "fuente": "diseño",
+      "motivo": null
+    },
+    {
+      "componente": "bridas",
+      "descripcion": "bridas de la válvula",
+      "cantidad": 2,
+      "unidad": "u",
+      "material": "hierro_ductil",
+      "dn_mm": 150,
+      "clase": null,
+      "fuente": "diseño + receta",
+      "motivo": null
+    },
+    {
+      "componente": "accionamiento",
+      "descripcion": "volante o actuador; con caja, dado de maniobra",
+      "cantidad": 1,
+      "unidad": "u",
+      "material": "acero",
+      "dn_mm": 150,
+      "clase": null,
+      "fuente": "receta",
+      "motivo": null
+    }
+  ]
+}
