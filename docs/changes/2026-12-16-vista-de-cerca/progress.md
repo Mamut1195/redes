@@ -93,3 +93,4 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   cadena TB-101 se aparta de su cuerda en alzado (no en planta): la prueba lo mira de lado. Banco
   `banco_rejilla_seleccion`: el armado con 20 000 tramos sube de ~5 a ~12 ms encuadrada y de ~0,2 a
   ~5–6,5 ms de cerca (`evidencia/05-rejilla-seleccion.md`).
+- 16/12, respuestas del orquestador a las dudas del ticket 05: el coste de armar la rejilla (5 → 12 ms encuadrada con 20 000 tramos, una vez por cámara al primer clic) se acepta: un clic sigue por debajo de un cuadro y la evidencia está en `evidencia/05-rejilla-seleccion.md`. Un tubo cercano más gordo que 14 pt: el «trazo» de la spec es el tubo dibujado, así que el ticket 06 mide la tolerancia desde su borde en pantalla (radio dibujado + 14 pt), con su prueba, si no cambia lo que elige CA-08/CA-09.
