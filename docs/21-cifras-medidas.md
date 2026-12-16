@@ -1378,7 +1378,7 @@ archivos de terreno y ortofoto cita: +66 ms con 50 000 tramos, y solo mientras h
 ### 4.42 Leer las capas al fijar y avisar `W_ELEMENTO_ALTERADO` (F25-06, D136, 15/12/2026)
 
 Release, portátil de desarrollo (RTX 3060, disco local), capa oficial del repo (36 elementos). Dos
-mediciones del cambio `docs/changes/2026-12-15-fijar-elemento/`:
+mediciones del cambio `docs/changes/archive/2026-12-15-fijar-elemento/`:
 
 | Medida | Caso | `meta.duration_ms` |
 |---|---|---:|

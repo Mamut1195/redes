@@ -1,7 +1,7 @@
 # Spec: Cambiar el elemento o la versión de un nodo
 
-Estado: aprobada (puerta 1, 15/12)
-Épica: [ROADMAP](../../product/ROADMAP.md), fila 10 «F25 Biblioteca jerárquica», ticket F25-06
+Estado: entregada (16/12)
+Épica: [ROADMAP](../../../product/ROADMAP.md), fila 10 «F25 Biblioteca jerárquica», ticket F25-06
 (D136; docs/28 §6.3, §11 y §14).
 
 ## Problema

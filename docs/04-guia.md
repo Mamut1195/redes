@@ -2128,7 +2128,7 @@ referencia, los nodos que la usan y las dos huellas (`details.referencia`, `deta
   fijados no lee ninguna capa.
 - Costo: leer el `indice.json` de cada capa de la que el proyecto fijó algo y buscar (sin abrirlo) el
   manifiesto de cada elemento fijado; sin recorrer la capa. Medido en release con la capa oficial y
-  30 árboles fijados: +2 ms por orden (`docs/changes/2026-12-15-fijar-elemento/evidencia/07-aviso-alterado.txt`);
+  30 árboles fijados: +2 ms por orden (`docs/changes/archive/2026-12-15-fijar-elemento/evidencia/07-aviso-alterado.txt`);
   en una carpeta de red o con 5 000 elementos, sin verificar.
 - Publicar `@1.1` sin fijarla no cambia nada: el proyecto sigue en `@1.0`, sin aviso.
 - La app no lo comprueba al abrir (D-1 (a)).

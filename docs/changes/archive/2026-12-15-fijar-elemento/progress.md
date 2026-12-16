@@ -1,8 +1,8 @@
 # Progreso: Cambiar el elemento o la versión de un nodo (F25-06)
 
 Rama de integración: `cambio/fijar-elemento`
-Estación actual: revisado (ronda 2, APROBADO)
-Siguiente paso: entregar · lanza: Jonnathan (puerta 3) · puerta pendiente: 3
+Estación actual: entregado el 16/12 (puerta 3 aceptada; fusión local en main y push)
+Siguiente paso: VR-01…08 (docs/18 §VR) y paridad CLI–app · lanza: agente · puerta pendiente: 1
 Ronda de revisión: 1
 
 Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan al cerrar cada estación.

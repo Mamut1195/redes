@@ -574,7 +574,7 @@ Elemento que no existe en ninguna capa encendida, versión que no existe o pará
 
 ### 8.6 Lo que fija F25-06 (`asignar_elemento`, `redes biblioteca fijar`, D136)
 
-Decisiones menores de la spec (`docs/changes/2026-12-15-fijar-elemento/spec.md`) y de su puerta 2:
+Decisiones menores de la spec (`docs/changes/archive/2026-12-15-fijar-elemento/spec.md`) y de su puerta 2:
 
 - La versión va exacta, como en el plan (`@MAYOR` sin menor se rechaza).
 - Un elemento no encontrado o rechazado **rechaza el `Comando`** (es un acto explícito), a diferencia
