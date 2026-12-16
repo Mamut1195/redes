@@ -145,3 +145,14 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   `check.ps1` VERDE. Prueba propia que cambia: `fia_a_copy_that_cannot_be_removed_is_an_error_…`
   pasa a `fia_b2_…` (B2) y la última afirmación de `ca12_a_copy_the_rescue_cites_…` (con la poda
   estricta la copia queda: ese guardado no dejó de citarla).
+- 16/12, traspaso (pausa por reinicio de la PC): hechos y en commit B1, B2, B4, B5 (confirmado:
+  SEG-02 sigue en `baking_into_a_library_outside_the_folder_is_refused`) y observaciones 1–3 en
+  `5331e49c`; el sobre de error de `save` en caja (clippy::all vuelve a 18) y `check -Completo`
+  VERDE (1842 pruebas, `evidencia/r2-check-completo.txt`) en `4fd16c09`. Nada queda sin commit
+  salvo `out/` (no versionado): B3 hecho en disco, entradas regeneradas a `/11` con
+  `out/f25-06/regenerar.ps1` y las 9 capturas de `captura.ps1` rehechas con el binario release
+  de `4fd16c09` (sin «Modelos de la biblioteca»; «fuente: —» visible); falta anotarlo en
+  `out/f25-06/LEEME.md`. Falta: regrabar la demo (`scripts/demo.ps1 fijar-elemento -Cambio
+  2026-12-15-fijar-elemento`, interrumpida sin tocar los videos viejos de `0513297d`) y el video de
+  la app (guion listo en `out/f25-06/video-app.json`, `redes-app --video` sobre una copia de
+  `out/f25-06/cadena-completa.redes`), sus `.commit` y la nota en progress.
