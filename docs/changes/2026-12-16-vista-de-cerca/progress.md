@@ -16,7 +16,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 02 | construido (pruebas CA-15 y CA-16 y dos mutaciones; sin código de producción; dudas de CA-15 y CA-16 abajo) | cambio/vista-de-cerca | este commit (… VR-03, ticket 02) |
 | 03 | construido (bocas al eje, D149; pruebas CA-01, CA-02, FIA y CA-05 con el binario real; 7 mutaciones; captura `out/vista-de-cerca/03-vl111-bridas.png`) | cambio/vista-de-cerca | este commit (… VR-01) |
 | 04 | construido (regla `elemento_apoyo` y notas del inspector con el mismo umbral; pruebas CA-03 núcleo y CLI con el binario real, CA-04 núcleo y app, DAT; 7 mutaciones; capturas `out/vista-de-cerca/04-*.png`) | cambio/vista-de-cerca | este commit (… VR-01) |
-| 05 | listo | — | — |
+| 05 | construido (selección por segmentos del eje dibujado, recortados y con la exageración; marca dibujada del nodo; pruebas CA-07, CA-08, CA-09, CA-10, CA-12 y FIA; 7 mutaciones nuevas; armado de la rejilla antes y después en `evidencia/05-rejilla-seleccion.md`) | cambio/vista-de-cerca | este commit (… VR-02) |
 | 06 | listo | — | — |
 | 07 | listo | — | — |
 | 08 | listo | — | — |
@@ -79,3 +79,17 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   panel de validación. En la cadena versionada VL-110 y VL-111 traen pieza horneada (`modelo`), así
   que las notas de respaldo de VL-110 son hoy vacías: la prueba de la app compara además VL-110 en la
   cadena sin hornear (`demos::cadena`), donde la nota «centrado en el eje dibujado…» sigue igual.
+- 05 (16/12): `seleccion` mide cada tramo por los segmentos de `pipe_layout::drawn_axis` (la cota
+  llevada al eje y recortada en la pared del nodo de respaldo: la rejilla no tiene las anclas de las
+  piezas horneadas, que la firma de `RejillaSeleccion::nueva` no trae), alzados con la exageración
+  de la cámara y recortados al plano cercano con `Proyector::segmento`, el recorte del tubo dibujado
+  como línea. El nodo es su marca dibujada: el recorrido de la tapa a la solera, tan ancho como su
+  pieza en pantalla y nunca menos que el rombo lejano (`view::FAR_NODE_PX`, ahora `pub(crate)`);
+  su alcance es 18 pt o su marca si es mayor. Regla: el nodo cuya marca toca el clic; si no, el
+  segmento de tramo más cercano a 14 pt; si no, el nodo más cercano a su alcance. Sin arista nueva:
+  `seleccion` ya dependía de `view` y ahora también de `pipe_layout` (sin ciclo). Pruebas en
+  `tests/escena.rs` (CA-07 ×3, CA-08, CA-09 ×2, CA-10, FIA); la cadena no tiene tramos de dos
+  vértices, así que CA-07 (L), CA-08 y FIA enderezan el tramo más largo en un proyecto propio. En la
+  cadena TB-101 se aparta de su cuerda en alzado (no en planta): la prueba lo mira de lado. Banco
+  `banco_rejilla_seleccion`: el armado con 20 000 tramos sube de ~5 a ~12 ms encuadrada y de ~0,2 a
+  ~5–6,5 ms de cerca (`evidencia/05-rejilla-seleccion.md`).

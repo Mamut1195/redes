@@ -1,49 +1,61 @@
-//! Selección por clic con rejilla en pantalla (F14-07).
+//! Selección por clic con rejilla en pantalla (F14-07), medida contra lo que se dibuja (VR-02).
 //!
-//! Antes la app recorría todos los nodos y tramos en cada clic. La rejilla proyecta la red una
-//! vez por cámara y reparte cada objeto en las celdas de la pantalla que quedan a su alcance
-//! (18 pt de un nodo, 14 pt de un tramo); un clic mira solo los objetos de su celda. Mientras la
-//! cámara no cambie, elegir cuesta lo que haya en una celda: O(1) amortizado.
+//! A click is measured against what the painter draws: every segment of a link's drawn axis
+//! (`pipe_layout::drawn_axis`), raised by the camera's vertical exaggeration and cut at the near
+//! plane as the painter cuts it, so a link counts though one end is behind the camera; and each
+//! node's mark, the run from its rim to its invert as wide as its piece on screen (never thinner
+//! than a far node's diamond). Reach stays in screen points: 14 pt to a run, 18 pt to a node (or
+//! its mark, if wider). A node beats a link only when the click falls on its drawn mark; off it,
+//! the nearest run wins, and without one the nearest node in reach.
 //!
-//! Da exactamente lo mismo que el recorrido lineal (prueba
-//! `la_rejilla_elige_lo_mismo_que_el_recorrido_lineal`): mismos candidatos, mismas distancias y,
-//! a igual distancia, el mismo desempate (nodos antes que tramos, en orden del proyecto).
+//! The grid projects the network once per camera and files each candidate in the cells within
+//! its reach; a click looks only at its cell. It picks exactly what the linear walk
+//! [`elegir_lineal`] picks (test `la_rejilla_elige_lo_mismo_que_el_recorrido_lineal`): same
+//! candidates, same distances and, at equal distance, the first in the walk's order (nodes, then
+//! links, in project order).
 
-use crate::model::Project;
-use crate::view::Camera;
+use crate::geom::P3;
+use crate::model::{Node, Project};
+use crate::pipe_layout::{NodeAnchors, drawn_axis};
+use crate::view::{Camera, FAR_NODE_PX, Proyector};
 
 /// Alcance de un nodo en puntos: más lejos del clic no se elige.
 pub const ALCANCE_NODO: f32 = 18.0;
-/// Alcance de un tramo en puntos (distancia al segmento entre sus extremos proyectados).
+/// Alcance de un tramo en puntos (distancia a cada segmento de su recorrido dibujado).
 pub const ALCANCE_TRAMO: f32 = 14.0;
 /// Lado de la celda en puntos.
 const CELDA: f32 = 32.0;
 
-#[derive(Clone, Debug)]
-enum Forma {
-    Punto([f32; 2]),
-    Segmento([f32; 2], [f32; 2]),
+#[derive(Clone, Copy, Debug)]
+enum Kind {
+    /// A node whose piece is drawn `mark_px` points around the run from its rim to its invert.
+    Node { mark_px: f32 },
+    /// One segment of a link's drawn run.
+    Run,
 }
 
+/// A segment on screen (a point when both ends meet) that a click may pick.
 #[derive(Clone, Debug)]
-struct Candidato {
-    codigo: String,
-    forma: Forma,
+struct Candidate {
+    /// Index of the object's code in the grid's code list.
+    object: u32,
+    a: [f32; 2],
+    b: [f32; 2],
+    kind: Kind,
 }
 
-impl Candidato {
-    /// Distancia al clic si está a su alcance.
-    fn distancia(&self, at: [f32; 2]) -> Option<f32> {
-        match self.forma {
-            Forma::Punto(s) => {
-                let d = ((s[0] - at[0]).powi(2) + (s[1] - at[1]).powi(2)).sqrt();
-                (d < ALCANCE_NODO).then_some(d)
-            }
-            Forma::Segmento(a, b) => {
-                let d = distancia_a_segmento(at, a, b);
-                (d < ALCANCE_TRAMO).then_some(d)
-            }
+impl Candidate {
+    fn reach(&self) -> f32 {
+        match self.kind {
+            Kind::Node { mark_px } => ALCANCE_NODO.max(mark_px),
+            Kind::Run => ALCANCE_TRAMO,
         }
+    }
+
+    /// Distance to the click, if within reach.
+    fn distance(&self, at: [f32; 2]) -> Option<f32> {
+        let d = distancia_a_segmento(at, self.a, self.b);
+        (d < self.reach()).then_some(d)
     }
 }
 
@@ -59,60 +71,119 @@ pub fn distancia_a_segmento(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
     ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2)).sqrt()
 }
 
-/// Candidatos en el orden del recorrido lineal: nodos vivos y después tramos vivos con al menos
-/// dos vértices, los que se proyectan.
-fn candidatos(p: &Project, cam: &Camera) -> Vec<Candidato> {
-    let o = p.origin;
-    let pr = cam.proyector();
-    let mut out = Vec::new();
-    for n in p.nodes.iter().filter(|n| !n.deleted) {
-        if let Some(s) = pr.project([n.pos.x - o.x, n.pos.y - o.y, n.z_rim]) {
-            out.push(Candidato {
-                codigo: n.code.clone(),
-                forma: Forma::Punto(s),
-            });
-        }
-    }
-    for l in p.links.iter().filter(|l| !l.deleted) {
-        if l.path.len() < 2 {
-            continue;
-        }
-        let a = l.path[0];
-        let b = l.path[l.path.len() - 1];
-        if let (Some(sa), Some(sb)) = (
-            pr.project([a.x - o.x, a.y - o.y, a.z]),
-            pr.project([b.x - o.x, b.y - o.y, b.z]),
-        ) {
-            out.push(Candidato {
-                codigo: l.code.clone(),
-                forma: Forma::Segmento(sa, sb),
-            });
-        }
-    }
-    out
+/// A local segment on screen, cut at the near plane as the painter cuts a pipe drawn as a line;
+/// `None` when all of it is behind the camera or it does not land on finite points.
+fn on_screen(pr: &Proyector, a: [f64; 3], b: [f64; 3]) -> Option<([f32; 2], [f32; 2])> {
+    let (sa, sb) = pr.segmento(a, b, pr.depth(a), pr.depth(b))?;
+    sa.iter()
+        .chain(&sb)
+        .all(|v| v.is_finite())
+        .then_some((sa, sb))
 }
 
-/// El más cercano de `lista` (estrictamente: a igual distancia gana el primero).
-fn mas_cercano<'a>(
-    lista: impl Iterator<Item = &'a Candidato>,
-    at: [f32; 2],
-) -> Option<&'a Candidato> {
-    let mut mejor: Option<(f32, &Candidato)> = None;
-    for c in lista {
-        if let Some(d) = c.distancia(at)
-            && mejor.is_none_or(|(md, _)| d < md)
-        {
-            mejor = Some((d, c));
+/// A node's drawn mark on screen: the run from its rim to its invert and how wide its piece is
+/// drawn there (as `view::nodo_en_pantalla` measures it), never less than a far node's diamond.
+fn node_mark(
+    n: &Node,
+    pr: &Proyector,
+    local: &impl Fn(P3) -> [f64; 3],
+) -> Option<([f32; 2], [f32; 2], f32)> {
+    let top = local(P3::new(n.pos.x, n.pos.y, n.z_rim));
+    let invert = local(P3::new(n.pos.x, n.pos.y, n.z_invert));
+    let bottom = if invert[2].is_finite() { invert } else { top };
+    let (a, b) = on_screen(pr, top, bottom)?;
+    let radius_m = n.drawing_diameter_m() * 0.5;
+    let mark_px = [top, bottom]
+        .iter()
+        .filter_map(|c| {
+            let centre = pr.project(*c)?;
+            let edge = pr.project([c[0] + radius_m, c[1], c[2]])?;
+            Some((centre[0] - edge[0]).hypot(centre[1] - edge[1]))
+        })
+        .fold(FAR_NODE_PX, f32::max);
+    Some((a, b, mark_px))
+}
+
+/// The candidates in the linear walk's order (live nodes, then the drawn segments of live links
+/// with at least two vertices) and the code of each object that has one.
+fn candidates(p: &Project, cam: &Camera) -> (Vec<String>, Vec<Candidate>) {
+    let o = p.origin;
+    let (zr, k) = (cam.target[2], cam.z_scale);
+    // UTM to local with the painter's vertical exaggeration (`view::Contexto::local`).
+    let local = |q: P3| [q.x - o.x, q.y - o.y, (q.z - zr) * k + zr];
+    let pr = cam.proyector();
+    let mut codes = Vec::new();
+    let mut out = Vec::new();
+    for n in p.nodes.iter().filter(|n| !n.deleted) {
+        if let Some((a, b, mark_px)) = node_mark(n, &pr, &local) {
+            out.push(Candidate {
+                object: codes.len() as u32,
+                a,
+                b,
+                kind: Kind::Node { mark_px },
+            });
+            codes.push(n.code.clone());
         }
     }
-    mejor.map(|(_, c)| c)
+    // Without the baked pieces' anchors: the run ends at the fallback piece's wall, a few
+    // centimetres from where a baked anchor ends it.
+    let anchors = NodeAnchors::default();
+    let mut axis = Vec::new();
+    for l in p.links.iter().filter(|l| !l.deleted && l.path.len() >= 2) {
+        drawn_axis(p, l, &anchors, &mut axis);
+        let object = codes.len() as u32;
+        let before = out.len();
+        for w in axis.windows(2) {
+            if let Some((a, b)) = on_screen(&pr, local(w[0]), local(w[1])) {
+                out.push(Candidate {
+                    object,
+                    a,
+                    b,
+                    kind: Kind::Run,
+                });
+            }
+        }
+        if out.len() > before {
+            codes.push(l.code.clone());
+        }
+    }
+    (codes, out)
+}
+
+/// Keeps `c` in `slot` if it is strictly nearer than what the slot holds.
+fn keep_nearer<'a>(slot: &mut Option<(f32, &'a Candidate)>, d: f32, c: &'a Candidate) {
+    if slot.is_none_or(|(best, _)| d < best) {
+        *slot = Some((d, c));
+    }
+}
+
+/// What a click at `at` picks among `list`: the nearest node whose drawn mark it falls on; else
+/// the nearest run; else the nearest node within reach. Ties go to the first in `list`.
+fn choose<'a>(list: impl Iterator<Item = &'a Candidate>, at: [f32; 2]) -> Option<&'a Candidate> {
+    let (mut on_mark, mut run, mut near_node) = (None, None, None);
+    for c in list {
+        let Some(d) = c.distance(at) else {
+            continue;
+        };
+        match c.kind {
+            Kind::Run => keep_nearer(&mut run, d, c),
+            Kind::Node { mark_px } => {
+                if d <= mark_px {
+                    keep_nearer(&mut on_mark, d, c);
+                }
+                keep_nearer(&mut near_node, d, c);
+            }
+        }
+    }
+    on_mark.or(run).or(near_node).map(|(_, c)| c)
 }
 
 /// Rejilla de selección de una cámara. Se construye una vez por cámara (y por proyecto) y se
 /// consulta en cada clic.
 #[derive(Clone, Debug)]
 pub struct RejillaSeleccion {
-    candidatos: Vec<Candidato>,
+    codes: Vec<String>,
+    candidatos: Vec<Candidate>,
     /// Esquina superior izquierda de la rejilla en puntos (el viewport menos el alcance).
     x0: f32,
     y0: f32,
@@ -123,10 +194,10 @@ pub struct RejillaSeleccion {
 }
 
 impl RejillaSeleccion {
-    /// Proyecta la red con `cam` y reparte los objetos en celdas. Lo que no alcanza el viewport
-    /// no entra: un clic dentro del lienzo nunca lo elegiría.
+    /// Proyecta la red con `cam` y reparte los candidatos en celdas. Lo que no alcanza el
+    /// viewport no entra: un clic dentro del lienzo nunca lo elegiría.
     pub fn nueva(p: &Project, cam: &Camera) -> RejillaSeleccion {
-        let candidatos = candidatos(p, cam);
+        let (codes, candidatos) = candidates(p, cam);
         let m = ALCANCE_NODO.max(ALCANCE_TRAMO);
         let (x0, y0) = (-m, -m);
         let cols = (((cam.viewport[0] + 2.0 * m) / CELDA).ceil() as usize).max(1);
@@ -141,40 +212,32 @@ impl RejillaSeleccion {
             let b = ((hi - o) / CELDA).floor().min(n as f32 - 1.0);
             (a <= b).then_some((a as usize, b as usize))
         };
+        // Media diagonal de la celda: un punto de la celda está a lo sumo a eso del centro.
+        let media = CELDA * std::f32::consts::FRAC_1_SQRT_2;
         for (i, c) in candidatos.iter().enumerate() {
-            let (min, max, r) = match c.forma {
-                Forma::Punto(s) => (s, s, ALCANCE_NODO),
-                Forma::Segmento(a, b) => (
-                    [a[0].min(b[0]), a[1].min(b[1])],
-                    [a[0].max(b[0]), a[1].max(b[1])],
-                    ALCANCE_TRAMO,
-                ),
-            };
+            let (a, b, r) = (c.a, c.b, c.reach());
             let (Some((c0, c1)), Some((f0, f1))) = (
-                rango(min[0] - r, max[0] + r, x0, cols),
-                rango(min[1] - r, max[1] + r, y0, filas),
+                rango(a[0].min(b[0]) - r, a[0].max(b[0]) + r, x0, cols),
+                rango(a[1].min(b[1]) - r, a[1].max(b[1]) + r, y0, filas),
             ) else {
                 continue;
             };
-            // Media diagonal de la celda: un punto de la celda está a lo sumo a eso del centro.
-            let media = CELDA * std::f32::consts::FRAC_1_SQRT_2;
             for f in f0..=f1 {
                 for col in c0..=c1 {
-                    // Un tramo largo en diagonal no llena su caja: solo las celdas que roza.
-                    if let Forma::Segmento(a, b) = c.forma {
-                        let centro = [
-                            x0 + (col as f32 + 0.5) * CELDA,
-                            y0 + (f as f32 + 0.5) * CELDA,
-                        ];
-                        if distancia_a_segmento(centro, a, b) > r + media {
-                            continue;
-                        }
+                    // Un segmento largo en diagonal no llena su caja: solo las celdas que roza.
+                    let centro = [
+                        x0 + (col as f32 + 0.5) * CELDA,
+                        y0 + (f as f32 + 0.5) * CELDA,
+                    ];
+                    if distancia_a_segmento(centro, a, b) > r + media {
+                        continue;
                     }
                     celdas[f * cols + col].push(i as u32);
                 }
             }
         }
         RejillaSeleccion {
+            codes,
             candidatos,
             x0,
             y0,
@@ -198,12 +261,13 @@ impl RejillaSeleccion {
         &self.celdas[j * self.cols + i]
     }
 
-    /// Cuántos objetos mira un clic en `at` (para las pruebas y el banco).
+    /// Cuántos candidatos (nodos y segmentos de tramo) mira un clic en `at` (para las pruebas y
+    /// el banco).
     pub fn examinados(&self, at: [f32; 2]) -> usize {
         self.celda(at).len()
     }
 
-    /// Objetos de la rejilla (los que se proyectan).
+    /// Candidatos de la rejilla: los nodos y los segmentos de tramo que se proyectan.
     pub fn len(&self) -> usize {
         self.candidatos.len()
     }
@@ -212,20 +276,20 @@ impl RejillaSeleccion {
         self.candidatos.is_empty()
     }
 
-    /// Código del objeto más cercano al clic, si alguno está a su alcance.
+    /// Código del objeto que elige un clic en `at`, si alguno está a su alcance.
     pub fn elegir(&self, at: [f32; 2]) -> Option<&str> {
-        mas_cercano(
+        choose(
             self.celda(at).iter().map(|&i| &self.candidatos[i as usize]),
             at,
         )
-        .map(|c| c.codigo.as_str())
+        .map(|c| self.codes[c.object as usize].as_str())
     }
 }
 
-/// Selección recorriendo toda la red (la de antes de F14-07). Referencia de las pruebas.
+/// Selección recorriendo toda la red: la referencia de las pruebas, con la misma regla.
 pub fn elegir_lineal(p: &Project, cam: &Camera, at: [f32; 2]) -> Option<String> {
-    let lista = candidatos(p, cam);
-    mas_cercano(lista.iter(), at).map(|c| c.codigo.clone())
+    let (codes, lista) = candidates(p, cam);
+    choose(lista.iter(), at).map(|c| codes[c.object as usize].clone())
 }
 
 #[cfg(test)]
@@ -233,8 +297,10 @@ mod tests {
     use super::*;
 
     fn camara(p: &Project, distancia: Option<f64>) -> Camera {
+        // With the app's exaggeration (VR-02): the grid and the walk raise heights alike.
         let mut c = Camera {
             viewport: [900.0, 600.0],
+            z_scale: 2.0,
             ..Camera::default()
         };
         c.fit(p);

@@ -10268,6 +10268,69 @@ $mutaciones = @(
         Prueba = "ca16_the_pipes_of_vl110_draw_their_baked_segment_not_the_fallback_tube"
         Destino = "vista_de_cerca"
         Que = "dibujar tambien el tubo de respaldo bajo el segmento horneado (vista de cerca, CA-16)"
+    },
+    @{
+        Nombre = "clic-por-la-cuerda"
+        Archivo = "crates/redes-core/src/seleccion.rs"
+        Patron = 'for w in axis\.windows\(2\) \{'
+        Reemplazo = 'let chord = [axis[0], axis[axis.len() - 1]]; for w in chord.windows(2) {'
+        Destino = "escena"
+        Prueba = "ca07_"
+        Que = "medir el tramo por la cuerda entre su primer y su ultimo vertice (vista de cerca, CA-07)"
+    },
+    @{
+        Nombre = "clic-dos-extremos-delante"
+        Archivo = "crates/redes-core/src/seleccion.rs"
+        Patron = 'let \(sa, sb\) = pr\.segmento\(a, b, pr\.depth\(a\), pr\.depth\(b\)\)\?;'
+        Reemplazo = 'let (sa, sb) = (pr.project(a)?, pr.project(b)?);'
+        Destino = "escena"
+        Prueba = "ca07_a_link_with_an_end_behind_the_camera_is_picked"
+        Que = "exigir los dos extremos delante de la camara (vista de cerca, CA-07)"
+    },
+    @{
+        Nombre = "clic-sin-exageracion"
+        Archivo = "crates/redes-core/src/seleccion.rs"
+        Patron = '\(q\.z - zr\) \* k \+ zr\]'
+        Reemplazo = '(q.z - zr) * k.min(1.0) + zr]'
+        Destino = "escena"
+        Prueba = "ca10_"
+        Que = "elegir sin la exageracion vertical del dibujo (vista de cerca, CA-10)"
+    },
+    @{
+        Nombre = "clic-nodo-gana-siempre"
+        Archivo = "crates/redes-core/src/seleccion.rs"
+        Patron = 'on_mark\.or\(run\)\.or\(near_node\)'
+        Reemplazo = 'on_mark.or(near_node).or(run)'
+        Destino = "escena"
+        Prueba = "ca09_in_iso"
+        Que = "el nodo a su alcance gana al tramo aunque el clic no caiga en su marca (vista de cerca, CA-09)"
+    },
+    @{
+        Nombre = "clic-tramo-gana-a-la-marca"
+        Archivo = "crates/redes-core/src/seleccion.rs"
+        Patron = 'on_mark\.or\(run\)'
+        Reemplazo = 'run.or(on_mark)'
+        Destino = "escena"
+        Prueba = "ca09_in_iso"
+        Que = "el tramo gana aunque el clic caiga en la marca dibujada del nodo (vista de cerca, CA-09)"
+    },
+    @{
+        Nombre = "clic-marca-sin-ancho"
+        Archivo = "crates/redes-core/src/seleccion.rs"
+        Patron = '\.fold\(FAR_NODE_PX, f32::max\)'
+        Reemplazo = '.fold(FAR_NODE_PX, f32::min)'
+        Destino = "escena"
+        Prueba = "ca09_a_click_on_the_drawn_body"
+        Que = "el nodo es un punto y no la pieza que se dibuja (vista de cerca, CA-09)"
+    },
+    @{
+        Nombre = "clic-marca-solo-tapa"
+        Archivo = "crates/redes-core/src/seleccion.rs"
+        Patron = 'let bottom = if invert\[2\]\.is_finite\(\) \{ invert \} else \{ top \};'
+        Reemplazo = 'let bottom = top;'
+        Destino = "escena"
+        Prueba = "ca09_a_click_on_the_drawn_body"
+        Que = "la marca del nodo es solo su tapa y no baja hasta la solera (vista de cerca, CA-09)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

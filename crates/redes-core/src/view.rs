@@ -1107,7 +1107,7 @@ fn en_bloques<'a, T: Sync, R: Send>(items: &'a [T], f: impl Fn(&'a [T]) -> R + S
 }
 
 /// Half the diagonal of a far node's diamond, in pixels.
-const FAR_NODE_PX: f32 = 3.6;
+pub(crate) const FAR_NODE_PX: f32 = 3.6;
 const SELECTED_FAR_NODE_PX: f32 = 6.0;
 /// A node a review filter leaves in view is never smaller than this on screen: at 1.7 km the
 /// three observed objects were specks of a few pixels beside their names (F18-21d).
