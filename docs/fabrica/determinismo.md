@@ -123,7 +123,7 @@ fuera de la lista cerrada y ninguna herramienta lo dijo; lo encontró un cotejo 
 
 ### Propuesta: códigos `E_`/`W_` solo en su tabla (clase `arq/logica-fuera-de-lugar`)
 Guardia en el estilo de `family_keys.rs`, escrita en `crates/redes-core/tests/codes_in_their_table.rs`
-(fila `codigos-en-su-tabla` del mapa, con su violación sembrada); falta que Jonnathan la ratifique.
+(fila `codigos-en-su-tabla` del mapa, con su violación sembrada); ratificada por el usuario el 16/12 (acepta las recomendaciones de la retro).
 - Lee el código de producción de `crates/redes-cli/src` y `crates/redes-app/src` (sin `tests.rs`, carpetas
   `tests/`, `demo*` ni el código de `#[test]` y `#[cfg(test)]`, en cualquier lugar del archivo, no solo el
   módulo final: así se cierra el hueco de «Violaciones sembradas») y falla con todo literal `"E_…"`/`"W_…"`
