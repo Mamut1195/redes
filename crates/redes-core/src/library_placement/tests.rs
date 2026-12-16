@@ -6,11 +6,11 @@ use crate::ingest::import_plan_text;
 use crate::pinned_element::{NodeElement, PinnedSheet, PinnedTreeElement};
 use crate::sources::FuentesMemoria;
 
-const VALVE: &str = "oficial/valvulas/compuerta-bridada@1.0";
+pub(crate) const VALVE: &str = "oficial/valvulas/compuerta-bridada@1.0";
 
 /// A gate valve VL-111 between two chambers on a DN 150 line that runs `azimuth_deg` from CA-1
 /// through the valve to CA-2, with the axis at 2500 m.
-fn line_through_valve(azimuth_deg: f64) -> Project {
+pub(crate) fn line_through_valve(azimuth_deg: f64) -> Project {
     let (s, c) = azimuth_deg.to_radians().sin_cos();
     let at = |d: f64| (760_000.0 + d * c, 9_796_000.0 + d * s);
     let (a, v, b) = (at(-10.0), at(0.0), at(10.0));
@@ -147,7 +147,7 @@ fn raised(name: &str, x: f64, z: f64, dn_mm: u32) -> PinnedConnection {
 
 /// The valve of the chain demo (D149): mouths 0.10 m above its origin, its support at the origin,
 /// and the node's invert 0.6 m under the drawn axis of its pipes (2500 m).
-fn flanged_valve_over_a_deep_invert() -> Project {
+pub(crate) fn flanged_valve_over_a_deep_invert() -> Project {
     let mut p = line_through_valve(0.0);
     p.node_by_code_mut("VL-111").unwrap().z_invert = 2499.4;
     let mut element = valve(vec![

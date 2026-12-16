@@ -8366,6 +8366,65 @@ $mutaciones = @(
         Que = "dar la diferencia con el apoyo al reves (VR-01, D149)"
     },
     @{
+        Nombre = "elemento-apoyo-umbral-mayor-igual"
+        Archivo = "crates/redes-core/src/validar/element.rs"
+        Patron = '\.filter\(\|offset\| offset\.abs\(\) > rules\.elemento_apoyo_tolerancia_m\)'
+        Reemplazo = '.filter(|offset| offset.abs() >= rules.elemento_apoyo_tolerancia_m)'
+        Prueba = "validar::element::tests::ca03_the_threshold_is_the_users_and_names_its_file"
+        Que = "marcar la discrepancia del apoyo cuando iguala el umbral (VR-01, CA-03, D-1 a)"
+    },
+    @{
+        Nombre = "elemento-apoyo-umbral-cero"
+        Archivo = "crates/redes-core/src/validar/element.rs"
+        Patron = '\.filter\(\|offset\| offset\.abs\(\) > rules\.elemento_apoyo_tolerancia_m\)'
+        Reemplazo = '.filter(|offset| offset.abs() > 0.0)'
+        Prueba = "validar::element::tests::ca03_the_threshold_is_the_users_and_names_its_file"
+        Que = "comparar con 0 en vez del umbral del usuario (VR-01, CA-03, D6)"
+    },
+    @{
+        Nombre = "elemento-apoyo-umbral-cero-cli"
+        Archivo = "crates/redes-core/src/validar/element.rs"
+        Patron = '\.filter\(\|offset\| offset\.abs\(\) > rules\.elemento_apoyo_tolerancia_m\)'
+        Reemplazo = '.filter(|offset| offset.abs() > 0.0)'
+        Prueba = "ca03_validar_tells_the_support_off_the_axis_of_vl111_and_corrects_nothing"
+        Paquete = "redes-cli"
+        Destino = "vista_de_cerca"
+        Que = "redes validar ignora el umbral de --reglas para elemento_apoyo (VR-01, CA-03)"
+    },
+    @{
+        Nombre = "elemento-apoyo-medido-con-signo"
+        Archivo = "crates/redes-core/src/validar/element.rs"
+        Patron = 'h\.medido = Some\(offset\.abs\(\)\);'
+        Reemplazo = 'h.medido = Some(offset);'
+        Prueba = "validar::element::tests::ca03_a_support_off_the_axis_is_a_warning_with_its_threshold_and_source"
+        Que = "dar el medido de elemento_apoyo con signo y no como distancia (VR-01, CA-03)"
+    },
+    @{
+        Nombre = "elemento-apoyo-sin-fuente-de-umbral"
+        Archivo = "crates/redes-core/src/validar/threshold_source.rs"
+        Patron = 'SUPPORT => vec!\[SUPPORT_TOLERANCE\.into\(\)\],'
+        Reemplazo = 'SUPPORT => Vec::new(),'
+        Prueba = "validar::element::tests::ca03_the_threshold_is_the_users_and_names_its_file"
+        Que = "el hallazgo de elemento_apoyo no nombra el archivo de su umbral (VR-01, ING, D28)"
+    },
+    @{
+        Nombre = "elemento-notas-de-respaldo"
+        Archivo = "crates/redes-core/src/validar/element.rs"
+        Patron = '(pub fn drawing_notes\(p: &Project, n: &Node, rules: &ReglasValidacion\) -> Vec<String> \{)'
+        Reemplazo = '$1 if !rules.sources.is_empty() || rules.elemento_apoyo_tolerancia_m >= 0.0 { return fallback_drawing_notes(p, n); }'
+        Prueba = "validar::element::tests::ca04_the_notes_of_a_pinned_element_say_how_it_sits_and_its_discrepancy"
+        Que = "las notas de un elemento fijado son las de la pieza de respaldo (VR-01, CA-04)"
+    },
+    @{
+        Nombre = "inspector-notas-de-respaldo"
+        Archivo = "crates/redes-app/src/main.rs"
+        Patron = 'redes_core::api::escena::drawing_notes\(p, n, &rules\)'
+        Reemplazo = 'redes_core::api::escena::fallback_drawing_notes(p, n)'
+        Prueba = "ca04_the_card_of_a_pinned_valve_says_how_it_sits_and_the_fallback_stays"
+        Paquete = "redes-app"
+        Que = "el inspector muestra las notas de respaldo para un elemento fijado (VR-01, CA-04)"
+    },
+    @{
         Nombre = "elemento-sin-malla"
         Archivo = "crates/redes-core/src/library_placement.rs"
         Patron = 'Some\(\(reference, pinned\)\) if pinned\.drawn_model\(\)\.is_some\(\) => \{'

@@ -65,8 +65,8 @@ pub mod lote {
 /// The project's own checks against the rules the user brings (D4: nothing is computed).
 pub mod validar {
     pub use crate::validar::{
-        Hallazgo, Informe, REDES_REFERENCE, REGLAS, Severidad, regla_desconocida, rules_file_label,
-        validar,
+        Hallazgo, Informe, REDES_REFERENCE, REGLAS, SUPPORT_TOLERANCE, Severidad,
+        regla_desconocida, rules_file_label, validar,
     };
 }
 
@@ -143,6 +143,7 @@ pub mod escena {
     pub use crate::pipe_layout::{PieceKind, PipePieces, PipeSegment, drawn_axis_local};
     pub use crate::section_plane::SectionPlane;
     pub use crate::seleccion::RejillaSeleccion;
+    pub use crate::validar::drawing_notes;
     pub use crate::view::{
         Camera, Etiqueta, Layers, ModelPiece, ModelPieces, NetworkLayer, Opciones, Prim,
         ReviewFilter, Scene, SurfaceOverlay, build, build_opts, build_with_library,

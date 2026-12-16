@@ -1136,6 +1136,7 @@ con un campo que no existe (`E_FMT_CAMPO`) o con un umbral sin sentido (`E_FMT_P
 | `duplicado` | dos objetos con el mismo código, o dos de la misma familia a menos de la tolerancia (tramos: todos sus vértices) (F20-12) | `tolerancia_posicion_m` |
 | `piezas_solapadas` | pieza dentro de otra (solape de sus plantas declaradas, mitad del diámetro o del lado menor, mayor que la tolerancia) sin un tramo que las una (F20-12) | `tolerancia_posicion_m` |
 | `cruce_sin_nodo` | dos tramos de la misma red que se cruzan en planta lejos de un nodo que compartan; da las soleras si son dato (F20-12) | `tolerancia_posicion_m` |
+| `elemento_apoyo` | elemento de biblioteca fijado con `apoyo` y tramos en sus bocas: altura que pediría el apoyo (solera − z del apoyo) − altura que le dan sus bocas en el eje dibujado de sus tramos, en valor absoluto, mayor que la tolerancia (aviso). Se dibuja en el eje (D149): no se corrige nada. Sin apoyo o sin tramos en sus bocas no hay dos alturas y no se evalúa. El inspector del nodo dice lo mismo con el mismo umbral (Vista de cerca, D-1 a) | `elemento_apoyo_tolerancia_m`: 0,01 m, referencia de dibujo de Redes (un centímetro no se distingue en la vista), no norma |
 
 **Los umbrales por defecto son una referencia típica, no una norma: ajústelos a la suya.** El
 archivo de `--reglas` usa las claves de `data.umbrales` de la respuesta (p. ej.
@@ -1146,7 +1147,7 @@ entrega, así que sin ella `extremo_suelto`, `duplicado` (por posición), `pieza
 suponerla. Lo mismo `tapa_terreno_tolerancia_m` (F18-07, D62): la precisión del TIN y del
 levantamiento la deciden, así que sin ella `tapa_terreno` da un `no_evaluable` para todo el
 proyecto; y `codo_angulo_tolerancia_grados` (RD-I7d, D83), que depende de cómo se dibujó la
-entrega: sin ella `angulo_codo` da un `no_evaluable` para todo el proyecto. Sin superficie de referencia (proyecto sin terreno, o con varias y ninguna elegida)
+entrega: sin ella `angulo_codo` da un `no_evaluable` para todo el proyecto. `elemento_apoyo_tolerancia_m` sí tiene referencia (0,01 m) y se ajusta igual (`{"elemento_apoyo_tolerancia_m": 0.05}`); los proyectos que guardaron sus reglas antes de la clave la leen con la referencia. Sin superficie de referencia (proyecto sin terreno, o con varias y ninguna elegida)
 `tapa_terreno` y `fuera_terreno` dan también un único `no_evaluable` («superficie de referencia
 (TIN) en el proyecto»). Ninguna corrige nada: la cota declarada queda como vino. Con
 `--guardar` se guardan en el campo `reglas_validacion` del proyecto (los `.redes` anteriores, sin
@@ -2079,7 +2080,11 @@ redes -p red.redes importar plan --archivo plan.json [--sin-oficial]
   cantidad («—», no suma).
 - `validar` también avisa `elemento_conexion` (una conexión sin tubo o un tubo sin conexión) y
   `elemento_parametro` (un parámetro que contradice al nodo, como `dn_mm` frente a
-  `diametro_nominal`): se muestran, no se corrigen.
+  `diametro_nominal`): se muestran, no se corrigen.- El elemento con tramos en sus bocas pone sus bocas en el eje dibujado de esos tramos (D149); su
+  `apoyo` solo decide la altura si ningún tramo llega a sus bocas. Si el apoyo pediría otra altura
+  más que `elemento_apoyo_tolerancia_m`, `validar` da `elemento_apoyo` (aviso, `medido` en m) y el
+  inspector, en sus notas de dibujo, dice en el eje de qué tramos va y la discrepancia con su
+  valor; no se corrige.
 
 **Cambiar el elemento o la versión de un nodo: `fijar` (F25-06, D136).** Publicar una versión
 nueva no cambia ningún proyecto: el revisor la pide a mano, nodo por nodo o por familia.

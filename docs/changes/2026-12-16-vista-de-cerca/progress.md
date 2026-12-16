@@ -15,7 +15,7 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
 | 01 | construido (cadena horneada con Blender 5.1; tiempo y tamaño en `evidencia/01-tamano-y-horneado.md`) | cambio/vista-de-cerca | 39743f39 |
 | 02 | construido (pruebas CA-15 y CA-16 y dos mutaciones; sin código de producción; dudas de CA-15 y CA-16 abajo) | cambio/vista-de-cerca | este commit (… VR-03, ticket 02) |
 | 03 | construido (bocas al eje, D149; pruebas CA-01, CA-02, FIA y CA-05 con el binario real; 7 mutaciones; captura `out/vista-de-cerca/03-vl111-bridas.png`) | cambio/vista-de-cerca | este commit (… VR-01) |
-| 04 | listo | — | — |
+| 04 | construido (regla `elemento_apoyo` y notas del inspector con el mismo umbral; pruebas CA-03 núcleo y CLI con el binario real, CA-04 núcleo y app, DAT; 7 mutaciones; capturas `out/vista-de-cerca/04-*.png`) | cambio/vista-de-cerca | este commit (… VR-01) |
 | 05 | listo | — | — |
 | 06 | listo | — | — |
 | 07 | listo | — | — |
@@ -69,3 +69,13 @@ Estas cuatro líneas son la única fuente del estado del cambio. Se actualizan a
   escena de Blender (`blender_scene::add_nodes`) dibuja por `modelo`, no por el elemento fijado:
   comparte `model_placement`, pero hoy no exporta VL-111 como elemento. Orquestador (16/12):
   ticket aparte, fuera de este cambio (la escena de Blender exporta el elemento fijado).
+- 04 (16/12): umbral `elemento_apoyo_tolerancia_m` (0,01 m, fuente «referencia de Redes, no norma»)
+  en `ReglasValidacion`, en `comprobar` y en `claves`, sin subir el esquema. La regla y las notas
+  comparten una sola comparación (`validar::element::support_discrepancy_m`, `>` estricto: igual al
+  umbral cumple). `drawing_notes(p, n, reglas)` vive en `validar::element` (no en
+  `piece_inputs`/`library_placement` como decía el plan) porque la nota da la fuente del umbral, que
+  calcula `validar::threshold_source`, y `validar` ya depende de los dos; reexport
+  `api::escena::drawing_notes`. La app pasa las reglas del proyecto o las de referencia, como su
+  panel de validación. En la cadena versionada VL-110 y VL-111 traen pieza horneada (`modelo`), así
+  que las notas de respaldo de VL-110 son hoy vacías: la prueba de la app compara además VL-110 en la
+  cadena sin hornear (`demos::cadena`), donde la nota «centrado en el eje dibujado…» sigue igual.

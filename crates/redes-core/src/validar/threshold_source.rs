@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use super::bend_angle::BEND_ANGLE_TOLERANCE;
+use super::element::{SUPPORT, SUPPORT_TOLERANCE};
 use super::ground::GROUND_TOLERANCE;
 use super::{Hallazgo, ReglasValidacion, categoria, rango_de};
 use crate::families::Category;
@@ -93,6 +94,13 @@ impl ThresholdSources {
         }
         labels.join("; ")
     }
+
+    /// The source of the threshold of `key`.
+    pub(super) fn of_key(&self, key: &str) -> String {
+        self.by_key
+            .get(key)
+            .map_or_else(|| REDES_REFERENCE.to_string(), String::clone)
+    }
 }
 
 fn object_of(rules: &ReglasValidacion) -> serde_json::Map<String, serde_json::Value> {
@@ -131,6 +139,7 @@ fn threshold_keys(p: &Project, finding: &Hallazgo) -> Vec<String> {
         "profundidad_pozo" => vec!["profundidad_max_pozo_m".into()],
         "tapa_terreno" => vec![GROUND_TOLERANCE.into()],
         "angulo_codo" => vec![BEND_ANGLE_TOLERANCE.into()],
+        SUPPORT => vec![SUPPORT_TOLERANCE.into()],
         "separacion" => vec![
             "separacion_horizontal_min_m".into(),
             "separacion_vertical_min_m".into(),

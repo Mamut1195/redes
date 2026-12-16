@@ -1368,10 +1368,12 @@ fn inner_diameter_text(n: &redes_core::api::Node) -> String {
     metros(n.inner_diameter_m(), 2)
 }
 
-/// What the fallback piece draws that is not the object's own data (RD-I3, RD-I7, RD-M4, RD-M8):
-/// a drawing size, a presentation wall, the DN of the connected pipes, or the «sin dato» symbol.
+/// How the node is drawn, judged with the same rules `validar` uses (D149): where its pinned
+/// element sits and the discrepancy of its support, or what its fallback piece draws that is not
+/// its own data (RD-I3, RD-I7, RD-M4, RD-M8).
 fn drawing_note_rows(p: &Project, n: &redes_core::api::Node) -> Vec<El> {
-    redes_core::api::escena::fallback_drawing_notes(p, n)
+    let rules = p.reglas_validacion.clone().unwrap_or_default();
+    redes_core::api::escena::drawing_notes(p, n, &rules)
         .into_iter()
         .enumerate()
         .map(|(i, note)| {

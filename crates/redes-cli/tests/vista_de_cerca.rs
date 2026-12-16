@@ -582,3 +582,148 @@ fn ca14_the_versioned_chain_opens_with_every_piece_or_its_warning() {
         }
     }
 }
+
+/// The finding of `rule` on `code` in a `redes validar` envelope.
+fn finding_of<'a>(v: &'a serde_json::Value, rule: &str, code: &str) -> &'a serde_json::Value {
+    v["data"]["hallazgos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["regla"] == rule && h["objetos"][0] == code)
+        .unwrap_or_else(|| panic!("no {rule} on {code}: {v}"))
+}
+
+/// The summary row of `rule`: (evaluated, failing).
+fn summary_of(v: &serde_json::Value, rule: &str) -> (u64, u64) {
+    let row = v["data"]["resumen"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["regla"] == rule)
+        .unwrap_or_else(|| panic!("no {rule} in the summary: {v}"));
+    (
+        row["evaluados"].as_u64().unwrap(),
+        row["incumplen"].as_u64().unwrap(),
+    )
+}
+
+/// CA-03 (D149, D-1 (a)): on the chain with VL-111 pinned to the official flanged valve,
+/// `redes validar` warns that its support would sit it 0.50 m off its mouths on the axis, with the
+/// threshold, its source and its unit, and corrects nothing: `ok:true`, exit 0 and the `.redes`
+/// byte for byte without `--guardar`. A `--reglas` file sets the threshold and is named.
+#[test]
+fn ca03_validar_tells_the_support_off_the_axis_of_vl111_and_corrects_nothing() {
+    let project = chain_with_the_flanged_valve("vista-cerca-ca03");
+    let dir = project.parent().unwrap().to_path_buf();
+    let before = std::fs::read(&project).unwrap();
+
+    let (code, v) = redes(&project, &["validar"]);
+    assert_eq!((code, &v["ok"]), (0, &serde_json::json!(true)), "{v}");
+    let h = finding_of(&v, "elemento_apoyo", "VL-111");
+    assert_eq!(h["severidad"], "aviso", "{h}");
+    assert!((h["medido"].as_f64().unwrap() - 0.50).abs() < 1e-3, "{h}");
+    assert_eq!(h["umbral"], 0.01, "{h}");
+    assert_eq!(h["unidad"], "m", "{h}");
+    assert_eq!(h["fuente_umbral"], "referencia de Redes, no norma", "{h}");
+    let message = h["mensaje"].as_str().unwrap();
+    assert!(message.contains("no se corrige"), "{message}");
+    assert!(message.contains("TB-111 y TB-112"), "{message}");
+    assert_eq!(summary_of(&v, "elemento_apoyo"), (1, 1));
+    assert_eq!(
+        std::fs::read(&project).unwrap(),
+        before,
+        "validar does not save"
+    );
+
+    std::fs::write(
+        dir.join("dibujo.json"),
+        r#"{ "elemento_apoyo_tolerancia_m": 0.6 }"#,
+    )
+    .unwrap();
+    let (code, v) = redes(
+        &project,
+        &[
+            "validar",
+            "--reglas",
+            "dibujo.json",
+            "--solo",
+            "elemento_apoyo",
+        ],
+    );
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(
+        summary_of(&v, "elemento_apoyo"),
+        (1, 0),
+        "0.6 m covers it: {v}"
+    );
+
+    std::fs::write(
+        dir.join("dibujo.json"),
+        r#"{ "elemento_apoyo_tolerancia_m": 0.3 }"#,
+    )
+    .unwrap();
+    let (code, v) = redes(
+        &project,
+        &[
+            "validar",
+            "--reglas",
+            "dibujo.json",
+            "--solo",
+            "elemento_apoyo",
+        ],
+    );
+    assert_eq!(code, 0, "{v}");
+    let h = finding_of(&v, "elemento_apoyo", "VL-111");
+    assert_eq!(h["umbral"], 0.3, "{h}");
+    assert!(
+        h["fuente_umbral"]
+            .as_str()
+            .is_some_and(|s| s.contains("dibujo.json")),
+        "{h}"
+    );
+    assert_eq!(
+        std::fs::read(&project).unwrap(),
+        before,
+        "validar does not save"
+    );
+}
+
+/// DAT: rules saved in the project before the new key read its reference value; saved with
+/// `--guardar` they keep the user's value and its file on reopening.
+#[test]
+fn rules_saved_without_the_support_tolerance_read_its_reference() {
+    let project = chain_with_the_flanged_valve("vista-cerca-ca03-dat");
+    let dir = project.parent().unwrap().to_path_buf();
+    std::fs::write(
+        dir.join("dibujo.json"),
+        r#"{ "elemento_apoyo_tolerancia_m": 0.3 }"#,
+    )
+    .unwrap();
+    let (code, v) = redes(
+        &project,
+        &["validar", "--reglas", "dibujo.json", "--guardar"],
+    );
+    assert_eq!(code, 0, "{v}");
+    let mut saved = saved(&project);
+    assert_eq!(
+        saved["reglas_validacion"]["elemento_apoyo_tolerancia_m"],
+        0.3
+    );
+    let (_, v) = redes(&project, &["validar", "--solo", "elemento_apoyo"]);
+    let h = finding_of(&v, "elemento_apoyo", "VL-111");
+    assert_eq!(h["umbral"], 0.3, "{h}");
+    assert!(
+        h["fuente_umbral"].as_str().unwrap().contains("dibujo.json"),
+        "{h}"
+    );
+
+    let rules = saved["reglas_validacion"].as_object_mut().unwrap();
+    rules.remove("elemento_apoyo_tolerancia_m");
+    rules.remove("fuentes");
+    std::fs::write(&project, serde_json::to_vec_pretty(&saved).unwrap()).unwrap();
+    let (code, v) = redes(&project, &["validar", "--solo", "elemento_apoyo"]);
+    assert_eq!(code, 0, "{v}");
+    let h = finding_of(&v, "elemento_apoyo", "VL-111");
+    assert_eq!(h["umbral"], 0.01, "{h}");
+    assert_eq!(h["fuente_umbral"], "referencia de Redes, no norma", "{h}");
+}

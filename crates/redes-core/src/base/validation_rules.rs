@@ -51,6 +51,10 @@ pub struct ReglasValidacion {
     /// (degrees) (RD-I7d, D83). How the delivery was drawn decides it, so there is no reference
     /// value: without it `angulo_codo` is not evaluable.
     pub codo_angulo_tolerancia_grados: Option<f64>,
+    /// How far the height a pinned element's `apoyo` asks may stand off the one its mouths on the
+    /// drawn axis of its pipes give before it is a discrepancy (m) (D149, D-1 (a) of Vista de
+    /// cerca). The reference is a drawing one, not a norm: a centimetre does not show in the view.
+    pub elemento_apoyo_tolerancia_m: f64,
     /// The `--reglas` file each threshold came from, by key (D28). It is kept when the thresholds
     /// are saved in the project, so a later run still names the file; a key missing here is
     /// Redes' reference, or a project value with no declared source.
@@ -84,6 +88,7 @@ impl Default for ReglasValidacion {
             tolerancia_posicion_m: None,
             tapa_terreno_tolerancia_m: None,
             codo_angulo_tolerancia_grados: None,
+            elemento_apoyo_tolerancia_m: 0.01,
             sources: BTreeMap::new(),
         }
     }
@@ -118,6 +123,10 @@ impl ReglasValidacion {
             (
                 "codo_angulo_tolerancia_grados",
                 self.codo_angulo_tolerancia_grados.unwrap_or(0.0),
+            ),
+            (
+                "elemento_apoyo_tolerancia_m",
+                self.elemento_apoyo_tolerancia_m,
             ),
         ];
         for (k, v) in escalares {

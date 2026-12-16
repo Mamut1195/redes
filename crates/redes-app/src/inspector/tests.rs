@@ -333,3 +333,119 @@ fn latitude_and_longitude_are_rows_like_the_others() {
         .count();
     assert_eq!(degrees, 2, "the degree sign apart, as a unit");
 }
+
+const FLANGED_VALVE: &str = "oficial/valvulas/valvula-bridada@1.0";
+
+fn repo() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The versioned chain demo copied to a scratch folder with VL-111 pinned to the official flanged
+/// valve by the real binary (as `redes-cli/tests/vista_de_cerca.rs`).
+fn chain_with_vl111_pinned(name: &str) -> std::path::PathBuf {
+    let dir = crate::scratch::scratch_dir(name);
+    for entry in std::fs::read_dir(repo().join("demo")).unwrap() {
+        let path = entry.unwrap().path();
+        let file = path.file_name().unwrap().to_string_lossy().into_owned();
+        if path.is_file() && file.starts_with("cadena-completa.") {
+            std::fs::copy(&path, dir.join(&file)).unwrap();
+        }
+    }
+    let project = dir.join("cadena-completa.redes");
+    let out = std::process::Command::new(crate::cli_equals_app::redes_binary())
+        .arg("-p")
+        .arg(&project)
+        .args(["biblioteca", "fijar", "--elemento", FLANGED_VALVE])
+        .args(["--codigo", "VL-111"])
+        .current_dir(&dir)
+        .env(
+            "REDES_BIBLIOTECA_OFICIAL",
+            repo().join("biblioteca-oficial"),
+        )
+        .env("REDES_BIBLIOTECA", dir.join("empresa-ausente"))
+        .env("REDES_BIBLIOTECA_USUARIO", dir.join("usuario-ausente"))
+        .env_remove("APPDATA")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    project
+}
+
+/// The drawing notes of the card, in order.
+fn drawing_notes_shown(rt: &Runtime<State>) -> Vec<String> {
+    let mut notes: Vec<(usize, String)> = rt
+        .elements()
+        .into_iter()
+        .filter_map(|e| {
+            let i = e
+                .key
+                .as_deref()?
+                .strip_prefix("dibujo-nota-")?
+                .parse()
+                .ok()?;
+            Some((i, e.text?))
+        })
+        .collect();
+    notes.sort();
+    notes.into_iter().map(|(_, note)| note).collect()
+}
+
+fn notes_of(mut st: State, code: &str) -> Vec<String> {
+    st.sel = Some(code.into());
+    st.rebuild();
+    drawing_notes_shown(&laid_out(st))
+}
+
+/// The notes of the fallback piece of `code`, as the card shows them.
+fn fallback_notes(p: &Project, code: &str) -> Vec<String> {
+    let n = p.node_by_code(code).unwrap();
+    api::escena::fallback_drawing_notes(p, n)
+        .into_iter()
+        .map(|note| format!("dibujo: {note}"))
+        .collect()
+}
+
+/// CA-04 (D149): VL-111 pinned on the chain says its mouths go on the axis of TB-111 and TB-112
+/// and the discrepancy of its support in m, and none of the fallback notes; VL-110, without a
+/// pinned element, keeps the notes of its fallback piece, here and on the unbaked chain.
+#[test]
+fn ca04_the_card_of_a_pinned_valve_says_how_it_sits_and_the_fallback_stays() {
+    let path = chain_with_vl111_pinned("vista-cerca-ca04-app");
+    let open = || State::open(api::abrir(&path).unwrap(), Some(path.clone()), None);
+    let notes = notes_of(open(), "VL-111");
+    assert!(
+        !notes
+            .iter()
+            .any(|n| n.contains("centrado en el eje dibujado de los tramos conectados")),
+        "{notes:?}"
+    );
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.contains("bocas en el eje dibujado de TB-111 y TB-112")),
+        "{notes:?}"
+    );
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.contains("discrepancia del apoyo") && n.contains("0.500 m")),
+        "{notes:?}"
+    );
+    let pinned = open();
+    let today = fallback_notes(&pinned.project, "VL-110");
+    assert_eq!(notes_of(pinned, "VL-110"), today);
+
+    let unbaked = chain_on("VL-110");
+    let today = fallback_notes(&unbaked.project, "VL-110");
+    assert!(
+        today
+            .iter()
+            .any(|n| n.contains("centrado en el eje dibujado de los tramos conectados")),
+        "{today:?}"
+    );
+    assert_eq!(notes_of(unbaked, "VL-110"), today);
+}
