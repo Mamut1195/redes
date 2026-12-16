@@ -1,0 +1,20 @@
+# F25-06 ticket 08: regresion.py diff contra main (15/12/2026, rama cambio/fijar-elemento)
+# orden: python tools/fabrica/regresion.py diff --base main --spec docs/changes/2026-12-15-fijar-elemento/spec.md
+# salida: 1
+
+la sección 'Tests existentes que cambian' de docs/changes/2026-12-15-fijar-elemento/spec.md cambió después de aprobarse: un cambio a esa lista vuelve a la puerta 1
+test modificado sin estar en la spec: crates/redes-cli/tests/biblioteca_jerarquica.rs
+REGRESIÓN: 2 problema(s). Arréglalo o lístalo con motivo en la spec, sección 'Tests existentes que cambian'.
+
+# Explicación de cada aviso
+# 1. «la sección … cambió después de aprobarse»: esperado. La puerta 2 (15/12, respuesta 1 en
+#    plan.md) añadió a la lista dos entradas aprobadas por Jonnathan: biblioteca_jerarquica.rs y las
+#    pruebas de D10 de contrato.rs (solo pasan de redes.project/10 a /11, CA-19). El script juzga
+#    contra la spec de la puerta 1 leída de git, que no las tiene.
+# 2. «test modificado sin estar en la spec: biblioteca_jerarquica.rs»: consecuencia del aviso 1; es
+#    una de esas dos entradas de la puerta 2. Su diff contra main es una sola línea:
+#      -    assert_eq!(project["schema"], "redes.project/10");
+#      +    assert_eq!(project["schema"], "redes.project/11");
+#    (la intención del test no cambia; contrato.rs ya estaba en la lista de la puerta 1 por otro
+#    motivo, por eso no sale).
+# Ningún otro test existente se borró, se apagó (skip, ignore) ni se cambió fuera de la lista.

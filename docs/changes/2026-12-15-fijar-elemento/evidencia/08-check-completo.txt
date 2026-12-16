@@ -1,0 +1,33 @@
+# F25-06 ticket 08: scripts/check.ps1 -Completo (15/12/2026, rama cambio/fijar-elemento, árbol de trabajo del commit del ticket 08)
+# orden: pwsh -NoProfile -File scripts/check.ps1 -Completo  (CARGO_INCREMENTAL=1, CARGO_BUILD_JOBS=2, sin otra compilación)
+# primera corrida: FALLÓ en «clippy (tres crates, línea base de clippy::all)»: subió de 18 a 22 avisos (tickets 01, 05 y 07); arreglados sin cambio de comportamiento y repetida
+# resumen de la segunda corrida: 1826 pruebas pasadas, 0 fallidas, 18 ignoradas (suma de las líneas «test result» del registro, incluido el banco release)
+# pasos y salida final:
+
+== formato
+== documentos (agents, huerfanos, mediciones)
+  16 problema(s), 16 en la línea base
+== registro de hallazgos
+117 líneas, 0 errores
+== clippy (tres crates, línea base de clippy::all)
+  18 aviso(s) distintos en crates/, 0 error(es)
+== clippy del núcleo sin demos
+== pruebas (workspace)
+== release
+== capa oficial (estricta)
+== banco (20k tramos, release)
+
+
+test result: ok. 1 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 3.43s
+
+
+      2 s  formato
+      8 s  documentos (agents, huerfanos, mediciones)
+      0 s  registro de hallazgos
+     52 s  clippy (tres crates, línea base de clippy::all)
+     12 s  clippy del núcleo sin demos
+    454 s  pruebas (workspace)
+    476 s  release
+      0 s  capa oficial (estricta)
+    256 s  banco (20k tramos, release)
+check -Completo: VERDE en 21.0 min

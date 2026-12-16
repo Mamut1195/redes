@@ -16,7 +16,7 @@ con su carpeta en `docs/changes/`.
 | 7 | F19 Entregables: Blender, IFC, planta y perfil (D19) | Entregar al CAD y al BIM | entregada en lo esencial [POR CONFIRMAR] | anterior a la fábrica |
 | 8 | F23 Implantación de estructuras y recorrido (D96–D103) | Revisión en contexto | en curso | anterior a la fábrica |
 | 9 | F24 Realismo y detalle: gemelo hasta el perno (D104–D120) | Gemelo; vitrinas A y C | en curso (fases 1 y 2 antes de F16) | anterior a la fábrica |
-| 10 | F25 Biblioteca jerárquica (D127–D143) | Biblioteca con capas y versiones | en curso: hechos F25-01…05 y F25-12; faltan F25-06, F25-07 y F25-21 para la v1 | anterior a la fábrica |
+| 10 | F25 Biblioteca jerárquica (D127–D143) | Biblioteca con capas y versiones | en curso: hechos F25-01…05 y F25-12; F25-06 construido el 15/12 (falta revisar y la puerta 3); faltan F25-07, F25-21 y F25-24 (reimportar conserva el `elemento` fijado) para la v1 | anterior a la fábrica |
 | 11 | F22 Idiomas: inglés y portugués (D54) | Usuarios de otros países | pendiente | — |
 | 12 | F16 Release v1, con la prueba final F16-14 | Métrica de éxito de la v1 | pendiente | — |
 | 13 | Auditoría de adopción, P1: C1–C6 (datos, seguridad, ingesta, contrato del `dato`, un solo escritor, cerrar sin perder) | Bloqueantes de la [auditoría](../audits/2026-12-15-adopcion/auditoria.md) | entregada el 15/12 (D146–D148 ratificadas) | `docs/changes/archive/2026-12-15-contrato-del-dato`, `…-un-solo-escritor`, `…-cerrar-sin-perder` |

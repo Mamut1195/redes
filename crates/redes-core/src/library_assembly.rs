@@ -219,7 +219,7 @@ pub fn resolve_assembly_for_uses(
     library: &Library,
     reference: &ElementRef,
     uses: &[&Parameters],
-) -> Result<Assembly, UseError> {
+) -> Result<Assembly, Box<UseError>> {
     resolve_for(sources, library, reference, uses, &Parameters::new())
 }
 
@@ -229,17 +229,19 @@ fn resolve_for(
     reference: &ElementRef,
     uses: &[&Parameters],
     root_parameters: &Parameters,
-) -> Result<Assembly, UseError> {
-    let whole = |error| UseError {
-        use_index: None,
-        error,
+) -> Result<Assembly, Box<UseError>> {
+    let whole = |error| {
+        Box::new(UseError {
+            use_index: None,
+            error,
+        })
     };
     let mut graph = Graph::new(sources, library);
     let root_key = graph.root(reference).map_err(whole)?;
     let root = graph.used(&root_key).map_err(whole)?;
     for (i, parameters) in uses.iter().enumerate() {
         if let Err((name, why)) = parameter_problems(root, parameters) {
-            return Err(UseError {
+            return Err(Box::new(UseError {
                 use_index: Some(i),
                 error: AssemblyError::new(
                     ErrorCode::LibraryReference,
@@ -247,7 +249,7 @@ fn resolve_for(
                     &format!("parametros.{name}"),
                     why,
                 ),
-            });
+            }));
         }
     }
     let mut built = BTreeMap::new();

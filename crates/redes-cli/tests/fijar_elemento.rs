@@ -1127,3 +1127,90 @@ fn ca15_the_schema_publishes_w_elemento_alterado() {
     assert_eq!(code, 0, "{env}");
     assert!(env.to_string().contains(ALTERED), "{env}");
 }
+
+// ---- Feature test (ticket 08) ----
+
+/// Feature test of `fijar-elemento` (docs/02 §8, the demo `demos/fijar-elemento.tape`), in the
+/// demo's order: VL-111 and VL-112 pinned at `@1.0`; publishing `@1.1` leaves the bill byte for
+/// byte (CA-03); `biblioteca fijar` moves VL-111 to `@1.1` with its fingerprint in the envelope and
+/// in one journal entry (CA-01); that entry copied to a batch pins the same elsewhere (CA-04,
+/// CA-05); and once `@1.0` is altered in the layer and reindexed, opening warns
+/// `W_ELEMENTO_ALTERADO` for VL-112, which still has it, and counts the same (CA-10).
+#[test]
+fn feature_fijar_elemento_a_new_version_is_pinned_by_hand_journalled_and_an_altered_one_warns() {
+    let dir = scratch_dir("feature-fijar-elemento");
+    publish(&dir, "oficial", &valve("1.0"));
+    imported(&dir, "red.redes", &["VL-111", "VL-112"]);
+    imported(&dir, "otra.redes", &["VL-111"]);
+    reindex(&dir);
+    let bill = ["-p", "red.redes", "cantidades", "--grupo", "despiece"];
+    let (code, counted_at_10) = in_layers(&bill, &dir);
+    assert_eq!(code, 0, "{counted_at_10}");
+
+    // CA-03: publishing @1.1 changes nothing until someone pins it.
+    publish(&dir, "oficial", &valve("1.1"));
+    reindex(&dir);
+    let (code, counted) = in_layers(&bill, &dir);
+    assert_eq!(code, 0, "{counted}");
+    assert_eq!(
+        counted["data"].to_string(),
+        counted_at_10["data"].to_string(),
+        "CA-03: the same bill byte for byte"
+    );
+    assert!(altered_warnings(&counted).is_empty(), "{counted}");
+
+    // CA-01: fijar moves VL-111 alone, with the fingerprint of @1.1 in the envelope and the journal.
+    let before = saved(&dir.join("red.redes"));
+    let (code, env) = fijar(&dir, &["--elemento", VALVE_11, "--codigo", "VL-111"]);
+    assert_eq!(code, 0, "{env}");
+    let fingerprint = listed_fingerprint(&dir, VALVE_11);
+    assert_eq!(env["data"]["aplicados"], 1, "{env}");
+    assert_eq!(env["data"]["huella"], fingerprint, "{env}");
+    let after = saved(&dir.join("red.redes"));
+    assert_eq!(node(&after, "VL-111")["elemento"]["referencia"], VALVE_11);
+    assert_eq!(node(&after, "VL-112")["elemento"]["referencia"], VALVE_10);
+    assert_eq!(journal(&after).len(), journal(&before).len() + 1);
+    let entry = last_command(&after);
+    assert_eq!(entry["op"], "asignar_elemento", "{entry}");
+    assert_eq!(entry["elemento"], VALVE_11, "{entry}");
+    assert_eq!(entry["huella"], fingerprint, "{entry}");
+    assert_eq!(entry["codigos"], json!(["VL-111"]), "{entry}");
+
+    // CA-04, CA-05: the entry copied to a batch pins the same reference and fingerprint elsewhere.
+    let lote = batch(&dir, "lote.json", std::slice::from_ref(&entry));
+    let (code, env) = in_layers(&["-p", "otra.redes", "aplicar", "--comandos", &lote], &dir);
+    assert_eq!(code, 0, "{env}");
+    let other = saved(&dir.join("otra.redes"));
+    assert_eq!(node(&other, "VL-111")["elemento"]["referencia"], VALVE_11);
+    assert_eq!(other["elementos"][VALVE_11], after["elementos"][VALVE_11]);
+    assert_eq!(last_command(&other), entry);
+
+    // CA-10: @1.0 altered in the layer and reindexed; VL-112 still has it.
+    let pinned = pinned_fingerprint(&dir, VALVE_10);
+    let (code, counted_before) = in_layers(&bill, &dir);
+    assert_eq!(code, 0, "{counted_before}");
+    let mut altered = valve("1.0");
+    altered["autor"] = json!("otro autor");
+    publish(&dir, "oficial", &altered);
+    reindex(&dir);
+    let now = listed_fingerprint(&dir, VALVE_10);
+    assert_ne!(now, pinned);
+    let files_before = project_files(&dir);
+    let (code, env) = in_layers(&bill, &dir);
+    assert_eq!(code, 0, "{env}");
+    let warnings = altered_warnings(&env);
+    assert_eq!(warnings.len(), 1, "{env}");
+    assert_eq!(warnings[0]["details"]["referencia"], VALVE_10, "{env}");
+    assert_eq!(warnings[0]["details"]["nodos"], json!(["VL-112"]), "{env}");
+    assert_eq!(warnings[0]["details"]["huella_proyecto"], pinned, "{env}");
+    assert_eq!(warnings[0]["details"]["huella_capa"], now, "{env}");
+    assert_eq!(
+        env["data"], counted_before["data"],
+        "counted the same with its copy"
+    );
+    assert_eq!(
+        project_files(&dir),
+        files_before,
+        "no file of the project changes"
+    );
+}

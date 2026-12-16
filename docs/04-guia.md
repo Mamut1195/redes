@@ -978,7 +978,7 @@ D55): `{"op": "reimportar", "archivo": {"ruta": "plan-v2.json", "huella": {"byte
 **aprobado** pasa a `en_revision` si cambió el diseño. Se conservan el terreno (salvo que la entrega
 traiga uno), el entorno, la biblioteca y, en cada objeto que sigue con la misma familia, la pieza
 de `biblioteca hornear`, aunque su diseño haya cambiado; no cuenta como cambio (F18-10, D64). El
-elemento que se fijó con `biblioteca fijar` aún no se traslada al reimportar (pendiente de F25). Un objeto que vuelve con otra familia lo
+elemento que se fijó con `biblioteca fijar` aún no se traslada al reimportar (pendiente: F25-24). Un objeto que vuelve con otra familia lo
 pierde, y una pieza horneada cuyo parámetro cambió se apunta de nuevo con `biblioteca hornear`.
 
 ### 5.3 Revisar

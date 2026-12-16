@@ -96,6 +96,7 @@ impl ElementPicker {
     }
 
     /// Whether the layers have been read (only once the picker opens: D-1 (a)).
+    #[cfg(test)]
     pub(crate) fn has_read(&self) -> bool {
         self.library.is_some()
     }

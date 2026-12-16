@@ -570,7 +570,43 @@ Elemento que no existe en ninguna capa encendida, versión que no existe o pará
 - `validar` gana tres reglas de aviso: `elemento_sin_biblioteca`, `elemento_conexion` (conexión
   libre o tubo sin conexión) y `elemento_parametro` (decisión menor: la discrepancia de §8.1 tiene
   su propia regla; hoy compara `dn_mm` con `attrs.diametro_nominal`).
-- La ida y vuelta por DXF y `reimportar` no traen el `elemento` (pendiente).
+- La ida y vuelta por DXF y `reimportar` no traen el `elemento` (pendiente: F25-24).
+
+### 8.6 Lo que fija F25-06 (`asignar_elemento`, `redes biblioteca fijar`, D136)
+
+Decisiones menores de la spec (`docs/changes/2026-12-15-fijar-elemento/spec.md`) y de su puerta 2:
+
+- La versión va exacta, como en el plan (`@MAYOR` sin menor se rechaza).
+- Un elemento no encontrado o rechazado **rechaza el `Comando`** (es un acto explícito), a diferencia
+  de la importación, que avisa y dibuja el respaldo. Todo o nada: el `.redes`, sus copias y su
+  journal quedan idénticos.
+- Códigos (puerta 2, duda 2), sin código nuevo: referencia mal formada, `@MAYOR`, fuera de las capas
+  encendidas o parámetros del nodo fuera de lo que declara el elemento → `E_BIB_REFERENCIA`; un
+  elemento que no pasa `validar` → su `E_BIB_*`; familia del elemento distinta de la del nodo, código
+  y familia a la vez o ninguno → `E_ARG_INVALID`; código inexistente o familia sin nodos →
+  `E_STATE_NOT_FOUND`; huella de la petición distinta de la de la capa →
+  `E_BIB_VERSION_PUBLICADA`. Las descripciones de `E_BIB_REFERENCIA` y `E_BIB_VERSION_PUBLICADA`
+  nombran `fijar`.
+- La petición que no cambia ningún nodo no entra en el journal ni sube la revisión (CA-11); un
+  código repetido cuenta una vez.
+- El campo `pedida` del nodo pasa a ser la referencia que pidió `fijar`; un nodo que no tenía
+  elemento queda sin parámetros y con fuente vacía (el inspector dice «—»).
+- Un árbol que ningún nodo usa sale del proyecto en el mismo paso (CA-12); guardar borra, después de
+  escribir el `.redes`, las carpetas de `biblioteca/elementos/` que no cita el proyecto, ni su
+  rescate, ni otro `.redes` de la carpeta, ni (en la app) un paso del historial de deshacer; si
+  alguno no se puede leer, no se borra nada.
+- La familia del elemento debe ser la del nodo cuando el elemento la declara.
+- Sin capas encendidas, `fijar` solo acepta una referencia con capa que el proyecto ya fijó (como
+  F25-05). `aplicar --comandos` arma las capas como antes, sin `--sin-oficial` (F25-25).
+- `W_ELEMENTO_ALTERADO` (D-1 (a)): lo da la CLI al abrir un `.redes` con árboles fijados, comparando
+  la huella de cada elemento con la que anota el `indice.json` de su capa, sin abrir manifiestos ni
+  recorrer la capa; unos bytes cambiados sin reindexar los marca `validar --capa`. La app no lo
+  comprueba (lo gana con el panel Bibliotecas, F25-14).
+- La pieza propia (D-2 (a)) entra con `biblioteca importar --glb … --capa usuario` y, fijada, el nodo
+  cuenta las filas del despiece de su elemento raíz con su fuente y su densidad (D51), guardadas en
+  la `ficha` del árbol fijado (`despiece` o `sin_despiece`); un despiece que no está en metros o no
+  es `redes.despiece/1` no se copia (`W_DESPIECE_INVALIDO`). Niveles, pernería y bridas: F25-07.
+- El `.redes` sube a `redes.project/11` sin migración (D-3 (a), D10).
 
 ## 9. Conteo jerárquico (D133)
 
@@ -732,7 +768,8 @@ visible); sin ninguna, «—» (D139). El resto de familias lo amplían los usua
   `solera`, la ficha de dibujo hasta que el autor cite fuente y sin conexiones (la pieza no dice sus
   uniones). Identidad `<familia sin puntos>/<nombre>@1.0`. Sin `--licencia`, `E_ARG_MISSING`; con
   `--escala` ≠ 1, `E_ARG_INVALID`. Sin `--capa` sigue el camino de F20-15 a la biblioteca del
-  proyecto, que `biblioteca aplicar` necesita hasta `asignar_elemento` (D136, F25-05/F25-06).
+  proyecto, que ninguna orden asigna ya a mano: `biblioteca aplicar` se retiró con `asignar_modelo`
+  en F25-06 (D136, D-2 (a)); la pista hacia `--capa usuario` y `fijar` es F25-26.
 
 ## 14. Criterios de aceptación
 

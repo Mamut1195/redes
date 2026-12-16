@@ -106,7 +106,7 @@ fn ca10_an_index_with_another_fingerprint_for_the_pinned_valve_warns_with_both_a
 fn ca10_an_element_below_the_root_of_the_tree_is_compared_too() {
     let (p, _) = pinned_project();
     let altered = "e".repeat(64);
-    let sources = indexed(&p.elementos[VALVE].fingerprint().to_string(), &altered);
+    let sources = indexed(p.elementos[VALVE].fingerprint(), &altered);
 
     let found = altered_elements(&p, &sources, &roots());
 
