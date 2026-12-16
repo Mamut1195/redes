@@ -1047,7 +1047,7 @@ fn a_plan_with_the_official_valve_pins_it_and_the_project_opens_without_librarie
     let node = valve_node(&dir.join("red.redes"));
     assert_eq!(node["elemento"]["referencia"], PINNED_VALVE);
     let project = saved(&dir.join("red.redes"));
-    assert_eq!(project["schema"], "redes.project/10");
+    assert_eq!(project["schema"], "redes.project/11");
     let model = project["elementos"][PINNED_VALVE]["modelo"]
         .as_str()
         .unwrap();

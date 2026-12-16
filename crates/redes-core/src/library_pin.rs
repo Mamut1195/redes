@@ -19,14 +19,15 @@ use std::sync::Arc;
 use crate::error::{ErrorCode, RedesError};
 use crate::library_assembly::{Assembly, Parameters, UsedElement, resolve_assembly_for_uses};
 use crate::library_element::{
-    ElementManifest, MANIFEST_FILE, MAX_MANIFEST_BYTES, MAX_MODEL_BYTES, check_element,
+    ElementCheck, ElementManifest, ElementRow, MANIFEST_FILE, MAX_MANIFEST_BYTES, MAX_MODEL_BYTES,
+    check_element,
 };
 use crate::library_layers::{ElementRef, LayerWarning, Library, VersionRequest, read_up_to};
 use crate::library_ref::REFERENCE_FORM;
 use crate::model::{Node, Project};
 use crate::pinned_element::{
-    ElementCopies, NodeElement, PinnedConnection, PinnedElement, PinnedFile, PinnedSheet,
-    PinnedTreeElement, copy_folder,
+    ElementCopies, NO_BREAKDOWN, NodeElement, PinnedConnection, PinnedDensity, PinnedElement,
+    PinnedFile, PinnedRow, PinnedSheet, PinnedTreeElement, copy_folder,
 };
 use crate::sources::Fuentes;
 
@@ -360,10 +361,14 @@ fn pinned_tree(sources: &dyn Fuentes, assembly: &Assembly) -> Result<PinnedEleme
     let others = assembly.elements.values().filter(|e| &e.key != root_key);
     let mut tree = Vec::with_capacity(assembly.elements.len());
     let mut pending = BTreeMap::new();
+    let mut counted = None;
     for used in std::iter::once(root).chain(others) {
-        refuse_unchecked(sources, used)?;
+        let check = refuse_unchecked(sources, used)?;
+        counted.get_or_insert_with(|| counted_breakdown(&check));
         tree.push(copied(sources, used, &mut pending)?);
     }
+    let (despiece, sin_despiece) = counted.unwrap_or_default();
+    let base = pinned_root(&root.manifest);
     let model = root
         .manifest
         .model
@@ -377,14 +382,65 @@ fn pinned_tree(sources: &dyn Fuentes, assembly: &Assembly) -> Result<PinnedEleme
         },
         model,
         tree,
-        ..pinned_root(&root.manifest)
+        sheet: PinnedSheet {
+            despiece,
+            sin_despiece,
+            ..base.sheet
+        },
+        ..base
     })
 }
 
-fn refuse_unchecked(sources: &dyn Fuentes, used: &UsedElement) -> Result<(), Refusal> {
+/// What the bill counts of the pinned element itself (F25-06, D-2 (a)): the rows of its own
+/// breakdown when they pass `validar`, else why it is drawn and not counted, without the path of
+/// the layer it came from. Its levels below are F25-07.
+fn counted_breakdown(check: &ElementCheck) -> (Vec<PinnedRow>, Option<String>) {
+    let findings: Vec<&str> = check
+        .warnings
+        .iter()
+        .filter(|w| w.code.starts_with(BREAKDOWN_WARNING_PREFIX))
+        .map(|w| w.text.as_str())
+        .collect();
+    let rows = check.manifest.as_ref().map_or(&[][..], |m| &m.breakdown);
+    if !findings.is_empty() {
+        let why = format!(
+            "el despiece del elemento no pasa `biblioteca validar` ({}): se dibuja y no se cuenta",
+            findings.join("; ")
+        );
+        return (Vec::new(), Some(why));
+    }
+    if rows.is_empty() {
+        return (Vec::new(), Some(NO_BREAKDOWN.to_string()));
+    }
+    (rows.iter().map(pinned_row).collect(), None)
+}
+
+/// The warnings that keep a breakdown out of the bill.
+const BREAKDOWN_WARNING_PREFIX: &str = "W_DESPIECE_";
+
+fn pinned_row(r: &ElementRow) -> PinnedRow {
+    PinnedRow {
+        name: r.name.clone(),
+        description: r.description.clone(),
+        quantity: r.quantity,
+        unit: r.unit.clone(),
+        material: r.material.clone(),
+        dn_mm: r.dn_mm,
+        class: r.class.clone(),
+        source: r.source.clone(),
+        reason: r.reason.clone(),
+        density: r.density.as_ref().map(|d| PinnedDensity {
+            valor: d.valor,
+            unidad: d.unidad.clone(),
+            fuente: d.fuente.clone(),
+        }),
+    }
+}
+
+fn refuse_unchecked(sources: &dyn Fuentes, used: &UsedElement) -> Result<ElementCheck, Refusal> {
     let check = check_element(sources, &used.folder);
     match check.errors.first() {
-        None => Ok(()),
+        None => Ok(check),
         Some(first) => Err(Refusal::whole(
             first.error.code(),
             format!(
@@ -416,6 +472,8 @@ fn pinned_root(m: &ElementManifest) -> PinnedElement {
                 .source
                 .as_ref()
                 .map(|s| format!("{}: {}", s.kind, s.citation)),
+            despiece: Vec::new(),
+            sin_despiece: None,
         },
         connections: m
             .connections

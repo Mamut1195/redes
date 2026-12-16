@@ -776,3 +776,140 @@ fn the_schema_publishes_biblioteca_fijar() {
     assert!(text.contains("\"biblioteca fijar\""), "the order");
     assert!(text.contains("asignar_elemento"), "the op");
 }
+
+/// CA-15: `asignar_elemento` took the place of `asignar_modelo`, with the same number of `op` as
+/// before the change, and `biblioteca aplicar` is no longer published as a command.
+#[test]
+fn ca15_the_schema_has_seventeen_ops_with_asignar_elemento_and_no_biblioteca_aplicar() {
+    let (code, env) = in_layers(&["esquema"], &scratch_dir("fijar-ca15"));
+    assert_eq!(code, 0, "{env}");
+    let ops = env["data"]["comandos_lote"]["ops"].as_array().unwrap();
+    let names: Vec<&str> = ops.iter().filter_map(|o| o["op"].as_str()).collect();
+    assert_eq!(ops.len(), 17, "{names:?}");
+    assert!(!names.contains(&"asignar_modelo"), "{names:?}");
+    let op = ops.iter().find(|o| o["op"] == "asignar_elemento").unwrap();
+    let fields: Vec<&str> = op["campos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|f| f["nombre"].as_str())
+        .collect();
+    assert_eq!(
+        fields,
+        ["elemento", "codigos", "familia", "subtipo", "huella"],
+        "{op}"
+    );
+    assert!(!op["descripcion"].as_str().unwrap().is_empty(), "{op}");
+    let commands: Vec<&str> = env["data"]["comandos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|c| c["nombre"].as_str())
+        .collect();
+    assert!(commands.contains(&"biblioteca fijar"), "{commands:?}");
+    assert!(!commands.contains(&"biblioteca aplicar"), "{commands:?}");
+}
+
+/// CA-18, D-2 (a): `biblioteca aplicar` is still recognised only to fail with the hint of
+/// `biblioteca fijar`, with or without a project, and writes nothing.
+#[test]
+fn ca18_biblioteca_aplicar_fails_pointing_to_fijar_and_writes_nothing() {
+    let dir = pinned_at_10("fijar-ca18-aplicar");
+    let before = project_files(&dir);
+    for args in [
+        &[
+            "-p",
+            "red.redes",
+            "biblioteca",
+            "aplicar",
+            "--modelo",
+            "pozo-tipo",
+            "--codigo",
+            "VL-111",
+        ][..],
+        &["biblioteca", "aplicar", "--familia", VALVE_FAMILY][..],
+        &["biblioteca", "aplicar"][..],
+    ] {
+        let (code, env) = in_layers(args, &dir);
+        assert_eq!(env["ok"], false, "{args:?}: {env}");
+        assert_ne!(code, 0, "{args:?}: {env}");
+        let hint = env["error"]["hint"].as_str().unwrap_or_default();
+        assert!(hint.contains("redes biblioteca fijar"), "{args:?}: {env}");
+        assert_eq!(project_files(&dir), before, "{args:?}: nothing is written");
+    }
+}
+
+/// `red.redes` of `dir` written again as `name` with the schema of the version before
+/// (`redes.project/10`) and, if `journalled`, an `asignar_modelo` entry in its journal.
+fn as_version_10(dir: &Path, name: &str, journalled: bool) {
+    let mut project = saved(&dir.join("red.redes"));
+    project["schema"] = json!("redes.project/10");
+    if journalled {
+        let mut entries = journal(&project);
+        entries.push(json!({
+            "revision": project["revision"],
+            "comando": {
+                "op": "asignar_modelo", "modelo": "pozo-tipo", "codigos": ["VL-111"],
+                "biblioteca": "biblioteca.json"
+            }
+        }));
+        project["journal"] = Value::Array(entries);
+    }
+    std::fs::write(
+        dir.join(name),
+        serde_json::to_string_pretty(&project).unwrap(),
+    )
+    .unwrap();
+}
+
+/// CA-19, D-3 (a): a `.redes` of the version before, with or without `asignar_modelo` in its
+/// journal, is refused with `E_PROJ_SCHEMA` (exit 4) saying the version it has, the one Redes
+/// opens and that it is made again by importing the delivery.
+#[test]
+fn ca19_a_project_of_the_version_before_is_refused_with_both_versions_and_the_hint() {
+    let dir = pinned_at_10("fijar-ca19");
+    for (name, journalled) in [("sin.redes", false), ("con-modelo.redes", true)] {
+        as_version_10(&dir, name, journalled);
+        let (code, env) = in_layers(&["-p", name, "proyecto", "info"], &dir);
+        assert_eq!(code, 4, "{name}: {env}");
+        assert_eq!(env["ok"], false, "{name}: {env}");
+        let error = first_error(&env);
+        assert_eq!(error["code"], "E_PROJ_SCHEMA", "{name}: {env}");
+        let message = error["message"].as_str().unwrap();
+        assert!(message.contains("redes.project/10"), "{name}: {message}");
+        assert!(message.contains("redes.project/11"), "{name}: {message}");
+        assert!(message.contains("reimportando"), "{name}: {message}");
+    }
+    let current = saved(&dir.join("red.redes"));
+    assert_eq!(current["schema"], "redes.project/11");
+}
+
+/// CA-19: the `.redes` the repository keeps open in the version of today.
+#[test]
+fn ca19_the_projects_of_the_repository_open_in_the_current_version() {
+    let demo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../demo");
+    let dir = scratch_dir("fijar-ca19-demo");
+    let mut projects = 0;
+    for entry in std::fs::read_dir(&demo).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        if name.ends_with(".redes") || name.ends_with(".redes-terreno") {
+            std::fs::copy(&path, dir.join(&name)).unwrap();
+            projects += usize::from(name.ends_with(".redes"));
+        }
+    }
+    assert!(projects >= 4, "{projects}");
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+        if !name.ends_with(".redes") {
+            continue;
+        }
+        assert_eq!(
+            saved(&dir.join(&name))["schema"],
+            "redes.project/11",
+            "{name}"
+        );
+        let (code, env) = without_layers(&["-p", &name, "proyecto", "info"], &dir);
+        assert_eq!(code, 0, "{name}: {env}");
+    }
+}

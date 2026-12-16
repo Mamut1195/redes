@@ -318,7 +318,7 @@ fn trasladar(
     (nuevo, Some(c))
 }
 
-/// The library model (`biblioteca aplicar`, `biblioteca hornear`) and the data it measures, with
+/// The library model (`biblioteca hornear`) and the data a model measured, with
 /// source `modelo:<id>`, are presentation, not design (D46 P1): they follow every object the
 /// delivery keeps, so they do not count as a change. An object that comes back as another family
 /// is another object and loses them (D64).

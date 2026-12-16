@@ -17,7 +17,6 @@
 
 mod acta;
 mod aplicar;
-mod aplicar_modelo;
 mod assembly;
 mod cantidades;
 mod crear;
@@ -609,33 +608,13 @@ enum BibliotecaCmd {
         #[arg(long, conflicts_with_all = ["carpeta", "compartida"])]
         sin_oficial: bool,
     },
-    /// Asigna un modelo de la biblioteca a unos nodos (por código) o a los de una familia y
-    /// les pasa sus medidas.
-    ///
-    /// Escribe `modelo` en cada nodo y, en `datos`, el volumen y el área que mide el `.glb`, con
-    /// la fuente `modelo:<id>`; lo que el `.glb` no mide no se escribe, y no escribe peso: el
-    /// modelo no trae densidad (D26). No pisa un dato que venga de otra fuente: lo avisa. Las
-    /// anclas del modelo solo cambian el dibujo: el tubo se ve entrar por su puerto y sus vértices
-    /// siguen siendo los del diseño (D46 P1). `importar reimportar` conserva el modelo en los
-    /// objetos que siguen con la misma familia (F18-10).
+    /// Retirada con F25-06 (D136, D-2 (a)): sigue reconocida solo para fallar con la pista de
+    /// `biblioteca fijar`; no se publica en `redes esquema`.
+    #[command(hide = true)]
     Aplicar {
-        /// Identificador de la pieza en `biblioteca.json`.
-        #[arg(long)]
-        modelo: String,
-        /// Código de un nodo al que se aplica; se repite para varios (como el selector del
-        /// inspector). Un tramo no lleva modelo a mano: se dibuja con la pieza que hornea su
-        /// receta (`biblioteca hornear`).
-        #[arg(long = "codigo", conflicts_with_all = ["familia", "subtipo"])]
-        codigos: Vec<String>,
-        /// Familia a la que se aplica (`agua.valvula`, `saneamiento.pozo`…).
-        #[arg(long, required_unless_present = "codigos")]
-        familia: Option<String>,
-        /// Restringe a un subtipo.
-        #[arg(long)]
-        subtipo: Option<String>,
-        /// Carpeta del proyecto (donde vive `biblioteca.json`).
-        #[arg(long)]
-        carpeta: Option<PathBuf>,
+        /// Lo que se pida: no se lee.
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        ignorado: Vec<String>,
     },
     /// Fija en unos nodos (por código) o en los de una familia un elemento de las capas, con su
     /// versión exacta (F25-06, D136, docs/28 §6.3).
@@ -772,10 +751,7 @@ fn writes_files_while_running(cmd: &Cmd) -> bool {
         Cmd::Acta(args) => args.salida.is_some(),
         Cmd::Vista(_) | Cmd::Exportar { .. } => true,
         // `fijar` writes its copies in the save of `run`, under the lock (D147).
-        Cmd::Biblioteca { cmd } => !matches!(
-            cmd,
-            BibliotecaCmd::Aplicar { .. } | BibliotecaCmd::Fijar { .. }
-        ),
+        Cmd::Biblioteca { cmd } => !matches!(cmd, BibliotecaCmd::Fijar { .. }),
         Cmd::Proyecto { cmd } => !matches!(cmd, ProyectoCmd::Info | ProyectoCmd::Aprobar),
         // They change the project only through the channel, and `run` alone saves it; an
         // import's terrain or orthophoto files are written by that save (D50).
@@ -821,7 +797,7 @@ fn run_without_project(cli: &Cli, dry: bool) -> Option<Answer> {
             (None, None) => return None,
         },
         Cmd::Biblioteca {
-            cmd: BibliotecaCmd::Aplicar { .. } | BibliotecaCmd::Fijar { .. },
+            cmd: BibliotecaCmd::Fijar { .. },
         } => return None,
         Cmd::Biblioteca { cmd } => biblioteca(cmd, dry),
         Cmd::Esquema { familia } => esquema(familia.as_deref()),
@@ -876,27 +852,6 @@ fn run_on_project(cmd: Cmd, p: &mut Project, path: &Path, dry: bool) -> Answer {
     let env = match cmd {
         Cmd::Cantidades(args) => return cantidades::report(p, path, &args, dry),
         Cmd::Vista(args) => return vista::render(p, &args, dry),
-        Cmd::Biblioteca {
-            cmd:
-                BibliotecaCmd::Aplicar {
-                    modelo,
-                    codigos,
-                    familia,
-                    subtipo,
-                    carpeta,
-                },
-        } => aplicar_modelo::ejecutar(
-            p,
-            path,
-            &aplicar_modelo::Pedido {
-                modelo: &modelo,
-                codigos: &codigos,
-                familia: familia.as_deref(),
-                subtipo: subtipo.as_deref(),
-                carpeta: carpeta.as_deref(),
-            },
-            dry,
-        ),
         Cmd::Biblioteca {
             cmd: BibliotecaCmd::Hornear(args),
         } => return hornear::from_project(p, path, &args, dry),
@@ -1289,8 +1244,8 @@ fn biblioteca(cmd: &BibliotecaCmd, dry: bool) -> Envelope {
             licencia.as_deref(),
             autor.as_deref(),
         ),
-        // `aplicar` and `hornear` without `--catalogo`/`--parametros` need the open project: the
-        // main flow resolves them.
+        // `hornear` without `--catalogo`/`--parametros` needs the open project: the main flow
+        // resolves it.
         BibliotecaCmd::Hornear(_) => Envelope::fail(
             hornear::CMD,
             vec![Diagnostic::new(
@@ -1299,14 +1254,7 @@ fn biblioteca(cmd: &BibliotecaCmd, dry: bool) -> Envelope {
                 "biblioteca hornear sin --catalogo ni --parametros necesita un proyecto: use -p <archivo.redes>",
             )],
         ),
-        BibliotecaCmd::Aplicar { .. } => Envelope::fail(
-            "biblioteca.aplicar",
-            vec![Diagnostic::new(
-                "E_ARG_MISSING",
-                Severity::Error,
-                "biblioteca aplicar necesita un proyecto: use -p <archivo.redes>",
-            )],
-        ),
+        BibliotecaCmd::Aplicar { .. } => retired_aplicar(),
         BibliotecaCmd::Fijar { .. } => Envelope::fail(
             fijar::CMD,
             vec![Diagnostic::new(
@@ -1713,6 +1661,22 @@ fn open_project(cli: &Cli, dry: bool) -> Result<(Project, PathBuf, Hold), Envelo
     }
 }
 
+/// `biblioteca aplicar` left with `asignar_modelo` (F25-06, D136, D-2 (a)): it fails, with or
+/// without a project and whatever it asks, and says how a piece is given to a node now.
+fn retired_aplicar() -> Envelope {
+    Envelope::fail(
+        "biblioteca.aplicar",
+        vec![Diagnostic::new(
+            ErrorCode::ArgInvalid.as_str(),
+            Severity::Error,
+            "`redes biblioteca aplicar` ya no existe: una pieza se da a un nodo fijando un elemento de la biblioteca (F25-06, D136); el proyecto no cambia",
+        )
+        .hint(RETIRED_APLICAR_HINT)],
+    )
+}
+
+const RETIRED_APLICAR_HINT: &str = "Use `redes biblioteca fijar --elemento <capa/familia/nombre@MAYOR.MENOR> (--codigo C… | --familia F [--subtipo S])`; `redes biblioteca lista --versiones` dice las referencias. Una pieza propia entra antes como elemento de la capa usuario con `redes biblioteca importar --glb <pieza.glb> --familia F --capa usuario --licencia L --autor A`.";
+
 fn esquema(filtro: Option<&str>) -> Envelope {
     let mut fams = Vec::new();
     for f in api::familias::families() {
@@ -1824,6 +1788,10 @@ fn describe_leaves(cmd: &clap::Command, parent: &str, out: &mut Vec<serde_json::
     } else {
         format!("{parent} {}", cmd.get_name())
     };
+    // A retired command is still recognised to say what replaced it, but no longer published.
+    if cmd.is_hide_set() {
+        return;
+    }
     if cmd.has_subcommands() {
         for sub in cmd.get_subcommands() {
             describe_leaves(sub, &name, out);

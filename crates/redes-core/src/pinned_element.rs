@@ -107,6 +107,53 @@ pub struct PinnedSheet {
     /// `<tipo>: <cita>`, or `None` when the sheet gives no source.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fuente: Option<String>,
+    /// The rows of the element's own breakdown, when it passes `validar`: what the bill counts for
+    /// each node that uses it, with their sources (F25-06, D-2 (a)). The levels below it are F25-07.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub despiece: Vec<PinnedRow>,
+    /// Why the element is drawn and not counted: it brings no breakdown, or its breakdown does
+    /// not pass `validar` (`W_DESPIECE_*`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sin_despiece: Option<String>,
+}
+
+/// Why a pinned element without breakdown rows is not counted.
+pub const NO_BREAKDOWN: &str = "el elemento no trae despiece: se dibuja y no se cuenta";
+
+/// A row of a pinned element's own breakdown, as its manifest declares it, with the names a bill
+/// row has in a project library (`componente`, `cantidad`…).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PinnedRow {
+    #[serde(rename = "componente")]
+    pub name: String,
+    #[serde(rename = "descripcion", default)]
+    pub description: String,
+    /// `None`: no datum gives it, and the bill shows `—` with [`PinnedRow::reason`].
+    #[serde(rename = "cantidad", default)]
+    pub quantity: Option<f64>,
+    #[serde(rename = "unidad")]
+    pub unit: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dn_mm: Option<u32>,
+    #[serde(rename = "clase", default, skip_serializing_if = "Option::is_none")]
+    pub class: Option<String>,
+    #[serde(rename = "fuente", default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    #[serde(rename = "motivo", default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// The density the row declares, with its source (D26, D51).
+    #[serde(rename = "densidad", default, skip_serializing_if = "Option::is_none")]
+    pub density: Option<PinnedDensity>,
+}
+
+/// A density a breakdown row declares: value, unit and source, as a `Dato` keeps them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PinnedDensity {
+    pub valor: f64,
+    pub unidad: String,
+    pub fuente: String,
 }
 
 /// A connection of a pinned element, in its frame (metres, Z up).

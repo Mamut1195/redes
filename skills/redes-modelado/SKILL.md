@@ -55,9 +55,11 @@ para «mejorar» una pieza horneada.
    impórtala además como elemento de la biblioteca del usuario: la misma orden con
    `--capa usuario [--nivel 0|1]` (licencia obligatoria) la deja en `usuario/<familia>/<nombre>@1.0`
    con su despiece; compruébala con `redes biblioteca validar --elemento <carpeta>` (docs/28 §13.1).
-7. **Asigna y cuenta**: `redes -p <proyecto>.redes biblioteca aplicar --modelo <id> --familia
-   <familia> [--subtipo …]` y `redes -p <proyecto>.redes cantidades --grupo despiece`: los
-   componentes de la pieza deben salir en `despiece` y en `objetos`, no en `sin_despiece`.
+7. **Fija y cuenta**: `redes -p <proyecto>.redes biblioteca fijar --elemento
+   usuario/<familia>/<nombre>@1.0 --familia <familia> [--subtipo …]` y `redes -p <proyecto>.redes
+   cantidades --grupo despiece`: los componentes de la pieza deben salir en `despiece` y en
+   `objetos`, no en `sin_despiece`. (`biblioteca aplicar` se retiró en F25-06: una pieza se da a un
+   nodo como elemento de la capa usuario, paso 6.)
 8. **Entrega el informe** (ver «Informe»).
 
 ## Referencias

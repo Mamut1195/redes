@@ -181,17 +181,6 @@ pub const COMMAND_SPECS: &[CommandSpec] = &[
         )],
     },
     CommandSpec {
-        op: "asignar_modelo",
-        description: "presentación: un modelo de la biblioteca para unos objetos, por código o por familia y subtipo (redes biblioteca aplicar)",
-        fields: &[
-            optional("modelo", TEXT),
-            optional("codigos", "lista de códigos"),
-            optional("familia", TEXT),
-            optional("subtipo", TEXT),
-            required("biblioteca", LIBRARY),
-        ],
-    },
-    CommandSpec {
         op: "asignar_elemento",
         description: "cambia el elemento de la biblioteca de unos nodos, o su versión, por código o por familia y subtipo, con las capas encendidas; todo o nada; el journal guarda la referencia completa y la huella (redes biblioteca fijar)",
         fields: &[

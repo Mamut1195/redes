@@ -21,6 +21,7 @@ use crate::catalogue::{AssignedCatalogue, material_key};
 use crate::families::Value;
 use crate::joint_breakdown::{JointCount, project_joints};
 use crate::model::{Link, Project, SIN_DATO};
+use crate::pinned_element::{NO_BREAKDOWN, PinnedElement, PinnedRow};
 use crate::recipe_params::{EXTRAS_PREFIX, FROM_CATALOGUE, ParamSource, SPEC_EXTRA};
 
 pub const BREAKDOWN_SCHEMA: &str = "redes.despiece/1";
@@ -456,6 +457,9 @@ pub fn object_breakdown(
         if let Some(row) = element_not_found(p, n) {
             return Some(Ok(vec![row]));
         }
+        if let Some((_, pinned)) = crate::library_placement::pinned_element_of(p, n) {
+            return Some(pinned_rows(pinned));
+        }
         return Some(piece_of(bib, n.modelo.as_deref()).map(|piece| {
             let catalogue = crate::catalogue::catalogue_of_node(p, n);
             weighed_by_catalogue(node_rows(piece), piece, catalogue.ok())
@@ -466,6 +470,39 @@ pub fn object_breakdown(
         let catalogue = crate::catalogue::catalogue_of_link(p, l);
         weighed_by_catalogue(link_rows(l, piece), piece, catalogue.ok())
     }))
+}
+
+/// The rows a node counts for its pinned element: those of the element's own breakdown, with
+/// their sources and densities, as a piece of the project's library counted them (F25-06,
+/// D-2 (a)); or why it is drawn and not counted. Its levels below are F25-07.
+fn pinned_rows(pinned: &PinnedElement) -> Result<Vec<Component>, String> {
+    let sheet = &pinned.sheet;
+    if sheet.despiece.is_empty() {
+        return Err(sheet
+            .sin_despiece
+            .clone()
+            .unwrap_or_else(|| NO_BREAKDOWN.to_string()));
+    }
+    Ok(sheet.despiece.iter().map(component_of).collect())
+}
+
+fn component_of(row: &PinnedRow) -> Component {
+    Component {
+        name: row.name.clone(),
+        description: row.description.clone(),
+        quantity: row.quantity,
+        unit: row.unit.clone(),
+        material: row.material.clone(),
+        dn_mm: row.dn_mm,
+        class: row.class.clone(),
+        source: row.source.clone(),
+        reason: row.reason.clone(),
+        density: row.density.as_ref().map(|d| crate::model::Dato {
+            valor: d.valor,
+            unidad: d.unidad.clone(),
+            fuente: d.fuente.clone(),
+        }),
+    }
 }
 
 /// Component of the bill line of a node whose library element was not found.

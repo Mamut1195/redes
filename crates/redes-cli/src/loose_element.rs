@@ -11,7 +11,8 @@
 use std::path::{Path, PathBuf};
 
 use redes_core::api::biblioteca::{
-    ANCLA_SOLERA, ELEMENT_SCHEMA, MANIFEST_FILE, anclas_de_glb, check_element,
+    ANCLA_SOLERA, BREAKDOWN_SCHEMA, ELEMENT_SCHEMA, MANIFEST_FILE, PIECE_UNITS, anclas_de_glb,
+    check_element,
 };
 use redes_core::api::cantidades::BREAKDOWN_SUFFIX;
 use redes_core::api::{Diagnostic, Envelope, ErrorCode, FuentesDisco, RedesError, Severity};
@@ -103,14 +104,16 @@ fn publish(
     let breakdown = piece
         .glb
         .with_file_name(format!("{stem}{BREAKDOWN_SUFFIX}"));
-    add_breakdown(&mut manifest, &breakdown)?;
+    let refused = add_breakdown(&mut manifest, &breakdown)?;
     let manifest_path = folder.join(MANIFEST_FILE);
     write_json(&manifest_path, &manifest)?;
     // The triangles are the validator's own count of the model, so the manifest says them right.
     let measured = check_element(&FuentesDisco, &folder).measured_triangles;
     manifest.insert("triangulos".into(), json!(measured.unwrap_or(0)));
     write_json(&manifest_path, &manifest)?;
-    Ok(crate::layers::import(&folder, piece.layer))
+    let mut env = crate::layers::import(&folder, piece.layer);
+    env.diagnostics.extend(refused);
+    Ok(env)
 }
 
 fn write_json(path: &Path, value: &Map<String, Value>) -> Result<(), RedesError> {
@@ -217,10 +220,15 @@ fn glb_generator(bytes: &[u8]) -> Option<String> {
     Some(doc.get("asset")?.get("generator")?.as_str()?.to_string())
 }
 
-/// The rows and the parts not counted of `<pieza>.despiece.json`, as the piece declared them.
-fn add_breakdown(manifest: &mut Map<String, Value>, file: &Path) -> Result<(), RedesError> {
+/// The rows and the parts not counted of `<pieza>.despiece.json`, as the piece declared them. A
+/// file of another schema or not in metres gives no row: its quantities would be counted in the
+/// wrong unit (F25-06: a pinned element's rows are counted). Gives the warning that says so.
+fn add_breakdown(
+    manifest: &mut Map<String, Value>,
+    file: &Path,
+) -> Result<Option<Diagnostic>, RedesError> {
     if !file.is_file() {
-        return Ok(());
+        return Ok(None);
     }
     let text = std::fs::read_to_string(file).map_err(|e| RedesError::io_at(file, &e))?;
     let raw: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| {
@@ -229,6 +237,18 @@ fn add_breakdown(manifest: &mut Map<String, Value>, file: &Path) -> Result<(), R
             format!("{}: JSON ilegible: {e}", file.display()),
         )
     })?;
+    if let Some(why) = header_problem(&raw) {
+        let name = file.file_name().map(|n| n.to_string_lossy().into_owned());
+        let message = format!(
+            "{}: {why}; el elemento entra sin despiece y no se cuenta",
+            name.unwrap_or_default()
+        );
+        return Ok(Some(Diagnostic::new(
+            INVALID_BREAKDOWN,
+            Severity::Warning,
+            message,
+        )));
+    }
     for (from, to) in [
         ("componentes", "despiece"),
         ("no_se_cuenta", "no_se_cuenta"),
@@ -240,7 +260,29 @@ fn add_breakdown(manifest: &mut Map<String, Value>, file: &Path) -> Result<(), R
             manifest.insert(to.into(), without_nulls(rows));
         }
     }
-    Ok(())
+    Ok(None)
+}
+
+/// The warning of a breakdown that does not pass (`redes esquema` publishes it).
+const INVALID_BREAKDOWN: &str = "W_DESPIECE_INVALIDO";
+
+/// What is wrong with the head of a breakdown file: its schema or its unit.
+fn header_problem(raw: &Value) -> Option<String> {
+    let schema = raw.get("schema").and_then(Value::as_str);
+    if schema != Some(BREAKDOWN_SCHEMA) {
+        return Some(format!(
+            "esquema {} (se espera {BREAKDOWN_SCHEMA})",
+            schema.unwrap_or("ausente")
+        ));
+    }
+    let units = raw.get("unidades").and_then(Value::as_str);
+    if units != Some(PIECE_UNITS) {
+        return Some(format!(
+            "unidades «{}»: la pieza se modela y se mide en metros («{PIECE_UNITS}»)",
+            units.unwrap_or("ausentes")
+        ));
+    }
+    None
 }
 
 /// A breakdown row with its empty fields left out, as a manifest writes it.

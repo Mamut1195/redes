@@ -25,7 +25,7 @@ expression: schema
       ],
       [
         "E_PROJ_SCHEMA",
-        "el .redes no es de la versión vigente (redes.project/10): antes de v1 no se convierte; se regenera reimportando la entrega",
+        "el .redes no es de la versión vigente (redes.project/11): antes de v1 no se convierte; se regenera reimportando la entrega",
         4
       ],
       [
@@ -1732,37 +1732,6 @@ expression: schema
       {
         "argumentos": [
           {
-            "ayuda": "Identificador de la pieza en `biblioteca.json`",
-            "nombre": "modelo",
-            "requerido": true
-          },
-          {
-            "ayuda": "Código de un nodo al que se aplica; se repite para varios (como el selector del inspector). Un tramo no lleva modelo a mano: se dibuja con la pieza que hornea su receta (`biblioteca hornear`)",
-            "nombre": "codigo",
-            "requerido": false
-          },
-          {
-            "ayuda": "Familia a la que se aplica (`agua.valvula`, `saneamiento.pozo`…)",
-            "nombre": "familia",
-            "requerido": false
-          },
-          {
-            "ayuda": "Restringe a un subtipo",
-            "nombre": "subtipo",
-            "requerido": false
-          },
-          {
-            "ayuda": "Carpeta del proyecto (donde vive `biblioteca.json`)",
-            "nombre": "carpeta",
-            "requerido": false
-          }
-        ],
-        "descripcion": "Asigna un modelo de la biblioteca a unos nodos (por código) o a los de una familia y les pasa sus medidas",
-        "nombre": "biblioteca aplicar"
-      },
-      {
-        "argumentos": [
-          {
             "ayuda": "Referencia `[capa/]familia/nombre@MAYOR.MENOR`, con la versión exacta (`biblioteca lista --versiones` dice cuáles hay)",
             "nombre": "elemento",
             "requerido": true
@@ -2228,37 +2197,6 @@ expression: schema
           ],
           "descripcion": "guarda los umbrales de revisión del usuario (redes validar --guardar)",
           "op": "guardar_reglas_validacion"
-        },
-        {
-          "campos": [
-            {
-              "nombre": "modelo",
-              "requerido": false,
-              "tipo": "texto"
-            },
-            {
-              "nombre": "codigos",
-              "requerido": false,
-              "tipo": "lista de códigos"
-            },
-            {
-              "nombre": "familia",
-              "requerido": false,
-              "tipo": "texto"
-            },
-            {
-              "nombre": "subtipo",
-              "requerido": false,
-              "tipo": "texto"
-            },
-            {
-              "nombre": "biblioteca",
-              "requerido": true,
-              "tipo": "texto: ruta del biblioteca.json; relativa a la carpeta del proyecto, o a la del lote en un lote"
-            }
-          ],
-          "descripcion": "presentación: un modelo de la biblioteca para unos objetos, por código o por familia y subtipo (redes biblioteca aplicar)",
-          "op": "asignar_modelo"
         },
         {
           "campos": [

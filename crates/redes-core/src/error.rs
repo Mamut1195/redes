@@ -59,7 +59,7 @@ error_codes! {
     ArgMissing => "E_ARG_MISSING", ARG, "falta un argumento requerido";
     ArgInvalid => "E_ARG_INVALID", ARG, "valor de argumento no admitido";
     ProjectNotFound => "E_PROJ_NOT_FOUND", NOT_FOUND, "no hay proyecto resoluble";
-    ProjectSchema => "E_PROJ_SCHEMA", NOT_FOUND, "el .redes no es de la versión vigente (redes.project/10): antes de v1 no se convierte; se regenera reimportando la entrega";
+    ProjectSchema => "E_PROJ_SCHEMA", NOT_FOUND, "el .redes no es de la versión vigente (redes.project/11): antes de v1 no se convierte; se regenera reimportando la entrega";
     ProjectPathOutside => "E_PROJ_RUTA_FUERA", ERROR, "una ruta que escribe el .redes (biblioteca, elementos[].modelo, elementos[].arbol[].archivos[].ruta) o el biblioteca.json del proyecto (piezas[].archivo) sale de su carpeta: ruta vacía, absoluta, con unidad, UNC o con «..»; no se lee ni se escribe";
     ProjectCopyDamaged => "E_PROJ_COPIA_DANADA", ERROR, "una copia de un elemento fijado (elementos[].arbol[].archivos[]) no tiene el tamaño o la huella BLAKE3 que cita el .redes: cambió después de abrir el proyecto y no se copia a otra carpeta; se restaura la copia (p. ej. desde git, sin core.autocrlf) o se crea el proyecto de nuevo con `proyecto nuevo` e `importar plan` (reimportar sobre el mismo proyecto conserva el elemento fijado). Al abrir no es error, tampoco si la copia falta: el elemento se dibuja con el respaldo de su pieza y `proyecto info` lo avisa en copias_danadas";
     ProjectChangedOnDisk => "E_PROJ_CAMBIO_EN_DISCO", CONFLICT, "guardar: el .redes en disco ya no es la revisión que se abrió (otro proceso lo guardó después); no se escribió nada; el mensaje dice la revisión en disco y la abierta";

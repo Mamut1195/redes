@@ -2,7 +2,7 @@
 //!
 //! [`aplicar`] validates a [`Comando`], applies it and journals it once; when it fails the project
 //! is left as it was. The imports read their files through a [`Fuentes`] port
-//! ([`aplicar_con`], F15-14d), and so does a model assignment its library manifest (F15-14e).
+//! ([`aplicar_con`], F15-14d), and so does a bake its recipe (F15-14e).
 //! [`Sesion`] wraps it with the shared project the app draws and the
 //! undo history (F14-08). The facade names are Spanish, like docs/25 fixes them (D48).
 
@@ -51,12 +51,9 @@ pub struct Efecto {
     pub estado_proyecto: Option<EstadoProyecto>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub avisos: Vec<Diagnostic>,
-    /// How many objects a model or a baked piece was assigned to.
+    /// How many objects a library element or a baked piece was assigned to.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub aplicados: Option<usize>,
-    /// `<code>:<key>` of each datum a model did not overwrite because another source wrote it.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub conservados_por_otra_fuente: Vec<String>,
     /// The full reference of the library element a command pinned, with the layer that won.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub referencia: Option<String>,

@@ -1170,33 +1170,25 @@ fn a_library_piece_path_that_leaves_its_folder_is_refused() {
 }
 
 /// Audit SEG-02: the channel does not record a library the project would refuse to open with.
+/// Since F25-06 the bake is the only command that names one (`asignar_modelo` left, D136).
 #[test]
-fn assigning_a_model_from_a_library_outside_the_folder_is_refused() {
-    use redes_core::api::FuentesMemoria;
+fn baking_into_a_library_outside_the_folder_is_refused() {
     let p = demo();
-    let code = p
-        .nodes
-        .iter()
-        .find(|n| !n.deleted && n.family == "saneamiento.pozo")
-        .expect("the demo has a manhole")
-        .code
-        .clone();
-    let assign = |biblioteca: &str| Comando::AsignarModelo {
-        modelo: Some("pozo".into()),
-        codigos: vec![code.clone()],
-        familia: None,
-        subtipo: None,
+    let recipe = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tools/blender/build_manhole.receta.json")
+        .to_string_lossy()
+        .into_owned();
+    let bake = |biblioteca: &str| Comando::AsignarPiezasHorneadas {
+        receta: recipe.clone(),
         biblioteca: biblioteca.into(),
     };
-    let inside = FuentesMemoria::new().con("biblioteca.json", manifest_with_piece("pozo.glb"));
     let mut q = p.clone();
-    aplicar_con(&mut q, assign("biblioteca.json"), &inside).expect("a library inside is used");
+    aplicar_con(&mut q, bake("biblioteca.json"), &FuentesDisco).expect("a library inside is used");
 
     for outside in PATHS_THAT_LEAVE {
-        let fuentes = FuentesMemoria::new().con(outside, manifest_with_piece("pozo.glb"));
         let mut q = p.clone();
-        let Err(e) = aplicar_con(&mut q, assign(outside), &fuentes) else {
-            panic!("biblioteca = {outside}: the model was assigned");
+        let Err(e) = aplicar_con(&mut q, bake(outside), &FuentesDisco) else {
+            panic!("biblioteca = {outside}: the pieces were assigned");
         };
         assert_eq!(e.code().as_str(), "E_PROJ_RUTA_FUERA", "{outside}: {e}");
         assert_eq!(q.biblioteca, p.biblioteca, "{outside}: the project changed");

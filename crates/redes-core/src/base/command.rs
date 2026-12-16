@@ -121,22 +121,10 @@ pub enum Comando {
     GuardarReglasValidacion {
         reglas: ReglasValidacion,
     },
-    /// Presentation: a library model for some objects, by code or by family and subtype.
-    AsignarModelo {
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        modelo: Option<String>,
-        #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        codigos: Vec<String>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        familia: Option<String>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        subtipo: Option<String>,
-        /// The library manifest, as the project records it: relative to the project's folder.
-        biblioteca: String,
-    },
     /// A library element, or another version of it, for some nodes, by code or by family and
-    /// subtype (F25-06, D136). The channel reads it in the layers the caller gives and journals
-    /// the full reference, with the layer that won, and the fingerprint of its manifest.
+    /// subtype (F25-06, D136): it took the place of `asignar_modelo`. The channel reads it in the
+    /// layers the caller gives and journals the full reference, with the layer that won, and the
+    /// fingerprint of its manifest.
     AsignarElemento {
         /// `[capa/]familia/nombre@MAYOR.MENOR`, exact.
         elemento: String,
@@ -207,7 +195,6 @@ impl Comando {
             Comando::ElegirSuperficieReferencia { .. } => "elegir_superficie_referencia",
             Comando::QuitarSuperficie { .. } => "quitar_superficie",
             Comando::GuardarReglasValidacion { .. } => "guardar_reglas_validacion",
-            Comando::AsignarModelo { .. } => "asignar_modelo",
             Comando::AsignarElemento { .. } => "asignar_elemento",
             Comando::AsignarPiezasHorneadas { .. } => "asignar_piezas_horneadas",
             Comando::AspectoTerreno { .. } => "aspecto_terreno",
@@ -391,13 +378,6 @@ pub(super) mod tests {
             },
             Comando::GuardarReglasValidacion {
                 reglas: ReglasValidacion::default(),
-            },
-            Comando::AsignarModelo {
-                modelo: Some("pozo-tipo".into()),
-                codigos: vec!["PZ-1".into()],
-                familia: Some("familia.de_prueba".into()),
-                subtipo: Some("inspeccion".into()),
-                biblioteca: "biblioteca.json".into(),
             },
             Comando::AsignarElemento {
                 elemento: "oficial/valvulas/compuerta-bridada@1.1".into(),

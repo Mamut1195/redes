@@ -278,6 +278,7 @@ pub mod biblioteca {
         anclas_de_glb, anclas_normalizadas, cantidades_glb, color_sugerido, leer_glb, mesh_objects,
         normalizar_glb, revisar, triangulos_de_glb,
     };
+    pub use crate::breakdown::BREAKDOWN_SCHEMA;
     pub use crate::gltf::{Vertice, glb_desde_vertices};
     pub use crate::library_assembly::{
         Assembly, AssemblyComponent, AssemblyError, AssemblyNode, ElementKey, MAX_ASSEMBLY_DEPTH,
@@ -323,7 +324,8 @@ pub mod biblioteca {
         valve_sets,
     };
     pub use crate::user_piece::{
-        Problem, check_user_breakdown, invalid_breakdown_reason, missing_breakdown_reason,
+        PIECE_UNITS, Problem, check_user_breakdown, invalid_breakdown_reason,
+        missing_breakdown_reason,
     };
 }
 

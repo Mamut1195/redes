@@ -470,7 +470,7 @@ $mutaciones = @(
         Reemplazo = 'n.modelo = n.modelo.take();'
         Destino = "reimportar"
         Prueba = "reimportar_conserva_el_modelo_de_biblioteca_de_lo_que_sigue"
-        Que = "perder al reimportar el modelo de biblioteca aplicar de un nodo que sigue (F18-10, D64)"
+        Que = "perder al reimportar la pieza horneada de un nodo que sigue (F18-10, D64)"
     },
     @{
         Nombre = "reimportar-modelo-solo-nodos"
@@ -2409,7 +2409,7 @@ $mutaciones = @(
         Archivo = "crates/redes-cli/src/main.rs"
         Patron = 'breakdown: user_breakdown\.rows\.clone\(\),'
         Reemplazo = 'breakdown: Vec::new(),'
-        Prueba = "a_piece_modelled_with_the_skill_enters_with_its_breakdown_and_adds_up"
+        Prueba = "without_a_layer_the_piece_enters_the_project_library_with_its_breakdown"
         Paquete = "redes-cli"
         Destino = "pieza_propia"
         Que = "no guardar en el manifiesto el despiece valido de una pieza propia (F20-15)"
@@ -5514,22 +5514,6 @@ $mutaciones = @(
         Que = "leer una densidad en kg/m3 como t/m3 (F15-11b)"
     }
     @{
-        Nombre = "aplicar-escribe-cero"
-        Archivo = "crates/redes-core/src/biblioteca.rs"
-        Patron = 'n\.datos\.remove\(clave\);'
-        Reemplazo = 'n.datos.insert(clave.to_string(), crate::model::Dato { valor: 0.0, unidad: unidad.to_string(), fuente: fuente.clone() });'
-        Prueba = "a_model_writes_no_datum_its_glb_does_not_carry"
-        Que = "escribir 0 m3 cuando el .glb no mide el volumen (F15-11b, D26)"
-    }
-    @{
-        Nombre = "aplicar-conserva-otro-modelo"
-        Archivo = "crates/redes-core/src/biblioteca.rs"
-        Patron = '\.retain\(\|_, d\| !d\.fuente\.starts_with\(MODEL_SOURCE_PREFIX\) \|\| d\.fuente == fuente\);'
-        Reemplazo = '.retain(|_, _| true);'
-        Prueba = "a_model_writes_no_datum_its_glb_does_not_carry"
-        Que = "dejar datos con fuente modelo de otro modelo, como el peso viejo (F15-11b)"
-    }
-    @{
         Nombre = "inspector-peso-sin-fuente"
         Archivo = "crates/redes-app/src/main.rs"
         Patron = 'w\.tonnes, w\.density_t_m3, w\.density_source'
@@ -6483,45 +6467,6 @@ $mutaciones = @(
         Que = "no publicar en redes esquema los op del lote y sus campos (F15-14f)"
     },
     @{
-        Nombre = "modelo-codigos-y-subtipo"
-        Archivo = "crates/redes-core/src/session/presentation.rs"
-        Patron = '\(false, None\) if subtipo\.is_none\(\) =>'
-        Reemplazo = '(false, None) =>'
-        Prueba = "a_refused_assignment_leaves_the_project_as_it_was"
-        Que = "aceptar un modelo por codigos con un subtipo que nadie aplica (F15-14e)"
-    },
-    @{
-        Nombre = "modelo-de-otra-familia-por-codigo"
-        Archivo = "crates/redes-core/src/session/presentation.rs"
-        Patron = 'if n\.family != piece\.familia \{'
-        Reemplazo = 'if false {'
-        Prueba = "a_refused_assignment_leaves_the_project_as_it_was"
-        Que = "poner a un objeto la pieza de otra familia desde el inspector (F15-14e)"
-    },    @{
-        Nombre = "aplicar-modelo-tramo"
-        Archivo = "crates/redes-core/src/session/presentation.rs"
-        Patron = 'Some\(l\) => redes_err!\(\s*ArgInvalid,'
-        Reemplazo = 'Some(l) => redes_err!(StateNotFound,'
-        Prueba = "a_link_code_is_told_apart_from_a_code_that_names_nothing"
-        Que = "decir que no existe un tramo al que se pide un modelo de biblioteca (F18-10, D64)"
-    },
-    @{
-        Nombre = "modelo-sin-biblioteca-en-el-proyecto"
-        Archivo = "crates/redes-core/src/session/presentation.rs"
-        Patron = 'p\.biblioteca = Some\(biblioteca\.clone\(\)\);\s*let by_code'
-        Reemplazo = 'let by_code'
-        Prueba = "a_model_by_code_writes_its_data_journals_the_canonical_code_and_moves_no_vertex"
-        Que = "asignar un modelo sin que el proyecto recuerde su biblioteca: el visor no sabria que .glb cargar (F15-14e)"
-    },
-    @{
-        Nombre = "modelo-journal-con-el-codigo-tecleado"
-        Archivo = "crates/redes-core/src/session/presentation.rs"
-        Patron = 'codigos: if by_code \{ codes\.clone\(\) \}'
-        Reemplazo = 'codigos: if by_code { codigos.iter().map(|c| c.to_lowercase()).collect() }'
-        Prueba = "a_model_by_code_writes_its_data_journals_the_canonical_code_and_moves_no_vertex"
-        Que = "anotar el codigo como se tecleo y no el canonico (F15-14e, D49 c)"
-    },
-    @{
         Nombre = "horneadas-conserva-pieza-vieja"
         Archivo = "crates/redes-core/src/session/presentation.rs"
         Patron = '\.is_some_and\(\|m\| m\.starts_with\(&stale_prefix\)\)'
@@ -6558,8 +6503,8 @@ $mutaciones = @(
         Archivo = "crates/redes-core/src/undo.rs"
         Patron = 'p\.biblioteca = self\.library\.clone\(\);'
         Reemplazo = ''
-        Prueba = "assigning_a_model_in_a_session_is_undone_exactly"
-        Que = "deshacer un modelo sin devolver la biblioteca que el proyecto nombraba (F15-14e)"
+        Prueba = "baking_in_a_session_is_undone_exactly"
+        Que = "deshacer un horneado sin devolver la biblioteca que el proyecto nombraba (F15-14e)"
     },
     @{
         Nombre = "app-modelo-fuera-de-la-sesion"
@@ -6567,18 +6512,8 @@ $mutaciones = @(
         Patron = 'let efecto = self\.sesion\.aplicar_con\(comando, fuentes\)\?;\s*self\.take_session_project\(\);'
         Reemplazo = 'let efecto = self.sesion.aplicar_con(comando, fuentes)?;'
         Paquete = "redes-app"
-        Prueba = "assigning_a_model_and_undoing_gives_the_project_back_exactly"
-        Que = "asignar el modelo en la sesion sin que la vista lo vea (F15-14e)"
-    },
-    @{
-        Nombre = "cli-modelo-biblioteca-en-otra-carpeta"
-        Archivo = "crates/redes-cli/src/aplicar_modelo.rs"
-        Patron = 'let fuentes = api::FuentesEnCarpeta::new\(&api::FuentesDisco, &project_dir\);'
-        Reemplazo = 'let fuentes = api::FuentesEnCarpeta::new(&api::FuentesDisco, std::env::temp_dir());'
-        Paquete = "redes-cli"
-        Destino = "contrato"
-        Prueba = "biblioteca_aplicar_no_mueve_los_vertices_del_diseno"
-        Que = "leer biblioteca.json desde otra carpeta que la del proyecto en la CLI (F15-14e)"
+        Prueba = "ca08_an_orthophoto_left_in_memory_goes_with_the_rescue"
+        Que = "aplicar en la sesion un comando que lee archivos sin que la vista lo vea (F15-14e)"
     },
     @{
         Nombre = "registro-tipo-valvula-sin-un-subtipo"
@@ -8925,11 +8860,11 @@ $mutaciones = @(
     @{
         Nombre = "canal-biblioteca-fuera"
         Archivo = "crates/redes-core/src/session/presentation.rs"
-        Patron = 'crate::storage::confined\("biblioteca", biblioteca\)\?;'
-        Reemplazo = 'let _ = biblioteca;'
+        Patron = 'crate::storage::confined\("biblioteca", &biblioteca\)\?;'
+        Reemplazo = 'let _ = &biblioteca;'
         Destino = "propiedades_proyecto"
-        Prueba = "assigning_a_model_from_a_library_outside_the_folder_is_refused"
-        Que = "asignar un modelo de una biblioteca fuera de la carpeta del proyecto y registrarla (auditoria SEG-02)"
+        Prueba = "baking_into_a_library_outside_the_folder_is_refused"
+        Que = "hornear en una biblioteca fuera de la carpeta del proyecto y registrarla (auditoria SEG-02)"
     }
     @{
         Nombre = "las-recuento-desborda"
@@ -9015,7 +8950,7 @@ $mutaciones = @(
     @{
         Nombre = "hornear-carpeta-absoluta-dentro"
         Archivo = "crates/redes-cli/src/hornear.rs"
-        Patron = '&crate::aplicar_modelo::absolute\(api::folder_of\(project_path\)\),'
+        Patron = '&absolute_folder\(api::folder_of\(project_path\)\),'
         Reemplazo = 'api::folder_of(project_path),'
         Prueba = "an_absolute_library_folder_inside_the_project_is_recorded_relative"
         Paquete = "redes-cli"
@@ -9023,14 +8958,14 @@ $mutaciones = @(
         Que = "rechazar hornear -p relativo con --carpeta absoluta dentro del proyecto (auditoria UX-11)"
     }
     @{
-        Nombre = "aplicar-pista-biblioteca-fuera"
-        Archivo = "crates/redes-cli/src/aplicar_modelo.rs"
+        Nombre = "hornear-pista-biblioteca-fuera"
+        Archivo = "crates/redes-cli/src/hornear.rs"
         Patron = 'api::ErrorCode::ProjectPathOutside => LIBRARY_OUTSIDE_HINT,'
         Reemplazo = ''
         Prueba = "a_library_outside_the_project_says_it_must_be_inside"
         Paquete = "redes-cli"
-        Destino = "pieza_propia"
-        Que = "pedir --codigo o --familia cuando la biblioteca sale de la carpeta del proyecto (auditoria UX-11)"
+        Destino = "hornear"
+        Que = "dar la pista de la receta cuando la biblioteca de hornear sale de la carpeta del proyecto (auditoria UX-11)"
     }
     @{
         Nombre = "guardar-hash-ortofoto-ilegible"
@@ -9237,7 +9172,7 @@ $mutaciones = @(
     @{
         Nombre = "cli-sin-cerrojo-hornea-y-poda"
         Archivo = "crates/redes-cli/src/main.rs"
-        Patron = 'Cmd::Biblioteca \{ cmd \} => !matches!\(\r?\n\s*cmd,\r?\n\s*BibliotecaCmd::Aplicar \{ \.\. \} \| BibliotecaCmd::Fijar \{ \.\. \}\r?\n\s*\),'
+        Patron = 'Cmd::Biblioteca \{ cmd \} => !matches!\(cmd, BibliotecaCmd::Fijar \{ \.\. \}\),'
         Reemplazo = 'Cmd::Biblioteca { .. } => false,'
         Prueba = "a_command_that_writes_files_does_not_run_without_the_lock"
         Paquete = "redes-cli"
@@ -9925,6 +9860,86 @@ $mutaciones = @(
         Prueba = "element_picker::tests::the_view_draws_the_element"
         Paquete = "redes-app"
         Que = "tras guardar, el elemento recien fijado no se dibuja desde su copia (F25-06)"
+    }
+    @{
+        Nombre = "pieza-fijada-no-cuenta"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'if let Some\(\(_, pinned\)\) = crate::library_placement::pinned_element_of\(p, n\) \{'
+        Reemplazo = 'if let Some((_, pinned)) = None::<(&str, &PinnedElement)> {'
+        Prueba = "a_piece_modelled_with_the_skill_enters_with_its_breakdown_and_adds_up"
+        Paquete = "redes-cli"
+        Destino = "pieza_propia"
+        Que = "no contar el despiece del elemento fijado en un nodo (F25-06, CA-18)"
+    }
+    @{
+        Nombre = "pieza-fijada-sin-densidad"
+        Archivo = "crates/redes-core/src/breakdown.rs"
+        Patron = 'density: row\.density\.as_ref\(\)\.map\(\|d\| crate::model::Dato \{'
+        Reemplazo = 'density: None.map(|d: &crate::pinned_element::PinnedDensity| crate::model::Dato {'
+        Prueba = "a_declared_density_weighs_its_line_of_the_bill"
+        Paquete = "redes-cli"
+        Destino = "pieza_propia"
+        Que = "perder la densidad declarada de una fila del elemento fijado y no pesar su linea (F25-06, D51)"
+    }
+    @{
+        Nombre = "pieza-fijada-cuenta-despiece-invalido"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = 'if !findings\.is_empty\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "a_breakdown_without_source_is_invalid"
+        Paquete = "redes-cli"
+        Destino = "pieza_propia"
+        Que = "contar el despiece de un elemento que no pasa validar (F25-06, CA-18)"
+    }
+    @{
+        Nombre = "pieza-fijada-motivo-con-ruta"
+        Archivo = "crates/redes-core/src/library_pin.rs"
+        Patron = '\.map\(\|w\| w\.text\.as_str\(\)\)'
+        Reemplazo = '.map(|w| w.message.as_str())'
+        Prueba = "a_piece_with_an_undeclared_component_is_not_counted"
+        Paquete = "redes-cli"
+        Destino = "pieza_propia"
+        Que = "guardar en el proyecto la ruta de la capa en el motivo de un despiece que no cuenta (F25-06, SEG)"
+    }
+    @{
+        Nombre = "pieza-capa-en-milimetros"
+        Archivo = "crates/redes-cli/src/loose_element.rs"
+        Patron = 'if let Some\(why\) = header_problem\(&raw\) \{'
+        Reemplazo = 'if let Some(why) = None::<String> {'
+        Prueba = "a_breakdown_warning_keeps_ok_true_and_exit_zero"
+        Paquete = "redes-cli"
+        Destino = "pieza_propia"
+        Que = "copiar a la capa un despiece que no esta en metros y contarlo (F25-06)"
+    }
+    @{
+        Nombre = "aplicar-retirada-responde-ok"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'BibliotecaCmd::Aplicar \{ \.\. \} => retired_aplicar\(\),'
+        Reemplazo = 'BibliotecaCmd::Aplicar { .. } => Envelope::ok("biblioteca.aplicar"),'
+        Prueba = "ca18_biblioteca_aplicar_fails_pointing_to_fijar_and_writes_nothing"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "responder ok a la orden retirada biblioteca aplicar (F25-06, CA-18)"
+    }
+    @{
+        Nombre = "esquema-publica-ordenes-ocultas"
+        Archivo = "crates/redes-cli/src/main.rs"
+        Patron = 'if cmd\.is_hide_set\(\) \{'
+        Reemplazo = 'if false {'
+        Prueba = "ca15_the_schema_has_seventeen_ops_with_asignar_elemento_and_no_biblioteca_aplicar"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "publicar en redes esquema la orden retirada biblioteca aplicar (F25-06, CA-15)"
+    }
+    @{
+        Nombre = "proyecto-abre-la-version-anterior"
+        Archivo = "crates/redes-core/src/project_io.rs"
+        Patron = 'if schema == vigente \{'
+        Reemplazo = 'if schema == vigente || schema == format!("redes.project/{}", SCHEMA_VERSION - 1) {'
+        Prueba = "ca19_a_project_of_the_version_before_is_refused_with_both_versions_and_the_hint"
+        Paquete = "redes-cli"
+        Destino = "fijar_elemento"
+        Que = "abrir un .redes de la version anterior del esquema (F25-06, CA-19, D10)"
     }
 )
 if ($Solo -ne "" -and -not ($mutaciones | Where-Object { $_.Nombre -eq $Solo })) {

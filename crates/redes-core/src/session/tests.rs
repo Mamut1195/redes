@@ -84,18 +84,24 @@ fn invalid_commands(node: &str, link: &str) -> Vec<Comando> {
                 ..ReglasValidacion::default()
             },
         },
-        Comando::AsignarModelo {
-            modelo: Some("pozo".into()),
-            codigos: vec![node.into()],
-            familia: None,
-            subtipo: None,
-            biblioteca: "biblioteca.json".into(),
-        },
+        assign_element(node),
         Comando::AsignarPiezasHorneadas {
             receta: "pozo.receta.json".into(),
             biblioteca: "biblioteca.json".into(),
         },
     ]
+}
+
+/// An element for `node` that no layer is there to give: without layers only a reference the
+/// project already pinned is taken (F25-06).
+fn assign_element(node: &str) -> Comando {
+    Comando::AsignarElemento {
+        elemento: "oficial/valvulas/compuerta-bridada@1.0".into(),
+        codigos: vec![node.into()],
+        familia: None,
+        subtipo: None,
+        huella: None,
+    }
 }
 
 fn with_open_remark() -> (Project, String, String) {
@@ -160,21 +166,11 @@ fn each_refusal_carries_the_code_of_its_cause() {
         ),
         ErrorCode::ArgInvalid
     );
-    let without_library = aplicar(
-        &mut p,
-        Comando::AsignarModelo {
-            modelo: Some("pozo".into()),
-            codigos: vec![node.clone()],
-            familia: None,
-            subtipo: None,
-            biblioteca: "biblioteca.json".into(),
-        },
-    )
-    .unwrap_err();
+    let without_library = aplicar(&mut p, assign_element(&node)).unwrap_err();
     assert_eq!(
         without_library.code(),
-        ErrorCode::Internal,
-        "a model without sources: {without_library}"
+        ErrorCode::LibraryReference,
+        "an element without layers: {without_library}"
     );
     let e = aplicar(
         &mut p,
@@ -325,7 +321,7 @@ fn the_saved_journal_reads_back_as_commands() {
     let path = dir.join("journal.redes");
     crate::project_io::save(&p, &path).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"redes.project/10\""));
+    assert!(text.contains("\"redes.project/11\""));
     assert!(text.contains("\"op\": \"cerrar_observacion\""), "{text}");
     let back = crate::project_io::load(&path).unwrap();
     let _ = std::fs::remove_dir_all(&dir);

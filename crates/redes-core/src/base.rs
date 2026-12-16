@@ -46,4 +46,5 @@ pub use validation_rules::{Rango, ReglasValidacion};
 ///   (F15-14a, D46 P5).
 /// - 10: a node keeps the library element its plan asked for (`elemento`) and the project the
 ///   elements it pinned (`elementos`), with their copies beside it (F25-05, D132).
-pub const SCHEMA_VERSION: u32 = 10;
+/// - 11: the journal's `asignar_modelo` gives way to `asignar_elemento` (F25-06, D136, D-3 (a)).
+pub const SCHEMA_VERSION: u32 = 11;

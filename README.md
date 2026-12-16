@@ -98,9 +98,9 @@ Un `.glb` de Blender se puede revisar antes de integrarlo:
 ```
 
 Comprueba escala, base en `z=0`, presupuesto de triángulos y giro, y devuelve avisos con código de
-salida ≠ 0 si hay error. Después `biblioteca importar` lo pasa a la biblioteca del proyecto (con
-su despiece, D24) y `biblioteca aplicar` lo asigna a una familia: el visor lo coloca con su cota y
-giro y la tubería nace en sus anclas. Contrato del modelo en
+salida ≠ 0 si hay error. Después `biblioteca importar --capa usuario` lo pasa a la capa del usuario
+como elemento (con su despiece, D24) y `biblioteca fijar` lo fija en unos nodos o en una familia:
+el visor lo coloca con su cota y giro y la tubería nace en sus anclas. Contrato del modelo en
 [17-biblioteca-modelos.md](docs/17-biblioteca-modelos.md); piezas propias con la skill
 `skills/redes-modelado`.
 

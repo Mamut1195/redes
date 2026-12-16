@@ -6,6 +6,7 @@
 mod comun;
 use comun::scratch_dir;
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use redes_core::base::{Comando, Observacion};
@@ -408,29 +409,51 @@ fn una_entrega_ilegible_no_toca_el_proyecto() {
 }
 
 const LIBRARY: &str = "biblioteca.json";
-const MANIFEST: &str = r#"{"schema":"redes.biblioteca.proyecto/1","piezas":[
-    {"id":"pozo-tipo","familia":"saneamiento.pozo","archivo":"pozo.glb","escala":1.0,
-     "triangulos":12,"dimensiones_m":[1.2,1.2,2.0],"bytes":640,"volumen_m3":2.0,"area_m2":9.0}]}"#;
 
-/// `revisado` with the library model on its three manholes, as `biblioteca aplicar` leaves it,
-/// and a baked piece on CL-1, as `biblioteca hornear` leaves it.
-fn con_modelos(nombre: &str) -> Project {
+/// `revisado` with the baked piece of the manhole recipe on its three manholes, as
+/// `asignar_piezas_horneadas` leaves it (D64; `asignar_modelo` left with F25-06), and a baked
+/// piece on CL-1, as `biblioteca hornear` leaves it. Also gives the piece of each manhole.
+fn con_modelos(nombre: &str) -> (Project, BTreeMap<&'static str, String>) {
+    use redes_core::families::Value;
     let mut p = revisado(nombre);
-    let library = redes_core::sources::FuentesMemoria::new().con(LIBRARY, MANIFEST);
-    let asignar = Comando::AsignarModelo {
-        modelo: Some("pozo-tipo".into()),
-        codigos: vec!["PZ-1".into(), "PZ-2".into(), "PZ-3".into()],
-        familia: None,
-        subtipo: None,
+    // The data the recipe needs, only while it bakes: the delivery does not bring them, and a
+    // reimport would see them go as a design change.
+    let as_delivered: Vec<_> = p
+        .nodes
+        .iter()
+        .map(|n| (n.attrs.clone(), n.sin_dato.clone()))
+        .collect();
+    for codigo in ["PZ-1", "PZ-2", "PZ-3"] {
+        let n = p.node_by_code_mut(codigo).unwrap();
+        n.attrs.insert("diametro_interior".into(), Value::Num(1.2));
+        n.attrs.insert("espesor_pared".into(), Value::Num(0.15));
+        n.attrs
+            .insert("material".into(), Value::Text("hormigon".into()));
+        n.sin_dato.clear();
+    }
+    let receta = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tools/blender/build_manhole.receta.json");
+    let hornear = Comando::AsignarPiezasHorneadas {
+        receta: receta.to_string_lossy().into_owned(),
         biblioteca: LIBRARY.into(),
     };
-    redes_core::api::aplicar_con(&mut p, asignar, &library).unwrap();
+    let efecto =
+        redes_core::api::aplicar_con(&mut p, hornear, &redes_core::sources::FuentesDisco).unwrap();
+    assert_eq!(efecto.aplicados, Some(3), "the three manholes bake");
+    for (n, (attrs, sin_dato)) in p.nodes.iter_mut().zip(as_delivered) {
+        n.attrs = attrs;
+        n.sin_dato = sin_dato;
+    }
+    let piezas = ["PZ-1", "PZ-2", "PZ-3"]
+        .into_iter()
+        .map(|c| (c, modelo(&p, c).expect("each manhole has its baked piece")))
+        .collect();
     p.links
         .iter_mut()
         .find(|l| l.code == "CL-1")
         .unwrap()
         .modelo = Some("tubo-horneado".into());
-    p
+    (p, piezas)
 }
 
 fn modelo(p: &Project, codigo: &str) -> Option<String> {
@@ -442,7 +465,7 @@ fn modelo(p: &Project, codigo: &str) -> Option<String> {
 
 #[test]
 fn reimportar_conserva_el_modelo_de_biblioteca_de_lo_que_sigue() {
-    let mut p = con_modelos("modelo");
+    let (mut p, piezas) = con_modelos("modelo");
     let ruta = escribir("modelo-b", &plan(2498.1, false, "SWMM"));
     let inf = reimportar(
         &mut p,
@@ -456,9 +479,11 @@ fn reimportar_conserva_el_modelo_de_biblioteca_de_lo_que_sigue() {
     let _ = std::fs::remove_file(&ruta);
 
     for codigo in ["PZ-1", "PZ-2"] {
-        assert_eq!(modelo(&p, codigo).as_deref(), Some("pozo-tipo"), "{codigo}");
-        let volumen = &p.node_by_code(codigo).unwrap().datos["volumen_m3"];
-        assert_eq!(volumen.fuente, "modelo:pozo-tipo", "{codigo}");
+        assert_eq!(
+            modelo(&p, codigo).as_ref(),
+            Some(&piezas[codigo]),
+            "{codigo}"
+        );
     }
     assert_eq!(
         modelo(&p, "CL-1").as_deref(),
@@ -476,7 +501,7 @@ fn reimportar_conserva_el_modelo_de_biblioteca_de_lo_que_sigue() {
 
 #[test]
 fn un_objeto_que_vuelve_de_otra_familia_pierde_el_modelo() {
-    let mut p = con_modelos("modelo-familia");
+    let (mut p, piezas) = con_modelos("modelo-familia");
     let otra = plan(2498.4, true, "SWMM").replacen(
         r#""codigo": "PZ-2", "familia": "saneamiento.pozo", "subtipo": "inspeccion""#,
         r#""codigo": "PZ-2", "familia": "agua.valvula", "subtipo": "reduccion_presion""#,
@@ -502,6 +527,6 @@ fn un_objeto_que_vuelve_de_otra_familia_pierde_el_modelo() {
             .values()
             .all(|d| !d.fuente.starts_with("modelo:"))
     );
-    assert_eq!(modelo(&p, "PZ-1").as_deref(), Some("pozo-tipo"));
+    assert_eq!(modelo(&p, "PZ-1").as_ref(), Some(&piezas["PZ-1"]));
     assert_eq!(modelo(&p, "CL-1").as_deref(), Some("tubo-horneado"));
 }

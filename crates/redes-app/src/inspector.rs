@@ -487,7 +487,6 @@ fn node_rows(s: &State, n: &api::Node, mut right: El) -> El {
         right = right.children(catalogue_rows(&s.project, assigned));
     }
     right = right.children(piece_source_rows(s, n.modelo.as_deref()));
-    right = library_model_choice(s, n, right);
     if !n.datos.is_empty() {
         right = imported_data_rows(&n.datos, right);
         if let Some(weight) = weight_row(n) {
@@ -529,36 +528,6 @@ fn measure_rows(s: &State, n: &api::Node) -> Vec<El> {
 fn elevation(z: Option<f64>) -> String {
     z.map(api::inspector::elevation)
         .unwrap_or_else(|| redes_core::api::SIN_DATO.to_string())
-}
-
-/// The library models of the node's family: chosen here, without the CLI.
-fn library_model_choice(s: &State, n: &api::Node, mut right: El) -> El {
-    let Some((_, bib)) = s.bib.clone() else {
-        return right;
-    };
-    let candidatos: Vec<String> = bib
-        .piezas
-        .iter()
-        .filter(|x| x.familia == n.family)
-        .map(|x| x.id.clone())
-        .collect();
-    if candidatos.is_empty() {
-        return right;
-    }
-    right = right.child(heading("Modelos de la biblioteca"));
-    for id in candidatos {
-        let actual = n.modelo.as_deref() == Some(id.as_str());
-        let elegido = id.clone();
-        let etiqueta = if actual {
-            format!("{id} *")
-        } else {
-            id.clone()
-        };
-        right = right.child(
-            chip(&etiqueta, actual).on_press(move |s: &mut State| s.aplicar_modelo(&elegido)),
-        );
-    }
-    right
 }
 
 fn imported_data_rows(datos: &std::collections::BTreeMap<String, api::Dato>, right: El) -> El {
@@ -740,7 +709,6 @@ fn history_label(c: &Comando) -> &'static str {
         Comando::Observar { .. } => "Observado",
         Comando::CerrarObservacion { .. } => "Observación cerrada",
         Comando::ReabrirObjeto { .. } => "Reabierto",
-        Comando::AsignarModelo { .. } => "Modelo asignado",
         Comando::AsignarElemento { .. } => "Elemento fijado",
         other => other.op(),
     }
@@ -755,9 +723,7 @@ fn history_rows(p: &Project, code: &str) -> Vec<El> {
         | Comando::Observar { codigo, .. }
         | Comando::CerrarObservacion { codigo, .. }
         | Comando::ReabrirObjeto { codigo } => codigo == code,
-        Comando::AsignarModelo { codigos, .. } | Comando::AsignarElemento { codigos, .. } => {
-            codigos.iter().any(|c| c == code)
-        }
+        Comando::AsignarElemento { codigos, .. } => codigos.iter().any(|c| c == code),
         _ => false,
     };
     let entries: Vec<El> = p

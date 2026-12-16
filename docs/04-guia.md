@@ -976,9 +976,9 @@ D55): `{"op": "reimportar", "archivo": {"ruta": "plan-v2.json", "huella": {"byte
 "blake3": "…"}}, "formato": "plan", "aceptar_bajas": false, "tolerancia_pos": 0.01,
 "tolerancia_cota": 0.001}`, y la revisión del proyecto sube en uno; las altas, bajas, cambiados y reiniciados van en el sobre. Un proyecto
 **aprobado** pasa a `en_revision` si cambió el diseño. Se conservan el terreno (salvo que la entrega
-traiga uno), el entorno, la biblioteca y, en cada objeto que sigue con la misma familia, el modelo 3D
-de `biblioteca aplicar` o de `biblioteca hornear` y sus datos con fuente `modelo:<id>`, aunque su
-diseño haya cambiado; no cuenta como cambio (F18-10, D64). Un objeto que vuelve con otra familia lo
+traiga uno), el entorno, la biblioteca y, en cada objeto que sigue con la misma familia, la pieza
+de `biblioteca hornear`, aunque su diseño haya cambiado; no cuenta como cambio (F18-10, D64). El
+elemento que se fijó con `biblioteca fijar` aún no se traslada al reimportar (pendiente de F25). Un objeto que vuelve con otra familia lo
 pierde, y una pieza horneada cuyo parámetro cambió se apunta de nuevo con `biblioteca hornear`.
 
 ### 5.3 Revisar
@@ -1018,7 +1018,7 @@ el texto es obligatorio (`E_ARG_MISSING`).
   "…"}}}`. Así se puede decir de qué entrega sale un `.redes`. Un plan que nombra catálogos es
   una sola entrada. La ortofoto se divide en teselas en memoria y las teselas se escriben al guardar, junto al
   `.redes`; con `--dry-run` no se escribe nada.
-- El journal guarda el comando completo (`redes.project/10`, F15-14a): `{"op": "observar",
+- El journal guarda el comando completo (desde `redes.project/9`, F15-14a): `{"op": "observar",
   "codigo": "CL-014", "texto": "…", "ubicacion": {…}}`, `{"op": "cerrar_observacion", "codigo":
   "CL-014", "id": 1, "texto": "…"}`, `{"op": "aprobar_objeto", "codigo": "CL-014",
   "cerrar_todas": "…"}`; las ids cerradas van en el sobre. `proyecto aprobar` exige cero
@@ -1031,7 +1031,7 @@ el texto es obligatorio (`E_ARG_MISSING`).
   archivo, que no cambia.
 - **Sin autor (D2):** la observación solo guarda el usuario del sistema (`autor`, `autor_cierre`)
   si se arranca con `REDES_JOURNAL_USUARIO=1`, igual que el journal.
-- El proyecto se guarda como `redes.project/10`, la única versión que abre la app antes de v1
+- El proyecto se guarda como `redes.project/11` (F25-06), la única versión que abre la app antes de v1
   (D10): un `.redes` de otra versión falla con `E_PROJ_SCHEMA` y se regenera reimportando la
   entrega (`redes proyecto nuevo` + `redes importar plan|dxf`). Un plan que no sea `redes.plan/1`
   falla con `E_FMT_VERSION`.
@@ -1233,10 +1233,9 @@ redes -p la-esperanza.redes aplicar --comandos entrega\lote.json
   estado del objeto, observación, contadores de la importación); los avisos (`W_*`) de cada
   comando van en los diagnósticos del sobre. `--dry-run` aplica el lote sobre una copia y no
   escribe nada, como toda orden (D50).
-- `asignar_modelo` y `asignar_piezas_horneadas` entran en el lote como los demás (F15-14e); su
-  `biblioteca` (y la `receta` de las piezas horneadas) se leen desde la carpeta del lote, como toda
-  ruta relativa del lote. Con `redes biblioteca aplicar`, la `biblioteca` es relativa a la carpeta
-  del proyecto.
+- `asignar_piezas_horneadas` entra en el lote como los demás (F15-14e); su `biblioteca` y su
+  `receta` se leen desde la carpeta del lote, como toda ruta relativa del lote. `asignar_modelo`
+  ya no existe (F25-06, D136): un lote que lo trae falla con `E_FMT_UNSUPPORTED`.
 - `asignar_elemento` (F25-06) es lo que guarda `biblioteca fijar`: `{"op": "asignar_elemento",
   "elemento": "oficial/valvulas/compuerta-bridada@1.1", "codigos": ["VL-111"]}`, o `familia` (y
   `subtipo`) en vez de `codigos`. Busca el elemento en las capas que dan las variables, con la
@@ -1699,7 +1698,7 @@ redes biblioteca hornear --receta tools\blender\build_manhole.receta.json --para
 - Blender se busca en `--blender`, `$REDES_BLENDER`, la instalación estándar y el `PATH`. Si todo
   está en la caché no hace falta; si falta alguna pieza y no hay Blender: `E_BLENDER_NO_ENCONTRADO`,
   sin tocar nada. El visor nunca necesita Blender.
-- Con `-p`, `--carpeta` (aquí y en `biblioteca aplicar`) debe quedar dentro de la carpeta del
+- Con `-p`, `--carpeta` debe quedar dentro de la carpeta del
   proyecto, escrita relativa o absoluta: el `.redes` la cita relativa; fuera, `E_PROJ_RUTA_FUERA`.
 - Un objeto sin todos los datos de la receta **no se hornea ni se rellena**: sale en `sin_hornear`
   con `faltan`, avisa `W_PARAMETRO_FALTANTE` y se sigue viendo la pieza de respaldo.
@@ -1871,28 +1870,34 @@ la misma función y el mismo número que la fila de `objetos` de `cantidades --g
 en ámbar «peso: — (<motivo>)» si el componente no tiene densidad. Un componente en unidades no
 lleva peso.
 
-**Piezas propias del usuario (F20-15).** Una pieza que no tiene receta se modela en Blender con la
-skill `skills/redes-modelado` y se importa con su despiece al lado:
+**Piezas propias del usuario (F20-15, F25-06).** Una pieza que no tiene receta se modela en Blender
+con la skill `skills/redes-modelado`, entra con su despiece al lado como elemento de la capa
+usuario y se fija en los nodos:
 
 ```powershell
-redes biblioteca importar --glb modelo\valvula.glb --familia agua.valvula --subtipo compuerta --carpeta . --licencia MIT --autor "Estudio X"
-redes -p x.redes biblioteca aplicar --modelo valvula --familia agua.valvula --subtipo compuerta
+redes biblioteca importar --glb modelo\valvula.glb --familia agua.valvula --subtipo compuerta --capa usuario --licencia MIT --autor "Estudio X"
+redes -p x.redes biblioteca fijar --elemento usuario/agua-valvula/valvula@1.0 --familia agua.valvula --subtipo compuerta
 redes -p x.redes cantidades --grupo despiece
 ```
 
-`biblioteca aplicar --codigo VL-101 --codigo VL-102` asigna la pieza solo a esos nodos (el código de un
-tramo da `E_ARG_INVALID`: un tramo se dibuja con la pieza que hornea su receta, D64), como el
-selector «Modelos de la biblioteca» del inspector; los dos anotan el mismo `asignar_modelo` en el
-journal y se deshacen igual (F15-14e). Si la pieza declara anclas `entrada`/`salida`, el tubo se
-dibuja naciendo en ellas, pero sus vértices no se mueven: el `.redes`, el DXF y las cantidades
-siguen con los del diseño (D46 P1).
+`importar` da la referencia del elemento en `data.referencia`. `biblioteca fijar --codigo VL-101
+--codigo VL-102` lo fija solo en esos nodos (el código de un tramo da `E_ARG_INVALID`: un tramo se
+dibuja con la pieza que hornea su receta, D64), como el selector «Elemento» del inspector; los dos
+anotan el mismo `asignar_elemento` en el journal y se deshacen igual. Cada nodo cuenta las filas
+del despiece del elemento con su fuente y su densidad (D51); el conteo por niveles del árbol es
+F25-07. Si la pieza declara anclas `entrada`/`salida`, el tubo se dibuja naciendo en ellas, pero
+sus vértices no se mueven: el `.redes`, el DXF y las cantidades siguen con los del diseño (D46 P1).
+`redes biblioteca aplicar` y el selector «Modelos de la biblioteca» se retiraron con
+`asignar_modelo` (F25-06, D136): la orden falla con `E_ARG_INVALID` y la pista de `fijar`.
 
 `importar` busca `modelo\valvula.despiece.json` (`redes.despiece/1`) y lo comprueba contra los
 objetos del `.glb`: componentes con objeto, objetos declarados, volúmenes dentro de máx(0,5 %;
 1 cm³), mallas cerradas y múltiples, piezas exactas, unidades en metros y fuente en cada fila. `data.despiece.estado` dice
 `valido`, `ausente` o `invalido` y cada problema sale como aviso `W_DESPIECE_*` (`ok` sigue en
-`true`). Sin despiece válido la pieza se dibuja, pero sale en `sin_despiece` con el motivo y no se
-cuenta; el inspector dice «sin despiece: motivo» en ámbar.
+`true`; con `--capa`, `biblioteca validar --elemento` da el estado). Un despiece que no está en
+metros (`unidades`) o no es `redes.despiece/1` no entra en el elemento. Sin despiece válido la pieza
+se dibuja, pero sale en `sin_despiece` con el motivo y no se cuenta; el inspector dice «sin
+despiece: motivo» en ámbar.
 
 **Elemento de la biblioteca jerárquica (F25-01, docs/28).** Un elemento es una carpeta
 `<familia>/<nombre>/<MAYOR.MENOR>/` con su `elemento.json` (`redes.biblioteca/1`) y su `.glb`.
@@ -1988,8 +1993,8 @@ redes biblioteca importar --glb mi_valvula.glb --familia agua.valvula --capa usu
   Blender corre una copia de la receta: la capa oficial nunca se escribe.
 - `importar --glb … --capa usuario|empresa` deja una pieza propia (F20-15) como elemento de esa capa:
   el `.glb` tal cual, su `<pieza>.despiece.json`, el `apoyo` de su ancla `solera`, la licencia
-  (obligatoria) y `--nivel 0|1` (1 por omisión). Sin `--capa` sigue entrando en la biblioteca del
-  proyecto, para `biblioteca aplicar`.
+  (obligatoria) y `--nivel 0|1` (1 por omisión); se fija con `biblioteca fijar`. Sin `--capa` sigue
+  entrando en la biblioteca del proyecto, que ninguna orden asigna ya a mano desde F25-06.
 
 **Ensambles: `resolver` y `arbol` (F25-04, D129).** Un equipo, una sala o una instalación nombra
 sus componentes por referencia (`"ref": "pernos/hexagonal-iso4017@1"`, con `cantidad`,

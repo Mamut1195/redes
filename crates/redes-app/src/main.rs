@@ -1042,42 +1042,6 @@ impl State {
         }
     }
 
-    /// Asigna un modelo de la biblioteca al objeto seleccionado y le pasa sus medidas, por la
-    /// sesión como la CLI (`asignar_modelo`, F15-14e): sus anclas solo cambian el dibujo (D46 P1).
-    fn aplicar_modelo(&mut self, modelo: &str) {
-        let Some(biblioteca) = self.project.biblioteca.clone() else {
-            self.aviso = Some("El proyecto no tiene biblioteca de modelos".into());
-            return;
-        };
-        let Some(code) = self.sel.clone() else { return };
-        let comando = api::Comando::AsignarModelo {
-            modelo: Some(modelo.to_string()),
-            codigos: vec![code.clone()],
-            familia: None,
-            subtipo: None,
-            biblioteca,
-        };
-        // The project records its library relative to its own folder.
-        let folder = self
-            .path
-            .as_ref()
-            .and_then(|p| p.parent())
-            .map(|d| d.to_path_buf())
-            .unwrap_or_default();
-        let fuentes = api::FuentesEnCarpeta::new(&api::FuentesDisco, folder);
-        self.aviso = Some(match self.apply_reading(comando, &fuentes) {
-            Ok(efecto) if efecto.conservados_por_otra_fuente.is_empty() => {
-                format!("Modelo {modelo} aplicado a {code}")
-            }
-            Ok(efecto) => format!(
-                "Modelo {modelo} aplicado; {} datos conservados por otra fuente",
-                efecto.conservados_por_otra_fuente.len()
-            ),
-            Err(e) => e.message().to_string(),
-        });
-        self.rebuild();
-    }
-
     /// Activa o desactiva los rayos X: lo enterrado se dibuja translúcido.
     fn alternar_rayos_x(&mut self) {
         self.opts.rayos_x = !self.opts.rayos_x;
